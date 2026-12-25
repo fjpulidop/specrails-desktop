@@ -89,6 +89,13 @@ describe('what the card of an Intent says', () => {
     await waitFor(() => expect(calls).toEqual([{ method: 'POST', path: '/tickets/7/record/check', body: {} }]))
   })
 
+  it.each([
+    ['quota', 'The provider’s usage limit is used up.'], ['network', 'There is no connection to the provider.'], ['provider', 'The provider’s service is not working.'], ['signin', 'The provider asks you to sign in.'],
+  ] as const)('says in their words why it could not be read when that passes (%s)', async (why, words) => {
+    await card(intentStanding(intentRecord({ reading: { state: 'failed', round: 1, startedAt: '', detail: 'API Error', why } }), { stage: 'failed' }))
+    expect(screen.getByTestId('spec-intent-failed-why')).toHaveTextContent(new RegExp(`^Nothing you did caused it\\. ${words.replace('.', '\\.')}$`))
+  })
+
   it('says that nobody looked at the project to write it', async () => {
     await card(intentStanding(intentRecord({ found: undefined }), { looked: false }))
     expect(screen.getByTestId('spec-intent-state')).toHaveTextContent('Nobody looked at the project to write this')

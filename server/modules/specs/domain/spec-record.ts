@@ -134,10 +134,15 @@ export interface SpecFound {
 /**
  * The reading of an Intent by someone who was not there. `settling`: the agent that defines it has the marks.
  * `not-looked`: it was written without opening the project, so it was not read; `unlooked` when it was read all the
- * same because the person went on with it. `after`: reworded since the last look.
+ * same because the person went on with it. `after`: reworded since the last look. `why`: it failed for something that
+ * passes, and `detail` is what was said.
  */
-export interface IntentReading { state: 'reading' | 'settling' | 'done' | 'failed' | 'not-looked'; round: number; startedAt: string; endedAt?: string; detail?: string; unlooked?: true; after?: { criteria: string[] } }
+export interface IntentReading { state: 'reading' | 'settling' | 'done' | 'failed' | 'not-looked'; round: number; startedAt: string; endedAt?: string; detail?: string; why?: ReadingFailure; unlooked?: true; after?: { criteria: string[] } }
+/** What reads it had its usage limit used up, could not be reached, was failing or asked for a session. */
+export type ReadingFailure = 'quota' | 'network' | 'provider' | 'signin'
 export type AgreedNext = 'live' | 'alone' | 'save'
+/** A yes given before it was read: it goes on by itself then. `again`: it could not be read, because of `why`, and it is tried again at this hour. */
+export interface KeptYes { then: AgreedNext; why?: ReadingFailure; again?: string }
 export type AgreedVia = 'app' | 'companion' | 'mcp' | 'words'
 
 export type AmendmentChange = 'added' | 'changed' | 'retired'

@@ -148,8 +148,8 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
         </p>
       )}
       <PlanAutoCheck chain={chain} className="px-3 pb-1.5" />
-      {/* Every Spec finished: the pull request they share is the person's to merge, once GitHub lets it in. */}
-      {chain.standing === 'done' && chain.prUrl && !elsewhere && <MergeRow projectId={projectId} target={{ chain: chain.id }} refreshKey={`${chain.updatedAt}:${chain.members.map((member) => member.state).join()}`} className="mx-3 mb-2" />}
+      {/* Every Spec finished: the pull request they share, or the branch where there is no remote, is the person's to merge once it can go in. */}
+      {chain.standing === 'done' && !elsewhere && chain.members.some((member) => member.state === 'delivered') && <MergeRow projectId={projectId} target={{ chain: chain.id }} refreshKey={`${chain.updatedAt}:${chain.members.map((member) => member.state).join()}`} className="mx-3 mb-2" />}
       {chain.members.length === 0 ? <p className="px-3 pb-2 text-caption text-muted-foreground">{t('chain.empty')}</p> : (
         <ol className="divide-y divide-border/50 border-y border-border/50">
           {chain.members.map((member, index) => {

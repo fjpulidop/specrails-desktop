@@ -30,9 +30,12 @@ export interface SpecDecision { id: string; text: string; reason: string; at: st
 export interface SpecAmendment { id: string; change: 'added' | 'changed' | 'retired'; criterionId: string; before?: string; after?: string; kind?: CriterionKind; shown?: string; reason: string; at: string; decidedAt?: string; by: SpecActor; state: 'pending' | 'applied' | 'rejected'; said?: Said }
 /** What was seen in the project while defining: where to start, never what to do. */
 export interface SpecFound { at: string; places: Array<{ repositoryId?: string; path: string; symbol?: string; why: string }>; today?: string; reuse?: string[]; commands?: string[]; discarded?: string[] }
-/** The reading by someone who was not there. `after`: the criteria reworded since the last look. */
-export interface IntentReading { state: 'reading' | 'settling' | 'done' | 'failed' | 'not-looked'; round: number; startedAt: string; endedAt?: string; detail?: string; unlooked?: true; after?: { criteria: string[] } }
+/** The reading by someone who was not there. `after`: the criteria reworded since the last look. `why`: it failed for something that passes, and `detail` is what was said. */
+export interface IntentReading { state: 'reading' | 'settling' | 'done' | 'failed' | 'not-looked'; round: number; startedAt: string; endedAt?: string; detail?: string; why?: ReadingFailure; unlooked?: true; after?: { criteria: string[] } }
+type ReadingFailure = 'quota' | 'network' | 'provider' | 'signin'
 export type AgreedNext = 'live' | 'alone' | 'save'
+/** A yes given before it was read: it goes on by itself then. `again`: it could not be read, because of `why`, and it is tried again at this hour. */
+export interface KeptYes { then: AgreedNext; why?: ReadingFailure; again?: string }
 export type IntentStage = 'incomplete' | 'checking' | 'failed' | 'asks' | 'unread' | 'ready'
 /** How the card of an Intent stands. `version`: which one the person has in front; the gesture sends it back as `seen`. */
 export interface IntentView { stage: IntentStage; asks: number; small: boolean; looked: boolean; version: string }
@@ -133,7 +136,13 @@ interface LastVerification { status: string; deliverable: boolean; at: string; c
 export type RailStanding = 'stopped' | 'working' | 'delivering' | 'paused-quota' | 'paused-network' | 'paused-limit' | 'queued' | 'watching-ci' | 'delivered'
 type RailLogCode = 'started' | 'continued' | 'warned-budget' | 'warned-no-progress' | 'woken-ci' | 'woken-conflict' | 'stopped' | 'finished' | 'ended-budget' | 'ended-failure' | 'ended-mission' | 'waiting-quota' | 'waiting-network' | 'waiting-limit' | 'waiting-ci' | 'waiting-queue'
 /** `detail`: for `waiting-limit`, the limit's own text ("Today's spend of $20.00 has reached…"). */
-export interface RailLogLine { at: string; code: RailLogCode; detail?: string }
+export interface RailLogLine {
+  at: string
+  code: RailLogCode
+  detail?: string
+  /** What the checks of its pull request said as the rail ended, unless they passed. `none`: there were none to wait for. */
+  checks?: 'none' | 'pending' | 'passing' | 'failing' | 'conflict'
+}
 /** The step of its plan the agent of a Spec is on. */
 export interface PlanStep { number: number; of: number; text: string }
 /** What the agent of a Spec has worked and spent, up to the moment it was read, on the computer that has it: what its limits count. */
@@ -167,7 +176,7 @@ export interface SpecStanding {
   /** It was agreed to and nothing is built yet: it can go back to an Intent. */
   undoable?: true
   /** They said yes on their phone or in words while it was being read: it goes on by itself as soon as it is. */
-  kept?: { then: AgreedNext } | null
+  kept?: KeptYes | null
   /** Delivered, and the content now is not what went out: there is work to deliver again. */
   undelivered?: boolean
 }
@@ -328,7 +337,7 @@ export interface SpecChain {
   /** A plan that still has an Intent: how all of them stand together. Its `version` is what agreeing to the plan sends back. */
   intent?: IntentView
   /** A yes to the whole plan that waits for it to be read, like the one of a Spec. */
-  kept?: { then: AgreedNext } | null
+  kept?: KeptYes | null
   members: ChainMember[]
 }
 export function chainRunState(standing: ChainStanding): RunState {
@@ -409,7 +418,7 @@ export function limitUsed(usage: Pick<SpecUsage, 'workedMs' | 'spentUsd'> | unde
   }
 }
 
-/** The pull requests of a delivery, and whether any repository kept its work local (no remote). */
+/** The pull requests of a delivery, and the branches it stayed on in the repositories with no remote. */
 export function deliveryLinks(delivery: SpecDelivery | undefined): { pullRequests: string[]; localBranches: string[] } {
   if (!delivery) return { pullRequests: [], localBranches: [] }
   const pullRequests = [...new Set([delivery.prUrl, ...(delivery.pullRequests ?? []).map((item) => item.prUrl)].filter((url): url is string => !!url))]
@@ -418,14 +427,18 @@ export function deliveryLinks(delivery: SpecDelivery | undefined): { pullRequest
 
 /** Whether a pull request Specrails opened can be merged now, as GitHub says. */
 export type PrMergeState = 'ready' | 'checks-pending' | 'checks-failing' | 'conflict' | 'needs-review' | 'behind' | 'blocked' | 'checking' | 'merged' | 'closed' | 'foreign' | 'unknown'
+/** The same of a branch that stayed on this computer, because its repository has no remote, as Git says. */
+export type BranchMergeState = 'ready' | 'conflict' | 'undelivered' | 'uncommitted' | 'busy' | 'merged' | 'gone' | 'unknown'
 /** Why a delivery cannot be merged yet, or why there is nothing to merge here. */
-export type MergeReason = PrMergeState | 'not-delivered' | 'no-pull-request' | 'in-chain' | 'chain-not-done'
+export type MergeReason = PrMergeState | BranchMergeState | 'not-delivered' | 'no-pull-request' | 'in-chain' | 'chain-not-done'
 /** What a Spec, or a chain, delivered, and whether the person can merge it now. */
 export interface MergeView {
-  /** ready: every open pull request can be merged now. waiting: one cannot yet. merged: all are in. none: nothing to merge here. */
+  /** ready: every open pull request, and every branch that stayed here, can be merged now. waiting: one cannot yet. merged: all are in. none: nothing to merge here. */
   state: 'ready' | 'waiting' | 'merged' | 'none'
   reason?: MergeReason
   pullRequests: Array<{ url: string; number: number | null; state: PrMergeState; draft: boolean; headSha: string | null; base: string | null; failing?: string[] }>
+  /** `files`: what holds it back, when it is some files. `command`: what the person can type instead. */
+  branches?: Array<{ repositoryId: string; repository: string; branch: string; base: string; state: BranchMergeState; headSha: string | null; files: string[]; command?: string }>
   chain?: string
   /** The Spec whose agent can put right what holds it back (`reason` conflict, checks-failing or behind). */
   resolver?: number

@@ -71,26 +71,26 @@ describe('delivering a Spec', () => {
   it('stops at the first thing that is missing, in order, and says exactly what', async () => {
     const bare = building('live', false)
     const d = deps()
-    expect(await deliver(PERSON, env, bare, d)).toMatchObject({ delivered: false, step: 'proofs', refs: ['C1', 'C2'] })
+    expect(await deliver(PERSON, env, bare, d)).toMatchObject({ delivered: false, step: 'proofs', why: 'no-proof', refs: ['C1', 'C2'] })
     expect(env.verification.verify).not.toHaveBeenCalled()
     changeSpec(PERSON, env, bare, (record, at) => amend(registerProof(registerProof(record, { criterionId: 'C1', kind: 'test', command }, at), { criterionId: 'C2', kind: 'note', note: 'Look.' }, at), { change: 'added', text: 'More.', reason: 'r', by: 'agent' }, 'live', at).record)
-    expect(await deliver(PERSON, env, bare, d)).toMatchObject({ delivered: false, step: 'amendments', refs: ['A1'] })
+    expect(await deliver(PERSON, env, bare, d)).toMatchObject({ delivered: false, step: 'amendments', why: 'amendments', refs: ['A1'] })
     const id = building()
     failing = true
     const failed = await deliver(PERSON, env, id, d)
-    expect(failed).toMatchObject({ delivered: false, step: 'verification', verification: { status: 'failed' } })
+    expect(failed).toMatchObject({ delivered: false, step: 'verification', why: 'checks-fail', verification: { status: 'failed' } })
     expect(reviewMock).not.toHaveBeenCalled()
     failing = false
     reviews = [{ findings: [blocking, { blocking: false, about: 'defect', text: 'A typo.' }] }]
     const reviewed = await deliver(PERSON, env, id, d)
-    expect(reviewed).toMatchObject({ delivered: false, step: 'review', findings: [{ id: 'R1', blocking: true }] })
+    expect(reviewed).toMatchObject({ delivered: false, step: 'review', why: 'findings', findings: [{ id: 'R1', blocking: true }] })
     expect(d.commit).not.toHaveBeenCalled()
   })
 
   it('does not go out with a proof that this computer does not run', async () => {
     const id = building(), d = deps()
     env = { ...env, commands: onlyAccepted() }
-    expect(await deliver(PERSON, env, id, d)).toMatchObject({ delivered: false, step: 'proofs', refs: ['C1'], reason: expect.stringContaining('written on another computer') })
+    expect(await deliver(PERSON, env, id, d)).toMatchObject({ delivered: false, step: 'proofs', why: 'not-accepted', refs: ['C1'], reason: expect.stringContaining('written on another computer') })
     expect([env.verification.verify, d.commit].every(done => (done as ReturnType<typeof vi.fn>).mock.calls.length === 0)).toBe(true)
   })
 
@@ -206,7 +206,7 @@ describe('delivering a Spec', () => {
     content = 'h1'
     env.projectHome = path.join(root, 'home-live'); env.ticketStorePath = path.join(root, 'project', '.specrails', 'live.json')
     const live = await run('live')
-    expect(live.outcome).toMatchObject({ delivered: false, step: 'review', forPerson: true, findings: [{ id: 'R1' }] })
+    expect(live.outcome).toMatchObject({ delivered: false, step: 'review', why: 'no-reviews-left', forPerson: true, findings: [{ id: 'R1' }] })
     expect(live.d.commit).not.toHaveBeenCalled()
     // The person says it goes out as it is.
     expect(await deliver(PERSON, env, live.id, live.d, { acceptOpenFindings: true })).toMatchObject({ delivered: true, withOpenFindings: true })
@@ -362,7 +362,7 @@ describe('delivering a Spec', () => {
     const id = building('alone', false), d = deps()
     vi.mocked(env.verification.verify).mockImplementation(async request => ({ result: { ...verification(), scoped: request.only !== undefined }, state: {} }))
     const outcome = await deliver(PERSON, env, id, d, { proofs: [{ criterionId: 'C1', kind: 'test', command }, { criterionId: 'C2', kind: 'test', command }] })
-    expect(outcome).toMatchObject({ delivered: false, step: 'proofs', refs: ['C2'], refusals: [{ criterionId: 'C2' }] })
+    expect(outcome).toMatchObject({ delivered: false, step: 'proofs', why: 'no-proof', refs: ['C2'], refusals: [{ criterionId: 'C2' }] })
     // Only the proof ran: the rest waits until nothing is missing.
     expect(vi.mocked(env.verification.verify).mock.calls.map(([request]) => request.only)).toEqual([['C1']])
     expect(loadSpec(env, id).record.proofs.map(proof => proof.criterionId)).toEqual(['C1'])
@@ -396,7 +396,7 @@ describe('delivering a Spec', () => {
     vi.mocked(env.verification.verify).mockImplementation(everyProof)
     besideMock.mockImplementationOnce(() => ({ settle, drop }))
     vi.mocked(env.verification.verify).mockImplementationOnce(async request => { ask('The file has a header.'); return everyProof(request) })
-    expect(await deliver(PERSON, env, id, d)).toMatchObject({ delivered: false, step: 'proofs', refs: ['C3'], reason: expect.stringContaining('C3 was added or changed while this was being checked') })
+    expect(await deliver(PERSON, env, id, d)).toMatchObject({ delivered: false, step: 'proofs', why: 'asked-since', refs: ['C3'], reason: expect.stringContaining('C3 was added or changed while this was being checked') })
     // Whoever was reading it stops: there is more to read.
     expect([settle, drop].map(done => done.mock.calls.length)).toEqual([0, 1])
     reviewMock.mockImplementationOnce(async (...args: unknown[]) => { ask('The file has the date.'); return review(...args) })

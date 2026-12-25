@@ -393,7 +393,7 @@ for there (`server/person-words.ts`), and without them it is `403 person-only`. 
 | GET | `/spec-rules` | The project's default rules |
 | PUT | `/spec-rules/:rule` | Change a default rule |
 | POST | `/tickets/:id/build/start` | Start building: `{ mode: 'live' \| 'alone', conversationId? }`. In a new mission when the one asked for, or the Spec's own, is on another computer, archived or deleted: with the same provider, model and effort when that provider can be used here. The answer's `record.conversationId` is the mission that builds it; the session of another one that built it before is closed |
-| GET | `/tickets/:id/build/state` | What stands between the Spec and a delivery. `undoable: true` while what the person said last can be taken back; `kept`: `{ then }` when a yes of theirs waits for the reading, else `null` |
+| GET | `/tickets/:id/build/state` | What stands between the Spec and a delivery. `undoable: true` while what the person said last can be taken back; `kept`: `{ then, why?, again? }` when a yes of theirs waits for the reading, else `null`. `why` (`network`, `quota`, `provider`, `signin`): what reads the Intent is away, and `again` when it is tried next, by itself |
 | POST | `/tickets/:id/build/decisions` | The agent records what it decided: `{ decisions: [{ text, reason, criteria?, outsideSpec? }] }`, or one. Answers `{ decisions }` (`{ decision }` for one); one that is written already is not written twice |
 | POST | `/tickets/:id/build/amendments` | The agent asks to amend a criterion, or several at once (`amendments`: all of them or none). With `words`, what the person wrote asking for it, copied: it is theirs, and it applies at once |
 | POST | `/tickets/:id/build/proofs` | Prove criteria: `{ proofs: [{ criterionId, kind, command?, artifact?, note? }] }`, or one. The proofs run first, a command once however many criteria it shows. Answers `{ proven, refused: [{ criterionId, error, detail, details? }] }`: each stands by itself. One sent alone answers 409 when it does not pass |
@@ -403,6 +403,8 @@ for there (`server/person-words.ts`), and without them it is `403 person-only`. 
 | POST | `/tickets/:id/build/stop` | End a rail without a delivery, with its reason |
 | POST | `/tickets/:id/build/stop-by-person` | The person stops what is being built, live or alone: its agent is interrupted, what it did stays in the checkout. Not for an agent |
 | POST | `/tickets/:id/build/take-back` | Take back a delivery. 409 `foreign-pull-request` when a pull request of its record is of no repository of the project |
+| GET/POST | `/tickets/:id/build/merge` | Whether what it delivered can be merged now, and merging it. `merge`: `state` (`ready`, `waiting`, `merged`, `none`), `reason`, `pullRequests`, and `branches` for a repository with no remote: `{ repositoryId, repository, branch, base, state, headSha, files, command? }`, `state` being `ready`, `merged`, `conflict`, `undelivered` (commits made after the delivery), `uncommitted`, `busy`, `gone` or `unknown`. The POST merges the pull requests at the head whose checks passed, and each branch as it was delivered; it answers `merged`, `queued` and `closed` too. 409 `not-mergeable`, with the reason in `details` |
+| POST | `/tickets/:id/build/resolve` | The person asks its agent to put right what holds the merge back |
 | GET | `/conversations/:conversationId/spec` | The Spec a mission defines or builds; `null` when it has none |
 | GET | `/conversations/:conversationId/agreements` | What the person can be saying yes to in it: `{ yes: [{ spec \| chain, title }], undo? }`, `undo` being what they agreed to last |
 | GET | `/spec-rails` | Specs being built alone, the rail capacity and any limit reached. Each has its standing, the step of its plan (`step`), since when its agent works (`workingSince`), and time and spend on the computer that has it; `total` adds what the person's other computers did |
@@ -414,6 +416,7 @@ for there (`server/person-words.ts`), and without them it is `403 person-only`. 
 | GET/POST | `/spec-chains/:chainId/agree` | The same as `/tickets/:id/record/agree`, for a whole plan at once: `then` is `alone` or `save`, `seen` the `intent.version` of the chain. All its Intents are saved, or none |
 | POST | `/spec-chains/:chainId/undo` | The whole plan as it was, or nothing. `{ waiting: true }` and `keptIn`, as for a Spec |
 | POST | `/spec-chains/:chainId/launch` / `hold` | Start or hold a chain |
+| GET/POST | `/spec-chains/:chainId/merge`, POST `/spec-chains/:chainId/resolve` | The same as for a Spec, once every Spec of the chain has finished |
 | GET | `/conversations/:conversationId/plan` | The chain a mission planned, or `null` |
 
 Long calls (`verify`, `review`, `deliver`, `proofs`) wait a bounded time (45 s,

@@ -131,6 +131,10 @@ describe('the Spec of a conversation in its run strip', () => {
     current = intentStanding(intentRecord({ reading: { state: 'reading', round: 1, startedAt: '' } }), { stage: 'checking' }, { kept: { then: 'alone' } })
     act(changed)
     await waitFor(() => expect(result.current[0]).toMatchObject({ meta: 'Leave it to build alone · As soon as it is read' }))
+    // It could not be, and it is read again by itself.
+    current = intentStanding(intentRecord({ reading: { state: 'failed', round: 1, startedAt: '', why: 'network' } }), { stage: 'failed' }, { kept: { then: 'alone', why: 'network', again: '2026-12-22T10:01:00.000Z' } })
+    act(changed)
+    await waitFor(() => expect(result.current[0]).toMatchObject({ state: 'blocked', meta: 'Leave it to build alone · As soon as it is read' }))
   })
 
   it('goes on showing, calm, the Spec that was left to build alone in a conversation of its own', async () => {

@@ -96,6 +96,7 @@ import { registerContinuityRoutes } from './modules/continuity/adapters/http'
 import { registerPowerRoutes } from './modules/power/adapters/http'
 import { startPowerManagement, type PowerManagement } from './power-wiring'
 import { specStateEffects } from './spec-state-effects'
+import { branchStandings } from './spec-branch-merge'
 import { createAgentConversation, getAgentConversation, getAgentMessage, setAgentMessageIntent, updateAgentConversation } from './modules/agents/runtime/agent-store'
 import { createInternalApi } from './internal-api'
 import { refuseWrongCaller } from './caller'
@@ -1049,6 +1050,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     // A spending limit of the project or of the app that is used up holds every rail of the project.
     limitSpent: (projectId) => registry.getContext(projectId)?.dailyBudgetRejection?.()?.detail ?? null,
     readPullRequest: (cwd, prUrl) => readPrLifecycle(defaultExec, cwd, prUrl),
+    readBranches: async (projectId, record) => { const context = registry.getContext(projectId), env = harnessEnv(projectId); return context && env ? branchStandings(context.project, env, record) : ['unknown'] },
     changed: announceSpecChange,
     chainMoved: (projectId, chain) => {
       const env = harnessEnv(projectId)

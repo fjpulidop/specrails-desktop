@@ -63,6 +63,11 @@ Once it is delivered, the Spec panel says whether GitHub lets its pull request i
 - What its agent can put right, the button asks it to, in the Spec's own mission: **Resolve conflicts** (the base branch moved on), **Fix the checks** (a check fails) or **Bring up to date** (the repository asks for it before merging). The agent brings the base branch in with a merge, never a rebase, puts it right and delivers again to the same pull request; pressing the button is your yes to that delivery. Until the pull request moves, the row says the agent is at it.
 - An approval the repository wants, or another of its rules, is for a person: the row says so, with no button.
 
+A repository with no remote has no pull request: **Merge** brings the delivered branch into the one it started from, here, on your computer. It goes in exactly as it was delivered, and nothing is published.
+
+- What you have not committed stays as it is. If you have changes in the same files, or a merge of yours is halfway, nothing is touched and the row says so.
+- When something has to be resolved first, the row also has the command to merge it yourself. A branch you merge by hand closes its Spec too, a few minutes later.
+
 A pull request merged on GitHub closes its Spec too, a few minutes later. **Take the delivery back** closes the pull request; the work stays and the Spec waits, stopped, to be taken up again.
 
 A pull request closed on GitHub without being merged stops its Specs a few minutes later (**Pull request closed**): launch them again for a new pull request, or discard them.

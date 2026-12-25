@@ -334,7 +334,7 @@ describe('the supervisor, running over the chains', () => {
     expect(p.changed).toHaveBeenCalledTimes(1)
     expect((await superviseChains(p)).map(item => item.step)).toEqual([{ kind: 'wait', id: first, why: 'building' }])
     // Delivered is not finished: its rail still watches its checks.
-    deliverSpec(first)
+    deliverSpec(first, 'https://example.test/pr/7')
     expect((await superviseChains(p)).map(item => item.step)).toEqual([{ kind: 'wait', id: first, why: 'checks' }])
     // And it says so: the chain shows how its rail stands, not a "delivered" that reads as done.
     expect(chainView(env, loadChain(env, 'K1')).members[0]).toMatchObject({ id: first, state: 'delivered', standing: 'watching-ci' })
@@ -342,7 +342,10 @@ describe('the supervisor, running over the chains', () => {
     expect(chainView(env, loadChain(env, 'K1')).members[0]).toMatchObject({ id: first, standing: 'delivered' })
     expect((await superviseChains(p)).map(item => item.step)).toEqual([{ kind: 'start', id: second }])
     expect(started).toEqual([first, second])
-    deliverSpec(second); finishRail(second)
+    // One that stayed on a branch of this computer has no checks to watch.
+    deliverSpec(second)
+    expect(chainView(env, loadChain(env, 'K1')).members[1]).toMatchObject({ id: second, standing: 'delivered' })
+    finishRail(second)
     expect((await superviseChains(p)).map(item => item.step)).toEqual([{ kind: 'done' }])
     expect(moved.at(-1)).toMatchObject({ id: 'K1', state: 'done' })
     expect(chainView(env, loadChain(env, 'K1'))).toMatchObject({ standing: 'done', done: 2, total: 2 })

@@ -88,6 +88,13 @@
       "changed": "Er hat sich geändert, seit Auto Check ihn gelesen hat. Das Geänderte wird zuerst gelesen",
       "failed": "Auto Check konnte ihn nicht lesen",
       "failedWhy": "An dir lag es nicht. {{reason}}",
+      "why": {
+        "quota": "Das Nutzungslimit des Anbieters ist aufgebraucht.",
+        "network": "Es gibt keine Verbindung zum Anbieter.",
+        "provider": "Der Dienst des Anbieters funktioniert gerade nicht.",
+        "signin": "Der Anbieter verlangt, dass du dich anmeldest."
+      },
+      "again": "{{reason}} Dein Ja gilt weiter. Nächster Versuch um {{time}}: Sobald er gelesen ist, geht es von selbst weiter.",
       "incomplete": "Er ist noch nicht vollständig",
       "notLooked": "Geschrieben, ohne das Projekt anzusehen"
     },
@@ -450,6 +457,7 @@
     "woken-conflict": "Der Pull Request lässt sich nicht mehr sauber mergen: Sie hat den Agenten geweckt, damit er das löst.",
     "stopped": "Sie hat die Arbeit gestoppt.",
     "finished": "Geliefert, und die Checks bestehen: Rail beendet.",
+    "finished-unchecked": "Geliefert, und es gibt keine Checks, auf die zu warten wäre: Rail beendet.",
     "ended-budget": "Das Limit war nach der Lieferung aufgebraucht: Rail beendet, die Lieferung bleibt bestehen.",
     "ended-failure": "Specrails selbst hat nach der Lieferung immer wieder versagt: Rail beendet, die Lieferung bleibt bestehen.",
     "ended-mission": "Die Checks des Pull Requests schlagen fehl, und ihre Mission ist nicht hier oder archiviert, also kann sie niemand beheben: Rail beendet, die Lieferung bleibt bestehen.",
@@ -489,15 +497,25 @@
       "discard": "Verwerfen"
     },
     "redeliver": {
-      "ready": "Seit der Lieferung gibt es Arbeit, die noch nicht im Pull Request ist.",
-      "detail": "Erneut liefern prüft sie, lässt das Review das Neue ansehen und fügt sie demselben Pull Request hinzu.",
+      "ready": "Seit der Lieferung gibt es Arbeit, die noch nicht dazugehört.",
+      "detail": "Erneut liefern prüft sie, lässt das Review das Neue ansehen und fügt sie dem bereits Gelieferten hinzu.",
       "action": "Erneut liefern"
     }
   },
   "deliver": {
     "delivering": "Liefert… {{elapsed}}",
     "done": "Geliefert.",
-    "notDelivered": "Es wurde nicht geliefert"
+    "notDelivered": "Es wurde nicht geliefert",
+    "why": {
+      "asked-since_one": "{{refs}} kam während der Prüfung hinzu oder wurde geändert: Das muss noch gebaut und nachgewiesen werden.",
+      "asked-since_other": "{{refs}} kamen während der Prüfung hinzu oder wurden geändert: Das muss noch gebaut und nachgewiesen werden.",
+      "not-shown_one": "Was gelaufen ist, weist nicht nach, dass {{refs}} erfüllt ist.",
+      "not-shown_other": "Was gelaufen ist, weist nicht nach, dass {{refs}} erfüllt sind.",
+      "checks-fail": "Durch diese Änderung schlägt etwas fehl. Was, steht in der letzten Verifizierung.",
+      "cannot-run": "Die Prüfungen konnten nicht laufen: Auf diesem Computer fehlt etwas. Was, steht in der letzten Verifizierung.",
+      "not-finished": "Die Prüfungen sind nicht zu Ende gelaufen.",
+      "changed-meanwhile": "Die Arbeit hat sich während der Prüfung geändert. Liefere sie erneut, sobald niemand mehr darin schreibt."
+    }
   },
   "delivery": {
     "pullRequest": "Pull Request",
@@ -618,6 +636,7 @@
     "renumbered": "Sie ist jetzt Spec #{{number}}: Ein anderer Computer hatte die Nummer schon vergeben.",
     "earlierWorkElsewhere": "Die Arbeit der Spec #{{number}} ist noch nicht auf diesem Computer. Übernimm ihren Pull Request und versuche es noch einmal.",
     "foreignPullRequest": "Der Pull Request gehört zu keinem Repository dieses Projekts, deshalb wurde nichts daran geändert.",
+    "notMergeable": "So, wie es jetzt ist, lässt es sich nicht mergen. Die Spec sagt, warum.",
     "openPullRequest": "Pull Request öffnen",
     "missionElsewhere": "Die Mission ist jetzt auf {{computer}}. Öffne sie, um hier weiterzumachen."
   },
@@ -674,7 +693,7 @@
     "pullRequest": "Pull Request",
     "launchDialog": {
       "title": "Den Plan bauen",
-      "description": "Der Agent baut jede Spec allein, eine nach der anderen: Die nächste beginnt, wenn die vorige geliefert ist und ihre Prüfungen bestehen. Sie teilen sich einen Branch und enden in einem einzigen Pull Request. Diese Regeln gelten für jede Spec.",
+      "description": "Der Agent baut jede Spec allein, eine nach der anderen: Die nächste beginnt, wenn die vorige geliefert ist und ihre Prüfungen bestehen. Sie teilen sich einen Branch und enden, wenn das Repository ein Remote hat, in einem einzigen Pull Request. Diese Regeln gelten für jede Spec.",
       "confirm": "Den Plan bauen",
       "engine": "Wer ihre Specs baut",
       "engineHint": "Zunächst der Agent der Mission, die sie geplant hat. Gilt für jede Spec, die noch nicht begonnen hat."
@@ -692,7 +711,7 @@
       "action": "Zu einer Kette hinzufügen…",
       "hint": "Nach anderen bauen, auf demselben Branch",
       "title": "Zu einer Kette hinzufügen",
-      "description": "Die Specs einer Kette werden nacheinander auf einem Branch gebaut und enden in einem einzigen Pull Request.",
+      "description": "Die Specs einer Kette werden nacheinander auf einem Branch gebaut und enden, wenn das Repository ein Remote hat, in einem einzigen Pull Request.",
       "existing": "Kette",
       "newChain": "Neue Kette",
       "name": "Name der Kette",
@@ -723,6 +742,7 @@
     "merging": "Wird gemergt…",
     "ready": "{{prs}} kann in {{base}} gemergt werden",
     "readyDetail": "Die Prüfungen bestehen und GitHub lässt ihn zu. Specrails mergt ihn genau so, wie sie bestanden haben; ein Entwurf wird vorher als bereit markiert.",
+    "readyDetailHere": "Dieses Repository hat kein Remote, also wird hier gemergt, auf diesem Computer. Was du nicht committet hast, bleibt, wie es ist.",
     "waiting": "{{prs}} kann noch nicht gemergt werden",
     "reason": {
       "checks-pending": "Die Prüfungen laufen noch.",
@@ -739,11 +759,22 @@
       "in-chain": "Er wird mit seiner Kette gemergt.",
       "chain-not-done": "Die Kette ist noch nicht fertig."
     },
+    "reasonHere": {
+      "conflict": "Er hat Konflikte mit {{base}} in {{files}}.",
+      "undelivered": "Der Branch hat Commits, die nach der Lieferung dazugekommen sind. Bitte seinen Agenten, auch sie zu liefern.",
+      "uncommitted": "Du hast nicht committete Änderungen in Dateien, die er auch ändert: {{files}}. Committe sie zuerst oder leg sie beiseite.",
+      "busy": "In diesem Repository ist ein Merge oder Rebase noch nicht abgeschlossen. Schließ ihn zuerst ab.",
+      "gone": "Einen der beiden Branches gibt es nicht mehr. Ist die Arbeit schon drin, schließ die Spec über ihr Menü.",
+      "unknown": "Git konnte nicht sagen, ob er sich ohne Konflikte mergen lässt."
+    },
+    "byHand": "Um ihn selbst zu mergen:",
     "confirmTitle": "{{prs}} in {{base}} mergen?",
     "confirmBody": "Specrails mergt {{prs}} in {{base}} genau so, wie die Prüfungen bestanden haben. Von hier aus lässt sich das nicht rückgängig machen.",
+    "confirmBodyHere": "Specrails mergt {{prs}} auf diesem Computer in {{base}}, genau so, wie geliefert wurde. Nichts wird veröffentlicht. Von hier aus lässt sich das nicht rückgängig machen.",
     "done": "{{prs}} in {{base}} gemergt.",
     "queued": "GitHub hat {{prs}} angenommen: er wird gemergt, sobald die Warteschlange es zulässt.",
     "withChain": "Mit ihrer Kette «{{name}}»: ein Pull-Request für alle ihre Specs.",
+    "withChainHere": "Mit ihrer Kette «{{name}}»: ein Branch für alle ihre Specs.",
     "chainNotDone": "Sie wird mit ihrer Kette «{{name}}» gemergt, sobald alle ihre Specs fertig sind.",
     "resolve": {
       "conflict": "Konflikte lösen",

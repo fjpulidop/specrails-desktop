@@ -8,7 +8,7 @@ import { Button } from '../../../../components/ui/button'
 import { RunStateGlyph } from '../../../../components/ui/run-state/run-state-glyph'
 import { cn } from '../../../../lib/utils'
 import { PRIMARY_ACTION, RunPrimaryButton } from '../../../missions/components/run-primary'
-import { isWaiting, type Pressed } from '../../lib/agreement-store'
+import { isToBeRead, isWaiting, type Pressed } from '../../lib/agreement-store'
 import type { AgreedNext, IntentStage } from '../../lib/spec-record'
 import { FreshMark, GAP, IN_VIEW, QUIET } from './card-parts'
 import { useFoot } from './use-foot'
@@ -63,7 +63,7 @@ export function CardGesture({ root, primary, others, primaryLabel, careful, reco
   // Whoever holds it, they can still think better of it. Once it is sent, it is on its way.
   const waits = isWaiting(agreement) ? agreement : null, sent = agreement?.state === 'sending' ? agreement : null
   /** Until they finish writing, or until it is read. Otherwise it is about to go. */
-  const held = waits && (waits.state === 'kept' ? isWriting : stage === 'checking' || stage === 'unread') ? waits : null
+  const held = waits && (waits.state === 'kept' ? isWriting : isToBeRead(stage)) ? waits : null
   const offOf = (then: AgreedNext): Off | undefined => off ?? (then === 'save' ? undefined : offToBuild ?? (then === 'live' ? offLive : undefined))
   const why = off ?? offToBuild ?? offLive
 
@@ -86,7 +86,7 @@ export function CardGesture({ root, primary, others, primaryLabel, careful, reco
     'aria-pressed': held ? held.then === then : undefined,
     'aria-describedby': offOf(then) ? whyId : undefined,
   })
-  const markOf = (then: AgreedNext) => (sent ?? waits)?.then !== then ? null : held ? <RunStateGlyph state="working" size="sm" /> : <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
+  const markOf = (then: AgreedNext) => (sent ?? waits)?.then !== then ? null : held ? <RunStateGlyph state={stage === 'failed' ? 'paused' : 'working'} size="sm" /> : <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
   const testIds: Record<AgreedNext, string> = { live: 'spec-intent-build', alone: 'spec-intent-alone', save: 'spec-intent-save' }
 
   const says: Notice | undefined = shown ? { text: t('card.changedSince'), go: () => goTo(shown) }

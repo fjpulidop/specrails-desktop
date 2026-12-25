@@ -55,6 +55,10 @@ Specrails' own and not the agent's, and the tools the agent calls to reach them.
   work goes out as a draft with them in sight; with the person present, it is theirs
   to decide. Also `stop` (a rail ends without a delivery, with its reason) and
   `takeBackDelivery`.
+- [runtime/spec-merge.ts](runtime/spec-merge.ts): merging what a Spec, or a chain, delivered,
+  when the person asks: whether each pull request can be merged now, or each branch where the
+  repository has no remote, and what its agent can be asked to put right first. What is merged is
+  what was delivered: a branch that moved on since (`undelivered`) waits for its next delivery.
 - [runtime/left-apart.ts](runtime/left-apart.ts): what the app being built writes in the checkout while the person
   tries it is nobody's work. What changed while the agent did nothing (its actions are in the
   [audit](../audit/README.md)) stays where it is and out of what is verified, reviewed and delivered, and the answer
@@ -236,7 +240,10 @@ One gesture accepts an Intent, saves it and, when they say so, starts its buildi
   that a yes would take with it and writes nothing: the preview of whoever asks before doing it.
 - [runtime/kept-agreements.ts](runtime/kept-agreements.ts): a yes to what nobody has read yet, or is being read, is
   answered at once (`kept`), waits here and goes on by itself when the reading ends, unless by then it says something
-  else or something of it is theirs to answer. No window has to stay open for it, and it is written down: if Specrails
+  else or something of it is theirs to answer. When it could not be read for something that passes (`why` in the reading:
+  no connection, its usage limit used up, its service failing, no session) the yes stays and it is read again (`again`),
+  each time after longer; a service that fails may have been paid each time, and after an hour of it the yes is over.
+  No window has to stay open for it, and it is written down: if Specrails
   closes first, `goOnWithKept` takes it up on opening, in a cloud profile once this computer knows what the others did.
   The standing of a Spec (`build/state`) and the view of a chain say it, and taking it back lets go of it.
 - [runtime/presses.ts](runtime/presses.ts): each press goes with a name of its own (`press`), the same however many

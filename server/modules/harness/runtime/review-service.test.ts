@@ -41,7 +41,7 @@ function host(): AgentSessionHost {
         if (method === 'session.send') {
           prompts.at(-1)!.prompt = String((params.input as { text: string }).text)
           const text = answers.shift() ?? '{"summary":"Fine.","findings":[]}'
-          setTimeout(() => { const ops = [{ kind: 'turn.closed', turnId: 't', origin: 'user', status: 'completed', text, error: null, failure: null, usage: { costUsd: 0.1 }, context: null } as unknown as ProjectionOp]; sink!.apply('s', 1, ops); listener!('s', ops, {} as never) }, 2)
+          setTimeout(() => { const ops = [{ kind: 'turn.closed', turnId: 't', origin: 'user', status: 'completed', text, error: null, failure: null, usage: { costUsd: 0.1 }, context: { usedTokens: 1200, windowTokens: 200_000, model: null } } as unknown as ProjectionOp]; sink!.apply('s', 1, ops); listener!('s', ops, {} as never) }, 2)
         }
         return {} as never
       } })),
@@ -226,6 +226,8 @@ describe('reviewing a Spec’s work', () => {
     answers = ['It all looks good to me!', '{"summary":"ok","findings":[]}']
     await reviewSpec(env, id, deps())
     expect(calls.map(call => [call.kind, call.specId, call.provider, call.model, call.costUsd, call.ok])).toEqual([['reviewer', id, 'claude', 'opus', 0.1, false], ['reviewer', id, 'claude', 'opus', 0.1, true]])
+    // With how long its requests got, which the price of some models goes by.
+    expect(calls.map(call => call.context?.usedTokens)).toEqual([1200, 1200])
   })
 
   it('needs a checkout to look at', async () => {
@@ -314,6 +316,6 @@ describe('a review that is read while the same content is verified', () => {
     cut.abort(new Error('taken over'))
     await expect(review.settle(spotless())).rejects.toThrow('taken over')
     expect(reviews(id)).toBe(0)
-    expect(calls.map(call => call.ok)).toEqual([false])
+    expect(calls.map(call => [call.ok, call.context?.usedTokens])).toEqual([[false, 1200]])
   })
 })

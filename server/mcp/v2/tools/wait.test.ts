@@ -126,6 +126,17 @@ describe('specrails_wait(until)', () => {
     ])
   })
 
+  it('goes on waiting for one they said yes to that is read again by itself, until it needs them', async () => {
+    const { client, publish } = await setup()
+    const unread = (why: string) => spec(35, 'intent', { intent: { stage: 'failed', asks: 0, version: 'v1' }, kept: { then: 'alone', why, again: '2026-12-22T10:01:00.000Z' } })
+    publish(unread('network'))
+    await tick()
+    const pending = wait(client, { action: 'until', refs: [specRef(35)], timeoutMs: 5_000 })
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    publish(unread('signin'))
+    expect((await pending).envelope.data.fired).toEqual([expect.objectContaining({ ref: specRef(35), needs: 'failed' })])
+  })
+
   it('scopes to a project and supports changed and any', async () => {
     const { client, publish } = await setup()
     const scoped = wait(client, { action: 'until', project: SHOP, timeoutMs: 3_000 })

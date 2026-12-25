@@ -17,7 +17,7 @@ import { SpecRecordError, openMarks, saveSpec, type ReaderMark, type SpecRecord 
 import { changeSpec, loadSpec, refuseRenumbered, specHash, type SpecChange, type SpecRecordsEnv } from '../../specs/runtime/spec-records'
 import { toldApart, type NextStep } from '../domain/intent-answer'
 import { getDefiningHost } from './harness-hosts'
-import { canBeRead, checkIntent, intentUnread, missionOf, roomForQuestions, standingOf, type IntentStanding, type ReaderDeps } from './intent-service'
+import { canBeRead, checkIntent, intentUnread, missionOf, roomForQuestions, standingOf, whyUnread, type IntentStanding, type ReaderDeps } from './intent-service'
 import { intentKey, isUnderWay, noteUnderWay, whenRead } from './intent-shown'
 import type { PureModelUsage } from './pure-model'
 
@@ -134,7 +134,7 @@ function look(place: Place, round: number): Promise<IntentStanding> {
     } catch (error) {
       try {
         // Saved, discarded or taken by another computer meanwhile: there is nothing to say of its reading any more. Cut by closing, it stays as after any other restart.
-        if (!(error instanceof SpecRecordError) && !isAppClosing()) write(place, (current, now) => noteReading(current, 'failed', now, messageOf(error)))
+        if (!(error instanceof SpecRecordError) && !isAppClosing()) write(place, (current, now) => noteReading(current, 'failed', now, ...whyUnread(error)))
       } catch { /* why it could not be read is what is told */ } finally { noteUnderWay('reading', env, id, false) }
       throw error
     }

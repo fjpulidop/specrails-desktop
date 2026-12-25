@@ -4,7 +4,7 @@
  * When it is read, and what becomes of what the reader marks, is `intent-reading.ts`. This is one presentation and one
  * reading: the first in full, afterwards only on what changed.
  */
-import { SpecRecordError, activeCriteria, applyReaderPass, mechanicalProblems, newIntent, openMarks, readerScope, refuse, repositoriesToName, resolveRepositories, type BuildableRepository, type ReaderMark, type SpecActor, type SpecRecord } from '../../specs/domain/spec-record'
+import { SpecRecordError, activeCriteria, applyReaderPass, mechanicalProblems, newIntent, openMarks, readerScope, refuse, repositoriesToName, resolveRepositories, type BuildableRepository, type ReaderMark, type ReadingFailure, type SpecActor, type SpecRecord } from '../../specs/domain/spec-record'
 import { CARD_LIMITS, defineIntent, untouchedQuestions, type DefineInput, type HostKnows } from '../../specs/domain/intent-card'
 import { chainOfSpec } from '../../specs/domain/spec-chain'
 import { refuseElsewhere } from '../../specs/domain/spec-ownership'
@@ -14,8 +14,9 @@ import { READER_SYSTEM_PROMPT, parseReaderAnswer, readerUserPrompt, type ReaderG
 import { fitIntent, settledBeyond, type Place } from '../domain/intent-input'
 import { closeSketch } from '../domain/intent-sketch'
 import { withTheirHand, type IntentFacts } from '../domain/intent-news'
-import type { PureModelRunner, PureModelUsage } from './pure-model'
+import type { PureModelError, PureModelRunner, PureModelUsage } from './pure-model'
 import { HarnessFailure } from './harness-failure'
+import { inOneLine, passingFailure, type PassingFailure } from '../../../turn-failure'
 import { keepSketchPage } from './intent-sketch'
 import { SPECRAILS, type ChangeAuthor } from '../../specs/domain/spec-history'
 
@@ -160,7 +161,18 @@ export async function checkIntent(env: SpecRecordsEnv, id: number, deps: ReaderD
       // Cut, or the Intent is not there to be read any more: asking a model again would change nothing.
       if (deps.signal?.aborted || error instanceof SpecRecordError) throw error
       failure = error
+      // Nor would asking again right away while there is no way to it, its limit is used up or it asks for a session.
+      const why = passes(error)
+      if (why && why !== 'provider') break
     }
   }
-  throw new HarnessFailure(`The Intent could not be read: ${failure instanceof Error ? failure.message : String(failure)}`, failure)
+  const said = failure instanceof Error ? failure.message : String(failure), why = passes(failure)
+  throw new HarnessFailure(`The Intent could not be read: ${said}`, failure, why ? { of: deps.provider, why, said: inOneLine(said) } : undefined)
+}
+const passes = (error: unknown): PassingFailure | null => (error as Partial<PureModelError> | undefined)?.timedOut ? 'provider' : passingFailure({ error: error instanceof Error ? error.message : String(error) })
+/** Why it was not read, as its reading keeps it: what was said, and what it needed when that passes. */
+export function whyUnread(error: unknown): [detail: string, why?: ReadingFailure] {
+  const why = error instanceof HarnessFailure ? error.needs?.why : undefined
+  // It is not opened through Core.
+  return [error instanceof Error ? error.message : String(error), why === 'engine' ? undefined : why]
 }

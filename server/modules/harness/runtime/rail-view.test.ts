@@ -53,10 +53,14 @@ describe('where a rail stands', () => {
     expect(railStanding({ state: 'building' }, { started: true }, idle, false, true)).toBe('paused-limit')
     expect(railStanding({ state: 'building' }, undefined, idle, false, true)).toBe('paused-limit')
     expect(railStanding({ state: 'building' }, { started: true }, working, false, true)).toBe('working')
-    expect(railStanding({ state: 'delivered' }, { started: true }, idle, false)).toBe('watching-ci')
+    const delivered = (...pullRequests: Array<{ repositoryId: string; branch: string; prUrl?: string; local?: true }>) => ({ state: 'delivered' as const, delivery: { deliveredAt: 'then', commits: [], pullRequests } })
+    const published = delivered({ repositoryId: 'app', branch: 'feat/1', prUrl: 'https://example.test/pr/1' })
+    expect(railStanding(published, { started: true }, idle, false)).toBe('watching-ci')
     // Its pull request's checks failed and the agent is putting it right.
-    expect(railStanding({ state: 'delivered' }, { started: true }, working, false)).toBe('working')
-    expect(railStanding({ state: 'delivered' }, { started: true, finished: true }, idle, false)).toBe('delivered')
+    expect(railStanding(published, { started: true }, working, false)).toBe('working')
+    expect(railStanding(published, { started: true, finished: true }, idle, false)).toBe('delivered')
+    // On a branch of this computer there are no checks to watch, also before the supervisor writes that it is over.
+    expect(railStanding(delivered({ repositoryId: 'app', branch: 'feat/1', local: true }), { started: true }, idle, false)).toBe('delivered')
     expect(railStanding({ state: 'stopped' }, { started: true }, working, true)).toBe('stopped')
   })
 

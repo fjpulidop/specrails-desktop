@@ -11,7 +11,8 @@ import type { JournalDraft } from '../../../modules/events-journal'
  *   Stopped, delivered, closed and discarded are settled: nothing more happens
  *   without the person. An Intent that was read waits for them too: for an
  *   answer (`question`, held by `asks`), for their yes (`approval`, by `ready`),
- *   or because it could not be read (`failed`).
+ *   or because it could not be read (`failed`). Not when their yes is given and it
+ *   goes on by itself once it is read.
  * - `chain.standing`: where a chain stands. Stopped, or held by Specrails with
  *   its reason, waits for the person; done and held are settled.
  */
@@ -34,8 +35,10 @@ export function specJournalDrafts(message: unknown): JournalDraft[] {
     if (!summary || typeof id !== 'number' || !state) return []
     const stop = row(summary.stop)
     const stage = text(row(summary.intent)?.stage), checked = text(row(summary.autoCheck)?.state)
+    // One they said yes to before it was read goes on by itself. Only a session is theirs to open.
+    const kept = row(summary.kept), goesOn = !!kept && kept.why !== 'signin'
     // Auto Check that ended without saving, with nothing changed since, leaves the rest to the person as well.
-    const waits = state !== 'intent' ? null : stage === 'asks' || stage === 'ready' || stage === 'failed' ? stage : checked === 'needs-you' ? 'asks' : checked === 'failed' ? checked : null
+    const waits = state !== 'intent' || goesOn ? null : stage === 'asks' || stage === 'ready' || stage === 'failed' ? stage : checked === 'needs-you' ? 'asks' : checked === 'failed' ? checked : null
     // They agreed to have it built, and nobody builds it.
     const failed = state === 'saved' ? row(summary.notStarted) : null
     const pending = Number(row(summary.amendments)?.pending ?? 0) > 0

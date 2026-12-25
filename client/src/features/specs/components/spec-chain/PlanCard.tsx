@@ -15,7 +15,7 @@ import { specApi, type AgreeNeeds } from '../../lib/spec-record-api'
 import { carefulOf, definingDecisions, intentGaps, openMarks, type AgreedNext, type SpecChain } from '../../lib/spec-record'
 import { FreshMark, Part } from '../intent-card/card-parts'
 import { CardGesture, type Notice, type Off } from '../intent-card/CardGesture'
-import { StateAction, StateLine, STAGE_STATE, changedWords, stageWords } from '../intent-card/CardState'
+import { StateAction, StateLine, STAGE_STATE, changedWords, failedWords, stageWords } from '../intent-card/CardState'
 import { isBeingWritten, NOT_SAVED, UNKNOWN } from '../intent-card/IntentCard'
 import { whereToWrite } from '../intent-card/missing'
 import { freshOf, isLeftBy, useFreshOrder, useInFront } from '../intent-card/use-fresh-parts'
@@ -135,7 +135,7 @@ export function PlanCard({ projectId, chain, onOpenSpec }: { projectId: string; 
       <header tabIndex={-1} className="flex min-w-0 items-start gap-2 outline-none">
         <div className="min-w-0 flex-1">
           <h3 className="mb-1 break-words text-strong text-foreground"><span data-testid="chain-name">{chain.name}</span><span className="ml-2 whitespace-nowrap text-caption font-normal text-muted-foreground">{t('chain.count', { count: chain.total })}</span></h3>
-          <StateLine stage={view.stage} state={walking ? 'working' : STAGE_STATE[view.stage]} words={words} looked={view.looked || view.stage === 'checking'} reason={failed.map((id) => standings.get(id)?.record.reading?.detail).find(Boolean)}>
+          <StateLine stage={view.stage} state={walking ? 'working' : STAGE_STATE[view.stage]} words={words} looked={view.looked || view.stage === 'checking'} failed={!walking && view.stage === 'failed' ? failedWords(t, failed.map((id) => standings.get(id)?.record.reading).find((reading) => reading?.detail), chain.kept) : undefined}>
             {!readOnly && walking && <StateAction busy={busy === 'stop-auto-check'} label={t('autoCheck.stop')} testId="chain-auto-check-stop" onClick={() => void run('stop-auto-check', () => specApi.stopAutoCheckChain(projectId, chain.id))} />}
             {!readOnly && !walking && view.stage === 'failed' && <StateAction busy={again.busy !== null} label={t('card.retry')} testId="chain-check" onClick={() => void again.run('check', () => Promise.all(failed.map((id) => specApi.check(projectId, id))))} />}
             {!readOnly && !walking && view.stage === 'unread' && <StateAction busy={busy === 'auto-check'} label={t('card.check.run')} title={t('chain.autoCheck.explain')} testId="chain-auto-check" onClick={autoCheck} />}

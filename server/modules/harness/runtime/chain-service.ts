@@ -5,7 +5,7 @@
  * Building the Specs of a chain one after another is `chain-build.ts`.
  */
 import { SpecChainError, adoptChain, chainListOrder, personStartRefusal, chainOfSpec, chainPlace, chainProgress, changeChain, holdChain, launchChain, memberFinished, newChain, type ChainInput, type ChainMember, type ChainProgress, type SpecChain } from '../../specs/domain/spec-chain'
-import { SpecRecordError, discardSpec, repositoriesToName, setRule, type AgreedNext, type AutoCheck, type AutoCheckChange, type SpecRecord, type SpecStop } from '../../specs/domain/spec-record'
+import { SpecRecordError, discardSpec, repositoriesToName, setRule, type AutoCheck, type AutoCheckChange, type KeptYes, type SpecRecord, type SpecStop } from '../../specs/domain/spec-record'
 import { intentView, planView, triedAgain, type IntentView } from '../../specs/domain/intent-card'
 import { refuseElsewhere } from '../../specs/domain/spec-ownership'
 import { deleteSpecChain, listSpecChains, nextSpecChainId, readSpecChain } from '../../specs/runtime/spec-record-store'
@@ -14,7 +14,7 @@ import { shownIntent } from './intent-shown'
 import { keptAgreement } from './kept-agreements'
 import type { BuildEnv } from './build-service'
 import { planAutoCheckOf, type PlanAutoCheck } from './plan-auto-check-runs'
-import { readRailState } from './rail-supervisor'
+import { deliveredPullRequests, readRailState } from './rail-supervisor'
 import { criteriaProven, onRail, railStanding, railStandingThere, type RailStanding } from './rail-view'
 import { readSpecWorkspace } from './spec-workspace'
 import type { ChangeAuthor } from '../../specs/domain/spec-history'
@@ -26,7 +26,7 @@ function recordOf(env: BuildEnv, id: number): SpecRecord | undefined {
   try { return loadSpec(env, id).record } catch (error) { if (error instanceof SpecNotFoundError) return undefined; throw error }
 }
 function memberOf(env: BuildEnv, record: SpecRecord): ChainMember {
-  return { id: record.id, title: record.title, state: record.state, ...(record.mode ? { mode: record.mode } : {}), ...(readRailState(env, record.id)?.finished ? { railFinished: true } : {}),
+  return { id: record.id, title: record.title, state: record.state, ...(record.mode ? { mode: record.mode } : {}), ...(readRailState(env, record.id)?.finished ? { railFinished: true } : {}), ...(deliveredPullRequests(record).length ? { published: true } : {}),
     ...(record.state === 'stopped' && record.stop?.rule === 'prClosed' ? { prClosed: true } : {}) }
 }
 
@@ -85,7 +85,7 @@ export interface ChainView extends ChainProgress {
   /** Not launched, with Intents in it: how they stand together, and which ones the person has in front. */
   intent?: IntentView
   /** The person agreed to it while it was being read: what follows as soon as that ends. */
-  kept: { then: AgreedNext } | null
+  kept: KeptYes | null
   members: ChainMemberView[]
 }
 

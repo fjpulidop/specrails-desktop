@@ -14,6 +14,7 @@ import { notifyError } from '../../../../lib/notify-error'
 import { cn } from '../../../../lib/utils'
 import { PRIMARY_ACTION, RunPrimaryButton } from '../../../missions/components/run-primary'
 import { specApi, untilDone } from '../../lib/spec-record-api'
+import { notDeliveredWords } from '../../lib/refusal-words'
 import { abandonedTasks, personTasks, type PersonTask, type SpecAmendment, type SpecStanding } from '../../lib/spec-record'
 import { stopWords } from './spec-words'
 import { useCommandConsent } from './CommandsElsewhere'
@@ -69,7 +70,7 @@ export function SpecPersonTasks({ projectId, standing, conversationId, readOnly 
     void run('deliver', async () => {
       const answer = await untilDone(() => specApi.deliver(projectId, record.id, acceptOpenFindings ? { acceptOpenFindings: true } : {}), setElapsed)
       if (answer.delivered) toast.success(t('deliver.done'))
-      else notifyError(t('deliver.notDelivered'), { detail: answer.reason, id: `spec-deliver:${record.id}` })
+      else notifyError(t('deliver.notDelivered'), { detail: notDeliveredWords(t, answer), id: `spec-deliver:${record.id}`, duration: 15_000 })
     })
   }
   const resumeLive = (): void => {

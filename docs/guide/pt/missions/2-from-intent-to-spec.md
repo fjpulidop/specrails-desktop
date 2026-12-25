@@ -54,7 +54,7 @@ Dizê-lo na conversa também conta: «avança», «deixa-o a construir». A Spec
 
 ## O que faz o Auto Check
 
-O Auto Check é um segundo leitor, que não viu a sua conversa. Lê o Intent como o leria um agente que tivesse de o construir sozinho, e assinala o que é vago, o que nenhum critério cobre e o que teria de adivinhar. O agente da sua missão responde ao que o projeto já responde e corrige o resto; o que só você sabe passa a ser uma pergunta do cartão. O Auto Check lê duas vezes no máximo, e da segunda só o que mudou. Se não for possível ler o Intent, o cartão di-lo e oferece **Tentar novamente**.
+O Auto Check é um segundo leitor, que não viu a sua conversa. Lê o Intent como o leria um agente que tivesse de o construir sozinho, e assinala o que é vago, o que nenhum critério cobre e o que teria de adivinhar. O agente da sua missão responde ao que o projeto já responde e corrige o resto; o que só você sabe passa a ser uma pergunta do cartão. O Auto Check lê duas vezes no máximo, e da segunda só o que mudou. Se não for possível ler o Intent, o cartão diz porquê e oferece **Tentar novamente**. Quando é algo passageiro, como ficar sem ligação, o sim que já deu mantém-se: tenta-se de novo sozinho e, assim que for lido, segue em frente.
 
 O que ficou resolvido está no fim do cartão, em **Auto Check**. Se ainda houver algo que ele mudaria, escolha **Usar**, **Deixar o agente resolver** ou **Está bem assim**. Também pode dizer que sim com isso pendente. Se surgir enquanto o seu sim espera pela leitura, o cartão mostra-lho primeiro e pede um segundo clique.
 
