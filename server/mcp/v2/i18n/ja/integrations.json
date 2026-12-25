@@ -22,7 +22,7 @@
   "summary.code_tree": "ファイルとフォルダー {{count}} 件{{more}}。",
   "summary.code_find": "「{{query}}」に一致するファイルが {{count}} 件あります。",
   "summary.code_search": "「{{query}}」に一致する行が {{count}} 行あります。",
-  "summary.code_search_none": "「{{query}}」に一致する行はありません。",
+  "summary.code_search_none": "「{{query}}」に一致する行はありません。ドットで始まる名前（.github、.env など）、ロックファイル、ビルドフォルダーは検索しません。",
   "summary.code_search_literal": "検索は書かれたとおりの文字列で行います。正規表現は使えません。",
   "summary.code_search_any": "「{{query}}」とそのまま書かれた行がないため、各部分を別々に検索しました。",
   "summary.code_search_more": "「{{query}}」に一致する行は {{files}} 個のファイルに全部で {{total}} 行あり、これは最初の {{count}} 行です。残りを見るには path か query を絞ってください。",
