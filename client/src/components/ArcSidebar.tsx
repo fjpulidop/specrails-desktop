@@ -1147,8 +1147,8 @@ export function ArcSidebar({
   async function handleRemove(project: DesktopProject) {
     try {
       await removeProject(project.id)
-    } catch {
-      // errors handled via toast in parent
+    } catch (error) {
+      notifyError(t('settings:desktop.projectRemoveFailed'), { detail: (error as Error).message, retry: () => void handleRemove(project) })
     }
   }
 
