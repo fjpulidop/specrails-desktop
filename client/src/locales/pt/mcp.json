@@ -132,9 +132,6 @@
     "threshold": "Perguntar antes de gastar",
     "thresholdHelp": "Uma IA ligada pergunta-lhe primeiro quando o trabalho que inicia pode custar mais do que isto, ou inicia mais de um rail. Os pull requests, as integrações e as eliminações perguntam sempre.",
     "thresholdInvalid": "Introduza um valor de 0 a {{max}}",
-    "v2": "Ferramentas MCP simplificadas",
-    "v2Help": "15 ferramentas com os próximos passos prontos, espera sem consultas repetidas e respostas no seu idioma. Ativadas por predefinição; desative para dar aos clientes o conjunto de ferramentas anterior. Aplica-se a novas sessões do cliente.",
-    "v2Forced": "Definido por SPECRAILS_MCP_V2 no ambiente.",
     "saveFailed": "Não foi possível guardar a configuração do MCP"
   }
 }

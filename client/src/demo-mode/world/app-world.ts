@@ -46,7 +46,7 @@ const webhookOf = (id: string): Webhook => webhooks.find(item => item.id === id)
 const mobileStatus = () => ({ ...mobile, running: mobile.enabled, port: 4_202, certFingerprint: 'a41f09c27be3485d9e60f1c2b7d8354aa41f09c27be3485d9e60f1c2b7d8354a', desktopName: 'Demo' })
 const mcpStatus = () => ({
   enabled: mcp.enabled, running: mcp.enabled, activeSessions: mcp.enabled && mcp.session ? 1 : 0, toolCount: MCP_TOOLS, tiers: mcp.tiers, tokenHint: '…demo',
-  confirmAboveUsd: mcp.confirmAboveUsd, v2: { enabled: true, forcedByEnv: false },
+  confirmAboveUsd: mcp.confirmAboveUsd, confirmInClient: true, choicesInClient: true,
 })
 const CLIENTS: Record<Client, { file: string; command: string }> = {
   claude: { file: '~/.claude.json', command: 'claude mcp add --scope user --transport stdio specrails -- specrails-mcp' },
@@ -126,7 +126,7 @@ export const appRoutes: Route[] = [
   ['GET', '/api/mcp-admin/token', () => ({ token: 'specrails-demo' })],
   ['POST', '/api/mcp-admin/regenerate-token', () => ({ ok: true, tokenHint: '…demo' })],
   ['PATCH', '/api/mcp-admin/tiers', (_params, body) => { mcp = { ...mcp, tiers: { ...mcp.tiers, ...body } }; return { ok: true, tiers: mcp.tiers } }],
-  ['PATCH', '/api/mcp-admin/preferences', (_params, body) => { if (typeof body.confirmAboveUsd === 'number') mcp = { ...mcp, confirmAboveUsd: body.confirmAboveUsd }; const { confirmAboveUsd, v2 } = mcpStatus(); return { confirmAboveUsd, v2 } }],
+  ['PATCH', '/api/mcp-admin/preferences', (_params, body) => { if (typeof body.confirmAboveUsd === 'number') mcp = { ...mcp, confirmAboveUsd: body.confirmAboveUsd }; return { ok: true, confirmAboveUsd: mcp.confirmAboveUsd } }],
   ['GET', '/api/mcp-admin/connect', () => ({ available: true, clients: (Object.keys(CLIENTS) as Client[]).map(client => ({ client, installed: true, configPath: CLIENTS[client].file, state: mcp.clients[client] ? 'connected' : 'not_connected', command: CLIENTS[client].command })) })],
   ['POST', '/api/mcp-admin/connect', (_params, body) => connect(body)],
 
