@@ -6,6 +6,7 @@
  * on. The person stopping it, here or in a Spec, ends the walk; so does a failure of Specrails,
  * which the next Intent would meet too. It never launches the chain.
  */
+import { isAppClosing } from '../../../process-admission'
 import { SpecChainError, type SpecChain } from '../../specs/domain/spec-chain'
 import { refuseElsewhere } from '../../specs/domain/spec-ownership'
 import { SpecRecordError, type SpecRecord } from '../../specs/domain/spec-record'
@@ -62,6 +63,7 @@ async function walkPlan(env: BuildEnv, chainId: string, ports: PlanAutoCheckPort
     ports.onMove(chain)
     try {
       await startAutoCheck(SPECRAILS, env, id, ports.readerOf(loadSpec(env, id).record), ports.onStep).done
+      if (isAppClosing()) return
       const ended = loadSpec(env, id).record.autoCheck
       if (ended?.state === 'stopped' && ended.reason === 'person') walk.stopped = true
       else if (ended?.state === 'failed') { settle(env, chainId, ports, 'failed'); return }

@@ -5,6 +5,7 @@
  * the agent: it is for when nobody is there. Any change that is not its own stops it: the person's hand goes first. It
  * ends saved, or stops and says why, and what it settled until then stays.
  */
+import { isAppClosing } from '../../../process-admission'
 import { beginAutoCheck, endAutoCheck, finishAutoCheck, mayReadAgain, nextPass, settleMarks } from '../../specs/domain/auto-check'
 import { noteReading } from '../../specs/domain/intent-card'
 import { SpecRecordError, type AutoCheck, type SpecRecord } from '../../specs/domain/spec-record'
@@ -74,6 +75,8 @@ async function settleAll(env: SpecRecordsEnv, id: number, deps: ReaderDeps, begu
     if (env.ownership?.elsewhere({ spec: id })) return
     // Or this number is now another Spec's, and this one goes on under the next.
     if (loadSpec(env, id).record.createdAt !== begun.createdAt) return
+    // Cut by closing: on opening, its record says by itself that it was interrupted (`shownIntent`).
+    if (isAppClosing()) return
     if (run.controller.signal.aborted) end('stopped', run.why)
     else if (error instanceof ChangedMeanwhile) end('stopped', 'edited')
     else if (error instanceof SpecRecordError) end('needs-you', 'marks', [error.message, ...(error.details ?? [])].join(' '))

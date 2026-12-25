@@ -238,12 +238,15 @@ One gesture accepts an Intent, saves it and, when they say so, starts its buildi
   answered at once (`kept`), waits here and goes on by itself when the reading ends, unless by then it says something
   else or something of it is theirs to answer. No window has to stay open for it, and it is written down: if Specrails
   closes first, `goOnWithKept` takes it up on opening, in a cloud profile once this computer knows what the others did.
-  Every view of a Spec or of a chain says it, and taking it back lets go of it.
+  The standing of a Spec (`build/state`) and the view of a chain say it, and taking it back lets go of it.
 - [runtime/presses.ts](runtime/presses.ts): each press goes with a name of its own (`press`), the same however many
   times it is sent. One that is known is answered with how the Spec stands, also after it was taken back: a phone that
   never heard the answer, or a window that lost the connection, does not agree twice.
 - [runtime/about-to-start.ts](runtime/about-to-start.ts): fetching and cutting the checkouts takes a while. A start
   that closing Specrails cut there is told on opening, on the Spec that stayed saved.
+- What closing cuts did not fail (`isAppClosing`, in [process-admission.ts](../../process-admission.ts)): a reading, an
+  Auto Check or the next step of a chain is not written as failed. It stays as a crash would have left it, and opening
+  Specrails again goes on with it or says that it was interrupted.
 - [runtime/undo-service.ts](runtime/undo-service.ts): taking it back takes back their last gesture. A start that came
   apart from the yes goes back to saved; a yes, to an Intent with everything they had answered. Only while nothing is
   done: a proof, a decision or an amendment of the build is work, and so is anything in its checkout that measuring

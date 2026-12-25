@@ -18,6 +18,7 @@ export const listBackgroundProcesses = onlyOnAComputer
 export const resolveBackgroundCwd = onlyOnAComputer
 export const backgroundProcessHooks = () => ({})
 export const stopOwnedBackgroundProcess = onlyOnAComputer
+export const onceItSpeaks = onlyOnAComputer
 export const missionCheckout = (): null => null
 export const withAppUrls = <Row>(rows: Row): Row => rows
 export const mobileTests = () => null

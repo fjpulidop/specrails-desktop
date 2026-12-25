@@ -2,6 +2,7 @@ import fs from 'fs'
 import os from 'os'
 import path from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beginAppProcessQuiescence, resetProcessAdmissionForTests } from '../../../process-admission'
 import { acceptCriteria, applyReaderPass, closeSpec, markDelivered, saveSpec, setRule, startBuilding, type SpecMode } from '../../specs/domain/spec-record'
 import { changeSpec, loadSpec } from '../../specs/runtime/spec-records'
 import { readSpecChain, writeSpecChain } from '../../specs/runtime/spec-record-store'
@@ -348,6 +349,10 @@ describe('the supervisor, running over the rails', () => {
     conversations['conv-1'] = base({ turnsEnded: 1 }); content = 'c2'
     await superviseRails(p)
     expect(loadSpec(env, id).record.state).toBe('building')
+    // Closing cuts what was going on, and Specrails did not fail for that.
+    beginAppProcessQuiescence()
+    try { noteHarnessOutcome(env, id, true) } finally { resetProcessAdmissionForTests() }
+    expect(readRailState(env, id)!.harnessFailures).toBe(1)
     noteHarnessOutcome(env, id, true)
     conversations['conv-1'] = base({ turnsEnded: 2 }); content = 'c3'
     await superviseRails(p)

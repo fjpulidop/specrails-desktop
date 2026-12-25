@@ -2,6 +2,7 @@ import fs from 'fs'
 import os from 'os'
 import path from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beginAppProcessQuiescence, resetProcessAdmissionForTests } from '../../../process-admission'
 import { SpecChainError, type SpecChain } from '../../specs/domain/spec-chain'
 import { OwnershipError } from '../../specs/domain/spec-ownership'
 import { acceptCriteria, applyReaderPass, closeSpec, discardSpec, markDelivered, saveSpec, stopBuilding, SpecRecordError } from '../../specs/domain/spec-record'
@@ -378,6 +379,19 @@ describe('the supervisor, running over the chains', () => {
     await superviseChains(p)
     expect(started).toEqual([first])
     expect(loadChain(env, 'K1').heldReason).toBeUndefined()
+  })
+
+  it('goes on by itself when it was closing that cut the start of a Spec', async () => {
+    const first = spec('First')
+    createChain(env, { name: 'M', specs: [first] })
+    launchChainByPerson(PERSON, env, 'K1')
+    const p = ports()
+    failNext = 'The checkout could not be cut.'
+    beginAppProcessQuiescence()
+    try { await superviseChains(p) } finally { resetProcessAdmissionForTests() }
+    expect(loadChain(env, 'K1')).toMatchObject({ state: 'running' })
+    await superviseChains(p)
+    expect(started).toEqual([first])
   })
 
   it('does not write over a chain the person held while a Spec was being started', async () => {

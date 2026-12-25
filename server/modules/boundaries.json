@@ -1587,6 +1587,7 @@
         "crypto"
       ],
       "runtime/agree-service.ts": [
+        "../../../process-admission",
         "../../specs/domain/intent-card",
         "../../specs/domain/spec-chain",
         "../../specs/domain/spec-history",
@@ -1614,6 +1615,7 @@
         "./kept-agreements"
       ],
       "runtime/auto-check-service.ts": [
+        "../../../process-admission",
         "../../specs/domain/auto-check",
         "../../specs/domain/intent-card",
         "../../specs/domain/spec-history",
@@ -1676,6 +1678,7 @@
         "path"
       ],
       "runtime/chain-build.ts": [
+        "../../../process-admission",
         "../../specs/domain/spec-chain",
         "../../specs/domain/spec-delivery",
         "../../specs/domain/spec-history",
@@ -1807,6 +1810,7 @@
         "path"
       ],
       "runtime/intent-reading.ts": [
+        "../../../process-admission",
         "../../specs/domain/intent-card",
         "../../specs/domain/spec-history",
         "../../specs/domain/spec-record",
@@ -1881,6 +1885,7 @@
         "../../specs/runtime/spec-records"
       ],
       "runtime/plan-auto-check-service.ts": [
+        "../../../process-admission",
         "../../specs/domain/spec-chain",
         "../../specs/domain/spec-history",
         "../../specs/domain/spec-ownership",
@@ -1935,6 +1940,7 @@
         "./rail-supervisor"
       ],
       "runtime/rail-supervisor.ts": [
+        "../../../process-admission",
         "../../specs/domain/spec-chain",
         "../../specs/domain/spec-history",
         "../../specs/domain/spec-progress",

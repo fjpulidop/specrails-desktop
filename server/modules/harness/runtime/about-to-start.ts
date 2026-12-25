@@ -20,7 +20,7 @@ export async function aboutToStart<T>(projectHome: string, item: Buildable, mode
   try { return await work() } finally { writeNotes(projectHome, NOTES, others()) }
 }
 
-const CLOSED: NotStartedWhy = { code: 'closed-before-start', reason: 'Specrails closed before it started.' }
+export const CLOSED: NotStartedWhy = { code: 'closed-before-start', reason: 'Specrails closed before it started.' }
 /** Once a project opens, before anybody looks at it: what was left there is still saved, and says why. */
 export function tellClosedBeforeStart(env: SpecRecordsEnv): void {
   for (const { item, mode } of readNotes<AboutToStart>(env.projectHome, NOTES)) {

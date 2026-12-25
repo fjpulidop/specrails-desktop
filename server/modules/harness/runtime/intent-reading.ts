@@ -10,6 +10,7 @@
  * All of it lives in memory. After a restart nobody is at it, and the Intent says by itself what is still to be read
  * (`shownIntent`).
  */
+import { isAppClosing } from '../../../process-admission'
 import { beginReading, closeReading, intentView, isInPassing, lookedAtProject, looksFor, noteReading } from '../../specs/domain/intent-card'
 import { SPECRAILS, type ChangeAuthor } from '../../specs/domain/spec-history'
 import { SpecRecordError, openMarks, saveSpec, type ReaderMark, type SpecRecord } from '../../specs/domain/spec-record'
@@ -132,8 +133,8 @@ function look(place: Place, round: number): Promise<IntentStanding> {
       return read
     } catch (error) {
       try {
-        // Saved, discarded or taken by another computer meanwhile: there is nothing to say of its reading any more.
-        if (!(error instanceof SpecRecordError)) write(place, (current, now) => noteReading(current, 'failed', now, messageOf(error)))
+        // Saved, discarded or taken by another computer meanwhile: there is nothing to say of its reading any more. Cut by closing, it stays as after any other restart.
+        if (!(error instanceof SpecRecordError) && !isAppClosing()) write(place, (current, now) => noteReading(current, 'failed', now, messageOf(error)))
       } catch { /* why it could not be read is what is told */ } finally { noteUnderWay('reading', env, id, false) }
       throw error
     }

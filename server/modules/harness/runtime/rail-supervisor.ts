@@ -11,6 +11,7 @@
 import fs from 'fs'
 import path from 'path'
 import { randomUUID } from 'crypto'
+import { isAppClosing } from '../../../process-admission'
 import { closeSpec, pullRequestClosed, stopBuilding, type SpecRecord, type SpecStop } from '../../specs/domain/spec-record'
 import { buildsHere, changeSpec, onBoard, saveChain, specRules, type SpecChange } from '../../specs/runtime/spec-records'
 import { listSpecChains, listSpecRecords, readSpecRecord, specRecordDir } from '../../specs/runtime/spec-record-store'
@@ -125,10 +126,10 @@ export function resetRailState(env: BuildEnv, id: number): void {
 }
 /** Its launch was taken back: nothing is remembered of it. */
 export function forgetRailState(env: BuildEnv, id: number): void { fs.rmSync(stateFile(env, id), { force: true }) }
-/** A failure of Specrails itself while this Spec was being worked on; any success clears the count. */
+/** A failure of Specrails itself while this Spec was being worked on, and closing is not one; any success clears the count. */
 export function noteHarnessOutcome(env: BuildEnv, id: number, failed: boolean): void {
   const state = readRailState(env, id)
-  if (!state || (!failed && state.harnessFailures === 0)) return
+  if (!state || (failed ? isAppClosing() : state.harnessFailures === 0)) return
   writeRailState(env, id, { ...state, harnessFailures: failed ? state.harnessFailures + 1 : 0 })
 }
 

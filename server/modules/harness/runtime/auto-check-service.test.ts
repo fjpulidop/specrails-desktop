@@ -2,6 +2,7 @@ import fs from 'fs'
 import os from 'os'
 import path from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beginAppProcessQuiescence, resetProcessAdmissionForTests } from '../../../process-admission'
 import { applyReaderPass, proposeIntent, type SpecRecord } from '../../specs/domain/spec-record'
 import { changeSpec, loadSpec, specHash, summarizeSpec, type SpecChange, type SpecRecordsEnv } from '../../specs/runtime/spec-records'
 import { writeSpecRecord } from '../../specs/runtime/spec-record-store'
@@ -118,6 +119,14 @@ describe('Auto Check', () => {
   it('shows as interrupted one that was running when the server closed', () => {
     const left = { ...now(), autoCheck: { state: 'running' as const, pass: 2, maxPasses: 2, startedAt: '', changes: [] } }
     expect(shownIntent(env, left).autoCheck).toMatchObject({ state: 'stopped', reason: 'interrupted', pass: 2 })
+  })
+  it('did not fail when it was closing that cut it', async () => {
+    answers = [async () => { beginAppProcessQuiescence(); throw new Error('cut') }, new Error('cut')]
+    try {
+      await run().done
+      expect(shownIntent(env, now()).autoCheck).toMatchObject({ state: 'stopped', reason: 'interrupted' })
+      expect(now().reading?.state).not.toBe('failed')
+    } finally { resetProcessAdmissionForTests() }
   })
   it('lets whoever waits for the reading go on once it has ended', async () => {
     answers = [untilAborted]
