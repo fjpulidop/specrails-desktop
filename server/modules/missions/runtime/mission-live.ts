@@ -19,12 +19,14 @@ interface LiveCall {
 type LivePiece =
   /** `grewAt`: when its last words came. */
   | { kind: 'said'; id: string; startedAt: string; grewAt: string; text: string }
-  /** `now`: the newest of the calls that run. */
-  | { kind: 'work'; id: string; startedAt: string; work: TurnWork; now: LiveCall | null }
+  /** `now`: the newest of the calls that run. `firstSeq`: where they begin in the journal of the turn's session. */
+  | { kind: 'work'; id: string; startedAt: string; work: TurnWork; now: LiveCall | null; firstSeq: number | null }
 export interface LiveTurn {
   turnId: string
   origin: TurnOrigin
   startedAt: string
+  /** Its session in Core; null when it does not run there. */
+  coreSessionId: string | null
   piece: LivePiece | null
   /** The tool it called last, by the provider's own name; null before the first. */
   tool: string | null
@@ -40,10 +42,10 @@ const endListeners = new Set<(conversationId: string) => void>()
 const find = (conversationId: string, turnId: string): LiveTurn | undefined =>
   (Object.keys(lanes) as Lane[]).map((lane) => lanes[lane].get(conversationId)).find((turn) => turn?.turnId === turnId)
 
-export function liveTurnStarted(conversationId: string, lane: Lane, turn: Pick<LiveTurn, 'turnId' | 'origin' | 'startedAt'>): void {
+export function liveTurnStarted(conversationId: string, lane: Lane, turn: Pick<LiveTurn, 'turnId' | 'origin' | 'startedAt'> & Partial<Pick<LiveTurn, 'coreSessionId'>>): void {
   const before = lanes[lane].get(conversationId)
   if (before) inputs.delete(before.turnId)
-  lanes[lane].set(conversationId, { ...turn, piece: null, tool: null })
+  lanes[lane].set(conversationId, { coreSessionId: null, ...turn, piece: null, tool: null })
 }
 
 /** `id`: that of the piece, which is the one its row has. `input`: the preview of the call that begins. */
@@ -67,6 +69,7 @@ export function liveTurnMoved(conversationId: string, turnId: string, id: string
   turn.piece = {
     kind: 'work', id, startedAt: change.piece.startedAt, work: change.work,
     now: running ? { toolId: running.id, tool: running.tool, do: running.do as WorkKind, ...(preview ? { input: preview } : {}), startedAt: running.startedAt } : null,
+    firstSeq: change.piece.seq?.[0] ?? null,
   }
 }
 
@@ -99,9 +102,14 @@ export function onBackgroundTurnEnded(listener: (conversationId: string) => void
 /** What it is saying right now; empty while it works. */
 export const openTextOf = (turn: LiveTurn | null): string => turn?.piece?.kind === 'said' ? turn.piece.text : ''
 
-/** The turn as a window gets it: its open text travels beside it. */
-export function liveTurnView({ turnId, origin, startedAt, piece }: LiveTurn) {
-  return { id: turnId, origin, startedAt, piece: piece?.kind === 'said' ? { kind: piece.kind, id: piece.id, startedAt: piece.startedAt, grewAt: piece.grewAt } : piece }
+/** The turn as a window gets it: its open text travels beside it, and its calls can be read again when Core has them. */
+export function liveTurnView({ turnId, origin, startedAt, coreSessionId, piece }: LiveTurn) {
+  return {
+    id: turnId, origin, startedAt,
+    piece: piece && (piece.kind === 'said'
+      ? { kind: piece.kind, id: piece.id, startedAt: piece.startedAt, grewAt: piece.grewAt }
+      : { kind: piece.kind, id: piece.id, startedAt: piece.startedAt, work: coreSessionId ? { ...piece.work, canOpen: true } : piece.work, now: piece.now }),
+  }
 }
 
 /** How long a last word is waited for, and the longest one: no path, address or key is longer. */

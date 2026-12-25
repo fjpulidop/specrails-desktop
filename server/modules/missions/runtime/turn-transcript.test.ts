@@ -5,7 +5,7 @@ import { callStarted, newTurn, said, type PieceChange, type TurnPieces } from '.
 import { createAgentConversation, listAgentMessages } from '../../agents/runtime/agent-store'
 import { ensureSessionCursor } from './agent-session-store'
 import { liveTurnEnded, liveTurnStarted } from './mission-live'
-import { imageImporter, keepOpenPiece, parseTurnWork, pieceIdOf, saidInTurn, transcribe, withOpenableWork, type TranscribedTurn, type TranscriptPort } from './turn-transcript'
+import { imageImporter, keepOpenPiece, parseTurnWork, pieceIdOf, saidInTurn, transcribe, withOpenableWork, workSpanOf, type TranscribedTurn, type TranscriptPort } from './turn-transcript'
 
 const at = (second: number) => `2026-12-25T10:00:0${second}.250Z`
 
@@ -66,6 +66,28 @@ describe('the rows of a turn', () => {
     expect(withOpenableWork(db, [{ ...messages[0]!, role: 'assistant', content: 'Text' }])[0]!.content).toBe('Text')
     db.prepare('DELETE FROM agent_session_cursors').run()
     expect(work()).not.toHaveProperty('canOpen')
+  })
+
+  it('tell where the calls of the work are, of the one that is open and of the ones that are stored', () => {
+    const { conversationId } = turn, id = pieceIdOf(turn, 0)
+    liveTurnStarted(conversationId, 'person', { turnId: 't1', origin: 'user', startedAt: at(0), coreSessionId: conversationId })
+    move(callStarted(pieces, { id: 'a', tool: 'Bash', input: { command: 'npm test' }, at: at(1), seq: 7 }))
+    expect(told.at(-1)).toMatchObject({ type: 'agent_tool', workId: id, work: { canOpen: true } })
+    expect(workSpanOf(db, conversationId, id)).toEqual({ coreSessionId: conversationId, first: 7, last: null, count: 1 })
+    move(said(pieces, { delta: 'Done.', at: at(2) }))
+    expect(told.find(({ type }) => type === 'agent_message')).toMatchObject({ message: { id, content: expect.stringContaining('"canOpen":true') } })
+    expect(workSpanOf(db, conversationId, id)).toEqual({ coreSessionId: conversationId, first: 7, last: 7, count: 1 })
+    // Not from another conversation, nor for something said.
+    expect(workSpanOf(db, createAgentConversation(db, { provider: 'claude', model: 'haiku' }).id, id)).toBeNull()
+    keepOpenPiece(port, turn)
+    expect(workSpanOf(db, conversationId, pieceIdOf(turn, 1))).toBeNull()
+  })
+
+  it('of a turn that does not run in Core say nothing of opening its work', () => {
+    turn = { ...turn, coreSessionId: null }
+    move(callStarted(pieces, { id: 'a', tool: 'Bash', input: { command: 'npm test' }, at: at(1), seq: null }))
+    expect(told.at(-1)!.work).not.toHaveProperty('canOpen')
+    expect(workSpanOf(db, turn.conversationId, pieceIdOf(turn, 0))).toBeNull()
   })
 
   it('an image that cannot be used is left out, and says so in the log', () => {

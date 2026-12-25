@@ -1988,6 +1988,7 @@
         "./mission-session-projector",
         "./mission-session-summary",
         "./mission-side-question",
+        "./turn-transcript",
         "express",
         "fs",
         "multer"
@@ -2082,7 +2083,9 @@
         "./flow-turn-context",
         "./mission-connectors",
         "./mission-session-projector",
-        "./mission-tool-policy"
+        "./mission-tool-policy",
+        "./turn-transcript",
+        "./turn-work-calls"
       ],
       "runtime/mission-elsewhere-gate.ts": [
         "../../../db",
@@ -2216,7 +2219,12 @@
         "./agent-session-store",
         "./mission-live",
         "./mission-tool-detail",
+        "./turn-work-calls",
         "crypto"
+      ],
+      "runtime/turn-work-calls.ts": [
+        "../../agent-sessions",
+        "./mission-tool-detail"
       ]
     }
   },

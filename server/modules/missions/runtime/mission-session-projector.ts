@@ -270,7 +270,7 @@ export class MissionSessionProjector implements ProjectionSink {
             const isBackground = op.origin !== 'user' || this.detached(op.inputIds)
             this.turns.set(op.turnId, { inputIds: op.inputIds, triggeredBy: op.triggeredBy, isBackground, isLate: this.isCatchingUp && isTranscribed })
             if (this.turns.size > MAX_OPEN_TURNS) this.turns.delete(this.turns.keys().next().value as string)
-            liveTurnStarted(conversationId, isBackground ? 'background' : 'person', { turnId: op.turnId, origin: op.origin, startedAt: op.at })
+            liveTurnStarted(conversationId, isBackground ? 'background' : 'person', { turnId: op.turnId, origin: op.origin, startedAt: op.at, coreSessionId: this.coreSessionId })
             if (isBackground) outbox.push({ type: 'agent_turn_started', conversationId, turnId: op.turnId, origin: op.origin, triggeredBy: op.triggeredBy, ...this.tag, timestamp })
             break
           }

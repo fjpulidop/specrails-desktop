@@ -18,7 +18,7 @@ describe('what the agent of a mission is doing now', () => {
 
   it('keeps the piece that is open for whoever opens the mission in the middle of it, and forgets it when it closes', () => {
     start()
-    expect(liveTurnOf('c', 'person')).toEqual({ turnId: 't1', origin: 'user', startedAt: at(0), piece: null, tool: null })
+    expect(liveTurnOf('c', 'person')).toEqual({ turnId: 't1', origin: 'user', startedAt: at(0), coreSessionId: null, piece: null, tool: null })
     tell(said(pieces, { delta: 'Hello ', at: at(1) }))
     tell(said(pieces, { delta: 'there', at: at(2) }))
     expect(liveTurnOf('c', 'person')!.piece).toEqual({ kind: 'said', id: 'p0', startedAt: at(1), grewAt: expect.any(String), text: 'Hello there' })
@@ -38,6 +38,19 @@ describe('what the agent of a mission is doing now', () => {
     expect(liveTurnOf('c', 'person')!.piece).toMatchObject({ now: { toolId: 'a', input: '{"file_path":"a.ts"}' }, work: { running: 1, failed: 1 } })
     tell(callEnded(pieces, { id: 'a', state: 'done', at: at(4) }))
     expect(liveTurnOf('c', 'person')!.piece).toMatchObject({ now: null, work: { running: 0 } })
+  })
+
+  it('says to a window whether the calls can be read again, and never where they are', () => {
+    start()
+    tell(callStarted(pieces, { id: 'a', tool: 'Bash', input: {}, at: at(1), seq: 7 }))
+    expect(liveTurnView(liveTurnOf('c', 'person')!).piece).toMatchObject({ work: expect.not.objectContaining({ canOpen: true }) })
+    liveTurnStarted('c', 'person', { turnId: 't1', origin: 'user', startedAt: at(0), coreSessionId: 'c' })
+    pieces = newTurn('t1', at(0))
+    tell(callStarted(pieces, { id: 'a', tool: 'Bash', input: {}, at: at(1), seq: 7 }))
+    expect(liveTurnOf('c', 'person')).toMatchObject({ coreSessionId: 'c', piece: { firstSeq: 7 } })
+    const { piece } = liveTurnView(liveTurnOf('c', 'person')!)
+    expect(piece).toMatchObject({ kind: 'work', work: { calls: 1, canOpen: true } })
+    expect(piece).not.toHaveProperty('firstSeq')
   })
 
   it('a call that ends after its piece closed does not bring that piece back', () => {

@@ -188,6 +188,22 @@ describe('the messages of a turn', () => {
     expect(listAgentMessages(db, mission).map(({ id }) => id)).toEqual(expect.arrayContaining([work, heard('agent_stream')[1]!.messageId]))
   })
 
+  it('open their work, while it is done and after it, with the commands and what came back of them', async () => {
+    core.script = (turn) => [{ type: 'turn.tool', turnId: turn, toolUseId: 'a', name: 'Bash', phase: 'started', input: { command: 'npm test' } }]
+    const turn = manager.sendMessage(mission, 'Run the tests')
+    await waitFor(() => heard('agent_tool').length === 1)
+    const work = heard('agent_tool')[0]!.workId as string
+    expect(await manager.workCalls(mission, work)).toEqual([expect.objectContaining({ id: 'a', tool: 'Bash', input: '{"command":"npm test"}' })])
+    core.emit(mission, [{ type: 'turn.tool', turnId: 't1', toolUseId: 'a', name: 'Bash', phase: 'completed', output: '12 passed' }, says('t1', 'All pass.'), ...ends('t1')])
+    await turn
+    await waitFor(() => !manager.isBusy(mission))
+    expect(await manager.workCalls(mission, work)).toEqual([expect.objectContaining({ id: 'a', output: '12 passed' })])
+    expect(await manager.workCalls(mission, 'nothing')).toBeNull()
+    // Where the journal of its session is not, there is nothing to open.
+    db.prepare('DELETE FROM agent_session_cursors').run()
+    expect(await manager.workCalls(mission, work)).toBeNull()
+  })
+
   it('with a generated image: it is a thing said of its own, in its place', async () => {
     await ask('Draw the shop', (turn) => [says(turn, 'Here it is.'), { type: 'turn.image', turnId: turn, imageId: 'i1', path: '/g/shop.png', mimeType: 'image/png' }, says(turn, 'Shall I change it?'), ...ends(turn)])
     expect(listAgentMessages(db, mission).slice(1).map(({ content, attachment_ids }) => [content, attachment_ids])).toEqual([['Here it is.', []], ['', ['att:/g/shop.png']], ['Shall I change it?', []]])

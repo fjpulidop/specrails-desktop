@@ -10,6 +10,8 @@ import { conversationSessionState, ensureSessionCursor, getMissionCoreSession, g
 import { sessionPolicyFor, type CoreSessionTurnContext, type TurnHandle } from './core-session-runner'
 import { MissionSessionProjector, type MissionSessionProjectorDeps, type ProjectedTurnEnd } from './mission-session-projector'
 import { missionSessionBoundary } from './mission-tool-policy'
+import { workSpanOf } from './turn-transcript'
+import { readWorkCalls, type WorkCall } from './turn-work-calls'
 import { connectorsMarker, type ConnectorTurnPlan } from './mission-connectors'
 import type { IntentTurn } from './flow-turn-context'
 
@@ -816,6 +818,15 @@ export class MissionCoreSessions {
     } catch (error) {
       console.warn(`[agent-chat] could not read what ${coreSessionId} was doing: ${(error as Error).message}`)
     }
+  }
+
+  /** The calls of a group, from the journal of the session that made them; null when it is not on this computer. */
+  async workCalls(conversationId: string, workId: string): Promise<WorkCall[] | null> {
+    const at = workSpanOf(this.deps.db, conversationId, workId)
+    const cursor = at && getSessionCursor(this.deps.db, conversationId, at.coreSessionId)
+    if (!cursor) return null
+    const client = await this.deps.registry.acquire(cursor.scope)
+    return readWorkCalls((afterSeq) => client.request('session.events', { sessionId: at.coreSessionId, afterSeq, limit: 500 }), at)
   }
 
   /** Conversation deleted: close its Core session and drop all local state. */

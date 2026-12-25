@@ -9,12 +9,9 @@ import type { DbInstance } from '../../../db'
 import type { PieceChange, SaidPiece, TurnOrigin, TurnWork } from '../../agent-sessions'
 import { addAgentMessage, getAgentMessage, type AgentMessage } from '../../agents/runtime/agent-store'
 import { coreTurnInvocationId, getSessionCursor } from './agent-session-store'
-import { liveTurnMoved, liveTurnOf } from './mission-live'
-import { toolInputDetail } from './mission-tool-detail'
-
-/** Characters of a call's input and output that travel with it; `detail` has the whole input. */
-const MAX_INPUT_PREVIEW = 1_000
-const MAX_OUTPUT_PREVIEW = 4_000
+import { liveTurnMoved, liveTurnOf, liveTurnsOf } from './mission-live'
+import { toolInputPreview, toolInputView, toolOutputView } from './mission-tool-detail'
+import type { WorkSpan } from './turn-work-calls'
 
 export const TURN_WORK_KIND = 'turn-work'
 /** What is stored of a group of calls: never a command, a path or an output. `seq`: where they are in the journal of `session`. */
@@ -84,6 +81,16 @@ export function withOpenableWork<T extends AgentMessage>(db: DbInstance, message
   })
 }
 
+/** Where the calls of a group are, of one that is stored or of one that is open; null when no journal has them. */
+export function workSpanOf(db: DbInstance, conversationId: string, workId: string): WorkSpan & { coreSessionId: string } | null {
+  for (const { coreSessionId, piece } of liveTurnsOf(conversationId)) {
+    if (coreSessionId && piece?.kind === 'work' && piece.id === workId && piece.firstSeq !== null) return { coreSessionId, first: piece.firstSeq, last: null, count: piece.work.calls }
+  }
+  const row = getAgentMessage(db, workId)
+  const work = row?.conversation_id === conversationId ? parseTurnWork(row) : null
+  return work?.session && work.seq ? { coreSessionId: work.session, first: work.seq[0], last: work.seq[1], count: work.calls } : null
+}
+
 function storeSaid({ db, importImage }: TranscriptPort, turn: TranscribedTurn, id: string, piece: Pick<SaidPiece, 'text' | 'startedAt' | 'image'>, endedAt: string): AgentMessage | null {
   // An image is copied once: its row has it already when the journal is read again.
   const stored = piece.image ? getAgentMessage(db, id) : undefined
@@ -104,16 +111,11 @@ function storeWork(db: DbInstance, turn: TranscribedTurn, id: string, piece: { s
   })
 }
 
-function previewOf(input: unknown): string | undefined {
-  if (input === undefined || input === null) return undefined
-  try { return (typeof input === 'string' ? input : JSON.stringify(input) ?? '').slice(0, MAX_INPUT_PREVIEW) || undefined } catch { return undefined }
-}
-
 /** Takes one change of a turn everywhere it goes. The caller owns the transaction. The row it stored, if any. */
 export function transcribe(port: TranscriptPort, turn: TranscribedTurn, change: PieceChange, text: CallText = {}): AgentMessage | null {
   const { conversationId, turnId, origin } = turn
   const id = pieceIdOf(turn, change.piece.index)
-  const input = change.change === 'worked' && change.call.endedAt === null ? previewOf(text.input) : undefined
+  const input = change.change === 'worked' && change.call.endedAt === null ? toolInputPreview(text.input) : undefined
   liveTurnMoved(conversationId, turnId, id, change, input)
   if (change.change === 'grew') {
     port.send({ type: 'agent_stream', conversationId, turnId, origin, messageId: id, startedAt: change.piece.startedAt, offset: change.offset, delta: change.delta, timestamp: new Date().toISOString() })
@@ -122,11 +124,9 @@ export function transcribe(port: TranscriptPort, turn: TranscribedTurn, change: 
   let stored: AgentMessage | null = null
   if (change.change === 'worked') {
     const { call, work } = change
-    const about = { conversationId, turnId, origin, workId: id, do: call.do, work, toolId: call.id }
-    if (call.endedAt === null) {
-      const detail = toolInputDetail(text.input, input)
-      port.send({ type: 'agent_tool', ...about, tool: call.tool, ...(input ? { input } : {}), ...(detail ? { detail: detail.detail, ...(detail.truncated ? { detailTruncated: true } : {}) } : {}), timestamp: call.startedAt })
-    } else port.send({ type: 'agent_tool_result', ...about, output: (text.output ?? '').slice(0, MAX_OUTPUT_PREVIEW), ...(call.state === 'failed' || call.state === 'asked' ? { isError: true } : {}), timestamp: call.endedAt })
+    const about = { conversationId, turnId, origin, workId: id, do: call.do, work: turn.coreSessionId ? { ...work, canOpen: true } : work, toolId: call.id }
+    if (call.endedAt === null) port.send({ type: 'agent_tool', ...about, tool: call.tool, ...toolInputView(text.input), timestamp: call.startedAt })
+    else port.send({ type: 'agent_tool_result', ...about, output: toolOutputView(text.output), ...(call.state === 'failed' || call.state === 'asked' ? { isError: true } : {}), timestamp: call.endedAt })
     if (change.closed) stored = storeWork(port.db, turn, id, change.piece, work)
   } else stored = 'work' in change ? storeWork(port.db, turn, id, change.piece, change.work) : storeSaid(port, turn, id, change.piece, change.endedAt)
   if (stored) port.send({ type: 'agent_message', conversationId, message: withOpenableWork(port.db, [stored])[0], timestamp: new Date().toISOString() })

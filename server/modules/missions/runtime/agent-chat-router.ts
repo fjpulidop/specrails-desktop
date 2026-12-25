@@ -49,6 +49,7 @@ import { killBackgroundProcessesForChat, listBackgroundProcesses, purgeBackgroun
 import { decorateAgentInputMessages, getAgentInput, AgentInputConflictError, AgentInputLimitError } from './agent-input-store'
 import { askSideQuestion, SideQuestionError, validateSideQuestionRequest, type SideQuestionDeps } from './mission-side-question'
 import { elsewhereRefusal, missionElsewhereGate } from './mission-elsewhere-gate'
+import { withOpenableWork } from './turn-transcript'
 import { SessionRenewalError, summaryLanguage, writeSessionSummary, type SessionSummaryDeps } from './mission-session-summary'
 import { missionPlanView } from './mission-plan'
 import { normalizePlanReminderPatch } from './mission-plan-reminder'
@@ -480,7 +481,7 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     }
     res.json({
       conversation,
-      messages: decorateAgentInputMessages(desktopDb, listAgentMessages(desktopDb, conversation.id)),
+      messages: withOpenableWork(desktopDb, decorateAgentInputMessages(desktopDb, listAgentMessages(desktopDb, conversation.id))),
       pendingMessages: manager.pendingMessages(conversation.id),
       live: manager.conversationLive(conversation.id),
       // Every sub-agent by default (unchanged). `?subagents=recent`: the running ones and the
@@ -618,6 +619,19 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
       return
     }
     res.json(pageSubagentEvents(desktopDb, conversation.id, String(req.params.subagentId), after, limit))
+  })
+
+  // The calls of one group of a turn (the `turn-work` rows of the conversation, or the one that is open).
+  router.get('/conversations/:id/work/:workId', async (req: Request, res: Response) => {
+    const conversation = getAgentConversation(desktopDb, String(req.params.id))
+    if (!conversation || conversation.deleted_at) { res.status(404).json({ error: 'Unknown conversation' }); return }
+    try {
+      const calls = await manager.workCalls(conversation.id, String(req.params.workId))
+      if (!calls) { res.status(404).json({ error: 'The calls of this work are not on this computer', code: 'work_not_here' }); return }
+      res.json({ calls })
+    } catch (err) {
+      res.status(502).json({ error: err instanceof Error ? err.message : 'Could not read the calls' })
+    }
   })
 
   router.post('/conversations/:id/subagents/stop', async (req: Request, res: Response) => {

@@ -50,3 +50,21 @@ export function toolInputDetail(input: unknown, preview?: string): { detail: str
   }
   return null
 }
+
+/** Characters of a call's input and output that travel with it; `detail` has the whole input. */
+const MAX_INPUT_PREVIEW = 1_000
+const MAX_OUTPUT_PREVIEW = 4_000
+
+export function toolInputPreview(input: unknown): string | undefined {
+  if (input === undefined || input === null) return undefined
+  return (typeof input === 'string' ? input : stringify(input) ?? '').slice(0, MAX_INPUT_PREVIEW) || undefined
+}
+
+/** What a window gets of the input of a call: a preview and, when that is not all of it, the whole. */
+export function toolInputView(input: unknown): { input?: string; detail?: string; detailTruncated?: true } {
+  const preview = toolInputPreview(input)
+  const detail = toolInputDetail(input, preview)
+  return { ...(preview ? { input: preview } : {}), ...(detail ? { detail: detail.detail, ...(detail.truncated ? { detailTruncated: true } : {}) } : {}) }
+}
+
+export const toolOutputView = (output: string | null | undefined): string => (output ?? '').slice(0, MAX_OUTPUT_PREVIEW)

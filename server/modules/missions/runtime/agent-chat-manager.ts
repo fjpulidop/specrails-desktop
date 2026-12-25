@@ -864,6 +864,11 @@ export class AgentChatManager {
     return { ...state, subagents: listSubagents(this._db, conversationId) }
   }
 
+  /** The calls of a group of a turn, whole; null when they cannot be read on this computer. */
+  async workCalls(conversationId: string, workId: string) {
+    return this._coreSessions?.workCalls(conversationId, workId) ?? null
+  }
+
   /** Stop a mission's background sub-agents through its Core session. */
   async stopSubagents(conversationId: string, subagentIds?: string[]): Promise<string[]> {
     const conversation = getAgentConversation(this._db, conversationId)
@@ -1223,7 +1228,7 @@ export class AgentChatManager {
         messageId: message.id,
         ...(next.options.byOrder ? { byOrder: next.options.byOrder } : {}),
         deliveryReceipt: message.delivery_receipt,
-        timestamp: new Date().toISOString(),
+        timestamp: message.created_at,
       })
       await this._runTurnSafely(conv, next.text, next.options)
       this._abortedTurns.delete(conversationId)
