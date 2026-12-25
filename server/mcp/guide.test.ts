@@ -48,7 +48,7 @@ describe('operator guide topics', () => {
 
   it('describes the new flow and none of the retired ones', () => {
     const all = GUIDE_TOPICS.map((entry) => entry.body()).join('\n')
-    for (const phrase of ["specrails_mission(action:'intent'", 'input.step', 'input.plan', 'check: true', 'judgement', 'deliver', 'independent review', 'keep the bar', 'No progress', 'chains', 'workspace-plan', 'acknowledge_updates']) {
+    for (const phrase of ['specrails_mission(intent)', '`steps`', 'Auto Check', '`agree` and `undo`', '`words`', 'deliver', 'independent review', 'keep the bar', 'No progress', 'chains', 'workspace-plan', 'acknowledge_updates']) {
       expect(all.toLowerCase()).toContain(phrase.toLowerCase())
     }
     expect(all).not.toMatch(/specrails_(runs|rails|blueprint|deliveries|jobs|guide)\b/)

@@ -10,7 +10,7 @@ import { AGENT_CAPABILITY_HEADER } from '../../../modules/missions/runtime/agent
 import { acknowledgeAgentInputsRead, acknowledgeAgentSteering, onAgentSteering, runWithAgentSteering } from '../../../modules/missions/runtime/agent-steering'
 import { personWroteSince } from '../../../modules/missions/runtime/person-messages'
 import { actionEnum } from '../../tools/actions'
-import { ALONE_DESTRUCTIVE_REFUSAL, ALWAYS_LOAD_META_KEY, getActiveProject, needsPersonYes, recordMissionMcpAction, toolTierAllowed, type McpToolContext, type ToolHandlerExtra } from '../../tools/types'
+import { ALONE_DESTRUCTIVE_REFUSAL, ALWAYS_LOAD_META_KEY, getActiveProject, needsPersonYes, recordMissionMcpAction, toolTierAllowed, type McpToolContext, type McpToolSpec, type ToolHandlerExtra } from '../../tools/types'
 import { shortHash } from './canonical'
 import { askPerson, bindingArgs, carriesSecret, confirmationLedger, conversationConfirmationKey, readConfirmInClient, readConfirmThreshold, type ConfirmationLedger, type Preview, type VerifyFailure } from './confirm'
 import { askChoice, askOf, compactChoices, hasDecision, menuOtherOf, readChoicesInClient, withField, type ChoicePoint } from './choices'
@@ -227,6 +227,8 @@ export interface V2CallContext extends McpToolContext {
     confirmedInClient?: boolean
     /** The catalog this call was registered with (help, describe, validate). */
     catalog: V2Catalog
+    /** The mission agent's own tool, which the catalog does not have. */
+    own: readonly OwnTool[]
     /**
      * Runs another catalog call (an offer's `call`) through its registered
      * callback: the target's own tier, required fields, confirmation protocol
@@ -251,8 +253,12 @@ function envelopeOfResult(reply: CallToolResult): V2Envelope {
   return reply.structuredContent as unknown as V2Envelope
 }
 
+/** A tool that only some sessions have, as far as help tells of it. */
+export type OwnTool = Pick<McpToolSpec, 'name' | 'description' | 'inputSchema'>
+
 export interface RegisterOptions {
   catalog: V2Catalog
+  own?: readonly OwnTool[]
   textMode?: TextMode
   ledger?: ConfirmationLedger
   /** Resolves `ctx.v2.dispatch` (registerV2Surface: every registered v2 callback). */
@@ -375,6 +381,7 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
       target: (a, defaultKind, kinds) => resolveTarget(rows(), { ...scope(a), ref: a.ref, defaultKind, kinds, label }, t),
       state: (input) => buildDecisionState(input, { translate: t, policyFor: options.catalog.policyFor, confirmAboveUsd, tierAllowed }),
       catalog: options.catalog,
+      own: options.own ?? [],
       dispatch: async (call) => {
         if (!options.dispatch) throw new V2ToolError('internal', `${label}: no dispatcher registered for ${call.tool}.`)
         return envelopeOfResult(await options.dispatch(call, extra))

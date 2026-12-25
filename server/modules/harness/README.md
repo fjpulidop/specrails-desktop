@@ -1,13 +1,9 @@
 # harness
 
-What stands around the agent that builds a Spec: the checks that are Specrails' own
-and not the agent's, and the tools the agent calls to reach them.
+What stands around the agent that defines and builds a Spec: the checks that are
+Specrails' own and not the agent's, and the tools the agent calls to reach them.
 
-- [domain/intent-reader.ts](domain/intent-reader.ts): the fresh reader of an Intent.
-  Pure: what it is told and how its answer is read. It marks; it never rewrites.
-- [runtime/intent-service.ts](runtime/intent-service.ts): presenting an Intent, having
-  it read, and saving it as a Spec. A failure of Specrails itself (`HarnessFailure`)
-  is retried once and never looks like a refusal.
+- [Defining an Intent](#defining-an-intent), below: its files and how it is read.
 - [runtime/auto-check-service.ts](runtime/auto-check-service.ts): Auto Check, the readings
   settled for the person up to the save. It runs here, one per Spec, and writes each step
   in the record (`autoCheck`). A change that is not its own stops it. The rules of what it
@@ -150,6 +146,45 @@ and not the agent's, and the tools the agent calls to reach them.
   reports it.
 - [runtime/pure-model.ts](runtime/pure-model.ts): one model call with no tools, the
   same way for every provider.
+
+## Defining an Intent
+
+The agent presents it, a reader who was not in the conversation marks it, and the
+agent settles the marks before the person has to look at any of it.
+
+- [domain/intent-input.ts](domain/intent-input.ts): what an agent sends, made to fit. A
+  piece that is wrong costs that piece and never the rest, and the agent is told which part
+  to send again. [runtime/intent-host.ts](runtime/intent-host.ts) says what is really in the
+  project: a path that is not there is not kept.
+- [runtime/define-service.ts](runtime/define-service.ts): an agent presents or corrects an
+  Intent, or the steps of a plan, and is answered once with all of it
+  ([domain/intent-answer.ts](domain/intent-answer.ts) has the words).
+- [runtime/intent-reading.ts](runtime/intent-reading.ts): the cycle. What is presented is
+  read at once, the steps of a plan at the same time, and the same call answers with the
+  marks. What settles them is read once more, except in a small change; then the reading is
+  closed. What whoever builds it can answer is left to them, and what only the person can
+  answer is a question on the card, three at most. A reader that takes longer than the call
+  (`CALL_WAITS_MS`) is told apart, in a turn of its own. The person can agree meanwhile:
+  `readNow` reads what is unread first.
+- **The person's hand goes first.** What they choose on the card is written by code; what
+  they write in their own words goes to the agent (`afterTheirHand`, `askAgent`), and the
+  rest is read again once they leave it alone. The agent learns all they did at the start
+  of its next turn ([runtime/intent-news.ts](runtime/intent-news.ts)).
+- [domain/intent-reader.ts](domain/intent-reader.ts): what the reader is told and how its
+  answer is read. Pure. It marks and never rewrites. It has what the builder will have: what
+  was found, the project's guides and what is already decided, so it does not ask it again. A
+  suggestion with a figure that is in none of that is dropped.
+- [runtime/intent-service.ts](runtime/intent-service.ts): one reading. A failure of
+  Specrails itself (`HarnessFailure`) is retried once and never looks like a refusal.
+- [runtime/intent-shown.ts](runtime/intent-shown.ts): how an Intent stands, with what is
+  under way in memory. After a restart nobody is at it, and it says so.
+- [runtime/harness-hosts.ts](runtime/harness-hosts.ts) `setDefiningHost`: whether the mission's agent is
+  at work, and how to tell it something, bound by [`server/defining-host.ts`](../../defining-host.ts).
+
+Routes: [`project-router-tickets-define.ts`](../../project-router-tickets-define.ts)
+(`/spec-intents`, `/tickets/:id/record/check`, `save`, `auto-check`). The agent's action is
+[`mission-intent.ts`](../../mcp/v2/tools/mission-intent.ts), and what it is told of defining is in
+[`agent-operator-prompt.ts`](../missions/runtime/agent-operator-prompt.ts).
 
 ## What a build costs its agent
 

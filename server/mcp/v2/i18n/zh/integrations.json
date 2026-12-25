@@ -22,7 +22,7 @@
   "summary.code_tree": "{{count}} 个文件和文件夹{{more}}。",
   "summary.code_find": "{{count}} 个文件匹配“{{query}}”。",
   "summary.code_search": "{{count}} 行匹配“{{query}}”。",
-  "summary.code_search_none": "没有与“{{query}}”匹配的行。",
+  "summary.code_search_none": "没有与“{{query}}”匹配的行。不搜索以点开头的名称（.github、.env 等）、锁文件和构建文件夹。",
   "summary.code_search_literal": "按原样查找文本，不支持正则表达式。",
   "summary.code_search_any": "没有哪一行原样包含“{{query}}”，因此分别查找了每个部分。",
   "summary.code_search_more": "与“{{query}}”匹配的共 {{total}} 行，分布在 {{files}} 个文件中，这里是前 {{count}} 行。缩小 path 或 query 可查看其余部分。",

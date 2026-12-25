@@ -695,7 +695,7 @@ export const integrationsTool = defineTool({
     },
     code_search: {
       tier: 'read', required: ['query'],
-      doc: 'Literal source search (not regex; `a|b` finds lines with either) over every file Git does not ignore. path narrows to a folder or a file; options.caseSensitive. Searches every repository when repository is omitted. The summary says when it was cut, and why.',
+      doc: 'Literal source search (not regex; `a|b` finds lines with either) over every file Git does not ignore, except names that begin with a dot, lock files and build folders. path narrows to a folder or a file; options.caseSensitive. Searches every repository when repository is omitted. The summary says when it was cut, and why.',
       handler: async (ctx, args) => {
         const scope = codeScope(ctx, args)
         const query = String(args.query)

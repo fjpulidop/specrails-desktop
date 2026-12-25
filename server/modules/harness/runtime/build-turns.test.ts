@@ -125,7 +125,7 @@ describe('a conversation that builds a Spec', () => {
     for (const phrase of ['The Spec is done when Specrails accepts its delivery', 'Look at spec', 'record it with its reason: decide, or decisions in deliver', 'Leave a proof for every criterion', 'preexisting or flaky is not yours',
       'Never pass by lowering the bar', 'try once more', 'Never commit in order to deliver', 'You cannot change them']) expect(BUILD_INSTRUCTIONS, phrase).toContain(phrase)
     expect(BUILD_INSTRUCTIONS).not.toMatch(/orchestrat|delegate the|OpenSpec|scribe/i)
-    for (const phrase of ['specrails_mission(intent)', 'what and why,\n  never how', 'none counts until the user accepts it', 'check true', 'is the user\'s act']) expect(DEFINE_INSTRUCTIONS, phrase).toContain(phrase)
+    for (const phrase of ['specrails_mission(intent)', 'never how', 'nothing is built until they agree', 'Agreeing is theirs']) expect(DEFINE_INSTRUCTIONS, phrase).toContain(phrase)
   })
 })
 

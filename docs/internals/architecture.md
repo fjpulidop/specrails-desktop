@@ -131,9 +131,11 @@ Each module has a README with its rules.
   session host per project (plus one for missions without a project). See
   [agent sessions](agent-sessions.md). While a mission only defines, it is
   read-only ([read-only missions](mission-read-only-policy.md)).
-- **Defining.** The agent presents the Intent through `specrails_mission`
-  (`intent`). A fresh reader (`harness/domain/intent-reader.ts`) marks it; the
-  person saves it (`/tickets/:id/record/save`).
+- **Defining.** The agent presents the whole Intent through `specrails_mission`
+  (`intent`). A fresh reader (`harness/domain/intent-reader.ts`) marks it at
+  once and the same call answers with its marks, which the agent settles
+  (`harness/runtime/intent-reading.ts`); the person gets one card, with what
+  only they can answer.
 - **Building.** Starting a build (`/tickets/:id/build/start`, `live` or
   `alone`) cuts one checkout per repository of the Spec, on one branch, under
   `projects/<slug>/worktrees/`. The mission then works in that checkout with

@@ -112,22 +112,24 @@ function pageText(text: string, cursor: unknown, key: string, size = PAGE_CHARS)
 /** The v2 tools of the catalog this call runs in (no import of `./index`, which imports this file). */
 const catalogTools = (ctx: V2CallContext): readonly V2ToolDef[] => ctx.v2.catalog.tools
 
-function findAction(ctx: V2CallContext, target: string): { tool: V2ToolDef; action: string } | null {
-  // `specrails_specs.get`, and the short form `specs.get` (the tool without its prefix).
+/** `specrails_specs.get`, and the short form `specs.get` (the tool without its prefix). */
+function namedIn(target: string): { name: string; action: string } | null {
   const match = target.trim().match(/^((?:specrails_)?[a-z]+)?[.(\s:]*([a-z][a-z0-9_]*)?\)?$/)
-  if (!match || !match[1]) return null
-  const name = match[1].startsWith('specrails_') ? match[1] : `specrails_${match[1]}`
-  const tool = catalogTools(ctx).find((def) => def.name === name)
-  if (!tool) return null
-  const action = match[2] ?? ''
-  return { tool, action }
+  return match?.[1] ? { name: match[1].startsWith('specrails_') ? match[1] : `specrails_${match[1]}`, action: match[2] ?? '' } : null
+}
+function findAction(ctx: V2CallContext, target: string): { tool: V2ToolDef; action: string } | null {
+  const named = namedIn(target), tool = catalogTools(ctx).find((def) => def.name === named?.name)
+  return named && tool ? { tool, action: named.action } : null
 }
 
-function fieldDocs(tool: V2ToolDef): Array<{ name: string; description: string | null }> {
-  return Object.entries(tool.fields as Record<string, z.ZodTypeAny>).map(([name, field]) => ({ name, description: field.description ?? null }))
+function fieldDocs(fields: object): Array<{ name: string; description: string | null }> {
+  return Object.entries(fields as Record<string, z.ZodTypeAny>).map(([name, field]) => ({ name, description: field.description ?? null }))
 }
 
 function describeAction(ctx: V2CallContext, target: string, sample: Row = {}): Row {
+  // The agent's own tool, whichever of its actions is asked for: what the catalog of each turn carries of it is only a brief.
+  const own = ctx.v2.own.find((tool) => tool.name === namedIn(target)?.name)
+  if (own) return { tool: own.name, description: own.description, actions: (own.inputSchema.action as unknown as z.ZodEnum).options, fields: fieldDocs(own.inputSchema) }
   const found = findAction(ctx, target)
   const tools = catalogTools(ctx)
   // Words instead of a tool.action ("checkout branch"): answer with what they match rather than refuse.
@@ -138,7 +140,7 @@ function describeAction(ctx: V2CallContext, target: string, sample: Row = {}): R
   if (!found) throw new V2ToolError('invalid_input', ctx.v2.t('system.error.unknown_tool', { target, tools: tools.map((tool) => tool.name).join(', ') }))
   const { tool, action } = found
   if (!action) {
-    return { tool: tool.name, description: tool.description, actions: Object.entries(tool.actions).map(([name, spec]) => ({ action: name, doc: spec.doc ?? null, implemented: Boolean(spec.handler) })), fields: fieldDocs(tool) }
+    return { tool: tool.name, description: tool.description, actions: Object.entries(tool.actions).map(([name, spec]) => ({ action: name, doc: spec.doc ?? null, implemented: Boolean(spec.handler) })), fields: fieldDocs(tool.fields) }
   }
   const spec = tool.actions[action]
   if (!spec) throw new V2ToolError('invalid_input', ctx.v2.t('system.error.unknown_tool', { target, tools: Object.keys(tool.actions).join(', ') }))
@@ -149,7 +151,7 @@ function describeAction(ctx: V2CallContext, target: string, sample: Row = {}): R
     tool: tool.name, action, tier, confirm, implemented: Boolean(spec.handler),
     required: spec.required ?? [], oneOf: spec.oneOf ?? [], doc: spec.doc ?? null,
     ...(tool.name === 'specrails_system' && OPS[action] ? { ops: OPS[action] } : {}),
-    fields: fieldDocs(tool),
+    fields: fieldDocs(tool.fields),
   }
 }
 

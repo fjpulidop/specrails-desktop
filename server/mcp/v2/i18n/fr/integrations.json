@@ -22,7 +22,7 @@
   "summary.code_tree": "{{count}} fichiers et dossiers{{more}}.",
   "summary.code_find": "{{count}} fichiers correspondent à \"{{query}}\".",
   "summary.code_search": "{{count}} lignes correspondent à \"{{query}}\".",
-  "summary.code_search_none": "Aucune ligne ne correspond à \"{{query}}\".",
+  "summary.code_search_none": "Aucune ligne ne correspond à \"{{query}}\". Les noms qui commencent par un point (.github, .env…), les fichiers de verrouillage et les dossiers de build ne sont pas parcourus.",
   "summary.code_search_literal": "Le texte est cherché tel qu’il est écrit, pas comme une expression régulière.",
   "summary.code_search_any": "Aucune ligne ne contient \"{{query}}\" tel quel : chaque partie a donc été cherchée séparément.",
   "summary.code_search_more": "Les {{count}} premières des {{total}} lignes qui correspondent à \"{{query}}\", dans {{files}} fichiers. Précisez path ou query pour voir le reste.",
