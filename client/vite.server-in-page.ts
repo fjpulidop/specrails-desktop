@@ -27,7 +27,7 @@ const SERVER = {
 export const DEMO_PAGE: PageServer = {
   folder: 'src/demo-mode/companion',
   node: { ...NODE, os: 'node-system', fs: 'node-system' },
-  server: SERVER,
+  server: { ...SERVER, 'git-diagnostics': 'machine' },
 }
 
 /** What it reads is laid out as Desktop's own files, in memory: more of the server runs unchanged. */

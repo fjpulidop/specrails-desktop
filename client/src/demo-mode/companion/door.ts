@@ -14,6 +14,7 @@ import { MobileWsBridge } from '../../../../server/mobile/mobile-ws'
 import type { V2ToolDef } from '../../../../server/mcp/v2/core/registry'
 import { inboxTool } from '../../../../server/mcp/v2/tools/inbox'
 import { insightsTool } from '../../../../server/mcp/v2/tools/insights'
+import { integrationsTool } from '../../../../server/mcp/v2/tools/integrations'
 import { missionsTool } from '../../../../server/mcp/v2/tools/missions'
 import { overviewTool } from '../../../../server/mcp/v2/tools/overview'
 import { projectsTool } from '../../../../server/mcp/v2/tools/projects'
@@ -29,7 +30,7 @@ import { missionWorld } from '../world/mission-world'
 import type { OpenCompanionDoor } from './protocol'
 import { demoDb, forgetSettings, listProjects } from './stand-ins/databases'
 
-const TOOLS: readonly V2ToolDef[] = [overviewTool, inboxTool, projectsTool, specsTool, missionsTool, insightsTool, settingsTool, providersTool, systemTool]
+const TOOLS: readonly V2ToolDef[] = [overviewTool, inboxTool, projectsTool, specsTool, missionsTool, insightsTool, settingsTool, providersTool, integrationsTool, systemTool]
 const PHONE = 'demo-phone'
 
 export const openCompanionDoor: OpenCompanionDoor = send => {

@@ -20,6 +20,9 @@ export const missionCheckout = (): null => null
 export const withAppUrls = <Row>(rows: Row): Row => rows
 export const mobileTests = () => null
 export const getTerminalManager = () => ({ listForProject: () => [] })
+/** Read-only Git, which the phone does not ask for. */
+export const GIT_DIAGNOSTIC_ACTIONS: readonly string[] = []
+export const isGitDiagnosticAction = (): boolean => false
 
 export const spawnCli = startBackgroundProcess
 export const treeKillSafe = startBackgroundProcess

@@ -180,7 +180,7 @@ function file(projectId: string, id: string | undefined, path: string) {
   const repository = repositoryOf(projectId, id), { name, path: root } = repository, provenance = touched(projectId, id).filter(entry => entry.path === path).map(trace), write = filesOf(repository)[path]
   if (!write) return { reason: 'not-found', summary: null, provenance }
   const content = write(name)
-  return { path, content, encoding: 'utf-8', language: LANGUAGES[path.split('.').pop()!] ?? 'plaintext', sizeBytes: sizeOf(content), absolutePath: `${root}/${path}`, summary: null, provenance }
+  return { path, content, totalLines: content.split('\n').length, encoding: 'utf-8', language: LANGUAGES[path.split('.').pop()!] ?? 'plaintext', sizeBytes: sizeOf(content), absolutePath: `${root}/${path}`, summary: null, provenance }
 }
 const story = (projectId: string, id: string | undefined, path: string) => ({
   story: touched(projectId, id).filter(entry => entry.path === path).reverse().map(entry => {

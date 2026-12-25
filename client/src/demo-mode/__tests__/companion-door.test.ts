@@ -71,10 +71,19 @@ describe('the phone beside the demo', () => {
     expect(answer.ok).toBe(true)
   })
 
+  it('reads the code of a project, as the computer shows it', async () => {
+    const code = async (args: Record<string, unknown>) => (await call('specrails_integrations', { project, ...args })).data as Record<string, unknown>
+    expect((await code({ action: 'code_tree', options: { filter: 'all', dir: '.' }, limit: 200 })).items).toEqual(expect.arrayContaining([{ path: 'src/pages', kind: 'dir' }, { path: 'src/pages/OrderList.tsx', kind: 'file' }]))
+    expect((await code({ action: 'code_find', query: 'orderlist', limit: 8 })).items).toEqual([expect.objectContaining({ path: 'src/pages/OrderList.tsx' })])
+    const file = await code({ action: 'code_read', path: 'src/pages/OrderList.tsx', options: { startLine: 1, startColumn: 1 } })
+    expect(file.content).toContain('export function OrderList')
+    expect(file.totalLines).toBe(String(file.content).split('\n').length)
+  })
+
   it('says what this Desktop serves', async () => {
     const { status, json } = await rpc('GET', '/v1/capabilities')
     expect(status).toBe(200)
-    expect(json).toMatchObject({ protocolVersion: 3, features: { missions: true, codeExplorer: false } })
+    expect(json).toMatchObject({ protocolVersion: 3, features: { missions: true, codeExplorer: true } })
   })
 
   it('answers the agent, saves its Intent, builds it and merges, as the computer would see it', async () => {
