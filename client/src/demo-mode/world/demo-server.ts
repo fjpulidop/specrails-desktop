@@ -177,6 +177,7 @@ const accept = (specs: readonly number[], { commands }: Body) => { buildWorld.ac
 const project = '/api/projects/[^/]+', ours = '/api/projects/([^/]+)', repository = `${ours}/repositories/([^/]+)`, ticket = `${project}/tickets/(\\d+)`, chains = `${project}/spec-chains`, mission = '/api/agent/conversations/([^/]+)'
 
 const agreeing = (body: Body) => ({ then: body.then as AgreedNext, seen: body.seen, decided: body.decided === true })
+const askedFor = (query: URLSearchParams): [then: AgreedNext, seen?: string] => [query.get('then') as AgreedNext, query.get('seen') ?? undefined]
 /** What went with their yes that they may not have looked at. */
 const wentWithIt = (records: readonly SpecRecord[]) => ({
   took: records.flatMap(({ id, openQuestions }) => openQuestions.filter(({ settledBy }) => settledBy === 'recommended').map(({ question, answer }) => ({ spec: id, question, answer }))),
@@ -198,6 +199,7 @@ const routes: Route[] = [
   ['GET', `${ticket}/record`, ([id]) => recordView(specOf(id!))],
   ['PUT', `${ticket}/record/intent`, ([id], body) => recordView(intentWorld.byHand(intentActions.edit(Number(id), body)))],
   ['PUT', `${ticket}/record/intent/item`, ([id], body) => recordView(intentWorld.byHand(intentActions.item(Number(id), body)))],
+  ['GET', `${ticket}/record/agree`, ([id], _body, query) => intentWorld.foresee({ spec: specOf(id!).id }, ...askedFor(query))],
   ['POST', `${ticket}/record/agree`, ([id], body) => {
     const spec = Number(id), ask = agreeing(body), { then } = ask
     if (then !== 'save') chainWorld.mayStart(spec)
@@ -268,6 +270,7 @@ const routes: Route[] = [
   ['PUT', `${chains}/([^/]+)`, ([id], { name, specs, engine }) => ({ chain: chainWorld.change(id!, { ...(name !== undefined ? { name } : {}), ...(specs !== undefined ? { specs } : {}), ...(engine !== undefined ? { engine } : {}) }) })],
   ['DELETE', `${chains}/([^/]+)`, ([id]) => { chainWorld.dissolve(id!); return { dissolved: true } }],
   ['POST', `${chains}/([^/]+)/launch`, ([id], body) => ({ chain: chainWorld.launch(id!, { ...(body.rules ? { rules: body.rules as Body } : {}), ...(body.engine !== undefined ? { engine: body.engine } : {}) }) })],
+  ['GET', `${chains}/([^/]+)/agree`, ([id], _body, query) => intentWorld.foresee({ chain: id! }, ...askedFor(query))],
   // Alone, one Spec after another. Here with them, its first Spec, and the others follow.
   ['POST', `${chains}/([^/]+)/agree`, ([id], body) => {
     const ask = agreeing(body), { then } = ask, { current, conversationId } = chainWorld.view(id!)
