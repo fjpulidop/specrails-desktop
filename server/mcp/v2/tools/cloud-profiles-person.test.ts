@@ -10,6 +10,7 @@ import { createDesktopRouter } from '../../../desktop-router'
 import { CloudError } from '../../../modules/cloud-profiles/runtime/service'
 import { MoreComes } from '../../../modules/cloud-profiles/runtime/refusal'
 import type { CloudErrorCode, CloudNotice, CloudView, DocumentKind, SyncProblem, SyncState, UntrustedView } from '../../../modules/cloud-profiles/domain/contract'
+import { ORDER_REFUSALS } from '../../../modules/cloud-profiles/domain/orders'
 import type { OwnershipErrorCode } from '../../../modules/specs/domain/spec-ownership'
 import { phoneSession } from '../../phone-session'
 import { createHarness, call, type Harness } from '../__fixtures__/harness'
@@ -494,7 +495,7 @@ describe('no dead end', () => {
     const kinds: Record<DocumentKind, true> = { meta: true, spec: true, chain: true, settings: true, rules: true, instructions: true, preferences: true, mission: true, spend: true }
     const untrusted: Record<UntrustedView['why'], true> = { other_key: true, removed: true, unknown: true }
     const notices: Record<CloudNotice['code'], string[]> = { unopened: ['unopened', 'unopened_new'], renumbered: ['renumbered_spec', 'renumbered_chain'], taken: ['taken', 'taken_kept'], removed: ['removed', 'removed_by'], settings: ['settings'], not_cloned: ['not_cloned'], unchained: ['unchained'], not_opened: ['not_opened'], missions_out: ['missions_full', 'mission_too_large'], travels_more: ['travels_more'], unusable: ['unusable', 'unusable_by', 'and_more'] }
-    const keys = [['error', Object.keys(CODES)], ['sign_in', Object.keys(signIn)], ['problem', Object.keys(problems)], ['sync', Object.keys(states)], ['word', Object.keys(kinds)], ['not_trusted', Object.keys(untrusted)], ['notice', Object.values(notices).flat()], ['summary', ['out', 'waiting', 'waiting_nobody', 'waiting_no_code', 'in']]]
+    const keys = [['error', Object.keys(CODES)], ['sign_in', Object.keys(signIn)], ['problem', Object.keys(problems)], ['sync', Object.keys(states)], ['word', Object.keys(kinds)], ['not_trusted', Object.keys(untrusted)], ['notice', Object.values(notices).flat()], ['summary', ['out', 'waiting', 'waiting_nobody', 'waiting_no_code', 'in']], ['order.why', [...ORDER_REFUSALS]]]
       .flatMap(([area, codes]) => (codes as string[]).map((code) => `cloud.${area as string}.${code}`))
     for (const key of keys) expect(hasMessage(key), key).toBe(true)
     for (const lang of SUPPORTED_LANGS) {

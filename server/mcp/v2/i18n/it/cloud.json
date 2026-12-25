@@ -369,5 +369,6 @@
   "order.where.notAccepting": "Non accetta richieste da questo computer. Si attiva lì, in Impostazioni > Profili.",
   "order.where.noProject": "Non ha aperto questo progetto.",
   "order.where.begun": "{{computer}} smette di costruirla appena lo sa. Quello che non aveva ancora caricato resta su quel computer. Lì si continua dall’ultima cosa caricata.",
-  "order.where.begunHere": "Questo computer smette di costruirla. Quello che non aveva ancora caricato resta qui, e decidi tu. Lì si continua dall’ultima cosa caricata."
+  "order.where.begunHere": "Questo computer smette di costruirla. Quello che non aveva ancora caricato resta qui, e decidi tu. Lì si continua dall’ultima cosa caricata.",
+  "order.why.no_access": "Quel computer non ha accesso al repository del progetto: accedi a Git da lì."
 }

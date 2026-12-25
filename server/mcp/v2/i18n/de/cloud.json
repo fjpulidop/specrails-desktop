@@ -369,5 +369,6 @@
   "order.where.notAccepting": "Er nimmt keine Aufträge von diesem Computer an. Das wird dort eingeschaltet, unter Einstellungen > Profile.",
   "order.where.noProject": "Dieses Projekt ist dort nicht geöffnet.",
   "order.where.begun": "{{computer}} hört auf, sie zu bauen, sobald er davon erfährt. Was er noch nicht hochgeladen hatte, bleibt auf ihm. Dort geht es mit dem weiter, was zuletzt hochgeladen wurde.",
-  "order.where.begunHere": "Dieser Computer hört auf, sie zu bauen. Was er noch nicht hochgeladen hatte, bleibt hier, und du entscheidest darüber. Dort geht es mit dem weiter, was zuletzt hochgeladen wurde."
+  "order.where.begunHere": "Dieser Computer hört auf, sie zu bauen. Was er noch nicht hochgeladen hatte, bleibt hier, und du entscheidest darüber. Dort geht es mit dem weiter, was zuletzt hochgeladen wurde.",
+  "order.why.no_access": "Der Computer hat keinen Zugriff auf das Repository des Projekts: Melde dich dort bei Git an."
 }
