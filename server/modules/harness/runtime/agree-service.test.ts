@@ -1,0 +1,154 @@
+import fs from 'fs'
+import os from 'os'
+import path from 'path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { defineIntent } from '../../specs/domain/intent-card'
+import { AGENT, PERSON, SPECRAILS } from '../../specs/domain/spec-history'
+import { startBuilding, type IntentInput, type Said, type SpecRecord } from '../../specs/domain/spec-record'
+import { changeSpec, loadSpec } from '../../specs/runtime/spec-records'
+import { mutateStore } from '../../specs/runtime/ticket-store'
+import { agreeByPerson, type AgreeAsk, type AgreeHost } from './agree-service'
+import { agreementsOf } from './agreements-of-mission'
+import type { BuildEnv } from './build-service'
+import { createChain, dissolveChain, loadChain } from './chain-service'
+import { readNow } from './intent-reading'
+import { presentIntent, type ReaderDeps } from './intent-service'
+import { noteUnderWay, summaryOf } from './intent-shown'
+import { dropKept, keptAgreement } from './kept-agreements'
+import { startPlanAutoCheck, stopPlanAutoCheck } from './plan-auto-check-service'
+
+const usage = { model: 'm', provider: 'claude', costUsd: 0, costEstimated: false, tokensIn: 1, tokensOut: 1, durationMs: 1 }
+const INTENT: IntentInput = { title: 'Export the customers', problem: 'They are copied by hand.', outcome: 'A file with every customer is downloaded.', criteria: [{ text: 'There is an Export button.' }] }
+const SAID: Said = { text: 'vale, hazlo', at: '2026-12-22T10:00:00.000Z', messageId: 'said-1' }
+let root: string, env: BuildEnv, repositories: Array<{ id: string; name: string }>, host: AgreeHost, told: string[], marks: (signal?: AbortSignal) => Promise<object[]>
+const deps = (): ReaderDeps => ({ projectId: 'p1', project: { slug: 'proj', path: root }, provider: 'claude', model: 'm', runModel: async ({ signal }) => ({ ...usage, text: JSON.stringify({ marks: await marks(signal) }) }) })
+const now = (id: number): SpecRecord => loadSpec(env, id).record
+const rewrite = (id: number, change: (record: SpecRecord) => SpecRecord): void => { changeSpec(SPECRAILS, env, id, change) }
+const reading = (state: 'reading' | 'settling' | 'done') => ({ state, round: 1, startedAt: '2026-12-22T09:59:00.000Z' })
+async function intent(given: Partial<IntentInput> = {}, conversationId: string | undefined = 'm1'): Promise<number> {
+  const { id } = presentIntent(AGENT, env, conversationId ? { conversationId } : {}, { ...INTENT, ...given }, 'agent').record
+  await readNow(env, id, deps())
+  return id
+}
+const yes = (item: { spec: number } | { chain: string }, ask: Partial<AgreeAsk> = {}) => agreeByPerson(PERSON, env, item, { then: 'save', via: 'words', said: SAID, ...ask }, host)
+
+beforeEach(() => {
+  root = fs.mkdtempSync(path.join(os.tmpdir(), 'agree-service-'))
+  fs.mkdirSync(path.join(root, 'project', '.specrails'), { recursive: true })
+  repositories = [{ id: 'shop', name: 'shop' }]; told = []; marks = async () => []
+  env = { projectHome: path.join(root, 'home'), ticketStorePath: path.join(root, 'project', '.specrails', 'local-tickets.json'), repositories: () => repositories } as unknown as BuildEnv
+  host = {
+    read: id => readNow(env, id, deps()), commands: () => [], place: () => ({ running: 0, most: 2 }), limit: () => null, changed: () => undefined,
+    // Whoever shows it reads it again.
+    moved: item => { if ('chain' in item) loadChain(env, item.chain); else now(item.spec) },
+    start: async (item, mode) => 'chain' in item ? {} : { record: changeSpec(PERSON, env, item.spec, (record, at) => startBuilding(record, mode, at, record.conversationId)).record },
+    tell: (mission, text, key) => { told.push(`${mission}: ${text} [${key}]`) },
+  }
+})
+afterEach(() => { fs.rmSync(root, { recursive: true, force: true }) })
+
+describe('a yes that cannot be taken yet', () => {
+  it('says what the Intent still lacks, and which repositories it changes when there are several', async () => {
+    const id = await intent({ criteria: [] })
+    await expect(yes({ spec: id })).rejects.toMatchObject({ code: 'not-sufficient', details: [expect.stringMatching(/criteri/i)] })
+    rewrite(id, (record) => defineIntent(record, { criteria: INTENT.criteria }, 'agent', record.createdAt))
+    repositories.push({ id: 'api', name: 'api' })
+    // Decided or not, this is theirs to say first. In words, whoever passes them on can write it in.
+    await expect(yes({ spec: id }, { said: undefined, seen: summaryOf(env, now(id)).intent!.version, decided: true })).rejects.toMatchObject({ code: 'to-decide', needs: { repositories } })
+    await expect(yes({ spec: id })).rejects.toMatchObject({ code: 'not-sufficient', details: [expect.stringMatching(/repositor/i)] })
+    expect(now(id).state).toBe('intent')
+  })
+  it('does not start a second Spec in the mission that builds one, nor a step of a plan before its turn; both can be saved', async () => {
+    const first = await intent(), second = await intent({ title: 'Import' }, '')
+    rewrite(second, record => ({ ...record, conversationId: 'm1' }))
+    await yes({ spec: first }, { then: 'live' })
+    await expect(yes({ spec: second }, { then: 'live' })).rejects.toMatchObject({ code: 'being-built', message: expect.stringContaining(`#${first}`) })
+    expect((await yes({ spec: second }, { then: 'alone' })).started).toEqual({ mode: 'alone', conversationId: 'm1' })
+    const steps = [await intent({ title: 'Print' }, ''), await intent({ title: 'Send' }, '')]
+    createChain(env, { name: 'Out', specs: steps })
+    await expect(yes({ spec: steps[1]! }, { then: 'alone' })).rejects.toMatchObject({ code: 'in-chain' })
+    expect((await yes({ spec: steps[1]! })).records).toMatchObject([{ id: steps[1], state: 'saved' }])
+  })
+  it('waits for Auto Check of its plan to end', async () => {
+    const steps = [await intent({}, ''), await intent({ title: 'Import' }, '')], chain = createChain(env, { name: 'In and out', specs: steps }).id
+    marks = signal => new Promise((_, reject) => { signal!.addEventListener('abort', () => reject(new Error('aborted'))) })
+    rewrite(steps[0]!, record => defineIntent(record, { outcome: 'Another one.' }, 'agent', record.createdAt))
+    startPlanAutoCheck(env, chain, { readerOf: deps, onStep: () => undefined, onMove: () => undefined })
+    await expect(yes({ chain })).rejects.toMatchObject({ code: 'auto-checking' })
+    await stopPlanAutoCheck(env, chain)
+  })
+})
+
+describe('a yes in words that waits for the reading', () => {
+  /** It is being read when they say it, and `ends` leaves it as it is by then. */
+  async function kept(change: (record: SpecRecord) => SpecRecord, given: Partial<IntentInput> = {}): Promise<number> {
+    const id = await intent(given)
+    noteUnderWay('reading', env, id, true)
+    rewrite(id, record => ({ ...record, reading: reading('reading') }))
+    expect((await yes({ spec: id }, { then: 'live', later: true })).kept).toEqual({ then: 'live' })
+    noteUnderWay('reading', env, id, false)
+    rewrite(id, record => change({ ...record, reading: reading('done') }))
+    return id
+  }
+  it.each([
+    ['something is theirs to answer', (record: SpecRecord): SpecRecord => ({ ...record, openQuestions: [{ question: 'Who may export?' }] }), 'the reading left something only they can answer: "Who may export?". Ask them.'],
+    ['it says something else', (record: SpecRecord): SpecRecord => ({ ...record, outcome: 'A spreadsheet.', wordedAt: '2026-12-22T11:00:00.000Z' }), 'it changed after they said it. Tell them what is different, and ask them again.'],
+  ])('its agent is told when %s, for them to hear of it', async (_what, change, why) => {
+    const id = await kept(change)
+    await vi.waitFor(() => expect(told).toEqual([`m1: They said yes to Spec ${id}, and it is not agreed: ${why} [agree-kept:${id}:said-1]`]))
+    expect([now(id).state, keptAgreement(env, { spec: id })]).toEqual(['intent', null])
+  })
+  it('has read what the reading left unread, once, and goes on', async () => {
+    const id = await kept(record => ({ ...record, readerSeen: undefined }))
+    await vi.waitFor(() => expect(now(id)).toMatchObject({ state: 'building', mode: 'live', agreed: { said: SAID } }))
+    expect(told).toEqual([])
+  })
+  it('does not count on what could not be read', async () => {
+    marks = async () => { if (told.length === 0 && keptAgreement(env, { spec: 1 })) throw new Error('no network'); return [] }
+    const id = await kept(record => ({ ...record, readerSeen: undefined }))
+    await vi.waitFor(() => expect(told).toEqual([expect.stringContaining('it could not be read')]))
+    expect(now(id).state).toBe('intent')
+  })
+  it('is one for a whole plan', async () => {
+    const steps = [await intent({}, ''), await intent({ title: 'Import' }, '')], chain = createChain(env, { name: 'In and out', specs: steps, conversationId: 'm1' }).id
+    noteUnderWay('reading', env, steps[1]!, true)
+    rewrite(steps[1]!, record => ({ ...record, reading: reading('reading') }))
+    expect((await yes({ chain }, { then: 'alone', later: true })).kept).toEqual({ then: 'alone' })
+    expect(agreementsOf(env, 'm1')).toEqual({ yes: [{ chain, title: 'In and out' }], undo: { chain, title: 'In and out' } })
+    noteUnderWay('reading', env, steps[1]!, false)
+    rewrite(steps[1]!, record => ({ ...record, reading: reading('done'), openQuestions: [{ question: 'Who may import?' }] }))
+    await vi.waitFor(() => expect(told).toEqual([expect.stringContaining('They said yes to the plan "In and out", and it is not agreed: the reading left something only they can answer: "Who may import?"')]))
+    expect(steps.map(id => now(id).state)).toEqual(['intent', 'intent'])
+  })
+  it('leaves nothing behind when its card is deleted, or its plan taken apart', async () => {
+    const steps = [await intent({}, ''), await intent({ title: 'Import' }, '')], chain = createChain(env, { name: 'In and out', specs: steps, conversationId: 'm1' }).id, alone = await intent({ title: 'Print' })
+    for (const id of [steps[0]!, alone]) { noteUnderWay('reading', env, id, true); rewrite(id, record => ({ ...record, reading: reading('reading') })) }
+    await yes({ chain }, { later: true }); await yes({ spec: alone }, { later: true })
+    dissolveChain(env, chain)
+    mutateStore(null, env.ticketStorePath, store => { delete store.tickets[String(alone)] })
+    noteUnderWay('reading', env, steps[0]!, false)
+    rewrite(steps[0]!, record => ({ ...record, reading: reading('done') }))
+    await vi.waitFor(() => expect(keptAgreement(env, { chain })).toBeNull())
+    expect(dropKept(env, { spec: alone })).toBe(true)
+    expect([now(steps[0]!).state, told]).toEqual(['intent', []])
+  })
+})
+
+describe('what somebody can be saying yes to in a mission', () => {
+  const at = (id: number, when: string): void => rewrite(id, record => ({ ...record, state: 'saved', savedAt: when, agreed: { at: when, via: 'app', then: 'save' } }))
+  it('is every Intent and plan of it, and with none left, what was saved last', async () => {
+    const one = await intent(), steps = [await intent({ title: 'Import' }, ''), await intent({ title: 'Print' }, '')], chain = createChain(env, { name: 'In and out', specs: steps, conversationId: 'm1' }).id
+    await intent({ title: 'Of another mission' }, 'm2')
+    expect(agreementsOf(env, 'm1')).toEqual({ yes: [{ spec: one, title: 'Export the customers' }, { chain, title: 'In and out' }] })
+    at(one, '2026-12-22T10:00:00.000Z')
+    expect(agreementsOf(env, 'm1')).toEqual({ yes: [{ chain, title: 'In and out' }], undo: { spec: one, title: 'Export the customers' } })
+    for (const step of steps) at(step, '2026-12-22T10:05:00.000Z')
+    expect(agreementsOf(env, 'm1')).toEqual({ yes: [{ chain, title: 'In and out' }], undo: { chain, title: 'In and out' } })
+    // A step that was agreed to by itself afterwards is what they take back.
+    at(steps[1]!, '2026-12-22T10:06:00.000Z')
+    expect(agreementsOf(env, 'm1').undo).toEqual({ spec: steps[1], title: 'Print' })
+    at(one, '2026-12-22T10:07:00.000Z')
+    expect(agreementsOf(env, 'm1')).toEqual({ yes: [{ spec: one, title: 'Export the customers' }], undo: { spec: one, title: 'Export the customers' } })
+    expect(agreementsOf(env, 'nobody')).toEqual({ yes: [] })
+  })
+})

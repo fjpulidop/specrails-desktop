@@ -1853,7 +1853,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 ## server/modules/harness/runtime
 
 - [agent-run.ts](../../server/modules/harness/runtime/agent-run.ts) · [test](../../server/modules/harness/runtime/agent-run.test.ts)
-- [agree-service.ts](../../server/modules/harness/runtime/agree-service.ts)
+- [agree-service.ts](../../server/modules/harness/runtime/agree-service.ts) · [test](../../server/modules/harness/runtime/agree-service.test.ts)
 - [agreements-of-mission.ts](../../server/modules/harness/runtime/agreements-of-mission.ts)
 - [auto-check-service.ts](../../server/modules/harness/runtime/auto-check-service.ts) · [test](../../server/modules/harness/runtime/auto-check-service.test.ts)
 - [bring-back-service.ts](../../server/modules/harness/runtime/bring-back-service.ts) · [test](../../server/modules/harness/runtime/bring-back-service.test.ts)
@@ -1896,7 +1896,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [spec-workspace.ts](../../server/modules/harness/runtime/spec-workspace.ts) · [test](../../server/modules/harness/runtime/spec-workspace.test.ts)
 - [start-build.ts](../../server/modules/harness/runtime/start-build.ts) · [test](../../server/modules/harness/runtime/start-build.test.ts)
 - [stop-build.ts](../../server/modules/harness/runtime/stop-build.ts)
-- [undo-service.ts](../../server/modules/harness/runtime/undo-service.ts)
+- [undo-service.ts](../../server/modules/harness/runtime/undo-service.ts) · [test](../../server/modules/harness/runtime/undo-service.test.ts)
 - [unheard-delivery.ts](../../server/modules/harness/runtime/unheard-delivery.ts) · [test](../../server/modules/harness/runtime/unheard-delivery.test.ts)
 
 ## server/modules/inbox

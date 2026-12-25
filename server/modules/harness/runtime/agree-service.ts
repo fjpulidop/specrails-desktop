@@ -303,10 +303,12 @@ function keep(author: ChangeAuthor, env: BuildEnv, item: Buildable, ask: AgreeAs
   const look = (): void => { void goOn(env, item, kept) }
   const watched = covered.intents.map(({ id }) => watchSpec(env, id, look)), timer = setInterval(look, LOOK_AGAIN_MS)
   timer.unref()
-  const kept: Kept = { then: ask.then, stop: () => { clearInterval(timer); for (const stop of watched) stop() }, moved: () => host.moved(item), author, ask, host, front, busy: false, asked: false }
+  // Its card can be deleted meanwhile, or its plan taken apart: then nobody shows it.
+  const moved = (): void => { try { host.moved(item) } catch (error) { console.warn('[harness] a yes that was waiting has nothing to be shown on:', error instanceof Error ? error.message : error) } }
+  const kept: Kept = { then: ask.then, stop: () => { clearInterval(timer); for (const stop of watched) stop() }, moved, author, ask, host, front, busy: false, asked: false }
   keepAgreement(env, item, kept)
   setImmediate(look)
-  host.moved(item)
+  moved()
   return { records: covered.intents, ...(covered.chain ? { chain: covered.chain } : {}), kept: { then: ask.then }, ...goesWith(covered.intents), setAside: [] }
 }
 

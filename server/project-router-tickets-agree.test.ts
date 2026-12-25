@@ -204,6 +204,23 @@ describe('agreeing to an Intent in one gesture', () => {
   })
 })
 
+describe('who gives a yes, takes it back or sends something to its agent', () => {
+  it('is the person, here, on their phone or with an assistant they use: nobody else, whatever it says', async () => {
+    const id = await intent(), before = recordOf(id), routes = [`/tickets/${id}/record/agree`, `/tickets/${id}/record/undo`, `/tickets/${id}/record/ask-agent`, '/spec-chains/K1/agree', '/spec-chains/K1/undo']
+    for (const at of routes) {
+      const doors = [['app', 'person-only'], ['agent', 'person-only'], ['order', at.endsWith('ask-agent') ? 'missing-field' : 'person-only'], ['phone', ''], ['mcp', ''], ['', '']] as const
+      for (const [kind, refused] of doors) {
+        const caller = kind === 'agent' ? { kind, mission } : kind === 'phone' || kind === 'order' ? { kind, device: 'd1' } : kind ? { kind } : undefined
+        const { body } = await post(at, {}, caller as MarkedCaller | undefined)
+        // What gets through is answered for what it lacks, or for what is not there.
+        if (refused) expect(body.error, `${kind} at ${at}`).toBe(at.startsWith('/spec-chains') && kind === 'agent' ? 'unknown-chain' : at.endsWith('undo') && kind === 'agent' ? undefined : refused)
+        else expect(body.error, `${kind} at ${at}`).not.toBe('person-only')
+      }
+    }
+    expect(recordOf(id)).toEqual(before)
+  })
+})
+
 describe('what a yes would take with it, before they give it', () => {
   const foresee = async (at: string, query: object) => { const { status, body } = await request(app).get(`${api}${at}/agree`).query(query); return { status, body } }
   const QUESTION = { question: 'What separates the columns?', options: [{ text: 'Commas', recommended: true, criteria: [{ text: 'The columns are separated by commas.' }], careful: 'A comma inside a name' }, { text: 'Semicolons' }] }
@@ -236,6 +253,15 @@ describe('what a yes would take with it, before they give it', () => {
     expect(reads).toHaveBeenCalledTimes(1)
   })
 
+  it('is of a whole plan too, with what each of its Intents brings', async () => {
+    const steps = [await intent({ careful: ['It has the address of every customer.'] }), await intent({ title: 'Import the customers', openQuestions: [{ question: 'What separates the columns?', options: [{ text: 'Commas', recommended: true }, { text: 'Semicolons' }] }] }, '')]
+    writeSpecChain(projectHomeDir('proj'), { ...newChain('K1', { name: 'Customers in and out', specs: steps }, id => ({ id, title: String(id), state: 'intent' }), () => undefined, new Date().toISOString()), conversationId: mission })
+    const { body } = await request(app).get(`${api}/spec-chains/K1/agree?then=alone`)
+    expect(body).toMatchObject({ specs: [{ id: steps[0], title: 'Export the customers' }, { id: steps[1], title: 'Import the customers' }], took: [{ spec: steps[1], answer: 'Commas' }], careful: ['It has the address of every customer.'], setAside: [] })
+    expect((await post('/spec-chains/K1/agree', { then: 'save', seen: body.version })).body.chain).toMatchObject({ members: [{ state: 'saved' }, { state: 'saved' }] })
+    expect((await request(app).get(`${api}/spec-chains/K7/agree?then=alone`)).status).toBe(404)
+  })
+
   it('is refused as the yes would be', async () => {
     const id = await intent({ openQuestions: [{ question: 'Who may export it?' }] }), at = `/tickets/${id}/record`
     expect(await foresee(at, { then: 'save' })).toMatchObject({ status: 409, body: { error: 'not-sufficient', details: ['Who may export it?'] } })
@@ -262,6 +288,10 @@ describe('what they send to its agent from the card', () => {
     await vi.advanceTimersByTimeAsync(5_000)
     expect(turns).toEqual([expect.objectContaining({ conversationId: mission, text: expect.stringContaining('For whom is the button?') })])
     expect(turns[0]!.text).toMatch(/Who may export it\?[\s\S]*Compare it with what we have/)
+    changeSpec(AGENT, envNow(), id, (record, at) => defineIntent(record, { decisions: [{ text: 'It takes every customer.', reason: 'Nothing says otherwise.' }] }, 'agent', at))
+    expect((await ask(id, { decision: 'D1', text: '' })).body).toEqual({ asked: true })
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(turns.at(-1)!.text).toContain('About "It takes every customer.": they leave it to you to settle.')
     expect((await ask(id, { text: 'And this', question: 0, asked: 'Another one?' })).body.error).toBe('changed-since')
     expect((await ask(id, { mark: 'M7' })).body.error).toBe('changed-since')
     expect((await ask(id, {})).body.error).toBe('missing-field')
@@ -339,6 +369,20 @@ describe('a yes to what nobody has read', () => {
     expect([recordOf(changed).state, recordOf(asks).state]).toEqual(['intent', 'intent'])
   })
 
+  it('is shown on the plan it is of, and its mission is told when what they said no longer holds', async () => {
+    const steps = [await intent(), await intent({ title: 'Import the customers' }, '')], reading = beingRead(steps[1]!)
+    writeSpecChain(projectHomeDir('proj'), { ...newChain('K1', { name: 'Customers in and out', specs: steps }, id => ({ id, title: String(id), state: 'intent' }), () => undefined, new Date().toISOString()), conversationId: mission })
+    busy.add(mission)
+    const { id: messageId } = addAgentMessage(desktopDb, { conversationId: mission, role: 'user', content: 'sí, las dos' } as Parameters<typeof addAgentMessage>[1])
+    desktopDb.prepare("UPDATE agent_messages SET created_at = datetime('now', '-2 seconds') WHERE id = ?").run(messageId)
+    expect((await post('/spec-chains/K1/agree', { then: 'alone', words: 'sí, las dos' }, { kind: 'agent', mission })).body).toMatchObject({ kept: { then: 'alone' }, chain: { state: 'draft', kept: { then: 'alone' } } })
+    expect(broadcast.mock.calls.map(([message]) => message).filter(({ type }) => type === 'spec_chain_updated').at(-1)).toMatchObject({ chainId: 'K1', chain: { kept: { then: 'alone' } } })
+    reading.ends(record => ({ ...record, openQuestions: [{ question: 'Who may import?' }] }))
+    await vi.waitFor(() => expect(turns).toEqual([{ conversationId: mission, text: 'They said yes to the plan "Customers in and out", and it is not agreed: the reading left something only they can answer: "Who may import?". Ask them.', key: `agree-kept:K1:${messageId}` }]))
+    expect(broadcast.mock.calls.map(([message]) => message).filter(({ type }) => type === 'spec_chain_updated').at(-1)!.chain.kept ?? null).toBeNull()
+    expect(steps.map(id => recordOf(id).state)).toEqual(['intent', 'intent'])
+  })
+
   it('does not set aside what was marked while it was being read: no card had shown it', async () => {
     const id = await intent(), mark = { id: 'M1', about: 'criterion' as const, criterionId: 'C1', text: 'Which list?', state: 'open' as const, at: new Date().toISOString() }
     rewrite(id, record => ({ ...record, marks: [mark] }))
@@ -399,6 +443,25 @@ describe('taking a yes back', () => {
     expect(await undoable(id)).toBe(true)
     await request(app).post(`${api}/tickets/${id}/build/decisions`).send({ text: 'It uses a stream.', reason: 'Big shops.' }).expect(200)
     expect((await undo(id)).body.error).toBe('being-built')
+  })
+
+  it('takes out the turn that would start it, when it still waits behind another one', async () => {
+    const id = await intent(), removeQueued = vi.fn()
+    await agree(id, 'live')
+    Object.assign(getAgentChatManager()!, { pendingMessages: () => [{ queueId: 'they-wrote-it' }, { queueId: turns[0]!.key }], removeQueued })
+    expect((await undo(id)).body.record.state).toBe('intent')
+    expect(removeQueued.mock.calls).toEqual([[mission, turns[0]!.key]])
+  })
+
+  it('goes on with its building when its agent did something until its turn ended', async () => {
+    const id = await intent()
+    await agree(id, 'live')
+    const [checkout] = checkoutsOf(id)
+    fs.writeFileSync(path.join(projectHomeDir('proj'), 'specs', String(id), 'build-session.json'), JSON.stringify({ generation: 0, conversationId: mission }))
+    Object.assign(getAgentChatManager()!, { leaveBuild: async () => { fs.writeFileSync(path.join(checkout!, 'export.js'), 'export const csv = 1\n') } })
+    expect((await undo(id)).body.error).toBe('being-built')
+    expect([recordOf(id).state, fs.existsSync(path.join(checkout!, 'export.js')), turns.map(({ text }) => text)]).toEqual(['building', true, [LIVE_START_TEXT, LIVE_START_TEXT]])
+    expect(new Set(turns.map(({ key }) => key)).size).toBe(2)
   })
 
   describe('with checks that leave files where they run', () => {
@@ -563,6 +626,38 @@ describe('a yes in the words of the person', () => {
     archiveAgentConversation(desktopDb, mission)
     expect((await inWords(id, 'go ahead')).body.error).toBe('person-only')
     expect(recordOf(id).state).toBe('intent')
+  })
+
+  it('does not reach an Intent from before that was never put in front of them as one', async () => {
+    const id = await intent()
+    rewrite(id, ({ wordedAt: _wordedAt, ...record }) => record as SpecRecord)
+    write('go ahead')
+    expect((await inWords(id, 'go ahead')).body.error).toBe('person-only')
+  })
+
+  it('is nobody’s where nobody is: the agent that builds by itself has no person to copy', async () => {
+    const id = await intent(), builder = (await agree(id, 'alone')).body.started.conversationId as string
+    busy.add(builder)
+    write('quita el botón', { conversation: builder })
+    const ask = (as: MarkedCaller) => post(`/tickets/${id}/build/amendments`, { change: 'retired', criterionId: 'C1', reason: 'They said so.', words: 'quita el botón' }, as)
+    expect((await ask(agent(builder))).body).toEqual({ error: 'person-only', detail: 'Nobody is in this mission to say it: you work alone.' })
+    expect((await post(`/tickets/${id}/record/undo`, { words: 'quita el botón' }, agent(builder))).body.error).toBe('person-only')
+    // From where they defined it they can: it is where they write.
+    write('quita el botón')
+    expect((await ask(agent())).body).toMatchObject({ amendment: { by: 'person', state: 'applied' } })
+  })
+
+  it('asks for something of what was delivered only with what they wrote on seeing it', async () => {
+    const id = await intent()
+    await agree(id, 'live')
+    write('que salga la fecha', { ago: 30 })
+    rewrite(id, record => ({ ...record, state: 'delivered', delivery: { deliveredAt: new Date(Date.now() - 20_000).toISOString(), branch: 'spec/1', body: '' } as SpecRecord['delivery'] }))
+    const ask = (words: string, text: string) => post(`/tickets/${id}/build/amendments`, { change: 'added', text, reason: 'They asked for it.', words }, agent())
+    expect((await ask('que salga la fecha', 'The file has the date.')).body.detail).toBe('That is not something they wrote since it was delivered. Ask them, or let them use the card.')
+    write('y con el total, en negrita')
+    expect((await ask('y con el total, en negrita', 'The file has the total.')).body).toMatchObject({ amendment: { by: 'person', state: 'applied' } })
+    // The same message may ask for two things.
+    expect((await ask('y con el total, en negrita', 'The total is in bold.')).body).toMatchObject({ amendment: { by: 'person', state: 'applied' } })
   })
 
   it('is one for a whole plan, and only from the mission that made it', async () => {
