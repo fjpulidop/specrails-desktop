@@ -640,7 +640,7 @@
     "delivery": "交付",
     "stop": "停止原因",
     "mode": "构建方式",
-    "autoCheck": "Auto Check",
+    "autoCheck": "自动检查",
     "heldReason": "等待原因",
     "retiredBy": "有效或已停用",
     "shown": "如何确认",
