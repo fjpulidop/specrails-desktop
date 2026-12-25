@@ -16,6 +16,7 @@ export const listBackgroundProcesses = (): never[] => []
 export const resolveBackgroundCwd = (): never => startBackgroundProcess()
 export const backgroundProcessHooks = () => ({})
 export const stopOwnedBackgroundProcess = (): never => startBackgroundProcess()
+export const onceItSpeaks = (): never => startBackgroundProcess()
 export const missionCheckout = (): null => null
 export const withAppUrls = <Row>(rows: Row): Row => rows
 export const mobileTests = () => null
