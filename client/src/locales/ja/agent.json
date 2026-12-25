@@ -616,7 +616,7 @@
     "processes": "プロセス",
     "agentSession": "エージェントセッション",
     "notRunning": "停止中",
-    "worktree": "ワークツリーのディスク",
+    "worktree": "チェックアウトのディスク使用量",
     "notScanned": "未スキャン",
     "scanning": "スキャン中…",
     "scanFailed": "スキャンに失敗しました",

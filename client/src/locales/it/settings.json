@@ -71,7 +71,7 @@
   },
   "webhooks": {
     "heading": "Webhook in uscita",
-    "description": "Notifica strumenti esterni (Slack, Zapier, CI/CD) sugli eventi di Desktop. Le richieste sono firmate via <code>X-Specrails-Signature</code> quando è impostato un secret.",
+    "description": "Avvisa altri strumenti, come la chat del tuo team o la tua CI, quando una Spec cambia stato. Le richieste sono firmate con <code>X-Specrails-Signature</code> quando c’è un segreto.",
     "disable": "Disabilita",
     "enable": "Abilita",
     "sendTestPing": "Invia ping di test",
@@ -98,8 +98,8 @@
   },
   "terminal": {
     "title": "Pannello terminale",
-    "desktopDescription": "Default a livello di Desktop applicati a ogni progetto, salvo override per progetto.",
-    "projectDescription": "Override per progetto del pannello terminale. Lascia un campo invariato per ereditare il default di Desktop.",
+    "desktopDescription": "I valori predefiniti per tutti i progetti. Ogni progetto può cambiarli nelle proprie impostazioni.",
+    "projectDescription": "Cambia il terminale solo per questo progetto. Ciò che lasci com’è segue il valore predefinito di Desktop.",
     "fontFamily": "Famiglia di font",
     "fontSize": "Dimensione font ({{min}}–{{max}})",
     "renderMode": "Modalità di rendering",
@@ -114,7 +114,7 @@
     "unsavedChanges": "Modifiche non salvate",
     "clearOverride": "Rimuovi override",
     "clear": "Rimuovi",
-    "inheritingDefault": "Eredita il default di Desktop",
+    "inheritingDefault": "Segue il valore predefinito di Desktop",
     "nothingToSave": "Niente da salvare",
     "saved": "Impostazioni del terminale salvate"
   },
@@ -122,7 +122,7 @@
     "heading": "Sezione Code",
     "summaryLanguage": "Lingua dei riassunti",
     "monthlyBudget": "Limite mensile (USD)",
-    "budgetHelper": "Limite di spesa `surface=file-summary` per mese di calendario. Le rigenerazioni avviate dall'utente possono superarlo."
+    "budgetHelper": "Quanto può spendere l’IA per spiegare il tuo codice in un mese di calendario. Oltre il limite, ogni spiegazione ti chiede prima di essere scritta."
   },
   "appearance": {
     "followSystem": "Segui il sistema",
@@ -251,7 +251,7 @@
   "updateChannel": {
     "heading": "Canale di aggiornamento",
     "loading": "Caricamento canale…",
-    "scope": "Si applica a Specrails Desktop e al framework specrails-core.",
+    "scope": "Si applica a Specrails Desktop e a Specrails Core.",
     "saved": "Canale di aggiornamento: {{channel}}",
     "saveFailed": "Impossibile cambiare il canale di aggiornamento",
     "latest": {
@@ -278,7 +278,7 @@
   },
   "projectDialog": {
     "title": "{{name}} — Impostazioni",
-    "description": "Configurazione del progetto: prompt, branch, ambiente, limiti, audit degli agenti, regole e terminale.",
+    "description": "I repository di questo progetto, le istruzioni dell'agente, i controlli, il branch, l'ambiente, i limiti, le regole e il terminale.",
     "nav": {
       "general": "Generale",
       "agentInstructions": "Istruzioni dell'agente",
@@ -296,16 +296,16 @@
   },
   "integrationBranch": {
     "title": "Branch di integrazione",
-    "description": "Il branch da cui i rail paralleli si diramano e a cui puntano le loro pull request in bozza. Lascia vuoto per risolvere automaticamente al branch predefinito del repository.",
+    "description": "Il branch da cui parte ogni Spec e a cui va la sua pull request. Lascia vuoto per usare il branch predefinito del repository.",
     "placeholder": "automatico (branch predefinito)",
-    "resolved": "I rail si diramano da <mono>{{branch}}</mono>",
+    "resolved": "Le Spec partono da <mono>{{branch}}</mono>",
     "save": "Salva branch",
     "saved": "Branch di integrazione salvato",
     "saveFailed": "Impossibile salvare il branch di integrazione"
   },
   "worktreeEnv": {
-    "title": "Ambiente dei worktree",
-    "description": "Scegli i nomi delle variabili d’ambiente che questo progetto passa agli agenti che costruiscono le sue Spec, nelle loro copie. Si salvano solo i nomi; i valori si leggono all’avvio di un agente, recuperandoli dalla shell di login se mancano al processo desktop.",
+    "title": "Variabili d’ambiente nelle copie delle Spec",
+    "description": "Indica i nomi delle variabili d’ambiente che ricevono gli agenti che costruiscono le Spec di questo progetto. Si salvano solo i nomi. I valori si leggono all’avvio di un agente, dalla tua shell di login se Specrails non è stato avviato con essi.",
     "label": "Variabile d'ambiente",
     "placeholder": "NODE_AUTH_TOKEN",
     "helper": "Premi Invio o Aggiungi. Puoi incollare più nomi separati da virgole o spazi.",
@@ -313,8 +313,8 @@
     "empty": "Non ci sono ancora variabili specifiche per questo progetto.",
     "remove": "Rimuovi {{name}}",
     "save": "Salva ambiente",
-    "saved": "Ambiente dei worktree salvato",
-    "saveFailed": "Impossibile salvare l'ambiente dei worktree",
+    "saved": "Variabili d’ambiente salvate",
+    "saveFailed": "Impossibile salvare le variabili d’ambiente",
     "invalidName": "{{name}} non è un nome valido per una variabile d'ambiente",
     "noValues": "Aggiungi solo nomi di variabili, non segreti KEY=value.",
     "status": {
@@ -438,7 +438,7 @@
     "rerun": "Riesegui l'inventario",
     "running": "Inventario in corso…",
     "coreRequired": "Il Core installato non supporta l'inventario delle regole. Aggiorna Core per eseguirlo.",
-    "missing": "Ancora nessun inventario. Eseguilo per elencare i gate e le regole del progetto.",
+    "missing": "Ancora nessun inventario. Eseguilo per elencare i controlli e le regole del progetto.",
     "invalid": "Impossibile leggere il file delle regole: {{message}}",
     "inventoryDone": "Inventario delle regole aggiornato",
     "inventoryFailed": "L'inventario delle regole non è riuscito",
@@ -451,9 +451,9 @@
       "unclassified": "Non classificata"
     },
     "generatedAt": "Generato {{date}}",
-    "gates_one": "{{count}} gate",
-    "gates_other": "{{count}} gate",
-    "gatesHint": "I comandi gate semplici vengono proposti per primi in Comandi di verifica quando non ne è configurato nessuno.",
+    "gates_one": "{{count}} controllo",
+    "gates_other": "{{count}} controlli",
+    "gatesHint": "Quando Comandi di verifica è vuoto, quelli semplici vengono proposti lì per primi.",
     "enforcedBy": "Applicata da {{check}}",
     "proposedCheck": "Controllo proposto: {{check}}",
     "createSpec": "Crea Spec",

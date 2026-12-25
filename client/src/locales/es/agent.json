@@ -616,7 +616,7 @@
     "processes": "Procesos",
     "agentSession": "Sesión del agente",
     "notRunning": "detenido",
-    "worktree": "Disco del worktree",
+    "worktree": "Disco que ocupa su copia",
     "notScanned": "Sin escanear",
     "scanning": "Escaneando…",
     "scanFailed": "Error al escanear",

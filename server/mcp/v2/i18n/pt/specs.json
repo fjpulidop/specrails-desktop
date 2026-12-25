@@ -52,7 +52,7 @@
   "choice.check": "O Auto Check assinala o que não está claro ou falta (trabalho de IA).",
   "choice.auto_check": "Resolve todas as leituras por si e guarda (trabalho de IA).",
   "choice.stop_auto_check": "Para; o que já foi resolvido fica.",
-  "choice.state": "Mostra a cópia, a última verificação e o que falta para entregar.",
+  "choice.state": "Mostra a sua cópia, a última verificação e o que falta para entregar; não altera nada.",
   "choice.close": "A Spec entregue fica encerrada.",
   "choice.restore": "A Spec descartada volta como estava.",
   "refused.reader_marks_one": "Não guardado: o Auto Check deixou {{count}} marca. Use a sua sugestão, marque-a como «Está bem assim» ou altere o Intent.",

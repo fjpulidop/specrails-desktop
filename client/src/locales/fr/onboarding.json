@@ -140,7 +140,7 @@
     "mission": {
       "welcome": {
         "title": "Bienvenue dans Specrails",
-        "body": "Dites à un agent ce que vous voulez construire, mettez-vous d’accord, puis relisez le résultat avant toute intégration. Cette courte visite vous montre où tout se trouve."
+        "body": "Dites à un agent ce que vous voulez construire, mettez-vous d’accord, puis relisez le résultat avant que quoi que ce soit ne soit fusionné. Cette courte visite vous montre où tout se trouve."
       },
       "beyond": {
         "title": "Ce que Specrails ajoute à votre CLI",
@@ -204,8 +204,8 @@
         "body": "Le même projet, sous forme de liste de Specs. Une Spec dit quoi construire et comment savoir que c’est terminé. Filtrez-les par état en haut."
       },
       "newSpec": {
-        "title": "Ajoutez une Spec",
-        "body": "Décrivez une idée et laissez l’IA rédiger la Spec, ou écrivez-la vous-même."
+        "title": "Commencez une Spec en parlant",
+        "body": "Une mission s’ouvre dans ce projet. Dites ce que vous voulez : l’agent le met par écrit avec vous et, une fois que vous êtes d’accord, c’est une Spec sur ce Tableau."
       },
       "rail": {
         "title": "Les rails font le travail",

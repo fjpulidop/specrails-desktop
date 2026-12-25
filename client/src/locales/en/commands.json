@@ -266,7 +266,7 @@
           "keywords": "branch, integration, main, base branch, git, merge target"
         },
         "worktreeEnv": {
-          "label": "Worktree environment",
+          "label": "Environment variables in Spec checkouts",
           "keywords": "worktree, environment, env, variables, .env, dependencies, install"
         },
         "agentEnv": {

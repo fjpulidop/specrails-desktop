@@ -112,7 +112,7 @@
   },
   "setup": {
     "title": "Comandi di preparazione",
-    "hint": "Comandi idempotenti che Core esegue prima di ogni verifica, nel checkout del repository (per esempio `npx playwright install chromium`).",
+    "hint": "Comandi idempotenti che Core esegue prima di ogni verifica, nella copia del repository (per esempio `npx playwright install chromium`).",
     "add": "Aggiungi comando di preparazione",
     "invalidLine": "Il comando di preparazione è vuoto o ha una virgoletta non chiusa: {{line}}",
     "repository": "Repository",
@@ -121,7 +121,7 @@
     "remove": "Rimuovi",
     "moveUp": "Sposta su il comando di preparazione",
     "moveDown": "Sposta giù il comando di preparazione",
-    "empty": "Nessun comando di preparazione. La verifica viene eseguita direttamente nel checkout."
+    "empty": "Nessun comando di preparazione. La verifica viene eseguita direttamente nella copia."
   },
   "waiting": {
     "title": "Nuovi comandi da {{from}}",

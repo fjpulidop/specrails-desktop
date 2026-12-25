@@ -266,7 +266,7 @@
           "keywords": "ブランチ, 統合, main, ベースブランチ, git, マージ先, branch"
         },
         "worktreeEnv": {
-          "label": "Worktree 環境",
+          "label": "Spec のチェックアウト内の環境変数",
           "keywords": "worktree, 環境, env, 変数, .env, 依存関係, インストール"
         },
         "agentEnv": {

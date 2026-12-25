@@ -616,7 +616,7 @@
     "processes": "Prozesse",
     "agentSession": "Agent-Sitzung",
     "notRunning": "beendet",
-    "worktree": "Worktree-Speicher",
+    "worktree": "Speicherplatz der Arbeitskopie",
     "notScanned": "Nicht gescannt",
     "scanning": "Wird gescannt…",
     "scanFailed": "Scan fehlgeschlagen",

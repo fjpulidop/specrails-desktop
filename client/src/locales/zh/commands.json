@@ -266,7 +266,7 @@
           "keywords": "分支, 集成, main, 基础分支, git, 合并目标, branch"
         },
         "worktreeEnv": {
-          "label": "Worktree 环境",
+          "label": "Spec 工作副本中的环境变量",
           "keywords": "worktree, 环境, env, 变量, .env, 依赖, 安装"
         },
         "agentEnv": {
@@ -318,7 +318,7 @@
           "keywords": "代理, 指令, 提示词, 规则, github, 公开, 仓库, 克隆, 文件夹, 知识库"
         },
         "envFiles": {
-          "label": "Spec 检出副本中的环境文件",
+          "label": "Spec 工作副本中的环境文件",
           "keywords": "env 文件, .env, dotenv, APP_KEY, 密钥, 环境, 工作树"
         },
         "sessionRenewal": {

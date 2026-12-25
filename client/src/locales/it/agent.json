@@ -616,7 +616,7 @@
     "processes": "Processi",
     "agentSession": "Sessione dell'agente",
     "notRunning": "terminato",
-    "worktree": "Disco del worktree",
+    "worktree": "Spazio su disco della copia",
     "notScanned": "Non analizzato",
     "scanning": "Analisi in corso…",
     "scanFailed": "Analisi non riuscita",

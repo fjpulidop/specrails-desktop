@@ -266,7 +266,7 @@
           "keywords": "branch, integration, main, basis-branch, git, merge-ziel"
         },
         "worktreeEnv": {
-          "label": "Worktree-Umgebung",
+          "label": "Umgebungsvariablen in Spec-Arbeitskopien",
           "keywords": "worktree, umgebung, env, variablen, .env, abhängigkeiten, installieren"
         },
         "agentEnv": {

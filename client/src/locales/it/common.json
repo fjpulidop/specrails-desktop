@@ -65,7 +65,7 @@
   "repositories": {
     "title": "Repository e cartelle",
     "additional": "Cartelle aggiuntive",
-    "sharedBacklog": "Un progetto, un backlog condiviso. Ogni Spec può selezionare uno o più repository.",
+    "sharedBacklog": "Tutte le Spec del progetto condividono una Board, e ognuna può modificare uno o più dei suoi repository.",
     "folderNumber": "Cartella {{number}}",
     "removeFolder": "Rimuovi cartella",
     "addFolder": "Aggiungi cartella",
@@ -73,7 +73,7 @@
     "contextOnly": "Solo contesto",
     "unavailable": "Non disponibile",
     "detach": "Scollega",
-    "detachHint": "Scollegare rimuove solo l’associazione. I file rimangono sul disco. Le Spec e le consegne in sospeso devono prima rilasciare i propri riferimenti.",
+    "detachHint": "Scollegare toglie la cartella dal progetto; i suoi file restano sul disco. Non si può fare finché una Spec la usa.",
     "name": "Nome",
     "path": "Percorso della cartella",
     "browse": "Scegli cartella",
@@ -81,8 +81,8 @@
     "branchDefault": "Usa il branch predefinito del repository",
     "invalidSelection": "Un repository selezionato non è più registrato. Aggiorna la selezione prima di salvare.",
     "select": "Repository",
-    "workspacePath": "Cartelle di codice",
-    "workspaceHint": "Facoltativo. Una cartella per riga, assoluta o relativa a questo repository. Vuoto usa la cartella del repository. Le Spec costruite qui verificano ogni spazio di codice elencato.",
+    "workspacePath": "Cartelle con il codice",
+    "workspaceHint": "Facoltativo. Una cartella per riga, assoluta o relativa a questo repository; vuoto significa la cartella del repository. Una Spec costruita qui viene verificata in ognuna.",
     "advanced": "Configurazione multi-repository",
     "clone": {
       "title": "Clona da GitHub",

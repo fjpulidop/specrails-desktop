@@ -140,7 +140,7 @@
     "mission": {
       "welcome": {
         "title": "Willkommen bei Specrails",
-        "body": "Sag einem Agenten, was du bauen willst, einige dich mit ihm und prüfe das Ergebnis, bevor etwas übernommen wird. Diese kurze Tour zeigt dir, wo alles ist."
+        "body": "Sag einem Agenten, was du bauen willst, einige dich mit ihm und prüfe das Ergebnis, bevor etwas gemergt wird. Diese kurze Tour zeigt dir, wo alles ist."
       },
       "beyond": {
         "title": "Was Specrails deiner CLI hinzufügt",
@@ -204,8 +204,8 @@
         "body": "Dasselbe Projekt als Liste von Specs. Eine Spec sagt, was gebaut wird und woran man erkennt, dass es fertig ist. Oben filterst du nach Status."
       },
       "newSpec": {
-        "title": "Spec hinzufügen",
-        "body": "Beschreib eine Idee und lass die KI die Spec schreiben, oder schreib sie selbst."
+        "title": "Eine Spec beginnt mit einem Gespräch",
+        "body": "Eine Mission öffnet sich in diesem Projekt. Sag, was du willst: Der Agent schreibt es mit dir auf, und sobald du zustimmst, steht es als Spec auf diesem Board."
       },
       "rail": {
         "title": "Rails erledigen die Arbeit",

@@ -83,12 +83,12 @@
       "deleted": "Eliminado"
     },
     "fallback": {
-      "created": "Este ficheiro foi criado ao implementar esta Spec.",
-      "modified": "Este ficheiro foi modificado ao implementar esta Spec.",
-      "deleted": "Este ficheiro foi eliminado ao implementar esta Spec.",
-      "createdNoSpec": "Este ficheiro foi criado por um job de IA anterior.",
-      "modifiedNoSpec": "Este ficheiro foi alterado por um job de IA anterior.",
-      "deletedNoSpec": "Este ficheiro foi eliminado por um job de IA anterior."
+      "created": "Este ficheiro foi criado ao construir esta Spec.",
+      "modified": "Este ficheiro foi modificado ao construir esta Spec.",
+      "deleted": "Este ficheiro foi eliminado ao construir esta Spec.",
+      "createdNoSpec": "Este ficheiro foi criado por um trabalho de IA anterior.",
+      "modifiedNoSpec": "Este ficheiro foi alterado por um trabalho de IA anterior.",
+      "deletedNoSpec": "Este ficheiro foi eliminado por um trabalho de IA anterior."
     },
     "explain": "Explicar esta alteração",
     "explaining": "A explicar…",
@@ -130,8 +130,8 @@
     "folderTouched_one": "{{count}} ficheiro alterado por IA nesta pasta",
     "folderTouched_other": "{{count}} ficheiros alterados por IA nesta pasta",
     "jobTitle": "Job anterior {{jobId}}",
-    "createdBySpec": "Criado durante a implementação da Spec #{{id}}",
-    "modifiedBySpec": "Modificado durante a implementação da Spec #{{id}}",
+    "createdBySpec": "Criado ao construir a Spec #{{id}}",
+    "modifiedBySpec": "Modificado ao construir a Spec #{{id}}",
     "latestTitleCreated": "A última alteração de IA registada adicionou este ficheiro",
     "latestTitleModified": "A última alteração de IA registada modificou este ficheiro",
     "latestTitleDeleted": "A última alteração de IA registada eliminou este ficheiro",

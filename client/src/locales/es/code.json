@@ -83,9 +83,9 @@
       "deleted": "Eliminado"
     },
     "fallback": {
-      "created": "Este archivo se creó al implementar esta Spec.",
-      "modified": "Este archivo se modificó al implementar esta Spec.",
-      "deleted": "Este archivo se eliminó al implementar esta Spec.",
+      "created": "Este archivo se creó al construir esta Spec.",
+      "modified": "Este archivo se modificó al construir esta Spec.",
+      "deleted": "Este archivo se eliminó al construir esta Spec.",
       "createdNoSpec": "Este archivo lo creó un trabajo de IA anterior.",
       "modifiedNoSpec": "Este archivo lo modificó un trabajo de IA anterior.",
       "deletedNoSpec": "Este archivo lo eliminó un trabajo de IA anterior."
@@ -130,8 +130,8 @@
     "folderTouched_one": "{{count}} archivo tocado por IA dentro de esta carpeta",
     "folderTouched_other": "{{count}} archivos tocados por IA dentro de esta carpeta",
     "jobTitle": "Trabajo anterior {{jobId}}",
-    "createdBySpec": "Creado al implementar la Spec #{{id}}",
-    "modifiedBySpec": "Modificado al implementar la Spec #{{id}}",
+    "createdBySpec": "Creado al construir la Spec #{{id}}",
+    "modifiedBySpec": "Modificado al construir la Spec #{{id}}",
     "latestTitleCreated": "El último cambio de IA registrado añadió este archivo",
     "latestTitleModified": "El último cambio de IA registrado modificó este archivo",
     "latestTitleDeleted": "El último cambio de IA registrado eliminó este archivo",

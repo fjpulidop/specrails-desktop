@@ -7,7 +7,7 @@
   "summary.selected": "{{name}} がこのセッションのデフォルトのプロジェクトになりました。",
   "summary.cleared": "このセッションにはデフォルトのプロジェクトがなくなりました。",
   "summary.added": "{{name}} を {{slug}} として登録し、準備ができました。会話、Intent、Spec をすぐに使えます（Specrails は独自の作業領域をリポジトリの外に置きます）。",
-  "summary.added_shared": "そのリポジトリは {{projects}} でも使われています。各プロジェクトは独自の Spec と作業コピーを持つため衝突しませんが、両方での作業は同じコードに触れます。",
+  "summary.added_shared": "そのリポジトリは {{projects}} でも使われています。各プロジェクトは独自の Spec とチェックアウトを持つため衝突しませんが、両方での作業は同じコードに触れます。",
   "summary.cloned": "{{path}} にクローンしました。",
   "summary.cloned_added": "{{path}} にクローンし、{{slug}} として登録しました。",
   "summary.repositories": "{{name}} にはリポジトリが {{count}} 件あります。",

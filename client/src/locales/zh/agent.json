@@ -616,7 +616,7 @@
     "processes": "进程",
     "agentSession": "代理会话",
     "notRunning": "已停止",
-    "worktree": "工作树磁盘",
+    "worktree": "工作副本占用的磁盘空间",
     "notScanned": "未扫描",
     "scanning": "正在扫描…",
     "scanFailed": "扫描失败",
