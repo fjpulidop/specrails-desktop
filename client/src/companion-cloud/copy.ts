@@ -5,12 +5,14 @@
  */
 import { parseDocumentName, type Json, type MissionDocument } from '../../../server/modules/cloud-profiles/domain/contract'
 import { KeyNotHeld } from '../../../server/modules/cloud-profiles/domain/encryption'
+import type { Fact } from '../../../server/modules/cloud-profiles/domain/notice-rule'
 import { wrongIn } from '../../../server/modules/cloud-profiles/domain/shapes'
 import { isComputerDocument } from '../../../server/modules/cloud-profiles/runtime/computer-documents'
 import { lastActivity } from '../../../server/modules/cloud-profiles/runtime/mission-space'
 import { CloudRefusal, type Past } from '../../../server/modules/cloud-profiles/ports'
 import type { Cloud, Credentials, ListedProfile, Page } from './cloud'
 import type { Cursor, Keep, Position, SealedRecord, Waits } from './keep'
+import { factsOfMission } from './news'
 import type { OpenProfile } from './session'
 import { unseal } from './unseal'
 
@@ -21,8 +23,9 @@ export interface Held extends Position {
   name: string
   /** Null: it was deleted. */
   content: Json
-  /** Of a mission, when something was last said in it. */
+  /** Of a mission, when something was last said in it, and what it has to tell the person. */
   lastAt?: string
+  facts?: Fact[]
   writes: Writes
   there?: Position
   /** It opens and has not the shape it should: it is not used. */
@@ -71,7 +74,7 @@ export function createCopy({ profile, keep, cloud, credentials, now = Date.now }
     if (wrong) return { ...base, content: null, wrong }
     // What is of no use here is only remembered, to compare it with what comes.
     if (!known) { const removed = removedIn(name, content); return { ...base, content: null, ...(removed ? { removed } : {}) } }
-    return place?.kind === 'mission' && content ? { ...base, content: { ...content as object, messages: [] }, sealed: record, lastAt: lastActivity(content as unknown as MissionDocument) } : { ...base, content }
+    return place?.kind === 'mission' && content ? { ...base, content: { ...content as object, messages: [] }, sealed: record, lastAt: lastActivity(content as unknown as MissionDocument), facts: factsOfMission(name, content) } : { ...base, content }
   }
   async function each<From, To>(items: readonly From[], work: (item: From) => Promise<To>): Promise<To[]> {
     const done: To[] = []

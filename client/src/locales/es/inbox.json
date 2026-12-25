@@ -6,7 +6,7 @@
   "loading": "Revisando tus proyectos…",
   "empty": {
     "title": "No tienes nada pendiente",
-    "description": "Aquí aparecen, de todos los proyectos, las Specs que se detienen o esperan tu palabra, las cadenas que esperan y los límites alcanzados."
+    "description": "Aquí aparecen, de todos los proyectos, las Specs que se paran o esperan tu palabra, las cadenas que esperan y los límites alcanzados."
   },
   "error": {
     "title": "No se pudieron cargar los pendientes",

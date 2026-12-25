@@ -52,9 +52,9 @@ export type RailAction =
   | { kind: 'stop'; rule: SpecStop['rule']; reason: string; interrupt: boolean }
   /**
    * The rail is over and its delivery stands. `passing`: the checks of its pull request pass.
-   * `budget`, `specrailsFailure`: a rule ran out after the delivery; nothing is undone, the
-   * supervisor only stops looking after it. `mission`: its checks fail and there is nobody to put
-   * them right. `interrupt`: a turn is running and has to be cut first.
+   * `budget`, `specrailsFailure`: a rule ran out after the delivery and they do not pass; nothing is
+   * undone, the supervisor only stops looking after it. `mission`: its checks fail and there is nobody
+   * to put them right. `interrupt`: a turn is running and has to be cut first, and then it is looked at again.
    */
   | { kind: 'finish'; why: 'passing' | 'budget' | 'specrailsFailure' | 'mission'; interrupt: boolean }
 
@@ -98,8 +98,12 @@ export function superviseRail(facts: RailFacts): RailAction {
   if (facts.mode !== 'alone' || !(building || delivered)) return { kind: 'none' }
   const budget = budgetUsed(facts)
   // Once delivered, a rail never "stops": the delivery stands. When a rule runs out it just ends,
-  // and it ends once, so nothing is said to the agent again and again.
-  if (delivered && (budget.over || facts.harnessFailures > facts.rules.specrailsFailure.retries)) return { kind: 'finish', why: budget.over ? 'budget' : 'specrailsFailure', interrupt: facts.turnLive }
+  // and it ends once, so nothing is said to the agent again and again. With its checks passing, or none
+  // to pass, nothing was left to do: it is as ready as any other. While a turn runs they are not known.
+  if (delivered && (budget.over || facts.harnessFailures > facts.rules.specrailsFailure.retries)) {
+    const isReady = !facts.turnLive && (!facts.ci || facts.ci.state === 'none' || facts.ci.state === 'passing')
+    return { kind: 'finish', why: isReady ? 'passing' : budget.over ? 'budget' : 'specrailsFailure', interrupt: facts.turnLive }
+  }
   if (facts.turnLive) {
     // A turn is running: only the limits speak. The rest waits until it ends.
     if (budget.over) return { kind: 'stop', rule: 'budget', reason: budget.over, interrupt: true }

@@ -49,6 +49,7 @@ import { createProjectFiles } from './modules/cloud-profiles/runtime/project-fil
 import { createSpendFiles, spendingComputer, type SpendFiles } from './modules/cloud-profiles/runtime/spend-files'
 import { bindSpentElsewhere } from './modules/accounting/runtime/spent-elsewhere'
 import { projectsOfMissions } from './modules/accounting/runtime/spend-sums'
+import { isAppAuthored } from './modules/missions/runtime/person-messages'
 import { readRemote } from './modules/cloud-profiles/runtime/repository-match'
 import { createRests } from './modules/cloud-profiles/runtime/rests'
 import { createCloudProfiles, type CloudProfiles } from './modules/cloud-profiles/runtime/service'
@@ -140,11 +141,19 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
     spends.set(projectId, known)
     return known
   }
-  /** The cards of a mission that wait for the person: another computer of theirs may answer these. */
-  const asksOf = (conversationId: string): MissionAsk[] => projectCards(listAgentMessages(db, conversationId), { busy: false }).filter(({ pending }) => pending).map(({ id, kind, data }) => kind === 'options' ? missionAsk(id, data.options as string[]) : missionAsk(id, [], true))
+  /**
+   * The cards of a mission that wait for the person: another computer of theirs may answer these. A choice is answered by whatever they
+   * write after it, as in its own screen, also when its agent ended without a word.
+   */
+  function asksOf(conversationId: string): MissionAsk[] {
+    const messages = listAgentMessages(db, conversationId), ofPerson = ({ role, content, context_refs: refs, turn_origin: origin = 'user' }: typeof messages[number]): boolean => role === 'user' && origin === 'user' && !isAppAuthored(content, refs)
+    const isAnswered = (question: string): boolean => messages.slice(messages.findIndex(({ id }) => id === question) + 1).some(ofPerson)
+    return projectCards(messages, { busy: false }).filter(({ pending, kind, messageId }) => pending && (kind !== 'options' || !isAnswered(messageId))).map(({ id, kind, data }) => kind === 'options' ? missionAsk(id, data.options as string[]) : missionAsk(id, [], true))
+  }
   function progressOf(projectId: string, record: SpecRecord): ReturnType<typeof specProgress> {
-    const env = envOf(projectId), asks = env ? specAsks(record, deliveryWaiting(env, rails.conversation, record)) : undefined
-    const progress = specProgress(record, rails.conversation, { delivering: rails.delivering(projectId, record.id), limitSpent: () => !!rails.limitSpent?.(projectId) })
+    // While it goes out nobody's word is missing.
+    const env = envOf(projectId), delivering = rails.delivering(projectId, record.id), asks = env ? specAsks(record, delivering ? null : deliveryWaiting(env, rails.conversation, record)) : undefined
+    const progress = specProgress(record, rails.conversation, { delivering, limitSpent: () => !!rails.limitSpent?.(projectId) })
     return progress && asks ? { ...progress, asks } : progress
   }
   const session = createCloudSession({ api, as: token => createCloudApi({ server: cloudProfilesServer, token: () => token, rests }), identity, server: cloudProfilesServer, device: () => ({ name: os.hostname().replace(/\.local$/, ''), platform: process.platform }), changed: () => { service?.changed() } })

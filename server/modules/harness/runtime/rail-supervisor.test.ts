@@ -347,18 +347,25 @@ describe('the supervisor, running over the rails', () => {
     expect(record.state).toBe('delivered')
     expect(record.stop).toBeUndefined()
     expect(readRailState(env, id)).toMatchObject({ finished: true })
+    // What its checks said then stays written: whoever tells how it ended says no more than that.
+    expect(railLog(env, id).last).toEqual({ at: expect.any(String), code: 'ended-budget', checks: 'failing' })
     expect(p.interrupt).not.toHaveBeenCalled()
   })
 
-  it('cuts the turn of a delivered rail that is still working when its limit runs out', async () => {
+  it.each([
+    ['fail', async () => ({ state: 'failing' as const }), { code: 'ended-budget', checks: 'failing' }], ['still run', async () => ({ state: 'pending' as const }), { code: 'ended-budget', checks: 'pending' }],
+    ['cannot be read', async () => { throw new Error('no network') }, { code: 'ended-budget', checks: 'pending' }],
+    ['pass', async () => ({ state: 'passing' as const }), { code: 'finished' }], ['are none', async () => ({ state: 'none' as const }), { code: 'finished' }],
+  ])('cuts the turn of a delivered rail that is still working when its limit runs out, and then looks at its checks: they %s', async (_how, ci, last) => {
     const id = rail('conv-1')
     const p = ports()
     await superviseRails(p)
     changeSpec(PERSON, env, id, (record, at) => markDelivered(record, { branch: 'spec/x', prUrl: 'https://example.test/pr/1', commit: 'sha1' }, at))
     conversations['conv-1'] = base({ turnLive: true, workedMs: 241 * 60_000 })
+    p.ci = vi.fn(async () => { expect(p.interrupt).toHaveBeenCalledTimes(1); return ci() })
     await superviseRails(p); await superviseRails(p)
-    expect(p.interrupt).toHaveBeenCalledTimes(1)
-    expect(codes(id)).toEqual(['started', 'ended-budget'])
+    expect([vi.mocked(p.interrupt).mock.calls.length, vi.mocked(p.ci).mock.calls.length]).toEqual([1, 1])
+    expect(railLog(env, id).log.slice(1)).toEqual([{ at: expect.any(String), ...last }])
     expect(loadSpec(env, id).record.state).toBe('delivered')
   })
 
@@ -617,24 +624,26 @@ describe('in a project the person\'s computers share', () => {
     expect(p.pullRequest).toHaveBeenCalledTimes(1)
   })
   it('says and writes nothing of a Spec another computer took while it was being looked at, and goes on with the others', async () => {
-    const byContent = rail('conv-1', 'alone', '2026-12-18T07:00:00.000Z'), byChecks = rail('conv-2', 'alone', '2026-12-18T08:00:00.000Z'), byStop = rail('conv-3', 'alone', '2026-12-18T09:00:00.000Z'), mine = rail('conv-4')
-    capacity = 4
+    const byContent = rail('conv-1', 'alone', '2026-12-18T07:00:00.000Z'), byChecks = rail('conv-2', 'alone', '2026-12-18T08:00:00.000Z'), byStop = rail('conv-3', 'alone', '2026-12-18T09:00:00.000Z'), byEnd = rail('conv-5', 'alone', '2026-12-18T09:30:00.000Z'), mine = rail('conv-4')
+    capacity = 5
     const p = ports()
     await superviseRails(p)
-    deliverTo(byChecks, 'https://example.test/pr/2')
-    talks = []
-    const before = [byContent, byChecks, byStop].map(id => readRailState(env, id))
-    // Each is lost at another moment of the same pass: while its content is read, its checks are, its turn is cut.
+    deliverTo(byChecks, 'https://example.test/pr/2'); deliverTo(byEnd, 'https://example.test/pr/5')
+    talks = []; vi.mocked(p.moved).mockClear()
+    const before = [byContent, byChecks, byEnd].map(id => readRailState(env, id))
+    // Each is lost at another moment of the same pass: while its content is read, its checks are, its turn is cut, and its checks once it was.
     conversations['conv-1'] = base({ turnsEnded: 1 })
     env.verification.identify = vi.fn(async () => { ownership.away.set(`#${byContent}`, 'MacBook'); return content })
-    p.ci = vi.fn(async () => { ownership.away.set(`#${byChecks}`, 'MacBook'); return { state: 'failing' as const, head: 'sha1' } })
-    conversations['conv-3'] = base({ turnLive: true, workedMs: 24 * 60 * 60 * 1000 })
-    p.interrupt = vi.fn(async () => { ownership.away.set(`#${byStop}`, 'MacBook') })
+    p.ci = vi.fn(async (_project, { id }) => { ownership.away.set(`#${id}`, 'MacBook'); return { state: 'failing' as const, head: 'sha1' } })
+    conversations['conv-3'] = conversations['conv-5'] = base({ turnLive: true, workedMs: 24 * 60 * 60 * 1000 })
+    p.interrupt = vi.fn(async to => { if (to === 'conv-3') ownership.away.set(`#${byStop}`, 'MacBook') })
     changeSpec(PERSON, env, byStop, (record, at) => setRule(record, 'budget', { minutes: 1, spendUsd: null }, at))
     conversations['conv-4'] = base({ turnsEnded: 0 })
     for (let pass = 0; pass < 3; pass++) await superviseRails(p)
     expect(talks.filter(talk => talk.kind === 'say').map(talk => talk.to)).toEqual(['conv-4', 'conv-4', 'conv-4'].slice(0, talks.filter(talk => talk.kind === 'say').length))
-    expect([readRailState(env, byContent), readRailState(env, byChecks)]).toEqual(before.slice(0, 2))
+    expect([byContent, byChecks, byEnd].map(id => readRailState(env, id))).toEqual(before)
+    expect([p.ci, p.interrupt].map(asked => vi.mocked(asked).mock.calls.length)).toEqual([2, 2])
+    expect(vi.mocked(p.moved).mock.calls.map(([, { id }]) => id)).not.toContain(byEnd)
     expect(loadSpec(env, byStop).record.state).toBe('building')
     expect(readRailState(env, mine)!.log.length).toBeGreaterThan(1)
   })

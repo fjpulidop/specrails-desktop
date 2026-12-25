@@ -4,7 +4,7 @@ import { recordAgentInvocation, type AgentInvocationStatus } from '../../../desk
 import { bindMissionHomes } from '../../agents/runtime/mission-home'
 import { AUTOMATIC_TURN_REF_KIND, LIMIT_CONTINUE_PROMPT } from '../../missions/runtime/person-messages'
 import type { Json, JsonObject, MissionAsk, PhoneNotices } from '../domain/contract'
-import { another, build, code, finish, moveChain, settle, spec, twoComputers, type Atlas } from '../__fixtures__/atlas'
+import { another, build, code, finish, moveChain, roundOver, settle, spec, twoComputers, type Atlas } from '../__fixtures__/atlas'
 import type { MemoryProject, TestComputer } from '../__fixtures__/computers'
 import { ALL_FEATURES, startFakeCloud, type FakeCloud } from '../__fixtures__/fake-cloud'
 import { idOf as missionId } from '../__fixtures__/missions'
@@ -62,10 +62,10 @@ async function turn(...asks: MissionAsk[]): Promise<void> {
   mac.missions.working.set(M, at(mac)); mac.missions.asks = () => []; await now()
   mac.missions.working.delete(M); mac.missions.asks = () => asks; await now()
 }
-const rail = (...log: Array<[code: string, at: string]>): JsonObject => ({ started: true, finished: true, told: {}, harnessFailures: 0, log: log.map(([word, when]) => ({ code: word, at: when })) }) as unknown as JsonObject
-/** A Spec that is built alone: its rail ends like this. */
-async function ends(computer: TestComputer, project: MemoryProject, number: number, word: string, started: string): Promise<void> {
-  project.edit(number, document => { Object.assign(document.record, { state: 'delivered', mode: 'alone' }); document.rail = rail(['started', started], [word, at(computer)]) })
+const rail = (...log: Array<[code: string, at: string, checks?: string]>): JsonObject => ({ started: true, finished: true, told: {}, harnessFailures: 0, log: log.map(([word, when, checks]) => ({ code: word, at: when, ...(checks && { checks }) })) }) as unknown as JsonObject
+/** A Spec that is built alone: its rail ends like this. `checks`: what the ones of its pull request said then. */
+async function ends(computer: TestComputer, project: MemoryProject, number: number, word: string, started: string, checks?: string): Promise<void> {
+  project.edit(number, document => { Object.assign(document.record, { state: 'delivered', mode: 'alone' }); document.rail = rail(['started', started], [word, at(computer), checks]) })
   await now()
 }
 async function starts(computer: TestComputer, project: MemoryProject, projectId: string, number: number): Promise<string> {
@@ -331,11 +331,11 @@ describe('each thing is told once', () => {
     moveChain(onMac, 'K1', { state: 'done', doneAt: at(mac) }); await soon()
     expect(told(mac)).toMatchObject([{ title: 'A chain is ready', body: 'atlas · First steps', open: `chain/${atlas.cloudId}/K1` }])
   })
-  it('a chain with a Spec that ended badly: that one says it, and the chain does not say that it is ready', async () => {
+  it.each([['failing', 'A Spec ended without passing its checks'], ['pending', 'A Spec reached its limit after delivering'], [undefined, 'A Spec reached its limit after delivering']])('a chain with a Spec that ended badly (its checks: %s): that one says it, and the chain does not say that it is ready', async (checks, words) => {
     await mac.cloud.ownership('atlas').claim({ chain: 'K1' }); moveChain(onMac, 'K1', { state: 'running' })
-    await ends(mac, onMac, 16, 'finished', await starts(mac, onMac, 'atlas', 16)); await ends(mac, onMac, 17, 'ended-budget', await starts(mac, onMac, 'atlas', 17))
+    await ends(mac, onMac, 16, 'finished', await starts(mac, onMac, 'atlas', 16)); await ends(mac, onMac, 17, 'ended-budget', await starts(mac, onMac, 'atlas', 17), checks)
     moveChain(onMac, 'K1', { state: 'done', doneAt: at(mac) }); await soon()
-    expect(said(mac)).toEqual(['A Spec ended without passing its checks | atlas · Seventeen'])
+    expect(said(mac)).toEqual([`${words} | atlas · Seventeen`])
   })
   it('one whose checks fail and then pass, and what is delivered again days later is not told again', async () => {
     const started = await starts(mac, onMac, 'atlas', 15)
@@ -488,12 +488,10 @@ describe('when it leaves', () => {
     mac.pushed.length = 0; later(MINUTE); for (const number of [15, 16, 18, 19]) stop(mac, onMac, number); await now()
     expect([told(mac), waits(mac)]).toEqual([[{ title: '4 updates from your agents', body: 'Open Companion to see them.', open: 'inbox', lang: 'en', tag: expect.any(String) }], 0])
   })
-  it('together, it opens Needs you when something of it is there, and the first of them when nothing is: what is over waits for nobody', async () => {
+  it('together, it opens Needs you also when none of them waits: what happened is there too, and no other place has them all', async () => {
     for (const number of [18, 19, 20]) onMac.set(`spec/${number}`, spec(number, `Number ${number}`)); await now()
-    const over = (word: string, ...numbers: number[]): void => { for (const number of numbers) onMac.edit(number, document => { Object.assign(document.record, { state: 'delivered', mode: 'alone' }); document.rail = rail(['started', at(mac)], [word, at(mac)]) }) }
-    over('finished', 15, 18, 19); over('ended-budget', 20); await now()
-    expect(told(mac)).toMatchObject([{ title: '4 updates from your agents', open: `spec/${atlas.cloudId}/15` }])
-    mac.pushed.length = 0; later(MINUTE); over('finished', 15, 18, 19); stop(mac, onMac, 20); await now()
+    for (const number of [15, 18, 19, 20]) onMac.edit(number, document => { Object.assign(document.record, { state: 'delivered', mode: 'alone' }); document.rail = rail(['started', at(mac)], [number === 20 ? 'ended-budget' : 'finished', at(mac)]) })
+    await now()
     expect(told(mac)).toMatchObject([{ title: '4 updates from your agents', open: 'inbox' }])
   })
   it('of a project that the person wants to hear nothing of, never', async () => {
@@ -519,6 +517,46 @@ describe('when it leaves', () => {
   })
 })
 
+describe('what is answered here is not told, whatever the last round saw', () => {
+  /** Nobody has a window open and it takes no orders from anybody: a round a minute. */
+  beforeEach(async () => { await turnOn(); await openMission(); vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] }); mac.watched = false; void mac.cloud.start(); await roundOver() })
+  afterEach(() => { vi.useRealTimers() })
+  async function pass(seconds: number): Promise<void> { for (let second = 0; second < seconds; second++) { await vi.advanceTimersByTimeAsync(1_000); await idle() } }
+  const changes = (state: string) => (): void => onMac.edit(17, ({ record }) => { record.amendments = [{ id: 'A1', change: 'changed', criterionId: 'C1', reason: 'x', at: at(mac), by: 'agent', state }] as unknown as Json[] })
+  const delivers = (state: string, asks: object) => (): void => onMac.edit(17, document => { document.record.state = state; document.progress = { [idOf(mac)]: { workedMs: 1, spentUsd: null, turns: 1, asks } } as unknown as Json })
+  const WAYS: Array<[what: string, ask: () => void, answer: () => void]> = [
+    ['a card of a mission', () => asks(mac, card('c1')), () => asks(mac)],
+    ['a criterion that an agent wants to change', () => changes('pending')(), () => changes('applied')()],
+    ['a delivery that waits for their word', () => delivers('building', { delivery: { waits: 'word', seen: 's1' } })(), () => delivers('delivered', {})()],
+  ]
+  /** The round that sees it comes ten seconds later, and the next one when its minute is over. The cloud may not answer any more. */
+  async function isAsked(ask: () => void, answers: boolean): Promise<void> {
+    await pass(50); ask(); await pass(10); while (!waits(mac)) await idle()
+    server.offline = !answers
+    await pass(5); expect([said(mac), waits(mac)]).toEqual([[], 1])
+  }
+  describe.each([['answers', true], ['does not answer', false]] as const)('when the cloud %s', (_how, answers) => {
+    it.each(WAYS)('%s, fifteen seconds after it came', async (_what, ask, answer) => {
+      await isAsked(ask, answers); answer(); await pass(70)
+      expect([said(mac), waits(mac)]).toEqual([[], 0])
+    })
+    it('and what nobody answers is told when its minute is over', async () => {
+      await isAsked(WAYS[0]![1], answers); await pass(50); expect(said(mac)).toEqual([])
+      await pass(10); expect(said(mac)).toEqual([`An agent is waiting for your choice | atlas · Mission ${M}`])
+    })
+  })
+  it('of a mission whose agent is already working on the answer, nothing: it waits until its turn ends, and is told if it asks the same again', async () => {
+    await isAsked(WAYS[0]![1], true); mac.missions.working.set(M, at(mac)); asks(mac); await pass(70)
+    expect([said(mac), waits(mac)]).toEqual([[], 1])
+    mac.missions.working.delete(M); asks(mac, card('c1')); await pass(70)
+    expect([said(mac).length, waits(mac)]).toEqual([1, 0])
+  })
+  it.each([['is not here any more', () => onMac.set('spec/17', null)], ['cannot be read', () => { onMac.readOne = () => { throw new Error('no') } }]])('of a Spec that %s, nothing', async (_why, change) => {
+    await isAsked(WAYS[1]![1], false); change(); await pass(70)
+    expect(said(mac)).toEqual([])
+  })
+})
+
 describe('after this computer has slept for hours', () => {
   beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] }))
   afterEach(() => { vi.useRealTimers() })
@@ -541,11 +579,11 @@ describe('after this computer has slept for hours', () => {
     server.offline = false; later(MINUTE); await now(mac)
     expect([mac.pushed.length, waits(mac)]).toEqual([2, 0])
   })
-  it('nor when it fell asleep in the middle of a round: the list is as old as when it was asked for', async () => {
+  it.each([['that very question', /\/v1\/devices$/], ['the next one', /\/changes/]])('nor when it fell asleep in the middle of a round, with %s on its way: the list is as old as when it was asked for', async (_which, asked) => {
     await turnOn(); mac.delivers = answer(503); stop(mac, onMac, 15); await now(mac); mac.delivers = null
     const { fetch } = server
-    // Who is in the account had come, and the rest finds no network when it wakes up.
-    server.fetch = (async (input: string, init?: RequestInit) => { if (!/\/changes/.test(input)) return fetch(input, init); server.fetch = fetch; server.offline = true; later(2 * HOUR); return fetch(input, init) }) as typeof fetch
+    // The server had answered. That is read on waking up, two hours later, and the rest finds no network.
+    server.fetch = (async (input: string, init?: RequestInit) => { const answered = await fetch(input, init); if (asked.test(input)) { server.fetch = fetch; server.offline = true; later(2 * HOUR) } return answered }) as typeof fetch
     later(61_000); onMac.edit(16, ({ record }) => { record.title = 'Another title' }); await mac.cloud.sync().catch(() => undefined); await idle()
     expect([mac.pushed.length, waits(mac)]).toEqual([1, 1])
     server.offline = false; later(MINUTE); await now(mac)
@@ -680,7 +718,7 @@ describe('the person', () => {
   it('tries it from the phone: only the computer that is asked, once, and it says so in what it writes', async () => {
     const test = (id: number): object => ({ test: { id: Buffer.alloc(16, id).toString('base64url'), at: server.now() } }), written = async (): Promise<PhoneNotices | undefined> => (await says(mac)).notices?.[mobile.id]
     await turnOn({ only: { [idOf(mac)]: test(1) } }); await now()
-    expect([said(mac), said(pc), await written()]).toEqual([['Notices work | This is the test you asked for.'], [], { n: 1, sends: true, last: { n: 1, day: at(mac).slice(0, 10), how: 'taken', test: Buffer.alloc(16, 1).toString('base64url') } }])
+    expect([said(mac), said(pc), await written()]).toEqual([['Notices work | This is the test you asked for.'], [], { n: 1, sends: true, last: { n: 1, ...sentAt(at(mac)), how: 'taken', test: Buffer.alloc(16, 1).toString('base64url') } }])
     // The same box after opening Specrails, or in another one, is not another test.
     mac.restart(); await soon(); await mobile.leave([idOf(mac)], { only: { [idOf(mac)]: test(1) } }); await soon()
     expect(mac.pushed.length).toBe(1)
@@ -714,18 +752,33 @@ type Left = Awaited<ReturnType<TestPhone['leave']>>
 
 /** What a computer says of itself, as the phone reads it. */
 const says = async (computer: TestComputer): Promise<{ app: string; accepts: string[]; projects: string[]; notices?: Record<string, PhoneNotices> }> => (await mobile.read(atlas.profile, idOf(mac))).find(({ name }) => name === `computer/${idOf(computer)}`)!.content as never
+/** What it says of when one was sent, at about that moment. */
+const sentAt = (moment: string): { day: string; at: unknown } => ({ day: moment.slice(0, 10), at: expect.toSatisfy((said: string) => Math.abs(Date.parse(said) - Date.parse(moment)) < MINUTE) })
 describe('what is written for the phone', () => {
-  it('is each phone that was compared, with or without a box, and only the day of the last one', async () => {
+  it('is each phone that was compared, with or without a box, and how the last one went', async () => {
     await letPhoneIn(pc, 'Tablet'); await soon()
     expect((await says(mac)).notices).toEqual({ [mobile.id]: { n: 0, sends: true } })
     await turnOn(); stop(mac, onMac, 15); await now(); await now()
-    const today = { [mobile.id]: { n: 1, sends: true, last: { n: 1, day: at(mac).slice(0, 10), how: 'taken' } } }
-    expect((await says(mac)).notices).toEqual(today)
-    // Another one the same day, and going as well: nothing is written again.
-    const { rev } = record(); stop(mac, onMac, 16); await now(); await now()
-    expect([record().rev, (await says(mac)).notices]).toEqual([rev, today])
+    expect((await says(mac)).notices).toEqual({ [mobile.id]: { n: 1, sends: true, last: { n: 1, ...sentAt(at(mac)), how: 'taken' } } })
     mac.cloud.notices.send(mobile.id, false); await now()
     expect((await says(mac)).notices).toMatchObject({ [mobile.id]: { sends: false } })
+  })
+  it('says when the first one of the day was sent, and nothing is written again until it is another day, in UTC or on the clock of this computer', async () => {
+    const zone = process.env.TZ, sends = async (hours: number): Promise<{ said: unknown; rev: number; sent: string }> => {
+      later(hours * HOUR); stop(mac, onMac, 15); await now(); await now()
+      return { said: (await says(mac)).notices![mobile.id]!.last, rev: record().rev, sent: at(mac) }
+    }
+    try {
+      // Seven hours less than in UTC, the whole year.
+      process.env.TZ = 'America/Phoenix'
+      later(DAY - Date.now() % DAY + 2 * HOUR); await turnOn()
+      const evening = await sends(0), night = await sends(2), morning = await sends(11), afternoon = await sends(9)
+      expect(evening.said).toEqual({ n: 1, ...sentAt(evening.sent), how: 'taken' })
+      expect([night.said, night.rev]).toEqual([evening.said, evening.rev])
+      // Eight in the morning is another day there. Five in the afternoon is one in UTC.
+      expect([morning.said, afternoon.said]).toEqual([morning, afternoon].map(({ sent }) => ({ n: 1, ...sentAt(sent), how: 'taken' })))
+      expect([evening, morning, afternoon].map(({ sent }) => sent.slice(0, 10)).map((day, index, days) => day === days[0])).toEqual([true, true, false])
+    } finally { if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone }
   })
   it('is the same whether the server carries notices or not', async () => {
     await turnOn(); await now(); const { rev } = record()

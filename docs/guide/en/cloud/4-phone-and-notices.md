@@ -30,13 +30,18 @@ In the app, go to **Settings ▸ Cloud ▸ Notices** and choose **Turn on notice
 | **An agent is waiting for you** | It asks you to choose, wants to change a criterion, has work ready for your word, or needs something only you can do |
 | **Your agent has answered** | The agent you wrote to from this phone has finished its answer |
 | **A Spec has stopped** | A rule or a failure stopped it. Not when you stop it yourself |
-| **A Spec is ready**, **A chain is ready** | It was built alone, it is delivered and its checks pass. A chain tells you once, at the end |
-| **A Spec ended without passing its checks** | It is delivered, but its limit ran out, or Specrails kept failing, before its checks passed |
+| **A Spec is ready**, **A chain is ready** | It was built alone, it is delivered and its checks pass, or it has none. A chain tells you once, at the end |
+| **A Spec ended without passing its checks** | It is delivered, but its checks were failing when its limit ran out, or when Specrails kept failing |
+| **A Spec reached its limit after delivering** | It is delivered, but its limit ran out, or Specrails kept failing, before it was known whether its checks pass |
 | **A computer was removed** | You removed one of your computers. Open the app: until then, that computer could still send notices to this phone |
 
-More than three at once come as one. A notice only tells you: tap it to open the app, and decide there.
+Tap a notice to go to its mission, its Spec or its chain, and decide there. More than three at once come as one, which opens **Needs you**.
 
-On the same screen:
+What needs nothing from you is there too. Under **What happened**, that screen keeps for a day the Specs and chains your agents have finished on their own, and their answers to what you wrote from this phone, even with the notices turned off. When nothing waits for you, the menu calls it **Inbox**.
+
+If the app was open in the background, an iPhone may only bring it to the front, as you left it. Then the app itself tells you what you have not seen yet. Once it has, the notices leave the phone's screen.
+
+On the screen where you turn them on:
 
 - **What they say.** At first they come **Without names**: they do not say which project or Spec it is, because the phone shows them with the screen locked. **With names**, they do.
 - **Who sends them.** Turn off the computers you do not want to hear from.
@@ -44,7 +49,7 @@ On the same screen:
 
 ## When no notice comes {#no-notices}
 
-- **Your computers send them.** One that is off, asleep or with Specrails closed sends nothing.
+- **Your computers send them.** One that is off or asleep, has Specrails closed or cannot reach Specrails Cloud sends nothing.
 - **You have not compared letters with that computer.** Letting the phone in does it with one. For another to send notices, or to accept orders, choose **Compare letters…** in **Settings ▸ Profiles** there.
 - **They are turned off there.** On that computer, **Send notices to this phone** has to be on, in **Settings ▸ Profiles**.
 - **Some projects send none**: those in **Local**, and the ones you turned off in **Settings ▸ Notifications** on that computer.

@@ -137,7 +137,7 @@ const SHAPES: Record<DocumentKind, (key: string) => Shape> = { spec, chain, miss
 
 /** What a computer says of itself (`runtime/computer-documents.ts`). Its `notices` are looked at apart. */
 const computer = object({ app: short, accepts: listOf(short), projects: listOf(short) })
-const phone = object({ n: count, sends: flag }), lastNotice = object({ n: count, day, how: oneOf(...NOTICE_ENDS) }, { test: short })
+const phone = object({ n: count, sends: flag }), lastNotice = object({ n: count, day, how: oneOf(...NOTICE_ENDS) }, { at: moment, test: short })
 /**
  * What it says of the notices to each phone, by its id. They are only to be shown, so what is wrong in them is left out by itself, down to how the
  * last one went, and the rest of what that computer says is still good. Undefined: it says nothing, as one with an earlier Specrails.

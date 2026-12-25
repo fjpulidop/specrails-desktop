@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1612 source/build files. Nearby tests are linked where names
+Includes 1613 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -40,6 +40,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [index.ts](../../client/src/companion-cloud/index.ts)
 - [keep.ts](../../client/src/companion-cloud/keep.ts) · [test](../../client/src/companion-cloud/__tests__/keep.test.ts)
 - [looks.ts](../../client/src/companion-cloud/looks.ts) · [test](../../client/src/companion-cloud/__tests__/looks.test.ts)
+- [news.ts](../../client/src/companion-cloud/news.ts) · [test](../../client/src/companion-cloud/__tests__/news.test.ts)
 - [no-eval.ts](../../client/src/companion-cloud/no-eval.ts)
 - [notices.ts](../../client/src/companion-cloud/notices.ts) · [test](../../client/src/companion-cloud/__tests__/notices.test.ts)
 - [orders.ts](../../client/src/companion-cloud/orders.ts) · [test](../../client/src/companion-cloud/__tests__/orders.test.ts)

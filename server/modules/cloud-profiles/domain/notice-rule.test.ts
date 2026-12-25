@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Json, MissionMessage, SpecDocument } from './contract'
-import { addressOf, dueFrom, factsIn, isListed, isNew, lastsUntil, standsNow, type Fact, type NoticeReading } from './notice-rule'
+import { addressOf, dueFrom, factsIn, isNew, isWaiting, lastsUntil, standsNow, type Fact, type NoticeReading } from './notice-rule'
 
 const P = '11111111-1111-4111-8111-111111111111', M = '22222222-2222-4222-8222-222222222222'
 const SPEC = `project/${P}/spec/15`, CHAIN = `project/${P}/chain/K1`, MISSION = `mission/${P}/${M}`
@@ -8,8 +8,9 @@ const T1 = '2026-12-24T10:00:00.000Z', T2 = '2026-12-24T11:00:00.000Z', T3 = '20
 
 const reading = (change: Partial<NoticeReading> = {}): NoticeReading => ({ here: 'mac', spec: () => null, isChained: () => false, isAutomatic: ({ content }) => content === 'automatic', isCut: () => false, ...change })
 const spec = (record: object, rest: object = {}): Json => ({ uid: 'u', card: {}, record: { state: 'building', amendments: [], ...record }, ...rest }) as unknown as Json
-const rail = (...log: Array<[code: string, at: string]>): object => ({ rail: { started: true, finished: true, log: log.map(([code, at]) => ({ code, at })) } })
-const delivered = (...log: Array<[code: string, at: string]>): Json => spec({ mode: 'alone', state: 'delivered' }, rail(...log))
+type Line = [code: string, at: string, checks?: string]
+const rail = (...log: Line[]): object => ({ rail: { started: true, finished: true, log: log.map(([code, at, checks]) => ({ code, at, ...(checks && { checks }) })) } })
+const delivered = (...log: Line[]): Json => spec({ mode: 'alone', state: 'delivered' }, rail(...log))
 const told = (content: Json, name = SPEC, how = reading()): string[] => factsIn(name, content, how).map(({ kind, fact }) => `${kind} ${fact}`)
 
 describe('what a Spec has to tell', () => {
@@ -28,8 +29,6 @@ describe('what a Spec has to tell', () => {
     expect(told(spec({}, { progress: { pc: part } }))).toEqual([])
   })
   it('is how its rail ended when it was built alone, once for each time that it ran', () => {
-    expect(told(delivered(['started', T1], ['ended-budget', T2]))).toEqual([`ended ended:ended-budget:${T1}`])
-    expect(told(delivered(['started', T1], ['ended-failure', T2]))).toEqual([`ended ended:ended-failure:${T1}`])
     expect(told(delivered(['started', T1], ['woken-ci', T1], ['finished', T2]))).toEqual([`ready ready:${T1}`])
     // Woken by a conflict days later, it ends once more: it is the same run, and it was already told.
     expect(told(delivered(['started', T1], ['finished', T1], ['woken-conflict', T2], ['finished', T3]))).toEqual([`ready ready:${T1}`])
@@ -39,10 +38,17 @@ describe('what a Spec has to tell', () => {
     expect(told(spec({ mode: 'alone', state: 'delivered' }, { rail: { started: true, finished: false, log: [{ code: 'finished', at: T1 }] } }))).toEqual([])
     expect(told(spec({ mode: 'alone', state: 'delivered' }))).toEqual([])
   })
+  it.each(['ended-budget', 'ended-failure'])('is that it did not pass its checks only when they were failing (%s), and never when they may have passed', code => {
+    const ended = (checks?: string): string[] => told(delivered(['started', T1], [code, T2, checks]))
+    expect(ended('failing')).toEqual([`ended ended:${code}:${T1}`])
+    // They still run, they cannot because of a conflict, or it was written down before what they said was.
+    for (const checks of ['pending', 'conflict', undefined, 'one that comes later']) expect(ended(checks), checks).toEqual([`ended_limit ended:${code}:${T1}`])
+  })
   it('of a chain is not that it is ready, but everything else', () => {
     const chained = reading({ isChained: number => number === 15 })
     expect(told(delivered(['started', T1], ['finished', T2]), SPEC, chained)).toEqual([])
-    expect(told(delivered(['started', T1], ['ended-budget', T2]), SPEC, chained)).toEqual([`ended ended:ended-budget:${T1}`])
+    expect(told(delivered(['started', T1], ['ended-budget', T2, 'failing']), SPEC, chained)).toEqual([`ended ended:ended-budget:${T1}`])
+    expect(told(delivered(['started', T1], ['ended-budget', T2]), SPEC, chained)).toEqual([`ended_limit ended:ended-budget:${T1}`])
     expect(told(spec({ state: 'stopped', stop: { rule: 'machine', reason: 'x', at: T1 } }), SPEC, chained)).toHaveLength(1)
   })
   it('goes from what presses most to what presses least', () => {
@@ -57,11 +63,11 @@ describe('what a Spec has to tell', () => {
 describe('what a chain has to tell', () => {
   const chain = (change: object = {}): Json => ({ id: 'K1', name: 'First', state: 'done', specs: [16, 17], doneAt: T2, ...change }) as unknown as Json
   const members = (...states: Json[]): NoticeReading => reading({ spec: number => states[number - 16] as unknown as SpecDocument ?? null })
-  const good = delivered(['started', T1], ['finished', T1]), bad = delivered(['started', T1], ['ended-failure', T1])
+  const good = delivered(['started', T1], ['finished', T1])
   it('is that it is over, when something came out of it and none of its Specs said that it went badly', () => {
     expect(told(chain(), CHAIN, members(good, good))).toEqual([`ready_chain done:${T2}`])
     expect(told(chain(), CHAIN, members(good, spec({ state: 'closed' })))).toHaveLength(1)
-    expect(told(chain(), CHAIN, members(good, bad))).toEqual([])
+    for (const checks of ['failing', 'pending', undefined]) expect(told(chain(), CHAIN, members(good, delivered(['started', T1], ['ended-failure', T1, checks]))), checks).toEqual([])
     expect(told(chain(), CHAIN, members(spec({ state: 'discarded' }), spec({ state: 'discarded' })))).toEqual([])
     // Built live, the person was there all along.
     const live = spec({ mode: 'live', state: 'delivered' })
@@ -94,12 +100,12 @@ describe('a fact', () => {
   it('is told once, and one that lost its version only when nothing of that word was known', () => {
     expect([isNew('ready:1', new Set()), isNew('ready:1', new Set(['ready:1'])), isNew('ready:2', new Set(['ready:1']))]).toEqual([true, false, true])
     const cut = delivered(['woken-ci', T1], ['finished', T2])
-    expect([told(cut), told(delivered(['woken-ci', T1], ['ended-budget', T2]))]).toEqual([['ready ready:?'], ['ended ended:?']])
+    expect([told(cut), told(delivered(['woken-ci', T1], ['ended-budget', T2]))]).toEqual([['ready ready:?'], ['ended_limit ended:?']])
     expect([isNew('ready:?', new Set(['ended:ended-budget:1'])), isNew('ready:?', new Set(['ready:1'])), isNew('ready:?', new Set(['ready:?']))]).toEqual([true, false, false])
   })
   it('lasts six hours since it happened, or a day while it waits, and what can be answered at the computer gives a minute', () => {
     const now = Date.parse(T3), at = Date.parse(T1)
-    expect((['stopped', 'ended', 'ready', 'ready_chain', 'answers'] as const).map(kind => [lastsUntil({ kind, at }, now) - at, dueFrom({ kind }, now) - now])).toEqual(Array(5).fill([6 * HOUR, 0]))
+    expect((['stopped', 'ended', 'ended_limit', 'ready', 'ready_chain', 'answers'] as const).map(kind => [lastsUntil({ kind, at }, now) - at, dueFrom({ kind }, now) - now])).toEqual(Array(6).fill([6 * HOUR, 0]))
     expect((['waits_change', 'waits_card', 'waits_delivery'] as const).map(kind => [lastsUntil({ kind, at: null }, now) - now, dueFrom({ kind }, now) - now])).toEqual(Array(3).fill([24 * HOUR, 60_000]))
     expect([lastsUntil({ kind: 'waits_you', at }, now) - now, dueFrom({ kind: 'waits_you' }, now) - now]).toEqual([24 * HOUR, 0])
   })
@@ -117,7 +123,12 @@ describe('a fact', () => {
     const solving = spec({ mode: 'alone', state: 'delivered' }, { rail: { started: true, finished: false, log: [{ code: 'started', at: T1 }, { code: 'woken-conflict', at: T2 }] } })
     expect([delivered(['started', T1], ['finished', T2]), solving].map(content => standsNow(SPEC, content, ready, how))).toEqual(['yes', 'yes'])
     expect(standsNow(SPEC, delivered(['started', T1], ['finished', T2]), ready, reading({ isChained: () => true }))).toBe('yes')
-    expect([delivered(['started', T2], ['finished', T3]), delivered(['started', T1], ['ended-failure', T3]), spec({ state: 'closed' }), spec({ state: 'discarded' })].map(content => standsNow(SPEC, content, ready, how))).toEqual(['over', 'over', 'over', 'over'])
+    expect([delivered(['started', T2], ['finished', T3]), delivered(['started', T1], ['ended-failure', T3]), delivered(['started', T1], ['ended-failure', T3, 'failing']), spec({ state: 'closed' }), spec({ state: 'discarded' })].map(content => standsNow(SPEC, content, ready, how))).toEqual(Array(5).fill('over'))
+    // The same of one that reached its limit, whatever word it is told with.
+    for (const kind of ['ended', 'ended_limit'] as const) {
+      const limit = { fact: `ended:ended-budget:${T1}`, kind }
+      expect([delivered(['started', T1], ['ended-budget', T2]), solving, delivered(['started', T1], ['ended-budget', T2], ['finished', T3]), spec({ state: 'closed' })].map(content => standsNow(SPEC, content, limit, how)), kind).toEqual(['yes', 'yes', 'over', 'over'])
+    }
     const chain = (change: object): Json => ({ id: 'K1', state: 'done', specs: [16], doneAt: T2, ...change }) as unknown as Json, member = reading({ spec: () => delivered(['started', T1], ['finished', T1]) as unknown as SpecDocument })
     expect([chain({}), chain({ state: 'held', doneAt: undefined })].map(content => standsNow(CHAIN, content, done, member))).toEqual(['yes', 'over'])
     const says = (id: string, change: object = {}): object => ({ id, role: 'user', content: 'x', at: '2026-12-24 10:00:00', ...change }), q1 = says('q1', { byOrder: 'phone' }), a1 = says('a1', { role: 'assistant' })
@@ -125,9 +136,9 @@ describe('a fact', () => {
     // Its agent may go on by itself. The person who writes again has read it.
     expect([mission([q1, a1]), mission([q1, a1], { workingSince: T1 }), mission([q1, a1, says('q2')]), mission([q1, a1, says('q2', { byOrder: 'phone' })], { workingSince: T1 })].map(content => standsNow(MISSION, content, answered, how))).toEqual(['yes', 'yes', 'over', 'over'])
   })
-  it('is in Needs you while it waits for the person, or stopped, and not when it only happened', () => {
-    const kinds = ['waits_you', 'waits_change', 'waits_card', 'waits_delivery', 'stopped', 'ended', 'ready', 'ready_chain', 'answers'] as const
-    expect(kinds.filter(kind => isListed({ kind }))).toEqual(['waits_you', 'waits_change', 'waits_card', 'waits_delivery', 'stopped'])
+  it('waits for the person while it stands, or only happened', () => {
+    const kinds = ['waits_you', 'waits_change', 'waits_card', 'waits_delivery', 'stopped', 'ended', 'ended_limit', 'ready', 'ready_chain', 'answers'] as const
+    expect(kinds.filter(kind => isWaiting({ kind }))).toEqual(['waits_you', 'waits_change', 'waits_card', 'waits_delivery', 'stopped'])
   })
   it('is none, and is over, once its Spec is in the trash: it keeps there all that it had', () => {
     const how = reading(), asks = { progress: { mac: { workedMs: 0, spentUsd: null, turns: 0, asks: { delivery: { waits: 'word', seen: 's1' } } } } }
@@ -136,7 +147,7 @@ describe('a fact', () => {
       ['amendment:A1', 'waits_change', { amendments: [{ id: 'A1', state: 'pending' }] }, {}],
       ['delivery:word:s1', 'waits_delivery', {}, asks],
       [`ready:${T1}`, 'ready', { mode: 'alone', state: 'delivered' }, rail(['started', T1], ['finished', T2])],
-      [`ended:ended-budget:${T1}`, 'ended', { mode: 'alone', state: 'delivered' }, rail(['started', T1], ['ended-budget', T2])],
+      [`ended:ended-budget:${T1}`, 'ended_limit', { mode: 'alone', state: 'delivered' }, rail(['started', T1], ['ended-budget', T2])],
     ] as const) {
       const stands = [{}, { trashedAt: T3 }].map(trash => { const content = spec(record, { ...rest, ...trash }); return [told(content).length, standsNow(SPEC, content, { fact, kind }, how)] })
       expect(stands, kind).toEqual([[1, 'yes'], [0, 'over']])

@@ -163,8 +163,11 @@ export interface PhoneNotices {
   n: number
   /** The person lets it send them. */
   sends: boolean
-  /** How the last one went, on that day (UTC) and with which number: what was so of an earlier box says nothing of the one in use. `test`: the last test it was asked for. */
-  last?: { n: number; day: string; how: NoticeEnd; test?: string }
+  /**
+   * How the last one went, on that day (UTC) and with which number: what was so of an earlier box says nothing of the one in use. `at`: when the first
+   * of that day that went so was sent, for the phone to say the day that it was there. `test`: the last test it was asked for.
+   */
+  last?: { n: number; day: string; how: NoticeEnd; at?: string; test?: string }
 }
 
 /** Content sealed in a record. `content: null` is a deletion; there is no other way to delete. */

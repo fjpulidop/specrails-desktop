@@ -30,13 +30,18 @@ Nell’app, vai in **Impostazioni ▸ Cloud ▸ Notifiche** e scegli **Attiva le
 | **Un agente ti aspetta** | Ti chiede di scegliere, vuole modificare un criterio, ha un lavoro pronto che aspetta il tuo via libera, o ha bisogno di qualcosa che puoi fare solo tu |
 | **Il tuo agente ti ha risposto** | L’agente a cui hai scritto da questo telefono ha finito la sua risposta |
 | **Una Spec si è fermata** | L’ha fermata una regola o un errore. Non arriva quando la fermi tu |
-| **Una Spec è pronta**, **Una catena è pronta** | È stata costruita da sola, è consegnata e i suoi controlli passano. Una catena avvisa una volta sola, alla fine |
-| **Una Spec è terminata senza superare i suoi controlli** | È consegnata, ma prima che i suoi controlli passassero il suo limite si è esaurito, o Specrails ha fallito più volte di seguito |
+| **Una Spec è pronta**, **Una catena è pronta** | È stata costruita da sola, è consegnata e i suoi controlli passano, oppure non ne ha. Una catena avvisa una volta sola, alla fine |
+| **Una Spec è terminata senza superare i suoi controlli** | È consegnata, ma i suoi controlli fallivano quando il suo limite si è esaurito, o quando Specrails ha fallito più volte di seguito |
+| **Una Spec ha esaurito il suo limite dopo la consegna** | È consegnata, ma il suo limite si è esaurito, o Specrails ha fallito più volte di seguito, prima che si sapesse se i suoi controlli passano |
 | **Un computer è stato rimosso** | Hai rimosso uno dei tuoi computer. Apri l’app: fino ad allora, quel computer potrebbe ancora inviare notifiche a questo telefono |
 
-Se sono più di tre insieme, arrivano come una sola. Una notifica ti avvisa soltanto: toccala per aprire l’app, e decidi lì.
+Tocca una notifica per andare alla sua missione, alla sua Spec o alla sua catena, e decidi lì. Se sono più di tre insieme, arrivano come una sola, che apre **Serve la tua decisione**.
 
-Nella stessa schermata:
+C’è anche ciò che non ti chiede nulla. Sotto **Novità**, quella schermata conserva per un giorno le Spec e le catene che i tuoi agenti hanno finito da soli, e le loro risposte a ciò che hai scritto da questo telefono, anche con le notifiche disattivate. Quando nulla ti aspetta, il menu la chiama **Posta in arrivo**.
+
+Se l’app era aperta in secondo piano, può darsi che un iPhone la riporti solo in primo piano, così come l’avevi lasciata. In quel caso è l’app stessa a dirti ciò che non hai ancora visto. Appena l’ha fatto, le notifiche spariscono dallo schermo del telefono.
+
+Nella schermata in cui le attivi:
 
 - **Che cosa dicono.** All’inizio arrivano **Senza nomi**: non dicono di quale progetto o Spec si tratta, perché il telefono le mostra anche con lo schermo bloccato. **Con i nomi**, lo dicono.
 - **Chi le invia.** Disattiva i computer da cui non vuoi riceverne.
@@ -44,7 +49,7 @@ Nella stessa schermata:
 
 ## Quando non arriva nessuna notifica {#no-notices}
 
-- **Le inviano i tuoi computer.** Uno spento, in sospensione o con Specrails chiuso non invia nulla.
+- **Le inviano i tuoi computer.** Uno spento, in sospensione, con Specrails chiuso o che non riesce a raggiungere Specrails Cloud non invia nulla.
 - **Non hai confrontato le lettere con quel computer.** Quando fai entrare il telefono, le confronti con uno solo. Perché un altro invii notifiche, o accetti richieste, scegli **Confronta le lettere…** in **Impostazioni ▸ Profili** di quell’altro.
 - **Sono disattivate lì.** Su quel computer, **Invia notifiche a questo telefono** deve essere attivo, in **Impostazioni ▸ Profili**.
 - **Alcuni progetti non ne inviano**: quelli in **Locale**, e quelli che hai disattivato in **Impostazioni ▸ Notifiche** su quel computer.

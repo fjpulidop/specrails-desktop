@@ -7,9 +7,9 @@ afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
 function looking({ isWaiting = false, awaited = null as number | null } = {}) {
   const around = { hidden: false, heard: (_what: 'used' | 'online'): void => undefined }, state = { isWaiting, awaited }
   const page: Around = { isHidden: () => around.hidden, listen: heard => { around.heard = heard; return () => { around.heard = () => undefined } } }
-  const look = vi.fn<(hurry: boolean) => Promise<void>>(async () => undefined), shown = vi.fn(), looks = createLooks({ look, shown, isWaiting: () => state.isWaiting, awaited: () => state.awaited, around: page })
+  const look = vi.fn<(hurry: boolean) => Promise<void>>(async () => undefined), shown = vi.fn(), hidden = vi.fn(), leaveOff = vi.fn(), looks = createLooks({ look, shown, hidden, leaveOff, isWaiting: () => state.isWaiting, awaited: () => state.awaited, around: page })
   const during = async (ms: number): Promise<number> => { const before = look.mock.calls.length; await vi.advanceTimersByTimeAsync(ms); return look.mock.calls.length - before }
-  return { looks, look, shown, around, state, during }
+  return { looks, look, shown, hidden, leaveOff, around, state, during }
 }
 
 describe('when the server is asked', () => {
@@ -73,24 +73,29 @@ describe('when the server is asked', () => {
     expect(await during(9_000)).toBe(0)
   })
 
-  it('is once more when the page is seen again with one under way: the phone may have stopped it halfway', async () => {
-    const { looks, look, during, around } = looking(), finish: Array<() => void> = []
+  it('is at once when the page is seen again with one under way, which is left halfway: the phone may have stopped it, and nobody would ever answer', async () => {
+    const { looks, look, leaveOff, during, around } = looking(), finish: Array<() => void> = []
     look.mockImplementation(() => new Promise(resolve => finish.push(resolve)))
+    // It ends as soon as it is left, and says nothing of what it had not read.
+    leaveOff.mockImplementation(() => finish.at(-1)!())
     looks.used()
     await during(0)
     around.hidden = true; around.heard('used')
     await during(60_000)
+    expect(leaveOff).not.toHaveBeenCalled()
     around.hidden = false; around.heard('used')
-    expect(finish).toHaveLength(1)
-    finish[0]!()
     expect(await during(0)).toBe(1)
+    expect(leaveOff).toHaveBeenCalledTimes(1)
     finish[1]!()
     expect(await during(9_000)).toBe(0)
+    // With none under way there is nothing to leave.
+    around.hidden = true; around.heard('used'); around.hidden = false; around.heard('used')
+    expect(leaveOff).toHaveBeenCalledTimes(1)
   })
 
-  it('tells when the page is seen again, and nothing when it is hidden or touched', async () => {
-    const { shown, around } = looking()
-    for (const [hidden, times] of [[false, 0], [true, 0], [true, 0], [false, 1], [false, 1], [true, 1], [false, 2]] as const) { around.hidden = hidden; around.heard('used'); expect(shown).toHaveBeenCalledTimes(times) }
+  it('tells when the page is seen again and when it is hidden, once each time, and nothing when it is touched', async () => {
+    const { shown, hidden, around } = looking()
+    for (const [isHidden, ...times] of [[false, 0, 0], [true, 0, 1], [true, 0, 1], [false, 1, 1], [false, 1, 1], [true, 1, 2], [false, 2, 2]] as const) { around.hidden = isHidden; around.heard('used'); expect([shown, hidden].map(({ mock }) => mock.calls.length)).toEqual(times) }
   })
 
   it('is at once in a browser that only says that the page is seen, as an iPhone does when a notice is tapped', async () => {

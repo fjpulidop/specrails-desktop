@@ -30,13 +30,18 @@ Na app, vá a **Definições ▸ Nuvem ▸ Notificações** e escolha **Ativar a
 | **Um agente está à sua espera** | Pede-lhe que escolha, quer alterar um critério, tem trabalho pronto que aguarda a sua aprovação, ou precisa de algo que só você pode fazer |
 | **O seu agente respondeu-lhe** | O agente a quem escreveu a partir deste telefone terminou a resposta |
 | **Uma Spec parou** | Uma regra ou uma falha parou-a. Não chega quando é você a pará-la |
-| **Uma Spec está pronta**, **Uma cadeia está pronta** | Foi construída sozinha, está entregue e as suas verificações passam. Uma cadeia avisa uma só vez, no fim |
-| **Uma Spec terminou sem passar nas suas verificações** | Está entregue, mas antes de as verificações passarem o seu limite esgotou-se, ou o Specrails falhou uma e outra vez |
+| **Uma Spec está pronta**, **Uma cadeia está pronta** | Foi construída sozinha, está entregue e as suas verificações passam, ou não tem nenhuma. Uma cadeia avisa uma só vez, no fim |
+| **Uma Spec terminou sem passar nas suas verificações** | Está entregue, mas as suas verificações estavam a falhar quando o seu limite se esgotou, ou quando o Specrails falhou uma e outra vez |
+| **Uma Spec esgotou o seu limite depois da entrega** | Está entregue, mas o seu limite esgotou-se, ou o Specrails falhou uma e outra vez, antes de se saber se as suas verificações passam |
 | **Um computador foi retirado** | Retirou um dos seus computadores. Abra a app: até lá, esse computador ainda poderia enviar notificações a este telefone |
 
-Se houver mais de três ao mesmo tempo, chegam como uma só. Uma notificação só o avisa: toque nela para abrir a app, e decida lá.
+Toque numa notificação para ir para a missão, a Spec ou a cadeia de que ela fala, e decida lá. Se houver mais de três ao mesmo tempo, chegam como uma só, que abre **Precisa de si**.
 
-No mesmo ecrã:
+O que não lhe pede nada também está lá. Em **Novidades**, esse ecrã guarda durante um dia as Specs e as cadeias que os seus agentes terminaram sozinhos, e o que responderam ao que escreveu neste telefone, mesmo com as notificações desativadas. Quando nada está à sua espera, o menu chama-lhe **Caixa de entrada**.
+
+Se a app estava aberta em segundo plano, é possível que um iPhone só a traga para a frente, tal como a deixou. Nesse caso, é a própria app que lhe diz o que ainda não viu. Assim que o faz, as notificações saem do ecrã do telefone.
+
+No ecrã onde as ativa:
 
 - **O que dizem.** No início chegam **Sem nomes**: não dizem de que projeto ou Spec se trata, porque o telefone as mostra com o ecrã bloqueado. **Com nomes**, já dizem.
 - **Quem as envia.** Desative os computadores de que não quer receber nenhuma.
@@ -44,7 +49,7 @@ No mesmo ecrã:
 
 ## Quando não chega nenhuma notificação {#no-notices}
 
-- **São os seus computadores que as enviam.** Um que esteja desligado, em suspensão ou com o Specrails fechado não envia nada.
+- **São os seus computadores que as enviam.** Um que esteja desligado, em suspensão, com o Specrails fechado ou que não consiga chegar ao Specrails Cloud não envia nada.
 - **Não comparou as letras com esse computador.** Ao deixar entrar o telefone, compara-as com um. Para que outro envie notificações, ou aceite pedidos, escolha **Comparar letras…** em **Definições ▸ Perfis** desse outro.
 - **Estão desligadas nesse computador.** Lá, **Enviar notificações a este telefone** tem de estar ligado, em **Definições ▸ Perfis**.
 - **Alguns projetos não enviam nenhuma**: os de **Local** e os que desligou em **Definições ▸ Notificações** nesse computador.

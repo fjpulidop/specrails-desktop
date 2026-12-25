@@ -15,6 +15,9 @@ export interface Browser {
   PushManager?: unknown
 }
 
+/** A notice on the screen of the phone. `says`: another one about the same thing takes the place of the one before. `opens`: its address in the app, empty when it does not say it. */
+export interface Shown { says: string; opens: string }
+
 function inTime<T>(work: Promise<T>, ms: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout>
   return Promise.race([work, new Promise<never>((_resolve, reject) => { timer = setTimeout(() => reject(new Error('the browser does not answer')), ms) })]).finally(() => clearTimeout(timer))
@@ -30,6 +33,10 @@ export function createPush(worker: string, browser: Browser) {
   /** An iPad says that it is a Mac, and no Mac is touched with several fingers. */
   const isAppleMobile = (): boolean => /iPhone|iPad|iPod/.test(navigator.userAgent ?? '') || (/Macintosh/.test(navigator.userAgent ?? '') && (navigator.maxTouchPoints ?? 0) > 1)
   const isInstalled = (): boolean => navigator.standalone === true || !!browser.matchMedia?.('(display-mode: standalone)').matches
+
+  /** The worker writes down what it opens. An iPhone shows it without the worker, and has the whole address. */
+  const opensOf = ({ data, navigate }: Notification & { navigate?: string }): string => String((data as { open?: unknown } | null)?.open ?? navigate?.split('#open=')[1] ?? '')
+  const onScreen = async (): Promise<Array<Shown & { notice: Notification }>> => (await (await registration())?.getNotifications() ?? []).map(notice => ({ notice, says: JSON.stringify([notice.tag, notice.title, notice.body]), opens: opensOf(notice) }))
 
   /** Once in a page: the browser itself looks whether there is a newer one. */
   const register = (): Promise<unknown> => registering ??= Promise.resolve(workers!.register(worker, { scope: './', updateViaCache: 'none' })).catch((error: unknown) => { registering = null; throw error })
@@ -52,9 +59,12 @@ export function createPush(worker: string, browser: Browser) {
       const undoing = async (): Promise<boolean> => { const there = await find(); return !there || await there.unsubscribe() || !await find() }
       try { return await inTime(undoing(), UNDO_MS) } catch { return false }
     },
-    /** Takes away the notices that are on the screen: whoever looks at the page has no use for them. */
-    async clear(): Promise<void> {
-      try { for (const notice of await (await registration())?.getNotifications() ?? []) notice.close() } catch { /* they stay until they are tapped */ }
+    /** The notices that are on the screen. It never fails. */
+    async onScreen(): Promise<Shown[]> { try { return (await inTime(onScreen(), UNDO_MS)).map(({ says, opens }) => ({ says, opens })) } catch { return [] } },
+    /** Takes them away. `only`: the ones that say the same as one of these. */
+    async clear(only?: readonly Shown[]): Promise<void> {
+      if (only?.length === 0) return
+      try { for (const { notice, says } of await onScreen()) if (!only || only.some(one => one.says === says)) notice.close() } catch { /* they stay until they are tapped */ }
     },
     /** `ms`: whoever waits for longer than that is told that it failed. */
     inTurn: <T>(work: () => Promise<T>, ms?: number): Promise<T> => locks!.request(TURN, ms === undefined ? {} : { signal: AbortSignal.timeout(ms) }, work) as Promise<T>,

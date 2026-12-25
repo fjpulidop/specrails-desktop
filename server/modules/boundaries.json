@@ -749,6 +749,7 @@
       ],
       "runtime/notices.ts": [
         "../../../db",
+        "../../../util/local-day",
         "../../missions/runtime/person-messages",
         "../domain/contract",
         "../domain/encryption",

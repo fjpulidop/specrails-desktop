@@ -41,17 +41,20 @@ export const HEAD_START_MS = MINUTE_MS
 
 /** It is the computer or the agent that stopped, not the person. `personOnly` is told apart: it waits for them. */
 const FAILS: readonly string[] = ['machine', 'keepTheBar', 'budget', 'noProgress', 'specrailsFailure']
+/** A rule ran out after the delivery, and the checks of its pull request had not passed (`rail-supervisor.ts`). */
 const ENDED_BADLY: readonly string[] = ['ended-budget', 'ended-failure']
+/** What a delivered Spec that was built alone is told as when its rail ends. */
+const ENDS: readonly string[] = ['ready', 'ended', 'ended_limit'] satisfies Fact['kind'][]
 
-type Line = { at: string; code: string }
+type Line = { at: string; code: string; checks?: string }
 const lastOf = <T>(items: readonly T[], is: (item: T) => boolean): T | undefined => [...items].reverse().find(is)
 /** How the rail of a delivered Spec that was built alone ended, and since when it was running. The log is cut: `run` may not be in it any more. */
-function endOf({ record, rail }: SpecDocument): { code: string; at: string; run: string } | null {
+function endOf({ record, rail }: SpecDocument): Line & { run: string } | null {
   const { mode, state } = (record ?? {}) as { mode?: string; state?: string }, { finished, log } = (rail ?? {}) as { finished?: boolean; log?: Line[] }, last = log?.at(-1)
-  return mode === 'alone' && state === 'delivered' && finished === true && last ? { code: last.code, at: last.at, run: lastOf(log!, ({ code }) => code === 'started')?.at ?? '?' } : null
+  return mode === 'alone' && state === 'delivered' && finished === true && last ? { ...last, run: lastOf(log!, ({ code }) => code === 'started')?.at ?? '?' } : null
 }
 /** The app keeps the moment of a message without saying that it is UTC. */
-const timeOf = (at: string): number => Date.parse(/Z$/.test(at) ? at : `${at.replace(' ', 'T')}Z`)
+export const timeOf = (at: string): number => Date.parse(/Z$/.test(at) ? at : `${at.replace(' ', 'T')}Z`)
 
 function ofSpec(number: number, document: SpecDocument, { here, isChained }: NoticeReading): Fact[] {
   const record = document.record as unknown as SpecRecord | undefined
@@ -63,7 +66,8 @@ function ofSpec(number: number, document: SpecDocument, { here, isChained }: Not
     ...(stopped ? [{ fact: `stopped:${stop!.rule}:${stop!.at}`, kind: stopped, at: timeOf(stop!.at) } as const] : []),
     ...pendingAmendments(record).map(({ id }) => ({ fact: `amendment:${id}`, kind: 'waits_change', at: null }) as const),
     ...(delivery ? [{ fact: `delivery:${delivery.waits}:${delivery.seen}`, kind: 'waits_delivery', at: null } as const] : []),
-    ...(end && ENDED_BADLY.includes(end.code) ? [{ fact: end.run === '?' ? 'ended:?' : `ended:${end.code}:${end.run}`, kind: 'ended', at: timeOf(end.at) } as const] : []),
+    // Only of checks that were failing is it said that they did not pass: they may still run, or have passed and nobody wrote it down.
+    ...(end && ENDED_BADLY.includes(end.code) ? [{ fact: end.run === '?' ? 'ended:?' : `ended:${end.code}:${end.run}`, kind: end.checks === 'failing' ? 'ended' : 'ended_limit', at: timeOf(end.at) } as const] : []),
     ...(end?.code === 'finished' && !isChained(number) ? [{ fact: `ready:${end.run}`, kind: 'ready', at: timeOf(end.at) } as const] : []),
   ]
 }
@@ -107,15 +111,15 @@ export function standsNow(name: string, content: Json, { fact, kind }: Pick<Fact
   const facts = factsIn(name, content, reading)
   if (facts.some(other => other.fact === fact)) return 'yes'
   // Delivered, it still is while its agent solves a conflict, and whatever chain it is put in, unless it has ended another time.
-  if (kind === 'ready' || kind === 'ended') return (content as unknown as SpecDocument).record?.state === 'delivered' && !facts.some(other => other.kind === 'ready' || other.kind === 'ended') ? 'yes' : 'over'
+  if (ENDS.includes(kind)) return (content as unknown as SpecDocument).record?.state === 'delivered' && !facts.some(other => ENDS.includes(other.kind)) ? 'yes' : 'over'
   // Its agent may go on by itself after it.
   if (kind === 'answers') return fact === `answer:${questionIn(content as unknown as MissionDocument, reading)?.id}` ? 'yes' : 'over'
   const progress = kind === 'waits_delivery' ? readProgress((content as unknown as SpecDocument).progress)[reading.here] : undefined
   return progress?.workingSince || progress?.delivering || (kind === 'waits_card' && (content as unknown as MissionDocument).workingSince) ? 'later' : 'over'
 }
 
-/** Needs you has it while it stands. What only happened, because it is ready, ended or was answered, is seen nowhere but in its own place. */
-export const isListed = ({ kind }: Pick<Fact, 'kind'>): boolean => kind === 'stopped' || kind.startsWith('waits_')
+/** It waits for the person while it stands. The rest only happened. Needs you has both, on the phone. */
+export const isWaiting = ({ kind }: Pick<Fact, 'kind'>): boolean => kind === 'stopped' || kind.startsWith('waits_')
 /** Where it is seen in the app. It says what the notice is about too: a later one about the same takes its place. */
 export function addressOf(name: string): string {
   const { cloudProjectId = '', kind, key = '' } = parseDocumentName(name) ?? {}

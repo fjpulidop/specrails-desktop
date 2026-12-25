@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as answers from '../../../../server/mobile/mobile-redact'
+import { documentName, type JsonObject } from '../../../../server/modules/cloud-profiles/domain/contract'
 import { open, type Options } from '../door'
-import { createAccount, SERVER } from './account'
-import { atlas } from './documents'
+import { createAccount, PROFILE_ID, SERVER } from './account'
+import { ATLAS, atlas, NOW } from './documents'
 import { createIndexedDb } from './indexed-db'
-import { openPhone, readingPhone, REDIRECT } from './phone'
+import { letIn, openPhone, readingPhone, REDIRECT } from './phone'
 
 afterEach(() => { vi.restoreAllMocks() })
 const around = { isHidden: () => true, listen: () => () => undefined }
@@ -70,6 +71,40 @@ describe('the door', () => {
     const { phone } = await readingPhone(atlas())
     vi.spyOn(answers, 'forPhone').mockImplementation(() => { throw new Error('broken') })
     expect(await phone.tool('specs', { action: 'list', project: 'atlas' })).toEqual({ status: 500, json: { v: 2, ok: false, summary: 'The call failed.', error: { code: 'internal', message: 'The call failed.', retryable: true } } })
+  })
+
+  it('looks at once when the page is seen again, although nobody answers what was asked before it was hidden, and that was no failure', async () => {
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined), failed = vi.spyOn(console, 'error').mockImplementation(() => undefined), clock = { now: NOW }, held: string[] = []
+    const account = await createAccount(), profile = await account.profile('Work', atlas())
+    /** From this question on nothing is answered: the phone sleeps with it under way. */
+    let sleepsAt = '', isAsleep = false
+    const fetch = ((address: string, init: RequestInit) => {
+      const { pathname } = new URL(address)
+      isAsleep ||= pathname === sleepsAt
+      if (!isAsleep) return account.fetch(address, init)
+      held.push(pathname)
+      return new Promise((_resolve, reject) => { init.signal!.addEventListener('abort', () => reject(init.signal!.reason as Error)) })
+    }) as typeof globalThis.fetch
+    const phone = await openPhone({ ...account, fetch }, { now: () => clock.now }), spec = documentName(ATLAS, 'spec/6' as never), before = atlas()[spec] as { record: JsonObject; card: JsonObject }
+    await letIn(account, phone)
+    for (const [at, path] of ['/v1/devices', '/v1/profiles', `/v1/profiles/${PROFILE_ID}/changes`].entries()) {
+      const title = `Guests ${at}`, states = phone.states.length
+      clock.now += 2 * 60_000
+      await account.write(profile, spec, { ...before, record: { ...before.record, title }, card: { ...before.card, title } })
+      sleepsAt = path; held.length = 0
+      const asked = phone.door.refresh()
+      await vi.waitFor(() => expect(held).toEqual([path]))
+      phone.around.hidden = true; phone.around.heard('used')
+      sleepsAt = ''; isAsleep = false; clock.now += 1000
+      phone.around.hidden = false; phone.around.heard('used')
+      await asked
+      await vi.waitFor(() => expect(phone.state().syncedAt).toBe(new Date(clock.now).toISOString()))
+      const { json } = await phone.tool('specs', { action: 'get', ref: 'spec:atlas/6' }), list = await phone.tool('projects', { action: 'list' })
+      expect([(json as { data: { title: string } }).data.title, (list.json as { warnings?: string[] }).warnings]).toEqual([title, undefined])
+      // Nobody is told that it is not up to date.
+      expect([phone.states.slice(states).some(({ offline }) => offline), warned.mock.calls, failed.mock.calls]).toEqual([false, [], []])
+    }
+    phone.door.close()
   })
 
   it('looks by itself', async () => {

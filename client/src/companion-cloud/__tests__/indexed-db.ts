@@ -20,7 +20,7 @@ const failure = (name: string): Error => Object.assign(new Error(name), { name }
 
 export function createIndexedDb() {
   const stores = new Map<string, Store>(), open = new Set<{ onversionchange: (() => void) | null; lose: () => void }>()
-  let version = 0, last: Promise<unknown> = Promise.resolve(), noRoom = false, silent = ''
+  let version = 0, last: Promise<unknown> = Promise.resolve(), full = '', silent = ''
   ;(globalThis as { IDBKeyRange?: unknown }).IDBKeyRange = Range
 
   function transactionOver(names: string[], mode: IDBTransactionMode) {
@@ -55,7 +55,7 @@ export function createIndexedDb() {
           return write(rows => {
             const own = keyOf(copy, key), id = JSON.stringify(own)
             if (isNew && rows.has(id)) throw failure('ConstraintError')
-            if (noRoom && name === 'records') throw failure('QuotaExceededError')
+            if (name === full) throw failure('QuotaExceededError')
             rows.set(id, { key: own, value: copy })
           })
         }
@@ -111,7 +111,8 @@ export function createIndexedDb() {
     factory,
     /** Everything that is written, as it is. */
     rows: (name: string): unknown[] => [...stores.get(name)?.rows.values() ?? []].map(({ value }) => value),
-    noMoreRoom(): void { noRoom = true },
+    /** Nothing more can be written in this store. */
+    noMoreRoom(name = 'records'): void { full = name },
     /** Nothing of this store can be read or written. */
     silent(name: string): void { silent = name },
     /** The browser lets go of every connection by itself, as when the page has been in the background for a while. */

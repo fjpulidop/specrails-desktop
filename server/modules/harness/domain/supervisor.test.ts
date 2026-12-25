@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_SPEC_RULES } from '../../specs/domain/spec-record'
-import { RAIL_TEXTS, superviseRail, type RailAction, type RailFacts } from './supervisor'
+import { RAIL_TEXTS, superviseRail, type CiState, type RailAction, type RailFacts } from './supervisor'
 
 const facts = (over: Partial<RailFacts> = {}): RailFacts => ({ state: 'building', mode: 'alone', rules: DEFAULT_SPEC_RULES, turnLive: false, started: true, held: 'no', workedMs: 10 * 60_000, spentUsd: 1, idleTurns: 0, sameFailure: 0, harnessFailures: 0, told: {}, ...over })
 
@@ -105,12 +105,15 @@ describe('the supervisor of a rail', () => {
   })
 
   it('never stops what was delivered: when a rule runs out afterwards the rail ends, and the delivery stands', () => {
-    // Fixing the checks counts against the same limit; once it is used up the rail is over, whatever the checks say.
-    expect(superviseRail(facts({ state: 'delivered', workedMs: 241 * 60_000, ci: { state: 'failing', wokenForThis: false } }))).toEqual({ kind: 'finish', why: 'budget', interrupt: false })
-    expect(superviseRail(facts({ state: 'delivered', workedMs: 241 * 60_000 }))).toEqual({ kind: 'finish', why: 'budget', interrupt: false })
-    // A turn that is putting the checks right is cut: it has no limit left to work with.
-    expect(superviseRail(facts({ state: 'delivered', turnLive: true, workedMs: 241 * 60_000 }))).toEqual({ kind: 'finish', why: 'budget', interrupt: true })
-    expect(superviseRail(facts({ state: 'delivered', harnessFailures: 2, ci: { state: 'pending', wokenForThis: false } }))).toEqual({ kind: 'finish', why: 'specrailsFailure', interrupt: false })
+    for (const [why, ranOut] of [['budget', { workedMs: 241 * 60_000 }], ['specrailsFailure', { harnessFailures: 2 }]] as const) {
+      const ends = (state?: CiState): RailAction => superviseRail(facts({ state: 'delivered', ...ranOut, ...(state && { ci: { state, wokenForThis: false } }) }))
+      // Fixing the checks counts against the same limit; once it is used up the rail is over, though they do not pass.
+      for (const state of ['failing', 'conflict', 'pending'] as const) expect(ends(state), state).toEqual({ kind: 'finish', why, interrupt: false })
+      // With all of them passing, or none to pass, nothing was left to do: it is as ready as any other.
+      for (const state of ['passing', 'none', undefined] as const) expect(ends(state), state).toEqual({ kind: 'finish', why: 'passing', interrupt: false })
+      // A turn that is putting the checks right is cut: it has no limit left to work with.
+      expect(superviseRail(facts({ state: 'delivered', turnLive: true, ...ranOut }))).toEqual({ kind: 'finish', why, interrupt: true })
+    }
     // While it is still being built the same rules stop it, with the rule named.
     expect(superviseRail(facts({ workedMs: 241 * 60_000 }))).toMatchObject({ kind: 'stop', rule: 'budget' })
   })

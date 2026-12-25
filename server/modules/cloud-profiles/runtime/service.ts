@@ -178,7 +178,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
   const said = createComputerDocuments({ store, here: () => session.deviceId(), isOurs, version: () => deps.orders.version(), accepts: ledger.senders, isWanted: () => session.offers('orders') || session.offers('keys'), isLeaving: () => leaving, notices: () => notices.said() })
   const orders = createOrders({
     api: deps.api, session, store, ledger, rests, computers: said, settings, host: deps.orders, now: at, isOurs, isAway: () => away,
-    read: (project, local) => { try { return filesOf(project.projectId).readOne(local, name => documentOf(project, name)) } catch { return undefined } },
+    read: asItIs,
     there: (project, local) => documentOf(project, local),
     mission: id => deps.missions.find(id),
     inStep, isBehind: profileId => behind.has(profileId),
@@ -194,6 +194,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     isActive: () => isIn() && !stopped && !leaving && !ending,
     ours: () => { const here = session.deviceId(); return [...(here ? [here] : []), ...formerly()] },
     nameOf: id => { const project = store.project(id); return (project && metaOf(project)?.name) ?? '' },
+    asItIs: name => { const place = parseDocumentName(name), project = place && store.project(place.cloudProjectId); return project?.projectId ? asItIs({ ...project, projectId: project.projectId }, place!.local) : undefined },
     changed: isAwaited => { announce(); if (isAwaited) soon() },
   })
   // Before anything else is begun: a round may be asked for while Specrails is still opening, and what begins in it is not of before.
@@ -212,6 +213,9 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     files.set(projectId, known)
     return known
   }
+
+  /** A document as this computer would write it now, whatever the last round took. Undefined: it is not here any more, or it cannot be read. */
+  function asItIs(project: StoredProject & { projectId: string }, local: LocalName): Json | undefined { try { return filesOf(project.projectId).readOne(local, name => documentOf(project, name)) } catch { return undefined } }
 
   /** Projects shared with a Specrails that said that missions and spending stay on their computer: the person knows before they go up. */
   function tellWhatIsNew(): void {

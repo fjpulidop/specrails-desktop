@@ -30,13 +30,18 @@ Dans l'app, allez dans **Paramètres ▸ Cloud ▸ Notifications** et choisissez
 | **Un agent vous attend** | Il vous demande de choisir, veut modifier un critère, a un travail prêt qui attend votre accord, ou a besoin de quelque chose que vous seul pouvez faire |
 | **Votre agent vous a répondu** | L'agent à qui vous avez écrit depuis ce téléphone a terminé sa réponse |
 | **Une Spec s’est arrêtée** | Une règle ou un échec l'a arrêtée. Pas quand vous l'arrêtez vous-même |
-| **Une Spec est prête**, **Une chaîne est prête** | Elle a été construite seule, elle est livrée et ses vérifications passent. Une chaîne vous prévient une seule fois, à la fin |
-| **Une Spec s’est terminée sans que ses vérifications passent** | Elle est livrée, mais sa limite s'est épuisée, ou Specrails a échoué plusieurs fois de suite, avant que ses vérifications ne passent |
+| **Une Spec est prête**, **Une chaîne est prête** | Elle a été construite seule, elle est livrée et ses vérifications passent, ou elle n'en a pas. Une chaîne vous prévient une seule fois, à la fin |
+| **Une Spec s’est terminée sans que ses vérifications passent** | Elle est livrée, mais ses vérifications échouaient quand sa limite s'est épuisée, ou quand Specrails a échoué plusieurs fois de suite |
+| **Une Spec a épuisé sa limite après la livraison** | Elle est livrée, mais sa limite s'est épuisée, ou Specrails a échoué plusieurs fois de suite, avant que l'on sache si ses vérifications passent |
 | **Un ordinateur a été retiré** | Vous avez retiré l'un de vos ordinateurs. Ouvrez l'app : d'ici là, il pourrait encore envoyer des notifications à ce téléphone |
 
-S'il y en a plus de trois à la fois, elles arrivent en une seule. Une notification ne fait que vous prévenir : touchez-la pour ouvrir l'app, et décidez là.
+Touchez une notification pour aller à sa mission, à sa Spec ou à sa chaîne, et décidez là. S'il y en a plus de trois à la fois, elles arrivent en une seule, qui ouvre **Votre décision est attendue**.
 
-Sur le même écran :
+Ce qui ne vous demande rien y est aussi. Sous **Nouveautés**, cet écran garde pendant un jour les Specs et les chaînes que vos agents ont terminées seuls, et leurs réponses à ce que vous avez écrit depuis ce téléphone, même si les notifications sont désactivées. Quand rien ne vous attend, le menu l'appelle **Boîte de réception**.
+
+Si l'app était ouverte en arrière-plan, il se peut qu'un iPhone la ramène seulement au premier plan, telle que vous l'aviez laissée. C'est alors l'app elle-même qui vous dit ce que vous n'avez pas encore vu. Dès qu'elle l'a fait, les notifications disparaissent de l'écran du téléphone.
+
+Sur l'écran où vous les activez :
 
 - **Ce qu’elles disent.** Au départ, elles arrivent **Sans noms** : elles ne disent pas de quel projet ni de quelle Spec il s'agit, car le téléphone les affiche même verrouillé. **Avec les noms**, elles le disent.
 - **Qui les envoie.** Désactivez les ordinateurs dont vous ne voulez pas en recevoir.
@@ -44,7 +49,7 @@ Sur le même écran :
 
 ## Quand aucune notification n'arrive {#no-notices}
 
-- **Ce sont vos ordinateurs qui les envoient.** Un ordinateur éteint, en veille ou avec Specrails fermé n'envoie rien.
+- **Ce sont vos ordinateurs qui les envoient.** Un ordinateur éteint, en veille, avec Specrails fermé ou qui n'arrive pas à joindre Specrails Cloud n'envoie rien.
 - **Vous n'avez pas comparé les lettres avec cet ordinateur.** En laissant entrer le téléphone, vous les comparez avec un seul. Pour qu'un autre envoie des notifications, ou accepte des demandes, choisissez-y **Comparer les lettres…**, dans **Paramètres ▸ Profils**.
 - **Elles sont désactivées là-bas.** Sur cet ordinateur-là, **Envoyer des notifications à ce téléphone** doit être activé, dans **Paramètres ▸ Profils**.
 - **Certains projets n'en envoient aucune** : ceux de **Local**, et ceux que vous avez désactivés dans **Paramètres ▸ Notifications** sur cet ordinateur-là.

@@ -4,7 +4,8 @@
  */
 import { GONE_AFTER_MS, type BuildView, type CloudView } from '../../../../server/modules/cloud-profiles/domain/contract'
 import type { Buildable, SpecOwnership, ToldOfSpec } from '../../../../server/modules/specs/domain/spec-ownership'
-import { progressOn, readProgress, totalProgress, whatItDid } from '../../../../server/modules/specs/domain/spec-progress'
+import { progressOn, readProgress, totalProgress, whatItDid, type SpecAsks } from '../../../../server/modules/specs/domain/spec-progress'
+import type { SpecRecord } from '../../../../server/modules/specs/domain/spec-record'
 import { lastSaid, type ComputerSays } from '../../../../server/modules/cloud-profiles/runtime/computer-documents'
 import type { MissionElsewhere } from '../../../../server/modules/agents/runtime/mission-home'
 import type { Held } from '../copy'
@@ -56,6 +57,16 @@ export function createComputers(projects: Projects, now: () => number = Date.now
     askedOf: (project: DeskProject): SpecOwnership => {
       const left = (item: Buildable): string | null => { const holder = holderOf(project, item); return holder && hasLeft(holder) ? holder : null }
       return { ...NOBODY, builds: () => false, elsewhere: item => left(item) && 'Another computer', abandoned: item => left(item) !== null, told: spec => told(project, spec) }
+    },
+    /**
+     * The delivery of a Spec that waits for the person, and the computer that says it: what was verified is there, so nobody else knows.
+     * Also when that one does nothing that this phone asks: that it waits is so all the same. What a computer said last stays after
+     * another one ended the Spec, so it counts only where a delivery may wait (`delivery-waiting.ts`).
+     */
+    deliveryOf(project: DeskProject, spec: number): { by: string; asked: NonNullable<SpecAsks['delivery']> } | null {
+      const { record, trashedAt, progress } = project.specs.get(spec)?.content ?? {}, { state, mode, delivery } = (record ?? {}) as Partial<SpecRecord>, holder = holderOf(project, { spec })
+      if (trashedAt || (mode ?? 'live') !== 'live' || !(state === 'building' || (state === 'delivered' && delivery?.candidateHash))) return null
+      return Object.entries(readProgress(progress)).flatMap(([by, { asks }]) => asks?.delivery && !hasLeft(by) && (holder ?? by) === by ? [{ by, asked: asks.delivery }] : [])[0] ?? null
     },
     /** Which computer has a mission, as the row of a mission says it (`agents/runtime/mission-home.ts`). */
     homeOf: (home: string, workingSince: string | undefined): MissionElsewhere => ({ computerId: home, name: nameOf(home), ...(workingSince ? { workingSince, ...(isGone(home) ? { gone: true as const } : {}) } : {}) }),

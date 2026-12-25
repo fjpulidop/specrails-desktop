@@ -769,11 +769,13 @@ describe('a server that is not to be believed', () => {
 
 describe('when it looks', () => {
   it('is sooner while something is awaited and just after it ends, and never while nobody sees the page', async () => {
-    const { account, phone, clock } = await asking(), planned = vi.spyOn(globalThis, 'setTimeout'), wait = async (): Promise<number | undefined> => { planned.mockClear(); await phone.door.refresh(); return planned.mock.calls.at(-1)?.[1] }
+    const { account, phone, clock } = await asking(), timers = vi.spyOn(globalThis, 'setTimeout')
+    // What is asked of the server has a limit of its own.
+    const planned = (): number | undefined => timers.mock.calls.map(([, ms]) => ms).filter(ms => ms !== 20_000 && ms !== 60_000).at(-1), wait = async (): Promise<number | undefined> => { timers.mockClear(); await phone.door.refresh(); return planned() }
     expect(await wait()).toBe(10_000)
-    planned.mockClear()
+    timers.mockClear()
     const { id } = await ordered(phone)
-    expect(planned.mock.calls.at(-1)?.[1]).toBe(5_000)
+    expect(planned()).toBe(5_000)
     expect(await wait()).toBe(5_000)
     await account.answer(id, reply('running'))
     expect(await wait()).toBe(5_000)

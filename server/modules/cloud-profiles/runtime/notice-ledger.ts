@@ -64,15 +64,18 @@ export interface NoticePhone {
   n: number
   /** The last test that it asked for. */
   tested: string | null
-  /** How the last one went, and whether it was a test. `test`: the last one that the phone asked for and is over, whatever came after it: the phone looks for it by its id. */
-  last: { n: number; day: string; how: NoticeEnd; at: string; test: string | null; wasTest: boolean } | null
+  /**
+   * How the last one went, and whether it was a test. `told`: the moment that the phones are told, which is not of each one (`notices.ts`), or only its day. `test`: the last
+   * one that the phone asked for and is over, whatever came after it: the phone looks for it by its id.
+   */
+  last: { n: number; told: string; how: NoticeEnd; at: string; test: string | null; wasTest: boolean } | null
 }
 export interface Waiting { phone: string; profile: string; name: string; fact: string; kind: Fact['kind']; until: number; tries: number; nextAt: number }
 
 interface PhoneRow { phone_id: string; sends: number; is_on: number; n: number; tested: string | null; last_n: number | null; last_day: string | null; last_how: string | null; last_at: string | null; last_test: string | null; last_was_test: number }
 const asPhone = (row: PhoneRow): NoticePhone => ({
   id: row.phone_id, sends: row.sends === 1, isOn: row.is_on === 1, n: row.n, tested: row.tested,
-  last: row.last_how === null ? null : { n: row.last_n!, day: row.last_day!, how: row.last_how as NoticeEnd, at: row.last_at!, test: row.last_test, wasTest: row.last_was_test === 1 },
+  last: row.last_how === null ? null : { n: row.last_n!, told: row.last_day!, how: row.last_how as NoticeEnd, at: row.last_at!, test: row.last_test, wasTest: row.last_was_test === 1 },
 })
 interface WaitingRow { phone_id: string; profile_id: string; name: string; fact: string; kind: string; until: number; tries: number; next_at: number }
 const asWaiting = (row: WaitingRow): Waiting => ({ phone: row.phone_id, profile: row.profile_id, name: row.name, fact: row.fact, kind: row.kind as Fact['kind'], until: row.until, tries: row.tries, nextAt: row.next_at })
@@ -119,7 +122,7 @@ export function createNoticeLedger(db: DbInstance) {
     setNumber: (id: string, n: number): void => change(id, 'n', n),
     setTested: (id: string, test: string): void => change(id, 'tested', test),
     /** Only of a phone that is known: after another person signs in, an answer that was on its way says nothing of anybody. */
-    setLast: (id: string, { n, day, how, at, test, wasTest }: NonNullable<NoticePhone['last']>): void => { db.prepare('UPDATE cloud_notice_phones SET last_n = ?, last_day = ?, last_how = ?, last_at = ?, last_test = ?, last_was_test = ? WHERE phone_id = ?').run(n, day, how, at, test, Number(wasTest), id) },
+    setLast: (id: string, { n, told, how, at, test, wasTest }: NonNullable<NoticePhone['last']>): void => { db.prepare('UPDATE cloud_notice_phones SET last_n = ?, last_day = ?, last_how = ?, last_at = ?, last_test = ?, last_was_test = ? WHERE phone_id = ?').run(n, told, how, at, test, Number(wasTest), id) },
 
     queue: ({ phone: id, profile, name, fact, kind, until, nextAt }: Omit<Waiting, 'tries'>): void => { db.prepare('INSERT OR IGNORE INTO cloud_notice_queue (phone_id, profile_id, name, fact, kind, until, next_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(id, profile, name, fact, kind, until, nextAt) },
     /** In the order they were found. */

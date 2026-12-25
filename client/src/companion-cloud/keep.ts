@@ -1,7 +1,7 @@
 /**
  * What stays in this browser when the page is closed (IndexedDB): who this phone is, the records of the
- * profiles as they came, sealed, what was asked of the computers, without a word of what it is about, and how they
- * are to tell this phone something. What opens the records is never written.
+ * profiles as they came, sealed, what was asked of the computers, without a word of what it is about, how they
+ * are to tell this phone something, and what of it the person has seen. What opens the records is never written.
  *
  * Several tabs share it. Nobody writes over what it did not read: a copy has a mark that changes with each
  * writing, and whoever comes with an old one is told so. Who the phone is says whose copy it is: after
@@ -56,6 +56,15 @@ export interface KeptNotices {
   repairedAt?: number
   /** The last test that was asked for, of which computer, and when, by the clock of this phone. */
   test?: { id: string; to: string; at: number }
+}
+/** What the person has seen of what is new (`news.ts`). */
+export interface KeptNews {
+  /** Whose it is. */
+  device: string
+  /** The ones that were read at least once: what had happened in them by then is no news. */
+  profiles: string[]
+  /** By the key of each thing. Zero: it is still there. Otherwise, since when it is not. */
+  seen: Record<string, number>
 }
 /** A sign-in that left for the browser's page and has not come back. */
 export interface Attempt { state: string; verifier: string; server: string; redirectUri: string; expiresAt: number }
@@ -179,6 +188,13 @@ export async function openKeep(factory: IDBFactory = indexedDB, onNewer: () => v
   const identityIn = (own: IDBObjectStore): Promise<Identity | undefined> => asked(own.get('identity') as IDBRequest<Identity | undefined>)
   const isStill = async (device: string, own: IDBObjectStore): Promise<boolean> => (await identityIn(own))?.device === device
   const newestFirst = (a: KeptOrder, b: KeptOrder): number => b.seq - a.seq
+  /** Changes one of the things that are kept of whoever is in. Undefined: it is not `device` any more, and nothing was written. Nor is one that comes back as it was. */
+  const changeOwn = <T extends { device: string }>(name: string, device: string, first: Omit<T, 'device'>, change: (kept: T) => T): Promise<T | undefined> => step(['own'], 'readwrite', async store => {
+    if (!await isStill(device, store('own'))) return undefined
+    const kept = await asked(store('own').get(name) as IDBRequest<T | undefined>), before = kept?.device === device ? kept : { ...first, device } as T, after = change(before)
+    if (after !== before) await asked(store('own').put(after, name))
+    return after
+  })
 
   return {
     identity: (): Promise<Identity | undefined> => step(['own'], 'readonly', store => identityIn(store('own'))),
@@ -251,14 +267,8 @@ export async function openKeep(factory: IDBFactory = indexedDB, onNewer: () => v
       const [identity, kept] = await Promise.all([identityIn(store('own')), asked(store('own').get('notices') as IDBRequest<KeptNotices | undefined>)])
       return { ...(identity ? { identity } : {}), ...(kept && kept.device === identity?.device ? { kept } : {}) }
     }),
-    /** Undefined: it is not `device` any more, and nothing was written. */
-    changeNotices: (device: string, change: (kept: KeptNotices) => KeptNotices): Promise<KeptNotices | undefined> => step(['own'], 'readwrite', async store => {
-      if (!await isStill(device, store('own'))) return undefined
-      const before = await asked(store('own').get('notices') as IDBRequest<KeptNotices | undefined>)
-      const after = change(before?.device === device ? before : { device, n: 0, wanted: { on: false, names: false, off: [] } })
-      await asked(store('own').put(after, 'notices'))
-      return after
-    }),
+    changeNotices: (device: string, change: (kept: KeptNotices) => KeptNotices): Promise<KeptNotices | undefined> => changeOwn('notices', device, { n: 0, wanted: { on: false, names: false, off: [] } }, change),
+    changeNews: (device: string, change: (kept: KeptNews) => KeptNews): Promise<KeptNews | undefined> => changeOwn('news', device, { profiles: [], seen: {} }, change),
     /** False: it is not `device` any more, and nothing was written. */
     addOrder: (device: string, order: KeptOrder, isOver: (order: KeptOrder) => boolean): Promise<boolean> => step(['own', 'orders'], 'readwrite', async store => {
       if (!await isStill(device, store('own'))) return false

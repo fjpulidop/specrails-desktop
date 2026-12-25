@@ -17,7 +17,7 @@ import { CloudRefusal, CloudUnreachable } from '../../../server/modules/cloud-pr
 import type { ComputerSays } from '../../../server/modules/cloud-profiles/runtime/computer-documents'
 import type { Cloud, Credentials } from './cloud'
 import type { Identity, Keep, KeptNotices } from './keep'
-import type { Push } from './push'
+import type { Push, Shown } from './push'
 import { believes, type Session } from './session'
 import { base64Of, bytesOf } from './unseal'
 
@@ -53,7 +53,7 @@ export interface NoticesState {
   computers: ComputerNotices[]
 }
 /** `old`: its version knows of no notices. `not_compared`: the person has not compared this phone there. `off`: turned off there. `waiting`: it has not taken the last box yet. */
-export interface ComputerNotices { id: string; name: string; wanted: boolean; stands: 'old' | 'not_compared' | 'off' | 'waiting' | 'ready'; /** It does what this phone asks. */ accepts: boolean; last?: { day: string; how: NoticeEnd; /** It says how the last test went, which was asked for here some minutes ago. */ test: boolean } }
+export interface ComputerNotices { id: string; name: string; wanted: boolean; stands: 'old' | 'not_compared' | 'off' | 'waiting' | 'ready'; /** It does what this phone asks. */ accepts: boolean; last?: { /** Of UTC. */ day: string; /** The moment. One with an earlier Specrails only says the day. */ at?: string; how: NoticeEnd; /** It says how the last test went, which was asked for here some minutes ago. */ test: boolean } }
 export type SetNotices = 'done' | 'denied' | 'dismissed' | 'install' | 'unsupported' | 'server' | 'not_told' | 'failed'
 export type TestNotices = 'asked' | 'off' | 'server' | 'not_told' | 'failed'
 
@@ -101,6 +101,8 @@ export function createNotices({ keep, cloud, session, push, saysOf, isRead, page
   let isUnsure = false
   /** What it was told the last time that this was looked at, here or in another tab, and since when: a list that was asked for before says what there was before. */
   let told = '', toldAt = 0
+  /** Of what is on the screen of the phone, what the app can say by now, with the page in front. And whether it has not looked yet since it was shown. */
+  let sayable: readonly Shown[] = [], isJustShown = false
 
   // ── What is known ────────────────────────────────────────────────────────────────────────
 
@@ -141,7 +143,7 @@ export function createNotices({ keep, cloud, session, push, saysOf, isRead, page
       // What did not work with an earlier one is put right by the last one.
       const says = saysOf(id), mine = says?.notices?.[me], end = mine?.last && (mine.last.how === 'taken' ? isGood(mine.last.n) : mine.last.n === made?.n) ? mine.last : undefined
       const stands = !says && !isRead() ? 'waiting' : !says?.notices ? 'old' : !mine ? 'not_compared' : !mine.sends ? 'off' : isGood(mine.n) ? 'ready' : 'waiting'
-      return { id, name, wanted: !some?.wanted.off.includes(id), stands, accepts: !!says?.accepts.includes(me), ...(end ? { last: { day: end.day, how: end.how, test: !!end.test && end.test === test?.id && test.to === id } } : {}) }
+      return { id, name, wanted: !some?.wanted.off.includes(id), stands, accepts: !!says?.accepts.includes(me), ...(end ? { last: { day: end.day, ...(end.at ? { at: end.at } : {}), how: end.how, test: !!end.test && end.test === test?.id && test.to === id } } : {}) }
     })
   }
 
@@ -313,13 +315,22 @@ export function createNotices({ keep, cloud, session, push, saysOf, isRead, page
       return { can: is, on, names: !!some?.wanted.names, ...(wrong ? { problem: wrong } : {}), until: some?.made ? new Date(some.made.until).toISOString() : null, examples: noticeExamples(langNow()), computers: computers() }
     },
     bring,
-    /** The page is opened, or shown again. */
+    /** The page is opened, or shown again. What is on the screen stays there: until the server answers, the app does not know what it said. */
     async shown(): Promise<void> {
-      if (push.lacks()) return
-      await push.clear()
+      isJustShown = true
       // The browser has the file of the worker from the last time, which may be another one by now.
-      if (isOn()) await push.register().catch(warn)
+      if (!push.lacks() && isOn()) await push.register().catch(warn)
     },
+    /** What is on the screen as a look begins: once it ends well the app says all that, and nothing that came later. */
+    onScreen: (): Promise<Shown[]> => push.lacks() ? Promise.resolve([]) : push.onScreen(),
+    /** Such a look ended well, with the page in front. `isOver`: something that waited for the person does not any more. The rest stays while the page is in front: there may be nobody there. */
+    async looked(there: readonly Shown[], isOver: boolean): Promise<void> {
+      const isFirst = isJustShown
+      sayable = there; isJustShown = false
+      if (isFirst || isOver) await push.clear(there)
+    },
+    /** Nobody sees the page any more. Whoever did has no use for the notices of what they have seen. The rest stays: the app may not have had time to say it. */
+    hidden(isUnseen: (address: string) => boolean): void { void push.clear(sayable.filter(({ opens }) => !isUnseen(opens))); sayable = [] },
     /** The page is in another language: the computers are told, and the examples are shown in it. */
     async speak(): Promise<void> {
       isSpoken = false
@@ -338,7 +349,7 @@ export function createNotices({ keep, cloud, session, push, saysOf, isRead, page
       byHand++
       try {
         if (asked.on) { const said = await push.ask(); if (said !== 'granted') return said === 'denied' ? 'denied' : 'dismissed' }
-        const own = session.identity()
+        const own = session.identity(), hadNames = !!kept?.wanted.names
         if (!own || !await change(own.device, before => {
           const off = new Set(before.wanted.off)
           for (const [id, may] of Object.entries(asked.computers ?? {})) if (own.compared.includes(id)) off[may ? 'delete' : 'add'](id)
@@ -346,7 +357,11 @@ export function createNotices({ keep, cloud, session, push, saysOf, isRead, page
           // Turning it on with every computer off would do nothing, and without the last one it is off: one that is compared later turns nothing on by itself.
           return { ...before, wanted: wantedOf(own, wanted).length ? wanted : asked.on && !asked.computers ? { ...wanted, off: [] } : { ...wanted, on: false } }
         })) return 'failed'
+        // What they no longer want is not left on the screen, neither what comes until the subscription is undone.
+        const isLess = !isOn() || (hadNames && !kept!.wanted.names)
+        if (isLess) void push.clear()
         const how = await bring({ hand: true })
+        if (isLess) await push.clear()
         return how === 'permission' ? push.permission() === 'denied' ? 'denied' : 'dismissed' : how
       } catch (error) { warn(error); return 'failed' } finally { byHand--; await changed() }
     },

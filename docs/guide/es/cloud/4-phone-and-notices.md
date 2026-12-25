@@ -30,13 +30,18 @@ En la app, ve a **Ajustes ▸ Nube ▸ Avisos** y elige **Activar los avisos**. 
 | **Un agente te espera** | Te pide que elijas, quiere cambiar un criterio, tiene trabajo listo que espera tu visto bueno, o necesita algo que solo puedes hacer tú |
 | **Tu agente te ha contestado** | El agente al que escribiste desde este teléfono ha terminado su respuesta |
 | **Una Spec se ha parado** | La ha parado una regla o un fallo. No llega cuando la paras tú |
-| **Una Spec está lista**, **Una cadena está lista** | Se ha construido sola, está entregada y pasan sus comprobaciones. Una cadena avisa una sola vez, al final |
-| **Una Spec ha terminado sin pasar sus comprobaciones** | Está entregada, pero antes de que pasaran sus comprobaciones se agotó su límite, o Specrails falló una y otra vez |
+| **Una Spec está lista**, **Una cadena está lista** | Se ha construido sola, está entregada y pasan sus comprobaciones, o no tiene ninguna. Una cadena avisa una sola vez, al final |
+| **Una Spec ha terminado sin pasar sus comprobaciones** | Está entregada, pero sus comprobaciones fallaban cuando se agotó su límite, o cuando Specrails falló una y otra vez |
+| **Una Spec ha agotado su límite después de entregar** | Está entregada, pero se agotó su límite, o Specrails falló una y otra vez, antes de saberse si pasan sus comprobaciones |
 | **Se ha quitado un ordenador** | Has quitado uno de tus ordenadores. Abre la app: hasta entonces, ese ordenador aún podría enviar avisos a este teléfono |
 
-Si hay más de tres a la vez, llegan como uno solo. Un aviso solo te informa: tócalo para abrir la app, y decide ahí.
+Toca un aviso para ir a su misión, su Spec o su cadena, y decide ahí. Si hay más de tres a la vez, llegan como uno solo, que abre **Requiere tu atención**.
 
-En la misma pantalla:
+Lo que no te pide nada también está ahí. En **Novedades**, esa pantalla guarda durante un día las Specs y las cadenas que tus agentes han terminado solos, y lo que han contestado a lo que escribiste desde este teléfono, aunque tengas los avisos desactivados. Cuando nada te espera, el menú la llama **Bandeja**.
+
+Si la app estaba abierta en segundo plano, puede que un iPhone solo la traiga al frente, tal como la dejaste. Entonces es la propia app la que te dice lo que aún no has visto. En cuanto lo ha hecho, los avisos se quitan de la pantalla del teléfono.
+
+En la pantalla donde los activas:
 
 - **Qué dicen.** Al principio llegan **Sin nombres**: no dicen de qué proyecto o Spec se trata, porque el teléfono los enseña con la pantalla bloqueada. **Con nombres**, sí lo dicen.
 - **Quién los envía.** Desactiva los ordenadores de los que no quieras recibirlos.
@@ -44,7 +49,7 @@ En la misma pantalla:
 
 ## Cuando no llega ningún aviso {#no-notices}
 
-- **Los envían tus ordenadores.** Uno que está apagado, en reposo o con Specrails cerrado no envía nada.
+- **Los envían tus ordenadores.** Uno que está apagado, en reposo, con Specrails cerrado o que no llega a Specrails Cloud no envía nada.
 - **No has comparado las letras con ese ordenador.** Al dejar entrar al teléfono las comparas con uno. Para que otro envíe avisos, o acepte órdenes, elige **Comparar letras…** en **Ajustes ▸ Perfiles** de ese otro.
 - **Están desactivados allí.** En ese ordenador, **Enviar avisos a este teléfono** tiene que estar activado, en **Ajustes ▸ Perfiles**.
 - **Algunos proyectos no envían ninguno**: los de **Local** y los que has desactivado en **Ajustes ▸ Notificaciones** en ese ordenador.

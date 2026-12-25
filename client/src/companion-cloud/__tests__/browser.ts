@@ -3,6 +3,7 @@
  * that are on the screen, and its locks. Each test changes what it needs in what is here.
  */
 import { base64url } from '../../../../server/modules/cloud-profiles/domain/encryption'
+import { COMPANION_PAGE } from '../../../../server/modules/cloud-profiles/domain/notice-box'
 import type { Browser } from '../push'
 
 export const ANDROID = 'Mozilla/5.0 (Linux; Android 16; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Mobile Safari/537.36'
@@ -30,7 +31,7 @@ export function createBrowser({ userAgent = ANDROID, host = 'https://fcm.googlea
     refuses: null as string | null,
     /** Something happens in between: just after there is a new subscription, or when somebody looks at the one there is. */
     onMade: null as (() => Promise<void>) | null, onFound: null as (() => Promise<void>) | null,
-    /** The tag of each notice on the screen. An iPhone has two with the same one. */
+    /** What each notice on the screen says, which is its tag and what it opens too. An iPhone has two with the same one. */
     shown: [] as string[],
     /** Nobody holds the lock nor waits for it, and nothing is about to ask for it. */
     async settled(): Promise<void> { for (let quiet = 0; quiet < 25; quiet = held || waiting.length ? 0 : quiet + 1) await later() },
@@ -79,8 +80,10 @@ export function createBrowser({ userAgent = ANDROID, host = 'https://fcm.googlea
       return seen
     },
   }
+  /** An iPhone shows it without the worker, which is who writes down what it opens. */
+  const opening = (address: string): object => userAgent === IPHONE ? { data: null, navigate: `${COMPANION_PAGE}#open=${address}` } : { data: { open: address } }
   const workers = {
-    async register(path: string, options: { scope: string; updateViaCache: string }) { calls.push(`register ${path} ${options.scope} ${options.updateViaCache}`); await later(); return registration ??= { pushManager, getNotifications: async () => world.shown.map(tag => ({ close: () => { world.shown.splice(world.shown.indexOf(tag), 1) } })) } },
+    async register(path: string, options: { scope: string; updateViaCache: string }) { calls.push(`register ${path} ${options.scope} ${options.updateViaCache}`); await later(); return registration ??= { pushManager, getNotifications: async () => world.shown.map(says => ({ tag: says, title: says, body: '', ...opening(says), close: () => { world.shown.splice(world.shown.indexOf(says), 1) } })) } },
     getRegistration: async () => { await later(); return registration },
     get ready() { return registration ? Promise.resolve(registration) : new Promise(() => undefined) },
   }

@@ -20,8 +20,21 @@ export const thisPage: Around = {
   },
 }
 
-/** `look`: it never fails. One at a time. `awaited`: how soon, at most, while something is awaited that comes with a look. `shown`: the page was hidden, and somebody sees it again. */
-export function createLooks({ look, isWaiting, awaited = () => null, shown, around, now = Date.now }: { look: (hurry: boolean) => Promise<void>; isWaiting: () => boolean; awaited?: () => number | null; shown?: () => void; around: Around; now?: () => number }) {
+export interface LooksDeps {
+  /** It never fails. One at a time. */
+  look(hurry: boolean): Promise<void>
+  /** The one that is under way ends at once, without having read everything. */
+  leaveOff?(): void
+  isWaiting(): boolean
+  /** How soon, at most, while something is awaited that comes with a look. */
+  awaited?(): number | null
+  /** The page was hidden, and somebody sees it again; or nobody sees it any more. */
+  shown?(): void
+  hidden?(): void
+  around: Around
+  now?: () => number
+}
+export function createLooks({ look, leaveOff, isWaiting, awaited = () => null, shown, hidden, around, now = Date.now }: LooksDeps) {
   let running: Promise<void> | null = null, next: Promise<void> | null = null, hurried = false, stopped = false, wasHidden = around.isHidden()
   let usedAt = now(), endedAt = -Infinity, timer: ReturnType<typeof setTimeout> | undefined
 
@@ -44,12 +57,13 @@ export function createLooks({ look, isWaiting, awaited = () => null, shown, arou
   }
   function used(): void { usedAt = now(); plan() }
   const deaf = around.listen(what => {
-    const isShown = wasHidden && !around.isHidden()
-    wasHidden = around.isHidden()
-    // Whoever tapped a notice may come with nothing but this. What was read before is old, also a moment ago, and one that was under way may have been stopped halfway.
-    if (isShown) { usedAt = now(); shown?.(); void run() }
+    const isHidden = around.isHidden(), isOther = isHidden !== wasHidden
+    wasHidden = isHidden
+    if (isOther && isHidden) hidden?.()
+    // Whoever tapped a notice may come with nothing but this. What was read before is old, also a moment ago, and nobody may ever answer what was being asked when the phone slept.
+    if (isOther && !isHidden) { usedAt = now(); shown?.(); if (running) leaveOff?.(); void run() }
     else if (what === 'used') used()
-    else if (!around.isHidden()) void run()
+    else if (!isHidden) void run()
     // As soon as somebody sees the page.
     else endedAt = -Infinity
   })

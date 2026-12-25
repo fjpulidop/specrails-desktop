@@ -22,7 +22,8 @@ import { checkoutsInUse, readSpecWorkspace, readStoredVerification } from './spe
 import { SPECRAILS } from '../../specs/domain/spec-history'
 
 type RailLogCode = 'started' | 'continued' | 'warned-budget' | 'warned-no-progress' | 'woken-ci' | 'woken-conflict' | 'stopped' | 'finished' | 'ended-budget' | 'ended-failure' | 'ended-mission' | 'waiting-quota' | 'waiting-network' | 'waiting-limit' | 'waiting-ci' | 'waiting-queue' | 'waiting-network' | 'waiting-ci' | 'waiting-queue'
-export interface RailLogLine { at: string; code: RailLogCode; detail?: string }
+/** `checks`: what those of its pull request said when it ended without them passing. */
+export interface RailLogLine { at: string; code: RailLogCode; detail?: string; checks?: CiState }
 export interface RailState {
   started: boolean
   turnsSeen: number
@@ -162,13 +163,13 @@ export async function superviseRails(ports: RailPorts): Promise<Array<{ projectI
       state = { ...state, turnsSeen: conversation.turnsEnded, idleTurns: content !== undefined && content === state.lastContent ? state.idleTurns + 1 : 0, ...(content !== undefined ? { lastContent: content } : {}) }
     }
     const standing = readStoredVerification(env.projectHome, record.id).standing
-    let ci: RailFacts['ci']
-    let head: string | undefined
-    if (record.state === 'delivered' && !conversation.turnLive) {
+    /** What the checks of its pull request say now, and of which commit. */
+    const readChecks = async (): Promise<{ ci?: RailFacts['ci']; head?: string }> => {
       const checks = await ports.ci(projectId, record).catch(() => ({ state: 'pending' as CiState }))
-      head = (checks as { head?: string }).head ?? record.delivery?.commits.at(-1)
-      ci = { state: checks.state, wokenForThis: head !== undefined && state.wokenFor === head, ...('detail' in checks && checks.detail ? { detail: checks.detail } : {}) }
+      const head = (checks as { head?: string }).head ?? record.delivery?.commits.at(-1)
+      return { ci: { state: checks.state, wokenForThis: head !== undefined && state.wokenFor === head, ...('detail' in checks && checks.detail ? { detail: checks.detail } : {}) }, head }
     }
+    let { ci, head }: Awaited<ReturnType<typeof readChecks>> = record.state === 'delivered' && !conversation.turnLive ? await readChecks() : {}
     // Another computer took it while the ones before it, or this one, were being looked at: nothing more is said or written here.
     if (!buildsHere(env, { spec: record.id })) continue
     // Only a rail takes one of the places: a live delivery is watched beside them.
@@ -177,10 +178,11 @@ export async function superviseRails(ports: RailPorts): Promise<Array<{ projectI
     // runs ends, nothing new is said, and it goes on by itself once the limit resets or is raised.
     const limit = conversation.held === 'no' ? ports.limitSpent?.(projectId) ?? null : null
     const held: RailFacts['held'] = limit ? 'limit' : conversation.held
-    const action = superviseRail({ state: record.state, mode: record.mode, rules: specRules(env, record).rules, turnLive: conversation.turnLive, started: state.started, queued, held, workedMs: conversation.workedMs, spentUsd: conversation.spentUsd,
+    const decide = (turnLive: boolean): RailAction => superviseRail({ state: record.state, mode: record.mode, rules: specRules(env, record).rules, turnLive, started: state.started, queued, held, workedMs: conversation.workedMs, spentUsd: conversation.spentUsd,
       idleTurns: state.idleTurns, sameFailure: standing && standing.candidateHash === state.lastContent && !standing.deliverable ? standing.repeats : 0, harnessFailures: state.harnessFailures, told: state.told, ...(unattended ? { unattended } : {}), ...(ci ? { ci } : {}) })
+    let action = decide(conversation.turnLive)
     const at = ports.now().toISOString()
-    const log = (code: RailLogCode, detail?: string): RailLogLine[] => [...state.log, { at, code, ...(detail ? { detail } : {}) }].slice(-LOG_LIMIT)
+    const log = (code: RailLogCode, detail?: string, checks?: CiState): RailLogLine[] => [...state.log, { at, code, ...(detail ? { detail } : {}), ...(checks ? { checks } : {}) }].slice(-LOG_LIMIT)
     const conversationId = record.conversationId!
     // A delivery in flight is Specrails' own work (verification, review, commit), not the agent's, and it may be
     // about to succeed: nothing is stopped or cut under it. The next pass decides, on what the delivery left.
@@ -201,19 +203,27 @@ export async function superviseRails(ports: RailPorts): Promise<Array<{ projectI
     } else if (action.kind === 'wait') {
       if (state.waiting !== action.why) state = { ...state, waiting: action.why, log: log(`waiting-${action.why}`, action.why === 'limit' ? limit ?? undefined : undefined) }
     } else if (action.kind === 'stop') {
+      const { rule, reason } = action
       if (action.interrupt) await ports.interrupt(conversationId).catch(() => undefined)
       if (!buildsHere(env, { spec: record.id })) continue
       // Only work that is still being built is stopped: a Spec that reached its delivery meanwhile keeps it.
-      const change = changeSpec(SPECRAILS, env, record.id, (current, when) => current.state === 'building' ? stopBuilding(current, { rule: action.rule, reason: action.reason }, when) : current)
+      const change = changeSpec(SPECRAILS, env, record.id, (current, when) => current.state === 'building' ? stopBuilding(current, { rule, reason }, when) : current)
       if (change.record.state === 'stopped') {
         ports.changed(projectId, change)
-        state = { ...state, waiting: undefined, log: log('stopped', `${action.rule}: ${action.reason}`) }
+        state = { ...state, waiting: undefined, log: log('stopped', `${rule}: ${reason}`) }
         // A clean stop: one last short turn to leave written where the work is. Said once per stop, if there is somebody to say it to.
-        if (!unattended) ports.say(conversationId, `The work on this Spec has been stopped: ${action.reason} In one short turn, record with decide where you are leaving it: what is done and what would come next. Change nothing else.`, `rail:${projectId}:${record.id}:stopped:${state.turnsSeen}`)
+        if (!unattended) ports.say(conversationId, `The work on this Spec has been stopped: ${reason} In one short turn, record with decide where you are leaving it: what is done and what would come next. Change nothing else.`, `rail:${projectId}:${record.id}:stopped:${state.turnsSeen}`)
       }
     } else if (action.kind === 'finish') {
-      if (action.interrupt) await ports.interrupt(conversationId).catch(() => undefined)
-      state = { ...state, finished: true, waiting: undefined, log: log(action.why === 'passing' ? 'finished' : action.why === 'budget' ? 'ended-budget' : action.why === 'mission' ? 'ended-mission' : 'ended-failure') }
+      if (action.interrupt) {
+        await ports.interrupt(conversationId).catch(() => undefined)
+        // Its checks are not read while a turn runs, and how it ended depends on them.
+        ;({ ci, head } = await readChecks())
+        if (!buildsHere(env, { spec: record.id })) continue
+        const again = decide(false)
+        if (again.kind === 'finish') action = again
+      }
+      state = { ...state, finished: true, waiting: undefined, log: log(action.why === 'passing' ? 'finished' : action.why === 'budget' ? 'ended-budget' : action.why === 'mission' ? 'ended-mission' : 'ended-failure', undefined, action.why === 'passing' ? undefined : ci?.state) }
     }
     const said = state.log.at(-1)
     states.set(rail, state)

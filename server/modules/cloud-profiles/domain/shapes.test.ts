@@ -138,13 +138,13 @@ describe('a document that is not what it says it is', () => {
 describe('what a computer says of its notices', () => {
   const PHONE = '33333333-3333-4333-8333-333333333333', last = { n: 4, day: '2026-12-24', how: 'taken' }
   it('is given as it said it, and it is not known when it says nothing', () => {
-    for (const notices of [{}, { [PHONE]: { n: 0, sends: false } }, { [PHONE]: { n: 4, sends: true, last } }, { [PHONE]: { n: 4, sends: true, last: { ...last, how: 'no_pass', test: 'x' } } }]) expect(noticesSaid(notices)).toEqual(notices)
+    for (const notices of [{}, { [PHONE]: { n: 0, sends: false } }, { [PHONE]: { n: 4, sends: true, last } }, { [PHONE]: { n: 4, sends: true, last: { ...last, how: 'no_pass', at: '2026-12-24T18:00:00.000Z', test: 'x' } } }]) expect(noticesSaid(notices)).toEqual(notices)
     for (const nothing of [undefined, null, [], 'x', 7]) expect(noticesSaid(nothing)).toBeUndefined()
   })
   it('loses only what is wrong in it', () => {
     const wrong = [null, [], {}, { n: 4 }, { sends: true }, { n: -1, sends: true }, { n: 1.5, sends: true }, { n: '4', sends: true }, { n: 4, sends: 1 }]
     expect(noticesSaid({ ...Object.fromEntries(wrong.map((says, at) => [String(at), says])), [PHONE]: { n: 4, sends: true, last, more: 'x' } })).toEqual({ [PHONE]: { n: 4, sends: true, last } })
-    for (const bad of [null, 'x', { ...last, n: undefined }, { ...last, day: '24/12/2026' }, { ...last, how: 'heard' }, { ...last, test: 7 }]) expect(noticesSaid({ [PHONE]: { n: 4, sends: true, last: bad } }), JSON.stringify(bad)).toEqual({ [PHONE]: { n: 4, sends: true } })
+    for (const bad of [null, 'x', { ...last, n: undefined }, { ...last, day: '24/12/2026' }, { ...last, how: 'heard' }, { ...last, at: 'today' }, { ...last, test: 7 }]) expect(noticesSaid({ [PHONE]: { n: 4, sends: true, last: bad } }), JSON.stringify(bad)).toEqual({ [PHONE]: { n: 4, sends: true } })
   })
   it('never makes the rest of what it says unusable', () => {
     for (const notices of [{ [PHONE]: { n: 4, sends: true, last } }, { [PHONE]: 'x' }, null, 7]) expect(wrongIn(`computer/${COMPUTER}`, { app: '4.2.0', accepts: [PHONE], projects: [PROJECT], notices })).toBeNull()

@@ -19,6 +19,7 @@ import { bindDesk, createDesk } from './desk/desk'
 import { framesOf } from './frames'
 import { openKeep } from './keep'
 import { createLooks, thisPage, type Around } from './looks'
+import { createNews, type News } from './news'
 import { createNotices, type NoticesState, type SetNotices, type TestNotices } from './notices'
 import { createOrders } from './orders'
 import { createPush, type Browser } from './push'
@@ -55,6 +56,8 @@ export interface State {
   needsUpdate?: true
   /** Only while it is in, once it is known whether the server has them. */
   notices?: NoticesState
+  /** What waits for the person, and what happened in the last day, the newest first. Only while it is in, once something has been read. */
+  news?: News[]
 }
 /** One from before this was said answers nothing: for the app, that is `done`. */
 export type SignedOut = 'done' | 'not_told'
@@ -71,6 +74,8 @@ export interface Door {
   setNotices(change: string): Promise<SetNotices>
   /** That computer sends one within about a minute, if it is on. It never fails. */
   testNotices(computer: string): Promise<TestNotices>
+  /** The person has seen these: `keys` is a JSON array with the `key` of each one. It never fails, and `onState` says them as seen. */
+  seen(keys: string): Promise<void>
   /** The app is in another language now: what the notices say goes with it. */
   speak(language: string): void
   close(): void
@@ -115,6 +120,7 @@ export async function openDoor(options: Options, { factory, fetch, around = this
     keep, cloud, session, push: createPush(options.worker, browser), saysOf: desk.computers.saysOf, isRead: () => reading() === 'ready', page: options.redirectUri, language: () => language, now,
     changed: () => publish().catch(error => console.error('[cloud]', error)),
   }) : null
+  const news = createNews({ desk, keep, me: () => session.identity()?.device, now, changed: () => publish().catch(error => console.error('[cloud]', error)) })
   /** The last list of devices that the notices were brought in step with. */
   let looked: ReturnType<typeof session.row> = null
 
@@ -141,11 +147,11 @@ export async function openDoor(options: Options, { factory, fetch, around = this
     try { options[how](text) } catch (error) { console.error('[cloud] the app failed:', error) }
   }
   async function stateNow(): Promise<State> {
-    const own = session.identity(), error = session.error(), [approvers, computers] = await Promise.all([session.approvers(), session.computers()]), told = notices?.state()
+    const own = session.identity(), error = session.error(), [approvers, computers] = await Promise.all([session.approvers(), session.computers()]), told = notices?.state(), fresh = reading() === 'ready' ? news.all() : undefined
     return {
       session: !own ? 'out' : session.isIn() ? 'in' : 'waiting', ...(error && !own ? { error } : {}), account: own ? { name: own.account.name } : null, approvers, computers,
       reading: reading(), profiles: (session.isIn() ? [...profiles] : []).flatMap(([id, profile]) => profile.opens ? [{ id, name: profile.name, reading: readingOf(profile) }] : []),
-      syncedAt, offline, ...(isNewer || isReplaced ? { needsUpdate: true as const } : {}), ...(told ? { notices: told } : {}),
+      syncedAt, offline, ...(isNewer || isReplaced ? { needsUpdate: true as const } : {}), ...(told ? { notices: told } : {}), ...(fresh ? { news: fresh } : {}),
     }
   }
   let shown = '', last = 0
@@ -169,7 +175,7 @@ export async function openDoor(options: Options, { factory, fetch, around = this
   }
   function forgetAll(): void {
     profiles.clear(); listed = false; isNewer = false; offline = false; syncedAt = null
-    orders.forget()
+    orders.forget(); news.forget()
     desk.put([], new Set(), '', [])
     told = { ids: new Set(), projects: '[]', computers: '[]' }
   }
@@ -221,7 +227,7 @@ export async function openDoor(options: Options, { factory, fetch, around = this
         }
         one.failed = false
       } catch (error) {
-        if (!isToWait(error)) one.failed = true
+        if (!isToWait(error) && !cloud.isLeft()) one.failed = true
         // What is wrong with one profile does not take the others away. That nobody answers, or that it is out, is of all.
         if (refusalOf(error) !== 'not_found' && (error instanceof CloudRefusal || error instanceof CloudUnreachable)) throw error
         console.warn('[cloud] a profile could not be read:', (error as Error).message)
@@ -235,7 +241,16 @@ export async function openDoor(options: Options, { factory, fetch, around = this
     }
     show(new Set())
   }
+  /** What is new by now, also when the look could not read everything. False: the app cannot say it. */
+  async function renew(): Promise<boolean> {
+    if (closed || cloud.isLeft() || !isOwner() || reading() !== 'ready') return false
+    try { await news.look([...profiles].filter(([, profile]) => isReady(profile)).map(([id]) => id)); return true } catch (error) { console.error('[cloud] what is new could not be told:', error); return false }
+  }
+  /** One that is left halfway says nothing of itself, neither that something is wrong: another one begins at once. */
   async function look(hurry: boolean): Promise<void> {
+    cloud.goOn()
+    const onScreen = notices?.onScreen()
+    let isUpToDate = false
     try {
       await session.load()
       const isOther = !isOwner()
@@ -250,10 +265,10 @@ export async function openDoor(options: Options, { factory, fetch, around = this
         if (failure instanceof CloudRefusal || failure instanceof CloudUnreachable) throw failure
         await (failure ? Promise.reject(failure) : orders.news()).catch(reason => console.error('[cloud] the orders could not be looked at:', reason))
       }
-      if (isOwner()) { syncedAt = new Date(now()).toISOString(); offline = false }
+      isUpToDate = true
     } catch (error) {
       const code = refusalOf(error)
-      if (closed || !isOwner()) return
+      if (closed || !isOwner() || cloud.isLeft()) return
       if (code === 'signed_out' || code === 'not_invited' || code === 'blocked') await leave(code).catch(reason => console.error('[cloud] this browser does not let go of what it had:', reason))
       else if (code === 'device_pending') session.isOut()
       else {
@@ -264,10 +279,16 @@ export async function openDoor(options: Options, { factory, fetch, around = this
       }
     } finally {
       if (session.row() !== looked) { looked = session.row(); if (looked) void notices?.bring() }
+      const isRenewed = await renew()
+      // Together with what is new: once it has looked, the app takes what there is for all that came while nobody saw the page.
+      if (isUpToDate && isOwner() && !cloud.isLeft()) { syncedAt = new Date(now()).toISOString(); offline = false }
       if (!closed) await publish().catch(error => console.error('[cloud]', error))
+      const there = isUpToDate && isRenewed ? await onScreen : undefined
+      // From here on the app says all that was on the screen of the phone when it began. What came while the page was hidden is for the look that begins now.
+      if (there && !cloud.isLeft() && !around.isHidden()) void notices?.looked(there, news.ended())
     }
   }
-  const looks = createLooks({ look, isWaiting: () => !!session.identity() && !session.isIn(), awaited: orders.pace, shown: () => { void notices?.shown(); void notices?.bring() }, now, around })
+  const looks = createLooks({ look, leaveOff: cloud.leaveOff, isWaiting: () => !!session.identity() && !session.isIn(), awaited: orders.pace, shown: () => { void notices?.shown(); void notices?.bring() }, hidden: () => notices?.hidden(news.isUnseen), now, around })
 
   // ── What the app asks ────────────────────────────────────────────────────────────────────
 
@@ -337,6 +358,7 @@ export async function openDoor(options: Options, { factory, fetch, around = this
     },
     setNotices: async change => notices ? notices.set(change) : 'unsupported',
     testNotices: async computer => notices ? notices.test(computer) : 'failed',
+    seen: keys => news.seen(keys),
     speak(next) { language = languageOf(next); void notices?.speak() },
     close() { if (closed) return; closed = true; notices?.stop(); looks.stop(); keep.close(); bindDesk(null) },
   }

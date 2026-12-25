@@ -10,6 +10,7 @@ computer says what became of it. They are the orders of [cloud-profiles](../../.
 
 And if the person wants, it leaves the computers a way to tell this phone that something waits while Companion is closed: a **notice**, which goes
 from the computer to the browser, sealed, and which only informs. That is made here; showing it is of the worker that Companion serves.
+With them or without them, the app is told what is new for the person, and it says which of it they have seen.
 
 ## How the app talks to it
 
@@ -29,6 +30,12 @@ The script leaves `specrailsCloud = { contract, open(options) }` in the page. `o
   not there until the server has said whether it knows of them. `setNotices(change)` is called **straight from the tap** when it turns them on: a browser only
   asks the person then. `testNotices(computer)` asks one for a test. Both answer one word and never fail, and `not_told` is that here it is done and the server does not know yet.
   How the last one went says that it was that `test` for 20 minutes since it was asked for: that computer goes on naming it after whatever it sends later.
+  It has the moment (`at`), for the app to say the day that it was there; one with an earlier Specrails only gives the `day`, of UTC.
+- `State.news` is what is new for the person, the newest first and 30 things at most: what waits for them while it does, and what happened in the last 24 hours. It is found
+  with the very rule that the computers tell the phones by, in every profile that can be read, and it does not depend on the notices. It is not there until something has been read.
+  The same thing always has the same `key`, and another failure of the same Spec has another. What had happened in a profile before this phone read it for the first time comes as
+  `seen`; what waits there does not. When there are more, the oldest of what was seen is left out first. `seen(keys)`, with a JSON array of them, says that the person
+  has seen those: what counts as seeing is for the app to decide. It never fails, the next state says it, and the other tabs know it with their next look.
 - `speak(language)`: the app is in another language since it opened the door. The computers are told, the examples change, and so does what is answered to a question without its own `lang`.
 - `signOut()`: `onState` says that it is out as soon as nothing is left here, and the promise ends later, when the server was told. It is
   `not_told` when it could not be: the phone still takes a place in the account, and the app tells the person to remove it on a computer. A
@@ -49,11 +56,12 @@ The script leaves `specrailsCloud = { contract, open(options) }` in the page. `o
 | Bringing pages, a key that changes, a server that goes back to a copy | [copy.ts](copy.ts) |
 | Opening a record | [unseal.ts](unseal.ts) |
 | What stays in the browser (IndexedDB), with several tabs | [keep.ts](keep.ts) |
-| When it asks for news | [looks.ts](looks.ts); what is said of them, [frames.ts](frames.ts) |
+| When it asks the server for changes, and when a look is left halfway | [looks.ts](looks.ts); what is cut then, [cloud.ts](cloud.ts) (`leaveOff`); which screens read again, [frames.ts](frames.ts) |
+| What is new for the person, and what of it they have seen | [news.ts](news.ts), over [notice-rule.ts](../../../server/modules/cloud-profiles/domain/notice-rule.ts), shared with Desktop |
 | What can be asked about something, with what the person had in front, and of which computers | [about.ts](about.ts) |
 | Asking, following, taking back: what is checked, what leaves again, what is believed of an answer | [orders.ts](orders.ts), over [order-state.ts](../../../server/modules/cloud-profiles/domain/order-state.ts) and [asking.ts](../../../server/modules/cloud-profiles/domain/asking.ts), shared with Desktop |
-| Notices: what is left for each computer, when it is made again, what the person is told of them | [notices.ts](notices.ts) (`step`); what is sealed, [notice-box.ts](../../../server/modules/cloud-profiles/domain/notice-box.ts), shared with Desktop |
-| What the browser does for the notices: worker, permission, subscription, one tab at a time | [push.ts](push.ts) |
+| Notices: what is left for each computer, when it is made again, what the person is told of them, when they leave the screen | [notices.ts](notices.ts) (`step`); what is sealed, [notice-box.ts](../../../server/modules/cloud-profiles/domain/notice-box.ts), shared with Desktop |
+| What the browser does for the notices: worker, permission, subscription, what is on the screen, one tab at a time | [push.ts](push.ts) |
 | Which actions are answered, what is taken out of an answer | [answers.ts](answers.ts) (`READS`, `APART`, `OFFERS`) |
 | What the tools find in the place of Desktop's disk, databases and API | [desk/](desk/), given to them by [stand-ins/](stand-ins/) |
 | Which file takes the place of which one of the server | [vite.server-in-page.ts](../../vite.server-in-page.ts), shared with the web demo, as is [server-in-page/](../server-in-page/) |
@@ -100,10 +108,18 @@ No tool changes anything from here.
 - An account that is not invited any more (`not_invited`), that may not use the cloud (`blocked`) or that was deleted (`signed_out`) leaves nothing here.
 - At rest there are only sealed records, the token, the public keys, and of each order its kind, its id, whom it is for, the number of
   the thing, its times and its state: no title, nothing the person wrote and nothing in the words of a computer. Nothing of an answer goes to `localStorage`, neither here nor in the app.
-  Of the notices, what the person wants, the number, and the subscription with its key, which cannot be taken out of the browser either.
+  Of the notices, what the person wants, the number, and the subscription with its key, which cannot be taken out of the browser either. Of what is new, which profiles were read, and the key
+  of each thing that was seen: of what it is, what happened and when, with no title.
 - It looks every 5 s while an order waits or is being done, every 3 s just after one is answered, and otherwise as it always did. Never while the page is hidden.
-- When the page is seen again it looks at once, however little ago it had looked, and takes away every notice that is on the screen. On an iPhone, tapping one while the
-  page is in the background may bring it to the front and say nothing else, and two about the same thing pile up.
+- When the page is seen again it looks at once, however little ago it had looked. A look that was under way is left halfway, because nobody may ever answer what was asked before the phone
+  slept: what it was reading is cut, what was being sent never is, and nothing is said of it, not even that something is wrong.
+- A notice leaves the screen of the phone when the app can say the same, not before: after the first look that ended well since the page was shown, and only if it was there when that look
+  began. With the page in front, those that come later stay: there may be nobody there. They go when the page is hidden, if the person had seen in it what they are about, and when
+  something that waited does not any more. Turning the notices off, or taking their names out, takes all of them away at once.
+- On an iPhone, tapping a notice while the page is in the background may bring it to the front and say nothing else, and two about the same thing pile up. So what is new is said by
+  `State.news`, never by the tap.
+- What was seen is remembered for a week after it is gone: a card goes away while its agent works and comes back the same, and so does a whole profile while its key changes.
+- A phone does not know that the turn of an agent was stopped or failed. What it had said by then is in `news` as its answer, although no computer tells the phone of it.
 - Signing out, being removed and entering with another account leave nothing, and it is said only once it is so.
 - Signing out erases first and tells the server afterwards, with a token that is only in memory by then. A server that asks to be left alone is told as
   soon as it attends, if that is 15 s at most (`LEAVING_MS`). Otherwise, or without a connection, it is not told, and the person is. A page that goes away meanwhile tells neither.
@@ -133,6 +149,7 @@ The words of the 8 languages are most of its size: about 450 KB compressed, of 5
 - [orders.test.ts](__tests__/orders.test.ts), [about.test.ts](__tests__/about.test.ts): asking, with a server that lies, tabs, cuts, clocks and somebody else in the browser; what is offered in each state.
 - [notices.test.ts](__tests__/notices.test.ts): the notices, over a browser made up in [browser.ts](__tests__/browser.ts), opened as each computer would: what narrows and what widens, tabs, a
   server that loses them, lies or refuses, a browser that does not let go, one that only comes back to the front, clocks, somebody else. [interrupted.test.ts](__tests__/interrupted.test.ts): the page closed between any two steps.
+- [news.test.ts](__tests__/news.test.ts): what is new in each document, for how long, what counts as seen and what is remembered of it. [door.test.ts](__tests__/door.test.ts), [looks.test.ts](__tests__/looks.test.ts): when it looks, one that is left halfway, and when a notice leaves the screen.
 - [trust.test.ts](__tests__/trust.test.ts), [sign-in.test.ts](__tests__/sign-in.test.ts), [reading.test.ts](__tests__/reading.test.ts), [keep.test.ts](__tests__/keep.test.ts): a server that lies, keys that change, several tabs, no room.
 - [answers.test.ts](__tests__/answers.test.ts): what each read says of the documents of [documents.ts](__tests__/documents.ts).
 - [account.ts](__tests__/account.ts) is the server and the computers in memory, sealed as Desktop does, and checked with the shared vectors of the encryption.

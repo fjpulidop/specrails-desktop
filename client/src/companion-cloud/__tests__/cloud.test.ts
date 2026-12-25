@@ -124,6 +124,52 @@ describe('what comes in', () => {
     expect(`${(error as Error).message} ${String((error as Error).cause)}`).not.toContain('secret-token')
   })
 
+  /** A server that answers nothing, as after the phone slept. It ends as in a browser: when it is told to. */
+  const silent = () => vi.fn((_address: string, init?: RequestInit) => new Promise<Response>((_resolve, reject) => { init!.signal!.addEventListener('abort', () => reject(init!.signal!.reason as Error)) }))
+  it('is not waited for any more once it is left off: what was being read ends at once, and nothing else is read until it goes on', async () => {
+    const fetch = silent(), cloud = cloudOf(fetch), reading = [cloud.profiles(who), cloud.changes(who, OTHER, 0, null)].map(asked => expect(asked).rejects.toBeInstanceOf(CloudUnreachable))
+    expect(cloud.isLeft()).toBe(false)
+    cloud.leaveOff()
+    await Promise.all(reading)
+    await expect(cloud.devices(who)).rejects.toBeInstanceOf(CloudUnreachable)
+    expect([cloud.isLeft(), fetch.mock.calls.length]).toEqual([true, 2])
+    cloud.goOn()
+    fetch.mockResolvedValueOnce(json({ profiles: [] }))
+    expect([cloud.isLeft(), await cloud.profiles(who)]).toEqual([false, []])
+  })
+  it('that has begun to come ends too, in the middle of what it says', async () => {
+    const pulled = vi.fn(), half = (init?: RequestInit): Response => new Response(new ReadableStream({ start(controller) { init!.signal!.addEventListener('abort', () => controller.error(init!.signal!.reason)) }, pull(controller) { pulled(); if (pulled.mock.calls.length === 1) controller.enqueue(new TextEncoder().encode('{"profiles":')) } }))
+    const cloud = cloudOf(vi.fn(async (_address: string, init?: RequestInit) => half(init))), reading = expect(cloud.profiles(who)).rejects.toBeInstanceOf(CloudUnreachable)
+    await vi.waitFor(() => expect(pulled).toHaveBeenCalled())
+    cloud.leaveOff()
+    await reading
+  })
+  it('is not cut when it is something that is being sent: nobody would know whether it got there', async () => {
+    let answer = (_said: Response): void => undefined
+    const fetch = vi.fn((_address: string, _init?: RequestInit) => new Promise<Response>(resolve => { answer = resolve })), cloud = cloudOf(fetch)
+    const sent = cloud.sendOrder(who, { id: OTHER, to: ID, urgent: true, body: 'AAAA', expiresInMs: 60_000 })
+    cloud.leaveOff()
+    expect(fetch.mock.calls[0]![1]!.signal!.aborted).toBe(false)
+    answer(json({ id: OTHER, state: 'waiting', expiresAt: 1 }, 201))
+    expect(await sent).toBe('waiting')
+    const more = cloud.cancelOrder(who, OTHER)
+    answer(json({ cancelled: true }))
+    expect(await more).toBe(true)
+  })
+  it('is waited for so long and no longer, whether it is read or sent', async () => {
+    vi.useFakeTimers()
+    try {
+      const fetch = silent(), cloud = cloudOf(fetch), ends: string[] = []
+      const [short, long, sent] = [cloud.profiles(who), cloud.changes(who, OTHER, 0, null), cloud.forgetNotices(who)].map((asked, at) => (asked as Promise<unknown>).catch((error: unknown) => { ends.push(`${at} ${error instanceof CloudUnreachable} ${String((error as Error).cause)}`) }))
+      await vi.advanceTimersByTimeAsync(19_999)
+      expect(ends).toEqual([])
+      await vi.advanceTimersByTimeAsync(1); await Promise.all([short, sent])
+      expect(ends).toEqual(['0 true TimeoutError', '2 true TimeoutError'])
+      await vi.advanceTimersByTimeAsync(40_000); await long
+      expect([ends.length, vi.getTimerCount()]).toEqual([3, 0])
+    } finally { vi.useRealTimers() }
+  })
+
   it('is not listened to for ever', async () => {
     let sent = 0, cancelled = false
     const endless = new ReadableStream({ pull(controller) { sent++; controller.enqueue(new Uint8Array(1024 * 1024).fill(32)) }, cancel() { cancelled = true } })

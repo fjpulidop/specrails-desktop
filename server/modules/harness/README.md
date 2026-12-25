@@ -53,7 +53,10 @@ and not the agent's, and the tools the agent calls to reach them.
   is code, not a model. It gives the agent its first turn, tells it to go on when a turn
   ends without a delivery, warns and then stops on the budget and on no progress, stops
   when Specrails itself keeps failing, and after a delivery wakes the agent once per
-  failure of the pull request's checks. Every stop names the rule that caused it. A rail
+  failure of the pull request's checks. Every stop names the rule that caused it. When one
+  runs out after the delivery, the delivery stands and the rail is over: with its checks
+  passing, or none, it is as ready as any other; otherwise the last line of its log says
+  which rule it was and what they said (`checks`), read once the running turn is cut. A rail
   whose mission is on another computer, archived or deleted has nobody to talk to: it
   stops too (`missionElsewhere`, `missionArchived`) and leaves its place, once the turn that
   runs has ended. What such a rail had delivered stays delivered, and when its checks fail

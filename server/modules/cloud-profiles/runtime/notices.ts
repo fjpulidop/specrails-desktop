@@ -11,11 +11,12 @@
  */
 import { createHmac, randomUUID } from 'crypto'
 import type { DbInstance } from '../../../db'
+import { localDayOf } from '../../../util/local-day'
 import { isAppAuthored } from '../../missions/runtime/person-messages'
 import { documentName, parseDocumentName, type ComputerView, type Json, type MissionDocument, type NoticeEnd, type PhoneNotices, type SpecDocument } from '../domain/contract'
 import { openNotices, openPass } from '../domain/encryption'
 import { isNoticeAddress, noticeAddress, noticePage, readNoticeBox, type NoticeBox } from '../domain/notice-box'
-import { addressOf, dueFrom, factsIn, isListed, isNew, lastsUntil, standsNow, type NoticeReading } from '../domain/notice-rule'
+import { addressOf, dueFrom, factsIn, isNew, lastsUntil, standsNow, type NoticeReading } from '../domain/notice-rule'
 import { noticeWords, type NoticeAbout, type NoticeKind } from '../domain/notice-texts'
 import { wrongIn } from '../domain/shapes'
 import type { DeviceKeys, SendPush } from '../ports'
@@ -41,6 +42,8 @@ export interface NoticesDeps {
   isMuted(projectId: string): boolean
   /** Of a project of the cloud. */
   nameOf(cloudProjectId: string): string
+  /** A document of one of them, as this computer would write it now, whatever the last round took. Undefined: it is not here any more, or it cannot be read. */
+  asItIs(name: string): Json | undefined
   /** How one went may be shown. `isAwaited`: whoever asked for it on the phone looks for it in what this computer says of itself. */
   changed(isAwaited: boolean): void
 }
@@ -61,6 +64,8 @@ const TEST_LASTS_MS = 15 * MINUTE_MS, TESTS_APART_MS = 10_000
 /** The room there is in what is sealed (`adapters/push.ts`). */
 const LONGEST_BYTES = 2047
 const PASS = /^[\w-]+\.[\w-]+\.[\w-]+$/
+/** In UTC, and on the clock of this computer, which is nearly always the one that the person sees on the phone. */
+const isSameDay = (one: string, other: string): boolean => one.slice(0, 10) === other.slice(0, 10) && localDayOf(new Date(one)) === localDayOf(new Date(other))
 
 type Listed = NonNullable<ReturnType<CloudSession['listed']>>[number]
 interface Held {
@@ -202,9 +207,11 @@ export function createNotices(deps: NoticesDeps) {
 
   /** One that has not the shape it should says nothing (`documents.ts`). */
   function contentOf(profile: string, name: string): Json { const content = store.document(profile, name)?.content ?? null; return content !== null && wrongIn(name, content) === null ? content : null }
-  const readingOf = (profile: string, project: string): NoticeReading => ({
+  function hereNow(name: string): Json | undefined { const content = deps.asItIs(name); return content && wrongIn(name, content) !== null ? undefined : content }
+  /** `contentIn`: where the other documents of that project are read. */
+  const readingOf = (profile: string, project: string, contentIn = (name: string): Json => contentOf(profile, name)): NoticeReading => ({
     here: session.self()?.id ?? '',
-    spec: number => contentOf(profile, documentName(project, `spec/${number}`)) as unknown as SpecDocument | null,
+    spec: number => contentIn(documentName(project, `spec/${number}`)) as unknown as SpecDocument | null,
     isChained: number => store.documents(profile, documentName(project, 'chain/')).some(({ content }) => ((content as { specs?: number[] } | null)?.specs ?? []).includes(number)),
     isAutomatic: ({ content, refs }) => isAppAuthored(content, refs),
     isCut: mission => ['aborted', 'failed'].includes(ledger.lastTurn(mission) ?? ''),
@@ -282,14 +289,23 @@ export function createNotices(deps: NoticesDeps) {
       return later()
     }
     const together = due.length > APART, [first] = due, rowsOfIt = together ? due : [first!], itself = addressOf(first!.name)
-    // With nothing of them in Needs you, it would open saying that nobody is waited for.
-    const send = (): Promise<Answer> => together ? post(id, way, 'several', { count: due.length }, 'several', due.some(isListed) ? noticeAddress.inbox : itself) : post(id, way, first!.kind, whatItIs(first!), itself, itself)
+    // All of them are in Needs you, what waits and what only happened.
+    const send = (): Promise<Answer> => together ? post(id, way, 'several', { count: due.length }, 'several', noticeAddress.inbox) : post(id, way, first!.kind, whatItIs(first!), itself, itself)
     inTurn(id, async () => { settle(id, way, rowsOfIt, await send()) })
     return null
   }
-  /** Read again right before it leaves: what was answered meanwhile is not told. */
+  /**
+   * Looked at again right before it leaves: what was answered meanwhile is not told. As the last round left it, because it may have been answered
+   * elsewhere; and as it is here at this moment, because that round may be a minute old, or older while the cloud does not answer.
+   */
   function canBeTold(row: Waiting): boolean {
-    const { profile, name } = row, stands = standsNow(name, contentOf(profile, name), row, readingOf(profile, parseDocumentName(name)!.cloudProjectId))
+    const { profile, name } = row, { cloudProjectId } = parseDocumentName(name)!
+    let stands = standsNow(name, contentOf(profile, name), row, readingOf(profile, cloudProjectId))
+    if (stands === 'yes') {
+      const content = hereNow(name)
+      // Not here, or not to be read: the next round says what became of it.
+      stands = content === undefined ? 'later' : standsNow(name, content, row, readingOf(profile, cloudProjectId, other => hereNow(other) ?? null))
+    }
     if (stands === 'over' || isQuiet(name)) { ledger.drop(row); return false }
     return stands === 'yes'
   }
@@ -316,10 +332,11 @@ export function createNotices(deps: NoticesDeps) {
   }
   /** How one went, for whoever is shown it. */
   function noteEnd(id: string, how: NoticeEnd, { n = ledger.phone(id).n, test }: { n?: number; test?: string } = {}): void {
-    const { last } = ledger.phone(id), at = new Date(now()).toISOString(), day = at.slice(0, 10)
+    const { last } = ledger.phone(id), at = new Date(now()).toISOString(), isAsToday = last?.how === how && last.n === n && isSameDay(last.told, at)
     // It goes on being so with every round.
-    if (how === 'no_pass' && test === undefined && last?.how === how && last.n === n && last.day === day && !last.wasTest) return
-    ledger.setLast(id, { n, day, how, at, test: test || last?.test || null, wasTest: test !== undefined })
+    if (how === 'no_pass' && test === undefined && isAsToday && !last.wasTest) return
+    // The phones are told of the first of the day that went so: written again with each one, the server would see when each one leaves.
+    ledger.setLast(id, { n, told: isAsToday && !test ? last.told : at, how, at, test: test || last?.test || null, wasTest: test !== undefined })
     deps.changed(!!test)
   }
   /** Its browser takes them, so what waited goes on. */
@@ -389,8 +406,8 @@ export function createNotices(deps: NoticesDeps) {
     },
     /** What this computer says of it to each phone whose letters were compared here (`computer-documents.ts`). */
     said: (): Record<string, PhoneNotices> => said = quietly('saying how the notices go', () => Object.fromEntries(session.comparedPhones().sort().map(id => {
-      const { n, sends, last } = ledger.phone(id)
-      return [id, { n, sends, ...(last && { last: { n: last.n, day: last.day, how: last.how, ...(last.test && { test: last.test }) } }) }]
+      const { n, sends, last } = ledger.phone(id), day = last?.told.slice(0, 10)
+      return [id, { n, sends, ...(last && { last: { n: last.n, day: day!, how: last.how, ...(last.told !== day && { at: last.told }), ...(last.test && { test: last.test }) } }) }]
     })), said),
     /** For the screens of this computer. Undefined: there is nothing to show of that one. */
     view: (id: string): ComputerView['notices'] => quietly('showing how the notices go', () => {

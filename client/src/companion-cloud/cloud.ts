@@ -3,6 +3,8 @@
  * the requests of `LEAVES`: whatever is built on top, nothing else gets out. An answer goes in only if it has the
  * shape of one, and no longer than one can be. While the server asks to be left alone (`slow_down`), nothing is sent to it: whoever
  * asks is told the same, from here.
+ *
+ * Only a look reads (`GET`), so a look can be left halfway: what it was reading is cut. What is being sent never is.
  */
 import { z } from 'zod'
 import { CloudRefusal, CloudUnreachable, isToWait, type Past } from '../../../server/modules/cloud-profiles/ports'
@@ -74,20 +76,25 @@ async function textOf(answer: Response): Promise<string> {
 
 export interface Credentials { token: string; device: string }
 export function createCloud({ server, fetch: ask = globalThis.fetch.bind(globalThis), timeoutMs = TIMEOUT_MS, now = Date.now }: { server: string; fetch?: typeof fetch; timeoutMs?: number; now?: () => number }) {
-  const base = `${server.replace(/\/+$/, '')}/v1`, rests = createRests(now)
+  const base = `${server.replace(/\/+$/, '')}/v1`, rests = createRests(now), reads = new Set<AbortController>()
+  let isLeft = false
 
   async function send<T>(expected: z.ZodType<T>, method: string, path: string, { who, body, slow }: { who?: Credentials; body?: unknown; slow?: true } = {}): Promise<T> {
     const allowed = LEAVES.find(leaves => leaves.method === method && leaves.path.test(path))
     if (!allowed || (allowed.self && allowed.path.exec(path)![1] !== who?.device)) throw new Error('Nothing like that leaves this page')
     const left = rests.left(base)
     if (left) throw new CloudRefusal(429, 'slow_down', { retryInMs: left })
+    const isRead = method === 'GET'
+    if (isRead && isLeft) throw new CloudUnreachable('left halfway')
+    const stops = new AbortController(), timer = setTimeout(() => stops.abort(new DOMException('', 'TimeoutError')), slow ? timeoutMs * SLOW_TIMES : timeoutMs)
+    if (isRead) reads.add(stops)
     let status: number, text: string, retryAfter: string | null
     try {
       const answer = await ask(base + path, {
         method, mode: 'cors', credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer',
         // The token is for this server only: it is never carried to wherever a redirect points.
         redirect: 'error',
-        signal: AbortSignal.timeout(slow ? timeoutMs * SLOW_TIMES : timeoutMs),
+        signal: stops.signal,
         headers: { ...(who && { Authorization: `Bearer ${who.token}` }), ...(body !== undefined && { 'Content-Type': 'application/json' }) },
         ...(body !== undefined && { body: JSON.stringify(body) }),
       })
@@ -97,7 +104,7 @@ export function createCloud({ server, fetch: ask = globalThis.fetch.bind(globalT
       if (error instanceof CloudUnreachable) throw error
       // Only its name: the message of a malformed header quotes the header, and the token with it.
       throw new CloudUnreachable((error as Error)?.name)
-    }
+    } finally { clearTimeout(timer); reads.delete(stops) }
     let answer: unknown
     try { answer = JSON.parse(text) } catch { throw new CloudUnreachable(`HTTP ${status}, not JSON`) }
     const refusal = (answer as { error?: unknown } | null)?.error
@@ -116,6 +123,10 @@ export function createCloud({ server, fetch: ask = globalThis.fetch.bind(globalT
     server,
     /** For how long it still asks to be left alone, in ms. */
     rest: (): number => rests.left(base),
+    /** Nobody waits any more for what is being read: it ends at once, and nothing else is read until `goOn`. */
+    leaveOff(): void { isLeft = true; for (const stops of reads) stops.abort() },
+    goOn(): void { isLeft = false },
+    isLeft: (): boolean => isLeft,
     /** Where the browser goes to sign in. */
     signInAddress: (query: { redirectUri: string; state: string; challenge: string }): string =>
       `${base}/auth/authorize?${new URLSearchParams({ redirect_uri: query.redirectUri, state: query.state, code_challenge: query.challenge })}`,

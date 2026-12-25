@@ -79,8 +79,8 @@ Another program of the same person on the same computer is no boundary: it can r
   have code written and run here. Removing the phone is what ends it, and the list then says whether there is one too many.
 - The server can hide something new, or keep it for later. It shows as a computer that has not been in step for a while.
 - It sees how much is written, when, by whom, and which computer orders which. Also which phones take notices from which computers, and when they renew it. Each
-  computer keeps in the sealed record of itself the day of the last one to each phone and how it went: the server can guess by its changes when the first of a day was
-  sent, and the other phones of the account can read it.
+  computer keeps in the sealed record of itself how the last one to each phone went, and when the first of that day that went so was sent: the server can guess that
+  moment by its changes, and the other phones of the account can read it.
 - With a phone let in, whoever serves its web app is trusted as well, and a script that once ran in that page is a stolen
   phone. That is why it has an address of its own, runs nothing from other places and can be removed from any computer.
 - Rules, instructions and the text of a Spec written on another computer are read by the agents here, as if they came by Git.

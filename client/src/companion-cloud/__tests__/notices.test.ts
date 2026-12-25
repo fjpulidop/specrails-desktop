@@ -46,6 +46,12 @@ async function world({ browser = createBrowser(), language = 'en', knows = ['ord
   }
 }
 type World = Awaited<ReturnType<typeof world>>
+/** Companion as an iPhone has it on the Home Screen. */
+function onIPhone(): FakeBrowser {
+  const browser = createBrowser({ userAgent: IPHONE, host: 'https://web.push.apple.com/' })
+  Object.assign(browser.browser.navigator!, { standalone: true })
+  return browser
+}
 /** Only one subscription is alive, and it is the one that is written down. */
 const isWhole = ({ browser, kept }: World): void => { expect(browser.there()?.endpoint).toBeDefined(); expect(browser.there()!.endpoint).toBe(kept().made!.endpoint) }
 
@@ -455,29 +461,143 @@ describe('bringing it in step', () => {
     await vi.waitFor(() => expect(all.notices()).toMatchObject({ can: 'install', examples: noticeExamples('it') }))
   })
 
-  it('brings the worker up to date each time the page is opened, and takes away what is on the screen', async () => {
+  it('brings the worker up to date each time the page is opened', async () => {
     const all = await world(), { browser, phone } = all
     await all.make()
     browser.calls.length = 0
-    browser.shown = ['a', 'b']
     phone.door.close()
-    const again = await all.tab()
-    expect([browser.shown, browser.calls]).toEqual([[], ['register notices-worker.js ./ none']])
-    again.around.hidden = true; again.around.heard('used')
-    browser.shown = ['c']
-    await all.settle(again)
-    expect(browser.shown).toEqual(['c'])
-    again.around.hidden = false; again.around.heard('used')
-    await browser.settled()
+    await all.tab()
+    expect(browser.calls).toEqual(['register notices-worker.js ./ none'])
+  })
+})
+
+describe('what is on the screen of the phone', () => {
+  const hide = async ({ phone, browser }: World): Promise<void> => { phone.around.hidden = true; phone.around.heard('used'); await browser.settled() }
+  /** The page is seen again, and it looks. */
+  const show = async ({ phone, browser }: World): Promise<void> => { phone.around.hidden = false; phone.around.heard('used'); await phone.door.refresh(); await browser.settled() }
+  /** With notices, and with nothing on the screen: the page is in front, and has already looked. */
+  async function inFront(change = ON, browser = createBrowser()): Promise<World> { const all = await world({ browser }); await all.phone.door.setNotices(ON); await all.phone.door.setNotices(change); await all.settle(); return all }
+
+  it('stays until the app can say what it said, and goes then: not when the page is opened or shown, and not while the server does not answer', async () => {
+    const all = await inFront(), { browser, account, phone } = all
+    await hide(all)
+    browser.shown = ['a', 'b']; account.down()
+    await show(all)
+    expect([browser.shown, phone.state().offline]).toEqual([['a', 'b'], true])
+    account.down(false); await all.settle()
     expect(browser.shown).toEqual([])
+    // The same when the page is opened: by then nothing has been read.
+    phone.door.close()
+    browser.shown = ['c']; account.down()
+    const again = await all.tab()
+    expect(browser.shown).toEqual(['c'])
+    account.down(false); await all.settle(again)
+    expect(browser.shown).toEqual([])
+  })
+
+  it('stays when it came after the app began to look: it is not said until the next time', async () => {
+    const all = await inFront(), { browser, account } = all
+    await hide(all)
+    browser.shown = ['a']
+    account.lie((path, answer) => { if (path === '/profiles') { browser.shown.push('late'); account.lie(null) } return answer })
+    await show(all)
+    expect(browser.shown).toEqual(['late'])
+  })
+
+  it('stays while the page is in front, whoever is there, and goes when it is hidden: but for what the app has not said yet', async () => {
+    const all = await inFront(), { browser, phone } = all
+    await phone.door.seen(JSON.stringify(phone.state().news!.map(({ key }) => key)))
+    browser.shown = ['a']
+    await all.settle(); await all.settle()
+    expect(browser.shown).toEqual(['a'])
+    browser.shown.push('late')
+    await hide(all)
+    expect(browser.shown).toEqual(['late'])
+    // With the page hidden nobody sees what the app says.
+    await all.settle(); await all.settle()
+    expect(browser.shown).toEqual(['late'])
+    await show(all)
+    expect(browser.shown).toEqual([])
+  })
+
+  it.each([['an Android phone', createBrowser], ['an iPhone', onIPhone]])('stays on %s when the page is hidden before the person has seen what it is about: the app had read it, and had no time to say it', async (_which, make) => {
+    const all = await inFront(ON, make()), { browser, phone } = all, [change, stop] = [`spec/${ATLAS}/3`, `spec/${ATLAS}/4`], sees = (address: string) => phone.door.seen(JSON.stringify(phone.state().news!.map(({ key }) => key).filter(key => key.startsWith(`${address} `))))
+    await sees(change)
+    browser.shown = [change, stop, 'inbox']
+    await all.settle(); await hide(all)
+    expect(browser.shown).toEqual([stop, 'inbox'])
+    await show(all)
+    await sees(stop)
+    browser.shown = [change, stop, 'inbox']
+    await all.settle(); await hide(all)
+    expect(browser.shown).toEqual([])
+  })
+
+  it('stays when the page is hidden before it could look', async () => {
+    const all = await inFront(), { browser, account, phone } = all
+    await hide(all)
+    browser.shown = ['a', 'b']
+    account.lie((path, answer) => { if (path === '/profiles') { phone.around.hidden = true; phone.around.heard('used'); account.lie(null) } return answer })
+    await show(all)
+    expect(browser.shown).toEqual(['a', 'b'])
+  })
+
+  it('goes with the look that begins when the page is shown, although another one was about to end just then', async () => {
+    const all = await inFront(), { browser, phone } = all, { around, states } = phone, push = states.push.bind(states), before = phone.state().syncedAt
+    states.push = (...said) => {
+      if (said[0]!.syncedAt !== before) { states.push = push; around.hidden = true; around.heard('used'); browser.shown = ['a']; around.hidden = false; around.heard('used') }
+      return push(...said)
+    }
+    await all.after(MINUTE); await all.settle()
+    expect([states.push, browser.shown]).toEqual([push, []])
+  })
+
+  it('stays while nothing can be read, although the server answers: the app does not say what it said', async () => {
+    const all = await inFront(), { browser, account, profile, phone } = all, sealAgain = await account.newKey(profile)
+    await hide(all)
+    browser.shown = ['a']
+    await show(all)
+    expect([phone.state().reading, phone.state().offline, browser.shown]).toEqual(['preparing', false, ['a']])
+    await sealAgain(); await account.give(profile)
+    await all.after(MINUTE)
+    expect([phone.state().reading, browser.shown]).toEqual(['ready', []])
+  })
+
+  it('goes with the page in front once something that waited waits no more', async () => {
+    const all = await inFront(), { browser, account, profile } = all, local = documentName(ATLAS, 'spec/4' as never), resumed = atlas()[documentName(ATLAS, 'spec/6' as never)] as JsonObject
+    browser.shown = ['a']
+    await account.write(profile, documentName(ATLAS, 'spec/7' as never), atlas()[documentName(ATLAS, 'spec/7' as never)]!)
+    await all.settle()
+    expect(browser.shown).toEqual(['a'])
+    await account.write(profile, local, { ...resumed, record: { ...resumed.record as JsonObject, id: 4 }, card: { ...resumed.card as JsonObject, id: 4 } })
+    await all.settle()
+    expect(browser.shown).toEqual([])
+    browser.shown = ['b']
+    await all.settle()
+    expect(browser.shown).toEqual(['b'])
+  })
+
+  it.each([['they are turned off', ON, OFF], ['their names are taken out', WITH_NAMES, WITHOUT_NAMES], ['the last computer is left out', ON, only({ [STUDIO]: false, [LAPTOP]: false })]])('goes at once when %s, with what comes meanwhile', async (_what, before, change) => {
+    const all = await inFront(before), { browser, phone } = all, free = await browser.hold()
+    browser.shown = ['a', 'b']
+    const how = phone.door.setNotices(change)
+    await vi.waitFor(() => expect(browser.shown).toEqual([]))
+    browser.shown = ['late']
+    free()
+    expect(await how).toBe('done')
+    expect(browser.shown).toEqual([])
+  })
+  it('stays when what is changed is something else of them', async () => {
+    const all = await inFront(), { browser, phone } = all
+    browser.shown = ['a']
+    for (const change of [ON, WITH_NAMES, only({ [LAPTOP]: false }), only({ [LAPTOP]: true })]) expect(await phone.door.setNotices(change)).toBe('done')
+    expect(browser.shown).toEqual(['a'])
   })
 })
 
 describe('on an iPhone, where all that a tap may do is to bring the page to the front', () => {
   it('reads at once what waits, however little ago it looked, and leaves nothing on the screen, neither two of the same thing', async () => {
-    const browser = createBrowser({ userAgent: IPHONE, host: 'https://web.push.apple.com/' })
-    Object.assign(browser.browser.navigator!, { standalone: true })
-    const all = await world({ browser }), { account, phone } = all, { around } = phone
+    const browser = onIPhone(), all = await world({ browser }), { account, phone } = all, { around } = phone
     await all.make()
     const waits = async (): Promise<string[]> => ((await phone.tool('inbox', { action: 'list' })).json as { data: { items: Array<{ kind: string; title: string }> } }).data.items.map(({ kind, title }) => `${kind} ${title}`)
     const before = await waits()
@@ -489,7 +609,20 @@ describe('on an iPhone, where all that a tap may do is to bring the page to the 
     around.hidden = false; around.heard('used')
     await vi.waitFor(() => expect(phone.frames).toContainEqual(expect.objectContaining({ type: 'ticket_updated' })))
     expect(await waits()).toEqual(expect.arrayContaining([...before, 'stopped Invitations']))
-    expect(browser.shown).toEqual([])
+    await vi.waitFor(() => expect(browser.shown).toEqual([]))
+    // Nobody knows which one was tapped: the app says what it has not said yet.
+    expect(phone.state().news).toContainEqual(expect.objectContaining({ kind: 'stopped', title: 'Invitations', seen: false }))
+  })
+
+  it('says at once that it has looked and what is new: for the app, what there is by then is what came while nobody saw the page', async () => {
+    const all = await world(), { account, profile, phone } = all, stopped = atlas()[documentName(ATLAS, 'spec/4' as never)] as JsonObject
+    await all.make()
+    const before = phone.state().syncedAt, states = phone.states.length
+    await account.write(profile, documentName(ATLAS, 'spec/6' as never), { ...stopped, record: { ...stopped.record as JsonObject, id: 6 }, card: { ...stopped.card as JsonObject, id: 6 } })
+    await all.after(MINUTE)
+    const told = phone.states.slice(states).map(({ syncedAt, news }) => [syncedAt !== before, news!.some(({ id }) => id === '6')])
+    expect(told.at(-1)).toEqual([true, true])
+    expect(told).not.toContainEqual([true, false])
   })
 })
 
@@ -720,6 +853,15 @@ describe('what a computer says', () => {
     expect(all.notices().computers[0]).toMatchObject({ accepts: false })
     await all.says(STUDIO, { n: 2, sends: true }, [all.me])
     expect(all.notices().computers[0]).toEqual({ id: STUDIO, name: 'Studio', wanted: true, stands: 'ready', accepts: true })
+  })
+
+  it('tells when it sent the last one. An earlier one only knows the day', async () => {
+    const all = await world(), said = () => all.notices().computers[0]!.last, one = { n: 1, day: '2026-03-02', how: 'taken' as const }
+    await all.make()
+    await all.says(STUDIO, { n: 1, sends: true, last: { ...one, at: '2026-03-02T23:30:00.000Z' } })
+    expect(said()).toEqual({ day: '2026-03-02', at: '2026-03-02T23:30:00.000Z', how: 'taken', test: false })
+    await all.says(STUDIO, { n: 1, sends: true, last: one })
+    expect(said()).toEqual({ day: '2026-03-02', how: 'taken', test: false })
   })
 
   it('goes on being that it is ready while what it may do is the same, whatever number its box has', async () => {

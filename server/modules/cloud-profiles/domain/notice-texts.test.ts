@@ -28,7 +28,7 @@ describe('the words of a notice', () => {
   it('call things as the app does', () => {
     for (const lang of NOTICE_LANGS) {
       const said = (kind: NoticeKind, names = false): string => Object.values(noticeWords(kind, { ...about, lang, names, project: '', title: '' })).join(' ')
-      for (const kind of ['stopped', 'ended', 'ready'] as const) expect(said(kind), lang).toMatch(/\bSpec\b/)
+      for (const kind of ['stopped', 'ended', 'ended_limit', 'ready'] as const) expect(said(kind), lang).toMatch(/\bSpec\b/)
       for (const kind of NOTICE_KINDS.filter(kind => kind !== 'test')) expect(said(kind), lang).toContain('Companion')
     }
   })
@@ -76,9 +76,10 @@ describe('a name in a notice', () => {
     }
   })
   it('has the marks that a language puts over a letter, and no tower of them over the lines around', () => {
-    const written = ['Tiếng Việt'.normalize('NFD'), 'ที่นี่', 'हिन्दी में', 'မြန်မာ', 'שָׁלוֹם']
+    // The one before the last has five over one letter.
+    const written = ['Tiếng Việt'.normalize('NFD'), 'ที่นี่', 'हिन्दी में', 'မြန်မာ', 'လျှော့', 'שָׁלוֹם']
     for (const name of written) expect(body(name)).toBe(name)
-    expect(body(`a${'\u0301'.repeat(59)}b`)).toBe(`a${'\u0301'.repeat(4)}b`)
+    expect(body(`a${'\u0301'.repeat(59)}b`)).toBe(`a${'\u0301'.repeat(6)}b`)
   })
   it('is cut at a whole character, never in the middle of one', () => {
     expect(body('a'.repeat(60))).toBe('a'.repeat(60))

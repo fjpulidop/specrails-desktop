@@ -30,13 +30,18 @@ Geh in der App zu **Einstellungen ▸ Cloud ▸ Benachrichtigungen** und wähle 
 | **Ein Agent wartet auf dich** | Du sollst etwas auswählen, er möchte ein Kriterium ändern, seine Arbeit wartet auf deine Freigabe, oder er braucht etwas, das nur du tun kannst |
 | **Dein Agent hat dir geantwortet** | Der Agent, dem du von diesem Telefon aus geschrieben hast, ist mit seiner Antwort fertig |
 | **Eine Spec wurde gestoppt** | Eine Regel oder ein Fehler hat sie gestoppt. Nicht, wenn du sie selbst stoppst |
-| **Eine Spec ist bereit**, **Eine Kette ist bereit** | Sie wurde allein gebaut, sie ist geliefert, und ihre Prüfungen bestehen. Eine Kette meldet sich nur einmal, am Ende |
-| **Eine Spec endete, ohne ihre Prüfungen zu bestehen** | Sie ist geliefert, aber bevor ihre Prüfungen bestanden, war ihr Limit aufgebraucht, oder Specrails ist immer wieder gescheitert |
+| **Eine Spec ist bereit**, **Eine Kette ist bereit** | Sie wurde allein gebaut, sie ist geliefert, und ihre Prüfungen bestehen, oder sie hat keine. Eine Kette meldet sich nur einmal, am Ende |
+| **Eine Spec endete, ohne ihre Prüfungen zu bestehen** | Sie ist geliefert, aber ihre Prüfungen schlugen fehl, als ihr Limit aufgebraucht war oder Specrails immer wieder scheiterte |
+| **Eine Spec hat nach der Lieferung ihr Limit aufgebraucht** | Sie ist geliefert, aber ihr Limit war aufgebraucht, oder Specrails ist immer wieder gescheitert, bevor feststand, ob ihre Prüfungen bestehen |
 | **Ein Computer wurde entfernt** | Du hast einen deiner Computer entfernt. Öffne die App: Bis dahin könnte er noch Benachrichtigungen an dieses Telefon senden |
 
-Sind es mehr als drei auf einmal, kommen sie als eine. Eine Benachrichtigung sagt dir nur Bescheid: Tippe darauf, um die App zu öffnen, und entscheide dort.
+Tippe auf eine Benachrichtigung, um zu der Mission, der Spec oder der Kette zu kommen, um die es geht, und entscheide dort. Sind es mehr als drei auf einmal, kommen sie als eine, die **Braucht dich** öffnet.
 
-Auf demselben Bildschirm:
+Was nichts von dir verlangt, steht auch dort. Unter **Neuigkeiten** zeigt dieser Bildschirm einen Tag lang die Specs und Ketten, die deine Agenten allein zu Ende gebracht haben, und ihre Antworten auf das, was du von diesem Telefon aus geschrieben hast, auch bei ausgeschalteten Benachrichtigungen. Wenn nichts auf dich wartet, heißt er im Menü **Posteingang**.
+
+War die App im Hintergrund offen, holt ein iPhone sie vielleicht nur nach vorn, so wie du sie verlassen hast. Dann sagt dir die App selbst, was du noch nicht gesehen hast. Sobald sie das getan hat, verschwinden die Benachrichtigungen vom Bildschirm des Telefons.
+
+Auf dem Bildschirm, auf dem du sie einschaltest:
 
 - **Was darin steht.** Am Anfang kommen sie **Ohne Namen**: Sie sagen nicht, um welches Projekt oder welche Spec es geht, weil das Telefon sie auch bei gesperrtem Bildschirm zeigt. **Mit Namen** sagen sie es.
 - **Wer sie sendet.** Schalte die Computer aus, von denen du nichts hören willst.
@@ -44,7 +49,7 @@ Auf demselben Bildschirm:
 
 ## Wenn keine Benachrichtigung kommt {#no-notices}
 
-- **Deine Computer senden sie.** Einer, der aus ist, schläft oder auf dem Specrails geschlossen ist, sendet nichts.
+- **Deine Computer senden sie.** Einer, der aus ist, schläft, Specrails Cloud nicht erreicht oder auf dem Specrails geschlossen ist, sendet nichts.
 - **Du hast die Buchstaben mit jenem Computer nicht verglichen.** Wenn du das Telefon hereinlässt, vergleichst du sie mit einem. Damit ein anderer Benachrichtigungen sendet oder Aufträge annimmt, wähle **Buchstaben vergleichen…** dort in **Einstellungen ▸ Profile**.
 - **Sie sind dort ausgeschaltet.** Auf jenem Computer muss **Benachrichtigungen an dieses Telefon senden** eingeschaltet sein, in **Einstellungen ▸ Profile**.
 - **Manche Projekte senden keine**: die unter **Lokal** und die, die du in **Einstellungen ▸ Benachrichtigungen** auf jenem Computer ausgeschaltet hast.

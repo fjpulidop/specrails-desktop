@@ -52,7 +52,7 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
 | What was asked, and whom this computer accepts | [runtime/order-ledger.ts](runtime/order-ledger.ts) (`cloud_orders`, `cloud_order_senders`) |
 | When the mailbox is looked at, and all of the above together | [runtime/orders.ts](runtime/orders.ts); what the app does for it, [cloud-profiles-orders.ts](../../cloud-profiles-orders.ts) |
 | What a phone leaves for a computer to send it notices, where they may be sent and what they may open | [domain/notice-box.ts](domain/notice-box.ts) (pure, it runs in a browser too) |
-| What of a document is worth telling a phone, once, and for how long | [domain/notice-rule.ts](domain/notice-rule.ts) (pure) |
+| What of a document is worth telling a phone, once, and for how long | [domain/notice-rule.ts](domain/notice-rule.ts) (pure, it runs in a browser too: Companion finds what is new with it, in [news.ts](../../../client/src/companion-cloud/news.ts)) |
 | What a computer has already told, and what waits to be told | [runtime/notice-ledger.ts](runtime/notice-ledger.ts) (`cloud_notice_looks`, `cloud_notice_facts`, `cloud_notice_phones`, `cloud_notice_queue`) |
 | When it is told and to whom, and what is done with each answer | [runtime/notices.ts](runtime/notices.ts); one notice on its way, sealed, [adapters/push.ts](adapters/push.ts) |
 | What a notice says, in its 8 languages | [domain/notice-texts.ts](domain/notice-texts.ts) (pure, it runs in a browser too) |
@@ -439,16 +439,20 @@ the cloud never sees it: it only carries what each phone leaves.
   middle, one may be repeated, with the same `tag`, and none is lost. An agent has answered when its turn gets to its end: what it had said when it was stopped,
   or when it failed, is not its answer, and what Specrails writes in the place of the person (`isAppAuthored`) is not a message of theirs. A chain is told when some Spec of it was
   built alone. What is in the trash tells nothing.
+- **How a delivered Spec ended** is in the last line of the log of its rail. With its checks passing, or none, it is ready, also when its limit ran out. That it ended without passing them is
+  only said when they were failing (`checks`). With anything else, or with nothing written, which is what an earlier Specrails leaves, it only reached its limit after delivering (`ended_limit`).
 - **What a round costs.** Which documents changed is known by their revision and by when they last changed: only the content of those is read. With nothing new, none is.
-- **When.** What can be answered at the computer waits a minute, and is read again right before it leaves: answered, it is not told. While its agent works it waits. What
-  happened is read again too: a stop that somebody resumed, a Spec that was closed or an answer that the person has already written after is not told late. More than
-  three at once are one, which opens Needs you, or the first of them when none is there (`isListed`: what ended, is ready or was answered is seen only in its own place). What happened
-  is of no use after six hours, and what waits after a day.
+- **When.** What can be answered at the computer waits a minute. Everything is looked at again right before it leaves, as the last round left it and as this computer would write it at that
+  moment (`asItIs`): the round may be a minute old, or older while the cloud does not answer. What was answered, here or elsewhere, is not told, and while its agent works it waits. A choice
+  is answered by whatever the person writes after it, and a delivery that is going out asks for nothing. What happened is looked at again too: a stop that somebody resumed, a Spec that was
+  closed or an answer that the person has already written after is not told late. What happened is of no use after six hours, and what waits after a day.
+- **More than three at once are one**, which opens Needs you. There the phone has all of it, what waits and what happened in the last day, whether it was told of it or not.
 - **A project that the person wants to hear nothing of** on this computer tells no phone either.
 - **Each phone has a switch here** (`notices.send`), on until the person turns it off. How the last one went is shown here (`ComputerView.notices`), and written in the document
-  that this computer keeps of itself, for the phone. The switch and a test (`PUT /computers/:id/notices`, `POST /computers/:id/notices/test`) are of the person at this computer:
-  its window or their MCP client, never an agent, an order or a phone, which has its own switch in Companion. A phone rings with every test, so there is one every ten seconds at most (`slow_down`).
-- **What the server can tell** without being told: that document changes with the day of the last one, and with how it went, so it can guess when the first of a day was sent.
+  that this computer keeps of itself, for the phone, with the moment of the first of that day that went so (`at`) besides the day, which is of UTC. The switch and a test
+  (`PUT /computers/:id/notices`, `POST /computers/:id/notices/test`) are of the person at this computer: its window or their MCP client, never an agent, an order or a phone, which has its
+  own switch in Companion. A phone rings with every test, so there is one every ten seconds at most (`slow_down`).
+- **What the server can tell** without being told: that document changes with the first one of a day, and when one goes another way than the last, so it can guess when that was. It does not change with each one.
 - **It is only a notice.** It orders nothing and marks nothing as seen, nothing waits for it, and whatever goes wrong is logged and stays there.
 
 ## What never travels

@@ -46,6 +46,17 @@ describe('what stays in the browser', () => {
     expect(await keep.notices()).toEqual({})
   })
 
+  it('has what was seen by who is in, and of nobody else, and writes nothing when it is the same', async () => {
+    const { db, keep } = await keepOf(), nothing = { device: ME, profiles: [], seen: {} }
+    expect(await keep.changeNews(ME, kept => kept)).toEqual(nothing)
+    expect(db.rows('own')).toHaveLength(1)
+    // Two tabs at once: none takes away what the other one says.
+    await Promise.all(['a', 'b'].map(key => keep.changeNews(ME, kept => ({ ...kept, seen: { ...kept.seen, [key]: 0 } }))))
+    expect(await keep.changeNews(ME, kept => kept)).toEqual({ ...nothing, seen: { a: 0, b: 0 } })
+    await keep.enter(identity('phone-2'))
+    expect([await keep.changeNews(ME, kept => ({ ...kept, seen: { c: 0 } })), await keep.changeNews('phone-2', kept => kept), db.rows('own').length]).toEqual([undefined, { ...nothing, device: 'phone-2' }, 1])
+  })
+
   it('has nothing of an earlier key once another one opens it', async () => {
     const { keep, ids } = await keepOf()
     expect(await keep.save(ME, PROFILE, null, { mark: 'm2', cursor: cursor(1, 'k3') }, [record('a', 3)])).toBe(true)

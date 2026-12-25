@@ -90,11 +90,11 @@
     "removeConfirmTitle": "¿Eliminar el webhook?",
     "removeConfirmBody": "{{url}} dejará de recibir eventos de Desktop.",
     "urlLabel": "URL del webhook",
-    "eventSpecStarted": "Spec iniciado",
+    "eventSpecStarted": "Spec iniciada",
     "eventSpecDelivered": "Spec entregada",
     "eventSpecStopped": "Spec parada",
-    "eventSpecClosed": "Spec cerrado",
-    "eventSpecDiscarded": "Spec descartado"
+    "eventSpecClosed": "Spec cerrada",
+    "eventSpecDiscarded": "Spec descartada"
   },
   "terminal": {
     "title": "Panel de terminal",
@@ -554,7 +554,7 @@
       },
       "failed": {
         "label": "Fallos",
-        "hint": "Una Spec construida sola se detuvo"
+        "hint": "Una Spec construida sola se ha parado"
       },
       "budget": {
         "label": "Límites de gasto",

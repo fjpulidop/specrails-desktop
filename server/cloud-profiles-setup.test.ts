@@ -32,8 +32,13 @@ import { AT, record } from './modules/cloud-profiles/__fixtures__/disk'
 import { missionsOf } from './modules/cloud-profiles/__fixtures__/missions'
 import { ALL_FEATURES, startFakeCloud, type FakeCloud } from './modules/cloud-profiles/__fixtures__/fake-cloud'
 import type { BuildEnv } from './modules/harness/runtime/build-service'
+import type { ConversationFacts } from './modules/harness/runtime/rail-supervisor'
+import { storeVerification, writeSpecWorkspace } from './modules/harness/runtime/spec-workspace'
+import { LIMIT_CONTINUE_PROMPT } from './modules/missions/runtime/person-messages'
 import { LOCAL_OWNERSHIP } from './modules/specs/domain/spec-ownership'
 import { PERSON } from './modules/specs/domain/spec-history'
+import { readProgress } from './modules/specs/domain/spec-progress'
+import { applyReview, registerProof, startBuilding } from './modules/specs/domain/spec-record'
 import { readSpecRecord, writeSpecRecord } from './modules/specs/runtime/spec-record-store'
 import { mutateStore } from './modules/specs/runtime/ticket-store'
 import { TicketWatcher } from './modules/specs/runtime/ticket-watcher'
@@ -49,13 +54,15 @@ import { resolveProjectTicketsPath } from './workspace-resolution'
 let moved: Array<[string, string, string | null]>
 const homeOf = ({ desktopDb }: ProjectRegistry, id: string): string | null => getAgentConversation(desktopDb, id)?.elsewhere?.name ?? null
 const working = new Map<string, string>()
+/** What is known here of whoever builds, and the Specs that go out at this moment. */
+let builds: { facts?: ConversationFacts; delivering: number[] }
 let home: string, server: FakeCloud, said: WsMessage[], asked: ReturnType<typeof vi.fn<typeof fetch>>, open: Array<() => Promise<void>>
 const identityFile = (): string => path.join(home, '.specrails', 'cloud-identity.json')
 const rowsIn = (db: DbInstance): number => (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'cloud_%'").all() as Array<{ name: string }>).reduce((sum, { name }) => sum + (db.prepare(`SELECT COUNT(*) AS count FROM ${name}`).get() as { count: number }).count, 0)
 
 function envOf(registry: ProjectRegistry, projectId: string): BuildEnv | null {
   const project = registry.getContext(projectId)?.project
-  return project ? { projectHome: projectHomeDir(project.slug), ticketStorePath: resolveProjectTicketsPath(project), ownership: ownershipOf(projectId) } as unknown as BuildEnv : null
+  return project ? { projectHome: projectHomeDir(project.slug), ticketStorePath: resolveProjectTicketsPath(project), ownership: ownershipOf(projectId), commands: { isAccepted: () => true } } as unknown as BuildEnv : null
 }
 /** One start of Specrails on this computer. `begin`: what `index.ts` does once every project is loaded. */
 function app({ on = true, warm = true } = {}) {
@@ -64,7 +71,7 @@ function app({ on = true, warm = true } = {}) {
   if (warm) registry.loadAll()
   let service: CloudProfiles | null = null
   if (on) {
-    const cloud = service = setUpCloudProfiles({ registry, port: 4200, broadcast, watched: () => true, envOf: id => envOf(registry, id), handover: { projects: () => [], interrupt: () => {}, changed: () => {} } as unknown as Parameters<typeof setUpCloudProfiles>[0]['handover'], missions: { lost: id => { moved.push(['lost', id, homeOf(registry, id)]) }, taken: id => { moved.push(['taken', id, homeOf(registry, id)]) }, late: (id, messages) => { moved.push(['late', id, messages.join()]) } }, rails: { conversation: () => undefined, delivering: () => false }, announce: () => {}, working: id => working.get(id) ?? null })
+    const cloud = service = setUpCloudProfiles({ registry, port: 4200, broadcast, watched: () => true, envOf: id => envOf(registry, id), handover: { projects: () => [], interrupt: () => {}, changed: () => {} } as unknown as Parameters<typeof setUpCloudProfiles>[0]['handover'], missions: { lost: id => { moved.push(['lost', id, homeOf(registry, id)]) }, taken: id => { moved.push(['taken', id, homeOf(registry, id)]) }, late: (id, messages) => { moved.push(['late', id, messages.join()]) } }, rails: { conversation: () => builds.facts, delivering: (_project, id) => builds.delivering.includes(id) }, announce: () => {}, working: id => working.get(id) ?? null })
     bindProjectOwnership(cloud.ownership)
     registry.onProjectRemoved(({ id }) => cloud.projectGone(id))
   }
@@ -139,7 +146,7 @@ async function shared(here: App): Promise<{ pc: TestComputer; profile: string; c
 
 beforeEach(() => {
   home = fs.mkdtempSync(path.join(os.tmpdir(), 'cloud-setup-')); said = []; open = []; moved = []
-  server = startFakeCloud(); working.clear()
+  server = startFakeCloud(); working.clear(); builds = { delivering: [] }
   asked = vi.fn<typeof fetch>((input, init) => server.fetch(input, init))
   vi.stubGlobal('fetch', asked); vi.stubEnv('SPECRAILS_REGISTRY_HOME', home); vi.stubEnv('SPECRAILS_CLOUD_URL', server.url)
   vi.spyOn(os, 'homedir').mockReturnValue(home); vi.spyOn(TicketWatcher.prototype, 'start').mockImplementation(() => {})
@@ -449,6 +456,31 @@ describe('switched on', () => {
     // It says which Specrails it is, and to whom it listens.
     expect(pc.cloud.view().computers.find(({ id }) => id === mine)!.there).toEqual({ app: expect.stringMatching(/^\d+\./), accepts: true, projects: [expect.any(String)] })
     expect(pc.cloud.versionOf(mine)).toMatch(/^\d+\./)
+  })
+  it('asks another computer nothing that the person has already said here: a choice that they wrote after, though its agent ended without a word, and a delivery on its way', async () => {
+    server = startFakeCloud({ features: ['orders'] })
+    const here = app(), { pc, pcProject } = await shared(here), db = here.registry.desktopDb, projectHome = projectHomeDir('shop'), { id } = createAgentConversation(db, { pinnedProjectId: 'shop', title: 'Checkout' })
+    const say = (role: 'user' | 'assistant', content: string, more: object = {}): void => { addAgentMessage(db, { conversationId: id, role, content, ...more }) }, choice = '```options\n["One","Two"]\n```'
+    const cards = async (): Promise<string[]> => { await here.cloud.sync(); await pc.cloud.sync(); return pc.cloud.orders.asksOf(id).asks.map(({ card }) => card.split(':')[1]!) }
+    say('assistant', `Which one?\n${choice}`)
+    expect(await cards()).toEqual(['options'])
+    // What Specrails writes by itself is no answer.
+    say('user', LIMIT_CONTINUE_PROMPT); say('user', 'It woke up', { turnOrigin: 'system' })
+    expect(await cards()).toEqual(['options'])
+    say('user', 'Two')
+    expect(await cards()).toEqual([])
+    // The folders of a project are approved whenever the person wants, whatever was said since.
+    say('assistant', '```workspace-plan\n{"project":{"mode":"create","name":"Checkout"},"repositories":[{"url":"acme/checkout-web"}]}\n```'); say('user', 'Wait')
+    expect(await cards()).toEqual(['workspace-plan'])
+
+    await ownershipOf('shop').claim({ spec: 1 })
+    const built = applyReview(registerProof(startBuilding(record(1), 'live', AT, id), { criterionId: 'C1', kind: 'test', command: { repositoryId: 'main', command: 'npm', args: ['test'] } }, AT), { kind: 'full', candidateHash: 'hash-1', summary: 'Reviewed.', findings: [] }, AT).record
+    writeSpecRecord(projectHome, built); writeSpecWorkspace(projectHome, 1, { repositories: [{ id: 'main', name: 'shop', path: path.join(home, 'wt'), baseSha: 'a'.repeat(40), branch: 'spec/1' }], createdAt: AT })
+    builds.facts = { turnLive: false, held: 'no', workedMs: 60_000, spentUsd: 1, turnsEnded: 1 }; storeVerification(projectHome, 1, { standing: { candidateHash: 'hash-1', deliverable: true, status: 'passed' } as never })
+    const waits = async (): Promise<unknown> => { await here.cloud.sync(); await pc.cloud.sync(); const [{ asks, delivering: goes }] = Object.values(readProgress(pc.projects.get(pcProject)!.spec(1).progress)); return [asks?.delivery?.waits, goes] }
+    expect(await waits()).toEqual(['word', undefined])
+    builds.delivering = [1]
+    expect(await waits()).toEqual([undefined, true])
   })
   it('names as a computer that would stop with new keys only the one that says nothing of its version', async () => {
     server = startFakeCloud({ features: [...ALL_FEATURES] })
