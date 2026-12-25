@@ -1129,7 +1129,8 @@
   "automaticTurn": {
     "generic": "自动轮次",
     "network": "自动轮次 · 断线后继续",
-    "rail": "自动轮次 · Rail 的监督者"
+    "rail": "自动轮次 · Rail 的监督者",
+    "intent": "自动轮次 · Intent 有更新"
   },
   "terminalTabs": {
     "mission": "任务",

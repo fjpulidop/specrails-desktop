@@ -44,15 +44,15 @@ describe('the chains of a project, as every surface holds them', () => {
   it('reads once more, not once each, when many Specs change while a read is running', async () => {
     await specChainsStore.ensure('p1')
     release = () => undefined
-    const running = specChainsStore.reload('p1')
-    for (let again = 0; again < 5; again++) void specChainsStore.reload('p1')
+    void specChainsStore.reload('p1')
+    const asked = Array.from({ length: 5 }, () => specChainsStore.reload('p1'))
     held = [chainOf({ name: 'After the burst' })]
     const first = release as () => void
     release = null
     first()
-    await running
-    await vi.waitFor(() => expect(specChainsStore.read('p1')[0]!.name).toBe('After the burst'))
-    expect(reads).toBe(3)
+    // Whoever asked waits for the read that has what changed.
+    await Promise.all(asked)
+    expect([specChainsStore.read('p1')[0]!.name, reads]).toEqual(['After the burst', 3])
   })
 
   it('does not keep an older read over a change that arrived while it was under way', async () => {

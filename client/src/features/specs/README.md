@@ -16,6 +16,7 @@ load every UI component. Changes to this surface require updating the boundary m
 - [components/SpecStateBadge.tsx](components/SpecStateBadge.tsx)
 - [components/SpecsBoard.tsx](components/SpecsBoard.tsx)
 - [components/TicketDetailModal.tsx](components/TicketDetailModal.tsx)
+- [components/intent-card/KeptAgreements.tsx](components/intent-card/KeptAgreements.tsx)
 - [components/spec-chain/ChainCard.tsx](components/spec-chain/ChainCard.tsx)
 - [components/spec-chain/ChainChip.tsx](components/spec-chain/ChainChip.tsx)
 - [components/spec-panel/ProjectSpecRulesSection.tsx](components/spec-panel/ProjectSpecRulesSection.tsx)
@@ -56,20 +57,27 @@ React, network or native-shell dependencies. Bind effects in hooks and adapters.
 
 ## The Spec panel
 
-A mission defines an Intent; saving it makes it a Spec; one agent builds it, live in the
+A mission defines an Intent; the person's yes makes it a Spec; one agent builds it, live in the
 conversation or alone on a rail. [`SpecPanel`](components/spec-panel/SpecPanel.tsx) is the one view
 of a Spec, for the person and for the agent alike, wherever it opens: above the composer through
 [`SpecMissionRuns`](components/SpecMissionRuns.tsx) (one run-strip entry per Spec), in the board's
 [`TicketDetailModal`](components/TicketDetailModal.tsx), and under a conversation's plan
 ([`PlanPanel`](components/spec-chain/PlanPanel.tsx)).
 
-- **Auto Check** ([`AutoCheckReport`](components/spec-panel/AutoCheckReport.tsx)): the server settles every reading and saves;
-  the panel shows the pass it is on and, at the end, what it changed.
-  In a plan, a saved Intent stays in view and the next one is offered beside it; the panel never jumps to it.
-  A plan with several Intents has one for all of them ([`ChainCard`](components/spec-chain/ChainCard.tsx)): the card says which Spec and pass it is on, then what each one got.
-- **Intent** ([`IntentEditor`](components/spec-panel/IntentEditor.tsx)): the person corrects the text,
-  accepts each criterion the agent worded and settles marks; saving makes it a Spec. After that,
-  criteria change only by amendment, which the person accepts or refuses.
+- **Intent** ([`IntentCard`](components/intent-card/IntentCard.tsx)): one thing to read and one to press. How it stands
+  (`summary.intent`) is worked out by the server and never here. What the card says is pure ([`lib/intent-card.ts`](lib/intent-card.ts)):
+  the criteria are listed as the yes leaves them, with what the recommended answers would write; a question that does not wait
+  for the person goes with what the agent decided. What another hand added or reworded since they last looked says so, with
+  what it said before ([`use-fresh-parts.ts`](components/intent-card/use-fresh-parts.ts)). After the yes, criteria change only by amendment.
+- **The yes** ([`useAgreement`](hooks/useAgreement.ts), [`lib/agreement-store.ts`](lib/agreement-store.ts)): it can be given before
+  what they typed is written or Auto Check has read it. The window keeps it, one for each Intent or plan, and sends it when it
+  can ([`KeptAgreements`](components/intent-card/KeptAgreements.tsx), mounted once in `App`), wherever they are by then. It is not
+  sent, and they are told, when a question needs them, when the card says something else than what they had in front, or when
+  something is marked that they had not seen. One given on the phone or in words is kept by the server (`kept`), and so is the
+  window's own when its mission goes to another window; any surface shows it and takes it back. What has to be decided first
+  opens the launch dialog with it.
+- **Auto Check** ([`AutoCheckReport`](components/spec-panel/AutoCheckReport.tsx)): what it settled in the person's place stays with
+  the Spec. A plan has one for all of its Intents ([`PlanAutoCheck`](components/spec-chain/PlanAutoCheck.tsx)).
 - **Saved / building / stopped / delivered** ([`SpecSections`](components/spec-panel/SpecSections.tsx)):
   criteria and how each stands, what is left before a delivery, verification, review, decisions,
   amendments, rules and limit use. Whatever waits for the person is one row each at the top
@@ -122,9 +130,11 @@ of a Spec, for the person and for the agent alike, wherever it opens: above the 
 
 ## Chains
 
-A chain is several saved Specs built alone one after another
-([`spec-chain/`](components/spec-chain/ChainCard.tsx)): [`ChainCard`](components/spec-chain/ChainCard.tsx)
-launches, holds, renames, dissolves and reorders what has not started;
+A chain is several Specs built alone one after another
+([`spec-chain/`](components/spec-chain/ChainCard.tsx)). While any of them is still an Intent it is a plan, and
+[`PlanCard`](components/spec-chain/PlanCard.tsx) shows its steps, what is theirs to decide and what was decided in all of them,
+and one yes for the whole. Afterwards [`ChainCard`](components/spec-chain/ChainCard.tsx)
+launches, holds, renames, dissolves and reorders what has not started, and takes the yes back while nothing is built;
 [`AddToChainDialog`](components/spec-chain/AddToChainDialog.tsx) adds a Spec to one or starts one;
 [`ChainLaunchDialog`](components/spec-chain/ChainLaunchDialog.tsx) sets the rules once for every Spec that
 has not started. A conversation's plan is its newest unfinished chain.

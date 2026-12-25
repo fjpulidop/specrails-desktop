@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   carefulOf, chosenOption, criterionStanding, definingDecisions, deliveryLinks, intentGaps, limitUsed, personTasks, railRunState, reviewsExhausted, specRunState, summaryNeedsPerson, verificationIsCurrent,
-  untouchedQuestions, type ReviewRound, type SpecQuestion, type SpecRecord, type SpecStanding,
+  sinceAgreed, untouchedQuestions, type ReviewRound, type SpecAmendment, type SpecQuestion, type SpecRecord, type SpecStanding,
 } from '../spec-record'
 
 export function record(over: Partial<SpecRecord> = {}): SpecRecord {
@@ -11,13 +11,16 @@ export function record(over: Partial<SpecRecord> = {}): SpecRecord {
 }
 const round = (kind: ReviewRound['kind'], approved = false): ReviewRound => ({ round: 1, kind, at: '', candidateHash: 'h', approved, summary: '' })
 
-describe('what an Intent lacks before it can be saved', () => {
+describe('what an Intent does not say yet', () => {
   it('names each thing in the order the person meets it', () => {
-    const intent = record({ state: 'intent', title: ' ', outcome: '', criteria: [{ id: 'C1', text: 'x', kind: 'checkable', accepted: false, proposedBy: 'agent' }, { id: 'C2', text: 'y', kind: 'checkable', accepted: true, proposedBy: 'person' }, { id: 'C3', text: 'gone', kind: 'checkable', accepted: false, proposedBy: 'agent', retiredBy: 'A1' }],
-      openQuestions: [{ question: 'a?' }, { question: 'b?', answer: 'yes' }, { question: 'c?', delegated: true }], marks: [{ id: 'M1', about: 'coverage', text: 'm', state: 'open', at: '' }, { id: 'M2', about: 'question', text: 'n', state: 'dismissed', at: '' }] })
-    expect(intentGaps(intent)).toEqual([{ kind: 'title' }, { kind: 'outcome' }, { kind: 'acceptance', ids: ['C1'] }, { kind: 'questions', count: 1 }, { kind: 'marks', count: 1 }])
-    expect(intentGaps(record({ state: 'intent', criteria: [] }))).toEqual([{ kind: 'criteria' }])
-    expect(intentGaps(record({ state: 'intent' }))).toEqual([])
+    const retired = { id: 'C3', text: 'gone', kind: 'checkable' as const, accepted: false, proposedBy: 'agent' as const, retiredBy: 'A1' }
+    expect(intentGaps(record({ state: 'intent', title: ' ', problem: '', outcome: '', criteria: [retired] }))).toEqual(['title', 'problem', 'outcome', 'criteria'])
+    // Criteria nobody has said yes to, questions and marks are not missing: the card has a place for each.
+    expect(intentGaps(record({ state: 'intent', criteria: [{ id: 'C1', text: 'x', kind: 'checkable', accepted: false, proposedBy: 'agent' }], openQuestions: [{ question: 'a?' }], marks: [{ id: 'M1', about: 'coverage', text: 'm', state: 'open', at: '' }] }))).toEqual([])
+  })
+  it('asks where it is built only when there is more than one repository to choose from', () => {
+    const intent = record({ state: 'intent' })
+    expect([intentGaps(intent, 1), intentGaps(intent, 2), intentGaps({ ...intent, repositoryIds: ['app'] }, 2)]).toEqual([[], ['repositories'], []])
   })
 })
 
@@ -42,6 +45,20 @@ describe('what the card of an Intent asks and decides', () => {
   it('tells what was decided while defining from what was decided while building', () => {
     const decision = { id: 'D1', text: 'Comma as separator.', reason: 'It is what the others use.', at: '', by: 'agent' as const }
     expect(definingDecisions(record({ decisions: [{ ...decision, defining: true }, { ...decision, id: 'D2' }] })).map((item) => item.id)).toEqual(['D1'])
+  })
+})
+
+describe('what the agent did to a criterion after the person agreed to the rest', () => {
+  const at = '2026-12-20T10:00:00.000Z', later = '2026-12-20T11:00:00.000Z'
+  const amendment = (over: Partial<SpecAmendment>): SpecAmendment => ({ id: 'A1', change: 'changed', criterionId: 'C1', reason: 'r', at, decidedAt: at, by: 'agent', state: 'applied', ...over })
+  it('is what it changed or added by itself, and not what the person asked for or said yes to', () => {
+    const of = (...amendments: SpecAmendment[]) => sinceAgreed({ amendments }, 'C1')
+    expect([of(), of(amendment({ criterionId: 'C2' }))]).toEqual([null, null])
+    expect([of(amendment({})), of(amendment({ change: 'added' }))]).toEqual(['changed', 'added'])
+    expect([of(amendment({ by: 'person' })), of(amendment({ decidedAt: later })), of(amendment({ state: 'pending', decidedAt: undefined }))]).toEqual([null, null, null])
+    // Added by the agent and reworded later: still nobody said yes to it, until the person has the last word.
+    expect(of(amendment({ change: 'added' }), amendment({ id: 'A2' }))).toBe('added')
+    expect(of(amendment({ change: 'added' }), amendment({ id: 'A2', by: 'person' }))).toBeNull()
   })
 })
 

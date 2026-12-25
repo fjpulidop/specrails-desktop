@@ -12,6 +12,7 @@ import { cn } from '../../../../lib/utils'
 import { useSpecHistory } from '../../hooks/useSpecHistory'
 import type { HistoryLine } from '../../lib/spec-history'
 import { specApi } from '../../lib/spec-record-api'
+import { Fold } from '../intent-card/card-parts'
 import { SpecVersionDialog } from './SpecVersionDialog'
 import { useSpecAction } from './spec-actions'
 import { byWords, changeWords } from './spec-history-words'
@@ -49,12 +50,8 @@ export function SpecHistory({ projectId, specId, readOnly, onChanged }: { projec
     )
   }
   return (
-    <section aria-labelledby={id} data-testid="spec-history" className="min-w-0">
-      <h3 className="text-label">
-        <button id={id} type="button" aria-expanded={open} aria-controls={`${id}-lines`} onClick={() => setOpen(!open)} data-testid="spec-history-toggle" className={cn(QUIET, 'inline-flex items-center gap-1')}>
-          <ChevronRight className={cn('h-3 w-3 transition-transform motion-reduce:transition-none', open && 'rotate-90')} aria-hidden />{t('history.heading')}
-        </button>
-      </h3>
+    <section aria-labelledby={id} data-testid="spec-history" className={cn('min-w-0', open && 'basis-full')}>
+      <h3 id={id} className="flex text-label"><Fold label={t('history.heading')} open={open} onToggle={() => setOpen(!open)} controls={`${id}-lines`} testId="spec-history-toggle" /></h3>
       <div id={`${id}-lines`} hidden={!open} className="mt-1.5 space-y-1.5">
         {!history && loading && <RailTrack running className="w-16" aria-label={t('loading')} />}
         {failed && <LoadError message={t('history.failed')} onRetry={refresh} className="w-full" />}

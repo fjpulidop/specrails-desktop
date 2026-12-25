@@ -261,7 +261,8 @@ export function useTickets() {
         setNewTicketIds((prev) => new Set([...prev, ticket.id]))
         // Stable id so the several live useTickets instances (dashboard, ticket
         // modal context, …) collapse to ONE toast instead of one each.
-        toast.success(t('toasts.newTicket', { title: ticket.title }), { id: `new-ticket-${ticket.id}` })
+        // An Intent is not one yet, and its card opens by itself in its conversation.
+        if (ticket.status !== 'draft') toast.success(t('toasts.newTicket', { title: ticket.title }), { id: `new-ticket-${ticket.id}` })
         setTimeout(() => {
           setNewTicketIds((prev) => {
             const next = new Set(prev)

@@ -94,6 +94,7 @@ import { AgentWorkspaceSidebar } from './features/missions/components/AgentWorks
 import { AgentModeSurface } from './features/missions/components/AgentModeSurface'
 import { AgentBrowserCaptureHost } from './features/missions/components/AgentBrowserCaptureHost'
 import { MissionExtensionsProvider } from './features/missions/context/MissionExtensionsContext'
+import { KeptAgreements } from './features/specs/components/intent-card/KeptAgreements'
 import { SPEC_MISSION_EXTENSIONS } from './features/specs/components/SpecMissionRuns'
 import { useSpecNotifications } from './features/specs/hooks/useSpecNotifications'
 import { AgentChatProvider, useAgentChat } from './features/missions/context/AgentChatContext'
@@ -973,6 +974,7 @@ function AppRoutes() {
                             <MissionWindowError />
                             {secondary ? <MissionWindowSurface /> : <InterfaceLevelProvider><DesktopApp /></InterfaceLevelProvider>}
                             {!secondary && <MissionOpenRequests />}
+                            <KeptAgreements />
                             <AgentBrowserCaptureHost />
                             <LiveAnnouncer />
                             <ThemedToaster />

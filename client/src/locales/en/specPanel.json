@@ -38,18 +38,14 @@
     "criteria": "Criteria",
     "constraints": "Constraints",
     "outOfScope": "Out of scope",
-    "questions": "Open questions"
+    "careful": "Careful with",
+    "found": "What was found in the project"
   },
   "strip": {
     "label": "Spec",
     "labelIntent": "Intent",
     "branchLabel": "Spec branch",
     "intentEmpty": "Defining the Intent",
-    "intent_one": "Intent with {{count}} criterion",
-    "intent_other": "Intent with {{count}} criteria",
-    "intentPending_one": "{{count}} thing left before saving",
-    "intentPending_other": "{{count}} things left before saving",
-    "intentReady": "Ready to save",
     "building": "Building it with you",
     "task": {
       "amendment": "The agent asks to amend a criterion",
@@ -61,71 +57,157 @@
     }
   },
   "intent": {
-    "heading": "Intent",
-    "criteriaHint": "Each one, something anyone can look at and answer yes or no.",
     "criterionLabel": "Criterion {{id}}",
     "kindLabel": "Who can tell that {{id}} is met",
-    "accept": "Accept",
-    "accepted": "Accepted",
-    "acceptAll_one": "Accept the {{count}} pending",
-    "acceptAll_other": "Accept the {{count}} pending",
-    "wordedByAgent": "Worded by the agent",
     "addCriterion": "Add a criterion",
     "removeCriterion": "Remove {{id}}",
-    "onePerLine": "One per line",
-    "questionsHint": "Answer each one, or leave it to the agent.",
-    "answerLabel": "Answer to: {{question}}",
-    "delegate": "You decide",
     "delegated": "Left to the agent: it will decide and record why.",
-    "readerHeading": "What a fresh reader marked",
-    "gapsHeading": "Before it can be saved",
-    "readyUnread": "Nothing is missing. Saving it first shows it to a fresh reader, who has not seen this conversation.",
-    "readyChanged": "Nothing is missing. Saving it first shows a fresh reader what changed since it was read.",
-    "readyRead": "Nothing is missing and a fresh reader has read it.",
-    "check": "Check with a fresh reader",
-    "checking": "Reading…",
-    "save": "Save as Spec",
-    "saving": "Saving…",
     "placeholder": {
       "title": "One line that names it",
       "problem": "Why this is worth doing",
       "outcome": "What will be true when it is done",
-      "criterion": "Something that can be observed when it is done",
-      "answer": "Your answer",
-      "constraints": "What has to be respected: technique, compatibility, style",
-      "outOfScope": "What is not to be touched"
-    },
-    "mark": {
-      "label": "Reader's mark",
-      "suggestion": "Suggested:",
-      "useSuggestion": "Use the suggestion",
-      "addAsCriterion": "Add as a criterion",
-      "dismiss": "It is fine as it is",
-      "answerPlaceholder": "Your answer…",
-      "delegate": "Leave it to the agent"
+      "criterion": "Something that can be observed when it is done"
     },
     "gap": {
       "title": "It has no title.",
       "problem": "It does not say what problem it solves.",
       "outcome": "It does not say what will be true when it is done.",
       "criteria": "It needs at least one criterion.",
-      "acceptance_one": "{{ids}} is worded by the agent and waits for you to accept it.",
-      "acceptance_other": "{{ids}} are worded by the agent and wait for you to accept them.",
-      "questions_one": "{{count}} open question is neither answered nor left to the agent.",
-      "questions_other": "{{count}} open questions are neither answered nor left to the agent.",
-      "marks_one": "{{count}} mark of the reader is neither settled nor dismissed.",
-      "marks_other": "{{count}} marks of the reader are neither settled nor dismissed.",
       "repositories": "It does not say which repositories its work changes."
     }
   },
+  "card": {
+    "state": {
+      "looking": "Looking at the project",
+      "reading": "Auto Check is reading it with fresh eyes",
+      "settling": "Auto Check: the agent is settling what came up",
+      "ready": "Ready. Auto Check has read it",
+      "asks_one": "One question waits for you",
+      "asks_other": "{{count}} questions wait for you",
+      "unread": "Auto Check has not read it yet. That is done first",
+      "changed": "It changed since Auto Check read it. What changed is read first",
+      "failed": "Auto Check could not read it",
+      "failedWhy": "Nothing you did caused it. {{reason}}",
+      "incomplete": "It is not complete yet",
+      "notLooked": "Nobody looked at the project to write this"
+    },
+    "retry": "Try again",
+    "small": {
+      "name": "Small change",
+      "full": "Take a closer look",
+      "back": "Treat it as a small change"
+    },
+    "questions": "Yours to decide",
+    "recommended": "Recommended",
+    "other": "Something else…",
+    "youDecide": "Let the agent decide",
+    "answerFirst": "Answer this first",
+    "answerTo": "Your answer to: {{question}}",
+    "yourAnswer": "Your answer",
+    "criteria": "When it is done",
+    "shown": "How it is shown: {{how}}",
+    "shownLabel": "How it is shown:",
+    "shownOf": "How {{id}} is shown",
+    "shownPlaceholder": "What you will do, and what you will see",
+    "before": "Before it said: {{text}}",
+    "renamed": "Before it was called: {{text}}",
+    "fromRecommended": "From the recommended answer",
+    "decisions": "What I will do if you say nothing",
+    "why": "Why",
+    "instead": "Instead: {{text}}",
+    "insteadOf": "What you want instead of: {{text}}",
+    "whatInstead": "What you want instead",
+    "asYouAsked": "As you asked",
+    "turned": "It was: {{text}}",
+    "back": "Leave it as it was",
+    "decidedLater": "I decide it as I build",
+    "seeing": "How you will see it: {{how}}",
+    "sketch": "A sketch",
+    "sketchLarge": "See it large",
+    "careful": "Careful: {{text}}",
+    "fresh": {
+      "new": "New",
+      "changed": "Changed"
+    },
+    "details": "Details",
+    "outOfScope": "What I leave out",
+    "constraints": "What has to be respected",
+    "found": "What I found",
+    "foundParts": {
+      "places": "Where the work is",
+      "today": "How it works today",
+      "reuse": "Already there to use",
+      "commands": "How it is checked",
+      "discarded": "Looked at and ruled out"
+    },
+    "check": {
+      "settled_one": "Auto Check: one thing settled",
+      "settled_other": "Auto Check: {{count}} things settled",
+      "nothing": "Auto Check: nothing to change",
+      "nothingHint": "It read it whole and would change nothing.",
+      "open_one": "Auto Check: one thing it would still change",
+      "open_other": "Auto Check: {{count}} things it would still change",
+      "after": "Reworded after the last reading",
+      "run": "Run Auto Check",
+      "about": "About: {{text}}",
+      "suggests": "It suggests: {{text}}",
+      "with": "Settled with: {{text}}",
+      "reworded": "Settled by changing the Intent",
+      "left": "You left it as it is",
+      "toBuilder": "The agent decides it as it builds, and says why"
+    },
+    "useIt": "Use it",
+    "fine": "It is fine as it is",
+    "sortItOut": "Let the agent sort it out",
+    "sent": "Sent to the agent",
+    "unplaced": {
+      "title": "You wrote this, and what it was about has gone",
+      "send": "Send it to the agent",
+      "drop": "Throw it away"
+    },
+    "agree": {
+      "live": "Build it now",
+      "alone": "Leave it to build alone",
+      "save": "Just save it",
+      "plan": "Build the plan",
+      "whenRead": "As soon as it is read",
+      "kept": "Press again if you think better of it",
+      "recommended_one": "With the recommended answer to one question",
+      "recommended_other": "With the recommended answer to {{count}} questions"
+    },
+    "off": {
+      "autoCheck": "Auto Check is on it: it saves it when it ends",
+      "asks_one": "It waits for your answer to one question",
+      "asks_other": "It waits for your answer to {{count}} questions",
+      "needsGit": "To build it, this project needs a Git repository. Add one in the project’s settings",
+      "building": "This mission is building #{{id}}: deliver it first, or let this one build alone"
+    },
+    "limits": "Limits…",
+    "marksLeft_one": "Auto Check would still change one thing. Press again to go on with it as it is",
+    "marksLeft_other": "Auto Check would still change {{count}} things. Press again to go on with it as it is",
+    "changedSince": "It has just changed. Read it again before you go on",
+    "takenOut": "Something was taken out of it. Read it again before you go on",
+    "notice": {
+      "changed": "An Intent changed while it was being read",
+      "needsYou": "An Intent needs you before it goes on"
+    },
+    "undo": "Undo",
+    "undoLate": "It is already being built. Stop the build, or ask for the change in the conversation.",
+    "youSaid": "You said: “{{words}}”",
+    "notStarted": "It is saved, but it could not start: {{reason}}",
+    "noPlace": "Every rail is busy ({{running}} of {{most}}). It will start when one is free",
+    "step": {
+      "name": "Step {{step}}",
+      "criteria_one": "{{count}} criterion",
+      "criteria_other": "{{count}} criteria",
+      "waits": "Its last criteria are written later: {{text}}"
+    }
+  },
   "autoCheck": {
-    "name": "Auto Check",
-    "explain": "Accepts the criteria, leaves the questions to the agent, takes the reader’s suggestions and reads again until it can be saved. Then it saves it.",
+    "explain": "It takes the recommended answers, settles what the reader marks and saves it. If something only you can answer is left, it stops and asks you.",
     "running": "Auto Check · pass {{pass}} of {{max}}",
     "stop": "Stop",
     "before": "Before",
-    "hint_one": "A fresh reader is reading it. {{count}} thing settled so far. Editing the Intent stops it.",
-    "hint_other": "A fresh reader is reading it. {{count}} things settled so far. Editing the Intent stops it.",
     "passes_one": "Auto Check · {{count}} pass",
     "passes_other": "Auto Check · {{count}} passes",
     "end": {
@@ -160,6 +242,10 @@
       "verified": "Verified on the current content",
       "judgement": "For you to judge",
       "retired": "Retired by {{amendment}}"
+    },
+    "since": {
+      "added": "The agent added it after you agreed",
+      "changed": "The agent reworded it after you agreed"
     }
   },
   "amend": {
@@ -241,6 +327,11 @@
     "by": {
       "agent": "the agent",
       "person": "you"
+    },
+    "answer": {
+      "person": "You answered",
+      "recommended": "The recommended answer",
+      "delegated": "Left to the agent"
     }
   },
   "rules": {
@@ -403,14 +494,14 @@
   },
   "build": {
     "prompt": "Saved. Build it with the agent, or let the agent build it alone.",
-    "live": "Build it live",
-    "alone": "Launch on a rail…"
+    "live": "Build it now",
+    "alone": "Leave it to build alone…"
   },
   "launch": {
     "moreRules": "More rules",
     "forProject": "Also use these rules for the next Specs of this project",
     "title": {
-      "launch": "Launch on a rail",
+      "launch": "Leave it to build alone, on a rail",
       "relaunch": "Relaunch with more margin",
       "rules": "The rules of this Spec"
     },
@@ -489,8 +580,6 @@
     "limitSpent": "A spending limit is used up",
     "specrailsFailed": "Specrails itself failed. Nothing you did caused it.",
     "unreachable": "The Spec could not be read",
-    "readerMarks_one": "Not saved: the fresh reader left {{count}} mark. Use its suggestion, mark it as fine, or change the Intent.",
-    "readerMarks_other": "Not saved: the fresh reader left {{count}} marks. Use their suggestions, mark them as fine, or change the Intent.",
     "openLimit": "Change the limit",
     "limitSpentDetail": "{{name}}: {{spent}} spent. Raise or clear it, or wait until {{when}}.",
     "limitSpentDetailNoReset": "{{name}}: {{spent}} spent. Raise or clear it, or wait for it to reset.",
@@ -537,10 +626,9 @@
     "stoppedAt": "#{{id}} stopped. The Specs behind it wait until it goes on.",
     "planHint_one": "{{count}} Intent is not saved yet.",
     "planHint_other": "{{count}} Intents are not saved yet.",
-    "nextIntent": "Next Intent: #{{id}} {{title}}",
     "autoCheck": {
       "start": "Auto Check all {{count}}",
-      "explain": "Goes through every Intent of the plan, one after another, and saves each one: criteria accepted, questions left to the agent, the reader's suggestions taken. It does not launch the plan.",
+      "explain": "Goes through every Intent of the plan, one after another: it takes the recommended answers, settles what the reader marks and saves each one. It stops where only you can answer, and it does not launch the plan.",
       "running": "Auto Check · Spec {{position}} of {{total}}",
       "pass": "pass {{pass}} of {{max}}",
       "needsYou": "Needs you",
@@ -599,8 +687,6 @@
     "strip": {
       "headline_one": "Plan of {{count}} Spec",
       "headline_other": "Plan of {{count}} Specs",
-      "unsaved_one": "{{count}} not saved yet",
-      "unsaved_other": "{{count}} not saved yet",
       "ready": "Ready to launch"
     },
     "startsItself": "The chain «{{name}}» starts it when its turn comes.",

@@ -1129,7 +1129,8 @@
   "automaticTurn": {
     "generic": "Automatic turn",
     "network": "Automatic turn · Resumes after the outage",
-    "rail": "Automatic turn · The rail's supervisor"
+    "rail": "Automatic turn · The rail's supervisor",
+    "intent": "Automatic turn · News on the Intent"
   },
   "terminalTabs": {
     "mission": "Mission",

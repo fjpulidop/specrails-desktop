@@ -5,8 +5,8 @@ import { specChainsStore } from '../lib/spec-chains-store'
 import { chainOfSpec, type SpecChain } from '../lib/spec-record'
 import { isSpecRecordUpdated } from './useSpecSummaries'
 
-interface SpecChainUpdatedMessage { type: 'spec_chain_updated'; projectId: string; chainId: string; chain: SpecChain | null }
-function isSpecChainUpdated(raw: unknown): raw is SpecChainUpdatedMessage {
+export interface SpecChainUpdatedMessage { type: 'spec_chain_updated'; projectId: string; chainId: string; chain: SpecChain | null }
+export function isSpecChainUpdated(raw: unknown): raw is SpecChainUpdatedMessage {
   const msg = raw as Partial<SpecChainUpdatedMessage> | null
   return !!msg && msg.type === 'spec_chain_updated' && typeof msg.projectId === 'string' && typeof msg.chainId === 'string' && msg.chain !== undefined
 }

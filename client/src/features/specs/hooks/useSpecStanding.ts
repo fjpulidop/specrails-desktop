@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import { useSharedWebSocket } from '../../../hooks/useSharedWebSocket'
 import { specApi } from '../lib/spec-record-api'
+import { movedSpecs } from '../lib/moved-specs'
 import { specStandingStore } from '../lib/spec-standing-store'
 import type { SpecStanding, SpecState, SpecSummary } from '../lib/spec-record'
 import { isSpecRecordUpdated } from './useSpecSummaries'
@@ -50,6 +51,11 @@ export function useSpecStanding(projectId: string | null, specId: number | null)
 }
 
 interface ConversationSpec { id: number; state: SpecState; summary: SpecSummary }
+
+/** The Spec that was defined in a conversation and is built in one of its own, while the window is open. */
+export function useMovedSpec(projectId: string | null, conversationId: string | null): number | null {
+  return useSyncExternalStore(movedSpecs.subscribe, () => movedSpecs.read(projectId, conversationId))
+}
 
 /** The Spec a conversation is defining, has saved or is building; null when it has none (or none yet). */
 export function useConversationSpec(projectId: string | null, conversationId: string | null): { spec: ConversationSpec | null; refresh: () => void } {

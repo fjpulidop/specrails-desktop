@@ -5,7 +5,7 @@ import type { TFunction } from 'i18next'
 import { formatElapsed } from '../../../../lib/format-duration'
 import { formatUsd } from '../../../../lib/format-usd'
 import { reasonWords } from '../../../cloud-profiles/lib/cloud-words'
-import type { DeliveryGap, IntentGap, PlanStep, RailLogLine, RailStanding, SpecRuleName, SpecRules, SpecStanding, SpecState, SpecStop } from '../../lib/spec-record'
+import type { DeliveryGap, PlanStep, RailLogLine, RailStanding, SpecRuleName, SpecRules, SpecStanding, SpecState, SpecStop } from '../../lib/spec-record'
 
 export type SpecT = TFunction<'specPanel'>
 
@@ -23,15 +23,6 @@ export function stopWords(t: SpecT, stop: SpecStop): { headline: string; detail:
 
 /** A supervisor line in the person's words; a spent limit adds its own text ("Today's spend of $20.00 has reached…"). */
 export const logLine = (t: SpecT, line: RailLogLine): string => line.code === 'waiting-limit' && line.detail ? `${t('log.waiting-limit')} ${line.detail}` : t(`log.${line.code}`)
-
-export function intentGapText(t: SpecT, gap: IntentGap): string {
-  switch (gap.kind) {
-    case 'acceptance': return t('intent.gap.acceptance', { count: gap.ids.length, ids: gap.ids.join(', ') })
-    case 'questions': return t('intent.gap.questions', { count: gap.count })
-    case 'marks': return t('intent.gap.marks', { count: gap.count })
-    default: return t(`intent.gap.${gap.kind}`)
-  }
-}
 
 export function deliveryGapText(t: SpecT, gap: DeliveryGap, standing: Pick<SpecStanding, 'record' | 'verification' | 'candidateHash'>): string {
   const refs = (gap.refs ?? []).join(', ')
