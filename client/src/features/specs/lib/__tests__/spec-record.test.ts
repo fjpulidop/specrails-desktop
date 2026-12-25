@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  criterionStanding, deliveryLinks, intentGaps, limitUsed, personTasks, railRunState, reviewsExhausted, specRunState, summaryNeedsPerson, verificationIsCurrent,
-  type ReviewRound, type SpecRecord, type SpecStanding,
+  chosenOption, criterionStanding, definingDecisions, deliveryLinks, intentGaps, limitUsed, personTasks, railRunState, reviewsExhausted, specRunState, summaryNeedsPerson, verificationIsCurrent,
+  untouchedQuestions, type ReviewRound, type SpecQuestion, type SpecRecord, type SpecStanding,
 } from '../spec-record'
 
 export function record(over: Partial<SpecRecord> = {}): SpecRecord {
@@ -18,6 +18,23 @@ describe('what an Intent lacks before it can be saved', () => {
     expect(intentGaps(intent)).toEqual([{ kind: 'title' }, { kind: 'outcome' }, { kind: 'acceptance', ids: ['C1'] }, { kind: 'questions', count: 1 }, { kind: 'marks', count: 1 }])
     expect(intentGaps(record({ state: 'intent', criteria: [] }))).toEqual([{ kind: 'criteria' }])
     expect(intentGaps(record({ state: 'intent' }))).toEqual([])
+  })
+})
+
+describe('what the card of an Intent asks and decides', () => {
+  const question: SpecQuestion = { question: 'Which separator?', options: [{ text: 'Comma' }, { text: 'Semicolon', recommended: true }] }
+  it('shows the recommended option as chosen until the person says otherwise', () => {
+    expect(chosenOption(question)).toBe(1)
+    expect(chosenOption({ ...question, answer: 'Comma', settledBy: 'person' })).toBe(0)
+    // What they wrote themselves, and what they left to the agent, is none of the options.
+    expect(chosenOption({ ...question, answer: 'Tabs', settledBy: 'person' })).toBeNull()
+    expect(chosenOption({ ...question, delegated: true })).toBeNull()
+    expect(chosenOption({ question: 'Who can export?' })).toBeNull()
+    expect(untouchedQuestions(record({ openQuestions: [question, { ...question, answer: 'Comma' }, { ...question, delegated: true }] }))).toEqual([question])
+  })
+  it('tells what was decided while defining from what was decided while building', () => {
+    const decision = { id: 'D1', text: 'Comma as separator.', reason: 'It is what the others use.', at: '', by: 'agent' as const }
+    expect(definingDecisions(record({ decisions: [{ ...decision, defining: true }, { ...decision, id: 'D2' }] })).map((item) => item.id)).toEqual(['D1'])
   })
 })
 
