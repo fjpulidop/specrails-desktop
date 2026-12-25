@@ -16,6 +16,7 @@ import { specJobs, startOrJoin } from './modules/harness/runtime/running-jobs'
 import { enqueueAgentInput } from './modules/missions/runtime/agent-input-store'
 import { LOCAL_OWNERSHIP } from './modules/specs/domain/spec-ownership'
 import { writeSpecRecord } from './modules/specs/runtime/spec-record-store'
+import { mutateStore, type Ticket } from './modules/specs/runtime/ticket-store'
 import type { ProjectContext, ProjectRegistry } from './project-registry'
 import { defaultGitRunner } from './worktree-manager'
 
@@ -89,6 +90,7 @@ describe('what it says of this computer', () => {
   it('counts the ones that are built alone here, out of the places the person set', () => {
     expect(host().places()).toEqual({ total: 2, taken: 0 })
     setDesktopSetting(db, 'harness_rail_capacity', '3')
+    mutateStore(null, env().ticketStorePath, store => { for (const id of [1, 2]) store.tickets[id] = { id, title: `Spec ${id}` } as Ticket })
     writeSpecRecord(env().projectHome, record(1, { state: 'building', mode: 'alone', conversationId: 'm-1' })); writeSpecRecord(env().projectHome, record(2, { state: 'building', mode: 'live', conversationId: 'm-2' }))
     writeSpecWorkspace(env().projectHome, 1, { createdAt: record(1).createdAt, repositories: [{ id: 'primary', name: 'shop', path: shop, branch: 'spec/1', baseSha: 'base' }] })
     expect(host().places()).toEqual({ total: 3, taken: 1 })
