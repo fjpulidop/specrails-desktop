@@ -10,8 +10,10 @@ import { getAgentConversation } from './modules/agents/runtime/agent-store'
 import { getAgentChatManager } from './modules/missions/runtime/agent-chat-registry'
 import { answersFrom, outsiderSaid, personSaid, wholeMessage } from './modules/missions/runtime/person-messages'
 import { refuse, type Said, type SpecRecord } from './modules/specs/domain/spec-record'
-import { arrivalOf } from './modules/specs/runtime/spec-record-store'
+import { chainOfSpec } from './modules/specs/domain/spec-chain'
+import { arrivalOf, listSpecChains } from './modules/specs/runtime/spec-record-store'
 import { buildOfConversation, type SpecRecordsEnv } from './modules/specs/runtime/spec-records'
+import { readStore } from './modules/specs/runtime/ticket-store'
 
 export interface TheirWords {
   said: Said
@@ -27,6 +29,11 @@ export interface WordsAbout {
   /** A message from before that counts all the same: they said several things in it, or it is the same call once more. */
   also?: { since: number | undefined; message: string | undefined }
 }
+
+/** The mission a Spec was defined in, also while its building has a conversation of its own. */
+export const originOf = ({ ticketStorePath }: Pick<SpecRecordsEnv, 'ticketStorePath'>, id: number): string | null | undefined => readStore(ticketStorePath).tickets[String(id)]?.origin_conversation_id
+/** The missions a Spec belongs to: the one that builds it, the one that defined it, and the one that split the work it is a step of. */
+export const missionsOf = (env: SpecRecordsEnv, { id, conversationId }: SpecRecord): Array<string | null | undefined> => [conversationId, originOf(env, id), chainOfSpec(listSpecChains(env.projectHome), id)?.conversationId]
 
 /** Since each of them was last put in front of the person, here. Nothing while one never was. */
 function shownSince({ projectHome }: SpecRecordsEnv, records: readonly SpecRecord[]): number | undefined {

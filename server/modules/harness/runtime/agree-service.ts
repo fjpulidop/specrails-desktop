@@ -115,10 +115,10 @@ function waitsFor(record: SpecRecord, ask: AgreeAsk): 'reading' | 'unread' | nul
   if (state === 'reading' || (state === 'settling' && !(ask.said && !intentUnread(record)))) return 'reading'
   return intentUnread(record) || state === 'failed' ? 'unread' : null
 }
-/** What they had in front when they said it. */
+/** What they had in front when they said it. No card shows what is marked while it is being read. */
 interface Front { words: string; marks: ReadonlySet<string>; worded: ReadonlyMap<number, string | undefined> }
 const markKeys = ({ intents }: Covered): string[] => intents.flatMap(record => openMarks(record).map(mark => `${record.id}:${mark.id}`))
-const frontOf = (covered: Covered): Front => ({ words: covered.view!.words, marks: new Set(markKeys(covered)), worded: new Map(covered.intents.map(record => [record.id, record.wordedAt])) })
+const frontOf = (covered: Covered, isBeingRead: boolean): Front => ({ words: covered.view!.words, marks: new Set(isBeingRead ? [] : markKeys(covered)), worded: new Map(covered.intents.map(record => [record.id, record.wordedAt])) })
 
 /** Why a yes given before does not cover how it stands now. Null: it does. What is marked counts once it is read: until then its agent may still settle it. */
 function strayed(covered: Covered, front: Front, ask: AgreeAsk, isRead: boolean): SpecRecordError | null {
@@ -178,8 +178,8 @@ async function settle(author: ChangeAuthor, env: BuildEnv, item: Buildable, ask:
   refuseUnready(covered, env.repositories?.(), !!ask.said)
   if (ask.then !== 'save') refuseStart(env, item, covered, ask.then)
   refuseUndecided(item, ask, host)
-  const waits = covered.intents.flatMap(record => { const why = waitsFor(record, ask); return why ? [{ id: record.id, why }] : [] }), front = frontOf(covered)
-  if (ask.later && waits.length && (ask.said || waits.some(({ why }) => why === 'reading'))) return keep(author, env, item, ask, host, covered, front)
+  const waits = covered.intents.flatMap(record => { const why = waitsFor(record, ask); return why ? [{ id: record.id, why }] : [] }), isBeingRead = waits.some(({ why }) => why === 'reading'), front = frontOf(covered, isBeingRead)
+  if (ask.later && waits.length && (ask.said || isBeingRead)) return keep(author, env, item, ask, host, covered, front)
   if (waits.length) {
     await readAll(waits.map(({ id }) => id), host)
     stillIt()

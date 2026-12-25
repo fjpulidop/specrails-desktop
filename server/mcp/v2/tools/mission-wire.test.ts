@@ -17,7 +17,7 @@ describe('what the agent of a mission receives of its tool', () => {
     const { description, schema } = handed()
     expect(description.length).toBeLessThan(4_000)
     expect(schema.length).toBeLessThan(4_000)
-    for (const action of ['plan', 'intent', 'spec', 'deliver', 'prove', 'decide', 'amend', 'verify', 'stop']) { expect(description).toContain(action); expect(schema).toContain(`"${action}"`) }
+    for (const action of ['plan', 'intent', 'agree', 'undo', 'spec', 'deliver', 'prove', 'decide', 'amend', 'verify', 'stop']) { expect(description).toContain(action); expect(schema).toContain(`"${action}"`) }
   })
 
   it('has beside it, while it builds, how each action is sent: the tool itself does not say it', () => {

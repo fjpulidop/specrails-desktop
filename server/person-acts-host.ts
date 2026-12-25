@@ -18,9 +18,9 @@ import { getAgentChatManager } from './modules/missions/runtime/agent-chat-regis
 import { personWroteSince } from './modules/missions/runtime/person-messages'
 import type { SpecChain } from './modules/specs/domain/spec-chain'
 import { loadSpec, type SpecChange } from './modules/specs/runtime/spec-records'
-import { readStore } from './modules/specs/runtime/ticket-store'
 import { intentReaderDeps } from './intent-reader-deps'
 import { projectHomeDir } from './install-config-path'
+import { originOf } from './person-words'
 import type { ProjectRegistry } from './project-registry'
 import { buildStartDeps, liveStartKey, startSpecBuild, type BuildStarter } from './project-router-tickets-build'
 import { announceSpec } from './project-router-tickets-shared'
@@ -34,8 +34,6 @@ import { defaultGitRunner, removeWorktree } from './worktree-manager'
 export type ActingFor = Pick<BuildStarter, 'context' | 'env' | 'desktopDb' | 'author'>
 
 const now = (): string => new Date().toISOString()
-/** The mission a Spec was defined in, also while its building has a conversation of its own. */
-export const originOf = ({ ticketStorePath }: Pick<ActingFor['env'], 'ticketStorePath'>, id: number): string | null | undefined => readStore(ticketStorePath).tickets[String(id)]?.origin_conversation_id
 /** Every window looks at that chain again. */
 export function announceChain({ context: { broadcast, project }, env }: Pick<ActingFor, 'context' | 'env'>, chain: SpecChain): void {
   broadcast({ type: 'spec_chain_updated', projectId: project.id, chainId: chain.id, chain: chainView(env, chain), timestamp: now() } satisfies SpecChainUpdatedMessage)

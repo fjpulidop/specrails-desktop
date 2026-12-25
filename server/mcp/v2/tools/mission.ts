@@ -34,8 +34,9 @@ export function missionTools(): McpToolSpec[] {
     // Delegation is gated by the project's "Allow sub-agents" / "Run sub-agents with" settings, like native sub-agents.
     // Starting a sub-agent spawns a paid provider run, so it needs the AI-spawn tier;
     // acknowledging, waiting, listing and stopping its own sub-agents stay read.
-    // The harness actions (intent, spec, decide, amend, prove, verify, deliver, stop) act only on the mission's own
-    // Spec and carry their own rules: what each refuses does not depend on live or alone.
+    // The harness actions (intent, agree, undo, spec, decide, amend, prove, verify, deliver, stop) act only on the
+    // mission's own Spec and carry their own rules: what each refuses does not depend on live or alone, and what is the
+    // person's to say needs the words they wrote, which its route looks for.
     tier: (args) => args.action === 'subagent_start' ? 'ai-spawn' : 'read',
     inputSchema: {
       action: z.enum(['plan', 'acknowledge_updates', 'acknowledge_inputs', 'subagent_start', 'subagent_wait', 'subagent_list', 'subagent_stop', ...SPEC_ACTIONS]),

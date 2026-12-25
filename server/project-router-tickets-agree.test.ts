@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { execFileSync } from 'child_process'
 import express from 'express'
 import fs from 'fs'
+import type { Server } from 'http'
+import type { AddressInfo } from 'net'
 import os from 'os'
 import path from 'path'
 import request from 'supertest'
@@ -12,10 +14,14 @@ vi.mock('./modules/harness/runtime/core-verification', () => ({ coreVerification
 const reads = vi.fn(async (_prompt: string): Promise<unknown[]> => [])
 vi.mock('./modules/harness/runtime/pure-model', () => ({ runPureModel: async ({ userPrompt }: { userPrompt: string }) => ({ text: JSON.stringify({ marks: await reads(userPrompt) }), model: 'm', provider: 'claude', costUsd: 0, costEstimated: false, tokensIn: 1, tokensOut: 1, durationMs: 1 }) }))
 
+vi.mock('./auth', async original => ({ ...await original<typeof import('./auth')>(), loadOrGenerateToken: () => 'spec-agree-test-token' }))
+
 import { callerMark, type MarkedCaller } from './caller'
 import { initDb } from './db'
 import { initDesktopDb, setDesktopSetting } from './desktop-db'
 import { projectHomeDir } from './install-config-path'
+import type { McpToolContext } from './mcp/tools/types'
+import { specAction } from './mcp/v2/tools/mission-spec'
 import { commandHash } from './modules/accepted-commands/domain/command-hash'
 import { classifyToolCall } from './modules/audit'
 import { createProjectAgentAudit } from './modules/audit/adapters/runtime'
@@ -49,7 +55,7 @@ import { defaultGitRunner } from './worktree-manager'
 // What only the person decides about a Spec: agreeing to it, with its building when they say so, and taking that back.
 
 let repo: string, home: string, previousHome: string | undefined, unbind: () => void, app: express.Express, desktopDb: ReturnType<typeof initDesktopDb>, mission: string, spent: object | null
-let context: ProjectContext, audit: ReturnType<typeof createProjectAgentAudit>, busy: Set<string>, turns: Array<{ conversationId: string; text: string; key: string }>, left: unknown[]
+let context: ProjectContext, registry: ProjectRegistry, audit: ReturnType<typeof createProjectAgentAudit>, busy: Set<string>, turns: Array<{ conversationId: string; text: string; key: string }>, left: unknown[]
 const api = '/api/projects/proj-1', broadcast = vi.fn(), onSpecMoved = vi.fn()
 const git = (...args: string[]): string => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: repo, encoding: 'utf8' }).trim()
 
@@ -72,7 +78,7 @@ beforeEach(() => {
   context = { project: { id: 'proj-1', slug: 'proj', name: 'Shop', path: repo, db_path: ':memory:', provider: 'claude', added_at: '', last_seen_at: '' }, db, agentAudit: audit, ticketWatcher: { notifyDesktopWrite: vi.fn(), start: vi.fn(), close: vi.fn() }, jiraSyncManager: { onSpecEdited: vi.fn(), onSpecMoved }, broadcast, dailyBudgetRejection: () => spent } as unknown as ProjectContext
   const ticketStorePath = (): string => resolveTicketStoragePath(repo)
   unbind = bindSpecHistory(ticketStorePath, createSpecHistory({ db: context.db, projectHome: projectHomeDir('proj'), ticketStorePath }))
-  const registry = { desktopDb, getContext: () => context, getContextByPath: () => undefined, touchProject: vi.fn(), listContexts: () => [context] } as unknown as ProjectRegistry
+  registry = { desktopDb, getContext: () => context, getContextByPath: () => undefined, touchProject: vi.fn(), listContexts: () => [context] } as unknown as ProjectRegistry
   setAgentChatManager({
     isBusy: (id: string) => busy.has(id), pendingMessages: () => [], removeQueued: () => true, notifyConversationCreated: vi.fn(),
     startAutomaticTurn: async (conversationId: string, text: string, { turnKey }: { turnKey: string }) => { turns.push({ conversationId, text, key: turnKey }); return 'started' },
@@ -253,6 +259,19 @@ describe('a yes to what nobody has read', () => {
     second.ends(record => ({ ...record, openQuestions: [{ question: 'Who may import?' }] }))
     await vi.waitFor(async () => expect((await request(app).get(`${api}/tickets/${asks}/build/state`)).body.kept).toBeNull())
     expect([recordOf(changed).state, recordOf(asks).state]).toEqual(['intent', 'intent'])
+  })
+
+  it('does not set aside what was marked while it was being read: no card had shown it', async () => {
+    const id = await intent(), mark = { id: 'M1', about: 'criterion' as const, criterionId: 'C1', text: 'Which list?', state: 'open' as const, at: new Date().toISOString() }
+    rewrite(id, record => ({ ...record, marks: [mark] }))
+    const reading = beingRead(id, 'settling')
+    expect((await agree(id, 'save', {}, { kind: 'phone', device: 'phone-1' })).body.kept).toEqual({ then: 'save' })
+    // Its agent ends without a word about it.
+    reading.ends()
+    await vi.waitFor(async () => expect((await request(app).get(`${api}/tickets/${id}/build/state`)).body.kept).toBeNull())
+    expect(recordOf(id)).toMatchObject({ state: 'intent', marks: [{ id: 'M1', state: 'open' }] })
+    // With it in front, their yes is to the Intent as it is.
+    expect((await agree(id, 'save')).body).toMatchObject({ record: { state: 'saved' }, setAside: ['Which list?'] })
   })
 })
 
@@ -511,5 +530,80 @@ describe('a yes in the words of the person', () => {
     await vi.waitFor(() => expect(git('worktree', 'list').split('\n')).toHaveLength(1), { timeout: 3_000 })
     busy.add(mission)
     for (const words of ['hazlo', 'espera, deshazlo']) expect((await inWords(id, words, 'live')).body.error, words).toBe('person-only')
+  })
+
+  describe('through the tool of its mission', () => {
+    let listening: Server
+    beforeEach(async () => { await new Promise<void>(ready => { listening = app.listen(0, '127.0.0.1', ready) }) })
+    afterEach(() => new Promise(closed => listening.close(closed)))
+    const call = (action: string, input: object = {}, conversation = mission) => specAction({ registry, desktopDb, desktopPort: (listening.address() as AddressInfo).port, firstPartyAgent: true, originConversationId: conversation, requestProjectId: 'proj-1' } as unknown as McpToolContext, { action, input }) as Promise<{ data: Record<string, unknown>; summary: string }>
+    /** They agreed ten seconds ago. */
+    const past = (...ids: number[]): void => { const at = new Date(Date.now() - 10_000).toISOString(); for (const id of ids) rewrite(id, record => ({ ...record, agreed: { ...record.agreed!, at } })) }
+
+    it('starts it, and tells the agent what went with their yes and what is next', async () => {
+      const id = await intent({ openQuestions: [{ question: 'What separates the columns?', options: [{ text: 'Commas', recommended: true, criteria: [{ text: 'Commas separate them.' }] }, { text: 'Semicolons', careful: 'Old sheets open it wrong.' }] }] })
+      rewrite(id, record => ({ ...record, marks: [{ id: 'M1', about: 'criterion', criterionId: 'C1', text: 'Which list?', state: 'open', at: record.createdAt }] }))
+      write('vale, hazlo, y que salga la fecha')
+      const { data, summary } = await call('agree', { words: 'vale, hazlo, y que salga la fecha', then: 'live' })
+      expect(data).toEqual({ spec: id, title: 'Export the customers' })
+      for (const said of [`Spec ${id} is agreed to, and its building starts here in a turn of its own.`, 'amend it now, with the same words', '"What separates the columns?": Commas', 'Which list?', 'undo, with what they write', 'End your turn now.']) expect(summary).toContain(said)
+      expect(recordOf(id)).toMatchObject({ state: 'building', mode: 'live', agreed: { via: 'words', said: { text: 'vale, hazlo, y que salga la fecha' } } })
+
+      const amended = await call('amend', { change: 'added', text: 'The file has the date of each customer.', shown: 'The file, opened.', reason: 'They asked for it.', words: 'vale, hazlo, y que salga la fecha' })
+      expect(amended.summary).toBe('A1 is applied and written in the Spec with its reason.')
+      expect(recordOf(id).amendments).toMatchObject([{ by: 'person', state: 'applied', said: { text: 'vale, hazlo, y que salga la fecha' } }])
+      expect(recordOf(id).criteria.at(-1)).toMatchObject({ text: 'The file has the date of each customer.', shown: 'The file, opened.' })
+      // The same call twice is one amendment. Without their words it waits for them, as always.
+      await call('amend', { change: 'added', text: 'The file has the date of each customer.', reason: 'They asked for it.', words: 'vale, hazlo, y que salga la fecha' })
+      expect((await call('amend', { change: 'retired', criterion: 'C1', reason: 'It is there already.' })).summary).toContain('waits for the person')
+      expect(recordOf(id).amendments.map(({ by, state }) => [by, state])).toEqual([['person', 'applied'], ['agent', 'pending']])
+      await expect(call('amend', { change: 'retired', criterion: 'C2', reason: 'They said so.', words: 'quita el total' })).rejects.toThrow('That is not something they wrote since the Intent last changed.')
+    })
+
+    it('takes back the last thing they agreed to, wherever it is built, and never with what they said before', async () => {
+      const id = await intent()
+      write('sí, hazlo tú solo', { ago: 20 })
+      expect((await call('agree', { words: 'sí, hazlo tú solo', then: 'alone' })).summary).toContain('builds by itself')
+      const builder = recordOf(id).conversationId!
+      expect(builder).not.toBe(mission)
+      past(id)
+      await expect(call('undo', { words: 'sí, hazlo tú solo' })).rejects.toThrow('That is not something they wrote since they agreed to it.')
+      // What is built there is not the agent's of this mission to deliver, and what they ask for goes in all the same.
+      await expect(call('deliver')).rejects.toThrow('not by you')
+      write('ah, y la fecha también')
+      expect((await call('amend', { change: 'added', text: 'It has the date.', reason: 'They asked for it.', words: 'ah, y la fecha también', spec: id })).summary).toContain('is not delivered without it')
+      rewrite(id, record => ({ ...record, amendments: [], criteria: record.criteria.slice(0, 2) }))
+      write('no, espera, páralo')
+      expect((await call('undo', { words: 'no, espera, páralo' })).summary).toContain('is as it was before they agreed')
+      expect(recordOf(id)).toMatchObject({ state: 'intent', conversationId: mission })
+      await expect(call('undo', { words: 'no, espera, páralo' })).rejects.toThrow('nothing to take back')
+    })
+
+    it('asks which one when there are several, and takes a whole plan with one yes', async () => {
+      const steps = [await intent(), await intent({ title: 'Import the customers' }, '')]
+      writeSpecChain(projectHomeDir('proj'), { ...newChain('K1', { name: 'Customers in and out', specs: steps }, id => ({ id, title: String(id), state: 'intent' }), () => undefined, new Date().toISOString()), conversationId: mission })
+      write('adelante')
+      const other = (await request(app).post(`${api}/tickets`).send({ title: 'Print them', status: 'todo', priority: 'medium' })).body.ticket.id as number
+      await request(app).post(`${api}/spec-intents`).send({ conversationId: mission, spec: other, by: 'agent', ...EXPORT, title: 'Print them' }).expect(200)
+      await expect(call('agree', { words: 'adelante', then: 'alone' })).rejects.toThrow(`nobody agreed yet to Spec ${other}, "Print them"; the plan "Customers in and out"`)
+      rewrite(other, record => ({ ...record, state: 'discarded' }))
+      // A plan is only built alone: here is where they said it, and that is all `live` can mean.
+      expect((await call('agree', { words: 'adelante', then: 'live' }))).toMatchObject({ data: { chain: 'K1' }, summary: expect.stringContaining('The plan "Customers in and out" is agreed to, and builds by itself') })
+      expect(steps.map(id => recordOf(id).state)).toEqual(['saved', 'saved'])
+      past(...steps)
+      write('no, para')
+      expect((await call('undo', { words: 'no, para' })).data).toMatchObject({ chain: 'K1' })
+      expect(steps.map(id => recordOf(id).state)).toEqual(['intent', 'intent'])
+    })
+
+    it('says how to send it when it cannot be read, and that nothing is there to agree to', async () => {
+      await expect(call('agree', { then: 'live' })).rejects.toThrow("input: { words: 'what they wrote, copied', then: 'live' }")
+      await expect(call('agree', { words: 'sí', then: 'yes' })).rejects.toThrow('live, alone or save')
+      await expect(call('agree', { words: 'sí', then: 'save' })).rejects.toThrow('no Intent in this mission')
+      await expect(call('undo', { words: 'no' })).rejects.toThrow('nothing to take back')
+      const id = await intent()
+      await expect(call('agree', { words: 'sí', then: 'save' })).rejects.toThrow('That is not something they wrote since the Intent last changed.')
+      expect(recordOf(id).state).toBe('intent')
+    })
   })
 })
