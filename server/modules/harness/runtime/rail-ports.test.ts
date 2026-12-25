@@ -73,8 +73,8 @@ describe('the supervisor’s eyes and hands', () => {
     const ports = createRailPorts(d)
     ports.say('c1', 'Go on.', 'key-1')
     expect(d.startTurn).toHaveBeenCalledWith('c1', 'Go on.', 'key-1')
-    await ports.interrupt('c1')
-    expect(d.abort).toHaveBeenCalledWith('c1')
+    await ports.interrupt('c1', 'budget')
+    expect(d.abort).toHaveBeenCalledWith('c1', 'budget')
   })
 
   it('reads the checks of the delivered pull request', async () => {

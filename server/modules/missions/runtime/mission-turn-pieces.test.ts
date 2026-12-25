@@ -257,6 +257,43 @@ describe('the messages of a turn', () => {
       expect(spent()).toEqual([expect.objectContaining({ id: `core-turn:${mission}:t1`, tokens_in: 100 })])
     })
 
+    describe.each([
+      ['a rule of the rail', 'budget', () => manager.abort(mission, { by: 'budget' })],
+      ['another computer, which goes on with the mission', 'other_computer', () => manager.missionLost(mission)],
+    ])('cut by %s', (_who, code, cut) => {
+      it('says so, and not that the person stopped it', async () => {
+        core.script = (turn) => [says(turn, 'I build the calendar')]
+        const turn = manager.sendMessage(mission, 'Build it')
+        await waitFor(() => heard('agent_stream').length === 1)
+        cut()
+        await turn
+        await waitFor(() => !manager.isBusy(mission))
+        expect(rows().slice(1)).toEqual([['assistant', 'I build the calendar'], ['turn-end', `stopped ${code}`]])
+      })
+
+      it('says so also of a turn that the agent ran on its own', async () => {
+        await ask('Build it', (turn) => [says(turn, 'It is built.'), ...ends(turn, 'It is built.')])
+        core.emit(mission, [{ type: 'turn.started', turnId: 'own-1', origin: 'subagent', inputIds: [] }, says('own-1', 'The tests')])
+        core.open = { sessionId: mission, turnId: 'own-1' }
+        await waitFor(() => manager.isBusy(mission))
+        cut()
+        await waitFor(() => !manager.isBusy(mission))
+        expect(rows().slice(2)).toEqual([['assistant', 'The tests'], ['turn-end', `stopped ${code}`]])
+      })
+    })
+
+    it('stopped when Core had just closed it, with all that it had to say: it is one more that ended by itself', async () => {
+      core.script = (turn) => [says(turn, 'The guide is ready.')]
+      const turn = manager.sendMessage(mission, 'Write the guide')
+      await waitFor(() => heard('agent_stream').length === 1)
+      core.emit(mission, ends('t1', 'The guide is ready.'))
+      manager.abort(mission)
+      await turn
+      await waitFor(() => !manager.isBusy(mission))
+      expect([rows(), spent()]).toEqual([[['user', 'Write the guide'], ['assistant', 'The guide is ready.']], [expect.objectContaining({ status: 'success' })]])
+      expect(heard('agent_done')).toEqual([expect.objectContaining({ fullText: 'The guide is ready.' })])
+    })
+
     it('cut by the next message of the person: each turn is counted with what it cost, once, and nothing says that it was stopped', async () => {
       core.script = (turn) => turn === 't1' ? [says(turn, 'I will use red.')] : [says(turn, 'Blue, then.'), ...ends(turn)]
       const turn = manager.sendMessage(mission, 'Pick a colour')
@@ -321,6 +358,12 @@ describe('the messages of a turn', () => {
       await waitFor(() => heard('agent_turn_done').length === 2)
       expect(rows().slice(4)).toEqual([['assistant', 'They pass.']])
       expect(spent()).toHaveLength(3)
+      // Core ends by itself one that has worked for too long with nobody there: the person has not stopped it.
+      const error = 'Stopped at the background time limit after the grace period'
+      core.emit(mission, [{ type: 'turn.started', turnId: 'own-3', origin: 'subagent', inputIds: [] }, says('own-3', 'I go on'), { type: 'turn.completed', turnId: 'own-3', status: 'stopped', text: '', usage, error }])
+      await waitFor(() => rows().at(-1)![0] === 'turn-end')
+      expect(rows().at(-1)).toEqual(['turn-end', 'stopped other'])
+      expect(JSON.parse(listAgentMessages(db, mission).at(-1)!.content).detail).toBe(error)
     })
   })
 

@@ -96,6 +96,10 @@ export function workWords(work: TurnWork, t: Translate, isRunning = false): Work
 export function endWords({ code, provider }: TurnEnd, t: Translate): string {
   switch (code) {
     case 'stopped': return t('turnEnd.stopped')
+    case 'budget': return t('turnEnd.budget')
+    case 'specrails_failure': return t('turnEnd.specrailsFailure')
+    case 'other_computer': return t('turnEnd.otherComputer')
+    case 'other_mission': return t('turnEnd.otherMission')
     case 'closed': return t('turnEnd.closed')
     case 'not_started': return t('turnEnd.notStarted', { provider: providerLabel(provider) })
     case 'no_answer': return t('turnEnd.noAnswer')

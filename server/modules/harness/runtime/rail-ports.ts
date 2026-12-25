@@ -37,7 +37,7 @@ export interface RailPortDeps {
   /** When a provider that refused for its usage limit takes work again; null when it is not refusing. */
   quotaResumeAt: (providerId: string) => string | null
   startTurn: (conversationId: string, text: string, key: string) => void
-  abort: (conversationId: string) => void
+  abort: (...cut: Parameters<RailPorts['interrupt']>) => void
   /** Whether a pull request is of a repository of the project. Nothing is asked about any other: what its record says may have been written on another computer. */
   isOurs: (projectId: string, prUrl: string) => Promise<boolean>
   readCi: (cwd: string, prUrl: string) => Promise<CiReading>
@@ -93,7 +93,7 @@ export function createRailPorts(deps: RailPortDeps): RailPorts {
     say: (conversationId, text, key) => deps.startTurn(conversationId, text, key),
     // A note for a turn that is running waits its turn behind it: the agent reads it next.
     note: (conversationId, text) => deps.startTurn(conversationId, text, `rail-note:${conversationId}:${text.length}:${text.slice(0, 24)}`),
-    async interrupt(conversationId) { deps.abort(conversationId) },
+    async interrupt(...cut) { deps.abort(...cut) },
     async ci(projectId, record) {
       const prUrl = record.delivery?.prUrl
       const project = deps.projects().find(item => item.projectId === projectId)

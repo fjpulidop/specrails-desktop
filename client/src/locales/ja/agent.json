@@ -506,6 +506,10 @@
   },
   "turnEnd": {
     "stopped": "あなたが停止しました",
+    "budget": "この Spec に設定した時間または支出を使い切りました",
+    "specrailsFailure": "Specrails 自体の失敗が続きました",
+    "otherComputer": "別のコンピューターが続きを引き継ぎました",
+    "otherMission": "別のミッションが続きを引き継ぎました",
     "closed": "回答の途中で Specrails が終了しました",
     "notStarted": "{{provider}} を起動できませんでした",
     "noAnswer": "回答なしで終了しました"

@@ -71,6 +71,6 @@ export function lostTo(env: BuildEnv, item: Buildable, computer: string, ports: 
   if ('chain' in item) cut(chainJobs(projectId, item.chain), `Chain ${item.chain}`)
   for (const record of recordsOf(env, item)) {
     cut(specJobs(projectId, record.id), `Spec #${record.id}`)
-    if (leaveCheckouts(env, record.id) && record.conversationId) void ports.interrupt(record.conversationId).catch(() => undefined)
+    if (leaveCheckouts(env, record.id) && record.conversationId) void ports.interrupt(record.conversationId, 'computer').catch(() => undefined)
   }
 }

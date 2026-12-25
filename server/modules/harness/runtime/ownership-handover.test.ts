@@ -146,8 +146,7 @@ describe('another computer takes what this one was building', () => {
     lostTo(env, { spec: id }, 'Mac mini', ports)
     await expect(delivering).rejects.toMatchObject({ code: 'built-elsewhere', details: ['Mac mini'] })
     expect(cut).toBeInstanceOf(OwnershipError)
-    expect(ports.interrupt).toHaveBeenCalledTimes(1)
-    expect(ports.interrupt).toHaveBeenCalledWith('conv-1')
+    expect(ports.interrupt).toHaveBeenCalledExactlyOnceWith('conv-1', 'computer')
     // Another Spec's work goes on.
     expect(runningJob(`p1:${other}:verify:all`)).toBeDefined()
     finish(); await theirs
@@ -177,7 +176,7 @@ describe('another computer takes what this one was building', () => {
     lostTo(env, { chain: 'K1' }, 'Mac mini', ports)
     finish()
     expect(await verifying).toEqual({ running: false, value: 'done' })
-    expect((ports.interrupt as ReturnType<typeof vi.fn>).mock.calls).toEqual([['conv-1']])
+    expect((ports.interrupt as ReturnType<typeof vi.fn>).mock.calls).toEqual([['conv-1', 'computer']])
     expect([lost, own].map(id => readSpecWorkspace(env.projectHome, id)?.left)).toEqual([true, undefined])
   })
 

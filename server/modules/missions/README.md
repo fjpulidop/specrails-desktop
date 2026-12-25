@@ -148,7 +148,8 @@ Core ([the projector](runtime/mission-session-projector.ts)) and for those that 
   `{"kind":"turn-work", …}` with how many calls, of what kind, and how long: never a command, a path or an output.
 - **What it cost** is a row of `agent_invocations` for each turn of Core, of its own id, written in the transaction that reads
   its end: also of one that the next message cut, and of one that nobody followed.
-- **How it ended**, when it did not end by itself, is a row `{"kind":"turn-end", …}` with a code (`stopped`, `closed`,
+- **How it ended**, when it did not end by itself, is a row `{"kind":"turn-end", …}` with a code (`stopped` by the person;
+  `budget` or `specrails_failure`, a rule of a rail; `other_computer` or `other_mission`, which went on with it; `closed`,
   `provider_inactivity`, `not_started`, …) and the provider's own words. A usage limit and a wait for the network have their
   cards instead. When the app starts, a turn that was cut keeps all that it had said, read from the journal, and says so;
   a read of its mission waits for that, four seconds at most.

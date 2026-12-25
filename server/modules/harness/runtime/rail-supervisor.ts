@@ -67,7 +67,8 @@ export interface RailPorts {
   say(conversationId: string, text: string, key: string): void
   /** A note into the turn that is running. */
   note(conversationId: string, text: string): void
-  interrupt(conversationId: string): Promise<void>
+  /** Cuts the turn that is running. `by`: the rule that ran out, or another computer, which goes on with it. */
+  interrupt(conversationId: string, by: 'budget' | 'specrailsFailure' | 'computer'): Promise<void>
   /** What the checks of the delivered pull request say. */
   ci(projectId: string, record: SpecRecord): Promise<{ state: CiState; head?: string; detail?: string }>
   /** How many rails may work at once. */
@@ -201,7 +202,7 @@ export async function superviseRails(ports: RailPorts): Promise<Array<{ projectI
     } else if (action.kind === 'wait') {
       if (state.waiting !== action.why) state = { ...state, waiting: action.why, log: log(`waiting-${action.why}`, action.why === 'limit' ? limit ?? undefined : undefined) }
     } else if (action.kind === 'stop') {
-      if (action.interrupt) await ports.interrupt(conversationId).catch(() => undefined)
+      if (action.interrupt) await ports.interrupt(conversationId, action.rule).catch(() => undefined)
       if (!buildsHere(env, { spec: record.id })) continue
       // Only work that is still being built is stopped: a Spec that reached its delivery meanwhile keeps it.
       const change = changeSpec(SPECRAILS, env, record.id, (current, when) => current.state === 'building' ? stopBuilding(current, { rule: action.rule, reason: action.reason }, when) : current)
@@ -212,7 +213,7 @@ export async function superviseRails(ports: RailPorts): Promise<Array<{ projectI
         if (!unattended) ports.say(conversationId, `The work on this Spec has been stopped: ${action.reason} In one short turn, record with decide where you are leaving it: what is done and what would come next. Change nothing else.`, `rail:${projectId}:${record.id}:stopped:${state.turnsSeen}`)
       }
     } else if (action.kind === 'finish') {
-      if (action.interrupt) await ports.interrupt(conversationId).catch(() => undefined)
+      if (action.interrupt) await ports.interrupt(conversationId, action.why).catch(() => undefined)
       state = { ...state, finished: true, waiting: undefined, log: log(action.why === 'passing' ? 'finished' : action.why === 'budget' ? 'ended-budget' : action.why === 'mission' ? 'ended-mission' : 'ended-failure') }
     }
     const said = state.log.at(-1)

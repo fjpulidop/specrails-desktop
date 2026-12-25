@@ -506,6 +506,10 @@
   },
   "turnEnd": {
     "stopped": "你已停止",
+    "budget": "为此 Spec 设定的时间或花费已用完",
+    "specrailsFailure": "Specrails 自身持续出故障",
+    "otherComputer": "已由另一台电脑接着进行",
+    "otherMission": "已由另一个任务接着进行",
     "closed": "回复过程中 Specrails 已关闭",
     "notStarted": "无法启动 {{provider}}",
     "noAnswer": "已结束，没有回复"

@@ -49,14 +49,16 @@ export type RailAction =
   /** Say something to the agent: a new turn when it is idle, a note into the turn when one is running. */
   | { kind: 'tell'; about: 'start' | 'continue' | 'budget' | 'noProgress' | 'ci' | 'conflict'; text: string }
   /** End the work without a delivery. `interrupt`: a turn is running and has to be cut first. */
-  | { kind: 'stop'; rule: SpecStop['rule']; reason: string; interrupt: boolean }
+  | { kind: 'stop'; rule: SpecStop['rule']; reason: string; interrupt: false }
+  | { kind: 'stop'; rule: 'budget'; reason: string; interrupt: true }
   /**
    * The rail is over and its delivery stands. `passing`: the checks of its pull request pass.
    * `budget`, `specrailsFailure`: a rule ran out after the delivery; nothing is undone, the
    * supervisor only stops looking after it. `mission`: its checks fail and there is nobody to put
    * them right. `interrupt`: a turn is running and has to be cut first.
    */
-  | { kind: 'finish'; why: 'passing' | 'budget' | 'specrailsFailure' | 'mission'; interrupt: boolean }
+  | { kind: 'finish'; why: 'passing' | 'mission'; interrupt: false }
+  | { kind: 'finish'; why: 'budget' | 'specrailsFailure'; interrupt: boolean }
 
 const BUDGET_WARNING_AT = 0.8
 

@@ -1041,6 +1041,7 @@ describe('Intent turns in missions', () => {
       expect(manager.isStreaming(first.id)).toBe(false)
       await waitFor(() => !manager.isBusy(first.id))
       expect(said(first.id)).toEqual(['partial'])
+      expect(JSON.parse(listAgentMessages(db, first.id).at(-1)!.content)).toMatchObject({ kind: 'turn-end', status: 'stopped', code: 'other_mission' })
       expect(broadcasts.filter((message) => message.type === 'agent_error')).toEqual([])
       // The mission goes on in its own session.
       hosts.shop!.holdTurn = false
