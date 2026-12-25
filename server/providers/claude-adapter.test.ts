@@ -375,6 +375,12 @@ describe('claudeAdapter.buildArgs', () => {
     expect(args).not.toContain('--dangerously-skip-permissions')
   })
 
+  it('auto-title carries a line of instructions, not all that Claude has by default', () => {
+    const systemPrompt = (over: { systemPrompt?: string } = {}) => { const args = claudeAdapter.buildArgs('auto-title', { prompt: 'x', model: 'sonnet', ...over }); return args[args.indexOf('--system-prompt') + 1] }
+    expect(systemPrompt()).toMatch(/^.{20,100}$/)
+    expect(systemPrompt({ systemPrompt: 'Mine.' })).toBe('Mine.')
+  })
+
   it('auto-title runs on the model it is recorded under, never on Claude\'s own default', () => {
     const args = claudeAdapter.buildArgs('auto-title', { prompt: 'title prompt', model: 'sonnet' })
     expect(args.indexOf('--model')).toBeGreaterThanOrEqual(0)

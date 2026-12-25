@@ -158,6 +158,8 @@ function commonFlagsFor(opts: SpawnOptions): string[] {
   ]
 }
 
+const TITLE_SYSTEM_PROMPT = 'You name conversations. You answer with the name alone.'
+
 function buildClaudeArgs(action: SpawnAction, opts: SpawnOptions): string[] {
   const args: string[] = []
   const model = resolveSpawnModel(opts.model)
@@ -236,6 +238,8 @@ function buildClaudeArgs(action: SpawnAction, opts: SpawnOptions): string[] {
       // model whose limit is used up while the conversation's model still works.
       args.push('--model', model)
       args.push(...commonFlags)
+      // What Claude carries by default is many times what a title needs, and is paid for with each one.
+      args.push('--system-prompt', opts.systemPrompt ?? TITLE_SYSTEM_PROMPT)
       args.push('-p', opts.prompt)
       return args
     }
