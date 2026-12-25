@@ -35,6 +35,7 @@ import { createChain } from './modules/harness/runtime/chain-service'
 import { mergePortsFor, readProjectChecks, readReviewer } from './project-router-tickets-build'
 import { setDetectedProvidersSupplier } from './provider-selection'
 import { setHarnessConversationFacts, setHarnessSessionHost } from './modules/harness/runtime/harness-hosts'
+import { personJoined } from './modules/harness/runtime/start-build'
 import { loadSpec, changeSpec } from './modules/specs/runtime/spec-records'
 import { markDelivered, stopBuilding } from './modules/specs/domain/spec-record'
 import { projectHomeDir } from './install-config-path'
@@ -271,8 +272,10 @@ describe('building a Spec', () => {
     deliverMock.mockResolvedValueOnce({ delivered: false, step: 'review', reason: 'r', forPerson: true })
     await request(app).post(`${api}/tickets/${id}/build/deliver`).send({ acceptOpenFindings: true })
     expect(deliverMock.mock.calls[1]![4].acceptOpenFindings).toBe(true)
+    // Without anybody to open its reviewer nothing has failed: it cannot be now, and Specrails asks for it again by itself.
     setHarnessSessionHost(null)
-    expect((await request(app).post(`${api}/tickets/${id}/build/deliver`).send({})).body).toMatchObject({ error: 'specrails_failure' })
+    const later = await request(app).post(`${api}/tickets/${id}/build/deliver`).send({})
+    expect([later.status, later.body.error]).toEqual([409, 'not-now'])
   })
 
   it('tells the windows how a delivery ended also when nobody waits for its answer, and what it was let out with', async () => {
@@ -495,6 +498,32 @@ describe('building a Spec', () => {
       expect((await request(app).get(`${api}/spec-rails`)).body.rails).toEqual([])
       expect((await request(app).get(`${api}/tickets/${id}/build/state`)).body.standing).toBeUndefined()
     } finally { setHarnessConversationFacts(null) }
+  })
+
+  it('says since when it waits and when it is tried again, and the person may have it tried now', async () => {
+    const id = await savedSpec(), retry = () => request(app).post(`${api}/tickets/${id}/build/retry`)
+    await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'alone', conversationId: 'conv-1' })
+    // Its engine is there: there is nothing to try.
+    expect((await retry()).status).toBe(409)
+    const wait = { why: 'provider' as const, engine: 'claude', since: NOW, last: NOW, tries: 1, next: '2026-12-18T10:01:00.000Z', said: 'The service answers 529.' }
+    setHarnessConversationFacts(() => ({ turnLive: false, held: 'provider', wait, workedMs: 0, spentUsd: null, turnsEnded: 1 }))
+    try {
+      const shown = { standing: 'paused-provider', wait: { since: NOW, next: wait.next, said: wait.said } }
+      expect((await request(app).get(`${api}/spec-rails`)).body.rails).toMatchObject([shown])
+      expect((await request(app).get(`${api}/tickets/${id}/build/state`)).body).toMatchObject(shown)
+      expect((await retry().set(callerMark({ kind: 'agent', mission: 'conv-1' }))).body).toMatchObject({ error: 'person-only' })
+      expect((await retry().set(callerMark({ kind: 'order', device: 'd1' }))).body).toEqual({ retrying: 'claude' })
+    } finally { setHarnessConversationFacts(null) }
+  })
+
+  it('says of one that the person wrote to that it goes back to its rail by itself, and of one that they started live, nothing', async () => {
+    const id = await savedSpec(), goesBack = async (): Promise<unknown> => (await request(app).get(`${api}/tickets/${id}/build/state`)).body.goesBack
+    await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'alone', conversationId: 'conv-1' })
+    expect(await goesBack()).toBeUndefined()
+    personJoined(envNow() as never, 'conv-1')
+    expect(await goesBack()).toBe(true)
+    await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'live' })
+    expect(await goesBack()).toBeUndefined()
   })
 
   it('lets a rail stop only when nobody is there to ask', async () => {

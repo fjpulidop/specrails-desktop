@@ -190,8 +190,12 @@ describe('the supervisor, running over the rails', () => {
     await superviseRails(p); await superviseRails(p)
     expect(p.moved).toHaveBeenCalledTimes(2)
     conversations['conv-1'] = base({ turnsEnded: 1 })
+    // That the wait is over is written once its engine answers: what is said to it now may be refused again.
     await superviseRails(p)
-    expect(codes(id)).toEqual(['started', 'waiting-quota', 'continued'])
+    expect(p.moved).toHaveBeenCalledTimes(2)
+    conversations['conv-1'] = base({ turnLive: true, turnsEnded: 1 })
+    await superviseRails(p); await superviseRails(p)
+    expect(codes(id)).toEqual(['started', 'waiting-quota', 'resumed'])
     expect(p.moved).toHaveBeenCalledTimes(3)
   })
 
@@ -318,7 +322,10 @@ describe('the supervisor, running over the rails', () => {
     await superviseRails(p); await superviseRails(p)
     conversations['conv-1'] = base({ turnsEnded: 1 })
     await superviseRails(p)
-    expect(codes(id)).toEqual(['started', 'waiting-quota', 'continued'])
+    expect([codes(id), said('continue')]).toEqual([['started', 'waiting-quota'], 1])
+    conversations['conv-1'] = base({ turnLive: true, turnsEnded: 1 })
+    await superviseRails(p); await superviseRails(p)
+    expect(codes(id)).toEqual(['started', 'waiting-quota', 'resumed'])
   })
 
   it('holds every rail of a project while one of its spending limits is used up, says why once, and goes on when it resets', async () => {
@@ -336,7 +343,10 @@ describe('the supervisor, running over the rails', () => {
     expect(said('continue')).toBe(0)
     spent = null
     await superviseRails(p)
-    expect(codes(started)).toEqual(['started', 'waiting-limit', 'continued'])
+    expect(said('continue')).toBe(2)
+    conversations['conv-1'] = base({ turnLive: true, turnsEnded: 1 })
+    await superviseRails(p)
+    expect(codes(started)).toEqual(['started', 'waiting-limit', 'resumed'])
     expect(codes(waiting)[0]).toBe('started')
   })
 
@@ -579,14 +589,16 @@ describe('a delivery another merge left in conflict', () => {
     clock = Date.now()
     ciAnswer = { state: 'conflict', head: 'sha1', detail: 'CHANGELOG.md' }
     expect(await wakeConflictedDeliveries(p)).toEqual([{ projectId: 'p1', id: finished }])
+    // It is told in the look at the rails, where its place, its engine and the limits count.
+    await superviseRails(p); await superviseRails(p)
     expect(talks.at(-1)).toMatchObject({ to: 'conv-1', text: expect.stringContaining('no longer merges cleanly') })
-    expect(await wakeConflictedDeliveries(p)).toEqual([])
+    expect([await wakeConflictedDeliveries(p), said('conflict')]).toEqual([[], 1])
     expect(readRailState(env, finished)).toMatchObject({ finished: false, conflictFor: 'sha1' })
     // It brought its branch up to date and delivered again: its checks are read like any delivery's.
     deliverTo(finished, 'https://example.test/pr/1', 'sha2')
     ciAnswer = { state: 'passing', head: 'sha2' }
     await superviseRails(p)
-    expect(codes(finished).slice(-2)).toEqual(['woken-conflict', 'finished'])
+    expect(codes(finished).slice(-3)).toEqual(['woken-conflict', 'waiting-ci', 'finished'])
   })
 
   it('wakes only the last Spec of a shared pull request, and nothing delivered more than a week ago', async () => {

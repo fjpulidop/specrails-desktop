@@ -484,5 +484,9 @@
       "missionReplied": "{{title}} hat geantwortet",
       "untitledMission": "Deine Mission"
     }
+  },
+  "quit": {
+    "desc": "Wenn du jetzt beendest, wird Folgendes gestoppt: {{what}}.",
+    "goOn": "Die Specs machen weiter, sobald du Specrails wieder öffnest."
   }
 }

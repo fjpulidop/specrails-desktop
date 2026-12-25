@@ -233,6 +233,7 @@ describe('publishDraftPr — HTTPS credential fallback via gh', () => {
     }
     const r = await publishDraftPr(exec, input)
     expect(r.state).toBe('local-only')
-    expect(calls.filter((c) => c.cmd === 'git').length).toBe(1) // no gh-helper retry
+    // No gh-helper retry: it only asks the remote whether it is there, which pushes nothing.
+    expect(calls.filter((c) => c.cmd === 'git' && !c.args.includes('--dry-run')).length).toBe(1)
   })
 })

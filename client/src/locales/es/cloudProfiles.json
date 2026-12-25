@@ -547,6 +547,7 @@
       "agent": "El agente no está instalado allí o tiene la sesión cerrada.",
       "repository": "Uno de sus repositorios no está en el ordenador que lo recibió.",
       "fetch": "No se pudo poner al día allí su repositorio.",
+      "no_access": "Ese ordenador no tiene acceso al repositorio del proyecto: inicia sesión en Git allí.",
       "base_branch": "La rama de la que parte no está en el repositorio remoto.",
       "findings": "La revisión encontró otra cosa que lo bloquea.",
       "only_there": "Eso sale de Specrails, así que solo se contesta en el ordenador que lo tiene.",

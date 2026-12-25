@@ -27,7 +27,10 @@
     "deliveryFindings": "Review-Befunde blockieren noch",
     "chainStopped": "Kette wartet auf eine gestoppte Spec",
     "chainHeld": "Kette angehalten",
-    "abandoned": "Niemand baut mehr daran"
+    "abandoned": "Niemand baut mehr daran",
+    "engineSignin": "Anmeldung nötig",
+    "engineFails": "Der Agent scheitert immer wieder",
+    "engineGit": "Git braucht dich"
   },
   "actions": {
     "open": "Öffnen",
@@ -98,5 +101,10 @@
   },
   "missionCard": {
     "networkWait": "Verbindung verloren · wartet auf dich"
+  },
+  "engine": {
+    "signIn": "Führe {{command}} in einem Terminal auf diesem Computer aus und klicke dann auf „Wiederholen“. Danach machen alle wartenden Specs weiter.",
+    "signInTo": "Melde dich auf diesem Computer bei {{engine}} an und klicke dann auf „Wiederholen“. Danach machen alle wartenden Specs weiter.",
+    "lastTry": "Letzter Versuch: {{time}}"
   }
 }

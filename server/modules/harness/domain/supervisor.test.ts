@@ -32,8 +32,8 @@ describe('the supervisor of a rail', () => {
   it('gives the agent its first turn, unless the places there are already full', () => {
     expect(superviseRail(facts({ started: false }))).toEqual({ kind: 'tell', about: 'start', text: RAIL_TEXTS.start })
     expect(superviseRail(facts({ started: false, queued: true }))).toEqual({ kind: 'wait', why: 'queue' })
-    // A rail that already started is never sent back to the queue.
-    expect(superviseRail(facts({ queued: true }))).toMatchObject({ kind: 'tell', about: 'continue' })
+    // One that waited gave its place to another: it asks for one as the others do.
+    expect(superviseRail(facts({ queued: true }))).toEqual({ kind: 'wait', why: 'queue' })
   })
 
   it('with nobody to go on in its mission, what is being built stops, and a delivery is looked after until somebody would have to put it right', () => {

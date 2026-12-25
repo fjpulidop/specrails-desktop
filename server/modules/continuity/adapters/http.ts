@@ -2,8 +2,10 @@ import type { Router } from 'express'
 import type { TurnContinuity } from '../application'
 
 interface ActiveWork {
-  /** Mission turns in flight (including Core sessions with live sub-agents); a Spec built alone on a rail is one. */
+  /** Mission turns in flight (including Core sessions with live sub-agents). */
   missions: number
+  /** Specs on a rail, working, waiting or in line. */
+  runs: number
 }
 
 interface ContinuityRouteDeps {
@@ -47,6 +49,6 @@ export function registerContinuityRoutes(router: Router, deps: ContinuityRouteDe
   })
   router.get('/continuity/active-work', (_req, res) => {
     const work = deps.activeWork()
-    res.json({ ...work, total: work.missions })
+    res.json({ ...work, total: work.missions + work.runs })
   })
 }

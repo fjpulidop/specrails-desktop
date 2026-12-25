@@ -112,6 +112,8 @@ function systemCard(content: string): Record<string, unknown> | null {
     // Older histories: a mission continued on its own after a limit (or hit its daily cap); the supervisor healed delivery.
     case 'mission-auto-continue': return pickText(row, ['kind', 'status', 'reason', 'attempt', 'max', 'at'])
     case 'mission-healed': return pickText(row, ['kind', 'action', 'at'])
+    // The last wait of a Spec that is built with nobody present, and whether it is over (harness/runtime/rail-view.ts).
+    case 'rail-wait': return { ...pickText(row, ['kind', 'code', 'since', 'said']), ...(row.isOver === true ? { isOver: true } : {}) }
     case 'turn-work': return workCard(row)
     // How a turn that did not end by itself ended: the person stopped it, its provider failed…
     case 'turn-end': return pickText(row, ['kind', 'turnId', 'status', 'code', 'provider', 'detail', 'startedAt', 'endedAt'])

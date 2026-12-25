@@ -547,6 +547,7 @@
       "agent": "L’agent n’y est pas installé, ou il est déconnecté.",
       "repository": "Un de ses dépôts n’est pas sur l’ordinateur qui l’a reçue.",
       "fetch": "Son dépôt n’a pas pu y être mis à jour.",
+      "no_access": "Cet ordinateur n’a pas accès au dépôt du projet : connectez-vous à Git sur cet ordinateur.",
       "base_branch": "La branche dont elle part n’est pas dans le dépôt distant.",
       "findings": "La revue a trouvé autre chose qui bloque.",
       "only_there": "Cela sort de Specrails : on n’y répond que sur l’ordinateur qui l’a.",

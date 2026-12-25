@@ -16,7 +16,7 @@
     "title": "Ausgabenlimits",
     "description": "Lege ein tägliches Ausgabenlimit für dieses Projekt fest. Rails warten, solange es aufgebraucht ist.",
     "dailyLabel": "Tageslimit",
-    "dailyHelper": "Die Ausgaben werden über die letzten 24 Stunden gezählt. Rails warten, solange das Limit aufgebraucht ist.",
+    "dailyHelper": "Die Ausgaben werden jeden Tag ab Mitternacht gezählt. Rails warten, solange das Limit aufgebraucht ist.",
     "invalidNumber": "Positive Zahl eingeben oder leer lassen zum Deaktivieren",
     "dailyCurrent": "Aktuell {{amount}} pro Tag",
     "dailyNone": "Kein Tageslimit gesetzt"
@@ -67,6 +67,8 @@
     },
     "dailyBudgetCurrent": "Aktuell {{amount}} pro Tag",
     "dailyBudgetNone": "Kein Tageslimit gesetzt",
+    "railsLabel": "Rails gleichzeitig",
+    "railsHelper": "Wie viele Specs gleichzeitig allein arbeiten. Die anderen warten auf einen Platz.",
     "infoVersion": "Version"
   },
   "webhooks": {

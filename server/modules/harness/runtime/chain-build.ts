@@ -11,8 +11,8 @@
  */
 import fs from 'fs'
 import path from 'path'
-import { adoptChain, chainStep, finishChain, holdChain, holdForClosedPullRequest, mayTakeBackInChain, type ChainEngine, type ChainStep, type SpecChain } from '../../specs/domain/spec-chain'
-import type { SpecRecord } from '../../specs/domain/spec-record'
+import { adoptChain, chainStep, finishChain, holdChain, holdForClosedPullRequest, mayTakeBackInChain, SpecChainError, type ChainEngine, type ChainStep, type SpecChain } from '../../specs/domain/spec-chain'
+import { SpecRecordError, type SpecRecord } from '../../specs/domain/spec-record'
 import { OwnershipError } from '../../specs/domain/spec-ownership'
 import { deliveryTitle } from '../../specs/domain/spec-delivery'
 import { listSpecChains, readSpecChain, readSpecRecord, specRecordDir } from '../../specs/runtime/spec-record-store'
@@ -109,10 +109,15 @@ export interface ChainPorts {
   now(): Date
 }
 
+/** Specs of a chain whose start failed for something that may pass: when each is tried again. Forgotten with the app, which only means one round more. */
+const tries = new Map<string, { failed: number; next: number }>()
+const START_AGAIN_AFTER = [1, 5, 15].map(minutes => minutes * 60_000)
+
 /**
  * One pass over every launched chain: starts the Spec whose turn it is, or finishes the
  * chain when none is left. A Spec that cannot be started holds the chain, with the reason:
- * launching it again tries once more. A chain another computer builds is that one's to move.
+ * launching it again tries once more. What failed for something that may pass is tried three times
+ * more first. A chain another computer builds is that one's to move.
  */
 export async function superviseChains(ports: ChainPorts): Promise<Array<{ projectId: string; chainId: string; step: ChainStep }>> {
   const done: Array<{ projectId: string; chainId: string; step: ChainStep }> = []
@@ -141,10 +146,17 @@ export async function superviseChains(ports: ChainPorts): Promise<Array<{ projec
       // The person is starting it by itself, or launched the chain twice: the next pass finds it being built.
       if (step.kind === 'start' && takingTurn(env, { spec: step.id })) continue
       if (step.kind === 'start') {
+        const key = `${env.projectHome}:${listed.id}:${step.id}`, tried = tries.get(key)
+        if (tried && ports.now().getTime() < tried.next) continue
         const record = entries.find(entry => entry.record.id === step.id)!.record
-        try { ports.changed(projectId, await ports.start(projectId, env, listed, record)) }
+        try { ports.changed(projectId, await ports.start(projectId, env, listed, record)); tries.delete(key) }
         // Without a connection, or while the cloud asks to be left alone, its turn cannot be asked for: nothing for the person to settle, the next pass tries again.
-        catch (error) { if (!(error instanceof OwnershipError && error.code.startsWith('cloud-'))) write(current => holdChain(current, at, `Spec #${record.id} could not be started: ${error instanceof Error ? error.message : String(error)}`)) }
+        catch (error) {
+          const failed = (tried?.failed ?? 0) + 1, wait = START_AGAIN_AFTER[failed - 1]
+          if (error instanceof OwnershipError && error.code.startsWith('cloud-')) { /* tried in the next pass */ }
+          else if (!(error instanceof SpecRecordError || error instanceof SpecChainError) && wait) tries.set(key, { failed, next: ports.now().getTime() + wait })
+          else { tries.delete(key); write(current => holdChain(current, at, `Spec #${record.id} could not be started: ${error instanceof Error ? error.message : String(error)}`)) }
+        }
       } else if (step.kind === 'done') {
         write(current => finishChain(current, at))
       }

@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1743 source/build files. Nearby tests are linked where names
+Includes 1749 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -1316,8 +1316,10 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [data-home-lock.ts](../../server/data-home-lock.ts) · [test](../../server/data-home-lock.test.ts)
 - [db.ts](../../server/db.ts) · [test](../../server/db.test.ts)
 - [defining-host.ts](../../server/defining-host.ts) · [test](../../server/defining-host.test.ts)
+- [delivery-failure.ts](../../server/delivery-failure.ts) · [test](../../server/delivery-failure.test.ts)
 - [dev-ports.ts](../../server/dev-ports.ts) · [test](../../server/dev-ports.test.ts)
 - [docs-router.ts](../../server/docs-router.ts) · [test](../../server/docs-router.test.ts)
+- [engine-turns.ts](../../server/engine-turns.ts)
 - [external-mcp.ts](../../server/external-mcp.ts) · [test](../../server/external-mcp.test.ts)
 - [feature-flags.ts](../../server/feature-flags.ts) · [test](../../server/feature-flags.test.ts)
 - [git-diagnostics.ts](../../server/git-diagnostics.ts) · [test](../../server/git-diagnostics.test.ts)
@@ -1360,6 +1362,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [ssrf-guard.ts](../../server/ssrf-guard.ts) · [test](../../server/ssrf-guard.test.ts)
 - [terminal-shell-integration.ts](../../server/terminal-shell-integration.ts) · [test](../../server/terminal-shell-integration.test.ts)
 - [transient-children.ts](../../server/transient-children.ts) · [test](../../server/transient-children.test.ts)
+- [turn-failure.ts](../../server/turn-failure.ts) · [test](../../server/turn-failure.test.ts)
 - [types.ts](../../server/types.ts)
 - [update-channel.ts](../../server/update-channel.ts) · [test](../../server/update-channel.test.ts)
 - [vitest-setup.ts](../../server/vitest-setup.ts)
@@ -1921,6 +1924,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 ## server/modules/harness/domain
 
 - [delivery-answer.ts](../../server/modules/harness/domain/delivery-answer.ts) · [test](../../server/modules/harness/domain/delivery-answer.test.ts)
+- [engine-wait.ts](../../server/modules/harness/domain/engine-wait.ts)
 - [instructions.ts](../../server/modules/harness/domain/instructions.ts) · [test](../../server/modules/harness/domain/instructions.test.ts)
 - [intent-answer.ts](../../server/modules/harness/domain/intent-answer.ts) · [test](../../server/modules/harness/domain/intent-answer.test.ts)
 - [intent-input.ts](../../server/modules/harness/domain/intent-input.ts) · [test](../../server/modules/harness/domain/intent-input.test.ts)
@@ -1973,6 +1977,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [rail-ports.ts](../../server/modules/harness/runtime/rail-ports.ts) · [test](../../server/modules/harness/runtime/rail-ports.test.ts)
 - [rail-supervisor.ts](../../server/modules/harness/runtime/rail-supervisor.ts) · [test](../../server/modules/harness/runtime/rail-supervisor.test.ts)
 - [rail-view.ts](../../server/modules/harness/runtime/rail-view.ts) · [test](../../server/modules/harness/runtime/rail-view.test.ts)
+- [rails-at-work.ts](../../server/modules/harness/runtime/rails-at-work.ts)
 - [review-service.ts](../../server/modules/harness/runtime/review-service.ts) · [test](../../server/modules/harness/runtime/review-service.test.ts)
 - [running-jobs.ts](../../server/modules/harness/runtime/running-jobs.ts)
 - [spec-files.ts](../../server/modules/harness/runtime/spec-files.ts) · [test](../../server/modules/harness/runtime/spec-files.test.ts)
@@ -2076,6 +2081,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [activity.ts](../../server/modules/power/activity.ts)
 - [application.ts](../../server/modules/power/application.ts)
+- [awake.ts](../../server/modules/power/awake.ts)
 - [domain.ts](../../server/modules/power/domain.ts)
 - [index.ts](../../server/modules/power/index.ts)
 - [ports.ts](../../server/modules/power/ports.ts)

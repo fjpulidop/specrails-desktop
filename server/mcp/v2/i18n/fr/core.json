@@ -33,9 +33,9 @@
   "hold.provider_limit": "La limite d'utilisation du fournisseur est atteinte.",
   "hold.provider_limit_until": "La limite d'utilisation du fournisseur est atteinte ; il accepte de nouveau les requêtes à {{at}}.",
   "hold.question": "La mission vous pose une question.",
-  "hold.quota": "En attente du quota du fournisseur.",
-  "hold.capacity": "En attente de capacité libre sur cette machine.",
-  "hold.network": "En attente du réseau du fournisseur.",
+  "hold.quota": "En attente de la réinitialisation de la limite d’utilisation du fournisseur.",
+  "hold.capacity": "En attente d’une place : d’autres rails travaillent.",
+  "hold.network": "En attente du retour de la connexion.",
   "hold.chain": "La chaîne attend.",
   "offer.chain.launch": "Lancer la chaîne",
   "confirm.required": "Il faut l'accord de la personne. Montrez-lui preview.effect et demandez ; si elle accepte, faites l'appel de resend tel quel. Présentez-le en menu : 1. Oui, allez-y · 2. Non · 3. Autre chose — écrivez-la.",
@@ -153,5 +153,10 @@
   "refused.earlier_work_elsewhere": "La Spec #{{spec}}, qui la précède, a été construite sur un autre ordinateur et n’est pas encore fusionnée{{pr}}. Celle-ci part de son travail : fusionnez-la d’abord.",
   "refused.foreign_pull_request": "La pull request {{url}} n’appartient à aucun dépôt de ce projet sur cet ordinateur : Specrails ne la lit pas, ne la fusionne pas et ne la ferme pas. Son adresse est venue avec la Spec. Ne cherchez pas de contournement : dites-le à la personne, qui peut ajouter son dépôt au projet s’il en fait partie.",
   "refused.mission_elsewhere": "Cette mission est sur {{computer}} : ici, on peut seulement la lire, la renommer, l’archiver, la mettre en favori ou la supprimer. Pour la poursuivre ici, la personne la continue sur cet ordinateur.",
-  "refused.mission_coming": "Cette mission est en train d’arriver sur cet ordinateur et rien ne peut y être dit tant qu’elle n’est pas là : réessayez dans un instant."
+  "refused.mission_coming": "Cette mission est en train d’arriver sur cet ordinateur et rien ne peut y être dit tant qu’elle n’est pas là : réessayez dans un instant.",
+  "hold.provider": "En attente du rétablissement du service du fournisseur.",
+  "hold.signin": "En attente : connectez-vous à votre compte.",
+  "hold.engine": "L’agent ne démarre pas ou échoue à chaque fois.",
+  "offer.retry": "Réessayer",
+  "choice.retry": "Réessaie maintenant au lieu d’attendre."
 }

@@ -29,14 +29,9 @@ export function localDayStartIso(now: Date): string {
   return new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString()
 }
 
-/**
- * The project budget sums the user's LOCAL day; the app-wide budget sums the
- * UTC day (`date('now')`). Each scope reports the boundary it actually uses.
- */
-export function dailyBudgetResetsAt(scope: DailyBudgetScope, now: Date): string {
-  return scope === 'project'
-    ? new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).toISOString()
-    : new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1)).toISOString()
+/** When a daily limit starts to count again, of a project or of the app: at the next local midnight. */
+export function dailyBudgetResetsAt(now: Date): string {
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).toISOString()
 }
 
 export function isDailyBudgetExceeded(snapshot: { budget: number | null; totalSpend: number } | null): snapshot is { budget: number; totalSpend: number } {

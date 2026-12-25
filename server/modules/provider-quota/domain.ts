@@ -273,11 +273,12 @@ const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', '
  * when it is dated but unusable (impossible date, unknown zone, already long past).
  */
 function resolveDatedReset(value: string, now: number): string | null | undefined {
-  const m = /^(?:at\s+|on\s+)?([A-Za-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4}),?\s+(\d{1,2})(?::(\d{2}))?\s*([ap])?\.?m?\.?\s*(?:\(([^)]+)\))?$/i.exec(value)
+  const m = /^(?:at\s+|on\s+)?([A-Za-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{4}),?|,?\s+at)\s+(\d{1,2})(?::(\d{2}))?\s*([ap])?\.?m?\.?\s*(?:\(([^)]+)\))?$/i.exec(value)
   if (!m) return undefined
   const month = MONTHS.indexOf(m[1]!.slice(0, 3).toLowerCase())
   const day = Number(m[2])
-  const year = Number(m[3])
+  // Without a year it is the nearest one: said in December, January is of the next.
+  const year = m[3] ? Number(m[3]) : [-1, 0, 1].map(more => new Date(now).getUTCFullYear() + more).sort((a, b) => Math.abs(Date.UTC(a, month, day) - now) - Math.abs(Date.UTC(b, month, day) - now))[0]!
   let hour = Number(m[4])
   const minute = m[5] ? Number(m[5]) : 0
   const meridiem = m[6]?.toLowerCase()

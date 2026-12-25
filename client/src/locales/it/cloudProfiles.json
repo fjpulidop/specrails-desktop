@@ -547,6 +547,7 @@
       "agent": "Lì l’agente non è installato o non ha effettuato l’accesso.",
       "repository": "Uno dei suoi repository non è sul computer che l’ha ricevuta.",
       "fetch": "Lì non è stato possibile aggiornare il suo repository.",
+      "no_access": "Quel computer non ha accesso al repository del progetto: accedi a Git da lì.",
       "base_branch": "Il branch da cui parte non è nel repository remoto.",
       "findings": "La revisione ha trovato altro che la blocca.",
       "only_there": "Va oltre Specrails, quindi si risponde solo sul computer che ce l’ha.",

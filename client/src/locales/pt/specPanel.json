@@ -11,21 +11,26 @@
     "discarded": "Descartada"
   },
   "standing": {
-    "queued": "A aguardar para começar",
+    "queued": "A aguardar vaga",
     "working": "A trabalhar sozinho",
     "delivering": "A entregar",
     "paused-quota": "Em pausa: limite de utilização",
     "paused-network": "Em pausa: sem ligação",
+    "paused-provider": "Em pausa: serviço indisponível",
+    "paused-signin": "Em pausa: é preciso iniciar sessão",
+    "paused-engine": "Em pausa: o agente está a falhar",
     "paused-limit": "Em pausa: limite de gastos",
     "watching-ci": "A vigiar os checks",
     "delivered": "Entregue",
-    "stopped": "Parada"
+    "stopped": "Parada",
+    "nextTry": "Próxima tentativa: {{time}}"
   },
   "mode": {
     "live": "Consigo",
     "alone": "Num rail",
     "goLive": "Trabalhar com ele em direto",
     "goAlone": "Deixá-lo continuar sozinho…",
+    "goesBack": "Se ninguém escrever durante meia hora, o agente continua sozinho.",
     "explain": {
       "live": "O agente pergunta-lhe antes de emendar um critério, de corrigir algo fora da Spec ou de entregar.",
       "alone": "O agente decide, regista cada decisão e entrega sozinho. Escreva na conversa para intervir."
@@ -429,7 +434,8 @@
       "prClosed": "A sua pull request foi fechada sem ser integrada, por isso o trabalho não entrou. Lance-a de novo para abrir outra, ou descarte-a.",
       "missionElsewhere": "Outro computador continua a sua missão, por isso ninguém a estava a construir aqui. O seu trabalho está onde estava: continue primeiro a missão aqui, ou lance-a de novo e uma nova missão constrói-a.",
       "missionArchived": "A sua missão foi arquivada ou eliminada, por isso ninguém a estava a construir. O seu trabalho está onde estava: restaure a missão e lance-a de novo, ou lance-a simplesmente e uma nova missão constrói-a."
-    }
+    },
+    "said": "O último turno falhou: {{said}}"
   },
   "stopBuild": {
     "action": "Deixar de a construir…",
@@ -455,9 +461,17 @@
     "ended-mission": "Os checks do pull request falham, e a sua missão não está aqui ou está arquivada, por isso ninguém os pode corrigir: o rail terminou e a entrega mantém-se.",
     "waiting-quota": "A aguardar que o limite de utilização do fornecedor seja reposto.",
     "waiting-network": "A aguardar que a ligação volte.",
+    "waiting-provider": "A aguardar que o serviço do fornecedor volte a funcionar.",
+    "waiting-signin": "A aguardar que inicie sessão.",
+    "waiting-engine": "O agente não arranca ou falha repetidamente.",
     "waiting-limit": "A aguardar que um limite de gastos seja reposto ou aumentado.",
     "waiting-ci": "A aguardar os checks do pull request.",
-    "waiting-queue": "A aguardar vaga: outros rails estão a trabalhar."
+    "waiting-queue": "A aguardar vaga: outros rails estão a trabalhar.",
+    "resumed": "A espera terminou: o agente voltou a trabalhar.",
+    "rejoined": "Ninguém escreveu durante meia hora: voltou a pôr a Spec no seu rail.",
+    "slept": "Este computador esteve suspenso das {{from}} às {{to}}.",
+    "closed": "O Specrails esteve fechado das {{from}} às {{to}}.",
+    "waiting-delivery": "O trabalho está terminado, mas não foi possível entregá-lo: {{said}}"
   },
   "tasks": {
     "heading": "À sua espera",

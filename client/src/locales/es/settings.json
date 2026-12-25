@@ -16,7 +16,7 @@
     "title": "Límites de gasto",
     "description": "Fija un límite de gasto diario para este proyecto. Los rails esperan mientras esté agotado.",
     "dailyLabel": "Límite diario",
-    "dailyHelper": "El gasto se cuenta sobre las últimas 24 horas. Los rails esperan mientras el límite esté agotado.",
+    "dailyHelper": "El gasto se cuenta cada día desde la medianoche. Los rails esperan mientras el límite esté agotado.",
     "invalidNumber": "Introduce un número positivo o déjalo en blanco para desactivar",
     "dailyCurrent": "Ahora mismo: {{amount}} al día",
     "dailyNone": "Sin límite diario"
@@ -67,6 +67,8 @@
     },
     "dailyBudgetCurrent": "Ahora mismo: {{amount}} al día",
     "dailyBudgetNone": "Sin límite diario",
+    "railsLabel": "Rails a la vez",
+    "railsHelper": "Cuántas Specs trabajan solas al mismo tiempo. Las demás esperan plaza.",
     "infoVersion": "Versión"
   },
   "webhooks": {

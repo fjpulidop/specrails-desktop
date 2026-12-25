@@ -624,6 +624,8 @@ interface AgentErrorMessage {
   error: string
   /** The conversation has a row that tells it (`turn-end`). */
   stored?: true
+  /** Nobody asked for this turn, and it runs again by itself: what its rail waits for. It needs nobody. */
+  waits?: string
   timestamp: string
 }
 

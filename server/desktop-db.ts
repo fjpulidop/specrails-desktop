@@ -1092,6 +1092,12 @@ function applyDesktopMigrations(db: DbInstance): void {
     // 61: the mission search finds a message in its index by its number, and leaves out what the app writes: with a row for
     // each thing said and done, deleting a mission stopped the app for as long as it takes to read the whole index once a row.
     () => { rebuildAgentSearchIndex(db) },
+    // 62: why a turn failed, when it was for something that passes, and what was said (server/turn-failure.ts). Column-guarded.
+    () => {
+      const columns = (db.prepare('PRAGMA table_info(agent_invocations)').all() as { name: string }[]).map(column => column.name)
+      for (const column of ['failed_why', 'failed_with']) if (!columns.includes(column)) db.exec(`ALTER TABLE agent_invocations ADD COLUMN ${column} TEXT`)
+      db.exec('CREATE INDEX IF NOT EXISTS idx_agent_inv_provider ON agent_invocations(provider)')
+    },
   ]
 
   // Migration 43 rebuilds `projects`: with foreign keys on, its DROP would cascade-delete the
@@ -1457,6 +1463,8 @@ interface AgentInvocationInput {
   session_id?: string | null
   /** Who started the turn: the user, Core after sub-agents finished, or a policy handoff. */
   origin?: 'user' | 'subagent' | 'system'
+  /** How it failed (server/turn-failure.ts). */
+  failed?: { why: string | null; said: string } | null
 }
 
 export function recordAgentInvocation(db: DbInstance, input: AgentInvocationInput): void {
@@ -1465,8 +1473,8 @@ export function recordAgentInvocation(db: DbInstance, input: AgentInvocationInpu
       id, conversation_id, project_id, provider, surface, model, status,
       started_at, finished_at, duration_ms, duration_api_ms,
       tokens_in, tokens_out, tokens_cache_read, tokens_cache_create,
-      total_cost_usd, total_cost_usd_estimated, num_turns, session_id, origin
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      total_cost_usd, total_cost_usd_estimated, num_turns, session_id, origin, failed_why, failed_with
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     input.id,
     input.conversation_id,
@@ -1488,6 +1496,8 @@ export function recordAgentInvocation(db: DbInstance, input: AgentInvocationInpu
     input.num_turns ?? null,
     input.session_id ?? null,
     input.origin ?? 'user',
+    input.failed?.why ?? null,
+    input.failed?.said || null,
   )
 }
 

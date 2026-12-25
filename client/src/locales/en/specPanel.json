@@ -11,21 +11,26 @@
     "discarded": "Discarded"
   },
   "standing": {
-    "queued": "Waiting to start",
+    "queued": "Waiting for a place",
     "working": "Working alone",
     "delivering": "Delivering",
     "paused-quota": "Paused: usage limit",
     "paused-network": "Paused: no connection",
+    "paused-provider": "Paused: service down",
+    "paused-signin": "Paused: sign-in needed",
+    "paused-engine": "Paused: the agent is failing",
     "paused-limit": "Paused: spending limit",
     "watching-ci": "Watching the checks",
     "delivered": "Delivered",
-    "stopped": "Stopped"
+    "stopped": "Stopped",
+    "nextTry": "Next try at {{time}}"
   },
   "mode": {
     "live": "With you",
     "alone": "On a rail",
     "goLive": "Work with it live",
     "goAlone": "Let it go on alone…",
+    "goesBack": "If nobody writes for half an hour, the agent goes on alone.",
     "explain": {
       "live": "The agent asks you before it amends a criterion, fixes something outside the Spec or delivers.",
       "alone": "The agent decides, records each decision and delivers by itself. Write in the conversation to step in."
@@ -429,7 +434,8 @@
       "prClosed": "Its pull request was closed without being merged, so the work did not go in. Launch it again to open a new one, or discard it.",
       "missionElsewhere": "Another computer goes on with its mission, so nobody was building it here. Its work is where it was: go on with the mission here first, or launch it again and a new mission builds it.",
       "missionArchived": "Its mission was archived or deleted, so nobody was building it. Its work is where it was: restore the mission and launch it again, or just launch it again and a new mission builds it."
-    }
+    },
+    "said": "Its last turn failed: {{said}}"
   },
   "stopBuild": {
     "action": "Stop building…",
@@ -455,9 +461,17 @@
     "ended-mission": "The checks of the pull request fail, and its mission is not here or is archived, so nobody can put them right: the rail is over and the delivery stands.",
     "waiting-quota": "Waiting for the provider's usage limit to reset.",
     "waiting-network": "Waiting for the connection to come back.",
+    "waiting-provider": "Waiting for the provider's service to work again.",
+    "waiting-signin": "Waiting for you to sign in.",
+    "waiting-engine": "The agent does not start or keeps failing.",
     "waiting-limit": "Waiting for a spending limit to reset or be raised.",
     "waiting-ci": "Waiting for the checks of the pull request.",
-    "waiting-queue": "Waiting for a place: other rails are working."
+    "waiting-queue": "Waiting for a place: other rails are working.",
+    "resumed": "The wait is over: the agent is working again.",
+    "rejoined": "Nobody wrote for half an hour: it put the Spec back on its rail.",
+    "slept": "This computer slept from {{from}} to {{to}}.",
+    "closed": "Specrails was closed from {{from}} to {{to}}.",
+    "waiting-delivery": "Its work is finished, but it could not be delivered: {{said}}"
   },
   "tasks": {
     "heading": "Waiting for you",

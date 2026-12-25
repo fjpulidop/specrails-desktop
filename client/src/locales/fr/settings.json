@@ -16,7 +16,7 @@
     "title": "Plafonds de dépense",
     "description": "Définissez un plafond de dépense quotidien pour ce projet. Les rails attendent tant qu’il est épuisé.",
     "dailyLabel": "Plafond quotidien",
-    "dailyHelper": "La dépense est comptée sur les dernières 24 heures. Les rails attendent tant que le plafond est épuisé.",
+    "dailyHelper": "La dépense est comptée chaque jour à partir de minuit. Les rails attendent tant que le plafond est épuisé.",
     "invalidNumber": "Saisissez un nombre positif ou laissez vide pour désactiver",
     "dailyCurrent": "Actuellement {{amount}} par jour",
     "dailyNone": "Aucun plafond quotidien"
@@ -67,6 +67,8 @@
     },
     "dailyBudgetCurrent": "Actuellement {{amount}} par jour",
     "dailyBudgetNone": "Aucun plafond quotidien",
+    "railsLabel": "Rails simultanés",
+    "railsHelper": "Combien de Specs travaillent seules en même temps. Les autres attendent une place.",
     "infoVersion": "Version"
   },
   "webhooks": {

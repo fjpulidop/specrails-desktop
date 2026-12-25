@@ -139,6 +139,12 @@ describe('the phone\'s whole mission screen', () => {
     expect(view.messages.map((message) => message.card)).toEqual([card, end])
   })
 
+  it('carries what a Spec built with nobody present waits for, and that it is over', () => {
+    const wait = { kind: 'rail-wait', code: 'waiting-provider', since: 's', said: 'API Error: 529 Overloaded' }
+    const view = missionSnapshot({ messages: [system('w', { ...wait, v: 1, dedupeKey: 'private' }), system('o', { ...wait, v: 1, isOver: true })] }, () => null, { rich: true })
+    expect(view.messages.map((message) => message.card)).toEqual([wait, { ...wait, isOver: true }])
+  })
+
   it('says which piece of each turn is open, without what the call was given', () => {
     const now = { toolId: 'c1', tool: 'Bash', do: 'run', input: 'cat /private', startedAt: 's' }
     const work = { kind: 'turn-work', v: 1, turnId: 't1', startedAt: 's', endedAt: null, calls: 1, running: 1, failed: 0, asked: 0, did: [] }

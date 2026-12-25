@@ -4,6 +4,7 @@
  */
 import fs from 'fs'
 import type { DbInstance } from './db'
+import { passingDeliveryFailure } from './delivery-failure'
 import { getProjectSettings } from './db'
 import { fetchOrigin, resolveIntegrationBranch } from './integration-branch'
 import { createInternalApi } from './internal-api'
@@ -67,10 +68,12 @@ export function createOrderHost({ registry, db, port, version, envOf, git = defa
       if (!repositories.length || away.length) return { code: 'repository', detail: away.map(({ name }) => name).join(', ') }
       // One after another, and all of them before anything begins: what is built here has to start from what the other computers have.
       for (const { path, name, isPrimary, integrationBranch } of repositories) {
-        const fetched = await fetchOrigin(git, path)
-        if (!fetched.ok) return { code: 'fetch', detail: name }
+        // One that is only on this computer starts from what is here, as its checkout and its delivery do.
+        const isShared = (await git.run(['remote'], path)).stdout.split('\n').some(remote => remote.trim() === 'origin')
+        const fetched = isShared ? await fetchOrigin(git, path) : { ok: true as const }
+        if (!fetched.ok) return { code: passingDeliveryFailure(fetched.error ?? '') === 'signin' ? 'no_access' : 'fetch', detail: name }
         const { branch } = await resolveIntegrationBranch(git, { repoDir: path, projectSetting: integrationBranch ?? (isPrimary ? getProjectSettings(context.db).integrationBranch : undefined) })
-        if ((await git.run(['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${branch}`], path)).code !== 0) return { code: 'base_branch', detail: `${name}: ${branch}` }
+        if ((await git.run(['rev-parse', '--verify', '--quiet', `refs/${isShared ? 'remotes/origin' : 'heads'}/${branch}`], path)).code !== 0) return { code: 'base_branch', detail: `${name}: ${branch}` }
       }
       return null
     },

@@ -1222,6 +1222,7 @@
         "../../../integration-branch"
       ],
       "runtime/pr-publisher.ts": [
+        "../../../delivery-failure",
         "../../../git-guardrails",
         "../../../util/git-invocation",
         "../../../util/win-spawn",
@@ -1488,6 +1489,7 @@
   "harness": {
     "publicEntries": [
       "domain/delivery-answer.ts",
+      "domain/engine-wait.ts",
       "domain/instructions.ts",
       "domain/intent-answer.ts",
       "domain/intent-reader.ts",
@@ -1526,6 +1528,7 @@
       "runtime/rail-ports.ts",
       "runtime/rail-supervisor.ts",
       "runtime/rail-view.ts",
+      "runtime/rails-at-work.ts",
       "runtime/review-service.ts",
       "runtime/running-jobs.ts",
       "runtime/spec-files.ts",
@@ -1539,6 +1542,7 @@
     ],
     "dependencies": {
       "domain/delivery-answer.ts": [],
+      "domain/engine-wait.ts": [],
       "domain/instructions.ts": [
         "../../specs/domain/intent-card",
         "../../specs/domain/spec-record"
@@ -1569,6 +1573,7 @@
       ],
       "domain/supervisor.ts": [
         "../../specs/domain/spec-record",
+        "./engine-wait",
         "./instructions"
       ],
       "domain/verification.ts": [],
@@ -1582,6 +1587,7 @@
         "./spec-workspace"
       ],
       "runtime/agent-run.ts": [
+        "../../../turn-failure",
         "../../agent-sessions",
         "./harness-failure",
         "crypto"
@@ -1753,6 +1759,7 @@
         "./plan-service"
       ],
       "runtime/deliver-service.ts": [
+        "../../../delivery-failure",
         "../../specs/domain/spec-delivery",
         "../../specs/domain/spec-history",
         "../../specs/domain/spec-ownership",
@@ -1781,8 +1788,11 @@
         "./spec-workspace",
         "child_process"
       ],
-      "runtime/harness-failure.ts": [],
+      "runtime/harness-failure.ts": [
+        "../../../turn-failure"
+      ],
       "runtime/harness-hosts.ts": [
+        "../../power/awake",
         "./agent-run",
         "./rail-view"
       ],
@@ -1929,20 +1939,26 @@
         "../../specs/domain/spec-progress",
         "../../specs/domain/spec-record",
         "../../specs/runtime/spec-records",
+        "../domain/engine-wait",
         "../domain/supervisor",
         "./build-service",
         "./chain-build",
         "./rail-supervisor"
       ],
       "runtime/rail-supervisor.ts": [
+        "../../../delivery-failure",
+        "../../../turn-failure",
+        "../../power/awake",
         "../../specs/domain/spec-chain",
         "../../specs/domain/spec-history",
         "../../specs/domain/spec-progress",
         "../../specs/domain/spec-record",
         "../../specs/runtime/spec-record-store",
         "../../specs/runtime/spec-records",
+        "../domain/engine-wait",
         "../domain/supervisor",
         "./build-service",
+        "./harness-failure",
         "./spec-workspace",
         "crypto",
         "fs",
@@ -1954,7 +1970,13 @@
         "../../specs/domain/spec-record",
         "../../specs/runtime/spec-record-store",
         "../../specs/runtime/spec-records",
+        "../domain/engine-wait",
         "./build-service",
+        "./rail-supervisor"
+      ],
+      "runtime/rails-at-work.ts": [
+        "../../specs/domain/spec-record",
+        "../../specs/runtime/spec-record-store",
         "./rail-supervisor"
       ],
       "runtime/review-service.ts": [
@@ -2015,6 +2037,7 @@
         "../../specs/runtime/spec-records",
         "./build-service",
         "./build-turns",
+        "./rail-supervisor",
         "./running-jobs",
         "./spec-workspace",
         "./taken-back"
@@ -2076,8 +2099,10 @@
     ],
     "dependencies": {
       "adapters/http.ts": [
+        "../../../delivery-failure",
         "../../../project-registry",
         "../../../project-router-tickets-build",
+        "../../../providers",
         "../../../util/event-loop-slices",
         "../../../workspace-resolution",
         "../../agents/runtime/agent-store",
@@ -2109,6 +2134,7 @@
         "../../harness/runtime/chain-service",
         "../../harness/runtime/delivery-waiting",
         "../../harness/runtime/intent-shown",
+        "../../harness/runtime/rail-supervisor",
         "../../harness/runtime/rail-view",
         "../../harness/runtime/running-jobs",
         "../../specs/domain/intent-card",
@@ -2179,6 +2205,7 @@
         "../../../providers/registry",
         "../../../providers/runtime",
         "../../../providers/types",
+        "../../../turn-failure",
         "../../../types",
         "../../../util/cli-prompt",
         "../../../util/log-rejection",
@@ -2303,6 +2330,7 @@
       "runtime/agent-session-store.ts": [
         "../../../db",
         "../../../desktop-db",
+        "../../../turn-failure",
         "../../agent-sessions",
         "../../agents/runtime/conversation-context-usage"
       ],
@@ -2408,6 +2436,7 @@
         "../../../db",
         "../../../desktop-db",
         "../../../providers/types",
+        "../../../turn-failure",
         "../../accounting/runtime/mission-cost",
         "../../accounting/runtime/result-event",
         "../../accounting/runtime/session-cost",
@@ -2617,6 +2646,7 @@
       "activity.ts",
       "adapters/http.ts",
       "adapters/process.ts",
+      "awake.ts",
       "index.ts",
       "settings.ts"
     ],
@@ -2639,6 +2669,7 @@
         "./domain",
         "./ports"
       ],
+      "awake.ts": [],
       "domain.ts": [],
       "index.ts": [
         "./application",

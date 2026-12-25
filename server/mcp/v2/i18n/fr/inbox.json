@@ -49,5 +49,11 @@
   "error.gone": "Cet élément n'est plus en attente (il a peut-être été traité).",
   "error.unknown_offer": "\"{{offerId}}\" n'est pas une offre de cet élément. Offres : {{offers}}.",
   "error.stale": "L'élément a changé depuis votre lecture ; relisez-le avant d'agir.",
-  "error.bad_until": "until doit être une date ISO future, ou 1h/3h/1d/tomorrow."
+  "error.bad_until": "until doit être une date ISO future, ou 1h/3h/1d/tomorrow.",
+  "kinds.engine": "{{count}} chose(s) manquante(s) pour continuer",
+  "kind.engine_signin": "Compte non connecté",
+  "kind.engine_fails": "L’agent échoue à chaque fois",
+  "kind.engine_git": "Git a besoin de vous",
+  "hold.engine_sign_in": "Exécutez {{command}} dans un terminal de cet ordinateur, puis cliquez sur « Réessayer ». Toutes les Specs qui attendent reprendront.",
+  "hold.engine_sign_in_to": "Connectez-vous à {{engine}} sur cet ordinateur, puis cliquez sur « Réessayer ». Toutes les Specs qui attendent reprendront."
 }

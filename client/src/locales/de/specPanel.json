@@ -11,21 +11,26 @@
     "discarded": "Verworfen"
   },
   "standing": {
-    "queued": "Wartet auf den Start",
+    "queued": "Wartet auf einen Platz",
     "working": "Arbeitet allein",
     "delivering": "Liefert",
     "paused-quota": "Pausiert: Nutzungslimit",
     "paused-network": "Pausiert: keine Verbindung",
+    "paused-provider": "Pausiert: Dienst gestört",
+    "paused-signin": "Pausiert: Anmeldung nötig",
+    "paused-engine": "Pausiert: Fehler beim Agenten",
     "paused-limit": "Pausiert: Ausgabenlimit",
     "watching-ci": "Beobachtet die Checks",
     "delivered": "Geliefert",
-    "stopped": "Gestoppt"
+    "stopped": "Gestoppt",
+    "nextTry": "Nächster Versuch um {{time}}"
   },
   "mode": {
     "live": "Mit dir",
     "alone": "Auf einem Rail",
     "goLive": "Live mit ihm arbeiten",
     "goAlone": "Allein weitermachen lassen…",
+    "goesBack": "Schreibt eine halbe Stunde lang niemand, macht der Agent allein weiter.",
     "explain": {
       "live": "Der Agent fragt dich, bevor er die Kriterien ändert, etwas außerhalb der Spec repariert oder liefert.",
       "alone": "Der Agent entscheidet, hält jede Entscheidung fest und liefert selbstständig. Schreib in die Unterhaltung, um einzugreifen."
@@ -429,7 +434,8 @@
       "prClosed": "Ihr Pull Request wurde ohne Merge geschlossen, die Arbeit ist also nicht eingeflossen. Starte sie erneut, um einen neuen zu öffnen, oder verwirf sie.",
       "missionElsewhere": "Ein anderer Computer führt ihre Mission weiter, hier hat also niemand an ihr gebaut. Ihre Arbeit ist, wo sie war: Führe zuerst die Mission hier weiter, oder starte sie erneut, dann baut sie eine neue Mission.",
       "missionArchived": "Ihre Mission wurde archiviert oder gelöscht, also hat niemand an ihr gebaut. Ihre Arbeit ist, wo sie war: Stelle die Mission wieder her und starte sie erneut, oder starte sie einfach erneut, dann baut sie eine neue Mission."
-    }
+    },
+    "said": "Der letzte Zug ist fehlgeschlagen: {{said}}"
   },
   "stopBuild": {
     "action": "Nicht weiterbauen…",
@@ -455,9 +461,17 @@
     "ended-mission": "Die Checks des Pull Requests schlagen fehl, und ihre Mission ist nicht hier oder archiviert, also kann sie niemand beheben: Rail beendet, die Lieferung bleibt bestehen.",
     "waiting-quota": "Wartet darauf, dass das Nutzungslimit des Anbieters zurückgesetzt wird.",
     "waiting-network": "Wartet darauf, dass die Verbindung zurückkommt.",
+    "waiting-provider": "Wartet darauf, dass der Dienst des Anbieters wieder läuft.",
+    "waiting-signin": "Wartet darauf, dass du dich anmeldest.",
+    "waiting-engine": "Der Agent startet nicht oder scheitert immer wieder.",
     "waiting-limit": "Wartet darauf, dass ein Ausgabenlimit zurückgesetzt oder erhöht wird.",
     "waiting-ci": "Wartet auf die Checks des Pull Requests.",
-    "waiting-queue": "Wartet auf einen Platz: Andere Rails arbeiten."
+    "waiting-queue": "Wartet auf einen Platz: Andere Rails arbeiten.",
+    "resumed": "Das Warten ist vorbei: Der Agent arbeitet wieder.",
+    "rejoined": "Eine halbe Stunde lang hat niemand geschrieben: Sie hat die Spec wieder auf ihr Rail gesetzt.",
+    "slept": "Dieser Computer war von {{from}} bis {{to}} im Ruhezustand.",
+    "closed": "Specrails war von {{from}} bis {{to}} geschlossen.",
+    "waiting-delivery": "Die Arbeit ist fertig, konnte aber nicht geliefert werden: {{said}}"
   },
   "tasks": {
     "heading": "Wartet auf dich",

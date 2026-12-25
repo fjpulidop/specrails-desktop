@@ -154,5 +154,6 @@
   "refused.ask.changed-since": "対象だった内容は、もうありません。もう一度確認してください。",
   "refused.ask.invalid-state": "このミッションは、このコンピューターではメッセージを受け取りません。そのため、送れるエージェントがいません。",
   "refused.sketch.no-sketch": "スケッチはありません。",
-  "agree.can_undo": "まだ何も実装されていない間は、元に戻せます。"
+  "agree.can_undo": "まだ何も実装されていない間は、元に戻せます。",
+  "summary.retrying": "再試行中…"
 }

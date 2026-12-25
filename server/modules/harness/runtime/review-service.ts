@@ -143,7 +143,7 @@ interface ReviewAnswer { parsed: NonNullable<ReturnType<typeof parseReview>>; us
 /** Runs the reviewer on what is prepared, twice at most. Writes nothing in the Spec. */
 async function readReview(env: BuildEnv, id: number, deps: ReviewDeps, { kind, round, cwd, material }: PreparedReview, signal?: AbortSignal): Promise<ReviewAnswer> {
   const { record } = material
-  const client = await deps.host.acquire(deps.scope).catch(error => { throw new HarnessFailure(`The agent session host is not available: ${error instanceof Error ? error.message : String(error)}`, error) })
+  const client = await deps.host.acquire(deps.scope).catch(error => { const said = `The agent session host is not available: ${error instanceof Error ? error.message : String(error)}`; throw new HarnessFailure(said, error, { of: deps.reviewer.driver, why: 'engine', said }) })
   const driver = (client.initialize?.drivers ?? []).find((item: DriverDescriptor) => item.id === deps.reviewer.driver)
   let failure: unknown
   for (let attempt = 1; attempt <= 2; attempt++) {

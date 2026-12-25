@@ -39,7 +39,14 @@
     "hold.stopped_why.prClosed": "specPanel:stop.why.prClosed",
     "hold.stopped_why.missionElsewhere": "specPanel:stop.why.missionElsewhere",
     "hold.stopped_why.missionArchived": "specPanel:stop.why.missionArchived",
-    "refused.cloud_slow_down": "specPanel:errors.cloudSlowDown"
+    "refused.cloud_slow_down": "specPanel:errors.cloudSlowDown",
+    "hold.quota": "specPanel:log.waiting-quota",
+    "hold.capacity": "specPanel:log.waiting-queue",
+    "hold.network": "specPanel:log.waiting-network",
+    "hold.provider": "specPanel:log.waiting-provider",
+    "hold.signin": "specPanel:log.waiting-signin",
+    "hold.engine": "specPanel:log.waiting-engine",
+    "offer.retry": "inbox:actions.retry"
   },
   "specs": {
     "field.title": "cloudProfiles:field.title",
@@ -67,7 +74,8 @@
     "refused.version.no-criteria-then": "specPanel:history.refused.no-criteria-then",
     "refused.version.changed-since": "specPanel:history.refused.changed-since",
     "refused.version.being-built": "specPanel:history.refused.being-built",
-    "refused.version.person-only": "specPanel:history.refused.person-only"
+    "refused.version.person-only": "specPanel:history.refused.person-only",
+    "summary.retrying": "jira:outbox.retrying"
   },
   "cloud": {
     "error.not_compared": "cloudProfiles:errors.not_compared",
@@ -131,5 +139,12 @@
     "order.where.noProject": "cloudProfiles:orders.where.noProject",
     "order.where.begun": "cloudProfiles:orders.where.begun",
     "order.where.begunHere": "cloudProfiles:orders.where.begunHere"
+  },
+  "inbox": {
+    "kind.engine_signin": "inbox:kinds.engineSignin",
+    "kind.engine_fails": "inbox:kinds.engineFails",
+    "kind.engine_git": "inbox:kinds.engineGit",
+    "hold.engine_sign_in": "inbox:engine.signIn",
+    "hold.engine_sign_in_to": "inbox:engine.signInTo"
   }
 }

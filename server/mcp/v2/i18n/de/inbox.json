@@ -49,5 +49,11 @@
   "error.gone": "Dieser Eintrag wartet nicht mehr (er wurde vielleicht schon erledigt).",
   "error.unknown_offer": "\"{{offerId}}\" ist kein Angebot dieses Eintrags. Angebote: {{offers}}.",
   "error.stale": "Der Eintrag hat sich geändert, seit du ihn gelesen hast; lies ihn erneut, bevor du handelst.",
-  "error.bad_until": "until muss eine ISO-Zeit in der Zukunft sein oder 1h/3h/1d/tomorrow."
+  "error.bad_until": "until muss eine ISO-Zeit in der Zukunft sein oder 1h/3h/1d/tomorrow.",
+  "kinds.engine": "{{count}} fehlende Voraussetzung(en)",
+  "kind.engine_signin": "Anmeldung nötig",
+  "kind.engine_fails": "Der Agent scheitert immer wieder",
+  "kind.engine_git": "Git braucht dich",
+  "hold.engine_sign_in": "Führe {{command}} in einem Terminal auf diesem Computer aus und klicke dann auf „Wiederholen“. Danach machen alle wartenden Specs weiter.",
+  "hold.engine_sign_in_to": "Melde dich auf diesem Computer bei {{engine}} an und klicke dann auf „Wiederholen“. Danach machen alle wartenden Specs weiter."
 }

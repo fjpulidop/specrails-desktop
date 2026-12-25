@@ -266,7 +266,7 @@ describe('the supervisor, running over the chains', () => {
   const ports = (): ChainPorts => ({
     projects: () => [{ projectId: 'p1', env }],
     start: vi.fn(async (_project, chainEnv, _chain, record) => {
-      if (failNext) { const reason = failNext; failNext = undefined; throw new Error(reason) }
+      if (failNext) { const reason = failNext; failNext = undefined; throw new SpecRecordError('invalid-state', reason) }
       started.push(record.id)
       writeSpecWorkspace(chainEnv.projectHome, record.id, { repositories: [{ id: 'app', name: 'App', path: path.join(root, 'wt'), baseSha: 'a', branch: 'feat/m' }], createdAt: NOW })
       return changeSpec(PERSON, chainEnv, record.id, (current, at) => ({ ...current, state: 'building' as const, mode: 'alone' as const, conversationId: `conv-of-${record.id}`, updatedAt: at }))

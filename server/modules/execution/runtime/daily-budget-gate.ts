@@ -33,7 +33,7 @@ export function readCapStatuses(options: DailyBudgetGateOptions, at: Date): CapS
       budgetUsd: snapshot.budget,
       spentUsd: snapshot.totalSpend,
       exhausted: period === 'day' ? isDailyBudgetExceeded(snapshot) : isCapExceeded(snapshot.budget, snapshot.totalSpend),
-      resetsAt: period === 'day' ? dailyBudgetResetsAt(scope, at) : periodResetsAtIso(period, at),
+      resetsAt: period === 'day' ? dailyBudgetResetsAt(at) : periodResetsAtIso(period, at),
     })
   }
   push('project', 'day', storage.project(options.projectId, () => localDayStartIso(at)))

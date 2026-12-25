@@ -141,7 +141,9 @@ const coreDependencies: Record<string, string[]> = {
   'harness/domain/intent-sketch.ts': ['../../specs/domain/intent-card', '../../specs/domain/spec-record'],
   'harness/domain/intent-reader.ts': ['../../specs/domain/intent-card', '../../specs/domain/spec-record'],
   'harness/domain/reviewer.ts': ['../../specs/domain/spec-record', './instructions', './verification'],
-  'harness/domain/supervisor.ts': ['../../specs/domain/spec-record', './instructions'],
+  // Whether an engine takes work, from how its last turns ended: pure, over what it is given.
+  'harness/domain/engine-wait.ts': [],
+  'harness/domain/supervisor.ts': ['../../specs/domain/spec-record', './engine-wait', './instructions'],
   // Project rules inventory (.specrails/rules.json, annex D.5): pure parsing.
   'project-rules/domain.ts': [],
   // Inbox (needs-you read-model): pure vocabulary; the collector depends only on its own port.

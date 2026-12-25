@@ -39,10 +39,12 @@ export function specJournalDrafts(message: unknown): JournalDraft[] {
     // They agreed to have it built, and nobody builds it.
     const failed = state === 'saved' ? row(summary.notStarted) : null
     const pending = Number(row(summary.amendments)?.pending ?? 0) > 0
+    // One of the rails that wait asks the person, for all that wait for the same.
+    const asks = state === 'building' || state === 'delivered' ? text(row(msg.asks)?.why) : null
     return [{
       projectId, refKind: 'spec', refId: String(id), kind: 'spec.state', status: state,
-      hold: state === 'stopped' && typeof stop?.rule === 'string' ? stop.rule : failed ? 'start' : waits,
-      attention: state === 'stopped' || failed ? 'blocked' : pending || waits === 'asks' ? 'question' : waits === 'ready' ? 'approval' : waits,
+      hold: state === 'stopped' && typeof stop?.rule === 'string' ? stop.rule : failed ? 'start' : asks ?? waits,
+      attention: state === 'stopped' || failed || asks ? 'blocked' : pending || waits === 'asks' ? 'question' : waits === 'ready' ? 'approval' : waits,
       settled: SETTLED_SPEC.has(state),
       title: text(summary.title, 120), detail: state === 'stopped' ? text(stop?.reason) : text(failed?.reason),
       data: typeof row(summary.delivery)?.prUrl === 'string' ? { prUrl: row(summary.delivery)!.prUrl as string } : null,

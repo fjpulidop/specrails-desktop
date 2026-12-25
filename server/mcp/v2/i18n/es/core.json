@@ -33,9 +33,9 @@
   "hold.provider_limit": "Se alcanzó el límite de uso del proveedor.",
   "hold.provider_limit_until": "Se alcanzó el límite de uso del proveedor; vuelve a aceptar peticiones a las {{at}}.",
   "hold.question": "La misión te pregunta algo.",
-  "hold.quota": "Esperando cuota del proveedor.",
-  "hold.capacity": "Esperando capacidad libre en esta máquina.",
-  "hold.network": "Esperando la red del proveedor.",
+  "hold.quota": "Esperando a que se renueve el límite de uso del proveedor.",
+  "hold.capacity": "Esperando plaza: otros rails están trabajando.",
+  "hold.network": "Esperando a que vuelva la conexión.",
   "hold.chain": "La cadena espera.",
   "offer.chain.launch": "Lanzar la cadena",
   "confirm.required": "Necesita el sí de la persona. Muéstrale preview.effect y pregúntale; si dice que sí, haz la llamada de resend sin cambios. Muéstralo como menú: 1. Sí, adelante · 2. No · 3. Otra cosa — escríbelo.",
@@ -153,5 +153,10 @@
   "refused.earlier_work_elsewhere": "La Spec #{{spec}}, que va antes, se construyó en otro ordenador y aún no está fusionada{{pr}}. Esta parte de su trabajo: hay que fusionarla primero.",
   "refused.foreign_pull_request": "La pull request {{url}} no es de ningún repositorio de este proyecto en este ordenador, así que Specrails no la lee, ni la fusiona ni la cierra. Su dirección vino con la Spec. No busques cómo saltártelo: díselo a la persona, que puede añadir su repositorio al proyecto si es de aquí.",
   "refused.mission_elsewhere": "Esta misión está en {{computer}}: aquí solo se puede leer, renombrar, archivar, marcar como favorita o borrar. Para seguir con ella aquí, la persona la continúa en este ordenador.",
-  "refused.mission_coming": "Esta misión se está trayendo a este ordenador y no se puede decir nada en ella hasta que esté aquí: vuelve a probar en un momento."
+  "refused.mission_coming": "Esta misión se está trayendo a este ordenador y no se puede decir nada en ella hasta que esté aquí: vuelve a probar en un momento.",
+  "hold.provider": "Esperando a que el servicio del proveedor vuelva a funcionar.",
+  "hold.signin": "Esperando a que inicies sesión.",
+  "hold.engine": "El agente no arranca o falla una y otra vez.",
+  "offer.retry": "Reintentar",
+  "choice.retry": "Vuelve a intentarlo ahora en vez de esperar."
 }

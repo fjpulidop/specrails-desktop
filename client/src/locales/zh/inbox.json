@@ -27,7 +27,10 @@
     "deliveryFindings": "审查发现仍在阻止它",
     "chainStopped": "链在等待一个已停止的 Spec",
     "chainHeld": "链已暂缓",
-    "abandoned": "已没有电脑在构建"
+    "abandoned": "已没有电脑在构建",
+    "engineSignin": "需要登录",
+    "engineFails": "代理一直出错",
+    "engineGit": "Git 需要你处理"
   },
   "actions": {
     "open": "打开",
@@ -98,5 +101,10 @@
   },
   "missionCard": {
     "networkWait": "连接已断开 · 等你处理"
+  },
+  "engine": {
+    "signIn": "请在这台电脑的终端中运行 {{command}}，然后点击“重试”。所有等待中的 Spec 都会继续。",
+    "signInTo": "请在这台电脑上登录 {{engine}}，然后点击“重试”。所有等待中的 Spec 都会继续。",
+    "lastTry": "上次重试：{{time}}"
   }
 }

@@ -27,7 +27,10 @@
     "deliveryFindings": "Des remarques de revue bloquent encore",
     "chainStopped": "Chaîne en attente d’une Spec arrêtée",
     "chainHeld": "Chaîne retenue",
-    "abandoned": "Plus personne ne la construit"
+    "abandoned": "Plus personne ne la construit",
+    "engineSignin": "Compte non connecté",
+    "engineFails": "L’agent échoue à chaque fois",
+    "engineGit": "Git a besoin de vous"
   },
   "actions": {
     "open": "Ouvrir",
@@ -98,5 +101,10 @@
   },
   "missionCard": {
     "networkWait": "Connexion perdue · vous attend"
+  },
+  "engine": {
+    "signIn": "Exécutez {{command}} dans un terminal de cet ordinateur, puis cliquez sur « Réessayer ». Toutes les Specs qui attendent reprendront.",
+    "signInTo": "Connectez-vous à {{engine}} sur cet ordinateur, puis cliquez sur « Réessayer ». Toutes les Specs qui attendent reprendront.",
+    "lastTry": "Dernier essai : {{time}}"
   }
 }

@@ -154,5 +154,6 @@
   "refused.ask.changed-since": "所指的内容已经不在了。请再看一遍。",
   "refused.ask.invalid-state": "它的任务在这台电脑上不接收消息，因此没有可以发送的代理。",
   "refused.sketch.no-sketch": "它没有草图。",
-  "agree.can_undo": "在尚未构建任何内容之前，你可以撤销。"
+  "agree.can_undo": "在尚未构建任何内容之前，你可以撤销。",
+  "summary.retrying": "正在重试…"
 }

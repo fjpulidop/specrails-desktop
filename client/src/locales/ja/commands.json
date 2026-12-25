@@ -484,5 +484,9 @@
       "missionReplied": "{{title}} が返信しました",
       "untitledMission": "あなたのミッション"
     }
+  },
+  "quit": {
+    "desc": "今終了すると {{what}} が停止します。",
+    "goOn": "次に Specrails を開くと、Spec の作業は続きから再開します。"
   }
 }

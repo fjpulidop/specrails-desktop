@@ -27,7 +27,10 @@
     "deliveryFindings": "Achados da revisão ainda o bloqueiam",
     "chainStopped": "Cadeia à espera de uma Spec parada",
     "chainHeld": "Cadeia retida",
-    "abandoned": "Já ninguém a constrói"
+    "abandoned": "Já ninguém a constrói",
+    "engineSignin": "É preciso iniciar sessão",
+    "engineFails": "O agente está sempre a falhar",
+    "engineGit": "O Git precisa de si"
   },
   "actions": {
     "open": "Abrir",
@@ -98,5 +101,10 @@
   },
   "missionCard": {
     "networkWait": "Conexão perdida · aguarda você"
+  },
+  "engine": {
+    "signIn": "Execute {{command}} num terminal deste computador e depois clique em «Tentar novamente». Todas as Specs que estão à espera continuam.",
+    "signInTo": "Inicie sessão em {{engine}} neste computador e depois clique em «Tentar novamente». Todas as Specs que estão à espera continuam.",
+    "lastTry": "Última tentativa: {{time}}"
   }
 }

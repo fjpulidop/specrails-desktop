@@ -9,6 +9,7 @@ import type { SpecChain } from '../../specs/domain/spec-chain'
 import type { SpecProgress } from '../../specs/domain/spec-progress'
 import type { SpecChange } from '../../specs/runtime/spec-records'
 import type { CiState } from '../domain/supervisor'
+import { ANSWERED_AFTER, engineWait, isCut, isDue, isUnheard, TOGETHER, type EngineTurn, type EngineWait } from '../domain/engine-wait'
 import type { BuildEnv } from './build-service'
 import { closeMergedSpecs, noteLateChecks, onRailLaunched, superviseRails, wakeConflictedDeliveries, type ConversationFacts, type RailPorts } from './rail-supervisor'
 import { superviseChains, type ChainPorts } from './chain-build'
@@ -26,18 +27,29 @@ export interface RailPortDeps {
   projects: () => Array<{ projectId: string; path: string; env: BuildEnv }>
   /** A conversation as it is here, or null when it is gone. `elsewhere`: another computer has it (`coming`: it is on its way here). */
   mission: (conversationId: string) => (MissionHere & { provider: string }) | null
+  /** How long nothing ran on this computer between two moments: it slept, or the app was closed. */
+  lost?: (from: number, to: number) => number
   /** Finished turns of a conversation since a moment: how many, how long, how much. */
   totals: (conversationId: string, since: string) => ConversationTotals
   busy: (conversationId: string) => boolean
+  /** Whether its engine has answered the turn that is running: it has said or done something. */
+  answered?: (conversationId: string) => boolean
   /** When the turn that is running started. Without it, its time counts from when it was first seen running. */
   turnStartedAt?: (conversationId: string) => string | undefined
   /** The step of its plan a conversation is on, when it has one it has touched since a moment. */
   planStep?: (conversationId: string, since: string) => SpecProgress['step'] | null
   networkWaiting: (conversationId: string) => boolean
+  /** The last turns of an engine, whoever asked for them, the last one first (server/engine-turns.ts). */
+  engineTurns?: (providerId: string) => EngineTurn[]
+  /** Those of one conversation. */
+  turnsOf?: (conversationId: string) => EngineTurn[]
   /** When a provider that refused for its usage limit takes work again; null when it is not refusing. */
   quotaResumeAt: (providerId: string) => string | null
-  startTurn: (conversationId: string, text: string, key: string) => void
+  startTurn: (conversationId: string, text: string, key: string) => void | Promise<'started' | 'skipped'>
+  lastSaidAt?: (conversationId: string) => string | null
   abort: (...cut: Parameters<RailPorts['interrupt']>) => void
+  /** Asks again for a delivery that could not go out, without a turn of its agent (`repeatDelivery`, project-router-tickets-build.ts). */
+  deliverAgain?: (projectId: string, id: number) => void
   /** Whether a pull request is of a repository of the project. Nothing is asked about any other: what its record says may have been written on another computer. */
   isOurs: (projectId: string, prUrl: string) => Promise<boolean>
   readCi: (cwd: string, prUrl: string) => Promise<CiReading>
@@ -62,6 +74,25 @@ export function createRailPorts(deps: RailPortDeps): RailPorts {
   const now = deps.now ?? (() => new Date())
   // A turn that is still running is not in the totals yet.
   const seenLive = new Map<string, number>()
+  /** The turns that run and whose engine answers: of which engine, and since when they run. */
+  const answered = new Map<string, { engine: string; since: number }>()
+  /** It began after what failed, or goes on some time later. Of a service that fails after a while, words are not enough: it has to live longer. */
+  function isOver({ since }: { since: number }, { last, isSlow }: EngineWait): boolean {
+    const at = now().getTime(), failed = Date.parse(last)
+    return (since > failed || at - failed >= TOGETHER) && (!isSlow || at - since > ANSWERED_AFTER)
+  }
+  /** Its last turns failed and it answers one now: the wait is over for everybody. */
+  const isBack = (engine: string, wait: EngineWait): boolean => [...answered.values()].some(turn => turn.engine === engine && isOver(turn, wait))
+  const readings = new Map<string, { value: Awaited<ReturnType<RailPorts['ci']>>; asking?: true }>()
+  async function readChecks(projectId: string, record: SpecRecord): ReturnType<RailPorts['ci']> {
+    const prUrl = record.delivery?.prUrl
+    const project = deps.projects().find(item => item.projectId === projectId)
+    if (!prUrl || !project) return { state: 'none' }
+    // As when it cannot be read: nobody is woken by it, and the rail does not end as if its checks had passed.
+    if (!await deps.isOurs(projectId, prUrl)) return { state: 'pending' }
+    const reading = await deps.readCi(project.path, prUrl)
+    return { state: CI[reading.state], ...(reading.headSha ? { head: reading.headSha } : {}), ...(reading.failing.length ? { detail: `Failing: ${reading.failing.join(', ')}` } : {}) }
+  }
   /** When the running turn started: never before the moment that is asked about, which is when the Spec was saved. */
   function startOf(conversationId: string, since: string): number {
     const first = seenLive.get(conversationId) ?? now().getTime()
@@ -76,12 +107,18 @@ export function createRailPorts(deps: RailPortDeps): RailPorts {
       if (!mission || mission.elsewhere) return undefined
       const totals = deps.totals(conversationId, since)
       const resumeAt = deps.quotaResumeAt(mission.provider)
-      const held = resumeAt && Date.parse(resumeAt) > now().getTime() ? 'quota' as const : deps.networkWaiting(conversationId) ? 'network' as const : 'no' as const
-      const turnLive = deps.busy(conversationId), step = deps.planStep?.(conversationId, since)
-      if (!turnLive) seenLive.delete(conversationId)
-      const start = turnLive ? startOf(conversationId, since) : undefined
+      const ofEngine = deps.engineTurns?.(mission.provider) ?? [], turns = deps.turnsOf?.(conversationId) ?? []
+      const turnLive = deps.busy(conversationId), step = deps.planStep?.(conversationId, since), start = turnLive ? startOf(conversationId, since) : undefined
+      if (start === undefined) { seenLive.delete(conversationId); answered.delete(conversationId) }
+      else if (deps.answered?.(conversationId)) answered.set(conversationId, { engine: mission.provider, since: start })
+      const failing = engineWait(ofEngine), wait = failing && isBack(mission.provider, failing) ? null : failing, itsOwn = engineWait(turns, true)
+      // Neither a session nor a line is of one Spec: when its engine answers another, it waits no more for its own hour.
+      const own = itsOwn && (itsOwn.why === 'signin' || itsOwn.why === 'network') && isBack(mission.provider, itsOwn) ? null : itsOwn
+      // A turn that its engine answers is work, whatever happened to the others; one that only tries again still waits.
+      const live = answered.get(conversationId), isAnswered = !!live && [failing, itsOwn].every(item => !item || isOver(live, item))
+      const held = isAnswered ? 'no' as const : resumeAt && Date.parse(resumeAt) > now().getTime() ? 'quota' as const : wait ? wait.why : own && !isDue(own.next, now().getTime()) ? own.why : deps.networkWaiting(conversationId) ? 'network' as const : 'no' as const
       return {
-        turnLive, held, workedMs: totals.workedMs + (start === undefined ? 0 : Math.max(0, now().getTime() - start)), spentUsd: totals.spentUsd, turnsEnded: totals.turns,
+        turnLive, held, ...(wait ? { wait: { ...wait, engine: mission.provider } } : {}), ...(own ? { own: { ...own, engine: mission.provider } } : {}), ...(isCut(turns, ofEngine) ? { isLastCut: true } : {}), ...(isUnheard(turns) ? { isUnheard: true } : {}), workedMs: totals.workedMs + (start === undefined ? 0 : Math.max(0, now().getTime() - start - (deps.lost?.(start, now().getTime()) ?? 0))), spentUsd: totals.spentUsd, turnsEnded: totals.turns,
         endedMs: totals.workedMs, ...(start === undefined ? {} : { workingSince: new Date(start).toISOString() }), ...(step ? { step } : {}),
       }
     },
@@ -92,18 +129,22 @@ export function createRailPorts(deps: RailPortDeps): RailPorts {
     },
     say: (conversationId, text, key) => deps.startTurn(conversationId, text, key),
     // A note for a turn that is running waits its turn behind it: the agent reads it next.
-    note: (conversationId, text) => deps.startTurn(conversationId, text, `rail-note:${conversationId}:${text.length}:${text.slice(0, 24)}`),
+    note: (conversationId, text) => { void deps.startTurn(conversationId, text, `rail-note:${conversationId}:${text.length}:${text.slice(0, 24)}`) },
     async interrupt(...cut) { deps.abort(...cut) },
+    ...(deps.deliverAgain ? { deliverAgain: deps.deliverAgain } : {}),
+    /** What was read last: the answer of now is for the next look. */
     async ci(projectId, record) {
-      const prUrl = record.delivery?.prUrl
-      const project = deps.projects().find(item => item.projectId === projectId)
-      if (!prUrl || !project) return { state: 'none' }
-      // As when it cannot be read: nobody is woken by it, and the rail does not end as if its checks had passed.
-      if (!await deps.isOurs(projectId, prUrl)) return { state: 'pending' }
-      const reading = await deps.readCi(project.path, prUrl)
-      return { state: CI[reading.state], ...(reading.headSha ? { head: reading.headSha } : {}), ...(reading.failing.length ? { detail: `Failing: ${reading.failing.join(', ')}` } : {}) }
+      if (!record.delivery?.prUrl) return { state: 'none' }
+      const key = `${projectId}:${record.id}:${record.delivery.prUrl}`, known = readings.get(key)
+      if (!known?.asking) {
+        const value = known?.value ?? { state: 'pending' as CiState }
+        readings.set(key, { value, asking: true })
+        void readChecks(projectId, record).catch(() => value).then(read => readings.set(key, { value: read }))
+      }
+      return readings.get(key)!.value
     },
     capacity: deps.capacity,
+    ...(deps.lastSaidAt ? { lastSaidAt: deps.lastSaidAt } : {}),
     async pullRequest(projectId, prUrl) {
       const project = deps.projects().find(item => item.projectId === projectId)
       return project && await deps.isOurs(projectId, prUrl) ? deps.readPullRequest(project.path, prUrl) : 'unknown'
@@ -113,6 +154,7 @@ export function createRailPorts(deps: RailPortDeps): RailPorts {
     ...(deps.chainMoved ? { chainMoved: deps.chainMoved } : {}),
     delivering: deps.delivering,
     ...(deps.limitSpent ? { limitSpent: deps.limitSpent } : {}),
+    ...(deps.lost ? { lost: deps.lost } : {}),
     now,
   }
 }
@@ -125,8 +167,14 @@ export interface RailSupervisor { stop(): void; wake(): void }
  * first turn as soon as whoever launched it is done. Every `mergedEvery` passes it also looks
  * at the pull requests of what was delivered.
  */
-export function startRailSupervisor(ports: RailPorts, intervalMs = 15_000, onError: (error: unknown) => void = error => console.error('[harness] supervisor pass failed:', error), mergedEvery = 20, chains?: ChainPorts): RailSupervisor {
+export function startRailSupervisor(ports: RailPorts, intervalMs = 15_000, onError: (error: unknown) => void = error => console.error('[harness] supervisor pass failed:', error), mergedEvery = 20, chains?: ChainPorts, isSettled: () => boolean = () => true): RailSupervisor {
   let running = false, stopped = false, passes = 0
+  /** What is done beside the look at the rails, one at a time: however long it takes, no rail waits for it. */
+  const beside = (work: () => Promise<unknown>): (() => void) => {
+    let isUnderWay = false
+    return () => { if (!isUnderWay) { isUnderWay = true; void work().catch(onError).finally(() => { isUnderWay = false }) } }
+  }
+  const lookAtChains = beside(async () => { if (chains) await superviseChains(chains) }), lookAtMerges = beside(async () => { await closeMergedSpecs(ports); await noteLateChecks(ports); await wakeConflictedDeliveries(ports) })
   // A launch nobody has looked at yet: noted until a pass that begins after it.
   let launched = false
   const run = (work: () => Promise<unknown>): void => {
@@ -137,14 +185,12 @@ export function startRailSupervisor(ports: RailPorts, intervalMs = 15_000, onErr
   const soon = (): void => { setImmediate(() => { if (launched && !running && !stopped) run(() => rails(true)) }) }
   const wake = (): void => { launched = true; if (!running) soon() }
   const timer = setInterval(() => {
-    if (running) return
-    const lookAtMerges = ++passes % mergedEvery === 0
-    run(async () => {
-      // Chains first: the Spec a chain starts in this pass is a rail the same pass gives its first turn.
-      if (chains) await superviseChains(chains).catch(onError)
-      await rails()
-      if (lookAtMerges) { await closeMergedSpecs(ports); await noteLateChecks(ports); await wakeConflictedDeliveries(ports) }
-    })
+    // A closed computer wakes for some seconds: what began then would sleep again half done. What a person launches does not wait.
+    if (running || !isSettled()) return
+    // The Spec that a chain starts is launched like any other: it is looked at at once.
+    lookAtChains()
+    run(() => rails())
+    if (++passes % mergedEvery === 0) lookAtMerges()
   }, intervalMs)
   if (typeof timer.unref === 'function') timer.unref()
   const deaf = onRailLaunched(wake)

@@ -6,6 +6,7 @@
  * of the Spec hold. Every stop names the rule that caused it.
  */
 import type { SpecMode, SpecRules, SpecState, SpecStop } from '../../specs/domain/spec-record'
+import type { WaitReason } from './engine-wait'
 import { RAIL_START_TEXT } from './instructions'
 
 export type CiState = 'none' | 'pending' | 'passing' | 'failing' | 'conflict'
@@ -24,13 +25,22 @@ export interface RailFacts {
    * count), or a spending limit of the project or of the app that is used up for now (`limit`):
    * nothing new is started or said until it resets or the person raises it.
    */
-  held: 'no' | 'quota' | 'network' | 'limit'
+  held: 'no' | WaitReason | 'limit'
+  /**
+   * Its work is finished, and a delivery of it could not go out for something that passes: what is missing, and whether it is
+   * time to ask for it again. Specrails does that by itself.
+   */
+  undelivered?: { why: WaitReason | 'limit'; isDue: boolean }
   /** Time the agent has worked on this Spec, without the time it was held. */
   workedMs: number
   /** What it has spent; null when the provider does not say. */
   spentUsd: number | null
   /** Turns in a row that ended without the content changing and without a delivery. */
   idleTurns: number
+  /** None of its turns has been answered yet: what it was told to begin with is still to be heard. */
+  isUnheard?: boolean
+  /** What was said when its last turn failed. */
+  failedWith?: string
   /** How many verifications in a row ended with the same failure on the same content. */
   sameFailure: number
   /** Failures of Specrails itself in a row. */
@@ -45,13 +55,15 @@ export interface RailFacts {
 
 export type RailAction =
   | { kind: 'none' }
-  /** Held by the provider, the network or a spending limit, or waiting for checks or a place: nothing to do but wait. */
-  | { kind: 'wait'; why: 'quota' | 'network' | 'limit' | 'ci' | 'queue' }
+  /** Held by the provider, the network or a spending limit, or waiting for checks or a place: nothing to do but wait. `interrupt`: a turn that has nothing left to do is running and is cut. */
+  | { kind: 'wait'; why: WaitReason | 'limit' | 'ci' | 'queue'; interrupt?: true }
+  /** Ask again for the delivery that could not go out, without a turn of its agent. */
+  | { kind: 'deliver' }
   /** Say something to the agent: a new turn when it is idle, a note into the turn when one is running. */
   | { kind: 'tell'; about: 'start' | 'continue' | 'budget' | 'noProgress' | 'ci' | 'conflict'; text: string }
   /** End the work without a delivery. `interrupt`: a turn is running and has to be cut first. */
-  | { kind: 'stop'; rule: SpecStop['rule']; reason: string; interrupt: false }
-  | { kind: 'stop'; rule: 'budget'; reason: string; interrupt: true }
+  | { kind: 'stop'; rule: SpecStop['rule']; reason: string; /** What its engine said, when its last turn failed. */ said?: string; interrupt: false }
+  | { kind: 'stop'; rule: 'budget'; reason: string; said?: undefined; interrupt: true }
   /**
    * The rail is over and its delivery stands. `passing`: the checks of its pull request pass.
    * `budget`, `specrailsFailure`: a rule ran out after the delivery and they do not pass; nothing is
@@ -100,6 +112,12 @@ export function superviseRail(facts: RailFacts): RailAction {
   }
   if (facts.mode !== 'alone' || !(building || delivered)) return { kind: 'none' }
   const budget = budgetUsed(facts)
+  if (facts.undelivered) {
+    // Nothing is left to do in it but to go out: no limit of the work stops it, and it does not need its agent.
+    const { why, isDue } = facts.undelivered
+    if (facts.turnLive) return budget.over ? { kind: 'wait', why, interrupt: true } : { kind: 'none' }
+    return isDue ? { kind: 'deliver' } : { kind: 'wait', why }
+  }
   // Once delivered, a rail never "stops": the delivery stands. When a rule runs out it just ends,
   // and it ends once, so nothing is said to the agent again and again. With its checks passing, or none
   // to pass, nothing was left to do: it is as ready as any other. While a turn runs they are not known.
@@ -118,21 +136,25 @@ export function superviseRail(facts: RailFacts): RailAction {
     if (facts.ci?.state === 'pending') return { kind: 'wait', why: 'ci' }
     return { kind: 'finish', why: facts.ci?.state === 'failing' || facts.ci?.state === 'conflict' ? 'mission' : 'passing', interrupt: false }
   }
-  if (facts.held !== 'no') return { kind: 'wait', why: facts.held }
-  if (!facts.started) return facts.queued ? { kind: 'wait', why: 'queue' } : { kind: 'tell', about: 'start', text: RAIL_TEXTS.start }
-  if (facts.harnessFailures > facts.rules.specrailsFailure.retries) return { kind: 'stop', rule: 'specrailsFailure', reason: `Specrails itself failed ${facts.harnessFailures} times in a row.`, interrupt: false }
-  if (budget.over) return { kind: 'stop', rule: 'budget', reason: budget.over, interrupt: false }
   if (delivered) {
     const ci = facts.ci
     if (!ci || ci.state === 'none' || ci.state === 'passing') return { kind: 'finish', why: 'passing', interrupt: false }
     if (ci.state === 'pending' || ci.wokenForThis) return { kind: 'wait', why: 'ci' }
+    if (facts.held !== 'no') return { kind: 'wait', why: facts.held }
+    if (facts.queued) return { kind: 'wait', why: 'queue' }
     return ci.state === 'conflict' ? { kind: 'tell', about: 'conflict', text: RAIL_TEXTS.conflict(ci.detail ?? '') } : { kind: 'tell', about: 'ci', text: RAIL_TEXTS.ci(ci.detail ?? '') }
   }
+  if (facts.held !== 'no') return { kind: 'wait', why: facts.held }
+  // One that waited gave its place to another: it asks for one again, as one that begins does.
+  if (facts.queued) return { kind: 'wait', why: 'queue' }
+  if (!facts.started) return { kind: 'tell', about: 'start', text: RAIL_TEXTS.start }
+  if (facts.harnessFailures > facts.rules.specrailsFailure.retries) return { kind: 'stop', rule: 'specrailsFailure', reason: `Specrails itself failed ${facts.harnessFailures} times in a row.`, interrupt: false }
+  if (budget.over) return { kind: 'stop', rule: 'budget', reason: budget.over, interrupt: false }
   const stuck = facts.rules.noProgress
   if (stuck) {
     const repeats = Math.max(facts.sameFailure, facts.idleTurns)
-    if (repeats >= stuck.stopAt) return { kind: 'stop', rule: 'noProgress', interrupt: false, reason: facts.sameFailure >= stuck.stopAt ? `The same verification failed ${facts.sameFailure} times on content that did not change.` : `${facts.idleTurns} turns in a row ended without anything changing.` }
+    if (repeats >= stuck.stopAt) return { kind: 'stop', rule: 'noProgress', interrupt: false, ...(facts.sameFailure >= stuck.stopAt ? { reason: `The same verification failed ${facts.sameFailure} times on content that did not change.` } : { reason: `${facts.idleTurns} turns in a row ended without anything changing.`, ...(facts.failedWith ? { said: facts.failedWith } : {}) }) }
     if (repeats >= stuck.warnAt && !facts.told.noProgress) return { kind: 'tell', about: 'noProgress', text: RAIL_TEXTS.noProgress }
   }
-  return { kind: 'tell', about: 'continue', text: RAIL_TEXTS.continue }
+  return { kind: 'tell', about: 'continue', text: facts.isUnheard ? RAIL_TEXTS.start : RAIL_TEXTS.continue }
 }

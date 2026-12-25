@@ -11,21 +11,26 @@
     "discarded": "Scartata"
   },
   "standing": {
-    "queued": "In attesa di iniziare",
+    "queued": "In attesa di un posto",
     "working": "Al lavoro da sola",
     "delivering": "In consegna",
     "paused-quota": "In pausa: limite di utilizzo",
     "paused-network": "In pausa: nessuna connessione",
+    "paused-provider": "In pausa: servizio non disponibile",
+    "paused-signin": "In pausa: accesso non effettuato",
+    "paused-engine": "In pausa: l’agente non funziona",
     "paused-limit": "In pausa: limite di spesa",
     "watching-ci": "Monitoraggio dei controlli",
     "delivered": "Consegnata",
-    "stopped": "Fermata"
+    "stopped": "Fermata",
+    "nextTry": "Prossimo tentativo: {{time}}"
   },
   "mode": {
     "live": "Con te",
     "alone": "Su un rail",
     "goLive": "Lavora con lui dal vivo",
     "goAlone": "Lascialo proseguire da solo…",
+    "goesBack": "Se nessuno scrive per mezz’ora, l’agente prosegue da solo.",
     "explain": {
       "live": "L’agente ti chiede prima di emendare un criterio, di correggere qualcosa fuori dalla Spec o di consegnare.",
       "alone": "L’agente decide, annota ogni decisione e consegna da solo. Scrivi nella conversazione per intervenire."
@@ -429,7 +434,8 @@
       "prClosed": "La sua pull request è stata chiusa senza essere unita, quindi il lavoro non è entrato. La rilanci per aprirne una nuova, oppure la scarti.",
       "missionElsewhere": "Un altro computer continua la sua missione, quindi qui nessuno la stava costruendo. Il suo lavoro è dov’era: continua prima la missione qui, oppure rilanciala e la costruisce una nuova missione.",
       "missionArchived": "La sua missione è stata archiviata o eliminata, quindi nessuno la stava costruendo. Il suo lavoro è dov’era: ripristina la missione e rilanciala, oppure rilanciala e basta e la costruisce una nuova missione."
-    }
+    },
+    "said": "L’ultimo turno non è riuscito: {{said}}"
   },
   "stopBuild": {
     "action": "Smetti di costruirla…",
@@ -455,9 +461,17 @@
     "ended-mission": "I controlli della pull request falliscono e la sua missione non è qui o è archiviata, quindi nessuno può sistemarli: il rail è finito e la consegna resta com’è.",
     "waiting-quota": "In attesa che il limite di utilizzo del provider venga ripristinato.",
     "waiting-network": "In attesa che torni la connessione.",
+    "waiting-provider": "In attesa che il servizio del provider torni a funzionare.",
+    "waiting-signin": "In attesa che tu acceda.",
+    "waiting-engine": "L’agente non parte o continua a fallire.",
     "waiting-limit": "In attesa che un limite di spesa venga ripristinato o aumentato.",
     "waiting-ci": "In attesa dei controlli della pull request.",
-    "waiting-queue": "In attesa di un posto: altri rail stanno lavorando."
+    "waiting-queue": "In attesa di un posto: altri rail stanno lavorando.",
+    "resumed": "L’attesa è finita: l’agente è tornato al lavoro.",
+    "rejoined": "Nessuno ha scritto per mezz’ora: ha rimesso la Spec sul suo rail.",
+    "slept": "Questo computer è rimasto in stop dalle {{from}} alle {{to}}.",
+    "closed": "Specrails è rimasto chiuso dalle {{from}} alle {{to}}.",
+    "waiting-delivery": "Il lavoro è finito, ma non è stato possibile consegnarlo: {{said}}"
   },
   "tasks": {
     "heading": "Tocca a te",

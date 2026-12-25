@@ -547,6 +547,7 @@
       "agent": "The agent is not installed there, or is signed out.",
       "repository": "One of its repositories is not on the computer that received it.",
       "fetch": "Its repository could not be brought up to date there.",
+      "no_access": "That computer has no access to the project's repository: sign in to Git there.",
       "base_branch": "The branch it starts from is not in the remote repository.",
       "findings": "The review found something else that blocks it.",
       "only_there": "That leaves Specrails, so it is answered only on the computer that has it.",

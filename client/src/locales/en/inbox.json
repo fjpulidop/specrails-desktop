@@ -27,7 +27,10 @@
     "deliveryFindings": "Review findings still block it",
     "chainStopped": "Chain waiting on a stopped Spec",
     "chainHeld": "Chain held",
-    "abandoned": "Nobody is building it any more"
+    "abandoned": "Nobody is building it any more",
+    "engineSignin": "Sign-in needed",
+    "engineFails": "The agent keeps failing",
+    "engineGit": "Git needs you"
   },
   "actions": {
     "open": "Open",
@@ -98,5 +101,10 @@
   },
   "missionCard": {
     "networkWait": "Connection lost · waiting for you"
+  },
+  "engine": {
+    "signIn": "Run {{command}} in a terminal on this computer, then press “Retry”. Every Spec that waits for it goes on.",
+    "signInTo": "Sign in to {{engine}} on this computer, then press “Retry”. Every Spec that waits for it goes on.",
+    "lastTry": "Last try: {{time}}"
   }
 }

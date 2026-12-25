@@ -52,7 +52,7 @@ export type SpecRuleName = keyof SpecRules
 export const SPEC_RULE_NAMES: readonly SpecRuleName[] = ['budget', 'machine', 'keepTheBar', 'personOnly', 'noProgress', 'specrailsFailure']
 
 /** `prClosed`: its pull request was closed without being merged. `missionElsewhere`, `missionArchived`: nobody can go on in the mission that builds it. */
-export interface SpecStop { rule: SpecRuleName | 'person' | 'prClosed' | 'missionElsewhere' | 'missionArchived'; reason: string; at: string }
+export interface SpecStop { rule: SpecRuleName | 'person' | 'prClosed' | 'missionElsewhere' | 'missionArchived'; reason: string; at: string; /** What its engine said when its last turns failed. */ said?: string }
 interface SpecDelivery { branch?: string; prUrl?: string; deliveredAt: string; commits: string[]; withOpenFindings?: boolean; unreviewedChanges?: boolean; pullRequests?: Array<{ repositoryId: string; branch: string; prUrl?: string; local?: true }> }
 
 /** Why a building could not start. `code` and `details`: which refusal it was, for the ones the app words itself. */
@@ -130,10 +130,12 @@ export type CheckClass = 'passed' | 'new' | 'preexisting' | 'flaky' | 'environme
 export interface VerificationCheck { criterion?: string; kind: 'check' | 'proposed' | 'proof'; command: string; repository: string; class: CheckClass; detail?: string; output?: string }
 interface LastVerification { status: string; deliverable: boolean; at: string; candidateHash: string; checks: VerificationCheck[]; missing?: string; installed?: string[] }
 
-export type RailStanding = 'stopped' | 'working' | 'delivering' | 'paused-quota' | 'paused-network' | 'paused-limit' | 'queued' | 'watching-ci' | 'delivered'
-type RailLogCode = 'started' | 'continued' | 'warned-budget' | 'warned-no-progress' | 'woken-ci' | 'woken-conflict' | 'stopped' | 'finished' | 'ended-budget' | 'ended-failure' | 'ended-mission' | 'waiting-quota' | 'waiting-network' | 'waiting-limit' | 'waiting-ci' | 'waiting-queue'
-/** `detail`: for `waiting-limit`, the limit's own text ("Today's spend of $20.00 has reached…"). */
+export type RailStanding = 'stopped' | 'working' | 'delivering' | 'paused-quota' | 'paused-network' | 'paused-provider' | 'paused-signin' | 'paused-engine' | 'paused-limit' | 'queued' | 'watching-ci' | 'delivered'
+type RailLogCode = 'started' | 'continued' | 'warned-budget' | 'warned-no-progress' | 'woken-ci' | 'woken-conflict' | 'stopped' | 'finished' | 'ended-budget' | 'ended-failure' | 'ended-mission' | 'waiting-quota' | 'waiting-network' | 'waiting-provider' | 'waiting-signin' | 'waiting-engine' | 'waiting-delivery' | 'waiting-limit' | 'waiting-ci' | 'waiting-queue' | 'resumed' | 'rejoined' | 'slept' | 'closed'
+/** `detail`: for `waiting-limit`, the limit's own text ("Today's spend of $20.00 has reached…"); for the other waits, what was said; for `slept` and `closed`, `<from>/<to>`. */
 export interface RailLogLine { at: string; code: RailLogCode; detail?: string }
+/** Since when it waits for something that passes, when it is tried again (nothing while the person has to sign in), and what was said. */
+export interface SpecWait { since: string; next?: string; said?: string }
 /** The step of its plan the agent of a Spec is on. */
 export interface PlanStep { number: number; of: number; text: string }
 /** What the agent of a Spec has worked and spent, up to the moment it was read, on the computer that has it: what its limits count. */
@@ -146,7 +148,7 @@ interface SpecWork {
   /** With what the person's other computers did in it. Absent: only one has worked on it. */
   total?: { workedMs: number; spentUsd: number | null; turns: number }
 }
-interface SpecUsage extends SpecWork { turns: number; turnLive: boolean; held: 'no' | 'quota' | 'network' }
+interface SpecUsage extends SpecWork { turns: number; turnLive: boolean; held: 'no' | 'quota' | 'network' | 'provider' | 'signin' | 'engine' }
 
 /** Everything the panel shows of one Spec (GET …/tickets/:id/build/state). */
 export interface SpecStanding {
@@ -161,6 +163,9 @@ export interface SpecStanding {
   usage?: SpecUsage
   lastVerification?: LastVerification
   standing?: RailStanding
+  wait?: SpecWait
+  /** With the person, and it goes back to its rail when nobody has written for a while. */
+  goesBack?: true
   delivering: boolean
   /** An Intent: something in it has not been read by Auto Check (all of it, or what changed since). */
   unread?: boolean
@@ -176,6 +181,7 @@ export interface RailRow extends SpecWork {
   id: number
   title: string
   standing: RailStanding
+  wait?: SpecWait
   conversationId?: string
   stop?: SpecStop
   limit: { minutes: number | null; spendUsd: number | null }
@@ -259,7 +265,7 @@ export function railRunState(standing: RailStanding): RunState {
   switch (standing) {
     case 'stopped': return 'blocked'
     case 'working': case 'delivering': case 'watching-ci': return 'working'
-    case 'paused-quota': case 'paused-network': case 'paused-limit': return 'paused'
+    case 'paused-quota': case 'paused-network': case 'paused-provider': case 'paused-signin': case 'paused-engine': case 'paused-limit': return 'paused'
     case 'queued': return 'queued'
     case 'delivered': return 'review'
   }

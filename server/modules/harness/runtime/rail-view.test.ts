@@ -8,8 +8,8 @@ import { LOCAL_OWNERSHIP, type ToldOfSpec } from '../../specs/domain/spec-owners
 import type { BuildEnv } from './build-service'
 import { presentIntent } from './intent-service'
 import { restoreTicket, softDeleteTicket } from '../../specs/runtime/ticket-trash'
-import { onRail, railRows, railStanding, specProgress, specUsage, type ConversationFactsReader } from './rail-view'
-import { superviseRails, type ConversationFacts, type RailPorts } from './rail-supervisor'
+import { onRail, railRows, railStanding, railWaitRow, specProgress, specUsage, waitsFor, type ConversationFactsReader } from './rail-view'
+import { noteDelivery, resetRailState, superviseRails, type ConversationFacts, type RailLogLine, type RailPorts } from './rail-supervisor'
 import { allAccepted, onlyAccepted } from '../../accepted-commands/__fixtures__/all-accepted'
 import { PERSON } from '../../specs/domain/spec-history'
 
@@ -107,6 +107,34 @@ describe('the rails of a project, as rows', () => {
     expect(rows()).toEqual([deleted, other])
   })
 
+  it('says since when one waits, when it is tried again and what was said; of a session, no hour: it is the person who has to be there', () => {
+    const id = spec('conv-1'), failing = { since: SAVED, last: SAVED, tries: 2, next: '2026-12-18T10:02:00.000Z', said: 'It answers 529.', engine: 'claude' }
+    const shown = () => { const [{ standing, wait }] = railRows(env, { facts, delivering: () => false }) as [ReturnType<typeof railRows>[number]]; return [standing, wait, waitsFor(env, loadSpec(env, id).record, facts)] }
+    expect(shown()).toEqual(['queued', undefined, undefined])
+    conversations['conv-1'] = base({ held: 'provider', wait: { ...failing, why: 'provider' } })
+    expect(shown()).toEqual(['paused-provider', { since: SAVED, next: failing.next, said: failing.said }, 'claude'])
+    // Only it fails: its engine answers the others.
+    conversations['conv-1'] = base({ held: 'signin', own: { ...failing, why: 'signin' } })
+    expect(shown()).toEqual(['paused-signin', { since: SAVED, said: failing.said }, 'claude'])
+    // Finished: it waits for what its delivery needs, whatever its engine says.
+    resetRailState(env, id)
+    noteDelivery(env, id, { of: 'git', why: 'network', said: 'Could not resolve host: github.com' }, Date.parse(SAVED))
+    expect(shown()).toEqual(['paused-network', { since: SAVED, next: '2026-12-18T10:01:00.000Z', said: 'Could not resolve host: github.com' }, 'git'])
+  })
+
+  it('has one row for a wait in its mission, whatever it waits for meanwhile, which says afterwards that it is over', () => {
+    const line = (minute: number, code: RailLogLine['code'], detail?: string): RailLogLine => ({ at: `2026-12-18T10:0${minute}:00.000Z`, code, ...(detail ? { detail } : {}) })
+    const log = [line(0, 'waiting-queue'), line(1, 'started')]
+    expect(railWaitRow({ log })).toBeNull()
+    log.push(line(2, 'waiting-network', 'No route to host'))
+    const key = `rail-wait:${log[2]!.at}`, row = { kind: 'rail-wait', v: 1, since: log[2]!.at }
+    expect(railWaitRow({ log })).toEqual({ key, row: { ...row, code: 'waiting-network', said: 'No route to host' } })
+    log.push(line(3, 'waiting-provider', 'It answers 529.'))
+    expect(railWaitRow({ log })).toEqual({ key, row: { ...row, code: 'waiting-provider', said: 'It answers 529.' } })
+    log.push(line(4, 'resumed'))
+    expect(railWaitRow({ log })).toEqual({ key, row: { ...row, code: 'waiting-provider', said: 'It answers 529.', isOver: true } })
+  })
+
   it('shows no usage when the conversation is gone or nobody can read it, instead of failing', () => {
     const id = spec('conv-1')
     delete conversations['conv-1']
@@ -172,5 +200,12 @@ describe('what this computer tells the others of a Spec', () => {
     expect(specProgress({ ...record, mode: 'live' }, () => idle, { delivering: false, limitSpent: () => true })).not.toHaveProperty('limitSpent')
     expect(specProgress({ ...record, state: 'delivered' }, () => idle, { delivering: false, limitSpent: () => true })).toEqual({ workedMs: 60_000, spentUsd: 0.5, turns: 0 })
     expect([specProgress({ ...record, conversationId: undefined }, facts, now), specProgress(record, () => undefined, now), specProgress(record, null, now)]).toEqual([null, null, null])
+    // An older app knows two words: the better one goes beside, and it is what this version shows.
+    const signedOut = specProgress(record, () => base({ held: 'signin' }), now)!
+    expect(signedOut).toMatchObject({ held: 'network', why: 'signin' })
+    expect(railStanding(record, { started: true }, specUsage(record, null, { there: signedOut }), false)).toBe('paused-signin')
+    // Finished, it waits for what its delivery needs.
+    const deliver = { of: 'git', why: 'signin' as const, said: 'gh auth login', since: SAVED, tries: 2, next: SAVED }
+    expect(specProgress(record, () => base(), { ...now, deliver })).toMatchObject({ held: 'network', why: 'signin' })
   })
 })

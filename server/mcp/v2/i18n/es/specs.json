@@ -154,5 +154,6 @@
   "refused.ask.changed-since": "Aquello a lo que se refería ya no está. Míralo otra vez.",
   "refused.ask.invalid-state": "Su misión no admite mensajes en este ordenador, así que no hay agente a quien enviárselo.",
   "refused.sketch.no-sketch": "No tiene boceto.",
-  "agree.can_undo": "Puedes deshacerlo mientras no se haya construido nada."
+  "agree.can_undo": "Puedes deshacerlo mientras no se haya construido nada.",
+  "summary.retrying": "Reintentando…"
 }

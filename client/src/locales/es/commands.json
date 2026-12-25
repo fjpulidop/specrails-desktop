@@ -484,5 +484,9 @@
       "missionReplied": "{{title}} respondió",
       "untitledMission": "Tu misión"
     }
+  },
+  "quit": {
+    "desc": "Salir ahora detiene {{what}}.",
+    "goOn": "Las Specs siguen cuando vuelvas a abrir Specrails."
   }
 }

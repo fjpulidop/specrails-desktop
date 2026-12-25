@@ -21,6 +21,7 @@ import { refuseElsewhere } from '../../specs/domain/spec-ownership'
 import { changeSpec, loadSpec, type SpecChange } from '../../specs/runtime/spec-records'
 import { standingOf, type VerificationResult } from '../domain/verification'
 import { coreWorkspace, keepGiven, proofsNotAccepted, prove, verifiedCommands, verify, withProofs, type BuildEnv, type ProofInput, type ProofRefusal, type RunOptions } from './build-service'
+import { GIT, passingDeliveryFailure } from '../../../delivery-failure'
 import { HarnessFailure } from './harness-failure'
 import { isSameContent, leaveApart, seeContent, type BuilderActs, type ContentSeen } from './left-apart'
 import { readRailState } from './rail-supervisor'
@@ -37,9 +38,9 @@ export interface DeliverDeps {
   /** Whether the checkout's repository has anywhere to push to. One that has none delivers on its branch, committed, and says so. */
   hasRemote?: (checkout: Checkout) => Promise<boolean>
   /** First delivery of a checkout: push and open a draft pull request. */
-  publish: (checkout: Checkout, title: string, body: string) => Promise<{ state: 'pr-created' | 'pushed' | 'local-only'; prUrl?: string; reason?: string }>
+  publish: (checkout: Checkout, title: string, body: string) => Promise<{ state: 'pr-created' | 'pushed' | 'local-only'; prUrl?: string; reason?: string; /** The remote is there: it is the repository that does not let it through. */ isRefused?: true }>
   /** Later deliveries: push the new commits to the same pull request. */
-  push: (checkout: Checkout) => Promise<{ state: 'pushed' | 'local-only'; reason?: string }>
+  push: (checkout: Checkout) => Promise<{ state: 'pushed' | 'local-only'; reason?: string; isRefused?: true }>
   /** Where a pull request stands on the host. Without it, or when it cannot be read, one that is known is taken as open. `foreign`: it is not of that repository. */
   pullRequest?: (checkout: Checkout, prUrl: string) => Promise<'merged' | 'closed' | 'open' | 'foreign' | 'unknown'>
   /** Best effort: bring the description of an open pull request up to date. */
@@ -72,6 +73,11 @@ export type DeliverOutcome = { /** Written in the checkouts by nobody who builds
 
 const CHANGED_MEANWHILE = 'The work changed while it was being checked, so what would go out is not what was checked: nothing may write in the checkout meanwhile.'
 const refused = (step: DeliverStep, reason: string, extra: Partial<Extract<DeliverOutcome, { delivered: false }>> = {}): DeliverOutcome => ({ delivered: false, step, reason, ...extra })
+
+/** Git or gh did not do its part. With what passes, the same delivery is asked for again later. */
+const notByGit = (what: string, said = 'unknown reason', why = passingDeliveryFailure(said)): HarnessFailure => new HarnessFailure(`${what}: ${said}`, undefined, why ? { of: GIT, why, said } : undefined)
+/** Its own hook, or its server, does not take what was built: that is for its agent to put right. */
+const notTaken = (name: string, said = 'unknown reason'): DeliverOutcome => refused('delivery', `The work in ${name} is committed, and its repository does not let it be pushed: ${said}`)
 
 const names = (ids: readonly string[], one: string, many: string): string => `${ids.join(', ')} ${ids.length === 1 ? one : many}`
 const remarksOf = (record: SpecRecord): ReviewFinding[] => openFindings(record).filter(finding => !finding.blocking)
@@ -244,7 +250,11 @@ async function goThrough(author: ChangeAuthor, env: BuildEnv, id: number, deps: 
   for (const checkout of workspace.repositories) {
     options.signal?.throwIfAborted()
     const committed = await deps.commit(checkout, `${title}\n\nSpec ${record.id}`)
-    if (committed.error || !committed.clean) throw new HarnessFailure(`The work in ${checkout.name} could not be committed: ${committed.error ?? `these paths stayed out: ${committed.dirty.slice(0, 5).join(', ')}`}`)
+    if (committed.error || !committed.clean) {
+      const said = committed.error ?? `these paths stayed out: ${committed.dirty.slice(0, 5).join(', ')}`
+      // Of all that passes, a commit only needs somebody to sign it.
+      throw notByGit(`The work in ${checkout.name} could not be committed`, said, passingDeliveryFailure(said) === 'signin' ? 'signin' : null)
+    }
     const head = await deps.head(checkout)
     if (head) commits.push(head)
     // A repository with no remote has nowhere to publish: its delivery is the commit on its branch.
@@ -258,12 +268,16 @@ async function goThrough(author: ChangeAuthor, env: BuildEnv, id: number, deps: 
     options.signal?.throwIfAborted()
     if (known?.prUrl && standing !== 'merged' && standing !== 'closed' && standing !== 'foreign') {
       const pushed = await deps.push(checkout)
-      if (pushed.state !== 'pushed') throw new HarnessFailure(`The new commits of ${checkout.name} could not be pushed: ${pushed.reason ?? 'unknown reason'}`)
+      if (pushed.isRefused) return notTaken(checkout.name, pushed.reason)
+      if (pushed.state !== 'pushed') throw notByGit(`The new commits of ${checkout.name} could not be pushed`, pushed.reason)
       await deps.describe?.(checkout, known.prUrl, body).catch(() => undefined)
       pullRequests.push(known)
     } else {
       const published = await deps.publish(checkout, shared?.title ?? title, body)
-      if (published.state === 'local-only') throw new HarnessFailure(`The branch of ${checkout.name} could not be pushed: ${published.reason ?? 'unknown reason'}`)
+      if (published.isRefused) return notTaken(checkout.name, published.reason)
+      if (published.state === 'local-only') throw notByGit(`The branch of ${checkout.name} could not be pushed`, published.reason)
+      // Its branch is there and the pull request could not be asked for, for something that passes: a delivery without it is half a delivery.
+      if (!published.prUrl && published.reason && passingDeliveryFailure(published.reason)) throw notByGit(`The pull request of ${checkout.name} could not be opened`, published.reason)
       pullRequests.push({ repositoryId: checkout.id, branch: checkout.branch, ...(published.prUrl ? { prUrl: published.prUrl } : {}) })
     }
   }

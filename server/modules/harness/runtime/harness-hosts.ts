@@ -16,9 +16,15 @@ export function getHarnessSessionHost(): AgentSessionHost | null { return host }
  * has started: the usage is then simply not shown.
  */
 import type { ConversationFactsReader } from './rail-view'
+import type { Gap } from '../../power/awake'
 let conversationFacts: ConversationFactsReader | null = null
 export function setHarnessConversationFacts(value: ConversationFactsReader | null): void { conversationFacts = value }
 export function getHarnessConversationFacts(): ConversationFactsReader | null { return conversationFacts }
+
+/** When nothing ran on this computer: it slept, or the app was closed. */
+let gaps: () => readonly Gap[] = () => []
+export function setHarnessGaps(value: () => readonly Gap[]): void { gaps = value }
+export const getHarnessGaps = (): readonly Gap[] => gaps()
 
 /**
  * The missions where Intents are defined, as reading one needs them: whether their agent is at work, and telling it

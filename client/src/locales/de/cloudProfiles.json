@@ -547,6 +547,7 @@
       "agent": "Der Agent ist dort nicht installiert oder abgemeldet.",
       "repository": "Eines der Repositorys ist nicht auf dem Computer, der ihn bekam.",
       "fetch": "Das Repository konnte dort nicht auf den neuesten Stand gebracht werden.",
+      "no_access": "Der Computer hat keinen Zugriff auf das Repository des Projekts: Melde dich dort bei Git an.",
       "base_branch": "Der Branch, von dem aus gebaut wird, ist nicht im entfernten Repository.",
       "findings": "Die Prüfung hat noch etwas gefunden, das blockiert.",
       "only_there": "Das geht über Specrails hinaus und wird deshalb nur auf dem Computer beantwortet, der es hat.",

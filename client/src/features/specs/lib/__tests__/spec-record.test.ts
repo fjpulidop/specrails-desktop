@@ -80,7 +80,8 @@ describe('how a criterion stands', () => {
 describe('a Spec in the status vocabulary', () => {
   it('speaks through its rail’s standing when it is on one, through its own state otherwise', () => {
     expect((['intent', 'saved', 'building', 'stopped', 'delivered', 'closed', 'discarded'] as const).map((state) => specRunState(state))).toEqual(['queued', 'queued', 'working', 'blocked', 'review', 'done', 'stopped'])
-    expect((['queued', 'working', 'delivering', 'watching-ci', 'paused-quota', 'paused-network', 'delivered', 'stopped'] as const).map(railRunState)).toEqual(['queued', 'working', 'working', 'working', 'paused', 'paused', 'review', 'blocked'])
+    expect((['queued', 'working', 'delivering', 'watching-ci', 'delivered', 'stopped'] as const).map(railRunState)).toEqual(['queued', 'working', 'working', 'working', 'review', 'blocked'])
+    for (const standing of ['paused-quota', 'paused-network', 'paused-provider', 'paused-signin', 'paused-engine', 'paused-limit'] as const) expect(railRunState(standing), standing).toBe('paused')
     expect(specRunState('building', 'paused-quota')).toBe('paused')
   })
 })

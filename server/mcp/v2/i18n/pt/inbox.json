@@ -49,5 +49,11 @@
   "error.gone": "Esse item das Pendências já não está à espera (pode já ter sido tratado).",
   "error.unknown_offer": "\"{{offerId}}\" não é uma oferta deste item. Ofertas: {{offers}}.",
   "error.stale": "O item mudou desde que o leu; leia-o de novo antes de agir.",
-  "error.bad_until": "until deve ser uma hora ISO futura, ou 1h/3h/1d/tomorrow."
+  "error.bad_until": "until deve ser uma hora ISO futura, ou 1h/3h/1d/tomorrow.",
+  "kinds.engine": "{{count}} coisa(s) em falta para continuar",
+  "kind.engine_signin": "É preciso iniciar sessão",
+  "kind.engine_fails": "O agente está sempre a falhar",
+  "kind.engine_git": "O Git precisa de si",
+  "hold.engine_sign_in": "Execute {{command}} num terminal deste computador e depois clique em «Tentar novamente». Todas as Specs que estão à espera continuam.",
+  "hold.engine_sign_in_to": "Inicie sessão em {{engine}} neste computador e depois clique em «Tentar novamente». Todas as Specs que estão à espera continuam."
 }

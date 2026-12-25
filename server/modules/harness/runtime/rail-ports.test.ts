@@ -77,11 +77,20 @@ describe('the supervisor’s eyes and hands', () => {
     expect(d.abort).toHaveBeenCalledWith('c1', 'budget')
   })
 
-  it('reads the checks of the delivered pull request', async () => {
-    expect(await createRailPorts(deps()).ci('p1', delivered('https://example.test/pr/1'))).toEqual({ state: 'passing', head: 'abc' })
-    expect(await createRailPorts(deps({ readCi: async () => ({ state: 'red', failing: ['test', 'lint'], headSha: 'abc' }) })).ci('p1', delivered('https://example.test/pr/1'))).toEqual({ state: 'failing', head: 'abc', detail: 'Failing: test, lint' })
-    expect(await createRailPorts(deps({ readCi: async () => ({ state: 'conflict', failing: [], headSha: null }) })).ci('p1', delivered('https://example.test/pr/1'))).toEqual({ state: 'conflict' })
-    expect(await createRailPorts(deps({ readCi: async () => ({ state: 'unknown', failing: [], headSha: null }) })).ci('p1', delivered('https://example.test/pr/1'))).toEqual({ state: 'pending' })
+  it('reads the checks of the delivered pull request beside the look at the rails: each look answers what was read last', async () => {
+    const read = async (over: Partial<RailPortDeps> = {}): Promise<unknown> => {
+      const ports = createRailPorts(deps(over)), ask = () => ports.ci('p1', delivered('https://example.test/pr/1'))
+      expect(await ask()).toEqual({ state: 'pending' })
+      await new Promise(resolve => setImmediate(resolve))
+      return ask()
+    }
+    expect(await read()).toEqual({ state: 'passing', head: 'abc' })
+    expect(await read({ readCi: async () => ({ state: 'red', failing: ['test', 'lint'], headSha: 'abc' }) })).toEqual({ state: 'failing', head: 'abc', detail: 'Failing: test, lint' })
+    expect(await read({ readCi: async () => ({ state: 'conflict', failing: [], headSha: null }) })).toEqual({ state: 'conflict' })
+    expect(await read({ readCi: async () => ({ state: 'unknown', failing: [], headSha: null }) })).toEqual({ state: 'pending' })
+    // One that cannot be read leaves what was known; one that does not answer stops nothing.
+    expect(await read({ readCi: async () => { throw new Error('offline') } })).toEqual({ state: 'pending' })
+    expect(await read({ readCi: () => new Promise(() => {}) })).toEqual({ state: 'pending' })
     // No pull request: nothing to wait for.
     expect(await createRailPorts(deps()).ci('p1', delivered())).toEqual({ state: 'none' })
   })

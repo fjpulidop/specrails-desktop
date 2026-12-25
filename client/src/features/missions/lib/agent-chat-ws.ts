@@ -34,6 +34,8 @@ export function describeAgentError(msg: Pick<WsAgentMsg, 'error' | 'code' | 'pro
 }
 
 export interface WsAgentMsg {
+  /** `agent_error` of a rail that waits: why. It is tried again by itself, and nobody is called for it. */
+  waits?: string
   type: string
   conversationId?: string
   /** `agent_stream`: more of what `messageId` says, from `offset` on. */

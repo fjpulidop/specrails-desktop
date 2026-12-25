@@ -9,6 +9,7 @@ import type { BuildEnv } from '../../harness/runtime/build-service'
 import { deliveryWaiting } from '../../harness/runtime/delivery-waiting'
 import { railRows, type ConversationFactsReader } from '../../harness/runtime/rail-view'
 import { isDelivering } from '../../harness/runtime/running-jobs'
+import { isRail, readRailState } from '../../harness/runtime/rail-supervisor'
 import { inboxItemId, oneLine, type InboxIntent, type InboxItem, type LimitWaiting } from '../domain'
 
 /**
@@ -48,6 +49,8 @@ export interface SpecInboxHandle {
   facts: ConversationFactsReader | null
   /** The mission is archived, deleted or on another computer: nothing is asked here for it. */
   isAway?(conversationId: string): boolean
+  /** What the person types to sign in to an engine, or to git, given what it said. */
+  signInCommand?(of: string, said: string): string | undefined
 }
 
 const base = (handle: SpecInboxHandle, record: SpecRecord) => ({
@@ -88,6 +91,15 @@ function askedBy(handle: SpecInboxHandle, record: SpecRecord, chain: ChainView |
       ...base(handle, record), id: inboxItemId(handle.project.id, 'amendment', `${record.id}:${amendment.id}`), kind: 'amendment',
       detail: oneLine(amendment.reason, 200), at: amendment.at, version: `amendment:${amendment.id}`,
       amendment: { id: amendment.id, change: amendment.change, criterionId: amendment.criterionId, ...(amendment.after ? { text: amendment.after } : {}), reason: amendment.reason },
+    })
+  }
+  // One of the Specs that wait for the same asks for all of them.
+  const asks = isRail(record) ? readRailState(handle.env, record.id)?.asks : undefined
+  if (asks) {
+    const command = asks.why === 'signin' ? handle.signInCommand?.(asks.of, asks.said) : undefined
+    items.push({
+      ...base(handle, record), id: inboxItemId(handle.project.id, 'engine', asks.of), kind: 'engine', title: asks.of,
+      detail: oneLine(asks.said, 200), at: asks.since, version: `engine:${asks.why}:${asks.since}`, action: 'retry-engine', engine: { of: asks.of, why: asks.why, ...(command ? { command } : {}) },
     })
   }
   const waiting = deliveryWaiting(handle.env, handle.facts, record, isDelivering(handle.project.id, record.id))

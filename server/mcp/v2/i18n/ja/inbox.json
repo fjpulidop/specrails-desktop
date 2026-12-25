@@ -49,5 +49,11 @@
   "error.gone": "その対応待ちの項目はもう待機していません（対応済みの可能性があります）。",
   "error.unknown_offer": "\"{{offerId}}\" はこの項目の選択肢ではありません。選択肢: {{offers}}。",
   "error.stale": "読み込んだ後に項目が変更されました。操作の前にもう一度読み込んでください。",
-  "error.bad_until": "until は未来の ISO 時刻、または 1h/3h/1d/tomorrow である必要があります。"
+  "error.bad_until": "until は未来の ISO 時刻、または 1h/3h/1d/tomorrow である必要があります。",
+  "kinds.engine": "続行に必要な対応 {{count}} 件",
+  "kind.engine_signin": "サインインが必要",
+  "kind.engine_fails": "エージェントの失敗が続いています",
+  "kind.engine_git": "Git の操作が必要",
+  "hold.engine_sign_in": "このコンピューターのターミナルで {{command}} を実行し、「再試行」をクリックしてください。待機中の Spec はすべて続きから再開します。",
+  "hold.engine_sign_in_to": "このコンピューターで {{engine}} にサインインし、「再試行」をクリックしてください。待機中の Spec はすべて続きから再開します。"
 }

@@ -36,7 +36,7 @@ const INTEGRATIONS = 'specrails_integrations'
 const MISSIONS = 'specrails_missions'
 
 /** What waits hardest on the person first: an agent that waits for an answer, then a decision, then what is stopped. */
-const URGENCY: Record<InboxKind, number> = { amendment: 0, delivery: 1, intent: 2, start: 3, stopped: 4, chain: 5, abandoned: 6, mission: 7, limit: 8, jira: 9 }
+const URGENCY: Record<InboxKind, number> = { amendment: 0, delivery: 1, intent: 2, engine: 2, start: 3, stopped: 4, chain: 5, abandoned: 6, mission: 7, limit: 8, jira: 9 }
 
 export function compareUrgency(a: InboxItem, b: InboxItem): number {
   const rank = (URGENCY[a.kind] ?? 10) - (URGENCY[b.kind] ?? 10)

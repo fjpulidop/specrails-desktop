@@ -27,7 +27,10 @@
     "deliveryFindings": "レビューの指摘がまだ妨げています",
     "chainStopped": "停止した Spec を待つチェーン",
     "chainHeld": "保留中のチェーン",
-    "abandoned": "どのコンピューターも実装していません"
+    "abandoned": "どのコンピューターも実装していません",
+    "engineSignin": "サインインが必要",
+    "engineFails": "エージェントの失敗が続いています",
+    "engineGit": "Git の操作が必要"
   },
   "actions": {
     "open": "開く",
@@ -98,5 +101,10 @@
   },
   "missionCard": {
     "networkWait": "接続が切れました · 対応が必要"
+  },
+  "engine": {
+    "signIn": "このコンピューターのターミナルで {{command}} を実行し、「再試行」をクリックしてください。待機中の Spec はすべて続きから再開します。",
+    "signInTo": "このコンピューターで {{engine}} にサインインし、「再試行」をクリックしてください。待機中の Spec はすべて続きから再開します。",
+    "lastTry": "前回の試行：{{time}}"
   }
 }

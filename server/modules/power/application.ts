@@ -19,6 +19,8 @@ const realTimers: PowerTimers = {
 
 /** Wait before starting a child again after it died while still wanted. */
 export const INHIBITOR_RESTART_DELAY_MS = 2_000
+/** After it has fallen too often in a row, how long until it is tried again. */
+const TRY_AGAIN_MS = 5 * 60_000
 /** The holder key of the `always` mode. */
 export const ALWAYS_HOLDER = 'always'
 
@@ -90,7 +92,11 @@ export function createPowerController(deps: PowerControllerDeps): PowerControlle
       if (!wanted(readMode())) return
       const decision = restartDecision({ restarts, livedMs: timers.now() - startedAt })
       const why = detail.error ?? (detail.signal ? `signal ${detail.signal}` : `exit code ${detail.code ?? 'unknown'}`)
-      if (!decision.restart) { fail('failed', `the keep-awake helper keeps stopping (${why})`); return }
+      if (!decision.restart) {
+        fail('failed', `the keep-awake helper keeps stopping (${why})`)
+        restartTimer = timers.setTimeout(() => { restartTimer = null; failure = null; restarts = 0; sync() }, TRY_AGAIN_MS)
+        return
+      }
       restarts = decision.restarts
       restartTimer = timers.setTimeout(() => { restartTimer = null; sync() }, INHIBITOR_RESTART_DELAY_MS)
     })

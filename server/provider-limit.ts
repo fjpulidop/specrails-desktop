@@ -26,8 +26,10 @@ const TAIL_CHARS = 600
 
 const PATTERNS: Array<{ kind: ProviderLimitKind; re: RegExp }> = [
   // claude: "You've hit your session limit · resets 3am (Europe/Madrid)"
-  //         "You've hit your usage limit …", "…weekly limit…"
-  { kind: 'session_limit', re: /\byou(?:'|’)?ve hit your (?:session|usage|weekly|daily|monthly|plan)?\s*limit\b/i },
+  //         "You've hit your usage limit …", "…weekly limit…", "You've hit your monthly spend limit"
+  { kind: 'session_limit', re: /\byou(?:'|’)?ve hit your (?:[a-z][\w.'’-]*\s+){0,4}limit\b/i },
+  // "You've reached your Opus limit for this week"
+  { kind: 'quota', re: /\byou(?:'|’)?ve reached your (?:[a-z][\w.'’-]*\s+){0,4}limit\b|\bout of usage credits\b|\bcredit balance is too low\b/i },
   // claude API error wrapper: "(error type rate_limit, HTTP 429 …)"
   { kind: 'rate_limit', re: /\berror type rate_limit\b/i },
   { kind: 'rate_limit', re: /\bHTTP 429\b|\b429 Too Many Requests\b|\brate[ _-]?limit(?:ed|s)? (?:exceeded|reached|hit)\b|\brate_limit_error\b/i },

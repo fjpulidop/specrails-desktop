@@ -4,6 +4,7 @@
 import type { TFunction } from 'i18next'
 import { formatElapsed } from '../../../../lib/format-duration'
 import { formatUsd } from '../../../../lib/format-usd'
+import { shortDay } from '../../../../lib/relative-time'
 import { reasonWords } from '../../../cloud-profiles/lib/cloud-words'
 import type { DeliveryGap, PlanStep, RailLogLine, RailStanding, SpecRuleName, SpecRules, SpecStanding, SpecState, SpecStop } from '../../lib/spec-record'
 
@@ -21,8 +22,12 @@ export function stopWords(t: SpecT, stop: SpecStop): { headline: string; detail:
   return { headline: t('stop.by', { rule: ruleLabel(t, stop.rule) }), detail: written ? reasonWords(t, stop.reason) : t(`stop.why.${stop.rule}`) }
 }
 
-/** A supervisor line in the person's words; a spent limit adds its own text ("Today's spend of $20.00 has reached…"). */
-export const logLine = (t: SpecT, line: RailLogLine): string => line.code === 'waiting-limit' && line.detail ? `${t('log.waiting-limit')} ${line.detail}` : t(`log.${line.code}`)
+/** A supervisor line in the person's words. Some say more: a spent limit adds its own text, a finished Spec that waits says what was said to it, and the time that was lost, from when to when. */
+export function logLine(t: SpecT, { code, detail }: RailLogLine): string {
+  if (code === 'waiting-limit' && detail) return `${t('log.waiting-limit')} ${detail}`
+  const [from, to] = (code === 'slept' || code === 'closed') && detail ? detail.split('/').map(at => shortDay(new Date(at), { withTime: true })) : []
+  return t(`log.${code}`, { said: detail, from, to })
+}
 
 export function deliveryGapText(t: SpecT, gap: DeliveryGap, standing: Pick<SpecStanding, 'record' | 'verification' | 'candidateHash'>): string {
   const refs = (gap.refs ?? []).join(', ')

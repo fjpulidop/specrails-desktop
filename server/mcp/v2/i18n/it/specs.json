@@ -154,5 +154,6 @@
   "refused.ask.changed-since": "Ciò a cui si riferiva non c’è più. Guardalo di nuovo.",
   "refused.ask.invalid-state": "La sua missione non riceve messaggi su questo computer, quindi non c’è un agente a cui inviarlo.",
   "refused.sketch.no-sketch": "Non ha uno schizzo.",
-  "agree.can_undo": "Puoi tornare indietro finché non è stato costruito nulla."
+  "agree.can_undo": "Puoi tornare indietro finché non è stato costruito nulla.",
+  "summary.retrying": "Nuovo tentativo…"
 }

@@ -33,9 +33,9 @@
   "hold.provider_limit": "Das Nutzungslimit des Anbieters ist erreicht.",
   "hold.provider_limit_until": "Das Nutzungslimit des Anbieters ist erreicht; ab {{at}} nimmt er wieder Anfragen an.",
   "hold.question": "Die Mission fragt dich etwas.",
-  "hold.quota": "Wartet auf Anbieterkontingent.",
-  "hold.capacity": "Wartet auf freie Kapazität auf diesem Rechner.",
-  "hold.network": "Wartet auf das Netz des Anbieters.",
+  "hold.quota": "Wartet darauf, dass das Nutzungslimit des Anbieters zurückgesetzt wird.",
+  "hold.capacity": "Wartet auf einen Platz: Andere Rails arbeiten.",
+  "hold.network": "Wartet darauf, dass die Verbindung zurückkommt.",
   "hold.chain": "Die Kette wartet.",
   "offer.chain.launch": "Kette starten",
   "confirm.required": "Braucht das Ja der Person. Zeige ihr preview.effect und frage; bei einem Ja führe den Aufruf aus resend unverändert aus. Zeig es als Menü: 1. Ja, mach es · 2. Nein · 3. Etwas anderes — schreib es.",
@@ -153,5 +153,10 @@
   "refused.earlier_work_elsewhere": "Spec #{{spec}} davor wurde auf einem anderen Computer gebaut und ist noch nicht gemergt{{pr}}. Diese baut auf ihrer Arbeit auf: Merge sie zuerst.",
   "refused.foreign_pull_request": "Der Pull Request {{url}} gehört zu keinem Repository dieses Projekts auf diesem Computer, deshalb liest, mergt und schließt Specrails ihn nicht. Die Adresse kam mit der Spec. Such keinen Umweg: Sag es der Person, sie kann sein Repository zum Projekt hinzufügen, falls er dazugehört.",
   "refused.mission_elsewhere": "Diese Mission ist auf {{computer}}: Hier kann man sie nur lesen, umbenennen, archivieren, als Favorit markieren oder löschen. Um hier weiterzumachen, setzt die Person sie auf diesem Computer fort.",
-  "refused.mission_coming": "Diese Mission wird gerade auf diesen Computer geholt; bis sie hier ist, kann nichts darin gesagt werden: gleich noch einmal versuchen."
+  "refused.mission_coming": "Diese Mission wird gerade auf diesen Computer geholt; bis sie hier ist, kann nichts darin gesagt werden: gleich noch einmal versuchen.",
+  "hold.provider": "Wartet darauf, dass der Dienst des Anbieters wieder läuft.",
+  "hold.signin": "Wartet darauf, dass du dich anmeldest.",
+  "hold.engine": "Der Agent startet nicht oder scheitert immer wieder.",
+  "offer.retry": "Wiederholen",
+  "choice.retry": "Versucht es jetzt erneut, statt zu warten."
 }

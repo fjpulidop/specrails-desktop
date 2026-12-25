@@ -353,6 +353,19 @@ describe('a saved Spec of a chain, in the panel', () => {
   })
 })
 
+describe('the night of a Spec built alone, in the panel', () => {
+  it('says what it waited for, what git said, and the hours in which nothing could work', async () => {
+    const at = '2026-12-25T07:00:00.000Z'
+    await panel(standingOf(specRecord({ state: 'building', mode: 'alone' }), { standing: 'paused-signin', supervisor: { log: [
+      { at, code: 'slept', detail: '2026-12-25T01:00:00.000Z/2026-12-25T06:00:00.000Z' }, { at, code: 'waiting-provider', detail: 'Overloaded' }, { at, code: 'resumed' }, { at, code: 'waiting-delivery', detail: 'could not read Username' },
+    ] } }))
+    expect(screen.getByText('Paused: sign-in needed')).toBeInTheDocument()
+    const log = screen.getByTestId('spec-supervisor')
+    expect(log).toHaveTextContent(/This computer slept from Dec 2\d, \d\d:00 to Dec 2\d, \d\d:00\./)
+    for (const line of ["Waiting for the provider's service to work again.", 'The wait is over: the agent is working again.', 'Its work is finished, but it could not be delivered: could not read Username']) expect(log).toHaveTextContent(line)
+  })
+})
+
 describe('a Spec that stopped or was delivered, in the panel', () => {
   it('names the rule that stopped it and offers to take it up, relaunch it or discard it', async () => {
     const stopped = standingOf(specRecord({ state: 'stopped', mode: 'alone', stop: { rule: 'budget', reason: 'The 240 minutes of work set for this Spec are used up.', at: '' } }), { supervisor: { log: [{ at: new Date().toISOString(), code: 'stopped', detail: 'budget: …' }] } })

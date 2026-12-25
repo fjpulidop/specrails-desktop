@@ -71,6 +71,7 @@ import { readCodexRolloutTail } from './codex-rollout-reader'
 import { readClaudeTranscriptTail } from './claude-transcript-reader'
 import { classifyProviderLimit } from '../../../provider-limit'
 import { isProviderNetworkFailure } from '../../../provider-outage'
+import { turnFailed, type PassingFailure, type TurnFailed } from '../../../turn-failure'
 import { resolveResetText } from '../../provider-quota/domain'
 import { quotaResumeAt, quotaView, reportProviderRefusal, scheduleLimitResume } from '../../provider-quota/runtime/quota-reports'
 import { getAgentPublicGithubRepos, getDesktopSetting, getMissionAgentInstructions, getProject, setDesktopSetting } from '../../../desktop-db'
@@ -96,10 +97,10 @@ import {
 import { registerAgentSteering, notifyAgentSteering, acknowledgeNativeAgentSteering } from './agent-steering'
 import { createCoreSessionRunner, type CoreInvocationResult, type CoreTurnHeal } from './core-session-runner'
 import { recordPolicyDenial, recordToolCall, type AgentAuditRecorder } from '../../audit'
-import type { MissionCoreSessions } from './mission-core-sessions'
+import { IntentSessionUnavailableError, type MissionCoreSessions } from './mission-core-sessions'
 import type { ProjectedTurnEnd } from './mission-session-projector'
 import { intentTurnNote, type IntentTurn, type IntentTurnContext } from './flow-turn-context'
-import { buildTurnTelemetryLine, type RenewalLiveWork } from '../../agent-sessions'
+import { buildTurnTelemetryLine, SessionRequestError, type RenewalLiveWork } from '../../agent-sessions'
 import { missionBilled } from '../../accounting/runtime/mission-cost'
 import type { RenewalSession, SessionRenewalCoordinator, SessionRenewalRequest, SessionRenewalResult } from './session-renewal'
 import { buildLateMessagesBlock, buildMovedMissionSeed, buildSeedCatchUpBlock, buildSessionSeedBlock, MOVED_SEED_CHARS, SESSION_HANDOFF_KIND, SESSION_SUMMARY_KIND, SessionRenewalError, type SeededPoint, type SessionHandoffRow, type SessionSummaryResult, type SessionSummaryRow } from './mission-session-summary'
@@ -1429,13 +1430,15 @@ export class AgentChatManager {
     options: AgentTurnOptions,
   ): Promise<void> {
     this._startLifecycle(conversation.id)
+    const startedAt = new Date().toISOString()
     try {
       await this._runTurn(conversation, userText, options)
     } catch (err) {
       // One that was stopped has no failure to tell.
       if (this._disposed || this._abortedTurns.has(conversation.id)) return
       console.error(`[agent-chat] turn failed (${conversation.id}):`, err)
-      this._failTurn(conversation.id, null, err instanceof Error ? err.message : 'The agent turn failed.')
+      this._failTurn(conversation.id, null, err instanceof Error ? err.message : 'The agent turn failed.', this._waits(conversation.id, options, 'engine'))
+      if (isAutomaticTurn(options)) this._recordUnopened(conversation, startedAt, err)
     } finally {
       const cut = this._abortedTurns.get(conversation.id)
       // Stopped while it was being prepared: `_runTurn` tells the ones that had begun.
@@ -1459,7 +1462,9 @@ export class AgentChatManager {
     // Core session in the worktree). There is no legacy transport for Intent.
     let flowTurn = this._flowTurn(conversationId)
     if (flowTurn && !this._coreSessions) {
-      this._failTurn(conversationId, null, 'Intent needs Core agent sessions; this turn was not started.', { code: 'flow_sessions_unavailable' })
+      const reason = 'Intent needs Core agent sessions; this turn was not started.'
+      this._failTurn(conversationId, null, reason, { code: 'flow_sessions_unavailable' })
+      if (isAutomaticTurn(options)) this._recordUnopened(conversation, new Date().toISOString(), new IntentSessionUnavailableError(reason))
       return
     }
     if (flowTurn) {
@@ -2238,9 +2243,9 @@ export class AgentChatManager {
       // Cost accounting (HIGH-3): exactly one row per settled turn, whichever
       // terminal branch we exit through. `pinned_project_id` is captured at turn
       // start (NULL = Home / app-global).
-      const record = (outcome: TurnOutcome, status: AgentInvocationStatus): void => {
+      const record = (outcome: TurnOutcome, status: AgentInvocationStatus, failed: TurnFailed | null = null): void => {
         if (this._disposed || outcome.disposed) return
-        this._recordTurn(conversation, adapter, model, outcome, status, flowTurn ? 'flow' : 'agent-chat')
+        this._recordTurn(conversation, adapter, model, outcome, status, flowTurn ? 'flow' : 'agent-chat', failed)
       }
 
       const canResume = !flowTurn && !!conversation.session_id && adapter.capabilities.nativeResume
@@ -2324,8 +2329,9 @@ export class AgentChatManager {
 
       const turnId = r.turnId ?? r.invocationId
       if (r.spawnFailed) {
-        this._failTurn(conversationId, turnId, `Failed to launch ${adapter.binary}. Is it installed and on PATH?`, { endCode: 'not_started', startedAt: r.startedAt })
-        record(r, 'failed')
+        const reason = `Failed to launch ${adapter.binary}. Is it installed and on PATH?`
+        this._failTurn(conversationId, turnId, reason, { endCode: 'not_started', startedAt: r.startedAt })
+        record(r, 'failed', turnFailed({ error: reason }, 'engine'))
         return
       }
 
@@ -2337,18 +2343,25 @@ export class AgentChatManager {
           r.error ||
           (r.stderrTail ? r.stderrTail.split('\n').filter(Boolean).slice(-3).join(' ').slice(0, 300) : '') ||
           `${adapter.binary} exited with code ${r.code ?? 'unknown'}`
-        said(r)
         // provider-quota: a usage-limit refusal is not a broken turn. Say when the
         // provider accepts requests again and offer to continue then or elsewhere.
-        const limit = classifyProviderLimit(reason) ?? classifyProviderLimit(r.text)
-        if (limit || quotaView(adapter.id)?.level === 'rejected') {
-          this._postUsageLimit(conversationId, adapter.id, limit?.message ?? reason, limit?.resetsAt ?? null)
-          this._emitError(conversationId, reason, { code: 'provider_limit', provider: adapter.id })
+        const limit = classifyProviderLimit(reason) ?? classifyProviderLimit(r.text), isLimit = !!limit || quotaView(adapter.id)?.level === 'rejected'
+        const failed = { error: reason, failure: r.failure, code: r.errorCode }, outcome = isLimit ? turnFailed(failed, 'quota') : turnFailed(failed)
+        const waits = this._waits(conversationId, options, outcome.why)
+        // The words of the failure are no answer of the agent.
+        const isAnswered = !!r.checkpointed || (!!r.text && r.text !== reason)
+        if (!waits.waits || isAnswered) said(r)
+        if (isLimit) {
+          if (waits.waits) reportProviderRefusal(adapter.id, limit?.resetsAt ?? null)
+          else this._postUsageLimit(conversationId, adapter.id, limit?.message ?? reason, limit?.resetsAt ?? null)
+          this._emitError(conversationId, reason, { code: 'provider_limit', provider: adapter.id, ...waits })
         } else if (this._maybeWaitForNetwork(conversationId, { reason, failure: r.failure, message: isAutomaticTurn(options) ? null : userText })) {
           // The provider could not be reached: the mission waits for it and continues (mission-network-wait.ts).
-          this._emitError(conversationId, reason, { code: 'provider_unavailable', provider: adapter.id })
-        } else this._failTurn(conversationId, turnId, reason, { code: r.errorCode, startedAt: r.startedAt })
-        record(r, 'failed')
+          this._emitError(conversationId, reason, { code: 'provider_unavailable', provider: adapter.id, ...waits })
+        } else this._failTurn(conversationId, turnId, reason, { code: r.errorCode, startedAt: r.startedAt, ...waits })
+        record(r, 'failed', outcome)
+        // It carried the whole Spec and nobody read it: the next try gets a session of its own, instead of one more copy in this one.
+        if (flowTurn?.isNew && waits.waits && !isAnswered) await this._renewFlowTurn(conversation, flowTurn, 'flow_session_unanswered')
         return
       }
 
@@ -2386,7 +2399,7 @@ export class AgentChatManager {
       persistSession(null)
       const lastWords = r.stderrTail ? r.stderrTail.split('\n').filter(Boolean).slice(-3).join(' ').slice(0, 300) : ''
       this._failTurn(conversationId, turnId, lastWords || 'The agent returned no output.', { endCode: 'no_answer', detail: lastWords, startedAt: r.startedAt })
-      record(r, 'failed')
+      record(r, 'failed', turnFailed({ error: lastWords || 'The agent returned no output.' }))
     } finally {
       // A turn that did not settle cleanly may or may not have reached the session: the next one carries the whole snapshot.
       if (!snapshotKept) this._projectSnapshots.delete(conversationId)
@@ -2415,12 +2428,13 @@ export class AgentChatManager {
     outcome: { events: AdapterEvent[]; startedAt: string; sessionId: string | null; usage?: NormalisedResult; turnId?: string | null; invocationId?: string; core?: { sessionId: string; closedTurnId: string | null } },
     status: AgentInvocationStatus,
     surface: AgentInvocationSurface = 'agent-chat',
+    failed: TurnFailed | null = null,
   ): void {
     if (this._disposed) return
     const { core } = outcome
     if (core && outcome.turnId && !core.closedTurnId) return
     try {
-      if (core?.closedTurnId && settleCoreTurn(this._db, conversation.id, core.closedTurnId, core.sessionId, status)) return
+      if (core?.closedTurnId && settleCoreTurn(this._db, conversation.id, core.closedTurnId, core.sessionId, status, failed)) return
       const finishedAt = new Date().toISOString()
       const finaliseOptions = { fallbackModel: model, durationMs: Math.max(0, Date.parse(finishedAt) - Date.parse(outcome.startedAt)) }
       // Core sessions report a normalized per-turn delta; never reparse provider frames for them.
@@ -2437,6 +2451,7 @@ export class AgentChatManager {
         started_at: outcome.startedAt,
         finished_at: finishedAt,
         total_cost_usd_estimated: estimated,
+        failed,
         ...result,
       })
       const projectId = conversation.pinned_project_id
@@ -2634,11 +2649,19 @@ export class AgentChatManager {
     }, `${TURN_END_KIND}:${turnId}`, true, { id: turnId, endedAt }) !== null
   }
 
+  /**
+   * Specrails asked for this turn in a Spec that is built alone, and what it needed was not there: it asks again by itself, and
+   * one row of the mission says what the Spec waits for (`railWaitRow`). Each try leaves no row of its own, no notice and nothing unread.
+   */
+  private _waits(conversationId: string, options: AgentTurnOptions, why: PassingFailure | null): { waits?: PassingFailure } {
+    return why && isAutomaticTurn(options) && this._flowTurns?.isAlone?.(conversationId) ? { waits: why } : {}
+  }
+
   /** A turn of the person that failed: it is told in the conversation, and to whoever is looking. `detail`: the provider's own words. */
-  private _failTurn(conversationId: string, turnId: string | null, error: string, { code, endCode = endCodeOf(error, code), detail, startedAt }: { code?: string; endCode?: string; detail?: string; startedAt?: string } = {}): void {
+  private _failTurn(conversationId: string, turnId: string | null, error: string, { code, endCode = endCodeOf(error, code), detail, startedAt, waits }: { code?: string; endCode?: string; detail?: string; startedAt?: string; waits?: PassingFailure } = {}): void {
     const provider = getAgentConversation(this._db, conversationId)?.provider
-    const isStored = this._postTurnEnd(conversationId, { turnId, status: 'failed', code: endCode, detail: detail ?? (endCode === 'other' || endCode === 'policy_unenforceable' ? error : null), startedAt })
-    this._emitError(conversationId, error, { ...(code && provider ? { code, provider } : {}), ...(isStored ? { stored: true } : {}) })
+    const isStored = !waits && this._postTurnEnd(conversationId, { turnId, status: 'failed', code: endCode, detail: detail ?? (endCode === 'other' || endCode === 'policy_unenforceable' ? error : null), startedAt })
+    this._emitError(conversationId, error, { ...(code && provider ? { code, provider } : {}), ...(isStored ? { stored: true } : {}), ...(waits ? { waits } : {}) })
   }
 
   /**
@@ -2689,6 +2712,18 @@ export class AgentChatManager {
     void this.sendMessage(conversationId, text, { queueId: opts.turnKey, contextRefs: [ref] }).catch((err: unknown) =>
       console.error(`[agent-chat] automatic turn failed (${conversationId}):`, err))
     return 'started'
+  }
+
+  /** A turn that Specrails asked for and that never began: it is counted, or nobody would know that it was asked for. */
+  private _recordUnopened(conversation: NonNullable<ReturnType<typeof getAgentConversation>>, startedAt: string, error: unknown): void {
+    if (this._disposed) return
+    const isRefused = error instanceof IntentSessionUnavailableError || error instanceof SessionRequestError
+    try {
+      recordAgentInvocation(this._db, {
+        id: randomUUID(), conversation_id: conversation.id, project_id: conversation.pinned_project_id ?? null, provider: conversation.provider, surface: 'flow', status: 'failed',
+        started_at: startedAt, finished_at: new Date().toISOString(), origin: 'system', failed: turnFailed({ error: error instanceof IntentSessionUnavailableError ? error.why : error instanceof Error ? error.message : String(error) }, isRefused ? 'engine' : null),
+      })
+    } catch (err) { console.error(`[agent-chat] a turn that did not open was not counted (${conversation.id}):`, err) }
   }
 
   /**
@@ -3193,6 +3228,13 @@ export class AgentChatManager {
    */
   private _maybeWaitForNetwork(conversationId: string, failed: { reason: string; failure: unknown; message: string | null }): boolean {
     if (this._disposed || !isProviderNetworkFailure(failed.failure, failed.reason)) return false
+    // A Spec built with nobody there waits as a rail does: its supervisor tries again, for as long as it takes.
+    if (this._flowTurns?.isAlone?.(conversationId)) {
+      const unheard = this._networkResumed.get(conversationId)
+      // What the person had asked was not heard this time either: it is kept for the next try.
+      if (unheard) { this._networkResumed.delete(conversationId); this._setNetworkWait(conversationId, { ...unheard, mode: 'manual', nextProbeAt: null }) }
+      return false
+    }
     const conversation = getAgentConversation(this._db, conversationId)
     if (!conversation || conversation.deleted_at || conversation.archivedAt || conversation.elsewhere) return false
     const now = this._now()
@@ -3286,6 +3328,9 @@ export class AgentChatManager {
     return 'waiting'
   }
 
+  /** Goes on with what the network cut in a mission whose Spec is on a rail now. False: nothing waits there. */
+  goOnAfterNetwork(conversationId: string): boolean { return !this._disposed && this._resumeAfterNetwork(conversationId, 'network') }
+
   /** The provider answers again (or the person said so): the mission continues with a short automatic note. */
   private _resumeAfterNetwork(conversationId: string, by: 'network' | 'person'): boolean {
     const state = this._networkWaits.get(conversationId)
@@ -3367,7 +3412,7 @@ export class AgentChatManager {
     return { working: [...working] }
   }
 
-  private _emitError(conversationId: string, error: string, detail?: { code?: string; provider?: string; stored?: true }): void {
+  private _emitError(conversationId: string, error: string, detail?: { code?: string; provider?: string; stored?: true; waits?: PassingFailure }): void {
     if (this._disposed) return
     this._broadcast({ type: 'agent_error', conversationId, error, ...(detail ?? {}), timestamp: new Date().toISOString() })
   }
