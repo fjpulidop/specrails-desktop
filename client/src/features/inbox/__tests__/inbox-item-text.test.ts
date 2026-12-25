@@ -28,6 +28,17 @@ describe('one wording per inbox item (row, notification)', () => {
     expect(text(mk({ kind: 'delivery', detail: null, delivery: { waits: 'findings', findings: ['f1'] } })).kindLabel).toBe('Review findings still block it')
   })
 
+  it('tells an Intent that waits for their yes from one that waits for an answer, and a plan of several from both', async () => {
+    const intent = (over: Partial<InboxItem> = {}): InboxItem => mk({ kind: 'intent', title: 'Export the customers', detail: null, intent: { asks: 0 }, ...over })
+    expect(text(intent())).toEqual({ title: 'Export the customers', kindLabel: 'An Intent waits for your word', detail: null })
+    expect(text(intent({ intent: { asks: 1 } })).kindLabel).toBe('One question waits for you')
+    expect(text(intent({ intent: { asks: 2 }, action: 'open-chain' })).kindLabel).toBe('2 questions wait for you')
+    expect(text(intent({ action: 'open-chain' })).kindLabel).toBe('A plan waits for your word')
+    expect(inboxAttentionText(intent({ intent: { asks: 1 } }))).toEqual({ title: 'One question waits for you', body: 'Alpha · Export the customers' })
+    await loadLanguage('es')
+    expect(inboxItemText(intent(), i18n.getFixedT('es')).kindLabel).toBe('Un Intent espera tu palabra')
+  })
+
   it('says who was building it when that computer is not one of the person\'s any more', async () => {
     const abandoned = mk({ kind: 'abandoned', detail: null, computer: 'Tower' })
     expect(text(abandoned)).toEqual({ title: 'Add login', kindLabel: 'Nobody is building it any more', detail: 'Tower was building it and is no longer one of your computers. You can continue it here.' })

@@ -26,6 +26,8 @@ describe('readInboxSnapshot', () => {
     const wire = [
       { ...item({ id: 'p1:stopped:3', kind: 'stopped', subjectId: '3', specId: 3 }), stop: { rule: 'budget', reason: 'Spent the Spec limit' } },
       { ...item({ id: 'p1:amendment:3:a1', kind: 'amendment', subjectId: '3', specId: 3 }), amendment: { id: 'a1', change: 'edit', criterionId: 'c2', text: 'Works offline', reason: 'No network in tests' } },
+      { ...item({ id: 'p1:intent:7', kind: 'intent', subjectId: '7', specId: 7 }), intent: { asks: 2 } },
+      { ...item({ id: 'p1:intent:ch3', kind: 'intent', action: 'open-chain', subjectId: 'ch3', specId: undefined }), intent: { asks: 0 } },
       { ...item({ id: 'p1:chain:ch1', kind: 'chain', action: 'open-chain', subjectId: 'ch1', specId: 4 }), chain: { id: 'ch1', name: 'Checkout', standing: 'held', heldReason: 'conflict', current: 4, done: 1, total: 3 } },
       { ...item({ id: 'p1:limit:project:day', kind: 'limit', action: 'raise-limit', subjectId: 'project:day', conversationId: null, specId: undefined }), limit: { scope: 'project', period: 'day', limitUsd: 10, spentUsd: 12, resetsAt: '' } },
       { ...item({ id: 'p1:mission:k', kind: 'mission', action: 'open-mission', subjectId: 'k', specId: undefined }), card: { id: 'k:network-wait:0', kind: 'network-wait', provider: 'claude' } },
@@ -37,13 +39,14 @@ describe('readInboxSnapshot', () => {
       { ...item({ id: 'p1:bad-card', kind: 'mission', action: 'open-mission', conversationId: null }), card: { id: 'k', kind: 'network-wait' } },
     ]
     const read = readInboxSnapshot({ items: wire }).items
-    expect(read.map((i) => i.kind)).toEqual(['stopped', 'amendment', 'chain', 'limit', 'mission', 'abandoned', 'abandoned'])
+    expect(read.map((i) => i.kind)).toEqual(['stopped', 'amendment', 'intent', 'intent', 'chain', 'limit', 'mission', 'abandoned', 'abandoned'])
     expect(read[0].stop).toEqual({ rule: 'budget', reason: 'Spent the Spec limit' })
     expect(read[1].amendment).toMatchObject({ criterionId: 'c2', text: 'Works offline' })
-    expect(read[2].chain).toEqual({ id: 'ch1', name: 'Checkout', standing: 'held', heldReason: 'conflict', current: 4, done: 1, total: 3 })
-    expect(read[3].limit).toMatchObject({ scope: 'project', period: 'day', limitUsd: 10, spentUsd: 12 })
-    expect(read[4].card).toEqual({ id: 'k:network-wait:0', kind: 'network-wait', provider: 'claude' })
-    expect(read.slice(5)).toMatchObject([{ computer: 'Tower', specId: 5 }, { computer: 'Tower', specId: 6, action: 'open-chain' }])
+    expect(read.slice(2, 4).map((i) => i.intent)).toEqual([{ asks: 2 }, { asks: 0 }])
+    expect(read[4].chain).toEqual({ id: 'ch1', name: 'Checkout', standing: 'held', heldReason: 'conflict', current: 4, done: 1, total: 3 })
+    expect(read[5].limit).toMatchObject({ scope: 'project', period: 'day', limitUsd: 10, spentUsd: 12 })
+    expect(read[6].card).toEqual({ id: 'k:network-wait:0', kind: 'network-wait', provider: 'claude' })
+    expect(read.slice(7)).toMatchObject([{ computer: 'Tower', specId: 5 }, { computer: 'Tower', specId: 6, action: 'open-chain' }])
   })
 })
 
@@ -62,6 +65,11 @@ describe('what an item says it does', () => {
     expect(inboxItemRunState(item())).toBe('review')
     expect(inboxItemRunState(item({ kind: 'amendment' }))).toBe('needs-input')
     expect(inboxItemRunState(item({ kind: 'abandoned' }))).toBe('blocked')
+    // An Intent, or a plan of several: it waits for them to agree, or first for an answer of theirs.
+    const ready = item({ kind: 'intent', intent: { asks: 0 } }), asks = item({ kind: 'intent', action: 'open-chain', intent: { asks: 2 } })
+    expect([ready, asks].map(primaryLabelKey)).toEqual(['actions.openIntent', 'actions.openPlan'])
+    expect([ready, asks].map(attentionCategoryOf)).toEqual(['review', 'question'])
+    expect([ready, asks].map(inboxItemRunState)).toEqual(['review', 'needs-input'])
     expect(inboxItemRunState(item({ kind: 'chain', chain: { id: 'c', name: 'C', standing: 'held', done: 0, total: 2 } }))).toBe('paused')
     expect(inboxItemRunState(item({ kind: 'chain', chain: { id: 'c', name: 'C', standing: 'stopped', done: 0, total: 2 } }))).toBe('blocked')
   })

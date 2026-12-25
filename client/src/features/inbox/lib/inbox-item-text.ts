@@ -23,6 +23,7 @@ type Translate = TFunction | ((key: string, options?: Record<string, unknown>) =
 function kindLabelOf(item: InboxItem, t: Translate): string {
   switch (item.kind) {
     case 'delivery': return String(t(item.delivery?.waits === 'findings' ? 'inbox:kinds.deliveryFindings' : 'inbox:kinds.deliveryWord'))
+    case 'intent': return String(item.intent?.asks ? t('inbox:kinds.intentAsks', { count: item.intent.asks }) : t(item.action === 'open-chain' ? 'inbox:kinds.planWord' : 'inbox:kinds.intentWord'))
     case 'chain': return String(t(item.chain?.standing === 'held' ? 'inbox:kinds.chainHeld' : 'inbox:kinds.chainStopped'))
     case 'limit': return String(t('inbox:kinds.capReached'))
     case 'mission': return String(t('inbox:missionCard.networkWait'))

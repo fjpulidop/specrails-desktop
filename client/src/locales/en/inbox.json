@@ -6,7 +6,7 @@
   "loading": "Checking your projects…",
   "empty": {
     "title": "Nothing pending",
-    "description": "Specs that stop or wait for your word, chains that wait and reached limits from every project show up here."
+    "description": "Intents and Specs that wait for your word, Specs that stop, chains that wait and reached limits from every project show up here."
   },
   "error": {
     "title": "Couldn't load the inbox",
@@ -18,6 +18,10 @@
     "capReached": "Work paused",
     "stopped": "Spec stopped",
     "amendment": "Change to a criterion asked",
+    "intentWord": "An Intent waits for your word",
+    "planWord": "A plan waits for your word",
+    "intentAsks_one": "One question waits for you",
+    "intentAsks_other": "{{count}} questions wait for you",
     "deliveryWord": "Ready: waits for your word",
     "deliveryFindings": "Review findings still block it",
     "chainStopped": "Chain waiting on a stopped Spec",
@@ -29,6 +33,8 @@
     "retry": "Retry",
     "raiseCap": "Raise limit",
     "openMission": "Open mission",
+    "openIntent": "Open Intent",
+    "openPlan": "Open plan",
     "openSpec": "Open Spec",
     "openChain": "Open chain"
   },
