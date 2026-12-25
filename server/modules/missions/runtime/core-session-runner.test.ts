@@ -665,4 +665,27 @@ describe('CoreSessionTurnRunner', () => {
     await h.sink()!.send({ id: 'fix-5', text: 'redo' })
     expect(await running).toMatchObject({ code: 0, coreTurnId: 't2' })
   })
+
+  it('Intent: a correction that begins as soon as the turn is cut is followed to its end', async () => {
+    const core = new FakeCore()
+    let cut = ''
+    core.onInput = (inputId, delivery) => {
+      if (delivery === 'interrupt') return [
+        { type: 'turn.completed', turnId: 't1', status: 'interrupted', text: '', usage },
+        { type: 'input.state', inputId: cut, state: 'completed', turnId: 't1' },
+        { type: 'session.phase', phase: 'idle' },
+        { type: 'input.state', inputId, state: 'started' },
+        { type: 'turn.started', turnId: 't2', origin: 'user', inputIds: [inputId] },
+      ]
+      cut = inputId
+      return [{ type: 'input.state', inputId, state: 'started' }, { type: 'turn.started', turnId: 't1', origin: 'user', inputIds: [inputId] }]
+    }
+    const h = hooks()
+    const running = createCoreSessionRunner(context(core, { inputDelivery: 'interrupt' }))(h.value)
+    await tick()
+    await h.sink()!.send({ id: 'fix-6', text: 'redo' })
+    await tick()
+    core.push([{ type: 'turn.completed', turnId: 't2', status: 'completed', text: 'redone', usage }])
+    expect(await running).toMatchObject({ code: 0, coreTurnId: 't2', closedTurnId: 't2' })
+  })
 })
