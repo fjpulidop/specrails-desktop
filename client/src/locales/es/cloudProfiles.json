@@ -687,6 +687,7 @@
     "only_key_there": "Es el único que puede abrir uno de tus perfiles, así que no se ha quitado. Abre Specrails en él para que dé sus claves a este ordenador, o elimina ese perfil, e inténtalo de nuevo.",
     "not_compared": "Antes, compara las letras de los dos en Ajustes > Perfiles.",
     "not_yet": "La nube todavía no lleva órdenes entre ordenadores.",
+    "earlier_version": "Ese ordenador no ha dicho si acepta órdenes, así que no se le ha pedido nada. Puede que tenga una versión anterior de Specrails: actualízala allí.",
     "notices_off": "Ese teléfono no admite ahora avisos de este ordenador, o están desactivados aquí, en Ajustes > Perfiles. En el teléfono se activan en Companion: Ajustes > Nube > Avisos.",
     "nothing_asked": "Ha cambiado desde que lo miraste. Míralo otra vez y vuelve a pedirlo si todavía lo quieres.",
     "too_many_orders": "Ya hay demasiadas cosas esperando a ese ordenador. Cancela una o espera a que vuelva."

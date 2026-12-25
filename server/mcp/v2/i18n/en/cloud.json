@@ -75,6 +75,7 @@
   "error.order_answer": "options.card and options.answer say which of these the person chooses: the position of the option, or dismiss.",
   "error.not_compared": "First compare the letters of both, in Settings > Profiles.",
   "error.not_yet": "The cloud does not carry orders between computers yet.",
+  "error.earlier_version": "That computer has not said whether it accepts orders, so nothing was asked of it. It may have an older version of Specrails: update it there.",
   "error.notices_off": "That phone takes no notices from this computer now, or they are turned off here, in Settings > Profiles. On the phone they are turned on in Companion: Settings > Cloud > Notices.",
   "error.no_phone": "There is no phone in the account. One comes in by signing in to Companion with the same account, and the person lets it in on this computer.",
   "error.no_notices": "This cloud does not carry notices to phones yet, or this computer has not reached it since it started.",

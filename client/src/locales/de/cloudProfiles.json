@@ -687,6 +687,7 @@
     "only_key_there": "Nur dort lässt sich eines deiner Profile öffnen, deshalb wurde nichts entfernt. Öffne Specrails dort, damit dieser Computer die Schlüssel bekommt, oder lösche das Profil, und versuch es noch einmal.",
     "not_compared": "Vergleiche zuerst die Buchstaben auf beiden, unter Einstellungen > Profile.",
     "not_yet": "Die Cloud überträgt noch keine Aufträge zwischen Computern.",
+    "earlier_version": "Dieser Computer hat nicht gesagt, ob er Aufträge annimmt, deshalb hat er keinen bekommen. Vielleicht hat er eine ältere Version von Specrails: Aktualisiere sie dort.",
     "notices_off": "Dieses Telefon nimmt gerade keine Benachrichtigungen von diesem Computer an, oder sie sind hier ausgeschaltet, unter Einstellungen > Profile. Auf dem Telefon werden sie in Companion eingeschaltet: Einstellungen > Cloud > Benachrichtigungen.",
     "nothing_asked": "Es hat sich geändert, seit du es angesehen hast. Sieh es dir noch einmal an und verlange es erneut, wenn du es noch willst.",
     "too_many_orders": "Auf diesen Computer wartet schon zu viel. Brich etwas ab oder warte, bis er wieder da ist."

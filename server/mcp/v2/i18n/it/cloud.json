@@ -75,6 +75,7 @@
   "error.order_answer": "options.card e options.answer dicono quale di queste sceglie la persona: la posizione dell’opzione, o dismiss.",
   "error.not_compared": "Prima confronta le lettere di entrambi, in Impostazioni > Profili.",
   "error.not_yet": "Il cloud non trasporta ancora richieste tra computer.",
+  "error.earlier_version": "Quel computer non ha detto se accetta richieste, quindi non gli è stato chiesto nulla. Potrebbe avere una versione precedente di Specrails: aggiornala lì.",
   "error.notices_off": "Quel telefono ora non accetta notifiche da questo computer, oppure sono disattivate qui, in Impostazioni > Profili. Sul telefono si attivano in Companion: Impostazioni > Cloud > Notifiche.",
   "error.no_phone": "Non c’è nessun telefono nell’account. Uno entra accedendo a Companion con lo stesso account, e la persona lo fa entrare su questo computer.",
   "error.no_notices": "Questo cloud non porta ancora notifiche ai telefoni, oppure questo computer non l’ha raggiunto da quando è stato avviato.",

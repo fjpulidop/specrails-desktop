@@ -687,6 +687,7 @@
     "only_key_there": "It is the only one that can open one of your profiles, so it has not been removed. Open Specrails on it so that it gives its keys to this computer, or delete that profile, and try again.",
     "not_compared": "First compare the letters of both, in Settings > Profiles.",
     "not_yet": "The cloud does not carry orders between computers yet.",
+    "earlier_version": "That computer has not said whether it accepts orders, so nothing was asked of it. It may have an older version of Specrails: update it there.",
     "notices_off": "That phone takes no notices from this computer now, or they are turned off here, in Settings > Profiles. On the phone they are turned on in Companion: Settings > Cloud > Notices.",
     "nothing_asked": "It has changed since you looked at it. Look again, and ask once more if you still want it.",
     "too_many_orders": "Too many things are already waiting for that computer. Cancel one, or wait until it is back."

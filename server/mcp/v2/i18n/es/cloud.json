@@ -75,6 +75,7 @@
   "error.order_answer": "options.card y options.answer dicen cuál de estas elige la persona: la posición de la opción, o dismiss.",
   "error.not_compared": "Antes, compara las letras de los dos en Ajustes > Perfiles.",
   "error.not_yet": "La nube todavía no lleva órdenes entre ordenadores.",
+  "error.earlier_version": "Ese ordenador no ha dicho si acepta órdenes, así que no se le ha pedido nada. Puede que tenga una versión anterior de Specrails: actualízala allí.",
   "error.notices_off": "Ese teléfono no admite ahora avisos de este ordenador, o están desactivados aquí, en Ajustes > Perfiles. En el teléfono se activan en Companion: Ajustes > Nube > Avisos.",
   "error.no_phone": "No hay ningún teléfono en la cuenta. Uno entra al iniciar sesión en Companion con la misma cuenta, y la persona lo deja entrar en este ordenador.",
   "error.no_notices": "Esta nube todavía no lleva avisos a los teléfonos, o este ordenador no ha llegado a ella desde que arrancó.",
