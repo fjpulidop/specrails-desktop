@@ -4,7 +4,7 @@ Une Spec est l'accord sur un changement : le problème, le résultat attendu et 
 
 ## D'où vient une Spec
 
-Chaque Spec naît d'une conversation. **Nouvelle spec** sur le Tableau (**⌘↵**) ouvre une nouvelle mission dans le projet ; l'agent écrit l'[Intent](../missions/2-from-intent-to-spec.md), et votre oui l'enregistre. Un Intent qui attend votre oui s'affiche déjà sur le Tableau.
+Chaque Spec naît d'une conversation. **Nouvelle Spec** sur le Tableau (**⌘↵**) ouvre une nouvelle mission dans le projet ; l'agent écrit l'[Intent](../missions/2-from-intent-to-spec.md), et votre oui l'enregistre. Un Intent qui attend votre oui s'affiche déjà sur le Tableau.
 
 ## Son état
 

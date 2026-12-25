@@ -41,7 +41,7 @@ Lo que no va:
 3. En el perfil nuevo, elige **Mover aquí un proyecto…**. La ventana dice qué va y qué se queda. **Mover al perfil** lo pone ahí.
 4. Crea tu código de recuperación, como explica el apartado siguiente.
 
-Por ahora las plazas son limitadas. Si no queda ninguna, Specrails te lo dice y sigue trabajando en este ordenador como antes.
+Las plazas son limitadas. Si no queda ninguna, Specrails te lo dice y sigue trabajando en este ordenador como antes.
 
 ## Guarda un código de recuperación {#recovery-code}
 

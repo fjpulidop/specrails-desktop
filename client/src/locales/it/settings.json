@@ -343,7 +343,7 @@
   },
   "agentEnv": {
     "title": "Ambiente dell’agente",
-    "description": "Scegli quali variabili d’ambiente ricevono gli agenti di questo progetto: costruzione delle Spec, missioni, chat e assistenti delle spec.",
+    "description": "Scegli quali variabili d’ambiente ricevono gli agenti di questo progetto: costruzione delle Spec, missioni, chat e assistenti delle Spec.",
     "modes": {
       "inherit": {
         "label": "Eredita (predefinito)",
@@ -443,7 +443,7 @@
     "inventoryDone": "Inventario delle regole aggiornato",
     "inventoryFailed": "L'inventario delle regole non è riuscito",
     "specCreated": "Spec #{{id}} creata",
-    "specFailed": "Impossibile creare la spec",
+    "specFailed": "Impossibile creare la Spec",
     "status": {
       "automatable": "Automatizzabile",
       "humanOnly": "Solo umana",
@@ -456,7 +456,7 @@
     "gatesHint": "I comandi gate semplici vengono proposti per primi in Comandi di verifica quando non ne è configurato nessuno.",
     "enforcedBy": "Applicata da {{check}}",
     "proposedCheck": "Controllo proposto: {{check}}",
-    "createSpec": "Crea spec",
+    "createSpec": "Crea Spec",
     "dropped_one": "{{count}} voce non rispettava il formato ed è stata saltata",
     "dropped_other": "{{count}} voci non rispettavano il formato e sono state saltate",
     "classification": {
@@ -483,7 +483,7 @@
       "comfortable": "Comoda",
       "comfortableHint": "Schede e righe ariose",
       "compact": "Compatta",
-      "compactHint": "Più spec e righe sullo schermo",
+      "compactHint": "Più Spec e righe sullo schermo",
       "resetBoard": "Usala anche per il Board",
       "resetBoardDone": "Il Board di questo progetto ora la segue."
     },
@@ -661,7 +661,7 @@
       "empty": "Scrivi le istruzioni o scegli «Usa quelle generali».",
       "count": "{{count}} / {{max}} caratteri"
     },
-    "scope": "Valgono dal prossimo turno di missione o di Intent. Non allentano mai permessi, conferme o il passaggio della spec.",
+    "scope": "Valgono dal prossimo turno di missione o di Intent. Non allentano mai permessi, conferme o il passaggio della Spec.",
     "storage": "Salvate fuori dai repository, in",
     "updated": "aggiornate {{when}}",
     "save": "Salva",
@@ -679,9 +679,9 @@
   },
   "sessionRenewal": {
     "title": "Nuove sessioni ai passi del piano",
-    "label": "Prosegui la costruzione di una spec in una nuova sessione",
-    "hint": "Le costruzioni lunghe di una spec rileggono tutto il contesto a ogni richiesta. Al passo successivo del piano, superata una delle soglie, l’agente scrive un passaggio di consegne e prosegue in una nuova sessione sullo stesso branch. Attivo per impostazione predefinita; le missioni normali non cambiano.",
-    "projectHint": "Facoltativo. Sostituisce l’impostazione dell’app per le costruzioni di spec di questo progetto.",
+    "label": "Prosegui la costruzione di una Spec in una nuova sessione",
+    "hint": "Le costruzioni lunghe di una Spec rileggono tutto il contesto a ogni richiesta. Al passo successivo del piano, superata una delle soglie, l’agente scrive un passaggio di consegne e prosegue in una nuova sessione sullo stesso branch. Attivo per impostazione predefinita; le missioni normali non cambiano.",
+    "projectHint": "Facoltativo. Sostituisce l’impostazione dell’app per le costruzioni di Spec di questo progetto.",
     "modeLabel": "Quando proseguire in una nuova sessione",
     "mode": {
       "inherit": "Come l’app",
@@ -696,7 +696,7 @@
   },
   "interfaceLevel": {
     "title": "Interfaccia",
-    "description": "Una nuova installazione parte come una chat, come in Claude Code o Codex. Board, spec e rail compaiono quando diventano utili e non si nascondono più una volta usati.",
+    "description": "Una nuova installazione parte come una chat, come in Claude Code o Codex. Board, Spec e rail compaiono quando diventano utili e non si nascondono più una volta usati.",
     "auto": "Adatta a ciò che uso",
     "autoHint": "I concetti compaiono quando servono",
     "full": "Mostra tutto",

@@ -343,7 +343,7 @@
   },
   "agentEnv": {
     "title": "Agent environment",
-    "description": "Choose which environment variables this project’s agents receive: Spec builds, missions, chats and spec helpers.",
+    "description": "Choose which environment variables this project’s agents receive: Spec builds, missions, chats and Spec helpers.",
     "modes": {
       "inherit": {
         "label": "Inherit (default)",
@@ -443,7 +443,7 @@
     "inventoryDone": "Rules inventory updated",
     "inventoryFailed": "The rules inventory failed",
     "specCreated": "Spec #{{id}} created",
-    "specFailed": "Could not create the spec",
+    "specFailed": "Could not create the Spec",
     "status": {
       "automatable": "Automatable",
       "humanOnly": "Human only",
@@ -456,7 +456,7 @@
     "gatesHint": "Plain gate commands are offered first in Verification commands when none are configured.",
     "enforcedBy": "Enforced by {{check}}",
     "proposedCheck": "Proposed check: {{check}}",
-    "createSpec": "Create spec",
+    "createSpec": "Create Spec",
     "dropped_one": "{{count}} entry did not match the format and was skipped",
     "dropped_other": "{{count}} entries did not match the format and were skipped",
     "classification": {
@@ -483,7 +483,7 @@
       "comfortable": "Comfortable",
       "comfortableHint": "Roomy cards and rows",
       "compact": "Compact",
-      "compactHint": "More specs and rows on screen",
+      "compactHint": "More Specs and rows on screen",
       "resetBoard": "Use this for the board too",
       "resetBoardDone": "The board of this project now follows it."
     },
@@ -661,7 +661,7 @@
       "empty": "Write the instructions, or choose Use app-wide.",
       "count": "{{count}} / {{max}} characters"
     },
-    "scope": "Applied from the next mission or Intent turn. They never relax permissions, confirmations or the spec gate.",
+    "scope": "Applied from the next mission or Intent turn. They never relax permissions, confirmations or the Spec gate.",
     "storage": "Stored outside the repositories, in",
     "updated": "updated {{when}}",
     "save": "Save",
@@ -696,7 +696,7 @@
   },
   "interfaceLevel": {
     "title": "Interface",
-    "description": "A new install starts as a chat, as in Claude Code or Codex. The Board, specs and rails appear when they become useful, and never hide once you use them.",
+    "description": "A new install starts as a chat, as in Claude Code or Codex. The Board, Specs and rails appear when they become useful, and never hide once you use them.",
     "auto": "Adapt to what I use",
     "autoHint": "Concepts appear when they are useful",
     "full": "Show everything",

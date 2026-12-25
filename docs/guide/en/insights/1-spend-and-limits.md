@@ -12,7 +12,7 @@ From top to bottom you find:
 - **Where the money went** and **Daily timeline**.
 - **By provider** and **Models**.
 - **Spend limits**.
-- **Top specs**: the most expensive ones.
+- **Top Specs**: the most expensive ones.
 - **All invocations**: every AI call, one per row.
 
 Filter by period, category and engine at the top. The export menu downloads a summary or every row, as CSV or JSON, with the same filters. What a Spec has spent also shows in its panel, against its own limit. For every project together, choose **All-projects analytics** in the title bar.

@@ -46,7 +46,7 @@
   "close": "Cerrar",
   "newConversation": "Nueva misión",
   "emptyTitle": "¿Cuál es la misión?",
-  "emptyHint": "Pregunta lo que quieras sobre este proyecto: el agente puede leer, planificar specs y lanzar rails.",
+  "emptyHint": "Pregunta lo que quieras sobre este proyecto: el agente puede leer, planificar Specs y lanzar rails.",
   "thinking": "Pensando…",
   "turnStatus": {
     "writing": "Escribiendo…",
@@ -139,11 +139,11 @@
     "mode": {
       "reference": {
         "title": "Referencia",
-        "hint": "@ archivos, specs, proyectos · @spec: @archivo: lo acotan"
+        "hint": "@ archivos, Specs, proyectos · @spec: @archivo: lo acotan"
       },
       "trace": {
         "title": "Traza",
-        "hint": "# una spec por su número"
+        "hint": "# una Spec por su número"
       },
       "action": {
         "title": "Acción",
@@ -156,9 +156,9 @@
     },
     "plus": {
       "reference": "Referencia",
-      "referenceHint": "Proyectos, specs, misiones",
+      "referenceHint": "Proyectos, Specs, misiones",
       "trace": "Traza",
-      "traceHint": "Una spec por su número",
+      "traceHint": "Una Spec por su número",
       "action": "Acción",
       "actionHint": "Crear, lanzar, inspeccionar",
       "fileAttachment": "Archivo adjunto",
@@ -216,9 +216,9 @@
     "closeAnalytics": "Cerrar analíticas",
     "resizeAnalytics": "Redimensionar panel de analíticas",
     "specs": "Specs",
-    "closeSpecs": "Cerrar specs",
-    "resizeSpecs": "Redimensionar panel de specs",
-    "noSpecs": "Aún no hay specs — pide al agente que cree una",
+    "closeSpecs": "Cerrar Specs",
+    "resizeSpecs": "Redimensionar panel de Specs",
+    "noSpecs": "Aún no hay Specs — pide al agente que cree una",
     "specsClosed": "Cerradas",
     "openSpecMission": "Ir a la misión de la Spec #{{id}}"
   },
@@ -239,7 +239,7 @@
     "ultra": "Ultra"
   },
   "refs": {
-    "openTicket": "Abrir spec #{{id}}",
+    "openTicket": "Abrir Spec #{{id}}",
     "openPullRequest": "Abrir PR #{{id}}",
     "ticketNotFound": "Spec #{{id}} no encontrada. Puede haber sido eliminada",
     "pullRequestNotFound": "No se pudo encontrar la PR #{{id}} en este proyecto",
@@ -565,7 +565,7 @@
   "composer": {
     "ariaLabel": "Mensaje para el agente",
     "dropFiles": "Suelta los archivos para adjuntarlos",
-    "dropSpec": "Suelta para referenciar esta spec",
+    "dropSpec": "Suelta para referenciar esta Spec",
     "uploading": "Subiendo…"
   },
   "conversation": {
@@ -591,7 +591,7 @@
   "undo": "Deshacer",
   "imagesUnsupportedCount": "Este proveedor aún no puede leer imágenes: no se adjuntaron {{count}} imágenes",
   "starter": {
-    "reference": "Referenciar una spec",
+    "reference": "Referenciar una Spec",
     "action": "Ejecutar una acción",
     "plan": "Partir de un problema",
     "planSpec": "Quiero resolver este problema: "
@@ -829,7 +829,7 @@
     "unreadable": "No se pudo leer este plan de espacio de trabajo.",
     "newProject": "Proyecto nuevo",
     "extendProject": "Añadir al proyecto «{{project}}»",
-    "forSpec": "para la spec #{{id}}",
+    "forSpec": "para la Spec #{{id}}",
     "repositories": "Repositorios",
     "destination": "Destino del clon de {{name}}",
     "action": {
@@ -1124,7 +1124,7 @@
       "commands": "Comandos",
       "keys": "Teclas",
       "mentions": "Menciones",
-      "mentionsBody": "@ un archivo, spec o proyecto (@spec:, @archivo: lo acotan; vale con las letras en orden, p. ej. @agcomp). # una spec por su número.",
+      "mentionsBody": "@ un archivo, Spec o proyecto (@spec:, @archivo: lo acotan; vale con las letras en orden, p. ej. @agcomp). # una Spec por su número.",
       "passthrough": "Cualquier otro texto que empiece por / se envía al agente tal cual."
     }
   },

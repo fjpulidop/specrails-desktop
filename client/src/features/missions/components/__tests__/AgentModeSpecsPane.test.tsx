@@ -253,8 +253,8 @@ describe('AgentModeSpecsPane', () => {
 
   it('shows the empty state when the project has no specs and closes from the header', () => {
     render(<AgentModeSpecsPane projectId="p1" draftKey="mission-1" />)
-    expect(screen.getByText('No specs yet — ask the agent to create one')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Close specs' }))
+    expect(screen.getByText('No Specs yet — ask the agent to create one')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Close Specs' }))
     expect(state.closeSpecsPane).toHaveBeenCalled()
   })
 

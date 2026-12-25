@@ -161,7 +161,7 @@ describe('a Spec another computer builds', () => {
     expect(screen.queryByRole('alert')).toBeNull()
     fireEvent.click(screen.getByTestId('take-over-confirm'))
     // It is the same question, that now says all that comes and from whom.
-    expect(await screen.findByRole('alert')).toHaveTextContent('Spec #7 «Export» is part of a chain (Chain K1 «First steps»), and all of it comes.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Spec #7 “Export” is part of a chain (Chain K1 “First steps”), and all of it comes.')
     expect(dialog).toHaveTextContent('Tower stops building the whole chain as soon as it finds out.')
     expect(notifyError).not.toHaveBeenCalled()
     await waitFor(() => expect(screen.getByTestId('take-over-confirm')).toHaveFocus())

@@ -22,7 +22,7 @@ Le **panneau latéral** à droite ouvre le travail sans quitter la conversation 
 
 ## Tableau
 
-Le Tableau montre les [Specs](../specs/1-specs-and-the-board.md) du projet, chaque carte avec l'état de sa Spec. À côté, les [rails](../building/1-live-or-alone.md#rails-list) listent les Specs que l'agent construit seul, avec les [chaînes](../building/4-chains.md) au-dessus. **Nouvelle spec** ouvre une nouvelle mission : chaque Spec naît d'une conversation.
+Le Tableau montre les [Specs](../specs/1-specs-and-the-board.md) du projet, chaque carte avec l'état de sa Spec. À côté, les [rails](../building/1-live-or-alone.md#rails-list) listent les Specs que l'agent construit seul, avec les [chaînes](../building/4-chains.md) au-dessus. **Nouvelle Spec** ouvre une nouvelle mission : chaque Spec naît d'une conversation.
 
 La barre latérale droite contient les pages du projet : **Tableau**, **Statistiques**, **Code** et **Paramètres du projet**.
 

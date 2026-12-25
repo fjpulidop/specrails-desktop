@@ -7,10 +7,10 @@
   },
   "dialog": {
     "title": "Essayer Specrails sur un projet exemple",
-    "description": "Un petit jeu et trois specs déjà écrites. Vous verrez une spec construite sur un rail puis livrée, sans toucher à votre propre code.",
+    "description": "Un petit jeu et trois Specs déjà écrites. Vous verrez une Spec construite sur un rail puis livrée, sans toucher à votre propre code.",
     "gets": {
       "repo": "Un petit jeu web ({{name}}) dans son propre dépôt git",
-      "specs": "Trois specs toutes prêtes sur votre tableau",
+      "specs": "Trois Specs toutes prêtes sur votre tableau",
       "nothingRuns": "Rien n’est construit tant que vous ne le demandez pas"
     },
     "folder": "Dossier",
@@ -50,8 +50,8 @@
   },
   "steps": {
     "spec": {
-      "title": "La spec",
-      "body": "Ces trois specs sont écrites pour vous. Chacune dit quoi construire et comment savoir que c'est terminé."
+      "title": "La Spec",
+      "body": "Ces trois Specs sont écrites pour vous. Chacune dit quoi construire et comment savoir que c'est terminé."
     },
     "rail": {
       "title": "Le rail",
@@ -74,8 +74,8 @@
     "cta": "Construire la première Spec",
     "launching": "Démarrage…",
     "overBudget": "La limite du jour est déjà atteinte. Relevez-la dans Statistiques ▸ Limites de dépense, puis réessayez.",
-    "failed": "Impossible de lancer la spec. Réessayez.",
-    "failedDetail": "Impossible de lancer la spec : {{detail}}"
+    "failed": "Impossible de lancer la Spec. Réessayez.",
+    "failedDetail": "Impossible de lancer la Spec : {{detail}}"
   },
   "pill": {
     "label": "Projet exemple",
@@ -98,12 +98,12 @@
   },
   "recording": {
     "title": "Une exécution enregistrée",
-    "description": "À quoi ressemble la construction de la première spec, de la spec à sa livraison.",
+    "description": "À quoi ressemble la construction de la première Spec, de la Spec à sa livraison.",
     "badge": "Enregistrement : rien ne s'exécute et rien n'est facturé",
     "logLabel": "Journal de l'exécution enregistrée",
     "lines": {
       "setup": "Copie prête sur sa propre branche",
-      "specPhase": "L’agent lit la spec et le projet",
+      "specPhase": "L’agent lit la Spec et le projet",
       "implementPhase": "Construction du changement",
       "implementDone": "Changement écrit · 4 fichiers modifiés",
       "testPhase": "Preuve de chaque critère d’acceptation",
@@ -182,8 +182,8 @@
       },
       "panel": {
         "title": "Le travail, de près",
-        "body": "Ce panneau latéral montre les rails, specs, coûts, navigateur, terminal et fichiers du projet sans quitter la mission.",
-        "bodyGuided": "Ce panneau latéral montre les coûts, navigateur, terminal et fichiers du projet sans quitter la mission. Les specs et les rails s’y ajoutent dès que vous en avez."
+        "body": "Ce panneau latéral montre les rails, Specs, coûts, navigateur, terminal et fichiers du projet sans quitter la mission.",
+        "bodyGuided": "Ce panneau latéral montre les coûts, navigateur, terminal et fichiers du projet sans quitter la mission. Les Specs et les rails s’y ajoutent dès que vous en avez."
       },
       "topbar": {
         "title": "Tout le reste, là-haut",
@@ -195,17 +195,17 @@
       },
       "modes": {
         "title": "Et il y a un Tableau",
-        "body": "Mission sert à discuter. Le Tableau montre le même travail sous forme de specs et de rails, avec sa propre visite à la première ouverture. Pour tout retrouver, appuyez sur {{search}}."
+        "body": "Mission sert à discuter. Le Tableau montre le même travail sous forme de Specs et de rails, avec sa propre visite à la première ouverture. Pour tout retrouver, appuyez sur {{search}}."
       }
     },
     "board": {
       "specs": {
         "title": "Voici le Tableau",
-        "body": "Le même projet, sous forme de liste de specs. Une spec dit quoi construire et comment savoir que c’est terminé. Filtrez-les par état en haut."
+        "body": "Le même projet, sous forme de liste de Specs. Une Spec dit quoi construire et comment savoir que c’est terminé. Filtrez-les par état en haut."
       },
       "newSpec": {
-        "title": "Ajoutez une spec",
-        "body": "Décrivez une idée et laissez l’IA rédiger la spec, ou écrivez-la vous-même."
+        "title": "Ajoutez une Spec",
+        "body": "Décrivez une idée et laissez l’IA rédiger la Spec, ou écrivez-la vous-même."
       },
       "rail": {
         "title": "Les rails font le travail",
@@ -232,8 +232,8 @@
     "dismiss": "Masquer ce conseil",
     "hint": {
       "mission": "Une mission est votre chat : la même conversation que dans votre CLI, avec votre dépôt et tout son historique.",
-      "spec": "Une spec est le prompt que vous colleriez, écrit, avec des critères d'acceptation qu'un rail construit et vérifie.",
-      "rail": "Un rail est une session que vous laissez tourner : l’agent construit une spec seul, dans ses règles, jusqu’à la livraison."
+      "spec": "Une Spec est le prompt que vous colleriez, écrit, avec des critères d'acceptation qu'un rail construit et vérifie.",
+      "rail": "Un rail est une session que vous laissez tourner : l’agent construit une Spec seul, dans ses règles, jusqu’à la livraison."
     }
   }
 }

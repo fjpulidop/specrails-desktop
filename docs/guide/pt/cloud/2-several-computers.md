@@ -43,7 +43,7 @@ Já para iniciar uma construção, para entregar, para integrar e para continuar
 
 ## O que gastam {#spending}
 
-Quando outro computador gastou alguma coisa, as **Estatísticas** somam tudo e dizem, por baixo do total, quanto gastou cada um. No topo, escolha **Todos os computadores** ou **Este computador**. Os outros partilham o que gastaram por dia, não cada chamada, por isso **Top specs** e **Todas as invocações** só mostram o que este computador fez.
+Quando outro computador gastou alguma coisa, as **Estatísticas** somam tudo e dizem, por baixo do total, quanto gastou cada um. No topo, escolha **Todos os computadores** ou **Este computador**. Os outros partilham o que gastaram por dia, não cada chamada, por isso **Top Specs** e **Todas as invocações** só mostram o que este computador fez.
 
 Os limites de gasto aplicam-se a cada computador em separado. Com um limite diário de 10 dólares, dois computadores podem gastar 20 entre os dois. Uma Spec que continuar noutro volta a ter lá o limite inteiro.
 

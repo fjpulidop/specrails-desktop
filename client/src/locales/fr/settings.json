@@ -343,7 +343,7 @@
   },
   "agentEnv": {
     "title": "Environnement de l’agent",
-    "description": "Choisissez quelles variables d’environnement reçoivent les agents de ce projet : construction des Specs, missions, chats et assistants de specs.",
+    "description": "Choisissez quelles variables d’environnement reçoivent les agents de ce projet : construction des Specs, missions, chats et assistants de Specs.",
     "modes": {
       "inherit": {
         "label": "Hériter (par défaut)",
@@ -443,7 +443,7 @@
     "inventoryDone": "Inventaire des règles mis à jour",
     "inventoryFailed": "L'inventaire des règles a échoué",
     "specCreated": "Spec #{{id}} créée",
-    "specFailed": "Impossible de créer la spec",
+    "specFailed": "Impossible de créer la Spec",
     "status": {
       "automatable": "Automatisable",
       "humanOnly": "Humaine uniquement",
@@ -456,7 +456,7 @@
     "gatesHint": "Les commandes de contrôle simples sont proposées en premier dans Commandes de vérification quand aucune n'est configurée.",
     "enforcedBy": "Appliquée par {{check}}",
     "proposedCheck": "Contrôle proposé : {{check}}",
-    "createSpec": "Créer la spec",
+    "createSpec": "Créer la Spec",
     "dropped_one": "{{count}} entrée ne respectait pas le format et a été ignorée",
     "dropped_other": "{{count}} entrées ne respectaient pas le format et ont été ignorées",
     "classification": {
@@ -483,7 +483,7 @@
       "comfortable": "Confortable",
       "comfortableHint": "Cartes et lignes aérées",
       "compact": "Compacte",
-      "compactHint": "Plus de specs et de lignes à l'écran",
+      "compactHint": "Plus de Specs et de lignes à l'écran",
       "resetBoard": "L’appliquer aussi au tableau",
       "resetBoardDone": "Le tableau de ce projet la suit désormais."
     },
@@ -661,7 +661,7 @@
       "empty": "Écrivez les instructions ou choisissez « Utiliser celles de l’app ».",
       "count": "{{count}} / {{max}} caractères"
     },
-    "scope": "Appliquées dès le prochain tour de mission ou d'Intent. Elles n'assouplissent jamais les permissions, les confirmations ni l'étape de spec.",
+    "scope": "Appliquées dès le prochain tour de mission ou d'Intent. Elles n'assouplissent jamais les permissions, les confirmations ni l'étape de Spec.",
     "storage": "Enregistrées hors des dépôts, dans",
     "updated": "mises à jour {{when}}",
     "save": "Enregistrer",
@@ -679,9 +679,9 @@
   },
   "sessionRenewal": {
     "title": "Nouvelles sessions aux étapes du plan",
-    "label": "Poursuivre la construction d’une spec dans une nouvelle session",
-    "hint": "Les longues constructions de spec relisent tout leur contexte à chaque requête. À l’étape suivante du plan, une fois un seuil dépassé, l’agent écrit un relais et continue dans une nouvelle session sur la même branche. Activé par défaut ; les missions classiques ne changent pas.",
-    "projectHint": "Facultatif. Remplace le réglage de l’app pour les constructions de spec de ce projet.",
+    "label": "Poursuivre la construction d’une Spec dans une nouvelle session",
+    "hint": "Les longues constructions de Spec relisent tout leur contexte à chaque requête. À l’étape suivante du plan, une fois un seuil dépassé, l’agent écrit un relais et continue dans une nouvelle session sur la même branche. Activé par défaut ; les missions classiques ne changent pas.",
+    "projectHint": "Facultatif. Remplace le réglage de l’app pour les constructions de Spec de ce projet.",
     "modeLabel": "Quand continuer dans une nouvelle session",
     "mode": {
       "inherit": "Comme l’app",
@@ -696,7 +696,7 @@
   },
   "interfaceLevel": {
     "title": "Interface",
-    "description": "Une nouvelle installation démarre comme un chat, comme dans Claude Code ou Codex. Le Board, les specs et les rails apparaissent quand ils deviennent utiles et ne se cachent plus une fois utilisés.",
+    "description": "Une nouvelle installation démarre comme un chat, comme dans Claude Code ou Codex. Le Board, les Specs et les rails apparaissent quand ils deviennent utiles et ne se cachent plus une fois utilisés.",
     "auto": "S'adapter à mon usage",
     "autoHint": "Les notions apparaissent quand elles servent",
     "full": "Tout afficher",

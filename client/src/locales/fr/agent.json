@@ -46,7 +46,7 @@
   "close": "Fermer",
   "newConversation": "Nouvelle mission",
   "emptyTitle": "Quelle est la mission ?",
-  "emptyHint": "Posez n’importe quelle question sur ce projet — l’agent peut lire, planifier des specs et lancer des rails.",
+  "emptyHint": "Posez n’importe quelle question sur ce projet — l’agent peut lire, planifier des Specs et lancer des rails.",
   "thinking": "Réflexion…",
   "turnStatus": {
     "writing": "Rédaction…",
@@ -139,11 +139,11 @@
     "mode": {
       "reference": {
         "title": "Référence",
-        "hint": "@ fichiers, specs, projets · @spec: @file: restreignent"
+        "hint": "@ fichiers, Specs, projets · @spec: @file: restreignent"
       },
       "trace": {
         "title": "Trace",
-        "hint": "# une spec par son numéro"
+        "hint": "# une Spec par son numéro"
       },
       "action": {
         "title": "Action",
@@ -156,9 +156,9 @@
     },
     "plus": {
       "reference": "Référence",
-      "referenceHint": "Projets, specs, missions",
+      "referenceHint": "Projets, Specs, missions",
       "trace": "Trace",
-      "traceHint": "Une spec par son numéro",
+      "traceHint": "Une Spec par son numéro",
       "action": "Action",
       "actionHint": "Créer, lancer, inspecter",
       "fileAttachment": "Pièce jointe",
@@ -216,9 +216,9 @@
     "closeAnalytics": "Fermer les statistiques",
     "resizeAnalytics": "Redimensionner le panneau des statistiques",
     "specs": "Specs",
-    "closeSpecs": "Fermer les specs",
-    "resizeSpecs": "Redimensionner le panneau des specs",
-    "noSpecs": "Aucune spec pour l'instant — demandez à l'agent d'en créer une",
+    "closeSpecs": "Fermer les Specs",
+    "resizeSpecs": "Redimensionner le panneau des Specs",
+    "noSpecs": "Aucune Spec pour l'instant — demandez à l'agent d'en créer une",
     "specsClosed": "Fermées",
     "openSpecMission": "Ouvrir la mission de la Spec #{{id}}"
   },
@@ -239,7 +239,7 @@
     "ultra": "Ultra"
   },
   "refs": {
-    "openTicket": "Ouvrir la spec #{{id}}",
+    "openTicket": "Ouvrir la Spec #{{id}}",
     "openPullRequest": "Ouvrir la PR #{{id}}",
     "ticketNotFound": "Spec #{{id}} introuvable. Elle a peut-être été supprimée",
     "pullRequestNotFound": "PR #{{id}} introuvable dans ce projet",
@@ -565,7 +565,7 @@
   "composer": {
     "ariaLabel": "Message à l’agent",
     "dropFiles": "Déposez les fichiers pour les joindre",
-    "dropSpec": "Déposez pour référencer cette spec",
+    "dropSpec": "Déposez pour référencer cette Spec",
     "uploading": "Envoi en cours…"
   },
   "conversation": {
@@ -591,7 +591,7 @@
   "undo": "Annuler",
   "imagesUnsupportedCount": "Ce fournisseur ne lit pas encore les images — {{count}} images n’ont pas été jointes",
   "starter": {
-    "reference": "Référencer une spec",
+    "reference": "Référencer une Spec",
     "action": "Lancer une action",
     "plan": "Partir d’un problème",
     "planSpec": "Je veux résoudre ce problème : "
@@ -829,7 +829,7 @@
     "unreadable": "Ce plan d'espace de travail est illisible.",
     "newProject": "Nouveau projet",
     "extendProject": "Ajouter au projet « {{project}} »",
-    "forSpec": "pour la spec #{{id}}",
+    "forSpec": "pour la Spec #{{id}}",
     "repositories": "Dépôts",
     "destination": "Destination du clone de {{name}}",
     "action": {
@@ -1124,7 +1124,7 @@
       "commands": "Commandes",
       "keys": "Touches",
       "mentions": "Mentions",
-      "mentionsBody": "@ un fichier, une spec ou un projet (@spec:, @file: restreignent ; les lettres dans l’ordre suffisent, p. ex. @agcomp). # une spec par son numéro.",
+      "mentionsBody": "@ un fichier, une Spec ou un projet (@spec:, @file: restreignent ; les lettres dans l’ordre suffisent, p. ex. @agcomp). # une Spec par son numéro.",
       "passthrough": "Tout autre texte commençant par / est envoyé à l’agent tel que saisi."
     }
   },

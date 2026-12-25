@@ -41,7 +41,7 @@ O que não vai:
 3. No perfil novo, escolha **Mover um projeto para aqui…**. A janela diz o que vai e o que fica. **Mover para o perfil** coloca-o lá.
 4. Crie o seu código de recuperação, como explica a secção seguinte.
 
-Por agora, os lugares são limitados. Se não restar nenhum, o Specrails diz-lho e continua a trabalhar neste computador como antes.
+Os lugares são limitados. Se não restar nenhum, o Specrails diz-lho e continua a trabalhar neste computador como antes.
 
 ## Guardar um código de recuperação {#recovery-code}
 

@@ -46,7 +46,7 @@
     "sectionTools": "Area di lavoro",
     "sectionProjects": "Progetti",
     "showEverything": "Mostra tutto",
-    "showEverythingHint": "Mostra subito la Board, le spec, i rail e Intent, anche prima di usarli",
+    "showEverythingHint": "Mostra subito la Board, le Spec, i rail e Intent, anche prima di usarli",
     "showEverythingDone": "Ora è tutto visibile. Impostazioni ▸ Aspetto ▸ Interfaccia ripristina la vista adattiva.",
     "showEverythingFailed": "Impossibile mostrare tutto. Riprova."
   },
@@ -120,7 +120,7 @@
     },
     "inProject": "{{place}} — {{project}}",
     "skipped": {
-      "spec": "Quella spec non esiste più ed è stata saltata.",
+      "spec": "Quella Spec non esiste più ed è stata saltata.",
       "mission": "Quella missione non esiste più ed è stata saltata."
     }
   },

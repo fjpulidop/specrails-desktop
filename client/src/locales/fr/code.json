@@ -75,17 +75,17 @@
     "loadFailed": "Impossible de charger l'histoire.",
     "empty": "Aucune intervention d'IA enregistrée pour ce fichier pour l'instant.",
     "spec": "Spec #{{ticketId}}",
-    "unknownSpec": "Modification d'IA sans spec",
-    "openSpec": "Ouvrir la spec #{{ticketId}}",
+    "unknownSpec": "Modification d'IA sans Spec",
+    "openSpec": "Ouvrir la Spec #{{ticketId}}",
     "kindLabel": {
       "created": "Créé",
       "modified": "Modifié",
       "deleted": "Supprimé"
     },
     "fallback": {
-      "created": "Ce fichier a été créé lors de l'implémentation de cette spec.",
-      "modified": "Ce fichier a été modifié lors de l'implémentation de cette spec.",
-      "deleted": "Ce fichier a été supprimé lors de l'implémentation de cette spec.",
+      "created": "Ce fichier a été créé lors de l'implémentation de cette Spec.",
+      "modified": "Ce fichier a été modifié lors de l'implémentation de cette Spec.",
+      "deleted": "Ce fichier a été supprimé lors de l'implémentation de cette Spec.",
       "createdNoSpec": "Ce fichier a été créé par un ancien job d’IA.",
       "modifiedNoSpec": "Ce fichier a été modifié par un ancien job d’IA.",
       "deletedNoSpec": "Ce fichier a été supprimé par un ancien job d’IA."
@@ -109,14 +109,14 @@
     "unknownJob": "ancien job inconnu",
     "filterByJob": "Filtrer Code par l’ancien job {{jobId}}",
     "diff": "Diff",
-    "openSpec": "Ouvrir la spec #{{ticketId}}",
-    "specChip": "spec #{{ticketId}}",
+    "openSpec": "Ouvrir la Spec #{{ticketId}}",
+    "specChip": "Spec #{{ticketId}}",
     "loadingDiff": "Chargement du diff...",
     "diffUnavailable": "Diff indisponible pour ce changement ancien : il a été enregistré avant que Specrails ne stocke les patchs."
   },
   "tree": {
     "jobFiles": "Fichiers de l’ancien job",
-    "specFiles": "Fichiers de la spec",
+    "specFiles": "Fichiers de la Spec",
     "touchedByAi": "Touchés par l'IA",
     "allFiles": "Tous les fichiers",
     "collapseAll": "Replier tous les dossiers",
@@ -130,8 +130,8 @@
     "folderTouched_one": "{{count}} fichier touché par l'IA sous ce dossier",
     "folderTouched_other": "{{count}} fichiers touchés par l'IA sous ce dossier",
     "jobTitle": "Ancien job {{jobId}}",
-    "createdBySpec": "Créé lors de l'implémentation de la spec #{{id}}",
-    "modifiedBySpec": "Modifié lors de l'implémentation de la spec #{{id}}",
+    "createdBySpec": "Créé lors de l'implémentation de la Spec #{{id}}",
+    "modifiedBySpec": "Modifié lors de l'implémentation de la Spec #{{id}}",
     "latestTitleCreated": "Le dernier changement IA enregistré a ajouté ce fichier",
     "latestTitleModified": "Le dernier changement IA enregistré a modifié ce fichier",
     "latestTitleDeleted": "Le dernier changement IA enregistré a supprimé ce fichier",
@@ -142,7 +142,7 @@
     "loadFailed": "Échec du chargement de l'afficheur de code."
   },
   "ticketFiles": {
-    "title": "Fichiers touchés par cette spec",
+    "title": "Fichiers touchés par cette Spec",
     "jobTitle": "Ancien job {{jobId}}",
     "loading": "Chargement des fichiers enregistrés…",
     "loadFailed": "Impossible de charger les fichiers enregistrés.",

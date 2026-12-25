@@ -75,17 +75,17 @@
     "loadFailed": "Não foi possível carregar a história.",
     "empty": "Ainda não há intervenções de IA registadas para este ficheiro.",
     "spec": "Spec #{{ticketId}}",
-    "unknownSpec": "Alteração de IA sem spec",
-    "openSpec": "Abrir spec #{{ticketId}}",
+    "unknownSpec": "Alteração de IA sem Spec",
+    "openSpec": "Abrir Spec #{{ticketId}}",
     "kindLabel": {
       "created": "Criado",
       "modified": "Modificado",
       "deleted": "Eliminado"
     },
     "fallback": {
-      "created": "Este ficheiro foi criado ao implementar esta spec.",
-      "modified": "Este ficheiro foi modificado ao implementar esta spec.",
-      "deleted": "Este ficheiro foi eliminado ao implementar esta spec.",
+      "created": "Este ficheiro foi criado ao implementar esta Spec.",
+      "modified": "Este ficheiro foi modificado ao implementar esta Spec.",
+      "deleted": "Este ficheiro foi eliminado ao implementar esta Spec.",
       "createdNoSpec": "Este ficheiro foi criado por um job de IA anterior.",
       "modifiedNoSpec": "Este ficheiro foi alterado por um job de IA anterior.",
       "deletedNoSpec": "Este ficheiro foi eliminado por um job de IA anterior."
@@ -109,14 +109,14 @@
     "unknownJob": "job anterior desconhecido",
     "filterByJob": "Filtrar Código pelo job anterior {{jobId}}",
     "diff": "Diff",
-    "openSpec": "Abrir spec #{{ticketId}}",
-    "specChip": "spec #{{ticketId}}",
+    "openSpec": "Abrir Spec #{{ticketId}}",
+    "specChip": "Spec #{{ticketId}}",
     "loadingDiff": "A carregar diff...",
     "diffUnavailable": "Diff indisponível para esta alteração anterior: foi registada antes de o Specrails guardar os patches."
   },
   "tree": {
     "jobFiles": "Ficheiros do job anterior",
-    "specFiles": "Ficheiros da spec",
+    "specFiles": "Ficheiros da Spec",
     "touchedByAi": "Alterados por IA",
     "allFiles": "Todos os ficheiros",
     "collapseAll": "Recolher todas as pastas",
@@ -130,8 +130,8 @@
     "folderTouched_one": "{{count}} ficheiro alterado por IA nesta pasta",
     "folderTouched_other": "{{count}} ficheiros alterados por IA nesta pasta",
     "jobTitle": "Job anterior {{jobId}}",
-    "createdBySpec": "Criado durante a implementação da spec #{{id}}",
-    "modifiedBySpec": "Modificado durante a implementação da spec #{{id}}",
+    "createdBySpec": "Criado durante a implementação da Spec #{{id}}",
+    "modifiedBySpec": "Modificado durante a implementação da Spec #{{id}}",
     "latestTitleCreated": "A última alteração de IA registada adicionou este ficheiro",
     "latestTitleModified": "A última alteração de IA registada modificou este ficheiro",
     "latestTitleDeleted": "A última alteração de IA registada eliminou este ficheiro",
@@ -142,7 +142,7 @@
     "loadFailed": "Falha ao carregar o visualizador de código."
   },
   "ticketFiles": {
-    "title": "Ficheiros alterados por esta spec",
+    "title": "Ficheiros alterados por esta Spec",
     "jobTitle": "Job anterior {{jobId}}",
     "loading": "A carregar ficheiros registados…",
     "loadFailed": "Não foi possível carregar os ficheiros registados.",

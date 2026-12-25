@@ -44,7 +44,7 @@ function renderShell() {
 describe('SplitViewShell semantics', () => {
   it('is a labelled Radix modal on the entity layer with a named resize separator', () => {
     renderShell()
-    const dialog = screen.getByRole('dialog', { name: 'Compare specs' })
+    const dialog = screen.getByRole('dialog', { name: 'Compare Specs' })
     expect(dialog).toHaveAttribute('data-dialog-layer', 'entity')
     expect(dialog.classList.contains('z-[65]')).toBe(true)
     expect(screen.getByRole('separator', { name: 'Resize panels' })).toBeInTheDocument()
@@ -53,7 +53,7 @@ describe('SplitViewShell semantics', () => {
   it('traps focus inside the shell', async () => {
     const user = userEvent.setup()
     renderShell()
-    const dialog = screen.getByRole('dialog', { name: 'Compare specs' })
+    const dialog = screen.getByRole('dialog', { name: 'Compare Specs' })
     for (let i = 0; i < 6; i++) {
       await user.tab()
       expect(dialog.contains(document.activeElement)).toBe(true)
@@ -89,7 +89,7 @@ describe('SplitViewShell semantics', () => {
     render(<Harness />)
     const trigger = screen.getByRole('button', { name: 'open split' })
     await user.click(trigger)
-    expect(screen.getByRole('dialog', { name: 'Compare specs' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Compare Specs' })).toBeInTheDocument()
     fireEvent.keyDown(screen.getByRole('separator'), { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     await waitFor(() => expect(document.activeElement).toBe(trigger))

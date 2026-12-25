@@ -43,7 +43,7 @@ La connessione ti serve invece per avviare una costruzione, per consegnare, per 
 
 ## Quanto spendono {#spending}
 
-Quando un altro computer ha speso qualcosa, le **Statistiche** sommano tutto e dicono, sotto il totale, quanto ha speso ciascuno. In alto, scegli **Tutti i computer** o **Questo computer**. Gli altri condividono quanto hanno speso al giorno, non ogni chiamata, quindi **Top spec** e **Tutte le invocazioni** mostrano solo ciò che ha fatto questo computer.
+Quando un altro computer ha speso qualcosa, le **Statistiche** sommano tutto e dicono, sotto il totale, quanto ha speso ciascuno. In alto, scegli **Tutti i computer** o **Questo computer**. Gli altri condividono quanto hanno speso al giorno, non ogni chiamata, quindi **Top Spec** e **Tutte le invocazioni** mostrano solo ciò che ha fatto questo computer.
 
 I limiti di spesa contano separatamente su ogni computer. Con un limite giornaliero di 10 dollari, due computer possono spenderne 20 in tutto. Una Spec che continui su un altro ha lì di nuovo tutto il suo limite.
 

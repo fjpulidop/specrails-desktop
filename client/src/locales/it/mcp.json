@@ -1,7 +1,7 @@
 {
   "heading": "Server MCP",
   "explainer": {
-    "what": "Un server MCP (Model Context Protocol) consente ad altri strumenti di IA, come Claude Desktop, Cursor o qualsiasi client MCP, di comunicare direttamente con Specrails. Possono esplorare i tuoi progetti, leggere le spec e, se lo consenti, avviare lavoro. Tutto passa da un’unica connessione locale sicura.",
+    "what": "Un server MCP (Model Context Protocol) consente ad altri strumenti di IA, come Claude Desktop, Cursor o qualsiasi client MCP, di comunicare direttamente con Specrails. Possono esplorare i tuoi progetti, leggere le Spec e, se lo consenti, avviare lavoro. Tutto passa da un’unica connessione locale sicura.",
     "how": "È attivo di default. Collega Claude Code o Codex qui sotto, oppure copia la configurazione client in un altro strumento di IA. Specrails ascolta solo sulla tua macchina; nulla è esposto a internet.",
     "grants": "Tutti i livelli di permesso sono attivi per impostazione predefinita. Deseleziona un livello per limitare ciò che i client possono fare, una capacità alla volta."
   },
@@ -23,11 +23,11 @@
     "read": "Lettura",
     "readHelp": "Esplorare progetti, specifiche e analisi. Sempre consentito.",
     "write": "Scrittura",
-    "writeHelp": "Creare e modificare spec.",
+    "writeHelp": "Creare e modificare Spec.",
     "aiSpawn": "Avvio IA",
     "aiSpawnHelp": "Costruire Spec con le tue CLI di IA, dal vivo o su un rail.",
     "destructive": "Distruttivo",
-    "destructiveHelp": "Eliminare spec e altri dati del progetto.",
+    "destructiveHelp": "Eliminare Spec e altri dati del progetto.",
     "updateFailed": "Impossibile aggiornare i permessi"
   },
   "config": {

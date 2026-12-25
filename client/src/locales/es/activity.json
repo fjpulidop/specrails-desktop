@@ -4,7 +4,7 @@
     "emptySubSpecs": "No hay Sub-Specs. Usa Re-SMASH para regenerarlas.",
     "familyHeader_one": "Familia ({{count}} Sub-Spec)",
     "familyHeader_other": "Familia ({{count}} Sub-Specs)",
-    "noSiblings": "No hay specs hermanas.",
+    "noSiblings": "No hay Specs hermanas.",
     "openParentEpic": "Abrir Epic padre {{title}}",
     "openSubSpec": "Abrir Sub-Spec {{title}}",
     "priority": "Prioridad: {{p}}"

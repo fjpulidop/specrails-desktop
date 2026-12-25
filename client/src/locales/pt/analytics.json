@@ -8,7 +8,7 @@
     "fileSummary": "Resumos de ficheiros",
     "loop": "Loops (anteriores)",
     "chatSidebar": "Chat",
-    "specLauncher": "Lançador de specs",
+    "specLauncher": "Lançador de Specs",
     "proposal": "Proposta",
     "agentStudio": "Agent Studio",
     "setup": "Configuração",
@@ -32,7 +32,7 @@
   "runs_other": "{{count}} invocações",
   "page": {
     "title": "Estatísticas",
-    "subtitle": "Para onde vai o gasto: custo, tokens e atividade por modelo, spec e motor.",
+    "subtitle": "Para onde vai o gasto: custo, tokens e atividade por modelo, Spec e motor.",
     "all": "Tudo",
     "engine": "Motor",
     "failedToLoad": "Não foi possível carregar as estatísticas. Tente novamente.",
@@ -43,7 +43,7 @@
     "categoryFilterAria": "Filtrar por categoria",
     "surfaceChip": "Superfície: {{surface}}",
     "clearSurfaceFilter": "Limpar filtro de superfície",
-    "ticketChipLabel": "spec #{{id}}",
+    "ticketChipLabel": "Spec #{{id}}",
     "allEngines": "Todos os motores",
     "period": "Período"
   },
@@ -116,14 +116,14 @@
     "costPartiallyUnavailable_other": "O gráfico inclui apenas invocações com preço; {{count}} invocações não têm custo disponível."
   },
   "topTickets": {
-    "title": "Top specs",
-    "empty": "Sem atividade de specs neste período.",
+    "title": "Top Specs",
+    "empty": "Sem atividade de Specs neste período.",
     "unattributed": "Sem atribuição",
-    "deletedTicket": "spec eliminada #{{id}}",
+    "deletedTicket": "Spec eliminada #{{id}}",
     "costUnavailable": "custo indisponível",
-    "costUnavailableTooltip": "Nenhuma invocação desta spec expôs telemetria de custo.",
+    "costUnavailableTooltip": "Nenhuma invocação desta Spec expôs telemetria de custo.",
     "costPartiallyUnavailable": "indisponíveis: {{count}}",
-    "costPartiallyUnavailableTooltip": "Apenas o subtotal conhecido; algumas invocações desta spec não têm custo disponível."
+    "costPartiallyUnavailableTooltip": "Apenas o subtotal conhecido; algumas invocações desta Spec não têm custo disponível."
   },
   "table": {
     "title": "Todas as invocações",
@@ -214,7 +214,7 @@
     },
     "specs": {
       "label": "Specs",
-      "why": "Escrever e refinar specs"
+      "why": "Escrever e refinar Specs"
     },
     "code": {
       "label": "Código",

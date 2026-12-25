@@ -22,7 +22,7 @@ The **side panel** on the right opens the work without leaving the conversation:
 
 ## Board
 
-The Board shows the project's [Specs](../specs/1-specs-and-the-board.md), each card with the state of its Spec. Beside them, the [rails](../building/1-live-or-alone.md#rails-list) list the Specs the agent is building alone, with [chains](../building/4-chains.md) above them. **New spec** opens a new mission: every Spec is born from a conversation.
+The Board shows the project's [Specs](../specs/1-specs-and-the-board.md), each card with the state of its Spec. Beside them, the [rails](../building/1-live-or-alone.md#rails-list) list the Specs the agent is building alone, with [chains](../building/4-chains.md) above them. **New Spec** opens a new mission: every Spec is born from a conversation.
 
 The right sidebar has the project's pages: **Board**, **Analytics**, **Code** and **Project settings**.
 

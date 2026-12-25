@@ -12,7 +12,7 @@ Creare l’esempio non esegue nulla e non costa nulla. Scegli **Crea progetto di
 
 Una piccola scheda guida indica il Board reale un passo alla volta. Puoi chiuderla; la pillola **Progetto di esempio** la riporta.
 
-1. **La spec.** Ogni Spec dice cosa costruire e come sapere che è fatto.
+1. **La Spec.** Ogni Spec dice cosa costruire e come sapere che è fatto.
 2. **Il rail.** **Costruisci la prima Spec** la lancia su un rail: un agente la costruisce da solo, dimostra ogni criterio di accettazione e la consegna. Se andare avanti significasse infrangere una delle sue [regole](../building/2-rules-and-limits.md), si ferma e dice quale.
 3. **La revisione.** Nulla viene unito da solo. L’esempio non ha un remoto, quindi la modifica finita ti aspetta sul proprio branch. In un progetto che ne ha uno, ti aspetta come pull request.
 

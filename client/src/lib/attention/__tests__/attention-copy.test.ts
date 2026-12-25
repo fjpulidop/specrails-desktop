@@ -90,7 +90,7 @@ describe('attention copy: several items', () => {
     await setLanguage('es')
     expect(attentionSummary([{ kind: 'question' }, { kind: 'stopped' }, { kind: 'review' }], t, 'es')).toBe('3 avisos pendientes')
     expect(attentionSummary([{ kind: 'question' }, { kind: 'question' }, { kind: 'review' }], t, 'es')).toBe('2 preguntas y 1 revisión pendientes')
-    expect(attentionReturnCopy([{}, {}], t, 'es')).toEqual({ message: '2 avisos pendientes', action: 'Ver bandeja' })
+    expect(attentionReturnCopy([{}, {}], t, 'es')).toEqual({ message: '2 avisos pendientes', action: 'Abrir Pendientes' })
   })
 
   it('languages without plural forms read naturally', async () => {

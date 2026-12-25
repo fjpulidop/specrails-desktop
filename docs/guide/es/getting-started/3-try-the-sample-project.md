@@ -12,7 +12,7 @@ Crear el ejemplo no pone nada en marcha y no cuesta nada. Pulsa **Crear proyecto
 
 Una pequeña tarjeta guía señala el Tablero real paso a paso. Puedes cerrarla; la etiqueta **Proyecto de ejemplo** la recupera.
 
-1. **La spec.** Cada Spec dice qué construir y cómo saber que está terminada.
+1. **La Spec.** Cada Spec dice qué construir y cómo saber que está terminada.
 2. **El rail.** **Construir la primera Spec** la lanza en un rail: un agente la construye solo, demuestra cada criterio de aceptación y la entrega. Si seguir supusiera saltarse una de sus [reglas](../building/2-rules-and-limits.md), se detiene y dice cuál.
 3. **La revisión.** Nada se fusiona solo. El ejemplo no tiene remoto, así que el cambio terminado te espera en su propia rama. En un proyecto que sí lo tiene, te espera como pull request.
 

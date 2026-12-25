@@ -41,7 +41,7 @@ Ce qui n'y va pas :
 3. Dans le nouveau profil, choisissez **Déplacer un projet ici…**. La fenêtre indique ce qui part et ce qui reste. **Déplacer vers le profil** l'y place.
 4. Créez votre code de récupération, comme l'explique la section suivante.
 
-Les places sont limitées pour l'instant. S'il n'en reste aucune, Specrails vous le dit et continue de fonctionner sur cet ordinateur comme avant.
+Les places sont limitées. S'il n'en reste aucune, Specrails vous le dit et continue de fonctionner sur cet ordinateur comme avant.
 
 ## Garder un code de récupération {#recovery-code}
 

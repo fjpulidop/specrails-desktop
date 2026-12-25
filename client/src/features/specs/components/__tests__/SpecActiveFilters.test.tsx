@@ -9,14 +9,14 @@ describe('SpecActiveFilters', () => {
     const onRemove = vi.fn()
     render(
       <SpecActiveFilters
-        chips={[chip('search', 'Search: "paddle"'), chip('label-auth', 'Label: auth', onRemove)]}
+        chips={[chip('search', 'Search: “paddle”'), chip('label-auth', 'Label: auth', onRemove)]}
         shown={4}
         total={13}
         onClearAll={() => {}}
         onOverflowClick={() => {}}
       />,
     )
-    expect(screen.getByText('Search: "paddle"')).toBeInTheDocument()
+    expect(screen.getByText('Search: “paddle”')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Remove filter: Label: auth' }))
     expect(onRemove).toHaveBeenCalledTimes(1)
   })

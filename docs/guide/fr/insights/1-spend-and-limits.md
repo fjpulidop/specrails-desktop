@@ -12,7 +12,7 @@ De haut en bas, vous trouvez :
 - **Où est passé l'argent** et **Chronologie quotidienne**.
 - **Par fournisseur** et **Modèles**.
 - **Limites de dépense**.
-- **Top specs** : les plus coûteuses.
+- **Top Specs** : les plus coûteuses.
 - **Toutes les invocations** : chaque appel d'IA, un par ligne.
 
 Filtrez par période, catégorie et moteur en haut. Le menu d'export télécharge un résumé ou toutes les lignes, en CSV ou en JSON, avec les mêmes filtres. Ce qu'une Spec a dépensé s'affiche aussi dans son panneau, face à sa propre limite. Pour tous les projets ensemble, choisissez **Statistiques de tous les projets** dans la barre de titre.

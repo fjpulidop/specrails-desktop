@@ -95,7 +95,7 @@
         "description": "Ottimizza gli avvii di Codex e Claude tramite Headroom AI."
       },
       "jira": {
-        "description": "Sincronizza le spec di progetto con una board Jira, mapping degli stati e commenti di completamento."
+        "description": "Sincronizza le Spec di progetto con una board Jira, mapping degli stati e commenti di completamento."
       },
       "serena": {
         "description": "Navigazione semantica del codice locale al progetto tramite Serena MCP."

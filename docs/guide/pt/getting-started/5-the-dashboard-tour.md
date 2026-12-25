@@ -22,7 +22,7 @@ O **painel lateral** à direita abre o trabalho sem sair da conversa: **Rails**,
 
 ## Quadro
 
-O Quadro mostra as [Specs](../specs/1-specs-and-the-board.md) do projeto, cada cartão com o estado da sua Spec. Ao lado, os [rails](../building/1-live-or-alone.md#rails-list) listam as Specs que o agente está a construir sozinho, com as [cadeias](../building/4-chains.md) por cima. **Nova spec** abre uma missão nova: cada Spec nasce de uma conversa.
+O Quadro mostra as [Specs](../specs/1-specs-and-the-board.md) do projeto, cada cartão com o estado da sua Spec. Ao lado, os [rails](../building/1-live-or-alone.md#rails-list) listam as Specs que o agente está a construir sozinho, com as [cadeias](../building/4-chains.md) por cima. **Nova Spec** abre uma missão nova: cada Spec nasce de uma conversa.
 
 A barra lateral direita tem as páginas do projeto: **Quadro**, **Estatísticas**, **Código** e **Definições do projeto**.
 

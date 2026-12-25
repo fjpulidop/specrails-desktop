@@ -15,7 +15,7 @@
   "summary.repository_updated": "Repository {{repository}} of {{name}} updated.",
   "summary.repository_removed": "Repository {{repository}} removed from {{name}}; its files stay on disk.",
   "summary.unregistered": "{{name}} was unregistered; its files stay on disk.",
-  "summary.sample_created": "Sample project {{name}} is ready with {{count}} specs.",
+  "summary.sample_created": "Sample project {{name}} is ready with {{count}} Specs.",
   "summary.sample_reused": "The sample project {{name}} already exists; reused it.",
   "summary.sample_removed": "The sample project was removed{{folder}}.",
   "summary.sample_folder": " and its folder deleted",

@@ -98,7 +98,7 @@
   "version.way.amendments": "Nur die Kriterien gehen zurück, jedes als deine Änderung. Die geleistete Arbeit und ihre Nachweise bleiben, wie sie sind.",
   "version.way.new": "Aus dieser Version wird ein neuer Intent, und diese Spec bleibt, wie sie ist.",
   "version.stays": "Was nicht zurückgeht: {{fields}}.",
-  "version.jira": "Auch der Jira-Vorgang ändert sich: {{fields}}.",
+  "version.jira": "Auch das Jira-Ticket ändert sich: {{fields}}.",
   "refused.version.unknown-version": "Was damals darin stand, ist auf diesem Computer nicht mehr vorhanden.",
   "refused.version.nothing-to-bring-back": "Das steht schon so in der Spec.",
   "refused.version.no-criteria-then": "Diese Version hatte keine Kriterien, und bei einer gespeicherten Spec können nur die Kriterien zurückgehen. Erstelle daraus einen neuen Intent.",

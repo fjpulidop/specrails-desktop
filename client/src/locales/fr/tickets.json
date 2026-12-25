@@ -8,8 +8,8 @@
   "source": {
     "manual": "Créé manuellement",
     "productBacklog": "Depuis le product backlog",
-    "proposeSpec": "Depuis une proposition de spec",
-    "getBacklogSpecs": "Depuis les specs du backlog",
+    "proposeSpec": "Depuis une proposition de Spec",
+    "getBacklogSpecs": "Depuis les Specs du backlog",
     "freePrompt": "Depuis un prompt Raw",
     "mission": "Depuis une mission",
     "mcp": "Depuis un client MCP",
@@ -34,11 +34,11 @@
     "moreActions": "Plus d'actions",
     "toast": {
       "updated": "Spec mise à jour",
-      "updateFailed": "Échec de la mise à jour de la spec",
-      "deleteFailed": "Échec de la suppression de la spec"
+      "updateFailed": "Échec de la mise à jour de la Spec",
+      "deleteFailed": "Échec de la suppression de la Spec"
     },
     "compare": "Comparer",
-    "compareTooltip": "Comparer avec une autre spec",
+    "compareTooltip": "Comparer avec une autre Spec",
     "doneEditing": "Terminer l'édition",
     "addDescription": "Ajouter une description…",
     "prerequisites": "Prérequis",
@@ -52,8 +52,8 @@
     "populated": "{{n}}/5 renseignés"
   },
   "contextMenu": {
-    "ariaLabel": "Actions de la spec",
-    "deleteTicket": "Supprimer la spec",
+    "ariaLabel": "Actions de la Spec",
+    "deleteTicket": "Supprimer la Spec",
     "changeStatus": "Changer le statut",
     "statusOptions": "Options de statut",
     "setPriority": "Définir la priorité",
@@ -61,13 +61,13 @@
   },
   "comparePicker": {
     "title": "Comparer avec…",
-    "count": "({{n}} specs)",
-    "searchPlaceholder": "Rechercher des specs…",
-    "noMatches": "Aucune spec correspondante",
-    "empty": "Aucune autre spec à comparer"
+    "count": "({{n}} Specs)",
+    "searchPlaceholder": "Rechercher des Specs…",
+    "noMatches": "Aucune Spec correspondante",
+    "empty": "Aucune autre Spec à comparer"
   },
   "spendingLine": {
-    "ariaLabel": "Voir les dépenses de la spec dans Statistiques",
+    "ariaLabel": "Voir les dépenses de la Spec dans Statistiques",
     "turns_one": "{{count}} tour d'agent",
     "turns_other": "{{count}} tours d'agent",
     "turnsAtLeast_one": "{{count}}+ tour d'agent",
@@ -75,15 +75,15 @@
     "active": "{{duration}} actif",
     "breakdownItem": "{{n}} {{label}}",
     "estimatedTooltip": "Estimé à partir de la table de tarifs locale — ce fournisseur ne signale pas le coût de manière native.",
-    "costUnavailableTooltip": "Aucune invocation de cette spec n'a exposé de télémétrie de coût.",
+    "costUnavailableTooltip": "Aucune invocation de cette Spec n'a exposé de télémétrie de coût.",
     "costPartiallyUnavailableTooltip": "Sous-total des coûts connus uniquement ; certaines invocations n'ont pas exposé leur coût.",
-    "turnsUnavailableTooltip": "La télémétrie des tours est indisponible pour cette spec.",
+    "turnsUnavailableTooltip": "La télémétrie des tours est indisponible pour cette Spec.",
     "turnsPartiallyUnavailableTooltip": "Sous-total des tours connus uniquement ; certaines invocations n'ont pas exposé leur télémétrie des tours."
   },
   "toasts": {
-    "newTicket": "Nouvelle spec : {{title}}",
-    "newTicketsAdded_one": "{{count}} nouvelle spec ajoutée",
-    "newTicketsAdded_other": "{{count}} nouvelles specs ajoutées"
+    "newTicket": "Nouvelle Spec : {{title}}",
+    "newTicketsAdded_one": "{{count}} nouvelle Spec ajoutée",
+    "newTicketsAdded_other": "{{count}} nouvelles Specs ajoutées"
   },
   "intent": {
     "title": "Intent",
@@ -120,7 +120,7 @@
     "openCount_other": "{{count}} questions ouvertes"
   },
   "split": {
-    "label": "Comparer les specs",
+    "label": "Comparer les Specs",
     "resize": "Redimensionner les panneaux"
   }
 }

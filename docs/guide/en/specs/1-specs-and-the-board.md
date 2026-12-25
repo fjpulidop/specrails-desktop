@@ -4,7 +4,7 @@ A Spec is the agreement for a change: the problem, the outcome and the acceptanc
 
 ## Where a Spec comes from
 
-Every Spec is born from a conversation. **New spec** on the Board (**⌘↵**) opens a new mission in the project; the agent writes the [Intent](../missions/2-from-intent-to-spec.md), and your yes saves it. An Intent that waits for your yes already shows on the Board.
+Every Spec is born from a conversation. **New Spec** on the Board (**⌘↵**) opens a new mission in the project; the agent writes the [Intent](../missions/2-from-intent-to-spec.md), and your yes saves it. An Intent that waits for your yes already shows on the Board.
 
 ## Its state
 

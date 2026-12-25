@@ -41,7 +41,7 @@ What does not go:
 3. In the new profile, choose **Move a project here…**. The window says what goes and what stays. **Move to the profile** puts it there.
 4. Create your recovery code, as the next section explains.
 
-Places are limited for now. If there are none left, Specrails tells you and goes on working on this computer as before.
+Places are limited. If there are none left, Specrails tells you and goes on working on this computer as before.
 
 ## Keep a recovery code {#recovery-code}
 

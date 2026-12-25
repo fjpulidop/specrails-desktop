@@ -4,7 +4,7 @@ A mission is a conversation with an agent about your project. You say what you w
 
 ## Start one
 
-Choose **New mission**, or **New spec** on the Board: both open a conversation in the project. Before you send, check:
+Choose **New mission**, or **New Spec** on the Board: both open a conversation in the project. Before you send, check:
 
 - **The project** the agent works on.
 - **The agent**: Claude, Codex, Gemini, Kimi or a [local engine](../integrations/1-ai-providers.md), with its model and its effort. Each mission keeps its own; you can change them at any time, and `/model` and `/effort` do it from the message box.

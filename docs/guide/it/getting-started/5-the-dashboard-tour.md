@@ -22,7 +22,7 @@ Il **pannello laterale** a destra apre il lavoro senza lasciare la conversazione
 
 ## Board
 
-Il Board mostra le [Spec](../specs/1-specs-and-the-board.md) del progetto, ogni scheda con lo stato della sua Spec. Accanto, i [rail](../building/1-live-or-alone.md#rails-list) elencano le Spec che l’agente costruisce da solo, con le [catene](../building/4-chains.md) sopra di essi. **Nuova spec** apre una nuova missione: ogni Spec nasce da una conversazione.
+Il Board mostra le [Spec](../specs/1-specs-and-the-board.md) del progetto, ogni scheda con lo stato della sua Spec. Accanto, i [rail](../building/1-live-or-alone.md#rails-list) elencano le Spec che l’agente costruisce da solo, con le [catene](../building/4-chains.md) sopra di essi. **Nuova Spec** apre una nuova missione: ogni Spec nasce da una conversazione.
 
 La barra laterale destra contiene le pagine del progetto: **Board**, **Statistiche**, **Codice** e **Impostazioni del progetto**.
 

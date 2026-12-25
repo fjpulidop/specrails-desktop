@@ -15,7 +15,7 @@
   "summary.repository_updated": "Repositório {{repository}} de {{name}} atualizado.",
   "summary.repository_removed": "Repositório {{repository}} removido de {{name}}; os seus ficheiros continuam no disco.",
   "summary.unregistered": "O registo de {{name}} foi removido; os seus ficheiros continuam no disco.",
-  "summary.sample_created": "O projeto de exemplo {{name}} está pronto com {{count}} specs.",
+  "summary.sample_created": "O projeto de exemplo {{name}} está pronto com {{count}} Specs.",
   "summary.sample_reused": "O projeto de exemplo {{name}} já existe; foi reutilizado.",
   "summary.sample_removed": "O projeto de exemplo foi removido{{folder}}.",
   "summary.sample_folder": " e a sua pasta foi eliminada",

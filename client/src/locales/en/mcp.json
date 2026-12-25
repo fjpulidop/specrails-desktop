@@ -1,7 +1,7 @@
 {
   "heading": "MCP server",
   "explainer": {
-    "what": "An MCP (Model Context Protocol) server lets other AI tools, such as Claude Desktop, Cursor or any MCP client, talk to Specrails directly. They can browse your projects, read specs and, if you allow it, launch work. Everything goes through one secure local connection.",
+    "what": "An MCP (Model Context Protocol) server lets other AI tools, such as Claude Desktop, Cursor or any MCP client, talk to Specrails directly. They can browse your projects, read Specs and, if you allow it, launch work. Everything goes through one secure local connection.",
     "how": "It's on by default. Connect Claude Code or Codex below, or copy the client config into another AI tool. Specrails listens only on your own machine; nothing is exposed to the internet.",
     "grants": "Every permission tier is on by default. Untick a tier to restrict what clients may do, one capability at a time."
   },
@@ -21,13 +21,13 @@
   "tiers": {
     "heading": "Permission tiers",
     "read": "Read",
-    "readHelp": "Browse projects, specs, and analytics. Always allowed.",
+    "readHelp": "Browse projects, Specs, and analytics. Always allowed.",
     "write": "Write",
-    "writeHelp": "Create and edit specs.",
+    "writeHelp": "Create and edit Specs.",
     "aiSpawn": "AI spawn",
     "aiSpawnHelp": "Build Specs on your AI CLIs, live or on a rail.",
     "destructive": "Destructive",
-    "destructiveHelp": "Delete specs and other project data.",
+    "destructiveHelp": "Delete Specs and other project data.",
     "updateFailed": "Could not update permissions"
   },
   "config": {

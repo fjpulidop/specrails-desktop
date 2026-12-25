@@ -4,7 +4,7 @@ Una Spec è l’accordo per una modifica: il problema, il risultato e i criteri 
 
 ## Da dove viene una Spec
 
-Ogni Spec nasce da una conversazione. **Nuova spec** sul Board (**⌘↵**) apre una nuova missione nel progetto; l’agente scrive l’[Intent](../missions/2-from-intent-to-spec.md), e il tuo sì lo salva. Un Intent che aspetta il tuo sì compare già sul Board.
+Ogni Spec nasce da una conversazione. **Nuova Spec** sul Board (**⌘↵**) apre una nuova missione nel progetto; l’agente scrive l’[Intent](../missions/2-from-intent-to-spec.md), e il tuo sì lo salva. Un Intent che aspetta il tuo sì compare già sul Board.
 
 ## Il suo stato
 

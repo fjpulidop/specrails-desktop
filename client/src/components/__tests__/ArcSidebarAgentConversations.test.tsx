@@ -159,7 +159,7 @@ describe('ArcSidebar agent-mode conversation rows', () => {
 
   it('[spec:mission-archive/mission-archive-row-actions] offers Archive without Delete on active rows', () => {
     renderExpanded()
-    expect(screen.getByRole('button', { name: 'Archive "Fix the build"' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Archive “Fix the build”' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Delete “Fix the build”' })).not.toBeInTheDocument()
   })
 
@@ -252,8 +252,8 @@ describe('ArcSidebar agent-mode conversation rows', () => {
     renderExpanded()
     // Home group renders null-pinned conversations behind its own toggle.
     fireEvent.click(screen.getByRole('button', { name: 'Unassigned missions' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Delete "Untitled mission"' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm delete "Untitled mission"' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete “Untitled mission”' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm deleting “Untitled mission”' }))
     expect(mockDeleteConversation).toHaveBeenCalledWith('c-2')
   })
 
@@ -793,10 +793,10 @@ describe('sidebar archive actions', () => {
     renderExpanded()
     const id = group === 'home' ? 'c-2' : 'c-1'
     const label = group === 'home' ? 'Untitled mission' : 'Fix the build'
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: `Archive "${label}"` })) })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: `Archive “${label}”` })) })
     expect(mockArchiveConversation).toHaveBeenCalledWith(id)
     expect(mockSelectConversation).not.toHaveBeenCalled()
-    expect(screen.queryByRole('button', { name: `Archive "${label}"` })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: `Archive “${label}”` })).not.toBeInTheDocument()
     expect(mockDeleteConversation).not.toHaveBeenCalled()
   })
 
@@ -806,7 +806,7 @@ describe('sidebar archive actions', () => {
     agentChatState.favoriteIds.add('c-1')
     localStorage.setItem('specrails-desktop:agentTreeExpanded', JSON.stringify(['__favorites__']))
     const view = renderExpanded()
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Restore "Fix the build"' })) })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Restore “Fix the build”' })) })
     expect(mockUnarchiveConversation).toHaveBeenCalledWith('c-1')
     expect(screen.queryByText('Fix the build')).not.toBeInTheDocument()
     pickFilter('all')
@@ -818,7 +818,7 @@ describe('sidebar archive actions', () => {
   it('[spec:mission-archive/mission-archive-row-actions] delegates open-mission selection to the archive context action', async () => {
     agentChatState.active = conv('c-1', 'Fix the build', 'proj-1')
     renderExpanded()
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Archive "Fix the build"' })) })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Archive “Fix the build”' })) })
     expect(mockArchiveConversation).toHaveBeenCalledWith('c-1')
     expect(mockSelectConversation).not.toHaveBeenCalled()
   })
@@ -829,7 +829,7 @@ describe('sidebar archive actions', () => {
   ])('shows %s errors without removing rows', async (code, message) => {
     mockArchiveConversation.mockRejectedValueOnce(Object.assign(new Error('refused'), { code }))
     renderExpanded()
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Archive "Fix the build"' })) })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Archive “Fix the build”' })) })
     expect(screen.getByRole('alert')).toHaveTextContent(message)
     expect(screen.getByText('Fix the build')).toBeInTheDocument()
     expect(mockSelectConversation).not.toHaveBeenCalled()
@@ -839,7 +839,7 @@ describe('sidebar archive actions', () => {
     let finish!: () => void
     mockArchiveConversation.mockReturnValueOnce(new Promise<void>((resolve) => { finish = resolve }))
     renderExpanded()
-    const button = screen.getByRole('button', { name: 'Archive "Fix the build"' })
+    const button = screen.getByRole('button', { name: 'Archive “Fix the build”' })
     fireEvent.click(button)
     expect(button).toBeDisabled()
     fireEvent.click(button)

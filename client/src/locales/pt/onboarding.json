@@ -7,10 +7,10 @@
   },
   "dialog": {
     "title": "Experimente o Specrails num projeto de exemplo",
-    "description": "Um jogo pequeno e três specs já escritas. Vai ver uma spec ser construída num rail e entregue, sem tocar no seu próprio código.",
+    "description": "Um jogo pequeno e três Specs já escritas. Vai ver uma Spec ser construída num rail e entregue, sem tocar no seu próprio código.",
     "gets": {
       "repo": "Um pequeno jogo web ({{name}}) no seu próprio repositório git",
-      "specs": "Três specs já escritas no seu quadro",
+      "specs": "Três Specs já escritas no seu quadro",
       "nothingRuns": "Nada é construído até o pedir"
     },
     "folder": "Pasta",
@@ -50,8 +50,8 @@
   },
   "steps": {
     "spec": {
-      "title": "A spec",
-      "body": "Estas três specs foram escritas para si. Cada uma diz o que construir e como saber que está concluída."
+      "title": "A Spec",
+      "body": "Estas três Specs foram escritas para si. Cada uma diz o que construir e como saber que está concluída."
     },
     "rail": {
       "title": "O rail",
@@ -74,8 +74,8 @@
     "cta": "Construir a primeira Spec",
     "launching": "A iniciar…",
     "overBudget": "O limite de hoje já foi atingido. Aumente-o em Estatísticas ▸ Limites de gasto e tente novamente.",
-    "failed": "Não foi possível lançar a spec. Tente novamente.",
-    "failedDetail": "Não foi possível lançar a spec: {{detail}}"
+    "failed": "Não foi possível lançar a Spec. Tente novamente.",
+    "failedDetail": "Não foi possível lançar a Spec: {{detail}}"
   },
   "pill": {
     "label": "Projeto de exemplo",
@@ -98,12 +98,12 @@
   },
   "recording": {
     "title": "Uma execução gravada",
-    "description": "Como se constrói a primeira spec, desde a spec até à entrega.",
+    "description": "Como se constrói a primeira Spec, desde a Spec até à entrega.",
     "badge": "Gravação: nada está a correr e nada é cobrado",
     "logLabel": "Registo da execução gravada",
     "lines": {
       "setup": "Cópia pronta no seu próprio branch",
-      "specPhase": "O agente lê a spec e o projeto",
+      "specPhase": "O agente lê a Spec e o projeto",
       "implementPhase": "A construir a alteração",
       "implementDone": "Alteração escrita · 4 ficheiros modificados",
       "testPhase": "A provar cada critério de aceitação",
@@ -182,8 +182,8 @@
       },
       "panel": {
         "title": "O trabalho, de perto",
-        "body": "Este painel lateral mostra os rails, specs, custos, navegador, terminal e ficheiros do projeto sem sair da missão.",
-        "bodyGuided": "Este painel lateral mostra os custos, navegador, terminal e ficheiros do projeto sem sair da missão. As specs e os rails juntam-se quando os tiver."
+        "body": "Este painel lateral mostra os rails, Specs, custos, navegador, terminal e ficheiros do projeto sem sair da missão.",
+        "bodyGuided": "Este painel lateral mostra os custos, navegador, terminal e ficheiros do projeto sem sair da missão. As Specs e os rails juntam-se quando os tiver."
       },
       "topbar": {
         "title": "O resto, aqui em cima",
@@ -195,17 +195,17 @@
       },
       "modes": {
         "title": "E também há um Quadro",
-        "body": "A Missão é para conversar. O Quadro mostra o mesmo trabalho como specs e rails, e tem uma visita própria na primeira vez que o abre. Para encontrar qualquer coisa, prima {{search}}."
+        "body": "A Missão é para conversar. O Quadro mostra o mesmo trabalho como Specs e rails, e tem uma visita própria na primeira vez que o abre. Para encontrar qualquer coisa, prima {{search}}."
       }
     },
     "board": {
       "specs": {
         "title": "Isto é o Quadro",
-        "body": "O mesmo projeto, como lista de specs. Uma spec diz o que construir e como saber que está pronto. Em cima pode filtrá-las por estado."
+        "body": "O mesmo projeto, como lista de Specs. Uma Spec diz o que construir e como saber que está pronto. Em cima pode filtrá-las por estado."
       },
       "newSpec": {
-        "title": "Adicione uma spec",
-        "body": "Descreva uma ideia e deixe a IA escrever a spec, ou escreva-a."
+        "title": "Adicione uma Spec",
+        "body": "Descreva uma ideia e deixe a IA escrever a Spec, ou escreva-a."
       },
       "rail": {
         "title": "Os rails fazem o trabalho",
@@ -232,8 +232,8 @@
     "dismiss": "Ocultar esta dica",
     "hint": {
       "mission": "Uma missão é o seu chat: a mesma conversa que no seu CLI, com o seu repositório e todo o histórico.",
-      "spec": "Uma spec é o prompt que colaria, por escrito e com critérios de aceitação que um rail constrói e verifica.",
-      "rail": "Um rail é uma sessão que deixa a correr: o agente constrói uma spec sozinho, dentro das suas regras, até a entregar."
+      "spec": "Uma Spec é o prompt que colaria, por escrito e com critérios de aceitação que um rail constrói e verifica.",
+      "rail": "Um rail é uma sessão que deixa a correr: o agente constrói uma Spec sozinho, dentro das suas regras, até a entregar."
     }
   }
 }

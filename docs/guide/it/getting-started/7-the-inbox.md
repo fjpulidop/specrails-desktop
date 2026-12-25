@@ -14,7 +14,7 @@ Il pulsante **Da gestire** nella barra del titolo (**Cmd+Shift+I**, **Ctrl+Alt+I
 | **Catena in attesa di una Spec fermata**, **Catena trattenuta** | Una [catena](../building/4-chains.md) non può andare avanti finché non agisci |
 | **Non la costruisce più nessuno** | Il computer che stava costruendo una Spec o una catena non è più uno dei tuoi. Puoi [continuarla su questo](../cloud/2-several-computers.md#continue-here) |
 | Un limite di spesa raggiunto | I rail aspettano finché il limite non si azzera o non lo aumenti. Vedi [limiti di spesa](../insights/1-spend-and-limits.md#daily-budget) |
-| **Sincronizzazione Jira non riuscita** | Lo spostamento di una Spec non ha raggiunto il suo issue Jira. Vedi [Jira](../integrations/3-jira-integration.md) |
+| **Sincronizzazione Jira non riuscita** | Lo spostamento di una Spec non ha raggiunto il suo ticket Jira. Vedi [Jira](../integrations/3-jira-integration.md) |
 | **Attende la tua risposta** | Una missione ti chiede qualcosa, o aspetta che la sua connessione torni |
 
 Gli elementi sono raggruppati per progetto. Ogni riga ha un pulsante principale, come **Apri Spec**, **Apri catena**, **Apri missione**, **Riprova** o **Aumenta limite**. **Altre azioni** offre **Posticipa di 1 ora**, **Posticipa a domani**, **Fatto**, **Segna come letto** o **Segna come non letto**, e silenziare il progetto. Un elemento posticipato o fatto torna da solo se il suo stato cambia.

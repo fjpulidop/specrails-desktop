@@ -46,7 +46,7 @@
     "sectionTools": "Espacio de trabajo",
     "sectionProjects": "Proyectos",
     "showEverything": "Mostrar todo",
-    "showEverythingHint": "Mostrar ya el Tablero, las specs, los rails e Intent, aunque aún no los uses",
+    "showEverythingHint": "Mostrar ya el Tablero, las Specs, los rails e Intent, aunque aún no los uses",
     "showEverythingDone": "Se muestra todo. Ajustes ▸ Apariencia ▸ Interfaz recupera la vista adaptable.",
     "showEverythingFailed": "No se pudo mostrar todo. Inténtalo de nuevo."
   },
@@ -120,7 +120,7 @@
     },
     "inProject": "{{place}} — {{project}}",
     "skipped": {
-      "spec": "Esa spec ya no existe, así que se omitió.",
+      "spec": "Esa Spec ya no existe, así que se omitió.",
       "mission": "Esa misión ya no existe, así que se omitió."
     }
   },

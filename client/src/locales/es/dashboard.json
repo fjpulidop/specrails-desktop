@@ -4,7 +4,7 @@
   },
   "rail": {},
   "errors": {
-    "deleteFailed": "No se pudo eliminar la spec"
+    "deleteFailed": "No se pudo eliminar la Spec"
   },
   "board": {
     "pageTitle": "{{project}}: tablero",

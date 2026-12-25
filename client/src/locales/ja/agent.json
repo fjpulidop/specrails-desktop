@@ -156,7 +156,7 @@
     },
     "plus": {
       "reference": "参照",
-      "referenceHint": "プロジェクト、仕様、ミッション",
+      "referenceHint": "プロジェクト、Spec、ミッション",
       "trace": "トレース",
       "traceHint": "番号で Spec を指定",
       "action": "アクション",
@@ -565,7 +565,7 @@
   "composer": {
     "ariaLabel": "エージェントへのメッセージ",
     "dropFiles": "ドロップしてファイルを添付",
-    "dropSpec": "ドロップしてこの仕様を参照",
+    "dropSpec": "ドロップしてこの Spec を参照",
     "uploading": "アップロード中…"
   },
   "conversation": {

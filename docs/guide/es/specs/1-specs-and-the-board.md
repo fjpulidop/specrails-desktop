@@ -4,7 +4,7 @@ Una Spec es el acuerdo de un cambio: el problema, el resultado y los criterios d
 
 ## De dónde sale una Spec
 
-Toda Spec nace de una conversación. **Nueva spec** en el Tablero (**⌘↵**) abre una misión nueva en el proyecto; el agente escribe el [Intent](../missions/2-from-intent-to-spec.md), y tu sí lo guarda. Un Intent que espera tu sí ya aparece en el Tablero.
+Toda Spec nace de una conversación. **Nueva Spec** en el Tablero (**⌘↵**) abre una misión nueva en el proyecto; el agente escribe el [Intent](../missions/2-from-intent-to-spec.md), y tu sí lo guarda. Un Intent que espera tu sí ya aparece en el Tablero.
 
 ## Su estado
 

@@ -4,7 +4,7 @@ Uma missão é uma conversa com um agente sobre o seu projeto. Diga o que quer; 
 
 ## Começar uma
 
-Escolha **Nova missão**, ou **Nova spec** no Quadro: ambos abrem uma conversa no projeto. Antes de enviar, confirme:
+Escolha **Nova missão**, ou **Nova Spec** no Quadro: ambos abrem uma conversa no projeto. Antes de enviar, confirme:
 
 - **O projeto** em que o agente trabalha.
 - **O agente**: Claude, Codex, Gemini, Kimi ou um [motor local](../integrations/1-ai-providers.md), com o seu modelo e o seu esforço. Cada missão guarda os seus; pode mudá-los a qualquer momento, e `/model` e `/effort` fazem-no a partir da caixa de mensagem.

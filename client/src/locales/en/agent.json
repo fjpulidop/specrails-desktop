@@ -46,7 +46,7 @@
   "close": "Close",
   "newConversation": "New mission",
   "emptyTitle": "What's the mission?",
-  "emptyHint": "Ask anything about this project — the agent can read, plan specs and launch rails.",
+  "emptyHint": "Ask anything about this project — the agent can read, plan Specs and launch rails.",
   "thinking": "Thinking…",
   "turnStatus": {
     "writing": "Writing…",
@@ -139,11 +139,11 @@
     "mode": {
       "reference": {
         "title": "Reference",
-        "hint": "@ files, specs, projects · @spec: @file: narrow it"
+        "hint": "@ files, Specs, projects · @spec: @file: narrow it"
       },
       "trace": {
         "title": "Trace",
-        "hint": "# a spec by its number"
+        "hint": "# a Spec by its number"
       },
       "action": {
         "title": "Action",
@@ -156,9 +156,9 @@
     },
     "plus": {
       "reference": "Reference",
-      "referenceHint": "Projects, specs, missions",
+      "referenceHint": "Projects, Specs, missions",
       "trace": "Trace",
-      "traceHint": "A spec by its number",
+      "traceHint": "A Spec by its number",
       "action": "Action",
       "actionHint": "Create, launch, inspect",
       "fileAttachment": "File attachment",
@@ -216,9 +216,9 @@
     "closeAnalytics": "Close analytics",
     "resizeAnalytics": "Resize analytics pane",
     "specs": "Specs",
-    "closeSpecs": "Close specs",
-    "resizeSpecs": "Resize specs pane",
-    "noSpecs": "No specs yet — ask the agent to create one",
+    "closeSpecs": "Close Specs",
+    "resizeSpecs": "Resize Specs pane",
+    "noSpecs": "No Specs yet — ask the agent to create one",
     "specsClosed": "Closed",
     "openSpecMission": "Open the mission of Spec #{{id}}"
   },
@@ -239,7 +239,7 @@
     "ultra": "Ultra"
   },
   "refs": {
-    "openTicket": "Open spec #{{id}}",
+    "openTicket": "Open Spec #{{id}}",
     "openPullRequest": "Open PR #{{id}}",
     "ticketNotFound": "Spec #{{id}} not found. It may have been deleted",
     "pullRequestNotFound": "PR #{{id}} could not be found in this project",
@@ -565,7 +565,7 @@
   "composer": {
     "ariaLabel": "Message to the agent",
     "dropFiles": "Drop files to attach",
-    "dropSpec": "Drop to reference this spec",
+    "dropSpec": "Drop to reference this Spec",
     "uploading": "Uploading…"
   },
   "conversation": {
@@ -591,7 +591,7 @@
   "undo": "Undo",
   "imagesUnsupportedCount": "This provider can't read images yet — {{count}} images were not attached",
   "starter": {
-    "reference": "Reference a spec",
+    "reference": "Reference a Spec",
     "action": "Run an action",
     "plan": "Start from a problem",
     "planSpec": "I want to solve this problem: "
@@ -829,7 +829,7 @@
     "unreadable": "This workspace plan could not be read.",
     "newProject": "New project",
     "extendProject": "Add to project “{{project}}”",
-    "forSpec": "for spec #{{id}}",
+    "forSpec": "for Spec #{{id}}",
     "repositories": "Repositories",
     "destination": "Clone destination for {{name}}",
     "action": {
@@ -1124,7 +1124,7 @@
       "commands": "Commands",
       "keys": "Keys",
       "mentions": "Mentions",
-      "mentionsBody": "@ a file, spec or project (@spec:, @file: narrow it; letters in order match, e.g. @agcomp). # a spec by its number.",
+      "mentionsBody": "@ a file, Spec or project (@spec:, @file: narrow it; letters in order match, e.g. @agcomp). # a Spec by its number.",
       "passthrough": "Any other text starting with / is sent to the agent as you typed it."
     }
   },

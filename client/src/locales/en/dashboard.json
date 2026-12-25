@@ -4,7 +4,7 @@
   },
   "rail": {},
   "errors": {
-    "deleteFailed": "Could not delete the spec"
+    "deleteFailed": "Could not delete the Spec"
   },
   "board": {
     "pageTitle": "{{project}} — Board",

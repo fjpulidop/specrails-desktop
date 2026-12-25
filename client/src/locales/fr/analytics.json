@@ -8,7 +8,7 @@
     "fileSummary": "Résumés de fichiers",
     "loop": "Loops (anciens)",
     "chatSidebar": "Chat",
-    "specLauncher": "Lanceur de spec",
+    "specLauncher": "Lanceur de Spec",
     "proposal": "Proposition",
     "agentStudio": "Agent Studio",
     "setup": "Configuration",
@@ -32,7 +32,7 @@
   "runs_other": "{{count}} invocations",
   "page": {
     "title": "Statistiques",
-    "subtitle": "Où va la dépense : coût, tokens et activité par modèle, spec et moteur.",
+    "subtitle": "Où va la dépense : coût, tokens et activité par modèle, Spec et moteur.",
     "all": "Tout",
     "engine": "Moteur",
     "failedToLoad": "Impossible de charger les statistiques. Réessayez.",
@@ -43,7 +43,7 @@
     "categoryFilterAria": "Filtrer par catégorie",
     "surfaceChip": "Surface : {{surface}}",
     "clearSurfaceFilter": "Retirer le filtre de surface",
-    "ticketChipLabel": "spec #{{id}}",
+    "ticketChipLabel": "Spec #{{id}}",
     "allEngines": "Tous les moteurs",
     "period": "Période"
   },
@@ -116,14 +116,14 @@
     "costPartiallyUnavailable_other": "Le graphique n’inclut que les invocations chiffrées ; {{count}} invocations n’ont pas de coût disponible."
   },
   "topTickets": {
-    "title": "Top specs",
-    "empty": "Aucune activité de spec sur cette période.",
+    "title": "Top Specs",
+    "empty": "Aucune activité de Spec sur cette période.",
     "unattributed": "Non attribué",
-    "deletedTicket": "spec supprimée #{{id}}",
+    "deletedTicket": "Spec supprimée #{{id}}",
     "costUnavailable": "coût indisponible",
-    "costUnavailableTooltip": "Aucune invocation de cette spec n’a exposé de télémétrie de coût.",
+    "costUnavailableTooltip": "Aucune invocation de cette Spec n’a exposé de télémétrie de coût.",
     "costPartiallyUnavailable": "indisponibles : {{count}}",
-    "costPartiallyUnavailableTooltip": "Sous-total connu uniquement ; certaines invocations de cette spec n’ont pas de coût disponible."
+    "costPartiallyUnavailableTooltip": "Sous-total connu uniquement ; certaines invocations de cette Spec n’ont pas de coût disponible."
   },
   "table": {
     "title": "Toutes les invocations",
@@ -214,7 +214,7 @@
     },
     "specs": {
       "label": "Specs",
-      "why": "Rédiger et affiner des specs"
+      "why": "Rédiger et affiner des Specs"
     },
     "code": {
       "label": "Code",

@@ -343,7 +343,7 @@
   },
   "agentEnv": {
     "title": "Ambiente do agente",
-    "description": "Escolha que variáveis de ambiente recebem os agentes deste projeto: construção de Specs, missões, conversas e ajudantes de specs.",
+    "description": "Escolha que variáveis de ambiente recebem os agentes deste projeto: construção de Specs, missões, conversas e ajudantes de Specs.",
     "modes": {
       "inherit": {
         "label": "Herdar (predefinição)",
@@ -443,7 +443,7 @@
     "inventoryDone": "Inventário de regras atualizado",
     "inventoryFailed": "O inventário de regras falhou",
     "specCreated": "Spec #{{id}} criada",
-    "specFailed": "Não foi possível criar a spec",
+    "specFailed": "Não foi possível criar a Spec",
     "status": {
       "automatable": "Automatizável",
       "humanOnly": "Apenas humana",
@@ -456,7 +456,7 @@
     "gatesHint": "Os comandos de gate simples são oferecidos primeiro em Comandos de verificação quando nenhum está configurado.",
     "enforcedBy": "Aplicada por {{check}}",
     "proposedCheck": "Verificação proposta: {{check}}",
-    "createSpec": "Criar spec",
+    "createSpec": "Criar Spec",
     "dropped_one": "{{count}} entrada não seguia o formato e foi ignorada",
     "dropped_other": "{{count}} entradas não seguiam o formato e foram ignoradas",
     "classification": {
@@ -483,7 +483,7 @@
       "comfortable": "Confortável",
       "comfortableHint": "Cartões e linhas arejados",
       "compact": "Compacta",
-      "compactHint": "Mais specs e linhas no ecrã",
+      "compactHint": "Mais Specs e linhas no ecrã",
       "resetBoard": "Usar também no quadro",
       "resetBoardDone": "O quadro deste projeto passa a segui-la."
     },
@@ -661,7 +661,7 @@
       "empty": "Escreva as instruções ou escolha «Usar as gerais».",
       "count": "{{count}} / {{max}} caracteres"
     },
-    "scope": "Aplicam-se a partir do próximo turno de missão ou de Intent. Nunca relaxam permissões, confirmações nem a etapa de spec.",
+    "scope": "Aplicam-se a partir do próximo turno de missão ou de Intent. Nunca relaxam permissões, confirmações nem a etapa de Spec.",
     "storage": "Guardadas fora dos repositórios, em",
     "updated": "atualizadas {{when}}",
     "save": "Guardar",
@@ -679,9 +679,9 @@
   },
   "sessionRenewal": {
     "title": "Novas sessões nos passos do plano",
-    "label": "Continuar a construção de uma spec numa nova sessão",
-    "hint": "As construções longas de uma spec releem todo o contexto em cada pedido. No passo seguinte do plano, ultrapassado um dos limites, o agente escreve uma passagem de contexto e continua numa nova sessão no mesmo branch. Ativado por omissão; as missões normais não mudam.",
-    "projectHint": "Opcional. Substitui a definição da app para as construções de specs deste projeto.",
+    "label": "Continuar a construção de uma Spec numa nova sessão",
+    "hint": "As construções longas de uma Spec releem todo o contexto em cada pedido. No passo seguinte do plano, ultrapassado um dos limites, o agente escreve uma passagem de contexto e continua numa nova sessão no mesmo branch. Ativado por omissão; as missões normais não mudam.",
+    "projectHint": "Opcional. Substitui a definição da app para as construções de Specs deste projeto.",
     "modeLabel": "Quando continuar numa nova sessão",
     "mode": {
       "inherit": "Igual à app",
@@ -696,7 +696,7 @@
   },
   "interfaceLevel": {
     "title": "Interface",
-    "description": "Uma instalação nova começa como um chat, como no Claude Code ou no Codex. O Quadro, as specs e os rails aparecem quando se tornam úteis e não voltam a esconder-se depois de os usar.",
+    "description": "Uma instalação nova começa como um chat, como no Claude Code ou no Codex. O Quadro, as Specs e os rails aparecem quando se tornam úteis e não voltam a esconder-se depois de os usar.",
     "auto": "Adaptar ao que uso",
     "autoHint": "Os conceitos aparecem quando são úteis",
     "full": "Mostrar tudo",

@@ -43,7 +43,7 @@ You do need the connection to start a build, to deliver, to merge, and to contin
 
 ## What they spend {#spending}
 
-When another computer has spent something, **Analytics** adds it all up and says, under the total, how much each one spent. At the top, choose **All computers** or **This computer**. The others share what they spent by day, not each call, so **Top specs** and **All invocations** only show what this computer did.
+When another computer has spent something, **Analytics** adds it all up and says, under the total, how much each one spent. At the top, choose **All computers** or **This computer**. The others share what they spent by day, not each call, so **Top Specs** and **All invocations** only show what this computer did.
 
 Spending limits count on each computer separately. With a daily limit of 10 dollars, two computers can spend 20 between them. A Spec you continue on another one has its whole limit again there.
 

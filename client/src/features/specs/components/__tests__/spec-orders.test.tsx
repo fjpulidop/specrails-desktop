@@ -60,9 +60,9 @@ describe('a Spec that another computer builds', () => {
     act(() => orders.show({ builds: [there({ build: 'S2' })] }))
     click('spec-order-stop-confirm')
     await waitFor(() => expect(asked()).toEqual([{ ...ofSpec, kind: 'spec.stop', seen: 'S1' }]))
-    await waitFor(() => expect(screen.getByTestId('order-status')).toHaveTextContent('Stop Spec #7 «Export» · Waiting for Office'))
+    await waitFor(() => expect(screen.getByTestId('order-status')).toHaveTextContent('Stop Spec #7 “Export” · Waiting for Office'))
     expect(screen.getByTestId('spec-order-stop')).toBeDisabled()
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel: Stop Spec #7 «Export»' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel: Stop Spec #7 “Export”' }))
     await waitFor(() => expect(screen.getByTestId('order-status')).toHaveTextContent('Cancelled'))
     expect(screen.getByTestId('spec-order-stop')).toBeEnabled()
     act(() => orders.settle({ state: 'refused', code: 'changed' }))
@@ -186,7 +186,7 @@ describe('where a Spec is built', () => {
     expect(ofProject()).toEqual([{ method: 'PUT', path: '/tickets/7/record/rules/budget', body: { value: { minutes: 30, spendUsd: null } } }])
     await waitFor(() => expect(screen.queryByTestId('spec-launch-dialog')).toBeNull())
     // It is still here until that computer begins, and says what it waits for.
-    expect(screen.getByTestId('order-status')).toHaveTextContent('Build Spec #7 «Export» · Waiting for Office')
+    expect(screen.getByTestId('order-status')).toHaveTextContent('Build Spec #7 “Export” · Waiting for Office')
   })
   it('untouched, that computer chooses its agent; and one that has none, or not the Spec, is not asked to build it', async () => {
     const { orders, asked } = await launching(askableView())
@@ -283,6 +283,6 @@ describe('a chain', () => {
     click('chain-launch-confirm')
     await waitFor(() => expect(asked()).toEqual([{ ...ofChain, kind: 'chain.launch' }]))
     expect(ofProject()).toEqual([{ method: 'PUT', path: '/tickets/11/record/rules/budget', body: { value: { minutes: 45, spendUsd: null } } }])
-    expect(screen.getByTestId('order-status')).toHaveTextContent('Launch the chain K1 «Export» · Waiting for Office')
+    expect(screen.getByTestId('order-status')).toHaveTextContent('Launch the chain K1 “Export” · Waiting for Office')
   })
 })

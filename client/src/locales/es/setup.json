@@ -116,9 +116,9 @@
     "tagline": "Specs dentro, pull requests revisadas fuera.",
     "description": "Specrails gestiona varios proyectos desde una única interfaz. Añade tu primer proyecto para empezar.",
     "addFirstProject": "Añade tu primer proyecto",
-    "jiraHint": "Conecta cada proyecto a su propio tablero de Jira — las specs se sincronizan en ambos sentidos.",
+    "jiraHint": "Conecta cada proyecto a su propio tablero de Jira — las Specs se sincronizan en ambos sentidos.",
     "mcpHint": "Conecta herramientas de IA externas a Specrails mediante un servidor MCP local seguro: activado por defecto, gestiónalo en Ajustes → MCP.",
-    "agentChatHint": "Opera Specrails conversando — un agente integrado gestiona specs, rails y analíticas por ti a través del MCP local. Ábrelo desde la burbuja o con ⌘⇧A.",
+    "agentChatHint": "Opera Specrails conversando — un agente integrado gestiona Specs, rails y analíticas por ti a través del MCP local. Ábrelo desde la burbuja o con ⌘⇧A.",
     "localEnginesHint": "¿Solo un modelo local? Añade un endpoint compatible con OpenAI en Ajustes → Proveedores de IA y todas las superficies — rails, chat, misiones — lo usarán por defecto."
   }
 }

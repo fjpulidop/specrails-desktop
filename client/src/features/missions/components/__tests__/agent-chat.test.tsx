@@ -1405,15 +1405,15 @@ describe('AgentChatProvider', () => {
     fireEvent.click(screen.getByLabelText('Add context or action'))
     fireEvent.click(screen.getByText('Action'))
     expect(editorText(box)).toBe('/')
-    expect(await screen.findByText('Create spec')).toBeInTheDocument()
-    await act(async () => { fireEvent.click(screen.getByText('Create spec')) })
+    expect(await screen.findByText('Create Spec')).toBeInTheDocument()
+    await act(async () => { fireEvent.click(screen.getByText('Create Spec')) })
     await waitFor(() => expect(editorText(box)).toBe('/create spec'))
-    expect(screen.getByText('Create spec')).toBeInTheDocument()
+    expect(screen.getByText('Create Spec')).toBeInTheDocument()
     await act(async () => { fireEvent.keyDown(box, { key: 'Enter' }) })
     const call = vi.mocked(agentApi.sendAgentMessage).mock.calls.at(-1)!
     expect(call[1]).toBe('/create spec')
     expect(call[2]).toMatchObject({
-      contextRefs: [{ kind: 'action', id: 'action:create-spec', label: 'Create spec', token: '/create spec' }],
+      contextRefs: [{ kind: 'action', id: 'action:create-spec', label: 'Create Spec', token: '/create spec' }],
     })
   })
 
@@ -1864,7 +1864,7 @@ describe('Mission conversation accessibility and navigation', () => {
     const raw = JSON.stringify({ draftKey: 'c1', chip: { kind: 'spec', id: '99', label: 'Fresh spec', token: '@Fresh spec', projectId: 'p1' } })
     const dataTransfer = { types: [SPEC_DRAG_TYPE], files: [], getData: () => raw }
     fireEvent.dragOver(composer, { dataTransfer })
-    expect(screen.getByTestId('agent-composer-drop-hint')).toHaveTextContent('Drop to reference this spec')
+    expect(screen.getByTestId('agent-composer-drop-hint')).toHaveTextContent('Drop to reference this Spec')
     fireEvent.drop(box, { dataTransfer })
     expect(box.querySelector('[data-inline-reference]')).toHaveAttribute('data-token', '@Fresh spec')
     expect(editorText(box)).toBe('Discuss @Fresh spec ')

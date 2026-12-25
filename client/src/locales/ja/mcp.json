@@ -21,7 +21,7 @@
   "tiers": {
     "heading": "権限ティア",
     "read": "読み取り",
-    "readHelp": "プロジェクト、仕様、分析を閲覧します。常に許可されます。",
+    "readHelp": "プロジェクト、Spec、分析を閲覧します。常に許可されます。",
     "write": "書き込み",
     "writeHelp": "Spec を作成・編集します。",
     "aiSpawn": "AI 起動",

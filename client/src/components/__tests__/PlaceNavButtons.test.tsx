@@ -79,7 +79,7 @@ describe('PlaceNavButtons', () => {
     Object.defineProperty(navigator, 'platform', { value: 'MacIntel', configurable: true })
     mount()
     act(() => nav('/code'))
-    expect(back()).toHaveAttribute('title', 'Back to Dashboard (⌘[)')
+    expect(back()).toHaveAttribute('title', 'Back to Board (⌘[)')
   })
 
   it('click goes back, then forward', async () => {

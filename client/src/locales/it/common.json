@@ -65,7 +65,7 @@
   "repositories": {
     "title": "Repository e cartelle",
     "additional": "Cartelle aggiuntive",
-    "sharedBacklog": "Un progetto, un backlog condiviso. Ogni spec può selezionare uno o più repository.",
+    "sharedBacklog": "Un progetto, un backlog condiviso. Ogni Spec può selezionare uno o più repository.",
     "folderNumber": "Cartella {{number}}",
     "removeFolder": "Rimuovi cartella",
     "addFolder": "Aggiungi cartella",
@@ -73,7 +73,7 @@
     "contextOnly": "Solo contesto",
     "unavailable": "Non disponibile",
     "detach": "Scollega",
-    "detachHint": "Scollegare rimuove solo l’associazione. I file rimangono sul disco. Le spec e le consegne in sospeso devono prima rilasciare i propri riferimenti.",
+    "detachHint": "Scollegare rimuove solo l’associazione. I file rimangono sul disco. Le Spec e le consegne in sospeso devono prima rilasciare i propri riferimenti.",
     "name": "Nome",
     "path": "Percorso della cartella",
     "browse": "Scegli cartella",
@@ -119,7 +119,7 @@
       "attention": "Notifiche",
       "serverRecovery": "Se il server locale si arresta",
       "glossaryMission": "le missioni",
-      "glossarySpec": "le spec",
+      "glossarySpec": "le Spec",
       "glossaryRail": "i rail",
       "interfaceLevel": "cosa appare, e quando"
     }

@@ -75,17 +75,17 @@
     "loadFailed": "No se pudo cargar la historia.",
     "empty": "Aún no hay intervenciones de IA registradas para este archivo.",
     "spec": "Spec #{{ticketId}}",
-    "unknownSpec": "Cambio de IA sin spec",
-    "openSpec": "Abrir spec #{{ticketId}}",
+    "unknownSpec": "Cambio de IA sin Spec",
+    "openSpec": "Abrir Spec #{{ticketId}}",
     "kindLabel": {
       "created": "Creado",
       "modified": "Modificado",
       "deleted": "Eliminado"
     },
     "fallback": {
-      "created": "Este archivo se creó al implementar esta spec.",
-      "modified": "Este archivo se modificó al implementar esta spec.",
-      "deleted": "Este archivo se eliminó al implementar esta spec.",
+      "created": "Este archivo se creó al implementar esta Spec.",
+      "modified": "Este archivo se modificó al implementar esta Spec.",
+      "deleted": "Este archivo se eliminó al implementar esta Spec.",
       "createdNoSpec": "Este archivo lo creó un trabajo de IA anterior.",
       "modifiedNoSpec": "Este archivo lo modificó un trabajo de IA anterior.",
       "deletedNoSpec": "Este archivo lo eliminó un trabajo de IA anterior."
@@ -109,14 +109,14 @@
     "unknownJob": "trabajo anterior desconocido",
     "filterByJob": "Filtrar Código por el trabajo anterior {{jobId}}",
     "diff": "Diff",
-    "openSpec": "Abrir spec #{{ticketId}}",
-    "specChip": "spec #{{ticketId}}",
+    "openSpec": "Abrir Spec #{{ticketId}}",
+    "specChip": "Spec #{{ticketId}}",
     "loadingDiff": "Cargando diff...",
     "diffUnavailable": "Diff no disponible para este cambio anterior: se registró antes de que Specrails guardara los parches."
   },
   "tree": {
     "jobFiles": "Archivos del trabajo anterior",
-    "specFiles": "Archivos de la spec",
+    "specFiles": "Archivos de la Spec",
     "touchedByAi": "Tocado por IA",
     "allFiles": "Todos los archivos",
     "collapseAll": "Contraer todas las carpetas",
@@ -130,8 +130,8 @@
     "folderTouched_one": "{{count}} archivo tocado por IA dentro de esta carpeta",
     "folderTouched_other": "{{count}} archivos tocados por IA dentro de esta carpeta",
     "jobTitle": "Trabajo anterior {{jobId}}",
-    "createdBySpec": "Creado al implementar la spec #{{id}}",
-    "modifiedBySpec": "Modificado al implementar la spec #{{id}}",
+    "createdBySpec": "Creado al implementar la Spec #{{id}}",
+    "modifiedBySpec": "Modificado al implementar la Spec #{{id}}",
     "latestTitleCreated": "El último cambio de IA registrado añadió este archivo",
     "latestTitleModified": "El último cambio de IA registrado modificó este archivo",
     "latestTitleDeleted": "El último cambio de IA registrado eliminó este archivo",
@@ -142,7 +142,7 @@
     "loadFailed": "No se pudo cargar el visor de código."
   },
   "ticketFiles": {
-    "title": "Archivos tocados por esta spec",
+    "title": "Archivos tocados por esta Spec",
     "jobTitle": "Trabajo anterior {{jobId}}",
     "loading": "Cargando archivos registrados…",
     "loadFailed": "No se pudieron cargar los archivos registrados.",

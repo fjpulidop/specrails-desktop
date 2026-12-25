@@ -75,7 +75,7 @@ describe('TicketContextMenu', () => {
       </TicketContextMenu>
     )
     fireEvent.contextMenu(screen.getByText('Target'))
-    expect(screen.getByText('Delete spec')).toBeDefined()
+    expect(screen.getByText('Delete Spec')).toBeDefined()
   })
 
   it('menu contains "Change status" option', () => {
@@ -106,7 +106,7 @@ describe('TicketContextMenu', () => {
       </TicketContextMenu>
     )
     fireEvent.contextMenu(screen.getByText('Target'))
-    fireEvent.click(screen.getByText('Delete spec'))
+    fireEvent.click(screen.getByText('Delete Spec'))
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(onDelete).toHaveBeenCalledTimes(1)
     expect(onDelete).toHaveBeenCalledWith(1)

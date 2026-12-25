@@ -65,7 +65,7 @@
   "repositories": {
     "title": "Dépôts et dossiers",
     "additional": "Dossiers supplémentaires",
-    "sharedBacklog": "Un projet, un backlog partagé. Chaque spec peut cibler un ou plusieurs dépôts.",
+    "sharedBacklog": "Un projet, un backlog partagé. Chaque Spec peut cibler un ou plusieurs dépôts.",
     "folderNumber": "Dossier {{number}}",
     "removeFolder": "Retirer le dossier",
     "addFolder": "Ajouter un dossier",
@@ -73,7 +73,7 @@
     "contextOnly": "Contexte uniquement",
     "unavailable": "Indisponible",
     "detach": "Dissocier",
-    "detachHint": "La dissociation retire uniquement le lien. Les fichiers restent sur le disque. Les specs et les livraisons inachevées doivent d’abord libérer leurs références.",
+    "detachHint": "La dissociation retire uniquement le lien. Les fichiers restent sur le disque. Les Specs et les livraisons inachevées doivent d’abord libérer leurs références.",
     "name": "Nom",
     "path": "Chemin du dossier",
     "browse": "Choisir un dossier",
@@ -119,7 +119,7 @@
       "attention": "Notifications",
       "serverRecovery": "Si le serveur local s’arrête",
       "glossaryMission": "les missions",
-      "glossarySpec": "les specs",
+      "glossarySpec": "les Specs",
       "glossaryRail": "les rails",
       "interfaceLevel": "ce qui apparaît, et quand"
     }

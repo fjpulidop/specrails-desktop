@@ -356,7 +356,7 @@ describe('SpecCard selection (CD4)', () => {
     const card = document.querySelector('[data-ticket-id="42"]')!
     expect(card).toHaveAttribute('role', 'option')
     expect(card).toHaveAttribute('aria-selected', 'false')
-    expect(screen.getByRole('checkbox', { name: 'Select spec #42' })).toHaveAttribute('aria-checked', 'false')
+    expect(screen.getByRole('checkbox', { name: 'Select Spec #42' })).toHaveAttribute('aria-checked', 'false')
     rerender(<SpecCard ticket={makeTicket()} onClick={vi.fn()} selection={sel(true, true)} />)
     expect(card).toHaveAttribute('aria-selected', 'true')
     expect(card.className).toContain('border-accent-primary')
