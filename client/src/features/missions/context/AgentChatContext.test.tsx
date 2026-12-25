@@ -656,6 +656,19 @@ describe('AgentChatContext unread conversations', () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1))
   })
 
+  it('adds nothing to the open conversation of a rail for a try that fails: its line says what it waits for', async () => {
+    render(<AgentChatProvider><Harness /></AgentChatProvider>)
+    await act(async () => { fireEvent.click(screen.getByText('open')) })
+    await waitFor(() => expect(screen.getByTestId('active-id').textContent).toBe('c1'))
+    const before = screen.getByTestId('message-text').textContent, failed = { type: 'agent_error', conversationId: 'c1', error: 'Failed to authenticate' }
+
+    await act(async () => { wsHandler!({ ...failed, waits: 'signin' }) })
+    expect(screen.getByTestId('message-text').textContent).toBe(before)
+    // One that nobody tries again is said there, when it left no row of its own.
+    await act(async () => { wsHandler!(failed) })
+    expect(screen.getByTestId('message-text')).toHaveTextContent('Failed to authenticate')
+  })
+
   it('clears unread only after selecting the conversation loads successfully', async () => {
     let resolveC2!: (value: { conversation: typeof api.conv2; messages: [] }) => void
     const c2Load = new Promise<{ conversation: typeof api.conv2; messages: [] }>((resolve) => { resolveC2 = resolve })
