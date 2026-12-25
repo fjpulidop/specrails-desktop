@@ -336,8 +336,9 @@ export class MissionSessionProjector implements ProjectionSink {
           }
           case 'subagent.upsert': {
             upsertSubagent(this.deps.db, conversationId, op.subagent, this.coreSessionId)
-            // The plan links the helper to the step its description names (Specrails overlay).
-            const linked = subagentChanged(conversationId, { id: op.subagent.subagentId, description: op.subagent.description, phase: op.subagent.phase, startedAt: op.subagent.startedAt, endedAt: op.subagent.endedAt })
+            // The plan links the helper to the step its description names (Specrails overlay). A command of the agent's own
+            // shell comes the same way and is nobody's help: its end does not leave the step to be looked at.
+            const linked = op.subagent.agentType === 'shell' ? null : subagentChanged(conversationId, { id: op.subagent.subagentId, description: op.subagent.description, phase: op.subagent.phase, startedAt: op.subagent.startedAt, endedAt: op.subagent.endedAt })
             if (op.launched) {
               this.cost.subagentLaunched(op.subagent.subagentId, linked ?? stepInProgress(this.plan === undefined ? currentMissionPlan(conversationId) : this.plan))
             }
