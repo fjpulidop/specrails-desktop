@@ -67,6 +67,14 @@ describe('a chain, as it is shown', () => {
     expect(screen.getByTestId('chain-member-auto-check')).toHaveTextContent('Needs you')
   })
 
+  it('says whose turn it is when that one still needs something from them', () => {
+    const { onOpenSpec } = card(chainOf({ state: 'running', standing: 'asks', done: 1, current: 12, members: [member(11, 'delivered', { finished: true }), member(12, 'intent'), member(13, 'saved')] }))
+    expect(screen.getByTestId('chain-standing')).toHaveTextContent('Needs your answer')
+    expect(screen.getByTestId('chain-note')).toHaveTextContent('It is the turn of #12, and it needs something from you before it is built.')
+    fireEvent.click(within(screen.getAllByTestId('chain-member')[1]!).getByRole('button', { name: 'Open #12' }))
+    expect(onOpenSpec).toHaveBeenCalledWith(12)
+  })
+
   it('names what waits for the person: a Spec that stopped, or why Specrails held it', () => {
     const { unmount } = render(<ChainCard projectId="p1" chain={chainOf({ state: 'running', standing: 'stopped', current: 12, members: [member(11, 'closed', { finished: true }), member(12, 'stopped', { stop: { rule: 'budget', reason: 'r', at: '' } }), member(13, 'saved', { waitsFor: 12 })] })} />)
     expect(screen.getByTestId('chain-note')).toHaveTextContent('#12 stopped. The Specs behind it wait until it goes on.')

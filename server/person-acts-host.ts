@@ -9,6 +9,7 @@ import { goOnWithKept, type AgreeHost } from './modules/harness/runtime/agree-se
 import type { BuildEnv } from './modules/harness/runtime/build-service'
 import { chainNews, launchChainByPerson, loadChain } from './modules/harness/runtime/chain-service'
 import { readNow } from './modules/harness/runtime/intent-reading'
+import { missionOf } from './modules/harness/runtime/intent-service'
 import { summaryOf } from './modules/harness/runtime/intent-shown'
 import { commandsToAccept } from './modules/harness/runtime/launch-commands'
 import { withTurn } from './modules/harness/runtime/start-build'
@@ -51,7 +52,11 @@ export function agreeHostOf(acting: ActingFor, registry: Pick<ProjectRegistry, '
   return {
     read: id => readNow(env, id, intentReaderDeps(desktopDb, project, loadSpec(env, id).record), changed),
     start: async (item, mode, engine) => {
-      if ('spec' in item) return { record: (await startSpecBuild({ ...acting, announce: changed }, item.spec, { mode, engine, own: mode === 'alone' })).change.record }
+      if ('spec' in item) {
+        // A step of a plan has no mission of its own until it is built: with them there, it is the one that planned it.
+        const { record } = loadSpec(env, item.spec), planned = mode === 'live' && !record.conversationId ? missionOf(env, record) : undefined, mission = planned && getAgentConversation(desktopDb, planned) ? planned : undefined
+        return { record: (await startSpecBuild({ ...acting, announce: changed }, item.spec, { mode, engine, own: mode === 'alone', ...(mission ? { conversationId: mission } : {}) })).change.record }
+      }
       const launched = await withTurn(env, item, () => launchChainByPerson(author, env, item.chain, engine === undefined ? {} : { engine }))
       for (const change of launched.changes) changed(change)
       announceChain(acting, launched.chain)

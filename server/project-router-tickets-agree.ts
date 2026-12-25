@@ -74,8 +74,8 @@ export function registerTicketAgreeRoutes({ router, ctx, ticketPath, registry }:
     if (!dropKept(env, item)) noteAgreement(env.projectHome, item, null)
     return true
   }
-  const told = ({ outcome: { started, queued, notStarted, kept, took, careful, setAside }, words }: Awaited<ReturnType<typeof agreeing>>) => ({
-    ...(started ? { started } : {}), ...(queued ? { queued } : {}), ...(notStarted ? { notStarted } : {}), ...(kept ? { kept } : {}), took, careful, setAside, ...(words ? { message: words.message } : {}),
+  const told = ({ outcome: { started, queued, notStarted, kept, asks, took, careful, setAside }, words }: Awaited<ReturnType<typeof agreeing>>) => ({
+    ...(started ? { started } : {}), ...(queued ? { queued } : {}), ...(notStarted ? { notStarted } : {}), ...(kept ? { kept } : {}), ...(asks ? { asks } : {}), took, careful, setAside, ...(words ? { message: words.message } : {}),
   })
   /** Only whoever heard them knows which of the Intents of a mission their words are about. */
   const refuseSeveral = (env: BuildEnv, id: number, mission: string): void => {
@@ -146,8 +146,9 @@ export function registerTicketAgreeRoutes({ router, ctx, ticketPath, registry }:
   router.get('/:projectId/spec-chains/:chainId/agree', (req: Request, res: Response) => {
     try { res.json(foreseen(req, { chain: String(req.params.chainId) })) } catch (error) { specFailure(res, error, 'look at agreeing to') }
   })
-  // POST /:projectId/spec-chains/:chainId/agree { then: alone | save, seen, press?, decided?, engine? } | { then, words }: the same for
-  // all the Intents of a plan at once, which is then launched. All of them are saved, or none.
+  // POST /:projectId/spec-chains/:chainId/agree { then: live | alone | save, seen, press?, decided?, engine? } | { then, words }: the same
+  // for all the Intents of a plan at once. `alone` launches it. `live` builds its first Spec with them, in its mission, and the
+  // others follow; a later one that still asks them something stays an Intent until its turn, and `asks` says what.
   router.post('/:projectId/spec-chains/:chainId/agree', onlyPersonOrTheirWords, async (req: Request, res: Response) => {
     try {
       const acting = actingFor(req), { env } = acting, id = String(req.params.chainId)

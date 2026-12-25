@@ -75,8 +75,9 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
   const changes = useChainChanges(projectId, chain, run)
   // Another computer builds it: nothing of it is changed from here.
   const elsewhere = useChainBuiltElsewhere(projectId, chain.id), seen = useLastSeen(elsewhere), left = useHasLeft()(elsewhere?.computer.id ?? '')
+  const current = chain.members.find((member) => member.id === chain.current)
   // Nobody knows whether it goes on there, or that computer says itself that it does not.
-  const halted = !!elsewhere && chain.members.find((member) => member.id === chain.current)?.standing === 'paused-network'
+  const halted = !!elsewhere && current?.standing === 'paused-network'
   const unseen = (seen !== null || halted) && (chain.standing === 'working' || chain.standing === 'checks')
   const [launching, setLaunching] = useState(false)
   const consent = useCommandConsent(projectId, { chain: chain.id })
@@ -87,7 +88,7 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
   const isHeld = chain.state === 'held' && chain.standing !== 'done'
   const unsaved = chain.members.filter((member) => member.state === 'intent').length
   const walking = chain.autoCheck?.state === 'running'
-  const stopped = chain.standing === 'stopped' ? chain.members.find((member) => member.id === chain.current) : undefined
+  const stopped = chain.standing === 'stopped' ? current : undefined, asking = chain.standing === 'asks' ? current : undefined
 
   const open = (member: ChainMember): void => {
     if (member.conversationId && member.conversationId !== conversationId) requestOpenMission(member.conversationId)
@@ -139,11 +140,12 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
       {elsewhere && <BuiltElsewhereNote build={elsewhere} className="px-3 pb-1.5" />}
       {elsewhere && !left && <ChainOrders projectId={projectId} chain={chain} build={elsewhere} className="px-3 pb-1.5" />}
       {!elsewhere && <OrdersAbout projectId={projectId} item={`chain/${chain.id}`} className="px-3 pb-1.5" />}
-      {(isHeld || stopped || (chain.state === 'draft' && unsaved > 0) || chain.branch) && (
+      {(isHeld || stopped || asking || (chain.state === 'draft' && unsaved > 0) || chain.branch) && (
         <p className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5 px-3 pb-1.5 text-caption text-muted-foreground" data-testid="chain-note">
           {prClosed ? <span className="min-w-0 text-foreground">{t('chain.prClosed.note')}</span>
             : isHeld && chain.heldReason ? <span className="min-w-0 text-foreground">{t('chain.heldBySpecrails', { reason: reasonWords(t, chain.heldReason) })}</span>
             : stopped ? <span className="min-w-0 text-foreground">{t('chain.stoppedAt', { id: stopped.id })}</span>
+            : asking ? <span className="min-w-0 text-foreground">{t('chain.asksAt', { id: asking.id })}</span>
             : isHeld ? <span className="min-w-0">{t('chain.heldHint')}</span>
             : chain.state === 'draft' && unsaved > 0 ? <span className="min-w-0">{t('chain.planHint', { count: unsaved })}</span> : null}
           {chain.branch && <span className="inline-flex min-w-0 items-center gap-1 font-mono"><GitBranch className="h-3 w-3 shrink-0" aria-hidden /><span className="truncate">{chain.branch}</span></span>}

@@ -59,7 +59,7 @@ function requireIntent(record: SpecRecord): void { if (record.state !== 'intent'
 /** Neither answered nor left to the agent. */
 export const untouchedQuestions = (record: Pick<SpecRecord, 'openQuestions'>): SpecQuestion[] => record.openQuestions.filter(item => !item.answer && !item.delegated)
 /** What waits in several Intents, as the steps of a plan: what more than one asks in the same words is one question. */
-export const askedOnce = (records: ReadonlyArray<Pick<SpecRecord, 'openQuestions'>>): SpecQuestion[] => records.flatMap(untouchedQuestions).filter((item, at, all) => all.findIndex(each => isSameQuestion(each.question, item.question)) === at)
+export const askedOnce = <T extends Pick<SpecRecord, 'openQuestions'>>(records: readonly T[], of: (record: T) => SpecQuestion[] = untouchedQuestions): SpecQuestion[] => records.flatMap(record => of(record)).filter((item, at, all) => all.findIndex(each => isSameQuestion(each.question, item.question)) === at)
 const recommendedOf = (question: SpecQuestion): number => question.options?.findIndex(option => option.recommended) ?? -1
 const list = (value: unknown, form: string): unknown[] => Array.isArray(value) ? value : value === undefined || value === null ? [] : typeof value === 'object' || typeof value === 'string' ? [value] : refuse('missing-field', form)
 
@@ -820,6 +820,8 @@ export interface IntentView {
   /** What `version` says of its words alone (`wordsOf`). */
   words: string
 }
+/** A plan as one card. `first`: the step it starts with, for whoever builds it with them: what the others ask can wait for their turn. */
+export interface PlanView extends IntentView { first?: { id: number; stage: IntentStage; asks: number } }
 /** What code can tell is missing of an Intent, leaving out what agreeing itself does. */
 export const lacking = (record: SpecRecord, repositories?: readonly BuildableRepository[]): string[] => mechanicalProblems({ ...record, openQuestions: [], criteria: record.criteria.map(item => ({ ...item, accepted: true })) }, repositories)
 /** The questions that hold a yes back: nobody recommends an answer, and the person has not given one. */
@@ -832,8 +834,8 @@ export function intentView(record: SpecRecord, hash: Hash, repositories?: readon
     : unanswered(record).length ? 'asks' : scope.full || scope.body || scope.criteria.length ? 'unread' : 'ready'
   return { stage, asks: untouched.length, small: isSmall(record), looked: reading !== 'not-looked' && !record.reading?.unlooked, version: cardVersion(record, hash), words: wordsOf(record, hash) }
 }
-/** A plan as one card: the stage of the step that is furthest behind, and one version for all of them. */
-export function planView(steps: readonly IntentView[], hash: Hash): IntentView {
-  const stage = INTENT_STAGES.find(each => steps.some(step => step.stage === each)) ?? 'ready'
-  return { stage, asks: steps.reduce((sum, step) => sum + step.asks, 0), small: false, looked: steps.every(step => step.looked), version: hash(steps.map(step => step.version).join(',')).slice(0, 16), words: hash(steps.map(step => step.words).join(',')).slice(0, 16) }
+/** The Intents of a plan as one card: the stage of the step that is furthest behind, what all of them ask, and one version for them. `starts`: the step it starts with, which may be saved already. */
+export function planView(records: readonly SpecRecord[], hash: Hash, { starts = records[0], repositories }: { starts?: SpecRecord; repositories?: readonly BuildableRepository[] } = {}): PlanView {
+  const steps = records.map(record => intentView(record, hash, repositories)), stage = INTENT_STAGES.find(each => steps.some(step => step.stage === each)) ?? 'ready', own = steps[records.findIndex(({ id }) => id === starts?.id)]
+  return { stage, asks: askedOnce(records).length, ...(starts ? { first: { id: starts.id, stage: own?.stage ?? 'ready', asks: own?.asks ?? 0 } } : {}), small: false, looked: steps.every(step => step.looked), version: hash(steps.map(step => step.version).join(',')).slice(0, 16), words: hash(steps.map(step => step.words).join(',')).slice(0, 16) }
 }

@@ -653,6 +653,7 @@
       "plan": "Plan",
       "ready": "Guardada",
       "working": "Trabajando",
+      "asks": "Necesita tu respuesta",
       "checks": "Esperando sus comprobaciones",
       "stopped": "Una Spec se ha parado",
       "held": "En pausa",
@@ -666,6 +667,7 @@
     "heldBySpecrails": "Specrails la ha pausado: {{reason}}",
     "heldHint": "No arranca nada nuevo hasta que se lance de nuevo. La Spec que ya está trabajando sigue.",
     "stoppedAt": "#{{id}} se ha parado. Las Specs de detrás esperan hasta que siga.",
+    "asksAt": "Le toca a #{{id}}, y antes de construirse necesita algo de ti. Ábrela: la cadena sigue desde ahí.",
     "planHint_one": "{{count}} Intent sin guardar todavía.",
     "planHint_other": "{{count}} Intents sin guardar todavía.",
     "autoCheck": {

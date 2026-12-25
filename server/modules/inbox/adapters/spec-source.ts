@@ -1,5 +1,5 @@
 import { pendingAmendments, type SpecRecord } from '../../specs/domain/spec-record'
-import { unanswered, type IntentView } from '../../specs/domain/intent-card'
+import { askedOnce, unanswered, type IntentView, type PlanView } from '../../specs/domain/intent-card'
 import type { Buildable } from '../../specs/domain/spec-ownership'
 import { listSpecRecords } from '../../specs/runtime/spec-record-store'
 import { onBoard } from '../../specs/runtime/spec-records'
@@ -108,7 +108,7 @@ const isWaiting = (stage: IntentView['stage'] | undefined): stage is InboxIntent
 /** The Intents that wait for the person: each plan as one, then the ones that are in none. */
 function intentsWaiting(handle: SpecInboxHandle, records: readonly SpecRecord[], chains: readonly ChainView[], nowIso: string): InboxItem[] {
   const { env, project, facts, isAway } = handle, items: InboxItem[] = [], planned = new Set<number>()
-  const add = (steps: readonly SpecRecord[], view: IntentView | undefined, item: Pick<InboxItem, 'title' | 'action' | 'subjectId' | 'conversationId'>): void => {
+  const add = (steps: readonly SpecRecord[], view: IntentView | PlanView | undefined, item: Pick<InboxItem, 'title' | 'action' | 'subjectId' | 'conversationId'>): void => {
     const { conversationId } = item, asking = steps.find(step => unanswered(step).length) ?? steps[0]!, [first] = unanswered(asking)
     if (!view || !isWaiting(view.stage) || steps.some(step => !step.reading || holderOf(handle, { spec: step.id }))) return
     if (conversationId && (isAway?.(conversationId) || facts?.(conversationId, asking.createdAt)?.turnLive)) return
@@ -118,10 +118,12 @@ function intentsWaiting(handle: SpecInboxHandle, records: readonly SpecRecord[],
     items.push({
       ...item, id: inboxItemId(project.id, 'intent', item.subjectId), projectId: project.id, projectName: project.name, kind: 'intent', specId: asking.id,
       detail: oneLine(first?.question, 200), at: steps.map(step => step.updatedAt ?? nowIso).sort().at(-1)!, version: `intent:${view.version}`,
-      intent: { stage: view.stage, asks: steps.flatMap(unanswered).length, ...(first ? { first: { question: asking.openQuestions.indexOf(first), asked: first.question, ...(first.options?.length ? { options: first.options.map(option => option.text) } : {}) } } : {}) },
+      intent: { stage: view.stage, asks: askedOnce(steps, unanswered).length, ...(view.stage === 'asks' && 'first' in view && view.first ? { starts: view.first.stage } : {}), ...(first ? { first: { question: asking.openQuestions.indexOf(first), asked: first.question, ...(first.options?.length ? { options: first.options.map(option => option.text) } : {}) } } : {}) },
     })
   }
   for (const chain of chains) {
+    // Once it is under way, one that is still an Intent asks for them when its turn comes.
+    if (chain.state === 'running' || chain.state === 'held') for (const { id } of chain.members) if (id !== chain.current) planned.add(id)
     if (!chain.intent) continue
     const ids = new Set(chain.members.map(member => member.id)), steps = records.filter(record => ids.has(record.id) && record.state === 'intent')
     for (const id of ids) planned.add(id)

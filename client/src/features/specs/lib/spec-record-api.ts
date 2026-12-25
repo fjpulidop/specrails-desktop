@@ -77,7 +77,7 @@ export type IntentItem =
 /** `seen`: the version of the Intent the person had in front (`IntentView.version`). `press`: the name of their press, the same however many times it is sent. `decided`: they were shown what had to be decided before it starts. */
 export interface AgreeInput { then: AgreedNext; seen: string; press: string; decided?: true }
 /** What came of a yes. `kept`: it is read first, and Specrails goes on with it by itself. `notStarted`: it is saved, and its building could not start. */
-interface Agreed { kept?: KeptYes; started?: { mode: SpecMode; conversationId?: string }; notStarted?: { mode: SpecMode } & NotStartedWhy }
+interface Agreed { kept?: KeptYes; started?: { mode: SpecMode; conversationId?: string }; /** Of a plan built with them: what its later Specs still ask them before their turn. */ asks?: Array<{ spec: number; question: string }>; notStarted?: { mode: SpecMode } & NotStartedWhy }
 export interface AgreeAnswer extends Agreed { record: SpecRecord; summary: SpecSummary; queued?: true }
 /** What taking a yes back leaves: `keptIn`, the branches or the folders where what had already been written is now. */
 export interface TakenBack { keptIn?: string[] }
@@ -138,8 +138,8 @@ export const specApi = {
   undoAgree: (projectId: string, id: number, only?: OnlyWaiting) => call<SpecView & TakenBack>(projectId, `${ticket(id)}/record/undo`, 'POST', only),
   /** The page the agent drew to agree on how it looks. */
   sketch: (projectId: string, id: number) => call<{ html: string; note?: string; hash: string }>(projectId, `${ticket(id)}/record/sketch`),
-  /** The same gesture for a whole plan. */
-  agreeChain: (projectId: string, chainId: string, input: Omit<AgreeInput, 'then'> & { then: 'alone' | 'save' }) => call<{ chain: SpecChain } & Agreed>(projectId, `/spec-chains/${encodeURIComponent(chainId)}/agree`, 'POST', input),
+  /** The same gesture for a whole plan: `live` builds its first Spec with them, and the others follow. */
+  agreeChain: (projectId: string, chainId: string, input: AgreeInput) => call<{ chain: SpecChain } & Agreed>(projectId, `/spec-chains/${encodeURIComponent(chainId)}/agree`, 'POST', input),
   /** Takes back what agreeing to the plan did, or only its launch when it was launched apart, while nothing of it is built. */
   undoPlan: (projectId: string, chainId: string, only?: OnlyWaiting) => call<{ chain: SpecChain } & TakenBack>(projectId, `/spec-chains/${encodeURIComponent(chainId)}/undo`, 'POST', only),
   /** The repositories the Spec is built in (ids or names), before its work starts. */

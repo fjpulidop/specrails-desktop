@@ -4,9 +4,9 @@
  *
  * Building the Specs of a chain one after another is `chain-build.ts`.
  */
-import { SpecChainError, adoptChain, chainListOrder, personStartRefusal, chainOfSpec, chainPlace, chainProgress, changeChain, holdChain, launchChain, memberFinished, newChain, type ChainInput, type ChainMember, type ChainProgress, type SpecChain } from '../../specs/domain/spec-chain'
+import { SpecChainError, adoptChain, atWork, chainListOrder, personStartRefusal, chainOfSpec, chainPlace, chainProgress, changeChain, holdChain, launchChain, memberFinished, newChain, type ChainInput, type ChainMember, type ChainProgress, type SpecChain } from '../../specs/domain/spec-chain'
 import { SpecRecordError, discardSpec, repositoriesToName, setRule, type AutoCheck, type AutoCheckChange, type KeptYes, type SpecRecord, type SpecStop } from '../../specs/domain/spec-record'
-import { intentView, planView, triedAgain, type IntentView } from '../../specs/domain/intent-card'
+import { planView, triedAgain, type PlanView } from '../../specs/domain/intent-card'
 import { refuseElsewhere } from '../../specs/domain/spec-ownership'
 import { deleteSpecChain, listSpecChains, nextSpecChainId, readSpecChain } from '../../specs/runtime/spec-record-store'
 import { SpecNotFoundError, changeSpec, loadSpec, onBoard, saveChain, specHash, type SpecChange } from '../../specs/runtime/spec-records'
@@ -91,16 +91,17 @@ export interface ChainView extends ChainProgress {
   /** The Auto Check of the whole plan: the one that runs, or how the last one ended since Specrails opened. */
   autoCheck?: PlanAutoCheck
   /** Not launched, with Intents in it: how they stand together, and which ones the person has in front. */
-  intent?: IntentView
+  intent?: PlanView
   /** The person agreed to it while it was being read: what follows as soon as that ends. */
   kept: KeptYes | null
   members: ChainMemberView[]
 }
 
-/** The Intents among these Specs as one card: the person agrees to all of them at once. Nothing when none is left. */
-export function planIntent(env: BuildEnv, records: readonly SpecRecord[]): IntentView | undefined {
-  const views = records.filter(record => record.state === 'intent').map(record => intentView(shownIntent(env, record), specHash, env.repositories?.()))
-  return views.length ? planView(views, specHash) : undefined
+/** The Intents among the steps of a plan as one card: the person agrees to all of them at once. Nothing when none is left. */
+export function planIntent(env: BuildEnv, entries: ReadonlyArray<Pick<ChainEntry, 'record' | 'member'>>): PlanView | undefined {
+  const intents = entries.filter(({ record }) => record.state === 'intent').map(({ record }) => shownIntent(env, record)), next = atWork(entries.map(({ member }) => member)), repositories = env.repositories?.()
+  const starts = intents.find(({ id }) => id === next?.id) ?? entries.find(({ record }) => record.id === next?.id)?.record
+  return intents.length ? planView(intents, specHash, { ...(starts ? { starts } : {}), ...(repositories ? { repositories } : {}) }) : undefined
 }
 
 function memberAutoCheck(env: BuildEnv, record: SpecRecord): Pick<ChainMemberView, 'autoCheck'> {
@@ -118,7 +119,7 @@ export function chainView(env: BuildEnv, chain: SpecChain, here?: OnBoard): Chai
   const prUrl = every.map(entry => entry.record.delivery?.prUrl).filter(Boolean).at(-1)
   const builtBy = chainEngineOf(env, chain)
   const autoCheck = planAutoCheckOf(env, chain.id)
-  const intent = chain.state === 'draft' ? planIntent(env, entries.map(entry => entry.record)) : undefined
+  const intent = chain.state === 'draft' ? planIntent(env, entries) : undefined
   return {
     id: chain.id, name: chain.name, state: chain.state, ...chainProgress(chain, members),
     ...(chain.conversationId ? { conversationId: chain.conversationId } : {}), ...(chain.engine ? { engine: chain.engine } : {}), ...(chain.heldReason ? { heldReason: chain.heldReason } : {}),

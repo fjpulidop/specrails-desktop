@@ -1499,6 +1499,7 @@
       "domain/delivery-answer.ts",
       "domain/instructions.ts",
       "domain/intent-answer.ts",
+      "domain/intent-input.ts",
       "domain/intent-reader.ts",
       "domain/verification.ts",
       "runtime/about-to-start.ts",
@@ -1530,6 +1531,7 @@
       "runtime/left-apart.ts",
       "runtime/ownership-handover.ts",
       "runtime/plan-auto-check-service.ts",
+      "runtime/plan-questions.ts",
       "runtime/plan-service.ts",
       "runtime/pure-model.ts",
       "runtime/rail-ports.ts",
@@ -1557,7 +1559,8 @@
       ],
       "domain/intent-input.ts": [
         "../../specs/domain/intent-card",
-        "../../specs/domain/spec-record"
+        "../../specs/domain/spec-record",
+        "./intent-news"
       ],
       "domain/intent-news.ts": [
         "../../specs/domain/intent-card",
@@ -1632,7 +1635,8 @@
         "../../specs/runtime/spec-records",
         "./intent-reading",
         "./intent-service",
-        "./intent-shown"
+        "./intent-shown",
+        "./plan-questions"
       ],
       "runtime/bring-back-service.ts": [
         "../../specs/domain/intent",
@@ -1762,6 +1766,7 @@
         "./intent-reading",
         "./intent-service",
         "./intent-shown",
+        "./plan-questions",
         "./plan-service"
       ],
       "runtime/deliver-service.ts": [
@@ -1831,6 +1836,7 @@
         "./harness-hosts",
         "./intent-service",
         "./intent-shown",
+        "./plan-questions",
         "./pure-model"
       ],
       "runtime/intent-service.ts": [
@@ -1848,6 +1854,7 @@
         "../domain/intent-sketch",
         "./harness-failure",
         "./intent-sketch",
+        "./plan-questions",
         "./pure-model"
       ],
       "runtime/intent-shown.ts": [
@@ -1911,6 +1918,14 @@
         "./intent-service",
         "./plan-auto-check-runs"
       ],
+      "runtime/plan-questions.ts": [
+        "../../specs/domain/intent-card",
+        "../../specs/domain/spec-chain",
+        "../../specs/domain/spec-history",
+        "../../specs/domain/spec-record",
+        "../../specs/runtime/spec-record-store",
+        "../../specs/runtime/spec-records"
+      ],
       "runtime/plan-service.ts": [
         "../../specs/domain/intent-card",
         "../../specs/domain/spec-chain",
@@ -1919,6 +1934,7 @@
         "../../specs/domain/spec-record",
         "../../specs/runtime/spec-record-store",
         "../../specs/runtime/spec-records",
+        "../domain/intent-input",
         "./build-service",
         "./chain-service",
         "./intent-service"

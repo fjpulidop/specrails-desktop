@@ -335,6 +335,8 @@ describe('inbox projection against the domain', () => {
       item({ id: 'p1:mission:k:network-wait:0', kind: 'mission', action: 'open-mission', subjectId: 'k:network-wait:0', specId: undefined, card: { id: 'k:network-wait:0', kind: 'network-wait', provider: 'claude' } }),
       item({ id: 'p1:start:7', kind: 'start', start: { mode: 'live', reason: 'git worktree add failed' } }),
       item({ id: 'p1:start:K5', kind: 'start', action: 'open-chain', subjectId: 'K5', start: { mode: 'alone', reason: 'Specrails closed before it started.', code: 'closed-before-start' } }),
+      item({ id: 'p1:start:K6', kind: 'start', action: 'open-chain', subjectId: 'K6', start: { mode: 'live', reason: 'git worktree add failed' } }),
+      item({ id: 'p1:intent:K7', kind: 'intent', action: 'open-chain', subjectId: 'K7', intent: { stage: 'asks', asks: 1, first: { question: 0, asked: 'Who may import?' }, starts: 'ready' } }),
     ]
     for (const entry of items) expect(() => buildDecisionState(inboxStateInput(entry, 'shop', t), env)).not.toThrow()
     const state = (index: number, lang = 'en') => buildDecisionState(inboxStateInput(items[index]!, 'shop', translator(lang)), { ...env, translate: translator(lang) })
@@ -350,12 +352,15 @@ describe('inbox projection against the domain', () => {
     expect(state(7).offers[0]).toMatchObject({ id: 'jira.retry', external: true, needsConfirm: true, call: { args: { project: 'shop', id: '12' } } })
     // A plan is answered where it asks, and agreed to as a whole; one that could not be read may be read again.
     expect(state(8)).toMatchObject({ recommended: 'answer', hold: { reason: '2 questions only you can answer hold it back.' }, offers: [{ id: 'answer', call: { args: { ref: 'spec:shop/7' } } }, { id: 'auto_check' }, { id: 'open' }] })
-    expect(state(9)).toMatchObject({ recommended: 'agree.alone', hold: { reason: 'The plan is ready and waits for your yes.' }, offers: [{ id: 'agree.alone', call: { args: { options: { op: 'agree_chain', then: 'alone', chain: 'K4' } } } }, { id: 'agree.save' }, { id: 'auto_check' }, { id: 'open' }] })
+    expect(state(9)).toMatchObject({ recommended: 'agree.live', hold: { reason: 'The plan is ready and waits for your yes.' }, offers: [{ id: 'agree.live', call: { args: { options: { op: 'agree_chain', then: 'live', chain: 'K4' } } } }, { id: 'agree.alone' }, { id: 'agree.save' }, { id: 'auto_check' }, { id: 'open' }] })
     expect(state(10).offers.map((offer) => offer.id)).toEqual(['agree.live', 'agree.alone', 'agree.save', 'check', 'auto_check', 'open'])
     expect(state(11).recommended).toBe('network.resume')
     // What could not start is started again as they had asked for it; a plan, launched.
     expect(state(12)).toMatchObject({ recommended: 'build.live', hold: { reason: 'It is saved, but it could not start: git worktree add failed' }, offers: [{ id: 'build.live' }, { id: 'build.alone' }, { id: 'discard' }, { id: 'open' }] })
     expect(state(13, 'es')).toMatchObject({ hold: { reason: 'Está guardada, pero Specrails se cerró antes de que empezara.' }, offers: [{ id: 'chain.launch', call: { args: { options: { op: 'launch_chain', chain: 'K5' } } } }, { id: 'open' }] })
+    expect(state(14)).toMatchObject({ offers: [{ id: 'build.live', call: { args: { ref: 'spec:shop/7', options: { op: 'start', mode: 'live' } } } }, { id: 'chain.launch' }, { id: 'open' }] })
+    // The one it starts with asks nothing: with them there, it can begin.
+    expect(state(15).offers.map((offer) => offer.id)).toEqual(['answer', 'agree.live', 'auto_check', 'open'])
   })
 
   it('opening an item leads to its Spec, its chain or its mission', () => {
