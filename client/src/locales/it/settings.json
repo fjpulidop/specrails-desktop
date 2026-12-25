@@ -92,7 +92,7 @@
     "urlLabel": "URL del webhook",
     "eventSpecStarted": "Spec avviata",
     "eventSpecDelivered": "Spec consegnata",
-    "eventSpecStopped": "Spec interrotta",
+    "eventSpecStopped": "Spec fermata",
     "eventSpecClosed": "Spec chiusa",
     "eventSpecDiscarded": "Spec scartata"
   },

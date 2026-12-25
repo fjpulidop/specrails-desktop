@@ -140,7 +140,7 @@ describe('nothing leaves', () => {
     await soon()
     expect([await happens(), view(mac)?.on]).toEqual([0, false])
     // It was told once, and not what there was in it.
-    expect(logged.filter(line => line.includes('for its notices is not used'))).toEqual([`[cloud-profiles] what phone ${mobile.id} left for its notices is not used`])
+    expect(logged.filter(line => line.includes('for its notices is not used'))).toEqual([`[cloud-profiles] what phone ${mobile.id.slice(0, 8)} left for its notices is not used`])
   })
   it('with a box of before that the server brings back, also after closing Specrails', async () => {
     await turnOn(); const old = structuredClone(server.data.notices.get(mobile.id)!)
@@ -466,6 +466,17 @@ describe('when it leaves', () => {
     mac.delivers = null; mac.pushed.length = 0; later(HOUR); await now()
     expect([said(mac), waits(mac)]).toEqual([[], 0])
   })
+  it('of a Spec that is put in the trash before it leaves, never, nor when it is taken out of it', async () => {
+    mac.delivers = answer(503); stop(mac, onMac, 16); await ends(mac, onMac, 15, 'finished', await starts(mac, onMac, 'atlas', 15))
+    onMac.edit(17, ({ record }) => { record.amendments = [{ id: 'A1', change: 'changed', criterionId: 'C1', reason: 'x', at: at(mac), by: 'agent', state: 'pending' }] as unknown as Json[] }); await now()
+    expect(waits(mac)).toBe(3)
+    for (const number of [15, 16, 17]) onMac.edit(number, document => { document.trashedAt = at(mac) })
+    mac.delivers = null; mac.pushed.length = 0; later(HOUR); await now()
+    expect([said(mac), waits(mac)]).toEqual([[], 0])
+    for (const number of [15, 16, 17]) onMac.edit(number, document => { delete document.trashedAt })
+    await now(); await soon()
+    expect([said(mac), said(pc), waits(mac)]).toEqual([[], [], 0])
+  })
   it('found when it is of no use any more, it is noted and not sent', async () => {
     stop(mac, onMac, 15, 'machine', new Date(Date.now() + mac.clock - 7 * HOUR).toISOString()); await soon()
     expect([said(mac), waits(mac)]).toEqual([[], 0])
@@ -476,6 +487,14 @@ describe('when it leaves', () => {
     expect(said(mac)).toHaveLength(3)
     mac.pushed.length = 0; later(MINUTE); for (const number of [15, 16, 18, 19]) stop(mac, onMac, number); await now()
     expect([told(mac), waits(mac)]).toEqual([[{ title: '4 updates from your agents', body: 'Open Companion to see them.', open: 'inbox', lang: 'en', tag: expect.any(String) }], 0])
+  })
+  it('together, it opens Needs you when something of it is there, and the first of them when nothing is: what is over waits for nobody', async () => {
+    for (const number of [18, 19, 20]) onMac.set(`spec/${number}`, spec(number, `Number ${number}`)); await now()
+    const over = (word: string, ...numbers: number[]): void => { for (const number of numbers) onMac.edit(number, document => { Object.assign(document.record, { state: 'delivered', mode: 'alone' }); document.rail = rail(['started', at(mac)], [word, at(mac)]) }) }
+    over('finished', 15, 18, 19); over('ended-budget', 20); await now()
+    expect(told(mac)).toMatchObject([{ title: '4 updates from your agents', open: `spec/${atlas.cloudId}/15` }])
+    mac.pushed.length = 0; later(MINUTE); over('finished', 15, 18, 19); stop(mac, onMac, 20); await now()
+    expect(told(mac)).toMatchObject([{ title: '4 updates from your agents', open: 'inbox' }])
   })
   it('of a project that the person wants to hear nothing of, never', async () => {
     // Nor when they want to again before the minute of a question is over.
@@ -497,6 +516,40 @@ describe('when it leaves', () => {
       await vi.advanceTimersByTimeAsync(2 * HOUR); await idle()
       expect([mac.pushed.length - length, vi.getTimerCount()]).toEqual([0, 0])
     } finally { vi.useRealTimers() }
+  })
+})
+
+describe('after this computer has slept for hours', () => {
+  beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] }))
+  afterEach(() => { vi.useRealTimers() })
+  /** Something waits its minute when it falls asleep, and its own timer is the first thing that wakes up. */
+  async function sleeps(meanwhile: () => Promise<unknown>): Promise<void> {
+    await turnOn(); mac.delivers = answer(503); stop(mac, onMac, 15); await now(mac); mac.delivers = null
+    expect([mac.pushed.length, waits(mac)]).toEqual([1, 1])
+    await meanwhile(); later(2 * HOUR); await vi.advanceTimersByTimeAsync(61_000); await idle()
+  }
+  it('nothing leaves for a phone that was removed meanwhile on another one: who is in the account is read again first', async () => {
+    await sleeps(() => pc.cloud.removeComputer(mobile.id))
+    expect(mac.pushed.length).toBe(1)
+    await now(mac)
+    expect([mac.pushed.length, waits(mac), view(mac)]).toEqual([1, 0, undefined])
+  })
+  it('nor while nobody answers, and what waited leaves as soon as it is known that the phone is still there', async () => {
+    await sleeps(async () => { server.offline = true })
+    await now(mac)
+    expect([mac.pushed.length, waits(mac)]).toEqual([1, 1])
+    server.offline = false; later(MINUTE); await now(mac)
+    expect([mac.pushed.length, waits(mac)]).toEqual([2, 0])
+  })
+  it('nor when it fell asleep in the middle of a round: the list is as old as when it was asked for', async () => {
+    await turnOn(); mac.delivers = answer(503); stop(mac, onMac, 15); await now(mac); mac.delivers = null
+    const { fetch } = server
+    // Who is in the account had come, and the rest finds no network when it wakes up.
+    server.fetch = (async (input: string, init?: RequestInit) => { if (!/\/changes/.test(input)) return fetch(input, init); server.fetch = fetch; server.offline = true; later(2 * HOUR); return fetch(input, init) }) as typeof fetch
+    later(61_000); onMac.edit(16, ({ record }) => { record.title = 'Another title' }); await mac.cloud.sync().catch(() => undefined); await idle()
+    expect([mac.pushed.length, waits(mac)]).toEqual([1, 1])
+    server.offline = false; later(MINUTE); await now(mac)
+    expect([mac.pushed.length, waits(mac)]).toEqual([2, 0])
   })
 })
 
@@ -555,9 +608,9 @@ describe('what the company answers', () => {
     mac.delivers = null; stop(mac, onMac, 16); await now()
     expect([mac.pushed.length, last()]).toEqual([2, 'taken'])
   })
-  it('in the log by its name and its number, and nothing of what was in the box', async () => {
+  it('in the log by its name and its number, with enough of the id of the phone to tell it from another one, and nothing of what was in the box', async () => {
     mac.delivers = answer(410); stop(mac, onMac, 15); await now()
-    expect(logged.filter(line => line.includes('was not taken'))).toEqual([`[cloud-profiles] a notice for phone ${mobile.id} was not taken: fcm.googleapis.com 410`])
+    expect(logged.filter(line => line.includes('was not taken'))).toEqual([`[cloud-profiles] a notice for phone ${mobile.id.slice(0, 8)} was not taken: fcm.googleapis.com 410`])
   })
   it('that never comes: one request at a time for each phone, and everything else goes on', async () => {
     mac.delivers = () => new Promise(() => undefined); stop(mac, onMac, 15); await now(); later(MINUTE); stop(mac, onMac, 16); onMac.edit(17, ({ record }) => { record.title = 'Another title' }); await soon()
@@ -601,10 +654,18 @@ describe('the person', () => {
     await turnOn(); mac.delivers = answer(503); stop(mac, onMac, 15); await now()
     expect([await mac.cloud.notices.test(mobile.id), mac.pushed.length, view(mac)?.last]).toEqual([{ how: 'unreachable' }, 2, { at: expect.any(String), how: 'unreachable', test: true }])
     await now(); expect(mac.pushed.length).toBe(2)
-    mac.delivers = null
+    mac.delivers = null; later(10_000)
     expect(await mac.cloud.notices.test(mobile.id)).toEqual({ how: 'taken' }); await idle()
     expect(told(mac).slice(2).map(({ title, open }) => [title, open])).toEqual([['Notices work', 'notices'], ['A Spec has stopped', `spec/${atlas.cloudId}/15`]])
-    for (const [status, how] of [[410, 'gone'], [403, 'refused'], [400, 'refused'], [429, 'unreachable']] as const) { mac.delivers = answer(status); expect(await mac.cloud.notices.test(mobile.id), String(status)).toEqual({ how }) }
+    for (const [status, how] of [[410, 'gone'], [403, 'refused'], [400, 'refused'], [429, 'unreachable']] as const) { mac.delivers = answer(status); later(10_000); expect(await mac.cloud.notices.test(mobile.id), String(status)).toEqual({ how }) }
+  })
+  it('may try each phone once every ten seconds, whoever asks for it here, and nothing leaves before', async () => {
+    const other = await letPhoneIn(mac, 'Tablet'); await other.leave([idOf(mac)]); await turnOn()
+    const tries = (id: string): Promise<unknown> => mac.cloud.notices.test(id).catch((error: { code: string }) => error.code)
+    // Both at once, as from the window and from another program.
+    expect(await Promise.all([tries(mobile.id), tries(mobile.id), tries(other.id)])).toEqual([{ how: 'taken' }, 'slow_down', { how: 'taken' }])
+    later(9_000); expect(await tries(mobile.id)).toBe('slow_down')
+    later(1_000); expect([await tries(mobile.id), mac.pushed.length]).toEqual([{ how: 'taken' }, 3])
   })
   it('is told why it cannot be tried', async () => {
     const other = await letPhoneIn(pc, 'Tablet'); await soon()
@@ -638,7 +699,18 @@ describe('the person', () => {
     for (let time = 0; time < 3; time++) { later(HOUR); await now(mac) }
     expect(mac.pushed.length).toBe(3)
   })
+  it('and nobody else can put another notice in the place of that one: its tag comes from nothing that the one that was removed knows', async () => {
+    // Two phones with the same key for the tags: with something that the PC knows too, both would have the same one.
+    const other = await letPhoneIn(mac, 'Tablet'), topicKey = Buffer.alloc(32, 5).toString('base64url')
+    const [{ box: one }, { box: two }] = await Promise.all([mobile, other].map(each => each.leave([idOf(mac)], { box: { topicKey } }))) as [Left, Left]; await soon()
+    mac.delivers = answer(503); await mac.cloud.removeComputer(idOf(pc)); await idle(); later(HOUR); await now(mac)
+    const tags = [one, two].map(({ endpoint }) => mac.pushed.filter(sent => sent.endpoint === endpoint).map(({ topic }) => topic))
+    // Tried again, it takes its own place.
+    expect(tags.map(each => [each.length, new Set(each).size])).toEqual([[2, 1], [2, 1]])
+    expect(tags[0]![0]).not.toBe(tags[1]![0])
+  })
 })
+type Left = Awaited<ReturnType<TestPhone['leave']>>
 
 /** What a computer says of itself, as the phone reads it. */
 const says = async (computer: TestComputer): Promise<{ app: string; accepts: string[]; projects: string[]; notices?: Record<string, PhoneNotices> }> => (await mobile.read(atlas.profile, idOf(mac))).find(({ name }) => name === `computer/${idOf(computer)}`)!.content as never
@@ -679,6 +751,7 @@ describe('the notices are only notices', () => {
     const tables = (mac.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as Array<{ name: string }>).map(({ name }) => JSON.stringify(mac.db.prepare(`SELECT * FROM "${name}"`).all()))
     const everywhere = [...logged, ...tables, JSON.stringify(mac.shown), JSON.stringify(mac.cloud.view()), JSON.stringify(await mobile.read(atlas.profile, idOf(mac)))].join('\n')
     expect(mac.pushed.length).toBeGreaterThan(3)
+    expect(logged.some(line => line.includes(mobile.id))).toBe(false)
     for (const secret of [box.endpoint, box.endpoint.split('/').at(-1)!, box.auth, box.p256dh, box.publicKey, box.passKey, box.topicKey, ...mac.pushed.map(({ pass }) => pass)]) expect(everywhere.includes(secret)).toBe(false)
   })
   it('what goes wrong with them stops nothing else', async () => {

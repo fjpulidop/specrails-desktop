@@ -33,7 +33,7 @@ describe('attention copy: one item', () => {
     expect(attentionReturnCopy([{ copy: item('question'), open }], t, 'es')).toMatchObject({ message: 'Generala Dorada · #6 Scoreboard espera tu respuesta', action: 'Responder' })
     expect(attentionReturnCopy([{ copy: item('approval'), open }], t, 'es')).toMatchObject({ message: 'Generala Dorada · #6 Scoreboard necesita tu aprobación', action: 'Revisar' })
     expect(attentionReturnCopy([{ copy: { kind: 'review', project: 'Tetrisex', subject: '#12' }, open }], t, 'es')).toMatchObject({ message: 'Tetrisex · #12 está listo para revisar', action: 'Revisar' })
-    expect(attentionReturnCopy([{ copy: item('stopped'), open }], t, 'es')).toMatchObject({ message: 'Generala Dorada · #6 Scoreboard se ha detenido', action: 'Ver' })
+    expect(attentionReturnCopy([{ copy: item('stopped'), open }], t, 'es')).toMatchObject({ message: 'Generala Dorada · #6 Scoreboard se ha parado', action: 'Ver' })
     expect(attentionReturnCopy([{ copy: item('generic'), open }], t, 'es')).toMatchObject({ message: 'Generala Dorada · #6 Scoreboard requiere tu atención', action: 'Ver' })
     // The person's own Pause is never "paused by a limit".
     expect(attentionReturnCopy([{ copy: item('pausedByYou'), open }], t, 'es')).toMatchObject({ message: 'Generala Dorada · #6 Scoreboard está en pausa (pausada por ti)', action: 'Ver' })

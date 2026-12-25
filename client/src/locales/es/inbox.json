@@ -16,11 +16,11 @@
   "kinds": {
     "jira": "Falló la sincronización con Jira",
     "capReached": "Trabajo en pausa",
-    "stopped": "Spec detenida",
+    "stopped": "Spec parada",
     "amendment": "Piden cambiar un criterio",
     "deliveryWord": "Listo: espera tu palabra",
     "deliveryFindings": "Hallazgos de la revisión aún lo bloquean",
-    "chainStopped": "Cadena a la espera de una Spec detenida",
+    "chainStopped": "Cadena a la espera de una Spec parada",
     "chainHeld": "Cadena retenida",
     "abandoned": "Ya no la construye nadie"
   },

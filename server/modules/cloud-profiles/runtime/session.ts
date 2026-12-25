@@ -76,8 +76,8 @@ const nothingYet = () => ({
   /** It does, but there are profiles and none opens: nobody gave them yet, or it was a computer the person did not confirm here. The recovery code opens them too. */
   locked: false,
   devices: [] as Listed[],
-  /** They have been asked for, and came. */
-  isListed: false,
+  /** When they were asked for, the last time that they came. Null: they never have. */
+  listedAt: null as number | null,
   /** What the server knows how to do beyond the first version. */
   features: [] as string[],
   /** How far ahead of the clock of the server the one of this computer is, in ms: when each computer was seen is said by that one, and read by this one. */
@@ -223,9 +223,9 @@ export function createCloudSession(deps: SessionDeps) {
       known.approvers = me.approvers ?? []
       return spellLetters()
     }
-    const [devices, listed, missing] = await Promise.all([api.devices(), api.profiles(heard), api.missingEnvelopes(features.includes('keys'))])
+    const askedAt = now(), [devices, listed, missing] = await Promise.all([api.devices(), api.profiles(heard), api.missingEnvelopes(features.includes('keys'))])
     known.devices = devices
-    known.isListed = true
+    known.listedAt = askedAt
     // This request is something that was seen of this computer, at most a minute ago: what is more than that is of the clocks.
     const seen = devices.find(({ id }) => id === signedIn().device.id)?.seenAt, ahead = seen === undefined ? known.ahead : now() - seen
     if (Math.abs(ahead - known.ahead) > CLOCKS_APART_MS) known.ahead = ahead
@@ -744,7 +744,9 @@ export function createCloudSession(deps: SessionDeps) {
     /** Whether the server knows how to do that, as of the last round. */
     offers: (feature: 'orders' | 'keys' | 'phones' | 'account' | 'notices'): boolean => known.features.includes(feature),
     /** The list of who is in the account as it came last, another one each time: with what each phone left for this computer. Null: there has been none since Specrails started, which says nothing of anybody. */
-    listed: (): readonly Listed[] | null => known.isListed ? known.devices : null,
+    listed: (): readonly Listed[] | null => known.listedAt === null ? null : known.devices,
+    /** When it was asked for, by the clock of this computer. Null, as there. */
+    listedAt: (): number | null => known.listedAt,
     /** How far ahead of the clock of the server the one of this computer is, in ms. */
     clockAhead: (): number => known.ahead,
     /** The phones whose letters were compared here, as it is written down on this computer: known without a connection too. */

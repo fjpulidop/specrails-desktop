@@ -1835,6 +1835,7 @@
         "../../specs/domain/spec-ownership",
         "../../specs/domain/spec-record",
         "../../specs/runtime/spec-record-store",
+        "../../specs/runtime/ticket-store",
         "../domain"
       ],
       "application.ts": [

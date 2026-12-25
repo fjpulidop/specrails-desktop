@@ -67,13 +67,13 @@ such route) nothing of it exists here: no menu, no section, and no request after
 | `components/AccountCard.tsx` | Who is in, signing in and out, updating now, deleting the account. |
 | `components/DeleteAccountDialog.tsx` | What goes with the account, what stays, and the name that the person types. |
 | `components/ComputersCard.tsx`, `components/Phones.tsx` | Who waits, who is in and who gets nothing; letting a phone in. The list of who is in is `components/InsideList.tsx`. |
+| `components/PhoneNotices.tsx` | In the row of a phone that is in: whether this computer tells it things while Companion is closed, how the last one went, and a test. |
 | `components/RemoveComputerDialog.tsx` | What goes with a computer or a phone, that the phones end it by opening Companion, and the new recovery code right after (`useRemoval`). |
 | `components/PairedHere.tsx` | When a phone is removed, the ones paired directly with this computer (Settings ▸ Mobile), which its removal does not cut: the person marks which is the same one, and it is cut first. Nothing is confirmed before that list, or that it did not open, is on screen. |
 | `components/ChangeKeys.tsx` | The keys of the profiles: changing them, and whom that leaves out. |
 | `components/CompareLettersDialog.tsx` | The letters of this computer and another one, or a phone, that are both in: it says where the other one shows them. |
 | `components/ProfileWays.tsx` | What can be done about a profile that waits for keys, and about what does not open in it. |
 | `components/OrdersCard.tsx` | In Settings ▸ Profiles: which computers and phones this one accepts orders from, and what was asked in both directions. |
-| `components/PhoneNotices.tsx` | In the row of a phone there: whether this computer tells it things while Companion is closed, how the last one went, and a test. |
 | `components/OrderStatus.tsx` | How what was asked of another computer goes, where it was asked, with its Cancel. |
 | `components/ProfileProjectRows.tsx` | In the sidebar: projects of the profile that are not here yet, and why a list is empty. |
 | `components/ProfileOpening.tsx` | "Open all here…" and the way back to it, the one host of its dialog, and where the person goes with the first project. |
@@ -185,6 +185,7 @@ such route) nothing of it exists here: no menu, no section, and no request after
 - `putOut` (out without having asked for it): the card of the account says that everything is still here, going on with a mission of another computer asks first because nobody there will find out,
   and what waits for the person to choose is shown and settled as always. The menu keeps the way to it.
 - `slow_down` (of a Spec that is started, delivered or taken over, `cloud-slow-down`) is only the answer to something that the person asked for. Nothing in the window says that the cloud wants to be left alone: it goes on by itself.
+  Of a test of the notices it is this computer that says it, to one asked for right after another, and it has other words: nothing was asked of the cloud.
 - The privacy notice is next to each place where a person can sign in: the card of the account and the menu.
 - The recovery code is never stored here and never reaches a log. It is said to be kept when its
   dialog closes, and only then does it exist: a window closed before that is shown the same one again.
@@ -207,8 +208,8 @@ What the person asks of another computer is an order: the server says how each o
 
 ## Telling a phone
 
-A phone takes notices once the person turns them on in Companion, on the phone (its browser asks for a tap there). Here is only the switch of this computer, which is on until
-it is turned off, one per phone. Nothing of it is on screen when the view has no `notices` for that phone: the cloud never carried them, or its letters were not compared here.
+A phone takes notices once the person turns them on in Companion, on the phone (its browser asks for a tap there). Here is only the switch of this computer, in the row of the
+phone among *Your phones*, which is on until it is turned off. Nothing of it is on screen when the view has no `notices` for that phone: the cloud never carried them, or its letters were not compared here.
 "Sent" is that it left this computer; nobody knows whether the phone showed it, and the words never say so.
 
 Test: `npm run test --prefix client -- src/features/cloud-profiles src/features/specs/components/__tests__/spec-orders.test.tsx`.

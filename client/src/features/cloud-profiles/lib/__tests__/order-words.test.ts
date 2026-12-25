@@ -26,6 +26,8 @@ describe('what is asked of another computer, in the person’s words', () => {
     expect(noticeWords(t, { code: 'order', computer: 'Office', kind: kind as OrderKind, about: item, title: 'Export', at: '', projectId: 'p1' })).toBe(`Asked from Office: ${words}.`)
   })
   it('without a name, and what this version does not know', () => {
+    const noticed = (phone?: true) => noticeWords(t, { code: 'order', ...(phone && { phone }), computer: '', kind: 'spec.stop', about: 'spec/7', title: '', at: '', projectId: 'p1' })
+    expect([noticed(), noticed(true)]).toEqual(['Asked from another computer: Stop Spec #7.', 'Asked from Phone: Stop Spec #7.'])
     expect(orderWords(t, { kind: 'spec.start', item: 'spec/7', title: '' })).toBe('Build Spec #7')
     expect(orderWords(t, { kind: 'mission.stop', item: 'mission/m1', title: '' })).toBe('Interrupt the agent of the mission')
     for (const order of [{ kind: null, item: 'spec/7' }, { kind: 'spec.merge' as OrderKind, item: 'spec/7' }, { kind: 'spec.stop' as const, item: null }]) expect(orderWords(t, { ...order, title: 'Export' })).toBe('Something this version does not know')

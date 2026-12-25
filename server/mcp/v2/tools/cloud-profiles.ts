@@ -426,7 +426,7 @@ function noticeText(ctx: V2CallContext, notice: CloudNotice): string {
     if (notice.code === 'unopened') return t(items ? 'cloud.notice.unopened' : 'cloud.notice.unopened_new', { profile: cloudName(notice.name, '?'), items, count: notice.count })
     return notice.computer ? t('cloud.notice.unusable_by', { computer: cloudName(notice.computer, '?'), items }) : t('cloud.notice.unusable', { items })
   }
-  if (notice.code === 'order') return t(notice.phone ? 'cloud.notice.order_phone' : 'cloud.notice.order', { computer: cloudName(notice.computer, '?'), what: orderWords(ctx, { kind: notice.kind, item: notice.about, title: notice.title }, titled) })
+  if (notice.code === 'order') return t('cloud.notice.order', { computer: cloudName(notice.computer, '?'), what: orderWords(ctx, { kind: notice.kind, item: notice.about, title: notice.title }, titled) })
   return t(notice.kept ? 'cloud.notice.taken_kept' : 'cloud.notice.taken', { kept: notice.kept ?? 0, computer: cloudName(notice.computer, '?'), item: 'chain' in notice.item ? t('cloud.word.chain', { chain: notice.item.chain }) : t('cloud.word.spec', { spec: notice.item.spec }) })
 }
 
@@ -887,7 +887,10 @@ async function run(ctx: V2CallContext, args: Args): Promise<unknown> {
       return done(`phone_notices_${on ? takes ? 'on' : 'waits' : 'off'}`, { phone: nameOf(phone) }, { computer: phone.id, sends: on, on: takes })
     }
     case 'test_notice': {
-      const phone = phoneNamed(ctx, cloud, args), { how } = await send(ctx, 'POST', `/computers/${enc(phone.id)}/notices/test`), end = how as NoticeEnd
+      const phone = phoneNamed(ctx, cloud, args), { how } = await send(ctx, 'POST', `/computers/${enc(phone.id)}/notices/test`).catch((error: unknown) => {
+        // It is this computer that does not send one right after another: the cloud was asked for nothing.
+        throw error instanceof V2ToolError && error.extra.backendCode === 'slow_down' ? new V2ToolError('rate_limited', t('cloud.sign_in.slow_down'), error.extra) : error
+      }), end = how as NoticeEnd
       return done(`test_notice_${end === 'gone' || end === 'refused' ? 'not_taken' : end}`, { phone: nameOf(phone) }, { computer: phone.id, how: end, ...(end === 'taken' ? {} : { next: [nextCall(end === 'unreachable' ? 'Tries again, once there is a connection.' : 'After the person opens Companion on the phone.', { op: 'test_notice', computer: phone.id })] }) })
     }
     default: {

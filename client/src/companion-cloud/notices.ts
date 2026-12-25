@@ -10,7 +10,7 @@
  */
 import { z } from 'zod'
 import { isPushAddress, mayOpen, writeNoticeBox } from '../../../server/modules/cloud-profiles/domain/notice-box'
-import { noticeExamples, noticeLang } from '../../../server/modules/cloud-profiles/domain/notice-texts'
+import { noticeExamples, noticeLang, type NoticeLang } from '../../../server/modules/cloud-profiles/domain/notice-texts'
 import type { NoticeEnd } from '../../../server/modules/cloud-profiles/domain/contract'
 import { base64url, createProfileKey, sealNotices, sealPass } from '../../../server/modules/cloud-profiles/domain/encryption'
 import { CloudRefusal, CloudUnreachable } from '../../../server/modules/cloud-profiles/ports'
@@ -33,6 +33,8 @@ const PAUSE_MS = MINUTE, LONGEST_PAUSE_MS = HOUR
 const REPAIR_MS = DAY
 /** What the person does waits this long, at most, for another tab. */
 const TURN_MS = 30_000
+/** That a test was sent is news for so long since it was asked for: a computer that slept sends it a quarter of an hour later at most. */
+const TEST_IS_NEWS_MS = 20 * MINUTE
 /** A number that nobody reaches by counting is not one. */
 const HIGHEST = 2 ** 31
 
@@ -51,7 +53,7 @@ export interface NoticesState {
   computers: ComputerNotices[]
 }
 /** `old`: its version knows of no notices. `not_compared`: the person has not compared this phone there. `off`: turned off there. `waiting`: it has not taken the last box yet. */
-export interface ComputerNotices { id: string; name: string; wanted: boolean; stands: 'old' | 'not_compared' | 'off' | 'waiting' | 'ready'; /** It does what this phone asks. */ accepts: boolean; last?: { day: string; how: NoticeEnd; /** It was the last test that was asked for here. */ test: boolean } }
+export interface ComputerNotices { id: string; name: string; wanted: boolean; stands: 'old' | 'not_compared' | 'off' | 'waiting' | 'ready'; /** It does what this phone asks. */ accepts: boolean; last?: { day: string; how: NoticeEnd; /** It says how the last test went, which was asked for here some minutes ago. */ test: boolean } }
 export type SetNotices = 'done' | 'denied' | 'dismissed' | 'install' | 'unsupported' | 'server' | 'not_told' | 'failed'
 export type TestNotices = 'asked' | 'off' | 'server' | 'not_told' | 'failed'
 
@@ -77,20 +79,21 @@ export interface NoticesDeps {
   isRead(): boolean
   /** The address of the page: what a notice opens. */
   page: string
-  language: string
+  /** The one that the page is in now. */
+  language(): string
   now?: () => number
   /** There may be something else to show. */
   changed(): Promise<void>
 }
 export function createNotices({ keep, cloud, session, push, saysOf, isRead, page, language, now = Date.now, changed }: NoticesDeps) {
-  const lang = noticeLang(language), examples = noticeExamples(lang)
+  const langNow = (): NoticeLang => noticeLang(language())
   let kept: KeptNotices | undefined, isStopped = false
   /** The server has shown since the page opened that it knows of notices. One that says nothing afterwards changes nothing of what is shown. */
   let isKnown = false
   /** The subscription is of a company that no computer would send to. */
   let isElsewhere = false
   let last: Outcome | undefined, byHand = 0, isWaiting = false
-  /** The computers were told the language of this page. Another one afterwards is of a page that was opened later: the two would say theirs by turns. */
+  /** The computers were told the language that this page is in. Another one afterwards is of a page that was opened later: the two would say theirs by turns. */
   let isSpoken = false
   /** When something last left, or was tried, and how long nothing else does by itself. */
   let triedAt = -Infinity, pause = 0
@@ -117,7 +120,7 @@ export function createNotices({ keep, cloud, session, push, saysOf, isRead, page
   /** And what it was given is what the person wants now. */
   function isInStep(some: KeptNotices | undefined, own: Identity | undefined): boolean {
     const on = isOn(some, own), made = some?.made
-    return isTold(some, on) && (!on || (!!made && made.names === some!.wanted.names && (made.lang === lang || isSpoken) && isSame(wantedOf(own, some!.wanted), made.to)))
+    return isTold(some, on) && (!on || (!!made && made.names === some!.wanted.names && (made.lang === langNow() || isSpoken) && isSame(wantedOf(own, some!.wanted), made.to)))
   }
   function can(): NoticesState['can'] | null {
     isKnown ||= session.offers('notices') === true || session.row()?.notices !== undefined
@@ -131,11 +134,14 @@ export function createNotices({ keep, cloud, session, push, saysOf, isRead, page
     return last === 'failed' ? 'failed' : byHand || isInStep(isMine() ? kept : undefined, session.identity()) ? undefined : 'not_told'
   }
   function computers(): ComputerNotices[] {
-    const me = session.identity()!.device, some = isMine() ? kept : undefined
+    const me = session.identity()!.device, some = isMine() ? kept : undefined, made = some?.made, test = some?.test && Math.abs(now() - some.test.at) < TEST_IS_NEWS_MS ? some.test : undefined
+    // With an earlier box that said the same it tells the same: the last one may be there only because of another computer.
+    const isGood = (n: number): boolean => !!made && n >= made.since && n <= made.n
     return session.known().filter(({ compared }) => compared).map(({ id, name }) => {
-      const says = saysOf(id), mine = says?.notices?.[me], end = mine?.last && mine.last.n === some?.made?.n ? mine.last : undefined
-      const stands = !says && !isRead() ? 'waiting' : !says?.notices ? 'old' : !mine ? 'not_compared' : !mine.sends ? 'off' : mine.n !== some?.made?.n ? 'waiting' : 'ready'
-      return { id, name, wanted: !some?.wanted.off.includes(id), stands, accepts: !!says?.accepts.includes(me), ...(end ? { last: { day: end.day, how: end.how, test: !!end.test && end.test === some?.test?.id && some.test.to === id } } : {}) }
+      // What did not work with an earlier one is put right by the last one.
+      const says = saysOf(id), mine = says?.notices?.[me], end = mine?.last && (mine.last.how === 'taken' ? isGood(mine.last.n) : mine.last.n === made?.n) ? mine.last : undefined
+      const stands = !says && !isRead() ? 'waiting' : !says?.notices ? 'old' : !mine ? 'not_compared' : !mine.sends ? 'off' : isGood(mine.n) ? 'ready' : 'waiting'
+      return { id, name, wanted: !some?.wanted.off.includes(id), stands, accepts: !!says?.accepts.includes(me), ...(end ? { last: { day: end.day, how: end.how, test: !!end.test && end.test === test?.id && test.to === id } } : {}) }
     })
   }
 
@@ -143,8 +149,8 @@ export function createNotices({ keep, cloud, session, push, saysOf, isRead, page
 
   /** The hour, as the server has it: the companies that deliver the notices refuse a pass of another day. */
   function rightNow(): number { const skew = session.row()?.skew ?? 0, off = Math.abs(skew); return now() - (off >= SMALL_SKEW_MS && off <= LARGE_SKEW_MS ? skew : 0) }
-  /** Something may leave: the server has listed this phone and knows of notices, and it is not too soon. */
-  const mayLeave = (): boolean => session.row()?.notices !== undefined && session.offers('notices') !== false && Math.abs(now() - triedAt) >= pause
+  /** Something may leave: the server has listed this phone and knows of notices, and it is not too soon. What it says that it knows is asked for less often: it may be of the version before. */
+  const mayLeave = (): boolean => session.row()?.notices !== undefined && Math.abs(now() - triedAt) >= pause
   function tried(): void { triedAt = now(); pause = Math.min(pause * 2 || PAUSE_MS, LONGEST_PAUSE_MS) }
   function wasTold(some: KeptNotices | undefined): void { told = JSON.stringify(some?.told ?? null); toldAt = session.turn() }
   async function change(device: string, changing: (kept: KeptNotices) => KeptNotices): Promise<KeptNotices | undefined> { return kept = await keep.changeNotices(device, changing) }
@@ -176,7 +182,7 @@ export function createNotices({ keep, cloud, session, push, saysOf, isRead, page
     if (there && there.endpoint !== (own && found.kept?.made?.endpoint)) await undo()
     if (!own) return there ? 'failed' : 'done'
     kept = found.kept
-    isSpoken ||= kept?.made?.lang === lang
+    isSpoken ||= kept?.made?.lang === langNow()
     if (JSON.stringify(kept?.told ?? null) !== told) wasTold(kept)
     // Not let in yet: there is nobody to leave anything for.
     if (!own.entered) return last ?? 'done'
@@ -233,7 +239,7 @@ export function createNotices({ keep, cloud, session, push, saysOf, isRead, page
 
   /** A box for each of these computers, and the passes, in the place of all that the server has. */
   async function leave(own: Identity, who: Credentials, { endpoint, publicKey, signKey, topicKey }: Subscription, to: string[], names: boolean, at: number, test?: string): Promise<Outcome> {
-    const said = own.compared.flatMap(id => believes(own, id) ? saysOf(id)?.notices?.[own.device]?.n ?? [] : []).filter(n => n <= HIGHEST)
+    const lang = langNow(), said = own.compared.flatMap(id => believes(own, id) ? saysOf(id)?.notices?.[own.device]?.n ?? [] : []).filter(n => n <= HIGHEST)
     const n = (await change(own.device, before => ({ ...before, n: Math.max(before.n, ...said) + 1 })))?.n, there = await push.find()
     // Signed out meanwhile in another tab, or taken away by the browser itself.
     if (n === undefined || there?.endpoint !== endpoint) { await push.undo(); return 'failed' }
@@ -242,9 +248,14 @@ export function createNotices({ keep, cloud, session, push, saysOf, isRead, page
     const passes = await passesOf({ endpoint, signKey }, passKey, { accountId, phoneId: own.device, n }, at)
     const boxes = await Promise.all(to.map(async id => ({ to: id, body: base64Of(await sealNotices(writeNoticeBox({ ...box, ...(asked && id === test ? { test: asked } : {}) }), phone, { id, publicKey: bytesOf(own.seen[id]!) }, accountId, n)) })))
 
-    const isStill = await change(own.device, ({ told: _told, ...before }) => ({ ...before, made: { endpoint, publicKey, signKey, topicKey, n, names, to, lang, at, until: passes.at(-1)!.from + PASS_MS }, ...(asked ? { test: { id: asked.id, to: test! } } : {}) }))
+    const isStill = await change(own.device, ({ told: _told, ...before }) => {
+      const was = before.made, isSame = !!was && was.endpoint === endpoint && was.names === names && was.lang === lang && at < was.until
+      return { ...before, made: { endpoint, publicKey, signKey, topicKey, n, since: isSame ? was.since : n, names, to, lang, at, until: passes.at(-1)!.from + PASS_MS }, ...(asked ? { test: { id: asked.id, to: test!, at: now() } } : {}) }
+    })
     if (!isStill) { await push.undo(); return 'failed' }
-    isUnsure = isSpoken = true
+    isUnsure = true
+    // It may be in another one by now.
+    isSpoken = lang === langNow()
     try {
       const { changedAt, kept: has } = await cloud.leaveNotices(who, { boxes, passes })
       isUnsure = false
@@ -299,7 +310,7 @@ export function createNotices({ keep, cloud, session, push, saysOf, isRead, page
       const is = can()
       if (!is) return undefined
       const some = isMine() ? kept : undefined, on = isOn(some), wrong = problem(on)
-      return { can: is, on, names: !!some?.wanted.names, ...(wrong ? { problem: wrong } : {}), until: some?.made ? new Date(some.made.until).toISOString() : null, examples, computers: computers() }
+      return { can: is, on, names: !!some?.wanted.names, ...(wrong ? { problem: wrong } : {}), until: some?.made ? new Date(some.made.until).toISOString() : null, examples: noticeExamples(langNow()), computers: computers() }
     },
     bring,
     /** The page is opened, or shown again. */
@@ -308,6 +319,14 @@ export function createNotices({ keep, cloud, session, push, saysOf, isRead, page
       await push.clear()
       // The browser has the file of the worker from the last time, which may be another one by now.
       if (isOn()) await push.register().catch(warn)
+    },
+    /** The page is in another language: the computers are told, and the examples are shown in it. */
+    async speak(): Promise<void> {
+      isSpoken = false
+      byHand++
+      await bring({ hand: true })
+      byHand--
+      await changed()
     },
     /** Whoever was here leaves: nothing that was handed out is good any more. It does not wait for its turn: there may be somebody who never ends. */
     async undo(): Promise<boolean> { void push.clear(); return push.lacks() ? true : push.undo() },

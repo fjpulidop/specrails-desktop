@@ -6,7 +6,7 @@ El botón **Pendientes** de la barra de título (**Cmd+Shift+I**, **Ctrl+Alt+I**
 
 | Elemento | Qué espera de ti |
 | --- | --- |
-| **Spec detenido** | Una Spec construida sola se ha parado y dice qué regla la paró. Retómala en vivo, relánzala con más margen o descártala |
+| **Spec parada** | Una Spec construida sola se ha parado y dice qué regla la paró. Retómala en vivo, relánzala con más margen o descártala |
 | **Piden cambiar un criterio** | El agente pide añadir, cambiar o retirar un criterio. Acéptalo o recházalo |
 | **Listo: espera tu palabra** | Una Spec construida en vivo pasó todas las comprobaciones y espera tu visto bueno para entregarse |
 | **Hallazgos de la revisión aún lo bloquean** | Las revisiones se agotaron con hallazgos que bloquean. Entrega con los hallazgos a la vista, o sigue trabajando |

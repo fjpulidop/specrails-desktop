@@ -19,7 +19,7 @@ Un proyecto se sincroniza con un proyecto de Jira; proyectos distintos pueden us
 | Se descarta | Pasa al estado elegido para los descartes en los ajustes de la conexión, o vuelve al backlog |
 | Se guarda de nuevo (restaurada, o retirada su entrega) | Vuelve al backlog |
 
-Un Intent que todavía se está definiendo nunca se envía a Jira, y una Spec detenida se queda en curso. Specrails también consulta Jira periódicamente para ver los cambios hechos en el tablero, así que aparecen dentro del intervalo de consulta y no al instante.
+Un Intent que todavía se está definiendo nunca se envía a Jira, y una Spec parada se queda en curso. Specrails también consulta Jira periódicamente para ver los cambios hechos en el tablero, así que aparecen dentro del intervalo de consulta y no al instante.
 
 Para gestionar la conexión, abre **Plugins**, pulsa **Gestionar** en la tarjeta de Jira y elige el proyecto. Ahí encuentras **Sincronizar ahora**, el interruptor **Sincronización activada**, la lista **Actualizaciones pendientes de Jira** con **Reintentar**, y **Desconectar**. Desconectar detiene la sincronización y conserva las Specs en tu Tablero.
 

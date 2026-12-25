@@ -25,6 +25,6 @@ export function deskOf(documents: Record<string, Json>, { turns = {}, computers 
   const desk = createDesk({ now: () => NOW })
   bindDesk(desk)
   desk.put([{ profile: PROFILE, copy: copyOf(documents, turns) }], new Set(), 'Ana', computers)
-  const answers = createAnswers({ desk, language: 'en' })
+  const answers = createAnswers({ desk, language: () => 'en' })
   return { desk, answers, ask: (tool: string, args: Record<string, unknown>): Promise<Reply> => answers.call(`specrails_${tool}`, args) }
 }

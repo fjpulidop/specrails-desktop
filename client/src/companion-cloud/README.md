@@ -28,6 +28,8 @@ The script leaves `specrailsCloud = { contract, open(options) }` in the page. `o
   had here (`can`), what the person wants, what is wrong (`problem`), how each compared computer stands and the two examples, in the language of the page. It is
   not there until the server has said whether it knows of them. `setNotices(change)` is called **straight from the tap** when it turns them on: a browser only
   asks the person then. `testNotices(computer)` asks one for a test. Both answer one word and never fail, and `not_told` is that here it is done and the server does not know yet.
+  How the last one went says that it was that `test` for 20 minutes since it was asked for: that computer goes on naming it after whatever it sends later.
+- `speak(language)`: the app is in another language since it opened the door. The computers are told, the examples change, and so does what is answered to a question without its own `lang`.
 - `signOut()`: `onState` says that it is out as soon as nothing is left here, and the promise ends later, when the server was told. It is
   `not_told` when it could not be: the phone still takes a place in the account, and the app tells the person to remove it on a computer. A
   script from before that was said answers nothing, and for the app that is that it went well. It fails only if something may be left in the browser.
@@ -87,6 +89,8 @@ No tool changes anything from here.
 - The notices have one subscription for all the tabs, so they are looked at one tab at a time (`navigator.locks`), reading again what is kept. Signing out does not wait for that
   turn: a tab that was making one finds that nobody is in and undoes it. One that nobody wrote down is undone at the next look, also with nobody in.
 - The number of the boxes only grows and is no clock: a computer takes none with a lower one. The passes do need the hour, so a wrong clock is put right by the server's.
+- All the boxes have a new number each time, whoever it is for. A computer with an earlier one that said the same (`since`) is as ready as with the last one, and is not shown as if it lacked something.
+- A computer whose letters are compared gets its box at once, not with the next list: the page may be closed right after.
 - What leaves by itself about the notices waits a minute, then twice as long each time, up to an hour, until what the server was told has stood for an hour. A server that says
   something else, always or by turns, a browser that forgets each subscription, or a computer that always says that it is no good (another one a day at most, by the phone's own
   clock) does not keep a phone busy. What the person does never waits.
@@ -98,6 +102,8 @@ No tool changes anything from here.
   the thing, its times and its state: no title, nothing the person wrote and nothing in the words of a computer. Nothing of an answer goes to `localStorage`, neither here nor in the app.
   Of the notices, what the person wants, the number, and the subscription with its key, which cannot be taken out of the browser either.
 - It looks every 5 s while an order waits or is being done, every 3 s just after one is answered, and otherwise as it always did. Never while the page is hidden.
+- When the page is seen again it looks at once, however little ago it had looked, and takes away every notice that is on the screen. On an iPhone, tapping one while the
+  page is in the background may bring it to the front and say nothing else, and two about the same thing pile up.
 - Signing out, being removed and entering with another account leave nothing, and it is said only once it is so.
 - Signing out erases first and tells the server afterwards, with a token that is only in memory by then. A server that asks to be left alone is told as
   soon as it attends, if that is 15 s at most (`LEAVING_MS`). Otherwise, or without a connection, it is not told, and the person is. A page that goes away meanwhile tells neither.
@@ -126,7 +132,7 @@ The words of the 8 languages are most of its size: about 450 KB compressed, of 5
 - [closed.test.ts](__tests__/closed.test.ts): every action of every tool of the server, with nothing leaving the page, and which writes do leave.
 - [orders.test.ts](__tests__/orders.test.ts), [about.test.ts](__tests__/about.test.ts): asking, with a server that lies, tabs, cuts, clocks and somebody else in the browser; what is offered in each state.
 - [notices.test.ts](__tests__/notices.test.ts): the notices, over a browser made up in [browser.ts](__tests__/browser.ts), opened as each computer would: what narrows and what widens, tabs, a
-  server that loses them, lies or refuses, a browser that does not let go, clocks, somebody else. [interrupted.test.ts](__tests__/interrupted.test.ts): the page closed between any two steps.
+  server that loses them, lies or refuses, a browser that does not let go, one that only comes back to the front, clocks, somebody else. [interrupted.test.ts](__tests__/interrupted.test.ts): the page closed between any two steps.
 - [trust.test.ts](__tests__/trust.test.ts), [sign-in.test.ts](__tests__/sign-in.test.ts), [reading.test.ts](__tests__/reading.test.ts), [keep.test.ts](__tests__/keep.test.ts): a server that lies, keys that change, several tabs, no room.
 - [answers.test.ts](__tests__/answers.test.ts): what each read says of the documents of [documents.ts](__tests__/documents.ts).
 - [account.ts](__tests__/account.ts) is the server and the computers in memory, sealed as Desktop does, and checked with the shared vectors of the encryption.

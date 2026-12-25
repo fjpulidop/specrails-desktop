@@ -71,6 +71,8 @@ export interface Door {
   setNotices(change: string): Promise<SetNotices>
   /** That computer sends one within about a minute, if it is on. It never fails. */
   testNotices(computer: string): Promise<TestNotices>
+  /** The app is in another language now: what the notices say goes with it. */
+  speak(language: string): void
   close(): void
 }
 /** Of the page it runs in. */
@@ -84,17 +86,18 @@ function originOf(address: string): string {
   if (protocol !== 'https:' && !(protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(hostname))) throw new Error('The cloud has to be asked through https')
   return origin
 }
+const languageOf = (asked: string): string => (SUPPORTED_LANGS as readonly string[]).includes(asked) ? asked : 'en'
 const refusalOf = (error: unknown): string | null => error instanceof CloudRefusal ? error.code : null
 const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
 const count = (many: number, one: string, more: string): string => `${many} ${many === 1 ? one : more}`
 
 export async function openDoor(options: Options, { factory, fetch, around = thisPage, browser = globalThis as Browser, now = Date.now }: Surroundings = {}): Promise<Door> {
-  const server = originOf(options.server), language = (SUPPORTED_LANGS as readonly string[]).includes(options.language) ? options.language : 'en'
-  let isReplaced = false
+  const server = originOf(options.server)
+  let isReplaced = false, language = languageOf(options.language)
   const keep = await openKeep(factory, () => { isReplaced = true; void publish() })
   const cloud = createCloud({ server, now, ...(fetch ? { fetch } : {}) }), session = createSession({ keep, cloud, redirectUri: options.redirectUri, device: options.device, entering: async () => notices?.undo(), now })
   const desk = createDesk({ now }), profiles = new Map<string, OneProfile>()
-  const answers = createAnswers({ desk, language, missing, orders: () => session.carries() === 'never' ? [] : ORDER_KINDS })
+  const answers = createAnswers({ desk, language: () => language, missing, orders: () => session.carries() === 'never' ? [] : ORDER_KINDS })
   /** The server has said which profiles there are. Until then none is known, which is not the same as none. */
   let listed = false, syncedAt: string | null = null, offline = false, isNewer = false, closed = false
   /** What the app knows of the projects and the computers, to tell it when it is something else. */
@@ -109,7 +112,7 @@ export async function openDoor(options: Options, { factory, fetch, around = this
   })
 
   const notices = options.worker ? createNotices({
-    keep, cloud, session, push: createPush(options.worker, browser), saysOf: desk.computers.saysOf, isRead: () => reading() === 'ready', page: options.redirectUri, language, now,
+    keep, cloud, session, push: createPush(options.worker, browser), saysOf: desk.computers.saysOf, isRead: () => reading() === 'ready', page: options.redirectUri, language: () => language, now,
     changed: () => publish().catch(error => console.error('[cloud]', error)),
   }) : null
   /** The last list of devices that the notices were brought in step with. */
@@ -264,16 +267,7 @@ export async function openDoor(options: Options, { factory, fetch, around = this
       if (!closed) await publish().catch(error => console.error('[cloud]', error))
     }
   }
-  let wasHidden = around.isHidden()
-  const looks = createLooks({ look, isWaiting: () => !!session.identity() && !session.isIn(), awaited: orders.pace, now, around: {
-    isHidden: around.isHidden,
-    listen: heard => around.listen(what => {
-      const isShown = wasHidden && !around.isHidden()
-      wasHidden = around.isHidden()
-      if (isShown) { void notices?.shown(); void notices?.bring() }
-      heard(what)
-    }),
-  } })
+  const looks = createLooks({ look, isWaiting: () => !!session.identity() && !session.isIn(), awaited: orders.pace, shown: () => { void notices?.shown(); void notices?.bring() }, now, around })
 
   // ── What the app asks ────────────────────────────────────────────────────────────────────
 
@@ -305,7 +299,7 @@ export async function openDoor(options: Options, { factory, fetch, around = this
   try { await session.load(); await notices?.load(); shown = JSON.stringify(await stateNow()) } catch (error) { looks.stop(); keep.close(); throw error }
   bindDesk(desk)
   looks.used()
-  if (!wasHidden) void notices?.shown()
+  if (!around.isHidden()) void notices?.shown()
 
   return {
     state: () => shown,
@@ -320,7 +314,10 @@ export async function openDoor(options: Options, { factory, fetch, around = this
     },
     async confirm(computer, letters) {
       const how = await session.confirm(computer, letters)
-      if (how === 'done') { await publish(); void looks.look() }
+      if (how !== 'done') return how
+      // With the next look it would wait for the next list of computers, and the page may be closed by then.
+      if (session.isIn()) void notices?.bring({ hand: true })
+      await publish(); void looks.look()
       return how
     },
     refresh: () => looks.look(),
@@ -340,6 +337,7 @@ export async function openDoor(options: Options, { factory, fetch, around = this
     },
     setNotices: async change => notices ? notices.set(change) : 'unsupported',
     testNotices: async computer => notices ? notices.test(computer) : 'failed',
+    speak(next) { language = languageOf(next); void notices?.speak() },
     close() { if (closed) return; closed = true; notices?.stop(); looks.stop(); keep.close(); bindDesk(null) },
   }
 }

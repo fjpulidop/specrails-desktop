@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { NOTICE_LANGS, noticeExamples } from '../../../../server/modules/cloud-profiles/domain/notice-texts'
-import type { JsonObject, PhoneNotices } from '../../../../server/modules/cloud-profiles/domain/contract'
+import { documentName, type JsonObject, type PhoneNotices } from '../../../../server/modules/cloud-profiles/domain/contract'
 import type { KeptNotices } from '../keep'
 import type { State } from '../door'
 import { createAccount, type Left } from './account'
@@ -406,6 +406,19 @@ describe('bringing it in step', () => {
     expect([all.left()!.boxes.map(({ to }) => to), browser.made.length]).toEqual([[STUDIO, LAPTOP], 1])
   })
 
+  it('takes it in at once, without waiting for the next list of computers: the page may be closed right after', async () => {
+    const all = await world({ compared: [STUDIO] }), { account, phone, browser } = all, asked = (): number => account.requests.filter(({ path }) => path === '/devices').length
+    await all.make(); await all.settle()
+    const before = asked()
+    expect(await phone.door.confirm(LAPTOP, await account.between(LAPTOP))).toBe('done')
+    await browser.settled()
+    expect([all.left()!.boxes.map(({ to }) => to), browser.made.length, asked()]).toEqual([[STUDIO, LAPTOP], 1, before])
+    // The letters of another phone change nothing.
+    expect(await phone.door.confirm(LAPTOP, 'XXXX-XXXX')).not.toBe('done')
+    await browser.settled()
+    expect(all.sent()).toEqual(['POST', 'POST'])
+  })
+
   it('says it again in the language in which the page is opened', async () => {
     const all = await world()
     await all.make()
@@ -413,6 +426,33 @@ describe('bringing it in step', () => {
     const spanish = await all.tab({ language: 'es' })
     await all.after(2 * MINUTE, spanish)
     expect([(await all.account.noticesFor(STUDIO))!.box.lang, all.browser.made.length]).toEqual(['es', 1])
+  })
+
+  it('says it in another language as soon as the app is in it, and with nothing to say yet it only shows it', async () => {
+    const all = await world(), { phone, account } = all, speak = async (language: string) => { phone.door.speak(language); await all.browser.settled(); return [all.notices().examples.plain.title, all.sent().length, (await account.noticesFor(STUDIO))?.box.lang] }
+    const [english, spanish, french] = (['en', 'es', 'fr'] as const).map(language => noticeExamples(language).plain.title)
+    expect(await speak('fr')).toEqual([french, 0, undefined])
+    await all.make()
+    expect(await speak('fr')).toEqual([french, 1, 'fr'])
+    expect(await speak('es')).toEqual([spanish, 2, 'es'])
+    expect([all.browser.made.length, all.notices().problem]).toEqual([1, undefined])
+    // One that it has no words for.
+    expect(await speak('nl')).toEqual([english, 3, 'en'])
+  })
+
+  it('says the last one also when it is changed while the one before is leaving', async () => {
+    const all = await world(), { phone, browser, account } = all
+    await all.make()
+    browser.onFound = async () => { browser.onFound = null; phone.door.speak('de') }
+    phone.door.speak('es')
+    await browser.settled()
+    expect([(await account.noticesFor(STUDIO))!.box.lang, all.kept().made!.lang, all.notices().problem]).toEqual(['de', 'de', undefined])
+  })
+
+  it('shows them in the language of the app also where there can be none', async () => {
+    const all = await world({ browser: createBrowser({ userAgent: IPHONE }) })
+    all.phone.door.speak('it')
+    await vi.waitFor(() => expect(all.notices()).toMatchObject({ can: 'install', examples: noticeExamples('it') }))
   })
 
   it('brings the worker up to date each time the page is opened, and takes away what is on the screen', async () => {
@@ -429,6 +469,26 @@ describe('bringing it in step', () => {
     expect(browser.shown).toEqual(['c'])
     again.around.hidden = false; again.around.heard('used')
     await browser.settled()
+    expect(browser.shown).toEqual([])
+  })
+})
+
+describe('on an iPhone, where all that a tap may do is to bring the page to the front', () => {
+  it('reads at once what waits, however little ago it looked, and leaves nothing on the screen, neither two of the same thing', async () => {
+    const browser = createBrowser({ userAgent: IPHONE, host: 'https://web.push.apple.com/' })
+    Object.assign(browser.browser.navigator!, { standalone: true })
+    const all = await world({ browser }), { account, phone } = all, { around } = phone
+    await all.make()
+    const waits = async (): Promise<string[]> => ((await phone.tool('inbox', { action: 'list' })).json as { data: { items: Array<{ kind: string; title: string }> } }).data.items.map(({ kind, title }) => `${kind} ${title}`)
+    const before = await waits()
+    around.hidden = true; around.heard('used')
+    // Meanwhile a Spec stops, and it is told twice.
+    const [invitations, exporting] = ['spec/6', 'spec/4'].map(local => atlas()[documentName(ATLAS, local as never)] as JsonObject)
+    await account.write(all.profile, documentName(ATLAS, 'spec/6' as never), { ...invitations, record: { ...exporting!.record as JsonObject, id: 6, title: 'Invitations' } })
+    browser.shown = ['same', 'other', 'same']; phone.frames.length = 0
+    around.hidden = false; around.heard('used')
+    await vi.waitFor(() => expect(phone.frames).toContainEqual(expect.objectContaining({ type: 'ticket_updated' })))
+    expect(await waits()).toEqual(expect.arrayContaining([...before, 'stopped Invitations']))
     expect(browser.shown).toEqual([])
   })
 })
@@ -601,6 +661,18 @@ describe('what the server says', () => {
     expect([all.notices().can, await all.make()]).toEqual(['yes', 'done'])
   })
 
+  it('of them again is believed as soon as it lists this phone with them, before it is asked again what it knows', async () => {
+    const all = await world(), { account, phone } = all, asked = (): number => account.requests.filter(({ path }) => path === '/me').length
+    await all.make()
+    // A version from before takes its place, for long enough to say that it knows nothing of them.
+    account.knows(['orders', 'keys', 'phones'])
+    await all.after(11 * MINUTE)
+    account.knows(['orders', 'keys', 'phones', 'notices'])
+    const before = asked()
+    await all.after(MINUTE)
+    expect([await phone.door.setNotices(WITH_NAMES), await phone.door.setNotices(OFF), all.left(), asked()]).toEqual(['done', 'done', null, before])
+  })
+
   it('nothing of them any more: nothing is undone or sent, and nothing changes on the screen', async () => {
     const all = await world(), { account, browser } = all
     await all.make()
@@ -648,6 +720,33 @@ describe('what a computer says', () => {
     expect(all.notices().computers[0]).toMatchObject({ accepts: false })
     await all.says(STUDIO, { n: 2, sends: true }, [all.me])
     expect(all.notices().computers[0]).toEqual({ id: STUDIO, name: 'Studio', wanted: true, stands: 'ready', accepts: true })
+  })
+
+  it('goes on being that it is ready while what it may do is the same, whatever number its box has', async () => {
+    const all = await world({ compared: [STUDIO] }), { account, phone } = all, of = (id: string) => all.notices().computers.find(one => one.id === id)!
+    await all.make()
+    await all.says(STUDIO, last(1, 'taken'))
+    const ready = of(STUDIO)
+    expect(ready).toMatchObject({ stands: 'ready', last: { how: 'taken' } })
+    // Another one is let in, asked for a test, and the passes of more days are signed.
+    await phone.door.confirm(LAPTOP, await account.between(LAPTOP)); await all.browser.settled()
+    await all.says(LAPTOP, { n: 0, sends: true })
+    expect([of(STUDIO), of(LAPTOP).stands, all.kept().n]).toEqual([ready, 'waiting', 2])
+    expect(await phone.door.testNotices(LAPTOP)).toBe('asked')
+    await all.after(8 * DAY)
+    expect([of(STUDIO), of(LAPTOP).stands, all.kept().n, all.browser.made.length]).toEqual([ready, 'waiting', 4, 1])
+    // That it did not work with an earlier box says nothing of this one.
+    await all.says(STUDIO, last(1, 'unreachable'))
+    expect(of(STUDIO)).toEqual({ ...ready, last: undefined })
+    expect(of(STUDIO)).not.toHaveProperty('last')
+    // Without another one everybody has another subscription: with the one before, nothing gets here.
+    await phone.door.setNotices(only({ [LAPTOP]: false }))
+    expect(of(STUDIO).stands).toBe('waiting')
+    await all.says(STUDIO, { n: 5, sends: true })
+    expect(of(STUDIO).stands).toBe('ready')
+    // So long after that the passes that it had are over.
+    await all.after(42 * DAY)
+    expect([of(STUDIO).stands, all.browser.made.length, all.kept().n]).toEqual(['waiting', 2, 6])
   })
 
   it('of the last one counts only if it is of the box in use', async () => {
@@ -738,6 +837,26 @@ describe('a test', () => {
     expect(all.notices().computers[0]!.last).toMatchObject({ test: false })
     await phone.door.setNotices(WITH_NAMES)
     expect((await account.noticesFor(STUDIO))!.box).not.toHaveProperty('test')
+  })
+
+  it('is said to have been sent for some minutes, and never later, although the computer goes on saying which one it was', async () => {
+    const all = await world(), { account, phone } = all, told = () => all.notices().computers[0]!.last
+    await all.make()
+    await all.says(STUDIO, { n: 1, sends: true })
+    await phone.door.testNotices(STUDIO)
+    const test = (await account.noticesFor(STUDIO))!.box.test!.id, says = (n: number) => all.says(STUDIO, { n, sends: true, last: { n, day: '2026-03-02', how: 'taken', test } })
+    // A computer that was asleep sends it a quarter of an hour later at most, and it is still seen.
+    await all.after(15 * MINUTE)
+    await says(2)
+    expect(told()).toEqual({ day: '2026-03-02', how: 'taken', test: true })
+    await all.after(5 * MINUTE)
+    expect(told()).toEqual({ day: '2026-03-02', how: 'taken', test: false })
+    // Neither in the page opened again, nor with another box.
+    await phone.door.setNotices(WITH_NAMES)
+    await says(3)
+    expect(told()).toMatchObject({ test: false })
+    phone.door.close()
+    expect(all.notices(await all.tab()).computers[0]!.last).toMatchObject({ test: false })
   })
 
   it('is not asked of who would not send it', async () => {

@@ -9,13 +9,13 @@
  * - It only tells: it asks nothing of anybody, and nothing here waits for it. What goes wrong is logged and stays here.
  * - What is in a box is only in memory. After opening Specrails it comes again with the first list.
  */
-import { createHmac } from 'crypto'
+import { createHmac, randomUUID } from 'crypto'
 import type { DbInstance } from '../../../db'
 import { isAppAuthored } from '../../missions/runtime/person-messages'
 import { documentName, parseDocumentName, type ComputerView, type Json, type MissionDocument, type NoticeEnd, type PhoneNotices, type SpecDocument } from '../domain/contract'
 import { openNotices, openPass } from '../domain/encryption'
 import { isNoticeAddress, noticeAddress, noticePage, readNoticeBox, type NoticeBox } from '../domain/notice-box'
-import { addressOf, dueFrom, factsIn, isNew, lastsUntil, standsNow, type NoticeReading } from '../domain/notice-rule'
+import { addressOf, dueFrom, factsIn, isListed, isNew, lastsUntil, standsNow, type NoticeReading } from '../domain/notice-rule'
 import { noticeWords, type NoticeAbout, type NoticeKind } from '../domain/notice-texts'
 import { wrongIn } from '../domain/shapes'
 import type { DeviceKeys, SendPush } from '../ports'
@@ -28,7 +28,7 @@ import type { CloudStore } from './store'
 export interface NoticesDeps {
   db: DbInstance
   store: CloudStore
-  session: DeviceKeys & Pick<CloudSession, 'comparedPhones' | 'listed' | 'clockAhead' | 'offers'>
+  session: DeviceKeys & Pick<CloudSession, 'comparedPhones' | 'listed' | 'listedAt' | 'clockAhead' | 'offers'>
   push: SendPush
   /** The cloud of this computer. */
   server(): string
@@ -54,8 +54,10 @@ const AT_ONCE = 50
 const APART = 3
 /** A pass is good for 23 hours, and no clock is exact. */
 const PASS_MS = 23 * HOUR_MS, MARGIN_MS = 5 * MINUTE_MS
-/** A test that was asked for longer ago is of no use to anybody. */
-const TEST_LASTS_MS = 15 * MINUTE_MS
+/** Who is in the account is asked once a minute. When it was longer ago, this computer has slept or nobody answers, and somebody may have been removed meanwhile. */
+const LIST_LASTS_MS = 3 * MINUTE_MS
+/** A test that was asked for longer ago is of no use to anybody. The phone rings with each one, whoever asks for it here. */
+const TEST_LASTS_MS = 15 * MINUTE_MS, TESTS_APART_MS = 10_000
 /** The room there is in what is sealed (`adapters/push.ts`). */
 const LONGEST_BYTES = 2047
 const PASS = /^[\w-]+\.[\w-]+\.[\w-]+$/
@@ -78,6 +80,8 @@ type Answer = { as: 'taken' | 'gone' | 'away' | 'refused' | 'wrong' } | { as: 'w
 
 const b64 = (bytes: Uint8Array): string => Buffer.from(bytes).toString('base64')
 const bytes = (text: string, form: 'base64' | 'base64url'): Uint8Array<ArrayBuffer> => new Uint8Array(Buffer.from(text, form))
+/** A log is sent with a problem report: enough of it to tell a phone from another one. */
+const inLog = (phone: string): string => phone.slice(0, 8)
 function answerOf({ status, retryAfter }: Awaited<ReturnType<SendPush>>): Answer {
   if (status >= 200 && status < 300) return { as: 'taken' }
   if (status === 404 || status === 410) return { as: 'gone' }
@@ -106,6 +110,8 @@ export function createNotices(deps: NoticesDeps) {
   /** What was refused with 401 or 403: nothing more goes with it. */
   const refused = new Map<string, { n: number; pass: string }>()
   const sending = new Map<string, Promise<unknown>>()
+  /** When each phone was last tried from here. */
+  const testedAt = new Map<string, number>()
   let asides: Aside[] = []
   /** The last list that was looked at, and whether what it brought is already here. */
   let seen: readonly Listed[] | null = null, isRead = false
@@ -162,7 +168,7 @@ export function createNotices(deps: NoticesDeps) {
         // A server may give a different one each time, and there would be no end to them.
         if (unused.size >= 100) unused.clear()
         unused.add(name)
-        console.warn(`[cloud-profiles] what phone ${id} left for its notices is not used`)
+        console.warn(`[cloud-profiles] what phone ${inLog(id)} left for its notices is not used`)
       }
     }
     const held = boxes.get(id)
@@ -246,6 +252,9 @@ export function createNotices(deps: NoticesDeps) {
     if (!session.self()) return letBoxesGo()
     if (!deps.isActive()) return
     ledger.dropOver(now())
+    // The next round asks who is in the account, and comes back here with it.
+    const listedAt = session.listedAt()
+    if (listedAt !== null && Math.abs(now() - listedAt) > LIST_LASTS_MS) return
     const next = [...new Set([...asides.map(({ phone }) => phone), ...ledger.waitedFor()])].filter(id => !sending.has(id)).flatMap(id => attend(id) ?? [])
     if (!next.length) return
     timer = setTimeout(() => quietly('sending notices', pump, undefined), Math.max(0, Math.min(...next) - now()))
@@ -272,8 +281,9 @@ export function createNotices(deps: NoticesDeps) {
       if (isRead) noteEnd(id, 'no_pass')
       return later()
     }
-    const together = due.length > APART, [first] = due, rowsOfIt = together ? due : [first!]
-    const send = (): Promise<Answer> => together ? post(id, way, 'several', { count: due.length }, 'several', noticeAddress.inbox) : post(id, way, first!.kind, whatItIs(first!), addressOf(first!.name), addressOf(first!.name))
+    const together = due.length > APART, [first] = due, rowsOfIt = together ? due : [first!], itself = addressOf(first!.name)
+    // With nothing of them in Needs you, it would open saying that nobody is waited for.
+    const send = (): Promise<Answer> => together ? post(id, way, 'several', { count: due.length }, 'several', due.some(isListed) ? noticeAddress.inbox : itself) : post(id, way, first!.kind, whatItIs(first!), itself, itself)
     inTurn(id, async () => { settle(id, way, rowsOfIt, await send()) })
     return null
   }
@@ -301,7 +311,7 @@ export function createNotices(deps: NoticesDeps) {
     const { endpoint, p256dh, auth, publicKey } = box, topic = createHmac('sha256', bytes(box.topicKey, 'base64url')).update(thing).digest('base64url').slice(0, 32)
     const sent = deps.push({ endpoint, p256dh: bytes(p256dh, 'base64url'), auth: bytes(auth, 'base64url'), publicKey, pass: pass.jwt, topic, text: writeNotice(box, kind, about, address, topic) })
     const answer = await sent.catch(() => null), as: Answer = answer ? answerOf(answer) : { as: 'away' }
-    if (as.as !== 'taken' && !isStopped) console.warn(`[cloud-profiles] a notice for phone ${id} was not taken: ${new URL(endpoint).hostname} ${answer?.status ?? 'does not answer'}`)
+    if (as.as !== 'taken' && !isStopped) console.warn(`[cloud-profiles] a notice for phone ${inLog(id)} was not taken: ${new URL(endpoint).hostname} ${answer?.status ?? 'does not answer'}`)
     return as
   }
   /** How one went, for whoever is shown it. */
@@ -398,15 +408,17 @@ export function createNotices(deps: NoticesDeps) {
     async test(id: string): Promise<{ how: NoticeEnd }> {
       const needOn = (): void => { if (!phoneOf(id)) throw new CloudError('not_compared'); if (!ledger.phone(id).sends || !boxes.has(id)) throw new CloudError('notices_off') }
       needOn()
+      if (Math.abs(now() - (testedAt.get(id) ?? -Infinity)) < TESTS_APART_MS) throw new CloudError('slow_down')
+      testedAt.set(id, now())
       while (sending.has(id)) await sending.get(id)
       needOn()
       const done = await inTurn(id, async () => { const { how, n } = await once(id, 'test', 'test'); if (!isStopped) noteEnd(id, how, { n, test: '' }); return how })
       return { how: done ?? 'unreachable' }
     },
-    /** The person removed another computer from here: until their phones open the app, it still could write to them. */
-    removed(computerId: string): void {
+    /** The person removed another computer from here: until their phones open the app, it still could write to them. It has the key of the tags too: with one that it could make, it would put another notice in the place of this one. */
+    removed(): void {
       quietly('telling that a computer was removed', () => {
-        for (const { id, sends, isOn } of ledger.phones()) if (sends && isOn && phoneOf(id)) asides.push({ phone: id, kind: 'removed', thing: `removed/${computerId}`, left: 3, nextAt: now() })
+        for (const { id, sends, isOn } of ledger.phones()) if (sends && isOn && phoneOf(id)) asides.push({ phone: id, kind: 'removed', thing: `removed/${randomUUID()}`, left: 3, nextAt: now() })
         pump()
       }, undefined)
     },

@@ -8,6 +8,7 @@ import { enqueueOutbox, markOutboxDead } from '../../../jira/jira-db'
 import { acceptCriteria, amend, applyReaderPass, applyReview, markDelivered, registerProof, saveSpec, startBuilding, stopBuilding, undoDelivery, type SpecMode } from '../../specs/domain/spec-record'
 import { changeSpec } from '../../specs/runtime/spec-records'
 import { writeSpecChain } from '../../specs/runtime/spec-record-store'
+import { purgeTrashedTicket, restoreTicket, softDeleteTicket } from '../../specs/runtime/ticket-trash'
 import { storeVerification } from '../../harness/runtime/spec-workspace'
 import { presentIntent } from '../../harness/runtime/intent-service'
 import type { BuildEnv } from '../../harness/runtime/build-service'
@@ -151,6 +152,30 @@ describe('inbox projection: Specs', () => {
     expect(items.map(item => item.kind).sort()).toEqual(['chain', 'stopped', 'stopped'])
     expect(items.find(item => item.kind === 'chain')).toMatchObject({ subjectId: 'K1', detail: 'Spec of conv-a', chain: { standing: 'stopped', current: a, done: 0, total: 2 } })
   })
+
+  it('asks nothing for a Spec that was deleted, until it is taken out of the trash, nor for one that is gone for good', () => {
+    const stopped = spec('conv-stopped'), amended = spec('conv-amended', 'live'), verified = spec('conv-verified', 'live'), specs = [stopped, amended, verified]
+    changeSpec(PERSON, env, stopped, (record, at) => stopBuilding(record, { rule: 'noProgress', reason: 'The same failure three times.' }, at))
+    changeSpec(PERSON, env, amended, (record, at) => amend(record, { change: 'changed', criterionId: 'C1', text: 'It lists the paid orders.', reason: 'Unpaid orders are drafts.', by: 'agent' }, 'live', at).record)
+    readyToDeliver(verified)
+    const asked = () => specItems().map(item => `${item.kind} ${item.subjectId}`).sort(), all = [`amendment ${amended}`, `delivery ${verified}`, `stopped ${stopped}`].sort()
+    expect(asked()).toEqual(all)
+    for (const id of specs) softDeleteTicket(PERSON, env.ticketStorePath, id)
+    expect(asked()).toEqual([])
+    for (const id of specs) restoreTicket(PERSON, env.ticketStorePath, id)
+    expect(asked()).toEqual(all)
+    // What it asked is still on disk, also when nothing can bring it back.
+    for (const id of specs) { softDeleteTicket(PERSON, env.ticketStorePath, id); purgeTrashedTicket(env.ticketStorePath, id) }
+    expect(asked()).toEqual([])
+  })
+
+  it('still says that a chain waits when the Spec that stopped it was deleted: the others are behind it all the same', () => {
+    const a = spec('conv-a'), b = spec('conv-b', null)
+    changeSpec(PERSON, env, a, (record, at) => stopBuilding(record, { rule: 'noProgress', reason: 'The same failure three times.' }, at))
+    writeSpecChain(env.projectHome, { id: 'K1', name: 'Checkout', specs: [a, b], state: 'running', createdAt: iso(-60_000), updatedAt: iso(-30_000) } as never)
+    softDeleteTicket(PERSON, env.ticketStorePath, a)
+    expect(specItems().map(item => `${item.kind} ${item.subjectId}`)).toEqual(['chain K1'])
+  })
 })
 
 describe('inbox projection: what another computer builds', () => {
@@ -227,6 +252,12 @@ describe('inbox projection: what another computer builds', () => {
       expect(others).toEqual([])
       expect(item).toMatchObject({ id: inboxItemId('p1', 'abandoned', 'K1'), kind: 'abandoned', action: 'open-chain', subjectId: 'K1', title: 'Checkout', conversationId: 'conv-plan', specId: a, computer: 'Tower', version: 'abandoned:Tower' })
       expect(onTower(false, a, 'K1')).toEqual([])
+    })
+
+    it('tells the chain when the Spec it was on was deleted, as that one is told no more', () => {
+      const a = spec('a'), b = spec('b', null)
+      running([a, b]); softDeleteTicket(PERSON, env.ticketStorePath, a)
+      expect(onTower(true, a, 'K1').map(item => `${item.kind} ${item.subjectId}`)).toEqual(['abandoned K1'])
     })
 
     it('says nothing of a chain that is not launched, that the person holds or that is over', () => {

@@ -194,7 +194,7 @@ export function noticeWords(t: T, notice: CloudNotice): string {
     case 'not_opened': return `${t('notices.notOpened', { name: notice.name })} ${refusalWords(t, notice.why, notice.detail)}`.trimEnd()
     case 'missions_out': return t(notice.why === 'full' ? 'notices.missionsFull' : 'notices.missionTooLarge', { name: notice.name })
     case 'travels_more': return t('notices.travelsMore')
-    case 'order': return t(notice.phone ? 'notices.orderPhone' : 'notices.order', { computer: notice.computer || t('mission.other'), what: orderWords(t, { kind: notice.kind, item: notice.about, title: notice.title }) })
+    case 'order': return t('notices.order', { computer: notice.computer || t(notice.phone ? 'phones.one' : 'mission.other'), what: orderWords(t, { kind: notice.kind, item: notice.about, title: notice.title }) })
     case 'unusable': {
       const items = itemsWords(t, notice.items)
       return notice.computer ? t('notices.unusableBy', { computer: notice.computer, items }) : t('notices.unusable', { items })

@@ -139,7 +139,7 @@
     "staysThere": "它已经下载的内容以及它的项目都会留在那里。",
     "sameKeys": "你的配置档不会更换密钥，因为这个云端还不支持：如果有人持有它的密钥副本并接触到云端保存的内容，仍然可能继续读取。",
     "removeCodeOf": "如果恢复码是在那里创建的，它将失效，随后你会立即得到另一个。",
-    "removeFinish": "打开 Companion 以完成移除。在此之前，最多一天内，它仍可能在你的手机上显示内容。"
+    "removeFinish": "打开 Companion 以完成移除。在此之前，它仍可能在你的手机上显示内容。"
   },
   "phones": {
     "card": "你的手机",
@@ -418,8 +418,7 @@
     "unopened": "云端 {{profile}} 中的部分内容无法打开，这里不会使用：{{items}}。这台电脑上原有的内容保持不变。",
     "unopenedNew_one": "{{profile}} 中有 {{count}} 项内容在云端无法打开，这里不会使用。这台电脑从未拥有过它。",
     "unopenedNew_other": "{{profile}} 中有 {{count}} 项内容在云端无法打开，这里不会使用。这台电脑从未拥有过它们。",
-    "order": "从 {{computer}} 提出的请求：{{what}}。",
-    "orderPhone": "从你的手机 {{computer}} 提出的请求：{{what}}。"
+    "order": "从 {{computer}} 提出的请求：{{what}}。"
   },
   "elsewhere": {
     "mark": "正在 {{computer}} 上构建",

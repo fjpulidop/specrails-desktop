@@ -20,9 +20,9 @@ export const thisPage: Around = {
   },
 }
 
-/** `look`: it never fails. One at a time. `awaited`: how soon, at most, while something is awaited that comes with a look. */
-export function createLooks({ look, isWaiting, awaited = () => null, around, now = Date.now }: { look: (hurry: boolean) => Promise<void>; isWaiting: () => boolean; awaited?: () => number | null; around: Around; now?: () => number }) {
-  let running: Promise<void> | null = null, next: Promise<void> | null = null, hurried = false, stopped = false
+/** `look`: it never fails. One at a time. `awaited`: how soon, at most, while something is awaited that comes with a look. `shown`: the page was hidden, and somebody sees it again. */
+export function createLooks({ look, isWaiting, awaited = () => null, shown, around, now = Date.now }: { look: (hurry: boolean) => Promise<void>; isWaiting: () => boolean; awaited?: () => number | null; shown?: () => void; around: Around; now?: () => number }) {
+  let running: Promise<void> | null = null, next: Promise<void> | null = null, hurried = false, stopped = false, wasHidden = around.isHidden()
   let usedAt = now(), endedAt = -Infinity, timer: ReturnType<typeof setTimeout> | undefined
 
   const pace = (): number => Math.min(Math.abs(now() - usedAt) > STILL_USED_MS ? IDLE_MS : isWaiting() ? WAITING_MS : IN_USE_MS, awaited() ?? Infinity)
@@ -44,7 +44,11 @@ export function createLooks({ look, isWaiting, awaited = () => null, around, now
   }
   function used(): void { usedAt = now(); plan() }
   const deaf = around.listen(what => {
-    if (what === 'used') used()
+    const isShown = wasHidden && !around.isHidden()
+    wasHidden = around.isHidden()
+    // Whoever tapped a notice may come with nothing but this. What was read before is old, also a moment ago, and one that was under way may have been stopped halfway.
+    if (isShown) { usedAt = now(); shown?.(); void run() }
+    else if (what === 'used') used()
     else if (!around.isHidden()) void run()
     // As soon as somebody sees the page.
     else endedAt = -Infinity

@@ -35,8 +35,9 @@ Another program of the same person on the same computer is no boundary: it can r
   off at first: letting a phone in is another yes. How many it takes is bounded by the hour; what stops something is never held
   back by that, and has a bound of its own by the minute.
 - **Notices to a phone.** They go from the computer straight to the company that delivers them for that browser, sealed for the phone: the company sees that
-  one came, from which address, when and which ones are about the same, not what they say, and the server of the cloud sees none. A computer sends only to a phone whose letters were compared
-  on it, only to the hosts of those companies, with a pass that the phone signs for each day. Tapping one opens a screen and does nothing else.
+  one comes from Specrails, from which address, to which phone, when and which ones are about the same, not what they say, and the server of the cloud sees none.
+  A computer sends only to a phone whose letters were compared on it, only to the hosts of those companies, with a pass that the phone signs for each day. When it has
+  slept, or the server does not answer, it asks again who is in the account before it tells anything. Tapping one opens a screen and does nothing else.
 - **Commands.** A check or a proof written on another computer does not run here until it is accepted here. Launching from
   this computer shows them and accepts them; a phone never can.
 - **Who asks.** The app's own calls to its API say who acts with a secret of the process that is never written or given to an
@@ -45,7 +46,8 @@ Another program of the same person on the same computer is no boundary: it can r
   | Callers | What |
   | --- | --- |
   | The window of this computer | Whom it accepts orders from |
-  | Also the person's own MCP client here, which asks them first | Signing in and out, letters, letting in and removing a computer or a phone, keys, the recovery code, deleting a profile, deleting the whole account (with the GitHub name typed), taking a project out of the cloud, orders and taking them back, which phones this computer sends notices to |
+  | Also the person's own MCP client here, which asks them first | Signing out, letters, letting in and removing a computer or a phone, keys, the recovery code, deleting a profile, deleting the whole account (with the GitHub name typed), taking a project out of the cloud, orders |
+  | The same client, without asking | Signing in (the person does it in the browser), taking an order back, which phones this computer sends notices to, and a test of them: one every ten seconds for each phone, whoever asks for it |
   | Also their paired phone | Putting a project in a profile, opening it or leaving it, settling a clash, going on with a mission here |
   | Also the agent of a mission | Reading, syncing, creating and naming profiles, naming a computer, taking a build over (its tool asks the person first) |
   | An order, or the app by itself | Nothing |
@@ -59,8 +61,14 @@ Another program of the same person on the same computer is no boundary: it can r
 - A computer that is in the account and has been taken over reads everything in the profiles, and can order what the
   computers that accept orders from it allow. The cure is removing it, which changes the keys.
 - What a removed computer or phone had downloaded stays with it.
-- A computer that was removed could still write a notice on a phone that took them from it, until the person opens Companion on that phone,
-  and for a day at most: then the pass it had is over. The app says so before it removes one.
+- A computer that was removed could still send notices to a phone that took them from it, until the person opens Companion on that phone. The app says so
+  before it removes one.
+  - By itself, for up to a day: then the pass it had is over. With the help of whoever runs the server, which has all the passes that the phone left, for up to
+    about six weeks, and for longer if the server also hides from the phone that it was removed: then each opening leaves more. Turning that computer off in the
+    notices of the phone ends it whatever the server does.
+  - What it sent in time may appear later, on a phone that was off: who sends one says how long the company keeps it (this app, twelve hours).
+  - It could put one of its own in the place of another that is on the screen, because every computer knows how they are marked. Not in the place of the one that
+    tells of its removal: nobody else knows its mark.
 - Deleting the account takes away what the cloud keeps, not what is on each computer. The daily copies of the server take up to about five weeks to
   forget it: until then it is there, sealed as it was.
 - Removing a phone from the account does not end its direct pairings, one in each computer it was paired with. The app says so, offers to
@@ -70,7 +78,9 @@ Another program of the same person on the same computer is no boundary: it can r
   its dialog. It is a guard rail ([agent policy](agent-policy-and-continuity.md)), not a wall: whoever has a phone that is still paired can
   have code written and run here. Removing the phone is what ends it, and the list then says whether there is one too many.
 - The server can hide something new, or keep it for later. It shows as a computer that has not been in step for a while.
-- It sees how much is written, when, by whom, and which computer orders which.
+- It sees how much is written, when, by whom, and which computer orders which. Also which phones take notices from which computers, and when they renew it. Each
+  computer keeps in the sealed record of itself the day of the last one to each phone and how it went: the server can guess by its changes when the first of a day was
+  sent, and the other phones of the account can read it.
 - With a phone let in, whoever serves its web app is trusted as well, and a script that once ran in that page is a stolen
   phone. That is why it has an address of its own, runs nothing from other places and can be removed from any computer.
 - Rules, instructions and the text of a Spec written on another computer are read by the agents here, as if they came by Git.

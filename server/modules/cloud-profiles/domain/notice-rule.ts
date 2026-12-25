@@ -55,7 +55,8 @@ const timeOf = (at: string): number => Date.parse(/Z$/.test(at) ? at : `${at.rep
 
 function ofSpec(number: number, document: SpecDocument, { here, isChained }: NoticeReading): Fact[] {
   const record = document.record as unknown as SpecRecord | undefined
-  if (!record) return []
+  // In the trash it keeps all that it had, and nobody waits for it.
+  if (!record || document.trashedAt) return []
   const { stop } = record, end = endOf(document), delivery = readProgress(document.progress)[here]?.asks?.delivery
   const stopped = record.state === 'stopped' && stop ? stop.rule === 'personOnly' ? 'waits_you' : FAILS.includes(stop.rule) ? 'stopped' : null : null
   return [
@@ -102,7 +103,7 @@ export const dueFrom = ({ kind }: Pick<Fact, 'kind'>, now: number): number => ['
 
 /** Still so: it can be told. `later`: its agent is working, and what it asks leaves the document while it does and comes back the same. `over`: nobody waits any more, or the person has already seen to it. */
 export function standsNow(name: string, content: Json, { fact, kind }: Pick<Fact, 'fact' | 'kind'>, reading: NoticeReading): 'yes' | 'later' | 'over' {
-  if (content === null) return 'over'
+  if (content === null || (content as { trashedAt?: string }).trashedAt) return 'over'
   const facts = factsIn(name, content, reading)
   if (facts.some(other => other.fact === fact)) return 'yes'
   // Delivered, it still is while its agent solves a conflict, and whatever chain it is put in, unless it has ended another time.
@@ -113,6 +114,8 @@ export function standsNow(name: string, content: Json, { fact, kind }: Pick<Fact
   return progress?.workingSince || progress?.delivering || (kind === 'waits_card' && (content as unknown as MissionDocument).workingSince) ? 'later' : 'over'
 }
 
+/** Needs you has it while it stands. What only happened, because it is ready, ended or was answered, is seen nowhere but in its own place. */
+export const isListed = ({ kind }: Pick<Fact, 'kind'>): boolean => kind === 'stopped' || kind.startsWith('waits_')
 /** Where it is seen in the app. It says what the notice is about too: a later one about the same takes its place. */
 export function addressOf(name: string): string {
   const { cloudProjectId = '', kind, key = '' } = parseDocumentName(name) ?? {}

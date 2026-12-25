@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Laptop, Loader2, Smartphone } from 'lucide-react'
 import { Button } from '../../../components/ui/button'
@@ -14,10 +14,9 @@ import { orderStateWords, orderWhyWords, orderWords } from '../lib/order-words'
 import type { ComputerView, OrderView } from '../lib/types'
 import { CompareLettersDialog } from './CompareLettersDialog'
 import { CancelOrder } from './OrderStatus'
-import { PhoneNotices } from './PhoneNotices'
 
 /** Another computer of the person, or a phone of theirs. */
-type Sender = Pick<ComputerView, 'id' | 'name' | 'compared' | 'compare' | 'phone' | 'notices'>
+type Sender = Pick<ComputerView, 'id' | 'name' | 'compared' | 'compare' | 'phone'>
 
 /** What accepting its orders brings and what it never does. A phone has accepted no commands anywhere. */
 export function AcceptedMeans({ phone }: { phone?: boolean }) {
@@ -29,7 +28,7 @@ export function AcceptedMeans({ phone }: { phone?: boolean }) {
 function AcceptsOrders({ sender, on, ready }: { sender: Sender; on: boolean; ready: boolean }) {
   const { t } = useTranslation('cloudProfiles')
   const { busy, run } = useCloudAction()
-  const Icon = sender.phone ? Smartphone : Laptop, nameId = useId()
+  const Icon = sender.phone ? Smartphone : Laptop
   const [asking, setAsking] = useState<'letters' | 'accept' | null>(null)
   const accept = async (): Promise<void> => { await run('accept', () => cloudApi.acceptOrders(sender.id, true)); setAsking(null) }
   const turn = (next: boolean): void => {
@@ -38,17 +37,14 @@ function AcceptsOrders({ sender, on, ready }: { sender: Sender; on: boolean; rea
   }
   const words = on ? t('orders.on') : [t('orders.off'), !sender.compared && t('orders.needsLetters')].filter(Boolean).join(' ')
   return (
-    <li className="py-2" data-testid={`accepts-${sender.id}`}>
-      <div className="flex items-center gap-2">
-        <Icon className="h-4 w-4 shrink-0 text-muted-foreground" {...(sender.phone ? { role: 'img', 'aria-label': t('phones.one') } : { 'aria-hidden': true })} />
-        <div className="min-w-0 flex-1">
-          <p id={nameId} className="break-words text-label text-foreground">{sender.name}</p>
-          <p className="text-caption text-muted-foreground">{words}</p>
-        </div>
-        {/* Turning it off is always possible. */}
-        <Switch checked={on} disabled={busy !== null || (!on && (!ready || (!sender.compared && !sender.compare)))} aria-label={t('orders.accept', { computer: sender.name })} onCheckedChange={turn} data-testid={`accept-${sender.id}`} />
+    <li className="flex items-center gap-2 py-2" data-testid={`accepts-${sender.id}`}>
+      <Icon className="h-4 w-4 shrink-0 text-muted-foreground" {...(sender.phone ? { role: 'img', 'aria-label': t('phones.one') } : { 'aria-hidden': true })} />
+      <div className="min-w-0 flex-1">
+        <p className="break-words text-label text-foreground">{sender.name}</p>
+        <p className="text-caption text-muted-foreground">{words}</p>
       </div>
-      {sender.notices && <PhoneNotices phone={sender} nameId={nameId} notices={sender.notices} />}
+      {/* Turning it off is always possible. */}
+      <Switch checked={on} disabled={busy !== null || (!on && (!ready || (!sender.compared && !sender.compare)))} aria-label={t('orders.accept', { computer: sender.name })} onCheckedChange={turn} data-testid={`accept-${sender.id}`} />
       {asking === 'letters' && <CompareLettersDialog computer={sender} onClose={() => setAsking(null)} onCompared={() => setAsking('accept')} />}
       <ConfirmDialog open={asking === 'accept'} onOpenChange={(open) => { if (!open) setAsking(null) }} busy={busy !== null} tone="default" title={t('orders.acceptTitle', { computer: sender.name })}
         description={t('orders.acceptBody', { computer: sender.name })} confirmLabel={t('orders.acceptConfirm')} onConfirm={accept} testId="accept-orders-dialog" confirmTestId="accept-orders-confirm">
@@ -60,13 +56,13 @@ function AcceptsOrders({ sender, on, ready }: { sender: Sender; on: boolean; rea
   )
 }
 
-/** Which of the person's other computers and phones this one works for, and which phones it tells things. */
+/** Which of the person's other computers and phones this one works for. */
 export function OrdersCard() {
   const { t } = useTranslation('cloudProfiles')
   const { computers, orders: { ready, from } } = useCloud()
-  // With a cloud that does not carry orders there is none to turn on; what is on can still be turned off.
+  // With a cloud that does not carry orders there is nothing to turn on; what is on can still be turned off.
   const others: Sender[] = computers.filter(({ here, state }) => !here && state === 'approved')
-  const listed = ready ? others : others.filter(({ id, notices }) => notices || from.includes(id))
+  const listed = ready ? others : others.filter(({ id }) => from.includes(id))
   return (
     <SettingsCard title={t('orders.title')} description={t('orders.body')} data-testid="cloud-orders">
       {!ready && <p className="text-body text-muted-foreground" data-testid="orders-not-yet">{t('orders.notYet')}</p>}

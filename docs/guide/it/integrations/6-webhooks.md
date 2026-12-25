@@ -5,7 +5,7 @@ Un webhook invia un messaggio a un altro strumento, come una chat di team o la t
 ## Aggiungerne uno
 
 1. Inserisci l’**URL del webhook**.
-2. Scegli gli eventi: **Spec avviata** (è in costruzione, dal vivo o da sola), **Spec consegnata**, **Spec interrotta**, **Spec chiusa** e **Spec scartata**.
+2. Scegli gli eventi: **Spec avviata** (è in costruzione, dal vivo o da sola), **Spec consegnata**, **Spec fermata**, **Spec chiusa** e **Spec scartata**.
 3. Facoltativamente aggiungi un segreto di firma. Ogni richiesta viene allora firmata nell’intestazione `X-Specrails-Signature`, così chi la riceve può controllare che venga dal tuo Specrails.
 4. Scegli **Aggiungi webhook**, poi **Invia ping di test** per provarlo.
 

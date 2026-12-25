@@ -283,6 +283,12 @@ describe('a phone of the person', () => {
     expect(phone).not.toHaveProperty('canBeAsked')
     expect(phone).not.toHaveProperty('cannotBeAsked')
   })
+  it('what it asked for is told with its name, which already says what it is', async () => {
+    const asked = { at: '2026-12-21T09:30:00.000Z', projectId: 'p1', code: 'order' as const, kind: 'spec.stop' as const, about: 'spec/7', title: 'Export' }
+    cloud.view = { ...withPhone(), recent: [{ ...asked, computer: 'Android phone', phone: true }, { ...asked, computer: 'Tower' }] }
+    const { data } = await ask(plain, { op: 'list' })
+    expect(data.recent.map(({ text }: Row) => text)).toEqual(['Android phone', 'Tower'].map((name) => `Asked from ${name}: Stop Spec #7 «Export».`))
+  })
 })
 
 describe('waiting for it', () => {

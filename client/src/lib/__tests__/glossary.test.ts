@@ -142,6 +142,11 @@ describe('glossary: the product as it is now (Specs, live or alone)', () => {
     for (const [lang, re] of Object.entries(masculine)) expect(offenders(lang, re, () => false), lang).toEqual([])
   })
 
+  it('a Spec that stopped has one word wherever it is told: Spanish "parada", Italian "fermata"', () => {
+    expect(offenders('es', /\bspecs? detenidas?\b/i, () => false)).toEqual([])
+    expect(offenders('it', /\bspec interrott[ae]\b/i, () => false)).toEqual([])
+  })
+
   it('German makes the Spec feminine', () => {
     expect(offenders('de', /\b(das|ein|einen|dem|des) Specs?\b(?!-)/, () => false)).toEqual([])
   })

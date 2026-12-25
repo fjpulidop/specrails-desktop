@@ -87,7 +87,8 @@ function asKnownHere(tool: string, answer: Args, profileOf: (project: string) =>
 
 export interface AnswersDeps {
   desk: Desk
-  language: string
+  /** For a question that does not say its own. */
+  language(): string
   /** What there is in the profiles and cannot be read, or not yet, in words. */
   missing?: () => string[]
   /** What a computer can be asked for. None: the server does not carry orders. */
@@ -124,7 +125,7 @@ export function createAnswers({ desk, language, missing = () => [], orders = () 
       features: { source: 'cloud', missions: true, missionControl: false, missionQueue: false, missionProcesses: false, repositories: true, codeExplorer: false, missionImages: false, mcp: READS, ...(orders().length ? { orders: orders() } : {}) },
     }),
     async call(tool: string, body: Args): Promise<Reply> {
-      const action = typeof body.action === 'string' ? body.action : '', args = { ...body, lang: isLang(body.lang) ? body.lang : language }
+      const action = typeof body.action === 'string' ? body.action : '', args = { ...body, lang: isLang(body.lang) ? body.lang : language() }
       return isRead(tool, action, args) ? read(tool, action, args) : notAvailable(`${tool}(${action})`)
     },
   }

@@ -44,6 +44,17 @@ describe('the door', () => {
     expect(await phone.tool('projects', { action: 'list' })).toMatchObject(refused)
   })
 
+  it('answers in the language that the app is in now, unless the question says another', async () => {
+    const { phone } = await readingPhone(atlas(), { language: 'es' }), label = async (more = {}): Promise<string> => ((await phone.tool('specs', { action: 'get', ref: 'spec:atlas/2', ...more })).json as { state: { label: string } }).state.label
+    const [spanish, french, english] = [await label({ lang: 'es' }), await label({ lang: 'fr' }), await label({ lang: 'en' })]
+    expect(new Set([spanish, french, english]).size).toBe(3)
+    expect(await label()).toBe(spanish)
+    phone.door.speak('fr')
+    expect([await label(), await label({ lang: 'es' })]).toEqual([french, spanish])
+    phone.door.speak('xx')
+    expect(await label()).toBe(english)
+  })
+
   it('goes on if the app fails with what it is told', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined), account = await createAccount()
     const door = await open(options({ onState: () => { throw new Error('the screen broke') } }), { factory: createIndexedDb().factory, around, fetch: account.fetch })

@@ -108,11 +108,17 @@ describe('which phones this computer tells things', () => {
   const row = () => screen.getByTestId('notices-of-phone')
   it('shows nothing of it with a cloud that never offered them, nor for a computer', () => {
     section(withPhone())
-    expect(screen.getByTestId('accepts-phone')).not.toHaveTextContent('Send notices')
+    expect(within(screen.getByTestId('computer-phone')).queryByRole('switch')).toBeNull()
     cleanup()
     section(withPhone(NOTICES))
-    expect(within(screen.getByTestId('accepts-office')).getAllByRole('switch')).toHaveLength(1)
-    expect(within(screen.getByTestId('accepts-phone')).getAllByRole('switch')).toHaveLength(2)
+    expect(within(screen.getByTestId('cloud-computers')).queryByRole('switch')).toBeNull()
+    expect(within(screen.getByTestId('computer-phone')).getAllByRole('switch')).toHaveLength(1)
+  })
+  it('is with the phone, among "Your phones", and not in the card that speaks of what this computer is asked for', () => {
+    section(withPhone(NOTICES))
+    expect(within(screen.getByTestId('cloud-phones')).getByText('Your phones')).toBeInTheDocument()
+    expect(within(screen.getByTestId('cloud-phones')).getByRole('switch', { name: 'Send notices to this phone My phone' })).toBeEnabled()
+    expect(within(screen.getByTestId('cloud-orders')).getAllByRole('switch').map((one) => one.getAttribute('aria-label'))).toEqual(['Accept orders from Office', 'Accept orders from My phone'])
   })
   it('turns them off and on with one press, says what the phone hears, and leaves its orders alone', async () => {
     const { server, orders } = section(withPhone(NOTICES)), send = screen.getByRole('switch', { name: 'Send notices to this phone My phone' })
@@ -155,11 +161,16 @@ describe('which phones this computer tells things', () => {
     await waitFor(() => expect(notifyError).toHaveBeenCalledWith(expect.stringContaining('On the phone they are turned on in Companion'), expect.anything()))
     expect(within(row()).getByRole('status')).toBeEmptyDOMElement()
   })
+  it('one that is asked for right after another is told so, and not that too much was asked of the cloud: nothing was', async () => {
+    section(withPhone(NOTICES), ({ path }) => (path.endsWith('/test') ? { status: 429, body: { error: 'slow_down', detail: '' } } : undefined))
+    click('notice-test-phone')
+    await waitFor(() => expect(notifyError.mock.calls).toEqual([['Too many attempts in a short time. Try again in a moment.', expect.anything()]]))
+    expect(within(row()).getByRole('status')).toBeEmptyDOMElement()
+  })
   it('is there with a cloud that carries notices and no orders', () => {
     section(withPhone(NOTICES, { orders: { ready: false, from: [], sent: [] } }))
     expect(screen.getByTestId('notices-phone')).toBeEnabled()
-    expect(screen.getByTestId('accept-phone')).toBeDisabled()
-    expect(screen.queryByTestId('accepts-office')).toBeNull()
+    expect(within(screen.getByTestId('cloud-orders')).queryByRole('switch')).toBeNull()
   })
 })
 
@@ -196,5 +207,9 @@ describe('what was asked between the computers', () => {
   it('what another computer had done here is told among what changed, with who asked', () => {
     section(askableView({ recent: [{ code: 'order', at: new Date().toISOString(), projectId: 'p1', computer: 'Office', kind: 'spec.stop', about: 'spec/7', title: 'Export' }] }))
     expect(screen.getByTestId('cloud-notice')).toHaveTextContent('Asked from Office: Stop Spec #7 «Export».')
+  })
+  it('names a phone as it is called, which already says what it is', () => {
+    section(askableView({ recent: [{ code: 'order', at: new Date().toISOString(), projectId: 'p1', phone: true, computer: 'Android phone', kind: 'spec.stop', about: 'spec/7', title: 'Export' }] }))
+    expect(screen.getByTestId('cloud-notice')).toHaveTextContent('Asked from Android phone: Stop Spec #7 «Export».')
   })
 })

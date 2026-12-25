@@ -131,6 +131,14 @@ describe('what waits for the person, and today', () => {
     expect(ok(await ask('inbox', { action: 'open', ref: data.items[0]!.ref })).data).toMatchObject({ title: 'Session list' })
   })
 
+  it('has nothing of a Spec that was deleted, in the trash or gone from it, although it keeps all that it asked', async () => {
+    const asking = (trashedAt?: string): Record<string, Json> => Object.fromEntries(['spec/3', 'spec/4'].map(local => { const name = documentName(ATLAS, local as never); return [name, { ...atlas()[name] as object, ...(trashedAt ? { trashedAt } : {}) } as Json] }))
+    const listed = async (trashedAt?: string) => ok(await all(asking(trashedAt)).ask('inbox', { action: 'list' })).data.items.map(({ kind }) => kind)
+    expect(await listed()).toEqual(['amendment', 'stopped'])
+    for (const trashedAt of [at(-60), '2025-01-01T00:00:00.000Z']) expect(await listed(trashedAt), trashedAt).toEqual([])
+    expect(ok(await all(asking(at(-60))).ask('overview', { action: 'app' })).data).toMatchObject({ counts: { needsYou: 0 } })
+  })
+
   it('has the deliveries that wait, as the computer that has each one says it, whatever that computer lets this phone ask', async () => {
     const spec = documentName(ATLAS, 'spec/3' as never), { progress: _none, ...session } = atlas()[spec] as Record<string, Json>, seen = 'x'.repeat(43)
     const asking = (delivery: Json, by = LAPTOP, more: object = {}): Record<string, Json> => ({ [spec]: { ...session, ...more, progress: { [by]: { workedMs: 1000, spentUsd: null, turns: 1, asks: { delivery } } } } as Json })

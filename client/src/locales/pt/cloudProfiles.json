@@ -139,7 +139,7 @@
     "staysThere": "O que já tinha transferido fica nele, e os seus projetos também.",
     "sameKeys": "As chaves dos seus perfis não mudam, porque esta nuvem ainda não o sabe fazer: quem tiver uma cópia das chaves dele e chegasse ao que a nuvem guarda poderia continuar a lê-lo.",
     "removeCodeOf": "Se o código de recuperação foi criado nele, deixa de funcionar e recebe outro logo a seguir.",
-    "removeFinish": "Abra o Companion para acabar de o retirar. Até lá, durante um dia no máximo, ainda poderia escrever no seu telefone."
+    "removeFinish": "Abra o Companion para acabar de o retirar. Até lá, ainda poderia escrever no seu telefone."
   },
   "phones": {
     "card": "Os seus telefones",
@@ -418,8 +418,7 @@
     "unopened": "Parte do que a nuvem tem em {{profile}} não se abre e não é usada aqui: {{items}}. O que estava neste computador fica como estava.",
     "unopenedNew_one": "Há {{count}} coisa de {{profile}} que não se abre na nuvem e não é usada aqui. Este computador nunca a teve.",
     "unopenedNew_other": "Há {{count}} coisas de {{profile}} que não se abrem na nuvem e não são usadas aqui. Este computador nunca as teve.",
-    "order": "Pedido a partir de {{computer}}: {{what}}.",
-    "orderPhone": "Pedido a partir do seu telefone {{computer}}: {{what}}."
+    "order": "Pedido a partir de {{computer}}: {{what}}."
   },
   "elsewhere": {
     "mark": "A ser construída em {{computer}}",

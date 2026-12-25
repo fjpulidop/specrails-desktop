@@ -1,6 +1,7 @@
 import { pendingAmendments, type SpecRecord } from '../../specs/domain/spec-record'
 import type { Buildable } from '../../specs/domain/spec-ownership'
 import { listSpecRecords } from '../../specs/runtime/spec-record-store'
+import { readStore } from '../../specs/runtime/ticket-store'
 import { chainViews } from '../../harness/runtime/chain-service'
 import type { BuildEnv } from '../../harness/runtime/build-service'
 import { deliveryWaiting } from '../../harness/runtime/delivery-waiting'
@@ -23,6 +24,8 @@ import { inboxItemId, oneLine, type InboxItem, type LimitWaiting } from '../doma
  * What another computer of the person builds asks nothing here: it is decided there, unless
  * that computer is not in the account any more. Then it is asked here, and answered by going on with it here:
  * what it asked, or only that nobody builds it any more. Never that it is ready to go out, as what was verified is there.
+ *
+ * A Spec that was deleted keeps its record, with all that it asked: it asks nothing while its card is not on the board.
  *
  * The delivery reading uses the content of the last verification: the gate
  * itself checks the content as it is when the person gives their word.
@@ -91,6 +94,8 @@ export function specInboxItems(handle: SpecInboxHandle, nowIso: string): InboxIt
   const items: InboxItem[] = [], stopped = new Set<number>()
   /** The Specs of a computer that left that are told by themselves. */
   const told = new Set<number>()
+  let cards: Record<string, unknown> | undefined
+  const isOnBoard = (id: number): boolean => String(id) in (cards ??= readStore(handle.env.ticketStorePath).tickets)
   for (const record of listSpecRecords(handle.env.projectHome)) {
     let asked = askedBy(handle, record, nowIso)
     if (!asked.length && record.state !== 'building') continue
@@ -99,9 +104,10 @@ export function specInboxItems(handle: SpecInboxHandle, nowIso: string): InboxIt
     if (holder) {
       asked = asked.filter(item => item.kind !== 'delivery')
       if (!asked.length && record.state === 'building') asked = [{ ...base(handle, record), ...abandonedBy(handle.project.id, String(record.id), holder.name), at: record.updatedAt ?? nowIso }]
-      if (asked.length) told.add(record.id)
     }
     if (record.state === 'stopped') stopped.add(record.id)
+    if (!asked.length || !isOnBoard(record.id)) continue
+    if (holder) told.add(record.id)
     items.push(...asked)
   }
   for (const chain of chainViews(handle.env)) {

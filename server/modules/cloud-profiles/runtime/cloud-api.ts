@@ -16,8 +16,8 @@ const Id = z.guid(), Key = z.base64().min(1), Name = z.string(), Count = z.int()
 const KeyId = z.string().regex(/^[0-9a-f]{32}$/).nullable().default(null), Kind = z.enum(['computer', 'phone']).default('computer')
 const Account = z.object({ id: Id, name: Name }), Device = z.object({ id: Id, state: z.enum(['pending', 'approved']) }), Claim = z.object({ id: z.string(), device: Id.nullable(), epoch: Count })
 const OrderState = z.enum(['waiting', 'taken', 'answered', 'cancelled'])
-/** In the row of a phone. One that is not well made is as if nothing was said of them: the list goes in all the same. */
-const Notices = z.object({ body: Key, pass: z.object({ from: Time, body: Key }).nullable() }).nullable().optional().catch(undefined)
+/** In the row of a phone, in base64: the server takes no box over 4 KB, nor a pass over 1 KB. One that is not well made is as if nothing was said of them: the list goes in all the same. */
+const Notices = z.object({ body: Key.max(5464), pass: z.object({ from: Time, body: Key.max(1368) }).nullable() }).nullable().optional().catch(undefined)
 const Answers = {
   token: z.object({ token: z.string().min(1), account: Account, device: Device }),
   me: z.object({ account: Account, device: Device, recovery: z.object({ publicKey: Key }).nullable(), approvers: z.array(z.object({ id: Id, name: Name, publicKey: Key })).optional(), features: z.array(z.string()).optional() }),

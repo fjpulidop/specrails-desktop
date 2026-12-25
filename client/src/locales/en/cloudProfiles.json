@@ -139,7 +139,7 @@
     "staysThere": "What it had already downloaded stays on it, and so do its projects.",
     "sameKeys": "The keys of your profiles do not change, because this cloud does not know how to yet: whoever has a copy of its keys and reached what the cloud keeps could go on reading it.",
     "removeCodeOf": "If the recovery code was created on it, that code stops working and you get another right after.",
-    "removeFinish": "Open Companion to finish removing it. Until then, for a day at most, it could still write on your phone."
+    "removeFinish": "Open Companion to finish removing it. Until then it could still write on your phone."
   },
   "phones": {
     "card": "Your phones",
@@ -418,8 +418,7 @@
     "unopened": "Some of what the cloud has in {{profile}} does not open and is not used here: {{items}}. What was on this computer stays as it was.",
     "unopenedNew_one": "{{count}} thing in {{profile}} does not open in the cloud and is not used here. This computer never had it.",
     "unopenedNew_other": "{{count}} things in {{profile}} do not open in the cloud and are not used here. This computer never had them.",
-    "order": "Asked from {{computer}}: {{what}}.",
-    "orderPhone": "Asked from your phone {{computer}}: {{what}}."
+    "order": "Asked from {{computer}}: {{what}}."
   },
   "elsewhere": {
     "mark": "Being built on {{computer}}",

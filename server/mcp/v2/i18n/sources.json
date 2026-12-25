@@ -77,7 +77,6 @@
     "error.nothing_asked": "cloudProfiles:errors.nothing_asked",
     "error.too_many_orders": "cloudProfiles:errors.too_many_orders",
     "notice.order": "cloudProfiles:notices.order",
-    "notice.order_phone": "cloudProfiles:notices.orderPhone",
     "order.kind.check": "cloudProfiles:orders.kind.check",
     "order.comes": "cloudProfiles:orders.comes",
     "order.kind.spec.start": "cloudProfiles:orders.kind.spec.start",

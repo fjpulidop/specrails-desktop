@@ -13,7 +13,7 @@
   "next.inbox": "Mira todo lo que te espera",
   "summary.building": "{{count}} en construcción",
   "summary.delivered": "{{count}} entregadas",
-  "summary.project_stopped": ", {{count}} detenidas",
+  "summary.project_stopped": ", {{count}} paradas",
   "summary.project_chains": "; {{count}} cadenas",
   "next.cloud": "Decidir lo que espera en los perfiles de la nube"
 }

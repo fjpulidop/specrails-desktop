@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Json, MissionMessage, SpecDocument } from './contract'
-import { addressOf, dueFrom, factsIn, isNew, lastsUntil, standsNow, type Fact, type NoticeReading } from './notice-rule'
+import { addressOf, dueFrom, factsIn, isListed, isNew, lastsUntil, standsNow, type Fact, type NoticeReading } from './notice-rule'
 
 const P = '11111111-1111-4111-8111-111111111111', M = '22222222-2222-4222-8222-222222222222'
 const SPEC = `project/${P}/spec/15`, CHAIN = `project/${P}/chain/K1`, MISSION = `mission/${P}/${M}`
@@ -124,6 +124,25 @@ describe('a fact', () => {
     const mission = (messages: object[], rest: object = {}): Json => ({ home: 'mac', messages, ...rest }) as unknown as Json
     // Its agent may go on by itself. The person who writes again has read it.
     expect([mission([q1, a1]), mission([q1, a1], { workingSince: T1 }), mission([q1, a1, says('q2')]), mission([q1, a1, says('q2', { byOrder: 'phone' })], { workingSince: T1 })].map(content => standsNow(MISSION, content, answered, how))).toEqual(['yes', 'yes', 'over', 'over'])
+  })
+  it('is in Needs you while it waits for the person, or stopped, and not when it only happened', () => {
+    const kinds = ['waits_you', 'waits_change', 'waits_card', 'waits_delivery', 'stopped', 'ended', 'ready', 'ready_chain', 'answers'] as const
+    expect(kinds.filter(kind => isListed({ kind }))).toEqual(['waits_you', 'waits_change', 'waits_card', 'waits_delivery', 'stopped'])
+  })
+  it('is none, and is over, once its Spec is in the trash: it keeps there all that it had', () => {
+    const how = reading(), asks = { progress: { mac: { workedMs: 0, spentUsd: null, turns: 0, asks: { delivery: { waits: 'word', seen: 's1' } } } } }
+    for (const [fact, kind, record, rest] of [
+      [`stopped:machine:${T1}`, 'stopped', { state: 'stopped', stop: { rule: 'machine', reason: 'x', at: T1 } }, {}],
+      ['amendment:A1', 'waits_change', { amendments: [{ id: 'A1', state: 'pending' }] }, {}],
+      ['delivery:word:s1', 'waits_delivery', {}, asks],
+      [`ready:${T1}`, 'ready', { mode: 'alone', state: 'delivered' }, rail(['started', T1], ['finished', T2])],
+      [`ended:ended-budget:${T1}`, 'ended', { mode: 'alone', state: 'delivered' }, rail(['started', T1], ['ended-budget', T2])],
+    ] as const) {
+      const stands = [{}, { trashedAt: T3 }].map(trash => { const content = spec(record, { ...rest, ...trash }); return [told(content).length, standsNow(SPEC, content, { fact, kind }, how)] })
+      expect(stands, kind).toEqual([[1, 'yes'], [0, 'over']])
+    }
+    // Whatever its agent was doing when it was deleted.
+    expect(standsNow(SPEC, spec({}, { trashedAt: T3, progress: { mac: { workedMs: 0, spentUsd: null, turns: 0, workingSince: T1 } } }), { fact: 'delivery:word:s1', kind: 'waits_delivery' }, how)).toBe('over')
   })
   it('opens where the person sees it', () => {
     expect([SPEC, CHAIN, MISSION, 'preferences'].map(addressOf)).toEqual([`spec/${P}/15`, `chain/${P}/K1`, `mission/${P}/${M}`, 'inbox'])

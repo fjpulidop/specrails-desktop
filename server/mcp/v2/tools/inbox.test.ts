@@ -38,10 +38,12 @@ let client: Client
 let blog: DbInstance
 let home: string
 
+/** The folder of a project, with its board in it, where the app reads it. */
+const repoOf = (slug: string): string => path.join(home, 'repos', slug)
 function envOf(slug: string): BuildEnv {
   const projectHome = projectHomeDir(slug)
-  fs.mkdirSync(path.join(home, 'repos', slug, '.specrails'), { recursive: true })
-  return { projectHome, ticketStorePath: path.join(home, 'repos', slug, '.specrails', 'local-tickets.json'), projectChecks: () => ({ checks: [], setup: [] }), commands: allAccepted,
+  fs.mkdirSync(path.join(repoOf(slug), '.specrails'), { recursive: true })
+  return { projectHome, ticketStorePath: path.join(repoOf(slug), '.specrails', 'local-tickets.json'), projectChecks: () => ({ checks: [], setup: [] }), commands: allAccepted,
     verification: { verify: vi.fn(), baseline: vi.fn(), identify: vi.fn(async () => 'content') } } as unknown as BuildEnv
 }
 function spec(env: BuildEnv, conversationId: string, mode: SpecMode | null = 'alone', title = `Spec of ${conversationId}`): number {
@@ -88,7 +90,7 @@ function seedMixed() {
 beforeEach(async () => {
   home = fs.mkdtempSync(path.join(os.tmpdir(), 'v2-inbox-'))
   vi.stubEnv('SPECRAILS_REGISTRY_HOME', home)
-  h = createHarness({ projects: [{ id: 'p1', slug: 'shop-api', name: 'Shop API', path: '/tmp/v2-shop-api' }, { id: 'p2', slug: 'blog', name: 'Blog', path: '/tmp/v2-blog' }] })
+  h = createHarness({ projects: [{ id: 'p1', slug: 'shop-api', name: 'Shop API', path: repoOf('shop-api') }, { id: 'p2', slug: 'blog', name: 'Blog', path: repoOf('blog') }] })
   desktop = await startDesktop(h)
   blog = desktop.dbs.get('p2')!
   shop = envOf('shop-api')
@@ -325,7 +327,7 @@ describe('inbox projection against the domain', () => {
 describe('specrails_inbox at 100 projects', () => {
   it('lists across 100 projects within the latency and size limit', async () => {
     await client.close(); await desktop.close()
-    h = createHarness({ projects: manyProjects(100) })
+    h = createHarness({ projects: manyProjects(100).map(project => ({ ...project, path: repoOf(project.slug) })) })
     desktop = await startDesktop(h)
     for (const [index] of [...desktop.dbs.keys()].entries()) {
       const env = envOf(`proj-${index + 1}`)

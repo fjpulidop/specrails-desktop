@@ -30,6 +30,7 @@ export function createBrowser({ userAgent = ANDROID, host = 'https://fcm.googlea
     refuses: null as string | null,
     /** Something happens in between: just after there is a new subscription, or when somebody looks at the one there is. */
     onMade: null as (() => Promise<void>) | null, onFound: null as (() => Promise<void>) | null,
+    /** The tag of each notice on the screen. An iPhone has two with the same one. */
     shown: [] as string[],
     /** Nobody holds the lock nor waits for it, and nothing is about to ask for it. */
     async settled(): Promise<void> { for (let quiet = 0; quiet < 25; quiet = held || waiting.length ? 0 : quiet + 1) await later() },
@@ -79,7 +80,7 @@ export function createBrowser({ userAgent = ANDROID, host = 'https://fcm.googlea
     },
   }
   const workers = {
-    async register(path: string, options: { scope: string; updateViaCache: string }) { calls.push(`register ${path} ${options.scope} ${options.updateViaCache}`); await later(); return registration ??= { pushManager, getNotifications: async () => world.shown.map(tag => ({ close: () => { world.shown = world.shown.filter(one => one !== tag) } })) } },
+    async register(path: string, options: { scope: string; updateViaCache: string }) { calls.push(`register ${path} ${options.scope} ${options.updateViaCache}`); await later(); return registration ??= { pushManager, getNotifications: async () => world.shown.map(tag => ({ close: () => { world.shown.splice(world.shown.indexOf(tag), 1) } })) } },
     getRegistration: async () => { await later(); return registration },
     get ready() { return registration ? Promise.resolve(registration) : new Promise(() => undefined) },
   }

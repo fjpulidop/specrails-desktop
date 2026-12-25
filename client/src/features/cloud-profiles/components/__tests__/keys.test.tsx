@@ -57,10 +57,10 @@ describe('removing a computer', () => {
     await waitFor(() => expect(asked(server)).toEqual(['DELETE /computers/office', 'POST /recovery', 'POST /recovery/kept']))
   })
 
-  it('says that the phone ends it, and until when it may still hear from the one that goes, only while a phone may be hearing', async () => {
+  it('says that the phone ends it, and that until then it may still hear from the one that goes, only while a phone may be hearing', async () => {
     const phone = (over: Partial<ComputerView> = {}) => computer('phone', 'My phone', { phone: true, compared: true, ...over }), notices = { on: false, sends: true }
     const removing = async (id: string, others: ComputerView[]) => { cleanup(); section({ computers: [HERE, OFFICE, ...others], keys: NO_KEYS }, {}, { phones: [] }); await more(id, 'remove'); return screen.findByTestId('remove-computer-dialog') }
-    const words = 'Open Companion to finish removing it. Until then, for a day at most, it could still write on your phone.'
+    const words = 'Open Companion to finish removing it. Until then it could still write on your phone.'
     expect(await removing('office', [phone({ notices })])).toHaveTextContent(words)
     // Without its letters, this computer does not know what that phone takes.
     expect(await removing('office', [phone({ compared: undefined })])).toHaveTextContent(words)

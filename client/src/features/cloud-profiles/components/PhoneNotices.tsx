@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Loader2 } from 'lucide-react'
 import { Button } from '../../../components/ui/button'
 import { Switch } from '../../../components/ui/switch'
+import { notifyError } from '../../../lib/notify-error'
 import { useCloudAction } from '../hooks/useCloudAction'
 import { cloudApi } from '../lib/cloud-api'
 import { lastNoticeWords } from '../lib/cloud-words'
@@ -21,7 +22,12 @@ export function PhoneNotices({ phone, nameId, notices: { on, sends, last } }: { 
   const words = [!sends && t('phones.notices.off'), !on && t('phones.notices.phoneOff'), on && sends && t('phones.notices.on')].filter(Boolean).join(' ')
   const test = async (): Promise<void> => {
     setTried('')
-    const went = await run('test', () => cloudApi.testNotice(phone.id))
+    // It is this computer that does not send one right after another. The words of the rest would say that the cloud was asked too much.
+    const went = await run('test', () => cloudApi.testNotice(phone.id), ({ code }) => {
+      if (code !== 'slow_down') return false
+      notifyError(t('account.failed.slow_down'), { id: 'cloud:test', duration: 10_000 })
+      return true
+    })
     if (went) setTried(lastNoticeWords(t, { at: new Date().toISOString(), how: went.how, test: true }))
   }
   return (

@@ -462,7 +462,7 @@
         "question": "{{subject}} espera tu respuesta",
         "approval": "{{subject}} necesita tu aprobación",
         "review": "{{subject}} está listo para revisar",
-        "stopped": "{{subject}} se ha detenido",
+        "stopped": "{{subject}} se ha parado",
         "stuck": "{{subject}} ha dejado de avanzar",
         "paused": "{{subject}} está en pausa por un límite",
         "pausedByYou": "{{subject}} está en pausa (pausada por ti)",

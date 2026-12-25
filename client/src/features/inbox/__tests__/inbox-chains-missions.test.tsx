@@ -47,7 +47,7 @@ describe('inbox model: chains and mission cards', () => {
     expect(primaryLabelKey(missionItem())).toBe('actions.openMission')
     expect(attentionCategoryOf(missionItem())).toBe('question')
     await loadLanguage('es')
-    expect(inboxItemText(chainItem(), i18n.getFixedT('es'))).toMatchObject({ title: 'Checkout', kindLabel: 'Cadena a la espera de una Spec detenida' })
+    expect(inboxItemText(chainItem(), i18n.getFixedT('es'))).toMatchObject({ title: 'Checkout', kindLabel: 'Cadena a la espera de una Spec parada' })
   })
 })
 

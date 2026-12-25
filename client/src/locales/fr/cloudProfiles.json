@@ -139,7 +139,7 @@
     "staysThere": "Ce qu’il avait déjà téléchargé y reste, ainsi que ses projets.",
     "sameKeys": "Les clés de vos profils ne changent pas, car ce cloud ne sait pas encore le faire : quiconque a une copie de ses clés et accéderait à ce que garde le cloud pourrait continuer à le lire.",
     "removeCodeOf": "Si le code de récupération a été créé sur lui, il ne fonctionne plus et vous en recevez un autre juste après.",
-    "removeFinish": "Ouvrez Companion pour finir de le retirer. D’ici là, pendant un jour au plus, il pourrait encore écrire sur votre téléphone."
+    "removeFinish": "Ouvrez Companion pour finir de le retirer. D’ici là, il pourrait encore écrire sur votre téléphone."
   },
   "phones": {
     "card": "Vos téléphones",
@@ -418,8 +418,7 @@
     "unopened": "Une partie de ce que le cloud a dans {{profile}} ne s’ouvre pas et n’est pas utilisée ici : {{items}}. Ce qui était sur cet ordinateur reste tel quel.",
     "unopenedNew_one": "{{count}} élément de {{profile}} ne s’ouvre pas dans le cloud et n’est pas utilisé ici. Cet ordinateur ne l’a jamais eu.",
     "unopenedNew_other": "{{count}} éléments de {{profile}} ne s’ouvrent pas dans le cloud et ne sont pas utilisés ici. Cet ordinateur ne les a jamais eus.",
-    "order": "Demandé depuis {{computer}} : {{what}}.",
-    "orderPhone": "Demandé depuis votre téléphone {{computer}} : {{what}}."
+    "order": "Demandé depuis {{computer}} : {{what}}."
   },
   "elsewhere": {
     "mark": "En construction sur {{computer}}",

@@ -151,12 +151,13 @@ const EXAMPLE: Record<NoticeLang, { project: string; title: string }> = {
 
 /** In code points, `…` among them: 240 bytes at most. */
 const LONGEST_NAME = 60
-/**
- * A name as it goes in a notice: one line, and nothing that is not seen (`\p{C}`: what controls, turns the text around or joins, and half
- * a character), so that it cannot pass for another one nor break the notice.
- */
+/** `\p{C}`: what controls, turns the text around or joins, and half a character. Then what Unicode says that is not seen, and the blank of Braille, which it takes for a drawing. */
+const UNSEEN = /[\p{C}\p{Default_Ignorable_Code_Point}\u2800]/gu
+/** More accents than any language puts over one letter cover the lines around, and the ones at the beginning are over nothing. */
+const TOWERS = /(\p{M}{4})\p{M}+/gu, OVER_NOTHING = /^[ \p{M}]+/u
+/** A name as it goes in a notice: one line, and nothing that is not seen, so that it cannot pass for another one nor break the notice. */
 function nameIn(text: string): string {
-  const shown = [...text.replace(/\s+/g, ' ').replace(/\p{C}/gu, '').replace(/ {2,}/g, ' ').trim()]
+  const shown = [...text.replace(/\s+/g, ' ').replace(UNSEEN, '').replace(TOWERS, '$1').replace(/ {2,}/g, ' ').replace(OVER_NOTHING, '').trimEnd()]
   return shown.length > LONGEST_NAME ? `${shown.slice(0, LONGEST_NAME - 1).join('').trimEnd()}…` : shown.join('')
 }
 

@@ -171,7 +171,11 @@ describe('/api/cloud', () => {
     await mobile.leave([idOf(mac)]); await later()
     expect((await row()).notices).toEqual({ on: true, sends: true })
     expect(await mac.call('post', `${at}/test`)).toMatchObject({ status: 200, body: { how: 'taken', cloud: { computers: expect.arrayContaining([expect.objectContaining({ id: mobile.id, notices: { on: true, sends: true, last: { at: expect.any(String), how: 'taken', test: true } } })]) } } })
-    expect((await request(mac.web).post(`/api/cloud${at}/test`).set(callerMark({ kind: 'mcp' }))).body.how).toBe('taken')
+    // The person's own MCP client may ask for one too, and not for one after another.
+    const tries = () => request(mac.web).post(`/api/cloud${at}/test`).set(callerMark({ kind: 'mcp' }))
+    expect(await tries()).toMatchObject({ status: 429, body: { error: 'slow_down' } })
+    mac.computer.clock += 10_000
+    expect((await tries()).body.how).toBe('taken')
     expect(mac.computer.pushed).toHaveLength(2)
 
     // Neither from a phone, nor for an order of another computer, an agent or the app by itself.

@@ -67,6 +67,19 @@ describe('a name in a notice', () => {
     // Half a character is none.
     expect(body('x\ud83dy', '\udfc1z')).toBe('xy · z')
   })
+  it('is none when nothing of it would be seen, whatever it is written with', () => {
+    // What fills a place in Hangul, a pattern of Braille with no dots, what joins or chooses how something looks, and accents over nothing.
+    for (const blank of ['\u3164', '\u115f\u1160', '\uffa0', '\u2800 \u2800', '\u034f', '\u180b', '\ufe0f', '\u{e0100}', '\u0301\u0301']) {
+      const code = blank.codePointAt(0)!.toString(16)
+      expect([body('Shop', blank), body(`Sh${blank.replace(/[ \u0301]/g, '')}op`)], code).toEqual(['Shop', 'Shop'])
+      expect(noticeWords('ready', { lang: 'en', names: true, project: blank, title: blank }), code).toEqual(noticeWords('ready', { lang: 'en', names: false }))
+    }
+  })
+  it('has the marks that a language puts over a letter, and no tower of them over the lines around', () => {
+    const written = ['Tiếng Việt'.normalize('NFD'), 'ที่นี่', 'हिन्दी में', 'မြန်မာ', 'שָׁלוֹם']
+    for (const name of written) expect(body(name)).toBe(name)
+    expect(body(`a${'\u0301'.repeat(59)}b`)).toBe(`a${'\u0301'.repeat(4)}b`)
+  })
   it('is cut at a whole character, never in the middle of one', () => {
     expect(body('a'.repeat(60))).toBe('a'.repeat(60))
     expect(body('a'.repeat(61))).toBe(`${'a'.repeat(59)}…`)

@@ -428,21 +428,27 @@ the cloud never sees it: it only carries what each phone leaves.
 
 - **Who.** A phone leaves a box for each computer (`openNotices`): where to send, with which keys, in which language and with names or without. It is opened, and used,
   only while this computer is in the account and the letters of that phone were compared here, with that key and never with the one that the server lists. Both are asked right
-  before each one leaves. The number of the box never goes back, so an old one that the server returns is not used. What it says is only in memory.
-- **For how long.** Each one goes with a pass that the phone signed, good for a day, that the server hands over one at a time. Whoever is removed is left without any.
+  before each one leaves. After sleeping, or with nobody answering, the list of who is in is old and nothing leaves: the next round asks for it again. The number of the box never goes
+  back, so an old one that the server returns is not used. What it says is only in memory.
+- **For how long.** Each one goes with a pass that the phone signed, good for a day, that the server hands over one at a time. Whoever is removed gets no more. Until Companion is
+  opened on the phone it could go on with the one it has, for up to a day; with the help of whoever runs the server, which has them all, for up to about six weeks or longer
+  ([what is not defended against](../../../docs/internals/cloud-profiles-security.md#what-it-does-not-defend-against)). So the phones are told when one is removed here, in a notice with a
+  `tag` at random: every computer has the key that makes the others (`topicKey`), and could put one of its own in their place.
 - **What.** After each round, in every profile, what this computer wrote is compared with the last time that it was looked at. Of what is new only what is in the list of
   `notice-rule.ts` is told, once, by the computer that has it. The first look at a document tells nothing. It is all noted before anything leaves: closed in the
   middle, one may be repeated, with the same `tag`, and none is lost. An agent has answered when its turn gets to its end: what it had said when it was stopped,
   or when it failed, is not its answer, and what Specrails writes in the place of the person (`isAppAuthored`) is not a message of theirs. A chain is told when some Spec of it was
-  built alone.
+  built alone. What is in the trash tells nothing.
 - **What a round costs.** Which documents changed is known by their revision and by when they last changed: only the content of those is read. With nothing new, none is.
 - **When.** What can be answered at the computer waits a minute, and is read again right before it leaves: answered, it is not told. While its agent works it waits. What
   happened is read again too: a stop that somebody resumed, a Spec that was closed or an answer that the person has already written after is not told late. More than
-  three at once are one. What happened is of no use after six hours, and what waits after a day.
+  three at once are one, which opens Needs you, or the first of them when none is there (`isListed`: what ended, is ready or was answered is seen only in its own place). What happened
+  is of no use after six hours, and what waits after a day.
 - **A project that the person wants to hear nothing of** on this computer tells no phone either.
 - **Each phone has a switch here** (`notices.send`), on until the person turns it off. How the last one went is shown here (`ComputerView.notices`), and written in the document
   that this computer keeps of itself, for the phone. The switch and a test (`PUT /computers/:id/notices`, `POST /computers/:id/notices/test`) are of the person at this computer:
-  its window or their MCP client, never an agent, an order or a phone, which has its own switch in Companion.
+  its window or their MCP client, never an agent, an order or a phone, which has its own switch in Companion. A phone rings with every test, so there is one every ten seconds at most (`slow_down`).
+- **What the server can tell** without being told: that document changes with the day of the last one, and with how it went, so it can guess when the first of a day was sent.
 - **It is only a notice.** It orders nothing and marks nothing as seen, nothing waits for it, and whatever goes wrong is logged and stays there.
 
 ## What never travels

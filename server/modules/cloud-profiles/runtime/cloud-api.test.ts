@@ -102,6 +102,9 @@ describe('what a request turns into', () => {
     for (const right of [null, { body, pass }, { body, pass: null }]) expect((await listed(right)).map(({ name, notices }) => [name, notices])).toEqual([['iPhone', right], ['Mac', undefined]])
     // As if the server said nothing of them, which is not that the phone left nothing.
     for (const wrong of [undefined, 'x', 7, [], {}, { body }, { body: '<b>', pass: null }, { body, pass: { from: 'now', body: pass.body } }, { body, pass: { from: 5 } }]) expect((await listed(wrong)).map(({ name, notices }) => [name, notices]), JSON.stringify(wrong)?.slice(0, 80)).toEqual([['iPhone', undefined], ['Mac', undefined]])
+    // Nor what the server itself would take from no phone: it would be kept here, one after another.
+    for (const long of [{ body: base64(4099), pass }, { body, pass: { ...pass, body: base64(1027) } }]) expect((await listed(long))[0]!.notices).toBeUndefined()
+    expect((await listed({ body: base64(4096), pass: { from: 5, body: base64(1024) } }))[0]!.notices).toBeTruthy()
   })
 
   it('says what was known with what is decided on it, and nothing when nothing was', async () => {

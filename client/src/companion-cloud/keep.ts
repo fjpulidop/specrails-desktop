@@ -49,13 +49,13 @@ export interface KeptNotices {
   /** `off`: the computers that are not to tell anything. One that is compared later may. */
   wanted: { on: boolean; names: boolean; off: string[] }
   /** The subscription of the browser, with what was said of it to the computers in `to`. `signKey` can be used, never read. */
-  made?: { endpoint: string; publicKey: string; signKey: CryptoKey; topicKey: string; n: number; names: boolean; to: string[]; lang: string; /** By the clock of the server. */ at: number; /** When the last pass ends. */ until: number }
+  made?: { endpoint: string; publicKey: string; signKey: CryptoKey; topicKey: string; n: number; /** The first box that said the same: whoever has one from it on is told nothing new by the last one. */ since: number; names: boolean; to: string[]; lang: string; /** By the clock of the server. */ at: number; /** When the last pass ends. */ until: number }
   /** What the server answered that it has. Absent: it has not said, or it has nothing. */
   told?: { changedAt: number; to: string[] }
   /** The last time that another subscription was made because a computer said that this one was no good. */
   repairedAt?: number
-  /** The last test that was asked for, and of which computer. */
-  test?: { id: string; to: string }
+  /** The last test that was asked for, of which computer, and when, by the clock of this phone. */
+  test?: { id: string; to: string; at: number }
 }
 /** A sign-in that left for the browser's page and has not come back. */
 export interface Attempt { state: string; verifier: string; server: string; redirectUri: string; expiresAt: number }

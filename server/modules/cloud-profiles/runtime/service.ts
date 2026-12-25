@@ -933,7 +933,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       }
       if (!isIn()) return
       orders.forgetStrangers()
-      if (removed?.state === 'approved' && !removed.phone) notices.removed(id)
+      if (removed?.state === 'approved' && !removed.phone) notices.removed()
       await noteProfiles()
     }),
     /** Other keys, for the computers and phones that are in and whose letters were compared here. `profileId`: only of that one, from the ones that this computer has. */

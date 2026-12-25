@@ -324,6 +324,12 @@ describe('what this computer tells a phone', () => {
     expect(cloud.calls).toEqual(Object.keys(ends).map(() => ['testNotice', PHONE]))
   })
 
+  it('is not tried right after another, and that is what is said, not that too much was asked of the cloud: nothing was', async () => {
+    cloud.view = withPocket()
+    cloud.refuse = new CloudError('slow_down')
+    expect((await profiles({ op: 'test_notice' })).envelope.error).toMatchObject({ code: 'rate_limited', backendCode: 'slow_down', retryable: true, message: 'There were too many attempts in a short time. It can be tried again in a moment.' })
+  })
+
   it('needs a phone, whether it is on or off, and a cloud that carries it; and says what to do about each', async () => {
     const refused = async (options: Record<string, unknown>) => (await profiles({ op: 'phone_notices', send: true, ...options })).envelope.error
     expect(await refused({})).toMatchObject({ code: 'not_found', message: expect.stringContaining('signing in to Companion with the same account') })
@@ -338,8 +344,8 @@ describe('what this computer tells a phone', () => {
     expect((await profiles({ op: 'test_notice' })).envelope.error).toMatchObject({ code: 'conflict', backendCode: 'notices_off', message: expect.stringContaining('On the phone they are turned on in Companion'), next: [{ args: { options: { op: 'list' } } }] })
   })
 
-  it('removing a computer says who ends it on the phone, and until when it may still hear; not without a phone, nor when it is the phone that goes', async () => {
-    const words = 'Open Companion to finish removing it. Until then, for a day at most, it could still write on your phone.'
+  it('removing a computer says who ends it on the phone, and that until then it may still hear; not without a phone, nor when it is the phone that goes', async () => {
+    const words = 'Open Companion to finish removing it. Until then it could still write on your phone.'
     const effect = async (computer: string) => { form.replies = ['no']; await call(form.client, 'specrails_projects', { action: 'profiles', options: { op: 'remove_computer', computer } }); return form.asked.at(-1)! }
     expect(await effect('Tower')).not.toContain('Open Companion')
     cloud.view = withPocket()
