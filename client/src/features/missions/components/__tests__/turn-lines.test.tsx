@@ -103,6 +103,11 @@ describe('how a turn ended, and what it does now', () => {
     expect(screen.getByText('spawn codex ENOENT')).toBeInTheDocument()
   })
 
+  it('puts the time after the words of a failure that are a sentence, which has its own full stop', () => {
+    render(<TurnEndLine end={{ kind: 'turn-end', turnId: 't1', status: 'failed', code: 'other', startedAt: AT, endedAt: '2026-12-25T10:00:05.000Z' }} />)
+    expect(screen.getByTestId('agent-turn-end').querySelector('p')!.textContent).toBe('The agent turn failed. 5s')
+  })
+
   it('counts the time of the turn from its first second, and nothing while nobody sees it', () => {
     render(<MissionStatusLine status="thinking" since={AT} />)
     const status = screen.getByTestId('agent-activity-chip')

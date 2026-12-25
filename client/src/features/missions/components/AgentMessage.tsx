@@ -44,6 +44,7 @@ import { LiveDot } from '../../../components/ui/live-dot'
 /** Mission markdown styling, shared with the "Ask about this" side thread. */
 export const MISSION_MARKDOWN_CLASS = cn(
   'max-w-[72ch] text-body leading-relaxed text-foreground [overflow-wrap:anywhere]',
+  '[&>:first-child]:mt-0 [&>:last-child]:mb-0',
   '[&_p]:my-3.5 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0',
   '[&_h1]:mt-5 [&_h1]:mb-2 [&_h1]:text-title [&_h1]:font-semibold',
   '[&_h2]:mt-5 [&_h2]:mb-2 [&_h2]:text-strong [&_h2]:font-semibold',

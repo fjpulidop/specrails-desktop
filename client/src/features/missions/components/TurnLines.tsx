@@ -120,13 +120,14 @@ export const TurnWorkLine = memo(function TurnWorkLine({ id, conversationId, wor
 export function TurnEndLine({ end }: { end: TurnEnd }) {
   const { t } = useTranslation('agent')
   const isFailure = end.status === 'failed'
+  const words = endWords(end, t)
   const time = elapsedWords(end.startedAt, end.endedAt)
   return (
     <div data-testid="agent-turn-end" data-status={end.status} className="grid grid-cols-[auto_1fr] gap-x-1.5 text-label text-muted-foreground">
       <span className="flex h-6 items-center"><RunStateGlyph state={isFailure ? 'failed' : 'stopped'} size="xs" /></span>
       <p className="py-1">
-        <span className={cn(isFailure && 'text-destructive')}>{endWords(end, t)}</span>
-        {time && <span className="tabular-nums"> · {time}</span>}
+        <span className={cn(isFailure && 'text-destructive')}>{words}</span>
+        {time && <span className="tabular-nums">{/[.。]$/.test(words) ? ' ' : ' · '}{time}</span>}
       </p>
       {end.detail && <p className="col-start-2 text-caption [overflow-wrap:anywhere]">{end.detail}</p>}
     </div>
