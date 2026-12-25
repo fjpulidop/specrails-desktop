@@ -1,8 +1,8 @@
 /**
  * The web demo (`npm run build:demo`): the app itself, with `demo-entry.tsx` in the place of the server.
  *
- * Each Desktop release carries this build as `specrails-desktop-web-demo.tar.gz`; specrails-web pins a
- * version of it and serves it at /desktop-demo/, inside the frames of its demos and films.
+ * Each Desktop release carries this build as `specrails-desktop-web-demo.tar.gz`; specrails-web takes the
+ * latest one and serves it at /desktop-demo/, inside the frames of its demos and films.
  */
 
 import { defineConfig } from 'vite'
