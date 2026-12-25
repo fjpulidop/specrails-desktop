@@ -35,7 +35,6 @@ load every UI component. Changes to this surface require updating the boundary m
 - [lib/spec-record-api.ts](lib/spec-record-api.ts)
 - [lib/spec-record.ts](lib/spec-record.ts)
 - [lib/spec-sort.ts](lib/spec-sort.ts)
-- [lib/spec-status-filter.ts](lib/spec-status-filter.ts)
 - [lib/spec-summaries-store.ts](lib/spec-summaries-store.ts)
 - [lib/specs-view-tier.ts](lib/specs-view-tier.ts)
 - [lib/ticket-status-moves.ts](lib/ticket-status-moves.ts)

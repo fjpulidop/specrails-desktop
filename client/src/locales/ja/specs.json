@@ -56,7 +56,7 @@
       "default": "デフォルト",
       "ticketId": "Spec #",
       "priority": "優先度",
-      "jiraKey": "Jira チケット #"
+      "jiraKey": "Jira 課題 #"
     }
   },
   "viewTier": {

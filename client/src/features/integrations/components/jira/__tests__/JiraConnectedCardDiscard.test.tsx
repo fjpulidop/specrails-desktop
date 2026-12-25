@@ -91,7 +91,7 @@ describe('JiraConnectedCard — discard status picker', () => {
 
     const select = await screen.findByTestId('jira-discard-status-select')
     // No discard status configured yet → default empty option selected.
-    expect(select).toHaveTextContent('None — delete normally')
+    expect(select).toHaveTextContent('None: back to the backlog')
     const names = await optionNames(select, STATUSES[STATUSES.length - 1].name)
     for (const st of STATUSES) expect(names).toContain(st.name)
   })
@@ -133,7 +133,7 @@ describe('JiraConnectedCard — discard status picker', () => {
     const select = await screen.findByTestId('jira-discard-status-select')
     expect(select).toHaveTextContent('Cancelled')
 
-    await choose(select, 'None — delete normally')
+    await choose(select, 'None: back to the backlog')
 
     await waitFor(() => expect(api.patchConnection).toHaveBeenCalledWith({ discardStatus: null }))
     await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1))
@@ -149,13 +149,14 @@ describe('JiraConnectedCard — discard status picker', () => {
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
   })
 
-  it('renders the On review mapping row and patches on_review when a status is selected', async () => {
+  it('names each state as the board does, and patches the one whose status is chosen', async () => {
     const onChanged = vi.fn()
     render(<JiraConnectedCard state={makeState(null)} onChanged={onChanged} />)
 
-    const onReview = await screen.findByTestId('jira-statusmap-on_review')
-    expect(onReview).toHaveTextContent('Automatic (by category)')
-    await choose(onReview, 'In Review')
+    const delivered = await screen.findByRole('combobox', { name: 'Delivered' })
+    expect(within(screen.getByTestId('jira-status-map')).getAllByRole('combobox').map(field => field.getAttribute('aria-label'))).toEqual(['Saved', 'Being built', 'Delivered', 'Closed', 'Discarded'])
+    expect(delivered).toHaveTextContent('Automatic (by category)')
+    await choose(delivered, 'In Review')
 
     await waitFor(() => expect(api.patchConnection).toHaveBeenCalledWith({ statusMap: { on_review: 'In Review' } }))
     await waitFor(() => expect(onChanged).toHaveBeenCalled())

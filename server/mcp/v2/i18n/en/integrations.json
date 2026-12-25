@@ -13,7 +13,7 @@
   "summary.jira_retry": "Jira operation {{id}} queued for retry.",
   "summary.jira_create_spec": "Created Jira issue {{key}} as {{ref}}.",
   "summary.jira_transition": "Jira transition queued for {{ref}}.",
-  "summary.jira_links": "Jira: {{count}} specs linked to issues.",
+  "summary.jira_links": "Jira: {{count}} Specs linked to issues.",
   "summary.jira_details": "Jira details of {{ref}} ({{key}}).",
   "summary.plugins_list": "{{installed}} of {{count}} plugins installed.",
   "summary.plugins_preview": "Install preview of {{id}}.",

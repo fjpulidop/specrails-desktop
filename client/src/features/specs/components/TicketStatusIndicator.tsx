@@ -4,7 +4,7 @@ import type { TicketStatus } from '../../../types'
 import { LiveDot } from '../../../components/ui/live-dot'
 import { RunStateGlyph } from '../../../components/ui/run-state/run-state-glyph'
 import { runStateLook } from '../../../components/ui/run-state/run-state'
-import { STATUS_LABEL_KEY } from '../lib/spec-status-filter'
+import { STATUS_LABEL_KEY } from '../../../lib/ticket-status-labels'
 
 // ─── Config ───────────────────────────────────────────────────────────────────
 

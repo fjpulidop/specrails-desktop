@@ -38,13 +38,8 @@
     "search": "Pesquisar"
   },
   "mapping": {
-    "intro": "Os estados são associados automaticamente por categoria (A fazer / Em curso / Concluído). Substitua um estado se o seu fluxo de trabalho usar nomes personalizados.",
+    "intro": "O estado do Jira para cada estado de uma Spec. No automático, são associados por categoria (A fazer / Em curso / Concluído); escolha um se o seu fluxo de trabalho usar nomes próprios.",
     "auto": "Automático (por categoria)",
-    "todo": "Backlog / A fazer",
-    "inProgress": "Em curso",
-    "onReview": "Em revisão",
-    "done": "Concluído",
-    "cancelled": "Cancelado",
     "loading": "A carregar estados…",
     "loadFailed": "Não foi possível carregar os estados do Jira. Verifique a ligação e tente novamente.",
     "retry": "Tentar novamente"
@@ -60,13 +55,13 @@
   "status": {
     "connected": "Ligado a {{key}}",
     "enabledLabel": "Sincronização ativada",
-    "enabledHelp": "Quando ativa, as specs sincronizam com o Jira e os resultados dos rails atualizam os tickets associados.",
-    "pausedHelp": "A sincronização está em pausa. As specs permanecem no quadro mas já não atualizam o Jira.",
+    "enabledHelp": "Quando ativa, as Specs sincronizam com o Jira e cada ticket associado acompanha a sua Spec.",
+    "pausedHelp": "A sincronização está em pausa. As Specs permanecem no quadro mas já não atualizam o Jira.",
     "syncNow": "Sincronizar agora",
     "syncing": "A sincronizar…",
     "syncedToast": "{{count}} ticket(s) sincronizados do Jira",
     "disconnect": "Desligar",
-    "disconnectConfirm": "Desligar este projeto do Jira? As specs existentes permanecem no quadro; a sincronização para.",
+    "disconnectConfirm": "Desligar este projeto do Jira? As Specs existentes permanecem no quadro; a sincronização para.",
     "disconnectedToast": "Desligado do Jira",
     "disconnectConfirmTitle": "Desligar do Jira?"
   },
@@ -76,16 +71,17 @@
     "dead": "{{count}} a precisar de atenção",
     "allSynced": "Todas as atualizações sincronizadas",
     "retry": "Tentar novamente",
-    "deadHelp": "Verifique o mapeamento de estados acima e as transições permitidas para cada issue no Jira e tente novamente. Os pedidos de estado substituídos por pedidos mais recentes já não precisam de atenção.",
+    "deadHelp": "Verifique o mapeamento de estados acima e as transições permitidas para cada ticket no Jira e tente novamente. Os pedidos de estado substituídos por pedidos mais recentes já não precisam de atenção.",
     "opTransition": "Atualização de estado",
     "opComment": "Comentário",
     "opCreate": "Criar ticket",
-    "issueFallback": "Issue do Jira {{id}}",
+    "issueFallback": "Ticket do Jira {{id}}",
     "target": "Destino: {{status}}",
     "retrying": "A tentar novamente…",
     "loadFailed": "Não foi possível carregar as atualizações pendentes do Jira.",
-    "opUpdate": "Editar issue",
-    "nonePending": "Não há atualizações pendentes do Jira"
+    "opUpdate": "Editar ticket",
+    "nonePending": "Não há atualizações pendentes do Jira",
+    "targetState": "Destino: o estado para «{{state}}»"
   },
   "badge": {
     "openInJira": "Abrir no Jira"
@@ -106,16 +102,16 @@
   },
   "discard": {
     "moveButton": "Mover para {{status}}",
-    "title": "Mover a spec para {{status}}?",
-    "body": "O ticket do Jira {{key}} desta spec será movido para «{{status}}» em vez de ser eliminado. Adicione um motivo opcional.",
+    "title": "Mover a Spec para {{status}}?",
+    "body": "O ticket do Jira {{key}} desta Spec será movido para «{{status}}» em vez de ser eliminado. Adicione um motivo opcional.",
     "commentLabel": "Motivo (opcional)",
-    "commentPlaceholder": "Porque está a mover esta spec?",
+    "commentPlaceholder": "Porque está a mover esta Spec?",
     "confirm": "Mover para {{status}}",
     "moving": "A mover…",
     "movedToast": "{{key}} movido para {{status}}",
     "configLabel": "Ao descartar, mover o ticket para",
-    "configHelp": "Quando descarta uma spec associada ao Jira, o ticket é movido para este estado em vez de ser eliminado.",
-    "configNone": "Nenhum — eliminar normalmente",
+    "configHelp": "Quando descarta uma Spec, o seu ticket do Jira passa para este estado. Nunca é eliminado.",
+    "configNone": "Nenhum: volta ao backlog",
     "reviewLabel": "Descartar move para"
   },
   "errors": {
@@ -123,6 +119,6 @@
   },
   "moveToStatus": {
     "queued": "A mover para «{{status}}» — a sincronizar com o Jira",
-    "failed": "Não foi possível mover a spec no Jira"
+    "failed": "Não foi possível mover a Spec no Jira"
   }
 }

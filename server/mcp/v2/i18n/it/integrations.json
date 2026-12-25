@@ -13,7 +13,7 @@
   "summary.jira_retry": "Operazione Jira {{id}} messa in coda per un nuovo tentativo.",
   "summary.jira_create_spec": "Creato il ticket Jira {{key}} come {{ref}}.",
   "summary.jira_transition": "Transizione Jira messa in coda per {{ref}}.",
-  "summary.jira_links": "Jira: {{count}} spec collegate a ticket.",
+  "summary.jira_links": "Jira: {{count}} Spec collegate a ticket.",
   "summary.jira_details": "Dettagli Jira di {{ref}} ({{key}}).",
   "summary.plugins_list": "{{installed}} plugin installati su {{count}}.",
   "summary.plugins_preview": "Anteprima dell'installazione di {{id}}.",

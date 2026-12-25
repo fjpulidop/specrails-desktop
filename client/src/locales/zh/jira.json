@@ -38,13 +38,8 @@
     "search": "搜索"
   },
   "mapping": {
-    "intro": "状态会按类别自动匹配（待办 / 进行中 / 完成）。如果你的工作流使用自定义名称，可覆盖任一状态。",
+    "intro": "Spec 的每个状态所对应的 Jira 状态。选择“自动”时按类别匹配（待办 / 进行中 / 完成）；如果你的工作流使用自己的名称，请自行选择。",
     "auto": "自动（按类别）",
-    "todo": "待办 / To Do",
-    "inProgress": "进行中",
-    "onReview": "评审中",
-    "done": "完成",
-    "cancelled": "已取消",
     "loading": "正在加载状态…",
     "loadFailed": "无法加载 Jira 状态。请检查连接并重试。",
     "retry": "重试"
@@ -60,7 +55,7 @@
   "status": {
     "connected": "已连接到 {{key}}",
     "enabledLabel": "已启用同步",
-    "enabledHelp": "启用后，Spec 会与 Jira 同步，Rail 的结果会更新关联的工单。",
+    "enabledHelp": "启用后，Spec 会与 Jira 同步，每个关联的工单都会跟随它的 Spec。",
     "pausedHelp": "同步已暂停。Spec 仍在看板上，但不再更新 Jira。",
     "syncNow": "立即同步",
     "syncing": "正在同步…",
@@ -76,16 +71,17 @@
     "dead": "{{count}} 个需要处理",
     "allSynced": "所有更新已同步",
     "retry": "重试",
-    "deadHelp": "请检查上方的状态映射以及每个 Jira 事项允许的状态转换，然后重试。已被较新请求替代的旧状态请求不再需要处理。",
+    "deadHelp": "请检查上方的状态映射以及每个 Jira 工单允许的状态转换，然后重试。已被较新请求替代的旧状态请求不再需要处理。",
     "opTransition": "状态更新",
     "opComment": "评论",
     "opCreate": "创建工单",
-    "issueFallback": "Jira 事项 {{id}}",
+    "issueFallback": "Jira 工单 {{id}}",
     "target": "目标：{{status}}",
     "retrying": "正在重试…",
     "loadFailed": "无法加载待处理的 Jira 更新。",
-    "opUpdate": "编辑事项",
-    "nonePending": "没有待处理的 Jira 更新"
+    "opUpdate": "编辑工单",
+    "nonePending": "没有待处理的 Jira 更新",
+    "targetState": "目标：“{{state}}”对应的状态"
   },
   "badge": {
     "openInJira": "在 Jira 中打开"
@@ -114,8 +110,8 @@
     "moving": "正在移动…",
     "movedToast": "已将 {{key}} 移动到 {{status}}",
     "configLabel": "丢弃时将工单移动到",
-    "configHelp": "当你丢弃一个关联 Jira 的 Spec 时，其工单将被移动到此状态，而不是被删除。",
-    "configNone": "无 — 正常删除",
+    "configHelp": "当你丢弃一个 Spec 时，它的 Jira 工单会移到此状态。工单绝不会被删除。",
+    "configNone": "无：退回待办列表",
     "reviewLabel": "丢弃时移动到"
   },
   "errors": {

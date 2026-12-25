@@ -824,7 +824,7 @@
       "new": "Aus dieser Version wird ein neuer Intent, und diese Spec bleibt, wie sie ist."
     },
     "stays": "Was nicht zurückgeht: {{fields}}.",
-    "jira": "Auch der Jira-Vorgang ändert sich: {{fields}}.",
+    "jira": "Auch das Jira-Ticket ändert sich: {{fields}}.",
     "bringBack": "Zurückholen",
     "makeNew": "Neuen Intent erstellen",
     "newInstead": "Lieber einen neuen Intent daraus erstellen",

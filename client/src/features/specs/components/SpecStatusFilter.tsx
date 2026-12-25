@@ -12,9 +12,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '../../../components/ui/dropdown-menu'
+import { STATUS_LABEL_KEY } from '../../../lib/ticket-status-labels'
 import {
   ACTIVE_STATUSES,
-  STATUS_LABEL_KEY,
   TICKET_STATUS_ORDER,
   type SpecStatusFilterValue,
 } from '../lib/spec-status-filter'

@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { cn } from '../../../lib/utils'
 import type { LocalTicket, TicketStatus } from '../../../types'
 import { TicketStatusDot } from './TicketStatusIndicator'
-import { STATUS_LABEL_KEY, TICKET_STATUS_ORDER } from '../lib/spec-status-filter'
+import { STATUS_LABEL_KEY } from '../../../lib/ticket-status-labels'
+import { TICKET_STATUS_ORDER } from '../lib/spec-status-filter'
 import { FILTER_OPTION_CLASS, FilterOptionCheck } from './SpecLabelFilterOptions'
 
 interface SpecJiraStatusFilterOptionsProps {

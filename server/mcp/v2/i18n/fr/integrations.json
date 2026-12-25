@@ -13,7 +13,7 @@
   "summary.jira_retry": "Opération Jira {{id}} mise en file pour nouvel essai.",
   "summary.jira_create_spec": "Ticket Jira {{key}} créé en tant que {{ref}}.",
   "summary.jira_transition": "Transition Jira mise en file pour {{ref}}.",
-  "summary.jira_links": "Jira : {{count}} specs liées à des tickets.",
+  "summary.jira_links": "Jira : {{count}} Specs liées à des tickets.",
   "summary.jira_details": "Détails Jira de {{ref}} ({{key}}).",
   "summary.plugins_list": "{{installed}} plugins installés sur {{count}}.",
   "summary.plugins_preview": "Aperçu de l'installation de {{id}}.",

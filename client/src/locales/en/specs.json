@@ -56,7 +56,7 @@
       "default": "Default",
       "ticketId": "Spec #",
       "priority": "Priority",
-      "jiraKey": "Jira ticket #"
+      "jiraKey": "Jira issue #"
     }
   },
   "viewTier": {

@@ -38,13 +38,8 @@
     "search": "Rechercher"
   },
   "mapping": {
-    "intro": "Les statuts sont associés automatiquement par catégorie (À faire / En cours / Terminé). Remplacez un état si votre workflow utilise des noms personnalisés.",
+    "intro": "Le statut Jira de chaque état d'une Spec. En automatique, ils sont associés par catégorie (À faire / En cours / Terminé) ; choisissez-en un si votre workflow a ses propres noms.",
     "auto": "Automatique (par catégorie)",
-    "todo": "Backlog / À faire",
-    "inProgress": "En cours",
-    "onReview": "En révision",
-    "done": "Terminé",
-    "cancelled": "Annulé",
     "loading": "Chargement des statuts…",
     "loadFailed": "Impossible de charger les statuts Jira. Vérifiez la connexion et réessayez.",
     "retry": "Réessayer"
@@ -60,13 +55,13 @@
   "status": {
     "connected": "Connecté à {{key}}",
     "enabledLabel": "Synchronisation activée",
-    "enabledHelp": "Lorsqu'elle est activée, les specs se synchronisent avec Jira et les résultats des rails mettent à jour les tickets liés.",
-    "pausedHelp": "La synchronisation est en pause. Les specs restent sur le tableau mais ne mettent plus Jira à jour.",
+    "enabledHelp": "Lorsqu'elle est activée, les Specs se synchronisent avec Jira et chaque ticket lié suit sa Spec.",
+    "pausedHelp": "La synchronisation est en pause. Les Specs restent sur le tableau mais ne mettent plus Jira à jour.",
     "syncNow": "Synchroniser maintenant",
     "syncing": "Synchronisation…",
     "syncedToast": "{{count}} ticket(s) synchronisé(s) depuis Jira",
     "disconnect": "Déconnecter",
-    "disconnectConfirm": "Déconnecter ce projet de Jira ? Les specs existantes restent sur le tableau ; la synchronisation s'arrête.",
+    "disconnectConfirm": "Déconnecter ce projet de Jira ? Les Specs existantes restent sur le tableau ; la synchronisation s'arrête.",
     "disconnectedToast": "Déconnecté de Jira",
     "disconnectConfirmTitle": "Se déconnecter de Jira ?"
   },
@@ -85,7 +80,8 @@
     "retrying": "Nouvelle tentative…",
     "loadFailed": "Impossible de charger les mises à jour Jira en attente.",
     "opUpdate": "Modification du ticket",
-    "nonePending": "Aucune mise à jour Jira en attente"
+    "nonePending": "Aucune mise à jour Jira en attente",
+    "targetState": "Destination : le statut pour « {{state}} »"
   },
   "badge": {
     "openInJira": "Ouvrir dans Jira"
@@ -106,16 +102,16 @@
   },
   "discard": {
     "moveButton": "Déplacer vers {{status}}",
-    "title": "Déplacer la spec vers {{status}} ?",
-    "body": "Le ticket Jira {{key}} de cette spec sera déplacé vers « {{status}} » au lieu d'être supprimé. Ajoutez un motif facultatif.",
+    "title": "Déplacer la Spec vers {{status}} ?",
+    "body": "Le ticket Jira {{key}} de cette Spec sera déplacé vers « {{status}} » au lieu d'être supprimé. Ajoutez un motif facultatif.",
     "commentLabel": "Motif (facultatif)",
-    "commentPlaceholder": "Pourquoi déplacez-vous cette spec ?",
+    "commentPlaceholder": "Pourquoi déplacez-vous cette Spec ?",
     "confirm": "Déplacer vers {{status}}",
     "moving": "Déplacement…",
     "movedToast": "{{key}} déplacé vers {{status}}",
     "configLabel": "À l'abandon, déplacer le ticket vers",
-    "configHelp": "Lorsque vous abandonnez une spec liée à Jira, son ticket est déplacé vers ce statut au lieu d'être supprimé.",
-    "configNone": "Aucun — supprimer normalement",
+    "configHelp": "Quand vous abandonnez une Spec, son ticket Jira passe à ce statut. Il n'est jamais supprimé.",
+    "configNone": "Aucun : retour au backlog",
     "reviewLabel": "L'abandon déplace vers"
   },
   "errors": {
@@ -123,6 +119,6 @@
   },
   "moveToStatus": {
     "queued": "Déplacement vers « {{status}} » — synchronisation avec Jira",
-    "failed": "Impossible de déplacer la spec dans Jira"
+    "failed": "Impossible de déplacer la Spec dans Jira"
   }
 }
