@@ -35,14 +35,16 @@ interface AgentRunRequest {
   timeoutMs?: number
   /** Everything the session does, as it happens: for whoever shows or meters it. */
   onOps?: (ops: ProjectionOp[]) => void
-  /** It was cut (`signal`): what it had already spent, when its driver says it. */
-  onCut?: (usage: Usage) => void
+  /** It ended without an answer, cut or failed: what it had already spent, when its driver says it. */
+  onUnanswered?: (usage: Usage) => void
 }
 interface AgentRunResult { status: string; text: string; error: string | null; usage: Usage }
 
 const AGENT_RUN_TIMEOUT_MS = 20 * 60_000
-/** How long an agent that is cut has to say what it spent. */
-const CUT_GRACE_MS = 3_000
+/** How long an agent that gives no answer has to say what it spent. */
+const SPENT_GRACE_MS = 3_000
+/** One that was refused before it began says its figures too, all of them empty. */
+const isSpent = ({ costUsd, inputTokens, outputTokens }: Usage): boolean => !!(costUsd || inputTokens || outputTokens)
 
 /**
  * The boundary of an agent that only looks. A driver whose tools can be filtered
@@ -62,7 +64,7 @@ export async function runAgentOnce(host: AgentSessionHost, request: AgentRunRequ
   let client: SessionHostClient
   try { client = await host.acquire(scope) } catch (error) { throw failed(`The agent session host is not available: ${error instanceof Error ? error.message : String(error)}`, 'engine', { cause: error }) }
   let cursor = 0
-  let ended: (usage: Usage) => void = () => {}
+  let usage = undefined as Usage | undefined, told: () => void = () => {}
   let settle: (op: Extract<ProjectionOp, { kind: 'turn.closed' }>) => void = () => {}
   let abandon: (error: Error) => void = () => {}
   const closed = new Promise<Extract<ProjectionOp, { kind: 'turn.closed' }>>((resolve, reject) => { settle = resolve; abandon = reject })
@@ -71,7 +73,7 @@ export async function runAgentOnce(host: AgentSessionHost, request: AgentRunRequ
   const listener: PumpListener = (_id, ops) => {
     request.onOps?.(ops)
     for (const op of ops) {
-      if (op.kind === 'turn.closed') { settle(op); ended(op.usage) }
+      if (op.kind === 'turn.closed') { usage = op.usage; settle(op); told() }
       else if (op.kind === 'session.closed') abandon(failed(`The agent's session closed before it answered (${op.reason}).`, 'provider'))
       else if (op.kind === 'process.ended' && op.state === 'exited') abandon(failed(`The agent's process ended before it answered${op.reason ? ` (${op.reason})` : ''}.`, 'provider'))
     }
@@ -93,10 +95,11 @@ export async function runAgentOnce(host: AgentSessionHost, request: AgentRunRequ
     return { status: turn.status, text: turn.text, error: turn.error, usage: turn.usage }
   } catch (error) {
     if (opened) {
-      const spent = request.signal?.aborted && request.onCut ? new Promise<Usage | undefined>(resolve => { ended = resolve; setTimeout(resolve, CUT_GRACE_MS, undefined).unref?.() }) : undefined
+      // One that is still at it says what it spent as it closes.
+      const isTold = usage || !request.onUnanswered ? undefined : new Promise<void>(resolve => { told = resolve; setTimeout(resolve, SPENT_GRACE_MS).unref?.() })
       await client.request('session.interrupt', { sessionId }).catch(() => undefined)
-      const usage = await spent
-      if (usage) request.onCut!(usage)
+      await isTold
+      if (usage && isSpent(usage)) request.onUnanswered?.(usage)
     }
     if (error instanceof HarnessFailure || request.signal?.aborted) throw error
     const said = error instanceof Error ? error.message : String(error)

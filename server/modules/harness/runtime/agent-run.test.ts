@@ -6,8 +6,8 @@ import { HarnessFailure } from './harness-failure'
 const usage = { costUsd: 0.05, tokens: { input: 10, output: 5 } } as never
 const closedOp = (over: Record<string, unknown> = {}): ProjectionOp => ({ kind: 'turn.closed', turnId: 't1', origin: 'user', status: 'completed', text: '{"summary":"ok","findings":[]}', error: null, failure: null, usage, context: null, ...over } as unknown as ProjectionOp)
 
-/** A session host that answers a sent prompt with `ops` once the session is tracked. */
-function fakeHost(ops: ProjectionOp[] | (() => ProjectionOp[]) = [closedOp()], over: { failOn?: string; acquire?: () => never } = {}) {
+/** A session host that answers a sent prompt with `ops` once the session is tracked. `on`: the request it says them at. */
+function fakeHost(ops: ProjectionOp[] | (() => ProjectionOp[]) = [closedOp()], over: { failOn?: string; acquire?: () => never; on?: string } = {}) {
   const calls: Array<{ method: string; params: Record<string, unknown> }> = []
   let listener: PumpListener | undefined, sink: ProjectionSink | undefined
   const host: AgentSessionHost = {
@@ -15,7 +15,7 @@ function fakeHost(ops: ProjectionOp[] | (() => ProjectionOp[]) = [closedOp()], o
       request: async (method: string, params: Record<string, unknown> = {}) => {
         calls.push({ method, params })
         if (method === over.failOn) throw new Error(`${method} refused`)
-        if (method === 'session.send') setTimeout(() => { const emitted = typeof ops === 'function' ? ops() : ops; if (emitted.length) { sink!.apply('s', 3, emitted); listener!('s', emitted, {} as never) } }, 5)
+        if (method === (over.on ?? 'session.send')) setTimeout(() => { const emitted = typeof ops === 'function' ? ops() : ops; if (emitted.length) { sink!.apply('s', 3, emitted); listener!('s', emitted, {} as never) } }, 5)
         return {} as never
       } } }),
     track: vi.fn(async (_scope, _id, givenSink, givenListener) => { sink = givenSink; listener = givenListener }),
@@ -55,6 +55,22 @@ describe('one agent, one task, one answer', () => {
     expect(refused.calls.map(call => call.method)).toEqual(['session.open'])
     const down = fakeHost([], { acquire: () => { throw new Error('host exited') } })
     await expect(runAgentOnce(down.host, request())).rejects.toThrow(/session host is not available/)
+  })
+
+  it('says what it spent though it gives no answer: a turn that fails, and one that is cut or takes too long, as it closes', async () => {
+    const spent = vi.fn(), cut = new AbortController()
+    await expect(runAgentOnce(fakeHost([closedOp({ status: 'failed', error: 'provider overloaded' })]).host, request({ onUnanswered: spent }))).rejects.toThrow('overloaded')
+    expect(spent.mock.calls).toEqual([[usage]])
+    const asItCloses = () => fakeHost([closedOp({ status: 'interrupted' })], { on: 'session.interrupt' }).host
+    await expect(runAgentOnce(asItCloses(), request({ onUnanswered: spent, timeoutMs: 20 }))).rejects.toThrow(/did not answer/)
+    const run = runAgentOnce(asItCloses(), request({ onUnanswered: spent, signal: cut.signal }))
+    setTimeout(() => cut.abort(), 10)
+    await expect(run).rejects.toThrow('cancelled')
+    expect(spent).toHaveBeenCalledTimes(3)
+    // One that answers says it with its answer, and one that is refused has spent nothing.
+    await runAgentOnce(fakeHost().host, request({ onUnanswered: spent }))
+    await expect(runAgentOnce(fakeHost([closedOp({ status: 'failed', error: 'Login expired', usage: { costUsd: null, inputTokens: 0, outputTokens: null } })]).host, request({ onUnanswered: spent }))).rejects.toThrow('Login expired')
+    expect(spent).toHaveBeenCalledTimes(3)
   })
 
   it('stops waiting at its limit, and when it is cancelled', async () => {

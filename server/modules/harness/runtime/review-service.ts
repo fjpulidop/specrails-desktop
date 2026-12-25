@@ -158,7 +158,7 @@ async function readReview(env: BuildEnv, id: number, deps: ReviewDeps, { kind, r
       // A name of its own each time: Core never opens one again, and a round whose review failed or was cut is reviewed again.
       const answer = await runAgentOnce(deps.host, { scope: deps.scope, sessionId: `review:${id}:${round}:${randomUUID()}`, driver: deps.reviewer.driver, model: deps.reviewer.model, ...(deps.reviewer.effort ? { effort: deps.reviewer.effort } : {}),
         cwd, systemPrompt: reviewSystemPrompt(kind), prompt: reviewUserPrompt(material), policy: readOnlyPolicy(driver), metadata: { surface: 'review', specId: id, round },
-        ...(deps.onOps ? { onOps: deps.onOps } : {}), ...(signal ? { signal, onCut: usage => spent(usage, false) } : {}) })
+        ...(deps.onOps ? { onOps: deps.onOps } : {}), ...(signal ? { signal } : {}), onUnanswered: usage => spent(usage, false) })
       const parsed = parseReview(answer.text, material)
       spent(answer.usage, parsed !== undefined)
       if (!parsed) { failure = new Error('The reviewer did not answer in the form it was asked for.'); continue }
