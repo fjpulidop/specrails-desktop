@@ -16,7 +16,7 @@ import type { BuildEnv } from './build-service'
 import { getHarnessConversationFacts } from './harness-hosts'
 import { planAutoCheckOf, type PlanAutoCheck } from './plan-auto-check-runs'
 import { readRailState } from './rail-supervisor'
-import { criteriaProven, onRail, railStanding, railStandingThere, railWait, specUsage, type RailStanding, type SpecWait } from './rail-view'
+import { criteriaProven, onRail, railNow, specUsage, type RailStanding, type SpecWait } from './rail-view'
 import { readSpecWorkspace } from './spec-workspace'
 import type { ChangeAuthor } from '../../specs/domain/spec-history'
 
@@ -121,14 +121,15 @@ export function chainView(env: BuildEnv, chain: SpecChain): ChainView {
     ...(branch ? { branch } : {}), ...(prUrl ? { prUrl } : {}), ...(builtBy ? { builtBy } : {}), ...(autoCheck ? { autoCheck } : {}), ...(intent ? { intent } : {}), kept: keptAgreement(env, { chain: chain.id }),
     members: entries.map(({ record, member }) => {
       const place = chainPlace(chain, members, record.id), told = env.ownership?.told?.(record.id), rail = onRail(record) ? readRailState(env, record.id) : undefined
-      const wait = told?.there === undefined && (rail?.deliver || rail?.waiting) ? railWait(rail, specUsage(record, getHarnessConversationFacts())) : undefined
+      // What is over says so without asking its mission.
+      const usage = onRail(record) && record.state !== 'stopped' && !rail?.finished ? specUsage(record, getHarnessConversationFacts(), told) : undefined
       return {
         id: record.id, title: record.title, state: record.state, ...(record.mode ? { mode: record.mode } : {}), ...(record.conversationId ? { conversationId: record.conversationId } : {}),
         criteria: criteriaProven(env, record, told),
         // Why it is stopped, while it is: a Spec that went on or was discarded keeps its last stop on file, and that is not where it stands.
         ...(record.state === 'stopped' && record.stop ? { stop: record.stop } : {}), finished: memberFinished(member), ...(place?.waitsFor ? { waitsFor: place.waitsFor } : {}),
-        // From the rail's own record: what live facts add (a turn running, a delivery in course) only refines it.
-        ...(onRail(record) ? { standing: told?.there !== undefined ? railStandingThere(record, rail, told) : railStanding(record, rail, undefined, false) } : {}), ...(wait ? { wait } : {}), ...memberAutoCheck(env, record),
+        // As Rails says it, but for a delivery in course, which is not known here.
+        ...(onRail(record) ? railNow(record, rail, usage, told, false) : {}), ...memberAutoCheck(env, record),
       }
     }),
   }

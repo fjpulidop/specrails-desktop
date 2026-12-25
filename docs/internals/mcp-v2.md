@@ -295,10 +295,10 @@ Offer { id, label, effect?, call: { tool, args }, tier, irreversible?, external?
   `input` (the person's message waits behind the running turn), `elsewhere` (another of the person's computers is
   building it, `code: chain` when it has the whole chain).
   - A rail at rest is `needs_you` for `signin`, `queued` when it only lacks a place and `blocked` for the rest
-    (`projectAtRest`, from its `standing` and `wait`); `resumeAt` is its next try. Every place says so: the state of a
-    Spec, `rails`, chains, `overview`, and the plain read of a Spec built alone, whose record only says that it is being
-    built (`core/spec-rail.ts`). Lists carry the hold; the offer `retry` is in the state of the Spec and of its chain,
-    since one press serves all that wait for the same.
+    (`projectAtRest`, from its `standing` and `wait`); `resumeAt` is its next try, until it comes. Every place says so:
+    the state of a Spec, `rails`, chains, `overview`, and the plain read of a Spec built alone, whose record only says
+    that it is being built (`core/spec-rail.ts`). Lists carry the hold; the offer `retry` is in the state of the Spec and
+    of its chain, since one press serves all that wait for the same.
   - What an engine or git said is data, in `untrusted`. It is the reason only where nothing says better what to do: an
     engine that keeps failing, a key that git cannot use.
 - **Offers come only from domain rules,** through the pure source projectors in `core/decision-sources.ts`

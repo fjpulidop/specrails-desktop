@@ -142,7 +142,7 @@ describe('specrails_specs(record)', () => {
   })
 
   describe('of a Spec whose rail is at rest', () => {
-    const wait = { since: '2026-12-22T01:00:00Z', next: '2026-12-22T01:15:00Z', said: 'API Error: 529 Overloaded' }
+    const wait = { since: '2026-12-22T01:00:00Z', next: new Date(Date.now() + 900_000).toISOString(), said: 'API Error: 529 Overloaded' }
     const signin = { since: '2026-12-22T01:00:00Z', said: 'API Error: 401' }
     const retry = (ref: string) => ({ id: 'retry', labelKey: 'core.offer.retry', call: { tool: 'specrails_specs', args: { action: 'record', ref, options: { op: 'retry' } } } })
     const marked = (envelope: { untrusted?: string[] }, field: string): boolean => (envelope.untrusted ?? []).some(pattern => matchesPointer(pattern, field))
