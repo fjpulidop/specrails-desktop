@@ -70,7 +70,8 @@ export function phoneProblemOf(dom) {
 
 function dump(chrome, url, profile) {
   return new Promise((resolve, reject) => {
-    execFile(chrome, ['--headless=new', '--no-sandbox', '--no-first-run', '--disable-extensions', '--window-size=1440,900', `--user-data-dir=${profile}`, '--virtual-time-budget=8000', '--dump-dom', url],
+    // On a Mac a Chrome that somebody else starts asks the person for the password of their keychain.
+    execFile(chrome, ['--headless=new', '--use-mock-keychain', '--password-store=basic', '--no-sandbox', '--no-first-run', '--disable-extensions', '--window-size=1440,900', `--user-data-dir=${profile}`, '--virtual-time-budget=8000', '--dump-dom', url],
       { timeout: 60_000, killSignal: 'SIGKILL', maxBuffer: 32 * 1024 * 1024 }, (error, stdout) => stdout ? resolve(stdout) : reject(error ?? new Error('Chrome printed nothing')))
   })
 }
