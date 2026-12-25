@@ -292,13 +292,13 @@ export function createLiveStore({ isMotionReduced = () => false }: { isMotionRed
   const closePiece = (id: string, live: AgentConvLive, row: AgentMessage, isHeard: boolean): AgentConvLive => {
     const flow = flowOf(id)
     const isNew = isHeard && !closed.has(row.id)
+    const lane = LANES.find((one) => live[one]?.piece?.id === row.id)
     if (row.role === 'assistant') {
       const wasWritten = texts.delete(row.id)
       if (flow && (flow.seen(row.id) !== undefined || (isNew && !wasWritten && !isMotionReduced()))) flow.closed(row.id, row.content, time())
       else tell(pieceListeners.get(row.id))
-    } else if (isNew) flow?.came(row.id, time())
+    } else if (isNew && !lane) flow?.came(row.id, time())
     remember(closed, row.id)
-    const lane = LANES.find((one) => live[one]?.piece?.id === row.id)
     return lane ? { ...live, [lane]: { ...live[lane]!, piece: null } } : live
   }
   /** What is open in a lane is left behind without its row. */
@@ -383,12 +383,14 @@ export function createLiveStore({ isMotionReduced = () => false }: { isMotionRed
     const own = adoptLane(id, person.live, 'background', background && { startedAt: background.startedAt, text: background.text, turn: background.turn }, asked)
     return { live: own.live, isNew: person.isNew || own.isNew }
   }
-  const adoptQueue = (id: string, live: AgentConvLive, queued: AgentQueuedItem[] | undefined, asked: number): AgentConvLive => {
+  const adoptQueue = (id: string, live: AgentConvLive, queued: AgentQueuedItem[] | undefined, rows: readonly AgentMessage[], asked: number): AgentConvLive => {
     if (!queued) return live
     const isNewer = isTouchedSince(id, 'queue', asked)
     if (!isNewer) return { ...live, queued }
     const own = new Map(live.queued.map((item) => [item.queueId, item]))
-    return { ...live, queued: [...queued.map((item) => own.get(item.queueId) ?? item), ...live.queued.filter(({ queueId }) => !queued.some((item) => item.queueId === queueId))] }
+    // What is in the conversation already waits no more: that it went may not have been heard.
+    const isKnown = ({ queueId }: AgentQueuedItem): boolean => queued.some((item) => item.queueId === queueId) || rows.some((row) => row.queue_id === queueId)
+    return { ...live, queued: [...queued.map((item) => own.get(item.queueId) ?? item), ...live.queued.filter((item) => !isKnown(item))] }
   }
 
   return {
@@ -493,8 +495,10 @@ export function createLiveStore({ isMotionReduced = () => false }: { isMotionRed
       freshNews(id).calledAt = time()
       // A call that ends after its group was closed: the row of the group is written again.
       if (closed.has(piece.id)) { settle(id); return }
+      // It takes its place once: what is on the screen already does not leave it for what another turn writes.
+      const isNew = work.calls > 0 && liveOf(id)[lane]?.piece?.id !== piece.id
       const live = run(id, lane, piece, work.calls ? { kind: 'work', id: piece.id, startedAt: piece.startedAt, work } : null)
-      if (work.calls) flowOf(id)?.came(piece.id, time())
+      if (isNew) flowOf(id)?.came(piece.id, time())
       settle(id, live)
     },
     hearCallComing(id) {
@@ -542,7 +546,7 @@ export function createLiveStore({ isMotionReduced = () => false }: { isMotionRed
         isNew ||= !closed.has(row.id) && !texts.has(row.id)
         live = closePiece(id, live, row, false)
       }
-      live = adoptQueue(id, live, queued, asked)
+      live = adoptQueue(id, live, queued, rows, asked)
       if (given) {
         const adopted = adoptLive(id, live, given, asked)
         live = adopted.live
@@ -562,7 +566,7 @@ export function createLiveStore({ isMotionReduced = () => false }: { isMotionRed
         if (known.isStreaming && !turn && !isTouchedSince(id, 'turn', asked)) ended.push(id)
         const { live, isNew } = adoptLive(id, known, turn?.live ?? { isStreaming: false, streamingText: '' }, asked)
         if (isNew) finish(id)
-        settle(id, adoptQueue(id, live, turn?.queued, asked))
+        settle(id, adoptQueue(id, live, turn?.queued, [], asked))
       }
       return ended
     },

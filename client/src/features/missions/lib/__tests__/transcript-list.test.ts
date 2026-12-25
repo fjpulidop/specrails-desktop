@@ -49,11 +49,19 @@ describe('what a conversation draws', () => {
     expect(order(rows, running({ turn: turnOf(piece), waiting: new Set(['a2']) }))).toEqual(['u1', 'a1', 'w1'])
   })
 
-  it('puts the pieces of a turn closer than two turns, and gives the time to the last thing said of each one', () => {
+  it('puts the pieces of a turn closer than two turns, what it does right under the words that go with it, and gives the time to the last thing said of each one', () => {
     const drawn = items([user('u1', 0), said('a1', 1), work('w1', 2), said('a2', 3), user('u2', 4), said('b1', 5, 't2'), work('w2', 6, 't2'), user('u3', 7), row('old', 8)])
-    expect(drawn.map(({ gap }) => gap)).toEqual(['none', 'turn', 'piece', 'piece', 'turn', 'turn', 'piece', 'turn', 'turn'])
+    expect(drawn.map(({ gap }) => gap)).toEqual(['none', 'turn', 'work', 'piece', 'turn', 'turn', 'work', 'turn', 'turn'])
     expect(drawn.filter(({ begins }) => begins).map(({ row: { id } }) => id)).toEqual(['u1', 'a1', 'u2', 'b1', 'u3', 'old'])
     expect(drawn.filter(({ ends }) => ends).map(({ row: { id } }) => id)).toEqual(['a2', 'b1', 'old'])
+  })
+
+  it('puts the line of what runs where its row will be, and one that follows no words of its turn as any other piece', () => {
+    const end = said('e1', 4, 't1', { role: 'system', content: JSON.stringify({ kind: 'turn-end', turnId: 't1', status: 'stopped', code: 'stopped' }) })
+    const gaps = (rows: AgentMessage[], live?: AgentConvLive) => items(rows, live).map(({ gap }) => gap)
+    expect(gaps([user('u1', 0), said('a1', 1)], running({ turn: turnOf({ kind: 'work', id: 'w1', startedAt: at(2), work: group('t1') }) }))).toEqual(['none', 'turn', 'work'])
+    expect(gaps([user('u1', 0), work('w1', 1), user('u2', 2), work('w2', 3), end])).toEqual(['none', 'turn', 'turn', 'turn', 'piece'])
+    expect(gaps([said('a1', 1), work('w2', 3, 't2'), work('w3', 5, 't2')])).toEqual(['none', 'turn', 'piece'])
   })
 
   it('has no last thing said while the turn goes on, also when it is tried again as another one', () => {

@@ -440,13 +440,17 @@ describe('specrails_missions: send and wait', () => {
   it('a turn that said several things is one reply; its messages are listed with what it did between them and how it ended', async () => {
     const id = mission()
     say(id, 'user', 'Check the cart')
-    const [, , last] = turn(id, 't1', ['I look at the cart first.', WORK, 'The total is wrong. ```options\n["Fix it", "Leave it"]\n```'])
+    const [first, , last] = turn(id, 't1', ['I look at the cart first.', WORK, 'The total is wrong. ```options\n["Fix it", "Leave it"]\n```'])
     const read = await missions({ action: 'get', ref: `mission:${id}`, fields: ['messages'] })
     expect(read.envelope.data).toMatchObject({ messages: 3, lastReply: { id: last, text: expect.stringMatching(/^I look at the cart first\.\n\nThe total is wrong\./) }, pendingCards: [{ kind: 'options' }] })
     expect(read.envelope.data.messageList.map(({ card, did, text }: Row) => card ? [card, did] : text.split('.')[0])).toEqual(['Check the cart', 'I look at the cart first', ['turn-work', 'read 4, edit 2 (+12 -3), 1 failed'], 'The total is wrong'])
     expect((await missions({ action: 'message', ref: `mission:${id}` })).envelope.data).toMatchObject({ id: last, text: expect.stringContaining('I look at the cart first.') })
     say(id, 'user', 'Fix it')
     turn(id, 't2', ['I start with the total.', { kind: 'turn-end', status: 'failed', code: 'other', detail: 'The model is overloaded' }])
+    // By its id it is the same reply, also when there is another one after it; the rest are read one by one.
+    const byId = async (message: string | undefined) => (await missions({ action: 'message', ref: `mission:${id}`, options: { message } })).envelope.data
+    expect(await byId(last)).toMatchObject({ id: last, text: expect.stringMatching(/^I look at the cart first\.\n\nThe total is wrong\./) })
+    expect(await byId(first)).toMatchObject({ id: first, text: 'I look at the cart first.' })
     const after = await missions({ action: 'get', ref: `mission:${id}`, options: { after: last } })
     expect(after.envelope.data.messageList.at(-1)).toMatchObject({ card: 'turn-end', status: 'failed', code: 'other', text: 'The model is overloaded' })
     expectUntrusted(after.envelope, '/data/messageList/2/text')

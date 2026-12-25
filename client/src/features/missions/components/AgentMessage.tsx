@@ -53,6 +53,8 @@ export const MISSION_MARKDOWN_CLASS = cn(
   '[&_em]:italic',
   '[&_a]:text-accent-info [&_a]:underline [&_a]:underline-offset-2',
   '[&_ul]:my-3 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:my-3 [&_ol]:list-decimal [&_ol]:pl-5 [&_li]:my-1',
+  // Two parts of a list that is written in chunks (`splitStreamedMarkdown`) are as close as two of its items.
+  '[&_ul+ul]:mt-0 [&_ul:has(+ul)]:mb-0 [&_ol+ol]:mt-0 [&_ol:has(+ol)]:mb-0',
   '[&_code]:rounded-control [&_code]:bg-muted [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[0.85em] [&_code]:text-foreground',
   '[&_pre]:my-2 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-surface [&_pre]:p-3',
   '[&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_pre_code]:text-foreground',
@@ -87,7 +89,7 @@ function CopyButton({ text, timestampIso, className }: { text: string; timestamp
       onClick={onCopy}
       aria-label={label}
       title={label}
-      className={cn('flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-surface hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary group-hover:opacity-100', className)}
+      className={cn('flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-surface hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary group-hover:opacity-100', className)}
       data-agent-interactive
     >
       {copied ? <Check className="h-3 w-3 text-accent-success" aria-hidden /> : <Copy className={cn('h-3 w-3', failed && 'text-destructive')} aria-hidden />}
@@ -677,9 +679,9 @@ export function AgentMessage({ role, content, createdAt, streaming, isLast, isLa
   if (isUser) {
     return (
       <article aria-label={t('message.you')} className="group flex flex-col items-end gap-0.5">
-        <div className="flex items-start justify-end gap-1">
+        <div className="flex max-w-[85%] items-start justify-end gap-1">
           <CopyButton text={content} timestampIso={createdAt} />
-          <div className="max-w-[85%] whitespace-pre-wrap [overflow-wrap:anywhere] rounded-2xl rounded-br-sm border border-border/50 bg-foreground/[0.06] px-3.5 py-2 text-sm text-foreground">
+          <div className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere] rounded-2xl rounded-br-sm border border-border/50 bg-foreground/[0.06] px-3.5 py-2 text-sm text-foreground">
             <AgentContextInlineTokens content={content} contextRefs={contextRefs} />
             <AgentAttachmentChips conversationId={conversationId} attachments={attachments} remoteFiles={remoteFiles} />
             {(deliveryStatus || deliveryReceipt) && <div className="mt-1 flex justify-end"><AgentDeliveryReceipt receipt={deliveryReceipt} status={deliveryStatus} /></div>}
@@ -721,10 +723,14 @@ export function AgentMessage({ role, content, createdAt, streaming, isLast, isLa
   const showChips = !!options && !!isLast && !streaming && !!onPickOption
   return (
     <article aria-label={t('message.agent')} aria-busy={streaming || undefined} className="group relative flex flex-col gap-1">
-      <div className={cn('max-w-full', MD)}>
-        <CommandMessageContext.Provider value={streaming ? null : messageId ?? ''}>
-          <MessageMarkdown body={body} isGrowing={!!streaming} remarkPlugins={remarkPlugins} components={markdownComponents} />
-        </CommandMessageContext.Provider>
+      {/* As wide as the text and, beside it, the copy of a message that has no footer. */}
+      <div className="relative max-w-[calc(72ch+2rem)] text-body">
+        <div className={cn('max-w-full', MD)}>
+          <CommandMessageContext.Provider value={streaming ? null : messageId ?? ''}>
+            <MessageMarkdown body={body} isGrowing={!!streaming} remarkPlugins={remarkPlugins} components={markdownComponents} />
+          </CommandMessageContext.Provider>
+        </div>
+        {!streaming && !hasFooter && body.trim() && <CopyButton text={body} timestampIso={createdAt} className="absolute right-0 top-0 h-5 w-5 border border-border/60 bg-card hover:bg-surface" />}
       </div>
       <AgentReplyAttachments conversationId={conversationId} attachments={attachments} remoteFiles={remoteFiles} />
       {!streaming && cardBlocks.map((block) => {
@@ -765,14 +771,12 @@ export function AgentMessage({ role, content, createdAt, streaming, isLast, isLa
           ))}
         </div>
       )}
-      {!streaming && (hasFooter
-        ? (body.trim() || createdAt) && (
-          <div className="flex h-6 items-center gap-2">
-            {createdAt && <MessageTime iso={createdAt} />}
-            {body.trim() && <CopyButton text={body} timestampIso={createdAt} />}
-          </div>
-        )
-        : body.trim() && <CopyButton text={body} timestampIso={createdAt} className="absolute right-0 top-0 border border-border/60 bg-card hover:bg-surface" />)}
+      {!streaming && hasFooter && (body.trim() || createdAt) && (
+        <div className="flex h-6 items-center gap-2">
+          {createdAt && <MessageTime iso={createdAt} />}
+          {body.trim() && <CopyButton text={body} timestampIso={createdAt} />}
+        </div>
+      )}
     </article>
   )
 }

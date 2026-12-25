@@ -6,7 +6,7 @@ export type CallState = 'running' | 'done' | 'failed' | 'asked'
 export interface TurnCall {
   id: string
   tool: string
-  /** `plan`: nobody counts it as work. It reads or moves the plan, says that a message was read or looks for the agent's own tools. */
+  /** `plan`: nobody counts it as work. It reads or moves the plan, says that a message was read, looks for the agent's own tools or waits for its sub-agents. */
   do: WorkKind | 'plan'
   files: string[]
   added: number
@@ -30,6 +30,8 @@ export interface TurnWork {
   asked: number
   /** What is over, by kind, in the order it was first done. `n`: files for `read` and `edit`, calls for the rest. */
   did: Array<{ do: WorkKind; n: number; added?: number; removed?: number }>
+  /** How many of its calls launched sub-agents, for a screen that has another place for them. */
+  agents?: { calls: number; running: number; failed: number }
 }
 
 const KINDS: Record<Exclude<WorkKind, 'app' | 'tool'> | 'plan', string[]> = {
@@ -39,7 +41,7 @@ const KINDS: Record<Exclude<WorkKind, 'app' | 'tool'> | 'plan', string[]> = {
   run: ['Bash', 'BashOutput', 'shell', 'local_shell', 'exec', 'exec_command', 'commandExecution', 'run_command'],
   web: ['WebFetch', 'WebSearch', 'webSearch', 'web_search', 'web_fetch'],
   agent: ['Task', 'Agent', 'spawnAgent', 'spawn_agent', 'agent.spawnAgent'],
-  plan: ['TodoWrite', 'TaskCreate', 'TaskGet', 'TaskList', 'TaskUpdate', 'update_plan', 'ToolSearch'],
+  plan: ['TodoWrite', 'TaskCreate', 'TaskGet', 'TaskList', 'TaskUpdate', 'update_plan', 'ToolSearch', 'agent.wait'],
 }
 const BY_TOOL = new Map(Object.entries(KINDS).flatMap(([kind, tools]) => tools.map((tool) => [tool, kind as WorkKind | 'plan'])))
 /** Specrails' own: `mcp__<server>__<tool>` (Claude) or `<server>.<tool>` (Codex). */
@@ -47,7 +49,7 @@ const OWN_TOOL = /^mcp__specrails|(^|[._])specrails_/
 /** What an agent does through them that it also does with tools of its own. */
 const OWN_ACTIONS: Record<string, Record<string, WorkKind | 'plan'>> = {
   integrations: { code_read: 'read', code_tree: 'search', code_find: 'search', code_search: 'search' },
-  mission: { plan: 'plan', acknowledge_inputs: 'plan' },
+  mission: { plan: 'plan', acknowledge_inputs: 'plan', subagent_start: 'agent', subagent_wait: 'plan', subagent_list: 'plan', subagent_stop: 'plan' },
 }
 
 export function workKindOf(tool: string, input?: unknown): WorkKind | 'plan' {
@@ -133,6 +135,12 @@ export function touchedBy(tool: string, input: unknown): Pick<TurnCall, 'files' 
   }
 }
 
+const countsOf = (calls: readonly TurnCall[]) => ({
+  calls: calls.length,
+  running: calls.filter(({ endedAt }) => endedAt === null).length,
+  failed: calls.filter(({ state }) => state === 'failed').length,
+})
+
 /** `endedAt`: when its line was closed; null while more calls may come. */
 export function workOf(turnId: string, { startedAt, calls }: { startedAt: string; calls: readonly TurnCall[] }, endedAt: string | null): TurnWork {
   const seen = calls.filter((call) => call.do !== 'plan')
@@ -145,6 +153,7 @@ export function workOf(turnId: string, { startedAt, calls }: { startedAt: string
     const removed = done.reduce((sum, call) => sum + call.removed, 0)
     return { do: kind, n, ...(added ? { added } : {}), ...(removed ? { removed } : {}) }
   })
+  const agents = seen.filter((call) => call.do === 'agent')
   // Its time is that of its calls, not of what came after them.
   const last = over.reduce((end, call) => call.endedAt! > end ? call.endedAt! : end, startedAt)
   return {
@@ -153,10 +162,9 @@ export function workOf(turnId: string, { startedAt, calls }: { startedAt: string
     turnId,
     startedAt,
     endedAt: endedAt === null ? null : seen.length > over.length ? endedAt : last,
-    calls: seen.length,
-    running: seen.length - over.length,
-    failed: over.filter(({ state }) => state === 'failed').length,
+    ...countsOf(seen),
     asked: over.filter(({ state }) => state === 'asked').length,
     did,
+    ...(agents.length ? { agents: countsOf(agents) } : {}),
   }
 }

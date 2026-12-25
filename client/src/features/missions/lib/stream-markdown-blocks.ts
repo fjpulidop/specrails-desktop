@@ -9,9 +9,11 @@
  *
  * A chunk ends only at a blank line that cannot change how the next block
  * reads: outside a fenced code block, and followed by a line whose first
- * characters already say that it is a paragraph or a heading at column 0:
- * never a list item, a quote, a table row, an indented continuation, a rule, a
- * link definition or HTML, nor what could still become one (a number). Boundaries depend
+ * characters already say that it is a paragraph, a heading or a list item at
+ * column 0: never a quote, a table row, an indented continuation, a rule, a
+ * link definition or HTML, nor what could still become one (a number). It ends
+ * also between two items of a list, which are then two lists that touch: they
+ * are seen as one, and the second goes on with its numbers. Boundaries depend
  * on what goes before alone, so a paragraph is in the same chunk from its first
  * word on, and is the same element while it grows and when it is over.
  */
@@ -21,6 +23,8 @@ const MIN_CHUNK_CHARS = 1200
 
 const FENCE = /^ {0,3}(`{3,}|~{3,})/
 const STARTS_BLOCK = /^(?:[^\s\d\-*+>|_[<:~`=]|\*\*[^\s*]|`[^`])/
+/** An item, by its mark or by its number and what follows it. What repeats its mark can be a rule. */
+const ITEM = /^(?:([-*+])[ \t]+(?:\*\*[^\s*]|(?!\1)\S)|(\d{1,9})([.)])[ \t]+\S)/
 
 interface StreamChunks {
   stable: string[]
@@ -34,7 +38,10 @@ export function splitStreamedMarkdown(text: string): StreamChunks {
   // character at least as long (a 4-backtick fence may carry a 3-backtick fence inside).
   let fence: { ch: string; len: number } | null = null
   let offset = 0
-  let blankBefore = false
+  let blankBefore = true
+  let isInHtml = false
+  // The list that goes on: its mark, the number of its next item, and how far in the text of its last one is.
+  let list: { mark: string; next: number; inset: number } | null = null
   for (const line of text.split('\n')) {
     const lineStart = offset
     offset += line.length + 1
@@ -47,8 +54,19 @@ export function splitStreamedMarkdown(text: string): StreamChunks {
       continue
     }
     if (fence !== null) { blankBefore = false; continue }
-    if (line.trim() === '') { blankBefore = true; continue }
-    if (blankBefore && lineStart - chunkStart >= MIN_CHUNK_CHARS && STARTS_BLOCK.test(line)) {
+    if (line.trim() === '') { blankBefore = true; isInHtml = false; continue }
+    isInHtml ||= line.startsWith('<')
+    const [, bullet, digits, sign] = isInHtml ? [] : ITEM.exec(line) ?? []
+    const mark = bullet ?? sign
+    const goesOn: boolean = list !== null && list.mark === mark
+    let isBoundary = blankBefore && STARTS_BLOCK.test(line)
+    // Right under a paragraph only a mark or a 1 begins a list: any other number is one of its words.
+    if (mark && (bullet || blankBefore || goesOn || digits === '1')) {
+      const number: number = goesOn ? list!.next : Number(digits ?? 0)
+      isBoundary = (blankBefore || goesOn) && (!digits || Number(digits) === number)
+      list = { mark, next: number + 1, inset: /^\S+\s+/.exec(line)![0].length }
+    } else if (list && blankBefore && !line.startsWith('\t') && line.search(/\S/) < list.inset) list = null
+    if (isBoundary && lineStart - chunkStart >= MIN_CHUNK_CHARS) {
       stable.push(text.slice(chunkStart, lineStart))
       chunkStart = lineStart
     }

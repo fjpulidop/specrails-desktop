@@ -70,12 +70,12 @@ export function createTextFlow(onSeen: (id: string) => void): TextFlow {
       const next = line[0]
       if (next?.text != null) next.reveal = arrived(shownWhole(next.end), next.text.length)
     }
-    const ids = line.filter((entry, index) => index > 0 || !entry.isDrawn).map(({ id }) => id)
+    const ids = line.filter((entry) => !entry.isDrawn).map(({ id }) => id)
     if (ids.length !== waiting.size || ids.some((id) => !waiting.has(id))) waiting = ids.length ? new Set(ids) : NOTHING
   }
   const join = (id: string, text: string | null, end: number, now: number): Entry => {
     if (!isMoving()) clock = now
-    const entry: Entry = { id, text, reveal: shownWhole(end), end, isDrawn: end > 0 || text === null, isClosed: false, since: now }
+    const entry: Entry = { id, text, reveal: shownWhole(end), end, isDrawn: end > 0, isClosed: false, since: now }
     line.push(entry)
     return entry
   }

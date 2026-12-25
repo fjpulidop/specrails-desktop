@@ -259,6 +259,10 @@ describe('live store', () => {
       store.patch(M, (previous) => ({ ...previous, queued: [...previous.queued, { queueId: 'q2', text: 'two' }] }))
       store.adopt(M, { queued: [{ queueId: 'q0', text: 'zero' }, { queueId: 'q1', text: 'one' }] }, asked)
       expect(live()?.queued.map(({ queueId }) => queueId)).toEqual(['q0', 'q1', 'q2'])
+      // One that is in the conversation already waits no more, though nobody heard that it went.
+      const gone: AgentMessage = { id: 'u0', conversation_id: M, role: 'user', content: 'zero', queue_id: 'q0', created_at: AT }
+      store.adopt(M, { rows: [gone], queued: [{ queueId: 'q1', text: 'one' }] }, asked)
+      expect(live()?.queued.map(({ queueId }) => queueId)).toEqual(['q1', 'q2'])
     })
 
     it('does not believe a read about a message that is on its way', () => {
@@ -327,6 +331,26 @@ describe('live store', () => {
       expect(live()?.status).toBe('working')
       vi.advanceTimersByTime(620)
       expect(live()?.waiting.size).toBe(0)
+    })
+
+    it('takes nothing off the screen when another turn begins to write', () => {
+      const own = { turnId: 'own', origin: 'subagent' as const }
+      store.begin(M, AT)
+      store.beginBackground(M, { id: 'own', origin: 'subagent', startedAt: AT })
+      store.hearCall(M, { ...calls('w', { turnId: 'own' }, { id: 'c1', tool: 'Read' }), ...own })
+      store.hearText(M, text('a', 0, LONG))
+      store.hearCall(M, { ...calls('w', { turnId: 'own', calls: 2 }, { id: 'c2', tool: 'Read' }), ...own })
+      store.hearRow(M, workRow('w', { turnId: 'own', calls: 2 }))
+      expect([...live()!.waiting]).toEqual(['a'])
+      // Nor the beginning of a text, when the other one is coming out as it goes on.
+      vi.advanceTimersByTime(1_100)
+      store.hearText(M, { ...text('b', 0, LONG), ...own })
+      vi.advanceTimersByTime(100)
+      store.hearText(M, text('a', LONG.length, ' And more.'))
+      expect(live()!.waiting.size).toBe(0)
+      expect(store.textOf('a')).toBe(LONG)
+      vi.advanceTimersByTime(1_100)
+      expect(store.textOf('a')).toBe(`${LONG} And more.`)
     })
 
     it('sees whole what was coming out when the person writes, or when nobody is looking', () => {

@@ -1037,12 +1037,13 @@ export const missionsTool = defineTool({
     },
     message: {
       ...read, maxTokens: 12_000,
-      doc: 'One message of the mission whole (options.message=<id> from get messages, where long ones are truncated; default the last reply), up to 40 000 characters. The id of a turn-work row gives its calls: tool, input, output.',
+      doc: 'One message of the mission whole (options.message=<id> from get messages, where long ones are truncated; default the last reply), up to 40 000 characters. The id of the last thing a turn said gives all of its reply; the id of a turn-work row gives its calls: tool, input, output.',
       handler: async (ctx, args) => {
         const { id, ref } = missionId(ctx, args)
         const read = await readMission(ctx, id)
         const wanted = str(optionsOf(args).message)
-        const message = wanted ? read.messages.find((item) => item.id === wanted) : lastReplyOf(read)
+        // The id of the last thing a turn said is the one of its reply, as `lastReply` gives it.
+        const message = wanted ? [...asTurns(read.messages), ...read.messages].find((item) => item.id === wanted) : lastReplyOf(read)
         if (!message) throw new V2ToolError('not_found', ctx.v2.t('missions.error.no_messages', { mission: ref }))
         if (message.role === 'system' && message.content.startsWith('{"kind":"turn-work"')) return workOf(ctx, { id, ref, message })
         const text = clip(message.content, FULL_MESSAGE_CHARS)

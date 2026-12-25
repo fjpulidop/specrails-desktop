@@ -51,8 +51,8 @@ const NO_ROWS: AgentMessageRow[] = []
 const ALL_ROWS: DrawnRows = { from: 0, isVirtual: false }
 /** Older rows skip layout and paint until scrolled near (content-visibility). */
 const RECENT_ROWS_FULL_RENDER = 12
-/** Pieces of a turn are closer together than two turns. */
-const GAP: Record<TranscriptItem['gap'], string | undefined> = { none: undefined, piece: 'pt-3', turn: 'pt-5' }
+/** Pieces of a turn are closer together than two turns, and the work closest to the words that it goes with. */
+const GAP: Record<TranscriptItem['gap'], string | undefined> = { none: undefined, work: 'pt-1', piece: 'pt-3', turn: 'pt-5' }
 
 // Foreign/unparseable system rows are skipped (never render raw JSON); warn
 // once per row id so a corrupt row doesn't spam on every re-render.
@@ -236,9 +236,13 @@ export function MissionTranscript({ inline, elsewhere, answersWhileBusy, onPickO
   // System rows are app-authored records, not chat bubbles: a card or a line each. Anything unrecognised (a new kind,
   // or a card of a mission from before Specs) is skipped instead of leaking raw JSON, with a one-shot warn so a NEW
   // kind is noticed.
-  const systemRow = ({ row, isLive, isOpen }: TranscriptItem): ReactNode => {
+  const systemRow = ({ key, row, isLive, isOpen }: TranscriptItem): ReactNode => {
     const line = turnRowOf(row)
-    if (line?.kind === 'turn-work') return <TurnWorkLine id={row.id} conversationId={row.conversation_id} work={line} isLive={isLive || isOpen} />
+    if (line?.kind === 'turn-work') {
+      const hasAgentsCard = placement.launchedFrom.has(key)
+      if (hasAgentsCard && line.calls === line.agents?.calls) return null
+      return <TurnWorkLine id={row.id} conversationId={row.conversation_id} work={line} isLive={isLive || isOpen} hasAgentsCard={hasAgentsCard} />
+    }
     if (line) return <TurnEndLine end={line} />
     // tapflow: a run of the app's own tests (XCTest, Gradle, Flutter, Jest).
     const mobileTests = parseMobileTestsRow(row.content)
@@ -321,13 +325,14 @@ export function MissionTranscript({ inline, elsewhere, answersWhileBusy, onPickO
     if (content === null && !isNewHere && !agents) return null
     // These ids are only of this window until the server has the row.
     const selectionId = isOpen || row.id.startsWith('local-') || row.id.startsWith('err-') ? undefined : row.id
+    // The card stands in the place of a line that has nothing else to tell.
     return (
-      <div key={key} data-mission-message={selectionId} className={GAP[gap]}>
+      <div key={key} data-mission-message={selectionId} className={GAP[content === null && gap === 'work' ? 'piece' : gap]}>
         {isNewHere && <NewSinceAwayDivider />}
         {row.source_message_id && row.role !== 'user' && !turnRowOf(row)
           ? <fieldset disabled className="min-w-0" aria-label={t('selection.inherited')}>{content}</fieldset>
           : content}
-        {agents && <div className="pt-3">{subagentCard(agents)}</div>}
+        {agents && <div className={content === null ? undefined : 'pt-3'}>{subagentCard(agents)}</div>}
       </div>
     )
   }
@@ -402,7 +407,7 @@ export function MissionTranscript({ inline, elsewhere, answersWhileBusy, onPickO
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 6 }}
             transition={{ duration: 0.15, ease: 'easeOut' }}
-            className={cn('absolute bottom-2 left-1/2 z-10 inline-flex h-8 -translate-x-1/2 items-center justify-center gap-1.5 rounded-full border border-border/60 bg-card text-label text-foreground shadow-md shadow-black/10 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary', newCount > 0 ? 'px-3' : 'w-8')}
+            className={cn('absolute bottom-2 right-4 z-10 inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-border/60 bg-card text-label text-foreground shadow-md shadow-black/10 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary', newCount > 0 ? 'px-3' : 'w-8')}
           >
             <ArrowDown className="h-3.5 w-3.5" aria-hidden />
             {newCount > 0 && t('conversation.newMessages', { count: newCount })}

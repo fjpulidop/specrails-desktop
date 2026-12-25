@@ -15,8 +15,8 @@ export interface TranscriptItem {
   isOpen: boolean
   /** Its turn runs. */
   isLive: boolean
-  /** What is above it: nothing, another piece of its turn, or something else. */
-  gap: 'none' | 'piece' | 'turn'
+  /** What is above it: nothing, the words that go with this work, another piece of its turn, or something else. */
+  gap: 'none' | 'work' | 'piece' | 'turn'
   /** The first thing of its turn. */
   begins: boolean
   /** The last thing said in a turn that is over. */
@@ -66,6 +66,12 @@ function openRow(conversationId: string, turn: LiveTurn, piece: LivePiece): Agen
 const LOCAL = 'local-u-'
 const keyOf = (row: AgentMessage): string => row.queue_id ?? (row.id.startsWith(LOCAL) ? row.id.slice(LOCAL.length) : row.id)
 
+function gapOf(row: AgentMessage, above: AgentMessage | undefined): TranscriptItem['gap'] {
+  if (!above) return 'none'
+  if (!row.core_turn_id || above.core_turn_id !== row.core_turn_id) return 'turn'
+  return above.role === 'assistant' && turnRowOf(row)?.kind === 'turn-work' ? 'work' : 'piece'
+}
+
 export function transcriptItems(conversationId: string, rows: readonly AgentMessage[], live: AgentConvLive): TranscriptItem[] {
   const drawn = rows.filter((row) => !isSilent(row) && !live.waiting.has(row.id))
   const pieces = new Set<AgentMessage>()
@@ -100,7 +106,7 @@ export function transcriptItems(conversationId: string, rows: readonly AgentMess
       row,
       isOpen: pieces.has(row),
       isLive: isLive(row),
-      gap: index === 0 ? 'none' : turn && drawn[index - 1].core_turn_id === turn ? 'piece' : 'turn',
+      gap: gapOf(row, drawn[index - 1]),
       begins,
       ends: row.role === 'assistant' && (!turn || last.get(turn) === row) && !goesOn(row),
     }
