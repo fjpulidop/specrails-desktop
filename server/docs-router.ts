@@ -126,7 +126,7 @@ const CATEGORY_LABELS: Record<string, Record<string, string>> = {
     cloud: 'Dans le cloud',
     insights: 'Fichiers et processus',
     integrations: 'Intégrations',
-    settings: 'Réglages',
+    settings: 'Paramètres',
   },
   de: {
     'getting-started': 'Erste Schritte',

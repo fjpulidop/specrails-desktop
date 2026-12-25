@@ -94,7 +94,7 @@
     "developmentTitle": "Sviluppo",
     "dev": {
       "pullRequests": "Pull request",
-      "branches": "Rami",
+      "branches": "Branch",
       "commits": "Commit"
     },
     "goToTicket": "Vai al ticket {{key}}",

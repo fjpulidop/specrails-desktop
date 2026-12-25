@@ -72,7 +72,7 @@
     "stillHere": "Tutto quello che questo computer aveva è ancora qui, come progetti locali."
   },
   "signOut": {
-    "title": "Uscire su questo computer?",
+    "title": "Vuoi uscire dall’account su questo computer?",
     "body": "I tuoi progetti restano su questo computer come progetti locali. Il cloud e gli altri tuoi computer tengono i loro.",
     "onlyKeyTitle": "Solo questo computer può aprire i tuoi profili",
     "onlyKeyBody": "Nessun altro computer può aprirli e non c’è un codice di recupero. Se esci ora, quello che è nel cloud è perso per sempre. Crea prima un codice di recupero e conservalo bene.",
@@ -376,8 +376,8 @@
     "inForce": "in uso",
     "fromHere": "Da questo computer",
     "fromOther": "Da un altro computer",
-    "keep": "Tieni questo",
-    "useOther": "Usa l’altro",
+    "keep": "Tieni questa",
+    "useOther": "Usa l’altra",
     "whole": "Tutto",
     "criterion": "Criterio {{id}}",
     "deleted": "Eliminato",
@@ -385,7 +385,7 @@
     "empty": "Vuoto",
     "yes": "Sì",
     "no": "No",
-    "onlyRead": "Questo si può solo leggere: il suo posto non c’è più, o cambia solo con le sue azioni. Copia quello che ti serve e chiudilo.",
+    "onlyRead": "Questa si può solo leggere: il suo posto non c’è più, o cambia solo con le sue azioni. Copia quello che ti serve e chiudila.",
     "copy": "Copia",
     "copied": "Copiato",
     "close": "Chiudi",
@@ -393,7 +393,7 @@
     "active": "Attivo"
   },
   "notices": {
-    "title": "Da sapere di recente",
+    "title": "Ultime novità da sapere",
     "renumbered": {
       "spec": "La Spec #{{from}} è ora la #{{to}}: un altro computer aveva già usato quel numero.",
       "chain": "La catena {{from}} è ora la {{to}}: un altro computer aveva già usato quel numero."

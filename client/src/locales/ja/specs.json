@@ -5,7 +5,7 @@
     "emptyNoSpecs": "Spec はまだありません",
     "emptyNoLabelMatch": "アクティブなラベルに一致する Spec はありません",
     "emptyNoActiveSpecs": "アクティブな Spec はありません",
-    "emptyHint": "「新規 Spec」をクリックして開始",
+    "emptyHint": "「新しい Spec」をクリックして開始",
     "dropToMarkDone": "ドロップしてクローズ",
     "emptyNoDoneLabelMatch": "アクティブなラベルに一致するクローズ済み Spec はありません",
     "emptyNoCompleted": "クローズした Spec はまだありません",
@@ -80,8 +80,8 @@
     "ariaLabel": "スプリントで絞り込み"
   },
   "toolbar": {
-    "newSpec": "新規 Spec",
-    "newSpecTooltip": "新規 Spec (⌘↵)"
+    "newSpec": "新しい Spec",
+    "newSpecTooltip": "新しい Spec (⌘↵)"
   },
   "search": {
     "placeholder": "Spec を検索",

@@ -31,7 +31,7 @@ Un solo computer alla volta costruisce una Spec o scrive in una missione. Per pr
 
 ## Decidere tra due modifiche {#conflicts}
 
-Specrails mette insieme ciò che ha cambiato ogni computer. Ti chiede di scegliere solo quando la stessa cosa è cambiata su due di essi: il menu dice **Richiede la tua attenzione**, e **Impostazioni ▸ Profili** mostra entrambe le versioni. Scegli **Tieni questo** o **Usa l’altro**. Se una delle due si può solo leggere, copia ciò che ti serve e scegli **Chiudi**.
+Specrails mette insieme ciò che ha cambiato ogni computer. Ti chiede di scegliere solo quando la stessa cosa è cambiata su due di essi: il menu dice **Richiede la tua attenzione**, e **Impostazioni ▸ Profili** mostra entrambe le versioni. Scegli **Tieni questa** o **Usa l’altra**. Se una delle due si può solo leggere, copia ciò che ti serve e scegli **Chiudi**.
 
 Se due computer hanno dato lo stesso numero a due Spec, una delle due ne riceve un altro e Specrails te lo dice.
 

@@ -439,7 +439,7 @@
     "confirmChain": "{{computer}} hört auf, die ganze Kette zu bauen, sobald er davon erfährt. Hier beginnt jede Spec mit dem, was geliefert wurde, oder, wenn es nichts gab, mit dem Branch des Projekts. Nicht gelieferte Arbeit bleibt dort, und du entscheidest darüber.",
     "confirmWhole": "{{spec}} gehört zu einer Kette ({{chain}}), und die kommt ganz mit.",
     "confirmSpecLeft": "Hier beginnt sie mit dem, was {{computer}} geliefert hat, oder, wenn es nichts gab, mit dem Branch des Projekts. Alles andere kommt nicht mit.",
-    "confirmChainLeft": "Hier geht es mit der ganzen Kette ab dem weiter, was {{computer}} geliefert hat, oder, wenn es nichts gab, ab dem Branch des Projekts. Alles andere kommt nicht mit.",
+    "confirmChainLeft": "Hier geht die ganze Kette von dem aus weiter, was {{computer}} geliefert hat, oder, falls nichts geliefert wurde, vom Branch des Projekts. Alles andere kommt nicht mit.",
     "confirm": "Hier weitermachen",
     "taken": "Von {{computer}} übernommen. Was noch nicht geliefert war, bleibt dort.",
     "takenWork": "Von {{computer}} übernommen. Der bisherige Stand liegt in {{place}}.",
@@ -643,7 +643,7 @@
     "autoCheck": "Auto Check",
     "heldReason": "Warum sie wartet",
     "retiredBy": "Aktiv oder zurückgezogen",
-    "shown": "Wie es geprüft wird",
+    "shown": "So wird es geprüft",
     "seeing": "Wie es zu sehen sein wird",
     "completes": "Was später ergänzt wird",
     "careful": "Worauf zu achten ist"

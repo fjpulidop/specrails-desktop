@@ -44,7 +44,7 @@
   "restore": "恢复",
   "minimize": "最小化",
   "close": "关闭",
-  "newConversation": "新任务",
+  "newConversation": "新建任务",
   "emptyTitle": "这次的任务是什么？",
   "emptyHint": "可以询问关于此项目的任何问题——代理可以读取内容、规划 Spec 并启动 Rail。",
   "thinking": "思考中…",
@@ -170,7 +170,7 @@
   "mission": {
     "label": "切换任务",
     "untitled": "新任务",
-    "new": "新任务",
+    "new": "新建任务",
     "searchPlaceholder": "搜索任务…",
     "noMatches": "没有匹配的任务",
     "working": "代理正在工作",
@@ -192,7 +192,7 @@
     "enable": "启用 Specrails MCP",
     "enabling": "正在启用…"
   },
-  "newAgent": "新任务",
+  "newAgent": "新建任务",
   "search": "搜索",
   "home": "未分配的任务",
   "favoriteMissions": "收藏任务",
