@@ -10,7 +10,7 @@
 import {
   SPEC_LIMITS, acceptCriteria, activeCriteria, changeIntentItem, clean, cleanList, fields, mechanicalProblems, nextId, openMarks, proposeIntent,
   readCareful, readPrepared, readShown, readerScope, refuse, rewordCriterion, saveSpec, seenByReader, touch,
-  type AgreedNext, type AgreedVia, type BuildableRepository, type IntentInput, type IntentReading, type PreparedCriterion, type ReaderMark, type Said, type SpecActor, type SpecDecision, type SpecFound, type SpecQuestion, type SpecRecord, type WrittenCriterion,
+  type AgreedNext, type AgreedVia, type BuildableRepository, type IntentInput, type IntentReading, type PreparedCriterion, type ReaderMark, type Said, type SpecActor, type SpecDecision, type SpecFound, type SpecMode, type SpecQuestion, type SpecRecord, type WrittenCriterion,
 } from './spec-record'
 
 export const CARD_LIMITS = {
@@ -519,12 +519,33 @@ export function agree(record: SpecRecord, given: { then: AgreedNext; via: Agreed
 }
 
 /**
+ * What a yes takes with it that they may not have looked at one by one: the recommended answers nobody touched, what to
+ * be careful with, and what the reader would still change.
+ */
+export function goesWithYes(record: SpecRecord): { took: Array<{ question: string; answer: string }>; careful: string[]; setAside: string[] } {
+  const settled = asAgreed(record).openQuestions
+  return {
+    took: record.openQuestions.flatMap((item, position) => item.answer || item.delegated || !settled[position].answer ? [] : [{ question: item.question, answer: settled[position].answer! }]),
+    careful: carefulOf(record), setAside: openMarks(record).filter(mark => mark.about !== 'question').map(mark => mark.text),
+  }
+}
+/** It is saved, and its building could not start. */
+export function noteNotStarted(record: SpecRecord, mode: SpecMode, reason: string, now: string): SpecRecord {
+  return record.state === 'saved' ? touch(record, now, { notStarted: { mode, reason: clean(reason, 100_000, 'The reason').slice(0, SPEC_LIMITS.reason), at: now } }) : record
+}
+
+/** Whether nothing is written of its building yet: what the person agreed to can still be taken back. Its checkout may say more. */
+export const isUntouched = (record: SpecRecord): boolean => (record.state === 'saved' || record.state === 'building')
+  && !(record.proofs.length || record.amendments.length || record.reviews.length || record.delivery || record.decisions.some(item => !item.defining))
+/** Why it can no longer be taken back. */
+export const ALREADY_WORKED = 'Something was already done for this Spec: stop it, amend it or discard it.'
+/**
  * What agreeing did, undone while nothing was built: an Intent again, with the recommended answers open as they were and
  * the marks it set aside open too. Whatever they said before does not agree to it again: they have just taken it back.
  */
 export function reopenIntent(record: SpecRecord, now: string): SpecRecord {
   if (record.state !== 'saved' && record.state !== 'building') refuse('invalid-state', 'Only a Spec that was just agreed to is taken back to an Intent.')
-  if (record.proofs.length || record.amendments.length || record.reviews.length || record.delivery || record.decisions.some(item => !item.defining)) refuse('being-built', 'Something was already done for this Spec: stop it, amend it or discard it.')
+  if (!isUntouched(record)) refuse('being-built', ALREADY_WORKED)
   const { savedAt: _savedAt, mode: _mode, stop: _stop, agreed, notStarted: _notStarted, ...rest } = record
   let next: SpecRecord = { ...rest, state: 'intent', marks: rest.marks.map(mark => {
     if (mark.state !== 'dismissed' || !agreed || mark.dismissedAt !== agreed.at) return mark
@@ -533,6 +554,18 @@ export function reopenIntent(record: SpecRecord, now: string): SpecRecord {
   }) }
   next.openQuestions.forEach((question, position) => { if (question.settledBy === 'recommended') next = settleQuestion(next, position, { open: true }, 'recommended') })
   return touch(next, now, inFrontAgain(now))
+}
+
+/**
+ * Their last gesture on it, undone while nothing was built. The one that agreed to it leaves an Intent again; a start they
+ * asked for afterwards, by itself, leaves the Spec as it was saved.
+ */
+export function undoGesture(record: SpecRecord, now: string): SpecRecord {
+  if (record.state === 'saved' && !record.agreed) refuse('invalid-state', 'It was saved with nothing agreed that can be taken back.')
+  if (record.state !== 'building' || record.agreed?.then === 'live' || record.agreed?.then === 'alone') return reopenIntent(record, now)
+  if (!isUntouched(record)) refuse('being-built', ALREADY_WORKED)
+  const { mode: _mode, stop: _stop, ...rest } = record
+  return touch({ ...rest, state: 'saved' }, now, {})
 }
 
 /** Everything the Intent says to the person, in one text: two that say the same give the same. */
@@ -584,14 +617,16 @@ export interface IntentView {
   /** What `version` says of its words alone (`wordsOf`). */
   words: string
 }
+/** What code can tell is missing of an Intent, leaving out what agreeing itself does. */
+export const lacking = (record: SpecRecord, repositories?: readonly BuildableRepository[]): string[] => mechanicalProblems({ ...record, openQuestions: [], criteria: record.criteria.map(item => ({ ...item, accepted: true })) }, repositories)
+/** The questions that hold a yes back: nobody recommends an answer, and the person has not given one. */
+export const unanswered = (record: SpecRecord): SpecQuestion[] => untouchedQuestions(record).filter(item => recommendedOf(item) < 0)
 /** How an Intent stands, for every screen. `repositories`: the project's, when they have to be named. */
 export function intentView(record: SpecRecord, hash: Hash, repositories?: readonly BuildableRepository[]): IntentView {
-  const untouched = untouchedQuestions(record), scope = readerScope(record, hash)
-  // What only code can tell is missing, leaving out what agreeing itself does.
-  const lacks = mechanicalProblems({ ...record, openQuestions: [], criteria: record.criteria.map(item => ({ ...item, accepted: true })) }, repositories)
+  const untouched = untouchedQuestions(record), scope = readerScope(record, hash), lacks = lacking(record, repositories)
   const reading = record.reading?.state, checking = reading === 'reading' || reading === 'settling' || record.autoCheck?.state === 'running'
   const stage: IntentStage = lacks.length ? 'incomplete' : checking ? 'checking' : reading === 'failed' ? 'failed'
-    : untouched.some(item => recommendedOf(item) < 0) ? 'asks' : scope.full || scope.body || scope.criteria.length ? 'unread' : 'ready'
+    : unanswered(record).length ? 'asks' : scope.full || scope.body || scope.criteria.length ? 'unread' : 'ready'
   return { stage, asks: untouched.length, small: isSmall(record), looked: reading !== 'not-looked' && !record.reading?.unlooked, version: cardVersion(record, hash), words: wordsOf(record, hash) }
 }
 /** A plan as one card: the stage of the step that is furthest behind, and one version for all of them. */

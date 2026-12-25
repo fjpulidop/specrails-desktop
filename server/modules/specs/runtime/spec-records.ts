@@ -12,7 +12,7 @@ import { mutateStore, readStore, type Ticket } from './ticket-store'
 import { activeCriteria, boardStatus, effectiveRules, followCardMove, intentFromLegacy, mechanicalProblems, newIntent, openFindings, openMarks, pendingAmendments, unprovenCriteria, type AutoCheck, type BoardStatus, type BuildableRepository, type SpecRecord, type SpecRules, type SpecState } from '../domain/spec-record'
 import { intentView, type IntentView } from '../domain/intent-card'
 import { OwnershipError, refuseElsewhere, type Buildable, type SpecOwnership } from '../domain/spec-ownership'
-import type { SpecChain } from '../domain/spec-chain'
+import { chainOfSpec, type SpecChain } from '../domain/spec-chain'
 import type { ChangeAuthor } from '../domain/spec-history'
 import { tellHistory } from './spec-history-binding'
 import { listSpecChains, listSpecRecords, readProjectSpecRules, readSpecRecord, specRecordDir, writeSpecChain, writeSpecRecord } from './spec-record-store'
@@ -81,18 +81,26 @@ export function intentOfConversation(env: SpecRecordsEnv, conversationId: string
   return listSpecRecords(env.projectHome).filter(record => record.conversationId === conversationId && record.state === 'intent').sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]
 }
 
-/** The Spec a conversation is building (or has built), if any. The latest wins. */
+const latest = (records: SpecRecord[], by: 'updatedAt' | 'createdAt' = 'updatedAt'): SpecRecord | undefined => [...records].sort((a, b) => b[by].localeCompare(a[by]))[0]
+/** The Spec a conversation is building, else the last one it built: with two of them, its turns are about the one at work. */
 export function buildOfConversation(env: SpecRecordsEnv, conversationId: string): SpecRecord | undefined {
-  return listSpecRecords(env.projectHome).filter(record => record.conversationId === conversationId && (record.state === 'building' || record.state === 'stopped' || record.state === 'delivered')).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]
+  const own = listSpecRecords(env.projectHome).filter(record => record.conversationId === conversationId && ['building', 'stopped', 'delivered'].includes(record.state))
+  return latest(own.filter(record => record.state === 'building')) ?? latest(own)
 }
 
 /**
- * The Spec a conversation is about, for whoever shows it: the one it builds, else the Intent
- * it is defining, else the one it saved and has not started yet. Closed and discarded ones are over.
+ * The Spec a conversation is about, for whoever shows it: the one it builds now, else the Intent it is defining, else
+ * the newest of the others: saved, stopped or delivered here, or agreed to here and built in a conversation of its own.
+ * Closed and discarded ones are over, and the steps of a plan are shown with their plan.
  */
 export function specOfConversation(env: SpecRecordsEnv, conversationId: string): SpecRecord | undefined {
-  return buildOfConversation(env, conversationId) ?? intentOfConversation(env, conversationId)
-    ?? listSpecRecords(env.projectHome).filter(record => record.conversationId === conversationId && record.state === 'saved').sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]
+  const build = buildOfConversation(env, conversationId)
+  if (build?.state === 'building') return build
+  const intent = intentOfConversation(env, conversationId)
+  if (intent) return intent
+  const tickets = readStore(env.ticketStorePath).tickets, chains = listSpecChains(env.projectHome)
+  const cameFromHere = ({ id }: SpecRecord): boolean => tickets[String(id)]?.origin_conversation_id === conversationId && !chainOfSpec(chains, id)
+  return latest(listSpecRecords(env.projectHome).filter(record => ['saved', 'building', 'stopped', 'delivered'].includes(record.state) && (record.conversationId === conversationId || cameFromHere(record))), 'createdAt')
 }
 
 /**
@@ -123,6 +131,16 @@ function specCardBody(record: SpecRecord): string {
 }
 
 export interface SpecChange { record: SpecRecord; ticket: Ticket; revision: number; cardChanged: boolean }
+type Watcher = (change: SpecChange) => void
+const watchers = new Map<string, Set<Watcher>>()
+const watched = (env: SpecRecordsEnv, id: number): string => `${env.ticketStorePath}\n${id}`
+/** Tells `changed` of every change of this Spec here, whoever makes it, once it is written; until what it answers is called. */
+export function watchSpec(env: SpecRecordsEnv, id: number, changed: Watcher): () => void {
+  const key = watched(env, id), all = watchers.get(key) ?? new Set<Watcher>()
+  all.add(changed)
+  watchers.set(key, all)
+  return () => { all.delete(changed); if (!all.size && watchers.get(key) === all) watchers.delete(key) }
+}
 /**
  * Applies `change` to a card's Spec and writes it. The first change of a card from
  * before criteria keeps its original text beside the record. The card follows: its
@@ -166,7 +184,9 @@ export function changeSpec<T>(by: ChangeAuthor, env: SpecRecordsEnv, id: number,
   if (before.state !== after.state) {
     try { env.onStateMoved?.({ id, from: before.state, to: after.state, record: after, at }) } catch (error) { console.error(`[specs] a follower of Spec ${id} failed:`, error) }
   }
-  return { record: after, ticket, revision: store.revision, cardChanged, ...(value !== undefined ? { value } : {}) }
+  const changed = { record: after, ticket, revision: store.revision, cardChanged }
+  for (const tell of watchers.get(watched(env, id)) ?? []) setImmediate(tell, changed)
+  return { ...changed, ...(value !== undefined ? { value } : {}) }
 }
 
 /**
@@ -212,15 +232,15 @@ export interface SpecSummary {
   /** An Intent whose readings are being settled without the person, or how that ended while nothing changed since. */
   autoCheck?: { state: AutoCheck['state']; pass: number; maxPasses: number; reason?: AutoCheck['reason'] }
 }
-/** `notAccepted`: the criteria whose proof does not run on this computer, when that is known. */
-export function summarizeSpec(record: SpecRecord, notAccepted?: readonly string[]): SpecSummary {
+/** `notAccepted`: the criteria whose proof does not run on this computer, when that is known. `repositories`: the project's, that an Intent may have to name. */
+export function summarizeSpec(record: SpecRecord, notAccepted?: readonly string[], repositories?: readonly BuildableRepository[]): SpecSummary {
   const criteria = activeCriteria(record)
   return { id: record.id, state: record.state, ...(record.mode ? { mode: record.mode } : {}), ...(record.conversationId ? { conversationId: record.conversationId } : {}), title: record.title,
     criteria: { total: criteria.length, accepted: criteria.filter(criterion => criterion.accepted).length, proven: criteria.length - unprovenCriteria(record, notAccepted).length, judgement: criteria.filter(criterion => criterion.kind === 'judgement').length },
     decisions: record.decisions.length, amendments: { applied: record.amendments.filter(item => item.state === 'applied').length, pending: pendingAmendments(record).length },
     marks: openMarks(record).length, findings: { open: openFindings(record).length, blocking: openFindings(record, true).length },
     ...(record.stop ? { stop: record.stop } : {}), ...(record.delivery ? { delivery: { ...(record.delivery.prUrl ? { prUrl: record.delivery.prUrl } : {}), ...(record.delivery.withOpenFindings ? { withOpenFindings: true } : {}) } } : {}),
-    ...(record.state === 'intent' ? { missing: mechanicalProblems(record), intent: intentView(record, specHash), ...autoCheckSummary(record) } : {}) }
+    ...(record.state === 'intent' ? { missing: mechanicalProblems(record, repositories), intent: intentView(record, specHash, repositories), ...autoCheckSummary(record) } : {}) }
 }
 
 /** The rules in force for a Spec, and which of them the person changed for it. */
