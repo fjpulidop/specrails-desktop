@@ -1959,6 +1959,7 @@
       ],
       "runtime/spec-workspace.ts": [
         "../../../worktree-overlay",
+        "../../specs/domain/spec-record",
         "../../specs/runtime/spec-record-store",
         "../domain/verification",
         "crypto",
