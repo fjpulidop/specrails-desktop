@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1749 source/build files. Nearby tests are linked where names
+Includes 1752 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -1721,6 +1721,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [browser-network.ts](../../server/modules/browser/runtime/browser-network.ts) · [test](../../server/modules/browser/runtime/browser-network.test.ts)
 - [browser-playwright.ts](../../server/modules/browser/runtime/browser-playwright.ts) · [test](../../server/modules/browser/runtime/browser-playwright.test.ts)
 - [browser-viewport.ts](../../server/modules/browser/runtime/browser-viewport.ts) · [test](../../server/modules/browser/runtime/browser-viewport.test.ts)
+- [page-driver.ts](../../server/modules/browser/runtime/page-driver.ts) · [test](../../server/modules/browser/runtime/page-driver.test.ts)
 - [run-browse-tool.ts](../../server/modules/browser/runtime/run-browse-tool.ts) · [test](../../server/modules/browser/runtime/run-browse-tool.test.ts)
 
 ## server/modules/browser/tool
@@ -1728,6 +1729,8 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [browse-policy.ts](../../server/modules/browser/tool/browse-policy.ts) · [test](../../server/modules/browser/tool/browse-policy.test.ts)
 - [browse-tool-bundle.generated.ts](../../server/modules/browser/tool/browse-tool-bundle.generated.ts)
 - [main.ts](../../server/modules/browser/tool/main.ts)
+- [page-driver.generated.ts](../../server/modules/browser/tool/page-driver.generated.ts)
+- [page.mjs](../../server/modules/browser/tool/page.mjs)
 
 ## server/modules/cloud-profiles
 
@@ -1936,7 +1939,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [intent-sketch.ts](../../server/modules/harness/domain/intent-sketch.ts) · [test](../../server/modules/harness/domain/intent-sketch.test.ts)
 - [reviewer.ts](../../server/modules/harness/domain/reviewer.ts) · [test](../../server/modules/harness/domain/reviewer.test.ts)
 - [supervisor.ts](../../server/modules/harness/domain/supervisor.ts) · [test](../../server/modules/harness/domain/supervisor.test.ts)
-- [verification.ts](../../server/modules/harness/domain/verification.ts)
+- [verification.ts](../../server/modules/harness/domain/verification.ts) · [test](../../server/modules/harness/domain/verification.test.ts)
 
 ## server/modules/harness/runtime
 

@@ -489,6 +489,7 @@
       "runtime/browser-capture-types.ts",
       "runtime/browser-context-pool.ts",
       "runtime/browser-playwright.ts",
+      "runtime/page-driver.ts",
       "runtime/run-browse-tool.ts"
     ],
     "dependencies": {
@@ -523,6 +524,14 @@
         "playwright"
       ],
       "runtime/browser-viewport.ts": [],
+      "runtime/page-driver.ts": [
+        "../../../util/specrails-home",
+        "../tool/page-driver.generated",
+        "./run-browse-tool",
+        "child_process",
+        "fs",
+        "path"
+      ],
       "runtime/run-browse-tool.ts": [
         "../../../path-resolver",
         "../../../util/specrails-home",
@@ -544,7 +553,8 @@
         "os",
         "path",
         "playwright"
-      ]
+      ],
+      "tool/page-driver.generated.ts": []
     }
   },
   "cloud-profiles": {
