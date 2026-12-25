@@ -209,6 +209,9 @@ in turns of the agent. What keeps it so:
   it would not count: a check that failed on the base, or on the last run.
 - **Its plan is a list and a number.** `plan` once with its steps, and then only `now`, beside any other
   call. The steps it never said it was at come in the answer of the delivery, and are not closed as done.
+- **Builder and reviewer read the same bar** (`PROOF_BAR` in [instructions.ts](domain/instructions.ts)): a
+  proof covers every case its criterion names, by the path the person takes. What falls short of that is what
+  a review sends back; a case the criterion does not name is said in a note.
 - **What does not block travels with what does.** The remarks of the review come in the answer, so they
   are put right in the same go or said in a line each.
 - **A call waits for its work** up to four minutes ([running-jobs.ts](runtime/running-jobs.ts)), less for a
