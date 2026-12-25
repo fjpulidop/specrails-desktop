@@ -15,7 +15,7 @@ export interface Checkout { id: string; name: string; path?: string }
 /** How each of these actions is sent: shown whenever a call cannot be read. */
 export const HOW_TO_BUILD = {
   decide: "specrails_mission({ action: 'decide', input: { text: 'what you decided', reason: 'why', criteria: ['C1'] } }) (criteria and outsideSpec: true are optional; several at once: input: { decisions: [{ text, reason }] })",
-  prove: "specrails_mission({ action: 'prove', input: { proofs: [{ command: 'the command line that runs the tests', shows: { C1: 'the name of the test that shows it', C2: 'the name of the other' } }, { criterion: 'C3', artifact: 'path/to/file', note: 'what it shows' }, { criterion: 'C4', note: 'where the person should look and what should be seen' }] } }) (one alone: input: { criterion: 'C1', command: 'the command line that runs that test' })",
+  prove: "specrails_mission({ action: 'prove', input: { proofs: [{ command: 'the command line that runs the tests', shows: { C1: 'the name of the test that shows it', C2: ['one test', 'another'] } }, { criterion: 'C3', artifact: 'path/to/file', note: 'what it shows' }, { criterion: 'C4', note: 'where the person should look and what should be seen' }] } }) (one alone: input: { criterion: 'C1', command: 'the command line that runs that test' })",
   deliver: "specrails_mission({ action: 'deliver', input: { proofs: [as in prove], decisions: [{ text: 'what you decided', reason: 'why' }] } }) (both optional: only what is not registered yet), or input: { confirmed: true, words: 'what the person wrote' } once they said yes",
 } as const
 
@@ -103,14 +103,28 @@ function proofOf(entry: Row, around: Row, repositories: readonly Checkout[], ref
   return shown.map(({ criterionId, test }) => { const says = test || named || note; return { criterionId, kind: kind as ProofInput['kind'], ...(command ? { command } : {}), ...(artifact ? { artifact } : {}), ...(says ? { note: says } : {}) } })
 }
 
+/**
+ * A criterion has one proof, and several entries may each bring a part of it (another test of the same command, a file
+ * beside the test): they are put together. Two commands, or two files, are not one: the second would take the place of the first.
+ */
+function onePerCriterion(proofs: readonly ProofInput[], refuse: Refuse): ProofInput[] {
+  const joined = new Map<string, ProofInput>()
+  for (const proof of proofs) {
+    const { criterionId } = proof, before = joined.get(criterionId)
+    if (!before) { joined.set(criterionId, proof); continue }
+    if (before.command && proof.command && JSON.stringify(before.command) !== JSON.stringify(proof.command)) refuse(`${criterionId} comes with two commands, and a criterion has one proof: put them in one line, one && the other.`)
+    if (before.artifact && proof.artifact && before.artifact !== proof.artifact) refuse(`${criterionId} comes with two files, and a criterion has one proof: name the other in its note.`)
+    const kind = (['test', 'evidence', 'note'] as const).find(item => item === before.kind || item === proof.kind)!, note = [...new Set([before.note, proof.note].filter(Boolean))].join('; ')
+    joined.set(criterionId, { ...before, ...proof, kind, ...(note ? { note } : {}) })
+  }
+  return [...joined.values()]
+}
+
 /** The proofs of a call: `proofs`, an entry for each command or file, or one alone in the input itself. */
 export function proofsOf(input: Row, repositories: readonly Checkout[], refuse: Refuse): ProofInput[] {
   const { proofs, ...around } = input
   const entries = Array.isArray(proofs) ? proofs : isRow(proofs) ? Object.entries(proofs).map(([criterion, proof]) => isRow(proof) ? { criterion, ...proof } : { criterion, command: proof }) : proofs === undefined ? [input] : refuse('proofs is a list, with an entry for each command, file or note.')
-  const read = entries.flatMap(entry => isRow(entry) ? proofOf(entry, around, repositories, refuse) : refuse('Each entry of proofs says which criteria it shows and how.'))
-  const twice = read.find((proof, index) => read.findIndex(other => other.criterionId === proof.criterionId) !== index)
-  if (twice) refuse(`${twice.criterionId} comes twice: a criterion has one proof, and one command can run several tests.`)
-  return read
+  return onePerCriterion(entries.flatMap(entry => isRow(entry) ? proofOf(entry, around, repositories, refuse) : refuse('Each entry of proofs says which criteria it shows and how.')), refuse)
 }
 
 /** The decisions of a call: `decisions`, or one alone in the input itself. */

@@ -21,7 +21,7 @@ The Spec is done when Specrails accepts its delivery, not when it seems done to 
 Work as you would in any session: read what you need, write the code and its tests, run them in your shell. Then one call ends it: deliver, with the proof of every criterion and the decisions you have not recorded. It runs the proofs and the project's checks, has the work reviewed and delivers it; when it stops, it says at what. Nothing has to be called before it.
 
 What each action takes goes inside input (plan takes title, steps and now beside the action):
-- deliver: { proofs: [{ command: "the command line that runs the tests", shows: { C1: "the name of the test that shows it", C2: "…" } }, { criterion: "C3", artifact: "path of a capture", note }, { criterion: "C4", note: "where the person should look" }], decisions: [{ text, reason }] }. When you call it again, only what is new.
+- deliver: { proofs: [{ command: "the command line that runs the tests", shows: { C1: "the name of the test that shows it", C2: ["…", "…"] } }, { criterion: "C3", artifact: "path of a capture", note }, { criterion: "C4", note: "where the person should look" }], decisions: [{ text, reason }] }. When you call it again, only what is new.
 - prove: { proofs }, as above, for the ones you want registered before the end.
 - decide: { text, reason } (criteria: ["C1"] and outsideSpec: true when they apply).
 - amend: { change: "added" | "changed" | "retired", criterion, text, reason }, and words when the person asked for it: what they wrote, copied.
