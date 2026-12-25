@@ -1,7 +1,10 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import express from 'express'
 import request from 'supertest'
-import { initDesktopDb, rebuildAgentSearchIndex } from './desktop-db'
+import fs from 'fs'
+import os from 'os'
+import path from 'path'
+import { initDesktopDb } from './desktop-db'
 import type { DbInstance } from './db'
 import {
   addAgentMessage,
@@ -14,6 +17,7 @@ import {
   updateAgentMessageContent,
   MISSION_SEARCH_MAX_LIMIT,
 } from './modules/agents/runtime/agent-store'
+import { fillSearchIndex, renewSearchIndex, searchIndexLeft } from './modules/agents/runtime/search-index'
 import { createAgentChatRouter } from './modules/missions/runtime/agent-chat-router'
 import type { AgentChatManager } from './modules/missions/runtime/agent-chat-manager'
 
@@ -71,13 +75,14 @@ describe('mission search index', () => {
     expect(searchAgentConversations(db, 'ephemeral')).toEqual([])
   })
 
-  it('leaves out what the app writes in a mission, which no search gives back', () => {
+  it('leaves out what the app writes in a mission, which no search gives back', async () => {
     const c = conversation('Some mission')
     addAgentMessage(db, { conversationId: c.id, role: 'user', content: 'read the notes' })
     const work = addAgentMessage(db, { conversationId: c.id, role: 'system', content: '{"kind":"turn-work","calls":1}' })
     updateAgentMessageContent(db, work.id, '{"kind":"turn-work","calls":2}')
     expect(ftsRows()).toBe(1)
-    rebuildAgentSearchIndex(db)
+    renewSearchIndex(db)
+    await fillSearchIndex(db, 0)
     expect(ftsRows()).toBe(1)
     deleteAgentMessagesByIds(db, [work.id])
     expect(ftsRows()).toBe(1)
@@ -109,13 +114,55 @@ describe('mission search index', () => {
     expect(ftsRows()).toBe(12_000)
   })
 
-  it('rebuildAgentSearchIndex re-derives the index from agent_messages', () => {
-    const c = conversation('Rebuilt')
-    addAgentMessage(db, { conversationId: c.id, role: 'user', content: 'needle in the haystack' })
-    db.exec('DELETE FROM agent_messages_fts')
-    expect(searchAgentConversations(db, 'haystack')).toEqual([])
-    rebuildAgentSearchIndex(db)
-    expect(searchAgentConversations(db, 'haystack').map((h) => h.conversation.id)).toEqual([c.id])
+})
+
+describe('the missions of an earlier version', () => {
+  const say = (conversationId: string, content: string) => addAgentMessage(db, { conversationId, role: 'user', content })
+  const found = (query: string) => searchAgentConversations(db, query).map((h) => h.conversation.id)
+  beforeEach(() => { vi.spyOn(console, 'log').mockImplementation(() => undefined) })
+  afterEach(() => { vi.restoreAllMocks() })
+
+  it('are all found before they are in the index, each of them once and by what it says now', async () => {
+    const one = conversation('One'), other = conversation('Other')
+    const first = say(one.id, 'the receipt of the shop'), gone = say(other.id, 'the receipt that nobody wants')
+    say(one.id, 'a receipt with its date')
+    say(other.id, 'the hours of the shop')
+    renewSearchIndex(db)
+    expect([ftsRows(), searchIndexLeft(db)]).toEqual([0, 4])
+    expect([found('receipt'), found('hours')]).toEqual([[one.id, other.id], [other.id]])
+
+    updateAgentMessageContent(db, first.id, 'the invoice of the shop')
+    deleteAgentMessagesByIds(db, [gone.id])
+    say(one.id, 'one more receipt')
+    const meanwhile = ['receipt', 'invoice', 'hours', 'nobody'].map(found)
+    expect(meanwhile).toEqual([[one.id], [one.id], [other.id], []])
+
+    await fillSearchIndex(db, 0)
+    expect([ftsRows(), searchIndexLeft(db)]).toEqual([4, null])
+    expect(['receipt', 'invoice', 'hours', 'nobody'].map(found)).toEqual(meanwhile)
+  })
+
+  it('go on into the index from where it was when the app closed, the newest first', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sr-search-index-')), file = path.join(dir, 'desktop.sqlite'), memory = db
+    try {
+      db = initDesktopDb(file)
+      const c = conversation('Long')
+      for (let at = 1; at <= 200; at++) say(c.id, `${at} ${'the table is kept until the shop closes '.repeat(20)}`)
+      renewSearchIndex(db)
+      const filling = fillSearchIndex(db, 0), inIt = ftsRows()
+      expect([inIt > 0 && inIt < 200, searchIndexLeft(db)]).toEqual([true, 200 - inIt])
+      expect(db.prepare('SELECT MAX(rowid) AS last FROM agent_messages_fts').get()).toEqual({ last: 200 })
+      db.close()
+      await filling
+      db = initDesktopDb(file)
+      expect(searchIndexLeft(db)).toBe(200 - inIt)
+      await fillSearchIndex(db, 0)
+      expect([ftsRows(), searchIndexLeft(db)]).toEqual([200, null])
+    } finally {
+      db.close()
+      db = memory
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
   })
 })
 
