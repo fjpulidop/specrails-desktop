@@ -26,9 +26,8 @@ export function builtSpec(saved: SpecRecord, build: { mode: 'live' | 'alone'; re
 }
 
 /** Built alone and delivered: its pull request is open. */
-export function deliveredSpec(saved: SpecRecord, delivery: { branch: string; prUrl: string; review: string }, conversationId: string, at: string): SpecRecord {
-  const hash = demoHash(`${saved.id}:past`), reviewed = builtSpec(saved, { mode: 'alone', review: delivery.review }, conversationId, at)
-  const { branch, prUrl } = delivery
+export function deliveredSpec(saved: SpecRecord, delivery: { branch: string; prUrl: string; review: string; proofs?: SeedProof[] }, conversationId: string, at: string): SpecRecord {
+  const { branch, prUrl, ...build } = delivery, hash = demoHash(`${saved.id}:past`), reviewed = builtSpec(saved, { mode: 'alone', ...build }, conversationId, at)
   return markDelivered(reviewed, { branch, prUrl, prNumber: Number(prUrl.split('/').pop()), commit: demoHash(`${saved.id}:commit`).slice(1, 8), candidateHash: hash, pullRequests: [{ repositoryId: DEMO_REPOSITORY.id, branch, prUrl }] }, at)
 }
 export const closedSpec = (delivered: SpecRecord, at: string): SpecRecord => closeSpec(delivered, at)

@@ -54,7 +54,7 @@ const en: IntentSceneText = {
     conflictSays: 'Someone else changed the same toolbar in main. I bring it into the branch and keep both changes.',
     conflictReady: 'The conflict is resolved: both buttons are in the toolbar and the tests pass. It is delivered again, in the same pull request.',
   },
-  anything: 'This is a demo, so my answers are written in advance. The rest is real: try the panel beside this conversation, accept or change a criterion, answer the reader, save the Spec and have it built.',
+  anything: 'This is a demo, so my answers are written in advance. The rest is real: open the Intent, right above where you write, accept or change a criterion, answer the reader, save the Spec and have it built.',
   others: ['Faster search on the orders page', 'Dark theme for the public site'],
 }
 
@@ -91,7 +91,7 @@ const es: IntentSceneText = {
     conflictSays: 'Alguien ha cambiado la misma barra en main. Lo traigo a la rama y conservo los dos cambios.',
     conflictReady: 'El conflicto está resuelto: los dos botones están en la barra y las pruebas pasan. Está entregado de nuevo, en la misma pull request.',
   },
-  anything: 'Esto es una demo, así que mis respuestas están escritas de antemano. Lo demás es real: prueba el panel que hay junto a esta conversación, acepta o cambia un criterio, responde al lector, guarda la Spec y haz que se construya.',
+  anything: 'Esto es una demo, así que mis respuestas están escritas de antemano. Lo demás es real: abre el Intent, justo encima de donde escribes, acepta o cambia un criterio, responde al lector, guarda la Spec y haz que se construya.',
   others: ['Búsqueda más rápida en la página de pedidos', 'Tema oscuro para el sitio público'],
 }
 

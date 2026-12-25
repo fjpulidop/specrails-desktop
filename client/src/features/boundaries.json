@@ -22,7 +22,9 @@
       "components/MissionResourcesPanel.tsx",
       "context/BackgroundProcessesContext.tsx",
       "hooks/useMissionResourceHistory.ts",
-      "lib/background-processes-api.ts"
+      "lib/app-resources-api.ts",
+      "lib/background-processes-api.ts",
+      "lib/mission-resources-api.ts"
     ],
     "dependencies": [
       "diagnostics",
@@ -152,6 +154,7 @@
       "components/MissionWindowBindings.tsx",
       "components/MissionWindowSurface.tsx",
       "components/NewMissionButton.tsx",
+      "components/agent-options.ts",
       "components/run-primary.tsx",
       "components/useAgentProviderCatalog.ts",
       "context/AgentChatContext.tsx",

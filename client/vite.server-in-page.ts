@@ -19,6 +19,7 @@ const SERVER = {
   'project-repositories': 'machine', auth: 'machine', 'attachment-manager': 'machine', 'worktree-env-discovery': 'machine',
   'modules/repository-access/adapters/runtime': 'machine', 'transient-children': 'machine', 'modules/terminals/runtime/background-process-service': 'machine',
   'modules/terminals/runtime/mission-checkout': 'machine', 'modules/terminals/runtime/app-urls': 'machine', 'modules/terminals/runtime/terminal-manager': 'machine',
+  'util/win-spawn': 'machine',
   'feature-flags': 'features',
   'modules/tapflow/index': 'machine', 'modules/tapflow': 'machine',
 }
@@ -26,14 +27,14 @@ const SERVER = {
 export const DEMO_PAGE: PageServer = {
   folder: 'src/demo-mode/companion',
   node: { ...NODE, os: 'node-system', fs: 'node-system' },
-  server: SERVER,
+  server: { ...SERVER, 'git-diagnostics': 'machine' },
 }
 
 /** What it reads is laid out as Desktop's own files, in memory: more of the server runs unchanged. */
 export const CLOUD_PAGE: PageServer = {
   folder: 'src/companion-cloud',
   node: { ...NODE, os: 'node-os', fs: 'node-fs' },
-  server: { ...SERVER, 'internal-api': 'internal-api', 'util/win-spawn': 'machine' },
+  server: { ...SERVER, 'internal-api': 'internal-api' },
 }
 
 export function serverInThePage(page: PageServer): Plugin {
@@ -43,6 +44,8 @@ export function serverInThePage(page: PageServer): Plugin {
   return {
     name: 'server-in-the-page',
     enforce: 'pre',
+    // The user's guide, which its code reads, is beside it: out of the client's folder.
+    config: () => ({ server: { fs: { allow: [at('..')] } } }),
     resolveId(source, importer) {
       const from = importer?.split('?')[0]
       if (!from || ![server, shared, folder].some(place => from.startsWith(`${place}/`))) return null

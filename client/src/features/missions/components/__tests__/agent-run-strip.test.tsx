@@ -184,6 +184,36 @@ describe('strip panel', () => {
     expect(document.activeElement).toBe(toggle)
   })
 
+  it('takes the room there is above the strip, and gives it back when the composer under it grows', async () => {
+    // What holds the strip and not the composer is as tall as the strip, which starts at `top`; the column they are in starts at 100.
+    let top = 700
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const isAsTall = this.contains(strip()) && !this.contains(screen.getByRole('textbox'))
+      return new DOMRect(0, isAsTall ? top : 100, 800, isAsTall ? 40 : 640)
+    })
+    const watched: Array<[Element, ResizeObserverCallback]> = []
+    vi.stubGlobal('ResizeObserver', class {
+      tell: ResizeObserverCallback
+      constructor(tell: ResizeObserverCallback) { this.tell = tell }
+      observe(part: Element): void { watched.push([part, this.tell]) }
+      unobserve(): void {}
+      disconnect(): void {}
+    })
+    await renderPanel([run('spec', 'Spec', 'decision')], [
+      { id: 'a1', conversation_id: 'c1', role: 'assistant', content: 'hello there', created_at: '' },
+    ])
+    await screen.findByTestId('mission-run-strip')
+    await openPanel()
+    expect(panel()).toHaveStyle({ maxHeight: '588px' })
+    // The column is as tall as it was: only the conversation, which gives the composer its room, is told that it changed.
+    top = 660
+    const said = screen.getByText('hello there')
+    act(() => { for (const [part, tell] of watched) if (part.contains(said) && !part.contains(strip())) tell([], {} as ResizeObserver) })
+    expect(panel()).toHaveStyle({ maxHeight: '548px' })
+    vi.unstubAllGlobals()
+    rect.mockRestore()
+  })
+
   it('a click in the conversation closes the panel', async () => {
     await renderPanel([run('spec', 'Spec', 'decision')], [
       { id: 'a1', conversation_id: 'c1', role: 'assistant', content: 'hello there', created_at: '' },

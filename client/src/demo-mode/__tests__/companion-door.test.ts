@@ -7,6 +7,7 @@ import { demoServer } from '../world/demo-server'
 import { missionWorld } from '../world/mission-world'
 import { specWorld } from '../world/spec-world'
 import { DEMO_PROJECT } from '../world/project'
+import { cloudSceneText } from '../world/scenes/cloud-text'
 import { companionSceneText } from '../world/scenes/companion-text'
 import { sceneFor } from '../world/scenes'
 
@@ -71,10 +72,39 @@ describe('the phone beside the demo', () => {
     expect(answer.ok).toBe(true)
   })
 
+  it('reads the code of a project, as the computer shows it', async () => {
+    const code = async (args: Record<string, unknown>) => (await call('specrails_integrations', { project, ...args })).data as Record<string, unknown>
+    expect((await code({ action: 'code_tree', options: { filter: 'all', dir: '.' }, limit: 200 })).items).toEqual(expect.arrayContaining([{ path: 'src/pages', kind: 'dir' }, { path: 'src/pages/OrderList.tsx', kind: 'file' }]))
+    expect((await code({ action: 'code_find', query: 'orderlist', limit: 8 })).items).toEqual([expect.objectContaining({ path: 'src/pages/OrderList.tsx' })])
+    const file = await code({ action: 'code_read', path: 'src/pages/OrderList.tsx', options: { startLine: 1, startColumn: 1 } })
+    expect(file.content).toContain('export function OrderList')
+    expect(file.totalLines).toBe(String(file.content).split('\n').length)
+  })
+
   it('says what this Desktop serves', async () => {
     const { status, json } = await rpc('GET', '/v1/capabilities')
     expect(status).toBe(200)
-    expect(json).toMatchObject({ protocolVersion: 3, features: { missions: true, codeExplorer: false } })
+    expect(json).toMatchObject({ protocolVersion: 3, features: { missions: true, codeExplorer: true } })
+  })
+
+  it('knows what another computer of the person has, and goes on here with it', async () => {
+    const elsewhere = async (): Promise<unknown[]> => {
+      const { items } = (await call('specrails_specs', { action: 'list', project, filter: { status: 'all' }, limit: 100 })).data as unknown as { items: Array<{ id: number; hold?: { kind: string; reason: string } }> }
+      return items.flatMap(({ id, hold }) => hold ? [[id, hold.kind, hold.reason.includes(cloudSceneText('es').laptop)]] : [])
+    }
+    expect(await elsewhere()).toEqual([])
+    const scene = sceneFor('cloud', 'es')
+    expect(scene.phone).toBe(true)
+    demoServer.open(scene, { pace: 0 })
+    expect(await elsewhere()).toEqual([[55, 'elsewhere', true], [56, 'elsewhere', true]])
+    const mission = 'mission:demo-mission-56'
+    expect((await call('specrails_missions', { action: 'send', ref: mission, message: 'Lo paga la tienda' })).error).toMatchObject({ code: 'conflict', backendCode: 'mission-elsewhere' })
+    // From the phone too it goes on here, once the person says yes.
+    const asked = (await call('specrails_projects', { action: 'profiles', ref: mission, options: { op: 'continue_mission' } })).error as unknown as { code: string; resend: { tool: string; args: Record<string, unknown> } }
+    expect(asked.code).toBe('confirmation_required')
+    expect((await call(asked.resend.tool, asked.resend.args)).ok).toBe(true)
+    expect(await elsewhere()).toEqual([[55, 'elsewhere', true]])
+    expect((await call('specrails_missions', { action: 'send', ref: mission, message: 'Lo paga la tienda' })).ok).toBe(true)
   })
 
   it('answers the agent, saves its Intent, builds it and merges, as the computer would see it', async () => {

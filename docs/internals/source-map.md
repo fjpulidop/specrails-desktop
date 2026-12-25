@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1612 source/build files. Nearby tests are linked where names
+Includes 1636 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -156,7 +156,9 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [demo-api.ts](../../client/src/demo-mode/demo-api.ts) · [test](../../client/src/demo-mode/__tests__/demo-api.test.ts)
 - [demo-entry.tsx](../../client/src/demo-mode/demo-entry.tsx)
 - [mac-window.ts](../../client/src/demo-mode/mac-window.ts) · [test](../../client/src/demo-mode/__tests__/mac-window.test.ts)
+- [other-pages.ts](../../client/src/demo-mode/other-pages.ts) · [test](../../client/src/demo-mode/__tests__/other-pages.test.ts)
 - [own-storage.ts](../../client/src/demo-mode/own-storage.ts) · [test](../../client/src/demo-mode/__tests__/own-storage.test.ts)
+- [own-words.ts](../../client/src/demo-mode/own-words.ts) · [test](../../client/src/demo-mode/__tests__/own-words.test.ts)
 - [phone-bridge.ts](../../client/src/demo-mode/phone-bridge.ts)
 - [quiet-focus.ts](../../client/src/demo-mode/quiet-focus.ts) · [test](../../client/src/demo-mode/__tests__/quiet-focus.test.ts)
 - [quiet-notifications.ts](../../client/src/demo-mode/quiet-notifications.ts) · [test](../../client/src/demo-mode/__tests__/quiet-notifications.test.ts)
@@ -166,7 +168,10 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 ## client/src/demo-mode/companion
 
 - [door.ts](../../client/src/demo-mode/companion/door.ts)
+- [guide.ts](../../client/src/demo-mode/companion/guide.ts)
 - [protocol.ts](../../client/src/demo-mode/companion/protocol.ts)
+- [spent-elsewhere.ts](../../client/src/demo-mode/companion/spent-elsewhere.ts)
+- [what-if.ts](../../client/src/demo-mode/companion/what-if.ts)
 
 ## client/src/demo-mode/companion/stand-ins
 
@@ -178,33 +183,52 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 ## client/src/demo-mode/world
 
 - [agent-session.ts](../../client/src/demo-mode/world/agent-session.ts)
+- [agents.ts](../../client/src/demo-mode/world/agents.ts)
+- [any-build.ts](../../client/src/demo-mode/world/any-build.ts)
+- [app-world.ts](../../client/src/demo-mode/world/app-world.ts)
 - [build-world.ts](../../client/src/demo-mode/world/build-world.ts)
 - [chain-world.ts](../../client/src/demo-mode/world/chain-world.ts)
+- [clock.ts](../../client/src/demo-mode/world/clock.ts)
+- [cloud-orders.ts](../../client/src/demo-mode/world/cloud-orders.ts)
+- [cloud-routes.ts](../../client/src/demo-mode/world/cloud-routes.ts)
+- [cloud-turns.ts](../../client/src/demo-mode/world/cloud-turns.ts)
+- [cloud-world.ts](../../client/src/demo-mode/world/cloud-world.ts)
+- [code-world.ts](../../client/src/demo-mode/world/code-world.ts)
+- [computer-world.ts](../../client/src/demo-mode/world/computer-world.ts)
+- [computers.ts](../../client/src/demo-mode/world/computers.ts)
 - [demo-server.ts](../../client/src/demo-mode/world/demo-server.ts)
 - [history-world.ts](../../client/src/demo-mode/world/history-world.ts)
 - [inbox-world.ts](../../client/src/demo-mode/world/inbox-world.ts)
 - [jira-world.ts](../../client/src/demo-mode/world/jira-world.ts)
 - [live.ts](../../client/src/demo-mode/world/live.ts)
 - [mission-world.ts](../../client/src/demo-mode/world/mission-world.ts)
+- [not-in-the-demo.ts](../../client/src/demo-mode/world/not-in-the-demo.ts)
 - [plugins-world.ts](../../client/src/demo-mode/world/plugins-world.ts)
 - [project-config.ts](../../client/src/demo-mode/world/project-config.ts)
 - [project-world.ts](../../client/src/demo-mode/world/project-world.ts)
 - [project.ts](../../client/src/demo-mode/world/project.ts)
 - [refusal.ts](../../client/src/demo-mode/world/refusal.ts)
 - [scene.ts](../../client/src/demo-mode/world/scene.ts)
+- [server-code.ts](../../client/src/demo-mode/world/server-code.ts)
 - [settings-world.ts](../../client/src/demo-mode/world/settings-world.ts)
 - [spec-seeds.ts](../../client/src/demo-mode/world/spec-seeds.ts)
 - [spec-world.ts](../../client/src/demo-mode/world/spec-world.ts)
+- [spending-export.ts](../../client/src/demo-mode/world/spending-export.ts)
 - [spending-world.ts](../../client/src/demo-mode/world/spending-world.ts)
 - [subscriptions.ts](../../client/src/demo-mode/world/subscriptions.ts)
+- [terminal-world.ts](../../client/src/demo-mode/world/terminal-world.ts)
 - [ticket-list.ts](../../client/src/demo-mode/world/ticket-list.ts)
 
 ## client/src/demo-mode/world/scenes
 
 - [analytics-text.ts](../../client/src/demo-mode/world/scenes/analytics-text.ts)
 - [analytics.ts](../../client/src/demo-mode/world/scenes/analytics.ts)
+- [cards-text.ts](../../client/src/demo-mode/world/scenes/cards-text.ts)
+- [cloud-text.ts](../../client/src/demo-mode/world/scenes/cloud-text.ts)
+- [cloud.ts](../../client/src/demo-mode/world/scenes/cloud.ts)
 - [companion-text.ts](../../client/src/demo-mode/world/scenes/companion-text.ts)
 - [companion.ts](../../client/src/demo-mode/world/scenes/companion.ts)
+- [ids.ts](../../client/src/demo-mode/world/scenes/ids.ts)
 - [index.ts](../../client/src/demo-mode/world/scenes/index.ts)
 - [intent-text.ts](../../client/src/demo-mode/world/scenes/intent-text.ts)
 - [intent.ts](../../client/src/demo-mode/world/scenes/intent.ts)

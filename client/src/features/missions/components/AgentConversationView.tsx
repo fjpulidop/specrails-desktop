@@ -444,7 +444,10 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
     }
     scrollRef.current?.scrollTo?.({ top: scrollRef.current.scrollHeight, behavior: 'auto' })
   }, [])
-  useEffect(onContentGrew, [onContentGrew, messages.length, queuedMessages.length, liveSubagentCards.length, session?.notices.length])
+  // What an agent says on another computer comes written, and its row goes on growing until the turn ends, whatever is noted after it.
+  const lastSaid = messages.find(({ id }) => id === latestAssistantId)?.content
+  // Before it is painted: the browser keeps in place what is being read, and that scroll of its own would be taken for the person's.
+  useLayoutEffect(onContentGrew, [onContentGrew, messages.length, lastSaid, queuedMessages.length, liveSubagentCards.length, session?.notices.length])
   // The person's own new message (sent, or queued behind a running turn) always brings the thread
   // to the bottom, even when they had scrolled up to read: they must see what they just said.
   // What they wrote on another computer is not: it comes while they read, or right after they go on here.

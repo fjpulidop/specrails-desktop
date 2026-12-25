@@ -366,6 +366,38 @@ describe('losing it while it is open here', () => {
     expect(toast.error).not.toHaveBeenCalled()
   })
 
+  it('follows what its agent goes on saying there, which comes written in the same message, with its plan after it', async () => {
+    cloud()
+    server.messages = [...HISTORY, PLAN]
+    await open()
+    const log = screen.getByRole('log')
+    Object.defineProperties(log, { scrollHeight: { configurable: true, value: 2_000 }, clientHeight: { configurable: true, value: 400 } })
+    log.scrollTo = (({ top }: ScrollToOptions) => { log.scrollTop = top! }) as typeof log.scrollTo
+    server.messages = [HISTORY[0]!, row('a1', 'assistant', 'Which format?\n\nI take CSV.'), PLAN]
+    await changed()
+    expect(await screen.findByText('I take CSV.')).toBeInTheDocument()
+    expect(log.scrollTop).toBe(2_000)
+  })
+
+  it('follows a message that comes whole, when the browser itself moves the view as it is drawn', async () => {
+    cloud()
+    await open()
+    const log = screen.getByRole('log'), end = () => log.scrollHeight - log.clientHeight
+    Object.defineProperties(log, { scrollHeight: { configurable: true, get: () => 1_000 + 100 * log.childElementCount }, clientHeight: { configurable: true, value: 400 } })
+    log.scrollTo = (({ top }: ScrollToOptions) => { log.scrollTop = Math.min(top!, end()) }) as typeof log.scrollTo
+    log.scrollTop = end()
+    // It keeps in place what is on the screen, and says so before anything that React leaves for after the drawing.
+    const browser = new MutationObserver(() => { log.dispatchEvent(new Event('scroll')) })
+    browser.observe(log, { childList: true })
+    server.messages = [...HISTORY, row('u2', 'user', 'In CSV, please')]
+    for (const handler of [...handlers.values()]) handler({ type: 'agent_conversation_changed', conversationId: 'c1', timestamp: '' })
+    expect(await screen.findByText('In CSV, please')).toBeInTheDocument()
+    await act(async () => {})
+    browser.disconnect()
+    expect(log.scrollTop).toBe(end())
+    expect(screen.queryByTestId('agent-jump-to-latest')).toBeNull()
+  })
+
   it('does not move the person who is reading further up', async () => {
     cloud()
     await open()
