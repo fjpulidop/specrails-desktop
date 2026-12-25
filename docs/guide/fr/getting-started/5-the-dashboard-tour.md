@@ -78,7 +78,7 @@ Dans une mission :
 
 | Touches | Effet |
 | --- | --- |
-| **↑** | Modifier un message en file d'attente, depuis une zone de saisie vide |
+| **↑** | Modifier un message en file d'attente, quand la zone de message est vide |
 | **/**, **@** | Commandes, mentions |
 | **Esc** | Interrompre le tour de l'agent |
 | **Option+Cmd+[**, **Option+Cmd+]** | Passer d'un panneau divisé à l'autre |

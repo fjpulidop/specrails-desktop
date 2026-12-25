@@ -372,8 +372,8 @@
     "heading": "Effets",
     "description": "Touches visuelles de l'app. Chacune peut être désactivée ici.",
     "thinkingHalo": {
-      "label": "Halo de réflexion sur le composeur de l'agent",
-      "description": "Pendant que l’agent réfléchit ou écrit, un anneau en orbite brille autour de la zone de saisie : il apparaît au début d’un tour et s’estompe quand la réponse est terminée."
+      "label": "Halo de réflexion autour de la zone de message",
+      "description": "Pendant que l’agent réfléchit ou écrit, un anneau de lumière tourne autour de la zone de message. Il apparaît au début d’un tour et s’estompe quand la réponse est terminée."
     },
     "reducedMotion": "Respecte le réglage système de réduction des animations : l'anneau reste une lueur statique.",
     "preview": "Aperçu",
@@ -740,7 +740,7 @@
       "skills": "Compétences",
       "commands": "Commandes",
       "agents": "Sous-agents",
-      "plugins": "Extensions",
+      "plugins": "Plugins",
       "hooks": "Hooks"
     },
     "sessions": {

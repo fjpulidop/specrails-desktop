@@ -20,7 +20,7 @@
     "backToDesktop": "Voltar ao Specrails",
     "download": "Transferir",
     "downloadFile": "Transferir {{name}}",
-    "loading": "A carregar anexo...",
+    "loading": "A carregar anexo…",
     "loadError": "Não foi possível carregar o anexo: {{error}}",
     "previewUnavailable": "Pré-visualização indisponível para este tipo de ficheiro."
   }

@@ -14,7 +14,7 @@ Va en un solo sentido. Si quieres que cada uno pueda pedirle cosas al otro, act�
 
 ## Elige dónde construir {#where}
 
-**Lanzar en un rail…**, en una Spec, y **Lanzar…**, en una cadena, tienen una lista llamada **Dónde**: **Este ordenador** y los demás. Elige otro y Specrails le pregunta qué tiene. Ves lo que falta allí, qué agentes y modelos puede usar y cuántas Specs tiene ya en rails. Después elige **Lanzar en** ese ordenador.
+**Que se construya sola…**, en una Spec, y **Construir el plan…**, en una cadena, tienen una lista llamada **Dónde**: **Este ordenador** y los demás. Elige otro y Specrails le pregunta qué tiene. Ves lo que falta allí, qué agentes y modelos puede usar y cuántas Specs tiene ya en rails. Después elige **Lanzar en** ese ordenador.
 
 Allí se construye siempre [sola, en un rail](../building/1-live-or-alone.md), con las reglas de la Spec. La sigues desde aquí.
 
@@ -32,7 +32,7 @@ Esta lista es todo lo que hay. Ninguna petición puede fusionar, ni cambiar un a
 
 ## Cuando ese ordenador no contesta {#no-answer}
 
-Tiene que estar encendido, despierto y con Specrails abierto. Cerrar su ventana no cierra Specrails: sigue en la bandeja. Si no, lo que has pedido lo espera una hora, o diez minutos si era para parar algo. Mientras tanto puedes elegir **Cancelar**. Pasado ese tiempo ya no se hace, y Specrails dice que el ordenador no estaba.
+El otro ordenador tiene que estar encendido, despierto y con Specrails en marcha. Cerrar la ventana no cierra Specrails: sigue en marcha en la barra de menús de un Mac, y en la bandeja en Windows y Linux. Si ese ordenador no está, lo que has pedido lo espera una hora, o diez minutos si era para parar algo. Mientras tanto puedes elegir **Cancelar**. Pasado ese tiempo ya no se hace, y Specrails dice que el ordenador no estaba.
 
 **Órdenes enviadas y recibidas**, en **Ajustes ▸ Perfiles**, lista los últimos 90 días en los dos ordenadores: qué se pidió, cuándo y cómo acabó. Lo que decía un mensaje no se guarda ahí.
 

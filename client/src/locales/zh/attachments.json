@@ -20,7 +20,7 @@
     "backToDesktop": "返回 Specrails",
     "download": "下载",
     "downloadFile": "下载 {{name}}",
-    "loading": "正在加载附件...",
+    "loading": "正在加载附件…",
     "loadError": "无法加载附件：{{error}}",
     "previewUnavailable": "此文件类型不支持预览。"
   }

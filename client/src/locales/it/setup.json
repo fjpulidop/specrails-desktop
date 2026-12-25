@@ -12,7 +12,7 @@
     "optional": "(facoltativo)",
     "namePlaceholder": "Il mio progetto",
     "nameHint": "Per impostazione predefinita usa il nome della directory",
-    "adding": "Aggiunta in corso...",
+    "adding": "Aggiunta in corso…",
     "submit": "Aggiungi progetto",
     "toolsRequired_one": "{{tools}} è richiesto per aggiungere un progetto",
     "toolsRequired_other": "{{tools}} sono richiesti per aggiungere un progetto",

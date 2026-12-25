@@ -78,7 +78,7 @@ In una missione:
 
 | Tasti | Cosa fa |
 | --- | --- |
-| **↑** | Modifica un messaggio in coda, dal campo di scrittura vuoto |
+| **↑** | Modifica un messaggio in coda, con la casella del messaggio vuota |
 | **/**, **@** | Comandi, menzioni |
 | **Esc** | Interrompe il turno dell’agente |
 | **Option+Cmd+[**, **Option+Cmd+]** | Passa da un riquadro diviso all’altro |

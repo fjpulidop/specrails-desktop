@@ -78,7 +78,7 @@ Numa missão:
 
 | Teclas | O que faz |
 | --- | --- |
-| **↑** | Editar uma mensagem em fila, a partir de um compositor vazio |
+| **↑** | Editar uma mensagem em fila, com a caixa de mensagem vazia |
 | **/**, **@** | Comandos, menções |
 | **Esc** | Interromper o turno do agente |
 | **Option+Cmd+[**, **Option+Cmd+]** | Mudar entre painéis divididos |

@@ -35,7 +35,7 @@ Puoi associare un telefono a più Desktop, per esempio un Mac di lavoro e uno di
 
 In una missione puoi:
 
-- guardare la risposta mentre l’agente la scrive, e cosa sta facendo intanto: sopra la casella del messaggio, la prima pillola è la Spec della missione (a che punto è e cosa manca), e altre aprono il suo piano e i suoi agenti;
+- guardare la risposta mentre l’agente la scrive, e cosa sta facendo intanto: sopra la casella del messaggio, il primo pulsante è la Spec della missione (a che punto è e cosa manca), e altri aprono il suo piano e i suoi agenti;
 - inviare un messaggio mentre lavora: aspetta sotto **In coda per il prossimo turno**, dove puoi modificarlo, usare **Indirizza ora** o rimuoverlo. Senza connessione parte da solo appena la connessione torna;
 - allegare una foto o un file con **+**;
 - vedere le app avviate dall’agente, con l’indirizzo per aprirle sulla tua rete.
@@ -44,7 +44,7 @@ Sotto ogni risposta dell’agente hai **Copia** e **Dirama da qui**. Un branch �
 
 ### Una Spec
 
-La schermata della Spec si apre dalla pillola nella chat, dal board o dai rail. Fa ciò che fa il pannello della Spec su Desktop:
+La schermata della Spec si apre dal suo pulsante nella chat, dal board o dai rail. Fa ciò che fa il pannello della Spec su Desktop:
 
 - **Mentre è un Intent**: leggerlo, rispondere a ciò che solo tu puoi decidere, cambiare ciò che vuoi e dire di sì una volta sola: **Costruisci ora**, **Lascia che si costruisca da solo** o **Salva e basta**. Un testo che contiene un percorso del tuo computer non si può modificare sul telefono: cambialo su Desktop.
 - **Salvata**: costruirla ora, oppure lasciare che si costruisca da sola con il suo limite.

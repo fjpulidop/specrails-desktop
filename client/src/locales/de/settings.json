@@ -372,8 +372,8 @@
     "heading": "Effekte",
     "description": "Visuelle Akzente in der App. Jeder lässt sich hier abschalten.",
     "thinkingHalo": {
-      "label": "Denk-Halo am Agent-Composer",
-      "description": "Während der Agent denkt oder schreibt, leuchtet ein kreisender Ring um die Eingabe – er blendet zu Beginn eines Zugs ein und aus, sobald die Antwort steht."
+      "label": "Denk-Halo um das Nachrichtenfeld",
+      "description": "Während der Agent denkt oder schreibt, kreist ein Lichtring um das Nachrichtenfeld. Er erscheint, wenn ein Zug beginnt, und verblasst, sobald die Antwort steht."
     },
     "reducedMotion": "Folgt der Systemeinstellung für reduzierte Bewegung: der Ring bleibt ein statisches Leuchten.",
     "preview": "Vorschau",

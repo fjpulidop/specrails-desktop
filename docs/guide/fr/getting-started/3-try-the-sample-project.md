@@ -10,7 +10,7 @@ Créer l'exemple n'exécute rien et ne coûte rien. Choisissez **Créer le proje
 
 ## Suivre les trois étapes
 
-Une petite carte guide montre le vrai Tableau, une étape à la fois. Vous pouvez la fermer ; la pastille **Projet exemple** la fait revenir.
+Une petite carte guide montre le vrai Tableau, une étape à la fois. Vous pouvez la fermer ; le bouton **Projet exemple** la fait revenir.
 
 1. **La Spec.** Chaque Spec dit quoi construire et comment savoir que c'est terminé.
 2. **Le rail.** **Construire la première Spec** la lance sur un rail : un agent la construit seul, prouve chaque critère d'acceptation et la livre. Si continuer l'obligeait à enfreindre une de ses [règles](../building/2-rules-and-limits.md), il s'arrête et dit laquelle.

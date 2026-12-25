@@ -78,7 +78,7 @@ In a mission:
 
 | Keys | What it does |
 | --- | --- |
-| **↑** | Edit a queued message, from an empty composer |
+| **↑** | Edit a queued message, from an empty message box |
 | **/**, **@** | Commands, mentions |
 | **Esc** | Interrupt the agent's turn |
 | **Option+Cmd+[**, **Option+Cmd+]** | Move between split panes |

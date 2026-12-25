@@ -20,7 +20,7 @@
     "backToDesktop": "Volver a Specrails",
     "download": "Descargar",
     "downloadFile": "Descargar {{name}}",
-    "loading": "Cargando adjunto...",
+    "loading": "Cargando adjunto…",
     "loadError": "No se pudo cargar el adjunto: {{error}}",
     "previewUnavailable": "Vista previa no disponible para este tipo de archivo."
   }

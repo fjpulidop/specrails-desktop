@@ -15,7 +15,7 @@ Eine allein gebaute Spec ist die Spec plus ihre Regeln, und nichts weiter. Alles
 
 Live gelten dieselben Regeln, nur dass es live kein Limit für Zeit oder Ausgaben gibt, sofern du keines setzt.
 
-## Sie für eine Spec ändern
+## Die Regeln einer Spec ändern
 
 Jede Regel lässt sich für eine Spec ändern: bevor sie auf ein Rail geht (**Limits…** beim Intent, **Allein bauen lassen…** bei einer gespeicherten Spec), mit **Mit mehr Spielraum erneut starten…** oder mit **Regeln ändern**. Einige Beispiele:
 
@@ -36,7 +36,7 @@ Jede neue Spec beginnt mit den Regeln des Projekts. Ändere sie unter **Projekte
 
 Das Limit der Spec gilt nur für diese Spec. Tägliche, wöchentliche und monatliche [Ausgabenlimits](../insights/1-spend-and-limits.md#daily-budget) für das Projekt und für die ganze App gelten darüber hinaus. Solange eines aufgebraucht ist:
 
-- Rails warten (**Wartet darauf, dass ein Ausgabenlimit zurückgesetzt oder erhöht wird.**) und machen von selbst weiter, sobald es zurückgesetzt wird oder du es erhöhst.
+- Rails warten (**Wartet darauf, dass ein Ausgabenlimit zurückgesetzt oder erhöht wird**) und machen von selbst weiter, sobald es zurückgesetzt wird oder du es erhöhst.
 - Eine Spec allein zu starten wird abgelehnt.
 - Live bauen geht weiter: Du bist ja dabei.
 

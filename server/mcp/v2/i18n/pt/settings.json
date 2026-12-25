@@ -1,6 +1,6 @@
 {
   "scope.app": "a app",
-  "summary.index": "{{count}} secções de definições. Leia uma com get e uma secção; terminal e os limites de gastos (secção budget) valem para toda a app, a menos que passe project.",
+  "summary.index": "{{count}} secções de definições. Leia uma com get e uma secção; terminal e os limites de gasto (secção budget) valem para toda a app, a menos que passe project.",
   "summary.get": "Definições de {{section}} de {{scope}}: {{count}} valores com a origem de cada um.",
   "summary.set": "{{section}} guardado para {{scope}}: {{keys}}.",
   "summary.checks_wait": "As verificações escritas por {{from}} esperam que a pessoa as aceite neste computador. Até lá são executadas as últimas aceites.",

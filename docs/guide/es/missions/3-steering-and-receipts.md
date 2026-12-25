@@ -4,7 +4,7 @@ Puedes preparar el siguiente mensaje mientras un agente trabaja, o guiarlo al in
 
 ## Poner en cola o guiar
 
-Enviar durante un turno deja el mensaje en cola para el siguiente turno. Los mensajes pendientes ofrecen **Guiar**, borrar y **Editar**. Con el compositor vacío, **↑**/**↓** también recorre la cola para que puedas editar un mensaje en cola en su sitio; al borrar uno aparece **Deshacer** durante unos segundos. Cuando la entrega ya está en curso, esas acciones se desactivan para no cambiar una entrada que el agente puede haber recibido ya.
+Enviar durante un turno deja el mensaje en cola para el siguiente turno. Los mensajes pendientes ofrecen **Guiar**, borrar y **Editar**. Con el cuadro de mensaje vacío, **↑**/**↓** también recorre la cola para que puedas editar un mensaje en cola en su sitio; al borrar uno aparece **Deshacer** durante unos segundos. Cuando la entrega ya está en curso, esas acciones se desactivan para no cambiar una entrada que el agente puede haber recibido ya.
 
 Con Claude y Codex, el agente recibe un mensaje guiado mientras trabaja. Otros motores lo reciben en el siguiente punto seguro, o al empezar el siguiente turno. Guiar no deshace lo que el agente ya ha hecho.
 
@@ -22,8 +22,8 @@ Pasa el cursor sobre el acuse para ver su explicación. Que el modelo responda d
 
 ## Teclado y comandos
 
-**Esc** interrumpe el turno en curso: un aviso ofrece **Deshacer** durante un instante, y un segundo **Esc** lo detiene al momento. **⌘↵** (Ctrl+Enter en Windows y Linux) envía aunque haya un menú abierto, y **⌘K** (Ctrl+K) devuelve el cursor al compositor.
+**Esc** interrumpe el turno en curso: un aviso ofrece **Deshacer** durante un instante, y un segundo **Esc** lo detiene al momento. **⌘↵** (Ctrl+Enter en Windows y Linux) envía aunque haya un menú abierto, y **⌘K** (Ctrl+K) devuelve el cursor al cuadro de mensaje.
 
-Escribe **/** al principio del compositor para ver los comandos: `/model`, `/effort`, `/plan`, `/compact` (o `/fresh`), `/interrupt`, `/steer`, `/queue`, `/cost` y `/help`. Cualquier otro texto que empiece por **/** se envía al agente tal como lo escribiste. Escribe **@** para mencionar un archivo o una Spec: `@spec:` y `@file:` acotan la lista, y basta con que las letras vayan en orden (`@agcomp` encuentra `AgentComposer.tsx`).
+Escribe **/** al principio del cuadro de mensaje para ver los comandos: `/model`, `/effort`, `/plan`, `/compact` (o `/fresh`), `/interrupt`, `/steer`, `/queue`, `/cost` y `/help`. Cualquier otro texto que empiece por **/** se envía al agente tal como lo escribiste. Escribe **@** para mencionar un archivo o una Spec: `@spec:` y `@file:` acotan la lista, y basta con que las letras vayan en orden (`@agcomp` encuentra `AgentComposer.tsx`).
 
 Mientras el agente trabaja, cada llamada a una herramienta aparece como una fila con su duración; selecciónala para ver la entrada y la salida completas. Las ediciones de archivos muestran sus cambios en línea.

@@ -20,7 +20,7 @@
     "backToDesktop": "Specrails に戻る",
     "download": "ダウンロード",
     "downloadFile": "{{name}} をダウンロード",
-    "loading": "添付ファイルを読み込み中...",
+    "loading": "添付ファイルを読み込み中…",
     "loadError": "添付ファイルを読み込めませんでした：{{error}}",
     "previewUnavailable": "このファイル形式のプレビューには対応していません。"
   }

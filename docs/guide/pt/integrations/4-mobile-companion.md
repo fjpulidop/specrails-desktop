@@ -35,7 +35,7 @@ Pode emparelhar um telemóvel com vários Desktops, como um Mac do trabalho e ou
 
 Numa missão pode:
 
-- ver a resposta enquanto o agente a escreve, e o que está a fazer entretanto: por cima da caixa de mensagem, a primeira pílula é a Spec da missão (em que ponto está e o que falta), e outras abrem o seu plano e os seus agentes;
+- ver a resposta enquanto o agente a escreve, e o que está a fazer entretanto: por cima da caixa de mensagem, o primeiro botão é a Spec da missão (em que ponto está e o que falta), e outros abrem o seu plano e os seus agentes;
 - enviar uma mensagem enquanto ele trabalha: fica em **Em fila para o próximo turno**, onde a pode editar, **Orientar agora** ou remover. Sem ligação, segue sozinha quando a ligação voltar;
 - anexar uma foto ou um ficheiro com **+**;
 - ver as apps que o agente iniciou, com o endereço para as abrir na sua rede.
@@ -44,7 +44,7 @@ Por baixo de cada resposta do agente tem **Copiar** e **Ramificar a partir daqui
 
 ### Uma Spec
 
-O ecrã da Spec abre a partir da pílula no chat, do quadro ou dos rails. Faz o mesmo que o painel da Spec no Desktop:
+O ecrã da Spec abre a partir do seu botão no chat, do quadro ou dos rails. Faz o mesmo que o painel da Spec no Desktop:
 
 - **Enquanto é um Intent**: leia-o, responda ao que lhe cabe decidir, altere o que quiser e diga que sim uma só vez: **Construir agora**, **Que se construa sozinho** ou **Só guardar**. O texto que contenha um caminho do seu computador não pode ser editado no telemóvel: altere-o no Desktop.
 - **Guardada**: construa-a agora, ou deixe o agente construí-la sozinho, dentro do limite dela.

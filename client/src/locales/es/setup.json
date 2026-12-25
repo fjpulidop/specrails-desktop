@@ -12,7 +12,7 @@
     "optional": "(opcional)",
     "namePlaceholder": "Mi proyecto",
     "nameHint": "Por defecto, el nombre del directorio",
-    "adding": "Añadiendo...",
+    "adding": "Añadiendo…",
     "submit": "Añadir proyecto",
     "toolsRequired_one": "Se necesita {{tools}} para añadir un proyecto",
     "toolsRequired_other": "Se necesitan {{tools}} para añadir un proyecto",

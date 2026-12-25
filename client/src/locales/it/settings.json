@@ -335,7 +335,7 @@
       "probeFailed": "Specrails non è riuscito a leggere {{shell}}. Correggi il profilo o avvia Specrails da un terminale, poi verifica di nuovo.",
       "pending": "Specrails sta leggendo la tua login shell."
     },
-    "recheck": "Verifica di nuovo",
+    "recheck": "Controlla di nuovo",
     "checking": "Verifica…",
     "lastChecked": "Ultima verifica alle {{time}}",
     "statusUnavailable": "Impossibile leggere lo stato dell'ambiente.",
@@ -372,8 +372,8 @@
     "heading": "Effetti",
     "description": "Tocchi visivi dell'app. Ognuno si può disattivare qui.",
     "thinkingHalo": {
-      "label": "Alone di riflessione sul composer dell'agente",
-      "description": "Mentre l’agente pensa o scrive, un anello in orbita brilla attorno al compositore: compare all’inizio di un turno e svanisce quando la risposta si conclude."
+      "label": "Alone di riflessione attorno alla casella del messaggio",
+      "description": "Mentre l’agente pensa o scrive, un anello di luce gira attorno alla casella del messaggio. Compare all’inizio di un turno e svanisce quando la risposta è finita."
     },
     "reducedMotion": "Rispetta l'impostazione di sistema per la riduzione del movimento: l'anello resta un bagliore statico.",
     "preview": "Anteprima",

@@ -4,7 +4,7 @@ Du kannst die nächste Nachricht vorbereiten, während ein Agent arbeitet, oder 
 
 ## Einreihen oder steuern
 
-Wer während eines Zugs sendet, reiht die Nachricht für den nächsten Zug ein. Wartende Nachrichten bieten **Steuern**, Löschen und **Bearbeiten**. Bei leerem Eingabefeld wandern **↑**/**↓** auch durch die Warteschlange, sodass du eine eingereihte Nachricht an Ort und Stelle bearbeiten kannst; nach dem Löschen einer Nachricht erscheint einige Sekunden lang **Rückgängig**. Sobald die Zustellung läuft, sind diese Aktionen deaktiviert, damit keine Eingabe geändert wird, die der Agent vielleicht schon erhalten hat.
+Wer während eines Zugs sendet, reiht die Nachricht für den nächsten Zug ein. Wartende Nachrichten bieten **Steuern**, Löschen und **Bearbeiten**. Bei leerem Nachrichtenfeld wandern **↑**/**↓** auch durch die Warteschlange, sodass du eine eingereihte Nachricht an Ort und Stelle bearbeiten kannst; nach dem Löschen einer Nachricht erscheint einige Sekunden lang **Rückgängig**. Sobald die Zustellung läuft, sind diese Aktionen deaktiviert, damit keine Eingabe geändert wird, die der Agent vielleicht schon erhalten hat.
 
 Bei Claude und Codex erhält der Agent eine gesteuerte Nachricht, während er arbeitet. Andere Engines erhalten sie am nächsten sicheren Punkt oder zu Beginn des nächsten Zugs. Steuern macht nicht rückgängig, was der Agent schon getan hat.
 
@@ -22,8 +22,8 @@ Halte die Maus über die Bestätigung, um ihre Erklärung zu sehen. Eine später
 
 ## Tastatur und Befehle
 
-**Esc** unterbricht den laufenden Zug: Eine Meldung bietet kurz **Rückgängig** an, ein zweites **Esc** stoppt ihn sofort. **⌘↵** (Strg+Enter unter Windows und Linux) sendet auch bei offenem Menü, und **⌘K** (Strg+K) setzt den Cursor zurück in das Eingabefeld.
+**Esc** unterbricht den laufenden Zug: Eine Meldung bietet kurz **Rückgängig** an, ein zweites **Esc** stoppt ihn sofort. **⌘↵** (Strg+Enter unter Windows und Linux) sendet auch bei offenem Menü, und **⌘K** (Strg+K) setzt den Cursor zurück in das Nachrichtenfeld.
 
-Tippe **/** am Anfang des Eingabefelds für Befehle: `/model`, `/effort`, `/plan`, `/compact` (oder `/fresh`), `/interrupt`, `/steer`, `/queue`, `/cost` und `/help`. Jeder andere Text, der mit **/** beginnt, geht unverändert an den Agenten. Tippe **@**, um eine Datei oder eine Spec zu erwähnen: `@spec:` und `@file:` grenzen die Liste ein, und die Buchstaben müssen nur in der richtigen Reihenfolge stehen (`@agcomp` findet `AgentComposer.tsx`).
+Tippe **/** am Anfang des Nachrichtenfelds für Befehle: `/model`, `/effort`, `/plan`, `/compact` (oder `/fresh`), `/interrupt`, `/steer`, `/queue`, `/cost` und `/help`. Jeder andere Text, der mit **/** beginnt, geht unverändert an den Agenten. Tippe **@**, um eine Datei oder eine Spec zu erwähnen: `@spec:` und `@file:` grenzen die Liste ein, und die Buchstaben müssen nur in der richtigen Reihenfolge stehen (`@agcomp` findet `AgentComposer.tsx`).
 
 Während der Agent arbeitet, erscheint jeder Tool-Aufruf als Zeile mit seiner Dauer; wähle sie aus, um die ganze Eingabe und Ausgabe zu sehen. Dateiänderungen zeigen ihre Änderungen direkt an.

@@ -21,7 +21,7 @@
     "status": "Status",
     "priority": "Priority",
     "labels": "Labels",
-    "markdownPlaceholder": "Markdown description...",
+    "markdownPlaceholder": "Markdown description…",
     "supportsMarkdown": "Supports markdown",
     "removeLabel": "Remove label {{label}}"
   },
@@ -40,10 +40,10 @@
     "compare": "Compare",
     "compareTooltip": "Compare with another Spec",
     "doneEditing": "Done editing",
-    "addDescription": "Add a description...",
+    "addDescription": "Add a description…",
     "prerequisites": "Prerequisites",
     "addLabel": "Add label",
-    "addLabelPlaceholder": "Add label...",
+    "addLabelPlaceholder": "Add label…",
     "effort": "Effort",
     "assignee": "Assignee"
   },

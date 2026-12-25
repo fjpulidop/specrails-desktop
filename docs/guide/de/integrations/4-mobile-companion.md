@@ -35,7 +35,7 @@ Du kannst ein Telefon mit mehreren Desktops koppeln, etwa dem Mac im Büro und d
 
 In einer Mission kannst du:
 
-- die Antwort lesen, während der Agent sie schreibt, und sehen, was er gerade tut: Über dem Nachrichtenfeld ist die erste Pille die Spec der Mission (wo sie steht und was noch fehlt), andere öffnen ihren Plan und ihre Agenten;
+- die Antwort lesen, während der Agent sie schreibt, und sehen, was er gerade tut: Über dem Nachrichtenfeld ist die erste Schaltfläche die Spec der Mission (wo sie steht und was noch fehlt), andere öffnen ihren Plan und ihre Agenten;
 - eine Nachricht schicken, während er arbeitet: Sie wartet unter **Für den nächsten Zug eingereiht**, wo du sie bearbeiten, **Jetzt steuern** oder entfernen kannst. Ohne Verbindung geht sie von selbst raus, sobald die Verbindung wieder da ist;
 - mit **+** ein Foto oder eine Datei anhängen;
 - die Apps sehen, die der Agent gestartet hat, mit der Adresse, unter der du sie in deinem Netz öffnest.
@@ -44,7 +44,7 @@ Unter jeder Antwort des Agenten stehen **Kopieren** und **Ab hier abzweigen**. E
 
 ### Eine Spec
 
-Der Spec-Bildschirm öffnet sich über die Pille im Chat, vom Board oder von den Rails aus. Er kann, was das Spec-Panel in Desktop kann:
+Der Spec-Bildschirm öffnet sich über seine Schaltfläche im Chat, vom Board oder von den Rails aus. Er kann, was das Spec-Panel in Desktop kann:
 
 - **Solange sie ein Intent ist**: ihn lesen, beantworten, was bei dir liegt, ändern, was du willst, und einmal Ja sagen: **Jetzt bauen**, **Allein bauen lassen** oder **Nur speichern**. Text, der einen Pfad deines Computers enthält, lässt sich auf dem Telefon nicht bearbeiten: Ändere ihn in Desktop.
 - **Gespeichert**: sie jetzt bauen oder mit ihrem Limit allein bauen lassen.

@@ -35,7 +35,7 @@ You can pair one phone with several Desktops, such as a work Mac and a home Mac.
 
 In a mission you can:
 
-- watch the reply as the agent writes it, and what it is doing meanwhile: above the message box, the first pill is the mission's Spec (where it stands and what is left), and others open its plan and its agents;
+- watch the reply as the agent writes it, and what it is doing meanwhile: above the message box, the first button is the mission's Spec (where it stands and what is left), and others open its plan and its agents;
 - send a message while it works: it waits under **Queued for the next turn**, where you can edit it, **Steer now** or remove it. Without a connection it goes out on its own when the connection is back;
 - attach a photo or a file with **+**;
 - see the apps the agent started, with the address to open them on your network.
@@ -44,7 +44,7 @@ Under each agent reply you have **Copy** and **Branch from here**. A branch is a
 
 ### A Spec
 
-The Spec screen opens from the pill in the chat, from the board or from the rails. It does what the Spec panel does on Desktop:
+The Spec screen opens from its button in the chat, from the board or from the rails. It does what the Spec panel does on Desktop:
 
 - **While it is an Intent**: read it, answer what is yours to decide, change what you want and say yes once: **Build it now**, **Leave it to build alone** or **Just save it**. Text that contains a path of your computer cannot be edited on the phone: change it on Desktop.
 - **Saved**: build it now, or leave it to build alone with its limit.

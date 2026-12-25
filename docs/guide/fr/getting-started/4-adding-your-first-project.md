@@ -23,7 +23,7 @@ Un projet qui est déjà dans un profil dans le cloud ne s'ajoute pas une second
 
 Specrails vérifie d'abord les outils requis. S'il manque quelque chose d'essentiel, le bouton reste désactivé et **Plus d'infos** indique comment l'installer.
 
-Le projet apparaît aussitôt dans la barre latérale, et les missions fonctionnent tout de suite. Si la préparation du projet échoue, sa ligne indique **Échec de la préparation de l'espace de travail — cliquez pour réessayer**.
+Le projet apparaît aussitôt dans la barre latérale, et les missions fonctionnent tout de suite.
 
 Ajouter un projet ne modifie pas votre dépôt. Specrails garde ses propres fichiers en dehors ; voir [où vivent vos données](../settings/4-where-your-data-lives.md).
 

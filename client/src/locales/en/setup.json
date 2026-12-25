@@ -12,7 +12,7 @@
     "optional": "(optional)",
     "namePlaceholder": "My project",
     "nameHint": "Defaults to the directory name",
-    "adding": "Adding...",
+    "adding": "Adding…",
     "submit": "Add project",
     "toolsRequired_one": "{{tools}} is required to add a project",
     "toolsRequired_other": "{{tools}} are required to add a project",

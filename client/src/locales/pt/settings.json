@@ -144,7 +144,7 @@
   },
   "mobile": {
     "heading": "Companion móvel",
-    "description": "Controle o Specrails a partir da app Specrails Companion no seu telemóvel, com uma ligação direta a este computador. Desativado por omissão. Um telemóvel emparelhado pode acompanhar as suas missões e Specs, responder, lançar, entregar, integrar, descartar e mudar as definições de um projeto e os limites de gastos, até onde os níveis de permissão do MCP o permitam. As restantes definições da app ficam neste computador.",
+    "description": "Controle o Specrails a partir da app Specrails Companion no seu telemóvel, com uma ligação direta a este computador. Desativado por omissão. Um telemóvel emparelhado pode acompanhar as suas missões e Specs, responder, lançar, entregar, integrar, descartar e mudar as definições de um projeto e os limites de gasto, até onde os níveis de permissão do MCP o permitam. As restantes definições da app ficam neste computador.",
     "accessOn": "Acesso móvel ligado",
     "accessOff": "Acesso móvel desligado",
     "listeningOnPort": "À escuta na porta {{port}}",
@@ -372,8 +372,8 @@
     "heading": "Efeitos",
     "description": "Detalhes visuais da app. Cada um pode ser desativado aqui.",
     "thinkingHalo": {
-      "label": "Halo de raciocínio no compositor do agente",
-      "description": "Enquanto o agente pensa ou escreve, um anel em órbita brilha à volta do editor: aparece quando um turno começa e desvanece quando a resposta termina."
+      "label": "Halo de raciocínio à volta da caixa de mensagem",
+      "description": "Enquanto o agente pensa ou escreve, um anel de luz gira à volta da caixa de mensagem. Aparece quando um turno começa e desvanece quando a resposta termina."
     },
     "reducedMotion": "Respeita a definição de movimento reduzido do sistema: o anel fica como um brilho estático.",
     "preview": "Pré-visualização",

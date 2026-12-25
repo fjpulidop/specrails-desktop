@@ -389,7 +389,7 @@
     "copy": "复制",
     "copied": "已复制",
     "close": "关闭",
-    "retired": "已停用",
+    "retired": "已撤回",
     "active": "有效"
   },
   "notices": {
@@ -642,7 +642,7 @@
     "mode": "构建方式",
     "autoCheck": "自动检查",
     "heldReason": "等待原因",
-    "retiredBy": "有效或已停用",
+    "retiredBy": "有效或已撤回",
     "shown": "如何确认",
     "seeing": "如何看到效果",
     "completes": "之后再补充的内容",

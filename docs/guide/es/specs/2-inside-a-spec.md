@@ -17,7 +17,7 @@ Una Spec guardada conserva lo acordado y, mientras se construye, todo lo que le 
 En la conversación que la construye, la fila de encima del cuadro de mensaje abre el **panel de la Spec**: la misma imagen que ve el agente.
 
 - Cada criterio y cómo está: **Sin prueba**, **Con prueba**, **Verificado sobre el contenido actual**, **A tu juicio**, o **Retirado** por una enmienda.
-- **Qué falta para entregar**: criterios sin prueba, enmiendas que esperan por ti, hallazgos que bloquean, contenido sin verificar o sin revisar.
+- **Qué falta para entregar**: criterios sin prueba, enmiendas que te esperan, hallazgos que bloquean, contenido sin verificar o sin revisar.
 - **Última verificación**, **Revisión**, **Decisiones y enmiendas**, **Reglas y límite** y **Lo que hizo el supervisor**.
 - **Te toca a ti**, arriba: una fila por cada cosa que tienes que decidir.
 

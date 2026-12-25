@@ -23,7 +23,7 @@ Um projeto que já está num perfil na nuvem não se volta a adicionar: [abra-o 
 
 O Specrails verifica primeiro as ferramentas necessárias. Se faltar algo essencial, o botão fica desativado e **Mais informações** mostra como o instalar.
 
-O projeto aparece logo na barra lateral, e as missões funcionam de imediato. Se a preparação do projeto falhar, a sua linha diz **Falha na preparação do espaço de trabalho — clique para tentar de novo**.
+O projeto aparece logo na barra lateral, e as missões funcionam de imediato.
 
 Adicionar um projeto não altera o seu repositório. O Specrails guarda os seus próprios ficheiros fora dele; veja [onde ficam os seus dados](../settings/4-where-your-data-lives.md).
 

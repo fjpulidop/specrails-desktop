@@ -515,7 +515,7 @@
     "moreRules": "Más reglas",
     "forProject": "Usar también estas reglas en las próximas Specs de este proyecto",
     "title": {
-      "launch": "Que se construya en un rail",
+      "launch": "Que se construya sola, en un rail",
       "relaunch": "Relanzar con más margen",
       "rules": "Las reglas de esta Spec"
     },

@@ -1120,7 +1120,7 @@
     },
     "help": {
       "description": "Comandi, scorciatoie e menzioni",
-      "title": "Aiuto del compositore",
+      "title": "Aiuto della casella del messaggio",
       "commands": "Comandi",
       "keys": "Tasti",
       "mentions": "Menzioni",
@@ -1134,7 +1134,7 @@
     "newLine": "Nuova riga",
     "interrupt": "Interrompi il turno in corso (Annulla per un attimo; di nuovo Esc: subito)",
     "editQueued": "Modifica l’ultimo messaggio in coda (altrimenti: messaggi precedenti)",
-    "focusComposer": "Vai al compositore (di nuovo: tavolozza comandi)",
+    "focusComposer": "Vai alla casella del messaggio (di nuovo: tavolozza comandi)",
     "pickReply": "Scegli una risposta suggerita",
     "interrupting": "Interruzione del turno…",
     "interruptingHint": "Di nuovo Esc lo ferma subito."

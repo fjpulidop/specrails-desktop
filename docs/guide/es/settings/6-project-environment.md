@@ -30,7 +30,7 @@ En **Entorno ▸ Archivos de entorno en las copias de las Specs**, **Copiar los 
 
 Un cambio se aplica a los agentes que se inicien después. Si una herramienta deja de funcionar en Mínimo, añade el nombre de su variable.
 
-## Turna el trabajo pesado {#work-slots}
+## Haz que el trabajo pesado se turne {#work-slots}
 
 Cuando varios agentes compilan o lanzan baterías de pruebas completas a la vez, la máquina se ralentiza para todos. **Entorno ▸ Plazas de ejecución** hace que ese trabajo se turne. Está desactivado hasta que añades una clase; **Añadir el preajuste heavy** añade una plaza compartida por todos los proyectos de esta máquina.
 

@@ -21,7 +21,7 @@
     "status": "ステータス",
     "priority": "優先度",
     "labels": "ラベル",
-    "markdownPlaceholder": "Markdown で説明...",
+    "markdownPlaceholder": "Markdown で説明…",
     "supportsMarkdown": "Markdown 対応",
     "removeLabel": "ラベル {{label}} を削除"
   },
@@ -40,10 +40,10 @@
     "compare": "比較",
     "compareTooltip": "別の Spec と比較",
     "doneEditing": "編集を終了",
-    "addDescription": "説明を追加...",
+    "addDescription": "説明を追加…",
     "prerequisites": "前提条件",
     "addLabel": "ラベルを追加",
-    "addLabelPlaceholder": "ラベルを追加...",
+    "addLabelPlaceholder": "ラベルを追加…",
     "effort": "思考の深さ",
     "assignee": "担当者"
   },

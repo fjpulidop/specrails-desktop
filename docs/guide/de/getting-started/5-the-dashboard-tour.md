@@ -78,7 +78,7 @@ In einer Mission:
 
 | Tasten | Was sie tun |
 | --- | --- |
-| **↑** | Eine Nachricht in der Warteschlange bearbeiten, aus einem leeren Eingabefeld |
+| **↑** | Eine Nachricht in der Warteschlange bearbeiten, aus einem leeren Nachrichtenfeld |
 | **/**, **@** | Befehle, Erwähnungen |
 | **Esc** | Den Zug des Agenten unterbrechen |
 | **Option+Cmd+[**, **Option+Cmd+]** | Zwischen geteilten Bereichen wechseln |

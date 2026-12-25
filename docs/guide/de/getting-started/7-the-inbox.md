@@ -2,20 +2,21 @@
 
 Die Schaltfläche **Offen** in der Titelleiste (**Cmd+Shift+I**, **Ctrl+Alt+I** unter Windows und Linux) öffnet die Liste **Offen**: alles, in jedem Projekt, was auf dich wartet. Nichts darin geht weiter, bis du antwortest.
 
-## Was er auflistet
+## Was in der Liste steht
 
 | Eintrag | Was auf dich wartet |
 | --- | --- |
 | **Ein Intent wartet auf dein Wort**, **Eine Frage wartet auf dich** | Ein Intent oder ein ganzer Plan ist gelesen und wartet auf dein Ja oder auf eine Antwort, die nur du geben kannst |
+| **Konnte nicht starten** | Du hast Ja zum Bauen einer Spec oder eines Plans gesagt, und etwas hat den Start verhindert. In der Zeile steht, was |
 | **Spec gestoppt** | Eine allein gebaute Spec hat gestoppt und sagt, welche Regel sie gestoppt hat. Nimm sie live wieder auf, starte sie mit mehr Spielraum erneut oder verwirf sie |
 | **Änderung eines Kriteriums angefragt** | Der Agent bittet darum, ein Kriterium hinzuzufügen, zu ändern oder zurückzuziehen. Nimm es an oder lehne es ab |
-| **Bereit: wartet auf dein Wort** | Eine live gebaute Spec hat jeden Check bestanden und wartet auf deine Freigabe zum Liefern |
+| **Bereit: wartet auf dein Wort** | Eine live gebaute Spec hat jede Prüfung bestanden und wartet auf deine Freigabe zum Liefern |
 | **Review-Befunde blockieren noch** | Die Reviews sind aufgebraucht, und es bleiben blockierende Befunde. Liefere mit sichtbaren Befunden oder arbeite weiter |
 | **Kette wartet auf eine gestoppte Spec**, **Kette angehalten** | Eine [Kette](../building/4-chains.md) kann erst weitergehen, wenn du handelst |
 | **Niemand baut mehr daran** | Der Computer, der an einer Spec oder einer Kette gebaut hat, gehört nicht mehr zu deinen. Du kannst [auf diesem weitermachen](../cloud/2-several-computers.md#continue-here) |
-| Ein Ausgabenlimit erreicht | Rails warten, bis das Limit zurückgesetzt wird oder du es erhöhst. Siehe [Ausgabenlimits](../insights/1-spend-and-limits.md#daily-budget) |
+| **Arbeit pausiert** | Ein Ausgabenlimit ist aufgebraucht: Rails warten, bis es zurückgesetzt wird oder du es erhöhst. Siehe [Ausgabenlimits](../insights/1-spend-and-limits.md#daily-budget) |
 | **Jira-Sync fehlgeschlagen** | Die Bewegung einer Spec hat ihr Jira-Ticket nicht erreicht. Siehe [Jira](../integrations/3-jira-integration.md) |
-| **Wartet auf deine Antwort** | Eine Mission fragt dich etwas oder wartet darauf, dass ihre Verbindung zurückkommt |
+| **Verbindung verloren · wartet auf dich** | Eine Mission konnte ihren KI-Anbieter nicht erreichen und versucht es nicht mehr. Öffne sie, um es erneut zu versuchen |
 
 Die Einträge sind nach Projekt gruppiert. Jede Zeile hat eine Hauptschaltfläche, etwa **Spec öffnen**, **Kette öffnen**, **Mission öffnen**, **Erneut versuchen** oder **Limit erhöhen**. **Weitere Aktionen** bietet **1 Stunde zurückstellen**, **Bis morgen zurückstellen**, **Erledigt**, **Als gelesen markieren** oder **Als ungelesen markieren** und das Stummschalten des Projekts. Ein zurückgestellter oder erledigter Eintrag kommt von selbst zurück, wenn sich sein Zustand ändert.
 

@@ -19,7 +19,7 @@ En cualquier caso, Desktop es el único software de Specrails que instalas. Spec
 
 ## Completa la configuración
 
-Instala y inicia sesión en al menos un proveedor compatible con su propio CLI: Claude Code, Codex, Gemini o Kimi. También puedes conectar un [motor local](../integrations/1-ai-providers.md) en su lugar. Specrails detecta los CLI instalados; si falta una herramienta necesaria, **Más información** muestra los comandos de instalación para tu sistema operativo, y puedes comprobarlo de nuevo sin reiniciar.
+Instala al menos un proveedor compatible e inicia sesión en él con su propio CLI: Claude Code, Codex, Gemini o Kimi. También puedes conectar un [motor local](../integrations/1-ai-providers.md) en su lugar. Specrails detecta los CLI instalados; si falta una herramienta necesaria, **Más información** muestra los comandos de instalación para tu sistema operativo, y puedes comprobarlo de nuevo sin reiniciar.
 
 No hay que crear ninguna cuenta. Specrails se abre en Misión, y un tour guiado corto te lo enseña con tarjetas pequeñas. En la primera eliges el idioma y un aspecto claro u oscuro; **Saltar** lo termina en cualquier momento.
 

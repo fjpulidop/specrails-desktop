@@ -363,7 +363,7 @@
     "failed": "Não foi possível mover esta missão. O rascunho foi preservado.",
     "dismiss": "Fechar aviso",
     "wrongMission": "Abra esta missão antes de a mover.",
-    "finishPending": "Conclui a operação em curso ou guarda ou cancela a mensagem ou a captura antes de mover a missão."
+    "finishPending": "Conclua a operação em curso, ou guarde ou cancele a mensagem ou a captura antes de mover a missão."
   },
   "split": {
     "open": "Vista dividida",
@@ -1120,7 +1120,7 @@
     },
     "help": {
       "description": "Comandos, atalhos e menções",
-      "title": "Ajuda do editor",
+      "title": "Ajuda da caixa de mensagem",
       "commands": "Comandos",
       "keys": "Teclas",
       "mentions": "Menções",
@@ -1134,7 +1134,7 @@
     "newLine": "Nova linha",
     "interrupt": "Interromper o turno em andamento (Desfazer por um instante; Esc de novo: já)",
     "editQueued": "Editar a última mensagem na fila (senão: mensagens anteriores)",
-    "focusComposer": "Ir para o editor (de novo: paleta de comandos)",
+    "focusComposer": "Ir para a caixa de mensagem (de novo: paleta de comandos)",
     "pickReply": "Escolher uma resposta sugerida",
     "interrupting": "A interromper o turno…",
     "interruptingHint": "Esc de novo para agora."

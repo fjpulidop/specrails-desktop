@@ -24,7 +24,7 @@
     "intentAsks_one": "Uma pergunta espera por si",
     "intentAsks_other": "{{count}} perguntas esperam por si",
     "deliveryWord": "Pronta: aguarda a sua palavra",
-    "deliveryFindings": "Achados da revisão ainda o bloqueiam",
+    "deliveryFindings": "Constatações da revisão ainda o bloqueiam",
     "chainStopped": "Cadeia à espera de uma Spec parada",
     "chainHeld": "Cadeia retida",
     "abandoned": "Já ninguém a constrói"

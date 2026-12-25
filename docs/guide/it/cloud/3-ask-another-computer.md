@@ -14,7 +14,7 @@ Vale in un solo senso. Se vuoi che ciascuno possa chiedere all’altro, attivalo
 
 ## Scegliere dove costruire {#where}
 
-**Lancia su un rail…**, su una Spec, e **Lancia…**, su una catena, hanno un elenco chiamato **Dove**: **Questo computer** e gli altri. Scegline un altro e Specrails gli chiede che cosa ha. Vedi che cosa manca lì, quali agenti e modelli può usare e quante Spec ha già sui rail. Poi scegli **Lancia su** quel computer.
+**Lascia che si costruisca da sola…**, su una Spec, e **Costruisci il piano…**, su una catena, hanno un elenco chiamato **Dove**: **Questo computer** e gli altri. Scegline un altro e Specrails gli chiede che cosa ha. Vedi che cosa manca lì, quali agenti e modelli può usare e quante Spec ha già sui rail. Poi scegli **Lancia su** quel computer.
 
 Lì una Spec viene sempre costruita [da sola, su un rail](../building/1-live-or-alone.md), con le sue regole. La segui da qui.
 
@@ -32,7 +32,7 @@ Non c’è altro oltre a questo elenco. Nessuna richiesta può unire, cambiare u
 
 ## Quando quel computer non risponde {#no-answer}
 
-Deve essere acceso, attivo e con Specrails aperto. Chiudere la finestra non chiude Specrails: continua nell’area di notifica. Se non lo è, ciò che hai chiesto lo aspetta per un’ora, o per dieci minuti se serviva a fermare qualcosa. Intanto puoi scegliere **Annulla**. Dopo non viene più fatto, e c’è scritto che il computer non c’era.
+L’altro computer deve essere acceso, attivo e con Specrails in esecuzione. Chiudere la finestra non chiude Specrails: continua nella barra dei menu su un Mac, e nell’area di notifica su Windows e Linux. Se quel computer non c’è, ciò che hai chiesto lo aspetta per un’ora, o per dieci minuti se serviva a fermare qualcosa. Intanto puoi scegliere **Annulla**. Dopo non viene più fatto, e Specrails dice che il computer non c’era.
 
 **Richieste inviate e ricevute**, in **Impostazioni ▸ Profili**, elenca gli ultimi 90 giorni su entrambi i computer: che cosa è stato chiesto, quando e com’è finita. Ciò che diceva un messaggio non viene conservato lì.
 

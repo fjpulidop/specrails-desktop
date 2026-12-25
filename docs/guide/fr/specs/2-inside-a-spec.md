@@ -14,7 +14,7 @@ Une Spec enregistrée garde ce qui a été convenu et, au fil de sa construction
 
 ## Le panneau de la Spec
 
-Dans la conversation qui la construit, la ligne au-dessus de la zone de saisie ouvre le **panneau de la Spec** : la même image que celle que voit l'agent.
+Dans la conversation qui la construit, la ligne au-dessus de la zone de message ouvre le **panneau de la Spec** : la même image que celle que voit l'agent.
 
 - Chaque critère et où il en est : **Sans preuve**, **Avec preuve**, **Vérifié sur le contenu actuel**, **À vous de juger**, ou **Retiré** par un amendement.
 - **Ce qu’il reste avant de livrer** : critères sans preuve, amendements qui vous attendent, constats bloquants, contenu non vérifié ou non relu.

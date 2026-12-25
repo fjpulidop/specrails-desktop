@@ -14,7 +14,7 @@ Cela ne vaut que dans un sens. Pour que chacun puisse demander à l'autre, activ
 
 ## Choisir où construire {#where}
 
-**Lancer sur un rail…**, sur une Spec, et **Lancer…**, sur une chaîne, ont une liste appelée **Où** : **Cet ordinateur** et les autres. Choisissez-en un autre et Specrails lui demande ce qu'il a. Vous voyez ce qui manque là-bas, quels agents et quels modèles il peut utiliser et combien de Specs il a déjà sur des rails. Choisissez ensuite **Lancer sur**, suivi de son nom.
+**La laisser se construire seule…**, sur une Spec, et **Construire le plan…**, sur une chaîne, ont une liste appelée **Où** : **Cet ordinateur** et les autres. Choisissez-en un autre et Specrails lui demande ce qu'il a. Vous voyez ce qui manque là-bas, quels agents et quels modèles il peut utiliser et combien de Specs il a déjà sur des rails. Choisissez ensuite **Lancer sur**, suivi de son nom.
 
 Là-bas, une Spec est toujours construite [seule, sur un rail](../building/1-live-or-alone.md), avec ses règles. Vous la suivez d'ici.
 
@@ -32,7 +32,7 @@ Il n'y a rien d'autre que cette liste. Aucune demande ne peut fusionner, modifie
 
 ## Quand l'autre ordinateur ne répond pas {#no-answer}
 
-Il doit être allumé, éveillé et avec Specrails ouvert. Fermer la fenêtre ne quitte pas Specrails : il continue dans la zone de notification. Sinon, ce que vous avez demandé l'attend pendant une heure, ou dix minutes s'il s'agissait d'arrêter quelque chose. D'ici là, vous pouvez choisir **Annuler**. Passé ce délai, ce n'est plus fait, et il est indiqué que l'ordinateur n'était pas là.
+L'autre ordinateur doit être allumé, éveillé et avec Specrails en marche. Fermer la fenêtre ne quitte pas Specrails : il continue dans la barre des menus sur un Mac, et dans la zone de notification sous Windows et Linux. Si cet ordinateur n'est pas là, ce que vous avez demandé l'attend pendant une heure, ou dix minutes s'il s'agissait d'arrêter quelque chose. D'ici là, vous pouvez choisir **Annuler**. Passé ce délai, ce n'est plus fait, et Specrails indique que l'ordinateur n'était pas là.
 
 **Demandes envoyées et reçues**, dans **Paramètres ▸ Profils**, liste les 90 derniers jours sur les deux ordinateurs : ce qui a été demandé, quand, et comment cela s'est terminé. Ce que disait un message n'y est pas conservé.
 

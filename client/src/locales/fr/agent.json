@@ -1120,7 +1120,7 @@
     },
     "help": {
       "description": "Commandes, raccourcis et mentions",
-      "title": "Aide de la zone de saisie",
+      "title": "Aide de la zone de message",
       "commands": "Commandes",
       "keys": "Touches",
       "mentions": "Mentions",
@@ -1134,7 +1134,7 @@
     "newLine": "Nouvelle ligne",
     "interrupt": "Interrompre le tour en cours (Annuler un instant ; Échap à nouveau : tout de suite)",
     "editQueued": "Modifier le dernier message en file (sinon : messages précédents)",
-    "focusComposer": "Aller à la zone de saisie (à nouveau : palette de commandes)",
+    "focusComposer": "Aller à la zone de message (à nouveau : palette de commandes)",
     "pickReply": "Choisir une réponse suggérée",
     "interrupting": "Interruption du tour…",
     "interruptingHint": "Échap à nouveau l’arrête tout de suite."

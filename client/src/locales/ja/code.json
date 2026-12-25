@@ -111,7 +111,7 @@
     "diff": "差分",
     "openSpec": "Spec #{{ticketId}} を開く",
     "specChip": "Spec #{{ticketId}}",
-    "loadingDiff": "差分を読み込み中...",
+    "loadingDiff": "差分を読み込み中…",
     "diffUnavailable": "この以前の変更には差分がありません。Specrails がパッチを保存する前に記録されたものです。"
   },
   "tree": {

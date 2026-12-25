@@ -1120,7 +1120,7 @@
     },
     "help": {
       "description": "Comandos, atajos y menciones",
-      "title": "Ayuda del compositor",
+      "title": "Ayuda del cuadro de mensaje",
       "commands": "Comandos",
       "keys": "Teclas",
       "mentions": "Menciones",
@@ -1134,7 +1134,7 @@
     "newLine": "Nueva línea",
     "interrupt": "Interrumpir el turno en curso (Deshacer unos instantes; Esc otra vez: ya)",
     "editQueued": "Editar el último mensaje en cola (si no: mensajes anteriores)",
-    "focusComposer": "Ir al compositor (otra vez: paleta de comandos)",
+    "focusComposer": "Ir al cuadro de mensaje (otra vez: paleta de comandos)",
     "pickReply": "Elegir una respuesta sugerida",
     "interrupting": "Interrumpiendo el turno…",
     "interruptingHint": "Esc otra vez lo detiene ya."

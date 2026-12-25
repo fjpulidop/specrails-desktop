@@ -10,7 +10,7 @@ Creating the sample runs nothing and costs nothing. Choose **Create sample proje
 
 ## Follow the three steps
 
-A small guide card points at the real Board one step at a time. You can dismiss it; the **Sample project** pill brings it back.
+A small guide card points at the real Board one step at a time. You can dismiss it; the **Sample project** button brings it back.
 
 1. **The Spec.** Each Spec says what to build and how to know it is done.
 2. **The rail.** **Build the first Spec** launches it on a rail: one agent builds it alone, proves each acceptance criterion and delivers it. If going on would break one of its [rules](../building/2-rules-and-limits.md), it stops and says which one.

@@ -35,7 +35,7 @@ Puedes emparejar un mismo móvil con varios Desktop, por ejemplo el Mac del trab
 
 En una misión puedes:
 
-- ver la respuesta mientras el agente la escribe, y qué está haciendo mientras tanto: sobre la caja de mensaje, la primera píldora es la Spec de la misión (en qué punto está y qué falta), y otras abren su plan y sus agentes;
+- ver la respuesta mientras el agente la escribe, y qué está haciendo mientras tanto: sobre el cuadro de mensaje, el primer botón es la Spec de la misión (en qué punto está y qué falta), y otros abren su plan y sus agentes;
 - enviar un mensaje mientras trabaja: espera en **En cola para el siguiente turno**, donde puedes editarlo, **Guiar ahora** o quitarlo. Sin conexión, sale solo cuando vuelve la conexión;
 - adjuntar una foto o un archivo con **+**;
 - ver las apps que arrancó el agente, con la dirección para abrirlas en tu red.
@@ -44,7 +44,7 @@ Bajo cada respuesta del agente tienes **Copiar** y **Bifurcar desde aquí**. Una
 
 ### Una Spec
 
-La pantalla de la Spec se abre desde la píldora del chat, desde el tablero o desde los rails. Hace lo mismo que el panel de la Spec en Desktop:
+La pantalla de la Spec se abre desde su botón en el chat, desde el tablero o desde los rails. Hace lo mismo que el panel de la Spec en Desktop:
 
 - **Mientras es un Intent**: léelo, responde lo que te toca decidir, cambia lo que quieras y di que sí una sola vez: **Construir ahora**, **Que se construya solo** o **Solo guardar**. El texto que contiene una ruta de tu ordenador no se puede editar en el móvil: cámbialo en Desktop.
 - **Guardada**: constrúyela ahora, o deja que se construya sola con su límite.

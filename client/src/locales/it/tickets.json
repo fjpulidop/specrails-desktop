@@ -21,7 +21,7 @@
     "status": "Stato",
     "priority": "Priorità",
     "labels": "Etichette",
-    "markdownPlaceholder": "Descrizione in Markdown...",
+    "markdownPlaceholder": "Descrizione in Markdown…",
     "supportsMarkdown": "Supporta Markdown",
     "removeLabel": "Rimuovi l'etichetta {{label}}"
   },
@@ -40,10 +40,10 @@
     "compare": "Confronta",
     "compareTooltip": "Confronta con un'altra Spec",
     "doneEditing": "Fine modifica",
-    "addDescription": "Aggiungi una descrizione...",
+    "addDescription": "Aggiungi una descrizione…",
     "prerequisites": "Prerequisiti",
     "addLabel": "Aggiungi etichetta",
-    "addLabelPlaceholder": "Aggiungi etichetta...",
+    "addLabelPlaceholder": "Aggiungi etichetta…",
     "effort": "Sforzo",
     "assignee": "Assegnatario"
   },

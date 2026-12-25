@@ -9,7 +9,7 @@ Uma cadeia são várias Specs guardadas, por ordem, lançadas de uma vez. São c
 
 As cadeias aparecem por cima dos [rails](1-live-or-alone.md#rails-list), cada uma como um cartão: as suas Specs por ordem, quantas estão terminadas e em que ponto está (**Guardada**, **A trabalhar**, **À espera das suas verificações**, **Uma Spec parou**, **Em pausa** ou **Terminada**). Cada Spec mostra o seu lugar, como **2/3**, e a que está à espera diz **Espera por #12**. Uma Spec num rail mostra na sua linha o que a lista de rails mostra (em que ponto está o seu rail, a última linha do supervisor, o tempo e o gasto), e não volta a aparecer na lista por baixo.
 
-No cartão pode **Mudar o nome** da cadeia, **Subir** ou **Descer** uma Spec, **Tirar da cadeia** uma Spec, ou **Desfazer** a cadeia: as suas Specs ficam como estão, cada uma por si.
+No cartão pode **Renomear** a cadeia, **Subir** ou **Descer** uma Spec, **Tirar da cadeia** uma Spec, ou **Desfazer** a cadeia: as suas Specs ficam como estão, cada uma por si.
 
 ## Lançá-la
 

@@ -14,7 +14,7 @@ Es gilt nur in eine Richtung. Soll jeder dem anderen Aufträge geben können, sc
 
 ## Wählen, wo gebaut wird {#where}
 
-**Auf einem Rail starten…** bei einer Spec und **Starten…** bei einer Kette haben eine Liste namens **Wo**: **Dieser Computer** und die anderen. Wähle einen anderen, und Specrails fragt ihn, was er hat. Du siehst, was dort fehlt, welche Agenten und Modelle er nutzen kann und wie viele Specs dort schon auf Rails laufen. Wähle dann **Auf … starten**, mit dem Namen des Computers.
+**Allein bauen lassen…** bei einer Spec und **Den Plan bauen…** bei einer Kette haben eine Liste namens **Wo**: **Dieser Computer** und die anderen. Wähle einen anderen, und Specrails fragt ihn, was er hat. Du siehst, was dort fehlt, welche Agenten und Modelle er nutzen kann und wie viele Specs dort schon auf Rails laufen. Wähle dann **Auf … starten**, mit dem Namen des Computers.
 
 Dort wird eine Spec immer [allein gebaut, auf einem Rail](../building/1-live-or-alone.md), mit ihren Regeln. Du verfolgst sie von hier aus.
 
@@ -32,7 +32,7 @@ Mehr als diese Liste gibt es nicht. Kein Auftrag kann mergen, eine Einstellung, 
 
 ## Wenn der andere Computer nicht antwortet {#no-answer}
 
-Er muss an sein, wach und mit offenem Specrails. Das Fenster zu schließen, beendet Specrails nicht: Es läuft im Infobereich weiter. Sonst wartet dein Auftrag eine Stunde auf ihn, oder zehn Minuten, wenn er etwas stoppen sollte. Bis dahin kannst du **Abbrechen** wählen. Danach wird er nicht mehr ausgeführt, und du liest, dass der Computer nicht da war.
+Der andere Computer muss an und wach sein, und Specrails muss dort laufen. Das Fenster zu schließen, beendet Specrails nicht: Auf einem Mac läuft es in der Menüleiste weiter, unter Windows und Linux im Infobereich. Ist dieser Computer nicht da, wartet dein Auftrag eine Stunde auf ihn, oder zehn Minuten, wenn er etwas stoppen sollte. Bis dahin kannst du **Abbrechen** wählen. Danach wird er nicht mehr ausgeführt, und Specrails sagt, dass der Computer nicht da war.
 
 **Erteilte und erhaltene Aufträge** in **Einstellungen ▸ Profile** zeigt auf beiden Computern die letzten 90 Tage: welche Aufträge es gab, wann, und wie sie ausgingen. Was in einer Nachricht stand, wird dort nicht aufbewahrt.
 

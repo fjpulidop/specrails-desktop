@@ -111,7 +111,7 @@
     "diff": "Diff",
     "openSpec": "打开 Spec #{{ticketId}}",
     "specChip": "Spec #{{ticketId}}",
-    "loadingDiff": "正在加载 diff...",
+    "loadingDiff": "正在加载 diff…",
     "diffUnavailable": "此早期更改没有可用的 diff：它在 Specrails 保存补丁之前就已记录。"
   },
   "tree": {

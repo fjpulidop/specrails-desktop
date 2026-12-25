@@ -16,7 +16,7 @@
     "delivering": "A entregar",
     "paused-quota": "Em pausa: limite de utilização",
     "paused-network": "Em pausa: sem ligação",
-    "paused-limit": "Em pausa: limite de gastos",
+    "paused-limit": "Em pausa: limite de gasto",
     "watching-ci": "A vigiar os checks",
     "delivered": "Entregue",
     "stopped": "Parada"
@@ -455,7 +455,7 @@
     "ended-mission": "Os checks do pull request falham, e a sua missão não está aqui ou está arquivada, por isso ninguém os pode corrigir: o rail terminou e a entrega mantém-se.",
     "waiting-quota": "A aguardar que o limite de utilização do fornecedor seja reposto.",
     "waiting-network": "A aguardar que a ligação volte.",
-    "waiting-limit": "A aguardar que um limite de gastos seja reposto ou aumentado.",
+    "waiting-limit": "A aguardar que um limite de gasto seja reposto ou aumentado.",
     "waiting-ci": "A aguardar os checks do pull request.",
     "waiting-queue": "A aguardar vaga: outros rails estão a trabalhar."
   },
@@ -592,7 +592,7 @@
   "errors": {
     "refused": "Não foi possível fazer isso",
     "tooLong": "É demasiado longo: {{most}} caracteres no máximo",
-    "limitSpent": "Um limite de gastos foi esgotado",
+    "limitSpent": "Um limite de gasto foi esgotado",
     "specrailsFailed": "Foi o próprio Specrails que falhou. Não foi por nada que tenha feito.",
     "unreachable": "Não foi possível ler a Spec",
     "openLimit": "Alterar o limite",
@@ -662,7 +662,7 @@
     "launchAgain": "Lançar de novo",
     "hold": "Pausar",
     "more": "Mais ações desta cadeia",
-    "rename": "Mudar o nome",
+    "rename": "Renomear",
     "dissolve": "Desfazer",
     "dissolveHint": "As Specs ficam como estão",
     "dissolveRunningHint": "Pause-a primeiro",
@@ -680,9 +680,9 @@
       "engineHint": "De início, o agente da missão que a planeou. Vale para cada Spec que ainda não começou."
     },
     "renameDialog": {
-      "title": "Mudar o nome da cadeia",
+      "title": "Renomear a cadeia",
       "label": "Nome",
-      "confirm": "Mudar o nome"
+      "confirm": "Renomear"
     },
     "dissolveDialog": {
       "title": "Desfazer esta cadeia?",

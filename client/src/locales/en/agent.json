@@ -1120,7 +1120,7 @@
     },
     "help": {
       "description": "Commands, shortcuts and mentions",
-      "title": "Composer help",
+      "title": "Help for the message box",
       "commands": "Commands",
       "keys": "Keys",
       "mentions": "Mentions",
@@ -1134,7 +1134,7 @@
     "newLine": "New line",
     "interrupt": "Interrupt the running turn (Undo for a moment; Esc again: now)",
     "editQueued": "Edit the last queued message (else: previous messages)",
-    "focusComposer": "Focus the composer (again: command palette)",
+    "focusComposer": "Go to the message box (again: command palette)",
     "pickReply": "Pick a suggested reply",
     "interrupting": "Interrupting the turn…",
     "interruptingHint": "Esc again stops it now."

@@ -1,6 +1,6 @@
 # Specrails を最新に保つ {#updates}
 
-**設定 ▸ 更新** では、2 つのものを最新に保ちます。Specrails Desktop アプリと、それに組み込まれたエンジンである Specrails Core です。Core を別にインストールすることはありません。
+**設定 ▸ アップデート** では、2 つのものを最新に保ちます。Specrails Desktop アプリと、それに組み込まれたエンジンである Specrails Core です。Core を別にインストールすることはありません。
 
 ## チャンネルを選ぶ
 

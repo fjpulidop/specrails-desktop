@@ -32,11 +32,11 @@ Cada alteração fica escrita na Spec, marcada como **alterada para esta Spec**,
 
 Cada Spec nova começa com as regras do projeto. Altere-as em **Definições do projeto ▸ Regras ▸ Regras de um rail**, ou marque **Usar também estas regras nas próximas Specs deste projeto** quando lançar uma. **Voltar às do Specrails** repõe as predefinições.
 
-## Limites de gastos
+## Limites de gasto
 
-O limite da Spec é só para essa Spec. Os [limites de gastos](../insights/1-spend-and-limits.md#daily-budget) diários, semanais e mensais, do projeto e da app inteira, aplicam-se por cima dele. Enquanto um estiver esgotado:
+O limite da Spec é só para essa Spec. Os [limites de gasto](../insights/1-spend-and-limits.md#daily-budget) diários, semanais e mensais, do projeto e da app inteira, aplicam-se por cima dele. Enquanto um estiver esgotado:
 
-- Os rails aguardam (**A aguardar que um limite de gastos seja reposto ou aumentado**) e continuam sozinhos quando é reposto ou quando o aumenta.
+- Os rails aguardam (**A aguardar que um limite de gasto seja reposto ou aumentado**) e continuam sozinhos quando é reposto ou quando o aumenta.
 - Lançar uma Spec sozinha é recusado.
 - A construção em direto continua: você está presente.
 

@@ -102,7 +102,7 @@
     "repository": "Repositorio",
     "command": "Comando",
     "reason": "Detectado en {{reason}}",
-    "remove": "Eliminar",
+    "remove": "Quitar",
     "add": "Añadir comando",
     "invalidLine": "El comando de verificación está vacío o tiene comillas sin cerrar: {{line}}",
     "label": "Nombre de la comprobación (opcional)",

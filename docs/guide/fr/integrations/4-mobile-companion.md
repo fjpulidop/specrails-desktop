@@ -35,7 +35,7 @@ Vous pouvez appairer un même téléphone avec plusieurs Desktop, par exemple le
 
 Dans une mission, vous pouvez :
 
-- voir la réponse pendant que l'agent l'écrit, et ce qu'il fait pendant ce temps : au-dessus de la zone de message, la première pastille est la Spec de la mission (où elle en est et ce qu'il reste), et d'autres ouvrent son plan et ses agents ;
+- voir la réponse pendant que l'agent l'écrit, et ce qu'il fait pendant ce temps : au-dessus de la zone de message, le premier bouton est la Spec de la mission (où elle en est et ce qu'il reste), et d'autres ouvrent son plan et ses agents ;
 - envoyer un message pendant qu'il travaille : il attend sous **En file pour le prochain tour**, où vous pouvez le modifier, **Orienter maintenant** ou le retirer. Sans connexion, il part tout seul dès qu'elle revient ;
 - joindre une photo ou un fichier avec **+** ;
 - voir les apps lancées par l'agent, avec l'adresse pour les ouvrir sur votre réseau.
@@ -44,7 +44,7 @@ Sous chaque réponse de l'agent, vous avez **Copier** et **Dériver d'ici**. Une
 
 ### Une Spec
 
-L'écran de la Spec s'ouvre depuis la pastille du chat, depuis le tableau ou depuis les rails. Il fait ce que fait le panneau Spec sur Desktop :
+L'écran de la Spec s'ouvre depuis son bouton dans le chat, depuis le tableau ou depuis les rails. Il fait ce que fait le panneau Spec sur Desktop :
 
 - **Tant que c'est un Intent** : le lire, répondre à ce qu'il vous revient de décider, changer ce que vous voulez et dire oui une seule fois : **Construire maintenant**, **Le laisser se construire seul** ou **Enregistrer seulement**. Un texte qui contient un chemin de votre ordinateur ne peut pas être modifié sur le téléphone : changez-le sur Desktop.
 - **Enregistrée** : la construire maintenant, ou la laisser se construire seule avec sa limite.

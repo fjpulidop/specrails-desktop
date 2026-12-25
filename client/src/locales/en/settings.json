@@ -372,8 +372,8 @@
     "heading": "Effects",
     "description": "Visual flourishes across the app. Each one can be switched off here.",
     "thinkingHalo": {
-      "label": "Thinking halo on the agent composer",
-      "description": "While the agent is thinking or writing, an orbiting ring glows around the composer — it fades in when a turn starts and fades out when the reply settles."
+      "label": "Thinking halo around the message box",
+      "description": "While the agent thinks or writes, a ring of light turns around the message box. It appears when a turn starts and fades out when the reply ends."
     },
     "reducedMotion": "Follows your system's reduced-motion setting: the ring stays as a static glow.",
     "preview": "Preview",

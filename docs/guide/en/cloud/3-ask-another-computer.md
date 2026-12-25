@@ -14,7 +14,7 @@ It goes one way. For each to ask the other, do this on both. You turn it off in 
 
 ## Choose where to build {#where}
 
-**Launch on a rail…**, on a Spec, and **Launch…**, on a chain, have a list called **Where**: **This computer** and the others. Choose another one and Specrails asks it what it has. You see what is missing there, which agents and models it can use and how many Specs it already has on rails. Then choose **Launch on** that computer.
+**Leave it to build alone…**, on a Spec, and **Build the plan…**, on a chain, have a list called **Where**: **This computer** and the others. Choose another one and Specrails asks it what it has. You see what is missing there, which agents and models it can use and how many Specs it already has on rails. Then choose **Launch on** that computer.
 
 There it is always built [alone, on a rail](../building/1-live-or-alone.md), with the rules of the Spec. You follow it from here.
 
@@ -32,7 +32,7 @@ This list is all there is. No request can merge, change a setting, a rule or a l
 
 ## When that computer does not answer {#no-answer}
 
-It has to be on, awake and with Specrails open. Closing its window does not quit Specrails: it goes on in the tray. If it is not, what you asked waits for it for an hour, or for ten minutes if it was to stop something. Meanwhile you can choose **Cancel**. After that it is not done, and Specrails says that the computer was not there.
+The other computer has to be on, awake and with Specrails running. Closing the window does not quit Specrails: it keeps running in the menu bar on a Mac, and in the tray on Windows and Linux. If that computer is not there, what you asked waits for it for an hour, or for ten minutes if it was to stop something. Meanwhile you can choose **Cancel**. After that it is not done, and Specrails says that the computer was not there.
 
 **Orders sent and received**, in **Settings ▸ Profiles**, lists the last 90 days on both computers: what was asked, when and how it ended. What a message said is not kept there.
 

@@ -1,4 +1,4 @@
-# Sabe qué copiar en una copia de seguridad
+# Qué guardar en tu copia de seguridad
 
 Tu código y los registros propios de Specrails viven en sitios distintos. Git protege tu código. No protege tus Specs, así que haz copia de ambos.
 

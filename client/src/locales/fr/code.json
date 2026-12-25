@@ -111,7 +111,7 @@
     "diff": "Diff",
     "openSpec": "Ouvrir la Spec #{{ticketId}}",
     "specChip": "Spec #{{ticketId}}",
-    "loadingDiff": "Chargement du diff...",
+    "loadingDiff": "Chargement du diff…",
     "diffUnavailable": "Diff indisponible pour ce changement ancien : il a été enregistré avant que Specrails ne stocke les patchs."
   },
   "tree": {

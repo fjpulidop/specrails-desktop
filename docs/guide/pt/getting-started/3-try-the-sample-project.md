@@ -10,7 +10,7 @@ Criar o exemplo não executa nada nem custa nada. Escolha **Criar projeto de exe
 
 ## Seguir os três passos
 
-Um pequeno cartão de guia aponta para o Quadro verdadeiro, um passo de cada vez. Pode fechá-lo; a etiqueta **Projeto de exemplo** volta a mostrá-lo.
+Um pequeno cartão de guia aponta para o Quadro verdadeiro, um passo de cada vez. Pode fechá-lo; o botão **Projeto de exemplo** volta a mostrá-lo.
 
 1. **A Spec.** Cada Spec diz o que construir e como saber que está feito.
 2. **O rail.** **Construir a primeira Spec** lança-a num rail: um agente constrói-a sozinho, prova cada critério de aceitação e entrega-a. Se continuar implicasse quebrar uma das suas [regras](../building/2-rules-and-limits.md), para e diz qual.

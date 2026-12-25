@@ -12,7 +12,7 @@
     "optional": "(opcional)",
     "namePlaceholder": "O meu projeto",
     "nameHint": "Por omissão, o nome do diretório",
-    "adding": "A adicionar...",
+    "adding": "A adicionar…",
     "submit": "Adicionar projeto",
     "toolsRequired_one": "{{tools}} é necessário para adicionar um projeto",
     "toolsRequired_other": "{{tools}} são necessários para adicionar um projeto",
@@ -35,14 +35,14 @@
       "nameLabel": "Nome",
       "namePlaceholder": "A minha app",
       "locationLabel": "Onde criá-lo",
-      "locationPlaceholder": "/Users/tu/projetos",
+      "locationPlaceholder": "/Users/nome/projetos",
       "locationHint": "Será criado em {{path}}",
       "ideaLabel": "O que quer construir?",
       "ideaPlaceholder": "Opcional. O agente parte daqui.",
       "create": "Criar projeto",
       "back": "Voltar",
       "errors": {
-        "nameRequired": "Dá um nome ao projeto.",
+        "nameRequired": "Dê um nome ao projeto.",
         "locationRequired": "Escolha a pasta onde criá-lo: um caminho absoluto.",
         "createFailed": "Não foi possível criar o projeto"
       },
@@ -117,7 +117,7 @@
     "description": "O Specrails gere vários projetos a partir de uma única interface. Adicione o seu primeiro projeto para começar.",
     "addFirstProject": "Adicione o seu primeiro projeto",
     "jiraHint": "Ligue cada projeto ao seu próprio quadro Jira — as Specs ficam sincronizadas nos dois sentidos.",
-    "mcpHint": "Liga ferramentas de IA externas ao Specrails através de um servidor MCP local seguro: ligado por defeito, gere-o em Definições → MCP.",
+    "mcpHint": "Ligue ferramentas de IA externas ao Specrails através de um servidor MCP local seguro: está ligado por omissão e pode geri-lo em Definições → MCP.",
     "agentChatHint": "Opere o Specrails a conversar — um agente integrado gere Specs, rails e estatísticas por si através do MCP local. Abra-o pela bolha ou com ⌘⇧A.",
     "localEnginesHint": "Só um modelo local? Adicione um endpoint compatível com OpenAI em Definições → Fornecedores de IA e todas as superfícies — rails, chat, missões — passam a usá-lo por predefinição."
   }

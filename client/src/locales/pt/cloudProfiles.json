@@ -1,5 +1,5 @@
 {
-  "rename": "Mudar o nome…",
+  "rename": "Renomear…",
   "menu": {
     "label": "Perfis",
     "trigger": "Perfil: {{name}}",
@@ -57,7 +57,7 @@
     "updateNow": "Procurar alterações",
     "signOut": "Terminar sessão",
     "delete": "Eliminar a conta…",
-    "limits": "Os limites de gastos aplicam-se a cada computador em separado.",
+    "limits": "Os limites de gasto aplicam-se a cada computador em separado.",
     "failed": {
       "access_denied": "Não deu autorização no GitHub. Entre outra vez quando quiser.",
       "not_invited": "Esta conta do GitHub ainda não tem convite. Entre com outra ou peça um.",
@@ -340,7 +340,7 @@
     "title": "O que falta neste computador",
     "body": "Para os projetos de {{profile}} que estão abertos aqui.",
     "checking": "A verificar…",
-    "again": "Verificar de novo",
+    "again": "Verificar novamente",
     "nothing": "Não falta nada neste computador.",
     "unchecked": "Algumas verificações não terminaram a tempo, por isso pode faltar mais alguma coisa.",
     "tools": "Programas",
@@ -551,7 +551,7 @@
       "findings": "A revisão encontrou outra coisa que a bloqueia.",
       "only_there": "Isso afeta algo fora do Specrails, por isso só se responde no computador que a tem.",
       "built_alone": "Está a construir uma Spec sem ninguém presente. Pare antes a Spec.",
-      "limit": "Um limite de gastos desse computador esgotou-se.",
+      "limit": "Um limite de gasto desse computador esgotou-se.",
       "other": "Foi recusado lá."
     },
     "byOrder": "Enviado a partir de {{computer}}",

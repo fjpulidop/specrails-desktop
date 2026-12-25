@@ -18,7 +18,7 @@ La barra di stato mostra un piccolo anello per provider che si riempie man mano 
 
 Un motore locale è qualsiasi server con un endpoint compatibile con OpenAI.
 
-1. In **Impostazioni ▸ Provider di IA**, scegli **Mostra connessioni dei fornitori** e poi **Aggiungi motore locale**.
+1. In **Impostazioni ▸ Provider di IA**, scegli **Aggiungi motore locale**.
 2. Inserisci un id e l’**URL base dell’API**, per esempio `http://127.0.0.1:11434/v1`.
 3. Se il server richiede una chiave, inserisci il **nome** della variabile d’ambiente che la contiene. Specrails non conserva mai la chiave.
 4. Premi **Prova connessione**. Elenca i modelli offerti dal server.

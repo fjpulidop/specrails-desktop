@@ -372,8 +372,8 @@
     "heading": "Efectos",
     "description": "Detalles visuales de la app. Cada uno se puede desactivar aquí.",
     "thinkingHalo": {
-      "label": "Halo de pensamiento en el composer del agente",
-      "description": "Mientras el agente piensa o escribe, un anillo en órbita brilla alrededor del compositor: aparece al empezar un turno y se desvanece cuando la respuesta termina."
+      "label": "Halo de pensamiento alrededor del cuadro de mensaje",
+      "description": "Mientras el agente piensa o escribe, un anillo de luz gira alrededor del cuadro de mensaje. Aparece al empezar un turno y se desvanece cuando termina la respuesta."
     },
     "reducedMotion": "Respeta el ajuste de movimiento reducido del sistema: el anillo queda como un brillo estático.",
     "preview": "Vista previa",

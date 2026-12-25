@@ -10,7 +10,7 @@ Crear el ejemplo no pone nada en marcha y no cuesta nada. Pulsa **Crear proyecto
 
 ## Sigue los tres pasos
 
-Una pequeña tarjeta guía señala el Tablero real paso a paso. Puedes cerrarla; la etiqueta **Proyecto de ejemplo** la recupera.
+Una pequeña tarjeta guía señala el Tablero real paso a paso. Puedes cerrarla; el botón **Proyecto de ejemplo** la recupera.
 
 1. **La Spec.** Cada Spec dice qué construir y cómo saber que está terminada.
 2. **El rail.** **Construir la primera Spec** la lanza en un rail: un agente la construye solo, demuestra cada criterio de aceptación y la entrega. Si seguir supusiera saltarse una de sus [reglas](../building/2-rules-and-limits.md), se detiene y dice cuál.

@@ -1,6 +1,6 @@
 # Construye una Spec en vivo o sola
 
-Un agente construye una Spec, de principio a entrega, en la propia conversación de la Spec. Trabaja en un checkout propio, en su propia rama, nunca en la carpeta de tu proyecto. Puede leer, planificar, escribir código, arrancar el proyecto y sus tests, y usar subagentes. Lo que cambia es si tú estás delante.
+Un agente construye una Spec, desde el principio hasta la entrega, en la propia conversación de la Spec. Trabaja en un checkout propio, en su propia rama, nunca en la carpeta de tu proyecto. Puede leer, planificar, escribir código, arrancar el proyecto y sus tests, y usar subagentes. Lo que cambia es si tú estás delante.
 
 ## En vivo
 

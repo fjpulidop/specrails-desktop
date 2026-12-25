@@ -2,7 +2,7 @@
 
 Das integrierte Terminal gibt dir eine eigene Shell neben deinen Missionen und deinem Board.
 
-## Es öffnen
+## Das Terminal öffnen
 
 Außerhalb einer Mission drückst du **Cmd+J** (**Ctrl+J** unter Windows und Linux) oder nutzt den Schalter am rechten Ende der Statusleiste. Du kannst bis zu zehn Sitzungen pro Projekt behalten, jede in einem eigenen Tab, den du umbenennen kannst. Sie starten im Projektordner mit deinem Shell-Profil und laufen weiter, wenn du das Panel ausblendest, den Tab oder das Projekt wechselst; nur das Schließen einer Sitzung beendet sie. Der Zustand des Panels wird pro Projekt gemerkt, und **Cmd+F** durchsucht den Verlauf.
 

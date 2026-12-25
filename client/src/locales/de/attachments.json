@@ -20,7 +20,7 @@
     "backToDesktop": "Zurück zu Specrails",
     "download": "Herunterladen",
     "downloadFile": "{{name}} herunterladen",
-    "loading": "Anhang wird geladen...",
+    "loading": "Anhang wird geladen…",
     "loadError": "Anhang konnte nicht geladen werden: {{error}}",
     "previewUnavailable": "Für diesen Dateityp ist keine Vorschau verfügbar."
   }

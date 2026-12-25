@@ -14,7 +14,7 @@ Vale num só sentido. Se quiser que cada um possa pedir ao outro, ative-o nos do
 
 ## Escolher onde construir {#where}
 
-**Lançar num rail…**, numa Spec, e **Lançar…**, numa cadeia, têm uma lista chamada **Onde**: **Este computador** e os outros. Escolha outro, e o Specrails pergunta a esse computador o que tem. Vê o que falta lá, que agentes e modelos pode usar e quantas Specs já tem em rails. Depois escolha **Lançar em** esse computador.
+**Que se construa sozinha…**, numa Spec, e **Construir o plano…**, numa cadeia, têm uma lista chamada **Onde**: **Este computador** e os outros. Escolha outro, e o Specrails pergunta a esse computador o que tem. Vê o que falta lá, que agentes e modelos pode usar e quantas Specs já tem em rails. Depois escolha **Lançar em** esse computador.
 
 Lá, uma Spec é sempre construída [sozinha, num rail](../building/1-live-or-alone.md), com as suas regras. Pode acompanhá-la a partir daqui.
 
@@ -32,7 +32,7 @@ Esta lista é tudo o que há. Nenhum pedido pode integrar, mudar uma definição
 
 ## Quando esse computador não responde {#no-answer}
 
-Tem de estar ligado, ativo e com o Specrails aberto. Fechar a janela não fecha o Specrails: continua na área de notificação. Se não estiver, o que pediu espera por ele uma hora, ou dez minutos se era para parar alguma coisa. Entretanto pode escolher **Cancelar**. Passado esse tempo já não é feito, e fica escrito que o computador não estava disponível.
+O outro computador tem de estar ligado, ativo e com o Specrails a correr. Fechar a janela não fecha o Specrails: continua a correr na barra de menus num Mac, e na área de notificação no Windows e no Linux. Se esse computador não estiver disponível, o que pediu espera por ele uma hora, ou dez minutos se era para parar alguma coisa. Entretanto pode escolher **Cancelar**. Passado esse tempo já não é feito, e o Specrails diz que o computador não estava disponível.
 
 **Pedidos enviados e recebidos**, em **Definições ▸ Perfis**, lista os últimos 90 dias nos dois computadores: o que foi pedido, quando e como acabou. O que dizia uma mensagem não fica lá guardado.
 

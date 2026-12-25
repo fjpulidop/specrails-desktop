@@ -7,15 +7,16 @@ Il pulsante **Da gestire** nella barra del titolo (**Cmd+Shift+I**, **Ctrl+Alt+I
 | Elemento | Cosa ti aspetta |
 | --- | --- |
 | **Un Intent attende il tuo via libera**, **Una domanda ti aspetta** | Un Intent, o un intero piano, è stato letto e aspetta il tuo sì, o una risposta che solo tu puoi dare |
+| **Non è riuscita a partire** | Hai detto sì alla costruzione di una Spec o di un piano, e qualcosa le ha impedito di partire. La riga dice che cosa |
 | **Spec fermata** | Una Spec costruita da sola si è fermata, e dice quale regola l’ha fermata. Riprendila dal vivo, rilanciala con più margine o scartala |
 | **Richiesta modifica di un criterio** | L’agente chiede di aggiungere, modificare o ritirare un criterio. Accetta o rifiuta |
 | **Pronto: attende il tuo via libera** | Una Spec costruita dal vivo ha superato ogni controllo e aspetta il tuo via libera per la consegna |
 | **Rilievi della revisione lo bloccano ancora** | Le revisioni si sono esaurite con rilievi che bloccano. Consegna con i rilievi in vista, oppure continua a lavorare |
 | **Catena in attesa di una Spec fermata**, **Catena trattenuta** | Una [catena](../building/4-chains.md) non può andare avanti finché non agisci |
 | **Non la costruisce più nessuno** | Il computer che stava costruendo una Spec o una catena non è più uno dei tuoi. Puoi [continuarla su questo](../cloud/2-several-computers.md#continue-here) |
-| Un limite di spesa raggiunto | I rail aspettano finché il limite non si azzera o non lo aumenti. Vedi [limiti di spesa](../insights/1-spend-and-limits.md#daily-budget) |
+| **Lavoro in pausa** | Un limite di spesa è esaurito: i rail aspettano finché non si azzera o non lo aumenti. Vedi [limiti di spesa](../insights/1-spend-and-limits.md#daily-budget) |
 | **Sincronizzazione Jira non riuscita** | Lo spostamento di una Spec non ha raggiunto il suo ticket Jira. Vedi [Jira](../integrations/3-jira-integration.md) |
-| **Attende la tua risposta** | Una missione ti chiede qualcosa, o aspetta che la sua connessione torni |
+| **Connessione persa · ti aspetta** | Una missione non è riuscita a raggiungere il suo provider di IA e ha smesso di provare. Aprila per riprovare |
 
 Gli elementi sono raggruppati per progetto. Ogni riga ha un pulsante principale, come **Apri Spec**, **Apri catena**, **Apri missione**, **Riprova** o **Aumenta limite**. **Altre azioni** offre **Posticipa di 1 ora**, **Posticipa a domani**, **Fatto**, **Segna come letto** o **Segna come non letto**, e silenziare il progetto. Un elemento posticipato o fatto torna da solo se il suo stato cambia.
 

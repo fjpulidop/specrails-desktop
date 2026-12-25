@@ -1,5 +1,5 @@
 {
-  "rename": "Cambiar el nombre…",
+  "rename": "Renombrar…",
   "menu": {
     "label": "Perfiles",
     "trigger": "Perfil: {{name}}",

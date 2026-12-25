@@ -12,7 +12,7 @@
     "optional": "(facultatif)",
     "namePlaceholder": "Mon projet",
     "nameHint": "Par défaut, le nom du répertoire",
-    "adding": "Ajout...",
+    "adding": "Ajout…",
     "submit": "Ajouter le projet",
     "toolsRequired_one": "{{tools}} est requis pour ajouter un projet",
     "toolsRequired_other": "{{tools}} sont requis pour ajouter un projet",

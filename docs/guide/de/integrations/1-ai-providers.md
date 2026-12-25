@@ -18,7 +18,7 @@ Die Statusleiste zeigt pro Anbieter einen kleinen Ring, der sich füllt, währen
 
 Eine lokale Engine ist jeder Server mit einem OpenAI-kompatiblen Endpunkt.
 
-1. Wähle in **Einstellungen ▸ KI-Anbieter** **Anbieterverbindungen anzeigen** und dann **Lokale Engine hinzufügen**.
+1. Wähle in **Einstellungen ▸ KI-Anbieter** die Schaltfläche **Lokale Engine hinzufügen**.
 2. Gib eine ID und die **API-Basis-URL** ein, zum Beispiel `http://127.0.0.1:11434/v1`.
 3. Braucht der Server einen Schlüssel, gib den **Namen** der Umgebungsvariable ein, die ihn enthält. Specrails speichert den Schlüssel nie.
 4. Drücke **Verbindung testen**. Es listet die Modelle auf, die der Server anbietet.

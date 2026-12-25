@@ -20,7 +20,7 @@
     "backToDesktop": "Back to Specrails",
     "download": "Download",
     "downloadFile": "Download {{name}}",
-    "loading": "Loading attachment...",
+    "loading": "Loading attachment…",
     "loadError": "Could not load attachment: {{error}}",
     "previewUnavailable": "Preview not available for this file type."
   }

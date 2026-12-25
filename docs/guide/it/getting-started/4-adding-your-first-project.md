@@ -23,7 +23,7 @@ Un progetto che è già in un profilo nel cloud non si aggiunge di nuovo: [april
 
 Specrails controlla prima gli strumenti necessari. Se manca qualcosa di essenziale, il pulsante resta disattivato e **Maggiori informazioni** mostra come installarlo.
 
-Il progetto compare subito nella barra laterale, e le missioni funzionano da subito. Se la preparazione del progetto non riesce, la sua riga dice **Preparazione del workspace non riuscita — clicca per riprovare**.
+Il progetto compare subito nella barra laterale, e le missioni funzionano da subito.
 
 Aggiungere un progetto non modifica il tuo repository. Specrails tiene i propri file fuori da esso; vedi [dove vivono i tuoi dati](../settings/4-where-your-data-lives.md).
 

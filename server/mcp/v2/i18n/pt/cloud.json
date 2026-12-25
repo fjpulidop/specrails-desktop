@@ -358,7 +358,7 @@
   "order.why.findings": "A revisão encontrou outra coisa que a bloqueia.",
   "order.why.only_there": "Isso afeta algo fora do Specrails, por isso só se responde no computador que a tem.",
   "order.why.built_alone": "Está a construir uma Spec sem ninguém presente. Pare antes a Spec.",
-  "order.why.limit": "Um limite de gastos desse computador esgotou-se.",
+  "order.why.limit": "Um limite de gasto desse computador esgotou-se.",
   "order.why.other": "Foi recusado lá.",
   "order.something": "Algo que esta versão não conhece",
   "order.comes": "Vai com toda a sua cadeia ({{chain}}): {{specs}}. Lance antes a cadeia.",

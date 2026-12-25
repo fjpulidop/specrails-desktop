@@ -18,7 +18,7 @@ La barra de estado muestra un anillo pequeño por proveedor que se llena a medid
 
 Un motor local es cualquier servidor con un endpoint compatible con OpenAI.
 
-1. En **Ajustes ▸ Proveedores de IA**, elige **Mostrar conexiones de proveedores** y luego **Añadir motor local**.
+1. En **Ajustes ▸ Proveedores de IA**, elige **Añadir motor local**.
 2. Introduce un id y la **URL base de la API**, por ejemplo `http://127.0.0.1:11434/v1`.
 3. Si el servidor necesita una clave, introduce el **nombre** de la variable de entorno que la contiene. Specrails nunca guarda la clave.
 4. Pulsa **Probar conexión**. Lista los modelos que ofrece el servidor.

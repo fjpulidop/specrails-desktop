@@ -34,7 +34,7 @@
     "downloadTitle": "Datei herunterladen?",
     "downloadPrompt": "Diese Datei kann hier nicht in der Vorschau angezeigt werden. Möchtest du sie herunterladen?",
     "download": "Herunterladen",
-    "cancelDownload": "Jetzt nicht",
+    "cancelDownload": "Nicht jetzt",
     "loadFailed": "Anhang konnte nicht geladen werden",
     "loadError": "Anhang konnte nicht geladen werden: {{error}}",
     "remove": "{{name}} entfernen",
@@ -1120,7 +1120,7 @@
     },
     "help": {
       "description": "Befehle, Tastenkürzel und Erwähnungen",
-      "title": "Hilfe zum Eingabefeld",
+      "title": "Hilfe zum Nachrichtenfeld",
       "commands": "Befehle",
       "keys": "Tasten",
       "mentions": "Erwähnungen",
@@ -1134,7 +1134,7 @@
     "newLine": "Neue Zeile",
     "interrupt": "Laufenden Zug unterbrechen (kurz rückgängig machbar; erneut Esc: sofort)",
     "editQueued": "Letzte Nachricht in der Warteschlange bearbeiten (sonst: frühere Nachrichten)",
-    "focusComposer": "Zum Eingabefeld (erneut: Befehlspalette)",
+    "focusComposer": "Zum Nachrichtenfeld (erneut: Befehlspalette)",
     "pickReply": "Vorgeschlagene Antwort wählen",
     "interrupting": "Zug wird unterbrochen…",
     "interruptingHint": "Erneut Esc stoppt ihn sofort."
