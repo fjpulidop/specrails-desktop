@@ -66,11 +66,18 @@ describe('repository code discovery', () => {
     expect(missing.repositories).toContainEqual(expect.objectContaining({ repositoryId: 'api', status: 'unavailable' }))
   })
 
-  it('enforces a shared scan budget and keeps oversize or incomplete results explicit', async () => {
-    const many = await discoverProjectCode(project, { kind: 'search', query: 'needle', limit: 1 })
-    expect(many.matches).toHaveLength(1)
-    expect(many.scan.unscannedRepositories).toBe(1)
-    expect(many.truncationReasons).toContain('unscanned-repositories')
+  it('looks in every repository, and shares what fits in the answer between those that have something', async () => {
+    write(repositories[0].path, 'src/more.ts', 'needle\nneedle\nneedle\n')
+    const some = await discoverProjectCode(project, { kind: 'search', query: 'needle', limit: 2 })
+    expect(some.matches.map(match => match.repositoryId)).toEqual(['app', 'api'])
+    expect(some.truncationReasons).toContain('match-limit')
+    execFileSync('git', ['init', '-q'], { cwd: repositories[0].path })
+    execFileSync('git', ['init', '-q'], { cwd: repositories[1].path })
+    expect(await discoverProjectCode(project, { kind: 'search', query: 'needle', limit: 3 })).toMatchObject({ total: 5, files: 3, truncated: true, repositories: [{ repositoryId: 'app', status: 'ok', lines: 4 }, { repositoryId: 'api', status: 'ok', lines: 1 }] })
+    expect((await discoverProjectCode(project, { kind: 'search', query: 'needle' })).matches).toHaveLength(5)
+  })
+
+  it('refuses a path outside the project or a limit that is not one', async () => {
     await expect(discoverProjectCode(project, { kind: 'search', query: 'needle', path: '../api' })).rejects.toThrow('invalid_discovery_path')
     await expect(discoverProjectCode(project, { kind: 'find', query: 'x', limit: 0 })).rejects.toThrow('invalid_discovery_limit')
   })

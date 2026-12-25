@@ -145,6 +145,26 @@ describe('agent project context isolation', () => {
     }
   })
 
+  it('does not send the guides of the project again when only the board moved', () => {
+    fs.mkdirSync(projects[0].path, { recursive: true })
+    fs.writeFileSync(path.join(projects[0].path, 'AGENTS.md'), 'Prices are kept in cents.')
+    const build = (): string => buildAgentProjectContextBlock({ desktopDb, registry, fallbackProjectId: 'a' })
+    const before = build()
+    expect(before).toContain('<guide file="AGENTS.md">\nPrices are kept in cents.\n</guide>')
+    writeTicket(projects[0], 'A new card')
+    const after = build(), previous: ProjectSnapshotMemory = { session: 'conv', snapshot: before, usedTokens: 40_000, repeats: 0 }
+    const resumed = { session: 'conv', fresh: false, context: { usedTokens: 52_000 } }
+    const told = projectSnapshotForTurn(after, previous, resumed)
+    expect(told.unchanged).toBe(false)
+    expect(told.text).toContain('A new card')
+    expect(told.text).not.toContain('Prices are kept in cents.')
+    expect(projectSnapshotForTurn(after, previous, { ...resumed, fresh: true }).text).toBe(after)
+    // What was held back is sent whole after as many turns as the rest.
+    expect(rememberProjectSnapshot(previous, { session: 'conv', snapshot: after, unchanged: false, usedTokens: 60_000 })?.repeats).toBe(1)
+    fs.writeFileSync(path.join(projects[0].path, 'AGENTS.md'), 'Prices are kept in euros.')
+    expect(projectSnapshotForTurn(build(), previous, resumed).text).toContain('Prices are kept in euros.')
+  })
+
   it('lists the persisted Home catalog even when a project context is unavailable', () => {
     const block = buildAgentProjectContextBlock({ desktopDb, registry: { ...registry, getContext: () => undefined, listContexts: () => [] } })
     expect(block).toContain('registered.projects.total: 2')

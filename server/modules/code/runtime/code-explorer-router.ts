@@ -1,20 +1,16 @@
 import fs from 'fs'
 import path from 'path'
 import { createHash, randomUUID } from 'node:crypto'
-import { spawn } from 'child_process'
 import { Router, Request, Response } from 'express'
 import type { DbInstance } from '../../../db'
 import type { WsMessage } from '../../../types'
 import { isCodeExplorerEnabled } from '../../../feature-flags'
-import { BUILD_DIRS } from '../../../build-dirs'
 import {
   listProvenanceByPath,
   listProvenanceByTicket,
   getProvenanceDiff,
-  gitExecEnv,
   type ProvenanceRow,
 } from './file-provenance'
-import { gitInvocationEnv } from '../../../util/git-invocation'
 import {
   readSummary,
   computeFileHash,
@@ -30,6 +26,10 @@ import { provenanceRepositoryFilter, type ProvenanceRepositoryScope } from '../.
 import { getAdapter, pureOutputToolPolicy } from '../../../providers'
 import { legacyRepositoryKind } from '../../../project-repositories'
 import { listCodeActivity, parseCodeActivityQuery, CodeActivityQueryError, type CodeActivityPathFilter } from './code-activity'
+import { DEFAULT_MAX_TREE_ENTRIES, DEFAULT_TREE_SCAN_MS, MAX_FILE_BYTES, gitIgnoredSet, isDeniedRelPath, listAllEntries, normalizeRel, readBoundedSource, resolveSafePath, type TreeScanResult } from './code-files'
+import { searchCode } from './code-search'
+
+export { gitIgnoredSet, isDeniedRelPath, listAllEntries, resolveSafePath }
 
 declare module 'express-serve-static-core' {
   interface Request {
@@ -38,125 +38,9 @@ declare module 'express-serve-static-core' {
 }
 
 const MAX_TREE_PAGE = 2000
-const DEFAULT_MAX_TREE_ENTRIES = 20_000
-const DEFAULT_TREE_SCAN_MS = 5_000
-const TREE_YIELD_EVERY = 128
-const GIT_IGNORE_CHUNK = 1_000
-const MAX_FILE_BYTES = 2 * 1024 * 1024
 const BINARY_PROBE_BYTES = 8 * 1024
 const MAX_CODE_PAGE_LINES = 500
 const MAX_CODE_PAGE_CHARS = 20_000
-const MAX_SEARCH_FILES = 1_000
-const MAX_SEARCH_BYTES = 8 * 1024 * 1024
-const MAX_SEARCH_MS = 2_000
-
-/** Read a regular file through one descriptor with a hard byte ceiling, even
- * if a writer grows it after stat. Never interpret a truncated read as text. */
-export async function readBoundedSource(abs: string, maxBytes: number): Promise<Buffer | 'too-large' | 'not-file'> {
-  const before = await fs.promises.stat(abs)
-  if (!before.isFile()) return 'not-file'
-  if (before.size > maxBytes) return 'too-large'
-  // A FIFO swapped in between stat/open must not hang an agent request. fstat
-  // below still validates the descriptor before any bytes are read.
-  const flags = fs.constants.O_RDONLY | (process.platform === 'win32' ? 0 : fs.constants.O_NONBLOCK)
-  const handle = await fs.promises.open(abs, flags)
-  try {
-    const stat = await handle.stat()
-    if (!stat.isFile()) return 'not-file'
-    if (stat.size > maxBytes) return 'too-large'
-    const buffer = Buffer.alloc(Math.min(stat.size + 1, maxBytes + 1))
-    let offset = 0
-    while (offset < buffer.length) {
-      const { bytesRead } = await handle.read(buffer, offset, buffer.length - offset, offset)
-      if (!bytesRead) return buffer.subarray(0, offset)
-      offset += bytesRead
-    }
-    // Filled the extra byte: the file changed while reading. Retry a fresh
-    // snapshot instead of serving content whose completeness is unknown.
-    return 'too-large'
-  } finally { await handle.close() }
-}
-
-// Hard-coded app deny-list (mirrors design D8). Dotfiles are excluded by name
-// prefix; build/dep dirs come from the shared BUILD_DIRS set (node_modules, dist,
-// build, out, coverage, target, vendor) so the on-demand tree walk skips the same
-// heavy trees the file-summary watcher prunes; extensions handled below.
-const DENY_EXTS = new Set(['.lock', '.log'])
-// Secret-bearing extensions/names blocked as defense-in-depth so credentials are
-// never served to the (non-developer) reader even if .gitignore is missing or git
-// is unavailable. Kept conservative to avoid hiding ordinary source files.
-const SECRET_EXTS = new Set(['.pem', '.key', '.p12', '.pfx', '.keystore', '.jks'])
-const SECRET_NAMES = new Set(['id_rsa', 'id_dsa', 'id_ecdsa', 'id_ed25519'])
-const DENY_NAMES = new Set(['package-lock.json', 'pnpm-lock.yaml', 'yarn.lock'])
-
-function isDenied(entryName: string): boolean {
-  // Dotfiles (.env, .npmrc, .netrc, .git, …) are denied wholesale by prefix.
-  if (entryName.startsWith('.')) return true
-  // Case-insensitive for dir/lockfile names: macOS (APFS) and Windows (NTFS) are
-  // case-insensitive, so `Node_Modules` / `Package-Lock.json` resolve to the same
-  // denied path on disk and must not slip past the policy.
-  const lower = entryName.toLowerCase()
-  if (BUILD_DIRS.has(lower)) return true
-  const ext = path.extname(lower)
-  if (DENY_EXTS.has(ext) || SECRET_EXTS.has(ext)) return true
-  if (DENY_NAMES.has(lower) || SECRET_NAMES.has(lower)) return true
-  return false
-}
-
-// Apply the deny-list to ANY segment of a relative path so the policy is the
-// single source of truth across every surface (tree walk, touched-by-ai list,
-// and the content endpoints) — not just the top-level `all` walk.
-export function isDeniedRelPath(rel: string): boolean {
-  return rel.split(/[\\/]/).filter((segment) => segment !== '' && segment !== '.').some(isDenied)
-}
-
-// Normalize a client-supplied relative path to POSIX separators so summary
-// (sha256 of relPath), provenance (git always emits '/'), and content lookups
-// all key off ONE canonical form regardless of the request's separator style.
-function normalizeRel(rel: string): string {
-  return rel.split(/[\\/]/).filter((seg) => seg.length > 0).join('/')
-}
-
-// Return the subset of `relPaths` that git considers ignored (honours nested
-// .gitignore, excludes tracked files — exactly the set we must hide). One batched
-// `git check-ignore` spawn. Best-effort: any git failure (no repo, no git) → no
-// paths reported, so the deny-list remains the only filter. `check-ignore` exits
-// 1 ("none ignored") which execFileSync throws on — the matched list still lands
-// on stdout, so both branches read stdout.
-export async function gitIgnoredSet(projectPath: string, relPaths: string[], maxDurationMs = Number.POSITIVE_INFINITY): Promise<Set<string> & { incomplete?: boolean }> {
-  if (relPaths.length === 0) return new Set()
-  if (legacyRepositoryKind(projectPath) === 'folder') return new Set()
-  const ignored: Set<string> & { incomplete?: boolean } = new Set()
-  const excludeUnverified = (offset: number) => {
-    ignored.incomplete = true
-    for (const rel of relPaths.slice(offset)) ignored.add(rel)
-  }
-  const deadline = Date.now() + maxDurationMs
-  for (let offset = 0; offset < relPaths.length; offset += GIT_IGNORE_CHUNK) {
-    if (Date.now() >= deadline) { excludeUnverified(offset); break }
-    const chunk = relPaths.slice(offset, offset + GIT_IGNORE_CHUNK)
-    const result = await new Promise<{ stdout: string; complete: boolean }>((resolve) => {
-      let stdout = ''
-      let settled = false
-      let overflow = false
-      const child = spawn('git', ['check-ignore', '--stdin', '-z'], { cwd: projectPath, stdio: ['pipe', 'pipe', 'ignore'], env: gitInvocationEnv(gitExecEnv(), ['check-ignore', '--stdin', '-z']) })
-      const finish = (complete: boolean) => { if (!settled) { settled = true; resolve({ stdout, complete: complete && !overflow }) } }
-      const timer = setTimeout(() => { try { child.kill('SIGTERM') } catch { /* gone */ }; finish(false) }, Math.min(5_000, Math.max(1, deadline - Date.now())))
-      timer.unref?.()
-      child.stdout?.on('data', (data: Buffer) => {
-        if (stdout.length < 4 * 1024 * 1024) stdout += data.toString('utf8')
-        else overflow = true
-      })
-      child.once('error', () => { clearTimeout(timer); finish(false) })
-      child.once('close', code => { clearTimeout(timer); finish(code === 0 || code === 1) })
-      child.stdin?.on('error', () => { /* git may exit before reading stdin */ })
-      child.stdin?.end(chunk.join('\0') + '\0')
-    })
-    if (!result.complete) { excludeUnverified(offset); break }
-    for (const rel of result.stdout.split('\0')) if (rel) ignored.add(rel)
-  }
-  return ignored
-}
 
 /** One policy for current source and historical metadata. Missing files remain
  * eligible; unavailable roots or unverified ignore rules fail closed explicitly. */
@@ -363,16 +247,6 @@ function listTouchedRows(
   ).all(...args) as ProvenanceRow[]
 }
 
-interface TreeScanResult {
-  entries: Array<{ rel: string; isDir: boolean; size: number | null; mtime: number | null }>
-  truncated: boolean
-  reason: 'entry-limit' | 'time-limit' | 'read-errors' | null
-  visited: number
-  durationMs: number
-  maxEntries: number
-  maxDurationMs: number
-}
-
 const DEFAULT_FIND_LIMIT = 20
 const MAX_FIND_LIMIT = 50
 const MAX_FIND_QUERY_LENGTH = 256
@@ -417,76 +291,6 @@ export function rankFindMatches(
     order[a.match] - order[b.match] || a.rel.length - b.rel.length || (a.rel < b.rel ? -1 : a.rel > b.rel ? 1 : 0),
   )
   return out
-}
-
-function positiveEnvInt(name: string, fallback: number): number {
-  const parsed = Number.parseInt(process.env[name] ?? '', 10)
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback
-}
-
-export async function listAllEntries(projectPath: string, budget?: { maxEntries: number; maxDurationMs: number }): Promise<TreeScanResult> {
-  const started = Date.now()
-  const maxEntries = Math.min(positiveEnvInt('SPECRAILS_CODE_TREE_MAX_ENTRIES', DEFAULT_MAX_TREE_ENTRIES), budget?.maxEntries ?? Infinity)
-  const maxMs = Math.min(positiveEnvInt('SPECRAILS_CODE_TREE_MAX_MS', DEFAULT_TREE_SCAN_MS), budget?.maxDurationMs ?? Infinity)
-  const out: Array<{ rel: string; isDir: boolean; size: number | null; mtime: number | null }> = []
-  const stack: string[] = [projectPath]
-  let visited = 0
-  let reason: TreeScanResult['reason'] = null
-  while (stack.length > 0) {
-    if (visited >= maxEntries) { reason = 'entry-limit'; break }
-    if (Date.now() - started >= maxMs) { reason = 'time-limit'; break }
-    const dir = stack.pop()!
-    let entries: fs.Dirent[]
-    try {
-      entries = await fs.promises.readdir(dir, { withFileTypes: true })
-    } catch {
-      reason ??= 'read-errors'
-      continue
-    }
-    for (const entry of entries) {
-      visited += 1
-      if (visited % TREE_YIELD_EVERY === 0) await new Promise<void>((resolve) => setImmediate(resolve))
-      if (visited >= maxEntries) { reason = 'entry-limit'; break }
-      if (Date.now() - started >= maxMs) { reason = 'time-limit'; break }
-      if (isDenied(entry.name)) continue
-      const abs = path.join(dir, entry.name)
-      // Normalize to POSIX so provenance/summary lookups (which are '/'-keyed)
-      // match on Windows, where path.relative emits backslashes.
-      const rel = normalizeRel(path.relative(projectPath, abs))
-      if (entry.isDirectory()) {
-        out.push({ rel, isDir: true, size: null, mtime: null })
-        stack.push(abs)
-      } else if (entry.isFile()) {
-        let size: number | null = null
-        let mtime: number | null = null
-        try {
-          const st = await fs.promises.stat(abs)
-          size = st.size
-          mtime = st.mtimeMs
-        } catch {
-          // ignore
-        }
-        out.push({ rel, isDir: false, size, mtime })
-      }
-    }
-  }
-  // Drop gitignored files (honours the documented .gitignore-respect contract).
-  // Directories are kept — git can't report an ignored dir without its files, and
-  // an empty dir node is harmless; its ignored children are already filtered.
-  const files = out.filter((e) => !e.isDir).map((e) => e.rel)
-  const ignored = await gitIgnoredSet(projectPath, files, budget ? Math.max(1, maxMs - (Date.now() - started)) : Infinity)
-  if (ignored.incomplete) reason ??= 'read-errors'
-  const filtered = ignored.size > 0 ? out.filter((e) => e.isDir || !ignored.has(e.rel)) : out
-  filtered.sort((a, b) => a.rel.localeCompare(b.rel))
-  return {
-    entries: filtered,
-    truncated: reason !== null,
-    reason,
-    visited,
-    durationMs: Date.now() - started,
-    maxEntries,
-    maxDurationMs: maxMs,
-  }
 }
 
 async function listTouchedEntries(
@@ -885,72 +689,22 @@ export function createCodeExplorerRouter(deps: CodeExplorerDeps): Router {
       res.status(403).json({ error: 'path is excluded by the code-explorer deny-list' })
       return
     }
-    const prefix = rawPath ? normalizeRel(rawPath).replace(/^\.\//, '') : ''
+    // The person types, and each letter is another search: the one nobody waits for any more ends.
+    const gone = new AbortController()
+    res.on('close', () => gone.abort())
     const caseSensitive = req.query.caseSensitive === 'true' || req.query.caseSensitive === '1'
-    const needle = caseSensitive ? query : query.toLowerCase()
-    const limit = Math.min(parsePositiveInt(req.query.limit) ?? 30, 100)
-    let scan: TreeScanResult
-    if (prefix) {
-      // Narrowing must narrow the walk itself. Filtering an already truncated
-      // full-tree cache would make later subfolders impossible to discover.
-      try {
-        const stat = await fs.promises.stat(path.join(deps.projectPath, prefix))
-        if (stat.isDirectory()) scan = (await getAllEntriesCached(prefix)).scan
-        else if (stat.isFile()) scan = { entries: [{ rel: prefix, isDir: false, size: stat.size, mtime: stat.mtimeMs }], truncated: false, reason: null, visited: 1, durationMs: 0, maxEntries: 1, maxDurationMs: DEFAULT_TREE_SCAN_MS }
-        else { res.status(400).json({ error: 'search path is not a regular file or directory' }); return }
-      } catch (err) {
-        res.status((err as NodeJS.ErrnoException).code === 'ENOENT' ? 404 : 500).json({ error: 'search path is unavailable' })
-        return
-      }
-    } else scan = (await getAllEntriesCached()).scan
-    const candidates = scan.entries.filter((entry) => !entry.isDir && (!prefix || entry.rel === prefix || entry.rel.startsWith(`${prefix}/`)))
-    const maxFiles = Math.min(positiveEnvInt('SPECRAILS_CODE_SEARCH_MAX_FILES', MAX_SEARCH_FILES), MAX_SEARCH_FILES)
-    const maxBytes = Math.min(positiveEnvInt('SPECRAILS_CODE_SEARCH_MAX_BYTES', MAX_SEARCH_BYTES), MAX_SEARCH_BYTES)
-    const maxMs = Math.min(positiveEnvInt('SPECRAILS_CODE_SEARCH_MAX_MS', MAX_SEARCH_MS), MAX_SEARCH_MS)
-    const started = Date.now()
-    const matches: Array<{ path: string; lineNumber: number; column: number; snippet: string; snippetTruncated: boolean; fileHash: string }> = []
-    const reasons = new Set<string>(scan.reason ? [`tree-${scan.reason}`] : [])
-    const skipped = { binary: 0, tooLarge: 0, unreadable: 0, excluded: 0 }
-    let scannedFiles = 0
-    let bytesRead = 0
-    // The tree is cached. Revalidate ignore rules for this request so adding a
-    // .gitignore cannot leak newly excluded content during the cache TTL.
-    const ignored = await gitIgnoredSet(deps.projectPath, candidates.slice(0, maxFiles).map((entry) => entry.rel), maxMs)
-    if (ignored.incomplete) reasons.add('ignore-rules-unavailable')
-    search: for (const entry of candidates) {
-      if (Date.now() - started >= maxMs) { reasons.add('time-limit'); break }
-      if (scannedFiles >= maxFiles) { reasons.add('file-limit'); break }
-      if (bytesRead >= maxBytes) { reasons.add('byte-limit'); break }
-      scannedFiles++
-      const abs = resolveSafePath(deps.projectPath, entry.rel)
-      if (!abs || isDeniedRelPath(entry.rel) || ignored.has(entry.rel)) { skipped.excluded++; continue }
-      try {
-        const data = await readBoundedSource(abs, Math.min(MAX_FILE_BYTES, maxBytes - bytesRead))
-        if (data === 'too-large') { skipped.tooLarge++; reasons.add('oversized-or-changing-files'); continue }
-        if (data === 'not-file') { skipped.unreadable++; reasons.add('unreadable-files'); continue }
-        bytesRead += data.length
-        if (data.includes(0)) { skipped.binary++; continue }
-        const lines = data.toString('utf8').split('\n')
-        let hash: string | null = null
-        for (let index = 0; index < lines.length; index++) {
-          if (index % 128 === 0 && Date.now() - started >= maxMs) { reasons.add('time-limit'); break search }
-          const line = lines[index].replace(/\r$/, '')
-          const position = (caseSensitive ? line : line.toLowerCase()).indexOf(needle)
-          if (position < 0) continue
-          if (matches.length >= limit) { reasons.add('match-limit'); break search }
-          const from = Math.max(0, position - 80)
-          const to = Math.min(line.length, from + 320)
-          hash ??= createHash('sha256').update(data).digest('hex')
-          matches.push({ path: entry.rel, lineNumber: index + 1, column: position + 1, snippet: line.slice(from, to), snippetTruncated: from > 0 || to < line.length, fileHash: hash })
-        }
-      } catch { skipped.unreadable++; reasons.add('unreadable-files') }
+    const prefix = rawPath ? normalizeRel(rawPath).replace(/^\.\//, '') : ''
+    const found = await searchCode(deps.projectPath, { query, caseSensitive, limit: Math.min(parsePositiveInt(req.query.limit) ?? 30, 100), ...(prefix ? { path: prefix } : {}) }, { signal: gone.signal, listEntries: async () => (await getAllEntriesCached(prefix)).scan })
+    if (gone.signal.aborted) return
+    if ('refused' in found) {
+      if (found.refused === 'path-excluded') res.status(403).json({ error: 'path is gitignored' })
+      else if (found.refused === 'not-a-file-or-folder') res.status(400).json({ error: 'search path is not a regular file or directory' })
+      else res.status(found.refused === 'path-not-found' ? 404 : 500).json({ error: 'search path is unavailable' })
+      return
     }
-    const truncated = reasons.size > 0
     res.json({
-      query, path: prefix || null, caseSensitive, matches, truncated,
-      truncationReasons: [...reasons],
-      scan: { candidateFiles: candidates.length, scannedFiles, bytesRead, durationMs: Date.now() - started, maxFiles, maxBytes, maxDurationMs: maxMs, skipped, treeTruncated: scan.truncated },
-      hint: truncated
+      query, path: prefix || null, caseSensitive, ...found,
+      hint: found.truncated
         ? 'Partial search: absence of a match is not proof of absence. Narrow path/query and retry; use read_file at a returned line with its fileHash as expectedHash.'
         : 'Search complete for eligible text files; binary, denied and gitignored paths are excluded. Use read_file at a matching line.',
     })
@@ -1525,52 +1279,6 @@ export function createCodeExplorerRouter(deps: CodeExplorerDeps): Router {
   })
 
   return router
-}
-
-export function resolveSafePath(projectPath: string, relPath: string): string | null {
-  // Reject absolute paths and any path with explicit traversal segments before
-  // we ever hit the filesystem. resolve() can collapse `..` legally so we still
-  // verify the prefix below.
-  if (path.isAbsolute(relPath)) return null
-  const resolved = path.resolve(projectPath, relPath)
-  const root = projectPath.endsWith(path.sep) ? projectPath : projectPath + path.sep
-  if (resolved !== projectPath && !resolved.startsWith(root)) return null
-
-  // Symlink hardening: the lexical check above is defeated by an in-tree symlink
-  // whose target escapes the project (e.g. `link -> /etc/passwd`). Verify the
-  // REAL path stays under the REAL project root. Walk up to the nearest existing
-  // ancestor (so not-yet-created paths — used by the not-found banner and the
-  // regenerate endpoint — still validate), realpath it, then re-append the
-  // missing suffix.
-  let realRoot: string
-  try {
-    realRoot = fs.realpathSync.native(projectPath)
-  } catch {
-    // Project root itself is uncanonicalisable — fail CLOSED. Returning the
-    // lexical path here would silently drop the symlink-escape hardening (the
-    // lexical check alone is defeatable by an in-tree symlink pointing outside
-    // the project). Reading any file is pointless if the root can't resolve.
-    return null
-  }
-  const realRootWithSep = realRoot.endsWith(path.sep) ? realRoot : realRoot + path.sep
-  let probe = resolved
-  const suffix: string[] = []
-  for (;;) {
-    try {
-      const realProbe = fs.realpathSync.native(probe)
-      const realFull = suffix.length > 0
-        ? path.join(realProbe, ...suffix.slice().reverse())
-        : realProbe
-      if (realFull !== realRoot && !realFull.startsWith(realRootWithSep)) return null
-      return resolved
-    } catch (err) {
-      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') return null
-      const parent = path.dirname(probe)
-      if (parent === probe) return null // hit filesystem root without resolving
-      suffix.push(path.basename(probe))
-      probe = parent
-    }
-  }
 }
 
 async function computeStaleness(abs: string, summary: SummaryPayload | null, language: 'en' | 'es'): Promise<boolean> {
