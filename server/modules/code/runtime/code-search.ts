@@ -12,6 +12,7 @@ import { spawn } from 'child_process'
 import { BUILD_DIRS } from '../../../build-dirs'
 import { legacyRepositoryKind } from '../../../project-repositories'
 import { gitInvocationEnv } from '../../../util/git-invocation'
+import { hasAt } from './code-at'
 import { gitExecEnv } from './file-provenance'
 import { MAX_FILE_BYTES, gitIgnoredSet, isDeniedRelPath, listAllEntries, normalizeRel, positiveEnvInt, readBoundedSource, resolveSafePath, type TreeScanResult } from './code-files'
 
@@ -30,6 +31,8 @@ export interface CodeSearchInput {
   /** A folder or a file of the repository; absent, all of it. */
   path?: string
   limit: number
+  /** A commit of it to look in, whatever the folder holds. */
+  at?: string
 }
 export interface CodeSearchMatch { path: string; lineNumber: number; column: number; snippet: string; snippetTruncated: boolean; fileHash?: string }
 export interface CodeSearchResult {
@@ -81,8 +84,10 @@ function searchEnv(args: readonly string[]): NodeJS.ProcessEnv {
 interface GitLines { matches: CodeSearchMatch[]; total: number; files: Set<string>; stopped?: 'time-limit' | 'output-limit' | 'cancelled' }
 /** Every line of the repository with one of `needles`; null when Git cannot say. */
 function gitGrep(root: string, needles: readonly string[], input: CodeSearchInput, maxMs: number, signal?: AbortSignal): Promise<GitLines | null> {
-  const args = ['-c', 'grep.fullName=false', 'grep', '-F', '-I', '-n', '-z', '--untracked', '--no-recurse-submodules', '--no-column', '--no-color', ...(input.caseSensitive ? [] : ['-i']),
-    ...needles.flatMap(needle => ['-e', needle]), '--', input.path ? `:(literal)${input.path}` : '.', ...NOT_SEARCHED]
+  const args = ['-c', 'grep.fullName=false', 'grep', '-F', '-I', '-n', '-z', ...(input.at ? [] : ['--untracked']), '--no-recurse-submodules', '--no-column', '--no-color', ...(input.caseSensitive ? [] : ['-i']),
+    ...needles.flatMap(needle => ['-e', needle]), ...(input.at ? [input.at] : []), '--', input.path ? `:(literal)${input.path}` : '.', ...NOT_SEARCHED]
+  /** In a commit, every path comes with its name in front. */
+  const named = input.at ? input.at.length + 1 : 0
   return new Promise(resolve => {
     const found: GitLines = { matches: [], total: 0, files: new Set() }
     let pending: Buffer = Buffer.alloc(0), read = 0, settled = false
@@ -116,7 +121,7 @@ function gitGrep(root: string, needles: readonly string[], input: CodeSearchInpu
         while (textFrom < pending.length && pending[textFrom] >= 48 && pending[textFrom] <= 57) textFrom++
         const lineEnd = textFrom < pending.length ? pending.indexOf(10, textFrom + 1) : -1
         if (lineEnd < 0) break
-        const rel = pending.toString('utf8', from, pathEnd)
+        const rel = pending.toString('utf8', from + named, pathEnd)
         if (!isDeniedRelPath(rel)) {
           found.total++
           found.files.add(rel)
@@ -161,6 +166,7 @@ async function innerRepositories(root: string): Promise<string[]> {
 
 /** The lines of a repository and of the ones inside it; null when Git cannot say. */
 async function gitLines(root: string, needles: readonly string[], input: CodeSearchInput, left: () => number, signal?: AbortSignal): Promise<GitLines | null> {
+  if (input.at) return gitGrep(root, needles, input, left(), signal)
   const inner = await innerRepositories(root)
   const under = (outer: string, rel: string): string | undefined => rel === outer ? '' : rel.startsWith(`${outer}/`) ? rel.slice(outer.length + 1) : undefined
   const within = input.path ? inner.find(rel => under(rel, input.path!) !== undefined) : undefined
@@ -188,7 +194,7 @@ async function searchGit(root: string, input: CodeSearchInput, options: SearchOp
     if (other?.total) { found = other; anyOf = alternatives }
   }
   const reasons = [...(found.stopped ? [found.stopped] : []), ...(found.total > input.limit ? ['match-limit'] : [])]
-  return { matches: await withHashes(root, found.matches), total: found.stopped ? null : found.total, files: found.files.size, ...(anyOf ? { anyOf } : {}), truncated: reasons.length > 0, truncationReasons: reasons, scan: { durationMs: Date.now() - started, maxDurationMs } }
+  return { matches: input.at ? found.matches : await withHashes(root, found.matches), total: found.stopped ? null : found.total, files: found.files.size, ...(anyOf ? { anyOf } : {}), truncated: reasons.length > 0, truncationReasons: reasons, scan: { durationMs: Date.now() - started, maxDurationMs } }
 }
 
 async function searchFolder(root: string, input: CodeSearchInput, options: SearchOptions): Promise<CodeSearchResult> {
@@ -251,6 +257,10 @@ async function scanOf(root: string, rel = '', maxDurationMs?: number): Promise<T
 export async function searchCode(root: string, input: CodeSearchInput, options: SearchOptions = {}): Promise<CodeSearchResult | { refused: CodeSearchRefusal }> {
   const rel = input.path ? normalizeRel(input.path).replace(/^(\.\/)+/, '') : ''
   const narrowed = { ...input, path: rel && rel !== '.' ? rel : undefined }
+  if (input.at) {
+    if (narrowed.path && !await hasAt(root, input.at, narrowed.path)) return { refused: 'path-not-found' }
+    return await searchGit(root, narrowed, options) ?? { refused: 'unavailable' }
+  }
   let file: fs.Stats | undefined
   if (narrowed.path) {
     try { file = await fs.promises.stat(path.join(root, narrowed.path)) } catch (error) { return { refused: (error as NodeJS.ErrnoException).code === 'ENOENT' ? 'path-not-found' : 'unavailable' } }

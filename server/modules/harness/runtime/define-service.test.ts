@@ -5,17 +5,20 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { changeIntentPart, type DefineInput } from '../../specs/domain/intent-card'
 import type { Said, SpecRecord } from '../../specs/domain/spec-record'
 import { PERSON } from '../../specs/domain/spec-history'
+import { listSpecChains, listSpecRecords } from '../../specs/runtime/spec-record-store'
 import { changeSpec, loadSpec } from '../../specs/runtime/spec-records'
+import { readStore } from '../../specs/runtime/ticket-store'
 import type { BuildEnv } from './build-service'
 import { presentByAgent, type DefiningPorts, type PresentedByAgent, type PresentedFrom, type WhatIsPresented } from './define-service'
+import { draftPlanOf } from './plan-service'
 
 const usage = { model: 'm', provider: 'claude', costUsd: 0, costEstimated: false, tokensIn: 1, tokensOut: 1, durationMs: 1 }
 const INTENT: DefineInput = { title: 'Export customers', problem: 'They copy the list.', outcome: 'The list goes out as CSV.', criteria: [{ text: 'There is an Export button.' }, { text: 'It has a row for each one.' }], found: { places: [{ path: 'src/export.ts', why: 'the rows' }], today: 'It cannot be exported.' } }
-let root: string, env: BuildEnv, answers: object[][], seen: string[], reads: number
+let root: string, env: BuildEnv, answers: object[][], taken: object[], seen: string[], reads: number
 /** The person does something while it is being read. */
 let meanwhile: (() => void) | undefined
 const ports: DefiningPorts = {
-  readerOf: () => ({ projectId: 'p', project: { slug: 'p', path: root }, provider: 'claude', model: 'm', runModel: async () => { reads += 1; meanwhile?.(); meanwhile = undefined; return { ...usage, text: JSON.stringify({ marks: answers.shift() ?? [] }) } } }),
+  readerOf: () => ({ projectId: 'p', project: { slug: 'p', path: root }, provider: 'claude', model: 'm', runModel: async () => { reads += 1; meanwhile?.(); meanwhile = undefined; return { ...usage, text: JSON.stringify({ marks: answers.shift() ?? [], taken }) } } }),
   onStep: () => undefined, onStored: ({ record }, created) => { seen.push(`${created ? 'card' : 'change'} ${record.id}, read ${reads}`) }, onPlan: chain => { seen.push(`plan ${chain.specs.length}`) },
 }
 const now = (id: number): SpecRecord => loadSpec(env, id).record
@@ -27,7 +30,7 @@ beforeEach(() => {
   fs.mkdirSync(path.join(root, 'project', '.specrails'), { recursive: true })
   fs.mkdirSync(path.join(root, 'project', 'src')); fs.writeFileSync(path.join(root, 'project', 'src', 'export.ts'), '')
   env = { projectHome: path.join(root, 'home'), ticketStorePath: path.join(root, 'project', '.specrails', 'local-tickets.json') } as BuildEnv
-  answers = []; seen = []; reads = 0; meanwhile = undefined
+  answers = []; taken = []; seen = []; reads = 0; meanwhile = undefined
 })
 afterEach(() => { fs.rmSync(root, { recursive: true, force: true }) })
 
@@ -38,6 +41,29 @@ describe('an agent presents an Intent', () => {
     expect(seen).toEqual(['card 1, read 0'])
     expect(intents).toMatchObject([{ id: 1, created: true, next: 'settle', marks: [{ id: 'M1', criterionId: 'C2' }], numbers: 'Its criteria are C1, C2, in the order you sent them.', left: [], meanwhile: '' }])
     expect(records).toMatchObject([{ id: 1, conversationId: 'conv', pictures: [{ id: 'a1', name: 'list.png' }], found: { places: [{ path: 'src/export.ts' }] } }])
+  })
+  it('tells the agent what of what it found a build will not have like that, until it has looked at it there', async () => {
+    const gap = (seen: string[]) => async () => [{ repositoryId: 'shop', name: 'shop', ref: 'origin/main', sha: 'newest', head: 'old', behind: 2, ahead: 0, files: [{ path: 'src/export.ts', is: 'changed' as const }, { path: 'src/new.ts', is: 'new' as const }], seen: new Set(seen) }]
+    const first = await send({ intent: INTENT }, { gaps: gap([]) })
+    expect(first.intents[0]!.left).toEqual([expect.stringMatching(/^A build starts from origin\/main, where this is not as in the folder: src\/export\.ts\. /)])
+    expect(now(1).found!.base).toEqual([{ repositoryId: 'shop', ref: 'origin/main', behind: 2 }])
+    const again = await send({ intent: { keep: true, found: { places: [{ path: 'src/export.ts', why: 'the rows' }, { path: 'src/new.ts', why: 'the columns' }] } } }, { gaps: gap(['src/export.ts', 'src/new.ts']) })
+    expect(again.intents[0]!.left).toEqual([])
+    expect(now(1).found!.places.map(place => place.path)).toEqual(['src/export.ts', 'src/new.ts'])
+    // One that cannot be told never stops an Intent.
+    expect((await send({ intent: { keep: true, outcome: 'The list goes out as a file.' } }, { gaps: async () => { throw new Error('no telling') } })).intents[0]).toMatchObject({ id: 1, left: [] })
+  })
+  it('tells its agent that the answer it marked waits for them, when nobody asked for it, and does not take it marked again', async () => {
+    const openQuestions = [{ question: 'Who can export?', options: [{ text: 'Only the owner', recommended: true }, { text: 'Everybody' }] }]
+    const marked = (): boolean[] => now(1).openQuestions[0]!.options!.map(option => option.recommended === true)
+    taken = [{ question: 'Q1', for: '', most: false }]
+    const first = await send({ intent: { ...INTENT, openQuestions } })
+    expect(first.intents[0]).toMatchObject({ next: 'asks', left: [expect.stringContaining('the answer you marked in "Who can export?": none is marked now, and it waits for theirs.')] })
+    expect(marked()).toEqual([false, false])
+    taken = []
+    const again = await send({ intent: { keep: true, outcome: 'The list goes out as a file.', openQuestions } })
+    expect(again.intents[0]).toMatchObject({ next: 'asks', left: [expect.stringContaining('No answer is marked in "Who can export?": it waits for theirs.')] })
+    expect(marked()).toEqual([false, false])
   })
   it('leaves what they changed on the card as they have it, before the call and while it is read, and says so', async () => {
     await send({ intent: INTENT })
@@ -94,7 +120,63 @@ describe('an agent presents an Intent', () => {
   })
 })
 
+describe('an Intent that goes on in another mission', () => {
+  const missions = (id: number): Array<string | undefined> => [now(id).conversationId, readStore(env.ticketStorePath).tickets[String(id)]!.origin_conversation_id ?? undefined]
+  it('is there from the moment its agent names it, however the number is written, and they look at it again', async () => {
+    await send({ intent: INTENT })
+    const { wordedAt } = now(1)
+    const taken = await send({ conversationId: 'another', spec: '#1', intent: { keep: true } }, { isOutside: () => true })
+    expect(taken.intents[0]).toMatchObject({ id: 1, created: false, left: [expect.stringContaining('It goes on in this mission from now on')] })
+    expect(taken.intents[0]).not.toHaveProperty('said')
+    expect([missions(1), now(1).cameFrom]).toEqual([['another', 'another'], ['conv']])
+    expect(Date.parse(now(1).wordedAt!)).toBeGreaterThan(Date.parse(wordedAt!))
+    // From here on it is its own.
+    expect((await send({ conversationId: 'another', intent: { keep: true, outcome: 'It goes out as a file.' } })).intents[0]).toMatchObject({ id: 1, left: [] })
+    // The mission it left has none, and is told where it is instead of being given an empty card.
+    await expect(send({ intent: { keep: true, outcome: 'As CSV.' } })).rejects.toThrow('Spec 1 "Export customers" goes on in another mission, with its card: to go on with it here, name it in spec.')
+    expect([listSpecRecords(env.projectHome).length, now(1).outcome]).toEqual([1, 'It goes out as a file.'])
+    await send({ spec: 1, intent: { keep: true, outcome: 'As CSV.' } })
+    expect([missions(1), now(1).cameFrom, now(1).outcome]).toEqual([['conv', 'conv'], ['another'], 'As CSV.'])
+  })
+  it('takes the rest of its plan with it', async () => {
+    await send({ plan: 'Lists', steps: [INTENT, { ...INTENT, title: 'Import customers' }] })
+    seen = []
+    await send({ conversationId: 'another', spec: 2, intent: { keep: true, outcome: 'It is read from a file.' } })
+    expect(listSpecChains(env.projectHome)).toMatchObject([{ conversationId: 'another', specs: [1, 2] }])
+    expect([missions(1), missions(2), now(1).cameFrom, now(2).cameFrom]).toEqual([['another', 'another'], [undefined, 'another'], ['conv'], ['conv']])
+    expect(seen).toEqual(expect.arrayContaining(['change 1, read 2', 'plan 2']))
+    // Named again by its number, a step stays one of the plan.
+    await send({ conversationId: 'another', spec: 2, intent: { keep: true, outcome: 'It is read from a CSV file.' } })
+    expect([missions(2), draftPlanOf(env, 'another')?.specs]).toEqual([[undefined, 'another'], [1, 2]])
+  })
+  it('is not guessed from a name that is none, nor corrected where there is nothing', async () => {
+    await expect(send({ spec: 'the first', intent: INTENT })).rejects.toThrow('spec is the number of a card, as in spec: 12, and "the first" is none.')
+    await expect(send({ intent: { keep: true, outcome: 'As CSV.' } })).rejects.toThrow('There is no Intent here to correct')
+    expect(listSpecRecords(env.projectHome)).toEqual([])
+  })
+})
+
 describe('an agent presents a plan', () => {
+  it('asks once what several steps ask, and takes the answer in all of them', async () => {
+    const save = { question: 'Where are they kept?', options: [{ text: 'In a file', recommended: true }, { text: 'In the cloud', criteria: [{ text: 'They are there on another computer.' }] }] }, other = { question: 'Which ones go?', options: ['All', 'The ones chosen'] }
+    const { records } = await send({ plan: 'Lists', steps: [
+      { ...INTENT, openQuestions: [save, other, { question: 'Who may do it?' }] }, { ...INTENT, title: 'Import customers', openQuestions: [{ ...save, options: [save.options[0]!, { text: 'In the cloud', criteria: [{ text: 'They come from the cloud.' }] }] }, { question: 'And the old ones?' }] },
+    ] as never })
+    // The same one takes the room of one: only what would be a fourth is settled without them.
+    expect(records.map(({ openQuestions }) => openQuestions.map(({ settledBy, delegated }) => settledBy ?? (delegated ? 'left' : 'waits')))).toEqual([['waits', 'waits', 'waits'], ['waits', 'left']])
+    seen = []
+    const said: Said = { text: 'En la nube', at: '2026-12-22T10:00:00.000Z', messageId: '7' }
+    await send({ step: 1, intent: { keep: true, openQuestions: [{ question: save.question, answer: 'In the cloud' }] } as never }, { said: () => said })
+    expect(seen).toEqual(['change 1, read 2', 'change 2, read 2'])
+    for (const id of [1, 2]) expect(now(id).openQuestions[0]).toMatchObject({ answer: 'In the cloud', settledBy: 'person' })
+    expect(now(2).criteria.at(-1)!.text).toBe('They come from the cloud.')
+  })
+  it('takes a step by the number of its card, and says so when it is none of the plan', async () => {
+    await send({ plan: 'Lists', steps: [INTENT, { ...INTENT, title: 'Import customers' }] })
+    const { refused } = await send({ steps: [{ spec: '2', keep: true, outcome: 'It is read from a file.' }, { spec: 2, step: 1, keep: true, outcome: 'No.' }, { spec: 9, keep: true }] as never })
+    expect([now(1).outcome, now(2).outcome]).toEqual([INTENT.outcome, 'It is read from a file.'])
+    expect(refused).toEqual([{ reason: 'Spec 2 is step 2 of this plan, not 1: say one of them.' }, { reason: 'Spec 9 is not a step of this plan.' }])
+  })
   it('has all its steps stored and shown before any is read, and answers for each', async () => {
     answers = [[], [{ about: 'question', text: 'Who may import?', who: 'person' }]]
     const { intents, chain, refused } = await send({ plan: 'Customers', steps: [INTENT, { ...INTENT, title: 'Import customers' }] })

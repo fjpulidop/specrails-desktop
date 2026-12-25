@@ -2,8 +2,9 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { isCodeExplorerEnabled } from '../../../feature-flags'
 import { getProjectRepositories, type ProjectRepository, type RepositoryProject } from '../../../project-repositories'
+import { hasAt, treeAt } from './code-at'
 import { gitIgnoredSet, isDeniedRelPath, listAllEntries, resolveSafePath } from './code-files'
-import { rankFindMatches } from './code-explorer-router'
+import { rankFindMatches, type CodeAt } from './code-explorer-router'
 import { searchCode } from './code-search'
 
 interface ProjectCodeDiscoveryInput {
@@ -12,6 +13,8 @@ interface ProjectCodeDiscoveryInput {
   limit?: number
   path?: string
   caseSensitive?: boolean
+  /** Looks at what a build of each repository starts from. One that has no such commit is looked at in its folder. */
+  at?: (repositoryId: string) => CodeAt | undefined
 }
 
 const MAX_REPOSITORIES = 20
@@ -33,22 +36,22 @@ export async function discoverProjectCode(project: RepositoryProject, input: Pro
   if (!Number.isInteger(limit) || limit < 1) throw new Error('invalid_discovery_limit')
   const repositories = getProjectRepositories(project)
   const relativeRoot = input.path && !['.', './'].includes(input.path) ? input.path.replace(/\\/g, '/') : ''
-  return { projectId: project.id, kind, query, ...(kind === 'find' ? await findIn(repositories, query, limit, relativeRoot) : await searchIn(repositories, { ...input, limit, path: relativeRoot })), hint: HINT }
+  return { projectId: project.id, kind, query, ...(kind === 'find' ? await findIn(repositories, query, limit, relativeRoot, input.at) : await searchIn(repositories, { ...input, limit, path: relativeRoot })), hint: HINT }
 }
 
 const identityOf = (repository: ProjectRepository): { repositoryId: string; repositoryName: string } => ({ repositoryId: repository.id, repositoryName: repository.name })
 
 /** Every repository is searched at the same time. When there is more than fits, each has its share of the answer: the first one never hides the rest. */
-async function searchIn(repositories: readonly ProjectRepository[], input: { query: string; limit: number; path: string; caseSensitive?: boolean }) {
+async function searchIn(repositories: readonly ProjectRepository[], input: { query: string; limit: number; path: string; caseSensitive?: boolean; at?: ProjectCodeDiscoveryInput['at'] }) {
   const started = Date.now()
   const looked = await Promise.all(repositories.slice(0, MAX_REPOSITORIES).map(async repository => {
-    const identity = identityOf(repository)
-    const unavailable = { identity, scan: { ...identity, status: 'unavailable' }, reasons: ['repository-unavailable'], matches: [], total: null, files: 0, anyOf: undefined }
+    const identity = identityOf(repository), commit = input.at?.(repository.id), scanned = commit ? { ...identity, at: commit } : identity
+    const unavailable = { identity, scan: { ...scanned, status: 'unavailable' }, reasons: ['repository-unavailable'], matches: [], total: null, files: 0, anyOf: undefined }
     try {
       if (!fs.statSync(repository.path).isDirectory() || (input.path && !resolveSafePath(repository.path, input.path))) return unavailable
-      const found = await searchCode(repository.path, { query: input.query, limit: input.limit, ...(input.path ? { path: input.path } : {}), caseSensitive: input.caseSensitive === true }, { maxDurationMs: MAX_SEARCH_MS })
-      if ('refused' in found) return found.refused === 'unavailable' ? unavailable : { ...unavailable, scan: { ...identity, status: found.refused }, reasons: [], total: 0 }
-      return { identity, scan: { ...identity, status: found.truncated && found.total === null ? 'partial' : 'ok', ...(found.total === null ? {} : { lines: found.total }) }, reasons: found.truncationReasons, matches: found.matches, total: found.total, files: found.files, anyOf: found.anyOf }
+      const found = await searchCode(repository.path, { query: input.query, limit: input.limit, ...(input.path ? { path: input.path } : {}), caseSensitive: input.caseSensitive === true, ...(commit ? { at: commit.sha } : {}) }, { maxDurationMs: MAX_SEARCH_MS })
+      if ('refused' in found) return found.refused === 'unavailable' ? unavailable : { ...unavailable, scan: { ...scanned, status: found.refused }, reasons: [], total: 0 }
+      return { identity, scan: { ...scanned, status: found.truncated && found.total === null ? 'partial' : 'ok', ...(found.total === null ? {} : { lines: found.total }) }, reasons: found.truncationReasons, matches: found.matches, total: found.total, files: found.files, anyOf: found.anyOf }
     } catch { return unavailable }
   }))
   // Lines that say it as it was written count before the ones that only have a part of it.
@@ -71,7 +74,7 @@ async function searchIn(repositories: readonly ProjectRepository[], input: { que
 }
 
 /** File names share one budget: listing a tree is what takes the time. */
-async function findIn(repositories: readonly ProjectRepository[], query: string, limit: number, relativeRoot: string) {
+async function findIn(repositories: readonly ProjectRepository[], query: string, limit: number, relativeRoot: string, at: ProjectCodeDiscoveryInput['at']) {
   const maxEntries = 20_000, maxDurationMs = 3_000
   const started = Date.now()
   let visitedEntries = 0
@@ -85,9 +88,17 @@ async function findIn(repositories: readonly ProjectRepository[], query: string,
       reasons.add(index >= MAX_REPOSITORIES ? 'repository-limit' : timeLeft <= 0 ? 'time-limit' : 'scan-limit')
       break
     }
-    const identity = identityOf(repository)
+    const identity = identityOf(repository), commit = at?.(repository.id)
     try {
       if (!fs.statSync(repository.path).isDirectory()) throw new Error('unavailable')
+      if (commit) {
+        const entries = await treeAt(repository.path, commit.sha)
+        if (!entries) throw new Error('unavailable')
+        const inside = relativeRoot ? entries.filter(entry => entry.rel === relativeRoot || entry.rel.startsWith(`${relativeRoot}/`)) : entries
+        scans.push({ ...identity, at: commit, status: inside.length || !relativeRoot || await hasAt(repository.path, commit.sha, relativeRoot) ? 'ok' : 'path-not-found', visited: entries.length, truncationReason: null })
+        matches.push(...rankFindMatches(inside, query).slice(0, limit + 1).map(match => ({ ...identity, path: match.rel, sizeBytes: match.size, match: match.match })))
+        continue
+      }
       const root = relativeRoot ? resolveSafePath(repository.path, relativeRoot) : repository.path
       if (!root) throw new Error('unsafe_path')
       let stat: fs.Stats

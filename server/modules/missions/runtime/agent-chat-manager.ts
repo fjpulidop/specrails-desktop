@@ -250,6 +250,8 @@ export class AgentChatManager {
   private _userEnvironment: ((providerId: string, cwd: string) => void) | null = null
   /** Execution slots of the pinned project (null: none declared, or a Core without slots). */
   private _slotTurnContext: ((projectId: string | null) => { note: string; persona: string } | null) | null = null
+  /** What of the pinned project's folder is not what a build starts from, for whoever defines one ('': nothing). */
+  private _buildBase: ((projectId: string) => Promise<string>) | null = null
   /** Claude transcript paths found per provider session (bounded by this manager's missions). */
   private readonly _claudeTranscriptPaths = new Map<string, string>()
   private _claudeTranscriptReader: (sessionId: string, cwd: string | null) => Promise<string | null> =
@@ -452,6 +454,11 @@ export class AgentChatManager {
   /** Composition-time wiring of execution slots: the classes line of a turn and the persona line. */
   setSlotTurnContext(resolve: ((projectId: string | null) => { note: string; persona: string } | null) | null): void {
     this._slotTurnContext = resolve
+  }
+
+  /** Composition-time wiring of what a build of the pinned project starts from. */
+  setBuildBase(resolve: ((projectId: string) => Promise<string>) | null): void {
+    this._buildBase = resolve
   }
 
   /** Composition-time wiring of the agent actions audit (per pinned project). */
@@ -1491,6 +1498,10 @@ export class AgentChatManager {
           : defaultReasoningEffortForModel(adapter, model)) as ReasoningEffort)
       : undefined
 
+    // Whoever builds has its own copy, cut from there already.
+    const lookingUpBase = flowTurn || !conversation.pinned_project_id ? null
+      : this._buildBase?.(conversation.pinned_project_id).catch((error: unknown) => { console.warn(`[agent-chat] what a build starts from is not known (${conversationId}):`, error); return '' })
+
     // Resolve attachments (conversation-keyed) into extracted text blocks +
     // absolute image paths. Extraction failure degrades to a text-only turn.
     const attachmentIds = options.attachmentIds ?? []
@@ -1523,6 +1534,8 @@ export class AgentChatManager {
         console.error(`[agent-chat] attachment extraction failed (${conversationId}):`, err)
       }
     }
+    const buildBase = lookingUpBase && await this._awaitWhileLive(lookingUpBase)
+    if (buildBase?.disposed) return
     if (this._disposed || this._abortedTurns.has(conversationId)) return
     const contextBlock = buildResolvedAgentContextBlock(options.contextRefs ?? [], {
       desktopDb: this._db,
@@ -1621,6 +1634,7 @@ export class AgentChatManager {
       registry: this._registry,
       fallbackProjectId: conversation.pinned_project_id,
       conversationId,
+      ...(buildBase?.value ? { buildBase: buildBase.value } : {}),
     })
     // The turn's own input needs no agent acknowledgement: the server marks it
     // read once the provider produces output for it (see `turnInputRead`), so

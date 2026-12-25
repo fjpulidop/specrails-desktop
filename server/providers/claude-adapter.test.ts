@@ -233,6 +233,11 @@ describe('claudeAdapter.buildArgs', () => {
     expect([retries('none'), retries('read-only'), retries()]).toEqual(['6', undefined, undefined])
   })
 
+  it('keeps nothing to be read again of a question without tools, and what it always keeps of any other turn', () => {
+    const kept = (toolPolicy?: 'none' | 'read-only') => buildProviderEnv(claudeAdapter, { prompt: 'x', model: 'sonnet', ...(toolPolicy ? { toolPolicy } : {}) }, {}).DISABLE_PROMPT_CACHING
+    expect([kept('none'), kept('read-only'), kept()]).toEqual(['1', undefined, undefined])
+  })
+
   it('toolPolicy=read-only uses plan mode with only Read, Grep, and Glob', () => {
     const args = claudeAdapter.buildArgs('spec-gen', {
       prompt: 'ground this text',

@@ -101,8 +101,10 @@ async function ownSpec(ctx: McpToolContext, base: string, conversationId: string
     if (!found) throw new McpToolError('not_found', 'Rejected: this mission is not building a Spec.')
     if (typeof found.id !== 'number') throw new Error('no id')
     if (!orItsOwn && found.build) return found.build
+    const isElsewhere = !!found.summary?.conversationId && found.summary.conversationId !== conversationId
+    if (found.state === 'intent' && isElsewhere) throw new McpToolError('conflict', `Rejected: Spec ${found.id} is still an Intent and goes on in another mission. To go on with it here, name it in intent: spec: ${found.id}.`)
     if (found.state === 'intent') throw new McpToolError('conflict', `Rejected: this mission's Spec is still an Intent. It is built once the person agrees to it: when they say so, agree, with their words.${found.build ? ` What they ask for of Spec ${found.build.id}, that you built, names it: spec: ${found.build.id}.` : ''}`)
-    if (!orItsOwn && found.summary?.conversationId && found.summary.conversationId !== conversationId) throw new McpToolError('conflict', `Rejected: Spec ${found.id} is built by itself, in a conversation of its own, and not by you. What they ask for of it goes into it with amend, with their words.`)
+    if (!orItsOwn && isElsewhere) throw new McpToolError('conflict', `Rejected: Spec ${found.id} is built by itself, in a conversation of its own, and not by you. What they ask for of it goes into it with amend, with their words.`)
     return { id: found.id, repositories: found.repositories ?? [] }
   } catch (error) {
     if (error instanceof McpToolError) throw error

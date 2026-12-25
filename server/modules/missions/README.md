@@ -72,7 +72,10 @@ person approves.
   ([project-guide.ts](runtime/project-guide.ts), cut to what fits) and what the
   person settled in earlier Specs of the project, in other missions
   ([decided-before.ts](../specs/domain/decided-before.ts)). None of it is asked
-  again.
+  again. While it defines, also what of the folder is not what a build starts from,
+  when they are not the same ([build-base.ts](../../build-base.ts), `setBuildBase`):
+  how far behind it is, which files, and how to look at them there. It waits 1.2 s at
+  most for what the server has; what comes later is there in the next turn.
 - **Of what happened out of its sight** ([turn-news.ts](runtime/turn-news.ts)):
   whoever knows binds itself (`bindTurnNews`) and the next turn begins with it.
   The composition root ([defining-host.ts](../../defining-host.ts)) binds what the

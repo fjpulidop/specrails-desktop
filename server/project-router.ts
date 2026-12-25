@@ -1,12 +1,13 @@
 import { Router, Request, Response, NextFunction } from 'express'
 import fs from 'node:fs'
+import { projectBases, whoLooks } from './build-base'
 import { getProjectRepositories, resolveProjectRepository } from './project-repositories'
 import { repositorySummaryRoot } from './modules/code/runtime/file-summary-manager'
 import { discoverProjectCode } from './modules/code/runtime/project-code-discovery'
 import { isCodeExplorerEnabled } from './feature-flags'
 import type { ProjectRegistry, ProjectContext } from './project-registry'
 import { createPluginsRouter } from './plugins-router'
-import { createCodeExplorerRouter, filterCodeExplorerActivityPaths } from './modules/code/runtime/code-explorer-router'
+import { createCodeExplorerRouter, filterCodeExplorerActivityPaths, type CodeAt } from './modules/code/runtime/code-explorer-router'
 import { listCodeActivity, parseCodeActivityQuery, CodeActivityQueryError } from './modules/code/runtime/code-activity'
 import { createJiraRouter } from './jira-router'
 import { resolveProjectExecution, resolveProjectTicketsPath } from './workspace-resolution'
@@ -83,16 +84,24 @@ export function createProjectRouter(registry: ProjectRegistry): Router {
   router.use('/:projectId/jira', jiraRouter)
 
   // Mount Code-Explorer router. FileSummaryManager comes from ProjectContext.
+  /** What an agent is shown as a build will have it is remembered: what it says of the code later is of that commit. */
+  const noteSeen = (req: Request, repositoryId: string, sha: string, paths: readonly string[]): void => { const by = whoLooks(req); if (by) projectBases(ctx(req)).noteSeen(by, repositoryId, sha, paths) }
   router.get('/:projectId/code/discover', async (req, res) => {
     if (!isCodeExplorerEnabled()) { res.status(404).json({ error: 'code_explorer_disabled' }); return }
     try {
-      res.json(await discoverProjectCode(ctx(req).project, {
+      const { at } = req.query
+      if (at !== undefined && at !== 'build') throw new Error('at must be "build": what a build starts from')
+      const bases = at === undefined ? [] : await projectBases(ctx(req)).read(), atBuild = (id: string): CodeAt | undefined => { const base = bases.find(({ repositoryId }) => repositoryId === id); return base && { ref: base.ref, sha: base.sha } }
+      const found = await discoverProjectCode(ctx(req).project, {
         kind: String(req.query.kind ?? 'find') as 'find' | 'search',
         query: String(req.query.q ?? ''),
         ...(req.query.limit === undefined ? {} : { limit: Number(req.query.limit) }),
         ...(req.query.path === undefined ? {} : { path: String(req.query.path) }),
         caseSensitive: req.query.caseSensitive === 'true',
-      }))
+        ...(at === undefined ? {} : { at: atBuild }),
+      })
+      if (found.kind === 'search') for (const { repositoryId, sha } of bases) noteSeen(req, repositoryId, sha, (found.matches as Array<{ repositoryId: string; path: string }>).filter(match => match.repositoryId === repositoryId).map(match => match.path))
+      res.json(found)
     } catch (err) {
       res.status(400).json({ error: (err as Error).message })
     }
@@ -185,6 +194,8 @@ export function createProjectRouter(registry: ProjectRegistry): Router {
         getTicketSpec: projectCtx.getTicketSpec,
         fileStoryManager,
         aiTransformProvider: storyAdapter.id,
+        buildsFrom: async () => { const base = (await projectBases(projectCtx).read()).find(({ repositoryId }) => repositoryId === repository.id); return base && { ref: base.ref, sha: base.sha } },
+        onSeenAtBuild: (request, sha, paths) => noteSeen(request, repository.id, sha, paths),
         // Relocate-artifacts: summary JSON OUTPUTS live in the workspace when
         // relocated (source tree still read from project.path). Resolved per-call.
         resolveSummaryRoot: () => {

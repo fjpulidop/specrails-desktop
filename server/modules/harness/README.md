@@ -187,7 +187,11 @@ agent settles the marks before the person has to look at any of it.
 - [domain/intent-input.ts](domain/intent-input.ts): what an agent sends, made to fit. A
   piece that is wrong costs that piece and never the rest, and the agent is told which part
   to send again. [runtime/intent-host.ts](runtime/intent-host.ts) says what is really in the
-  project: a path that is not there is not kept.
+  project: a path that is not there is not kept. It is there, too, when only a build will
+  have it. A build starts from the newest finished work, and the folder may be behind it
+  ([`server/build-base.ts`](../../build-base.ts)): what was looked at in the folder only and
+  is not the same there is told to the agent, and `found.commits` says the commit at which
+  it was really seen. The folder is never moved.
 - [runtime/define-service.ts](runtime/define-service.ts): an agent presents or corrects an
   Intent, or the steps of a plan, and is answered once with all of it
   ([domain/intent-answer.ts](domain/intent-answer.ts) has the words).

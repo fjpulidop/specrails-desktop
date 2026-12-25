@@ -350,7 +350,7 @@ describe('the Spec of a card', () => {
     expect(some.body.record).toMatchObject({ outcome: 'They all go.', openQuestions: [] })
     const refused = await request(app).post(`${api}/spec-intents`).send({ conversationId: 'conv-2', by: 'person', openQuestions: [{ ask: 'What?' }] })
     expect(refused.status).toBe(409)
-    expect(refused.body).toMatchObject({ error: 'missing-field', detail: 'An open question is sent as a sentence, or as { question, options?: [{ text, recommended?: true, criteria? }], changes?, answer?, delegated? }.' })
+    expect(refused.body).toMatchObject({ error: 'missing-field', detail: 'An open question is sent as a sentence, or as { question, options?: [{ text, recommended?: true, criteria?, drop?, outcome?, seeing? }], changes?, answer?, delegated? }.' })
   })
 
   it('answers a reader that keeps failing as a failure of Specrails', async () => {
