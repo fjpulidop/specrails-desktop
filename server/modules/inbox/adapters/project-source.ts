@@ -69,7 +69,7 @@ function jiraItems(handle: InboxProjectHandle, nowIso: string): InboxItem[] {
 function limitItems(handle: InboxProjectHandle, nowIso: string): InboxItem[] {
   const caps = (handle.caps?.() ?? []).filter((cap) => cap.exhausted)
   if (!caps.length) return []
-  const own = handle.specs ? waitingOnLimit(handle.specs) : undefined
+  const own = handle.specs ? waitingOnLimit({ project: handle.project, ...handle.specs }) : undefined
   let app: LimitWaiting | undefined
   const waitingFor = (scope: 'project' | 'desktop') => scope === 'desktop' && handle.appWaiting ? (app ??= handle.appWaiting()) : own
   return caps.map((cap) => ({

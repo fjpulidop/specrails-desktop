@@ -49,8 +49,8 @@ const base = (handle: SpecInboxHandle, record: SpecRecord) => ({
  * harness shows them while a limit is spent (`paused-limit`), and the chains whose
  * current Spec is one of them. What another computer builds waits for its limits, not for the ones of this one.
  */
-export function waitingOnLimit(handle: Omit<SpecInboxHandle, 'project'>): LimitWaiting {
-  const paused = new Set(railRows(handle.env, { facts: handle.facts, delivering: () => false, limitSpent: () => 'spent' }).filter(row => row.standing === 'paused-limit' && !handle.env.ownership?.elsewhere({ spec: row.id })).map(row => row.id))
+export function waitingOnLimit(handle: SpecInboxHandle): LimitWaiting {
+  const paused = new Set(railRows(handle.env, { facts: handle.facts, delivering: id => isDelivering(handle.project.id, id), limitSpent: () => 'spent' }).filter(row => row.standing === 'paused-limit' && !handle.env.ownership?.elsewhere({ spec: row.id })).map(row => row.id))
   const chains = paused.size ? chainViews(handle.env).filter(chain => chain.current !== undefined && paused.has(chain.current)).length : 0
   return { rails: paused.size, chains }
 }
