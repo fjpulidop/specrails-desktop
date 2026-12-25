@@ -646,11 +646,15 @@ describe('a yes in the words of the person', () => {
     busy.add(builder)
     write('quita el botón', { conversation: builder })
     const ask = (as: MarkedCaller) => post(`/tickets/${id}/build/amendments`, { change: 'retired', criterionId: 'C1', reason: 'They said so.', words: 'quita el botón' }, as)
-    expect((await ask(agent(builder))).body).toEqual({ error: 'person-only', detail: 'Nobody is in this mission to say it: you work alone.' })
+    const alone = { error: 'person-only', detail: 'Nobody is in this mission to say it: you work alone. An amendment without words applies at once, with your reason.' }
+    expect((await ask(agent(builder))).body).toEqual(alone)
     expect((await post(`/tickets/${id}/record/undo`, { words: 'quita el botón' }, agent(builder))).body.error).toBe('person-only')
     // From where they defined it they can: it is where they write.
     write('quita el botón')
-    expect((await ask(agent())).body).toMatchObject({ amendment: { by: 'person', state: 'applied' } })
+    expect((await ask(agent())).body).toMatchObject({ amendment: { by: 'person', state: 'applied' }, spec: { state: 'building', conversationId: builder } })
+    // Also once it delivered: nobody has come since.
+    rewrite(id, record => ({ ...record, state: 'delivered', delivery: { deliveredAt: new Date(Date.now() - 60_000).toISOString(), branch: 'spec/1', body: '' } as SpecRecord['delivery'] }))
+    expect((await ask(agent(builder))).body).toEqual(alone)
   })
 
   it('asks for something of what was delivered only with what they wrote on seeing it', async () => {

@@ -949,10 +949,9 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     const contextRefs = sanitizeContextRefs(body.contextRefs)
     // `surface: 'mcp'`: written from the person's own MCP client (v2 send); the turn tells the agent so.
     const surface = body.surface === 'mcp' ? 'mcp' as const : undefined
-    // `byAgent`: another mission's in-app agent sent it (v2 send); it is never the person's yes to a confirmation.
-    const byAgent = body.byAgent === true
-    // The mark says it, never the body: the person wrote it in front of another computer, or of a phone.
-    const caller = callerOf(req), byOrder = caller.kind === 'order' ? caller.device : undefined
+    // `byOrder`: the person wrote it in front of another computer, or of a phone. The mark says it, never the body.
+    // `byAgent`: the agent of another mission sent it (v2 send); it is never the person's yes to a confirmation, nor their words.
+    const caller = callerOf(req), byOrder = caller.kind === 'order' ? caller.device : undefined, byAgent = body.byAgent === true || caller.kind === 'agent'
     // The app's (or MCP session's) language: the agent writes its intent card in it.
     const language = normalizeAppLanguage(body.language) ?? undefined
     // Fire-and-forget: the turn streams over WS.
@@ -979,8 +978,8 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     }
     try {
       const previous = queueId ? getAgentInput(desktopDb, conversation.id, queueId) : undefined
-      // They are not present here: a build that goes on alone still does.
-      if (!byOrder) try { deps.onPersonMessage?.(conversation.id) } catch (error) { console.warn('[agent-chat] onPersonMessage failed:', error instanceof Error ? error.message : error) }
+      // They are not present here, and the agent of another mission is not them: a build that goes on alone still does.
+      if (!byOrder && !byAgent) try { deps.onPersonMessage?.(conversation.id) } catch (error) { console.warn('[agent-chat] onPersonMessage failed:', error instanceof Error ? error.message : error) }
       void manager.sendMessage(conversation.id, text, { model, attachmentIds, queueId, contextRefs, deliveryMode, ...(interrupt ? { interrupt: true } : {}), ...(surface ? { surface } : {}), ...(byAgent ? { byAgent: true } : {}), ...(byOrder ? { byOrder } : {}), ...(language ? { language } : {}) }).catch((e) =>
         console.error('[agent-chat] send failed:', e),
       )

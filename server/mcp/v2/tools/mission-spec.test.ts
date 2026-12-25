@@ -37,6 +37,14 @@ describe('specrails_mission: building a Spec', () => {
     expect(text).toContain('"onThisContent":false')
   })
 
+  it('puts what they ask for of a Spec that another conversation builds into it, and says who takes it up', async () => {
+    for (const [state, next] of [['building', 'it is not delivered without it'], ['delivered', 'specrails_missions(send) to mission:conv-9'], ['stopped', 'they start it again from its card']]) {
+      apiCall.mockResolvedValueOnce({ amendment: { id: 'A3', state: 'applied', criterionId: 'C1' }, criteria: [], spec: { state, conversationId: 'conv-9' } })
+      expect(textOf(await act('amend', { spec: 12, words: 'Two, please', change: 'changed', criterion: 'C1', text: 'Two.', reason: 'r' })), state).toContain(next)
+    }
+    expect(apiCall.mock.calls.map(([, method, route]) => `${method} ${route}`)).toEqual(Array(3).fill('POST /projects/p1/tickets/12/build/amendments'))
+  })
+
   it('records a decision, an amendment and a proof through the agent’s own routes', async () => {
     apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ decisions: [{ id: 'D2' }] })
     expect(textOf(await act('decide', { text: 'UTF-8.', reason: 'Excel opens it.', outsideSpec: true }))).toContain('Recorded as D2.')

@@ -71,7 +71,7 @@ export function theirWords(desktopDb: DbInstance, env: SpecRecordsEnv, req: Pick
   if (!mission || !conversation || conversation.elsewhere || conversation.archivedAt || !getAgentChatManager()?.isBusy(mission)) refuse('person-only', 'Only the person decides this, or the agent of their mission while it answers them.')
   if (!missions.includes(mission)) refuse('person-only', 'It belongs to another mission: they decide it there, or on its card.')
   const build = buildOfConversation(env, mission)
-  if (build?.state === 'building' && build.mode === 'alone') refuse('person-only', 'Nobody is in this mission to say it: you work alone.')
+  if (build?.mode === 'alone' && (build.state === 'building' || build.state === 'delivered')) refuse('person-only', 'Nobody is in this mission to say it: you work alone. An amendment without words applies at once, with your reason.')
   if (typeof words !== 'string' || !words.trim()) refuse('person-only', 'Copy in words all they wrote, exactly as they wrote it.')
   const from = (when: number | undefined): Said | null => when === undefined ? null : personSaid(desktopDb, mission, when, words)
   const earlier = also?.message ? from(also.since) : null, said = from(since) ?? (earlier?.messageId === also?.message ? earlier : null)
