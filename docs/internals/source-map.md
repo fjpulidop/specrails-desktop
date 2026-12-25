@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1643 source/build files. Nearby tests are linked where names
+Includes 1645 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -1452,6 +1452,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [index.ts](../../server/mcp/v2/tools/index.ts)
 - [insights.ts](../../server/mcp/v2/tools/insights.ts) · [test](../../server/mcp/v2/tools/insights.test.ts)
 - [integrations.ts](../../server/mcp/v2/tools/integrations.ts) · [test](../../server/mcp/v2/tools/integrations.test.ts)
+- [mission-agree.ts](../../server/mcp/v2/tools/mission-agree.ts)
 - [mission-build.ts](../../server/mcp/v2/tools/mission-build.ts) · [test](../../server/mcp/v2/tools/mission-build.test.ts)
 - [mission-intent.ts](../../server/mcp/v2/tools/mission-intent.ts) · [test](../../server/mcp/v2/tools/mission-intent.test.ts)
 - [mission-spec.ts](../../server/mcp/v2/tools/mission-spec.ts) · [test](../../server/mcp/v2/tools/mission-spec.test.ts)
@@ -1851,6 +1852,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [agent-run.ts](../../server/modules/harness/runtime/agent-run.ts) · [test](../../server/modules/harness/runtime/agent-run.test.ts)
 - [agree-service.ts](../../server/modules/harness/runtime/agree-service.ts)
+- [agreements-of-mission.ts](../../server/modules/harness/runtime/agreements-of-mission.ts)
 - [auto-check-service.ts](../../server/modules/harness/runtime/auto-check-service.ts) · [test](../../server/modules/harness/runtime/auto-check-service.test.ts)
 - [bring-back-service.ts](../../server/modules/harness/runtime/bring-back-service.ts) · [test](../../server/modules/harness/runtime/bring-back-service.test.ts)
 - [build-input.ts](../../server/modules/harness/runtime/build-input.ts) · [test](../../server/modules/harness/runtime/build-input.test.ts)
