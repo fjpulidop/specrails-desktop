@@ -26,7 +26,7 @@ import type { Buildable } from '../../specs/domain/spec-ownership'
 import { isGoingOn, leavingSaid, whatItDid, type SpecProgress } from '../../specs/domain/spec-progress'
 import type { SpecRecord, SpecState } from '../../specs/domain/spec-record'
 import { canonical, definitionOf, type SpecDefinition } from '../../specs/domain/spec-history'
-import { deleteSpecChain, readSpecChain, reserveSpecChain, reservedSpecChain, specRecordDir, writeAtomic, writeSpecChain, writeSpecRecord } from '../../specs/runtime/spec-record-store'
+import { deleteSpecChain, noteArrival, readSpecChain, reserveSpecChain, reservedSpecChain, specRecordDir, writeAtomic, writeSpecChain, writeSpecRecord } from '../../specs/runtime/spec-record-store'
 import { tellHistory } from '../../specs/runtime/spec-history-binding'
 import { loadSpec, summarizeSpec } from '../../specs/runtime/spec-records'
 import { mutateStore, readStore, type Ticket, type TicketStore } from '../../specs/runtime/ticket-store'
@@ -69,15 +69,17 @@ export interface ProjectFilesDeps {
 }
 
 /** `mission.json`: the mission another computer says that the Spec has, which is not here yet, and the one its record names here meanwhile. */
-const RECORD = 'spec.json', DELETED_RECORD = 'spec.deleted.json', MISSION = 'mission.json', RAIL = 'supervisor.json', TEXTS = ['delivery.md', 'legacy-description.md'] as const
+const RECORD = 'spec.json', DELETED_RECORD = 'spec.deleted.json', MISSION = 'mission.json', RAIL = 'supervisor.json', TEXTS = ['delivery.md', 'legacy-description.md'] as const, SKETCH = 'sketch.html'
 /** What a document of a Spec is made of, and `workspace.json`, which says whether it is built here. */
-const SPEC_FILES = [RECORD, MISSION, RAIL, ...TEXTS, 'workspace.json']
+const SPEC_FILES = [RECORD, MISSION, RAIL, ...TEXTS, SKETCH, 'workspace.json']
+/** How every sketch begins, whatever is put before its head: the page can run and load nothing. One that says anything else is not kept. */
+const CLOSED_PAGE = /^\s*(?:<!doctype html>\s*)?(?:<html(?:\s+lang="[\w-]*")?>\s*)?(?:<head>\s*)?<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">/i
 const STARTED: ReadonlySet<unknown> = new Set<SpecState>(['building', 'stopped', 'delivered'])
 /** Conversations, the files beside a card and what names something of this computer's database. */
 const CARD_STAYS = ['attachments', 'origin_conversation_id', 'agentDraftMessageId'], METADATA_STAYS = ['flow', 'regressionOf'], ADDENDUM_STAYS = ['origin_conversation_id', 'run_id']
 /** The turns of a conversation the supervisor has seen, and the content of a checkout. */
 const RAIL_STAYS = ['turnsSeen', 'idleTurns', 'lastContent']
-const DOCUMENT_KEYS = ['uid', 'card', 'record', 'mission', 'trashedAt', 'rail', 'texts', 'progress']
+const DOCUMENT_KEYS = ['uid', 'card', 'record', 'mission', 'trashedAt', 'rail', 'texts', 'sketch', 'progress']
 type JiraIssue = { issueId: string; projectId: string; deployment: string }
 
 const without = (value: JsonObject, keys: readonly string[]): JsonObject => Object.fromEntries(Object.entries(value).filter(([key]) => !keys.includes(key)))
@@ -304,6 +306,8 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
     // The inbound sync knows an issue by its link, not by what the card says.
     const issue = ticket.jira_key ? jiraIssueOf(id) : undefined, record = recordOf(id), mission = missionOf(id, record, known), rail = readObject(fileOf(id, RAIL))
     const progress = progressOf(id, known), texts = Object.fromEntries(TEXTS.flatMap(name => { const text = once(fileOf(id, name), () => ({ text: fs.readFileSync(fileOf(id, name), 'utf8') })); return text ? [[name, leave(text).text as string]] : [] }))
+    // One that is not here, because it could not be kept, is still the others'.
+    const page = isObject(record?.sketch) ? once(fileOf(id, SKETCH), () => ({ html: fs.readFileSync(fileOf(id, SKETCH), 'utf8') })) : undefined, drawn = page ? leave(page) : isObject(record?.sketch) && isObject(known) ? known.sketch : undefined
     return {
       // What a newer Specrails added to the document is not lost by passing through here.
       ...(isObject(known) ? without(known, DOCUMENT_KEYS) : {}),
@@ -314,6 +318,7 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
       ...(trashed ? { trashedAt: trashed.deleted_at } : {}),
       ...(rail ? { rail: leave(rail, RAIL_STAYS) } : {}),
       ...(Object.keys(texts).length ? { texts } : {}),
+      ...(drawn ? { sketch: drawn as SpecDocument['sketch'] } : {}),
       ...(progress ? { progress } : {}),
     }
   }
@@ -395,7 +400,10 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
     if (content.record) {
       if (mission && isMissionHere(mission)) own = mission
       const record = { ...arriving(recordBefore, before?.record, content.record), id, ...(own ? { conversationId: own } : {}) }
-      if (!sameContent(record, recordBefore)) writeSpecRecord(projectHome, record as unknown as SpecRecord)
+      if (!sameContent(record, recordBefore)) {
+        writeSpecRecord(projectHome, record as unknown as SpecRecord)
+        if ((record as { state?: unknown }).state === 'intent') noteArrival(projectHome, id, new Date().toISOString())
+      }
     } else if (recordBefore) { putRecordAside(id); own = null }
     const awaited = { id: mission, instead: own }
     if (mission === own) fs.rmSync(fileOf(id, MISSION), { force: true })
@@ -408,6 +416,9 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
       if (text === undefined) fs.rmSync(fileOf(id, name), { force: true })
       else if (text !== before?.texts?.[name]) writeAtomic(fileOf(id, name), text)
     }
+    const sketch = content.record?.sketch, page = content.sketch?.html
+    if (!isObject(sketch) || (page === undefined ? !sameContent(sketch, before?.record?.sketch) : !CLOSED_PAGE.test(page))) fs.rmSync(fileOf(id, SKETCH), { force: true })
+    else if (page !== undefined && page !== before?.sketch?.html) writeAtomic(fileOf(id, SKETCH), page)
 
     const { jira_link: issue, orphaned_child_ids: orphans, ...card } = content.card
     const linked = linkIssue(id, issue as JiraIssue | undefined, typeof card.jira_key === 'string' ? card.jira_key : null)

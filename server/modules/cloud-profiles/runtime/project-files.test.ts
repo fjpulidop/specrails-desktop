@@ -18,7 +18,7 @@ import { createProjectSettingsService } from '../../project-settings'
 import { createSqliteProjectSettingsRepository } from '../../project-settings/adapters/sqlite'
 import { newIntent, type SpecRecord } from '../../specs/domain/spec-record'
 import type { SpecChain } from '../../specs/domain/spec-chain'
-import { listSpecRecords, nextSpecChainId, readProjectSpecRuleOverrides, readSpecChain, readSpecRecord, specRecordDir, writeProjectSpecRule, writeSpecChain, writeSpecRecord } from '../../specs/runtime/spec-record-store'
+import { arrivalOf, listSpecRecords, nextSpecChainId, readProjectSpecRuleOverrides, readSpecChain, readSpecRecord, specRecordDir, writeProjectSpecRule, writeSpecChain, writeSpecRecord } from '../../specs/runtime/spec-record-store'
 import { mutateStore, readStore, resolveTicketStoragePath, type Ticket } from '../../specs/runtime/ticket-store'
 import { listTrashedTickets, readTrash, softDeleteTicket, trashPathFor } from '../../specs/runtime/ticket-trash'
 import { patchProjectOverride } from '../../terminals/runtime/terminal-settings'
@@ -30,6 +30,7 @@ import { startFakeCloud } from '../__fixtures__/fake-cloud'
 import { PERSON } from '../../specs/domain/spec-history'
 
 const LATER = '2026-12-22T12:00:00.000Z'
+const PAGE = `<!doctype html>\n<html lang="en"><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:"><style>p{margin:0/*…*/}</style></head><body><p>Delete account</p></body></html>`
 const none = (): undefined => undefined
 const ticks = (): Promise<void> => new Promise(done => setImmediate(() => setImmediate(done)))
 const realHome = process.env.SPECRAILS_REGISTRY_HOME
@@ -58,7 +59,8 @@ function workedIn(on: Computer): void {
   }))
   writeRailState({ projectHome: on.projectHome } as BuildEnv, 1, { started: true, turnsSeen: 12, idleTurns: 1, told: { minutes: 30 }, harnessFailures: 0, finished: true, lastContent: 'tree-1', log: [{ at: AT, code: 'stopped', detail: `Checks failed in ${checkout}` }] } as unknown as Parameters<typeof writeRailState>[2])
   writeText(path.join(specRecordDir(on.projectHome, 1), 'delivery.md'), `Done in ${checkout}\n`)
-  on.ticket(2, { prerequisites: [1], parent_epic_id: 1 }); writeSpecRecord(on.projectHome, record(2))
+  on.ticket(2, { prerequisites: [1], parent_epic_id: 1 }); writeSpecRecord(on.projectHome, record(2, { sketch: { hash: 'h-1', at: AT, note: 'Rough' }, found: { at: AT, places: [{ repositoryId: shop.id, path: 'src/cart.ts', why: 'adds it up' }], today: `See ${shop.path}/src/cart.ts` } }))
+  writeText(path.join(specRecordDir(on.projectHome, 2), 'sketch.html'), PAGE)
   writeText(path.join(specRecordDir(on.projectHome, 2), 'legacy-description.md'), 'As it was\n')
   on.ticket(3); on.ticket(4, { source: 'mcp' })
   softDeleteTicket(PERSON, on.tickets, 4, new Date(AT))
@@ -193,6 +195,49 @@ describe('what arrives', () => {
     const revision = b.files.revision(), print = b.files.fingerprint()
     carry(documents, b)
     expect([b.files.revision(), b.files.fingerprint()]).toEqual([revision, print])
+  })
+
+  it('brings the page that shows how it would look, and takes it away with what says that there is one', () => {
+    const a = computer('ana'), b = computer('bea'); workedIn(a)
+    const document = spec(a, 2), file = path.join(specRecordDir(b.projectHome, 2), 'sketch.html'), { sketch: _said, ...record } = document.record!
+    expect(document.sketch).toEqual({ html: PAGE })
+    b.files.write('spec/2', document as unknown as Json)
+    expect(fs.readFileSync(file, 'utf8')).toBe(PAGE)
+    // One that an older Specrails left out is the one that is here, while it is about the same.
+    const { sketch: _page, ...older } = document
+    b.files.write('spec/2', { ...older, card: { ...older.card, title: 'x' } } as unknown as Json)
+    expect(spec(b, 2)).toMatchObject({ card: { title: 'x' }, sketch: { html: PAGE } })
+    b.files.write('spec/2', { ...older, record: { ...document.record, sketch: { hash: 'h-2', at: LATER } } } as unknown as Json)
+    expect([fs.existsSync(file), spec(b, 2).sketch]).toEqual([false, undefined])
+    b.files.write('spec/2', document as unknown as Json)
+    b.files.write('spec/2', { ...document, record } as unknown as Json)
+    expect([fs.existsSync(file), spec(b, 2).sketch]).toEqual([false, undefined])
+  })
+
+  it.each([
+    ['with nothing that closes it', '<html><head></head><body><p>Delete</p></body></html>'], ['closed too late', PAGE.replace('<meta', '<script>1</script><meta')], ['that runs something before', PAGE.replace('<html lang="en">', '<html onclick="1">')],
+    ['closed with other words', PAGE.replace("default-src 'none'", "default-src 'none'; script-src 'unsafe-inline'")],
+  ])('a page %s is not kept here, and is still the one of the others', (_which, html) => {
+    const a = computer('ana'), b = computer('bea'); workedIn(a)
+    const document = { ...spec(a, 2), sketch: { html } }
+    b.files.write('spec/2', spec(a, 2) as unknown as Json)
+    b.files.write('spec/2', document as unknown as Json)
+    expect(fs.existsSync(path.join(specRecordDir(b.projectHome, 2), 'sketch.html'))).toBe(false)
+    expect(b.files.readOne('spec/2', () => document as unknown as Json)).toEqual(document)
+  })
+
+  it('an Intent that another computer writes says when it got here, and what is written here does not', () => {
+    const a = computer('ana'), b = computer('bea'); workedIn(a)
+    const document = spec(a, 2), began = new Date().toISOString(), write = (state: string): void => b.files.write('spec/2', { ...document, record: { ...document.record, state } } as unknown as Json)
+    write('intent')
+    const arrived = arrivalOf(b.projectHome, 2)!
+    expect(arrived >= began && arrived <= new Date().toISOString()).toBe(true)
+    writeSpecRecord(b.projectHome, { ...readSpecRecord(b.projectHome, 2)!, outcome: 'Written here' })
+    b.files.read(none)
+    expect([arrivalOf(b.projectHome, 2), arrivalOf(a.projectHome, 2)]).toEqual([arrived, undefined])
+    fs.rmSync(path.join(specRecordDir(b.projectHome, 2), 'arrived.json'))
+    write('saved')
+    expect(arrivalOf(b.projectHome, 2)).toBeUndefined()
   })
 
   it('leaves what never travels as it was here', () => {
@@ -763,7 +808,7 @@ describe('the fingerprint', () => {
     const seen = new Set([a.files.fingerprint()])
     const changes: Array<() => void> = [
       () => a.ticket(3, { title: 'Other' }), () => { softDeleteTicket(PERSON, a.tickets, 3) }, () => { writeSpecRecord(a.projectHome, record(2, { outcome: 'Faster' })) }, () => { writeSpecChain(a.projectHome, chain('K1', [1, 2], { state: 'running' })) },
-      () => { writeText(path.join(specRecordDir(a.projectHome, 1), 'delivery.md'), 'Again\n') }, () => { settingsOf(a).updateSettings({ allowSubagents: false }) }, () => { writeProjectCap(a.db, 'week', 40) }, () => { patchProjectOverride(a.db, { fontSize: 20 }) },
+      () => { writeText(path.join(specRecordDir(a.projectHome, 1), 'delivery.md'), 'Again\n') }, () => { writeText(path.join(specRecordDir(a.projectHome, 2), 'sketch.html'), PAGE.replace('Delete', 'Close')) }, () => { settingsOf(a).updateSettings({ allowSubagents: false }) }, () => { writeProjectCap(a.db, 'week', 40) }, () => { patchProjectOverride(a.db, { fontSize: 20 }) },
       () => { writeProjectSpecRule(a.projectHome, 'keepTheBar', false) }, () => { a.repositories = a.repositories.map(repository => ({ ...repository, integrationBranch: 'next' })) }, () => { insertLinkWithId(a.db, { localId: 2, jiraIssueId: '1', jiraKey: 'S-1', jiraProjectId: '1', deployment: 'cloud' }) },
     ]
     for (const [at, change] of changes.entries()) { change(); const print = a.files.fingerprint(); expect(seen.has(print), String(at)).toBe(false); expect(a.files.fingerprint()).toBe(print); seen.add(print) }

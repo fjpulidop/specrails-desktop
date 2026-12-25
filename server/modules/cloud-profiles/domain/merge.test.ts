@@ -6,6 +6,7 @@ import {
   acceptCriteria, amend, applyReaderPass, applyReview, boardStatus, closeSpec, decideAmendment, discardSpec, dismissMark, markDelivered, markProofsPassed, proposeIntent, recordDecision, registerProof,
   saveSpec, setRule, SpecRecordError, startBuilding, stopBuilding, type SpecRecord,
 } from '../../specs/domain/spec-record'
+import { agree, beginReading, changeIntentPart, closeReading, defineIntent, reopenIntent } from '../../specs/domain/intent-card'
 import type { SpecChain } from '../../specs/domain/spec-chain'
 import { readSpecRecord, writeSpecRecord } from '../../specs/runtime/spec-record-store'
 import type { Ticket } from '../../specs/runtime/ticket-store'
@@ -15,7 +16,7 @@ import { canChoose, chainsWithoutRepeats, changedCriterion, chooseOther, mergeDo
 const at = (minute: number): string => new Date(Date.UTC(2026, 11, 20, 9, minute)).toISOString()
 const json = (value: unknown): Json => JSON.parse(JSON.stringify(value)) as Json
 /** The document as code reads it, for the expectations. */
-interface Doc { uid: string; card: Ticket; record: SpecRecord; trashedAt?: string; rail?: JsonObject; texts?: Record<string, string> }
+interface Doc { uid: string; card: Ticket; record: SpecRecord; trashedAt?: string; rail?: JsonObject; texts?: Record<string, string>; sketch?: { html: string } }
 const doc = (value: Json): Doc => value as unknown as Doc
 const hash = (text: string): string => `seen-${[...text].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 1_000_003, 7)}`
 
@@ -533,6 +534,67 @@ describe('the life of a Spec', () => {
   })
 })
 
+describe('an Intent as the person agrees to it', () => {
+  const defined = defineIntent({ ...intent, marks: [] }, {
+    keep: true, seeing: 'Open the checkout', careful: ['Slots are a promise to the customer'], small: true, found: { places: [{ path: 'src/slots.ts', why: 'computes them' }] },
+    openQuestions: [{ question: 'What if the shop closes early?', options: [{ text: 'Hide the slots', recommended: true, criteria: [{ text: 'With the shop closed at two, no slot after two is offered' }] }, { text: 'Show them crossed out', criteria: [{ id: 'C2', text: 'A full or closed slot is crossed out' }] }] }],
+    decisions: [{ text: 'Slots start at the next half hour', reason: 'Nobody arrives sooner', otherwise: { text: 'They start an hour from now', criteria: [{ id: 'C1', text: 'Checkout offers six slots from an hour from now' }] } }],
+  }, 'agent', at(6)), INTENT = document(defined), D1 = 'D1'
+  const change = (part: object, minute: number): Json => document(changeIntentPart(defined, part, at(minute)))
+  const saved = (minute: number, via: 'app' | 'companion' = 'app'): Json => document(agree({ ...defined, openQuestions: defined.openQuestions.map(item => ({ ...item, delegated: true as const })) }, { then: 'live', via }, at(minute)))
+
+  it('keeps apart what each side answered and turned over, with what that wrote', () => {
+    const { result, merged } = spec(INTENT, change({ question: 2, option: 0 }, 31), change({ decision: D1, turn: true }, 32))
+    expect(result.conflicts).toEqual([])
+    expect(merged.record.openQuestions[2]).toMatchObject({ answer: 'Hide the slots', settledBy: 'person', wrote: [{ id: 'C5' }] })
+    expect(merged.record.decisions[0]).toMatchObject({ text: 'They start an hour from now', by: 'person', turned: { text: 'Slots start at the next half hour' } })
+    expect(merged.record.criteria.map(criterion => criterion.text)).toEqual(['Checkout offers six slots from an hour from now', 'A full slot cannot be chosen', 'The choice of slot is easy to understand', 'With the shop closed at two, no slot after two is offered'])
+  })
+  it('renames what a choice wrote and what it would write, wherever they are named', () => {
+    const added = (from: Json, text: string): Json => document(changeIntentPart(doc(from).record, { text }, at(33)))
+    const mine = document(defineIntent(doc(change({ question: 2, option: 0 }, 31)).record, { keep: true, decisions: [{ text: 'One line each', reason: 'Room', otherwise: { text: 'Two', criteria: [{ id: 'C5', text: 'Two lines' }] } }] }, 'agent', at(32)))
+    const { merged: { record } } = spec(INTENT, mine, added(INTENT, 'Another one'))
+    const wrote = record.criteria.find(criterion => criterion.text.startsWith('With the shop closed'))!.id
+    expect(wrote).not.toBe('C5')
+    expect([record.openQuestions[2]!.wrote![0]!.id, record.decisions[1]!.otherwise!.criteria![0]!.id]).toEqual([wrote, wrote])
+  })
+  it('tells how it is seen and shown when both changed it, and asks nothing about what only the app wrote', () => {
+    const both = (minute: number, seeing: string): Json => {
+      const presented = defineIntent(defined, { seeing, small: minute > 31, found: { places: [{ path: `src/${minute}.ts`, why: 'here' }] }, careful: [...defined.careful!, `Careful ${minute}`] }, 'agent', at(minute))
+      return document(closeReading(beginReading(changeIntentPart(presented, { criterion: 'C1', shown: `By ${minute}` }, at(minute)), 1, at(minute)), hash, at(minute)))
+    }
+    const { result, merged: { record } } = spec(INTENT, both(32, 'On a phone'), both(31, 'On the page'))
+    expect(places(result).sort()).toEqual(['record/criteria/C1/shown', 'record/seeing'])
+    expect(record).toMatchObject({ seeing: 'On the page', found: { places: [{ path: 'src/32.ts' }] }, reading: { endedAt: at(32) }, wordedAt: at(32), small: { on: false }, careful: ['Slots are a promise to the customer', 'Careful 32', 'Careful 31'] })
+    expect(choose(result, places(result).indexOf('record/seeing')).record.seeing).toBe('On a phone')
+    // What the person said of its size goes before what an agent did later.
+    const byHand = record.small && spec(INTENT, change({ small: false }, 31), document(defineIntent(defined, { small: true, seeing: 'x' }, 'agent', at(40)))).merged.record.small
+    expect(byHand).toEqual({ on: false, by: 'person' })
+  })
+  it('once agreed on one side it stands as it was agreed, with its decisions and what was found', () => {
+    const written = document(defineIntent(defined, { keep: true, seeing: 'Written later', found: { places: [{ path: 'src/later.ts', why: 'later' }] }, decisions: [{ text: 'Written later', reason: 'later' }] }, 'agent', at(40)))
+    for (const [mine, theirs] of [[saved(31), written], [written, saved(31)]] as const) {
+      const { result, merged } = spec(INTENT, mine, theirs)
+      expect(merged.record).toEqual({ ...doc(saved(31)).record, updatedAt: at(40), counters: { ...doc(saved(31)).record.counters, D: 2 } })
+      expect(places(result).sort()).toEqual(['record/decisions/D2', 'record/seeing'])
+    }
+  })
+  it('agreed on two computers is no disagreement, and undone on one of them it is an Intent again', () => {
+    expect(spec(INTENT, saved(31), saved(32, 'companion')).result.conflicts).toEqual([])
+    const undone = document(reopenIntent(doc(saved(31)).record, at(33)))
+    expect(spec(saved(31), undone, saved(31)).merged.record).toMatchObject({ state: 'intent' })
+    expect(spec(saved(31), undone, saved(31)).merged.record.agreed).toBeUndefined()
+  })
+  it('its drawing goes with what the record that is kept says of it', () => {
+    const drawn = (sketch: string, minute: number, over: Partial<SpecRecord> = {}): Json => document({ ...defined, sketch: { hash: sketch, at: at(minute) }, ...over }, { sketch: { html: `<p>${sketch}` } })
+    expect(spec(INTENT, drawn('one', 32), drawn('two', 31)).merged.sketch).toEqual({ html: '<p>one' })
+    expect(spec(INTENT, drawn('one', 31), drawn('two', 32)).merged.sketch).toEqual({ html: '<p>two' })
+    // One that an older Specrails could not carry is still here.
+    expect(spec(drawn('one', 31), drawn('one', 31, { title: 'x' }), document({ ...defined, problem: 'y', sketch: { hash: 'one', at: at(31) } })).merged.sketch).toEqual({ html: '<p>one' })
+    expect(spec(drawn('one', 31), drawn('one', 31, { title: 'x' }), document({ ...defined, problem: 'y' })).merged.sketch).toBeUndefined()
+  })
+})
+
 describe('taking what another computer published', () => {
   it('stands whole, and tells every change of mine it does not have', () => {
     const mine = edited(BUILDING, ({ record, card }) => {
@@ -893,6 +955,19 @@ function writer(random: Random, start: number): (from: Json) => Json {
     (record, now) => stopBuilding(record, { rule: 'person', reason: text() }, now),
     (record, now) => markDelivered(record, { prUrl: text(), commit: text() }, now),
     (record, now) => closeSpec(record, now),
+    (record, now) => reopenIntent(record, now),
+  ]
+  const onIntent: typeof onRecord = [
+    (record, now) => defineIntent(record, {
+      keep: true, seeing: text(), careful: [...(record.careful ?? []).slice(-1), text()], small: random() > 0.5, found: { places: [{ path: `src/${count}.ts`, why: 'here' }] },
+      openQuestions: record.openQuestions.length > 3 ? [] : [{ question: text() + '?', changes: text(), options: [{ text: text(), recommended: true, criteria: [{ text: text(), shown: text() }] }, { text: text(), careful: text(), criteria: record.criteria.slice(0, 1).map(({ id }) => ({ id, text: text() })) }] }],
+      decisions: record.decisions.length > 5 ? [] : [{ text: text(), reason: text(), otherwise: { text: text(), criteria: [{ text: text() }] } }],
+    }, 'agent', now),
+    (record, now) => changeIntentPart(record, { question: Math.floor(random() * record.openQuestions.length), ...some(random, [{ option: 0 }, { option: 1 }, { answer: text() }, { delegated: true }, { open: true }]) }, now),
+    (record, now) => changeIntentPart(record, { decision: some(random, record.decisions)?.id ?? 'D0', ...some(random, [{ turn: true }, { instead: text() }, { back: true }]) }, now),
+    (record, now) => changeIntentPart(record, { criterion: some(random, record.criteria)?.id ?? 'C0', shown: text() }, now),
+    (record, now) => closeReading(beginReading(record, 1, now), hash, now),
+    (record, now) => agree({ ...record, openQuestions: record.openQuestions.map(item => item.options || item.answer ? item : { ...item, delegated: true as const }) }, { then: some(random, ['alone', 'save'])!, via: some(random, ['app', 'companion'])! }, now),
   ]
   const onCard: Array<(document: Doc) => void> = [
     ({ card }) => { card.labels = [...card.labels.filter(() => random() > 0.3), text()] },
@@ -907,7 +982,7 @@ function writer(random: Random, start: number): (from: Json) => Json {
     const draft = doc(structuredClone(from)), now = at(count)
     if (random() < 0.25) { some(random, onCard.slice(0, random() < 0.1 ? 6 : 5))!(draft); draft.card.updated_at = now }
     else {
-      try { draft.record = some(random, onRecord)!(draft.record, now) } catch (error) { if (!(error instanceof SpecRecordError)) throw error }
+      try { draft.record = some(random, draft.record.state === 'intent' && random() < 0.4 ? onIntent : onRecord)!(draft.record, now) } catch (error) { if (!(error instanceof SpecRecordError)) throw error }
       Object.assign(draft.card, { title: draft.record.title, status: boardStatus(draft.record.state), updated_at: now })
     }
     return json(draft)
@@ -922,7 +997,8 @@ const CASES: Case[] = Array.from({ length: 600 }, (_, index) => {
 const always = (check: (one: Case) => void): void => { for (const one of CASES) try { check(one) } catch (error) { (error as Error).message = `seed ${one.seed}: ${(error as Error).message}`; throw error } }
 
 const LISTS = { criteria: 'id', decisions: 'id', amendments: 'id', findings: 'id', marks: 'id', proofs: 'criterionId', reviews: 'round', openQuestions: 'question' } as const
-const written = (value: unknown): Set<string> => new Set(JSON.stringify(value)?.match(/~\d+~/g) ?? [])
+/** What a criterion said before is told with the words that took its place. */
+const written = (value: unknown): Set<string> => new Set(JSON.stringify(value, (key, item: unknown) => key === 'before' ? undefined : item)?.match(/~\d+~/g) ?? [])
 const isElement = (item: Json): item is JsonObject => typeof item === 'object' && item !== null
 /** Every value of a document under the path a conflict would give it. */
 function leaves(value: Json | undefined, place: string[] = [], found = new Map<string, Json>()): Map<string, Json> {
@@ -933,9 +1009,9 @@ function leaves(value: Json | undefined, place: string[] = [], found = new Map<s
   else if (value !== undefined) found.set(place.join('/'), value)
   return found
 }
-// On what a proof last passed is found out again; the rest follows from something else.
-const NOBODYS = /At$|\/at$|_at$|passedOn$|retiredBy$|^record\/(counters|readerSeen)|^card\/(title|description|status|repositoryIds)|proposedBy$|^rail|^texts|^trashedAt/
-const LIFE = /^record\/(state|mode|stop|delivery|savedAt|autoCheck)(\/|$)/
+// On what a proof last passed is found out again; the rest follows from something else, or only the app writes it.
+const NOBODYS = /At$|\/at$|_at$|passedOn$|retiredBy$|\/before$|^record\/(counters|readerSeen|reading|found|small|agreed)|^card\/(title|description|status|repositoryIds)|proposedBy$|^rail|^texts|^trashedAt/
+const LIFE = /^record\/(state|mode|stop|delivery|savedAt|autoCheck|agreed|notStarted)(\/|$)/
 /** What `side` changed and is neither in the result nor under a conflict. */
 function lost(base: Json, side: Json, { content, conflicts }: MergeResult, renumbers: boolean): string[] {
   const was = leaves(base), is = leaves(side), now = leaves(content), told = conflicts.map(conflict => conflict.path.join('/'))

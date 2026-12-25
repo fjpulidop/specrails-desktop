@@ -92,7 +92,7 @@ const anything: Rule = (walk, path, place) => fields({})(walk, path, place)
 /** What tells one element of a list from the others, and names it in the path of a conflict. */
 const IDENTITY: Record<string, readonly string[]> = {
   criteria: ['id'], decisions: ['id'], amendments: ['id'], findings: ['id'], marks: ['id'], proofs: ['criterionId'], reviews: ['round'],
-  ruleChanges: ['at', 'rule'], openQuestions: ['question'], comments: ['id'], addenda: ['id'], repositories: ['id'], messages: ['id'],
+  ruleChanges: ['at', 'rule'], openQuestions: ['question'], comments: ['id'], addenda: ['id'], repositories: ['id'], messages: ['id'], pictures: ['id'],
 }
 function byName(list: Value, listName: string): Map<string, Json> {
   const found = new Map<string, Json>()
@@ -164,13 +164,14 @@ const sequence: Rule = unlessOneSided((walk, path, place) => {
 
 /**
  * Fields that only make sense together come all from one side (`lead`, when something else already says which).
- * They are told once, at the first of `names` that this loses: two deliveries are both `delivered`.
+ * They are told once, at the first of `names` that this loses: two deliveries are both `delivered`. `untold`: what
+ * only goes with the rest, and by itself is no disagreement.
  */
-function moveTogether(names: readonly string[], walk: Walk, path: string[], place: Place, lead?: Side): JsonObject {
+function moveTogether(names: readonly string[], walk: Walk, path: string[], place: Place, lead?: Side, untold: readonly string[] = []): JsonObject {
   const group = each(place, side => pick(side, names))
   const kept = walk.wins ?? lead ?? (!sameContent(group.base, group.mine) && sameContent(group.base, group.theirs) ? 'mine' : 'theirs')
   const lost = group[otherSide(kept)] as JsonObject
-  const first = names.find(name => !sameContent(own(group.base, name), lost[name]) && !sameContent(timeless(pick(group[kept], [name])), timeless(pick(lost, [name]))))
+  const first = names.find(name => !untold.includes(name) && !sameContent(own(group.base, name), lost[name]) && !sameContent(timeless(pick(group[kept], [name])), timeless(pick(lost, [name]))))
   if (first) walk.conflicts.push({ path: [...path, first], kept, ...inside(place, first), together: lost })
   return group[kept] as JsonObject
 }
@@ -239,10 +240,15 @@ function renumbered(base: Value, mine: JsonObject, theirs: Value): JsonObject {
 
 // ── A Spec ─────────────────────────────────────────────────────────────────────────────────
 
+/** How the person agreed to it, and that it could not start then: the same Spec saved twice is no disagreement. */
+const HOW_AGREED = ['agreed', 'notStarted'] as const
 /** What says most of them comes first. */
-export const SPEC_LIFECYCLE = ['state', 'delivery', 'stop', 'mode', 'autoCheck', 'savedAt'] as const
-/** What an Intent defines, and saving fixes. */
-const SPEC_TEXT = ['title', 'problem', 'outcome', 'criteria', 'constraints', 'outOfScope', 'openQuestions', 'marks', 'readerSeen', 'repositoryIds'] as const
+export const SPEC_LIFECYCLE = ['state', 'delivery', 'stop', 'mode', 'autoCheck', 'savedAt', ...HOW_AGREED] as const
+/** What an Intent defines, and saving fixes. An Intent has no other decisions than the ones taken while defining it. */
+const SPEC_TEXT = [
+  'title', 'problem', 'outcome', 'criteria', 'constraints', 'outOfScope', 'openQuestions', 'marks', 'readerSeen', 'repositoryIds', 'decisions',
+  'found', 'seeing', 'sketch', 'pictures', 'completes', 'small', 'careful', 'wordedAt', 'reading',
+] as const
 /** The part of it that the card's description shows. */
 const CARD_TEXT = ['problem', 'outcome', 'criteria', 'constraints', 'outOfScope'] as const
 
@@ -251,14 +257,14 @@ const wording = (criterion: Value): JsonObject => pick(criterion, ['text', 'kind
 const retirement: Rule = (walk, path, place) => place.mine !== undefined && place.theirs !== undefined ? place[walk.wins ?? 'theirs'] : value(walk, path, place)
 /** An acceptance is of a wording: one given to other words never makes the person accept these. */
 const criterion: Rule = unlessOneSided((walk, path, place) => {
-  // Who proposed it goes with its words.
-  const merged = eachField({ retiredBy: retirement, proposedBy: quiet(value) })(walk, path, place), { mine, theirs } = place
+  // Who proposed it, and what the person had before, go with its words.
+  const merged = eachField({ retiredBy: retirement, proposedBy: quiet(value), before: quiet(value) })(walk, path, place), { mine, theirs } = place
   if (!isObject(merged) || !isObject(mine) || !isObject(theirs) || sameContent(wording(mine), wording(theirs))) return merged
   const accepted = (side: JsonObject): boolean => side.accepted === true
   const read = [mine, theirs].every(accepted) || [mine, theirs].some(side => accepted(side) && sameContent(wording(side), wording(merged)))
   if (accepted(merged) && !read) report(walk, [...path, 'accepted'], accepted(theirs) ? 'mine' : 'theirs', inside(place, 'accepted'))
   const author = sameContent(mine.text, theirs.text) ? merged : sameContent(merged.text, theirs.text) ? theirs : mine
-  return objectOf([...Object.entries(merged), ['accepted', read], ['proposedBy', author.proposedBy]])
+  return objectOf([...Object.entries(merged), ['accepted', read], ['proposedBy', author.proposedBy], ['before', author.before]])
 })
 
 const PASSING = ['passedOn', 'passedAt'] as const
@@ -271,6 +277,17 @@ function shownAgain(record: JsonObject, ...before: Value[]): JsonObject {
   return Array.isArray(record.proofs) ? { ...record, proofs: [...now!.proofs].map(([id, proof]) => stands(id, proof) ? proof : omit(proof, PASSING) as Json) } : record
 }
 
+/** It says one thing, written whole each time, and nobody has to choose: what was found, how the reading went. The last one stands. `when`: the first of these it has says when it was. */
+const newest = (...when: string[]): Rule => unlessOneSided((walk, _path, { mine, theirs }) => {
+  const at = (side: Value): string => String(when.map(key => own(side, key)).find(moment => moment !== undefined) ?? '')
+  return walk.wins === 'mine' || (!walk.wins && at(mine) > at(theirs)) ? mine : theirs
+})
+/** Whether it is a small change: what the person said of it goes before what their agent did, and between two alike, that it is not. */
+const small: Rule = unlessOneSided((walk, _path, { mine, theirs }) => {
+  const weight = (side: Value): number => (own(side, 'by') === 'person' ? 2 : 0) + (own(side, 'on') === false ? 1 : 0)
+  return walk.wins === 'mine' || (!walk.wins && weight(mine) > weight(theirs)) ? mine : theirs
+})
+
 // Half of one limit and half of another may not be a rule at all.
 const specRules = fields({ noProgress: value })
 const RECORD: Record<string, Rule> = {
@@ -281,6 +298,9 @@ const RECORD: Record<string, Rule> = {
   constraints: members, outOfScope: members, rules: specRules,
   // Only fingerprints of what a reader read: one that is not of the present text makes it be read again.
   readerSeen: quiet(anything),
+  careful: members, small, found: newest('at'), sketch: newest('at'), reading: newest('endedAt', 'startedAt'), pictures: quiet(elements('pictures', whole)),
+  // A yes in words has to come after the last change of either.
+  wordedAt: latest,
 }
 
 const isIntent = (state: Value): boolean => state === 'intent'
@@ -341,7 +361,7 @@ const record: Rule = unlessOneSided((walk, path, place) => {
   const merged = {
     ...eachField(rules)(walk, path, each(place, side => omit(side, SPEC_LIFECYCLE))) as JsonObject,
     // An Intent somebody still works on is not discarded under them.
-    ...moveTogether(SPEC_LIFECYCLE, walk, path, place, ahead ?? facing(isIntent, isDiscarded)),
+    ...moveTogether(SPEC_LIFECYCLE, walk, path, place, ahead ?? facing(isIntent, isDiscarded), HOW_AGREED),
   }
   for (const conflict of walk.conflicts) {
     const [, list, name, field] = conflict.path, amendment = list === 'amendments' ? conflict[otherSide(conflict.kept)] : undefined, change = own(amendment, 'change')
@@ -393,6 +413,8 @@ const spec: Rule = (walk, path, { base, mine, theirs }) => {
     }),
     // Written by the computer that builds it, never by a person.
     rail: quiet(value), texts: quiet(anything), mission: quiet(value), progress: quiet(eachField({})),
+    // The page goes with what its record says of it.
+    sketch: (_walk, _path, page) => { const drawn = each(place, side => own(own(own(side, 'record'), 'sketch'), 'hash')), kept = own(own(merged, 'sketch'), 'hash'); return kept === undefined ? undefined : kept === drawn.theirs ? page.theirs ?? page.mine : page.mine ?? page.theirs },
     trashedAt: () => trashedAt(walk, place),
   })(walk, path, place)
   if (walk.wins) {
@@ -532,7 +554,7 @@ function put(content: Value, path: string[], other: Value, listName = ''): Json 
 }
 
 /** Lists that are merged line by line. */
-const LINES = new Set(['card/labels', 'card/prerequisites', 'card/nonGoals', 'record/constraints', 'record/outOfScope', 'specs'])
+const LINES = new Set(['card/labels', 'card/prerequisites', 'card/nonGoals', 'record/constraints', 'record/outOfScope', 'record/careful', 'specs'])
 /** The other side as it can enter now. `ids`: the numbers it brings. */
 function comingBack(content: JsonObject, conflict: MergeConflict): { path: string[]; other: Value; ids: string[] } {
   const { path, given = {} } = conflict, last = path.at(-1)!, now = valueAt(content, path), kept = conflict[conflict.kept]

@@ -94,6 +94,12 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
   it, for the person to choose. A criterion of a saved Spec still changes only by amendment. The app's
   own preferences are never asked about. A Spec that ends up in two chains stays in the one that is
   running, else in the first; who had put it in the other is told.
+- **An Intent** travels with all that the person agrees to: the options and the decisions with what each one writes, what
+  was found, how it will be seen. What only the app writes of it (what was found, how its reading went, the page that shows
+  how it would look) is never asked about: the last one stands. That page is `sketch` in the document and not one of its
+  `texts`: an older Specrails deletes a text it does not know, and leaves a field it does not know alone. One that does not
+  begin by closing itself (it runs and loads nothing) is not written here, and is still the others'. When the record of an
+  Intent arrives, its folder says when (`arrived.json`): what the person had said here before was not about what it says now.
 - **Conflicts** belong to the project of this computer. They outlive leaving it, its being taken out of
   the cloud, and another account; they go when the person decides, or with the project. The state of a
   Spec, and what goes with it (its pull request, why it stopped), moves only with its own actions, and
@@ -451,6 +457,8 @@ Each run and what it cost (only the sums of a day travel, never a run, a prompt 
 and the person's home are, checkouts, proofs' output, environment **values**, tokens, plugin and webhook settings, the
 port, execution slots, the companion's pairing, which commands were accepted here (a launch of the person on another computer takes with it the hashes, never the text). Names of environment variables do travel, so the other computer can say
 which one is missing: only their names are ever in `MissingView`.
+
+Of an Intent: the pictures it was defined with (only what they are called), and when it arrived here.
 
 Of a mission: the files attached to it (only what they are called), the session of its agent and what that
 remembers, its turns, the detail of what each one cost, its sub-agents, and what is waiting to be sent. What a

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { agree, cardVersion, carefulOf, changeIntentPart, closeReading, defineIntent, intentView } from '../../specs/domain/intent-card'
 import { renderDeliverySummary } from '../../specs/domain/spec-delivery'
+import { definitionOf } from '../../specs/domain/spec-history'
 import { renderSpecMarkdown } from '../../specs/domain/spec-markdown'
 import { DEFAULT_SPEC_RULES, acceptCriteria, amend, applyReaderPass, applyReview, deliveryGaps, dismissMark, effectiveRules, markDelivered, mechanicalProblems, newIntent, proposeIntent, recordDecision, registerProof, saveSpec, setRule, startBuilding, stopBuilding, type SpecRecord } from '../../specs/domain/spec-record'
 import { LIMITS, PREFERENCES_NAME, documentName, type Json, type JsonObject, type LocalName } from './contract'
@@ -8,25 +10,47 @@ import { noticesSaid, wrongIn } from './shapes'
 const PROJECT = '11111111-1111-4111-8111-111111111111', COMPUTER = '22222222-2222-4222-8222-222222222222', AT = '2026-12-22T10:00:00.000Z', PR = 'https://github.com/acme/shop/pull/7'
 const wrong = (local: LocalName, content: Json): string | null => wrongIn(documentName(PROJECT, local), content)
 
+/** As it is read back from its file. */
+const asWritten = (record: SpecRecord): JsonObject => JSON.parse(JSON.stringify(record)) as JsonObject
 /** A Spec that the reader has read, the person accepted and nobody has started yet. */
 function saved(): SpecRecord {
   const intent = proposeIntent(newIntent(7, AT, { title: 'Export', conversationId: 'm-1' }), { problem: 'Slow', outcome: 'Fast', constraints: ['No new service'], outOfScope: ['Print'], openQuestions: [{ question: 'Which format?', answer: 'CSV' }], criteria: [{ text: 'It exports' }, { text: 'It reads well', kind: 'judgement' }] }, 'agent', AT)
   const read = applyReaderPass(intent, [{ about: 'criterion', criterionId: 'C1', text: 'Exports what?', suggestion: 'It exports the list' }], text => `h-${text.length}`, AT)
   return saveSpec(acceptCriteria(dismissMark(read, 'M1', AT), undefined, AT), AT)
 }
+/** The same with everything around its criteria: what was found, asked, decided and turned over, how it was read and the person's one gesture. */
+function agreed(): SpecRecord {
+  const hash = (text: string): string => `h-${text.length}`, said = { text: 'Yes, but keep the header', at: AT, messageId: 'message-1' }
+  const presented = defineIntent(newIntent(7, AT, { title: 'Export', conversationId: 'm-1' }), {
+    problem: 'Slow', outcome: 'Fast', constraints: ['No new service'], outOfScope: ['Print'], criteria: [{ text: 'It exports', shown: 'A test counts the rows' }, { text: 'It reads well', kind: 'judgement' }],
+    openQuestions: [
+      { question: 'Which separator?', changes: 'A name with a comma splits in two', options: [{ text: 'Semicolon', recommended: true, criteria: [{ text: 'Columns are split by a semicolon', shown: 'The same test' }] }, { text: 'Comma', careful: 'Names have commas', criteria: [{ id: 'C1', text: 'It exports with commas' }] }] },
+      { question: 'Which name?', options: [{ text: 'By date', recommended: true, criteria: [{ text: 'The file is named by its date' }] }, { text: 'Fixed' }] },
+    ],
+    decisions: [{ text: 'The header stays', reason: 'Whoever opens it expects it', otherwise: { text: 'No header', careful: 'Some programs need it', criteria: [{ id: 'C2', text: 'It reads well without a header' }] } }, { text: 'It is a file', reason: 'It travels' }],
+    found: { places: [{ repositoryId: 'main', path: 'src/export.ts', symbol: 'toCsv', why: 'builds the rows' }, { path: '..keep/a..b.ts', why: 'odd, and inside' }], today: 'It writes everybody', reuse: ['The table of prices'], commands: ['npm test'], discarded: ['A new page'] },
+    seeing: 'Export the list', completes: 'The name, when the first step is done', careful: ['It has names of customers'], small: true,
+  }, 'agent', AT, { commits: [{ repositoryId: 'main', sha: 'abc1234def' }], pictures: [{ id: 'p-1', name: 'list.png' }], sketch: { hash: 'h-9', at: AT, note: 'Rough' } })
+  let record = applyReaderPass(presented, [{ about: 'criterion', criterionId: 'C1', text: 'Exports what?', suggestion: 'It exports the list' }, { about: 'question', text: 'Who may?', who: 'project' }, { about: 'question', text: 'Since when?', who: 'person' }], hash, AT)
+  record = defineIntent(record, { marks: [{ id: 'M3', answer: 'Since always', where: 'src/export.ts' }] }, 'agent', AT)
+  record = closeReading(defineIntent(record, { keep: true, criteria: [{ id: 'C1', text: 'It exports the list', shown: 'A test' }] }, 'agent', AT), hash, AT)
+  for (const part of [{ question: 0, option: 1 }, { decision: 'D1', turn: true }, { criterion: 'C1', shown: 'By hand' }]) record = changeIntentPart(record, part, AT, said)
+  return { ...agree(record, { then: 'live', via: 'words', said }, AT), notStarted: { mode: 'live', reason: 'No room', at: AT } }
+}
 /** All that a Spec may have by the time it is delivered, written by the app's own functions. */
 function delivered(): JsonObject {
-  let record = setRule(startBuilding(saved(), 'alone', AT), 'budget', { minutes: 30, spendUsd: null }, AT)
+  let record = setRule(startBuilding(agreed(), 'alone', AT), 'budget', { minutes: 30, spendUsd: null }, AT)
   record = registerProof(record, { criterionId: 'C1', kind: 'test', command: { repositoryId: 'main', command: 'npm', args: ['test', '--', 'export'], cwd: 'packages/app' } }, AT)
   record = registerProof(record, { criterionId: 'C2', kind: 'note', note: 'Open the page' }, AT)
   record = recordDecision(record, { text: 'CSV', reason: 'Everybody opens it', by: 'agent', criteria: ['C1'] }, AT).record
   record = amend(record, { change: 'added', text: 'It says when it ends', reason: 'Asked for', by: 'agent' }, 'live', AT).record
+  record = amend(record, { change: 'changed', criterionId: 'C2', text: 'It reads at a glance', shown: 'Look at it', reason: 'Asked for', by: 'person', said: { text: 'At a glance', at: AT } }, 'live', AT).record
   record = applyReview(record, { kind: 'full', candidateHash: 'tree-1', summary: 'Fine', findings: [{ about: 'criterion', ref: 'C1', text: 'No header', blocking: true, file: 'src/export.ts', line: 3 }] }, AT).record
   record = markDelivered(record, { branch: 'spec/7-export', prUrl: PR, prNumber: 7, commit: 'abc1234', pullRequests: [{ repositoryId: 'main', branch: 'spec/7-export', prUrl: PR }] }, AT)
   return {
-    uid: 'u-1', mission: 'm-1', texts: { 'delivery.md': '# Export' }, progress: { [COMPUTER]: { workedMs: 5, spentUsd: null, turns: 2, step: { number: 1, of: 3, text: 'Read' }, asks: { build: 's1', changes: [{ id: 'A1', seen: 's2' }], delivery: { waits: 'findings', findings: ['F1'], seen: 's3' } } } },
+    uid: 'u-1', mission: 'm-1', texts: { 'delivery.md': '# Export' }, sketch: { html: '<p>Export</p>' }, progress: { [COMPUTER]: { workedMs: 5, spentUsd: null, turns: 2, step: { number: 1, of: 3, text: 'Read' }, asks: { build: 's1', changes: [{ id: 'A1', seen: 's2' }], delivery: { waits: 'findings', findings: ['F1'], seen: 's3' } } } },
     card: { id: 7, title: 'Export', description: null, status: 'on_review', priority: null, labels: ['ui'], assignee: null, prerequisites: [3], metadata: {}, comments: [{ id: 1, body: 'Go', created_at: AT, created_by: 'user' }], jira_url: null, is_epic: false, created_at: AT, updated_at: AT, created_by: 'user', source: 'manual' },
-    record: record as unknown as JsonObject,
+    record: asWritten(record),
     rail: { started: true, finished: true, turnsSeen: 4, idleTurns: 0, told: {}, harnessFailures: 0, log: [{ at: AT, code: 'started' }], resolving: { reason: 'conflict', head: 'abc1234', at: AT } },
   }
 }
@@ -53,6 +77,7 @@ function having(document: JsonObject, path: string, value: Json | undefined): Js
 describe('a document as the app writes it', () => {
   it.each<[string, LocalName, Json]>([
     ['a Spec with everything', 'spec/7', delivered()],
+    ['an Intent as it was agreed', 'spec/7', having(delivered(), 'record', asWritten(agreed()))], ['one with nothing of that', 'spec/7', having(delivered(), 'record', asWritten(saved()))],
     ['a card without a record', 'spec/7', { uid: '', card: { id: 7, title: 'Old one' } }],
     ['a Spec that was stopped', 'spec/7', having(delivered(), 'record', stopBuilding(startBuilding(saved(), 'live', AT), { rule: 'budget', reason: 'Time is up' }, AT) as unknown as JsonObject)],
     ['a chain', 'chain/K1', CHAIN], ['a mission', `mission/${COMPUTER}`, MISSION], ['what a project is', 'meta', META], ['a spend', `spend/${COMPUTER}/2026-12`, SPEND],
@@ -81,6 +106,10 @@ describe('a document that is not what it says it is', () => {
     ['record.proofs', null], ['record.proofs.0.kind', 'shell'], ['record.proofs.0.command', 'rm -rf /'], ['record.proofs.0.command.command', undefined], ['record.proofs.0.command.command', NUL], ['record.proofs.0.command.args', 'test'], ['record.proofs.0.command.args.0', { toString: 1 }], ['record.proofs.0.command.args.0', NUL], ['record.proofs.0.command.cwd', 5],
     ['record.amendments.0.change', 'emptied'], ['record.amendments.0.state', 'forced'], ['record.findings.0.state', 'gone'], ['record.reviews.0.round', 'one'], ['record.marks', {}], ['record.decisions.0.text', undefined],
     ['record.delivery.commits', undefined], ['record.delivery.commits.0', '--output=/tmp/x'], ['record.delivery.commits.0', 'HEAD'], ['record.delivery.branch', '--upload-pack=x'], ['record.delivery.branch', 'a b'], ['record.delivery.branch', 'a..b'], ['record.delivery.branch', 'x:refs/heads/main'], ['record.delivery.prUrl', 'javascript:alert(1)'], ['record.delivery.prNumber', '7; ls'],
+    ['record.openQuestions.0.options', 'Comma'], ['record.openQuestions.0.options.0', 'Comma'], ['record.openQuestions.0.options.0.criteria', { 0: 'x' }], ['record.openQuestions.0.options.0.criteria.0.text', undefined], ['record.openQuestions.0.wrote', 'C1'], ['record.openQuestions.0.wrote.0.id', undefined], ['record.openQuestions.0.wrote.0.before', 'x'], ['record.openQuestions.0.said', 'yes'], ['record.openQuestions.0.said.text', undefined], ['record.openQuestions.0.changes', 5],
+    ['record.criteria.0.shown', {}], ['record.criteria.0.before', []], ['record.decisions.0.otherwise', 'No header'], ['record.decisions.0.turned', true], ['record.decisions.0.turned.wrote', {}], ['record.decisions.0.defining', 'yes'], ['record.marks.0.settled', 'by hand'], ['record.marks.0.who', {}], ['record.amendments.1.said', 'yes'],
+    ['record.found', []], ['record.found.places', undefined], ['record.found.places.0.path', '../../.ssh/id_rsa'], ['record.found.places.0.path', 'src/../../x'], ['record.found.places.0.path', 'src\\..\\x'], ['record.found.places.0.path', '/etc/passwd'], ['record.found.places.0.path', '~/notes'], ['record.found.places.0.path', 'C:\\x'], ['record.found.places.0.path', ''], ['record.found.commits.0.sha', '--output=/tmp/x'], ['record.found.commits.0.sha', 'HEAD'], ['record.found.reuse', 'x'],
+    ['record.reading', 'done'], ['record.reading.round', 'one'], ['record.reading.after', ['C1']], ['record.careful', 'x'], ['record.small', true], ['record.pictures', { 0: 'x' }], ['record.sketch', '<p>'], ['record.wordedAt', 5], ['record.agreed', 'yes'], ['record.agreed.said', 'yes'], ['record.notStarted', 'no room'], ['record.seeing', {}], ['record.completes', []], ['sketch', '<p>'], ['sketch.html', undefined], ['sketch.html', ['<p>']],
     ['record.delivery.pullRequests', {}], ['record.delivery.pullRequests.0.branch', '-x'], ['record.delivery.pullRequests.0.prUrl', 'ssh://x/y'],
     ['rail', 'finished'], ['rail.log', {}], ['rail.log', undefined], ['rail.started', undefined], ['rail.told', undefined], ['rail.harnessFailures', undefined], ['rail.log.0.code', undefined], ['rail.harnessFailures', '0'], ['rail.told', 'all'], ['rail.resolving', 'x'], ['texts', ['x']], ['texts.x', 5], ['progress', []], [`progress.${COMPUTER}`, 5], [`progress.${COMPUTER}.workedMs`, -5], ['mission', {}], ['trashedAt', true], ['uid', 5],
   ])('a Spec: %s = %j', (path, value) => {
@@ -104,7 +133,7 @@ describe('a document that is not what it says it is', () => {
       const content = having(whole, `record.${place}`, value)
       if (wrong('spec/7', content) !== null) continue
       const record = content.record as unknown as SpecRecord
-      const readers = [() => renderSpecMarkdown(record, DEFAULT_SPEC_RULES), () => renderDeliverySummary(record, facts), () => deliveryGaps(record, 'tree-1'), () => mechanicalProblems(record), () => effectiveRules(DEFAULT_SPEC_RULES, record.rules)]
+      const readers = [() => renderSpecMarkdown(record, DEFAULT_SPEC_RULES), () => renderDeliverySummary(record, facts), () => deliveryGaps(record, 'tree-1'), () => mechanicalProblems(record), () => effectiveRules(DEFAULT_SPEC_RULES, record.rules), () => intentView(record, text => text), () => cardVersion(record, text => text), () => carefulOf(record), () => definitionOf({ title: 'Export' }, record)]
       try { for (const read of readers) read() } catch (error) { broken.push(`${place} = ${JSON.stringify(value)}: ${(error as Error).message}`) }
     }
     expect(broken).toEqual([])
