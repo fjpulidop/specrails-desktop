@@ -27,6 +27,7 @@ import { setHarnessConversationFacts, setHarnessGaps, setHarnessSessionHost } fr
 import { personJoined } from './modules/harness/runtime/start-build'
 import { readRailState } from './modules/harness/runtime/rail-supervisor'
 import { createAwakeLog } from './modules/power/awake'
+import { askedByPerson } from './asked-by-person'
 import { engineTurnsOf, lastSaidIn, turnsOf, workedIn } from './engine-turns'
 import { railWaitRow } from './modules/harness/runtime/rail-view'
 import { railsAtWork, railsKeepingAwake } from './modules/harness/runtime/rails-at-work'
@@ -1054,6 +1055,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     turnsOf: turnsOf(registry.desktopDb),
     lost: awake.lost,
     lastSaidAt: lastSaidIn(registry.desktopDb),
+    askedByPerson: askedByPerson(registry.desktopDb),
     quotaResumeAt,
     startTurn: async (conversationId, text, key) => agentChatManager.goOnAfterNetwork(conversationId) ? 'started' : agentChatManager.startAutomaticTurn(conversationId, text, { turnKey: key, label: 'Specrails' }),
     abort: (conversationId, by) => { agentChatManager.abort(conversationId, { by }) },

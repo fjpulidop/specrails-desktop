@@ -47,6 +47,7 @@ export interface RailPortDeps {
   quotaResumeAt: (providerId: string) => string | null
   startTurn: (conversationId: string, text: string, key: string) => void | Promise<'started' | 'skipped'>
   lastSaidAt?: (conversationId: string) => string | null
+  askedByPerson?: (conversationId: string) => boolean
   abort: (...cut: Parameters<RailPorts['interrupt']>) => void
   /** Asks again for a delivery that could not go out, without a turn of its agent (`repeatDelivery`, project-router-tickets-build.ts). */
   deliverAgain?: (projectId: string, id: number) => void
@@ -132,10 +133,10 @@ export function createRailPorts(deps: RailPortDeps): RailPorts {
     note: (conversationId, text) => { void deps.startTurn(conversationId, text, `rail-note:${conversationId}:${text.length}:${text.slice(0, 24)}`) },
     async interrupt(...cut) { deps.abort(...cut) },
     ...(deps.deliverAgain ? { deliverAgain: deps.deliverAgain } : {}),
-    /** What was read last: the answer of now is for the next look. */
+    /** What was read last of this same delivery: the answer of now is for the next look. */
     async ci(projectId, record) {
       if (!record.delivery?.prUrl) return { state: 'none' }
-      const key = `${projectId}:${record.id}:${record.delivery.prUrl}`, known = readings.get(key)
+      const key = `${projectId}:${record.id}:${record.delivery.prUrl}:${record.delivery.commits.at(-1)}`, known = readings.get(key)
       if (!known?.asking) {
         const value = known?.value ?? { state: 'pending' as CiState }
         readings.set(key, { value, asking: true })
@@ -145,6 +146,7 @@ export function createRailPorts(deps: RailPortDeps): RailPorts {
     },
     capacity: deps.capacity,
     ...(deps.lastSaidAt ? { lastSaidAt: deps.lastSaidAt } : {}),
+    ...(deps.askedByPerson ? { askedByPerson: deps.askedByPerson } : {}),
     async pullRequest(projectId, prUrl) {
       const project = deps.projects().find(item => item.projectId === projectId)
       return project && await deps.isOurs(projectId, prUrl) ? deps.readPullRequest(project.path, prUrl) : 'unknown'

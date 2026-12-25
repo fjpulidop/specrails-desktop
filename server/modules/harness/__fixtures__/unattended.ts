@@ -24,6 +24,7 @@ import { addProject, initDesktopDb, setDesktopSetting } from '../../../desktop-d
 import '../../../providers'
 import { getAdapter } from '../../../providers/registry'
 import { createAwakeLog, type AwakeLog } from '../../power/awake'
+import { askedByPerson } from '../../../asked-by-person'
 import { engineTurnsOf, lastSaidIn, turnsOf, workedIn } from '../../../engine-turns'
 import { railCapacity } from '../../../rail-places'
 import { allAccepted } from '../../accepted-commands/__fixtures__/all-accepted'
@@ -50,6 +51,7 @@ import { createRailPorts, startRailSupervisor, type RailPortDeps, type RailSuper
 import { noteDelivery, railLog, readRailState, resetRailState, type RailPorts, tryAgain, writeRailState } from '../runtime/rail-supervisor'
 import { railRows, railWaitRow } from '../runtime/rail-view'
 import { railsAtWork, railsKeepingAwake } from '../runtime/rails-at-work'
+import { resolveSpec } from '../runtime/spec-merge'
 import { personJoined } from '../runtime/start-build'
 import { writeSpecWorkspace } from '../runtime/spec-workspace'
 
@@ -259,7 +261,7 @@ export async function unattended(options: UnattendedOptions = {}) {
     const totals = db.prepare("SELECT COALESCE(SUM(CASE WHEN surface IN ('agent-chat', 'flow') THEN 1 ELSE 0 END), 0) AS turns, COALESCE(SUM(CASE WHEN surface IN ('agent-chat', 'flow') THEN duration_ms ELSE 0 END), 0) AS worked, SUM(total_cost_usd) AS spent FROM agent_invocations WHERE conversation_id = ? AND started_at >= ? AND finished_at IS NOT NULL")
     const deps: RailPortDeps = {
       projects: () => [...projects.values()], mission: id => getAgentConversation(db, id) ?? null,
-      totals: (id, since) => { const row = totals.get(id, since) as { turns: number; worked: number; spent: number | null }; return { turns: row.turns, workedMs: workedIn(db)(id, since, awake.lost), spentUsd: row.spent } }, engineTurns: engineTurnsOf(db), turnsOf: turnsOf(db), lost: (from, to) => awake.lost(from, to), lastSaidAt: lastSaidIn(db),
+      totals: (id, since) => { const row = totals.get(id, since) as { turns: number; worked: number; spent: number | null }; return { turns: row.turns, workedMs: workedIn(db)(id, since, awake.lost), spentUsd: row.spent } }, engineTurns: engineTurnsOf(db), turnsOf: turnsOf(db), lost: (from, to) => awake.lost(from, to), lastSaidAt: lastSaidIn(db), askedByPerson: askedByPerson(db),
       answered: id => { const { streamingText, tool, turn, background } = manager.conversationLive(id); return !!(streamingText || tool || turn?.piece || background?.turn.piece) },
       busy: id => manager.isBusy(id), turnStartedAt: id => { const { startedAt, turn, background } = manager.conversationLive(id); return turn?.startedAt ?? startedAt ?? background?.startedAt },
       networkWaiting: id => manager.networkWait(id) !== null, quotaResumeAt,
@@ -302,11 +304,19 @@ export async function unattended(options: UnattendedOptions = {}) {
       writeSpecWorkspace(env.projectHome, id, { repositories: [{ id: 'app', name: 'App', path: repo, baseSha: 'a'.repeat(40), branch: `spec/${id}` }], createdAt: new Date().toISOString() })
       resetRailState(env, id)
     },
-    /** The person writes to the agent that builds a Spec, as server/index.ts tells it. */
-    writes(id: number, text: string, project = 'shop'): void {
+    /** The person writes to the agent that builds a Spec, as server/index.ts tells it. `byOrder`: from another computer of theirs, or from their phone, and nobody is here. */
+    writes(id: number, text: string, project = 'shop', byOrder?: string): void {
       const { env } = projects.get(project)!, conversationId = loadSpec(env, id).record.conversationId!
-      personJoined(env, conversationId)
-      void manager.sendMessage(conversationId, text).catch(error => failures.push(error))
+      if (!byOrder) personJoined(env, conversationId)
+      void manager.sendMessage(conversationId, text, byOrder ? { byOrder } : {}).catch(error => failures.push(error))
+    },
+    /** They press the button that has its agent put the pull request of a Spec right, as its route does. */
+    async presses(id: number, project = 'shop'): Promise<void> {
+      await resolveSpec(projects.get(project)!.env, project, id, {
+        read: async url => { const { state, head = null } = told.ci(specAt(url)); return { url, number: id, state: ({ passing: 'ready', none: 'ready', pending: 'checks-pending', failing: 'checks-failing', conflict: 'conflict' } as const)[state], draft: true, headSha: head, base: 'main', failing: [] } },
+        merge: async () => { throw new Error('Nothing is merged here.') }, busy: conversationId => manager.isBusy(conversationId),
+        say: (conversationId, text, key) => { void manager.startAutomaticTurn(conversationId, text, { turnKey: key, label: 'Specrails' }) },
+      })
     },
     /** The hours go by with the computer awake. */
     async goesBy({ hours = 0, minutes = 0, seconds = 0 }: { hours?: number; minutes?: number; seconds?: number }): Promise<void> {

@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1749 source/build files. Nearby tests are linked where names
+Includes 1750 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -1296,6 +1296,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [api-version.ts](../../server/api-version.ts) · [test](../../server/api-version.test.ts)
 - [app-resources-router.ts](../../server/app-resources-router.ts) · [test](../../server/app-resources-router.test.ts)
 - [artifact-registry.ts](../../server/artifact-registry.ts) · [test](../../server/artifact-registry.test.ts)
+- [asked-by-person.ts](../../server/asked-by-person.ts) · [test](../../server/asked-by-person.test.ts)
 - [attachment-manager.ts](../../server/attachment-manager.ts) · [test](../../server/attachment-manager.test.ts)
 - [auth.ts](../../server/auth.ts) · [test](../../server/auth.test.ts)
 - [binary-probe.ts](../../server/binary-probe.ts) · [test](../../server/binary-probe.test.ts)

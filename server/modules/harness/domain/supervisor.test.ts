@@ -117,4 +117,13 @@ describe('the supervisor of a rail', () => {
     // While it is still being built the same rules stop it, with the rule named.
     expect(superviseRail(facts({ workedMs: 241 * 60_000 }))).toMatchObject({ kind: 'stop', rule: 'budget' })
   })
+
+  it('neither cuts nor speaks into a turn that the person asked for, whatever ran out', () => {
+    const delivered = { state: 'delivered' as const }, over = { workedMs: 241 * 60_000 }
+    for (const ranOut of [over, { workedMs: 200 * 60_000 }, { ...delivered, ...over }, { ...delivered, harnessFailures: 2 }, { ...over, undelivered: { why: 'network' as const, isDue: false } }]) {
+      const about = JSON.stringify(ranOut), live = facts({ ...ranOut, turnLive: true })
+      expect(superviseRail(live), about).not.toEqual({ kind: 'none' })
+      expect(superviseRail({ ...live, isAsked: true }), about).toEqual({ kind: 'none' })
+    }
+  })
 })

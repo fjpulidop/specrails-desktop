@@ -18,7 +18,7 @@ import type { PrMergeability, PrMergeOutcome, PrMergeState } from '../../deliver
 import type { BuildEnv } from './build-service'
 import { chainOf, chainRecords, chainView, loadChain } from './chain-service'
 import { RAIL_TEXTS } from '../domain/supervisor'
-import { deliveredLater, deliveredPullRequests, fresh, LOG_LIMIT, readRailState, workedHere, writeRailState } from './rail-supervisor'
+import { deliveredLater, deliveredPullRequests, fresh, LOG_LIMIT, readRailState, workedHere, writeRailState, type RailState } from './rail-supervisor'
 import { SPECRAILS } from '../../specs/domain/spec-history'
 
 export interface MergePorts {
@@ -100,11 +100,11 @@ const refuseForeign = (view: MergeView): void => { if (view.reason === 'foreign'
 /** Who can put right what holds the merge back, and whether it was asked and is at it. */
 function withResolver(env: BuildEnv, view: MergeView, who: SpecRecord | undefined, ports: MergePorts): MergeView {
   if (view.state !== 'waiting' || !view.reason || !RESOLVABLE.has(view.reason) || !who?.conversationId || !workedHere(env, who) || ports.away?.(who.conversationId)) return view
-  const asked = readRailState(env, who.id)?.resolving, pr = heldBy(view)
-  const now = (ports.now?.() ?? new Date()).getTime()
-  const atIt = !!asked && !!pr?.headSha && asked.head === pr.headSha && (ports.busy?.(who.conversationId) === true || now - Date.parse(asked.at) < RESOLVING_SHOWN_MS)
-  return { ...view, resolver: who.id, ...(atIt ? { resolving: { reason: asked!.reason, spec: who.id } } : {}) }
+  const asked = readRailState(env, who.id)?.resolving
+  return { ...view, resolver: who.id, ...(isAtIt(asked, heldBy(view), who, ports) ? { resolving: { reason: asked!.reason, spec: who.id } } : {}) }
 }
+const isAtIt = (asked: RailState['resolving'], pr: PrMergeability | undefined, { conversationId }: SpecRecord, ports: MergePorts): boolean =>
+  !!asked && !!pr?.headSha && asked.head === pr.headSha && (ports.busy?.(conversationId!) === true || (ports.now?.() ?? new Date()).getTime() - Date.parse(asked.at) < RESOLVING_SHOWN_MS)
 
 const chainUrls = (env: BuildEnv, chainId: string): string[] =>
   [...new Set(chainRecords(env, loadChain(env, chainId)).filter(entry => entry.record.state === 'delivered').flatMap(entry => deliveredPullRequests(entry.record)))]
@@ -163,6 +163,8 @@ async function mergeView(env: BuildEnv, item: Buildable, view: MergeView, ports:
   return { view: { ...rest, state, ...(reason ? { reason } : {}) }, merged, queued, changes, ...(refused ? { refused } : {}) }
 }
 
+/** What the key of the turn that this begins starts with: Specrails words it, and it is the person who asks (server/asked-by-person.ts). */
+export const ASKED_TO_RESOLVE = 'resolve:'
 export interface ResolvePorts extends MergePorts {
   /** A turn in the agent's conversation (queued behind one that runs); the same key is delivered once. */
   say(conversationId: string, text: string, key: string): void
@@ -190,15 +192,17 @@ async function resolveView(env: BuildEnv, projectId: string, item: Buildable, vi
   const reason = view.reason as ResolveReason, pr = heldBy(view)!
   const head = pr.headSha ?? '', base = pr.base ?? 'main'
   const text = reason === 'conflict' ? RAIL_TEXTS.resolveConflict(pr.url, base) : reason === 'behind' ? RAIL_TEXTS.bringUpToDate(pr.url, base) : RAIL_TEXTS.fixChecks(pr.url, pr.failing.join(', '))
-  ports.say(record.conversationId!, text, `resolve:${projectId}:${record.id}:${reason}:${head}`)
   const at = (ports.now?.() ?? new Date()).toISOString()
-  const state = readRailState(env, record.id) ?? fresh()
+  const state = readRailState(env, record.id) ?? fresh(), resolving = { reason, spec: record.id }
+  // Pressed twice at once, it is asked once. Asked for this same head some time ago, it did not work out: it is asked anew.
+  if (isAtIt(state.resolving, pr, record, ports)) return { ...view, resolving }
+  ports.say(record.conversationId!, text, `${ASKED_TO_RESOLVE}${projectId}:${record.id}:${reason}:${head}:${at}`)
   // Watched again: what the agent delivers next has its checks read like any delivery's, and the automatic wake does not ask twice.
   writeRailState(env, record.id, {
     ...state, resolving: { reason, head, at }, ...(reason === 'conflict' ? { conflictFor: head } : {}), wokenFor: head, finished: false, started: true, waiting: undefined,
     log: [...state.log, { at, code: reason === 'checks-failing' ? 'woken-ci' as const : 'woken-conflict' as const, detail: `Asked by the person (${reason}).` }].slice(-LOG_LIMIT),
   })
-  return { ...view, resolving: { reason, spec: record.id } }
+  return { ...view, resolving }
 }
 
 /** Close every delivered Spec of the project whose pull requests are all in `inUrls`. */

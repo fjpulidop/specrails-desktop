@@ -95,6 +95,14 @@ describe('the supervisor’s eyes and hands', () => {
     expect(await createRailPorts(deps()).ci('p1', delivered())).toEqual({ state: 'none' })
   })
 
+  it('says nothing yet of the checks of what was just delivered to a pull request that had passed', async () => {
+    const ports = createRailPorts(deps()), record = delivered('https://example.test/pr/1')
+    await ports.ci('p1', record)
+    await new Promise(resolve => setImmediate(resolve))
+    expect(await ports.ci('p1', record)).toEqual({ state: 'passing', head: 'abc' })
+    expect(await ports.ci('p1', { ...record, delivery: { ...record.delivery!, commits: ['abc', 'def'] } })).toEqual({ state: 'pending' })
+  })
+
   it('asks where a pull request stands, in the project it belongs to', async () => {
     const d = deps()
     expect(await createRailPorts(d).pullRequest('p1', 'https://example.test/pr/merged')).toBe('merged')
