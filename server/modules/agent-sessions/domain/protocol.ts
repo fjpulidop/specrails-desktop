@@ -39,8 +39,9 @@ export const KNOWN_EVENT_TYPES = Object.freeze([
  * `turn.image` — an image the provider generated (Codex `imageGeneration`).
  * `provider.rate-limit` — the provider account's usage-limit state (contract 5.14).
  * `notice.seed` — a fresh provider session's `freshSeed` was prefixed to this input (contract 5.24).
+ * `turn.tool-input` — the agent is writing a tool call, whose `turn.tool` follows when it is whole.
  */
-export const OPTIONAL_EVENT_TYPES = Object.freeze(['turn.image', 'provider.rate-limit', 'notice.seed'] as const)
+export const OPTIONAL_EVENT_TYPES = Object.freeze(['turn.image', 'provider.rate-limit', 'notice.seed', 'turn.tool-input'] as const)
 
 export type SessionPhase = 'idle' | 'turn' | 'background'
 /**
@@ -112,7 +113,9 @@ export type SessionEvent = { at: string } & (
   | { type: 'input.accepted'; inputId: string; delivery: InputDelivery; text: string }
   | { type: 'input.state'; inputId: string; state: 'queued' | 'started' | 'completed' | 'rejected' | 'interrupted'; turnId?: string; reason?: string }
   | { type: 'turn.started'; turnId: string; origin: TurnOrigin; inputIds: string[]; trigger?: { subagentIds: string[] } }
-  | { type: 'turn.output'; turnId: string; channel: 'text' | 'thinking'; delta: string }
+  /** `messageId`: the provider's message it belongs to (absent on older Cores). */
+  | { type: 'turn.output'; turnId: string; channel: 'text' | 'thinking'; delta: string; messageId?: string }
+  | { type: 'turn.tool-input'; turnId: string; toolUseId: string; name: string }
   | ({ type: 'turn.tool'; turnId: string } & ToolActivity)
   | { type: 'turn.image'; turnId: string; imageId: string; path: string; mimeType: string; prompt?: string }
   /** `failure` (contract 5.25; absent on older Cores): the provider CLI's own failure sentence named an outage of its service or of the network to it. */

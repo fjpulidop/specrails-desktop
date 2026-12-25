@@ -228,7 +228,7 @@ describe('mission live steering across manager, durable inbox and MCP dispatch',
     expect(manager.conversationLive(id).streamingText).toBe('')
     expect(manager.pendingMessages(id)).toEqual([])
     const delivery = events('agent_steered')[0]
-    expect(delivery).toMatchObject({ queueId: 'revision', assistantSegment: { content: 'I inspected the original target.' } })
+    expect(delivery).toMatchObject({ queueId: 'revision' })
     const stored = getAgentInput(db, id, 'revision')!
     expect(stored).toMatchObject({ status: 'delivered', messageId: delivery.messageId })
     await call(id, 'test_write')
@@ -244,7 +244,7 @@ describe('mission live steering across manager, durable inbox and MCP dispatch',
       ['user', 'Use the revised target instead.'], ['assistant', 'The revised target is complete.'],
     ])
     expect(listAgentMessages(db, id).find(message => message.id === delivery.messageId)?.created_at).toBe(delivery.timestamp)
-    expect(events('agent_done')[0]).toMatchObject({ fullText: 'The revised target is complete.' })
+    expect(events('agent_done')[0]).toMatchObject({ fullText: 'I inspected the original target.\n\nThe revised target is complete.' })
     expect(events('agent_dequeued')).toEqual([])
     expect(events('agent_error')).toEqual([])
     expect(manager.activeTurns().turns).toEqual([])
@@ -514,6 +514,7 @@ describe('mission live steering across manager, durable inbox and MCP dispatch',
     await running
     expect(decorateAgentInputMessages(db, listAgentMessages(db, id))).toMatchObject([
       { role: 'user', content: 'Cancelled initial request.', delivery_status: 'cancelled' },
+      { role: 'system', content: expect.stringMatching(/"kind":"turn-end".*"code":"stopped"/) },
       { role: 'user', content: 'New deliberate request.', delivery_status: 'delivered' },
       { role: 'assistant', content: 'New request completed.' },
     ])

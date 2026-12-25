@@ -184,6 +184,11 @@ export class SessionHostRegistry {
     }
   }
 
+  /** Resolves once everything that the host has journaled of a session so far is applied (at once when nobody follows it). */
+  async settle(scope: string, sessionId: string): Promise<void> {
+    await this.scopes.get(scope)?.tracked.get(sessionId)?.pump?.catchUp()
+  }
+
   untrack(scope: string, sessionId: string): void {
     const entry = this.scopes.get(scope)
     const tracked = entry?.tracked.get(sessionId)

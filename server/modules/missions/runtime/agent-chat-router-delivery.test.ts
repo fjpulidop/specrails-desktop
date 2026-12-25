@@ -5,7 +5,7 @@ import express from 'express'
 import request from 'supertest'
 
 import { initDesktopDb, type DbInstance } from '../../../desktop-db'
-import { createAgentConversation } from '../../agents/runtime/agent-store'
+import { addAgentMessage, createAgentConversation } from '../../agents/runtime/agent-store'
 import { callerMark } from '../../../caller'
 import { AgentChatManager } from './agent-chat-manager'
 import { createAgentChatRouter } from './agent-chat-router'
@@ -118,6 +118,14 @@ describe('send', () => {
     enqueueAgentInput(db, { conversationId: conversation.id, queueId: 'q-4', text: 'Yes, delete it' })
     deliverAgentInput(db, conversation.id, 'q-4')
     expect(personWroteSince(db, conversation.id, before)).toBe(true)
+  })
+
+  it('what the person wrote in the same second as the question does not answer it', () => {
+    const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+    addAgentMessage(db, { conversationId: conversation.id, role: 'user', content: 'Yes' })
+    db.prepare("UPDATE agent_messages SET created_at = '2026-12-25 10:00:00.900' WHERE conversation_id = ?").run(conversation.id)
+    expect(personWroteSince(db, conversation.id, Date.parse('2026-12-25T10:00:00.100Z'))).toBe(false)
+    expect(personWroteSince(db, conversation.id, Date.parse('2026-12-25T09:59:59.900Z'))).toBe(true)
   })
 
   it('cuts only the turn when what waits behind it has to go on', async () => {

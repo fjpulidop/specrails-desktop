@@ -129,16 +129,18 @@ describe('MissionSessionProjector', () => {
       feed([{ type: 'turn.completed', turnId: 'u2', status: 'completed', text: 'Working… done', usage: usage(0.5) }])
       expect(db.prepare('SELECT origin, total_cost_usd FROM agent_invocations WHERE conversation_id = ?').all(conversationId)).toEqual([{ origin: 'user', total_cost_usd: 0.5 }])
       expect(listAgentMessages(db, conversationId)).toMatchObject([{ content: 'Working… done', core_turn_id: 'u2' }])
-      // A user turn whose runner settled normally stays the manager's.
+      // One whose runner followed it to its end is counted by the manager; what it said is written here like all the rest.
       feed([
         { type: 'turn.started', turnId: 'u3', origin: 'user', inputIds: ['in-3'] },
         { type: 'turn.completed', turnId: 'u3', status: 'completed', text: 'mine', usage: usage(0.1) },
       ])
-      expect(listAgentMessages(db, conversationId)).toHaveLength(1)
+      expect(listAgentMessages(db, conversationId).map(({ content }) => content)).toEqual(['Working… done', 'mine'])
+      expect(db.prepare('SELECT COUNT(*) AS n FROM agent_invocations WHERE conversation_id = ?').get(conversationId)).toEqual({ n: 1 })
+      expect(broadcasts.filter((message) => message.type === 'agent_turn_done').map((message) => message.turnId)).toEqual(['u2'])
     })
   })
 
-  it('persists sub-agents and continuation turns, leaves user turns to the manager and advances the cursor atomically', () => {
+  it('persists sub-agents and what every turn says, leaves the spend of user turns to the manager and advances the cursor atomically', () => {
     feed([
       { type: 'session.process', state: 'started', generation: 1 },
       { type: 'session.phase', phase: 'turn' },
@@ -161,9 +163,9 @@ describe('MissionSessionProjector', () => {
 
     expect(getSessionCursor(db, conversationId)).toMatchObject({ lastSeq: 17, residentPhase: 'idle', processAlive: true, liveSubagents: 0 })
     const messages = listAgentMessages(db, conversationId)
-    // The user turn is not persisted here; only the continuation turn is.
-    expect(messages).toHaveLength(1)
-    expect(messages[0]).toMatchObject({ role: 'assistant', content: 'Sub-agent finished: SUBDONE', turn_origin: 'subagent', core_turn_id: 't2' })
+    expect(messages).toHaveLength(2)
+    expect(messages[0]).toMatchObject({ role: 'assistant', content: 'LAUNCHED', turn_origin: 'user', core_turn_id: 't1' })
+    expect(messages[1]).toMatchObject({ role: 'assistant', content: 'Sub-agent finished: SUBDONE', turn_origin: 'subagent', core_turn_id: 't2' })
     const [subagent] = listSubagents(db, conversationId)
     expect(subagent).toMatchObject({ subagentId: 'a1', phase: 'idle', resultSummary: 'SUBDONE', launchedInTurnId: 't1', agentType: 'general-purpose' })
     expect(pageSubagentEvents(db, conversationId, 'a1', 0, 10)).toMatchObject({ hasMore: false, events: [{ channel: 'text', delta: 'working…' }, { channel: 'tool', tool: { name: 'Bash' } }] })
@@ -174,11 +176,11 @@ describe('MissionSessionProjector', () => {
     expect(types).toContain('agent_subagent')
     expect(types).toContain('agent_subagent_event')
     expect(broadcasts.filter((message) => message.type === 'agent_turn_started')).toEqual([expect.objectContaining({ turnId: 't2', origin: 'subagent', triggeredBy: ['a1'] })])
-    expect(broadcasts.filter((message) => message.type === 'agent_stream').map((message) => message.turnId)).toEqual(['t2'])
-    expect(broadcasts.find((message) => message.type === 'agent_turn_done')).toMatchObject({ turnId: 't2', messageId: messages[0]!.id, status: 'completed' })
+    expect(broadcasts.filter((message) => message.type === 'agent_stream').map((message) => [message.turnId, message.origin, message.messageId])).toEqual([['t1', 'user', messages[0]!.id], ['t2', 'subagent', messages[1]!.id]])
+    expect(broadcasts.filter((message) => message.type === 'agent_turn_done')).toEqual([expect.objectContaining({ turnId: 't2', messageId: messages[1]!.id, status: 'completed' })])
   })
 
-  it('keeps what a background turn says before and after a tool call as two paragraphs, live and saved', () => {
+  it('keeps what a turn says before and after a tool call as two messages with the work between them, live and saved', () => {
     feed([
       { type: 'session.phase', phase: 'turn' },
       { type: 'turn.started', turnId: 't2', origin: 'subagent', inputIds: [], trigger: { subagentIds: [] } },
@@ -189,9 +191,12 @@ describe('MissionSessionProjector', () => {
       { type: 'turn.output', turnId: 't2', channel: 'text', delta: 'good.' },
       { type: 'turn.completed', turnId: 't2', status: 'completed', text: 'Checking it.All good.', usage: usage(0.01) },
     ])
-    expect(listAgentMessages(db, conversationId)[0]).toMatchObject({ content: 'Checking it.\n\nAll good.' })
-    expect(broadcasts.filter((message) => message.type === 'agent_stream').map((message) => message.delta).join('')).toBe('Checking it.\n\nAll good.')
-    expect(broadcasts.find((message) => message.type === 'agent_turn_done')).toMatchObject({ fullText: 'Checking it.\n\nAll good.' })
+    const rows = listAgentMessages(db, conversationId)
+    expect(rows.map(({ role, content }) => role === 'assistant' ? content : JSON.parse(content).kind)).toEqual(['Checking it.', 'turn-work', 'All good.'])
+    expect(JSON.parse(rows[1]!.content)).toMatchObject({ turnId: 't2', calls: 1, running: 0, did: [{ do: 'read', n: 1 }], session: conversationId, seq: [4, 5] })
+    expect(broadcasts.filter((message) => message.type === 'agent_stream').map(({ messageId, offset, delta }) => [messageId, offset, delta])).toEqual([[rows[0]!.id, 0, 'Checking it.'], [rows[2]!.id, 0, 'All '], [rows[2]!.id, 4, 'good.']])
+    expect(broadcasts.filter((message) => message.type === 'agent_message').map((message) => (message.message as { id: string }).id)).toEqual(rows.map(({ id }) => id))
+    expect(broadcasts.find((message) => message.type === 'agent_turn_done')).toMatchObject({ fullText: 'Checking it.\n\nAll good.', messageId: rows[2]!.id })
   })
 
   it('rolls back rows and cursor together when a write fails, and broadcasts nothing', () => {
@@ -369,7 +374,7 @@ describe('MissionSessionProjector', () => {
     expect(ended).toEqual([])
   })
 
-  it('attaches the images a background turn generated to its reply, skipping unusable files', () => {
+  it('keeps each image that a turn generated as a thing it said, skipping unusable files', () => {
     const imported: string[] = []
     projector = new MissionSessionProjector(conversationId, {
       db, broadcast: (message) => broadcasts.push(message), adapterFor: getAdapter,
@@ -383,9 +388,10 @@ describe('MissionSessionProjector', () => {
     ])
 
     expect(imported).toEqual(['/g/earth.png', '/g/missing.png'])
-    const [message] = listAgentMessages(db, conversationId)
-    expect(message).toMatchObject({ role: 'assistant', content: '', attachment_ids: ['att:/g/earth.png'], core_turn_id: 't9' })
-    expect(broadcasts.find((m) => m.type === 'agent_turn_done')).toMatchObject({ messageId: message!.id, attachmentIds: ['att:/g/earth.png'] })
+    const messages = listAgentMessages(db, conversationId)
+    expect(messages).toMatchObject([{ role: 'assistant', content: '', attachment_ids: ['att:/g/earth.png'], core_turn_id: 't9' }])
+    expect(broadcasts.filter((m) => m.type === 'agent_message').map((m) => (m.message as { id: string }).id)).toEqual([messages[0]!.id])
+    expect(broadcasts.find((m) => m.type === 'agent_turn_done')).toMatchObject({ messageId: messages[0]!.id })
   })
 
   it('saves and restores the projected state through the pump (a restart replays only what is newer)', async () => {

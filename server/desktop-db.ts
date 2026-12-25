@@ -1065,6 +1065,16 @@ function applyDesktopMigrations(db: DbInstance): void {
     () => { db.exec(CLOUD_ASIDE_SCHEMA) },
     // 58: what this computer has already told the phones of the person, and what waits to be told (server/modules/cloud-profiles/runtime/notice-ledger.ts).
     () => { db.exec(NOTICES_SCHEMA) },
+    // 59: a turn of a mission is stored as the pieces it is made of, each one when it is closed
+    // (server/modules/missions/runtime/turn-transcript.ts). `transcript_seq`: the last event of the session whose turns
+    // were stored the way of before, one message each. Nothing moves it: a replay of the journal adds no pieces to
+    // them. Column-guarded.
+    () => {
+      const columns = (db.prepare('PRAGMA table_info(agent_session_cursors)').all() as { name: string }[]).map(column => column.name)
+      if (columns.includes('transcript_seq')) return
+      db.exec('ALTER TABLE agent_session_cursors ADD COLUMN transcript_seq INTEGER NOT NULL DEFAULT 0')
+      db.exec('UPDATE agent_session_cursors SET transcript_seq = last_seq')
+    },
   ]
 
   // Migration 43 rebuilds `projects`: with foreign keys on, its DROP would cascade-delete the

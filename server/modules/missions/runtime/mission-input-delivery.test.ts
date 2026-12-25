@@ -46,7 +46,7 @@ import { getAgentInput } from './agent-input-store'
 import { BUILD_INSTRUCTIONS as FLOW_SYSTEM_PROMPT } from '../../harness/domain/instructions'
 import { FLOW_SESSION_BOUNDARY, type IntentTurn } from './flow-turn-context'
 import { MissionCoreSessions } from './mission-core-sessions'
-import { backgroundTurnOf } from './mission-live'
+import { liveTurnOf } from './mission-live'
 import { STUCK_AFTER_MS } from './mission-supervisor'
 import { setAgentChatManager } from './agent-chat-registry'
 
@@ -158,7 +158,7 @@ class FakeCoreHost implements SessionHostClient {
     const journal = this.journals.get(sessionId) ?? []
     this.journals.set(sessionId, journal)
     for (const body of bodies) {
-      const envelope = { sessionId, seq: journal.length + 1, event: { ...body, at: '2026-12-12T11:51:27.000Z' } as SessionEvent }
+      const envelope = { sessionId, seq: journal.length + 1, event: { ...body, at: new Date().toISOString() } as SessionEvent }
       journal.push(envelope)
       for (const listener of this.events) listener(envelope)
     }
@@ -258,7 +258,7 @@ describe('mission input delivery', () => {
     await firstTurn(conversation.id)
     // 11:51:27 the CLI starts its own turn from a task notification; a background sub-agent keeps running.
     host.agentTurn(conversation.id)
-    await waitFor(() => backgroundTurnOf(conversation.id) !== null)
+    await waitFor(() => liveTurnOf(conversation.id, 'background') !== null)
     host.deferUpdates = true
     // 11:52:59 the person writes. It is queued behind the agent's turn: never a parallel Desktop turn.
     await manager.sendMessage(conversation.id, 'me recibes?', { queueId: 'q-hello' })
@@ -298,7 +298,7 @@ describe('mission input delivery', () => {
     const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
     await firstTurn(conversation.id)
     host.agentTurn(conversation.id)
-    await waitFor(() => backgroundTurnOf(conversation.id) !== null)
+    await waitFor(() => liveTurnOf(conversation.id, 'background') !== null)
     await manager.sendMessage(conversation.id, 'Hola?', { queueId: 'q-steer', deliveryMode: 'steer', byOrder: 'pc' })
     await waitFor(() => sends('steer').length === 1)
     expect(sends('steer')[0]!.params).toMatchObject({ sessionId: conversation.id, input: { text: expect.stringContaining('Hola?') } })
@@ -319,7 +319,7 @@ describe('mission input delivery', () => {
     const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
     await firstTurn(conversation.id)
     host.agentTurn(conversation.id)
-    await waitFor(() => backgroundTurnOf(conversation.id) !== null)
+    await waitFor(() => liveTurnOf(conversation.id, 'background') !== null)
     await manager.sendMessage(conversation.id, 'Hola?', { queueId: 'q-late', deliveryMode: 'steer' })
     await waitFor(() => sends('steer').length === 1)
     const inputId = (sends('steer')[0]!.params.input as { inputId: string }).inputId
@@ -337,7 +337,7 @@ describe('mission input delivery', () => {
     const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
     await firstTurn(conversation.id)
     host.agentTurn(conversation.id)
-    await waitFor(() => backgroundTurnOf(conversation.id) !== null)
+    await waitFor(() => liveTurnOf(conversation.id, 'background') !== null)
     await manager.sendMessage(conversation.id, 'later', { queueId: 'q-later' })
     expect(manager.abort(conversation.id)).toBe(true)
     await waitFor(() => host.requests.some((request) => request.method === 'session.interrupt'))
@@ -348,7 +348,7 @@ describe('mission input delivery', () => {
     const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
     await firstTurn(conversation.id)
     host.agentTurn(conversation.id)
-    await waitFor(() => backgroundTurnOf(conversation.id) !== null)
+    await waitFor(() => liveTurnOf(conversation.id, 'background') !== null)
     await manager.sendMessage(conversation.id, 'later', { queueId: 'q-later', byOrder: 'pc' })
     expect(manager.pendingMessages(conversation.id)).toEqual([expect.objectContaining({ queueId: 'q-later' })])
     expect(manager.abort(conversation.id, { keepQueue: true })).toBe(true)
@@ -360,7 +360,7 @@ describe('mission input delivery', () => {
     const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
     await firstTurn(conversation.id)
     host.agentTurn(conversation.id)
-    await waitFor(() => backgroundTurnOf(conversation.id) !== null)
+    await waitFor(() => liveTurnOf(conversation.id, 'background') !== null)
     await manager.sendMessage(conversation.id, 'Option B', { queueId: 'q-b1' })
     expect(manager.recentDuplicate(conversation.id, 'Option B', { queueId: 'q-b2' })).toBe('q-b1')
     await manager.sendMessage(conversation.id, 'Option B', { queueId: 'q-b2' })

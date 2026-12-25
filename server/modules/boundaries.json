@@ -370,7 +370,9 @@
       ],
       "domain/host-state.ts": [],
       "domain/projection.ts": [
-        "./protocol"
+        "./protocol",
+        "./turn-pieces",
+        "./turn-work"
       ],
       "domain/protocol.ts": [],
       "domain/renewal-policy.ts": [
@@ -379,7 +381,13 @@
       "domain/subagent-policy.ts": [
         "./protocol"
       ],
+      "domain/turn-pieces.ts": [
+        "./turn-work"
+      ],
       "domain/turn-telemetry.ts": [],
+      "domain/turn-work.ts": [
+        "diff"
+      ],
       "index.ts": [
         "./application/session-event-pump",
         "./domain/availability",
@@ -389,7 +397,9 @@
         "./domain/protocol",
         "./domain/renewal-policy",
         "./domain/subagent-policy",
+        "./domain/turn-pieces",
         "./domain/turn-telemetry",
+        "./domain/turn-work",
         "./ports"
       ],
       "ports.ts": [
@@ -1932,14 +1942,15 @@
         "./mission-plan",
         "./mission-plan-nudge",
         "./mission-plan-reminder",
+        "./mission-session-projector",
         "./mission-session-summary",
         "./mission-supervisor",
-        "./mission-tool-detail",
         "./mission-tool-policy",
         "./mission-usage-push",
         "./person-messages",
+        "./process-turn",
         "./session-renewal",
-        "./turn-text",
+        "./turn-transcript",
         "child_process",
         "crypto",
         "node:fs/promises",
@@ -2081,7 +2092,9 @@
         "../../code/runtime/code-explorer-router",
         "node:path"
       ],
-      "runtime/mission-live.ts": [],
+      "runtime/mission-live.ts": [
+        "../../agent-sessions"
+      ],
       "runtime/mission-network-wait.ts": [
         "../../../db",
         "../../../desktop-db",
@@ -2104,7 +2117,6 @@
         "./mission-plan-model"
       ],
       "runtime/mission-session-projector.ts": [
-        "../../../attachment-manager",
         "../../../db",
         "../../../desktop-db",
         "../../../providers/types",
@@ -2120,7 +2132,7 @@
         "./mission-live",
         "./mission-plan",
         "./mission-plan-model",
-        "./turn-text"
+        "./turn-transcript"
       ],
       "runtime/mission-session-summary.ts": [
         "../../../db",
@@ -2178,6 +2190,13 @@
       "runtime/person-messages.ts": [
         "../../../db"
       ],
+      "runtime/process-turn.ts": [
+        "../../../providers/types",
+        "../../agent-sessions",
+        "../../agents/runtime/agent-store",
+        "./mission-live",
+        "./turn-transcript"
+      ],
       "runtime/session-renewal.ts": [
         "../../../db",
         "../../../shared/session-renewal-settings",
@@ -2187,7 +2206,16 @@
         "./mission-plan",
         "./mission-session-summary"
       ],
-      "runtime/turn-text.ts": []
+      "runtime/turn-transcript.ts": [
+        "../../../attachment-manager",
+        "../../../db",
+        "../../agent-sessions",
+        "../../agents/runtime/agent-store",
+        "./agent-session-store",
+        "./mission-live",
+        "./mission-tool-detail",
+        "crypto"
+      ]
     }
   },
   "onboarding": {

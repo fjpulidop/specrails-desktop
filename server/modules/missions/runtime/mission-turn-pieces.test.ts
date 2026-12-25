@@ -1,0 +1,358 @@
+// What a turn leaves in its mission, from Core's journal to the messages and the windows: through the real mission
+// manager, its Core sessions and the app's database. Only Core's own process is simulated.
+import { EventEmitter } from 'events'
+import { Readable } from 'stream'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('child_process', () => ({ spawn: vi.fn(), execSync: vi.fn(), execFileSync: vi.fn(), execFile: vi.fn() }))
+vi.mock('tree-kill', () => ({ default: vi.fn() }))
+vi.mock('./agent-cwd-manager', () => ({ ensureAgentCwd: () => '/tmp/agent-cwd-test', ensureAgentConversationCwd: (id: string) => `/tmp/agent-cwd-test/conversations/${id}` }))
+vi.mock('../../../agent-mcp-config', () => ({ prepareAgentMcp: vi.fn(() => ({ extraArgs: [], env: {} })), prepareAgentMcpSpec: vi.fn(() => []), removeAgentCapabilityFile: vi.fn() }))
+vi.mock('../../../attachment-manager', () => ({ attachmentManager: { getClaudeArgsAgent: vi.fn(async () => ({ textBlocks: [], imagePaths: [] })), deleteAllAgent: vi.fn(async () => {}), importAgentGeneratedImage: vi.fn((_id: string, path: string) => ({ id: `att:${path}` })) }, USER_ATTACHMENT_SYSTEM_NOTE: '' }))
+
+import { spawn as mockSpawn } from 'child_process'
+import type { DbInstance } from '../../../db'
+import { initDesktopDb } from '../../../desktop-db'
+import { _resetAgentCapabilitiesForTest, revokeAgentCapability } from '../../../mcp/agent-capability'
+import '../../../providers'
+import { getAdapter } from '../../../providers/registry'
+import { SessionRequestError, type InitializeResult, type SessionEvent, type SessionEventEnvelope, type SessionHostClient } from '../../agent-sessions'
+import { SessionHostRegistry } from '../../agent-sessions/runtime/session-host-registry'
+import { createAgentConversation, listAgentMessages } from '../../agents/runtime/agent-store'
+import { AgentChatManager } from './agent-chat-manager'
+import { getSessionCursor } from './agent-session-store'
+import { MissionCoreSessions } from './mission-core-sessions'
+
+const usage = { inputTokens: 100, outputTokens: 10, cacheReadTokens: null, cacheWriteTokens: null, totalTokens: null, costUsd: 0.02, costEstimated: false, model: 'haiku' }
+const nothing = { inputTokens: null, outputTokens: null, cacheReadTokens: null, cacheWriteTokens: null, totalTokens: null, costUsd: null, costEstimated: false, model: null }
+type Body = SessionEvent extends infer Event ? Event extends SessionEvent ? Omit<Event, 'at'> : never : never
+
+/** Core, with a provider that says and does only what each test tells it. */
+class FakeCore implements SessionHostClient {
+  initialize = {
+    protocolVersion: 1, scope: 'global', runtime: {}, capabilities: { sessions: 1 },
+    drivers: [{ id: 'claude', displayName: 'Claude Code', capabilities: { resident: true, nativeInputQueue: true, subagents: 'supported', autonomousContinuation: true, steer: true, toolFiltering: true } }],
+  } as unknown as InitializeResult
+  requests: Array<{ method: string; params: Record<string, unknown> }> = []
+  /** What the provider does with an input, after its turn has begun. */
+  script: (turnId: string, inputId: string) => Body[] = () => []
+  /** Whether a stop ends the turn. */
+  stops = true
+  open: { sessionId: string; turnId: string } | null = null
+  private events = new Set<(envelope: SessionEventEnvelope) => void>()
+
+  constructor(readonly journals = new Map<string, SessionEventEnvelope[]>()) {}
+
+  async request<T>(method: string, params: Record<string, unknown> = {}): Promise<T> {
+    this.requests.push({ method, params })
+    const sessionId = String((params.resume as { sessionId?: string } | undefined)?.sessionId ?? params.sessionId ?? '')
+    const journal = this.journals.get(sessionId)
+    if (method === 'session.open') {
+      if (params.resume && !journal) throw new SessionRequestError('Unknown session', { code: 'session_not_found', retryable: false })
+      if (!params.resume) this.journals.set(sessionId, [])
+      return { sessionId, snapshot: { lastSeq: this.journals.get(sessionId)!.length } } as T
+    }
+    if (method === 'session.events' || method === 'session.snapshot') {
+      if (!journal) throw new SessionRequestError('Unknown session', { code: 'session_not_found', retryable: false })
+      return (method === 'session.events' ? { events: journal.filter(({ seq }) => seq > Number(params.afterSeq)), hasMore: false } : { lastSeq: journal.length, status: 'open', phase: 'idle', openTurn: null, inputs: {} }) as T
+    }
+    if (method === 'session.interrupt' && this.open && this.stops) {
+      const { turnId } = this.open
+      this.open = null
+      setImmediate(() => this.emit(sessionId, [{ type: 'turn.completed', turnId, status: 'stopped', text: '', usage }, { type: 'session.phase', phase: 'idle' }]))
+    }
+    if (method === 'session.send') {
+      const { inputId, text, delivery } = params.input as { inputId: string; text: string; delivery: 'queue' | 'steer' }
+      this.emit(sessionId, [{ type: 'input.accepted', inputId, delivery, text }])
+      if (delivery === 'queue') {
+        const turnId = `t${1 + journal!.filter(({ event }) => event.type === 'turn.started').length}`
+        this.open = { sessionId, turnId }
+        setImmediate(() => this.emit(sessionId, [{ type: 'input.state', inputId, state: 'started' }, { type: 'session.phase', phase: 'turn' }, { type: 'turn.started', turnId, origin: 'user', inputIds: [inputId] }, ...this.script(turnId, inputId)]))
+      }
+      return { inputId, state: 'accepted' } as T
+    }
+    return {} as T
+  }
+  emit(sessionId: string, bodies: Body[]): void {
+    const journal = this.journals.get(sessionId)!
+    for (const body of bodies) {
+      const envelope = { sessionId, seq: journal.length + 1, event: { ...body, at: new Date().toISOString() } as SessionEvent }
+      journal.push(envelope)
+      for (const listener of this.events) listener(envelope)
+    }
+  }
+  onEvent(listener: (envelope: SessionEventEnvelope) => void) { this.events.add(listener); return () => { this.events.delete(listener) } }
+  onLagged() { return () => {} }
+  onClose() { return () => {} }
+  async close() {}
+}
+
+async function waitFor(condition: () => boolean): Promise<void> {
+  const start = Date.now()
+  while (!condition()) { if (Date.now() - start > 3000) throw new Error('waitFor timed out'); await new Promise((resolve) => setTimeout(resolve, 5)) }
+}
+
+const says = (turnId: string, delta: string): Body => ({ type: 'turn.output', turnId, channel: 'text', delta })
+const reads = (turnId: string, toolUseId: string, file: string): Body[] => [
+  { type: 'turn.tool', turnId, toolUseId, name: 'Read', phase: 'started', input: { file_path: file } },
+  { type: 'turn.tool', turnId, toolUseId, name: 'Read', phase: 'completed', output: 'ok' },
+]
+const ends = (turnId: string, text = '', status: 'completed' | 'failed' = 'completed', extra: Record<string, unknown> = {}): Body[] => [{ type: 'turn.completed', turnId, status, text, usage, ...extra }, { type: 'session.phase', phase: 'idle' }]
+
+describe('the messages of a turn', () => {
+  let db: DbInstance, core: FakeCore, manager: AgentChatManager, told: Array<Record<string, unknown>>, mission: string
+
+  const start = (): void => {
+    manager = new AgentChatManager((message) => told.push(message as unknown as Record<string, unknown>), db, 4200, null)
+    const registry = new SessionHostRegistry({ launcher: { launch: async () => core }, clock: { now: () => Date.now(), after: (ms, callback) => { const timer = setTimeout(callback, ms); return { cancel: () => clearTimeout(timer) } } } })
+    manager.setCoreSessions(new MissionCoreSessions({
+      db, registry, port: 4200, broadcast: (message) => told.push(message), adapterFor: getAdapter, availability: async () => ({ enabled: true, flag: 'auto', reason: 'test' }),
+      projectKey: () => null, revokeCapability: revokeAgentCapability, subagentPolicy: () => 'enabled',
+    }))
+  }
+  const rows = () => listAgentMessages(db, mission).map(({ role, content }) => {
+    const card = role === 'system' ? JSON.parse(content) as Record<string, any> : null
+    return card ? [card.kind, card.kind === 'turn-work' ? card.did.map((did: { do: string; n: number }) => `${did.do} ${did.n}`).join(', ') : `${card.status} ${card.code}`] : [role, content]
+  })
+  const heard = (type: string) => told.filter((message) => message.type === type)
+  const spent = () => db.prepare('SELECT id, status, tokens_in FROM agent_invocations WHERE conversation_id = ? ORDER BY rowid').all(mission) as Array<{ id: string; status: string; tokens_in: number }>
+  const ask = async (text: string, script: FakeCore['script']): Promise<void> => { core.script = script; await manager.sendMessage(mission, text); await waitFor(() => !manager.isBusy(mission)) }
+
+  beforeEach(() => {
+    _resetAgentCapabilitiesForTest()
+    vi.stubEnv('SPECRAILS_MISSION_SUPERVISOR_MS', '0')
+    vi.spyOn(console, 'log').mockImplementation(() => {}); vi.spyOn(console, 'warn').mockImplementation(() => {})
+    // The title is written by a child of its own: it ends at once.
+    vi.mocked(mockSpawn).mockImplementation((() => {
+      const child = Object.assign(new EventEmitter(), { stdout: new Readable({ read() {} }), stderr: new Readable({ read() {} }), pid: 1, kill: vi.fn() })
+      setImmediate(() => { child.stdout.push(null); child.stderr.push(null); child.emit('close', 0) })
+      return child
+    }) as never)
+    db = initDesktopDb(':memory:'); core = new FakeCore(); told = []
+    mission = createAgentConversation(db, { title: 'Bookings', provider: 'claude', model: 'haiku' }).id
+    start()
+  })
+  afterEach(async () => { await manager.shutdown(); db.close(); vi.unstubAllEnvs(); vi.restoreAllMocks() })
+
+  it('are each thing the agent said, with the work it did between them, told as they happen and before the end of the turn', async () => {
+    await ask('Check the rules', (turn) => [
+      says(turn, 'I start with '), says(turn, 'the notes.'), ...reads(turn, 'a', 'notes.md'), ...reads(turn, 'b', 'prices.md'),
+      says(turn, 'The notes give the hours.'), ...ends(turn, 'I start with the notes.The notes give the hours.'),
+    ])
+    expect(rows()).toEqual([['user', 'Check the rules'], ['assistant', 'I start with the notes.'], ['turn-work', 'read 2'], ['assistant', 'The notes give the hours.']])
+    const [, first, work, last] = listAgentMessages(db, mission)
+    expect(heard('agent_stream').map(({ messageId, offset, delta, origin }) => [messageId, offset, delta, origin])).toEqual([
+      [first!.id, 0, 'I start with ', 'user'], [first!.id, 13, 'the notes.', 'user'], [last!.id, 0, 'The notes give the hours.', 'user'],
+    ])
+    expect(heard('agent_tool').map(({ workId, do: kind, tool, input }) => [workId, kind, tool, input])).toEqual([[work!.id, 'read', 'Read', '{"file_path":"notes.md"}'], [work!.id, 'read', 'Read', '{"file_path":"prices.md"}']])
+    expect(heard('agent_tool_result').at(-1)).toMatchObject({ workId: work!.id, output: 'ok', work: { calls: 2, running: 0, endedAt: null } })
+    expect(heard('agent_message').map(({ message }) => (message as { id: string }).id)).toEqual([first!.id, work!.id, last!.id])
+    expect(heard('agent_done')).toEqual([expect.objectContaining({ messageId: last!.id, fullText: 'I start with the notes.\n\nThe notes give the hours.', coreTurnId: 't1' })])
+    const order = told.map(({ type }) => type)
+    expect(order.lastIndexOf('agent_message')).toBeLessThan(order.indexOf('agent_done'))
+    expect(spent()).toHaveLength(1)
+  })
+
+  it('of a message sent in the middle: what the agent was saying is not cut, and what it says once it has read it is another thing', async () => {
+    core.script = (turn) => [says(turn, 'I will use ')]
+    const turn = manager.sendMessage(mission, 'Pick a colour')
+    await waitFor(() => heard('agent_stream').length === 1)
+    await manager.sendMessage(mission, 'Not red', { deliveryMode: 'steer', queueId: 'q-2' })
+    await waitFor(() => heard('agent_steered').length === 1)
+    const steer = (core.requests.filter(({ method }) => method === 'session.send').at(-1)!.params.input as { inputId: string }).inputId
+    core.emit(mission, [says('t1', 'a warm one.'), { type: 'input.state', inputId: steer, state: 'started', turnId: 't1' }, says('t1', 'Blue, then.'), ...ends('t1', 'Blue, then.')])
+    await turn
+    await waitFor(() => !manager.isBusy(mission))
+    expect(rows()).toEqual([['user', 'Pick a colour'], ['assistant', 'I will use a warm one.'], ['user', 'Not red'], ['assistant', 'Blue, then.']])
+    expect(heard('agent_steered')[0]).not.toHaveProperty('assistantSegment')
+    expect(heard('agent_done')[0]).toMatchObject({ fullText: 'I will use a warm one.\n\nBlue, then.' })
+  })
+
+  it('go on being told to whoever opens the mission in the middle: what is open, and no more', async () => {
+    core.script = (turn) => [says(turn, 'I look at the hours.'), { type: 'turn.tool', turnId: turn, toolUseId: 'a', name: 'Bash', phase: 'started', input: { command: 'npm test' } }]
+    const turn = manager.sendMessage(mission, 'Check the hours')
+    await waitFor(() => heard('agent_tool').length === 1)
+    const work = heard('agent_tool')[0]!.workId
+    expect(rows()).toEqual([['user', 'Check the hours'], ['assistant', 'I look at the hours.']])
+    const live = { turn: { id: 't1', origin: 'user', piece: { kind: 'work', id: work, work: { calls: 1, running: 1 }, now: { toolId: 'a', tool: 'Bash', do: 'run', input: '{"command":"npm test"}' } } } }
+    expect(manager.conversationLive(mission)).toMatchObject({ isStreaming: true, streamingText: '', tool: 'Bash', background: null, ...live })
+    expect(manager.activeTurns().turns).toEqual([expect.objectContaining({ conversationId: mission, streamingText: '', turn: expect.objectContaining({ id: 't1' }) })])
+    core.emit(mission, [{ type: 'turn.tool', turnId: 't1', toolUseId: 'a', name: 'Bash', phase: 'completed', output: 'ok' }, says('t1', 'They are ')])
+    await waitFor(() => heard('agent_stream').length === 2)
+    expect(manager.conversationLive(mission)).toMatchObject({ streamingText: 'They are ', turn: { piece: { kind: 'said', id: heard('agent_stream')[1]!.messageId } } })
+    core.emit(mission, [says('t1', 'right.'), ...ends('t1')])
+    await turn
+    await waitFor(() => !manager.isBusy(mission))
+    expect(manager.conversationLive(mission)).toMatchObject({ isStreaming: false, streamingText: '', turn: null })
+    expect(manager.activeTurns().turns).toEqual([])
+    expect(listAgentMessages(db, mission).map(({ id }) => id)).toEqual(expect.arrayContaining([work, heard('agent_stream')[1]!.messageId]))
+  })
+
+  it('with a generated image: it is a thing said of its own, in its place', async () => {
+    await ask('Draw the shop', (turn) => [says(turn, 'Here it is.'), { type: 'turn.image', turnId: turn, imageId: 'i1', path: '/g/shop.png', mimeType: 'image/png' }, says(turn, 'Shall I change it?'), ...ends(turn)])
+    expect(listAgentMessages(db, mission).slice(1).map(({ content, attachment_ids }) => [content, attachment_ids])).toEqual([['Here it is.', []], ['', ['att:/g/shop.png']], ['Shall I change it?', []]])
+  })
+
+  describe('that does not end by itself', () => {
+    it('stopped by the person: what it had said stays, and that it was stopped', async () => {
+      core.script = (turn) => [says(turn, 'I begin with the ')]
+      const turn = manager.sendMessage(mission, 'Write the guide')
+      await waitFor(() => heard('agent_stream').length === 1)
+      expect(manager.abort(mission)).toBe(true)
+      await turn
+      await waitFor(() => !manager.isBusy(mission))
+      expect(rows()).toEqual([['user', 'Write the guide'], ['assistant', 'I begin with the'], ['turn-end', 'stopped stopped']])
+      expect(heard('agent_error')).toEqual([])
+      expect(spent()).toEqual([expect.objectContaining({ status: 'aborted', tokens_in: 100 })])
+    })
+
+    it('stopped, and Core does not confirm it: the same, and what Core says of it later changes the row and adds none', async () => {
+      core.stops = false
+      core.script = (turn) => [says(turn, 'I begin with the ')]
+      const turn = manager.sendMessage(mission, 'Write the guide')
+      await waitFor(() => heard('agent_stream').length === 1)
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      try { manager.abort(mission); await vi.advanceTimersByTimeAsync(60_000) } finally { vi.useRealTimers() }
+      await turn
+      await waitFor(() => !manager.isBusy(mission))
+      const stopped = [['user', 'Write the guide'], ['assistant', 'I begin with the'], ['turn-end', 'stopped stopped']]
+      expect([rows(), spent()]).toEqual([stopped, []])
+      core.emit(mission, [says('t1', 'opening hours'), ...ends('t1', '', 'completed')])
+      await waitFor(() => spent().length === 1)
+      expect(rows()).toEqual([stopped[0], ['assistant', 'I begin with the opening hours'], stopped[2]])
+      expect(spent()).toEqual([expect.objectContaining({ id: `core-turn:${mission}:t1`, tokens_in: 100 })])
+    })
+
+    it.each([
+      ['The model is overloaded', 'other', 'The model is overloaded'],
+      ['No provider activity before the inactivity limit (600 s)', 'provider_inactivity', undefined],
+      ['A tool call produced no provider activity before the tool inactivity limit (1800 s)', 'tool_inactivity', undefined],
+    ])('failed (%s): it says so in the conversation, and the window adds nothing of its own', async (error, code, detail) => {
+      await ask('Write the guide', (turn) => [says(turn, 'I begin'), ...ends(turn, '', 'failed', { error })])
+      expect(rows()).toEqual([['user', 'Write the guide'], ['assistant', 'I begin'], ['turn-end', `failed ${code}`]])
+      expect(JSON.parse(listAgentMessages(db, mission).at(-1)!.content).detail).toBe(detail)
+      expect(heard('agent_error')).toEqual([expect.objectContaining({ error, stored: true })])
+      expect(heard('agent_system_row').map(({ kind }) => kind)).toEqual(['turn-end'])
+    })
+
+    it('failed for the network: its own card says it, and there is no other row', async () => {
+      manager.setNetworkProbe(async () => 'down')
+      await ask('Write the guide', (turn) => ends(turn, 'Connection error.', 'failed', { error: 'Connection error.', failure: { kind: 'provider_unavailable', network: true } }))
+      expect(rows().map(([kind]) => kind)).not.toContain('turn-end')
+      expect(heard('agent_error')).toEqual([expect.not.objectContaining({ stored: true })])
+    })
+
+    it('without a word: that there was no answer', async () => {
+      await ask('Write the guide', (turn) => ends(turn))
+      expect(rows()).toEqual([['user', 'Write the guide'], ['turn-end', 'failed no_answer']])
+    })
+
+    it('one that the agent ran on its own: only when it failed or was stopped', async () => {
+      await ask('Go', (turn) => [says(turn, 'Done.'), ...ends(turn)])
+      core.emit(mission, [{ type: 'turn.started', turnId: 'own-1', origin: 'subagent', inputIds: [] }, says('own-1', 'The tests '), ...ends('own-1', '', 'failed', { error: 'The model is overloaded' })])
+      await waitFor(() => rows().at(-1)![0] === 'turn-end')
+      expect(rows().slice(2)).toEqual([['assistant', 'The tests'], ['turn-end', 'failed other']])
+      core.emit(mission, [{ type: 'turn.started', turnId: 'own-2', origin: 'subagent', inputIds: [] }, says('own-2', 'They pass.'), ...ends('own-2')])
+      await waitFor(() => heard('agent_turn_done').length === 2)
+      expect(rows().slice(4)).toEqual([['assistant', 'They pass.']])
+      expect(spent()).toHaveLength(3)
+    })
+  })
+
+  describe('after a restart', () => {
+    /** The app falls: Core ends with it and, when it starts again, closes by itself what was running. */
+    const falls = async (closing: (turnId: string) => Body[]): Promise<void> => {
+      const { open, journals } = core
+      core.onEvent = () => () => {}
+      await manager.shutdown()
+      core = new FakeCore(journals)
+      if (open) core.emit(open.sessionId, closing(open.turnId))
+      told.length = 0
+    }
+    const interrupted = (turnId: string): Body[] => [{ type: 'turn.completed', turnId, status: 'interrupted', text: '', usage: nothing }, { type: 'session.phase', phase: 'idle' }]
+
+    it('what the agent was saying is there, at its time, and that Specrails was closed on it: once, and nothing is counted that Core did not measure', async () => {
+      core.script = (turn) => [says(turn, 'I look at it.'), ...reads(turn, 'a', 'a.ts'), says(turn, 'The rule is ')]
+      void manager.sendMessage(mission, 'Why does it fail?')
+      await waitFor(() => heard('agent_stream').length === 2)
+      const open = heard('agent_stream')[1]!
+      await falls(interrupted)
+      expect(rows()).toEqual([['user', 'Why does it fail?'], ['assistant', 'I look at it.'], ['turn-work', 'read 1']])
+      start()
+      await waitFor(() => rows().some(([kind]) => kind === 'turn-end'))
+      const whole = [['user', 'Why does it fail?'], ['assistant', 'I look at it.'], ['turn-work', 'read 1'], ['assistant', 'The rule is'], ['turn-end', 'interrupted closed']]
+      expect(rows()).toEqual(whole)
+      const row = listAgentMessages(db, mission)[3]!
+      expect(row.id).toBe(open.messageId)
+      expect(Date.parse(`${row.created_at.replace(' ', 'T')}Z`)).toBe(Date.parse(String(open.startedAt)))
+      expect([spent(), heard('agent_turn_done'), manager.conversationLive(mission)]).toEqual([[], [], expect.objectContaining({ isStreaming: false, turn: null, background: null })])
+      // Another restart finds nothing left to say.
+      await falls(() => [])
+      start()
+      await new Promise((resolve) => setTimeout(resolve, 60))
+      expect(rows()).toEqual(whole)
+    })
+
+    it('a turn that ended while nobody was looking is there whole, with what it cost', async () => {
+      core.script = (turn) => [says(turn, 'I look at it.')]
+      void manager.sendMessage(mission, 'Why does it fail?')
+      await waitFor(() => heard('agent_stream').length === 1)
+      await falls((turnId) => [...reads(turnId, 'a', 'a.ts'), says(turnId, 'It is the rule.'), ...ends(turnId)])
+      start()
+      await waitFor(() => rows().length === 4)
+      expect(rows()).toEqual([['user', 'Why does it fail?'], ['assistant', 'I look at it.'], ['turn-work', 'read 1'], ['assistant', 'It is the rule.']])
+      await waitFor(() => spent().length === 1)
+      expect(spent()).toEqual([expect.objectContaining({ id: `core-turn:${mission}:t1`, status: 'success', tokens_in: 100 })])
+    })
+
+    it('one in use on another computer, or in the trash, is left alone', async () => {
+      core.script = (turn) => [says(turn, 'I look at it.')]
+      void manager.sendMessage(mission, 'Why does it fail?')
+      await waitFor(() => heard('agent_stream').length === 1)
+      await falls(interrupted)
+      db.prepare("UPDATE agent_conversations SET deleted_at = datetime('now') WHERE id = ?").run(mission)
+      start()
+      await new Promise((resolve) => setTimeout(resolve, 60))
+      expect([rows(), core.requests]).toEqual([[['user', 'Why does it fail?']], []])
+    })
+  })
+
+  describe('read again from the journal', () => {
+    it('are the same ones, with the same ids, and nothing is counted twice', async () => {
+      await ask('Check it', (turn) => [says(turn, 'I look.'), ...reads(turn, 'a', 'a.ts'), { type: 'turn.image', turnId: turn, imageId: 'i1', path: '/g/a.png', mimeType: 'image/png' }, says(turn, 'Fine.'), ...ends(turn)])
+      core.emit(mission, [{ type: 'turn.started', turnId: 'own-1', origin: 'subagent', inputIds: [] }, says('own-1', 'All good.'), ...ends('own-1')])
+      await waitFor(() => heard('agent_turn_done').length === 1)
+      const before = [listAgentMessages(db, mission), spent()]
+      expect(spent()).toHaveLength(2)
+      await manager.rebuildSessionProjection(mission)
+      expect([listAgentMessages(db, mission), spent()]).toEqual(before)
+    })
+
+    it('those of before, one for each whole turn, are left as they are', async () => {
+      await ask('Check it', (turn) => [says(turn, 'I look.'), ...reads(turn, 'a', 'a.ts'), says(turn, 'Fine.'), ...ends(turn)])
+      // As an older version wrote it: one row, in whole seconds.
+      db.prepare("DELETE FROM agent_messages WHERE conversation_id = ? AND role <> 'user'").run(mission)
+      db.prepare("UPDATE agent_messages SET created_at = datetime('now')").run()
+      db.prepare("INSERT INTO agent_messages (id, conversation_id, role, content, core_turn_id) VALUES ('old', ?, 'assistant', 'I look.\n\nFine.', 't1')").run(mission)
+      db.prepare('UPDATE agent_session_cursors SET transcript_seq = last_seq').run()
+      await manager.rebuildSessionProjection(mission)
+      const old = [['user', 'Check it'], ['assistant', 'I look.\n\nFine.']]
+      expect([rows(), spent()]).toEqual([old, [expect.anything()]])
+      await ask('And now?', (turn) => [says(turn, 'Still fine.'), ...ends(turn)])
+      expect(rows()).toEqual([...old, ['user', 'And now?'], ['assistant', 'Still fine.']])
+    })
+
+    it('a mission that comes back to this computer does not get beside its messages what its session had said', async () => {
+      await ask('Check it', (turn) => [says(turn, 'I look.'), ...ends(turn)])
+      // Deleted here and brought back: its rows came with it, its cursor did not.
+      db.prepare('DELETE FROM agent_session_cursors').run()
+      db.prepare("UPDATE agent_messages SET id = 'came-' || rowid WHERE conversation_id = ? AND role = 'assistant'").run(mission)
+      await manager.shutdown()
+      core = new FakeCore(core.journals)
+      start()
+      await ask('And now?', (turn) => [says(turn, 'Still fine.'), ...ends(turn)])
+      expect(rows()).toEqual([['user', 'Check it'], ['assistant', 'I look.'], ['user', 'And now?'], ['assistant', 'Still fine.']])
+      expect(getSessionCursor(db, mission)!.transcriptSeq).toBeGreaterThan(0)
+    })
+  })
+})

@@ -1,64 +1,99 @@
 /**
- * Turns a mission's session started on its own (after sub-agents finished, by
- * policy, or the provider CLI's own continuation), while they run. A user
- * turn's live state is the mission manager's; these only existed as
- * broadcasts, so a client that opened the mission in the middle of one (the
- * phone, above all) saw an idle mission. The mission manager also reads them
- * to route input: a message sent while one runs is queued or steered into it,
- * never started as a parallel turn.
- * In memory: a turn does not outlive the server that runs it.
+ * What the agent of each mission is doing now, for whoever opens it in the middle of a turn: the turn the person asked
+ * for and, beside it, one its session started on its own (after sub-agents finished, by policy, or the provider CLI's
+ * own continuation), each with the piece that is open. What is closed is in the conversation. Whoever writes the rows
+ * of a turn keeps it here too (`turn-transcript.ts`). The mission manager also reads the second one to route input: a
+ * message sent while it runs is queued or steered into it, never started as a parallel turn.
+ * In memory: a turn does not outlive the server that runs it, and an open piece can be read again from Core's journal.
  */
-interface BackgroundTurnLive {
-  turnId: string
+import type { PieceChange, TurnOrigin, TurnWork, WorkKind } from '../../agent-sessions'
+
+interface LiveCall {
+  toolId: string
+  tool: string
+  do: WorkKind
+  /** A preview of its input. It never leaves this computer. */
+  input?: string
   startedAt: string
-  /** What the agent has said so far (its last {@link MAX_TEXT} characters). */
-  text: string
+}
+type LivePiece =
+  | { kind: 'said'; id: string; startedAt: string; text: string }
+  /** `now`: the newest of the calls that run. */
+  | { kind: 'work'; id: string; startedAt: string; work: TurnWork; now: LiveCall | null }
+export interface LiveTurn {
+  turnId: string
+  origin: TurnOrigin
+  startedAt: string
+  piece: LivePiece | null
   /** The tool it called last, by the provider's own name; null before the first. */
   tool: string | null
 }
+/** `background`: the agent runs it on its own, with nobody of Desktop following it. */
+type Lane = 'person' | 'background'
 
-const MAX_TEXT = 40_000
-const turns = new Map<string, BackgroundTurnLive>()
-const endListeners = new Set<(conversationId: string, outcome?: BackgroundTurnOutcome) => void>()
+const lanes: Record<Lane, Map<string, LiveTurn>> = { person: new Map(), background: new Map() }
+/** The previews of the calls that run, by turn and call. */
+const inputs = new Map<string, Map<string, string>>()
+const endListeners = new Set<(conversationId: string) => void>()
 
-export function backgroundTurnStarted(conversationId: string, turnId: string, startedAt: string): void {
-  turns.set(conversationId, { turnId, startedAt, text: '', tool: null })
+const find = (conversationId: string, turnId: string): LiveTurn | undefined =>
+  (Object.keys(lanes) as Lane[]).map((lane) => lanes[lane].get(conversationId)).find((turn) => turn?.turnId === turnId)
+
+export function liveTurnStarted(conversationId: string, lane: Lane, turn: Pick<LiveTurn, 'turnId' | 'origin' | 'startedAt'>): void {
+  const before = lanes[lane].get(conversationId)
+  if (before) inputs.delete(before.turnId)
+  lanes[lane].set(conversationId, { ...turn, piece: null, tool: null })
 }
 
-export function backgroundTurnSaid(conversationId: string, turnId: string, delta: string): void {
-  const turn = turns.get(conversationId)
-  if (turn?.turnId !== turnId) return
-  turn.text = (turn.text + delta).slice(-MAX_TEXT)
-}
-
-export function backgroundTurnUsed(conversationId: string, turnId: string, tool: string): void {
-  const turn = turns.get(conversationId)
-  if (turn?.turnId === turnId) turn.tool = tool
-}
-
-/** How a background turn ended, when its session said (a gone session says nothing). */
-interface BackgroundTurnOutcome {
-  status: string
-  error: string | null
-  /** Core's typed cause (contract 5.25): the provider's service or network failed. */
-  failure: { kind: 'provider_unavailable'; network: boolean } | null
-}
-
-/** The turn ended; without a `turnId`, whatever turn was open did (its session is gone). */
-export function backgroundTurnEnded(conversationId: string, turnId?: string, outcome?: BackgroundTurnOutcome): void {
-  if (turnId !== undefined && turns.get(conversationId)?.turnId !== turnId) return
-  if (!turns.delete(conversationId)) return
-  for (const listener of [...endListeners]) {
-    try { listener(conversationId, outcome) } catch { /* a listener never breaks the projection */ }
+/** `id`: that of the piece, which is the one its row has. `input`: the preview of the call that begins. */
+export function liveTurnMoved(conversationId: string, turnId: string, id: string, change: PieceChange, input?: string): void {
+  const turn = find(conversationId, turnId)
+  if (!turn) return
+  if (change.change === 'closed') { if (turn.piece?.id === id) turn.piece = null; return }
+  if (change.change === 'grew') { turn.piece = { kind: 'said', id, startedAt: change.piece.startedAt, text: change.piece.text }; return }
+  const { call } = change
+  const previews = inputs.get(turnId) ?? new Map<string, string>()
+  if (call.endedAt !== null) previews.delete(call.id)
+  else {
+    turn.tool = call.tool
+    if (input) previews.set(call.id, input)
+  }
+  if (previews.size) inputs.set(turnId, previews)
+  else inputs.delete(turnId)
+  if (change.closed) return
+  const running = change.piece.calls.filter((one) => one.endedAt === null && one.do !== 'plan').at(-1)
+  const preview = running && previews.get(running.id)
+  turn.piece = {
+    kind: 'work', id, startedAt: change.piece.startedAt, work: change.work,
+    now: running ? { toolId: running.id, tool: running.tool, do: running.do as WorkKind, ...(preview ? { input: preview } : {}), startedAt: running.startedAt } : null,
   }
 }
 
-export function backgroundTurnOf(conversationId: string): BackgroundTurnLive | null {
-  return turns.get(conversationId) ?? null
+/** The turn ended; without a `turnId`, whatever turn was open in that lane did (its session is gone). */
+export function liveTurnEnded(conversationId: string, lane: Lane, turnId?: string): void {
+  const turn = lanes[lane].get(conversationId)
+  if (!turn || (turnId !== undefined && turn.turnId !== turnId)) return
+  lanes[lane].delete(conversationId)
+  inputs.delete(turn.turnId)
+  if (lane === 'background') for (const listener of [...endListeners]) {
+    try { listener(conversationId) } catch { /* a listener never breaks the projection */ }
+  }
 }
 
-/** Called after a background turn of a mission ended (the queue it held can move). Returns the unsubscribe. */
-export function onBackgroundTurnEnded(listener: (conversationId: string, outcome?: BackgroundTurnOutcome) => void): () => void {
+export function liveTurnOf(conversationId: string, lane: Lane): LiveTurn | null {
+  return lanes[lane].get(conversationId) ?? null
+}
+
+/** Called after a turn the agent ran on its own ended (the queue it held can move). Returns the unsubscribe. */
+export function onBackgroundTurnEnded(listener: (conversationId: string) => void): () => void {
   endListeners.add(listener)
   return () => { endListeners.delete(listener) }
+}
+
+/** What it is saying right now; empty while it works. */
+export const openTextOf = (turn: LiveTurn | null): string => turn?.piece?.kind === 'said' ? turn.piece.text : ''
+
+/** The turn as a window gets it: its open text travels beside it. */
+export function liveTurnView({ turnId, origin, startedAt, piece }: LiveTurn) {
+  return { id: turnId, origin, startedAt, piece: piece?.kind === 'said' ? { kind: piece.kind, id: piece.id, startedAt: piece.startedAt } : piece }
 }

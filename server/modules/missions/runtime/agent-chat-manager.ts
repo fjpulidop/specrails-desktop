@@ -30,8 +30,8 @@ import { resolveAgentInstructions } from '../../agent-instructions'
 import { readProjectAgentInstructions } from '../../agent-instructions/adapters/file-store'
 import { appLanguageNote, buildOperatorSystemPrompt, instructionsBlock, normalizeAppLanguage, providerLoadsOperatorCore } from './agent-operator-prompt'
 import { missionReadOnlyGap, missionSpawnPolicy } from './mission-tool-policy'
-import { toolInputDetail } from './mission-tool-detail'
-import { afterToolCall } from './turn-text'
+import { followProcessTurn } from './process-turn'
+import { imageImporter, keepOpenPiece, saidInTurn } from './turn-transcript'
 import { prepareAgentMcp, removeAgentCapabilityFile, type AgentMcpServerSpec } from '../../../agent-mcp-config'
 import { buildCodexPluginArgs, resolveCodexPluginMcpServers } from '../../../plugins/codex-spawn'
 import { resolveProjectExecution } from '../../../workspace-resolution'
@@ -95,14 +95,15 @@ import { registerAgentSteering, notifyAgentSteering, acknowledgeNativeAgentSteer
 import { createCoreSessionRunner, type CoreInvocationResult, type CoreTurnHeal } from './core-session-runner'
 import { recordPolicyDenial, recordToolCall, type AgentAuditRecorder } from '../../audit'
 import type { MissionCoreSessions } from './mission-core-sessions'
+import type { ProjectedTurnEnd } from './mission-session-projector'
 import { intentTurnNote, type IntentTurn, type IntentTurnContext } from './flow-turn-context'
 import { buildTurnTelemetryLine, type RenewalLiveWork } from '../../agent-sessions'
 import { missionBilled } from '../../accounting/runtime/mission-cost'
 import type { RenewalSession, SessionRenewalCoordinator, SessionRenewalRequest, SessionRenewalResult } from './session-renewal'
-import { buildLateMessagesBlock, buildMovedMissionSeed, buildSeedCatchUpBlock, buildSessionSeedBlock, MOVED_SEED_CHARS, SESSION_HANDOFF_KIND, SESSION_SUMMARY_KIND, SessionRenewalError, type SessionHandoffRow, type SessionSummaryResult, type SessionSummaryRow } from './mission-session-summary'
-import { conversationSessionState, getMissionCoreSession, missionCoreSessionId, missionSessionKey, getSessionContextUsage, getSessionCursor, listActiveSessionCursors, listRecentSubagents, listSessionCursors, listSubagents, setSessionContextUsage, settleOrphanedSessionCursors } from './agent-session-store'
+import { buildLateMessagesBlock, buildMovedMissionSeed, buildSeedCatchUpBlock, buildSessionSeedBlock, MOVED_SEED_CHARS, SESSION_HANDOFF_KIND, SESSION_SUMMARY_KIND, SessionRenewalError, type SeededPoint, type SessionHandoffRow, type SessionSummaryResult, type SessionSummaryRow } from './mission-session-summary'
+import { conversationSessionState, coreTurnInvocationId, getMissionCoreSession, isCoreTurnBilled, missionCoreSessionId, missionSessionKey, getSessionContextUsage, getSessionCursor, listActiveSessionCursors, listRecentSubagents, listSessionCursors, listSubagents, setSessionContextUsage, settleOrphanedSessionCursors } from './agent-session-store'
 import { observeQuotaLine } from '../../provider-quota/runtime/stream-observer'
-import { backgroundTurnOf, onBackgroundTurnEnded } from './mission-live'
+import { liveTurnEnded, liveTurnOf, liveTurnView, onBackgroundTurnEnded, openTextOf } from './mission-live'
 import { MISSION_NETWORK_WAIT_KIND, NETWORK_BLIND_RETRY_MS, NETWORK_WAIT_WINDOW_MS, listNetworkWaits, networkResumeNote, networkWaitMode, networkWaitView, nextProbeDelay, openNetworkWait, probeProviderApi, writeNetworkWait, type NetworkWaitState, type NetworkWaitView, type ProbeResult } from './mission-network-wait'
 import { createUsagePush, type UsagePush } from './mission-usage-push'
 import { forgetMissionPlan, isTodoTool, missionPlanNote, onPlanActivity, parseMissionPlanRow, planFromTodoCall, publishMissionPlan, type MissionPlanRow } from './mission-plan'
@@ -198,14 +199,15 @@ export class AgentChatManager {
   private readonly _briefedFlowSessions = new Set<string>()
   /**
    * Intent Core sessions Core seeds itself (`freshSeed`): the next Desktop turn adds what the old
-   * provider session said after the seed was written (`from`, exclusive) and before Core applied the
-   * request (`until`, inclusive; undefined while it is pending).
+   * provider session said after the seed was written and before Core applied the request.
    */
-  private readonly _freshCatchUp = new Map<string, { from: string | null; until?: string | null }>()
+  private readonly _freshCatchUp = new Map<string, SeededPoint>()
   /** The Spec the running turn builds, and when it has settled (`leaveBuild` waits for it). */
   private readonly _buildTurns = new Map<string, { projectId: string | null; flowId: string; settled: Promise<void>; settle: () => void }>()
   /** The project snapshot each conversation's provider session last received (a turn repeats it only when it changed; docs/internals/prompt-caching.md). */
   private readonly _projectSnapshots = new Map<string, ProjectSnapshotMemory>()
+  /** Sessions that the server before this one left with something running: what their agents were saying is still to be read. */
+  private readonly _cutSessions: ReturnType<typeof settleOrphanedSessionCursors>
   private readonly _nativeInputNotifiers = new Map<string, () => void>()
   /** Conversations with a turn in-flight but not yet spawned. Closes the TOCTOU
    *  window the attachment-extraction await opens between the busy guard and
@@ -214,9 +216,6 @@ export class AgentChatManager {
   /** Inputs offered to the active MCP boundary; undelivered inputs continue FIFO. */
   private readonly _queue = new Map<string, QueuedTurn[]>()
   private readonly _steeringCapabilities = new Map<string, string>()
-  private readonly _streamingText = new Map<string, string>()
-  /** The tool the running turn called last (the provider's own name). */
-  private readonly _liveTool = new Map<string, string>()
   /** Conversations whose in-flight turn the user deliberately stopped. Consulted
    *  at settle so an abort is never mistaken for a stale session (auto-heal
    *  would resurrect the aborted prompt) nor surfaced as an error. */
@@ -298,17 +297,13 @@ export class AgentChatManager {
     this._recoverUnheldInputs()
     // No Core host outlives the server that supervised it: a session still
     // projected as running is stale and would block archiving its mission.
-    settleOrphanedSessionCursors(db)
+    this._cutSessions = settleOrphanedSessionCursors(db)
     this._unsubscribePlanActivity = onPlanActivity(({ conversationId, toolCalls }) => {
       if (toolCalls >= PLAN_BUSY_CALLS) void this._planNudge.check(conversationId)
     })
     // A turn the agent ran on its own ended: input it held can move (after the projection commits).
-    this._unsubscribeAgentTurns = onBackgroundTurnEnded((conversationId, outcome) => {
-      if (this._disposed) return
-      // A turn the agent ran on its own lost the provider's network: hold its queue before it moves.
-      if (outcome?.status === 'failed') this._maybeWaitForNetwork(conversationId, { reason: outcome.error ?? '', failure: outcome.failure, message: null })
-      else if (outcome?.status === 'completed') this._networkResumed.delete(conversationId)
-      setImmediate(() => this._onAgentTurnEnded(conversationId))
+    this._unsubscribeAgentTurns = onBackgroundTurnEnded((conversationId) => {
+      if (!this._disposed) setImmediate(() => this._onAgentTurnEnded(conversationId))
     })
     // A wait that outlived the app resumes (its next probe runs soon), with the messages it held.
     for (const { conversationId, state } of this._storedNetworkWaits()) {
@@ -344,7 +339,7 @@ export class AgentChatManager {
         const session = missionSessionKey(conversationId, coreSessionId)
         const catchUp = this._freshCatchUp.get(session)
         // Applied: what the old session said ends here (the fresh session's own turns follow).
-        if (outcome === 'applied' && catchUp && catchUp.until === undefined) catchUp.until = this._lastMessageId(conversationId)
+        if (outcome === 'applied' && catchUp && catchUp.until === undefined) catchUp.until = this._messageIds(conversationId)
         // Never applied (superseded, dropped): Core's seed may reach no turn, so Desktop seeds its next turn itself.
         if (outcome !== 'applied' && this._freshCatchUp.delete(session)) this._briefedFlowSessions.delete(session)
         if (this._disposed) return
@@ -359,6 +354,34 @@ export class AgentChatManager {
       onUsageChanged: (conversationId) => {
         if (!this._disposed) this._usagePush.touch(conversationId)
       },
+      onTurnEnded: (conversationId, end) => this._onProjectedTurnEnd(conversationId, end),
+    })
+    if (coreSessions) void this._readCutSessions(coreSessions)
+  }
+
+  /** One after another: what each was saying when Specrails closed, or fell, reaches its conversation. */
+  private async _readCutSessions(coreSessions: MissionCoreSessions): Promise<void> {
+    for (const { conversationId, coreSessionId } of this._cutSessions.splice(0)) {
+      const conversation = this._disposed ? undefined : getAgentConversation(this._db, conversationId)
+      if (conversation && !conversation.deleted_at && !conversation.elsewhere) await coreSessions.readSession(conversation, coreSessionId)
+    }
+  }
+
+  /** A turn that no runner of this process followed to its end: the agent's own, or one that was cut with the server before. */
+  private _onProjectedTurnEnd(conversationId: string, end: ProjectedTurnEnd): void {
+    if (this._disposed) return
+    if (end.status === 'completed') {
+      if (end.isBackground) this._networkResumed.delete(conversationId)
+      return
+    }
+    // The agent lost the provider's network: hold its queue before it moves (its own card says so).
+    if (end.isBackground && end.status === 'failed' && this._maybeWaitForNetwork(conversationId, { reason: end.error ?? '', failure: end.failure, message: null })) return
+    // Cut by what the person wrote next, which is there to be seen.
+    if (end.status === 'interrupted' && !end.isRecovered) return
+    this._postTurnEnd(conversationId, {
+      turnId: end.turnId, status: end.status, startedAt: end.startedAt, endedAt: end.endedAt,
+      code: end.status === 'failed' ? endCodeOf(end.error ?? '') : end.status === 'stopped' ? 'stopped' : 'closed',
+      detail: end.status === 'failed' ? end.error : null,
     })
   }
 
@@ -556,9 +579,8 @@ export class AgentChatManager {
 
   private _renewal: SessionRenewalCoordinator | null = null
 
-  /** The id of the conversation's newest message, or null. */
-  private _lastMessageId(conversationId: string): string | null {
-    try { return listAgentMessages(this._db, conversationId).at(-1)?.id ?? null } catch { return null }
+  private _messageIds(conversationId: string): Set<string> {
+    return new Set((this._db.prepare('SELECT id FROM agent_messages WHERE conversation_id = ?').all(conversationId) as Array<{ id: string }>).map(({ id }) => id))
   }
 
   /** Re-check a pending renewal once the mission settled (never throws). */
@@ -778,7 +800,7 @@ export class AgentChatManager {
 
   /** The agent runs a turn it started itself (projected from its Core session). */
   private _isAgentTurnLive(conversationId: string): boolean {
-    return !!this._coreSessions && backgroundTurnOf(conversationId) !== null
+    return !!this._coreSessions && liveTurnOf(conversationId, 'background') !== null
   }
 
   pendingMessages(conversationId: string) {
@@ -793,15 +815,19 @@ export class AgentChatManager {
     }))
   }
 
+  /** For a client that opens the mission in the middle of a turn: what it would have heard and is not in the messages yet. */
   conversationLive(conversationId: string) {
+    const isStreaming = !this._disposed && this._desktopBusy(conversationId)
+    // The Desktop turn; a turn the agent runs on its own is `background` (clients follow its own events).
+    const turn = isStreaming ? liveTurnOf(conversationId, 'person') : null
+    const background = liveTurnOf(conversationId, 'background')
     return {
-      // The Desktop turn; a turn the agent runs on its own is `background` (clients follow its own events).
-      isStreaming: !this._disposed && this._desktopBusy(conversationId),
-      streamingText: this._streamingText.get(conversationId) ?? '',
+      isStreaming,
+      streamingText: openTextOf(turn),
       startedAt: this._turnStartedAt.get(conversationId),
-      // For a client that opens the mission mid-turn: what it would have heard.
-      tool: this._liveTool.get(conversationId) ?? null,
-      background: backgroundTurnOf(conversationId),
+      tool: turn?.tool ?? null,
+      turn: turn && liveTurnView(turn),
+      background: background && { turnId: background.turnId, startedAt: background.startedAt, text: openTextOf(background), tool: background.tool, turn: liveTurnView(background) },
     }
   }
 
@@ -809,11 +835,10 @@ export class AgentChatManager {
     return {
       snapshotVersion: this._turnSnapshotVersion,
       capturedAt: new Date().toISOString(),
-      turns: [...this._turnStartedAt].map(([conversationId, startedAt]) => ({
-        conversationId, startedAt,
-        pendingMessages: this.pendingMessages(conversationId),
-        streamingText: this._streamingText.get(conversationId) ?? '',
-      })),
+      turns: [...this._turnStartedAt].map(([conversationId, startedAt]) => {
+        const turn = liveTurnOf(conversationId, 'person')
+        return { conversationId, startedAt, pendingMessages: this.pendingMessages(conversationId), streamingText: openTextOf(turn), turn: turn && liveTurnView(turn) }
+      }),
       // Core agent sessions with background work: the client restores the
       // background indicator and live sub-agent rows from this after reconnecting.
       sessions: listActiveSessionCursors(this._db).map((cursor) => ({
@@ -919,7 +944,6 @@ export class AgentChatManager {
   private _startLifecycle(conversationId: string): void {
     const startedAt = new Date().toISOString()
     this._turnStartedAt.set(conversationId, startedAt)
-    this._liveTool.delete(conversationId)
     this._turnSnapshotVersion += 1
     this._announceLive(conversationId, true)
     console.info('[agent-chat] lifecycle', JSON.stringify({ conversationId, state: 'active', startedAt }))
@@ -927,8 +951,8 @@ export class AgentChatManager {
   }
 
   private _settleLifecycle(conversationId: string, state: 'terminal' | 'aborted' | 'interrupted'): void {
+    liveTurnEnded(conversationId, 'person')
     if (!this._turnStartedAt.delete(conversationId)) return
-    this._liveTool.delete(conversationId)
     this._turnSnapshotVersion += 1
     console.info('[agent-chat] lifecycle', JSON.stringify({ conversationId, state, settledAt: new Date().toISOString() }))
     try { this._lifecycleObserver?.settled(conversationId, state) } catch { /* continuity is best-effort */ }
@@ -1136,7 +1160,6 @@ export class AgentChatManager {
     void this._drainQueuedTurns(conversationId).finally(() => {
       this._reserved.delete(conversationId)
       this._abortedTurns.delete(conversationId)
-      this._streamingText.delete(conversationId)
       this._announceLive(conversationId, false)
       this._leaveSessionsWhenFree(conversationId)
       this._renewalRecheck(conversationId, 'turn-settled')
@@ -1156,7 +1179,6 @@ export class AgentChatManager {
     } finally {
       this._reserved.delete(conversationId)
       this._abortedTurns.delete(conversationId)
-      this._streamingText.delete(conversationId)
       this._announceLive(conversationId, false)
       this._leaveSessionsWhenFree(conversationId)
       this._renewalRecheck(conversationId, 'turn-settled')
@@ -1254,7 +1276,10 @@ export class AgentChatManager {
     this._summaryAborts.set(conversationId, controller)
     // What the handoff accounts for: anything projected after this point (a sub-agent
     // result while the seed is written) seeds the next session too (`coversThrough`).
-    const coversThrough = listAgentMessages(this._db, conversationId).at(-1)?.id ?? null, late = this._lateMessages(conversationId)
+    // What the agent is saying now goes in its place by the time at which it began.
+    const saying = Date.parse(liveTurnOf(conversationId, 'background')?.piece?.startedAt ?? '')
+    const coversThrough = listAgentMessages(this._db, conversationId).filter((message) => !(Date.parse(`${message.created_at.replace(' ', 'T')}Z`) >= saying)).at(-1)?.id ?? null
+    const late = this._lateMessages(conversationId)
     try {
       const outcome = await this._awaitWhileLive(request.seed(conversation, controller.signal, { fromSession }))
       if (outcome.disposed) throw new SessionRenewalError(503, 'SHUTTING_DOWN', 'Specrails is shutting down.')
@@ -1292,6 +1317,7 @@ export class AgentChatManager {
         // The seed of the fresh session: this handoff and what came after the point it covers
         // (everything Core journaled so far is projected first: a turn that just ended is in it).
         await this._coreSessions!.settleProjection(conversationId, sessionId)
+        const seeded = this._messageIds(conversationId)
         const seedMessages = decorateAgentInputMessages(this._db, listAgentMessages(this._db, conversationId))
           .filter((message) => message.delivery_status !== 'cancelled' && message.delivery_status !== 'interrupted')
         const update = await this._coreSessions!.freshProviderSession(fresh, sessionId, { seed: buildSessionSeedBlock(seedMessages, { handoff: true }) })
@@ -1305,12 +1331,11 @@ export class AgentChatManager {
           // the seed was written (Core deferred the request until it ended, or it ended in between)
           // reaches the fresh session with the next Desktop turn.
           this._briefedFlowSessions.add(session)
-          const from = seedMessages.at(-1)?.id ?? null
-          if (update.outcome === 'deferred') this._freshCatchUp.set(session, { from })
+          if (update.outcome === 'deferred') this._freshCatchUp.set(session, { seeded })
           else {
             await this._coreSessions!.settleProjection(conversationId, sessionId)
-            const until = this._lastMessageId(conversationId)
-            if (until && until !== from) this._freshCatchUp.set(session, { from, until })
+            const until = this._messageIds(conversationId)
+            if ([...until].some((id) => !seeded.has(id))) this._freshCatchUp.set(session, { seeded, until })
             else this._freshCatchUp.delete(session)
           }
         } else {
@@ -1349,7 +1374,6 @@ export class AgentChatManager {
         void this._drainQueuedTurns(conversationId).finally(() => {
           this._reserved.delete(conversationId)
           this._abortedTurns.delete(conversationId)
-          this._streamingText.delete(conversationId)
           this._announceLive(conversationId, false)
           this._leaveSessionsWhenFree(conversationId)
         }).catch(logRejection('mission queued turn drain'))
@@ -1374,10 +1398,12 @@ export class AgentChatManager {
       // One that was stopped has no failure to tell.
       if (this._disposed || this._abortedTurns.has(conversation.id)) return
       console.error(`[agent-chat] turn failed (${conversation.id}):`, err)
-      this._emitError(conversation.id, err instanceof Error ? err.message : 'The agent turn failed.')
+      this._failTurn(conversation.id, null, err instanceof Error ? err.message : 'The agent turn failed.')
     } finally {
-      this._settleLifecycle(conversation.id, this._abortedTurns.has(conversation.id) ? 'aborted' : 'terminal')
-      this._streamingText.delete(conversation.id)
+      const isStopped = this._abortedTurns.has(conversation.id)
+      // Stopped while it was being prepared: `_runTurn` tells the ones that had begun.
+      if (isStopped) this._postTurnEnd(conversation.id, { turnId: null, status: 'stopped', code: 'stopped' })
+      this._settleLifecycle(conversation.id, isStopped ? 'aborted' : 'terminal')
       this._buildTurns.get(conversation.id)?.settle()
       this._buildTurns.delete(conversation.id)
     }
@@ -1396,7 +1422,7 @@ export class AgentChatManager {
     // Core session in the worktree). There is no legacy transport for Intent.
     let flowTurn = this._flowTurn(conversationId)
     if (flowTurn && !this._coreSessions) {
-      this._emitError(conversationId, 'Intent needs Core agent sessions; this turn was not started.', { code: 'flow_sessions_unavailable', provider: adapter.id })
+      this._failTurn(conversationId, null, 'Intent needs Core agent sessions; this turn was not started.', { code: 'flow_sessions_unavailable' })
       return
     }
     if (flowTurn) {
@@ -1490,7 +1516,7 @@ export class AgentChatManager {
     // Core seeded this session itself after a deferral: what the old session added after the seed.
     const catchUp = flowTurn ? this._freshCatchUp.get(missionSessionKey(conversationId, flowTurn.coreSessionId)) : undefined
     const catchUpBlock = catchUp
-      ? buildSeedCatchUpBlock(listAgentMessages(this._db, conversationId).filter((message) => message.id !== currentMessageId), catchUp.from, catchUp.until)
+      ? buildSeedCatchUpBlock(listAgentMessages(this._db, conversationId).filter((message) => message.id !== currentMessageId), catchUp)
       : ''
     const message = options.queueId
       ? deliverAgentInput(this._db, conversationId, options.queueId, 'sent')
@@ -1637,8 +1663,8 @@ export class AgentChatManager {
 
       interface TurnOutcome {
         disposed: boolean
+        /** All that it streamed; what is stored and told of it are its pieces (`turn-transcript.ts`). */
         text: string
-        fullText: string
         checkpointed: boolean
         sessionId: string | null
         error: string | null
@@ -1651,8 +1677,11 @@ export class AgentChatManager {
         startedAt: string
         /** Core-reported normalized usage (Core agent sessions); preferred over events. */
         usage?: NormalisedResult
-        /** Core session turn id this turn settled (anchors its sub-agents). */
-        coreTurnId?: string
+        /** The turn that its rows belong to: Core's (none if Core started none), or `invocationId` outside Core. */
+        turnId: string | null
+        invocationId: string
+        /** Its session in Core, and the last turn there that is over: its spend is counted once, under that turn. */
+        core?: { sessionId: string; closedTurnId: string | null }
         /** Core error code the client can explain (e.g. `policy_unenforceable`). */
         errorCode?: string
         /** Core's typed cause of a failed turn (contract 5.25): the provider's service or network failed. */
@@ -1722,9 +1751,9 @@ export class AgentChatManager {
         const action = useResume ? 'chat-resume' : 'chat-turn'
         const startedAt = new Date().toISOString()
         let streamed = ''
-        let toolSinceText = false
-        let segmentStart = 0
         let checkpointed = false
+        // The turns that run in Core are written by the projection of their session.
+        const transcript = coreContext ? null : followProcessTurn({ db: this._db, send: (message) => this._broadcast(message as unknown as WsMessage), importImage: imageImporter(conversationId) }, conversationId, invocationId)
         let capturedSessionId: string | null = useResume ? conversation.session_id ?? null : null
         let capturedError: string | null = null
 
@@ -1847,28 +1876,21 @@ export class AgentChatManager {
             }
             let committed = false
             // Native transports call this synchronously at their receipt, before
-            // forwarding more text from the same stdout chunk. This preserves
-            // user/assistant order even when receipt and output arrive together.
+            // forwarding more text from the same stdout chunk: what the agent says
+            // after it is written after it even when both arrive together.
             const commit = (status: 'delivered' | 'interrupted') => {
               if (committed || this._disposed || this._abortedTurns.has(conversationId) || !context.isCurrent()) return
-              const segment = streamed.slice(segmentStart).trim()
-              const saved = this._db.transaction(() => {
-                const assistant = segment ? addAgentMessage(this._db, {
-                  conversationId, role: 'assistant', content: segment,
-                }) : undefined
-                const messages = prepared.map(({ item }) => {
-                  const message = status === 'delivered'
-                    ? deliverAgentInput(this._db, conversationId, item.queueId, sink?.acceptedReceipt ?? 'received')
-                    : interruptAgentInput(this._db, conversationId, item.queueId)
-                  if (!message) throw new Error('Mission input is no longer pending')
-                  return { item, message }
-                })
-                return { assistant, messages }
-              })()
+              // Before the message has its row: what was said until here goes above it.
+              transcript?.messageTaken()
+              const messages = this._db.transaction(() => prepared.map(({ item }) => {
+                const message = status === 'delivered'
+                  ? deliverAgentInput(this._db, conversationId, item.queueId, sink?.acceptedReceipt ?? 'received')
+                  : interruptAgentInput(this._db, conversationId, item.queueId)
+                if (!message) throw new Error('Mission input is no longer pending')
+                return { item, message }
+              }))()
               committed = true
               checkpointed = true
-              segmentStart = streamed.length
-              this._streamingText.set(conversationId, '')
               const consumed = new Set(batch)
               const remaining = (this._queue.get(conversationId) ?? []).filter((item) => !consumed.has(item))
               if (remaining.length) this._queue.set(conversationId, remaining)
@@ -1879,15 +1901,12 @@ export class AgentChatManager {
                 else deliveredRevisions.set(context.revision, batch.map(item => item.queueId))
               }
               if (sink) acknowledgeNativeAgentSteering(this._db, agentCapability, Math.max(...batch.map(item => item.revision ?? 0)))
-              saved.messages.forEach(({ item, message }, index) => this._broadcast({
+              messages.forEach(({ item, message }) => this._broadcast({
                 type: 'agent_steered', conversationId, queueId: item.queueId,
                 messageId: message.id, text: message.content, deliveryStatus: status,
                 deliveryReceipt: message.delivery_receipt,
                 contextRefs: item.options.contextRefs ?? [], attachmentIds: message.attachment_ids,
                 ...(item.options.byOrder ? { byOrder: item.options.byOrder } : {}),
-                ...(index === 0 && saved.assistant ? { assistantSegment: {
-                  id: saved.assistant.id, content: saved.assistant.content, created_at: saved.assistant.created_at,
-                } } : {}),
                 timestamp: message.created_at,
               }))
             }
@@ -2000,22 +2019,12 @@ export class AgentChatManager {
           onEvent: (ev) => {
             if (this._disposed) return
             if (ev.kind === 'text-delta' || ev.kind === 'tool-use') turnInputRead()
+            transcript?.hear(ev)
             switch (ev.kind) {
-              case 'text-delta': {
-                const delta = toolSinceText ? afterToolCall(streamed.slice(segmentStart), ev.text) : ev.text
-                if (ev.text) toolSinceText = false
-                streamed += delta
-                // A killed child (abort / conversation DELETE) keeps flushing its
-                // buffered stdout — suppress the broadcasts once it left _active
-                // so stragglers can't resurrect client-side streaming state.
-                if (this._isTurnLive(conversationId)) {
-                  this._streamingText.set(conversationId, streamed.slice(segmentStart))
-                  this._broadcast({ type: 'agent_stream', conversationId, delta, timestamp: timestamp() })
-                }
+              case 'text-delta':
+                streamed += ev.text
                 break
-              }
               case 'tool-use':
-                toolSinceText = true
                 if (ev.toolUseId) legacyToolCalls.set(ev.toolUseId, { name: ev.name, input: ev.inputPreview })
                 // The agent's own todo list is the mission's plan (a preview cut short is skipped;
                 // a Core turn's full input reaches the session projector, same call applied once).
@@ -2031,20 +2040,6 @@ export class AgentChatManager {
                     const recorder = this._agentAudit(conversation.pinned_project_id)
                     if (recorder) recordToolCall(recorder, { runId: conversationId, role: 'mission', source: 'provider-stream' }, ev.name, ev.inputPreview)
                   } catch { /* audit is observing only */ }
-                }
-                if (this._isTurnLive(conversationId)) {
-                  this._liveTool.set(conversationId, ev.name)
-                  // The whole input (bounded) for the transcript's tool row and diff.
-                  const detail = toolInputDetail(ev.input, ev.inputPreview)
-                  this._broadcast({
-                    type: 'agent_tool',
-                    conversationId,
-                    tool: ev.name,
-                    ...(ev.inputPreview ? { input: ev.inputPreview } : {}),
-                    ...(detail ? { detail: detail.detail, ...(detail.truncated ? { detailTruncated: true } : {}) } : {}),
-                    ...(ev.toolUseId ? { toolId: ev.toolUseId } : {}),
-                    timestamp: timestamp(),
-                  })
                 }
                 break
               case 'tool-result':
@@ -2067,18 +2062,6 @@ export class AgentChatManager {
                     }
                     this.postPolicyDenialRow(conversationId, { ...denial, tool: call?.name ?? 'tool', toolUseId: ev.toolUseId })
                   }
-                }
-                // Feeds the activity-log modal's output column. Claude-only
-                // today; other adapters never emit this kind.
-                if (this._isTurnLive(conversationId)) {
-                  this._broadcast({
-                    type: 'agent_tool_result',
-                    conversationId,
-                    ...(ev.toolUseId ? { toolId: ev.toolUseId } : {}),
-                    output: ev.outputPreview,
-                    ...(ev.isError ? { isError: true } : {}),
-                    timestamp: timestamp(),
-                  })
                 }
                 break
               case 'session-started':
@@ -2124,7 +2107,8 @@ export class AgentChatManager {
           return {
             disposed: true,
             text: '',
-            fullText: '',
+            turnId: null,
+            invocationId,
             checkpointed,
             sessionId: capturedSessionId,
             error: null,
@@ -2138,7 +2122,7 @@ export class AgentChatManager {
         const result = invocationResult.value
 
         this._active.delete(conversationId)
-        const text = streamed.slice(segmentStart).trim()
+        const text = streamed.trim()
         console.log(
           `[agent-chat] turn end conv=${conversationId} provider=${adapter.id} code=${result.code} ` +
             `spawnFailed=${result.spawnFailed} chars=${text.length} err=${capturedError ?? ''}`,
@@ -2147,8 +2131,14 @@ export class AgentChatManager {
           console.error(`[agent-chat] ${adapter.id} stderr:\n${result.stderrTail}`)
         }
         const coreResult = result as CoreInvocationResult
+        const turnId = coreContext ? coreResult.coreTurnId ?? null : invocationId
+        if (coreContext) {
+          // What the agent said is in the conversation before anything says that the turn is over.
+          await this._awaitWhileLive(this._coreSessions?.settleProjection(conversationId, coreContext.sessionId) ?? Promise.resolve())
+          if (turnId && turnId !== coreResult.closedTurnId) keepOpenPiece({ db: this._db, send: (message) => this._broadcast(message as unknown as WsMessage), importImage: imageImporter(conversationId) }, { conversationId, turnId, origin: 'user', coreSessionId: coreContext.sessionId })
+        } else transcript?.end(result.code === 0 && !capturedError)
         // A Core turn is billed from when Core started it (it may have queued the input behind another turn).
-        return { disposed: false, text, fullText: streamed.trim(), checkpointed, sessionId: capturedSessionId, error: capturedError, code: result.code, spawnFailed: result.spawnFailed, stderrTail: result.stderrTail, events: result.events, startedAt: coreResult.coreTurnStartedAt && Number.isFinite(Date.parse(coreResult.coreTurnStartedAt)) ? coreResult.coreTurnStartedAt : startedAt, ...(coreResult.usage ? { usage: coreResult.usage } : {}), ...(coreResult.coreTurnId ? { coreTurnId: coreResult.coreTurnId } : {}), ...(coreResult.errorCode ? { errorCode: coreResult.errorCode } : {}), ...(coreResult.failure ? { failure: coreResult.failure } : {}) }
+        return { disposed: false, text, turnId, invocationId, checkpointed, sessionId: capturedSessionId, error: capturedError, code: result.code, spawnFailed: result.spawnFailed, stderrTail: result.stderrTail, events: result.events, startedAt: coreResult.coreTurnStartedAt && Number.isFinite(Date.parse(coreResult.coreTurnStartedAt)) ? coreResult.coreTurnStartedAt : startedAt, ...(coreContext ? { core: { sessionId: coreContext.sessionId, closedTurnId: coreResult.closedTurnId ?? null } } : {}), ...(coreResult.usage ? { usage: coreResult.usage } : {}), ...(coreResult.errorCode ? { errorCode: coreResult.errorCode } : {}), ...(coreResult.failure ? { failure: coreResult.failure } : {}) }
       }
 
       // Conversation CONFIG (provider/model) is owned by the PATCH route —
@@ -2179,16 +2169,29 @@ export class AgentChatManager {
           else if (!sessionId) this._clearContextUsage(conversationId)
         }
       }
-      const settleAborted = (r: { text: string; sessionId: string | null; coreTurnId?: string; events?: readonly AdapterEvent[] }): void => {
-        if (this._disposed) return
-        // Deliberate user Stop: keep any partial text (it was already streamed to
-        // the client), never auto-heal, never surface an error.
-        const attachmentIds = this._importTurnImages(conversationId, r.events ?? [])
-        if ((r.text || attachmentIds.length) && getAgentConversation(this._db, conversationId)) {
-          const message = addAgentMessage(this._db, { conversationId, role: 'assistant', content: r.text, attachmentIds, ...(r.coreTurnId ? { coreTurnId: r.coreTurnId, turnOrigin: 'user' as const } : {}) })
-          persistSession(r.sessionId, { events: r.events ?? [] })
-          this._broadcast({ type: 'agent_done', conversationId, fullText: r.text, messageId: message.id, ...(attachmentIds.length ? { attachmentIds } : {}), ...(r.coreTurnId ? { coreTurnId: r.coreTurnId } : {}), timestamp: timestamp() })
+      /** What the turn said, as it is in the conversation. */
+      const said = (r: TurnOutcome): ReturnType<typeof saidInTurn> => {
+        const stored = r.turnId ? saidInTurn(this._db, conversationId, r.turnId) : { text: '', messageId: null }
+        if (stored.messageId || !r.text || r.checkpointed || !getAgentConversation(this._db, conversationId)) return stored
+        // Its pieces could not be stored: an answer is never lost for that.
+        console.warn(`[agent-chat] the answer of ${conversationId} was not in its messages; it is kept as one`)
+        const message = addAgentMessage(this._db, { conversationId, role: 'assistant', content: r.text, turnOrigin: 'user', ...(r.turnId ? { coreTurnId: r.turnId } : {}) })
+        this._broadcast({ type: 'agent_message', conversationId, message, timestamp: timestamp() })
+        return { text: r.text, messageId: message.id }
+      }
+      const announceDone = (r: TurnOutcome, { text, messageId }: ReturnType<typeof saidInTurn>): void => {
+        // The Core turn id anchors this turn's sub-agents under the reply in every client.
+        this._broadcast({ type: 'agent_done', conversationId, fullText: text, ...(messageId ? { messageId } : {}), ...(r.core && r.turnId ? { coreTurnId: r.turnId } : {}), timestamp: timestamp() })
+      }
+      const settleAborted = (r: TurnOutcome): void => {
+        if (this._disposed || !getAgentConversation(this._db, conversationId)) return
+        // Deliberate user Stop: what it had said is kept, never auto-heal, never surface an error.
+        const answer = said(r)
+        if (answer.messageId) {
+          persistSession(r.sessionId, { events: r.events })
+          announceDone(r, answer)
         }
+        this._postTurnEnd(conversationId, { turnId: r.turnId ?? r.invocationId, status: 'stopped', code: 'stopped' })
       }
 
       // Cost accounting (HIGH-3): exactly one row per settled turn, whichever
@@ -2221,7 +2224,7 @@ export class AgentChatManager {
       // once, never a user-facing failure. Nothing ran in a closed session.
       if (
         flowTurn &&
-        !r.spawnFailed && !r.fullText && !r.checkpointed &&
+        !r.spawnFailed && !r.text && !r.checkpointed &&
         !r.events.some((event) => event.kind === 'tool-use' || event.kind === 'tool-result') &&
         isClosedFlowSessionError(r.error, r.errorCode)
       ) {
@@ -2247,7 +2250,7 @@ export class AgentChatManager {
       // a new generation seeded with the history. No input has run yet.
       if (
         !flowTurn && missionCoreTurn && this._coreSessions &&
-        !r.spawnFailed && !r.fullText && !r.checkpointed &&
+        !r.spawnFailed && !r.text && !r.checkpointed &&
         !r.events.some((event) => event.kind === 'tool-use' || event.kind === 'tool-result') &&
         (r.errorCode === 'session_cwd_mismatch' || isClosedFlowSessionError(r.error, r.errorCode))
       ) {
@@ -2274,7 +2277,7 @@ export class AgentChatManager {
       if (
         canResume &&
         !r.spawnFailed &&
-        !r.fullText && !r.checkpointed &&
+        !r.text && !r.checkpointed &&
         !r.events.some((event) => event.kind === 'tool-use' || event.kind === 'tool-result') &&
         isStaleResumeError(r.error || r.stderrTail)
       ) {
@@ -2293,8 +2296,9 @@ export class AgentChatManager {
         }
       }
 
+      const turnId = r.turnId ?? r.invocationId
       if (r.spawnFailed) {
-        this._emitError(conversationId, `Failed to launch ${adapter.binary}. Is it installed and on PATH?`)
+        this._failTurn(conversationId, turnId, `Failed to launch ${adapter.binary}. Is it installed and on PATH?`, { endCode: 'not_started' })
         record(r, 'failed')
         return
       }
@@ -2307,10 +2311,7 @@ export class AgentChatManager {
           r.error ||
           (r.stderrTail ? r.stderrTail.split('\n').filter(Boolean).slice(-3).join(' ').slice(0, 300) : '') ||
           `${adapter.binary} exited with code ${r.code ?? 'unknown'}`
-        if (r.text) {
-          const message = addAgentMessage(this._db, { conversationId, role: 'assistant', content: r.text })
-          this._broadcast({ type: 'agent_partial', conversationId, fullText: r.text, messageId: message.id, error: reason, timestamp: timestamp() })
-        }
+        said(r)
         // provider-quota: a usage-limit refusal is not a broken turn. Say when the
         // provider accepts requests again and offer to continue then or elsewhere.
         const limit = classifyProviderLimit(reason) ?? classifyProviderLimit(r.text)
@@ -2320,7 +2321,7 @@ export class AgentChatManager {
         } else if (this._maybeWaitForNetwork(conversationId, { reason, failure: r.failure, message: isAutomaticTurn(options) ? null : userText })) {
           // The provider could not be reached: the mission waits for it and continues (mission-network-wait.ts).
           this._emitError(conversationId, reason, { code: 'provider_unavailable', provider: adapter.id })
-        } else this._emitError(conversationId, reason, r.errorCode ? { code: r.errorCode, provider: adapter.id } : undefined)
+        } else this._failTurn(conversationId, turnId, reason, { code: r.errorCode })
         record(r, 'failed')
         return
       }
@@ -2333,46 +2334,32 @@ export class AgentChatManager {
         void this._flowTurns.briefingDelivered(conversationId, flowTurn.flowId).catch((error: unknown) =>
           console.warn(`[agent-chat] Intent return briefing not cleared (${conversationId}): ${error instanceof Error ? error.message : String(error)}`))
       }
-      // Images the provider generated in this turn (Core `turn.image`) attach to the reply.
-      // A Core turn the session projection already recorded (the agent's own
-      // turn this runner followed): never a second reply or a second bill.
       // A settled turn: its provider session now holds this turn's snapshot (or still holds the one it
       // pointed to). The Core session, or the provider session a legacy transport resumes next.
       const keepSnapshot = (): void => {
         const memory = rememberProjectSnapshot(this._projectSnapshots.get(conversationId), { session: snapshotTurn.core ? snapshotTurn.session : r.sessionId, snapshot: projectSnapshot, unchanged: snapshotTurn.unchanged, usedTokens: snapshotTurn.usedTokens })
         if (memory) { this._projectSnapshots.set(conversationId, memory); snapshotKept = true }
       }
-      const projected = r.coreTurnId ? this._projectedTurnMessage(conversationId, r.coreTurnId) : null
-      if (projected) {
+      const answer = said(r)
+      if (answer.messageId || r.checkpointed) {
         keepSnapshot()
         persistSession(r.sessionId, r)
-        this._broadcast({ type: 'agent_done', conversationId, fullText: r.text, messageId: projected, ...(r.coreTurnId ? { coreTurnId: r.coreTurnId } : {}), timestamp: timestamp() })
-        return
-      }
-      const attachmentIds = this._importTurnImages(conversationId, r.events)
-      if (r.text || r.checkpointed || attachmentIds.length) {
-        const message = r.text || attachmentIds.length ? addAgentMessage(this._db, { conversationId, role: 'assistant', content: r.text, attachmentIds, ...(r.coreTurnId ? { coreTurnId: r.coreTurnId, turnOrigin: 'user' as const } : {}) }) : undefined
-        keepSnapshot()
-        persistSession(r.sessionId, r)
-        // The Core turn id anchors this turn's sub-agents under the reply in every client.
-        this._broadcast({ type: 'agent_done', conversationId, fullText: r.text, ...(message ? { messageId: message.id } : {}), ...(attachmentIds.length ? { attachmentIds } : {}), ...(r.coreTurnId ? { coreTurnId: r.coreTurnId } : {}), timestamp: timestamp() })
+        announceDone(r, answer)
         record(r, 'success')
         // The outage a resume continued is over.
         this._networkResumed.delete(conversationId)
         // AI title after the FIRST completed turn (industry standard — ChatGPT /
         // Claude.ai), on the conversation's own provider. The deterministic title
         // set at send stays the instant fallback; this upgrades it a moment later.
-        this._maybeAiTitle(conversation, userText, r.fullText)
+        this._maybeAiTitle(conversation, userText, answer.text)
         return
       }
 
       // Failure: reset the session so the NEXT turn starts fresh, and surface the
       // real reason instead of silently doing nothing.
       persistSession(null)
-      const reason =
-        (r.stderrTail ? r.stderrTail.split('\n').filter(Boolean).slice(-3).join(' ').slice(0, 300) : '') ||
-        'The agent returned no output.'
-      this._emitError(conversationId, reason)
+      const lastWords = r.stderrTail ? r.stderrTail.split('\n').filter(Boolean).slice(-3).join(' ').slice(0, 300) : ''
+      this._failTurn(conversationId, turnId, lastWords || 'The agent returned no output.', { endCode: 'no_answer', detail: lastWords })
       record(r, 'failed')
     } finally {
       // A turn that did not settle cleanly may or may not have reached the session: the next one carries the whole snapshot.
@@ -2383,14 +2370,6 @@ export class AgentChatManager {
     }
   }
 
-  /** The message the session projection stored for this Core turn, if any. */
-  private _projectedTurnMessage(conversationId: string, coreTurnId: string): string | null {
-    try {
-      const row = this._db.prepare('SELECT id FROM agent_messages WHERE conversation_id = ? AND core_turn_id = ? LIMIT 1').get(conversationId, coreTurnId) as { id: string } | undefined
-      return row?.id ?? null
-    } catch { return null }
-  }
-
   /**
    * Finalise one agent-chat turn's billable accounting (COST-ACCOUNTING-AUDIT
    * HIGH-3) and persist an `agent_invocations` row. Cost is the provider's
@@ -2399,17 +2378,23 @@ export class AgentChatManager {
    * before their terminal `result` event. Never throws into the turn path.
    * Broadcasts `spending.invalidated` for the pinned project (app-global Home
    * turns carry no projectId, so no per-project dashboard to invalidate).
+   * A turn of a Core session is counted once, under its own id: not here when
+   * the projection counted it (the agent's own turn, which this runner followed)
+   * or will (Core has not said yet that it is over).
    */
   private _recordTurn(
     conversation: NonNullable<ReturnType<typeof getAgentConversation>>,
     adapter: ProviderAdapter,
     model: string,
-    outcome: { events: AdapterEvent[]; startedAt: string; sessionId: string | null; usage?: NormalisedResult },
+    outcome: { events: AdapterEvent[]; startedAt: string; sessionId: string | null; usage?: NormalisedResult; turnId?: string | null; invocationId?: string; core?: { sessionId: string; closedTurnId: string | null } },
     status: AgentInvocationStatus,
     surface: AgentInvocationSurface = 'agent-chat',
   ): void {
     if (this._disposed) return
+    const { core } = outcome
+    if (core && outcome.turnId && !core.closedTurnId) return
     try {
+      if (core?.closedTurnId && isCoreTurnBilled(this._db, conversation.id, core.closedTurnId, core.sessionId)) return
       const finishedAt = new Date().toISOString()
       const finaliseOptions = { fallbackModel: model, durationMs: Math.max(0, Date.parse(finishedAt) - Date.parse(outcome.startedAt)) }
       // Core sessions report a normalized per-turn delta; never reparse provider frames for them.
@@ -2417,7 +2402,7 @@ export class AgentChatManager {
         ? finaliseNormalisedResult(adapter, outcome.usage, finaliseOptions)
         : finaliseInvocationResult(adapter, outcome.events, finaliseOptions)
       recordAgentInvocation(this._db, {
-        id: randomUUID(),
+        id: core?.closedTurnId ? coreTurnInvocationId(conversation.id, core.closedTurnId, core.sessionId) : outcome.invocationId ?? randomUUID(),
         conversation_id: conversation.id,
         project_id: conversation.pinned_project_id ?? null,
         provider: adapter.id,
@@ -2474,8 +2459,8 @@ export class AgentChatManager {
     if (this._disposed) return
     try {
       const conversationId = conversation.id
-      const assistantCount = listAgentMessages(this._db, conversationId).filter((m) => m.role === 'assistant').length
-      if (assistantCount !== 1) return
+      const answers = new Set(listAgentMessages(this._db, conversationId).filter((m) => m.role === 'assistant').map((m) => m.core_turn_id ?? m.id))
+      if (answers.size !== 1) return
       const deterministic = generateAutoTitle([{ role: 'user', content: firstUserMsg }])
       const fresh = getAgentConversation(this._db, conversationId)
       if (!fresh || fresh.title !== deterministic) return
@@ -2587,7 +2572,7 @@ export class AgentChatManager {
   }
 
   /** A mission that another computer has is only read here, unless the row closes what this one had left open in it (`closing`). */
-  private _writeSystemRow(conversationId: string, row: Record<string, unknown> & { kind: string }, dedupeKey: string, closing = false): string | null {
+  private _writeSystemRow(conversationId: string, row: Record<string, unknown> & { kind: string }, dedupeKey: string, closing = false, turn?: { id: string; endedAt: string }): string | null {
     if (this._disposed) return null
     try {
       const conversation = getAgentConversation(this._db, conversationId)
@@ -2597,13 +2582,37 @@ export class AgentChatManager {
       })
       if (existing.length > 0) return null
       const content = { ...row, dedupeKey }
-      const message = addAgentMessage(this._db, { conversationId, role: 'system', content: JSON.stringify(content) })
+      const message = addAgentMessage(this._db, { conversationId, role: 'system', content: JSON.stringify(content), ...(turn ? { coreTurnId: turn.id, span: { startedAt: turn.endedAt, endedAt: turn.endedAt } } : {}) })
       this._broadcast({ type: 'agent_system_row', conversationId, messageId: message.id, ...content, timestamp: message.created_at })
       return message.id
     } catch (err) {
       console.error(`[agent-chat] postSystemRow failed (${conversationId}):`, err)
       return null
     }
+  }
+
+  /**
+   * How a turn that did not end by itself ended, in the conversation, once: after a reload and on another computer it is
+   * still there. `turnId` null: it had not begun. Also in a mission that another computer has: it closes what was open here.
+   */
+  private _postTurnEnd(conversationId: string, end: { turnId: string | null; status: 'stopped' | 'interrupted' | 'failed'; code: string; detail?: string | null; startedAt?: string; endedAt?: string }): boolean {
+    const turnId = end.turnId ?? randomUUID()
+    // Not before the last thing it said or did: things of the same millisecond are stored one after another.
+    const { last } = this._db.prepare('SELECT MAX(created_at) AS last FROM agent_messages WHERE conversation_id = ? AND core_turn_id = ?').get(conversationId, turnId) as { last: string | null }
+    const endedAt = new Date(Math.max(Date.parse(end.endedAt ?? new Date().toISOString()), last ? Date.parse(`${last.replace(' ', 'T')}Z`) : 0)).toISOString()
+    return this._writeSystemRow(conversationId, {
+      kind: TURN_END_KIND, v: 1, turnId, status: end.status, code: end.code,
+      provider: getAgentConversation(this._db, conversationId)?.provider,
+      ...(end.detail ? { detail: end.detail.slice(0, MAX_END_DETAIL) } : {}),
+      startedAt: end.startedAt ?? this._turnStartedAt.get(conversationId) ?? endedAt, endedAt,
+    }, `${TURN_END_KIND}:${turnId}`, true, { id: turnId, endedAt }) !== null
+  }
+
+  /** A turn of the person that failed: it is told in the conversation, and to whoever is looking. `detail`: the provider's own words. */
+  private _failTurn(conversationId: string, turnId: string | null, error: string, { code, endCode = endCodeOf(error, code), detail }: { code?: string; endCode?: string; detail?: string } = {}): void {
+    const provider = getAgentConversation(this._db, conversationId)?.provider
+    const isStored = this._postTurnEnd(conversationId, { turnId, status: 'failed', code: endCode, detail: detail ?? (endCode === 'other' || endCode === 'policy_unenforceable' ? error : null) })
+    this._emitError(conversationId, error, { ...(code && provider ? { code, provider } : {}), ...(isStored ? { stored: true } : {}) })
   }
 
   /**
@@ -2773,29 +2782,6 @@ export class AgentChatManager {
     this._queue.delete(conversationId)
     this._turnSnapshotVersion += 1
     this._broadcast({ type: 'agent_queue_cleared', conversationId, messages: [...uncertain, ...cancelled.map(({ message }) => message)], timestamp: new Date().toISOString() })
-  }
-
-  /**
-   * Copy the images a turn generated (adapter `image` events, from Core
-   * `turn.image`) into the conversation's attachments, once per image. A file
-   * that is missing or not an image is skipped with a warning: the reply text
-   * is never lost because of it.
-   */
-  private _importTurnImages(conversationId: string, events: readonly AdapterEvent[]): string[] {
-    const ids: string[] = []
-    const seen = new Set<string>()
-    for (const event of events) {
-      if (event.kind !== 'image' || seen.has(event.imageId)) continue
-      seen.add(event.imageId)
-      try {
-        const attachment = attachmentManager.importAgentGeneratedImage(conversationId, event.path)
-        if (attachment) ids.push(attachment.id)
-        else console.warn(`[agent-chat] generated image skipped (${conversationId}): ${event.path} is missing or not an image`)
-      } catch (error) {
-        console.warn(`[agent-chat] generated image not attached (${conversationId}): ${error instanceof Error ? error.message : String(error)}`)
-      }
-    }
-    return ids
   }
 
   /** The network waits stored in the database (none when they cannot be read). */
@@ -3347,10 +3333,20 @@ export class AgentChatManager {
     return { working: [...working] }
   }
 
-  private _emitError(conversationId: string, error: string, detail?: { code: string; provider: string }): void {
+  private _emitError(conversationId: string, error: string, detail?: { code?: string; provider?: string; stored?: true }): void {
     if (this._disposed) return
     this._broadcast({ type: 'agent_error', conversationId, error, ...(detail ?? {}), timestamp: new Date().toISOString() })
   }
+}
+
+/** The row that says how a turn that did not end by itself ended. */
+export const TURN_END_KIND = 'turn-end'
+const MAX_END_DETAIL = 300
+/** The causes that a person can do something about have words of their own in every client; the rest are told with the provider's. */
+function endCodeOf(error: string, code?: string): string {
+  if (code === 'policy_unenforceable') return code
+  if (/A tool call produced no provider activity before the tool inactivity limit/i.test(error)) return 'tool_inactivity'
+  return /No provider activity before the inactivity limit/i.test(error) ? 'provider_inactivity' : 'other'
 }
 
 /** How a turn that was stopped before it was sent ends: nothing was said and nothing was spent. */

@@ -66,7 +66,7 @@ type TopicName = 'tickets' | 'rails' | 'spending' | 'missions'
 
 function topicFor(type: string): TopicName | 'hub' | null {
   switch (type) {
-    case 'agent_stream': case 'agent_done': case 'agent_partial': case 'agent_error': case 'agent_title':
+    case 'agent_stream': case 'agent_done': case 'agent_message': case 'agent_error': case 'agent_title':
     case 'agent_tool': case 'agent_tool_result': case 'agent_queued': case 'agent_dequeued': case 'agent_steered':
     case 'agent_queue_edited': case 'agent_queue_removed': case 'agent_queue_cleared': case 'agent_input_receipt': case 'agent_input_started':
     case 'background_process.started': case 'background_process.updated': case 'background_process.exited':
