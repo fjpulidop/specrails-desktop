@@ -21,7 +21,7 @@ export function askable({ computers, projects, orders }: Pick<CloudView, 'comput
   return orders.ready && computer && project ? { computer, why: whyNotAsked(computer, project.id) } : null
 }
 
-/** What is asked: "Stop Spec #7 «Export»". */
+/** What is asked: "Stop Spec #7 “Export”". */
 export function orderWords(t: T, { kind, item, title }: Pick<OrderView, 'kind' | 'item' | 'title'>): string {
   const [what, key] = (item ?? '').split('/')
   if (!kind || !key || !i18n.exists(`cloudProfiles:orders.kind.${kind}`)) return t('orders.something')
