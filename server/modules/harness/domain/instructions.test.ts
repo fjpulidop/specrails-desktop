@@ -36,6 +36,8 @@ describe('what the agent building a Spec is told', () => {
     expect(BUILD_INSTRUCTIONS).toContain('with what the project already runs on: never a new dependency for it, nor a program the project does not ask for')
     // Inside an assistant's sandbox a browser may start and never open a page: the machine runs that test, its shell does not.
     expect(BUILD_INSTRUCTIONS).toContain('prove runs that test outside of it')
+    // Started without them, it puts a system window in front of the person that asks for the password of their keychain.
+    expect(BUILD_INSTRUCTIONS).toContain('--use-mock-keychain and --password-store=basic')
   })
 
   it('writes to the person in the language of their Spec: what starts a build is not theirs', () => {
