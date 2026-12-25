@@ -158,6 +158,9 @@ const mounted = initI18n().then(() => {
   )
 })
 
+// Here the screens of the app come over the network, each when it is opened. One that does not come leaves the app empty: the page offers to start again.
+window.addEventListener('vite:preloadError', () => window.parent.postMessage({ type: 'specrails-demo:lost' }, '*'))
+
 /** The scene is on screen: the page around the demo can uncover it. */
 const ready = (): void => {
   window.parent.postMessage({ type: 'specrails-demo:ready', scene: demoScene.id }, '*')

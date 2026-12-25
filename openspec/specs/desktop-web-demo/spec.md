@@ -50,6 +50,13 @@ The demo SHALL open on the mission named by `?mission=` when the scene has it, a
 - **WHEN** a page opens `demo.html?scene=companion&mission=demo-mission-55`
 - **THEN** the app shows that mission, waiting for its answer
 
+### Requirement: The page knows whether its scene is there
+The demo SHALL tell the page around it when the scene is drawn, and when a screen that the app opens did not come over the network, so that the page can offer to start again.
+
+#### Scenario: The connection is lost
+- **WHEN** a visitor opens a screen whose files do not arrive
+- **THEN** the page hears of it, instead of showing the window of an app that is no longer there
+
 ### Requirement: Every release carries the demo
 Each Desktop release SHALL attach the demo build and its checksum, after every scene has been opened in a browser and a phone beside it has been answered.
 
