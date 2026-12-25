@@ -932,17 +932,17 @@ it('migration 58 adds what the phones were told, which goes with its document, a
     let ledger = createNoticeLedger(connection)
     expect([ledger.phones(), ledger.waitedFor()]).toEqual([[], []])
     const [found] = ledger.changed('p1', ['mac'])
-    expect(found).toEqual({ name, recordId: 'r1', rev: 3, changedAt: 9, mark: 4, before: null, isGone: false })
-    ledger.look('p1', found!); ledger.note('p1', name, 'ready:1', 5); ledger.setOn('phone', true)
+    expect(found).toEqual({ name, recordId: 'r1', rev: 3, changedAt: 9, mark: 4, before: null })
+    ledger.look('p1', found!); ledger.note('p1', name, 'ready:1', 5); ledger.setOn('phone', 5)
     ledger.queue({ phone: 'phone', profile: 'p1', name, fact: 'ready:1', kind: 'ready', until: 50, nextAt: 5 })
     connection.exec('DELETE FROM schema_migrations WHERE version = 58')
     connection.close()
     connection = initDesktopDb(file)
     ledger = createNoticeLedger(connection)
-    expect([ledger.changed('p1', ['mac']), [...ledger.facts('p1', name)], ledger.phone('phone').isOn, ledger.waiting('phone').length]).toEqual([[], ['ready:1'], true, 1])
+    expect([ledger.changed('p1', ['mac']), [...ledger.facts('p1', name)], ledger.phone('phone').onSince, ledger.waiting('phone').length]).toEqual([[], ['ready:1'], 5, 1])
     // A profile takes with it what was known of what it had. What a phone wants is not of a profile.
     createCloudStore(connection).forgetProfile('p1')
-    expect([ledger.facts('p1', name).size, ledger.waitedFor(), ledger.phone('phone').isOn]).toEqual([0, [], true])
+    expect([ledger.facts('p1', name).size, ledger.waitedFor(), ledger.phone('phone').onSince]).toEqual([0, [], 5])
   } finally { if (connection.open) connection.close(); fs.rmSync(root, { recursive: true, force: true }) }
 })
 

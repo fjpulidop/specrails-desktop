@@ -51,6 +51,10 @@ const view = (computer: TestComputer, one = mobile) => computer.cloud.view().com
 const answer = (status: number, retryAfter: string | null = null) => async () => ({ status, retryAfter })
 const waits = (computer: TestComputer, one = mobile): number => createNoticeLedger(computer.db).waiting(one.id).length
 const card = (name: string, seen = 's1'): MissionAsk => ({ card: name, seen, kind: 'choice', title: 'Which?', options: [] }) as unknown as MissionAsk
+/** As the app writes when a mission began. */
+const second = (computer: TestComputer): string => at(computer).slice(0, 19).replace('T', ' ')
+/** A Spec that begins now, and has already stopped. */
+function begins(computer: TestComputer, project: MemoryProject, number: number, name: string): void { project.set(`spec/${number}`, spec(number, name)); project.edit(number, ({ record }) => { record.createdAt = at(computer) }); stop(computer, project, number) }
 const M = missionId('m')
 /** A mission of the Mac, already known. */
 async function openMission(): Promise<void> { mac.missions.open(M, 'atlas'); mac.missions.say(M, 'hello', 'Hello'); await now() }
@@ -229,7 +233,7 @@ describe('nothing leaves', () => {
     expect(mac.pushed.length).toBe(1)
     // In again, it is another computer, and the phone has left nothing for it.
     await mac.signIn(); await soon()
-    expect([mac.pushed.length, waits(mac), createNoticeLedger(mac.db).phone(mobile.id)]).toMatchObject([1, 0, { isOn: false, sends: true }])
+    expect([mac.pushed.length, waits(mac), createNoticeLedger(mac.db).phone(mobile.id)]).toMatchObject([1, 0, { onSince: null, sends: true }])
   })
   it('of what another person had, and nothing of it is remembered', async () => {
     await turnOn(); mac.delivers = answer(500); stop(mac, onMac, 15); await now(); mac.cloud.notices.send(mobile.id, false)
@@ -268,10 +272,29 @@ describe('each thing is told once', () => {
     await soon()
     expect(said(mac)).toHaveLength(1)
   })
+  it('also what a mission asks before anybody has looked at it, when it began after the phone turned them on', async () => {
+    later(MINUTE); mac.missions.open(M, 'atlas', { created_at: second(mac) }); asks(mac, card('c1')); await now()
+    expect([said(mac), waits(mac)]).toEqual([[], 1])
+    await soon()
+    expect([said(mac), said(pc)]).toEqual([[`An agent is waiting for your choice | atlas · Mission ${M}`], []])
+  })
+  it('also a Spec that began and stopped while the cloud did not answer, though Specrails was closed meanwhile', async () => {
+    later(MINUTE); server.offline = true; begins(mac, onMac, 18, 'Eighteen'); await now(); mac.restart(); await now()
+    server.offline = false; await soon()
+    expect([said(mac), said(pc)]).toEqual([['A Spec has stopped | atlas · Eighteen'], []])
+  })
+  it('but not on a phone that turned them on after it began', async () => {
+    const other = await letPhoneIn(mac, 'Tablet')
+    later(MINUTE); mac.missions.open(M, 'atlas', { created_at: second(mac) }); asks(mac, card('c1')); await other.leave([idOf(mac)]); await soon(); await soon()
+    expect([view(mac, other)?.on, said(mac).length, waits(mac, other)]).toEqual([true, 1, 0])
+  })
   it('and not what was there from before a project went up', async () => {
-    const old = mac.addProject('old'); old.set('spec/1', spec(1, 'One')); stop(mac, old, 1); stop(mac, onMac, 15)
+    later(MINUTE); const old = mac.addProject('old'); begins(mac, old, 1, 'One'); stop(mac, onMac, 15)
     await mac.cloud.share('old', atlas.profile); await soon()
     expect(said(mac)).toEqual(['A Spec has stopped | atlas · Fifteen'])
+    // What begins in it from now on is news.
+    begins(mac, old, 2, 'Two'); await soon()
+    expect(said(mac).slice(1)).toEqual(['A Spec has stopped | old · Two'])
   })
   it('also when the server goes back to a copy', async () => {
     const copy = structuredClone(server.data); stop(mac, onMac, 15); await now(); stop(mac, onMac, 16); await now()
@@ -356,11 +379,11 @@ describe('each thing is told once', () => {
     onMac.edit(15, ({ record }) => { Object.assign(record, { state: 'stopped', stop: { rule: 'personOnly', reason: 'x', at: at(mac) } }); record.amendments = [{ id: 'A1', change: 'changed', criterionId: 'C1', reason: 'x', at: at(mac), by: 'agent', state: 'pending' }] as unknown as Json[] }); await soon(); await soon()
     expect(said(mac)).toEqual(['A Spec needs something only you can do | atlas · Fifteen'])
   })
-  it('one that is deleted and comes back is seen for the first time', async () => {
-    stop(mac, onMac, 15); await now(); const document = onMac.documents.get('spec/15')!
-    onMac.set('spec/15', null); await soon(); onMac.set('spec/15', document); await soon()
+  it('one that is deleted and comes back tells only what is new', async () => {
+    later(MINUTE); begins(mac, onMac, 18, 'Eighteen'); await now(); const document = onMac.documents.get('spec/18')!
+    onMac.set('spec/18', null); await soon(); onMac.set('spec/18', document); await soon()
     expect(said(mac)).toHaveLength(1)
-    later(MINUTE); stop(mac, onMac, 15); await soon()
+    later(MINUTE); stop(mac, onMac, 18); await soon()
     expect(said(mac)).toHaveLength(2)
   })
 })
