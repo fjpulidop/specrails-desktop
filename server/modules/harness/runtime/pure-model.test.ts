@@ -11,6 +11,7 @@ vi.mock('../../../util/cli-prompt', () => ({ spawnAiCli: (binary: string, args: 
   return child
 } }))
 vi.mock('../../../transient-children', () => ({ trackTransientChild: vi.fn() }))
+vi.unmock('./pure-model')
 
 import { PureModelError, runPureModel } from './pure-model'
 

@@ -8,6 +8,9 @@ import { readStore, resolveTicketStoragePath, type Ticket } from '../../specs/ru
 import { getProjectRepositories, resolveProjectRepository } from '../../../project-repositories'
 import { resolveSafePath, isDeniedRelPath } from '../../code/runtime/code-explorer-router'
 import { projectGuide } from './project-guide'
+import { decidedBefore } from '../../specs/domain/decided-before'
+import { listSpecRecords } from '../../specs/runtime/spec-record-store'
+import { projectHomeDir } from '../../../install-config-path'
 
 export interface AgentContextReference {
   kind: string
@@ -30,6 +33,8 @@ interface AgentContextResolverDeps {
   desktopDb: DbInstance
   registry?: AgentContextRegistry | null
   fallbackProjectId?: string | null
+  /** Whose turn it is: what they decided in this same mission is in it already. */
+  conversationId?: string
 }
 
 const MAX_BLOCK_CHARS = 28_000
@@ -371,8 +376,15 @@ export function buildAgentProjectContextBlock(deps: AgentContextResolverDeps): s
     }
   }
   const project = deps.fallbackProjectId ? resolveProject({ kind: 'project', id: deps.fallbackProjectId, label: '', token: '' }, deps).project : null
-  const guide = project ? projectGuide(project) : ''
-  return [clipMultiline(lines.join('\n\n'), 6500), ...(guide ? [`${PROJECT_GUIDE_HEADING}\n\n${guide}`] : [])].join('\n\n')
+  const said = project ? [projectGuide(project), alreadyDecided(project, deps.conversationId)].filter(Boolean) : []
+  return [clipMultiline(lines.join('\n\n'), 6500), ...(said.length ? [PROJECT_GUIDE_HEADING, ...said] : [])].join('\n\n')
+}
+/** What the person settled in earlier Specs of the project, in other missions. */
+function alreadyDecided(project: Pick<ProjectRow, 'slug'>, conversationId: string | undefined): string {
+  try {
+    const records = listSpecRecords(projectHomeDir(project.slug)), text = decidedBefore(records, records.filter(record => conversationId !== undefined && record.conversationId === conversationId).map(record => record.id))
+    return text && `### What they already decided here, in earlier Specs (the newest first, and it wins)\n\n${text}`
+  } catch { return '' }
 }
 
 const PROJECT_SNAPSHOT_HEADING = '## Current Specrails project snapshot'

@@ -22,7 +22,7 @@
   "summary.code_tree": "{{count}} file e cartelle{{more}}.",
   "summary.code_find": "{{count}} file corrispondono a \"{{query}}\".",
   "summary.code_search": "{{count}} righe corrispondono a \"{{query}}\".",
-  "summary.code_search_none": "Nessuna riga corrisponde a \"{{query}}\".",
+  "summary.code_search_none": "Nessuna riga corrisponde a \"{{query}}\". Non si cerca nei nomi che iniziano con un punto (.github, .env…), nei file di lock e nelle cartelle di build.",
   "summary.code_search_literal": "Il testo viene cercato così come è scritto, non come espressione regolare.",
   "summary.code_search_any": "Nessuna riga contiene \"{{query}}\" così come è scritto, quindi ogni parte è stata cercata da sola.",
   "summary.code_search_more": "Le prime {{count}} di {{total}} righe che corrispondono a \"{{query}}\", in {{files}} file. Restringi path o query per vedere il resto.",

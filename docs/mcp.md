@@ -176,7 +176,7 @@ The app's own mission agents get the same 11 tools plus the first-party
 `specrails_mission`: `plan` (the agent's plan in its mission),
 `acknowledge_updates` / `acknowledge_inputs`, `subagent_*` (when Specrails
 launches the mission's sub-agents), and the agent's own Spec: `intent` (define
-it; several in order with `step`/`plan`), `spec` (what is left), `decide`,
+it, whole; a big one as a `plan` with its `steps`), `spec` (what is left), `decide`,
 `amend`, `prove`, `verify`, `deliver`, `stop`. All tools load up front except
 `specrails_providers`, which stays deferred so the client's tool search stays
 on. The server instructions are a shorter in-app version: whether the person is

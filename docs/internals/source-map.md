@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1625 source/build files. Nearby tests are linked where names
+Includes 1636 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -1239,6 +1239,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [core-update-manager.ts](../../server/core-update-manager.ts) · [test](../../server/core-update-manager.test.ts)
 - [data-home-lock.ts](../../server/data-home-lock.ts) · [test](../../server/data-home-lock.test.ts)
 - [db.ts](../../server/db.ts) · [test](../../server/db.test.ts)
+- [defining-host.ts](../../server/defining-host.ts) · [test](../../server/defining-host.test.ts)
 - [dev-ports.ts](../../server/dev-ports.ts) · [test](../../server/dev-ports.test.ts)
 - [docs-router.ts](../../server/docs-router.ts) · [test](../../server/docs-router.test.ts)
 - [external-mcp.ts](../../server/external-mcp.ts) · [test](../../server/external-mcp.test.ts)
@@ -1254,7 +1255,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [index.ts](../../server/index.ts)
 - [install-config-path.ts](../../server/install-config-path.ts) · [test](../../server/install-config-path.test.ts)
 - [integration-branch.ts](../../server/integration-branch.ts) · [test](../../server/integration-branch.test.ts)
-- [intent-reader-deps.ts](../../server/intent-reader-deps.ts)
+- [intent-reader-deps.ts](../../server/intent-reader-deps.ts) · [test](../../server/intent-reader-deps.test.ts)
 - [internal-api.ts](../../server/internal-api.ts) · [test](../../server/internal-api.test.ts)
 - [jira-router.ts](../../server/jira-router.ts) · [test](../../server/jira-router.test.ts)
 - [legacy-migration.ts](../../server/legacy-migration.ts) · [test](../../server/legacy-migration.test.ts)
@@ -1325,6 +1326,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [project-router-tickets-build.ts](../../server/project-router-tickets-build.ts) · [test](../../server/project-router-tickets-build.test.ts)
 - [project-router-tickets-bulk.ts](../../server/project-router-tickets-bulk.ts) · [test](../../server/project-router-tickets-bulk.test.ts)
 - [project-router-tickets-crud.ts](../../server/project-router-tickets-crud.ts)
+- [project-router-tickets-define.ts](../../server/project-router-tickets-define.ts)
 - [project-router-tickets-history.ts](../../server/project-router-tickets-history.ts) · [test](../../server/project-router-tickets-history.test.ts)
 - [project-router-tickets-record.ts](../../server/project-router-tickets-record.ts) · [test](../../server/project-router-tickets-record.test.ts)
 - [project-router-tickets-shared.ts](../../server/project-router-tickets-shared.ts)
@@ -1449,6 +1451,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [index.ts](../../server/mcp/v2/tools/index.ts)
 - [insights.ts](../../server/mcp/v2/tools/insights.ts) · [test](../../server/mcp/v2/tools/insights.test.ts)
 - [integrations.ts](../../server/mcp/v2/tools/integrations.ts) · [test](../../server/mcp/v2/tools/integrations.test.ts)
+- [mission-intent.ts](../../server/mcp/v2/tools/mission-intent.ts) · [test](../../server/mcp/v2/tools/mission-intent.test.ts)
 - [mission-spec.ts](../../server/mcp/v2/tools/mission-spec.ts) · [test](../../server/mcp/v2/tools/mission-spec.test.ts)
 - [mission.ts](../../server/mcp/v2/tools/mission.ts) · [test](../../server/mcp/v2/tools/mission.test.ts)
 - [missions.ts](../../server/mcp/v2/tools/missions.ts) · [test](../../server/mcp/v2/tools/missions.test.ts)
@@ -1834,6 +1837,9 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 ## server/modules/harness/domain
 
 - [instructions.ts](../../server/modules/harness/domain/instructions.ts) · [test](../../server/modules/harness/domain/instructions.test.ts)
+- [intent-answer.ts](../../server/modules/harness/domain/intent-answer.ts) · [test](../../server/modules/harness/domain/intent-answer.test.ts)
+- [intent-input.ts](../../server/modules/harness/domain/intent-input.ts) · [test](../../server/modules/harness/domain/intent-input.test.ts)
+- [intent-news.ts](../../server/modules/harness/domain/intent-news.ts) · [test](../../server/modules/harness/domain/intent-news.test.ts)
 - [intent-reader.ts](../../server/modules/harness/domain/intent-reader.ts) · [test](../../server/modules/harness/domain/intent-reader.test.ts)
 - [reviewer.ts](../../server/modules/harness/domain/reviewer.ts) · [test](../../server/modules/harness/domain/reviewer.test.ts)
 - [supervisor.ts](../../server/modules/harness/domain/supervisor.ts) · [test](../../server/modules/harness/domain/supervisor.test.ts)
@@ -1852,12 +1858,15 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [change-measure.ts](../../server/modules/harness/runtime/change-measure.ts) · [test](../../server/modules/harness/runtime/change-measure.test.ts)
 - [checkout-release.ts](../../server/modules/harness/runtime/checkout-release.ts) · [test](../../server/modules/harness/runtime/checkout-release.test.ts)
 - [core-verification.ts](../../server/modules/harness/runtime/core-verification.ts) · [test](../../server/modules/harness/runtime/core-verification.test.ts)
+- [define-service.ts](../../server/modules/harness/runtime/define-service.ts) · [test](../../server/modules/harness/runtime/define-service.test.ts)
 - [deliver-service.ts](../../server/modules/harness/runtime/deliver-service.ts) · [test](../../server/modules/harness/runtime/deliver-service.test.ts)
 - [delivered-branch.ts](../../server/modules/harness/runtime/delivered-branch.ts) · [test](../../server/modules/harness/runtime/delivered-branch.test.ts)
 - [delivery-waiting.ts](../../server/modules/harness/runtime/delivery-waiting.ts)
 - [harness-failure.ts](../../server/modules/harness/runtime/harness-failure.ts)
 - [harness-hosts.ts](../../server/modules/harness/runtime/harness-hosts.ts)
-- [intent-reading.ts](../../server/modules/harness/runtime/intent-reading.ts)
+- [intent-host.ts](../../server/modules/harness/runtime/intent-host.ts) · [test](../../server/modules/harness/runtime/intent-host.test.ts)
+- [intent-news.ts](../../server/modules/harness/runtime/intent-news.ts) · [test](../../server/modules/harness/runtime/intent-news.test.ts)
+- [intent-reading.ts](../../server/modules/harness/runtime/intent-reading.ts) · [test](../../server/modules/harness/runtime/intent-reading.test.ts)
 - [intent-service.ts](../../server/modules/harness/runtime/intent-service.ts) · [test](../../server/modules/harness/runtime/intent-service.test.ts)
 - [intent-shown.ts](../../server/modules/harness/runtime/intent-shown.ts)
 - [kept-agreements.ts](../../server/modules/harness/runtime/kept-agreements.ts)
@@ -1934,6 +1943,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [person-messages.ts](../../server/modules/missions/runtime/person-messages.ts) · [test](../../server/modules/missions/runtime/person-messages.test.ts)
 - [project-guide.ts](../../server/modules/missions/runtime/project-guide.ts) · [test](../../server/modules/missions/runtime/project-guide.test.ts)
 - [session-renewal.ts](../../server/modules/missions/runtime/session-renewal.ts) · [test](../../server/modules/missions/runtime/session-renewal.test.ts)
+- [turn-news.ts](../../server/modules/missions/runtime/turn-news.ts) · [test](../../server/modules/missions/runtime/turn-news.test.ts)
 - [turn-text.ts](../../server/modules/missions/runtime/turn-text.ts) · [test](../../server/modules/missions/runtime/turn-text.test.ts)
 
 ## server/modules/onboarding
@@ -2022,6 +2032,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 ## server/modules/specs/domain
 
 - [auto-check.ts](../../server/modules/specs/domain/auto-check.ts) · [test](../../server/modules/specs/domain/auto-check.test.ts)
+- [decided-before.ts](../../server/modules/specs/domain/decided-before.ts) · [test](../../server/modules/specs/domain/decided-before.test.ts)
 - [intent-card.ts](../../server/modules/specs/domain/intent-card.ts) · [test](../../server/modules/specs/domain/intent-card.test.ts)
 - [intent.ts](../../server/modules/specs/domain/intent.ts) · [test](../../server/modules/specs/domain/intent.test.ts)
 - [non-goals.ts](../../server/modules/specs/domain/non-goals.ts) · [test](../../server/modules/specs/domain/non-goals.test.ts)

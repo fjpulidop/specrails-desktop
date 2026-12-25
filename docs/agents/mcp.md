@@ -300,7 +300,7 @@ jira_* sync, plugins_* (incl. Headroom), code_* exploration, git_* (info, status
 | `plugins_health` | read | — | On-demand verify of one installed plugin (id), or Headroom diagnostics (id: headroom). |
 | `code_tree` | read | — | The file tree, every file by default. options: filter (all\|touched-by-ai: files earlier AI runs touched, history), dir (one folder's own children, folders first; "." the root), withProvenance, ticketId, jobId. Pages with cursor. |
 | `code_find` | read | — | Requires `query`. Locates files by name, path suffix or fragment (ranked project-relative paths). Searches every repository when repository is omitted. |
-| `code_search` | read | — | Requires `query`. Literal source search (not regex; `a\|b` finds lines with either) over every file Git does not ignore. path narrows to a folder or a file; options.caseSensitive. Searches every repository when repository is omitted. The summary says when it was cut, and why. |
+| `code_search` | read | — | Requires `query`. Literal source search (not regex; `a\|b` finds lines with either) over every file Git does not ignore, except names that begin with a dot, lock files and build folders. path narrows to a folder or a file; options.caseSensitive. Searches every repository when repository is omitted. The summary says when it was cut, and why. |
 | `code_read` | read | — | Requires `path`. A bounded page of a file with its content hash. options: startLine (default 1), endLine (default start+199, ≤ 500 lines), startColumn (resume a split line), expectedHash (refuse a changed file). Next page: nextLine. |
 | `code_summary` | per call | per call | Requires `path`. The stored plain-language summary of a file. options.regenerate:true asks the AI for a new one (async; within the monthly summaries limit; options.overrideBudget goes past it). |
 | `code_story` | read | — | Requires `path`. The construction story of a file: the specs and runs that built it, oldest first. |
@@ -363,7 +363,7 @@ Read with `specrails_system(help, topic:"<id>")` or the resource `specrails://gu
 | `state-and-offers` | status, hold, offers, recommended and how to act on them |
 | `waiting-and-events` | following Specs, chains and missions without polling |
 | `permissions-and-confirmations` | tiers, confirmation classes, confirmTokens, what only the person does |
-| `defining-specs` | defining work as an Intent, its checks, saving it as a Spec |
+| `defining-specs` | defining work as an Intent, answering it, agreeing to it |
 | `building-and-delivering` | starting a build, the rules, proofs, verification, the deliver gate, a stopped Spec |
 | `chains` | several Specs built in order on one branch and one pull request |
 | `missions` | agent conversations: talking, cards, queues, attachments |

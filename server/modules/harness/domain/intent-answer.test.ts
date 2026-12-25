@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest'
+import { changeIntentPart, defineIntent } from '../../specs/domain/intent-card'
+import { newIntent } from '../../specs/domain/spec-record'
+import { intentAnswer, numbersOf, toldApart, type AnsweredIntent } from './intent-answer'
+
+const NOW = '2026-12-22T10:00:00.000Z'
+const mark = { id: 'M1', about: 'criterion' as const, criterionId: 'C2', text: 'Which rows?', suggestion: 'It has a row for each customer.' }
+const said = (intent: Partial<AnsweredIntent>): string => intentAnswer([{ id: 12, next: 'done', ...intent }])
+
+describe('what an agent is answered when it presents an Intent', () => {
+  it('is how it stands and the one thing that is next', () => {
+    expect(said({ created: true, numbers: 'Its criteria are C1–C3, in the order you sent them.' })).toBe('Spec 12: the user has its card. Its criteria are C1–C3, in the order you sent them.\nRead and ready. Give your short reply; the user has the card.')
+    expect(said({ next: 'asks' })).toBe('Spec 12: corrected.\nReady but for the questions the user has in front.')
+    expect(said({ next: 'not-looked' })).toContain('open the project, then send found')
+    expect(said({ next: 'failed', detail: 'The limit is used up.' })).toContain('It is stored, but it could not be read (The limit is used up.).')
+    expect(said({ next: 'incomplete', missing: ['It has no title.'] })).toBe('Spec 12: corrected.\nMissing: It has no title.\nSend what is missing with keep: true.')
+  })
+  it('gives the marks with what each is about, and how they are settled', () => {
+    const text = said({ next: 'settle', marks: [mark, { id: 'M2', about: 'coverage', text: 'Nobody in the list.', suggestion: 'With nobody, it has the header.' }, { id: 'M3', about: 'question', text: 'Who may export?', who: 'person' }] })
+    expect(text).toContain('- M1 (C2): Which rows? Instead: "It has a row for each customer."\n- M2 (missing): Nobody in the list. Add: "With nobody, it has the header."\n- M3 (a question, only the user can answer it): Who may export?')
+    expect(text).toMatch(/Settle all of it in one more call; it is not for the user\. .*answers: \["M1"\]/)
+  })
+  it('says what they did on the card meanwhile, what was left out, and that their words were their yes only if they were', () => {
+    expect(said({ meanwhile: 'They took out C2.', left: ['There is no mark M9.'] })).toContain('On the card meanwhile: They took out C2. That stays as they have it.\nThere is no mark M9.')
+    expect(said({ said: true })).toContain('call agree now with the same words')
+    expect(said({ said: true, missing: ['It has no title.'], next: 'incomplete' })).not.toContain('agree')
+  })
+  it('speaks for a whole plan with what is most behind, and says which steps were not taken', () => {
+    const steps: AnsweredIntent[] = [{ id: 1, step: 1, next: 'done' }, { id: 2, step: 2, next: 'settle', marks: [mark] }, { id: 3, step: 3, next: 'incomplete', missing: ['It has no title.'] }]
+    const text = intentAnswer(steps, { name: 'Returns', steps: 3 }, [{ step: 4, reason: 'step is a number.' }])
+    expect(text).toMatch(/^The plan "Returns" has 3 steps, built in this order\.\nStep 1, Spec 1: corrected\./)
+    expect(text).toContain('Step 4 was not taken: step is a number. The others are stored: send only this one again, with its step.')
+    expect(text.endsWith('Step 3: Send what is missing with keep: true.')).toBe(true)
+    expect(intentAnswer(steps.slice(0, 2), { name: 'Returns', steps: 2 })).toContain('Marks:\n- M1 (C2)')
+  })
+})
+
+describe('the numbers it is given', () => {
+  const record = defineIntent(newIntent(1, NOW), { criteria: ['a', 'b', 'c'].map(text => ({ text })), decisions: [{ text: 'd', reason: 'r' }] }, 'agent', NOW)
+  it('are all of them the first time, and only the new ones later', () => {
+    expect(numbersOf(undefined, record)).toBe('Its criteria are C1–C3 and its decisions D1, in the order you sent them.')
+    expect(numbersOf(record, defineIntent(record, { keep: true, criteria: [{ text: 'e' }] }, 'agent', NOW))).toBe('New in it: C4, in the order you sent them.')
+    expect(numbersOf(record, changeIntentPart(record, { criterion: 'C1', remove: true }, NOW))).toBe('')
+  })
+})
+
+it('tells in one turn all that waits for it, of every Intent', () => {
+  const text = toldApart([{ id: 1, title: 'Export', marks: [mark], hasWritten: false, asked: [] }, { id: 2, title: 'Import', marks: [], hasWritten: true, asked: ['And the date?'] }])
+  expect(text).toContain('Spec 1, "Export":\nA reader who was not here marked this. Settle it: it is not for the user.\n- M1 (C2)')
+  expect(text).toContain('Spec 2, "Import":\nThe user wrote on the card, as said above. Write what it changes in the Intent.\nThe user asks, from the card: "And the date?"')
+  expect(text).toMatch(/All of it in one specrails_mission\(intent\) call, with keep: true\./)
+})

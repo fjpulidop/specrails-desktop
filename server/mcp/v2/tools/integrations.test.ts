@@ -275,6 +275,7 @@ describe('code explorer', () => {
       route(`GET ${P}/code/search`, { body })
       return (await tool({ action: 'code_search', query, lang })).envelope
     }
+    const notSearched = 'Names that begin with a dot (.github, .env…), lock files and build folders are not searched.'
     const whole = await search({ matches: lines, total: 1, files: 1, truncated: false, truncationReasons: [] })
     expect(whole.summary).toBe('1 lines match "total".')
     expect(whole.data).toEqual({ items: [{ path: 'src/cart.ts', lineNumber: 4, snippet: 'const total = 0' }], truncated: false, total: 1, files: 1 })
@@ -282,8 +283,8 @@ describe('code explorer', () => {
     expect((await search({ matches: lines, total: 212, files: 41, truncated: true, truncationReasons: ['match-limit'] })).summary).toBe('The first 1 of 212 lines that match "total", in 41 files. Narrow path or query to see the rest.')
     expect((await search({ matches: [], total: null, files: 0, truncated: true, truncationReasons: ['file-limit'] })).summary).toMatch(/^The search was cut \(there is more than one search reads\): 0 lines match "total" so far/)
     expect((await search({ matches: [], total: null, files: 0, truncated: true, truncationReasons: ['time-limit'] }, 'total', 'es')).summary).toMatch(/^La búsqueda se ha cortado \(tardaba demasiado\)/)
-    expect((await search({ matches: [], total: 0, files: 0, truncated: false, truncationReasons: [] })).summary).toBe('No line matches "total".')
-    expect((await search({ matches: [], total: 0, files: 0, truncated: false, truncationReasons: [] }, 'total.*cart')).summary).toBe('No line matches "total.*cart". The text is looked for as it is written, not as a regular expression.')
+    expect((await search({ matches: [], total: 0, files: 0, truncated: false, truncationReasons: [] })).summary).toBe(`No line matches "total". ${notSearched}`)
+    expect((await search({ matches: [], total: 0, files: 0, truncated: false, truncationReasons: [] }, 'total.*cart')).summary).toBe(`No line matches "total.*cart". ${notSearched} The text is looked for as it is written, not as a regular expression.`)
     expect((await search({ matches: lines, total: 1, files: 1, anyOf: ['total', 'sum'], truncated: false, truncationReasons: [] }, 'total|sum')).summary).toBe('No line has "total|sum" as it is written, so each part was looked for on its own. 1 lines match "total, sum".')
   })
 

@@ -1,14 +1,13 @@
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
-import { createHash } from 'crypto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { SpecRecordError } from '../../specs/domain/spec-record'
 import { type SpecModelCall, changeSpec, loadSpec, type SpecRecordsEnv } from '../../specs/runtime/spec-records'
-import { acceptCriteria, applyReaderPass, dismissMark, proposeIntent } from '../../specs/domain/spec-record'
-import { writeSpecRecord } from '../../specs/runtime/spec-record-store'
-import { mutateStore, readStore } from '../../specs/runtime/ticket-store'
-import { HarnessFailure, checkIntent, intentUnread, presentIntent, saveIntent, type ReaderDeps } from './intent-service'
+import { proposeIntent } from '../../specs/domain/spec-record'
+import { readStore } from '../../specs/runtime/ticket-store'
+import { HarnessFailure, checkIntent, intentUnread, missionOf, presentIntent, roomForQuestions, type ReaderDeps } from './intent-service'
+import { createChain } from './chain-service'
+import type { BuildEnv } from './build-service'
 import type { PureModelRequest, PureModelResult } from './pure-model'
 import { PERSON } from '../../specs/domain/spec-history'
 
@@ -42,7 +41,7 @@ describe('defining a Spec', () => {
     expect(presentIntent(PERSON, env, { conversationId: 'conv-2' }, INTENT, 'agent').record.id).not.toBe(first.record.id)
   })
 
-  it('names the repositories its work changes in a project with several, by name, and is not saved without them', async () => {
+  it('names the repositories its work changes in a project with several, by name', () => {
     env = { ...env, repositories: () => [{ id: 'repo-desktop', name: 'specrails-desktop' }, { id: 'repo-web', name: 'specrails-web' }] }
     const first = presentIntent(PERSON, env, { conversationId: 'conv-1' }, INTENT, 'agent')
     expect(first.missing).toContain('It does not say which repositories it changes: name them in repositories (specrails-desktop, specrails-web).')
@@ -50,13 +49,30 @@ describe('defining a Spec', () => {
     const named = presentIntent(PERSON, env, { conversationId: 'conv-1' }, { repositories: ['Specrails-Web', 'repo-desktop', 'specrails-web'] }, 'agent')
     expect(named.record.repositoryIds).toEqual(['repo-web', 'repo-desktop'])
     expect(named.missing.join(' ')).not.toContain('repositories')
-    // A name the project does not have is refused with the ones it has; nothing changes.
-    expect(() => presentIntent(PERSON, env, { conversationId: 'conv-1' }, { repositories: ['specrails-companion'] }, 'agent'))
-      .toThrow('This project has no repository "specrails-companion" to build in: specrails-desktop, specrails-web.')
-    expect(loadSpec(env, first.record.id).record.repositoryIds).toEqual(['repo-web', 'repo-desktop'])
-    // Without them a reader-clean Intent is still not saved.
-    const bare = presentIntent(PERSON, env, { conversationId: 'conv-2' }, { ...INTENT }, 'person')
-    await expect(saveIntent(PERSON, env, bare.record.id, deps())).rejects.toMatchObject({ code: 'not-sufficient', details: ['It does not say which repositories it changes: name them in repositories (specrails-desktop, specrails-web).'] })
+    // A name the project does not have: an agent keeps the rest of what it sent and is told, and a person is refused.
+    const wrong = 'This project has no repository "specrails-companion" to build in: specrails-desktop, specrails-web.'
+    const again = presentIntent(PERSON, env, { conversationId: 'conv-1' }, { repositories: ['specrails-companion'], outcome: 'The list goes out as CSV.' }, 'agent')
+    expect(again).toMatchObject({ left: [wrong], record: { repositoryIds: ['repo-web', 'repo-desktop'], outcome: 'The list goes out as CSV.' } })
+    expect(() => presentIntent(PERSON, env, { id: first.record.id }, { repositories: ['specrails-companion'] }, 'person')).toThrow(wrong)
+  })
+
+  it('takes from an agent all that is right, and says what was left out and whether it is waited for', () => {
+    const sent = presentIntent(PERSON, env, { conversationId: 'conv-1' }, { ...INTENT, criteria: ['There is an Export button.', { text: 'x'.repeat(700) }] as never, found: { places: [{ path: '/work/shop/src/export.ts:12', why: 'builds the rows' }, { path: 'src/gone.ts', why: '' }] } }, 'agent', { place: written => written.includes('export.ts') ? { path: 'src/export.ts' } : undefined })
+    expect(sent.record).toMatchObject({ title: 'Export customers', criteria: [{ id: 'C1', text: 'There is an Export button.' }], found: { places: [{ path: 'src/export.ts', why: 'builds the rows' }] } })
+    expect(sent.waits).toBe(true)
+    expect(sent.left.join('\n')).toMatch(/has 700 characters[\s\S]*src\/gone\.ts is not in the project/)
+  })
+
+  it('shares between the steps of a plan the questions that may wait, and knows whose mission each step is of', () => {
+    const asks = (title: string, count: number) => presentIntent(PERSON, env, title === 'One' ? { conversationId: 'conv-1' } : {}, { ...INTENT, title, openQuestions: Array.from({ length: count }, (_, index) => ({ question: `${title} ${index}?` })) }, 'agent').record
+    const one = asks('One', 2), two = asks('Two', 0)
+    createChain(env as BuildEnv, { name: 'Plan', specs: [one.id, two.id], conversationId: 'conv-1' })
+    expect([roomForQuestions(env, one.id), roomForQuestions(env, two.id), roomForQuestions(env, undefined, [one.id])]).toEqual([3, 1, 1])
+    expect([missionOf(env, one), missionOf(env, two)]).toEqual(['conv-1', 'conv-1'])
+    // Only what is left for the step waits for them, and its agent is told what became of the rest.
+    const more = presentIntent(PERSON, env, { id: two.id }, { openQuestions: [{ question: 'First?' }, { question: 'Second?' }] }, 'agent')
+    expect(more.record.openQuestions).toEqual([{ question: 'First?' }, { question: 'Second?', delegated: true }])
+    expect(more.left).toEqual(['3 questions is the most that wait for them in the whole plan. "Second?": left to whoever builds it.'])
   })
 
   it('is not read while there is not enough to read, and costs nothing then', async () => {
@@ -69,7 +85,7 @@ describe('defining a Spec', () => {
 
   it('is read once in full, then only where it changed, and never again when nothing did', async () => {
     const { record } = presentIntent(PERSON, env, { conversationId: 'conv-1' }, INTENT, 'agent')
-    answers = ['{"marks":[{"about":"criterion","criterion":"C2","text":"\\"works well\\" cannot be observed.","suggestion":"It exports 10,000 customers in under 5 seconds."}]}']
+    answers = ['{"marks":[{"about":"criterion","criterion":"C2","text":"\\"works well\\" cannot be observed.","suggestion":"With more customers than fit in a page, all of them are in the file."}]}']
     const first = await checkIntent(env, record.id, deps())
     expect(first).toMatchObject({ read: true, usage, marks: [{ id: 'M1', criterionId: 'C2', state: 'open' }] })
     expect(asked[0]).toMatchObject({ label: 'Intent reader', provider: 'claude', model: 'sonnet' })
@@ -79,48 +95,12 @@ describe('defining a Spec', () => {
     // What the screen tells the person: nothing is left unread, until something changes.
     expect(intentUnread(record)).toBe(true)
     expect(intentUnread(first.record)).toBe(false)
-    // The person takes the suggestion: only that criterion goes back to the reader.
-    const reworded = changeSpec(PERSON, env, record.id, (current, at) => proposeIntent(current, { criteria: [{ id: 'C1', text: current.criteria[0]!.text }, { id: 'C2', text: 'It exports 10,000 customers in under 5 seconds.' }] }, 'person', at))
+    // It is put as was suggested: only that criterion goes back to the reader.
+    const reworded = changeSpec(PERSON, env, record.id, (current, at) => proposeIntent(current, { criteria: [{ id: 'C1', text: current.criteria[0]!.text }, { id: 'C2', text: 'With more customers than fit in a page, all of them are in the file.' }] }, 'person', at))
     expect(intentUnread(reworded.record)).toBe(true)
     const second = await checkIntent(env, record.id, deps())
     expect(second).toMatchObject({ read: true, marks: [] })
     expect(asked[1]!.userPrompt).toMatch(/Judge only the criteria C2\./)
-  })
-
-  it('is saved by the person once nothing is missing and no mark is left open', async () => {
-    const { record } = presentIntent(PERSON, env, { conversationId: 'conv-1' }, INTENT, 'agent')
-    answers = ['{"marks":[{"about":"coverage","text":"Nothing covers an empty list."}]}']
-    const refused = await saveIntent(PERSON, env, record.id, deps()).catch(error => error)
-    expect(refused).toBeInstanceOf(SpecRecordError)
-    expect(refused).toMatchObject({ code: 'not-sufficient', details: ['The person has not accepted C1, C2.'] })
-    changeSpec(PERSON, env, record.id, (current, at) => acceptCriteria(current, undefined, at))
-    const marked = await saveIntent(PERSON, env, record.id, deps()).catch(error => error)
-    expect(marked).toMatchObject({ code: 'not-sufficient', details: ['M1: Nothing covers an empty list.'] })
-    expect(asked).toHaveLength(1)
-    changeSpec(PERSON, env, record.id, (current, at) => dismissMark(current, 'M1', at))
-    const saved = await saveIntent(PERSON, env, record.id, deps())
-    expect(saved).toMatchObject({ saved: true, read: false, record: { state: 'saved' } })
-    expect(asked).toHaveLength(1)
-    expect(readStore(env.ticketStorePath).tickets[String(record.id)]!.status).toBe('todo')
-    expect(loadSpec(env, record.id).record.marks[0]).toMatchObject({ state: 'dismissed' })
-  })
-
-  it('never saves the Spec that took its number while it was being read', async () => {
-    const mine = presentIntent(PERSON, env, { conversationId: 'conv-1' }, INTENT, 'person').record.id
-    const d = deps()
-    d.runModel = vi.fn(async () => {
-      // Another computer had given the number to an Intent of its own, read and ready: this one moves to the next.
-      const { record } = loadSpec(env, mine), at = '2026-12-01T00:00:00.000Z'
-      mutateStore(null, env.ticketStorePath, store => {
-        store.tickets['9'] = { ...store.tickets[String(mine)]!, id: 9 }
-        store.tickets[String(mine)] = { ...store.tickets[String(mine)]!, title: 'Theirs', created_at: at }
-      })
-      writeSpecRecord(env.projectHome, { ...record, id: 9 })
-      writeSpecRecord(env.projectHome, applyReaderPass({ ...record, title: 'Theirs', createdAt: at }, [], text => createHash('sha256').update(text).digest('hex'), at))
-      return { ...usage, text: '{"marks":[]}' }
-    })
-    await expect(saveIntent(PERSON, env, mine, d)).rejects.toMatchObject({ code: 'renumbered', details: ['9'] })
-    expect(loadSpec(env, mine).record).toMatchObject({ title: 'Theirs', state: 'intent' })
   })
 
   it('tries the reader once more, and then says it is Specrails that failed', async () => {

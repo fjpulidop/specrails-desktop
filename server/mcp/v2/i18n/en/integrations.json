@@ -22,7 +22,7 @@
   "summary.code_tree": "{{count}} files and folders{{more}}.",
   "summary.code_find": "{{count}} files match \"{{query}}\".",
   "summary.code_search": "{{count}} lines match \"{{query}}\".",
-  "summary.code_search_none": "No line matches \"{{query}}\".",
+  "summary.code_search_none": "No line matches \"{{query}}\". Names that begin with a dot (.github, .env…), lock files and build folders are not searched.",
   "summary.code_search_literal": "The text is looked for as it is written, not as a regular expression.",
   "summary.code_search_any": "No line has \"{{query}}\" as it is written, so each part was looked for on its own.",
   "summary.code_search_more": "The first {{count}} of {{total}} lines that match \"{{query}}\", in {{files}} files. Narrow path or query to see the rest.",

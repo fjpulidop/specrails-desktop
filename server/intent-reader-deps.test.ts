@@ -1,0 +1,62 @@
+import fs from 'fs'
+import os from 'os'
+import path from 'path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { initDesktopDb } from './desktop-db'
+import { projectHomeDir } from './install-config-path'
+import { intentReaderDeps } from './intent-reader-deps'
+import { createAgentConversation } from './modules/agents/runtime/agent-store'
+import { READER_MARK_LIMIT } from './modules/harness/domain/intent-reader'
+import { newIntent, proposeIntent, type SpecRecord } from './modules/specs/domain/spec-record'
+import { writeSpecChain, writeSpecRecord } from './modules/specs/runtime/spec-record-store'
+
+const NOW = '2026-12-22T10:00:00.000Z'
+let root: string, previousHome: string | undefined
+let db: ReturnType<typeof initDesktopDb>
+const project = () => ({ id: 'p1', slug: 'shop', path: path.join(root, 'shop'), provider: 'codex' })
+const store = (id: number, title: string, over: Partial<SpecRecord> = {}): SpecRecord => writeSpecRecord(projectHomeDir('shop'), { ...proposeIntent(newIntent(id, NOW), { title }, 'agent', NOW), ...over })
+const plan = (specs: number[], conversationId = 'planner'): void => { writeSpecChain(projectHomeDir('shop'), { id: 'K1', name: 'Plan', specs, state: 'draft', conversationId, createdAt: NOW, updatedAt: NOW }) }
+
+beforeEach(() => {
+  root = fs.mkdtempSync(path.join(os.tmpdir(), 'intent-reader-deps-'))
+  previousHome = process.env.SPECRAILS_REGISTRY_HOME
+  process.env.SPECRAILS_REGISTRY_HOME = path.join(root, 'home')
+  fs.mkdirSync(project().path); db = initDesktopDb(':memory:')
+})
+afterEach(() => {
+  if (previousHome === undefined) delete process.env.SPECRAILS_REGISTRY_HOME
+  else process.env.SPECRAILS_REGISTRY_HOME = previousHome
+  fs.rmSync(root, { recursive: true, force: true })
+})
+
+describe('who reads an Intent, and with what', () => {
+  it('is the model of the mission that defines it, or that planned it, and else the project’s own', () => {
+    const mission = createAgentConversation(db, { provider: 'claude', model: 'opus' }).id
+    expect(intentReaderDeps(db, project(), store(1, 'Export'))).toMatchObject({ provider: 'codex', projectId: 'p1' })
+    expect(intentReaderDeps(db, project(), store(2, 'Import', { conversationId: mission }))).toMatchObject({ provider: 'claude', model: 'opus' })
+    const step = store(3, 'Reports')
+    plan([2, 3], mission)
+    expect(intentReaderDeps(db, project(), step)).toMatchObject({ provider: 'claude', model: 'opus' })
+  })
+
+  it('has the project’s guides and what was decided in earlier Specs of it, not in this one', () => {
+    fs.writeFileSync(path.join(project().path, 'AGENTS.md'), 'Prices are kept in cents.')
+    const answered = (answer: string) => ({ openQuestions: [{ question: 'Which separator?', answer, settledBy: 'person' as const }] })
+    store(1, 'Export', { state: 'closed', ...answered('Semicolon') })
+    const { given } = intentReaderDeps(db, project(), store(2, 'Import', { state: 'saved', ...answered('Comma') }))
+    expect(given!.guide).toContain('Prices are kept in cents.')
+    expect(given!.decided).toBe('- Which separator? Semicolon (Spec 1, Export)')
+    expect(given).not.toHaveProperty('before')
+  })
+
+  it('has the rest of the plan of a step, and room for fewer marks the more steps are read at once', () => {
+    for (const [id, title] of [[1, 'Export'], [2, 'Import'], [3, 'Reports']] as const) store(id, title)
+    plan([1, 2, 3])
+    const { given } = intentReaderDeps(db, project(), store(2, 'Import'))
+    expect([given!.before!.map(step => step.title), given!.beside!.map(step => step.title), given!.most]).toEqual([['Export'], ['Reports'], 4])
+    plan([1, 2])
+    expect(intentReaderDeps(db, project(), store(1, 'Export')).given!.most).toBe(Math.min(READER_MARK_LIMIT, 6))
+    plan(Array.from({ length: 20 }, (_, index) => index + 1))
+    expect(intentReaderDeps(db, project(), store(1, 'Export')).given!.most).toBe(1)
+  })
+})

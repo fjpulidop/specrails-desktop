@@ -22,7 +22,7 @@
   "summary.code_tree": "{{count}} archivos y carpetas{{more}}.",
   "summary.code_find": "{{count}} archivos coinciden con \"{{query}}\".",
   "summary.code_search": "{{count}} líneas coinciden con \"{{query}}\".",
-  "summary.code_search_none": "Ninguna línea coincide con \"{{query}}\".",
+  "summary.code_search_none": "Ninguna línea coincide con \"{{query}}\". No se busca en los nombres que empiezan por un punto (.github, .env…), en los archivos de bloqueo ni en las carpetas de compilación.",
   "summary.code_search_literal": "El texto se busca tal como está escrito, no como expresión regular.",
   "summary.code_search_any": "Ninguna línea tiene \"{{query}}\" tal como está escrito, así que se ha buscado cada parte por separado.",
   "summary.code_search_more": "Las primeras {{count}} de {{total}} líneas que coinciden con \"{{query}}\", en {{files}} archivos. Acota path o query para ver el resto.",

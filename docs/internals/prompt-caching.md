@@ -32,10 +32,10 @@ then the tool definitions, then the earlier messages. A cache write costs about
 The user turn, in order ([agent-chat-manager.ts](../../server/modules/missions/runtime/agent-chat-manager.ts)):
 
 1. The history seed, only when the provider session is fresh.
-2. The header: `[Active project: … | Provider | Model | Reasoning effort | build facts and plan reminder | mission plan rule | Slots | Public GitHub repos | App language | Surface]`. It changes only with the configuration.
+2. The header: `[Active project: … | Provider | Model | Reasoning effort | build facts and plan reminder | Slots | Public GitHub repos | App language | Surface]`. It changes only with the configuration.
 3. The project snapshot ([agent-context-resolver.ts](../../server/modules/missions/runtime/agent-context-resolver.ts)), or a one-line pointer to the one the session already holds.
 4. A review the build agent must address, once (rides the next user turn).
-5. The open plan.
+5. The open plan, and what happened out of the agent's sight since its last turn ([turn-news.ts](../../server/modules/missions/runtime/turn-news.ts)).
 6. The telemetry line (build session): the only volatile values.
 7. The person's message, attachments and resolved references.
 
