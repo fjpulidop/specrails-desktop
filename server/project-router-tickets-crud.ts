@@ -11,13 +11,12 @@ import { validateSpecIntent } from './modules/specs/domain/intent'
 import { normalizeSpecTitle, specDescriptionError } from './modules/specs/runtime/spec-title'
 import { ticketList } from './modules/specs/runtime/ticket-list'
 import { readStore, mutateStore, isValidStatus, isValidPriority, validatePriorityForStatus, priorityProblem, clampShortSummary, normalizeRegressionOfMetadata, type Ticket } from './modules/specs/runtime/ticket-store'
-import type { TicketCreatedMessage, TicketUpdatedMessage, TicketDeletedMessage, LocalTicket, SpecRecordUpdatedMessage } from './types'
+import type { TicketCreatedMessage, TicketUpdatedMessage, TicketDeletedMessage, LocalTicket } from './types'
 import { SpecRecordError } from './modules/specs/domain/spec-record'
-import { cardMoveFollows, followCard, type SpecRecordsEnv } from './modules/specs/runtime/spec-records'
-import { summaryOf } from './modules/harness/runtime/intent-shown'
+import { cardMoveFollows, type SpecRecordsEnv } from './modules/specs/runtime/spec-records'
 import { projectHomeDir } from './install-config-path'
 import { formatDescriptionWithCriteria } from './project-router-helpers'
-import { createRepositoryScope, refusedElsewhere, requireTicketIdParam } from './project-router-tickets-shared'
+import { createRepositoryScope, moveItsSpec, refusedElsewhere, requireTicketIdParam } from './project-router-tickets-shared'
 import { trashTicket } from './project-router-tickets-trash'
 import { ownershipOf } from './modules/cloud-profiles/runtime/binding'
 import type { ProjectRoutesDeps } from './project-router-helpers'
@@ -239,11 +238,9 @@ export function registerTicketCrudRoutes(deps: ProjectRoutesDeps): void {
       }
       const { broadcast, ticketWatcher, jiraSyncManager } = ctx(req)
       if (specFollows) {
-        const followed = followCard(changeAuthor(req), specEnv, Number(ticketId), status)
-        updated = followed.ticket
-        store = { ...store, revision: followed.revision }
-        const record: SpecRecordUpdatedMessage = { type: 'spec_record_updated', projectId: ctx(req).project.id, ticketId: followed.record.id, summary: summaryOf(specEnv, followed.record), timestamp: new Date().toISOString() }
-        broadcast(record)
+        const moved = moveItsSpec(ctx(req), specEnv, changeAuthor(req), Number(ticketId), status)
+        updated = moved.ticket
+        store = { ...store, revision: moved.revision }
       }
       ticketWatcher.notifyDesktopWrite(store.revision)
       const msg: TicketUpdatedMessage = { type: 'ticket_updated', ticket: updated as unknown as LocalTicket, projectId: ctx(req).project.id, timestamp: new Date().toISOString() }
