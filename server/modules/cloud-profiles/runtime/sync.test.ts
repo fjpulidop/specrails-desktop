@@ -61,6 +61,16 @@ describe('a turn for each thing', () => {
     await here().claim({ spec: 15 }); mac.restart(); await settle(mac, pc)
     expect(onServer()).toEqual([])
   })
+  it('a start that is taken back before any round saw it under way gives its turn back, of a Spec and of a chain', async () => {
+    await here().claim({ spec: 15 }); build(atlas.onMac, 15)
+    const spec = await here().claim({ spec: 15 })
+    build(atlas.onMac, 15, 'saved'); spec.abandon(); await settle(mac, pc)
+    expect([there().elsewhere({ spec: 15 }), onServer()]).toEqual([null, []])
+    await here().claim({ chain: 'K1' }); moveChain(atlas.onMac, 'K1', { state: 'running' })
+    const plan = await here().claim({ chain: 'K1' })
+    moveChain(atlas.onMac, 'K1', { state: 'draft' }); plan.abandon(); await settle(mac, pc)
+    expect([there().elsewhere({ chain: 'K1' }), onServer()]).toEqual([null, []])
+  })
   it('a turn that is being given back is not counted on until there is an answer', async () => {
     const { abandon } = await here().claim({ spec: 15 })
     abandon()
