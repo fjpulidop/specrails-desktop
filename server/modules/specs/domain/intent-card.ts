@@ -44,9 +44,10 @@ export interface DefineInput extends Omit<IntentInput, 'openQuestions'> {
 }
 /**
  * What only the host knows. `said`: the person's own message that asked for this change; nothing was in front of them to
- * change the first time. `asks`: how many questions may wait for them in it, when a plan shares them between its steps.
+ * change the first time. `front`: the last words followed in it, and how they had it when they wrote them. `asks`: how
+ * many questions may wait for them in it, when a plan shares them between its steps.
  */
-export interface HostKnows { said?: Said; commits?: SpecFound['commits']; pictures?: SpecRecord['pictures']; /** Null takes it out. */ sketch?: SpecRecord['sketch'] | null; asks?: number }
+export interface HostKnows { said?: Said; front?: { said: Said; record: SpecRecord }; commits?: SpecFound['commits']; pictures?: SpecRecord['pictures']; /** Null takes it out. */ sketch?: SpecRecord['sketch'] | null; asks?: number }
 
 const DECISION_FORM = 'A decision is sent as { id?, text, reason, otherwise?: { text, criteria? }, answers?: [reader\'s mark ids it answers] }.'
 const FOUND_FORM = 'What was found is sent as { places: [{ path, symbol?, why }], today?, reuse?, commands?, discarded? }.'
@@ -115,30 +116,62 @@ export function defineIntent(record: SpecRecord, input: DefineInput, by: SpecAct
   if (asked && theirs) next = settleBeyond(next, knows.asks ?? CARD_LIMITS.asked)
   if (first) return touch(next, now, { wordedAt: now })
   if (by !== 'agent' || wording(next) === wording(record)) return touch(next, now, {})
-  const passed = said ? (record.passed ?? 0) + piecesChanged(record, next) : Infinity
-  return touch(next, now, passed <= IN_PASSING ? { passed } : inFrontAgain(now))
+  const passed = changedInPassing(record, next, knows)
+  return touch(next, now, passed === undefined ? inFrontAgain(now) : { passed })
 }
 /** They have not seen what it says now: a yes given before does not cover it, and what is changed in passing counts from here. */
 const inFrontAgain = (now: string): Partial<SpecRecord> => ({ wordedAt: now, passed: undefined })
 
-/** How much an agent may change on the person's words without them having to look at it again. */
-const IN_PASSING = 2
+/** A word, or a couple of characters where words are not set apart. */
+const A_WORD = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]{1,2}|[\p{L}\p{M}\p{N}]+/gu
+/** How many pieces an agent may change on what the person wrote: one for each word, three at least. A bare yes asks for nothing; what a sentence asks for can be in every criterion. */
+const roomIn = (text: string): number => Math.max(3, text.match(A_WORD)?.length ?? 0)
 /**
- * How much of an Intent a change touches, leaving out what they choose. A person can have asked for a couple of things in
- * passing ("yes, but with a semicolon and no header"). More than that is another Intent, and a yes given before it does
- * not cover it; so is one that says something else of what it is for (`Infinity`).
+ * How many pieces of an Intent have changed since the person wrote the words its agent is following. They can have asked
+ * for a few things in passing ("yes, but with a semicolon and no header"); what settles a mark left on those goes with
+ * them, and what is tidied after them counts with them. Nothing when a yes given with those words does not cover what it
+ * says now: more has changed than they can have asked for, or it was not on their words.
  */
-function piecesChanged(before: SpecRecord, after: SpecRecord): number {
-  const whole = (record: SpecRecord): string => JSON.stringify([record.title, record.problem, record.outcome, record.repositoryIds ?? [], record.seeing ?? '', record.completes ?? '', record.sketch?.hash ?? '', record.careful ?? []])
-  const asks = (record: SpecRecord): string[] => untouchedQuestions(record).map(item => JSON.stringify([item.question, item.options ?? [], item.changes ?? '']))
-  if (whole(before) !== whole(after) || asks(after).some(item => !asks(before).includes(item))) return Infinity
-  const chosen = new Set([before, after].flatMap(record => choicesOf(record).flatMap(choice => choice.wrote.map(item => item.id))))
-  const criteria = (record: SpecRecord): string[] => activeCriteria(record).filter(item => !chosen.has(item.id)).map(item => JSON.stringify([item.id, item.text, item.kind]))
-  const decisions = (record: SpecRecord): string[] => record.decisions.filter(item => item.defining).map(item => JSON.stringify([item.id, item.text, item.reason, item.otherwise ?? null]))
-  // One that is reworded is one piece, though it goes with its old words and comes with its new ones.
-  const between = (was: readonly string[], is: readonly string[]): number => Math.max(was.filter(item => !is.includes(item)).length, is.filter(item => !was.includes(item)).length)
-  return between(criteria(before), criteria(after)) + between(decisions(before), decisions(after)) + between(before.constraints, after.constraints) + between(before.outOfScope, after.outOfScope)
+function changedInPassing(before: SpecRecord, after: SpecRecord, { said, front }: HostKnows): number | undefined {
+  if (!said && before.passed === undefined) return undefined
+  const from = front?.record ?? before, settled = after.marks.flatMap(mark => mark.answeredBy && !from.marks.some(each => each.id === mark.id) ? [mark.answeredBy] : [])
+  const pieces = piecesChanged(from, after)?.filter(([piece]) => !settled.includes(piece))
+  if (!pieces) return undefined
+  // The same change in several of them was said once. When nobody knows any more how they had it, each call counts.
+  const changed = new Set(pieces.map(([, how]) => how)).size + (front ? 0 : before.passed ?? 0)
+  return changed > roomIn((said ?? front?.said)?.text ?? '') ? undefined : changed
 }
+/** A piece of an Intent, and how it changed. */
+type PieceChanged = [piece: string, how: string]
+/** The words that go and the ones that come. An amount is in every example, each with its own figures: they are all one word. */
+function rewording(was: string, is: string): string {
+  const words = (text: string): string[] => text.toLowerCase().replace(/\d+(?:[.,:]\d+)*/g, '#').match(/#|[\p{L}\p{M}]+/gu) ?? []
+  const [before, after] = [words(was), words(is)]
+  return JSON.stringify([before.filter(word => !after.includes(word)), after.filter(word => !before.includes(word))])
+}
+/**
+ * The pieces in which two versions differ, leaving out what the person chooses. What it is called and how it will be seen
+ * follow the rest. Nothing: it changes other repositories, or there is a question or a warning they have not seen.
+ */
+function piecesChanged(before: SpecRecord, after: SpecRecord): PieceChanged[] | undefined {
+  const apart = (record: SpecRecord): string => JSON.stringify([record.repositoryIds ?? [], record.completes ?? ''])
+  const toSee = (record: SpecRecord): string[] => [...untouchedQuestions(record).map(item => JSON.stringify([item.question, item.options ?? [], item.changes ?? ''])), ...record.careful ?? []]
+  if (apart(before) !== apart(after) || toSee(after).some(item => !toSee(before).includes(item))) return undefined
+  const between = (was: ReadonlyMap<string, string>, is: ReadonlyMap<string, string>): PieceChanged[] => {
+    const stays = [...is.keys()].filter(key => was.has(key) && was.get(key) !== is.get(key)), gone = [...was.keys()].filter(key => !is.has(key)), come = [...is.keys()].filter(key => !was.has(key))
+    // Something that goes and something that comes in its place are one piece.
+    const others = (come.length >= gone.length ? come : gone).map((key, at): PieceChanged => [key, come[at] && gone[at] ? rewording(was.get(gone[at])!, is.get(come[at])!) : key])
+    return [...stays.map((key): PieceChanged => [key, rewording(was.get(key)!, is.get(key)!)]), ...others]
+  }
+  const chosen = new Set([before, after].flatMap(record => choicesOf(record).flatMap(choice => choice.wrote.map(item => item.id))))
+  const criteria = (record: SpecRecord): Map<string, string> => new Map(activeCriteria(record).filter(item => !chosen.has(item.id)).map(item => [item.id, JSON.stringify([item.text, item.kind])]))
+  const decisions = (record: SpecRecord): Map<string, string> => new Map(record.decisions.filter(item => item.defining).map(item => [item.id, JSON.stringify([item.text, item.reason, item.otherwise ?? null])]))
+  const lines = (record: SpecRecord): Map<string, string> => new Map([...record.constraints.map(line => `+ ${line}`), ...record.outOfScope.map(line => `- ${line}`)].map(line => [line, line]))
+  const whole = (record: SpecRecord): Map<string, string> => new Map([['problem', record.problem], ['outcome', record.outcome]])
+  return [whole, criteria, decisions, lines].flatMap(of => between(of(before), of(after)))
+}
+/** Only what they asked for in passing is left to be read. Their yes may have come with it. */
+export const isInPassing = (record: Pick<SpecRecord, 'passed' | 'readerSeen'>): boolean => record.passed !== undefined && record.readerSeen !== undefined
 
 /** Every choice that stands and wrote something: the answer to a question, or a decision the person turned over. */
 function choicesOf(record: SpecRecord): Array<{ wrote: WrittenCriterion[] }> {
@@ -468,11 +501,11 @@ export function changeIntentPart(record: SpecRecord, change: unknown, now: strin
   return changeIntentItem(record, change, 'person', now)
 }
 
-/** The Intent goes in front of the reader. `round`: 1, or 2 for what changed after its first marks. */
+/** The Intent goes in front of the reader. `round`: 1, or 2 for what changed after its first marks, or in passing. */
 export function beginReading(record: SpecRecord, round: number, now: string): SpecRecord {
   requireIntent(record)
   const unlooked = !lookedAtProject(record) && (record.reading?.state === 'not-looked' || record.reading?.unlooked)
-  return touch(record, now, { reading: { state: 'reading', round, startedAt: record.reading && round > 1 ? record.reading.startedAt : now, ...(unlooked ? { unlooked: true } : {}) } })
+  return touch(record, now, { reading: { state: 'reading', round, startedAt: record.reading?.state === 'settling' && round > 1 ? record.reading.startedAt : now, ...(unlooked ? { unlooked: true } : {}) } })
 }
 /**
  * The reading stands still: the agent has its marks, it failed, it was not made because nobody opened the project, or

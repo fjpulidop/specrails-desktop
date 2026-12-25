@@ -1721,6 +1721,7 @@
         "./intent-news",
         "./intent-reading",
         "./intent-service",
+        "./intent-shown",
         "./plan-service"
       ],
       "runtime/deliver-service.ts": [

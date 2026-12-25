@@ -26,7 +26,7 @@ export interface AnsweredIntent {
   asked?: readonly string[]
   /** The numbers given to what came without one. */
   numbers?: string
-  /** It was changed in the person's own words. */
+  /** It was changed in the person's own words, and a yes given with them would cover it as it stands. */
   said?: boolean
   /** Why it could not be read. */
   detail?: string
@@ -38,17 +38,22 @@ const markLine = (mark: AnsweredMark): string => {
   return `- ${mark.id} (${about}): ${mark.text}${mark.suggestion ? ` ${mark.about === 'criterion' ? 'Instead' : 'Add'}: "${mark.suggestion}"` : ''}`
 }
 const HOW_TO_SETTLE = 'A criterion, decision or question that settles a mark names it (answers: ["M1"]); what is already answered goes in marks: [{ id, answer, where }].'
-const THEIR_YES_TOO = 'If those words were their yes too, call agree now with the same words: it takes the Intent as it is, marks and all.'
 const WRITE_IT_IN = 'The user wrote on the card, as said above. Write what it changes in the Intent.'
 const askedLines = (asked: readonly string[] = []): string[] => asked.map(text => `The user asks, from the card: "${text}"`)
-const NEXT: Record<Exclude<NextStep, 'incomplete' | 'failed'>, string> = {
+const NEXT: Record<'settle' | 'waits' | 'not-looked', string> = {
   settle: `A reader who was not here marked this. Settle all of it in one more call, saying nothing of it: it is not for the user. ${HOW_TO_SETTLE}`,
   waits: 'It is read when what was left out comes.',
   'not-looked': 'Nothing was looked at: open the project, then send found with what you saw. It is not read or ready until then.',
-  late: 'It is still being read: finish your answer, the marks will reach you.',
-  asks: 'Read. The user has its questions in front. Give your short reply: what you found and what you need from them.',
-  done: 'Read and ready. Give your short reply: the user has the card.',
 }
+/** It can be left as it is: how it stands, and what the agent does then. */
+const STANDS: Record<'late' | 'failed' | 'asks' | 'done', readonly [string, string]> = {
+  late: ['It is still being read.', 'finish your answer: the marks will reach you.'],
+  failed: ['It is stored, but it could not be read.', 'give your short reply: the user can have it read again from the card.'],
+  asks: ['Read. The user has its questions in front.', 'give your short reply: what you found and what you need from them.'],
+  done: ['Read and ready.', 'give your short reply: the user has the card.'],
+}
+/** Only the agent knows whether they were. */
+const THEIR_YES = 'If what they wrote was their yes too,'
 /** The first that applies speaks for all the steps of a plan. */
 const ORDER: readonly NextStep[] = ['incomplete', 'waits', 'not-looked', 'settle', 'late', 'failed', 'asks', 'done']
 
@@ -57,8 +62,11 @@ function nextLine(intents: readonly AnsweredIntent[]): string {
   const named = those.length < intents.length && next !== 'settle' ? `Step ${those.map(intent => intent.step).join(', ')}: ` : ''
   if (next === 'settle' && !those.some(intent => intent.marks?.length)) return 'Do it in one more call, with keep: true.'
   if (next === 'incomplete') return `${named}Send what is missing with keep: true.`
-  if (next === 'failed') return `${named}It is stored, but it could not be read${those[0]!.detail ? ` (${those[0]!.detail})` : ''}. Give your short reply: the user can have it read again from the card.`
-  return named + NEXT[next]
+  const isTheirs = intents.some(({ said }) => said)
+  if (next === 'settle') return NEXT.settle + (isTheirs ? ` ${THEIR_YES} decide what has a usual answer instead of asking them again, and then call agree with all they wrote.` : '')
+  if (next === 'waits' || next === 'not-looked') return named + NEXT[next]
+  const [stands, then] = STANDS[next], why = next === 'failed' && those[0]!.detail ? ` (${those[0]!.detail})` : ''
+  return `${named}${why ? stands.replace(/\.$/, `${why}.`) : stands} ${isTheirs ? `${THEIR_YES} call agree now with all they wrote, and tell them what you decided since. If not, ${then}` : then[0]!.toUpperCase() + then.slice(1)}`
 }
 
 /** The answer to `intent`. `plan`: its name and how many steps it has, when the work is split. `refused`: the steps that could not be taken, and why. */
@@ -68,7 +76,7 @@ export function intentAnswer(intents: readonly AnsweredIntent[], plan?: { name: 
     ...(intent.meanwhile ? [`On the card meanwhile: ${intent.meanwhile} That stays as they have it.`] : []),
     ...(intent.left ?? []), ...(intent.hasWritten ? [WRITE_IT_IN] : []), ...askedLines(intent.asked),
     ...(intent.marks?.length ? ['Marks:', ...intent.marks.map(markLine)] : []),
-    ...(intent.missing?.length ? [`Missing: ${intent.missing.join(' ')}`] : []), ...(intent.said && !intent.missing?.length ? [THEIR_YES_TOO] : []),
+    ...(intent.missing?.length ? [`Missing: ${intent.missing.join(' ')}`] : []),
   ].join('\n'))
   return [
     ...(plan ? [`The plan "${plan.name}" has ${plan.steps} ${plan.steps === 1 ? 'step' : 'steps'}, built in this order.`] : []), ...each,

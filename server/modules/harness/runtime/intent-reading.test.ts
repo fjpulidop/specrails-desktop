@@ -11,7 +11,7 @@ import { mutateStore, readStore } from '../../specs/runtime/ticket-store'
 import type { BuildEnv } from './build-service'
 import { setDefiningHost } from './harness-hosts'
 import { afterTheirHand, askAgent, readNow, readPresented, saveIntent, turnEnded, type PresentedBy, type PresentedReading, type ReadingPorts } from './intent-reading'
-import { presentIntent, type ReaderDeps } from './intent-service'
+import { presentIntent, type PresentFacts, type ReaderDeps } from './intent-service'
 import { shownIntent } from './intent-shown'
 
 const usage = { model: 'm', provider: 'claude', costUsd: 0.01, costEstimated: false, tokensIn: 1, tokensOut: 1, durationMs: 1 }
@@ -40,8 +40,8 @@ const deps = (): ReaderDeps => ({ projectId: 'p', project: { slug: 'p', path: ro
 const ports: ReadingPorts = { readerOf: deps, onStep: () => undefined }
 const now = (id: number): SpecRecord => loadSpec(env, id).record
 const stage = (id: number): IntentStage => intentView(shownIntent(env, now(id)), specHash).stage
-async function present(input: DefineInput, id?: number, by: Partial<PresentedBy> = {}): Promise<PresentedReading & { id: number }> {
-  const { record, waits } = presentIntent(PERSON, env, id ? { id } : { conversationId: 'c' }, input, 'agent')
+async function present(input: DefineInput, id?: number, by: Partial<PresentedBy> = {}, facts: PresentFacts = {}): Promise<PresentedReading & { id: number }> {
+  const { record, waits } = presentIntent(PERSON, env, id ? { id } : { conversationId: 'c' }, input, 'agent', facts)
   const reading = readPresented(env, record.id, ports, { conversationId: 'c', hasCode: true, waits, ...by })
   await seconds(by.until === undefined ? 5 : 45)
   return { ...await reading, id: record.id }
@@ -93,6 +93,19 @@ describe('an Intent that its agent presents', () => {
     expect((await present({ keep: true, criteria: [{ id: 'C1', text: 'Each customer is in the file.', answers: ['M1'] }] }, id)).next).toBe('done')
     expect(reads).toHaveLength(1)
     expect(stage(id)).toBe('ready')
+  })
+  it('is looked at once, and only for what it brought, when they asked for it in passing', async () => {
+    const { id } = await present(INTENT)
+    await turnEnds()
+    mission.wroteAt = Date.now()
+    await seconds(1)
+    answers = [[about('C1'), about('C3'), asks('Which folder?', 'builder')]]
+    const said = { text: 'Yes, but only the active ones, and in bold', at: new Date().toISOString(), messageId: '12' }, front = { said, record: now(id) }
+    const asked = await present({ keep: true, criteria: [{ id: 'C1', text: 'The file has a row for each active customer.' }, { text: 'The header is in bold.' }] }, id, {}, { said, front })
+    expect(asked.marks.map(mark => mark.criterionId)).toEqual(['C1', 'C3'])
+    expect((await present({ keep: true, criteria: [{ id: 'C1', text: 'With an archived customer, the file has no row for it.', answers: ['M1'] }] }, id, {}, { front })).next).toBe('done')
+    expect(reads).toHaveLength(2)
+    expect(now(id).reading).toMatchObject({ state: 'done', round: 2, after: { criteria: ['C1'] } })
   })
   it('begins again with what the person says next', async () => {
     const { id } = await present({ ...INTENT, small: true })
