@@ -15,8 +15,9 @@ Specrails' own and not the agent's, and the tools the agent calls to reach them.
   ([runtime/plan-auto-check-runs.ts](runtime/plan-auto-check-runs.ts)) and is shown with the chain.
 - [runtime/build-service.ts](runtime/build-service.ts): what the agent asks for while
   it builds. `specState` (the Spec and what stands between it and a delivery),
-  `decide`, `amendByAgent`, `prove` (proofs are run first, a command once however many criteria it
-  shows; one that does not pass is not registered) and `verify`, which can register in its own run
+  `decide`, `amendByAgent` (all that one message asks for, or none of it), `prove` (proofs are
+  run first, a command once however many criteria it shows; one that does not pass is not
+  registered) and `verify`, which can register in its own run
   the proofs it is given. What it is given and does not pass is kept (`keepGiven`) and runs with the
   next delivery, unless its criterion reads otherwise by then. A verification leaves out the proofs whose command came from
   elsewhere and is [not accepted here](../accepted-commands/README.md): their criteria are not proved.
