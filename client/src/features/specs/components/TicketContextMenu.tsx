@@ -1,28 +1,17 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import { Trash2, ChevronRight, Circle, CheckCircle2, AlertCircle, Flag, ArrowUp, ArrowRight, ArrowDown } from 'lucide-react'
+import { Trash2, ChevronRight, Circle, AlertCircle, Flag, ArrowUp, ArrowRight, ArrowDown } from 'lucide-react'
+import { getActiveProjectId } from '../../../lib/api'
 import { cn } from '../../../lib/utils'
 import { useJiraDiscard } from '../../integrations/context/JiraDiscardContext'
 import { DiscardSpecDialog } from '../../integrations/components/jira/DiscardSpecDialog'
-import type { TicketStatus, TicketPriority, LocalTicket } from '../../../types'
+import type { TicketPriority, LocalTicket } from '../../../types'
+import { useSpecSummaries } from '../hooks/useSpecSummaries'
+import { CARD_MOVE_LABEL, cardMoves, type CardMove } from '../lib/ticket-status-moves'
+import { TicketStatusDot } from './TicketStatusIndicator'
 
-// ─── Status and Priority display maps ─────────────────────────────────────────
-
-const STATUS_ITEMS: { value: TicketStatus; labelKey: string; icon: React.ReactNode; className: string }[] = [
-  {
-    value: 'todo',
-    labelKey: 'ticketStatus.todo',
-    icon: <Circle className="w-3.5 h-3.5 text-muted-foreground" />,
-    className: 'text-muted-foreground',
-  },
-  {
-    value: 'done',
-    labelKey: 'ticketStatus.done',
-    icon: <CheckCircle2 className="w-3.5 h-3.5 text-accent-success" />,
-    className: 'text-accent-success',
-  },
-]
+// ─── Priority display map ─────────────────────────────────────────────────────
 
 const PRIORITY_ITEMS: { value: TicketPriority; labelKey: string; icon: React.ReactNode; className: string }[] = [
   {
@@ -56,7 +45,7 @@ const PRIORITY_ITEMS: { value: TicketPriority; labelKey: string; icon: React.Rea
 interface TicketContextMenuProps {
   ticket: Pick<LocalTicket, 'id' | 'title' | 'status' | 'priority' | 'source' | 'jira_key'>
   onDelete: (ticketId: number) => void
-  onStatusChange: (ticketId: number, status: TicketStatus) => void
+  onStatusChange: (ticketId: number, status: CardMove) => void
   onPriorityChange: (ticketId: number, priority: TicketPriority) => void
   children: React.ReactNode
   className?: string
@@ -78,7 +67,7 @@ interface ContextMenuPortalProps {
   ticket: TicketContextMenuProps['ticket']
   activeSubmenu: ActiveSubmenu
   onSetSubmenu: (sub: ActiveSubmenu) => void
-  onStatusChange: (status: TicketStatus) => void
+  onStatusChange: (status: CardMove) => void
   onPriorityChange: (priority: TicketPriority) => void
   onDeleteRequest: () => void
   /** When set, the first item is "Move to <label>" instead of Delete (Jira). */
@@ -103,6 +92,7 @@ function ContextMenuPortal({
 }: ContextMenuPortalProps) {
   const { t } = useTranslation('tickets')
   const menuRef = useRef<HTMLDivElement>(null)
+  const moves = cardMoves(ticket.status, useSpecSummaries(getActiveProjectId()).get(ticket.id))
 
   // Constrain to viewport
   const [adjustedPos, setAdjustedPos] = useState(position)
@@ -158,8 +148,8 @@ function ContextMenuPortal({
 
       <div className="my-1 h-px bg-border/40" role="separator" />
 
-      {/* Change status */}
-      <div
+      {/* Change status: only where the card's Spec can go. */}
+      {moves.length > 0 && <div
         role="menuitem"
         tabIndex={-1}
         aria-haspopup="menu"
@@ -186,25 +176,21 @@ function ContextMenuPortal({
             aria-label={t('contextMenu.statusOptions')}
             className="absolute left-full top-0 ml-1 min-w-[150px] rounded-lg border border-border/50 bg-popover shadow-xl py-1 z-[201]"
           >
-            {STATUS_ITEMS.map((item) => (
+            {moves.map((move) => (
               <button
-                key={item.value}
+                key={move}
                 role="menuitem"
                 type="button"
-                onClick={() => handleItemClick(() => onStatusChange(item.value))}
-                className={cn(
-                  'flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-accent/50 transition-colors',
-                  item.className,
-                  ticket.status === item.value && 'bg-accent/30 font-semibold'
-                )}
+                onClick={() => handleItemClick(() => onStatusChange(move))}
+                className="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-accent/50 transition-colors"
               >
-                {item.icon}
-                {t(item.labelKey)}
+                <span aria-hidden className="inline-flex w-3.5 justify-center"><TicketStatusDot status={move} /></span>
+                {t(CARD_MOVE_LABEL[move])}
               </button>
             ))}
           </div>
         )}
-      </div>
+      </div>}
 
       {/* Set priority */}
       <div

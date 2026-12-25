@@ -1,6 +1,6 @@
 {
   "toasts": {
-    "onReviewCannotMoveToRail": "该 Spec 正在等待 PR 评审 — 请先处理 PR 决定"
+    "cardFollowsSpec": "这张卡片跟随它的 Spec，不能移到那里。"
   },
   "rail": {},
   "errors": {

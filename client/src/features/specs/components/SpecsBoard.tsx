@@ -65,7 +65,7 @@ import {
   type SpecView,
   type SpecViewState,
 } from '../lib/spec-views'
-import { MANUAL_STATUS_TARGETS, STATUS_LABEL_KEY, isJiraBackedTicket } from '../lib/ticket-status-moves'
+import { CARD_MOVE_LABEL, cardMoves, isJiraBackedTicket, sharedCardMoves, type CardMove } from '../lib/ticket-status-moves'
 import { BULK_PRIORITIES, type SpecBulkHandlers } from '../lib/bulk-actions'
 import { PROJECT_PARAM } from '../../../lib/places'
 import type { SpecSortMode, SpecSortDir } from '../types/spec-sort'
@@ -103,7 +103,7 @@ interface SpecsBoardProps {
   /** Called when the user clicks the row/post-it toggle in the toolbar. */
   onViewTierChange?: (tier: SpecsViewTier) => void
   /** Right-click context menu — status change. */
-  onTicketStatusChange?: (ticketId: number, status: TicketStatus) => void
+  onTicketStatusChange?: (ticketId: number, status: CardMove) => void
   /** Right-click context menu — priority change. */
   onTicketPriorityChange?: (ticketId: number, priority: TicketPriority) => void
   /** Bulk handlers: when present the board is multi-select (x, ⌘/Shift-click, ⌘A) with a floating bulk bar. */
@@ -131,7 +131,6 @@ export function SpecsBoard({
   bulk,
 }: SpecsBoardProps) {
   const { t } = useTranslation('specs')
-  const { t: tTickets } = useTranslation('tickets')
   const [jiggleMode, setJiggleMode] = useState(false)
   // Exit jiggle mode when clicking outside any card or pressing Escape.
   useEffect(() => {
@@ -422,7 +421,9 @@ export function SpecsBoard({
   const filterCount = countActiveSpecFilters({ labels: activeLabels, epic: activeEpic, sprint: activeSprint, jiraStatus: activeJiraStatus })
   const narrowed = filterCount > 0 || q !== ''
   const { isOver, setNodeRef } = useDroppable({ id: 'specs' })
-  const { isOver: isDoneOver, setNodeRef: setDoneNodeRef } = useDroppable({ id: 'done-specs' })
+  const { isOver: isOverDone, active: dragged, setNodeRef: setDoneNodeRef } = useDroppable({ id: 'done-specs' })
+  // Only a card whose Spec can be closed is received there.
+  const isDoneOver = isOverDone && tickets.some((tk) => tk.id === dragged?.id && cardMoves(tk.status, specSummaries.get(tk.id)).includes('done'))
 
   // Status filter ⇒ which buckets render. In `all`, active specs first, done
   // pinned at the bottom (always). `done` shows only the Done bucket; every
@@ -652,9 +653,7 @@ export function SpecsBoard({
       if (!bulk) return []
       const picked = selectedIds().map((id) => visibleById.get(id)).filter((tk): tk is LocalTicket => !!tk)
       const options: PaletteStatusOption[] = []
-      if (picked.some((tk) => !isJiraBackedTicket(tk, bulk.jiraConnected))) {
-        for (const st of MANUAL_STATUS_TARGETS) options.push({ id: `local:${st}`, label: tTickets(STATUS_LABEL_KEY[st]), current: false })
-      }
+      for (const move of sharedCardMoves(picked.filter((tk) => !isJiraBackedTicket(tk, bulk.jiraConnected)), specSummaries)) options.push({ id: `local:${move}`, label: t(CARD_MOVE_LABEL[move]), current: false })
       if (picked.some((tk) => isJiraBackedTicket(tk, bulk.jiraConnected))) {
         for (const name of await bulk.loadJiraStatuses()) options.push({ id: `jira:${name}`, label: `${name} (Jira)`, current: false })
       }
@@ -668,7 +667,7 @@ export function SpecsBoard({
         void bulk.onStatus(ids, { kind: 'jira', status: optionId.slice(5) })
       } else if (optionId.startsWith('local:')) {
         const ids = picked.filter((tk) => !isJiraBackedTicket(tk, bulk.jiraConnected)).map((tk) => tk.id)
-        void bulk.onStatus(ids, { kind: 'local', status: optionId.slice(6) as TicketStatus })
+        void bulk.onStatus(ids, { kind: 'local', status: optionId.slice(6) as CardMove })
       }
     },
     priorityOptions: () => BULK_PRIORITIES.map((p) => ({ id: p, label: t(`priority.${p}`) })),
@@ -1043,7 +1042,7 @@ export function SpecsBoard({
 interface MaybeContextMenuProps {
   ticket: LocalTicket
   onTicketDelete?: (ticketId: number) => void
-  onTicketStatusChange?: (ticketId: number, status: TicketStatus) => void
+  onTicketStatusChange?: (ticketId: number, status: CardMove) => void
   onTicketPriorityChange?: (ticketId: number, priority: TicketPriority) => void
   children: React.ReactNode
 }

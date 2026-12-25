@@ -6,7 +6,8 @@ import type { LocalTicket } from '../../../../types'
 import type { SpecBulkHandlers } from '../../lib/bulk-actions'
 import { getPaletteSurface, resetPaletteSurfaces } from '../../../../lib/palette-bridge'
 
-const h = vi.hoisted(() => ({ activeId: 'proj-A' as string | null }))
+const h = vi.hoisted(() => ({ activeId: 'proj-A' as string | null, specs: new Map<number, { state: string }>() }))
+vi.mock('../../hooks/useSpecSummaries', async (original) => ({ ...await original<object>(), useSpecSummaries: () => h.specs }))
 const toasts = vi.hoisted(() => ({ fn: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() }) }))
 vi.mock('sonner', () => ({ toast: toasts.fn }))
 vi.mock('../../../../hooks/useDesktop', () => ({
@@ -85,38 +86,53 @@ describe('SpecsBoard keyboard move picker (BB4)', () => {
   beforeEach(() => {
     localStorage.clear()
     h.activeId = 'proj-A'
+    h.specs.clear()
     resetPaletteSurfaces()
   })
 
   const picker = () => screen.queryByTestId('spec-move-picker')
 
-  it('m on a focused card opens a picker with the status targets, and nothing about rails', () => {
+  /** What the picker of these cards offers, in words. */
+  const offered = () => [...screen.getByTestId('spec-move-picker').querySelectorAll('[data-testid^="move-picker-status-"]')].map((option) => option.textContent)
+
+  it('m on a focused card opens a picker with where it can go, and nothing about rails', () => {
+    h.specs.set(2, { state: 'saved' })
     renderBoard()
     fireEvent.keyDown(card(2), { key: 'm' })
     const dialog = screen.getByTestId('spec-move-picker')
     expect(within(dialog).getByText('Move spec #2')).toBeInTheDocument()
-    for (const st of ['todo', 'in_progress', 'done', 'cancelled']) expect(within(dialog).getByTestId(`move-picker-status-${st}`)).toBeInTheDocument()
+    expect(offered()).toEqual(['Discarded'])
     expect(dialog.querySelector('[data-testid^="move-picker-rail-"]')).toBeNull()
   })
 
-  it('focuses the first usable option on open and moves with the arrow keys across the whole dialog', () => {
+  it('says that there is nowhere to go for a closed Spec, and for several that do not go to the same place', () => {
+    h.specs.set(1, { state: 'saved' }).set(2, { state: 'delivered' }).set(20, { state: 'closed' })
+    renderBoard({ doneTickets: DONE, route: '/?status=all' })
+    fireEvent.keyDown(card(20), { key: 'm' })
+    expect(offered()).toEqual([])
+    expect(within(screen.getByTestId('spec-move-picker')).getByText('No statuses available')).toBeInTheDocument()
+    fireEvent.keyDown(screen.getByTestId('spec-move-picker'), { key: 'Escape' })
+    fireEvent.keyDown(card(1), { key: 'x' })
+    fireEvent.keyDown(card(2), { key: 'x' })
+    fireEvent.keyDown(card(2), { key: 'm' })
+    expect(offered()).toEqual([])
+  })
+
+  it('focuses the first option on open and moves with the arrow keys across the whole dialog', () => {
     renderBoard()
     fireEvent.keyDown(card(2), { key: 'm' })
     const dialog = screen.getByTestId('spec-move-picker')
-    // Spec 2 is `todo`: its own status is disabled and labelled, so focus starts on the next option.
-    expect(within(dialog).getByTestId('move-picker-status-todo')).toBeDisabled()
-    expect(within(dialog).getByText('Current')).toBeInTheDocument()
-    expect(document.activeElement).toBe(within(dialog).getByTestId('move-picker-status-in_progress'))
-    fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' })
     expect(document.activeElement).toBe(within(dialog).getByTestId('move-picker-status-done'))
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(within(dialog).getByTestId('move-picker-status-cancelled'))
     fireEvent.keyDown(document.activeElement!, { key: 'ArrowUp' })
-    expect(document.activeElement).toBe(within(dialog).getByTestId('move-picker-status-in_progress'))
+    expect(document.activeElement).toBe(within(dialog).getByTestId('move-picker-status-done'))
     fireEvent.keyDown(document.activeElement!, { key: 'End' })
     expect(document.activeElement).toBe(within(dialog).getByTestId('move-picker-status-cancelled'))
     // Arrows also work when focus sits outside the list (e.g. on the close button).
-    ;(within(dialog).getByRole('button', { name: /close/i }) as HTMLElement).focus()
+    ;(within(dialog).getByRole('button', { name: 'Close' }) as HTMLElement).focus()
     fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' })
-    expect(document.activeElement).toBe(within(dialog).getByTestId('move-picker-status-in_progress'))
+    expect(document.activeElement).toBe(within(dialog).getByTestId('move-picker-status-done'))
   })
 
   it('names the spec in the description when moving a single one', () => {

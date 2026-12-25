@@ -201,7 +201,6 @@
     "hintNavigate": "naviguer",
     "hintChoose": "choisir",
     "hintClose": "fermer",
-    "current": "Actuel",
     "descriptionOne": "« {{title}} ». Choisissez un statut."
   }
 }

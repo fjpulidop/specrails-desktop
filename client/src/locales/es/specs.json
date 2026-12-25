@@ -201,7 +201,6 @@
     "hintNavigate": "moverse",
     "hintChoose": "elegir",
     "hintClose": "cerrar",
-    "current": "Actual",
     "descriptionOne": "«{{title}}». Elige un estado."
   }
 }

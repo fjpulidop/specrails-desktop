@@ -5,14 +5,6 @@
     "medium": "中",
     "low": "低"
   },
-  "ticketStatus": {
-    "todo": "未着手",
-    "inProgress": "進行中",
-    "done": "完了",
-    "cancelled": "キャンセル",
-    "draft": "下書き",
-    "onReview": "レビュー中"
-  },
   "source": {
     "manual": "手動で作成",
     "productBacklog": "プロダクトバックログから",

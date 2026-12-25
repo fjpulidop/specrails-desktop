@@ -33,6 +33,8 @@ load every UI component. Changes to this surface require updating the boundary m
 - [lib/spec-record-api.ts](lib/spec-record-api.ts)
 - [lib/spec-record.ts](lib/spec-record.ts)
 - [lib/spec-sort.ts](lib/spec-sort.ts)
+- [lib/spec-status-filter.ts](lib/spec-status-filter.ts)
+- [lib/spec-summaries-store.ts](lib/spec-summaries-store.ts)
 - [lib/specs-view-tier.ts](lib/specs-view-tier.ts)
 - [lib/ticket-status-moves.ts](lib/ticket-status-moves.ts)
 - [lib/trash-api.ts](lib/trash-api.ts)
@@ -171,7 +173,11 @@ without it cards stay plain buttons.
   value). Failed specs are returned in `BulkResult.failed`; `reportBulk` ([`lib/bulk-report.ts`](lib/bulk-report.ts))
   turns that into a single toast (quiet when an Undo toast already says it; one warning with counts
   on partial failure).
-- **Jira.** The Move to menu splits the selection: local specs get the local statuses, Jira-backed
+- **Moves by hand.** A card follows its Spec: its menu, the picker (`m`), the bulk bar, ⌘K and a drag offer
+  only what `cardMoves` ([`lib/ticket-status-moves.ts`](lib/ticket-status-moves.ts)) says its Spec allows, the
+  same rule as the server's `followCardMove`; several cards get the moves they share. Every move offers
+  Undo but the closing of a Spec, which is not opened again.
+- **Jira.** The Move to menu splits the selection: local specs get their own moves, Jira-backed
   specs get the board's workflow statuses and move through `moveJiraSpecToStatus` (the outbox
   call, `quiet` so a batch reports once). Jira moves are not undoable locally.
 - **Saved views** ([`lib/spec-views.ts`](lib/spec-views.ts), [`SpecsViewsMenu`](components/SpecsViewsMenu.tsx)):

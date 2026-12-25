@@ -201,7 +201,6 @@
     "hintNavigate": "move",
     "hintChoose": "choose",
     "hintClose": "close",
-    "current": "Current",
     "descriptionOne": "“{{title}}”. Pick a status."
   }
 }

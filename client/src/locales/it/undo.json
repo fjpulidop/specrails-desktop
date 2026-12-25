@@ -6,7 +6,7 @@
   "specDeleted": "«{{title}}» eliminata",
   "missionDeleted": "Missione «{{title}}» eliminata",
   "missionUntitled": "Missione senza titolo",
-  "statusMoved": "#{{id}} spostato in {{status}}",
+  "statusMoved": "#{{id}} spostata in {{status}}",
   "labelsUpdated": "Etichette aggiornate su #{{id}}",
   "recent": {
     "title": "Eliminati di recente",

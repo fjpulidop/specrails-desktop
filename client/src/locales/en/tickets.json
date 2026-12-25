@@ -5,14 +5,6 @@
     "medium": "Medium",
     "low": "Low"
   },
-  "ticketStatus": {
-    "todo": "Todo",
-    "inProgress": "In progress",
-    "done": "Done",
-    "cancelled": "Cancelled",
-    "draft": "Draft",
-    "onReview": "On review"
-  },
   "source": {
     "manual": "Created manually",
     "productBacklog": "From product backlog",

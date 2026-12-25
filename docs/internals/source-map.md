@@ -957,7 +957,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [spec-summaries-store.ts](../../client/src/features/specs/lib/spec-summaries-store.ts)
 - [spec-views.ts](../../client/src/features/specs/lib/spec-views.ts) · [test](../../client/src/features/specs/lib/__tests__/spec-views.test.ts)
 - [specs-view-tier.ts](../../client/src/features/specs/lib/specs-view-tier.ts) · [test](../../client/src/features/specs/lib/__tests__/specs-view-tier.test.ts)
-- [ticket-status-moves.ts](../../client/src/features/specs/lib/ticket-status-moves.ts)
+- [ticket-status-moves.ts](../../client/src/features/specs/lib/ticket-status-moves.ts) · [test](../../client/src/features/specs/lib/__tests__/ticket-status-moves.test.ts)
 - [trash-api.ts](../../client/src/features/specs/lib/trash-api.ts)
 
 ## client/src/features/specs/types
