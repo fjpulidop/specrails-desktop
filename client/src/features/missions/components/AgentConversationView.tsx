@@ -260,7 +260,8 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
   const continueWithProvider = useCallback(async (provider: string, prompt: string) => {
     // The new provider's fresh session is seeded with the persisted history as data (agent-context-resolver).
     await setProvider(provider)
-    await send(prompt)
+    // Named like every continuation that the app words: nobody takes it for something the person said.
+    await send(prompt, { queueId: `resume-${crypto.randomUUID()}` })
   }, [setProvider, send])
   // Execution-log modal (opened from the activity chip). While streaming it
   // shows the LIVE turn's tools; after settle it keeps showing the finished

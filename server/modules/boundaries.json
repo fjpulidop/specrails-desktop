@@ -2177,7 +2177,8 @@
         "node:string_decoder"
       ],
       "runtime/person-messages.ts": [
-        "../../../db"
+        "../../../db",
+        "../../specs/domain/spec-record"
       ],
       "runtime/session-renewal.ts": [
         "../../../db",

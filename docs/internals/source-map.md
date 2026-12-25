@@ -1917,7 +1917,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [mission-tool-policy.ts](../../server/modules/missions/runtime/mission-tool-policy.ts) · [test](../../server/modules/missions/runtime/mission-tool-policy.test.ts)
 - [mission-usage-push.ts](../../server/modules/missions/runtime/mission-usage-push.ts) · [test](../../server/modules/missions/runtime/mission-usage-push.test.ts)
 - [mobile-view.ts](../../server/modules/missions/runtime/mobile-view.ts) · [test](../../server/modules/missions/runtime/mobile-view.test.ts)
-- [person-messages.ts](../../server/modules/missions/runtime/person-messages.ts)
+- [person-messages.ts](../../server/modules/missions/runtime/person-messages.ts) · [test](../../server/modules/missions/runtime/person-messages.test.ts)
 - [session-renewal.ts](../../server/modules/missions/runtime/session-renewal.ts) · [test](../../server/modules/missions/runtime/session-renewal.test.ts)
 - [turn-text.ts](../../server/modules/missions/runtime/turn-text.ts) · [test](../../server/modules/missions/runtime/turn-text.test.ts)
 
