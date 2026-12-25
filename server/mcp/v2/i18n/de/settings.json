@@ -9,7 +9,7 @@
   "effect.change": "Ändert {{section}} für {{project}}: {{changes}}.",
   "effect.accept_checks": "Akzeptiert auf diesem Computer die Prüfungen von {{from}}: {{commands}}. Ab jetzt laufen sie hier anstelle von: {{inUse}}.",
   "risk.subagents_on": "Agenten dürfen Sub-Agenten starten, die eigenständig Geld ausgeben.",
-  "risk.env_files_on": "Agenten in jedem Arbeitsstand können die .env-Dateien des Projekts lesen.",
+  "risk.env_files_on": "Agenten in jeder Arbeitskopie können die .env-Dateien des Projekts lesen.",
   "risk.env_inherit": "Agenten erhalten die gesamte Desktop-Umgebung, inklusive Geheimnissen.",
   "risk.mcp_server": "Missionsagenten werden dieses MCP-Serverprogramm starten.",
   "risk.threshold_change": "Es ändert, wann Agenten dich fragen müssen, bevor sie Geld ausgeben.",

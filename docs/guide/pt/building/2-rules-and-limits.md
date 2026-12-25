@@ -42,4 +42,4 @@ O limite da Spec é só para essa Spec. Os [limites de gasto](../insights/1-spen
 
 ## As proteções que nunca mudam
 
-Algumas coisas não são regras, mas a forma como o Specrails é feito, em direto ou sozinho: enquanto define, o agente não pode alterar nada; só constrói no seu próprio checkout; não pode guardar uma Spec, alterar as suas regras, dar um critério por cumprido sem uma prova que passe, nem aprovar a sua própria revisão; e só o Specrails faz commits, faz push e abre o pull request. Veja também a [política de segurança dos agentes](6-agent-safety-policy.md).
+Algumas coisas não são regras, mas a forma como o Specrails é feito, em direto ou sozinho: enquanto define, o agente não pode alterar nada; só constrói na sua própria cópia; não pode guardar uma Spec, alterar as suas regras, dar um critério por cumprido sem uma prova que passe, nem aprovar a sua própria revisão; e só o Specrails faz commits, faz push e abre o pull request. Veja também a [política de segurança dos agentes](6-agent-safety-policy.md).

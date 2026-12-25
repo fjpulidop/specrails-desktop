@@ -6,7 +6,7 @@ Alles auf dieser Seite findest du in den **Projekteinstellungen**.
 
 ## Die Variablen benennen
 
-Füge unter **Umgebung ▸ Worktree-Umgebung** die **Namen** der Variablen hinzu, die die Agenten brauchen, und wähle **Umgebung speichern**. Specrails speichert nur die Namen. Startet ein Agent, liest er jeden Wert von deinem Computer. Eine App, die aus dem Dock oder dem Finder geöffnet wird, sieht die Variablen deiner Shell nicht, deshalb sucht Specrails auch in deiner Login-Shell. Behalte den echten Wert in deinem Shell-Profil.
+Füge unter **Umgebung ▸ Umgebungsvariablen in Spec-Arbeitskopien** die **Namen** der Variablen hinzu, die die Agenten brauchen, und wähle **Umgebung speichern**. Specrails speichert nur die Namen. Startet ein Agent, liest er jeden Wert von deinem Computer. Eine App, die aus dem Dock oder dem Finder geöffnet wird, sieht die Variablen deiner Shell nicht, deshalb sucht Specrails auch in deiner Login-Shell. Behalte den echten Wert in deinem Shell-Profil.
 
 | Status | Was zu tun ist |
 | --- | --- |

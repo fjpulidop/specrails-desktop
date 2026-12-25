@@ -6,7 +6,7 @@ Una segnalazione utile identifica la versione dell’applicazione, l’operazion
 
 Annota il tuo sistema operativo, la versione di Specrails, il provider di IA, la missione o la Spec, il passo che non è riuscito e l’errore esatto. Se l’app sembra vuota, controlla prima la barra di stato: potrebbe aver solo perso il suo server locale, e i tuoi dati sono ancora lì.
 
-Per una Spec, annota il suo numero, il suo stato e cosa dice il suo pannello in **Ultima verifica** e **Cosa ha fatto il supervisore**. Conserva il suo checkout e il suo branch finché l’errore non è stato capito. Per problemi del browser, indica se hai usato l’app nativa o la versione browser.
+Per una Spec, annota il suo numero, il suo stato e cosa dice il suo pannello in **Ultima verifica** e **Cosa ha fatto il supervisore**. Conserva la sua copia e il suo branch finché l’errore non è stato capito. Per problemi del browser, indica se hai usato l’app nativa o la versione browser.
 
 ## Salvare una segnalazione
 

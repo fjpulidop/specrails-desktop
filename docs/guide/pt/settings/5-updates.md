@@ -8,7 +8,7 @@ O **Mais recente** (o predefinido) recebe cada versão assim que sai. O **Estáv
 
 ## Atualizar a app
 
-O Desktop verifica ao arrancar e a cada poucas horas. Quando uma atualização está pronta, aparece um botão **Atualizar** na barra de estado assim que a app esteve parada por um momento, nunca por cima de uma janela aberta. Abra-o para descarregar, instalar e reiniciar, ou ignore essa versão. **Verificar atualizações**, nas Definições, faz o mesmo quando quiser.
+O Desktop verifica ao arrancar e a cada poucas horas. Quando uma atualização está pronta, aparece um botão **Atualizar** na barra de estado assim que a app esteve parada por um momento, nunca por cima de uma janela aberta. Abra-o para descarregar, instalar e reiniciar, ou ignore essa versão. **Procurar atualizações**, nas Definições, faz o mesmo quando quiser.
 
 Se ainda houver agentes a trabalhar, o cartão da atualização avisa e oferece **Instalar quando nada estiver em execução** (espera e reinicia sozinho) ou **Reiniciar agora**. As Specs em construção sozinhas retomam por si depois do reinício.
 

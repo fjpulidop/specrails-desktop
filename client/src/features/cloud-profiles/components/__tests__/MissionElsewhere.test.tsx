@@ -117,7 +117,7 @@ describe('the strip in the mission', () => {
     expect([server.calls.map(({ method }) => method), onContinued.mock.calls.length]).toEqual([['POST'], 1])
   })
 
-  it.each([['', undefined], [' and so does its whole chain (Chain K1 «First steps»)', { id: 'K1', name: 'First steps' }]])('of a computer that left says so, and nothing of what it would stop doing%s', async (_, chain) => {
+  it.each([['', undefined], [' and so does its whole chain (Chain K1 “First steps”)', { id: 'K1', name: 'First steps' }]])('of a computer that left says so, and nothing of what it would stop doing%s', async (_, chain) => {
     const gone = { computerId: 'tower', name: 'Tower', workingSince: ago(80) }
     const server = cloud(ago(0), ({ method }) => (method === 'GET' ? { body: { comes: [{ spec: 15, title: 'Slow checkout', ...(chain && { chain }) }] } } : undefined))
     strip(gone)
@@ -128,7 +128,7 @@ describe('the strip in the mission', () => {
     await goOn()
     const dialog = screen.getByTestId('continue-here-dialog')
     expect(dialog).toHaveTextContent('Tower is no longer one of your computers. What it had not uploaded will not be here.')
-    expect(screen.getByTestId('continue-here-comes')).toHaveTextContent(chain ? /^Spec #15 «Slow checkout» comes with it, and so does its whole chain \(Chain K1 «First steps»\)\.$/ : /^Spec #15 «Slow checkout» comes with it\.$/)
+    expect(screen.getByTestId('continue-here-comes')).toHaveTextContent(chain ? /^Spec #15 “Slow checkout” comes with it, and so does its whole chain \(Chain K1 “First steps”\)\.$/ : /^Spec #15 “Slow checkout” comes with it\.$/)
     expect(dialog).not.toHaveTextContent(/stops|finds out/)
   })
 
@@ -152,7 +152,7 @@ describe('the strip in the mission', () => {
     await waitFor(() => expect(screen.queryByTestId('continue-here-dialog')).toBeNull())
   })
 
-  it.each([['Spec #15 «Slow checkout» comes with it, and Office stops building it.', undefined], ['Spec #15 «Slow checkout» comes with it, and so does its whole chain (Chain K1 «First steps»). Office stops building them.', { id: 'K1', name: 'First steps' }]])('names what is being built in it before the person says yes, also when that computer is not seen: %s', async (said, chain) => {
+  it.each([['Spec #15 “Slow checkout” comes with it, and Office stops building it.', undefined], ['Spec #15 “Slow checkout” comes with it, and so does its whole chain (Chain K1 “First steps”). Office stops building them.', { id: 'K1', name: 'First steps' }]])('names what is being built in it before the person says yes, also when that computer is not seen: %s', async (said, chain) => {
     const server = cloud(ago(60), ({ method }) => (method === 'GET' ? { body: { comes: [{ spec: 15, title: 'Slow checkout', ...(chain && { chain }) }] } } : undefined))
     const { onContinued } = strip(office)
     await goOn()
@@ -177,7 +177,7 @@ describe('the strip in the mission', () => {
     await act(async () => { fireEvent.click(screen.getByTestId('continue-here-confirm')) })
     expect(onContinued).not.toHaveBeenCalled()
     expect(toast.error).not.toHaveBeenCalled()
-    expect(named()).toEqual(['Spec #15 «Slow checkout» comes with it, and Office stops building it.', 'Spec #16 «Cart» comes with it, and so does its whole chain (Chain K1 «First steps»). Office stops building them.'])
+    expect(named()).toEqual(['Spec #15 “Slow checkout” comes with it, and Office stops building it.', 'Spec #16 “Cart” comes with it, and so does its whole chain (Chain K1 “First steps”). Office stops building them.'])
     expect(screen.getByRole('alert')).toHaveTextContent('What comes with it has changed. Check it before you continue.')
     await act(async () => { fireEvent.click(screen.getByTestId('continue-here-confirm')) })
     expect(server.calls.map(({ body }) => body)).toEqual([{ told: [{ spec: 15 }] }, { told: [{ spec: 15 }, { spec: 16, chain: 'K1' }] }])

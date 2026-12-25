@@ -1,6 +1,6 @@
 # Construire une Spec en direct ou seul
 
-Un agent construit une Spec, du début à la livraison, dans la conversation propre à la Spec. Il travaille dans un checkout à lui, sur sa propre branche, jamais dans le dossier de votre projet. Il peut lire, planifier, écrire du code, lancer le projet et ses tests, et utiliser des sous-agents. Ce qui change, c'est si vous êtes là.
+Un agent construit une Spec, du début à la livraison, dans la conversation propre à la Spec. Il travaille dans sa propre copie du code, sur sa propre branche, jamais dans le dossier de votre projet. Il peut lire, planifier, écrire du code, lancer le projet et ses tests, et utiliser des sous-agents. Ce qui change, c'est si vous êtes là.
 
 ## En direct
 
@@ -33,12 +33,12 @@ Un nombre limité de rails travaillent en même temps ; les autres affichent **E
 
 ## Passer de l'un à l'autre
 
-- **Du direct au seul** : **Le laisser continuer seul…**. Même conversation, même checkout ; l'agent continue sans demander.
+- **Du direct au seul** : **Le laisser continuer seul…**. Même conversation, même copie ; l'agent continue sans demander.
 - **Du seul au direct** : écrivez dans sa conversation, ou choisissez **Travailler avec lui en direct**. Le superviseur cesse de pousser et l'agent vous répond.
 
 ## Quand un rail s'arrête
 
-Une Spec construite seule ne s'arrête que lorsqu'une règle l'arrête, ou quand elle a besoin de quelque chose que seule une personne possède (une clé, un compte, une permission). Elle s'arrête proprement : l'agent note où il en est, le travail reste dans son checkout, et la Spec indique **Arrêtée par** et la règle. À traiter l'affiche, avec trois choix :
+Une Spec construite seule ne s'arrête que lorsqu'une règle l'arrête, ou quand elle a besoin de quelque chose que seule une personne possède (une clé, un compte, une permission). Elle s'arrête proprement : l'agent note où il en est, le travail reste dans sa copie, et la Spec indique **Arrêtée par** et la règle. À traiter l'affiche, avec trois choix :
 
 - **La reprendre en direct** : continuer avec l'agent dans la conversation.
 - **Relancer avec plus de marge…** : lui donner ce qui lui manquait, comme une limite plus haute, et la relancer. Elle reprend là où elle s'est arrêtée : le même travail, les mêmes décisions et les mêmes constats.

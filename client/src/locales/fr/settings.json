@@ -71,7 +71,7 @@
   },
   "webhooks": {
     "heading": "Webhooks sortants",
-    "description": "Notifiez des outils externes (Slack, Zapier, CI/CD) lors des événements de Desktop. Les requêtes sont signées via <code>X-Specrails-Signature</code> quand un secret est défini.",
+    "description": "Prévenez d’autres outils, comme le chat de votre équipe ou votre CI, quand une Spec change d’état. Les requêtes sont signées avec <code>X-Specrails-Signature</code> quand il y a un secret.",
     "disable": "Désactiver",
     "enable": "Activer",
     "sendTestPing": "Envoyer un ping de test",
@@ -98,8 +98,8 @@
   },
   "terminal": {
     "title": "Panneau de terminal",
-    "desktopDescription": "Valeurs par défaut de Desktop, appliquées à chaque projet sauf surcharge par projet.",
-    "projectDescription": "Surcharges par projet pour le panneau de terminal. Laissez un champ inchangé pour hériter de la valeur par défaut de Desktop.",
+    "desktopDescription": "Les valeurs par défaut de tous les projets. Chaque projet peut les changer dans ses paramètres.",
+    "projectDescription": "Change le terminal pour ce projet seulement. Ce que vous laissez tel quel suit la valeur par défaut de Desktop.",
     "fontFamily": "Police",
     "fontSize": "Taille de police ({{min}}–{{max}})",
     "renderMode": "Mode de rendu",
@@ -114,7 +114,7 @@
     "unsavedChanges": "Modifications non enregistrées",
     "clearOverride": "Effacer la surcharge",
     "clear": "Effacer",
-    "inheritingDefault": "Hérite de la valeur par défaut de Desktop",
+    "inheritingDefault": "Suit la valeur par défaut de Desktop",
     "nothingToSave": "Rien à enregistrer",
     "saved": "Paramètres du terminal enregistrés"
   },
@@ -122,7 +122,7 @@
     "heading": "Section Code",
     "summaryLanguage": "Langue des résumés",
     "monthlyBudget": "Limite mensuelle (USD)",
-    "budgetHelper": "Limite de dépense `surface=file-summary` par mois calendaire. Les régénérations lancées par l'utilisateur peuvent la dépasser."
+    "budgetHelper": "Ce que l’IA peut dépenser pour expliquer votre code en un mois calendaire. Au-delà, chaque explication vous demande avant d’être rédigée."
   },
   "appearance": {
     "followSystem": "Suivre le système",
@@ -251,7 +251,7 @@
   "updateChannel": {
     "heading": "Canal de mise à jour",
     "loading": "Chargement du canal…",
-    "scope": "S'applique à Specrails Desktop et au framework specrails-core.",
+    "scope": "S'applique à Specrails Desktop et à Specrails Core.",
     "saved": "Canal de mise à jour : {{channel}}",
     "saveFailed": "Impossible de changer le canal de mise à jour",
     "latest": {
@@ -278,7 +278,7 @@
   },
   "projectDialog": {
     "title": "{{name}} — Paramètres",
-    "description": "Configuration du projet : prompts, branche, environnement, limites, audit des agents, règles et terminal.",
+    "description": "Les dépôts de ce projet, les instructions de l'agent, les vérifications, la branche, l'environnement, les limites, les règles et le terminal.",
     "nav": {
       "general": "Général",
       "agentInstructions": "Instructions de l'agent",
@@ -296,16 +296,16 @@
   },
   "integrationBranch": {
     "title": "Branche d'intégration",
-    "description": "La branche depuis laquelle les rails parallèles se ramifient et que ciblent leurs pull requests en brouillon. Laissez vide pour résoudre automatiquement vers la branche par défaut du dépôt.",
+    "description": "La branche dont part chaque Spec et que vise sa pull request. Laissez vide pour utiliser la branche par défaut du dépôt.",
     "placeholder": "automatique (branche par défaut)",
-    "resolved": "Les rails partent de <mono>{{branch}}</mono>",
+    "resolved": "Les Specs partent de <mono>{{branch}}</mono>",
     "save": "Enregistrer la branche",
     "saved": "Branche d'intégration enregistrée",
     "saveFailed": "Impossible d'enregistrer la branche d'intégration"
   },
   "worktreeEnv": {
-    "title": "Environnement des worktrees",
-    "description": "Choisissez les noms de variables d’environnement que ce projet transmet aux agents qui construisent ses Specs, dans leurs propres copies. Seuls les noms sont enregistrés ; les valeurs sont lues au démarrage d’un agent, avec récupération depuis le shell de connexion si le processus desktop ne les a pas.",
+    "title": "Variables d’environnement dans les copies des Specs",
+    "description": "Indiquez les noms des variables d’environnement que reçoivent les agents qui construisent les Specs de ce projet. Seuls les noms sont enregistrés. Les valeurs sont lues au démarrage d’un agent, depuis votre shell de connexion si Specrails n’a pas été lancé avec elles.",
     "label": "Variable d'environnement",
     "placeholder": "NODE_AUTH_TOKEN",
     "helper": "Appuyez sur Entrée ou Ajouter. Vous pouvez coller plusieurs noms séparés par des virgules ou des espaces.",
@@ -313,8 +313,8 @@
     "empty": "Aucune variable propre à ce projet n'est encore configurée.",
     "remove": "Supprimer {{name}}",
     "save": "Enregistrer l'environnement",
-    "saved": "Environnement des worktrees enregistré",
-    "saveFailed": "Impossible d'enregistrer l'environnement des worktrees",
+    "saved": "Variables d’environnement enregistrées",
+    "saveFailed": "Impossible d’enregistrer les variables d’environnement",
     "invalidName": "{{name}} n'est pas un nom de variable d'environnement valide",
     "noValues": "Ajoutez uniquement des noms de variables, pas de secrets KEY=value.",
     "status": {
@@ -434,11 +434,11 @@
   },
   "rules": {
     "title": "Règles du projet",
-    "description": "Les contrôles que ce projet exécute déjà et chaque règle écrite, classés comme appliqués, automatisables ou humains uniquement.",
+    "description": "Les vérifications que ce projet exécute déjà et chaque règle écrite, classées comme appliquées, automatisables ou humaines uniquement.",
     "rerun": "Relancer l'inventaire",
     "running": "Inventaire en cours…",
     "coreRequired": "Le Core installé ne prend pas en charge l'inventaire des règles. Mettez Core à jour pour le lancer.",
-    "missing": "Pas encore d'inventaire. Lancez-le pour lister les contrôles et les règles du projet.",
+    "missing": "Pas encore d'inventaire. Lancez-le pour lister les vérifications et les règles du projet.",
     "invalid": "Le fichier de règles n'a pas pu être lu : {{message}}",
     "inventoryDone": "Inventaire des règles mis à jour",
     "inventoryFailed": "L'inventaire des règles a échoué",
@@ -451,11 +451,11 @@
       "unclassified": "Non classée"
     },
     "generatedAt": "Généré {{date}}",
-    "gates_one": "{{count}} contrôle",
-    "gates_other": "{{count}} contrôles",
-    "gatesHint": "Les commandes de contrôle simples sont proposées en premier dans Commandes de vérification quand aucune n'est configurée.",
+    "gates_one": "{{count}} vérification",
+    "gates_other": "{{count}} vérifications",
+    "gatesHint": "Quand Commandes de vérification est vide, les plus simples y sont proposées en premier.",
     "enforcedBy": "Appliquée par {{check}}",
-    "proposedCheck": "Contrôle proposé : {{check}}",
+    "proposedCheck": "Vérification proposée : {{check}}",
     "createSpec": "Créer la Spec",
     "dropped_one": "{{count}} entrée ne respectait pas le format et a été ignorée",
     "dropped_other": "{{count}} entrées ne respectaient pas le format et ont été ignorées",
@@ -661,7 +661,7 @@
       "empty": "Écrivez les instructions ou choisissez « Utiliser celles de l’app ».",
       "count": "{{count}} / {{max}} caractères"
     },
-    "scope": "Appliquées dès le prochain tour de mission ou d'Intent. Elles n'assouplissent jamais les permissions, les confirmations ni l'étape de Spec.",
+    "scope": "Appliquées dès le prochain tour de mission ou d'Intent. Elles n'assouplissent jamais les permissions ni les confirmations, et le code ne change toujours qu'avec une Spec.",
     "storage": "Enregistrées hors des dépôts, dans",
     "updated": "mises à jour {{when}}",
     "save": "Enregistrer",

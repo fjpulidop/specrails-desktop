@@ -7,7 +7,7 @@ Votre code et les relevés propres à Specrails vivent à des endroits différen
 | Quoi | Où | Dans Git ? |
 | --- | --- | --- |
 | Votre code | Les dossiers que vous avez ajoutés | Oui |
-| Le travail sur une Spec | Sa branche, et son checkout pendant la construction | Oui, une fois livré |
+| Le travail sur une Spec | Sa branche, et sa copie de travail pendant la construction | Oui, une fois livré |
 | Vos Specs : chacune avec ses critères, décisions, preuves et revues | `~/.specrails/projects/<project>/specs` | Non |
 | Missions et paramètres de l'app | `~/.specrails` | Non |
 | Une copie des projets d'un [profil dans le cloud](../cloud/1-profiles.md) | Specrails Cloud, chiffrée | Non |
@@ -35,7 +35,7 @@ Si le projet est dans un profil dans le cloud, le cloud garde ses Specs et ses m
 
 ## Espace disque
 
-Les checkouts d'une Spec sont retirés du disque d'eux-mêmes un jour après sa fermeture ou son abandon, sans rien perdre. Voir [checkouts et ports](../building/5-checkouts-and-ports.md).
+Les copies de travail d'une Spec sont retirées du disque d'elles-mêmes un jour après sa fermeture ou son abandon, sans rien perdre. Voir [copies de travail et ports](../building/5-checkouts-and-ports.md).
 
 ## Trouver un paramètre
 

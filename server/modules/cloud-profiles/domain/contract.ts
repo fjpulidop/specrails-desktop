@@ -534,6 +534,8 @@ export type CloudErrorCode =
   | 'not_compared'
   /** The server does not have this yet. */
   | 'not_yet'
+  /** That computer says nothing of itself, as one with a Specrails from before orders: it would never answer. */
+  | 'earlier_version'
   /** What the person was looking at is not there any more, or that computer has not said how to answer it. */
   | 'nothing_asked'
   /** That computer has as many orders waiting as the server keeps, or too many were sent in an hour. */

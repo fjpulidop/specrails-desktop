@@ -49,6 +49,8 @@ export interface ChainMember {
   prClosed?: boolean
   /** Its card is in the trash: it keeps its place for when it comes back, and counts for nothing meanwhile. */
   gone?: boolean
+  /** It is being built on another computer than the one that has the chain: not in the checkout its Specs share. */
+  apart?: boolean
 }
 
 /** Why Specrails holds a chain whose pull request was closed without being merged. */
@@ -148,9 +150,10 @@ export function changeChain(chain: SpecChain, input: ChainInput, find: (id: numb
 
 /**
  * Where a chain is at: the Spec being built, else its first one still to be built. They share a checkout, so one that
- * comes back to its place before the one being built (it was discarded, or its card deleted) waits for it.
+ * comes back to its place before the one being built (it was discarded, or its card deleted) waits for it. Not for one
+ * that is built apart, which only holds those behind it.
  */
-const atWork = (members: readonly ChainMember[]): ChainMember | undefined => members.find(member => member.state === 'building') ?? members.find(member => member.state !== 'discarded' && !memberFinished(member))
+const atWork = (members: readonly ChainMember[]): ChainMember | undefined => members.find(member => member.state === 'building' && !member.apart) ?? members.find(member => member.state !== 'discarded' && !memberFinished(member))
 
 /**
  * Whether the person may start this saved Spec of a chain by itself. The chain keeps the order: its

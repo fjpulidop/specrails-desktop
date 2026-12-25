@@ -76,6 +76,8 @@ No tool changes anything from here.
 - The server is only trusted to keep and to hand over. A key is opened only if a computer whose letters were compared **on
   this phone** sealed it. The first key seen of a computer stays. One that left the account, or that the
   profiles say was removed, is not believed again. A profile never goes back to an earlier key.
+- A computer that gives this phone what only a computer is given took it for one: an earlier Specrails does, with the letters of a computer. What it gave is not kept. The person is asked for
+  the letters once more, and they go on being shown until that computer, updated and with them compared there too, gives the keys of a phone.
 - What an earlier key sealed is not opened: a removed computer has that key. The profile is `preparing` while the computers seal
   everything again. What none of them seals, with one there, is passed over, counted in `warnings` and asked for again every hour:
   sealing again is no change, so the server does not tell it.

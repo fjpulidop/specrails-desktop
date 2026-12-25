@@ -4,7 +4,7 @@ The sample project lets you watch a Spec become a delivered change before you po
 
 ## Create it
 
-While you have no projects, **Try it on a sample project** appears in two places: on the Board's welcome screen, and on the **Your projects and missions** card of the guided tour. Choose it. Before anything happens, the dialog says what it creates (a small game in its own Git repository, with three Specs), where (by default `~/Specrails Samples/tic-tac-toe`; you can pick another folder, and an existing folder is never overwritten) and roughly what building one would cost. A dollar amount appears only when your provider bills per use; on a subscription plan it says there is no extra charge, and a local engine has no API cost.
+While you have no projects, **Try it on a sample project** appears in two places: on the Board's welcome screen, and on the **Your projects and missions** card of the guided tour. Choose it. Before anything happens, the dialog says what it creates (a small game in its own Git repository, with three Specs), where (by default `~/Specrails Samples/tic-tac-toe`; you can pick another folder, and an existing folder is never overwritten) and roughly what building one would cost: an estimate in dollars in case your provider bills per use, no extra charge if it sees that you are on a subscription plan, and no API cost with a local engine.
 
 Creating the sample runs nothing and costs nothing. Choose **Create sample project** and you land on the Board.
 

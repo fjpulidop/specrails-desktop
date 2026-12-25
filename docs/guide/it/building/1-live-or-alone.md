@@ -1,6 +1,6 @@
 # Costruire una Spec dal vivo o da sola
 
-Un agente costruisce una Spec, dall’inizio alla consegna, nella conversazione della Spec stessa. Lavora in un proprio checkout, sul proprio branch, mai nella cartella del tuo progetto. Può leggere, pianificare, scrivere codice, eseguire il progetto e i suoi test, e usare sub-agenti. Ciò che cambia è se ci sei tu.
+Un agente costruisce una Spec, dall’inizio alla consegna, nella conversazione della Spec stessa. Lavora nella propria copia del codice, sul proprio branch, mai nella cartella del tuo progetto. Può leggere, pianificare, scrivere codice, eseguire il progetto e i suoi test, e usare sub-agenti. Ciò che cambia è se ci sei tu.
 
 ## Dal vivo
 
@@ -33,12 +33,12 @@ Un numero limitato di rail lavora contemporaneamente; gli altri mostrano **In at
 
 ## Passare dall’uno all’altro
 
-- **Da dal vivo a da sola**: **Lascialo proseguire da solo…**. Stessa conversazione, stesso checkout; l’agente prosegue senza chiedere.
+- **Da dal vivo a da sola**: **Lascialo proseguire da solo…**. Stessa conversazione, stessa copia; l’agente prosegue senza chiedere.
 - **Da da sola a dal vivo**: scrivi nella sua conversazione, oppure scegli **Lavora con lui dal vivo**. Il supervisore smette di spingere e l’agente ti risponde.
 
 ## Quando un rail si ferma
 
-Una Spec costruita da sola si ferma solo quando una regola la ferma, o quando le serve qualcosa che ha solo una persona (una chiave, un account, un permesso). Si ferma in modo pulito: l’agente annota dov’è arrivato, il lavoro resta nel suo checkout e la Spec dice **Fermata da** e la regola. Da gestire la mostra, con tre scelte:
+Una Spec costruita da sola si ferma solo quando una regola la ferma, o quando le serve qualcosa che ha solo una persona (una chiave, un account, un permesso). Si ferma in modo pulito: l’agente annota dov’è arrivato, il lavoro resta nella sua copia e la Spec dice **Fermata da** e la regola. Da gestire la mostra, con tre scelte:
 
 - **Riprendila dal vivo**: prosegui con l’agente nella conversazione.
 - **Rilancia con più margine…**: dalle ciò che le mancava, per esempio un limite più alto, e lanciala di nuovo. Riprende da dove si era fermata: stesso lavoro, stesse decisioni e stessi rilievi.

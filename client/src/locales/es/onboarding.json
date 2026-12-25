@@ -106,15 +106,15 @@
       "specPhase": "El agente lee la Spec y el proyecto",
       "implementPhase": "Construyendo el cambio",
       "implementDone": "Cambio escrito · 4 archivos modificados",
-      "testPhase": "Probando cada criterio de aceptación",
-      "testDone": "3 de 3 criterios demostrados · {{tests}} pruebas pasan",
+      "testPhase": "Demostrando cada criterio de aceptación",
+      "testDone": "3 de 3 criterios demostrados · {{tests}} tests pasan",
       "reviewPhase": "Revisión independiente del cambio",
       "shipped": "Entregada · el cambio espera en su propia rama"
     },
     "delivery": {
       "title": "La entrega (grabada)",
-      "summary": "{{tests}} pruebas pasan · todos los criterios de aceptación probados. El cambio está listo para tu decisión.",
-      "decision": "El ejemplo no tiene remoto, así que su cambio espera en su propia rama. En un proyecto que sí lo tiene, espera como pull request: tú decides qué pasa con él. Nada se integra sin ti."
+      "summary": "{{tests}} tests pasan · todos los criterios de aceptación demostrados. El cambio está listo para tu decisión.",
+      "decision": "El ejemplo no tiene remoto, así que su cambio espera en su propia rama. En un proyecto que sí lo tiene, espera como pull request: tú decides qué pasa con él. Nada se fusiona sin ti."
     },
     "replay": "Repetir",
     "close": "Cerrar"
@@ -140,7 +140,7 @@
     "mission": {
       "welcome": {
         "title": "Te damos la bienvenida",
-        "body": "Dile a un agente qué quieres construir, poneos de acuerdo y revisa el resultado antes de integrarlo. Este recorrido corto te enseña dónde está todo."
+        "body": "Dile a un agente qué quieres construir, poneos de acuerdo y revisa el resultado antes de que se fusione nada. Este recorrido corto te enseña dónde está todo."
       },
       "beyond": {
         "title": "Lo que Specrails añade a tu CLI",
@@ -204,8 +204,8 @@
         "body": "El mismo proyecto, como una lista de Specs. Una Spec dice qué construir y cómo saber que está terminado. Arriba puedes filtrarlas por estado."
       },
       "newSpec": {
-        "title": "Añade una Spec",
-        "body": "Describe una idea y deja que la IA escriba la Spec, o escríbela tú."
+        "title": "Empieza una Spec hablando",
+        "body": "Abre una misión en este proyecto. Di lo que quieres: el agente lo pone por escrito contigo y, cuando digas que sí, es una Spec en este Tablero."
       },
       "rail": {
         "title": "Los rails hacen el trabajo",

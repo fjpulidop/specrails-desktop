@@ -4,7 +4,7 @@ Il progetto di esempio ti fa vedere una Spec diventare una modifica consegnata p
 
 ## Crearlo
 
-Finché non hai progetti, **Provalo su un progetto di esempio** compare in due punti: nella schermata di benvenuto del Board e nella scheda **I tuoi progetti e missioni** del tour guidato. Sceglilo. Prima che succeda qualsiasi cosa, la finestra dice cosa crea (un piccolo gioco nel proprio repository Git, con tre Spec), dove (per impostazione predefinita `~/Specrails Samples/tic-tac-toe`; puoi scegliere un’altra cartella, e una cartella esistente non viene mai sovrascritta) e quanto costerebbe all’incirca costruirne una. Un importo in dollari compare solo quando il tuo provider fattura a consumo; con un piano in abbonamento dice che non c’è nessun costo aggiuntivo, e un motore locale non ha costi di API.
+Finché non hai progetti, **Provalo su un progetto di esempio** compare in due punti: nella schermata di benvenuto del Board e nella scheda **I tuoi progetti e missioni** del tour guidato. Sceglilo. Prima che succeda qualsiasi cosa, la finestra dice cosa crea (un piccolo gioco nel proprio repository Git, con tre Spec), dove (per impostazione predefinita `~/Specrails Samples/tic-tac-toe`; puoi scegliere un’altra cartella, e una cartella esistente non viene mai sovrascritta) e quanto costerebbe all’incirca costruirne una: una stima in dollari nel caso il tuo provider fatturi a consumo, nessun costo aggiuntivo se vede che hai un piano in abbonamento e nessun costo di API con un motore locale.
 
 Creare l’esempio non esegue nulla e non costa nulla. Scegli **Crea progetto di esempio** e arrivi sul Board.
 

@@ -19,7 +19,7 @@ describe('the cloud in the person’s words', () => {
   })
 
   it('names what a clash is about, where in it, and each side', () => {
-    expect(aboutWords(t, conflict({}))).toBe('Spec #12 «Export»')
+    expect(aboutWords(t, conflict({}))).toBe('Spec #12 “Export”')
     expect(aboutWords(t, conflict({ about: { kind: 'settings' } }))).toBe('Project settings')
     expect(placeWords(t, conflict({ path: ['record', 'criteria', 'C3', 'text'] }))).toBe('Criterion C3 · Text')
     expect(placeWords(t, conflict({ path: ['card', 'priority'] }))).toBe('Priority')
@@ -50,6 +50,7 @@ describe('the cloud in the person’s words', () => {
     expect(ownershipWords(t, 'built-elsewhere', ['Office'], '')).toMatch(/Office/)
     expect(ownershipWords(t, 'built-elsewhere', [], 'as it was said')).toBe('as it was said')
     expect(ownershipWords(t, 'foreign-pull-request', ['https://github.com/someone/else/pull/3'], '')).toBe('Its pull request does not belong to any repository of this project, so nothing was done to it.')
+    expect(ownershipWords(t, 'delivered-elsewhere', ['Office'], '')).toMatch(/delivered from Office/)
     expect(ownershipWords(t, 'not_found', [], '')).toBeNull()
   })
 
@@ -148,11 +149,11 @@ describe('the cloud in the person’s words', () => {
     expect(noticeWords(t, { at, projectId: '', code: 'travels_more' })).toMatch(/^The missions of the projects you share, .* now reach your other computers too\./)
     // A lot of them do not fill the screen: how many more there are is said.
     const unusable = (computer: string, ...items: Extract<CloudNotice, { code: 'unusable' }>['items']) => noticeWords(t, { at, projectId: 'p', code: 'unusable', computer, items })
-    expect(unusable('Office', { kind: 'spec', key: '12', title: 'Export' }, { kind: 'mission', key: 'm' })).toBe('Some of what Office saved in the cloud is not valid and is not used here: Spec #12 «Export», Mission. What was on this computer stays as it was.')
+    expect(unusable('Office', { kind: 'spec', key: '12', title: 'Export' }, { kind: 'mission', key: 'm' })).toBe('Some of what Office saved in the cloud is not valid and is not used here: Spec #12 “Export”, Mission. What was on this computer stays as it was.')
     expect(unusable('', { kind: 'settings' })).toBe('Some of what is saved in the cloud is not valid and is not used here: Project settings. What was on this computer stays as it was.')
     expect(unusable('Office', ...Array.from({ length: 40 }, (_, at) => ({ kind: 'spec' as const, key: String(at + 1) })))).toContain('Spec #4, Spec #5 and 35 more. What was')
     const unopened = (count: number, ...items: Extract<CloudNotice, { code: 'unopened' }>['items']) => noticeWords(t, { at, projectId: '', code: 'unopened', name: 'Work', count, items })
-    expect(unopened(3, { kind: 'spec', key: '12', title: 'Export' })).toBe('Some of what the cloud has in Work does not open and is not used here: Spec #12 «Export». What was on this computer stays as it was.')
+    expect(unopened(3, { kind: 'spec', key: '12', title: 'Export' })).toBe('Some of what the cloud has in Work does not open and is not used here: Spec #12 “Export”. What was on this computer stays as it was.')
     expect(unopened(2)).toBe('2 things in Work do not open in the cloud and are not used here. This computer never had them.')
     // Why it failed is said as it is to whoever waits for the answer; what the cloud's server calls it is not.
     const notOpened = (why: CloudErrorCode, detail: string) => noticeWords(t, { at, projectId: '', code: 'not_opened', name: 'Shop', why, detail })
@@ -188,7 +189,7 @@ describe('the cloud in the person’s words', () => {
     const states: Record<ProfileView['sync']['state'], string> = { synced: 'synced', syncing: 'updating', offline: 'offline', attention: 'attention' }
     const kinds: Record<ConflictView['about']['kind'], true> = { meta: true, spec: true, chain: true, settings: true, rules: true, instructions: true, preferences: true, mission: true, spend: true }
     const untrusted: Record<UntrustedView['why'], true> = { other_key: true, removed: true, unknown: true }
-    const codes: Record<CloudErrorCode | 'unreachable', true> = { disabled: true, bad_request: true, not_found: true, signed_out: true, waiting: true, offline: true, server: true, not_invited: true, refused: true, letters_differ: true, only_key: true, no_recovery: true, wrong_recovery_code: true, recovery_damaged: true, profile_exists: true, too_many_profiles: true, too_many_phones: true, already_shared: true, other_repository: true, clone_failed: true, folder: true, numbers_taken: true, cannot_choose: true, opening: true, keys_unsupported: true, no_key: true, keys_busy: true, only_key_there: true, blocked: true, slow_down: true, account_unsupported: true, name_differs: true, not_all_here: true, not_compared: true, notices_off: true, not_yet: true, nothing_asked: true, too_many_orders: true, unreachable: true }
+    const codes: Record<CloudErrorCode | 'unreachable', true> = { disabled: true, bad_request: true, not_found: true, signed_out: true, waiting: true, offline: true, server: true, not_invited: true, refused: true, letters_differ: true, only_key: true, no_recovery: true, wrong_recovery_code: true, recovery_damaged: true, profile_exists: true, too_many_profiles: true, too_many_phones: true, already_shared: true, other_repository: true, clone_failed: true, folder: true, numbers_taken: true, cannot_choose: true, opening: true, keys_unsupported: true, no_key: true, keys_busy: true, only_key_there: true, blocked: true, slow_down: true, account_unsupported: true, name_differs: true, not_all_here: true, not_compared: true, notices_off: true, not_yet: true, earlier_version: true, nothing_asked: true, too_many_orders: true, unreachable: true }
     const keys = [
       ...Object.keys(codes).map((code) => `errors.${code}`), 'errors.spec', ...Object.keys(signIn).map((code) => `account.failed.${code}`), ...Object.values(states).map((state) => `sync.${state}`), ...Object.keys(kinds).map((kind) => `item.${kind}`),
       ...Object.keys(untrusted).map((why) => `untrusted.${why}`), ...Object.entries(problems).flatMap(([code, how]) => [`problem.${code}`, ...(how === 'named' ? [`problem.named.${code}`] : [])]),
@@ -196,7 +197,7 @@ describe('the cloud in the person’s words', () => {
       ...['send', 'on', 'off', 'phoneOff', 'test', 'last.taken', 'last.tested', 'last.unreachable', 'last.no_pass', 'last.not_taken'].map((key) => `phones.notices.${key}`), 'computers.removeFinish',
       'notices.renumbered.spec', 'notices.renumbered.chain', 'notices.taken', 'notices.removed', 'notices.removedBy', 'notices.notCloned', 'notices.unchained', 'notices.notOpened', 'notices.missionsFull', 'notices.missionTooLarge', 'notices.travelsMore', 'notices.unusable', 'notices.unusableBy', 'notices.unopened', 'notices.unopenedNew_one', 'notices.unopenedNew_other', 'notices.andMore', 'notices.settings', 'notices.settingsNamed',
     ]
-    const ofSpecs = ['cloudOffline', 'cloudNotReady', 'cloudSlowDown', 'builtElsewhere', 'renumbered', 'earlierWorkElsewhere'].map((key) => `errors.${key}`)
+    const ofSpecs = ['cloudOffline', 'cloudNotReady', 'cloudSlowDown', 'builtElsewhere', 'deliveredElsewhere', 'renumbered', 'earlierWorkElsewhere'].map((key) => `errors.${key}`)
     const read = async (language: string, file: string): Promise<(key: string) => unknown> => {
       const { default: words } = await import(`../../../../locales/${language}/${file}.json`) as { default: object }
       return (key) => key.split('.').reduce<unknown>((part, name) => (part as Record<string, unknown> | undefined)?.[name], words)

@@ -83,12 +83,12 @@
       "deleted": "Gelöscht"
     },
     "fallback": {
-      "created": "Diese Datei wurde bei der Umsetzung dieser Spec erstellt.",
-      "modified": "Diese Datei wurde bei der Umsetzung dieser Spec geändert.",
-      "deleted": "Diese Datei wurde bei der Umsetzung dieser Spec gelöscht.",
-      "createdNoSpec": "Diese Datei wurde von einem früheren KI-Job erstellt.",
-      "modifiedNoSpec": "Diese Datei wurde von einem früheren KI-Job geändert.",
-      "deletedNoSpec": "Diese Datei wurde von einem früheren KI-Job gelöscht."
+      "created": "Diese Datei wurde beim Bauen dieser Spec erstellt.",
+      "modified": "Diese Datei wurde beim Bauen dieser Spec geändert.",
+      "deleted": "Diese Datei wurde beim Bauen dieser Spec gelöscht.",
+      "createdNoSpec": "Diese Datei wurde bei früherer KI-Arbeit erstellt.",
+      "modifiedNoSpec": "Diese Datei wurde bei früherer KI-Arbeit geändert.",
+      "deletedNoSpec": "Diese Datei wurde bei früherer KI-Arbeit gelöscht."
     },
     "explain": "Diese Änderung erklären",
     "explaining": "Wird erklärt…",
@@ -130,8 +130,8 @@
     "folderTouched_one": "{{count}} von KI bearbeitete Datei unterhalb dieses Ordners",
     "folderTouched_other": "{{count}} von KI bearbeitete Dateien unterhalb dieses Ordners",
     "jobTitle": "Früherer Job {{jobId}}",
-    "createdBySpec": "Bei der Implementierung von Spec #{{id}} erstellt",
-    "modifiedBySpec": "Bei der Implementierung von Spec #{{id}} geändert",
+    "createdBySpec": "Beim Bauen von Spec #{{id}} erstellt",
+    "modifiedBySpec": "Beim Bauen von Spec #{{id}} geändert",
     "latestTitleCreated": "Die letzte erfasste KI-Änderung hat diese Datei hinzugefügt",
     "latestTitleModified": "Die letzte erfasste KI-Änderung hat diese Datei geändert",
     "latestTitleDeleted": "Die letzte erfasste KI-Änderung hat diese Datei gelöscht",

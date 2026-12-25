@@ -6,7 +6,7 @@ Everything on this page is in **Project settings**.
 
 ## Name the variables
 
-In **Environment ▸ Worktree environment**, add the **names** of the variables the agents need and choose **Save environment**. Specrails saves only the names. When an agent starts, it reads each value from your computer. An app opened from the Dock or Finder does not see your shell's variables, so Specrails also looks in your login shell. Keep the real value in your shell profile.
+In **Environment ▸ Environment variables in Spec checkouts**, add the **names** of the variables the agents need and choose **Save environment**. Specrails saves only the names. When an agent starts, it reads each value from your computer. An app opened from the Dock or Finder does not see your shell's variables, so Specrails also looks in your login shell. Keep the real value in your shell profile.
 
 | Status | What to do |
 | --- | --- |
@@ -38,7 +38,7 @@ For each class, list the **commands** that always take it (by executable name) a
 
 ## Choose the branch
 
-**Branch ▸ Integration branch** is where a Spec's branch starts and where its pull request goes. Leave it empty to use the repository's default branch. With several repositories, set each one's in **General ▸ Project workspaces and context folders**.
+**Branch ▸ Integration branch** is where a Spec's branch starts and where its pull request goes. Leave it empty to use the repository's default branch. With several repositories, set each one's in **General ▸ Repositories and folders**.
 
 ## Guide the agent
 

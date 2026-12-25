@@ -75,6 +75,7 @@
   "error.order_answer": "options.card und options.answer sagen, was davon die Person wählt: die Position der Option oder dismiss.",
   "error.not_compared": "Vergleiche zuerst die Buchstaben auf beiden, unter Einstellungen > Profile.",
   "error.not_yet": "Die Cloud überträgt noch keine Aufträge zwischen Computern.",
+  "error.earlier_version": "Dieser Computer hat nicht gesagt, ob er Aufträge annimmt, deshalb hat er keinen bekommen. Vielleicht hat er eine ältere Version von Specrails: Aktualisiere sie dort.",
   "error.notices_off": "Dieses Telefon nimmt gerade keine Benachrichtigungen von diesem Computer an, oder sie sind hier ausgeschaltet, unter Einstellungen > Profile. Auf dem Telefon werden sie in Companion eingeschaltet: Einstellungen > Cloud > Benachrichtigungen.",
   "error.no_phone": "Im Konto ist kein Telefon. Eines kommt herein, indem man sich in Companion mit demselben Konto anmeldet, und die Person lässt es an diesem Computer herein.",
   "error.no_notices": "Diese Cloud überträgt noch keine Benachrichtigungen an Telefone, oder dieser Computer hat sie seit dem Start nicht erreicht.",

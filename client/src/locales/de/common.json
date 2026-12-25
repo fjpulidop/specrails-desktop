@@ -65,7 +65,7 @@
   "repositories": {
     "title": "Repositorys und Ordner",
     "additional": "Zusätzliche Ordner",
-    "sharedBacklog": "Ein Projekt, ein gemeinsames Backlog. Specs können ein oder mehrere Repositorys auswählen.",
+    "sharedBacklog": "Alle Specs des Projekts teilen sich ein Board, und jede kann eines oder mehrere seiner Repositorys ändern.",
     "folderNumber": "Ordner {{number}}",
     "removeFolder": "Ordner entfernen",
     "addFolder": "Ordner hinzufügen",
@@ -73,7 +73,7 @@
     "contextOnly": "Nur Kontext",
     "unavailable": "Nicht verfügbar",
     "detach": "Verknüpfung lösen",
-    "detachHint": "Es wird nur die Verknüpfung entfernt. Die Dateien bleiben auf dem Datenträger. Referenzen von Specs und noch offenen Lieferungen müssen zuerst entfernt werden.",
+    "detachHint": "„Verknüpfung lösen“ nimmt den Ordner aus dem Projekt; seine Dateien bleiben auf der Festplatte. Das geht nicht, solange eine Spec ihn verwendet.",
     "name": "Name",
     "path": "Ordnerpfad",
     "browse": "Ordner auswählen",
@@ -81,8 +81,8 @@
     "branchDefault": "Standardbranch des Repositorys verwenden",
     "invalidSelection": "Ein ausgewähltes Repository ist nicht mehr registriert. Aktualisiere die Auswahl vor dem Speichern.",
     "select": "Repository",
-    "workspacePath": "Code-Arbeitsverzeichnisse",
-    "workspaceHint": "Optional. Ein Verzeichnis pro Zeile, absolut oder relativ zu diesem Repository. Leer nutzt den Repository-Ordner. Hier gebaute Specs prüfen jeden aufgeführten Code-Arbeitsbereich.",
+    "workspacePath": "Ordner mit dem Code",
+    "workspaceHint": "Optional. Ein Ordner pro Zeile, absolut oder relativ zu diesem Repository; leer bedeutet der Ordner des Repositorys. Eine hier gebaute Spec wird in jedem davon geprüft.",
     "advanced": "Einrichtung mit mehreren Repositorys",
     "clone": {
       "title": "Von GitHub klonen",

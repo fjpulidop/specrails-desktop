@@ -266,7 +266,7 @@
           "keywords": "branche, intégration, main, branche de base, git, cible du merge, branch"
         },
         "worktreeEnv": {
-          "label": "Environnement des worktrees",
+          "label": "Variables d’environnement dans les copies des Specs",
           "keywords": "worktree, environnement, env, variables, .env, dépendances, installer"
         },
         "agentEnv": {

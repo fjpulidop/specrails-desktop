@@ -687,6 +687,7 @@
     "only_key_there": "É o único que pode abrir um dos seus perfis, por isso não foi retirado. Abra o Specrails nele para que dê as suas chaves a este computador, ou elimine esse perfil, e tente de novo.",
     "not_compared": "Primeiro, compare as letras dos dois em Definições > Perfis.",
     "not_yet": "A nuvem ainda não leva pedidos entre computadores.",
+    "earlier_version": "Esse computador não disse se aceita pedidos, por isso não lhe foi pedido nada. Pode ter uma versão anterior do Specrails: atualize-a lá.",
     "notices_off": "Esse telemóvel não aceita agora notificações deste computador, ou estão desativadas aqui, em Definições > Perfis. No telemóvel ativam-se no Companion: Definições > Nuvem > Notificações.",
     "nothing_asked": "Mudou desde que a viu. Veja outra vez e volte a pedir se ainda quiser.",
     "too_many_orders": "Já há demasiadas coisas à espera desse computador. Cancele uma ou espere que volte."

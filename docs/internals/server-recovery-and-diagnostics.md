@@ -47,7 +47,10 @@ webview keeps working without a reload:
 When the breaker refuses, or a relaunch fails (port still busy, spawn error),
 the marker is rewritten with `outcome: "stopped"`, `specrails:backend-unavailable`
 is emitted and a native dialog explains it with **Try again** (resets the
-breaker and launches) and **Close**. Quit/restart take the `spawn_lock` after
+breaker and launches) and **Close**. It speaks the language of the app: the
+window gives its words with `set_server_stopped_texts` when it opens and when
+the language changes (`client/src/hooks/useHostTexts.tsx`), and until then they
+are English. Quit/restart take the `spawn_lock` after
 setting `stopping`, so a relaunch in flight is either finished (and then
 stopped) or refused; on Windows the identity check tracks the creation time of
 the current generation.

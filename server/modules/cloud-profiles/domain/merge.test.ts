@@ -6,9 +6,9 @@ import {
   acceptCriteria, amend, applyReaderPass, applyReview, boardStatus, closeSpec, decideAmendment, discardSpec, dismissMark, markDelivered, markProofsPassed, proposeIntent, recordDecision, registerProof,
   saveSpec, setRule, SpecRecordError, startBuilding, stopBuilding, type SpecRecord,
 } from '../../specs/domain/spec-record'
-import { agree, beginReading, changeIntentPart, closeReading, defineIntent, reopenIntent } from '../../specs/domain/intent-card'
+import { agree, beginReading, changeIntentPart, closeReading, defineIntent, questionsToKeep, reopenIntent } from '../../specs/domain/intent-card'
 import type { SpecChain } from '../../specs/domain/spec-chain'
-import { readSpecRecord, writeSpecRecord } from '../../specs/runtime/spec-record-store'
+import { readSpecRecord, writeSpecRecord, writeStoredRecord, type StoredRecord } from '../../specs/runtime/spec-record-store'
 import type { Ticket } from '../../specs/runtime/ticket-store'
 import type { Json, JsonObject, MergeConflict, MergeResult } from './contract'
 import { canChoose, chainsWithoutRepeats, changedCriterion, chooseOther, mergeDocument, sameContent, takeTheirs, valueAt } from './merge'
@@ -549,6 +549,24 @@ describe('an Intent as the person agrees to it', () => {
     expect(merged.record.openQuestions[2]).toMatchObject({ answer: 'Hide the slots', settledBy: 'person', wrote: [{ id: 'C5' }] })
     expect(merged.record.decisions[0]).toMatchObject({ text: 'They start an hour from now', by: 'person', turned: { text: 'Slots start at the next half hour' } })
     expect(merged.record.criteria.map(criterion => criterion.text)).toEqual(['Checkout offers six slots from an hour from now', 'A full slot cannot be chosen', 'The choice of slot is easy to understand', 'With the shop closed at two, no slot after two is offered'])
+  })
+  it('takes from an earlier version only what it answered, though it wrote every question again without its options', () => {
+    const stored = (record: SpecRecord, kept = record): Json => document({ ...record, keptQuestions: questionsToKeep(kept) } as StoredRecord), CLOSES = 'What if the shop closes early?'
+    const there = (answers: Record<number, string>): Json => stored({ ...defined, updatedAt: at(32), openQuestions: defined.openQuestions.map(({ question, delegated }, index) => ({ question, ...(answers[index] ? { answer: answers[index] } : delegated ? { delegated } : {}) })) }, defined)
+    const here = stored(changeIntentPart(defined, { question: 2, option: 0 }, at(31)))
+    const read = (value: Json): SpecRecord => { writeStoredRecord(home, doc(value).record); return readSpecRecord(home, 16)! }
+    for (const [mine, theirs] of [[here, there({ 0: 'Eight' })], [there({ 0: 'Eight' }), here]] as const) {
+      const { result } = spec(stored(defined), mine, theirs), record = read(result.content)
+      expect(result.conflicts).toEqual([])
+      expect(record.openQuestions).toMatchObject([{ answer: 'Eight' }, { delegated: true }, { question: CLOSES, answer: 'Hide the slots', settledBy: 'person', wrote: [{ id: 'C5' }], options: [{ recommended: true }, {}] }])
+      expect(record.criteria.map(criterion => criterion.id)).toEqual(['C1', 'C2', 'C4', 'C5'])
+    }
+    // The same one settled in both: it is told once, and what stands is whole with what its answer writes.
+    const { result } = spec(stored(defined), here, there({ 2: 'Show them crossed out' })), record = read(result.content)
+    expect(places(result)).toEqual([`record/openQuestions/${CLOSES}`])
+    expect(record.openQuestions[2]).toMatchObject({ answer: 'Show them crossed out', wrote: [{ id: 'C2' }], options: [{ recommended: true }, {}] })
+    expect(record.criteria.map(criterion => criterion.text)).toEqual(['Checkout offers the next six half-hour slots', 'A full or closed slot is crossed out', 'The choice of slot is easy to understand'])
+    expect(choose(result).record.openQuestions[2]).toMatchObject({ answer: 'Hide the slots', wrote: [{ id: 'C5' }] })
   })
   it('counts what one yes in words has let through as the side that let more through', () => {
     const words = { text: 'Yes, with a break at noon', at: at(20), messageId: 'm' }, corrected = (minute: number, ...seeing: string[]): Json => document(seeing.reduce((record, text) => defineIntent(record, { keep: true, constraints: [...record.constraints, text] }, 'agent', at(minute), { said: words }), defined))

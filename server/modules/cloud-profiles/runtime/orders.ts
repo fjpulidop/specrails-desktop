@@ -97,8 +97,8 @@ export function createOrders(deps: OrdersDeps) {
   const isHere = (id: string | null): boolean => id !== null && deps.isOurs(id)
 
   /** What says that the person was looking at what is there now, of what both computers can read by themselves. */
-  function seenNow(kind: OrderKind, project: Open, local: LocalName): string | null {
-    const seen = seenIn(kind, local, name => read(project, name as LocalName))
+  function seenNow(kind: OrderKind, project: Open, local: LocalName, before = false): string | null {
+    const seen = seenIn(kind, local, name => read(project, name as LocalName), before)
     return seen === null ? null : seenOf(seen)
   }
 
@@ -116,7 +116,7 @@ export function createOrders(deps: OrdersDeps) {
       case 'spec.deliver': return asksOf(project, local).delivery?.seen === order.seen
       case 'mission.send': return !!(read(project, local) as unknown as MissionDocument | null | undefined)?.messages.some(({ id }) => id === order.seen)
       case 'mission.card': return cardOf(project, order)?.seen === order.seen
-      default: return seenNow(order.kind, project, local) === order.seen
+      default: return seenNow(order.kind, project, local) === order.seen || (isLaunch(order.kind) && seenNow(order.kind, project, local, true) === order.seen)
     }
   }
   const openProject = (order: Pick<Order, 'project' | 'profile'>): Open | null => { const project = store.project(order.project); return project?.projectId && project.profileId === order.profile ? { ...project, projectId: project.projectId } : null }
@@ -219,6 +219,7 @@ export function createOrders(deps: OrdersDeps) {
     if (!linked?.projectId) throw new CloudError('not_found')
     if (!ORDER_KINDS.includes(kind) || !/^(?:spec|chain|mission)\/[A-Za-z0-9-]+$/.test(item) || (kind !== 'check' && kind.split('.')[0] !== item.split('/')[0])) throw new CloudError('bad_request', 'This cannot be asked of another computer.')
     if (session.compared(to)?.kind !== 'computer') throw new CloudError('not_compared')
+    if (!there(to)) throw new CloudError('earlier_version')
     const project: Open = { ...linked, projectId: linked.projectId }
     if (!read(project, local)) throw new CloudError('not_found')
     // What is asked is about what the person has just seen: what they changed here goes first, and nothing that comes meanwhile is asked for in their name.

@@ -65,7 +65,7 @@
     "archived": "Archivados"
   },
   "history": {
-    "hint": "Explorando historial de prompts — escribe para editar, ↑↓ para navegar"
+    "hint": "Tus mensajes anteriores — escribe para editar, ↑↓ para moverte"
   },
   "queue": {
     "send": "Poner mensaje en cola",
@@ -142,7 +142,7 @@
         "hint": "@ archivos, Specs, proyectos · @spec: @archivo: lo acotan"
       },
       "trace": {
-        "title": "Traza",
+        "title": "Spec",
         "hint": "# una Spec por su número"
       },
       "action": {
@@ -157,7 +157,7 @@
     "plus": {
       "reference": "Referencia",
       "referenceHint": "Proyectos, Specs, misiones",
-      "trace": "Traza",
+      "trace": "Spec",
       "traceHint": "Una Spec por su número",
       "action": "Acción",
       "actionHint": "Crear, lanzar, inspeccionar",
@@ -165,6 +165,118 @@
       "fileAttachmentHint": "Añadir docs, imágenes, logs",
       "browserCapture": "Captura del navegador",
       "browserCaptureHint": "Captura una zona de una página para esta misión"
+    },
+    "group": {
+      "project": "El proyecto de esta misión",
+      "mission": "Esta misión",
+      "added": "Ya en el mensaje",
+      "underWay": "En curso",
+      "specs": "Specs",
+      "files": "Archivos",
+      "openProject": "El proyecto abierto",
+      "projects": "Proyectos",
+      "create": "Crear",
+      "refine": "Retocar",
+      "review": "Revisar",
+      "navigate": "Buscar y abrir",
+      "integrate": "Conectar",
+      "configure": "Configurar"
+    },
+    "mayCost": "Puede costar",
+    "actions": {
+      "createSpec": {
+        "title": "Crear una Spec",
+        "subtitle": "Convierte esto en una Spec"
+      },
+      "updateSpec": {
+        "title": "Actualizar una Spec",
+        "subtitle": "Cambia la Spec que has elegido"
+      },
+      "status": {
+        "title": "Mostrar el estado",
+        "subtitle": "Resume cómo está el proyecto"
+      },
+      "diagnose": {
+        "title": "Diagnosticar",
+        "subtitle": "Mira Git, la configuración, Jira y lo que ha fallado"
+      },
+      "compare": {
+        "title": "Comparar",
+        "subtitle": "Compara las Specs, los cambios o los costes que has elegido"
+      },
+      "summarize": {
+        "title": "Resumir",
+        "subtitle": "Acorta lo que has elegido"
+      },
+      "saveAsSpec": {
+        "title": "Guardar como Spec",
+        "subtitle": "Guarda como Spec lo que has elegido"
+      },
+      "generateReport": {
+        "title": "Escribir un informe",
+        "subtitle": "Haz un documento con lo que has elegido"
+      },
+      "showSpend": {
+        "title": "Mostrar el gasto",
+        "subtitle": "Mira el coste y los límites"
+      },
+      "search": {
+        "title": "Buscar en este proyecto",
+        "subtitle": "Encuentra Specs, archivos o misiones"
+      },
+      "searchAll": {
+        "title": "Buscar en todos los proyectos",
+        "subtitle": "Mira en cada proyecto"
+      },
+      "open": {
+        "title": "Abrir",
+        "subtitle": "Abre en Specrails lo que has elegido"
+      },
+      "showDiff": {
+        "title": "Mostrar los cambios",
+        "subtitle": "Mira qué cambió el trabajo que has elegido"
+      },
+      "filesTouched": {
+        "title": "Mostrar los archivos tocados",
+        "subtitle": "Mira qué archivos tocó el trabajo que has elegido"
+      },
+      "connectJira": {
+        "title": "Conectar Jira",
+        "subtitle": "Une el proyecto a un tablero de Jira"
+      },
+      "syncJira": {
+        "title": "Sincronizar Jira",
+        "subtitle": "Pon las Specs al día con Jira"
+      },
+      "installPlugin": {
+        "title": "Instalar un plugin",
+        "subtitle": "Mira qué cambia y luego instálalo"
+      },
+      "setLimit": {
+        "title": "Poner un límite",
+        "subtitle": "Cambia los límites de gasto"
+      }
+    },
+    "noMatch": {
+      "search": {
+        "title": "Buscar en todos los proyectos",
+        "subtitle": "Busca «{{query}}» en cada proyecto",
+        "text": "Busca «{{query}}» en todos mis proyectos"
+      },
+      "create": {
+        "title": "Crear «{{query}}»",
+        "subtitle": "Conviértelo en una Spec",
+        "text": "Crea una Spec: {{query}}"
+      },
+      "archived": {
+        "title": "Incluir las cerradas",
+        "subtitle": "Busca «{{query}}» en las Specs cerradas y descartadas",
+        "text": "Busca «{{query}}» también en las Specs cerradas y descartadas"
+      },
+      "ask": {
+        "title": "Preguntar al agente por «{{query}}»",
+        "subtitle": "Déjalo como lo has escrito; el agente lo resuelve"
+      }
     }
   },
   "mission": {
@@ -617,7 +729,7 @@
     "processes": "Procesos",
     "agentSession": "Sesión del agente",
     "notRunning": "detenido",
-    "worktree": "Disco del worktree",
+    "worktree": "Disco que ocupa su copia",
     "notScanned": "Sin escanear",
     "scanning": "Escaneando…",
     "scanFailed": "Error al escanear",

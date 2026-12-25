@@ -6,11 +6,11 @@ Specrails transforme ce que vous voulez en un changement que vous pouvez vérifi
 
 1. **Parler.** Ouvrez une mission et dites ce que vous voulez. L'agent lit votre projet et demande ce dont il a besoin. Voir [votre première mission](../missions/1-first-mission.md).
 2. **Définir.** L'agent met votre demande par écrit sous forme d'**Intent** : ce qui sera vrai quand ce sera terminé, et comment chaque chose se vérifie. Vous répondez à ce que vous seul pouvez décider et vous dites oui une seule fois : il devient une **Spec**. Voir [de l'Intent à la Spec](../missions/2-from-intent-to-spec.md).
-3. **Construire.** Un agent construit la Spec sur sa propre branche, dans son propre checkout : **en direct**, avec vous dans la conversation, ou **seul, sur un rail**, dans le respect des règles que vous fixez. Voir [en direct ou seul](../building/1-live-or-alone.md).
+3. **Construire.** Un agent construit la Spec sur sa propre branche, dans sa propre copie : **en direct**, avec vous dans la conversation, ou **seul, sur un rail**, dans le respect des règles que vous fixez. Voir [en direct ou seul](../building/1-live-or-alone.md).
 4. **Livrer.** L'agent prouve chaque critère, Specrails exécute les vérifications du projet, un autre agent relit le changement, et le travail est livré sous forme de pull request en brouillon. Voir [vérification, revue et livraison](../building/3-verification-review-and-delivery.md).
 5. **Décider.** Vous fusionnez la pull request, ou vous fermez ou abandonnez la Spec. Ce qui vous attend s'affiche dans [À traiter](7-the-inbox.md).
 
-L'agent travaille dans son propre checkout, jamais dans le dossier de votre projet, et rien n'arrive sur votre branche principale si vous ne le fusionnez pas.
+L'agent travaille dans sa propre copie, jamais dans le dossier de votre projet, et rien n'arrive sur votre branche principale si vous ne le fusionnez pas.
 
 ## Ce qui tourne où
 
