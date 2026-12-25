@@ -1,7 +1,7 @@
 {
   "topBar": {
     "title": "Terminal",
-    "openCliMulti": "AI-CLI in neuem Terminal öffnen",
+    "openCliMulti": "KI-CLI in neuem Terminal öffnen",
     "openCli": "{{cli}} in neuem Terminal öffnen",
     "maxTerminals": "Max. {{max}} Terminals pro Projekt",
     "openInBrowser": "Im Browser öffnen",

@@ -24,7 +24,7 @@
     "epic": "Epic",
     "epicWithCount": "Epic · {{count}}",
     "raw": "Raw",
-    "rawTitle": "Spec Raw — nessuna generazione AI alla creazione",
+    "rawTitle": "Salvata così come è stata scritta, senza IA",
     "openParentEpicTitle": "Apri l'Epic padre #{{id}} · {{title}}"
   },
   "card": {
