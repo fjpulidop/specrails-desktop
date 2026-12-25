@@ -936,6 +936,33 @@ describe('AgentChatProvider', () => {
     expect(JSON.parse(screen.getByTestId('transcript-data').textContent!).map((row: agentApi.AgentMessage) => row.id)).toEqual(['saved'])
   })
 
+  it('shows nothing of a message that could not be sent, on the way back to its mission', async () => {
+    vi.mocked(agentApi.getAgentConversation).mockImplementation(async (id) => ({ conversation: { ...api.conv, id }, messages: [] }))
+    let fail!: (error: Error) => void
+    vi.mocked(agentApi.sendAgentMessage).mockReturnValueOnce(new Promise((_, reject) => { fail = reject }))
+    render(<AgentChatProvider><Harness /></AgentChatProvider>)
+    await act(async () => { fireEvent.click(screen.getByText('open')) })
+    await act(async () => { fireEvent.click(screen.getByText('send')) })
+    await act(async () => { fireEvent.click(screen.getByText('go-c2')) })
+    await act(async () => { fail(new Error('offline')) })
+    await act(async () => { fireEvent.click(screen.getByText('go-c1')) })
+    expect(JSON.parse(screen.getByTestId('transcript-data').textContent!)).toEqual([])
+  })
+
+  it('shows nothing in the open mission of a message whose turn begins in another one', async () => {
+    vi.mocked(agentApi.getAgentConversation).mockImplementation(async (id) => ({ conversation: { ...api.conv, id }, messages: [] }))
+    let answer!: (sent: { queued: boolean }) => void
+    vi.mocked(agentApi.sendAgentMessage).mockResolvedValueOnce({ queued: false }).mockReturnValueOnce(new Promise((resolve) => { answer = resolve }))
+    render(<AgentChatProvider><Harness /></AgentChatProvider>)
+    await act(async () => { fireEvent.click(screen.getByText('open')) })
+    await act(async () => { fireEvent.click(screen.getByText('send')) })
+    await act(async () => { fireEvent.click(screen.getByText('send-extra')) })
+    expect(screen.getByTestId('queued-texts').textContent).toBe('extra')
+    await act(async () => { fireEvent.click(screen.getByText('go-c2')) })
+    await act(async () => { answer({ queued: false }) })
+    expect(JSON.parse(screen.getByTestId('transcript-data').textContent!)).toEqual([])
+  })
+
   it('[spec:mission-process-history/history-remains-discoverable-in-the-mission] opens empty process history without sending or replacing a saved mission draft', async () => {
     render(<AgentChatProvider><Harness /></AgentChatProvider>)
     await act(async () => { fireEvent.click(screen.getByText('open')) })

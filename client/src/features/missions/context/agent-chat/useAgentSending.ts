@@ -35,7 +35,7 @@ export function useAgentSending(core: AgentChatCore, opts: {
   setMissionPlace: (conversationId: string, elsewhere: MissionElsewhere | null) => void
 }) {
   const {
-    editable, active, setActive, openMission, setMessages, activeIdRef, liveStore, patchLive, appendRows,
+    editable, active, setActive, openMission, setMessages, activeIdRef, liveStore, patchLive, appendRows, dropRow,
     consumedQueueIdsRef, removedQueueIdsRef, inputReceiptsRef, inputMessageIdsRef, withReceipt,
     queueClearVersionRef, draftMaterializeRef,
   } = core
@@ -127,7 +127,7 @@ export function useAgentSending(core: AgentChatCore, opts: {
         // The same text was sent moments ago (a double tap, the same option twice):
         // the server kept that message. Drop this send's optimistic bubble or chip.
         consumedQueueIdsRef.current.add(queueId)
-        if (activeIdRef.current === conv.id) setMessages((current) => current.filter((message) => message.id !== userBubble.id))
+        dropRow(conv.id, userBubble.id)
         patchLive(conv.id, (previous) => ({ ...previous, queued: previous.queued.filter((item) => item.queueId !== queueId) }))
         undoStart()
         if (res.message) appendRows(conv.id, [withReceipt(res.message)])
@@ -141,7 +141,7 @@ export function useAgentSending(core: AgentChatCore, opts: {
         // Its idempotent retry must never become a new user bubble or turn.
         consumedQueueIdsRef.current.add(queueId)
         removedQueueIdsRef.current.add(queueId)
-        if (activeIdRef.current === conv.id) setMessages((current) => current.filter((message) => message.id !== userBubble.id))
+        dropRow(conv.id, userBubble.id)
         patchLive(conv.id, (previous) => ({ ...previous, queued: previous.queued.filter((item) => item.queueId !== queueId) }))
         undoStart()
         return { accepted: true, conversationId: conv.id }
@@ -151,14 +151,14 @@ export function useAgentSending(core: AgentChatCore, opts: {
         const receipt = latestReceipt(res.message.delivery_receipt, inputReceiptsRef.current.get(`${conv.id}:q:${queueId}`))
         const canonical = withReceipt({ ...res.message, ...(receipt ? { delivery_receipt: receipt } : {}) })
         consumedQueueIdsRef.current.add(queueId)
-        if (activeIdRef.current === conv.id) setMessages((current) => current.filter((message) => message.id !== userBubble.id))
+        dropRow(conv.id, userBubble.id)
         appendRows(conv.id, [canonical])
         patchLive(conv.id, (previous) => ({ ...previous, queued: previous.queued.filter((item) => item.queueId !== queueId) }))
         if (res.duplicate) { answered(); void reconcileActiveTurns() }
         return { accepted: true, conversationId: conv.id }
       }
       if (queueClearVersion !== (queueClearVersionRef.current.get(conv.id) ?? 0)) {
-        setMessages((current) => current.filter((message) => message.id !== userBubble.id))
+        dropRow(conv.id, userBubble.id)
         return { accepted: true, conversationId: conv.id }
       }
       const queued = res?.queued === true
@@ -167,7 +167,7 @@ export function useAgentSending(core: AgentChatCore, opts: {
         // bubble as a queued chip (the agent_queued event dedupes by queueId).
         // If its agent_dequeued ALREADY ran while this POST was in flight, the
         // chip is consumed — re-adding it would park a phantom chip forever.
-        setMessages((m) => m.filter((x) => x.id !== userBubble.id))
+        dropRow(conv.id, userBubble.id)
         if (!consumedQueueIdsRef.current.has(queueId)) {
           patchLive(conv.id, (p) =>
             p.queued.some((q) => q.queueId === queueId)
@@ -180,7 +180,7 @@ export function useAgentSending(core: AgentChatCore, opts: {
         // turn (no agent_dequeued will ever come for it), promote it now.
         patchLive(conv.id, (p) => ({ ...p, queued: p.queued.filter((q) => q.queueId !== queueId) }))
         liveStore.begin(conv.id, nowIso)
-        setMessages((m) => [...m, userBubble])
+        if (activeIdRef.current === conv.id) setMessages((m) => [...m, userBubble])
       }
       return { accepted: true, conversationId: conv.id }
     } catch (e) {
@@ -193,7 +193,7 @@ export function useAgentSending(core: AgentChatCore, opts: {
         patchLive(conv.id, (p) => ({ ...p, queued: p.queued.filter((q) => q.queueId !== queueId) }))
       } else {
         liveStore.end(conv.id)
-        setMessages((current) => current.filter((message) => message.id !== userBubble.id))
+        dropRow(conv.id, userBubble.id)
       }
       // What takes the place of the composer says which one: no other notice.
       if (elsewhere) setMissionPlace(conv.id, elsewhere)
@@ -202,7 +202,7 @@ export function useAgentSending(core: AgentChatCore, opts: {
     } finally {
       answered()
     }
-  }, [active, materializeDraftConversation, patchLive, liveStore, appendRows, reconcileActiveTurns])
+  }, [active, materializeDraftConversation, patchLive, liveStore, appendRows, dropRow, reconcileActiveTurns])
 
   const abort = useCallback(async () => {
     if (!active || !editable(active.id)) return
