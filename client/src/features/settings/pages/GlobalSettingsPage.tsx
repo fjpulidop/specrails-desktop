@@ -258,7 +258,7 @@ export default function SettingsDialog({ open, onClose, onOpenOnboarding, initia
   async function handleRemoveProject(id: string) {
     try {
       await removeProject(id)
-      toast.success(t('desktop.projectRemoved'))
+      toast.success(t('desktop.projectRemoved'), { id: `project-removed-${id}` })
     } catch (err) {
       notifyError(t('desktop.projectRemoveFailed'), { detail: (err as Error).message, retry: () => void handleRemoveProject(id) })
     }

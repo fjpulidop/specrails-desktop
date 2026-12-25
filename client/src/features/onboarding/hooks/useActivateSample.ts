@@ -23,6 +23,6 @@ export function useActivateSample(): (outcome: CreateSampleOutcome) => Promise<v
     setUiMode('kanban')
     navigate('/')
     if (!outcome.reused) clearGuideState()
-    toast.success(t(outcome.reused ? 'toast.reopened' : 'toast.created', { name: outcome.project.name }))
+    toast.success(t(outcome.reused ? 'toast.reopened' : 'toast.created', { name: outcome.project.name }), { id: `project-added-${outcome.project.id}` })
   }, [refreshProjects, setActiveProjectId, setUiMode, navigate, t])
 }

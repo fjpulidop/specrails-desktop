@@ -254,6 +254,8 @@ describe('AddProjectDialog', () => {
       expect(mockAddProject).toHaveBeenCalledWith('/some/path', undefined)
       expect(onClose).toHaveBeenCalled()
     })
+    const { toast } = await import('sonner')
+    expect(toast.success).toHaveBeenCalledWith('Project added: My Project', { id: 'project-added-new-proj' })
   })
 
   it('error response shows toast.error', async () => {

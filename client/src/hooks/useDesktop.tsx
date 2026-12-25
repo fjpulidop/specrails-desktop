@@ -98,10 +98,6 @@ export function DesktopProvider({ children, isolated = false }: { children: Reac
   const [isLoading, setIsLoading] = useState(true)
   const [isSwitchingProject, setIsSwitchingProject] = useState(false)
   const switchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  // BUG-CLIENT-04: project ids this client just added via `addProject`. The
-  // server echoes a `desktop.project_added` broadcast back to the initiator;
-  // we skip the redundant toast + re-activation for our own additions.
-  const justAddedRef = useRef<Set<string>>(new Set())
   // Where the person is has been settled in this window: a project was found for them, or somebody said which one or none.
   // From then on nothing active is a place (Home, a profile with nothing here), not something still to be found out.
   // A ref: the next message may come before this one is drawn.
@@ -242,15 +238,11 @@ export function DesktopProvider({ children, isolated = false }: { children: Reac
         if (prev.find((p) => p.id === project.id)) return prev
         return [...prev, project]
       })
-      // BUG-CLIENT-04: this broadcast is echoed back to the client that called
-      // `addProject` (which already appended + activated locally). Suppress the
-      // redundant "project added" toast and the no-op re-activation for our own
-      // additions; peers still get both.
-      if (justAddedRef.current.has(project.id)) {
-        justAddedRef.current.delete(project.id)
-      } else if (!isolated && msg.quiet !== true) {
-        // `quiet`: one of many that arrive by themselves. Nobody leaves what they are doing for each of them.
-        toast.success(i18n.t('nav:projects.added', { name: project.name }))
+      // `quiet`: one of many that arrive by themselves. Nobody leaves what they are doing for each of them.
+      if (!isolated && msg.quiet !== true) {
+        // Whoever adds it from this window gets this message too, before the answer to their request: the id
+        // of the notice is the same in both places, so it is told once. The same when it is removed.
+        toast.success(i18n.t('nav:projects.added', { name: project.name }), { id: `project-added-${project.id}` })
         // Activate the newly added project
         setActiveProjectId(project.id)
       }
@@ -263,7 +255,7 @@ export function DesktopProvider({ children, isolated = false }: { children: Reac
       const projectId = msg.projectId as string
       if (typeof projectId !== 'string') return
       projectsRevisionRef.current++
-      if (!isolated) toast.success(i18n.t('nav:projects.removed'))
+      if (!isolated) toast.success(i18n.t('nav:projects.removed'), { id: `project-removed-${projectId}` })
       // BUG-CLIENT-03: free the removed project's cache entries so the module-
       // level globalCache doesn't grow unbounded across add/remove cycles.
       purgeProjectCache(projectId)
@@ -321,9 +313,6 @@ export function DesktopProvider({ children, isolated = false }: { children: Reac
       }
 
       const data = await res.json() as AddProjectResult
-      // BUG-CLIENT-04: mark this id so the echoed `desktop.project_added`
-      // broadcast doesn't double-toast / re-activate for the initiator.
-      justAddedRef.current.add(data.project.id)
       projectsRevisionRef.current++
       setProjects((prev) => {
         if (prev.find((p) => p.id === data.project.id)) return prev

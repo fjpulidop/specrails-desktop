@@ -2,6 +2,7 @@ import { act } from 'react'
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor } from '../../../test-utils'
 import userEvent from '@testing-library/user-event'
+import { toast } from 'sonner'
 import { SampleGuide } from '../components/SampleGuide'
 import { SAMPLE_GUIDE_KEY } from '../lib/sample-guide-state'
 import { tourRunning } from '../lib/tour-model'
@@ -190,6 +191,7 @@ describe('SampleGuide: remove the sample', () => {
     await user.click(screen.getByTestId('remove-sample-confirm'))
     await waitFor(() => expect(removeSampleProject).toHaveBeenCalledWith(false))
     expect(refreshProjects).toHaveBeenCalled()
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(expect.any(String), { id: 'project-removed-sample-p' }))
   })
 
   it('deleting the folder is a separate, explicit, irreversible choice', async () => {

@@ -82,7 +82,7 @@ export function SampleGuide({ onAddProject }: SampleGuideProps) {
       clearGuideState()
       setRemoveOpen(false)
       await refreshProjects()
-      toast.success(t(deleteFolder ? 'toast.removedDeleted' : 'toast.removed'))
+      toast.success(t(deleteFolder ? 'toast.removedDeleted' : 'toast.removed'), { id: `project-removed-${activeProjectId}` })
     } catch (err) {
       setRemoveError(err instanceof SampleApiError ? err.message : t('remove.failed'))
     } finally {

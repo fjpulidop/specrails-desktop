@@ -102,7 +102,7 @@ export function AddProjectDialog({ open, onClose, onTalkInMission, onProjectCrea
         : roots.length ? await addProject(trimmedPath, projectName.trim() || undefined, undefined, roots)
         : await addProject(trimmedPath, projectName.trim() || undefined)
       if (!data) return
-      toast.success(t('addProject.toasts.registered', { name: data.project.name }))
+      toast.success(t('nav:projects.added', { name: data.project.name }), { id: `project-added-${data.project.id}` })
       resetAndClose()
     } catch (err) {
       notifyError(t('addProject.errors.addFailed'), { detail: (err as Error).message })

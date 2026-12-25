@@ -20,9 +20,6 @@
       "pathRequired": "プロジェクトパスは必須です",
       "addFailed": "プロジェクトの追加に失敗しました"
     },
-    "toasts": {
-      "registered": "プロジェクト「{{name}}」を登録しました"
-    },
     "chooser": {
       "description": "既存のリポジトリを取り込むか、アイデアから新しいプロジェクトを作りましょう。",
       "existingTitle": "既存プロジェクト",
