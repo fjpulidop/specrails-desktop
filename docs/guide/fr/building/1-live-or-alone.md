@@ -41,7 +41,7 @@ Un nombre limité de rails travaillent en même temps ; les autres affichent **E
 Une Spec construite seule ne s'arrête que lorsqu'une règle l'arrête, ou quand elle a besoin de quelque chose que seule une personne possède (une clé, un compte, une permission). Elle s'arrête proprement : l'agent note où il en est, le travail reste dans son checkout, et la Spec indique **Arrêtée par** et la règle. À traiter l'affiche, avec trois choix :
 
 - **La reprendre en direct** : continuer avec l'agent dans la conversation.
-- **Relancer avec plus de marge…** : lui donner ce qui lui manquait, comme une limite plus haute, et la relancer. Elle reprend là où elle s'est arrêtée : le même travail, les mêmes décisions et les mêmes remarques.
+- **Relancer avec plus de marge…** : lui donner ce qui lui manquait, comme une limite plus haute, et la relancer. Elle reprend là où elle s'est arrêtée : le même travail, les mêmes décisions et les mêmes constats.
 - **Abandonner** : mettre la Spec de côté. Son travail reste et elle peut être restaurée.
 
 ## La liste des rails {#rails-list}

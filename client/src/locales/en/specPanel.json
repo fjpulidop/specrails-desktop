@@ -706,15 +706,15 @@
       "headline_other": "Plan of {{count}} Specs",
       "ready": "Saved"
     },
-    "startsItself": "The chain «{{name}}» starts it when its turn comes.",
-    "waitsForFirst": "It comes after #{{id}} in its chain «{{name}}»: its Specs are built in order.",
-    "startsChain": "It is the first of its chain «{{name}}»: building it gets the chain going, and the next Specs follow on the same branch.",
+    "startsItself": "The chain “{{name}}” starts it when its turn comes.",
+    "waitsForFirst": "It comes after #{{id}} in its chain “{{name}}”: its Specs are built in order.",
+    "startsChain": "It is the first of its chain “{{name}}”: building it gets the chain going, and the next Specs follow on the same branch.",
     "prClosed": {
       "standing": "Stopped · Pull request closed",
       "note": "Its pull request was closed without being merged. Launch it again to build its Specs again on a new one, or discard it.",
       "relaunch": "Launch the chain again",
       "discard": "Discard the chain",
-      "discardTitle": "Discard the chain «{{name}}»?",
+      "discardTitle": "Discard the chain “{{name}}”?",
       "discardBody": "Its Specs that are not closed are discarded and it leaves the rails. Their work stays on its branch, and each Spec can be restored."
     }
   },
@@ -743,8 +743,8 @@
     "confirmBody": "Specrails merges {{prs}} into {{base}} exactly as its checks passed. It cannot be undone from here.",
     "done": "{{prs}} merged into {{base}}.",
     "queued": "GitHub took {{prs}}: it is merged as soon as its queue allows.",
-    "withChain": "With its chain «{{name}}»: one pull request for all its Specs.",
-    "chainNotDone": "It is merged with its chain «{{name}}» once every Spec of it has finished.",
+    "withChain": "With its chain “{{name}}”: one pull request for all its Specs.",
+    "chainNotDone": "It is merged with its chain “{{name}}” once every Spec of it has finished.",
     "resolve": {
       "conflict": "Resolve conflicts",
       "checks-failing": "Fix the checks",

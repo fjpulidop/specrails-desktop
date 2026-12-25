@@ -124,13 +124,13 @@
     "disconnected": "{{client}} non carica più Specrails",
     "failed": "Impossibile collegare {{client}}",
     "verifyFailed": "{{client}} è stato salvato, ma la verifica della connessione non è riuscita",
-    "replaceTitle": "Sostituire il server \"specrails\" esistente?",
-    "replaceBody": "{{client}} ha già un server chiamato \"specrails\" in {{path}} che non è questa app. Sostituirlo? Prima viene fatto un backup del file.",
+    "replaceTitle": "Sostituire il server «specrails» esistente?",
+    "replaceBody": "{{client}} ha già un server chiamato «specrails» in {{path}} che non è questa app. Sostituirlo? Prima viene fatto un backup del file.",
     "replace": "Sostituisci"
   },
   "preferences": {
     "threshold": "Chiedi prima di spendere",
-    "thresholdHelp": "Un’IA collegata ti chiede prima quando il lavoro che avvia potrebbe costare più di così, o avvia più di un rail. PR, merge ed eliminazioni chiedono sempre.",
+    "thresholdHelp": "Un’IA collegata ti chiede prima quando il lavoro che avvia potrebbe costare più di così, o avvia più di un rail. Pull request, unioni ed eliminazioni chiedono sempre.",
     "thresholdInvalid": "Inserisci un importo da 0 a {{max}}",
     "v2": "Strumenti MCP semplificati",
     "v2Help": "15 strumenti con i prossimi passi già pronti, attesa senza interrogazioni ripetute e risposte nella tua lingua. Attivi per impostazione predefinita; disattivali per dare ai client il set di strumenti precedente. Vale per le nuove sessioni del client.",

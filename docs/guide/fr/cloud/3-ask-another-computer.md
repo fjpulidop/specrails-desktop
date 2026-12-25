@@ -28,7 +28,7 @@ Vous le demandez depuis le panneau de la Spec, la carte de la chaîne ou la miss
 
 ## Ce que vous ne pouvez pas demander
 
-Il n'y a rien d'autre que cette liste. Aucune demande ne peut fusionner, modifier un réglage, une règle ou une limite, ni envoyer une commande. Mais les réglages, les règles et les limites d'un projet d'un profil sont les mêmes sur tous vos ordinateurs : si vous en changez un ici, il change là-bas. Quand un agent demande votre accord avant de faire quelque chose hors de Specrails, vous lui répondez sur l'ordinateur où il travaille.
+Il n'y a rien d'autre que cette liste. Aucune demande ne peut fusionner, modifier un paramètre, une règle ou une limite, ni envoyer une commande. Mais les paramètres, les règles et les limites d'un projet d'un profil sont les mêmes sur tous vos ordinateurs : si vous en changez un ici, il change là-bas. Quand un agent demande votre accord avant de faire quelque chose hors de Specrails, vous lui répondez sur l'ordinateur où il travaille.
 
 ## Quand l'autre ordinateur ne répond pas {#no-answer}
 

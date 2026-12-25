@@ -43,7 +43,7 @@ Il vous faut en revanche une connexion pour démarrer une construction, pour liv
 
 ## Ce qu'ils dépensent {#spending}
 
-Quand un autre ordinateur a dépensé quelque chose, **Analytics** additionne tout et indique, sous le total, combien chacun a dépensé. En haut, choisissez **Tous les ordinateurs** ou **Cet ordinateur**. Les autres partagent ce qu'ils ont dépensé par jour, pas chaque appel : **Top specs** et **Toutes les invocations** ne montrent donc que ce qu'a fait cet ordinateur.
+Quand un autre ordinateur a dépensé quelque chose, **Statistiques** additionne tout et indique, sous le total, combien chacun a dépensé. En haut, choisissez **Tous les ordinateurs** ou **Cet ordinateur**. Les autres partagent ce qu'ils ont dépensé par jour, pas chaque appel : **Top specs** et **Toutes les invocations** ne montrent donc que ce qu'a fait cet ordinateur.
 
 Les limites de dépense comptent séparément sur chaque ordinateur. Avec une limite quotidienne de 10 dollars, deux ordinateurs peuvent en dépenser 20 à eux deux. Une Spec que vous continuez sur un autre y retrouve sa limite entière.
 

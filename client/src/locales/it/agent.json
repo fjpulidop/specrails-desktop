@@ -18,8 +18,8 @@
     "liveRefusal": "Attendi che questa missione termini il lavoro prima di archiviarla.",
     "failed": "Impossibile archiviare la missione",
     "restoreFailed": "Impossibile ripristinare la missione",
-    "rowAction": "Archivia \"{{title}}\"",
-    "rowRestore": "Ripristina \"{{title}}\"",
+    "rowAction": "Archivia «{{title}}»",
+    "rowRestore": "Ripristina «{{title}}»",
     "readOnly": "Ripristina questa missione archiviata per inviare messaggi."
   },
   "title": "Controllo missioni",
@@ -132,10 +132,10 @@
   "palette": {
     "remove": "Rimuovi {{label}}",
     "addContextAction": "Aggiungi contesto o azione",
-    "filtering": "Filtro \"{{query}}\"",
+    "filtering": "Filtro «{{query}}»",
     "keyboard": "↑↓ Invio Esc",
     "noMatches": "Nessun risultato",
-    "noMatchesFor": "Nessun risultato per \"{{query}}\"",
+    "noMatchesFor": "Nessun risultato per «{{query}}»",
     "mode": {
       "reference": {
         "title": "Riferimento",
@@ -175,7 +175,7 @@
     "noMatches": "Nessuna missione corrisponde",
     "working": "L'agente sta lavorando",
     "queuedBadge": "{{n}} in coda",
-    "delete": "Elimina missione \"{{title}}\"",
+    "delete": "Elimina missione «{{title}}»",
     "deleteConfirm": "Eliminare?",
     "deleteLiveConfirm": "L'agente sta lavorando. Eliminare comunque?",
     "confirmDelete": "Conferma eliminazione",
@@ -212,9 +212,9 @@
     "rails": "Rails",
     "closeRails": "Chiudi rail",
     "resizeRails": "Ridimensiona pannello rail",
-    "analytics": "Analytics",
-    "closeAnalytics": "Chiudi analytics",
-    "resizeAnalytics": "Ridimensiona pannello analytics",
+    "analytics": "Statistiche",
+    "closeAnalytics": "Chiudi le statistiche",
+    "resizeAnalytics": "Ridimensiona il pannello delle statistiche",
     "specs": "Spec",
     "closeSpecs": "Chiudi spec",
     "resizeSpecs": "Ridimensiona pannello spec",
@@ -267,7 +267,6 @@
     "exportTranscriptSuccess": "Esportazione della trascrizione avviata",
     "exportTranscriptFailed": "Impossibile esportare la trascrizione",
     "delete": "Elimina missione",
-    "deleteConfirm": "Eliminare questa missione? Non è reversibile.",
     "deleteFailed": "Impossibile eliminare la missione",
     "fork": "Crea un fork"
   },
@@ -450,7 +449,7 @@
       "limit": "limite raggiunto",
       "project_removed": "progetto rimosso",
       "evicted": "liberato per risparmiare risorse",
-      "policy": "i sotto-agenti sono disattivati"
+      "policy": "i sub-agenti sono disattivati"
     },
     "expand": "Mostra attività di {{name}}",
     "collapse": "Nascondi attività",
@@ -473,7 +472,7 @@
     "continuationSystem": "Proseguito dopo il lavoro in background",
     "deferred": "La modifica alle impostazioni verrà applicata al termine degli agenti in background.",
     "applyNow": "Ferma gli agenti e applica ora",
-    "policyUnenforceable": "{{provider}} non può disattivare i sotto-agenti. Attiva «Consenti sotto-agenti» nelle impostazioni del progetto o usa un altro provider per questa missione.",
+    "policyUnenforceable": "{{provider}} non può disattivare i sub-agenti. Attiva «Consenti sub-agenti» nelle impostazioni del progetto o usa un altro provider per questa missione.",
     "result": "Risultato",
     "count_one": "{{count}} agente",
     "count_other": "{{count}} agenti",
@@ -481,10 +480,10 @@
     "delegatedHint": "Avviato da Specrails su {{provider}} ({{model}}); il suo costo è conteggiato a parte."
   },
   "sessionNotice": {
-    "host_degraded": "Le sessioni Core non sono disponibili per questo progetto dopo errori ripetuti, quindi questo turno ha usato il trasporto classico (senza sotto-agenti in background). Riprova dopo aver risolto la causa.",
+    "host_degraded": "Le sessioni Core non sono disponibili per questo progetto dopo errori ripetuti, quindi questo turno ha usato il trasporto classico (senza sub-agenti in background). Riprova dopo aver risolto la causa.",
     "journal_locked": "Un'altra istanza di Specrails Desktop sta usando le sessioni agente di questo progetto, quindi questo turno ha usato il trasporto classico. Chiudi l'altra istanza e riprova.",
     "policy": {
-      "subagent_blocked": "Il provider ha avviato un sotto-agente anche se i sotto-agenti sono disattivati per questo progetto; è stato fermato."
+      "subagent_blocked": "Il provider ha avviato un sub-agente anche se i sub-agenti sono disattivati per questo progetto; è stato fermato."
     },
     "retry": "Riprova",
     "retryFailed": "Ancora non disponibile. Controlla il log dell'app per la causa.",
@@ -1085,9 +1084,9 @@
     },
     "effort": {
       "description": "Imposta quanto pensa l’agente (senza livello: apre il selettore)",
-      "group": "Impegno",
+      "group": "Sforzo",
       "unknown": "«{{effort}}» non è un livello qui. Livelli: {{levels}}.",
-      "done": "Impegno: {{effort}}",
+      "done": "Sforzo: {{effort}}",
       "unsupported": "Questo modello non ha livelli di impegno."
     },
     "plan": {

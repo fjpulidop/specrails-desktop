@@ -35,7 +35,7 @@
     "number": "Outro computador usou um dos números daqui para outra coisa, e o que está neste computador está em curso. Quando terminar ou for fechado, recebe outro número por si só.",
     "waiting_key": "As chaves deste perfil mudaram noutro computador, e este não recebeu as novas porque as letras dos dois nunca foram comparadas. Aqui nada sobe nem chega até as comparar ou mudar as chaves a partir daqui.",
     "waiting_seal": "Há algo neste perfil que foi escrito com chaves anteriores e nunca chegou a este computador. Espera por um dos seus computadores que o tenha. Se já nenhum o tiver, continue sem isso.",
-    "older_cloud": "A nuvem conseguia mudar as chaves dos seus perfis e agora diz que não consegue. Nada sobe nem chega até voltar a conseguir, para que nenhum computador ou telefone que tenha retirado possa ler o que escreve. O que fizer fica neste computador.",
+    "older_cloud": "A nuvem conseguia mudar as chaves dos seus perfis e agora diz que não consegue. Nada sobe nem chega até voltar a conseguir, para que nenhum computador ou telemóvel que tenha retirado possa ler o que escreve. O que fizer fica neste computador.",
     "named": {
       "too_large": "{{name}} é grande demais para a nuvem. Fica neste computador; tudo o resto continua como sempre.",
       "full": "Este perfil está cheio e {{name}} não cabe. Fica neste computador até retirar algum projeto do perfil.",
@@ -47,7 +47,7 @@
   "account": {
     "title": "Conta na nuvem",
     "what": "Entre para trabalhar nos mesmos projetos a partir de vários computadores: as suas Specs, cadeias, missões e definições vão consigo.",
-    "private": "Os seus projetos e as suas preferências da app, como o tema, o idioma e os limites, são cifrados neste computador antes de sair, e só os computadores e telefones que deixar entrar os podem ler. Mas a nuvem vê o seu nome do GitHub e como se chamam os seus computadores e telefones. Um projeto que não puser num perfil não vai para a nuvem.",
+    "private": "Os seus projetos e as suas preferências da app, como o tema, o idioma e os limites, são cifrados neste computador antes de sair, e só os computadores e telemóveis que deixar entrar os podem ler. Mas a nuvem vê o seu nome do GitHub e como se chamam os seus computadores e telemóveis. Um projeto que não puser num perfil não vai para a nuvem.",
     "signIn": "Entrar com o GitHub",
     "privacy": "Política de privacidade",
     "openAgain": "Abrir outra vez o navegador",
@@ -80,8 +80,8 @@
   },
   "deleteAccount": {
     "title": "Eliminar a sua conta do Specrails Cloud?",
-    "goes": "A sua conta é eliminada da nuvem, para todos os seus computadores e telefones: os perfis com tudo o que têm, o código de recuperação e o seu nome do GitHub.",
-    "stays": "O que está em cada computador fica lá: os projetos continuam como locais, com tudo o que têm. Deixam de se atualizar entre si e os seus telefones deixam de os ver através da nuvem.",
+    "goes": "A sua conta é eliminada da nuvem, para todos os seus computadores e telemóveis: os perfis com tudo o que têm, o código de recuperação e o seu nome do GitHub.",
+    "stays": "O que está em cada computador fica lá: os projetos continuam como locais, com tudo o que têm. Deixam de se atualizar entre si e os seus telemóveis deixam de os ver através da nuvem.",
     "forever": "Não se pode desfazer. As cópias diárias do servidor demoram até cerca de cinco semanas a esquecê-lo, e a política de privacidade diz o que fica depois.",
     "typeName": "Para confirmar, escreva o seu nome do GitHub: {{name}}",
     "confirm": "Eliminar a conta",
@@ -120,7 +120,7 @@
     "body": "Em {{computer}}, abra Definições > Perfis e escolha comparar letras com este computador. Os dois têm de mostrar as mesmas.",
     "bodyPhone": "Em {{computer}}, abra Definições > Nuvem na app e toque neste computador. Os dois têm de mostrar as mesmas letras.",
     "why": "Faz-se uma vez em cada um dos dois. Até lá, nenhum dá ao outro as chaves novas quando mudam as de um perfil, e nenhum aceita pedidos do outro.",
-    "whyPhone": "Até lá, o telefone não recebe as chaves novas quando este computador mudar as de um perfil, e este computador não aceita pedidos dele.",
+    "whyPhone": "Até lá, o telemóvel não recebe as chaves novas quando este computador mudar as de um perfil, e este computador não aceita pedidos dele.",
     "differ": "Se não forem as mesmas, não continue: alguém pode estar no meio. Retire {{computer}} da sua conta.",
     "later": "Agora não"
   },
@@ -139,11 +139,11 @@
     "staysThere": "O que já tinha transferido fica nele, e os seus projetos também.",
     "sameKeys": "As chaves dos seus perfis não mudam, porque esta nuvem ainda não consegue fazê-lo: quem tivesse uma cópia das chaves dele e chegasse ao que a nuvem guarda poderia continuar a lê-lo.",
     "removeCodeOf": "Se o código de recuperação foi criado nele, deixa de funcionar e recebe outro logo a seguir.",
-    "removeFinish": "Abra o Companion para acabar de o retirar. Até lá, ainda pode enviar notificações ao seu telefone."
+    "removeFinish": "Abra o Companion para acabar de o retirar. Até lá, ainda pode enviar notificações ao seu telemóvel."
   },
   "phones": {
-    "card": "Os seus telefones",
-    "waitingTitle": "Um telefone quer entrar",
+    "card": "Os seus telemóveis",
+    "waitingTitle": "Um telemóvel quer entrar",
     "waitingBody": "Iniciou sessão com a sua conta.",
     "look": "Deixar entrar…",
     "title": "Deixar entrar {{phone}}?",
@@ -152,34 +152,34 @@
     "replaces": "Substitui",
     "replacesNone": "Nenhum",
     "replacesHint": "O outro é retirado assim que este entrar: mudam as chaves e, se tiver um, também o código de recuperação.",
-    "noLetters": "Abra a app nesse telefone para ver as letras.",
-    "renameTitle": "Mudar o nome do telefone",
+    "noLetters": "Abra a app nesse telemóvel para ver as letras.",
+    "renameTitle": "Mudar o nome do telemóvel",
     "orders": "Deixar que peça coisas a este computador",
     "ordersLater": "Pode mudar isso mais tarde, nesta página.",
     "paired": "Emparelhados diretamente com este computador",
-    "pairedBody": "Um telefone também pode entrar com um QR ou um código, sem passar pela nuvem, e isso continua mesmo que o retire da sua conta. Se o telefone que está a retirar aparecer nesta lista, marque-o, e marque também qualquer outro que não reconheça: esse emparelhamento também é cortado.",
+    "pairedBody": "Um telemóvel também pode entrar com um QR ou um código, sem passar pela nuvem, e isso continua mesmo que o retire da sua conta. Se o telemóvel que está a retirar aparecer nesta lista, marque-o, e marque também qualquer outro que não reconheça: esse emparelhamento também é cortado.",
     "pairedElsewhere": "Se o emparelhou com outros computadores, retire-o em cada um, em Definições > Móvel.",
-    "pairedNone": "Um telefone também pode estar emparelhado diretamente com um computador, e isso continua mesmo que o retire da sua conta. Este computador não tem nenhum. Se o emparelhou com outros, retire-o em cada um, em Definições > Móvel.",
-    "pairedUnknown": "Um telefone também pode estar emparelhado diretamente com um computador, e isso continua mesmo que o retire da sua conta. Não foi possível abrir a lista deste computador: veja em Definições > Móvel, aqui e nos outros com que o emparelhou.",
+    "pairedNone": "Um telemóvel também pode estar emparelhado diretamente com um computador, e isso continua mesmo que o retire da sua conta. Este computador não tem nenhum. Se o emparelhou com outros, retire-o em cada um, em Definições > Móvel.",
+    "pairedUnknown": "Um telemóvel também pode estar emparelhado diretamente com um computador, e isso continua mesmo que o retire da sua conta. Não foi possível abrir a lista deste computador: veja em Definições > Móvel, aqui e nos outros com que o emparelhou.",
     "stillPaired": "{{phone}} continua emparelhado com este computador. Retire-o em Definições > Móvel.",
-    "one": "Telefone",
+    "one": "Telemóvel",
     "notices": {
-      "send": "Enviar notificações a este telefone",
-      "on": "Com o Companion fechado, este computador avisa esse telefone quando um agente está à sua espera, quando um responde ao que escreveu a partir desse telefone, e quando uma Spec se detém ou uma construída sozinha fica pronta. Nada dos projetos que tenha silenciado aqui.",
-      "off": "Com o Companion fechado, este computador não avisa esse telefone de nada.",
-      "phoneOff": "Esse telefone não aceita notificações deste computador. Ativam-se no Companion, no telefone: Definições > Nuvem > Notificações.",
+      "send": "Enviar notificações a este telemóvel",
+      "on": "Com o Companion fechado, este computador avisa esse telemóvel quando um agente está à sua espera, quando um responde ao que escreveu a partir desse telemóvel, e quando uma Spec se detém ou uma construída sozinha fica pronta. Nada dos projetos que tenha silenciado aqui.",
+      "off": "Com o Companion fechado, este computador não avisa esse telemóvel de nada.",
+      "phoneOff": "Esse telemóvel não aceita notificações deste computador. Ativam-se no Companion, no telemóvel: Definições > Nuvem > Notificações.",
       "test": "Enviar um teste",
       "last": {
         "taken": "A última foi enviada {{when}}.",
-        "tested": "O teste foi enviado {{when}}. Se não apareceu, veja se o telefone está a silenciar as notificações.",
+        "tested": "O teste foi enviado {{when}}. Se não apareceu, veja se o telemóvel está a silenciar as notificações.",
         "unreachable": "A última não pôde ser enviada por falta de ligação ({{when}}).",
-        "no_pass": "A última não pôde ser enviada ({{when}}): o telefone não tinha deixado autorização para esse dia. Ao abrir o Companion nele, é renovada.",
-        "not_taken": "A última não foi aceite para esse telefone ({{when}}). Resolve-se ao abrir o Companion nele."
+        "no_pass": "A última não pôde ser enviada ({{when}}): o telemóvel não tinha deixado autorização para esse dia. Ao abrir o Companion nele, é renovada.",
+        "not_taken": "A última não foi aceite para esse telemóvel ({{when}}). Resolve-se ao abrir o Companion nele."
       }
     }
   },
   "untrusted": {
-    "title": "Computadores e telefones a verificar",
+    "title": "Computadores e telemóveis a verificar",
     "other_key": "A nuvem indica para ele uma chave diferente da que verificou. Não devia acontecer, e o Specrails não lhe dá nada. Retire-o; se é seu, volte a iniciar sessão nele e deixe-o entrar.",
     "removed": "Retirou-o e a nuvem tem-no outra vez. O Specrails não lhe dá nada e está a retirá-lo de novo. Não tem de fazer nada.",
     "unknown": "Está na sua conta e ninguém comparou as letras dele neste computador, por isso este não lhe dá nada. Se é seu, compare-as; se não o reconhece, retire-o."
@@ -198,15 +198,15 @@
     "copy": "Copiar",
     "copied": "Copiado",
     "kept": "Já o guardei",
-    "renew": "Um computador ou um telefone que foi retirado sabia algo deste código. Substitua-o por outro."
+    "renew": "Um computador ou um telemóvel que foi retirado sabia algo deste código. Substitua-o por outro."
   },
   "keys": {
     "card": "Chaves dos seus perfis",
-    "cardBody": "Abrem o que está na nuvem. Mudam sozinhas quando retira um computador ou um telefone, para que nada do que se escreva depois se abra nele.",
+    "cardBody": "Abrem o que está na nuvem. Mudam sozinhas quando retira um computador ou um telemóvel, para que nada do que se escreva depois se abra nele.",
     "kept": "Foram retirados sem mudar as chaves, por isso ainda podem abrir o que se escreve: {{names}}. Mude as chaves agora para o evitar.",
     "action": "Mudar as chaves agora…",
     "title": "Mudar as chaves agora?",
-    "body": "O que se escreva a partir de agora só se abre nos computadores e telefones cujas letras comparou neste computador. O código de recuperação continua a funcionar.",
+    "body": "O que se escreva a partir de agora só se abre nos computadores e telemóveis cujas letras comparou neste computador. O código de recuperação continua a funcionar.",
     "oneTitle": "Mudar as chaves de {{profile}}?",
     "oneBody": "Mudam a partir das que este computador tem. O que foi escrito com as que nunca recebeu espera por um computador que o tenha.",
     "confirm": "Mudar as chaves",
@@ -327,7 +327,7 @@
     },
     "choose": "Abri-lo de outra forma…",
     "stop": "Parar depois deste",
-    "again": "Tentar de novo",
+    "again": "Tentar novamente",
     "done": "Concluído",
     "line": {
       "running": "A abrir {{profile}}: {{done}} de {{total}}",
@@ -435,11 +435,11 @@
     "lastSeen": "Esse computador foi visto pela última vez {{when}}.",
     "takeOver": "Continuar aqui…",
     "confirmTitle": "Continuar neste computador?",
-    "confirmSpec": "{{computer}} deixa de a construir assim que souber. Aqui parte-se do que foi entregue ou, se não houve entrega, do ramo do projeto. O trabalho por entregar fica lá, para você decidir.",
-    "confirmChain": "{{computer}} deixa de construir toda a cadeia assim que souber. Aqui cada Spec parte do que foi entregue ou, se não houve entrega, do ramo do projeto. O trabalho por entregar fica lá, para você decidir.",
+    "confirmSpec": "{{computer}} deixa de a construir assim que souber. Aqui parte-se do que foi entregue ou, se não houve entrega, do branch do projeto. O trabalho por entregar fica lá, para que decida.",
+    "confirmChain": "{{computer}} deixa de construir toda a cadeia assim que souber. Aqui cada Spec parte do que foi entregue ou, se não houve entrega, do branch do projeto. O trabalho por entregar fica lá, para que decida.",
     "confirmWhole": "{{spec}} faz parte de uma cadeia ({{chain}}), que vem inteira.",
-    "confirmSpecLeft": "Aqui parte-se do que {{computer}} entregou ou, se não entregou nada, do ramo do projeto. O resto não estará aqui.",
-    "confirmChainLeft": "Aqui continua-se com toda a cadeia a partir do que {{computer}} entregou ou, se não entregou nada, do ramo do projeto. O resto não estará aqui.",
+    "confirmSpecLeft": "Aqui parte-se do que {{computer}} entregou ou, se não entregou nada, do branch do projeto. O resto não estará aqui.",
+    "confirmChainLeft": "Aqui continua-se com toda a cadeia a partir do que {{computer}} entregou ou, se não entregou nada, do branch do projeto. O resto não estará aqui.",
     "confirm": "Continuar aqui",
     "taken": "Estava em {{computer}}. O que não tinha entregado fica nesse computador.",
     "takenWork": "Estava em {{computer}}. O trabalho feito até agora está em {{place}}.",
@@ -471,10 +471,10 @@
     "confirmFiles": "As alterações que não foram enviadas para o repositório ficam nesse computador."
   },
   "orders": {
-    "title": "Pedidos dos seus computadores e telefones",
-    "body": "Um computador ou telefone que autorize aqui pode pôr este computador a trabalhar: construir e parar Specs, responder ao que pedem, entregá-las, lançar cadeias e escrever em missões. No início não aceita pedidos de nenhum.",
+    "title": "Pedidos dos seus computadores e telemóveis",
+    "body": "Um computador ou telemóvel que autorize aqui pode pôr este computador a trabalhar: construir e parar Specs, responder ao que pedem, entregá-las, lançar cadeias e escrever em missões. No início não aceita pedidos de nenhum.",
     "notYet": "A nuvem ainda não leva pedidos entre computadores. Até lá, cada computador só faz o que você lhe pede diretamente.",
-    "nobody": "Não há mais nenhum computador nem telefone na sua conta.",
+    "nobody": "Não há mais nenhum computador nem telemóvel na sua conta.",
     "accept": "Aceitar pedidos de {{computer}}",
     "on": "Este computador faz o que pedir a partir de lá.",
     "off": "Este computador não faz nada do que pedir a partir de lá.",
@@ -547,7 +547,7 @@
       "agent": "O agente não está instalado lá ou tem a sessão terminada.",
       "repository": "Um dos seus repositórios não está no computador que o recebeu.",
       "fetch": "Não foi possível atualizar lá o seu repositório.",
-      "base_branch": "O ramo de que parte não está no repositório remoto.",
+      "base_branch": "O branch de que parte não está no repositório remoto.",
       "findings": "A revisão encontrou outra coisa que a bloqueia.",
       "only_there": "Isso afeta algo fora do Specrails, por isso só se responde no computador que a tem.",
       "built_alone": "Está a construir uma Spec sem ninguém presente. Pare antes a Spec.",
@@ -595,12 +595,12 @@
       "noAgent": "Neste momento nenhum agente pode trabalhar lá. Instale um ou inicie a sessão dele nesse computador.",
       "agent": "Agente",
       "alone": "Lá é construída sem ninguém presente e conta nos gastos desse computador.",
-      "begun": "{{computer}} deixa de a construir assim que souber. O que não tinha entregado fica nele. No computador que escolher, parte-se do que foi entregue ou, se não houve entrega, do ramo do projeto.",
-      "begunHere": "Este computador deixa de a construir. O que não tinha entregado fica aqui, para você decidir. No computador que escolher, parte-se do que foi entregue ou, se não houve entrega, do ramo do projeto.",
+      "begun": "{{computer}} deixa de a construir assim que souber. O que não tinha entregado fica nele. No computador que escolher, parte-se do que foi entregue ou, se não houve entrega, do branch do projeto.",
+      "begunHere": "Este computador deixa de a construir. O que não tinha entregado fica aqui, para que decida. No computador que escolher, parte-se do que foi entregue ou, se não houve entrega, do branch do projeto.",
       "confirm": "Lançar em {{computer}}"
     },
     "comes": "Vai com toda a sua cadeia ({{chain}}): {{specs}}. Lance antes a cadeia.",
-    "acceptCommandsPhone": "Ao lançar a partir do telefone, só se executam os comandos do projeto já aceites neste computador."
+    "acceptCommandsPhone": "Ao lançar a partir do telemóvel, só se executam os comandos do projeto já aceites neste computador."
   },
   "item": {
     "titled": "{{name}} «{{title}}»",
@@ -668,7 +668,7 @@
     "recovery_damaged": "O código está certo, mas o que a nuvem guarda para ele está danificado e já não abre nada. Deixe entrar este computador a partir de outro e crie depois um código novo.",
     "profile_exists": "Já tem um perfil com esse nome.",
     "too_many_profiles": "Não pode ter mais perfis. Elimine um para criar outro.",
-    "too_many_phones": "Esta conta já tem todos os telefones que pode ter. Retire um que já não use e tente de novo.",
+    "too_many_phones": "Esta conta já tem todos os telemóveis que pode ter. Retire um que já não use e tente de novo.",
     "already_shared": "Esse projeto já está num perfil.",
     "other_repository": "Essa pasta é de outro projeto. Tem de ser uma cópia deste repositório:",
     "clone_failed": "Não foi possível clonar o repositório.",
@@ -687,7 +687,7 @@
     "only_key_there": "É o único que pode abrir um dos seus perfis, por isso não foi retirado. Abra o Specrails nele para que dê as suas chaves a este computador, ou elimine esse perfil, e tente de novo.",
     "not_compared": "Primeiro, compare as letras dos dois em Definições > Perfis.",
     "not_yet": "A nuvem ainda não leva pedidos entre computadores.",
-    "notices_off": "Esse telefone não aceita agora notificações deste computador, ou estão desativadas aqui, em Definições > Perfis. No telefone ativam-se no Companion: Definições > Nuvem > Notificações.",
+    "notices_off": "Esse telemóvel não aceita agora notificações deste computador, ou estão desativadas aqui, em Definições > Perfis. No telemóvel ativam-se no Companion: Definições > Nuvem > Notificações.",
     "nothing_asked": "Mudou desde que a viu. Veja outra vez e volte a pedir se ainda quiser.",
     "too_many_orders": "Já há demasiadas coisas à espera desse computador. Cancele uma ou espere que volte."
   }

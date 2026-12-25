@@ -7,7 +7,7 @@ O seu código e os registos do próprio Specrails vivem em sítios diferentes. O
 | O quê | Onde | No Git? |
 | --- | --- | --- |
 | O seu código | As pastas que adicionou | Sim |
-| O trabalho numa Spec | O seu ramo, e o seu checkout enquanto é construída | Sim, depois de entregue |
+| O trabalho numa Spec | O seu branch, e o seu checkout enquanto é construída | Sim, depois de entregue |
 | As suas Specs: cada uma com os seus critérios, decisões, provas e revisões | `~/.specrails/projects/<project>/specs` | Não |
 | Missões e definições da app | `~/.specrails` | Não |
 | Uma cópia dos projetos de um [perfil na nuvem](../cloud/1-profiles.md) | Specrails Cloud, cifrada | Não |

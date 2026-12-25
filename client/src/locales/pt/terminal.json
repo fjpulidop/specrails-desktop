@@ -4,7 +4,7 @@
     "openCliMulti": "Abrir CLI de IA num novo terminal",
     "openCli": "Abrir {{cli}} num novo terminal",
     "maxTerminals": "Máx. {{max}} terminais por projeto",
-    "openInBrowser": "Abrir no browser",
+    "openInBrowser": "Abrir no navegador",
     "pasteScript": "Colar script rápido no terminal ativo",
     "pasteScriptNoActive": "Não há terminal ativo onde colar",
     "newTerminal": "Novo terminal",
@@ -23,7 +23,7 @@
     "rename": "Renomear {{name}}",
     "close": "Fechar {{name}}",
     "label": "Sessões de terminal",
-    "closeRunningConfirm": "Fechar “{{name}}” com um comando em execução?",
+    "closeRunningConfirm": "Fechar «{{name}}» com um comando em execução?",
     "closeRunningBody": "O comando em execução será interrompido e a saída não guardada será perdida."
   },
   "emptyState": {
@@ -51,17 +51,17 @@
     "open": "Abrir {{name}}"
   },
   "shortcutMenu": {
-    "configureBrowserUrl": "Configurar URL do browser nas definições…",
+    "configureBrowserUrl": "Configurar URL do navegador nas definições…",
     "editQuickScript": "Editar script rápido nas definições…"
   },
   "errors": {
     "limitReached": "Limite de terminais atingido (máx. {{max}}).",
-    "spawnFailed": "A shell não conseguiu arrancar — a aplicação pode estar com poucos descritores de ficheiros. Tente reiniciar a aplicação.",
+    "spawnFailed": "A shell não conseguiu arrancar — a app pode estar com poucos descritores de ficheiros. Tente reiniciar a app.",
     "invalidName": "Nome de terminal inválido.",
     "openFailed": "Falha ao abrir o terminal.",
     "serverUnreachable": "Não foi possível contactar o servidor para abrir um terminal.",
-    "exitedImmediately": "O terminal terminou imediatamente — a shell pode não ter arrancado. Se continuar a acontecer, reinicie a aplicação.",
-    "nativeActionFailed": "Não foi possível concluir a ação da aplicação.",
+    "exitedImmediately": "O terminal terminou imediatamente — a shell pode não ter arrancado. Se continuar a acontecer, reinicie a app.",
+    "nativeActionFailed": "Não foi possível concluir a ação da app.",
     "pathPasteUnsafe": "Este caminho não pode ser colado com segurança no cmd.exe. Use um terminal PowerShell."
   },
   "session": {

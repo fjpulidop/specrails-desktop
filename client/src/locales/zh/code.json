@@ -75,17 +75,17 @@
     "loadFailed": "无法加载故事。",
     "empty": "此文件尚未记录任何 AI 介入。",
     "spec": "Spec #{{ticketId}}",
-    "unknownSpec": "无 spec 的 AI 更改",
-    "openSpec": "打开 spec #{{ticketId}}",
+    "unknownSpec": "无 Spec 的 AI 更改",
+    "openSpec": "打开 Spec #{{ticketId}}",
     "kindLabel": {
       "created": "创建",
       "modified": "修改",
       "deleted": "删除"
     },
     "fallback": {
-      "created": "此文件是在实现该 spec 时创建的。",
-      "modified": "此文件是在实现该 spec 时修改的。",
-      "deleted": "此文件是在实现该 spec 时删除的。",
+      "created": "此文件是在实现该 Spec 时创建的。",
+      "modified": "此文件是在实现该 Spec 时修改的。",
+      "deleted": "此文件是在实现该 Spec 时删除的。",
       "createdNoSpec": "此文件由一个早期 AI 任务创建。",
       "modifiedNoSpec": "此文件由一个早期 AI 任务修改。",
       "deletedNoSpec": "此文件由一个早期 AI 任务删除。"

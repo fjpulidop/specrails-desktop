@@ -8,7 +8,7 @@ Vem do Claude Code ou do Codex? O Specrails mantém a sua forma de trabalhar, um
 | Intent | O que diz ao agente antes de ele começar | Escrito num cartão, com o que será verdade quando estiver pronto, e lido com olhos novos antes de ser construído |
 | Spec | O prompt que colaria | Guardada, com critérios que precisam, cada um, de uma prova antes da entrega |
 | Rail | Uma sessão que deixa a correr | O agente constrói uma Spec sozinho, dentro das suas regras, até a entregar |
-| Cadeia | Várias sessões, umas a seguir às outras | Specs construídas por ordem num só ramo, que acabam num só pull request |
+| Cadeia | Várias sessões, umas a seguir às outras | Specs construídas por ordem num só branch, que acabam num só pull request |
 | Quadro | A sua lista de issues | Todas as Specs com o seu estado, e os rails que as constroem |
 | [Perfil na nuvem](../cloud/1-profiles.md) | O que copia à mão para o seu outro computador | Os mesmos projetos, Specs e missões em todos os seus computadores, e no seu telemóvel |
 
@@ -30,7 +30,7 @@ Um rail é uma Spec a ser construída sozinha: o mesmo agente e a mesma conversa
 
 ## Cadeia {#chain}
 
-Uma cadeia são várias Specs guardadas construídas umas a seguir às outras, num só ramo, que acabam num só pull request. A seguinte começa quando a anterior está entregue e as suas verificações passam. Veja [as cadeias](../building/4-chains.md).
+Uma cadeia são várias Specs guardadas construídas umas a seguir às outras, num só branch, que acabam num só pull request. A seguinte começa quando a anterior está entregue e as suas verificações passam. Veja [as cadeias](../building/4-chains.md).
 
 ## Quadro {#board}
 

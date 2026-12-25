@@ -603,7 +603,7 @@
     "acceptCommandsPhone": "A launch from the phone only runs the commands of the project that are already accepted on this computer."
   },
   "item": {
-    "titled": "{{name}} «{{title}}»",
+    "titled": "{{name}} “{{title}}”",
     "spec": "Spec #{{key}}",
     "chain": "Chain {{key}}",
     "meta": "Project details",

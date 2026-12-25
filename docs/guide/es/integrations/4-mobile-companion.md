@@ -36,7 +36,7 @@ Puedes emparejar un mismo móvil con varios Desktop, por ejemplo el Mac del trab
 En una misión puedes:
 
 - ver la respuesta mientras el agente la escribe, y qué está haciendo mientras tanto: sobre la caja de mensaje, la primera píldora es la Spec de la misión (en qué punto está y qué falta), y otras abren su plan y sus agentes;
-- enviar un mensaje mientras trabaja: espera en **En cola para el siguiente turno**, donde puedes editarlo, **Orientar ahora** o quitarlo. Sin conexión, sale solo cuando vuelve la conexión;
+- enviar un mensaje mientras trabaja: espera en **En cola para el siguiente turno**, donde puedes editarlo, **Guiar ahora** o quitarlo. Sin conexión, sale solo cuando vuelve la conexión;
 - adjuntar una foto o un archivo con **+**;
 - ver las apps que arrancó el agente, con la dirección para abrirlas en tu red.
 

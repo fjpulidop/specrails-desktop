@@ -43,10 +43,10 @@ export const pt: SceneTexts = {
       criterion: { text: 'O nome do ficheiro tem a data, como em clientes-2026-03-14.csv.', shown: 'Um teste vê o nome do ficheiro transferido.' },
       correctionSays: 'Acrescentei-o à Spec. A exportação já tem tudo o que precisa: só muda o nome do ficheiro.',
       correctionReady: 'Está feito e os testes passam. Isto é mais recente do que o que saiu: entregue de novo e vai para o mesmo pull request.',
-      conflictSays: 'Alguém alterou a mesma barra em main. Trago isso para o ramo e mantenho as duas alterações.',
+      conflictSays: 'Alguém alterou a mesma barra em main. Trago isso para o branch e mantenho as duas alterações.',
       conflictReady: 'O conflito está resolvido: os dois botões estão na barra e os testes passam. Está entregue de novo, no mesmo pull request.',
     },
-    anything: 'Isto é uma demonstração, por isso as minhas respostas já estão escritas. O resto é real: abra o Intent, escolha a outra resposta, altere uma decisão e prima «Construir agora» ou «Deixá-lo construir sozinho».',
+    anything: 'Isto é uma demonstração, por isso as minhas respostas já estão escritas. O resto é real: abra o Intent, escolha a outra resposta, altere uma decisão e prima «Construir agora» ou «Que se construa sozinho».',
     others: ['Pesquisa mais rápida na página de encomendas', 'Tema escuro para o site público'],
   },
   rails: {
@@ -66,7 +66,7 @@ export const pt: SceneTexts = {
     sending: {
       title: 'Enviar o aviso quando uma encomenda muda', problem: 'Alguém do apoio ao cliente escreve aos clientes à mão.', outcome: 'Quando uma encomenda muda de estado, o cliente que pediu o aviso recebe o e-mail em menos de um minuto.',
       criteria: ['Uma mudança de estado envia um e-mail, e apenas um.', 'Ninguém recebe um aviso que desativou.', 'Se o serviço de e-mail falhar, tenta-se de novo.'],
-      steps: [{ name: 'Enviar quando o estado muda', says: 'Está tudo neste mesmo ramo: as preferências e a mensagem. Só falta ligá-las.' }, { name: 'Tentar de novo em caso de falha', says: 'Um e-mail que falha volta para a fila, com uma espera cada vez maior.' }],
+      steps: [{ name: 'Enviar quando o estado muda', says: 'Está tudo neste mesmo branch: as preferências e a mensagem. Só falta ligá-las.' }, { name: 'Tentar de novo em caso de falha', says: 'Um e-mail que falha volta para a fila, com uma espera cada vez maior.' }],
       review: 'Uma chave por encomenda e estado impede que o e-mail siga duas vezes. Nenhuma constatação bloqueia.',
     },
     dates: {
@@ -81,7 +81,7 @@ export const pt: SceneTexts = {
       steps: [{ name: 'Ligar o modo de teste', says: 'A chave de teste já cá está. Continuo de onde parei.' }, { name: 'Bloqueá-lo em produção', says: 'Em produção, o modo de teste é recusado antes de se ler seja o que for.' }],
       review: 'Não é possível ativar o modo de teste em produção. Nenhuma constatação bloqueia.',
       stop: 'Falta a chave de teste do serviço de pagamentos. Só pode ser criada por si: adicione-a a .env.test como PAYMENTS_TEST_KEY.',
-      stopped: 'A ligação está escrita, mas o serviço de pagamentos precisa de uma chave de teste que só o titular da conta pode criar. Paro aqui e deixo o trabalho no seu ramo.',
+      stopped: 'A ligação está escrita, mas o serviço de pagamentos precisa de uma chave de teste que só o titular da conta pode criar. Paro aqui e deixo o trabalho no seu branch.',
     },
     invoice: {
       title: 'Transferir a fatura em PDF', problem: 'Os clientes têm de pedir as faturas ao apoio por e-mail.', outcome: 'Cada encomenda paga tem um botão para transferir a fatura em PDF.',
@@ -134,7 +134,7 @@ export const pt: SceneTexts = {
     },
     no: 'Não',
     launch: {
-      started: 'Já está em marcha: {specs} Specs, uma após a outra, num só ramo. Pode acompanhar nos rails. Aviso à medida que cada uma ficar pronta.',
+      started: 'Já está em marcha: {specs} Specs, uma após a outra, num só branch. Pode acompanhar nos rails. Aviso à medida que cada uma ficar pronta.',
       following: 'A cadeia já está em marcha. Aviso à medida que cada Spec ficar pronta.',
       already: 'Essa cadeia já terminou: as suas três Specs estão no pull request #{pull}.',
       delivered: '«{spec}» está pronta: cada critério tem a sua prova e a revisão não encontrou nada que bloqueie.',
@@ -191,7 +191,7 @@ export const pt: SceneTexts = {
     anything: 'Isto é uma demonstração, por isso as minhas respostas já estão escritas. O resto é real: experimente o quadro, os plugins e a ligação ao Jira.',
   },
   cloud: {
-    office: 'Computador do escritório', laptop: 'Portátil da Ana', phone: 'Telefone da Ana', profile: 'Loja',
+    office: 'Computador do escritório', laptop: 'Portátil da Ana', phone: 'Telemóvel da Ana', profile: 'Loja',
     price: 'O de hoje.',
     unsold: { name: 'Deixar de fora o que já não se vende', says: 'Alguns produtos de encomendas antigas já não existem. O carrinho fica com os outros e lembra-se de quais faltam.' },
     told: { name: 'Avisar o cliente do que falta', says: 'Uma linha acima do carrinho diz o que ficou de fora, para que ninguém o descubra só ao pagar.' },

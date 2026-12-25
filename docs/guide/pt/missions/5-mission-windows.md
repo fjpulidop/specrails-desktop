@@ -12,4 +12,4 @@ Conclua o envio, o carregamento, a edição de mensagem ou a captura em curso an
 
 Escolha **Voltar à janela principal** ou feche a janela da missão. A janela principal restaura a conversa antes de a janela filha fechar. O agente continua no mesmo backend durante toda a transferência.
 
-Fechar a janela principal esconde-a na área de notificação; sair da aplicação é uma operação de encerramento separada. O Specrails alojado no navegador não oferece janelas de missão nativas. Uma falha completa do sistema operativo é diferente de uma transferência de janela falhada: só o estado já persistido ou guardado num ponto de controlo pode ser recuperado.
+Fechar a janela principal esconde-a na área de notificação; sair da app é uma operação de encerramento separada. O Specrails alojado no navegador não oferece janelas de missão nativas. Uma falha completa do sistema operativo é diferente de uma transferência de janela falhada: só o estado já persistido ou guardado num ponto de controlo pode ser recuperado.

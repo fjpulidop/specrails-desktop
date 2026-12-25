@@ -4,7 +4,7 @@ Instala Specrails, comprueba sus requisitos previos e inicia sesión en el prove
 
 ## Elige la aplicación
 
-Descarga el instalador para tu equipo desde la [página de descargas](https://specrails.dev/download), que lista los instaladores publicados en [GitHub Releases](https://github.com/fjpulidop/specrails-desktop/releases/latest). Las versiones nativas son para macOS con Apple Silicon (`.dmg`) y Windows en x64 o ARM64 (`.exe`). La app nativa incluye el Node.js, npm y Git que necesita, así que un equipo recién estrenado normalmente no necesita nada más de Specrails.
+Descarga el instalador para tu ordenador desde la [página de descargas](https://specrails.dev/download), que lista los instaladores publicados en [GitHub Releases](https://github.com/fjpulidop/specrails-desktop/releases/latest). Las versiones nativas son para macOS con Apple Silicon (`.dmg`) y Windows en x64 o ARM64 (`.exe`). La app nativa incluye el Node.js, npm y Git que necesita, así que un ordenador recién estrenado normalmente no necesita nada más de Specrails.
 
 La distribución npm sirve Specrails en el navegador y necesita Node.js 20.19+, Git y un CLI de proveedor con sesión iniciada:
 

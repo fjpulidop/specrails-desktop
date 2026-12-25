@@ -21,10 +21,10 @@ Was mitgeht, für jedes Projekt, das du in ein Profil legst:
 - Sein Name und die Adresse seiner Repositorys, damit ein anderer Computer es öffnen kann.
 - Seine Specs und Ketten, mit ihrem Verlauf und dem Stand jedes Baus.
 - Seine Missionen, mit allem, was darin gesagt wurde, ihrer Zeit und ihren Ausgaben.
-- Seine Einstellungen, Regeln und Anweisungen. Alles geht so mit, wie es geschrieben ist, auch Verifikationsbefehle und Nachrichten: Schreib keine Geheimnisse hinein.
+- Seine Einstellungen, Regeln und Anweisungen. Alles geht so mit, wie es geschrieben ist, auch Prüfbefehle und Nachrichten: Schreib keine Geheimnisse hinein.
 - Was jeder Computer darin ausgibt, nach Tagen summiert.
 
-Auch deine App-Einstellungen gehen mit, etwa Theme, Sprache und Ausgabenlimits.
+Auch deine App-Einstellungen gehen mit, etwa Design, Sprache und Ausgabenlimits.
 
 Was nicht mitgeht:
 

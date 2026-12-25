@@ -31,11 +31,11 @@
   "runs_one": "{{count}} invocação",
   "runs_other": "{{count}} invocações",
   "page": {
-    "title": "Analytics",
+    "title": "Estatísticas",
     "subtitle": "Para onde vai o gasto: custo, tokens e atividade por modelo, spec e motor.",
     "all": "Tudo",
     "engine": "Motor",
-    "failedToLoad": "Não foi possível carregar as análises. Tente novamente.",
+    "failedToLoad": "Não foi possível carregar as estatísticas. Tente novamente.",
     "modelChip": "Modelo: {{model}}",
     "clearModelFilter": "Limpar filtro de modelo",
     "localEngine": "local",
@@ -172,9 +172,9 @@
     "failed": "Falha na exportação"
   },
   "desktop": {
-    "title": "Analytics do Desktop",
-    "refreshAria": "Atualizar analytics",
-    "failedToLoad": "Não foi possível carregar as análises do Desktop. Tente atualizar.",
+    "title": "Estatísticas do Desktop",
+    "refreshAria": "Atualizar estatísticas",
+    "failedToLoad": "Não foi possível carregar as estatísticas do Desktop. Tente atualizar.",
     "totalCost": "Custo total",
     "costToday": "{{value}} hoje",
     "costTodayUnavailable": "custo indisponível hoje",
@@ -261,9 +261,9 @@
         "month": "Limite mensal do projeto (USD)"
       },
       "desktop": {
-        "day": "Limite diário global (USD)",
-        "week": "Limite semanal global (USD)",
-        "month": "Limite mensal global (USD)"
+        "day": "Limite diário de toda a app (USD)",
+        "week": "Limite semanal de toda a app (USD)",
+        "month": "Limite mensal de toda a app (USD)"
       }
     },
     "noCap": "Sem limite",

@@ -93,7 +93,7 @@ describe('McpConnectCard', () => {
     render(<McpConnectCard />)
     const codex = await screen.findByTestId('mcp-connect-codex')
     fireEvent.click(within(codex).getByRole('button', { name: /Connect Codex/ }))
-    expect(await screen.findByText('Replace the existing "specrails" server?')).toBeInTheDocument()
+    expect(await screen.findByText('Replace the existing “specrails” server?')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Replace' }))
     await waitFor(() => expect(calls.filter((c) => c.method === 'POST')).toHaveLength(2))
     expect(calls.filter((c) => c.method === 'POST')[1]!.body).toMatchObject({ force: true })

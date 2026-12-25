@@ -75,7 +75,7 @@
     "pending": "{{count}} pendentes",
     "dead": "{{count}} a precisar de atenção",
     "allSynced": "Todas as atualizações sincronizadas",
-    "retry": "Tentar de novo",
+    "retry": "Tentar novamente",
     "deadHelp": "Verifique o mapeamento de estados acima e as transições permitidas para cada issue no Jira e tente novamente. Os pedidos de estado substituídos por pedidos mais recentes já não precisam de atenção.",
     "opTransition": "Atualização de estado",
     "opComment": "Comentário",
@@ -98,7 +98,7 @@
     "developmentTitle": "Desenvolvimento",
     "dev": {
       "pullRequests": "Pull requests",
-      "branches": "Ramos",
+      "branches": "Branches",
       "commits": "Commits"
     },
     "goToTicket": "Ir para o ticket {{key}}",
@@ -107,7 +107,7 @@
   "discard": {
     "moveButton": "Mover para {{status}}",
     "title": "Mover a spec para {{status}}?",
-    "body": "O ticket do Jira {{key}} desta spec será movido para \"{{status}}\" em vez de ser eliminado. Adicione um motivo opcional.",
+    "body": "O ticket do Jira {{key}} desta spec será movido para «{{status}}» em vez de ser eliminado. Adicione um motivo opcional.",
     "commentLabel": "Motivo (opcional)",
     "commentPlaceholder": "Porque está a mover esta spec?",
     "confirm": "Mover para {{status}}",
@@ -122,7 +122,7 @@
     "generic": "Algo correu mal"
   },
   "moveToStatus": {
-    "queued": "A mover para “{{status}}” — a sincronizar com o Jira",
+    "queued": "A mover para «{{status}}» — a sincronizar com o Jira",
     "failed": "Não foi possível mover a spec no Jira"
   }
 }

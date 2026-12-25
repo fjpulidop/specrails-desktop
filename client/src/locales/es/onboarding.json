@@ -1,7 +1,7 @@
 {
   "entry": {
     "try": "Pruébalo en un proyecto de ejemplo",
-    "cost": "Mirar es gratis. Ejecutar una spec cuesta unos {{usd}} (≈ estimación).",
+    "cost": "Mirar es gratis. Construir una Spec cuesta unos {{usd}} (≈ estimación).",
     "local": "Mirar es gratis. Se ejecuta en tu motor local, sin coste de API.",
     "recordedOnly": "Aún no hay ningún proveedor de IA listo, así que puedes ver una ejecución grabada."
   },
@@ -11,13 +11,13 @@
     "gets": {
       "repo": "Un pequeño juego web ({{name}}) en su propio repositorio git",
       "specs": "Tres specs ya escritas en tu tablero",
-      "nothingRuns": "No se ejecuta nada hasta que pulses Ejecutar"
+      "nothingRuns": "No se construye nada hasta que tú lo digas"
     },
     "folder": "Carpeta",
     "folderHint": "Se crea aquí, dentro de tu carpeta personal. Una carpeta existente nunca se sobrescribe.",
     "choose": "Elegir carpeta",
     "chooseTitle": "Elige dónde crear el ejemplo",
-    "runLater": "Cuando ejecutes una spec más adelante",
+    "runLater": "Cuando construyas una Spec más adelante",
     "localAlso": "Tu motor local ({{engine}}) también está disponible, sin coste de API.",
     "noProvider": "Aún no hay ningún proveedor de IA listo. Puedes crear el ejemplo y ver una ejecución grabada.",
     "notSignedIn": "Tu proveedor de IA está instalado pero no ha iniciado sesión. Puedes crear el ejemplo y ver una ejecución grabada.",
@@ -63,7 +63,7 @@
     }
   },
   "run": {
-    "noProvider": "No hay ningún proveedor de IA listo en este equipo, así que aún no es posible una ejecución real. Una ejecución grabada muestra el mismo recorrido.",
+    "noProvider": "No hay ningún proveedor de IA listo en este ordenador, así que aún no es posible una ejecución real. Una ejecución grabada muestra el mismo recorrido.",
     "notSignedIn": "Tu proveedor de IA no ha iniciado sesión, así que aún no es posible una ejecución real. Una ejecución grabada muestra el mismo recorrido.",
     "watchRecording": "Ver una ejecución grabada",
     "recheck": "Comprobar de nuevo",
@@ -71,7 +71,7 @@
     "started": "Iniciada. Tarda unos {{low}}–{{high}} min; síguela en el rail.",
     "delivered": "Entregada: cada criterio tiene su prueba. Abre la Spec para verla.",
     "stopped": "Se ha parado antes de terminar. Abre la Spec para ver por qué y seguir.",
-    "cta": "Ejecutar la primera spec",
+    "cta": "Construir la primera Spec",
     "launching": "Iniciando…",
     "overBudget": "Ya se alcanzó el límite diario. Súbelo en Analíticas ▸ Límites de gasto y vuelve a intentarlo.",
     "failed": "No se pudo lanzar la spec. Vuelve a intentarlo.",
@@ -187,7 +187,7 @@
       },
       "topbar": {
         "title": "Lo demás, aquí arriba",
-        "body": "De izquierda a derecha: lo que se está ejecutando, los costes, tu móvil con Companion, la ayuda, los ajustes y claro u oscuro. La bandeja reúne lo que espera tu decisión."
+        "body": "De izquierda a derecha: lo que se está ejecutando, los costes, tu móvil con Companion, la ayuda, los ajustes y claro u oscuro. Pendientes reúne lo que espera tu decisión."
       },
       "footer": {
         "title": "Tenlo controlado",
@@ -213,7 +213,7 @@
       },
       "review": {
         "title": "Tú tienes la última palabra",
-        "body": "Cuando un rail entrega, el pull request de la Spec te espera. Cuando uno se detiene, la bandeja dice por qué y qué puedes hacer."
+        "body": "Cuando un rail entrega, la pull request de la Spec te espera. Cuando uno se detiene, Pendientes dice por qué y qué puedes hacer."
       },
       "pages": {
         "title": "El resto del proyecto",

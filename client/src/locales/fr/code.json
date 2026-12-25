@@ -47,8 +47,8 @@
     "noContent": "Aucun contenu disponible.",
     "pathCopied": "Chemin copié",
     "copyPathFailed": "Impossible de copier le chemin",
-    "budgetPrompt": "Outrepasser le plafond de dépense ?",
-    "budgetPromptBody": "Le plafond de dépense IA pour les résumés de fichiers est atteint. Régénérer quand même produit un résumé de plus au-delà du plafond.",
+    "budgetPrompt": "Dépasser la limite de dépense ?",
+    "budgetPromptBody": "La limite de dépense IA pour les résumés de fichiers est atteinte. Régénérer quand même produit un résumé de plus au-delà de la limite.",
     "budgetPromptConfirm": "Régénérer quand même"
   },
   "summary": {
@@ -94,7 +94,7 @@
     "explaining": "Explication en cours…",
     "explainFailed": "Impossible de générer l'explication",
     "explainUnavailable": "L'explication par IA est indisponible, car le fournisseur sélectionné ne peut pas imposer un mode de sortie seule sécurisé.",
-    "budgetReached": "Plafond mensuel de dépense IA atteint.",
+    "budgetReached": "Limite mensuelle de dépense IA atteinte.",
     "generateAnyway": "Générer quand même",
     "explainedBy": "Expliqué par {{model}}",
     "linesAdded": "Lignes ajoutées",

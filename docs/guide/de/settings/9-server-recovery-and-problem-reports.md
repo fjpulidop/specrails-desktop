@@ -6,7 +6,7 @@ Specrails betreibt einen kleinen Server auf deinem Computer, der deine Projekte,
 
 - **Specrails startet ihn für dich neu.** Der Server kommt unter derselben Adresse zurück, und die offenen Fenster verbinden sich von selbst wieder; die Statusleiste zeigt ein paar Sekunden lang **Verbinde neu…**.
 - **Ein Banner erklärt, was passiert ist**: wann der Server stoppte und warum (ein Exit-Code oder ein Signal). Ein Zug einer Mission, der in diesem Moment lief, wurde vielleicht unterbrochen: Prüfe ihn und sende bei Bedarf erneut. Specs, die allein gebaut werden, machen von selbst weiter.
-- **Höchstens drei Neustarts pro Minute.** Stoppt der Server immer wieder, hört Specrails auf, ihn neu zu starten, um kein Problem zu verdecken, und zeigt einen Dialog. Wähle **Erneut versuchen**, um ihn jetzt zu starten, oder beende Specrails und öffne es erneut. Deine gespeicherten Projekte bleiben auf der Festplatte.
+- **Höchstens drei Neustarts pro Minute.** Stoppt der Server immer wieder, hört Specrails auf, ihn neu zu starten, um kein Problem zu verdecken, und zeigt einen Dialog auf Englisch. Wähle **Try again**, um ihn jetzt zu starten, oder beende Specrails und öffne es erneut. Deine gespeicherten Projekte bleiben auf der Festplatte.
 - **Auch der nächste Start erklärt es.** Wurde Specrails geschlossen, während der Server gestoppt war, erscheint das Banner beim nächsten Öffnen.
 
 Wähle **Schließen** auf dem Banner, sobald du es gelesen hast; für diese Stopps erscheint es nicht wieder.

@@ -1,6 +1,6 @@
 # Cadeias
 
-Uma cadeia são várias Specs guardadas, por ordem, lançadas de uma vez. São construídas umas a seguir às outras num só ramo e acabam num só pull request, com uma secção para cada Spec.
+Uma cadeia são várias Specs guardadas, por ordem, lançadas de uma vez. São construídas umas a seguir às outras num só branch e acabam num só pull request, com uma secção para cada Spec.
 
 ## Criar uma cadeia
 
@@ -17,15 +17,15 @@ No cartão pode **Mudar o nome** da cadeia, **Subir** ou **Descer** uma Spec, **
 
 - Cada Spec é construída sozinha por um agente novo que recebe só essa Spec, na sua própria conversa.
 - A seguinte começa quando a anterior está entregue e as suas verificações passam (ou não tem nenhuma). Não espera que você a integre.
-- Todas partilham o mesmo checkout e o mesmo ramo, por isso nada é reinstalado entre elas. Tudo o que uma Spec deixou sem commit é guardado à parte num ramo próprio antes de a seguinte começar.
+- Todas partilham o mesmo checkout e o mesmo branch, por isso nada é reinstalado entre elas. Tudo o que uma Spec deixou sem commit é guardado à parte num branch próprio antes de a seguinte começar.
 - Cada Spec passa pela sua própria porta: as suas provas, uma verificação de tudo e uma revisão do que alterou.
 - Um só computador constrói a cadeia inteira. Num projeto de um perfil na nuvem, [escolhe qual](../cloud/3-ask-another-computer.md#where).
 
-Uma cadeia mantém a sua ordem. Iniciar a sua primeira Spec individualmente, em direto ou num rail, põe também a cadeia em marcha: as Specs seguintes vêm depois, no mesmo ramo. Uma Spec posterior diz depois de qual vem, em vez de oferecer o início, e, com a cadeia em marcha, é a cadeia que inicia cada Spec.
+Uma cadeia mantém a sua ordem. Iniciar a sua primeira Spec individualmente, em direto ou num rail, põe também a cadeia em marcha: as Specs seguintes vêm depois, no mesmo branch. Uma Spec posterior diz depois de qual vem, em vez de oferecer o início, e, com a cadeia em marcha, é a cadeia que inicia cada Spec.
 
 ## Quando algo se mete no caminho
 
-- **Uma Spec para**: as que estão atrás dela esperam; uma cadeia nunca salta nenhuma. Retome-a ou relance-a; quando for entregue, a cadeia continua sozinha. Se a descartar, o seu trabalho é guardado à parte no seu próprio ramo; a cadeia continua de onde estava.
+- **Uma Spec para**: as que estão atrás dela esperam; uma cadeia nunca salta nenhuma. Retome-a ou relance-a; quando for entregue, a cadeia continua sozinha. Se a descartar, o seu trabalho é guardado à parte no seu próprio branch; a cadeia continua de onde estava.
 - **Pausar** impede que comecem Specs novas. A que já está a trabalhar continua. **Lançar de novo** retoma a cadeia.
 - Escrever na conversa da Spec que está a ser construída passa-a para em direto, como sempre; a cadeia espera por ela.
 
@@ -33,4 +33,4 @@ Uma cadeia mantém a sua ordem. Iniciar a sua primeira Spec individualmente, em 
 
 Quando todas as Specs tiverem terminado, o cartão oferece **Integrar** para o pull request que partilham, tal como o painel de cada uma das suas Specs: veja [a integração](3-verification-review-and-delivery.md#merging). Até lá, uma Spec entregue da cadeia diz que é integrada com a sua cadeia. Quando o pull request é integrado, todas as suas Specs fecham-se.
 
-Se o pull request da cadeia for fechado sem ser integrado, a cadeia para (**Parada · Pull request fechada**): **Relançar a cadeia** volta a construir as suas Specs, por ordem, num novo pull request, e **Descartar a cadeia** abandona-a e tira-a dos rails.
+Se o pull request da cadeia for fechado sem ser integrado, a cadeia para (**Parada · Pull request fechado**): **Relançar a cadeia** volta a construir as suas Specs, por ordem, num novo pull request, e **Descartar a cadeia** abandona-a e tira-a dos rails.

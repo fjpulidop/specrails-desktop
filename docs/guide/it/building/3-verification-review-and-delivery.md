@@ -30,7 +30,7 @@ La verifica esegue i controlli del progetto, più la prova di ogni criterio, sul
 
 Il contenuto che non è cambiato dall’ultima verifica non viene verificato di nuovo: vale l’ultimo risultato. **Ultima verifica** nel pannello della Spec dice se descrive ancora il contenuto così com’è adesso.
 
-I controlli del progetto sono i comandi in **Impostazioni progetto ▸ Comandi di verifica**. Se non ce ne sono, Specrails usa i controlli che trova nel repository, e altrimenti quelli che propone l’agente; la consegna lo dice. Vedi [i controlli e le regole del tuo progetto](../settings/7-existing-projects.md).
+I controlli del progetto sono i comandi in **Impostazioni del progetto ▸ Comandi di verifica**. Se non ce ne sono, Specrails usa i controlli che trova nel repository, e altrimenti quelli che propone l’agente; la consegna lo dice. Vedi [i controlli e le regole del tuo progetto](../settings/7-existing-projects.md).
 
 ## Revisione
 

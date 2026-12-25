@@ -327,7 +327,7 @@
     },
     "choose": "Abrirlo de otra forma…",
     "stop": "Parar después de este",
-    "again": "Intentar de nuevo",
+    "again": "Reintentar",
     "done": "Listo",
     "line": {
       "running": "Abriendo {{profile}}: {{done}} de {{total}}",
@@ -646,7 +646,7 @@
     "shown": "Cómo se comprueba",
     "seeing": "Cómo se verá",
     "completes": "Lo que se completa después",
-    "careful": "Con qué tener cuidado"
+    "careful": "Ojo con esto"
   },
   "errors": {
     "unreachable": "Specrails no responde. Inténtalo otra vez.",

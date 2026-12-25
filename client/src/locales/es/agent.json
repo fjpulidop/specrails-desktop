@@ -18,8 +18,8 @@
     "liveRefusal": "Espera a que esta misión termine su trabajo antes de archivarla.",
     "failed": "No se pudo archivar la misión",
     "restoreFailed": "No se pudo restaurar la misión",
-    "rowAction": "Archivar \"{{title}}\"",
-    "rowRestore": "Restaurar \"{{title}}\"",
+    "rowAction": "Archivar «{{title}}»",
+    "rowRestore": "Restaurar «{{title}}»",
     "readOnly": "Restaura esta misión archivada para enviar mensajes."
   },
   "title": "Control de misiones",
@@ -73,12 +73,12 @@
     "placeholder": "Añade un mensaje a la cola…",
     "steer": "Guiar",
     "steerHint": "Enviar sin interrumpir al modelo",
-    "remove": "Borrar mensaje de la cola",
+    "remove": "Quitar mensaje de la cola",
     "more": "Opciones del mensaje",
     "edit": "Editar",
     "actionConflict": "El mensaje ya se está entregando o ha salido de la cola.",
     "actionFailed": "No se ha podido actualizar el mensaje de la cola. Inténtalo de nuevo.",
-    "removed": "Mensaje en cola eliminado"
+    "removed": "Mensaje quitado de la cola"
   },
   "receipt": {
     "sent": "Enviado al agente",
@@ -132,10 +132,10 @@
   "palette": {
     "remove": "Quitar {{label}}",
     "addContextAction": "Añadir contexto o acción",
-    "filtering": "Filtrando \"{{query}}\"",
+    "filtering": "Filtrando «{{query}}»",
     "keyboard": "↑↓ Enter Esc",
     "noMatches": "Sin resultados",
-    "noMatchesFor": "Sin resultados para \"{{query}}\"",
+    "noMatchesFor": "Sin resultados para «{{query}}»",
     "mode": {
       "reference": {
         "title": "Referencia",
@@ -175,7 +175,7 @@
     "noMatches": "Ninguna misión coincide",
     "working": "El agente está trabajando",
     "queuedBadge": "{{n}} en cola",
-    "delete": "Eliminar misión \"{{title}}\"",
+    "delete": "Eliminar misión «{{title}}»",
     "deleteConfirm": "¿Eliminar?",
     "deleteLiveConfirm": "El agente está trabajando. ¿Eliminar igualmente?",
     "confirmDelete": "Confirmar eliminación",
@@ -212,9 +212,9 @@
     "rails": "Rails",
     "closeRails": "Cerrar rails",
     "resizeRails": "Redimensionar panel de rails",
-    "analytics": "Analítica",
-    "closeAnalytics": "Cerrar analítica",
-    "resizeAnalytics": "Redimensionar panel de analítica",
+    "analytics": "Analíticas",
+    "closeAnalytics": "Cerrar analíticas",
+    "resizeAnalytics": "Redimensionar panel de analíticas",
     "specs": "Specs",
     "closeSpecs": "Cerrar specs",
     "resizeSpecs": "Redimensionar panel de specs",
@@ -222,8 +222,8 @@
     "specsClosed": "Cerradas",
     "openSpecMission": "Ir a la misión de la Spec #{{id}}"
   },
-  "deleteConversation": "Borrar «{{title}}»",
-  "confirmDeleteConversation": "Confirmar borrado de «{{title}}»",
+  "deleteConversation": "Eliminar «{{title}}»",
+  "confirmDeleteConversation": "Confirmar que se elimina «{{title}}»",
   "addFavoriteConversation": "Añadir «{{title}}» a favoritas",
   "removeFavoriteConversation": "Quitar «{{title}}» de favoritas",
   "confirmShort": "¿Eliminar?",
@@ -266,9 +266,8 @@
     "exportTranscript": "Exportar transcripción (.txt)",
     "exportTranscriptSuccess": "Exportación de transcripción iniciada",
     "exportTranscriptFailed": "No se pudo exportar la transcripción",
-    "delete": "Borrar misión",
-    "deleteConfirm": "¿Borrar esta misión? No se puede deshacer.",
-    "deleteFailed": "No se pudo borrar la misión",
+    "delete": "Eliminar misión",
+    "deleteFailed": "No se pudo eliminar la misión",
     "fork": "Crear un fork"
   },
   "emptyTitleCodeRain": "¿Qué construimos ahora?",
@@ -450,7 +449,7 @@
       "limit": "límite alcanzado",
       "project_removed": "proyecto eliminado",
       "evicted": "liberado para ahorrar recursos",
-      "policy": "los sub-agentes están desactivados"
+      "policy": "los subagentes están desactivados"
     },
     "expand": "Ver actividad de {{name}}",
     "collapse": "Ocultar actividad",
@@ -473,7 +472,7 @@
     "continuationSystem": "Continuó tras el trabajo en segundo plano",
     "deferred": "El cambio de ajustes se aplicará cuando terminen los agentes en segundo plano.",
     "applyNow": "Detener agentes y aplicar ya",
-    "policyUnenforceable": "{{provider}} no puede desactivar los sub-agentes. Activa «Permitir sub-agentes» en los ajustes del proyecto o usa otro proveedor para esta misión.",
+    "policyUnenforceable": "{{provider}} no puede desactivar los subagentes. Activa «Permitir subagentes» en los ajustes del proyecto o usa otro proveedor para esta misión.",
     "result": "Resultado",
     "count_one": "{{count}} agente",
     "count_other": "{{count}} agentes",
@@ -481,17 +480,17 @@
     "delegatedHint": "Lanzado por Specrails en {{provider}} ({{model}}); su coste se cuenta aparte."
   },
   "sessionNotice": {
-    "host_degraded": "Las sesiones de Core no están disponibles para este proyecto tras varios fallos, así que este turno usó el transporte clásico (sin sub-agentes en segundo plano). Reintenta cuando se resuelva la causa.",
+    "host_degraded": "Las sesiones de Core no están disponibles para este proyecto tras varios fallos, así que este turno usó el transporte clásico (sin subagentes en segundo plano). Reintenta cuando se resuelva la causa.",
     "journal_locked": "Otra instancia de Specrails Desktop está usando las sesiones de agente de este proyecto, así que este turno usó el transporte clásico. Cierra la otra instancia y reintenta.",
     "policy": {
-      "subagent_blocked": "El proveedor lanzó un sub-agente aunque los sub-agentes están desactivados en este proyecto; se ha detenido."
+      "subagent_blocked": "El proveedor lanzó un subagente aunque los subagentes están desactivados en este proyecto; se ha detenido."
     },
     "retry": "Reintentar",
     "retryFailed": "Sigue sin estar disponible. Revisa el log de la app para ver la causa.",
     "dismiss": "Descartar",
     "subagents": {
-      "delegation_unsupported": "Los sub-agentes en {{provider}} requieren un Specrails Core más reciente, así que el agente de esta misión lanza los suyos propios.",
-      "driver_unavailable": "{{provider}} no está disponible en el runtime de sesiones, así que el agente de esta misión lanza sus propios sub-agentes."
+      "delegation_unsupported": "Los subagentes en {{provider}} requieren un Specrails Core más reciente, así que el agente de esta misión lanza los suyos propios.",
+      "driver_unavailable": "{{provider}} no está disponible en el runtime de sesiones, así que el agente de esta misión lanza sus propios subagentes."
     }
   },
   "cardPending": "Preparando una tarjeta…",

@@ -37,6 +37,6 @@
   "bulkStatusMoved_other": "{{count}} specs déplacées vers {{status}}",
   "bulkPriorityChanged_one": "Priorité modifiée sur {{count}} spec",
   "bulkPriorityChanged_other": "Priorité modifiée sur {{count}} specs",
-  "bulkLabelsUpdated_one": "Libellés mis à jour sur {{count}} spec",
-  "bulkLabelsUpdated_other": "Libellés mis à jour sur {{count}} specs"
+  "bulkLabelsUpdated_one": "Étiquettes mises à jour sur {{count}} spec",
+  "bulkLabelsUpdated_other": "Étiquettes mises à jour sur {{count}} specs"
 }

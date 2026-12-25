@@ -33,7 +33,7 @@ Escolha **Projeto novo**, dê-lhe um **Nome**, escolha **Onde criá-lo** e, se q
 
 ## Alterá-lo mais tarde
 
-Abra **Definições do projeto ▸ Geral ▸ Repositórios e pastas** para adicionar, editar ou desligar pastas e escolher o ramo de integração de cada repositório. Uma pasta sem Git é **Apenas contexto**: os agentes podem lê-la, mas nenhuma Spec a pode alterar.
+Abra **Definições do projeto ▸ Geral ▸ Repositórios e pastas** para adicionar, editar ou desligar pastas e escolher o branch de integração de cada repositório. Uma pasta sem Git é **Apenas contexto**: os agentes podem lê-la, mas nenhuma Spec a pode alterar.
 
 ## Vários projetos no mesmo repositório
 

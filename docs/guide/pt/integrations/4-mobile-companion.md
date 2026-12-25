@@ -6,7 +6,7 @@ Esta página explica como emparelhá-la com um computador. Também pode [entrar 
 
 ## Antes de começar
 
-- **Use o Specrails Desktop mais recente.** A app precisa de um Desktop recente. Com um mais antigo, mostra **Atualiza o Specrails Desktop**: atualize o Desktop (**Definições ▸ Atualizações**) e volte a verificar.
+- **Use o Specrails Desktop mais recente.** A app precisa de um Desktop recente. Com um mais antigo, mostra **Atualize o Specrails Desktop**: atualize o Desktop (**Definições ▸ Atualizações**) e volte a verificar.
 - **Abra a app.** No telemóvel, vá a specrails.dev/companion-app e adicione-a ao ecrã principal.
 - **Só quer espreitar?** Abra a demo. Tem dados de exemplo e todos os ecrãs, mas as ações apenas respondem que a demo é só para ver.
 
@@ -26,7 +26,7 @@ Pode emparelhar um telemóvel com vários Desktops, como um Mac do trabalho e ou
 
 - **O menu.** Toque no botão redondo no canto superior esquerdo ou deslize para a direita no primeiro ecrã. Tem **Precisa de si**, os seus **Projetos**, as missões **Recentes** e **Ver tudo**. Em baixo estão **Definições**, **Procurar** e **Nova missão**.
 - **Procurar.** **Procurar**, no menu, encontra missões (títulos e mensagens), Specs, ficheiros e projetos, agrupados por tipo.
-- **Para trás e para a frente.** Deslize para a direita para voltar e para a esquerda para avançar, como num browser. O ecrã para onde vai aparece por baixo enquanto desliza.
+- **Para trás e para a frente.** Deslize para a direita para voltar e para a esquerda para avançar, como num navegador. O ecrã para onde vai aparece por baixo enquanto desliza.
 - **Início.** **Em que vamos trabalhar?** Escolha um projeto e, por baixo, um modelo, descreva a missão e envie. Por cima, o cartão **Precisa de si** lista o que está à sua espera.
 
 ## O que pode fazer a partir do telemóvel
@@ -46,7 +46,7 @@ Por baixo de cada resposta do agente tem **Copiar** e **Ramificar a partir daqui
 
 O ecrã da Spec abre a partir da pílula no chat, do quadro ou dos rails. Faz o mesmo que o painel da Spec no Desktop:
 
-- **Enquanto é um Intent**: leia-o, responda ao que lhe cabe decidir, altere o que quiser e diga que sim uma só vez: **Construir agora**, **Deixá-lo construir sozinho** ou **Só guardar**. O texto que contenha um caminho do seu computador não pode ser editado no telemóvel: altere-o no Desktop.
+- **Enquanto é um Intent**: leia-o, responda ao que lhe cabe decidir, altere o que quiser e diga que sim uma só vez: **Construir agora**, **Que se construa sozinho** ou **Só guardar**. O texto que contenha um caminho do seu computador não pode ser editado no telemóvel: altere-o no Desktop.
 - **Guardada**: construa-a agora, ou deixe o agente construí-la sozinho, dentro do limite dela.
 - **Em construção**: cada critério com a sua prova, o que falta antes da entrega, a última verificação, a revisão, as decisões, as regras e o que o supervisor fez. Cada coisa que espera por si é um cartão com a sua decisão.
 - **Entregue**: se o GitHub já aceita o seu pull request, fixo no fundo do ecrã enquanto percorre a Spec, com **Integrar**; quando o seu agente o pode corrigir, **Resolver conflitos**, **Corrigir verificações** ou **Atualizar**. Veja [a integração](../building/3-verification-review-and-delivery.md#merging).
@@ -96,7 +96,7 @@ Sem uma rede privada, o telemóvel ainda pode ler os seus projetos e pedir coisa
 ## Se algo não funcionar
 
 - **Não emparelha ou não volta a ligar.** Verifique se os dois dispositivos estão na mesma Wi-Fi ou na mesma rede privada e se a rede não isola os dispositivos uns dos outros. Confirme que o Desktop está aberto e que **Definições ▸ Móvel** mostra o acesso ligado. Depois volte a abrir o ecrã de emparelhamento para obter um QR novo.
-- **Aparece Atualiza o Specrails Desktop.** Atualize o Desktop no computador e volte a verificar.
+- **Aparece Atualize o Specrails Desktop.** Atualize o Desktop no computador e volte a verificar.
 - **Uma ação diz que está desativada.** Ative-a em **Definições ▸ MCP** no Desktop.
 - **Falta um projeto.** O dispositivo pode estar limitado a alguns projetos em **Definições ▸ Móvel** no Desktop.
 

@@ -595,16 +595,16 @@
     "limitSpent": "Une limite de dépenses est atteinte",
     "specrailsFailed": "Specrails lui-même a échoué. Rien de ce que vous avez fait n’en est la cause.",
     "unreachable": "Impossible de lire la Spec",
-    "openLimit": "Modifier le plafond",
+    "openLimit": "Modifier la limite",
     "limitSpentDetail": "{{name}} : {{spent}} dépensés. Relevez-le ou supprimez-le, ou attendez {{when}}.",
     "limitSpentDetailNoReset": "{{name}} : {{spent}} dépensés. Relevez-le ou supprimez-le, ou attendez sa réinitialisation.",
     "limitName": {
-      "project_day": "Plafond quotidien du projet ({{amount}})",
-      "project_week": "Plafond hebdomadaire du projet ({{amount}})",
-      "project_month": "Plafond mensuel du projet ({{amount}})",
-      "app_day": "Plafond quotidien de l’app ({{amount}})",
-      "app_week": "Plafond hebdomadaire de l’app ({{amount}})",
-      "app_month": "Plafond mensuel de l’app ({{amount}})"
+      "project_day": "Limite quotidienne du projet ({{amount}})",
+      "project_week": "Limite hebdomadaire du projet ({{amount}})",
+      "project_month": "Limite mensuelle du projet ({{amount}})",
+      "app_day": "Limite quotidienne de l’app ({{amount}})",
+      "app_week": "Limite hebdomadaire de l’app ({{amount}})",
+      "app_month": "Limite mensuelle de l’app ({{amount}})"
     },
     "noRepository_one": "{{specs}} ne dit pas dans quels dépôts elle se construit. Choisissez-les dans la Spec.",
     "noRepository_other": "{{specs}} ne disent pas dans quels dépôts elles se construisent. Choisissez-les dans chaque Spec.",
@@ -651,8 +651,8 @@
       "needsYou": "A besoin de vous",
       "end": {
         "done": "Auto Check a parcouru tout le plan.",
-        "stopped": "Vous avez arrêté Auto Check. Ce qu'il a enregistré reste.",
-        "failed": "Auto Check s'est arrêté : Specrails n'a pas pu lire un Intent. Vous n'y êtes pour rien."
+        "stopped": "Vous avez arrêté Auto Check. Ce qu’il a enregistré reste.",
+        "failed": "Auto Check s’est arrêté : Specrails n’a pas pu lire un Intent. Vous n’y êtes pour rien."
       },
       "left_one": "Il vous reste {{count}} Intent : {{specs}}.",
       "left_other": "Il vous reste {{count}} Intents : {{specs}}."
@@ -665,7 +665,7 @@
     "rename": "Renommer",
     "dissolve": "Dissoudre",
     "dissolveHint": "Les Specs restent telles quelles",
-    "dissolveRunningHint": "Mets-la d’abord en pause",
+    "dissolveRunningHint": "Mettez-la d’abord en pause",
     "memberActions": "Actions pour #{{id}}",
     "moveUp": "Monter",
     "moveDown": "Descendre",

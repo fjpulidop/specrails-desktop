@@ -6,7 +6,7 @@ Pode estar num computador e deixar o trabalho a outro dos seus: pede no portáti
 
 No início, nenhum computador aceita pedidos de outro. Isso ativa-se no próprio computador que vai fazer o trabalho:
 
-1. Nesse computador, abra **Definições ▸ Perfis** e procure **Pedidos dos seus computadores e telefones**.
+1. Nesse computador, abra **Definições ▸ Perfis** e procure **Pedidos dos seus computadores e telemóveis**.
 2. Na lista, ative o interruptor do computador a partir do qual vai pedir. Se as letras dos dois nunca foram comparadas lá, o Specrails pede-lhe que o faça primeiro.
 3. Leia o que está a permitir e escolha **Aceitar os seus pedidos**.
 
@@ -20,7 +20,7 @@ Lá, uma Spec é sempre construída [sozinha, num rail](../building/1-live-or-al
 
 ## O que pode pedir {#what-you-can-ask}
 
-- **Para uma Spec**: construí-la, pará-la, aceitar ou rejeitar a alteração de um critério, entregá-la ou descartá-la. A partir de um computador, descarta-se depois de parada; a partir do telefone, também enquanto está a ser construída, e nesse caso é parada antes.
+- **Para uma Spec**: construí-la, pará-la, aceitar ou rejeitar a alteração de um critério, entregá-la ou descartá-la. A partir de um computador, descarta-se depois de parada; a partir do telemóvel, também enquanto está a ser construída, e nesse caso é parada antes.
 - **Para uma cadeia**: lançá-la ou pausá-la.
 - **Para uma missão**: escrever ao seu agente, responder ao que ele pergunta ou interrompê-lo.
 
@@ -42,4 +42,4 @@ Tem de estar ligado, ativo e com o Specrails aberto. Fechar a janela não fecha 
 - **Constrói a partir do repositório remoto.** Faça primeiro push do que o outro computador deve ter.
 - **Comandos.** Ao lançar lá, ficam também lá aceites os comandos do projeto que já tinha aceitado aqui. Qualquer outro trava o lançamento até o aceitar nesse computador.
 - **Os limites que contam são os dele.** Se um limite de gasto desse computador estiver esgotado, não lança nada.
-- **O seu telefone também pode pedir**, se esse computador aceitar os pedidos dele. Veja [o seu telefone através da nuvem](4-phone-and-notices.md).
+- **O seu telemóvel também pode pedir**, se esse computador aceitar os pedidos dele. Veja [o seu telemóvel através da nuvem](4-phone-and-notices.md).

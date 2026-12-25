@@ -13,7 +13,7 @@ Das Beispiel anzulegen führt nichts aus und kostet nichts. Wähle **Beispielpro
 Eine kleine Leitkarte zeigt Schritt für Schritt auf das echte Board. Du kannst sie schließen; die Pille **Beispielprojekt** holt sie zurück.
 
 1. **Die Spec.** Jede Spec sagt, was zu bauen ist und woran man erkennt, dass es fertig ist.
-2. **Das Rail.** **Erste Spec ausführen** startet sie auf einem Rail: Ein Agent baut sie allein, belegt jedes Akzeptanzkriterium und liefert sie. Müsste er zum Weitermachen eine seiner [Regeln](../building/2-rules-and-limits.md) brechen, hält er an und sagt, welche.
+2. **Das Rail.** **Erste Spec bauen** startet sie auf einem Rail: Ein Agent baut sie allein, belegt jedes Akzeptanzkriterium und liefert sie. Müsste er zum Weitermachen eine seiner [Regeln](../building/2-rules-and-limits.md) brechen, hält er an und sagt, welche.
 3. **Das Review.** Nichts wird von selbst gemergt. Das Beispiel hat kein Remote, deshalb wartet die fertige Änderung auf ihrem eigenen Branch auf dich. In einem Projekt mit Remote wartet sie als Pull Request.
 
 Ist noch kein Anbieter installiert und angemeldet, bekommst du stattdessen **Aufgezeichneten Lauf ansehen**: eine klar gekennzeichnete Wiedergabe, die nichts ausführt und nichts kostet. Melde dich bei einem Anbieter an und wähle dann **Erneut prüfen**, um es wirklich zu bauen.

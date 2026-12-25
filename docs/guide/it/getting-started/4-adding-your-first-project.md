@@ -33,7 +33,7 @@ Scegli **Nuovo progetto**, dagli un **Nome**, scegli **Dove crearlo** e, se vuoi
 
 ## Cambiarlo in seguito
 
-Apri **Impostazioni progetto ▸ Generale ▸ Repository e cartelle** per aggiungere, modificare o scollegare cartelle e scegliere il branch di integrazione di ogni repository. Una cartella senza Git è **Solo contesto**: gli agenti possono leggerla, ma nessuna Spec può modificarla.
+Apri **Impostazioni del progetto ▸ Generale ▸ Repository e cartelle** per aggiungere, modificare o scollegare cartelle e scegliere il branch di integrazione di ogni repository. Una cartella senza Git è **Solo contesto**: gli agenti possono leggerla, ma nessuna Spec può modificarla.
 
 ## Più progetti sullo stesso repository
 

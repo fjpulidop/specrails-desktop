@@ -5,14 +5,14 @@
     "emptyNoSpecs": "No specs yet",
     "emptyNoLabelMatch": "No specs match the active labels",
     "emptyNoActiveSpecs": "No active specs",
-    "emptyHint": "Click \"New spec\" to get started",
+    "emptyHint": "Click “New spec” to get started",
     "dropToMarkDone": "Drop to close it",
     "emptyNoDoneLabelMatch": "No closed specs match the active labels",
     "emptyNoCompleted": "No closed specs yet",
     "emptyNoStatusMatch": "No specs match the selected status",
     "doneHeading": "Closed · {{count}}",
     "clearFilters": "Clear filters",
-    "emptyNoSearchMatch": "No specs match \"{{query}}\""
+    "emptyNoSearchMatch": "No specs match “{{query}}”"
   },
   "priority": {
     "critical": "critical",
@@ -107,7 +107,7 @@
     "resultCount": "{{shown}} of {{total}}",
     "more": "+{{count}}",
     "chip": {
-      "search": "Search: \"{{query}}\"",
+      "search": "Search: “{{query}}”",
       "label": "Label: {{label}}",
       "epic": "Epic: {{name}}",
       "sprint": "Sprint: {{name}}",

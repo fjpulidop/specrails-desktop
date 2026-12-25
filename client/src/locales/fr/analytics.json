@@ -31,11 +31,11 @@
   "runs_one": "{{count}} invocation",
   "runs_other": "{{count}} invocations",
   "page": {
-    "title": "Analytics",
+    "title": "Statistiques",
     "subtitle": "Où va la dépense : coût, tokens et activité par modèle, spec et moteur.",
     "all": "Tout",
     "engine": "Moteur",
-    "failedToLoad": "Impossible de charger les analyses. Réessayez.",
+    "failedToLoad": "Impossible de charger les statistiques. Réessayez.",
     "modelChip": "Modèle : {{model}}",
     "clearModelFilter": "Effacer le filtre de modèle",
     "localEngine": "local",
@@ -172,9 +172,9 @@
     "failed": "Échec de l'export"
   },
   "desktop": {
-    "title": "Analytics de Desktop",
-    "refreshAria": "Actualiser les analytics",
-    "failedToLoad": "Impossible de charger les analyses de Desktop. Essayez d’actualiser.",
+    "title": "Statistiques de Desktop",
+    "refreshAria": "Actualiser les statistiques",
+    "failedToLoad": "Impossible de charger les statistiques de Desktop. Essayez d’actualiser.",
     "totalCost": "Coût total",
     "costToday": "{{value}} aujourd'hui",
     "costTodayUnavailable": "coût indisponible aujourd'hui",
@@ -230,7 +230,7 @@
     "empty": "Aucune activité d’IA sur cette période.",
     "invocations_one": "{{count}} appel",
     "invocations_other": "{{count}} appels",
-    "tokens": "{{tokens}} jetons",
+    "tokens": "{{tokens}} tokens",
     "unpriced_one": "{{count}} sans données de coût",
     "unpriced_other": "{{count}} sans données de coût",
     "costUnavailable": "coût indisponible",
@@ -242,8 +242,8 @@
     "noActivity": "Aucune activité : {{categories}}"
   },
   "budget": {
-    "title": "Plafonds de dépense",
-    "loadFailed": "Impossible de charger les plafonds de dépense.",
+    "title": "Limites de dépense",
+    "loadFailed": "Impossible de charger les limites de dépense.",
     "estimate": "Estimation",
     "scope": {
       "project": "Ce projet",
@@ -256,33 +256,33 @@
     },
     "capLabel": {
       "project": {
-        "day": "Plafond quotidien du projet (USD)",
-        "week": "Plafond hebdomadaire du projet (USD)",
-        "month": "Plafond mensuel du projet (USD)"
+        "day": "Limite quotidienne du projet (USD)",
+        "week": "Limite hebdomadaire du projet (USD)",
+        "month": "Limite mensuelle du projet (USD)"
       },
       "desktop": {
-        "day": "Plafond quotidien global (USD)",
-        "week": "Plafond hebdomadaire global (USD)",
-        "month": "Plafond mensuel global (USD)"
+        "day": "Limite quotidienne de l’app (USD)",
+        "week": "Limite hebdomadaire de l’app (USD)",
+        "month": "Limite mensuelle de l’app (USD)"
       }
     },
-    "noCap": "Sans plafond",
+    "noCap": "Sans limite",
     "spentOf": "{{spent}} sur {{cap}}",
-    "spentNoCap": "{{spent}} · sans plafond",
+    "spentNoCap": "{{spent}} · sans limite",
     "turns": "Tours : {{n}}",
     "reached": "Atteint",
     "nearing": "Proche",
     "planNote": "Facturation par forfait : pas de coût en dollars par usage, on affiche donc les tours et les limites",
     "estimatedPart": "dont environ {{amount}} calculés avec la grille de prix de l’app, non communiqués",
     "resets": "réinitialisation {{time}}",
-    "saved": "Plafonds de dépense enregistrés",
-    "saveFailed": "Impossible d’enregistrer les plafonds de dépense",
-    "invalidNumber": "Saisissez un montant supérieur à zéro, ou laissez vide pour ne pas avoir de plafond.",
+    "saved": "Limites de dépense enregistrées",
+    "saveFailed": "Impossible d’enregistrer les limites de dépense",
+    "invalidNumber": "Saisissez un montant supérieur à zéro, ou laissez vide pour ne pas avoir de limite.",
     "projection": {
       "title": "Projection de fin de mois",
       "basis": "moyenne sur {{days}} jours {{avg}}/jour × {{remaining}} jours restants + {{mtd}} à ce jour",
       "none": "Historique insuffisant pour une projection.",
-      "overCap": "À ce rythme, vous dépasseriez le plafond mensuel de {{cap}}.",
+      "overCap": "À ce rythme, vous dépasseriez la limite mensuelle de {{cap}}.",
       "planNone": "Avec la facturation par forfait, il n’y a pas de coût en dollars par usage : aucun montant de fin de mois à projeter."
     },
     "whatIf": {
@@ -308,9 +308,9 @@
       "session": "session",
       "weekly": "hebdo"
     },
-    "capsMetered": "Plafonds en dollars (fournisseurs à l’usage)",
+    "capsMetered": "Limites en dollars (fournisseurs à l’usage)",
     "planLimits": "Limites du forfait",
     "turnsUnit": "tours",
-    "onlyHere": "Seules les dépenses de cet ordinateur comptent pour ces plafonds. Celles de vos autres ordinateurs ne comptent pas."
+    "onlyHere": "Seules les dépenses de cet ordinateur comptent pour ces limites. Celles de vos autres ordinateurs ne comptent pas."
   }
 }

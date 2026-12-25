@@ -20,10 +20,10 @@
     "description": "Description",
     "status": "Statut",
     "priority": "Priorité",
-    "labels": "Labels",
+    "labels": "Étiquettes",
     "markdownPlaceholder": "Description en Markdown…",
     "supportsMarkdown": "Markdown pris en charge",
-    "removeLabel": "Retirer le libellé {{label}}"
+    "removeLabel": "Retirer l’étiquette {{label}}"
   },
   "meta": {
     "createdAgo": "Créé {{time}}",
@@ -42,8 +42,8 @@
     "doneEditing": "Terminer l'édition",
     "addDescription": "Ajouter une description…",
     "prerequisites": "Prérequis",
-    "addLabel": "Ajouter un label",
-    "addLabelPlaceholder": "Ajouter un label…",
+    "addLabel": "Ajouter une étiquette",
+    "addLabelPlaceholder": "Ajouter une étiquette…",
     "effort": "Effort",
     "assignee": "Assigné à"
   },
@@ -67,7 +67,7 @@
     "empty": "Aucune autre spec à comparer"
   },
   "spendingLine": {
-    "ariaLabel": "Voir les dépenses de la spec dans Analytics",
+    "ariaLabel": "Voir les dépenses de la spec dans Statistiques",
     "turns_one": "{{count}} tour d'agent",
     "turns_other": "{{count}} tours d'agent",
     "turnsAtLeast_one": "{{count}}+ tour d'agent",

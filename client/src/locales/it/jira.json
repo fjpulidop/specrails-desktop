@@ -102,12 +102,12 @@
       "commits": "Commit"
     },
     "goToTicket": "Vai al ticket {{key}}",
-    "epic": "Epica"
+    "epic": "Epic"
   },
   "discard": {
     "moveButton": "Sposta in {{status}}",
     "title": "Spostare la spec in {{status}}?",
-    "body": "Il ticket Jira {{key}} di questa spec verrà spostato in \"{{status}}\" invece di essere eliminato. Aggiungi un motivo facoltativo.",
+    "body": "Il ticket Jira {{key}} di questa spec verrà spostato in «{{status}}» invece di essere eliminato. Aggiungi un motivo facoltativo.",
     "commentLabel": "Motivo (facoltativo)",
     "commentPlaceholder": "Perché stai spostando questa spec?",
     "confirm": "Sposta in {{status}}",
@@ -122,7 +122,7 @@
     "generic": "Qualcosa è andato storto"
   },
   "moveToStatus": {
-    "queued": "Spostamento in “{{status}}” — sincronizzazione con Jira",
+    "queued": "Spostamento in «{{status}}» — sincronizzazione con Jira",
     "failed": "Impossibile spostare la spec in Jira"
   }
 }

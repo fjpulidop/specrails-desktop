@@ -37,6 +37,6 @@ Ouvrez **Paramètres du projet ▸ Général ▸ Dépôts et dossiers** pour ajo
 
 ## Plusieurs projets sur un même dépôt
 
-Vous pouvez ajouter un dépôt qu'un autre projet utilise déjà. Les projets sont indépendants : chacun a ses propres Specs, missions et réglages. Seul le code est partagé. Supprimer un projet laisse les autres intacts.
+Vous pouvez ajouter un dépôt qu'un autre projet utilise déjà. Les projets sont indépendants : chacun a ses propres Specs, missions et paramètres. Seul le code est partagé. Supprimer un projet laisse les autres intacts.
 
 Ensuite : [repérez-vous](5-the-dashboard-tour.md) et [votre première mission](../missions/1-first-mission.md).

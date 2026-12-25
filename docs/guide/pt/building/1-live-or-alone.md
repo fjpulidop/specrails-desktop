@@ -1,6 +1,6 @@
 # Construir uma Spec em direto ou sozinha
 
-Um agente constrói uma Spec, do início à entrega, na própria conversa da Spec. Trabalha num checkout só seu, no seu próprio ramo, nunca na pasta do seu projeto. Pode ler, planear, escrever código, executar o projeto e os seus testes, e usar subagentes. O que muda é se você está presente.
+Um agente constrói uma Spec, do início à entrega, na própria conversa da Spec. Trabalha num checkout só seu, no seu próprio branch, nunca na pasta do seu projeto. Pode ler, planear, escrever código, executar o projeto e os seus testes, e usar subagentes. O que muda é se você está presente.
 
 ## Em direto
 
@@ -14,7 +14,7 @@ Pergunta sobre as dúvidas que mudariam o resultado. O que pedir pelo caminho en
 
 ## Sozinha, num rail
 
-Escolha **Deixá-lo construir sozinho**. Um Intent vai diretamente para um rail com as regras do projeto; **Limites…** mostra-lhas primeiro. Numa Spec guardada, **Deixá-lo construir sozinho…** abre a janela: o **limite** da Spec (o máximo de tempo que o agente pode trabalhar e o máximo que pode gastar) e as outras regras em **Mais regras**. **Lançar** inicia-a (o painel diz **Num rail**).
+Escolha **Que se construa sozinho**. Um Intent vai diretamente para um rail com as regras do projeto; **Limites…** mostra-lhas primeiro. Numa Spec guardada, **Que se construa sozinha…** abre a janela: o **limite** da Spec (o máximo de tempo que o agente pode trabalhar e o máximo que pode gastar) e as outras regras em **Mais regras**. **Lançar** inicia-a (o painel diz **Num rail**).
 
 Se tiver mais de um computador e o projeto estiver num perfil na nuvem, a janela tem também **Onde**: este computador ou [outro dos seus](../cloud/3-ask-another-computer.md#where).
 

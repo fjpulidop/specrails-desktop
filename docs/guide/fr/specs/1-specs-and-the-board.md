@@ -26,7 +26,7 @@ Une carte suit sa Spec. Déplacer une carte à la main ne déplace sa Spec que l
 
 ## Ouvrir une Spec
 
-Cliquez sur une carte pour lire la Spec comme un document : le problème, le résultat attendu et les critères, les décisions et les amendements, la preuve de chaque critère, les remarques de revue, les règles qu'elle avait, sa pull request et un lien vers sa conversation. Voir [l'intérieur d'une Spec](2-inside-a-spec.md).
+Cliquez sur une carte pour lire la Spec comme un document : le problème, le résultat attendu et les critères, les décisions et les amendements, la preuve de chaque critère, les constats de revue, les règles qu'elle avait, sa pull request et un lien vers sa conversation. Voir [l'intérieur d'une Spec](2-inside-a-spec.md).
 
 ## Organiser le tableau
 

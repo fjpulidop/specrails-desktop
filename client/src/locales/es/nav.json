@@ -105,7 +105,7 @@
       "code": "Código",
       "integrations": "Integraciones",
       "settings": "Ajustes del proyecto",
-      "docs": "Documentación",
+      "docs": "Docs",
       "plugins": "Plugins"
     },
     "spec": "Spec #{{id}}",
@@ -115,7 +115,7 @@
     "inbox": "Pendientes",
     "overlays": {
       "plugins": "Plugins",
-      "docs": "Documentación",
+      "docs": "Docs",
       "analytics": "Analíticas de todos los proyectos"
     },
     "inProject": "{{place}} — {{project}}",

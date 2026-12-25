@@ -10,7 +10,7 @@ Du kommst von Claude Code oder Codex? Specrails behält deine Arbeitsweise bei, 
 | Rail | Eine Session, die du laufen lässt | Der Agent baut eine Spec allein, innerhalb ihrer Regeln, bis sie geliefert ist |
 | Kette | Mehrere Sessions nacheinander | Specs, in Reihenfolge auf einem Branch gebaut, die in einem Pull Request enden |
 | Board | Deine Aufgabenliste | Jede Spec mit ihrem Zustand und die Rails, die sie bauen |
-| [Cloud-Profil](../cloud/1-profiles.md) | Was du von Hand auf deinen anderen Computer kopierst | Dieselben Projekte, Specs und Missionen auf allen deinen Computern und auf deinem Handy |
+| [Cloud-Profil](../cloud/1-profiles.md) | Was du von Hand auf deinen anderen Computer kopierst | Dieselben Projekte, Specs und Missionen auf allen deinen Computern und auf deinem Telefon |
 
 ## Mission {#mission}
 
@@ -26,7 +26,7 @@ Eine Spec ist ein gespeicherter Intent: was gebaut werden soll und warum, nie wi
 
 ## Rail {#rail}
 
-Ein Rail ist eine Spec, die allein gebaut wird: derselbe Agent und dasselbe Gespräch, ohne dass jemand dabei ist. Eine Aufsicht hält den Agenten in Gang und an die Regeln der Spec: ein Limit für Zeit und Ausgaben, die Checks des Projekts und ein paar weitere. Du kannst mehrere Rails über Nacht arbeiten lassen und dir morgens ansehen, was sie geliefert haben, in der App oder auf dem Handy. Schreib in sein Gespräch, und es geht live weiter, mit dir. Siehe [live oder allein](../building/1-live-or-alone.md).
+Ein Rail ist eine Spec, die allein gebaut wird: derselbe Agent und dasselbe Gespräch, ohne dass jemand dabei ist. Eine Aufsicht hält den Agenten in Gang und an die Regeln der Spec: ein Limit für Zeit und Ausgaben, die Checks des Projekts und ein paar weitere. Du kannst mehrere Rails über Nacht arbeiten lassen und dir morgens ansehen, was sie geliefert haben, in der App oder auf dem Telefon. Schreib in sein Gespräch, und es geht live weiter, mit dir. Siehe [live oder allein](../building/1-live-or-alone.md).
 
 ## Kette {#chain}
 

@@ -261,9 +261,9 @@
         "month": "Límite mensual del proyecto (USD)"
       },
       "desktop": {
-        "day": "Límite diario global (USD)",
-        "week": "Límite semanal global (USD)",
-        "month": "Límite mensual global (USD)"
+        "day": "Límite diario de toda la app (USD)",
+        "week": "Límite semanal de toda la app (USD)",
+        "month": "Límite mensual de toda la app (USD)"
       }
     },
     "noCap": "Sin límite",

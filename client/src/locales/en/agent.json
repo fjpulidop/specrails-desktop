@@ -18,8 +18,8 @@
     "liveRefusal": "Wait for this mission to finish its work before archiving.",
     "failed": "Couldn’t archive the mission",
     "restoreFailed": "Couldn’t restore the mission",
-    "rowAction": "Archive \"{{title}}\"",
-    "rowRestore": "Restore \"{{title}}\"",
+    "rowAction": "Archive “{{title}}”",
+    "rowRestore": "Restore “{{title}}”",
     "readOnly": "Restore this archived mission to send messages."
   },
   "title": "Mission Control",
@@ -132,10 +132,10 @@
   "palette": {
     "remove": "Remove {{label}}",
     "addContextAction": "Add context or action",
-    "filtering": "Filtering \"{{query}}\"",
+    "filtering": "Filtering “{{query}}”",
     "keyboard": "↑↓ Enter Esc",
     "noMatches": "No matches",
-    "noMatchesFor": "No matches for \"{{query}}\"",
+    "noMatchesFor": "No matches for “{{query}}”",
     "mode": {
       "reference": {
         "title": "Reference",
@@ -175,7 +175,7 @@
     "noMatches": "No missions match",
     "working": "Agent working",
     "queuedBadge": "{{n}} queued",
-    "delete": "Delete mission \"{{title}}\"",
+    "delete": "Delete mission “{{title}}”",
     "deleteConfirm": "Delete?",
     "deleteLiveConfirm": "The agent is working. Delete anyway?",
     "confirmDelete": "Confirm delete",
@@ -222,10 +222,10 @@
     "specsClosed": "Closed",
     "openSpecMission": "Open the mission of Spec #{{id}}"
   },
-  "deleteConversation": "Delete \"{{title}}\"",
-  "confirmDeleteConversation": "Confirm delete \"{{title}}\"",
-  "addFavoriteConversation": "Add \"{{title}}\" to favorites",
-  "removeFavoriteConversation": "Remove \"{{title}}\" from favorites",
+  "deleteConversation": "Delete “{{title}}”",
+  "confirmDeleteConversation": "Confirm deleting “{{title}}”",
+  "addFavoriteConversation": "Add “{{title}}” to favorites",
+  "removeFavoriteConversation": "Remove “{{title}}” from favorites",
   "confirmShort": "Delete?",
   "imagesUnsupported": "This provider can't read images yet. Attach text files instead",
   "effort": {
@@ -267,7 +267,6 @@
     "exportTranscriptSuccess": "Transcript export started",
     "exportTranscriptFailed": "Could not export transcript",
     "delete": "Delete mission",
-    "deleteConfirm": "Delete this mission? This cannot be undone.",
     "deleteFailed": "Could not delete the mission",
     "fork": "Create a fork"
   },

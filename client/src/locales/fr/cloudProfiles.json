@@ -32,7 +32,7 @@
     "no_key": "Cet ordinateur ne peut pas encore ouvrir ce profil. Ouvrez Specrails sur un autre de vos ordinateurs pour lui donner accès.",
     "server": "Le cloud a répondu quelque chose d’inattendu. Specrails continue d’essayer.",
     "local": "Certains fichiers de cet ordinateur n’ont pas pu être lus ou écrits. Vérifiez le disque et le dossier du projet.",
-    "number": "Un autre ordinateur a utilisé l’un des numéros d’ici pour autre chose, et ce qui est sur cet ordinateur est en cours. Une fois terminé ou fermé, il reçoit un autre numéro tout seul.",
+    "number": "Un autre ordinateur a utilisé l’un des numéros d’ici pour autre chose, et ce qui est sur celui-ci est en cours. Une fois terminé ou fermé, il recevra un autre numéro tout seul.",
     "waiting_key": "Les clés de ce profil ont changé sur un autre ordinateur, et celui-ci n’a pas reçu les nouvelles parce que les lettres des deux n’ont jamais été comparées. Rien n’est envoyé ni reçu ici tant que vous ne les comparez pas ou ne changez pas les clés depuis cet ordinateur.",
     "waiting_seal": "Quelque chose dans ce profil a été écrit avec des clés précédentes et n’est jamais arrivé sur cet ordinateur. Il attend l’un de vos ordinateurs qui l’a. Si aucun ne l’a plus, continuez sans.",
     "older_cloud": "Le cloud savait changer les clés de vos profils et dit maintenant qu’il ne le peut pas. Rien n’est envoyé ni reçu jusqu’à ce qu’il le puisse de nouveau, pour qu’aucun ordinateur ou téléphone que vous avez retiré ne puisse lire ce que vous écrivez. Ce que vous faites reste sur cet ordinateur.",
@@ -108,7 +108,7 @@
   "waiting": {
     "title": "Un ordinateur veut entrer",
     "body": "Il s’est connecté avec votre compte. Si vous le laissez entrer, il pourra lire et modifier vos profils.",
-    "noLetters": "Ouvrez Specrails sur cet ordinateur pour voir les lettres.",
+    "noLetters": "Ouvrez Specrails sur l’autre ordinateur pour voir les lettres.",
     "letIn": "Ce sont les mêmes : le laisser entrer",
     "refuse": "Je ne le reconnais pas"
   },
@@ -393,7 +393,7 @@
     "active": "Actif"
   },
   "notices": {
-    "title": "À savoir récemment",
+    "title": "Changements récents à connaître",
     "renumbered": {
       "spec": "La Spec #{{from}} porte maintenant le numéro #{{to}} : un autre ordinateur avait déjà pris ce numéro.",
       "chain": "La chaîne {{from}} s’appelle maintenant {{to}} : un autre ordinateur avait déjà pris ce numéro."
@@ -432,7 +432,7 @@
     "noteChain": "La chaîne {{chain}} est en construction sur {{computer}}.",
     "noteSpecLeft": "{{computer}} construisait cette Spec et n’est plus l’un de vos ordinateurs.",
     "noteChainLeft": "{{computer}} construisait la chaîne {{chain}} et n’est plus l’un de vos ordinateurs.",
-    "lastSeen": "Cet ordinateur a été vu pour la dernière fois {{when}}.",
+    "lastSeen": "L’autre ordinateur a été vu pour la dernière fois {{when}}.",
     "takeOver": "Continuer ici…",
     "confirmTitle": "Continuer sur cet ordinateur ?",
     "confirmSpec": "{{computer}} arrête de la construire dès qu’il l’apprend. Ici, elle repart de ce qui a été livré ou, si rien ne l’a été, de la branche du projet. Le travail non livré reste là-bas, à vous de décider.",
@@ -482,7 +482,7 @@
     "acceptTitle": "Accepter les demandes de {{computer}} ?",
     "acceptBody": "Toute personne qui utilise {{computer}} pourra construire, arrêter, livrer et abandonner des Specs sur cet ordinateur, répondre à ce qu’elles demandent, lancer ses chaînes et les mettre en pause, et écrire aux agents de ses missions. Le travail est fait par les agents de cet ordinateur et compte dans ses dépenses.",
     "acceptCommands": "Un lancement depuis là-bas accepte aussi ici les commandes du projet que vous aviez déjà acceptées là-bas.",
-    "acceptNever": "Aucune demande ne peut fusionner, ni modifier un réglage, une règle ou une limite. Ceux des projets de vos profils sont les mêmes sur tous vos ordinateurs, avec ou sans cette autorisation.",
+    "acceptNever": "Aucune demande ne peut fusionner, ni modifier un paramètre, une règle ou une limite. Ceux des projets de vos profils sont les mêmes sur tous vos ordinateurs, avec ou sans cette autorisation.",
     "acceptConfirm": "Accepter ses demandes",
     "history": {
       "title": "Demandes envoyées et reçues",
@@ -627,7 +627,7 @@
     "decisions": "Décisions",
     "rules": "Règles",
     "state": "État",
-    "status": "État",
+    "status": "Statut",
     "priority": "Priorité",
     "labels": "Étiquettes",
     "description": "Description",

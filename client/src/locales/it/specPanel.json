@@ -426,7 +426,7 @@
       "budget": "Il tempo o la spesa fissati per questa Spec sono esauriti. Il suo lavoro è rimasto dov’era.",
       "noProgress": "Lo stesso errore continuava a tornare e nulla avanzava.",
       "specrailsFailure": "Specrails stesso continuava a fallire. L’agente non lo aggira.",
-      "prClosed": "La sua pull request è stata chiusa senza essere unita, quindi il lavoro non è entrato. La rilanci per aprirne una nuova, oppure la scarti.",
+      "prClosed": "La sua pull request è stata chiusa senza essere unita, quindi il lavoro non è entrato. Rilanciala per aprirne una nuova, oppure scartala.",
       "missionElsewhere": "Un altro computer continua la sua missione, quindi qui nessuno la stava costruendo. Il suo lavoro è dov’era: continua prima la missione qui, oppure rilancia la Spec e la costruirà una nuova missione.",
       "missionArchived": "La sua missione è stata archiviata o eliminata, quindi nessuno la stava costruendo. Il suo lavoro è dov’era: ripristina la missione e rilancia la Spec, oppure rilancia solo la Spec e la costruirà una nuova missione."
     }
@@ -606,8 +606,8 @@
       "app_week": "Limite settimanale dell’app ({{amount}})",
       "app_month": "Limite mensile dell’app ({{amount}})"
     },
-    "noRepository_one": "{{specs}} non dice in quali repository viene costruita. Li scelga nella Spec.",
-    "noRepository_other": "{{specs}} non dicono in quali repository vengono costruite. Li scelga in ogni Spec.",
+    "noRepository_one": "{{specs}} non dice in quali repository viene costruita. Scegli i repository nella Spec.",
+    "noRepository_other": "{{specs}} non dicono in quali repository vengono costruite. Sceglili in ogni Spec.",
     "noGitRepository": "Questo progetto non ha alcun repository Git in cui costruire.",
     "noCommits": "Il repository di questo progetto non ha ancora nessun commit. Fai il primo e costruiscila di nuovo.",
     "closedBeforeStart": "Specrails si è chiuso prima che iniziasse.",
@@ -674,7 +674,7 @@
     "pullRequest": "Pull request",
     "launchDialog": {
       "title": "Costruisci il piano",
-      "description": "L’agente costruisce ogni Spec da solo, una dopo l’altra: la successiva parte quando la precedente è consegnata e i suoi controlli passano. Condividono un ramo e finiscono in un’unica pull request. Queste regole valgono per tutte le Spec.",
+      "description": "L’agente costruisce ogni Spec da solo, una dopo l’altra: la successiva parte quando la precedente è consegnata e i suoi controlli passano. Condividono un branch e finiscono in un’unica pull request. Queste regole valgono per tutte le Spec.",
       "confirm": "Costruisci il piano",
       "engine": "Chi costruisce le sue Spec",
       "engineHint": "All’inizio, l’agente della missione che l’ha pianificata. Vale per ogni Spec non ancora iniziata."
@@ -690,9 +690,9 @@
     },
     "add": {
       "action": "Aggiungi a una catena…",
-      "hint": "Costruirla dopo altre, sullo stesso ramo",
+      "hint": "Costruirla dopo altre, sullo stesso branch",
       "title": "Aggiungi a una catena",
-      "description": "Le Spec di una catena si costruiscono una dopo l’altra, su un ramo, e finiscono in un’unica pull request.",
+      "description": "Le Spec di una catena si costruiscono una dopo l’altra, su un branch, e finiscono in un’unica pull request.",
       "existing": "Catena",
       "newChain": "Nuova catena",
       "name": "Nome della catena",
@@ -711,7 +711,7 @@
     "startsChain": "È la prima della sua catena «{{name}}»: costruirla avvia la catena, e le Spec successive seguono sullo stesso branch.",
     "prClosed": {
       "standing": "Fermata · Pull request chiusa",
-      "note": "La sua pull request è stata chiusa senza essere unita. La rilanci per ricostruire le sue Spec in una nuova, oppure la scarti.",
+      "note": "La sua pull request è stata chiusa senza essere unita. Rilanciala per ricostruire le sue Spec in una nuova, oppure scartala.",
       "relaunch": "Rilancia la catena",
       "discard": "Scarta la catena",
       "discardTitle": "Scartare la catena «{{name}}»?",
@@ -756,9 +756,9 @@
       "behind": "Aggiornamento…"
     },
     "resolvingDetail": "Il suo agente ci sta lavorando, nella sua missione. Quando consegnerà di nuovo e i controlli passeranno, si potrà unire.",
-    "resolveAsked": "Chiesto al suo agente: può seguirlo nella sua missione.",
+    "resolveAsked": "Chiesto al suo agente: puoi seguirlo nella sua missione.",
     "closed": "{{prs}} è stata chiusa senza essere unita",
-    "closedDetail": "Il lavoro non è entrato. Tra pochi minuti le sue Spec si fermano: poi può rilanciarle (una nuova pull request) o scartarle.",
+    "closedDetail": "Il lavoro non è entrato. Tra pochi minuti le sue Spec si fermano: poi puoi rilanciarle (una nuova pull request) o scartarle.",
     "foreign": "{{prs}} non è di questo progetto",
     "foreignDetail": "L’indirizzo è arrivato con la Spec e la pull request non è di nessun repository di questo progetto. Specrails non la legge, non la unisce e non la chiude. Se dovrebbe essere qui, aggiungi il suo repository al progetto."
   },

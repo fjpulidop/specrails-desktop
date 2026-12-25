@@ -19,7 +19,7 @@ interface RunFirstSpecProps {
 }
 
 /**
- * The single "Run the first spec" call to action, with its cost beside it. The
+ * The single "Build the first Spec" call to action, with its cost beside it. The
  * provider was validated before this is offered; when none is ready the same
  * place offers the recorded run instead of a run that would fail.
  */

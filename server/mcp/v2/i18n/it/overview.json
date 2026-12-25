@@ -3,7 +3,7 @@
   "summary.app": "{{headline}}{{spend}}.",
   "summary.needs_you": "{{count}} ti aspettano",
   "summary.spend": "; {{usd}} USD spesi oggi",
-  "summary.top": " Il più urgente: “{{title}}” in {{project}}.",
+  "summary.top": " Il più urgente: «{{title}}» in {{project}}.",
   "summary.project": "{{name}}: {{specs}} spec ({{columns}}); {{rails}} su rail, {{working}} al lavoro{{stopped}}{{chains}}.",
   "summary.context": "Riepilogo di {{name}}: {{specs}} spec, {{rails}} su rail, branch {{branch}}{{dirty}}.",
   "summary.context_dirty": " (modifiche non committate)",

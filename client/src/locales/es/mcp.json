@@ -2,7 +2,7 @@
   "heading": "Servidor MCP",
   "explainer": {
     "what": "Un servidor MCP (Model Context Protocol) permite que otras herramientas de IA, como Claude Desktop, Cursor o cualquier cliente MCP, se comuniquen directamente con Specrails. Pueden explorar tus proyectos, leer specs y, si lo permites, lanzar trabajo. Todo pasa por una única conexión local segura.",
-    "how": "Viene activado por defecto. Conecta Claude Code o Codex aquí abajo, o copia la configuración del cliente en otra herramienta de IA. Specrails solo escucha en tu propio equipo; nada queda expuesto a internet.",
+    "how": "Viene activado por defecto. Conecta Claude Code o Codex aquí abajo, o copia la configuración del cliente en otra herramienta de IA. Specrails solo escucha en tu propio ordenador; nada queda expuesto a internet.",
     "grants": "Todos los niveles de permiso están activados por defecto. Desmarca un nivel para restringir lo que pueden hacer los clientes, una capacidad cada vez."
   },
   "enable": {
@@ -105,7 +105,7 @@
       "not_connected": "Sin conectar",
       "conflict": "Nombre en uso"
     },
-    "notInstalled": "No está en este equipo",
+    "notInstalled": "No está en este ordenador",
     "connect": "Conectar {{client}}",
     "connecting": "Conectando…",
     "update": "Actualizar",
@@ -130,7 +130,7 @@
   },
   "preferences": {
     "threshold": "Preguntar antes de gastar",
-    "thresholdHelp": "Una IA conectada te pregunta antes cuando el trabajo que inicia podría costar más que esto, o inicia más de un rail. Los PR, merges y borrados siempre preguntan.",
+    "thresholdHelp": "Una IA conectada te pregunta antes cuando el trabajo que inicia podría costar más que esto, o inicia más de un rail. Las pull requests, las fusiones y las eliminaciones siempre preguntan.",
     "thresholdInvalid": "Escribe un importe de 0 a {{max}}",
     "v2": "Herramientas MCP simplificadas",
     "v2Help": "15 herramientas con los siguientes pasos ya preparados, espera sin sondeos y respuestas en tu idioma. Activadas por defecto; desactívalas para dar a los clientes el conjunto de herramientas anterior. Se aplica a las sesiones nuevas del cliente.",

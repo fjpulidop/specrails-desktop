@@ -9,7 +9,7 @@
   "status.succeeded": "Fertig",
   "status.cancelled": "Abgebrochen",
   "status.ready_for_review": "Bereit zur Prüfung",
-  "status.delivered": "Ausgeliefert",
+  "status.delivered": "Geliefert",
   "status.integrated": "Integriert",
   "status.discarded": "Verworfen",
   "appState.queued": "Wartet auf Start",

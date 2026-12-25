@@ -21,7 +21,7 @@
     "guideCount_one": "{{count}} guia incluído nesta versão",
     "guideCount_other": "{{count}} guias incluídos nesta versão",
     "filterPlaceholder": "Filtrar guias",
-    "filterNoResults": "Nenhum guia corresponde a “{{query}}”."
+    "filterNoResults": "Nenhum guia corresponde a «{{query}}»."
   },
   "plugins": {
     "page": {

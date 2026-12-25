@@ -53,7 +53,7 @@ Il codice apre i tuoi profili su un computer nuovo se perdi tutti gli altri. Sen
 
 1. Sul computer nuovo, apri **Impostazioni ▸ Profili** e accedi con lo stesso account GitHub. Ti mostra delle lettere.
 2. Su un computer che è già dentro, apri **Impostazioni ▸ Profili**. Anche sotto **Un computer vuole entrare** ci sono delle lettere.
-3. Confrontale. Se sono uguali, scegli **Sono uguali** sul computer nuovo e poi **Sono uguali: fallo entrare** sull’altro. Se non lo sono, non proseguire: qualcuno potrebbe essersi messo in mezzo.
+3. Confrontale. Se sono uguali, scegli **Sono le stesse** sul computer nuovo e poi **Sono le stesse: fallo entrare** sull’altro. Se non lo sono, non proseguire: qualcuno potrebbe essersi messo in mezzo.
 
 Se non hai più un altro computer, scegli **Usa il codice di recupero** su quello nuovo e scrivi il tuo codice.
 

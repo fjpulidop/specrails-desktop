@@ -107,7 +107,7 @@
   "discard": {
     "moveButton": "Move to {{status}}",
     "title": "Move spec to {{status}}?",
-    "body": "This spec's Jira issue {{key}} will be moved to \"{{status}}\" instead of being deleted. Add an optional reason for the move.",
+    "body": "This spec's Jira issue {{key}} will be moved to “{{status}}” instead of being deleted. Add an optional reason for the move.",
     "commentLabel": "Reason (optional)",
     "commentPlaceholder": "Why are you moving this spec?",
     "confirm": "Move to {{status}}",

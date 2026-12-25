@@ -2,7 +2,7 @@
 
 Alcuni progetti hanno bisogno di credenziali o di file locali per compilare e testare, per esempio un token per un registro di pacchetti privato. Una Spec viene costruita in un checkout separato del tuo codice, quindi di’ a Specrails cosa passare. Non fare mai il commit di segreti per questo.
 
-Tutto ciò che è in questa pagina si trova in **Impostazioni progetto**.
+Tutto ciò che è in questa pagina si trova in **Impostazioni del progetto**.
 
 ## Indicare i nomi delle variabili
 
@@ -23,7 +23,7 @@ In **Ambiente ▸ File d’ambiente nelle copie delle Spec**, **Copia i file .en
 
 ## Scegliere cosa possono vedere gli agenti
 
-**Ambiente ▸ Ambiente degli agenti** decide quali variabili ricevono gli agenti del progetto:
+**Ambiente ▸ Ambiente dell’agente** decide quali variabili ricevono gli agenti del progetto:
 
 - **Eredita (predefinito)**: tutto ciò con cui Specrails è stato avviato, più i nomi che hai aggiunto.
 - **Minimo**: solo l’essenziale, l’accesso del provider e i nomi che hai aggiunto. Le credenziali di cloud o database, per esempio, vengono trattenute.
@@ -38,12 +38,12 @@ Per ogni classe, elenca i **Comandi** che la occupano sempre (per nome dell’es
 
 ## Scegliere il branch
 
-**Branch ▸ Ramo di integrazione** è dove parte il branch di una Spec e dove va la sua pull request. Lascialo vuoto per usare il branch predefinito del repository. Con più repository, imposta quello di ciascuno in **Generale ▸ Repository e cartelle**.
+**Branch ▸ Branch di integrazione** è dove parte il branch di una Spec e dove va la sua pull request. Lascialo vuoto per usare il branch predefinito del repository. Con più repository, imposta quello di ciascuno in **Generale ▸ Repository e cartelle**.
 
 ## Guidare l’agente
 
-- **Istruzioni dell'agente**: come l’agente deve ragionare e lavorare in questo progetto. Sostituiscono quelle globali, scritte in **Impostazioni ▸ Provider di IA ▸ Agente di missione**. Anche il `CLAUDE.md` o `AGENTS.md` del progetto viene rispettato.
+- **Istruzioni dell'agente**: come l’agente deve ragionare e lavorare in questo progetto. Sostituiscono quelle generali dell’app, scritte in **Impostazioni ▸ Provider di IA ▸ Agente di missione**. Anche il `CLAUDE.md` o `AGENTS.md` del progetto viene rispettato.
 - **Comandi di verifica**: i controlli che verificano una Spec. Vedi [i controlli e le regole del tuo progetto](7-existing-projects.md).
-- **Sotto-agenti**: se gli agenti possono avviare aiutanti che lavorano in parallelo. Ognuno usa i propri token.
+- **Sub-agenti**: se gli agenti possono avviare aiutanti che lavorano in parallelo. Ognuno usa i propri token.
 - **Limiti di spesa**: i limiti giornalieri, settimanali e mensili del progetto. Vedi [limiti di spesa](../insights/1-spend-and-limits.md#daily-budget).
 - **Regole ▸ Regole di un rail**: le regole con cui parte ogni nuova Spec del progetto. Vedi [regole e limiti](../building/2-rules-and-limits.md).

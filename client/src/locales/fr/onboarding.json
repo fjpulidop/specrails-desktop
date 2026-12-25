@@ -1,7 +1,7 @@
 {
   "entry": {
     "try": "Essayer sur un projet exemple",
-    "cost": "Regarder est gratuit. Exécuter une spec coûte environ {{usd}} (≈ estimation).",
+    "cost": "Regarder est gratuit. Construire une Spec coûte environ {{usd}} (≈ estimation).",
     "local": "Regarder est gratuit. S'exécute sur votre moteur local, sans coût d'API.",
     "recordedOnly": "Aucun fournisseur d'IA n'est prêt pour l'instant ; vous pouvez regarder une exécution enregistrée."
   },
@@ -11,13 +11,13 @@
     "gets": {
       "repo": "Un petit jeu web ({{name}}) dans son propre dépôt git",
       "specs": "Trois specs toutes prêtes sur votre tableau",
-      "nothingRuns": "Rien ne s'exécute tant que vous n'appuyez pas sur Exécuter"
+      "nothingRuns": "Rien n’est construit tant que vous ne le demandez pas"
     },
     "folder": "Dossier",
     "folderHint": "Créé ici, dans votre dossier personnel. Un dossier existant n'est jamais écrasé.",
     "choose": "Choisir un dossier",
     "chooseTitle": "Choisissez où créer l'exemple",
-    "runLater": "Quand vous exécuterez une spec plus tard",
+    "runLater": "Quand vous construirez une Spec plus tard",
     "localAlso": "Votre moteur local ({{engine}}) est aussi disponible, sans coût d'API.",
     "noProvider": "Aucun fournisseur d'IA n'est prêt. Vous pouvez quand même créer l'exemple et regarder une exécution enregistrée.",
     "notSignedIn": "Votre fournisseur d'IA est installé mais pas connecté. Vous pouvez quand même créer l'exemple et regarder une exécution enregistrée.",
@@ -71,9 +71,9 @@
     "started": "Lancée. Compter environ {{low}}–{{high}} min ; suivez-la dans le rail.",
     "delivered": "Livrée : chaque critère a sa preuve. Ouvrez la Spec pour la voir.",
     "stopped": "Elle s’est arrêtée avant la fin. Ouvrez la Spec pour voir pourquoi et continuer.",
-    "cta": "Exécuter la première spec",
+    "cta": "Construire la première Spec",
     "launching": "Démarrage…",
-    "overBudget": "Le plafond du jour est déjà atteint. Relevez-le dans Analytics ▸ Plafonds de dépense, puis réessayez.",
+    "overBudget": "La limite du jour est déjà atteinte. Relevez-la dans Statistiques ▸ Limites de dépense, puis réessayez.",
     "failed": "Impossible de lancer la spec. Réessayez.",
     "failedDetail": "Impossible de lancer la spec : {{detail}}"
   },
@@ -187,7 +187,7 @@
       },
       "topbar": {
         "title": "Tout le reste, là-haut",
-        "body": "De gauche à droite : ce qui tourne, les coûts, votre téléphone avec Companion, l’aide, les paramètres et clair ou sombre. La boîte de réception réunit ce qui attend votre décision."
+        "body": "De gauche à droite : ce qui tourne, les coûts, votre téléphone avec Companion, l’aide, les paramètres et clair ou sombre. La liste « À traiter » réunit ce qui attend votre décision."
       },
       "footer": {
         "title": "Gardez un œil dessus",
@@ -209,15 +209,15 @@
       },
       "rail": {
         "title": "Les rails font le travail",
-        "body": "Les Specs construites seules s’affichent ici, sur des rails : chacune avec son état, son temps et sa dépense face à son plafond, et la dernière ligne du superviseur."
+        "body": "Les Specs construites seules s’affichent ici, sur des rails : chacune avec son état, son temps et sa dépense face à sa limite, et la dernière ligne du superviseur."
       },
       "review": {
         "title": "Vous avez le dernier mot",
-        "body": "Quand un rail livre, la pull request de la Spec vous attend. Quand l’un s’arrête, la boîte de réception dit pourquoi et ce que vous pouvez faire."
+        "body": "Quand un rail livre, la pull request de la Spec vous attend. Quand l’un s’arrête, la liste « À traiter » dit pourquoi et ce que vous pouvez faire."
       },
       "pages": {
         "title": "Le reste du projet",
-        "body": "Analytics, code et les réglages de ce projet."
+        "body": "Statistiques, code et paramètres de ce projet."
       },
       "chat": {
         "title": "L’agent est là aussi",

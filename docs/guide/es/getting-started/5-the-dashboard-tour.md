@@ -55,7 +55,7 @@ La búsqueda ignora mayúsculas y acentos. Las acciones solo aparecen donde func
 La barra de abajo queda vacía mientras no haya nada que decir:
 
 - **Conexión** muestra **Reconectando…** o **Sin conexión** solo cuando la app pierde su servidor local.
-- **Actualización** aparece cuando hay una versión nueva lista. Consulta [actualizaciones](../settings/5-updates.md).
+- **Actualizar** aparece cuando hay una versión nueva lista. Consulta [actualizaciones](../settings/5-updates.md).
 - **Uso del plan** muestra el proveedor más cerca del límite de su suscripción: ámbar desde el 80 %, rojo desde el 90 %. Haz clic para ver los detalles.
 - **Recursos de la app** aparece mientras hay trabajo en marcha: CPU, memoria y procesos. En la app nativa, aquí también está **Mantener el ordenador despierto**.
 - El **botón del terminal** abre el [terminal del proyecto](../insights/2-the-integrated-terminal.md).

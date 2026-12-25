@@ -30,7 +30,7 @@ Die Verifizierung führt die Checks des Projekts und den Nachweis jedes Kriteriu
 
 Inhalt, der sich seit der letzten Verifizierung nicht geändert hat, wird nicht erneut verifiziert: Das letzte Ergebnis gilt. **Letzte Verifizierung** im Spec-Panel sagt, ob es den Inhalt noch so beschreibt, wie er jetzt ist.
 
-Die Checks des Projekts sind die Befehle unter **Projekteinstellungen ▸ Verifizierungsbefehle**. Sind keine festgelegt, nutzt Specrails die Checks, die es im Repository findet, und sonst die, die der Agent vorschlägt; die Lieferung sagt es dann. Siehe [die Checks und Regeln deines Projekts](../settings/7-existing-projects.md).
+Die Checks des Projekts sind die Befehle unter **Projekteinstellungen ▸ Prüfbefehle**. Sind keine festgelegt, nutzt Specrails die Checks, die es im Repository findet, und sonst die, die der Agent vorschlägt; die Lieferung sagt es dann. Siehe [die Checks und Regeln deines Projekts](../settings/7-existing-projects.md).
 
 ## Review
 

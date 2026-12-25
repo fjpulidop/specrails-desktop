@@ -5,14 +5,14 @@
     "emptyNoSpecs": "Ainda não há specs",
     "emptyNoLabelMatch": "Nenhuma spec corresponde às etiquetas ativas",
     "emptyNoActiveSpecs": "Sem specs ativas",
-    "emptyHint": "Clique em \"Nova spec\" para começar",
+    "emptyHint": "Clique em «Nova spec» para começar",
     "dropToMarkDone": "Largue para a fechar",
     "emptyNoDoneLabelMatch": "Nenhuma spec fechada corresponde às etiquetas ativas",
     "emptyNoCompleted": "Ainda não há specs fechadas",
     "emptyNoStatusMatch": "Nenhuma spec corresponde ao estado selecionado",
     "doneHeading": "Fechadas · {{count}}",
     "clearFilters": "Limpar filtros",
-    "emptyNoSearchMatch": "Nenhuma spec corresponde a \"{{query}}\""
+    "emptyNoSearchMatch": "Nenhuma spec corresponde a «{{query}}»"
   },
   "priority": {
     "critical": "crítica",
@@ -107,7 +107,7 @@
     "resultCount": "{{shown}} de {{total}}",
     "more": "+{{count}}",
     "chip": {
-      "search": "Pesquisa: \"{{query}}\"",
+      "search": "Pesquisa: «{{query}}»",
       "label": "Etiqueta: {{label}}",
       "epic": "Épico: {{name}}",
       "sprint": "Sprint: {{name}}",
@@ -173,7 +173,7 @@
     "nameLabel": "Nome",
     "namePlaceholder": "Prontas para lançar",
     "save": "Guardar",
-    "saved": "Vista “{{name}}” guardada",
+    "saved": "Vista «{{name}}» guardada",
     "updated": "Vista atualizada a partir do quadro",
     "manageTitle": "Gerir vistas",
     "manageDescription": "Mude o nome de uma vista, atualize-a com o quadro tal como está agora, copie a ligação ou elimine-a. As vistas pertencem a este projeto.",
@@ -186,7 +186,7 @@
     "linkCopied": "Ligação copiada",
     "linkCopyFailed": "Não foi possível copiar a ligação",
     "linkMissing": "Essa vista não existe neste projeto",
-    "deleted": "Vista “{{name}}” eliminada",
+    "deleted": "Vista «{{name}}» eliminada",
     "linkOtherProject": "Esta vista pertence a {{project}}.",
     "openInProject": "Abrir em {{project}}"
   },
@@ -201,6 +201,6 @@
     "hintNavigate": "navegar",
     "hintChoose": "escolher",
     "hintClose": "fechar",
-    "descriptionOne": "“{{title}}”. Escolha um estado."
+    "descriptionOne": "«{{title}}». Escolha um estado."
   }
 }

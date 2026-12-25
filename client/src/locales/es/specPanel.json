@@ -91,7 +91,7 @@
       "incomplete": "Aún no está completo",
       "notLooked": "Se ha escrito sin mirar el proyecto"
     },
-    "retry": "Volver a intentarlo",
+    "retry": "Reintentar",
     "notSaved": "Esto no está guardado",
     "saysNow": "Ahora dice: {{text}}",
     "small": {
@@ -602,9 +602,9 @@
       "project_day": "Límite diario del proyecto ({{amount}})",
       "project_week": "Límite semanal del proyecto ({{amount}})",
       "project_month": "Límite mensual del proyecto ({{amount}})",
-      "app_day": "Límite diario de la app ({{amount}})",
-      "app_week": "Límite semanal de la app ({{amount}})",
-      "app_month": "Límite mensual de la app ({{amount}})"
+      "app_day": "Límite diario de toda la app ({{amount}})",
+      "app_week": "Límite semanal de toda la app ({{amount}})",
+      "app_month": "Límite mensual de toda la app ({{amount}})"
     },
     "noRepository_one": "{{specs}} no dice en qué repositorios se construye. Elígelos en la Spec.",
     "noRepository_other": "{{specs}} no dicen en qué repositorios se construyen. Elígelos en cada Spec.",

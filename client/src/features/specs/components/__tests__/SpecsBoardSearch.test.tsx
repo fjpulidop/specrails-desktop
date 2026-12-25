@@ -141,7 +141,7 @@ describe('SpecsBoard search', () => {
   it('shows a search-specific empty state', () => {
     renderBoard()
     type('zzz')
-    expect(screen.getByText('No specs match "zzz"')).toBeInTheDocument()
+    expect(screen.getByText('No specs match “zzz”')).toBeInTheDocument()
     expect(screen.getByTestId('specs-board-clear-filters')).toBeInTheDocument()
   })
 })

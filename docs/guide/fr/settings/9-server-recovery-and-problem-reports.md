@@ -6,7 +6,7 @@ Specrails fait tourner un petit serveur sur votre ordinateur qui fait vivre vos 
 
 - **Specrails le redémarre pour vous.** Le serveur revient à la même adresse et les fenêtres ouvertes se reconnectent d'elles-mêmes ; la barre d'état affiche **Reconnexion…** pendant quelques secondes.
 - **Une bannière explique ce qui s'est passé** : quand le serveur s'est arrêté et pourquoi (un code de sortie ou un signal). Un tour de mission en cours à ce moment-là a pu être interrompu : vérifiez-le et renvoyez si besoin. Les Specs construites seules reprennent d'elles-mêmes.
-- **Trois redémarrages par minute au plus.** Si le serveur continue de s'arrêter, Specrails cesse de le redémarrer pour ne pas masquer un problème, et affiche une boîte de dialogue. Choisissez **Réessayer** pour le démarrer maintenant, ou quittez et rouvrez Specrails. Vos projets enregistrés restent sur le disque.
+- **Trois redémarrages par minute au plus.** Si le serveur continue de s'arrêter, Specrails cesse de le redémarrer pour ne pas masquer un problème, et affiche une boîte de dialogue, en anglais. Choisissez **Try again** pour le démarrer maintenant, ou quittez et rouvrez Specrails. Vos projets enregistrés restent sur le disque.
 - **Le démarrage suivant l'explique aussi.** Si Specrails a été fermé pendant que le serveur était arrêté, la bannière apparaît à la prochaine ouverture.
 
 Choisissez **Ignorer** sur la bannière une fois que vous l'avez lue ; elle ne réapparaîtra pas pour ces arrêts.

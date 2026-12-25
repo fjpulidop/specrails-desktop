@@ -13,7 +13,7 @@
   "summary.jira_retry": "Jira 操作 {{id}} 已排队等待重试。",
   "summary.jira_create_spec": "已创建 Jira 问题 {{key}}，对应 {{ref}}。",
   "summary.jira_transition": "已为 {{ref}} 排队 Jira 状态流转。",
-  "summary.jira_links": "Jira：{{count}} 个规格已关联到问题。",
+  "summary.jira_links": "Jira：{{count}} 个 Spec 已关联到工单。",
   "summary.jira_details": "{{ref}}（{{key}}）的 Jira 详情。",
   "summary.plugins_list": "{{count}} 个插件中已安装 {{installed}} 个。",
   "summary.plugins_preview": "{{id}} 的安装预览。",
@@ -76,7 +76,7 @@
   "confirm.mobile_pair_approve": "配对手机“{{device}}”：它将可使用此 Desktop 的任务和决定。仅当其屏幕显示校验数字 {{check}} 时。",
   "summary.mobile_tests_started": "正在运行应用的测试；用 mobile_tests_status 查看。",
   "summary.mobile_tests_status": "测试 {{state}}：{{total}} 个中 {{failed}} 个失败",
-  "summary.git_checkout": "{{project}}:已切换到 {{branch}}。",
-  "summary.git_initial_commit": "{{project}}:已创建首个提交 {{sha}}，其中没有任何文件。文件夹里的内容仍未纳入 Git，构建时也看不到。",
+  "summary.git_checkout": "{{project}}：已切换到 {{branch}}。",
+  "summary.git_initial_commit": "{{project}}：已创建首个提交 {{sha}}，其中没有任何文件。文件夹里的内容仍未纳入 Git，构建时也看不到。",
   "error.webhook_events": "Webhook 事件须取自：{{events}}（不可为 {{unknown}}）。"
 }

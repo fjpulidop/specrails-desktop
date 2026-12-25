@@ -45,7 +45,7 @@ Há critérios que só você pode julgar, como «tem um aspeto calmo». Dizem **
 Um só clique aceita o cartão inteiro e guarda-o como Spec. Não há nada para aceitar um a um.
 
 - **Construir agora**: o agente constrói-a nesta conversa, consigo.
-- **Deixá-lo construir sozinho**: vai para um rail, numa missão própria, e você continua com outra coisa. **Limites…** define o tempo e o dinheiro que o agente pode usar no máximo.
+- **Que se construa sozinho**: vai para um rail, numa missão própria, e você continua com outra coisa. **Limites…** define o tempo e o dinheiro que o agente pode usar no máximo.
 - **Só guardar**: para a construir noutro dia.
 
 Dizê-lo na conversa também conta: «avança», «deixa-o a construir». A Spec guarda as palavras com que disse que sim.

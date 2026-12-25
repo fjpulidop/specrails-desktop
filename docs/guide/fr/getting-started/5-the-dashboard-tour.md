@@ -18,18 +18,18 @@ Une bonne règle : commencez dans Mission. Passez au Tableau pour voir où en es
 
 Choisissez **Nouvelle mission**, choisissez le projet, le modèle d'IA et l'effort, et écrivez ce que vous voulez. Voir [votre première mission](../missions/1-first-mission.md).
 
-Le **panneau latéral** à droite ouvre le travail sans quitter la conversation : **Rails**, **Specs**, **Analytics**, **Navigateur**, **Terminal** et **Fichiers**. Il démarre masqué ; affichez-le avec le bouton à l'extrémité droite de la barre de titre.
+Le **panneau latéral** à droite ouvre le travail sans quitter la conversation : **Rails**, **Specs**, **Statistiques**, **Navigateur**, **Terminal** et **Fichiers**. Il démarre masqué ; affichez-le avec le bouton à l'extrémité droite de la barre de titre.
 
 ## Tableau
 
 Le Tableau montre les [Specs](../specs/1-specs-and-the-board.md) du projet, chaque carte avec l'état de sa Spec. À côté, les [rails](../building/1-live-or-alone.md#rails-list) listent les Specs que l'agent construit seul, avec les [chaînes](../building/4-chains.md) au-dessus. **Nouvelle spec** ouvre une nouvelle mission : chaque Spec naît d'une conversation.
 
-La barre latérale droite contient les pages du projet : **Tableau de bord**, **Analytics**, **Code** et **Paramètres du projet**.
+La barre latérale droite contient les pages du projet : **Tableau**, **Statistiques**, **Code** et **Paramètres du projet**.
 
 ## Ce que les deux modes partagent
 
 - **Barre latérale gauche** : le sélecteur de mode, **Plugins**, et vos projets avec leurs missions. Chaque barre latérale est affichée ou masquée. Utilisez les boutons aux extrémités de la barre de titre ; faites glisser le bord d'une barre latérale pour la redimensionner.
-- **Barre de titre** : **Analytics de tous les projets**, **Companion**, **Docs**, **Paramètres** et [À traiter](7-the-inbox.md). Avec un thème Graphite, un soleil ou une lune bascule entre clair et sombre.
+- **Barre de titre** : **Statistiques de tous les projets**, **Companion**, **Docs**, **Paramètres** et [À traiter](7-the-inbox.md). Avec un thème Graphite, un soleil ou une lune bascule entre clair et sombre.
 - **Profils**, à gauche de la barre de titre, choisit les projets que vous voyez : ceux qui sont seulement sur cet ordinateur, ou ceux d'un [profil dans le cloud](../cloud/1-profiles.md).
 - Les boutons **Précédent** et **Suivant** de la barre de titre ramènent aux endroits déjà visités. Faites un clic droit sur l'un d'eux pour voir la liste.
 
@@ -43,7 +43,7 @@ Appuyez sur **Cmd+K** (**Ctrl+K** sous Windows et Linux). Avec un champ vide, **
 | --- | --- |
 | `#` | Les Specs du projet ouvert ; `#12` trouve la Spec 12 |
 | `@` | Les missions, par titre et contenu de la conversation |
-| `/` | Les réglages de Desktop et du projet, ouverts au bon bloc |
+| `/` | Les paramètres de Desktop et du projet, ouverts au bon bloc |
 | `f:` | Les fichiers du projet ouvert |
 | `?` | Les pages et les titres de ce guide |
 | `>` | Les actions |

@@ -18,8 +18,8 @@
     "liveRefusal": "Attendez que cette mission termine son travail avant de l’archiver.",
     "failed": "Impossible d’archiver la mission",
     "restoreFailed": "Impossible de restaurer la mission",
-    "rowAction": "Archiver \"{{title}}\"",
-    "rowRestore": "Restaurer \"{{title}}\"",
+    "rowAction": "Archiver « {{title}} »",
+    "rowRestore": "Restaurer « {{title}} »",
     "readOnly": "Restaurez cette mission archivée pour envoyer des messages."
   },
   "title": "Contrôle des missions",
@@ -132,10 +132,10 @@
   "palette": {
     "remove": "Retirer {{label}}",
     "addContextAction": "Ajouter un contexte ou une action",
-    "filtering": "Filtrage de \"{{query}}\"",
+    "filtering": "Filtrage de « {{query}} »",
     "keyboard": "↑↓ Entrée Échap",
     "noMatches": "Aucun résultat",
-    "noMatchesFor": "Aucun résultat pour \"{{query}}\"",
+    "noMatchesFor": "Aucun résultat pour « {{query}} »",
     "mode": {
       "reference": {
         "title": "Référence",
@@ -175,7 +175,7 @@
     "noMatches": "Aucune mission ne correspond",
     "working": "L'agent travaille",
     "queuedBadge": "{{n}} en file",
-    "delete": "Supprimer la mission \"{{title}}\"",
+    "delete": "Supprimer la mission « {{title}} »",
     "deleteConfirm": "Supprimer ?",
     "deleteLiveConfirm": "L’agent travaille. Supprimer quand même ?",
     "confirmDelete": "Confirmer la suppression",
@@ -212,9 +212,9 @@
     "rails": "Rails",
     "closeRails": "Fermer les rails",
     "resizeRails": "Redimensionner le panneau des rails",
-    "analytics": "Analytique",
-    "closeAnalytics": "Fermer l'analytique",
-    "resizeAnalytics": "Redimensionner le panneau d'analytique",
+    "analytics": "Statistiques",
+    "closeAnalytics": "Fermer les statistiques",
+    "resizeAnalytics": "Redimensionner le panneau des statistiques",
     "specs": "Specs",
     "closeSpecs": "Fermer les specs",
     "resizeSpecs": "Redimensionner le panneau des specs",
@@ -267,7 +267,6 @@
     "exportTranscriptSuccess": "Export de la transcription lancé",
     "exportTranscriptFailed": "Impossible d'exporter la transcription",
     "delete": "Supprimer la mission",
-    "deleteConfirm": "Supprimer cette mission ? Action irréversible.",
     "deleteFailed": "Impossible de supprimer la mission",
     "fork": "Créer un fork"
   },
@@ -459,7 +458,7 @@
     "noActivity": "Pas encore d'activité",
     "activityFailed": "Impossible de charger l'activité",
     "moreActivity": "Charger plus",
-    "tokens": "{{tokens}} jetons",
+    "tokens": "{{tokens}} tokens",
     "toolUses_one": "{{count}} appel d'outil",
     "toolUses_other": "{{count}} appels d'outils",
     "stop": "Arrêter",
@@ -471,9 +470,9 @@
     "relaunchDraft": "Merci de relancer l'agent en arrière-plan pour : {{description}}",
     "continuation": "Suite après les agents en arrière-plan",
     "continuationSystem": "Suite après le travail en arrière-plan",
-    "deferred": "Le changement de réglages sera appliqué quand les agents en arrière-plan auront fini.",
+    "deferred": "Le changement de paramètres sera appliqué quand les agents en arrière-plan auront fini.",
     "applyNow": "Arrêter les agents et appliquer",
-    "policyUnenforceable": "{{provider}} ne peut pas désactiver les sous-agents. Activez « Autoriser les sous-agents » dans les réglages du projet ou utilisez un autre fournisseur pour cette mission.",
+    "policyUnenforceable": "{{provider}} ne peut pas désactiver les sous-agents. Activez « Autoriser les sous-agents » dans les paramètres du projet ou utilisez un autre fournisseur pour cette mission.",
     "result": "Résultat",
     "count_one": "{{count}} agent",
     "count_other": "{{count}} agents",
@@ -955,8 +954,8 @@
       "released-stranded": "La session de l’agent a retenu votre message sans le commencer. Renvoyez-le s’il compte encore.",
       "delivered-queue": "Des messages attendaient alors que rien ne tournait ; Specrails les a transmis."
     },
-    "continued": "A continué seul ({{attempt}} sur {{max}} aujourd’hui)",
-    "continuedPlain": "A continué seul",
+    "continued": "A repris seule ({{attempt}} sur {{max}} aujourd’hui)",
+    "continuedPlain": "A repris seule",
     "capped": "En pause : {{max}} reprises automatiques atteintes aujourd’hui",
     "cappedWhy": "Envoyez un message pour continuer, ou changez la limite quotidienne dans le menu de la mission ▸ Avancé.",
     "reason": {
@@ -1002,8 +1001,8 @@
     "planNudgeHint": "Quand le plan ne reflète plus le travail en cours, Specrails le rappelle à l'agent à sa prochaine étape. Pour toutes les missions.",
     "planStaleMinutes": "Plan périmé après (minutes)",
     "reset": "Rétablir les valeurs par défaut",
-    "loadFailed": "Impossible de charger les réglages de la mission",
-    "saveFailed": "Impossible d’enregistrer les réglages de la mission"
+    "loadFailed": "Impossible de charger les paramètres de la mission",
+    "saveFailed": "Impossible d’enregistrer les paramètres de la mission"
   },
   "sessionHandoff": {
     "marker": "Poursuivi dans une nouvelle session",

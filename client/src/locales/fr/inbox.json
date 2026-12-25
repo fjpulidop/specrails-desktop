@@ -24,7 +24,7 @@
     "intentAsks_one": "Une question vous attend",
     "intentAsks_other": "{{count}} questions vous attendent",
     "deliveryWord": "Prêt : attend votre accord",
-    "deliveryFindings": "Des remarques de revue bloquent encore",
+    "deliveryFindings": "Des constats de revue bloquent encore",
     "chainStopped": "Chaîne en attente d’une Spec arrêtée",
     "chainHeld": "Chaîne retenue",
     "abandoned": "Plus personne ne la construit"
@@ -32,7 +32,7 @@
   "actions": {
     "open": "Ouvrir",
     "retry": "Réessayer",
-    "raiseCap": "Relever le plafond",
+    "raiseCap": "Relever la limite",
     "openMission": "Ouvrir la mission",
     "openIntent": "Ouvrir l'Intent",
     "openPlan": "Ouvrir le plan",
@@ -71,14 +71,14 @@
   "cap": {
     "title": {
       "project": {
-        "day": "Plafond quotidien du projet atteint",
-        "week": "Plafond hebdomadaire du projet atteint",
-        "month": "Plafond mensuel du projet atteint"
+        "day": "Limite quotidienne du projet atteinte",
+        "week": "Limite hebdomadaire du projet atteinte",
+        "month": "Limite mensuelle du projet atteinte"
       },
       "desktop": {
-        "day": "Plafond quotidien global atteint",
-        "week": "Plafond hebdomadaire global atteint",
-        "month": "Plafond mensuel global atteint"
+        "day": "Limite quotidienne de l’app atteinte",
+        "week": "Limite hebdomadaire de l’app atteinte",
+        "month": "Limite mensuelle de l’app atteinte"
       }
     },
     "detail": "{{spent}} dépensés sur {{budget}}"

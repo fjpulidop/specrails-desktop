@@ -43,7 +43,7 @@ La connessione ti serve invece per avviare una costruzione, per consegnare, per 
 
 ## Quanto spendono {#spending}
 
-Quando un altro computer ha speso qualcosa, **Analytics** somma tutto e dice, sotto il totale, quanto ha speso ciascuno. In alto, scegli **Tutti i computer** o **Questo computer**. Gli altri condividono quanto hanno speso al giorno, non ogni chiamata, quindi **Top spec** e **Tutte le invocazioni** mostrano solo ciò che ha fatto questo computer.
+Quando un altro computer ha speso qualcosa, le **Statistiche** sommano tutto e dicono, sotto il totale, quanto ha speso ciascuno. In alto, scegli **Tutti i computer** o **Questo computer**. Gli altri condividono quanto hanno speso al giorno, non ogni chiamata, quindi **Top spec** e **Tutte le invocazioni** mostrano solo ciò che ha fatto questo computer.
 
 I limiti di spesa contano separatamente su ogni computer. Con un limite giornaliero di 10 dollari, due computer possono spenderne 20 in tutto. Una Spec che continui su un altro ha lì di nuovo tutto il suo limite.
 
@@ -51,5 +51,5 @@ I limiti di spesa contano separatamente su ogni computer. Con un limite giornali
 
 - **Un computer spento conserva ciò che stava facendo**, e prosegue quando torna. Se non tornerà più, [rimuovilo](5-keys-and-account.md#remove): in [Da gestire](../getting-started/7-the-inbox.md), gli altri dicono allora **Non la costruisce più nessuno**, e puoi continuarla tu.
 - **Aggiorna Specrails su tutti.** Su un computer con una versione più vecchia, un profilo scritto da una più recente è di sola lettura.
-- **I comandi aspettano il tuo sì.** Un controllo o una prova scritti su un altro computer non vengono eseguiti su questo finché non li accetti, in **Impostazioni progetto ▸ Comandi di verifica** o quando lanci la Spec.
+- **I comandi aspettano il tuo sì.** Un controllo o una prova scritti su un altro computer non vengono eseguiti su questo finché non li accetti, in **Impostazioni del progetto ▸ Comandi di verifica** o quando lanci la Spec.
 - **Ciò che elimini si elimina su tutti.** Una Spec o una missione che elimini va in **Eliminati di recente** su ogni computer.

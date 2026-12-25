@@ -56,7 +56,7 @@
   "external": {
     "heading": "Externe MCP-Server",
     "description": "Stelle deine eigenen MCP-Server dem Missions-Agenten zur Verfügung. Entdeckte Einträge stammen aus den Konfigurationen deiner KI-Provider und werden live aufgelöst; hake einen Provider an, um einen Server für dessen Missionen zu aktivieren.",
-    "warning": "Missions-Turns laufen ohne Tool-Freigabe-Abfragen, und externe Tools liegen außerhalb der Specrails-Berechtigungsstufen. Aktiviere nur Server, denen du vertraust.",
+    "warning": "Missionszüge laufen ohne Tool-Freigabe-Abfragen, und externe Tools liegen außerhalb der Specrails-Berechtigungsstufen. Aktiviere nur Server, denen du vertraust.",
     "sourceDiscovered": "aus {{provider}}",
     "sourceCustom": "benutzerdefiniert",
     "orphan": "nicht in der Quellkonfiguration gefunden",
@@ -105,7 +105,7 @@
       "not_connected": "Nicht verbunden",
       "conflict": "Name belegt"
     },
-    "notInstalled": "Auf diesem Rechner nicht gefunden",
+    "notInstalled": "Auf diesem Computer nicht gefunden",
     "connect": "{{client}} verbinden",
     "connecting": "Verbinde…",
     "update": "Aktualisieren",

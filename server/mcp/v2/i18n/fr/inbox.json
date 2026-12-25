@@ -38,7 +38,7 @@
   "choice.jira_retry": "Renvoie la mise à jour en attente à Jira.",
   "choice.jira_outbox": "Liste les mises à jour en attente ; rien ne change.",
   "choice.mission_open": "Affiche la conversation ; rien ne change.",
-  "hold.limit": "La limite de dépenses est atteinte ({{scope}}, {{period}}) : {{spent}} sur {{limit}} USD ; elle se réinitialise le {{resetsAt}}.",
+  "hold.limit": "La limite de dépense {{period}} {{scope}} est atteinte : {{spent}} sur {{limit}} USD ; elle se réinitialise le {{resetsAt}}.",
   "hold.intent_ready": "Il est prêt et attend votre accord.",
   "hold.plan_ready": "Le plan est prêt et attend votre accord.",
   "hold.intent_failed": "Il n’a pas pu être lu : acceptez-le tel quel ou faites-le relire.",

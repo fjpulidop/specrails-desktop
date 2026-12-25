@@ -37,7 +37,7 @@
     "darkMode": "Passa alla modalità scura",
     "themeFailed": "Impossibile cambiare il tema",
     "docs": "Docs",
-    "analytics": "Analytics di tutti i progetti",
+    "analytics": "Statistiche di tutti i progetti",
     "companion": "Companion",
     "settings": "Impostazioni",
     "plugins": "Plugin",
@@ -55,10 +55,10 @@
   },
   "rightSidebar": {
     "projectTitle": "Progetto",
-    "dashboard": "Dashboard",
-    "analytics": "Analytics",
+    "dashboard": "Board",
+    "analytics": "Statistiche",
     "code": "Codice",
-    "settings": "Impostazioni progetto",
+    "settings": "Impostazioni del progetto",
     "landmark": "Navigazione del progetto"
   },
   "statusBar": {
@@ -100,12 +100,12 @@
   "skipToContent": "Vai al contenuto principale",
   "places": {
     "routes": {
-      "dashboard": "Dashboard",
-      "analytics": "Analisi",
+      "dashboard": "Board",
+      "analytics": "Statistiche",
       "code": "Codice",
       "integrations": "Integrazioni",
       "settings": "Impostazioni del progetto",
-      "docs": "Documentazione",
+      "docs": "Docs",
       "plugins": "Plugin"
     },
     "spec": "Spec #{{id}}",
@@ -115,8 +115,8 @@
     "inbox": "Da gestire",
     "overlays": {
       "plugins": "Plugin",
-      "docs": "Documentazione",
-      "analytics": "Analisi di tutti i progetti"
+      "docs": "Docs",
+      "analytics": "Statistiche di tutti i progetti"
     },
     "inProject": "{{place}} — {{project}}",
     "skipped": {

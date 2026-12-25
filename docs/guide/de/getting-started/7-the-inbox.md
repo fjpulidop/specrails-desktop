@@ -1,6 +1,6 @@
-# Der Posteingang {#inbox}
+# Die Liste „Offen“ {#inbox}
 
-Die Schaltfläche **Offen** in der Titelleiste (**Cmd+Shift+I**, **Ctrl+Alt+I** unter Windows und Linux) öffnet den Posteingang **Offen**: alles, in jedem Projekt, was auf dich wartet. Nichts darin geht weiter, bis du antwortest.
+Die Schaltfläche **Offen** in der Titelleiste (**Cmd+Shift+I**, **Ctrl+Alt+I** unter Windows und Linux) öffnet die Liste **Offen**: alles, in jedem Projekt, was auf dich wartet. Nichts darin geht weiter, bis du antwortest.
 
 ## Was er auflistet
 
@@ -21,9 +21,9 @@ Die Einträge sind nach Projekt gruppiert. Jede Zeile hat eine Hauptschaltfläch
 
 Was auf einem anderen deiner Computer auf dich wartet, steht nicht hier: Du siehst es in der Spec oder der Mission. Siehe [von mehreren Computern aus arbeiten](../cloud/2-several-computers.md).
 
-Dieselben Einträge erreichen dein Handy in [Companion](../integrations/4-mobile-companion.md) und jeden Assistenten, der über [MCP](../integrations/5-mcp-server.md) verbunden ist.
+Dieselben Einträge erreichen dein Telefon in [Companion](../integrations/4-mobile-companion.md) und jeden Assistenten, der über [MCP](../integrations/5-mcp-server.md) verbunden ist.
 
-Ist Companion geschlossen, kann dir dein Handy auch [über die Cloud](../cloud/4-phone-and-notices.md#notices) sagen, was dich braucht.
+Ist Companion geschlossen, kann dir dein Telefon auch [über die Cloud](../cloud/4-phone-and-notices.md#notices) sagen, was dich braucht.
 
 ## Deine Benachrichtigungen wählen {#attention}
 
@@ -35,4 +35,4 @@ Specrails sagt dir Bescheid, wenn etwas dich braucht. Wie, hängt davon ab, wo d
 
 Unter **Einstellungen ▸ Benachrichtigungen** schaltet **Benachrichtige mich** alles ein oder aus. Unter **Benachrichtige mich bei** wählst du, worüber du hörst: Fragen und Antworten, fertige Reviews (eine Lieferung, die auf dich wartet), Fehlschläge (eine Spec, die gestoppt hat), Ausgabenlimits und fertige Arbeit, während du weg bist.
 
-Du kannst auch einen Ton hinzufügen, das **Dock-Badge** ausblenden (wie viele Einträge im Posteingang du noch nicht gesehen hast) oder ein Projekt ausschalten. Einträge eines stummgeschalteten Projekts erscheinen weiterhin im Posteingang.
+Du kannst auch einen Ton hinzufügen, das **Dock-Badge** ausblenden (wie viele Einträge unter „Offen“ du noch nicht gesehen hast) oder ein Projekt ausschalten. Einträge eines stummgeschalteten Projekts erscheinen weiterhin unter „Offen“.

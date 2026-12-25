@@ -220,7 +220,7 @@
   "effect.mission_spec_left": "{{spec}} 会一起移过来。",
   "effect.mission_chain": "{{spec}} 和它的整条链（{{chain}}）会一起移过来，{{computer}} 会停止构建它们。",
   "effect.mission_chain_left": "{{spec}} 和它的整条链（{{chain}}）会一起移过来。",
-  "effect.last_seen": " 那台电脑最后一次出现于 {{at}}。",
+  "effect.last_seen": "那台电脑最后一次出现于 {{at}}。",
   "effect.confirm": "信任账户中的电脑 {{computer}}，由它放行这台电脑：此后这台电脑可以打开所有配置档。前提是两台显示的字母相同；否则会拒绝。",
   "effect.approve": "放行 {{computer}}：此后它可以读取和更改此人的所有配置档。前提是两台电脑显示的字母相同；否则会拒绝。",
   "effect.refuse_computer": "拒绝请求加入的 {{computer}} 并将其退出登录：它不会读到任何内容。",

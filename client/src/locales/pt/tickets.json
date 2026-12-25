@@ -67,7 +67,7 @@
     "empty": "Não há outras specs para comparar"
   },
   "spendingLine": {
-    "ariaLabel": "Ver os gastos da spec em Analytics",
+    "ariaLabel": "Ver os gastos da spec nas Estatísticas",
     "turns_one": "{{count}} turno do agente",
     "turns_other": "{{count}} turnos do agente",
     "turnsAtLeast_one": "{{count}}+ turno do agente",

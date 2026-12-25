@@ -18,8 +18,8 @@
     "liveRefusal": "Aguarde que esta missão termine o trabalho antes de a arquivar.",
     "failed": "Não foi possível arquivar a missão",
     "restoreFailed": "Não foi possível restaurar a missão",
-    "rowAction": "Arquivar \"{{title}}\"",
-    "rowRestore": "Restaurar \"{{title}}\"",
+    "rowAction": "Arquivar «{{title}}»",
+    "rowRestore": "Restaurar «{{title}}»",
     "readOnly": "Restaure esta missão arquivada para enviar mensagens."
   },
   "title": "Controlo de missões",
@@ -112,8 +112,8 @@
     "loadFailed": "Estado do Git indisponível",
     "notGit": "Pasta de contexto · sem Git",
     "retry": "Tentar novamente",
-    "copyBranch": "Copiar nome do ramo",
-    "branchCopied": "Nome do ramo copiado"
+    "copyBranch": "Copiar nome do branch",
+    "branchCopied": "Nome do branch copiado"
   },
   "provider": {
     "label": "Fornecedor",
@@ -132,10 +132,10 @@
   "palette": {
     "remove": "Remover {{label}}",
     "addContextAction": "Adicionar contexto ou ação",
-    "filtering": "A filtrar \"{{query}}\"",
+    "filtering": "A filtrar «{{query}}»",
     "keyboard": "↑↓ Enter Esc",
     "noMatches": "Sem resultados",
-    "noMatchesFor": "Sem resultados para \"{{query}}\"",
+    "noMatchesFor": "Sem resultados para «{{query}}»",
     "mode": {
       "reference": {
         "title": "Referência",
@@ -163,7 +163,7 @@
       "actionHint": "Criar, lançar, inspecionar",
       "fileAttachment": "Anexo de ficheiro",
       "fileAttachmentHint": "Adicionar docs, imagens, logs",
-      "browserCapture": "Captura do browser",
+      "browserCapture": "Captura do navegador",
       "browserCaptureHint": "Capturar uma área da página para esta missão"
     }
   },
@@ -175,7 +175,7 @@
     "noMatches": "Nenhuma missão corresponde",
     "working": "O agente está a trabalhar",
     "queuedBadge": "{{n}} na fila",
-    "delete": "Eliminar missão \"{{title}}\"",
+    "delete": "Eliminar missão «{{title}}»",
     "deleteConfirm": "Eliminar?",
     "deleteLiveConfirm": "O agente está a trabalhar. Eliminar mesmo assim?",
     "confirmDelete": "Confirmar eliminação",
@@ -201,7 +201,7 @@
     "title": "No workspace",
     "terminal": "Terminal",
     "files": "Ficheiros",
-    "browser": "Browser",
+    "browser": "Navegador",
     "requiresProject": "Selecione um projeto para usar esta ferramenta",
     "resizeCode": "Redimensionar painel de código",
     "closeFiles": "Fechar código",
@@ -212,9 +212,9 @@
     "rails": "Rails",
     "closeRails": "Fechar rails",
     "resizeRails": "Redimensionar painel de rails",
-    "analytics": "Analítica",
-    "closeAnalytics": "Fechar analítica",
-    "resizeAnalytics": "Redimensionar painel de analítica",
+    "analytics": "Estatísticas",
+    "closeAnalytics": "Fechar estatísticas",
+    "resizeAnalytics": "Redimensionar painel de estatísticas",
     "specs": "Specs",
     "closeSpecs": "Fechar specs",
     "resizeSpecs": "Redimensionar painel de specs",
@@ -222,10 +222,10 @@
     "specsClosed": "Fechadas",
     "openSpecMission": "Abrir a missão da Spec #{{id}}"
   },
-  "deleteConversation": "Eliminar \"{{title}}\"",
-  "confirmDeleteConversation": "Confirmar eliminação de \"{{title}}\"",
-  "addFavoriteConversation": "Adicionar \"{{title}}\" aos favoritos",
-  "removeFavoriteConversation": "Remover \"{{title}}\" dos favoritos",
+  "deleteConversation": "Eliminar «{{title}}»",
+  "confirmDeleteConversation": "Confirmar eliminação de «{{title}}»",
+  "addFavoriteConversation": "Adicionar «{{title}}» aos favoritos",
+  "removeFavoriteConversation": "Remover «{{title}}» dos favoritos",
   "confirmShort": "Eliminar?",
   "imagesUnsupported": "Este fornecedor ainda não lê imagens. Anexe ficheiros de texto",
   "effort": {
@@ -242,7 +242,7 @@
     "openTicket": "Abrir spec #{{id}}",
     "openPullRequest": "Abrir PR #{{id}}",
     "ticketNotFound": "Spec #{{id}} não encontrada. Pode ter sido eliminada",
-    "pullRequestNotFound": "A PR #{{id}} não foi encontrada neste projeto",
+    "pullRequestNotFound": "O PR #{{id}} não foi encontrado neste projeto",
     "lookupFailed": "Não foi possível verificar a referência. Tente novamente"
   },
   "header": {
@@ -267,7 +267,6 @@
     "exportTranscriptSuccess": "Exportação da transcrição iniciada",
     "exportTranscriptFailed": "Não foi possível exportar a transcrição",
     "delete": "Eliminar missão",
-    "deleteConfirm": "Eliminar esta missão? Não pode ser desfeito.",
     "deleteFailed": "Não foi possível eliminar a missão",
     "fork": "Criar um fork"
   },
@@ -350,7 +349,7 @@
       "title": "Endereços da app",
       "local": "Este computador",
       "network": "A sua rede",
-      "open": "Abrir {{url}} no browser",
+      "open": "Abrir {{url}} no navegador",
       "copy": "Copiar {{url}}",
       "localOnly": "Acessível apenas a partir deste computador. Para a abrir no telemóvel na mesma rede Wi-Fi, peça ao agente para a reiniciar exposta na sua rede local."
     }
@@ -468,12 +467,12 @@
     "stopFailed": "Não foi possível parar os agentes",
     "relaunch": "Relançar",
     "relaunchHint": "Escrever uma mensagem a pedir ao agente para relançar este trabalho",
-    "relaunchDraft": "Por favor, relança o agente em segundo plano para: {{description}}",
+    "relaunchDraft": "Por favor, relance o agente em segundo plano para: {{description}}",
     "continuation": "Continuou após os agentes em segundo plano",
     "continuationSystem": "Continuou após o trabalho em segundo plano",
     "deferred": "A alteração das definições será aplicada quando os agentes em segundo plano terminarem.",
     "applyNow": "Parar agentes e aplicar agora",
-    "policyUnenforceable": "{{provider}} não consegue desativar os subagentes. Ative “Permitir subagentes” nas definições do projeto ou use outro fornecedor nesta missão.",
+    "policyUnenforceable": "{{provider}} não consegue desativar os subagentes. Ative «Permitir subagentes» nas definições do projeto ou use outro fornecedor nesta missão.",
     "result": "Resultado",
     "count_one": "{{count}} agente",
     "count_other": "{{count}} agentes",
@@ -486,7 +485,7 @@
     "policy": {
       "subagent_blocked": "O fornecedor iniciou um subagente embora os subagentes estejam desativados neste projeto; foi parado."
     },
-    "retry": "Tentar de novo",
+    "retry": "Tentar novamente",
     "retryFailed": "Ainda indisponível. Consulte o log da app para ver a causa.",
     "dismiss": "Dispensar",
     "subagents": {
@@ -657,7 +656,7 @@
     "open": "Consumo: {{value}}",
     "openWarning": "Consumo: {{value}}. A conversa do agente em curso ocupa {{percent}}% da sua janela",
     "processed": "{{tokens}} tokens processados",
-    "cached": "+{{tokens}} lidos do cache",
+    "cached": "+{{tokens}} lidos da cache",
     "cost": "Custo {{usd}}",
     "costEstimated": "Custo ≈ {{usd}} (em parte estimado pelas tarifas)",
     "planValue": "Valor a preço de tabela {{usd}}, incluído no seu plano",
@@ -945,15 +944,15 @@
   "missionHealth": {
     "healed": {
       "released-input": "Mensagem entregue",
-      "settled-turn": "Missão destravada",
-      "released-stranded": "Mensagem travada liberada",
+      "settled-turn": "Missão desbloqueada",
+      "released-stranded": "Mensagem retida libertada",
       "delivered-queue": "Mensagens em espera entregues"
     },
     "healedWhy": {
       "released-input": "O agente estava ocupado com trabalho em segundo plano e ainda não tinha recebido a sua mensagem, por isso o Specrails enviou-a.",
-      "settled-turn": "O agente já tinha terminado, mas a missão ainda o mostrava trabalhando.",
+      "settled-turn": "O agente já tinha terminado, mas a missão ainda o mostrava a trabalhar.",
       "released-stranded": "A sessão do agente reteve a sua mensagem sem a iniciar. Envie-a de novo se ainda for importante.",
-      "delivered-queue": "Havia mensagens esperando sem nada em execução, então o Specrails as entregou."
+      "delivered-queue": "Havia mensagens à espera sem nada em execução, por isso o Specrails entregou-as."
     },
     "continued": "Continuou sozinha ({{attempt}} de {{max}} hoje)",
     "continuedPlain": "Continuou sozinha",
@@ -963,14 +962,14 @@
       "limit": "A sessão atingiu o limite de tempo em segundo plano; retomou o plano aberto de onde parou.",
       "stalled": "A sessão deixou de avançar; retomou o plano aberto de onde parou."
     },
-    "show": "Ver por quê",
+    "show": "Ver porquê",
     "hide": "Ocultar",
     "network": {
       "resumed": "Ligação reposta · continuou",
       "resumedByPerson": "Continuou depois de se perder a ligação",
-      "expired": "Parou de esperar a rede após {{minutes}} min",
-      "cancelled": "Parou de esperar a rede",
-      "stopped": "Parada enquanto esperava a rede",
+      "expired": "Deixou de esperar pela rede ao fim de {{minutes}} min",
+      "cancelled": "Deixou de esperar pela rede",
+      "stopped": "Parada enquanto esperava pela rede",
       "why": {
         "resumed": "O fornecedor voltou a responder, por isso a missão continuou no ponto em que a ligação a cortou, verificando antes o que já estava feito. As mensagens enviadas entretanto vieram depois.",
         "expired": "O fornecedor continuou inacessível durante toda a espera. Tente de novo a partir do cartão quando a rede voltar.",
@@ -983,8 +982,8 @@
     "lostAt": "Ligação a {{provider}} perdida às {{time}}",
     "body": {
       "auto": "A missão continua sozinha quando a rede voltar. Próxima verificação: {{time}}.",
-      "retryOnce": "Ela tenta de novo uma vez quando a rede voltar. Próxima verificação: {{time}}.",
-      "paused": "A espera está pausada: nada continua até você tentar de novo ou voltar a esperar.",
+      "retryOnce": "Tenta de novo uma vez quando a rede voltar. Próxima verificação: {{time}}.",
+      "paused": "A espera está em pausa: nada continua até tentar de novo ou voltar a esperar.",
       "manual": "A espera terminou. Tente de novo quando a rede voltar."
     },
     "held_one": "{{count}} mensagem retida até continuar",
@@ -1080,13 +1079,13 @@
     "model": {
       "description": "Trocar o modelo da missão (sem nome: abre o seletor)",
       "group": "Modelos",
-      "unknown": "Nenhum modelo chamado “{{model}}” para este fornecedor.",
+      "unknown": "Nenhum modelo chamado «{{model}}» para este fornecedor.",
       "done": "Modelo: {{model}}"
     },
     "effort": {
       "description": "Definir quanto o agente pensa (sem nível: abre o seletor)",
       "group": "Esforço",
-      "unknown": "“{{effort}}” não é um nível aqui. Níveis: {{levels}}.",
+      "unknown": "«{{effort}}» não é um nível aqui. Níveis: {{levels}}.",
       "done": "Esforço: {{effort}}",
       "unsupported": "Este modelo não tem níveis de esforço."
     },
@@ -1096,7 +1095,7 @@
     },
     "compact": {
       "description": "Começar uma sessão nova a partir de um resumo desta",
-      "running": "Escrevendo o resumo para uma sessão nova…",
+      "running": "A escrever o resumo para uma sessão nova…",
       "done": "Sessão nova pronta: a próxima mensagem a inicia.",
       "failed": "Não foi possível começar uma sessão nova"
     },
@@ -1113,7 +1112,7 @@
     "cost": {
       "description": "Quanto esta missão custou e quem gastou",
       "title": "Custo da missão",
-      "loading": "Carregando o custo…",
+      "loading": "A carregar o custo…",
       "turns_one": "{{count}} turno faturado",
       "turns_other": "{{count}} turnos faturados",
       "unpriced_one": "{{count}} turno ainda não tem preço informado.",
@@ -1137,12 +1136,12 @@
     "editQueued": "Editar a última mensagem na fila (senão: mensagens anteriores)",
     "focusComposer": "Ir para o editor (de novo: paleta de comandos)",
     "pickReply": "Escolher uma resposta sugerida",
-    "interrupting": "Interrompendo o turno…",
+    "interrupting": "A interromper o turno…",
     "interruptingHint": "Esc de novo para agora."
   },
   "automaticTurn": {
     "generic": "Turno automático",
-    "network": "Turno automático · Retoma após a queda",
+    "network": "Turno automático · Retoma após a falha",
     "rail": "Turno automático · Supervisor do rail",
     "intent": "Turno automático · Novidades do Intent"
   },

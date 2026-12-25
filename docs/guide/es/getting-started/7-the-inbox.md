@@ -14,7 +14,7 @@ El botón **Pendientes** de la barra de título (**Cmd+Shift+I**, **Ctrl+Alt+I**
 | **Cadena a la espera de una Spec parada**, **Cadena retenida** | Una [cadena](../building/4-chains.md) no puede seguir hasta que actúes |
 | **Ya no la construye nadie** | El ordenador que estaba construyendo una Spec o una cadena ya no es uno de los tuyos. Puedes [seguir con ella en este](../cloud/2-several-computers.md#continue-here) |
 | Un límite de gasto alcanzado | Los rails esperan hasta que el límite se renueve o lo subas. Consulta [límites de gasto](../insights/1-spend-and-limits.md#daily-budget) |
-| **Falló la sincronización con Jira** | El movimiento de una Spec no pudo llegar a su incidencia de Jira. Consulta [Jira](../integrations/3-jira-integration.md) |
+| **Falló la sincronización con Jira** | El movimiento de una Spec no pudo llegar a su ticket de Jira. Consulta [Jira](../integrations/3-jira-integration.md) |
 | **Espera tu respuesta** | Una misión te pregunta algo, o espera a que vuelva su conexión |
 
 Los elementos se agrupan por proyecto. Cada fila tiene un botón principal, como **Abrir Spec**, **Abrir cadena**, **Abrir misión**, **Reintentar** o **Subir límite**. **Más acciones** ofrece **Posponer 1 hora**, **Posponer hasta mañana**, **Hecho**, **Marcar como leído** o **Marcar como no leído**, y silenciar el proyecto. Un elemento pospuesto o hecho vuelve solo si cambia su estado.

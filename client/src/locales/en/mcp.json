@@ -124,8 +124,8 @@
     "disconnected": "{{client}} no longer loads Specrails",
     "failed": "Could not connect {{client}}",
     "verifyFailed": "{{client}} was saved, but the connection check failed",
-    "replaceTitle": "Replace the existing \"specrails\" server?",
-    "replaceBody": "{{client}} already has a server named \"specrails\" in {{path}} that is not this app. Replace it? The file is backed up first.",
+    "replaceTitle": "Replace the existing “specrails” server?",
+    "replaceBody": "{{client}} already has a server named “specrails” in {{path}} that is not this app. Replace it? The file is backed up first.",
     "replace": "Replace"
   },
   "preferences": {

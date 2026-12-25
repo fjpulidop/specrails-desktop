@@ -8,7 +8,7 @@ Une Spec enregistrée garde ce qui a été convenu et, au fil de sa construction
 - **Décisions** : ce que l'agent a tranché et que la Spec ne disait pas, chacune avec sa raison (`D1`, `D2`…).
 - **Amendements** : un critère ajouté, modifié ou retiré, avec sa raison. Ce que vous demandez entre aussitôt, avec vos mots. Ce que l'agent propose en direct attend que vous l'acceptiez ou le refusiez ; seul, il applique l'amendement et l'enregistre.
 - **Preuves** : comment chaque critère est démontré, par un test ou par des éléments probants, ou une note que vous jugerez.
-- **Vérifications et revues** : la dernière exécution des vérifications du projet et chaque remarque de revue.
+- **Vérifications et revues** : la dernière exécution des vérifications du projet et chaque constat de revue.
 - **Les règles** sous lesquelles elle est construite, et ce qu'elle a déjà travaillé et dépensé.
 - **La livraison** : sa pull request, ou la branche locale.
 
@@ -17,7 +17,7 @@ Une Spec enregistrée garde ce qui a été convenu et, au fil de sa construction
 Dans la conversation qui la construit, la ligne au-dessus de la zone de saisie ouvre le **panneau de la Spec** : la même image que celle que voit l'agent.
 
 - Chaque critère et où il en est : **Sans preuve**, **Avec preuve**, **Vérifié sur le contenu actuel**, **À vous de juger**, ou **Retiré** par un amendement.
-- **Ce qu’il reste avant de livrer** : critères sans preuve, amendements qui vous attendent, remarques bloquantes, contenu non vérifié ou non relu.
+- **Ce qu’il reste avant de livrer** : critères sans preuve, amendements qui vous attendent, constats bloquants, contenu non vérifié ou non relu.
 - **Dernière vérification**, **Revue**, **Décisions et amendements**, **Règles et limite** et **Ce qu’a fait le superviseur**.
 - **En attente de vous**, en haut : une ligne par chose que vous devez décider.
 

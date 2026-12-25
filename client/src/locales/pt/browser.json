@@ -1,6 +1,6 @@
 {
   "modal": {
-    "dialogLabel": "Captura do browser",
+    "dialogLabel": "Captura do navegador",
     "nav": {
       "forward": "Avançar",
       "reload": "Recarregar"
@@ -36,15 +36,15 @@
       "start": "Selecionar para criar spec",
       "hint": "Clique num elemento destacado para o capturar, ou arraste um retângulo personalizado. Use o breadcrumb (ou ↑/↓) para refinar. Prima Esc para cancelar."
     },
-    "closeBrowser": "Fechar browser",
+    "closeBrowser": "Fechar navegador",
     "status": {
-      "connecting": "A ligar ao browser…",
-      "unavailable": "Browser indisponível",
-      "opening": "A abrir o browser…",
+      "connecting": "A ligar ao navegador…",
+      "unavailable": "Navegador indisponível",
+      "opening": "A abrir o navegador…",
       "capturing": "A capturar…"
     },
     "error": {
-      "unavailable": "O browser está indisponível.",
+      "unavailable": "O navegador está indisponível.",
       "help": "Tente novamente. Se continuar a acontecer, feche o Specrails e volte a abri-lo."
     },
     "breadcrumb": {
@@ -65,7 +65,7 @@
     },
     "notePrompt": "Texto da nota:",
     "colorLabel": "Cor {{color}}",
-    "undo": "Anular",
+    "undo": "Desfazer",
     "undoTitle": "Anular (⌘Z)",
     "redo": "Refazer",
     "redoTitle": "Refazer (⌘⇧Z)",
@@ -77,10 +77,10 @@
   },
   "session": {
     "connectionError": "Erro de ligação",
-    "lostConnection": "Perdeu-se a ligação ao browser.",
-    "tooManySessions": "Demasiadas sessões de browser abertas. Feche uma e tente novamente.",
-    "launchFailed": "O browser não arrancou.",
-    "openFailed": "Não foi possível abrir o browser."
+    "lostConnection": "Perdeu-se a ligação ao navegador.",
+    "tooManySessions": "Demasiadas sessões de navegador abertas. Feche uma e tente novamente.",
+    "launchFailed": "O navegador não arrancou.",
+    "openFailed": "Não foi possível abrir o navegador."
   },
   "popup": {
     "loginWindow": "Janela de início de sessão — {{origin}}",

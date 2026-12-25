@@ -2,12 +2,12 @@
   "family": {
     "subSpecsHeader": "サブ Spec ({{count}})",
     "emptySubSpecs": "サブ Spec がありません。再 SMASH で再生成してください。",
-    "familyHeader_one": "ファミリー (サブ Spec {{count}} 件)",
-    "familyHeader_other": "ファミリー (サブ Spec {{count}} 件)",
+    "familyHeader_one": "ファミリー（サブ Spec {{count}} 件）",
+    "familyHeader_other": "ファミリー（サブ Spec {{count}} 件）",
     "noSiblings": "兄弟 Spec はありません。",
     "openParentEpic": "親エピック {{title}} を開く",
     "openSubSpec": "サブ Spec {{title}} を開く",
-    "priority": "優先度: {{p}}"
+    "priority": "優先度：{{p}}"
   },
   "epicChildren": {
     "step": "· ステップ {{order}} / {{total}}"

@@ -334,13 +334,13 @@ describe('a saved Spec of a chain, in the panel', () => {
 
   it('offers to build the first one of a chain not launched, saying that the chain then gets going', async () => {
     await panel(standingOf(specRecord({ state: 'saved' })), withChains([chain('draft', [member(7, 'saved'), member(8, 'saved')])]))
-    await waitFor(() => expect(screen.getByTestId('spec-panel-build')).toHaveTextContent('It is the first of its chain «Tetris 3D»: building it gets the chain going'))
+    await waitFor(() => expect(screen.getByTestId('spec-panel-build')).toHaveTextContent('It is the first of its chain “Tetris 3D”: building it gets the chain going'))
     expect(screen.getByTestId('spec-build-alone')).toBeInTheDocument()
   })
 
   it('offers no start to a later one: it says which it comes after, or that the running chain starts it', async () => {
     const { calls } = await panel(standingOf(specRecord({ state: 'saved' })), withChains([chain('draft', [member(6, 'saved'), member(7, 'saved')])]))
-    expect(await screen.findByTestId('spec-panel-chain-order')).toHaveTextContent('It comes after #6 in its chain «Tetris 3D»: its Specs are built in order.')
+    expect(await screen.findByTestId('spec-panel-chain-order')).toHaveTextContent('It comes after #6 in its chain “Tetris 3D”: its Specs are built in order.')
     expect(screen.queryByTestId('spec-build-alone')).not.toBeInTheDocument()
     expect(screen.queryByTestId('spec-build-live')).not.toBeInTheDocument()
     expect(calls).toEqual([])
@@ -348,7 +348,7 @@ describe('a saved Spec of a chain, in the panel', () => {
 
   it('leaves a saved Spec of a running chain to the chain', async () => {
     await panel(standingOf(specRecord({ state: 'saved' })), withChains([chain('running', [member(6, 'building'), member(7, 'saved')])]))
-    expect(await screen.findByTestId('spec-panel-chain-order')).toHaveTextContent('The chain «Tetris 3D» starts it when its turn comes.')
+    expect(await screen.findByTestId('spec-panel-chain-order')).toHaveTextContent('The chain “Tetris 3D” starts it when its turn comes.')
     expect(screen.queryByTestId('spec-build-alone')).not.toBeInTheDocument()
   })
 })
@@ -513,7 +513,7 @@ describe('a Spec that stopped or was delivered, in the panel', () => {
 
     it('on a Spec of a chain, says it is merged with its chain until every Spec of it finished', async () => {
       const { calls } = await panel(delivered(), (call) => call.path.endsWith('/spec-chains') ? { body: { chains: [chainWith({})] } } : undefined)
-      expect(await screen.findByTestId('spec-merge-with-chain')).toHaveTextContent('It is merged with its chain «Synthwave» once every Spec of it has finished.')
+      expect(await screen.findByTestId('spec-merge-with-chain')).toHaveTextContent('It is merged with its chain “Synthwave” once every Spec of it has finished.')
       expect(screen.queryByTestId('spec-merge')).not.toBeInTheDocument()
       expect(calls).toEqual([])
     })
@@ -525,7 +525,7 @@ describe('a Spec that stopped or was delivered, in the panel', () => {
         return undefined
       })
       const row = await screen.findByTestId('spec-merge')
-      expect(within(row).getByTestId('spec-merge-chain')).toHaveTextContent('With its chain «Synthwave»: one pull request for all its Specs.')
+      expect(within(row).getByTestId('spec-merge-chain')).toHaveTextContent('With its chain “Synthwave”: one pull request for all its Specs.')
       expect(row).toHaveTextContent('#28 can be merged into main')
       fireEvent.click(within(row).getByTestId('spec-merge-action'))
       fireEvent.click(within(await screen.findByTestId('spec-merge-confirm')).getByRole('button', { name: 'Merge' }))

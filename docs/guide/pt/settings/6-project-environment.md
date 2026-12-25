@@ -23,7 +23,7 @@ Em **Ambiente ▸ Ficheiros de ambiente nas cópias das Specs**, **Copiar os fic
 
 ## Escolher o que os agentes podem ver
 
-**Ambiente ▸ Ambiente dos agentes** decide que variáveis recebem os agentes do projeto:
+**Ambiente ▸ Ambiente do agente** decide que variáveis recebem os agentes do projeto:
 
 - **Herdar (predefinição)**: tudo aquilo com que o Specrails foi iniciado, mais os nomes que adicionou.
 - **Mínimo**: só o básico, a sessão do fornecedor e os nomes que adicionou. As credenciais de cloud ou de bases de dados, por exemplo, ficam retidas.
@@ -36,13 +36,13 @@ Quando vários agentes compilam ou correm baterias de testes completas ao mesmo 
 
 Para cada classe, liste os **Comandos** que a ocupam sempre (pelo nome do executável) e, se quiser, **Linhas de comando** (`*` corresponde a qualquer texto). Os agentes do projeto executam-nos então como `sr-slot run <class> -- <command>`: espera enquanto todos os slots estão ocupados e mostra o seu lugar na fila. O painel **Recursos da app** mostra quem ocupa cada slot e quem espera, e pode libertar um slot que fique preso.
 
-## Escolher o ramo
+## Escolher o branch
 
-**Branch ▸ Ramo de integração** é onde o ramo de uma Spec começa e para onde vai a sua pull request. Deixe-o vazio para usar o ramo predefinido do repositório. Com vários repositórios, defina o de cada um em **Geral ▸ Repositórios e pastas**.
+**Branch ▸ Branch de integração** é onde o branch de uma Spec começa e para onde vai o seu pull request. Deixe-o vazio para usar o branch predefinido do repositório. Com vários repositórios, defina o de cada um em **Geral ▸ Repositórios e pastas**.
 
 ## Orientar o agente
 
-- **Instruções do agente**: como o agente deve pensar e trabalhar neste projeto. Substituem as globais, escritas em **Definições ▸ Fornecedores de IA ▸ Agente de missão**. O `CLAUDE.md` ou `AGENTS.md` do próprio projeto também é respeitado.
+- **Instruções do agente**: como o agente deve pensar e trabalhar neste projeto. Substituem as gerais da app, escritas em **Definições ▸ Fornecedores de IA ▸ Agente de missão**. O `CLAUDE.md` ou `AGENTS.md` do próprio projeto também é respeitado.
 - **Comandos de verificação**: as verificações que validam uma Spec. Veja [as verificações e regras do seu projeto](7-existing-projects.md).
 - **Subagentes**: se os agentes podem iniciar ajudantes que trabalham em paralelo. Cada um usa os seus próprios tokens.
 - **Limites de gasto**: os limites diários, semanais e mensais do projeto. Veja [limites de gasto](../insights/1-spend-and-limits.md#daily-budget).

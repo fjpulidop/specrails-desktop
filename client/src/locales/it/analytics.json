@@ -31,10 +31,10 @@
   "runs_one": "{{count}} invocazione",
   "runs_other": "{{count}} invocazioni",
   "page": {
-    "title": "Analytics",
+    "title": "Statistiche",
     "subtitle": "Dove va la spesa: costo, token e attività per modello, spec e motore.",
     "all": "Tutti",
-    "engine": "Engine",
+    "engine": "Motore",
     "failedToLoad": "Impossibile caricare le analisi. Riprova.",
     "modelChip": "Modello: {{model}}",
     "clearModelFilter": "Rimuovi filtro modello",
@@ -172,7 +172,7 @@
     "failed": "Esportazione non riuscita"
   },
   "desktop": {
-    "title": "Analytics di Desktop",
+    "title": "Statistiche di Desktop",
     "refreshAria": "Aggiorna le analytics",
     "failedToLoad": "Impossibile caricare le analisi di Desktop. Prova ad aggiornare.",
     "totalCost": "Costo totale",
@@ -261,9 +261,9 @@
         "month": "Limite mensile del progetto (USD)"
       },
       "desktop": {
-        "day": "Limite giornaliero globale (USD)",
-        "week": "Limite settimanale globale (USD)",
-        "month": "Limite mensile globale (USD)"
+        "day": "Limite giornaliero dell’app (USD)",
+        "week": "Limite settimanale dell’app (USD)",
+        "month": "Limite mensile dell’app (USD)"
       }
     },
     "noCap": "Nessun limite",

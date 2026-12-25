@@ -67,18 +67,18 @@
     "empty": "Keine anderen Specs zum Vergleichen"
   },
   "spendingLine": {
-    "ariaLabel": "Spec-Ausgaben in Analytics anzeigen",
-    "turns_one": "{{count}} Agent-Schritt",
-    "turns_other": "{{count}} Agent-Schritte",
-    "turnsAtLeast_one": "{{count}}+ Agent-Schritt",
-    "turnsAtLeast_other": "{{count}}+ Agent-Schritte",
+    "ariaLabel": "Spec-Ausgaben in den Analysen anzeigen",
+    "turns_one": "{{count}} Zug des Agenten",
+    "turns_other": "{{count}} Züge des Agenten",
+    "turnsAtLeast_one": "{{count}}+ Zug des Agenten",
+    "turnsAtLeast_other": "{{count}}+ Züge des Agenten",
     "active": "{{duration}} aktiv",
     "breakdownItem": "{{n}} {{label}}",
     "estimatedTooltip": "Geschätzt aus der lokalen Preistabelle — dieser Anbieter meldet die Kosten nicht nativ.",
     "costUnavailableTooltip": "Keiner der Aufrufe dieser Spec hat Kostentelemetrie bereitgestellt.",
     "costPartiallyUnavailableTooltip": "Nur bekannte Kosten-Zwischensumme; einige Aufrufe haben keine Kostentelemetrie bereitgestellt.",
-    "turnsUnavailableTooltip": "Die Turn-Telemetrie ist für diese Spec nicht verfügbar.",
-    "turnsPartiallyUnavailableTooltip": "Nur bekannte Turn-Zwischensumme; einige Aufrufe haben keine Turn-Telemetrie bereitgestellt."
+    "turnsUnavailableTooltip": "Für diese Spec ist nicht bekannt, wie viele Züge der Agent gebraucht hat.",
+    "turnsPartiallyUnavailableTooltip": "Nur die bekannte Zwischensumme der Züge; einige Aufrufe haben ihre Züge nicht gemeldet."
   },
   "toasts": {
     "newTicket": "Neue Spec: {{title}}",

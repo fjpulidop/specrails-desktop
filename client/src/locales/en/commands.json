@@ -18,7 +18,7 @@
       "docs": "Guide"
     },
     "nav": {
-      "dashboard": "Dashboard",
+      "dashboard": "Board",
       "desktopAnalytics": "Desktop analytics",
       "projectAnalytics": "Project analytics",
       "desktopSettings": "Settings",
@@ -358,7 +358,7 @@
       "navigateProjectPage": "Navigate to project page (Board/Analytics/Settings)",
       "switchProject": "Switch to project by position",
       "paletteJumpBackIn": "Open a “Jump back in” row while the ⌘K palette is open",
-      "goDashboard": "Go to Dashboard",
+      "goDashboard": "Go to the Board",
       "goAnalytics": "Go to Analytics",
       "goSettings": "Go to Settings",
       "nextItem": "Next item in list",

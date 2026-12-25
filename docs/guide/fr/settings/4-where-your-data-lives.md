@@ -37,9 +37,9 @@ Si le projet est dans un profil dans le cloud, le cloud garde ses Specs et ses m
 
 Les checkouts d'une Spec sont retirés du disque d'eux-mêmes un jour après sa fermeture ou son abandon, sans rien perdre. Voir [checkouts et ports](../building/5-checkouts-and-ports.md).
 
-## Trouver un réglage
+## Trouver un paramètre
 
-Appuyez sur **Cmd+K** (**Ctrl+K**) et tapez `/` pour chercher dans tous les réglages. Voici ceux qu'aucune autre page n'explique :
+Appuyez sur **Cmd+K** (**Ctrl+K**) et tapez `/` pour chercher dans tous les paramètres. Voici ceux qu'aucune autre page n'explique :
 
 - **Paramètres ▸ Fournisseurs d'IA ▸ Agent de mission** : vos propres instructions pour chaque mission, si les agents peuvent utiliser des dépôts GitHub publics, et où ils les clonent.
 - **Paramètres ▸ Fournisseurs d'IA ▸ Connecteurs dans les missions** : quels connecteurs de vos fournisseurs les missions peuvent utiliser.

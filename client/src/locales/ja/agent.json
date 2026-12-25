@@ -18,8 +18,8 @@
     "liveRefusal": "ミッションの作業が完了してからアーカイブしてください。",
     "failed": "ミッションをアーカイブできませんでした",
     "restoreFailed": "ミッションを復元できませんでした",
-    "rowAction": "アーカイブ \"{{title}}\"",
-    "rowRestore": "復元 \"{{title}}\"",
+    "rowAction": "「{{title}}」をアーカイブ",
+    "rowRestore": "「{{title}}」を復元",
     "readOnly": "メッセージを送信するには、このアーカイブ済みミッションを復元してください。"
   },
   "title": "ミッションセンター",
@@ -36,17 +36,17 @@
     "download": "ダウンロード",
     "cancelDownload": "今はしない",
     "loadFailed": "添付ファイルを読み込めませんでした",
-    "loadError": "添付ファイルを読み込めませんでした: {{error}}",
+    "loadError": "添付ファイルを読み込めませんでした：{{error}}",
     "remove": "{{name}} を削除",
-    "elsewhere": "{{name}}: このファイルは、添付したコンピューターにあります"
+    "elsewhere": "{{name}}：このファイルは、添付したコンピューターにあります"
   },
   "maximize": "最大化",
-  "restore": "元に戻す",
+  "restore": "復元",
   "minimize": "最小化",
   "close": "閉じる",
   "newConversation": "新しいミッション",
   "emptyTitle": "ミッションは何ですか？",
-  "emptyHint": "このプロジェクトについて何でも質問できます。エージェントは読み取り、Spec の計画、レールの起動ができます。",
+  "emptyHint": "このプロジェクトについて何でも質問できます。エージェントは読み取り、Spec の計画、レールの開始ができます。",
   "thinking": "考え中…",
   "turnStatus": {
     "writing": "回答中…",
@@ -132,18 +132,18 @@
   "palette": {
     "remove": "{{label}} を削除",
     "addContextAction": "コンテキストまたはアクションを追加",
-    "filtering": "\"{{query}}\" で絞り込み",
+    "filtering": "「{{query}}」で絞り込み",
     "keyboard": "↑↓ Enter Esc",
     "noMatches": "一致なし",
-    "noMatchesFor": "\"{{query}}\" の一致なし",
+    "noMatchesFor": "「{{query}}」の一致なし",
     "mode": {
       "reference": {
         "title": "参照",
-        "hint": "@ ファイル、spec、プロジェクト · @spec: @file: で絞り込み"
+        "hint": "@ ファイル、Spec、プロジェクト · @spec: @file: で絞り込み"
       },
       "trace": {
         "title": "トレース",
-        "hint": "# 番号で spec を指定"
+        "hint": "# 番号で Spec を指定"
       },
       "action": {
         "title": "アクション",
@@ -158,12 +158,12 @@
       "reference": "参照",
       "referenceHint": "プロジェクト、仕様、ミッション",
       "trace": "トレース",
-      "traceHint": "番号で spec を指定",
+      "traceHint": "番号で Spec を指定",
       "action": "アクション",
       "actionHint": "作成、起動、確認",
       "fileAttachment": "ファイル添付",
       "fileAttachmentHint": "ドキュメント、画像、ログを追加",
-      "browserCapture": "ブラウザーキャプチャ",
+      "browserCapture": "ブラウザキャプチャ",
       "browserCaptureHint": "ページの領域をキャプチャしてこのミッションに追加"
     }
   },
@@ -175,7 +175,7 @@
     "noMatches": "一致するミッションがありません",
     "working": "エージェントが作業中",
     "queuedBadge": "{{n}} 件キュー中",
-    "delete": "ミッション \"{{title}}\" を削除",
+    "delete": "ミッション「{{title}}」を削除",
     "deleteConfirm": "削除しますか？",
     "deleteLiveConfirm": "エージェントが作業中です。それでも削除しますか？",
     "confirmDelete": "削除を確定",
@@ -212,14 +212,14 @@
     "rails": "レール",
     "closeRails": "レールを閉じる",
     "resizeRails": "レールパネルのサイズ変更",
-    "analytics": "アナリティクス",
-    "closeAnalytics": "アナリティクスを閉じる",
-    "resizeAnalytics": "アナリティクスパネルをリサイズ",
+    "analytics": "分析",
+    "closeAnalytics": "分析を閉じる",
+    "resizeAnalytics": "分析パネルのサイズ変更",
     "specs": "Spec",
     "closeSpecs": "Spec を閉じる",
     "resizeSpecs": "Spec パネルのサイズ変更",
     "noSpecs": "まだ Spec がありません — エージェントに作成を頼んでみましょう",
-    "specsClosed": "完了済み",
+    "specsClosed": "終了",
     "openSpecMission": "Spec #{{id}} のミッションを開く"
   },
   "deleteConversation": "「{{title}}」を削除",
@@ -229,7 +229,7 @@
   "confirmShort": "削除しますか？",
   "imagesUnsupported": "このプロバイダーはまだ画像を読み取れません。テキストファイルを添付してください",
   "effort": {
-    "label": "エフォート",
+    "label": "思考の深さ",
     "minimal": "最小",
     "low": "低",
     "medium": "中",
@@ -263,11 +263,10 @@
     "copyTranscript": "トランスクリプトをコピー",
     "copyTranscriptSuccess": "トランスクリプトをコピーしました",
     "copyTranscriptFailed": "トランスクリプトをコピーできませんでした",
-    "exportTranscript": "トランスクリプトをエクスポート (.txt)",
+    "exportTranscript": "トランスクリプトをエクスポート（.txt）",
     "exportTranscriptSuccess": "トランスクリプトのエクスポートを開始しました",
     "exportTranscriptFailed": "トランスクリプトをエクスポートできませんでした",
     "delete": "ミッションを削除",
-    "deleteConfirm": "このミッションを削除しますか？元に戻せません。",
     "deleteFailed": "ミッションを削除できませんでした",
     "fork": "Fork を作成"
   },
@@ -344,7 +343,7 @@
       "count": "プロセス数：{{count}}",
       "viewAll": "すべてのプロセスを表示"
     },
-    "interruptedHint": "Specrailsによるこのプロセスの監視は終了しました。OS上の状態は不明です。保存済みのログは引き続き確認できます。",
+    "interruptedHint": "Specrails によるこのプロセスの監視は終了しました。OS上の状態は不明です。保存済みのログは引き続き確認できます。",
     "persistenceFailed": "プロセス履歴を保存できませんでした。取得済みの出力は引き続き表示されます。",
     "appUrls": {
       "title": "アプリのアドレス",
@@ -466,9 +465,9 @@
     "stopOne": "{{name}} を停止",
     "stopAll": "すべてのエージェントを停止",
     "stopFailed": "エージェントを停止できませんでした",
-    "relaunch": "再起動",
+    "relaunch": "もう一度開始",
     "relaunchHint": "この作業の再実行をエージェントに依頼するメッセージを下書き",
-    "relaunchDraft": "次のバックグラウンドエージェントを再起動してください: {{description}}",
+    "relaunchDraft": "次のバックグラウンドエージェントをもう一度開始してください：{{description}}",
     "continuation": "バックグラウンドエージェントの後に続行",
     "continuationSystem": "バックグラウンド作業の後に続行",
     "deferred": "設定の変更はバックグラウンドエージェントの完了後に適用されます。",
@@ -529,10 +528,10 @@
     "panelLabel": "{{run}} の詳細",
     "showDetails": "詳細を表示",
     "withShortcut": "{{label}}（{{keys}}）",
-    "cycleHint": "切り替え: {{keys}}",
+    "cycleHint": "切り替え：{{keys}}",
     "hideDetails": "詳細を隠す",
     "switcher": "このミッションの作業",
-    "more": "その他({{count}})",
+    "more": "その他（{{count}}）",
     "announce": {
       "shown": "{{run}} を表示中：{{state}}",
       "needsYou": "{{run}} の対応が必要です"
@@ -540,7 +539,7 @@
     "needsYou": "対応が必要",
     "opensCard": "カードを開き、そこで確認できます",
     "attention": {
-      "failed": "要対応: 作業が停止しました"
+      "failed": "要対応：作業が停止しました"
     }
   },
   "unread": "未読",
@@ -551,7 +550,7 @@
     "label": "インターフェースモード",
     "mission": "ミッション",
     "board": "ボード",
-    "current": "現在のモード: {{mode}}。クリックで切り替え。"
+    "current": "現在のモード：{{mode}}。クリックで切り替え。"
   },
   "errors": {
     "sendFailed": "メッセージを送信できませんでした。",
@@ -588,19 +587,19 @@
   "copied": "コピーしました",
   "copyCode": "コードをコピー",
   "composerReplyPlaceholder": "返信、または @ で参照…",
-  "sendHint": "送信 (Enter) · 改行 (Shift+Enter)",
+  "sendHint": "送信（Enter） · 改行（Shift+Enter）",
   "undo": "元に戻す",
   "imagesUnsupportedCount": "このプロバイダーはまだ画像を読み取れません。{{count}} 件の画像は添付されませんでした",
   "starter": {
     "reference": "Spec を参照",
     "action": "アクションを実行",
     "plan": "問題から始める",
-    "planSpec": "この問題を解決したい: "
+    "planSpec": "この問題を解決したい："
   },
   "emptyLegend": "↑ で前回のプロンプトを呼び出し",
   "missionHome": {
-    "greeting": "{{project}} で次に出荷するものは何ですか?",
-    "greetingNoProject": "次に出荷するものは何ですか?",
+    "greeting": "{{project}} で次に出荷するものは何ですか？",
+    "greetingNoProject": "次に出荷するものは何ですか？",
     "statusTodo_one": "{{count}} 件が未着手",
     "statusTodo_other": "{{count}} 件が未着手"
   },
@@ -653,15 +652,15 @@
   },
   "usage": {
     "title": "使用量",
-    "description": "このミッションのトークンとコストをエージェント別に表示します:メインエージェント、そのサブエージェント、Intent。",
-    "open": "使用量: {{value}}",
-    "openWarning": "使用量:{{value}}。作業中のエージェントの会話がウィンドウの {{percent}}% を占めています",
+    "description": "このミッションのトークンとコストをエージェント別に表示します：メインエージェント、そのサブエージェント、Intent。",
+    "open": "使用量：{{value}}",
+    "openWarning": "使用量：{{value}}。作業中のエージェントの会話がウィンドウの {{percent}}% を占めています",
     "processed": "{{tokens}} トークン処理",
     "cached": "+キャッシュ読み取り {{tokens}}",
     "cost": "コスト {{usd}}",
-    "costEstimated": "コスト ≈ {{usd}}(一部は料金表からの推定)",
-    "planValue": "定価換算 {{usd}}(プランに含まれます)",
-    "planValueNamed": "定価換算 {{usd}}({{plan}} プランに含まれます)",
+    "costEstimated": "コスト ≈ {{usd}}（一部は料金表からの推定）",
+    "planValue": "定価換算 {{usd}}（プランに含まれます）",
+    "planValueNamed": "定価換算 {{usd}}（{{plan}} プランに含まれます）",
     "kinds": "入力 {{input}} · キャッシュ書き込み {{cacheWrite}} · 出力 {{output}} · キャッシュ読み取り {{cacheRead}}",
     "agentsTitle": "エージェント別",
     "agentsHint": "ミッション全体で各エージェントが新たに処理した量です。キャッシュから読み直した分は含みません。",
@@ -673,7 +672,7 @@
       "others_other": "ほか {{count}} 件のサブエージェント",
       "unitemized": "内訳なし"
     },
-    "unitemizedHint": "プロバイダーが全エージェント分をまとめて報告したもので、どのエージェントかは不明です:サブエージェントの出力、ストリームされなかった応答、補助的な呼び出し(タイトル、要約)。",
+    "unitemizedHint": "プロバイダーが全エージェント分をまとめて報告したもので、どのエージェントかは不明です：サブエージェントの出力、ストリームされなかった応答、補助的な呼び出し（タイトル、要約）。",
     "running": "実行中",
     "delegatedTo": "{{provider}} 上",
     "showAll": "{{count}} 件のサブエージェントをすべて表示",
@@ -685,7 +684,7 @@
       "ledger-only": "メインエージェントのトークンはプロバイダーの台帳から取得しています。"
     },
     "memoryTitle": "現在の会話サイズ",
-    "memoryTitleOf": "{{agent}}:現在の会話サイズ",
+    "memoryTitleOf": "{{agent}}：現在の会話サイズ",
     "memoryHint": "会話が現在ウィンドウのどれだけを占めているかを示します。応答のたびにほぼすべてキャッシュから読み直されるため、上の合計には加算されません。",
     "agentMemory": "メモリ {{percent}}% 使用中",
     "empty": "まだ使用量はありません。"
@@ -708,7 +707,7 @@
     "basedOnPartial": "全 {{total}} 件中、最新の {{included}} 件のメッセージに基づく",
     "errors": {
       "MISSION_BUSY": "現在のターンが終わってから、もう一度お試しください。",
-      "MISSION_IN_INTENT": "このミッションは Spec を構築中で、専用のセッションで動作しています。新しく始めるには構築の終了をお待ちください。",
+      "MISSION_IN_INTENT": "このミッションは Spec を実装中で、専用のセッションで動作しています。新しく始めるには実装の終了をお待ちください。",
       "MISSION_ARCHIVED": "新しいセッションを始める前に、アーカイブされたミッションを復元してください。",
       "NOTHING_TO_SUMMARIZE": "まだ要約する会話がありません。",
       "RENEWAL_CANCELLED": "新しいセッションはキャンセルされました。",
@@ -747,9 +746,9 @@
     "button": "プラン",
     "title": "作業プラン",
     "description": "エージェントが行うと決めたことと、現在の進み具合です。",
-    "open": "作業プラン: {{total}} ステップ中 {{done}} 完了",
+    "open": "作業プラン：{{total}} ステップ中 {{done}} 完了",
     "progress": "{{done}} / {{total}}",
-    "now": "進行中: {{step}}",
+    "now": "進行中：{{step}}",
     "allDone": "すべてのステップが完了しました。",
     "status": {
       "pending": "未着手",
@@ -760,7 +759,7 @@
     },
     "stepNote": {
       "review": "ヘルパーが完了しました。次にエージェントが確認します。",
-      "blocked": "ブロック中: エージェントの対応が必要です。"
+      "blocked": "ブロック中：エージェントの対応が必要です。"
     },
     "reviewCount_one": "確認待ち {{count}} ステップ",
     "reviewCount_other": "確認待ち {{count}} ステップ",
@@ -780,7 +779,7 @@
   },
   "runCommand": {
     "copy": "出力をコピー",
-    "run": "ターミナルで実行: {{command}}",
+    "run": "ターミナルで実行：{{command}}",
     "started": "ターミナルで実行中",
     "running": "実行中…",
     "done": "完了",
@@ -793,10 +792,10 @@
   "appTests": {
     "title": "アプリのテスト",
     "running": "アプリのテストを実行中…",
-    "passed_one": "アプリのテスト: {{count}} 件成功",
-    "passed_other": "アプリのテスト: {{count}} 件すべて成功",
-    "failed_one": "アプリのテスト: {{total}} 件中 {{count}} 件失敗",
-    "failed_other": "アプリのテスト: {{total}} 件中 {{count}} 件失敗",
+    "passed_one": "アプリのテスト：{{count}} 件成功",
+    "passed_other": "アプリのテスト：{{count}} 件すべて成功",
+    "failed_one": "アプリのテスト：{{total}} 件中 {{count}} 件失敗",
+    "failed_other": "アプリのテスト：{{total}} 件中 {{count}} 件失敗",
     "error": "アプリのテストを実行できませんでした",
     "state": {
       "running": "実行中",
@@ -834,12 +833,12 @@
     "repositories": "リポジトリ",
     "destination": "{{name}} のクローン先",
     "action": {
-      "clone": "ここにクローンします:",
+      "clone": "ここにクローンします：",
       "existing_clone": "{{path}} にクローン済み",
-      "registered": "Specrails に登録済み: {{path}}",
+      "registered": "Specrails に登録済み：{{path}}",
       "already_member": "このプロジェクトに含まれています",
-      "local_folder": "このコンピューターのフォルダー: {{path}}",
-      "new_repository": "ここに作成します:"
+      "local_folder": "このコンピューターのフォルダー：{{path}}",
+      "new_repository": "ここに作成します："
     },
     "cloning": "クローン中… {{percent}}%",
     "blocked": {
@@ -847,12 +846,12 @@
       "folder_missing": "このフォルダーはこのコンピューターに存在しません。",
       "invalid_destination": "クローン先は絶対パスで指定してください。",
       "invalid_repository": "このカードでクローンできる GitHub リポジトリではありません。",
-      "public_repository_blocked": "他の所有者の公開リポジトリです: 設定 ▸ AI プロバイダー ▸ ミッションエージェント ▸ 公開 GitHub リポジトリ がオンの場合のみ許可されます。",
-      "repository_access_unknown": "このリポジトリが公開かどうか判断できませんでした。GitHub CLI にサインイン (gh auth login) するか、プロジェクトを追加から自分で追加してください。"
+      "public_repository_blocked": "他の所有者の公開リポジトリです：設定 ▸ AI プロバイダー ▸ ミッションエージェント ▸ 公開 GitHub リポジトリ がオンの場合のみ許可されます。",
+      "repository_access_unknown": "このリポジトリが公開かどうか判断できませんでした。GitHub CLI にサインイン（gh auth login）するか、プロジェクトを追加から自分で追加してください。"
     },
     "errors": {
       "clone_failed": "{{name}} をクローンできませんでした。リポジトリ、ネットワーク、このコンピューターの Git 認証情報を確認して再試行してください。完了したクローンは再利用されます。",
-      "clone_destination_exists": "{{name}}: クローン先フォルダーが既に存在します。別のフォルダーを選んでください。",
+      "clone_destination_exists": "{{name}}：クローン先フォルダーが既に存在します。別のフォルダーを選んでください。",
       "project_not_found": "このプランが拡張するプロジェクトは存在しなくなりました。",
       "nothing_to_do": "選択したリポジトリはすべてこのプロジェクトに含まれています。",
       "nothing_selected": "リポジトリを 1 つ以上選択してください。",
@@ -868,8 +867,8 @@
     "approveCreate": "プロジェクトを作成",
     "approveExtend": "プロジェクトに追加",
     "dismissed": "ワークスペースプランを却下しました。",
-    "readyCreated": "ワークスペース準備完了: {{repositories}} でプロジェクト「{{project}}」を作成しました。",
-    "readyExtended": "ワークスペース準備完了: {{repositories}} を「{{project}}」に追加しました。",
+    "readyCreated": "ワークスペース準備完了：{{repositories}} でプロジェクト「{{project}}」を作成しました。",
+    "readyExtended": "ワークスペース準備完了：{{repositories}} を「{{project}}」に追加しました。",
     "creating": "リポジトリを作成しています…",
     "newRepository": "新しいリポジトリ",
     "elsewhere": "このプランは、ミッションのあるコンピューターで決定します。"
@@ -905,7 +904,7 @@
     "options": "新しいミッションのオプション",
     "inWindow": "新しいウィンドウで開く",
     "hint": "クリックでここに新しいミッション。長押し・右クリック・矢印でその他の操作、ミッションの上へドラッグすると隣に開きます。",
-    "dragHint": "ヒント: ボタンをミッションの上へドラッグすると配置できます。",
+    "dragHint": "ヒント：ボタンをミッションの上へドラッグすると配置できます。",
     "failed": "新しいミッションを開始できませんでした"
   },
   "newSinceAway": {
@@ -982,8 +981,8 @@
     "title": "{{provider}} との接続が切れました",
     "lostAt": "{{time}} に {{provider}} との接続が切れました",
     "body": {
-      "auto": "ネットワークが戻るとミッションは自動で続行します。次の確認: {{time}}。",
-      "retryOnce": "ネットワークが戻ると一度だけ再試行します。次の確認: {{time}}。",
+      "auto": "ネットワークが戻るとミッションは自動で続行します。次の確認：{{time}}。",
+      "retryOnce": "ネットワークが戻ると一度だけ再試行します。次の確認：{{time}}。",
       "paused": "待機は一時停止中です。再試行するか再び待つまで何も続行しません。",
       "manual": "待機は終了しました。ネットワークが戻ったら再試行してください。"
     },
@@ -1058,12 +1057,12 @@
       "label": "{{path}} の変更",
       "newContent": "新しい内容",
       "deleted": "削除",
-      "added": "追加:",
-      "removed": "削除:",
+      "added": "追加：",
+      "removed": "削除：",
       "showMore_one": "あと {{count}} 行を表示",
       "showMore_other": "あと {{count}} 行を表示",
       "showLess": "折りたたむ",
-      "partial": "変更の一部です(長い値は短縮されています)。"
+      "partial": "変更の一部です（長い値は短縮されています）。"
     }
   },
   "slash": {
@@ -1078,17 +1077,17 @@
       "message": "<メッセージ>"
     },
     "model": {
-      "description": "ミッションのモデルを切り替える(名前なし: 選択メニューを開く)",
+      "description": "ミッションのモデルを切り替える（名前なし：選択メニューを開く）",
       "group": "モデル",
       "unknown": "このプロバイダーに「{{model}}」というモデルはありません。",
-      "done": "モデル: {{model}}"
+      "done": "モデル：{{model}}"
     },
     "effort": {
-      "description": "エージェントの思考量を設定する(レベルなし: 選択メニューを開く)",
-      "group": "推論量",
-      "unknown": "「{{effort}}」はここで使えるレベルではありません。レベル: {{levels}}。",
-      "done": "推論量: {{effort}}",
-      "unsupported": "このモデルには推論量のレベルがありません。"
+      "description": "エージェントの思考の深さを設定する（レベルなし：選択メニューを開く）",
+      "group": "思考の深さ",
+      "unknown": "「{{effort}}」はここで使えるレベルではありません。レベル：{{levels}}。",
+      "done": "思考の深さ：{{effort}}",
+      "unsupported": "このモデルには思考の深さのレベルがありません。"
     },
     "plan": {
       "description": "ミッションの計画を表示",
@@ -1101,11 +1100,11 @@
       "failed": "新しいセッションを始められませんでした"
     },
     "interrupt": {
-      "description": "実行中のターンを止める(メッセージ付き: 中断してそれを伝える)",
+      "description": "実行中のターンを止める（メッセージ付き：中断してそれを伝える）",
       "idle": "実行中のものはありません。"
     },
     "steer": {
-      "description": "実行中のターンに今すぐ伝える(次のステップで読まれます)"
+      "description": "実行中のターンに今すぐ伝える（次のステップで読まれます）"
     },
     "queue": {
       "description": "実行中のターンが終わったら送る"
@@ -1125,7 +1124,7 @@
       "commands": "コマンド",
       "keys": "キー",
       "mentions": "メンション",
-      "mentionsBody": "@ でファイル、spec、プロジェクトを指定(@spec:、@file: で絞り込み。文字が順に並んでいれば一致します。例: @agcomp)。# で番号から spec を指定。",
+      "mentionsBody": "@ でファイル、Spec、プロジェクトを指定（@spec:、@file: で絞り込み。文字が順に並んでいれば一致します。例：@agcomp）。# で番号から Spec を指定。",
       "passthrough": "/ で始まるその他のテキストは、入力どおりエージェントに送られます。"
     }
   },
@@ -1133,9 +1132,9 @@
     "send": "送信",
     "sendChord": "メニューが開いていても送信",
     "newLine": "改行",
-    "interrupt": "実行中のターンを中断(少しの間は取り消し可能。もう一度 Esc で即時)",
-    "editQueued": "最後にキューに入れたメッセージを編集(なければ以前のメッセージ)",
-    "focusComposer": "入力欄へ移動(もう一度: コマンドパレット)",
+    "interrupt": "実行中のターンを中断（少しの間は取り消し可能。もう一度 Esc で即時）",
+    "editQueued": "最後にキューに入れたメッセージを編集（なければ以前のメッセージ）",
+    "focusComposer": "入力欄へ移動（もう一度：コマンドパレット）",
     "pickReply": "提案された返信を選ぶ",
     "interrupting": "ターンを中断しています…",
     "interruptingHint": "もう一度 Esc ですぐに止めます。"

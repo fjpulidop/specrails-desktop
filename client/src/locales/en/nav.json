@@ -55,7 +55,7 @@
   },
   "rightSidebar": {
     "projectTitle": "Project",
-    "dashboard": "Dashboard",
+    "dashboard": "Board",
     "analytics": "Analytics",
     "code": "Code",
     "settings": "Project settings",
@@ -100,7 +100,7 @@
   "skipToContent": "Skip to main content",
   "places": {
     "routes": {
-      "dashboard": "Dashboard",
+      "dashboard": "Board",
       "analytics": "Analytics",
       "code": "Code",
       "integrations": "Integrations",

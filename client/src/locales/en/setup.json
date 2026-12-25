@@ -75,7 +75,7 @@
   },
   "instructions": {
     "title": "Install developer tools",
-    "description": "Specrails needs Node.js, npm, npx, and Git on PATH. Pick the snippet for your OS, run it, then click \"I installed it, recheck\".",
+    "description": "Specrails needs Node.js, npm, npx, and Git on PATH. Pick the snippet for your OS, run it, then click “I installed it, recheck”.",
     "darwin": {
       "intro": "Homebrew gets you both tools in one line. If you do not have brew, use the official downloads.",
       "installNodeGit": "Install Node.js and Git via Homebrew"

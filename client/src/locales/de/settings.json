@@ -52,7 +52,7 @@
     "onboardingHeading": "Onboarding",
     "platformTour": "Plattform-Tour",
     "platformTourDescription": "Spiele die Tour durch Mission und die durch das Board erneut ab.",
-    "replayTour": "Tour erneut abspielen",
+    "replayTour": "Tour wiederholen",
     "infoHeading": "Über",
     "infoPort": "Port",
     "infoProjects": "Projekte",
@@ -133,14 +133,14 @@
       "dracula": "Das Original — dunkel mit Violettstich und lebhaften Neon-Akzenten",
       "aurora-light": "Zeichentisch bei Tageslicht — Tinte auf warmem Papier, Tiefe durch weiche Schatten",
       "obsidian-dark": "Graphit Pro — neutrales Fast-Schwarz mit einem gedämpften Violett-Akzent",
-      "specrails": "Marken-Theme — tiefes Marine-Indigo mit satten Cyan-Akzenten",
+      "specrails": "Marken-Design — tiefes Marine-Indigo mit satten Cyan-Akzenten",
       "code-rain": "Phosphor-Terminal — sanftes Mint auf grünlichem Fast-Schwarz",
       "galaxy": "Tiefraum-Blau mit einer leuchtenden Klingenspur"
     },
-    "heading": "Erscheinungsbild",
-    "themeGroupLabel": "Theme",
+    "heading": "Darstellung",
+    "themeGroupLabel": "Design",
     "currentlyActive": "Derzeit aktiv",
-    "updateFailed": "Theme konnte nicht aktualisiert werden"
+    "updateFailed": "Design konnte nicht aktualisiert werden"
   },
   "mobile": {
     "heading": "Mobile Companion",
@@ -167,7 +167,7 @@
     "projectAccessSome_other": "Zugriff: {{count}} Projekte",
     "projectAccessLabel": "Projekte, die {{name}} erreicht",
     "allProjects": "Alle Projekte",
-    "projectAccessHint": "Missionen und Entscheidungen vom Handy brauchen alle Projekte.",
+    "projectAccessHint": "Missionen und Entscheidungen vom Telefon brauchen alle Projekte.",
     "projectAccessFailed": "Die Projekte des Geräts ließen sich nicht ändern",
     "revokeFailed": "{{name}} konnte nicht widerrufen werden und hat weiterhin Zugriff",
     "lastSeen": "Zuletzt gesehen {{when}}",
@@ -176,11 +176,11 @@
   },
   "pairWeb": {
     "title": "Web-Companion koppeln",
-    "description": "Öffne specrails.dev/companion-app auf deinem Smartphone und scanne damit diesen Code.",
+    "description": "Öffne specrails.dev/companion-app auf deinem Telefon und scanne damit diesen Code.",
     "startFailed": "Koppeln konnte nicht gestartet werden: {{error}}",
-    "showThenScan": "Nachdem dein Smartphone dies gescannt hat, tippe auf „Code des Smartphones scannen“ und richte die Kamera auf dein Smartphone.",
-    "scanAnswer": "Code des Smartphones scannen",
-    "scanning": "Richte die Kamera auf den Code auf deinem Smartphone…",
+    "showThenScan": "Nachdem dein Telefon dies gescannt hat, tippe auf „Code des Telefons scannen“ und richte die Kamera auf dein Telefon.",
+    "scanAnswer": "Code des Telefons scannen",
+    "scanning": "Richte die Kamera auf den Code auf deinem Telefon…",
     "cameraFailed": "Kamera nicht verfügbar",
     "notAnswer": "Dieser QR-Code ist keine Kopplungsantwort.",
     "connecting": "Verbinden…",
@@ -287,7 +287,7 @@
       "budget": "Ausgabenlimits",
       "audit": "Agenten-Audit",
       "terminal": "Terminal",
-      "agentRuntime": "Verifikationsbefehle",
+      "agentRuntime": "Prüfbefehle",
       "subagents": "Sub-Agenten",
       "rules": "Regeln",
       "recentlyDeleted": "Zuletzt gelöscht"
@@ -295,13 +295,13 @@
     "navLabel": "Bereiche der Projekteinstellungen"
   },
   "integrationBranch": {
-    "title": "Integrationszweig",
+    "title": "Integrations-Branch",
     "description": "Der Branch, von dem parallele Rails abzweigen und auf den ihre Entwurfs-PRs zielen. Leer lassen, um automatisch den Standard-Branch des Repositorys zu verwenden.",
     "placeholder": "automatisch (Standard-Branch)",
     "resolved": "Rails zweigen von <mono>{{branch}}</mono> ab",
     "save": "Branch speichern",
-    "saved": "Integrationszweig gespeichert",
-    "saveFailed": "Integrationszweig konnte nicht gespeichert werden"
+    "saved": "Integrations-Branch gespeichert",
+    "saveFailed": "Integrations-Branch konnte nicht gespeichert werden"
   },
   "worktreeEnv": {
     "title": "Worktree-Umgebung",
@@ -342,7 +342,7 @@
     "unresolvedTitle": "Agenten starten ohne diese Variablen:"
   },
   "agentEnv": {
-    "title": "Agentenumgebung",
+    "title": "Agent-Umgebung",
     "description": "Wähle, welche Umgebungsvariablen die Agenten dieses Projekts erhalten: Spec-Bau, Missionen, Chats und Spec-Helfer.",
     "modes": {
       "inherit": {
@@ -358,7 +358,7 @@
       "inherit": "Agenten erben die vollständige Umgebung",
       "minimal": "Agenten erhalten jetzt die minimale Umgebung"
     },
-    "saveFailed": "Die Agentenumgebung konnte nicht gespeichert werden",
+    "saveFailed": "Die Agent-Umgebung konnte nicht gespeichert werden",
     "namesTitle": "Im Minimalmodus übergebene Variablen",
     "shared": "Alle Agenten",
     "passthrough": "Projektnamen (oben)",
@@ -453,7 +453,7 @@
     "generatedAt": "Erstellt {{date}}",
     "gates_one": "{{count}} Gate",
     "gates_other": "{{count}} Gates",
-    "gatesHint": "Einfache Gate-Befehle werden in den Agent-Runtime-Einstellungen zuerst als Verifikationsprüfungen angeboten, wenn keine konfiguriert sind.",
+    "gatesHint": "Einfache Gate-Befehle werden unter „Prüfbefehle“ zuerst angeboten, wenn keine konfiguriert sind.",
     "enforcedBy": "Durchgesetzt durch {{check}}",
     "proposedCheck": "Vorgeschlagene Prüfung: {{check}}",
     "createSpec": "Spec erstellen",
@@ -474,7 +474,7 @@
       "setupDone": "Nach der Einrichtung automatisch inventarisiert."
     }
   },
-  "budgetMoved": "Limits werden unter Analytics ▸ Ausgabenlimits bearbeitet.",
+  "budgetMoved": "Limits werden unter Analysen ▸ Ausgabenlimits bearbeitet.",
   "openBudget": "Ausgabenlimits öffnen",
   "accessibility": {
     "density": {
@@ -568,10 +568,10 @@
     "sound": "Ton abspielen",
     "soundHint": "Der Benachrichtigungston des Systems",
     "dockBadge": "Dock-Badge",
-    "dockBadgeHint": "Das App-Symbol zeigt, wie viele Einträge im Posteingang du noch nicht gesehen hast",
-    "dockBadgeDesktopOnly": "In der Desktop-App zeigt das App-Symbol, wie viele Einträge im Posteingang du noch nicht gesehen hast",
+    "dockBadgeHint": "Das App-Symbol zeigt, wie viele Einträge unter „Offen“ du noch nicht gesehen hast",
+    "dockBadgeDesktopOnly": "In der Desktop-App zeigt das App-Symbol, wie viele Einträge unter „Offen“ du noch nicht gesehen hast",
     "projectsHeading": "Projekte",
-    "projectsDescription": "Schalte ein Projekt aus, um seine Benachrichtigungen stummzuschalten. Seine Einträge bleiben im Posteingang.",
+    "projectsDescription": "Schalte ein Projekt aus, um seine Benachrichtigungen stummzuschalten. Seine Einträge bleiben unter „Offen“.",
     "saveFailed": "Die Benachrichtigungseinstellungen konnten nicht gespeichert werden"
   },
   "envFiles": {
@@ -639,42 +639,42 @@
     "effective": {
       "label": "Der Agent folgt",
       "project": "Den Anweisungen dieses Projekts",
-      "app": "Den globalen Anweisungen",
+      "app": "Den app-weiten Anweisungen",
       "none": "Keinen Anweisungen"
     },
     "mode": {
       "label": "Herkunft der Anweisungen",
-      "inherit": "Globale verwenden",
+      "inherit": "App-weite verwenden",
       "own": "Eigene des Projekts"
     },
     "inherit": {
       "hint": "Dieses Projekt verwendet die Anweisungen aus Einstellungen ▸ {{section}} ▸ {{card}}:",
-      "none": "Es gibt keine globalen Anweisungen: Der Agent nutzt nur sein Grundverhalten.",
-      "editGlobal": "Globale bearbeiten",
-      "writeGlobal": "Globale schreiben"
+      "none": "Es gibt keine app-weiten Anweisungen: Der Agent nutzt nur sein Grundverhalten.",
+      "editGlobal": "App-weite bearbeiten",
+      "writeGlobal": "App-weite schreiben"
     },
     "own": {
       "label": "Anweisungen dieses Projekts",
-      "hint": "Sie ersetzen in diesem Projekt die globalen Anweisungen und ergänzen die Grundregeln von Specrails.",
+      "hint": "Sie ersetzen in diesem Projekt die app-weiten Anweisungen und ergänzen die Grundregeln von Specrails.",
       "placeholder": "Zum Beispiel: Denke zuerst von der Domäne her, schlage die kleinste Änderung vor und schreibe die Tests vor dem Code.",
-      "startFromGlobal": "Von den globalen ausgehen",
-      "empty": "Schreibe die Anweisungen oder wähle Globale verwenden.",
+      "startFromGlobal": "Von den app-weiten ausgehen",
+      "empty": "Schreibe die Anweisungen oder wähle „App-weite verwenden“.",
       "count": "{{count}} / {{max}} Zeichen"
     },
     "scope": "Gelten ab dem nächsten Missions- oder Intent-Zug. Sie lockern nie Berechtigungen, Bestätigungen oder das Spec-Gate.",
-    "storage": "Außerhalb der Repositories gespeichert, in",
+    "storage": "Außerhalb der Repositorys gespeichert, in",
     "updated": "aktualisiert {{when}}",
     "save": "Speichern",
     "saving": "Speichern…",
     "discard": "Verwerfen",
     "savedOwn": "Dieses Projekt verwendet jetzt eigene Agent-Anweisungen",
-    "savedInherit": "Dieses Projekt verwendet jetzt die globalen Agent-Anweisungen",
+    "savedInherit": "Dieses Projekt verwendet jetzt die app-weiten Agent-Anweisungen",
     "saveFailed": "Die Agent-Anweisungen konnten nicht gespeichert werden",
     "confirmInherit": {
       "title": "Anweisungen dieses Projekts nicht mehr verwenden?",
-      "descriptionGlobal": "Seine Anweisungen werden gelöscht und der Agent verwendet in diesem Projekt wieder die globalen.",
-      "descriptionNone": "Seine Anweisungen werden gelöscht. Ohne globale Anweisungen nutzt der Agent nur sein Grundverhalten.",
-      "confirm": "Löschen und globale verwenden"
+      "descriptionGlobal": "Seine Anweisungen werden gelöscht und der Agent verwendet in diesem Projekt wieder die app-weiten.",
+      "descriptionNone": "Seine Anweisungen werden gelöscht. Ohne app-weite Anweisungen nutzt der Agent nur sein Grundverhalten.",
+      "confirm": "Löschen und app-weite verwenden"
     }
   },
   "sessionRenewal": {

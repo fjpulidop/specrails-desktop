@@ -8,7 +8,7 @@ Con i tuoi progetti in un [profilo nel cloud](1-profiles.md), Specrails Companio
 2. **Su iPhone o iPad, aggiungi prima l’app alla schermata Home**: tocca Condividi, scegli **Aggiungi alla schermata Home** e continua dalla nuova icona. Una scheda del browser dimentica ciò che conserva dopo una settimana senza visite, e non riceve notifiche.
 3. Scegli **Accedi con GitHub**, con l’account che usano i tuoi computer. Il telefono mostra delle lettere per ciascuno dei tuoi computer.
 4. Su un computer, apri **Impostazioni ▸ Profili**. Sotto **Un telefono vuole entrare**, scegli **Fallo entrare…**. Anche lì ci sono delle lettere.
-5. Se sono uguali, scegli **Sono le stesse** sul telefono e poi **Sono uguali: fallo entrare** sul computer. Se non lo sono, non proseguire: qualcuno potrebbe essersi messo in mezzo.
+5. Se sono uguali, scegli **Sono le stesse** sul telefono e poi **Sono le stesse: fallo entrare** sul computer. Se non lo sono, non proseguire: qualcuno potrebbe essersi messo in mezzo.
 6. Lascia Specrails aperto su quel computer finché i tuoi progetti non compaiono sul telefono.
 
 Da quel momento il telefono può leggere tutti i progetti e tutte le missioni di tutti i tuoi profili.

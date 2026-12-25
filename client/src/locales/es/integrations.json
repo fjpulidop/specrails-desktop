@@ -282,7 +282,7 @@
       "installerDone": "Configuración terminada. Activa Tapflow cuando quieras probar.",
       "installerFailed": "La configuración terminó con el código {{code}}. Puedes volver a pulsar Instalar.",
       "phase": {
-        "unsupported": "No disponible en este equipo",
+        "unsupported": "No disponible en este ordenador",
         "not-installed": "No instalado",
         "installing": "Instalando…",
         "installed": "Instalado · desactivado",

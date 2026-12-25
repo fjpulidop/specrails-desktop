@@ -60,7 +60,7 @@
   "status": {
     "connected": "已连接到 {{key}}",
     "enabledLabel": "已启用同步",
-    "enabledHelp": "启用后，Spec 会与 Jira 同步，rail 的结果会更新关联的工单。",
+    "enabledHelp": "启用后，Spec 会与 Jira 同步，Rail 的结果会更新关联的工单。",
     "pausedHelp": "同步已暂停。Spec 仍在看板上，但不再更新 Jira。",
     "syncNow": "立即同步",
     "syncing": "正在同步…",
@@ -123,6 +123,6 @@
   },
   "moveToStatus": {
     "queued": "正在移动到“{{status}}”——正在与 Jira 同步",
-    "failed": "在 Jira 中移动该 spec 失败"
+    "failed": "在 Jira 中移动该 Spec 失败"
   }
 }

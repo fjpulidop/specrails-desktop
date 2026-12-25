@@ -1,6 +1,6 @@
 # Perfis na nuvem {#cloud-profiles}
 
-Um perfil na nuvem mantém em dia, em todos os seus computadores, os projetos que escolher, e permite-lhe acompanhá-los a partir do telefone. É opcional: sem ele, o Specrails não precisa de nenhuma conta e os seus projetos ficam neste computador.
+Um perfil na nuvem mantém em dia, em todos os seus computadores, os projetos que escolher, e permite-lhe acompanhá-los a partir do telemóvel. É opcional: sem ele, o Specrails não precisa de nenhuma conta e os seus projetos ficam neste computador.
 
 ## Escolher que projetos vê
 
@@ -14,7 +14,7 @@ Por baixo de cada perfil vê como está: **Em dia**, **A atualizar**, **Sem liga
 
 ## O que vai para a nuvem e o que não vai {#what-travels}
 
-O Specrails Cloud guarda uma cópia do que está nos seus perfis. É cifrada no seu computador antes de sair, e só a podem ler os computadores e telefones que deixar entrar. O servidor não pode.
+O Specrails Cloud guarda uma cópia do que está nos seus perfis. É cifrada no seu computador antes de sair, e só a podem ler os computadores e telemóveis que deixar entrar. O servidor não pode.
 
 O que vai, de cada projeto que põe num perfil:
 
@@ -36,7 +36,7 @@ O que não vai:
 
 ## Começar
 
-1. Abra **Definições ▸ Perfis** e escolha **Entrar com o GitHub**. O browser abre-se para terminar. O GitHub só diz ao Specrails quem você é: não lhe dá acesso aos seus repositórios.
+1. Abra **Definições ▸ Perfis** e escolha **Entrar com o GitHub**. O navegador abre-se para terminar. O GitHub só diz ao Specrails quem você é: não lhe dá acesso aos seus repositórios.
 2. Escolha **Novo perfil…** e dê-lhe um nome.
 3. No perfil novo, escolha **Mover um projeto para aqui…**. A janela diz o que vai e o que fica. **Mover para o perfil** coloca-o lá.
 4. Crie o seu código de recuperação, como explica a secção seguinte.
@@ -63,5 +63,5 @@ O computador novo já tem os seus perfis: pode lê-los todos, e alterá-los. A p
 
 - **Nada é construído na nuvem.** Os seus agentes continuam a trabalhar nos seus computadores, com os seus próprios fornecedores. Um computador desligado, em suspensão ou com o Specrails fechado não constrói nada.
 - **As suas pastas ficam onde estão.** Mover um projeto para um perfil não move nenhum ficheiro do seu código.
-- **Um perfil é só seu.** Junta os seus próprios computadores e telefones. Não partilha um projeto com outras pessoas: isso continua a fazer-se com o Git.
-- **O espaço é limitado**: 20 perfis, 20 computadores e 5 telefones, com 50 MB em cada perfil e 100 MB no total. Se as missões de um projeto não couberem todas, aquelas em que nada se diz há mais tempo ficam no computador onde estão, e o Specrails diz-lho.
+- **Um perfil é só seu.** Junta os seus próprios computadores e telemóveis. Não partilha um projeto com outras pessoas: isso continua a fazer-se com o Git.
+- **O espaço é limitado**: 20 perfis, 20 computadores e 5 telemóveis, com 50 MB em cada perfil e 100 MB no total. Se as missões de um projeto não couberem todas, aquelas em que nada se diz há mais tempo ficam no computador onde estão, e o Specrails diz-lho.

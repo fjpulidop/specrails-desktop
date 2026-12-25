@@ -1,10 +1,10 @@
 # Ver o que gasta
 
-As Análises mostram para onde vai o seu gasto em IA e permitem definir-lhe limites.
+As Estatísticas mostram para onde vai o seu gasto em IA e permitem definir-lhe limites.
 
-## Ler a página Análises
+## Ler a página Estatísticas
 
-A página **Análises** de um projeto contabiliza todas as chamadas de IA desse projeto: a construção de Specs (o agente, o Auto Check e o revisor), as missões fixadas ao projeto e as explicações de código. As missões sem projeto fixado só são contabilizadas na vista de todos os projetos.
+A página **Estatísticas** de um projeto contabiliza todas as chamadas de IA desse projeto: a construção de Specs (o agente, o Auto Check e o revisor), as missões fixadas ao projeto e as explicações de código. As missões sem projeto fixado só são contabilizadas na vista de todos os projetos.
 
 De cima para baixo encontra:
 
@@ -15,7 +15,7 @@ De cima para baixo encontra:
 - **Top specs**: as mais caras.
 - **Todas as invocações**: todas as chamadas de IA, uma por linha.
 
-Filtre por período, categoria e motor no topo. O menu de exportação descarrega um resumo ou todas as linhas, em CSV ou JSON, com os mesmos filtros. O que uma Spec já gastou também aparece no seu painel, face ao seu próprio limite. Para todos os projetos em conjunto, escolha **Análises de todos os projetos** na barra de título.
+Filtre por período, categoria e motor no topo. O menu de exportação descarrega um resumo ou todas as linhas, em CSV ou JSON, com os mesmos filtros. O que uma Spec já gastou também aparece no seu painel, face ao seu próprio limite. Para todos os projetos em conjunto, escolha **Estatísticas de todos os projetos** na barra de título.
 
 Com projetos num perfil na nuvem, também pode ver [o que gastaram todos os seus computadores](../cloud/2-several-computers.md#spending).
 
@@ -23,7 +23,7 @@ Um montante indisponível não é uma chamada gratuita. O custo estimado (de mot
 
 ## Definir limites de gasto {#daily-budget}
 
-Abra as **Análises** de um projeto e vá a **Limites de gasto**. Defina limites **diários, semanais e mensais** para este projeto e para toda a app. Seguem a sua hora local. Deixe uma caixa vazia para não ter limite. Aplica-se o menor entre o limite do projeto e o da app. **Definições ▸ Avançado** também mostra o limite diário de toda a app.
+Abra as **Estatísticas** de um projeto e vá a **Limites de gasto**. Defina limites **diários, semanais e mensais** para este projeto e para toda a app. Seguem a sua hora local. Deixe uma caixa vazia para não ter limite. Aplica-se o menor entre o limite do projeto e o da app. **Definições ▸ Avançado** também mostra o limite diário de toda a app.
 
 Os limites aplicam-se a [cada computador em separado](../cloud/2-several-computers.md#spending), também num projeto de um perfil na nuvem.
 

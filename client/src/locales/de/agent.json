@@ -18,8 +18,8 @@
     "liveRefusal": "Warte, bis diese Mission ihre Arbeit beendet hat, bevor du sie archivierst.",
     "failed": "Mission konnte nicht archiviert werden",
     "restoreFailed": "Mission konnte nicht wiederhergestellt werden",
-    "rowAction": "Archivieren \"{{title}}\"",
-    "rowRestore": "Wiederherstellen \"{{title}}\"",
+    "rowAction": "Archivieren „{{title}}“",
+    "rowRestore": "Wiederherstellen „{{title}}“",
     "readOnly": "Stelle diese archivierte Mission wieder her, um Nachrichten zu senden."
   },
   "title": "Missionszentrale",
@@ -69,7 +69,7 @@
   },
   "queue": {
     "send": "Nachricht einreihen",
-    "sendHint": "Für den nächsten Durchlauf vormerken. Mit „Steuern“ an einer wartenden Nachricht sendest du sie, ohne das Modell zu unterbrechen.",
+    "sendHint": "Für den nächsten Zug einreihen. Mit „Steuern“ an einer wartenden Nachricht sendest du sie, ohne das Modell zu unterbrechen.",
     "placeholder": "Nachricht zur Warteschlange hinzufügen…",
     "steer": "Steuern",
     "steerHint": "Senden, ohne das Modell zu unterbrechen",
@@ -132,10 +132,10 @@
   "palette": {
     "remove": "{{label}} entfernen",
     "addContextAction": "Kontext oder Aktion hinzufügen",
-    "filtering": "Filtere \"{{query}}\"",
+    "filtering": "Filtere „{{query}}“",
     "keyboard": "↑↓ Enter Esc",
     "noMatches": "Keine Treffer",
-    "noMatchesFor": "Keine Treffer für \"{{query}}\"",
+    "noMatchesFor": "Keine Treffer für „{{query}}“",
     "mode": {
       "reference": {
         "title": "Referenz",
@@ -175,7 +175,7 @@
     "noMatches": "Keine Mission gefunden",
     "working": "Agent arbeitet",
     "queuedBadge": "{{n}} in Warteschlange",
-    "delete": "Mission \"{{title}}\" löschen",
+    "delete": "Mission „{{title}}“ löschen",
     "deleteConfirm": "Löschen?",
     "deleteLiveConfirm": "Der Agent arbeitet. Trotzdem löschen?",
     "confirmDelete": "Löschen bestätigen",
@@ -196,7 +196,7 @@
   "search": "Suchen",
   "home": "Nicht zugeordnete Missionen",
   "favoriteMissions": "Lieblingsmissionen",
-  "untitled": "Unbenannte Mission",
+  "untitled": "Mission ohne Titel",
   "workspace": {
     "title": "Im Workspace",
     "terminal": "Terminal",
@@ -212,14 +212,14 @@
     "rails": "Rails",
     "closeRails": "Rails schließen",
     "resizeRails": "Rails-Bereich anpassen",
-    "analytics": "Analytics",
-    "closeAnalytics": "Analytics schließen",
-    "resizeAnalytics": "Analytics-Bereich anpassen",
+    "analytics": "Analysen",
+    "closeAnalytics": "Analysen schließen",
+    "resizeAnalytics": "Bereich der Analysen anpassen",
     "specs": "Specs",
     "closeSpecs": "Specs schließen",
     "resizeSpecs": "Specs-Bereich anpassen",
     "noSpecs": "Noch keine Specs — bitte den Agenten, eine zu erstellen",
-    "specsClosed": "Abgeschlossen",
+    "specsClosed": "Geschlossen",
     "openSpecMission": "Mission von Spec #{{id}} öffnen"
   },
   "deleteConversation": "„{{title}}“ löschen",
@@ -246,7 +246,7 @@
     "lookupFailed": "Referenz konnte nicht geprüft werden. Bitte erneut versuchen"
   },
   "header": {
-    "untitled": "Unbenannte Mission",
+    "untitled": "Mission ohne Titel",
     "menu": "Missionsmenü",
     "rename": "Umbenennen",
     "renamePlaceholder": "Name der Mission",
@@ -267,7 +267,6 @@
     "exportTranscriptSuccess": "Transkriptexport gestartet",
     "exportTranscriptFailed": "Transkript konnte nicht exportiert werden",
     "delete": "Mission löschen",
-    "deleteConfirm": "Diese Mission löschen? Kann nicht rückgängig gemacht werden.",
     "deleteFailed": "Mission konnte nicht gelöscht werden",
     "fork": "Fork erstellen"
   },
@@ -352,7 +351,7 @@
       "network": "Dein Netzwerk",
       "open": "{{url}} im Browser öffnen",
       "copy": "{{url}} kopieren",
-      "localOnly": "Nur von diesem Computer erreichbar. Um sie vom Handy im selben WLAN zu öffnen, bitte den Agenten, sie im lokalen Netzwerk freigegeben neu zu starten."
+      "localOnly": "Nur von diesem Computer erreichbar. Um sie vom Telefon im selben WLAN zu öffnen, bitte den Agenten, sie im lokalen Netzwerk freigegeben neu zu starten."
     }
   },
   "window": {
@@ -466,9 +465,9 @@
     "stopOne": "{{name}} stoppen",
     "stopAll": "Alle Agenten stoppen",
     "stopFailed": "Agenten konnten nicht gestoppt werden",
-    "relaunch": "Neu starten",
+    "relaunch": "Erneut starten",
     "relaunchHint": "Nachricht entwerfen, die den Agenten bittet, diese Arbeit neu zu starten",
-    "relaunchDraft": "Bitte starte den Hintergrund-Agenten neu für: {{description}}",
+    "relaunchDraft": "Bitte starte den Hintergrund-Agenten erneut für: {{description}}",
     "continuation": "Nach Hintergrund-Agenten fortgesetzt",
     "continuationSystem": "Nach Hintergrundarbeit fortgesetzt",
     "deferred": "Die Einstellungsänderung wird übernommen, sobald die Hintergrund-Agenten fertig sind.",
@@ -680,7 +679,7 @@
     "showFewer": "Weniger zeigen",
     "promptOnly": "Claude schlüsselt die Ausgabe einzelner Sub-Agenten nicht auf; sie zählt unter „Nicht aufgeschlüsselt“.",
     "coverage": {
-      "legacy-turns": "Turns aus der Zeit vor dieser Ansicht haben keine Summe pro Agent.",
+      "legacy-turns": "Züge aus der Zeit vor dieser Ansicht haben keine Summe pro Agent.",
       "unreported-subagents": "Einige Sub-Agenten haben keinen Verbrauch gemeldet.",
       "ledger-only": "Die Tokens des Haupt-Agenten stammen aus dem Ledger des Anbieters."
     },
@@ -698,7 +697,7 @@
     "cancel": "Abbrechen",
     "running": "Zusammenfassung wird geschrieben…",
     "retry": "Erneut versuchen",
-    "blockedBusy": "Verfügbar, sobald der aktuelle Durchlauf endet.",
+    "blockedBusy": "Verfügbar, sobald der laufende Zug endet.",
     "blockedMode": "In diesem Modus nicht verfügbar: Er nutzt eine eigene Sitzung.",
     "marker": "Sitzung erneuert · Zusammenfassung",
     "markerDetail": "Was die neue Sitzung weiß",
@@ -707,7 +706,7 @@
     "basedOn": "Basiert auf der gesamten Unterhaltung",
     "basedOnPartial": "Basiert auf den letzten {{included}} von {{total}} Nachrichten",
     "errors": {
-      "MISSION_BUSY": "Warte, bis der aktuelle Durchlauf endet, und versuche es erneut.",
+      "MISSION_BUSY": "Warte, bis der laufende Zug endet, und versuche es erneut.",
       "MISSION_IN_INTENT": "Diese Mission baut eine Spec, die eine eigene Sitzung nutzt: Warte, bis der Bau endet, um neu zu beginnen.",
       "MISSION_ARCHIVED": "Stelle diese archivierte Mission wieder her, bevor du eine neue Sitzung startest.",
       "NOTHING_TO_SUMMARIZE": "Es gibt noch keine Unterhaltung zum Zusammenfassen.",
@@ -913,12 +912,12 @@
     "label": "Neu, seit du weg warst"
   },
   "costDetails": {
-    "own": "Eigene Turns des Agenten",
+    "own": "Eigene Züge des Agenten",
     "subagents": "Sub-Agenten",
     "estimatedHint": "≈ Geschätzte Aufteilung: Der Anbieter rechnet den Agenten und seine Sub-Agenten zusammen ab; der Anteil jedes Sub-Agenten wird aus seinen Tokens geschätzt. Zusammen ergeben sie die abgerechneten Kosten.",
-    "notSplit": "Nicht aufgeteilt (frühere Turns)",
+    "notSplit": "Nicht aufgeteilt (frühere Züge)",
     "estimating": "Aufteilung wird geschätzt…",
-    "partial": "Teilweise aufgeteilt: Für einige frühere Turns gibt es keinen Sitzungsverlauf zum Aufteilen.",
+    "partial": "Teilweise aufgeteilt: Für einige frühere Züge gibt es keinen Sitzungsverlauf zum Aufteilen.",
     "bySubagent": "Nach Sub-Agent",
     "byPlanStep": "Nach Planschritt (darin gestartete Sub-Agenten)",
     "noStep": "Kein Planschritt",

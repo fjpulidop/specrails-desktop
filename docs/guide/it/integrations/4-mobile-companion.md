@@ -36,7 +36,7 @@ Puoi associare un telefono a più Desktop, per esempio un Mac di lavoro e uno di
 In una missione puoi:
 
 - guardare la risposta mentre l’agente la scrive, e cosa sta facendo intanto: sopra la casella del messaggio, la prima pillola è la Spec della missione (a che punto è e cosa manca), e altre aprono il suo piano e i suoi agenti;
-- inviare un messaggio mentre lavora: aspetta sotto **In coda per il prossimo turno**, dove puoi modificarlo, usare **Guida ora** o rimuoverlo. Senza connessione parte da solo appena la connessione torna;
+- inviare un messaggio mentre lavora: aspetta sotto **In coda per il prossimo turno**, dove puoi modificarlo, usare **Indirizza ora** o rimuoverlo. Senza connessione parte da solo appena la connessione torna;
 - allegare una foto o un file con **+**;
 - vedere le app avviate dall’agente, con l’indirizzo per aprirle sulla tua rete.
 

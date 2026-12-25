@@ -13,7 +13,7 @@ Creating the sample runs nothing and costs nothing. Choose **Create sample proje
 A small guide card points at the real Board one step at a time. You can dismiss it; the **Sample project** pill brings it back.
 
 1. **The spec.** Each Spec says what to build and how to know it is done.
-2. **The rail.** **Run the first spec** launches it on a rail: one agent builds it alone, proves each acceptance criterion and delivers it. If going on would break one of its [rules](../building/2-rules-and-limits.md), it stops and says which one.
+2. **The rail.** **Build the first Spec** launches it on a rail: one agent builds it alone, proves each acceptance criterion and delivers it. If going on would break one of its [rules](../building/2-rules-and-limits.md), it stops and says which one.
 3. **The review.** Nothing is merged on its own. The sample has no remote, so the finished change waits for you on its own branch. In a project that has one, it waits as a pull request.
 
 If no provider is installed and signed in yet, you get **Watch a recorded run** instead: a clearly labelled replay that runs and charges nothing. Sign in to a provider, then choose **Check again** to build it for real.

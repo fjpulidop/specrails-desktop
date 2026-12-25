@@ -18,7 +18,7 @@
       "docs": "指南"
     },
     "nav": {
-      "dashboard": "仪表盘",
+      "dashboard": "看板",
       "desktopAnalytics": "Desktop 分析",
       "projectAnalytics": "项目分析",
       "desktopSettings": "设置",
@@ -202,15 +202,15 @@
           "keywords": "连接器, mcp, claude.ai, codex, 服务器, google drive, 工具"
         },
         "mobileCompanion": {
-          "label": "移动伴侣应用",
+          "label": "移动伴侣",
           "keywords": "移动, 手机, 伴侣, 配对, 二维码, ipad, 远程, mobile, companion"
         },
         "registeredProjects": {
-          "label": "已注册的项目",
+          "label": "已注册项目",
           "keywords": "项目, 移除项目, 仓库, 已注册, projects"
         },
         "budgetAlerts": {
-          "label": "全局每日上限",
+          "label": "全应用每日上限",
           "keywords": "预算, 每日, 成本, 花费, 限额, 提醒, 金额, budget"
         },
         "notifications": {
@@ -282,7 +282,7 @@
           "keywords": "预算, 每日, 成本, 花费, 限额, 暂停, budget"
         },
         "agentAudit": {
-          "label": "代理操作审计",
+          "label": "代理操作审计日志",
           "keywords": "审计, 代理操作, 日志, 工具调用, 历史, audit"
         },
         "specRules": {
@@ -358,7 +358,7 @@
       "navigateProjectPage": "导航到项目页面（看板/分析/设置）",
       "switchProject": "按位置切换项目",
       "paletteJumpBackIn": "在 ⌘K 面板打开时打开“继续”中的一行",
-      "goDashboard": "前往仪表盘",
+      "goDashboard": "前往看板",
       "goAnalytics": "前往分析",
       "goSettings": "前往设置",
       "nextItem": "列表中的下一项",
@@ -369,21 +369,21 @@
       "historyBackForward": "后退 / 前进到上一个或下一个位置",
       "undoLast": "撤销上一次更改",
       "openInbox": "打开待处理",
-      "boardSelect": "看板:选择 / 取消选择当前聚焦的 Spec",
-      "boardSelectClick": "看板:点击切换 Spec,Shift+点击选择范围",
-      "boardSelectColumn": "看板:选择该列中的所有 Spec",
-      "boardClearSelection": "看板:取消选择",
-      "boardMove": "看板:移动当前聚焦的 Spec(状态或 Rail)",
+      "boardSelect": "看板：选择 / 取消选择当前聚焦的 Spec",
+      "boardSelectClick": "看板：点击切换 Spec，Shift+点击选择范围",
+      "boardSelectColumn": "看板：选择该列中的所有 Spec",
+      "boardClearSelection": "看板：取消选择",
+      "boardMove": "看板：移动当前聚焦的 Spec（状态或 Rail）",
       "splitFocusPane": "切换到下一个 / 上一个任务窗格",
       "splitMaximize": "最大化或恢复当前任务窗格",
       "splitEqualize": "平分任务窗格",
       "splitClose": "关闭当前任务窗格",
-      "composerSend": "任务输入框:发送(即使菜单已打开)",
-      "composerInterrupt": "任务输入框:中断正在运行的回合(短时间内可撤销;再按 Esc 立即停止)",
-      "composerEditQueued": "任务输入框:编辑最后一条排队消息(光标在开头时)",
-      "composerFocus": "聚焦任务输入框(再按:命令面板)",
-      "composerCommands": "任务输入框:命令(/model、/effort、/plan、/compact、/cost、/help…)",
-      "composerMentions": "任务输入框:提及文件、spec 或项目(@spec: @file: 缩小范围)"
+      "composerSend": "任务输入框：发送（即使菜单已打开）",
+      "composerInterrupt": "任务输入框：中断正在进行的轮次（短时间内可撤销；再按 Esc 立即停止）",
+      "composerEditQueued": "任务输入框：编辑最后一条排队消息（光标在开头时）",
+      "composerFocus": "聚焦任务输入框（再按：命令面板）",
+      "composerCommands": "任务输入框：命令（/model、/effort、/plan、/compact、/cost、/help…）",
+      "composerMentions": "任务输入框：提及文件、Spec 或项目（@spec: @file: 缩小范围）"
     },
     "searchLabel": "搜索快捷键和指南",
     "searchPlaceholder": "搜索快捷键和指南…",
@@ -451,7 +451,7 @@
   },
   "notifications": {
     "attention": {
-      "openInbox": "打开收件箱",
+      "openInbox": "打开待处理",
       "actions": {
         "answer": "回答",
         "review": "评审",
@@ -464,7 +464,7 @@
         "review": "{{subject}} 已可评审",
         "stopped": "{{subject}} 已停止",
         "stuck": "{{subject}} 已停滞",
-        "paused": "{{subject}} 因达到限额已暂停",
+        "paused": "{{subject}} 因达到上限已暂停",
         "pausedByYou": "{{subject}} 已暂停（由你暂停）",
         "held": "{{subject}} 已暂停",
         "done": "{{subject}} 已完成",

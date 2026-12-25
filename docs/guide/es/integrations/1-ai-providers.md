@@ -41,4 +41,4 @@ Specrails guarda sus registros en tu ordenador. El proveedor que elijas recibe l
 
 Los proyectos que pones en un perfil en la nube van también a Specrails Cloud, cifrados. Consulta [qué va y qué no](../cloud/1-profiles.md#what-travels).
 
-Los proveedores difieren en lo que admiten, como el esfuerzo de razonamiento o guiar una respuesta en curso. Consulta [conectores y sub-agentes en las misiones](../missions/6-organize-missions.md).
+Los proveedores difieren en lo que admiten, como el esfuerzo de razonamiento o guiar una respuesta en curso. Consulta [conectores y subagentes en las misiones](../missions/6-organize-missions.md).

@@ -194,7 +194,7 @@
           "keywords": "proveedor, claude, codex, gemini, clave api, inicio de sesión, motor, local, provider"
         },
         "subagentsApp": {
-          "label": "Sub-agentes (Desktop)",
+          "label": "Subagentes (Desktop)",
           "keywords": "subagentes, sub-agentes, nativos, delegados, paralelo, subagents"
         },
         "missionConnectors": {
@@ -202,7 +202,7 @@
           "keywords": "conectores, mcp, claude.ai, codex, servidores, google drive, herramientas"
         },
         "mobileCompanion": {
-          "label": "App móvil complementaria",
+          "label": "App móvil",
           "keywords": "móvil, companion, teléfono, emparejar, qr, ipad, remoto, mobile"
         },
         "registeredProjects": {
@@ -210,7 +210,7 @@
           "keywords": "proyectos, quitar proyecto, repositorios, registrados, projects"
         },
         "budgetAlerts": {
-          "label": "Límite diario global",
+          "label": "Límite diario de toda la app",
           "keywords": "presupuesto, diario, coste, gasto, límite, alerta, dinero, budget"
         },
         "notifications": {
@@ -222,7 +222,7 @@
           "keywords": "webhook, http, slack, discord, eventos, notificar"
         },
         "updateChannel": {
-          "label": "Canal de actualizaciones",
+          "label": "Canal de actualización",
           "keywords": "canal, actualizaciones, beta, estable, versión, update channel"
         },
         "appUpdate": {
@@ -258,7 +258,7 @@
           "keywords": "verificación, comando de test, lint, typecheck, build, setup, comandos"
         },
         "subagentsProject": {
-          "label": "Sub-agentes (proyecto)",
+          "label": "Subagentes (proyecto)",
           "keywords": "subagentes, sub-agentes, nativos, delegados, paralelo, proyecto"
         },
         "integrationBranch": {
@@ -266,7 +266,7 @@
           "keywords": "rama, integración, main, rama base, git, destino del merge, branch"
         },
         "worktreeEnv": {
-          "label": "Entorno del worktree",
+          "label": "Entorno de worktrees",
           "keywords": "worktree, entorno, env, variables, .env, dependencias, instalar"
         },
         "agentEnv": {
@@ -282,7 +282,7 @@
           "keywords": "presupuesto, diario, coste, gasto, límite, pausar, budget"
         },
         "agentAudit": {
-          "label": "Auditoría de acciones de agentes",
+          "label": "Registro de acciones de agentes",
           "keywords": "auditoría, acciones de agentes, registro, llamadas a herramientas, historial, audit"
         },
         "specRules": {
@@ -451,7 +451,7 @@
   },
   "notifications": {
     "attention": {
-      "openInbox": "Ver bandeja",
+      "openInbox": "Abrir Pendientes",
       "actions": {
         "answer": "Responder",
         "review": "Revisar",

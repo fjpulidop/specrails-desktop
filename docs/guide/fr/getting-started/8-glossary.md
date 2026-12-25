@@ -44,6 +44,6 @@ Une nouvelle installation commence comme un chat : une mission avec votre dépô
 - **Les rails** : dès qu'une Spec est construite seule sur un rail.
 - **Le Tableau** : avec l'un ou l'autre.
 
-Ouvrir l'un d'eux une fois le garde visible. Pour tout voir tout de suite, choisissez **Tout afficher** en bas de la barre latérale, ou **Paramètres ▸ Apparence ▸ Interface ▸ Tout afficher**. Une installation déjà utilisée garde l'interface complète. Les clients MCP peuvent modifier le même réglage avec `specrails_settings` (section `interface`).
+Ouvrir l'un d'eux une fois le garde visible. Pour tout voir tout de suite, choisissez **Tout afficher** en bas de la barre latérale, ou **Paramètres ▸ Apparence ▸ Interface ▸ Tout afficher**. Une installation déjà utilisée garde l'interface complète. Les clients MCP peuvent modifier le même paramètre avec `specrails_settings` (section `interface`).
 
-Les notes « Vous venez de Claude Code ou de Codex ? » s'affichent une fois chacune, la première fois que vous rencontrez une notion. **Réafficher les conseils**, dans les mêmes réglages, les fait revenir.
+Les notes « Vous venez de Claude Code ou de Codex ? » s'affichent une fois chacune, la première fois que vous rencontrez une notion. **Réafficher les conseils**, dans les mêmes paramètres, les fait revenir.

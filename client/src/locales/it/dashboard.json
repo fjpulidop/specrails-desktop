@@ -7,7 +7,7 @@
     "deleteFailed": "Impossibile eliminare la spec"
   },
   "board": {
-    "pageTitle": "{{project}}: bacheca",
-    "pageTitleBare": "Bacheca"
+    "pageTitle": "{{project}}: Board",
+    "pageTitleBare": "Board"
   }
 }

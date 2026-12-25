@@ -52,4 +52,4 @@ Los límites de gasto cuentan en cada ordenador por separado. Con un límite de 
 - **Un ordenador apagado conserva lo que estaba haciendo**, y sigue cuando vuelve. Si no va a volver, [quítalo](5-keys-and-account.md#remove): en [Pendientes](../getting-started/7-the-inbox.md), los demás dicen entonces **Ya no la construye nadie**, y puedes seguir tú.
 - **Actualiza Specrails en todos.** En un ordenador con una versión más antigua, un perfil escrito por una más nueva es de solo lectura.
 - **Los comandos esperan tu sí.** Una comprobación o una prueba escrita en otro ordenador no se ejecuta en este hasta que la aceptes, en **Ajustes del proyecto ▸ Comandos de verificación** o al lanzar la Spec.
-- **Lo que eliminas se elimina en todos.** Una Spec o una misión que eliminas va a **Eliminado recientemente** en cada ordenador.
+- **Lo que eliminas se elimina en todos.** Una Spec o una misión que eliminas va a **Eliminados recientemente** en cada ordenador.

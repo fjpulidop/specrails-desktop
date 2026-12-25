@@ -24,7 +24,7 @@
     "intentAsks_one": "有 1 个问题等你回答",
     "intentAsks_other": "有 {{count}} 个问题等你回答",
     "deliveryWord": "就绪：等待你的确认",
-    "deliveryFindings": "审查发现仍在阻止它",
+    "deliveryFindings": "评审发现仍在阻止它",
     "chainStopped": "链在等待一个已停止的 Spec",
     "chainHeld": "链已暂缓",
     "abandoned": "已没有电脑在构建"
@@ -76,9 +76,9 @@
         "month": "已达到项目每月上限"
       },
       "desktop": {
-        "day": "已达到全局每日上限",
-        "week": "已达到全局每周上限",
-        "month": "已达到全局每月上限"
+        "day": "已达到全应用每日上限",
+        "week": "已达到全应用每周上限",
+        "month": "已达到全应用每月上限"
       }
     },
     "detail": "已花费 {{spent}} / {{budget}}"

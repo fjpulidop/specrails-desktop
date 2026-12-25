@@ -164,7 +164,7 @@
     "refresh": "Aktualisieren",
     "retry": "Erneut versuchen",
     "welcome": "Deinen Code verstehen",
-    "description": "Erkunde deine Repositories, finde den gesuchten Code und verfolge Änderungen von Specrails.",
+    "description": "Erkunde deine Repositorys, finde den gesuchten Code und verfolge Änderungen von Specrails.",
     "findCode": "Code finden",
     "viewActivity": "Änderungen erkunden",
     "sourceHint": "Dateien zeigt die aktuell registrierte Arbeitskopie. Aktivität bewahrt die von Specrails erfassten Änderungen, auch nie integrierte Arbeit."
@@ -176,7 +176,7 @@
     "filePlaceholder": "Name oder Pfad…",
     "contentPlaceholder": "Text im Code…",
     "scope": "Suchbereich",
-    "allRepositories": "Alle Repositories",
+    "allRepositories": "Alle Repositorys",
     "currentRepository": "Aktuelles Repository",
     "withinPath": "Innerhalb eines Pfads suchen",
     "pathPlaceholder": "Ordner oder Datei (optional)",
@@ -188,7 +188,7 @@
     "partial": "Unvollständige Ergebnisse. Grenze Suchtext, Ordner oder Repository weiter ein.",
     "repositoryIncomplete": "{{name}} konnte nicht vollständig durchsucht werden.",
     "noMatches": "Keine Treffer in den untersuchten Dateien.",
-    "noMatchesPartial": "Keine Treffer im untersuchten Teil. Einige Dateien oder Repositories wurden noch nicht durchsucht."
+    "noMatchesPartial": "Keine Treffer im untersuchten Teil. Einige Dateien oder Repositorys wurden noch nicht durchsucht."
   },
   "activity": {
     "description": "Von Specrails erfasste Änderungen, gruppiert nach Repository und nach der Arbeit, die sie gemacht hat.",

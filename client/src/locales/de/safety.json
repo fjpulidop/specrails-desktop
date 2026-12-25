@@ -3,7 +3,7 @@
     "blocked": "Von der Specrails-Richtlinie blockiert",
     "rules": {
       "git-force-push": "Force-Push",
-      "git-push-protected": "Push auf den Integrationsbranch",
+      "git-push-protected": "Push auf den Integrations-Branch",
       "git-push-delete": "Löschen eines Remote-Branches",
       "git-reset-hard": "git reset --hard außerhalb des Branches der Spec",
       "git-branch-delete": "Löschen eines Branches",

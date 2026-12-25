@@ -3,11 +3,11 @@
     "title": "Specs",
     "dropHere": "Déposer ici",
     "emptyNoSpecs": "Aucune spec pour l'instant",
-    "emptyNoLabelMatch": "Aucune spec ne correspond aux labels actifs",
+    "emptyNoLabelMatch": "Aucune spec ne correspond aux étiquettes actives",
     "emptyNoActiveSpecs": "Aucune spec active",
     "emptyHint": "Cliquez sur « Nouvelle spec » pour commencer",
     "dropToMarkDone": "Déposez pour la fermer",
-    "emptyNoDoneLabelMatch": "Aucune spec fermée ne correspond aux labels actifs",
+    "emptyNoDoneLabelMatch": "Aucune spec fermée ne correspond aux étiquettes actives",
     "emptyNoCompleted": "Aucune spec fermée pour l'instant",
     "emptyNoStatusMatch": "Aucune spec ne correspond au statut sélectionné",
     "doneHeading": "Fermées · {{count}}",
@@ -65,14 +65,14 @@
     "postitView": "Vue post-it"
   },
   "labelFilter": {
-    "ariaLabel": "Filtrer par labels",
+    "ariaLabel": "Filtrer par étiquette",
     "all": "Toutes les étiquettes",
-    "empty": "Aucun label dans ce projet.",
+    "empty": "Aucune étiquette dans ce projet.",
     "clear": "effacer"
   },
   "epicFilter": {
-    "all": "Toutes les épopées",
-    "ariaLabel": "Filtrer par épopée"
+    "all": "Tous les epics",
+    "ariaLabel": "Filtrer par epic"
   },
   "sprintFilter": {
     "current": "Actuel",
@@ -129,7 +129,7 @@
     "listLabel": "Specs, sélection multiple",
     "selectSpec": "Sélectionner la spec n° {{id}}",
     "moveTo": "Déplacer vers",
-    "label": "Libellé",
+    "label": "Étiquette",
     "priority": "Priorité",
     "delete": "Supprimer",
     "clear": "Effacer",
@@ -141,14 +141,14 @@
     "loadingStatuses": "Chargement des statuts Jira…",
     "statusesFailed": "Impossible de charger les statuts Jira",
     "noStatuses": "Aucun statut disponible",
-    "labelAdd": "Ajouter un libellé",
-    "labelRemove": "Retirer un libellé",
-    "noLabels": "Aucun libellé dans ce projet pour l’instant",
+    "labelAdd": "Ajouter une étiquette",
+    "labelRemove": "Retirer une étiquette",
+    "noLabels": "Aucune étiquette dans ce projet pour l’instant",
     "result": {
       "moved_one": "{{count}} spec déplacée",
       "moved_other": "{{count}} specs déplacées",
-      "labeled_one": "Libellés mis à jour sur {{count}} spec",
-      "labeled_other": "Libellés mis à jour sur {{count}} specs",
+      "labeled_one": "Étiquettes mises à jour sur {{count}} spec",
+      "labeled_other": "Étiquettes mises à jour sur {{count}} specs",
       "prioritized_one": "Priorité modifiée sur {{count}} spec",
       "prioritized_other": "Priorité modifiée sur {{count}} specs",
       "railed_one": "{{count}} spec ajoutée au rail",

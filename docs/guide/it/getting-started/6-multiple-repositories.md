@@ -4,7 +4,7 @@ Usa una sola Spec quando una modifica attraversa i confini tra repository, per e
 
 ## Definire i confini
 
-Aggiungi i repository allo stesso progetto in **Impostazioni progetto ▸ Generale ▸ Repository e cartelle**, dai loro un nome e scegli il branch di integrazione di ciascuno, per esempio `staging`. I branch di una Spec partono da lì, e le sue pull request vanno lì.
+Aggiungi i repository allo stesso progetto in **Impostazioni del progetto ▸ Generale ▸ Repository e cartelle**, dai loro un nome e scegli il branch di integrazione di ciascuno, per esempio `staging`. I branch di una Spec partono da lì, e le sue pull request vanno lì.
 
 ## Dire dove va la modifica
 

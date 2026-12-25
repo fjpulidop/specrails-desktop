@@ -43,13 +43,13 @@ Eine Verbindung brauchst du dagegen, um einen Bau zu starten, zu liefern, zu mer
 
 ## Was sie ausgeben {#spending}
 
-Hat ein anderer Computer etwas ausgegeben, zählt **Analytics** alles zusammen und zeigt unter der Summe, wie viel jeder ausgegeben hat. Wähle oben **Alle Computer** oder **Dieser Computer**. Die anderen teilen mit, was sie pro Tag ausgegeben haben, nicht jeden Aufruf. **Top-Specs** und **Alle Aufrufe** zeigen deshalb nur, was dieser Computer getan hat.
+Hat ein anderer Computer etwas ausgegeben, zählen die **Analysen** alles zusammen und zeigen unter der Summe, wie viel jeder ausgegeben hat. Wähle oben **Alle Computer** oder **Dieser Computer**. Die anderen teilen mit, was sie pro Tag ausgegeben haben, nicht jeden Aufruf. **Top-Specs** und **Alle Aufrufe** zeigen deshalb nur, was dieser Computer getan hat.
 
 Ausgabenlimits gelten für jeden Computer einzeln. Bei einem Tageslimit von 10 Dollar können zwei Computer zusammen 20 ausgeben. Eine Spec, mit der du auf einem anderen weitermachst, hat dort wieder ihr ganzes Limit.
 
 ## Gut zu wissen
 
-- **Ein Computer, der aus ist, behält, woran er gearbeitet hat**, und macht weiter, wenn er wieder da ist. Kommt er nicht wieder, [entferne ihn](5-keys-and-account.md#remove): Im [Posteingang](../getting-started/7-the-inbox.md) der anderen steht dann **Niemand baut mehr daran**, und du kannst weitermachen.
+- **Ein Computer, der aus ist, behält, woran er gearbeitet hat**, und macht weiter, wenn er wieder da ist. Kommt er nicht wieder, [entferne ihn](5-keys-and-account.md#remove): In der [Liste „Offen“](../getting-started/7-the-inbox.md) der anderen steht dann **Niemand baut mehr daran**, und du kannst weitermachen.
 - **Aktualisiere Specrails auf allen.** Auf einem Computer mit einer älteren Version lässt sich ein Profil, das eine neuere geschrieben hat, nur lesen, nicht ändern.
-- **Befehle warten auf dein Ja.** Eine Prüfung oder ein Nachweis von einem anderen Computer läuft auf diesem erst, wenn du den Befehl akzeptierst, in **Projekteinstellungen ▸ Verifikationsbefehle** oder beim Starten der Spec.
+- **Befehle warten auf dein Ja.** Eine Prüfung oder ein Nachweis von einem anderen Computer läuft auf diesem erst, wenn du den Befehl akzeptierst, in **Projekteinstellungen ▸ Prüfbefehle** oder beim Starten der Spec.
 - **Gelöscht wird auf allen.** Eine Spec oder eine Mission, die du löschst, liegt danach auf jedem Computer unter **Zuletzt gelöscht**.

@@ -18,9 +18,9 @@
       "docs": "Guida"
     },
     "nav": {
-      "dashboard": "Dashboard",
-      "desktopAnalytics": "Analytics di Desktop",
-      "projectAnalytics": "Analytics del progetto",
+      "dashboard": "Board",
+      "desktopAnalytics": "Statistiche di Desktop",
+      "projectAnalytics": "Statistiche del progetto",
       "desktopSettings": "Impostazioni",
       "docs": "Docs",
       "replayTour": "Rivedi il tour"
@@ -139,7 +139,7 @@
         "label": "Impostazioni",
         "placeholder": "Cerca impostazioni…",
         "prompt": "Digita per cercare impostazioni.",
-        "commandsFallback": "Comandi corrispondenti a “/{{query}}”"
+        "commandsFallback": "Comandi corrispondenti a «/{{query}}»"
       },
       "files": {
         "label": "File",
@@ -202,7 +202,7 @@
           "keywords": "connettori, mcp, claude.ai, codex, server, google drive, strumenti"
         },
         "mobileCompanion": {
-          "label": "App mobile companion",
+          "label": "Companion mobile",
           "keywords": "mobile, companion, telefono, associa, qr, ipad, remoto"
         },
         "registeredProjects": {
@@ -210,7 +210,7 @@
           "keywords": "progetti, rimuovi progetto, repository, registrati, projects"
         },
         "budgetAlerts": {
-          "label": "Limite giornaliero globale",
+          "label": "Limite giornaliero dell’app",
           "keywords": "budget, giornaliero, costo, spesa, limite, avviso, denaro"
         },
         "notifications": {
@@ -222,7 +222,7 @@
           "keywords": "webhook, http, slack, discord, eventi, notifica"
         },
         "updateChannel": {
-          "label": "Canale degli aggiornamenti",
+          "label": "Canale di aggiornamento",
           "keywords": "canale, aggiornamenti, beta, stabile, versione, update channel"
         },
         "appUpdate": {
@@ -266,7 +266,7 @@
           "keywords": "branch, integrazione, main, branch base, git, destinazione del merge"
         },
         "worktreeEnv": {
-          "label": "Ambiente del worktree",
+          "label": "Ambiente dei worktree",
           "keywords": "worktree, ambiente, env, variabili, .env, dipendenze, installa"
         },
         "agentEnv": {
@@ -282,7 +282,7 @@
           "keywords": "budget, giornaliero, costo, spesa, limite, pausa"
         },
         "agentAudit": {
-          "label": "Audit delle azioni degli agenti",
+          "label": "Registro delle azioni degli agenti",
           "keywords": "audit, azioni degli agenti, registro, chiamate agli strumenti, cronologia"
         },
         "specRules": {
@@ -355,11 +355,11 @@
       "toggleLeftSidebar": "Mostra/nascondi barra laterale sinistra",
       "toggleTerminal": "Mostra/nascondi pannello terminale",
       "toggleAgent": "Mostra/nascondi chat dell'agente",
-      "navigateProjectPage": "Vai alla pagina del progetto (Board/Analytics/Impostazioni)",
+      "navigateProjectPage": "Vai alla pagina del progetto (Board/Statistiche/Impostazioni)",
       "switchProject": "Passa al progetto per posizione",
       "paletteJumpBackIn": "Aprire una riga di «Riprendi» con la palette ⌘K aperta",
-      "goDashboard": "Vai alla Dashboard",
-      "goAnalytics": "Vai ad Analytics",
+      "goDashboard": "Vai alla Board",
+      "goAnalytics": "Vai alle Statistiche",
       "goSettings": "Vai alle Impostazioni",
       "nextItem": "Elemento successivo nell'elenco",
       "prevItem": "Elemento precedente nell'elenco",
@@ -369,11 +369,11 @@
       "historyBackForward": "Torna indietro / vai avanti al luogo precedente o successivo",
       "undoLast": "Annulla l'ultima modifica",
       "openInbox": "Apri Da gestire",
-      "boardSelect": "Bacheca: seleziona / deseleziona la spec a fuoco",
-      "boardSelectClick": "Bacheca: il clic alterna una spec, Maiusc+clic seleziona un intervallo",
-      "boardSelectColumn": "Bacheca: seleziona tutte le spec della colonna",
-      "boardClearSelection": "Bacheca: deseleziona tutto",
-      "boardMove": "Bacheca: sposta la spec a fuoco (stato o rail)",
+      "boardSelect": "Board: seleziona / deseleziona la spec a fuoco",
+      "boardSelectClick": "Board: il clic alterna una spec, Maiusc+clic seleziona un intervallo",
+      "boardSelectColumn": "Board: seleziona tutte le spec della colonna",
+      "boardClearSelection": "Board: deseleziona tutto",
+      "boardMove": "Board: sposta la spec a fuoco (stato o rail)",
       "splitFocusPane": "Vai al riquadro missione successivo / precedente",
       "splitMaximize": "Massimizza o ripristina il riquadro missione attivo",
       "splitEqualize": "Uniforma i riquadri missione",
@@ -387,10 +387,10 @@
     },
     "searchLabel": "Cerca scorciatoie e guide",
     "searchPlaceholder": "Cerca scorciatoie e guide…",
-    "noShortcuts": "Nessuna scorciatoia corrisponde a “{{query}}”.",
+    "noShortcuts": "Nessuna scorciatoia corrisponde a «{{query}}».",
     "guidesHeading": "Dalla guida",
     "openGuide": "Apri la guida: {{title}}",
-    "noGuides": "Nessuna guida corrisponde a “{{query}}”."
+    "noGuides": "Nessuna guida corrisponde a «{{query}}»."
   },
   "update": {
     "title": {
@@ -451,7 +451,7 @@
   },
   "notifications": {
     "attention": {
-      "openInbox": "Apri la posta in arrivo",
+      "openInbox": "Apri Da gestire",
       "actions": {
         "answer": "Rispondi",
         "review": "Rivedi",

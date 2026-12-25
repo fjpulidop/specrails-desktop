@@ -18,18 +18,18 @@ Eine gute Faustregel: Fang in Mission an. Geh zum Board, um zu sehen, wo jede Sp
 
 Wähle **Neue Mission**, wähle das Projekt, das KI-Modell und den Aufwand und schreib, was du willst. Siehe [deine erste Mission](../missions/1-first-mission.md).
 
-Das **Seitenpanel** rechts öffnet die Arbeit, ohne das Gespräch zu verlassen: **Rails**, **Specs**, **Analytics**, **Browser**, **Terminal** und **Dateien**. Es ist anfangs ausgeblendet; zeige es mit der Schaltfläche am rechten Ende der Titelleiste.
+Das **Seitenpanel** rechts öffnet die Arbeit, ohne das Gespräch zu verlassen: **Rails**, **Specs**, **Analysen**, **Browser**, **Terminal** und **Dateien**. Es ist anfangs ausgeblendet; zeige es mit der Schaltfläche am rechten Ende der Titelleiste.
 
 ## Board
 
 Das Board zeigt die [Specs](../specs/1-specs-and-the-board.md) des Projekts, jede Karte mit dem Zustand ihrer Spec. Daneben listen die [Rails](../building/1-live-or-alone.md#rails-list) die Specs, die der Agent allein baut, mit den [Ketten](../building/4-chains.md) darüber. **Neue Spec** öffnet eine neue Mission: Jede Spec entsteht aus einem Gespräch.
 
-Die rechte Seitenleiste hat die Seiten des Projekts: **Dashboard**, **Analytics**, **Code** und **Projekteinstellungen**.
+Die rechte Seitenleiste hat die Seiten des Projekts: **Board**, **Analysen**, **Code** und **Projekteinstellungen**.
 
 ## Was beide Modi gemeinsam haben
 
 - **Linke Seitenleiste**: der Moduswechsel, **Plugins** und deine Projekte mit ihren Missionen. Jede Seitenleiste ist entweder sichtbar oder ausgeblendet. Nutze die Schaltflächen an den Enden der Titelleiste; ziehe an der Kante einer Seitenleiste, um ihre Breite zu ändern.
-- **Titelleiste**: **Analytics aller Projekte**, **Companion**, **Doku**, **Einstellungen** und der [Posteingang](7-the-inbox.md). Bei einem Graphite-Theme wechselt eine Sonne oder ein Mond zwischen hell und dunkel.
+- **Titelleiste**: **Analysen aller Projekte**, **Companion**, **Doku**, **Einstellungen** und die [Liste „Offen“](7-the-inbox.md). Bei einem Graphite-Design wechselt eine Sonne oder ein Mond zwischen hell und dunkel.
 - **Profile**, links in der Titelleiste, bestimmt, welche Projekte du siehst: die, die nur auf diesem Computer sind, oder die eines [Cloud-Profils](../cloud/1-profiles.md).
 - Die Schaltflächen **Zurück** und **Vor** in der Titelleiste führen zu Orten, die du besucht hast. Klicke mit der rechten Maustaste auf eine, um eine Liste zu sehen.
 
@@ -69,7 +69,7 @@ Drücke **?** für die vollständige Liste; ihr Suchfeld durchsucht auch diesen 
 | **Cmd+K** | Suchen und Aktionen ausführen |
 | **Cmd+B**, **Option+Cmd+B** | Linke oder rechte Seitenleiste ein- oder ausblenden |
 | **Cmd+J** | Terminal ein- oder ausblenden |
-| **Cmd+Shift+I** (**Ctrl+Alt+I**) | Posteingang |
+| **Cmd+Shift+I** (**Ctrl+Alt+I**) | Liste „Offen“ |
 | **Option+Cmd+1** bis **9** | Projekt wechseln |
 | **Cmd+[**, **Cmd+]** (auch **Alt+←**, **Alt+→**) | Zurück, vor |
 | **Cmd+Z** | Die letzte Änderung rückgängig machen |

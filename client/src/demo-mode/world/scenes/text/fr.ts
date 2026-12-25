@@ -117,7 +117,7 @@ export const fr: SceneTexts = {
     review: 'Les trois changements utilisent le même format de position, et une commande sans position affiche un message clair. Aucun constat bloquant.',
     readyLive: 'C’est prêt : chaque critère a sa preuve, dans le dépôt concerné. Si tout vous convient, livrez : chaque dépôt aura sa propre pull request.',
     readyAlone: 'Chaque critère a sa preuve et la revue n’a rien trouvé de bloquant. Je livre maintenant, avec une pull request dans chaque dépôt.',
-    anything: 'Ceci est une démo, mes réponses sont donc écrites à l’avance. Le reste est réel : appuyez sur « Ajouter un projet », ouvrez les réglages d’un projet pour voir ses dépôts, ou revenez à la mission qui en propose un.',
+    anything: 'Ceci est une démo, mes réponses sont donc écrites à l’avance. Le reste est réel : appuyez sur « Ajouter un projet », ouvrez les paramètres d’un projet pour voir ses dépôts, ou revenez à la mission qui en propose un.',
     others: { app: 'Recherche plus rapide sur la page des commandes', docs: 'Un guide pour les nouveaux clients' },
     cards: { app: ['Exporter les clients en CSV', 'Filtrer les commandes par date', 'Factures en PDF'], docs: ['Premiers pas, en cinq minutes', 'Rechercher dans la documentation'] },
   },
@@ -142,7 +142,7 @@ export const fr: SceneTexts = {
       done: 'Les trois Specs sont terminées, toutes dans la pull request #{pull}, et ses vérifications passent. Je la fusionne ?',
     },
     idea: {
-      message: 'Les clients doivent pouvoir renouveler une commande passée en un clic.',
+      message: 'Les clients doivent pouvoir renouveler en un clic une commande déjà passée.',
       looks: 'Je regarde d’abord comment fonctionnent aujourd’hui les commandes et le panier.',
       found: 'Le panier sait déjà ajouter plusieurs produits à la fois : on peut s’en servir pour renouveler une commande. L’Intent est prêt : vous n’avez rien à décider.',
       relay: 'La mission a regardé le code et écrit l’Intent. Voici comment nous saurons que c’est terminé :',
@@ -161,7 +161,7 @@ export const fr: SceneTexts = {
     merge: { done: 'Pull request fusionnée. Ce qu’elle livrait est désormais fermé sur le tableau.', declined: 'D’accord, je n’y touche pas. La pull request reste ouverte.', notReady: 'Elle ne peut pas encore être fusionnée : ses vérifications sont en cours. Redemandez-moi dans un instant.' },
     anything: 'Ceci est une démo, mes réponses sont donc écrites à l’avance. Essayez l’une des suggestions ci-dessous : ce que je fais agit sur la vraie app, juste à côté.',
     again: {
-      title: 'Renouveler une commande passée', problem: 'Les clients qui commandent la même chose chaque mois doivent rechercher chaque produit à nouveau.', outcome: 'Une commande passée peut être renouvelée en un clic.',
+      title: 'Renouveler une commande passée', problem: 'Les clients qui commandent la même chose chaque mois doivent rechercher chaque produit à nouveau.', outcome: 'Une commande déjà passée peut être renouvelée en un clic.',
       criteria: ['Chaque commande passée a un bouton « Commander à nouveau » qui remplit le panier avec ses produits.', 'Ce qui n’est plus en vente est laissé de côté, et le client en est informé.'],
       shown: ['Un test clique dessus et retrouve les mêmes produits dans le panier.', 'Un test renouvelle une commande dont un produit n’est plus en vente et lit le message.'],
       steps: [{ name: 'Remplir le panier à partir d’une commande', says: 'Le panier sait déjà ajouter plusieurs produits à la fois. Je m’en sers.' }, { name: 'Ajouter le bouton « Commander à nouveau »', says: 'Maintenant le bouton, dans la liste des commandes et dans chaque commande.' }],
@@ -169,7 +169,7 @@ export const fr: SceneTexts = {
     },
   },
   companion: {
-    asked: 'Les clients doivent pouvoir renouveler une commande passée en un clic.',
+    asked: 'Les clients doivent pouvoir renouveler en un clic une commande déjà passée.',
     question: 'J’ai regardé la page des commandes et le panier. Une chose ne dépend que de vous : si un produit coûte aujourd’hui plus cher qu’au moment de la commande, faut-il appliquer le prix du jour ou l’ancien ?',
     price: 'Si un produit coûte plus cher aujourd’hui, quel prix appliquer ?',
     understood: 'Compris. L’Intent est prêt, avec cette décision. S’il dit bien ce que vous voulez, laissez-le-moi : je le construis seul pendant votre absence.',

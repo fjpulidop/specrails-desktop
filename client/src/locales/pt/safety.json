@@ -3,11 +3,11 @@
     "blocked": "Bloqueado pela política do Specrails",
     "rules": {
       "git-force-push": "Push forçado",
-      "git-push-protected": "Push para a branch de integração",
-      "git-push-delete": "Eliminação de branch remota",
+      "git-push-protected": "Push para o branch de integração",
+      "git-push-delete": "Eliminação de um branch remoto",
       "git-reset-hard": "git reset --hard fora do branch da Spec",
-      "git-branch-delete": "Eliminação de branch",
-      "gh-pr-merge": "Merge de uma pull request",
+      "git-branch-delete": "Eliminação de um branch",
+      "gh-pr-merge": "Integração de um pull request",
       "rm-outside-run": "Eliminar fora da cópia da Spec",
       "secret-access": "Acesso a credenciais",
       "policy-tamper": "Alteração dos ficheiros da política",
@@ -28,7 +28,7 @@
     "missions_other": "{{count}} missões estavam no meio de um turno",
     "untitled": "Missão sem título",
     "trigger": {
-      "quit": "Aplicação fechada",
+      "quit": "App fechada",
       "update": "Atualização instalada",
       "crash": "Paragem inesperada"
     },

@@ -72,7 +72,7 @@ describe('SpecsBoard', () => {
   it('shows empty state when no tickets', () => {
     render(<SpecsBoard tickets={[]} isLoading={false} onTicketClick={onTicketClick} />)
     expect(screen.getByText('No specs yet')).toBeInTheDocument()
-    expect(screen.getByText(/Click "New spec" to get started/i)).toBeInTheDocument()
+    expect(screen.getByText(/Click “New spec” to get started/i)).toBeInTheDocument()
   })
 
   it('shows load error with Retry instead of the empty state', () => {
@@ -228,7 +228,7 @@ describe('SpecsBoard', () => {
       { route: '/?status=all' },
     )
     expect(screen.queryByText('No specs yet')).not.toBeInTheDocument()
-    expect(screen.queryByText(/Click "New spec" to get started/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Click “New spec” to get started/i)).not.toBeInTheDocument()
     expect(screen.getByText('Closed · 1')).toBeInTheDocument()
   })
 

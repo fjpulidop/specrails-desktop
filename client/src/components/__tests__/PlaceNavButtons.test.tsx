@@ -99,7 +99,7 @@ describe('PlaceNavButtons', () => {
     act(() => nav('/activity'))
     fireEvent.contextMenu(back())
     const items = screen.getAllByRole('menuitem').map((i) => i.textContent)
-    expect(items).toEqual(['Analytics', 'Code', 'Dashboard'])
+    expect(items).toEqual(['Analytics', 'Code', 'Board'])
     fireEvent.click(screen.getByRole('menuitem', { name: 'Code' }))
     expect(url()).toBe('/code')
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()

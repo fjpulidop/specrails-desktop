@@ -10,7 +10,7 @@ Hablar con el agente es la forma principal de trabajar con Specrails. Esta pági
 
 ## Mira qué consume una misión
 
-**Consumo**, junto al cuadro de mensaje, muestra los tokens y el coste de la misión, por agente: el agente principal y sus sub-agentes. Te avisa cuando la conversación ocupa la mayor parte de la ventana del agente. Cuando está casi llena, `/compact` (o **Empezar de cero con un resumen**) inicia una sesión nueva que solo conoce un resumen de la misión. Tu historial se conserva.
+**Consumo**, junto al cuadro de mensaje, muestra los tokens y el coste de la misión, por agente: el agente principal y sus subagentes. Te avisa cuando la conversación ocupa la mayor parte de la ventana del agente. Cuando está casi llena, `/compact` (o **Empezar de cero con un resumen**) inicia una sesión nueva que solo conoce un resumen de la misión. Tu historial se conserva.
 
 ## Trabaja en varias misiones a la vez
 
@@ -27,9 +27,9 @@ Hablar con el agente es la forma principal de trabajar con Specrails. Esta pági
 
 Selecciona texto en una misión para volver a usarlo: **Preguntar sobre esto** (una pregunta aparte que no se guarda), **Añadir a la misión** o **Empezar una misión aparte**.
 
-## Sub-agentes {#sub-agents}
+## Subagentes {#sub-agents}
 
-Algunos proveedores reparten una tarea entre sub-agentes que trabajan en paralelo. Están activados por defecto, y cada uno suma al coste. Desactívalos en **Ajustes del proyecto ▸ Sub-agentes**, o elige ahí, en **Ejecutar sub-agentes con**, otro proveedor y otro modelo para ellos.
+Algunos proveedores reparten una tarea entre subagentes que trabajan en paralelo. Están activados por defecto, y cada uno suma al coste. Desactívalos en **Ajustes del proyecto ▸ Subagentes**, o elige ahí, en **Ejecutar subagentes con**, otro proveedor y otro modelo para ellos.
 
 ## Conectores
 

@@ -1,5 +1,5 @@
 {
-  "openWithSummary": "アプリのリソース: 実行中のプロセス {{count}} 個。詳細を表示",
+  "openWithSummary": "アプリのリソース：実行中のプロセス {{count}} 個。詳細を表示",
   "title": "アプリのリソース",
   "subtitle": "Specrails が起動したすべてのもの",
   "cpu": "CPU",
@@ -8,7 +8,7 @@
   "memoryByCategory": "ソース別メモリ",
   "source": "ソース",
   "loading": "計測中…",
-  "error": "リソースを読み取れませんでした: {{error}}",
+  "error": "リソースを読み取れませんでした：{{error}}",
   "unsupported": "このシステムではリソース使用量を取得できません。",
   "empty": "実行中のものはありません",
   "toggleCategory": "{{category}} を表示/非表示",
@@ -55,7 +55,7 @@
     "pending": "取得中",
     "stale": "プロセス終了済み",
     "release": "解放",
-    "releaseConfirm": "{{name}} のスロット {{slot}} を解放しますか?そのコマンドは実行を続け、列の次が開始します。",
+    "releaseConfirm": "{{name}} のスロット {{slot}} を解放しますか？そのコマンドは実行を続け、列の次が開始します。",
     "releaseYes": "解放する",
     "releaseNo": "そのまま",
     "releaseFailed": "スロットを解放できませんでした",
@@ -66,7 +66,7 @@
   "memoryNotice": {
     "swapped": "スワップ {{size}}",
     "inRamHint": "RAM 上のメモリ。シミュレーターが圧縮またはスワップアウトしたメモリは別に表示します。",
-    "runaway": "このデバイス内の {{process}} が {{size}}(うちスワップ {{swapped}})を使用しています。シミュレーターのメモリリークの可能性が高いです。デバイスを停止すると解放されます。",
+    "runaway": "このデバイス内の {{process}} が {{size}}（うちスワップ {{swapped}}）を使用しています。シミュレーターのメモリリークの可能性が高いです。デバイスを停止すると解放されます。",
     "shutDown": "停止",
     "shutDownLabel": "{{device}} を停止",
     "done": "{{device}} を停止しています。次にアプリをテストするときに再び起動します。",
@@ -74,9 +74,9 @@
   },
   "devices": {
     "title": "実行中のデバイス",
-    "description": "Tapflow が実行しているシミュレーターとエミュレーター(起動元を問わず)。",
-    "shutDownList_one": "実行中のデバイス {{count}} 台: 停止",
-    "shutDownList_other": "実行中のデバイス {{count}} 台: 停止",
+    "description": "Tapflow が実行しているシミュレーターとエミュレーター（起動元を問わず）。",
+    "shutDownList_one": "実行中のデバイス {{count}} 台：停止",
+    "shutDownList_other": "実行中のデバイス {{count}} 台：停止",
     "failed": "できませんでした。もう一度お試しください。"
   }
 }

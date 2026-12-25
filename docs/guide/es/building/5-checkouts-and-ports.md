@@ -4,7 +4,7 @@ Una Spec se construye en un checkout propio: un worktree de Git por cada reposit
 
 ## Ramas
 
-Cada checkout parte de la rama de integración del repositorio (**Ajustes del proyecto ▸ Rama base**, o la de cada repositorio en **General**). Volver a construir la Spec, o relanzarla, sigue en los mismos checkouts. Una [cadena](4-chains.md) usa un solo checkout y una sola rama para todas sus Specs.
+Cada checkout parte de la rama de integración del repositorio (**Ajustes del proyecto ▸ Rama**, o la de cada repositorio en **General**). Volver a construir la Spec, o relanzarla, sigue en los mismos checkouts. Una [cadena](4-chains.md) usa un solo checkout y una sola rama para todas sus Specs.
 
 Specrails no deja ninguno de sus propios archivos en el checkout, y solo Specrails hace commit y push desde él.
 

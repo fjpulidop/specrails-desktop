@@ -1,7 +1,7 @@
 {
   "entry": {
     "try": "Provalo su un progetto di esempio",
-    "cost": "Dare un'occhiata è gratis. Eseguire una spec costa circa {{usd}} (≈ stima).",
+    "cost": "Dare un'occhiata è gratis. Costruire una Spec costa circa {{usd}} (≈ stima).",
     "local": "Dare un'occhiata è gratis. Gira sul tuo motore locale, senza costi API.",
     "recordedOnly": "Nessun provider di IA è ancora pronto, quindi puoi guardare un'esecuzione registrata."
   },
@@ -10,14 +10,14 @@
     "description": "Un piccolo gioco e tre spec già pronte. Vedrai una spec costruita su un rail e consegnata, senza toccare il tuo codice.",
     "gets": {
       "repo": "Un piccolo gioco web ({{name}}) nel suo repository git",
-      "specs": "Tre spec già pronte sulla tua bacheca",
-      "nothingRuns": "Non viene eseguito nulla finché non premi Esegui"
+      "specs": "Tre Spec già pronte sul tuo Board",
+      "nothingRuns": "Non viene costruito nulla finché non lo dici tu"
     },
     "folder": "Cartella",
     "folderHint": "Creata qui, nella tua cartella personale. Una cartella esistente non viene mai sovrascritta.",
     "choose": "Scegli cartella",
     "chooseTitle": "Scegli dove creare l'esempio",
-    "runLater": "Quando eseguirai una spec più avanti",
+    "runLater": "Quando costruirai una Spec più avanti",
     "localAlso": "Anche il tuo motore locale ({{engine}}) è disponibile, senza costi API.",
     "noProvider": "Nessun provider di IA è ancora pronto. Puoi comunque creare l'esempio e guardare un'esecuzione registrata.",
     "notSignedIn": "Il tuo provider di IA è installato ma non ha effettuato l'accesso. Puoi comunque creare l'esempio e guardare un'esecuzione registrata.",
@@ -71,9 +71,9 @@
     "started": "Avviata. Richiede circa {{low}}–{{high}} min; seguila nel rail.",
     "delivered": "Consegnata: ogni criterio ha la sua prova. Apri la Spec per vederla.",
     "stopped": "Si è fermata prima di finire. Apri la Spec per vedere perché e continuare.",
-    "cta": "Esegui la prima spec",
+    "cta": "Costruisci la prima Spec",
     "launching": "Avvio…",
-    "overBudget": "Il limite di oggi è già stato raggiunto. Aumentalo in Analytics ▸ Limiti di spesa, poi riprova.",
+    "overBudget": "Il limite di oggi è già stato raggiunto. Aumentalo in Statistiche ▸ Limiti di spesa, poi riprova.",
     "failed": "Impossibile avviare la spec. Riprova.",
     "failedDetail": "Impossibile avviare la spec: {{detail}}"
   },
@@ -187,7 +187,7 @@
       },
       "topbar": {
         "title": "Tutto il resto, quassù",
-        "body": "Da sinistra a destra: cosa è in esecuzione, i costi, il telefono con Companion, la guida, le impostazioni e chiaro o scuro. La posta in arrivo raccoglie ciò che attende una tua decisione."
+        "body": "Da sinistra a destra: cosa è in esecuzione, i costi, il telefono con Companion, la guida, le impostazioni e chiaro o scuro. «Da gestire» raccoglie ciò che attende una tua decisione."
       },
       "footer": {
         "title": "Tieni tutto sotto controllo",
@@ -213,11 +213,11 @@
       },
       "review": {
         "title": "L’ultima parola è tua",
-        "body": "Quando un rail consegna, la pull request della Spec ti aspetta. Quando uno si ferma, la posta in arrivo dice perché e cosa puoi fare."
+        "body": "Quando un rail consegna, la pull request della Spec ti aspetta. Quando uno si ferma, «Da gestire» dice perché e cosa puoi fare."
       },
       "pages": {
         "title": "Il resto del progetto",
-        "body": "Analytics, codice e impostazioni di questo progetto."
+        "body": "Statistiche, codice e impostazioni di questo progetto."
       },
       "chat": {
         "title": "L’agente è anche qui",

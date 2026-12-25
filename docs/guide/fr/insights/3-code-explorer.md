@@ -18,7 +18,7 @@ Un résumé en langage simple apparaît au-dessus du code. **Générer le résum
 
 Sous le code, **Histoire de construction** liste chaque Spec qui a construit le fichier. **Expliquer ce changement** écrit une courte explication de l'une d'elles.
 
-Les résumés et les explications utilisent l'IA. **Paramètres ▸ Code** fixe leur langue et un **Plafond mensuel (USD)**.
+Les résumés et les explications utilisent l'IA. **Paramètres ▸ Code** fixe leur langue et une **Limite mensuelle (USD)**.
 
 ## Suivre une Spec
 

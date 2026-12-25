@@ -24,7 +24,7 @@ Depois escolha **O que falta neste computador**, no menu do perfil, em **Defini�
 
 Só um computador de cada vez constrói uma Spec ou escreve numa missão. Para continuar com ela neste, abra-a e escolha **Continuar aqui**. O outro computador detém-se assim que souber.
 
-- **Uma Spec** que estava a ser construída espera aqui, parada, até a iniciar. Parte do que já estava entregue ou, se não havia nada, do ramo do projeto. O trabalho por entregar fica no outro computador.
+- **Uma Spec** que estava a ser construída espera aqui, parada, até a iniciar. Parte do que já estava entregue ou, se não havia nada, do branch do projeto. O trabalho por entregar fica no outro computador.
 - **Uma Spec de uma cadeia** vem com a cadeia inteira, que espera até a lançar de novo.
 - **Uma missão** continua a partir das suas mensagens. O agente daqui sabe o que foi dito, não o que o outro recordava além disso, e as alterações que não foram enviadas para o repositório ficam lá.
 - **Uma missão que está a construir uma Spec** vem com essa Spec. O Specrails avisa-o antes de você dizer que sim.
@@ -43,7 +43,7 @@ Já para iniciar uma construção, para entregar, para integrar e para continuar
 
 ## O que gastam {#spending}
 
-Quando outro computador gastou alguma coisa, as **Análises** somam tudo e dizem, por baixo do total, quanto gastou cada um. No topo, escolha **Todos os computadores** ou **Este computador**. Os outros partilham o que gastaram por dia, não cada chamada, por isso **Top specs** e **Todas as invocações** só mostram o que este computador fez.
+Quando outro computador gastou alguma coisa, as **Estatísticas** somam tudo e dizem, por baixo do total, quanto gastou cada um. No topo, escolha **Todos os computadores** ou **Este computador**. Os outros partilham o que gastaram por dia, não cada chamada, por isso **Top specs** e **Todas as invocações** só mostram o que este computador fez.
 
 Os limites de gasto aplicam-se a cada computador em separado. Com um limite diário de 10 dólares, dois computadores podem gastar 20 entre os dois. Uma Spec que continuar noutro volta a ter lá o limite inteiro.
 

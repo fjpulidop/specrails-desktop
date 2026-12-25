@@ -26,7 +26,7 @@
     "customModel": "Alias personnalisé…",
     "discoveredModels": "Modèles découverts",
     "noModels": "Aucun modèle découvert pour l'instant : testez la connexion.",
-    "rates": "Tarifs (USD par 1M de jetons, facultatif)",
+    "rates": "Tarifs (USD par 1M de tokens, facultatif)",
     "ratesHint": "Les coûts sont affichés comme des estimations ; laissez les deux vides et le coût reste inconnu.",
     "inputRate": "Entrée par 1M",
     "outputRate": "Sortie par 1M",

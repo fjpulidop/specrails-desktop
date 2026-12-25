@@ -1,7 +1,7 @@
 {
   "entry": {
     "try": "Try it on a sample project",
-    "cost": "Looking around is free. Running a spec costs about {{usd}} (≈ estimate).",
+    "cost": "Looking around is free. Building a Spec costs about {{usd}} (≈ estimate).",
     "local": "Looking around is free. Runs on your local engine, with no API cost.",
     "recordedOnly": "No AI provider is ready yet, so you can watch a recorded run instead."
   },
@@ -11,13 +11,13 @@
     "gets": {
       "repo": "A small web game ({{name}}) in its own git repository",
       "specs": "Three ready-made specs on your board",
-      "nothingRuns": "Nothing runs until you press Run"
+      "nothingRuns": "Nothing is built until you say so"
     },
     "folder": "Folder",
     "folderHint": "Created here, inside your home folder. An existing folder is never overwritten.",
     "choose": "Choose folder",
     "chooseTitle": "Choose where to create the sample",
-    "runLater": "When you run a spec later",
+    "runLater": "When you build a Spec later",
     "localAlso": "Your local engine ({{engine}}) is also available, with no API cost.",
     "noProvider": "No AI provider is ready yet. You can still create the sample and watch a recorded run.",
     "notSignedIn": "Your AI provider is installed but not signed in. You can still create the sample and watch a recorded run.",
@@ -71,7 +71,7 @@
     "started": "Started. It takes about {{low}}–{{high}} min; follow it in the rail.",
     "delivered": "Delivered: each criterion has its proof. Open the Spec to see it.",
     "stopped": "It stopped before it was finished. Open the Spec to see why and go on.",
-    "cta": "Run the first spec",
+    "cta": "Build the first Spec",
     "launching": "Starting…",
     "overBudget": "Today's limit is already reached. Raise it in Analytics ▸ Spend limits, then try again.",
     "failed": "Couldn’t launch the spec. Try again.",
