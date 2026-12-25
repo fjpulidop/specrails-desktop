@@ -34,7 +34,7 @@ import { useSpecStanding } from '../../hooks/useSpecStanding'
 import { agreementStore, type Agreement, type Started } from '../../lib/agreement-store'
 import type { CardSays } from '../../lib/intent-card'
 import { specApi, type AgreeNeeds } from '../../lib/spec-record-api'
-import { deliveryLinks, openMarks, untouchedQuestions, type SpecStanding } from '../../lib/spec-record'
+import { deliveryLinks, openMarks, personTasks, untouchedQuestions, type SpecStanding } from '../../lib/spec-record'
 import { IN_VIEW } from '../intent-card/card-parts'
 import { SavedFolds } from '../intent-card/CardFolds'
 import { IntentCard } from '../intent-card/IntentCard'
@@ -180,10 +180,15 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
       {!isIntent && (
         <header tabIndex={-1} className="flex min-w-0 flex-wrap items-start gap-x-2 gap-y-1.5 outline-none">
           <div className="min-w-0 flex-1">
-            {heading && <h2 className="break-words text-title text-foreground" data-testid="spec-panel-title">{record.title || t('untitled')}</h2>}
+            {/* As on the card of its Intent: agreeing to it does not move its name. */}
+            {heading && (
+              <div className="mb-1 flex min-w-0 items-baseline gap-1.5">
+                <span className="num shrink-0 font-mono text-caption text-muted-foreground">#{record.id}</span>
+                <h2 className="min-w-0 break-words text-strong text-foreground" data-testid="spec-panel-title">{record.title || t('untitled')}</h2>
+              </div>
+            )}
             <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-muted-foreground">
-              {heading && <span className="num font-mono">#{record.id}</span>}
-              <StandingPill state={record.state} standing={standing.standing} seen={seen} quiet={standing.standing === 'watching-ci' || (record.state === 'building' && !standing.usage?.turnLive)} data-testid="spec-panel-state" />
+              <StandingPill state={record.state} standing={standing.standing} seen={seen} isReady={!elsewhere && personTasks(standing)[0]?.kind === 'deliver'} quiet={standing.standing === 'watching-ci' || (record.state === 'building' && !standing.usage?.turnLive)} data-testid="spec-panel-state" />
               {(record.state === 'building' || record.state === 'delivered') && record.mode && (
                 <span className="inline-flex items-center gap-1" data-testid="spec-panel-mode">{mode === 'alone' ? <TrainTrack className="h-3 w-3" aria-hidden /> : <UserRound className="h-3 w-3" aria-hidden />}{t(`mode.${mode}`)}</span>
               )}

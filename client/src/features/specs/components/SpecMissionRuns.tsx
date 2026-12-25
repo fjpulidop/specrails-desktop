@@ -84,6 +84,7 @@ function planRun(t: SpecT, chain: SpecChain, projectId: string, conversationId: 
   return {
     key: planRunKey(chain.id),
     label: t('chain.label'),
+    title: chain.name,
     tone,
     state: view ? (walk ? 'working' : STAGE_STATE[view.stage]) : abandoned ? 'blocked' : there && there.seen !== null && moves ? 'queued' : chainRunState(chain.standing),
     working: chain.standing === 'working' && (!there || there.seen === null),
@@ -168,6 +169,7 @@ export function useSpecLiveRuns({ conversationId, projectId }: MissionConversati
     const run: MissionLiveRun = {
       key: specRunKey(spec.id),
       label: summary.state === 'intent' ? t('strip.labelIntent') : t('strip.label'),
+      title: `#${spec.id} ${summary.title}`.trim(),
       tone, state, working,
       headline: <span data-testid="spec-strip-headline">{away && building ? `${t(`mode.${known?.record.mode ?? 'alone'}`)} · ${headline(t, summary, known, tasks)}` : abandoned ? t('strip.task.abandoned') : built && !left && (building || watching) ? tc('elsewhere.mark', { computer: built.computer.name }) : headline(t, summary, left ? null : known, tasks)}</span>,
       meta: meta(t, summary, known, agreement) || undefined,

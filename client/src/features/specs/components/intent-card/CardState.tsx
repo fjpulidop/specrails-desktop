@@ -40,6 +40,8 @@ export function failedWords(t: SpecT, reading: Pick<IntentReading, 'why' | 'deta
 /** What is said of a press that was not done because the card does not say what they had in front. */
 export const changedWords = (t: SpecT, { less }: ChangedMeanwhile): string => t(less ? 'card.takenOut' : 'card.changedSince')
 
+/** The ones whose words name Auto Check: who that is goes with them. */
+const NAMES_AUTO_CHECK: ReadonlySet<string> = new Set<IntentStage>(['checking', 'failed', 'unread', 'ready'])
 /** The line itself: the lamp and its words, what can be done about it, and under it what else there is to know. */
 export function StateLine({ stage, state, words, failed, looked = true, children }: { stage: string; state: RunState; words: string; /** It could not be read: `failedWords`. */ failed?: string; /** False: nobody looked at the project to write it. */ looked?: boolean; children?: ReactNode }) {
   const { t } = useTranslation('specPanel')
@@ -49,7 +51,7 @@ export function StateLine({ stage, state, words, failed, looked = true, children
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 pl-5 text-body text-muted-foreground">
         <span className="-ml-5 flex min-w-0 items-start gap-1.5">
           <span className="flex h-5 shrink-0 items-center"><RunStateGlyph state={state} size="sm" /></span>
-          <span role="status" className="min-w-0 break-words" data-testid="spec-intent-state-words">{words}</span>
+          <span role="status" title={NAMES_AUTO_CHECK.has(stage) ? t('card.check.what') : undefined} className="min-w-0 break-words" data-testid="spec-intent-state-words">{words}</span>
         </span>
         {children}
       </div>

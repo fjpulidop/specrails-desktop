@@ -87,6 +87,11 @@ describe('the one gesture', () => {
     beginning('spec-intent-title')
   })
 
+  it('has the limits right before what they are the limits of', async () => {
+    await card(read(), accepts())
+    expect([...screen.getByTestId('spec-intent-gesture').querySelectorAll('button')].map((button) => button.textContent)).toEqual(['Just save it', 'Limits…', 'Leave it to build alone', 'Build it now'])
+  })
+
   it('counts the questions that go with their recommended answer', async () => {
     const host = await card(read({ openQuestions: [separator(), separator({ question: 'What is the file called?' })] }), accepts())
     expect(note()).toHaveTextContent('With the recommended answer to 2 questions')

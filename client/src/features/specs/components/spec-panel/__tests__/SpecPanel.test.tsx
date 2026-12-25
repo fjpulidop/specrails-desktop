@@ -317,6 +317,22 @@ describe('a Spec that is being built, in the panel', () => {
     await waitFor(() => expect(notifyError).toHaveBeenCalledWith('It was not delivered', expect.objectContaining({ detail: 'The pull request could not be opened.' })))
   })
 
+  it('says that it is ready while it waits for their go-ahead, and not that it is being built', async () => {
+    await panel(building({}, { gaps: [] }))
+    expect(screen.getByTestId('spec-panel-state')).toHaveTextContent('Ready to deliver')
+    specStandingStore.reset()
+    await panel(building({}, { gaps: [{ kind: 'review', text: '' }] }))
+    expect(screen.getAllByTestId('spec-panel-state').at(-1)).toHaveTextContent('Being built')
+  })
+
+  it('says that Specrails does not answer, and not what the browser says of it', async () => {
+    await panel(building({}, { gaps: [] }))
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch') }))
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    fireEvent.click(screen.getAllByTestId('spec-deliver').at(-1)!)
+    await waitFor(() => expect(notifyError).toHaveBeenCalledWith('That could not be done', expect.objectContaining({ detail: 'Specrails is not answering. Try again.' })))
+  })
+
   it('says why it was not delivered in the person’s words, not in the ones its agent reads', async () => {
     await panel(building({}, { gaps: [] }), (call) => call.path.endsWith('/build/deliver') ? { body: { delivered: false, step: 'verification', why: 'checks-fail', reason: 'The verification does not pass: something fails because of the change.' } } : undefined)
     fireEvent.click(screen.getAllByTestId('spec-deliver').at(-1)!)

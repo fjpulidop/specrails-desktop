@@ -92,6 +92,8 @@ export interface MissionLiveRun {
   working?: boolean
   /** Plain words, inside the expand toggle. */
   headline: ReactNode
+  /** What the run is about. While its panel is open, and says how it stands, the strip shows this instead of the headline. */
+  title?: string
   /** Short non-interactive data after the headline (inside the toggle). */
   meta?: ReactNode
   // The run's primary action is DECLARED by its panel's content
