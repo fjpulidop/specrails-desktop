@@ -33,6 +33,7 @@ describe('what the agent building a Spec is told', () => {
     for (const kind of ['full', 'check'] as const) expect(reviewSystemPrompt(kind)).toContain(PROOF_BAR)
     // A project whose tests drive no page still has its page shown to work: that is what a review sends back most.
     expect(BUILD_INSTRUCTIONS).toContain('When the tests have nothing that drives what the person uses')
+    expect(BUILD_INSTRUCTIONS).toContain('with what the project and this computer already have (never a new dependency for it)')
   })
 
   it('writes to the person in the language of their Spec: what starts a build is not theirs', () => {
@@ -42,6 +43,9 @@ describe('what the agent building a Spec is told', () => {
   it('asks for the word of the person before anything is published only when they are there', () => {
     expect(modeInstructions('live')).toContain('it checks everything and stops before anything is published')
     expect(modeInstructions('live')).toContain('confirmed: true')
+    // Showing the work is started beside the delivery: neither waits for the other.
+    expect(modeInstructions('live')).toContain('Start it with background in the same message as deliver')
+    expect(modeInstructions('live')).toContain('Neither holds deliver back')
     expect(modeInstructions('alone')).not.toContain('confirmed')
     expect(modeInstructions('stopped')).toContain('Change nothing in the checkout')
   })

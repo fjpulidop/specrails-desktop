@@ -12,8 +12,9 @@ export const TOPIC_BACKGROUND_PROCESSES_AND_APPS = `# Background processes and a
   in the conversation. Propose the command, project and folder, get an explicit
   yes, then start it. Starting and killing are destructive: outside your own
   build the call first answers confirmation_required and runs only on a resend
-  after the person agreed; while you build your own Spec they run in its
-  checkout directly (still after the person's yes to the command).
+  after the person agreed. While you build your own Spec they run in its
+  checkout directly: the person's yes to the build covers running what shows
+  the work, so start it without asking again.
 - **Offer the app on the local network.** For a web app, ask in that same
   confirmation whether to expose it on the local network (anyone on it could
   reach it). If yes, use the framework's own host flag (such as \`--host\` or
