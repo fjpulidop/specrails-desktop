@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '../../../../../test-utils'
 
 vi.mock('../../../../../hooks/useSharedWebSocket', () => ({ useSharedWebSocket: () => ({ registerHandler: vi.fn(), unregisterHandler: vi.fn(), connectionStatus: 'connected' }) }))
@@ -9,6 +9,7 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn() } }))
 import { specChainsStore } from '../../../lib/spec-chains-store'
 import { specStandingStore } from '../../../lib/spec-standing-store'
 import type { CommandElsewhere, SpecChain, SpecStanding } from '../../../lib/spec-record'
+import { clock } from '../../intent-card/__tests__/intent-fixtures'
 import { ChainCard } from '../../spec-chain/ChainCard'
 import { chainOf } from '../../spec-chain/__tests__/chain-fixtures'
 import { SpecPanel } from '../SpecPanel'
@@ -17,7 +18,9 @@ import { fakeServer, specRecord, standingOf, type Call } from './spec-panel-fixt
 const CHECK: CommandElsewhere = { hash: 'h1', kind: 'verification', line: 'cd web && npm test', from: { computer: 'Studio' } }
 const PROOF: CommandElsewhere = { hash: 'h2', kind: 'proof', spec: 7, criterionId: 'C1', line: 'node check.js "a\\u{202e}b"' }
 
-beforeEach(() => { specStandingStore.reset(); specChainsStore.reset(); notifyError.mockReset() })
+let time: ReturnType<typeof clock>
+beforeEach(() => { specStandingStore.reset(); specChainsStore.reset(); notifyError.mockReset(); time = clock() })
+afterEach(() => time.reset())
 
 /** `waiting`: what the server says would run here and is not accepted; accepting leaves none. */
 function server(standing: SpecStanding, waiting: CommandElsewhere[], refuse = false): { calls: Call[] } {
@@ -74,10 +77,12 @@ describe('commands written elsewhere, before a Spec is built here', () => {
     fireEvent.keyDown(await screen.findByTestId('commands-dialog'), { key: 'Escape' })
     await waitFor(() => expect(screen.queryByTestId('commands-dialog')).toBeNull())
     expect(calls).toEqual([])
+    time.pass(1_000)
     fireEvent.click(screen.getByTestId('spec-build-live'))
     fireEvent.click(await screen.findByTestId('commands-without'))
     await waitFor(() => expect(paths(calls)).toEqual(['/tickets/7/build/start']))
     await waitFor(() => expect(screen.getByTestId('spec-build-live')).toBeEnabled())
+    time.pass(1_000)
     fireEvent.click(screen.getByTestId('spec-build-live'))
     fireEvent.click(await screen.findByTestId('commands-accept'))
     await waitFor(() => expect(paths(calls)).toEqual(['/tickets/7/build/start', '/tickets/7/build/commands/accept', '/tickets/7/build/start']))

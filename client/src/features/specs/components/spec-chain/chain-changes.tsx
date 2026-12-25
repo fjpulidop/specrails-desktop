@@ -24,13 +24,14 @@ export function useChainChanges(projectId: string, chain: SpecChain, run: Return
   const order = chain.members.map((member) => member.id)
   const reorder = (specs: number[]): void => {
     const end = agreementStore.beginChange(projectId, chain.id)
-    void run('order', async () => {
-      specChainsStore.apply(projectId, chain.id, await specApi.changeChain(projectId, chain.id, { specs }))
+    // In its turn: a yes that Specrails holds has come back before the plan is another one.
+    void run('order', () => agreementStore.inTurn(projectId, chain.id, async () => {
+      try { specChainsStore.apply(projectId, chain.id, await specApi.changeChain(projectId, chain.id, { specs })) }
+      catch (error) { agreementStore.notWritten(projectId, chain.id); throw error }
       onOrder?.(specs)
-      // They had pressed already: the plan as they have just put it is what they agree to.
-      const kept = agreementStore.read(projectId, chain.id)
-      if (kept?.state === 'kept') agreementStore.set(projectId, chain.id, { ...kept, seen: withOrder(kept.seen, specs) })
-    }).finally(end)
+      // They may have pressed already: the plan as they have just put it is what they agree to.
+      agreementStore.theyWrote(projectId, chain.id, (seen) => withOrder(seen, specs))
+    })).finally(end)
   }
   const move = (index: number, by: -1 | 1): void => {
     const next = [...order]

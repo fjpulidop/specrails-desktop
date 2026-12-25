@@ -15,6 +15,7 @@ import { useSpecChains, useSpecChainsSync } from '../../hooks/useSpecChains'
 import { specChainsStore } from '../../lib/spec-chains-store'
 import { specStandingStore } from '../../lib/spec-standing-store'
 import { specSummariesStore } from '../../lib/spec-summaries-store'
+import { clock } from '../intent-card/__tests__/intent-fixtures'
 import { SpecElsewhereMark } from '../SpecElsewhereMark'
 import { ChainCard } from '../spec-chain/ChainCard'
 import { chainOf, fakeChainServer, member } from '../spec-chain/__tests__/chain-fixtures'
@@ -25,8 +26,9 @@ const elsewhere = (item: Buildable, lastSeenAt = new Date().toISOString()): Buil
 const ago = (minutes: number): string => new Date(Date.now() - minutes * 60_000).toISOString()
 const step = { number: 3, of: 7, text: 'Put the total in the cart' }
 const building = (...builds: BuildView[]) => cloudView({ builds })
-beforeEach(() => { specStandingStore.reset(); specSummariesStore.reset(); specChainsStore.reset(); vi.clearAllMocks(); setApiProject('p1') })
-afterEach(() => { cleanup(); cloudStore.reset(); setApiProject(null); vi.unstubAllGlobals() })
+let time: ReturnType<typeof clock>
+beforeEach(() => { specStandingStore.reset(); specSummariesStore.reset(); specChainsStore.reset(); vi.clearAllMocks(); setApiProject('p1'); time = clock() })
+afterEach(() => { time.reset(); cleanup(); cloudStore.reset(); setApiProject(null); vi.unstubAllGlobals() })
 
 describe('a Spec another computer builds', () => {
   it('says so on its card, and nothing otherwise', () => {
@@ -180,6 +182,7 @@ describe('a Spec another computer builds', () => {
     fireEvent.click(screen.getByTestId('take-over-confirm'))
     await waitFor(() => expect(screen.queryByTestId('take-over-dialog')).toBeNull())
     // Asked now, it is about the chain from the start, although nobody has launched it.
+    time.pass(1_000)
     fireEvent.click(screen.getByTestId('take-over'))
     expect(await screen.findByTestId('take-over-dialog')).toHaveTextContent('Office stops building the whole chain')
     fireEvent.click(screen.getByTestId('take-over-confirm'))

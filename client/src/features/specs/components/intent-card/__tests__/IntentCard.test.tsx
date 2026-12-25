@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '../../../../../test-utils'
 
 vi.mock('../../../../../hooks/useSharedWebSocket', () => ({ useSharedWebSocket: () => ({ registerHandler: vi.fn(), unregisterHandler: vi.fn(), connectionStatus: 'connected' }) }))
@@ -7,19 +7,23 @@ vi.mock('../../../../../lib/notify-error', () => ({ notifyError: (...args: unkno
 
 import { cloudStore } from '../../../../cloud-profiles/lib/cloud-store'
 import { agreementStore } from '../../../lib/agreement-store'
+import { cardDrafts } from '../../../lib/card-drafts'
 import { specChainsStore } from '../../../lib/spec-chains-store'
 import { specStandingStore } from '../../../lib/spec-standing-store'
 import type { ReaderMark, SpecStanding } from '../../../lib/spec-record'
 import { SpecPanel } from '../../spec-panel/SpecPanel'
 import { resetFreshParts } from '../use-fresh-parts'
-import { archived, eyes, intentHost, intentRecord, intentStanding, separator } from './intent-fixtures'
+import { archived, clock, eyes, intentHost, intentRecord, intentStanding, separator } from './intent-fixtures'
 
-let see: (inFront: boolean) => void
+let see: ReturnType<typeof eyes>, time: ReturnType<typeof clock>
 beforeEach(() => {
-  specStandingStore.reset(); specChainsStore.reset(); agreementStore.reset(); cloudStore.reset(); resetFreshParts()
+  specStandingStore.reset(); specChainsStore.reset(); agreementStore.reset(); cardDrafts.reset(); cloudStore.reset(); resetFreshParts()
   notifyError.mockReset(); localStorage.clear()
-  see = eyes()
+  see = eyes(); time = clock()
 })
+afterEach(() => time.reset())
+/** Each press is one of its own, and not the second half of the one before. */
+const press = (button: HTMLElement): void => { time.pass(1_000); fireEvent.click(button) }
 
 /** The card in the panel of its mission. */
 async function card(initial: SpecStanding, answer?: Parameters<typeof intentHost>[1], over: { turnRunning?: boolean; heading?: boolean } = {}) {
@@ -46,7 +50,7 @@ describe('what the card of an Intent says', () => {
     // With the recommended answer, one criterion more: it is part of what they agree to.
     expect(texts('spec-intent-criterion')).toEqual([...intentRecord().criteria.map((criterion) => criterion.text), 'The file opens in columns in a spreadsheet in Spanish. From the recommended answer'])
     expect(texts('spec-intent-decision')).toEqual(['The button goes at the top, beside the search.', 'The file is named with the day: customers-2026-12-18.csv.'])
-    expect(texts('spec-intent-left')).toEqual(['Where does the code go? I decide it as I build'])
+    expect(texts('spec-intent-left')).toEqual(['Where does the code go? I will decide it as I build'])
     expect(screen.getByTestId('spec-intent-seeing')).toHaveTextContent('How you will see it: Open Customers')
     expect(texts('spec-intent-folds')).toEqual(['ProblemWhat I leave outWhat has to be respectedWhat I foundHistory'])
     for (const closed of [intentRecord().problem, 'Orders has its own there', 'src/customers/CustomerList.tsx']) expect(screen.queryByText(closed, { exact: false })).not.toBeInTheDocument()
@@ -62,7 +66,7 @@ describe('what the card of an Intent says', () => {
   const reading = (state: 'reading' | 'settling' | 'failed', over = {}) => ({ state, round: 1, startedAt: '', ...over })
   it.each([
     ['nobody has read it', intentStanding(intentRecord({ reading: undefined }), { stage: 'unread' }), 'Auto Check has not read it yet. That is done first', 'spec-auto-check'],
-    ['it changed since it was read', intentStanding(intentRecord({ readerSeen: {} }), { stage: 'unread' }), 'It changed since Auto Check read it. What changed is read first', 'spec-auto-check'],
+    ['it changed since it was read', intentStanding(intentRecord({ readerSeen: {} }), { stage: 'unread' }), 'It has changed since Auto Check read it. What changed is read first', 'spec-auto-check'],
     ['it is being read', intentStanding(intentRecord({ reading: reading('reading') }), { stage: 'checking' }), 'Auto Check is reading it with fresh eyes', null],
     ['the agent settles what came up', intentStanding(intentRecord({ reading: reading('settling') }), { stage: 'checking' }), 'Auto Check: the agent is settling what came up', null],
     ['it is ready', intentStanding(intentRecord()), 'Ready. Auto Check has read it', null],
@@ -142,8 +146,18 @@ describe('what the card of an Intent says', () => {
     expect(small).toHaveAttribute('srcdoc', expect.stringContaining('Customers'))
     // It is somebody else's page: nothing of it is in the app's own.
     expect(screen.queryByRole('heading', { name: 'Customers' })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'The button beside the search. See it large' }))
+    fireEvent.click(screen.getByRole('button', { name: 'The button beside the search. See it larger' }))
     expect(within(await screen.findByTestId('spec-intent-sketch-large')).getByTitle('The button beside the search')).toHaveAttribute('sandbox', '')
+  })
+
+  it('never folds how it will look: a small change shows its sketch too', async () => {
+    const drawn = { sketch: { hash: 'h1', at: '', note: 'Where the notice goes' } }
+    await card(intentStanding(intentRecord(drawn), { small: true }), (call) => call.path === '/tickets/7/record/sketch' ? { body: { html: '<h1>Customers</h1>', hash: 'h1' } } : undefined)
+    expect(within(await screen.findByTestId('spec-intent-sketch')).getByTitle('Where the notice goes')).toBeInTheDocument()
+    expect(screen.queryByTestId('spec-intent-seeing')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('spec-intent-details'))
+    expect(screen.getByTestId('spec-intent-seeing')).toBeInTheDocument()
+    expect(screen.getAllByTestId('spec-intent-sketch')).toHaveLength(1)
   })
 
   it('says of a step of a plan what its last criteria wait for', async () => {
@@ -176,8 +190,8 @@ describe('what they decide on it', () => {
     expect(semicolon).toHaveAttribute('aria-pressed', 'false')
     // What it may collide with is said once more, above the gesture.
     expect(screen.getByTestId('spec-intent-careful')).toHaveTextContent('Careful: whoever opens it in Spanish will see it all in one column.')
-    fireEvent.click(comma!)
-    await waitFor(() => expect(items(calls)).toEqual([{ question: 0, asked: 'What separates the columns?', option: 1 }, { question: 0, asked: 'What separates the columns?', open: true }]))
+    press(comma!)
+    await waitFor(() => expect(items(calls)).toEqual([{ question: 0, asked: 'What separates the columns?', option: 1, chosen: 'Comma' }, { question: 0, asked: 'What separates the columns?', open: true }]))
     await waitFor(() => expect(screen.queryByTestId('spec-intent-careful')).not.toBeInTheDocument())
   })
 
@@ -198,7 +212,7 @@ describe('what they decide on it', () => {
     window.removeEventListener('keydown', escaped)
     expect(escaped).not.toHaveBeenCalled()
     await waitFor(() => expect(screen.queryByTestId('spec-intent-answer')).not.toBeInTheDocument())
-    fireEvent.click(screen.getByTestId('spec-intent-other'))
+    press(screen.getByTestId('spec-intent-other'))
     // Enter says it. While a word is being composed, Enter only chooses the word.
     const again = screen.getByTestId('spec-intent-answer')
     fireEvent.change(again, { target: { value: 'Only the ones archived this year' } })
@@ -251,7 +265,7 @@ describe('what they decide on it', () => {
       host.now = intentStanding(intentRecord({ openQuestions: questions }), { version: `v${host.calls.length + 2}` })
     })
     expect(screen.queryByTestId('spec-intent-question')).not.toBeInTheDocument()
-    expect(texts('spec-intent-left')).toEqual(['Where does the code go? I decide it as I build', 'How long is the file kept? It is not kept'])
+    expect(texts('spec-intent-left')).toEqual(['Where does the code go? I will decide it as I build', 'How long is the file kept? It is not kept'])
     open('spec-intent-left')
     type(line('spec-intent-left').getByTestId('spec-intent-answer'), 'Beside the one of the orders')
     await waitFor(() => expect(texts('spec-intent-left')[0]).toContain('Where does the code go? Beside the one of the orders'))
@@ -261,7 +275,7 @@ describe('what they decide on it', () => {
     await waitFor(() => expect(texts('spec-intent-left')[1]).toContain('How long is the file kept? Thirty days'))
     expect(line('spec-intent-left', 1).getByText('Thirty days').closest('button')).toHaveAttribute('aria-pressed', 'true')
     expect(screen.queryByTestId('spec-intent-question')).not.toBeInTheDocument()
-    expect(items(calls)).toEqual([{ question: 0, asked: left.question, answer: 'Beside the one of the orders' }, { question: 1, asked: taken.question, option: 1 }])
+    expect(items(calls)).toEqual([{ question: 0, asked: left.question, answer: 'Beside the one of the orders' }, { question: 1, asked: taken.question, option: 1, chosen: 'Thirty days' }])
   })
 
   it('is asked of them again when nothing can go on without it', async () => {
@@ -319,7 +333,7 @@ describe('what they correct on it', () => {
     const rows = screen.getAllByTestId('spec-intent-criterion')
     expect(rows.map((row) => row.getAttribute('data-fresh'))).toEqual([null, null, 'changed', null, 'new'])
     open('spec-intent-criterion', 2)
-    expect(rows[2]).toHaveTextContent('Before it said: With no customer in the list, Export is off and says why.')
+    expect(rows[2]).toHaveTextContent('It used to say: With no customer in the list, Export is off and says why.')
     // Once they have opened it, it is what it says.
     expect(rows[2]).not.toHaveAttribute('data-fresh')
   })
@@ -331,8 +345,8 @@ describe('what they correct on it', () => {
     expect(row).toHaveTextContent('Changed')
     open('spec-intent-criterion')
     expect(row).not.toHaveTextContent('Changed')
-    expect(row).toHaveTextContent('Before it said: Set the list to Active, press Export and open the file: 2 rows.')
-    expect(row).toHaveTextContent('Before it said: Can be checked')
+    expect(row).toHaveTextContent('It used to say: Set the list to Active, press Export and open the file: 2 rows.')
+    expect(row).toHaveTextContent('It used to say: Can be checked')
   })
 
   it('tells it of what is folded too, on the word that opens it', async () => {
@@ -344,7 +358,7 @@ describe('what they correct on it', () => {
     expect([screen.getByTestId('spec-intent-details').dataset.fresh, fold.dataset.fresh]).toEqual([undefined, 'changed'])
     fireEvent.click(fold)
     expect(fold).not.toHaveAttribute('data-fresh')
-    expect(screen.getByTestId('spec-intent-folds')).toHaveTextContent(`Before it said: ${intentRecord().outOfScope.join(' ')}`)
+    expect(screen.getByTestId('spec-intent-folds')).toHaveTextContent(`It used to say: ${intentRecord().outOfScope.join(' ')}`)
   })
 
   it('does not call new what they have just written themselves', async () => {

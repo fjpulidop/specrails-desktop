@@ -1,16 +1,52 @@
-import { useCallback, useLayoutEffect, useRef, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 import type { ChangedMeanwhile } from '../../lib/agreement-store'
 
 /** What a press that came back shows them: the first thing on the card that is not as they had it in front, or its beginning when something is gone and nothing can say it. */
 export const whereItChanged = ({ less }: ChangedMeanwhile): string => less ? 'header' : '[data-fresh][tabindex], button[data-fresh], [data-fresh] :is(button, textarea)'
 
-/** Puts a part of the card in front of the person, with the focus in it. Wherever else they are writing by then, they go on writing. */
-export function useGoTo(root: RefObject<HTMLElement | null>): (selector: string) => void {
-  return useCallback((selector) => {
-    const target = root.current?.querySelector<HTMLElement>(selector)
-    target?.scrollIntoView({ block: 'center', behavior: 'instant' })
-    const active = document.activeElement
-    if (!active || active === document.body || root.current?.contains(active)) target?.focus({ preventScroll: true })
+const CONTROL = ':is(button, textarea, a[href], [tabindex]):not(:disabled)'
+const isNowhere = (active: Element | null): boolean => !active || active === document.body
+
+/** Puts a part of the card in front of the person, with the focus in it. Wherever they are writing by then, they go on writing: with something typed in a field of the card, nothing moves. */
+export function useGoTo(root: RefObject<HTMLElement | null>): (where: string | HTMLElement) => void {
+  return useCallback((where) => {
+    const target = typeof where === 'string' ? root.current?.querySelector<HTMLElement>(where) : where, active = document.activeElement
+    if (!target || (active?.matches('[data-typing]') && root.current?.contains(active))) return
+    target.scrollIntoView({ block: 'center', behavior: 'instant' })
+    if (isNowhere(active) || root.current?.contains(active)) (target.matches(CONTROL) ? target : target.querySelector<HTMLElement>(CONTROL))?.focus({ preventScroll: true })
+  }, [root])
+}
+
+/**
+ * When what has the focus goes away, the focus goes to what is in its place, and not to the top of the window: the button
+ * that opens the same field (`data-writes`), or the nearest thing that is still there.
+ */
+export function useKeepFocus(root: RefObject<HTMLElement | null>): void {
+  useEffect(() => {
+    const node = root.current
+    if (!node || typeof MutationObserver === 'undefined') return
+    let last: { control: Element; field?: string; around: Element[] } | null = null
+    const into = ({ target }: FocusEvent): void => {
+      if (!(target instanceof HTMLElement)) return
+      const around: Element[] = []
+      for (let each = target.parentElement; each && node.contains(each); each = each.parentElement) around.push(each)
+      last = { control: target, field: target.closest<HTMLElement>('[data-field]')?.dataset.field, around }
+    }
+    // They have gone somewhere else themselves. What is taken away says the same in some engines, and is not there any more.
+    const out = (): void => { const left = last; queueMicrotask(() => { if (left && last === left && left.control.isConnected && document.activeElement !== left.control) last = null }) }
+    const observer = new MutationObserver(() => {
+      if (!last || last.control.isConnected) return
+      const { field, around } = last
+      last = null
+      if (!isNowhere(document.activeElement)) return
+      const opens = field === undefined ? null : [...node.querySelectorAll<HTMLElement>('[data-writes]')].find((each) => each.dataset.writes === field)
+      const near = opens ?? around.find((each) => each.isConnected && each.querySelector(CONTROL))?.querySelector<HTMLElement>(CONTROL)
+      near?.focus({ preventScroll: true })
+    })
+    node.addEventListener('focusin', into)
+    node.addEventListener('focusout', out)
+    observer.observe(node, { childList: true, subtree: true })
+    return () => { observer.disconnect(); node.removeEventListener('focusin', into); node.removeEventListener('focusout', out) }
   }, [root])
 }
 
@@ -22,7 +58,7 @@ export function useBeginning(panel: RefObject<HTMLElement | null>, card: string)
     before.current = card
     const beginning = panel.current?.querySelector('header')
     beginning?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
-    if (!document.activeElement || document.activeElement === document.body) beginning?.focus({ preventScroll: true })
+    if (isNowhere(document.activeElement)) beginning?.focus({ preventScroll: true })
   }, [panel, card])
 }
 

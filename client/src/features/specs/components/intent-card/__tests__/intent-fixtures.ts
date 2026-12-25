@@ -56,15 +56,38 @@ export function intentHost(initial: SpecStanding, answer: (call: Call, host: Int
   return host
 }
 
-/** Whether the person can see what the card is in. What the returned function is called with, every card on the screen hears. */
-export function eyes(): (see: boolean) => void {
-  const watching = new Set<(see: boolean) => void>()
-  vi.stubGlobal('IntersectionObserver', class {
-    private readonly say: (see: boolean) => void
-    constructor(tell: IntersectionObserverCallback) { this.say = (isIntersecting) => tell([{ isIntersecting } as IntersectionObserverEntry], this as unknown as IntersectionObserver) }
-    observe(): void { watching.add(this.say); this.say(true) }
-    unobserve(): void { /* It leaves with the card. */ }
-    disconnect(): void { watching.delete(this.say) }
-  })
-  return (see) => { for (const say of [...watching]) say(see) }
+/**
+ * What the person has in sight. What it returns says whether the card is in front of them or, with a `part` (a selector),
+ * whether only that is.
+ */
+export function eyes(): (isInSight: boolean, part?: string) => void {
+  const open = new Set<Eye>(), hidden = new Set<string>()
+  let isInFront = true
+  class Eye {
+    private readonly watched = new Set<Element>()
+    constructor(private readonly tell: IntersectionObserverCallback) {}
+    look(): void { for (const each of this.watched) this.say(each) }
+    observe(each: Element): void { open.add(this); this.watched.add(each); this.say(each) }
+    unobserve(each: Element): void { this.watched.delete(each) }
+    disconnect(): void { open.delete(this); this.watched.clear() }
+    private say(target: Element): void {
+      const is = isInFront && ![...hidden].some((part) => target.closest(part))
+      this.tell([{ target, isIntersecting: is, intersectionRatio: is ? 1 : 0, intersectionRect: { height: is ? 20 : 0 }, rootBounds: { height: 800 } } as unknown as IntersectionObserverEntry], this as unknown as IntersectionObserver)
+    }
+  }
+  vi.stubGlobal('IntersectionObserver', Eye)
+  return (isInSight, part) => {
+    if (part === undefined) isInFront = isInSight
+    else if (isInSight) hidden.delete(part)
+    else hidden.add(part)
+    for (const eye of [...open]) eye.look()
+  }
+}
+
+/** Time goes on for what looks at the clock, and nobody waits for it. `reset` puts it back. */
+export function clock(): { pass: (ms: number) => void; reset: () => void } {
+  const real = Date.now
+  let ahead = 0
+  Date.now = () => real() + ahead
+  return { pass: (ms) => { ahead += ms }, reset: () => { Date.now = real } }
 }

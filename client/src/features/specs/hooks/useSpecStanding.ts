@@ -9,6 +9,16 @@ import { isSpecRecordUpdated } from './useSpecSummaries'
 /** How often a Spec that is being built is read again for what no frame announces: time worked, spend, the supervisor's last line. */
 const BUILD_REFRESH_MS = 20_000
 
+/** Calls `then` each time the connection is back: what happened while it was down is not told again. */
+function useOnReturn(status: string, then: () => void): void {
+  const latest = useRef(then), before = useRef(status)
+  latest.current = then
+  useEffect(() => {
+    if (status === 'connected' && before.current !== 'connected') latest.current()
+    before.current = status
+  }, [status])
+}
+
 interface SpecStandingState {
   standing: SpecStanding | null
   /** The first read has not answered yet. */
@@ -25,11 +35,12 @@ interface SpecStandingState {
  */
 export function useSpecStanding(projectId: string | null, specId: number | null): SpecStandingState {
   const cell = useSyncExternalStore((listener) => specStandingStore.subscribe(projectId, specId, listener), () => specStandingStore.read(projectId, specId))
-  const { registerHandler, unregisterHandler } = useSharedWebSocket()
+  const { registerHandler, unregisterHandler, connectionStatus } = useSharedWebSocket()
   const handlerId = `spec-standing-${useId()}`
   const refresh = useCallback((): Promise<void> => projectId && specId !== null ? specStandingStore.refresh(projectId, specId) : Promise.resolve(), [projectId, specId])
 
   useEffect(() => { if (projectId && specId !== null) void specStandingStore.refresh(projectId, specId, 1_000) }, [projectId, specId])
+  useOnReturn(connectionStatus, () => void refresh())
 
   useEffect(() => {
     if (!projectId || specId === null) return
@@ -60,7 +71,7 @@ export function useMovedSpec(projectId: string | null, conversationId: string | 
 /** The Spec a conversation is defining, has saved or is building; null when it has none (or none yet). */
 export function useConversationSpec(projectId: string | null, conversationId: string | null): { spec: ConversationSpec | null; refresh: () => void } {
   const [spec, setSpec] = useState<ConversationSpec | null>(null)
-  const { registerHandler, unregisterHandler } = useSharedWebSocket()
+  const { registerHandler, unregisterHandler, connectionStatus } = useSharedWebSocket()
   const handlerId = `conversation-spec-${useId()}`
   const target = useRef('')
   target.current = projectId && conversationId ? `${projectId}:${conversationId}` : ''
@@ -77,6 +88,7 @@ export function useConversationSpec(projectId: string | null, conversationId: st
     setSpec(null)
     refresh()
   }, [refresh])
+  useOnReturn(connectionStatus, refresh)
 
   useEffect(() => {
     if (!projectId || !conversationId) return

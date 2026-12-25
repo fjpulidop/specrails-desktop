@@ -329,6 +329,9 @@ describe('what the person decides on the card', () => {
     expect(changeIntentPart(record, { question: 0, asked: SEPARATOR, option: 1 }, T1).openQuestions[0].answer).toBe('Semicolon')
     expect(changeIntentPart(record, { question: 0, delegated: true }, T1).openQuestions[0]).toMatchObject({ delegated: true, settledBy: 'person' })
     expect(code(() => changeIntentPart(record, { question: 0, asked: 'Which encoding?', option: 1 }, T1))).toBe('changed-since')
+    // Nor the option that is now where the one they pressed was.
+    expect(changeIntentPart(record, { question: 0, asked: SEPARATOR, option: 1, chosen: 'Semicolon' }, T1).openQuestions[0].answer).toBe('Semicolon')
+    expect(code(() => changeIntentPart(record, { question: 0, asked: SEPARATOR, option: 1, chosen: 'Comma' }, T1))).toBe('changed-since')
     expect(code(() => changeIntentPart(record, { question: 0, option: 7 }, T1))).toBe('missing-field')
     expect(code(() => changeIntentPart(record, { question: 3, option: 0 }, T1))).toBe('missing-field')
     expect(changeIntentPart(record, { decision: 'D1', turn: true }, T1).decisions[0].by).toBe('person')

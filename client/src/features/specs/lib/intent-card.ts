@@ -40,13 +40,15 @@ const isRecommended = (question: SpecQuestion): boolean => question.options?.som
 export const withRecommended = (record: Pick<SpecRecord, 'openQuestions'>): number => untouchedQuestions(record).filter(isRecommended).length
 /** Nothing goes on until it is answered: nobody recommends an answer to it. */
 export const stopsAll = (question: SpecQuestion): boolean => !question.answer && !question.delegated && !isRecommended(question)
-/** How many have to be answered before anything goes on. */
-export const unanswered = (record: Pick<SpecRecord, 'openQuestions'>): number => record.openQuestions.filter(stopsAll).length
+/** How many have to be answered before anything goes on. `answering`: the questions with an answer of theirs on its way. */
+export const unanswered = (record: Pick<SpecRecord, 'openQuestions'>, answering?: ReadonlySet<string>): number => record.openQuestions.filter((question) => stopsAll(question) && !answering?.has(question.question)).length
 /** The first of them, by its position. */
-export function firstUnanswered(record: Pick<SpecRecord, 'openQuestions'>): number | null {
-  const position = record.openQuestions.findIndex(stopsAll)
+export function firstUnanswered(record: Pick<SpecRecord, 'openQuestions'>, answering?: ReadonlySet<string>): number | null {
+  const position = record.openQuestions.findIndex((question) => stopsAll(question) && !answering?.has(question.question))
   return position < 0 ? null : position
 }
+/** The answer they wrote themselves, when what stands is not one of the options. */
+export const ownAnswer = (question: SpecQuestion): string => question.answer !== undefined && chosenOption(question) === null ? question.answer : ''
 /** What stands as the answer, in words: the person's, the one that was taken, or the recommended one until they touch it. */
 export const standingAnswer = (question: SpecQuestion): string | undefined => question.delegated ? undefined : question.answer ?? question.options?.[chosenOption(question) ?? -1]?.text
 
@@ -128,6 +130,8 @@ function writtenBy(item: TheirChange, before: SpecRecord, after: SpecRecord): Se
   for (const [id, own] of words) if (!now.has(id) || own.has(now.get(id))) for (const part of ofCriterion(id)) parts.add(part)
   return parts
 }
+/** What a change of theirs leaves on the card beside what they said: the criteria that an answer, or a decision turned over, writes. They have not read it, and nobody else changed it. */
+export const leftBy = (item: TheirChange, before: SpecRecord, after: SpecRecord): Set<string> => { const said = saidBy(item, before, after); return new Set([...writtenBy(item, before, after)].filter((part) => !said.has(part))) }
 /** What the person had in front, with what a change of theirs has just written, and nothing that somebody else wrote meanwhile. */
 export function withTheirs(seen: CardSays, item: TheirChange, before: SpecRecord, after: SpecRecord): CardSays {
   const wrote = new Set([...writtenBy(item, before, after)].map((part) => inSpec(after.id, part)))

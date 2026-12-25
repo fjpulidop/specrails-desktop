@@ -42,7 +42,7 @@ export function SpecRepositories({ projectId, record, readOnly = false, onChange
   const editable = !readOnly && (record.state === 'intent' || record.state === 'saved')
   if (repositories.length <= 1 || (!editable && !named.length)) return null
   const nameOf = (id: string): string => repositories.find((repository) => repository.id === id)?.name ?? id
-  const choose = (next: string[]): void => { if (card) card.acts.buildIn(next); else void own.run('repositories', () => specApi.repositories(projectId, record.id, next)) }
+  const choose = (next: string[]): void => { if (card) card.acts.change({ repositories: next }); else void own.run('repositories', () => specApi.repositories(projectId, record.id, next)) }
   return (
     <div className="min-w-0" data-testid="spec-repositories" data-named={named.length}>
       <div className="flex flex-wrap items-baseline gap-x-2">

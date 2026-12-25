@@ -31,14 +31,16 @@ import { useSpecBuiltElsewhere } from '../../hooks/useBuiltElsewhere'
 import { useAgreeDecided } from '../../hooks/useAgreement'
 import { useChainOfSpec } from '../../hooks/useSpecChains'
 import { useSpecStanding } from '../../hooks/useSpecStanding'
-import { agreementStore, type Agreement } from '../../lib/agreement-store'
-import { seenNow, type CardSays } from '../../lib/intent-card'
-import { specApi, type AgreeAnswer, type AgreeNeeds } from '../../lib/spec-record-api'
+import { agreementStore, type Agreement, type Started } from '../../lib/agreement-store'
+import type { CardSays } from '../../lib/intent-card'
+import { specApi, type AgreeNeeds } from '../../lib/spec-record-api'
 import { deliveryLinks, openMarks, untouchedQuestions, type SpecStanding } from '../../lib/spec-record'
 import { IN_VIEW } from '../intent-card/card-parts'
 import { SavedFolds } from '../intent-card/CardFolds'
 import { IntentCard } from '../intent-card/IntentCard'
+import { LeftOut } from '../intent-card/Unplaced'
 import { useBeginning } from '../intent-card/use-go-to'
+import { useOnePress } from '../intent-card/use-one-press'
 import { AddToChainDialog } from '../spec-chain/AddToChainDialog'
 import { ChainChip } from '../spec-chain/ChainChip'
 import { Agreed, UndoButton } from './Agreed'
@@ -86,10 +88,10 @@ export function SpecPanel({ projectId, specId, conversationId = null, heading = 
       </div>
     )
   }
-  return <SpecPanelBody projectId={projectId} standing={standing} conversationId={conversationId} heading={heading} refresh={() => void refresh()} onLeave={onLeave} turnRunning={turnRunning} undo={undo} leads={leads} className={className} />
+  return <SpecPanelBody projectId={projectId} standing={standing} conversationId={conversationId} heading={heading} refresh={refresh} onLeave={onLeave} turnRunning={turnRunning} undo={undo} leads={leads} className={className} />
 }
 
-function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, onLeave, turnRunning, undo, leads, className }: Pick<SpecPanelProps, 'projectId' | 'onLeave' | 'className'> & Required<Pick<SpecPanelProps, 'conversationId' | 'heading' | 'turnRunning' | 'undo' | 'leads'>> & { standing: SpecStanding; refresh: () => void }) {
+function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, onLeave, turnRunning, undo, leads, className }: Pick<SpecPanelProps, 'projectId' | 'onLeave' | 'className'> & Required<Pick<SpecPanelProps, 'conversationId' | 'heading' | 'turnRunning' | 'undo' | 'leads'>> & { standing: SpecStanding; refresh: () => Promise<void> }) {
   const { t } = useTranslation('specPanel')
   const { record } = standing
   const { busy, run } = useSpecAction(refresh), takeBack = useUndo(run)
@@ -97,8 +99,8 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
   const [confirm, setConfirm] = useState<'discard' | 'stop' | 'take-back' | null>(null)
   const [reason, setReason] = useState('')
   const [chaining, setChaining] = useState(false)
-  // An Intent launched from its dialog is the one they had in front when it opened: the dialog covers the card.
-  const [agreeing, setAgreeing] = useState<{ seen: CardSays; place?: AgreeNeeds['place'] } | null>(null)
+  // An Intent launched from its dialog is the one they had in front when it opened: the dialog covers the card. `by`: that card.
+  const [agreeing, setAgreeing] = useState<{ seen: CardSays | Promise<CardSays | null>; by: string; place?: AgreeNeeds['place'] } | null>(null)
   const inChain = useChainOfSpec(projectId, record.id)
   // Another computer builds it: here everything about it is read, and one line says why.
   const elsewhere = useSpecBuiltElsewhere(projectId, record.id), seen = useLastSeen(elsewhere)
@@ -122,15 +124,15 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
 
   const consent = useCommandConsent(projectId, { spec: record.id }, refresh)
   // Agreed on the card. With them, it goes on in its conversation; alone, in one of its own, and this one stays free.
-  const agreed = useRef((answer: AgreeAnswer): void => { void answer })
-  agreed.current = (answer) => { if (answer.started?.mode === 'live') started(answer.started.conversationId) }
-  useEffect(() => agreementStore.onDone((inProject, spec, answer) => { if (inProject === projectId && spec === record.id) agreed.current(answer) }), [projectId, record.id])
+  const agreed = useRef((went: Started | undefined): void => { void went })
+  agreed.current = (went) => { if (went?.mode === 'live' && went.conversationId) started(went.conversationId) }
+  useEffect(() => agreementStore.onDone((inProject, spec, went) => { if (inProject === projectId && spec === record.id) agreed.current(went) }), [projectId, record.id])
   const agreeDecided = useAgreeDecided(), tellNeeds = useTellNeeds()
-  const decide = ({ then, needs, seen }: Extract<Agreement, { state: 'decide' }>): void => {
+  const decide = ({ then, needs, seen, by }: Extract<Agreement, { state: 'decide' }>): void => {
     agreementStore.set(projectId, record.id, null)
     if (tellNeeds(needs, [record.id])) return
-    if (then === 'live') void consent.ask(() => void agreeDecided(projectId, record.id, 'live', seen))
-    else { setAgreeing({ seen, place: needs.place }); setLaunch('launch') }
+    if (then === 'live') void consent.ask(() => void agreeDecided(projectId, record.id, 'live', seen, by))
+    else { setAgreeing({ seen, by, place: needs.place }); setLaunch('launch') }
   }
   const startLive = (): void => {
     void consent.ask(() => void run('live', async () => {
@@ -154,6 +156,7 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
 
   const isIntent = record.state === 'intent', panel = useRef<HTMLDivElement>(null)
   useBeginning(panel, isIntent ? 'intent' : 'spec')
+  useOnePress(panel)
   const history = <SpecHistory key={`${projectId}:${record.id}`} projectId={projectId} specId={record.id} readOnly={!!elsewhere} onChanged={refresh} />
   const marks = <><ChainChip projectId={projectId} specId={record.id} /><BuiltElsewhereMark build={elsewhere} atRest={record.state !== 'building'} /></>
   const aside = (
@@ -205,9 +208,10 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
 
       {isIntent ? (
         <IntentCard projectId={projectId} standing={standing} heading={heading} marks={(inChain || elsewhere) && <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-muted-foreground">{marks}</p>} aside={aside} turnRunning={turnRunning} readOnly={!!elsewhere}
-          onChanged={refresh} onDecide={decide} onLimits={() => { setAgreeing({ seen: seenNow(standing) }); setLaunch('launch') }}>{history}</IntentCard>
+          onChanged={refresh} onDecide={decide} onLimits={(seen, by) => { setAgreeing({ seen, by }); setLaunch('launch') }}>{history}</IntentCard>
       ) : (
         <>
+          <LeftOut projectId={projectId} record={record} shownIn={conversationId} />
           {record.delivery && (links.localBranches.length > 0 || record.delivery.withOpenFindings || record.delivery.unreviewedChanges) && (
             <ul className="list-disc space-y-0.5 pl-4 text-body text-foreground" data-testid="spec-delivery-notes">
               {links.localBranches.map((branch) => <li key={branch}>{t('delivery.local', { branch })}</li>)}
@@ -270,7 +274,7 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
       )}
 
       <SpecLaunchDialog open={launch !== null} onOpenChange={(open) => { if (!open) { setLaunch(null); setAgreeing(null); refresh() } }} projectId={projectId} standing={standing} conversationId={conversationId} purpose={launch ?? 'launch'} holder={elsewhere?.computer} onStarted={started}
-        place={agreeing?.place} onAgree={agreeing ? (then) => agreeDecided(projectId, record.id, then, agreeing.seen) : undefined} />
+        place={agreeing?.place} onAgree={agreeing ? (then) => agreeDecided(projectId, record.id, then, agreeing.seen, agreeing.by) : undefined} />
       {consent.dialog}
       <AddToChainDialog open={chaining} onOpenChange={setChaining} projectId={projectId} specId={record.id} specState={record.state} conversationId={record.conversationId ?? null} />
       <ConfirmDialog open={confirm === 'discard'} onOpenChange={(open) => { if (!open) setConfirm(null) }} title={t('discard.confirmTitle')} description={t('discard.confirmBody')} confirmLabel={t('discard.action')}

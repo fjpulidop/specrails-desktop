@@ -367,7 +367,7 @@ for there (`server/person-words.ts`), and without them it is `403 person-only`. 
 | GET | `/tickets/:id/record` | The Spec, its summary and rules |
 | GET | `/tickets/:id/record/document` | The Spec as Markdown |
 | PUT | `/tickets/:id/record/intent` | Change the Intent before it is saved: `title`, `problem`, `outcome`, `criteria` (with `shown`, how each one will be shown), `openQuestions` (with their `options`), `decisions` (with the other way, `otherwise`), `seeing`, `careful`, `constraints`, `outOfScope`, `repositoryIds`, `small`. Each list is the whole list; with `keep: true` only what changes is sent, and what goes is named in `drop` |
-| PUT | `/tickets/:id/record/intent/item` | Change one part of it: `{ question, option \| answer \| delegated \| open, asked? }`, `{ decision, turn \| instead \| back }`, `{ criterion, text?, kind?, shown? }`, `{ criterion, remove }`, `{ text, kind? }` (one more criterion) or `{ small }` |
+| PUT | `/tickets/:id/record/intent/item` | Change one part of it: `{ question, option \| answer \| delegated \| open, asked?, chosen? }` (`asked` the question and `chosen` the words of the option as they see them: `409 changed-since` when they are others by now), `{ decision, turn \| instead \| back }`, `{ criterion, text?, kind?, shown? }`, `{ criterion, remove }`, `{ text, kind? }` (one more criterion) or `{ small }` |
 | GET | `/tickets/:id/record/sketch` | The page that shows how it will look, as text: `{ html, note?, hash }`. `404 no-sketch` |
 | POST | `/tickets/:id/record/check` | A fresh reader marks what is unclear, of what nobody has read yet |
 | POST | `/tickets/:id/record/auto-check` | Settle every reading for the person, up to the save (answers 202 and goes on; `record.autoCheck` has its progress) |

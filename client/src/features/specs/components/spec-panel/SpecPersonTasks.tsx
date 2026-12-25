@@ -50,7 +50,7 @@ export function SpecPersonTasks({ projectId, standing, conversationId, readOnly 
   standing: SpecStanding
   conversationId?: string | null
   readOnly?: boolean
-  onChanged: () => void
+  onChanged: () => void | Promise<void>
   /** Opens the launch dialog to send a stopped Spec out again with other rules. */
   onRelaunch: () => void
   onStarted?: (conversationId: string) => void

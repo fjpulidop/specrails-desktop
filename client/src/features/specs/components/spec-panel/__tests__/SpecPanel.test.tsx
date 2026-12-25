@@ -89,7 +89,7 @@ describe('a saved Spec in the panel', () => {
     expect([...parts].sort((a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1)).toEqual(parts)
     expect(parts[0]).toHaveTextContent('How you will see it: Open Customers, press Export and open the file.')
     expect(within(parts[1]!).getByTestId('spec-criterion')).toHaveTextContent('How it is shown: Open Customers: it is beside the search.')
-    expect(within(parts[3]!).getAllByRole('term').map((item) => item.textContent)).toEqual(['Careful with', 'Problem', 'Constraints', 'Out of scope'])
+    expect(within(parts[3]!).getAllByRole('term').map((item) => item.textContent)).toEqual(['What to be careful with', 'Problem', 'Constraints', 'Out of scope'])
   })
 
   it('keeps what they answered, what went as recommended, what was left to the agent and what they turned over', async () => {
@@ -264,6 +264,22 @@ describe('a Spec that is being built, in the panel', () => {
     expect(screen.getAllByTestId('spec-amendment')[2]).toHaveTextContent('Added C4: Archived customers are out.The person asked for it. · you · You said: “leave out the archived ones”')
   })
 
+  it('does not offer again what they have just pressed while the Spec is read again', async () => {
+    await panel(building(), (call, state) => {
+      if (!call.path.endsWith('/build/deliver')) return undefined
+      state.current = standingOf(specRecord({ state: 'delivered', mode: 'live' }))
+      return { body: { delivered: true } }
+    })
+    let isRead = (): void => undefined
+    const server = fetch, held = new Promise<void>((resolve) => { isRead = resolve })
+    vi.stubGlobal('fetch', async (...asked: Parameters<typeof fetch>) => { if (String(asked[0]).endsWith('/build/state')) await held; return server(...asked) })
+    fireEvent.click(screen.getByTestId('spec-deliver'))
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Delivered.'))
+    expect(screen.getByTestId('spec-deliver')).toBeDisabled()
+    isRead()
+    await waitFor(() => expect(screen.queryByTestId('spec-person-tasks')).not.toBeInTheDocument())
+  })
+
   it('delivers again, to the same pull request, what was put right after a live delivery', async () => {
     const round = (kind: 'full' | 'check', at: string) => ({ round: 1, kind, at, candidateHash: 'h1', approved: false, summary: 's' })
     const delivered = (over: Partial<SpecRecord> = {}, undelivered = true) => standingOf(specRecord({ state: 'delivered', mode: 'live',
@@ -320,7 +336,7 @@ describe('a saved Spec of a chain, in the panel', () => {
 
   it('offers no start to a later one: it says which it comes after, or that the running chain starts it', async () => {
     const { calls } = await panel(standingOf(specRecord({ state: 'saved' })), withChains([chain('draft', [member(6, 'saved'), member(7, 'saved')])]))
-    expect(await screen.findByTestId('spec-panel-chain-order')).toHaveTextContent('It comes after #6 in its chain «Tetris 3D»: launch the chain, and its Specs are built in order.')
+    expect(await screen.findByTestId('spec-panel-chain-order')).toHaveTextContent('It comes after #6 in its chain «Tetris 3D»: its Specs are built in order.')
     expect(screen.queryByTestId('spec-build-alone')).not.toBeInTheDocument()
     expect(screen.queryByTestId('spec-build-live')).not.toBeInTheDocument()
     expect(calls).toEqual([])

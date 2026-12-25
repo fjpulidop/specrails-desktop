@@ -251,6 +251,25 @@ describe('strip panel', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument()
     expect(box).toHaveFocus()
   })
+
+  const frames = () => act(async () => { await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame) })
+  it('and it leaves it to them every time, also after they had opened it and closed it themselves', async () => {
+    await renderPanel([run('spec', 'Spec', 'info')])
+    await screen.findByTestId('mission-run-strip')
+    await openPanel(); await frames()
+    await act(async () => { fireEvent.click(screen.getByTestId('mission-run-strip-toggle')) })
+    expect(panel()).toHaveAttribute('data-open', 'false')
+    const box = within(screen.getByTestId('agent-composer-dock')).getByRole('textbox')
+    act(() => box.focus())
+    for (const token of ['review-1', 'review-1:asks']) {
+      act(() => setRuns([run('spec', 'Spec', 'decision', { autoOpenToken: token })]))
+      await waitFor(() => expect(panel()).toHaveAttribute('data-open', 'true'))
+      await frames()
+      expect(box).toHaveFocus()
+      fireEvent.keyDown(box, { key: 'Escape' })
+      expect(panel()).toHaveAttribute('data-open', 'false')
+    }
+  })
 })
 
 // ── The primary action the run's panel declares ───────────────────────────────

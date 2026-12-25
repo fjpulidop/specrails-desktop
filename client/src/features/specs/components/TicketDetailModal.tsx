@@ -486,7 +486,7 @@ export function TicketDetailModal({
         </div>
 
         {/* Body */}
-        <div className="flex-1 scroll-pb-32 scroll-pt-3 overflow-y-auto min-h-0">
+        <div className="flex-1 scroll-pb-[var(--foot,8rem)] scroll-pt-3 overflow-y-auto min-h-0">
           <div className="flex flex-col sm:flex-row h-full">
             {/* Main content */}
             <div className="flex-1 min-w-0 px-5 py-4 space-y-4 flex flex-col">

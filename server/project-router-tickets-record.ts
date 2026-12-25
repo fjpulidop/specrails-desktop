@@ -82,9 +82,10 @@ export function registerTicketRecordRoutes(deps: ProjectRoutesDeps): void {
     change(req, res, 'edit', (record, at) => defineIntent(record, input, actor(by), at))
   })
   // PUT /:projectId/tickets/:id/record/intent/item: one part of an Intent, the rest untouched (for a caller that only holds a
-  // rendering of the rest, like a phone). A question { question, asked?, option | answer | delegated | open }, a decision
+  // rendering of the rest, like a phone). A question { question, asked?, option, chosen? | answer | delegated | open }, a decision
   // { decision, turn | instead | back }, a criterion { criterion, text?, kind?, shown? | remove } or a new one { text, kind? },
-  // and the light way { small }. `asked`: the question as they see it, refused when it is another one by now.
+  // and the light way { small }. `asked`: the question as they see it, and `chosen` the words of the option they press,
+  // refused when they are others by now.
   router.put('/:projectId/tickets/:id/record/intent/item', (req: Request, res: Response) => {
     const { by, ...item } = (req.body ?? {}) as Record<string, unknown>
     change(req, res, 'edit', (record, at) => by === 'agent' || callerOf(req).kind === 'agent' ? changeIntentItem(record, item, 'agent', at) : changeIntentPart(record, item, at))

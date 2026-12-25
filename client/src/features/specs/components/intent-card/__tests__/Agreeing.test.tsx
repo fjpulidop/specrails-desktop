@@ -1,11 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '../../../../../test-utils'
 
-const socket = vi.hoisted(() => {
-  const handlers = new Map<string, (raw: unknown) => void>()
-  return { handlers, value: { registerHandler: (id: string, handler: (raw: unknown) => void) => { handlers.set(id, handler) }, unregisterHandler: (id: string) => { handlers.delete(id) }, connectionStatus: 'connected' } }
-})
-vi.mock('../../../../../hooks/useSharedWebSocket', () => ({ useSharedWebSocket: () => socket.value }))
+vi.mock('../../../../../hooks/useSharedWebSocket', async () => ({ useSharedWebSocket: (await import('./fake-socket')).useFakeSocket }))
 const notifyError = vi.fn()
 vi.mock('../../../../../lib/notify-error', () => ({ notifyError: (...args: unknown[]) => notifyError(...args) }))
 const toastInfo = vi.fn()
@@ -16,81 +12,35 @@ vi.mock('../../../../../hooks/useDesktop', () => ({ useDesktop: () => ({ activeP
 import { appAttention } from '../../../../../lib/attention/app-attention'
 import type { AttentionEvent } from '../../../../../lib/attention/attention-center'
 import { OPEN_MISSION_EVENT } from '../../../../../lib/mission-events'
-import { cloudStore } from '../../../../cloud-profiles/lib/cloud-store'
-import { MissionWindowsProvider } from '../../../../missions/context/MissionWindowsContext'
-import type { MissionWindowBridge, MissionWindowEvent, MissionWindowTransfer } from '../../../../missions/lib/mission-windows'
 import { agreementStore } from '../../../lib/agreement-store'
-import { movedSpecs } from '../../../lib/moved-specs'
-import { specChainsStore } from '../../../lib/spec-chains-store'
-import { specStandingStore } from '../../../lib/spec-standing-store'
 import { specSummariesStore } from '../../../lib/spec-summaries-store'
-import type { ReaderMark, SpecRecord, SpecStanding } from '../../../lib/spec-record'
+import type { SpecRecord } from '../../../lib/spec-record'
 import { SpecPanel } from '../../spec-panel/SpecPanel'
-import { specRecord, standingOf, summaryOf } from '../../spec-panel/__tests__/spec-panel-fixtures'
+import { specRecord, summaryOf } from '../../spec-panel/__tests__/spec-panel-fixtures'
 import { KeptAgreements } from '../KeptAgreements'
-import { resetFreshParts } from '../use-fresh-parts'
-import { archived, eyes, intentHost, intentRecord, intentStanding, separator, type IntentHost } from './intent-fixtures'
+import { accepts, agreed, asked, becomes, begin, beingRead, card, end, goesOn, leave, mark, note, person, press, presses, read, reading, saved, settled, state, takenBack, typeIn, windowWith, type Answers } from './card-harness'
+import { fakeSocket } from './fake-socket'
+import { archived, intentHost, intentRecord, intentStanding, separator } from './intent-fixtures'
 
-let see: (inFront: boolean) => void
 let opened: string[], told: AttentionEvent[]
-/** What the clock is ahead: between two presses of a person there is a moment. */
-let ahead = 0
-const now = Date.now.bind(Date)
 const hearOpen = ((event: CustomEvent<{ conversationId: string }>) => { opened.push(event.detail.conversationId) }) as EventListener
 beforeEach(() => {
-  specStandingStore.reset(); specChainsStore.reset(); specSummariesStore.reset(); agreementStore.reset(); movedSpecs.reset(); cloudStore.reset(); resetFreshParts()
-  notifyError.mockReset(); toastInfo.mockReset(); localStorage.clear(); projects = []
-  see = eyes()
-  opened = []; told = []; ahead = 0
-  vi.spyOn(Date, 'now').mockImplementation(() => now() + ahead)
+  begin()
+  notifyError.mockReset(); toastInfo.mockReset(); projects = []; opened = []; told = []
   window.addEventListener(OPEN_MISSION_EVENT, hearOpen)
   vi.spyOn(appAttention, 'dispatch').mockImplementation(async (event) => { told.push(event); return 'none' })
 })
-afterEach(() => { window.removeEventListener(OPEN_MISSION_EVENT, hearOpen) })
+afterEach(() => { end(); window.removeEventListener(OPEN_MISSION_EVENT, hearOpen) })
 
-/** The card in its mission, in a window that goes on with what was pressed. */
-async function card(initial: SpecStanding, answer?: Parameters<typeof intentHost>[1], conversationId: string | null = 'conv-1'): Promise<IntentHost> {
-  const host = intentHost(initial, answer)
-  render(<><KeptAgreements /><SpecPanel projectId="p1" specId={initial.record.id} conversationId={conversationId} /></>)
-  await screen.findByTestId('spec-intent-card')
-  return host
-}
-const settled = (): Promise<void> => act(() => new Promise<void>((resolve) => { setTimeout(resolve, 20) }))
-/** The host says that it changed. */
-async function becomes(host: IntentHost, next: SpecStanding): Promise<void> {
-  host.now = next
-  act(() => { for (const handler of [...socket.handlers.values()]) handler({ type: 'spec_record_updated', projectId: 'p1', ticketId: next.record.id, summary: next.summary }) })
-  await settled()
-}
-const press = (testId: string): void => { ahead += 1_000; fireEvent.click(screen.getByTestId(testId)) }
-const note = () => screen.getByTestId('spec-intent-gesture-note')
-const agreed = (host: IntentHost): unknown[] => host.calls.filter((call) => call.path === '/tickets/7/record/agree').map((call) => call.body)
-const state = (): string | null => screen.getByTestId('spec-panel').getAttribute('data-spec-state')
-
-const reading = { state: 'reading' as const, round: 1, startedAt: '' }
-const beingRead = (over: Partial<SpecRecord> = {}, small = false): SpecStanding => intentStanding(intentRecord({ reading, ...over }), { stage: 'checking', small })
-const read = (over: Partial<SpecRecord> = {}, version = 'v2', small = false): SpecStanding => intentStanding(intentRecord(over), { version, small })
-const mark: ReaderMark = { id: 'M1', about: 'criterion', criterionId: 'C3', text: 'Nothing says what “says why” is.', state: 'open', at: '' }
-
-const saved = (over: Partial<SpecRecord> = {}, standing: Partial<SpecStanding> = {}): SpecStanding => standingOf(specRecord({ ...intentRecord(), state: 'saved', savedAt: '1', criteria: intentRecord().criteria.map((criterion) => ({ ...criterion, accepted: true })), ...over }), standing)
 const repository = (id: string, name: string, kind = 'git'): object => ({ id, projectId: 'p1', name, path: `/shop/${name}`, isPrimary: id === 'r1', kind, integrationBranch: null, addedAt: '' })
 const shop = (...repositories: object[]): object => ({ id: 'p1', name: 'Shop', slug: 'shop', path: '/shop', added_at: '', repositories })
-/** What the host does with the gesture when nothing stands in its way. */
-function accepts(conversationId = 'conv-1'): NonNullable<Parameters<typeof intentHost>[1]> {
-  return (call, host) => {
-    if (call.path !== '/tickets/7/record/agree') return undefined
-    const { then } = call.body as { then: 'live' | 'alone' | 'save' }
-    host.now = then === 'save' ? saved() : saved({ state: 'building', mode: then, conversationId })
-    return { body: { record: host.now.record, summary: host.now.summary, agreed: { at: '', via: 'app', then }, ...(then === 'save' ? {} : { started: { mode: then, conversationId } }) } }
-  }
-}
 
 describe('the one gesture', () => {
   it('accepts what they have in front and builds it there, with them', async () => {
     const host = await card(read({}, 'v1'), accepts())
     press('spec-intent-build')
     await waitFor(() => expect(state()).toBe('building'))
-    expect(host.calls).toEqual([{ method: 'POST', path: '/tickets/7/record/agree', body: { then: 'live', seen: 'v1' } }])
+    expect(host.calls).toEqual([{ method: 'POST', path: '/tickets/7/record/agree', body: { then: 'live', seen: 'v1', press: expect.any(String) } }])
     expect(opened).toEqual([])
   })
 
@@ -169,7 +119,7 @@ describe('the one gesture', () => {
     for (const button of ['spec-intent-build', 'spec-intent-alone', 'spec-intent-save']) press(button)
     await settled()
     expect(agreed(host)).toEqual([])
-    expect(note()).toHaveTextContent('Auto Check is on it: it saves it when it ends')
+    expect(note()).toHaveTextContent('Auto Check is on it, and saves it when it ends')
     press('spec-auto-check-stop')
     await waitFor(() => expect(host.calls.map((call) => call.path)).toEqual(['/tickets/7/record/auto-check/stop']))
   })
@@ -198,63 +148,82 @@ describe('the one gesture', () => {
 })
 
 describe('pressed while it is being read', () => {
-  it('waits, says so, and is done with what was read', async () => {
+  it('waits in Specrails, says so, and is done when it has been read', async () => {
     const host = await card(beingRead(), accepts())
     const build = screen.getByTestId('spec-intent-build')
     press('spec-intent-build')
     await settled()
-    expect(agreed(host)).toEqual([])
+    expect(agreed(host)).toEqual([{ then: 'live', seen: 'v1' }])
     expect(build).toHaveTextContent('As soon as it is read')
     expect(build).toHaveAttribute('aria-pressed', 'true')
     expect(note()).toHaveTextContent('Press again if you think better of it')
     // The agent settles what came up without changing what they agreed to.
-    await becomes(host, intentStanding(intentRecord({ reading: { ...reading, state: 'settling' }, marks: [mark] }), { stage: 'checking' }))
-    expect(agreed(host)).toEqual([])
-    await becomes(host, read({ marks: [{ ...mark, state: 'resolved', settled: { by: 'agent', text: 'It says “There is nothing to export”.', at: '' } }] }, 'v3'))
-    await waitFor(() => expect(state()).toBe('building'))
-    expect(agreed(host)).toEqual([{ then: 'live', seen: 'v3' }])
+    await becomes(host, { ...intentStanding(intentRecord({ reading: { ...reading, state: 'settling' }, marks: [mark] }), { stage: 'checking' }), kept: { then: 'live' } })
+    expect(build).toHaveTextContent('As soon as it is read')
+    await goesOn(host)
+    expect(state()).toBe('building')
+    expect([agreed(host), agreementStore.read('p1', 7), told]).toEqual([[{ then: 'live', seen: 'v1' }], null, []])
+  })
+
+  it('waits the same when nobody has read it yet', async () => {
+    const host = await card(intentStanding(intentRecord({ reading: undefined }), { stage: 'unread' }), accepts())
+    press('spec-intent-alone')
+    await waitFor(() => expect(screen.getByTestId('spec-intent-alone')).toHaveTextContent('As soon as it is read'))
+    await goesOn(host)
+    expect([state(), agreed(host)]).toEqual(['building', [{ then: 'alone', seen: 'v1' }]])
   })
 
   it('is taken back with the same button, and changed for another of the three', async () => {
     const host = await card(beingRead(), accepts())
     press('spec-intent-build'); await settled()
     press('spec-intent-build'); await settled()
+    expect(takenBack(host)).toEqual([{ waiting: true }])
     expect(screen.getByTestId('spec-intent-build')).not.toHaveAttribute('aria-pressed')
     expect(screen.getByTestId('spec-intent-build')).toHaveTextContent('Build it now')
     press('spec-intent-build'); await settled()
     press('spec-intent-save'); await settled()
     expect(screen.getByTestId('spec-intent-build')).toHaveAttribute('aria-pressed', 'false')
     expect(screen.getByTestId('spec-intent-save')).toHaveAttribute('aria-pressed', 'true')
-    await becomes(host, read())
-    await waitFor(() => expect(agreed(host)).toEqual([{ then: 'save', seen: 'v2' }]))
+    // Given again it is another one, and Specrails is told which.
+    expect(agreed(host)).toEqual([{ then: 'live', seen: 'v1' }, { then: 'live', seen: 'v1' }, { then: 'save', seen: 'v1' }])
+    expect(new Set(presses(host)).size).toBe(3)
+    await goesOn(host)
+    expect(state()).toBe('saved')
   })
 
   it('is one press when it comes twice at once: the second does not take back the first', async () => {
     const host = await card(beingRead(), accepts())
     press('spec-intent-build'); fireEvent.click(screen.getByTestId('spec-intent-build')); await settled()
     expect(screen.getByTestId('spec-intent-build')).toHaveTextContent('As soon as it is read')
-    await becomes(host, read())
-    await waitFor(() => expect(agreed(host)).toEqual([{ then: 'live', seen: 'v2' }]))
+    expect([agreed(host).length, takenBack(host)]).toEqual([1, []])
   })
 
   it('on the phone, or said in words, is shown here too, and taken back or changed for another', async () => {
-    const waits = (then: 'live' | null): SpecStanding => ({ ...beingRead(), kept: then && { then } })
-    const host = await card(waits('live'), (call, host) => {
-      if (call.path === '/tickets/7/record/undo') host.now = waits(null)
-      return accepts()(call, host)
-    })
-    const undone = (): number => host.calls.filter((call) => call.path === '/tickets/7/record/undo').length
+    const host = await card({ ...beingRead(), kept: { then: 'live' } }, accepts())
     expect(screen.getByTestId('spec-intent-build')).toHaveTextContent('As soon as it is read')
     expect(note()).toHaveTextContent('Press again if you think better of it')
     press('spec-intent-build')
     await waitFor(() => expect(screen.getByTestId('spec-intent-build')).toHaveTextContent('Build it now'))
-    expect(undone()).toBe(1)
-    await becomes(host, waits('live'))
+    expect(takenBack(host)).toEqual([{ waiting: true }])
+    await becomes(host, { ...beingRead(), kept: { then: 'live' } })
     press('spec-intent-save')
     await waitFor(() => expect(screen.getByTestId('spec-intent-save')).toHaveAttribute('aria-pressed', 'true'))
-    expect(undone()).toBe(2)
-    await becomes(host, read())
-    await waitFor(() => expect(agreed(host)).toEqual([{ then: 'save', seen: 'v2' }]))
+    expect(agreed(host)).toEqual([{ then: 'save', seen: 'v1' }])
+    await goesOn(host)
+    expect(state()).toBe('saved')
+  })
+
+  it('taken back somewhere else, or given there for another of the three, is not shown as it was', async () => {
+    const host = await card(beingRead(), accepts())
+    press('spec-intent-build'); await settled()
+    await becomes(host, { ...beingRead(), kept: { then: 'save' } })
+    expect(screen.getByTestId('spec-intent-save')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByTestId('spec-intent-build')).toHaveAttribute('aria-pressed', 'false')
+    press('spec-intent-build'); await settled()
+    await becomes(host, { ...beingRead(), kept: null })
+    // It may be about to be saved, so it is looked at once more before it is let go of.
+    await waitFor(() => { person.passes(1_000); expect(screen.getByTestId('spec-intent-build')).toHaveTextContent('Build it now') }, { timeout: 3_000 })
+    expect(told).toEqual([])
   })
 
   it('is not done with words they did not have in front: it says so, shows them, and waits for another press', async () => {
@@ -262,36 +231,38 @@ describe('pressed while it is being read', () => {
     press('spec-intent-build'); await settled()
     const criteria = intentRecord().criteria.map((criterion) => criterion.id === 'C3' ? { ...criterion, text: 'With no customer in the list, Export is off and says “There is nothing to export”.' } : criterion)
     await becomes(host, read({ criteria }))
-    expect(agreed(host)).toEqual([])
+    expect(state()).toBe('intent')
     expect(note()).toHaveTextContent('It has just changed. Read it again before you go on')
     const changed = screen.getAllByTestId('spec-intent-criterion')[2]!
     expect(changed).toHaveAttribute('data-fresh', 'changed')
     expect(within(changed).getByRole('button')).toHaveFocus()
     press('spec-intent-build')
-    await waitFor(() => expect(agreed(host)).toEqual([{ then: 'live', seen: 'v2' }]))
+    await waitFor(() => expect(state()).toBe('building'))
+    expect(agreed(host)).toEqual([{ then: 'live', seen: 'v1' }, { then: 'live', seen: 'v2' }])
   })
 
   const reworded = (id: string, over: object): Partial<SpecRecord> => ({ criteria: intentRecord().criteria.map((criterion) => criterion.id === id ? { ...criterion, ...over } : criterion) })
   it.each<[what: string, had: Partial<SpecRecord>, says: Partial<SpecRecord>, where: string, marked: string]>([
-    ['what it is called', {}, { title: 'Download the customers' }, '[data-part="title"]', 'Changed Before it was called: Export the customers'],
-    ['what it will do', {}, { outcome: 'Another thing.' }, '[data-part="outcome"]', `Changed Before it said: ${intentRecord().outcome}`],
-    ['the answer that stands', { openQuestions: [separator()] }, { openQuestions: [separator({ options: [{ text: 'Semicolon' }, { text: 'Comma', recommended: true }] })] }, '[data-testid="spec-intent-question"]', 'Before it said: Semicolon'],
+    ['what it is called', {}, { title: 'Download the customers' }, '[data-part="title"]', 'Changed It used to be called: Export the customers'],
+    ['what it will do', {}, { outcome: 'Another thing.' }, '[data-part="outcome"]', `Changed It used to say: ${intentRecord().outcome}`],
+    ['the answer that stands', { openQuestions: [separator()] }, { openQuestions: [separator({ options: [{ text: 'Semicolon' }, { text: 'Comma', recommended: true }] })] }, '[data-testid="spec-intent-question"]', 'It used to say: Semicolon'],
     ['how a criterion is shown', {}, reworded('C2', { shown: 'Look at it.' }), '[data-criterion-id="C2"]', 'Changed'],
     ['who judges a criterion', {}, reworded('C3', { kind: 'judgement' }), '[data-criterion-id="C3"]', 'Changed'],
     ['what its last criteria wait for', {}, { completes: 'which columns the file has' }, '[data-part="completes"]', 'New'],
-    ['how they will see it', {}, { seeing: 'Open the file.' }, '[data-part="seeing"]', `Changed Before it said: ${intentRecord().seeing}`],
+    ['how they will see it', {}, { seeing: 'Open the file.' }, '[data-part="seeing"]', `Changed It used to say: ${intentRecord().seeing}`],
     ['how it looks', { sketch: { hash: 'h1', at: '' } }, { sketch: { hash: 'h2', at: '' } }, '[data-testid="spec-intent-sketch"]', 'Changed'],
-    ['where it is built', { repositoryIds: ['r1'] }, { repositoryIds: ['r2'] }, '[data-testid="spec-repositories"] [data-part]', 'Changed Before it said: web'],
+    ['where it is built', { repositoryIds: ['r1'] }, { repositoryIds: ['r2'] }, '[data-testid="spec-repositories"] [data-part]', 'Changed It used to say: web'],
     ['something folded', {}, { outOfScope: ['The Excel format (.xlsx).'] }, '[data-testid="spec-intent-fold-outOfScope"]', 'Changed'],
     ['a danger nobody had said', {}, { careful: ['They asked to be forgotten.'] }, '[data-testid="spec-intent-careful"] li', 'New'],
-  ])('is not done either when what changed is %s, and it is marked where it is', async (_what, had, says, where, marked) => {
+  ])('is not done either when what changed is %s, and it is marked where it is', async (_what, over, says, where, marked) => {
     projects = [shop(repository('r1', 'web'), repository('r2', 'api'))]
+    const had = { repositoryIds: ['r1'], ...over }
     const host = await card(beingRead(had), (call, host) => call.path.endsWith('/sketch') ? { body: { html: '<h1>Customers</h1>', hash: 'h1' } } : accepts()(call, host))
     await settled()
     press('spec-intent-build'); await settled()
     expect(screen.getByTestId('spec-intent-card').querySelector('[data-fresh]')).toBeNull()
     await becomes(host, read({ ...had, ...says }))
-    expect(agreed(host)).toEqual([])
+    expect(state()).toBe('intent')
     expect(note()).toHaveTextContent('It has just changed. Read it again before you go on')
     const place = screen.getByTestId('spec-intent-card').querySelector(where)
     expect(place).toHaveAttribute('data-fresh')
@@ -303,7 +274,7 @@ describe('pressed while it is being read', () => {
     const host = await card(beingRead(), accepts())
     press('spec-intent-build'); await settled()
     await becomes(host, read({ criteria: intentRecord().criteria.slice(1) }))
-    expect(agreed(host)).toEqual([])
+    expect(state()).toBe('intent')
     expect(note()).toHaveTextContent('Something was taken out of it. Read it again before you go on')
     expect(screen.getByTestId('spec-intent-card').querySelector('header')).toHaveFocus()
   })
@@ -311,40 +282,43 @@ describe('pressed while it is being read', () => {
   it('is done with the repositories they choose while it waits: that change is theirs', async () => {
     projects = [shop(repository('r1', 'web'), repository('r2', 'api'))]
     const host = await card(beingRead({ repositoryIds: ['r1'] }), (call, host) => {
-      if (call.path.endsWith('/record/repositories')) host.now = beingRead({ repositoryIds: ['r1', 'r2'] })
+      if (call.path.endsWith('/record/repositories')) host.now = { ...beingRead({ repositoryIds: ['r1', 'r2'] }), kept: null }
       return accepts()(call, host)
     })
     press('spec-intent-build'); await settled()
-    fireEvent.click(screen.getByRole('button', { name: 'api' }))
+    press(screen.getByRole('button', { name: 'api' }))
     await waitFor(() => expect(screen.getByRole('button', { name: 'api' })).toHaveAttribute('aria-pressed', 'true'))
     expect(screen.getByTestId('spec-intent-card').querySelector('[data-fresh]')).toBeNull()
-    await becomes(host, read({ repositoryIds: ['r1', 'r2'] }))
-    await waitFor(() => expect(agreed(host)).toEqual([{ then: 'live', seen: 'v2' }]))
+    // It comes back before the change gets there, and goes again with it.
+    await waitFor(() => expect(asked(host)).toEqual(['agree', 'undo', 'repositories', 'agree']))
+    expect(takenBack(host)).toEqual([{ waiting: true }])
+    await goesOn(host, { repositoryIds: ['r1', 'r2'] })
+    expect(state()).toBe('building')
   })
 
   it('is not done with a decision they did not have in front either: folded as it is in a small change, it opens', async () => {
     const host = await card(beingRead({}, true), accepts())
-    press('spec-intent-build')
+    press('spec-intent-build'); await settled()
     await becomes(host, read({ decisions: intentRecord().decisions.map((decision) => decision.id === 'D2' ? { ...decision, text: 'The file is always named customers.csv.' } : decision) }, 'v2', true))
     expect(note()).toHaveTextContent('It has just changed. Read it again before you go on')
     const changed = screen.getAllByTestId('spec-intent-decision').filter((row) => row.dataset.fresh === 'changed')
     expect(changed.map((row) => row.textContent)).toEqual([expect.stringContaining('The file is always named customers.csv.')])
     expect(within(changed[0]!).getAllByRole('button')[0]).toHaveFocus()
-    expect(agreed(host)).toEqual([])
+    expect(state()).toBe('intent')
   })
 
   it('gives way to a question that came up, and only that one', async () => {
     const host = await card(beingRead(), accepts())
     press('spec-intent-build'); await settled()
     await becomes(host, intentStanding(intentRecord({ openQuestions: [archived()] }), { stage: 'asks', version: 'v2' }))
-    expect(agreed(host)).toEqual([])
+    expect([state(), told.length]).toEqual(['intent', 1])
     expect(screen.getByTestId('spec-intent-state-words')).toHaveTextContent('One question waits for you')
   })
 
   it('tells them where they are when it could not go on, and not when they have it in front', async () => {
     const host = await card(beingRead(), accepts())
     press('spec-intent-build'); await settled()
-    act(() => see(false))
+    person.see(false)
     await becomes(host, read({ outcome: 'Another thing.' }))
     expect(told).toHaveLength(1)
     expect(told[0]).toMatchObject({ category: 'question', projectId: 'p1', title: 'An Intent changed while it was being read', body: 'Export the customers' })
@@ -352,51 +326,39 @@ describe('pressed while it is being read', () => {
     expect(told[0]!.isOnScreen!(looking)).toBe(false)
     told[0]!.open!()
     expect(opened).toEqual(['conv-1'])
-    act(() => see(true))
+    person.see(true)
     expect(told[0]!.isOnScreen!(looking)).toBe(true)
   })
 
-  it('is left with Specrails when its mission leaves the window, which may close, and the card goes on saying it', async () => {
-    const mission: MissionWindowTransfer = { projectId: 'p1', conversationId: 'conv-1', windowLabel: 'mission-1', revision: 1, state: 'detached' }
-    let receive: (event: MissionWindowEvent) => void = () => {}
-    const bridge = { supported: async () => true, list: async () => [mission], current: async () => mission, listen: async (callback: typeof receive) => { receive = callback; return () => {} } } as Partial<MissionWindowBridge> as MissionWindowBridge
-    let takes = false
-    const host = intentHost(beingRead(), (call, host) => {
-      if (call.path !== '/tickets/7/record/agree') return undefined
-      if (!takes) return { status: 502, body: { error: 'specrails_failure', detail: '' } }
-      host.now = { ...beingRead(), kept: { then: 'live' } }
-      return { body: { record: host.now.record, summary: host.now.summary, kept: { then: 'live' } } }
-    })
-    render(<MissionWindowsProvider secondary bridge={bridge}><KeptAgreements /><SpecPanel projectId="p1" specId={7} conversationId="conv-1" /></MissionWindowsProvider>)
-    await screen.findByTestId('spec-intent-card'); await settled()
-    press('spec-intent-build'); await settled()
-    expect(agreed(host)).toEqual([])
-    const leaves = async (revision: number): Promise<void> => { act(() => receive({ kind: 'attaching', transfer: { ...mission, revision, state: 'attaching' }, registered: true })); await settled() }
-    // What Specrails cannot take is not let go of.
-    await leaves(2)
-    expect([agreed(host).length, agreementStore.read('p1', 7)?.state]).toEqual([1, 'kept'])
-    expect(notifyError).not.toHaveBeenCalled()
-    takes = true
-    await leaves(3)
-    expect(agreed(host).at(-1)).toEqual({ then: 'live', seen: 'v1' })
-    expect(agreementStore.read('p1', 7)).toBeNull()
-    await becomes(host, host.now)
-    expect(screen.getByTestId('spec-intent-build')).toHaveTextContent('As soon as it is read')
-  })
-
-  it('goes on in a window where its card is not there any more', async () => {
+  it('goes on in a window where its card is not there any more, and one that comes later says how it stands', async () => {
     const host = intentHost(beingRead(), accepts())
-    const { rerender } = render(<><KeptAgreements /><SpecPanel projectId="p1" specId={7} conversationId="conv-1" /></>)
+    const { rerender } = render(windowWith('conv-1'))
     await screen.findByTestId('spec-intent-card')
     press('spec-intent-alone'); await settled()
     rerender(<><KeptAgreements /></>)
-    await becomes(host, read())
-    await waitFor(() => expect(agreed(host)).toEqual([{ then: 'alone', seen: 'v2' }]))
+    rerender(windowWith('conv-1'))
+    expect(await screen.findByTestId('spec-intent-alone')).toHaveTextContent('As soon as it is read')
+    rerender(<><KeptAgreements /></>)
+    await goesOn(host)
+    await waitFor(() => expect(agreementStore.read('p1', 7)).toBeNull())
+    expect([agreed(host), told]).toEqual([[{ then: 'alone', seen: 'v1' }], []])
+  })
+
+  it('is looked at again when the connection is back: what came of it may have been missed', async () => {
+    const host = await card(beingRead(), accepts())
+    press('spec-intent-build'); await settled()
+    fakeSocket.status('disconnected')
+    host.now = read({ outcome: 'Another thing.' })
+    await settled()
+    expect(screen.getByTestId('spec-intent-build')).toHaveTextContent('As soon as it is read')
+    fakeSocket.status('connected')
+    await waitFor(() => expect(note()).toHaveTextContent('It has just changed. Read it again before you go on'))
+    expect(told).toHaveLength(1)
   })
 })
 
 describe('what stands in the way of the gesture', () => {
-  const refuses = (code: string, more: object = {}, times = 1): NonNullable<Parameters<typeof intentHost>[1]> => {
+  const refuses = (code: string, more: object = {}, times = 1): Answers => {
     let left = times
     return (call, host) => call.path !== '/tickets/7/record/agree' || left-- <= 0 ? accepts()(call, host) : { status: 409, body: { error: code, detail: '', ...more } }
   }
@@ -451,16 +413,17 @@ describe('what stands in the way of the gesture', () => {
     expect(agreed(host)).toEqual([{ then: 'save', seen: 'v1' }, { then: 'save', seen: 'v2' }])
   })
 
-  it('is a reading that had begun: it waits for it', async () => {
+  it('is Auto Check, that somebody had set to do all of it: it waits for it here', async () => {
     let busy = true
     const host = await card(read({}, 'v1'), (call, host) => {
       if (call.path !== '/tickets/7/record/agree' || !busy) return accepts()(call, host)
       busy = false
-      host.now = beingRead()
+      host.now = beingRead({ autoCheck: { state: 'running', pass: 1, maxPasses: 2, startedAt: '', changes: [] } })
       return { status: 409, body: { error: 'auto-checking', detail: '' } }
     })
     press('spec-intent-build')
-    await waitFor(() => expect(screen.getByTestId('spec-intent-build')).toHaveTextContent('As soon as it is read'))
+    await waitFor(() => expect(agreementStore.read('p1', 7)?.state).toBe('kept'))
+    expect(note()).toHaveTextContent('Auto Check is on it, and saves it when it ends')
     await becomes(host, read())
     await waitFor(() => expect(state()).toBe('building'))
     expect(agreed(host)).toEqual([{ then: 'live', seen: 'v1' }, { then: 'live', seen: 'v2' }])
@@ -477,7 +440,7 @@ describe('what stands in the way of the gesture', () => {
 
   const COMMANDS = [{ hash: 'c1', kind: 'proof' as const, spec: 7, criterionId: 'C1', line: 'npm test -- export', from: { computer: 'Studio' } }]
   /** The host asks what has to be decided until it is told that it was. */
-  const asks = (needs: object, commands: object[] = []): NonNullable<Parameters<typeof intentHost>[1]> => (call, host) => {
+  const asks = (needs: object, commands: object[] = []): Answers => (call, host) => {
     if (call.method === 'GET' && call.path === '/tickets/7/build/commands') return { body: { commands } }
     if (call.path === '/tickets/7/build/commands/accept') return { body: { commands: [] } }
     if (call.path === '/tickets/7/record/agree' && !(call.body as { decided?: true }).decided) return { status: 409, body: { error: 'to-decide', detail: '', needs } }
@@ -534,7 +497,7 @@ describe('the limits, before it goes', () => {
     await waitFor(() => expect(state()).toBe('building'))
     expect(host.calls).toEqual([
       { method: 'PUT', path: '/tickets/7/record/rules/budget', body: { value: { minutes: 30, spendUsd: null } } },
-      { method: 'POST', path: '/tickets/7/record/agree', body: { then: 'alone', seen: 'v2', decided: true } },
+      { method: 'POST', path: '/tickets/7/record/agree', body: { then: 'alone', seen: 'v2', decided: true, press: expect.any(String) } },
     ])
   })
 
@@ -554,17 +517,14 @@ describe('the limits, before it goes', () => {
 describe('what they were writing when they pressed', () => {
   const open = [archived({ question: 'Who can export?', options: undefined })]
   /** The host writes the answer, and `meanwhile` somebody else writes something too. */
-  const writes = (meanwhile: Partial<SpecRecord> = {}): NonNullable<Parameters<typeof intentHost>[1]> => (call, host) => {
+  const writes = (meanwhile: Partial<SpecRecord> = {}): Answers => (call, host) => {
     if (!call.path.endsWith('/intent/item')) return accepts()(call, host)
     host.now = read({ criteria: [...intentRecord().criteria, { id: 'C5', text: 'Only the owner sees Export.', kind: 'checkable', accepted: true, proposedBy: 'agent' }], openQuestions: [{ ...separator(), answer: (call.body as { answer: string }).answer, settledBy: 'person', wrote: [{ id: 'C5', text: 'Only the owner sees Export.' }] }], ...meanwhile })
     return undefined
   }
   const pressWhileWriting = (): void => {
     fireEvent.click(screen.getByTestId('spec-intent-other'))
-    const field = screen.getByTestId('spec-intent-answer')
-    act(() => field.focus())
-    fireEvent.change(field, { target: { value: 'Tabs' } })
-    act(() => field.blur())
+    leave(typeIn('spec-intent-answer', 'Tabs'))
     press('spec-intent-build')
   }
 
@@ -572,7 +532,7 @@ describe('what they were writing when they pressed', () => {
     const host = await card(read({ openQuestions: [separator()] }, 'v1'), writes())
     pressWhileWriting()
     await waitFor(() => expect(state()).toBe('building'))
-    expect(host.calls.map((call) => call.body)).toEqual([{ question: 0, asked: 'What separates the columns?', answer: 'Tabs' }, { then: 'live', seen: 'v2' }])
+    expect(host.calls.map((call) => call.body)).toEqual([{ question: 0, asked: 'What separates the columns?', answer: 'Tabs' }, { then: 'live', seen: 'v2', press: expect.any(String) }])
   })
 
   it('does not take with it what somebody else wrote meanwhile', async () => {
@@ -588,10 +548,7 @@ describe('what they were writing when they pressed', () => {
       host.now = intentStanding(intentRecord({ openQuestions: [archived(), ...open] }), { stage: 'asks', version: 'v2' })
       return { status: 409, body: { error: 'changed-since', detail: '' } }
     })
-    const field = screen.getByTestId('spec-intent-answer')
-    act(() => field.focus())
-    fireEvent.change(field, { target: { value: 'The owner' } })
-    act(() => field.blur())
+    leave(typeIn('spec-intent-answer', 'The owner'))
     await waitFor(() => expect(host.calls.map((call) => call.body)).toEqual([{ question: 0, asked: 'Who can export?', answer: 'The owner' }, { question: 1, asked: 'Who can export?', answer: 'The owner' }]))
     expect(screen.queryByTestId('spec-intent-unplaced')).not.toBeInTheDocument()
   })
@@ -605,10 +562,7 @@ describe('what they were writing when they pressed', () => {
       host.now = read()
       return { status: 409, body: { error: 'changed-since', detail: '' } }
     })
-    const field = screen.getByTestId('spec-intent-answer')
-    act(() => field.focus())
-    fireEvent.change(field, { target: { value: 'The owner' } })
-    act(() => field.blur())
+    leave(typeIn('spec-intent-answer', 'The owner'))
     const words = await screen.findByTestId('spec-intent-unplaced')
     expect(words).toHaveTextContent('You wrote this, and what it was about has goneWho can export?The owner')
     fireEvent.click(within(words).getByTestId(button))

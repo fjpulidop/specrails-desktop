@@ -67,15 +67,27 @@ of a Spec, for the person and for the agent alike, wherever it opens: above the 
 - **Intent** ([`IntentCard`](components/intent-card/IntentCard.tsx)): one thing to read and one to press. How it stands
   (`summary.intent`) is worked out by the server and never here. What the card says is pure ([`lib/intent-card.ts`](lib/intent-card.ts)):
   the criteria are listed as the yes leaves them, with what the recommended answers would write; a question that does not wait
-  for the person goes with what the agent decided. What another hand added or reworded since they last looked says so, with
-  what it said before ([`use-fresh-parts.ts`](components/intent-card/use-fresh-parts.ts)). After the yes, criteria change only by amendment.
+  for the person goes with what the agent decided. The page drawn to agree on how it looks is never folded: a small change and a
+  closed step of a plan show it too. What another hand added or reworded since they last looked says so, with
+  what it said before ([`use-fresh-parts.ts`](components/intent-card/use-fresh-parts.ts)). The yes stays in sight at the foot of
+  what scrolls ([`use-foot.ts`](components/intent-card/use-foot.ts)), so when something new has not been in front of them a press
+  shows it, and the next one goes on ([`use-noticed.ts`](components/intent-card/use-noticed.ts)). After the yes, criteria change only
+  by amendment.
+- **What they write on it** ([`lib/card-drafts.ts`](lib/card-drafts.ts), [`use-intent-acts.ts`](components/intent-card/use-intent-acts.ts)):
+  kept by field and outside the card until the Spec says it, so it outlives the card, the mission and the yes. A field says the
+  Spec while nobody writes in it, and opening it writes nothing. A change names what it is about (the question as it was asked,
+  the words of the option), never only its place. What was about something that has gone since is given back to them
+  ([`Unplaced`](components/intent-card/Unplaced.tsx)).
 - **The yes** ([`useAgreement`](hooks/useAgreement.ts), [`lib/agreement-store.ts`](lib/agreement-store.ts)): it can be given before
-  what they typed is written or Auto Check has read it. The window keeps it, one for each Intent or plan, and sends it when it
-  can ([`KeptAgreements`](components/intent-card/KeptAgreements.tsx), mounted once in `App`), wherever they are by then. It is not
-  sent, and they are told, when a question needs them, when the card says something else than what they had in front, or when
-  something is marked that they had not seen. One given on the phone or in words is kept by the server (`kept`), and so is the
-  window's own when its mission goes to another window; any surface shows it and takes it back. What has to be decided first
-  opens the launch dialog with it.
+  what they typed is written or Auto Check has read it. Specrails holds it while it is read (`kept` in the standing): the same one
+  here, on the phone and in words, whether a window is open or not. A window holds it only for what Specrails cannot know: what
+  they are still writing, and what they have to decide first, which opens the launch dialog with it. When they begin to change
+  something, the one that Specrails holds comes back here before the change gets there, and goes again with it. It is not sent,
+  and they are told with the way back to the card, when a question needs them, when the card says something else than what they
+  had in front (`seen`), or when something is marked that they had not seen. Each press has a name, so sending it again is not
+  another yes, and a double click counts once ([`use-one-press.ts`](components/intent-card/use-one-press.ts)). What is done to one
+  Intent or plan goes in the order they did it (`inTurn`). [`KeptAgreements`](components/intent-card/KeptAgreements.tsx), mounted
+  once in each window, goes on with it wherever they are by then.
 - **Auto Check** ([`AutoCheckReport`](components/spec-panel/AutoCheckReport.tsx)): what it settled in the person's place stays with
   the Spec. A plan has one for all of its Intents ([`PlanAutoCheck`](components/spec-chain/PlanAutoCheck.tsx)).
 - **Saved / building / stopped / delivered** ([`SpecSections`](components/spec-panel/SpecSections.tsx)):
@@ -104,7 +116,8 @@ of a Spec, for the person and for the agent alike, wherever it opens: above the 
   with it or of forgetting it. Where another computer has the Spec it is only read. Its words are in
   [`spec-history-words.ts`](components/spec-panel/spec-history-words.ts): a code this version does not know is left out.
 - **Words.** The server answers in codes; [`spec-words.ts`](components/spec-panel/spec-words.ts) words them
-  in the app's language (stop reasons, supervisor lines, limits).
+  in the app's language (stop reasons, supervisor lines, limits), and [`lib/refusal-words.ts`](lib/refusal-words.ts) why something
+  was refused or could not start.
 - **Actions** run one at a time ([`spec-actions.ts`](components/spec-panel/spec-actions.ts)); a refusal is
   told with its reason, a failure of Specrails itself never as the person's fault.
 

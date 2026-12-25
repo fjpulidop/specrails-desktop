@@ -8,10 +8,12 @@ export interface FreshParts {
   of: (part: string) => Fresh
   /** What it said when they last saw it, once somebody else has written something else in it. */
   before: (part: string) => string | undefined
+  /** All that is new of these is what something they did has left: nobody else has touched it. */
+  isOwn: (parts: readonly string[]) => boolean
   see: (part: string) => void
   seeAll: () => void
-  /** They wrote these themselves. */
-  wrote: (parts: readonly CardPart[]) => void
+  /** They wrote these themselves. `left`: what that has left in others, that they have not read. */
+  wrote: (parts: readonly CardPart[], left?: readonly CardPart[]) => void
 }
 
 /** What to say of several parts that are folded together. */
@@ -21,8 +23,8 @@ export function freshest(fresh: FreshParts, parts: readonly string[]): Fresh {
 }
 
 interface Seen { text: string; before?: string }
-/** What the person has seen of each card, for as long as the window is open. `shown`: they have had it in front. */
-const cards = new Map<string, { shown: boolean; parts: Map<string, Seen> }>()
+/** What the person has seen of each card, for as long as the window is open. `shown`: they have had it in front. `left`: what something they did left in it, as it left it. */
+const cards = new Map<string, { shown: boolean; parts: Map<string, Seen>; left: Map<string, string> }>()
 /** Tests start from nothing. */
 export function resetFreshParts(): void { cards.clear() }
 
@@ -48,10 +50,13 @@ export function freshOf(card: string, [part, text]: CardPart): Fresh {
   return family && [...seen].some(([other, item]) => other.startsWith(family) && item.text === text) ? null : 'new'
 }
 
+/** What is new there is what something they did has left: nobody else has touched it. */
+export const isLeftBy = (card: string, [part, text]: CardPart): boolean => cards.get(card)?.left.get(part) === text
+
 /** `list`: what the card says now. */
 function useFresh(card: string, list: readonly CardPart[], inFront: boolean): FreshParts {
   const [, redraw] = useReducer((count: number) => count + 1, 0)
-  if (list.length && !cards.get(card)?.shown) cards.set(card, { shown: inFront, parts: new Map(list.map(([part, text]) => [part, { text }])) })
+  if (list.length && !cards.get(card)?.shown) cards.set(card, { shown: inFront, parts: new Map(list.map(([part, text]) => [part, { text }])), left: new Map() })
   return useMemo(() => {
     const parts = new Map(list), known = (part: string): Seen | undefined => cards.get(card)?.parts.get(part)
     const note = (seen: readonly CardPart[], isTheirs = false): void => {
@@ -61,12 +66,14 @@ function useFresh(card: string, list: readonly CardPart[], inFront: boolean): Fr
       }
       redraw()
     }
+    const of = (part: string): Fresh => { const text = parts.get(part); return text === undefined ? null : freshOf(card, [part, text]) }
     return {
-      of: (part) => { const text = parts.get(part); return text === undefined ? null : freshOf(card, [part, text]) },
+      of,
+      isOwn: (names) => { const are = names.filter(of); return are.length > 0 && are.every((part) => isLeftBy(card, [part, parts.get(part)!])) },
       before: (part) => { const had = known(part); return had && parts.has(part) && had.text !== parts.get(part) ? had.text : had?.before },
       see: (part) => note(list.filter(([name]) => name === part)),
       seeAll: () => note(list),
-      wrote: (seen) => note(seen, true),
+      wrote: (seen, left = []) => { for (const [part, text] of left) cards.get(card)?.left.set(part, text); note(seen, true) },
     }
   }, [card, list])
 }
