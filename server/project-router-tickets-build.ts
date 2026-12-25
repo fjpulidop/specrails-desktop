@@ -37,6 +37,7 @@ import { readRailState } from './modules/harness/runtime/rail-supervisor'
 import { unreachable } from './modules/harness/runtime/rail-ports'
 import type { DbInstance } from './db'
 import { railCapacity } from './rail-places'
+import { aboutAmending, missionsOf, theirWords } from './person-words'
 import { specModelCallRecorder } from './spec-model-calls'
 import { noteHarnessOutcome, railLog, resetRailState } from './modules/harness/runtime/rail-supervisor'
 import { loadSpec } from './modules/specs/runtime/spec-records'
@@ -432,17 +433,21 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     } catch (error) { fail(res, error, 'decide') }
   })
 
-  // POST /:projectId/tickets/:id/build/amendments { change, criterionId?, text?, kind?, reason }
+  // POST /:projectId/tickets/:id/build/amendments { change, criterionId?, text?, kind?, shown?, reason, words? }. `words`: what
+  // the person wrote asking for it. It is theirs then, and applies at once.
   router.post('/:projectId/tickets/:id/build/amendments', (req: Request, res: Response) => {
     const id = requireParsedTicketIdParam(req, res)
     if (id === null) return
-    const body = (req.body ?? {}) as { change?: unknown; criterionId?: unknown; text?: unknown; kind?: unknown; reason?: unknown }
+    const body = (req.body ?? {}) as { change?: unknown; criterionId?: unknown; text?: unknown; kind?: unknown; shown?: unknown; reason?: unknown; words?: unknown }
     if (body.change !== 'added' && body.change !== 'changed' && body.change !== 'retired') { res.status(400).json({ error: 'change must be added, changed or retired' }); return }
     try {
-      const amended = amendByAgent(envOf(req), id, { change: body.change as AmendmentChange, ...(typeof body.criterionId === 'string' ? { criterionId: body.criterionId } : {}), ...(typeof body.text === 'string' ? { text: body.text } : {}),
-        ...(body.kind === 'judgement' || body.kind === 'checkable' ? { kind: body.kind } : {}), reason: text(body.reason) })
+      const env = envOf(req), { record } = loadSpec(env, id)
+      const said = body.words === undefined ? undefined : theirWords(registry.desktopDb, env, req, body.words, missionsOf(env, record), aboutAmending(env, record)).said
+      const amended = amendByAgent(env, id, { change: body.change as AmendmentChange, ...(typeof body.criterionId === 'string' ? { criterionId: body.criterionId } : {}), ...(typeof body.text === 'string' ? { text: body.text } : {}),
+        ...(body.kind === 'judgement' || body.kind === 'checkable' ? { kind: body.kind } : {}), ...(typeof body.shown === 'string' ? { shown: body.shown } : {}), reason: text(body.reason) }, said)
       announce(req, amended)
-      res.json({ amendment: amended.amendment, criteria: amended.record.criteria.filter(criterion => !criterion.retiredBy) })
+      const { state, conversationId, criteria } = amended.record
+      res.json({ amendment: amended.amendment, criteria: criteria.filter(criterion => !criterion.retiredBy), spec: { state, ...(conversationId ? { conversationId } : {}) } })
     } catch (error) { fail(res, error, 'amend') }
   })
 

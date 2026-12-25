@@ -9,7 +9,7 @@
  * - `verify`: Specrails runs the project's checks and the proofs on the content as it is,
  *   and can register in that same run the proofs it is given.
  */
-import { SpecRecordError, activeCriteria, amend, deliveryGaps, markProofsPassed, notAcceptedText, recordDecision, registerProof, undeliveredChanges, type AmendmentChange, type CriterionKind, type DeliveryGap, type ProofCommand, type ProofKind, type SpecAmendment, type SpecDecision, type SpecRecord, type SpecRules } from '../../specs/domain/spec-record'
+import { SpecRecordError, activeCriteria, amend, deliveryGaps, markProofsPassed, notAcceptedText, recordDecision, registerProof, undeliveredChanges, type AmendmentChange, type CriterionKind, type DeliveryGap, type ProofCommand, type ProofKind, type SpecAmendment, type SpecDecision, type Said, type SpecRecord, type SpecRules } from '../../specs/domain/spec-record'
 import { changeSpec, loadSpec, specRules, type SpecChange, type SpecRecordsEnv, type SpecSummary } from '../../specs/runtime/spec-records'
 import { standingOf, type CheckCommand, type VerificationRequest, type VerificationResult, type VerificationStanding } from '../domain/verification'
 import { commandHash } from '../../accepted-commands/domain/command-hash'
@@ -22,7 +22,7 @@ import { summaryOf } from './intent-shown'
 import { effectiveBase } from './change-measure'
 import { checkoutExclusions, checkoutsInUse, mergeFlakeHistory, noteLeftByChecks, readFlakeHistory, readStoredVerification, storeVerification, type SpecWorkspace } from './spec-workspace'
 import { specVerificationDir } from '../../specs/runtime/spec-record-store'
-import { AGENT } from '../../specs/domain/spec-history'
+import { AGENT, PERSON } from '../../specs/domain/spec-history'
 
 export interface BuildEnv extends SpecRecordsEnv {
   verification: CoreVerification
@@ -112,9 +112,17 @@ export function decide(env: BuildEnv, id: number, inputs: readonly DecisionInput
   return { ...change, decisions: change.value! }
 }
 
-/** With the person present the amendment waits for their answer; alone it applies at once. Either way it is written with its reason. */
-export function amendByAgent(env: BuildEnv, id: number, input: { change: AmendmentChange; criterionId?: string; text?: string; kind?: CriterionKind; reason: string }): SpecChange & { amendment: SpecAmendment } {
-  const change = changeSpec<SpecAmendment>(AGENT, env, id, (record, at) => { const outcome = amend(record, { ...input, by: 'agent' }, record.mode ?? 'live', at); return { record: outcome.record, value: outcome.amendment } })
+/**
+ * With the person present the amendment waits for their answer; alone it applies at once. Either way it is written with its
+ * reason. `said`: they asked for it themselves, so it is theirs and applies at once; the same one twice is one.
+ */
+export function amendByAgent(env: BuildEnv, id: number, input: { change: AmendmentChange; criterionId?: string; text?: string; kind?: CriterionKind; shown?: string; reason: string }, said?: Said): SpecChange & { amendment: SpecAmendment } {
+  const change = changeSpec<SpecAmendment>(said ? PERSON : AGENT, env, id, (record, at) => {
+    const before = said && record.amendments.find(item => item.said?.messageId === said.messageId && item.change === input.change && (item.change === 'added' || item.criterionId === input.criterionId) && (item.after ?? '') === (item.change === 'retired' ? '' : input.text?.trim() ?? ''))
+    if (before) return { record, value: before }
+    const outcome = amend(record, { ...input, ...(said ? { by: 'person', said } : { by: 'agent' }) }, record.mode ?? 'live', at)
+    return { record: outcome.record, value: outcome.amendment }
+  })
   return { ...change, amendment: change.value! }
 }
 

@@ -41,10 +41,10 @@ describe('specrails_mission: building a Spec', () => {
     apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ decisions: [{ id: 'D2' }] })
     expect(textOf(await act('decide', { text: 'UTF-8.', reason: 'Excel opens it.', outsideSpec: true }))).toContain('Recorded as D2.')
     expect(route(1)).toEqual(['POST', '/projects/p1/tickets/12/build/decisions', { decisions: [{ text: 'UTF-8.', reason: 'Excel opens it.', outsideSpec: true }] }])
-    apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ amendment: { id: 'A1', state: 'pending', criterionId: 'C2' }, criteria: [] })
+    apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ amendment: { id: 'A1', state: 'pending', criterionId: 'C2' }, criteria: [], spec: { state: 'building', conversationId: 'conv-1' } })
     expect(textOf(await act('amend', { change: 'retired', criterion: 'C2', reason: 'Not needed.' }))).toContain("A1 waits for the person's answer")
     expect(route(3)).toEqual(['POST', '/projects/p1/tickets/12/build/amendments', { change: 'retired', criterionId: 'C2', text: undefined, kind: undefined, reason: 'Not needed.' }])
-    apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ amendment: { id: 'A2', state: 'applied', criterionId: 'C1' }, criteria: [] })
+    apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ amendment: { id: 'A2', state: 'applied', criterionId: 'C1' }, criteria: [], spec: { state: 'building', conversationId: 'conv-1' } })
     expect(textOf(await act('amend', { change: 'changed', criterion: 'C1', text: 'Other.', reason: 'r' }))).toContain('A2 is applied')
     const command = { repositoryId: 'app', command: 'npx', args: ['vitest', 'run', 'x.test.ts'] }
     apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ proven: ['C1'], refused: [] })
