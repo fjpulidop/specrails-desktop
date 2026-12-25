@@ -64,4 +64,19 @@ describe('a chain at night', () => {
     // The one behind it waits for its turn, and for nothing else.
     expect(members.filter(({ wait }) => wait)).toHaveLength(1)
   })
+
+  it('says it while it is tried again too, however long the engine takes to say nothing', async () => {
+    const { specs: [first] } = await chain(() => 0)
+    app.engine.answers = () => ({ kind: 'fails', ...WORDS.silent })
+    const seen = new Set<string>()
+    let tries = 0
+    for (let minute = 0; minute < 40; minute++) {
+      await app.goesBy({ minutes: 1 })
+      const { standing, wait, workingSince } = app.row(first!), member = chainViews(app.projects.get('shop')!.env)[0]!.members[0]!
+      expect(member.standing).toBe(standing)
+      expect(member.wait).toEqual(wait)
+      if (workingSince && app.engine.turns.length > 1) { tries++; seen.add(standing) }
+    }
+    expect([tries > 0, [...seen]]).toEqual([true, ['paused-provider']])
+  })
 })

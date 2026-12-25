@@ -440,7 +440,7 @@ describe('spec domain projections', () => {
   })
 
   it('says why the rail of one that is built alone is at rest, and offers to try again now', () => {
-    const at = (standing: string, wait?: object, state = 'building') => projectSpecState(row, ticket(), spec({ state, standing, wait })), wait = { since: '2026-12-22T01:00:00Z', next: '2026-12-22T01:15:00Z' }
+    const at = (standing: string, wait?: object, state = 'building') => projectSpecState(row, ticket(), spec({ state, standing, wait })), wait = { since: '2026-12-22T01:00:00Z', next: new Date(Date.now() + 900_000).toISOString() }
     expect(at('paused-quota', wait)).toMatchObject({ status: 'blocked', hold: { kind: 'quota', resumeAt: wait.next }, offers: [{ id: 'retry' }, { id: 'state' }, { id: 'open' }], recommended: 'state' })
     expect(at('paused-signin', { since: wait.since })).toMatchObject({ status: 'needs_you', hold: { kind: 'signin' }, recommended: 'retry' })
     // A limit resets or is raised, and a place gets free: trying again changes nothing.

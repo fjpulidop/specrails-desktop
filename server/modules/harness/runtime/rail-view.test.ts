@@ -9,7 +9,7 @@ import type { BuildEnv } from './build-service'
 import { presentIntent } from './intent-service'
 import { restoreTicket, softDeleteTicket } from '../../specs/runtime/ticket-trash'
 import { onRail, railRows, railStanding, railWaitRow, specProgress, specUsage, waitsFor, type ConversationFactsReader } from './rail-view'
-import { noteDelivery, resetRailState, superviseRails, type ConversationFacts, type RailLogLine, type RailPorts } from './rail-supervisor'
+import { noteDelivery, readRailState, resetRailState, superviseRails, writeRailState, type ConversationFacts, type RailLogLine, type RailPorts, type RailState } from './rail-supervisor'
 import { allAccepted, onlyAccepted } from '../../accepted-commands/__fixtures__/all-accepted'
 import { PERSON } from '../../specs/domain/spec-history'
 
@@ -57,6 +57,11 @@ describe('where a rail stands', () => {
     // Its pull request's checks failed and the agent is putting it right.
     expect(railStanding({ state: 'delivered' }, { started: true }, working, false)).toBe('working')
     expect(railStanding({ state: 'delivered' }, { started: true, finished: true }, idle, false)).toBe('delivered')
+    // Its engine takes no work: what was delivered needs it only once its checks ask for something.
+    const signedOut = { turnLive: false, held: 'signin' as const }
+    expect([undefined, 'ci', 'signin'].map(waiting => railStanding({ state: 'delivered' }, { started: true, waiting }, signedOut, false))).toEqual(['watching-ci', 'watching-ci', 'paused-signin'])
+    // The limit, as its rail wrote it, for whoever does not read it again.
+    expect([idle, working].map(usage => railStanding({ state: 'building' }, { started: true, waiting: 'limit' }, usage, false))).toEqual(['paused-limit', 'working'])
     expect(railStanding({ state: 'stopped' }, { started: true }, working, true)).toBe('stopped')
   })
 
@@ -120,6 +125,27 @@ describe('the rails of a project, as rows', () => {
     resetRailState(env, id)
     noteDelivery(env, id, { of: 'git', why: 'network', said: 'Could not resolve host: github.com' }, Date.parse(SAVED))
     expect(shown()).toEqual(['paused-network', { since: SAVED, next: '2026-12-18T10:01:00.000Z', said: 'Could not resolve host: github.com' }, 'git'])
+  })
+
+  it('says nothing of a wait of one that is not paused, whatever its engine does, nor of what a spending limit holds: nobody tries it again', () => {
+    const id = spec('conv-1'), failing = { why: 'signin' as const, since: SAVED, last: SAVED, tries: 2, next: SAVED, said: 'API Error: 401', engine: 'claude' }
+    const shown = (delivering = false) => { const { standing, wait } = railRows(env, { facts, delivering: () => delivering })[0]!; return [standing, wait?.said] }
+    const written = (state: Partial<RailState>): void => writeRailState(env, id, { ...readRailState(env, id)!, ...state })
+    conversations['conv-1'] = base({ held: 'signin', wait: failing })
+    resetRailState(env, id)
+    noteDelivery(env, id, { of: 'git', why: 'signin', said: 'gh auth login' }, Date.parse(SAVED))
+    expect([shown(), shown(true)]).toEqual([['paused-signin', 'gh auth login'], ['delivering', undefined]])
+    written({ waiting: 'limit' })
+    expect(shown()).toEqual(['paused-limit', undefined])
+    noteDelivery(env, id, 'delivered')
+    changeSpec(PERSON, env, id, (record, at) => markDelivered(record, { prUrl: 'https://example.test/pr/1', commit: 'c'.repeat(40) }, at))
+    expect(shown()).toEqual(['watching-ci', undefined])
+    written({ waiting: undefined, finished: true })
+    expect(shown()).toEqual(['delivered', undefined])
+    const stopped = spec('conv-2')
+    noteDelivery(env, stopped, { of: 'git', why: 'signin', said: 'gh auth login' }, Date.parse(SAVED))
+    changeSpec(PERSON, env, stopped, (record, at) => stopBuilding(record, { rule: 'person', reason: 'Not now.' }, at))
+    expect(railRows(env, { facts, delivering: () => false }).find(row => row.id === stopped)).not.toHaveProperty('wait')
   })
 
   it('has one row for a wait in its mission, whatever it waits for meanwhile, which says afterwards that it is over', () => {

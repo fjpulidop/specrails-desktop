@@ -308,7 +308,7 @@ A Spec built alone has to get through hours in which nobody looks. What passes n
   for each wait, and never for a sign-in) and which ones an update asks about.
 - **A wait is told once in each place**: one line of the log, one row of the conversation, written again when it is over
   (`railWaitRow`), one item of the inbox. [runtime/rail-view.ts](runtime/rail-view.ts) is the only one that turns a reason
-  into a standing (`railStanding`), with since when and when it is tried again (`railWait`).
+  into a standing, with since when and when it is tried again (`railNow`): only what is paused has them.
 
 Whole nights are in `__tests__/unattended/`: the real supervisor, missions and database, with a clock, a network and an engine
 that are made up ([`__fixtures__/unattended.ts`](__fixtures__/unattended.ts)). One file for each thing that a person

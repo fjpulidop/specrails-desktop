@@ -79,17 +79,19 @@ export const onRail = (record: Pick<SpecRecord, 'mode' | 'state'>): boolean => r
 export function railStanding(record: Pick<SpecRecord, 'state'>, rail: (Pick<RailState, 'started' | 'finished'> & Partial<Pick<RailState, 'waiting' | 'deliver'>>) | undefined, usage: Pick<SpecUsage, 'turnLive' | 'held'> | undefined, delivering: boolean, limitSpent = false): RailStanding {
   if (record.state === 'stopped') return 'stopped'
   if (delivering) return 'delivering'
+  const isDelivered = record.state === 'delivered', isLive = !!usage?.turnLive, waiting = isLive ? undefined : rail?.waiting
   // What is over is over, whatever its engine waits for.
-  if (record.state === 'delivered' && rail?.finished) return 'delivered'
+  if (isDelivered && rail?.finished) return 'delivered'
   // Finished, and what its delivery needs is not there now: whatever its engine waits for, nothing is left to do in it but to go out.
-  if (rail?.deliver && !usage?.turnLive) return rail.waiting === 'limit' ? 'paused-limit' : `paused-${rail.deliver.why}`
-  if (record.state === 'delivered' && rail?.waiting === 'ci' && !usage?.turnLive) return 'watching-ci'
-  // Without what its mission says now, what the rail itself wrote: a chain says the same of it as Rails.
-  const held = usage ? usage.held : rail?.waiting && rail.waiting !== 'queue' && rail.waiting !== 'ci' ? rail.waiting as WaitReason | 'limit' : 'no'
+  if (rail?.deliver && !isLive) return waiting === 'limit' ? 'paused-limit' : `paused-${rail.deliver.why}`
+  // What is delivered needs its engine only for what its checks ask for, and its rail says then that it waits for it.
+  if (isDelivered && !isLive && (waiting ?? 'ci') === 'ci') return 'watching-ci'
+  // Without what its mission says now, what the rail itself wrote.
+  const held = usage ? usage.held : waiting && waiting !== 'queue' && waiting !== 'ci' ? waiting as WaitReason | 'limit' : 'no'
   if (held !== 'no') return `paused-${held}`
-  if (limitSpent && !usage?.turnLive && !rail?.finished) return 'paused-limit'
-  if (record.state === 'delivered') return rail?.finished ? 'delivered' : usage?.turnLive ? 'working' : 'watching-ci'
-  return rail?.started && (usage?.turnLive || rail.waiting !== 'queue') ? 'working' : 'queued'
+  if (waiting === 'limit' || (limitSpent && !isLive)) return 'paused-limit'
+  if (isDelivered) return isLive ? 'working' : 'watching-ci'
+  return rail?.started && waiting !== 'queue' ? 'working' : 'queued'
 }
 /** The same of a rail that another computer has, as that one says. One that is not seen any more neither works nor follows its pull request: it waits for its connection. */
 export function railStandingThere(record: Pick<SpecRecord, 'state'>, rail: Pick<RailState, 'started' | 'finished'> | undefined, { there, gone }: ToldOfSpec): RailStanding {
@@ -110,8 +112,15 @@ export function railWaitRow(record: SpecRecord, { log }: Pick<RailState, 'log'> 
   return { key: `rail-wait:${since}`, row: { kind: 'rail-wait', v: 1, code, since, ...(detail ? { said: detail } : {}), ...(end < log.length - 1 || !isRail(record) ? { isOver: true } : {}) } }
 }
 
-/** What a rail that waits says besides its standing. What is finished waits for what its delivery needs. */
-export const railWait = (rail: Pick<RailState, 'deliver'> | undefined, usage: Pick<SpecUsage, 'turnLive' | 'wait'> | undefined): SpecWait | undefined => rail?.deliver && !usage?.turnLive ? waitOf(rail.deliver) : usage?.wait
+/** What a rail that is paused says besides its standing. What is finished waits for what its delivery needs; what a spending limit holds is not tried. */
+export const railWait = (rail: Pick<RailState, 'deliver'> & Partial<Pick<RailState, 'waiting'>> | undefined, usage: Pick<SpecUsage, 'turnLive' | 'wait'> | undefined): SpecWait | undefined =>
+  !rail?.deliver || usage?.turnLive ? usage?.wait : rail.waiting === 'limit' ? undefined : waitOf(rail.deliver)
+/** Where a rail stands and, only while it is paused, since when and until when: the same in Rails and in its chain. */
+export function railNow(record: SpecRecord, rail: RailState | undefined, usage: SpecUsage | undefined, told: ToldOfSpec | undefined, delivering: boolean, limitSpent = false): Pick<RailRow, 'standing' | 'wait'> {
+  if (told?.there !== undefined) return { standing: railStandingThere(record, rail, told) }
+  const standing = railStanding(record, rail, usage, delivering, limitSpent), wait = standing.startsWith('paused-') ? railWait(rail, usage) : undefined
+  return { standing, ...(wait ? { wait } : {}) }
+}
 /** What a Spec waits for, for whoever says that it is there now (`tryAgain`): an engine, or git. */
 export function waitsFor(env: BuildEnv, record: SpecRecord, facts: ConversationFactsReader | null): string | undefined {
   const read = record.conversationId && facts ? facts(record.conversationId, record.savedAt ?? record.createdAt) : undefined
@@ -155,12 +164,12 @@ interface RailViewDeps { facts: ConversationFactsReader | null; delivering: (id:
 
 function railRow(env: BuildEnv, record: SpecRecord, deps: RailViewDeps): RailRow {
   const told = env.ownership?.told?.(record.id), rail = readRailState(env, record.id), usage = specUsage(record, deps.facts, told), { workingSince, step, total } = usage ?? {}
-  const last = rail?.log[rail.log.length - 1], wait = told?.there === undefined ? railWait(rail, usage) : undefined
+  const last = rail?.log[rail.log.length - 1]
   const { budget } = specRules(env, record).rules
   return {
-    id: record.id, title: record.title, standing: told?.there !== undefined ? railStandingThere(record, rail, told) : railStanding(record, rail, usage, deps.delivering(record.id), !!deps.limitSpent?.()), ...(record.conversationId ? { conversationId: record.conversationId } : {}),
+    id: record.id, title: record.title, ...railNow(record, rail, usage, told, deps.delivering(record.id), !!deps.limitSpent?.()), ...(record.conversationId ? { conversationId: record.conversationId } : {}),
     ...(record.state === 'stopped' && record.stop ? { stop: record.stop } : {}), workedMs: usage?.workedMs ?? 0, spentUsd: usage?.spentUsd ?? null, limit: { minutes: budget.minutes, spendUsd: budget.spendUsd },
-    ...(workingSince ? { workingSince } : {}), ...(wait ? { wait } : {}), ...(total ? { total } : {}), ...(step ? { step } : {}),
+    ...(workingSince ? { workingSince } : {}), ...(total ? { total } : {}), ...(step ? { step } : {}),
     criteria: criteriaProven(env, record, told),
     ...(last ? { last } : {}), ...(record.delivery?.prUrl ? { prUrl: record.delivery.prUrl } : {}), updatedAt: record.updatedAt,
   }

@@ -29,9 +29,12 @@ describe('buildDecisionState', () => {
 
   it('says why a rail is at rest and since when, when it tries again, and offers to do it now', () => {
     const state = (standing: string, wait?: object): ReturnType<typeof buildDecisionState> => buildDecisionState(projectAtRest('spec:shop/1', { standing, wait })!, env())
-    const wait = { since: '2026-12-22T01:00:00Z', next: '2026-12-22T01:15:00Z', said: 'API Error: 529' }
+    const wait = { since: '2026-12-22T01:00:00Z', next: new Date(Date.now() + 900_000).toISOString(), said: 'API Error: 529' }
     expect(state('paused-provider', wait)).toMatchObject({ status: 'blocked', hold: { kind: 'provider', reason: "Waiting for the provider's service to work again.", since: wait.since, resumeAt: wait.next }, offers: [{ id: 'retry', tier: 'ai-spawn', call: { args: { action: 'record', ref: 'spec:shop/1', options: { op: 'retry' } } } }] })
     for (const kind of ['quota', 'network', 'engine']) expect(state(`paused-${kind}`, wait).hold).toMatchObject({ kind, resumeAt: wait.next })
+    // Its hour came: it is being tried, and there is no other one until that ends.
+    const tried = state('paused-provider', { ...wait, next: '2026-12-22T01:15:00Z' })
+    expect([tried.hold!.resumeAt, tried.offers.map(({ id }) => id)]).toEqual([undefined, ['retry']])
     // Nothing is tried by itself until the person signs in: it is they who say when.
     const signin = state('paused-signin', { since: wait.since })
     expect(signin).toMatchObject({ status: 'needs_you', hold: { kind: 'signin', reason: 'Waiting for you to sign in.' }, recommended: 'retry' })

@@ -118,7 +118,8 @@ export function projectAtRest(ref: Ref, rail: Row): (Projected & { hold: HoldDra
   const wait = kind === 'limit' ? undefined : rail.wait as { since: string; next?: string } | undefined
   return {
     status: statusFromRail(standing),
-    hold: { kind, since: wait?.since ?? null, ...(wait?.next ? { resumeAt: wait.next } : {}) },
+    // Once its hour comes it is being tried, and there is no other hour until that ends.
+    hold: { kind, since: wait?.since ?? null, ...(Date.parse(wait?.next ?? '') > Date.now() ? { resumeAt: wait!.next } : {}) },
     offers: wait ? [{ id: 'retry', labelKey: 'core.offer.retry', call: record(ref, { op: 'retry' }) }] : [],
     ...(kind === 'signin' ? { recommended: 'retry' } : {}),
   }
