@@ -9,8 +9,8 @@ const said = (intent: Partial<AnsweredIntent>): string => intentAnswer([{ id: 12
 
 describe('what an agent is answered when it presents an Intent', () => {
   it('is how it stands and the one thing that is next', () => {
-    expect(said({ created: true, numbers: 'Its criteria are C1–C3, in the order you sent them.' })).toBe('Spec 12: the user has its card. Its criteria are C1–C3, in the order you sent them.\nRead and ready. Give your short reply: the user has the card.')
-    expect(said({ next: 'asks' })).toBe('Spec 12: corrected.\nRead. The user has its questions in front. Give your short reply: what you found and what you need from them.')
+    expect(said({ created: true, numbers: 'Its criteria are C1–C3, in the order you sent them.' })).toBe('Spec 12: the user has its card. Its criteria are C1–C3, in the order you sent them.\nRead and ready. Give your short reply: what you found. The card is open over it, so what you would still ask the user goes on the card first, with keep: true.')
+    expect(said({ next: 'asks' })).toBe('Spec 12: corrected.\nRead. The user has its questions in front. Give your short reply: what you found, without asking them again.')
     expect(said({ next: 'not-looked' })).toContain('open the project, then send found')
     expect(said({ next: 'failed', detail: 'The limit is used up.' })).toContain('It is stored, but it could not be read (The limit is used up.).')
     expect(said({ next: 'incomplete', missing: ['It has no title.'] })).toBe('Spec 12: corrected.\nMissing: It has no title.\nSend what is missing with keep: true.')
@@ -22,7 +22,7 @@ describe('what an agent is answered when it presents an Intent', () => {
   })
   it('says what they did on the card meanwhile, what was left out, and that their words were their yes only if they were', () => {
     expect(said({ meanwhile: 'They took out C2.', left: ['There is no mark M9.'] })).toContain('On the card meanwhile: They took out C2. That stays as they have it.\nThere is no mark M9.')
-    expect(said({ said: true })).toBe('Spec 12: corrected.\nRead and ready. If what they wrote was their yes too, call agree now with all they wrote, and tell them what you decided since. If not, give your short reply: the user has the card.')
+    expect(said({ said: true })).toBe('Spec 12: corrected.\nRead and ready. If what they wrote was their yes too, call agree now with all they wrote, and tell them what you decided since. If not, give your short reply: what you found. The card is open over it, so what you would still ask the user goes on the card first, with keep: true.')
     expect(said({ said: true, missing: ['It has no title.'], next: 'incomplete' })).not.toContain('agree')
     // One thing is next, also when there is something to settle before.
     expect(said({ said: true, next: 'settle', marks: [mark] })).toMatch(/\nA reader who was not here marked this\. Settle all of it in one more call, .* and then call agree with all they wrote\.$/)

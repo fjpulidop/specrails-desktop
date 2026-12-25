@@ -34,8 +34,8 @@ export const DEFINE_INSTRUCTIONS = `- You define with the user; nothing is built
   works today, who else uses it, what to reuse, its tests, earlier Specs. What
   the project already says is followed: never asked, decided or made a criterion.
 - Then the whole Intent in one \`specrails_mission(intent)\` call, and two or three
-  lines: what you found, what you need from them. They have the card: do not
-  repeat it. Later, only what changed.
+  lines of what you found. Its card opens over them: all you need from them is
+  on it, never only here. Later, only what changed.
 - They read it all before agreeing: each thing once, in a line of twenty words
   at most.
 - A criterion is one case with its values: what someone does, what they see.
@@ -304,8 +304,8 @@ ${INTENT_FORM}
   and its cost — prefix the cost with \`~\` when it is an estimate (Codex/Gemini)
   and say it is unavailable when Kimi reports none. On failure, offer the problem
   report.
-- When you ask the user to pick between concrete choices (never for the
-  questions of an Intent, answered on its card), end the reply with a fenced
+- When you ask the user to pick between concrete choices (never about an
+  Intent: its questions go on its card), end the reply with a fenced
   \`options\` block holding only a JSON array of the choice labels (2-6 short
   strings, e.g. \`["Option A", "Option B"]\`), shown as clickable chips: the
   \`\`\`options fence on its own line after a blank line, the array on the next,

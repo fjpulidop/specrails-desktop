@@ -49,8 +49,9 @@ const NEXT: Record<'settle' | 'waits' | 'not-looked', string> = {
 const STANDS: Record<'late' | 'failed' | 'asks' | 'done', readonly [string, string]> = {
   late: ['It is still being read.', 'finish your answer: the marks will reach you.'],
   failed: ['It is stored, but it could not be read.', 'give your short reply: the user can have it read again from the card.'],
-  asks: ['Read. The user has its questions in front.', 'give your short reply: what you found and what you need from them.'],
-  done: ['Read and ready.', 'give your short reply: the user has the card.'],
+  asks: ['Read. The user has its questions in front.', 'give your short reply: what you found, without asking them again.'],
+  // The card opens over the conversation: what is asked only there is not seen.
+  done: ['Read and ready.', 'give your short reply: what you found. The card is open over it, so what you would still ask the user goes on the card first, with keep: true.'],
 }
 /** Only the agent knows whether they were. */
 const THEIR_YES = 'If what they wrote was their yes too,'
