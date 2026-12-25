@@ -171,7 +171,8 @@ and one yes for the whole. Afterwards [`ChainCard`](components/spec-chain/ChainC
 launches, holds, renames, dissolves and reorders what has not started, and takes the yes back while nothing is built;
 [`AddToChainDialog`](components/spec-chain/AddToChainDialog.tsx) adds a Spec to one or starts one;
 [`ChainLaunchDialog`](components/spec-chain/ChainLaunchDialog.tsx) sets the rules once for every Spec that
-has not started. A conversation's plan is its newest unfinished chain.
+has not started. A conversation's plan is its newest unfinished chain. While the Spec that a chain is at waits, the chain
+says for what, in its card and in the strip of its mission (`chainPause`): nothing of it goes on meanwhile.
 
 ## Board toolbar
 

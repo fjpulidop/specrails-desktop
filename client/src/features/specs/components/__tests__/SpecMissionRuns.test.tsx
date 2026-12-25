@@ -219,6 +219,10 @@ describe('the Spec of a conversation in its run strip', () => {
     // Launched: it says how far the chain is, and asks for the person when a Spec stops.
     act(() => say({ type: 'spec_chain_updated', projectId: 'p1', chainId: 'K1', chain: plan({ state: 'running', standing: 'working', done: 1, current: 8 }) }))
     await waitFor(() => expect(hook.result.current[0]).toMatchObject({ tone: 'running', state: 'working', working: true, meta: '1/2 finished', autoOpenToken: null }))
+    // The one it is at waits: nothing of it works, and the strip says for what.
+    act(() => say({ type: 'spec_chain_updated', projectId: 'p1', chainId: 'K1', chain: plan({ state: 'running', standing: 'working', done: 1, current: 8, members: [member(7, 'closed'), { ...member(8, 'building'), standing: 'paused-signin' }] }) }))
+    await waitFor(() => expect(hook.result.current[0]).toMatchObject({ tone: 'paused', state: 'paused', working: false, autoOpenToken: null }))
+    expect(render(<>{hook.result.current[0]!.headline}</>).container).toHaveTextContent('Customers in and out · Paused: sign-in needed')
     act(() => say({ type: 'spec_chain_updated', projectId: 'p1', chainId: 'K1', chain: plan({ state: 'running', standing: 'stopped', done: 1, current: 8 }) }))
     await waitFor(() => expect(hook.result.current[0]).toMatchObject({ tone: 'decision', state: 'blocked', autoOpenToken: 'chain:K1:stopped:8' }))
     // Finished: the conversation is back to its own Spec, as before any plan.
@@ -281,6 +285,13 @@ describe('the Spec of a conversation in its run strip', () => {
     await waitFor(() => expect(hook.result.current[0]!.tone).toBe('paused'))
     // Nothing of it waits for the person in the mission: the inbox tells them once for all that wait for the same.
     expect(hook.result.current[0]).toMatchObject({ state: 'paused', working: false, autoOpenToken: null })
+  })
+
+  it('until it is read how its rail stands, one built alone is on a rail, not built with them', async () => {
+    const answer = vi.mocked(fetch).getMockImplementation()!
+    vi.mocked(fetch).mockImplementation((input, init) => String(input).endsWith('/build/state') ? new Promise(() => {}) : answer(input, init))
+    const { result } = await runsOf(specRecord({ state: 'building', mode: 'alone' }))
+    expect(says(result.current[0])).toBe('On a rail')
   })
 
   it('speaks through its rail’s standing when it is built alone, and is a decision again when it stops', async () => {

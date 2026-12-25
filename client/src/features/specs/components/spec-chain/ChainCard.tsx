@@ -19,7 +19,7 @@ import { reasonWords } from '../../../cloud-profiles/lib/cloud-words'
 import type { BuildView } from '../../../cloud-profiles/lib/types'
 import { useChainBuiltElsewhere, useSpecTurnElsewhere } from '../../hooks/useBuiltElsewhere'
 import { specApi } from '../../lib/spec-record-api'
-import { chainRunState, type ChainMember, type RailRow, type SpecChain } from '../../lib/spec-record'
+import { chainPause, chainRunState, type ChainMember, type RailRow, type SpecChain } from '../../lib/spec-record'
 import { UndoButton } from '../spec-panel/Agreed'
 import { useSpecAction, useUndo } from '../spec-panel/spec-actions'
 import { RailFacts } from '../spec-panel/RailFacts'
@@ -76,9 +76,8 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
   const changes = useChainChanges(projectId, chain, run)
   // Another computer builds it: nothing of it is changed from here.
   const elsewhere = useChainBuiltElsewhere(projectId, chain.id), seen = useLastSeen(elsewhere), left = useHasLeft()(elsewhere?.computer.id ?? '')
-  // Nobody knows whether it goes on there, or that computer says itself that it does not.
-  const halted = !!elsewhere && chain.members.find((member) => member.id === chain.current)?.standing === 'paused-network'
-  const unseen = (seen !== null || halted) && (chain.standing === 'working' || chain.standing === 'checks')
+  // Nobody knows whether it goes on there, or the Spec it is at says what it waits for.
+  const moves = chain.standing === 'working' || chain.standing === 'checks', lastSeen = moves && seen, pause = moves && seen === '' ? 'paused-network' : chainPause(chain)
   const [launching, setLaunching] = useState(false)
   const consent = useCommandConsent(projectId, { chain: chain.id })
   const [discarding, setDiscarding] = useState(false)
@@ -96,7 +95,7 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
   return (
     <section data-testid="spec-chain" data-chain-id={chain.id} data-chain-standing={chain.standing} className={cn('flex min-w-0 flex-col', className)}>
       <header tabIndex={-1} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 px-3 py-(--density-row-y) outline-none">
-        <RunStatePill state={unseen ? seen ? 'queued' : 'paused' : chainRunState(prClosed ? 'stopped' : chain.standing)} label={unseen ? seen ? tc('elsewhere.seen', { when: seen }) : t('standing.paused-network') : prClosed ? t('chain.prClosed.standing') : t(`chain.standing.${chain.standing}`)} quiet={chain.standing === 'checks'} data-testid="chain-standing" />
+        <RunStatePill state={lastSeen ? 'queued' : pause ? 'paused' : chainRunState(prClosed ? 'stopped' : chain.standing)} label={lastSeen ? tc('elsewhere.seen', { when: lastSeen }) : pause ? t(`standing.${pause}`) : prClosed ? t('chain.prClosed.standing') : t(`chain.standing.${chain.standing}`)} quiet={chain.standing === 'checks'} data-testid="chain-standing" />
         {/* The name keeps room of its own: in a narrow column what follows it wraps under it. */}
         <h3 className="min-w-[7rem] flex-1 truncate text-strong text-foreground" title={chain.name} data-testid="chain-name">{chain.name}</h3>
         {/* A plan has nothing finished to count yet: it says how many Specs it holds. */}

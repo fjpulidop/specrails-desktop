@@ -268,10 +268,11 @@ describe('a chain another computer builds', () => {
     act(() => cloudStore.apply(building(gone)))
     rerender(<ChainCard projectId="p1" chain={chain('working')} onOpenSpec={vi.fn()} />)
     expect(pill()).toHaveTextContent('Paused: no connection')
-    // Of this computer it is as the chain itself says.
+    // One of this computer says it the same way.
     act(() => cloudStore.apply(building()))
-    rerender(<ChainCard projectId="p1" chain={chain('paused-network')} onOpenSpec={vi.fn()} />)
     expect(pill()).toHaveTextContent('Working')
+    rerender(<ChainCard projectId="p1" chain={chain('paused-network')} onOpenSpec={vi.fn()} />)
+    expect(pill()).toHaveTextContent('Paused: no connection')
   })
 
   /** The chain as a window has it: read once, and kept current. */

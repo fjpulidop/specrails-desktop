@@ -26,6 +26,7 @@ Una cadena mantiene su orden. Empezar su primera Spec por su cuenta, en vivo o e
 ## Cuando algo se interpone
 
 - **Una Spec se para**: las de detrás esperan; una cadena nunca se salta ninguna. Retómala o relánzala; en cuanto se entrega, la cadena sigue sola. Si la descartas, su trabajo se aparta en una rama propia y la cadena sigue desde donde estaba.
+- **Una Spec espera** algo que vuelve, como la conexión: la cadena dice **En pausa** y [por qué](1-live-or-alone.md#waits), y sigue con ella por su cuenta.
 - **Pausar** impide que empiecen Specs nuevas. La que ya está trabajando sigue. **Lanzar de nuevo** reanuda la cadena.
 - Escribir en la conversación de la Spec que se está construyendo la pasa a en vivo, como siempre; la cadena la espera.
 

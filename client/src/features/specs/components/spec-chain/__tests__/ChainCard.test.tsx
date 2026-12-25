@@ -45,6 +45,12 @@ describe('a chain, as it is shown', () => {
     expect(screen.queryByTestId('chain-launch')).toBeNull()
   })
 
+  it('says what the Spec it is at waits for: nothing of it goes on meanwhile', () => {
+    card(chainOf({ state: 'running', standing: 'working', current: 11, members: [member(11, 'building', { mode: 'alone', standing: 'paused-signin' }), member(12, 'saved', { waitsFor: 11 })] }))
+    expect(screen.getByTestId('chain-standing')).toHaveTextContent('Paused: sign-in needed')
+    expect(screen.getByTestId('chain-hold')).toBeInTheDocument()
+  })
+
   it('has every Intent of a plan settled at once, says how far it is, and what each Spec got', async () => {
     const intents = [member(11, 'intent'), member(12, 'intent')]
     const { calls } = card(chainOf({ standing: 'plan', members: intents }))
