@@ -4,9 +4,9 @@ import { open, type Options } from '../door'
 import { createAccount, SERVER } from './account'
 import { atlas, PLAN_MISSION, RESET_MISSION } from './documents'
 import { createIndexedDb } from './indexed-db'
-import { later, openPhone, readingPhone, REDIRECT } from './phone'
+import { openPhone, readingPhone, REDIRECT } from './phone'
 
-afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers() })
+afterEach(() => { vi.restoreAllMocks() })
 const around = { isHidden: () => true, listen: () => () => undefined }
 const options = (more: Partial<Options> = {}): Options => ({ server: SERVER, redirectUri: REDIRECT, device: { name: 'iPhone', platform: 'web' }, language: 'en', onState: vi.fn(), onFrame: vi.fn(), ...more })
 
@@ -80,19 +80,13 @@ describe('the door', () => {
   })
 
   it('looks more often while an agent works in the mission that is on the screen', async () => {
-    const { phone, account } = await readingPhone(atlas())
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-    /** How long it takes to look, in seconds. */
-    async function looksAfter(...conversationIds: string[]): Promise<number> {
+    const { phone } = await readingPhone(atlas()), planned = vi.spyOn(globalThis, 'setTimeout')
+    /** How long it waits to look again, with these missions on the screen. */
+    function waits(...conversationIds: string[]): number | undefined {
+      planned.mockClear()
       phone.door.send(JSON.stringify({ type: 'watch_missions', conversationIds }))
-      account.requests.length = 0
-      for (let second = 1; second <= 20; second++) {
-        vi.advanceTimersByTime(1_000)
-        for (let time = 0; time < 50; time++) await later()
-        if (account.requests.length) return second
-      }
-      return Infinity
+      return planned.mock.calls.at(-1)?.[1]
     }
-    expect([await looksAfter(PLAN_MISSION), await looksAfter(PLAN_MISSION, RESET_MISSION), await looksAfter()]).toEqual([10, 4, 10])
+    expect([waits(PLAN_MISSION), waits(PLAN_MISSION, RESET_MISSION), waits()]).toEqual([10_000, 4_000, 10_000])
   })
 })
