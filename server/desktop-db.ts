@@ -145,46 +145,54 @@ function getProjectDbPath(slug: string): string {
 // ─── Mission search index ─────────────────────────────────────────────────────
 
 /**
- * DDL for the mission full-text index (migration 24). Kept as a constant so
- * `rebuildAgentSearchIndex` and tests can reason about the same schema. The
- * column order matters: `content` is column 3, which is what `snippet()` and
- * `highlight()` address in `agent-store.ts`.
+ * The mission full-text index, made anew. The column order matters: `content`
+ * is column 3, which is what `snippet()` and `highlight()` address in
+ * `agent-store.ts`.
+ *
+ * A row of the index has the number (rowid) of its message: found by its id it
+ * would be looked for in the whole index, once for each message that is written
+ * again or deleted. The number follows a message that changes its place
+ * (`UPDATE OF rowid`), and a VACUUM keeps it while `agent_messages` has an index.
+ * The rows of the system are not in it: no search gives them back.
  */
 const AGENT_SEARCH_INDEX_DDL = `
-  CREATE VIRTUAL TABLE IF NOT EXISTS agent_messages_fts USING fts5(
+  DROP TRIGGER IF EXISTS agent_messages_fts_ai;
+  DROP TRIGGER IF EXISTS agent_messages_fts_ad;
+  DROP TRIGGER IF EXISTS agent_messages_fts_au;
+  DROP TABLE IF EXISTS agent_messages_fts;
+  CREATE VIRTUAL TABLE agent_messages_fts USING fts5(
     conversation_id UNINDEXED,
     message_id UNINDEXED,
     role UNINDEXED,
     content,
     tokenize='trigram remove_diacritics 1'
   );
-  CREATE TRIGGER IF NOT EXISTS agent_messages_fts_ai AFTER INSERT ON agent_messages BEGIN
-    INSERT INTO agent_messages_fts (conversation_id, message_id, role, content)
-    VALUES (new.conversation_id, new.id, new.role, new.content);
+  CREATE TRIGGER agent_messages_fts_ai AFTER INSERT ON agent_messages WHEN new.role <> 'system' BEGIN
+    INSERT INTO agent_messages_fts (rowid, conversation_id, message_id, role, content)
+    VALUES (new.rowid, new.conversation_id, new.id, new.role, new.content);
   END;
-  CREATE TRIGGER IF NOT EXISTS agent_messages_fts_ad AFTER DELETE ON agent_messages BEGIN
-    DELETE FROM agent_messages_fts WHERE message_id = old.id;
+  CREATE TRIGGER agent_messages_fts_ad AFTER DELETE ON agent_messages WHEN old.role <> 'system' BEGIN
+    DELETE FROM agent_messages_fts WHERE rowid = old.rowid AND message_id = old.id;
   END;
-  CREATE TRIGGER IF NOT EXISTS agent_messages_fts_au AFTER UPDATE OF content, role, conversation_id ON agent_messages BEGIN
-    DELETE FROM agent_messages_fts WHERE message_id = old.id;
-    INSERT INTO agent_messages_fts (conversation_id, message_id, role, content)
-    VALUES (new.conversation_id, new.id, new.role, new.content);
+  CREATE TRIGGER agent_messages_fts_au AFTER UPDATE OF content, role, conversation_id, rowid ON agent_messages WHEN old.role <> 'system' OR new.role <> 'system' BEGIN
+    DELETE FROM agent_messages_fts WHERE rowid = old.rowid AND message_id = old.id;
+    INSERT INTO agent_messages_fts (rowid, conversation_id, message_id, role, content)
+    SELECT new.rowid, new.conversation_id, new.id, new.role, new.content WHERE new.role <> 'system';
   END;
 `
 
 /**
- * Re-derive the whole mission search index from `agent_messages`. Idempotent
- * and cheap (the corpus is a few MB at most); the migration calls it once, and
- * any future bulk writer that bypasses SQL triggers (an import, a repair tool)
- * must call it afterwards. Runs in one transaction so a reader never observes
- * a half-empty index.
+ * Re-derive the whole mission search index from `agent_messages`. Idempotent;
+ * the migrations call it, and any future bulk writer that bypasses SQL triggers
+ * (an import, a repair tool) must call it afterwards. Runs in one transaction
+ * so a reader never observes a half-empty index.
  */
 export function rebuildAgentSearchIndex(db: DbInstance): void {
   const tx = db.transaction(() => {
-    db.exec('DELETE FROM agent_messages_fts')
+    db.exec(AGENT_SEARCH_INDEX_DDL)
     db.exec(`
-      INSERT INTO agent_messages_fts (conversation_id, message_id, role, content)
-      SELECT conversation_id, id, role, content FROM agent_messages
+      INSERT INTO agent_messages_fts (rowid, conversation_id, message_id, role, content)
+      SELECT rowid, conversation_id, id, role, content FROM agent_messages WHERE role <> 'system'
     `)
   })
   tx()
@@ -581,19 +589,14 @@ function applyDesktopMigrations(db: DbInstance): void {
       `)
     },
     // 24: mission search (search-missions-in-palette). A standard FTS5 table
-    // (NOT external-content: `agent_messages` has a TEXT primary key, so its
-    // rowid is implicit and a VACUUM may renumber it — an external-content
-    // index keyed on that rowid would silently desync) carrying its own copy of
+    // (not external-content) carrying its own copy of
     // every message body plus UNINDEXED conversation/message/role columns so a
     // search never has to join back. The trigram tokenizer gives substring
     // semantics ("etris" finds "Tetris") with an index and `snippet()`;
     // `remove_diacritics 1` makes "mision" find "misión". Three triggers keep
     // it in sync so every existing writer stays untouched; the one-off rebuild
     // indexes the history already on disk.
-    () => {
-      db.exec(AGENT_SEARCH_INDEX_DDL)
-      rebuildAgentSearchIndex(db)
-    },
+    () => { rebuildAgentSearchIndex(db) },
     // 25: Builder decision cards (premium-milestone-progress follow-up): a user
     // turn sent from a one-click card ("surprise me", "approve") keeps its
     // intent so the thread renders the settled decision card in place of the
@@ -1086,6 +1089,9 @@ function applyDesktopMigrations(db: DbInstance): void {
         END`)
       }
     },
+    // 61: the mission search finds a message in its index by its number, and leaves out what the app writes: with a row for
+    // each thing said and done, deleting a mission stopped the app for as long as it takes to read the whole index once a row.
+    () => { rebuildAgentSearchIndex(db) },
   ]
 
   // Migration 43 rebuilds `projects`: with foreign keys on, its DROP would cascade-delete the
