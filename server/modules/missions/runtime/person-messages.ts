@@ -10,6 +10,7 @@
  */
 import type { DbInstance } from '../../../db'
 import type { Said } from '../../specs/domain/spec-record'
+import { CODE, QUOTATIONS, QUOTED_LINES, SHORT_UP_TO } from '../domain/person-yes'
 
 /**
  * The context ref an automatic, app-authored turn carries (a session continued in a
@@ -146,14 +147,9 @@ const isoOf = (sqlite: string): string => new Date(`${sqlite.replace(' ', 'T')}Z
 
 /** What is kept of their words where the conversation is not. */
 const SAID_LIMIT = 600
-/** Up to here a message is copied whole: a part of it may say something else ("yes, but…"). */
-const WHOLE_UP_TO = 200
 /** Words, pictures, and the mark that makes a question of what would be an order. */
 const WORD = /[\p{L}\p{M}\p{N}]+|\p{Extended_Pictographic}|[?？؟]/gu
 const ASKS = '?'
-/** Lines they quote, and code: somebody else wrote them, or nobody said them. */
-const QUOTED_LINES = /^[ \t]*>.*$/gm, CODE = /```[\s\S]*?(?:```|$)/g
-const QUOTATIONS = /"[^"]+"|“[^”]+”|„[^“”]+[“”]|«[^»]+»|「[^」]+」|『[^』]+』/g
 const SENTENCE_END = /[.!?…]+(?=\s|$)|[。！？；]+|;(?=\s|$)|\n+/g
 
 interface Word { says: string; from: number; theirs: boolean }
@@ -161,10 +157,12 @@ interface Sentence { from: number; to: number; words: Word[] }
 
 const plain = (word: string): string => /^[?？؟]$/.test(word) ? ASKS : word.normalize('NFKC').toLowerCase()
 const wordsOf = (quote: string): string[] => [...quote.matchAll(WORD)].map((found) => plain(found[0]))
+/** Whether two texts say the same, word by word. */
+export const isSaidTheSame = (one: string, other: string): boolean => wordsOf(one).join(' ') === wordsOf(other).join(' ')
 
 /** A text in its sentences. A short one is a single one, and what stands between quotation marks never ends one. */
 function sentencesOf(text: string): Sentence[] {
-  const isLong = text.trim().length > WHOLE_UP_TO
+  const isLong = text.trim().length > SHORT_UP_TO
   const others = [...text.matchAll(QUOTED_LINES), ...text.matchAll(CODE), ...(isLong ? text.matchAll(QUOTATIONS) : [])].map((found) => ({ from: found.index, to: found.index + found[0].length }))
   const isOthers = (at: number): boolean => others.some((part) => at >= part.from && at < part.to)
   const ends = isLong ? [...text.matchAll(SENTENCE_END)].filter((found) => !isOthers(found.index)).map((found) => found.index + found[0].length) : []
@@ -181,7 +179,7 @@ function sentencesOf(text: string): Sentence[] {
  * The part of `message` that says what `quote` says, as it is written in it: all of it when it is short, else whole
  * sentences, one after another, at least one of them their own. Case, spaces, punctuation and quotation marks do not count.
  */
-function quotedFrom(message: string, quote: string): string | null {
+export function quotedFrom(message: string, quote: string): string | null {
   const wanted = wordsOf(quote)
   if (!wanted.some((word) => word !== ASKS)) return null
   const sentences = sentencesOf(message)

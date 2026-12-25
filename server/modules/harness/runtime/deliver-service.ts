@@ -49,8 +49,8 @@ export interface DeliverDeps {
   shared?: (record: SpecRecord) => SharedDelivery | undefined
   /** What this delivery says of its Spec, for whoever writes a shared pull request again later. */
   keepSummary?: (summary: string) => void
-  /** Whether the person wrote those words in the mission that builds the Spec, after they were asked at that moment. Without it, the agent is believed when it says that they said yes. */
-  theyWrote?: (words: string, askedAt: string) => boolean
+  /** Why those words are not a yes that the person wrote in the mission that builds the Spec, after they were asked at that moment. Null: they are. Without it, the agent is believed when it says that they said yes. */
+  whyNotTheirs?: (words: string, askedAt: string) => string | null
   /** Whether the person wrote anything in that mission since then. */
   wroteSince?: (at: string) => boolean
   /** What is known of what its agent did: without it, whatever is written in the checkouts is the work. */
@@ -119,8 +119,9 @@ async function goThrough(author: ChangeAuthor, env: BuildEnv, id: number, deps: 
   const mode = record.mode ?? 'live', { asked } = readStoredVerification(env.projectHome, id), resolving = readRailState(env, id)?.resolving
   // They pressed for its pull request to be put right, and that press is their yes: to one delivery, and while they say nothing else.
   const isPressed = !!resolving && !!record.delivery && resolving.at > record.delivery.deliveredAt && !deps.wroteSince?.(resolving.at)
-  if (options.personSaidYes && !isPressed && asked && deps.theyWrote && !deps.theyWrote(options.words ?? '', asked.at)) {
-    return refused('confirmation', options.words ? 'That is not something they wrote since they were asked: ask them and wait for their answer, or let them press Deliver.' : 'Their yes comes with what they wrote: copy it in words, exactly as they wrote it.', { forPerson: true })
+  if (options.personSaidYes && !isPressed && asked && deps.whyNotTheirs) {
+    const why = options.words ? deps.whyNotTheirs(options.words, asked.at) : 'Their yes comes with what they wrote: copy it in words, exactly as they wrote it.'
+    if (why) return refused('confirmation', why, { forPerson: true, why: 'not-a-yes' })
   }
 
   const leaveOut = (seen?: ContentSeen): void => {

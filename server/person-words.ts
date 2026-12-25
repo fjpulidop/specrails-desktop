@@ -8,7 +8,8 @@ import { callerOf } from './caller'
 import type { DbInstance } from './db'
 import { getAgentConversation } from './modules/agents/runtime/agent-store'
 import { getAgentChatManager } from './modules/missions/runtime/agent-chat-registry'
-import { answersFrom, outsiderSaid, personSaid, saidInPart, wholeMessage } from './modules/missions/runtime/person-messages'
+import { onlyAsks, readAs, type NotYes, type YesTo } from './modules/missions/domain/person-yes'
+import { answersFrom, isSaidTheSame, outsiderSaid, personSaid, quotedFrom, saidInPart, wholeMessage } from './modules/missions/runtime/person-messages'
 import { refuse, type Said, type SpecRecord } from './modules/specs/domain/spec-record'
 import { chainOfSpec, type SpecChain } from './modules/specs/domain/spec-chain'
 import { keptSince } from './modules/harness/runtime/kept-agreements'
@@ -22,6 +23,8 @@ export interface TheirWords {
   /** All they wrote in that message: it may ask for something more. */
   message: string
 }
+/** What their words are for: a yes, taking it back, or a change of what is being built. */
+export type WordsFor = YesTo | 'undo' | 'change'
 /** What words can be about. */
 export interface WordsAbout {
   /** From when on they are about it. Nothing: it was never put in front of them. */
@@ -69,8 +72,35 @@ export function aboutAmending(env: SpecRecordsEnv, record: SpecRecord): WordsAbo
   return { since: Date.parse(record.delivery.deliveredAt), after: 'it was delivered', also: { since: shown, message: record.amendments.filter(({ said }) => said).at(-1)?.said?.messageId } }
 }
 
-/** The words of the person that a call brings. Throws why they do not count (`person-only`). `missions`: the ones it belongs to. */
-export function theirWords(desktopDb: DbInstance, env: SpecRecordsEnv, req: Pick<Request, 'headers'>, words: unknown, missions: ReadonlyArray<string | null | undefined>, { since, after, also }: WordsAbout): TheirWords {
+const TO: Record<YesTo, string> = { save: 'save it', build: 'have it built', deliver: 'deliver it' }
+const NOT_A_YES: Record<NotYes, (act: YesTo) => string> = {
+  question: act => `They ask something, and a question is not a yes. Answer it, and ask them whether to ${TO[act]}.`,
+  wait: act => `They hold it, or want something else before. Do what they say, and ask them again whether to ${TO[act]} when it is done.`,
+  more: act => `They want something more than that. Do it, show it to them, and then ask them whether to ${TO[act]}.`,
+  'only-save': () => 'What they wrote only asked to save it. Save it (then: save) if it is not, and ask them whether to have it built.',
+  unclear: act => `It does not say that you may ${TO[act]}. Ask them in one line, or let them press it on the card.`,
+}
+/** The messages that an agent has been answered with, for each thing it asked for. The latest ones: it asks again within its turn. */
+const shownWhole = new Set<string>()
+const SHOWN_KEPT = 100, SHOWN_UP_TO = 4_000
+/**
+ * Why the words an agent copied are not a yes of the person to `act`, for that agent. Null: they are. The whole message
+ * counts, whatever part it copied. When it copied a part, or there is something beside the yes that is not understood
+ * here, it is answered with the whole message once, and believed when it calls again: it can read what no list of words says.
+ */
+export function whyNotTheirYes(desktopDb: DbInstance, said: Said, words: string, act: YesTo): string | null {
+  const message = wholeMessage(desktopDb, said), is = readAs(message, act), isPart = !isSaidTheSame(quotedFrom(message, words) ?? said.text, message)
+  const all = ` All they wrote: "${message.length > SHOWN_UP_TO ? `${message.slice(0, SHOWN_UP_TO)}…` : message}"`
+  if (is !== 'yes' && is !== 'look') return NOT_A_YES[is](act) + (isPart ? all : '')
+  const key = `${said.messageId ?? said.at} ${act}`
+  if ((is === 'yes' && !isPart) || shownWhole.has(key)) return null
+  shownWhole.add(key)
+  if (shownWhole.size > SHOWN_KEPT) shownWhole.delete(shownWhole.values().next().value!)
+  return `${isPart ? 'You copied a part of what they wrote' : 'There is more in it than a yes'}: read all of it. If it is plainly their yes, call again with the same words. If they ask for something else, or hold it, do what they say and ask them again whether to ${TO[act]}.${all}`
+}
+
+/** The words of the person that a call brings for `act`. Throws why they do not count (`person-only`). `missions`: the ones it belongs to. */
+export function theirWords(desktopDb: DbInstance, env: SpecRecordsEnv, req: Pick<Request, 'headers'>, words: unknown, missions: ReadonlyArray<string | null | undefined>, { since, after, also }: WordsAbout, act: WordsFor): TheirWords {
   const caller = callerOf(req), mission = caller.kind === 'agent' ? caller.mission : null, conversation = mission ? getAgentConversation(desktopDb, mission) : undefined
   if (!mission || !conversation || conversation.elsewhere || conversation.archivedAt || !getAgentChatManager()?.isBusy(mission)) refuse('person-only', 'Only the person decides this, or the agent of their mission while it answers them.')
   if (!missions.includes(mission)) refuse('person-only', 'It belongs to another mission: they decide it there, or on its card.')
@@ -79,7 +109,12 @@ export function theirWords(desktopDb: DbInstance, env: SpecRecordsEnv, req: Pick
   if (typeof words !== 'string' || !words.trim()) refuse('person-only', 'Copy in words all they wrote, exactly as they wrote it.')
   const from = (when: number | undefined): Said | null => when === undefined ? null : personSaid(desktopDb, mission, when, words)
   const earlier = also?.message ? from(also.since) : null, said = from(since) ?? (earlier?.messageId === also?.message ? earlier : null)
-  if (said) return { said, message: wholeMessage(desktopDb, said) }
+  if (said) {
+    const message = wholeMessage(desktopDb, said)
+    if (act !== 'undo' && act !== 'change') { const why = whyNotTheirYes(desktopDb, said, words, act); if (why) refuse('person-only', why) }
+    else if (onlyAsks(message)) refuse('person-only', `They only ask, and a question changes nothing. Answer it${act === 'undo' ? '; undo it when they say so.' : ', and change it when they say so.'}`)
+    return { said, message }
+  }
   if (since !== undefined && saidInPart(desktopDb, mission, since, words)) refuse('person-only', 'Copy all they wrote in that message: a part of it may leave out what they asked for.')
   if (since !== undefined && outsiderSaid(desktopDb, mission, since, words)) refuse('person-only', 'An outside assistant wrote that, not them. It can ask them itself: specrails_specs(record), op agree.')
   return refuse('person-only', `That is not something they wrote since ${after}. Ask them, or let them use the card.`)

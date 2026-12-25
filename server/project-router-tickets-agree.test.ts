@@ -777,6 +777,36 @@ describe('a yes in the words of the person', () => {
     expect((await inWords(id, 'go ahead', 'save', { named: true })).body.record.state).toBe('saved')
   })
 
+  it('is not a question, nor a "later", whoever copies it', async () => {
+    const id = await intent()
+    for (const [message, detail] of [
+      ['¿Y en inglés cómo se vería la fecha?', 'They ask something, and a question is not a yes. Answer it, and ask them whether to save it.'],
+      ['vale, pero primero enséñame la lista', 'They hold it, or want something else before. Do what they say, and ask them again whether to save it when it is done.'],
+      ['Me gusta mucho, gracias', 'It does not say that you may save it. Ask them in one line, or let them press it on the card.'],
+    ] as const) {
+      write(message)
+      expect((await inWords(id, message)).body, message).toEqual({ error: 'person-only', detail })
+      expect((await inWords(id, message)).body.error, message).toBe('person-only')
+    }
+    expect(recordOf(id).state).toBe('intent')
+  })
+
+  it('counts with all they wrote: a part of a long message, or a yes with something else beside it, is read whole once', async () => {
+    const id = await intent(), told = 'Hazlo ya. Eso es lo que me dijo Marta esta mañana, y mira que le expliqué que el pedido de los uniformes llega el jueves y que hasta entonces nadie va a mirar la lista. '
+    // What was taken out of it is a yes, and all of it is not.
+    write(`${told}Yo prefiero que no hagas nada hasta que hable con ella.`)
+    for (const _time of [1, 2]) expect((await inWords(id, 'Hazlo ya', 'alone')).body).toEqual({ error: 'person-only', detail: expect.stringMatching(/^They hold it.*All they wrote: "Hazlo ya\. Eso es lo que me dijo Marta.*hable con ella\."$/) })
+    const story = 'La lista la miran los del almacén cada mañana y con la fecha larga se les corta en la tableta, así que llevan semanas apuntándola a mano en un papel. Lo he hablado con ellos y están todos de acuerdo. '
+    write(`${story}Guárdala.`)
+    expect((await inWords(id, 'Guárdala')).body).toEqual({ error: 'person-only', detail: `You copied a part of what they wrote: read all of it. If it is plainly their yes, call again with the same words. If they ask for something else, or hold it, do what they say and ask them again whether to save it. All they wrote: "${story}Guárdala."` })
+    expect(recordOf(id).state).toBe('intent')
+    expect((await inWords(id, 'Guárdala')).body).toMatchObject({ message: `${story}Guárdala.`, record: { state: 'saved' } })
+    const second = await intent({ title: 'Export the customers' })
+    write('sí, y quita la hora')
+    expect((await inWords(second, 'sí, y quita la hora')).body.detail).toContain('There is more in it than a yes')
+    expect((await inWords(second, 'sí, y quita la hora')).body.record.state).toBe('saved')
+  })
+
   it('that only asked to save it does not build it, and a later one does', async () => {
     const id = await intent()
     write('guárdalo', { ago: 20 })
@@ -793,6 +823,8 @@ describe('a yes in the words of the person', () => {
     await inWords(id, 'hazlo', 'live')
     rewrite(id, record => ({ ...record, agreed: { ...record.agreed!, at: new Date(Date.now() - 10_000).toISOString() } }))
     expect((await post(`/tickets/${id}/record/undo`, { words: 'hazlo' }, agent())).body.error).toBe('person-only')
+    write('¿cómo lo deshago?')
+    expect((await post(`/tickets/${id}/record/undo`, { words: '¿cómo lo deshago?' }, agent())).body).toEqual({ error: 'person-only', detail: 'They only ask, and a question changes nothing. Answer it; undo it when they say so.' })
     write('espera, deshazlo')
     expect((await post(`/tickets/${id}/record/undo`, { words: 'espera, deshazlo' }, agent())).body.record.state).toBe('intent')
     // Its own turn is the one that says it: what was made for the build goes when that turn ends.

@@ -18,7 +18,7 @@ import { SPEC_LIMITS, clean, openMarks, refuse, type AgreedNext, type AgreedVia,
 import { listSpecRecords } from './modules/specs/runtime/spec-record-store'
 import { loadSpec, specRules, type SpecChange } from './modules/specs/runtime/spec-records'
 import { agreeHostOf, undoPortsOf, type ActingFor } from './person-acts-host'
-import { aboutAgreeing, aboutUndoing, missionsOf, theirWords, type TheirWords, type WordsAbout } from './person-words'
+import { aboutAgreeing, aboutUndoing, missionsOf, theirWords, type TheirWords, type WordsAbout, type WordsFor } from './person-words'
 import type { ProjectRoutesDeps } from './project-router-helpers'
 import { buildEnvOf, repositoriesToShow } from './project-router-tickets-build'
 import { announceSpec, requireParsedTicketIdParam, specFailure } from './project-router-tickets-shared'
@@ -37,7 +37,7 @@ export function registerTicketAgreeRoutes({ router, ctx, ticketPath, registry }:
     const context = ctx(req)
     return { context, env: buildEnvOf(context, ticketPath(req), registry.desktopDb, specStateEffects(context)), desktopDb: registry.desktopDb, author: missionOf(req) ? PERSON : changeAuthor(req) }
   }
-  const wordsIn = (req: Request, { env }: ActingFor, missions: Parameters<typeof theirWords>[4], about: WordsAbout): TheirWords | undefined => callerOf(req).kind === 'agent' ? theirWords(registry.desktopDb, env, req, bodyOf(req).words, missions, about) : undefined
+  const wordsIn = (req: Request, { env }: ActingFor, missions: Parameters<typeof theirWords>[4], about: WordsAbout, act: WordsFor): TheirWords | undefined => callerOf(req).kind === 'agent' ? theirWords(registry.desktopDb, env, req, bodyOf(req).words, missions, about, act) : undefined
   const view = async ({ context, env }: ActingFor, id: number) => {
     const { record: stored, persisted } = loadSpec(env, id), record = shownIntent(env, stored)
     return { record, persisted, summary: summaryOf(env, record), ...specRules(env, record), ...repositoriesToShow(context.project), ...(await isUndoable(env, record, checkoutLooks(context.agentAudit)) ? { undoable: true } : {}), kept: keptAgreement(env, { spec: id }) }
@@ -48,7 +48,7 @@ export function registerTicketAgreeRoutes({ router, ctx, ticketPath, registry }:
     const { then, seen, press, decided, engine } = bodyOf(req), { kind } = callerOf(req)
     let words: TheirWords | undefined
     const outcome = await agreeByPerson(acting.author, acting.env, item, records => {
-      words = wordsIn(req, acting, missionsOfIt(records), aboutAgreeing(acting.env, records))
+      words = wordsIn(req, acting, missionsOfIt(records), aboutAgreeing(acting.env, records), then === 'save' ? 'save' : 'build')
       if (!NEXT.includes(then)) refuse('missing-field', 'then is live, alone or save.')
       const last = records.find(({ agreed }) => agreed)?.agreed
       // It is saved with that message already: it does not ask for its building too.
@@ -123,7 +123,7 @@ export function registerTicketAgreeRoutes({ router, ctx, ticketPath, registry }:
     try {
       const acting = actingFor(req), { env } = acting, mission = missionOf(req)
       if (onlyWaiting(req, env, { spec: id })) { res.json(await view(acting, id)); return }
-      const { keptIn, held } = await undoAgreement(acting.author, env, id, undoPortsOf(acting), { ...(mission ? { mission } : {}), covers: ([record]) => { wordsIn(req, acting, missionsOf(env, record!), aboutUndoing(env, [record!])) } })
+      const { keptIn, held } = await undoAgreement(acting.author, env, id, undoPortsOf(acting), { ...(mission ? { mission } : {}), covers: ([record]) => { wordsIn(req, acting, missionsOf(env, record!), aboutUndoing(env, [record!]), 'undo') } })
       res.json({ ...await view(acting, id), ...(keptIn.length ? { keptIn } : {}), ...(held ? { held } : {}) })
     } catch (error) { specFailure(res, error, 'undo') }
   })
@@ -161,7 +161,7 @@ export function registerTicketAgreeRoutes({ router, ctx, ticketPath, registry }:
     try {
       const acting = actingFor(req), { env } = acting, id = String(req.params.chainId), mission = missionOf(req)
       if (onlyWaiting(req, env, { chain: id })) { res.json({ chain: chainView(env, loadChain(env, id)) }); return }
-      const { chain, keptIn } = await undoPlan(acting.author, env, id, undoPortsOf(acting), { ...(mission ? { mission } : {}), covers: records => { const plan = loadChain(env, id); wordsIn(req, acting, [plan.conversationId], aboutUndoing(env, records, plan)) } })
+      const { chain, keptIn } = await undoPlan(acting.author, env, id, undoPortsOf(acting), { ...(mission ? { mission } : {}), covers: records => { const plan = loadChain(env, id); wordsIn(req, acting, [plan.conversationId], aboutUndoing(env, records, plan), 'undo') } })
       res.json({ chain: chainView(env, chain), ...(keptIn.length ? { keptIn } : {}) })
     } catch (error) { specFailure(res, error, 'undo') }
   })

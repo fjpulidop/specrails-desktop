@@ -37,7 +37,7 @@ import { readRailState } from './modules/harness/runtime/rail-supervisor'
 import { unreachable } from './modules/harness/runtime/rail-ports'
 import type { DbInstance } from './db'
 import { railCapacity } from './rail-places'
-import { aboutAmending, missionsOf, theirWords } from './person-words'
+import { aboutAmending, missionsOf, theirWords, whyNotTheirYes } from './person-words'
 import { specModelCallRecorder } from './spec-model-calls'
 import { noteHarnessOutcome, railLog, resetRailState } from './modules/harness/runtime/rail-supervisor'
 import { loadSpec } from './modules/specs/runtime/spec-records'
@@ -359,8 +359,13 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     // A Spec of a chain goes to the chain's pull request, and leaves its part written for the next one.
     shared: record => sharedDelivery(envOf(req), record),
     keepSummary: summary => storeDeliverySummary(envOf(req), id, summary),
-    // Their yes, passed on by the agent, is something they have written since they were asked.
-    theyWrote: (words, askedAt) => { const { conversationId } = loadSpec(envOf(req), id).record; return !conversationId || personSaid(registry.desktopDb, conversationId, answersFrom(askedAt), words) !== null },
+    // Their yes, passed on by the agent, is something they have written since they were asked, and it says yes.
+    whyNotTheirs: (words, askedAt) => {
+      const { conversationId } = loadSpec(envOf(req), id).record
+      if (!conversationId) return null
+      const said = personSaid(registry.desktopDb, conversationId, answersFrom(askedAt), words)
+      return said ? whyNotTheirYes(registry.desktopDb, said, words, 'deliver') : 'That is not something they wrote since they were asked: ask them and wait for their answer, or let them press Deliver.'
+    },
     wroteSince: at => { const { conversationId } = loadSpec(envOf(req), id).record; return !!conversationId && personWroteSince(registry.desktopDb, conversationId, Date.parse(at)) },
     ...builderOf(req, id),
   })
@@ -464,7 +469,7 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     if (!asked) { res.status(400).json({ error: 'change must be added, changed or retired' }); return }
     try {
       const env = envOf(req), { record } = loadSpec(env, id)
-      const said = body.words === undefined ? undefined : theirWords(registry.desktopDb, env, req, body.words, missionsOf(env, record), aboutAmending(env, record)).said
+      const said = body.words === undefined ? undefined : theirWords(registry.desktopDb, env, req, body.words, missionsOf(env, record), aboutAmending(env, record), 'change').said
       const amended = amendByAgent(env, id, asked, said), { amendments, record: { state, conversationId, criteria } } = amended
       announce(req, amended)
       res.json({ ...(Array.isArray(body.amendments) ? { amendments } : { amendment: amendments[0] }), criteria: criteria.filter(criterion => !criterion.retiredBy), spec: { state, ...(conversationId ? { conversationId } : {}) } })

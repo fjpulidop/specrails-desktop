@@ -59,7 +59,7 @@ function reviewer(): DeliverDeps['review'] {
   } as never }
 }
 const agent: BuilderActs = { did: since => acts.length ? acts.filter(act => act.at >= since) : undefined, turnsEnded: since => turns.filter(end => end > since) }
-const asks = (id: number, options: DeliverOptions = {}): Promise<DeliverOutcome> => deliver(AGENT, env, id, { review: reviewer(), agent, theyWrote: () => true,
+const asks = (id: number, options: DeliverOptions = {}): Promise<DeliverOutcome> => deliver(AGENT, env, id, { review: reviewer(), agent, whyNotTheirs: () => null,
   commit: (checkout, message) => commitWorktreeAndVerify(defaultGitRunner, checkout.path, message, workExclusions(checkout)), head: async () => git('rev-parse', 'HEAD'), hasRemote: async () => false,
   publish: async () => ({ state: 'local-only' }), push: async () => ({ state: 'pushed' }) }, options)
 const yes: DeliverOptions = { personSaidYes: true, words: 'yes' }
