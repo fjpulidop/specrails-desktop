@@ -167,11 +167,13 @@ const ready = (): void => {
 const until = (reached: () => boolean, then: () => void): void => {
   const timer = window.setInterval(() => { if (reached()) { window.clearInterval(timer); then() } }, 120)
 }
+/** The page says something: while its code comes, React keeps the one before it out of sight. */
+const drawn = (): boolean => !!document.getElementById('main-content')?.innerText.trim()
 /** Opens the scene where it starts, as the app itself would be asked to, once it is there to answer. */
 function openScene({ opens, route }: typeof demoScene): void {
   if (opens) until(() => missionWorld.wasRead(opens) || (requestOpenMission(opens), false), ready)
   // A page of a project exists once the app has its projects.
-  else until(() => demoServer.asked && _navigateFn !== null, () => { if (route) _navigateFn?.(route); window.requestAnimationFrame(ready) })
+  else until(() => demoServer.asked && _navigateFn !== null, () => { if (route) _navigateFn?.(route); until(drawn, ready) })
 }
 
 // A page that plays the scene by itself finds each thing by its label, in whatever language the app is in.
