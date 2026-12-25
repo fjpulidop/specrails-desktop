@@ -26,8 +26,10 @@ vi.mock('sonner', () => ({
   toast: Object.assign(vi.fn(), { error: vi.fn(), info: vi.fn(), success: vi.fn() }),
 }))
 
+// The same function in every render, as the app gives it: with another one, what a message draws is mounted again.
+const openWebView = vi.fn()
 vi.mock('../../../browser/context/WebViewModalContext', () => ({
-  useWebViewModal: () => ({ openWebView: vi.fn(), canOpenWebView: false }),
+  useWebViewModal: () => ({ openWebView, canOpenWebView: false }),
 }))
 
 // The app-root ticket modal provider — spy on the cross-project open.
