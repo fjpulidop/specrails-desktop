@@ -11,7 +11,9 @@ import { OVERLAY_MANIFEST, readOverlayManifest } from '../../../worktree-overlay
 import type { VerificationResult, VerificationStanding } from '../domain/verification'
 
 /** One checkout per repository of the Spec: the worktree, the commit it started from and its branch. */
-export interface SpecWorkspace { /** The checkouts were taken off the disk once the Spec was over; its branches stay, and building it again mounts them where its work was. */ released?: { at: string; setAside?: string[] }; /** Another computer took the Spec after these checkouts were cut: they may lack what it delivered, so nobody works in them until the Spec is started here again. */ left?: true; repositories: Array<{ id: string; name: string; path: string; baseSha: string; branch: string; baseBranch?: string; /** Paths Specrails itself put in the checkout: never part of a delivery. */ excludes?: string[] }>; createdAt: string }
+export interface SpecWorkspace { /** The checkouts were taken off the disk once the Spec was over; its branches stay, and building it again mounts them where its work was. */ released?: { at: string; setAside?: string[] }; /** Another computer took the Spec after these checkouts were cut: they may lack what it delivered, so nobody works in them until the Spec is started here again. */ left?: true; repositories: Array<{ id: string; name: string; path: string; baseSha: string; branch: string; baseBranch?: string; /** Paths Specrails itself put in the checkout: never part of a delivery. */ excludes?: string[]; /** What the project's setup and checks had left in it once they were measured on the unchanged code. */ byChecks?: LeftFile[] }>; createdAt: string }
+/** A file as it was at a moment: with another size or another time, somebody wrote in it since. */
+interface LeftFile { path: string; size: number; at: number }
 
 /**
  * The paths of a checkout that are not the work: what Specrails put there for the work to run (linked
@@ -51,6 +53,31 @@ export function checkoutsInUse(projectHome: string, id: number): SpecWorkspace |
   return workspace?.left ? undefined : workspace
 }
 export function writeSpecWorkspace(projectHome: string, id: number, workspace: SpecWorkspace): void { writeJson(workspaceFile(projectHome, id), workspace) }
+const asItIs = (checkout: { path: string }, file: string): LeftFile => {
+  try { const { size, mtimeMs } = fs.lstatSync(path.join(checkout.path, file)); return { path: file, size, at: mtimeMs } } catch { return { path: file, size: -1, at: 0 } }
+}
+/** More files than these are not remembered: then nobody can tell whose they are. */
+const MAX_LEFT = 1000
+/** The checks of a project run in the checkout its agent works in: what they leave there is written down, so that it is not taken for work. */
+export async function noteLeftByChecks(projectHome: string, id: number, leftovers: (checkout: { path: string; excludes?: string[] }) => Promise<string[]>): Promise<void> {
+  const left = new Map<string, LeftFile[]>()
+  for (const checkout of checkoutsInUse(projectHome, id)?.repositories ?? []) {
+    const files = await leftovers(checkout)
+    if (files.length && files.length <= MAX_LEFT) left.set(checkout.path, files.map(file => asItIs(checkout, file)))
+  }
+  const workspace = checkoutsInUse(projectHome, id)
+  if (workspace && left.size) writeSpecWorkspace(projectHome, id, { ...workspace, repositories: workspace.repositories.map(checkout => ({ ...checkout, byChecks: left.get(checkout.path) })) })
+}
+/** Whether a file of a checkout is still as the checks left it. */
+export function isLeftByChecks(checkout: SpecWorkspace['repositories'][number], file: string): boolean {
+  const left = checkout.byChecks?.find(({ path: noted }) => noted === file), is = asItIs(checkout, file)
+  return !!left && left.size === is.size && left.at === is.at
+}
+/** As if nobody had built it: neither its checkouts nor what was verified in them are remembered. */
+export function forgetSpecWorkspace(projectHome: string, id: number): void {
+  fs.rmSync(workspaceFile(projectHome, id), { force: true })
+  fs.rmSync(specVerificationDir(projectHome, id), { recursive: true, force: true })
+}
 
 interface StoredVerification {
   /** Core's own state between calls: passed back as it came. */

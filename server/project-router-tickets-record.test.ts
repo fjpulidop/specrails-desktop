@@ -295,7 +295,7 @@ describe('the Spec of a card', () => {
     const id = presented.body.record.id as number
     const answered = await request(app).put(`${api}/tickets/${id}/record/intent/item`).send({ question: 1, answer: 'Semicolon.' })
     expect(answered.status).toBe(200)
-    expect(answered.body.record.openQuestions).toEqual([{ question: 'Is /var/tmp fine?' }, { question: 'Comma or semicolon?', answer: 'Semicolon.' }])
+    expect(answered.body.record.openQuestions).toEqual([{ question: 'Is /var/tmp fine?' }, { question: 'Comma or semicolon?', answer: 'Semicolon.', settledBy: 'person' }])
     const reworded = await request(app).put(`${api}/tickets/${id}/record/intent/item`).send({ criterion: 'C2', text: 'It exports 10,000 customers in under 5 seconds.' })
     expect(reworded.body.record.criteria.map((criterion: { id: string; text: string; accepted: boolean }) => [criterion.id, criterion.text, criterion.accepted])).toEqual([['C1', 'The file /Users/ana/out.csv is written.', false], ['C2', 'It exports 10,000 customers in under 5 seconds.', true]])
     const refused = await request(app).put(`${api}/tickets/${id}/record/intent/item`).send({ criterion: 'C7', text: 'x' })

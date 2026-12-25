@@ -195,6 +195,13 @@ export function holdForClosedPullRequest(chain: SpecChain, now: string): SpecCha
   return { ...rest, state: 'held', heldReason: CHAIN_PR_CLOSED, updatedAt: now }
 }
 
+/** What launching it did, undone while no work on it has begun: it is being put together again. */
+export function reopenChain(chain: SpecChain, members: readonly ChainMember[], now: string): SpecChain {
+  if (chain.state === 'draft' || members.some(started)) return chain
+  const { launchedAt: _launchedAt, heldReason: _heldReason, doneAt: _doneAt, ...rest } = chain
+  return { ...rest, state: 'draft', updatedAt: now }
+}
+
 export function finishChain(chain: SpecChain, now: string): SpecChain {
   return chain.state === 'done' ? chain : { ...chain, state: 'done', doneAt: now, updatedAt: now }
 }

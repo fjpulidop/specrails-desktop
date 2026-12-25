@@ -19,6 +19,7 @@ import { commandHashes } from '../../accepted-commands/domain/command-hash'
 import { createProjectCommands } from '../../accepted-commands/runtime/project-commands'
 import type { BuildEnv } from '../../harness/runtime/build-service'
 import { chainView } from '../../harness/runtime/chain-service'
+import { summaryOf } from '../../harness/runtime/intent-shown'
 import { writeRailState, type RailState } from '../../harness/runtime/rail-supervisor'
 import { checkoutsInUse } from '../../harness/runtime/spec-workspace'
 import type { SpecChain } from '../../specs/domain/spec-chain'
@@ -28,7 +29,7 @@ import type { SpecRecord, SpecState } from '../../specs/domain/spec-record'
 import { canonical, definitionOf, type SpecDefinition } from '../../specs/domain/spec-history'
 import { deleteSpecChain, noteArrival, readSpecChain, reserveSpecChain, reservedSpecChain, specRecordDir, writeAtomic, writeSpecChain, writeSpecRecord } from '../../specs/runtime/spec-record-store'
 import { tellHistory } from '../../specs/runtime/spec-history-binding'
-import { loadSpec, summarizeSpec } from '../../specs/runtime/spec-records'
+import { loadSpec } from '../../specs/runtime/spec-records'
 import { mutateStore, readStore, type Ticket, type TicketStore } from '../../specs/runtime/ticket-store'
 import { readTrash, trashPathFor, withTrash, type TrashedTicket } from '../../specs/runtime/ticket-trash'
 import type { Json, JsonObject, LocalName, ProjectMeta, SpecDocument } from '../domain/contract'
@@ -222,7 +223,7 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
       const send = (message: () => Parameters<typeof deps.broadcast>[0] | undefined): void => { try { const said = message(); if (said) deps.broadcast(said) } catch (error) { console.error('[cloud-profiles] the windows could not be told of a change:', error) } }
       for (const ticketId of gone) send(() => board().tickets[ticketId] ? undefined : { type: 'ticket_deleted', ticketId })
       if (changed) send(() => ({ type: 'ticket_updated', ticket: { id: 0 } }))
-      for (const ticketId of specs) send(() => board().tickets[ticketId] ? { type: 'spec_record_updated', ticketId, summary: summarizeSpec(loadSpec(env, ticketId).record) } : undefined)
+      for (const ticketId of specs) send(() => board().tickets[ticketId] ? { type: 'spec_record_updated', ticketId, summary: summaryOf(env, loadSpec(env, ticketId).record) } : undefined)
       for (const chainId of moved) send(() => { const chain = chainNow(chainId); return { type: 'spec_chain_updated', chainId, chain: chain ? chainView(env, chain) : null } })
     })
   }

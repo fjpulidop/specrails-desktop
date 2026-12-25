@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1636 source/build files. Nearby tests are linked where names
+Includes 1643 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -1263,6 +1263,8 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [local-origins.ts](../../server/local-origins.ts) · [test](../../server/local-origins.test.ts)
 - [local-repository.ts](../../server/local-repository.ts) · [test](../../server/local-repository.test.ts)
 - [path-resolver.ts](../../server/path-resolver.ts) · [test](../../server/path-resolver.test.ts)
+- [person-acts-host.ts](../../server/person-acts-host.ts)
+- [person-words.ts](../../server/person-words.ts)
 - [plugin-manager.ts](../../server/plugin-manager.ts) · [test](../../server/plugin-manager.test.ts)
 - [plugins-router.ts](../../server/plugins-router.ts) · [test](../../server/plugins-router.test.ts)
 - [power-wiring.ts](../../server/power-wiring.ts) · [test](../../server/power-wiring.test.ts)
@@ -1319,6 +1321,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [project-router-spec-chains.ts](../../server/project-router-spec-chains.ts) · [test](../../server/project-router-spec-chains.test.ts)
 - [project-router-spending.ts](../../server/project-router-spending.ts) · [test](../../server/project-router-spending.test.ts)
 - [project-router-terminals.ts](../../server/project-router-terminals.ts)
+- [project-router-tickets-agree.ts](../../server/project-router-tickets-agree.ts) · [test](../../server/project-router-tickets-agree.test.ts)
 - [project-router-tickets-attachments.ts](../../server/project-router-tickets-attachments.ts)
 - [project-router-tickets-build.ts](../../server/project-router-tickets-build.ts) · [test](../../server/project-router-tickets-build.test.ts)
 - [project-router-tickets-bulk.ts](../../server/project-router-tickets-bulk.ts) · [test](../../server/project-router-tickets-bulk.test.ts)
@@ -1330,6 +1333,10 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [project-router-tickets-trash.ts](../../server/project-router-tickets-trash.ts)
 - [project-router-tickets.ts](../../server/project-router-tickets.ts)
 - [project-router.ts](../../server/project-router.ts) · [test](../../server/project-router.test.ts)
+
+## server / rail
+
+- [rail-places.ts](../../server/rail-places.ts)
 
 ## server/db
 
@@ -1843,6 +1850,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 ## server/modules/harness/runtime
 
 - [agent-run.ts](../../server/modules/harness/runtime/agent-run.ts) · [test](../../server/modules/harness/runtime/agent-run.test.ts)
+- [agree-service.ts](../../server/modules/harness/runtime/agree-service.ts)
 - [auto-check-service.ts](../../server/modules/harness/runtime/auto-check-service.ts) · [test](../../server/modules/harness/runtime/auto-check-service.test.ts)
 - [bring-back-service.ts](../../server/modules/harness/runtime/bring-back-service.ts) · [test](../../server/modules/harness/runtime/bring-back-service.test.ts)
 - [build-input.ts](../../server/modules/harness/runtime/build-input.ts) · [test](../../server/modules/harness/runtime/build-input.test.ts)
@@ -1865,6 +1873,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [intent-reading.ts](../../server/modules/harness/runtime/intent-reading.ts) · [test](../../server/modules/harness/runtime/intent-reading.test.ts)
 - [intent-service.ts](../../server/modules/harness/runtime/intent-service.ts) · [test](../../server/modules/harness/runtime/intent-service.test.ts)
 - [intent-shown.ts](../../server/modules/harness/runtime/intent-shown.ts)
+- [kept-agreements.ts](../../server/modules/harness/runtime/kept-agreements.ts)
 - [launch-commands.ts](../../server/modules/harness/runtime/launch-commands.ts)
 - [ownership-handover.ts](../../server/modules/harness/runtime/ownership-handover.ts) · [test](../../server/modules/harness/runtime/ownership-handover.test.ts)
 - [plan-auto-check-runs.ts](../../server/modules/harness/runtime/plan-auto-check-runs.ts)
@@ -1882,6 +1891,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [spec-workspace.ts](../../server/modules/harness/runtime/spec-workspace.ts) · [test](../../server/modules/harness/runtime/spec-workspace.test.ts)
 - [start-build.ts](../../server/modules/harness/runtime/start-build.ts) · [test](../../server/modules/harness/runtime/start-build.test.ts)
 - [stop-build.ts](../../server/modules/harness/runtime/stop-build.ts)
+- [undo-service.ts](../../server/modules/harness/runtime/undo-service.ts)
 - [unheard-delivery.ts](../../server/modules/harness/runtime/unheard-delivery.ts) · [test](../../server/modules/harness/runtime/unheard-delivery.test.ts)
 
 ## server/modules/inbox
@@ -2048,7 +2058,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [spec-history.ts](../../server/modules/specs/runtime/spec-history.ts) · [test](../../server/modules/specs/runtime/spec-history.test.ts)
 - [spec-models.ts](../../server/modules/specs/runtime/spec-models.ts) · [test](../../server/modules/specs/runtime/spec-models.test.ts)
 - [spec-record-store.ts](../../server/modules/specs/runtime/spec-record-store.ts) · [test](../../server/modules/specs/runtime/spec-record-store.test.ts)
-- [spec-records.ts](../../server/modules/specs/runtime/spec-records.ts)
+- [spec-records.ts](../../server/modules/specs/runtime/spec-records.ts) · [test](../../server/modules/specs/runtime/spec-records.test.ts)
 - [spec-search.ts](../../server/modules/specs/runtime/spec-search.ts) · [test](../../server/modules/specs/runtime/spec-search.test.ts)
 - [spec-title.ts](../../server/modules/specs/runtime/spec-title.ts) · [test](../../server/modules/specs/runtime/spec-title.test.ts)
 - [ticket-list.ts](../../server/modules/specs/runtime/ticket-list.ts) · [test](../../server/modules/specs/runtime/ticket-list.test.ts)

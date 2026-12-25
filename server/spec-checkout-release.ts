@@ -6,7 +6,9 @@ import { defaultGitRunner, removeWorktree, type GitRunner } from './worktree-man
 import { getProjectRepositories, type RepositoryProject } from './project-repositories'
 import { setAsideUncommitted } from './spec-chain-host'
 import { checkoutExclusions } from './modules/harness/runtime/spec-workspace'
+import type { AgentAuditService } from './modules/audit'
 import type { CheckoutReleasePorts } from './modules/harness/runtime/checkout-release'
+import type { UndoPorts } from './modules/harness/runtime/undo-service'
 import { runPortLeases } from './modules/terminals/runtime/run-port-leases'
 import { reapWorktreeLeftovers } from './modules/terminals/runtime/worktree-process-reaper'
 import { buildFlowId } from './modules/harness/runtime/build-turns'
@@ -33,6 +35,13 @@ export async function checkoutLeftovers(git: GitRunner, checkout: { path: string
   const ours = checkoutExclusions(checkout)
   return porcelainPaths(status.stdout).filter(entry => !ours.some(excluded => entry === excluded || entry.startsWith(`${excluded}/`)))
 }
+
+/** What tells whether anything was done in the checkouts of a Spec since they were cut. */
+export const checkoutLooks = (audit: { service: Pick<AgentAuditService, 'doneSince'> } | undefined, git: GitRunner = defaultGitRunner): Pick<UndoPorts, 'head' | 'leftovers' | 'did'> => ({
+  head: async ({ path }) => { const head = await git.run(['rev-parse', 'HEAD'], path); return head.code === 0 ? head.stdout.trim() : null },
+  leftovers: checkout => checkoutLeftovers(git, checkout),
+  did: ({ conversationId }, since) => conversationId && audit ? audit.service.doneSince(conversationId, since) : [],
+})
 
 export function checkoutReleasePorts(project: RepositoryProject & { id: string }, git: GitRunner = defaultGitRunner): CheckoutReleasePorts {
   return {

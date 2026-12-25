@@ -16,6 +16,7 @@ import { registerTicketCrudRoutes } from './project-router-tickets-crud'
 import { registerTicketAttachmentRoutes } from './project-router-tickets-attachments'
 import { registerTicketBulkRoutes } from './project-router-tickets-bulk'
 import { registerTicketRecordRoutes } from './project-router-tickets-record'
+import { registerTicketAgreeRoutes } from './project-router-tickets-agree'
 import { registerTicketHistoryRoutes } from './project-router-tickets-history'
 import { registerTicketBuildRoutes } from './project-router-tickets-build'
 import { registerSpecChainRoutes } from './project-router-spec-chains'
@@ -27,6 +28,7 @@ export function registerTicketsRoutes(deps: ProjectRoutesDeps): void {
   registerTicketAttachmentRoutes(deps)
   registerTicketBulkRoutes(deps)
   registerTicketRecordRoutes(deps)
+  registerTicketAgreeRoutes(deps)
   registerTicketHistoryRoutes(deps)
   registerTicketBuildRoutes(deps)
   registerSpecChainRoutes(deps)

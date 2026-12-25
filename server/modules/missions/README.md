@@ -152,10 +152,11 @@ person decides about a Spec can also be done in the conversation. The agent
 copies what they wrote, and the host looks for it: in this conversation, after
 the moment the action asks for, whole when the message is short and in whole
 sentences when it is long. It is not theirs when it is a quotation or code in
-their message, when Specrails or an outside assistant sent it, when it came from
-another computer or a phone, or when it was sent less than three seconds after
-what it would answer was in front of them. The record keeps the words copied;
-the whole message (`wholeMessage`) stays in the conversation.
+their message, when Specrails or an outside assistant sent it, when it came as an
+order, through Cloud, from another computer or a phone (a phone paired with this
+computer counts), or when it was sent less than three seconds after what it would
+answer was in front of them. The record keeps the words copied; the whole message
+(`wholeMessage`) stays in the conversation.
 
 ## Input delivery
 

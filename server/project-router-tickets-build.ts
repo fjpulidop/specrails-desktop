@@ -8,9 +8,9 @@
 import fs from 'fs'
 import path from 'path'
 import type { Request, Response } from 'express'
-import { SpecRecordError, type AmendmentChange } from './modules/specs/domain/spec-record'
+import { SpecRecordError, type AmendmentChange, type SpecMode } from './modules/specs/domain/spec-record'
 import { shownIntent, summaryOf } from './modules/harness/runtime/intent-shown'
-import { SpecNotFoundError, specOfConversation, summarizeSpec } from './modules/specs/runtime/spec-records'
+import { SpecNotFoundError, specOfConversation, type SpecSummary } from './modules/specs/runtime/spec-records'
 import { readSpecRecord } from './modules/specs/runtime/spec-record-store'
 import { amendByAgent, decide, prove, specState, verify, type BuildEnv } from './modules/harness/runtime/build-service'
 import { decisionInputs, deliveryAnswer, proofInputs, refusedProofs } from './modules/harness/runtime/build-input'
@@ -22,6 +22,8 @@ import { HarnessFailure } from './modules/harness/runtime/harness-failure'
 import { intentUnread } from './modules/harness/runtime/intent-service'
 import { DEFAULT_WAIT_MS, endOfJob, runningJob, specJobs, startOrJoin } from './modules/harness/runtime/running-jobs'
 import { stopByPerson } from './modules/harness/runtime/stop-build'
+import { keptAgreement } from './modules/harness/runtime/kept-agreements'
+import { isUndoable } from './modules/harness/runtime/undo-service'
 import { measureBaselineInBackground, startBuild, type BuildStartDeps } from './modules/harness/runtime/start-build'
 import { bringDeliveredBranch } from './modules/harness/runtime/delivered-branch'
 import { sharedDelivery, storeDeliverySummary, takeBackInChain } from './modules/harness/runtime/chain-build'
@@ -34,7 +36,7 @@ import { onRail, railRows, railStanding, railStandingThere, specUsage } from './
 import { readRailState } from './modules/harness/runtime/rail-supervisor'
 import { unreachable } from './modules/harness/runtime/rail-ports'
 import type { DbInstance } from './db'
-import { getDesktopSetting } from './desktop-db'
+import { railCapacity } from './rail-places'
 import { specModelCallRecorder } from './spec-model-calls'
 import { noteHarnessOutcome, railLog, resetRailState } from './modules/harness/runtime/rail-supervisor'
 import { loadSpec } from './modules/specs/runtime/spec-records'
@@ -58,6 +60,7 @@ import { resolveIntegrationBranch } from './integration-branch'
 import { isProviderUsable } from './provider-selection'
 import { withRepoLock } from './repo-lock'
 import { freeBranchName, setAsideUncommitted } from './spec-chain-host'
+import { checkoutLeftovers, checkoutLooks } from './spec-checkout-release'
 import { cleanEngine, type ChainEngine } from './modules/specs/domain/spec-chain'
 import { ownershipOf } from './modules/cloud-profiles/runtime/binding'
 import { runnableProjectChecks } from './modules/agent-runtime/runtime/agent-runtime-settings'
@@ -70,6 +73,7 @@ import { requireParsedTicketIdParam } from './project-router-tickets-shared'
 import type { LocalTicket, SpecChainUpdatedMessage, SpecRecordUpdatedMessage, TicketUpdatedMessage } from './types'
 import type { ProjectRoutesDeps } from './project-router-helpers'
 import type { SpecChange } from './modules/specs/runtime/spec-records'
+import type { ChangeAuthor } from './modules/specs/domain/spec-history'
 import { callerOf, changeAuthor, onlyPerson, onlyPersonHere } from './caller'
 import { codexToolLimitMs } from './mcp/connect/codex-tool-limit'
 
@@ -95,7 +99,7 @@ export function readProjectChecks(project: { slug: string; path: string }): { ch
 /** What building a Spec of this project needs: where it is kept, and how its checks are run. */
 export function buildEnvOf({ project, db }: { project: { id: string; slug: string; path: string; provider?: string }; db: DbInstance }, ticketStorePath: string, desktopDb: Parameters<typeof specModelCallRecorder>[0], onStateMoved?: BuildEnv['onStateMoved']): BuildEnv {
   const projectHome = projectHomeDir(project.slug)
-  return { projectHome, ticketStorePath, verification: coreVerification, projectChecks: () => readProjectChecks(project), commands: createProjectCommands({ db, project: () => project, projectHome }), noteModelCall: specModelCallRecorder(desktopDb, project.id), chainEngine: chainEngineFrom(desktopDb, project), filesOf: record => specFiles(projectHome, record, (conversationId, id) => attachmentManager.getAgentFilePath(conversationId, id)), repositories: () => buildableRepositoriesOf(project), ownership: ownershipOf(project.id), ...(onStateMoved ? { onStateMoved } : {}) }
+  return { projectHome, ticketStorePath, verification: coreVerification, projectChecks: () => readProjectChecks(project), commands: createProjectCommands({ db, project: () => project, projectHome }), noteModelCall: specModelCallRecorder(desktopDb, project.id), chainEngine: chainEngineFrom(desktopDb, project), filesOf: record => specFiles(projectHome, record, (conversationId, id) => attachmentManager.getAgentFilePath(conversationId, id)), repositories: () => buildableRepositoriesOf(project), leftovers: checkout => checkoutLeftovers(defaultGitRunner, checkout), ownership: ownershipOf(project.id), ...(onStateMoved ? { onStateMoved } : {}) }
 }
 
 /** What a Spec's screen shows of the project's repositories: their ids and names, when there are several a Spec can be built in. */
@@ -215,11 +219,69 @@ export function acceptShownCommands({ project, broadcast }: Pick<ReturnType<Proj
   const left = commandsToAccept(env, item), waits = new Set(left.map(command => command.hash))
   // What those proofs show counts from now on.
   for (const id of new Set(asked.flatMap(({ spec, hash }) => spec !== undefined && !waits.has(hash) ? [spec] : []))) {
-    const message: SpecRecordUpdatedMessage = { type: 'spec_record_updated', projectId: project.id, ticketId: id, summary: summarizeSpec(loadSpec(env, id).record), timestamp }
+    const message: SpecRecordUpdatedMessage = { type: 'spec_record_updated', projectId: project.id, ticketId: id, summary: summaryOf(env, loadSpec(env, id).record), timestamp }
     broadcast(message)
   }
   return left
 }
+
+/** What starting a build needs of the project it is in, besides who asks. `announce`: tells the windows of a change of the Spec. */
+export interface BuildStarter { context: ReturnType<ProjectRoutesDeps['ctx']>; env: BuildEnv; desktopDb: DbInstance; author: ChangeAuthor; announce: (change: SpecChange) => void }
+
+/**
+ * The building of a saved Spec starts, or goes on: from the launch dialog, or because the person has just agreed to it.
+ * `conversationId`: the mission asked for. `engine`, only alone: the agent chosen to build it. `own`: in a conversation
+ * of its own, as each Spec of a chain has, so that the mission that defined it goes on being where the person talks.
+ */
+export async function startSpecBuild({ context, env, desktopDb, author, announce }: BuildStarter, id: number, { mode, conversationId: asked, engine: given, own }: { mode: SpecMode; conversationId?: string; engine?: unknown; own?: boolean }): ReturnType<typeof startBuild> {
+  // A mission that is not here any more, that another computer still has once this one has the turn of the Spec, or that is archived, builds nothing here.
+  // With nobody there to see that it cannot work, neither does one whose agent is not on this computer: it may have been brought from another one.
+  const chosen = mode === 'alone' ? cleanEngine(given) : undefined
+  const isHers = (mission: { provider: string; model: string | null; reasoning_effort?: string | null }): boolean => !chosen || (chosen.provider === mission.provider && (chosen.model ?? null) === (mission.model || null) && (chosen.effort ?? null) === (mission.reasoning_effort || null))
+  const canBuild = (conversationId: string, unknown = false): boolean => { const mission = getAgentConversation(desktopDb, conversationId); return mission ? !unreachable(mission) && (mode === 'live' || (isProviderUsable(mission.provider) && isHers(mission))) : unknown }
+  const last = loadSpec(env, id).record.conversationId
+  const engine = chosen ?? builderEngine(desktopDb, env, id, asked && canBuild(asked) ? [asked] : [last, asked], context.project)
+  const started = await startBuild(author, env, id, mode, buildStartDeps(context, id, engine.provider), record => {
+    if (!own) {
+      if (asked && canBuild(asked, true)) return asked
+      if (record.conversationId && canBuild(record.conversationId)) return undefined
+    }
+    // A Spec that no conversation defined (a card written by hand, one an MCP client created) is
+    // built by an agent of its own: like each Spec of a chain, it gets a conversation, which the
+    // person opens to follow it. Without one, nothing would ever push its rail. So is one whose
+    // mission cannot build it any more, by an agent set as that one's was.
+    const conversation = createAgentConversation(desktopDb, { provider: engine.provider, model: engine.model ?? null, reasoningEffort: engine.effort ?? null, pinnedProjectId: context.project.id, title: record.title.slice(0, 200) || null })
+    getAgentChatManager()?.notifyConversationCreated(conversation.id)
+    return conversation.id
+  }, {
+    // A Spec of a chain keeps the chain's order: only its first one to be built starts by itself.
+    refuse: record => {
+      const refusal = record.state === 'saved' ? chainStartRefusal(env, id) : null
+      if (refusal) throw new SpecRecordError('in-chain', refusal)
+    },
+  })
+  // A launch, or a relaunch after a stop: the supervisor starts over with this Spec.
+  resetRailState(env, id)
+  announce(started.change)
+  // The first Spec of a chain not launched: the chain runs from here on, and its next Specs follow on the same branch.
+  const adopted = started.from.state === 'saved' ? adoptChainOf(env, id) : undefined
+  if (adopted) {
+    const message: SpecChainUpdatedMessage = { type: 'spec_chain_updated', projectId: context.project.id, chainId: adopted.id, chain: chainView(env, adopted), timestamp: new Date().toISOString() }
+    context.broadcast(message)
+  }
+  // What the checks say on the unchanged code, measured while the checkout is still fresh.
+  if (started.created) void measureBaselineInBackground(context.project.id, env, id, error => console.warn(`[harness] baseline of spec ${id} was not measured:`, error instanceof Error ? error.message : error))
+  // A live build starts with the agent at work: pressing "build it live" is the go-ahead, and nothing
+  // else would tell the agent (a rail gets its start from the supervisor). Once per start, and to each
+  // mission it passes to: the one that was at it has just been stopped.
+  const builder = started.change.record.conversationId
+  if (mode === 'live' && (started.from.state !== 'building' || started.from.conversationId !== builder) && started.change.record.state === 'building' && builder) {
+    void getAgentChatManager()?.startAutomaticTurn(builder, LIVE_START_TEXT, { turnKey: `${liveStartKey(context.project.id, id)}${started.change.record.updatedAt}`, label: 'Specrails' })
+  }
+  return started
+}
+/** What the key of the turn that starts a live build begins with. */
+export const liveStartKey = (projectId: string, id: number): string => `spec-live-start:${projectId}:${id}:`
 
 export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
   const { router, ctx, ticketPath, registry } = deps
@@ -242,11 +304,11 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
       const card: TicketUpdatedMessage = { type: 'ticket_updated', ticket: change.ticket as unknown as LocalTicket, projectId: project.id, timestamp }
       broadcast(card)
     }
-    const message: SpecRecordUpdatedMessage = { type: 'spec_record_updated', projectId: project.id, ticketId: change.record.id, summary: summarizeSpec(change.record), timestamp }
+    const message: SpecRecordUpdatedMessage = { type: 'spec_record_updated', projectId: project.id, ticketId: change.record.id, summary: summaryOf(envOf(req), change.record), timestamp }
     broadcast(message)
   }
   const text = (value: unknown): string => typeof value === 'string' ? value : ''
-  const broadcastRecord = (req: Request, ticketId: number, summary: ReturnType<typeof summarizeSpec>): void => {
+  const broadcastRecord = (req: Request, ticketId: number, summary: SpecSummary): void => {
     const { broadcast, project } = ctx(req)
     const message: SpecRecordUpdatedMessage = { type: 'spec_record_updated', projectId: project.id, ticketId, summary, timestamp: new Date().toISOString() }
     broadcast(message)
@@ -296,7 +358,7 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     const env = envOf(req), conversationId = String(req.params.conversationId)
     const record = specOfConversation(env, conversationId)
     if (!record) { res.status(404).json({ error: 'spec_not_found' }); return }
-    res.json({ id: record.id, state: record.state, summary: summarizeSpec(record), repositories: (checkoutsInUse(env.projectHome, record.id)?.repositories ?? []).map(({ id, name, path: folder }) => ({ id, name, path: folder })) })
+    res.json({ id: record.id, state: record.state, summary: summaryOf(env, record), repositories: (checkoutsInUse(env.projectHome, record.id)?.repositories ?? []).map(({ id, name, path: folder }) => ({ id, name, path: folder })) })
   })
 
   /** Why no rail of this project may work now: a spending limit of the project or of the app is used up. */
@@ -322,57 +384,14 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     if (id === null) return
     const body = (req.body ?? {}) as { mode?: unknown; conversationId?: unknown; engine?: unknown }
     if (body.mode !== 'live' && body.mode !== 'alone') { res.status(400).json({ error: 'mode must be live or alone' }); return }
-    const mode = body.mode
     // Nobody is there to watch the spend of a rail: one is not launched while a spending limit of the
     // project or of the app is used up. A live build goes on: the person is there.
-    const spent = mode === 'alone' ? ctx(req).dailyBudgetRejection?.() : null
+    const spent = body.mode === 'alone' ? ctx(req).dailyBudgetRejection?.() : null
     if (spent) { res.status(409).json(spent); return }
     try {
-      const context = ctx(req), env = envOf(req)
-      const asked = typeof body.conversationId === 'string' && body.conversationId ? body.conversationId : undefined
-      // A mission that is not here any more, that another computer still has once this one has the turn of the Spec, or that is archived, builds nothing here.
-      // With nobody there to see that it cannot work, neither does one whose agent is not on this computer: it may have been brought from another one.
-      const chosen = mode === 'alone' ? cleanEngine(body.engine) : undefined
-      const isHers = (mission: { provider: string; model: string | null; reasoning_effort?: string | null }): boolean => !chosen || (chosen.provider === mission.provider && (chosen.model ?? null) === (mission.model || null) && (chosen.effort ?? null) === (mission.reasoning_effort || null))
-      const canBuild = (conversationId: string, unknown = false): boolean => { const mission = getAgentConversation(registry.desktopDb, conversationId); return mission ? !unreachable(mission) && (mode === 'live' || (isProviderUsable(mission.provider) && isHers(mission))) : unknown }
-      const last = loadSpec(env, id).record.conversationId
-      const engine = chosen ?? builderEngine(registry.desktopDb, env, id, asked && canBuild(asked) ? [asked] : [last, asked], context.project)
-      const started = await startBuild(changeAuthor(req), env, id, mode, buildStartDeps(context, id, engine.provider), record => {
-        if (asked && canBuild(asked, true)) return asked
-        if (record.conversationId && canBuild(record.conversationId)) return undefined
-        // A Spec that no conversation defined (a card written by hand, one an MCP client created) is
-        // built by an agent of its own: like each Spec of a chain, it gets a conversation, which the
-        // person opens to follow it. Without one, nothing would ever push its rail. So is one whose
-        // mission cannot build it any more, by an agent set as that one's was.
-        const conversation = createAgentConversation(registry.desktopDb, { provider: engine.provider, model: engine.model ?? null, reasoningEffort: engine.effort ?? null, pinnedProjectId: context.project.id, title: record.title.slice(0, 200) || null })
-        getAgentChatManager()?.notifyConversationCreated(conversation.id)
-        return conversation.id
-      }, {
-        // A Spec of a chain keeps the chain's order: only its first one to be built starts by itself.
-        refuse: record => {
-          const refusal = record.state === 'saved' ? chainStartRefusal(env, id) : null
-          if (refusal) throw new SpecRecordError('in-chain', refusal)
-        },
-      })
-      // A launch, or a relaunch after a stop: the supervisor starts over with this Spec.
-      resetRailState(env, id)
-      announce(req, started.change)
-      // The first Spec of a chain not launched: the chain runs from here on, and its next Specs follow on the same branch.
-      const adopted = started.from.state === 'saved' ? adoptChainOf(env, id) : undefined
-      if (adopted) {
-        const message: SpecChainUpdatedMessage = { type: 'spec_chain_updated', projectId: context.project.id, chainId: adopted.id, chain: chainView(env, adopted), timestamp: new Date().toISOString() }
-        context.broadcast(message)
-      }
-      // What the checks say on the unchanged code, measured while the checkout is still fresh.
-      if (started.created) void measureBaselineInBackground(context.project.id, env, id, error => console.warn(`[harness] baseline of spec ${id} was not measured:`, error instanceof Error ? error.message : error))
-      // A live build starts with the agent at work: pressing "build it live" is the go-ahead, and nothing
-      // else would tell the agent (a rail gets its start from the supervisor). Once per start, and to each
-      // mission it passes to: the one that was at it has just been stopped.
-      const builder = started.change.record.conversationId
-      if (mode === 'live' && (started.from.state !== 'building' || started.from.conversationId !== builder) && started.change.record.state === 'building' && builder) {
-        void getAgentChatManager()?.startAutomaticTurn(builder, LIVE_START_TEXT, { turnKey: `spec-live-start:${context.project.id}:${id}:${started.change.record.updatedAt}`, label: 'Specrails' })
-      }
-      res.json({ record: started.change.record, summary: summarizeSpec(started.change.record), workspace: started.workspace, created: started.created })
+      const env = envOf(req), asked = typeof body.conversationId === 'string' && body.conversationId ? body.conversationId : undefined
+      const started = await startSpecBuild({ context: ctx(req), env, desktopDb: registry.desktopDb, author: changeAuthor(req), announce: change => announce(req, change) }, id, { mode: body.mode, ...(asked ? { conversationId: asked } : {}), engine: body.engine })
+      res.json({ record: started.change.record, summary: summaryOf(env, started.change.record), workspace: started.workspace, created: started.created })
     } catch (error) { fail(res, error, 'start') }
   })
 
@@ -388,16 +407,17 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
         ...(onRail(state.record) ? { standing: told?.there !== undefined ? railStandingThere(state.record, readRailState(env, id), told) : railStanding(state.record, readRailState(env, id), usage, delivering(req, id), !!limitSpent(req)) } : {}),
         delivering: told?.there !== undefined ? !!told.there?.delivering : delivering(req, id),
         // An Intent: whether saving it will first put something in front of the fresh reader.
-        ...(state.record.state === 'intent' ? { unread: intentUnread(state.record) } : {}), ...repositoriesToShow(ctx(req).project) })
+        ...(state.record.state === 'intent' ? { unread: intentUnread(state.record) } : {}), ...repositoriesToShow(ctx(req).project),
+        // Whether the person can still take back their last gesture on it, and what follows as soon as it is read when their yes waits for that.
+        ...(await isUndoable(env, state.record, checkoutLooks(ctx(req).agentAudit)) ? { undoable: true } : {}), kept: keptAgreement(env, { spec: id }) })
     } catch (error) { fail(res, error, 'read') }
   })
 
   // GET /:projectId/spec-rails: the Specs being built with nobody present, one row each.
   router.get('/:projectId/spec-rails', (req: Request, res: Response) => {
     try {
-      const capacity = Number(getDesktopSetting(registry.desktopDb, 'harness_rail_capacity'))
       const spent = limitSpent(req)
-      res.json({ rails: railRows(envOf(req), { facts: getHarnessConversationFacts(), delivering: id => delivering(req, id), limitSpent: () => spent }), capacity: Number.isInteger(capacity) && capacity > 0 ? capacity : 2, ...(spent ? { limitSpent: spent } : {}) })
+      res.json({ rails: railRows(envOf(req), { facts: getHarnessConversationFacts(), delivering: id => delivering(req, id), limitSpent: () => spent }), capacity: railCapacity(registry.desktopDb), ...(spent ? { limitSpent: spent } : {}) })
     } catch (error) { fail(res, error, 'list the rails of') }
   })
 
@@ -490,7 +510,7 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
             return deliveryAnswer(delivery, conversationId ? endMissionPlan(conversationId, savedAt) : [])
           }
           // What the gate found (a review round, proofs that passed) is already written: show it.
-          try { const current = loadSpec(env, id); broadcastRecord(req, current.record.id, summarizeSpec(current.record)) } catch { /* the answer below is what matters */ }
+          try { const current = loadSpec(env, id); broadcastRecord(req, current.record.id, summaryOf(env, current.record)) } catch { /* the answer below is what matters */ }
           return deliveryAnswer(delivery)
         } catch (error) { if (!(error instanceof SpecRecordError) && !(error instanceof SpecNotFoundError)) outcome(req, id, true); throw error }
       }, waitOf(req, body.waitMs))
@@ -530,7 +550,7 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     try {
       const change = stopByPerson(changeAuthor(req), envOf(req), ctx(req).project.id, id, conversationId => { getAgentChatManager()?.abort(conversationId) })
       announce(req, change)
-      res.json({ record: change.record, summary: summarizeSpec(change.record) })
+      res.json({ record: change.record, summary: summaryOf(envOf(req), change.record) })
     } catch (error) { fail(res, error, 'stop') }
   })
 
@@ -573,7 +593,7 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     if (id === null) return
     try {
       const env = envOf(req), merge = await resolveSpec(env, ctx(req).project.id, id, mergePortsFor(ctx(req).project, registry.desktopDb))
-      if (merge.resolving) broadcastRecord(req, merge.resolving.spec, summarizeSpec(loadSpec(env, merge.resolving.spec).record))
+      if (merge.resolving) broadcastRecord(req, merge.resolving.spec, summaryOf(env, loadSpec(env, merge.resolving.spec).record))
       res.json({ merge })
     } catch (error) { fail(res, error, 'resolve') }
   })
@@ -591,7 +611,7 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
         },
       }, takeBackInChain(envOf(req), id))
       announce(req, change)
-      res.json({ record: change.record, summary: summarizeSpec(change.record) })
+      res.json({ record: change.record, summary: summaryOf(envOf(req), change.record) })
     } catch (error) { fail(res, error, 'take back') }
   })
 }

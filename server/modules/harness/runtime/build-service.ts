@@ -10,7 +10,7 @@
  *   and can register in that same run the proofs it is given.
  */
 import { SpecRecordError, activeCriteria, amend, deliveryGaps, markProofsPassed, notAcceptedText, recordDecision, registerProof, undeliveredChanges, type AmendmentChange, type CriterionKind, type DeliveryGap, type ProofCommand, type ProofKind, type SpecAmendment, type SpecDecision, type SpecRecord, type SpecRules } from '../../specs/domain/spec-record'
-import { changeSpec, loadSpec, specRules, summarizeSpec, type SpecChange, type SpecRecordsEnv, type SpecSummary } from '../../specs/runtime/spec-records'
+import { changeSpec, loadSpec, specRules, type SpecChange, type SpecRecordsEnv, type SpecSummary } from '../../specs/runtime/spec-records'
 import { standingOf, type CheckCommand, type VerificationRequest, type VerificationResult, type VerificationStanding } from '../domain/verification'
 import { commandHash } from '../../accepted-commands/domain/command-hash'
 import type { ProjectCommands } from '../../accepted-commands/runtime/project-commands'
@@ -18,8 +18,9 @@ import type { CoreVerification } from './core-verification'
 import type { ChainEngine } from '../../specs/domain/spec-chain'
 import { refuseElsewhere } from '../../specs/domain/spec-ownership'
 import { HarnessFailure } from './harness-failure'
+import { summaryOf } from './intent-shown'
 import { effectiveBase } from './change-measure'
-import { checkoutExclusions, checkoutsInUse, mergeFlakeHistory, readFlakeHistory, readStoredVerification, storeVerification, type SpecWorkspace } from './spec-workspace'
+import { checkoutExclusions, checkoutsInUse, mergeFlakeHistory, noteLeftByChecks, readFlakeHistory, readStoredVerification, storeVerification, type SpecWorkspace } from './spec-workspace'
 import { specVerificationDir } from '../../specs/runtime/spec-record-store'
 import { AGENT } from '../../specs/domain/spec-history'
 
@@ -34,6 +35,8 @@ export interface BuildEnv extends SpecRecordsEnv {
    * (`conversationId`, its provider, model and effort), else the project's own provider.
    */
   chainEngine?: (conversationId: string | undefined) => ChainEngine | undefined
+  /** What a checkout holds that nobody committed, besides what Specrails put there. */
+  leftovers?: (checkout: { path: string; excludes?: string[] }) => Promise<string[]>
   /** The files on this computer that go with a Spec and are not in its checkout (see spec-files). */
   filesOf?: (record: SpecRecord) => string[]
 }
@@ -88,7 +91,7 @@ export async function specState(env: BuildEnv, id: number, options: RunOptions =
     try { candidateHash = await env.verification.identify(coreWorkspace(env, id, workspace), options) } catch { /* the content cannot be named right now: the gaps say it is not verified */ }
   }
   const elsewhere = workspace ? proofsNotAccepted(env, record) : []
-  return { record, summary: summarizeSpec(record, elsewhere), rules: specRules(env, record).rules, ...(workspace ? { workspace } : {}), ...(candidateHash ? { candidateHash } : {}), ...(stored.standing ? { verification: stored.standing } : {}),
+  return { record, summary: summaryOf(env, record, elsewhere), rules: specRules(env, record).rules, ...(workspace ? { workspace } : {}), ...(candidateHash ? { candidateHash } : {}), ...(stored.standing ? { verification: stored.standing } : {}),
     gaps: record.state === 'intent' ? [] : deliveryGaps(record, candidateHash, stored.standing, elsewhere), ...(undeliveredChanges(record, candidateHash) ? { undelivered: true as const } : {}) }
 }
 
@@ -206,4 +209,5 @@ export async function measureBaseline(env: BuildEnv, id: number, options: RunOpt
   // are then taken for the change's, which is the safe reading.
   const now = await env.verification.identify(target, options).catch(() => undefined)
   storeVerification(env.projectHome, id, { state: outcome.state, ...(now === outcome.candidateHash ? { baseline: outcome.facts } : {}) })
+  if (env.leftovers && (checks.length || setup.length)) await noteLeftByChecks(env.projectHome, id, env.leftovers)
 }

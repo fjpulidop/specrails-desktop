@@ -7,6 +7,7 @@ import { specStateEffects } from './spec-state-effects'
 import type { Request, Response } from 'express'
 import { specModelCallRecorder } from './spec-model-calls'
 import { acceptCriteria, amend, changeIntentItem, closeSpec, decideAmendment, answerMark, discardSpec, dismissMark, proposeIntent, recordDecision, resolveRepositories, restoreSpec, setRepositories, setRule, type SpecRecord } from './modules/specs/domain/spec-record'
+import { changeIntentPart } from './modules/specs/domain/intent-card'
 import { changeSpec, loadSpec, specRules, type SpecRecordsEnv } from './modules/specs/runtime/spec-records'
 import { listSpecRecords, readProjectSpecRuleOverrides, readProjectSpecRules, readSpecDocument, writeProjectSpecRule } from './modules/specs/runtime/spec-record-store'
 import { DEFAULT_SPEC_RULES } from './modules/specs/domain/spec-record'
@@ -19,7 +20,7 @@ import { ownershipOf } from './modules/cloud-profiles/runtime/binding'
 import { announceSpec, requireParsedTicketIdParam, specFailure } from './project-router-tickets-shared'
 import type { ProjectRoutesDeps } from './project-router-helpers'
 import { buildableRepositoriesOf, repositoriesToShow } from './project-router-tickets-build'
-import { changeAuthor } from './caller'
+import { callerOf, changeAuthor } from './caller'
 
 export function registerTicketRecordRoutes(deps: ProjectRoutesDeps): void {
   const { router, ctx, ticketPath, registry } = deps
@@ -79,11 +80,13 @@ export function registerTicketRecordRoutes(deps: ProjectRoutesDeps): void {
     const { by, ...input } = (req.body ?? {}) as Parameters<typeof proposeIntent>[1] & { by?: unknown }
     change(req, res, 'edit', (record, at) => proposeIntent(record, input, actor(by), at))
   })
-  // PUT /:projectId/tickets/:id/record/intent/item { criterion?, text?, kind?, remove?, question?, answer?, delegated?, by? }:
-  // one part of an Intent, the rest untouched (for a caller that only holds a rendering of the rest, like a phone).
+  // PUT /:projectId/tickets/:id/record/intent/item: one part of an Intent, the rest untouched (for a caller that only holds a
+  // rendering of the rest, like a phone). A question { question, asked?, option | answer | delegated | open }, a decision
+  // { decision, turn | instead | back }, a criterion { criterion, text?, kind?, shown? | remove } or a new one { text, kind? },
+  // and the light way { small }. `asked`: the question as they see it, refused when it is another one by now.
   router.put('/:projectId/tickets/:id/record/intent/item', (req: Request, res: Response) => {
     const { by, ...item } = (req.body ?? {}) as Record<string, unknown>
-    change(req, res, 'edit', (record, at) => changeIntentItem(record, item, actor(by), at))
+    change(req, res, 'edit', (record, at) => by === 'agent' || callerOf(req).kind === 'agent' ? changeIntentItem(record, item, 'agent', at) : changeIntentPart(record, item, at))
   })
   // PUT /:projectId/tickets/:id/record/repositories { repositories }: the person says which repositories the Spec is built in,
   // by name or id, before its work starts.
