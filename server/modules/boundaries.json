@@ -2841,6 +2841,97 @@
       ]
     }
   },
+  "schedule": {
+    "publicEntries": [],
+    "dependencies": {
+      "application.ts": [
+        "./domain/changes",
+        "./domain/hours",
+        "./domain/limits",
+        "./domain/moment",
+        "./domain/night",
+        "./domain/pass",
+        "./domain/schedule",
+        "./domain/view",
+        "./ports"
+      ],
+      "domain/changes.ts": [
+        "./hours",
+        "./limits",
+        "./moment",
+        "./schedule",
+        "./seen",
+        "./view",
+        "crypto"
+      ],
+      "domain/hour-said.ts": [
+        "./hours"
+      ],
+      "domain/hours.ts": [
+        "./schedule"
+      ],
+      "domain/limits.ts": [
+        "./moment",
+        "./schedule",
+        "./seen"
+      ],
+      "domain/looks.ts": [
+        "./hours",
+        "./schedule"
+      ],
+      "domain/moment.ts": [
+        "./schedule",
+        "./seen"
+      ],
+      "domain/night.ts": [
+        "./hours",
+        "./limits",
+        "./moment",
+        "./schedule",
+        "./seen",
+        "./view"
+      ],
+      "domain/pass.ts": [
+        "./limits",
+        "./looks",
+        "./moment",
+        "./schedule",
+        "./seen"
+      ],
+      "domain/schedule.ts": [],
+      "domain/seen.ts": [
+        "./schedule"
+      ],
+      "domain/view.ts": [
+        "./hours",
+        "./limits",
+        "./moment",
+        "./schedule",
+        "./seen"
+      ],
+      "index.ts": [
+        "./application",
+        "./domain/changes",
+        "./domain/hour-said",
+        "./domain/hours",
+        "./domain/limits",
+        "./domain/moment",
+        "./domain/night",
+        "./domain/pass",
+        "./domain/schedule",
+        "./domain/seen",
+        "./domain/view",
+        "./ports"
+      ],
+      "ports.ts": [
+        "./domain/moment",
+        "./domain/pass",
+        "./domain/schedule",
+        "./domain/seen",
+        "./domain/view"
+      ]
+    }
+  },
   "specs": {
     "publicEntries": [
       "domain/auto-check.ts",
