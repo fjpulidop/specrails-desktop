@@ -95,7 +95,8 @@ Specrails' own and not the agent's, and the tools the agent calls to reach them.
   is the person, for the inbox and for their other computers.
 - [runtime/running-jobs.ts](runtime/running-jobs.ts): work that takes minutes behind a
   call that must answer soon. The call starts or joins the work and waits a bounded
-  time: it gets the result, or is told it is still running and asks again.
+  time: it gets the result, or is told it is still running and asks again. Work that
+  ended between the two calls is not done again: the second one gets its end.
 - [runtime/harness-failure.ts](runtime/harness-failure.ts): `HarnessFailure`, Specrails
   itself failing. Never presented as a refusal of the work.
 - [domain/instructions.ts](domain/instructions.ts): what the agent is told while it

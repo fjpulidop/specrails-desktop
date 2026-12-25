@@ -9,7 +9,7 @@ import { mutateStore, readStore } from '../../specs/runtime/ticket-store'
 import { FakeOwnership } from '../__fixtures__/fake-ownership'
 import type { BuildEnv } from './build-service'
 import { presentIntent } from './intent-service'
-import { cancelJobs, DEFAULT_WAIT_MS, runningJob, specJobs, startOrJoin } from './running-jobs'
+import { cancelJobs, DEFAULT_WAIT_MS, endHeard, runningJob, specJobs, startOrJoin } from './running-jobs'
 import { readSpecWorkspace, readStoredVerification, writeSpecWorkspace } from './spec-workspace'
 import { measureBaselineInBackground, personJoined, startBuild, takingTurn, type BuildStartDeps } from './start-build'
 import { allAccepted } from '../../accepted-commands/__fixtures__/all-accepted'
@@ -212,6 +212,32 @@ describe('work that takes longer than a call', () => {
     expect(work).toHaveBeenCalledTimes(1)
     expect(runningJob('k1')).toBeUndefined()
     expect(DEFAULT_WAIT_MS).toBeLessThan(60_000)
+  })
+
+  it('gives its end to whoever was told that it goes on and calls when it is over, once, and not to a call that brings something else', async () => {
+    let finish: (value: string) => void = () => {}
+    const work = vi.fn(() => new Promise<string>(resolve => { finish = resolve })), told = (asked: string, waitMs = 5): ReturnType<typeof startOrJoin<string>> => startOrJoin('k3', work, waitMs, asked)
+    const endedBetween = async (value: string, asked = 'proofs'): Promise<void> => { expect(await told(asked)).toMatchObject({ running: true }); finish(value); await vi.waitFor(() => expect(runningJob('k3')).toBeUndefined()) }
+    await endedBetween('one')
+    expect([await told(''), work.mock.calls.length]).toEqual([{ running: false, value: 'one' }, 1])
+    // It was given once: from here on the same call asks for new work.
+    await endedBetween('two')
+    expect([await told('proofs'), work.mock.calls.length]).toEqual([{ running: false, value: 'two' }, 2])
+    await endedBetween('three')
+    expect([await told('other proofs'), work.mock.calls.length]).toEqual([expect.objectContaining({ running: true }), 4])
+    finish('four')
+    await vi.waitFor(() => expect(runningJob('k3')).toBeUndefined())
+    // Whoever heard it in another way, or followed it without waiting, is owed nothing.
+    endHeard('k3')
+    expect([await told('', 0), work.mock.calls.length]).toEqual([expect.objectContaining({ running: true }), 5])
+    finish('five')
+    await vi.waitFor(() => expect(runningJob('k3')).toBeUndefined())
+    expect([await told(''), work.mock.calls.length]).toEqual([expect.objectContaining({ running: true }), 6])
+    cancelJobs('k3', new Error('stopped'))
+    finish('six')
+    await vi.waitFor(() => expect(runningJob('k3')).toBeUndefined())
+    expect([await told(''), work.mock.calls.length]).toEqual([expect.objectContaining({ running: true }), 7])
+    finish('seven')
   })
 
   it('hands a failure to whoever is waiting and forgets the work', async () => {

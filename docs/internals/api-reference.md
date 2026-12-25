@@ -417,8 +417,9 @@ for there (`server/person-words.ts`), and without them it is `403 person-only`. 
 
 Long calls (`verify`, `review`, `deliver`, `proofs`) wait a bounded time (45 s,
 or `waitMs`; less for a mission of a Codex whose own settings end a call sooner)
-and answer "still running" when the work goes on; calling again joins it. A
-delivery of a mission that ends with nobody waiting is told to its agent.
+and answer "still running" when the work goes on; calling again joins it, or
+gives its end when it was over in between. A delivery of a mission that ends
+with nobody waiting is told to its agent.
 
 ### Spending and limits
 
