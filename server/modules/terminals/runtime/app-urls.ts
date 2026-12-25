@@ -73,3 +73,15 @@ export function createAppUrlResolver(deps: AppUrlDeps = defaultDeps): (process: 
 
 /** Shared resolver for routes, events and the mission MCP tools. */
 export const withAppUrls = createAppUrlResolver()
+
+/** How long whoever starts a process waits for it to say something: most servers have announced their address by then. */
+const FIRST_WORD_MS = 4_000, LOOK_EVERY_MS = 100
+
+/** A process that has just been started, once its output says where it answers or it has ended; after `waitMs`, as it is. */
+export async function onceItSpeaks(started: BackgroundProcess, waitMs = FIRST_WORD_MS): Promise<{ process: BackgroundProcess; ended: boolean; lines: BackgroundProcessLogSnapshot['lines'] }> {
+  for (const until = Date.now() + waitMs; ; await new Promise((resolve) => setTimeout(resolve, LOOK_EVERY_MS))) {
+    const logs = getBackgroundProcessLogs(started.pid, { projectId: started.projectId, processId: started.processId, limit: 30 })
+    const process = withAppUrls(logs?.process ?? started), ended = !LIVE_STATUSES.has(process.status)
+    if (process.appUrls || ended || Date.now() >= until) return { process, ended, lines: logs?.lines ?? [] }
+  }
+}

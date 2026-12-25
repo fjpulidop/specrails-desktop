@@ -21,11 +21,11 @@ export const TOPIC_BACKGROUND_PROCESSES_AND_APPS = `# Background processes and a
   \`--host 0.0.0.0\`); never edit project configuration for it, never bind the
   Specrails API itself.
 - **Startup is not readiness.** Pass the foreground command as is (no nohup,
-  no ampersand). Then read \`specrails_system(background, op:"logs", id:<pid>,
-  options:{processId})\` for the listening URL or the startup failure, without
-  asking again to read diagnostics, and give the person each \`appUrls\` entry
-  (local and network) as a clickable link. No network URL: say it only listens
-  on this computer.
+  no ampersand). The answer says where it listens, or that it ended and its last
+  lines. When it says neither, read \`specrails_system(background, op:"logs",
+  id:<pid>, options:{processId})\`, without asking again to read diagnostics.
+  Give the person each \`appUrls\` entry (local and network) as a clickable
+  link. No network URL: say it only listens on this computer.
 - **Identity.** \`op:"list"\` shows this conversation's processes: look before
   launching a duplicate. Keep pid and processId together on logs and kill;
   never target a process by port or by an old pid alone. An execution marked

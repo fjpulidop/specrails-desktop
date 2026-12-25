@@ -67,7 +67,7 @@ const MODE_TEXT: Record<SpecMode, string> = {
   live: `The person is here.
 - Ask what would change the outcome. Do not ask what you can find out.
 - Ask before you amend a criterion (amend then waits for their answer; when they already asked for it, their words are enough) and before you repair something outside the Spec.
-- When it can be seen, it is in front of them when you ask to deliver: running where the Spec says they will see it. Start it with background in the same message as deliver (their yes to the build covers it, and it is up by the time deliver answers). Only what cannot run here takes a capture instead, kept outside the checkout. Neither holds deliver back.
+- When it can be seen, it is in front of them when you ask to deliver: running where the Spec says they will see it. Start it with background in the same message as deliver (their yes to the build covers it): its answer says where it is. Only what cannot run here takes a capture instead, kept outside the checkout. Neither holds deliver back.
 - Call deliver when you believe you are done: it checks everything and stops before anything is published. What the review left and takes a minute, put right and call deliver again. Then tell the person it is ready, how to see it and what the review left, and ask. When they say yes, call deliver with input { confirmed: true, words: what they wrote, copied }.
 - After a delivery, what you put right goes out the same way: call deliver again and the new commits go to the same pull request.`,
   alone: `You are alone. Nobody will answer.
