@@ -102,10 +102,16 @@ export function buildOfConversation(env: SpecRecordsEnv, conversationId: string)
   return latest(own.filter(record => record.state === 'building')) ?? latest(own)
 }
 
+/** What was defined in a conversation and goes on in another one, whose agent took it up: the last one to change first. */
+export function leftFrom(env: SpecRecordsEnv, conversationId: string): SpecRecord[] {
+  return listSpecRecords(env.projectHome).filter(record => record.cameFrom?.includes(conversationId) && record.state !== 'closed' && record.state !== 'discarded').filter(onBoard(env)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+}
+
 /**
  * The Spec a conversation is about, for whoever shows it: the one it builds now, else the Intent it is defining, else
  * the newest of the others: saved, stopped or delivered here, or agreed to here and built in a conversation of its own.
- * Closed and discarded ones are over, and the steps of a plan are shown with their plan.
+ * With none of them, the one that goes on in another conversation, for this one to say where. Closed and discarded ones
+ * are over, and the steps of a plan are shown with their plan.
  */
 export function specOfConversation(env: SpecRecordsEnv, conversationId: string): SpecRecord | undefined {
   const build = buildOfConversation(env, conversationId)
@@ -114,7 +120,7 @@ export function specOfConversation(env: SpecRecordsEnv, conversationId: string):
   if (intent) return intent
   const tickets = readStore(env.ticketStorePath).tickets, chains = listSpecChains(env.projectHome)
   const cameFromHere = ({ id }: SpecRecord): boolean => tickets[String(id)]?.origin_conversation_id === conversationId && !chainOfSpec(chains, id)
-  return latest(listSpecRecords(env.projectHome).filter(record => tickets[String(record.id)] && ['saved', 'building', 'stopped', 'delivered'].includes(record.state) && (record.conversationId === conversationId || cameFromHere(record))), 'createdAt')
+  return latest(listSpecRecords(env.projectHome).filter(record => tickets[String(record.id)] && ['saved', 'building', 'stopped', 'delivered'].includes(record.state) && (record.conversationId === conversationId || cameFromHere(record))), 'createdAt') ?? leftFrom(env, conversationId)[0]
 }
 
 /**

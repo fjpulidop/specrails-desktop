@@ -87,6 +87,11 @@ function sentences(told: IntentFacts, record: SpecRecord, size: number): string[
 /** Nothing was kept once of how they will see it: that says nothing of whether it changed. */
 const changedTexts = (told: IntentFacts, now: IntentFacts): Array<keyof typeof TEXTS> => (Object.keys(TEXTS) as Array<keyof typeof TEXTS>).filter(key => told[key] !== undefined && told[key] !== now[key])
 const listed = (names: readonly string[]): string => names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
+/** Intents that were defined in the mission of whoever is told, and go on in another one, whose agent took them up. */
+export function goesOnElsewhere(records: ReadonlyArray<Pick<SpecRecord, 'id' | 'title'>>): string {
+  const one = records.length === 1, named = listed(records.map(({ id, title }) => `${id} "${title}"`))
+  return records.length ? `${one ? 'Spec' : 'Specs'} ${named} ${one ? 'goes' : 'go'} on in another mission, with ${one ? 'its card' : 'their cards'}: to go on with ${one ? 'it here, name it' : 'them here, name one'} in spec.` : ''
+}
 /** The Specs they agreed to here, and that are built in conversations of their own: nothing else tells their agent. */
 export function builtApart(ids: readonly number[]): string {
   const one = ids.length === 1

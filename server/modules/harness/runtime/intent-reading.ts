@@ -17,8 +17,9 @@ import { SpecRecordError, openMarks, saveSpec, unwrittenWays, type ReaderMark, t
 import { changeSpec, loadSpec, refuseRenumbered, specHash, type SpecChange, type SpecRecordsEnv } from '../../specs/runtime/spec-records'
 import { toldApart, type NextStep } from '../domain/intent-answer'
 import { getDefiningHost } from './harness-hosts'
-import { canBeRead, checkIntent, intentUnread, missionOf, roomForQuestions, standingOf, whyUnread, type IntentStanding, type ReaderDeps } from './intent-service'
+import { canBeRead, checkIntent, intentUnread, missionOf, standingOf, whyUnread, type IntentStanding, type ReaderDeps } from './intent-service'
 import { intentKey, isUnderWay, noteUnderWay, whenRead } from './intent-shown'
+import { roomForQuestions } from './plan-questions'
 import type { PureModelUsage } from './pure-model'
 
 /** What a call waits for the reader: some clients cut one that takes much longer. */

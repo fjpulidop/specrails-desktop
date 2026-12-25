@@ -7,7 +7,7 @@
  * Pure: whether a path is in the project is the host's to know (`Place`).
  */
 import { CARD_LIMITS, type DefineInput } from '../../specs/domain/intent-card'
-import { SPEC_LIMITS, activeCriteria, fields, isAskedByThem, openMarks, type SpecFound, type SpecRecord } from '../../specs/domain/spec-record'
+import { SPEC_LIMITS, activeCriteria, fields, isAskedByThem, openMarks, refuse, type SpecFound, type SpecRecord } from '../../specs/domain/spec-record'
 import type { IntentFacts } from './intent-news'
 
 /** Where a path is in the project, however it was written (whole, or with a line at the end). Undefined: it is not there. */
@@ -41,6 +41,15 @@ const withoutValues = (command: string): string => command.replace(/(^|\s)([A-Za
 /** Named the way a file of a project is, and not a word or an identifier. */
 const looksLikePath = (where: string): boolean => /^[^\s]+$/.test(where) && (where.includes('/') || /\.[A-Za-z]\w{0,7}(:\d+.*)?$/.test(where))
 const onlyOnce = <T>(items: readonly T[], name: (item: T) => unknown): T[] => items.filter((item, index) => items.findIndex(each => name(each) === name(item)) === index)
+/**
+ * The card an agent names: 12, "12", "#12" or "spec:shop/12". What cannot be read as one is refused: left out in silence,
+ * the rest of the call would be written on another card, or on a new one.
+ */
+export function cardNamed(value: unknown): number | undefined {
+  if (value === undefined || value === null || value === '') return undefined
+  const id = typeof value === 'string' ? Number(/^(?:spec:[^/]+\/)?#?(\d+)$/.exec(value.trim())?.[1]) : value
+  return Number.isSafeInteger(id) && Number(id) > 0 ? Number(id) : refuse('missing-field', `spec is the number of a card, as in spec: 12, and ${JSON.stringify(value)} is none.`)
+}
 /** The first ones of a list, and the recommended one among them. */
 function mostOptions(options: readonly unknown[]): unknown[] {
   const first = options.slice(0, SPEC_LIMITS.options), recommended = options.find(option => fields(option)?.recommended === true)

@@ -128,6 +128,10 @@ describe('specrails_mission: building a Spec', () => {
     expect(running).toContain('"elapsedSeconds":61')
   })
 
+  it('says where its Intent is when it goes on in another mission', async () => {
+    apiCall.mockResolvedValueOnce({ id: 12, state: 'intent', summary: { conversationId: 'another' } })
+    await expect(act('verify')).rejects.toThrow('Spec 12 is still an Intent and goes on in another mission. To go on with it here, name it in intent: spec: 12.')
+  })
   it('says so when the mission is not building anything, or its Spec is still an Intent', async () => {
     apiCall.mockResolvedValueOnce(null)
     await expect(act('spec')).rejects.toThrow(/not building a Spec/)

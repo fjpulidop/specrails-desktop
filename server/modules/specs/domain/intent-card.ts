@@ -58,6 +58,8 @@ const MARK_FORM = 'A mark that is already answered is sent as { id: "M1", answer
 function requireIntent(record: SpecRecord): void { if (record.state !== 'intent') refuse('not-an-intent', 'This Spec is already saved: its criteria change only through an amendment.') }
 /** Neither answered nor left to the agent. */
 export const untouchedQuestions = (record: Pick<SpecRecord, 'openQuestions'>): SpecQuestion[] => record.openQuestions.filter(item => !item.answer && !item.delegated)
+/** What waits in several Intents, as the steps of a plan: what more than one asks in the same words is one question. */
+export const askedOnce = (records: ReadonlyArray<Pick<SpecRecord, 'openQuestions'>>): SpecQuestion[] => records.flatMap(untouchedQuestions).filter((item, at, all) => all.findIndex(each => isSameQuestion(each.question, item.question)) === at)
 const recommendedOf = (question: SpecQuestion): number => question.options?.findIndex(option => option.recommended) ?? -1
 const list = (value: unknown, form: string): unknown[] => Array.isArray(value) ? value : value === undefined || value === null ? [] : typeof value === 'object' || typeof value === 'string' ? [value] : refuse('missing-field', form)
 
@@ -524,7 +526,7 @@ export function answerAsBeside(record: SpecRecord, given: SpecQuestion, now: str
  * that waits in another step of the plan too (`beside`) is the same question, and waits here with it.
  */
 function settleBeyond(record: SpecRecord, most: number, beside: readonly SpecQuestion[] = []): SpecRecord {
-  const waits = untouchedQuestions({ openQuestions: [...beside] }), own = untouchedQuestions(record).filter(item => !waits.some(each => isSameQuestion(each.question, item.question)))
+  const waits = askedOnce([{ openQuestions: [...beside] }]), own = untouchedQuestions(record).filter(item => !waits.some(each => isSameQuestion(each.question, item.question)))
   return own.slice(Math.max(0, most)).reduce((next, { question }) => {
     const position = next.openQuestions.findIndex(item => item.question === question), option = recommendedOf(next.openQuestions[position]!)
     if (option >= 0) return settleQuestion(next, position, { option }, 'recommended')
@@ -583,6 +585,16 @@ export function changeIntentPart(record: SpecRecord, change: unknown, now: strin
     return item.text === undefined && item.kind === undefined ? next : changeIntentItem(next, change, 'person', now)
   }
   return changeIntentItem(record, change, 'person', now)
+}
+
+/**
+ * It goes on in another mission, where its agent took it up because they asked for it there. They have not had it in
+ * front of them there: what they had said before does not agree to it. The one it leaves (`from`) says where it went.
+ */
+export function goesOnIn(record: SpecRecord, conversationId: string, from: string, now: string): SpecRecord {
+  requireIntent(record)
+  const cameFrom = [...new Set([...(record.cameFrom ?? []), from])].filter(id => id !== conversationId)
+  return touch(record, now, { ...(record.conversationId ? { conversationId } : {}), cameFrom: cameFrom.length ? cameFrom : undefined, ...(record.wordedAt ? inFrontAgain(now) : {}) })
 }
 
 /** The Intent goes in front of the reader. `round`: 1, or 2 for what changed after its first marks, or in passing. */
