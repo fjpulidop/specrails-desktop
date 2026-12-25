@@ -214,6 +214,7 @@ describe('toolLabel', () => {
     expect(toolLabel({ tool: 'commandExecution', do: 'search' }, t)).toBe('Searching')
     expect(toolLabel({ tool: 'mcp__specrails__specrails_runs', do: 'app' }, t)).toBe('Rails')
     expect(toolLabel({ tool: 'specrails.specrails_specs', do: 'app' }, t)).toBe('Specs')
+    expect(toolLabel({ tool: 'mcp__specrails__specrails_mission', do: 'app' }, t)).toBe('Specrails')
     expect(toolLabel({ tool: 'mcp__notes__search', do: 'tool' }, t)).toBe('MCP · search')
     expect(toolLabel({ tool: 'mcp__', do: 'tool' }, t)).toBe('MCP tool')
   })

@@ -9,7 +9,7 @@ import { cn } from '../../../lib/utils'
 import { usePieceCalls } from '../hooks/useAgentLive'
 import { useSecondsSince } from '../hooks/useSecondsSince'
 import { getWorkCalls } from '../lib/agent-api'
-import { toolCallSummary, type ToolCallView } from '../lib/tool-activity'
+import { toolCallTarget, type ToolCallView } from '../lib/tool-activity'
 import { toolLabel } from '../lib/tool-label'
 import { elapsedWords, endWords, workWords, type TurnEnd, type TurnWork } from '../lib/turn-work'
 import { AgentToolCallList } from './AgentToolCalls'
@@ -18,11 +18,11 @@ import { AgentToolCallList } from './AgentToolCalls'
 function RunningCall({ call, more, isFirst }: { call: ToolCallView; more: number; isFirst: boolean }) {
   const { t } = useTranslation('agent')
   const seconds = useSecondsSince(call.at)
-  const summary = toolCallSummary(call)
+  const target = toolCallTarget(call)
   return (
     <>
       <span className="shrink-0">{!isFirst && ' · '}{toolLabel(call, t)}</span>
-      {summary && <span className="min-w-0 truncate font-mono text-caption" title={summary}>{summary}</span>}
+      {target && <span className="min-w-0 truncate font-mono text-caption" title={target}>{target}</span>}
       {seconds > 1 && <span className="shrink-0 tabular-nums">{formatElapsed(seconds * 1_000)}</span>}
       {more > 0 && <span className="shrink-0 tabular-nums">+{more}</span>}
     </>
