@@ -2,6 +2,8 @@
 // manager, its Core sessions and the app's database. Only Core's own process is simulated.
 import { EventEmitter } from 'events'
 import { Readable } from 'stream'
+import express from 'express'
+import request from 'supertest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('child_process', () => ({ spawn: vi.fn(), execSync: vi.fn(), execFileSync: vi.fn(), execFile: vi.fn() }))
@@ -20,6 +22,7 @@ import { SessionRequestError, type InitializeResult, type SessionEvent, type Ses
 import { SessionHostRegistry } from '../../agent-sessions/runtime/session-host-registry'
 import { createAgentConversation, listAgentMessages } from '../../agents/runtime/agent-store'
 import { AgentChatManager } from './agent-chat-manager'
+import { createAgentChatRouter } from './agent-chat-router'
 import { getSessionCursor } from './agent-session-store'
 import { MissionCoreSessions } from './mission-core-sessions'
 
@@ -307,6 +310,17 @@ describe('the messages of a turn', () => {
       start()
       await new Promise((resolve) => setTimeout(resolve, 60))
       expect(rows()).toEqual(whole)
+    })
+
+    it('whoever reads the mission as soon as the app is back gets it whole', async () => {
+      core.script = (turn) => [says(turn, 'I look at it.'), ...reads(turn, 'a', 'a.ts'), says(turn, 'The rule is ')]
+      void manager.sendMessage(mission, 'Why does it fail?')
+      await waitFor(() => heard('agent_stream').length === 2)
+      await falls(interrupted)
+      start()
+      const { body } = await request(express().use(createAgentChatRouter({ manager, desktopDb: db }))).get(`/conversations/${mission}`)
+      expect(body.messages.map(({ role, content }: { role: string; content: string }) => (role === 'system' ? JSON.parse(content).kind : content)))
+        .toEqual(['Why does it fail?', 'I look at it.', 'turn-work', 'The rule is', 'turn-end'])
     })
 
     it('a turn that ended while nobody was looking is there whole, with what it cost', async () => {

@@ -208,6 +208,8 @@ export class AgentChatManager {
   private readonly _projectSnapshots = new Map<string, ProjectSnapshotMemory>()
   /** Sessions that the server before this one left with something running: what their agents were saying is still to be read. */
   private readonly _cutSessions: ReturnType<typeof settleOrphanedSessionCursors>
+  /** The missions still to be read that way, each with the end of its reading. */
+  private readonly _cutReads = new Map<string, Promise<void>>()
   private readonly _nativeInputNotifiers = new Map<string, () => void>()
   /** Conversations with a turn in-flight but not yet spawned. Closes the TOCTOU
    *  window the attachment-extraction await opens between the busy guard and
@@ -356,15 +358,29 @@ export class AgentChatManager {
       },
       onTurnEnded: (conversationId, end) => this._onProjectedTurnEnd(conversationId, end),
     })
-    if (coreSessions) void this._readCutSessions(coreSessions)
+    if (coreSessions) this._readCutSessions(coreSessions)
   }
 
   /** One after another: what each was saying when Specrails closed, or fell, reaches its conversation. */
-  private async _readCutSessions(coreSessions: MissionCoreSessions): Promise<void> {
+  private _readCutSessions(coreSessions: MissionCoreSessions): void {
+    let last = Promise.resolve()
     for (const { conversationId, coreSessionId } of this._cutSessions.splice(0)) {
-      const conversation = this._disposed ? undefined : getAgentConversation(this._db, conversationId)
-      if (conversation && !conversation.deleted_at && !conversation.elsewhere) await coreSessions.readSession(conversation, coreSessionId)
+      last = last.then(async () => {
+        const conversation = this._disposed ? undefined : getAgentConversation(this._db, conversationId)
+        if (conversation && !conversation.deleted_at && !conversation.elsewhere) await coreSessions.readSession(conversation, coreSessionId)
+      })
+      this._cutReads.set(conversationId, last)
     }
+    void last.then(() => this._cutReads.clear())
+  }
+
+  /** Resolves when a mission has all that a stop had cut: read before that, a window would lose what it had already shown of a turn and get it back a moment later. */
+  async cutTurnsRead(conversationId: string): Promise<void> {
+    const reading = this._cutReads.get(conversationId)
+    if (!reading) return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    await Promise.race([reading, new Promise<void>((resolve) => { timer = setTimeout(resolve, CUT_READ_WAIT_MS) })])
+    clearTimeout(timer)
   }
 
   /** A turn that no runner of this process followed to its end: the agent's own, or one that was cut with the server before. */
@@ -3363,6 +3379,8 @@ const CAME_FROM_ELSEWHERE = 'mission_from_elsewhere:'
 const LATE_MESSAGES = 'mission_late_messages:'
 /** How long a stopped turn may take to settle before the session of a build that another mission took is closed anyway. */
 const LEAVE_BUILD_WAIT_MS = 15_000
+/** How long the reading of a mission waits for what a stop had cut: after it, that arrives as it is read. */
+const CUT_READ_WAIT_MS = 4_000
 
 /** A quiet system row: what the delivery supervisor healed in a mission. */
 export const MISSION_HEALED_KIND = 'mission-healed'

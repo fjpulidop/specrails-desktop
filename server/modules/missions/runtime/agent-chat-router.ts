@@ -473,7 +473,8 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     res.json({ plan: plan ? { ...plan, stale: nudge?.stale === true } : null })
   })
 
-  router.get('/conversations/:id', (req: Request, res: Response) => {
+  router.get('/conversations/:id', async (req: Request, res: Response) => {
+    if (typeof manager.cutTurnsRead === 'function') await manager.cutTurnsRead(String(req.params.id))
     const conversation = getAgentConversation(desktopDb, String(req.params.id))
     if (!conversation || conversation.deleted_at) {
       res.status(404).json({ error: 'Unknown conversation' })
