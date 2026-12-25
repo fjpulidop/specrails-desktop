@@ -67,6 +67,9 @@ vi.mock('../../lib/agent-api', async (orig) => ({
 import { AgentConversationHeader, formatMissionTranscript, safeTranscriptFilename } from '../AgentConversationHeader'
 import { toast } from 'sonner'
 import { branchAgentConversation, getAgentConversation } from '../../lib/agent-api'
+import i18n from '../../../../lib/i18n'
+import type { AgentMessage } from '../../lib/agent-api'
+import type { Translate } from '../../lib/turn-work'
 import enAgent from '../../../../locales/en/agent.json'
 import esAgent from '../../../../locales/es/agent.json'
 import frAgent from '../../../../locales/fr/agent.json'
@@ -79,6 +82,7 @@ import jaAgent from '../../../../locales/ja/agent.json'
 const writeText = vi.fn(async () => {})
 const createObjectURL = vi.fn(() => 'blob:transcript')
 const revokeObjectURL = vi.fn()
+const t = i18n.getFixedT('en', 'agent') as unknown as Translate
 const localeFiles = { en: enAgent, es: esAgent, fr: frAgent, de: deAgent, pt: ptAgent, it: itAgent, zh: zhAgent, ja: jaAgent }
 const transcriptLocaleKeys = [
   'copyTranscript',
@@ -126,6 +130,7 @@ describe('AgentConversationHeader', () => {
       { id: 'conv-1', title: 'Greeting And Friendly Introduction' },
       messages,
       { name: 'outrun', path: '/Users/javi/repos/outrun' },
+      t,
       { exportedAt: '2026-07-07T10:02:00.000Z' },
     )
 
@@ -138,6 +143,23 @@ describe('AgentConversationHeader', () => {
     expect(transcript).toContain('Hello agent\nCan you help?')
     expect(transcript).toContain('[2026-07-07T10:01:00.000Z] Assistant')
     expect(transcript.indexOf('Hello agent')).toBeLessThan(transcript.indexOf('Yes, I can.'))
+  })
+
+  it('copies the conversation as it reads: the work in words, how a turn ended, and what Specrails said under its own name', () => {
+    const at = '2026-07-07T10:02:00.000Z'
+    const row = (role: AgentMessage['role'], content: string, more: Partial<AgentMessage> = {}): AgentMessage => ({ id: content, conversation_id: 'conv-1', role, content, created_at: at, ...more })
+    const transcript = formatMissionTranscript({ id: 'conv-1', title: 'Discounts' }, [
+      row('user', 'The checks of the pull request failed.', { context_refs: [{ kind: 'system-briefing', id: 'rail:p1:7:ci:2::' } as never] }),
+      row('system', JSON.stringify({ kind: 'turn-work', turnId: 't1', startedAt: at, endedAt: '2026-07-07T10:02:34.000Z', calls: 5, running: 0, failed: 1, asked: 0, did: [{ do: 'read', n: 4 }, { do: 'edit', n: 1, added: 12, removed: 3 }] })),
+      row('assistant', 'It was the rounding.'),
+      row('system', JSON.stringify({ kind: 'turn-end', turnId: 't1', status: 'failed', code: 'budget', detail: 'Used $5 of $5.' })),
+    ], null, t, { exportedAt: at })
+    expect(transcript.split('Messages:\n')[1]!.split('\n\n')).toEqual([
+      `[${at}] Specrails\nThe checks of the pull request failed.`,
+      `[${at}] Assistant\nRead 4 files · edited 1 file +12 −3 · 1 failed · 34s`,
+      `[${at}] Assistant\nIt was the rounding.`,
+      `[${at}] System\n${t('turnEnd.budget')}\nUsed $5 of $5.`,
+    ])
   })
 
   it('puts the terminal button first among the header controls (C12)', () => {
