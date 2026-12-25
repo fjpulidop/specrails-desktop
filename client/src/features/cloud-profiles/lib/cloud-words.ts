@@ -70,11 +70,11 @@ export function comesWords(t: T, { spec, title, chain }: ComesWithMission, compu
 }
 /** Why the whole chain is asked about, to who named only one of its Specs; null when that is all that comes. */
 export const wholeChainWords = (t: T, { spec, title, chain }: ComesWithMission): string | null => chain ? t('elsewhere.confirmWhole', { spec: namedWords(t, { spec }, title), chain: namedWords(t, { chain: chain.id }, chain.name) }) : null
-/** "Spec #7 «Export»". */
+/** "Spec #7 “Export”", with the marks of the person’s language. */
 export const namedWords = (t: T, item: Buildable, title: string): string => title ? t('item.titled', { name: buildableWords(t, item), title }) : buildableWords(t, item)
 export const buildableWords = (t: T, item: Buildable): string => 'spec' in item ? t('item.spec', { key: item.spec }) : t('item.chain', { key: item.chain })
 
-/** What a clash is about: "Spec #12 «title»". */
+/** What a clash is about: "Spec #12 “title”". */
 export function aboutWords(t: T, { about }: Pick<ConflictView, 'about'>): string {
   const name = about.kind === 'spec' || about.kind === 'chain' ? t(`item.${about.kind}`, { key: about.key ?? '' }) : t(`item.${about.kind}`)
   return about.title ? t('item.titled', { name, title: about.title }) : name

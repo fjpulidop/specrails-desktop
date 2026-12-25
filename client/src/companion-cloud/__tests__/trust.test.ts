@@ -119,10 +119,10 @@ describe('whom the phone believes', () => {
       const phone = await given((_profile, account) => account.lie((path, answer) => path === '/profiles' ? { profiles: (answer as { profiles: object[] }).profiles.map(one => ({ ...one, keyId: '0'.repeat(32) })) } : answer))
       expect(phone.state()).toMatchObject(preparing)
     })
-    it('is sealed for a computer', async () => {
+    it('is sealed for a computer, and not by the one that the server says', async () => {
       const phone = await given(async (profile, account) => {
         const { id, publicKey } = account.phone()
-        profile.envelopes.set(id, { sealedBy: STUDIO, sealedKey: base64(await sealProfileKeys(profile.keys, account.computers.get(STUDIO)!.keys, { publicKey: bytes(publicKey), recipientId: id, kind: 'computer' }, profile.id)) })
+        profile.envelopes.set(id, { sealedBy: STUDIO, sealedKey: base64(await sealProfileKeys(profile.keys, await createKeyPair(), { publicKey: bytes(publicKey), recipientId: id, kind: 'computer' }, profile.id)) })
       })
       expect(phone.state()).toMatchObject(preparing)
     })
@@ -132,6 +132,43 @@ describe('whom the phone believes', () => {
       const phone = await waiting(account)
       await letIn(account, phone).catch(() => undefined)
       expect(phone.state()).toMatchObject(preparing)
+    })
+  })
+
+  describe('a computer with an earlier Specrails, which took this phone for a computer', () => {
+    /** It let it in with the letters of a computer, the person said here that they were the same, and it gave it what it gives a computer. */
+    async function mistaken(version: number): Promise<{ account: Account; profile: Profile; phone: Phone }> {
+      const account = await createAccount(), profile = await account.profile('Work', atlas(), { version }), phone = await waiting(account), { id, publicKey } = account.phone()
+      account.phone().state = 'approved'
+      profile.envelopes.set(id, { sealedBy: STUDIO, sealedKey: base64(await sealProfileKeys(profile.keys, account.computers.get(STUDIO)!.keys, { publicKey: bytes(publicKey), recipientId: id, kind: 'computer' }, profile.id)) })
+      await phone.door.confirm(STUDIO, await account.entering())
+      await phone.door.refresh()
+      return { account, profile, phone }
+    }
+    it.each([['the first key', 1], ['one that writes', 2]])('is asked for its letters again after giving %s, and reads once it gives the ones of a phone', async (_which, version) => {
+      const { account, profile, phone } = await mistaken(version), between = await account.between(STUDIO)
+      // The ones that both show once they are in, not the ones of whoever comes in.
+      expect(phone.state()).toMatchObject({ session: 'waiting', reading: 'nothing', approvers: [{ id: STUDIO, confirmed: false, letters: between }, { id: LAPTOP, confirmed: false }] })
+      phone.door.close()
+      const again = await openPhone(account, { db: phone.db })
+      await again.door.refresh()
+      expect(again.state().approvers[0]).toMatchObject({ id: STUDIO, confirmed: false, letters: between })
+      // Said here first: they stay in sight for that computer, and it is not asked twice.
+      expect(await again.door.confirm(STUDIO, between)).toBe('done')
+      await again.door.refresh()
+      expect(again.state()).toMatchObject({ session: 'in', reading: 'preparing', computers: [{ id: STUDIO, compared: true, letters: between }, { id: LAPTOP, compared: false }] })
+      await (await account.newKey(profile))()
+      await account.give(profile)
+      await again.door.refresh()
+      expect(again.state()).toMatchObject({ reading: 'ready' })
+      expect(again.state().computers[0]).not.toHaveProperty('letters')
+    })
+    it('takes nothing away from the others', async () => {
+      const { account, profile, phone } = await mistaken(2)
+      await phone.door.confirm(LAPTOP, await account.between(LAPTOP))
+      await account.give(profile, LAPTOP)
+      await phone.door.refresh()
+      expect(phone.state()).toMatchObject({ session: 'in', reading: 'ready', computers: [{ id: STUDIO, compared: false, letters: await account.between(STUDIO) }, { id: LAPTOP, compared: true }] })
     })
   })
 
