@@ -2050,7 +2050,8 @@
         "../../agents/runtime/agent-store",
         "../../code/runtime/code-explorer-router",
         "../../specs/runtime/spec-addenda-core",
-        "../../specs/runtime/ticket-store"
+        "../../specs/runtime/ticket-store",
+        "./project-guide"
       ],
       "runtime/agent-cwd-manager.ts": [
         "./agent-operator-prompt",
@@ -2239,6 +2240,12 @@
       "runtime/person-messages.ts": [
         "../../../db",
         "../../specs/domain/spec-record"
+      ],
+      "runtime/project-guide.ts": [
+        "../../../project-repositories",
+        "../../code/runtime/code-explorer-router",
+        "fs",
+        "path"
       ],
       "runtime/session-renewal.ts": [
         "../../../db",

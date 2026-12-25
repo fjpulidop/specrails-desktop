@@ -51,7 +51,7 @@ import { prepareIsolatedWorktree } from './modules/delivery/runtime/isolated-wor
 import { createAgentConversation, getAgentConversation } from './modules/agents/runtime/agent-store'
 import { getAgentChatManager } from './modules/missions/runtime/agent-chat-registry'
 import { endMissionPlan } from './modules/missions/runtime/mission-plan'
-import { personWroteSince } from './modules/missions/runtime/person-messages'
+import { answersFrom, personSaid } from './modules/missions/runtime/person-messages'
 import { getProjectRepositories, type RepositoryProject } from './project-repositories'
 import { getProjectSettings } from './db'
 import { resolveIntegrationBranch } from './integration-branch'
@@ -279,7 +279,7 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     shared: record => sharedDelivery(envOf(req), record),
     keepSummary: summary => storeDeliverySummary(envOf(req), id, summary),
     // Their yes, passed on by the agent, is something they have written since they were asked.
-    wroteSince: at => { const { conversationId } = loadSpec(envOf(req), id).record; return !conversationId || personWroteSince(registry.desktopDb, conversationId, Date.parse(at)) },
+    theyWrote: (words, askedAt) => { const { conversationId } = loadSpec(envOf(req), id).record; return !conversationId || personSaid(registry.desktopDb, conversationId, answersFrom(askedAt), words) !== null },
   })
   /** The mission whose agent asks for a delivery with the person present: the one that is told how it ended when its call is not there any more. */
   const askingMission = (req: Request, id: number): string | null => { const caller = callerOf(req); return caller.kind === 'agent' && (loadSpec(envOf(req), id).record.mode ?? 'live') === 'live' ? caller.mission : null }
@@ -461,13 +461,14 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     } catch (error) { fail(res, error, 'verify', { req, id }) }
   })
 
-  // POST /:projectId/tickets/:id/build/deliver { proofs?, decisions?, byPerson?, personSaidYes?, acceptOpenFindings?, acceptFindings?, waitMs? }: the gate. Starts a delivery, or joins the one running.
+  // POST /:projectId/tickets/:id/build/deliver { proofs?, decisions?, byPerson?, personSaidYes?, words?, acceptOpenFindings?, acceptFindings?, waitMs? }: the gate. Starts a delivery, or joins the one running.
   // `proofs` and `decisions` are what the agent has not registered yet. `byPerson`, `acceptOpenFindings` and `acceptFindings` (the ids of the ones they saw) are the person's own word; the
-  // agent's tool never sends any. `personSaidYes` is the agent's: with the person present, its first request stops once everything passes, it asks, and passes their yes on.
+  // agent's tool never sends any. `personSaidYes` is the agent's: with the person present, its first request stops once everything passes, it asks, and passes their yes on with
+  // the `words` they wrote, which are looked for in their mission.
   router.post('/:projectId/tickets/:id/build/deliver', async (req: Request, res: Response) => {
     const id = requireParsedTicketIdParam(req, res)
     if (id === null) return
-    const body = (req.body ?? {}) as { proofs?: unknown; decisions?: unknown; acceptOpenFindings?: unknown; acceptFindings?: unknown; byPerson?: unknown; personSaidYes?: unknown; waitMs?: unknown }
+    const body = (req.body ?? {}) as { proofs?: unknown; decisions?: unknown; acceptOpenFindings?: unknown; acceptFindings?: unknown; byPerson?: unknown; personSaidYes?: unknown; words?: unknown; waitMs?: unknown }
     const proofs = Array.isArray(body.proofs) ? proofInputs(body) : []
     if (!proofs) { res.status(400).json({ error: 'kind must be test, evidence or note' }); return }
     try {
@@ -480,7 +481,7 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
         try {
           const delivery = await deliver(author, env, id, dependencies, {
             onProgress: job.progress, signal: job.signal, ...(proofs.length ? { proofs } : {}), ...(body.acceptOpenFindings === true ? { acceptOpenFindings: true } : {}), ...(Array.isArray(body.acceptFindings) ? { acceptFindings: body.acceptFindings.map(String) } : {}),
-            ...(body.byPerson === true ? { byPerson: true } : {}), ...(body.personSaidYes === true ? { personSaidYes: true } : {}),
+            ...(body.byPerson === true ? { byPerson: true } : {}), ...(body.personSaidYes === true ? { personSaidYes: true, words: text(body.words) } : {}),
           })
           outcome(req, id, false)
           if (delivery.delivered) {

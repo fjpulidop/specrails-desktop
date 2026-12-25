@@ -20,7 +20,7 @@ vi.mock('./modules/delivery/runtime/pr-publisher', async original => {
 })
 
 import { createProjectRouter } from './project-router'
-import { archiveAgentConversation, createAgentConversation, deleteAgentConversation, getAgentConversation, softDeleteAgentConversation, unarchiveAgentConversation } from './modules/agents/runtime/agent-store'
+import { addAgentMessage, archiveAgentConversation, createAgentConversation, deleteAgentConversation, getAgentConversation, softDeleteAgentConversation, unarchiveAgentConversation } from './modules/agents/runtime/agent-store'
 import { setMissionHome } from './modules/agents/runtime/mission-home'
 import { setAgentChatManager } from './modules/missions/runtime/agent-chat-registry'
 import { LIVE_START_TEXT } from './modules/harness/domain/instructions'
@@ -313,6 +313,20 @@ describe('building a Spec', () => {
       expect(loadSpec(envNow(), id).record.decisions.map(item => item.text)).toEqual(['Semicolons.'])
       expect((await request(app).post(`${api}/tickets/${id}/build/deliver`).send({ proofs: [{ criterionId: 'C1', kind: 'sermon' }] })).status).toBe(400)
       expect(deliverMock).toHaveBeenCalledTimes(1)
+    })
+
+    it('looks for the yes that the agent passes on in what the person wrote in that mission once they were asked', async () => {
+      const mission = createAgentConversation(desktopDb, { provider: 'claude', model: 'sonnet' }).id, id = await savedSpec()
+      await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'live', conversationId: mission })
+      deliverMock.mockResolvedValueOnce({ delivered: false, step: 'confirmation', reason: 'r', forPerson: true })
+      await request(app).post(`${api}/tickets/${id}/build/deliver`).send({ personSaidYes: true, words: 'yes, deliver it' })
+      expect(deliverMock.mock.calls[0]![4]).toMatchObject({ personSaidYes: true, words: 'yes, deliver it' })
+      const { theyWrote } = deliverMock.mock.calls[0]![3] as { theyWrote(words: string, askedAt: string): boolean }
+      const { created_at } = addAgentMessage(desktopDb, { conversationId: mission, role: 'user', content: 'Yes, deliver it' }), at = Date.parse(`${created_at.replace(' ', 'T')}Z`)
+      const asked = (msBefore: number): string => new Date(at - msBefore).toISOString()
+      expect([theyWrote('yes, deliver it', asked(60_000)), theyWrote('go ahead', asked(60_000)), theyWrote('', asked(60_000))]).toEqual([true, false, false])
+      // Written before they were asked, or before they could read it.
+      expect([theyWrote('yes, deliver it', asked(-60_000)), theyWrote('yes, deliver it', asked(1_000))]).toEqual([false, false])
     })
 
     it('waits less than the agent does: past that, the agent would take the call for lost', async () => {

@@ -46,8 +46,8 @@ export interface DeliverDeps {
   shared?: (record: SpecRecord) => SharedDelivery | undefined
   /** What this delivery says of its Spec, for whoever writes a shared pull request again later. */
   keepSummary?: (summary: string) => void
-  /** Whether the person has written in the mission that builds the Spec after that moment. Without it, the agent is believed when it says that they said yes. */
-  wroteSince?: (at: string) => boolean
+  /** Whether the person wrote those words in the mission that builds the Spec, after they were asked at that moment. Without it, the agent is believed when it says that they said yes. */
+  theyWrote?: (words: string, askedAt: string) => boolean
 }
 /** One pull request for several Specs: each delivery adds its part to it. */
 export interface SharedDelivery {
@@ -84,12 +84,14 @@ export interface DeliverOptions extends RunOptions {
   byPerson?: boolean
   /** The agent passes on that the person, asked, said yes. */
   personSaidYes?: boolean
+  /** What they wrote, copied. */
+  words?: string
 }
 /**
  * Asks for the delivery. `byPerson` says the person asked for it themselves: with them
  * present, the agent's own request stops once everything passes and waits for their
  * word before anything is published; `personSaidYes` is the agent passing on that they gave it
- * when asked, which counts for the content they were asked about and once they have written after it.
+ * when asked, which counts for the content they were asked about and with the words they wrote then.
  * `acceptOpenFindings` is the person's word that
  * the work goes out with findings that still block, when the reviews ran out. `acceptFindings` is that word of whoever
  * is not in front of this computer: only for the findings they were shown, however the Spec is built. One that is not
@@ -102,7 +104,9 @@ export async function deliver(author: ChangeAuthor, env: BuildEnv, id: number, d
   const workspace = checkoutsInUse(env.projectHome, id)
   if (!workspace) throw new SpecRecordError('not-building', 'This Spec is not being built yet: it has no checkout.')
   const mode = record.mode ?? 'live', { asked } = readStoredVerification(env.projectHome, id)
-  if (options.personSaidYes && asked && deps.wroteSince?.(asked.at) === false) return refused('confirmation', 'They have not written since they were asked: ask them and wait for their answer, or let them press Deliver.', { forPerson: true })
+  if (options.personSaidYes && asked && deps.theyWrote && !deps.theyWrote(options.words ?? '', asked.at)) {
+    return refused('confirmation', options.words ? 'That is not something they wrote since they were asked: ask them and wait for their answer, or let them press Deliver.' : 'Their yes comes with what they wrote: copy it in words, exactly as they wrote it.', { forPerson: true })
+  }
 
   const pending = pendingAmendments(record).map(item => item.id)
   if (pending.length) return refused('amendments', `${names(pending, 'is', 'are')} waiting for the person's answer.`, { refs: pending })

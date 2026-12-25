@@ -279,15 +279,18 @@ describe('delivering a Spec', () => {
     expect(d.publish).toHaveBeenCalledTimes(1)
   })
 
-  it('takes the yes of the person only for the work they were asked about, and only once they have written after it', async () => {
+  it('takes the yes of the person only for the work they were asked about, and only with what they wrote then', async () => {
     const id = building('live')
-    let wrote = false
-    const d = deps({ wroteSince: vi.fn(() => wrote) }), yes = () => deliver(PERSON, env, id, d, { personSaidYes: true })
+    let wrote = ''
+    const d = deps({ theyWrote: vi.fn(words => !!words && words === wrote) }), yes = (words = 'yes, go') => deliver(PERSON, env, id, d, { personSaidYes: true, words })
     // A yes from before there was anything to say yes to.
     expect(await yes()).toMatchObject({ delivered: false, step: 'confirmation' })
-    expect(await yes()).toMatchObject({ delivered: false, step: 'confirmation', reason: expect.stringContaining('have not written since') })
+    expect(d.theyWrote).not.toHaveBeenCalled()
+    expect(await yes()).toMatchObject({ delivered: false, step: 'confirmation', reason: expect.stringContaining('not something they wrote since') })
+    expect(d.theyWrote).toHaveBeenCalledWith('yes, go', expect.stringMatching(/^\d{4}-/))
+    expect(await yes('')).toMatchObject({ delivered: false, step: 'confirmation', reason: expect.stringContaining('copy it in words') })
     expect(env.verification.verify).toHaveBeenCalledTimes(1)
-    wrote = true
+    wrote = 'yes, go'
     content = 'h2' // the agent put a remark right meanwhile
     expect(await yes()).toMatchObject({ delivered: false, step: 'confirmation', reason: expect.stringContaining('not the one they were asked about') })
     expect(d.commit).not.toHaveBeenCalled()
