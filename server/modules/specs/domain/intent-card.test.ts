@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CARD_LIMITS, agree, answerQuestion, beginReading, cardVersion, carefulOf, changeIntentPart, closeReading, defineIntent, intentView, lookedAtProject, noteReading, planView, reopenIntent, settleMark, turnDecision, untouchedQuestions, type DefineInput } from './intent-card'
+import { CARD_LIMITS, agree, answerQuestion, asAgreed, beginReading, cardVersion, carefulOf, changeIntentPart, closeReading, defineIntent, intentView, lookedAtProject, noteReading, planView, reopenIntent, settleMark, strandedChoices, turnDecision, untouchedQuestions, type DefineInput } from './intent-card'
 import { SpecRecordError, acceptCriteria, applyReaderPass, dismissMark, newIntent, openMarks, readerScope, recordDecision, startBuilding, type ReaderFinding, type Said, type SpecRecord } from './spec-record'
 
 const T0 = '2026-12-18T10:00:00.000Z', T1 = '2026-12-18T11:00:00.000Z', T2 = '2026-12-18T12:00:00.000Z'
@@ -75,6 +75,10 @@ describe('presenting an Intent', () => {
     expect([light(small), light(defined())]).toEqual([true, false])
     const lines = (count: number): DefineInput => ({ criteria: Array.from({ length: count }, (_, index) => ({ text: `Criterion ${index + 1}.` })) })
     expect([light(defined({ small: true, ...lines(CARD_LIMITS.smallCriteria) })), light(defined({ small: true, ...lines(CARD_LIMITS.smallCriteria + 1) }))]).toEqual([true, false])
+    // Nor what a choice adds nor what the reader asked makes it another size.
+    const four = defined({ small: true, ...lines(CARD_LIMITS.smallCriteria) })
+    expect(light(answerQuestion(four, 0, { option: 0 }, T1))).toBe(true)
+    expect(light(closeReading(read(small, ['One?', 'Two?'].map(text => ({ about: 'question', text }))), hash, T1))).toBe(true)
     const full = changeIntentPart(small, { small: false }, T1)
     expect(light(full)).toBe(false)
     expect(light(defineIntent(full, { small: true }, 'agent', T2))).toBe(false)
@@ -131,6 +135,45 @@ describe('presenting an Intent', () => {
     expect(turned.decisions[0]).toMatchObject({ text: 'Archived customers go last.', by: 'person', turned: { text: 'Archived customers are left out.', said } })
   })
 
+  it('keeps what a choice of theirs wrote when the agent sends the list it knew', () => {
+    const known: DefineInput = { criteria: [{ id: 'C1', text: 'With 2 active customers, the file has 2 rows.' }, { id: 'C2', text: 'With no customers, the file has only the header.' }] }
+    const chosen = answerQuestion(defined(), 0, { option: 1 }, T1)
+    const all = ['C1: With 2 active customers, the file has 2 rows.', 'C2: With no customers, the file has the header, with semicolons.', 'C3: The columns are separated by semicolons.']
+    expect(texts(defineIntent(chosen, known, 'agent', T2))).toEqual(all)
+    expect(texts(defineIntent(chosen, { criteria: known.criteria!.map(({ text }) => ({ text })) }, 'agent', T2))).toEqual(all)
+    expect(texts(defineIntent(turnDecision(defined(), 'D1', { turn: true }, T1), known, 'agent', T2))[2]).toBe('C3: With 1 archived customer, it is in the file.')
+    // Worded better by the agent, it is still that choice's: it is read, and it goes with it.
+    const better = defineIntent(read(chosen), { keep: true, criteria: [{ id: 'C3', text: 'Every column ends in a semicolon, also in the header.' }] }, 'agent', T2)
+    expect(readerScope(better, hash)).toEqual({ full: false, body: false, criteria: ['C3'] })
+    expect(texts(answerQuestion(better, 0, { option: 0 }, T2))).toEqual(['C1: With 2 active customers, the file has 2 rows.', 'C2: With no customers, the file has only the header.', 'C4: The columns are separated by commas.'])
+  })
+
+  it('takes a yes given with a small change, and not one from before there was an Intent or with another one behind it', () => {
+    // The first time nothing was in front of them: whatever they wrote, they have not seen it.
+    const first = defineIntent(newIntent(7, T0), input, 'agent', T1, { said })
+    expect(first.wordedAt).toBe(T1)
+    expect(untouchedQuestions(first)).toHaveLength(1)
+    const passing = (more: DefineInput): string | undefined => defineIntent(defined(), { keep: true, ...more }, 'agent', T2, { said }).wordedAt
+    const lines = (count: number): DefineInput['criteria'] => Array.from({ length: count }, (_, index) => ({ text: `Line ${index + 1}.` }))
+    expect(passing({ openQuestions: [{ question: SEPARATOR, answer: 'Semicolon' }], drop: ['C1'], small: true, criteria: lines(2) })).toBe(T0)
+    expect(passing({ criteria: [{ id: 'C1', text: 'With 3 active customers, the file has 3 rows.' }], constraints: ['Only for the owner.'] })).toBe(T0)
+    expect(passing({ criteria: lines(3) })).toBe(T2)
+    expect(passing({ outcome: 'Another thing altogether.' })).toBe(T2)
+    expect(passing({ openQuestions: [{ question: 'Who can export?' }] })).toBe(T2)
+  })
+
+  it('counts all that changed on their words since they last had it in front, also what goes and what is turned over', () => {
+    const lines = ['One.', 'Two.', 'Three.', 'Four.'].map(text => ({ text })), whole = defined({ criteria: lines, decisions: ['A.', 'B.', 'C.'].map(text => ({ text, reason: 'It is usual.' })) })
+    const after = (...calls: DefineInput[]): string | undefined => calls.reduce((record, more) => defineIntent(record, { keep: true, ...more }, 'agent', T2, { said }), whole).wordedAt
+    expect([after({ drop: ['C1', 'C2'] }), after({ drop: ['C1', 'C2', 'C3'] })]).toEqual([T0, T2])
+    const turned = (count: number): DefineInput['decisions'] => ['D1', 'D2', 'D3'].slice(0, count).map(id => ({ id, text: `Not ${id}.`, reason: '' }))
+    expect([after({ decisions: turned(2) }), after({ decisions: turned(3) })]).toEqual([T0, T2])
+    // One in each call, on the same words.
+    expect([after({ drop: ['C1'] }, { drop: ['C2'] }), after({ drop: ['C1'] }, { drop: ['C2'] }, { drop: ['C3'] })]).toEqual([T0, T2])
+    // What they choose is not the agent's to count.
+    expect(after({ drop: ['C1'] }, { drop: ['C2'] }, { small: true, openQuestions: [{ question: SEPARATOR, answer: 'Semicolon' }] })).toBe(T0)
+  })
+
   it('says what a criterion was when the person had accepted it, until they accept it again or it goes back', () => {
     const accepted = acceptCriteria(defined(), undefined, T0)
     const reworded = defineIntent(accepted, { criteria: [{ id: 'C1', text: 'With 3 active customers, the file has 3 rows.' }, { id: 'C2', text: 'With no customers, the file has only the header.' }] }, 'agent', T1)
@@ -182,6 +225,32 @@ describe('what the person decides on the card', () => {
     // What they reworded by hand since is theirs.
     const byHand = changeIntentPart(semicolon, { criterion: 'C3', text: 'Semicolons separate every column.' }, T1)
     expect(texts(answerQuestion(byHand, 0, { open: true }, T1))).toContain('C3: Semicolons separate every column.')
+  })
+
+  it('leaves the criterion as it was when two choices reworded it, in whatever order they are taken back', () => {
+    const rewords = (text: string) => ({ text, recommended: true as const, criteria: [{ id: 'C1', text: `C1 with ${text}.` }] })
+    const two = defined({ openQuestions: [{ question: 'First?', options: [rewords('one'), { text: 'None' }] }, { question: 'Second?', options: [rewords('two'), { text: 'None' }] }] })
+    const both = answerQuestion(answerQuestion(two, 0, { option: 0 }, T1), 1, { option: 0 }, T1)
+    expect(texts(both)[0]).toBe('C1: C1 with two.')
+    const left = answerQuestion(both, 0, { open: true }, T1)
+    expect(texts(left)[0]).toBe('C1: C1 with two.')
+    expect(answerQuestion(left, 1, { open: true }, T1).criteria).toEqual(two.criteria)
+    expect(answerQuestion(answerQuestion(both, 1, { open: true }, T1), 0, { open: true }, T1).criteria).toEqual(two.criteria)
+    // So what is agreed to is undone to what they had in front.
+    expect(cardVersion(reopenIntent(agree(read(two), { then: 'save', via: 'app' }, T1), T2), hash)).toBe(cardVersion(read(two), hash))
+  })
+
+  it('writes what they chose about a criterion that is gone, and tells the agent of the rest', () => {
+    const about = defined({ openQuestions: [{ question: SEPARATOR, options: [{ text: 'Comma', recommended: true, criteria: [{ id: 'C2', text: 'Only the header, with commas.' }] }, { text: 'Semicolon' }] }] })
+    const gone = defineIntent(about, { drop: ['C2'] }, 'agent', T1)
+    expect(strandedChoices(about)).toEqual([])
+    expect(strandedChoices(gone)).toEqual([`The option "Comma" of "${SEPARATOR}" rewords C2, which is gone: send its criteria again.`])
+    // Nobody chose it: it does not come back by itself, and its answer is nobody's to prove.
+    expect(texts(asAgreed(gone))).toHaveLength(1)
+    expect(strandedChoices(asAgreed(gone))).toEqual([`The answer "Comma" to "${SEPARATOR}" was about C2, which is gone: write it as a criterion.`])
+    const chosen = answerQuestion(gone, 0, { option: 0 }, T1)
+    expect(texts(chosen)[1]).toBe('C3: Only the header, with commas.')
+    expect(strandedChoices(chosen)).toEqual([])
   })
 
   it('takes the other way of a decision, or theirs, and leaves it as it was', () => {
@@ -261,6 +330,13 @@ describe('the reading', () => {
     expect(unread(closed)).toBe(false)
   })
 
+  it('asks the person only what is said to be theirs, and never more than a card may ask', () => {
+    const questions = ['One?', 'Two?', 'Three?'].map(text => ({ about: 'question' as const, text, who: 'person' as const }))
+    const closed = closeReading(read(defined(), [{ about: 'question', text: 'Whose is it?' }, ...questions]), hash, T1)
+    expect(untouchedQuestions(closed).map(item => item.question)).toEqual([SEPARATOR, 'One?', 'Two?'])
+    expect(closed.openQuestions.filter(item => item.delegated).map(item => item.question)).toEqual(['Whose is it?', 'Three?'])
+  })
+
   it('says what was reworded after the last look, and counts it as read', () => {
     let record = noteReading(read(beginReading(defined(), 2, T0), [{ about: 'criterion', criterionId: 'C2', text: 'Which header?' }]), 'settling', T0)
     record = defineIntent(record, { criteria: [{ id: 'C1', text: 'With 2 active customers, the file has 2 rows.' }, { id: 'C2', text: 'With no customers, the file has the names of the columns and nothing else.' }] }, 'agent', T1)
@@ -303,6 +379,14 @@ describe('agreeing', () => {
     expect(record.marks[0]).toMatchObject({ state: 'dismissed', settled: { by: 'person' } })
   })
 
+  it('leaves what it shows before: the same criteria, not yet accepted', () => {
+    const record = read(defined()), shown = asAgreed(record)
+    expect(shown).toMatchObject({ state: 'intent', openQuestions: [{ answer: 'Comma', settledBy: 'recommended' }] })
+    expect(texts(shown)).toEqual(texts(agree(record, { then: 'save', via: 'app' }, T1)))
+    expect(shown.criteria.some(criterion => criterion.accepted)).toBe(false)
+    expect(asAgreed(answerQuestion(record, 0, { option: 1 }, T1)).criteria).toEqual(answerQuestion(record, 0, { option: 1 }, T1).criteria)
+  })
+
   it('does not go past what only they can answer, or what nobody has read', () => {
     expect(code(() => agree(read(defined({ openQuestions: [{ question: 'Who can export?' }] })), { then: 'save', via: 'app' }, T1))).toBe('not-sufficient')
     expect(code(() => agree(read(defined(), [{ about: 'question', text: 'Who can export?', who: 'person' }]), { then: 'save', via: 'app' }, T1))).toBe('not-sufficient')
@@ -322,6 +406,13 @@ describe('agreeing', () => {
     expect(back.criteria.map(criterion => [criterion.id, criterion.text])).toEqual(before.criteria.map(criterion => [criterion.id, criterion.text]))
     expect(code(() => reopenIntent(recordDecision(agreed, { text: 'x', reason: 'y', by: 'agent' }, T1).record, T2))).toBe('being-built')
     expect(code(() => reopenIntent(defined(), T2))).toBe('invalid-state')
+  })
+
+  it('undone, asks for another yes, and has the marks it had set aside open again', () => {
+    const before = dismissMark(read(defined(), [{ about: 'coverage', text: 'Names with commas.' }, { about: 'coverage', text: 'Two people at once.' }]), 'M2', T0)
+    const back = reopenIntent(agree(before, { then: 'save', via: 'words', said }, T1), T2)
+    expect(back.wordedAt).toBe(T2)
+    expect(back.marks).toEqual(before.marks)
   })
 })
 
@@ -347,6 +438,14 @@ describe('how the card stands', () => {
     const marked = changed[4]
     expect(defineIntent(marked, { marks: [{ id: 'M1', answer: 'The writer quotes them.', where: 'src/files/write.ts' }] }, 'agent', T2).wordedAt).toBe(T0)
     expect(cardVersion(dismissMark(marked, 'M1', T2), hash)).toBe(version)
+  })
+
+  it('has the same words while only what comes and goes with a reading changes', () => {
+    const words = (record: SpecRecord): string => intentView(record, hash).words
+    const record = defined(), marked = read(record, [{ about: 'coverage', text: 'Names with commas.' }, { about: 'question', text: 'Which encoding?', who: 'project' }])
+    expect([words(marked), words(closeReading(marked, hash, T1))]).toEqual([words(record), words(record)])
+    expect(words(closeReading(read(record, [{ about: 'question', text: 'Who can export?', who: 'person' }]), hash, T1))).not.toBe(words(record))
+    expect(words(answerQuestion(record, 0, { delegated: true }, T1))).not.toBe(words(record))
   })
 
   it('stands as its step furthest behind when it is a plan', () => {
