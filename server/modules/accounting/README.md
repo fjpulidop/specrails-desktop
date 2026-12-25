@@ -130,8 +130,9 @@ through a `CostLedger` port ([runtime/mission-cost.ts](runtime/mission-cost.ts))
 rebuild, so both derive the same rows (`recordTurnCostIn` is idempotent per turn).
 Desktop migration 47 keeps the split beside the ledger: `agent_turn_costs`,
 `agent_subagent_costs` and the meters on `agent_subagents`. `agent_invocations` is
-never rewritten; ledger rows of user turns carry random ids, so the read model
-links a turn to the row reporting the same cost nearest in time.
+never rewritten. Every Core turn has one row there, of its own id, written as Core
+closes it; the user turns of older versions have random ids, and the read model
+links each one to the row reporting the same cost nearest in time.
 
 `costBreakdown` / `missionCost` (index-backed reads) back
 `GET /api/agent/conversations/:id/cost` and MCP v2 `specrails_missions(cost)`: own

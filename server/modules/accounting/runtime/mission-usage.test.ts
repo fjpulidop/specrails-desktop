@@ -171,13 +171,12 @@ describe('consumption by agent', () => {
 
     it('reports the mission cost as the ledger has it: billed plus rate-card estimates', () => {
       feed(conversationId, claudeSession('idle'))
-      // The projector already recorded the two background turns' own ledger rows.
-      const background = (db.prepare('SELECT SUM(total_cost_usd) AS usd FROM agent_invocations').get() as { usd: number }).usd
-      expect(background).toBeCloseTo(0.0798575 - 0.0272757, 10)
-      recordAgentInvocation(db, { id: 'i1', conversation_id: conversationId, provider: 'claude', surface: 'agent-chat', status: 'success', started_at: '2026-12-13T10:00:00Z', finished_at: '2026-12-13T10:01:00Z', total_cost_usd: 0.08, model: 'haiku' })
+      // The projector already recorded the ledger rows of its turns.
+      const turns = (db.prepare('SELECT SUM(total_cost_usd) AS usd FROM agent_invocations').get() as { usd: number }).usd
+      expect(turns).toBeCloseTo(0.0798575, 10)
       recordAgentInvocation(db, { id: 'i2', conversation_id: conversationId, provider: 'codex', surface: 'agent-chat', status: 'success', started_at: '2026-12-13T10:02:00Z', finished_at: '2026-12-13T10:03:00Z', total_cost_usd: 0.02, total_cost_usd_estimated: 1, model: 'gpt' })
       const { totals } = missionUsage(db, { conversationId })
-      expect(totals.costUsd).toBeCloseTo(background + 0.1, 10)
+      expect(totals.costUsd).toBeCloseTo(turns + 0.02, 10)
       expect(totals.costEstimated).toBe(true)
     })
   })

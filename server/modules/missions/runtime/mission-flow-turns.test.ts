@@ -464,8 +464,10 @@ describe('Intent turns in missions', () => {
     expect(interrupt?.params).toMatchObject({ sessionId: 'flow:f1', input: { delivery: 'interrupt', text: expect.stringContaining('actually use blue') } })
     expect(host.requests.some((request) => request.method === 'session.interrupt')).toBe(false)
     expect(broadcasts.find((message) => message.type === 'agent_done')).toMatchObject({ fullText: 'corrected' })
-    // One invocation for the user turn with both Core turns' usage.
-    expect(db.prepare('SELECT surface, total_cost_usd, tokens_in FROM agent_invocations WHERE conversation_id = ?').all(conversation.id)).toEqual([{ surface: 'flow', total_cost_usd: 0.04, tokens_in: 200 }])
+    // One invocation for each Core turn, with its own usage.
+    expect(db.prepare('SELECT surface, status, total_cost_usd, tokens_in FROM agent_invocations WHERE conversation_id = ? ORDER BY rowid').all(conversation.id)).toEqual([
+      { surface: 'flow', status: 'aborted', total_cost_usd: 0.02, tokens_in: 100 }, { surface: 'flow', status: 'success', total_cost_usd: 0.02, tokens_in: 100 },
+    ])
   })
 
   it('never falls back to a legacy transport when the host lacks flowSessions', async () => {

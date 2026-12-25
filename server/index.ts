@@ -1023,7 +1023,8 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
       return { turns: row.turns, workedMs: row.worked, spentUsd: row.spent }
     },
     busy: (conversationId) => agentChatManager.isBusy(conversationId),
-    turnStartedAt: (conversationId) => { const { startedAt, background } = agentChatManager.conversationLive(conversationId); return startedAt ?? background?.startedAt },
+    // The one that runs now: what another one worked before the person cut it is in the totals already.
+    turnStartedAt: (conversationId) => { const { startedAt, turn, background } = agentChatManager.conversationLive(conversationId); return turn?.startedAt ?? startedAt ?? background?.startedAt },
     planStep: currentPlanStep,
     networkWaiting: (conversationId) => agentChatManager.networkWait(conversationId) !== null,
     quotaResumeAt,

@@ -65,9 +65,14 @@ class FakeCore implements SessionHostClient {
       setImmediate(() => this.emit(sessionId, [{ type: 'turn.completed', turnId, status: 'stopped', text: '', usage }, { type: 'session.phase', phase: 'idle' }]))
     }
     if (method === 'session.send') {
-      const { inputId, text, delivery } = params.input as { inputId: string; text: string; delivery: 'queue' | 'steer' }
+      const { inputId, text, delivery } = params.input as { inputId: string; text: string; delivery: 'queue' | 'steer' | 'interrupt' }
       this.emit(sessionId, [{ type: 'input.accepted', inputId, delivery, text }])
-      if (delivery === 'queue') {
+      if (delivery === 'interrupt' && this.open) {
+        const { turnId } = this.open
+        const all = journal!.map(({ event }) => event.type === 'turn.output' && event.turnId === turnId ? event.delta : '').join('')
+        this.emit(sessionId, [{ type: 'turn.completed', turnId, status: 'interrupted', text: all, usage }])
+      }
+      if (delivery !== 'steer') {
         const turnId = `t${1 + journal!.filter(({ event }) => event.type === 'turn.started').length}`
         this.open = { sessionId, turnId }
         setImmediate(() => this.emit(sessionId, [{ type: 'input.state', inputId, state: 'started' }, { type: 'session.phase', phase: 'turn' }, { type: 'turn.started', turnId, origin: 'user', inputIds: [inputId] }, ...this.script(turnId, inputId)]))
@@ -252,6 +257,37 @@ describe('the messages of a turn', () => {
       expect(spent()).toEqual([expect.objectContaining({ id: `core-turn:${mission}:t1`, tokens_in: 100 })])
     })
 
+    it('cut by the next message of the person: each turn is counted with what it cost, once, and nothing says that it was stopped', async () => {
+      core.script = (turn) => turn === 't1' ? [says(turn, 'I will use red.')] : [says(turn, 'Blue, then.'), ...ends(turn)]
+      const turn = manager.sendMessage(mission, 'Pick a colour')
+      await waitFor(() => heard('agent_stream').length === 1)
+      await manager.sendMessage(mission, 'Not red', { deliveryMode: 'steer', interrupt: true, queueId: 'q-2' })
+      await turn
+      await waitFor(() => !manager.isBusy(mission))
+      const both = [
+        [['user', 'Pick a colour'], ['assistant', 'I will use red.'], ['user', 'Not red'], ['assistant', 'Blue, then.']],
+        [expect.objectContaining({ id: `core-turn:${mission}:t1`, status: 'aborted', tokens_in: 100 }), expect.objectContaining({ id: `core-turn:${mission}:t2`, status: 'success', tokens_in: 100 })],
+      ]
+      expect([rows(), spent()]).toEqual(both)
+      await manager.rebuildSessionProjection(mission)
+      expect([rows(), spent()]).toEqual(both)
+    })
+
+    it('stopped after the next message had cut another one: the time that it says is its own', async () => {
+      core.script = (turn) => [says(turn, 'I will use '), ...(turn === 't1' ? [says(turn, 'red.')] : [])]
+      const turn = manager.sendMessage(mission, 'Pick a colour')
+      await waitFor(() => heard('agent_stream').length === 2)
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      await manager.sendMessage(mission, 'Not red', { deliveryMode: 'steer', interrupt: true, queueId: 'q-2' })
+      await waitFor(() => heard('agent_stream').length === 3)
+      manager.abort(mission)
+      await turn
+      await waitFor(() => !manager.isBusy(mission))
+      expect(rows().at(-1)).toEqual(['turn-end', 'stopped stopped'])
+      const began = core.journals.get(mission)!.find(({ event }) => event.type === 'turn.started' && event.turnId === 't2')!.event.at
+      expect(JSON.parse(listAgentMessages(db, mission).at(-1)!.content)).toMatchObject({ turnId: 't2', startedAt: began })
+    })
+
     it.each([
       ['The model is overloaded', 'other', 'The model is overloaded'],
       ['No provider activity before the inactivity limit (600 s)', 'provider_inactivity', undefined],
@@ -273,7 +309,7 @@ describe('the messages of a turn', () => {
 
     it('without a word: that there was no answer', async () => {
       await ask('Write the guide', (turn) => ends(turn))
-      expect(rows()).toEqual([['user', 'Write the guide'], ['turn-end', 'failed no_answer']])
+      expect([rows(), spent()]).toEqual([[['user', 'Write the guide'], ['turn-end', 'failed no_answer']], [expect.objectContaining({ status: 'failed', tokens_in: 100 })]])
     })
 
     it('one that the agent ran on its own: only when it failed or was stopped', async () => {
@@ -345,6 +381,29 @@ describe('the messages of a turn', () => {
       expect(spent()).toEqual([expect.objectContaining({ id: `core-turn:${mission}:t1`, status: 'success', tokens_in: 100 })])
     })
 
+    it.each([
+      ['while the next one ran', true],
+      ['before anybody heard that it was cut', false],
+    ])('of a turn that the next message had cut, what it cost is counted, and only the next one says that Specrails was closed: %s', async (_when, isHeard) => {
+      core.script = (turn) => turn === 't1' ? [says(turn, 'I will use red.')] : [says(turn, 'Blue, ')]
+      void manager.sendMessage(mission, 'Pick a colour')
+      await waitFor(() => heard('agent_stream').length === 1)
+      if (isHeard) {
+        void manager.sendMessage(mission, 'Not red', { deliveryMode: 'steer', interrupt: true, queueId: 'q-2' })
+        await waitFor(() => heard('agent_stream').length === 2)
+        await falls(interrupted)
+      } else {
+        await falls((turnId) => [
+          { type: 'input.accepted', inputId: 'i2', delivery: 'interrupt', text: 'Not red' }, { type: 'turn.completed', turnId, status: 'interrupted', text: 'I will use red.', usage },
+          { type: 'turn.started', turnId: 't2', origin: 'user', inputIds: ['i2'] }, says('t2', 'Blue, '), ...interrupted('t2'),
+        ])
+      }
+      start()
+      await waitFor(() => rows().at(-1)![0] === 'turn-end')
+      expect(rows().filter(([role]) => role !== 'user')).toEqual([['assistant', 'I will use red.'], ['assistant', 'Blue,'], ['turn-end', 'interrupted closed']])
+      expect(spent()).toEqual([expect.objectContaining({ id: `core-turn:${mission}:t1`, status: 'aborted', tokens_in: 100 })])
+    })
+
     it('one in use on another computer, or in the trash, is left alone', async () => {
       core.script = (turn) => [says(turn, 'I look at it.')]
       void manager.sendMessage(mission, 'Why does it fail?')
@@ -380,6 +439,21 @@ describe('the messages of a turn', () => {
       expect([rows(), spent()]).toEqual([old, [expect.anything()]])
       await ask('And now?', (turn) => [says(turn, 'Still fine.'), ...ends(turn)])
       expect(rows()).toEqual([...old, ['user', 'And now?'], ['assistant', 'Still fine.']])
+    })
+
+    it('what an older version counted in one, a turn and the one that the next message had cut, is not counted again', async () => {
+      core.script = (turn) => turn === 't1' ? [says(turn, 'I will use red.')] : [says(turn, 'Blue, then.'), ...ends(turn)]
+      const turn = manager.sendMessage(mission, 'Pick a colour')
+      await waitFor(() => heard('agent_stream').length === 1)
+      await manager.sendMessage(mission, 'Not red', { deliveryMode: 'steer', interrupt: true, queueId: 'q-2' })
+      await turn
+      await waitFor(() => !manager.isBusy(mission))
+      db.prepare("DELETE FROM agent_messages WHERE core_turn_id = 't1'").run()
+      db.prepare('DELETE FROM agent_invocations WHERE id = ?').run(`core-turn:${mission}:t1`)
+      db.prepare("UPDATE agent_invocations SET id = 'old', tokens_in = 200").run()
+      db.prepare('UPDATE agent_session_cursors SET transcript_seq = last_seq').run()
+      await manager.rebuildSessionProjection(mission)
+      expect(spent()).toEqual([expect.objectContaining({ id: 'old', tokens_in: 200 })])
     })
 
     it('a mission that comes back to this computer does not get beside its messages what its session had said', async () => {

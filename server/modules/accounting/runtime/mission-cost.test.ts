@@ -38,11 +38,6 @@ describe('Core turn cost attribution (fixture shaped like mission ce702085)', ()
     conversationId = createAgentConversation(db, { provider: 'claude', model: 'opus' }).id
     ensureSessionCursor(db, conversationId, FLOW, 'zorrito')
     feed(fixture)
-    // The user turns' ledger rows, as the mission manager records them (random ids, reported cost).
-    for (const [turn, cost] of [['tA', REPORTED.tA], ['tB', REPORTED.tB], ['tE', REPORTED.tE]] as const) {
-      const finished = (db.prepare('SELECT completed_at FROM agent_turn_costs WHERE turn_id = ?').get(turn) as { completed_at: string }).completed_at
-      recordAgentInvocation(db, { id: `manager-${turn}`, conversation_id: conversationId, provider: 'claude', surface: 'flow', status: 'success', started_at: finished, finished_at: new Date(Date.parse(finished) + 900).toISOString(), total_cost_usd: cost, model: 'claude-opus-5-5' })
-    }
   })
 
   it('splits each reported turn cost into its own share and its sub-agents\' shares, reconciling to the micro-dollar', () => {
@@ -99,7 +94,7 @@ describe('Core turn cost attribution (fixture shaped like mission ce702085)', ()
     expect(view.breakdown.planSteps.map((entry) => entry.step).sort()).toEqual(['Dunes playable', 'The anthill'])
 
     const tB = view.breakdown.turns.find((turn) => turn.turnId === 'tB')!
-    expect(tB).toMatchObject({ origin: 'user', status: 'interrupted', estimated: true, invocationId: 'manager-tB' })
+    expect(tB).toMatchObject({ origin: 'user', status: 'interrupted', estimated: true, invocationId: expect.stringMatching(/^core-turn:.*:tB$/) })
     expect(tB.ownUsd! + tB.subagentsUsd).toBeCloseTo(REPORTED.tB, 6)
     expect(view.breakdown.turns.find((turn) => turn.turnId === 'tC')!.invocationId).toMatch(/^core-turn:.*:tC$/)
     expect(view.breakdown.turns.find((turn) => turn.turnId === 'tD')).toMatchObject({ reportedUsd: null, ownUsd: null, subagentsUsd: 0 })

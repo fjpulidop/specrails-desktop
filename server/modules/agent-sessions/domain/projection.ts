@@ -44,9 +44,10 @@ export type ProjectionOp =
   | { kind: 'turn.piece'; turnId: string; origin: TurnOrigin; change: PieceChange }
   /**
    * `context`: the provider's context window after the turn (Core `ContextUsage`), null when not measured; `driver`: the session's;
-   * `heardAt`: the last sign of it before its end, which can come much later (a host that starts again closes what the one before left).
+   * `heardAt`: the last sign of it before its end, which can come much later (a host that starts again closes what the one before left);
+   * `isCutByInput`: a message interrupted it, whose turn goes next.
    */
-  | { kind: 'turn.closed'; turnId: string; origin: TurnOrigin; status: TurnStatus; text: string; error: string | null; failure: { kind: 'provider_unavailable'; network: boolean } | null; usage: Usage; context: ContextUsage | null; driver: string | null; startedAt: string; heardAt: string; at: string }
+  | { kind: 'turn.closed'; turnId: string; origin: TurnOrigin; status: TurnStatus; text: string; error: string | null; failure: { kind: 'provider_unavailable'; network: boolean } | null; usage: Usage; context: ContextUsage | null; driver: string | null; startedAt: string; heardAt: string; at: string; isCutByInput: boolean }
   | { kind: 'input.state'; inputId: string; state: 'accepted' | 'queued' | 'started' | 'completed' | 'rejected' | 'interrupted'; turnId: string | null; reason: string | null }
   /** `launched`: the first `subagent.started` of this sub-agent (not a restart, not a later change). */
   | { kind: 'subagent.upsert'; subagent: SubagentView; launched?: true }
@@ -78,7 +79,7 @@ export interface ProjectionState {
   lastSeq: number
   phase: SessionPhase
   processAlive: boolean
-  openTurn: { turnId: string; origin: TurnOrigin; startedAt: string; inputIds: string[]; pieces: TurnPieces } | null
+  openTurn: { turnId: string; origin: TurnOrigin; startedAt: string; inputIds: string[]; pieces: TurnPieces; isCutByInput?: true } | null
   liveSubagents: number
   subagents: Record<string, SubagentView>
   /** The session's driver, once `session.opened` was applied. */
@@ -200,6 +201,7 @@ export function reduceEnvelope(state: ProjectionState, envelope: SessionEventEnv
       ops.push({ kind: 'session.closed', reason: event.reason })
       break
     case 'input.accepted':
+      if (event.delivery === 'interrupt' && next.openTurn) next.openTurn = { ...next.openTurn, isCutByInput: true }
       ops.push({ kind: 'input.state', inputId: event.inputId, state: 'accepted', turnId: null, reason: null })
       break
     case 'input.state':
@@ -242,7 +244,7 @@ export function reduceEnvelope(state: ProjectionState, envelope: SessionEventEnv
         at: event.status === 'interrupted' && Object.values(event.usage).every((value) => !value) ? heardAt : event.at,
       }))
       next.openTurn = null
-      ops.push({ kind: 'turn.closed', turnId: event.turnId, origin: open?.origin ?? 'user', status: event.status, text: event.text, error: event.error ?? null, failure: event.failure ?? null, usage: event.usage, context: event.context ?? null, driver: next.driver ?? null, startedAt: open?.startedAt ?? event.at, heardAt, at: event.at })
+      ops.push({ kind: 'turn.closed', turnId: event.turnId, origin: open?.origin ?? 'user', status: event.status, text: event.text, error: event.error ?? null, failure: event.failure ?? null, usage: event.usage, context: event.context ?? null, driver: next.driver ?? null, startedAt: open?.startedAt ?? event.at, heardAt, at: event.at, isCutByInput: open?.isCutByInput === true })
       break
     }
     case 'subagent.started': {

@@ -18,7 +18,7 @@ import type { DbInstance } from '../../../db'
 import '../../../providers'
 import { getAdapter } from '../../../providers/registry'
 import { initialProjection, reduceEnvelope, type ProjectionState, type SessionEvent } from '../../agent-sessions'
-import { createAgentConversation, listAgentMessages } from '../../agents/runtime/agent-store'
+import { createAgentConversation, listAgentMessages, updateAgentConversation } from '../../agents/runtime/agent-store'
 import { ensureSessionCursor, getSessionContextUsage, getSessionCursor, listSubagents, pageSubagentEvents, resetSessionProjection } from './agent-session-store'
 import { liveTurnEnded, liveTurnOf } from './mission-live'
 import { MissionSessionProjector } from './mission-session-projector'
@@ -130,18 +130,28 @@ describe('MissionSessionProjector', () => {
       feed([{ type: 'turn.completed', turnId: 'u2', status: 'completed', text: 'Working… done', usage: usage(0.5) }])
       expect(db.prepare('SELECT origin, total_cost_usd FROM agent_invocations WHERE conversation_id = ?').all(conversationId)).toEqual([{ origin: 'user', total_cost_usd: 0.5 }])
       expect(listAgentMessages(db, conversationId)).toMatchObject([{ content: 'Working… done', core_turn_id: 'u2' }])
-      // One whose runner followed it to its end is counted by the manager; what it said is written here like all the rest.
+      // One whose runner followed it to its end is written and counted here like all the rest: only the end is the manager's to say.
       feed([
         { type: 'turn.started', turnId: 'u3', origin: 'user', inputIds: ['in-3'] },
         { type: 'turn.completed', turnId: 'u3', status: 'completed', text: 'mine', usage: usage(0.1) },
       ])
       expect(listAgentMessages(db, conversationId).map(({ content }) => content)).toEqual(['Working… done', 'mine'])
-      expect(db.prepare('SELECT COUNT(*) AS n FROM agent_invocations WHERE conversation_id = ?').get(conversationId)).toEqual({ n: 1 })
+      expect(db.prepare('SELECT total_cost_usd FROM agent_invocations WHERE conversation_id = ?').pluck().all(conversationId)).toEqual([0.5, 0.1])
       expect(broadcasts.filter((message) => message.type === 'agent_turn_done').map((message) => message.turnId)).toEqual(['u2'])
     })
   })
 
-  it('persists sub-agents and what every turn says, leaves the spend of user turns to the manager and advances the cursor atomically', () => {
+  it('counts a turn with the provider that ran it, also when the mission has gone to another one meanwhile', () => {
+    feed([
+      { type: 'session.opened', driver: 'claude', model: 'haiku', resumed: false, providerSessionRef: null },
+      { type: 'turn.started', turnId: 't1', origin: 'user', inputIds: ['u1'] },
+    ] as Array<Omit<SessionEvent, 'at'>>)
+    updateAgentConversation(db, conversationId, { provider: 'codex', model: null })
+    feed([{ type: 'turn.completed', turnId: 't1', status: 'completed', text: 'Done', usage: usage(0.02) }])
+    expect(db.prepare('SELECT provider, model FROM agent_invocations').all()).toEqual([{ provider: 'claude', model: 'haiku' }])
+  })
+
+  it('persists sub-agents and what every turn says and spends, and advances the cursor atomically', () => {
     feed([
       { type: 'session.process', state: 'started', generation: 1 },
       { type: 'session.phase', phase: 'turn' },
@@ -171,7 +181,7 @@ describe('MissionSessionProjector', () => {
     expect(subagent).toMatchObject({ subagentId: 'a1', phase: 'idle', resultSummary: 'SUBDONE', launchedInTurnId: 't1', agentType: 'general-purpose' })
     expect(pageSubagentEvents(db, conversationId, 'a1', 0, 10)).toMatchObject({ hasMore: false, events: [{ channel: 'text', delta: 'working…' }, { channel: 'tool', tool: { name: 'Bash' } }] })
     const invocation = db.prepare('SELECT origin, status, total_cost_usd, total_cost_usd_estimated, provider FROM agent_invocations WHERE conversation_id = ?').all(conversationId)
-    expect(invocation).toEqual([{ origin: 'subagent', status: 'success', total_cost_usd: 0.03, total_cost_usd_estimated: 0, provider: 'claude' }])
+    expect(invocation).toEqual([['user', 0.02], ['subagent', 0.03]].map(([origin, total_cost_usd]) => ({ origin, status: 'success', total_cost_usd, total_cost_usd_estimated: 0, provider: 'claude' })))
 
     const types = broadcasts.map((message) => message.type)
     expect(types).toContain('agent_subagent')
