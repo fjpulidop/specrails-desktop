@@ -1,9 +1,9 @@
 /**
  * What the agent that builds a Spec sends through `specrails_mission` and reads back: the forms
- * of decide, prove, verify and deliver, read generously, and the words of their answers. One
- * call can carry several proofs and several decisions. Pure: the calls are made in mission-spec.ts.
+ * of decide, amend, prove, verify and deliver, read generously, and the words of their answers. One
+ * call can carry several of each. Pure: the calls are made in mission-spec.ts.
  */
-import type { DecisionInput, ProofInput } from '../../../modules/harness/runtime/build-service'
+import type { AmendmentInput, DecisionInput, ProofInput } from '../../../modules/harness/runtime/build-service'
 import { deliverySummary, type DeliveryAnswer } from '../../../modules/harness/domain/delivery-answer'
 import { toolResponse } from '../../tools/envelope'
 
@@ -15,6 +15,7 @@ export interface Checkout { id: string; name: string; path?: string }
 /** How each of these actions is sent: shown whenever a call cannot be read. */
 export const HOW_TO_BUILD = {
   decide: "specrails_mission({ action: 'decide', input: { text: 'what you decided', reason: 'why', criteria: ['C1'] } }) (criteria and outsideSpec: true are optional; several at once: input: { decisions: [{ text, reason }] })",
+  amend: "specrails_mission({ action: 'amend', input: { change: 'changed', criterion: 'C2', text: 'the new wording', reason: 'why' } }) (change: added | changed | retired; added needs text and no criterion; retired needs no text; words: what the person wrote, copied, when they asked for it; several at once: input: { amendments: [{ change, criterion, text }], reason, words }; spec: its id, when it is not the one you build)",
   prove: "specrails_mission({ action: 'prove', input: { proofs: [{ command: 'the command line that runs the tests', shows: { C1: 'the name of the test that shows it', C2: ['one test', 'another'] } }, { criterion: 'C3', artifact: 'path/to/file', note: 'what it shows' }, { criterion: 'C4', note: 'where the person should look and what should be seen' }] } }) (one alone: input: { criterion: 'C1', command: 'the command line that runs that test' })",
   deliver: "specrails_mission({ action: 'deliver', input: { proofs: [as in prove], decisions: [{ text: 'what you decided', reason: 'why' }] } }) (both optional: only what you have not sent yet), or input: { confirmed: true, words: 'what the person wrote' } once they said yes",
 } as const
@@ -140,6 +141,19 @@ export function decisionsOf(input: Row, refuse: Refuse): DecisionInput[] {
   })
 }
 
+const CHANGES = ['added', 'changed', 'retired'] as const
+/** The amendments of a call: `amendments`, or one alone in the input itself. One without a reason has the one beside them. */
+export function amendmentsOf(input: Row, refuse: Refuse): AmendmentInput[] {
+  const { amendments } = input
+  const entries = Array.isArray(amendments) && amendments.length ? amendments : isRow(amendments) ? [amendments] : amendments === undefined ? [input] : refuse('amendments is a list, each with what it changes and its reason.')
+  return entries.map(entry => {
+    const given: Row = isRow(entry) ? entry : {}, change = CHANGES.find(item => item === str(given.change).toLowerCase()) ?? refuse('An amendment says what it does: added, changed or retired.')
+    const reason = first(given, ['reason', 'why']) || first(input, ['reason', 'why']) || refuse('An amendment needs its reason.')
+    const criterionId = first(given, ['criterion', 'criterionId']), text = str(given.text), shown = str(given.shown), kind = str(given.kind)
+    return { change, ...(criterionId ? { criterionId } : {}), ...(text ? { text } : {}), ...(kind === 'judgement' || kind === 'checkable' ? { kind } : {}), ...(shown ? { shown } : {}), reason }
+  })
+}
+
 /** What a delivery is asked with: what is still to be registered, and the person's yes when they gave it. */
 export function deliveryOf(input: Row, repositories: readonly Checkout[], refuse: Refuse): { proofs?: ProofInput[]; decisions?: DecisionInput[]; personSaidYes?: true; words?: string } {
   const proofs = input.proofs === undefined ? [] : proofsOf(input, repositories, refuse), decisions = input.decisions === undefined ? [] : decisionsOf(input, refuse), words = str(input.words)
@@ -152,6 +166,15 @@ const joined = (items: readonly string[]): string => items.length > 1 ? `${items
 
 export const decided = ({ decisions }: { decisions: Array<{ id: string }> }): unknown =>
   toolResponse({ decisions: decisions.map(item => item.id) }, { summary: `Recorded as ${joined(decisions.map(item => item.id))}.` })
+
+/** `conversationId`: the one that amends. Another one may be building the Spec: whoever passed on what the person asked for is told who takes it up. */
+export function amended(id: number, conversationId: string, { amendments, criteria, spec }: { amendments: Array<{ id: string; state: string; criterionId: string }>; criteria: unknown; spec: { state: string; conversationId?: string } }): unknown {
+  const ids = joined(amendments.map(item => item.id)), one = amendments.length === 1, data = { amendments: amendments.map(item => ({ id: item.id, state: item.state, criterion: item.criterionId })), criteria }
+  if (amendments.some(item => item.state === 'pending')) return toolResponse(data, { summary: `${ids} ${one ? 'waits' : 'wait'} for the person's answer; the criteria stand as they were until then. Go on with what does not depend on ${one ? 'it' : 'them'}.` })
+  const next = !spec.conversationId || spec.conversationId === conversationId ? '' : spec.state === 'building' ? ` Spec ${id} is built by itself: it is not delivered without ${one ? 'it' : 'them'}.`
+    : spec.state === 'delivered' ? ` Nobody is at Spec ${id} now. Tell the one who built it what changed, with specrails_missions(send) to mission:${spec.conversationId}: it does it and delivers it again.` : ` Nobody builds Spec ${id} now: they start it again from its card.`
+  return toolResponse(data, { summary: `${ids} ${one ? 'is applied and written in the Spec with its reason' : 'are applied and written in the Spec with their reasons'}.${next}` })
+}
 
 export interface ProvenAnswer { proven: string[]; refused: Array<{ criterionId: string; detail: string; details?: string[] }> }
 /** What was not registered, with what its run said. */

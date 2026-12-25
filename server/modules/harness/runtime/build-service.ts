@@ -112,18 +112,25 @@ export function decide(env: BuildEnv, id: number, inputs: readonly DecisionInput
   return { ...change, decisions: change.value! }
 }
 
+export interface AmendmentInput { change: AmendmentChange; criterionId?: string; text?: string; kind?: CriterionKind; shown?: string; reason: string }
 /**
- * With the person present the amendment waits for their answer; alone it applies at once. Either way it is written with its
- * reason. `said`: they asked for it themselves, so it is theirs and applies at once; the same one twice is one.
+ * With the person present an amendment waits for their answer; alone it applies at once. Either way it is written with its
+ * reason. `said`: they asked for it themselves, so it is theirs and applies at once; the same one twice is one. What one
+ * message asks for goes in together, or none of it does.
  */
-export function amendByAgent(env: BuildEnv, id: number, input: { change: AmendmentChange; criterionId?: string; text?: string; kind?: CriterionKind; shown?: string; reason: string }, said?: Said): SpecChange & { amendment: SpecAmendment } {
-  const change = changeSpec<SpecAmendment>(said ? PERSON : AGENT, env, id, (record, at) => {
-    const before = said && record.amendments.find(item => item.said?.messageId === said.messageId && item.change === input.change && (item.change === 'added' || item.criterionId === input.criterionId) && (item.after ?? '') === (item.change === 'retired' ? '' : input.text?.trim() ?? ''))
-    if (before) return { record, value: before }
-    const outcome = amend(record, { ...input, ...(said ? { by: 'person', said } : { by: 'agent' }) }, record.mode ?? 'live', at)
-    return { record: outcome.record, value: outcome.amendment }
+export function amendByAgent(env: BuildEnv, id: number, inputs: readonly AmendmentInput[], said?: Said): SpecChange & { amendments: SpecAmendment[] } {
+  const change = changeSpec<SpecAmendment[]>(said ? PERSON : AGENT, env, id, (record, at) => {
+    const amendments: SpecAmendment[] = []
+    const next = inputs.reduce((current, input) => {
+      const written = said && current.amendments.find(item => item.said?.messageId === said.messageId && item.change === input.change && (item.change === 'added' || item.criterionId === input.criterionId) && (item.after ?? '') === (item.change === 'retired' ? '' : input.text?.trim() ?? ''))
+      if (written) { amendments.push(written); return current }
+      const outcome = amend(current, { ...input, ...(said ? { by: 'person', said } : { by: 'agent' }) }, record.mode ?? 'live', at)
+      amendments.push(outcome.amendment)
+      return outcome.record
+    }, record)
+    return { record: next, value: amendments }
   })
-  return { ...change, amendment: change.value! }
+  return { ...change, amendments: change.value! }
 }
 
 async function runVerification(env: BuildEnv, id: number, record: SpecRecord, workspace: SpecWorkspace, only: string[] | undefined, options: RunOptions, own?: readonly string[]): Promise<VerificationResult> {

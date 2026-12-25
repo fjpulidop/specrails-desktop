@@ -24,7 +24,7 @@ What each action takes goes inside input (plan takes title, steps and now beside
 - deliver: { proofs: [{ command: "the command line that runs the tests", shows: { C1: "the name of the test that shows it", C2: ["…", "…"] } }, { criterion: "C3", artifact: "path of a capture", note }, { criterion: "C4", note: "where the person should look" }], decisions: [{ text, reason }] }. When you call it again, only what is new.
 - prove: { proofs }, as above, for the ones you want registered before the end.
 - decide: { text, reason } (criteria: ["C1"] and outsideSpec: true when they apply).
-- amend: { change: "added" | "changed" | "retired", criterion, text, reason }, and words when the person asked for it: what they wrote, copied.
+- amend: { change: "added" | "changed" | "retired", criterion, text, reason }, or several at once, { amendments: [{ change, criterion, text }], reason }; and words when the person asked for it: what they wrote, copied.
 - verify: nothing, or { only: ["C1"] }. spec: nothing. stop: { reason }.
 A call that is rejected says why: put that right and call again. Only an answer that says Specrails failed is a failure of Specrails.
 

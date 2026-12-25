@@ -38,6 +38,15 @@ describe('specrails_specs(record)', () => {
     expect(api).toHaveBeenLastCalledWith(expect.anything(), 'GET', '/projects/p1/spec-rules')
   })
 
+  it('tells the agent of a mission how what they ask for there gets into a Spec that another conversation builds', async () => {
+    const read = async (state: string, over: Record<string, unknown>) => { api.mockResolvedValue({ ...body, record: { id: 7, state, conversationId: 'builder' } }); return (await action.handler(ctx(over), { ref: 'spec:proj/7' }) as { data: Record<string, unknown> }).data.next }
+    const mission = { firstPartyAgent: true, originConversationId: 'm1' }
+    expect(await read('delivered', mission)).toMatch(/^mission:builder builds it\. .*specrails_mission\(amend\), with spec 7 and all they wrote in words/)
+    expect(await read('building', mission)).toBeDefined()
+    // Not to who builds it, nor of what nobody builds, nor to an assistant outside, who has no words of theirs to copy.
+    expect([await read('delivered', { ...mission, originConversationId: 'builder' }), await read('saved', mission), await read('delivered', {})]).toEqual([undefined, undefined, undefined])
+  })
+
   it('sends each change to its route', async () => {
     // A launch asks afterwards what it goes on without.
     const call = async (options: Record<string, unknown>, extra: Record<string, unknown> = {}) => { await action.handler(ctx(), { ref: 'spec:proj/7', options, ...extra }); return api.mock.calls.filter(([, , path]) => !String(path).endsWith('/commands')).at(-1)!.slice(1) }

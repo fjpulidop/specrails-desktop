@@ -55,6 +55,10 @@ you only read.
 - **Switching**: when the person writes in the conversation of a Spec built
   alone, it becomes live and the supervisor stops pushing; "continue alone"
   hands it back.
+- **What they ask for of it in the mission that defined it** goes into the Spec
+  from there, first: \`amend\`, with its \`spec\` and all they wrote in \`words\`.
+  The answer says who takes it up. A message to its builder alone leaves the
+  Spec without who asked for it.
 - While building, your Specrails actions are \`specrails_mission\`: \`spec\`,
   \`decide\`, \`amend\`, \`prove\`, \`verify\`, \`deliver\`, \`stop\` (topic
   \`delivering\`). Look at \`spec\` whenever you are not sure what is left, and
@@ -157,9 +161,10 @@ and a delivery. What each action takes goes inside \`input\`.
 - **decide** \`{text, reason}\` when you settle something the Spec did not say
   (\`outsideSpec: true\` for a repair outside what it asked, done because it
   stood in the way).
-- **amend** \`{change: added | changed | retired, criterion, text, reason}\`:
-  live it waits for the person's answer, or applies at once with \`words\`, all
-  they wrote asking for it, copied; alone it applies at once.
+- **amend** \`{change: added | changed | retired, criterion, text, reason}\`, or
+  several at once, \`{amendments: [...], reason}\`: live it waits for the
+  person's answer, or applies at once with \`words\`, all they wrote asking for
+  it, copied; alone it applies at once.
 - **verify** runs the checks and the proofs without delivering. Each failure
   comes classified: new (yours), preexisting (it already failed at the start),
   flaky, or environment (something missing on the machine: yours to fix).

@@ -39,7 +39,7 @@ describe('specrails_mission: building a Spec', () => {
 
   it('puts what they ask for of a Spec that another conversation builds into it, and says who takes it up', async () => {
     for (const [state, next] of [['building', 'it is not delivered without it'], ['delivered', 'specrails_missions(send) to mission:conv-9'], ['stopped', 'they start it again from its card']]) {
-      apiCall.mockResolvedValueOnce({ amendment: { id: 'A3', state: 'applied', criterionId: 'C1' }, criteria: [], spec: { state, conversationId: 'conv-9' } })
+      apiCall.mockResolvedValueOnce({ amendments: [{ id: 'A3', state: 'applied', criterionId: 'C1' }], criteria: [], spec: { state, conversationId: 'conv-9' } })
       expect(textOf(await act('amend', { spec: 12, words: 'Two, please', change: 'changed', criterion: 'C1', text: 'Two.', reason: 'r' })), state).toContain(next)
     }
     expect(apiCall.mock.calls.map(([, method, route]) => `${method} ${route}`)).toEqual(Array(3).fill('POST /projects/p1/tickets/12/build/amendments'))
@@ -49,11 +49,13 @@ describe('specrails_mission: building a Spec', () => {
     apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ decisions: [{ id: 'D2' }] })
     expect(textOf(await act('decide', { text: 'UTF-8.', reason: 'Excel opens it.', outsideSpec: true }))).toContain('Recorded as D2.')
     expect(route(1)).toEqual(['POST', '/projects/p1/tickets/12/build/decisions', { decisions: [{ text: 'UTF-8.', reason: 'Excel opens it.', outsideSpec: true }] }])
-    apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ amendment: { id: 'A1', state: 'pending', criterionId: 'C2' }, criteria: [], spec: { state: 'building', conversationId: 'conv-1' } })
+    apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ amendments: [{ id: 'A1', state: 'pending', criterionId: 'C2' }], criteria: [], spec: { state: 'building', conversationId: 'conv-1' } })
     expect(textOf(await act('amend', { change: 'retired', criterion: 'C2', reason: 'Not needed.' }))).toContain("A1 waits for the person's answer")
-    expect(route(3)).toEqual(['POST', '/projects/p1/tickets/12/build/amendments', { change: 'retired', criterionId: 'C2', text: undefined, kind: undefined, reason: 'Not needed.' }])
-    apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ amendment: { id: 'A2', state: 'applied', criterionId: 'C1' }, criteria: [], spec: { state: 'building', conversationId: 'conv-1' } })
-    expect(textOf(await act('amend', { change: 'changed', criterion: 'C1', text: 'Other.', reason: 'r' }))).toContain('A2 is applied')
+    expect(route(3)).toEqual(['POST', '/projects/p1/tickets/12/build/amendments', { amendments: [{ change: 'retired', criterionId: 'C2', reason: 'Not needed.' }] }])
+    apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ amendments: [{ id: 'A2', state: 'applied', criterionId: 'C1' }, { id: 'A3', state: 'applied', criterionId: 'C3' }], criteria: [], spec: { state: 'building', conversationId: 'conv-1' } })
+    // One message that asks for several things is one call, with a reason of its own or the one they share.
+    expect(textOf(await act('amend', { amendments: [{ change: 'changed', criterion: 'C1', text: 'Other.', reason: 'r' }, { change: 'added', text: 'New.', shown: 'A test.' }], why: 'They asked.', words: 'Other, and new' }))).toContain('A2 and A3 are applied')
+    expect(apiCall.mock.calls.at(-1)?.[3]).toEqual({ words: 'Other, and new', amendments: [{ change: 'changed', criterionId: 'C1', text: 'Other.', reason: 'r' }, { change: 'added', text: 'New.', shown: 'A test.', reason: 'They asked.' }] })
     const command = { repositoryId: 'app', command: 'npx', args: ['vitest', 'run', 'x.test.ts'] }
     apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ proven: ['C1'], refused: [] })
     expect(textOf(await act('prove', { criterion: 'C1', kind: 'test', command }))).toContain('C1 has its proof.')
@@ -102,6 +104,7 @@ describe('specrails_mission: building a Spec', () => {
     expect(apiCall.mock.calls.at(-1)![3]).toEqual({ decisions: [{ text: 'NFD.', reason: 'Both forms.', criteria: ['C1'] }] })
     expect(await refusal('amend', { change: 'remove', criterion: 'C2', reason: 'r' })).toMatch(/^Rejected: An amendment says what it does: added, changed or retired\./)
     expect(await refusal('amend', { change: 'retired', criterion: 'C2' })).toMatch(/^Rejected: An amendment needs its reason\./)
+    expect(await refusal('amend', { amendments: [], reason: 'r' })).toMatch(/^Rejected: amendments is a list/)
     expect(await refusal('prove', { kind: 'test', command: 'npm test' })).toMatch(/^Rejected: A proof says which criterion it proves\./)
     expect(await refusal('prove', { criterion: 'C1', kind: 'test' })).toMatch(/^Rejected: A test proof needs the command that runs it\./)
     expect(await refusal('prove', { criterion: 'C1' })).toMatch(/^Rejected: A proof is a test/)

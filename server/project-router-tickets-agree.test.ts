@@ -666,7 +666,14 @@ describe('a yes in the words of the person', () => {
     expect((await ask('que salga la fecha', 'The file has the date.')).body.detail).toBe('That is not something they wrote since it was delivered. Ask them, or let them use the card.')
     write('y con el total, en negrita')
     expect((await ask('y con el total, en negrita', 'The file has the total.')).body).toMatchObject({ amendment: { by: 'person', state: 'applied' } })
-    // The same message may ask for two things.
+    // One message may ask for several things: they go in together, or none does.
+    write('sin el nombre y con la dirección')
+    const several = (amendments: object[]) => post(`/tickets/${id}/build/amendments`, { amendments, reason: 'They asked for it.', words: 'sin el nombre y con la dirección' }, agent()), before = recordOf(id).amendments.length
+    expect((await several([{ change: 'added', text: 'The file has the address.' }, { change: 'retired', criterionId: 'C99' }])).status).toBeGreaterThanOrEqual(400)
+    expect(recordOf(id).amendments).toHaveLength(before)
+    expect((await several([{ change: 'added', text: 'The file has the address.' }, { change: 'added', text: 'The file does not have the name.', reason: 'It is private.' }])).body.amendments).toMatchObject([{ by: 'person', state: 'applied', reason: 'They asked for it.' }, { by: 'person', state: 'applied', reason: 'It is private.' }])
+    expect((await several([])).status).toBe(400)
+    // The same message may ask for two things in two calls.
     expect((await ask('y con el total, en negrita', 'The total is in bold.')).body).toMatchObject({ amendment: { by: 'person', state: 'applied' } })
   })
 
