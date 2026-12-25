@@ -10,7 +10,7 @@ import type { SpecProgress } from '../../specs/domain/spec-progress'
 import type { SpecChange } from '../../specs/runtime/spec-records'
 import type { CiState } from '../domain/supervisor'
 import type { BuildEnv } from './build-service'
-import { closeMergedSpecs, superviseRails, wakeConflictedDeliveries, type ConversationFacts, type RailPorts } from './rail-supervisor'
+import { closeMergedSpecs, onRailLaunched, superviseRails, wakeConflictedDeliveries, type ConversationFacts, type RailPorts } from './rail-supervisor'
 import { superviseChains, type ChainPorts } from './chain-build'
 
 /** A mission as it is on this computer, or nothing when it is gone. */
@@ -117,20 +117,36 @@ export function createRailPorts(deps: RailPortDeps): RailPorts {
   }
 }
 
+/** `wake`: the rails that have not started are looked at now, instead of at the next pass. */
+export interface RailSupervisor { stop(): void; wake(): void }
+
 /**
- * Runs a pass every `intervalMs`, never two at once. Every `mergedEvery` passes it also looks
- * whether the pull requests of delivered Specs were merged. Returns how to stop it.
+ * Runs a pass every `intervalMs`, never two at once, and gives a rail that was just launched its
+ * first turn as soon as whoever launched it is done. Every `mergedEvery` passes it also looks
+ * whether the pull requests of delivered Specs were merged.
  */
-export function startRailSupervisor(ports: RailPorts, intervalMs = 15_000, onError: (error: unknown) => void = error => console.error('[harness] supervisor pass failed:', error), mergedEvery = 20, chains?: ChainPorts): () => void {
-  let running = false, passes = 0
+export function startRailSupervisor(ports: RailPorts, intervalMs = 15_000, onError: (error: unknown) => void = error => console.error('[harness] supervisor pass failed:', error), mergedEvery = 20, chains?: ChainPorts): RailSupervisor {
+  let running = false, stopped = false, passes = 0
+  // A launch nobody has looked at yet: noted until a pass that begins after it.
+  let launched = false
+  const run = (work: () => Promise<unknown>): void => {
+    running = true
+    void work().catch(onError).finally(() => { running = false; if (launched) soon() })
+  }
+  const rails = (onlyWaiting = false): Promise<unknown> => { launched = false; return superviseRails(ports, onlyWaiting) }
+  const soon = (): void => { setImmediate(() => { if (launched && !running && !stopped) run(() => rails(true)) }) }
+  const wake = (): void => { launched = true; if (!running) soon() }
   const timer = setInterval(() => {
     if (running) return
-    running = true
     const lookAtMerges = ++passes % mergedEvery === 0
-    // Chains first: the Spec a chain starts in this pass is a rail the same pass gives its first turn.
-    const startNext = chains ? superviseChains(chains).catch(onError) : Promise.resolve()
-    startNext.then(() => superviseRails(ports)).then(async () => { if (lookAtMerges) { await closeMergedSpecs(ports); await wakeConflictedDeliveries(ports) } }).catch(onError).finally(() => { running = false })
+    run(async () => {
+      // Chains first: the Spec a chain starts in this pass is a rail the same pass gives its first turn.
+      if (chains) await superviseChains(chains).catch(onError)
+      await rails()
+      if (lookAtMerges) { await closeMergedSpecs(ports); await wakeConflictedDeliveries(ports) }
+    })
   }, intervalMs)
   if (typeof timer.unref === 'function') timer.unref()
-  return () => clearInterval(timer)
+  const deaf = onRailLaunched(wake)
+  return { stop: () => { stopped = true; clearInterval(timer); deaf() }, wake }
 }

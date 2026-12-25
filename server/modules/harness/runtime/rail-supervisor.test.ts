@@ -160,6 +160,19 @@ describe('the supervisor, running over the rails', () => {
     expect(p.moved).toHaveBeenCalledTimes(3)
   })
 
+  it('gives its first turn to a rail that was just launched, in its place, without looking at the ones that work', async () => {
+    capacity = 2
+    const working = rail('conv-1', 'alone', '2026-12-18T09:00:00.000Z')
+    const p = ports()
+    await superviseRails(p)
+    conversations['conv-1'] = base({ turnsEnded: 1 })
+    const launched = rail('conv-2'), waits = rail('conv-3', 'alone', '2026-12-18T11:00:00.000Z')
+    expect((await superviseRails(p, true)).map(item => [item.id, item.action.kind])).toEqual([[launched, 'tell'], [waits, 'wait']])
+    expect([codes(working), codes(launched), codes(waits)]).toEqual([['started'], ['started'], ['waiting-queue']])
+    await superviseRails(p)
+    expect(codes(working)).toEqual(['started', 'continued'])
+  })
+
   it('lets only as many rails work as there are places, in the order they were saved', async () => {
     capacity = 1
     const second = rail('conv-b', 'alone', '2026-12-18T11:00:00.000Z'), first = rail('conv-a', 'alone', '2026-12-18T10:00:00.000Z')

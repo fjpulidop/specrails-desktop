@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { newIntent, type SpecRecord } from '../../specs/domain/spec-record'
 import type { BuildEnv } from './build-service'
-import { createRailPorts, type RailPortDeps } from './rail-ports'
-import type { RailPorts } from './rail-supervisor'
+import { createRailPorts, startRailSupervisor, type RailPortDeps } from './rail-ports'
+import { resetRailState, type RailPorts } from './rail-supervisor'
 
 const env = {} as BuildEnv
 let clock = Date.parse('2026-12-19T10:00:00.000Z')
@@ -101,5 +101,52 @@ describe('the supervisor’s eyes and hands', () => {
     expect(await createRailPorts(d).pullRequest('p1', 'https://example.test/pr/merged')).toBe('unknown')
     expect(isOurs.mock.calls).toEqual([['p1', 'https://example.test/pr/merged'], ['p1', 'https://example.test/pr/merged']])
     expect([d.readCi, d.readPullRequest].map(read => vi.mocked(read).mock.calls.length)).toEqual([0, 0])
+  })
+})
+
+describe('running the supervisor', () => {
+  const settled = (): Promise<void> => new Promise(resolve => { setTimeout(resolve, 20) })
+  const launch = (): void => resetRailState({ projectHome: '/nowhere' } as BuildEnv, 1)
+
+  it('looks at once at a rail that is launched, once however many are, and not any more when it is stopped', async () => {
+    const projects = vi.fn(() => []), running = startRailSupervisor(createRailPorts(deps({ projects })), 60_000)
+    try {
+      await settled()
+      expect(projects).not.toHaveBeenCalled()
+      launch(); launch()
+      await settled()
+      expect(projects).toHaveBeenCalledTimes(1)
+      running.wake()
+      await settled()
+      expect(projects).toHaveBeenCalledTimes(2)
+    } finally { running.stop() }
+    launch()
+    await settled()
+    expect(projects).toHaveBeenCalledTimes(2)
+  })
+
+  it('never looks twice at the same time: what is launched during a look is looked at after it', async () => {
+    const looks: string[] = [], projects = vi.fn(() => { looks.push('another'); return [] })
+    projects.mockImplementationOnce(() => { launch(); looks.push('the first one, whole'); return [] })
+    const running = startRailSupervisor(createRailPorts(deps({ projects })), 60_000)
+    try {
+      launch()
+      await settled()
+      expect(looks).toEqual(['the first one, whole', 'another'])
+    } finally { running.stop() }
+  })
+
+  it('goes on after a look that fails', async () => {
+    const failed = vi.fn(), projects = vi.fn(() => [])
+    projects.mockImplementationOnce(() => { throw new Error('cannot read it') })
+    const running = startRailSupervisor(createRailPorts(deps({ projects })), 60_000, failed)
+    try {
+      launch()
+      await settled()
+      expect(failed).toHaveBeenCalledTimes(1)
+      launch()
+      await settled()
+      expect(projects).toHaveBeenCalledTimes(2)
+    } finally { running.stop() }
   })
 })
