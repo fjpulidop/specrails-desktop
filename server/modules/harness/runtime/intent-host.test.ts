@@ -28,6 +28,26 @@ describe('where a path is in the project', () => {
     expect(place('api/src/export.ts')).toEqual({ repositoryId: 'id-api', path: 'src/export.ts' })
     expect(place('src/orders/index.ts', 'id-api')).toEqual({ repositoryId: 'id-shop', path: 'src/orders/index.ts' })
   })
+  it('is the innermost repository\'s when the project is a folder that holds the others, however it was written', () => {
+    write('README.md'); write('notes/plan.md')
+    const holding: LookedAtRepository = { id: 'id-all', name: 'All of it', path: root, kind: 'folder' }
+    for (const repositories of [[holding, repository('shop'), repository('api')], [repository('api'), repository('shop'), holding]]) {
+      const place = placeIn(repositories)
+      for (const written of ['shop/src/export.ts', './shop/src/export.ts:12', path.join(root, 'shop/src/export.ts')]) for (const named of [undefined, 'id-all', 'shop']) expect(place(written, named), written).toEqual({ repositoryId: 'id-shop', path: 'src/export.ts' })
+      expect(place('api/src/')).toEqual({ repositoryId: 'id-api', path: 'src' })
+      // What is of none of them is the folder's, and so is a whole repository named as a place.
+      expect(place('notes/plan.md')).toEqual({ repositoryId: 'id-all', path: 'notes/plan.md' })
+      expect(place('README.md')).toEqual({ repositoryId: 'id-all', path: 'README.md' })
+      expect(place('shop')).toEqual({ repositoryId: 'id-all', path: 'shop' })
+    }
+  })
+  it('is the one a link leads to, and stays as it was written when the link is inside one repository', () => {
+    write('elsewhere/web/src/page.ts'); fs.mkdirSync(path.join(root, 'work')); fs.symlinkSync(path.join(root, 'elsewhere/web'), path.join(root, 'work/web'))
+    fs.symlinkSync(path.join(root, 'elsewhere/web/src/page.ts'), path.join(root, 'elsewhere/web/home.ts'))
+    const place = placeIn([repository('work', 'folder'), { ...repository('web'), path: path.join(root, 'elsewhere/web') }])
+    expect(place('web/src/page.ts')).toEqual({ repositoryId: 'id-web', path: 'src/page.ts' })
+    expect(place('home.ts', 'web')).toEqual({ repositoryId: 'id-web', path: 'home.ts' })
+  })
 })
 
 it('knows a project with nothing to open yet', () => {
@@ -47,6 +67,12 @@ describe('the commit a place was seen at', () => {
     expect(await commitsSeen([at('src/export.ts')], repositories)).toEqual([{ repositoryId: 'id-shop', sha: git('shop', 'rev-parse', 'HEAD') }])
     expect(await commitsSeen([at('src'), { repositoryId: 'id-notes', path: 'plan.txt', why: '' }], repositories)).toEqual([{ repositoryId: 'id-shop', sha: expect.any(String), uncommitted: ['src/list.ts', 'src/new file.ts'] }])
     expect(await commitsSeen([], repositories)).toEqual([])
+  })
+  it('is said of a repository inside the folder that the project is', async () => {
+    write('shop/src/export.ts'); git('shop', 'init', '-q'); git('shop', 'add', '.'); git('shop', 'commit', '-qm', 'a')
+    const repositories: LookedAtRepository[] = [{ id: 'id-all', name: 'all', path: root, kind: 'folder' }, repository('shop')]
+    const seen = placeIn(repositories)('shop/src/export.ts')!
+    expect(await commitsSeen([{ ...seen, why: '' }], repositories)).toEqual([{ repositoryId: 'id-shop', sha: git('shop', 'rev-parse', 'HEAD') }])
   })
   it('is not said when the repository has none', async () => {
     write('shop/a.ts'); git('shop', 'init', '-q')
