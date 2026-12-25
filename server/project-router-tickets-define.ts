@@ -10,7 +10,7 @@ import { chainView } from './modules/harness/runtime/chain-service'
 import { presentByAgent, type DefiningPorts, type PresentedFrom } from './modules/harness/runtime/define-service'
 import { refuseDuringAutoCheck, startAutoCheck, stopAutoCheck } from './modules/harness/runtime/auto-check-service'
 import { readNow, saveIntent, type ReadingPorts } from './modules/harness/runtime/intent-reading'
-import { presentIntent, standingOf, type IntentStanding, type Presented } from './modules/harness/runtime/intent-service'
+import { missionOf, presentIntent, standingOf, type IntentStanding, type Presented } from './modules/harness/runtime/intent-service'
 import { sketchOf } from './modules/harness/runtime/intent-sketch'
 import { presentPlanStep } from './modules/harness/runtime/plan-service'
 import { answersFrom, personSaid } from './modules/missions/runtime/person-messages'
@@ -41,14 +41,15 @@ export function readingPortsOf({ ctx, registry }: ProjectRoutesDeps, req: Reques
 export function registerDefiningRoutes(deps: ProjectRoutesDeps, { envOf, view }: RecordRoutes): void {
   const { router, ctx, ticketPath, registry } = deps
   const standing = (req: Request, { record, missing, marks, read, usage }: IntentStanding) => ({ ...view(req, record, true), missing, marks, read, ...(usage ? { usage } : {}) })
-  /** The person's words that a call of their mission's agent brings, when they wrote them after an Intent was last put in front of them. */
-  const wordsIn = (req: Request, words: unknown): PresentedFrom['said'] => {
-    const caller = callerOf(req), mission = caller.kind === 'agent' ? caller.mission : null, home = envOf(req).projectHome
-    if (typeof words !== 'string' || !words.trim() || !mission) return undefined
-    return (record): Said | null => {
-      const arrived = arrivalOf(home, record.id), since = Math.max(answersFrom(record.wordedAt!), arrived ? Date.parse(arrived) : 0)
+  /** The person's words that a call of their mission's agent brings, when they wrote them after an Intent was last put in front of them, and which Intents are not of that mission. */
+  const wordsIn = (req: Request, words: unknown): Pick<PresentedFrom, 'said' | 'isOutside'> => {
+    const caller = callerOf(req), mission = caller.kind === 'agent' ? caller.mission : null, env = envOf(req)
+    const isOutside = (record: SpecRecord): boolean => !mission || (missionOf(env, record) ?? mission) !== mission
+    if (typeof words !== 'string' || !words.trim() || !mission) return { isOutside }
+    return { isOutside, said: (record): Said | null => {
+      const arrived = arrivalOf(env.projectHome, record.id), since = Math.max(answersFrom(record.wordedAt!), arrived ? Date.parse(arrived) : 0)
       return personSaid(registry.desktopDb, mission, since, words)
-    }
+    } }
   }
   const picturesOf = (conversationId: string | undefined): NonNullable<SpecRecord['pictures']> => conversationId === undefined ? [] : [...new Set(listAgentMessages(registry.desktopDb, conversationId).flatMap(message => message.role === 'user' ? message.attachment_ids : []))].flatMap(id => {
     const file = attachmentManager.getAgentMeta(conversationId, id)
@@ -76,8 +77,8 @@ export function registerDefiningRoutes(deps: ProjectRoutesDeps, { envOf, view }:
       const target = { ...(conversationId ? { conversationId } : {}), ...(Number.isSafeInteger(spec) ? { spec: spec as number } : {}) }
 
       if (by === 'agent') {
-        const ports: DefiningPorts = { ...readingPortsOf(deps, req, env), onStored, onPlan }, said = wordsIn(req, words)
-        const { records, intents, refused, chain } = await presentByAgent(author, env, { ...target, intent: input as DefineInput, ...(step === undefined ? {} : { step }), ...(steps === undefined ? {} : { steps }), ...(plan === undefined ? {} : { plan }) }, { repositories: getProjectRepositories(project), pictures: picturesOf(conversationId), ...(said ? { said } : {}) }, ports)
+        const ports: DefiningPorts = { ...readingPortsOf(deps, req, env), onStored, onPlan }
+        const { records, intents, refused, chain } = await presentByAgent(author, env, { ...target, intent: input as DefineInput, ...(step === undefined ? {} : { step }), ...(steps === undefined ? {} : { steps }), ...(plan === undefined ? {} : { plan }) }, { repositories: getProjectRepositories(project), pictures: picturesOf(conversationId), ...wordsIn(req, words) }, ports)
         if (!records.length) { res.status(409).json({ error: 'missing-field', detail: refused.map(({ reason }) => reason).join(' ') || 'There is no step in it.' }); return }
         res.status(intents[0]!.created ? 201 : 200).json({ ...standing(req, standingOf(env, records[0]!)), created: intents[0]!.created, intents, refused, ...(chain ? { plan: chainView(env, chain) } : {}) })
         return

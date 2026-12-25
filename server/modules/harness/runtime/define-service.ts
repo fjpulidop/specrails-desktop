@@ -35,6 +35,8 @@ export interface PresentedFrom {
   pictures?: SpecRecord['pictures']
   /** The call brings words of the person: the ones they wrote since this Intent was put in front of them, or nothing. */
   said?: (record: SpecRecord) => Said | null
+  /** It is not the agent the person writes to about this Intent who calls: with no words of theirs, what it changes is on nobody's. */
+  isOutside?: (record: SpecRecord) => boolean
 }
 export interface DefiningPorts extends ReadingPorts {
   /** It is stored, and has not been read yet. */
@@ -72,11 +74,12 @@ export async function presentByAgent(author: ChangeAuthor, env: BuildEnv, given:
   const sent: unknown[] = given.steps === undefined ? [given.step === undefined ? given.intent : { ...given.intent, step: given.step }] : Array.isArray(given.steps) ? given.steps : [given.steps]
   const commits = await Promise.all(sent.map(each => commitsSeen(placesIn(fields(each)?.found, place), from.repositories)))
 
-  const before = new Map<number, { record: SpecRecord; told?: IntentFacts; said?: Said | null }>()
+  const before = new Map<number, { record: SpecRecord; told?: IntentFacts; said?: Said | null; isOutside: boolean }>()
   const knows = (existing: SpecRecord | undefined, index: number): PresentFacts => {
     const said = existing?.wordedAt && from.said ? from.said(existing) : undefined, told = existing && toldOf(env, existing.id), front = existing && frontOf(env, existing, said)
-    if (existing) before.set(existing.id, { record: existing, ...(told ? { told } : {}), ...(said === undefined ? {} : { said }) })
-    return { place, ...(from.pictures?.length ? { pictures: from.pictures } : {}), ...(commits[index]?.length ? { commits: commits[index] } : {}), ...(told ? { told } : {}), ...(said ? { said } : {}), ...(front ? { front } : {}) }
+    const isOutside = !said && Boolean(existing && from.isOutside?.(existing))
+    if (existing) before.set(existing.id, { record: existing, isOutside, ...(told ? { told } : {}), ...(said === undefined ? {} : { said }) })
+    return { place, ...(from.pictures?.length ? { pictures: from.pictures } : {}), ...(commits[index]?.length ? { commits: commits[index] } : {}), ...(told ? { told } : {}), ...(isOutside ? { said: null } : said ? { said } : {}), ...(front ? { front } : {}) }
   }
   const { steps, refused, chain, chainChanged } = isPlan ? presentSteps(author, env, conversationId!, { entries: sent, isList: given.steps !== undefined, name: given.plan }, 'agent', knows) : { ...one(author, env, given, knows), refused: [], chainChanged: false, chain: undefined }
   for (const { change, created } of steps) ports.onStored(change!, created)
@@ -89,7 +92,7 @@ export async function presentByAgent(author: ChangeAuthor, env: BuildEnv, given:
     const { next, marks, hasWritten, asked, detail } = await readPresented(env, id, ports, { ...(conversationId ? { conversationId } : {}), hasCode: code, waits, until })
     const known = before.get(id), after = loadSpec(env, id).record, missing = lacking(after, env.repositories?.())
     // The yes they may have given with their words covers what they had in front, with little more than what they asked for.
-    const isCovered = known?.said !== null && after.state === 'intent' && after.passed !== undefined && !unanswered(after).length
+    const isCovered = !known?.isOutside && known?.said !== null && after.state === 'intent' && after.passed !== undefined && !unanswered(after).length
     const wentBeyond = Boolean(known && (known.said || known.record.passed !== undefined) && record.wordedAt !== known.record.wordedAt)
     // What they did before this call, and while it was being read.
     const meanwhile = [known?.told ? newsOf(known.told, known.record) : '', newsOf(factsOf(record), after)].filter(Boolean).join(' ')
