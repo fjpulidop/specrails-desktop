@@ -88,7 +88,7 @@ export interface MissionTranscriptProps {
   elsewhere: boolean
   /** An answer reaches the turn that runs. */
   answersWhileBusy: boolean
-  onPickOption: (option: string) => void
+  onPickOption: (option: string, messageId: string) => void
   onContinueWith: (provider: string, prompt: string) => Promise<void>
   onEditQueued: (queueId: string) => void
 }
@@ -295,9 +295,9 @@ export function MissionTranscript({ inline, elsewhere, answersWhileBusy, onPickO
           tolerantFences={isLocalEngineId(active?.provider)}
           createdAt={row.created_at}
           hasFooter={!isSaid || ends}
-          // What the agent asks is answered under the last thing said, when its turn is over; in a mode that steers
-          // while busy, also before: a pick reaches the running turn.
-          isLast={!elsewhere && (!isStreaming || answersWhileBusy) && row === latest}
+          // What the agent asks is answered under the last thing said, when it works no more, not even on its own: it
+          // may be about to ask something else. In a mode that steers while busy, also before: a pick reaches the running turn.
+          isLast={!elsewhere && ((!isStreaming && !background) || answersWhileBusy) && row === latest}
           isLatest={row === latest}
           isStreaming={isStreaming && row.id === latestSaidId}
           onPickOption={onPickOption}

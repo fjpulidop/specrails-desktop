@@ -555,6 +555,7 @@
   },
   "errors": {
     "sendFailed": "Impossible d’envoyer le message.",
+    "questionPassed": "La mission a continué depuis cette question. Relisez-la avant de répondre.",
     "stopFailed": "Impossible d’arrêter l’agent.",
     "mcpEnableFailed": "Impossible d’activer MCP.",
     "removeAttachmentFailed": "Impossible de retirer la pièce jointe.",

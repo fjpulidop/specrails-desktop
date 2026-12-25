@@ -98,36 +98,42 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
     return extractAgentOptions(content).options ?? null
   }, [lastMessage, active?.provider, elsewhere])
 
+  /** The agent runs a turn of its own. */
+  const isOnItsOwn = (): boolean => !isStreaming && !!active && !!liveStore?.get(active.id)?.background
+
   // ⌥1–9 picks one of the agent's reply options when the composer is empty.
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.altKey && !e.metaKey && !e.ctrlKey && !e.shiftKey && /^Digit[1-9]$/.test(e.code)) {
       const options = pickableOptions
       // As the chips: not while its text is still coming out.
-      const canPick = !!options && (!isStreaming || !!conversationMode?.interruptWhileBusy) && liveStore?.textOf(lastMessage!.id) === undefined
+      const canPick = !!options && ((!isStreaming && !isOnItsOwn()) || !!conversationMode?.interruptWhileBusy) && liveStore?.textOf(lastMessage!.id) === undefined
       const draftEmpty = !active || !(composerDrafts.get(active.id) ?? '').trim()
       const option = canPick && draftEmpty ? options[Number(e.code.slice(5)) - 1] : undefined
       if (option === undefined) return
       e.preventDefault()
       e.stopPropagation()
-      pickRef.current(option)
+      pickRef.current(option, lastMessage!.id)
     }
   }
 
   // The mission extension's mode of this conversation (its Spec being built): surface attributes, steering while busy.
   const conversationMode = useMissionConversationMode(active?.id ?? null, active?.pinned_project_id ?? null)
   // One stable handler for every row (rows are memoised): reads the latest state.
-  const pickRef = useRef<(option: string) => void>(() => {})
-  // The same option picked again within seconds is one answer (the server dedupes too).
-  const lastPickRef = useRef<{ conversationId: string | null; option: string; at: number } | null>(null)
-  pickRef.current = (option) => {
+  const pickRef = useRef<(option: string, questionId: string) => void>(() => {})
+  // The same answer to the same question within seconds is one (the server dedupes too), unless it did not go.
+  const lastPickRef = useRef<{ questionId: string; option: string; at: number } | null>(null)
+  pickRef.current = (option, questionId) => {
     const now = Date.now()
     const last = lastPickRef.current
-    if (last && last.option === option && last.conversationId === (active?.id ?? null) && now - last.at < REPEATED_PICK_MS) return
-    lastPickRef.current = { conversationId: active?.id ?? null, option, at: now }
+    if (last && last.option === option && last.questionId === questionId && now - last.at < REPEATED_PICK_MS) return
+    const pick = lastPickRef.current = { questionId, option, at: now }
+    const isOwnTurn = isOnItsOwn()
     // Busy in a mode that steers: the answer reaches the running turn at its next step (nothing is cut).
-    void send(option, isStreaming && conversationMode?.interruptWhileBusy ? { deliveryMode: 'steer' } : undefined)
+    const isSteering = (isStreaming || isOwnTurn) && conversationMode?.interruptWhileBusy
+    void send(option, { questionId, ...(isSteering ? { deliveryMode: 'steer' } : {}), ...(isOwnTurn ? { agentBusy: true } : {}) })
+      .then(({ accepted }) => { if (!accepted && lastPickRef.current === pick) lastPickRef.current = null })
   }
-  const onPickOption = useCallback((option: string) => pickRef.current(option), [])
+  const onPickOption = useCallback((option: string, questionId: string) => pickRef.current(option, questionId), [])
 
   const inline = variant === 'inline'
   // The inline surface caps the conversation column so it reads as a centered

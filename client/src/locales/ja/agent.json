@@ -555,6 +555,7 @@
   },
   "errors": {
     "sendFailed": "メッセージを送信できませんでした。",
+    "questionPassed": "その質問のあと、ミッションは先に進んでいます。もう一度読んでから回答してください。",
     "stopFailed": "エージェントを停止できませんでした。",
     "mcpEnableFailed": "MCP を有効にできませんでした。",
     "removeAttachmentFailed": "添付ファイルを削除できませんでした。",

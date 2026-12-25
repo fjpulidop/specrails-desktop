@@ -536,6 +536,8 @@ export async function sendAgentMessage(
     /** A busy send: `steer` reaches the running turn at its next tool boundary;
      *  `interrupt` (Intent only, the person's explicit choice) cuts it. */
     deliveryMode?: 'steer' | 'interrupt'
+    /** The message whose question it answers: refused (`QUESTION_PASSED`) when it is not the last thing said any more. */
+    questionId?: string
   } = {},
 ): Promise<AgentSendResponse> {
   let body: (Partial<AgentSendResponse> & { accepted: boolean }) | null

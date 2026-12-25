@@ -221,6 +221,9 @@ tests (`mobile-tests` row) renders as
 - Messages are `article`s named by author. Each thing that the agent said can be
   copied by itself (its button comes with the pointer or the focus); the time and
   the other actions are under the last one.
+- What the agent asks is answered under the last thing said, when it works no more, not even on its own, or at any moment in a
+  mode that steers. The reply names its question (`questionId`): one that comes late does not go, and the window says so and reads
+  the mission again.
 - The composer editor has a stable accessible name (`composer.ariaLabel`); the
   placeholder is visual only. A turn the agent runs on its own
   (`backgroundTurn`) makes the composer busy like a Desktop turn.

@@ -555,6 +555,7 @@
   },
   "errors": {
     "sendFailed": "Não foi possível enviar a mensagem.",
+    "questionPassed": "A missão continuou depois dessa pergunta. Volte a lê-la antes de responder.",
     "stopFailed": "Não foi possível parar o agente.",
     "mcpEnableFailed": "Não foi possível ativar o MCP.",
     "removeAttachmentFailed": "Não foi possível remover o anexo.",

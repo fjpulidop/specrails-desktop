@@ -92,6 +92,7 @@ vi.mock('sonner', () => ({
 }))
 
 import { toast } from 'sonner'
+import { ApiResponseError } from '../../../../lib/api-response'
 import * as agentApi from '../../lib/agent-api'
 import { AgentChatProvider, useAgentChat } from '../../context/AgentChatContext'
 import { useStreamingConversationIds } from '../../hooks/useAgentLive'
@@ -382,11 +383,11 @@ describe('AgentMessage option chips', () => {
     expect(container.querySelector('pre')).not.toBeInTheDocument() // block stripped
   })
 
-  it('clicking a chip sends that option text', () => {
+  it('clicking a chip sends that option text, as the answer to its message', () => {
     const onPick = vi.fn()
-    render(<AgentMessage role="assistant" content={withOptions} isLast onPickOption={onPick} />)
+    render(<AgentMessage role="assistant" content={withOptions} messageId="m1" isLast onPickOption={onPick} />)
     fireEvent.click(screen.getByRole('button', { name: 'Option B' }))
-    expect(onPick).toHaveBeenCalledWith('Option B')
+    expect(onPick).toHaveBeenCalledWith('Option B', 'm1')
   })
 
   it.each([
@@ -1912,6 +1913,57 @@ describe('Mission conversation accessibility and navigation', () => {
     await screen.findByRole('group', { name: 'Suggested replies' })
     vi.mocked(agentApi.sendAgentMessage).mockClear()
     await act(async () => { fireEvent.keyDown(box, { key: '¡', code: 'Digit2', altKey: true }) })
-    await waitFor(() => expect(agentApi.sendAgentMessage).toHaveBeenCalledWith('c1', 'Not yet', expect.anything()))
+    await waitFor(() => expect(agentApi.sendAgentMessage).toHaveBeenCalledWith('c1', 'Not yet', expect.objectContaining({ questionId: 'turn-1:1' })))
+  })
+
+  describe('a suggested reply', () => {
+    const asking = (question: string) => `${question}\n\n\`\`\`options\n["Yes", "No"]\n\`\`\``
+    const ask = async (question: string, turnId: string) => {
+      const turn = turnOf('c1', turnId)
+      await act(async () => { turn.say(asking(question)); turn.close(); turn.done() })
+      await screen.findByRole('group', { name: 'Suggested replies' })
+      vi.mocked(agentApi.sendAgentMessage).mockClear()
+    }
+    const press = async (name: string) => { await act(async () => { fireEvent.click(screen.getByRole('button', { name })) }) }
+    const questions = () => vi.mocked(agentApi.sendAgentMessage).mock.calls.map(([, text, options]) => [text, options?.questionId])
+
+    it('is one answer to its question however many times it is pressed, and the same words answer the next one', async () => {
+      await openPanel()
+      await ask('Do I run the tests?', 'first')
+      const yes = screen.getByRole('button', { name: 'Yes' })
+      await act(async () => { fireEvent.click(yes); fireEvent.click(yes) })
+      expect(questions()).toEqual([['Yes', 'first:1']])
+      await ask('They pass. Do I publish it?', 'second')
+      await press('Yes')
+      expect(questions()).toEqual([['Yes', 'second:1']])
+    })
+
+    it('that comes late is not sent, says why, and leaves nothing behind', async () => {
+      await openPanel()
+      await ask('Do I run the tests?', 'first')
+      vi.mocked(agentApi.sendAgentMessage).mockRejectedValue(new ApiResponseError('QUESTION_PASSED', 409, 'The mission has gone on since that question.', {}, true))
+      vi.mocked(agentApi.getAgentConversation).mockResolvedValue({ conversation: api.conv, messages: [{ id: 'first:1', conversation_id: 'c1', role: 'assistant', content: asking('Do I run the tests?'), core_turn_id: 'first', created_at: new Date().toISOString() }] })
+      const reads = vi.mocked(agentApi.getAgentConversation).mock.calls.length
+      await press('Yes')
+      expect(toast.error).toHaveBeenCalledWith('The mission has gone on since that question. Read it again before you answer.')
+      expect(screen.queryByRole('article', { name: 'You' })).not.toBeInTheDocument()
+      // It is read again: what is in front is not all there is.
+      await waitFor(() => expect(vi.mocked(agentApi.getAgentConversation).mock.calls.length).toBeGreaterThan(reads))
+      // It did not go: pressed again, it is not taken for the same answer.
+      vi.mocked(agentApi.sendAgentMessage).mockResolvedValue({ queued: false })
+      await press('Yes')
+      expect(questions()).toHaveLength(2)
+    })
+
+    it('is not offered while the agent works on its own: it may be about to ask something else', async () => {
+      const box = await openPanel()
+      await ask('Do I run the tests?', 'first')
+      await act(async () => { wsHandler!({ type: 'agent_turn_started', conversationId: 'c1', turnId: 'own', origin: 'subagent', timestamp: new Date().toISOString() }) })
+      expect(screen.queryByRole('group', { name: 'Suggested replies' })).not.toBeInTheDocument()
+      await act(async () => { fireEvent.keyDown(box, { key: '¡', code: 'Digit1', altKey: true }) })
+      expect(agentApi.sendAgentMessage).not.toHaveBeenCalled()
+      await act(async () => { wsHandler!({ type: 'agent_turn_done', conversationId: 'c1', turnId: 'own', origin: 'subagent', timestamp: new Date().toISOString() }) })
+      expect(screen.getByRole('group', { name: 'Suggested replies' })).toBeInTheDocument()
+    })
   })
 })
