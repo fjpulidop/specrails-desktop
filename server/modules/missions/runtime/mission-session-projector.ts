@@ -65,6 +65,8 @@ export interface ProjectedTurnEnd {
   error: string | null
   /** Core's typed cause (contract 5.25): the provider's service or network failed. */
   failure: { kind: 'provider_unavailable'; network: boolean } | null
+  /** What the person wrote next interrupted it. */
+  isCutByInput: boolean
   startedAt: string
   endedAt: string
 }
@@ -167,10 +169,11 @@ const MAX_OPEN_TURNS = 64
 /**
  * Missions' ProjectionSink: persists what happens in a mission's Core session.
  * The pieces of every turn, the person's and the agent's own, live or read
- * later; the sub-agent tree and its output; the resident phase; and the spend
- * and the end of the turns that nobody followed (the mission manager settles
- * the person's). Every apply writes its rows and the cursor in one transaction;
- * WebSocket messages are sent only after the commit.
+ * later, and what each one cost, counted when Core closes it; the sub-agent
+ * tree and its output; the resident phase; and the end of the turns that nobody
+ * followed (the mission manager settles the person's). Every apply writes its
+ * rows and the cursor in one transaction; WebSocket messages are sent only
+ * after the commit.
  */
 export class MissionSessionProjector implements ProjectionSink {
   /** While what a session journaled with nobody looking is read. */
@@ -297,29 +300,30 @@ export class MissionSessionProjector implements ProjectionSink {
               { conversationId, turnId: op.turnId, origin: op.origin, coreSessionId: this.coreSessionId }, op.change, call)
             break
           case 'turn.closed': {
-            this.recordTurnCost(op, seq)
             const prompts = promptRangeOf(getSessionContextUsage(this.deps.db, conversationId, this.coreSessionId)?.usedTokens, op.context)
             this.recordContext(op)
             const turn = this.turns.get(op.turnId)
             this.turns.delete(op.turnId)
             liveTurnEnded(conversationId, turn?.isBackground ? 'background' : 'person', op.turnId)
-            // Its runner follows it: the manager counts it and says how it ended.
-            if (turn && !turn.isLate && !turn.isBackground && !this.detached(turn.inputIds)) break
             const conversation = getAgentConversation(this.deps.db, conversationId)
-            if (!conversation) break
             const isRecovered = turn?.isLate ?? true
-            // Read again in a rebuild, it is not counted twice.
-            const isCounted = (isTranscribed ? isCoreTurnBilled : isCoreTurnRecorded)(this.deps.db, conversationId, op.turnId, this.coreSessionId)
-            if (!isCounted && (!isRecovered || isMeasured(op.usage))) {
-              this.recordInvocation(conversation, { id: coreTurnInvocationId(conversation.id, op.turnId, this.coreSessionId), providerId: conversation.provider, model: null, usage: op.usage, prompts, status: op.status, origin: op.origin, startedAt: op.startedAt, finishedAt: op.at })
+            const isFollowed = !!turn && !turn.isLate && !turn.isBackground && !this.detached(turn.inputIds)
+            // Read again in a rebuild, it is not counted twice. What a person asked an older version was counted as it settled it, under an id of its own.
+            const isCounted = isTranscribed ? isCoreTurnBilled(this.deps.db, conversationId, op.turnId, this.coreSessionId)
+              : isFollowed || isCoreTurnRecorded(this.deps.db, conversationId, op.turnId, this.coreSessionId)
+            if (conversation && !isCounted && (!isRecovered || isMeasured(op.usage))) {
+              this.recordInvocation(conversation, { id: coreTurnInvocationId(conversationId, op.turnId, this.coreSessionId), providerId: op.driver ?? conversation.provider, model: null, usage: op.usage, prompts, status: op.status, origin: op.origin, startedAt: op.startedAt, finishedAt: op.at })
               if (conversation.pinned_project_id) outbox.push({ type: 'spending.invalidated', projectId: conversation.pinned_project_id })
             }
+            this.recordTurnCost(op, seq, conversation)
+            // Its runner follows it: the manager says how it ended.
+            if (!conversation || isFollowed) break
             // Nobody waits for the end of a turn that was over before anyone could be told that it had begun.
             if (!isRecovered) {
               const said = saidInTurn(this.deps.db, conversationId, op.turnId)
               outbox.push({ type: 'agent_turn_done', conversationId, turnId: op.turnId, origin: op.origin, status: op.status, triggeredBy: turn?.triggeredBy ?? [], fullText: said.text, ...(said.messageId ? { messageId: said.messageId } : {}), ...this.tag, timestamp })
             }
-            if (isTranscribed && !isCounted) turnsEnded.push({ turnId: op.turnId, isBackground: !isRecovered && turn?.isBackground === true, isRecovered, status: op.status, error: op.error, failure: op.failure, startedAt: op.startedAt, endedAt: isRecovered && op.status === 'interrupted' ? op.heardAt : op.at })
+            if (isTranscribed && !isCounted) turnsEnded.push({ turnId: op.turnId, isBackground: !isRecovered && turn?.isBackground === true, isRecovered, status: op.status, error: op.error, failure: op.failure, isCutByInput: op.isCutByInput, startedAt: op.startedAt, endedAt: isRecovered && op.status === 'interrupted' ? op.heardAt : op.at })
             break
           }
           case 'subagent.upsert': {
@@ -453,11 +457,10 @@ export class MissionSessionProjector implements ProjectionSink {
     return { conversationId: this.conversationId, coreSessionId: this.coreSessionId }
   }
 
-  /** Every Core turn (user or background): its reported cost and the sub-agents' shares of it. */
-  private recordTurnCost(op: Extract<ProjectionOp, { kind: 'turn.closed' }>, seq: number): void {
-    const conversation = getAgentConversation(this.deps.db, this.conversationId)
+  /** Every Core turn (user or background): its reported cost, the sub-agents' shares of it and the ledger row it has under its own id. */
+  private recordTurnCost(op: Extract<ProjectionOp, { kind: 'turn.closed' }>, seq: number, conversation: ReturnType<typeof getAgentConversation>): void {
     this.cost.turnClosed(op, seq, conversation ? { provider: conversation.provider, model: conversation.model } : null,
-      conversation && this.turns.get(op.turnId)?.isBackground ? coreTurnInvocationId(conversation.id, op.turnId, this.coreSessionId) : null)
+      isCoreTurnBilled(this.deps.db, this.conversationId, op.turnId, this.coreSessionId) ? coreTurnInvocationId(this.conversationId, op.turnId, this.coreSessionId) : null)
   }
 
   /**

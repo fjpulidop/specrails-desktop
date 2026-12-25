@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { SessionRequestError, type SessionEvent, type SessionEventEnvelope, type SessionHostClient } from '../../agent-sessions'
 import type { LiveInputSink, LiveSessionHooks } from '../../../providers/live-session-types'
 import type { AdapterEvent } from '../../../providers/types'
-import { addUsage, CORE_CONTEXT_USAGE_EVENT, createCoreSessionRunner, sessionPolicyFor, type TurnHandle } from './core-session-runner'
+import { CORE_CONTEXT_USAGE_EVENT, createCoreSessionRunner, sessionPolicyFor, type TurnHandle } from './core-session-runner'
 
 const at = '2026-10-07T10:00:00.000Z'
 const tick = async () => { for (let index = 0; index < 6; index++) await new Promise((resolve) => setImmediate(resolve)) }
@@ -460,7 +460,7 @@ describe('CoreSessionTurnRunner', () => {
     expect(await createCoreSessionRunner(context(refused))(hooks().value)).toMatchObject({ code: 1, events: [expect.objectContaining({ message: expect.stringContaining('cannot disable') })] })
   })
 
-  it('Intent: an interrupt cuts the turn, follows the correction and sums the usage of both turns', async () => {
+  it('Intent: an interrupt cuts the turn and follows the correction, whose usage it reports', async () => {
     const core = new FakeCore()
     core.onInput = (inputId, delivery) => delivery === 'interrupt'
       ? [
@@ -486,11 +486,11 @@ describe('CoreSessionTurnRunner', () => {
     expect(core.requests.find((request) => request.method === 'session.send' && (request.params.input as { inputId: string }).inputId === 'fix-1')!.params)
       .toMatchObject({ input: { inputId: 'fix-1', text: 'use blue instead', delivery: 'interrupt' } })
     const result = await running
-    expect(result).toMatchObject({ code: 0, coreTurnId: 't2', usage: { tokens_in: 150, total_cost_usd: 0.032 } })
+    expect(result).toMatchObject({ code: 0, coreTurnId: 't2', closedTurnId: 't2', usage: { tokens_in: 50, total_cost_usd: 0.02 } })
     expect(h.events.filter((event) => event.kind === 'text-delta').map((event) => (event as { text: string }).text)).toEqual(['Start', 'Corrected'])
   })
 
-  it('says how long the prompts were, from the context the session had to the one the last turn followed left', async () => {
+  it('says how long the prompts of the turn that it reports were, from the context that the one before left to its own', async () => {
     const core = new FakeCore()
     const measured = (usedTokens: number) => ({ usedTokens, windowTokens: 475_000, model: 'gpt' })
     core.onInput = (inputId, delivery) => delivery === 'interrupt'
@@ -504,7 +504,7 @@ describe('CoreSessionTurnRunner', () => {
     const running = createCoreSessionRunner(context(core, { contextTokens: 40_000, inputDelivery: 'interrupt' }))(h.value)
     await tick()
     await h.sink()!.send({ id: 'fix-3', text: 'and this' })
-    expect((await running).usage).toMatchObject({ tokens_in: 200, prompt_range: { first: 40_000, largest: 90_000 } })
+    expect((await running).usage).toMatchObject({ tokens_in: 100, prompt_range: { first: 70_000, largest: 90_000 } })
   })
 
   it('Intent: a turn that finishes before the stop still hands over to the correction', async () => {
@@ -520,7 +520,7 @@ describe('CoreSessionTurnRunner', () => {
     const running = createCoreSessionRunner(context(core, { inputDelivery: 'interrupt' }))(h.value)
     await tick()
     await h.sink()!.send({ id: 'fix-2', text: 'and this' })
-    expect(await running).toMatchObject({ code: 0, coreTurnId: 't2', usage: { tokens_in: 200 } })
+    expect(await running).toMatchObject({ code: 0, coreTurnId: 't2', usage: { tokens_in: 100 } })
     expect(h.events.filter((event) => event.kind === 'text-delta').map((event) => (event as { text: string }).text)).toEqual(['Done early', 'Then fixed'])
   })
 
@@ -664,12 +664,5 @@ describe('CoreSessionTurnRunner', () => {
     await tick()
     await h.sink()!.send({ id: 'fix-5', text: 'redo' })
     expect(await running).toMatchObject({ code: 0, coreTurnId: 't2' })
-  })
-
-  it('adds per-turn usage keeping unknown values unknown and estimates flagged', () => {
-    const unknown = { inputTokens: null, outputTokens: null, cacheReadTokens: null, cacheWriteTokens: null, totalTokens: null, costUsd: null, costEstimated: false, model: null }
-    expect(addUsage(null, null)).toBeNull()
-    expect(addUsage(unknown, unknown)).toEqual(unknown)
-    expect(addUsage(usage, { ...unknown, costEstimated: true, model: 'sonnet' })).toMatchObject({ inputTokens: 100, costUsd: 0.012, costEstimated: true, model: 'sonnet' })
   })
 })

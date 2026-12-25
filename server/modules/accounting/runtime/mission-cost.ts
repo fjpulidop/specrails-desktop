@@ -187,7 +187,7 @@ interface ClosedTurn {
   apiCalls: number | null
   startedAt: string
   completedAt: string
-  /** Ledger row of the turn when its id is known (background turns). */
+  /** Ledger row of the turn when its id is known (an older version gave the ones of the person random ids). */
   invocationId: string | null
 }
 
@@ -395,7 +395,7 @@ interface LedgerRow { id: string; total_cost_usd: number | null; finished_at: st
 
 const turnKey = (row: Pick<TurnRow, 'turn_id' | 'core_session_id'>): string => `${row.core_session_id}\u0000${row.turn_id}`
 
-/** Ledger rows of user turns carry random ids: pair each turn with the row reporting the same cost nearest in time. */
+/** Ledger rows of the user turns of an older version carry random ids: pair each turn with the row reporting the same cost nearest in time. */
 function linkInvocations(turns: TurnRow[], ledger: LedgerRow[]): Map<string, string> {
   const links = new Map<string, string>()
   const taken = new Set(turns.map((turn) => turn.invocation_id).filter((id): id is string => !!id))

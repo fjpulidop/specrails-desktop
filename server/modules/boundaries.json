@@ -2301,6 +2301,7 @@
       ],
       "runtime/agent-session-store.ts": [
         "../../../db",
+        "../../../desktop-db",
         "../../agent-sessions",
         "../../agents/runtime/conversation-context-usage"
       ],

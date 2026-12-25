@@ -90,8 +90,8 @@ export interface CoreSessionTurnContext {
   /** How mid-turn user input reaches the running turn by default (`steer`: at the
    * next tool boundary, nothing is cut). `interrupt` (Core flowSessions) cuts the
    * turn and runs the input next; an input marked `interrupt` (the person chose
-   * Interrupt) always does. The runner follows the correction's turn and reports
-   * the summed usage of every turn it covered. */
+   * Interrupt) always does. The runner follows the correction's turn, and what
+   * it reports is of that one: the projection counts the one that was cut. */
   inputDelivery?: 'steer' | 'interrupt'
   /** How long a stop waits for Core to complete the turn before the runner settles it itself. */
   interruptGraceMs?: number
@@ -151,33 +151,15 @@ export interface CoreInvocationResult extends InvocationResult {
   coreTurnId?: string
   /** A Core error a host can explain to the user (e.g. `policy_unenforceable`). */
   errorCode?: string
-  /** When Core started the turn (`turn.started` at), which may be later than the send when it queued the input. */
+  /** When Core started that turn (`turn.started` at), which may be later than the send when it queued the input. */
   coreTurnStartedAt?: string
-  /** The last turn of this input that Core said was over: `usage` is counted under it. None: Core has not said it, and it is counted when it does. */
+  /** The last turn of this input that Core said was over, whose `usage` this is. None: Core has not said it, and it is counted when it does. */
   closedTurnId?: string
   /** Core's typed cause of a failed turn (contract 5.25): the provider's service or network failed. */
   failure?: { kind: 'provider_unavailable'; network: boolean }
 }
 
-/** Sum per-turn usage deltas; null stays null only when every side is unknown. */
-export function addUsage(a: Usage | null, b: Usage | null | undefined): Usage | null {
-  if (!b) return a
-  if (!a) return b
-  const sum = (x: number | null, y: number | null): number | null => (x === null && y === null ? null : (x ?? 0) + (y ?? 0))
-  return {
-    inputTokens: sum(a.inputTokens, b.inputTokens),
-    outputTokens: sum(a.outputTokens, b.outputTokens),
-    cacheReadTokens: sum(a.cacheReadTokens, b.cacheReadTokens),
-    cacheWriteTokens: sum(a.cacheWriteTokens, b.cacheWriteTokens),
-    totalTokens: sum(a.totalTokens, b.totalTokens),
-    costUsd: sum(a.costUsd, b.costUsd),
-    // One estimated part makes the total an estimate.
-    costEstimated: a.costEstimated || b.costEstimated,
-    model: b.model ?? a.model,
-  }
-}
-
-function toNormalised(usage: Usage | null | undefined, prompts: PromptRange | null): NormalisedResult | undefined {
+function toNormalised(usage: Usage | undefined, prompts: PromptRange | null): NormalisedResult | undefined {
   if (!usage) return undefined
   const result: NormalisedResult = {}
   if (usage.inputTokens !== null) result.tokens_in = usage.inputTokens
@@ -240,8 +222,8 @@ export function createCoreSessionRunner(context: CoreSessionTurnContext): (hooks
     /** What this runner sent, and what of it no turn has read yet. */
     const sent = new Set([inputId]), unread = new Set([inputId])
     let awaitingCorrection = false
-    let carriedUsage: Usage | null = null
-    /** Over every turn followed: a correction starts another, in the same context. */
+    /** How full the context was before the turn that is followed, and how long the prompts of that turn were. */
+    let contextBefore = context.contextTokens
     let prompts: PromptRange | null = null
     const unsubscribers: Array<() => void> = []
     let resolveDone!: (value: CoreInvocationResult) => void
@@ -262,7 +244,7 @@ export function createCoreSessionRunner(context: CoreSessionTurnContext): (hooks
         try { context.onReleased?.(id) } catch { /* projection hand-over is best-effort */ }
       }
       if (extra.error) emit({ kind: 'error', message: extra.error })
-      const usage = toNormalised(addUsage(carriedUsage, extra.usage), prompts)
+      const usage = toNormalised(extra.usage, prompts)
       resolveDone({ code, timedOut: false, spawnFailed: false, events, lastResultEvent: null, sessionId: providerRef ?? opts?.sessionId ?? null, stderrTail: '', child: null, ...(usage ? { usage } : {}), ...(turnId ? { coreTurnId: turnId } : {}), ...(turnStartedAt ? { coreTurnStartedAt: turnStartedAt } : {}), ...(closedTurnId ? { closedTurnId } : {}), ...(extra.errorCode ? { errorCode: extra.errorCode } : {}), ...(extra.failure ? { failure: extra.failure } : {}) })
     }
     /** Core journaled the input: it can no longer be lost (receipt `received`). */
@@ -322,12 +304,13 @@ export function createCoreSessionRunner(context: CoreSessionTurnContext): (hooks
           return
         case 'turn.started':
           for (const id of event.inputIds) unread.delete(id)
-          if (event.inputIds.includes(inputId)) { turnId = event.turnId; turnStartedAt ??= event.at; started(event.turnId) }
+          if (event.inputIds.includes(inputId)) { turnId = event.turnId; turnStartedAt = event.at; started(event.turnId) }
           else if (awaitingCorrection && event.inputIds.some((id) => pendingInterrupts.has(id))) {
             // Follow the correction's turn: its output continues this user turn.
             for (const id of event.inputIds) pendingInterrupts.delete(id)
             awaitingCorrection = false
             turnId = event.turnId
+            turnStartedAt = event.at
             streamed = ''
           }
           return
@@ -351,11 +334,11 @@ export function createCoreSessionRunner(context: CoreSessionTurnContext): (hooks
           closedTurnId = turnId
           // Core's measurement of the provider context (the mission's context ring reads it).
           if (event.context) emit({ kind: 'other', type: CORE_CONTEXT_USAGE_EVENT, raw: { ...event.context } })
-          prompts = promptRangeOf(context.contextTokens, event.context) ?? prompts
+          prompts = promptRangeOf(contextBefore, event.context)
+          contextBefore = event.context?.usedTokens ?? contextBefore
           if (pendingInterrupts.size > 0) {
-            // Cut by (or finished before) a correction: keep its usage and wait for the correction's turn.
+            // Cut by (or finished before) a correction: wait for the correction's turn.
             if (event.status === 'completed' && event.text.startsWith(streamed) && event.text.length > streamed.length) emit({ kind: 'text-delta', text: event.text.slice(streamed.length) })
-            carriedUsage = addUsage(carriedUsage, event.usage)
             turnId = null
             awaitingCorrection = true
             return
