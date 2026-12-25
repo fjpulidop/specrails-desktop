@@ -115,11 +115,11 @@ describe('building a Spec', () => {
   it('applies the agent’s amendment when it works alone and leaves it for the person when it does not', () => {
     const e = env()
     const alone = building(e, 'alone')
-    expect(amendByAgent(e, alone, { change: 'changed', criterionId: 'C1', text: 'There is an Export button in the toolbar.', reason: 'The list has no room.' }).amendment).toMatchObject({ state: 'applied', by: 'agent' })
+    expect(amendByAgent(e, alone, [{ change: 'changed', criterionId: 'C1', text: 'There is an Export button in the toolbar.', reason: 'The list has no room.' }]).amendments).toMatchObject([{ state: 'applied', by: 'agent' }])
     const other = env()
     other.projectHome = path.join(root, 'home-2'); other.ticketStorePath = path.join(root, 'project', '.specrails', 'other.json')
     const live = building(other, 'live')
-    expect(amendByAgent(other, live, { change: 'retired', criterionId: 'C2', reason: 'Not needed.' }).amendment).toMatchObject({ state: 'pending' })
+    expect(amendByAgent(other, live, [{ change: 'retired', criterionId: 'C2', reason: 'Not needed.' }]).amendments).toMatchObject([{ state: 'pending' }])
     expect(loadSpec(other, live).record.criteria.every(criterion => !criterion.retiredBy)).toBe(true)
   })
 

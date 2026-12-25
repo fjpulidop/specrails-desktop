@@ -1,8 +1,8 @@
 /** What the routes of a build take in and give back, between their JSON and the build itself. */
-import type { ProofKind } from '../../specs/domain/spec-record'
+import type { AmendmentChange, ProofKind } from '../../specs/domain/spec-record'
 import type { DeliveryAnswer } from '../domain/delivery-answer'
 import { verificationForAgent } from '../domain/verification'
-import type { DecisionInput, ProofInput, ProofRefusal } from './build-service'
+import type { AmendmentInput, DecisionInput, ProofInput, ProofRefusal } from './build-service'
 import type { DeliverOutcome } from './deliver-service'
 
 type Row = Record<string, unknown>
@@ -22,6 +22,17 @@ export function proofInputs(body: unknown): ProofInput[] | null {
 }
 /** `{ decisions: [{ text, reason, criteria?, outsideSpec? }] }`, or one. */
 export const decisionInputs = (body: unknown): DecisionInput[] => rowsOf(body, 'decisions').map(given => ({ text: text(given.text), reason: text(given.reason), ...(Array.isArray(given.criteria) ? { criteria: given.criteria.map(String) } : {}), ...(given.outsideSpec === true ? { outsideSpec: true } : {}) }))
+
+const CHANGES: readonly AmendmentChange[] = ['added', 'changed', 'retired']
+/** `{ amendments: [{ change: added | changed | retired, criterionId?, text?, kind?, shown?, reason? }], reason? }`, or one. One without a reason has the shared one. Null when one of them does not say what it does. */
+export function amendmentInputs(body: unknown): AmendmentInput[] | null {
+  const shared = text(rowOf(body).reason)
+  const read = rowsOf(body, 'amendments').map((given): AmendmentInput | null => {
+    const change = CHANGES.find(item => item === given.change), said = (key: 'criterionId' | 'text' | 'shown'): object => typeof given[key] === 'string' ? { [key]: given[key] } : {}
+    return change ? { change, ...said('criterionId'), ...said('text'), ...(given.kind === 'judgement' || given.kind === 'checkable' ? { kind: given.kind } : {}), ...said('shown'), reason: text(given.reason) || shared } : null
+  })
+  return !read.length || read.includes(null) ? null : read as AmendmentInput[]
+}
 
 /** The proofs that were not registered, each with why and what its run said. */
 export const refusedProofs = (refused: readonly ProofRefusal[]): Array<{ criterionId: string; error: string; detail: string; details?: string[] }> =>

@@ -6,7 +6,7 @@ import { McpToolError, toolResponse } from '../../tools/envelope'
 import type { DeliveryAnswer } from '../../../modules/harness/domain/delivery-answer'
 import type { ProofInput } from '../../../modules/harness/runtime/build-service'
 import { inLine } from '../core/cloud'
-import { HOW_TO_BUILD, WORK_WAIT, decided, decisionsOf, deliveryAnswered, deliveryOf, proofsOf, proven, refusalText, stillRunning, verified, type Checkout, type ProvenAnswer, type VerifiedAnswer } from './mission-build'
+import { HOW_TO_BUILD, WORK_WAIT, amended, amendmentsOf, decided, decisionsOf, deliveryAnswered, deliveryOf, proofsOf, proven, refusalText, stillRunning, verified, type Checkout, type ProvenAnswer, type VerifiedAnswer } from './mission-build'
 import { AGREE_DESCRIPTION, HOW_TO_AGREE, agreeAction, specIdOf } from './mission-agree'
 import { INTENT_DESCRIPTION, intentAction } from './mission-intent'
 
@@ -41,7 +41,7 @@ export const SPEC_DESCRIPTION = INTENT_DESCRIPTION + AGREE_DESCRIPTION
   + 'deliver ends the work in one call (input: {proofs: [{command, shows: {C1: the name of the test that shows it}}, {criterion, artifact, note?}, {criterion, note}], decisions: [{text, reason, criteria?, outsideSpec?}]}, with only what you have not sent yet). Specrails writes the decisions, runs every proof and the project\'s checks once on the content as it is, has an independent reviewer read that same content against the Spec, and then commits, pushes and opens the pull request itself. A proof that does not pass is not registered: it is kept and runs again with the next deliver, so it is sent again only to change it. It stops at the first thing that is missing and tells you exactly what: put it right and call it again. With the person present it stops before publishing: once they say yes, input: {confirmed: true, words: what they wrote} publishes what they were shown. What the review left without blocking comes in the answer. The Spec is done when deliver says so, not before. You never commit to deliver, push or open a pull request yourself. '
   + 'prove (input: {proofs}, or one alone: {criterion, command? | artifact?, note?}) registers proofs before the end. The command is a line, a list or {command, args, cwd?}, with repository beside it when the Spec works in several; it runs first, and one that does not pass is refused. A criterion for the person to judge takes a note saying where to look. '
   + 'decide (input: {text, reason, criteria?, outsideSpec?}, or {decisions: [...]}) records what you settled and the Spec did not say; outsideSpec true marks a repair outside what the Spec asked for, done because it stood in the way. '
-  + 'amend (input: {change: added | changed | retired, criterion?, text?, kind?, shown?, reason, words?}) changes a criterion: with the person present it waits for their answer, and applies at once when words is all they wrote asking for it, copied; alone it applies at once. '
+  + 'amend (input: {change: added | changed | retired, criterion?, text?, kind?, shown?, reason, words?}, or several at once in amendments) changes the criteria: with the person present it waits for their answer, and applies at once when words is all they wrote asking for it, copied; alone it applies at once. '
   + 'verify (input: {only?: [criterion or check key]}) runs the checks and the proofs without delivering; deliver does not need it. Every failure comes classified as new (yours), preexisting (it already failed), flaky or environment, and content that already passed is not verified again. Run single tests in your own shell. '
   + 'stop (input: {reason, rule?}) is for when you work alone and need something only a person has: it ends the work without a delivery and says why. rule: machine or keepTheBar when going on would break that rule, else personOnly. '
 
@@ -83,7 +83,6 @@ function field(args: Record<string, unknown>): Record<string, unknown> {
 /** How each action is sent: shown whenever a call cannot be read. */
 const HOW: Record<string, string> = {
   ...HOW_TO_AGREE, ...HOW_TO_BUILD,
-  amend: "specrails_mission({ action: 'amend', input: { change: 'changed', criterion: 'C2', text: 'the new wording', reason: 'why' } }) (change: added | changed | retired; added needs text and no criterion; retired needs no text; words: what the person wrote, copied, when they asked for it; spec: its id, when it is not the one you build)",
   stop: "specrails_mission({ action: 'stop', input: { reason: 'what only a person can give, and why nothing else is left to do' } })",
 }
 /** The form of a call could not be read: the agent's to put right, never a failure of Specrails. */
@@ -161,16 +160,8 @@ export async function specAction(ctx: McpToolContext, args: Record<string, unkno
       return decided(await ask(ctx, 'POST', `${build}/decisions`, { decisions }) as { decisions: Array<{ id: string }> })
     }
     case 'amend': {
-      const change = str(input.change).toLowerCase()
-      if (change !== 'added' && change !== 'changed' && change !== 'retired') badForm('amend', 'An amendment says what it does: added, changed or retired.', input)
-      const reason = first(input, ['reason', 'why'])
-      if (!reason) badForm('amend', 'An amendment needs its reason.', input)
-      const words = str(input.words), shown = str(input.shown)
-      const body = await ask(ctx, 'POST', `${build}/amendments`, { change, criterionId: first(input, ['criterion', 'criterionId']) || undefined, text: input.text, kind: input.kind, ...(shown ? { shown } : {}), reason, ...(words ? { words } : {}) }) as { amendment: { id: string; state: string; criterionId: string }; criteria: unknown; spec: { state: string; conversationId?: string } }
-      const pending = body.amendment.state === 'pending', isElsewhere = !!body.spec.conversationId && body.spec.conversationId !== conversationId
-      const next = !isElsewhere ? '' : body.spec.state === 'building' ? ` Spec ${id} is built by itself: it is not delivered without it.` : body.spec.state === 'delivered' ? ` Nobody is at Spec ${id} now. Tell the one who built it what changed, with specrails_missions(send) to mission:${body.spec.conversationId}: it does it and delivers it again.` : ` Nobody builds Spec ${id} now: they start it again from its card.`
-      return toolResponse({ amendment: body.amendment.id, state: body.amendment.state, criterion: body.amendment.criterionId, criteria: body.criteria },
-        { summary: pending ? `${body.amendment.id} waits for the person's answer; the criteria stand as they were until then. Go on with what does not depend on it.` : `${body.amendment.id} is applied and written in the Spec with its reason.${next}` })
+      const amendments = amendmentsOf(input, refuse), words = str(input.words)
+      return amended(id, conversationId, await ask(ctx, 'POST', `${build}/amendments`, { amendments, ...(words ? { words } : {}) }) as Parameters<typeof amended>[2])
     }
     case 'prove': {
       const proofs = proofsOf(input, repositories, refuse)

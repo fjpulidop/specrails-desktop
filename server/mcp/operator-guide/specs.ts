@@ -161,9 +161,10 @@ and a delivery. What each action takes goes inside \`input\`.
 - **decide** \`{text, reason}\` when you settle something the Spec did not say
   (\`outsideSpec: true\` for a repair outside what it asked, done because it
   stood in the way).
-- **amend** \`{change: added | changed | retired, criterion, text, reason}\`:
-  live it waits for the person's answer, or applies at once with \`words\`, all
-  they wrote asking for it, copied; alone it applies at once.
+- **amend** \`{change: added | changed | retired, criterion, text, reason}\`, or
+  several at once, \`{amendments: [...], reason}\`: live it waits for the
+  person's answer, or applies at once with \`words\`, all they wrote asking for
+  it, copied; alone it applies at once.
 - **verify** runs the checks and the proofs without delivering. Each failure
   comes classified: new (yours), preexisting (it already failed at the start),
   flaky, or environment (something missing on the machine: yours to fix).
