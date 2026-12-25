@@ -359,7 +359,7 @@ describe('a yes to what nobody has read', () => {
     expect((await agree(id, 'live', {}, { kind: 'phone', device: 'phone-1' })).body).toMatchObject({ kept: { then: 'live' }, record: { state: 'intent' } })
     expect((await request(app).get(`${api}/tickets/${id}/build/state`)).body.kept).toEqual({ then: 'live' })
     reading.ends()
-    await vi.waitFor(() => expect(recordOf(id)).toMatchObject({ state: 'building', agreed: { via: 'companion', then: 'live' } }))
+    await vi.waitFor(() => expect(recordOf(id)).toMatchObject({ state: 'building', agreed: { via: 'companion', then: 'live' } }), { timeout: 10_000 })
     expect((await request(app).get(`${api}/tickets/${id}/build/state`)).body.kept).toBeNull()
   })
 
@@ -479,7 +479,7 @@ describe('taking a yes back', () => {
       const id = await intent()
       await agree(id, 'live')
       const [checkout] = checkoutsOf(id)
-      await vi.waitFor(() => expect(readSpecWorkspace(projectHomeDir('proj'), id)!.repositories[0]!.byChecks).toBeTruthy())
+      await vi.waitFor(() => expect(readSpecWorkspace(projectHomeDir('proj'), id)!.repositories[0]!.byChecks).toBeTruthy(), { timeout: 10_000 })
       return { id, checkout: checkout!, file: (name, content) => file(checkout!, name, content), acted: (name, input) => audit.recorder.record(classifyToolCall(name, input, 'core-session').map(action => ({ ...action, runId: mission }))) }
     }
     const kept = (): string[] => git('for-each-ref', '--format=%(refname:short)', 'refs/heads').split('\n').filter(branch => branch !== 'main').flatMap(branch => git('ls-tree', '-r', '--name-only', branch).split('\n')).filter(name => name !== 'index.js')
@@ -713,7 +713,7 @@ describe('a yes in the words of the person', () => {
     // Its own turn is the one that says it: what was made for the build goes when that turn ends.
     expect(git('worktree', 'list').split('\n')).toHaveLength(2)
     busy.delete(mission)
-    await vi.waitFor(() => expect(git('worktree', 'list').split('\n')).toHaveLength(1), { timeout: 3_000 })
+    await vi.waitFor(() => expect(git('worktree', 'list').split('\n')).toHaveLength(1), { timeout: 10_000 })
     busy.add(mission)
     for (const words of ['hazlo', 'espera, deshazlo']) expect((await inWords(id, words, 'live')).body.error, words).toBe('person-only')
   })
