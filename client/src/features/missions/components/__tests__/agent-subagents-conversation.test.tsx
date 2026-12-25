@@ -106,6 +106,47 @@ describe('mission conversation with Core sub-agents', () => {
     expect(agentApi.stopMissionSubagents).toHaveBeenCalledWith('c1', undefined)
   })
 
+  it('tells a sub-agent in its card, not again in the line of what its turn did', async () => {
+    await mount([])
+    const turn = turnEvents(emit, 'c1', 'turn-7')
+    const cards = () => screen.queryAllByTestId('agent-subagents-card')
+    const lines = () => screen.queryAllByTestId(/^agent-(tool-row|turn-tools)$/).map(({ textContent }) => textContent)
+    const launch = async (id: string) => {
+      turn.call(id, 'Agent', { kind: 'agent', input: '{"description":"Read the prices"}', id: `work-${id}` })
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      const agent = node({ subagentId: id, launchedInTurnId: 'turn-7' })
+      emit({ type: 'agent_subagent', conversationId: 'c1', subagent: agent })
+      return () => {
+        emit({ type: 'agent_subagent', conversationId: 'c1', subagent: { ...agent, phase: 'idle', endedAt: new Date().toISOString() } })
+        turn.result(id, 'They are right.', { kind: 'agent', id: `work-${id}` })
+        turn.closeWork(`work-${id}`)
+      }
+    }
+    turn.say('Somebody reads the prices.', 'said-1')
+    turn.close('said-1')
+    const endOne = await launch('one')
+    // What the agent does beside it has its line, without it.
+    turn.call('read', 'Read', { kind: 'read', input: '{"file_path":"/repo/cart.js"}', id: 'work-one' })
+    await waitFor(() => expect(lines()).toEqual([expect.stringMatching(/^Reading[^+]*$/)]))
+    turn.result('read', 'total', { kind: 'read', id: 'work-one' })
+    endOne()
+    turn.say('Now the discounts.', 'said-2')
+    turn.close('said-2')
+    const endTwo = await launch('two')
+    endTwo()
+    turn.say('It is the sum.', 'said-3')
+    turn.close('said-3')
+    turn.done()
+    await waitFor(() => expect(inConversation('It is the sum.')).toBeInTheDocument())
+    await waitFor(() => expect(cards()).toHaveLength(2))
+    expect(lines()).toEqual(['Read 1 file'])
+    // The card of the second one stands alone where its line would be.
+    const order = [inConversation('Somebody reads the prices.'), screen.getByTestId('agent-turn-tools'), cards()[0], inConversation('Now the discounts.'), cards()[1], inConversation('It is the sum.')]
+    order.slice(1).forEach((element, index) => expect(order[index].compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING, String(index)).toBeTruthy())
+    expect(cards()[1].closest('[data-mission-message]')).toHaveClass('pt-3')
+    expect(cards()[1].parentElement).not.toHaveClass('pt-3')
+  })
+
   it('in Intent, shows the Intent session sub-agents in the same card under the Intent turn', async () => {
     const flowMode: MissionExtensions = { useConversationMode: () => ({ attributes: { 'data-flow': 'active' }, gitBranch: null, interruptWhileBusy: true }) }
     vi.mocked(agentApi.getAgentConversation).mockResolvedValue({ conversation: conv, messages })

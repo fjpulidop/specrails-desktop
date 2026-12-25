@@ -11,7 +11,7 @@ import { useSecondsSince } from '../hooks/useSecondsSince'
 import { getWorkCalls } from '../lib/agent-api'
 import { toolCallTarget, type ToolCallView } from '../lib/tool-activity'
 import { toolLabel } from '../lib/tool-label'
-import { elapsedWords, endWords, workWords, type TurnEnd, type TurnWork } from '../lib/turn-work'
+import { elapsedWords, endWords, withoutAgents, workWords, type TurnEnd, type TurnWork } from '../lib/turn-work'
 import { AgentToolCallList } from './AgentToolCalls'
 
 /** The call that runs: what it is, on what, and for how long from its second second on. `more`: others that run beside it. */
@@ -29,8 +29,10 @@ function RunningCall({ call, more, isFirst }: { call: ToolCallView; more: number
   )
 }
 
+const beside = (hasAgentsCard: boolean, calls: readonly ToolCallView[]): readonly ToolCallView[] => hasAgentsCard ? calls.filter((call) => call.do !== 'agent') : calls
+
 /** The calls of a group: the ones that this window has seen, and from the journal of its session the ones that it has not. */
-function WorkCalls({ id, conversationId, total, seen, isLive }: { id: string; conversationId: string; total: number; seen: readonly ToolCallView[]; isLive: boolean }) {
+function WorkCalls({ id, conversationId, total, seen, hasAgentsCard, isLive }: { id: string; conversationId: string; total: number; seen: readonly ToolCallView[]; hasAgentsCard: boolean; isLive: boolean }) {
   const { t } = useTranslation('agent')
   const [read, setRead] = useState<readonly ToolCallView[] | null>(null)
   const [hasFailed, setHasFailed] = useState(false)
@@ -47,7 +49,7 @@ function WorkCalls({ id, conversationId, total, seen, isLive }: { id: string; co
       : <p className="flex min-h-6 items-center text-caption text-muted-foreground">{t('subagents.loadingActivity')}</p>
   }
   const heard = new Map(seen.map((call) => [call.id, call]))
-  const calls = read ? [...read.map((call) => heard.get(call.id) ?? call), ...seen.filter((call) => !read.some(({ id: known }) => known === call.id))] : seen
+  const calls = read ? [...beside(hasAgentsCard, read).map((call) => heard.get(call.id) ?? call), ...seen.filter((call) => !read.some(({ id: known }) => known === call.id))] : seen
   return <AgentToolCallList calls={calls} live={isLive} visible={isLive ? undefined : Infinity} testId="agent-turn-tool-calls" />
 }
 
@@ -58,15 +60,18 @@ let beginsShown = false
  * What a group of calls did: `Read 4 files · ran 3 commands · 1 failed · 34s`, and while one runs, what it is. It is the
  * same line from its first call on, always as tall, and opens the calls.
  */
-export const TurnWorkLine = memo(function TurnWorkLine({ id, conversationId, work, isLive }: {
+export const TurnWorkLine = memo(function TurnWorkLine({ id, conversationId, work: whole, isLive, hasAgentsCard = false }: {
   id: string
   conversationId: string
   work: TurnWork
   /** Its turn runs: a call without a result is one that has not ended. */
   isLive: boolean
+  /** The sub-agents that it launched have a card, which tells them and their time: the line tells what was done beside them. */
+  hasAgentsCard?: boolean
 }) {
   const { t } = useTranslation('agent')
-  const seen = usePieceCalls(id)
+  const work = hasAgentsCard ? withoutAgents(whole) : whole
+  const seen = beside(hasAgentsCard, usePieceCalls(id))
   const mayGrow = isLive && work.endedAt === null
   const [isShown, setIsShown] = useState(() => mayGrow && beginsShown)
   const isRunning = isLive && work.running > 0
@@ -91,7 +96,7 @@ export const TurnWorkLine = memo(function TurnWorkLine({ id, conversationId, wor
       {failed && <span className="shrink-0 text-destructive">{(did.length > 0 || asked) && ' · '}{failed}</span>}
       {newest && <RunningCall key={newest.id} call={newest} more={work.running - 1} isFirst={did.length === 0} />}
       {isRunning && !newest && did.length === 0 && <span>{t('activity.tool.working')}</span>}
-      {time && <span className="shrink-0 tabular-nums"> · {time}</span>}
+      {time && work === whole && <span className="shrink-0 tabular-nums"> · {time}</span>}
     </>
   )
   const testId = isRunning ? 'agent-tool-row' : 'agent-turn-tools'
@@ -112,7 +117,7 @@ export const TurnWorkLine = memo(function TurnWorkLine({ id, conversationId, wor
         {line}
         <ChevronRight className={cn('h-3 w-3 shrink-0 transition-transform motion-reduce:transition-none', isShown && 'rotate-90')} aria-hidden />
       </button>
-      {isShown && <WorkCalls id={id} conversationId={conversationId} total={work.calls} seen={seen} isLive={isLive} />}
+      {isShown && <WorkCalls id={id} conversationId={conversationId} total={work.calls} seen={seen} hasAgentsCard={hasAgentsCard} isLive={isLive} />}
     </div>
   )
 })

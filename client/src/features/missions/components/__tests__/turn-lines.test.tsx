@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const getWorkCalls = vi.hoisted(() => vi.fn())
@@ -83,6 +83,26 @@ describe('what the agent did, in a line', () => {
     render(line({ calls: 2, running: 0, did: [{ do: 'run', n: 2 }], endedAt: AT, canOpen: true }))
     fireEvent.click(screen.getByRole('button', { expanded: false }))
     expect(await screen.findByRole('alert')).toBeInTheDocument()
+  })
+
+  it('leaves to their card the sub-agents that have one: at work, over and opened, with the time that was also theirs', async () => {
+    const apart = (some: Partial<TurnWork>) => <TurnWorkLine id="w1" conversationId="c1" work={work({ canOpen: true, ...some })} isLive hasAgentsCard />
+    const sub = call('sub', { do: 'agent', tool: 'Agent', input: '{"description":"Read the prices"}' })
+    seen.calls = [call('one'), sub]
+    const { rerender } = render(apart({ calls: 2, running: 2, agents: { calls: 1, running: 1, failed: 0 } }))
+    expect(screen.getByTestId('agent-tool-row').textContent).toBe('Terminalnpm test')
+    seen.calls = [call('one', { output: 'ok' }), sub]
+    rerender(apart({ calls: 2, running: 1, did: [{ do: 'run', n: 1 }], agents: { calls: 1, running: 1, failed: 0 } }))
+    expect(screen.getByTestId('agent-turn-tools').textContent).toBe('Ran 1 command')
+    seen.calls = []
+    rerender(apart({ calls: 3, running: 0, failed: 1, did: [{ do: 'run', n: 1 }, { do: 'agent', n: 2 }], agents: { calls: 2, running: 0, failed: 1 }, endedAt: '2026-12-25T10:00:34.000Z' }))
+    expect(screen.getByTestId('agent-turn-tools').textContent).toBe('Ran 1 command')
+    vi.useRealTimers()
+    getWorkCalls.mockResolvedValueOnce([sub, call('one', { output: 'from the journal' }), { ...sub, id: 'other' }])
+    fireEvent.click(screen.getByTestId('agent-turn-tools'))
+    expect(await screen.findByText('from the journal')).toBeInTheDocument()
+    expect(within(screen.getByTestId('agent-turn-tool-calls')).getAllByTestId('agent-tool-row')).toHaveLength(1)
+    fireEvent.click(screen.getByTestId('agent-turn-tools'))
   })
 
   it('opens the next group that runs as the person left the last one', () => {

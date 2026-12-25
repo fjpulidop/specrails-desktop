@@ -36,6 +36,7 @@ export function turnEvents(send: (message: unknown) => void, conversationId: str
       groups.set(id, group)
       group.calls++
       group.running++
+      if (kind === 'agent') group.agents = { failed: 0, ...group.agents, calls: (group.agents?.calls ?? 0) + 1, running: (group.agents?.running ?? 0) + 1 }
       send({ type: 'agent_tool', ...base, workId: id, do: kind, work: structuredClone(group), tool, toolId, ...(input ? { input } : {}), ...more, timestamp: now() })
     },
     result(toolId: string, output: string, { kind = 'tool', id = `${turnId}:work`, isError = false }: { kind?: WorkKind; id?: string; isError?: boolean } = {}): void {
@@ -43,6 +44,7 @@ export function turnEvents(send: (message: unknown) => void, conversationId: str
       group.running--
       if (isError) group.failed++
       else count(group, kind)
+      if (kind === 'agent') group.agents = { ...group.agents!, running: group.agents!.running - 1, failed: group.agents!.failed + Number(isError) }
       send({ type: 'agent_tool_result', ...base, workId: id, do: kind, work: structuredClone(group), toolId, output, ...(isError ? { isError } : {}), timestamp: now() })
     },
     closeWork(id = `${turnId}:work`): void {

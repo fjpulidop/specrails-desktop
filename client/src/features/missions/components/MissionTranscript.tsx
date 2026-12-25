@@ -236,9 +236,13 @@ export function MissionTranscript({ inline, elsewhere, answersWhileBusy, onPickO
   // System rows are app-authored records, not chat bubbles: a card or a line each. Anything unrecognised (a new kind,
   // or a card of a mission from before Specs) is skipped instead of leaking raw JSON, with a one-shot warn so a NEW
   // kind is noticed.
-  const systemRow = ({ row, isLive, isOpen }: TranscriptItem): ReactNode => {
+  const systemRow = ({ key, row, isLive, isOpen }: TranscriptItem): ReactNode => {
     const line = turnRowOf(row)
-    if (line?.kind === 'turn-work') return <TurnWorkLine id={row.id} conversationId={row.conversation_id} work={line} isLive={isLive || isOpen} />
+    if (line?.kind === 'turn-work') {
+      const hasAgentsCard = placement.launchedFrom.has(key)
+      if (hasAgentsCard && line.calls === line.agents?.calls) return null
+      return <TurnWorkLine id={row.id} conversationId={row.conversation_id} work={line} isLive={isLive || isOpen} hasAgentsCard={hasAgentsCard} />
+    }
     if (line) return <TurnEndLine end={line} />
     // tapflow: a run of the app's own tests (XCTest, Gradle, Flutter, Jest).
     const mobileTests = parseMobileTestsRow(row.content)
@@ -321,13 +325,14 @@ export function MissionTranscript({ inline, elsewhere, answersWhileBusy, onPickO
     if (content === null && !isNewHere && !agents) return null
     // These ids are only of this window until the server has the row.
     const selectionId = isOpen || row.id.startsWith('local-') || row.id.startsWith('err-') ? undefined : row.id
+    // The card stands in the place of a line that has nothing else to tell.
     return (
-      <div key={key} data-mission-message={selectionId} className={GAP[gap]}>
+      <div key={key} data-mission-message={selectionId} className={GAP[content === null && gap === 'work' ? 'piece' : gap]}>
         {isNewHere && <NewSinceAwayDivider />}
         {row.source_message_id && row.role !== 'user' && !turnRowOf(row)
           ? <fieldset disabled className="min-w-0" aria-label={t('selection.inherited')}>{content}</fieldset>
           : content}
-        {agents && <div className="pt-3">{subagentCard(agents)}</div>}
+        {agents && <div className={content === null ? undefined : 'pt-3'}>{subagentCard(agents)}</div>}
       </div>
     )
   }

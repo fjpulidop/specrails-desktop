@@ -179,7 +179,13 @@ describe('placeSubagents', () => {
     expect(atEnd.map((group) => group.map((one) => one.subagentId))).toEqual([['old']])
   })
 
+  it('says what launched the agents that have a card, wherever it is; a command in the background is not one', () => {
+    const view = viewOf(agent(6, 't1', 'sh', { agentType: 'shell' }), agent(12, 't1', 'a', { phase: 'running' }))
+    expect([...placeSubagents(view, items, new Set(['t1'])).launchedFrom]).toEqual(['work'])
+    expect([...placeSubagents(view, items, new Set()).launchedFrom]).toEqual(['work'])
+  })
+
   it('has nowhere to put none', () => {
-    expect(placeSubagents(undefined, items, new Set())).toEqual({ under: new Map(), atEnd: [] })
+    expect(placeSubagents(undefined, items, new Set())).toEqual({ under: new Map(), atEnd: [], launchedFrom: new Set() })
   })
 })

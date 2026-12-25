@@ -144,7 +144,8 @@ first word the id of the row that it becomes, so it is one element from then on:
   ([`stream-markdown-blocks.ts`](lib/stream-markdown-blocks.ts)).
 - **The line of work** ([`TurnLines`](components/TurnLines.tsx), words in [`turn-work.ts`](lib/turn-work.ts)): `Read 4 files · ran 3
   commands · 1 failed · 34s`, with colour only for what failed, and while a call runs, what it is
-  ([`tool-label.ts`](lib/tool-label.ts)). It opens its calls
+  ([`tool-label.ts`](lib/tool-label.ts)). Sub-agents are told by their card ([`placeSubagents`](lib/mission-sessions.ts)), so the line
+  that launched them tells only what was done beside them, and is not drawn when that is nothing. It opens its calls
   ([`AgentToolCalls`](components/AgentToolCalls.tsx), model in [`tool-activity.ts`](lib/tool-activity.ts)): name, short arguments,
   duration, input, output, and the diff of an edit. The ones that this window has not seen are read from Core's journal; where it is
   not, the line is plain text.

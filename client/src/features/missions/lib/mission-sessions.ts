@@ -202,8 +202,10 @@ interface SubagentPlacement {
   under: ReadonlyMap<string, AgentSubagent[]>
   /** At work for the turn that runs, or with nothing above them yet: they go at the end. */
   atEnd: AgentSubagent[][]
+  /** What launched them, by its key, wherever they are drawn. A command in the background is not an agent. */
+  launchedFrom: ReadonlySet<string>
 }
-const NOWHERE: SubagentPlacement = { under: new Map(), atEnd: [] }
+const NOWHERE: SubagentPlacement = { under: new Map(), atEnd: [], launchedFrom: new Set() }
 
 /**
  * Where the agents that a mission launched are drawn, once: under what the agent was doing when it launched them (the
@@ -236,10 +238,12 @@ export function placeSubagents(
   }
   const under = new Map<string, AgentSubagent[]>()
   const atEnd: AgentSubagent[][] = []
+  const launchedFrom = new Set<string>()
   for (const [place, group] of groups) {
+    if (place !== null && group.some(({ agentType }) => agentType !== 'shell')) launchedFrom.add(place)
     const isAtWork = group.some((node) => isLiveSubagent(node) && !!node.launchedInTurnId && runningTurns.has(node.launchedInTurnId))
     if (place === null || isAtWork) atEnd.push(group)
     else under.set(place, group)
   }
-  return { under, atEnd }
+  return { under, atEnd, launchedFrom }
 }

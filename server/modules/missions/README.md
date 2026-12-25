@@ -145,7 +145,8 @@ Core ([the projector](runtime/mission-session-projector.ts)) and for those that 
 - **What is closed** is a row of `agent_messages`, stored in the transaction that moves the cursor. Its id comes from the turn
   and its place in it, so reading the journal again never doubles it, and `created_at` is when it began, with milliseconds: the
   order in which it is read. `core_turn_id` is its turn. What was said is a message of the agent. The work is a system row
-  `{"kind":"turn-work", …}` with how many calls, of what kind, and how long: never a command, a path or an output.
+  `{"kind":"turn-work", …}` with how many calls, of what kind, how many launched sub-agents (`agents`), and how long: never a
+  command, a path or an output. Moving the plan and waiting for a sub-agent are not calls that count.
 - **What it cost** is a row of `agent_invocations` for each turn of Core, of its own id, written in the transaction that reads
   its end: also of one that the next message cut, and of one that nobody followed.
 - **How it ended**, when it did not end by itself, is a row `{"kind":"turn-end", …}` with a code (`stopped` by the person;

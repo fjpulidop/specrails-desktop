@@ -32,8 +32,8 @@ describe('the calls of a group', () => {
   it.each([500, 2, 1])('are its own, whole and in their order, however many events are read at a time (%i)', async (size) => {
     const read = journal(TURN, size)
     expect(await readWorkCalls(read, { first: 2, last: 5, count: 2 })).toEqual([
-      { id: 'a', tool: 'Read', input: '{"file_path":"/repo/a.ts"}', output: 'const a = 1', at: at(2), doneAt: at(5) },
-      { id: 'b', tool: 'Bash', input: '{"command":"npm test"}', output: '1 failed', isError: true, at: at(3), doneAt: at(4) },
+      { id: 'a', tool: 'Read', do: 'read', input: '{"file_path":"/repo/a.ts"}', output: 'const a = 1', at: at(2), doneAt: at(5) },
+      { id: 'b', tool: 'Bash', do: 'run', input: '{"command":"npm test"}', output: '1 failed', isError: true, at: at(3), doneAt: at(4) },
     ])
     expect(read.mock.calls[0]).toEqual([1])
   })

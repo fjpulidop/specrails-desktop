@@ -4,14 +4,15 @@ import { callOutcome, touchedBy, workKindOf, workOf, type TurnCall } from '../do
 
 describe('what a call did', () => {
   it.each([
-    ['Read', 'read'], ['commandExecution', 'run'], ['fileChange', 'edit'], ['Glob', 'search'], ['WebFetch', 'web'], ['agent.spawnAgent', 'agent'], ['TodoWrite', 'plan'], ['TaskList', 'plan'], ['ToolSearch', 'plan'],
+    ['Read', 'read'], ['commandExecution', 'run'], ['fileChange', 'edit'], ['Glob', 'search'], ['WebFetch', 'web'], ['agent.spawnAgent', 'agent'], ['TodoWrite', 'plan'], ['TaskList', 'plan'], ['ToolSearch', 'plan'], ['agent.wait', 'plan'],
     ['mcp__specrails__specrails_specs', 'app'], ['specrails.specrails_missions', 'app'],
-    ['github.search_issues', 'tool'], ['mcp__web__fetch', 'tool'], ['agent.wait', 'tool'],
+    ['github.search_issues', 'tool'], ['mcp__web__fetch', 'tool'],
   ])('%s is %s', (tool, kind) => { expect(workKindOf(tool)).toBe(kind) })
 
   it.each([
     ['integrations', 'code_read', 'read'], ['integrations', 'code_tree', 'search'], ['integrations', 'code_find', 'search'], ['integrations', 'code_search', 'search'], ['integrations', 'plugins_list', 'app'],
     ['mission', 'plan', 'plan'], ['mission', 'acknowledge_inputs', 'plan'], ['mission', 'overview', 'app'], ['specs', 'code_read', 'app'],
+    ['mission', 'subagent_start', 'agent'], ['mission', 'subagent_wait', 'plan'], ['mission', 'subagent_list', 'plan'], ['mission', 'subagent_stop', 'plan'],
   ])('what is done through specrails_%s %s is %s', (own, action, kind) => {
     expect(workKindOf(`mcp__specrails__specrails_${own}`, { action })).toBe(kind)
     expect(workKindOf(`specrails.specrails_${own}`, { action })).toBe(kind)
@@ -51,6 +52,14 @@ describe('what a group of calls did', () => {
       call('8', { do: 'plan' }),
     ] }, null)
     expect(work).toEqual({ kind: 'turn-work', v: 1, turnId: 't', startedAt, endedAt: null, calls: 7, running: 0, failed: 2, asked: 0, did: [{ do: 'read', n: 3 }, { do: 'run', n: 2 }, { do: 'edit', n: 2, added: 3, removed: 1 }] })
+  })
+
+  it('says how many of them were sub-agents, which some screens tell apart', () => {
+    const work = workOf('t', { startedAt, calls: [
+      call('1', {}), call('2', { state: 'failed' }), call('3', { do: 'agent' }), call('4', { do: 'agent', state: 'failed' }), call('5', { do: 'agent', endedAt: null, state: 'running' }),
+    ] }, null)
+    expect(work).toMatchObject({ calls: 5, running: 1, failed: 2, agents: { calls: 3, running: 1, failed: 1 } })
+    expect(workOf('t', { startedAt, calls: [call('1', {})] }, null)).not.toHaveProperty('agents')
   })
 
   it('takes the time of its calls, not of what came after them', () => {

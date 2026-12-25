@@ -20,6 +20,8 @@ export interface TurnWork {
   asked: number
   /** What is over, by kind, in the order it was first done. `n`: files for `read` and `edit`, calls for the rest. */
   did: Array<{ do: WorkKind; n: number; added?: number; removed?: number }>
+  /** How many of its calls launched sub-agents. */
+  agents?: { calls: number; running: number; failed: number }
   /** Its calls can be read again here, from the journal of its session. */
   canOpen?: boolean
 }
@@ -59,6 +61,13 @@ type Translate = (key: string, options?: Record<string, unknown>) => string
 const DID: Record<WorkKind, string> = { read: 'read', search: 'search', edit: 'files', run: 'run', web: 'web', agent: 'agent', app: 'app', tool: 'tools' }
 
 export const capitalized = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
+
+/** The same work without the calls that launched sub-agents. */
+export function withoutAgents(work: TurnWork): TurnWork {
+  const { agents } = work
+  if (!agents) return work
+  return { ...work, calls: work.calls - agents.calls, running: work.running - agents.running, failed: work.failed - agents.failed, did: work.did.filter(({ do: kind }) => kind !== 'agent') }
+}
 
 /** From one second on. */
 export function elapsedWords(startedAt: string | undefined, endedAt: string | null | undefined): string | null {
