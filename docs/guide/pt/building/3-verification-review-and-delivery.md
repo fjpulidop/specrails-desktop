@@ -48,6 +48,7 @@ Há uma revisão completa e depois até duas rondas de revisão que olham só pa
 Entregar faz commit só do trabalho (nenhum dos ficheiros próprios do Specrails), faz push do ramo da Spec e abre um pull request em rascunho em cada repositório. O Specrails escreve a descrição a partir da Spec: cada critério com a sua prova, decisões, emendas, reparações fora da Spec, o que já falhava, o que só passou à segunda tentativa e o que fica para você ver.
 
 - Um repositório sem remoto é entregue no seu ramo local, e a Spec diz qual.
+- Num repositório que não está no GitHub é feito push do ramo, e essa é a entrega: não há pull request.
 - Entregar de novo depois de mais trabalho acrescenta commits ao mesmo pull request. O histórico nunca é reescrito.
 - Quando o tiver visto e quiser outra coisa, diga-o na conversa. Entra primeiro na Spec, como um critério com as suas palavras, e depois é construído, comprovado e entregue no mesmo pull request.
 - Se se trabalhar depois de uma entrega em direto, a Spec mostra **Entregar de novo**. Cada entrega abre mais uma ronda de revisão que olha para o que foi corrigido, para que uma constatação resolvida se feche em vez de sair em aberto.

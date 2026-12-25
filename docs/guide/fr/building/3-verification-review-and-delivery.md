@@ -48,6 +48,7 @@ Il y a une revue complète, puis jusqu'à deux tours de revue qui ne regardent q
 La livraison commite uniquement le travail (aucun des fichiers propres à Specrails), pousse la branche de la Spec et ouvre une pull request en brouillon dans chaque dépôt. Specrails écrit la description à partir de la Spec : chaque critère avec sa preuve, les décisions, les amendements, les réparations en dehors de la Spec, ce qui échouait déjà, ce qui n'est passé qu'au second essai et ce qu'il vous reste à regarder.
 
 - Un dépôt sans remote est livré sur sa branche locale, et la Spec indique laquelle.
+- Dans un dépôt qui n'est pas sur GitHub, la branche est poussée et c'est elle la livraison : il n'y a pas de pull request.
 - Livrer à nouveau après plus de travail ajoute des commits à la même pull request. L'historique n'est jamais réécrit.
 - Quand vous l'avez vu et que vous voulez autre chose, dites-le dans la conversation. Cela entre d'abord dans la Spec, comme un critère avec vos mots, puis c'est construit, vérifié et livré dans la même pull request.
 - Un travail fait après une livraison en direct fait apparaître **Livrer à nouveau** sur la Spec. Chaque livraison ouvre un tour de revue de plus, qui regarde ce qui a été corrigé : un constat réglé se ferme au lieu de partir ouvert.

@@ -48,6 +48,7 @@ Es gibt ein vollständiges Review, danach bis zu zwei Review-Runden, die nur auf
 Beim Liefern wird nur die Arbeit committet (keine der eigenen Dateien von Specrails), der Branch der Spec gepusht und in jedem Repository ein Pull-Request-Entwurf geöffnet. Specrails schreibt die Beschreibung aus der Spec: jedes Kriterium mit seinem Nachweis, Entscheidungen, Kriterienänderungen, Reparaturen außerhalb der Spec, was schon vorher fehlschlug, was erst beim zweiten Versuch bestand und was du dir noch ansehen solltest.
 
 - Ein Repository ohne Remote wird auf seinem lokalen Branch geliefert, und die Spec sagt, auf welchem.
+- Bei einem Repository, das nicht auf GitHub liegt, wird der Branch gepusht, und das ist die Lieferung: Einen Pull Request gibt es nicht.
 - Erneut zu liefern nach weiterer Arbeit fügt demselben Pull Request Commits hinzu. Der Verlauf wird nie umgeschrieben.
 - Hast du es gesehen und willst noch etwas, sag es im Gespräch. Es kommt zuerst mit deinen Worten als Kriterium in die Spec und wird dann gebaut, nachgewiesen und im selben Pull Request geliefert.
 - Wird nach einer Live-Lieferung weitergearbeitet, zeigt die Spec **Erneut liefern**. Jede Lieferung öffnet eine weitere Review-Runde, die das Korrigierte ansieht: Ein behobener Befund wird geschlossen, statt offen hinauszugehen.

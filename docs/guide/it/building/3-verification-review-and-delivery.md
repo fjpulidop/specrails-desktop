@@ -48,6 +48,7 @@ C’è una revisione completa, poi fino a due giri di revisione che guardano sol
 La consegna fa il commit solo del lavoro (nessuno dei file propri di Specrails), il push del branch della Spec e apre una pull request in bozza in ogni repository. Specrails scrive la descrizione a partire dalla Spec: ogni criterio con la sua prova, decisioni, emendamenti, correzioni fuori dalla Spec, ciò che falliva già, ciò che è passato solo al secondo tentativo e ciò che resta da guardare a te.
 
 - Un repository senza remoto viene consegnato sul suo branch locale, e la Spec dice quale.
+- In un repository che non è su GitHub si fa il push del branch, ed è quella la consegna: non c’è nessuna pull request.
 - Consegnare di nuovo dopo altro lavoro aggiunge commit alla stessa pull request. La cronologia non viene mai riscritta.
 - Quando l’hai visto e vuoi qualcos’altro, dillo nella conversazione. Entra prima nella Spec, come un criterio con le tue parole, e poi viene costruito, verificato e consegnato nella stessa pull request.
 - Se si lavora dopo una consegna dal vivo, la Spec mostra **Consegna di nuovo**. Ogni consegna apre un altro giro di review che guarda ciò che è stato corretto, così un rilievo risolto si chiude invece di uscire aperto.
