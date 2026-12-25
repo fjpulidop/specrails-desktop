@@ -29,6 +29,7 @@ load every UI component. Changes to this surface require updating the boundary m
 - [hooks/useTickets.ts](hooks/useTickets.ts)
 - [lib/bulk-actions.ts](lib/bulk-actions.ts)
 - [lib/bulk-report.ts](lib/bulk-report.ts)
+- [lib/refusal-words.ts](lib/refusal-words.ts)
 - [lib/spec-history.ts](lib/spec-history.ts)
 - [lib/spec-intent.ts](lib/spec-intent.ts)
 - [lib/spec-record-api.ts](lib/spec-record-api.ts)

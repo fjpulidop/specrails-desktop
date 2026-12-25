@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1678 source/build files. Nearby tests are linked where names
+Includes 1688 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -902,9 +902,12 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [Unplaced.tsx](../../client/src/features/specs/components/intent-card/Unplaced.tsx)
 - [card-parts.tsx](../../client/src/features/specs/components/intent-card/card-parts.tsx)
 - [missing.ts](../../client/src/features/specs/components/intent-card/missing.ts)
+- [use-foot.ts](../../client/src/features/specs/components/intent-card/use-foot.ts)
 - [use-fresh-parts.ts](../../client/src/features/specs/components/intent-card/use-fresh-parts.ts)
 - [use-go-to.ts](../../client/src/features/specs/components/intent-card/use-go-to.ts)
 - [use-intent-acts.ts](../../client/src/features/specs/components/intent-card/use-intent-acts.ts)
+- [use-noticed.ts](../../client/src/features/specs/components/intent-card/use-noticed.ts)
+- [use-one-press.ts](../../client/src/features/specs/components/intent-card/use-one-press.ts)
 - [use-question-places.ts](../../client/src/features/specs/components/intent-card/use-question-places.ts)
 
 ## client/src/features/specs/components/spec-chain
@@ -971,8 +974,10 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [board-selection.ts](../../client/src/features/specs/lib/board-selection.ts) · [test](../../client/src/features/specs/lib/__tests__/board-selection.test.ts)
 - [bulk-actions.ts](../../client/src/features/specs/lib/bulk-actions.ts)
 - [bulk-report.ts](../../client/src/features/specs/lib/bulk-report.ts) · [test](../../client/src/features/specs/lib/__tests__/bulk-report.test.ts)
+- [card-drafts.ts](../../client/src/features/specs/lib/card-drafts.ts) · [test](../../client/src/features/specs/lib/__tests__/card-drafts.test.ts)
 - [intent-card.ts](../../client/src/features/specs/lib/intent-card.ts) · [test](../../client/src/features/specs/lib/__tests__/intent-card.test.ts)
 - [moved-specs.ts](../../client/src/features/specs/lib/moved-specs.ts)
+- [refusal-words.ts](../../client/src/features/specs/lib/refusal-words.ts)
 - [spec-chains-store.ts](../../client/src/features/specs/lib/spec-chains-store.ts) · [test](../../client/src/features/specs/lib/__tests__/spec-chains-store.test.ts)
 - [spec-filters.ts](../../client/src/features/specs/lib/spec-filters.ts) · [test](../../client/src/features/specs/lib/__tests__/spec-filters.test.ts)
 - [spec-history.ts](../../client/src/features/specs/lib/spec-history.ts)
@@ -1885,6 +1890,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## server/modules/harness/runtime
 
+- [about-to-start.ts](../../server/modules/harness/runtime/about-to-start.ts) · [test](../../server/modules/harness/runtime/about-to-start.test.ts)
 - [agent-run.ts](../../server/modules/harness/runtime/agent-run.ts) · [test](../../server/modules/harness/runtime/agent-run.test.ts)
 - [agree-service.ts](../../server/modules/harness/runtime/agree-service.ts) · [test](../../server/modules/harness/runtime/agree-service.test.ts)
 - [agreements-of-mission.ts](../../server/modules/harness/runtime/agreements-of-mission.ts)
@@ -1913,11 +1919,13 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [intent-sketch.ts](../../server/modules/harness/runtime/intent-sketch.ts)
 - [kept-agreements.ts](../../server/modules/harness/runtime/kept-agreements.ts)
 - [launch-commands.ts](../../server/modules/harness/runtime/launch-commands.ts)
+- [left-apart.ts](../../server/modules/harness/runtime/left-apart.ts) · [test](../../server/modules/harness/runtime/left-apart.test.ts)
 - [ownership-handover.ts](../../server/modules/harness/runtime/ownership-handover.ts) · [test](../../server/modules/harness/runtime/ownership-handover.test.ts)
 - [plan-auto-check-runs.ts](../../server/modules/harness/runtime/plan-auto-check-runs.ts)
 - [plan-auto-check-service.ts](../../server/modules/harness/runtime/plan-auto-check-service.ts) · [test](../../server/modules/harness/runtime/plan-auto-check-service.test.ts)
 - [plan-service.ts](../../server/modules/harness/runtime/plan-service.ts) · [test](../../server/modules/harness/runtime/plan-service.test.ts)
 - [plan-settled.ts](../../server/modules/harness/runtime/plan-settled.ts) · [test](../../server/modules/harness/runtime/plan-settled.test.ts)
+- [presses.ts](../../server/modules/harness/runtime/presses.ts)
 - [pure-model.ts](../../server/modules/harness/runtime/pure-model.ts) · [test](../../server/modules/harness/runtime/pure-model.test.ts)
 - [rail-ports.ts](../../server/modules/harness/runtime/rail-ports.ts) · [test](../../server/modules/harness/runtime/rail-ports.test.ts)
 - [rail-supervisor.ts](../../server/modules/harness/runtime/rail-supervisor.ts) · [test](../../server/modules/harness/runtime/rail-supervisor.test.ts)
@@ -1929,6 +1937,8 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [spec-workspace.ts](../../server/modules/harness/runtime/spec-workspace.ts) · [test](../../server/modules/harness/runtime/spec-workspace.test.ts)
 - [start-build.ts](../../server/modules/harness/runtime/start-build.ts) · [test](../../server/modules/harness/runtime/start-build.test.ts)
 - [stop-build.ts](../../server/modules/harness/runtime/stop-build.ts)
+- [taken-back.ts](../../server/modules/harness/runtime/taken-back.ts)
+- [unchanged-code.ts](../../server/modules/harness/runtime/unchanged-code.ts) · [test](../../server/modules/harness/runtime/unchanged-code.test.ts)
 - [undo-service.ts](../../server/modules/harness/runtime/undo-service.ts) · [test](../../server/modules/harness/runtime/undo-service.test.ts)
 - [unheard-delivery.ts](../../server/modules/harness/runtime/unheard-delivery.ts) · [test](../../server/modules/harness/runtime/unheard-delivery.test.ts)
 

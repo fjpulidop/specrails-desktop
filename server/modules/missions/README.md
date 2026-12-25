@@ -131,8 +131,10 @@ transport, never overwrite the mission's own provider session and are recorded
 with `surface: 'flow'`. Live, the first build session of a Spec this mission defined goes on from the mission's
 own provider session (`IntentTurn.goesOn`), while that one holds little enough: it knows what it read. Only one of
 the two has it open at a time, and each reads what the other left (`letGoOn`, `onlyWriter`,
-[mission-core-sessions.ts](runtime/mission-core-sessions.ts)); a first turn that never begins there is told everything
-in a session of its own. A null port leaves mission turns unchanged. When another
+[mission-core-sessions.ts](runtime/mission-core-sessions.ts)). The one that let go of it takes no other turn, since
+what the build cost there would be counted again as its own: the mission goes on in a session opened there later
+(`takenOver`), and the next Spec of the mission in the session of the one it built. A first turn that never begins
+there is told everything in a session of its own. A null port leaves mission turns unchanged. When another
 mission goes on with the Spec, `leaveBuild` stops the turn that builds it here, if
 one runs, and closes that session; what the mission does elsewhere goes on. In
 memory every session is known by its conversation and its name
@@ -170,8 +172,10 @@ missions, from when, and that one message counts once) is in
   own input at its first model output, or when it settles cleanly.
 - **Steering.** A send while busy is queued or steered into the running turn at
   its next tool boundary; only an explicit Interrupt cuts the turn. The same
-  text, attachments and references within 10 s are one message
-  (`recentDuplicate`; the send route answers `duplicate: true`). Turns the agent
+  text, attachments and references within 10 s are one message when the same one
+  wrote them (`recentDuplicate`; the send route answers `duplicate: true`). What waits
+  can be the person's yes: an agent neither changes nor takes out what it did not write,
+  and what anybody edits is theirs from then on (`WordedBy`). Turns the agent
   starts on its own ([mission-live.ts](runtime/mission-live.ts)) count as busy:
   input queues or steers into them and Stop interrupts them.
 - **Supervisor** ([mission-supervisor.ts](runtime/mission-supervisor.ts), pure;

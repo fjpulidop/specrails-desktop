@@ -54,7 +54,6 @@ const TEST_PATH = /(^|\/)(tests?|__tests__|specs?|e2e|integration[-_]tests?)\/|(
 export function isTestPath(file: string): boolean { return TEST_PATH.test(file.replace(/\\/g, '/')) }
 
 interface MeasuredChange { files: string[]; truncated: boolean; touchedTests: string[]; tree: string }
-/** What the work in a checkout changed since `baseSha`, with the tests that existed then and were modified or removed. */
 /**
  * The commit a Spec's work is measured from: the one its checkout started from, unless the branch has
  * since taken in its base branch (a merge or a rebase, to clear a conflict another delivery left): then
@@ -74,6 +73,7 @@ export function effectiveBase(checkout: { path: string; baseSha: string; baseBra
   return base
 }
 
+/** What the work in a checkout changed since `baseSha`, with the tests that existed then and were modified or removed. */
 export function measureChange(repoPath: string, baseSha: string, exclude: readonly string[] = []): MeasuredChange {
   const tree = snapshotTree(repoPath, exclude)
   const changed = changesBetween(repoPath, baseSha, tree)

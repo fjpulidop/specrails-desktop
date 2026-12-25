@@ -8,7 +8,7 @@ import { execFileSync } from 'child_process'
 
 const verifyMock = vi.fn(), identifyMock = vi.fn(), baselineMock = vi.fn(), prepareMock = vi.fn()
 vi.mock('./modules/harness/runtime/core-verification', () => ({ coreVerification: { verify: (...args: unknown[]) => verifyMock(...args), identify: (...args: unknown[]) => identifyMock(...args), baseline: (...args: unknown[]) => baselineMock(...args) } }))
-vi.mock('./modules/delivery/runtime/isolated-worktree', () => ({ prepareIsolatedWorktree: (...args: unknown[]) => prepareMock(...args) }))
+vi.mock('./modules/delivery/runtime/isolated-worktree', async original => ({ ...await original<typeof import('./modules/delivery/runtime/isolated-worktree')>(), prepareIsolatedWorktree: (...args: unknown[]) => prepareMock(...args) }))
 const deliverMock = vi.fn(), stopMock = vi.fn(), takeBackMock = vi.fn()
 vi.mock('./modules/harness/runtime/deliver-service', () => ({ deliver: (...args: unknown[]) => deliverMock(...args), stop: (...args: unknown[]) => stopMock(...args), takeBackDelivery: (...args: unknown[]) => takeBackMock(...args) }))
 
@@ -743,7 +743,7 @@ describe('in a project the person\'s computers share', () => {
     setAgentChatManager({ startAutomaticTurn, notifyConversationCreated: vi.fn() } as unknown as AgentChatManager)
     try {
       const id = await orphan()
-      prepareMock.mockImplementation(async () => { await new Promise(resolve => setTimeout(resolve, 30)); return { worktreePath: path.join(tmpDir, 'wt'), branch: 'spec/1-export', baseSha: 'a'.repeat(40), initialSha: 'a'.repeat(40), integrationBranch: 'main' } })
+      prepareMock.mockImplementation(async () => { await new Promise(resolve => setTimeout(resolve, 30)); fs.mkdirSync(path.join(tmpDir, 'wt'), { recursive: true }); return { worktreePath: path.join(tmpDir, 'wt'), branch: 'spec/1-export', baseSha: 'a'.repeat(40), initialSha: 'a'.repeat(40), integrationBranch: 'main' } })
       const [first, second] = await Promise.all([started(id, { mode: 'live' }), started(id, { mode: 'live' })])
       expect([first.status, second.status]).toEqual([200, 200])
       expect(first.body.record.conversationId).toBe(second.body.record.conversationId)

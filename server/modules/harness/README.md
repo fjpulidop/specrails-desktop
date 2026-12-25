@@ -50,10 +50,15 @@ Specrails' own and not the agent's, and the tools the agent calls to reach them.
   the first step that fails and says exactly what. With the person present it stops before
   publishing: their yes counts for the content they were asked about, and only with what they wrote
   after being asked. What the Spec came to ask for while all this ran stops it too: nothing shows it
-  and nobody reviewed it. Delivering again adds commits to the same pull request. When the reviews run out with findings still open: alone, the
+  and nobody reviewed it. So does anything written in a checkout meanwhile: only what was checked goes out.
+  Delivering again adds commits to the same pull request. When the reviews run out with findings still open: alone, the
   work goes out as a draft with them in sight; with the person present, it is theirs
   to decide. Also `stop` (a rail ends without a delivery, with its reason) and
   `takeBackDelivery`.
+- [runtime/left-apart.ts](runtime/left-apart.ts): what the app being built writes in the checkout while the person
+  tries it is nobody's work. What changed while the agent did nothing (its actions are in the
+  [audit](../audit/README.md)) stays where it is and out of what is verified, reviewed and delivered, and the answer
+  names it. A file that the work has too stays in the work, and is looked at again.
 - [domain/delivery-answer.ts](domain/delivery-answer.ts): what the agent is told of a delivery,
   and what comes next. [runtime/unheard-delivery.ts](runtime/unheard-delivery.ts): one that ended when
   nobody was waiting for its answer is told in a turn of its own, so a finding is never left unsaid.
@@ -148,6 +153,10 @@ Specrails' own and not the agent's, and the tools the agent calls to reach them.
 - [runtime/core-verification.ts](runtime/core-verification.ts): runs a verification in
   Core as a process of its own (`specrails-core runtime verify --stdin`). Core
   classifies every command: passed, new, preexisting, flaky, environment, not-run.
+- [runtime/unchanged-code.ts](runtime/unchanged-code.ts): the baseline is measured in the checkout as soon as there is
+  one, and the agent starts writing some seconds later, which can spoil it. A check that fails and of which nothing is
+  known on the code the work started from is measured then, in a copy of that code cut for it, so an old failure is
+  never the work's.
 - [runtime/spec-workspace.ts](runtime/spec-workspace.ts): where a Spec is being built
   (one checkout per repository) and what its verifications left. All of it in the
   Spec's own folder under the project's home: nothing is written inside a checkout.
