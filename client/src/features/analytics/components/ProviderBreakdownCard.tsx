@@ -111,7 +111,8 @@ export function ProviderBreakdownCard({ data, loading, configuredProviders }: Pr
           </div>
         </>
       )}
-      <div className={`grid grid-cols-1 sm:grid-cols-2 gap-2 ${total > 0 ? '' : 'mt-3'}`}>
+      {/* As many columns as fit in the card, which shares its row: the window says nothing of the room there is. */}
+      <div className={`grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-2 ${total > 0 ? '' : 'mt-3'}`}>
         {providers.map((p) => (
           <ProviderRow key={p.provider} entry={p} />
         ))}
