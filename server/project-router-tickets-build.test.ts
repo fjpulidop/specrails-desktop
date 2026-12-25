@@ -468,6 +468,30 @@ describe('building a Spec', () => {
       } finally { setAgentChatManager(null) }
     })
 
+    it('comes first when its Spec is discarded, from its panel or by its card, alone or with others: nobody goes on with it', async () => {
+      const abort = vi.fn(), move = (id: number, status: string) => request(app).patch(`${api}/tickets/${id}`).send({ status })
+      setAgentChatManager({ abort, startAutomaticTurn: vi.fn(async () => 'started'), notifyConversationCreated: vi.fn() } as unknown as AgentChatManager)
+      try {
+        for (const discard of [
+          (id: number) => request(app).post(`${api}/tickets/${id}/record/discard`).send({}),
+          (id: number) => move(id, 'cancelled'),
+          (id: number) => request(app).post(`${api}/tickets/bulk`).send({ op: 'update', ids: [id], patch: { status: 'cancelled' } }),
+        ]) {
+          const id = await savedSpec(), card = async () => (await request(app).get(`${api}/tickets/${id}`)).body.ticket.status
+          await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'alone', conversationId: 'conv-1' })
+          expect((await discard(id)).status).toBe(200)
+          expect(abort.mock.calls.splice(0)).toEqual([['conv-1']])
+          expect([loadSpec(envNow(), id).record.state, await card()]).toEqual(['discarded', 'cancelled'])
+          // Taken back, it is stopped with its work where it was: nobody is building it.
+          expect((await move(id, 'in_progress')).status).toBe(200)
+          expect(loadSpec(envNow(), id).record).toMatchObject({ state: 'stopped', stop: { rule: 'person' } })
+          await discard(id)
+          expect(loadSpec(envNow(), id).record.state).toBe('discarded')
+          expect(abort).not.toHaveBeenCalled()
+        }
+      } finally { setAgentChatManager(null) }
+    })
+
     it('never by an agent, nor by the app itself', async () => {
       const id = await savedSpec()
       await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'alone', conversationId: 'conv-1' })

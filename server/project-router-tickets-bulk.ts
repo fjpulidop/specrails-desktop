@@ -26,6 +26,11 @@ import { attachmentManager } from './attachment-manager'
 import type { LocalTicket, TicketCreatedMessage, TicketDeletedMessage, TicketUpdatedMessage } from './types'
 import type { ProjectRoutesDeps } from './project-router-helpers'
 import { restoreCard, trashTicket } from './project-router-tickets-trash'
+import { moveItsSpec } from './project-router-tickets-shared'
+import { specStateEffects } from './spec-state-effects'
+import { projectHomeDir } from './install-config-path'
+import { SpecRecordError } from './modules/specs/domain/spec-record'
+import { cardMoveFollows, type SpecRecordsEnv } from './modules/specs/runtime/spec-records'
 import { ownershipOf } from './modules/cloud-profiles/runtime/binding'
 import { changeAuthor } from './caller'
 
@@ -154,13 +159,25 @@ export function registerTicketBulkRoutes(deps: ProjectRoutesDeps): void {
     const skipped: BulkSkip[] = []
     const previous: Record<string, Record<string, unknown>> = {}
     const jira: Array<{ id: number; changes: { priority?: string | null; labels?: string[] } }> = []
+    // As when a card is moved alone: the move means something for its Spec, which then moves the card, or it is refused.
+    const specEnv: SpecRecordsEnv = { projectHome: projectHomeDir(ctx(req).project.slug), ticketStorePath: filePath, onStateMoved: specStateEffects(ctx(req)), ownership: ownershipOf(ctx(req).project.id) }
+    const follows = new Set<number>(), refused = new Map<number, string>()
+    for (const { id, patch } of items) {
+      if (patch.status === undefined) continue
+      try { if (cardMoveFollows(specEnv, id, patch.status)) follows.add(id) } catch (error) {
+        if (!(error instanceof SpecRecordError)) throw error
+        refused.set(id, error.message)
+      }
+    }
     const store = mutateStore(changeAuthor(req), filePath, (s) => {
       checkExpected(s, items.map((item) => item.id), expected)
       const now = new Date().toISOString()
       for (const { id, patch } of items) {
         const ticket = s.tickets[String(id)]
         if (!ticket) { skipped.push({ id, reason: 'not_found' }); continue }
-        const invalid = priorityProblem(ticket, patch)
+        const why = refused.get(id)
+        if (why) { skipped.push({ id, reason: why }); continue }
+        const invalid = priorityProblem(ticket, patch, follows.has(id))
         if (invalid) { skipped.push({ id, reason: invalid }); continue }
         const labels = patchedLabels(ticket.labels, patch)
         const labelsChanged = !sameLabels(labels, ticket.labels)
@@ -171,7 +188,7 @@ export function registerTicketBulkRoutes(deps: ProjectRoutesDeps): void {
         if (!changes) { skipped.push({ id, reason: 'unchanged' }); continue }
         previous[String(id)] = previousOf(ticket, patch)
         const jiraChanges: { priority?: string | null; labels?: string[] } = {}
-        if (patch.status !== undefined) ticket.status = patch.status
+        if (patch.status !== undefined && !follows.has(id)) ticket.status = patch.status
         if (patch.priority !== undefined && patch.priority !== ticket.priority) { ticket.priority = patch.priority; jiraChanges.priority = patch.priority ?? null }
         if (labelsChanged) { ticket.labels = labels; jiraChanges.labels = labels }
         if (patch.assignee !== undefined) ticket.assignee = patch.assignee
@@ -181,7 +198,15 @@ export function registerTicketBulkRoutes(deps: ProjectRoutesDeps): void {
       }
     })
     const { ticketWatcher, jiraSyncManager } = ctx(req)
-    if (changedTickets.length) ticketWatcher.notifyDesktopWrite(store.revision)
+    let revision = store.revision
+    for (const [at, { id }] of changedTickets.entries()) {
+      const status = items.find((item) => item.id === id)?.patch.status
+      if (status === undefined || !follows.has(id)) continue
+      const moved = moveItsSpec(ctx(req), specEnv, changeAuthor(req), id, status)
+      changedTickets[at] = moved.ticket
+      revision = moved.revision
+    }
+    if (changedTickets.length) ticketWatcher.notifyDesktopWrite(revision)
     for (const ticket of changedTickets) updated(req, ticket)
     // Jira-backed specs get the same write-back a single edit queues (no-op for local specs).
     for (const { id, changes } of jira) {
@@ -192,7 +217,7 @@ export function registerTicketBulkRoutes(deps: ProjectRoutesDeps): void {
         console.error('[tickets-bulk] jira write-back enqueue failed:', err)
       }
     }
-    return { changed: changedTickets.map((ticket) => ticket.id), skipped, previous, tickets: changedTickets, revision: store.revision }
+    return { changed: changedTickets.map((ticket) => ticket.id), skipped, previous, tickets: changedTickets, revision }
   }
 
   function applyTrash(req: Request, ids: number[], expected: unknown) {
