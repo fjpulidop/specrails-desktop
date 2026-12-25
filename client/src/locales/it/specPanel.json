@@ -653,6 +653,7 @@
       "plan": "Piano",
       "ready": "Salvata",
       "working": "Al lavoro",
+      "asks": "Serve la tua risposta",
       "checks": "In attesa dei suoi controlli",
       "stopped": "Una Spec si è fermata",
       "held": "In pausa",
@@ -666,6 +667,7 @@
     "heldBySpecrails": "Specrails l’ha messa in pausa: {{reason}}",
     "heldHint": "Non parte nulla di nuovo finché non viene rilanciata. Una Spec già al lavoro continua.",
     "stoppedAt": "#{{id}} si è fermata. Le Spec dietro aspettano che riprenda.",
+    "asksAt": "Tocca a #{{id}}, e prima di costruirla serve qualcosa da te. Aprila: la catena prosegue da lì.",
     "planHint_one": "{{count}} Intent non ancora salvato.",
     "planHint_other": "{{count}} Intent non ancora salvati.",
     "autoCheck": {

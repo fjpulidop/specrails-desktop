@@ -5,15 +5,15 @@
  * What each of these does to it is the real domain (`intent-card.ts`); when they happen is told here as the server tells
  * it (`intent-reading.ts` and what agrees and undoes in `server/modules/harness/runtime/`).
  */
-import { agree, beginReading, closeReading, intentView, isUntouched, lacking, noteReading, planView, unanswered, undoGesture, type IntentView } from '../../../../server/modules/specs/domain/intent-card'
-import { applyReaderPass, openMarks, SpecRecordError, type AgreedNext, type SpecRecord } from '../../../../server/modules/specs/domain/spec-record'
+import { agree, beginReading, closeReading, intentView, isUntouched, lacking, noteReading, unanswered, undoGesture, type IntentView } from '../../../../server/modules/specs/domain/intent-card'
+import { openMarks, SpecRecordError, type AgreedNext, type SpecRecord } from '../../../../server/modules/specs/domain/spec-record'
 import { buildWorld, RAIL_CAPACITY } from './build-world'
 import { chainWorld } from './chain-world'
 import { historyWorld } from './history-world'
 import { missionWorld } from './mission-world'
 import { DemoRefusal } from './refusal'
 import type { Scene } from './scene'
-import { demoHash, keptYes, specWorld, unread } from './spec-world'
+import { demoHash, keptYes, readBy, specWorld, unread } from './spec-world'
 
 const READING_MS = 2_400, SETTLING_MS = 1_800
 /** What they change by hand is read once they have been quiet this long. */
@@ -36,7 +36,7 @@ async function look(id: number): Promise<void> {
   const after = async (ms: number): Promise<boolean> => { await new Promise(resolve => { window.setTimeout(resolve, pace * ms) }); return mine === generation && !!intentOf(id) }
   specWorld.change(id, (record, now) => beginReading(record, 1, now))
   if (!await after(READING_MS)) return
-  const { settles, reader } = scene, read = specWorld.change(id, (record, now) => applyReaderPass(record, reader(record), demoHash, now))
+  const { settles, reader } = scene, read = specWorld.change(id, (record, now) => readBy(record, reader(record), now))
   if (settles && openMarks(read).length) {
     specWorld.change(id, (record, now) => noteReading(record, 'settling', now))
     if (!await after(SETTLING_MS)) return
@@ -55,12 +55,16 @@ function refuseUnready(records: readonly SpecRecord[]): void {
 export interface AgreeAsk { then: AgreedNext; seen: unknown; /** They were shown what had to be decided first. */ decided: boolean }
 type Agreed = { spec: number } | { chain: string }
 const keyOf = (what: Agreed): number | string => 'spec' in what ? what.spec : what.chain
-const intentsOf = (what: Agreed): SpecRecord[] => ('spec' in what ? [what.spec] : chainWorld.intentsOf(what.chain)).flatMap(id => intentOf(id) ?? [])
-function viewOf(what: Agreed): IntentView | undefined {
-  const views = intentsOf(what).map(record => intentView(record, demoHash))
-  return 'chain' in what && views.length ? planView(views, demoHash) : views[0]
+/** `then`: built here with them, a plan starts with its first Spec, and a later one that still asks them something waits for its turn. */
+function intentsOf(what: Agreed, then?: AgreedNext): SpecRecord[] {
+  const intents = ('spec' in what ? [what.spec] : chainWorld.intentsOf(what.chain)).flatMap(id => intentOf(id) ?? []), first = 'chain' in what && then === 'live' ? chainWorld.view(what.chain).current : undefined
+  return first === undefined ? intents : intents.filter(record => record.id === first || !(unanswered(record).length || lacking(record).length))
 }
-const marksOf = (what: Agreed): string[] => intentsOf(what).flatMap(record => openMarks(record).map(mark => `${record.id}:${mark.id}`))
+function viewOf(what: Agreed): IntentView | undefined {
+  const [intent] = intentsOf(what)
+  return 'chain' in what ? chainWorld.view(what.chain).intent : intent && intentView(intent, demoHash)
+}
+const marksOf = (what: Agreed, then: AgreedNext): string[] => intentsOf(what, then).flatMap(record => openMarks(record).map(mark => `${record.id}:${mark.id}`))
 const tellKept = (what: Agreed): void => { if ('spec' in what) specWorld.touch(what.spec); else chainWorld.touch(what.chain) }
 
 export const intentWorld = {
@@ -89,26 +93,26 @@ export const intentWorld = {
    * itself once it is. `goOn`: what comes of it when it is saved.
    */
   agree<T>(what: Agreed, { then, seen, decided }: AgreeAsk, goOn: (agreed: SpecRecord[]) => T): T | { kept: { then: AgreedNext } } {
-    const intents = intentsOf(what), view = viewOf(what)
+    const intents = intentsOf(what, then), view = viewOf(what)
     if (!view) throw new SpecRecordError('not-an-intent', 'It was already agreed to and saved.')
     if (intents.some(({ autoCheck }) => autoCheck?.state === 'running')) throw new SpecRecordError('auto-checking', 'Auto Check is reading it. Wait for it to end, or stop it first.')
     if (seen !== view.version) throw new SpecRecordError('changed-since', 'It changed after they saw it. They have to look at it again.')
     refuseUnready(intents)
     const running = buildWorld.working()
     if (then === 'alone' && running >= RAIL_CAPACITY && !decided) throw new DemoRefusal('to-decide', 'Something has to be decided first, and nothing was done.', 409, { needs: { place: { running, most: RAIL_CAPACITY } } })
-    const save = (): T => goOn(historyWorld.asPerson(() => intentsOf(what).map(({ id, conversationId }) => {
+    const save = (): T => goOn(historyWorld.asPerson(() => intentsOf(what, then).map(({ id, conversationId }) => {
       origins.set(id, conversationId)
       return specWorld.change(id, (record, now) => agree(record, { then, via: 'app' }, now))
     })))
     if (!intents.some(record => readings.has(record.id) || unread(record))) return save()
-    const kept = { then }, marks = marksOf(what)
+    const kept = { then }, marks = marksOf(what, then)
     keptYes.set(keyOf(what), kept)
     tellKept(what)
     void Promise.all(intents.map(({ id }) => intentWorld.read(id))).then(() => {
       if (keptYes.get(keyOf(what)) !== kept) return
       keptYes.delete(keyOf(what))
       // What they had in front, all of it read, and nothing that came up for them: anything else waits for another yes.
-      const now = intentsOf(what), holds = viewOf(what)?.words === view.words && !marksOf(what).some(mark => !marks.includes(mark))
+      const now = intentsOf(what, then), holds = viewOf(what)?.words === view.words && !marksOf(what, then).some(mark => !marks.includes(mark))
       if (holds && !now.some(record => unread(record) || lacking(record).length || unanswered(record).length)) save()
       tellKept(what)
     })

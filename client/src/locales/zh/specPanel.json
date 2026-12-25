@@ -653,6 +653,7 @@
       "plan": "计划",
       "ready": "已保存",
       "working": "进行中",
+      "asks": "需要你回答",
       "checks": "等待检查通过",
       "stopped": "有 Spec 已停止",
       "held": "已暂停",
@@ -666,6 +667,7 @@
     "heldBySpecrails": "Specrails 已将其暂停：{{reason}}",
     "heldHint": "重新启动之前不会开始新的 Spec。已在进行的 Spec 会继续。",
     "stoppedAt": "#{{id}} 已停止。后面的 Spec 会等到它继续。",
+    "asksAt": "轮到 #{{id}} 了，构建之前还需要你确认。打开它，链就从那里继续。",
     "planHint_one": "还有 {{count}} 个 Intent 未保存。",
     "planHint_other": "还有 {{count}} 个 Intent 未保存。",
     "autoCheck": {

@@ -387,6 +387,7 @@ describe('a criterion that is retired', () => {
 describe('the same number for two things', () => {
   const mine = edited(BUILDING, ({ record, card }) => {
     record.criteria.push({ id: 'C5', text: 'Mine', kind: 'checkable', accepted: true, proposedBy: 'person', retiredBy: 'A3' })
+    record.openQuestions.push({ question: 'Mine?', answer: 'Less', options: [{ text: 'Less', drop: ['C5', 'D2'] }], took: { marks: ['M3'], criteria: [{ place: 4, was: { id: 'C5', text: 'Mine', kind: 'checkable', accepted: true, proposedBy: 'person' } }] } })
     record.amendments.push({ id: 'A2', change: 'added', criterionId: 'C5', after: 'Mine', reason: 'Mine', at: at(31), by: 'person', state: 'applied', decidedAt: at(31) }, { id: 'A3', change: 'retired', criterionId: 'C5', before: 'Mine', reason: 'Mine again', at: at(32), by: 'person', state: 'applied', decidedAt: at(32) })
     record.decisions.push({ id: 'D2', text: 'Mine', reason: 'Mine', at: at(33), by: 'agent', criteria: ['C1', 'C5'] })
     record.proofs.push({ criterionId: 'C5', kind: 'note', note: 'Mine', registeredAt: at(33) })
@@ -421,6 +422,7 @@ describe('the same number for two things', () => {
     expect(last(record.criteria)).toMatchObject({ id: 'C8', retiredBy: 'A3' })
     expect(record.amendments.filter(item => item.reason.startsWith('Mine')).map(item => item.criterionId)).toEqual(['C8', 'C8'])
     expect(last(record.decisions).criteria).toEqual(['C1', 'C8'])
+    expect(last(record.openQuestions)).toMatchObject({ options: [{ drop: ['C8', 'D3'] }], took: { marks: ['M4'], criteria: [{ was: { id: 'C8' } }] } })
     expect(last(record.proofs).criterionId).toBe('C8')
     expect(record.findings.slice(1).map(finding => [finding.id, finding.ref, finding.text])).toEqual([['R2', 'C5', 'Theirs'], ['R4', 'C8, C1', 'C5 is mine'], ['R3', 'A USB C5 plug', 'Mine']])
     expect(last(record.marks)).toMatchObject({ id: 'M4', criterionId: 'C8', answeredBy: 'C8' })

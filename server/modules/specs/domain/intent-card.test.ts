@@ -837,9 +837,10 @@ describe('how the card stands', () => {
     expect(words(answerQuestion(record, 0, { delegated: true }, T1))).not.toBe(words(record))
   })
 
-  it('stands as its step furthest behind when it is a plan', () => {
-    const ready = intentView(read(defined()), hash), asks = intentView(read(defined({ openQuestions: [{ question: 'Who?' }, { question: 'When?' }] })), hash)
-    expect(planView([ready, asks], hash)).toMatchObject({ stage: 'asks', asks: 3, small: false, looked: true })
+  it('stands as its step furthest behind when it is a plan, says how the first one stands, and counts a question once', () => {
+    const ready = { ...read(defined()), id: 1 }, asks = { ...read(defined({ openQuestions: [{ question: 'Who?' }, { question: 'When?' }, { question: `${SEPARATOR.toLowerCase()} ` }] })), id: 2 }
+    expect(planView([ready, asks], hash)).toMatchObject({ stage: 'asks', asks: 3, small: false, looked: true, first: { id: 1, stage: 'ready', asks: 1 } })
+    expect(planView([asks], hash, { starts: { ...ready, state: 'saved' } }).first).toEqual({ id: 1, stage: 'ready', asks: 0 })
     expect(planView([ready], hash).version).not.toBe(planView([ready, asks], hash).version)
     // A yes to a plan is not a yes to the same steps in another order, also when it waited for the reading.
     const inOrder = planView([ready, asks], hash), swapped = planView([asks, ready], hash)

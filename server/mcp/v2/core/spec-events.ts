@@ -63,7 +63,7 @@ export function specJournalDrafts(message: unknown): JournalDraft[] {
     return [{
       projectId, refKind: 'chain', refId: id, kind: 'chain.standing', status: standing,
       hold: standing === 'held' ? (held ? 'specrails' : 'person') : null,
-      attention: standing === 'stopped' || (standing === 'held' && held) ? 'blocked' : null,
+      attention: standing === 'stopped' || (standing === 'held' && held) ? 'blocked' : standing === 'asks' ? 'question' : null,
       settled: SETTLED_CHAIN.has(standing),
       title: text(chain.name, 120), detail: held,
       data: null,

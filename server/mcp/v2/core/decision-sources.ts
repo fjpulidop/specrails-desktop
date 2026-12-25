@@ -61,33 +61,35 @@ export function projectIntent(ref: Ref, summary: Record<string, unknown>, asked?
   return { offers: [...(['live', 'alone', 'save'] as const).map(then => offer(`agree.${then}`, { op: 'agree', then })), ...(stage === 'ready' || stage === 'checking' ? [] : [check]), autoCheck], recommended: 'agree.live' }
 }
 
-/** The same of a plan that is still to be agreed to: one yes for all its Specs, that are built alone one after another. */
-export function projectPlan(project: string, chain: { id: string; intent?: { stage?: string } }, isChecking: boolean): Pick<Projected, 'offers' | 'recommended'> {
+/** The same of a plan that is still to be agreed to: one yes for all its Specs. Built with them it starts with its first one (`first`), so what the others ask can wait. */
+export function projectPlan(project: string, chain: { id: string; intent?: { stage?: string; first?: { stage?: string } } }, isChecking: boolean): Pick<Projected, 'offers' | 'recommended'> {
   const offer = (id: string, options: Record<string, unknown>): OfferDraft => ({ id, labelKey: `specs.offer.${id.replace('.', '_')}`, call: { tool: SPECS, args: { action: 'record', project, options: { ...options, chain: chain.id } } } })
   if (isChecking) return { offers: [offer('stop_auto_check', { op: 'stop_auto_check_chain' })] }
-  const autoCheck = offer('auto_check', { op: 'auto_check_chain' })
-  if (chain.intent?.stage === 'asks' || chain.intent?.stage === 'incomplete') return { offers: [autoCheck] }
-  return { offers: [offer('agree.alone', { op: 'agree_chain', then: 'alone' }), offer('agree.save', { op: 'agree_chain', then: 'save' }), autoCheck], recommended: 'agree.alone' }
+  const autoCheck = offer('auto_check', { op: 'auto_check_chain' }), agree = (then: string): OfferDraft => offer(`agree.${then}`, { op: 'agree_chain', then }), { stage, first } = chain.intent ?? {}
+  if (stage === 'incomplete' || (stage === 'asks' && (!first || first.stage === 'asks' || first.stage === 'incomplete'))) return { offers: [autoCheck] }
+  return { offers: [agree('live'), ...(stage === 'asks' ? [] : [agree('alone'), agree('save')]), autoCheck], recommended: 'agree.live' }
 }
 
 /** An Intent, or a plan of them, that waits for the person: their yes, or first what only they can answer, that `step` asks. */
 export function projectWaitingIntent(project: string, item: Pick<InboxItem, 'action' | 'subjectId' | 'at'> & { intent: NonNullable<InboxItem['intent']> }, step: Ref): Projected {
-  const { stage, asks, first } = item.intent, isPlan = item.action === 'open-chain', intent = { stage }
+  const { stage, asks, first, starts } = item.intent, isPlan = item.action === 'open-chain', intent = { stage, ...(starts ? { first: { stage: starts } } : {}) }
   const own = projectIntent(step, { intent }, first && { question: first.question, asked: first.asked }), plan = isPlan ? projectPlan(project, { id: item.subjectId, intent }, false) : null
   return {
     status: 'needs_you',
     hold: asks ? { kind: 'question', reasonKey: `inbox.hold.intent_question${asks === 1 ? '' : 's'}`, params: { count: asks }, since: item.at } : { kind: 'intent', reasonKey: `inbox.hold.${stage === 'failed' ? 'intent_failed' : isPlan ? 'plan_ready' : 'intent_ready'}`, since: item.at },
     offers: [...(plan ? [...own.offers.filter(offer => offer.id === 'answer'), ...plan.offers] : own.offers), open(step)],
-    recommended: plan?.recommended ?? own.recommended,
+    recommended: asks ? own.recommended : plan?.recommended ?? own.recommended,
   }
 }
 
 /** What they agreed to and could not start: saved, it is started again, or given up. */
 export function projectNotStarted(project: string, item: Pick<InboxItem, 'action' | 'subjectId' | 'specId' | 'at'> & { start: NonNullable<InboxItem['start']> }): Projected {
   const spec = item.specId === undefined ? null : formatRef('spec', item.specId, project), hold = { kind: 'start', ...(item.start.code ? { code: item.start.code } : {}), reasonKey: item.start.code === 'closed-before-start' ? 'inbox.hold.not_started_closed' : 'inbox.hold.not_started', params: { reason: item.start.reason }, since: item.at } as const
-  if (item.action === 'open-chain' || !spec) return { status: 'needs_you', hold, offers: [{ id: 'chain.launch', labelKey: 'core.offer.chain.launch', call: { tool: SPECS, args: { action: 'record', project, options: { op: 'launch_chain', chain: item.subjectId } } } }, ...(spec ? [open(spec)] : [])] }
+  const live = (ref: Ref): OfferDraft => ({ id: 'build.live', labelKey: 'core.offer.spec.build_live', call: record(ref, { op: 'start', mode: 'live' }) })
+  // A plan that they were to build here starts with its first Spec.
+  if (item.action === 'open-chain' || !spec) return { status: 'needs_you', hold, offers: [...(spec && item.start.mode === 'live' ? [live(spec)] : []), { id: 'chain.launch', labelKey: 'core.offer.chain.launch', call: { tool: SPECS, args: { action: 'record', project, options: { op: 'launch_chain', chain: item.subjectId } } } }, ...(spec ? [open(spec)] : [])] }
   const { offers } = projectSpec(spec, { state: 'saved' })
-  return { status: 'needs_you', hold, offers: offers.flatMap(each => each.id === 'build.alone' ? [{ id: 'build.live', labelKey: 'core.offer.spec.build_live', call: record(spec, { op: 'start', mode: 'live' }) }, each] : [each]), recommended: `build.${item.start.mode}` }
+  return { status: 'needs_you', hold, offers: offers.flatMap(each => each.id === 'build.alone' ? [live(spec), each] : [each]), recommended: `build.${item.start.mode}` }
 }
 
 /** A Spec that stopped: build it again alone or with the person, give it more room, or discard it. */
