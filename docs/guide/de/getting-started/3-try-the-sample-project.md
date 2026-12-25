@@ -4,7 +4,7 @@ Mit dem Beispielprojekt siehst du zu, wie aus einer Spec eine gelieferte Änderu
 
 ## Das Beispielprojekt anlegen
 
-Solange du keine Projekte hast, erscheint **Am Beispielprojekt ausprobieren** an zwei Stellen: auf dem Willkommensbildschirm des Boards und auf der Karte **Deine Projekte und Missionen** der Tour. Wähle es. Bevor etwas passiert, sagt der Dialog, was er anlegt (ein kleines Spiel in einem eigenen Git-Repository, mit drei Specs), wo (standardmäßig `~/Specrails Samples/tic-tac-toe`; du kannst einen anderen Ordner wählen, und ein vorhandener Ordner wird nie überschrieben) und ungefähr, was das Bauen einer Spec kosten würde. Ein Dollarbetrag erscheint nur, wenn dein Anbieter nach Nutzung abrechnet; bei einem Abo steht dort, dass keine zusätzlichen Kosten entstehen, und eine lokale Engine hat keine API-Kosten.
+Solange du keine Projekte hast, erscheint **Am Beispielprojekt ausprobieren** an zwei Stellen: auf dem Willkommensbildschirm des Boards und auf der Karte **Deine Projekte und Missionen** der Tour. Wähle es. Bevor etwas passiert, sagt der Dialog, was er anlegt (ein kleines Spiel in einem eigenen Git-Repository, mit drei Specs), wo (standardmäßig `~/Specrails Samples/tic-tac-toe`; du kannst einen anderen Ordner wählen, und ein vorhandener Ordner wird nie überschrieben) und ungefähr, was das Bauen einer Spec kosten würde: eine Schätzung in Dollar, falls dein Anbieter nach Nutzung abrechnet, keine zusätzlichen Kosten, wenn er erkennt, dass du ein Abo hast, und keine API-Kosten mit einer lokalen Engine.
 
 Das Beispiel anzulegen führt nichts aus und kostet nichts. Wähle **Beispielprojekt anlegen**, und du landest auf dem Board.
 

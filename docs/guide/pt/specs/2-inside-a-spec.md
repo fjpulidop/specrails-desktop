@@ -37,7 +37,7 @@ Na conversa que a constrói, a linha por cima da caixa de mensagem abre o **pain
 
 Uma Spec entregue oferece **Integrar** assim que o GitHub aceita o seu pull request, e fecha-se logo que este é integrado; quando algo o trava, pode pedir ao seu agente que o corrija. Veja [a integração](../building/3-verification-review-and-delivery.md#merging).
 
-Um dia depois de uma Spec ser fechada ou descartada, o seu checkout é retirado do disco; tudo o que não estava num commit é primeiro guardado à parte num branch. Restaurar a Spec e construí-la de novo volta a montá-lo. Veja [checkouts e portas](../building/5-checkouts-and-ports.md).
+Um dia depois de uma Spec ser fechada ou descartada, a sua cópia de trabalho é retirada do disco; tudo o que não estava num commit é primeiro guardado à parte num branch. Restaurar a Spec e construí-la de novo volta a montá-la. Veja [cópias de trabalho e portas](../building/5-checkouts-and-ports.md).
 
 ## O seu histórico
 

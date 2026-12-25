@@ -6,7 +6,7 @@ Um bom relatório de problema identifica a versão da app, a operação afetada 
 
 Anote o seu sistema operativo, a versão do Specrails, o fornecedor de IA, a missão ou a Spec, o passo que falhou e o erro exato. Se a app parecer vazia, veja primeiro a barra de estado: pode ter apenas perdido o servidor local, e os seus dados continuam lá.
 
-Para uma Spec, anote o seu número, o seu estado e o que o seu painel diz em **Última verificação** e **O que o supervisor fez**. Mantenha o seu checkout e o seu branch até a falha ser compreendida. Em problemas com o navegador, diga se usou a app nativa ou a versão para navegador.
+Para uma Spec, anote o seu número, o seu estado e o que o seu painel diz em **Última verificação** e **O que o supervisor fez**. Mantenha a sua cópia e o seu branch até a falha ser compreendida. Em problemas com o navegador, diga se usou a app nativa ou a versão para navegador.
 
 ## Guardar um relatório de problema
 

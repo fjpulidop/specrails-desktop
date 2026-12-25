@@ -17,7 +17,7 @@ Sur la carte, vous pouvez la **Renommer**, **Monter** ou **Descendre** une Spec,
 
 - Chaque Spec est construite seule par un nouvel agent qui ne reçoit que cette Spec, dans sa propre conversation.
 - La suivante démarre quand la précédente est livrée et que ses vérifications passent (ou qu'elle n'en a pas). Elle n'attend pas que vous fusionniez.
-- Toutes partagent le même checkout et la même branche, donc rien n'est réinstallé entre elles. Ce qu'une Spec a laissé sans commit est mis de côté sur une branche à part avant que la suivante ne démarre.
+- Toutes partagent la même copie et la même branche, donc rien n'est réinstallé entre elles. Ce qu'une Spec a laissé sans commit est mis de côté sur une branche à part avant que la suivante ne démarre.
 - Chaque Spec passe sa propre porte : ses preuves, une vérification de tout, et une revue de ce qu'elle a modifié.
 - Un seul ordinateur construit toute la chaîne. Pour un projet d'un profil dans le cloud, vous [choisissez lequel](../cloud/3-ask-another-computer.md#where).
 

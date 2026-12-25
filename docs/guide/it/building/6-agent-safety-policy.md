@@ -11,7 +11,7 @@ Gli agenti che costruiscono una Spec, e gli agenti nelle missioni, lavorano senz
 | Eliminare un branch remoto, oppure branch protetti e branch diversi da quello della Spec | I branch appartengono alla loro Spec |
 | `git reset --hard` fuori dal branch della Spec | Può distruggere il lavoro di qualcun altro |
 | Unire una pull request | Sei tu a decidere cosa viene unito |
-| Eliminazioni ricorsive fuori dal checkout e dalle cartelle temporanee della Spec, o con una destinazione che non si può conoscere | Si possono cancellare solo i file della Spec stessa |
+| Eliminazioni ricorsive fuori dalla copia della Spec e dalle cartelle temporanee, o con una destinazione che non si può conoscere | Si possono cancellare solo i file della Spec stessa |
 | Leggere o scrivere credenziali come `~/.ssh`, `~/.aws`, i portachiavi e l’archivio dei segreti di Specrails | Gli agenti non hanno mai bisogno delle tue chiavi |
 | Modificare i file della policy stessa | Così un agente non può disattivarla |
 
@@ -27,7 +27,7 @@ L’agente riceve il motivo e prosegue senza quell’azione, oppure spiega di co
 
 ## Dove si applica
 
-- Gli agenti che costruiscono una Spec, ognuno nel proprio checkout, e le missioni.
+- Gli agenti che costruiscono una Spec, ognuno nella propria copia, e le missioni.
 - Solo agenti Claude. Con gli altri provider, Specrails vede il comando mentre viene eseguito e ferma il lavoro; il branch e la consegna li fa sempre Specrails, non l’agente.
 - macOS e Linux; la policy non è ancora installata su Windows.
 

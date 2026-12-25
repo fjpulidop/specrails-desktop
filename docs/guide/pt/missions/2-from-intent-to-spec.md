@@ -62,7 +62,7 @@ O que ficou resolvido está no fim do cartão, em **Auto Check**. Se ainda houve
 
 ## Pequenas alterações
 
-Quando o agente vê que há pouco a fazer, o cartão diz **Pequena alteração** e é mais curto, com o resto em **Detalhes**. É lido uma vez e construído com menos cerimónia, mas com as mesmas garantias: o seu próprio checkout, uma prova de cada critério, uma revisão independente e um pull request. **Ver com mais atenção** trata-o como qualquer outro.
+Quando o agente vê que há pouco a fazer, o cartão diz **Pequena alteração** e é mais curto, com o resto em **Detalhes**. É lido uma vez e construído com menos cerimónia, mas com as mesmas garantias: a sua própria cópia, uma prova de cada critério, uma revisão independente e um pull request. **Ver com mais atenção** trata-o como qualquer outro.
 
 ## Um plano de várias Specs
 

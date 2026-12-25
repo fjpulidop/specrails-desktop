@@ -42,4 +42,4 @@ El límite de la Spec es solo para esa Spec. Los [límites de gasto](../insights
 
 ## Las barandillas que nunca cambian
 
-Algunas cosas no son reglas sino cómo está hecho Specrails, en vivo o solo: mientras se define, el agente no puede cambiar nada; solo construye en su propio checkout; no puede guardar una Spec, cambiar sus reglas, dar un criterio por cumplido sin una prueba que pase ni aprobar su propia revisión; y solo Specrails hace commit, push y abre la pull request. Consulta también la [política de seguridad de los agentes](6-agent-safety-policy.md).
+Algunas cosas no son reglas sino cómo está hecho Specrails, en vivo o solo: mientras se define, el agente no puede cambiar nada; solo construye en su propia copia; no puede guardar una Spec, cambiar sus reglas, dar un criterio por cumplido sin una prueba que pase ni aprobar su propia revisión; y solo Specrails hace commit, push y abre la pull request. Consulta también la [política de seguridad de los agentes](6-agent-safety-policy.md).

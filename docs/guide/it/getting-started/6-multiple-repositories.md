@@ -12,7 +12,7 @@ In un progetto con più repository, un Intent dice quali modifica, e l’agente 
 
 ## Costruire e consegnare
 
-Quando la Spec viene costruita, ogni repository ha il proprio checkout, tutti con lo stesso nome di branch. La verifica esegue i controlli propri di ogni repository. La consegna apre una pull request per repository. Vedi [checkout e porte](../building/5-checkouts-and-ports.md).
+Quando la Spec viene costruita, ogni repository ha la propria copia, tutte con lo stesso nome di branch. La verifica esegue i controlli propri di ogni repository. La consegna apre una pull request per repository. Vedi [copie di lavoro e porte](../building/5-checkouts-and-ports.md).
 
 Git non può rendere repository separati un’unica modifica atomica. Unisci le pull request nell’ordine in cui dipendono l’una dall’altra, e non dare per scontato che un repository verde significhi che l’intera modifica è integrata.
 

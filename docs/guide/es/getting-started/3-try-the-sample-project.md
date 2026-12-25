@@ -4,7 +4,7 @@ El proyecto de ejemplo te deja ver cómo una Spec se convierte en un cambio entr
 
 ## Créalo
 
-Mientras no tengas proyectos, **Pruébalo en un proyecto de ejemplo** aparece en dos sitios: en la pantalla de bienvenida del Tablero y en la tarjeta **Tus proyectos y misiones** del tour guiado. Elígelo. Antes de hacer nada, el diálogo te dice qué crea (un juego pequeño en su propio repositorio Git, con tres Specs), dónde (por defecto `~/Specrails Samples/tic-tac-toe`; puedes elegir otra carpeta, y nunca se sobrescribe una carpeta existente) y cuánto costaría aproximadamente construir una. Solo aparece una cantidad en dólares cuando tu proveedor cobra por uso; con un plan de suscripción dice que no hay coste extra, y un motor local no tiene coste de API.
+Mientras no tengas proyectos, **Pruébalo en un proyecto de ejemplo** aparece en dos sitios: en la pantalla de bienvenida del Tablero y en la tarjeta **Tus proyectos y misiones** del tour guiado. Elígelo. Antes de hacer nada, el diálogo te dice qué crea (un juego pequeño en su propio repositorio Git, con tres Specs), dónde (por defecto `~/Specrails Samples/tic-tac-toe`; puedes elegir otra carpeta, y nunca se sobrescribe una carpeta existente) y cuánto costaría aproximadamente construir una: una estimación en dólares por si tu proveedor cobra por uso, ningún coste extra si ve que tienes un plan de suscripción y ningún coste de API con un motor local.
 
 Crear el ejemplo no pone nada en marcha y no cuesta nada. Pulsa **Crear proyecto de ejemplo** y llegarás al Tablero.
 

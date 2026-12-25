@@ -62,7 +62,7 @@ Lo que ha resuelto está al final de la tarjeta, en **Auto Check**. Si aún camb
 
 ## Cambios pequeños
 
-Cuando el agente ve que hay poco que hacer, la tarjeta dice **Cambio pequeño** y es más corta, con el resto en **Detalles**. Se lee una vez y se construye con menos ceremonia, pero con las mismas garantías: su propio checkout, una prueba de cada criterio, una revisión independiente y una pull request. **Mirarlo más a fondo** lo trata como a cualquier otro.
+Cuando el agente ve que hay poco que hacer, la tarjeta dice **Cambio pequeño** y es más corta, con el resto en **Detalles**. Se lee una vez y se construye con menos ceremonia, pero con las mismas garantías: su propia copia, una prueba de cada criterio, una revisión independiente y una pull request. **Mirarlo más a fondo** lo trata como a cualquier otro.
 
 ## Un plan de varias Specs
 

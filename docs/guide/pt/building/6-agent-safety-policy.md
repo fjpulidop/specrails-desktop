@@ -11,7 +11,7 @@ Os agentes que constroem uma Spec, e os agentes nas missões, trabalham sem lhe 
 | Apagar um branch remoto, ou branches protegidos e branches que não sejam o da própria Spec | Os branches pertencem à sua Spec |
 | `git reset --hard` fora do branch da própria Spec | Pode destruir o trabalho de outra pessoa |
 | Integrar um pull request | É você que decide o que é integrado |
-| Eliminações recursivas fora do checkout e das pastas temporárias da Spec, ou com um alvo que não se pode determinar | Só os ficheiros da própria Spec podem ser apagados |
+| Eliminações recursivas fora da cópia da Spec e das pastas temporárias, ou com um alvo que não se pode determinar | Só os ficheiros da própria Spec podem ser apagados |
 | Ler ou escrever credenciais como `~/.ssh`, `~/.aws`, porta-chaves e o armazenamento de segredos do Specrails | Os agentes nunca precisam das suas chaves |
 | Alterar os ficheiros da própria política | Para que um agente não a possa desativar |
 
@@ -27,7 +27,7 @@ O agente recebe o motivo e continua sem essa ação, ou explica de que precisa. 
 
 ## Onde se aplica
 
-- Agentes que constroem uma Spec, cada um no seu próprio checkout, e missões.
+- Agentes que constroem uma Spec, cada um na sua própria cópia, e missões.
 - Apenas agentes Claude. Com outros fornecedores, o Specrails vê o comando enquanto corre e para o trabalho; o branch e a entrega são sempre feitos pelo Specrails, não pelo agente.
 - macOS e Linux; a política ainda não é instalada no Windows.
 

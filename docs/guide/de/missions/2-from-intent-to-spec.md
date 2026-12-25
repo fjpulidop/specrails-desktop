@@ -62,7 +62,7 @@ Was geklärt wurde, steht am Ende der Karte unter **Auto Check**. Würde er noch
 
 ## Kleine Änderungen
 
-Sieht der Agent, dass wenig zu tun ist, steht auf der Karte **Kleine Änderung**, und sie ist kürzer; der Rest steht unter **Details**. Sie wird einmal gelesen und mit weniger Aufwand gebaut, aber mit denselben Garantien: einem eigenen Checkout, einem Nachweis für jedes Kriterium, einem unabhängigen Review und einem Pull Request. **Genauer hinsehen** behandelt sie wie jede andere.
+Sieht der Agent, dass wenig zu tun ist, steht auf der Karte **Kleine Änderung**, und sie ist kürzer; der Rest steht unter **Details**. Sie wird einmal gelesen und mit weniger Aufwand gebaut, aber mit denselben Garantien: einer eigenen Arbeitskopie, einem Nachweis für jedes Kriterium, einem unabhängigen Review und einem Pull Request. **Genauer hinsehen** behandelt sie wie jede andere.
 
 ## Ein Plan aus mehreren Specs
 

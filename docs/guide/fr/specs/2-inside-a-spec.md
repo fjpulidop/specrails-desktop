@@ -37,7 +37,7 @@ Dans la conversation qui la construit, la ligne au-dessus de la zone de message 
 
 Une Spec livrée propose **Fusionner** une fois que GitHub accepte sa pull request, et se ferme dès qu'elle est fusionnée ; si quelque chose la retient, vous pouvez demander à son agent d'y remédier. Voir [la fusion](../building/3-verification-review-and-delivery.md#merging).
 
-Un jour après qu'une Spec a été fermée ou abandonnée, son checkout est retiré du disque ; ce qui n'était pas commité est d'abord mis de côté sur une branche. Restaurer la Spec et la reconstruire le remet en place. Voir [checkouts et ports](../building/5-checkouts-and-ports.md).
+Un jour après qu'une Spec a été fermée ou abandonnée, sa copie de travail est retirée du disque ; ce qui n'était pas commité est d'abord mis de côté sur une branche. Restaurer la Spec et la reconstruire la remet en place. Voir [copies de travail et ports](../building/5-checkouts-and-ports.md).
 
 ## Son historique
 

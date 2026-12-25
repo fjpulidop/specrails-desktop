@@ -6,7 +6,7 @@ Specrails Companion は、Specrails Desktop 用のスマートフォンとタブ
 
 ## 始める前に
 
-- **最新の Specrails Desktop を使う。** アプリには新しい Desktop が必要です。古い Desktop では **Specrails Desktop を更新してください** と表示されます。Desktop を更新（**設定 ▸ 更新**）してから、もう一度確認してください。
+- **最新の Specrails Desktop を使う。** アプリには新しい Desktop が必要です。古い Desktop では **Specrails Desktop を更新してください** と表示されます。Desktop を更新（**設定 ▸ アップデート**）してから、もう一度確認してください。
 - **アプリを開く。** スマートフォンで specrails.dev/companion-app を開いて、ホーム画面に追加します。
 - **見るだけなら。** デモを開きます。サンプルデータで全画面を見られますが、操作するとデモは見るためのものだと表示されるだけです。
 

@@ -62,7 +62,7 @@ Ciò che ha risolto si trova in fondo alla scheda, sotto **Auto Check**. Se c’
 
 ## Piccole modifiche
 
-Quando l’agente vede che il lavoro è poco, la scheda dice **Piccola modifica** ed è più corta, con il resto sotto **Dettagli**. Viene letta una volta e costruita con meno cerimonie, ma con le stesse garanzie: il proprio checkout, una prova di ogni criterio, una revisione indipendente e una pull request. **Guardalo più a fondo** la tratta come qualsiasi altra.
+Quando l’agente vede che il lavoro è poco, la scheda dice **Piccola modifica** ed è più corta, con il resto sotto **Dettagli**. Viene letta una volta e costruita con meno cerimonie, ma con le stesse garanzie: la propria copia, una prova di ogni criterio, una revisione indipendente e una pull request. **Guardalo più a fondo** la tratta come qualsiasi altra.
 
 ## Un piano di più Spec
 
