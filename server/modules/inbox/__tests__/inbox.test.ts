@@ -6,10 +6,12 @@ import express from 'express'
 import { initDb, type DbInstance } from '../../../db'
 import { enqueueOutbox, markOutboxDead } from '../../../jira/jira-db'
 import { acceptCriteria, amend, applyReaderPass, applyReview, markDelivered, registerProof, saveSpec, startBuilding, stopBuilding, undoDelivery, type SpecMode } from '../../specs/domain/spec-record'
-import { changeSpec } from '../../specs/runtime/spec-records'
+import { beginReading, changeIntentPart, closeReading, noteReading } from '../../specs/domain/intent-card'
+import { changeSpec, specHash } from '../../specs/runtime/spec-records'
 import { writeSpecChain } from '../../specs/runtime/spec-record-store'
 import { storeVerification } from '../../harness/runtime/spec-workspace'
 import { presentIntent } from '../../harness/runtime/intent-service'
+import { noteUnderWay } from '../../harness/runtime/intent-shown'
 import type { BuildEnv } from '../../harness/runtime/build-service'
 import type { ConversationFactsReader } from '../../harness/runtime/rail-view'
 import { collectInbox } from '../application'
@@ -150,6 +152,73 @@ describe('inbox projection: Specs', () => {
     const items = specItems()
     expect(items.map(item => item.kind).sort()).toEqual(['chain', 'stopped', 'stopped'])
     expect(items.find(item => item.kind === 'chain')).toMatchObject({ subjectId: 'K1', detail: 'Spec of conv-a', chain: { standing: 'stopped', current: a, done: 0, total: 2 } })
+  })
+})
+
+describe('inbox projection: Intents', () => {
+  type Question = { question: string; answer?: string; options?: Array<{ text: string; recommended?: boolean }> }
+  /** An Intent as its mission leaves it: read, unless `read` says otherwise. */
+  function intent(conversationId: string, openQuestions: Question[] = [], read = true): number {
+    const { record: { id } } = presentIntent(PERSON, env, { conversationId }, { title: `Intent of ${conversationId}`, problem: 'P', outcome: 'O', criteria: [{ text: 'It lists the orders.' }], openQuestions }, 'person')
+    if (read) wasRead(id)
+    conversations[conversationId] = {}
+    return id
+  }
+  const wasRead = (id: number) => changeSpec(PERSON, env, id, (record, at) => closeReading(applyReaderPass(record, [], specHash, at), specHash, at))
+  const plan = (specs: number[]) => writeSpecChain(env.projectHome, { id: 'K1', name: 'Customers', specs, state: 'draft', conversationId: 'conv-plan', createdAt: iso(-60_000), updatedAt: iso(-30_000) } as never)
+
+  it('lists one that waits only for the person, once its agent has ended', () => {
+    const id = intent('conv-1')
+    expect(specItems()).toEqual([expect.objectContaining({ id: inboxItemId('p1', 'intent', String(id)), kind: 'intent', action: 'open-spec', subjectId: String(id), specId: id, conversationId: 'conv-1', title: 'Intent of conv-1', detail: null, intent: { stage: 'ready', asks: 0 } })])
+    conversations['conv-1'] = { turnLive: true }
+    expect(specItems()).toEqual([])
+    conversations['conv-1'] = {}
+    changeSpec(PERSON, env, id, (record, at) => saveSpec(acceptCriteria(record, undefined, at), at))
+    expect(specItems()).toEqual([])
+  })
+
+  it('says what only the person can answer, and where the answer goes; one with a recommended answer holds nothing back', () => {
+    intent('conv-1', [{ question: 'Which date format?', options: [{ text: 'The one of the browser', recommended: true }, { text: 'ISO' }] }, { question: 'Who may export?', options: [{ text: 'Everybody' }, { text: 'The owner' }] }, { question: 'What is it called?' }])
+    expect(specItems()).toEqual([expect.objectContaining({ kind: 'intent', detail: 'Who may export?', intent: { stage: 'asks', asks: 2, first: { question: 1, asked: 'Who may export?', options: ['Everybody', 'The owner'] } } })])
+  })
+
+  it('comes back as new when what it says changes, and only then', () => {
+    const id = intent('conv-1', [{ question: 'Who may export?' }]), [first] = specItems(), [again] = specItems()
+    expect(again!.version).toBe(first!.version)
+    changeSpec(PERSON, env, id, (record, at) => changeIntentPart(record, { question: 0, answer: 'The owner' }, at))
+    // What they answered is read with their yes, that is all it waits for.
+    expect(specItems()[0]).toMatchObject({ intent: { stage: 'unread', asks: 0 }, detail: null })
+    expect(specItems()[0]!.version).not.toBe(first!.version)
+  })
+
+  it('says nothing of one that was there before Intents were read by themselves, nor while one is read', () => {
+    const id = intent('conv-1', [], false)
+    expect(specItems()).toEqual([])
+    noteUnderWay('reading', env, id, true)
+    changeSpec(PERSON, env, id, (record, at) => beginReading(record, 1, at))
+    expect(specItems()).toEqual([])
+    changeSpec(PERSON, env, id, (record, at) => noteReading(record, 'failed', at, 'The provider did not answer.'))
+    noteUnderWay('reading', env, id, false)
+    expect(specItems()).toEqual([expect.objectContaining({ subjectId: String(id), intent: { stage: 'failed', asks: 0 } })])
+  })
+
+  it('says nothing of one whose mission was put away or goes on in another computer, as the mission itself', () => {
+    intent('conv-1'); intent('conv-2')
+    const items = createProjectInboxSource({ project: { id: 'p1', name: 'Alpha' }, db, specs: { env, facts, isAway: id => id === 'conv-1' } }, () => NOW).collect()
+    expect(items.map(item => item.conversationId)).toEqual(['conv-2'])
+  })
+
+  it('a plan that is still to be agreed to is one, and asks what any of its steps asks', () => {
+    const [a, b, alone] = [intent('conv-a'), intent('conv-b', [{ question: 'Who may export?' }]), intent('conv-c')]
+    plan([a, b])
+    const [ofPlan, ...rest] = specItems().sort((one, two) => one.action.localeCompare(two.action))
+    expect(ofPlan).toMatchObject({ id: inboxItemId('p1', 'intent', 'K1'), kind: 'intent', action: 'open-chain', subjectId: 'K1', title: 'Customers', conversationId: 'conv-plan', specId: b, detail: 'Who may export?', intent: { stage: 'asks', asks: 1, first: { question: 0, asked: 'Who may export?' } } })
+    expect(rest.map(item => item.subjectId)).toEqual([String(alone)])
+    changeSpec(PERSON, env, b, (record, at) => changeIntentPart(record, { question: 0, answer: 'The owner' }, at))
+    expect(specItems().find(item => item.action === 'open-chain')).toMatchObject({ specId: a, detail: null, intent: { asks: 0 } })
+    // One step that nobody has read holds the whole plan, and none of its steps is told by itself.
+    plan([a, b, intent('conv-d', [], false)])
+    expect(specItems().map(item => item.subjectId)).toEqual([String(alone)])
   })
 })
 

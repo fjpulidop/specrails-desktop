@@ -97,6 +97,26 @@ describe('specrails_wait(until)', () => {
     expect(envelope.untrusted).toEqual(['/data/fired/*/title', '/data/fired/*/detail', '/data/fired/*/question'])
   })
 
+  it('tells how the reading of an Intent ended, and what it waits for now', async () => {
+    const { client, publish } = await setup()
+    const read = (id: number, stage: string, extra: Record<string, unknown> = {}) => spec(id, 'intent', { intent: { stage, asks: 0, version: 'v1' }, ...extra })
+    for (const id of [31, 32, 33, 34]) publish(read(id, 'checking'))
+    await tick()
+    const pending = wait(client, { action: 'until', refs: [31, 32, 33, 34].map((id) => specRef(id)), timeoutMs: 5_000 })
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    publish(read(31, 'ready'))
+    const { envelope } = await pending
+    expect(envelope.data.fired).toEqual([expect.objectContaining({ ref: specRef(31), needs: 'approval', reason: 'It is ready and waits for your yes.' })])
+    publish(read(32, 'asks')); publish(read(33, 'failed')); publish(read(34, 'unread', { autoCheck: { state: 'needs-you' } }))
+    await tick()
+    const { envelope: rest } = await wait(client, { action: 'until', refs: [32, 33, 34].map((id) => specRef(id)), since: envelope.data.cursor })
+    expect(rest.data.fired.map((item: { ref: string; needs: string; reason: string }) => [item.ref, item.needs, item.reason])).toEqual([
+      [specRef(32), 'question', 'It waits for an answer only you can give.'],
+      [specRef(33), 'failed', 'It could not be read: agree to it as it is, or have it read again.'],
+      [specRef(34), 'question', 'It waits for an answer only you can give.'],
+    ])
+  })
+
   it('scopes to a project and supports changed and any', async () => {
     const { client, publish } = await setup()
     const scoped = wait(client, { action: 'until', project: SHOP, timeoutMs: 3_000 })

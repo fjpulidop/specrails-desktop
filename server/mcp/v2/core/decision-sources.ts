@@ -49,14 +49,14 @@ export function projectElsewhere(ref: Ref, status: CanonicalStatus, there: Elsew
 /**
  * An Intent, as its card stands (`summary.intent`): the person says yes to it, with its building or without. What only
  * they can answer goes first, and while Auto Check settles it nothing else can be done. What another place offers of the
- * same Intent is this too.
+ * same Intent is this too. `asked`: the question the answer is for, when it is known.
  */
-export function projectIntent(ref: Ref, summary: Record<string, unknown>): Pick<Projected, 'offers' | 'recommended'> {
+export function projectIntent(ref: Ref, summary: Record<string, unknown>, asked?: { question: number; asked: string }): Pick<Projected, 'offers' | 'recommended'> {
   const { stage } = (summary.intent ?? {}) as { stage?: string }, { state: checking } = (summary.autoCheck ?? {}) as { state?: string }
   const offer = (id: string, options: Record<string, unknown>, needs?: string[]): OfferDraft => ({ id, labelKey: `specs.offer.${id.replace('.', '_')}`, call: record(ref, options), ...(needs ? { needs } : {}) })
   if (checking === 'running') return { offers: [offer('stop_auto_check', { op: 'stop_auto_check' })], recommended: 'open' }
   const check = offer('check', { op: 'check' }), autoCheck = offer('auto_check', { op: 'auto_check' })
-  if (stage === 'asks') return { offers: [offer('answer', { op: 'item' }, ['options.question', 'options.answer']), autoCheck], recommended: 'answer' }
+  if (stage === 'asks') return { offers: [offer('answer', { op: 'item', ...asked }, [...(asked ? [] : ['options.question']), 'options.answer']), autoCheck], recommended: 'answer' }
   if (!stage || stage === 'incomplete') return { offers: [check, autoCheck], recommended: 'check' }
   return { offers: [...(['live', 'alone', 'save'] as const).map(then => offer(`agree.${then}`, { op: 'agree', then })), ...(stage === 'ready' || stage === 'checking' ? [] : [check]), autoCheck], recommended: 'agree.live' }
 }
@@ -68,6 +68,18 @@ export function projectPlan(project: string, chain: { id: string; intent?: { sta
   const autoCheck = offer('auto_check', { op: 'auto_check_chain' })
   if (chain.intent?.stage === 'asks' || chain.intent?.stage === 'incomplete') return { offers: [autoCheck] }
   return { offers: [offer('agree.alone', { op: 'agree_chain', then: 'alone' }), offer('agree.save', { op: 'agree_chain', then: 'save' }), autoCheck], recommended: 'agree.alone' }
+}
+
+/** An Intent, or a plan of them, that waits for the person: their yes, or first what only they can answer, that `step` asks. */
+export function projectWaitingIntent(project: string, item: Pick<InboxItem, 'action' | 'subjectId' | 'at'> & { intent: NonNullable<InboxItem['intent']> }, step: Ref): Projected {
+  const { stage, asks, first } = item.intent, isPlan = item.action === 'open-chain', intent = { stage }
+  const own = projectIntent(step, { intent }, first && { question: first.question, asked: first.asked }), plan = isPlan ? projectPlan(project, { id: item.subjectId, intent }, false) : null
+  return {
+    status: 'needs_you',
+    hold: asks ? { kind: 'question', reasonKey: `inbox.hold.intent_question${asks === 1 ? '' : 's'}`, params: { count: asks }, since: item.at } : { kind: 'intent', reasonKey: `inbox.hold.${stage === 'failed' ? 'intent_failed' : isPlan ? 'plan_ready' : 'intent_ready'}`, since: item.at },
+    offers: [...(plan ? [...own.offers.filter(offer => offer.id === 'answer'), ...plan.offers] : own.offers), open(step)],
+    recommended: plan?.recommended ?? own.recommended,
+  }
 }
 
 /** A Spec that stopped: build it again alone or with the person, give it more room, or discard it. */

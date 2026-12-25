@@ -9,6 +9,7 @@
  * What waits for the person:
  * - `stopped`: a Spec stopped (a rule stopped it on a rail, or its delivery was taken back);
  * - `amendment`: the agent asked to change a criterion and waits for the answer;
+ * - `intent`: an Intent, or a plan of several, waits for the person's yes, or for an answer only they can give;
  * - `delivery`: everything passes and publishing waits for the person's word, or review findings still block and only the person can let it out;
  * - `chain`: a chain that Specrails held, or that waits because one of its Specs stopped;
  * - `abandoned`: a Spec or a chain that was being built on a computer that is not in the person's account any more: nobody goes on with it until it is continued here;
@@ -16,7 +17,7 @@
  * - `jira`: a write to Jira that failed for good;
  * - `mission`: a mission that stopped waiting for its provider's network.
  */
-const INBOX_KINDS = ['stopped', 'amendment', 'delivery', 'chain', 'abandoned', 'limit', 'jira', 'mission'] as const
+const INBOX_KINDS = ['stopped', 'amendment', 'intent', 'delivery', 'chain', 'abandoned', 'limit', 'jira', 'mission'] as const
 export type InboxKind = (typeof INBOX_KINDS)[number]
 
 /** Where the item's primary action leads (each surface maps it to its own screen or call). */
@@ -44,12 +45,14 @@ export interface InboxItem {
   subjectId: string
   /** The mission that defines or builds the Spec, when known (deep link target). */
   conversationId: string | null
-  /** The Spec the item is about (`stopped`, `amendment`, `delivery`, `abandoned`; the Spec that stopped a `chain`). */
+  /** The Spec the item is about (`stopped`, `amendment`, `intent`, `delivery`, `abandoned`; the Spec that stopped a `chain`; the step of a plan that asks, or its first one). */
   specId?: number
   /** `stopped`: the rule that stopped it (`person` when someone did) and why. */
   stop?: { rule: string; reason: string }
   /** `amendment`: what the agent asks to change. */
   amendment?: InboxAmendment
+  /** `intent`: what holds it back. */
+  intent?: InboxIntent
   /** `delivery`: what publishing waits for. */
   delivery?: { waits: 'word' | 'findings'; findings?: string[] }
   /** `chain`: the chain that waits. */
@@ -70,6 +73,16 @@ export interface InboxAmendment {
   /** The criterion as it would read (absent when it is retired). */
   text?: string
   reason: string
+}
+
+/** An Intent, or a plan of them, that waits for the person. */
+export interface InboxIntent {
+  /** How its card stands (`IntentView`): never what is still being written or read. */
+  stage: 'ready' | 'asks' | 'unread' | 'failed'
+  /** How many questions only the person can answer. None: their yes is all that is missing. */
+  asks: number
+  /** The first of them, in the Spec of the item: its place among the questions of that Intent, what it asks and the options it gives. */
+  first?: { question: number; asked: string; options?: string[] }
 }
 
 /** A chain of Specs that waits for the person. */

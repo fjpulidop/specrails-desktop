@@ -99,6 +99,7 @@ export function canonicalOf(event: Pick<JournalEvent, 'refKind' | 'kind' | 'stat
 function reasonOf(event: JournalEvent, t: Translate): string | undefined {
   if (event.refKind === 'spec' && event.kind === 'spec.state') {
     if (event.status === 'stopped') return t('core.hold.stopped', { reason: event.detail ?? '' })
+    if (event.status === 'intent') return event.hold ? t(`wait.reason.intent_${event.hold}`) : undefined
     if (event.attention === 'question') return t('core.hold.amendment')
   }
   if (event.refKind === 'order') return event.hold === 'not_sent' ? t('cloud.order.state.notSent') : orderWhy(t, { state: event.status as OrderView['state'], ...(event.hold ? { code: event.hold } : {}) })

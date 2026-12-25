@@ -21,6 +21,11 @@ every item is projected from state other capabilities already persist, one proje
 
 - `stopped`: a Spec in state `stopped`, with the rule that stopped it and why (`stop`).
 - `amendment`: a change to a criterion the agent asked for and the person has not answered.
+- `intent`: an Intent that waits for the person's yes, or for an answer only they can give (`intent`: how its card
+  stands, how many questions hold it back, and the first one with its place, so that it can be answered from here). A
+  plan that is still to be agreed to is one item (`open-chain`). Not while it is read or its mission's agent is in a turn,
+  nor when its mission is archived, deleted or on another computer. One from before Intents were read by themselves has
+  no reading, and is not listed until somebody has it read: otherwise all of them would come out at once.
 - `delivery`: a Spec built live whose last verification and review leave nothing
   between it and a delivery (`waits: 'word'`), or whose reviews ran out with only
   findings left (`waits: 'findings'`). Never while its agent is in a turn.
