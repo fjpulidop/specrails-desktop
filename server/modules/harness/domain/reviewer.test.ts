@@ -61,9 +61,18 @@ describe('the reviewer', () => {
     expect(text).toContain('# Findings still open:\n- R1 (blocks) about C1: The test does not click the button. [src/export.test.ts:8]')
     expect(text).toContain('Files that changed since the last review:\n- src/export.test.ts')
     expect(reviewSystemPrompt('check')).toContain('You may open a new finding only about a file that changed since the last review')
+    // It converges: what was asked for is settled when it is done, and nothing more is asked in its place.
+    expect(reviewSystemPrompt('check')).toContain('it is when what it says is wrong no longer is, even if you would now ask for more')
     expect(reviewSystemPrompt('full')).toContain('This is the full review.')
     expect(reviewSystemPrompt('full')).toContain('an amendment is never a blocking finding')
     for (const kind of ['full', 'check'] as const) expect(reviewSystemPrompt(kind)).toContain('in the language the specification is written in')
+  })
+
+  it('is told which proof does not do: the one an ordinary mistake gets past, not one that takes several to deceive', () => {
+    for (const kind of ['full', 'check'] as const) {
+      expect(reviewSystemPrompt(kind)).toContain('one ordinary mistake (a call that is never sent, a rule left out, a text that is not shown) would break what the criterion says and it would still pass')
+      expect(reviewSystemPrompt(kind)).toContain('nor does one that only several mistakes at once, or one made on purpose, would get past')
+    }
   })
 
   it('has its answer read as findings, and an amendment never blocks', () => {

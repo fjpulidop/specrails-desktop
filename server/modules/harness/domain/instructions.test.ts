@@ -30,6 +30,12 @@ describe('what the agent building a Spec is told', () => {
     expect(PROOF_BAR).toContain('has to fail when its criterion is not met')
     expect(BUILD_INSTRUCTIONS).toContain(PROOF_BAR)
     for (const kind of ['full', 'check'] as const) expect(reviewSystemPrompt(kind)).toContain(PROOF_BAR)
+    // A project whose tests drive no page still has its page shown to work: that is what a review sends back most.
+    expect(BUILD_INSTRUCTIONS).toContain('When the tests have nothing that drives what the person uses')
+  })
+
+  it('writes to the person in the language of their Spec: what starts a build is not theirs', () => {
+    expect(BUILD_INSTRUCTIONS).toContain('goes in the language of the Spec, or in theirs when they write to you in another')
   })
 
   it('asks for the word of the person before anything is published only when they are there', () => {
