@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CARD_LIMITS, agree, answerQuestion, asAgreed, beginReading, cardVersion, carefulOf, changeIntentPart, closeReading, defineIntent, intentView, leaveToBuilder, lookedAtProject, noteReading, planView, reopenIntent, settleMark, strandedChoices, turnDecision, untouchedQuestions, type DefineInput } from './intent-card'
+import { CARD_LIMITS, agree, answerQuestion, asAgreed, beginReading, cardVersion, carefulOf, changeIntentPart, closeReading, defineIntent, goesWithYes, intentView, leaveToBuilder, lookedAtProject, noteNotStarted, noteReading, planView, reopenIntent, settleMark, strandedChoices, turnDecision, undoGesture, untouchedQuestions, type DefineInput } from './intent-card'
 import { SpecRecordError, acceptCriteria, applyReaderPass, dismissMark, newIntent, openMarks, readerScope, recordDecision, startBuilding, type ReaderFinding, type Said, type SpecRecord } from './spec-record'
 
 const T0 = '2026-12-18T10:00:00.000Z', T1 = '2026-12-18T11:00:00.000Z', T2 = '2026-12-18T12:00:00.000Z'
@@ -471,6 +471,31 @@ describe('agreeing', () => {
     expect(back.criteria.map(criterion => [criterion.id, criterion.text])).toEqual(before.criteria.map(criterion => [criterion.id, criterion.text]))
     expect(code(() => reopenIntent(recordDecision(agreed, { text: 'x', reason: 'y', by: 'agent' }, T1).record, T2))).toBe('being-built')
     expect(code(() => reopenIntent(defined(), T2))).toBe('invalid-state')
+  })
+
+  it('says what goes with it that they may not have looked at one by one', () => {
+    const record = read(defined({ careful: ['The file leaves the shop.'], openQuestions: [...input.openQuestions!, { question: 'Which encoding?', options: [{ text: 'UTF-8', recommended: true }, { text: 'Latin-1' }] }] }), [{ about: 'coverage', text: 'Names with commas.' }])
+    expect(goesWithYes(answerQuestion(record, 0, { option: 1 }, T1))).toEqual({ took: [{ question: 'Which encoding?', answer: 'UTF-8' }], careful: ['The file leaves the shop.'], setAside: ['Names with commas.'] })
+  })
+
+  it('stays saved, with the reason, when its building could not start', () => {
+    const saved = agree(read(defined()), { then: 'live', via: 'app' }, T1), noted = noteNotStarted(saved, 'live', 'The repository has no commit yet.'.padEnd(5_000, '.'), T2)
+    expect(noted).toMatchObject({ state: 'saved', notStarted: { mode: 'live', at: T2 } })
+    expect(noted.notStarted!.reason).toMatch(/^The repository has no commit yet\./)
+    const building = startBuilding(saved, 'live', T1)
+    expect(noteNotStarted(building, 'live', 'x', T2)).toBe(building)
+  })
+
+  it('and a start they asked for afterwards are two gestures: each is taken back by itself', () => {
+    const saved = agree(read(defined()), { then: 'save', via: 'app' }, T1), stoppedAt = undoGesture(startBuilding(saved, 'alone', T2), T2)
+    expect(stoppedAt).toMatchObject({ state: 'saved', agreed: { then: 'save' }, savedAt: T1 })
+    expect(stoppedAt).not.toHaveProperty('mode')
+    expect(undoGesture(stoppedAt, T2).state).toBe('intent')
+    expect(undoGesture(startBuilding(agree(read(defined()), { then: 'live', via: 'app' }, T1), 'live', T1), T2).state).toBe('intent')
+    expect(code(() => undoGesture(recordDecision(startBuilding(saved, 'live', T1), { text: 'x', reason: 'y', by: 'agent' }, T1).record, T2))).toBe('being-built')
+    // Saved before anybody was asked this way: there is no yes to take back.
+    const { agreed: _agreed, ...old } = saved
+    expect(code(() => undoGesture(old, T2))).toBe('invalid-state')
   })
 
   it('undone, asks for another yes, and has the marks it had set aside open again', () => {

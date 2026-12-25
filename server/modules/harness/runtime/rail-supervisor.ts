@@ -104,14 +104,21 @@ export function writeRailState(env: BuildEnv, id: number, state: RailState): voi
   try { fs.writeFileSync(temp, JSON.stringify(state, null, 2) + '\n', { flag: 'wx', mode: 0o600 }); fs.renameSync(temp, file) }
   finally { fs.rmSync(temp, { force: true }) }
 }
+const launches = new Set<() => void>()
+/** Tells `listener` each time a Spec is launched. Returns how to stop telling it. */
+export function onRailLaunched(listener: () => void): () => void { launches.add(listener); return () => { launches.delete(listener) } }
 /**
  * A Spec is launched on a rail, or relaunched after a stop: what the supervisor
- * remembered of the earlier run no longer applies. Its log is kept.
+ * remembered of the earlier run no longer applies. Its log is kept. Whoever runs the
+ * supervisor is told, so that a rail with a place starts at once.
  */
 export function resetRailState(env: BuildEnv, id: number): void {
   const previous = readRailState(env, id)
   if (previous) writeRailState(env, id, fresh(previous.log))
+  for (const launched of launches) launched()
 }
+/** Its launch was taken back: nothing is remembered of it. */
+export function forgetRailState(env: BuildEnv, id: number): void { fs.rmSync(stateFile(env, id), { force: true }) }
 /** A failure of Specrails itself while this Spec was being worked on; any success clears the count. */
 export function noteHarnessOutcome(env: BuildEnv, id: number, failed: boolean): void {
   const state = readRailState(env, id)
@@ -134,8 +141,8 @@ const LIVE_CI_WATCH_MS = 24 * 60 * 60 * 1000
 const isLiveDelivery = (record: SpecRecord, now: number): boolean => (record.mode ?? 'live') === 'live' && record.state === 'delivered' && !!record.conversationId
   && deliveredPullRequests(record).length > 0 && now - Date.parse(record.delivery?.deliveredAt ?? '') < LIVE_CI_WATCH_MS
 
-/** One pass over every rail. Returns what it did, for whoever wants to show or test it. */
-export async function superviseRails(ports: RailPorts): Promise<Array<{ projectId: string; id: number; action: RailAction }>> {
+/** One pass over every rail, or only over those that have not started. Returns what it did, for whoever wants to show or test it. */
+export async function superviseRails(ports: RailPorts, onlyWaiting = false): Promise<Array<{ projectId: string; id: number; action: RailAction }>> {
   const done: Array<{ projectId: string; id: number; action: RailAction }> = []
   const now = ports.now().getTime()
   // One that finished is left alone, before anything else of it is read.
@@ -149,6 +156,7 @@ export async function superviseRails(ports: RailPorts): Promise<Array<{ projectI
   for (const rail of rails.sort((a, b) => (a.record.savedAt ?? '').localeCompare(b.record.savedAt ?? ''))) {
     const { env, projectId, record } = rail
     let state = states.get(rail)!
+    if (onlyWaiting && (state.started || !isRail(record))) continue
     const unattended = ports.unattended?.(record.conversationId!) ?? undefined
     // With the person there is nothing to stop: its checks are watched again when its mission is back.
     if (unattended && !isRail(record)) continue
@@ -192,7 +200,7 @@ export async function superviseRails(ports: RailPorts): Promise<Array<{ projectI
     }
     if (action.kind === 'tell') {
       if (conversation.turnLive) ports.note(conversationId, action.text)
-      else ports.say(conversationId, action.text, `rail:${projectId}:${record.id}:${action.about}:${state.turnsSeen}:${head ?? ''}`)
+      else ports.say(conversationId, action.text, `rail:${projectId}:${record.id}:${action.about}:${state.turnsSeen}:${head ?? ''}:${record.savedAt ?? ''}`)
       if (action.about === 'start') { working++; state = { ...state, started: true, waiting: undefined, log: log('started') } }
       else if (action.about === 'continue') state = { ...state, waiting: undefined, log: log('continued') }
       else if (action.about === 'budget') state = { ...state, told: { ...state.told, budget: true }, log: log('warned-budget') }

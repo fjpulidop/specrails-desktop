@@ -1,22 +1,90 @@
 import { describe, expect, it } from 'vitest'
-import { BUILD_INSTRUCTIONS, LIVE_START_TEXT } from './instructions'
-import { RAIL_TEXTS } from './supervisor'
-import { INTENT_PLAN_REMINDER } from '../../missions/runtime/flow-turn-context'
+import { defineIntent } from '../../specs/domain/intent-card'
+import { DEFAULT_SPEC_RULES, newIntent, type SpecRecord } from '../../specs/domain/spec-record'
+import { BUILD_INSTRUCTIONS, FILES_WITH_IT, LIVE_START_TEXT, PROOF_BAR, RAIL_START_TEXT, modeInstructions, specBriefing } from './instructions'
+import { reviewSystemPrompt } from './reviewer'
+
+const NOW = '2026-12-18T10:00:00.000Z'
 
 describe('what the agent building a Spec is told', () => {
-  it('always shows its plan where the person follows it, every step with its status', () => {
-    // Without the tool named, agents building a Spec kept no plan at all: the plan pill never showed.
-    expect(BUILD_INSTRUCTIONS).toContain('specrails_mission: plan, spec,')
-    expect(BUILD_INSTRUCTIONS).toContain('building a Spec always takes more than one step: show your plan before the first change')
-    // The agent's own task list is shown live as well: either is the plan.
-    expect(BUILD_INSTRUCTIONS).toMatch(/your own task list \(TaskCreate\/TaskUpdate, TodoWrite or update_plan.*\) or specrails_mission plan/)
-    expect(BUILD_INSTRUCTIONS).toContain('in_progress as it starts')
-    expect(BUILD_INSTRUCTIONS).toContain('completed only once verified')
-    // A plan that no longer fits the work is changed first, not followed.
-    expect(BUILD_INSTRUCTIONS).toContain('when something you learn changes the work, change the plan first')
-    // Every turn reminds it with the same tool.
-    expect(INTENT_PLAN_REMINDER).toContain('specrails_mission plan')
-    // And the go-ahead, live or alone, asks for it first: agents follow the message that starts them.
-    for (const start of [LIVE_START_TEXT, RAIL_TEXTS.start]) expect(start).toContain('show your plan before the first change (your task list, or specrails_mission plan')
+  it('has one call that ends the work, and nothing it must do before it', () => {
+    expect(BUILD_INSTRUCTIONS).toContain('Then one call ends it: deliver, with the proof of every criterion')
+    expect(BUILD_INSTRUCTIONS).toContain('Nothing has to be called before it.')
+    // The shape of every action that takes something is here: the agent never reads the tool's long description.
+    for (const action of ['- deliver: {', '- prove: {', '- decide: {', '- amend: {', '- verify: ', ' stop: {']) expect(BUILD_INSTRUCTIONS, action).toContain(action)
+  })
+
+  it('shows its plan where the person follows it, without writing it more than once', () => {
+    expect(BUILD_INSTRUCTIONS).toContain('send it once, beside your first action: specrails_mission plan with steps')
+    expect(BUILD_INSTRUCTIONS).toContain('send now: its number')
+    // The agent's own task list is shown as well: either is the plan.
+    expect(BUILD_INSTRUCTIONS).toContain('Your own task list (TaskCreate/TaskUpdate, TodoWrite or update_plan) is shown as well: one of the two.')
+    // Agents follow the message that starts them: live or alone it asks for the plan, and says that the Spec is there already.
+    for (const start of [LIVE_START_TEXT, RAIL_START_TEXT]) {
+      expect(start).toContain('send your plan once, beside your first action (specrails_mission plan, with its steps)')
+      expect(start).toContain('there is no need to ask for it')
+    }
+  })
+
+  it('holds the builder and the reviewer to the same words about a proof', () => {
+    expect(PROOF_BAR).toContain('has to fail when its criterion is not met')
+    expect(PROOF_BAR).toContain('covers every case the criterion names')
+    expect(BUILD_INSTRUCTIONS).toContain(PROOF_BAR)
+    for (const kind of ['full', 'check'] as const) expect(reviewSystemPrompt(kind)).toContain(PROOF_BAR)
+    // A project whose tests drive no page still has its page shown to work: that is what a review sends back most.
+    expect(BUILD_INSTRUCTIONS).toContain('When the tests have nothing that drives what the person uses')
+    expect(BUILD_INSTRUCTIONS).toContain('with what the project and this computer already have (never a new dependency for it)')
+  })
+
+  it('writes to the person in the language of their Spec: what starts a build is not theirs', () => {
+    expect(BUILD_INSTRUCTIONS).toContain('goes in the language of the Spec, or in theirs when they write to you in another')
+  })
+
+  it('asks for the word of the person before anything is published only when they are there', () => {
+    expect(modeInstructions('live')).toContain('it checks everything and stops before anything is published')
+    expect(modeInstructions('live')).toContain('confirmed: true')
+    // Showing the work is started beside the delivery: neither waits for the other.
+    expect(modeInstructions('live')).toContain('Start it with background in the same message as deliver')
+    expect(modeInstructions('live')).toContain('Neither holds deliver back')
+    expect(modeInstructions('alone')).not.toContain('confirmed')
+    expect(modeInstructions('stopped')).toContain('Change nothing in the checkout')
+  })
+})
+
+describe('the Spec as its builder first reads it', () => {
+  const spec = (): SpecRecord => {
+    let record = defineIntent(newIntent(7, NOW), {
+      title: 'Export customers', problem: 'People copy the list by hand.', outcome: 'The list can be exported.',
+      criteria: [{ text: 'There is an Export button.', shown: 'A test that clicks it.' }, { text: 'It looks tidy.', kind: 'judgement' }],
+      constraints: ['No new dependency.'], outOfScope: ['Excel format.'], seeing: 'Customers, the button above the list.',
+      openQuestions: [{ question: 'Comma or semicolon?', answer: 'Comma.' }, { question: 'What is the file called?', delegated: true }],
+      decisions: [{ text: 'The file has a header.', reason: 'Spreadsheets need it.', otherwise: { text: 'Without a header.', careful: 'Old exports had none.' } }],
+      found: { places: [{ path: 'src/list.ts', symbol: 'visibleRows', why: 'the rows it shows' }, { path: 'src/report.ts', why: 'writes files already' }], today: 'The list cannot be exported.', reuse: ['writeFile() in src/report.ts'], commands: ['npm test'], discarded: ['src/old.ts: nobody calls it'] },
+    }, 'agent', NOW)
+    record = { ...record, marks: [{ id: 'M1', kind: 'gap', text: 'Which rows?', state: 'resolved', settled: { by: 'agent', text: 'The ones shown.', where: 'src/list.ts', at: NOW } }] as SpecRecord['marks'] }
+    return record
+  }
+
+  it('carries all that defining it left: nothing has to be asked for, looked for or decided again', () => {
+    const text = specBriefing(spec(), DEFAULT_SPEC_RULES, { files: ['/home/specs/7/sketch.html'], plan: ['#6 The list is called Customers.'], place: place => place.path === 'src/list.ts' ? 'changed' : place.path === 'src/report.ts' ? 'not-in-copy' : undefined })
+    for (const line of ['# The Spec you are building (7)', '- C1: There is an Export button.\n  Shown by: A test that clicks it.', '- C2 (for the person to judge): It looks tidy.', '- No new dependency.', '- Excel format.', 'How the person will see it: Customers, the button above the list.',
+      '- The file has a header. Why: Spreadsheets need it.', '- Comma or semicolon? Comma.', '- Which rows? The ones shown. (src/list.ts)', 'Left for you to decide (record each):\n- What is the file called?', '- #6 The list is called Customers.',
+      '- src/list.ts (visibleRows): the rows it shows [changed since: read it]', '- src/report.ts: writes files already [seen with changes that are not in your copy]', 'How it works today: The list cannot be exported.', '- writeFile() in src/report.ts', '- npm test', '- src/old.ts: nobody calls it',
+      `${FILES_WITH_IT}:\n- /home/specs/7/sketch.html`, 'Keep the bar']) expect(text, line).toContain(line)
+  })
+
+  it('says only what is no longer as they saw it to whoever defined it here and goes on', () => {
+    const text = specBriefing(spec(), DEFAULT_SPEC_RULES, { goesOn: true, place: place => place.path === 'src/list.ts' ? 'changed' : undefined })
+    expect(text).toContain('You defined this Spec here')
+    expect(text).toContain('Not as you saw it:\n- src/list.ts (visibleRows): the rows it shows [changed since: read it]')
+    for (const known of ['src/report.ts', 'How it works today', 'Commands seen to work']) expect(text).not.toContain(known)
+    // What was agreed goes whole all the same: the person may have changed its words since.
+    for (const line of ['- C1: There is an Export button.', '- The file has a header.', '- Comma or semicolon? Comma.', 'Keep the bar']) expect(text).toContain(line)
+  })
+
+  it('leaves out every heading it has nothing under', () => {
+    const plain = specBriefing(defineIntent(newIntent(8, NOW), { title: 'T', problem: 'P', outcome: 'O', criteria: [{ text: 'It works.' }] }, 'agent', NOW), DEFAULT_SPEC_RULES)
+    expect(plain.match(/^[^\n-].*:$/gm)).toEqual(['Criteria:', 'Rules:'])
+    expect(plain).not.toMatch(/undefined|null/)
   })
 })

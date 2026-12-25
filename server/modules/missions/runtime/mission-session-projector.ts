@@ -14,7 +14,7 @@ import { contextSnapshotFromCore } from './mission-context-usage'
 import { continuePlanIds, launchLink, type PlanStep } from './mission-plan-model'
 import { afterToolCall } from './turn-text'
 import { backgroundTurnEnded, backgroundTurnSaid, backgroundTurnStarted, backgroundTurnUsed } from './mission-live'
-import { currentMissionPlan, isTodoTool, newTaskLists, normalizePlan, notePlanActivity, planFromTodoCall, publishMissionPlan, subagentChanged, type MissionPlan, type TaskLists } from './mission-plan'
+import { currentMissionPlan, isTodoTool, newTaskLists, notePlanActivity, ownMissionPlan, planFromTodoCall, planOfAction, publishMissionPlan, subagentChanged, type MissionPlan, type TaskLists } from './mission-plan'
 
 type Broadcast = (message: Record<string, unknown>) => void
 
@@ -72,14 +72,14 @@ const MAX_REMEMBERED_CALLS = 256
 /** Specrails' own plan action (`specrails_missions(plan)`, any provider) seen as the turn's tool call. */
 const PLAN_ACTION_TOOL = /(^|__)specrails_missions?$/
 
-/** The plan a tool call publishes, if any: the provider's todo list or Specrails' plan action. */
-function planOfCall(conversationId: string, tool: { phase: string; name: string; toolUseId: string; input?: unknown; output?: string | null }, lists?: TaskLists): MissionPlan | null {
+/** The plan a tool call leaves, if any: the provider's todo list or Specrails' plan action. `open`: the plan it may only move along. */
+function planOfCall(conversationId: string, tool: { phase: string; name: string; toolUseId: string; input?: unknown; output?: string | null }, open: () => MissionPlan | null, lists?: TaskLists): MissionPlan | null {
   if (isTodoTool(tool.name)) return planFromTodoCall(conversationId, { phase: tool.phase === 'started' ? 'started' : 'completed', name: tool.name, toolUseId: tool.toolUseId, input: tool.input, output: tool.output ?? null }, lists)
   if (tool.phase !== 'started' || !PLAN_ACTION_TOOL.test(tool.name)) return null
   let input = tool.input
   if (typeof input === 'string') { try { input = JSON.parse(input) as unknown } catch { return null } }
   const value = input && typeof input === 'object' ? input as Record<string, unknown> : null
-  return value?.action === 'plan' ? normalizePlan(value) : null
+  return value?.action === 'plan' ? planOfAction(value, open()) : null
 }
 
 /** The step in progress of a plan (null: none in progress). */
@@ -106,7 +106,7 @@ function sessionPlanSteps(conversationId: string): { observe(tool: ToolActivity)
   let title: string | null = null
   return {
     observe(tool) {
-      const next = planOfCall(conversationId, tool, lists)
+      const next = planOfCall(conversationId, tool, () => plan, lists)
       if (!next) return
       plan = next
       const continued = continuePlanIds(ids, next)
@@ -281,7 +281,7 @@ export class MissionSessionProjector implements ProjectionSink {
             if (op.tool.phase === 'started') audited.push({ name: op.tool.name, input: op.tool.input, role: 'mission' })
             // The agent's own todo list is the mission's plan (Plan pill, MCP), live, call by call.
             {
-              const plan = planOfCall(conversationId, op.tool)
+              const plan = planOfCall(conversationId, op.tool, () => this.plan ?? ownMissionPlan(conversationId))
               if (plan) this.plan = plan
               if (plan && isTodoTool(op.tool.name)) publishMissionPlan(conversationId, plan, 'todo-tool')
               // Any other call is activity the stale-plan nudge weighs.

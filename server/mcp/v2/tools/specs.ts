@@ -7,13 +7,12 @@ import { asRecord, clip } from '../core/text'
 import { V2ToolError, result, type ResultMeta } from '../core/envelope'
 import { decodeCursor, encodeCursor, pageOf } from '../core/cursor'
 import { formatRef, parseRef, type Ref } from '../core/refs'
-import { statusFromSpec, statusFromSpecState } from '../core/status-map'
 import { specStatusWord } from '../core/lang'
 import { untrusted, neutralize } from '../core/untrusted'
 import { approxTokens } from '../core/size-guard'
 import { shortHash } from '../core/canonical'
-import type { DecisionStateInput, OfferDraft } from '../core/decision-state'
-import { projectElsewhere, projectStopped } from '../core/decision-sources'
+import type { DecisionStateInput } from '../core/decision-state'
+import { projectSpec } from '../core/decision-sources'
 import { cloudOf, cloudPointers, elsewhereHold, profileField, type CloudProject, type Elsewhere } from '../core/cloud'
 import { apiCall, mcpCaller } from '../../tools/types'
 import { refusedFile } from '../../../modules/agent-policy'
@@ -186,57 +185,10 @@ function fitting(items: readonly unknown[], budget: number): number {
 
 // ── Decision state (the Spec's own state) ────────────────────────────────────
 
-/**
- * What a Spec can do next, from its record's state (spec-record.ts): an Intent
- * is checked by a fresh reader and saved; a saved Spec is built (alone here: a
- * live build starts from its mission); a stopped one is built again or
- * discarded; a delivered one is closed; a discarded one restored. Every offer
- * is a `record` call, where the harness's rules apply again. A card with no
- * record yet reads as an Intent; without a summary it falls back to the board.
- * One that another computer has (`there`) offers none of it: only taking it over.
- */
+/** What a Spec can do next (`projectSpec`), with what its card adds. */
 export function projectSpecState(row: ProjectRow, ticket: Row, spec: { summary: Row; persisted: boolean } | null, there: Elsewhere | null = null): DecisionStateInput {
-  const ref = specRef(row, ticket.id as number)
-  const summary = spec?.summary ?? {}
-  const state = typeof summary.state === 'string' ? summary.state : null
-  const record = (op?: string, extra: Row = {}): OfferDraft['call'] => ({ tool: 'specrails_specs', args: { action: 'record', ref, ...(op ? { options: { op, ...extra } } : {}) } })
-  const open: OfferDraft = { id: 'open', labelKey: 'core.offer.spec.open', call: record() }
-  const versionFacts = { u: ticket.updated_at ?? null, s: state, a: asRecord(summary.amendments).pending ?? 0, m: asArray(summary.missing).length, ...(asRecord(summary.autoCheck).state ? { k: asRecord(summary.autoCheck).state } : {}) }
-  if (there) return { ...projectElsewhere(ref, state ? statusFromSpecState(state) : statusFromSpec(String(ticket.status)), there), versionFacts: { ...versionFacts, e: there.id } }
-  if (!state) return { status: statusFromSpec(String(ticket.status)), offers: [open], recommended: 'open', versionFacts }
-  const stop = asRecord(summary.stop)
-  if (state === 'stopped' && typeof stop.rule === 'string') {
-    const projected = projectStopped(ref, { rule: stop.rule, reason: textOf(stop.reason) }, textOf(stop.at))
-    return { ...projected, versionFacts }
-  }
-  const offers: OfferDraft[] = []
-  let recommended: string | null = null
-  switch (state) {
-    case 'intent':
-      if (asRecord(summary.autoCheck).state === 'running') { offers.push({ id: 'stop_auto_check', labelKey: 'specs.offer.stop_auto_check', call: record('stop_auto_check') }); break }
-      offers.push({ id: 'check', labelKey: 'specs.offer.check', call: record('check') })
-      if (!asArray(summary.missing).length) { offers.push({ id: 'save', labelKey: 'specs.offer.save', call: record('save') }); recommended = 'save' } else recommended = 'check'
-      offers.push({ id: 'auto_check', labelKey: 'specs.offer.auto_check', call: record('auto_check') })
-      break
-    case 'saved':
-      offers.push({ id: 'build.alone', labelKey: 'core.offer.spec.build_alone', call: record('start', { mode: 'alone' }) })
-      offers.push({ id: 'discard', labelKey: 'core.offer.spec.discard', call: record('discard') })
-      break
-    case 'building':
-      offers.push({ id: 'state', labelKey: 'specs.offer.state', call: record('state') })
-      recommended = 'state'
-      break
-    case 'delivered':
-      offers.push({ id: 'close', labelKey: 'specs.offer.close', call: record('close') })
-      break
-    case 'discarded':
-      offers.push({ id: 'restore', labelKey: 'specs.offer.restore', call: record('restore') })
-      break
-  }
-  offers.push(open)
-  return { status: statusFromSpecState(state), offers, recommended: recommended ?? 'open', versionFacts }
+  return projectSpec(specRef(row, ticket.id as number), spec?.summary ?? {}, ticket, there)
 }
-
 // ── List / search / get ─────────────────────────────────────────────────────
 
 function statusFilter(value: unknown): string | undefined {

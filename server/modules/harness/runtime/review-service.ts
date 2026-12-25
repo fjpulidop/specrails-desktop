@@ -1,27 +1,35 @@
 /**
  * The independent review of a Spec's work: an agent of its own, with fresh eyes and
  * read-only, judges the work against the Spec. Specrails measures the change, hands
- * it over as a file, runs the reviewer and writes its findings into the Spec, where
- * a later session takes them up instead of starting again.
+ * it over, runs the reviewer and writes its findings into the Spec, where a later
+ * session takes them up instead of starting again.
+ *
+ * It can be read beside the verification of that same content (`reviewBeside`): then
+ * nothing is written until the verification says that everything passed.
  */
 import { execFileSync } from 'child_process'
 import { randomUUID } from 'crypto'
 import fs from 'fs'
 import path from 'path'
-import { SpecRecordError, applyReview, nextReview, openFindings, type ReviewRound } from '../../specs/domain/spec-record'
+import { SpecRecordError, applyReview, nextReview, openFindings, type ReviewRound, type SpecRecord } from '../../specs/domain/spec-record'
 import { refuseElsewhere } from '../../specs/domain/spec-ownership'
 import { changeSpec, loadSpec, specRules, type SpecChange } from '../../specs/runtime/spec-records'
 import { specRecordDir } from '../../specs/runtime/spec-record-store'
 import type { DriverDescriptor, ProjectionOp } from '../../agent-sessions'
 import { parseReview, reviewSystemPrompt, reviewUserPrompt, type ReviewMaterial } from '../domain/reviewer'
+import { failedBefore, isSpotless, type CheckCommand, type VerificationResult } from '../domain/verification'
 import { readOnlyPolicy, runAgentOnce, type AgentSessionHost } from './agent-run'
 import { coreWorkspace, type BuildEnv } from './build-service'
-import { changesBetween, effectiveBase, measureChange } from './change-measure'
+import { changesBetween, effectiveBase, measureChange, snapshotTree } from './change-measure'
 import { HarnessFailure } from './harness-failure'
-import { checkoutExclusions, checkoutsInUse, readStoredVerification } from './spec-workspace'
+import { settledInPlan } from './plan-settled'
+import { checkoutExclusions, checkoutsInUse, readStoredVerification, type SpecWorkspace } from './spec-workspace'
 import { SPECRAILS } from '../../specs/domain/spec-history'
 
 const DIFF_FILE_LIMIT = 2 * 1024 * 1024
+/** Up to here the change itself goes in the reviewer's first message, with the whole of each function it touches while that is not much longer; past it, it opens the file. */
+const DIFF_IN_MESSAGE = 120_000
+const WHOLE_FUNCTIONS = 60_000
 
 export interface ReviewerChoice { driver: string; model: string; effort?: string }
 export interface ReviewDeps {
@@ -30,8 +38,8 @@ export interface ReviewDeps {
   scope: string
   reviewer: ReviewerChoice
   onOps?: (ops: ProjectionOp[]) => void
-  /** Injectable for tests: the diff of a checkout against a commit, as text. */
-  diff?: (repoPath: string, baseSha: string, tree: string) => string
+  /** Injectable for tests: the diff of a checkout against a commit, as text. `whole`: with the functions it touches in full. */
+  diff?: (repoPath: string, baseSha: string, tree: string, whole?: boolean) => string
 }
 interface ReviewOutcome { change: SpecChange; round: ReviewRound; /** New findings of a check round that were left out: not about what changed. */ dropped: number; usage?: unknown }
 
@@ -53,21 +61,25 @@ export function baseMovedSinceReview(env: BuildEnv, id: number, reviews: number 
   return workspace.repositories.some(repository => (last.bases?.[repository.id] ?? repository.baseSha) !== effectiveBase(repository))
 }
 
-function defaultDiff(repoPath: string, baseSha: string, tree: string): string {
-  return execFileSync('git', ['-c', 'core.quotepath=false', 'diff', '--no-color', baseSha, tree], { cwd: repoPath, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] })
+function defaultDiff(repoPath: string, baseSha: string, tree: string, whole = false): string {
+  return execFileSync('git', ['-c', 'core.quotepath=false', 'diff', '--no-color', ...(whole ? ['--function-context'] : []), baseSha, tree], { cwd: repoPath, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] })
 }
 
-/**
- * Runs the review that comes next: the full one first, then at most two that only
- * check. Refused when no review is left; the person can ask for a new full one
- * (`full: true`). When the branch took its base in since the last round, that round
- * read other work: one more check reads this one, used up or not.
- */
-export async function reviewSpec(env: BuildEnv, id: number, deps: ReviewDeps, options: { full?: boolean; signal?: AbortSignal } = {}): Promise<ReviewOutcome> {
-  refuseElsewhere(env.ownership, { spec: id })
-  const { record } = loadSpec(env, id)
-  const workspace = checkoutsInUse(env.projectHome, id)
-  if (!workspace) throw new SpecRecordError('not-building', 'This Spec is not being built yet: it has no checkout.')
+/** A review ready to be read: the work as it is now, measured, and what the reviewer is given. */
+interface PreparedReview {
+  kind: 'full' | 'check'
+  round: number
+  directory: string
+  cwd: string
+  /** The content of each checkout, and the commit it was measured from. */
+  trees: Record<string, string>
+  bases: Record<string, string>
+  material: ReviewMaterial
+}
+
+/** `beside`: the commands that run on this same content while it is read; `record` then carries the proofs among them. */
+function prepareReview(env: BuildEnv, id: number, workspace: SpecWorkspace, deps: ReviewDeps, options: { full?: boolean; record?: SpecRecord; beside?: CheckCommand[] } = {}): PreparedReview {
+  const record = options.record ?? loadSpec(env, id).record
   const planned = options.full ? 'full' : nextReview(record)
   const next = planned === 'exhausted' && baseMovedSinceReview(env, id, record.reviews.length) ? 'check' : planned
   if (next === 'exhausted') throw new SpecRecordError('invalid-state', 'The reviews of this Spec are used up: one full and two checks. Only the person can ask for a new full review.')
@@ -80,6 +92,7 @@ export async function reviewSpec(env: BuildEnv, id: number, deps: ReviewDeps, op
   const changedSince: string[] = []
   const repositories: ReviewMaterial['repositories'] = []
   const touchedTests: string[] = []
+  const diff = deps.diff ?? defaultDiff
   for (const repository of workspace.repositories) {
     const base = effectiveBase(repository)
     bases[repository.id] = base
@@ -92,41 +105,115 @@ export async function reviewSpec(env: BuildEnv, id: number, deps: ReviewDeps, op
     // What the branch took in from its base since the work started is not what the work changed since the last round.
     const fromBase = base === repository.baseSha ? new Set<string>() : new Set(changesBetween(repository.path, repository.baseSha, base).map(file => file.path))
     if (next === 'check') changedSince.push(...(earlier ? changesBetween(repository.path, earlier, measured.tree).map(file => file.path).filter(file => own.includes(file) || !fromBase.has(file)).map(file => prefix + file) : own.map(file => prefix + file)))
-    const text = (deps.diff ?? defaultDiff)(repository.path, base, measured.tree)
+    const text = diff(repository.path, base, measured.tree)
     const diffFile = path.join(directory, `${repository.id}.diff`)
     fs.writeFileSync(diffFile, text.length > DIFF_FILE_LIMIT ? text.slice(0, DIFF_FILE_LIMIT) + '\n[The diff is longer than this file shows: read the changed files in the checkout for the rest.]\n' : text, { mode: 0o600 })
-    repositories.push({ id: repository.id, name: repository.name, path: repository.path, baseSha: base, changedFiles: measured.files, ...(measured.truncated ? { truncated: true } : {}), diffFile })
+    repositories.push({ id: repository.id, name: repository.name, path: repository.path, baseSha: base, changedFiles: measured.files, ...(measured.truncated ? { truncated: true } : {}), diffFile, diff: text })
   }
-  const stored = readStoredVerification(env.projectHome, id)
-  const material: ReviewMaterial = { record, rules: specRules(env, record).rules, kind: next, repositories, touchedTests, ...(stored.last ? { verification: stored.last } : {}),
-    ...(next === 'check' ? { openFindings: openFindings(record), changedSinceLastReview: [...new Set(changedSince)] } : {}) }
-  const candidateHash = await env.verification.identify(coreWorkspace(env, id, workspace, directory))
+  // The change goes in the message itself while it fits there: opening a file for it takes the reviewer a call or more.
+  const size = (): number => repositories.reduce((total, repository) => total + (repository.diff?.length ?? 0), 0)
+  if (size() > DIFF_IN_MESSAGE) for (const repository of repositories) delete repository.diff
+  else if (size() <= WHOLE_FUNCTIONS) {
+    const whole = repositories.map(repository => diff(repository.path, bases[repository.id]!, trees[repository.id]!, true))
+    if (whole.reduce((total, text) => total + text.length, 0) <= WHOLE_FUNCTIONS) repositories.forEach((repository, index) => { repository.diff = whole[index]! })
+  }
+  const last = options.beside ? undefined : readStoredVerification(env.projectHome, id).last
+  return { kind: next, round, directory, cwd: workspace.repositories[0]!.path, trees, bases,
+    material: { record, rules: specRules(env, record).rules, kind: next, repositories, touchedTests, plan: settledInPlan(env, id), files: env.filesOf?.(record) ?? [], ...(last ? { verification: last } : {}), ...(options.beside ? { running: options.beside } : {}),
+      ...(next === 'check' ? { openFindings: openFindings(record), changedSinceLastReview: [...new Set(changedSince)] } : {}) } }
+}
+
+interface ReviewAnswer { parsed: NonNullable<ReturnType<typeof parseReview>>; usage?: unknown }
+/** Runs the reviewer on what is prepared, twice at most. Writes nothing in the Spec. */
+async function readReview(env: BuildEnv, id: number, deps: ReviewDeps, { kind, round, cwd, material }: PreparedReview, signal?: AbortSignal): Promise<ReviewAnswer> {
+  const { record } = material
   const client = await deps.host.acquire(deps.scope).catch(error => { throw new HarnessFailure(`The agent session host is not available: ${error instanceof Error ? error.message : String(error)}`, error) })
   const driver = (client.initialize?.drivers ?? []).find((item: DriverDescriptor) => item.id === deps.reviewer.driver)
   let failure: unknown
   for (let attempt = 1; attempt <= 2; attempt++) {
     const startedAt = new Date()
+    const spent = (usage: Awaited<ReturnType<typeof runAgentOnce>>['usage'], ok: boolean): void => {
+      try {
+        env.noteModelCall?.({ kind: 'reviewer', specId: id, ...(record.conversationId ? { conversationId: record.conversationId } : {}), provider: deps.reviewer.driver, model: usage.model ?? deps.reviewer.model, startedAt: startedAt.toISOString(), durationMs: Date.now() - startedAt.getTime(),
+          tokensIn: usage.inputTokens, tokensOut: usage.outputTokens, tokensCacheRead: usage.cacheReadTokens, tokensCacheCreate: usage.cacheWriteTokens, costUsd: usage.costUsd, costEstimated: usage.costEstimated, ok })
+      } catch { /* the accounts never stop a review */ }
+    }
     try {
       // A name of its own each time: Core never opens one again, and a round whose review failed or was cut is reviewed again.
       const answer = await runAgentOnce(deps.host, { scope: deps.scope, sessionId: `review:${id}:${round}:${randomUUID()}`, driver: deps.reviewer.driver, model: deps.reviewer.model, ...(deps.reviewer.effort ? { effort: deps.reviewer.effort } : {}),
-        cwd: workspace.repositories[0]!.path, systemPrompt: reviewSystemPrompt(next), prompt: reviewUserPrompt(material), policy: readOnlyPolicy(driver), metadata: { surface: 'review', specId: id, round },
-        ...(deps.onOps ? { onOps: deps.onOps } : {}), ...(options.signal ? { signal: options.signal } : {}) })
+        cwd, systemPrompt: reviewSystemPrompt(kind), prompt: reviewUserPrompt(material), policy: readOnlyPolicy(driver), metadata: { surface: 'review', specId: id, round },
+        ...(deps.onOps ? { onOps: deps.onOps } : {}), ...(signal ? { signal, onCut: usage => spent(usage, false) } : {}) })
       const parsed = parseReview(answer.text, material)
-      try {
-        env.noteModelCall?.({ kind: 'reviewer', specId: id, ...(record.conversationId ? { conversationId: record.conversationId } : {}), provider: deps.reviewer.driver, model: answer.usage.model ?? deps.reviewer.model, startedAt: startedAt.toISOString(), durationMs: Date.now() - startedAt.getTime(),
-          tokensIn: answer.usage.inputTokens, tokensOut: answer.usage.outputTokens, tokensCacheRead: answer.usage.cacheReadTokens, tokensCacheCreate: answer.usage.cacheWriteTokens, costUsd: answer.usage.costUsd, costEstimated: answer.usage.costEstimated, ok: parsed !== null && parsed !== undefined })
-      } catch { /* the accounts never stop a review */ }
+      spent(answer.usage, parsed !== undefined)
       if (!parsed) { failure = new Error('The reviewer did not answer in the form it was asked for.'); continue }
-      const change = changeSpec<ReviewRound>(SPECRAILS, env, id, (current, at) => { const applied = applyReview(current, { kind: next, candidateHash, summary: parsed.summary, findings: parsed.findings, closed: parsed.closed, reviewer: `${deps.reviewer.driver}/${deps.reviewer.model}` }, at); return { record: applied.record, value: applied.round } })
-      fs.writeFileSync(path.join(directory, 'round.json'), JSON.stringify({ round, trees, bases } satisfies RoundFile, null, 2) + '\n', { mode: 0o600 })
-      env.ownership?.publish()
-      return { change, round: change.value!, dropped: parsed.dropped, usage: answer.usage }
+      return { parsed, usage: answer.usage }
     } catch (error) {
       // Cut from outside: not a reviewer to try again.
-      if (options.signal?.aborted) throw options.signal.reason
-      if (error instanceof SpecRecordError) throw error
+      if (signal?.aborted) throw signal.reason
       failure = error
     }
   }
   throw failure instanceof HarnessFailure ? failure : new HarnessFailure(`The review could not be done: ${failure instanceof Error ? failure.message : String(failure)}`, failure)
+}
+
+/** Writes in the Spec what the reviewer said of `candidateHash`: the round is used, and its findings are open. */
+function writeReview(env: BuildEnv, id: number, deps: ReviewDeps, { kind, round, directory, trees, bases }: PreparedReview, { parsed, usage }: ReviewAnswer, candidateHash: string): ReviewOutcome {
+  const change = changeSpec<ReviewRound>(SPECRAILS, env, id, (current, at) => { const applied = applyReview(current, { kind, candidateHash, summary: parsed.summary, findings: parsed.findings, closed: parsed.closed, reviewer: `${deps.reviewer.driver}/${deps.reviewer.model}` }, at); return { record: applied.record, value: applied.round } })
+  fs.writeFileSync(path.join(directory, 'round.json'), JSON.stringify({ round, trees, bases } satisfies RoundFile, null, 2) + '\n', { mode: 0o600 })
+  env.ownership?.publish()
+  return { change, round: change.value!, dropped: parsed.dropped, usage }
+}
+
+/**
+ * Runs the review that comes next: the full one first, then at most two that only
+ * check. Refused when no review is left; the person can ask for a new full one
+ * (`full: true`). When the branch took its base in since the last round, that round
+ * read other work: one more check reads this one, used up or not.
+ */
+export async function reviewSpec(env: BuildEnv, id: number, deps: ReviewDeps, options: { full?: boolean; signal?: AbortSignal } = {}): Promise<ReviewOutcome> {
+  refuseElsewhere(env.ownership, { spec: id })
+  const workspace = checkoutsInUse(env.projectHome, id)
+  if (!workspace) throw new SpecRecordError('not-building', 'This Spec is not being built yet: it has no checkout.')
+  const prepared = prepareReview(env, id, workspace, deps, options)
+  const candidateHash = await env.verification.identify(coreWorkspace(env, id, workspace, prepared.directory))
+  return writeReview(env, id, deps, prepared, await readReview(env, id, deps, prepared, options.signal), candidateHash)
+}
+
+/** The review that comes next, being read while its content is verified. */
+export interface ReviewBeside {
+  /** The verification ended: the review counts when it passed with nothing the reviewer had to know and the content is still the one it read. Nothing otherwise: it is made again, with the results in front. */
+  settle(verification: VerificationResult): Promise<ReviewOutcome | undefined>
+  /** Cuts it, if it is still being read. What it said is written nowhere, and no round is used. */
+  drop(): void
+}
+/**
+ * Starts the review that comes next beside the verification of the content as it is now. `candidate` is the
+ * Spec with the proofs that are being run, `running` what is run. Nothing is started when something says that
+ * it would not count: the last verification of this Spec was not clean, or the unchanged code already fails;
+ * nor when no review is due, or the last one read this same content.
+ */
+export function reviewBeside(env: BuildEnv, id: number, deps: ReviewDeps, candidate: SpecRecord, running: CheckCommand[], signal?: AbortSignal): ReviewBeside | undefined {
+  const workspace = checkoutsInUse(env.projectHome, id), stored = readStoredVerification(env.projectHome, id), rounds = candidate.reviews.length
+  if (!workspace || (stored.last && !isSpotless(stored.last)) || failedBefore(stored.baseline)) return undefined
+  const moved = baseMovedSinceReview(env, id, rounds)
+  if (nextReview(candidate) === 'exhausted' && !moved) return undefined
+  const prepared = prepareReview(env, id, workspace, deps, { record: candidate, beside: running }), last = rounds ? readRound(env, id, rounds) : undefined
+  const isRead = (trees: Record<string, string>): boolean => Object.entries(prepared.trees).every(([repository, tree]) => trees[repository] === tree)
+  if (last && !moved && isRead(last.trees)) return undefined
+  const cut = new AbortController(), stop = (): void => cut.abort(signal!.reason)
+  if (signal?.aborted) return undefined
+  signal?.addEventListener('abort', stop, { once: true })
+  const reading = readReview(env, id, deps, prepared, cut.signal).finally(() => signal?.removeEventListener('abort', stop))
+  // Whoever waits for it hears how it fails; a review that is thrown away fails for nobody.
+  reading.catch(() => undefined)
+  const drop = (): void => cut.abort(new Error('This review is not needed any more.'))
+  return {
+    async settle(verification) {
+      if (!isSpotless(verification)) { drop(); return undefined }
+      const answer = await reading
+      const now = Object.fromEntries(workspace.repositories.map(repository => [repository.id, snapshotTree(repository.path, checkoutExclusions(repository))]))
+      return isRead(now) ? writeReview(env, id, deps, prepared, answer, verification.candidateHash) : undefined
+    },
+    drop,
+  }
 }

@@ -12,5 +12,8 @@
   "error.too_many_refs": "Warte auf höchstens {{max}} Refs gleichzeitig.",
   "error.kind": "Ein Warten kann {{kind}}-Refs nicht verfolgen. Unterstützt: {{kinds}}.",
   "notice": "{{ref}} braucht dich. Rufe specrails_wait(until) auf oder öffne es.",
-  "reason.chain_stopped": "Eine ihrer Specs wurde gestoppt; die dahinter warten."
+  "reason.chain_stopped": "Eine ihrer Specs wurde gestoppt; die dahinter warten.",
+  "reason.intent_asks": "Er wartet auf eine Antwort, die nur du geben kannst.",
+  "reason.intent_ready": "Er ist bereit und wartet auf dein Ja.",
+  "reason.intent_failed": "Er konnte nicht gelesen werden: Stimme ihm so zu, wie er ist, oder lass ihn noch einmal lesen."
 }

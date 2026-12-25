@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CHAIN_LIMITS, SpecChainError, chainListOrder, chainOfSpec, chainPlace, chainProgress, chainStep, changeChain, finishChain, holdChain, holdForClosedPullRequest, launchChain, mayTakeBackInChain, memberFinished, newChain, type ChainMember, type SpecChain } from './spec-chain'
+import { CHAIN_LIMITS, SpecChainError, chainListOrder, chainOfSpec, chainPlace, chainProgress, chainStep, changeChain, finishChain, holdChain, holdForClosedPullRequest, launchChain, mayTakeBackInChain, memberFinished, newChain, reopenChain, type ChainMember, type SpecChain } from './spec-chain'
 
 const T0 = '2026-12-19T10:00:00.000Z', T1 = '2026-12-19T11:00:00.000Z'
 const member = (id: number, state: ChainMember['state'], over: Partial<ChainMember> = {}): ChainMember => ({ id, title: `Spec ${id}`, state, ...over })
@@ -11,6 +11,13 @@ const make = (members: ChainMember[], specs: number[] = members.map(item => item
 }
 
 describe('a chain of Specs', () => {
+  it('is a plan again when its launch is taken back, and stays as it is once one of its Specs has begun', () => {
+    const members = [member(1, 'saved'), member(2, 'saved')], draft = make(members), launched = launchChain(draft, members, T0)
+    expect(reopenChain(launched, members, T1)).toEqual({ ...draft, updatedAt: T1 })
+    expect(reopenChain(draft, members, T1)).toBe(draft)
+    expect(reopenChain(launched, [member(1, 'building'), member(2, 'saved')], T1)).toBe(launched)
+  })
+
   it('whose pull request was closed is held, says it stopped instead of done, and builds its stopped Specs again once launched again', () => {
     const members = [member(1, 'stopped', { prClosed: true }), member(2, 'stopped', { prClosed: true })]
     const done = finishChain(launchChain(make([member(1, 'saved'), member(2, 'saved')]), [member(1, 'saved'), member(2, 'saved')], T0), T0)

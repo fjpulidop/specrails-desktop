@@ -128,7 +128,11 @@ with the Spec's checkout as cwd and `FLOW_SESSION_BOUNDARY` (`permissions:
 'bypass'`, default tools); a checkout under the app's worktrees gets its leased
 port block (`PORT`, `SPECRAILS_RUN_PORT*`). Build turns never use a provider
 transport, never overwrite the mission's own provider session and are recorded
-with `surface: 'flow'`. A null port leaves mission turns unchanged. When another
+with `surface: 'flow'`. Live, the first build session of a Spec this mission defined goes on from the mission's
+own provider session (`IntentTurn.goesOn`), while that one holds little enough: it knows what it read. Only one of
+the two has it open at a time, and each reads what the other left (`letGoOn`, `onlyWriter`,
+[mission-core-sessions.ts](runtime/mission-core-sessions.ts)); a first turn that never begins there is told everything
+in a session of its own. A null port leaves mission turns unchanged. When another
 mission goes on with the Spec, `leaveBuild` stops the turn that builds it here, if
 one runs, and closes that session; what the mission does elsewhere goes on. In
 memory every session is known by its conversation and its name
@@ -149,10 +153,13 @@ person decides about a Spec can also be done in the conversation. The agent
 copies what they wrote, and the host looks for it: in this conversation, after
 the moment the action asks for, whole when the message is short and in whole
 sentences when it is long. It is not theirs when it is a quotation or code in
-their message, when Specrails or an outside assistant sent it, when it came from
-another computer or a phone, or when it was sent less than three seconds after
-what it would answer was in front of them. The record keeps the words copied;
-the whole message (`wholeMessage`) stays in the conversation.
+their message, when Specrails or an outside assistant sent it, when it came as an
+order, through Cloud, from another computer or a phone (a phone paired with this
+computer counts), or when it was sent less than three seconds after what it would
+answer was in front of them. The record keeps the words copied; the whole message
+(`wholeMessage`) stays in the conversation. What each action asks of them (which
+missions, from when, and that one message counts once) is in
+[`server/person-words.ts`](../../person-words.ts), for every route that takes `words`.
 
 ## Input delivery
 
@@ -196,7 +203,9 @@ silent `mission-plan` row (`v: 2`) in place.
 
 - Every source (Claude's task list or `TodoWrite`, Codex `update_plan`,
   `specrails_mission plan`) normalizes to steps with a stable `id`; several may
-  be `in_progress`; `blocked` and `review` exist.
+  be `in_progress`; `blocked` and `review` exist. The agent sends its steps once
+  and then only the number of the one it is at (`now`, with `plan` or beside any
+  other action): the ones before it are done.
 - The published status overlays the agent's sub-agents: a live helper →
   `in_progress`, all finished → `review` until the agent completes the step;
   the agent's `completed` always wins. Sub-agents link to a step by the marker

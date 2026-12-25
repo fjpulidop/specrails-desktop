@@ -209,6 +209,11 @@ export function createAgentAuditService(deps: {
   const now = deps.now ?? Date.now
   const settle = () => { try { deps.recorder?.flush() } catch { /* export reads what is durable */ } }
   return {
+    /** The paths a run wrote and the commands it ran since an instant, oldest first. */
+    doneSince(runId: string, since: string): string[] {
+      settle()
+      return deps.store.listByRun(runId, MAX_AGENT_AUDIT_EXPORT_ROWS).filter(({ kind, ts }) => (kind === 'write' || kind === 'exec') && ts >= since).map(({ target }) => target)
+    },
     exportRun(runId: string, format: AgentAuditFormat): AgentAuditExport {
       settle()
       return render(deps.store.listByRun(runId, MAX_AGENT_AUDIT_EXPORT_ROWS), format)

@@ -58,7 +58,7 @@ import { setAgentChatManager } from './agent-chat-registry'
 import { publishMissionPlan } from './mission-plan'
 import { SessionRenewalCoordinator } from './session-renewal'
 import { SESSION_RENEWAL_DEFAULTS } from '../../../shared/session-renewal-settings'
-import { FLOW_SESSION_BOUNDARY, INTENT_PLAN_REMINDER, type IntentTurn } from './flow-turn-context'
+import { FLOW_SESSION_BOUNDARY, type IntentTurn } from './flow-turn-context'
 import { MissionCoreSessions } from './mission-core-sessions'
 
 const usage = { inputTokens: 100, outputTokens: 10, cacheReadTokens: null, cacheWriteTokens: null, totalTokens: null, costUsd: 0.02, costEstimated: false, model: 'haiku' }
@@ -79,6 +79,8 @@ class FakeCoreHost implements SessionHostClient {
   holdTurn = false
   /** What `session.snapshot` reports (the renewal's last check before closing). */
   snapshotPhase: string | null = null
+  /** The provider session of a Core session and its process, as `session.snapshot` tells them. `busy`: something still runs there. */
+  processes = new Map<string, { providerSessionRef: string; alive: boolean; busy?: boolean }>()
   /** Core's context measurement on each completed user turn (null: none). */
   turnContext: { usedTokens: number | null; windowTokens: number | null; model: string | null } | null = null
   private events = new Set<(envelope: SessionEventEnvelope) => void>()
@@ -101,13 +103,15 @@ class FakeCoreHost implements SessionHostClient {
         this.journals.set(sessionId, [])
         this.configs.set(sessionId, params)
         return { sessionId, snapshot: { lastSeq: 0 } } as T
-      case 'session.snapshot':
-        return (this.snapshotPhase ? { status: 'open', phase: this.snapshotPhase } : {}) as T
+      case 'session.snapshot': {
+        const own = this.processes.get(sessionId)
+        return { ...(this.snapshotPhase ? { status: 'open', phase: this.snapshotPhase } : {}), ...(own ? { providerSessionRef: own.providerSessionRef, process: { generation: 1, alive: own.alive } } : {}) } as T
+      }
       case 'session.list':
         return { sessions: [...this.configs].filter(([id]) => !this.closed.has(id)).map(([id, config]) => ({ sessionId: id, metadata: config.metadata })) } as T
       case 'session.update':
         this.configs.set(sessionId, { ...this.configs.get(sessionId), ...params })
-        return { outcome: 'applied' } as T
+        return { outcome: this.processes.get(sessionId)?.busy ? 'deferred' : 'applied' } as T
       case 'session.events':
         return { events: (this.journals.get(sessionId) ?? []).filter((envelope) => envelope.seq > Number(params.afterSeq)), hasMore: false } as T
       case 'session.send': {
@@ -308,8 +312,6 @@ describe('Intent turns in missions', () => {
     expect(String(open.systemPrompt)).not.toContain('Sub-agents in Intent')
     const firstPrompt = String((host.requests.find((request) => request.method === 'session.send')!.params.input as { text: string }).text)
     expect(firstPrompt).toContain('Intent: worktree="/wt/f1/ticket-7" branch=feat/7-idea')
-    // [spec:mission-plan/sources] every Intent turn reminds the agent to keep its plan (intentTurnNote).
-    expect(firstPrompt).toContain(`| ${INTENT_PLAN_REMINDER}`)
     // The fixed pin sentence is for mission turns only; an Intent works in its worktree.
     expect(firstPrompt).not.toContain('changing the execution target requires changing the conversation pin')
     expect(firstPrompt).toContain('earlier mission question')
@@ -640,6 +642,124 @@ describe('Intent turns in missions', () => {
     })
   })
 
+  describe('a build that goes on in the session in which its Spec was defined', () => {
+    const REF = 'provider-session-1'
+    const sent = () => host.requests.filter((request) => request.method === 'session.send').map((request) => ({ session: request.params.sessionId, text: String((request.params.input as { text: string }).text) }))
+    const turn = async (id: string, text: string) => { const next = doneCount() + 1; await manager.sendMessage(id, text); await waitFor(() => doneCount() === next) }
+    const goingOn = (): IntentTurn => ({ ...flowTurn(), briefing: 'THE-WHOLE-SPEC', goesOn: 'GO-ON-WITH-IT' })
+    /** A mission that has defined its Spec, with that much in its context. */
+    const defined = async (usedTokens: number | null, windowTokens: number | null = 1_000_000) => {
+      host.turnContext = usedTokens === null ? null : { usedTokens, windowTokens, model: 'haiku' }
+      const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+      await turn(conversation.id, 'define the export')
+      updateAgentConversation(db, conversation.id, { session_id: REF })
+      host.processes.set(conversation.id, { providerSessionRef: REF, alive: true })
+      host.requests.length = 0
+      return conversation
+    }
+
+    it('takes up the provider session, once the process of the mission has let go of it, and is told only what is new', async () => {
+      const conversation = await defined(48_000)
+      flow = goingOn()
+      await turn(conversation.id, 'build it')
+      expect(opens()[0]!.params).toMatchObject({ sessionId: 'flow:f1', cwd: '/wt/f1/ticket-7', providerSessionRef: REF, policy: { permissions: 'bypass', tools: { mode: 'default' } } })
+      // Two processes in one provider session lose a branch of it: the mission's ends first.
+      const order = host.requests.map((request) => [request.method, request.params.sessionId])
+      expect(order.findIndex(([method, session]) => method === 'session.update' && session === conversation.id)).toBeLessThan(order.findIndex(([method, session]) => method === 'session.open' && session === 'flow:f1'))
+      const [first] = sent()
+      expect(first!.text).toContain('GO-ON-WITH-IT')
+      for (const known of ['THE-WHOLE-SPEC', 'define the export']) expect(first!.text).not.toContain(known)
+    })
+
+    it.each([
+      ['it holds more than a build has room for', 130_000, 1_000_000],
+      ['it holds more than a third of what the model takes', 70_000, 200_000],
+      ['nobody knows how much it holds', null, null],
+    ] as const)('starts one of its own, told everything, when %s', async (_why, used, window) => {
+      const conversation = await defined(used, window)
+      flow = goingOn()
+      await turn(conversation.id, 'build it')
+      expect(opens()[0]!.params.sessionId).toBe('flow:f1')
+      expect(opens()[0]!.params.providerSessionRef).toBeUndefined()
+      for (const line of ['THE-WHOLE-SPEC', 'define the export']) expect(sent()[0]!.text).toContain(line)
+      expect(sent()[0]!.text).not.toContain('GO-ON-WITH-IT')
+    })
+
+    it('starts one of its own while something of the mission still runs in it', async () => {
+      const conversation = await defined(48_000)
+      host.processes.set(conversation.id, { providerSessionRef: REF, alive: true, busy: true })
+      flow = goingOn()
+      await turn(conversation.id, 'build it')
+      expect(opens()[0]!.params.providerSessionRef).toBeUndefined()
+      expect(sent()[0]!.text).toContain('THE-WHOLE-SPEC')
+    })
+
+    it('goes back to the mission with all that was built, once the process of the build has let go of it', async () => {
+      const conversation = await defined(48_000)
+      flow = goingOn()
+      await turn(conversation.id, 'build it')
+      host.processes.set('flow:f1', { providerSessionRef: REF, alive: true })
+      host.requests.length = 0
+      // The next turn of the same build asks nobody anything.
+      flow = { ...flowTurn() }
+      await turn(conversation.id, 'and the header')
+      expect(host.requests.some((request) => request.method === 'session.snapshot')).toBe(false)
+      host.requests.length = 0
+      flow = null
+      await turn(conversation.id, 'thanks')
+      const order = host.requests.map((request) => [request.method, String((request.params.resume as { sessionId?: string } | undefined)?.sessionId ?? request.params.sessionId)])
+      const ended = order.findIndex(([method, session]) => method === 'session.update' && session === 'flow:f1')
+      expect(ended).toBeGreaterThan(-1)
+      expect(ended).toBeLessThan(order.findIndex(([method, session]) => method === 'session.send' && session === conversation.id))
+      // A process that is not there any more needs no ending.
+      flow = goingOn()
+      await turn(conversation.id, 'once more')
+      host.processes.set('flow:f1', { providerSessionRef: REF, alive: false })
+      host.requests.length = 0
+      flow = null
+      await turn(conversation.id, 'thanks again')
+      expect(host.requests.some((request) => request.method === 'session.update' && request.params.sessionId === 'flow:f1')).toBe(false)
+    })
+
+    it('leaves the mission a session of its own while something of the build still runs', async () => {
+      const conversation = await defined(48_000)
+      flow = goingOn()
+      await turn(conversation.id, 'build it')
+      host.processes.set('flow:f1', { providerSessionRef: REF, alive: true, busy: true })
+      host.requests.length = 0
+      flow = null
+      await turn(conversation.id, 'how is it going?')
+      expect(sent()[0]!.session).toBe(`${conversation.id}:g1`)
+      expect(sent()[0]!.text).toContain('build it')
+      expect(opens()[0]!.params.providerSessionRef).toBeUndefined()
+    })
+
+    it.each([
+      ['refuses it', 'delivery_failed'],
+      ['ends without a word', 'crashed'],
+    ])('is told everything in a new session, without the person seeing an error, when the provider no longer has that one and %s', async (_how, reason) => {
+      const conversation = await defined(48_000)
+      flow = goingOn()
+      const renewSession = vi.fn(async () => { flow = { ...flowTurn(), coreSessionId: 'flow:f1:g1', briefing: 'THE-WHOLE-SPEC' }; return flow })
+      manager.setFlowTurnContext({ forConversation: () => flow, renewSession })
+      const request = host.request.bind(host)
+      host.request = (async (method: string, params: Record<string, unknown> = {}) => {
+        if (method === 'session.send' && params.sessionId === 'flow:f1') {
+          // As Core tells it: the input was taken and never became a turn. What the provider said is not in it.
+          const { inputId, text } = params.input as { inputId: string; text: string }
+          host.emit('flow:f1', [{ type: 'input.accepted', inputId, delivery: 'queue', text }, { type: 'input.state', inputId, state: 'interrupted', reason }] as Body[])
+          throw new SessionRequestError('Could not deliver input', { code: 'internal', retryable: false })
+        }
+        return request(method, params)
+      }) as typeof host.request
+      await turn(conversation.id, 'build it')
+      expect(renewSession).toHaveBeenCalledTimes(1)
+      expect(broadcasts.some((message) => message.type === 'agent_error')).toBe(false)
+      expect(sent().at(-1)).toMatchObject({ session: 'flow:f1:g1', text: expect.stringContaining('THE-WHOLE-SPEC') })
+      expect(sent().at(-1)!.text).toContain('define the export')
+    })
+  })
+
   describe('turn telemetry and the project\'s MCP servers reach Intent turns', () => {
     it('the per-project MCP server choice shapes the Intent session and the telemetry line rides its user turn', async () => {
       addProject(db, { id: 'p1', slug: 'shop', name: 'Shop', path: '/repos/shop' })
@@ -664,7 +784,6 @@ describe('Intent turns in missions', () => {
       const text = String((host.requests.find((request) => request.method === 'session.send')!.params.input as { text: string }).text)
       // Rounded, and last before the person's message: the header keeps the same bytes every turn (prompt caching).
       expect(text).toContain('\n\nTelemetry: mission $41 | context 60% of 200k over half: delegate\n\nbuild the board')
-      expect(text).toContain(`| ${INTENT_PLAN_REMINDER}`)
       expect(text.slice(0, text.indexOf(']\n\n'))).not.toContain('Telemetry')
       expect(text).not.toContain('changing the execution target requires changing the conversation pin')
       // A plain mission turn of the same project carries no telemetry; the pin rule is the operator core's (its system prompt), never repeated per turn.

@@ -420,8 +420,6 @@ describe('spec domain projections', () => {
     expect(offers({ state: 'intent', missing: ['outcome'] })).toEqual(['check', 'auto_check', 'open'])
     expect(offers({ state: 'intent', missing: [], autoCheck: { state: 'running' } })).toEqual(['stop_auto_check', 'open'])
     expect(projectSpecState(row, ticket(), spec({ state: 'intent', missing: ['outcome'] })).recommended).toBe('check')
-    expect(offers({ state: 'intent', missing: [] })).toEqual(['check', 'save', 'auto_check', 'open'])
-    expect(projectSpecState(row, ticket(), spec({ state: 'intent', missing: [] })).recommended).toBe('save')
     expect(offers({ state: 'saved' })).toEqual(['build.alone', 'discard', 'open'])
     expect(offers({ state: 'building' })).toEqual(['state', 'open'])
     expect(offers({ state: 'stopped', stop: { rule: 'budget', reason: 'Out of time.', at: '2026-12-19T10:00:00Z' } })).toEqual(['build.alone', 'build.live', 'limit.raise', 'discard', 'open'])
@@ -439,6 +437,19 @@ describe('spec domain projections', () => {
       const input = projectSpecState(row, ticket(), spec({ state, missing: [], stop: { rule: 'budget', reason: 'r', at: 'a' } }))
       for (const offer of input.offers) expect(v2Catalog().policyFor(offer.call.tool, String(offer.call.args.action), offer.call.args), `${state}:${offer.id}`).not.toBeNull()
     }
+  })
+
+  it('offers the yes of the person to an Intent as its card stands, and what only they can answer before it', () => {
+    const intent = (stage: string) => projectSpecState(row, ticket(), spec({ state: 'intent', missing: [], intent: { stage, version: `v-${stage}` } })), ids = (stage: string) => intent(stage).offers.map(({ id }) => id)
+    expect([ids('ready'), intent('ready').recommended]).toEqual([['agree.live', 'agree.alone', 'agree.save', 'auto_check', 'open'], 'agree.live'])
+    expect(intent('ready').offers[1]!.call.args).toEqual({ action: 'record', ref: 'spec:shop-api/7', options: { op: 'agree', then: 'alone' } })
+    for (const stage of ['unread', 'failed']) expect([ids(stage), intent(stage).recommended]).toEqual([['agree.live', 'agree.alone', 'agree.save', 'check', 'auto_check', 'open'], 'agree.live'])
+    expect([ids('asks'), intent('asks').recommended]).toEqual([['answer', 'auto_check', 'open'], 'answer'])
+    expect(ids('incomplete')).toEqual(['check', 'auto_check', 'open'])
+    // What was offered of the one they saw does not hold for another one.
+    expect(JSON.stringify(intent('ready').versionFacts)).not.toBe(JSON.stringify(intent('asks').versionFacts))
+    expect(offers({ state: 'building', undoable: true })).toEqual(['state', 'undo', 'open'])
+    for (const { call } of intent('unread').offers) expect(v2Catalog().policyFor(call.tool, String(call.args.action), call.args)).not.toBeNull()
   })
 
   it('changes the version with the card and the Spec', () => {

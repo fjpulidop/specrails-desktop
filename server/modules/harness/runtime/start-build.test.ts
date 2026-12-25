@@ -9,7 +9,7 @@ import { mutateStore, readStore } from '../../specs/runtime/ticket-store'
 import { FakeOwnership } from '../__fixtures__/fake-ownership'
 import type { BuildEnv } from './build-service'
 import { presentIntent } from './intent-service'
-import { DEFAULT_WAIT_MS, runningJob, startOrJoin } from './running-jobs'
+import { cancelJobs, DEFAULT_WAIT_MS, runningJob, specJobs, startOrJoin } from './running-jobs'
 import { readSpecWorkspace, readStoredVerification, writeSpecWorkspace } from './spec-workspace'
 import { measureBaselineInBackground, personJoined, startBuild, takingTurn, type BuildStartDeps } from './start-build'
 import { allAccepted } from '../../accepted-commands/__fixtures__/all-accepted'
@@ -156,18 +156,32 @@ describe('starting to build a Spec', () => {
   it('keeps a baseline only when the content did not move while it was measured', async () => {
     const id = savedSpec()
     await startBuild(PERSON, env, id, 'alone', deps())
-    await measureBaselineInBackground(env, id)
+    await measureBaselineInBackground('p1', env, id)
     expect(readStoredVerification(env.projectHome, id).baseline).toEqual({ status: 'green' })
     const other = savedSpec()
     await startBuild(PERSON, env, other, 'alone', deps())
     env.verification.identify = vi.fn(async () => 'hash-moved')
-    await measureBaselineInBackground(env, other)
+    await measureBaselineInBackground('p1', env, other)
     expect(readStoredVerification(env.projectHome, other).baseline).toBeUndefined()
     // A baseline that cannot be measured costs only the comparison.
     env.verification.baseline = vi.fn(async () => { throw new Error('core is down') })
     const seen: unknown[] = []
-    await measureBaselineInBackground(env, other, error => seen.push(error))
+    await measureBaselineInBackground('p1', env, other, error => seen.push(error))
     expect(seen).toHaveLength(1)
+  })
+
+  it('stops measuring the baseline of a Spec whose build is cut, like any other work of it', async () => {
+    const id = savedSpec()
+    await startBuild(PERSON, env, id, 'alone', deps())
+    let cut: AbortSignal | undefined
+    env.verification.baseline = vi.fn((_input, options) => new Promise<never>((_resolve, reject) => { cut = options?.signal; cut?.addEventListener('abort', () => reject(new Error('cut'))) }))
+    const measured = measureBaselineInBackground('p1', env, id)
+    await vi.waitFor(() => expect(cut).toBeDefined())
+    expect(runningJob(`${specJobs('p1', id)}baseline`)).toBeDefined()
+    cancelJobs(specJobs('p1', id), new Error('stopped'))
+    await measured
+    expect(cut!.aborted).toBe(true)
+    expect(readStoredVerification(env.projectHome, id).baseline).toBeUndefined()
   })
 })
 

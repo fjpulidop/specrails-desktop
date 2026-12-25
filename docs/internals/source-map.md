@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1631 source/build files. Nearby tests are linked where names
+Includes 1648 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -1263,6 +1263,8 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [local-origins.ts](../../server/local-origins.ts) · [test](../../server/local-origins.test.ts)
 - [local-repository.ts](../../server/local-repository.ts) · [test](../../server/local-repository.test.ts)
 - [path-resolver.ts](../../server/path-resolver.ts) · [test](../../server/path-resolver.test.ts)
+- [person-acts-host.ts](../../server/person-acts-host.ts)
+- [person-words.ts](../../server/person-words.ts)
 - [plugin-manager.ts](../../server/plugin-manager.ts) · [test](../../server/plugin-manager.test.ts)
 - [plugins-router.ts](../../server/plugins-router.ts) · [test](../../server/plugins-router.test.ts)
 - [power-wiring.ts](../../server/power-wiring.ts) · [test](../../server/power-wiring.test.ts)
@@ -1319,6 +1321,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [project-router-spec-chains.ts](../../server/project-router-spec-chains.ts) · [test](../../server/project-router-spec-chains.test.ts)
 - [project-router-spending.ts](../../server/project-router-spending.ts) · [test](../../server/project-router-spending.test.ts)
 - [project-router-terminals.ts](../../server/project-router-terminals.ts)
+- [project-router-tickets-agree.ts](../../server/project-router-tickets-agree.ts) · [test](../../server/project-router-tickets-agree.test.ts)
 - [project-router-tickets-attachments.ts](../../server/project-router-tickets-attachments.ts)
 - [project-router-tickets-build.ts](../../server/project-router-tickets-build.ts) · [test](../../server/project-router-tickets-build.test.ts)
 - [project-router-tickets-bulk.ts](../../server/project-router-tickets-bulk.ts) · [test](../../server/project-router-tickets-bulk.test.ts)
@@ -1330,6 +1333,10 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [project-router-tickets-trash.ts](../../server/project-router-tickets-trash.ts)
 - [project-router-tickets.ts](../../server/project-router-tickets.ts)
 - [project-router.ts](../../server/project-router.ts) · [test](../../server/project-router.test.ts)
+
+## server / rail
+
+- [rail-places.ts](../../server/rail-places.ts)
 
 ## server/db
 
@@ -1369,6 +1376,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 ## server/mcp/connect
 
 - [client-config.ts](../../server/mcp/connect/client-config.ts)
+- [codex-tool-limit.ts](../../server/mcp/connect/codex-tool-limit.ts) · [test](../../server/mcp/connect/codex-tool-limit.test.ts)
 - [connect.ts](../../server/mcp/connect/connect.ts) · [test](../../server/mcp/connect/connect.test.ts)
 - [doctor.ts](../../server/mcp/connect/doctor.ts) · [test](../../server/mcp/connect/doctor.test.ts)
 - [node-path.ts](../../server/mcp/connect/node-path.ts) · [test](../../server/mcp/connect/node-path.test.ts)
@@ -1444,15 +1452,17 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [index.ts](../../server/mcp/v2/tools/index.ts)
 - [insights.ts](../../server/mcp/v2/tools/insights.ts) · [test](../../server/mcp/v2/tools/insights.test.ts)
 - [integrations.ts](../../server/mcp/v2/tools/integrations.ts) · [test](../../server/mcp/v2/tools/integrations.test.ts)
+- [mission-agree.ts](../../server/mcp/v2/tools/mission-agree.ts)
+- [mission-build.ts](../../server/mcp/v2/tools/mission-build.ts) · [test](../../server/mcp/v2/tools/mission-build.test.ts)
 - [mission-intent.ts](../../server/mcp/v2/tools/mission-intent.ts) · [test](../../server/mcp/v2/tools/mission-intent.test.ts)
 - [mission-spec.ts](../../server/mcp/v2/tools/mission-spec.ts) · [test](../../server/mcp/v2/tools/mission-spec.test.ts)
 - [mission.ts](../../server/mcp/v2/tools/mission.ts) · [test](../../server/mcp/v2/tools/mission.test.ts)
 - [missions.ts](../../server/mcp/v2/tools/missions.ts) · [test](../../server/mcp/v2/tools/missions.test.ts)
 - [overview.ts](../../server/mcp/v2/tools/overview.ts) · [test](../../server/mcp/v2/tools/overview.test.ts)
-- [plan-nudge.ts](../../server/mcp/v2/tools/plan-nudge.ts) · [test](../../server/mcp/v2/tools/plan-nudge.test.ts)
 - [projects.ts](../../server/mcp/v2/tools/projects.ts) · [test](../../server/mcp/v2/tools/projects.test.ts)
 - [providers.ts](../../server/mcp/v2/tools/providers.ts) · [test](../../server/mcp/v2/tools/providers.test.ts)
 - [settings.ts](../../server/mcp/v2/tools/settings.ts) · [test](../../server/mcp/v2/tools/settings.test.ts)
+- [spec-agree.ts](../../server/mcp/v2/tools/spec-agree.ts) · [test](../../server/mcp/v2/tools/spec-agree.test.ts)
 - [spec-history.ts](../../server/mcp/v2/tools/spec-history.ts) · [test](../../server/mcp/v2/tools/spec-history.test.ts)
 - [spec-records.ts](../../server/mcp/v2/tools/spec-records.ts) · [test](../../server/mcp/v2/tools/spec-records.test.ts)
 - [specs.ts](../../server/mcp/v2/tools/specs.ts) · [test](../../server/mcp/v2/tools/specs.test.ts)
@@ -1829,6 +1839,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## server/modules/harness/domain
 
+- [delivery-answer.ts](../../server/modules/harness/domain/delivery-answer.ts) · [test](../../server/modules/harness/domain/delivery-answer.test.ts)
 - [instructions.ts](../../server/modules/harness/domain/instructions.ts) · [test](../../server/modules/harness/domain/instructions.test.ts)
 - [intent-answer.ts](../../server/modules/harness/domain/intent-answer.ts) · [test](../../server/modules/harness/domain/intent-answer.test.ts)
 - [intent-input.ts](../../server/modules/harness/domain/intent-input.ts) · [test](../../server/modules/harness/domain/intent-input.test.ts)
@@ -1842,8 +1853,11 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 ## server/modules/harness/runtime
 
 - [agent-run.ts](../../server/modules/harness/runtime/agent-run.ts) · [test](../../server/modules/harness/runtime/agent-run.test.ts)
+- [agree-service.ts](../../server/modules/harness/runtime/agree-service.ts) · [test](../../server/modules/harness/runtime/agree-service.test.ts)
+- [agreements-of-mission.ts](../../server/modules/harness/runtime/agreements-of-mission.ts)
 - [auto-check-service.ts](../../server/modules/harness/runtime/auto-check-service.ts) · [test](../../server/modules/harness/runtime/auto-check-service.test.ts)
 - [bring-back-service.ts](../../server/modules/harness/runtime/bring-back-service.ts) · [test](../../server/modules/harness/runtime/bring-back-service.test.ts)
+- [build-input.ts](../../server/modules/harness/runtime/build-input.ts) · [test](../../server/modules/harness/runtime/build-input.test.ts)
 - [build-service.ts](../../server/modules/harness/runtime/build-service.ts) · [test](../../server/modules/harness/runtime/build-service.test.ts)
 - [build-turns.ts](../../server/modules/harness/runtime/build-turns.ts) · [test](../../server/modules/harness/runtime/build-turns.test.ts)
 - [chain-build.ts](../../server/modules/harness/runtime/chain-build.ts) · [test](../../server/modules/harness/runtime/chain-build.test.ts)
@@ -1855,6 +1869,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [deliver-service.ts](../../server/modules/harness/runtime/deliver-service.ts) · [test](../../server/modules/harness/runtime/deliver-service.test.ts)
 - [delivered-branch.ts](../../server/modules/harness/runtime/delivered-branch.ts) · [test](../../server/modules/harness/runtime/delivered-branch.test.ts)
 - [delivery-waiting.ts](../../server/modules/harness/runtime/delivery-waiting.ts)
+- [found-since.ts](../../server/modules/harness/runtime/found-since.ts) · [test](../../server/modules/harness/runtime/found-since.test.ts)
 - [harness-failure.ts](../../server/modules/harness/runtime/harness-failure.ts)
 - [harness-hosts.ts](../../server/modules/harness/runtime/harness-hosts.ts)
 - [intent-host.ts](../../server/modules/harness/runtime/intent-host.ts) · [test](../../server/modules/harness/runtime/intent-host.test.ts)
@@ -1863,21 +1878,26 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [intent-service.ts](../../server/modules/harness/runtime/intent-service.ts) · [test](../../server/modules/harness/runtime/intent-service.test.ts)
 - [intent-shown.ts](../../server/modules/harness/runtime/intent-shown.ts)
 - [intent-sketch.ts](../../server/modules/harness/runtime/intent-sketch.ts)
+- [kept-agreements.ts](../../server/modules/harness/runtime/kept-agreements.ts)
 - [launch-commands.ts](../../server/modules/harness/runtime/launch-commands.ts)
 - [ownership-handover.ts](../../server/modules/harness/runtime/ownership-handover.ts) · [test](../../server/modules/harness/runtime/ownership-handover.test.ts)
 - [plan-auto-check-runs.ts](../../server/modules/harness/runtime/plan-auto-check-runs.ts)
 - [plan-auto-check-service.ts](../../server/modules/harness/runtime/plan-auto-check-service.ts) · [test](../../server/modules/harness/runtime/plan-auto-check-service.test.ts)
 - [plan-service.ts](../../server/modules/harness/runtime/plan-service.ts) · [test](../../server/modules/harness/runtime/plan-service.test.ts)
+- [plan-settled.ts](../../server/modules/harness/runtime/plan-settled.ts) · [test](../../server/modules/harness/runtime/plan-settled.test.ts)
 - [pure-model.ts](../../server/modules/harness/runtime/pure-model.ts) · [test](../../server/modules/harness/runtime/pure-model.test.ts)
 - [rail-ports.ts](../../server/modules/harness/runtime/rail-ports.ts) · [test](../../server/modules/harness/runtime/rail-ports.test.ts)
 - [rail-supervisor.ts](../../server/modules/harness/runtime/rail-supervisor.ts) · [test](../../server/modules/harness/runtime/rail-supervisor.test.ts)
 - [rail-view.ts](../../server/modules/harness/runtime/rail-view.ts) · [test](../../server/modules/harness/runtime/rail-view.test.ts)
 - [review-service.ts](../../server/modules/harness/runtime/review-service.ts) · [test](../../server/modules/harness/runtime/review-service.test.ts)
 - [running-jobs.ts](../../server/modules/harness/runtime/running-jobs.ts)
+- [spec-files.ts](../../server/modules/harness/runtime/spec-files.ts) · [test](../../server/modules/harness/runtime/spec-files.test.ts)
 - [spec-merge.ts](../../server/modules/harness/runtime/spec-merge.ts) · [test](../../server/modules/harness/runtime/spec-merge.test.ts)
 - [spec-workspace.ts](../../server/modules/harness/runtime/spec-workspace.ts) · [test](../../server/modules/harness/runtime/spec-workspace.test.ts)
 - [start-build.ts](../../server/modules/harness/runtime/start-build.ts) · [test](../../server/modules/harness/runtime/start-build.test.ts)
 - [stop-build.ts](../../server/modules/harness/runtime/stop-build.ts)
+- [undo-service.ts](../../server/modules/harness/runtime/undo-service.ts) · [test](../../server/modules/harness/runtime/undo-service.test.ts)
+- [unheard-delivery.ts](../../server/modules/harness/runtime/unheard-delivery.ts) · [test](../../server/modules/harness/runtime/unheard-delivery.test.ts)
 
 ## server/modules/inbox
 
@@ -2029,7 +2049,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [intent.ts](../../server/modules/specs/domain/intent.ts) · [test](../../server/modules/specs/domain/intent.test.ts)
 - [non-goals.ts](../../server/modules/specs/domain/non-goals.ts) · [test](../../server/modules/specs/domain/non-goals.test.ts)
 - [spec-chain.ts](../../server/modules/specs/domain/spec-chain.ts) · [test](../../server/modules/specs/domain/spec-chain.test.ts)
-- [spec-delivery.ts](../../server/modules/specs/domain/spec-delivery.ts)
+- [spec-delivery.ts](../../server/modules/specs/domain/spec-delivery.ts) · [test](../../server/modules/specs/domain/spec-delivery.test.ts)
 - [spec-history.ts](../../server/modules/specs/domain/spec-history.ts) · [test](../../server/modules/specs/domain/spec-history.test.ts)
 - [spec-markdown.ts](../../server/modules/specs/domain/spec-markdown.ts) · [test](../../server/modules/specs/domain/spec-markdown.test.ts)
 - [spec-ownership.ts](../../server/modules/specs/domain/spec-ownership.ts)
@@ -2043,7 +2063,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [spec-history.ts](../../server/modules/specs/runtime/spec-history.ts) · [test](../../server/modules/specs/runtime/spec-history.test.ts)
 - [spec-models.ts](../../server/modules/specs/runtime/spec-models.ts) · [test](../../server/modules/specs/runtime/spec-models.test.ts)
 - [spec-record-store.ts](../../server/modules/specs/runtime/spec-record-store.ts) · [test](../../server/modules/specs/runtime/spec-record-store.test.ts)
-- [spec-records.ts](../../server/modules/specs/runtime/spec-records.ts)
+- [spec-records.ts](../../server/modules/specs/runtime/spec-records.ts) · [test](../../server/modules/specs/runtime/spec-records.test.ts)
 - [spec-search.ts](../../server/modules/specs/runtime/spec-search.ts) · [test](../../server/modules/specs/runtime/spec-search.test.ts)
 - [spec-title.ts](../../server/modules/specs/runtime/spec-title.ts) · [test](../../server/modules/specs/runtime/spec-title.test.ts)
 - [ticket-list.ts](../../server/modules/specs/runtime/ticket-list.ts) · [test](../../server/modules/specs/runtime/ticket-list.test.ts)

@@ -12,6 +12,7 @@ import { OwnershipError, refuseElsewhere } from './modules/specs/domain/spec-own
 import { SpecRecordError } from './modules/specs/domain/spec-record'
 import { SpecChainError } from './modules/specs/domain/spec-chain'
 import { SpecNotFoundError, type SpecChange } from './modules/specs/runtime/spec-records'
+import { ToDecideError } from './modules/harness/runtime/agree-service'
 import { summaryOf } from './modules/harness/runtime/intent-shown'
 import { HarnessFailure } from './modules/harness/runtime/harness-failure'
 import type { ProjectContext } from './project-registry'
@@ -92,7 +93,11 @@ export function refusedElsewhere(projectId: string, ticketId: string, res: Respo
 export function specFailure(res: Response, error: unknown, what: string): void {
   if (error instanceof SpecNotFoundError) { res.status(404).json({ error: 'spec_not_found' }); return }
   if (error instanceof HarnessFailure) { res.status(502).json({ error: 'specrails_failure', detail: error.message }); return }
-  if (error instanceof SpecRecordError || error instanceof SpecChainError) { res.status(error.code.startsWith('unknown') ? 404 : 409).json({ error: error.code, detail: error.message, ...(error.details ? { details: error.details } : {}) }); return }
+  if (error instanceof SpecRecordError || error instanceof SpecChainError) {
+    // `needs`: what the person has to decide first, for whoever shows it to ask them.
+    res.status(error.code.startsWith('unknown') ? 404 : 409).json({ error: error.code, detail: error.message, ...(error.details ? { details: error.details } : {}), ...(error instanceof ToDecideError ? { needs: error.needs } : {}) })
+    return
+  }
   console.error(`[project-router] spec record ${what} error:`, error)
   res.status(500).json({ error: `Failed to ${what} the spec record` })
 }

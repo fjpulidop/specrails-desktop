@@ -13,7 +13,8 @@ import { tieDefining } from './defining-host'
 import { defaultGitRunner } from './worktree-manager'
 import type { BuildEnv } from './modules/harness/runtime/build-service'
 import { buildEnvOf, buildStartDeps, pullRequestsOf } from './project-router-tickets-build'
-import { summarizeSpec, type SpecChange } from './modules/specs/runtime/spec-records'
+import type { SpecChange } from './modules/specs/runtime/spec-records'
+import { summaryOf } from './modules/harness/runtime/intent-shown'
 import { resolveProjectTicketsPath } from './workspace-resolution'
 import { quotaResumeAt } from './modules/provider-quota/runtime/quota-reports'
 import { readPrCiStatus, readPrLifecycle } from './modules/delivery/runtime/pr-ci/pr-ci-status'
@@ -40,6 +41,7 @@ import express from 'express'
 import { WebSocketServer, WebSocket } from 'ws'
 import type { WsMessage } from './types'
 import { ProjectRegistry } from './project-registry'
+import { railCapacity } from './rail-places'
 import { createDesktopRouter } from './desktop-router'
 import { API_VERSION, apiVersionHeader } from './api-version'
 import { refreshDetection, getDetectedIdsSync } from './provider-detection'
@@ -1010,10 +1012,11 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   // Turns and time worked are the agent's own; the spend also counts what Specrails called for the Spec (its reviewer).
   const railTotals = registry.desktopDb.prepare("SELECT COALESCE(SUM(CASE WHEN surface IN ('agent-chat', 'flow') THEN 1 ELSE 0 END), 0) AS turns, COALESCE(SUM(CASE WHEN surface IN ('agent-chat', 'flow') THEN duration_ms ELSE 0 END), 0) AS worked, SUM(total_cost_usd) AS spent FROM agent_invocations WHERE conversation_id = ? AND started_at >= ? AND finished_at IS NOT NULL")
   const announceSpecChange = (projectId: string, change: SpecChange): void => {
-    if (!registry.getContext(projectId)) return
+    const env = registry.getContext(projectId) && harnessEnv(projectId)
+    if (!env) return
     const timestamp = new Date().toISOString()
     if (change.cardChanged) broadcast({ type: 'ticket_updated', ticket: change.ticket, projectId, timestamp } as unknown as WsMessage)
-    broadcast({ type: 'spec_record_updated', projectId, ticketId: change.record.id, summary: summarizeSpec(change.record), timestamp } as unknown as WsMessage)
+    broadcast({ type: 'spec_record_updated', projectId, ticketId: change.record.id, summary: summaryOf(env, change.record), timestamp } as unknown as WsMessage)
   }
   const railPorts = createRailPorts({
     projects: () => registry.listContexts().flatMap((context) => { const env = harnessEnv(context.project.id); return env ? [{ projectId: context.project.id, path: context.project.path, env }] : [] }),
@@ -1031,7 +1034,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     abort: (conversationId) => { agentChatManager.abort(conversationId) },
     isOurs: async (projectId, prUrl) => { const context = registry.getContext(projectId); return !!context && pullRequestsOf(context.project)(prUrl) },
     readCi: async (cwd, prUrl) => { const status = await readPrCiStatus(defaultExec, cwd, prUrl); return { state: status.state, failing: status.failing, headSha: status.headSha } },
-    capacity: () => { const value = Number(getDesktopSetting(registry.desktopDb, 'harness_rail_capacity')); return Number.isInteger(value) && value > 0 ? value : 2 },
+    capacity: () => railCapacity(registry.desktopDb),
     // A spending limit of the project or of the app that is used up holds every rail of the project.
     limitSpent: (projectId) => registry.getContext(projectId)?.dailyBudgetRejection?.()?.detail ?? null,
     readPullRequest: (cwd, prUrl) => readPrLifecycle(defaultExec, cwd, prUrl),
@@ -1041,7 +1044,8 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
       if (env) broadcast({ type: 'spec_chain_updated', projectId, chainId: chain.id, chain: chainView(env, chain), timestamp: new Date().toISOString() })
     },
     moved: (projectId, record) => {
-      if (registry.getContext(projectId)) broadcast({ type: 'spec_record_updated', projectId, ticketId: record.id, summary: summarizeSpec(record), timestamp: new Date().toISOString() } as unknown as WsMessage)
+      const env = harnessEnv(projectId)
+      if (env) broadcast({ type: 'spec_record_updated', projectId, ticketId: record.id, summary: summaryOf(env, record), timestamp: new Date().toISOString() } as unknown as WsMessage)
     },
     // The same key the delivery route runs its work under (project-router-tickets-build.ts).
     delivering: (projectId, id) => runningJob(`${projectId}:${id}:deliver`) !== undefined,
@@ -1061,6 +1065,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
       const provider = engine?.provider ?? (context.project as { provider?: string }).provider ?? 'claude'
       const started = await startChainMember(env, chain, record, {
         ...buildStartDeps(context, record.id, provider),
+        projectId,
         head: (checkoutPath) => headOf(defaultGitRunner, checkoutPath),
         setAside: (checkout, label) => setAsideUncommitted(defaultGitRunner, checkout, label),
         branchFor: (named, used) => freeBranchName(defaultGitRunner, context.project.path, chainBranchName(named), used),

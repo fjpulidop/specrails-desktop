@@ -1,7 +1,8 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
+import { refreshPolicyHookIn } from './modules/agent-policy'
 import { applyWorktreeOverlay, OVERLAY_MANIFEST } from './worktree-overlay'
 
 let source: string
@@ -13,6 +14,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.unstubAllEnvs()
   fs.rmSync(source, { recursive: true, force: true })
   fs.rmSync(wt, { recursive: true, force: true })
 })
@@ -631,9 +633,14 @@ describe('applyWorktreeOverlay — managed Claude local settings (agent policy h
     expect(result.warnings.join('\n')).toContain('agent policy hook is not installed')
   })
 
-  it('removes only the hook when the policy is switched off', () => {
+  it('removes only what is ours when the policy is switched off, what a turn added since included', () => {
+    vi.stubEnv('BASH_DEFAULT_TIMEOUT_MS', undefined)
     seedWorkspaceSource()
     applyWorktreeOverlay(input())
+    const turn = () => { refreshPolicyHookIn(wt, path.join(source, 'home')); expect(JSON.parse(fs.readFileSync(local(), 'utf8')).env).toEqual({ BASH_DEFAULT_TIMEOUT_MS: '60000' }) }
+    turn()
+    expect(applyWorktreeOverlay(input())).toMatchObject({ warnings: [], createdPaths: expect.arrayContaining(['.claude/settings.local.json']) })
+    turn()
     applyWorktreeOverlay(input(null))
     expect(fs.existsSync(local())).toBe(false)
   })

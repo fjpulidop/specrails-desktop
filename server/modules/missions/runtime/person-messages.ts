@@ -126,6 +126,18 @@ export function personSaid(db: DbInstance, conversationId: string, sinceMs: numb
 export function outsiderSaid(db: DbInstance, conversationId: string, sinceMs: number, quote: string): boolean {
   try { return personMessages(db, conversationId, sinceMs).some((row) => fromOutside(row) && quotedFrom(row.content, quote) !== null) } catch { return false }
 }
+/** Those words are the person's, and leave out something else of what they wrote with them: who refuses them can ask for all of it. */
+export function saidInPart(db: DbInstance, conversationId: string, sinceMs: number, quote: string): boolean {
+  const wanted = wordsOf(quote)
+  if (!wanted.some((word) => word !== ASKS)) return false
+  try {
+    return personMessages(db, conversationId, sinceMs).some((row) => {
+      if (fromOutside(row) || wordedByTheApp(row)) return false
+      const words = sentencesOf(row.content).flatMap((sentence) => sentence.words)
+      return words.some((word, at) => word.theirs && wanted.every((says, index) => words[at + index]?.says === says))
+    })
+  } catch { return false }
+}
 /** The whole message some words are from, where the conversation is. */
 export function wholeMessage(db: DbInstance, { text, messageId }: Said): string {
   try { return (db.prepare('SELECT content FROM agent_messages WHERE id = ?').get(messageId) as { content: string } | undefined)?.content ?? text } catch { return text }
@@ -148,6 +160,7 @@ interface Word { says: string; from: number; theirs: boolean }
 interface Sentence { from: number; to: number; words: Word[] }
 
 const plain = (word: string): string => /^[?？؟]$/.test(word) ? ASKS : word.normalize('NFKC').toLowerCase()
+const wordsOf = (quote: string): string[] => [...quote.matchAll(WORD)].map((found) => plain(found[0]))
 
 /** A text in its sentences. A short one is a single one, and what stands between quotation marks never ends one. */
 function sentencesOf(text: string): Sentence[] {
@@ -169,7 +182,7 @@ function sentencesOf(text: string): Sentence[] {
  * sentences, one after another, at least one of them their own. Case, spaces, punctuation and quotation marks do not count.
  */
 function quotedFrom(message: string, quote: string): string | null {
-  const wanted = [...quote.matchAll(WORD)].map((found) => plain(found[0]))
+  const wanted = wordsOf(quote)
   if (!wanted.some((word) => word !== ASKS)) return null
   const sentences = sentencesOf(message)
   for (const [first, { from }] of sentences.entries()) {

@@ -20,7 +20,7 @@ vi.mock('./modules/delivery/runtime/pr-publisher', async original => {
 })
 
 import { createProjectRouter } from './project-router'
-import { archiveAgentConversation, createAgentConversation, deleteAgentConversation, getAgentConversation, softDeleteAgentConversation, unarchiveAgentConversation } from './modules/agents/runtime/agent-store'
+import { addAgentMessage, archiveAgentConversation, createAgentConversation, deleteAgentConversation, getAgentConversation, softDeleteAgentConversation, unarchiveAgentConversation } from './modules/agents/runtime/agent-store'
 import { setMissionHome } from './modules/agents/runtime/mission-home'
 import { setAgentChatManager } from './modules/missions/runtime/agent-chat-registry'
 import { LIVE_START_TEXT } from './modules/harness/domain/instructions'
@@ -274,6 +274,124 @@ describe('building a Spec', () => {
     // It has ended, and whoever was told that it goes on still finds how, without starting another one.
     expect(await endOfJob(`${specJobs('proj-1', id)}deliver`)).toMatchObject({ delivered: true })
     expect(deliverMock).toHaveBeenCalledTimes(1)
+  })
+
+  describe('one call of the agent for several things', () => {
+    const command = { repositoryId: 'app', command: 'npx', args: ['vitest', 'run', 'export.test.ts'] }
+    const building = async (mode: 'live' | 'alone' = 'alone'): Promise<number> => { const id = await savedSpec(); await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode, conversationId: 'conv-1' }); return id }
+
+    it('tells the agent of a mission which checkouts its Spec is built in, once it has them', async () => {
+      const id = await savedSpec(), ofMission = async () => (await request(app).get(`${api}/conversations/conv-1/spec`)).body
+      expect(await ofMission()).toMatchObject({ id, repositories: [] })
+      await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'live', conversationId: 'conv-1' })
+      expect((await ofMission()).repositories).toEqual([{ id: expect.any(String), name: expect.any(String), path: path.join(tmpDir, 'wt') }])
+    })
+
+    it('records several decisions, or none when one of them has no reason', async () => {
+      const id = await building(), send = (decisions: unknown) => request(app).post(`${api}/tickets/${id}/build/decisions`).send({ decisions })
+      expect((await send([{ text: 'Semicolons.', reason: 'Their Excel.' }, { text: 'Fixed the linter.', reason: 'It stood in the way.', outsideSpec: true }])).body.decisions).toMatchObject([{ id: 'D1' }, { id: 'D2', outsideSpec: true }])
+      expect((await send([{ text: 'Dates as they are.', reason: 'r' }, { text: 'x' }])).body.error).toBe('reason-required')
+      expect(loadSpec(envNow(), id).record.decisions.map(item => item.id)).toEqual(['D1', 'D2'])
+    })
+
+    it('registers the proofs that pass, and says of each of the others why not', async () => {
+      const id = await building()
+      const answer = await request(app).post(`${api}/tickets/${id}/build/proofs`).send({ proofs: [{ criterionId: 'C1', kind: 'test', command }, { criterionId: 'C2', kind: 'note', note: 'Open the list.' }, { criterionId: 'C9', kind: 'note', note: 'n' }] })
+      expect(answer.status).toBe(200)
+      expect(answer.body).toMatchObject({ proven: ['C1', 'C2'], refused: [{ criterionId: 'C9', error: 'unknown-criterion' }], verification: { status: 'passed' } })
+      expect(loadSpec(envNow(), id).record.proofs.map(proof => proof.criterionId).sort()).toEqual(['C1', 'C2'])
+      expect((await request(app).post(`${api}/tickets/${id}/build/proofs`).send({ proofs: [{ criterionId: 'C1', kind: 'test', command }, { criterionId: 'C2', kind: 'sermon' }] })).status).toBe(400)
+      expect(verifyMock).toHaveBeenCalledTimes(1)
+    })
+
+    it('takes with the delivery what was not registered: the decisions are written also when it stops at a step', async () => {
+      const id = await building()
+      deliverMock.mockResolvedValueOnce({ delivered: false, step: 'verification', reason: 'A check fails.' })
+      const answer = await request(app).post(`${api}/tickets/${id}/build/deliver`).send({ proofs: [{ criterionId: 'C1', kind: 'test', command }], decisions: [{ text: 'Semicolons.', reason: 'Their Excel.' }] })
+      expect(answer.body).toMatchObject({ delivered: false, step: 'verification' })
+      expect(deliverMock.mock.calls[0]![4]).toMatchObject({ proofs: [{ criterionId: 'C1', kind: 'test', command }] })
+      expect(loadSpec(envNow(), id).record.decisions.map(item => item.text)).toEqual(['Semicolons.'])
+      expect((await request(app).post(`${api}/tickets/${id}/build/deliver`).send({ proofs: [{ criterionId: 'C1', kind: 'sermon' }] })).status).toBe(400)
+      expect(deliverMock).toHaveBeenCalledTimes(1)
+    })
+
+    it('looks for the yes that the agent passes on in what the person wrote in that mission once they were asked', async () => {
+      const mission = createAgentConversation(desktopDb, { provider: 'claude', model: 'sonnet' }).id, id = await savedSpec()
+      await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'live', conversationId: mission })
+      deliverMock.mockResolvedValueOnce({ delivered: false, step: 'confirmation', reason: 'r', forPerson: true })
+      await request(app).post(`${api}/tickets/${id}/build/deliver`).send({ personSaidYes: true, words: 'yes, deliver it' })
+      expect(deliverMock.mock.calls[0]![4]).toMatchObject({ personSaidYes: true, words: 'yes, deliver it' })
+      const { theyWrote } = deliverMock.mock.calls[0]![3] as { theyWrote(words: string, askedAt: string): boolean }
+      const { created_at } = addAgentMessage(desktopDb, { conversationId: mission, role: 'user', content: 'Yes, deliver it' }), at = Date.parse(`${created_at.replace(' ', 'T')}Z`)
+      const asked = (msBefore: number): string => new Date(at - msBefore).toISOString()
+      expect([theyWrote('yes, deliver it', asked(60_000)), theyWrote('go ahead', asked(60_000)), theyWrote('', asked(60_000))]).toEqual([true, false, false])
+      // Written before they were asked, or before they could read it.
+      expect([theyWrote('yes, deliver it', asked(-60_000)), theyWrote('yes, deliver it', asked(1_000))]).toEqual([false, false])
+    })
+
+    it('waits less than the agent does: past that, the agent would take the call for lost', async () => {
+      const previous = process.env.CODEX_HOME
+      process.env.CODEX_HOME = path.join(home, 'codex')
+      fs.mkdirSync(process.env.CODEX_HOME, { recursive: true })
+      fs.writeFileSync(path.join(process.env.CODEX_HOME, 'config.toml'), '[mcp_servers.specrails]\ncommand = "node"\ntool_timeout_sec = 15\n')
+      try {
+        const id = await building()
+        const ask = (provider: string) => request(app).post(`${api}/tickets/${id}/build/verify`).set(callerMark({ kind: 'agent', mission: createAgentConversation(desktopDb, { provider, model: null }).id })).send({ waitMs: 5_000 })
+        let finish: (value: unknown) => void = () => {}
+        verifyMock.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+        expect((await ask('codex')).status).toBe(202)
+        setTimeout(() => finish({ state: { n: 1 }, result: result([check()]) }), 50)
+        expect((await ask('claude')).status).toBe(200)
+      } finally { if (previous === undefined) delete process.env.CODEX_HOME; else process.env.CODEX_HOME = previous }
+    })
+  })
+
+  describe('a delivery that takes longer than the call that asked for it', () => {
+    let end: (value: unknown) => void, busy: boolean, mission: string
+    const startAutomaticTurn = vi.fn(async (_mission: string, _text: string) => 'started' as const)
+    const ask = (id: number, body: object = {}) => request(app).post(`${api}/tickets/${id}/build/deliver`).set(callerMark({ kind: 'agent', mission })).send(body)
+    const BLOCKED = { delivered: false, step: 'review', reason: 'One finding blocks.', findings: [{ id: 'R1', text: 'It fails with no clients', blocking: true }] }
+    async function asked(mode: 'live' | 'alone' = 'live'): Promise<number> {
+      mission = createAgentConversation(desktopDb, { provider: 'claude', model: 'sonnet' }).id
+      const id = await savedSpec()
+      await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode, conversationId: mission })
+      startAutomaticTurn.mockClear()
+      deliverMock.mockImplementationOnce(() => new Promise(resolve => { end = resolve }))
+      expect((await ask(id, { waitMs: 0 })).status).toBe(202)
+      return id
+    }
+    beforeEach(() => { busy = true; startAutomaticTurn.mockClear(); setAgentChatManager({ startAutomaticTurn, notifyConversationCreated: vi.fn(), isBusy: () => busy, abort: vi.fn() } as unknown as AgentChatManager) })
+    afterEach(() => { setAgentChatManager(null) })
+
+    it('is told to the agent that ended its turn without its answer', async () => {
+      await asked()
+      busy = false
+      end(BLOCKED)
+      await vi.waitFor(() => expect(startAutomaticTurn).toHaveBeenCalledTimes(1), { timeout: 5_000 })
+      expect(startAutomaticTurn.mock.calls[0]!.slice(0, 2)).toEqual([mission, expect.stringContaining('R1: It fails with no clients')])
+    })
+
+    it('is not told to one that asked again and has it, nor on a rail, whose supervisor makes it go on', async () => {
+      const id = await asked()
+      const again = ask(id, { waitMs: 5_000 }).then(response => response)
+      await new Promise(resolve => setTimeout(resolve, 30))
+      end(BLOCKED)
+      expect((await again).body).toMatchObject({ step: 'review' })
+      busy = false
+      await asked('alone')
+      end(BLOCKED)
+      await new Promise(resolve => setTimeout(resolve, 2_300))
+      expect(startAutomaticTurn).not.toHaveBeenCalled()
+    })
+
+    it('says nothing of a build that was stopped meanwhile', async () => {
+      const id = await asked()
+      await request(app).post(`${api}/tickets/${id}/build/stop-by-person`)
+      busy = false
+      end(BLOCKED)
+      await new Promise(resolve => setTimeout(resolve, 100))
+      expect(startAutomaticTurn).not.toHaveBeenCalled()
+    })
   })
 
   describe('stopped by the person', () => {

@@ -20,7 +20,7 @@ credential-touching tool calls inside agent turns (Claude runs with
 | What a command that reads a whole folder gets to (`find`, `grep`, `rg`, `cp`, `tar`…), with the options of each program, and patterns of names | [domain/readings.ts](domain/readings.ts), [domain/globs.ts](domain/globs.ts) |
 | Shell reading (separators, `cd`, wrappers, nested scripts, heredocs) | [domain/shell.ts](domain/shell.ts) |
 | Denial marker and its recognition | [domain/denial.ts](domain/denial.ts) |
-| Merging our hook into Claude settings (owned entries only) | [domain/settings.ts](domain/settings.ts) |
+| Merging our hook into Claude settings (owned entries only), and how long a command of the shell holds a build's turn before it goes on in the background | [domain/settings.ts](domain/settings.ts), `refreshPolicyHookIn` in [adapters/install.ts](adapters/install.ts) |
 | Spooled denial format | [domain/report.ts](domain/report.ts) |
 | Hook process contract, fail-open policy, git facts from files | [hook/policy-hook.ts](hook/policy-hook.ts), [hook/main.ts](hook/main.ts) |
 | Script on disk, mission-cwd settings, shared `settings.local.json` writer | [adapters/install.ts](adapters/install.ts) |
