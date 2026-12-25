@@ -73,6 +73,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [CommandPalette.tsx](../../client/src/components/CommandPalette.tsx) · [test](../../client/src/components/__tests__/CommandPalette.test.tsx)
 - [ConceptHint.tsx](../../client/src/components/ConceptHint.tsx)
 - [DesktopUpdateChip.tsx](../../client/src/components/DesktopUpdateChip.tsx)
+- [ErrorBoundary.tsx](../../client/src/components/ErrorBoundary.tsx) · [test](../../client/src/components/__tests__/ErrorBoundary.test.tsx)
 - [Halo.tsx](../../client/src/components/Halo.tsx)
 - [HelpHint.tsx](../../client/src/components/HelpHint.tsx) · [test](../../client/src/components/__tests__/HelpHint.test.tsx)
 - [KeepAwakeControl.tsx](../../client/src/components/KeepAwakeControl.tsx) · [test](../../client/src/components/__tests__/KeepAwakeControl.test.tsx)
@@ -718,7 +719,6 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [InstallInstructionsModal.tsx](../../client/src/features/projects/components/InstallInstructionsModal.tsx) · [test](../../client/src/features/projects/components/__tests__/InstallInstructionsModal.test.tsx)
 - [NewProjectForm.tsx](../../client/src/features/projects/components/NewProjectForm.tsx) · [test](../../client/src/features/projects/components/__tests__/NewProjectForm.test.tsx)
 - [PrerequisitesPanel.tsx](../../client/src/features/projects/components/PrerequisitesPanel.tsx) · [test](../../client/src/features/projects/components/__tests__/PrerequisitesPanel.test.tsx)
-- [ProjectErrorBoundary.tsx](../../client/src/features/projects/components/ProjectErrorBoundary.tsx) · [test](../../client/src/features/projects/components/__tests__/ProjectErrorBoundary.test.tsx)
 
 ## client/src/features/projects/hooks
 

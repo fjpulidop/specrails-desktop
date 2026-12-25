@@ -212,7 +212,6 @@
     "publicEntries": [
       "components/AddProjectDialog.tsx",
       "components/CloneRepositoryDialog.tsx",
-      "components/ProjectErrorBoundary.tsx",
       "lib/project-repositories.ts"
     ],
     "dependencies": [
