@@ -50,6 +50,8 @@ describe('what an agent sends of an Intent', () => {
     expect(fit({ outcome: long(SPEC_LIMITS.text + 500) })).toMatchObject({ waits: true, left: [expect.stringContaining('The outcome has')] })
     expect(fit({ seeing: long(CARD_LIMITS.seeing + 200) })).toMatchObject({ waits: false, left: [] })
     expect(stored({ title: long(400), seeing: long(900) }).title.length).toBeLessThanOrEqual(SPEC_LIMITS.title)
+    expect(stored({ later: [...Array.from({ length: CARD_LIMITS.later }, (_, index) => `Step ${index}`), 'One more'] }).later).toHaveLength(CARD_LIMITS.later)
+    expect(stored({ later: long(900) }).later![0]!.length).toBeLessThanOrEqual(CARD_LIMITS.laterLine)
     // More than a list holds is work for several Specs.
     expect(fit({ criteria: Array.from({ length: SPEC_LIMITS.criteria + 1 }, (_, index) => ({ text: `Case ${index}.` })) }).left).toEqual([expect.stringContaining('Work this big is a plan of several steps.')])
   })

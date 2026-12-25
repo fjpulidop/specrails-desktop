@@ -114,7 +114,7 @@ const record = (id: number): Shape => object({
   stop: object({ rule: short, reason: text, at: short }),
   found: object({ at: short, places: listOf(object({ path: inside, why: text }, { repositoryId: short, symbol: text })) }, { today: text, reuse: texts, commands: texts, discarded: texts, commits: listOf(object({ repositoryId: short, sha: commit }, { uncommitted: listOf(file) })) }),
   reading: object({ state: short, round: count, startedAt: short }, { endedAt: short, detail: text, unlooked: flag, after: object({ criteria: listOf(short) }) }),
-  seeing: text, completes: text, careful: texts, small: object({ on: flag, by: short }), pictures: listOf(object({ id: short, name: text })), sketch: object({ hash: short, at: short }, { note: text }),
+  seeing: text, completes: text, later: texts, careful: texts, small: object({ on: flag, by: short }), pictures: listOf(object({ id: short, name: text })), sketch: object({ hash: short, at: short }, { note: text }),
   wordedAt: short, passed: count, agreed: object({ at: short, via: short, then: short }, { said }), notStarted: object({ mode: short, reason: text, at: short }, { code: short, details: texts }),
 })
 const rail = object({ started: flag, told: anObject, harnessFailures: count, log: listOf(object({ at: short, code: short }, { detail: text })) }, {

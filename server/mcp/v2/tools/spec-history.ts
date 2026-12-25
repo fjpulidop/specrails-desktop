@@ -27,7 +27,7 @@ export const historyOp = (args: Row): HistoryOp | null => HISTORY_OPS.find((op) 
 export const historyConfirm = (op: HistoryOp): ConfirmClass | null => op === 'history' ? null : op === 'bring_back' ? 'risky' : 'irreversible'
 
 /** What a Spec says, as `DEFINITION_FIELDS` of the specs module names it. Another computer may name something else: it is left out. */
-const FIELDS = ['title', 'description', 'problem', 'outcome', 'criteria', 'constraints', 'outOfScope', 'openQuestions', 'repositories', 'priority', 'labels', 'assignee', 'nonGoals', 'intent']
+export const FIELDS = ['title', 'description', 'problem', 'outcome', 'criteria', 'constraints', 'outOfScope', 'openQuestions', 'decisions', 'seeing', 'completes', 'later', 'careful', 'repositories', 'priority', 'labels', 'assignee', 'nonGoals', 'intent']
 const WAYS = ['card', 'intent', 'amendments', 'new']
 const REFUSALS = ['unknown-version', 'nothing-to-bring-back', 'changed-since', 'being-built', 'person-only']
 const LINE = ['/computer/name', '/changed', '/ref']

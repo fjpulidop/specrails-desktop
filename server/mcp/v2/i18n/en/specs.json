@@ -158,5 +158,10 @@
   "refused.ask.changed-since": "What this was about is not there any more. Look at it again.",
   "refused.ask.invalid-state": "Its mission takes no messages on this computer, so there is no agent to send it to.",
   "refused.sketch.no-sketch": "It has no sketch.",
-  "agree.can_undo": "You can take it back while nothing has been built."
+  "agree.can_undo": "You can take it back while nothing has been built.",
+  "field.decisions": "Decisions",
+  "field.seeing": "How it will be seen",
+  "field.completes": "What is completed later",
+  "field.later": "What comes after it",
+  "field.careful": "What to be careful with"
 }

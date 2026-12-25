@@ -132,7 +132,7 @@ export function specBriefing(record: SpecRecord, rules: SpecRules, facts: Briefi
     isSmall(record) ? 'It is a small change: keep it small. It needs no plan.' : '',
     `Title: ${record.title}`, `Problem: ${record.problem}`, `Outcome: ${record.outcome}`,
     'Criteria:\n' + activeCriteria(record).map(criterion => `- ${criterion.id}${criterion.kind === 'judgement' ? ' (for the person to judge)' : ''}: ${criterion.text}${criterion.shown ? `\n  Shown by: ${criterion.shown}` : ''}`).join('\n'),
-    list('Constraints', record.constraints), list('Out of scope', record.outOfScope),
+    list('Constraints', record.constraints), list('Out of scope', record.outOfScope), list('Comes after this Spec, and is not built now', record.later ?? []),
     record.seeing ? `How the person will see it: ${record.seeing}` : '',
     list('Decided with the person (keep to it)', record.decisions.filter(item => item.defining).map(item => item.turned ? `${item.text} (the person's own)` : `${item.text}${item.reason ? ` Why: ${item.reason}` : ''}`)),
     list('What they were told to be careful with', carefulOf(record)),

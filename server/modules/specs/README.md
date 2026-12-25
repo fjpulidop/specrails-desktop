@@ -48,7 +48,9 @@ readable `spec.md` written on every change.
   reading stands, and one gesture that accepts and saves (`agree`), undone while
   nothing was built (`reopenIntent`). `isSmall` is the light way of a small change and
   `carefulOf` what the person has to be told before they agree. An agent corrects it
-  with `keep` and `drop`, naming only what changes. `intentView` is how the card stands, in every
+  with `keep` and `drop`, naming only what changes. `later` is what comes after it, a line each: work
+  of several builds is defined one at a time, and agreeing to the first agrees to nothing of the
+  rest. `intentView` is how the card stands, in every
   summary of an Intent; its `version` is what a gesture sends back, so that nobody
   agrees to an Intent they have not seen. Every field is optional: `schemaVersion`
   stays 1, because a profile's other computers may run an older version.
@@ -111,8 +113,8 @@ after each change ([`domain/spec-history.ts`](domain/spec-history.ts), pure;
 `spec_histories` and `spec_changes`).
 
 - **A version is what the person can bring back**: what the Spec asks for, how each criterion is shown, the answers, what
-  was decided while defining it, how it will be seen and what to be careful with. Never what was offered or found, nor how
-  it was read. A field that nobody wrote is not said, so an older Spec is not a change.
+  was decided while defining it, how it will be seen, what comes after it and what to be careful with. Never what was
+  offered or found, nor how it was read. A field that nobody wrote is not said, so an older Spec is not a change.
 - **It is written where Specs are written.** `changeSpec` and the card store's
   `mutateStore` take who makes the change as their first argument. A route gets it from
   the request ([`changeAuthor`](../../caller.ts)) and never from the body. `mutateStore`

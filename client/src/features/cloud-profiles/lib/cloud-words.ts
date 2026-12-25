@@ -84,7 +84,7 @@ export function aboutWords(t: T, { about }: Pick<ConflictView, 'about'>): string
 const FIELDS: ReadonlySet<string> = new Set([
   'title', 'problem', 'outcome', 'criteria', 'text', 'constraints', 'outOfScope', 'repositoryIds', 'openQuestions', 'decisions', 'rules', 'state', 'status',
   'priority', 'labels', 'description', 'name', 'specs', 'instructions', 'language', 'theme', 'position', 'delivery', 'stop', 'mode', 'autoCheck', 'heldReason', 'retiredBy',
-  'shown', 'seeing', 'completes', 'careful',
+  'shown', 'seeing', 'completes', 'later', 'careful',
 ])
 /** What is stored for a setting, by the setting of the app it belongs to: it is named as in Settings. */
 const SETTINGS: ReadonlyMap<string, string> = new Map(Object.entries({

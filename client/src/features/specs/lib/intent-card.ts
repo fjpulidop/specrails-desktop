@@ -66,7 +66,7 @@ const answerSaid = (question: SpecQuestion): string => question.delegated ? '\n'
  */
 export function cardParts(record: SpecRecord): CardPart[] {
   const single: CardPart[] = [
-    ['title', record.title.trim()], ['outcome', record.outcome.trim()], ['completes', record.completes ?? ''], ['seeing', record.seeing ?? ''], ['sketch', record.sketch?.hash ?? ''], ['repositories', (record.repositoryIds ?? []).join('\n')],
+    ['title', record.title.trim()], ['outcome', record.outcome.trim()], ['completes', record.completes ?? ''], ['later', (record.later ?? []).join('\n')], ['seeing', record.seeing ?? ''], ['sketch', record.sketch?.hash ?? ''], ['repositories', (record.repositoryIds ?? []).join('\n')],
     ['problem', record.problem.trim()], ['outOfScope', record.outOfScope.join('\n')], ['constraints', record.constraints.join('\n')],
   ]
   return [

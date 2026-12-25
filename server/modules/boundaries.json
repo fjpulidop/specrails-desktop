@@ -1769,6 +1769,7 @@
         "../domain/intent-answer",
         "../domain/intent-input",
         "../domain/intent-news",
+        "../domain/intent-reader",
         "./auto-check-service",
         "./build-service",
         "./intent-host",
