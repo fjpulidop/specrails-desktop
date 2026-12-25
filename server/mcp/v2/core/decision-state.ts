@@ -26,7 +26,7 @@ import { appState, type AppRunState, type CanonicalStatus } from './status-map'
  * - `input`: what the person sent a mission waits behind the running turn (`code` says why);
  * - `elsewhere`: another of the person's computers has it (`code: chain` when it has the whole chain): here it can only be read.
  */
-type HoldKind = 'stopped' | 'amendment' | 'intent' | 'delivery' | 'chain' | 'limit' | 'quota' | 'capacity' | 'network' | 'question' | 'input' | 'elsewhere'
+type HoldKind = 'stopped' | 'amendment' | 'intent' | 'start' | 'delivery' | 'chain' | 'limit' | 'quota' | 'capacity' | 'network' | 'question' | 'input' | 'elsewhere'
 
 /** How a confirmable action is classified (§6 of the design). Null: no confirmation. */
 /**

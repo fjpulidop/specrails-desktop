@@ -7,7 +7,7 @@ import { oneLine, relay, result, V2ToolError, type V2Envelope } from '../core/en
 import { formatRef, type Ref } from '../core/refs'
 import { pageOf } from '../core/cursor'
 import { neutralize, untrusted } from '../core/untrusted'
-import { projectAmendment, projectChain, projectDelivery, projectElsewhere, projectStopped, projectWaitingIntent, type Projected } from '../core/decision-sources'
+import { projectAmendment, projectChain, projectDelivery, projectElsewhere, projectNotStarted, projectStopped, projectWaitingIntent, type Projected } from '../core/decision-sources'
 import { cloudOf, type Elsewhere } from '../core/cloud'
 import type { DecisionState, DecisionStateInput, OfferCall, OfferDraft } from '../core/decision-state'
 import { choicesFromState, freeTextOf, oneClick, type ChoicePoint } from '../core/choices'
@@ -36,10 +36,10 @@ const INTEGRATIONS = 'specrails_integrations'
 const MISSIONS = 'specrails_missions'
 
 /** What waits hardest on the person first: an agent that waits for an answer, then a decision, then what is stopped. */
-const URGENCY: Record<InboxKind, number> = { amendment: 0, delivery: 1, intent: 2, stopped: 3, chain: 4, abandoned: 5, mission: 6, limit: 7, jira: 8 }
+const URGENCY: Record<InboxKind, number> = { amendment: 0, delivery: 1, intent: 2, start: 3, stopped: 4, chain: 5, abandoned: 6, mission: 7, limit: 8, jira: 9 }
 
 export function compareUrgency(a: InboxItem, b: InboxItem): number {
-  const rank = (URGENCY[a.kind] ?? 9) - (URGENCY[b.kind] ?? 9)
+  const rank = (URGENCY[a.kind] ?? 10) - (URGENCY[b.kind] ?? 10)
   if (rank) return rank
   const at = Date.parse(b.at) - Date.parse(a.at)
   if (Number.isFinite(at) && at) return at
@@ -93,6 +93,7 @@ export function inboxStateInput(item: InboxItem, slug: string, translate: (key: 
   else if (item.kind === 'stopped' && item.stop && subject) projected = projectStopped(subject, item.stop, item.at)
   else if (item.kind === 'amendment' && item.amendment && subject) projected = projectAmendment(subject, item.amendment, item.at)
   else if (item.kind === 'intent' && item.intent && item.specId !== undefined) projected = projectWaitingIntent(slug, { ...item, intent: item.intent }, formatRef('spec', item.specId, slug))
+  else if (item.kind === 'start' && item.start) projected = projectNotStarted(slug, { ...item, start: item.start })
   else if (item.kind === 'delivery' && item.delivery && subject) projected = projectDelivery(subject, item.delivery.waits, item.at)
   else if (item.kind === 'chain' && item.chain) projected = projectChain(slug, item.chain, item.specId !== undefined ? formatRef('spec', item.specId, slug) : null, item.at)
   else if (item.kind === 'mission' && item.card && subject) projected = { ...missionProjection(subject), hold: { kind: 'network', since: item.at } }
@@ -146,9 +147,9 @@ export function leanItem(item: InboxItem, slug: string, state: DecisionState): R
     project: slug,
     title: item.title,
     ...(item.detail ? { detail: item.detail } : {}),
-    // A stopped Spec says the rule; an Intent, a chain, a limit or what another computer has says why it waits.
+    // A stopped Spec says the rule; an Intent, what could not start, a chain, a limit or what another computer has says why it waits.
     ...(item.stop ? { rule: item.stop.rule } : {}),
-    ...(state.hold && (item.kind === 'intent' || item.kind === 'chain' || item.kind === 'limit' || state.hold.kind === 'elsewhere') ? { why: state.hold.reason } : {}),
+    ...(state.hold && (item.kind === 'intent' || item.kind === 'start' || item.kind === 'chain' || item.kind === 'limit' || state.hold.kind === 'elsewhere') ? { why: state.hold.reason } : {}),
     // Second precision is enough to order and age an item.
     at: typeof item.at === 'string' ? item.at.replace(/\.\d{3}Z$/, 'Z') : item.at,
     ...(subject ? { subject } : {}),
@@ -173,6 +174,7 @@ function detailItem(item: InboxItem, slug: string, state: DecisionState): Row {
     ...(item.stop ? { stop: item.stop } : {}),
     ...(item.amendment ? { amendment: item.amendment } : {}),
     ...(item.intent ? { intent: item.intent } : {}),
+    ...(item.start ? { start: item.start } : {}),
     ...(item.delivery ? { delivery: item.delivery } : {}),
     ...(item.chain ? { chain: item.chain } : {}),
     ...(item.limit ? { limit: item.limit } : {}),
@@ -183,7 +185,7 @@ function detailItem(item: InboxItem, slug: string, state: DecisionState): Row {
 
 /** Fields that hold Spec, agent or model text (never instructions). */
 export const LEAN_UNTRUSTED = ['title', 'detail', 'why', 'choices/*/label', 'choices/*/effect'] as const
-export const ITEM_UNTRUSTED = ['title', 'detail', 'why', 'choices/*/label', 'choices/*/effect', 'stop/reason', 'amendment/text', 'amendment/reason', 'intent/first', 'chain/name', 'chain/heldReason', 'state/hold/reason', 'state/offers/*/label', 'state/offers/*/effect', 'state/offers/*/why'] as const
+export const ITEM_UNTRUSTED = ['title', 'detail', 'why', 'start/reason', 'choices/*/label', 'choices/*/effect', 'stop/reason', 'amendment/text', 'amendment/reason', 'intent/first', 'chain/name', 'chain/heldReason', 'state/hold/reason', 'state/offers/*/label', 'state/offers/*/effect', 'state/offers/*/why'] as const
 
 // ── Reads ───────────────────────────────────────────────────────────────────
 

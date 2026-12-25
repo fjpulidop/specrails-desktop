@@ -10,6 +10,7 @@
  * - `stopped`: a Spec stopped (a rule stopped it on a rail, or its delivery was taken back);
  * - `amendment`: the agent asked to change a criterion and waits for the answer;
  * - `intent`: an Intent, or a plan of several, waits for the person's yes, or for an answer only they can give;
+ * - `start`: a Spec, or a plan, they agreed to have built and whose building could not start: it is saved, and nobody builds it;
  * - `delivery`: everything passes and publishing waits for the person's word, or review findings still block and only the person can let it out;
  * - `chain`: a chain that Specrails held, or that waits because one of its Specs stopped;
  * - `abandoned`: a Spec or a chain that was being built on a computer that is not in the person's account any more: nobody goes on with it until it is continued here;
@@ -17,7 +18,7 @@
  * - `jira`: a write to Jira that failed for good;
  * - `mission`: a mission that stopped waiting for its provider's network.
  */
-const INBOX_KINDS = ['stopped', 'amendment', 'intent', 'delivery', 'chain', 'abandoned', 'limit', 'jira', 'mission'] as const
+const INBOX_KINDS = ['stopped', 'amendment', 'intent', 'start', 'delivery', 'chain', 'abandoned', 'limit', 'jira', 'mission'] as const
 export type InboxKind = (typeof INBOX_KINDS)[number]
 
 /** Where the item's primary action leads (each surface maps it to its own screen or call). */
@@ -45,7 +46,7 @@ export interface InboxItem {
   subjectId: string
   /** The mission that defines or builds the Spec, when known (deep link target). */
   conversationId: string | null
-  /** The Spec the item is about (`stopped`, `amendment`, `intent`, `delivery`, `abandoned`; the Spec that stopped a `chain`; the step of a plan that asks, or its first one). */
+  /** The Spec the item is about (`stopped`, `amendment`, `intent`, `start`, `delivery`, `abandoned`; the Spec that stopped a `chain`; the step of a plan that asks, or its first one). */
   specId?: number
   /** `stopped`: the rule that stopped it (`person` when someone did) and why. */
   stop?: { rule: string; reason: string }
@@ -53,6 +54,8 @@ export interface InboxItem {
   amendment?: InboxAmendment
   /** `intent`: what holds it back. */
   intent?: InboxIntent
+  /** `start`: how it was to be built, and why it could not start. `code`: for whoever tells it in the person's language. */
+  start?: { mode: 'live' | 'alone'; reason: string; code?: string; details?: string[] }
   /** `delivery`: what publishing waits for. */
   delivery?: { waits: 'word' | 'findings'; findings?: string[] }
   /** `chain`: the chain that waits. */

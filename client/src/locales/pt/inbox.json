@@ -20,6 +20,7 @@
     "amendment": "Pedida alteração de um critério",
     "intentWord": "Um Intent aguarda a sua palavra",
     "planWord": "Um plano aguarda a sua palavra",
+    "start": "Não conseguiu começar",
     "intentAsks_one": "Uma pergunta espera por si",
     "intentAsks_other": "{{count}} perguntas esperam por si",
     "deliveryWord": "Pronta: aguarda a sua palavra",

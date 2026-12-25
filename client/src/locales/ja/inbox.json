@@ -20,6 +20,7 @@
     "amendment": "基準の変更が求められています",
     "intentWord": "Intent があなたの承認を待っています",
     "planWord": "プランがあなたの承認を待っています",
+    "start": "開始できませんでした",
     "intentAsks_one": "1 件の質問があなたの回答を待っています",
     "intentAsks_other": "{{count}} 件の質問があなたの回答を待っています",
     "deliveryWord": "準備完了：あなたの承認待ち",

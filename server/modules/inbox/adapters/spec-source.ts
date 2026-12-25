@@ -20,6 +20,8 @@ import { inboxItemId, oneLine, type InboxIntent, type InboxItem, type LimitWaiti
  *   read or the agent of its mission is in a turn, nor once the mission was put
  *   away: like the mission itself, it asks where its mission is. One from
  *   before Intents were read by themselves says nothing until it is read;
+ * - a Spec, or a plan, they said yes to building and that could not start:
+ *   until they start it or give it up;
  * - a Spec built with the person present whose last verification and review
  *   leave nothing between it and a delivery: publishing waits for their word.
  *   When the reviews ran out and findings still block, only the person can let
@@ -59,9 +61,16 @@ export function waitingOnLimit(handle: Omit<SpecInboxHandle, 'project'>): LimitW
   return { rails: paused.size, chains }
 }
 
-/** What one Spec asks, whoever builds it. */
-function askedBy(handle: SpecInboxHandle, record: SpecRecord, nowIso: string): InboxItem[] {
+/** What one Spec asks, whoever builds it. `chain`: the one it is a step of. */
+function askedBy(handle: SpecInboxHandle, record: SpecRecord, chain: ChainView | undefined, nowIso: string): InboxItem[] {
   const items: InboxItem[] = []
+  if (record.state === 'saved' && record.notStarted) {
+    const { at, ...start } = record.notStarted
+    items.push({
+      ...base(handle, record), id: inboxItemId(handle.project.id, 'start', chain?.id ?? String(record.id)), kind: 'start', detail: oneLine(start.reason, 200), at, version: `start:${at}`, start,
+      ...(chain ? { title: chain.name, action: 'open-chain' as const, subjectId: chain.id, conversationId: chain.conversationId ?? record.conversationId ?? null } : {}),
+    })
+  }
   if (record.state === 'stopped' && record.stop) {
     items.push({
       ...base(handle, record), id: inboxItemId(handle.project.id, 'stopped', String(record.id)), kind: 'stopped',
@@ -126,7 +135,7 @@ export function specInboxItems(handle: SpecInboxHandle, nowIso: string): InboxIt
   /** The Specs of a computer that left that are told by themselves. */
   const told = new Set<number>()
   for (const record of records) {
-    let asked = askedBy(handle, record, nowIso)
+    let asked = askedBy(handle, record, chains.find(chain => chain.members.some(({ id }) => id === record.id)), nowIso)
     if (!asked.length && record.state !== 'building') continue
     const holder = holderOf(handle, { spec: record.id })
     if (holder && !holder.left) continue

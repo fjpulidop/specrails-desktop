@@ -126,6 +126,15 @@ describe('from a phone, with the card in front', () => {
     expect(writes().map(({ body }) => body)).toEqual([{ then: 'alone', seen: 'v1' }, { then: 'alone', seen: 'v1', decided: true }])
   })
 
+  it('names its press, so that sending it again is no other yes, and can take back only one that waits', async () => {
+    desktop.on('POST', `${CARD}/record/agree`, spec('intent', { kept: null, took: [], careful: [], setAside: [] }))
+    const { done } = await agreed({ op: 'agree', then: 'live', seen: 'v1', press: 'p-1' })
+    expect(done).toMatchObject({ ok: true, summary: 'spec:shop-api/7 is not agreed to: that yes was taken back, or no longer holds.', data: { record: { state: 'intent' } } })
+    desktop.on('POST', `${CARD}/record/undo`, spec('intent'))
+    await record({ op: 'undo', waiting: true })
+    expect(writes().map(({ body }) => body)).toEqual([{ then: 'live', seen: 'v1', press: 'p-1' }, { waiting: true }])
+  })
+
   it('is told when what it shows is no longer so', async () => {
     desktop.on('GET', `${CARD}/record/agree?then=save&seen=v0`, refused('changed-since'))
     expect((await record({ op: 'agree', then: 'save', seen: 'v0' })).error).toMatchObject({ backendCode: 'changed-since' })
@@ -138,6 +147,9 @@ describe('what comes after a yes, and beside it', () => {
     expect(await record({ op: 'undo' })).toMatchObject({ ok: true, summary: 'spec:shop-api/7 is again as it was before it was agreed to.', data: { record: { state: 'intent' } }, state: { recommended: 'agree.live' } })
     desktop.on('POST', `${CARD}/record/undo`, spec('saved'))
     expect((await record({ op: 'undo' })).summary).toBe('spec:shop-api/7 is saved and has not started, as before.')
+    // Something had been written while it was starting, and it was a step of a plan that was under way.
+    desktop.on('POST', `${CARD}/record/undo`, spec('saved', { keptIn: ['spec/7-export-set-aside'], held: 'Customers in and out' }))
+    expect(await record({ op: 'undo' })).toMatchObject({ summary: 'spec:shop-api/7 is saved and has not started, as before. Something had already been written in its checkout: it is kept in spec/7-export-set-aside. The plan “Customers in and out” waits until it is launched again.', data: { keptIn: ['spec/7-export-set-aside'], held: 'Customers in and out' } })
     desktop.on('POST', `${CARD}/record/undo`, refused('being-built'))
     expect((await record({ op: 'undo' })).error).toMatchObject({ backendCode: 'being-built', message: expect.stringContaining('already being built') })
   })

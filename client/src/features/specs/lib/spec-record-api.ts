@@ -5,7 +5,7 @@
 import { getApiBase } from '../../../lib/api'
 import { ApiResponseError, requestJson } from '../../../lib/api-response'
 import type { BringBackPreview, BringBackWay, HistoryView } from './spec-history'
-import type { AgreedNext, CommandElsewhere, CommandTarget, CriterionKind, MergeAnswer, MergeView, RailRow, SpecChain, SpecMode, SpecQuestion, SpecRecord, SpecRuleName, SpecRules, SpecStanding, SpecState, SpecSummary } from './spec-record'
+import type { AgreedNext, CommandElsewhere, CommandTarget, CriterionKind, MergeAnswer, MergeView, NotStartedWhy, RailRow, SpecChain, SpecMode, SpecQuestion, SpecRecord, SpecRuleName, SpecRules, SpecStanding, SpecState, SpecSummary } from './spec-record'
 
 /** A spending limit that is used up, as the server states it (`daily_budget_exceeded`), to word it in the person's language. */
 export interface SpentLimit { scope: 'project' | 'app'; period: 'day' | 'week' | 'month'; limitUsd: number; spentUsd: number; resetsAt: string | null }
@@ -77,7 +77,9 @@ export type IntentItem =
 /** `seen`: the version of the Intent the person had in front (`IntentView.version`). `decided`: they were shown what had to be decided before it starts. */
 export interface AgreeInput { then: AgreedNext; seen: string; decided?: true; engine?: { provider: string; model?: string; effort?: string } }
 /** `notStarted`: it is saved, and its building could not start. */
-export interface AgreeAnswer { record: SpecRecord; summary: SpecSummary; started?: { mode: SpecMode; conversationId: string }; queued?: true; notStarted?: { mode: SpecMode; reason: string } }
+export interface AgreeAnswer { record: SpecRecord; summary: SpecSummary; started?: { mode: SpecMode; conversationId: string }; queued?: true; notStarted?: { mode: SpecMode } & NotStartedWhy }
+/** What taking a yes back leaves: `keptIn`, the branches or the folders where what had already been written is now. */
+export interface TakenBack { keptIn?: string[] }
 type DeliverAnswer =
   | { running: true; elapsedMs: number; lastLine?: string }
   | { delivered: true; pullRequests: Array<{ repositoryId: string; branch: string; prUrl?: string; local?: true }>; withOpenFindings?: boolean }
@@ -134,13 +136,13 @@ export const specApi = {
   /** The person's one gesture: accepts and saves the Intent, and starts building it when they ask for it. */
   agree: (projectId: string, id: number, input: AgreeInput) => call<AgreeAnswer>(projectId, `${ticket(id)}/record/agree`, 'POST', input),
   /** Takes back what agreeing did, while nothing is built: an Intent again. A yes that Specrails holds only stops waiting. */
-  undoAgree: (projectId: string, id: number) => call<SpecView>(projectId, `${ticket(id)}/record/undo`, 'POST'),
+  undoAgree: (projectId: string, id: number) => call<SpecView & TakenBack>(projectId, `${ticket(id)}/record/undo`, 'POST'),
   /** The page the agent drew to agree on how it looks. */
   sketch: (projectId: string, id: number) => call<{ html: string; note?: string; hash: string }>(projectId, `${ticket(id)}/record/sketch`),
   /** The same gesture for a whole plan. */
-  agreeChain: (projectId: string, chainId: string, input: { then: 'alone' | 'save'; seen: string; decided?: true }) => call<{ chain: SpecChain; notStarted?: { reason: string } }>(projectId, `/spec-chains/${encodeURIComponent(chainId)}/agree`, 'POST', input),
+  agreeChain: (projectId: string, chainId: string, input: { then: 'alone' | 'save'; seen: string; decided?: true }) => call<{ chain: SpecChain; notStarted?: NotStartedWhy }>(projectId, `/spec-chains/${encodeURIComponent(chainId)}/agree`, 'POST', input),
   /** Takes back what agreeing to the plan did, or only its launch when it was launched apart, while nothing of it is built. */
-  undoPlan: async (projectId: string, chainId: string) => (await call<{ chain: SpecChain }>(projectId, `/spec-chains/${encodeURIComponent(chainId)}/undo`, 'POST')).chain,
+  undoPlan: (projectId: string, chainId: string) => call<{ chain: SpecChain } & TakenBack>(projectId, `/spec-chains/${encodeURIComponent(chainId)}/undo`, 'POST'),
   /** The repositories the Spec is built in (ids or names), before its work starts. */
   repositories: (projectId: string, id: number, repositories: string[]) => call<SpecView>(projectId, `${ticket(id)}/record/repositories`, 'PUT', { repositories }),
 

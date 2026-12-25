@@ -1,7 +1,7 @@
 import type { InboxItem } from '../../../modules/inbox'
 import { holdKey, holdParams, type Elsewhere } from './cloud'
 import type { DecisionStateInput, HoldDraft, OfferDraft } from './decision-state'
-import type { Ref } from './refs'
+import { formatRef, type Ref } from './refs'
 import { statusFromChain, statusFromSpec, statusFromSpecState, type CanonicalStatus } from './status-map'
 import { asRecord, type Row } from './text'
 
@@ -80,6 +80,14 @@ export function projectWaitingIntent(project: string, item: Pick<InboxItem, 'act
     offers: [...(plan ? [...own.offers.filter(offer => offer.id === 'answer'), ...plan.offers] : own.offers), open(step)],
     recommended: plan?.recommended ?? own.recommended,
   }
+}
+
+/** What they agreed to and could not start: saved, it is started again, or given up. */
+export function projectNotStarted(project: string, item: Pick<InboxItem, 'action' | 'subjectId' | 'specId' | 'at'> & { start: NonNullable<InboxItem['start']> }): Projected {
+  const spec = item.specId === undefined ? null : formatRef('spec', item.specId, project), hold = { kind: 'start', ...(item.start.code ? { code: item.start.code } : {}), reasonKey: item.start.code === 'closed-before-start' ? 'inbox.hold.not_started_closed' : 'inbox.hold.not_started', params: { reason: item.start.reason }, since: item.at } as const
+  if (item.action === 'open-chain' || !spec) return { status: 'needs_you', hold, offers: [{ id: 'chain.launch', labelKey: 'core.offer.chain.launch', call: { tool: SPECS, args: { action: 'record', project, options: { op: 'launch_chain', chain: item.subjectId } } } }, ...(spec ? [open(spec)] : [])] }
+  const { offers } = projectSpec(spec, { state: 'saved' })
+  return { status: 'needs_you', hold, offers: offers.flatMap(each => each.id === 'build.alone' ? [{ id: 'build.live', labelKey: 'core.offer.spec.build_live', call: record(spec, { op: 'start', mode: 'live' }) }, each] : [each]), recommended: `build.${item.start.mode}` }
 }
 
 /** A Spec that stopped: build it again alone or with the person, give it more room, or discard it. */

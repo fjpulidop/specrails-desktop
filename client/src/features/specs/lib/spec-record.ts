@@ -55,6 +55,8 @@ export const SPEC_RULE_NAMES: readonly SpecRuleName[] = ['budget', 'machine', 'k
 export interface SpecStop { rule: SpecRuleName | 'person' | 'prClosed' | 'missionElsewhere' | 'missionArchived'; reason: string; at: string }
 interface SpecDelivery { branch?: string; prUrl?: string; deliveredAt: string; commits: string[]; withOpenFindings?: boolean; unreviewedChanges?: boolean; pullRequests?: Array<{ repositoryId: string; branch: string; prUrl?: string; local?: true }> }
 
+/** Why a building could not start. `code` and `details`: which refusal it was, for the ones the app words itself. */
+export interface NotStartedWhy { reason: string; code?: string; details?: string[] }
 export interface SpecRecord {
   id: number
   state: SpecState
@@ -83,7 +85,7 @@ export interface SpecRecord {
   careful?: string[]
   agreed?: { at: string; via: 'app' | 'companion' | 'mcp' | 'words'; then: AgreedNext; said?: Said }
   /** Agreed and saved, and its building could not start. */
-  notStarted?: { mode: SpecMode; reason: string; at: string }
+  notStarted?: { mode: SpecMode; at: string } & NotStartedWhy
   decisions: SpecDecision[]
   amendments: SpecAmendment[]
   proofs: SpecProof[]

@@ -20,6 +20,7 @@
     "amendment": "Change to a criterion asked",
     "intentWord": "An Intent waits for your word",
     "planWord": "A plan waits for your word",
+    "start": "It could not start",
     "intentAsks_one": "One question waits for you",
     "intentAsks_other": "{{count}} questions wait for you",
     "deliveryWord": "Ready: waits for your word",

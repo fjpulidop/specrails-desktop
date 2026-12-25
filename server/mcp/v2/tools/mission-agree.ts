@@ -37,10 +37,14 @@ export async function agreeAction(ctx: McpToolContext, base: string, conversatio
     if (!about) throw new McpToolError('conflict', action === 'undo' ? 'Rejected: they have agreed to nothing here, so there is nothing to take back.' : 'Rejected: there is no Intent in this mission for them to agree to. Present it first, with intent.')
   }
   if (action === 'undo') {
-    const { record, chain } = await ask(ctx, 'POST', `${base}/${pathOf(about)}/undo`, { words }, WAITS) as { record?: { state: string }; chain?: { members: Array<{ state: string }> } }
+    const { record, chain, keptIn, held } = await ask(ctx, 'POST', `${base}/${pathOf(about)}/undo`, { words }, WAITS) as { record?: { state: string }; chain?: { members: Array<{ state: string }> }; keptIn?: string[]; held?: string }
     // A start that came apart from their yes is taken back by itself.
     const isOpen = record ? record.state === 'intent' : !!chain?.members.some(({ state }) => state === 'intent')
-    return toolResponse(about, { summary: isOpen ? `Taken back: ${named(about)} is as it was before they agreed, and nothing of it is built. Go on defining it with them.` : `Taken back: nobody builds ${named(about)}. It stays saved.` })
+    return toolResponse(about, { summary: [
+      isOpen ? `Taken back: ${named(about)} is as it was before they agreed, and nothing of it is built. Go on defining it with them.` : `Taken back: nobody builds ${named(about)}. It stays saved.`,
+      ...(keptIn?.length ? [`Something had already been written in its checkout. It is kept in ${keptIn.join(', ')}: tell them.`] : []),
+      ...(held ? [`The plan "${held}" waits: nothing of it starts until they launch it again. Tell them.`] : []),
+    ].join('\n') })
   }
   // A plan is built one Spec after another, with nobody there: that is what saying yes to it can start.
   const body = await ask(ctx, 'POST', `${base}/${pathOf(about)}/agree`, { words, then: 'chain' in about && then === 'live' ? 'alone' : then, ...(spec === undefined ? {} : { named: true }) }, WAITS)

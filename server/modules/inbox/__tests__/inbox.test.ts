@@ -6,7 +6,7 @@ import express from 'express'
 import { initDb, type DbInstance } from '../../../db'
 import { enqueueOutbox, markOutboxDead } from '../../../jira/jira-db'
 import { acceptCriteria, amend, applyReaderPass, applyReview, markDelivered, registerProof, saveSpec, startBuilding, stopBuilding, undoDelivery, type SpecMode } from '../../specs/domain/spec-record'
-import { beginReading, changeIntentPart, closeReading, noteReading } from '../../specs/domain/intent-card'
+import { beginReading, changeIntentPart, closeReading, noteNotStarted, noteReading } from '../../specs/domain/intent-card'
 import { changeSpec, specHash } from '../../specs/runtime/spec-records'
 import { writeSpecChain } from '../../specs/runtime/spec-record-store'
 import { storeVerification } from '../../harness/runtime/spec-workspace'
@@ -96,6 +96,17 @@ describe('inbox projection: Specs', () => {
       id: inboxItemId('p1', 'amendment', `${id}:${amendmentId}`), action: 'open-spec', specId: id, detail: 'Unpaid orders are drafts.', version: `amendment:${amendmentId}`,
       amendment: { id: amendmentId, change: 'changed', criterionId: 'C1', text: 'It lists the paid orders.', reason: 'Unpaid orders are drafts.' },
     })])
+  })
+
+  it('lists what they agreed to have built and could not start, until it starts; of a plan, the plan', () => {
+    const id = spec('conv-1', null), why = { reason: 'This repository has no commits yet.', code: 'repository_has_no_commits' }
+    expect(specItems()).toEqual([])
+    changeSpec(PERSON, env, id, record => noteNotStarted(record, 'live', why, iso(-60_000)))
+    expect(specItems()).toEqual([expect.objectContaining({ id: inboxItemId('p1', 'start', String(id)), kind: 'start', action: 'open-spec', specId: id, title: 'Spec of conv-1', detail: why.reason, at: iso(-60_000), version: `start:${iso(-60_000)}`, start: { mode: 'live', ...why } })])
+    writeSpecChain(env.projectHome, { id: 'K1', name: 'Checkout', specs: [id, spec('conv-2', null)], state: 'draft', conversationId: 'conv-plan', createdAt: iso(-60_000), updatedAt: iso(-30_000) } as never)
+    expect(specItems()).toEqual([expect.objectContaining({ id: inboxItemId('p1', 'start', 'K1'), action: 'open-chain', subjectId: 'K1', specId: id, title: 'Checkout', conversationId: 'conv-plan' })])
+    changeSpec(PERSON, env, id, (record, at) => startBuilding(record, 'alone', at, 'conv-1'))
+    expect(specItems()).toEqual([])
   })
 
   it('an amendment made alone applies at once and asks nobody', () => {

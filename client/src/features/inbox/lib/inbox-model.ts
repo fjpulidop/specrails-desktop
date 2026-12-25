@@ -9,11 +9,11 @@ import { MISSION_PARAM, SPEC_PARAM } from '../../../lib/places'
 
 /**
  * What waits for the person: a Spec that `stopped`, an `amendment` the agent asked for, a `delivery` that waits
- * for the person's word, an `intent` (or a plan of several) that waits for them to agree to it, a `chain` that waits, a Spec or a chain `abandoned` by a computer that is not the
+ * for the person's word, an `intent` (or a plan of several) that waits for them to agree to it, a `start` they agreed to that could not happen, a `chain` that waits, a Spec or a chain `abandoned` by a computer that is not the
  * person's any more, a reached spend `limit`, a failed `jira` write, a `mission` that stopped waiting for its
  * provider's network.
  */
-export type InboxKind = 'abandoned' | 'amendment' | 'chain' | 'delivery' | 'intent' | 'jira' | 'limit' | 'mission' | 'stopped'
+export type InboxKind = 'abandoned' | 'amendment' | 'chain' | 'delivery' | 'intent' | 'jira' | 'limit' | 'mission' | 'start' | 'stopped'
 type InboxAction = 'open-chain' | 'open-mission' | 'open-spec' | 'raise-limit' | 'retry-jira'
 
 /** `amendment`: a change to a criterion the agent asked for. */
@@ -76,6 +76,8 @@ export interface InboxItem {
   stop?: { rule: string; reason: string } | null
   amendment?: InboxAmendment | null
   delivery?: { waits: 'word' | 'findings'; findings?: string[] } | null
+  /** `start`: why it could not start. */
+  start?: { reason: string; code?: string; details?: string[] } | null
   /** `asks`: how many questions only the person can answer it waits for. None: it is ready for them to agree to. */
   intent?: { asks: number } | null
   chain?: InboxChain | null
@@ -91,7 +93,7 @@ export interface InboxSnapshot {
   generatedAt: string
 }
 
-const KINDS: readonly string[] = ['abandoned', 'amendment', 'chain', 'delivery', 'intent', 'jira', 'limit', 'mission', 'stopped']
+const KINDS: readonly string[] = ['abandoned', 'amendment', 'chain', 'delivery', 'intent', 'jira', 'limit', 'mission', 'start', 'stopped']
 const ACTIONS: readonly string[] = ['open-chain', 'open-mission', 'open-spec', 'raise-limit', 'retry-jira']
 const CARD_KINDS: readonly string[] = ['network-wait']
 
@@ -104,6 +106,11 @@ function readStop(raw: unknown): InboxItem['stop'] {
   const s = obj(raw)
   const rule = text(s?.rule), reason = typeof s?.reason === 'string' ? s.reason : null
   return rule && reason !== null ? { rule, reason } : null
+}
+
+function readStart(raw: unknown): NonNullable<InboxItem['start']> {
+  const s = obj(raw), details = Array.isArray(s?.details) ? s.details.map(String) : []
+  return { reason: text(s?.reason) ?? '', ...(text(s?.code) ? { code: s!.code as string } : {}), ...(details.length ? { details } : {}) }
 }
 
 function readAmendment(raw: unknown): InboxAmendment | null {
@@ -179,6 +186,7 @@ export function readInboxSnapshot(raw: unknown): InboxSnapshot {
       limit: kind === 'limit' ? readLimit(v.limit) : null,
       ...(chain ? { chain } : {}),
       ...(kind === 'intent' ? { intent: { asks: int(obj(v.intent)?.asks) ?? 0 } } : {}),
+      ...(kind === 'start' ? { start: readStart(v.start) } : {}),
       ...(kind === 'abandoned' ? { computer: text(v.computer) } : {}),
       ...(card ? { card } : {}),
     }]
@@ -291,7 +299,7 @@ export function primaryLabelKey(item: Pick<InboxItem, 'kind' | 'action'>): strin
   if (item.action === 'retry-jira') return 'actions.retry'
   if (item.action === 'open-mission') return 'actions.openMission'
   if (item.kind === 'intent') return item.action === 'open-chain' ? 'actions.openPlan' : 'actions.openIntent'
-  if (item.action === 'open-chain') return 'actions.openChain'
+  if (item.action === 'open-chain') return item.kind === 'start' ? 'actions.openPlan' : 'actions.openChain'
   return 'actions.openSpec'
 }
 

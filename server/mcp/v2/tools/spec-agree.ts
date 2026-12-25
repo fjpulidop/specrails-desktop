@@ -122,12 +122,14 @@ export function specAgreeOps(target: Target, views: AgreeViews) {
     // A phone asks the person what has to be decided on a screen of its own. Elsewhere they were told in what they said yes to.
     const decided = options.decided === true || (!ctx.sessionState?.device && shown?.told === true)
     let body: Row
-    try { body = await api(ctx, 'POST', `${path}/agree`, { then, ...(seen ? { seen } : {}), ...(decided ? { decided: true } : {}), ...(options.engine === undefined ? {} : { engine: options.engine }) }, AGREE_WAIT) } catch (error) {
+    try { body = await api(ctx, 'POST', `${path}/agree`, { then, ...(seen ? { seen } : {}), ...(typeof options.press === 'string' && options.press ? { press: options.press } : {}), ...(decided ? { decided: true } : {}), ...(options.engine === undefined ? {} : { engine: options.engine }) }, AGREE_WAIT) } catch (error) {
       // It is not what they said yes to any more: they are asked with what there is now.
       throw codeOf(error) === 'changed-since' && !seenBy(args) ? new PreviewOutdated() : inWords(ctx, 'agree', error)
     }
     const started = asRecord(body.started), notStarted = asRecord(body.notStarted), kept = asRecord(body.kept)
-    const how = kept.then ? 'kept' : notStarted.reason ? 'not_started' : body.queued === true ? 'queued' : started.mode ? String(started.mode) : 'save'
+    // The same press again, once it was taken back or no longer held.
+    const isOpen = op === 'agree' ? asRecord(body.record).state === 'intent' : rows(asRecord(body.chain).members).some(({ state }) => state === 'intent')
+    const how = kept.then ? 'kept' : isOpen ? 'taken_back' : notStarted.reason ? 'not_started' : body.queued === true ? 'queued' : started.mode ? String(started.mode) : 'save'
     // It goes on with the commands that were accepted here before.
     const waiting = started.mode ? await leftOut(ctx, commands) : []
     const more: Row = { ...(waiting.length ? { notAccepted: waiting } : {}), ...Object.fromEntries(['agreed', 'started', 'queued', 'notStarted', 'took', 'careful', 'setAside'].flatMap((key) => body[key] === undefined ? [] : [[key, body[key]]])) }
@@ -136,11 +138,16 @@ export function specAgreeOps(target: Target, views: AgreeViews) {
     return views.spec(ctx, ref, body, more, { ...meta, refs: { spec: ref, ...(started.conversationId ? { mission: formatRef('mission', String(started.conversationId)) } : {}) } })
   }
   const undone = async (ctx: V2CallContext, args: Row, op: 'undo' | 'undo_chain'): Promise<unknown> => {
-    const { row, ref, path } = place(ctx, args, op), body = await call(ctx, 'undo', 'POST', `${path}/undo`, {}, UNDO_WAIT)
+    const { row, ref, path } = place(ctx, args, op), body = await call(ctx, 'undo', 'POST', `${path}/undo`, optionsOf(args).waiting === true ? { waiting: true } : {}, UNDO_WAIT)
     // A start that came apart from their yes is taken back by itself.
     const isOpen = op === 'undo' ? asRecord(body.record).state === 'intent' : rows(asRecord(body.chain).members).some(({ state }) => state === 'intent')
-    const meta: ResultMeta = { summary: ctx.v2.t(isOpen ? 'specs.summary.undone' : 'specs.summary.undone_start', { target: ref }) }
-    return op === 'undo' ? views.spec(ctx, ref, body, {}, meta) : views.chain(row, asRecord(body.chain), {}, meta)
+    const { t } = ctx.v2, keptIn = lines(body.keptIn), held = typeof body.held === 'string' ? body.held : ''
+    const more: Row = { ...(keptIn.length ? { keptIn } : {}), ...(held ? { held } : {}) }
+    const meta: ResultMeta = { summary: [
+      t(isOpen ? 'specs.summary.undone' : 'specs.summary.undone_start', { target: ref }),
+      ...(keptIn.length ? [t('specs.summary.undone_kept', { places: keptIn.join(', ') })] : []), ...(held ? [t('specs.summary.undone_held', { name: said(held) })] : []),
+    ].join(' ') }
+    return op === 'undo' ? views.spec(ctx, ref, body, more, meta) : views.chain(row, asRecord(body.chain), more, meta)
   }
 
   return {
@@ -162,4 +169,4 @@ export function specAgreeOps(target: Target, views: AgreeViews) {
   }
 }
 
-export const AGREE_DOC = 'The person\'s yes (ref; always confirmed with everything it takes with it): agree (options.then live: accepted, saved and built now with them; alone: built by itself; save: only saved; it takes the recommended answers they did not touch, sets aside what the reader still marks, and reads first what was not read; options.seen: the summary.intent.version they have in front, by default the one of the preview; options.engine {provider, model?, effort?} for alone; answers started {mode, conversationId}, queued, notStarted {reason} when it is saved but could not start, or kept {then}: it is being read, and it goes on by itself once it is, unless something is theirs to answer; refused with backendCode not-sufficient: a question has no recommended answer, or the reader marked something new; changed-since: it is not the one they saw; to-decide: error.needs says what to ask them, then again with options.decided true), undo (takes back the last thing they said, while nothing was built: an Intent again; also a yes that is kept), ask_agent (options.mark M1, or options.text with question <position> or decision D1 when it is about one: a turn of the agent of its mission), sketch (read: data.html, a page that runs nothing, and its note). A whole plan, without ref: agree_chain (options.chain, then alone|save, seen: the chain\'s intent.version), undo_chain (options.chain: all of it or nothing). '
+export const AGREE_DOC = 'The person\'s yes (ref; always confirmed with everything it takes with it): agree (options.then live: accepted, saved and built now with them; alone: built by itself; save: only saved; it takes the recommended answers they did not touch, sets aside what the reader still marks, and reads first what was not read; options.seen: the summary.intent.version they have in front, by default the one of the preview; options.press: a name for this press, the same when it is sent again because no answer came; options.engine {provider, model?, effort?} for alone; answers started {mode, conversationId}, queued, notStarted {reason} when it is saved but could not start, or kept {then}: it is being read, and it goes on by itself once it is, unless something is theirs to answer; refused with backendCode not-sufficient: a question has no recommended answer, or the reader marked something new; changed-since: it is not the one they saw; to-decide: error.needs says what to ask them, then again with options.decided true), undo (takes back the last thing they said, while nothing was built: an Intent again; also a yes that is kept, and only that with options.waiting true), ask_agent (options.mark M1, or options.text with question <position> or decision D1 when it is about one: a turn of the agent of its mission), sketch (read: data.html, a page that runs nothing, and its note). A whole plan, without ref: agree_chain (options.chain, then alone|save, seen: the chain\'s intent.version), undo_chain (options.chain: all of it or nothing). '

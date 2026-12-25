@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { AlertTriangle, Loader2, Undo2 } from 'lucide-react'
+import { notStartedWords } from '../../lib/refusal-words'
 import type { SpecRecord } from '../../lib/spec-record'
 
 /** What there is to say of the moment they agreed: in which words, when it was talking, and why its building could not start. */
@@ -10,7 +11,7 @@ export function Agreed({ record }: { record: SpecRecord }) {
     <>
       {said && <p className="mt-1 break-words text-body text-muted-foreground" data-testid="spec-agreed-words">{t('card.youSaid', { words: said })}</p>}
       {record.state === 'saved' && record.notStarted && (
-        <p role="status" className="mt-1 flex items-start gap-1.5 break-words text-body text-foreground" data-testid="spec-not-started"><AlertTriangle className="mt-[3px] h-3.5 w-3.5 shrink-0 text-accent-warning" aria-hidden />{t('card.notStarted', { reason: record.notStarted.reason })}</p>
+        <p role="status" className="mt-1 flex items-start gap-1.5 break-words text-body text-foreground" data-testid="spec-not-started"><AlertTriangle className="mt-[3px] h-3.5 w-3.5 shrink-0 text-accent-warning" aria-hidden />{t('card.notStarted', { reason: notStartedWords(t, record.notStarted) })}</p>
       )}
     </>
   )

@@ -122,7 +122,8 @@
     ],
     "dependencies": [
       "cloud-profiles",
-      "integrations"
+      "integrations",
+      "specs"
     ]
   },
   "integrations": {
@@ -302,6 +303,7 @@
       "hooks/useTickets.ts",
       "lib/bulk-actions.ts",
       "lib/bulk-report.ts",
+      "lib/refusal-words.ts",
       "lib/spec-history.ts",
       "lib/spec-intent.ts",
       "lib/spec-record-api.ts",

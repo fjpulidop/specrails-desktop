@@ -47,6 +47,14 @@ describe('one wording per inbox item (row, notification)', () => {
     expect(inboxItemText(abandoned, i18n.getFixedT('es'))).toMatchObject({ kindLabel: 'Ya no la construye nadie', detail: 'La estaba construyendo Tower, que ya no es uno de tus ordenadores. Puedes seguir aquí.' })
   })
 
+  it('says why something they agreed to could not start, in their language when the app has words for it', async () => {
+    const start = (over: NonNullable<InboxItem['start']>): InboxItem => mk({ kind: 'start', detail: over.reason, start: over })
+    expect(text(start({ reason: 'git worktree add failed' }))).toEqual({ title: 'Add login', kindLabel: 'It could not start', detail: 'git worktree add failed' })
+    await loadLanguage('es')
+    const empty = start({ reason: 'This repository has no commits yet.', code: 'repository_has_no_commits' }), closed = start({ reason: 'Specrails closed before it started.', code: 'closed-before-start' })
+    expect([empty, closed].map((item) => inboxItemText(item, i18n.getFixedT('es')).detail)).toEqual(['El repositorio de este proyecto aún no tiene ningún commit. Haz el primero y vuelve a construirla.', 'Specrails se cerró antes de que empezara.'])
+  })
+
   it('words an amendment, in the person\'s language', async () => {
     const amendment = mk({ kind: 'amendment', detail: 'No network in the tests' })
     expect(text(amendment)).toMatchObject({ kindLabel: 'Change to a criterion asked', detail: 'No network in the tests' })

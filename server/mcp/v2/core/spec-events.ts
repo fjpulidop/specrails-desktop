@@ -36,13 +36,15 @@ export function specJournalDrafts(message: unknown): JournalDraft[] {
     const stage = text(row(summary.intent)?.stage), checked = text(row(summary.autoCheck)?.state)
     // Auto Check that ended without saving, with nothing changed since, leaves the rest to the person as well.
     const waits = state !== 'intent' ? null : stage === 'asks' || stage === 'ready' || stage === 'failed' ? stage : checked === 'needs-you' ? 'asks' : checked === 'failed' ? checked : null
+    // They agreed to have it built, and nobody builds it.
+    const failed = state === 'saved' ? row(summary.notStarted) : null
     const pending = Number(row(summary.amendments)?.pending ?? 0) > 0
     return [{
       projectId, refKind: 'spec', refId: String(id), kind: 'spec.state', status: state,
-      hold: state === 'stopped' && typeof stop?.rule === 'string' ? stop.rule : waits,
-      attention: state === 'stopped' ? 'blocked' : pending || waits === 'asks' ? 'question' : waits === 'ready' ? 'approval' : waits,
+      hold: state === 'stopped' && typeof stop?.rule === 'string' ? stop.rule : failed ? 'start' : waits,
+      attention: state === 'stopped' || failed ? 'blocked' : pending || waits === 'asks' ? 'question' : waits === 'ready' ? 'approval' : waits,
       settled: SETTLED_SPEC.has(state),
-      title: text(summary.title, 120), detail: state === 'stopped' ? text(stop?.reason) : null,
+      title: text(summary.title, 120), detail: state === 'stopped' ? text(stop?.reason) : text(failed?.reason),
       data: typeof row(summary.delivery)?.prUrl === 'string' ? { prUrl: row(summary.delivery)!.prUrl as string } : null,
       source: 'spec_record_updated',
     }]

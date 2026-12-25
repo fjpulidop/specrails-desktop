@@ -224,6 +224,8 @@ export interface SpecSummary {
   marks: number
   findings: { open: number; blocking: number }
   stop?: SpecRecord['stop']
+  /** Saved to be built, and its building could not start. */
+  notStarted?: { reason: string; code?: string }
   delivery?: { prUrl?: string; withOpenFindings?: boolean }
   /** What code alone says is missing before an Intent can be saved. */
   missing?: string[]
@@ -239,7 +241,7 @@ export function summarizeSpec(record: SpecRecord, notAccepted?: readonly string[
     criteria: { total: criteria.length, accepted: criteria.filter(criterion => criterion.accepted).length, proven: criteria.length - unprovenCriteria(record, notAccepted).length, judgement: criteria.filter(criterion => criterion.kind === 'judgement').length },
     decisions: record.decisions.length, amendments: { applied: record.amendments.filter(item => item.state === 'applied').length, pending: pendingAmendments(record).length },
     marks: openMarks(record).length, findings: { open: openFindings(record).length, blocking: openFindings(record, true).length },
-    ...(record.stop ? { stop: record.stop } : {}), ...(record.delivery ? { delivery: { ...(record.delivery.prUrl ? { prUrl: record.delivery.prUrl } : {}), ...(record.delivery.withOpenFindings ? { withOpenFindings: true } : {}) } } : {}),
+    ...(record.stop ? { stop: record.stop } : {}), ...(record.state === 'saved' && record.notStarted ? { notStarted: { reason: record.notStarted.reason, ...(record.notStarted.code ? { code: record.notStarted.code } : {}) } } : {}), ...(record.delivery ? { delivery: { ...(record.delivery.prUrl ? { prUrl: record.delivery.prUrl } : {}), ...(record.delivery.withOpenFindings ? { withOpenFindings: true } : {}) } } : {}),
     ...(record.state === 'intent' ? { missing: mechanicalProblems(record, repositories), intent: intentView(record, specHash, repositories), ...autoCheckSummary(record) } : {}) }
 }
 

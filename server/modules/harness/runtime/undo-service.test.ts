@@ -2,7 +2,7 @@ import fs from 'fs'
 import os from 'os'
 import path from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi, type Mocked } from 'vitest'
-import { agree } from '../../specs/domain/intent-card'
+import { agree, noteNotStarted } from '../../specs/domain/intent-card'
 import { AGENT, PERSON, SPECRAILS } from '../../specs/domain/spec-history'
 import { startBuilding, stopBuilding, type SpecMode, type SpecRecord } from '../../specs/domain/spec-record'
 import { changeSpec, loadSpec } from '../../specs/runtime/spec-records'
@@ -164,12 +164,19 @@ describe('taking back a whole plan', () => {
     const { chain: back, records } = await undoPlan(PERSON, env, chain, ports)
     expect([back.state, records.map(({ state }) => state)]).toEqual(['draft', ['saved', 'saved']])
   })
+  it('launching it forgets what kept a step of it from starting before', () => {
+    const steps = [saved(), saved('Import')], chain = plan(...steps)
+    rewrite(steps[0]!, (record, at) => noteNotStarted(record, 'alone', { reason: 'It has no commits.' }, at))
+    launchChainByPerson(PERSON, env, chain)
+    expect(loadSpec(env, steps[0]!).record.notStarted).toBeUndefined()
+  })
   it('holds the plan when a step of it stays saved, or it would start the same one again by itself', async () => {
     const steps = [saved(), saved('Import')], chain = plan(...steps)
     launchChainByPerson(PERSON, env, chain)
     for (const [index, id] of steps.entries()) { rewrite(id, (record, at) => startBuilding(record, 'alone', at, `builder-${index}`)); writeSpecWorkspace(env.projectHome, id, { createdAt: '2026-12-22T10:00:00.000Z', repositories: [checkout('shared')] }) }
     rewrite(steps[0]!, record => ({ ...record, state: 'delivered' }))
-    expect((await undo(steps[1]!)).record.state).toBe('saved')
+    const { record, held } = await undo(steps[1]!)
+    expect([record.state, held]).toEqual(['saved', loadChain(env, chain).name])
     // As when they hold it themselves: it is their own act, so nothing asks for them.
     expect([loadChain(env, chain).state, loadChain(env, chain).heldReason, ports.chainMoved.mock.calls.length]).toEqual(['held', undefined, 1])
   })

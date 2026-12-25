@@ -83,6 +83,15 @@ describe('specrails_wait(until)', () => {
     expect(next.envelope.data.pending).toBeUndefined()
   })
 
+  it('tells that what they agreed to was saved and could not start', async () => {
+    const { client, publish } = await setup()
+    const pending = wait(client, { action: 'until', refs: [specRef(7)], for: 'needs_you', timeoutMs: 5_000 })
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    publish(spec(7, 'saved'))
+    publish(spec(7, 'saved', { notStarted: { reason: 'git worktree add failed' } }))
+    expect((await pending).envelope.data.fired).toEqual([expect.objectContaining({ ref: specRef(7), status: 'needs_you', needs: 'blocked', reason: 'It is saved, but it could not start: git worktree add failed' })])
+  })
+
   it('waits app-wide for anything that needs the person: an amendment that waits for an answer', async () => {
     const { client, publish } = await setup()
     const pending = wait(client, { action: 'until', timeoutMs: 5_000 })
@@ -264,6 +273,7 @@ describe('wake-up wording and offers', () => {
     expect(canonicalOf(row('spec', 'building', 'spec.state'))).toBe('running')
     expect(canonicalOf(row('spec', 'stopped', 'spec.state', 'noProgress'))).toBe('needs_you')
     expect(canonicalOf(row('spec', 'closed', 'spec.state'))).toBe('integrated')
+    expect(canonicalOf(row('spec', 'saved', 'spec.state', 'start'))).toBe('needs_you')
     // A card's own status when only the card changed.
     expect(canonicalOf(row('spec', 'in_progress'))).toBe('running')
     expect(canonicalOf(row('spec', 'deleted'))).toBe('discarded')

@@ -129,7 +129,7 @@ What needs the person across projects, most urgent first. act runs any offer by 
 
 | Action | Tier | Confirmation | Notes |
 |---|---|---|---|
-| `list` | read | — | filter: { project (or a list), kind: stopped\|amendment\|intent\|delivery\|chain\|abandoned\|limit\|jira\|mission (or a list) }; options.includeDismissed lists snoozed/done items too. Default limit 8 (detail 25). Lean items list write offers; open or detail has the full state. |
+| `list` | read | — | filter: { project (or a list), kind: stopped\|amendment\|intent\|start\|delivery\|chain\|abandoned\|limit\|jira\|mission (or a list) }; options.includeDismissed lists snoozed/done items too. Default limit 8 (detail 25). Lean items list write offers; open or detail has the full state. |
 | `open` | read | — | Requires `ref`. ref: inbox:<id>, or the Spec or chain it is about. Full state: why it waits (the rule that stopped a Spec, the amendment asked, what holds an Intent back, what a delivery waits for, why a chain is held) and every offer. |
 | `snooze` | write | — | Requires `ref`, `until`. until: ISO time, 1h/3h/1d or tomorrow (max 30 days). Shared with the paired phone. |
 | `done` | write | — | Requires `ref`. Hides the item until its state changes; options.undo brings a snoozed or done item back. options.version: refuse if the item changed. |

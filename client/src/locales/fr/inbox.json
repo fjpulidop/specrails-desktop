@@ -20,6 +20,7 @@
     "amendment": "Modification d'un critère demandée",
     "intentWord": "Un Intent attend votre accord",
     "planWord": "Un plan attend votre accord",
+    "start": "Démarrage impossible",
     "intentAsks_one": "Une question vous attend",
     "intentAsks_other": "{{count}} questions vous attendent",
     "deliveryWord": "Prêt : attend votre accord",

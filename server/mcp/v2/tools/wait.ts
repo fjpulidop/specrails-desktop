@@ -90,7 +90,7 @@ export function canonicalOf(event: Pick<JournalEvent, 'refKind' | 'kind' | 'stat
   switch (event.refKind) {
     case 'chain': return event.status === 'dissolved' ? 'cancelled' : statusFromChain(event.status, event.hold === 'specrails')
     // A Spec's own state, or its card's status when only the card changed.
-    case 'spec': return event.kind === 'spec.state' ? statusFromSpecState(event.status) : event.status === 'deleted' ? 'discarded' : statusFromSpec(event.status)
+    case 'spec': return event.kind === 'spec.state' ? event.hold === 'start' ? 'needs_you' : statusFromSpecState(event.status) : event.status === 'deleted' ? 'discarded' : statusFromSpec(event.status)
     case 'order': return statusFromOrder(event.status)
     default: return statusFromWord(event.status)
   }
@@ -99,6 +99,7 @@ export function canonicalOf(event: Pick<JournalEvent, 'refKind' | 'kind' | 'stat
 function reasonOf(event: JournalEvent, t: Translate): string | undefined {
   if (event.refKind === 'spec' && event.kind === 'spec.state') {
     if (event.status === 'stopped') return t('core.hold.stopped', { reason: event.detail ?? '' })
+    if (event.hold === 'start') return t('inbox.hold.not_started', { reason: event.detail ?? '' })
     if (event.status === 'intent') return event.hold ? t(`wait.reason.intent_${event.hold}`) : undefined
     if (event.attention === 'question') return t('core.hold.amendment')
   }

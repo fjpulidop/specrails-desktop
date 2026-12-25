@@ -12,6 +12,8 @@ const INBOX_KIND_RUN_STATE = {
   delivery: 'review',
   // An Intent waits for the person to agree to it (one that asks them something waits for the answer, below).
   intent: 'review',
+  // They agreed to have it built and it could not start: nobody builds it.
+  start: 'blocked',
   // A chain waits on one of its Specs (a held chain is paused, below).
   chain: 'blocked',
   // The computer that was building it is not the person's any more: nobody goes on with it.

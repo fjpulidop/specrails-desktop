@@ -9,8 +9,9 @@ import { useTellRefusal } from '../components/spec-panel/spec-actions'
 import { agreementStore, changedMeanwhile, whatNow, type Agreeable, type AgreedId, type Agreement } from '../lib/agreement-store'
 import { cardSays, marksSomethingNew, planSays, saysTheSame, type CardSays } from '../lib/intent-card'
 import { movedSpecs } from '../lib/moved-specs'
+import { notStartedWords } from '../lib/refusal-words'
 import { specChainsStore } from '../lib/spec-chains-store'
-import type { AgreedNext } from '../lib/spec-record'
+import type { AgreedNext, NotStartedWhy } from '../lib/spec-record'
 import { SpecRefusal, specApi, type AgreeAnswer, type AgreeInput } from '../lib/spec-record-api'
 import { specStandingStore } from '../lib/spec-standing-store'
 import { isSpecChainUpdated } from './useSpecChains'
@@ -26,7 +27,7 @@ interface Subject {
   refresh: () => Promise<unknown>
   now: () => Agreeable | null
   about: () => { title: string; conversationId?: string; updatedAt: string } | null
-  agree: (input: AgreeInput) => Promise<Pick<Partial<AgreeAnswer>, 'record'> & { notStarted?: { reason: string } }>
+  agree: (input: AgreeInput) => Promise<Pick<Partial<AgreeAnswer>, 'record'> & { notStarted?: NotStartedWhy }>
 }
 function intentOf(projectId: string, id: number): Subject {
   const standing = () => specStandingStore.read(projectId, id).standing
@@ -88,7 +89,7 @@ export function useAgreement(): Agree {
     agreementStore.set(projectId, id, left?.state === 'changed' ? changedMeanwhile(seen, subject.now()) : left)
     if (typeof id === 'number') { if (answer) agreementStore.tellDone(projectId, id, answer as AgreeAnswer) }
     // An Intent keeps it in its record, and says it on its panel.
-    else if (answer?.notStarted) notifyError(t('card.notStarted', { reason: answer.notStarted.reason }), { id: `spec-agree:${id}`, duration: 15_000 })
+    else if (answer?.notStarted) notifyError(t('card.notStarted', { reason: notStartedWords(t, answer.notStarted) }), { id: `spec-agree:${id}`, duration: 15_000 })
     return answer ? 'done' : left ? 'stopped' : 'failed'
   }, [t, tell])
 }

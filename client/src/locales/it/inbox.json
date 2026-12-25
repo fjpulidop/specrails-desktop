@@ -20,6 +20,7 @@
     "amendment": "Richiesta modifica di un criterio",
     "intentWord": "Un Intent attende il tuo via libera",
     "planWord": "Un piano attende il tuo via libera",
+    "start": "Non è riuscita a partire",
     "intentAsks_one": "Una domanda ti aspetta",
     "intentAsks_other": "{{count}} domande ti aspettano",
     "deliveryWord": "Pronto: attende il tuo via libera",

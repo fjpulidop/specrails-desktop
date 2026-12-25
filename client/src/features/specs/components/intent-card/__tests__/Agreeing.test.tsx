@@ -8,6 +8,8 @@ const socket = vi.hoisted(() => {
 vi.mock('../../../../../hooks/useSharedWebSocket', () => ({ useSharedWebSocket: () => socket.value }))
 const notifyError = vi.fn()
 vi.mock('../../../../../lib/notify-error', () => ({ notifyError: (...args: unknown[]) => notifyError(...args) }))
+const toastInfo = vi.fn()
+vi.mock('sonner', () => ({ toast: { info: (...args: unknown[]) => toastInfo(...args), success: vi.fn() } }))
 let projects: unknown[] = []
 vi.mock('../../../../../hooks/useDesktop', () => ({ useDesktop: () => ({ activeProjectId: 'p1', projects }) }))
 
@@ -37,7 +39,7 @@ const now = Date.now.bind(Date)
 const hearOpen = ((event: CustomEvent<{ conversationId: string }>) => { opened.push(event.detail.conversationId) }) as EventListener
 beforeEach(() => {
   specStandingStore.reset(); specChainsStore.reset(); specSummariesStore.reset(); agreementStore.reset(); movedSpecs.reset(); cloudStore.reset(); resetFreshParts()
-  notifyError.mockReset(); localStorage.clear(); projects = []
+  notifyError.mockReset(); toastInfo.mockReset(); localStorage.clear(); projects = []
   see = eyes()
   opened = []; told = []; ahead = 0
   vi.spyOn(Date, 'now').mockImplementation(() => now() + ahead)
@@ -626,6 +628,24 @@ describe('once they have agreed', () => {
     press('spec-intent-build')
     expect(await screen.findByTestId('spec-not-started')).toHaveTextContent('It is saved, but it could not start: The branch main could not be read.')
     expect(screen.getByTestId('spec-build-live')).toBeInTheDocument()
+  })
+
+  it('says why it could not start in their words, when the app has them', async () => {
+    intentHost(saved({ notStarted: { mode: 'live', reason: 'It has no commits.', code: 'repository_has_no_commits', at: '' } }))
+    render(<SpecPanel projectId="p1" specId={7} conversationId="conv-1" />)
+    expect(await screen.findByTestId('spec-not-started')).toHaveTextContent('could not start: This project’s repository has no commits yet. Make the first one, and build it again.')
+  })
+
+  it('says where it is, when something had been written while it was starting', async () => {
+    intentHost(saved({}, { undoable: true }), (call, host) => {
+      if (call.path !== '/tickets/7/record/undo') return undefined
+      host.now = read()
+      return { body: { record: host.now.record, summary: host.now.summary, keptIn: ['spec/7-export-set-aside'] } }
+    })
+    render(<SpecPanel projectId="p1" specId={7} conversationId="conv-1" />)
+    fireEvent.click(await screen.findByTestId('spec-undo-agree'))
+    await waitFor(() => expect(toastInfo).toHaveBeenCalledWith('Something had already been written while it was starting', expect.objectContaining({ description: 'It is kept in spec/7-export-set-aside.' })))
+    expect(notifyError).not.toHaveBeenCalled()
   })
 
   it('can be undone while nothing is built, and it is an Intent again', async () => {

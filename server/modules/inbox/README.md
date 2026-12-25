@@ -26,6 +26,8 @@ every item is projected from state other capabilities already persist, one proje
   plan that is still to be agreed to is one item (`open-chain`). Not while it is read or its mission's agent is in a turn,
   nor when its mission is archived, deleted or on another computer. One from before Intents were read by themselves has
   no reading, and is not listed until somebody has it read: otherwise all of them would come out at once.
+- `start`: a Spec, or a plan, the person said yes to building and whose building could not start (`start`: why, with the
+  `code` a surface words by itself). It is saved, and leaves the list once it starts, or is discarded.
 - `delivery`: a Spec built live whose last verification and review leave nothing
   between it and a delivery (`waits: 'word'`), or whose reviews ran out with only
   findings left (`waits: 'findings'`). Never while its agent is in a turn.

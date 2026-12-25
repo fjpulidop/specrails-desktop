@@ -331,6 +331,8 @@ describe('inbox projection against the domain', () => {
       item({ id: 'p1:intent:K4', kind: 'intent', action: 'open-chain', subjectId: 'K4', intent: { stage: 'ready', asks: 0 } }),
       item({ id: 'p1:intent:7', kind: 'intent', intent: { stage: 'failed', asks: 0 } }),
       item({ id: 'p1:mission:k:network-wait:0', kind: 'mission', action: 'open-mission', subjectId: 'k:network-wait:0', specId: undefined, card: { id: 'k:network-wait:0', kind: 'network-wait', provider: 'claude' } }),
+      item({ id: 'p1:start:7', kind: 'start', start: { mode: 'live', reason: 'git worktree add failed' } }),
+      item({ id: 'p1:start:K5', kind: 'start', action: 'open-chain', subjectId: 'K5', start: { mode: 'alone', reason: 'Specrails closed before it started.', code: 'closed-before-start' } }),
     ]
     for (const entry of items) expect(() => buildDecisionState(inboxStateInput(entry, 'shop', t), env)).not.toThrow()
     const state = (index: number, lang = 'en') => buildDecisionState(inboxStateInput(items[index]!, 'shop', translator(lang)), { ...env, translate: translator(lang) })
@@ -349,6 +351,9 @@ describe('inbox projection against the domain', () => {
     expect(state(9)).toMatchObject({ recommended: 'agree.alone', hold: { reason: 'The plan is ready and waits for your yes.' }, offers: [{ id: 'agree.alone', call: { args: { options: { op: 'agree_chain', then: 'alone', chain: 'K4' } } } }, { id: 'agree.save' }, { id: 'auto_check' }, { id: 'open' }] })
     expect(state(10).offers.map((offer) => offer.id)).toEqual(['agree.live', 'agree.alone', 'agree.save', 'check', 'auto_check', 'open'])
     expect(state(11).recommended).toBe('network.resume')
+    // What could not start is started again as they had asked for it; a plan, launched.
+    expect(state(12)).toMatchObject({ recommended: 'build.live', hold: { reason: 'It is saved, but it could not start: git worktree add failed' }, offers: [{ id: 'build.live' }, { id: 'build.alone' }, { id: 'discard' }, { id: 'open' }] })
+    expect(state(13, 'es')).toMatchObject({ hold: { reason: 'Está guardada, pero Specrails se cerró antes de que empezara.' }, offers: [{ id: 'chain.launch', call: { args: { options: { op: 'launch_chain', chain: 'K5' } } } }, { id: 'open' }] })
   })
 
   it('opening an item leads to its Spec, its chain or its mission', () => {

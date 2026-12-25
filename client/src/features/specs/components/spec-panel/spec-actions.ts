@@ -1,11 +1,12 @@
 import { useCallback, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 import { notifyError } from '../../../../lib/notify-error'
 import { openBudgetPanel } from '../../../../lib/app-settings-events'
 import { formatUsd } from '../../../../lib/format-usd'
 import { openExternalUrl } from '../../../../lib/tauri-shell'
-import { ownershipWords } from '../../../cloud-profiles/lib/cloud-words'
-import { SpecRefusal, type AgreeNeeds, type SpentLimit } from '../../lib/spec-record-api'
+import { refusalWords } from '../../lib/refusal-words'
+import { SpecRefusal, type AgreeNeeds, type SpentLimit, type TakenBack } from '../../lib/spec-record-api'
 import { isBringBackRefusal } from './spec-history-words'
 
 /**
@@ -15,7 +16,7 @@ import { isBringBackRefusal } from './spec-history-words'
 export function useTellRefusal(): (name: string, error: unknown) => void {
   const { t, i18n } = useTranslation('specPanel')
   return useCallback((name: string, error: unknown): void => {
-    const shared = error instanceof SpecRefusal ? ownershipWords(t, error.code, error.details, error.detail) : null
+    const known = error instanceof SpecRefusal ? refusalWords(t, error.code, error.details, error.detail) : null
     if (error instanceof SpecRefusal && error.code === 'daily_budget_exceeded') {
       // A spent limit: which one, in the person's words, and the way to raise it (or wait).
       const limit = error.limit
@@ -25,17 +26,13 @@ export function useTellRefusal(): (name: string, error: unknown) => void {
         action: { label: t('errors.openLimit'), onClick: openBudgetPanel },
         id: `spec-action:${name}`, duration: 15_000,
       })
-    } else if (error instanceof SpecRefusal && error.code === 'no-repository') {
-      // A Spec that does not say where it is built: which ones, in the person's words; they choose on the Spec.
-      const specs = error.details.map((id) => `#${id}`).join(', ')
-      notifyError(t('errors.refused'), { detail: specs ? t('errors.noRepository', { count: error.details.length, specs }) : t('errors.noGitRepository'), id: `spec-action:${name}`, duration: 12_000 })
     } else if (error instanceof SpecRefusal && isBringBackRefusal(error.code)) {
       notifyError(t('errors.refused'), { detail: t(`history.refused.${error.code}`), id: `spec-action:${name}`, duration: 12_000 })
-    } else if (error instanceof SpecRefusal && shared !== null) {
-      // The project is in a profile, shared with the person's other computers: what stands in the way, and how to get past it.
+    } else if (error instanceof SpecRefusal && known !== null) {
+      // What stands in the way, and how to get past it. In a project shared with the person's other computers it may be a pull request.
       const pullRequest = error.details[1]
       notifyError(t('errors.refused'), {
-        detail: shared,
+        detail: known,
         ...(pullRequest?.startsWith('https://') ? { action: { label: t('errors.openPullRequest'), onClick: () => void openExternalUrl(pullRequest) } } : {}),
         id: `spec-action:${name}`, duration: 15_000,
       })
@@ -91,12 +88,18 @@ export function useSpecAction(onDone?: () => void): { busy: string | null; run: 
   return { busy, run }
 }
 
-/** Takes back what they have just agreed to, with the `run` of whoever shows it. Once something of it is built, it says what they can do instead. */
-export function useUndo(run: ReturnType<typeof useSpecAction>['run']): (undo: () => Promise<unknown>) => void {
+/**
+ * Takes back what they have just agreed to, with the `run` of whoever shows it. Once something of it is built, it says what
+ * they can do instead; and where it is now, when something had been written that nobody can tell from work.
+ */
+export function useUndo(run: ReturnType<typeof useSpecAction>['run']): (undo: () => Promise<TakenBack>) => void {
   const { t } = useTranslation('specPanel')
   return useCallback((undo) => {
     void run('undo', async () => {
-      try { await undo() }
+      try {
+        const { keptIn } = await undo()
+        if (keptIn?.length) toast.info(t('card.undoKept'), { description: t('card.undoKeptIn', { places: keptIn.join(', ') }), id: 'spec-action:undo-kept', duration: 30_000 })
+      }
       catch (error) {
         if (!(error instanceof SpecRefusal) || error.code !== 'being-built') throw error
         notifyError(t('errors.refused'), { detail: t('card.undoLate'), id: 'spec-action:undo', duration: 10_000 })
