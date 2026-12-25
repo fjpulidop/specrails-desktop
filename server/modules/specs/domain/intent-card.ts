@@ -80,7 +80,10 @@ export function defineIntent(record: SpecRecord, input: DefineInput, by: SpecAct
     ...(rest.criteria !== undefined && by === 'agent' ? { criteria: withoutTheirMarks(record, theirs ? withTheirCriteria(record, rest.criteria, isWhole) : rest.criteria) } : {}),
     ...(asked ? { openQuestions: (theirs ? withTheirQuestions(record, asked) : asked) as SpecQuestion[] } : {}),
   }, by, now)
-  if (by === 'agent') next = withChoicesReworded(record, next)
+  next = by === 'agent' ? withChoicesReworded(record, next) : next
+  // Theirs: by their own hand, or in the words that come with the call.
+  const isSaid = !first && (by === 'person' || said !== undefined)
+  if (isSaid) next = withTheirWordsFirst(record, next, asked)
   if (asked && theirs) {
     next = { ...next, openQuestions: next.openQuestions.map(item => {
       const known = record.openQuestions.find(each => each.question === item.question)
@@ -109,8 +112,8 @@ export function defineIntent(record: SpecRecord, input: DefineInput, by: SpecAct
   if (decisions !== undefined) next = decide(next, list(decisions, DECISION_FORM), by, now, writes, gone, said)
   if (found !== undefined) next = { ...next, found: { ...readFound(found, now), ...(knows.commits?.length ? { commits: knows.commits } : {}), ...(knows.base?.length ? { base: knows.base } : {}) } }
   if (seeing !== undefined) {
-    const seen = withText(next, 'seeing', clean(seeing ?? '', CARD_LIMITS.seeing, 'How the person will see it'))
-    next = by === 'agent' ? withChoicesReworded(next, seen) : seen
+    const seen = withText(next, 'seeing', clean(seeing ?? '', CARD_LIMITS.seeing, 'How the person will see it')), worded = by === 'agent' ? withChoicesReworded(next, seen) : seen
+    next = isSaid ? withTheirWordsFirst(next, worded, asked) : worded
   }
   if (completes !== undefined) next = withText(next, 'completes', clean(completes ?? '', CARD_LIMITS.completes, 'What it completes later'))
   if (small !== undefined && (!theirs || record.small?.by !== 'person')) next = { ...next, small: { on: small === true, by: theirs ? 'agent' : 'person' } }
@@ -166,8 +169,10 @@ function rewording(was: string, is: string): string {
  * The pieces in which two versions differ, leaving out what the person chooses. What it is called and how it will be seen
  * follow the rest. Nothing: it changes other repositories, or there is a question or a warning they have not seen.
  */
-function piecesChanged(before: SpecRecord, after: SpecRecord): PieceChanged[] | undefined {
-  if (toSee(after).some(item => !toSee(before).includes(item))) return undefined
+function piecesChanged(from: SpecRecord, after: SpecRecord): PieceChanged[] | undefined {
+  // What their words took from a choice is nothing new to look at.
+  const before = quietOn(from, saidOtherwise(from, after)), had = [from, before].flatMap(toSee)
+  if (toSee(after).some(item => !had.includes(item))) return undefined
   const between = (was: ReadonlyMap<string, string>, is: ReadonlyMap<string, string>): PieceChanged[] => {
     const stays = [...is.keys()].filter(key => was.has(key) && was.get(key) !== is.get(key)), gone = [...was.keys()].filter(key => !is.has(key)), come = [...is.keys()].filter(key => !was.has(key))
     // Something that goes and something that comes in its place are one piece.
@@ -206,6 +211,32 @@ function withChoicesReworded(before: SpecRecord, after: SpecRecord): SpecRecord 
     }),
     took: took && { ...took, outcome: line('outcome', took.outcome), seeing: line('seeing', took.seeing) },
   }))
+}
+
+/**
+ * What the person says now of the outcome, of how they will see it or of a criterion is newer than what each choice had
+ * prepared to say of it: no choice says it any more, whoever takes it. The ones that are `sent` with their words know them.
+ */
+function withTheirWordsFirst(before: SpecRecord, after: SpecRecord, sent: readonly unknown[] = []): SpecRecord {
+  return quietOn(after, saidOtherwise(before, after), ({ question }) => sent.some(entry => nameOf(entry) === question && fields(entry)?.options !== undefined))
+}
+/** The outcome, how it will be seen and the criteria that say something else in `after`. */
+function saidOtherwise(before: SpecRecord, after: SpecRecord): Set<string> {
+  const criteria = activeCriteria(after).filter(({ id, text }) => before.criteria.some(criterion => criterion.id === id && criterion.text !== text))
+  return new Set([...(['outcome', 'seeing'] as const).filter(key => (before[key] ?? '') !== (after[key] ?? '')), ...criteria.map(({ id }) => id)])
+}
+/** The same with choices that say nothing of what was `said`, but for the ones of the questions that know it. */
+function quietOn(record: SpecRecord, said: ReadonlySet<string>, knows: (question: SpecQuestion) => boolean = () => false): SpecRecord {
+  if (!said.size) return record
+  const quiet = <T extends ChoiceChanges>({ criteria, outcome, seeing, ...choice }: T): T => {
+    const others = criteria?.filter(item => !item.id || !said.has(item.id))
+    return { ...choice, ...(others?.length ? { criteria: others } : {}), ...(outcome && !said.has('outcome') ? { outcome } : {}), ...(seeing && !said.has('seeing') ? { seeing } : {}) } as T
+  }
+  return {
+    ...record,
+    openQuestions: record.openQuestions.map(item => item.options && !knows(item) ? { ...item, options: item.options.map(quiet) } : item),
+    decisions: record.decisions.map(item => item.defining && item.otherwise ? { ...item, otherwise: quiet(item.otherwise) } : item),
+  }
 }
 
 const namedIn = (drop: unknown): Set<string> => new Set(list(drop, DROP_FORM).map(item => String(item).trim()))
@@ -585,9 +616,9 @@ export function changeIntentPart(record: SpecRecord, change: unknown, now: strin
     if (!existing) refuse('unknown-criterion', `There is no criterion ${item.criterion}`)
     const shown = rewordCriterion(existing, { text: existing.text, shown: readShown(item.shown) }, 'person')
     const next = touch(record, now, { criteria: record.criteria.map(criterion => criterion.id === existing.id ? shown : criterion) })
-    return item.text === undefined && item.kind === undefined ? next : changeIntentItem(next, change, 'person', now)
+    return item.text === undefined && item.kind === undefined ? next : withTheirWordsFirst(record, changeIntentItem(next, change, 'person', now))
   }
-  return changeIntentItem(record, change, 'person', now)
+  return withTheirWordsFirst(record, changeIntentItem(record, change, 'person', now))
 }
 
 /**
