@@ -623,3 +623,11 @@ export function validatePriorityForStatus(
   }
   return null
 }
+
+/**
+ * The same rule for a change of a card: only what it changes is looked at. A Spec saved from an Intent has no priority
+ * until somebody gives it one, so a label, a title or a move that its Spec makes (`follows`) do not ask for it.
+ */
+export function priorityProblem(ticket: Pick<Ticket, 'status' | 'priority'>, { status = ticket.status, priority = ticket.priority }: { status?: TicketStatus; priority?: TicketPriority | null }, follows = false): string | null {
+  return priority !== ticket.priority || (status !== ticket.status && !follows) ? validatePriorityForStatus(status, priority) : null
+}

@@ -19,7 +19,7 @@
 //   those where they are instead, so the rest of the board can still be put in order.
 
 import type { Request, Response } from 'express'
-import { readStore, mutateStore, isValidStatus, isValidPriority, validatePriorityForStatus, type Ticket, type TicketStatus } from './modules/specs/runtime/ticket-store'
+import { readStore, mutateStore, isValidStatus, isValidPriority, priorityProblem, type Ticket, type TicketStatus } from './modules/specs/runtime/ticket-store'
 import { purgeTrashedTicket, listTrashedTickets } from './modules/specs/runtime/ticket-trash'
 import { finalizeTrashedTicket } from './modules/specs/runtime/ticket-trash-service'
 import { attachmentManager } from './attachment-manager'
@@ -160,9 +160,7 @@ export function registerTicketBulkRoutes(deps: ProjectRoutesDeps): void {
       for (const { id, patch } of items) {
         const ticket = s.tickets[String(id)]
         if (!ticket) { skipped.push({ id, reason: 'not_found' }); continue }
-        const nextStatus = patch.status ?? ticket.status
-        const nextPriority = patch.priority === undefined ? ticket.priority : patch.priority
-        const invalid = validatePriorityForStatus(nextStatus, nextPriority as never)
+        const invalid = priorityProblem(ticket, patch)
         if (invalid) { skipped.push({ id, reason: invalid }); continue }
         const labels = patchedLabels(ticket.labels, patch)
         const labelsChanged = !sameLabels(labels, ticket.labels)

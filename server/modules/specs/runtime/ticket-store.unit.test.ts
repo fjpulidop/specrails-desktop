@@ -11,6 +11,7 @@ import {
   isValidStatus,
   isValidPriority,
   validatePriorityForStatus,
+  priorityProblem,
   normalizeRegressionOfMetadata,
   REGRESSION_OF_MAX_LEN,
   CURRENT_SCHEMA_VERSION,
@@ -484,6 +485,22 @@ describe('validatePriorityForStatus', () => {
   })
   it('rejects invalid priority value on todo', () => {
     expect(validatePriorityForStatus('todo', 'extreme' as never)).toMatch(/invalid/)
+  })
+})
+
+describe('priorityProblem', () => {
+  const none = { status: 'todo', priority: null } as const, draft = { status: 'draft', priority: null } as const
+  it('looks only at what the change changes', () => {
+    expect(priorityProblem(none, {}, false)).toBeNull()
+    expect(priorityProblem(none, { status: 'todo', priority: null }, false)).toBeNull()
+    expect(priorityProblem(none, { priority: 'high' }, false)).toBeNull()
+    expect(priorityProblem({ status: 'todo', priority: 'low' }, { priority: null }, false)).toMatch(/required/)
+    expect(priorityProblem(none, { priority: 'extreme' as never }, false)).toMatch(/invalid/)
+  })
+  it('a card that leaves draft by hand needs one, and one that its Spec moves does not', () => {
+    expect(priorityProblem(draft, { status: 'todo' }, false)).toMatch(/required/)
+    expect(priorityProblem(draft, { status: 'todo', priority: 'medium' }, false)).toBeNull()
+    expect(priorityProblem(draft, { status: 'cancelled' }, true)).toBeNull()
   })
 })
 
