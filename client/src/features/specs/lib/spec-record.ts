@@ -30,9 +30,12 @@ export interface SpecDecision { id: string; text: string; reason: string; at: st
 export interface SpecAmendment { id: string; change: 'added' | 'changed' | 'retired'; criterionId: string; before?: string; after?: string; kind?: CriterionKind; shown?: string; reason: string; at: string; decidedAt?: string; by: SpecActor; state: 'pending' | 'applied' | 'rejected'; said?: Said }
 /** What was seen in the project while defining: where to start, never what to do. */
 export interface SpecFound { at: string; places: Array<{ repositoryId?: string; path: string; symbol?: string; why: string }>; today?: string; reuse?: string[]; commands?: string[]; discarded?: string[] }
-/** The reading by someone who was not there. `after`: the criteria reworded since the last look. */
-export interface IntentReading { state: 'reading' | 'settling' | 'done' | 'failed' | 'not-looked'; round: number; startedAt: string; endedAt?: string; detail?: string; unlooked?: true; after?: { criteria: string[] } }
+/** The reading by someone who was not there. `after`: the criteria reworded since the last look. `why`: it failed for something that passes, and `detail` is what was said. */
+export interface IntentReading { state: 'reading' | 'settling' | 'done' | 'failed' | 'not-looked'; round: number; startedAt: string; endedAt?: string; detail?: string; why?: ReadingFailure; unlooked?: true; after?: { criteria: string[] } }
+type ReadingFailure = 'quota' | 'network' | 'provider' | 'signin'
 export type AgreedNext = 'live' | 'alone' | 'save'
+/** A yes given before it was read: it goes on by itself then. `again`: it could not be read, because of `why`, and it is tried again at this hour. */
+export interface KeptYes { then: AgreedNext; why?: ReadingFailure; again?: string }
 export type IntentStage = 'incomplete' | 'checking' | 'failed' | 'asks' | 'unread' | 'ready'
 /** How the card of an Intent stands. `version`: which one the person has in front; the gesture sends it back as `seen`. */
 export interface IntentView { stage: IntentStage; asks: number; small: boolean; looked: boolean; version: string }
@@ -167,7 +170,7 @@ export interface SpecStanding {
   /** It was agreed to and nothing is built yet: it can go back to an Intent. */
   undoable?: true
   /** They said yes on their phone or in words while it was being read: it goes on by itself as soon as it is. */
-  kept?: { then: AgreedNext } | null
+  kept?: KeptYes | null
   /** Delivered, and the content now is not what went out: there is work to deliver again. */
   undelivered?: boolean
 }
@@ -328,7 +331,7 @@ export interface SpecChain {
   /** A plan that still has an Intent: how all of them stand together. Its `version` is what agreeing to the plan sends back. */
   intent?: IntentView
   /** A yes to the whole plan that waits for it to be read, like the one of a Spec. */
-  kept?: { then: AgreedNext } | null
+  kept?: KeptYes | null
   members: ChainMember[]
 }
 export function chainRunState(standing: ChainStanding): RunState {

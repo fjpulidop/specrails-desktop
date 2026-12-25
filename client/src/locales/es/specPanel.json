@@ -88,6 +88,13 @@
       "changed": "Ha cambiado desde que lo leyó Auto Check. Primero se lee lo que cambió",
       "failed": "Auto Check no ha podido leerlo",
       "failedWhy": "No es por nada que hayas hecho. {{reason}}",
+      "why": {
+        "quota": "Se ha agotado el límite de uso del proveedor.",
+        "network": "No hay conexión con el proveedor.",
+        "provider": "El servicio del proveedor no funciona.",
+        "signin": "El proveedor te pide que inicies sesión."
+      },
+      "again": "{{reason}} Tu sí sigue en pie. Próximo intento: {{time}}. En cuanto esté leído, sigue solo.",
       "incomplete": "Aún no está completo",
       "notLooked": "Se ha escrito sin mirar el proyecto"
     },

@@ -39,7 +39,7 @@ import { useConversationPlan } from '../hooks/useSpecChains'
 import { useAgreementOf } from '../hooks/useAgreement'
 import { useConversationSpec, useMovedSpec, useSpecStanding } from '../hooks/useSpecStanding'
 import { useStandingsOf } from '../hooks/useStandingsOf'
-import { isWaiting, pressedOn, type Agreement, type Pressed } from '../lib/agreement-store'
+import { isToBeRead, isWaiting, pressedOn, type Agreement, type Pressed } from '../lib/agreement-store'
 import { firstUnanswered, unanswered } from '../lib/intent-card'
 import { specSummariesStore } from '../lib/spec-summaries-store'
 import { abandonedNeedsPerson, abandonedTasks, chainNeedsPerson, chainRunState, personTasks, specRunState, summaryNeedsPerson, type IntentStage, type PersonTask, type SpecChain, type SpecRecord, type SpecStanding, type SpecState, type SpecSummary } from '../lib/spec-record'
@@ -58,7 +58,7 @@ const CALM = { tone: 'info', working: false, autoOpenToken: null, wantsPrimary: 
 function pressed(t: SpecT, agreement: Pressed | null, stage: IntentStage | undefined, plan = false): string {
   if (!isWaiting(agreement) && agreement?.state !== 'sending') return agreement?.state === 'changed' ? changedWords(t, agreement) : agreement?.state === 'unwritten' ? t('card.notWritten') : ''
   const what = t(plan && agreement.then !== 'save' ? 'card.agree.plan' : `card.agree.${agreement.then}`)
-  return isWaiting(agreement) && (stage === 'checking' || stage === 'unread') ? `${what} · ${t('card.agree.whenRead')}` : what
+  return isWaiting(agreement) && isToBeRead(stage) ? `${what} · ${t('card.agree.whenRead')}` : what
 }
 /** What stops an Intent or a plan, or what they pressed on it: the card says it, so it is put in front of them again. `question`: the one that everything waits for, null until it is known which. Null: that has to be known first. */
 function stoppedAt(agreement: Agreement | null, stage: IntentStage | undefined, question: string | null): string | null {

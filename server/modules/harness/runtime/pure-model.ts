@@ -44,9 +44,9 @@ export interface PureModelResult extends PureModelUsage {
   text: string
 }
 
-/** Error raised by the runner; `partial` carries usage billed before failing. */
+/** Error raised by the runner; `partial` carries usage billed before failing. `timedOut`: the provider had not answered in time. */
 export class PureModelError extends Error {
-  constructor(message: string, readonly partial?: PureModelUsage) {
+  constructor(message: string, readonly partial?: PureModelUsage, readonly timedOut = false) {
     super(message)
     this.name = 'PureModelError'
   }
@@ -112,17 +112,17 @@ export const runPureModel: PureModelRunner = (request) => {
         try { child.kill('SIGTERM') } catch { /* best effort */ }
       }
     }
-    const fail = (message: string, killChild = false): void => {
+    const fail = (message: string, killChild = false, timedOut = false): void => {
       if (settled) return
       settled = true
       clearTimeout(timer)
       request.signal?.removeEventListener('abort', onAbort)
       if (killChild) kill()
-      reject(new PureModelError(message, usage()))
+      reject(new PureModelError(message, usage(), timedOut))
     }
     const timeoutMs = request.timeoutMs ?? PURE_MODEL_TIMEOUT_MS
     const onAbort = (): void => fail(`${request.label} aborted`, true)
-    const timer = setTimeout(() => fail(`${request.label} timed out after ${timeoutMs} ms`, true), timeoutMs)
+    const timer = setTimeout(() => fail(`${request.label} timed out after ${timeoutMs} ms`, true, true), timeoutMs)
     if (typeof timer.unref === 'function') timer.unref()
     request.signal?.addEventListener('abort', onAbort, { once: true })
 

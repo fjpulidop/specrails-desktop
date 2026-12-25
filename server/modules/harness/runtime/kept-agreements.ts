@@ -4,13 +4,12 @@
  * as it waits: if Specrails closes before that, it goes on with it on opening.
  */
 import { isSameItem, type Buildable } from '../../specs/domain/spec-ownership'
-import type { AgreedNext } from '../../specs/domain/spec-record'
+import type { KeptYes } from '../../specs/domain/spec-record'
 import type { SpecRecordsEnv } from '../../specs/runtime/spec-records'
 import { readNotes, writeNotes } from './spec-workspace'
 
 type Where = Pick<SpecRecordsEnv, 'ticketStorePath'>
-export interface KeptAgreement {
-  then: AgreedNext
+export interface KeptAgreement extends KeptYes {
   /** When they gave it. */
   at: string
   /** Nothing of it is looked at any more. */
@@ -37,9 +36,9 @@ export function endKept(env: Where & Pick<SpecRecordsEnv, 'projectHome'>, item: 
   kept.stop()
 }
 /** What follows as soon as it is read, when a yes waits for that here. */
-export function keptAgreement(env: Where, item: Buildable): { then: AgreedNext } | null {
+export function keptAgreement(env: Where, item: Buildable): KeptYes | null {
   const kept = waiting.get(agreementKey(env, item))
-  return kept ? { then: kept.then } : null
+  return kept ? { then: kept.then, ...(kept.again ? { why: kept.why, again: kept.again } : {}) } : null
 }
 export const keptSince = (env: Where, item: Buildable): string | undefined => waiting.get(agreementKey(env, item))?.at
 /** Takes back a yes that waits. False: none did. */

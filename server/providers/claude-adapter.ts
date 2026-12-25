@@ -242,6 +242,11 @@ function buildClaudeArgs(action: SpawnAction, opts: SpawnOptions): string[] {
   }
 }
 
+/** How often Claude asks again by itself when there is no answer. Its own ten take three minutes to say that there is
+ *  no connection; a question without tools is one that somebody waits for, and with six it is said in half a minute. */
+const QUESTION_RETRIES = '6'
+const buildClaudeEnv = (opts: SpawnOptions): Record<string, string> => opts.toolPolicy === 'none' ? { CLAUDE_CODE_MAX_RETRIES: QUESTION_RETRIES } : {}
+
 /** Per-API-call usage block carried on claude `assistant` stream events
  *  (`message.usage`). Anthropic semantics: `input_tokens` EXCLUDES the cache
  *  read/write counts (they are reported separately). */
@@ -555,6 +560,7 @@ export const claudeAdapter = {
   modelCatalog: () => CLAUDE_MODELS,
   defaultModel: () => 'sonnet',
   buildArgs: buildClaudeArgs,
+  buildEnv: buildClaudeEnv,
   parseStreamLine: parseClaudeStreamLine,
   extractResult: extractClaudeResult,
   buildRepoAccessArgs: (paths: readonly string[]) =>

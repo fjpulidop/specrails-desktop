@@ -54,7 +54,7 @@ Le dire dans la conversation compte aussi : « vas-y », « laisse-le se constru
 
 ## Ce que fait Auto Check
 
-Auto Check est un second lecteur, qui n'a pas vu votre conversation. Il lit l'Intent comme le ferait un agent qui devrait le construire seul, et signale ce qui est vague, ce qu'aucun critère ne couvre et ce qu'il devrait deviner. L'agent de votre mission répond aux questions dont la réponse est déjà dans votre projet et corrige le reste ; ce que vous seul savez devient une question sur la carte. Auto Check lit deux fois au plus, et la seconde fois seulement ce qui a changé. Si l'Intent ne peut pas être lu, la carte le dit et propose **Réessayer**.
+Auto Check est un second lecteur, qui n'a pas vu votre conversation. Il lit l'Intent comme le ferait un agent qui devrait le construire seul, et signale ce qui est vague, ce qu'aucun critère ne couvre et ce qu'il devrait deviner. L'agent de votre mission répond aux questions dont la réponse est déjà dans votre projet et corrige le reste ; ce que vous seul savez devient une question sur la carte. Auto Check lit deux fois au plus, et la seconde fois seulement ce qui a changé. Si l'Intent ne peut pas être lu, la carte dit pourquoi et propose **Réessayer**. Quand la cause est passagère, comme une connexion perdue, l'accord que vous avez donné reste valable : la lecture est relancée toute seule, puis la suite se fait.
 
 Ce qu'il a réglé se trouve à la fin de la carte, sous **Auto Check**. S'il y a encore quelque chose qu'il changerait, choisissez **L'utiliser**, **Laisser l'agent s'en charger** ou **C'est bien ainsi**. Vous pouvez aussi dire oui avec cela en suspens. Si cela apparaît pendant que votre oui attend la lecture, la carte vous le montre d'abord et demande un second appui.
 

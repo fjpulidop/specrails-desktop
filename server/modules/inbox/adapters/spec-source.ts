@@ -5,6 +5,7 @@ import { listSpecRecords } from '../../specs/runtime/spec-record-store'
 import { onBoard } from '../../specs/runtime/spec-records'
 import { chainViews, type ChainView } from '../../harness/runtime/chain-service'
 import { summaryOf } from '../../harness/runtime/intent-shown'
+import { keptAgreement } from '../../harness/runtime/kept-agreements'
 import type { BuildEnv } from '../../harness/runtime/build-service'
 import { deliveryWaiting } from '../../harness/runtime/delivery-waiting'
 import { railRows, type ConversationFactsReader } from '../../harness/runtime/rail-view'
@@ -19,7 +20,8 @@ import { inboxItemId, oneLine, type InboxIntent, type InboxItem, type LimitWaiti
  * - an amendment the agent asked for with the person present, still unanswered;
  * - an Intent that waits for the person's yes, or for an answer only they can
  *   give; a plan that is still to be agreed to is one item. Not while it is
- *   read or the agent of its mission is in a turn, nor once the mission was put
+ *   read or the agent of its mission is in a turn, nor when their yes is given
+ *   and only waits for it to be read, nor once the mission was put
  *   away: like the mission itself, it asks where its mission is. One from
  *   before Intents were read by themselves says nothing until it is read;
  * - a Spec, or a plan, they said yes to building and that could not start:
@@ -110,6 +112,9 @@ function intentsWaiting(handle: SpecInboxHandle, records: readonly SpecRecord[],
     const { conversationId } = item, asking = steps.find(step => unanswered(step).length) ?? steps[0]!, [first] = unanswered(asking)
     if (!view || !isWaiting(view.stage) || steps.some(step => !step.reading || holderOf(handle, { spec: step.id }))) return
     if (conversationId && (isAway?.(conversationId) || facts?.(conversationId, asking.createdAt)?.turnLive)) return
+    // Their yes is given, and it goes on by itself once it can be read. Only a session is theirs to open.
+    const kept = keptAgreement(env, item.action === 'open-chain' ? { chain: item.subjectId } : { spec: asking.id })
+    if (kept && kept.why !== 'signin') return
     items.push({
       ...item, id: inboxItemId(project.id, 'intent', item.subjectId), projectId: project.id, projectName: project.name, kind: 'intent', specId: asking.id,
       detail: oneLine(first?.question, 200), at: steps.map(step => step.updatedAt ?? nowIso).sort().at(-1)!, version: `intent:${view.version}`,

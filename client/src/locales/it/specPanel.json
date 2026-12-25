@@ -88,6 +88,13 @@
       "changed": "È cambiato da quando Auto Check l’ha letto. Prima si legge ciò che è cambiato",
       "failed": "Auto Check non è riuscito a leggerlo",
       "failedWhy": "Non dipende da te. {{reason}}",
+      "why": {
+        "quota": "Il limite di utilizzo del provider è esaurito.",
+        "network": "Non c’è connessione con il provider.",
+        "provider": "Il servizio del provider non funziona.",
+        "signin": "Il provider ti chiede di accedere."
+      },
+      "again": "{{reason}} Il tuo sì resta valido. Prossimo tentativo: {{time}}. Appena sarà letto, prosegue da solo.",
       "incomplete": "Non è ancora completo",
       "notLooked": "Scritto senza guardare il progetto"
     },

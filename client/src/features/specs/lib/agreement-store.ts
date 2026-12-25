@@ -5,7 +5,7 @@
 
 import { marksSomethingNew, saysLess, saysTheSame, type CardSays } from './intent-card'
 import type { AgreeNeeds } from './spec-record-api'
-import type { AgreedNext, IntentView, SpecMode } from './spec-record'
+import type { AgreedNext, IntentStage, IntentView, SpecMode } from './spec-record'
 
 /** What one yes agrees to: an Intent, by its number, or a whole plan, by the name of its chain. */
 export type AgreedId = number | string
@@ -46,6 +46,8 @@ export type Pressed = Agreement | { state: 'held'; then: AgreedNext }
 const isOver = (own: Agreement): boolean => own.state === 'changed' || own.state === 'marks' || own.state === 'unwritten'
 /** This window's own, or else the one that Specrails holds. */
 export const pressedOn = (own: Agreement | null, held: { then: AgreedNext } | null | undefined): Pressed | null => held && (!own || isOver(own)) ? { state: 'held', then: held.then } : own
+/** Nobody has read it, or it has changed since: a yes to it waits for that. */
+export const isToBeRead = (stage: IntentStage | undefined): boolean => stage === 'checking' || stage === 'unread' || stage === 'failed'
 /** It waits for something, and they can still take it back. */
 export const isWaiting = (pressed: Pressed | null): pressed is Extract<Pressed, { state: 'kept' | 'left' | 'held' }> => pressed?.state === 'kept' || pressed?.state === 'left' || pressed?.state === 'held'
 

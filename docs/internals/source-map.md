@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1743 source/build files. Nearby tests are linked where names
+Includes 1744 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -1360,6 +1360,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [ssrf-guard.ts](../../server/ssrf-guard.ts) · [test](../../server/ssrf-guard.test.ts)
 - [terminal-shell-integration.ts](../../server/terminal-shell-integration.ts) · [test](../../server/terminal-shell-integration.test.ts)
 - [transient-children.ts](../../server/transient-children.ts) · [test](../../server/transient-children.test.ts)
+- [turn-failure.ts](../../server/turn-failure.ts) · [test](../../server/turn-failure.test.ts)
 - [types.ts](../../server/types.ts)
 - [update-channel.ts](../../server/update-channel.ts) · [test](../../server/update-channel.test.ts)
 - [vitest-setup.ts](../../server/vitest-setup.ts)

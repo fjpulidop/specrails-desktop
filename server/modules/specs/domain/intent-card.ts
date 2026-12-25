@@ -10,7 +10,7 @@
 import {
   SPEC_LIMITS, acceptCriteria, activeCriteria, changeIntentItem, clean, cleanList, fields, mechanicalProblems, nextId, openMarks, proposeIntent,
   readCareful, readPrepared, readShown, readerScope, refuse, rewordCriterion, saveSpec, seenByReader, touch,
-  type AgreedNext, type AgreedVia, type BuildableRepository, type IntentInput, type IntentReading, type PreparedCriterion, type ReaderMark, type Said, type SpecActor, type SpecDecision, type SpecFound, type SpecMode, type SpecQuestion, type SpecRecord, type WrittenCriterion,
+  type AgreedNext, type AgreedVia, type BuildableRepository, type IntentInput, type IntentReading, type PreparedCriterion, type ReaderMark, type ReadingFailure, type Said, type SpecActor, type SpecDecision, type SpecFound, type SpecMode, type SpecQuestion, type SpecRecord, type WrittenCriterion,
 } from './spec-record'
 
 export const CARD_LIMITS = {
@@ -513,10 +513,10 @@ export function beginReading(record: SpecRecord, round: number, now: string): Sp
  * The reading stands still: the agent has its marks, it failed, it was not made because nobody opened the project, or
  * nobody is at it any more (`done`) and what they had not read is still to be read.
  */
-export function noteReading(record: SpecRecord, state: 'settling' | 'failed' | 'not-looked' | 'done', now: string, detail?: string): SpecRecord {
+export function noteReading(record: SpecRecord, state: 'settling' | 'failed' | 'not-looked' | 'done', now: string, detail?: string, why?: ReadingFailure): SpecRecord {
   requireIntent(record)
   const { round, startedAt, unlooked } = readingOf(record, now)
-  return touch(record, now, { reading: { state, round, startedAt, ...(state === 'settling' ? {} : { endedAt: now }), ...(unlooked ? { unlooked } : {}), ...(detail ? { detail: clean(detail.slice(0, SPEC_LIMITS.reason), SPEC_LIMITS.reason, 'Why it was not read') } : {}) } })
+  return touch(record, now, { reading: { state, round, startedAt, ...(state === 'settling' ? {} : { endedAt: now }), ...(unlooked ? { unlooked } : {}), ...(why ? { why } : {}), ...(detail ? { detail: clean(detail.slice(0, SPEC_LIMITS.reason), SPEC_LIMITS.reason, 'Why it was not read') } : {}) } })
 }
 const readingOf = (record: SpecRecord, now: string): Pick<IntentReading, 'round' | 'startedAt' | 'unlooked'> => record.reading ?? { round: 1, startedAt: now }
 /**

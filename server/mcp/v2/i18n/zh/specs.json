@@ -135,6 +135,8 @@
   "summary.agreed.not_started": "{{target}} 已保存，但未能启动：{{reason}}",
   "summary.agreed.taken_back": "{{target}} 尚未接受：那次接受已撤回，或已不再有效。",
   "summary.agreed.kept": "{{target}} 还在阅读中。读完后会自动继续，除非还有需要本人回答的内容。",
+  "summary.agreed.kept_away": "{{target}} 暂时无法阅读，所以还没有保存，也没有开始构建。本人的同意仍然有效：系统会自动重新阅读，然后继续。",
+  "summary.agreed.kept_signin": "本人需要重新登录负责阅读的提供商，否则无法阅读 {{target}}，所以还没有保存，也没有开始构建。本人的同意仍然有效：登录之后会自动继续。",
   "summary.undone": "{{target}} 已恢复到接受之前的样子。",
   "summary.undone_start": "{{target}} 重新变为仅保存状态，没有人在构建它。",
   "summary.undone_kept": "它的工作副本里已经写入了一些内容，保存在 {{places}}。",

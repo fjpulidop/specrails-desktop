@@ -135,6 +135,8 @@
   "summary.agreed.not_started": "{{target}} se ha guardado, pero no ha podido empezar: {{reason}}",
   "summary.agreed.taken_back": "{{target}} no está aceptada: ese sí se retiró o ya no vale.",
   "summary.agreed.kept": "{{target}} aún se está leyendo. En cuanto termine sigue solo, salvo que quede algo que la persona deba responder.",
+  "summary.agreed.kept_away": "{{target}} no se puede leer ahora mismo, así que todavía no se ha guardado ni construido nada. El sí de la persona sigue en pie: se vuelve a leer solo y entonces continúa.",
+  "summary.agreed.kept_signin": "{{target}} no se puede leer hasta que la persona vuelva a iniciar sesión en el proveedor que lo lee, así que todavía no se ha guardado ni construido nada. Su sí sigue en pie: en cuanto inicie sesión, continúa solo.",
   "summary.undone": "{{target}} vuelve a estar como antes de aceptarse.",
   "summary.undone_start": "{{target}} vuelve a estar sin empezar; lo guardado se queda.",
   "summary.undone_kept": "Ya se había escrito algo en su copia de trabajo: está guardado en {{places}}.",

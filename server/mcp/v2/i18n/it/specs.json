@@ -135,6 +135,8 @@
   "summary.agreed.not_started": "Salvataggio riuscito, ma {{target}} non riesce a partire: {{reason}}",
   "summary.agreed.taken_back": "{{target}} non è accettato: quel sì è stato ritirato o non vale più.",
   "summary.agreed.kept": "{{target}} è ancora in lettura. Appena finisce prosegue da solo, a meno che resti qualcosa a cui la persona deve rispondere.",
+  "summary.agreed.kept_away": "{{target}} al momento non si può leggere, quindi non è ancora stato salvato né costruito nulla. Il sì della persona resta valido: viene riletto da solo e poi prosegue.",
+  "summary.agreed.kept_signin": "{{target}} non si può leggere finché la persona non accede di nuovo al provider che lo legge, quindi non è ancora stato salvato né costruito nulla. Il suo sì resta valido: una volta fatto l’accesso, prosegue da solo.",
   "summary.undone": "{{target}} torna com’era prima del sì della persona.",
   "summary.undone_start": "{{target}} torna com’era prima di iniziare; ciò che era salvato resta.",
   "summary.undone_kept": "Nella sua copia di lavoro era già stato scritto qualcosa: è conservato in {{places}}.",

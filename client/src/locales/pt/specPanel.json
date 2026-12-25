@@ -88,6 +88,13 @@
       "changed": "Mudou desde que o Auto Check o leu. Primeiro lê-se o que mudou",
       "failed": "O Auto Check não conseguiu lê-lo",
       "failedWhy": "Não foi por nada que tenha feito. {{reason}}",
+      "why": {
+        "quota": "O limite de utilização do fornecedor esgotou-se.",
+        "network": "Não há ligação ao fornecedor.",
+        "provider": "O serviço do fornecedor não está a funcionar.",
+        "signin": "O fornecedor pede-lhe que inicie sessão."
+      },
+      "again": "{{reason}} O seu sim mantém-se. Próxima tentativa: {{time}}. Assim que for lido, continua sozinho.",
       "incomplete": "Ainda não está completo",
       "notLooked": "Escrito sem ver o projeto"
     },

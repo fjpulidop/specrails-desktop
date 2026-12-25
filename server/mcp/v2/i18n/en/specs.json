@@ -135,6 +135,8 @@
   "summary.agreed.not_started": "{{target}} is saved, but it could not start: {{reason}}",
   "summary.agreed.taken_back": "{{target}} is not agreed to: that yes was taken back, or no longer holds.",
   "summary.agreed.kept": "{{target}} is still being read. It goes on by itself as soon as that ends, unless something is left for the person to answer.",
+  "summary.agreed.kept_away": "{{target}} cannot be read right now, so nothing of it is saved or built yet. The person's yes stays given: it is read again by itself, and then it goes on.",
+  "summary.agreed.kept_signin": "{{target}} cannot be read until the person signs in again to the provider that reads it, so nothing of it is saved or built yet. Their yes stays given: once they have signed in, it goes on by itself.",
   "summary.undone": "{{target}} is back to how it was before it was agreed to.",
   "summary.undone_start": "{{target}} is saved and has not started, as before.",
   "summary.undone_kept": "Something had already been written in its checkout: it is kept in {{places}}.",

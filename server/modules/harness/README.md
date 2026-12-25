@@ -236,7 +236,10 @@ One gesture accepts an Intent, saves it and, when they say so, starts its buildi
   that a yes would take with it and writes nothing: the preview of whoever asks before doing it.
 - [runtime/kept-agreements.ts](runtime/kept-agreements.ts): a yes to what nobody has read yet, or is being read, is
   answered at once (`kept`), waits here and goes on by itself when the reading ends, unless by then it says something
-  else or something of it is theirs to answer. No window has to stay open for it, and it is written down: if Specrails
+  else or something of it is theirs to answer. When it could not be read for something that passes (`why` in the reading:
+  no connection, its usage limit used up, its service failing, no session) the yes stays and it is read again (`again`),
+  each time after longer; a service that fails may have been paid each time, and after an hour of it the yes is over.
+  No window has to stay open for it, and it is written down: if Specrails
   closes first, `goOnWithKept` takes it up on opening, in a cloud profile once this computer knows what the others did.
   The standing of a Spec (`build/state`) and the view of a chain say it, and taking it back lets go of it.
 - [runtime/presses.ts](runtime/presses.ts): each press goes with a name of its own (`press`), the same however many

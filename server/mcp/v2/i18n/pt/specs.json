@@ -135,6 +135,8 @@
   "summary.agreed.not_started": "Guardou-se {{target}}, mas não conseguiu começar: {{reason}}",
   "summary.agreed.taken_back": "{{target}} não está aceite: esse sim foi retirado ou já não vale.",
   "summary.agreed.kept": "{{target}} ainda está a ser lido. Assim que terminar continua sozinho, a não ser que falte uma resposta da pessoa.",
+  "summary.agreed.kept_away": "{{target}} não pode ser lido neste momento, por isso ainda nada foi guardado nem construído. O sim da pessoa mantém-se: volta a ser lido sozinho e depois continua.",
+  "summary.agreed.kept_signin": "{{target}} só pode ser lido depois de a pessoa voltar a iniciar sessão no fornecedor que o lê, por isso ainda nada foi guardado nem construído. O sim dela mantém-se: assim que iniciar sessão, continua sozinho.",
   "summary.undone": "{{target}} volta a estar como antes do sim da pessoa.",
   "summary.undone_start": "{{target}} volta a estar por começar; o que foi guardado fica.",
   "summary.undone_kept": "Já se tinha escrito alguma coisa na sua cópia de trabalho: está guardada em {{places}}.",

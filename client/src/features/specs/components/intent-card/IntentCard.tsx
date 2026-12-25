@@ -155,7 +155,7 @@ export function IntentCard({ projectId, standing, heading = true, marks, aside, 
               </div>
             )}
             <Since part="title" fresh={fresh} said={(text) => t('card.renamed', { text })} />
-            <CardState projectId={projectId} record={record} view={view} turnRunning={turnRunning} readOnly={readOnly} onChanged={onChanged} />
+            <CardState projectId={projectId} record={record} view={view} kept={standing.kept} turnRunning={turnRunning} readOnly={readOnly} onChanged={onChanged} />
             {marks}
           </div>
           {aside}

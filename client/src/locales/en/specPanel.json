@@ -88,6 +88,13 @@
       "changed": "It has changed since Auto Check read it. What changed is read first",
       "failed": "Auto Check could not read it",
       "failedWhy": "Nothing you did caused it. {{reason}}",
+      "why": {
+        "quota": "The provider’s usage limit is used up.",
+        "network": "There is no connection to the provider.",
+        "provider": "The provider’s service is not working.",
+        "signin": "The provider asks you to sign in."
+      },
+      "again": "{{reason}} Your yes stays. Next try at {{time}}: once it is read, it goes on by itself.",
       "incomplete": "It is not complete yet",
       "notLooked": "Nobody looked at the project to write this"
     },

@@ -5,7 +5,7 @@
  * Building the Specs of a chain one after another is `chain-build.ts`.
  */
 import { SpecChainError, adoptChain, chainListOrder, personStartRefusal, chainOfSpec, chainPlace, chainProgress, changeChain, holdChain, launchChain, memberFinished, newChain, type ChainInput, type ChainMember, type ChainProgress, type SpecChain } from '../../specs/domain/spec-chain'
-import { SpecRecordError, discardSpec, repositoriesToName, setRule, type AgreedNext, type AutoCheck, type AutoCheckChange, type SpecRecord, type SpecStop } from '../../specs/domain/spec-record'
+import { SpecRecordError, discardSpec, repositoriesToName, setRule, type AutoCheck, type AutoCheckChange, type KeptYes, type SpecRecord, type SpecStop } from '../../specs/domain/spec-record'
 import { intentView, planView, triedAgain, type IntentView } from '../../specs/domain/intent-card'
 import { refuseElsewhere } from '../../specs/domain/spec-ownership'
 import { deleteSpecChain, listSpecChains, nextSpecChainId, readSpecChain } from '../../specs/runtime/spec-record-store'
@@ -85,7 +85,7 @@ export interface ChainView extends ChainProgress {
   /** Not launched, with Intents in it: how they stand together, and which ones the person has in front. */
   intent?: IntentView
   /** The person agreed to it while it was being read: what follows as soon as that ends. */
-  kept: { then: AgreedNext } | null
+  kept: KeptYes | null
   members: ChainMemberView[]
 }
 

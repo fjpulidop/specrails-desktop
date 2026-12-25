@@ -88,6 +88,13 @@
       "changed": "Er hat sich geändert, seit Auto Check ihn gelesen hat. Das Geänderte wird zuerst gelesen",
       "failed": "Auto Check konnte ihn nicht lesen",
       "failedWhy": "An dir lag es nicht. {{reason}}",
+      "why": {
+        "quota": "Das Nutzungslimit des Anbieters ist aufgebraucht.",
+        "network": "Es gibt keine Verbindung zum Anbieter.",
+        "provider": "Der Dienst des Anbieters funktioniert gerade nicht.",
+        "signin": "Der Anbieter verlangt, dass du dich anmeldest."
+      },
+      "again": "{{reason}} Dein Ja gilt weiter. Nächster Versuch um {{time}}: Sobald er gelesen ist, geht es von selbst weiter.",
       "incomplete": "Er ist noch nicht vollständig",
       "notLooked": "Geschrieben, ohne das Projekt anzusehen"
     },

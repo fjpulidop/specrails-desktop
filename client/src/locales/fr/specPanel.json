@@ -88,6 +88,13 @@
       "changed": "Il a changé depuis qu’Auto Check l’a lu. Ce qui a changé est relu d’abord",
       "failed": "Auto Check n’a pas pu le lire",
       "failedWhy": "Vous n’y êtes pour rien. {{reason}}",
+      "why": {
+        "quota": "La limite d’utilisation du fournisseur est atteinte.",
+        "network": "Il n’y a pas de connexion avec le fournisseur.",
+        "provider": "Le service du fournisseur ne fonctionne pas.",
+        "signin": "Le fournisseur vous demande de vous connecter à votre compte."
+      },
+      "again": "{{reason}} Votre accord reste valable. Prochain essai à {{time}} : dès qu’il sera lu, la suite se fera toute seule.",
       "incomplete": "Il n’est pas encore complet",
       "notLooked": "Écrit sans regarder le projet"
     },

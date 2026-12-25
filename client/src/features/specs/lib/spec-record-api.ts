@@ -5,7 +5,7 @@
 import { getApiBase } from '../../../lib/api'
 import { ApiResponseError, requestJson } from '../../../lib/api-response'
 import type { BringBackPreview, BringBackWay, HistoryView } from './spec-history'
-import type { AgreedNext, CommandElsewhere, CommandTarget, CriterionKind, MergeAnswer, MergeView, NotStartedWhy, RailRow, SpecChain, SpecMode, SpecQuestion, SpecRecord, SpecRuleName, SpecRules, SpecStanding, SpecState, SpecSummary } from './spec-record'
+import type { AgreedNext, CommandElsewhere, CommandTarget, CriterionKind, KeptYes, MergeAnswer, MergeView, NotStartedWhy, RailRow, SpecChain, SpecMode, SpecQuestion, SpecRecord, SpecRuleName, SpecRules, SpecStanding, SpecState, SpecSummary } from './spec-record'
 
 /** A spending limit that is used up, as the server states it (`daily_budget_exceeded`), to word it in the person's language. */
 export interface SpentLimit { scope: 'project' | 'app'; period: 'day' | 'week' | 'month'; limitUsd: number; spentUsd: number; resetsAt: string | null }
@@ -77,7 +77,7 @@ export type IntentItem =
 /** `seen`: the version of the Intent the person had in front (`IntentView.version`). `press`: the name of their press, the same however many times it is sent. `decided`: they were shown what had to be decided before it starts. */
 export interface AgreeInput { then: AgreedNext; seen: string; press: string; decided?: true }
 /** What came of a yes. `kept`: it is read first, and Specrails goes on with it by itself. `notStarted`: it is saved, and its building could not start. */
-interface Agreed { kept?: { then: AgreedNext }; started?: { mode: SpecMode; conversationId?: string }; notStarted?: { mode: SpecMode } & NotStartedWhy }
+interface Agreed { kept?: KeptYes; started?: { mode: SpecMode; conversationId?: string }; notStarted?: { mode: SpecMode } & NotStartedWhy }
 export interface AgreeAnswer extends Agreed { record: SpecRecord; summary: SpecSummary; queued?: true }
 /** What taking a yes back leaves: `keptIn`, the branches or the folders where what had already been written is now. */
 export interface TakenBack { keptIn?: string[] }
