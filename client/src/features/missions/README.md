@@ -137,7 +137,8 @@ first word the id of the row that it becomes, so it is one element from then on:
   mission is read again. A piece with its row is closed, and an ended turn is over: what comes late changes nothing. An answer to a
   read is right up to when it was asked for, and never takes away what was heard since.
 - **The rhythm** ([`reveal.ts`](lib/reveal.ts), pure; its cases are in [`written-text-cases.json`](lib/__tests__/written-text-cases.json), which Companion follows
-  too): what arrives comes out word by word over 200 ms, a long text that comes at once in 600 at most, counted in time and not in frames.
+  too): what arrives comes out word by word over 200 ms, and an answer that comes whole at a thousand characters a second, in one second at
+  most. It is counted in time and not in frames.
   The end changes nothing: what is left goes on coming out. [`text-flow.ts`](lib/text-flow.ts) keeps the order, one thing after
   another. Whole at once: what was there when the mission was opened, a window that nobody sees, less motion.
 - **Markdown that is being written** ([`live-markdown.ts`](lib/live-markdown.ts), pure): a mark whose meaning is not known yet is held
@@ -150,6 +151,10 @@ first word the id of the row that it becomes, so it is one element from then on:
   ([`AgentToolCalls`](components/AgentToolCalls.tsx), model in [`tool-activity.ts`](lib/tool-activity.ts)): name, short arguments,
   duration, input, output, and the diff of an edit. The ones that this window has not seen are read from Core's journal; where it is
   not, the line is plain text.
+- **What Specrails says to the agent** is not a message of the person: a quiet line
+  ([`AgentAutomaticTurn`](components/AgentAutomaticTurn.tsx)) says what it is about ("Automatic turn · The checks failed") and opens its
+  text, also while it waits. What each is about comes from its key
+  ([`automatic-turns.ts`](../../../../server/modules/missions/runtime/automatic-turns.ts)), and its words are `automaticTurn.*` in `agent.json`.
 - **The status line** ([`MissionStatusLine`](components/MissionStatusLine.tsx), decided in [`mission-status.ts`](lib/mission-status.ts),
   pure): working, writing or thinking, what is true now and not the last tool, with the time of the turn. It is there from the moment
   a message is sent until the last word is out.
@@ -220,6 +225,9 @@ tests (`mobile-tests` row) renders as
 - Messages are `article`s named by author. Each thing that the agent said can be
   copied by itself (its button comes with the pointer or the focus); the time and
   the other actions are under the last one.
+- What the agent asks is answered under the last thing said, when it works no more, not even on its own, or at any moment in a
+  mode that steers. The reply names its question (`questionId`): one that comes late does not go, and the window says so and reads
+  the mission again.
 - The composer editor has a stable accessible name (`composer.ariaLabel`); the
   placeholder is visual only. A turn the agent runs on its own
   (`backgroundTurn`) makes the composer busy like a Desktop turn.

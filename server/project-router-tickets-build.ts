@@ -371,12 +371,12 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     tellHowItEnds(jobKey(req, id, 'deliver'), said, { busy: () => manager?.isBusy(mission) ?? false, say: text => { endHeard(jobKey(req, id, 'deliver')); void manager?.startAutomaticTurn(mission, text, { turnKey: `spec-delivery:${projectId}:${id}:${Date.now()}`, label: 'Specrails' }) } })
   }
 
-  // GET /:projectId/conversations/:conversationId/spec: the Spec a conversation is defining, has saved or is building, and where its checkouts are.
+  // GET /:projectId/conversations/:conversationId/spec: the Spec a conversation is defining, has saved or is building, and where its checkouts are; null when it has none, as most do.
   // `build`: the one that it built last, when that is another: whoever builds goes on with it (its pull request's checks fail) while the next one is defined.
   router.get('/:projectId/conversations/:conversationId/spec', (req: Request, res: Response) => {
     const env = envOf(req), conversationId = String(req.params.conversationId)
     const record = specOfConversation(env, conversationId), build = buildOfConversation(env, conversationId)
-    if (!record) { res.status(404).json({ error: 'spec_not_found' }); return }
+    if (!record) { res.json(null); return }
     const placeOf = ({ id }: { id: number }) => ({ id, repositories: (checkoutsInUse(env.projectHome, id)?.repositories ?? []).map(({ id: repository, name, path: folder }) => ({ id: repository, name, path: folder })) })
     res.json({ ...placeOf(record), state: record.state, summary: summaryOf(env, record), ...(build && build.id !== record.id ? { build: placeOf(build) } : {}) })
   })

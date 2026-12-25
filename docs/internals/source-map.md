@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1743 source/build files. Nearby tests are linked where names
+Includes 1744 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -2014,6 +2014,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [agent-steering.ts](../../server/modules/missions/runtime/agent-steering.ts) · [test](../../server/modules/missions/runtime/agent-steering.test.ts)
 - [agent-tier.ts](../../server/modules/missions/runtime/agent-tier.ts)
 - [auto-title.ts](../../server/modules/missions/runtime/auto-title.ts) · [test](../../server/modules/missions/runtime/auto-title.test.ts)
+- [automatic-turns.ts](../../server/modules/missions/runtime/automatic-turns.ts) · [test](../../server/modules/missions/runtime/automatic-turns.test.ts)
 - [claude-transcript-reader.ts](../../server/modules/missions/runtime/claude-transcript-reader.ts)
 - [codex-rollout-reader.ts](../../server/modules/missions/runtime/codex-rollout-reader.ts)
 - [core-session-runner.ts](../../server/modules/missions/runtime/core-session-runner.ts) · [test](../../server/modules/missions/runtime/core-session-runner.test.ts)

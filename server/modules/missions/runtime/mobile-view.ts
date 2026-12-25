@@ -3,6 +3,7 @@ import type { DbInstance } from '../../../db'
 import { attachmentManager } from '../../../attachment-manager'
 import { getAgentConversation } from '../../agents/runtime/agent-store'
 import { createHash } from 'node:crypto'
+import { automaticTurnAbout, type AutomaticTurn } from './automatic-turns'
 import { sendableText } from './mission-live'
 import { MISSION_PLAN_KIND, parseMissionPlanRow } from './mission-plan'
 
@@ -50,19 +51,15 @@ function conversationView(value: unknown) {
 }
 
 /** A user turn the SERVER wrote (Desktop shows it as a muted chip, never a
- *  bubble): the turn a mission continues with after its provider's network came
- *  back (`network`) or after a limit (`continued`), what the supervisor of a rail
- *  tells the agent while nobody is there (`rail`), or another automatic turn.
- *  `briefing`: a row an older version wrote (an app-posted briefing). Only that
- *  kind crosses; the reference's metadata does not. */
-function automaticTurnOf(message: unknown): 'automatic' | 'network' | 'continued' | 'rail' | 'briefing' | undefined {
+ *  bubble), by what it is about. `briefing`: a row an older version wrote (an
+ *  app-posted briefing). Only that word crosses; the reference's metadata does not. */
+export function automaticTurnOf(message: unknown): AutomaticTurn | 'briefing' | undefined {
   if (record(message).role !== 'user') return undefined
   const refs = Array.isArray(record(message).context_refs) ? record(message).context_refs as unknown[] : []
   const ref = refs.map(record).find(value => value.kind === 'system-briefing')
   if (!ref) return undefined
   if (record(ref.metadata).automatic !== true) return 'briefing'
-  const id = typeof ref.id === 'string' ? ref.id : ''
-  return id.startsWith('network:') ? 'network' : id.startsWith('auto-continue:') ? 'continued' : id.startsWith('rail') ? 'rail' : 'automatic'
+  return automaticTurnAbout(ref.id)
 }
 
 const CARD_TEXT = 600
@@ -225,8 +222,8 @@ export function missionSnapshot(value: unknown, attachmentOf: MobileAttachmentLo
   const streamingText = take(liveRaw, 80_000)
   const pending = Array.isArray(data.pendingMessages) ? data.pendingMessages : []
   const pendingMessages = pending.slice(0, 50).map(value => {
-    const raw = String(record(value).text ?? ''), text = take(raw, 4_000)
-    return { ...pick(value, ['queueId', 'deliveryMode', 'timestamp']), text, textTruncated: text.length < raw.length }
+    const raw = String(record(value).text ?? ''), text = take(raw, 4_000), automatic = automaticTurnOf({ role: 'user', context_refs: record(value).contextRefs })
+    return { ...pick(value, ['queueId', 'deliveryMode', 'timestamp']), ...(automatic ? { automatic } : {}), text, textTruncated: text.length < raw.length }
   })
   // Turns the session started itself are live too, with their own words.
   const background = record(live.background)
@@ -251,7 +248,7 @@ export function missionSnapshot(value: unknown, attachmentOf: MobileAttachmentLo
       .filter((id): id is string => typeof id === 'string').slice(0, 10)
       .map(attachmentOf).filter((view): view is MobileAttachmentView => view !== null)
     const automatic = automaticTurnOf(message)
-    bounded.unshift({ ...pick(message, ['id', 'role', 'created_at', 'delivery_status', 'delivery_receipt', 'turn_origin', 'core_turn_id']), content, ...(automatic ? { automatic } : {}), ...(attachments.length ? { attachments } : {}), intents: (Array.isArray(record(message).intents) ? record(message).intents as unknown[] : []).slice(0, 30).map(value => pick(value, ['kind', 'proposalIndex', 'status'])), ...(card ? { card } : {}) })
+    bounded.unshift({ ...pick(message, ['id', 'role', 'created_at', 'delivery_status', 'delivery_receipt', 'queue_id', 'turn_origin', 'core_turn_id']), content, ...(automatic ? { automatic } : {}), ...(attachments.length ? { attachments } : {}), intents: (Array.isArray(record(message).intents) ? record(message).intents as unknown[] : []).slice(0, 30).map(value => pick(value, ['kind', 'proposalIndex', 'status'])), ...(card ? { card } : {}) })
   }
   // A branch: where it came from, and the copied turn the new conversation
   // starts after (its own id here: copies keep their source's id apart).
@@ -280,8 +277,8 @@ export function missionSnapshot(value: unknown, attachmentOf: MobileAttachmentLo
 
 // ── Changes since the phone's last read ─────────────────────────────────────
 
-/** The sections a read may leave out when the phone already has them as they are. */
-const SECTIONS = ['conversation', 'forkedFrom', 'pendingMessages', 'plan', 'networkWait', 'subagents', 'cards'] as const
+/** The sections a read may leave out when the phone already has them as they are. `state`: what goes beside the snapshot, its next steps. */
+const SECTIONS = ['conversation', 'forkedFrom', 'pendingMessages', 'plan', 'networkWait', 'subagents', 'cards', 'spec', 'limitContinueAt', 'usage', 'state'] as const
 
 /** What one read sent, so the next one can send only what changed. */
 export interface SentSnapshot { id: string; order: string[]; messages: Map<string, string>; sections: Map<string, string> }

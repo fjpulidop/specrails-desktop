@@ -555,6 +555,7 @@
   },
   "errors": {
     "sendFailed": "Impossibile inviare il messaggio.",
+    "questionPassed": "La missione è andata avanti dopo quella domanda. Rileggila prima di rispondere.",
     "stopFailed": "Impossibile fermare l’agente.",
     "mcpEnableFailed": "Impossibile attivare MCP.",
     "removeAttachmentFailed": "Impossibile rimuovere l’allegato.",
@@ -1141,10 +1142,18 @@
     "interruptingHint": "Di nuovo Esc lo ferma subito."
   },
   "automaticTurn": {
-    "generic": "Turno automatico",
+    "automatic": "Turno automatico",
     "network": "Turno automatico · Riprende dopo l'interruzione",
-    "rail": "Turno automatico · Supervisore del rail",
-    "intent": "Turno automatico · Novità sull'Intent"
+    "continued": "Turno automatico · Ha continuato da sola",
+    "session": "Turno automatico · Prosegue in una nuova sessione",
+    "workspace": "Turno automatico · Lo spazio di lavoro è pronto",
+    "intent": "Turno automatico · Novità sull'Intent",
+    "agreement": "Turno automatico · A proposito del tuo sì",
+    "build": "Turno automatico · Inizia a costruire la Spec",
+    "delivery": "Turno automatico · Com'è finita la consegna",
+    "checks": "Turno automatico · I controlli sono falliti",
+    "merge": "Turno automatico · La pull request va aggiornata",
+    "rail": "Turno automatico · Supervisore del rail"
   },
   "terminalTabs": {
     "mission": "Missione",

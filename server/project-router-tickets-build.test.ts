@@ -124,7 +124,8 @@ describe('building a Spec', () => {
     await new Promise(resolve => setTimeout(resolve, 20))
     expect(baselineMock).toHaveBeenCalledTimes(1)
     expect((await request(app).get(`${api}/conversations/conv-1/spec`)).body).toMatchObject({ id, state: 'building' })
-    expect((await request(app).get(`${api}/conversations/nobody/spec`)).status).toBe(404)
+    const none = await request(app).get(`${api}/conversations/nobody/spec`)
+    expect([none.status, none.body]).toEqual([200, null])
     // An Intent is not built.
     const intent = (await request(app).post(`${api}/spec-intents`).send({ conversationId: 'conv-2', title: 'T' })).body.record.id
     expect((await request(app).post(`${api}/tickets/${intent}/build/start`).send({ mode: 'live' })).body.error).toBe('not-saved')

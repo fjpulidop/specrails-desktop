@@ -830,6 +830,24 @@ describe('AgentChatManager AI title', () => {
     expect(rows()).toHaveLength(1)
   })
 
+  it('takes the title from what the person wrote, not from what Specrails says to the agent in between', async () => {
+    const conv = createAgentConversation(db, { provider: 'kimi', model: 'k3', pinnedProjectId: null })
+    const title = () => getAgentConversation(db, conv.id)?.title
+    const answered = () => primeTurn([
+      JSON.stringify({ role: 'assistant', content: 'Done.' }),
+      JSON.stringify({ role: 'meta', type: 'session.resume_hint', session_id: 'kimi-title-session' }),
+    ])
+    answered()
+    await mgr.sendMessage(conv.id, 'add a code for the new year')
+    answered()
+    await mgr.startAutomaticTurn(conv.id, 'The person started the build of this Spec.', { turnKey: 'spec-live-start:p1:7:1', label: 'Specrails' })
+    await waitFor(() => mockSpawn.mock.calls.length === 2 && !mgr.isBusy(conv.id))
+    expect(title()).toBe('add a code for the new year')
+    answered()
+    await mgr.sendMessage(conv.id, 'five per cent')
+    expect(title()).toBe('add a code for the new year — five per cent')
+  })
+
   it('never clobbers a manually-renamed conversation (no title spawn fires)', async () => {
     const conv = createAgentConversation(db, { provider: 'claude', pinnedProjectId: null })
     updateAgentConversation(db, conv.id, { title: 'My Custom Name' })

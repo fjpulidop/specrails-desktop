@@ -1,7 +1,8 @@
 /**
  * How the text of a message that is being written comes out: evenly, whatever the size of the pieces it arrives in.
- * What waits when something arrives is spread over a short window; a lot of text gets a longer one, never more than
- * 600 ms. It is counted in time, not in frames, so a slow or a paused frame is made up for by the next one. Pure.
+ * What waits when something arrives is spread over a short window. An answer that is given whole, as some models do after
+ * a tool, is written too: a thousand characters a second, and in one second when it is longer. It is counted in time, not
+ * in frames, so a slow or a paused frame is made up for by the next one. Pure.
  */
 export interface Reveal {
   /** How far it is, in UTF-16 units; it has decimals. */
@@ -13,11 +14,11 @@ export interface Reveal {
 }
 
 const REVEAL_MS = 200
-export const REVEAL_MAX_MS = 600
-const LUMP_UNITS_PER_MS = 2.8
+export const REVEAL_MAX_MS = 1_000
+const UNITS_PER_MS = 1
 const SLOWEST = 0.045
 
-export const revealWindowMs = (waiting: number): number => Math.min(REVEAL_MAX_MS, Math.max(REVEAL_MS, waiting / LUMP_UNITS_PER_MS))
+export const revealWindowMs = (waiting: number): number => Math.min(REVEAL_MAX_MS, Math.max(REVEAL_MS, waiting / UNITS_PER_MS))
 
 /** All of it is seen at once: what was already there when the conversation was opened, a hidden window, less motion. */
 export const shownWhole = (length: number): Reveal => ({ position: length, length, rate: 0 })

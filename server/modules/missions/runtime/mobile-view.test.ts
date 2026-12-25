@@ -55,6 +55,15 @@ describe('mobile mission view', () => {
     expect([long.messages.length, long.messages.at(-1)!.id, long.truncated]).toEqual([600, 'r699', true])
   })
 
+  it('a message that waited keeps the id that it waited under, so that it is one message and not two', () => {
+    const waiting = missionSnapshot({ messages: [], pendingMessages: [{ queueId: 'k1', text: 'And the prices', deliveryMode: 'queue' }] })
+    const sent = missionSnapshot({ messages: [
+      { id: 'm1', role: 'user', content: 'And the prices', queue_id: 'k1' },
+      { id: 'm2', role: 'assistant', content: 'Here they are' },
+    ] })
+    expect(sent.messages.map(m => m.queue_id)).toEqual([waiting.pendingMessages[0]!.queueId, undefined])
+  })
+
   it('marks the turns the server wrote, without their reference metadata', () => {
     const ref = (id: string, metadata: Record<string, unknown>) => [{ kind: 'system-briefing', id, label: 'x', token: '', metadata }]
     const result = missionSnapshot({ messages: [
@@ -66,8 +75,14 @@ describe('mobile mission view', () => {
       { id: 'e', role: 'user', content: 'Build this Spec alone…', context_refs: ref('rail:p1:7:start:0:', { automatic: true }) },
       { id: 'f', role: 'user', content: 'A note for the builder…', context_refs: ref('rail-note:c1:20:A note', { automatic: true }) },
     ] })
+    // One that waits behind what the agent is doing is not the person's either.
+    const waiting = missionSnapshot({ messages: [], pendingMessages: [
+      { queueId: 'q1', text: 'And the prices', deliveryMode: 'queue', contextRefs: [] },
+      { queueId: 'resolve:p1:7:checks-failing:c0ffee', text: 'The person asked you to fix…', deliveryMode: 'queue', contextRefs: ref('resolve:p1:7:checks-failing:c0ffee', { automatic: true }) },
+    ] })
+    expect(waiting.pendingMessages.map(m => m.automatic)).toEqual([undefined, 'checks'])
     // An opening turn of the old Intent reads as an ordinary automatic turn; a reference without `automatic` is a briefing an older version posted.
-    expect(result.messages.map(m => m.automatic)).toEqual(['automatic', 'automatic', 'briefing', undefined, 'rail', 'rail'])
+    expect(result.messages.map(m => m.automatic)).toEqual(['automatic', 'automatic', 'briefing', undefined, 'build', 'rail'])
     expect(JSON.stringify(result)).not.toContain('railIndex')
   })
 

@@ -376,7 +376,8 @@ language keeps English words or the numbered menus inside `confirm.*` / `choose.
     taken over, than its preview named) is asked again, with nothing of it done: `stale` when there was a yes,
     `confirmation_required` when nothing had been asked. With `ownYes`, `stale` without a token.
   - A token for other arguments or another client returns `confirmation_required` with `reason: mismatch`; a cut or
-    altered token returns it with `reason: malformed` and says to resend the whole token.
+    altered token returns it with `reason: malformed` and says to resend the whole token. In a mission, where the yes
+    is what the person wrote after they were asked, no new token comes with it: it would be later than their answer.
   - `dryRun: true` always returns the preview, plus a token and `resend` when one would be needed.
 - **Token:** `ct1.<exp>.<nonce>.<version>.<hmac>`. The HMAC-SHA256 covers the client key, tool, canonical arguments
   (control fields `confirm`, `dryRun`, `lang`, `view`, `fields`, `cursor` and `limit` excluded, and the control

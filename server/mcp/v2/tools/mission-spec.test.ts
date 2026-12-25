@@ -129,7 +129,7 @@ describe('specrails_mission: building a Spec', () => {
   })
 
   it('says so when the mission is not building anything, or its Spec is still an Intent', async () => {
-    apiCall.mockRejectedValueOnce(new McpApiError('x', 404, { error: 'spec_not_found' }))
+    apiCall.mockResolvedValueOnce(null)
     await expect(act('spec')).rejects.toThrow(/not building a Spec/)
     apiCall.mockResolvedValueOnce({ id: 12, state: 'intent' })
     await expect(act('verify')).rejects.toThrow(/still an Intent/)

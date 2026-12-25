@@ -313,8 +313,8 @@ const routes: Route[] = [
   ['GET', `${ours}/spec-rails`, ([id]) => ({ rails: buildWorld.rails(id!), capacity: RAIL_CAPACITY })],
   ['GET', `${project}/conversations/([^/]+)/plan`, ([id]) => ({ chain: chainWorld.ofConversation(id!) })],
   ['GET', `${project}/conversations/([^/]+)/spec`, ([id]) => {
-    const record = specWorld.ofConversation(id!) ?? missing('spec_not_found')
-    return { id: record.id, state: record.state, summary: summarize(record) }
+    const record = specWorld.ofConversation(id!)
+    return record ? { id: record.id, state: record.state, summary: summarize(record) } : null
   }],
 
   // ── Projects and their repositories ──

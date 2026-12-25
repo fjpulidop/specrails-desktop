@@ -294,6 +294,10 @@ export const PERSON_YES_MISSING =
   'Refused: the person has not written in this conversation since this confirmation was asked, so there is no yes yet ' +
   '(automatic turns and other agents do not count). End your turn asking them what preview.effect says; resend with the same ' +
   'confirm token only after they agree.'
+/** Said without a new token: it would be later than their yes, and they would be asked again for what they have already answered. */
+export const PERSON_YES_MISCOPIED =
+  'The confirm token is incomplete or altered. Resend this exact call with the whole confirmToken you were given when you asked the person, copied ' +
+  'exactly (five dot-separated parts, including the last one): do not ask them again. If you do not have it any more, send the call without confirm.'
 
 const STALE_REASON: Record<VerifyFailure, { code: 'stale' | 'confirmation_required'; key: string }> = {
   stale: { code: 'stale', key: 'core.confirm.stale' },
@@ -520,6 +524,7 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
           const verdict = ledger.verify(args.confirm, binding(preview.version))
           if (!verdict.ok) {
             const { code, key } = STALE_REASON[verdict.reason]
+            if (verdict.reason === 'malformed') return reply(failure(new V2ToolError(code, PERSON_YES_MISCOPIED, { preview, reason: verdict.reason }), label, `${label}: ${preview.effect}`))
             const fresh = ledger.issue(binding(preview.version))
             return reply(failure(new V2ToolError(code, `${t(key)} ${PERSON_YES_REQUIRED}`, { preview, confirmToken: fresh, resend: resend(fresh), reason: verdict.reason }), label, `${label}: ${preview.effect}`))
           }

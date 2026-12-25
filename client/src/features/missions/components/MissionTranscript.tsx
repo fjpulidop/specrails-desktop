@@ -29,7 +29,7 @@ import { readMissionRows, saveMissionRows } from '../lib/mission-view-state'
 import { latestLostRowIds, parseNetworkWaitRow } from '../lib/network-wait'
 import { isToRead, lastToRead, transcriptItems, type TranscriptItem } from '../lib/transcript-list'
 import { turnRowOf } from '../lib/turn-work'
-import { AgentAutomaticTurn, automaticTurnKey } from './AgentAutomaticTurn'
+import { AgentAutomaticTurn, automaticTurnKey, isFromThePerson, isQueuedByThePerson } from './AgentAutomaticTurn'
 import { AgentMcpActionLine, parseMcpActionRow } from './AgentMcpActionLine'
 import { AgentMessage } from './AgentMessage'
 import { AgentMissionHealthLine, parseMissionHealthRow } from './AgentMissionHealthLine'
@@ -88,7 +88,7 @@ export interface MissionTranscriptProps {
   elsewhere: boolean
   /** An answer reaches the turn that runs. */
   answersWhileBusy: boolean
-  onPickOption: (option: string) => void
+  onPickOption: (option: string, messageId: string) => void
   onContinueWith: (provider: string, prompt: string) => Promise<void>
   onEditQueued: (queueId: string) => void
 }
@@ -142,7 +142,8 @@ export function MissionTranscript({ inline, elsewhere, answersWhileBusy, onPickO
   useEffect(() => { if (id && drawn) saveMissionRows(id, drawn) }, [id, drawn])
 
   // What the person has just written, sent or queued behind a running turn, is seen even when they had gone up to read.
-  // What they wrote on another computer is not: it comes while they read, or right after they go on here.
+  // What they wrote on another computer is not (it comes while they read, or right after they go on here), nor what
+  // Specrails says to the agent.
   const own = useRef<{ last: string | null; queued: number } | null>(null)
   const hereSince = useRef(0)
   const wasElsewhere = useRef(elsewhere)
@@ -150,13 +151,14 @@ export function MissionTranscript({ inline, elsewhere, answersWhileBusy, onPickO
     if (wasElsewhere.current && !elsewhere) hereSince.current = Date.now()
     wasElsewhere.current = elsewhere
   }, [elsewhere])
+  const ownQueued = queued.filter(isQueuedByThePerson).length
   useLayoutEffect(() => {
     const last = rows[rows.length - 1]
-    const isOwn = last?.role === 'user' && !elsewhere && !(parseTimestampMs(last.created_at) < hereSince.current)
+    const isOwn = !!last && isFromThePerson(last) && !elsewhere && !(parseTimestampMs(last.created_at) < hereSince.current)
     const before = own.current
-    own.current = { last: isOwn ? last.id : before?.last ?? null, queued: queued.length }
-    if (before && ((isOwn && last.id !== before.last) || queued.length > before.queued)) follow.follow()
-  }, [rows, queued.length, elsewhere, follow])
+    own.current = { last: isOwn ? last.id : before?.last ?? null, queued: ownQueued }
+    if (before && ((isOwn && last.id !== before.last) || ownQueued > before.queued)) follow.follow()
+  }, [rows, ownQueued, elsewhere, follow])
 
   /** The last thing that was there while the end was followed: what comes after it is new for whoever has gone up. */
   const seen = useRef<string | null>(null)
@@ -295,9 +297,9 @@ export function MissionTranscript({ inline, elsewhere, answersWhileBusy, onPickO
           tolerantFences={isLocalEngineId(active?.provider)}
           createdAt={row.created_at}
           hasFooter={!isSaid || ends}
-          // What the agent asks is answered under the last thing said, when its turn is over; in a mode that steers
-          // while busy, also before: a pick reaches the running turn.
-          isLast={!elsewhere && (!isStreaming || answersWhileBusy) && row === latest}
+          // What the agent asks is answered under the last thing said, when it works no more, not even on its own: it
+          // may be about to ask something else. In a mode that steers while busy, also before: a pick reaches the running turn.
+          isLast={!elsewhere && ((!isStreaming && !background) || answersWhileBusy) && row === latest}
           isLatest={row === latest}
           isStreaming={isStreaming && row.id === latestSaidId}
           onPickOption={onPickOption}
@@ -382,12 +384,12 @@ export function MissionTranscript({ inline, elsewhere, answersWhileBusy, onPickO
             )}
             {session?.deferredChanges && !elsewhere && <div className="pt-5"><AgentDeferredChangeNotice onApplyNow={() => stopAgents()} /></div>}
             {/* Messages parked behind the in-flight turn: dimmed user-style chips below what the agent does; each
-                becomes a real bubble when its turn comes. */}
+                becomes a real bubble when its turn comes. What Specrails has for the agent waits as its own line. */}
             {queued.length > 0 && (
               <div className="space-y-2 pt-5" data-testid="agent-queued-messages">
-                {queued.map((item) => (
-                  <AgentQueuedMessage key={item.queueId} item={item} conversationId={id} onEdit={onEditQueued} attachments={attachmentsOf(item.attachmentIds)} />
-                ))}
+                {queued.map((item) => isQueuedByThePerson(item)
+                  ? <AgentQueuedMessage key={item.queueId} item={item} conversationId={id} onEdit={onEditQueued} attachments={attachmentsOf(item.attachmentIds)} />
+                  : <div key={item.queueId} className="opacity-70"><AgentAutomaticTurn content={item.text} contextRefs={item.contextRefs} /></div>)}
               </div>
             )}
           </div>

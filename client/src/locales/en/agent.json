@@ -555,6 +555,7 @@
   },
   "errors": {
     "sendFailed": "The message could not be sent.",
+    "questionPassed": "The mission has gone on since that question. Read it again before you answer.",
     "stopFailed": "The agent could not be stopped.",
     "mcpEnableFailed": "MCP could not be enabled.",
     "removeAttachmentFailed": "The attachment could not be removed.",
@@ -1141,10 +1142,18 @@
     "interruptingHint": "Esc again stops it now."
   },
   "automaticTurn": {
-    "generic": "Automatic turn",
+    "automatic": "Automatic turn",
     "network": "Automatic turn · Resumes after the outage",
-    "rail": "Automatic turn · The rail's supervisor",
-    "intent": "Automatic turn · News on the Intent"
+    "continued": "Automatic turn · Continued on its own",
+    "session": "Automatic turn · Goes on in a fresh session",
+    "workspace": "Automatic turn · The workspace is ready",
+    "intent": "Automatic turn · News on the Intent",
+    "agreement": "Automatic turn · About what you agreed to",
+    "build": "Automatic turn · Starts building the Spec",
+    "delivery": "Automatic turn · How the delivery ended",
+    "checks": "Automatic turn · The checks failed",
+    "merge": "Automatic turn · The pull request needs updating",
+    "rail": "Automatic turn · The rail's supervisor"
   },
   "terminalTabs": {
     "mission": "Mission",
