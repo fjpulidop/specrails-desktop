@@ -295,6 +295,26 @@ describe('code explorer', () => {
     expect(envelope.error.next[0].args).toEqual({ action: 'code_find', query: 'Thing.tsx' })
   })
 
+  it('looks at what a build starts from when it is asked to, says which commit that is, and takes no other', async () => {
+    const at = { ref: 'origin/main', sha: 'b'.repeat(40) }
+    route(`GET ${P}/code/file`, (req) => ({ body: { path: req.query.path, at, content: 'line\n', startLine: 1, endLine: 1, totalLines: 1, fileHash: 'a'.repeat(64) } }))
+    route(`GET ${P}/code/search`, { body: { at, matches: [], total: 0, files: 0, truncated: false, truncationReasons: [] } })
+    route(`GET ${P}/code/find`, { body: { at, matches: [], truncated: false } })
+    const options = { at: 'build' }
+    for (const [name, args] of [['file', { action: 'code_read', path: 'src/a.ts' }], ['search', { action: 'code_search', query: 'total' }], ['find', { action: 'code_find', query: 'a.ts' }]] as const) {
+      expect((await tool({ ...args, options })).envelope.data.at).toEqual(at)
+      expect(calls(`GET ${P}/code/${name}`).at(-1)!.query.at).toBe('build')
+      await tool(args)
+      expect(calls(`GET ${P}/code/${name}`).at(-1)!.query).not.toHaveProperty('at')
+      const { envelope } = await tool({ ...args, options: { at: 'main' } })
+      expect(envelope.error).toMatchObject({ code: 'invalid_input', message: expect.stringContaining('options.at can only be "build"') })
+    }
+    route(`GET ${P}/code/file`, { status: 404, body: { error: 'file not found' } })
+    const { envelope } = await tool({ action: 'code_read', path: 'deep/Thing.tsx', options })
+    expect(envelope.error.message).toContain('in what a build starts from')
+    expect(envelope.error.next[0].args).toEqual({ action: 'code_find', query: 'Thing.tsx', options })
+  })
+
   it('confirms a summary regeneration (cost unknown)', async () => {
     route(`GET ${P}/code/summary`, { body: { summary: 'does x' } })
     expect((await tool({ action: 'code_summary', path: 'a.ts' })).envelope.ok).toBe(true)

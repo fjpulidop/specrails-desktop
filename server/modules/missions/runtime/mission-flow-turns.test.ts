@@ -251,6 +251,28 @@ describe('Intent turns in missions', () => {
     expect(String(opens().at(-1)!.params.systemPrompt)).toBe(FLOW_SYSTEM_PROMPT)
   })
 
+  it('tells who defines what of the folder is not what a build starts from, once, and never who builds, which has its own copy', async () => {
+    const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku', pinnedProjectId: 'shop' }), asked: string[] = []
+    let known: () => Promise<string> = async () => '### What a build starts from\n\n- shop: origin/main is 3 commits ahead of the folder.'
+    manager.setBuildBase(projectId => { asked.push(projectId); return known() })
+    const say = async (text: string): Promise<string> => {
+      const done = doneCount()
+      await manager.sendMessage(conversation.id, text)
+      await waitFor(() => doneCount() === done + 1)
+      return String((host.requests.filter((request) => request.method === 'session.send').at(-1)!.params.input as { text: string }).text)
+    }
+    const first = await say('hide what is out of stock')
+    expect(first).toContain('origin/main is 3 commits ahead of the folder.')
+    expect(first.indexOf('origin/main')).toBeLessThan(first.indexOf('hide what is out of stock'))
+    // One that cannot be told never stops a message.
+    known = async () => { throw new Error('no telling') }
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    expect(await say('and in the cart')).not.toContain('What a build starts from')
+    flow = flowTurn()
+    expect(await say('build it')).not.toContain('What a build starts from')
+    expect(asked).toEqual(['shop', 'shop'])
+  })
+
   it('what Specrails says on its own, always in English, does not decide the language of the answer', async () => {
     setDesktopSetting(db, 'ui_language', 'es')
     const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })

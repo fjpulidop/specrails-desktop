@@ -26,6 +26,7 @@ import { provenanceRepositoryFilter, type ProvenanceRepositoryScope } from '../.
 import { getAdapter, pureOutputToolPolicy } from '../../../providers'
 import { legacyRepositoryKind } from '../../../project-repositories'
 import { listCodeActivity, parseCodeActivityQuery, CodeActivityQueryError, type CodeActivityPathFilter } from './code-activity'
+import { readAt, treeAt } from './code-at'
 import { DEFAULT_MAX_TREE_ENTRIES, DEFAULT_TREE_SCAN_MS, MAX_FILE_BYTES, gitIgnoredSet, isDeniedRelPath, listAllEntries, normalizeRel, readBoundedSource, resolveSafePath, type TreeScanResult } from './code-files'
 import { searchCode } from './code-search'
 
@@ -387,7 +388,13 @@ interface CodeExplorerDeps {
   /** Primary provider used by both Code Explorer AI transforms. The server
    *  adapter is authoritative; client-side visibility is only a convenience. */
   aiTransformProvider: string
+  /** The commit that a build of this repository starts from: what `at=build` reads. */
+  buildsFrom?: () => Promise<CodeAt | undefined>
+  /** Whoever asked was shown these files as that commit has them. */
+  onSeenAtBuild?: (req: Request, sha: string, paths: string[]) => void
 }
+/** A commit to read the code at, and the branch it is of. */
+export interface CodeAt { ref: string; sha: string }
 
 export function createCodeExplorerRouter(deps: CodeExplorerDeps): Router {
   const router = Router({ mergeParams: true })
@@ -414,6 +421,14 @@ export function createCodeExplorerRouter(deps: CodeExplorerDeps): Router {
   const listByTicket = deps.listProvenanceByTicket ?? listProvenanceByTicket
   // Summary OUTPUT root (workspace when relocated). Source reads use projectPath.
   const summaryRoot = (): string => deps.resolveSummaryRoot?.() ?? deps.projectPath
+  /** Where a request asks to look: the folder, or `at=build`, the commit a build starts from. Null: it has been answered that there is no telling. */
+  const lookedAt = async (req: Request, res: Response): Promise<{ commit?: CodeAt } | null> => {
+    if (req.query.at === undefined) return {}
+    if (req.query.at !== 'build') { res.status(400).json({ error: 'at must be "build": what a build starts from' }); return null }
+    const commit = await deps.buildsFrom?.()
+    if (!commit) { res.status(409).json({ error: 'no_build_base', detail: 'This repository has no commit that a build could start from: read the folder.' }); return null }
+    return { commit }
+  }
   const aiTransformProvider = deps.aiTransformProvider
   const aiTransformsAvailable = pureOutputToolPolicy(
     getAdapter(aiTransformProvider),
@@ -662,10 +677,14 @@ export function createCodeExplorerRouter(deps: CodeExplorerDeps): Router {
       return
     }
     const limit = Math.min(parsePositiveInt(req.query.limit) ?? DEFAULT_FIND_LIMIT, MAX_FIND_LIMIT)
-    const { scan } = await getAllEntriesCached()
+    const place = await lookedAt(req, res)
+    if (!place) return
+    const tree = place.commit && await treeAt(deps.projectPath, place.commit.sha)
+    if (tree === null) { res.status(503).json({ error: 'tree_unavailable', retryable: true }); return }
+    const scan = tree ? { entries: tree, truncated: false, reason: null } : (await getAllEntriesCached()).scan
     const ranked = rankFindMatches(scan.entries, q)
     res.json({
-      query: q,
+      query: q, ...(place.commit ? { at: place.commit } : {}),
       matches: ranked.slice(0, limit).map((m) => ({ path: m.rel, sizeBytes: m.size, match: m.match })),
       total: ranked.length,
       truncated: scan.truncated || ranked.length > limit,
@@ -694,7 +713,9 @@ export function createCodeExplorerRouter(deps: CodeExplorerDeps): Router {
     res.on('close', () => gone.abort())
     const caseSensitive = req.query.caseSensitive === 'true' || req.query.caseSensitive === '1'
     const prefix = rawPath ? normalizeRel(rawPath).replace(/^\.\//, '') : ''
-    const found = await searchCode(deps.projectPath, { query, caseSensitive, limit: Math.min(parsePositiveInt(req.query.limit) ?? 30, 100), ...(prefix ? { path: prefix } : {}) }, { signal: gone.signal, listEntries: async () => (await getAllEntriesCached(prefix)).scan })
+    const place = await lookedAt(req, res)
+    if (!place) return
+    const found = await searchCode(deps.projectPath, { query, caseSensitive, limit: Math.min(parsePositiveInt(req.query.limit) ?? 30, 100), ...(prefix ? { path: prefix } : {}), ...(place.commit ? { at: place.commit.sha } : {}) }, { signal: gone.signal, listEntries: async () => (await getAllEntriesCached(prefix)).scan })
     if (gone.signal.aborted) return
     if ('refused' in found) {
       if (found.refused === 'path-excluded') res.status(403).json({ error: 'path is gitignored' })
@@ -702,8 +723,9 @@ export function createCodeExplorerRouter(deps: CodeExplorerDeps): Router {
       else res.status(found.refused === 'path-not-found' ? 404 : 500).json({ error: 'search path is unavailable' })
       return
     }
+    if (place.commit) deps.onSeenAtBuild?.(req, place.commit.sha, [...new Set(found.matches.map(match => match.path))])
     res.json({
-      query, path: prefix || null, caseSensitive, ...found,
+      query, path: prefix || null, caseSensitive, ...found, ...(place.commit ? { at: place.commit } : {}),
       hint: found.truncated
         ? 'Partial search: absence of a match is not proof of absence. Narrow path/query and retry; use read_file at a returned line with its fileHash as expectedHash.'
         : 'Search complete for eligible text files; binary, denied and gitignored paths are excluded. Use read_file at a matching line.',
@@ -728,7 +750,9 @@ export function createCodeExplorerRouter(deps: CodeExplorerDeps): Router {
     }
     // Canonical POSIX form for all summary/provenance/hash lookups.
     const rel = normalizeRel(relRaw)
-    if (await isGitIgnored(deps.projectPath, rel)) {
+    const place = await lookedAt(req, res)
+    if (!place) return
+    if (!place.commit && await isGitIgnored(deps.projectPath, rel)) {
       res.status(403).json({ error: 'path is gitignored' })
       return
     }
@@ -736,7 +760,7 @@ export function createCodeExplorerRouter(deps: CodeExplorerDeps): Router {
 
     // The editor keeps its existing full-preview contract. MCP callers always
     // supply a range, which avoids spending a model context on a 2 MB response.
-    const ranged = req.query.startLine !== undefined || req.query.endLine !== undefined || req.query.startColumn !== undefined
+    const ranged = place.commit !== undefined || req.query.startLine !== undefined || req.query.endLine !== undefined || req.query.startColumn !== undefined
     if (ranged) {
       const startLine = req.query.startLine === undefined ? 1 : parsePositiveInt(req.query.startLine)
       const endLine = req.query.endLine === undefined && startLine !== null ? startLine + 199 : parsePositiveInt(req.query.endLine)
@@ -750,11 +774,12 @@ export function createCodeExplorerRouter(deps: CodeExplorerDeps): Router {
         res.status(400).json({ error: 'expectedHash must be a SHA-256 file hash' })
         return
       }
-      let bytes: Buffer | 'too-large' | 'not-file'
-      try { bytes = await readBoundedSource(abs, MAX_FILE_BYTES) } catch (err) {
+      let bytes: Buffer | 'too-large' | 'not-file' | 'not-found'
+      try { bytes = place.commit ? await readAt(deps.projectPath, place.commit.sha, rel) : await readBoundedSource(abs, MAX_FILE_BYTES) } catch (err) {
         res.status((err as NodeJS.ErrnoException).code === 'ENOENT' ? 404 : 500).json({ error: (err as NodeJS.ErrnoException).code === 'ENOENT' ? 'file not found' : 'failed to read file' })
         return
       }
+      if (bytes === 'not-found') { res.status(404).json({ error: 'file not found' }); return }
       if (bytes === 'too-large') { res.status(413).json({ error: 'file exceeds the 2 MB read limit or changed while reading; use a narrower code search' }); return }
       if (bytes === 'not-file') { res.status(400).json({ error: 'path is not a regular file' }); return }
       if (bytes.includes(0)) { res.status(415).json({ error: 'binary file is not readable as source text' }); return }
@@ -795,7 +820,8 @@ export function createCodeExplorerRouter(deps: CodeExplorerDeps): Router {
         }
         if (lineNumber < lastLine) content += '\n'
       }
-      res.json({ path: rel, content, encoding: 'utf-8', language: languageForExt(path.extname(rel)), fileHash, sizeBytes: bytes.length, startLine, startColumn, endLine: actualEndLine, totalLines: lines.length, nextLine, nextColumn, truncated: nextLine !== null, truncationReason: reason })
+      if (place.commit) deps.onSeenAtBuild?.(req, place.commit.sha, [rel])
+      res.json({ path: rel, content, ...(place.commit ? { at: place.commit } : {}), encoding: 'utf-8', language: languageForExt(path.extname(rel)), fileHash, sizeBytes: bytes.length, startLine, startColumn, endLine: actualEndLine, totalLines: lines.length, nextLine, nextColumn, truncated: nextLine !== null, truncationReason: reason })
       return
     }
 

@@ -214,14 +214,21 @@ const qs = (entries: Record<string, unknown>): string => {
   return text ? `?${text}` : ''
 }
 
-async function withFindHint<T>(path: string, run: () => Promise<T>): Promise<T> {
+/** Where the code is looked at: the folder as it is, or `build`, what a build starts from, which the folder may be behind. */
+function lookedAt(args: Row): 'build' | undefined {
+  const { at } = optionsOf(args)
+  if (at === undefined || at === null || at === 'build') return at ?? undefined
+  throw new V2ToolError('invalid_input', 'options.at can only be "build": the code as a build will have it. Leave it out to look at the folder.')
+}
+
+async function withFindHint<T>(path: string, run: () => Promise<T>, at?: 'build'): Promise<T> {
   try {
     return await run()
   } catch (err) {
     if (err instanceof McpApiError && err.status === 404) {
       const name = path.replace(/\\/g, '/').replace(/\/+$/, '').split('/').pop() || path
-      throw new V2ToolError('not_found', `No file ${path} at the project root. Paths are project-relative; locate it first.`, {
-        next: [{ tool: 'specrails_integrations', args: { action: 'code_find', query: name }, why: 'Find the project-relative path.' }],
+      throw new V2ToolError('not_found', `No file ${path} ${at ? 'in what a build starts from' : 'at the project root'}. Paths are project-relative; locate it first.`, {
+        next: [{ tool: 'specrails_integrations', args: { action: 'code_find', query: name, ...(at ? { options: { at } } : {}) }, why: 'Find the project-relative path.' }],
       })
     }
     throw err
@@ -681,32 +688,32 @@ export const integrationsTool = defineTool({
     },
     code_find: {
       tier: 'read', required: ['query'],
-      doc: 'Locates files by name, path suffix or fragment (ranked project-relative paths). Searches every repository when repository is omitted.',
+      doc: 'Locates files by name, path suffix or fragment (ranked project-relative paths). Searches every repository when repository is omitted. options.at "build": in what a build starts from, which the folder may be behind.',
       handler: async (ctx, args) => {
         const scope = codeScope(ctx, args)
         const query = String(args.query).trim()
         const limit = Math.min(typeof args.limit === 'number' ? args.limit : 20, 50)
         const out = asRecord(scope.multi && !scope.repositoryId
-          ? await apiCall(ctx, 'GET', `${scope.base}/code/discover${qs({ kind: 'find', q: query, limit })}`)
-          : await apiCall(ctx, 'GET', `${scope.base}/code/find${qs({ q: query, limit })}`))
+          ? await apiCall(ctx, 'GET', `${scope.base}/code/discover${qs({ kind: 'find', q: query, limit, at: lookedAt(args) })}`)
+          : await apiCall(ctx, 'GET', `${scope.base}/code/find${qs({ q: query, limit, at: lookedAt(args) })}`))
         const items = asArray(out.matches ?? out.items ?? out.results)
-        return result({ items, truncated: out.truncated === true }, { summary: ctx.v2.t('integrations.summary.code_find', { count: items.length, query: neutralize(query) }) })
+        return result({ items, truncated: out.truncated === true, ...pick(out, ['at']) }, { summary: ctx.v2.t('integrations.summary.code_find', { count: items.length, query: neutralize(query) }) })
       },
     },
     code_search: {
       tier: 'read', required: ['query'],
-      doc: 'Literal source search (not regex; `a|b` finds lines with either) over every file Git does not ignore, except names that begin with a dot, lock files and build folders. path narrows to a folder or a file; options.caseSensitive. Searches every repository when repository is omitted. The summary says when it was cut, and why.',
+      doc: 'Literal source search (not regex; `a|b` finds lines with either) over every file Git does not ignore, except names that begin with a dot, lock files and build folders. path narrows to a folder or a file; options.caseSensitive. options.at "build": in what a build starts from, which the folder may be behind. Searches every repository when repository is omitted. The summary says when it was cut, and why.',
       handler: async (ctx, args) => {
         const scope = codeScope(ctx, args)
         const query = String(args.query)
         const limit = Math.min(typeof args.limit === 'number' ? args.limit : 30, 100)
-        const params = { q: query, limit, path: str(args.path), caseSensitive: optionsOf(args).caseSensitive === true ? 'true' : undefined }
+        const params = { q: query, limit, path: str(args.path), caseSensitive: optionsOf(args).caseSensitive === true ? 'true' : undefined, at: lookedAt(args) }
         const out = asRecord(scope.multi && !scope.repositoryId
           ? await apiCall(ctx, 'GET', `${scope.base}/code/discover${qs({ kind: 'search', ...params })}`)
           : await apiCall(ctx, 'GET', `${scope.base}/code/search${qs(params)}`))
         const found = asArray(out.matches ?? out.results ?? out.items).map(asRecord)
         const items = ctx.v2.view === 'detail' ? found : found.map((line) => pick(line, ['repositoryId', 'repositoryName', 'path', 'lineNumber', 'snippet']))
-        return result({ items, truncated: out.truncated === true, ...pick(out, ['total', 'files', 'anyOf']), ...(out.truncated === true ? pick(out, ['truncationReasons', 'repositories']) : {}) }, {
+        return result({ items, truncated: out.truncated === true, ...pick(out, ['at', 'total', 'files', 'anyOf']), ...(out.truncated === true ? pick(out, ['truncationReasons', 'repositories']) : {}) }, {
           summary: searchSummary(ctx, query, out, items.length),
           untrusted: untrusted('/data/items/*/snippet'),
         })
@@ -714,19 +721,19 @@ export const integrationsTool = defineTool({
     },
     code_read: {
       tier: 'read', required: ['path'], maxTokens: 4000,
-      doc: 'A bounded page of a file with its content hash. options: startLine (default 1), endLine (default start+199, ≤ 500 lines), startColumn (resume a split line), expectedHash (refuse a changed file). Next page: nextLine.',
+      doc: 'A bounded page of a file with its content hash. options: startLine (default 1), endLine (default start+199, ≤ 500 lines), startColumn (resume a split line), expectedHash (refuse a changed file), at "build" (as a build will have it: what it starts from, which the folder may be behind). Next page: nextLine.',
       handler: async (ctx, args) => {
         const scope = codeScope(ctx, args)
         requireRepository(ctx, scope)
         const path = String(args.path)
-        const options = optionsOf(args)
+        const options = optionsOf(args), at = lookedAt(args)
         const start = num(options.startLine) ?? 1
         const end = num(options.endLine) ?? start + 199
         if (end < start) throw new V2ToolError('invalid_input', 'options.endLine must be ≥ startLine.')
-        const out = asRecord(await withFindHint(path, () => apiCall(ctx, 'GET', `${scope.base}/code/file${qs({ path, startLine: start, endLine: end, startColumn: num(options.startColumn), expectedHash: str(options.expectedHash) })}`)))
+        const out = asRecord(await withFindHint(path, () => apiCall(ctx, 'GET', `${scope.base}/code/file${qs({ path, startLine: start, endLine: end, startColumn: num(options.startColumn), expectedHash: str(options.expectedHash), at })}`), at))
         const total = out.totalLines ?? out.lineCount ?? '?'
         // fileHash: what options.expectedHash takes back; startColumn: where a page that resumes a split line starts.
-        const data = pick(out, ['path', 'content', 'startLine', 'startColumn', 'endLine', 'totalLines', 'nextLine', 'nextColumn', 'fileHash', 'truncated', 'language', 'repositoryId'])
+        const data = pick(out, ['path', 'at', 'content', 'startLine', 'startColumn', 'endLine', 'totalLines', 'nextLine', 'nextColumn', 'fileHash', 'truncated', 'language', 'repositoryId'])
         if (ctx.v2.view === 'detail') Object.assign(data, pick(out, ['summary', 'provenance']))
         return result(data, {
           summary: ctx.v2.t('integrations.summary.code_read', { path, start: Number(out.startLine ?? start), end: Number(out.endLine ?? end), total: String(total) }),

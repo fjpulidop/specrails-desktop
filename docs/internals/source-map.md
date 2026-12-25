@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1749 source/build files. Nearby tests are linked where names
+Includes 1751 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -1300,6 +1300,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [attachment-manager.ts](../../server/attachment-manager.ts) · [test](../../server/attachment-manager.test.ts)
 - [auth.ts](../../server/auth.ts) · [test](../../server/auth.test.ts)
 - [binary-probe.ts](../../server/binary-probe.ts) · [test](../../server/binary-probe.test.ts)
+- [build-base.ts](../../server/build-base.ts) · [test](../../server/build-base.test.ts)
 - [build-dirs.ts](../../server/build-dirs.ts) · [test](../../server/build-dirs.test.ts)
 - [bundled-core.ts](../../server/bundled-core.ts) · [test](../../server/bundled-core.test.ts)
 - [caller.ts](../../server/caller.ts) · [test](../../server/caller.test.ts)
@@ -1799,6 +1800,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 ## server/modules/code/runtime
 
 - [code-activity.ts](../../server/modules/code/runtime/code-activity.ts) · [test](../../server/modules/code/runtime/code-activity.test.ts)
+- [code-at.ts](../../server/modules/code/runtime/code-at.ts) · [test](../../server/modules/code/runtime/code-at.test.ts)
 - [code-explorer-router.ts](../../server/modules/code/runtime/code-explorer-router.ts) · [test](../../server/modules/code/runtime/code-explorer-router.test.ts)
 - [code-files.ts](../../server/modules/code/runtime/code-files.ts)
 - [code-search.ts](../../server/modules/code/runtime/code-search.ts) · [test](../../server/modules/code/runtime/code-search.test.ts)

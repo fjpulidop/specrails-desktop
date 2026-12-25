@@ -78,6 +78,8 @@ export interface PresentFacts extends HostKnows {
   told?: IntentFacts
   /** The other steps of the plan it is about to be one of. */
   beside?: readonly number[]
+  /** What of what was found is not as it was seen in what a build starts from, in words for the agent. */
+  notAsBuilt?: readonly string[]
 }
 export interface Presented extends IntentStanding {
   created: boolean
@@ -102,7 +104,7 @@ function withRepositories({ repositories, repositoryIds, ...input }: DefineInput
  * waits for the person; the person's own is accepted as written (`by`). `author`: who the history says did it.
  */
 export function presentIntent(author: ChangeAuthor, env: SpecRecordsEnv, target: { id?: number; conversationId?: string }, { sketch: drawn, ...given }: PresentedInput, by: SpecActor, facts: PresentFacts = {}): Presented {
-  const { place = (path, repositoryId) => ({ path, ...(repositoryId ? { repositoryId } : {}) }), told, beside, ...knows } = facts
+  const { place = (path, repositoryId) => ({ path, ...(repositoryId ? { repositoryId } : {}) }), told, beside, notAsBuilt = [], ...knows } = facts
   const { sketch, wrong } = closeSketch(drawn)
   if (wrong && by === 'person') refuse('invalid-sketch', wrong)
   const existing = target.id !== undefined ? loadSpec(env, target.id).record : target.conversationId ? intentOfConversation(env, target.conversationId) : undefined
@@ -124,7 +126,7 @@ export function presentIntent(author: ChangeAuthor, env: SpecRecordsEnv, target:
   const { projectHome } = env, card = id
   // Its page goes with the change that says it is there, and not with one that is refused.
   const change = changeSpec(author, env, id, (record, at) => { const defined = define(record, at); if (sketch !== undefined) keepSketchPage(projectHome, card, sketch); return defined })
-  if (by === 'agent') left.push(...(wrong ? [`${wrong} Send it again with keep: true.`] : []), ...settledBeyond(input, change.record, asks < CARD_LIMITS.asked))
+  if (by === 'agent') left.push(...notAsBuilt, ...(wrong ? [`${wrong} Send it again with keep: true.`] : []), ...settledBeyond(input, change.record, asks < CARD_LIMITS.asked))
   return { ...standingOf(env, change.record, { change }), created: !existing, left, waits }
 }
 

@@ -39,6 +39,16 @@ describe('an agent presents an Intent', () => {
     expect(intents).toMatchObject([{ id: 1, created: true, next: 'settle', marks: [{ id: 'M1', criterionId: 'C2' }], numbers: 'Its criteria are C1, C2, in the order you sent them.', left: [], meanwhile: '' }])
     expect(records).toMatchObject([{ id: 1, conversationId: 'conv', pictures: [{ id: 'a1', name: 'list.png' }], found: { places: [{ path: 'src/export.ts' }] } }])
   })
+  it('tells the agent what of what it found a build will not have like that, until it has looked at it there', async () => {
+    const gap = (seen: string[]) => async () => [{ repositoryId: 'shop', name: 'shop', ref: 'origin/main', sha: 'newest', head: 'old', behind: 2, ahead: 0, files: [{ path: 'src/export.ts', is: 'changed' as const }, { path: 'src/new.ts', is: 'new' as const }], seen: new Set(seen) }]
+    const first = await send({ intent: INTENT }, { gaps: gap([]) })
+    expect(first.intents[0]!.left).toEqual([expect.stringMatching(/^A build starts from origin\/main, where this is not as in the folder: src\/export\.ts\. /)])
+    const again = await send({ intent: { keep: true, found: { places: [{ path: 'src/export.ts', why: 'the rows' }, { path: 'src/new.ts', why: 'the columns' }] } } }, { gaps: gap(['src/export.ts', 'src/new.ts']) })
+    expect(again.intents[0]!.left).toEqual([])
+    expect(now(1).found!.places.map(place => place.path)).toEqual(['src/export.ts', 'src/new.ts'])
+    // One that cannot be told never stops an Intent.
+    expect((await send({ intent: { keep: true, outcome: 'The list goes out as a file.' } }, { gaps: async () => { throw new Error('no telling') } })).intents[0]).toMatchObject({ id: 1, left: [] })
+  })
   it('leaves what they changed on the card as they have it, before the call and while it is read, and says so', async () => {
     await send({ intent: INTENT })
     hand(1, { criterion: 'C1', text: 'It is in the menu.' })

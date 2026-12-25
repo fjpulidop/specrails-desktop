@@ -36,6 +36,8 @@ interface AgentContextResolverDeps {
   fallbackProjectId?: string | null
   /** Whose turn it is: what they decided in this same mission is in it already. */
   conversationId?: string
+  /** What of the folder is not what a build starts from. */
+  buildBase?: string
 }
 
 const MAX_BLOCK_CHARS = 28_000
@@ -378,7 +380,7 @@ export function buildAgentProjectContextBlock(deps: AgentContextResolverDeps): s
   }
   const project = deps.fallbackProjectId ? resolveProject({ kind: 'project', id: deps.fallbackProjectId, label: '', token: '' }, deps).project : null
   const said = project ? [projectGuide(project), alreadyDecided(project, deps.conversationId)].filter(Boolean) : []
-  return [clipMultiline(lines.join('\n\n'), 6500), ...(said.length ? [PROJECT_GUIDE_HEADING, ...said] : [])].join('\n\n')
+  return [clipMultiline(lines.join('\n\n'), 6500), ...(deps.buildBase ? [deps.buildBase] : []), ...(said.length ? [PROJECT_GUIDE_HEADING, ...said] : [])].join('\n\n')
 }
 /** What the person settled in earlier Specs of the project, in other missions. */
 function alreadyDecided(project: Pick<ProjectRow, 'slug'>, conversationId: string | undefined): string {

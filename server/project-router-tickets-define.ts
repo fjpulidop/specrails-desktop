@@ -3,6 +3,7 @@
 
 import type { Request, Response } from 'express'
 import { attachmentManager } from './attachment-manager'
+import { projectBases, whoLooks } from './build-base'
 import { callerOf, changeAuthor } from './caller'
 import { intentReaderDeps } from './intent-reader-deps'
 import { listAgentMessages } from './modules/agents/runtime/agent-store'
@@ -78,7 +79,7 @@ export function registerDefiningRoutes(deps: ProjectRoutesDeps, { envOf, view }:
 
       if (by === 'agent') {
         const ports: DefiningPorts = { ...readingPortsOf(deps, req, env), onStored, onPlan }
-        const { records, intents, refused, chain } = await presentByAgent(author, env, { ...target, intent: input as DefineInput, ...(step === undefined ? {} : { step }), ...(steps === undefined ? {} : { steps }), ...(plan === undefined ? {} : { plan }) }, { repositories: getProjectRepositories(project), pictures: picturesOf(conversationId), ...wordsIn(req, words) }, ports)
+        const { records, intents, refused, chain } = await presentByAgent(author, env, { ...target, intent: input as DefineInput, ...(step === undefined ? {} : { step }), ...(steps === undefined ? {} : { steps }), ...(plan === undefined ? {} : { plan }) }, { repositories: getProjectRepositories(project), gaps: () => projectBases(context).gaps({ by: whoLooks(req) }), pictures: picturesOf(conversationId), ...wordsIn(req, words) }, ports)
         if (!records.length) { res.status(409).json({ error: 'missing-field', detail: refused.map(({ reason }) => reason).join(' ') || 'There is no step in it.' }); return }
         res.status(intents[0]!.created ? 201 : 200).json({ ...standing(req, standingOf(env, records[0]!)), created: intents[0]!.created, intents, refused, ...(chain ? { plan: chainView(env, chain) } : {}) })
         return

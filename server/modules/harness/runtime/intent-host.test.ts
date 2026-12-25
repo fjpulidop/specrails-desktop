@@ -3,7 +3,8 @@ import fs from 'fs'
 import os from 'os'
 import path from 'path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { commitsSeen, hasCode, placeIn, type LookedAtRepository } from './intent-host'
+import type { FolderGap } from '../../../build-base'
+import { commitsSeen, hasCode, notAsBuilt, placeIn, type LookedAtRepository } from './intent-host'
 
 let root: string
 const repository = (name: string, kind: LookedAtRepository['kind'] = 'git'): LookedAtRepository => ({ id: `id-${name}`, name, path: path.join(root, name), kind })
@@ -77,5 +78,50 @@ describe('the commit a place was seen at', () => {
   it('is not said when the repository has none', async () => {
     write('shop/a.ts'); git('shop', 'init', '-q')
     expect(await commitsSeen([{ path: 'a.ts', why: '' }], [repository('shop')])).toEqual([])
+  })
+})
+
+describe('a place that a build will have in another way than the folder', () => {
+  const at = (file: string, repositoryId = 'id-shop') => ({ repositoryId, path: file, why: '' })
+  const gap = (seen: string[] = [], over: Partial<FolderGap> = {}): FolderGap => ({ repositoryId: 'id-shop', name: 'shop', ref: 'origin/main', sha: 'newest', head: 'old', behind: 3, ahead: 0, seen: new Set(seen), files: [{ path: 'src/list.ts', is: 'changed' }, { path: 'src/cart/new.ts', is: 'new' }, { path: 'src/old.ts', is: 'gone' }], ...over })
+  let repositories: LookedAtRepository[], head: string
+  beforeEach(() => {
+    write('shop/src/list.ts'); write('shop/src/old.ts'); write('shop/src/export.ts'); write('api/src/list.ts')
+    for (const name of ['shop', 'api']) { git(name, 'init', '-q'); git(name, 'add', '.'); git(name, 'commit', '-qm', 'a') }
+    repositories = [repository('shop'), repository('api')]; head = git('shop', 'rev-parse', 'HEAD')
+  })
+
+  it('is there when only a build will have it, and never in another repository', () => {
+    const place = placeIn(repositories, [gap()])
+    expect(place('src/cart/new.ts')).toEqual({ repositoryId: 'id-shop', path: 'src/cart/new.ts' })
+    expect(place('src/cart/')).toEqual({ repositoryId: 'id-shop', path: 'src/cart' })
+    expect(place('src/cart/new.ts:12', 'api')).toEqual({ repositoryId: 'id-shop', path: 'src/cart/new.ts' })
+    expect([place('src/car'), place('src/cart/other.ts'), placeIn(repositories)('src/cart/new.ts')]).toEqual([undefined, undefined, undefined])
+  })
+
+  it('was seen at what a build starts from when it was looked at there, or is the same there', async () => {
+    const seenAt = async (places: string[], seen: string[] = []): Promise<string> => (await commitsSeen(places.map(file => at(file)), repositories, [gap(seen)]))[0]!.sha
+    expect(await seenAt(['src/export.ts'])).toBe('newest')
+    expect(await seenAt(['src/list.ts'])).toBe(head)
+    expect(await seenAt(['src/list.ts'], ['src/list.ts'])).toBe('newest')
+    expect(await seenAt(['src'], ['src/list.ts'])).toBe(head)
+    expect(await seenAt(['src'], ['src/list.ts', 'src/cart/new.ts', 'src/old.ts'])).toBe('newest')
+    expect((await commitsSeen([at('src/list.ts', 'id-api')], repositories, [gap()]))[0]!.sha).toBe(git('api', 'rev-parse', 'HEAD'))
+  })
+
+  it('is not said to be half written when it was looked at there', async () => {
+    write('shop/src/list.ts', 'half written'); write('shop/src/export.ts', 'half written')
+    expect(await commitsSeen([at('src/list.ts'), at('src/export.ts')], repositories, [gap(['src/list.ts'])])).toEqual([{ repositoryId: 'id-shop', sha: 'newest', uncommitted: ['src/export.ts'] }])
+  })
+
+  it('is told to whoever looked at it in the folder only: what changed, and what is no longer there', () => {
+    expect(notAsBuilt([at('src/export.ts'), at('src/list.ts', 'id-api')], repositories, [gap()])).toEqual([])
+    expect(notAsBuilt([at('src')], repositories, [gap(['src/list.ts', 'src/cart/new.ts', 'src/old.ts'])])).toEqual([])
+    expect(notAsBuilt([at('src')], repositories, [gap()])).toEqual([
+      'A build starts from origin/main, where this is not as in the folder: src/list.ts, src/cart/new.ts. Look at it there (specrails_integrations code_read with options.at "build") and correct what that changes.',
+      'A build starts from origin/main, which does not have this any more: src/old.ts. Look for what does it there (code_search with options.at "build") and correct what that changes.',
+    ])
+    const many = Array.from({ length: 9 }, (_, index) => ({ path: `src/${index}.ts`, is: 'changed' as const }))
+    expect(notAsBuilt([at('src')], repositories, [gap([], { files: many })])[0]).toContain('src/5.ts and 3 more.')
   })
 })
