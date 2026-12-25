@@ -19,7 +19,7 @@ import { specRecordDir } from '../../specs/runtime/spec-record-store'
 import type { DriverDescriptor, ProjectionOp } from '../../agent-sessions'
 import { parseReview, reviewSystemPrompt, reviewUserPrompt, type ReviewMaterial } from '../domain/reviewer'
 import { failedBefore, isSpotless, type CheckCommand, type VerificationResult } from '../domain/verification'
-import { readOnlyPolicy, runAgentOnce, type AgentSessionHost } from './agent-run'
+import { readOnlyPolicy, runAgentOnce, type AgentRunSpent, type AgentSessionHost } from './agent-run'
 import { coreWorkspace, type BuildEnv } from './build-service'
 import { changesBetween, effectiveBase, measureChange, snapshotTree } from './change-measure'
 import { HarnessFailure } from './harness-failure'
@@ -148,19 +148,19 @@ async function readReview(env: BuildEnv, id: number, deps: ReviewDeps, { kind, r
   let failure: unknown
   for (let attempt = 1; attempt <= 2; attempt++) {
     const startedAt = new Date()
-    const spent = (usage: Awaited<ReturnType<typeof runAgentOnce>>['usage'], ok: boolean): void => {
+    const spent = ({ usage, context }: AgentRunSpent, ok: boolean): void => {
       try {
         env.noteModelCall?.({ kind: 'reviewer', specId: id, ...(record.conversationId ? { conversationId: record.conversationId } : {}), provider: deps.reviewer.driver, model: usage.model ?? deps.reviewer.model, startedAt: startedAt.toISOString(), durationMs: Date.now() - startedAt.getTime(),
-          tokensIn: usage.inputTokens, tokensOut: usage.outputTokens, tokensCacheRead: usage.cacheReadTokens, tokensCacheCreate: usage.cacheWriteTokens, costUsd: usage.costUsd, costEstimated: usage.costEstimated, ok })
+          tokensIn: usage.inputTokens, tokensOut: usage.outputTokens, tokensCacheRead: usage.cacheReadTokens, tokensCacheCreate: usage.cacheWriteTokens, context, costUsd: usage.costUsd, costEstimated: usage.costEstimated, ok })
       } catch { /* the accounts never stop a review */ }
     }
     try {
       // A name of its own each time: Core never opens one again, and a round whose review failed or was cut is reviewed again.
       const answer = await runAgentOnce(deps.host, { scope: deps.scope, sessionId: `review:${id}:${round}:${randomUUID()}`, driver: deps.reviewer.driver, model: deps.reviewer.model, ...(deps.reviewer.effort ? { effort: deps.reviewer.effort } : {}),
         cwd, systemPrompt: reviewSystemPrompt(kind), prompt: reviewUserPrompt(material), policy: readOnlyPolicy(driver), metadata: { surface: 'review', specId: id, round },
-        ...(deps.onOps ? { onOps: deps.onOps } : {}), ...(signal ? { signal, onCut: usage => spent(usage, false) } : {}) })
+        ...(deps.onOps ? { onOps: deps.onOps } : {}), ...(signal ? { signal, onCut: cut => spent(cut, false) } : {}) })
       const parsed = parseReview(answer.text, material)
-      spent(answer.usage, parsed !== undefined)
+      spent(answer, parsed !== undefined)
       if (!parsed) { failure = new Error('The reviewer did not answer in the form it was asked for.'); continue }
       return { parsed, usage: answer.usage }
     } catch (error) {

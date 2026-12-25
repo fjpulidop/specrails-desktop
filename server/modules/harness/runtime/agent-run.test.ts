@@ -30,7 +30,7 @@ describe('one agent, one task, one answer', () => {
     const seen: ProjectionOp[] = []
     const { host, calls } = fakeHost()
     const result = await runAgentOnce(host, request({ onOps: (ops: ProjectionOp[]) => seen.push(...ops) }))
-    expect(result).toEqual({ status: 'completed', text: '{"summary":"ok","findings":[]}', error: null, usage })
+    expect(result).toEqual({ status: 'completed', text: '{"summary":"ok","findings":[]}', error: null, usage, context: null })
     expect(calls.map(call => call.method)).toEqual(['session.open', 'session.send', 'session.close'])
     expect(calls[0]!.params).toMatchObject({ sessionId: 'review:7:1', driver: 'claude', model: 'opus', effort: 'high', cwd: '/work/app', systemPrompt: 'You review.', policy: { subagents: 'disabled', permissions: 'bypass', tools: { mode: 'read-only' } } })
     expect(calls[1]!.params).toMatchObject({ sessionId: 'review:7:1', input: { text: 'The Spec…', delivery: 'queue' } })

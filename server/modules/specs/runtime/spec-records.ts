@@ -21,6 +21,7 @@ import { listSpecChains, listSpecRecords, readProjectSpecRules, readSpecRecord, 
 export interface SpecModelCall {
   kind: 'reader' | 'reviewer'; specId: number; conversationId?: string; provider: string; model: string | null; startedAt: string; durationMs: number
   tokensIn: number | null; tokensOut: number | null; tokensCacheRead?: number | null; tokensCacheCreate?: number | null; costUsd: number | null; costEstimated: boolean
+  /** How full its context was when it ended, when its provider says it: what its longest request held, which its price may go by. */ context?: { usedTokens: number | null; windowTokens: number | null } | null
   /** It answered in the form it was asked for. A call that did not is still paid for. */ ok: boolean
 }
 export interface SpecRecordsEnv { projectHome: string; ticketStorePath: string; now?: () => string; /** The project's repositories a Spec can be built in (Git ones): a Spec of a project with several names the ones it changes. */ repositories?: () => BuildableRepository[]; /** A Spec ended in another state than it was in: whatever follows a Spec outside its own record (the issue it is linked to, a notice) is told here. Never a reason to fail. */ onStateMoved?: (move: SpecStateMove) => void; /** For whoever keeps the accounts: every model Specrails calls for a Spec is told here. Never a reason to fail. */ noteModelCall?: (call: SpecModelCall) => void; /** Who may work on each Spec, in a project the person's computers share. Absent: it is only on this one. */ ownership?: SpecOwnership }
