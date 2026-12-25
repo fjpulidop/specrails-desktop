@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1751 source/build files. Nearby tests are linked where names
+Includes 1753 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -1098,6 +1098,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [useDesktopUpdateNotifier.tsx](../../client/src/hooks/useDesktopUpdateNotifier.tsx) · [test](../../client/src/hooks/__tests__/useDesktopUpdateNotifier.test.tsx)
 - [useDesktopUpdateRemote.ts](../../client/src/hooks/useDesktopUpdateRemote.ts) · [test](../../client/src/hooks/__tests__/useDesktopUpdateRemote.test.ts)
 - [useElementWidth.ts](../../client/src/hooks/useElementWidth.ts)
+- [useHostTexts.tsx](../../client/src/hooks/useHostTexts.tsx) · [test](../../client/src/hooks/__tests__/useHostTexts.test.tsx)
 - [useKeyboardShortcuts.ts](../../client/src/hooks/useKeyboardShortcuts.ts)
 - [useMountOnOpen.ts](../../client/src/hooks/useMountOnOpen.ts)
 - [useMovableResizableModal.tsx](../../client/src/hooks/useMovableResizableModal.tsx) · [test](../../client/src/hooks/__tests__/useMovableResizableModal.test.tsx)
@@ -1108,10 +1109,10 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [useProviderBilling.ts](../../client/src/hooks/useProviderBilling.ts)
 - [useReducedMotion.ts](../../client/src/hooks/useReducedMotion.ts)
 - [useResizableSidebar.ts](../../client/src/hooks/useResizableSidebar.ts)
+- [useRowWithWords.ts](../../client/src/hooks/useRowWithWords.ts)
 - [useSharedWebSocket.tsx](../../client/src/hooks/useSharedWebSocket.tsx) · [test](../../client/src/hooks/__tests__/useSharedWebSocket.test.tsx)
 - [useStartupQueue.ts](../../client/src/hooks/useStartupQueue.ts)
 - [useSuppressNativeContextMenu.ts](../../client/src/hooks/useSuppressNativeContextMenu.ts) · [test](../../client/src/hooks/__tests__/useSuppressNativeContextMenu.test.ts)
-- [useTrayLabels.tsx](../../client/src/hooks/useTrayLabels.tsx) · [test](../../client/src/hooks/__tests__/useTrayLabels.test.tsx)
 - [useUndo.tsx](../../client/src/hooks/useUndo.tsx) · [test](../../client/src/hooks/__tests__/useUndo.test.tsx)
 
 ## client/src/lib
@@ -1975,6 +1976,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [ownership-handover.ts](../../server/modules/harness/runtime/ownership-handover.ts) · [test](../../server/modules/harness/runtime/ownership-handover.test.ts)
 - [plan-auto-check-runs.ts](../../server/modules/harness/runtime/plan-auto-check-runs.ts)
 - [plan-auto-check-service.ts](../../server/modules/harness/runtime/plan-auto-check-service.ts) · [test](../../server/modules/harness/runtime/plan-auto-check-service.test.ts)
+- [plan-questions.ts](../../server/modules/harness/runtime/plan-questions.ts)
 - [plan-service.ts](../../server/modules/harness/runtime/plan-service.ts) · [test](../../server/modules/harness/runtime/plan-service.test.ts)
 - [plan-settled.ts](../../server/modules/harness/runtime/plan-settled.ts) · [test](../../server/modules/harness/runtime/plan-settled.test.ts)
 - [presses.ts](../../server/modules/harness/runtime/presses.ts)

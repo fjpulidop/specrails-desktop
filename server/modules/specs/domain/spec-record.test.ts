@@ -101,9 +101,9 @@ describe('an Intent', () => {
     expect(loose({ constraints: 'No new dependency.', outOfScope: ['Excel format.'] })).toMatchObject({ constraints: ['No new dependency.'], outOfScope: ['Excel format.'] })
     // A form nobody can read is refused with the way to send it.
     const refusal = (input: unknown): string => { try { loose(input) } catch (error) { return (error as Error).message } return 'no error' }
-    expect(refusal({ openQuestions: [{ ask: 'What?' }] })).toBe('An open question is sent as a sentence, or as { question, options?: [{ text, recommended?: true, criteria? }], changes?, answer?, delegated? }.')
-    expect(refusal({ openQuestions: [42] })).toBe('An open question is sent as a sentence, or as { question, options?: [{ text, recommended?: true, criteria? }], changes?, answer?, delegated? }.')
-    expect(refusal({ openQuestions: { question: 'Not a list' } })).toBe('The open questions must be a list. An open question is sent as a sentence, or as { question, options?: [{ text, recommended?: true, criteria? }], changes?, answer?, delegated? }.')
+    expect(refusal({ openQuestions: [{ ask: 'What?' }] })).toBe('An open question is sent as a sentence, or as { question, options?: [{ text, recommended?: true, criteria?, drop?, outcome?, seeing? }], changes?, answer?, delegated? }.')
+    expect(refusal({ openQuestions: [42] })).toBe('An open question is sent as a sentence, or as { question, options?: [{ text, recommended?: true, criteria?, drop?, outcome?, seeing? }], changes?, answer?, delegated? }.')
+    expect(refusal({ openQuestions: { question: 'Not a list' } })).toBe('The open questions must be a list. An open question is sent as a sentence, or as { question, options?: [{ text, recommended?: true, criteria?, drop?, outcome?, seeing? }], changes?, answer?, delegated? }.')
     expect(refusal({ criteria: [{ wording: 'A button.' }] })).toBe('A criterion is sent as a sentence, or as { id?, text, shown?, kind?: checkable | judgement, answers?: [reader\'s mark ids it answers] }.')
     expect(refusal({ criteria: { text: 'Not a list' } })).toBe('The criteria must be a list. A criterion is sent as a sentence, or as { id?, text, shown?, kind?: checkable | judgement, answers?: [reader\'s mark ids it answers] }.')
     expect(refusal({ constraints: 7 })).toBe('The constraints must be a list of lines')

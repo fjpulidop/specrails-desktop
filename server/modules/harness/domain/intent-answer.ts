@@ -38,20 +38,22 @@ const markLine = (mark: AnsweredMark): string => {
   return `- ${mark.id} (${about}): ${mark.text}${mark.suggestion ? ` ${mark.about === 'criterion' ? 'Instead' : 'Add'}: "${mark.suggestion}"` : ''}`
 }
 const HOW_TO_SETTLE = 'A criterion, decision or question that settles a mark names it (answers: ["M1"]); what is already answered goes in marks: [{ id, answer, where }].'
-const WRITE_IT_IN = 'The user wrote on the card, as said above. Write what it changes in the Intent.'
+const WRITE_IT_IN = 'What the user decided on the card, as said above, is not whole in it yet. Write in all that it changes: criteria that go or come, the outcome, other decisions, how they will see it, the sketch, what you found, and the other steps of a plan. What they decided stays as they have it.'
 const askedLines = (asked: readonly string[] = []): string[] => asked.map(text => `The user asks, from the card: "${text}"`)
 const NEXT: Record<'settle' | 'waits' | 'not-looked', string> = {
   settle: `A reader who was not here marked this. Settle all of it in one more call, saying nothing of it: it is not for the user. ${HOW_TO_SETTLE}`,
   waits: 'It is read when what was left out comes.',
   'not-looked': 'Nothing was looked at: open the project, then send found with what you saw. It is not read or ready until then.',
 }
+/** One that announces what it is about to say may end there: whoever runs it can ask for a word on what it is doing. */
+const LAST = 'your next message is the last of this turn: say in it what you found, in two or three lines, and announce nothing.'
 /** It can be left as it is: how it stands, and what the agent does then. */
 const STANDS: Record<'late' | 'failed' | 'asks' | 'done', readonly [string, string]> = {
-  late: ['It is still being read.', 'finish your answer: the marks will reach you.'],
-  failed: ['It is stored, but it could not be read.', 'give your short reply: the user can have it read again from the card.'],
-  asks: ['Read. The user has its questions in front.', 'give your short reply: what you found, without asking them again.'],
+  late: ['It is still being read.', `${LAST} The marks will reach you.`],
+  failed: ['It is stored, but it could not be read.', `${LAST} The user can have it read again from the card.`],
+  asks: ['Read. The user has its questions in front.', `${LAST} Do not ask them again.`],
   // The card opens over the conversation: what is asked only there is not seen.
-  done: ['Read and ready.', 'give your short reply: what you found. The card is open over it, so what you would still ask the user goes on the card first, with keep: true.'],
+  done: ['Read and ready.', `${LAST} The card is open over it, so what you would still ask the user goes on the card first, with keep: true.`],
 }
 /** Only the agent knows whether they were. */
 const THEIR_YES = 'If what they wrote was their yes too,'

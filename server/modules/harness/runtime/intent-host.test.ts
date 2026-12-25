@@ -4,7 +4,7 @@ import os from 'os'
 import path from 'path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { FolderGap } from '../../../build-base'
-import { commitsSeen, hasCode, notAsBuilt, placeIn, type LookedAtRepository } from './intent-host'
+import { commitsSeen, hasCode, notAsBuilt, placeIn, startsOf, type LookedAtRepository } from './intent-host'
 
 let root: string
 const repository = (name: string, kind: LookedAtRepository['kind'] = 'git'): LookedAtRepository => ({ id: `id-${name}`, name, path: path.join(root, name), kind })
@@ -107,6 +107,13 @@ describe('a place that a build will have in another way than the folder', () => 
     expect(await seenAt(['src'], ['src/list.ts'])).toBe(head)
     expect(await seenAt(['src'], ['src/list.ts', 'src/cart/new.ts', 'src/old.ts'])).toBe('newest')
     expect((await commitsSeen([at('src/list.ts', 'id-api')], repositories, [gap()]))[0]!.sha).toBe(git('api', 'rev-parse', 'HEAD'))
+  })
+
+  it('is of a repository whose build starts from elsewhere, and only that one is said', () => {
+    expect(startsOf([at('src/export.ts'), at('src/list.ts', 'id-api')], repositories, [gap([], { ahead: 1 })])).toEqual([{ repositoryId: 'id-shop', ref: 'origin/main', behind: 3, ahead: 1 }])
+    expect(startsOf([at('src/list.ts', 'id-api')], repositories, [gap()])).toEqual([])
+    // In a project with one, a place does not say which.
+    expect(startsOf([{ path: 'src/export.ts', why: '' }], [repositories[0]!], [gap()])).toEqual([{ repositoryId: 'id-shop', ref: 'origin/main', behind: 3 }])
   })
 
   it('is not said to be half written when it was looked at there', async () => {

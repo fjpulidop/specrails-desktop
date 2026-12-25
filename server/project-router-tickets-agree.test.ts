@@ -625,6 +625,16 @@ describe('a whole plan', () => {
     for (const id of steps) expect(recordOf(id)).toMatchObject({ agreed: { then: 'alone', via: 'app' } })
   })
 
+  it('is asked once what several of its steps ask: an answer on one card is in all of them, and so is taking it back', async () => {
+    const asks = (text: string) => ({ openQuestions: [{ question: 'Where are they kept?', options: [{ text: 'In a file' }, { text: 'In the cloud', criteria: [{ text }] }] }] })
+    const { steps } = await plan(asks('They come from the cloud.')), answers = (): unknown[] => steps.map(id => [recordOf(id).openQuestions[0]!.answer, recordOf(id).criteria.at(-1)!.text])
+    rewrite(steps[0]!, record => ({ ...record, ...asks('They go to the cloud.') }))
+    await request(app).put(`${api}/tickets/${steps[1]}/record/intent/item`).send({ question: 0, option: 1 }).expect(200)
+    expect(answers()).toEqual([['In the cloud', 'They go to the cloud.'], ['In the cloud', 'They come from the cloud.']])
+    await request(app).put(`${api}/tickets/${steps[0]}/record/intent/item`).send({ question: 0, open: true }).expect(200)
+    expect(answers()).toEqual(steps.map(() => [undefined, EXPORT.criteria[1]!.text]))
+  })
+
   it('is a plan again when they take that back, unless one of its steps has work', async () => {
     const { steps, seen } = await plan()
     await post('/spec-chains/K1/agree', { then: 'alone', seen: await seen() })
@@ -753,6 +763,23 @@ describe('a yes in the words of the person', () => {
     expect((await several([])).status).toBe(400)
     // The same message may ask for two things in two calls.
     expect((await ask('y con el total, en negrita', 'The total is in bold.')).body).toMatchObject({ amendment: { by: 'person', state: 'applied' } })
+  })
+
+  it('counts in the mission whose agent took the Intent up, from when it is in front of them there, and no longer in the one it left', async () => {
+    const id = await intent(), other = createAgentConversation(desktopDb, { provider: 'claude', model: 'haiku' }).id, elsewhere = 'It belongs to another mission: they decide it there, or on its card.'
+    busy.add(other)
+    write('guárdalo', { conversation: other })
+    expect((await inWords(id, 'guárdalo', 'save', {}, agent(other))).body.detail).toBe(elsewhere)
+    // The number of its card comes as text from some agents.
+    expect((await post('/spec-intents', { conversationId: other, by: 'agent', spec: `${id}`, keep: true }, agent(other))).body).toMatchObject({ created: false, record: { id, conversationId: other, cameFrom: [mission] } })
+    expect((await request(app).get(`${api}/spec-records`)).body.records).toHaveLength(1)
+    expect((await inWords(id, 'guárdalo', 'save', {}, agent(other))).body.detail).toContain('since the Intent last changed')
+    // Both missions know where it is.
+    for (const conversation of [mission, other]) expect((await request(app).get(`${api}/conversations/${conversation}/spec`)).body).toMatchObject({ id, state: 'intent', summary: { conversationId: other } })
+    rewrite(id, record => ({ ...record, wordedAt: new Date(Date.now() - 60_000).toISOString() }))
+    write('sí, guárdalo'); write('sí, guárdalo', { conversation: other })
+    expect((await inWords(id, 'sí, guárdalo')).body.detail).toBe(elsewhere)
+    expect((await inWords(id, 'sí, guárdalo', 'save', {}, agent(other))).body.record).toMatchObject({ state: 'saved', conversationId: other })
   })
 
   it('is one for a whole plan, and only from the mission that made it', async () => {

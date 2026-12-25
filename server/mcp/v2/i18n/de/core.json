@@ -146,6 +146,7 @@
   "choice.left.take_over": "Es geht hier weiter; was {{computer}} nicht veröffentlicht hat, bleibt dort.",
   "refused.another_computer": "ein anderer Computer",
   "refused.built_elsewhere": "{{computer}} baut daran, und das tut immer nur ein Computer der Person: Hier ist es nur lesbar. Die Person kann dort weitermachen oder hier fortsetzen, dann hört der andere Computer auf.",
+  "refused.delivered_elsewhere": "Geliefert wurde es von {{computer}} aus, und was noch aussteht, geschieht dort, auch das Mergen: Hier ist es nur lesbar. Die Person kann dort weitermachen, oder es auf diesem Computer fortsetzen und hier mergen.",
   "refused.cloud_offline": "Die Cloud ist nicht erreichbar. Dieses Projekt ist in einem Cloud-Profil; zum Starten oder Ausliefern wird sie gebraucht, damit nie zwei Computer dasselbe bauen. Alles andere läuft weiter; versuche es mit Verbindung noch einmal und such keinen Umweg.",
   "refused.cloud_not_ready": "Dieses Projekt ist in einem Cloud-Profil, das auf diesem Computer noch nicht aktuell ist; bis dahin wird nichts gestartet oder geliefert. Bring es auf den neuesten Stand; fehlt etwas, sagt die Antwort was.",
   "refused.cloud_slow_down": "Zu viele Anfragen an Specrails Cloud in kurzer Zeit. Versuch es gleich noch einmal.",

@@ -219,6 +219,7 @@ export function createOrders(deps: OrdersDeps) {
     if (!linked?.projectId) throw new CloudError('not_found')
     if (!ORDER_KINDS.includes(kind) || !/^(?:spec|chain|mission)\/[A-Za-z0-9-]+$/.test(item) || (kind !== 'check' && kind.split('.')[0] !== item.split('/')[0])) throw new CloudError('bad_request', 'This cannot be asked of another computer.')
     if (session.compared(to)?.kind !== 'computer') throw new CloudError('not_compared')
+    if (!there(to)) throw new CloudError('earlier_version')
     const project: Open = { ...linked, projectId: linked.projectId }
     if (!read(project, local)) throw new CloudError('not_found')
     // What is asked is about what the person has just seen: what they changed here goes first, and nothing that comes meanwhile is asked for in their name.

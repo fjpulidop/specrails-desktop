@@ -32,7 +32,7 @@ Un cambio se aplica a los agentes que se inicien después. Si una herramienta de
 
 ## Haz que el trabajo pesado se turne {#work-slots}
 
-Cuando varios agentes compilan o lanzan baterías de pruebas completas a la vez, la máquina se ralentiza para todos. **Entorno ▸ Plazas de ejecución** hace que ese trabajo se turne. Está desactivado hasta que añades una clase; **Añadir el preajuste heavy** añade una plaza compartida por todos los proyectos de esta máquina.
+Cuando varios agentes compilan o lanzan baterías de tests completas a la vez, la máquina se ralentiza para todos. **Entorno ▸ Plazas de ejecución** hace que ese trabajo se turne. Está desactivado hasta que añades una clase; **Añadir el preajuste heavy** añade una plaza compartida por todos los proyectos de esta máquina.
 
 En cada clase, indica los **comandos** que siempre la usan (por nombre del ejecutable) y, si quieres, **líneas de comando** (`*` equivale a cualquier texto). Los agentes del proyecto los lanzan entonces como `sr-slot run <class> -- <command>`: espera mientras todas las plazas estén ocupadas y muestra su puesto en la cola. El panel **Recursos de la app** muestra quién ocupa cada plaza y quién espera, y puede liberar una plaza atascada.
 

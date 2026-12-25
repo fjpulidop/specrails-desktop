@@ -585,7 +585,7 @@
   },
   "executionSlots": {
     "title": "Plazas de ejecución",
-    "description": "El trabajo pesado (compilaciones, baterías de pruebas completas, emuladores) se turna en esta máquina en vez de arrancar todo a la vez. Desactivado hasta que añadas una clase.",
+    "description": "El trabajo pesado (compilaciones, baterías de tests completas, emuladores) se turna en esta máquina en vez de arrancar todo a la vez. Desactivado hasta que añadas una clase.",
     "unavailable": "El Core instalado aún no admite plazas de ejecución. Las clases que guardes aquí se aplicarán cuando lo haga.",
     "usage": "Los agentes lanzan cada comando de una clase a través de sr-slot, que espera mientras todas las plazas de la clase estén ocupadas y muestra su puesto en la cola.",
     "empty": "Sin clases: todos los comandos arrancan a la vez, como hasta ahora.",
@@ -661,7 +661,7 @@
       "empty": "Escribe las instrucciones o elige Usar las generales.",
       "count": "{{count}} / {{max}} caracteres"
     },
-    "scope": "Se aplican desde el próximo turno de misión o de Intent. Nunca relajan permisos, confirmaciones ni el paso de Spec.",
+    "scope": "Se aplican desde el próximo turno de misión o de Intent. Nunca relajan permisos ni confirmaciones, y el código sigue cambiando solo con una Spec.",
     "storage": "Se guardan fuera de los repositorios, en",
     "updated": "actualizadas {{when}}",
     "save": "Guardar",

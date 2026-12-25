@@ -343,7 +343,7 @@ export function AgentComposer({
     if (!project || fileQuery.length < fileQueryMin) return
     const request = new AbortController()
     const done = (matches: Array<{ path: string; repositoryId: string; repositoryName: string }>) => {
-      if (!request.signal.aborted) setFileResults({ key: fileQueryKey, items: discoveredFileItems(project, matches) })
+      if (!request.signal.aborted) setFileResults({ key: fileQueryKey, items: discoveredFileItems(project, matches, t) })
     }
     // The project's repositories through the code explorer (a new mission, or a server without the mission search).
     const discover = () => {
@@ -363,7 +363,7 @@ export function AgentComposer({
         .catch((error: unknown) => { if (error instanceof ApiResponseError && error.status === 404) discover() })
     }, 140)
     return () => { clearTimeout(timer); request.abort() }
-  }, [active?.id, pinnedProjectId, projects, fileQuery, fileQueryMin, fileQueryKey])
+  }, [active?.id, pinnedProjectId, projects, fileQuery, fileQueryMin, fileQueryKey, t])
 
   const paletteSource = useMemo(() => ({
     projects,
@@ -379,7 +379,7 @@ export function AgentComposer({
   const paletteItems = useMemo(() => {
     if (!paletteTrigger) return []
     if (paletteTrigger.mode === 'command') return commandArgItems
-    const base = buildPaletteItems(paletteTrigger.mode, paletteSource)
+    const base = buildPaletteItems(paletteTrigger.mode, paletteSource, t)
     if (paletteTrigger.mode === 'reference') {
       const files = fileQuery.length >= fileQueryMin && fileResults.key === fileQueryKey ? fileResults.items : []
       return scopeReferenceItems([...base, ...files], mention?.scope ?? null)
@@ -387,16 +387,16 @@ export function AgentComposer({
     if (commandTrigger) return [...matchSlashCommands(paletteTrigger.query).map(commandPaletteItem), ...base]
     return base
     // eslint-disable-next-line react-hooks/exhaustive-deps -- commandArgItems/commandPaletteItem follow models, efforts and language
-  }, [paletteTrigger, paletteSource, fileResults, fileQueryKey, fileQuery, fileQueryMin, mention?.scope, commandTrigger, commandArgKey])
+  }, [paletteTrigger, paletteSource, fileResults, fileQueryKey, fileQuery, fileQueryMin, mention?.scope, commandTrigger, commandArgKey, t])
   const paletteQuery = mention ? mention.query : paletteTrigger?.query ?? ''
   const visiblePaletteItems = useMemo(
     () => {
       if (!paletteTrigger) return []
       const filtered = filterPaletteItems(paletteItems, paletteQuery)
       if (filtered.length > 0) return filtered
-      return buildNoResultPaletteItems(paletteTrigger.mode, paletteQuery)
+      return buildNoResultPaletteItems(paletteTrigger.mode, paletteQuery, t)
     },
-    [paletteItems, paletteTrigger, paletteQuery],
+    [paletteItems, paletteTrigger, paletteQuery, t],
   )
   const paletteOpen = paletteTrigger !== null && !inQueueEdit
   const hasDraft = input.trim().length > 0 || contextChips.length > 0

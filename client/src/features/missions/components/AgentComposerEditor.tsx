@@ -8,7 +8,7 @@ import {
   type KeyboardEvent,
 } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { AgentContextChip } from '../lib/agent-context-palette'
+import { statusWords, type AgentContextChip } from '../lib/agent-context-palette'
 
 /** Offsets refer to the plain message, where a pill occupies its chip.token. */
 export interface AgentInlineReference {
@@ -208,17 +208,17 @@ function chipTone(kind: AgentContextChip['kind']): string {
   return 'border-border/60 bg-surface/70 text-foreground'
 }
 
-function renderContents(document: Document, value: string, references: AgentInlineReference[], disabled: boolean, removeLabel: (label: string) => string): DocumentFragment {
+function renderContents(document: Document, value: string, references: AgentInlineReference[], disabled: boolean, removeLabel: (label: string) => string, statusLabel: (status: string) => string): DocumentFragment {
   const fragment = document.createDocumentFragment()
   let offset = 0
   for (const reference of references) {
     fragment.append(document.createTextNode(`${offset > 0 ? CARET_BOUNDARY : ''}${value.slice(offset, reference.start)}${CARET_BOUNDARY}`))
-    const pill = document.createElement('span')
+    const pill = document.createElement('span'), state = reference.chip.status ? statusLabel(reference.chip.status) : null
     pill.setAttribute('contenteditable', 'false')
     pill.dataset.inlineReference = reference.key
     pill.dataset.token = reference.chip.token
     pill.className = `mx-0.5 inline-flex max-w-[240px] items-center gap-1 align-middle rounded-full border px-2 py-0.5 text-caption select-none ${chipTone(reference.chip.kind)}`
-    pill.title = [reference.chip.label, reference.chip.detail, reference.chip.projectName, reference.chip.status].filter(Boolean).join(' · ')
+    pill.title = [reference.chip.label, reference.chip.detail, reference.chip.projectName, state].filter(Boolean).join(' · ')
     const glyph = document.createElement('span')
     glyph.textContent = /^[#@/]/.test(reference.chip.token) ? reference.chip.token[0] : '@'
     glyph.setAttribute('aria-hidden', 'true')
@@ -226,10 +226,10 @@ function renderContents(document: Document, value: string, references: AgentInli
     label.className = 'truncate font-medium'
     label.textContent = reference.chip.label
     pill.append(glyph, label)
-    if (reference.chip.status) {
+    if (state) {
       const status = document.createElement('span')
       status.className = 'text-muted-foreground'
-      status.textContent = reference.chip.status
+      status.textContent = state
       pill.append(status)
     }
     const remove = document.createElement('button')
@@ -305,7 +305,7 @@ export const AgentComposerEditor = forwardRef<AgentComposerEditorHandle, AgentCo
   const paint = (value: string, references: AgentInlineReference[], selection: [number, number] | null): void => {
     const root = rootRef.current!
     for (const reference of references) knownReferences.current.set(reference.key, reference.chip)
-    root.replaceChildren(renderContents(root.ownerDocument, value, references, propsRef.current.disabled ?? false, (label) => t('palette.remove', { label })))
+    root.replaceChildren(renderContents(root.ownerDocument, value, references, propsRef.current.disabled ?? false, (label) => t('palette.remove', { label }), (status) => statusWords(status, t)))
     root.dataset.empty = String(value.length === 0)
     renderedReferences.current = references
     renderedRemoveLabel.current = removeLabel

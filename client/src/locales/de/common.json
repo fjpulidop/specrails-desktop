@@ -73,7 +73,7 @@
     "contextOnly": "Nur Kontext",
     "unavailable": "Nicht verfügbar",
     "detach": "Verknüpfung lösen",
-    "detachHint": "Der Ordner verlässt damit das Projekt; seine Dateien bleiben auf der Festplatte. Das geht nicht, solange eine Spec ihn verwendet.",
+    "detachHint": "„Verknüpfung lösen“ nimmt den Ordner aus dem Projekt; seine Dateien bleiben auf der Festplatte. Das geht nicht, solange eine Spec ihn verwendet.",
     "name": "Name",
     "path": "Ordnerpfad",
     "browse": "Ordner auswählen",

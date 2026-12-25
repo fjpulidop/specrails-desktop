@@ -7,6 +7,7 @@ import { projectBases, whoLooks } from './build-base'
 import { callerOf, changeAuthor } from './caller'
 import { intentReaderDeps } from './intent-reader-deps'
 import { listAgentMessages } from './modules/agents/runtime/agent-store'
+import { cardNamed } from './modules/harness/domain/intent-input'
 import { chainView } from './modules/harness/runtime/chain-service'
 import { presentByAgent, type DefiningPorts, type PresentedFrom } from './modules/harness/runtime/define-service'
 import { refuseDuringAutoCheck, startAutoCheck, stopAutoCheck } from './modules/harness/runtime/auto-check-service'
@@ -75,17 +76,16 @@ export function registerDefiningRoutes(deps: ProjectRoutesDeps, { envOf, view }:
         announceSpec(context, env, { ...change, cardChanged: !created && change.cardChanged })
       }
       const onPlan = (chain: SpecChain): void => { broadcast({ type: 'spec_chain_updated', projectId: project.id, chainId: chain.id, chain: chainView(env, chain), timestamp: timestamp() } satisfies SpecChainUpdatedMessage) }
-      const target = { ...(conversationId ? { conversationId } : {}), ...(Number.isSafeInteger(spec) ? { spec: spec as number } : {}) }
 
       if (by === 'agent') {
         const ports: DefiningPorts = { ...readingPortsOf(deps, req, env), onStored, onPlan }
-        const { records, intents, refused, chain } = await presentByAgent(author, env, { ...target, intent: input as DefineInput, ...(step === undefined ? {} : { step }), ...(steps === undefined ? {} : { steps }), ...(plan === undefined ? {} : { plan }) }, { repositories: getProjectRepositories(project), gaps: () => projectBases(context).gaps({ by: whoLooks(req) }), pictures: picturesOf(conversationId), ...wordsIn(req, words) }, ports)
+        const { records, intents, refused, chain } = await presentByAgent(author, env, { ...(conversationId ? { conversationId } : {}), spec, intent: input as DefineInput, ...(step === undefined ? {} : { step }), ...(steps === undefined ? {} : { steps }), ...(plan === undefined ? {} : { plan }) }, { repositories: getProjectRepositories(project), gaps: () => projectBases(context).gaps({ by: whoLooks(req) }), pictures: picturesOf(conversationId), ...wordsIn(req, words) }, ports)
         if (!records.length) { res.status(409).json({ error: 'missing-field', detail: refused.map(({ reason }) => reason).join(' ') || 'There is no step in it.' }); return }
         res.status(intents[0]!.created ? 201 : 200).json({ ...standing(req, standingOf(env, records[0]!)), created: intents[0]!.created, intents, refused, ...(chain ? { plan: chainView(env, chain) } : {}) })
         return
       }
       if ((step !== undefined || plan !== undefined) && !conversationId) { res.status(409).json({ error: 'missing-field', detail: 'A plan belongs to a conversation: step and plan need conversationId.' }); return }
-      const presented: Presented & { chain?: SpecChain; chainChanged?: boolean } = step !== undefined || plan !== undefined ? presentPlanStep(author, env, conversationId!, step ?? 1, input as DefineInput, 'person', plan) : presentIntent(author, env, { ...(conversationId ? { conversationId } : {}), ...(target.spec === undefined ? {} : { id: target.spec }) }, input as DefineInput, 'person')
+      const presented: Presented & { chain?: SpecChain; chainChanged?: boolean } = step !== undefined || plan !== undefined ? presentPlanStep(author, env, conversationId!, step ?? 1, input as DefineInput, 'person', plan) : presentIntent(author, env, { ...(conversationId ? { conversationId } : {}), id: cardNamed(spec) }, input as DefineInput, 'person')
       const change = presented.change!, { chain } = presented
       if (!presented.created) void stopAutoCheck(env, change.record.id, 'edited')
       onStored(change, presented.created)

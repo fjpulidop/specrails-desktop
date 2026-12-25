@@ -146,6 +146,7 @@
   "choice.left.take_over": "Sigue aquí; lo que {{computer}} no hubiera publicado se queda allí.",
   "refused.another_computer": "otro ordenador",
   "refused.built_elsewhere": "{{computer}} la está construyendo, y solo lo hace un ordenador de la persona a la vez: aquí solo se puede leer. La persona puede ir allí, o seguirla aquí, y entonces ese ordenador se detiene.",
+  "refused.delivered_elsewhere": "Se entregó desde {{computer}}, y lo que queda de ella se hace allí, también fusionarla: aquí solo se puede leer. La persona puede ir allí, o continuarla en este ordenador y fusionarla aquí.",
   "refused.cloud_offline": "No hay conexión con la nube. Este proyecto está en un perfil de la nube, y para empezar o entregar hace falta, para que dos ordenadores nunca construyan lo mismo. Lo demás sigue; inténtalo cuando haya conexión y no busques un rodeo.",
   "refused.cloud_not_ready": "Este proyecto está en un perfil de la nube que aún no está al día en este ordenador, así que no se empieza ni se entrega nada hasta que lo esté. Ponlo al día; si falta algo, esa respuesta dice qué.",
   "refused.cloud_slow_down": "Se le han pedido demasiadas cosas a Specrails Cloud en poco tiempo. Inténtalo dentro de un momento.",

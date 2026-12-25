@@ -14,6 +14,7 @@ import { DEFAULT_SPEC_RULES } from './modules/specs/domain/spec-record'
 import { projectHomeDir } from './install-config-path'
 import { stopAutoCheck } from './modules/harness/runtime/auto-check-service'
 import { afterTheirHand } from './modules/harness/runtime/intent-reading'
+import { answerInAllSteps } from './modules/harness/runtime/plan-questions'
 import { shownIntent, summaryOf } from './modules/harness/runtime/intent-shown'
 import { readingPortsOf, registerDefiningRoutes } from './project-router-tickets-define'
 import { ownershipOf } from './modules/cloud-profiles/runtime/binding'
@@ -33,11 +34,14 @@ export function registerTicketRecordRoutes(deps: ProjectRoutesDeps): void {
     const id = requireParsedTicketIdParam(req, res)
     if (id === null) return
     try {
-      const env = envOf(req), before = loadSpec(env, id).record, outcome = changeSpec(changeAuthor(req), env, id, apply)
-      // The person's hand goes first: an Auto Check of this Intent stops where it is.
-      void stopAutoCheck(env, id, 'edited')
-      announceSpec(ctx(req), env, outcome)
-      afterTheirHand(env, before, outcome.record, readingPortsOf(deps, req, env))
+      const env = envOf(req), author = changeAuthor(req), before = loadSpec(env, id).record, outcome = changeSpec(author, env, id, apply)
+      // What they answered holds in every step of the plan that asks the same.
+      for (const each of [{ ...outcome, before }, ...answerInAllSteps(author, env, before, outcome.record)]) {
+        // The person's hand goes first: an Auto Check of this Intent stops where it is.
+        void stopAutoCheck(env, each.record.id, 'edited')
+        announceSpec(ctx(req), env, each)
+        afterTheirHand(env, each.before, each.record, readingPortsOf(deps, req, env))
+      }
       res.json(view(req, loadSpec(env, id).record, true))
     } catch (error) { fail(res, error, what) }
   }

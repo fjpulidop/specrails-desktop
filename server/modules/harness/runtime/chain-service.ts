@@ -25,22 +25,23 @@ const now = (env: BuildEnv): string => env.now?.() ?? new Date().toISOString()
 function recordOf(env: BuildEnv, id: number): SpecRecord | undefined {
   try { return loadSpec(env, id).record } catch (error) { if (error instanceof SpecNotFoundError) return undefined; throw error }
 }
-function memberOf(env: BuildEnv, record: SpecRecord, here: OnBoard): ChainMember {
-  return { id: record.id, title: record.title, state: record.state, ...(here(record) ? {} : { gone: true }), ...(record.mode ? { mode: record.mode } : {}), ...(readRailState(env, record.id)?.finished ? { railFinished: true } : {}), ...(deliveredPullRequests(record).length ? { published: true } : {}),
+function memberOf(env: BuildEnv, record: SpecRecord, here: OnBoard, chain?: string): ChainMember {
+  const isApart = !!chain && record.state === 'building' && env.ownership?.elsewhere({ spec: record.id }) !== env.ownership?.elsewhere({ chain })
+  return { id: record.id, title: record.title, state: record.state, ...(here(record) ? {} : { gone: true }), ...(isApart ? { apart: true } : {}), ...(record.mode ? { mode: record.mode } : {}), ...(readRailState(env, record.id)?.finished ? { railFinished: true } : {}), ...(deliveredPullRequests(record).length ? { published: true } : {}),
     ...(record.state === 'stopped' && record.stop?.rule === 'prClosed' ? { prClosed: true } : {}) }
 }
 
 interface ChainEntry { record: SpecRecord; member: ChainMember }
 type OnBoard = ReturnType<typeof onBoard>
 /** Every Spec of a chain, in its order: also one whose card is in the trash, for what it did is on the branch they share. */
-export function everyStep(env: BuildEnv, chain: Pick<SpecChain, 'specs'>, here: OnBoard = onBoard(env)): ChainEntry[] {
-  return chain.specs.flatMap(id => { const record = recordOf(env, id); return record ? [{ record, member: memberOf(env, record, here) }] : [] })
+export function everyStep(env: BuildEnv, chain: Pick<SpecChain, 'id' | 'specs'>, here: OnBoard = onBoard(env)): ChainEntry[] {
+  return chain.specs.flatMap(id => { const record = recordOf(env, id); return record ? [{ record, member: memberOf(env, record, here, chain.id) }] : [] })
 }
 /** Those whose card is on the board: what a chain has to show, to agree to and to build. One that comes back from the trash is in its place again. */
-export function chainRecords(env: BuildEnv, chain: Pick<SpecChain, 'specs'>, here?: OnBoard): ChainEntry[] { return everyStep(env, chain, here).filter(({ member }) => !member.gone) }
+export function chainRecords(env: BuildEnv, chain: Pick<SpecChain, 'id' | 'specs'>, here?: OnBoard): ChainEntry[] { return everyStep(env, chain, here).filter(({ member }) => !member.gone) }
 
 /** Nothing is left of a chain whose every card was deleted, until one comes back. */
-export const hasSteps = (env: BuildEnv, chain: Pick<SpecChain, 'specs'>, here?: OnBoard): boolean => !chain.specs.length || chainRecords(env, chain, here).length > 0
+export const hasSteps = (env: BuildEnv, chain: Pick<SpecChain, 'id' | 'specs'>, here?: OnBoard): boolean => !chain.specs.length || chainRecords(env, chain, here).length > 0
 
 export function loadChain(env: BuildEnv, id: string): SpecChain {
   const chain = readSpecChain(env.projectHome, id)

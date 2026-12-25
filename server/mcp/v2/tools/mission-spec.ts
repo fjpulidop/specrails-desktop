@@ -55,6 +55,7 @@ function scope(ctx: McpToolContext): { projectId: string; conversationId: string
 /** What an agent does about a refusal that another computer of the person explains: nothing it can put right by itself. */
 const ELSEWHERE: Record<string, string> = {
   'built-elsewhere': ' Only one computer builds it at a time. Stop here, change nothing more, and tell the person.',
+  'delivered-elsewhere': ' Stop here, change nothing more, and tell the person.',
   'cloud-offline': ' This needs the connection of the person\'s cloud profile. Go on with what does not, and try it again later; there is no way around it.',
   'cloud-not-ready': ' Tell the person, and try it again once it is up to date.',
   'cloud-slow-down': ' Nothing is wrong with your work: go on with what does not need the cloud, and make the same call again in a moment.',
@@ -100,8 +101,10 @@ async function ownSpec(ctx: McpToolContext, base: string, conversationId: string
     if (!found) throw new McpToolError('not_found', 'Rejected: this mission is not building a Spec.')
     if (typeof found.id !== 'number') throw new Error('no id')
     if (!orItsOwn && found.build) return found.build
+    const isElsewhere = !!found.summary?.conversationId && found.summary.conversationId !== conversationId
+    if (found.state === 'intent' && isElsewhere) throw new McpToolError('conflict', `Rejected: Spec ${found.id} is still an Intent and goes on in another mission. To go on with it here, name it in intent: spec: ${found.id}.`)
     if (found.state === 'intent') throw new McpToolError('conflict', `Rejected: this mission's Spec is still an Intent. It is built once the person agrees to it: when they say so, agree, with their words.${found.build ? ` What they ask for of Spec ${found.build.id}, that you built, names it: spec: ${found.build.id}.` : ''}`)
-    if (!orItsOwn && found.summary?.conversationId && found.summary.conversationId !== conversationId) throw new McpToolError('conflict', `Rejected: Spec ${found.id} is built by itself, in a conversation of its own, and not by you. What they ask for of it goes into it with amend, with their words.`)
+    if (!orItsOwn && isElsewhere) throw new McpToolError('conflict', `Rejected: Spec ${found.id} is built by itself, in a conversation of its own, and not by you. What they ask for of it goes into it with amend, with their words.`)
     return { id: found.id, repositories: found.repositories ?? [] }
   } catch (error) {
     if (error instanceof McpToolError) throw error

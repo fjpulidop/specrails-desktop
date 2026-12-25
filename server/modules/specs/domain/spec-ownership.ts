@@ -27,6 +27,8 @@ export interface SpecOwnership {
   builds(item: Buildable): boolean
   /** The name of the other computer that has it: here it can only be read. Null when it can be changed. Answered without the network. */
   elsewhere(item: Buildable): string | null
+  /** Whoever has it is not building it any more: it is delivered. What is left of it, merging it too, is still theirs. Answered without the network. */
+  isDelivered?(item: Buildable): boolean
   /**
    * The other computer that has it is not in the account any more: nobody goes on with it or decides anything of it there, so
    * what it asks is asked here. One that is only asleep has not gone. Answered without the network.
@@ -49,14 +51,16 @@ export interface SpecOwnership {
  * The ones that begin with `cloud-` say nothing against the Spec, only that it cannot be asked now: a chain waits, and tries again by itself (`chain-build.ts`).
  * `cloud-slow-down`: the server asks to be left alone for a while. Bringing the profile up to date is refused too until then.
  */
-export type OwnershipErrorCode = 'cloud-offline' | 'cloud-not-ready' | 'cloud-slow-down' | 'built-elsewhere' | 'renumbered' | 'earlier-work-elsewhere'
+export type OwnershipErrorCode = 'cloud-offline' | 'cloud-not-ready' | 'cloud-slow-down' | 'built-elsewhere' | 'delivered-elsewhere' | 'renumbered' | 'earlier-work-elsewhere'
 /** A refusal like any other of a Spec. `details`: the computer, the new number, or the earlier Spec and its pull request. */
 export class OwnershipError extends SpecRecordError {
   constructor(override readonly code: OwnershipErrorCode, message: string, details: Array<string | undefined> = []) { super(code, message, details.filter((detail): detail is string => !!detail)); this.name = 'OwnershipError' }
 }
 export const LOCAL_OWNERSHIP: SpecOwnership = { builds: () => true, elsewhere: () => null, claim: async () => ({ abandon: () => {} }), confirm: async () => {}, publish: () => {} }
-/** Refuses a change of what another computer is building. */
-export function refuseElsewhere(ownership: SpecOwnership | undefined, item: Buildable): void {
-  const computer = ownership?.elsewhere(item)
-  if (computer) throw new OwnershipError('built-elsewhere', `${'spec' in item ? `Spec #${item.spec}` : `Chain ${item.chain}`} is being built on ${computer}: here it can only be read.`, [computer])
+/** Refuses a change of what another computer is building, or has delivered. */
+export function refuseElsewhere(ownership: Pick<SpecOwnership, 'elsewhere' | 'isDelivered'> | undefined, item: Buildable): void {
+  const computer = ownership?.elsewhere(item), what = 'spec' in item ? `Spec #${item.spec}` : `Chain ${item.chain}`
+  if (!computer) return
+  throw ownership?.isDelivered?.(item) ? new OwnershipError('delivered-elsewhere', `${what} was delivered from ${computer}: it is merged or changed there, or here once this computer goes on with it.`, [computer])
+    : new OwnershipError('built-elsewhere', `${what} is being built on ${computer}: here it can only be read.`, [computer])
 }

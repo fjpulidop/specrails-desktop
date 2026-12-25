@@ -661,7 +661,7 @@
       "empty": "Schreibe die Anweisungen oder wähle „App-weite verwenden“.",
       "count": "{{count}} / {{max}} Zeichen"
     },
-    "scope": "Gelten ab dem nächsten Missions- oder Intent-Zug. Sie lockern nie Berechtigungen, Bestätigungen oder das Spec-Gate.",
+    "scope": "Gelten ab dem nächsten Missions- oder Intent-Zug. Sie lockern nie Berechtigungen oder Bestätigungen, und Code ändert sich weiterhin nur über eine Spec.",
     "storage": "Außerhalb der Repositorys gespeichert, in",
     "updated": "aktualisiert {{when}}",
     "save": "Speichern",

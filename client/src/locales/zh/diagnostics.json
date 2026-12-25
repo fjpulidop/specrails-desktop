@@ -29,6 +29,11 @@
     "report": "报告问题",
     "dismiss": "关闭"
   },
+  "stoppedDialog": {
+    "title": "本地服务器已停止",
+    "message": "本地服务器意外停止（{{exit}}），Specrails 已不再重启它，以免掩盖问题。你已保存的项目仍在磁盘上。\n\n选择“{{retry}}”立即启动它，或者退出并重新打开 Specrails。等它运行后，可以在 {{report}} 中收集发生的情况。\n\n日志：{{logs}}",
+    "failed": "本地服务器无法启动：{{error}}。请退出并重新打开 Specrails；如果仍然不行，请重新安装。你已保存的项目仍在磁盘上。\n\n日志：{{logs}}"
+  },
   "restarting": "本地服务器已停止，正在重启…",
   "responsiveness": {
     "title": "响应性",

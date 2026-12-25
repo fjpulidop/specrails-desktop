@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { beginReading, defineIntent, settleMark } from '../../specs/domain/intent-card'
-import { SPEC_LIMITS, acceptCriteria, applyReaderPass, dismissMark, newIntent, type SpecRecord } from '../../specs/domain/spec-record'
+import { SPEC_LIMITS, acceptCriteria, applyReaderPass, dismissMark, newIntent, otherWays, type SpecRecord } from '../../specs/domain/spec-record'
 import { READER_MARK_LIMIT, READER_MEMORY_LIMIT, READER_SYSTEM_PROMPT, intentText, leftToThem, parseReaderAnswer, readerUserPrompt, type ReaderGiven } from './intent-reader'
 
 const NOW = '2026-12-18T10:00:00.000Z'
@@ -25,7 +25,7 @@ describe('the fresh reader', () => {
     const text = intentText(record)
     expect(text).toContain('- C1: There is an Export button.\n  Shown by: a test that finds it')
     expect(text).toContain('- C3 (for the person to judge): It looks tidy.')
-    expect(text).toContain('Decided:\n- D1. It exports what the filter shows. Why: It is what they have in front. The other way, which the person can still take (D1): It exports everybody. Then: C1 says "Export ignores the filter."')
+    expect(text).toContain('Decided:\n- D1. It exports what the filter shows. Why: It is what they have in front. The person can still take (D1): It exports everybody. Then: C1 says "Export ignores the filter."')
     expect(text).toContain('Answered by the person:\n- Which name does the file get? customers.csv')
     expect(text).toContain('has not answered yet:\n- Q3. Who can export? (whether the shop staff see the button)\n  - Only the owner (recommended). Then: "Staff do not see Export."\n  - Q3.2 Everybody.')
     expect(text).toContain('Left to whoever builds it:\n- Comma or semicolon?')
@@ -41,6 +41,19 @@ describe('the fresh reader', () => {
     const way = { text: 'By mail', criteria: [{ id: 'C1', text: 'The list arrives by mail.' }], drop: ['C2', 'C3'], outcome: 'The list is sent as CSV.', seeing: 'Open the mail.' }
     const text = intentText({ ...record, openQuestions: [{ question: 'How do they get it?', options: [way, { text: 'As a file' }] }] })
     expect(text).toContain('- Q1.1 By mail. Then: C1 says "The list arrives by mail." C2, C3 go. The outcome says "The list is sent as CSV." How they will see it says "Open the mail."\n  - Q1.2 As a file.')
+  })
+
+  it('has the ways that were not taken of what is answered, turned or left too: the person can still take them', () => {
+    const options = [{ text: 'By mail', criteria: [{ text: 'It arrives by mail.' }] }, { text: 'As a file' }]
+    const given: SpecRecord = { ...record, openQuestions: [{ question: 'How do they get it?', answer: 'As a file', options, settledBy: 'person' }, { question: 'From where?', options, delegated: true }], decisions: [{ ...record.decisions[0]!, text: 'It exports everybody.', turned: { text: 'It exports what the filter shows.', reason: 'It is what they have in front.' } }] }
+    const text = intentText(given)
+    expect(text).toContain('- How do they get it? As a file. The person can still take (Q1.1): By mail. Then: "It arrives by mail."')
+    expect(text).toContain('- From where? The person can still take (Q2.1): By mail. Then: "It arrives by mail." The person can still take (Q2.2): As a file.')
+    expect(text).toMatch(/- D1\. It exports everybody\..*The person can still take \(D1\): It exports what the filter shows\./)
+    // Every name that can be answered with is in front of it.
+    for (const { name } of otherWays(given)) expect(text, name).toContain(`(${name})`)
+    expect(readerUserPrompt(record, FULL, { beside: [given] })).toContain('- It exports everybody. Why: It is what they have in front.\n- How do they get it? As a file')
+    expect(readerUserPrompt(record, FULL, { beside: [given] })).not.toContain('(Q2.1)')
   })
 
   it('has what the person wrote, in their words and in order, to tell what they asked for and is not here', () => {

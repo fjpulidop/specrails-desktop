@@ -5,12 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type SpecModelCall, changeSpec, loadSpec, type SpecRecordsEnv } from '../../specs/runtime/spec-records'
 import { proposeIntent } from '../../specs/domain/spec-record'
 import { readStore } from '../../specs/runtime/ticket-store'
-import { HarnessFailure, checkIntent, intentUnread, missionOf, presentIntent, roomForQuestions, whyUnread, type ReaderDeps } from './intent-service'
+import { HarnessFailure, checkIntent, intentUnread, missionOf, presentIntent, whyUnread, type ReaderDeps } from './intent-service'
 import { createChain } from './chain-service'
 import { sketchOf } from './intent-sketch'
 import type { BuildEnv } from './build-service'
 import type { PureModelRequest, PureModelResult } from './pure-model'
 import { PERSON } from '../../specs/domain/spec-history'
+import { roomForQuestions } from './plan-questions'
 
 let root: string
 let env: SpecRecordsEnv
@@ -97,7 +98,7 @@ describe('defining a Spec', () => {
     const asks = (title: string, count: number) => presentIntent(PERSON, env, title === 'One' ? { conversationId: 'conv-1' } : {}, { ...INTENT, title, openQuestions: Array.from({ length: count }, (_, index) => ({ question: `${title} ${index}?` })) }, 'agent').record
     const one = asks('One', 2), two = asks('Two', 0)
     createChain(env as BuildEnv, { name: 'Plan', specs: [one.id, two.id], conversationId: 'conv-1' })
-    expect([roomForQuestions(env, one.id), roomForQuestions(env, two.id), roomForQuestions(env, undefined, [one.id])]).toEqual([3, 1, 1])
+    expect([roomForQuestions(env, one.id), roomForQuestions(env, two.id)]).toEqual([3, 1])
     expect([missionOf(env, one), missionOf(env, two)]).toEqual(['conv-1', 'conv-1'])
     // Only what is left for the step waits for them, and its agent is told what became of the rest.
     const more = presentIntent(PERSON, env, { id: two.id }, { openQuestions: [{ question: 'First?' }, { question: 'Second?' }] }, 'agent')

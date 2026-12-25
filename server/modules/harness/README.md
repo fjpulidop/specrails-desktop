@@ -338,6 +338,9 @@ every question it is asked answers yes at once.
   that fails, or that loses the turn half-way, removes the checkouts it made.
 - What cannot be undone (a push, a merge, closing a pull request) confirms the turn right
   before it, each time. What writes the record is refused by `changeSpec`.
+- What another computer delivered can be looked at here, and `MergeView.elsewhere` says whose
+  it is: it is merged there, or here once this one goes on with it. A change of it is refused
+  with `delivered-elsewhere`; `built-elsewhere` is only of what is not delivered.
 - The address of a pull request comes with the record, so it is asked first whether it is
   of a repository of the project here ([`pr-repository.ts`](../delivery/runtime/pr-repository.ts)).
   One that is not is `foreign`: it is not read, merged, closed or written, the refusal is

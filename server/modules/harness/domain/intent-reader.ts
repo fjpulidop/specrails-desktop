@@ -6,7 +6,7 @@
  * Pure: the prompt it is given and how its answer is read.
  */
 import { carefulOf, isSmall, CARD_LIMITS } from '../../specs/domain/intent-card'
-import { SPEC_LIMITS, activeCriteria, type MarkAnswerer, type PreparedCriterion, type ReaderFinding, type SpecQuestion, type SpecRecord } from '../../specs/domain/spec-record'
+import { SPEC_LIMITS, activeCriteria, otherWays, type MarkAnswerer, type OtherWay, type ReaderFinding, type SpecDecision, type SpecQuestion, type SpecRecord } from '../../specs/domain/spec-record'
 
 interface ReaderScope { full: boolean; body: boolean; criteria: string[] }
 /**
@@ -54,30 +54,41 @@ Answer with JSON only:
 const lines = (items: readonly string[]): string => items.map(item => `- ${item}`).join('\n')
 const part = (title: string, items: readonly string[]): string[] => items.length ? [`${title}:\n${lines(items)}`] : []
 /** What choosing something changes. */
-interface Changes { criteria?: readonly PreparedCriterion[]; drop?: readonly string[]; outcome?: string; seeing?: string }
-function writes({ criteria = [], drop = [], outcome, seeing }: Changes): string {
+function writes({ criteria = [], drop = [], outcome, seeing }: OtherWay['changes']): string {
   const says = [
     ...criteria.map(item => `${item.id ? `${item.id} says ` : ''}"${item.text}"`), ...(drop.length ? [`${drop.join(', ')} ${drop.length > 1 ? 'go' : 'goes'}.`] : []),
     ...(outcome ? [`The outcome says "${outcome}"`] : []), ...(seeing ? [`How they will see it says "${seeing}"`] : []),
   ]
   return says.length ? ` Then: ${says.join(' ')}` : ''
 }
-
-/** `isThis`: of the Intent that is read, where what can be chosen has a name to be answered by. */
-function decidedLines(record: SpecRecord, isThis = false): string[] {
-  const other = (id: string, way: { text: string } & Changes): string => ` The other way, which the person can still take${isThis ? ` (${id})` : ''}: ${way.text}${writes(way)}`
-  return record.decisions.filter(item => item.defining).map(item => `${isThis ? `${item.id}. ` : ''}${item.text}${item.reason ? ` Why: ${item.reason}` : ''}${item.otherwise && !item.turned ? other(item.id, item.otherwise) : ''}`)
+const ended = (text: string): string => /[.!?…。！？]$/.test(text) ? text : `${text}.`
+/** What stands, and what the person can still take instead: each way with the name it is answered by. */
+const withWays = (stands: string, ways: readonly OtherWay[], of: string): string => {
+  const others = ways.filter(({ name }) => name === of || name.startsWith(`${of}.`))
+  return others.length ? [ended(stands), ...others.map(way => `The person can still take (${way.name}): ${ended(way.text)}${writes(way.changes)}`)].join(' ') : stands
 }
-/** `taken`: the recommended answers that stand without the person having said them. */
-const answeredLines = (record: SpecRecord, taken = false): string[] => record.openQuestions.flatMap(item => item.answer && (item.settledBy === 'recommended') === taken ? [`${item.question} ${item.answer}`] : [])
-/** A question that waits, with its answers. The ones that are not marked are named by their place, as `otherWays` names them. */
-const askedLines = (record: SpecRecord): string[] => record.openQuestions.flatMap((item, at) => item.answer || item.delegated ? [] : [[
-  `Q${at + 1}. ${item.question}${item.changes ? ` (${item.changes})` : ''}`,
-  ...(item.options ?? []).map((option, index) => `  - ${option.recommended ? '' : `Q${at + 1}.${index + 1} `}${option.text}${option.recommended ? ' (recommended)' : ''}.${writes(option)}`),
-].join('\n')])
+
+const decidedText = (item: SpecDecision): string => `${item.text}${item.reason ? ` Why: ${item.reason}` : ''}`
+/** Of another Spec: what stands in it, and no more. */
+const settledIn = (record: SpecRecord): string[] => [...record.decisions.filter(item => item.defining).map(decidedText), ...record.openQuestions.flatMap(item => item.answer ? [`${item.question} ${item.answer}`] : [])]
+/** Of the Intent that is read: what stands and what else can be chosen. `taken`: the recommended answers that stand without the person having said them. */
+function questionLines(record: SpecRecord, ways: readonly OtherWay[]): Record<'taken' | 'answered' | 'asked' | 'left', string[]> {
+  const lines: Record<'taken' | 'answered' | 'asked' | 'left', string[]> = { taken: [], answered: [], asked: [], left: [] }
+  for (const [at, item] of record.openQuestions.entries()) {
+    const name = `Q${at + 1}`
+    if (item.answer) lines[item.settledBy === 'recommended' ? 'taken' : 'answered'].push(withWays(`${item.question} ${item.answer}`, ways, name))
+    else if (item.delegated) lines.left.push(withWays(item.question, ways, name))
+    else lines.asked.push([
+      `${name}. ${item.question}${item.changes ? ` (${item.changes})` : ''}`,
+      ...(item.options ?? []).map((option, index) => `  - ${option.recommended ? '' : `${name}.${index + 1} `}${option.recommended ? `${option.text} (recommended).` : ended(option.text)}${writes(option)}`),
+    ].join('\n'))
+  }
+  return lines
+}
 
 /** The Intent as the reader sees it. */
 export function intentText(record: SpecRecord): string {
+  const ways = otherWays(record), { taken, answered, asked, left } = questionLines(record, ways)
   return [
     `Title: ${record.title}`, `Problem: ${record.problem}`, `Outcome: ${record.outcome}`,
     'Criteria:\n' + activeCriteria(record).map(criterion => `- ${criterion.id}${criterion.kind === 'judgement' ? ' (for the person to judge)' : ''}: ${criterion.text}${criterion.shown ? `\n  Shown by: ${criterion.shown}` : ''}`).join('\n'),
@@ -85,9 +96,8 @@ export function intentText(record: SpecRecord): string {
     ...(record.sketch ? [`There is a sketch of how it will look, which the person has in front and whoever builds it will have${record.sketch.note ? `: ${record.sketch.note}` : '.'}`] : []),
     ...(record.pictures?.length ? ['The person sent pictures while it was defined. Whoever builds it will have them.'] : []),
     ...part('Constraints', record.constraints), ...part('Out of scope', record.outOfScope),
-    ...part('Decided', [...decidedLines(record, true), ...answeredLines(record, true)]), ...part('Answered by the person', answeredLines(record)),
-    ...part('Asked, and the person has not answered yet', askedLines(record)),
-    ...part('Left to whoever builds it', record.openQuestions.flatMap(item => item.delegated ? [item.question] : [])),
+    ...part('Decided', [...record.decisions.filter(item => item.defining).map(item => `${item.id}. ${withWays(decidedText(item), ways, item.id)}`), ...taken]), ...part('Answered by the person', answered),
+    ...part('Asked, and the person has not answered yet', asked), ...part('Left to whoever builds it', left),
     ...part('Already said to the person, to be careful with', carefulOf(record)),
     ...(record.completes ? [`Still to come: ${record.completes} It is written when the step it waits for is done: do not mark that it is missing.`] : []),
   ].join('\n\n')
@@ -104,7 +114,7 @@ function givenText(record: SpecRecord, given: ReaderGiven): string[] {
     ...(found ? part('Found in the project', [...found.places.map(place => `${place.path}${place.symbol ? ` (${place.symbol})` : ''}${place.why ? `: ${place.why}` : ''}`), ...(found.today ? [`How it works today: ${found.today}`] : []), ...(found.reuse ?? []).map(item => `To reuse: ${item}`), ...(found.commands ?? []).map(item => `A command of the project, which nobody has run here: ${item}`), ...(found.discarded ?? []).map(item => `Ruled out: ${item}`)]) : []),
     ...(before.length ? [`The steps before this one, which will be done by then:\n\n${steps(before, 1)}`] : []),
     ...(after.length ? [`The steps that come after this one. Nothing of them is done yet: never mark that it is missing here.\n\n${steps(after, before.length + 2)}`] : []),
-    ...part('Decided or answered in the rest of the plan, and so here too', [...before, ...after].flatMap(step => [...decidedLines(step), ...answeredLines(step, true), ...answeredLines(step)])),
+    ...part('Decided or answered in the rest of the plan, and so here too', [...before, ...after].flatMap(settledIn)),
     ...(given.said?.length ? [`What the person wrote, in order. What they said later wins:\n${given.said.map(quoted).join('\n\n')}`] : []),
   ]
 }

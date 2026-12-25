@@ -29,6 +29,11 @@
     "report": "Problem melden",
     "dismiss": "Schließen"
   },
+  "stoppedDialog": {
+    "title": "Der lokale Server wurde beendet",
+    "message": "Der lokale Server wurde unerwartet beendet ({{exit}}), und Specrails startet ihn nicht mehr neu, um kein Problem zu verdecken. Deine gespeicherten Projekte bleiben auf der Festplatte.\n\nWähle „{{retry}}“, um ihn jetzt zu starten, oder beende Specrails und öffne es erneut. Sobald er läuft, sammelt {{report}}, was passiert ist.\n\nProtokolle: {{logs}}",
+    "failed": "Der lokale Server konnte nicht starten: {{error}}. Beende Specrails und öffne es erneut; hilft das nicht, installiere es neu. Deine gespeicherten Projekte bleiben auf der Festplatte.\n\nProtokolle: {{logs}}"
+  },
   "restarting": "Der lokale Server wurde beendet. Er wird neu gestartet…",
   "responsiveness": {
     "title": "Reaktionsfähigkeit",

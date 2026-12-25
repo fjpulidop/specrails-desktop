@@ -95,6 +95,12 @@ export async function commitsSeen(places: SpecFound['places'], repositories: rea
 /** A place may be a folder with a great many. */
 const MOST_UNCOMMITTED = 40
 
+/** What a build of the repositories of these places starts from, where the folder is not on it: for whoever reads the Intent. */
+export const startsOf = (places: SpecFound['places'], repositories: readonly LookedAtRepository[], gaps: readonly FolderGap[]): NonNullable<SpecFound['base']> => repositories.flatMap((repository, index) => {
+  const gap = gaps.find(({ repositoryId }) => repositoryId === repository.id)
+  return gap && (gap.behind || gap.ahead) && pathsIn(places, repository, index === 0).length ? [{ repositoryId: gap.repositoryId, ref: gap.ref, behind: gap.behind, ...(gap.ahead ? { ahead: gap.ahead } : {}) }] : []
+})
+
 const MOST_NAMED = 6
 const named = (files: FolderGap['files']): string => `${files.slice(0, MOST_NAMED).map(file => file.path).join(', ')}${files.length > MOST_NAMED ? ` and ${files.length - MOST_NAMED} more` : ''}`
 /** What of these places was looked at in the folder only, and a build will not have like that: for whoever says it. */

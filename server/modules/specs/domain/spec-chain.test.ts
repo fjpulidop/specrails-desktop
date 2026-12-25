@@ -187,6 +187,14 @@ describe('a chain of Specs', () => {
     expect(chainPlace(running, [back, finished, behind], 3)?.waitsFor).toBe(1)
   })
 
+  it('does not wait for a Spec behind that another computer builds apart, and holds the ones after it', () => {
+    const running = { id: 'K1', name: 'Shop', state: 'running' as const }, apart = member(2, 'building', { mode: 'alone', apart: true }), behind = member(3, 'saved')
+    expect(chainStep(running, [member(1, 'saved'), apart, behind])).toEqual({ kind: 'start', id: 1 })
+    expect([1, 3].map(id => chainPlace(running, [member(1, 'saved'), apart, behind], id)?.waitsFor)).toEqual([undefined, 1])
+    expect(personStartRefusal({ ...running, state: 'held' }, [member(1, 'saved'), apart, behind], 1)).toBeNull()
+    expect(chainStep(running, [member(1, 'closed'), apart, behind])).toEqual({ kind: 'wait', id: 2, why: 'building' })
+  })
+
   it('that had finished is held when one that was not built comes back, and done again once that one is', () => {
     const done = finishChain(launchChain(make([member(1, 'saved')]), [member(1, 'saved')], T0), T0), members = [member(1, 'closed'), member(2, 'saved')]
     const held = holdAgain(done, T1)
