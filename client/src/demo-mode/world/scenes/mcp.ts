@@ -113,7 +113,7 @@ export function mcpScene(language: string, now?: number): Scene {
       ...(isFull ? [t('specs.agree.place', { running, most: RAIL_CAPACITY })] : []), t('specs.agree.can_undo'),
     ].join('\n')
     const agreed = await stage.call(SPECS, { action: 'record', ref, options: { op: 'agree', then: 'alone' } }, {
-      run: () => specApi.agree(PROJECT, AGAIN, { then: 'alone', seen: before.intent!.version, ...(isFull ? { decided: true } : {}) }), writes: true, confirm: asked,
+      run: () => specApi.agree(PROJECT, AGAIN, { then: 'alone', seen: before.intent!.version, press: crypto.randomUUID(), ...(isFull ? { decided: true } : {}) }), writes: true, confirm: asked,
       summary: ({ queued }) => t(`specs.summary.agreed.${queued ? 'queued' : 'alone'}`, { target: ref }),
     })
     if (!agreed) { await stage.say(text.build.declined); stage.suggest('build', 'launch', 'waiting'); return }

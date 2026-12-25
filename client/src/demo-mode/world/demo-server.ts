@@ -140,15 +140,17 @@ const routes: Array<[method: string, path: string, handler: Handler]> = [
   ['GET', `${ticket}/record`, ([id]) => recordView(specOf(id!))],
   ['PUT', `${ticket}/record/intent`, ([id], body) => recordView(intentWorld.byHand(intentActions.edit(Number(id), body)))],
   ['PUT', `${ticket}/record/intent/item`, ([id], body) => recordView(intentWorld.byHand(intentActions.item(Number(id), body)))],
-  ['POST', `${ticket}/record/agree`, async ([id], body) => {
-    const spec = Number(id), { then, seen, decided } = agreeing(body)
+  ['POST', `${ticket}/record/agree`, ([id], body) => {
+    const spec = Number(id), ask = agreeing(body), { then } = ask
     if (then !== 'save') chainWorld.mayStart(spec)
-    const [agreed] = await intentWorld.agree({ spec }, { then, seen, decided }), full = then === 'alone' && buildWorld.working() >= RAIL_CAPACITY
-    if (then !== 'save') { buildWorld.start(spec, then, undefined, { own: then === 'alone' }); chainWorld.started(spec) }
-    const record = specOf(id!)
-    return { ...recordView(record), agreed: record.agreed, ...wentWithIt([agreed!]), ...(then === 'save' ? {} : { started: { mode: then, conversationId: record.conversationId } }), ...(full ? { queued: true } : {}) }
+    const came = intentWorld.agree({ spec }, ask, (agreed) => {
+      const full = then === 'alone' && buildWorld.working() >= RAIL_CAPACITY
+      if (then !== 'save') { buildWorld.start(spec, then, undefined, { own: then === 'alone' }); chainWorld.started(spec) }
+      return { agreed: specOf(id!).agreed, ...wentWithIt(agreed), ...(then === 'save' ? {} : { started: { mode: then, conversationId: specOf(id!).conversationId } }), ...(full ? { queued: true } : {}) }
+    })
+    return { ...recordView(specOf(id!)), ...came }
   }],
-  ['POST', `${ticket}/record/undo`, ([id]) => { intentWorld.undo(specOf(id!).id); return recordView(specOf(id!)) }],
+  ['POST', `${ticket}/record/undo`, ([id], { waiting }) => { const { id: spec } = specOf(id!); if (waiting === true) intentWorld.drop({ spec }); else intentWorld.undo(spec); return recordView(specOf(id!)) }],
   ['POST', `${ticket}/record/accept`, ([id], body) => recordView(intentActions.accept(Number(id), Array.isArray(body.ids) ? body.ids.map(String) : undefined))],
   ['POST', `${ticket}/record/marks/([^/]+)/dismiss`, ([id, mark]) => recordView(intentActions.dismiss(Number(id), mark!))],
   ['POST', `${ticket}/record/marks/([^/]+)/answer`, ([id, mark], body) => recordView(intentActions.answer(Number(id), mark!, body))],
@@ -206,10 +208,12 @@ const routes: Array<[method: string, path: string, handler: Handler]> = [
   ['DELETE', `${chains}/([^/]+)`, ([id]) => { chainWorld.dissolve(id!); return { dissolved: true } }],
   ['POST', `${chains}/([^/]+)/launch`, ([id], body) => ({ chain: chainWorld.launch(id!, { ...(body.rules ? { rules: body.rules as Body } : {}), ...(body.engine !== undefined ? { engine: body.engine } : {}) }) })],
   // A plan is built alone, one Spec after another.
-  ['POST', `${chains}/([^/]+)/agree`, async ([id], body) => {
-    const { then, seen, decided } = agreeing(body), agreed = await intentWorld.agree({ chain: id! }, { then, seen, decided })
-    return { chain: then === 'save' ? chainWorld.view(id!) : chainWorld.launch(id!, {}), ...wentWithIt(agreed), ...(then === 'save' ? {} : { started: { mode: 'alone' } }) }
+  ['POST', `${chains}/([^/]+)/agree`, ([id], body) => {
+    const ask = agreeing(body), isStarted = ask.then !== 'save'
+    const came = intentWorld.agree({ chain: id! }, ask, (agreed) => { if (isStarted) chainWorld.launch(id!, {}); return { ...wentWithIt(agreed), ...(isStarted ? { started: { mode: 'alone' } } : {}) } })
+    return { chain: chainWorld.view(id!), ...came }
   }],
+  ['POST', `${chains}/([^/]+)/undo`, ([id]) => { intentWorld.drop({ chain: id! }); return { chain: chainWorld.view(id!) } }],
   ['POST', `${chains}/([^/]+)/auto-check`, ([id]) => ({ chain: chainWorld.autoCheck(id!, async (spec) => { intentActions.autoCheckStart(spec); await autoCheck(spec) }) })],
   ['POST', `${chains}/([^/]+)/auto-check/stop`, ([id]) => ({ chain: chainWorld.stopAutoCheck(id!, (spec) => { intentActions.autoCheckStop(spec) }) })],
   ['POST', `${chains}/([^/]+)/hold`, ([id]) => ({ chain: chainWorld.hold(id!) })],

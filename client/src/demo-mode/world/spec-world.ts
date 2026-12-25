@@ -11,7 +11,7 @@ import { changeIntentPart, defineIntent, intentView } from '../../../../server/m
 import {
   acceptCriteria, activeCriteria, answerMark, applyReaderPass, deliveryGaps, dismissMark, effectiveRules,
   mechanicalProblems, openFindings, openMarks, pendingAmendments, readerScope, startBuilding, undeliveredChanges,
-  type ReaderFinding, type SpecRecord, type SpecRules,
+  type AgreedNext, type ReaderFinding, type SpecRecord, type SpecRules,
 } from '../../../../server/modules/specs/domain/spec-record'
 import { beginAutoCheck, endAutoCheck, finishAutoCheck, mayReadAgain, nextPass, settleMarks } from '../../../../server/modules/specs/domain/auto-check'
 import type { RailLogLine } from '../../features/specs/lib/spec-record'
@@ -27,12 +27,15 @@ const records = new Map<number, SpecRecord>()
 /** Cards that came from elsewhere, read as an Intent: they are Specs only once somebody touches them. */
 const cards = new Map<number, SpecRecord>()
 let projectRules: SpecRules | undefined
+/** The yes that waits until what it is about is read: to an Intent, by its number, or to a whole plan, by the name of its chain. */
+export const keptYes = new Map<number | string, { then: AgreedNext }>()
 const listeners = new Set<(record: SpecRecord) => void>()
 
 export const specWorld = {
   reset(seed: SpecRecord[], rules: SpecRules): void {
     records.clear()
     cards.clear()
+    keptYes.clear()
     for (const record of seed) records.set(record.id, record)
     projectRules = rules
   },
@@ -61,7 +64,7 @@ export const specWorld = {
 
 /** What GET …/record and every change of a record answer. */
 export function recordView(record: SpecRecord) {
-  return { record, persisted: specWorld.persisted(record.id), summary: summarize(record), rules: effectiveRules(projectRules!, record.rules), project: projectRules!, changed: Object.keys(record.rules) }
+  return { record, persisted: specWorld.persisted(record.id), summary: summarize(record), rules: effectiveRules(projectRules!, record.rules), project: projectRules!, changed: Object.keys(record.rules), kept: keptYes.get(record.id) ?? null }
 }
 
 /** What is on disk and in the ledger around a Spec being built: the server reads it, the scene plays it. */
@@ -76,7 +79,7 @@ export interface BuildFacts {
   log?: RailLogLine[]
 }
 
-/** Something in the Intent has not been read by the fresh reader yet. */
+/** Something in the Intent has not been read by Auto Check yet. */
 export function unread(record: SpecRecord): boolean {
   if (record.state !== 'intent') return false
   const scope = readerScope(record, demoHash)
@@ -95,7 +98,7 @@ export function standingView(record: SpecRecord, facts: BuildFacts = {}, standin
     gaps: record.state === 'intent' ? [] : deliveryGaps(record, candidateHash, verification),
     supervisor: { log: facts.log ?? [], ...(facts.log?.length ? { last: facts.log[facts.log.length - 1] } : {}) }, delivering: facts.delivering === true,
     ...(standing ? { standing } : {}),
-    ...(record.state === 'intent' ? { unread: unread(record) } : {}),
+    ...(record.state === 'intent' ? { unread: unread(record) } : {}), kept: keptYes.get(record.id) ?? null,
     ...(undeliveredChanges(record, candidateHash) ? { undelivered: true } : {}),
   }
 }
