@@ -163,7 +163,7 @@
       "actionHint": "Crea, avvia, ispeziona",
       "fileAttachment": "File allegato",
       "fileAttachmentHint": "Aggiungi doc, immagini, log",
-      "browserCapture": "Cattura browser",
+      "browserCapture": "Cattura dal browser",
       "browserCaptureHint": "Cattura un'area della pagina per questa missione"
     }
   },
@@ -396,8 +396,8 @@
     "tabRenameHint": "Doppio clic per rinominare"
   },
   "runtimeSelector": {
-    "label": "Modello e impegno",
-    "resetEffort": "Ripristina impegno",
+    "label": "Modello e sforzo",
+    "resetEffort": "Ripristina sforzo",
     "back": "Indietro"
   },
   "missionPlaceholders": {
@@ -1088,7 +1088,7 @@
       "group": "Sforzo",
       "unknown": "«{{effort}}» non è un livello qui. Livelli: {{levels}}.",
       "done": "Sforzo: {{effort}}",
-      "unsupported": "Questo modello non ha livelli di impegno."
+      "unsupported": "Questo modello non ha livelli di sforzo."
     },
     "plan": {
       "description": "Mostra il piano della missione",

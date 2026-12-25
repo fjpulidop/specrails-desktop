@@ -396,8 +396,8 @@
     "tabRenameHint": "ダブルクリックで名前を変更"
   },
   "runtimeSelector": {
-    "label": "モデルと推論の強度",
-    "resetEffort": "推論の強度をリセット",
+    "label": "モデルと思考の深さ",
+    "resetEffort": "思考の深さをリセット",
     "back": "戻る"
   },
   "missionPlaceholders": {
@@ -561,7 +561,7 @@
     "sendFailedHint": "テキストは入力欄に戻りました。Enter で再試行できます。",
     "providerSwitchFailed": "プロバイダーを切り替えられませんでした。以前のプロバイダーが引き続き有効です。",
     "modelSwitchFailed": "モデルを切り替えられませんでした。以前のモデルが引き続き有効です。",
-    "effortSwitchFailed": "推論レベルを切り替えられませんでした。以前の設定が引き続き有効です。"
+    "effortSwitchFailed": "思考の深さを切り替えられませんでした。以前の設定が引き続き有効です。"
   },
   "composer": {
     "ariaLabel": "エージェントへのメッセージ",
