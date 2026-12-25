@@ -100,11 +100,13 @@ export interface MissionMessage {
   id: string
   role: 'user' | 'assistant' | 'system'
   content: string
-  /** `YYYY-MM-DD HH:MM:SS`, UTC, as the app keeps it. */
+  /** `YYYY-MM-DD HH:MM:SS`, with milliseconds or without, UTC, as the app keeps it. */
   at: string
   /** The person's message never got to the agent. Absent: it did. */
   delivery?: 'interrupted' | 'cancelled'
   turnOrigin?: 'user' | 'subagent' | 'system'
+  /** The turn of the agent that it is of: each thing that it said and did along one is a message. */
+  turn?: string
   surface?: 'mcp'
   /** The person wrote it on that computer or phone (its id), and sent it to the one that has the mission. */
   byOrder?: string

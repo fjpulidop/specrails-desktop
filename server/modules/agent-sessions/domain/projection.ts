@@ -1,4 +1,6 @@
 import { KNOWN_EVENT_TYPES, OPTIONAL_EVENT_TYPES, type ContextUsage, type LimitRetirement, type SessionEventEnvelope, type SessionPhase, type SessionUpdateOutcome, type SubagentPhase, type TokenCounts, type ToolActivity, type TurnOrigin, type TurnStatus, type Usage } from './protocol'
+import { boundary, callEnded, callStarted, ended, newTurn, pictured, said, thought, type PieceChange, type TurnPieces } from './turn-pieces'
+import { callOutcome, workKindOf } from './turn-work'
 
 /**
  * Surface-neutral read model of one Core session. The reducer turns committed
@@ -36,8 +38,15 @@ export type ProjectionOp =
   | { kind: 'turn.opened'; turnId: string; origin: TurnOrigin; inputIds: string[]; triggeredBy: string[]; at: string }
   | { kind: 'turn.delta'; turnId: string; channel: 'text' | 'thinking'; delta: string }
   | { kind: 'turn.tool'; turnId: string; tool: ToolActivity }
-  /** `context`: the provider's context window after the turn (Core `ContextUsage`), null when not measured; `driver`: the session's. */
-  | { kind: 'turn.closed'; turnId: string; origin: TurnOrigin; status: TurnStatus; text: string; error: string | null; failure: { kind: 'provider_unavailable'; network: boolean } | null; usage: Usage; context: ContextUsage | null; driver: string | null; startedAt: string; at: string }
+  /** A tool call that the agent is still writing (Core sends it when the provider tells), unless its name says that nobody counts it as work. */
+  | { kind: 'turn.tool-input'; turnId: string; origin: TurnOrigin; toolUseId: string; name: string }
+  /** The turn as the pieces it is made of (`turn-pieces.ts`), one change each: after the event's own operation, before `turn.closed`. */
+  | { kind: 'turn.piece'; turnId: string; origin: TurnOrigin; change: PieceChange }
+  /**
+   * `context`: the provider's context window after the turn (Core `ContextUsage`), null when not measured; `driver`: the session's;
+   * `heardAt`: the last sign of it before its end, which can come much later (a host that starts again closes what the one before left).
+   */
+  | { kind: 'turn.closed'; turnId: string; origin: TurnOrigin; status: TurnStatus; text: string; error: string | null; failure: { kind: 'provider_unavailable'; network: boolean } | null; usage: Usage; context: ContextUsage | null; driver: string | null; startedAt: string; heardAt: string; at: string }
   | { kind: 'input.state'; inputId: string; state: 'accepted' | 'queued' | 'started' | 'completed' | 'rejected' | 'interrupted'; turnId: string | null; reason: string | null }
   /** `launched`: the first `subagent.started` of this sub-agent (not a restart, not a later change). */
   | { kind: 'subagent.upsert'; subagent: SubagentView; launched?: true }
@@ -69,7 +78,7 @@ export interface ProjectionState {
   lastSeq: number
   phase: SessionPhase
   processAlive: boolean
-  openTurn: { turnId: string; origin: TurnOrigin; startedAt: string } | null
+  openTurn: { turnId: string; origin: TurnOrigin; startedAt: string; inputIds: string[]; pieces: TurnPieces } | null
   liveSubagents: number
   subagents: Record<string, SubagentView>
   /** The session's driver, once `session.opened` was applied. */
@@ -85,7 +94,9 @@ export function initialProjection(sessionId: string, lastSeq = 0): ProjectionSta
  * state's shape or the reducer's interpretation of an event changes: a snapshot
  * of another version is ignored and the journal is replayed from the start.
  */
-export const PROJECTION_SNAPSHOT_VERSION = 1
+export const PROJECTION_SNAPSHOT_VERSION = 2
+/** The version before the pieces of a turn: the same state when no turn was open. */
+const VERSION_WITHOUT_PIECES = 1
 
 /** A projected state saved at a committed sequence (`state.lastSeq`). */
 export interface ProjectionSnapshot {
@@ -103,11 +114,12 @@ const SESSION_PHASES: ReadonlySet<string> = new Set(['idle', 'turn', 'background
 export function restorableProjection(snapshot: unknown, sessionId: string, maxSeq: number): ProjectionState | null {
   if (!snapshot || typeof snapshot !== 'object') return null
   const { version, state } = snapshot as Partial<ProjectionSnapshot>
-  if (version !== PROJECTION_SNAPSHOT_VERSION || !state || typeof state !== 'object') return null
+  if (!state || typeof state !== 'object') return null
+  if (version !== PROJECTION_SNAPSHOT_VERSION && !(version === VERSION_WITHOUT_PIECES && state.openTurn === null)) return null
   if (state.sessionId !== sessionId || !Number.isSafeInteger(state.lastSeq) || state.lastSeq < 0 || state.lastSeq > maxSeq) return null
   if (!SESSION_PHASES.has(state.phase) || typeof state.processAlive !== 'boolean' || !Number.isFinite(state.liveSubagents)) return null
   if (!state.subagents || typeof state.subagents !== 'object' || Array.isArray(state.subagents)) return null
-  if (state.openTurn !== null && (typeof state.openTurn !== 'object' || typeof state.openTurn.turnId !== 'string')) return null
+  if (state.openTurn !== null && (typeof state.openTurn !== 'object' || typeof state.openTurn.turnId !== 'string' || !state.openTurn.pieces)) return null
   return state
 }
 
@@ -150,6 +162,15 @@ function putSubagent(state: ProjectionState, node: SubagentView, undo: Array<() 
   })
 }
 
+/** What an event does to the pieces of the turn that is open; one of another turn does nothing to them. */
+function movePieces(state: ProjectionState, turnId: string, ops: ProjectionOp[], move: (pieces: TurnPieces) => [TurnPieces, PieceChange[]]): void {
+  const open = state.openTurn
+  if (open?.turnId !== turnId) return
+  const [pieces, changes] = move(open.pieces)
+  state.openTurn = { ...open, pieces }
+  for (const change of changes) ops.push({ kind: 'turn.piece', turnId, origin: open.origin, change })
+}
+
 export function reduceEnvelope(state: ProjectionState, envelope: SessionEventEnvelope, options: ReduceOptions = {}): ReduceResult {
   const undo: Array<() => void> | null = options.inPlace === true ? [] : null
   if (envelope.sessionId !== state.sessionId) throw new Error(`Event for ${envelope.sessionId} applied to ${state.sessionId}`)
@@ -182,27 +203,46 @@ export function reduceEnvelope(state: ProjectionState, envelope: SessionEventEnv
       ops.push({ kind: 'input.state', inputId: event.inputId, state: 'accepted', turnId: null, reason: null })
       break
     case 'input.state':
+      // The agent reads here what the person sent in the middle: what it was saying or doing ends, and it goes on after it.
+      if (event.state === 'started' && event.turnId !== undefined && next.openTurn && !next.openTurn.inputIds.includes(event.inputId)) movePieces(next, event.turnId, ops, (pieces) => boundary(pieces, event.at))
       ops.push({ kind: 'input.state', inputId: event.inputId, state: event.state, turnId: event.turnId ?? null, reason: event.reason ?? null })
       break
     case 'turn.started':
-      next.openTurn = { turnId: event.turnId, origin: event.origin, startedAt: event.at }
+      next.openTurn = { turnId: event.turnId, origin: event.origin, startedAt: event.at, inputIds: [...event.inputIds], pieces: newTurn(event.turnId, event.at) }
       ops.push({ kind: 'turn.opened', turnId: event.turnId, origin: event.origin, inputIds: [...event.inputIds], triggeredBy: [...(event.trigger?.subagentIds ?? [])], at: event.at })
       break
     case 'turn.image':
       ops.push({ kind: 'turn.image', turnId: event.turnId, imageId: event.imageId, path: event.path, mimeType: event.mimeType, prompt: event.prompt ?? null })
+      movePieces(next, event.turnId, ops, (pieces) => pictured(pieces, { image: { imageId: event.imageId, path: event.path, mimeType: event.mimeType, prompt: event.prompt ?? null }, at: event.at }))
       break
     case 'turn.output':
       ops.push({ kind: 'turn.delta', turnId: event.turnId, channel: event.channel, delta: event.delta })
+      movePieces(next, event.turnId, ops, (pieces) => event.channel === 'text'
+        ? said(pieces, { delta: event.delta, messageId: event.messageId ?? null, at: event.at })
+        : thought(pieces, { text: event.delta, at: event.at }))
+      break
+    case 'turn.tool-input':
+      if (workKindOf(event.name) !== 'plan') ops.push({ kind: 'turn.tool-input', turnId: event.turnId, origin: next.openTurn?.origin ?? 'user', toolUseId: event.toolUseId, name: event.name })
       break
     case 'turn.tool': {
       const { type: _type, at: _at, turnId, ...tool } = event
       ops.push({ kind: 'turn.tool', turnId, tool })
+      movePieces(next, turnId, ops, (pieces) => tool.phase === 'started'
+        ? callStarted(pieces, { id: tool.toolUseId, tool: tool.name, input: tool.input, at: event.at, seq: envelope.seq })
+        : callEnded(pieces, { id: tool.toolUseId, state: callOutcome(tool), at: event.at, seq: envelope.seq }))
       break
     }
     case 'turn.completed': {
       const open = next.openTurn
+      const heardAt = open?.pieces.at ?? event.at
+      movePieces(next, event.turnId, ops, (pieces) => ended(pieces, {
+        // The text of a turn that failed can be the error itself: that is not something the agent said.
+        text: event.error && event.text.trim() === event.error.trim() ? '' : event.text,
+        isCompleted: event.status === 'completed',
+        at: event.status === 'interrupted' && Object.values(event.usage).every((value) => !value) ? heardAt : event.at,
+      }))
       next.openTurn = null
-      ops.push({ kind: 'turn.closed', turnId: event.turnId, origin: open?.origin ?? 'user', status: event.status, text: event.text, error: event.error ?? null, failure: event.failure ?? null, usage: event.usage, context: event.context ?? null, driver: next.driver ?? null, startedAt: open?.startedAt ?? event.at, at: event.at })
+      ops.push({ kind: 'turn.closed', turnId: event.turnId, origin: open?.origin ?? 'user', status: event.status, text: event.text, error: event.error ?? null, failure: event.failure ?? null, usage: event.usage, context: event.context ?? null, driver: next.driver ?? null, startedAt: open?.startedAt ?? event.at, heardAt, at: event.at })
       break
     }
     case 'subagent.started': {

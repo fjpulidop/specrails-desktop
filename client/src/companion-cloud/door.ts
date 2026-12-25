@@ -31,6 +31,8 @@ export const CONTRACT = 1
 const NEWEST_FORMAT = FORMAT + 1
 /** A phone that leaves waits this long, at most, for a server that asks to be left alone: whoever left is still to be told if it did not work. */
 const LEAVING_MS = 15_000
+/** While an agent works in a mission that is on the screen, what it has finished saying is looked for this often. */
+const AT_WORK_MS = 4_000
 
 export interface Options {
   server: string
@@ -288,7 +290,13 @@ export async function openDoor(options: Options, { factory, fetch, around = this
       if (there && !cloud.isLeft() && !around.isHidden()) void notices?.looked(there, news.ended())
     }
   }
-  const looks = createLooks({ look, leaveOff: cloud.leaveOff, isWaiting: () => !!session.identity() && !session.isIn(), awaited: orders.pace, shown: () => { void notices?.shown(); void notices?.bring() }, hidden: () => notices?.hidden(news.isUnseen), now, around })
+  /** The missions that are on the screen. */
+  let watched: unknown[] = []
+  function isOneAtWork(): boolean { return !offline && watched.some(id => { const there = desk.missions.get(String(id))?.elsewhere; return there?.workingSince && !there.gone }) }
+  const looks = createLooks({
+    look, leaveOff: cloud.leaveOff, isWaiting: () => !!session.identity() && !session.isIn(), awaited: () => Math.min(orders.pace() ?? Infinity, isOneAtWork() ? AT_WORK_MS : Infinity),
+    shown: () => { void notices?.shown(); void notices?.bring() }, hidden: () => notices?.hidden(news.isUnseen), now, around,
+  })
 
   // ── What the app asks ────────────────────────────────────────────────────────────────────
 
@@ -305,9 +313,10 @@ export async function openDoor(options: Options, { factory, fetch, around = this
     // It left meanwhile: nothing more is said of what was here.
     return session.identity()?.device === who ? reply : notNow()
   }
-  async function receive({ type, id, method, path, body, t }: Record<string, unknown>): Promise<void> {
+  async function receive({ type, id, method, path, body, t, conversationIds }: Record<string, unknown>): Promise<void> {
     if (type === 'ping') return tell('onFrame', JSON.stringify({ type: 'pong', ...(typeof t === 'number' ? { t } : {}) }))
-    // Everything that changes is told: which projects or missions it looks at makes no difference.
+    // Everything that changes is told: which projects it looks at makes no difference, and which missions, only to how soon.
+    if (type === 'watch_missions') { watched = Array.isArray(conversationIds) ? conversationIds : []; return looks.plan() }
     if (type !== 'rpc') return
     let reply: Reply
     try { reply = await answer(method, path, body) } catch (error) {

@@ -110,7 +110,8 @@ No tool changes anything from here.
   the thing, its times and its state: no title, nothing the person wrote and nothing in the words of a computer. Nothing of an answer goes to `localStorage`, neither here nor in the app.
   Of the notices, what the person wants, the number, and the subscription with its key, which cannot be taken out of the browser either. Of what is new, which profiles were read, and the key
   of each thing that was seen: of what it is, what happened and when, with no title.
-- It looks every 5 s while an order waits or is being done, every 3 s just after one is answered, and otherwise as it always did. Never while the page is hidden.
+- It looks every 5 s while an order waits or is being done, every 3 s just after one is answered, every 4 s while an agent works in a mission that is on the screen of
+  the app (`watch_missions`), and otherwise as it always did. Never while the page is hidden.
 - When the page is seen again it looks at once, however little ago it had looked. A look that was under way is left halfway, because nobody may ever answer what was asked before the phone
   slept: what it was reading is cut, what was being sent never is, and nothing is said of it, not even that something is wrong.
 - A notice leaves the screen of the phone when the app can say the same, not before: after the first look that ended well since the page was shown, and only if it was there when that look

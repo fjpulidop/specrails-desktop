@@ -48,6 +48,14 @@
   "emptyTitle": "What's the mission?",
   "emptyHint": "Ask anything about this project — the agent can read, plan specs and launch rails.",
   "thinking": "Thinking…",
+  "turnStatus": {
+    "writing": "Writing…",
+    "working": "Working…",
+    "stillThinking": "Still thinking…",
+    "stillWorking": "Still working…",
+    "retrying": "Connection lost. Trying again…",
+    "stopping": "Stopping…"
+  },
   "connecting": "Connecting…",
   "model": {
     "label": "Model",
@@ -265,16 +273,6 @@
   },
   "emptyTitleCodeRain": "What should we build next?",
   "activity": {
-    "title": "Activity log",
-    "live": "Live",
-    "empty": "No tool activity in this turn yet.",
-    "output": "Output",
-    "error": "Error",
-    "copyAll": "Copy full log",
-    "copyEntry": "Copy entry",
-    "copySuccess": "Log copied to clipboard",
-    "copyFailed": "Could not copy the log",
-    "openLog": "View activity log",
     "tool": {
       "terminal": "Terminal",
       "reading": "Reading",
@@ -282,12 +280,10 @@
       "editing": "Editing",
       "web": "Web",
       "agent": "Agent",
-      "agentNamed": "Agent · {{description}}",
       "mcp": "MCP · {{name}}",
       "mcpTool": "MCP tool",
       "specs": "Specs",
       "rails": "Rails",
-      "git": "Git",
       "working": "Working"
     }
   },
@@ -475,7 +471,6 @@
     "relaunchDraft": "Please relaunch the background agent for: {{description}}",
     "continuation": "Continued after background agents",
     "continuationSystem": "Continued after background work",
-    "backgroundTurn": "Agent is reviewing background results…",
     "deferred": "Settings change will apply when background agents finish.",
     "applyNow": "Stop agents and apply now",
     "policyUnenforceable": "{{provider}} can't turn sub-agents off. Enable “Allow sub-agents” in this project's settings, or use another provider for this mission.",
@@ -483,8 +478,7 @@
     "count_one": "{{count}} agent",
     "count_other": "{{count}} agents",
     "finishedIn": "done in {{elapsed}}",
-    "delegatedHint": "Launched by Specrails on {{provider}} ({{model}}); its cost is counted separately.",
-    "answeringYou": "Answering your message"
+    "delegatedHint": "Launched by Specrails on {{provider}} ({{model}}); its cost is counted separately."
   },
   "sessionNotice": {
     "host_degraded": "Core sessions are unavailable for this project after repeated failures, so this turn ran on the classic transport (no background sub-agents). Retry once the cause is fixed.",
@@ -509,6 +503,12 @@
     "providerInactivity": "The provider stopped responding for too long, so the turn ended. Send your message again to continue.",
     "toolInactivity": "A tool ran too long without any provider activity, so the turn ended. Send your message again to continue, or ask the agent to split the step.",
     "generic": "The agent turn failed."
+  },
+  "turnEnd": {
+    "stopped": "You stopped it",
+    "closed": "Specrails was closed while it was answering",
+    "notStarted": "{{provider}} could not be started",
+    "noAnswer": "It ended without an answer"
   },
   "runStrip": {
     "decision": {
@@ -569,7 +569,9 @@
     "ariaLabel": "Mission conversation",
     "agentWorking": "Agent is working…",
     "agentReplied": "Agent replied",
-    "newMessages": "New messages",
+    "newMessages_one": "{{count}} new message",
+    "newMessages_other": "{{count}} new messages",
+    "toEnd": "Go to the end",
     "emptyElsewhere": "No messages have arrived from there yet."
   },
   "message": {
@@ -1031,10 +1033,22 @@
     "earlier_one": "{{count}} earlier tool call",
     "earlier_other": "{{count}} earlier tool calls",
     "summary": {
-      "tools_one": "Used {{count}} tool",
-      "tools_other": "Used {{count}} tools",
+      "read_one": "read {{count}} file",
+      "read_other": "read {{count}} files",
+      "search_one": "searched {{count}} time",
+      "search_other": "searched {{count}} times",
       "files_one": "edited {{count}} file",
       "files_other": "edited {{count}} files",
+      "run_one": "ran {{count}} command",
+      "run_other": "ran {{count}} commands",
+      "web_one": "checked the web {{count}} time",
+      "web_other": "checked the web {{count}} times",
+      "agent_one": "used {{count}} sub-agent",
+      "agent_other": "used {{count}} sub-agents",
+      "app_one": "{{count}} step in Specrails",
+      "app_other": "{{count}} steps in Specrails",
+      "tools_one": "used {{count}} tool",
+      "tools_other": "used {{count}} tools",
       "asked_one": "{{count}} asked for your OK",
       "asked_other": "{{count}} asked for your OK",
       "failed_one": "{{count}} failed",

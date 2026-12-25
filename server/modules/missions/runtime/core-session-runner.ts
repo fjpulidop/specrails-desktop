@@ -96,8 +96,8 @@ export interface CoreSessionTurnContext {
   log?: (line: string) => void
   /**
    * The runner settled without Core's completion of its input (Core moved on,
-   * a stop went unconfirmed, the supervisor healed it). If Core still runs or
-   * later runs that input, its turn must be projected (reply and spend) by the
+   * its host stopped, a stop went unconfirmed, the supervisor healed it). If Core still runs or
+   * later runs that input, the end of its turn must be projected (and its spend counted) by the
    * session projection instead: nobody follows it any more.
    */
   onReleased?: (inputId: string) => void
@@ -148,6 +148,8 @@ export interface CoreInvocationResult extends InvocationResult {
   errorCode?: string
   /** When Core started the turn (`turn.started` at), which may be later than the send when it queued the input. */
   coreTurnStartedAt?: string
+  /** The last turn of this input that Core said was over: `usage` is counted under it. None: Core has not said it, and it is counted when it does. */
+  closedTurnId?: string
   /** Core's typed cause of a failed turn (contract 5.25): the provider's service or network failed. */
   failure?: { kind: 'provider_unavailable'; network: boolean }
 }
@@ -214,6 +216,7 @@ export function createCoreSessionRunner(context: CoreSessionTurnContext): (hooks
     let inputStarted = false
     let interruptRequested = false
     let sendStarted = false
+    let closedTurnId: string | null = null
     let graceTimer: ReturnType<typeof setTimeout> | null = null
     let settled = false
     let lastSeq = 0
@@ -228,6 +231,8 @@ export function createCoreSessionRunner(context: CoreSessionTurnContext): (hooks
     // Interrupt delivery: inputs sent to cut the running turn, and whether the
     // cut turn ended so the runner now follows the correction's turn.
     const pendingInterrupts = new Set<string>()
+    /** What this runner sent, and what of it no turn has read yet. */
+    const sent = new Set([inputId]), unread = new Set([inputId])
     let awaitingCorrection = false
     let carriedUsage: Usage | null = null
     const unsubscribers: Array<() => void> = []
@@ -243,9 +248,14 @@ export function createCoreSessionRunner(context: CoreSessionTurnContext): (hooks
       resolveTurnOpen()
       context.onHandle?.(null)
       for (const unsubscribe of unsubscribers.splice(0)) unsubscribe()
+      // Whatever Core still does with what was sent is the projection's to tell: all of it when it has not said that the
+      // turn is over; else the message that arrived when the turn was ending, which gets one of its own.
+      if (sendStarted) for (const id of turnId && turnId === closedTurnId ? unread : sent) {
+        try { context.onReleased?.(id) } catch { /* projection hand-over is best-effort */ }
+      }
       if (extra.error) emit({ kind: 'error', message: extra.error })
       const usage = toNormalised(addUsage(carriedUsage, extra.usage))
-      resolveDone({ code, timedOut: false, spawnFailed: false, events, lastResultEvent: null, sessionId: providerRef ?? opts?.sessionId ?? null, stderrTail: '', child: null, ...(usage ? { usage } : {}), ...(turnId ? { coreTurnId: turnId } : {}), ...(turnStartedAt ? { coreTurnStartedAt: turnStartedAt } : {}), ...(extra.errorCode ? { errorCode: extra.errorCode } : {}), ...(extra.failure ? { failure: extra.failure } : {}) })
+      resolveDone({ code, timedOut: false, spawnFailed: false, events, lastResultEvent: null, sessionId: providerRef ?? opts?.sessionId ?? null, stderrTail: '', child: null, ...(usage ? { usage } : {}), ...(turnId ? { coreTurnId: turnId } : {}), ...(turnStartedAt ? { coreTurnStartedAt: turnStartedAt } : {}), ...(closedTurnId ? { closedTurnId } : {}), ...(extra.errorCode ? { errorCode: extra.errorCode } : {}), ...(extra.failure ? { failure: extra.failure } : {}) })
     }
     /** Core journaled the input: it can no longer be lost (receipt `received`). */
     const accepted = () => {
@@ -274,6 +284,7 @@ export function createCoreSessionRunner(context: CoreSessionTurnContext): (hooks
           if (event.inputId === inputId) accepted()
           return
         case 'input.state':
+          if (event.state !== 'queued') unread.delete(event.inputId)
           if (pendingInterrupts.has(event.inputId)) {
             if (event.state !== 'rejected' && event.state !== 'interrupted') return
             pendingInterrupts.delete(event.inputId)
@@ -302,6 +313,7 @@ export function createCoreSessionRunner(context: CoreSessionTurnContext): (hooks
           settleOrphaned({ closed: event.reason })
           return
         case 'turn.started':
+          for (const id of event.inputIds) unread.delete(id)
           if (event.inputIds.includes(inputId)) { turnId = event.turnId; turnStartedAt ??= event.at; started(event.turnId) }
           else if (awaitingCorrection && event.inputIds.some((id) => pendingInterrupts.has(id))) {
             // Follow the correction's turn: its output continues this user turn.
@@ -328,6 +340,7 @@ export function createCoreSessionRunner(context: CoreSessionTurnContext): (hooks
           return
         case 'turn.completed': {
           if (event.turnId !== turnId) return
+          closedTurnId = turnId
           // Core's measurement of the provider context (the mission's context ring reads it).
           if (event.context) emit({ kind: 'other', type: CORE_CONTEXT_USAGE_EVENT, raw: { ...event.context } })
           if (pendingInterrupts.size > 0) {
@@ -376,8 +389,6 @@ export function createCoreSessionRunner(context: CoreSessionTurnContext): (hooks
       void catchUp().catch(() => undefined).then(() => {
         if (settled) return
         if (!cause.closed && !cause.stopTimedOut && !cause.healed && pendingInterrupts.size > 0) return
-        // Core did not report this turn complete: whatever it still does with the input is projected.
-        try { context.onReleased?.(inputId) } catch { /* projection hand-over is best-effort */ }
         if (interruptRequested) finish(null)
         else if (cause.closed) finish(1, { error: `The agent session closed before the turn finished (${cause.closed}).` })
         else finish(0)
@@ -418,7 +429,6 @@ export function createCoreSessionRunner(context: CoreSessionTurnContext): (hooks
         // Another turn runs ahead of ours (Core queues the input behind it): not stuck.
         if (open) return 'running'
         // Core runs no turn yet holds our input (or lost it): release the mission.
-        try { context.onReleased?.(inputId) } catch { /* projection hand-over is best-effort */ }
         finish(1, { error: 'The agent session held this message without starting it. Specrails released the mission; send it again if it still matters.', errorCode: 'input_stranded' })
         return 'stranded'
       },
@@ -430,6 +440,7 @@ export function createCoreSessionRunner(context: CoreSessionTurnContext): (hooks
       open: () => !settled && (turnId !== null || awaitingCorrection),
       delivery: context.inputDelivery ?? 'steer',
       pendingInterrupts,
+      onSend: (id) => { sent.add(id); unread.add(id) },
     }))
 
     unsubscribers.push(
@@ -554,7 +565,7 @@ interface CoreSnapshotView {
  * tool boundary (`steer`), or cutting the turn when the person chose Interrupt
  * (or the session's default delivery is `interrupt`).
  */
-function createSteerSink(client: SessionHostClient, sessionId: string, options: { ready: () => Promise<boolean>; open: () => boolean; delivery: 'steer' | 'interrupt'; pendingInterrupts: Set<string> }): LiveInputSink {
+function createSteerSink(client: SessionHostClient, sessionId: string, options: { ready: () => Promise<boolean>; open: () => boolean; delivery: 'steer' | 'interrupt'; pendingInterrupts: Set<string>; onSend: (inputId: string) => void }): LiveInputSink {
   const { pendingInterrupts } = options
   return {
     acceptedReceipt: 'received',
@@ -565,6 +576,7 @@ function createSteerSink(client: SessionHostClient, sessionId: string, options: 
       // Registered before the request: Core may cut the turn before it answers.
       // Never `session.interrupt` first — the delivery itself cuts the turn.
       if (delivery === 'interrupt') pendingInterrupts.add(input.id)
+      options.onSend(input.id)
       try {
         await client.request('session.send', {
           sessionId,

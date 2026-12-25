@@ -7,7 +7,7 @@ import { setUpCloudProfiles } from './cloud-profiles-setup'
 import { cloudCallback } from './modules/cloud-profiles/adapters/http'
 import { bindProjectOwnership, ownershipOf } from './modules/cloud-profiles/runtime/binding'
 import type { CloudProfiles } from './modules/cloud-profiles/runtime/service'
-import { missionDeletedForGood } from './modules/cloud-profiles/runtime/mission-files'
+import { SHORTEST_REST_MS, missionDeletedForGood } from './modules/cloud-profiles/runtime/mission-files'
 import { chainBranchName, freeBranchName, headOf, setAsideUncommitted } from './spec-chain-host'
 import { defaultGitRunner } from './worktree-manager'
 import type { BuildEnv } from './modules/harness/runtime/build-service'
@@ -75,6 +75,7 @@ import { AgentChatManager } from './modules/missions/runtime/agent-chat-manager'
 import { MissionCoreSessions } from './modules/missions/runtime/mission-core-sessions'
 import { onBackgroundTurnEnded } from './modules/missions/runtime/mission-live'
 import { currentPlanStep, onPlanChanged } from './modules/missions/runtime/mission-plan'
+import { onPieceStored } from './modules/missions/runtime/turn-transcript'
 import { MissionConnectors } from './modules/missions/runtime/mission-connectors-discovery'
 import { projectConnectorAllowList } from './modules/missions/runtime/mission-connectors'
 import { agentCwdPath } from './modules/missions/runtime/agent-cwd-manager'
@@ -947,11 +948,14 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   const continuity = _continuity
   // In a cloud profile the other computers see how a build goes here: when a turn starts or ends, or its plan moves,
   // they are told now and not at the next round, every few seconds at most.
-  const tellOthers = paced((projectId) => ownershipOf(projectId).publish(), 4_000)
-  const missionMoved = (conversationId: string): void => {
+  const publish = (projectId: string): void => ownershipOf(projectId).publish()
+  // What an agent has finished saying goes with its whole mission, which has to have rested by then.
+  const tellOthers = paced(publish, 4_000), tellWhatWasSaid = paced(publish, SHORTEST_REST_MS + 1_000)
+  const missionMoved = (conversationId: string, tell = tellOthers): void => {
     const projectId = isCloudProfilesEnabled() ? getAgentConversation(registry.desktopDb, conversationId)?.pinned_project_id : null
-    if (projectId) tellOthers(projectId)
+    if (projectId) tell(projectId)
   }
+  onPieceStored((conversationId) => missionMoved(conversationId, tellWhatWasSaid))
   onPlanChanged(missionMoved)
   onBackgroundTurnEnded(missionMoved)
   agentChatManager.setTurnLifecycleObserver({

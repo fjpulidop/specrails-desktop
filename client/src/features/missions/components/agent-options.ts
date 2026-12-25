@@ -45,8 +45,10 @@ function parseOptionsTail(rawTail: string): string[] | null {
 }
 
 /** Extract a trailing ```options block from assistant content.
- *  Valid = JSON array of 2-8 non-empty strings, each ≤80 chars after trimming. */
-export function extractAgentOptions(content: string): ParsedAgentOptions {
+ *  Valid = JSON array of 2-8 non-empty strings, each ≤80 chars after trimming.
+ *  `isGrowing`: more of the content is to come, so a block without its end is taken out too: it is not known yet
+ *  whether it is valid, and it is not for reading. */
+export function extractAgentOptions(content: string, isGrowing = false): ParsedAgentOptions {
   // Scan fence occurrences FIRST-to-last and take the first one whose tail
   // validates: an occurrence of the literal ```options INSIDE a label of the
   // real (earlier) block must not shadow it. Occurrences preceded by another
@@ -55,8 +57,9 @@ export function extractAgentOptions(content: string): ParsedAgentOptions {
   let idx = content.indexOf(OPTIONS_FENCE)
   while (idx !== -1) {
     if (idx === 0 || content[idx - 1] !== '`') {
-      const options = parseOptionsTail(content.slice(idx + OPTIONS_FENCE.length))
-      if (options) return { body: content.slice(0, idx).replace(/\s+$/, ''), options }
+      const tail = content.slice(idx + OPTIONS_FENCE.length)
+      const options = parseOptionsTail(tail)
+      if (options || (isGrowing && !tail.includes('```'))) return { body: content.slice(0, idx).replace(/\s+$/, ''), options }
     }
     idx = content.indexOf(OPTIONS_FENCE, idx + 1)
   }

@@ -10,6 +10,7 @@ import type { GenerateOutput } from '../../code/runtime/file-summary-manager'
 import { getAgentConversation, listAgentMessages, type AgentMessage } from '../../agents/runtime/agent-store'
 import { agentCwdPath } from './agent-cwd-manager'
 import { decorateAgentInputMessages } from './agent-input-store'
+import { asTurns } from './turn-rows'
 import { reasoningEffortsForModel } from '../../../providers/runtime'
 
 // ─── "Ask about this": a side question about selected mission text ───────────
@@ -107,15 +108,15 @@ interface SideQuestionEvidence {
  * message). Returns null when the message is not part of the mission.
  */
 export function buildSideQuestionEvidence(
-  messages: readonly Pick<AgentMessage, 'id' | 'role' | 'content' | 'delivery_status'>[],
+  messages: readonly (Pick<AgentMessage, 'id' | 'role' | 'content' | 'delivery_status'> & Partial<Pick<AgentMessage, 'core_turn_id'>>)[],
   request: SideQuestionRequest,
   missionTitle: string | null,
 ): SideQuestionEvidence | null {
   const end = messages.findIndex((message) => message.id === request.throughMessageId)
   if (end < 0) return null
   const L = SIDE_QUESTION_LIMITS
-  const cut = messages.slice(0, end + 1)
-    .filter((message) => message.delivery_status !== 'cancelled' && message.delivery_status !== 'interrupted')
+  const cut = asTurns(messages.slice(0, end + 1)
+    .filter((message) => message.delivery_status !== 'cancelled' && message.delivery_status !== 'interrupted'))
   const history: Array<{ role: string; content: string }> = []
   let remaining = L.historyChars
   for (const message of cut.slice(-L.historyMessages).reverse()) {

@@ -9,10 +9,11 @@
  */
 import {
   acceptCriteria, activeCriteria, answerMark, applyReaderPass, changeIntentItem, deliveryGaps, dismissMark, effectiveRules,
-  mechanicalProblems, openFindings, openMarks, pendingAmendments, proposeIntent, readerScope, saveSpec, startBuilding, undeliveredChanges,
+  mechanicalProblems, openFindings, openMarks, pendingAmendments, proposeIntent, readerScope, saveSpec, startBuilding, undeliveredChanges, unprovenCriteria, validateRule,
   type ReaderFinding, type SpecRecord, type SpecRules,
 } from '../../../../server/modules/specs/domain/spec-record'
 import { AUTO_CHECK_PASSES, beginAutoCheck, endAutoCheck, nextPass, saveAutoChecked, settleMarks } from '../../../../server/modules/specs/domain/auto-check'
+import type { SpecProgress, TotalProgress } from '../../../../server/modules/specs/domain/spec-progress'
 import type { RailLogLine } from '../../features/specs/lib/spec-record'
 
 /** A stable stand-in for the server's content hash: what the reader has seen is compared by it. */
@@ -25,22 +26,30 @@ export const demoHash = (text: string): string => {
 const records = new Map<number, SpecRecord>()
 /** Cards that came from elsewhere, read as an Intent: they are Specs only once somebody touches them. */
 const cards = new Map<number, SpecRecord>()
+/** Specs whose card is in "Recently deleted": their record is kept, and no list shows them. */
+const deleted = new Set<number>()
 let projectRules: SpecRules | undefined
+/** What the person changed of them. */
+let changedRules: Partial<SpecRules> = {}
 const listeners = new Set<(record: SpecRecord) => void>()
 
 export const specWorld = {
   reset(seed: SpecRecord[], rules: SpecRules): void {
     records.clear()
     cards.clear()
+    deleted.clear()
     for (const record of seed) records.set(record.id, record)
     projectRules = rules
+    changedRules = {}
   },
   /** A Spec that did not exist: the agent has just written it down. */
   add(record: SpecRecord): SpecRecord { records.set(record.id, record); for (const listener of listeners) listener(record); return record },
   addCard(record: SpecRecord): void { cards.set(record.id, record) },
   get: (id: number): SpecRecord | undefined => records.get(id) ?? cards.get(id),
   persisted: (id: number): boolean => records.has(id),
-  all: (): SpecRecord[] => [...records.values()],
+  all: (): SpecRecord[] => [...records.values()].filter(({ id }) => !deleted.has(id)),
+  delete(id: number): void { deleted.add(id) },
+  undelete(id: number): void { deleted.delete(id) },
   ofConversation: (conversationId: string): SpecRecord | undefined => [...records.values()].find(record => record.conversationId === conversationId),
   onChange(listener: (record: SpecRecord) => void): () => void { listeners.add(listener); return () => listeners.delete(listener) },
   /** Applies a change with the domain's own rules; a refusal is thrown as the server would answer it. */
@@ -55,7 +64,16 @@ export const specWorld = {
   /** Something around the Spec moved (a check, a merge): the screens read it again. */
   touch(id: number): void { const record = records.get(id); if (record) for (const listener of listeners) listener(record) },
   start: (id: number, mode: 'live' | 'alone', conversationId?: string): SpecRecord => specWorld.change(id, (record, now) => startBuilding(record, mode, now, conversationId)),
-  rules: (): SpecRules => projectRules!,
+  rules: (): SpecRules => effectiveRules(projectRules!, changedRules),
+  /** What GET …/spec-rules answers, after changing one of them (no value: back to the built-in one). */
+  projectRules(rule?: string, value?: unknown) {
+    if (rule !== undefined) {
+      if (value !== undefined) validateRule(rule, value)
+      const { [rule as keyof SpecRules]: _before, ...others } = changedRules
+      changedRules = value === undefined ? others : { ...others, [rule]: value }
+    }
+    return { rules: specWorld.rules(), changed: Object.keys(changedRules), defaults: projectRules! }
+  },
 }
 
 /** What GET …/record and every change of a record answer. */
@@ -68,9 +86,11 @@ export interface BuildFacts {
   /** The content as it is now; it changes with each edit of the agent. */
   candidateHash?: string
   verification?: { status: string; deliverable: boolean; at: string; candidateHash: string; checks: unknown[] }
-  usage?: { workedMs: number; spentUsd: number | null; turns: number; turnLive: boolean; held: 'no' | 'quota' | 'network' }
+  usage?: { workedMs: number; spentUsd: number | null; turns: number; turnLive: boolean; held: 'no' | 'quota' | 'network'; /** Of one that another computer builds. */ workingSince?: string; step?: SpecProgress['step']; /** With what the other computers did in it. */ total?: TotalProgress }
   repositories?: Array<{ id: string; name: string; path: string; branch: string; baseBranch?: string }>
   delivering?: boolean
+  /** The criteria proven by commands that another computer wrote and nobody has accepted on this one. */
+  notAccepted?: string[]
   /** What the supervisor of a rail has written down. */
   log?: RailLogLine[]
 }
@@ -84,14 +104,14 @@ export function unread(record: SpecRecord): boolean {
 
 /** What GET …/build/state answers: the Spec, the rules in force and what stands between it and a delivery. */
 export function standingView(record: SpecRecord, facts: BuildFacts = {}, standing?: string) {
-  const { candidateHash, verification } = facts
+  const { candidateHash, verification, notAccepted } = facts
   return {
-    record, summary: summarize(record), rules: effectiveRules(projectRules!, record.rules),
+    record, summary: summarize(record, notAccepted), rules: effectiveRules(specWorld.rules(), record.rules),
     ...(candidateHash ? { candidateHash } : {}),
     ...(verification ? { verification, lastVerification: verification } : {}),
     ...(facts.usage ? { usage: facts.usage } : {}),
     ...(facts.repositories ? { workspace: { repositories: facts.repositories } } : {}),
-    gaps: record.state === 'intent' ? [] : deliveryGaps(record, candidateHash, verification),
+    gaps: record.state === 'intent' ? [] : deliveryGaps(record, candidateHash, verification, notAccepted),
     supervisor: { log: facts.log ?? [], ...(facts.log?.length ? { last: facts.log[facts.log.length - 1] } : {}) }, delivering: facts.delivering === true,
     ...(standing ? { standing } : {}),
     ...(record.state === 'intent' ? { unread: unread(record) } : {}),
@@ -100,11 +120,11 @@ export function standingView(record: SpecRecord, facts: BuildFacts = {}, standin
 }
 
 /** The same summary the server's `summarizeSpec` gives (it sits beside file code, so it is repeated here). */
-export function summarize(record: SpecRecord) {
-  const criteria = activeCriteria(record)
+export function summarize(record: SpecRecord, notAccepted: readonly string[] = []) {
+  const criteria = activeCriteria(record), unproven = unprovenCriteria(record, notAccepted)
   return {
     id: record.id, state: record.state, ...(record.mode ? { mode: record.mode } : {}), ...(record.conversationId ? { conversationId: record.conversationId } : {}), title: record.title,
-    criteria: { total: criteria.length, accepted: criteria.filter(criterion => criterion.accepted).length, proven: criteria.filter(criterion => record.proofs.some(proof => proof.criterionId === criterion.id)).length, judgement: criteria.filter(criterion => criterion.kind === 'judgement').length },
+    criteria: { total: criteria.length, accepted: criteria.filter(criterion => criterion.accepted).length, proven: criteria.length - unproven.length, judgement: criteria.filter(criterion => criterion.kind === 'judgement').length },
     decisions: record.decisions.length, amendments: { applied: record.amendments.filter(item => item.state === 'applied').length, pending: pendingAmendments(record).length },
     marks: openMarks(record).length, findings: { open: openFindings(record).length, blocking: openFindings(record, true).length },
     ...(record.stop ? { stop: record.stop } : {}),

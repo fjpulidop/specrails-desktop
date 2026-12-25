@@ -251,6 +251,8 @@ interface AgentConversationRaw {
   origin_client?: string | null
   /** Written by an older version (helper roles of a mission); the column stays and is not read. */
   role_routing?: string | null
+  /** For whoever keeps a copy of it (migration 60). */
+  changes?: number
   home_computer?: string | null
   home_working_since?: string | null
   created_at: string
@@ -259,7 +261,7 @@ interface AgentConversationRaw {
 
 function mapConversation(row: AgentConversationRaw | undefined): AgentConversation | undefined {
   if (!row) return undefined
-  const { archived_at, favorited_at, fork_source, context_usage, origin, origin_client, role_routing: _unread, tier_level: _level, home_computer, home_working_since, ...fields } = row
+  const { archived_at, favorited_at, fork_source, context_usage, origin, origin_client, role_routing: _unread, tier_level: _level, changes: _changes, home_computer, home_working_since, ...fields } = row
   const elsewhere = missionElsewhere({ home_computer, home_working_since })
   const contextUsage = parseContextUsageSnapshot(context_usage)
   return { ...fields, ...(fork_source ? { forkSource: JSON.parse(fork_source) as AgentForkSource } : {}), archivedAt: archived_at, favorite: favorited_at != null, ...(contextUsage ? { contextUsage } : {}), ...(origin === 'mcp' ? { origin: 'mcp' as const, ...(origin_client ? { origin_client } : {}) } : {}), ...(elsewhere ? { elsewhere } : {}) }
@@ -424,9 +426,18 @@ export function markAgentMessageSurface(db: DbInstance, messageId: string, surfa
   db.prepare('UPDATE agent_messages SET surface = ? WHERE id = ?').run(surface, messageId)
 }
 
+/** The clock of the database, with milliseconds: two rows of the same second keep their order. */
+const ROW_NOW = "strftime('%Y-%m-%d %H:%M:%f', 'now')"
+/** A time as the rows keep it; now, when it is not one. */
+const rowTime = (iso: string): string => new Date(Date.parse(iso) || Date.now()).toISOString().slice(0, 23).replace('T', ' ')
+
 export function addAgentMessage(
   db: DbInstance,
   input: {
+    /** The one it always has, for a row that can be written more than once: the next times change its content and nothing else. */
+    id?: string
+    /** When it began and ended (ISO), for a row that is written after the fact. */
+    span?: { startedAt: string; endedAt: string }
     conversationId: string
     role: AgentMessageRole
     content: string
@@ -440,27 +451,31 @@ export function addAgentMessage(
     byOrder?: string
   },
 ): AgentMessage {
-  const id = randomUUID()
+  const id = input.id ?? randomUUID()
   const attachmentIds = input.attachmentIds && input.attachmentIds.length ? JSON.stringify(input.attachmentIds) : null
   const contextRefs = input.contextRefs && input.contextRefs.length ? JSON.stringify(input.contextRefs) : null
-  db.prepare(
-    'INSERT INTO agent_messages (id, conversation_id, role, content, attachment_ids, context_refs, turn_origin, core_turn_id, by_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-  ).run(id, input.conversationId, input.role, input.content, attachmentIds, contextRefs, input.turnOrigin ?? null, input.coreTurnId ?? null, input.byOrder ?? null)
-  // Touch the parent so the list stays ordered by latest activity.
-  db.prepare("UPDATE agent_conversations SET updated_at = datetime('now') WHERE id = ?").run(input.conversationId)
+  db.prepare(`INSERT INTO agent_messages (id, conversation_id, role, content, attachment_ids, context_refs, turn_origin, core_turn_id, by_order, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, ${ROW_NOW})) ON CONFLICT(id) DO UPDATE SET content = excluded.content`)
+    .run(id, input.conversationId, input.role, input.content, attachmentIds, contextRefs, input.turnOrigin ?? null, input.coreTurnId ?? null, input.byOrder ?? null, input.span ? rowTime(input.span.startedAt) : null)
+  // Touch the parent so the list stays ordered by latest activity: what is written after the fact does not move it up.
+  if (input.span) {
+    const activeAt = rowTime(input.span.endedAt).slice(0, 19)
+    db.prepare('UPDATE agent_conversations SET updated_at = ? WHERE id = ? AND updated_at < ?').run(activeAt, input.conversationId, activeAt)
+  } else db.prepare("UPDATE agent_conversations SET updated_at = datetime('now') WHERE id = ?").run(input.conversationId)
   return mapMessage(db.prepare('SELECT * FROM agent_messages WHERE id = ?').get(id) as AgentMessageRaw)
 }
 
 /** Caller owns the snapshot transaction and attachment rollback. Never copy input
- * admission rows or Core turn/session IDs: inherited history cannot replay work. */
+ * admission rows or Core session IDs: inherited history cannot replay work. The
+ * turn of a message is copied to tell which of them are one answer. */
 export function copyAgentHistory(db: DbInstance, targetId: string, messages: readonly AgentMessage[]): void {
   const insert = db.prepare(`INSERT INTO agent_messages
-    (id, conversation_id, role, content, attachment_ids, context_refs, intent, created_at, source_message_id, source_delivery_status, remote_files, by_order)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    (id, conversation_id, role, content, attachment_ids, context_refs, intent, created_at, source_message_id, source_delivery_status, remote_files, by_order, turn_origin, core_turn_id)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
   for (const message of messages) {
     insert.run(randomUUID(), targetId, message.role, message.content,
       JSON.stringify(message.attachment_ids), JSON.stringify(message.context_refs),
-      JSON.stringify(message.intents), message.created_at, message.id, message.delivery_status ?? null, message.remote_files ? JSON.stringify(message.remote_files) : null, message.by_order ?? null)
+      JSON.stringify(message.intents), message.created_at, message.id, message.delivery_status ?? null, message.remote_files ? JSON.stringify(message.remote_files) : null, message.by_order ?? null, message.turn_origin ?? null, message.core_turn_id ?? null)
   }
 }
 

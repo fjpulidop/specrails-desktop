@@ -16,7 +16,7 @@ export function useSharedMissions(core: AgentChatCore, opts: {
   refreshConversations: () => Promise<void>
   requestResync: () => void
 }) {
-  const { setActive, activeIdRef, metadataVersion, changeVersionsRef, conversationCacheRef, inflightConversationRef, transcriptEventsRef } = core
+  const { setActive, activeIdRef, metadataVersion, changeVersionsRef, conversationCacheRef, inflightConversationRef, heardRowsRef } = core
   const { setConversations, refreshConversations, requestResync } = opts
   const listTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   useEffect(() => () => { if (listTimer.current) clearTimeout(listTimer.current); listTimer.current = null }, [])
@@ -25,9 +25,8 @@ export function useSharedMissions(core: AgentChatCore, opts: {
     changeVersionsRef.current.set(id, (changeVersionsRef.current.get(id) ?? 0) + 1)
     conversationCacheRef.current.delete(id)
     inflightConversationRef.current.delete(id)
-    // The rows of past events are saved by now, and maybe newer there; a note of a failed turn is only here.
-    const held = transcriptEventsRef.current.get(id)
-    if (held) transcriptEventsRef.current.set(id, held.filter((row) => row.id.startsWith('err-')))
+    // The rows that were heard are saved by now, and maybe newer there.
+    heardRowsRef.current.delete(id)
     if (id === activeIdRef.current) requestResync()
     listTimer.current ??= setTimeout(() => { listTimer.current = null; void refreshConversations() }, LIST_GAP_MS)
   }, [refreshConversations, requestResync])

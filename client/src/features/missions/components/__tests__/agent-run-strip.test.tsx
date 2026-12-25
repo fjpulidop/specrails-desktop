@@ -63,6 +63,7 @@ import * as agentApi from '../../lib/agent-api'
 import type { AgentMessage as ApiAgentMessage } from '../../lib/agent-api'
 import { AgentChatProvider, useAgentChat } from '../../context/AgentChatContext'
 import { AgentConversationView } from '../AgentConversationView'
+import { turnEvents } from '../../lib/__tests__/turn-events'
 import { MissionExtensionsProvider, type MissionExtensions, type MissionLiveRun } from '../../context/MissionExtensionsContext'
 import { RunPrimaryButton } from '../run-primary'
 
@@ -182,6 +183,36 @@ describe('strip panel', () => {
     fireEvent.keyDown(panel(), { key: 'Escape' })
     expect(panel()).toHaveAttribute('data-open', 'false')
     expect(document.activeElement).toBe(toggle)
+  })
+
+  it('takes the room there is above the strip, and gives it back when the composer under it grows', async () => {
+    // What holds the strip and not the composer is as tall as the strip, which starts at `top`; the column they are in starts at 100.
+    let top = 700
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const isAsTall = this.contains(strip()) && !this.contains(screen.getByRole('textbox'))
+      return new DOMRect(0, isAsTall ? top : 100, 800, isAsTall ? 40 : 640)
+    })
+    const watched: Array<[Element, ResizeObserverCallback]> = []
+    vi.stubGlobal('ResizeObserver', class {
+      tell: ResizeObserverCallback
+      constructor(tell: ResizeObserverCallback) { this.tell = tell }
+      observe(part: Element): void { watched.push([part, this.tell]) }
+      unobserve(): void {}
+      disconnect(): void {}
+    })
+    await renderPanel([run('spec', 'Spec', 'decision')], [
+      { id: 'a1', conversation_id: 'c1', role: 'assistant', content: 'hello there', created_at: '' },
+    ])
+    await screen.findByTestId('mission-run-strip')
+    await openPanel()
+    expect(panel()).toHaveStyle({ maxHeight: '588px' })
+    // The column is as tall as it was: only the conversation, which gives the composer its room, is told that it changed.
+    top = 660
+    const said = screen.getByText('hello there')
+    act(() => { for (const [part, tell] of watched) if (part.contains(said) && !part.contains(strip())) tell([], {} as ResizeObserver) })
+    expect(panel()).toHaveStyle({ maxHeight: '548px' })
+    vi.unstubAllGlobals()
+    rect.mockRestore()
   })
 
   it('a click in the conversation closes the panel', async () => {
@@ -375,11 +406,12 @@ describe('thinking halo on the composer dock', () => {
     const inputBox = within(dockCard).getByTestId('agent-composer-box')
     expect(inputBox).toHaveClass('rounded-panel')
     expect(dockCard.querySelector('[data-testid="agent-thinking-halo"]')?.parentElement).toBe(inputBox)
-    await act(async () => { wsHandler!({ type: 'agent_stream', conversationId: 'c1', delta: 'Thinking' }) })
+    const turn = turnEvents(wsHandler!, 'c1')
+    await act(async () => { turn.say('Thinking done') })
     expect(within(dockCard).getByTestId('agent-thinking-halo')).toHaveAttribute('data-active', 'true')
     expect(within(dockCard).getByTestId('builder-halo')).toHaveStyle({ inset: '-1px' })
     expect(within(dockCard).getByTestId('builder-halo').firstElementChild).toHaveAttribute('style', expect.stringContaining('var(--radius-panel)'))
-    await act(async () => { wsHandler!({ type: 'agent_done', conversationId: 'c1', fullText: 'Thinking done' }) })
+    await act(async () => { turn.close(); turn.done() })
     expect(within(dockCard).getByTestId('agent-thinking-halo')).toHaveAttribute('data-active', 'false')
     await act(async () => { setEffectsPrefs({ agentThinkingHalo: false }) })
     expect(within(dockCard).queryByTestId('agent-thinking-halo')).toBeNull()

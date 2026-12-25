@@ -47,7 +47,7 @@ import { getAdapter } from '../../../providers/registry'
 import { _resetAgentCapabilitiesForTest, revokeAgentCapability } from '../../../mcp/agent-capability'
 import { SessionRequestError, type InitializeResult, type SessionEvent, type SessionEventEnvelope, type SessionHostClient } from '../../agent-sessions'
 import { SessionHostRegistry } from '../../agent-sessions/runtime/session-host-registry'
-import { addAgentMessage, createAgentConversation, findAgentSystemMessages, getAgentConversation, updateAgentConversation } from '../../agents/runtime/agent-store'
+import { addAgentMessage, createAgentConversation, findAgentSystemMessages, getAgentConversation, listAgentMessages, updateAgentConversation } from '../../agents/runtime/agent-store'
 import { AgentChatManager } from './agent-chat-manager'
 // The build turn's instructions (harness/runtime/build-turns.ts), the persona every build session opens with.
 import { BUILD_INSTRUCTIONS as FLOW_SYSTEM_PROMPT } from '../../harness/domain/instructions'
@@ -142,7 +142,7 @@ class FakeCoreHost implements SessionHostClient {
     const journal = this.journals.get(sessionId) ?? []
     this.journals.set(sessionId, journal)
     for (const body of bodies) {
-      const envelope = { sessionId, seq: journal.length + 1, event: { ...body, at: '2026-10-21T10:00:00.000Z' } as SessionEvent }
+      const envelope = { sessionId, seq: journal.length + 1, event: { ...body, at: new Date().toISOString() } as SessionEvent }
       journal.push(envelope)
       for (const listener of this.events) listener(envelope)
     }
@@ -445,9 +445,10 @@ describe('Intent turns in missions', () => {
     expect(doneCount()).toBe(0)
     host.emit('flow:f1', [{ type: 'turn.completed', turnId: `t${host.turn}`, status: 'completed', text: 'partial and blue', usage }])
     await waitFor(() => doneCount() === 1)
-    // The text before the steer was checkpointed ahead of the person's message; the reply continues after it.
-    expect(broadcasts.find((message) => message.type === 'agent_steered')).toMatchObject({ deliveryStatus: 'delivered', deliveryReceipt: 'received', assistantSegment: { content: 'partial' } })
-    expect(broadcasts.find((message) => message.type === 'agent_done')).toMatchObject({ fullText: 'and blue' })
+    // What the agent was saying goes on: the message does not cut it in two.
+    expect(broadcasts.find((message) => message.type === 'agent_steered')).toMatchObject({ deliveryStatus: 'delivered', deliveryReceipt: 'received' })
+    expect(broadcasts.find((message) => message.type === 'agent_done')).toMatchObject({ fullText: 'partial and blue' })
+    expect(listAgentMessages(db, conversation.id).map(({ role, content }) => [role, content])).toEqual([['user', 'start building'], ['assistant', 'partial and blue'], ['user', 'also use blue']])
   })
 
   it('mid-turn input in Intent interrupts the running turn only when the person chose Interrupt (no session.interrupt first)', async () => {
@@ -987,7 +988,7 @@ describe('Intent turns in missions', () => {
     const mission = (projectId = 'p1') => createAgentConversation(db, { provider: 'claude', model: 'haiku', pinnedProjectId: projectId })
     const building = (coreSessionId: string, spec = 1): IntentTurn => ({ ...flowTurn(), flowId: `spec-${spec}`, coreSessionId })
     const said = (conversationId: string) => (db.prepare("SELECT content FROM agent_messages WHERE conversation_id = ? AND role = 'assistant' ORDER BY rowid").all(conversationId) as Array<{ content: string }>).map(({ content }) => content)
-    const methods = (core: FakeCoreHost, sessionId: string) => core.requests.filter((request) => request.params.sessionId === sessionId && request.method !== 'session.send').map((request) => request.method)
+    const methods = (core: FakeCoreHost, sessionId: string) => core.requests.filter((request) => request.params.sessionId === sessionId && !['session.send', 'session.events'].includes(request.method)).map((request) => request.method)
     beforeEach(async () => {
       await manager.shutdown()
       addProject(db, { id: 'p1', slug: 'shop', name: 'Shop', path: '/repos/shop' })

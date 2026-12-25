@@ -3,7 +3,7 @@ import * as answers from '../../../../server/mobile/mobile-redact'
 import { documentName, type JsonObject } from '../../../../server/modules/cloud-profiles/domain/contract'
 import { open, type Options } from '../door'
 import { createAccount, PROFILE_ID, SERVER } from './account'
-import { ATLAS, atlas, NOW } from './documents'
+import { ATLAS, atlas, NOW, PLAN_MISSION, RESET_MISSION } from './documents'
 import { createIndexedDb } from './indexed-db'
 import { letIn, openPhone, readingPhone, REDIRECT } from './phone'
 
@@ -112,5 +112,16 @@ describe('the door', () => {
     account.requests.length = 0
     phone.around.heard('online')
     await vi.waitFor(() => expect(account.requests.length).toBeGreaterThan(0))
+  })
+
+  it('looks more often while an agent works in the mission that is on the screen', async () => {
+    const { phone } = await readingPhone(atlas()), planned = vi.spyOn(globalThis, 'setTimeout')
+    /** How long it waits to look again, with these missions on the screen. */
+    function waits(...conversationIds: string[]): number | undefined {
+      planned.mockClear()
+      phone.door.send(JSON.stringify({ type: 'watch_missions', conversationIds }))
+      return planned.mock.calls.at(-1)?.[1]
+    }
+    expect([waits(PLAN_MISSION), waits(PLAN_MISSION, RESET_MISSION), waits()]).toEqual([10_000, 4_000, 10_000])
   })
 })

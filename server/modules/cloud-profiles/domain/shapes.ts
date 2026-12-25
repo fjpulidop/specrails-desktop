@@ -117,7 +117,7 @@ const decided = object({ kind: short, proposalIndex: count, status: short }, { a
 /** Something a message names. */
 const reference = object({ kind: short }, { id: text, label: text, token: text, scope: anObject, metadata: anObject })
 const message = object({ id: matching(/^[^\0-\x1f]{1,200}$/), role: oneOf('user', 'assistant', 'system'), content: text, at: moment }, {
-  delivery: oneOf('interrupted', 'cancelled'), turnOrigin: short, surface: short, intent: listOf(decided), refs: listOf(reference), files: texts, byOrder: short,
+  delivery: oneOf('interrupted', 'cancelled'), turnOrigin: short, turn: short, surface: short, intent: listOf(decided), refs: listOf(reference), files: texts, byOrder: short,
 })
 const used = object({ workedMs: amount, turns: count }, { spentUsd: orNull(amount) })
 const mission = object({ provider: short, createdAt: moment, home: short, messages: listOf(message) }, {

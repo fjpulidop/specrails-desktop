@@ -14,6 +14,7 @@ import { MobileWsBridge } from '../../../../server/mobile/mobile-ws'
 import type { V2ToolDef } from '../../../../server/mcp/v2/core/registry'
 import { inboxTool } from '../../../../server/mcp/v2/tools/inbox'
 import { insightsTool } from '../../../../server/mcp/v2/tools/insights'
+import { integrationsTool } from '../../../../server/mcp/v2/tools/integrations'
 import { missionsTool } from '../../../../server/mcp/v2/tools/missions'
 import { overviewTool } from '../../../../server/mcp/v2/tools/overview'
 import { projectsTool } from '../../../../server/mcp/v2/tools/projects'
@@ -21,6 +22,7 @@ import { providersTool } from '../../../../server/mcp/v2/tools/providers'
 import { settingsTool } from '../../../../server/mcp/v2/tools/settings'
 import { specsTool } from '../../../../server/mcp/v2/tools/specs'
 import { systemTool } from '../../../../server/mcp/v2/tools/system'
+import { liveTurnEnded, liveTurnMoved, liveTurnOf, liveTurnStarted } from '../../../../server/modules/missions/runtime/mission-live'
 import type { WsMessage } from '../../../../server/types'
 import type { PageRouter } from '../../server-in-page/stand-ins/express'
 import { toolsInThePage } from '../../server-in-page/tools'
@@ -29,8 +31,19 @@ import { missionWorld } from '../world/mission-world'
 import type { OpenCompanionDoor } from './protocol'
 import { demoDb, forgetSettings, listProjects } from './stand-ins/databases'
 
-const TOOLS: readonly V2ToolDef[] = [overviewTool, inboxTool, projectsTool, specsTool, missionsTool, insightsTool, settingsTool, providersTool, systemTool]
+const TOOLS: readonly V2ToolDef[] = [overviewTool, inboxTool, projectsTool, specsTool, missionsTool, insightsTool, settingsTool, providersTool, integrationsTool, systemTool]
 const PHONE = 'demo-phone'
+
+/** The gateway reads which turns run, and what is being written, in the server's own record of them. Here the news of them fill it. */
+function keepLive(message: WsMessage): void {
+  if (message.type === 'agent_done') liveTurnEnded(message.conversationId, 'person')
+  if (message.type !== 'agent_stream' && message.type !== 'agent_tool' && message.type !== 'agent_tool_result') return
+  const { conversationId, turnId, origin, timestamp } = message
+  if (liveTurnOf(conversationId, 'person')?.turnId !== turnId) liveTurnStarted(conversationId, 'person', { turnId, origin, startedAt: timestamp })
+  if (message.type !== 'agent_stream') return
+  const { messageId, startedAt, offset, delta } = message
+  liveTurnMoved(conversationId, turnId, messageId, { change: 'grew', offset, delta, piece: { kind: 'said', index: 0, messageId: null, startedAt, text: missionWorld.live(conversationId).streamingText } })
+}
 
 export const openCompanionDoor: OpenCompanionDoor = send => {
   forgetSettings()
@@ -43,7 +56,10 @@ export const openCompanionDoor: OpenCompanionDoor = send => {
     readyState: 1, send: text => send(JSON.parse(text)), on: (event, listener) => { heard.set(event, listener) },
     ping: () => heard.get('pong')?.(), terminate: () => undefined, close: () => undefined,
   }, PHONE)
-  const deaf = onBroadcast(message => bus.publish(message as unknown as WsMessage))
+  const deaf = onBroadcast(message => {
+    keepLive(message as unknown as WsMessage)
+    bus.publish(message as unknown as WsMessage)
+  })
 
   async function answer({ id, method = 'GET', path = '', body = {} }: { id?: unknown; method?: string; path?: string; body?: unknown }): Promise<void> {
     const route = path.replace(/^\/v1/, '').split('?')[0]!

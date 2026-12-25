@@ -33,7 +33,7 @@ const SINCE = '2026-12-21T09:12:30.000Z'
 const READS: Record<string, () => unknown> = {
   isBusy: () => false, pendingMessages: () => [], conversationLive: () => ({ isStreaming: false, streamingText: '' }), supervisorState: () => ({ hold: null, lastHeal: null }),
   missionPlanReminder: () => ({ settings: {}, overrides: {} }), sessionState: () => null, limitContinueAt: () => null, networkWait: () => null, activeTurns: () => ({ turns: [], sessions: [] }),
-  isFlowActive: () => false, notifyConversationCreated: () => {}, notifyTitle: () => {}, closeCoreSession: async () => {}, upsertSystemRow: () => null, sessionRenewal: () => ({ state: () => null }),
+  isFlowActive: () => false, notifyConversationCreated: () => {}, notifyTitle: () => {}, closeCoreSession: async () => {}, upsertSystemRow: () => null, sessionRenewal: () => ({ state: () => null }), cutTurnsRead: async () => {},
 }
 const manager = new Proxy({}, { get: (_target, name) => READS[String(name)] ?? ((id: unknown) => { reached.push(`${String(name)} ${String(id)}`); return null }) }) as AgentChatManager
 

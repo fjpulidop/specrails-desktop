@@ -2,7 +2,7 @@ import { beforeEach, describe, it, expect, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 
 import { AgentSubagentsCard, SUBAGENTS_AUTO_OPEN_MAX, _resetSubagentChoicesForTest } from '../AgentSubagentsCard'
-import { AgentBackgroundTurn, AgentDeferredChangeNotice, AgentSessionNotices, AgentTurnOriginLabel } from '../AgentSessionIndicators'
+import { AgentDeferredChangeNotice, AgentSessionNotices, AgentTurnOriginLabel } from '../AgentSessionIndicators'
 import type { AgentSubagent } from '../../lib/agent-api'
 
 const node = (over: Partial<AgentSubagent> = {}): AgentSubagent => ({
@@ -248,34 +248,16 @@ describe('sub-agent results', () => {
 })
 
 describe('session indicators', () => {
-  it('background turn shows a placeholder, then the streamed text', () => {
-    const { rerender } = render(<AgentBackgroundTurn turn={{ turnId: 'bg', origin: 'subagent', triggeredBy: [], text: '' }} />)
-    expect(screen.getByText('Agent is reviewing background results…')).toBeInTheDocument()
-    expect(screen.getByTestId('agent-turn-origin')).toHaveTextContent('Continued after background agents')
-    rerender(<AgentBackgroundTurn turn={{ turnId: 'bg', origin: 'system', triggeredBy: [], text: 'All three agents finished.' }} />)
-    expect(screen.getByText('All three agents finished.')).toBeInTheDocument()
-    expect(screen.getByTestId('agent-turn-origin')).toHaveTextContent('Continued after background work')
-  })
-
   it('origin label and deferred notice', async () => {
-    render(<AgentTurnOriginLabel origin="subagent" />)
+    const { rerender } = render(<AgentTurnOriginLabel origin="subagent" />)
+    expect(screen.getByTestId('agent-turn-origin')).toHaveTextContent('Continued after background agents')
+    rerender(<AgentTurnOriginLabel origin="system" />)
+    expect(screen.getByTestId('agent-turn-origin')).toHaveTextContent('Continued after background work')
     const onApplyNow = vi.fn().mockResolvedValue(undefined)
     render(<AgentDeferredChangeNotice onApplyNow={onApplyNow} />)
     expect(screen.getByTestId('agent-deferred-change')).toHaveTextContent('Settings change will apply when background agents finish.')
     fireEvent.click(screen.getByRole('button', { name: 'Stop agents and apply now' }))
     await waitFor(() => expect(onApplyNow).toHaveBeenCalledTimes(1))
-  })
-})
-
-describe('AgentActivityChip with sub-agents', () => {
-  it('names the launched sub-agent on agent-spawn tools only', async () => {
-    const { AgentActivityChip } = await import('../AgentActivityChip')
-    const { rerender } = render(<AgentActivityChip tool="Agent" agentDescription="Scan the repo" />)
-    expect(screen.getByText('Agent · Scan the repo')).toBeInTheDocument()
-    rerender(<AgentActivityChip tool="spawnAgent" agentDescription={null} />)
-    expect(await screen.findByText('Agent')).toBeInTheDocument()
-    rerender(<AgentActivityChip tool="Read" agentDescription="Scan the repo" />)
-    expect(await screen.findByText('Reading')).toBeInTheDocument()
   })
 })
 

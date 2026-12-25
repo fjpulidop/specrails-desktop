@@ -15,9 +15,9 @@ function refOf(ref: Json, projectId: string): Json {
   const isOwn = (ref.kind === 'project' && ref.id === '') || (ref.kind === 'alias' && ref.id === 'current:'), { scope } = ref
   return { ...ref, ...(isOwn ? { id: `${ref.id as string}${projectId}` } : {}), ...(isObject(scope) ? { scope: { ...(Object.hasOwn(scope, 'projectId') ? {} : { projectId }), ...scope } } : {}) }
 }
-const messageOf = (mission: string, projectId: string, { id, role, content, at, delivery, turnOrigin, surface, intent, refs, files }: MissionMessage) => ({
+const messageOf = (mission: string, projectId: string, { id, role, content, at, delivery, turnOrigin, turn, surface, intent, refs, files }: MissionMessage) => ({
   id, conversation_id: mission, role, content, created_at: at, attachment_ids: [], context_refs: (refs ?? []).map(ref => refOf(ref, projectId)), intents: Array.isArray(intent) ? intent : [], remote_files: files ?? [],
-  ...(delivery ? { delivery_status: delivery } : {}), ...(turnOrigin ? { turn_origin: turnOrigin } : {}), ...(surface ? { surface } : {}),
+  ...(delivery ? { delivery_status: delivery } : {}), ...(turnOrigin ? { turn_origin: turnOrigin } : {}), ...(turn ? { core_turn_id: turn } : {}), ...(surface ? { surface } : {}),
 }) as unknown as AgentMessage
 
 /** Where `needle` is in a text, folded as the search folds it. A letter with its accent is one letter here and two there. */

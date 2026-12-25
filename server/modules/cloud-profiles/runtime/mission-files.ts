@@ -2,8 +2,8 @@
  * The missions of a shared project as documents, and back (`DocumentSource` in `ports.ts`).
  *
  * They stay in the tables of every other mission, with the same ids on every computer: what arrives is a mission like any
- * other, and what makes it of another computer is its `home_computer`. What never travels (sessions, turns, sub-agents, the
- * files themselves) is not in a document, and what arrives keeps it as it was.
+ * other, and what makes it of another computer is its `home_computer`. What never travels (sessions, what each turn cost,
+ * sub-agents, the files themselves) is not in a document, and what arrives keeps it as it was.
  *
  * Nothing said is lost: a message that the cloud has and this computer has not is put back, and one that is only here goes
  * up. Only what the app writes itself (`system`) can be taken back. A mission is deleted when somebody deleted it, never
@@ -12,11 +12,11 @@
  * It is asked every few seconds: a mission is only read again when something of it, or of what the cloud has of it, changed.
  */
 import path from 'path'
-import { createHash } from 'crypto'
 import type { DbInstance } from '../../../db'
 import { archiveAgentConversation, softDeleteAgentConversation } from '../../agents/runtime/agent-store'
 import { setMissionHome } from '../../agents/runtime/mission-home'
 import { MISSION_PLAN_KIND, forgetMissionPlan } from '../../missions/runtime/mission-plan'
+import { TURN_WORK_KIND } from '../../missions/runtime/turn-rows'
 import { documentName, type Json, type JsonObject, type LocalName, type MissionAsk, type MissionDocument, type MissionMessage, type MissionUsage } from '../domain/contract'
 import { sameContent } from '../domain/merge'
 import type { DocumentSource, ProjectComputers, SharedNames } from '../ports'
@@ -48,8 +48,12 @@ export interface MissionFilesDeps {
   now?: () => number
 }
 
-/** While its agent works, what it says goes up this often at most. That it starts and that it ends go at once. */
-const WORKING_EVERY_MS = 60_000
+/**
+ * While its agent works, what it has finished saying or doing goes up, and the whole mission with it: after each time it rests
+ * for as long as it weighs, between these two. That it starts, the first thing it says and that it ends go at once.
+ */
+const BYTES_PER_MS = 4, LONGEST_REST_MS = 60_000
+export const SHORTEST_REST_MS = 10_000
 /** Whoever hears of a new mission reads the whole list again: when many enter together, only of the newest is told. */
 const TOLD_ONE_BY_ONE = 5
 /**
@@ -58,15 +62,15 @@ const TOLD_ONE_BY_ONE = 5
  * it in another one, so it is not for this computer to say that it left.
  */
 const GONE_KEY = 'cloud_missions_gone'
-/** The row that marks where a session was continued in another one, and what it says of them. */
-const HANDOFF = 'session-handoff', HANDOFF_STAYS = ['fromSession', 'toSession', 'providerSession', 'dedupeKey']
+/** What a row of the app says of the sessions of this computer, by its kind: where one was continued in another, and where the calls of a line of work are. */
+const STAYS: Record<string, string[]> = { 'session-handoff': ['fromSession', 'toSession', 'providerSession', 'dedupeKey'], [TURN_WORK_KIND]: ['session', 'seq'] }
 
 const DOCUMENT_KEYS = ['title', 'provider', 'model', 'effort', 'createdAt', 'origin', 'originClient', 'archivedAt', 'favoritedAt', 'home', 'workingSince', 'asks', 'usage', 'messages']
-const MESSAGE_KEYS = ['id', 'role', 'content', 'at', 'delivery', 'turnOrigin', 'surface', 'byOrder', 'intent', 'refs', 'files']
+const MESSAGE_KEYS = ['id', 'role', 'content', 'at', 'delivery', 'turnOrigin', 'turn', 'surface', 'byOrder', 'intent', 'refs', 'files']
 
-interface Row { id: string; title: string | null; provider: string; model: string | null; effort: string | null; origin: string | null; client: string | null; archived: string | null; favorited: string | null; deleted: string | null; project: string | null; home: string | null; since: string | null; created: string; updated: string }
+interface Row { id: string; title: string | null; provider: string; model: string | null; effort: string | null; origin: string | null; client: string | null; archived: string | null; favorited: string | null; deleted: string | null; project: string | null; home: string | null; since: string | null; created: string; updated: string; /** Goes up with each thing that is written in it. */ changes: number }
 /** `files`: null for what was written here. `delivery`: what the app says of it, `kept` only what its own row does. */
-interface Said { id: string; role: string; content: string; at: string; attachments: string | null; refs: string | null; intent: string | null; origin: string | null; surface: string | null; by: string | null; files: string | null; kept: string | null; delivery: string | null }
+interface Said { id: string; role: string; content: string; at: string; attachments: string | null; refs: string | null; intent: string | null; origin: string | null; turn: string | null; surface: string | null; by: string | null; files: string | null; kept: string | null; delivery: string | null }
 
 const without = (value: JsonObject, keys: readonly string[]): JsonObject => Object.fromEntries(Object.entries(value).filter(([key]) => !keys.includes(key)))
 const parsed = (text: string | null): Json => { try { return text ? JSON.parse(text) as Json : null } catch { return null } }
@@ -93,9 +97,9 @@ export function createMissionFiles(deps: MissionFilesDeps): DocumentSource {
   /** The same, as the others are told it. */
   const toldWorking = (id: string): string | null => computers.isLeaving?.() ? null : working(id)
   const now = deps.now ?? Date.now
-  const ROW = 'id, title, provider, model, reasoning_effort AS effort, origin, origin_client AS client, archived_at AS archived, favorited_at AS favorited, deleted_at AS deleted, pinned_project_id AS project, home_computer AS home, home_working_since AS since, created_at AS created, updated_at AS updated'
+  const ROW = 'id, title, provider, model, reasoning_effort AS effort, origin, origin_client AS client, archived_at AS archived, favorited_at AS favorited, deleted_at AS deleted, pinned_project_id AS project, home_computer AS home, home_working_since AS since, created_at AS created, updated_at AS updated, changes'
   const oneRow = db.prepare(`SELECT ${ROW} FROM agent_conversations WHERE id = ?`), projectRows = db.prepare(`SELECT ${ROW} FROM agent_conversations WHERE pinned_project_id = ? ORDER BY updated_at DESC, id`)
-  const said = db.prepare(`SELECT m.id, m.role, m.content, m.created_at AS at, m.attachment_ids AS attachments, m.context_refs AS refs, m.intent, m.turn_origin AS origin, m.surface, m.by_order AS by, m.remote_files AS files, m.source_delivery_status AS kept, COALESCE(i.status, m.source_delivery_status) AS delivery
+  const said = db.prepare(`SELECT m.id, m.role, m.content, m.created_at AS at, m.attachment_ids AS attachments, m.context_refs AS refs, m.intent, m.turn_origin AS origin, m.core_turn_id AS turn, m.surface, m.by_order AS by, m.remote_files AS files, m.source_delivery_status AS kept, COALESCE(i.status, m.source_delivery_status) AS delivery
     FROM agent_messages m LEFT JOIN agent_inputs i ON i.message_id = m.id AND i.status <> 'pending' WHERE m.conversation_id = ? ORDER BY m.created_at, m.rowid`)
   // As the supervisor counts them (`railTotals` in `server/index.ts`): the turns and the time are of its agent, the spend is all there is.
   const used = db.prepare("SELECT COUNT(*) AS runs, COALESCE(SUM(surface IN ('agent-chat', 'flow')), 0) AS turns, COALESCE(SUM(CASE WHEN surface IN ('agent-chat', 'flow') THEN duration_ms END), 0) AS worked, SUM(total_cost_usd) AS spent FROM agent_invocations WHERE conversation_id = ? AND finished_at IS NOT NULL")
@@ -105,26 +109,8 @@ export function createMissionFiles(deps: MissionFilesDeps): DocumentSource {
 
   // ── What changed ─────────────────────────────────────────────────────────────────────────
 
-  // It starts from the missions of the project (`CROSS JOIN`): left to choose, SQLite reads every message of the app once for each project.
-  const MINE = 'WITH mine AS MATERIALIZED (SELECT id FROM agent_conversations WHERE pinned_project_id = ?)'
-  const changes = db.prepare('SELECT total_changes() AS made'), counted = [
-    // The length of a text is in the header of its row: the text is not read.
-    `${MINE} SELECT m.conversation_id AS id, COUNT(*), MAX(m.rowid), SUM(octet_length(m.content)), SUM(octet_length(m.intent)) FROM mine CROSS JOIN agent_messages m ON m.conversation_id = mine.id GROUP BY m.conversation_id`,
-    `${MINE} SELECT i.conversation_id AS id, SUM(i.status = 'interrupted'), SUM(i.status = 'cancelled') FROM mine CROSS JOIN agent_inputs i ON i.conversation_id = mine.id WHERE i.message_id IS NOT NULL GROUP BY i.conversation_id`,
-    `${MINE} SELECT v.conversation_id AS id, COUNT(*), SUM(v.duration_ms), SUM(v.total_cost_usd) FROM mine CROSS JOIN agent_invocations v ON v.conversation_id = mine.id WHERE v.finished_at IS NOT NULL GROUP BY v.conversation_id`,
-    // What is changed where it stands, and may be as long as before: the rows of the app, and what a message names.
-    `${MINE} SELECT m.conversation_id AS id, CASE WHEN m.role = 'system' THEN m.content END, m.context_refs FROM mine CROSS JOIN agent_messages m ON m.conversation_id = mine.id WHERE m.role = 'system' OR m.context_refs IS NOT NULL ORDER BY m.conversation_id, m.rowid`,
-  ].map(sql => db.prepare(sql).raw())
-  let counts: { made: string; versions: Map<string, string> } | undefined
-  /** By mission of the project, deleted ones too, all that its document is made of, in a short text. Nothing is asked twice while nobody writes in the database. */
-  function versions(): Map<string, string> {
-    const made = `${(changes.get() as { made: number }).made}:${db.pragma('data_version', { simple: true }) as number}`
-    if (counts?.made === made) return counts.versions
-    const all = new Map((projectRows.all(projectId) as Row[]).filter(({ id }) => ID.test(id)).map(row => [row.id, createHash('sha1').update(JSON.stringify(row))]))
-    for (const query of counted) for (const [id, ...values] of query.iterate(projectId) as Iterable<[string, ...unknown[]]>) all.get(id)?.update(JSON.stringify(values))
-    counts = { made, versions: new Map([...all].map(([id, hash]) => [id, hash.digest('hex')])) }
-    return counts.versions
-  }
+  /** By mission of the project, deleted ones too, a short text that is another when anything that its document is made of was written. */
+  const versions = (): Map<string, string> => new Map((projectRows.all(projectId) as Row[]).filter(({ id }) => ID.test(id)).map(row => [row.id, JSON.stringify(row)]))
 
   // ── A mission on its way out ─────────────────────────────────────────────────────────────
 
@@ -150,9 +136,9 @@ export function createMissionFiles(deps: MissionFilesDeps): DocumentSource {
   }
   /** Everything else goes as it was said: a text is not a path, and changing what is in it could not be undone on the other side. */
   function leavingText({ role, content }: Pick<Said, 'role' | 'content'>): string {
-    if (role !== 'system' || !content.includes(`"${HANDOFF}"`)) return content
-    const row = parsed(content)
-    return isObject(row) && row.kind === HANDOFF ? JSON.stringify(without(row, HANDOFF_STAYS)) : content
+    if (role !== 'system' || !Object.keys(STAYS).some(kind => content.includes(`"${kind}"`))) return content
+    const row = parsed(content), stays = isObject(row) ? STAYS[String(row.kind)] : undefined
+    return stays ? JSON.stringify(without(row as JsonObject, stays)) : content
   }
   const leavingIntent = (intent: string | null): Json[] => eachText(listOf(intent), text => names.portable(text)) as Json[]
   const leavingRefs = (refs: string | null): Json[] => listOf(refs).flatMap(leavingRef)
@@ -163,12 +149,12 @@ export function createMissionFiles(deps: MissionFilesDeps): DocumentSource {
     return told?.files ?? (listOf(message.attachments) as string[]).flatMap(attachment => { try { return deps.fileName(id, attachment) ?? [] } catch { return [] } })
   }
   function leavingMessage(id: string, message: Said, told: MissionMessage | undefined): MissionMessage {
-    const { role, at, origin, surface, by } = message, delivery = leavingDelivery(message), intent = leavingIntent(message.intent), refs = leavingRefs(message.refs), files = filesOf(id, message, told)
+    const { role, at, origin, turn, surface, by } = message, delivery = leavingDelivery(message), intent = leavingIntent(message.intent), refs = leavingRefs(message.refs), files = filesOf(id, message, told)
     return {
       // What a newer Specrails added is not lost by passing through here.
       ...(told ? without(told as unknown as JsonObject, MESSAGE_KEYS) : {}),
       id: message.id, role: role as MissionMessage['role'], content: leavingText(message), at,
-      ...(delivery ? { delivery } : {}), ...(origin ? { turnOrigin: origin as MissionMessage['turnOrigin'] } : {}), ...(surface === 'mcp' ? { surface } : {}), ...(by ? { byOrder: by } : {}),
+      ...(delivery ? { delivery } : {}), ...(origin ? { turnOrigin: origin as MissionMessage['turnOrigin'] } : {}), ...(turn ? { turn } : {}), ...(surface === 'mcp' ? { surface } : {}), ...(by ? { byOrder: by } : {}),
       ...(intent.length ? { intent } : {}), ...(refs.length ? { refs } : {}), ...(files.length ? { files } : {}),
     }
   }
@@ -209,21 +195,21 @@ export function createMissionFiles(deps: MissionFilesDeps): DocumentSource {
 
   // ── A mission that arrives ───────────────────────────────────────────────────────────────
 
-  const insert = db.prepare(`INSERT INTO agent_messages (id, conversation_id, role, content, created_at, context_refs, intent, turn_origin, surface, by_order, remote_files, source_delivery_status)
-    VALUES (@id, @mission, @role, @content, @at, @refs, @intent, @origin, @surface, @by, @files, @kept) ON CONFLICT (id) DO NOTHING`)
+  const insert = db.prepare(`INSERT INTO agent_messages (id, conversation_id, role, content, created_at, context_refs, intent, turn_origin, core_turn_id, surface, by_order, remote_files, source_delivery_status)
+    VALUES (@id, @mission, @role, @content, @at, @refs, @intent, @origin, @turn, @surface, @by, @files, @kept) ON CONFLICT (id) DO NOTHING`)
   // The search index is made again when its text is written, also the same one: it is written only when it is another.
   const rewrite = db.prepare('UPDATE agent_messages SET role = ?, content = ? WHERE id = ? AND conversation_id = ?')
-  const annotate = db.prepare('UPDATE agent_messages SET created_at = @at, context_refs = @refs, intent = @intent, turn_origin = @origin, surface = @surface, by_order = @by, remote_files = @files, source_delivery_status = @kept WHERE id = @id AND conversation_id = @mission')
+  const annotate = db.prepare('UPDATE agent_messages SET created_at = @at, context_refs = @refs, intent = @intent, turn_origin = @origin, core_turn_id = @turn, surface = @surface, by_order = @by, remote_files = @files, source_delivery_status = @kept WHERE id = @id AND conversation_id = @mission')
   /** `remote_files` is never null in what another computer wrote: that is how it is known that the person did not write it here. */
   function entering(id: string, message: MissionMessage, mine: Said | undefined): Omit<Said, 'attachments' | 'delivery'> {
-    const { role, content, at, delivery, turnOrigin, surface, byOrder, intent, refs, files } = message
+    const { role, content, at, delivery, turnOrigin, turn, surface, byOrder, intent, refs, files } = message
     // What has not changed stays as this computer says it.
     const asItWas = (local: Json[], travelled: Json | undefined): boolean => !!mine && sameContent(local, travelled ?? [])
     return {
       id: message.id, role, at, content: mine && leavingText(mine) === content ? mine.content : content,
       refs: asItWas(leavingRefs(mine?.refs ?? null), refs) ? mine!.refs : refs?.length ? JSON.stringify(refs.map(enteringRef)) : null,
       intent: asItWas(leavingIntent(mine?.intent ?? null), intent) ? mine!.intent : intent ? JSON.stringify(intent) : null,
-      origin: turnOrigin && ['user', 'subagent', 'system'].includes(turnOrigin) ? turnOrigin : null, surface: surface === 'mcp' ? surface : null,
+      origin: turnOrigin && ['user', 'subagent', 'system'].includes(turnOrigin) ? turnOrigin : null, turn: turn ?? mine?.turn ?? null, surface: surface === 'mcp' ? surface : null,
       // Who sent what was written into this one is said here: were it lost on the way back, it would pass for what the person said in front of it.
       by: mine && mine.files === null ? mine.by : byOrder ?? null,
       files: mine && mine.files === null ? null : JSON.stringify(files ?? []), kept: mine && leavingDelivery(mine) === delivery ? mine.kept : delivery ?? null,
@@ -316,17 +302,12 @@ export function createMissionFiles(deps: MissionFilesDeps): DocumentSource {
 
   /** By mission, how it stood here and what the cloud had of it when both were the same, or when there was nothing to say of it. */
   const settled = new Map<string, { here: string; there: string | undefined }>()
-  /** By mission, the minute of its turn that is being told, and what the cloud had before that. */
-  const live = new Map<string, { since: string; minute: number; there: string | undefined }>()
-  const minuteOf = (since: string): number => Math.floor((now() - Date.parse(since)) / WORKING_EVERY_MS) || 0
-  /** Its agent is working, that is known there, and something of this minute has gone up already. */
-  function isHeld(id: string, there: string | undefined, before: () => Json | undefined): boolean {
-    const since = toldWorking(id)
-    if (!since) { live.delete(id); return false }
-    const minute = minuteOf(since), told = live.get(id)
-    if (told?.since === since && told.minute === minute) return told.there !== there && asDocument(before())?.workingSince === since
-    live.set(id, { since, minute, there })
-    return false
+  /** By mission, what was last told of it while its agent worked: how it was here, what the cloud had until then, when it left and for how long it rests. */
+  const live = new Map<string, { since: string; here: string | undefined; there: string | undefined; at: number; rest: number }>()
+  const restOf = (content: Json): number => Math.min(LONGEST_REST_MS, Math.max(SHORTEST_REST_MS, Buffer.byteLength(JSON.stringify(content)) / BYTES_PER_MS))
+  function resting(id: string): { here: string | undefined; there: string | undefined } | undefined {
+    const told = live.get(id)
+    return told && told.since === toldWorking(id) && Math.abs(now() - told.at) < told.rest ? told : undefined
   }
   function putBack(id: string, before: MissionDocument): boolean {
     const mine = new Set(saidIn(id).map(message => message.id))
@@ -356,13 +337,17 @@ export function createMissionFiles(deps: MissionFilesDeps): DocumentSource {
         const local = nameOf(id), standing = `${here}|${toldWorking(id) ?? ''}|${all.get(id) ?? ''}`, version = versionsThere?.get(local), before = settled.get(id)
         // Without the versions of what the cloud has, whoever asks compares by itself.
         if (versionsThere && before?.here === standing && before.there === version) continue
-        if (versionsThere && isHeld(id, version, () => there(local))) continue
+        const told = resting(id), since = toldWorking(id)
+        // What could not go up does not wait.
+        if (versionsThere && told && told.there !== version) continue
         if (all.has(id)) forgetGone(`${projectId}/${id}`)
         const known = asDocument(there(local))
         let content = all.has(id) ? readOne(local, there) : readMissing(local, there)
         if (content && known && putBack(id, known)) content = readOne(local, there)
-        if (content !== undefined && !(known && content && versionsThere && sameContent(content, known as unknown as Json))) documents.set(local, content)
-        else if (versionsThere) settled.set(id, { here: standing, there: version })
+        if (content !== undefined && !(known && content && versionsThere && sameContent(content, known as unknown as Json))) {
+          documents.set(local, content)
+          if (content && versionsThere && since && known?.workingSince === since) live.set(id, { since, here: all.get(id), there: version, at: now(), rest: restOf(content) })
+        } else if (versionsThere) settled.set(id, { here: standing, there: version })
       }
       return documents
     },
@@ -370,7 +355,7 @@ export function createMissionFiles(deps: MissionFilesDeps): DocumentSource {
     write(local, content) { if (content === null) remove(idOf(local)); else enter(idOf(local), content as unknown as MissionDocument) },
     fingerprint() {
       const here = computers.here()
-      return here ? [here, String(!!computers.carriesOrders?.()), ...[...versions()].map(([id, version]) => { const since = toldWorking(id); return since ? `${id}:${since}:${minuteOf(since)}` : version })].join('\n') : ''
+      return here ? [here, String(!!computers.carriesOrders?.()), ...[...versions()].map(([id, version]) => `${toldWorking(id) ?? ''}:${resting(id)?.here ?? version}`)].join('\n') : ''
     },
   }
 }

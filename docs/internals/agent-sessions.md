@@ -138,11 +138,14 @@ Core journal ──session.event──▶ SessionEventPump ──ProjectionOp[]�
   `agent_session_snapshots` (desktop migration 49; a rebuildable cache, dropped
   by a projection rebuild and with the mission).
 - [`MissionSessionProjector`](../../server/modules/missions/runtime/mission-session-projector.ts)
-  is the missions sink. It persists what happens outside user turns: sub-agents
-  (`agent_subagents`) and their output (`agent_subagent_events`), resident phase
-  and cursor (`agent_session_cursors`), and continuation turns as messages with
-  `turn_origin` `subagent`/`system` plus invocations with `origin`. User turns
-  are settled by the mission manager.
+  is the missions sink. It persists what every turn says and does, a row for
+  each thing as it is finished
+  ([what a turn says and does](../../server/modules/missions/README.md#what-a-turn-says-and-does)),
+  and what happens outside user turns: sub-agents (`agent_subagents`) and their
+  output (`agent_subagent_events`), resident phase and cursor
+  (`agent_session_cursors`), and the invocations of continuation turns, with
+  their `origin`. How a user turn ends, and what it cost, is settled by the
+  mission manager.
 - A conversation can own more than one Core session: its own (id = the
   conversation id) and, while it builds a Spec, the build session
   `flow:spec-<n>:<conversation>:<project>[:<generation>]` (one that an earlier
@@ -331,10 +334,10 @@ adds `delegated_driver` / `delegated_model` to `agent_subagents`.
 
 The client keeps session state in [`MissionSessionsContext`](../../client/src/features/missions/context/MissionSessionsContext.tsx)
 over a pure reducer ([`mission-sessions.ts`](../../client/src/features/missions/lib/mission-sessions.ts)).
-Each launch renders as a compact line under the message whose `core_turn_id`
-started it. `agent_done` carries `coreTurnId`, so the anchor exists without a
-reload. A launch whose reply has no text sits after the message that preceded
-it. The line is expanded while agents work and folds once they finish. The
+Each launch renders once, under what the agent was doing when it made it (the
+last thing of that turn that had begun), or at the end of the conversation, in
+view, while that turn runs and its agents work. The line is expanded while they
+work and folds once they finish. The
 sidebar keeps a live dot for missions with background work. Details are in the
 [missions feature guide](../../client/src/features/missions/README.md).
 

@@ -375,8 +375,9 @@ function sessionClause(scope: CostScope, column = 'core_session_id'): { sql: str
 /** SQLite `datetime('now')` stamps (agent_messages) compare with ISO bounds only once normalised. */
 function messageWindow(scope: CostScope): { sql: string; args: string[] } {
   const parts: string[] = [], args: string[] = []
-  if (scope.from) { parts.push('created_at >= datetime(?)'); args.push(scope.from) }
-  if (scope.to) { parts.push('created_at <= datetime(?)'); args.push(scope.to) }
+  // Whole seconds on both sides: the newer rows have milliseconds.
+  if (scope.from) { parts.push('substr(created_at, 1, 19) >= datetime(?)'); args.push(scope.from) }
+  if (scope.to) { parts.push('substr(created_at, 1, 19) <= datetime(?)'); args.push(scope.to) }
   return { sql: parts.length ? ` AND ${parts.join(' AND ')}` : '', args }
 }
 
@@ -430,9 +431,11 @@ function completedPlanSteps(db: DbInstance, scope: CostScope): number {
 
 function latency(db: DbInstance, scope: CostScope): CostMetrics['replyLatency'] {
   const window = messageWindow(scope)
-  const rows = db.prepare(`SELECT role, turn_origin AS origin, created_at FROM agent_messages WHERE conversation_id = ? AND role IN ('user', 'assistant')${window.sql} ORDER BY created_at, rowid`)
-    .all(scope.conversationId, ...window.args) as Array<{ role: string; origin: string | null; created_at: string }>
-  const samples = replyLatencies(rows.map((row) => ({ role: row.role, origin: row.origin, atMs: sqliteMs(row.created_at) }))).sort((a, b) => a - b)
+  // A message of the agent has the time at which it began to say it: the reply is there when its turn ends.
+  const rows = db.prepare(`SELECT role, turn_origin AS origin, COALESCE((SELECT t.completed_at FROM agent_turn_costs t WHERE t.conversation_id = agent_messages.conversation_id AND t.turn_id = agent_messages.core_turn_id), created_at) AS at
+    FROM agent_messages WHERE conversation_id = ? AND role IN ('user', 'assistant')${window.sql} ORDER BY created_at, rowid`)
+    .all(scope.conversationId, ...window.args) as Array<{ role: string; origin: string | null; at: string }>
+  const samples = replyLatencies(rows.map((row) => ({ role: row.role, origin: row.origin, atMs: sqliteMs(row.at) }))).sort((a, b) => a - b)
   return { samples: samples.length, medianMs: quantile(samples, 0.5), p90Ms: quantile(samples, 0.9) }
 }
 

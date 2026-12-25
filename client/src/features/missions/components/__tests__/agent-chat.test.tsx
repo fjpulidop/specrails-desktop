@@ -56,7 +56,7 @@ vi.mock('../../lib/agent-api', async (orig) => {
     })),
     listAgentAttachments: vi.fn(async () => []),
     fetchAgentAttachmentBlob: vi.fn(async () => new Blob(['x'], { type: 'application/octet-stream' })),
-    abortAgentTurn: vi.fn(async () => {}),
+    abortAgentTurn: vi.fn(async () => ({ aborted: true })),
     editQueuedAgentMessage: vi.fn(async () => 'saved' as const),
     steerQueuedAgentMessage: vi.fn(async () => 'saved' as const),
     removeQueuedAgentMessage: vi.fn(async () => 'saved' as const),
@@ -94,12 +94,14 @@ vi.mock('sonner', () => ({
 import { toast } from 'sonner'
 import * as agentApi from '../../lib/agent-api'
 import { AgentChatProvider, useAgentChat } from '../../context/AgentChatContext'
-import { useActiveLive, useStreamingConversationIds } from '../../hooks/useAgentLive'
+import { useStreamingConversationIds } from '../../hooks/useAgentLive'
+import { useLiveTurn } from '../../hooks/__tests__/live-turn'
+import { turnEvents } from '../../lib/__tests__/turn-events'
+import { toolLabel } from '../../lib/tool-label'
 import { AgentWorkspaceProvider, useAgentWorkspace } from '../../context/AgentWorkspaceContext'
 import { AgentComposer, __clearComposerDrafts } from '../AgentComposer'
 import { AgentProjectSelector } from '../AgentProjectSelector'
 import i18next from 'i18next'
-import { AgentActivityChip, toolChipLabel } from '../AgentActivityChip'
 import { AgentBubble } from '../AgentBubble'
 import { AgentMessage } from '../AgentMessage'
 
@@ -202,39 +204,23 @@ function queueBox(): HTMLElement {
   return box
 }
 
-// ── AgentActivityChip (single synthetic chip) ─────────────────────────────────
-describe('AgentActivityChip', () => {
-  it('abbreviates tool names with localized labels', () => {
-    const t = i18next.getFixedT('en', 'agent') as unknown as Parameters<typeof toolChipLabel>[1]
-    expect(toolChipLabel('mcp__specrails__specrails_jobs', t)).toBe('Rails')
-    expect(toolChipLabel('mcp__whatever', t)).toBe('MCP · whatever')
-    expect(toolChipLabel('mcp__', t)).toBe('MCP tool')
-    expect(toolChipLabel('Bash', t)).toBe('Terminal')
-    expect(toolChipLabel('Grep', t)).toBe('Searching')
-    expect(toolChipLabel('SomethingElse', t)).toBe('Working')
-    const keys: string[] = []
-    toolChipLabel('Read', ((key: string) => { keys.push(key); return key }))
-    expect(keys).toEqual(['activity.tool.reading'])
-  })
+/** What the server sends of the turns of a mission. */
+const turnOf = (conversationId: string, turnId?: string) => turnEvents((message) => wsHandler!(message), conversationId, turnId)
 
-  it('names the running sub-agent through the localized template', () => {
-    render(<AgentActivityChip tool="Task" agentDescription="Audit specs" />)
-    expect(screen.getByText('Agent · Audit specs')).toBeInTheDocument()
+describe('toolLabel', () => {
+  const t = i18next.getFixedT('en', 'agent') as unknown as Parameters<typeof toolLabel>[1]
+  it('says in a word what a call does, whichever provider names it', () => {
+    expect(toolLabel({ tool: 'Bash', do: 'run' }, t)).toBe('Terminal')
+    expect(toolLabel({ tool: 'commandExecution', do: 'search' }, t)).toBe('Searching')
+    expect(toolLabel({ tool: 'mcp__specrails__specrails_runs', do: 'app' }, t)).toBe('Rails')
+    expect(toolLabel({ tool: 'specrails.specrails_specs', do: 'app' }, t)).toBe('Specs')
+    expect(toolLabel({ tool: 'mcp__specrails__specrails_mission', do: 'app' }, t)).toBe('Specrails')
+    expect(toolLabel({ tool: 'mcp__notes__search', do: 'tool' }, t)).toBe('MCP · search')
+    expect(toolLabel({ tool: 'mcp__', do: 'tool' }, t)).toBe('MCP tool')
   })
-
-  it('shows Thinking… when no tool is active', () => {
-    render(<AgentActivityChip tool={null} />)
-    expect(screen.getByText('Thinking…')).toBeInTheDocument()
-  })
-
-  it('shows the abbreviated label once a tool is active', () => {
-    render(<AgentActivityChip tool="mcp__specrails__specrails_jobs" />)
-    expect(screen.getByText('Rails')).toBeInTheDocument()
-  })
-
-  it('falls back to Thinking… for a nameless (<unnamed>) tool', () => {
-    render(<AgentActivityChip tool="<unnamed>" />)
-    expect(screen.getByText('Thinking…')).toBeInTheDocument()
+  it('never says the raw name of a tool that nobody knows', () => {
+    expect(toolLabel({ tool: 'SomethingElse', do: 'tool' }, t)).toBe('Working')
+    expect(toolLabel({ tool: 'SomethingElse' }, t)).toBe('Working')
   })
 })
 
@@ -336,6 +322,19 @@ describe('AgentMessage', () => {
   it('hides the copy button while streaming', () => {
     render(<AgentMessage role="assistant" content="partial" streaming />)
     expect(screen.queryByLabelText('Copy')).not.toBeInTheDocument()
+  })
+
+  it('has no line of its own under a message that is not the last one of its turn, which can be copied all the same', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { clipboard: { writeText } })
+    const { rerender } = render(<AgentMessage role="assistant" content="First, I look." createdAt="2026-12-01T10:00:00.000Z" hasFooter={false} />)
+    expect(document.querySelector('time')).toBeNull()
+    await act(async () => { fireEvent.click(screen.getByLabelText('Copy')) })
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining('First, I look.'))
+    rerender(<AgentMessage role="assistant" content="First, I look." createdAt="2026-12-01T10:00:00.000Z" />)
+    expect(document.querySelector('time')).not.toBeNull()
+    expect(screen.getAllByLabelText('Copy')).toHaveLength(1)
+    vi.unstubAllGlobals()
   })
 
   it('opens http(s) links in the embedded browser instead of navigating the app', () => {
@@ -462,17 +461,16 @@ describe('AgentMessage option chips', () => {
 // ── Provider behaviour via a consumer ─────────────────────────────────────────
 function Harness() {
   const a = useAgentChat()
-  const live = useActiveLive()
+  const live = useLiveTurn()
   const liveIds = useStreamingConversationIds()
   return (
     <div>
       <span data-testid="vis">{a.visibility}</span>
       <span data-testid="streaming">{String(live.isStreaming)}</span>
-      <span data-testid="stream">{live.streamingText}</span>
-      <span data-testid="tools">{live.liveTools.length}</span>
-      <span data-testid="turn-tools">{live.turnTools.length}</span>
+      <span data-testid="stream">{live.text}</span>
+      <span data-testid="tools">{live.calls.length}</span>
       <span data-testid="tool-detail">
-        {live.liveTools.map((t) => `${t.tool}:${t.input ?? ''}:${t.output ?? ''}${t.isError ? ':err' : ''}`).join('|')}
+        {live.calls.map((t) => `${t.tool}:${t.input ?? ''}:${t.output ?? ''}${t.isError ? ':err' : ''}`).join('|')}
       </span>
       <span data-testid="queued">{live.queued.length}</span>
       <span data-testid="queued-texts">{live.queued.map((q) => q.text).join('|')}</span>
@@ -596,18 +594,12 @@ describe('AgentChatProvider', () => {
     await waitFor(() => expect(screen.getByTestId('msgs').textContent).toBe('1')) // user msg
 
     // simulate the streamed turn over WS
-    await act(async () => {
-      wsHandler!({ type: 'agent_stream', conversationId: 'c1', delta: 'Hel' })
-      wsHandler!({ type: 'agent_tool', conversationId: 'c1', tool: 'specrails_rails' })
-      wsHandler!({ type: 'agent_stream', conversationId: 'c1', delta: 'lo' })
-    })
-    // Tokens are folded in once per animation frame.
+    const turn = turnOf('c1')
+    await act(async () => { turn.say('Hel'); turn.say('lo') })
+    // It comes out at its rhythm.
     await waitFor(() => expect(screen.getByTestId('stream').textContent).toBe('Hello'))
-    expect(screen.getByTestId('tools').textContent).toBe('1')
 
-    await act(async () => {
-      wsHandler!({ type: 'agent_done', conversationId: 'c1', fullText: 'Hello' })
-    })
+    await act(async () => { turn.close(); turn.done() })
     expect(screen.getByTestId('streaming').textContent).toBe('false')
     await waitFor(() => expect(screen.getByTestId('msgs').textContent).toBe('2')) // + assistant
   })
@@ -616,32 +608,30 @@ describe('AgentChatProvider', () => {
     render(<AgentChatProvider><Harness /></AgentChatProvider>)
     await act(async () => { fireEvent.click(screen.getByText('open')) })
     await waitFor(() => expect(agentApi.createAgentConversation).toHaveBeenCalled())
-    await act(async () => { wsHandler!({ type: 'agent_stream', conversationId: 'OTHER', delta: 'x' }) })
+    await act(async () => { turnOf('OTHER').say('x') })
     expect(screen.getByTestId('stream').textContent).toBe('')
+    expect(screen.getByTestId('streaming').textContent).toBe('false')
   })
 
-  it('accumulates tool inputs, merges tool results, and keeps the turn log past settle', async () => {
+  it('gives each call of a group its own result, in whichever order they end', async () => {
     render(<AgentChatProvider><Harness /></AgentChatProvider>)
     await act(async () => { fireEvent.click(screen.getByText('open')) })
     await waitFor(() => expect(agentApi.createAgentConversation).toHaveBeenCalled())
     await act(async () => { fireEvent.click(screen.getByText('send')) })
 
+    const turn = turnOf('c1')
     await act(async () => {
-      wsHandler!({ type: 'agent_tool', conversationId: 'c1', tool: 'Bash', input: '{"command":"ls"}', toolId: 'tu_1', timestamp: '2026-07-27T10:00:00.000Z' })
-      wsHandler!({ type: 'agent_tool', conversationId: 'c1', tool: 'Read', input: '{"file_path":"/a"}' })
-      // Correlated by toolId → lands on the Bash entry, not the last one.
-      wsHandler!({ type: 'agent_tool_result', conversationId: 'c1', toolId: 'tu_1', output: 'file-a\nfile-b' })
-      // No toolId → falls back to the LAST entry still missing an output.
-      wsHandler!({ type: 'agent_tool_result', conversationId: 'c1', output: 'boom', isError: true })
+      turn.call('tu_1', 'Bash', { input: '{"command":"ls"}', kind: 'run' })
+      turn.call('tu_2', 'Read', { input: '{"file_path":"/a"}', kind: 'read' })
+      turn.result('tu_2', 'boom', { kind: 'read', isError: true })
+      turn.result('tu_1', 'file-a\nfile-b', { kind: 'run' })
     })
-    expect(screen.getByTestId('tools').textContent).toBe('2')
     expect(screen.getByTestId('tool-detail').textContent)
       .toBe('Bash:{"command":"ls"}:file-a\nfile-b|Read:{"file_path":"/a"}:boom:err')
 
-    // Settle: live slice resets but the finished turn survives as turnTools.
-    await act(async () => { wsHandler!({ type: 'agent_done', conversationId: 'c1', fullText: 'done' }) })
+    await act(async () => { turn.closeWork(); turn.done() })
     expect(screen.getByTestId('tools').textContent).toBe('0')
-    expect(screen.getByTestId('turn-tools').textContent).toBe('2')
+    expect(screen.getByRole('log')).toHaveTextContent('Ran 1 command · 1 failed')
   })
 
   it('minimize and close change visibility', async () => {
@@ -718,13 +708,8 @@ describe('AgentChatProvider', () => {
     await act(async () => { fireEvent.click(screen.getByText('open')) })
     await waitFor(() => expect(agentApi.createAgentConversation).toHaveBeenCalled())
     // A settled assistant turn asking the user to choose, with an options block.
-    await act(async () => {
-      wsHandler!({
-        type: 'agent_done',
-        conversationId: 'c1',
-        fullText: 'Which rail?\n\n```options\n["Launch it", "Not yet"]\n```',
-      })
-    })
+    const turn = turnOf('c1')
+    await act(async () => { turn.say('Which rail?\n\n```options\n["Launch it", "Not yet"]\n```'); turn.close(); turn.done() })
     const chip = await screen.findByRole('button', { name: 'Launch it' })
     await act(async () => { fireEvent.click(chip) })
     expect(agentApi.sendAgentMessage).toHaveBeenCalledWith('c1', 'Launch it', expect.anything())
@@ -738,7 +723,8 @@ describe('AgentChatProvider', () => {
     await act(async () => { fireEvent.click(screen.getByText('open')) })
     await act(async () => { fireEvent.click(screen.getByText('send')) })
     await waitFor(() => expect(screen.getByTestId('msgs').textContent).toBe('1'))
-    await act(async () => { wsHandler!({ type: 'agent_stream', conversationId: 'c1', delta: 'Working…' }) })
+    const turn = turnOf('c1')
+    await act(async () => { turn.say('First reply') })
 
     await act(async () => { fireEvent.click(screen.getByText('send-extra')) })
     // Parked, NOT appended to the thread.
@@ -748,56 +734,58 @@ describe('AgentChatProvider', () => {
     expect(typeof opts.queueId).toBe('string')
 
     // First turn settles → the chip SURVIVES (its drained turn is about to start).
-    await act(async () => { wsHandler!({ type: 'agent_done', conversationId: 'c1', fullText: 'First reply' }) })
+    await act(async () => { turn.close(); turn.done() })
     expect(screen.getByTestId('queued').textContent).toBe('1')
     expect(screen.getByTestId('msgs').textContent).toBe('2')
 
     // Dequeue: chip → real user bubble, streaming resumes for the drained turn.
     await act(async () => {
-      wsHandler!({ type: 'agent_dequeued', conversationId: 'c1', queueId: opts.queueId, text: 'extra' })
+      wsHandler!({ type: 'agent_dequeued', conversationId: 'c1', queueId: opts.queueId, messageId: 'dequeued-user', text: 'extra', timestamp: new Date().toISOString() })
     })
     expect(screen.getByTestId('queued').textContent).toBe('0')
     expect(screen.getByTestId('msgs').textContent).toBe('3')
     expect(screen.getByTestId('streaming').textContent).toBe('true')
   })
 
-  it('delivers steering between assistant segments without resetting active tools or duplicating acknowledgements', async () => {
+  it('puts a message that reaches the running turn between what was said before and after it, once, and the turn goes on', async () => {
     vi.mocked(agentApi.sendAgentMessage).mockResolvedValue({ queued: false })
     render(<AgentChatProvider><Harness /></AgentChatProvider>)
     await act(async () => { fireEvent.click(screen.getByText('open')) })
     await act(async () => { fireEvent.click(screen.getByText('send')) })
     const refs = [{ kind: 'spec', id: '12', token: '#12', label: 'Shared contract', scope: { projectId: 'p1', repositoryId: 'api' } }]
+    const turn = turnOf('c1')
     await act(async () => {
-      wsHandler!({ type: 'agent_stream', conversationId: 'c1', delta: 'First plan' })
-      wsHandler!({ type: 'agent_tool', conversationId: 'c1', tool: 'specrails_code', toolId: 'tool-1' })
+      turn.say('First plan', 'said-1')
       wsHandler!({ type: 'agent_queued', conversationId: 'c1', queueId: 'q-steer', text: 'Adjust #12', contextRefs: refs, attachmentIds: ['att-1'], deliveryMode: 'steer' })
     })
     expect(screen.getByTestId('queued-data')).toHaveTextContent('att-1')
-    const delivered = { type: 'agent_steered', conversationId: 'c1', queueId: 'q-steer', messageId: 'user-steer', text: 'Adjust #12', contextRefs: refs, attachmentIds: ['att-1'], timestamp: '2026-09-05T20:00:00Z', assistantSegment: { id: 'segment-1', content: 'First plan', created_at: '2026-09-05T19:59:59Z' } }
-    await act(async () => { wsHandler!(delivered) })
+    const delivered = { type: 'agent_steered', conversationId: 'c1', queueId: 'q-steer', messageId: 'user-steer', text: 'Adjust #12', contextRefs: refs, attachmentIds: ['att-1'], timestamp: new Date(Date.now() + 5).toISOString() }
+    await act(async () => { turn.close('said-1'); wsHandler!(delivered) })
     expect(screen.getByTestId('queued')).toHaveTextContent('0')
     expect(screen.getByTestId('streaming')).toHaveTextContent('true')
-    expect(screen.getByTestId('tools')).toHaveTextContent('1')
-    expect(screen.getByTestId('stream')).toHaveTextContent('')
-    let transcript = JSON.parse(screen.getByTestId('transcript-data').textContent!)
-    expect(transcript.map((row: agentApi.AgentMessage) => row.content)).toEqual(['hi', 'First plan', 'Adjust #12'])
-    expect(transcript.at(-1)).toMatchObject({ id: 'user-steer', delivery_status: 'delivered', context_refs: refs, attachment_ids: ['att-1'] })
+    expect(screen.getByTestId('stream')).toBeEmptyDOMElement()
+    const contents = () => JSON.parse(screen.getByTestId('transcript-data').textContent!).filter((row: agentApi.AgentMessage) => row.role !== 'system').map((row: agentApi.AgentMessage) => row.content)
+    expect(contents()).toEqual(['hi', 'First plan', 'Adjust #12'])
+    expect(JSON.parse(screen.getByTestId('transcript-data').textContent!).at(-1)).toMatchObject({ id: 'user-steer', delivery_status: 'delivered', context_refs: refs, attachment_ids: ['att-1'] })
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 10)) })
     await act(async () => {
-      wsHandler!({ type: 'agent_stream', conversationId: 'c1', delta: 'Updated plan' })
-      wsHandler!({ type: 'agent_tool_result', conversationId: 'c1', toolId: 'tool-1', output: 'preserved result' })
+      turn.call('tool-1', 'Read', { kind: 'read' })
       wsHandler!(delivered)
       wsHandler!({ type: 'agent_queued', conversationId: 'c1', queueId: 'q-steer', text: 'late queue echo' })
+      turn.result('tool-1', 'the result', { kind: 'read' })
     })
-    expect(screen.getByTestId('stream')).toHaveTextContent('Updated plan')
-    expect(screen.getByTestId('tool-detail')).toHaveTextContent('preserved result')
+    expect(screen.getByTestId('tool-detail')).toHaveTextContent('the result')
     expect(screen.getByTestId('queued')).toHaveTextContent('0')
     await act(async () => {
-      wsHandler!({ type: 'agent_done', conversationId: 'c1', messageId: 'segment-2', fullText: 'Updated plan' })
-      wsHandler!({ type: 'agent_done', conversationId: 'c1', messageId: 'segment-2', fullText: 'Updated plan' })
-      wsHandler!({ type: 'agent_done', conversationId: 'c1', fullText: '' })
+      turn.closeWork()
+      turn.say('Updated plan', 'said-2')
+      turn.close('said-2')
+      turn.close('said-2')
+      turn.done()
+      turn.done()
     })
-    transcript = JSON.parse(screen.getByTestId('transcript-data').textContent!)
-    expect(transcript.map((row: agentApi.AgentMessage) => row.content)).toEqual(['hi', 'First plan', 'Adjust #12', 'Updated plan'])
+    expect(contents()).toEqual(['hi', 'First plan', 'Adjust #12', 'Updated plan'])
+    expect(screen.getByTestId('streaming')).toHaveTextContent('false')
   })
 
   it('does not resurrect a pending chip when delivery beats the HTTP response', async () => {
@@ -830,10 +818,10 @@ describe('AgentChatProvider', () => {
     expect(JSON.parse(screen.getByTestId('transcript-data').textContent!)).toEqual([cancelled])
   })
 
-  it('rehydrates pending text, references, attachments and current assistant segment after reload', async () => {
+  it('has again after a reload what waits, with its references and attachments, and what is being said', async () => {
     const pending = [{ queueId: 'persisted-pending', text: 'Consider #12', attachmentIds: ['saved-attachment'], contextRefs: [{ kind: 'spec', id: '12', token: '#12' }], deliveryMode: 'steer' as const }]
     vi.mocked(agentApi.listAgentConversations).mockResolvedValue([api.conv])
-    vi.mocked(agentApi.getAgentConversation).mockResolvedValue({ conversation: api.conv, messages: [], pendingMessages: pending, live: { isStreaming: true, streamingText: 'Restored progress' } })
+    vi.mocked(agentApi.getAgentConversation).mockResolvedValue({ conversation: api.conv, messages: [], pendingMessages: pending, live: { isStreaming: true, streamingText: 'Restored progress', turn: { id: 'turn-1', origin: 'user', startedAt: '2026-12-01T10:00:00.000Z', piece: { kind: 'said', id: 'said-1', startedAt: '2026-12-01T10:00:01.000Z' } } } })
     render(<AgentChatProvider><Harness /></AgentChatProvider>)
     await act(async () => { fireEvent.click(screen.getByText('open')) })
     expect(screen.getByTestId('stream')).toHaveTextContent('Restored progress')
@@ -849,10 +837,16 @@ describe('AgentChatProvider', () => {
     let resolveSnapshot!: (snapshot: agentApi.AgentConversationSnapshot) => void
     vi.mocked(agentApi.getAgentConversation).mockImplementationOnce(() => new Promise((resolve) => { resolveSnapshot = resolve }))
     await act(async () => { fireEvent.click(screen.getByText('go-c1')) })
+    const turn = turnOf('c1')
     await act(async () => {
-      wsHandler!({ type: 'agent_steered', conversationId: 'c1', queueId: 'stale-q', messageId: 'current-user', text: 'Correction', assistantSegment: { id: 'current-assistant', content: 'Before correction', created_at: '' } })
-      wsHandler!({ type: 'agent_stream', conversationId: 'c1', delta: 'After correction' })
-      resolveSnapshot({ conversation: api.conv, messages: [], pendingMessages: [{ queueId: 'stale-q', text: 'Correction' }], live: { isStreaming: true, streamingText: 'Stale progress' } })
+      turn.say('Before correction', 'current-assistant')
+      turn.close('current-assistant')
+      wsHandler!({ type: 'agent_steered', conversationId: 'c1', queueId: 'stale-q', messageId: 'current-user', text: 'Correction', timestamp: new Date(Date.now() + 5).toISOString() })
+      turn.say('After correction', 'said-2')
+      resolveSnapshot({
+        conversation: api.conv, messages: [], pendingMessages: [{ queueId: 'stale-q', text: 'Correction' }],
+        live: { isStreaming: true, streamingText: 'Before', turn: { id: 'turn-1', origin: 'user', startedAt: '2026-12-01T10:00:00.000Z', piece: { kind: 'said', id: 'current-assistant', startedAt: '2026-12-01T10:00:01.000Z' } } },
+      })
     })
     expect(screen.getByTestId('queued')).toHaveTextContent('0')
     await waitFor(() => expect(screen.getByTestId('stream')).toHaveTextContent('After correction'))
@@ -864,13 +858,17 @@ describe('AgentChatProvider', () => {
     render(<AgentChatProvider><Harness /></AgentChatProvider>)
     await act(async () => { fireEvent.click(screen.getByText('open')) })
     await act(async () => { fireEvent.click(screen.getByText('go-c2')) })
+    const turn = turnOf('c1')
     await act(async () => {
-      wsHandler!({ type: 'agent_stream', conversationId: 'c1', delta: 'Original approach' })
-      wsHandler!({ type: 'agent_steered', conversationId: 'c1', queueId: 'background-input', messageId: 'background-user', text: 'Change approach', attachmentIds: ['a1'], assistantSegment: { id: 'background-segment', content: 'Original approach', created_at: '' } })
-      wsHandler!({ type: 'agent_stream', conversationId: 'c1', delta: 'New approach' })
+      turn.say('Original approach', 'said-1')
+      turn.close('said-1')
+      wsHandler!({ type: 'agent_steered', conversationId: 'c1', queueId: 'background-input', messageId: 'background-user', text: 'Change approach', attachmentIds: ['a1'], timestamp: new Date(Date.now() + 5).toISOString() })
+      turn.say('New approach', 'said-2')
     })
     expect(screen.getByTestId('msgs')).toHaveTextContent('0')
     expect(screen.getByTestId('stream')).toHaveTextContent('')
+    // The way back is painted from what the window knows, before anything is read again.
+    vi.mocked(agentApi.getAgentConversation).mockReturnValueOnce(new Promise(() => {}))
     await act(async () => { fireEvent.click(screen.getByText('go-c1')) })
     expect(JSON.parse(screen.getByTestId('transcript-data').textContent!).map((row: agentApi.AgentMessage) => row.content)).toEqual(['Original approach', 'Change approach'])
     await waitFor(() => expect(screen.getByTestId('stream')).toHaveTextContent('New approach'))
@@ -956,19 +954,22 @@ describe('AgentChatProvider', () => {
     expect(editorText(box)).toBe('')
   })
 
-  it('inserts a flushed segment before a canonical HTTP user acknowledgement that arrived first', async () => {
+  it('puts what was said before a message above it when the answer of the server to that message comes first', async () => {
     vi.mocked(agentApi.sendAgentMessage).mockResolvedValue({ queued: false })
     render(<AgentChatProvider><Harness /></AgentChatProvider>)
     await act(async () => { fireEvent.click(screen.getByText('open')) })
     await act(async () => { fireEvent.click(screen.getByText('send')) })
-    await act(async () => { wsHandler!({ type: 'agent_stream', conversationId: 'c1', delta: 'Before correction' }) })
-    vi.mocked(agentApi.sendAgentMessage).mockResolvedValueOnce({ queued: false, message: { id: 'http-user', conversation_id: 'c1', role: 'user', content: 'extra', created_at: '', delivery_status: 'delivered' } })
+    const turn = turnOf('c1')
+    await act(async () => { turn.say('Before correction', 'said-1') })
+    const sentAt = new Date(Date.now() + 5).toISOString()
+    vi.mocked(agentApi.sendAgentMessage).mockResolvedValueOnce({ queued: false, message: { id: 'http-user', conversation_id: 'c1', role: 'user', content: 'extra', created_at: sentAt, delivery_status: 'delivered' } })
     await act(async () => { fireEvent.click(screen.getByText('send-extra')) })
-    expect(screen.getByTestId('stream')).toHaveTextContent('Before correction')
+    await waitFor(() => expect(screen.getByTestId('stream')).toHaveTextContent('Before correction'))
     const queueId = vi.mocked(agentApi.sendAgentMessage).mock.calls[1][2]!.queueId
     await act(async () => {
-      wsHandler!({ type: 'agent_steered', conversationId: 'c1', queueId, messageId: 'http-user', text: 'extra', assistantSegment: { id: 'http-segment', content: 'Before correction', created_at: '' } })
-      wsHandler!({ type: 'agent_stream', conversationId: 'c1', delta: 'After correction' })
+      turn.close('said-1')
+      wsHandler!({ type: 'agent_steered', conversationId: 'c1', queueId, messageId: 'http-user', text: 'extra', timestamp: sentAt })
+      turn.say('After correction', 'said-2')
     })
     expect(JSON.parse(screen.getByTestId('transcript-data').textContent!).map((row: agentApi.AgentMessage) => row.content)).toEqual(['hi', 'Before correction', 'extra'])
     await waitFor(() => expect(screen.getByTestId('stream')).toHaveTextContent('After correction'))
@@ -982,12 +983,15 @@ describe('AgentChatProvider', () => {
     render(<AgentChatProvider><Harness /></AgentChatProvider>)
     await act(async () => { fireEvent.click(screen.getByText('open')) })
     await act(async () => { fireEvent.click(screen.getByText('send')) })
-    await act(async () => { wsHandler!({ type: 'agent_stream', conversationId: 'c1', delta: 'x' }) })
+    await act(async () => { turnOf('c1').say('x') })
     await act(async () => { fireEvent.click(screen.getByText('send-extra')) })
     expect(screen.getByTestId('queued').textContent).toBe('1')
     await act(async () => { fireEvent.click(screen.getByText('abort')) })
     expect(agentApi.abortAgentTurn).toHaveBeenCalledWith('c1')
     expect(screen.getByTestId('queued').textContent).toBe('0')
+    // Until its end comes, it can still be doing something.
+    expect(screen.getByTestId('streaming').textContent).toBe('true')
+    await act(async () => { turnOf('c1').done() })
     expect(screen.getByTestId('streaming').textContent).toBe('false')
   })
 
@@ -999,7 +1003,7 @@ describe('AgentChatProvider', () => {
     render(<AgentChatProvider><Harness /></AgentChatProvider>)
     await act(async () => { fireEvent.click(screen.getByText('open')) })
     await act(async () => { fireEvent.click(screen.getByText('send')) })
-    await act(async () => { wsHandler!({ type: 'agent_stream', conversationId: 'c1', delta: 'x' }) })
+    await act(async () => { turnOf('c1').say('x') })
     await act(async () => { fireEvent.click(screen.getByText('send-extra')) })
     await act(async () => { fireEvent.click(screen.getByText('abort')) })
     expect(screen.getByTestId('queued')).toHaveTextContent('1')
@@ -1016,7 +1020,8 @@ describe('AgentChatProvider', () => {
     render(<AgentChatProvider><Harness /></AgentChatProvider>)
     await act(async () => { fireEvent.click(screen.getByText('open')) })
     await waitFor(() => expect(agentApi.createAgentConversation).toHaveBeenCalled())
-    await act(async () => { wsHandler!({ type: 'agent_stream', conversationId: 'c1', delta: 'Hel' }) })
+    const turn = turnOf('c1')
+    await act(async () => { turn.say('Hel') })
     await waitFor(() => expect(screen.getByTestId('stream').textContent).toBe('Hel'))
 
     // Focus another thread mid-stream: the view empties but NOTHING is lost.
@@ -1025,7 +1030,7 @@ describe('AgentChatProvider', () => {
     expect(screen.getByTestId('streaming').textContent).toBe('false')
 
     // Background deltas keep accumulating + the working cue stays exposed.
-    await act(async () => { wsHandler!({ type: 'agent_stream', conversationId: 'c1', delta: 'lo' }) })
+    await act(async () => { turn.say('lo') })
     expect(screen.getByTestId('live-ids').textContent).toBe('c1')
     expect(screen.getByTestId('stream').textContent).toBe('')
 
@@ -1038,14 +1043,16 @@ describe('AgentChatProvider', () => {
   it('does not duplicate the assistant reply when the refetch already contains it', async () => {
     vi.mocked(agentApi.getAgentConversation).mockResolvedValue({
       conversation: api.conv,
-      messages: [{ id: 'a1', conversation_id: 'c1', role: 'assistant', content: 'Same reply', created_at: '' }],
+      messages: [{ id: 'a1', conversation_id: 'c1', role: 'assistant', content: 'Same reply', core_turn_id: 'turn-1', created_at: '' }],
     })
     vi.mocked(agentApi.listAgentConversations).mockResolvedValue([api.conv])
     render(<AgentChatProvider><Harness /></AgentChatProvider>)
     await act(async () => { fireEvent.click(screen.getByText('open')) })
     await waitFor(() => expect(screen.getByTestId('msgs').textContent).toBe('1'))
-    await act(async () => { wsHandler!({ type: 'agent_done', conversationId: 'c1', fullText: 'Same reply' }) })
+    const turn = turnOf('c1')
+    await act(async () => { turn.say('Same reply', 'a1'); turn.close('a1'); turn.done() })
     expect(screen.getByTestId('msgs').textContent).toBe('1') // deduped
+    expect(screen.getAllByText('Same reply')).toHaveLength(1)
   })
 
   it('keeps Stop available independently from sending a steering message', async () => {
@@ -1254,6 +1261,34 @@ describe('AgentChatProvider', () => {
     expect(secondRestored.querySelector('[data-inline-reference]')).toBeNull()
   })
 
+  it('whoever opens a mission with the mouse goes on in its composer; with the keyboard, in the list; and nobody when the page loads', async () => {
+    vi.mocked(agentApi.getAgentConversation).mockImplementation(async (id) => ({ conversation: { ...api.conv, id }, messages: [] }))
+    const composer = () => screen.getByRole('textbox', { name: /message to the agent/i })
+    const nextFrame = () => act(async () => { await new Promise((resolve) => requestAnimationFrame(resolve)) })
+    const surface = (isOpen: boolean) => <AgentChatProvider><Harness />{isOpen && <AgentComposer focusShortcut />}</AgentChatProvider>
+    const { rerender } = render(surface(false))
+    await act(async () => { fireEvent.click(screen.getByText('go-c1')) })
+    rerender(surface(true))
+    await nextFrame()
+    expect(document.body).toHaveFocus()
+
+    await act(async () => { fireEvent.click(screen.getByText('go-c2')) })
+    await waitFor(() => expect(composer()).toHaveFocus())
+    const back = screen.getByText('go-c1')
+    back.focus()
+    await act(async () => { fireEvent.click(back) })
+    await nextFrame()
+    expect(back).toHaveFocus()
+
+    back.blur()
+    rerender(surface(false))
+    Object.defineProperty(navigator, 'userActivation', { configurable: true, value: { isActive: true } })
+    try {
+      rerender(surface(true))
+      await waitFor(() => expect(composer()).toHaveFocus())
+    } finally { Reflect.deleteProperty(navigator, 'userActivation') }
+  })
+
   it('materializes a new mission before uploading an attachment from the empty composer', async () => {
     render(<StrictMode><AgentChatProvider><AgentComposer /></AgentChatProvider></StrictMode>)
     const box = await screen.findByRole('textbox', { name: /message to the agent/i })
@@ -1355,7 +1390,7 @@ describe('AgentComposer queue-edit mode', () => {
     render(<AgentChatProvider><Harness /></AgentChatProvider>)
     await act(async () => { fireEvent.click(screen.getByText('open')) })
     await act(async () => { fireEvent.click(screen.getByText('send')) })
-    await act(async () => { wsHandler!({ type: 'agent_stream', conversationId: 'c1', delta: 'Working…' }) })
+    await act(async () => { turnOf('c1').say('On it.') })
     const box = queueBox()
     for (const t of texts) {
       inputEditor(box, t)
@@ -1624,8 +1659,9 @@ describe('Mission conversation accessibility and navigation', () => {
   it('exposes the transcript as a labelled log and asks for a reply (not a new mission) mid-mission', async () => {
     const box = await openPanel()
     const log = screen.getByRole('log', { name: 'Mission conversation' })
-    expect(log).toHaveAttribute('aria-relevant', 'additions')
-    expect(log).not.toHaveAttribute('aria-live')
+    // What is news is said apart, whole: text grows and rows mount while scrolling here.
+    expect(log).toHaveAttribute('aria-live', 'off')
+    expect(log).toHaveAttribute('tabindex', '0')
     expect(box).toHaveAttribute('data-placeholder', 'Reply, or @ to reference…')
   })
 
@@ -1652,52 +1688,79 @@ describe('Mission conversation accessibility and navigation', () => {
     expect(box).not.toHaveAttribute('aria-activedescendant')
   })
 
-  it('announces turn boundaries politely, never every streamed frame', async () => {
+  it('says that the agent works, each thing it says once it is whole, and that it has answered', async () => {
     await openPanel()
     const live = screen.getByTestId('agent-conversation-live')
+    const spoken = () => [...live.children].map((line) => line.textContent)
     expect(live).toHaveAttribute('aria-live', 'polite')
     await act(async () => { fireEvent.click(screen.getByText('send')) })
-    await act(async () => { wsHandler!({ type: 'agent_stream', conversationId: 'c1', delta: 'Hel' }) })
-    expect(live).toHaveTextContent('Agent is working…')
-    await act(async () => { wsHandler!({ type: 'agent_stream', conversationId: 'c1', delta: 'lo' }) })
-    expect(live).toHaveTextContent('Agent is working…')
-    await act(async () => { wsHandler!({ type: 'agent_done', conversationId: 'c1', fullText: 'Hello' }) })
-    await waitFor(() => expect(live).toHaveTextContent('Agent replied'))
+    const turn = turnOf('c1')
+    await act(async () => { turn.say('**First** I', 'said-1') })
+    expect(spoken()).toEqual(['Agent is working…'])
+    await act(async () => { turn.say(' look.', 'said-1'); turn.close('said-1') })
+    expect(spoken()).toEqual(['Agent is working…', 'First I look.'])
+    await act(async () => { turn.call('r', 'Read', { kind: 'read' }); turn.result('r', 'x', { kind: 'read' }); turn.closeWork() })
+    expect(spoken()).toHaveLength(2)
+    await act(async () => { turn.say('Done.', 'said-2'); turn.close('said-2'); turn.done() })
+    expect(spoken()).toEqual(['Agent is working…', 'First I look.', 'Done.', 'Agent replied'])
   })
 
-  it('offers a jump-to-latest pill while scrolled up during a turn and returns to the bottom', async () => {
+  /** A window that shows 200 px of a conversation of 1,000. */
+  async function openTall() {
     await openPanel()
     const log = screen.getByRole('log', { name: 'Mission conversation' })
     Object.defineProperty(log, 'scrollHeight', { configurable: true, value: 1000 })
     Object.defineProperty(log, 'clientHeight', { configurable: true, value: 200 })
-    const scrollTo = vi.fn()
-    log.scrollTo = scrollTo as unknown as typeof log.scrollTo
+    const top = { value: 0 }
+    Object.defineProperty(log, 'scrollTop', { configurable: true, get: () => top.value, set: (value: number) => { top.value = Math.max(0, Math.min(800, value)) } })
+    // It opens at its end.
+    act(() => { log.scrollTop = 800; fireEvent.scroll(log) })
+    return { log, goUp: () => { fireEvent.wheel(log, { deltaY: -40 }); log.scrollTop = 300; fireEvent.scroll(log) } }
+  }
+
+  it('leaves whoever goes up to read where they are, says how much is new, and goes to the end when asked', async () => {
+    const { log, goUp } = await openTall()
     await act(async () => { fireEvent.click(screen.getByText('send')) })
-    // The person scrolls up to read while the agent works.
-    log.scrollTop = 0
-    fireEvent.scroll(log)
-    scrollTo.mockClear()
-    await act(async () => { wsHandler!({ type: 'agent_stream', conversationId: 'c1', delta: 'Working' }) })
+    const turn = turnOf('c1')
+    await act(async () => { turn.say('First', 'said-1'); turn.close('said-1') })
+    expect(log.scrollTop).toBe(800)
+    act(goUp)
     const pill = await screen.findByTestId('agent-jump-to-latest')
-    expect(pill).toHaveTextContent('New messages')
+    expect(pill).toHaveAccessibleName('Go to the end')
+    await act(async () => { turn.call('r', 'Read', { kind: 'read' }) })
+    expect(pill).toHaveAccessibleName('Go to the end')
+    await act(async () => { turn.result('r', 'x', { kind: 'read' }); turn.closeWork(); turn.say('Second', 'said-2') })
+    expect(log.scrollTop).toBe(300)
+    await waitFor(() => expect(pill).toHaveTextContent('1 new message'))
     await act(async () => { fireEvent.click(pill) })
-    expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 1000 }))
+    expect(log.scrollTop).toBe(800)
     await waitFor(() => expect(screen.queryByTestId('agent-jump-to-latest')).toBeNull())
   })
 
-  it('brings the thread to the bottom when the person sends, even scrolled up to read', async () => {
-    await openPanel()
-    const log = screen.getByRole('log', { name: 'Mission conversation' })
-    Object.defineProperty(log, 'scrollHeight', { configurable: true, value: 1000 })
-    Object.defineProperty(log, 'clientHeight', { configurable: true, value: 200 })
-    const scrollTo = vi.fn()
-    log.scrollTo = scrollTo as unknown as typeof log.scrollTo
-    log.scrollTop = 0
-    fireEvent.scroll(log)
+  it('stays at the end when something as tall comes in the place of what goes, and the browser had made the scroll fit', async () => {
+    const { log } = await openTall()
     await act(async () => { fireEvent.click(screen.getByText('send')) })
-    await waitFor(() => expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 1000 })))
-    await act(async () => { wsHandler!({ type: 'agent_stream', conversationId: 'c1', delta: 'Working' }) })
-    expect(screen.queryByTestId('agent-jump-to-latest')).toBeNull()
+    const turn = turnOf('c1'), statusLine = screen.getByTestId('agent-activity-chip')
+    await act(async () => { turn.say('Done.', 'said-1') })
+    const remove = Node.prototype.removeChild
+    const goes = vi.spyOn(Node.prototype, 'removeChild').mockImplementation(function removeChild<T extends Node>(this: Node, node: T): T {
+      if (node.contains(statusLine)) log.scrollTop = 772
+      return remove.call(this, node) as T
+    })
+    await act(async () => { turn.close('said-1'); turn.done() })
+    await waitFor(() => expect(statusLine).not.toBeInTheDocument())
+    goes.mockRestore()
+    expect(log.scrollTop).toBe(800)
+  })
+
+  it('goes to the end when the person sends, even if they had gone up to read', async () => {
+    const { log, goUp } = await openTall()
+    act(goUp)
+    expect(await screen.findByTestId('agent-jump-to-latest')).toBeInTheDocument()
+    await act(async () => { fireEvent.click(screen.getByText('send')) })
+    await waitFor(() => expect(log.scrollTop).toBe(800))
+    await act(async () => { turnOf('c1').say('Working') })
+    await waitFor(() => expect(screen.queryByTestId('agent-jump-to-latest')).toBeNull())
   })
 
   it('accepts a spec drop as an inline reference and sends its scoped context', async () => {
@@ -1752,9 +1815,8 @@ describe('Mission conversation accessibility and navigation', () => {
   it('Alt+N answers the newest suggested reply while the composer is empty', async () => {
     const box = await openPanel()
     await act(async () => { fireEvent.click(screen.getByText('send')) })
-    await act(async () => {
-      wsHandler!({ type: 'agent_done', conversationId: 'c1', fullText: 'Launch it?\n\n```options\n["Yes, launch", "Not yet"]\n```' })
-    })
+    const turn = turnOf('c1')
+    await act(async () => { turn.say('Launch it?\n\n```options\n["Yes, launch", "Not yet"]\n```'); turn.close(); turn.done() })
     await screen.findByRole('group', { name: 'Suggested replies' })
     vi.mocked(agentApi.sendAgentMessage).mockClear()
     await act(async () => { fireEvent.keyDown(box, { key: '¡', code: 'Digit2', altKey: true }) })

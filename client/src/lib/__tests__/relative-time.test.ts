@@ -1,5 +1,5 @@
 import { afterEach, describe, it, expect } from 'vitest'
-import { parseTimestampMs, toDate, compactRelativeTime, localizedRelativeTime } from '../relative-time'
+import { parseTimestampMs, toDate, compactRelativeTime, localizedRelativeTime, shortDay } from '../relative-time'
 import i18n, { loadLanguage } from '../i18n'
 
 describe('parseTimestampMs — naive SQLite datetime is UTC, not local', () => {
@@ -52,5 +52,19 @@ describe('localizedRelativeTime', () => {
     expect(localizedRelativeTime(ago(14 * 86_400_000), now)).toBe('2 sem')
     expect(localizedRelativeTime(ago(60 * 86_400_000), now)).toBe('2 mes')
     expect(localizedRelativeTime('not-a-date', now)).toBe('')
+  })
+})
+
+describe('shortDay', () => {
+  afterEach(async () => { await i18n.changeLanguage('en') })
+
+  it('writes the day in the order of each language, with its hour when asked', async () => {
+    const day = new Date(2026, 11, 5, 0, 7)
+    const written = () => [shortDay(day), shortDay(day, { withTime: true })]
+    expect(written()).toEqual(['Dec 5', 'Dec 5, 00:07'])
+    await i18n.changeLanguage('es')
+    expect(written()).toEqual(['5 dic', '5 dic, 00:07'])
+    await i18n.changeLanguage('ja')
+    expect(written()).toEqual(['12月5日', '12月5日 00:07'])
   })
 })

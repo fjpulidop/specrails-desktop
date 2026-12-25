@@ -6,7 +6,7 @@
 import { applyReaderPass, newIntent, proposeIntent, setRepositories } from '../../../../../server/modules/specs/domain/spec-record'
 import { statusFromChain, statusFromSpecState } from '../../../../../server/mcp/v2/core/status-map'
 import { specApi } from '../../../features/specs/lib/spec-record-api'
-import type { MergeView, SpecSummary } from '../../../features/specs/lib/spec-record'
+import type { MergeView, RailRow, SpecSummary } from '../../../features/specs/lib/spec-record'
 import { fetchInbox } from '../../../features/inbox/lib/inbox-api'
 import type { SessionScript, SessionStage } from '../agent-session'
 import { missionWorld, type TurnStage } from '../mission-world'
@@ -35,6 +35,9 @@ const chainNow = async () => (await specApi.chains(PROJECT)).find(chain => chain
 const specNow = async (id: number): Promise<SpecSummary> => (await specApi.summaries(PROJECT)).find(record => record.id === id)!
 /** A build has ended, one way or the other. */
 const settled = ({ state }: SpecSummary): boolean => state !== 'saved' && state !== 'building'
+const railNow = async (id: number): Promise<RailRow> => (await specApi.rails(PROJECT)).rails.find(rail => rail.id === id)!
+/** Its rail has nothing left to do: a delivered Spec still waits for the checks of its pull request. */
+const over = ({ standing }: RailRow): boolean => standing === 'stopped' || standing === 'delivered'
 
 export function mcpScene(language: string, now?: number): Scene {
   const text = mcpSceneText(language), rails = railsSceneText(language), board = railsScene(language, now)
@@ -84,7 +87,7 @@ export function mcpScene(language: string, now?: number): Scene {
     await stage.call('specrails_missions', { action: 'create', project: SLUG, message: text.idea.message }, {
       run: async () => {
         const { id } = missionWorld.open(null, { projectId: PROJECT, client: 'claude-code' })
-        missionWorld.person(id, text.idea.message, undefined, missionTurn(id), 'mcp')
+        missionWorld.person(id, text.idea.message, undefined, missionTurn(id), { surface: 'mcp' })
         await stage.until(async () => missionWorld.busy(id), busy => !busy)
         return `mission:${id}`
       },
@@ -102,9 +105,9 @@ export function mcpScene(language: string, now?: number): Scene {
     await stage.call(SPECS, { action: 'record', ref, options: { op: 'save' } }, { run: () => specApi.save(PROJECT, AGAIN), summary: changed, writes: true })
     await stage.call(SPECS, { action: 'record', ref, options: { op: 'start', mode: 'alone' } }, { run: () => specApi.start(PROJECT, AGAIN, 'alone'), summary: changed, writes: true })
     await stage.say(text.build.onRail)
-    const { state, title, delivery } = await wait(stage, ref, () => specNow(AGAIN), settled, summary => statusFromSpecState(summary.state))
-    if (state === 'stopped') { await stage.say(text.launch.stopped); stage.suggest('waiting', 'launch'); return }
-    await stage.say(fill(text.build.done, { spec: title, pull: pullOf(delivery?.prUrl) }))
+    const { standing, title, prUrl } = await wait(stage, ref, () => railNow(AGAIN), over, rail => statusFromSpecState(rail.standing, rail.standing))
+    if (standing === 'stopped') { await stage.say(text.launch.stopped); stage.suggest('waiting', 'launch'); return }
+    await stage.say(fill(text.build.done, { spec: title, pull: pullOf(prUrl) }))
     stage.suggest('mergeAgain', 'launch', 'waiting')
   }
 

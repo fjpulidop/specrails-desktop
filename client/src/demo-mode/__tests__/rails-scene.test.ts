@@ -1,12 +1,14 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { specApi, SpecRefusal } from '../../features/specs/lib/spec-record-api'
 import { getAgentConversation } from '../../features/missions/lib/agent-api'
 import { installDemoFetchInterceptor } from '../demo-api'
+import { buildWorld } from '../world/build-world'
 import { demoServer } from '../world/demo-server'
 import { onBroadcast } from '../world/live'
 import { missionWorld } from '../world/mission-world'
 import { DEMO_PROJECT } from '../world/project'
 import { sceneFor } from '../world/scenes'
+import { specWorld } from '../world/spec-world'
 
 const original = window.fetch
 const project = DEMO_PROJECT.id
@@ -24,12 +26,18 @@ describe('the Rails scene', () => {
     heard = []
     stop = onBroadcast(message => { heard.push(message) })
   })
-  afterEach(() => { stop(); missionWorld.reset(); window.fetch = original })
+  afterEach(() => { stop(); missionWorld.reset(); window.fetch = original; vi.restoreAllMocks() })
   const chain = async () => (await specApi.chains(project))[0]!
 
   it('opens with a chain ready to launch, a rail that needs the person and one that finished', async () => {
     expect(await chain()).toMatchObject({ name: 'Avisos de pedidos', standing: 'ready', total: 3, done: 0 })
     expect((await specApi.rails(project)).rails).toMatchObject([{ id: 48, standing: 'stopped', stop: { rule: 'personOnly' }, last: { code: 'stopped' } }, { id: 47, standing: 'delivered' }])
+  })
+
+  it('says of what was delivered what its checks were', async () => {
+    const { record, verification } = await specApi.standing(project, 47)
+    expect(verification).toMatchObject({ status: 'passed', at: record.delivery!.deliveredAt })
+    expect(verification!.checks!.length).toBeGreaterThan(record.criteria.length)
   })
 
   it('builds the chain in order, on one branch, to one pull request that the person merges', async () => {
@@ -50,6 +58,16 @@ describe('the Rails scene', () => {
     expect(heard.some(message => message.type === 'spec_chain_updated')).toBe(true)
   })
 
+  it('counts as work only what its agents worked, not what a Spec waited for its turn', async () => {
+    const { id } = await chain(), ids = [51, 52, 53], now = performance.now.bind(performance)
+    // The app looks at what each one has written as soon as it opens, and the chain is launched ten minutes later.
+    ids.forEach(specId => buildWorld.touched(specWorld.get(specId)!))
+    vi.spyOn(performance, 'now').mockImplementation(() => now() + 600_000)
+    await specApi.launchChain(project, id)
+    await until(async () => (await chain()).state === 'done')
+    for (const specId of ids) expect((await specApi.standing(project, specId)).usage!.workedMs).toBeLessThan(120_000)
+  })
+
   it('keeps the order of the chain when a Spec of it is started by itself', async () => {
     const refusal = await specApi.start(project, 52, 'alone').catch((error: unknown) => error)
     expect(refusal).toBeInstanceOf(SpecRefusal)
@@ -66,6 +84,17 @@ describe('the Rails scene', () => {
     const { rails, capacity } = await specApi.rails(project)
     expect(capacity).toBe(2)
     expect(rails.map(rail => [rail.id, rail.standing])).toEqual(expect.arrayContaining([[51, 'working'], [54, 'working'], [48, 'queued']]))
+  })
+
+  it('never gives a chain the number or the pull request of another', async () => {
+    demoServer.open(sceneFor('launch', 'es'), { pace: 0 })
+    const undone = await specApi.createChain(project, { name: 'Una', specs: [51, 52] }), other = await specApi.createChain(project, { name: 'Otra', specs: [53, 54] })
+    await specApi.dissolveChain(project, undone.id)
+    const again = await specApi.createChain(project, { name: 'Una más', specs: [51, 52] })
+    expect(new Set([undone.id, other.id, again.id]).size).toBe(3)
+    for (const { id } of [other, again]) await specApi.launchChain(project, id)
+    await until(async () => (await specApi.chains(project)).every(({ state }) => state === 'done'))
+    expect(new Set((await specApi.chains(project)).map(({ prUrl }) => prUrl)).size).toBe(2)
   })
 
   it('merges by itself a Spec that is in no chain', async () => {

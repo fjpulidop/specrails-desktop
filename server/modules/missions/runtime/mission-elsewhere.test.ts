@@ -88,7 +88,7 @@ class FakeCoreHost implements SessionHostClient {
   emit(sessionId: string, bodies: Body[]): void {
     const journal = this.journals.get(sessionId) ?? []
     this.journals.set(sessionId, journal)
-    for (const body of bodies) { const envelope = { sessionId, seq: journal.length + 1, event: { ...body, at: '2026-12-23T10:00:00.000Z' } as SessionEvent }; journal.push(envelope); for (const listener of this.events) listener(envelope) }
+    for (const body of bodies) { const envelope = { sessionId, seq: journal.length + 1, event: { ...body, at: new Date().toISOString() } as SessionEvent }; journal.push(envelope); for (const listener of this.events) listener(envelope) }
   }
   onEvent(listener: (envelope: SessionEventEnvelope) => void) { this.events.add(listener); return () => { this.events.delete(listener) } }
   onLagged() { return () => {} }
@@ -180,7 +180,7 @@ describe('another computer goes on with it', () => {
     void manager.sendMessage(mission, 'And the invoices', { queueId: 'q-2' })
     goesTo('tower')
     await waitFor(() => !manager.isBusy(mission) && host.closed.size > 0)
-    expect(said()).toEqual([['user', 'Build the checkout'], ['user', 'And the invoices'], ['assistant', expect.stringContaining('Half of the answer')]])
+    expect(said()).toEqual([['user', 'Build the checkout'], ['assistant', 'Half of the answer'], ['user', 'And the invoices']])
     expect(decorateAgentInputMessages(db, listAgentMessages(db, mission)).find(({ content }) => content === 'And the invoices')).toMatchObject({ delivery_status: expect.stringMatching(/cancelled|interrupted/) })
     expect(manager.pendingMessages(mission)).toEqual([])
     expect(sent()).toHaveLength(1)

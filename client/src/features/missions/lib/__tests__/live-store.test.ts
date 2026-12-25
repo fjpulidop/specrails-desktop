@@ -1,99 +1,434 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createLiveStore, EMPTY_LIVE, MAX_SETTLED_TURNS, type LiveStore } from '../live-store'
+import type { AgentLive, AgentMessage } from '../agent-api'
+import { createLiveStore, type AgentConvLive, type LiveStore } from '../live-store'
+import type { TurnWork } from '../turn-work'
+
+const M = 'mission'
+const AT = '2026-12-25T10:00:00.000Z'
+const LONG = Array.from({ length: 200 }, (_, i) => `word${i}`).join(' ')
+
+const work = (some: Partial<TurnWork> = {}): TurnWork => ({ kind: 'turn-work', turnId: 't1', startedAt: AT, endedAt: null, calls: 1, running: 1, failed: 0, asked: 0, did: [], ...some })
+const said = (id: string, content: string, turn = 't1'): AgentMessage => ({ id, conversation_id: M, role: 'assistant', content, core_turn_id: turn, turn_origin: 'user', created_at: AT })
+const workRow = (id: string, some: Partial<TurnWork> = {}): AgentMessage => ({ id, conversation_id: M, role: 'system', content: JSON.stringify(work({ endedAt: AT, running: 0, ...some })), core_turn_id: some.turnId ?? 't1', created_at: AT })
+const text = (id: string, offset: number, delta: string, turnId = 't1', origin: 'user' | 'subagent' | 'system' = 'user') => ({ turnId, origin, id, startedAt: AT, offset, delta })
+const calls = (id: string, some: Partial<TurnWork>, call: { id: string; tool?: string; output?: string } | null) => ({ turnId: 't1', origin: 'user' as const, id, startedAt: AT, work: work(some), call })
+const running = (some: Partial<AgentLive> = {}): AgentLive => ({ isStreaming: true, streamingText: '', startedAt: AT, turn: { id: 't1', origin: 'user', startedAt: AT, piece: null }, background: null, ...some })
 
 describe('live store', () => {
   let store: LiveStore
-  beforeEach(() => { vi.useFakeTimers(); store = createLiveStore() })
-  afterEach(() => { store.dispose(); vi.useRealTimers() })
+  let stop: () => void
+  let isMotionReduced = false
+  const missed = vi.fn<(id: string, left: AgentMessage | null) => void>()
+  const live = (): AgentConvLive | undefined => store.get(M)
+  beforeEach(() => {
+    vi.useFakeTimers()
+    isMotionReduced = false
+    missed.mockClear()
+    store = createLiveStore({ isMotionReduced: () => isMotionReduced })
+    stop = store.start(missed)
+  })
+  afterEach(() => {
+    stop()
+    Object.defineProperty(document, 'hidden', { configurable: true, value: false })
+    vi.useRealTimers()
+  })
+  const hide = (): void => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+  }
 
-  it('flips the streaming flag on the first token and folds the text in once per frame', () => {
-    store.setForeground('a')
-    const structural = vi.fn()
-    const own = vi.fn()
-    store.subscribe(structural)
-    store.subscribeId('a', own)
-    store.appendStream('a', 'Hel')
-    expect(store.snapshot().get('a')).toMatchObject({ isStreaming: true, streamingText: '' })
-    expect(structural).toHaveBeenCalledTimes(1)
-    for (const token of ['lo', ' ', 'world']) store.appendStream('a', token)
-    expect(own).toHaveBeenCalledTimes(1) // buffered: nothing yet
-    vi.advanceTimersByTime(100)
-    expect(store.snapshot().get('a')?.streamingText).toBe('Hello world')
-    expect(own).toHaveBeenCalledTimes(2) // one flush for four tokens
-    expect(structural).toHaveBeenCalledTimes(1) // text-only changes never wake aggregates
+  describe('what is heard of a turn', () => {
+    it('begins with the message of the person and ends when it is told', () => {
+      store.begin(M, AT)
+      expect(live()).toMatchObject({ isStreaming: true, startedAt: AT, turn: null })
+      store.hearText(M, text('a', 0, 'Hello'))
+      expect(live()?.turn).toEqual({ id: 't1', origin: 'user', startedAt: AT, piece: { kind: 'said', id: 'a', startedAt: AT } })
+      store.hearRow(M, said('a', 'Hello'))
+      expect(live()?.turn?.piece).toBeNull()
+      store.end(M, { turnId: 't1' })
+      expect(live()).toBeUndefined()
+      expect(missed).not.toHaveBeenCalled()
+    })
+
+    it('puts a text together by its offsets, whatever is repeated, late or out of order', () => {
+      store.begin(M, AT)
+      store.hearText(M, text('a', 0, 'One two '))
+      store.hearText(M, text('a', 4, 'two three '))
+      store.hearText(M, text('a', 0, 'One '))
+      expect(store.textOf('a')).toBe('One two three ')
+      expect(missed).not.toHaveBeenCalled()
+      // Something is missing: it waits for it, and says so.
+      store.hearText(M, text('a', 19, 'five'))
+      store.hearText(M, text('a', 23, ' six'))
+      expect(missed.mock.calls).toEqual([[M, null], [M, null]])
+      expect(store.textOf('a')).toBe('One two three ')
+      store.hearText(M, text('a', 14, 'four '))
+      expect(missed).toHaveBeenCalledTimes(2)
+      expect(store.textOf('a')).toBe('One two three four five six')
+    })
+
+    it('changes nothing for what comes late of a piece that has its row, or of a turn that is over', () => {
+      store.begin(M, AT)
+      store.hearText(M, text('a', 0, 'Hello'))
+      store.hearRow(M, said('a', 'Hello'))
+      store.hearText(M, text('a', 5, ' again'))
+      expect(store.textOf('a')).toBeUndefined()
+      expect(live()?.turn?.piece).toBeNull()
+      store.end(M, { turnId: 't1' })
+      store.hearText(M, text('b', 0, 'Late'))
+      store.hearCall(M, calls('w', {}, { id: 'c1', tool: 'Bash' }))
+      expect(live()).toBeUndefined()
+      // The next one is another turn.
+      store.begin(M, AT)
+      store.hearText(M, text('c', 0, 'New', 't2'))
+      expect(live()?.turn).toMatchObject({ id: 't2', piece: { id: 'c' } })
+    })
+
+    it('leaves on the screen a piece whose row did not come, when the turn goes on, ends or is another one', () => {
+      store.begin(M, AT)
+      store.hearText(M, text('a', 0, 'Half a thought'))
+      store.hearCall(M, calls('w', {}, { id: 'c1', tool: 'Bash' }))
+      expect(missed).toHaveBeenLastCalledWith(M, { id: 'a', conversation_id: M, role: 'assistant', content: 'Half a thought', core_turn_id: 't1', turn_origin: 'user', created_at: AT })
+      expect(live()?.turn?.piece).toMatchObject({ kind: 'work', id: 'w' })
+      store.hearText(M, text('b', 0, 'Another turn', 't2'))
+      expect(missed).toHaveBeenLastCalledWith(M, expect.objectContaining({ id: 'w', role: 'system', core_turn_id: 't1' }))
+      expect(live()).toMatchObject({ startedAt: AT, turn: { id: 't2', startedAt: AT, piece: { id: 'b' } } })
+      store.end(M, { turnId: 't2' })
+      expect(missed).toHaveBeenLastCalledWith(M, expect.objectContaining({ id: 'b', content: 'Another turn', core_turn_id: 't2' }))
+      expect(missed).toHaveBeenCalledTimes(3)
+      expect(live()).toBeUndefined()
+    })
+
+    it('hears the news of a turn that a read had told of before, and does not end another one with them', () => {
+      // The read was ahead: the turn runs, and says something already.
+      store.adopt(M, { live: running({ streamingText: 'Hi', turn: { id: 't2', origin: 'user', startedAt: AT, piece: { kind: 'said', id: 'b', startedAt: AT } } }) }, store.mark())
+      store.end(M, { turnId: 't1' })
+      store.end(M, { at: '2026-12-25T09:59:59.000Z' })
+      store.begin(M, '2026-12-25T10:00:01.000Z')
+      store.hearText(M, text('b', 2, ' there', 't2'))
+      expect(live()).toMatchObject({ isStreaming: true, startedAt: AT, turn: { id: 't2', piece: { id: 'b' } } })
+      expect(store.textOf('b')).toBe('Hi there')
+      store.end(M, { at: '2026-12-25T10:00:02.000Z' })
+      expect(live()).toBeUndefined()
+    })
+
+    it('keeps the calls of each group, with what comes back of them, also when it comes late', () => {
+      store.begin(M, AT)
+      store.hearCall(M, calls('w', { calls: 1 }, { id: 'c1', tool: 'Read' }))
+      store.hearCall(M, calls('w', { calls: 2, running: 2 }, { id: 'c2', tool: 'Bash' }))
+      store.hearCall(M, calls('w', { calls: 2, running: 1 }, { id: 'c1', output: 'text' }))
+      expect(live()?.turn?.piece).toMatchObject({ kind: 'work', id: 'w', work: { calls: 2, running: 1 } })
+      store.hearRow(M, workRow('w', { calls: 2 }))
+      store.hearCall(M, calls('w', { calls: 2, running: 0 }, { id: 'c2', output: 'late' }))
+      expect(store.callsOf('w')).toEqual([{ id: 'c1', tool: 'Read', output: 'text' }, { id: 'c2', tool: 'Bash', output: 'late' }])
+      expect(live()?.turn?.piece).toBeNull()
+    })
+
+    it('draws nothing for a call that only moves the plan', () => {
+      store.begin(M, AT)
+      store.hearCall(M, calls('w', { calls: 0, running: 0 }, null))
+      expect(live()?.turn).toMatchObject({ id: 't1', piece: null })
+      expect(store.callsOf('w')).toEqual([])
+      store.end(M, { turnId: 't1' })
+      expect(missed).not.toHaveBeenCalled()
+    })
+
+    it('keeps the turns that the agent runs on its own beside the one of the person', () => {
+      store.beginBackground(M, { id: 'own', origin: 'subagent', startedAt: AT })
+      store.hearText(M, text('b', 0, 'On my own', 'own', 'subagent'))
+      expect(live()).toMatchObject({ isStreaming: false, turn: null, background: { id: 'own', piece: { id: 'b' } } })
+      store.begin(M, AT)
+      store.hearText(M, text('a', 0, 'For you'))
+      expect(live()).toMatchObject({ isStreaming: true, turn: { id: 't1', piece: { id: 'a' } }, background: { id: 'own', piece: { id: 'b' } } })
+      // A message steered into it runs there too: what tells is how it began, not of whom it is.
+      store.hearRow(M, said('b', 'On my own', 'own'))
+      store.endBackground(M, 'own')
+      store.beginBackground(M, { id: 'steered', origin: 'user', startedAt: AT })
+      store.hearText(M, text('c', 0, 'Yes', 'steered'))
+      expect(live()).toMatchObject({ turn: { id: 't1' }, background: { id: 'steered', piece: { id: 'c' } } })
+      store.endBackground(M, 'unknown')
+      expect(live()).toMatchObject({ isStreaming: true, background: { id: 'steered' } })
+    })
+
+    it('tells the lists only of what changes for them, and each text only to who draws it', () => {
+      const [all, own, one] = [vi.fn(), vi.fn(), vi.fn()]
+      store.subscribe(all)
+      store.subscribeId(M, own)
+      store.subscribePiece('a', one)
+      store.begin(M, AT)
+      store.hearText(M, text('a', 0, 'Hello '))
+      const before = [all.mock.calls.length, own.mock.calls.length]
+      const calledOne = one.mock.calls.length
+      store.hearText(M, text('a', 6, 'world '))
+      store.hearText(M, text('a', 12, 'again'))
+      expect([all.mock.calls.length, own.mock.calls.length]).toEqual(before)
+      expect(one.mock.calls.length).toBe(calledOne + 2)
+    })
+
+    it('forgets a mission, and drops the ones with nothing left', () => {
+      store.patch(M, (previous) => ({ ...previous, queued: [{ queueId: 'q', text: 'later' }] }))
+      const before = store.snapshot()
+      expect(before.get(M)?.queued).toHaveLength(1)
+      store.patch(M, () => null)
+      expect(store.snapshot().has(M)).toBe(false)
+      expect(before.has(M)).toBe(true)
+    })
   })
 
-  it('never loses or reorders tokens around a state transition', () => {
-    store.setForeground('a')
-    store.appendStream('a', 'one ')
-    store.appendStream('a', 'two ')
-    store.patch('a', (p) => ({ ...p, liveTools: [{ id: 't1', tool: 'bash' }] }))
-    expect(store.get('a')?.streamingText).toBe('one two ')
-    store.appendStream('a', 'three')
-    store.patch('a', (p) => ({ ...EMPTY_LIVE, turnTools: p.liveTools })) // settle
-    expect(store.get('a')).toMatchObject({ isStreaming: false, streamingText: '', turnTools: [{ id: 't1' }] })
-    vi.advanceTimersByTime(1000)
-    expect(store.snapshot().get('a')?.streamingText).toBe('') // the settled turn is not resurrected by a late flush
+  describe('what a read says', () => {
+    it('opens a mission in the middle of a turn as it is', () => {
+      const asked = store.mark()
+      store.adopt(M, { rows: [said('a', 'First.'), workRow('w')], live: running({ streamingText: 'And th', turn: { id: 't1', origin: 'user', startedAt: AT, piece: { kind: 'said', id: 'b', startedAt: AT } } }) }, asked)
+      expect(live()).toMatchObject({ isStreaming: true, startedAt: AT, turn: { id: 't1', piece: { kind: 'said', id: 'b' } } })
+      expect(store.textOf('b')).toBe('And th')
+      store.hearText(M, text('b', 6, 'en this'))
+      expect(store.textOf('b')).toBe('And then this')
+    })
+
+    it('puts what was heard while it was on its way after what it brings', () => {
+      const asked = store.mark()
+      store.hearText(M, text('b', 6, 'en '))
+      // It runs, and what it says cannot be seen yet.
+      expect(live()).toMatchObject({ isStreaming: true, turn: { id: 't1', piece: null } })
+      store.hearText(M, text('b', 9, 'this'))
+      store.adopt(M, { live: running({ streamingText: 'And then', startedAt: '2026-12-25T09:59:00.000Z', turn: { id: 't1', origin: 'user', startedAt: AT, piece: { kind: 'said', id: 'b', startedAt: AT } } }) }, asked)
+      expect(store.textOf('b')).toBe('And then this')
+      expect(live()).toMatchObject({ isStreaming: true, startedAt: '2026-12-25T09:59:00.000Z', turn: { piece: { id: 'b' } } })
+    })
+
+    it('never takes away what was heard after asking for it', () => {
+      store.begin(M, AT)
+      store.hearText(M, text('a', 0, 'Hello'))
+      const asked = store.mark()
+      store.hearText(M, text('a', 5, ' world'))
+      const old = running({ streamingText: 'Hello', turn: { id: 't1', origin: 'user', startedAt: AT, piece: { kind: 'said', id: 'a', startedAt: AT } } })
+      store.adopt(M, { live: old }, asked)
+      expect(store.textOf('a')).toBe('Hello world')
+      // Closed, and the next group of calls open: the piece that it says is open is not.
+      store.hearRow(M, said('a', 'Hello world'))
+      store.hearCall(M, calls('w', {}, { id: 'c1', tool: 'Bash' }))
+      store.adopt(M, { live: old }, asked)
+      expect(live()?.turn?.piece).toMatchObject({ kind: 'work', id: 'w' })
+      expect(store.textOf('a')).toBeUndefined()
+      // And the turn is over.
+      store.hearRow(M, workRow('w'))
+      store.end(M, { turnId: 't1' })
+      store.adopt(M, { live: old }, asked)
+      expect(live()).toBeUndefined()
+    })
+
+    it('goes on waiting for the beginning of a text when the answer is older than it', () => {
+      store.begin(M, AT)
+      store.hearCall(M, calls('w', {}, { id: 'c1', tool: 'Bash' }))
+      const asked = store.mark()
+      store.hearText(M, text('b', 6, 'en this'))
+      store.adopt(M, { live: running({ turn: { id: 't1', origin: 'user', startedAt: AT, piece: { kind: 'work', id: 'w', startedAt: AT, work: work(), now: null } } }) }, asked)
+      expect(live()?.turn?.piece).toMatchObject({ kind: 'work', id: 'w' })
+      store.adopt(M, { rows: [workRow('w')], live: running({ streamingText: 'And th', turn: { id: 't1', origin: 'user', startedAt: AT, piece: { kind: 'said', id: 'b', startedAt: AT } } }) }, store.mark())
+      expect(live()?.turn?.piece).toMatchObject({ kind: 'said', id: 'b' })
+      expect(store.textOf('b')).toBe('And then this')
+    })
+
+    it('ends a turn that ended while nobody heard it, and brings the piece that is open now', () => {
+      store.begin(M, AT)
+      store.hearText(M, text('a', 0, 'Hello'))
+      store.adopt(M, { rows: [said('a', 'Hello world')], live: running({ turn: { id: 't1', origin: 'user', startedAt: AT, piece: { kind: 'work', id: 'w', startedAt: AT, work: work({ calls: 3, running: 1 }), now: { toolId: 'c3', tool: 'Bash', input: '{"command":"npm test"}', startedAt: AT } } } }) }, store.mark())
+      expect(live()?.turn?.piece).toMatchObject({ kind: 'work', id: 'w' })
+      expect(store.callsOf('w')).toEqual([{ id: 'c3', tool: 'Bash', input: '{"command":"npm test"}', at: AT }])
+      store.adopt(M, { rows: [said('a', 'Hello world'), workRow('w'), said('b', 'Done.')], live: { isStreaming: false, streamingText: '', turn: null, background: null } }, store.mark())
+      expect(live()).toBeUndefined()
+    })
+
+    it('keeps the queue that was changed while it was on its way, with what it brings', () => {
+      store.patch(M, (previous) => ({ ...previous, queued: [{ queueId: 'gone', text: 'gone' }] }))
+      store.adopt(M, { queued: [{ queueId: 'q1', text: 'one' }] }, store.mark())
+      expect(live()?.queued.map(({ queueId }) => queueId)).toEqual(['q1'])
+      const asked = store.mark()
+      store.patch(M, (previous) => ({ ...previous, queued: [...previous.queued, { queueId: 'q2', text: 'two' }] }))
+      store.adopt(M, { queued: [{ queueId: 'q0', text: 'zero' }, { queueId: 'q1', text: 'one' }] }, asked)
+      expect(live()?.queued.map(({ queueId }) => queueId)).toEqual(['q0', 'q1', 'q2'])
+    })
+
+    it('does not believe a read about a message that is on its way', () => {
+      const sent = store.sending(M)
+      store.begin(M, AT)
+      store.patch(M, (previous) => ({ ...previous, queued: [{ queueId: 'q1', text: 'edited' }] }))
+      const none = { live: { isStreaming: false, streamingText: '', turn: null, background: null }, queued: [{ queueId: 'q0', text: 'zero' }, { queueId: 'q1', text: 'one' }] }
+      store.adopt(M, none, store.mark())
+      expect(live()).toMatchObject({ isStreaming: true, queued: [{ queueId: 'q0' }, { queueId: 'q1', text: 'edited' }] })
+      const asked = store.mark()
+      sent()
+      store.adopt(M, none, asked)
+      expect(live()?.isStreaming).toBe(true)
+      store.adopt(M, { ...none, queued: [] }, store.mark())
+      expect(live()).toBeUndefined()
+    })
+
+    it('after a cut, ends in all missions the turns that do not run any more, and finds the ones that do', () => {
+      store.begin('ended', AT)
+      store.begin('newer', AT)
+      store.beginBackground('own', { id: 'o', origin: 'system', startedAt: AT })
+      const asked = store.mark()
+      store.hearText('newer', text('n', 0, 'Heard since', 'tn'))
+      expect(store.reconcile([{ id: 'found', live: { isStreaming: true, streamingText: 'Hi', startedAt: AT, turn: { id: 'tf', origin: 'user', startedAt: AT, piece: { kind: 'said', id: 'f', startedAt: AT } } }, queued: [{ queueId: 'q', text: 'later' }] }], asked)).toEqual(['ended'])
+      expect([...store.snapshot()].filter(([, { isStreaming }]) => isStreaming).map(([id]) => id).sort()).toEqual(['found', 'newer'])
+      // It says nothing of the turns that the agent runs on its own.
+      expect(store.get('own')?.background).toMatchObject({ id: 'o' })
+      expect(store.textOf('f')).toBe('Hi')
+      expect(store.get('found')?.queued).toHaveLength(1)
+    })
   })
 
-  it('throttles missions out of view and flushes them when they come into view', () => {
-    store.setForeground('a')
-    const own = vi.fn()
-    store.subscribeId('b', own)
-    store.appendStream('b', 'x')
-    store.appendStream('b', 'y')
-    vi.advanceTimersByTime(200)
-    expect(store.snapshot().get('b')?.streamingText).toBe('') // still buffered
-    store.setForeground('b')
-    expect(store.snapshot().get('b')?.streamingText).toBe('xy')
-    vi.advanceTimersByTime(1000)
-    expect(store.snapshot().get('b')?.streamingText).toBe('xy')
-  })
+  describe('on the screen', () => {
+    let leave: () => void
+    beforeEach(() => { leave = store.watch(M) })
+    afterEach(() => leave())
 
-  it('flushes background text at a low cadence even if never viewed', () => {
-    store.appendStream('c', 'bg')
-    vi.advanceTimersByTime(600)
-    expect(store.snapshot().get('c')?.streamingText).toBe('bg')
-  })
+    it('brings text out at its rhythm, and the end of the turn changes nothing of it', () => {
+      store.begin(M, AT)
+      store.hearText(M, text('a', 0, LONG))
+      expect(live()?.waiting.has('a')).toBe(true)
+      expect(store.textOf('a')).toBe('')
+      vi.advanceTimersByTime(200)
+      const seen = store.textOf('a')!
+      expect(seen.length).toBeGreaterThan(300)
+      expect(LONG.startsWith(seen)).toBe(true)
+      expect(live()?.waiting.has('a')).toBe(false)
+      store.hearRow(M, said('a', LONG))
+      store.end(M, { turnId: 't1' })
+      expect(store.textOf('a')).toBe(seen)
+      expect(live()).toMatchObject({ isStreaming: false, status: 'writing', since: AT })
+      vi.advanceTimersByTime(500)
+      expect(store.textOf('a')).toBeUndefined()
+      expect(live()).toBeUndefined()
+      expect(vi.getTimerCount()).toBe(0)
+    })
 
-  it('drops an idle slice and keeps the snapshot immutable', () => {
-    store.patch('a', (p) => ({ ...p, queued: [{ queueId: 'q', text: 'later' }] }))
-    const before = store.snapshot()
-    expect(before.get('a')?.queued).toHaveLength(1)
-    store.patch('a', () => null)
-    expect(store.snapshot().has('a')).toBe(false)
-    expect(before.has('a')).toBe(true)
-  })
+    it('keeps the calls and the end of the turn until the text before them is out', () => {
+      store.begin(M, AT)
+      store.hearText(M, text('a', 0, LONG))
+      store.hearRow(M, said('a', LONG))
+      store.hearCall(M, calls('w', {}, { id: 'c1', tool: 'Bash' }))
+      store.hearRow(M, { ...workRow('end'), content: '{"kind":"turn-end"}' })
+      expect([...live()!.waiting]).toEqual(['a', 'w', 'end'])
+      // The status line does not wait.
+      expect(live()?.status).toBe('working')
+      vi.advanceTimersByTime(620)
+      expect(live()?.waiting.size).toBe(0)
+    })
 
-  it('flush() folds every buffer and dispose() stops the timers', () => {
-    store.appendStream('a', '1')
-    store.appendStream('b', '2')
-    store.flush()
-    expect(store.snapshot().get('a')?.streamingText).toBe('1')
-    expect(store.snapshot().get('b')?.streamingText).toBe('2')
-    store.appendStream('a', '3')
-    store.dispose()
-    vi.advanceTimersByTime(2000)
-    expect(store.snapshot().get('a')?.streamingText).toBe('1')
-  })
+    it('sees whole what was coming out when the person writes, or when nobody is looking', () => {
+      store.begin(M, AT)
+      store.hearText(M, text('a', 0, LONG))
+      store.showAll(M)
+      expect(store.textOf('a')).toBe(LONG)
+      store.hearText(M, text('a', LONG.length, ` ${LONG}`))
+      expect(store.textOf('a')).toBe(LONG)
+      hide()
+      expect(store.textOf('a')).toBe(`${LONG} ${LONG}`)
+      store.hearText(M, text('a', LONG.length * 2 + 1, ' more'))
+      expect(store.textOf('a')).toBe(`${LONG} ${LONG} more`)
+    })
 
-  it('anchors a settled turn\'s tool calls to its reply, once, bounded', () => {
-    const listener = vi.fn()
-    store.subscribeSettled(listener)
-    const tools = [{ id: 't1', tool: 'Read' }, { id: 't2', tool: 'Edit' }]
-    store.anchorTools('m-segment', tools.slice(0, 1))
-    // The final reply gets only the calls not already shown with the steered segment.
-    store.anchorTools('m-final', tools)
-    expect(store.settledTools('m-segment')?.map((tool) => tool.id)).toEqual(['t1'])
-    expect(store.settledTools('m-final')?.map((tool) => tool.id)).toEqual(['t2'])
-    expect(store.isToolAnchored('t1')).toBe(true)
-    expect(store.settledRevision()).toBe(2)
-    expect(listener).toHaveBeenCalledTimes(2)
-    store.anchorTools('m-final', tools)
-    expect(listener).toHaveBeenCalledTimes(2)
-    for (let i = 0; i < MAX_SETTLED_TURNS + 5; i++) store.anchorTools(`m${i}`, [{ id: `x${i}`, tool: 'Bash' }])
-    expect(store.settledTools('m-segment')).toBeUndefined()
-    expect(store.isToolAnchored('t1')).toBe(false)
-    expect(store.settledTools(`m${MAX_SETTLED_TURNS + 4}`)).toHaveLength(1)
+    it('sees whole what a read brings, and does not touch what was coming out when it brings nothing new', () => {
+      store.begin(M, AT)
+      store.hearText(M, text('a', 0, LONG))
+      vi.advanceTimersByTime(100)
+      const seen = store.textOf('a')!
+      const open = { id: 't1', origin: 'user' as const, startedAt: AT, piece: { kind: 'said' as const, id: 'a', startedAt: AT } }
+      store.adopt(M, { live: running({ streamingText: LONG, turn: open }) }, store.mark())
+      expect(store.textOf('a')).toBe(seen)
+      store.adopt(M, { live: running({ streamingText: `${LONG} and more`, turn: open }) }, store.mark())
+      expect(store.textOf('a')).toBe(`${LONG} and more`)
+    })
+
+    it('with less motion shows text as it comes, by whole words, and the last one when no more comes', () => {
+      isMotionReduced = true
+      store.begin(M, AT)
+      store.hearText(M, text('a', 0, 'Read the no'))
+      expect(store.textOf('a')).toBe('Read the ')
+      vi.advanceTimersByTime(600)
+      expect(store.textOf('a')).toBe('Read the no')
+      store.hearText(M, text('a', 11, 'tes first.'))
+      store.hearRow(M, said('a', 'Read the notes first.'))
+      expect(store.textOf('a')).toBeUndefined()
+    })
+
+    it('says what the agent is doing, with the time of its turn', () => {
+      store.begin(M, AT)
+      expect(live()).toMatchObject({ status: 'thinking', since: AT })
+      store.hearText(M, text('a', 0, 'Short.'))
+      expect(live()?.status).toBe('writing')
+      vi.advanceTimersByTime(520)
+      expect(live()?.status).toBe('thinking')
+      store.hearRow(M, said('a', 'Short.'))
+      store.hearCallComing(M)
+      expect(live()?.status).toBe('working')
+      store.hearCall(M, calls('w', {}, { id: 'c1', tool: 'Bash' }))
+      vi.advanceTimersByTime(45_010)
+      expect(live()?.status).toBe('stillWorking')
+      store.hearCall(M, calls('w', { running: 0 }, { id: 'c1', output: '' }))
+      expect(live()?.status).toBe('working')
+      vi.advanceTimersByTime(510)
+      expect(live()?.status).toBe('thinking')
+      store.hearRetrying(M)
+      expect(live()?.status).toBe('retrying')
+      store.hearText(M, text('b', 0, 'Back.'))
+      expect(live()?.status).toBe('writing')
+      store.stop(M, true)
+      expect(live()?.status).toBe('stopping')
+      store.stop(M, false)
+      expect(live()?.status).toBe('writing')
+      store.stop(M, true)
+      store.hearRow(M, said('b', 'Back.'))
+      store.end(M)
+      vi.advanceTimersByTime(1_000)
+      expect(live()).toBeUndefined()
+    })
+
+    it('says that the provider is being tried again when a read tells of it, and what was heard since wins', () => {
+      const lost = running({ turn: { id: 't1', origin: 'user', startedAt: AT, isRetrying: true, piece: null } })
+      store.adopt(M, { live: lost }, store.mark())
+      expect(live()?.status).toBe('retrying')
+      const asked = store.mark()
+      store.heard(M)
+      store.hearText(M, text('a', 0, 'Back.'))
+      store.adopt(M, { live: lost }, asked)
+      expect(live()?.status).toBe('writing')
+      store.hearRetrying(M)
+      store.adopt(M, { live: running() }, store.mark())
+      vi.advanceTimersByTime(1_000)
+      expect(live()?.status).toBe('thinking')
+    })
+
+    it('says that the connection was lost until it is back, and only in a mission where something runs', () => {
+      store.setCut(true)
+      expect(live()).toBeUndefined()
+      store.begin(M, AT)
+      expect(live()?.status).toBe('retrying')
+      store.setCut(false)
+      expect(live()?.status).toBe('thinking')
+      store.stop(M, true)
+      store.setCut(true)
+      expect(live()?.status).toBe('stopping')
+    })
+
+    it('goes on after being stopped and started again, as React does with an effect while developing', () => {
+      stop()
+      stop = store.start()
+      store.begin(M, AT)
+      store.hearText(M, text('a', 0, LONG))
+      vi.advanceTimersByTime(700)
+      expect(store.textOf('a')).toBe(LONG)
+    })
+
+    it('says nothing in a status line that nobody sees', () => {
+      store.begin(M, AT)
+      leave()
+      expect(live()).toMatchObject({ isStreaming: true, status: null })
+      expect(vi.getTimerCount()).toBe(0)
+      leave = store.watch(M)
+      expect(live()?.status).toBe('thinking')
+    })
   })
 })

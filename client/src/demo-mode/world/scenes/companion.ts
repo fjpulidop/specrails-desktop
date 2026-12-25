@@ -8,6 +8,7 @@ import { missionWorld, newMission } from '../mission-world'
 import { DEMO_PROJECT, DEMO_REPOSITORY } from '../project'
 import type { Scene, SceneTurn } from '../scene'
 import { demoHash } from '../spec-world'
+import { spentOn } from '../spending-world'
 import { companionSceneText } from './companion-text'
 import { mcpSceneText } from './mcp-text'
 import { railsScene, script } from './rails'
@@ -45,7 +46,7 @@ export function companionScene(language: string, now = Date.now()): Scene {
       ...board.missions,
     ],
     builds: { ...board.builds, [AGAIN]: script(AGAIN, again, rails) },
-    spending: { projects: [{ id: DEMO_PROJECT.id, name: DEMO_PROJECT.name, weight: 0.62, specs: board.records.map(({ id, title }) => ({ id, title })), missions: text.talks }] },
+    spending: { projects: [{ id: DEMO_PROJECT.id, name: DEMO_PROJECT.name, weight: 0.62, specs: spentOn(board.records, board.past), missions: text.talks }] },
     reply,
   }
 }

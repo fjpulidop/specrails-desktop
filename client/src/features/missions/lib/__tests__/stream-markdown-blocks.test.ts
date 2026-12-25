@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { splitStreamedMarkdown, STREAM_SPLIT_MIN_CHARS } from '../stream-markdown-blocks'
+import { isReadWhole, rehypeSteadyText, splitStreamedMarkdown } from '../stream-markdown-blocks'
 
 const para = (i: number) => `Paragraph ${i}: ${'lorem ipsum dolor sit amet '.repeat(12)}\n\n`
 
@@ -19,7 +19,6 @@ describe('splitStreamedMarkdown', () => {
       previous = stable
     }
     expect(previous.length).toBeGreaterThan(3)
-    expect(text.length).toBeGreaterThan(STREAM_SPLIT_MIN_CHARS)
   })
 
   it('never splits inside a fenced code block, even across blank lines', () => {
@@ -38,10 +37,20 @@ describe('splitStreamedMarkdown', () => {
     expect(holdsList).toHaveLength(1)
   })
 
-  it('does not close a chunk on the line that is still being typed', () => {
-    const text = `${para(0)}${para(1)}${para(2)}${para(3)}Streaming now`
-    const { tail } = splitStreamedMarkdown(text)
-    expect(tail.endsWith('Streaming now')).toBe(true)
+  it('puts a paragraph in its own chunk from its first letter on, so it never changes place', () => {
+    const before = `${para(0)}${para(1)}${para(2)}${para(3)}`
+    const chunkOf = (line: string) => {
+      const { stable, tail } = splitStreamedMarkdown(before + line)
+      return { index: stable.length, tail }
+    }
+    const { index } = chunkOf('S')
+    for (const line of ['Str', 'Streaming now', 'Streaming now\n\nMore']) expect(chunkOf(line)).toEqual({ index, tail: line })
+  })
+
+  it('does not begin a chunk with what can still be a list, a table, a quote or a link definition', () => {
+    const before = `${para(0)}${para(1)}${para(2)}${para(3)}`
+    const { stable } = splitStreamedMarkdown(before)
+    for (const line of ['-', '- one', '1', '2026 was', '> said', '| a | b |', '[1]: https://example.com', '  more', '**', '`', '<div>', '===']) expect(splitStreamedMarkdown(before + line).stable, line).toEqual(stable)
   })
 
   it('a 4-backtick fence is not closed by a 3-backtick line inside it', () => {
@@ -52,5 +61,40 @@ describe('splitStreamedMarkdown', () => {
     expect([...stable, tail].join('')).toBe(text)
     // No chunk may start or end inside the 4-backtick fence.
     for (const chunk of [...stable, tail]) expect((chunk.match(/^`{4}/gm) ?? []).length % 2).toBe(0)
+  })
+})
+
+describe('isReadWhole', () => {
+  it('is so when one part gives its meaning to another', () => {
+    expect(isReadWhole('See [the notes][1].\n\n[1]: https://example.com')).toBe(true)
+    expect(isReadWhole('See [the notes](https://example.com).\n\n- [x] done')).toBe(false)
+  })
+})
+
+describe('rehypeSteadyText', () => {
+  const runsOf = (text: string): string[] => {
+    const tree = { type: 'root', children: [{ type: 'element', children: [{ type: 'text', value: text }] }] }
+    rehypeSteadyText()(tree)
+    return tree.children[0].children.map(({ value }) => value)
+  }
+
+  it('changes only the last run of a text that grows', () => {
+    const texts = [`${'The agent explains what it changed and why. '.repeat(12)}`, '猫が庭で寝ています。'.repeat(40), `https://example.com/${'a'.repeat(400)} 👩‍👩‍👧 done`]
+    for (const text of texts) {
+      let before: string[] = []
+      for (let end = 1; end <= text.length; end += 7) {
+        const runs = runsOf(text.slice(0, end))
+        expect(runs.join('')).toBe(text.slice(0, end))
+        expect(runs.slice(0, Math.max(0, before.length - 1))).toEqual(before.slice(0, -1))
+        before = runs
+      }
+      expect(before.length).toBeGreaterThan(3)
+    }
+  })
+
+  it('leaves what is not text as it is', () => {
+    const tree = { type: 'root', children: [{ type: 'element', tagName: 'br', children: [] }] }
+    rehypeSteadyText()(tree)
+    expect(tree).toEqual({ type: 'root', children: [{ type: 'element', tagName: 'br', children: [] }] })
   })
 })

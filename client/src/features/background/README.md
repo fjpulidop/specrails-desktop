@@ -19,7 +19,9 @@ load every UI component. Changes to this surface require updating the boundary m
 - [components/MissionResourcesPanel.tsx](components/MissionResourcesPanel.tsx)
 - [context/BackgroundProcessesContext.tsx](context/BackgroundProcessesContext.tsx)
 - [hooks/useMissionResourceHistory.ts](hooks/useMissionResourceHistory.ts)
+- [lib/app-resources-api.ts](lib/app-resources-api.ts)
 - [lib/background-processes-api.ts](lib/background-processes-api.ts)
+- [lib/mission-resources-api.ts](lib/mission-resources-api.ts)
 
 ## Feature dependencies
 

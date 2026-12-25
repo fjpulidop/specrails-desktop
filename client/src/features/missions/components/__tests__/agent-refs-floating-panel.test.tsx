@@ -75,6 +75,7 @@ vi.mock('../../lib/agent-api', async (orig) => {
 })
 
 import { AgentChatProvider, useAgentChat } from '../../context/AgentChatContext'
+import { turnEvents } from '../../lib/__tests__/turn-events'
 
 function Harness() {
   const a = useAgentChat()
@@ -86,7 +87,10 @@ async function openPanelWithReply(fullText: string) {
   await act(async () => { fireEvent.click(screen.getByText('open')) })
   await waitFor(() => expect(screen.getByRole('dialog')).toBeInTheDocument())
   await act(async () => {
-    wsHandler!({ type: 'agent_done', conversationId: 'c1', fullText })
+    const turn = turnEvents(wsHandler!, 'c1')
+    turn.say(fullText)
+    turn.close()
+    turn.done()
   })
 }
 

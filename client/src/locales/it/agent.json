@@ -48,6 +48,14 @@
   "emptyTitle": "Qual è la missione?",
   "emptyHint": "Chiedi qualsiasi cosa su questo progetto: l’agente può leggere, pianificare spec e avviare rail.",
   "thinking": "Sto pensando…",
+  "turnStatus": {
+    "writing": "Sto scrivendo…",
+    "working": "Sto lavorando…",
+    "stillThinking": "Sto ancora pensando…",
+    "stillWorking": "Sto ancora lavorando…",
+    "retrying": "Connessione assente. Nuovo tentativo…",
+    "stopping": "Arresto in corso…"
+  },
   "connecting": "Connessione…",
   "model": {
     "label": "Modello",
@@ -265,16 +273,6 @@
   },
   "emptyTitleCodeRain": "Cosa costruiamo adesso?",
   "activity": {
-    "title": "Log delle attività",
-    "live": "In diretta",
-    "empty": "Nessuna attività degli strumenti in questo turno.",
-    "output": "Output",
-    "error": "Errore",
-    "copyAll": "Copia log completo",
-    "copyEntry": "Copia voce",
-    "copySuccess": "Log copiato negli appunti",
-    "copyFailed": "Impossibile copiare il log",
-    "openLog": "Mostra il log delle attività",
     "tool": {
       "terminal": "Terminale",
       "reading": "Lettura",
@@ -282,12 +280,10 @@
       "editing": "Modifica",
       "web": "Web",
       "agent": "Agente",
-      "agentNamed": "Agente · {{description}}",
       "mcp": "MCP · {{name}}",
       "mcpTool": "Strumento MCP",
       "specs": "Spec",
       "rails": "Rail",
-      "git": "Git",
       "working": "In lavorazione"
     }
   },
@@ -475,7 +471,6 @@
     "relaunchDraft": "Rilancia l'agente in background per: {{description}}",
     "continuation": "Proseguito dopo gli agenti in background",
     "continuationSystem": "Proseguito dopo il lavoro in background",
-    "backgroundTurn": "L'agente sta esaminando i risultati in background…",
     "deferred": "La modifica alle impostazioni verrà applicata al termine degli agenti in background.",
     "applyNow": "Ferma gli agenti e applica ora",
     "policyUnenforceable": "{{provider}} non può disattivare i sotto-agenti. Attiva «Consenti sotto-agenti» nelle impostazioni del progetto o usa un altro provider per questa missione.",
@@ -483,8 +478,7 @@
     "count_one": "{{count}} agente",
     "count_other": "{{count}} agenti",
     "finishedIn": "completati in {{elapsed}}",
-    "delegatedHint": "Avviato da Specrails su {{provider}} ({{model}}); il suo costo è conteggiato a parte.",
-    "answeringYou": "Sta rispondendo al tuo messaggio"
+    "delegatedHint": "Avviato da Specrails su {{provider}} ({{model}}); il suo costo è conteggiato a parte."
   },
   "sessionNotice": {
     "host_degraded": "Le sessioni Core non sono disponibili per questo progetto dopo errori ripetuti, quindi questo turno ha usato il trasporto classico (senza sotto-agenti in background). Riprova dopo aver risolto la causa.",
@@ -509,6 +503,12 @@
     "providerInactivity": "Il provider non ha risposto troppo a lungo, quindi il turno è terminato. Invia di nuovo il messaggio per continuare.",
     "toolInactivity": "Uno strumento è rimasto in esecuzione troppo a lungo senza attività del provider, quindi il turno è terminato. Invia di nuovo il messaggio per continuare o chiedi all’agente di dividere il passaggio.",
     "generic": "Il turno dell’agente non è riuscito."
+  },
+  "turnEnd": {
+    "stopped": "Fermato da te",
+    "closed": "Specrails è stato chiuso mentre rispondeva",
+    "notStarted": "Impossibile avviare {{provider}}",
+    "noAnswer": "Terminato senza risposta"
   },
   "runStrip": {
     "decision": {
@@ -569,7 +569,9 @@
     "ariaLabel": "Conversazione della missione",
     "agentWorking": "L’agente sta lavorando…",
     "agentReplied": "L’agente ha risposto",
-    "newMessages": "Nuovi messaggi",
+    "newMessages_one": "{{count}} nuovo messaggio",
+    "newMessages_other": "{{count}} nuovi messaggi",
+    "toEnd": "Vai alla fine",
     "emptyElsewhere": "Da lì non è ancora arrivato nessun messaggio."
   },
   "message": {
@@ -1031,10 +1033,22 @@
     "earlier_one": "{{count}} chiamata precedente",
     "earlier_other": "{{count}} chiamate precedenti",
     "summary": {
-      "tools_one": "Usato {{count}} strumento",
-      "tools_other": "Usati {{count}} strumenti",
+      "read_one": "letto {{count}} file",
+      "read_other": "letti {{count}} file",
+      "search_one": "cercato {{count}} volta",
+      "search_other": "cercato {{count}} volte",
       "files_one": "modificato {{count}} file",
       "files_other": "modificati {{count}} file",
+      "run_one": "eseguito {{count}} comando",
+      "run_other": "eseguiti {{count}} comandi",
+      "web_one": "consultato il web {{count}} volta",
+      "web_other": "consultato il web {{count}} volte",
+      "agent_one": "usato {{count}} sub-agente",
+      "agent_other": "usati {{count}} sub-agenti",
+      "app_one": "{{count}} passaggio in Specrails",
+      "app_other": "{{count}} passaggi in Specrails",
+      "tools_one": "usato {{count}} strumento",
+      "tools_other": "usati {{count}} strumenti",
       "asked_one": "{{count}} ha chiesto il tuo consenso",
       "asked_other": "{{count}} hanno chiesto il tuo consenso",
       "failed_one": "{{count}} non riuscito",

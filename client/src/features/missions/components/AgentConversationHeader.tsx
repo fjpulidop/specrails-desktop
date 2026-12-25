@@ -136,12 +136,17 @@ export function AgentConversationHeader() {
   const menuTriggerRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   const focusableMenuItems = () => Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled])') ?? [])
+  const wasMenuOpen = useRef(false)
   useEffect(() => {
+    const hasClosed = wasMenuOpen.current && !menuOpen
+    wasMenuOpen.current = menuOpen
     if (menuOpen) {
       // AnimatePresence mounts the menu on the next frame.
       const id = requestAnimationFrame(() => focusableMenuItems()[0]?.focus())
       return () => cancelAnimationFrame(id)
     }
+    // Not on mounting: a page that opens has nobody's focus to give back.
+    if (!hasClosed) return
     if (document.activeElement === document.body || menuRef.current?.contains(document.activeElement)) menuTriggerRef.current?.focus()
   }, [menuOpen])
   const onMenuKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {

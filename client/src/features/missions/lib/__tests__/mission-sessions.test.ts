@@ -8,10 +8,8 @@ import {
   dismissSessionNotice,
   isInterruptedSubagent,
   isLiveSubagent,
-  placeUnanchoredSubagents,
+  placeSubagents,
   settleMissingSessions,
-  subagentsForTurn,
-  unanchoredSubagents,
   type MissionSessionsState,
 } from '../mission-sessions'
 
@@ -59,22 +57,17 @@ describe('applySessionMessage', () => {
   it('tracks a turn Core runs for a message steered in while the agent worked on its own (origin user)', () => {
     // Desktop's own user turns never broadcast agent_turn_started; this one has no Desktop turn behind it.
     let state = applySessionMessage(empty, { type: 'agent_turn_started', conversationId: 'c1', turnId: 'u1', origin: 'user' })
-    expect(state.get('c1')!.backgroundTurn).toEqual({ turnId: 'u1', origin: 'user', triggeredBy: [], text: '' })
-    state = applySessionMessage(state, { type: 'agent_stream', conversationId: 'c1', turnId: 'u1', delta: 'Sí' })
-    expect(state.get('c1')!.backgroundTurn?.text).toBe('Sí')
+    expect(state.get('c1')!.backgroundTurn).toEqual({ turnId: 'u1', origin: 'user', triggeredBy: [] })
     state = applySessionMessage(state, { type: 'agent_turn_done', conversationId: 'c1', turnId: 'u1' })
     expect(state.get('c1')!.backgroundTurn).toBeNull()
     expect(applySessionMessage(empty, { type: 'agent_turn_started', conversationId: 'c1', turnId: 'x', origin: 'other' as never })).toBe(empty)
   })
 
-  it('streams a background turn and clears it when done; turns without an id are not tracked', () => {
+  it('knows of a background turn until it is done, but not what it says; turns without an id are not tracked', () => {
     expect(applySessionMessage(empty, { type: 'agent_turn_started', conversationId: 'c1', origin: 'subagent' })).toBe(empty)
     let state = applySessionMessage(empty, { type: 'agent_turn_started', conversationId: 'c1', turnId: 'bg', origin: 'subagent', triggeredBy: ['sa-1'] })
-    state = applySessionMessage(state, { type: 'agent_stream', conversationId: 'c1', turnId: 'bg', delta: 'Hel' })
-    state = applySessionMessage(state, { type: 'agent_stream', conversationId: 'c1', turnId: 'other', delta: 'x' })
-    state = applySessionMessage(state, { type: 'agent_stream', conversationId: 'c1', delta: 'user turn' })
-    state = applySessionMessage(state, { type: 'agent_stream', conversationId: 'c1', turnId: 'bg', delta: 'lo' })
-    expect(state.get('c1')!.backgroundTurn).toEqual({ turnId: 'bg', origin: 'subagent', triggeredBy: ['sa-1'], text: 'Hello' })
+    expect(applySessionMessage(state, { type: 'agent_stream', conversationId: 'c1', turnId: 'bg', delta: 'Hello' })).toBe(state)
+    expect(state.get('c1')!.backgroundTurn).toEqual({ turnId: 'bg', origin: 'subagent', triggeredBy: ['sa-1'] })
     state = applySessionMessage(state, { type: 'agent_turn_done', conversationId: 'c1', turnId: 'other' })
     expect(state.get('c1')!.backgroundTurn).not.toBeNull()
     state = applySessionMessage(state, { type: 'agent_turn_done', conversationId: 'c1', turnId: 'bg' })
@@ -116,22 +109,7 @@ describe('snapshots and reconnect', () => {
   })
 })
 
-describe('selectors', () => {
-  const state = [node({ subagentId: 'b', startedAt: '2026-10-07T10:00:02.000Z' }), node({ subagentId: 'a' }), node({ subagentId: 'c', launchedInTurnId: 't2' }), node({ subagentId: 'd', launchedInTurnId: null })]
-    .reduce((acc, item) => applySessionMessage(acc, { type: 'agent_subagent', conversationId: 'c1', subagent: item }), empty)
-  const view = state.get('c1')
-
-  it('groups sub-agents by launching turn, oldest first', () => {
-    expect(subagentsForTurn(view, 't1').map((item) => item.subagentId)).toEqual(['a', 'b'])
-    expect(subagentsForTurn(view, null)).toEqual([])
-    expect(subagentsForTurn(undefined, 't1')).toEqual([])
-  })
-
-  it('lists sub-agents with no settled message', () => {
-    expect(unanchoredSubagents(view, new Set(['t1'])).map((item) => item.subagentId)).toEqual(['c', 'd'])
-    expect(unanchoredSubagents(undefined, new Set())).toEqual([])
-  })
-
+describe('phases', () => {
   it('classifies phases', () => {
     expect(isLiveSubagent(node())).toBe(true)
     expect(isLiveSubagent(node({ phase: 'idle' }))).toBe(false)
@@ -168,29 +146,40 @@ describe('session notices', () => {
   })
 })
 
-describe('placeUnanchoredSubagents', () => {
-  const messages = [
-    { id: 'u1', created_at: '2026-10-07 10:00:00' },
-    { id: 'a1', created_at: '2026-10-07T10:00:20.000Z' },
-    { id: 'u2', created_at: '2026-10-07 10:01:00' },
-  ]
-  const at = (second: number, turn: string, id: string) => node({ subagentId: id, launchedInTurnId: turn, startedAt: new Date(Date.UTC(2026, 9, 7, 10, 0, second)).toISOString() })
+describe('placeSubagents', () => {
+  const second = (value: number): string => new Date(Date.UTC(2026, 9, 7, 10, 0, value)).toISOString()
+  const viewOf = (...agents: AgentSubagent[]) =>
+    agents.reduce((state, subagent) => applySessionMessage(state, { type: 'agent_subagent', conversationId: 'c1', subagent }), empty).get('c1')
+  const agent = (at: number, turn: string | null, id: string, more: Partial<AgentSubagent> = {}) => node({ subagentId: id, launchedInTurnId: turn, startedAt: second(at), phase: 'idle', ...more })
+  const item = (key: string, at: number, core_turn_id?: string) => ({ key, row: { created_at: second(at), ...(core_turn_id ? { core_turn_id } : {}) } })
+  // One turn that said something, worked, and said something else.
+  const items = [item('u1', 0), item('said', 5, 't1'), item('work', 10, 't1'), item('end', 40, 't1'), item('u2', 60)]
+  const ids = (groups: Iterable<[string, AgentSubagent[]]>) => [...groups].map(([key, group]) => [key, group.map((one) => one.subagentId)])
 
-  it('keeps past launches after the message that preceded them and the in-flight one live', () => {
-    const placement = placeUnanchoredSubagents([at(10, 't1', 'x'), at(12, 't1', 'y'), at(75, 't2', 'z')], messages, true)
-    expect([...placement.afterMessage.entries()].map(([id, groups]) => [id, groups.map((group) => group.map((item) => item.subagentId))])).toEqual([['u1', [['x', 'y']]]])
-    expect(placement.live.map((item) => item.subagentId)).toEqual(['z'])
+  it('draws the agents once, under what the agent was doing when it launched them', () => {
+    const { under, atEnd } = placeSubagents(viewOf(agent(12, 't1', 'b'), agent(11, 't1', 'a')), items, new Set())
+    expect(ids(under)).toEqual([['work', ['a', 'b']]])
+    expect(atEnd).toEqual([])
   })
 
-  it('places every launch in the timeline when nothing is streaming', () => {
-    const placement = placeUnanchoredSubagents([at(10, 't1', 'x'), at(75, 't2', 'z')], messages, false)
-    expect(placement.live).toEqual([])
-    expect([...placement.afterMessage.keys()]).toEqual(['u1', 'u2'])
+  it('keeps them at the end while they work for the turn that runs, and only then', () => {
+    const working = viewOf(agent(12, 't1', 'a', { phase: 'running' }))
+    expect(placeSubagents(working, items, new Set(['t1'])).atEnd.map((group) => group.map((one) => one.subagentId))).toEqual([['a']])
+    expect(ids(placeSubagents(working, items, new Set()).under)).toEqual([['work', ['a']]])
   })
 
-  it('keeps launches older than every message live rather than losing them', () => {
-    const placement = placeUnanchoredSubagents([node({ startedAt: '2026-10-07T09:00:00.000Z' })], messages, false)
-    expect(placement.live).toHaveLength(1)
+  it('goes by the time of an agent whose turn is not among what is drawn', () => {
+    expect(ids(placeSubagents(viewOf(agent(61, 'gone', 'late'), agent(3, null, 'early')), items, new Set()).under)).toEqual([['u1', ['early']], ['u2', ['late']]])
+  })
+
+  it('keeps an agent of an agent with the one that launched it, and one older than everything in sight', () => {
+    const view = viewOf(agent(12, 't1', 'a'), agent(61, null, 'a1', { parentId: 'a' }), node({ subagentId: 'old', launchedInTurnId: null, startedAt: '2026-10-07T09:00:00.000Z' }))
+    const { under, atEnd } = placeSubagents(view, items, new Set())
+    expect(ids(under)).toEqual([['work', ['a', 'a1']]])
+    expect(atEnd.map((group) => group.map((one) => one.subagentId))).toEqual([['old']])
+  })
+
+  it('has nowhere to put none', () => {
+    expect(placeSubagents(undefined, items, new Set())).toEqual({ under: new Map(), atEnd: [] })
   })
 })
-

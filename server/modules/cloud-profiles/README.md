@@ -120,16 +120,19 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
   another project is deleted from this one only by the computer that moved it. What is received deleted goes to
   the trash, and what is received archived is archived, unless its agent is working here or this computer builds a Spec
   in it: then it stays, and goes up again as it is here. Messages of the same second keep the order
-  of the document (their rows are numbered again). While an agent works, what it says goes up once a minute;
-  that it starts and that it ends, in the next round.
+  of the document (their rows are numbered again).
+- **While an agent works** its mission goes up when it has finished saying or doing something, each thing with the turn it is of:
+  the first one at once, and then after a rest of ten seconds to a minute, longer the more the mission weighs (`restOf`), because all of it
+  goes each time. That it starts and that it ends, in the next round. What it is still writing does not travel, nor where the calls
+  of a line of work are (`STAYS`): they are read on the computer that made them.
 - **What missions may take.** They go after everything else, the ones where something was said last first, and have
   30 MB sealed and 10,000 records of a profile (`LIMITS`). What does not fit stays on its computer: that is a
   notice (`missions_out`), said once, and not a problem of the profile, which would never be in step again. What the
   cloud already has is not taken out to make room, because that would delete it everywhere. One that grows too
   much goes on saying everything but its new messages: above all, who has it.
-- **Reading them costs little.** A mission is read again only when something of it changed here (counts, lengths and
-  what the app rewrites in place, from indexed queries that start from the missions of the project, whose plan is
-  tested) or there (`versions` of `read`), and the store parses what the cloud has of one only when somebody looks at it.
+- **Reading them costs little.** A mission is read again only when something of it changed here (`agent_conversations.changes`,
+  which the database itself counts up with whatever is written in its messages, in what became of them, and in its turns once
+  they are over) or there (`versions` of `read`), and the store parses what the cloud has of one only when somebody looks at it.
 - **Turns.** Each Spec and each chain has its own, and nothing else covers it. Building takes it before
   anything starts, and needs a connection for it; launching a chain takes the chain's and that of each
   Spec it still has to build, all or none, so it goes on by itself without a connection. Nobody else can

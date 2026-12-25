@@ -1,8 +1,8 @@
 /**
  * Regressions introduced (and fixed) around the live streaming store:
- * ghost tail from a stale prefetch, end-of-turn flicker, interactive cards in
- * old rows during a turn, content-visibility vs a restored scroll, and optimistic
- * rows surviving a background revalidation.
+ * a turn that a stale prefetch brings back, a message that flickers as it ends,
+ * interactive cards in old rows during a turn, content-visibility vs a restored
+ * scroll, and optimistic rows surviving a background revalidation.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useEffect, type ReactNode } from 'react'
@@ -97,6 +97,7 @@ import { readMissionSelection } from '../MissionSelectionMenu'
 import { AgentConversationView } from '../AgentConversationView'
 import { useIsConversationStreaming } from '../../hooks/useAgentLive'
 import { saveMissionScroll } from '../../lib/mission-view-state'
+import { turnEvents } from '../../lib/__tests__/turn-events'
 
 let chatApi: ReturnType<typeof useAgentChat> | null = null
 function Capture() {
@@ -182,7 +183,7 @@ describe('selection eligibility', () => {
   })
 })
 
-describe('ghost streaming tail', () => {
+describe('a turn that is over', () => {
   it('a hover prefetch that resolves after the turn ended never revives the live state', async () => {
     state.transcripts.set('c2', longTranscript('c2', 4))
     state.live.set('c2', { isStreaming: true, streamingText: 'stale partial' })
@@ -192,9 +193,11 @@ describe('ghost streaming tail', () => {
     chatApi!.prefetchConversation?.('c2') // hover: the read is now in flight
     await until(() => state.gates.has('c2'))
     // The turn runs and ends while the read is still pending.
-    wsHandler({ type: 'agent_stream', conversationId: 'c2', delta: 'hello' })
+    const turn = turnEvents(wsHandler, 'c2')
+    turn.say('hello')
     await until(() => c2Streaming)
-    wsHandler({ type: 'agent_done', conversationId: 'c2', messageId: 'c2-final', fullText: 'hello' })
+    turn.close()
+    turn.done()
     await until(() => !c2Streaming)
     // Click: the open shares the pending read; the old response lands afterwards.
     const opening = chatApi!.selectConversation('c2')
@@ -207,25 +210,36 @@ describe('ghost streaming tail', () => {
   })
 })
 
-describe('end-of-turn hand-off', () => {
-  it('the streamed answer is never off screen between the tail and its final row', async () => {
+describe('a message that is closed', () => {
+  it('is the same element from its first word on, and is never off the screen', async () => {
     state.transcripts.set('c1', longTranscript('c1', 40))
     await boot(<AgentConversationView variant="inline" />)
     await chatApi!.selectConversation('c1')
     await until(() => chatApi?.active?.id === 'c1' && chatApi.messages.length === 40)
     await until(() => document.body.textContent?.includes('message 39') === true)
     const ANSWER = 'zzanswerzz'
-    wsHandler({ type: 'agent_stream', conversationId: 'c1', delta: ANSWER })
-    await until(() => document.body.textContent?.includes(ANSWER) === true)
-    const seen: boolean[] = []
-    const observer = new MutationObserver(() => { seen.push(document.body.textContent?.includes(ANSWER) === true) })
+    const turn = turnEvents(wsHandler, 'c1')
+    turn.say(`First ${ANSWER} and`)
+    await until(() => document.body.textContent?.includes(`First ${ANSWER} and`) === true)
+    const paragraph = () => [...document.querySelectorAll('[role="log"] article p')].find((one) => one.textContent?.includes(ANSWER))
+    const written = paragraph()
+    expect(written).toBeDefined()
+    const seen: string[] = []
+    const observer = new MutationObserver(() => { seen.push(paragraph()?.textContent ?? '') })
     observer.observe(document.body, { childList: true, subtree: true, characterData: true })
-    wsHandler({ type: 'agent_done', conversationId: 'c1', messageId: 'c1-final', fullText: ANSWER })
-    await until(() => chatApi!.messages.some((m) => m.id === 'c1-final'))
+    turn.say(' then some more')
+    turn.close()
+    await until(() => chatApi!.messages.some((m) => m.id === 'turn-1:1'))
+    turn.call('tool-1', 'Read', { input: '{"file_path":"/repo/a.ts"}', kind: 'read' })
+    turn.result('tool-1', 'x', { kind: 'read' })
+    turn.closeWork()
+    turn.done()
     await tick(400)
     observer.disconnect()
-    expect(document.body.textContent).toContain(ANSWER)
-    expect(seen.includes(false)).toBe(false)
+    expect(paragraph()).toBe(written)
+    expect(written!.textContent).toBe(`First ${ANSWER} and then some more`)
+    // It only grows.
+    for (const [index, text] of seen.entries()) expect(text.startsWith(seen[index - 1] ?? `First ${ANSWER}`), text).toBe(true)
   })
 })
 
@@ -256,9 +270,11 @@ describe('interactive cards in older rows during a turn', () => {
     await chatApi!.selectConversation('c1')
     const button = () => document.querySelector<HTMLButtonElement>('[data-testid="workspace-plan-approve"]')
     await until(() => button() !== null && !button()!.disabled)
-    wsHandler({ type: 'agent_stream', conversationId: 'c1', delta: 'working' })
+    const turn = turnEvents(wsHandler, 'c1')
+    turn.say('working')
     await until(() => button()!.disabled)
-    wsHandler({ type: 'agent_done', conversationId: 'c1', messageId: 'c1-final', fullText: 'working' })
+    turn.close()
+    turn.done()
     await until(() => !button()!.disabled)
   })
 })
