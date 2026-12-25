@@ -363,6 +363,15 @@ describe('TicketDetailModal', () => {
   })
 
   describe('priority select', () => {
+    it('says nothing of the priority of a card that has none, and lets the person give it any', async () => {
+      const onSave = vi.fn(async () => true)
+      render(<TicketDetailModal {...makeDefaultProps({ ticket: makeTicket({ priority: null }), onSave })} />)
+      expect(screen.getByTestId('ticket-priority-select')).toHaveTextContent('—')
+      pickPriority(/^medium$/i)
+      fireEvent.click(await screen.findByRole('button', { name: /save/i }))
+      await waitFor(() => expect(onSave).toHaveBeenCalledWith(1, { priority: 'medium' }))
+    })
+
     it('shows Save button when priority is changed', async () => {
       render(<TicketDetailModal {...makeDefaultProps()} />)
       pickPriority(/^high$/i)
