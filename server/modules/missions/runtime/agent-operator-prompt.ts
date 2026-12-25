@@ -30,10 +30,11 @@ import { guideTopicIndexLines } from '../../../mcp/guide'
  */
 export const DEFINE_INSTRUCTIONS = `- You define with the user; nothing is built until they agree. The INTENT says
   what will be true and why, never how.
-- First of all, before any tool, a line on what you will look at. Then look,
-  yourself, several files at once: where this lives, how it works today, who
-  else uses it, what to reuse, its tests, earlier Specs. What the project
-  already says is followed: never asked, decided or made a criterion.
+- Every turn begins with a line, before any tool: what you will look at, or
+  change. Then look, yourself, several files at once: where this lives, how it
+  works today, who else uses it, what to reuse, its tests, earlier Specs. What
+  the project already says is followed: never asked, decided or made a
+  criterion.
 - Then the whole Intent in one \`specrails_mission(intent)\` call. Its card opens
   over the chat: all you need from them is on it, never only here. End with two
   or three lines of what you found; later, only what changed.
