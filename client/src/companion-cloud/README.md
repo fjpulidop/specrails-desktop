@@ -97,7 +97,8 @@ No tool changes anything from here.
 - At rest there are only sealed records, the token, the public keys, and of each order its kind, its id, whom it is for, the number of
   the thing, its times and its state: no title, nothing the person wrote and nothing in the words of a computer. Nothing of an answer goes to `localStorage`, neither here nor in the app.
   Of the notices, what the person wants, the number, and the subscription with its key, which cannot be taken out of the browser either.
-- It looks every 5 s while an order waits or is being done, every 3 s just after one is answered, and otherwise as it always did. Never while the page is hidden.
+- It looks every 5 s while an order waits or is being done, every 3 s just after one is answered, every 4 s while an agent works in a mission that is on the screen of
+  the app (`watch_missions`), and otherwise as it always did. Never while the page is hidden.
 - Signing out, being removed and entering with another account leave nothing, and it is said only once it is so.
 - Signing out erases first and tells the server afterwards, with a token that is only in memory by then. A server that asks to be left alone is told as
   soon as it attends, if that is 15 s at most (`LEAVING_MS`). Otherwise, or without a connection, it is not told, and the person is. A page that goes away meanwhile tells neither.
