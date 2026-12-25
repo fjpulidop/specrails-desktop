@@ -109,11 +109,14 @@ A chain is several saved Specs in order, launched at once by the person and
 built one after another, alone, on ONE branch that ends in ONE pull request
 (one section per Spec).
 
-- **Where they come from**: a mission splits an Intent into a plan
-  (\`specrails_mission(intent)\` with \`plan\` and \`steps\`). The person has it as
-  one card and agrees to it in one gesture: every step is saved as its own Spec
-  and, when they say so, the chain is launched. A milestone is just a chain's
-  name; later ones are defined when their time comes, in the same conversation.
+- **Defining one**, only when the person asks for the whole plan: otherwise the
+  first is an Intent and \`later\` says the rest. \`specrails_mission(intent)\`
+  takes \`plan\`, its name, and \`steps\`: an Intent each, in order, four to a
+  call; \`step: 2\` corrects one. The first is something they can open and try.
+  What decides something for several steps is asked in each of them in the same
+  words, each with what it changes there: the person answers it once.
+- **The person** has it as one card and agrees to it in one gesture: every step
+  is saved as its own Spec and, when they say so, the chain is launched.
 - **A step that waits** for what an earlier one settles says so (\`completes\`).
   Whoever builds it adds those last criteria before starting, and never changes
   the ones the person agreed to.

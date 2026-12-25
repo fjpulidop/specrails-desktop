@@ -89,7 +89,7 @@ export function fitIntent(record: SpecRecord | undefined, given: DefineInput, pl
   /** Each one once, and no more than the list holds. */
   const most = <T>(items: readonly T[], name: (item: T) => unknown, limit: number, what: string): T[] => {
     const once = onlyOnce(items, name)
-    if (once.length > limit) needed(`${limit} is the most ${what} of one Intent, and ${once.length - limit} were left out. Work this big is a plan of several steps.`)
+    if (once.length > limit) needed(`${limit} is the most ${what} of one Intent, and ${once.length - limit} were left out. Work this big is several Intents: this one is the first of them, and \`later\` says the rest.`)
     return once.slice(0, limit)
   }
   const lines = (key: 'constraints' | 'outOfScope', what: string): void => {
