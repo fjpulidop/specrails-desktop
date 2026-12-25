@@ -139,9 +139,14 @@ export function SpecPersonTasks({ projectId, standing, conversationId, readOnly 
     )
   }
 
+  // Everything passes while they may be reading further down: the last question of a build stays in sight wherever the panel is scrolled.
+  // The shadow covers what passes above it, up to the edge of a panel with a margin inside.
+  const lastQuestion = tasks.some(({ kind }) => kind === 'deliver' || kind === 'redeliver')
   return (
     <>
-      <ul data-testid="spec-person-tasks" aria-label={t('tasks.heading')} className={cn('divide-y divide-border/50 rounded-card border border-border bg-muted/40 px-3')}>{tasks.map(row)}</ul>
+      <div data-sticky={lastQuestion} className={cn(lastQuestion && 'sticky top-0 z-10 -mt-1 bg-popover pt-1 shadow-[0_-12px_0_0_var(--color-popover)]')}>
+        <ul data-testid="spec-person-tasks" aria-label={t('tasks.heading')} className="divide-y divide-border/50 rounded-card border border-border bg-muted/40 px-3">{tasks.map(row)}</ul>
+      </div>
       {consent.dialog}
       <ConfirmDialog open={confirm === 'findings'} onOpenChange={(open) => { if (!open) setConfirm(null) }} tone="default" title={t('tasks.findings.confirmTitle')} description={t('tasks.findings.confirmBody')}
         confirmLabel={t('tasks.findings.action')} onConfirm={() => { setConfirm(null); deliver(true) }} testId="spec-findings-confirm" />

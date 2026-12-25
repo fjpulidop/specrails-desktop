@@ -339,6 +339,8 @@ describe('a Spec that is being built, in the panel', () => {
       return { body: { delivered: true, pullRequests: [{ repositoryId: 'app', branch: 'spec/7-export', prUrl: 'https://example.test/pr/1' }] } }
     })
     expect(screen.getByTestId('spec-task-deliver')).toHaveTextContent('Everything passes. Deliver it?')
+    // They may be reading further down when it comes.
+    expect(screen.getByTestId('spec-person-tasks').parentElement).toHaveAttribute('data-sticky', 'true')
     fireEvent.click(screen.getByTestId('spec-deliver'))
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Delivered.'))
     expect(calls.map((call) => [call.path, call.body])).toEqual([['/tickets/7/build/deliver', { byPerson: true }], ['/tickets/7/build/deliver', { byPerson: true }]])
@@ -352,6 +354,8 @@ describe('a Spec that is being built, in the panel', () => {
     const task = screen.getByTestId('spec-task-amendment')
     expect(task).toHaveTextContent('The agent asks to change C1')
     expect(task).toHaveTextContent('The toolbar has no room.')
+    // As long as what it asks is, it would cover the criteria that it is about.
+    expect(screen.getByTestId('spec-person-tasks').parentElement).toHaveAttribute('data-sticky', 'false')
     fireEvent.click(within(task).getByTestId('spec-amendment-reject'))
     await waitFor(() => expect(calls).toHaveLength(1))
     expect(calls[0]).toEqual({ method: 'POST', path: '/tickets/7/record/amendments/A1/decide', body: { accept: false } })
