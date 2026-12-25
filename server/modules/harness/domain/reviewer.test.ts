@@ -75,6 +75,8 @@ describe('the reviewer', () => {
       expect(reviewSystemPrompt(kind)).toContain('leaves out a case the criterion does not name (a value that would tell two rules apart) does not: say in a note which one')
       // Any test can be got past by adding something to the work on purpose, and asking for that has no end.
       expect(reviewSystemPrompt(kind)).toContain('never something that would have to be added to it to get past the tests')
+      // Nor a value nobody would write: the work was changed to take a code with letters that no shop uses.
+      expect(reviewSystemPrompt(kind)).toMatch(/A case you had to construct \(.*a value nobody would write.*does not block, whether it is about a criterion or about anything else/)
     }
     expect(reviewSystemPrompt('check')).toContain('So does what a test already let through then: if you see it only now, it is a note.')
   })

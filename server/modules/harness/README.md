@@ -263,7 +263,7 @@ in turns of the agent. What keeps it so:
   proof covers every case its criterion names, by the path the person takes. What falls short of that is what
   a review sends back; a case the criterion does not name is said in a note. What counts is something of the
   work left out or wrong, never something that would have to be added to it to get past the tests: any test
-  can be got past that way, and a review that asks for it never ends.
+  can be got past that way, and a review that asks for it never ends. Nor a case nobody reaches.
 - **What does not block travels with what does.** The remarks of the review come in the answer, so they
   are put right in the same go or said in a line each. A finding that is still open after a correction stays
   as it was written, so the reviewer's words about what it still lacks come with it (`stillOpen`).
