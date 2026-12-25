@@ -10,7 +10,7 @@ import { chainOfSpec } from '../../specs/domain/spec-chain'
 import { refuseElsewhere } from '../../specs/domain/spec-ownership'
 import { listSpecChains, readSpecRecord } from '../../specs/runtime/spec-record-store'
 import { changeSpec, createIntentCard, intentOfConversation, loadSpec, onBoard, refuseRenumbered, specHash, type SpecChange, type SpecRecordsEnv } from '../../specs/runtime/spec-records'
-import { READER_SYSTEM_PROMPT, parseReaderAnswer, readerUserPrompt, type ReaderGiven } from '../domain/intent-reader'
+import { READER_SYSTEM_PROMPT, leftToThem, parseReaderAnswer, readerUserPrompt, type ReaderGiven } from '../domain/intent-reader'
 import { fitIntent, settledBeyond, type Place } from '../domain/intent-input'
 import { closeSketch } from '../domain/intent-sketch'
 import { withTheirHand, type IntentFacts } from '../domain/intent-news'
@@ -44,6 +44,8 @@ export interface IntentStanding {
   usage?: PureModelUsage
 }
 
+/** It reads one page, with a list of what to look for: thinking longer about it finds the same, later and for more. */
+const READER_EFFORT = 'low'
 /** Whether there is enough of it to put in front of a reader. */
 export const canBeRead = (record: SpecRecord): boolean => Boolean(record.title && record.problem && record.outcome && activeCriteria(record).length)
 /** Whether an Intent holds something the fresh reader has not read: all of it, or what changed since it last read. */
@@ -145,15 +147,15 @@ export async function checkIntent(env: SpecRecordsEnv, id: number, deps: ReaderD
   for (let attempt = 0; attempt < 2; attempt++) {
     const startedAt = new Date().toISOString()
     try {
-      const answer = await deps.runModel({ label: 'Intent reader', projectId: deps.projectId, project: deps.project, provider: deps.provider, model: deps.model, systemPrompt: READER_SYSTEM_PROMPT, userPrompt: readerUserPrompt(record, scope, deps.given), ...(deps.signal ? { signal: deps.signal } : {}) })
+      const answer = await deps.runModel({ label: 'Intent reader', projectId: deps.projectId, project: deps.project, provider: deps.provider, model: deps.model, effort: READER_EFFORT, systemPrompt: READER_SYSTEM_PROMPT, userPrompt: readerUserPrompt(record, scope, deps.given), ...(deps.signal ? { signal: deps.signal } : {}) })
       const { text, ...spent } = answer
       usage = spent
-      const findings = parseReaderAnswer(text, record, scope, deps.given)
-      note(spent, startedAt, findings !== null && findings !== undefined)
-      if (!findings) { failure = new Error('The reader did not answer in the form it was asked for.'); continue }
+      const read = parseReaderAnswer(text, record, scope, deps.given)
+      note(spent, startedAt, read !== undefined)
+      if (!read) { failure = new Error('The reader did not answer in the form it was asked for.'); continue }
       refuseIfRenumbered()
       // The Intent may have been edited while it was being read: what the reader saw is what gets recorded as seen.
-      const change = changeSpec(SPECRAILS, env, id, (current, at) => applyReaderPass(current, findings, specHash, at, record))
+      const change = changeSpec(SPECRAILS, env, id, (current, at) => applyReaderPass(leftToThem(current, read.guesses), read.findings, specHash, at, record))
       return standingOf(env, change.record, { change, read: true, usage })
     } catch (error) {
       // What a failed call was billed before failing is still spent.

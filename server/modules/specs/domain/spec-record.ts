@@ -595,7 +595,7 @@ export function mechanicalProblems(record: SpecRecord, repositories?: readonly B
   return problems
 }
 
-export interface ReaderFinding { about: ReaderMark['about']; criterionId?: string; text: string; suggestion?: string; who?: MarkAnswerer }
+export interface ReaderFinding { about: ReaderMark['about']; criterionId?: string; text: string; suggestion?: string; who?: MarkAnswerer; /** What the person would choose between, when only they can say it. */ options?: string[] }
 /**
  * What the reader has to look at now. The first pass is complete; afterwards only
  * the criteria whose wording changed, and the body when it changed: what was already
