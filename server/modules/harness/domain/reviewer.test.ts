@@ -71,8 +71,11 @@ describe('the reviewer', () => {
   it('is told which proof does not do: one that leaves out what its criterion names, not a case that it does not name', () => {
     for (const kind of ['full', 'check'] as const) {
       expect(reviewSystemPrompt(kind)).toContain('something the criterion names could be missing, or do nothing, and it would still pass, however right the code reads today: that blocks')
-      expect(reviewSystemPrompt(kind)).toContain('leaves out a case the criterion does not name (a value that would tell two rules apart, a stand-in in the tests more forgiving than the real thing) does not: say in a note which one')
+      expect(reviewSystemPrompt(kind)).toContain('leaves out a case the criterion does not name (a value that would tell two rules apart) does not: say in a note which one')
+      // Any test can be got past by adding something to the work on purpose, and asking for that has no end.
+      expect(reviewSystemPrompt(kind)).toContain('never something that would have to be added to it to get past the tests')
     }
+    expect(reviewSystemPrompt('check')).toContain('So does what a test already let through then: if you see it only now, it is a note.')
   })
 
   it('has its answer read as findings, and an amendment never blocks', () => {
