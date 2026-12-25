@@ -96,10 +96,11 @@ const record = (id: number): Shape => object({
   criteria: listOf(object({ id: short, text, kind, accepted: flag, proposedBy: short }, { retiredBy: short, shown: text, before: text })),
   decisions: listOf(object({ id: short, text, reason: text, at: short, by: short }, {
     criteria: listOf(short), outsideSpec: flag, defining: flag, otherwise: object({ text }, { criteria: listOf(prepared), careful: text }), turned: object({ text, reason: text, at: short }, { wrote, said }),
+    replaces: listOf(short), replacedBy: short, said, beforePublishing: flag, filledIn: object({ at: short }),
   })),
-  amendments: listOf(object({ id: short, change: oneOf('added', 'changed', 'retired'), criterionId: short, reason: text, at: short, by: short, state: oneOf('pending', 'applied', 'rejected') }, { before: text, after: text, kind, decidedAt: short, shown: text, said })),
+  amendments: listOf(object({ id: short, change: oneOf('added', 'changed', 'retired'), criterionId: short, reason: text, at: short, by: short, state: oneOf('pending', 'applied', 'rejected') }, { before: text, after: text, kind, decidedAt: short, shown: text, said, replaces: listOf(short) })),
   proofs: listOf(object({ criterionId: short, kind: oneOf('test', 'evidence', 'note'), registeredAt: short }, { command, artifact: text, note: text, passedOn: short, passedAt: short })),
-  findings: listOf(object({ id: short, text, blocking: flag, about: short, state: oneOf('open', 'closed'), openedIn: count }, { ref: short, file: text, line: count, closedIn: count })),
+  findings: listOf(object({ id: short, text, blocking: flag, about: short, state: oneOf('open', 'closed'), openedIn: count }, { ref: short, file: text, line: count, closedIn: count, harm: short, quick: flag, left: text })),
   reviews: listOf(object({ round: count, kind: short, at: short, candidateHash: short, approved: flag, summary: text }, { reviewer: short })),
   marks: listOf(object({ id: short, text, state: oneOf('open', 'dismissed', 'resolved'), at: short, about: short }, {
     criterionId: short, suggestion: text, asWritten: flag, dismissedAt: short, answeredBy: short, who: short, settled: object({ by: short, text, at: short }, { where: text }),

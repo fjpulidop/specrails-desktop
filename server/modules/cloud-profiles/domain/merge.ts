@@ -210,7 +210,7 @@ function meanings(document: Value): Map<string, Json> {
 }
 const sameMeaning = (a: Value, b: Value): boolean => Array.isArray(a) && Array.isArray(b) ? a.some(words => b.includes(words)) : sameContent(a, b)
 
-const REFERENCES = new Set(['id', 'criterionId', 'retiredBy', 'answeredBy', 'criteria', 'ref'])
+const REFERENCES = new Set(['id', 'criterionId', 'retiredBy', 'answeredBy', 'criteria', 'ref', 'replaces', 'replacedBy'])
 type Rename = (id: string) => string
 /** The content with other ids, wherever it names them. A finding may name several, or a constraint by its text. */
 function follow(content: Value, rename: Rename, key = ''): Value {

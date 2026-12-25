@@ -388,7 +388,8 @@ describe('the same number for two things', () => {
   const mine = edited(BUILDING, ({ record, card }) => {
     record.criteria.push({ id: 'C5', text: 'Mine', kind: 'checkable', accepted: true, proposedBy: 'person', retiredBy: 'A3' })
     record.amendments.push({ id: 'A2', change: 'added', criterionId: 'C5', after: 'Mine', reason: 'Mine', at: at(31), by: 'person', state: 'applied', decidedAt: at(31) }, { id: 'A3', change: 'retired', criterionId: 'C5', before: 'Mine', reason: 'Mine again', at: at(32), by: 'person', state: 'applied', decidedAt: at(32) })
-    record.decisions.push({ id: 'D2', text: 'Mine', reason: 'Mine', at: at(33), by: 'agent', criteria: ['C1', 'C5'] })
+    record.decisions.push({ id: 'D2', text: 'Mine', reason: 'Mine', at: at(33), by: 'agent', criteria: ['C1', 'C5'], replacedBy: 'A3' })
+    record.amendments[2]!.replaces = ['D2']
     record.proofs.push({ criterionId: 'C5', kind: 'note', note: 'Mine', registeredAt: at(33) })
     record.findings.push({ id: 'R2', blocking: false, about: 'criterion', ref: 'C5, C1', text: 'C5 is mine', state: 'open', openedIn: 1 }, { id: 'R3', blocking: false, about: 'constraint', ref: 'A USB C5 plug', text: 'Mine', state: 'open', openedIn: 1 })
     record.marks.push({ id: 'M3', about: 'criterion', criterionId: 'C5', answeredBy: 'C5', text: 'Mine', state: 'resolved', at: at(33) })
@@ -420,7 +421,8 @@ describe('the same number for two things', () => {
     const { record } = merged, last = <T,>(list: T[]): T => list[list.length - 1]!
     expect(last(record.criteria)).toMatchObject({ id: 'C8', retiredBy: 'A3' })
     expect(record.amendments.filter(item => item.reason.startsWith('Mine')).map(item => item.criterionId)).toEqual(['C8', 'C8'])
-    expect(last(record.decisions).criteria).toEqual(['C1', 'C8'])
+    expect(last(record.decisions)).toMatchObject({ id: 'D3', criteria: ['C1', 'C8'], replacedBy: 'A3' })
+    expect(record.amendments.find(item => item.id === 'A3')!.replaces).toEqual(['D3'])
     expect(last(record.proofs).criterionId).toBe('C8')
     expect(record.findings.slice(1).map(finding => [finding.id, finding.ref, finding.text])).toEqual([['R2', 'C5', 'Theirs'], ['R4', 'C8, C1', 'C5 is mine'], ['R3', 'A USB C5 plug', 'Mine']])
     expect(last(record.marks)).toMatchObject({ id: 'M4', criterionId: 'C8', answeredBy: 'C8' })

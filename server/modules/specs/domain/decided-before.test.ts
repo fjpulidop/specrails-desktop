@@ -12,6 +12,8 @@ describe('what the person already decided in a project', () => {
       spec(7, 'Discount codes', 9, { decisions: [
         { id: 'D1', text: 'A code works once for each customer', reason: '', at: at(9), by: 'person', defining: true, turned: { text: 'As many times as they like', reason: 'r', at: at(9) } },
         { id: 'D2', text: 'It is typed in the basket', reason: 'r', at: at(9), by: 'agent', defining: true },
+        // What they said later took its place: a later Spec would follow the wrong one.
+        { id: 'D3', text: 'It shows how much is saved', reason: '', at: at(9), by: 'person', replacedBy: 'D4' },
       ] }),
     ])
     expect(text.split('\n')).toEqual(['- A code works once for each customer (Spec 7, Discount codes)', '- Which separator? Semicolon (Spec 3, Export customers)'])

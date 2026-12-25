@@ -31,8 +31,8 @@ describe('what the other steps of a plan settled', () => {
     expect(settledInPlan(env, 2)).toEqual(['#1 Which version counts? The last one saved', '#1 Prices are kept in cents', '#3 Who gets the notice? Everybody', '#3 While defining the next one'])
   })
 
-  it('leaves out what was repaired outside a Spec, a step that was thrown away, and a Spec that is in no plan', () => {
-    step(1, { decisions: [decided('Repaired the linter', { outsideSpec: true })] as never })
+  it('leaves out what was repaired outside a Spec, what was decided otherwise later, a step that was thrown away, and a Spec that is in no plan', () => {
+    step(1, { decisions: [decided('Repaired the linter', { outsideSpec: true }), decided('Prices are kept in euros', { replacedBy: 'D3' })] as never })
     step(2)
     step(3, { state: 'discarded', openQuestions: [answered('Old?', 'Yes')] as never })
     step(4, { openQuestions: [answered('Alone?', 'Yes')] as never })
