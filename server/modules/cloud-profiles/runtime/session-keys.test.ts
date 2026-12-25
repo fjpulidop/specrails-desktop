@@ -21,7 +21,7 @@ beforeEach(() => {
 })
 afterEach(() => { vi.restoreAllMocks() })
 
-const { computer, syncTrust, newCode, names, deviceOf, envelopesOf, letIn, compareLetters, letPhoneIn, twoComputers } = accountOf(() => cloud)
+const { computer, syncTrust, newCode, names, deviceOf, envelopesOf, doubts, letIn, compareLetters, letPhoneIn, twoComputers } = accountOf(() => cloud)
 const idOf = (of: Computer): string => of.own().device.id
 const there = (profileId: string) => cloud.data.profiles.get(profileId)!
 const held = (of: Computer, profileId: string) => of.own().profiles[profileId]!
@@ -584,21 +584,19 @@ describe('stopping in the middle', () => {
     ['removing a computer', ({ mac, pc }) => mac.session.removeDevice(idOf(pc)), isOut], ['changing the keys', ({ mac }) => mac.session.changeKeys()], ['letting a phone in', ({ mac, mobile }) => letPhoneIn(mac, mobile), readsOnly],
   ]
 
-  it.each(ACTIONS)('between any two requests while %s loses nothing', async (_what, act, askAgain) => {
-    for (const when of ['before', 'after'] as const) {
-      for (let request = 0; ; request++) {
-        const now = await world(), from = cloud.requests.length
-        // The ones before it go through.
-        const real = cloud.fetch
-        let asked = 0
-        cloud.fetch = (async (...args) => { if (asked++ === request) cloud.failNext(when); if (asked > request + 1) throw new TypeError('fetch failed'); return real(...args) }) as typeof fetch
-        const mac = computer('Mac', now.disk)
-        const result = await outcome(act({ ...now, mac }))
-        cloud.fetch = real
-        const isWhole = cloud.requests.length - from <= request
-        await settles(now, askAgain)
-        if (isWhole) { expect(result).toBe('ok'); expect(request).toBeGreaterThan(3); break }
-      }
+  it.each(ACTIONS.flatMap(([what, act, askAgain]) => (['before', 'after'] as const).map(when => ({ what, when, act, askAgain }))))('between any two requests while $what loses nothing, stopped $when the server has one', async ({ when, act, askAgain }) => {
+    for (let request = 0; ; request++) {
+      const now = await world(), from = cloud.requests.length
+      // The ones before it go through.
+      const real = cloud.fetch
+      let asked = 0
+      cloud.fetch = (async (...args) => { if (asked++ === request) cloud.failNext(when); if (asked > request + 1) throw new TypeError('fetch failed'); return real(...args) }) as typeof fetch
+      const mac = computer('Mac', now.disk)
+      const result = await outcome(act({ ...now, mac }))
+      cloud.fetch = real
+      const isWhole = cloud.requests.length - from <= request
+      await settles(now, askAgain)
+      if (isWhole) { expect(result).toBe('ok'); expect(request).toBeGreaterThan(3); break }
     }
   }, 60_000)
 
@@ -660,6 +658,38 @@ describe('a phone', () => {
     const team = await mac.session.createProfile('Team')
     await mac.session.refresh()
     expect((await mobile.keys(team, idOf(mac)))!.writers).toBeNull()
+  })
+
+  it('that an earlier version took for a computer is compared again, and until then it is given nothing', async () => {
+    const { mac, pc, mini, profile } = await threeComputers(), mobile = await phone(cloud), { publicKey } = cloud.data.devices.get(mobile.id)!, first = held(mac, profile)
+    // It let it in, trusts it without saying what it is, told the other computers, and gave it the first key.
+    cloud.data.devices.get(mobile.id)!.state = 'approved'
+    for (const each of [mac, pc]) {
+      const own = each.own()
+      each.identity.write({ ...own, trusted: { ...own.trusted, [mobile.id]: publicKey }, computers: { ...own.computers, [mobile.id]: { name: 'Phone', removed: false } }, ...(each === mac && { compared: [...own.compared, mobile.id] }) })
+      each.restart()
+    }
+    const sealed = await encryption.sealProfileKeys(await encryption.firstKeys(profile, bytes(first.key)), { publicKey: bytes(mac.own().publicKey), privateKey: bytes(mac.own().privateKey) }, { publicKey: bytes(publicKey), recipientId: mobile.id, kind: 'computer' }, profile)
+    envelopesOf(profile).set(mobile.id, [{ keyVersion: 1, senderId: idOf(mac), sealedKey: b64(sealed) }])
+    await refresh(mac, pc)
+    const shown = (on: Computer) => on.session.view().computers.find(({ id }) => id === mobile.id)!
+    for (const each of [mac, pc]) {
+      expect([each.session.compared(mobile.id), doubts(each)]).toEqual([null, [[mobile.id, 'unknown']]])
+      expect(shown(each)).toMatchObject({ phone: true, compare: expect.any(String) })
+      expect(shown(each).compared).toBeUndefined()
+      expect(JSON.stringify(each.session.trustDocuments(profile))).not.toContain(mobile.id)
+    }
+    // The keys change for something else, and it has none of them.
+    await mac.session.removeDevice(idOf(mini)); await refresh(mac, pc, mac)
+    expect([there(profile).keyVersion, envelopesOf(profile).has(mobile.id)]).toEqual([2, false])
+    await mac.session.compare(mobile.id, shown(mac).compare!)
+    mobile.compared(idOf(mac), mac.own().publicKey)
+    expect(mac.session.compared(mobile.id)).toMatchObject({ kind: 'phone' })
+    const keys = (await mobile.keys(profile, idOf(mac)))!
+    expect([keys.version, b64(keys.key), keys.writers]).toEqual([2, held(mac, profile).now!.key, null])
+    // The other computer goes on asking for its letters, and takes nothing from it.
+    await pc.session.refresh()
+    expect([doubts(pc), envelopesOf(profile).get(mobile.id)!.length]).toEqual([[[mobile.id, 'unknown']], 1])
   })
 
   it('gets the profiles that are made later, and none of the one it was removed from', async () => {

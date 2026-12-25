@@ -277,7 +277,7 @@ describe('Settings ▸ Profiles', () => {
     const server = section(cloudView({ projects: [cloudProject('c-shop', 'work', 'shop', { name: 'Shop' })], conflicts: [conflict()] }))
     expect(screen.getByTestId('cloud-conflicts')).toHaveTextContent('1 change to decide')
     const row = screen.getByTestId('conflict-x1')
-    expect(row).toHaveTextContent('Spec #12 «Export»')
+    expect(row).toHaveTextContent('Spec #12 “Export”')
     expect(row).toHaveTextContent('Criterion C3 · Text · Shop')
     expect(row).toHaveTextContent('From another computer · in use')
     expect(within(row).getByTestId('conflict-in-force')).toHaveTextContent('It takes 2 s.')

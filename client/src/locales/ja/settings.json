@@ -53,7 +53,7 @@
     "platformTour": "プラットフォームツアー",
     "platformTourDescription": "ミッションとボードのガイドツアーをもう一度見ます。",
     "replayTour": "ツアーをもう一度見る",
-    "infoHeading": "情報",
+    "infoHeading": "概要",
     "infoPort": "ポート",
     "infoProjects": "プロジェクト",
     "infoDb": "データベース",
@@ -661,7 +661,7 @@
       "empty": "指示を書くか、「アプリ共通を使う」を選んでください。",
       "count": "{{count}} / {{max}} 文字"
     },
-    "scope": "次のミッションまたは Intent のターンから適用されます。権限、確認、Spec の関門を緩めることはありません。",
+    "scope": "次のミッションまたは Intent のターンから適用されます。権限や確認が緩むことはなく、コードの変更は引き続き Spec を通してのみ行われます。",
     "storage": "リポジトリの外に保存：",
     "updated": "{{when}} に更新",
     "save": "保存",

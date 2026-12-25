@@ -165,7 +165,7 @@ export function AgentContextPalette({
                       <span className="truncate text-sm font-medium">{item.title}</span>
                       {item.risk && (
                         <span className="shrink-0 rounded-sm border border-border/60 px-1 py-0.5 text-caption text-muted-foreground">
-                          {item.risk}
+                          {t('palette.mayCost')}
                         </span>
                       )}
                     </span>

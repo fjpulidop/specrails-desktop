@@ -341,8 +341,9 @@ export function createCloudSession(deps: SessionDeps) {
       computers[id] = { ...before, name, removed: listed === 'revoked' || before.removed }
     }
     for (const [id, computer] of Object.entries(computers)) if (computer.dismissed && !computer.keeps) computers[id] = { ...computer, keeps: computer.keyless ? [] : first }
-    const removed = removedIn({ ...own, computers })
-    update({ computers, trusted: without(own.trusted, ...removed), compared: own.compared.filter(id => !removed.includes(id)), device: { ...own.device, name: computers[own.device.id]?.name ?? own.device.name } })
+    // An earlier version takes a phone for a computer: the letters that were compared then are not the ones of a phone, and it would be given what lets it write.
+    const mistaken = known.devices.filter(({ id, kind }) => kind === 'phone' && own.trusted[id] && !own.computers[id]?.phone).map(({ id }) => id), doubtful = [...removedIn({ ...own, computers }), ...mistaken]
+    update({ computers, trusted: without(own.trusted, ...doubtful), compared: own.compared.filter(id => !doubtful.includes(id)), device: { ...own.device, name: computers[own.device.id]?.name ?? own.device.name } })
     if (hadKeys && own.changesKeys) owe(first)
     // The person removed it and the answer was lost: it was done.
     for (const [id, { leaving, changes }] of Object.entries(computers)) if (leaving && !known.devices.some(device => device.id === id && device.state !== 'revoked')) {

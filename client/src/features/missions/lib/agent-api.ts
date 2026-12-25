@@ -613,21 +613,16 @@ export async function deleteAgentAttachment(conversationId: string, attachmentId
   await requestJson(`${base}/conversations/${conversationId}/attachments/${attachmentId}`, { method: 'DELETE' })
 }
 
-/** `aborted: false`: nothing was running. */
 /** The calls of a group of a turn (a `turn-work` row, or the one that is open), whole. */
 export async function getWorkCalls(id: string, workId: string): Promise<ToolCallView[]> {
   return (await requestJson<{ calls: ToolCallView[] }>(`${base}/conversations/${id}/work/${encodeURIComponent(workId)}`)).calls
 }
 
+/** `aborted: false`: nothing was running. */
 export async function abortAgentTurn(id: string): Promise<{ aborted?: boolean }> {
   return requestJson<{ aborted?: boolean }>(`${base}/conversations/${id}/abort`, { method: 'POST' })
 }
 
-/**
- * Edit a still-queued message in place (composer ↑/↓ queue navigation).
- * `'conflict'` = the queue already dispatched it (server 409) — the caller
- * keeps the user's text as a draft. Other failures throw.
- */
 /** A queue edit the server refused with 409 lost a race with the turn that took it. */
 async function conflictOrSaved(request: Promise<unknown>): Promise<'saved' | 'conflict'> {
   try {
@@ -639,6 +634,11 @@ async function conflictOrSaved(request: Promise<unknown>): Promise<'saved' | 'co
   }
 }
 
+/**
+ * Edit a still-queued message in place (composer ↑/↓ queue navigation).
+ * `'conflict'` = the queue already dispatched it (server 409) — the caller
+ * keeps the user's text as a draft. Other failures throw.
+ */
 export async function editQueuedAgentMessage(
   conversationId: string,
   queueId: string,

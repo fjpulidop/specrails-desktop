@@ -163,7 +163,7 @@ export const TOPIC_SETUP_AND_PROJECTS = `# Setup and projects
   \`specrails_wait\`). A registered project is ready at once: Specrails keeps
   everything of its own in \`~/.specrails\`, outside the repositories, and never
   commits its own files.
-- A new, empty project: the person uses "Add project ▸ New" (name and folder)
+- A new, empty project: the person uses "Add project ▸ New project" (name and folder)
   and a mission opens with their idea; from there, Intents as usual.
 - \`specrails_projects(repositories)\` and \`repository_add | repository_update |
   repository_remove\` manage a project's repositories; \`unregister\` removes a

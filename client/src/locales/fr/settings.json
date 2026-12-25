@@ -661,7 +661,7 @@
       "empty": "Écrivez les instructions ou choisissez « Utiliser celles de l’app ».",
       "count": "{{count}} / {{max}} caractères"
     },
-    "scope": "Appliquées dès le prochain tour de mission ou d'Intent. Elles n'assouplissent jamais les permissions, les confirmations ni l'étape de Spec.",
+    "scope": "Appliquées dès le prochain tour de mission ou d'Intent. Elles n'assouplissent jamais les permissions ni les confirmations, et le code ne change toujours qu'avec une Spec.",
     "storage": "Enregistrées hors des dépôts, dans",
     "updated": "mises à jour {{when}}",
     "save": "Enregistrer",

@@ -638,6 +638,7 @@
     "cloudNotReady": "このコンピューターではクラウドの内容がまだ最新ではありません。少し待ってからお試しください。",
     "cloudSlowDown": "短い時間に Specrails Cloud への要求が多すぎました。少し待ってからもう一度お試しください。",
     "builtElsewhere": "{{computer}} で実装中です。ここで続けるには開いてください。",
+    "deliveredElsewhere": "{{computer}} から納品済みです。マージや変更はそのコンピューターで行ってください。ここで続けるには開いてください。",
     "renumbered": "Spec #{{number}} になりました。別のコンピューターがその番号をすでに使っていました。",
     "earlierWorkElsewhere": "Spec #{{number}} の成果はまだこのコンピューターにありません。そのプルリクエストをマージしてから、もう一度お試しください。",
     "foreignPullRequest": "プルリクエストがこのプロジェクトのどのリポジトリのものでもないため、何も変更していません。",

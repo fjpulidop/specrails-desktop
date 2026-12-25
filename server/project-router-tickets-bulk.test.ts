@@ -9,6 +9,10 @@ import { initDb } from './db'
 import { initDesktopDb } from './desktop-db'
 import type { ProjectRegistry, ProjectContext } from './project-registry'
 import { bindProjectOwnership } from './modules/cloud-profiles/runtime/binding'
+import { acceptCriteria, applyReaderPass, newIntent, saveSpec } from './modules/specs/domain/spec-record'
+import { defineIntent } from './modules/specs/domain/intent-card'
+import { readSpecRecord, writeSpecRecord } from './modules/specs/runtime/spec-record-store'
+import { projectHomeDir } from './install-config-path'
 import { FakeOwnership } from './modules/harness/__fixtures__/fake-ownership'
 import { mergedDescription, parseBulkPatch, patchedLabels } from './project-router-tickets-bulk'
 
@@ -30,7 +34,7 @@ function createApp(): express.Express {
     proposalManager: {} as any,
     specLauncherManager: {} as any,
     ticketWatcher: { notifyDesktopWrite: vi.fn(), start: vi.fn(), close: vi.fn() } as any,
-    jiraSyncManager: { onSpecEdited } as any,
+    jiraSyncManager: { onSpecEdited, onSpecMoved: vi.fn() } as any,
     broadcast,
   } as unknown as ProjectContext
   const registry = {
@@ -105,6 +109,25 @@ describe('POST /tickets/bulk', () => {
     const res = await bulk({ op: 'update', items: [{ id: ids[0], patch: { priority: 'critical' } }, { id: ids[1], patch: { status: 'done' } }] })
     expect(res.body.changed).toEqual(ids)
     expect((await ticket(ids[1])).status).toBe('done')
+  })
+
+  it('takes the Spec of each card with it, and says why of the ones that do not move by hand', async () => {
+    const ids = await seed([{}, {}, {}]), home = projectHomeDir('proj'), at = '2026-12-01T10:00:00.000Z', state = (id: number) => readSpecRecord(home, id)?.state
+    for (const id of ids.slice(0, 2)) {
+      const intent = defineIntent(newIntent(id, at, { title: 'Export' }), { problem: 'P', outcome: 'O', criteria: [{ text: 'There is a button.' }] }, 'person', at)
+      writeSpecRecord(home, saveSpec(applyReaderPass(acceptCriteria(intent, undefined, at), [], (text) => text, at), at))
+    }
+    const res = await bulk({ op: 'update', ids, patch: { status: 'cancelled' } })
+    expect(res.body).toMatchObject({ changed: ids, skipped: [] })
+    expect([state(ids[0]), state(ids[1]), state(ids[2])]).toEqual(['discarded', 'discarded', undefined])
+    expect(broadcast.mock.calls.filter(([msg]) => msg.type === 'spec_record_updated').map(([msg]) => [msg.ticketId, msg.summary.state])).toEqual([[ids[0], 'discarded'], [ids[1], 'discarded']])
+    // Undone, each one is as it was.
+    expect((await bulk({ op: 'update', items: ids.map((id) => ({ id, patch: res.body.previous[String(id)] })) })).body.changed).toEqual(ids)
+    expect([state(ids[0]), (await ticket(ids[0])).status, (await ticket(ids[2])).status]).toEqual(['saved', 'todo', 'todo'])
+    const done = await bulk({ op: 'update', ids, patch: { status: 'done', addLabels: ['q4'] } })
+    expect(done.body.changed).toEqual([ids[2]])
+    expect(done.body.skipped).toEqual(ids.slice(0, 2).map((id) => ({ id, reason: 'A Spec is closed once it has been delivered.' })))
+    expect([state(ids[0]), (await ticket(ids[0])).status, (await ticket(ids[0])).labels]).toEqual(['saved', 'todo', []])
   })
 
   it('trashes, restores and purges', async () => {

@@ -62,6 +62,8 @@ export interface MergeView {
   resolver?: number
   /** That agent was asked and is at it: the pull request has not moved since. */
   resolving?: { reason: ResolveReason; spec: number }
+  /** The other computer of the person that has it: it can be looked at here, and is merged there or once this one goes on with it. */
+  elsewhere?: string
 }
 
 /** What holds a merge back the most, first: the person reads one reason. */
@@ -92,7 +94,7 @@ export async function specMergeView(env: BuildEnv, id: number, ports: MergePorts
   const chain = chainOf(env, id)
   if (chain) return none('in-chain', { chain: chain.id })
   const view = await readDelivered(env, [record], ports)
-  return view ? withResolver(env, view, record, ports) : none('no-pull-request')
+  return whereItIs(env, { spec: id }, view ? withResolver(env, view, record, ports) : none('no-pull-request'))
 }
 
 /** What a chain whose every Spec finished delivered, and whether it can be merged now. */
@@ -102,7 +104,13 @@ export async function chainMergeView(env: BuildEnv, chainId: string, ports: Merg
   const delivered = chainRecords(env, chain).map(entry => entry.record).filter(record => record.state === 'delivered').sort((a, b) => deliveredLater(a, b) ? 1 : -1)
   const view = await readDelivered(env, delivered, ports)
   // The one that delivered last: its agent knows the shared branch as it stands.
-  return view ? withResolver(env, { ...view, chain: chain.id }, delivered.at(-1), ports) : none('no-pull-request', { chain: chain.id })
+  return whereItIs(env, { chain: chainId }, view ? withResolver(env, { ...view, chain: chain.id }, delivered.at(-1), ports) : none('no-pull-request', { chain: chain.id }))
+}
+
+/** What another computer delivered is merged there, whether it is a pull request or stayed on a branch of that one. */
+function whereItIs(env: BuildEnv, item: Buildable, view: MergeView): MergeView {
+  const elsewhere = env.ownership?.elsewhere(item)
+  return elsewhere ? { ...view, elsewhere } : view
 }
 
 /** What the reason is about: a pull request, or a branch that stayed here. */
@@ -142,6 +150,7 @@ export async function mergeChain(env: BuildEnv, chainId: string, ports: MergePor
 }
 
 async function mergeView(env: BuildEnv, item: Buildable, view: MergeView, ports: MergePorts): Promise<MergeResult> {
+  if (view.elsewhere) refuseElsewhere(env.ownership, item)
   if (view.state === 'none') {
     const why = view.reason === 'in-chain' ? `it is part of chain ${view.chain}, and is merged with it` : String(view.reason)
     throw new SpecRecordError('not-mergeable', `Nothing to merge here: ${why}.`, [String(view.reason)])

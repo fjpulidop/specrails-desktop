@@ -16,12 +16,15 @@ export type ReadDocument<Content = unknown> = (local: string) => Content | undef
 /** The Specs that go with it: itself, or every one of the chain. */
 export const specsIn = <Content>(item: string, read: ReadDocument<Content>): Content[] =>
   (item.startsWith('chain/') ? ((read(item) as { specs?: number[] } | null | undefined)?.specs ?? []).map(spec => `spec/${spec}`) : [item]).flatMap(spec => read(spec) ?? [])
-/** What says that the person was looking at what is there now, of what everybody can read by themselves. Null: only the computer that is at it says it (`runtime/order-asks.ts`). */
-export function seenNow(kind: OrderKind, item: string, read: ReadDocument): string | null {
+/**
+ * What says that the person was looking at what is there now, of what everybody can read by themselves. Null: only the computer that is at it says it
+ * (`runtime/order-asks.ts`). `before`: as an earlier page of the phone writes it, which only a launch writes in another way.
+ */
+export function seenNow(kind: OrderKind, item: string, read: ReadDocument, before = false): string | null {
   switch (kind) {
-    case 'spec.start': return seenToStart(read(item), read('rules'))
+    case 'spec.start': return seenToStart(read(item), read('rules'), before)
     case 'spec.discard': return seenToDiscard(read(item))
-    case 'chain.launch': return seenToLaunch(read(item), specsIn(item, read), read('rules'))
+    case 'chain.launch': return seenToLaunch(read(item), specsIn(item, read), read('rules'), before)
     case 'chain.hold': return seenToHold(read(item))
     default: return null
   }

@@ -75,6 +75,7 @@
   "error.order_answer": "options.card 和 options.answer 表明本人选择哪一个：选项的位置，或 dismiss。",
   "error.not_compared": "请先在“设置 > 配置档”中比较两边的字母。",
   "error.not_yet": "云端还不能在电脑之间传递请求。",
+  "error.earlier_version": "那台电脑没有说明是否接受请求，所以没有向它发出请求。它的 Specrails 版本可能较旧：请在那里更新。",
   "error.notices_off": "那部手机现在不接收这台电脑的通知，或者已在这里的“设置 > 配置档”中关闭。在手机上，请在 Companion 中开启：“设置 > 云端 > 通知”。",
   "error.no_phone": "账户中没有手机。用同一账户登录 Companion 即可申请加入，再由本人在这台电脑上允许它进入。",
   "error.no_notices": "这个云端尚不支持向手机发送通知，或者这台电脑启动后还没有连上它。",

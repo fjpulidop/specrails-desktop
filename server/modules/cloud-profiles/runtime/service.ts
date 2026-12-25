@@ -792,6 +792,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     return {
       builds: item => shared() ? sync.builds(projectId, item) : sync.buildsApart(projectId, item),
       elsewhere: item => shared() ? sync.elsewhere(projectId, item) : null,
+      isDelivered: item => shared() && sync.isDelivered(projectId, item),
       abandoned: item => shared() && sync.abandoned(projectId, item),
       claim: item => {
         if (shared()) return sync.claim(projectId, item).then(async turn => { await withItsMissions(projectId, project => startedWith(project, item), false); awaited = true; return turn }).finally(() => { announce(); soon() })

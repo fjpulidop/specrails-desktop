@@ -309,6 +309,23 @@ describe('a change that meets another computer', () => {
     expect((await start({ lang: 'de' })).envelope.error.message).toContain('Tower baut daran')
   })
 
+  it('of what is delivered says so and where it is merged, before anybody is asked for a yes', async () => {
+    const pullRequests = [{ url: 'https://github.com/acme/shop-api/pull/3', state: 'ready', headSha: 'a', base: 'main' }], asks = { action: 'record', ref: 'spec:shop-api/7' }
+    desktop.on('GET', '/projects/p1/tickets/7/build/merge', { merge: { state: 'ready', pullRequests, elsewhere: 'Tower' } })
+    const seen = (await specs({ ...asks, options: { op: 'merge_state' } })).envelope
+    expect([seen.summary, seen.untrusted]).toEqual([expect.stringMatching(/^Merge of spec:shop-api\/7: ready\. It was delivered from Tower, and what is left of it is done there, merging it too/), expect.arrayContaining(['/data/merge/elsewhere'])])
+    const { error } = (await specs({ ...asks, options: { op: 'merge' } })).envelope
+    expect(error).toMatchObject({
+      code: 'conflict', backendCode: 'delivered-elsewhere', message: expect.stringMatching(/^It was delivered from Tower/),
+      next: [{ args: { ref: 'spec:shop-api/7', options: { op: 'take_over' } }, why: 'Only if the person wants to go on with it here: then it is merged on this computer.' }, { args: { options: { op: 'list' } } }],
+    })
+    expect([error.confirmToken, desktop.calls.filter(({ method }) => method === 'POST')]).toEqual([undefined, []])
+    refuse('delivered-elsewhere', ['Tower'])
+    expect((await confirmed({ ...asks, options: { op: 'take_back' } })).envelope.error).toMatchObject({ backendCode: 'delivered-elsewhere', message: expect.stringMatching(/^It was delivered from Tower/) })
+    cloud.view = signedInView({ computers: [], left: [BEA], builds: cloud.view.builds })
+    expect((await specs({ ...asks, options: { op: 'merge' } })).envelope.error.message).toBe('Tower had it and is not in the account any more: it can only be read until another computer continues it.')
+  })
+
   it('of a computer that is not in the account any more sends nobody there', async () => {
     cloud.view = signedInView({ computers: [], left: [BEA], builds: cloud.view.builds })
     refuse('built-elsewhere', ['Tower'])

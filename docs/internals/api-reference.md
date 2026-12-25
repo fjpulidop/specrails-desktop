@@ -273,7 +273,7 @@ agent or an order.
 | DELETE | `/projects/:id` | Here: out of the cloud for every computer; each keeps its copy |
 | POST | `/conflicts/:id` | `{ keep: 'in-force' | 'other' }`; one that can only be read (`canChoose: false`) takes `in-force`, which closes it (`other`: `cannot_choose`). Also with nobody signed in |
 | POST | `/takeover` | `{ projectId, item: { spec } | { chain } }`: build here what another computer was building, or what is under way and nobody has. Its mission comes too when it can. For a Spec whose whole chain would come with it: 409 `more_comes` with `comes: [{ spec, title, chain: { id, name } }]`, and nothing is taken; ask for the chain |
-| POST | `/orders` | Here: ask another computer for something, `{ to, projectId, item: "spec/7" \| "chain/K1" \| "mission/<id>", kind, … }` (`OrderRequest`). Answers `{ order }` as soon as it is sent. `409`: `not_yet` (this cloud does not carry orders), `not_compared`, `nothing_asked` (it changed meanwhile), `too_many_orders` |
+| POST | `/orders` | Here: ask another computer for something, `{ to, projectId, item: "spec/7" \| "chain/K1" \| "mission/<id>", kind, … }` (`OrderRequest`). Answers `{ order }` as soon as it is sent. `409`: `not_yet` (this cloud does not carry orders), `not_compared`, `earlier_version` (that computer says nothing of itself, as one with a Specrails from before orders), `nothing_asked` (it changed meanwhile), `too_many_orders` |
 | GET | `/orders` | `{ orders, next }`, sent and received, newest first. `?before=` is the `next` of the page before; `?size=` from 1 to 100 |
 | GET | `/orders/:id` | `{ order }`: its `state` (`sending`, `waiting`, `running`, `done`, `refused`, `failed`, `unknown`, `expired`, `cancelled`), `code` with why, and `comes` with each Spec that would come (`more_comes`) |
 | POST | `/orders/:id/cancel` | Here: take it back while it waits. The answer has the state it ended with: it may have been too late |
@@ -355,9 +355,9 @@ for there (`server/person-words.ts`), and without them it is `403 person-only`. 
 | Method | Path | What |
 |---|---|---|
 | GET | `/tickets` | Cards, with filters (`status`, `label`, `q`, `priority`, `ids`, …) |
-| GET/PATCH/DELETE | `/tickets/:id` | Read, change, move to trash (a build under way stops first) |
+| GET/PATCH/DELETE | `/tickets/:id` | Read, change, move to trash (a build under way stops first). A new `status` moves the Spec of the card: `cancelled` discards it, `done` closes a delivered one, any other takes a discarded one up again; the rest is refused with 409 |
 | POST | `/tickets` | Create a card |
-| POST | `/tickets/bulk` | One operation on up to 200 cards |
+| POST | `/tickets/bulk` | One operation on up to 200 cards. A `status` moves each Spec as `PATCH` does; one that cannot be moved so is in `skipped`, with the reason |
 | GET | `/tickets/trash` | Cards in the trash |
 | POST | `/tickets/:id/restore` | Restore from trash |
 | DELETE | `/tickets/trash/:id` | Delete for good |
@@ -383,7 +383,7 @@ for there (`server/person-words.ts`), and without them it is `403 person-only`. 
 | POST | `/tickets/:id/record/decisions` | Record a decision |
 | POST | `/tickets/:id/record/amendments` | Amend a criterion: `{ change, criterionId?, text?, kind?, shown?, reason }` |
 | POST | `/tickets/:id/record/amendments/:amendmentId/decide` | Accept or refuse an agent's amendment |
-| POST | `/tickets/:id/record/discard` / `restore` / `close` | Discard, restore, close the Spec |
+| POST | `/tickets/:id/record/discard` / `restore` / `close` | Discard (a build under way stops first), restore, close the Spec |
 | PUT | `/tickets/:id/record/rules/:rule` | One rule of this Spec (for a rail) |
 | GET | `/tickets/:id/history?limit=&after=` | What changed in the Spec, newest first: `changes`, `total`, `older` (not kept any more), `unexplained` (how it is now is of no change listed), `next` |
 | GET | `/tickets/:id/history/:change?asNew=1` | What it said then (`version`), next to `now`, and what bringing it back would do: `way` (`card`, `intent`, `amendments`, `new`), `after`, `changes`, `stays`, `jira`, `expect`, and `refused` when it cannot be done |

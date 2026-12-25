@@ -634,7 +634,7 @@ describe('a Spec that stopped or was delivered, in the panel', () => {
         return call.path === '/spec-chains/K1/merge' ? { body: { merge: { state: 'ready', chain: 'K1', pullRequests: [], branches: [branch] } } } : undefined
       })
       const row = await screen.findByTestId('spec-merge')
-      expect(within(row).getByTestId('spec-merge-chain')).toHaveTextContent('With its chain «Synthwave»: one branch for all its Specs.')
+      expect(within(row).getByTestId('spec-merge-chain')).toHaveTextContent('With its chain “Synthwave”: one branch for all its Specs.')
       expect(row).toHaveTextContent('feat/6-7 can be merged into main')
       expect(screen.queryByTestId('spec-merge-with-chain')).not.toBeInTheDocument()
     })
