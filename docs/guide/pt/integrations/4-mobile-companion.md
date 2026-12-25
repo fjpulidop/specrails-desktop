@@ -79,7 +79,7 @@ Num ecrã largo, as missões mostram a lista ao lado da conversa, e duas missõe
 
 O telemóvel segue as mesmas regras que o [servidor MCP](5-mcp-server.md) do Desktop. **Definições ▸ MCP**, no Desktop, decide o que pode fazer: fazer alterações, gastar dinheiro em trabalho de IA ou dar passos que não se podem desfazer. Uma ação desativada diz-o no telemóvel.
 
-Um passo que gasta dinheiro mostra primeiro o custo. Um passo que não se pode desfazer mostra exatamente o que vai fazer e espera pelo seu **Sim**.
+Ao lançar uma Spec num rail, ou uma cadeia, vê primeiro o seu limite de tempo e de dinheiro. Escrever a um agente também gasta, e não pergunta. Um passo que não se pode desfazer mostra exatamente o que vai fazer e espera pelo seu **Sim**.
 
 Em **Definições ▸ Móvel**, no Desktop, pode limitar um dispositivo emparelhado a alguns projetos. Esse dispositivo mantém as Specs, os rails e o que precisa de si desses projetos. As missões precisam de acesso a todos os projetos.
 

@@ -26,7 +26,7 @@ Un seul ordinateur à la fois construit une Spec ou écrit dans une mission. Pou
 
 - **Une Spec** en construction attend ici, arrêtée, que vous la démarriez. Elle repart de ce qui était déjà livré ou, si rien ne l'était, de la branche du projet. Le travail non livré reste sur l'autre ordinateur.
 - **Une Spec d'une chaîne** vient avec toute la chaîne, qui attend que vous la relanciez.
-- **Une mission** continue à partir de ses messages. L'agent d'ici sait ce qui s'est dit, pas ce que l'autre retenait en plus, et les modifications non commitées restent là-bas.
+- **Une mission** continue à partir de ses messages. L'agent d'ici sait ce qui s'est dit, pas ce que l'autre retenait en plus, et les modifications qui n'ont pas été poussées vers le dépôt restent là-bas.
 - **Une mission qui construit une Spec** vient avec cette Spec. Specrails vous le dit avant que vous ne disiez oui.
 
 ## Trancher entre deux modifications {#conflicts}

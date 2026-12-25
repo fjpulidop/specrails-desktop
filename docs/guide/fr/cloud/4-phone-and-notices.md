@@ -15,11 +15,11 @@ Dès lors, le téléphone peut lire tous les projets et toutes les missions de t
 
 ## Ce que vous pouvez faire depuis le téléphone
 
-Vous lisez vos projets avec leurs Specs, leurs chaînes et leurs missions, et vous voyez ce qui vous y attend et ce qui a été dépensé, tels que vos ordinateurs les ont laissés la dernière fois. Sans connexion, vous voyez la dernière copie, et de quand elle date.
+Vous lisez vos projets avec leurs Specs, leurs chaînes et leurs missions, et vous voyez ce qui vous y attend et ce qui a été dépensé, tels que vos ordinateurs les ont laissés la dernière fois. Si la connexion se coupe pendant que l'app est ouverte, vous continuez à voir la dernière copie, et de quand elle date. Si vous l'ouvrez sans connexion, elle n'affiche rien tant qu'il n'y en a pas.
 
-Le téléphone peut aussi demander quelque chose à un ordinateur, si vous l'autorisez sur cet ordinateur. Activez **Le laisser demander des choses à cet ordinateur** au moment de laisser entrer le téléphone ou, plus tard, activez le téléphone sous **Demandes de vos ordinateurs et téléphones**. Il peut demander [les mêmes choses qu'un autre ordinateur](3-ask-another-computer.md#what-you-can-ask), et si cet ordinateur est éteint, votre demande l'attend jusqu'à une heure. **Ce que vous avez demandé**, dans les paramètres de l'app, dit ce que chacune est devenue.
+Le téléphone peut aussi demander quelque chose à un ordinateur, si vous l'autorisez sur cet ordinateur. Activez **Le laisser demander des choses à cet ordinateur** au moment de laisser entrer le téléphone ou, plus tard, activez son interrupteur sous **Demandes de vos ordinateurs et téléphones**. Il peut demander [les mêmes choses qu'un autre ordinateur](3-ask-another-computer.md#what-you-can-ask), et si cet ordinateur est éteint, votre demande l'attend pendant une heure au plus. Un lancement s'arrête si cet ordinateur n'a pas encore accepté les commandes du projet : acceptez-les là-bas. **Ce que vous avez demandé**, dans les paramètres de l'app, dit ce qu'est devenue chaque demande.
 
-Pour le reste, comme écrire ou modifier une Spec, commencer une mission, fusionner ou regarder le code, utilisez l'ordinateur ou [appairez le téléphone avec lui](../integrations/4-mobile-companion.md).
+Pour le reste, comme écrire ou modifier une Spec, commencer une mission, fusionner, regarder le code, laisser entrer ou retirer un ordinateur ou supprimer le compte, utilisez l'ordinateur ou [appairez-y le téléphone](../integrations/4-mobile-companion.md).
 
 ## Activer les notifications {#notices}
 
@@ -35,7 +35,7 @@ Dans l'app, allez dans **Paramètres ▸ Cloud ▸ Notifications** et choisissez
 | **Une Spec a épuisé sa limite après la livraison** | Elle est livrée, mais sa limite s'est épuisée, ou Specrails a échoué plusieurs fois de suite, avant que l'on sache si ses vérifications passent. Si elles étaient encore en cours, une autre notification vous dit comment elles se terminent |
 | **Un ordinateur a été retiré** | Vous avez retiré l'un de vos ordinateurs. Ouvrez l'app : d'ici là, il pourrait encore envoyer des notifications à ce téléphone |
 
-Touchez une notification pour aller à sa mission, à sa Spec ou à sa chaîne, et décidez là. S'il y en a plus de trois à la fois, elles arrivent en une seule, qui ouvre **Votre décision est attendue**.
+Touchez une notification pour aller à sa mission, à sa Spec ou à sa chaîne. Si l'ordinateur qui l'a accepte les demandes de ce téléphone, vous pouvez décider là ; sinon, vous pouvez seulement la lire. S'il y en a plus de trois à la fois, elles arrivent en une seule, qui ouvre **Votre décision est attendue**.
 
 Ce qui ne vous demande rien y est aussi. Sous **Nouveautés**, cet écran garde pendant un jour les Specs et les chaînes que vos agents ont terminées seuls, et leurs réponses à ce que vous avez écrit depuis ce téléphone, même si les notifications sont désactivées. Quand rien ne vous attend, le menu l'appelle **Boîte de réception**.
 
@@ -53,6 +53,7 @@ Sur l'écran où vous les activez :
 - **Vous n'avez pas comparé les lettres avec cet ordinateur.** En laissant entrer le téléphone, vous les comparez avec un seul. Pour qu'un autre envoie des notifications, ou accepte des demandes, choisissez-y **Comparer les lettres…**, dans **Paramètres ▸ Profils**.
 - **Elles sont désactivées là-bas.** Sur cet ordinateur-là, **Envoyer des notifications à ce téléphone** doit être activé, dans **Paramètres ▸ Profils**.
 - **Certains projets n'en envoient aucune** : ceux de **Local**, et ceux que vous avez désactivés dans **Paramètres ▸ Notifications** sur cet ordinateur-là.
+- **Cela date d'avant.** Vous n'êtes pas prévenu de ce qui attendait déjà quand vous les avez activées, de ce qui s'est passé il y a plus de six heures, ni de ce qui attend depuis plus d'un jour.
 - **Vous avez répondu avant.** Ce à quoi on peut répondre sur l'ordinateur attend une minute avant d'arriver au téléphone.
 - **Une question que l'agent pose avec ses mots**, sans options à choisir, n'est signalée que si vous lui aviez écrit depuis ce téléphone.
 - **Vous n'avez pas ouvert l'app depuis longtemps.** Au bout de six semaines environ, elles s'arrêtent. L'écran indique jusqu'à quel jour elles arrivent.
@@ -61,6 +62,7 @@ Sur l'écran où vous les activez :
 ## À garder à l'esprit
 
 - **On se connecte à une seule adresse**, companion.specrails.dev. L'app de specrails.dev/companion-app sert à appairer.
-- **Les deux façons vont ensemble.** Vous pouvez aussi appairer ce téléphone avec un ordinateur. Un projet qu'il atteint des deux façons s'affiche deux fois, d'abord avec la connexion directe.
+- **Les deux façons vont ensemble.** Vous pouvez aussi appairer ce téléphone avec un ordinateur. L'app en montre une à la fois, d'abord la connexion directe. Pour voir la copie du cloud, choisissez **Lire depuis le cloud** dans **Paramètres ▸ Cloud**.
+- **Quand les clés d'un profil changent**, l'app n'en montre rien tant qu'un de vos ordinateurs, avec Specrails ouvert, ne l'a pas préparé de nouveau.
 - **Se déconnecter**, dans les paramètres de l'app, efface du téléphone tout ce qui vient du cloud. Vos projets restent où ils étaient.
 - **Si vous perdez le téléphone, [retirez-le](5-keys-and-account.md#remove).** Quelqu'un qui l'a en main déverrouillé peut lire vos projets, et demander des choses aux ordinateurs qui acceptent ses demandes.

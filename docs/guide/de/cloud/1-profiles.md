@@ -18,9 +18,10 @@ Specrails Cloud bewahrt eine Kopie dessen auf, was in deinen Profilen ist. Sie w
 
 Was mitgeht, für jedes Projekt, das du in ein Profil legst:
 
+- Sein Name und die Adresse seiner Repositorys, damit ein anderer Computer es öffnen kann.
 - Seine Specs und Ketten, mit ihrem Verlauf und dem Stand jedes Baus.
 - Seine Missionen, mit allem, was darin gesagt wurde, ihrer Zeit und ihren Ausgaben.
-- Seine Einstellungen, Regeln und Anweisungen. Verifikationsbefehle gehen so mit, wie sie geschrieben sind: Schreib keine Geheimnisse hinein.
+- Seine Einstellungen, Regeln und Anweisungen. Alles geht so mit, wie es geschrieben ist, auch Verifikationsbefehle und Nachrichten: Schreib keine Geheimnisse hinein.
 - Was jeder Computer darin ausgibt, nach Tagen summiert.
 
 Auch deine App-Einstellungen gehen mit, etwa Theme, Sprache und Ausgabenlimits.
@@ -29,7 +30,7 @@ Was nicht mitgeht:
 
 - **Dein Code.** Er lebt in deinem Repository und kommt mit Git von einem Computer zum anderen, wie immer. Was eine Mission daraus zitiert, geht mit ihren Nachrichten mit.
 - **Deine Schlüssel und Anmeldungen** bei Claude, Codex und den anderen Anbietern und die Werte von Umgebungsvariablen. Nur die Namen der Variablen gehen mit.
-- **Die an eine Mission angehängten Dateien.** Die anderen Computer sehen nur ihre Namen.
+- **Angehängte Dateien.** Von denen einer Mission sehen die anderen Computer die Namen, von denen einer Spec nichts.
 - **Was deine Prüfungen und Nachweise ausgeben.** Die anderen Computer sehen, ob sie bestanden haben.
 - **Projekte unter Lokal** und Missionen ohne Projekt.
 
@@ -44,7 +45,7 @@ Die Plätze sind vorerst begrenzt. Ist keiner mehr frei, sagt Specrails es dir u
 
 ## Einen Wiederherstellungscode aufbewahren {#recovery-code}
 
-Wähle in **Einstellungen ▸ Profile** unter **Wiederherstellungscode** die Schaltfläche **Code erstellen**. Er wird nur einmal angezeigt: Bewahre ihn dort auf, wo deine Passwörter sind, und wähle dann **Ich habe ihn aufbewahrt**.
+Wähle in **Einstellungen ▸ Profile** unter **Wiederherstellungscode** die Schaltfläche **Code erstellen**. Bewahre ihn dort auf, wo deine Passwörter sind, und wähle dann **Ich habe ihn aufbewahrt**: Danach wird er nicht mehr angezeigt.
 
 Der Code öffnet deine Profile auf einem neuen Computer, wenn du alle anderen verlierst. Ohne ihn, und wenn dir keiner deiner Computer bleibt, kann sie dort niemand öffnen, auch wir nicht.
 
@@ -56,11 +57,11 @@ Der Code öffnet deine Profile auf einem neuen Computer, wenn du alle anderen ve
 
 Wenn du keinen anderen Computer mehr hast, wähle **Wiederherstellungscode verwenden** auf dem neuen und gib deinen Code ein.
 
-Der neue Computer hat jetzt deine Profile. Die nächste Seite erklärt, wie du [ihre Projekte dort öffnest](2-several-computers.md).
+Der neue Computer hat jetzt deine Profile: Er kann sie alle lesen und ändern. Die nächste Seite erklärt, wie du [ihre Projekte dort öffnest](2-several-computers.md).
 
 ## Gut zu wissen
 
 - **In der Cloud wird nichts gebaut.** Deine Agenten arbeiten weiter auf deinen Computern, mit deinen eigenen Anbietern. Ein Computer, der aus ist, schläft oder auf dem Specrails geschlossen ist, baut nichts.
 - **Deine Ordner bleiben, wo sie sind.** Ein Projekt in ein Profil zu verschieben bewegt keine Datei deines Codes.
 - **Ein Profil gehört nur dir.** Es verbindet deine eigenen Computer und Telefone. Mit anderen Menschen teilt es kein Projekt: Das geht weiterhin über Git.
-- **Der Platz ist begrenzt.** Passen nicht alle Missionen eines Projekts hinein, bleiben die, in denen am längsten nichts gesagt wurde, auf ihrem Computer, und Specrails sagt es dir.
+- **Der Platz ist begrenzt**: 20 Profile, 20 Computer und 5 Telefone, mit 50 MB pro Profil und 100 MB insgesamt. Passen nicht alle Missionen eines Projekts hinein, bleiben die, in denen am längsten nichts gesagt wurde, auf ihrem Computer, und Specrails sagt es dir.

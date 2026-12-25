@@ -47,7 +47,7 @@
   "account": {
     "title": "Cloud-Konto",
     "what": "Melde dich an, um von mehreren Computern aus an denselben Projekten zu arbeiten: Ihre Specs, Ketten, Missionen und Einstellungen kommen mit.",
-    "private": "Alles wird auf diesem Computer verschlüsselt, bevor es ihn verlässt, und nur die Computer und Telefone, die du hereinlässt, können es lesen. Auch deine App-Einstellungen (Design, Sprache, Limits) kommen mit. Ein Projekt, das du keinem Profil zuordnest, bleibt nur hier.",
+    "private": "Deine Projekte und deine App-Einstellungen, etwa Theme, Sprache und Limits, werden auf diesem Computer verschlüsselt, bevor sie ihn verlassen, und nur die Computer und Telefone, die du hereinlässt, können sie lesen. Die Cloud sieht aber deinen GitHub-Namen und wie deine Computer und Telefone heißen. Ein Projekt, das du keinem Profil zuordnest, kommt nicht in die Cloud.",
     "signIn": "Mit GitHub anmelden",
     "privacy": "Datenschutzhinweis",
     "openAgain": "Browser erneut öffnen",
@@ -80,9 +80,9 @@
   },
   "deleteAccount": {
     "title": "Dein Specrails-Cloud-Konto löschen?",
-    "goes": "Alles, was die Cloud von dir aufbewahrt, wird gelöscht, für alle deine Computer und Telefone: die Profile mit allem darin, der Wiederherstellungscode und dein GitHub-Name.",
+    "goes": "Dein Konto wird aus der Cloud gelöscht, für alle deine Computer und Telefone: die Profile mit allem darin, der Wiederherstellungscode und dein GitHub-Name.",
     "stays": "Was auf jedem Computer ist, bleibt dort: Seine Projekte laufen als lokale weiter, mit allem, was sie haben. Sie aktualisieren sich nicht mehr gegenseitig, und deine Telefone sehen sie nicht mehr über die Cloud.",
-    "forever": "Das lässt sich nicht rückgängig machen. Die täglichen Kopien des Servers brauchen bis zu etwa fünf Wochen, um es zu vergessen.",
+    "forever": "Das lässt sich nicht rückgängig machen. Die täglichen Kopien des Servers brauchen bis zu etwa fünf Wochen, um es zu vergessen, und in der Datenschutzerklärung steht, was danach bleibt.",
     "typeName": "Gib zur Bestätigung deinen GitHub-Namen ein: {{name}}",
     "confirm": "Konto löschen",
     "missing": "Wenn du weitermachst, ist das, was hier fehlt, nur noch auf den Computern, die es haben:",
@@ -165,7 +165,7 @@
     "one": "Telefon",
     "notices": {
       "send": "Benachrichtigungen an dieses Telefon senden",
-      "on": "Ist Companion geschlossen, sagt dieser Computer ihm Bescheid, wenn ein Agent auf dich wartet oder dir antwortet und wenn eine Spec stoppt oder bereit ist. Nichts von den Projekten, die du hier stummgeschaltet hast.",
+      "on": "Ist Companion geschlossen, sagt dieser Computer dem Telefon Bescheid, wenn ein Agent auf dich wartet, wenn einer auf etwas antwortet, das du von diesem Telefon aus geschrieben hast, und wenn eine Spec stoppt oder eine allein gebaute bereit ist. Nichts von den Projekten, die du hier stummgeschaltet hast.",
       "off": "Ist Companion geschlossen, sagt dieser Computer ihm nichts.",
       "phoneOff": "Dieses Telefon nimmt von diesem Computer keine Benachrichtigungen an. Eingeschaltet werden sie in Companion, auf dem Telefon: Einstellungen > Cloud > Benachrichtigungen.",
       "test": "Test senden",
@@ -194,7 +194,7 @@
     "replaceTitle": "Wiederherstellungscode ersetzen?",
     "replaceBody": "Du bekommst einen neuen, und der aufbewahrte funktioniert nicht mehr.",
     "dialogTitle": "Dein Wiederherstellungscode",
-    "warning": "Er wird nur dieses eine Mal angezeigt, und niemand kann ihn für dich wiederherstellen. Bewahre ihn dort auf, wo deine Passwörter sind.",
+    "warning": "Sobald du „Ich habe ihn aufbewahrt“ wählst, wird er nicht mehr angezeigt, und niemand kann ihn für dich wiederherstellen. Bewahre ihn dort auf, wo deine Passwörter sind.",
     "copy": "Kopieren",
     "copied": "Kopiert",
     "kept": "Ich habe ihn aufbewahrt",
@@ -239,7 +239,7 @@
     "renameTitle": "Profil umbenennen",
     "delete": "Profil löschen",
     "deleteTitle": "{{profile}} löschen?",
-    "deleteBody": "Es verschwindet für alle deine Computer aus der Cloud, und das lässt sich nicht rückgängig machen. Seine Projekte bleiben auf jedem Computer, der sie hat, als lokale Projekte.",
+    "deleteBody": "Es verschwindet für alle deine Computer aus der Cloud, und das lässt sich nicht rückgängig machen. Seine Projekte bleiben auf jedem Computer, der sie hat, als lokale Projekte. Eines, das kein Computer geöffnet hat, ist verloren.",
     "new": {
       "title": "Neues Cloud-Profil",
       "body": "Ein Profil hält eine Gruppe von Projekten zusammen: Arbeit, Zuhause, ein Kunde.",
@@ -264,7 +264,7 @@
     "remove": "Aus der Cloud entfernen",
     "removeHint": "Für alle deine Computer",
     "removeTitle": "{{project}} aus der Cloud entfernen?",
-    "removeBody": "Es verlässt das Profil für alle deine Computer. Jeder, der es hat, behält seine Kopie als lokales Projekt, und sie aktualisieren sich nicht mehr gegenseitig."
+    "removeBody": "Es verlässt das Profil für alle deine Computer. Jeder, der es hat, behält seine Kopie als lokales Projekt, und sie aktualisieren sich nicht mehr gegenseitig. Hat es keiner geöffnet, ist es verloren."
   },
   "open": {
     "title": "{{name}} hier öffnen",
@@ -435,13 +435,13 @@
     "lastSeen": "Dieser Computer wurde zuletzt {{when}} gesehen.",
     "takeOver": "Hier weitermachen…",
     "confirmTitle": "Auf diesem Computer weitermachen?",
-    "confirmSpec": "{{computer}} hört auf, sie zu bauen, sobald er davon erfährt. Was er noch nicht hochgeladen hatte, bleibt dort, und du entscheidest darüber. Hier geht es mit dem weiter, was er zuletzt hochgeladen hat.",
-    "confirmChain": "{{computer}} hört auf, die ganze Kette zu bauen, sobald er davon erfährt. Was er noch nicht hochgeladen hatte, bleibt dort, und du entscheidest darüber. Hier geht es mit dem weiter, was er zuletzt hochgeladen hat.",
+    "confirmSpec": "{{computer}} hört auf, sie zu bauen, sobald er davon erfährt. Hier beginnt sie mit dem, was geliefert wurde, oder, wenn es nichts gab, mit dem Branch des Projekts. Nicht gelieferte Arbeit bleibt dort, und du entscheidest darüber.",
+    "confirmChain": "{{computer}} hört auf, die ganze Kette zu bauen, sobald er davon erfährt. Hier beginnt jede Spec mit dem, was geliefert wurde, oder, wenn es nichts gab, mit dem Branch des Projekts. Nicht gelieferte Arbeit bleibt dort, und du entscheidest darüber.",
     "confirmWhole": "{{spec}} gehört zu einer Kette ({{chain}}), und die kommt ganz mit.",
-    "confirmSpecLeft": "Hier geht es mit dem weiter, was {{computer}} zuletzt hochgeladen hat. Was er nicht hochgeladen hatte, kommt nicht mit.",
-    "confirmChainLeft": "Hier geht es mit der ganzen Kette ab dem weiter, was {{computer}} zuletzt hochgeladen hat. Was er nicht hochgeladen hatte, kommt nicht mit.",
+    "confirmSpecLeft": "Hier beginnt sie mit dem, was {{computer}} geliefert hat, oder, wenn es nichts gab, mit dem Branch des Projekts. Alles andere kommt nicht mit.",
+    "confirmChainLeft": "Hier geht es mit der ganzen Kette ab dem weiter, was {{computer}} geliefert hat, oder, wenn es nichts gab, ab dem Branch des Projekts. Alles andere kommt nicht mit.",
     "confirm": "Hier weitermachen",
-    "taken": "Von {{computer}} übernommen. Was noch nicht hochgeladen war, bleibt auf jenem Computer.",
+    "taken": "Von {{computer}} übernommen. Was noch nicht geliefert war, bleibt dort.",
     "takenWork": "Von {{computer}} übernommen. Der bisherige Stand liegt in {{place}}.",
     "leftThere": "{{computer}} hat daran gebaut, als dieses Projekt nur noch auf diesem Computer weiterging. Starte den Bau, um hier weiterzumachen.",
     "leftAlone": "Hier wurde nicht daran gebaut, als dieses Projekt nur noch auf diesem Computer weiterging. Starte den Bau, um hier weiterzumachen."
@@ -468,7 +468,7 @@
     "comesSpec": "{{spec}} kommt mit.",
     "comesChain": "{{spec}} kommt mit, und mit ihr die ganze Kette ({{chain}}).",
     "confirmMemory": "Hier beginnt der Agent mit den Nachrichten, nicht mit seinem genauen Gedächtnis.",
-    "confirmFiles": "Nicht committete Änderungen bleiben auf jenem Computer."
+    "confirmFiles": "Änderungen, die nicht ins Repository gepusht wurden, bleiben dort."
   },
   "orders": {
     "title": "Aufträge von deinen Computern und Telefonen",
@@ -482,7 +482,7 @@
     "acceptTitle": "Aufträge von {{computer}} annehmen?",
     "acceptBody": "Wer {{computer}} benutzt, kann dann auf diesem Computer Specs bauen, stoppen, beantworten, liefern und verwerfen, seine Ketten starten und anhalten und den Agenten seiner Missionen schreiben. Die Arbeit machen die Agenten dieses Computers, und sie zählt zu seinen Ausgaben.",
     "acceptCommands": "Ein Start von dort akzeptiert hier auch die Befehle des Projekts, die du dort schon akzeptiert hattest.",
-    "acceptNever": "Von dort kann nichts zusammengeführt und keine Einstellung, keine Regel und kein Limit geändert werden.",
+    "acceptNever": "Kein Auftrag kann mergen oder eine Einstellung, eine Regel oder ein Limit ändern. Die der Projekte in deinen Profilen sind auf allen deinen Computern gleich, mit oder ohne diese Erlaubnis.",
     "acceptConfirm": "Seine Aufträge annehmen",
     "history": {
       "title": "Erteilte und erhaltene Aufträge",
@@ -595,8 +595,8 @@
       "noAgent": "Dort kann gerade kein Agent arbeiten. Installiere auf diesem Computer einen oder melde dich bei ihm an.",
       "agent": "Agent",
       "alone": "Dort wird sie gebaut, ohne dass jemand dabei ist, und sie zählt zu den Ausgaben jenes Computers.",
-      "begun": "{{computer}} hört auf, sie zu bauen, sobald er davon erfährt. Was er noch nicht hochgeladen hatte, bleibt auf ihm. Dort geht es mit dem weiter, was zuletzt hochgeladen wurde.",
-      "begunHere": "Dieser Computer hört auf, sie zu bauen. Was er noch nicht hochgeladen hatte, bleibt hier, und du entscheidest darüber. Dort geht es mit dem weiter, was zuletzt hochgeladen wurde.",
+      "begun": "{{computer}} hört auf, sie zu bauen, sobald er davon erfährt. Was er nicht geliefert hatte, bleibt dort. Der Computer, den du wählst, beginnt mit dem, was geliefert wurde, oder, wenn es nichts gab, mit dem Branch des Projekts.",
+      "begunHere": "Dieser Computer hört auf, sie zu bauen. Was er nicht geliefert hatte, bleibt hier, und du entscheidest darüber. Der Computer, den du wählst, beginnt mit dem, was geliefert wurde, oder, wenn es nichts gab, mit dem Branch des Projekts.",
       "confirm": "Auf {{computer}} starten"
     },
     "comes": "Sie kommt mit ihrer ganzen Kette ({{chain}}): {{specs}}. Starte stattdessen die Kette.",

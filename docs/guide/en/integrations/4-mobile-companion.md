@@ -79,7 +79,7 @@ On a wide screen, missions show the list next to the conversation, and two missi
 
 The phone follows the same rules as Desktop's [MCP server](5-mcp-server.md). **Settings ▸ MCP** on Desktop decides what it may do: make changes, spend money on AI work, or take steps that cannot be undone. A switched-off action says so on the phone.
 
-A step that spends money shows its cost first. A step that cannot be undone shows exactly what it will do and waits for your **Yes**.
+Launching a Spec on a rail, or a chain, shows its limit of time and money first. Writing to an agent spends too, and does not ask. A step that cannot be undone shows exactly what it will do and waits for your **Yes**.
 
 In **Settings ▸ Mobile** on Desktop, you can limit a paired device to some projects. That device keeps Specs, rails and Needs you for those projects. Missions need access to every project.
 

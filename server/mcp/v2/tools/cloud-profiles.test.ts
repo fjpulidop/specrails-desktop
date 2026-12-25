@@ -305,7 +305,7 @@ describe('what this computer tells a phone', () => {
     cloud.view = withPocket()
     const off = (await profiles({ op: 'phone_notices', send: false })).envelope, on = (await profiles({ op: 'phone_notices', computer: 'pocket', send: true })).envelope
     expect(off).toMatchObject({ ok: true, summary: 'With Companion closed, this computer tells Pocket nothing.', data: { computer: PHONE, sends: false } })
-    expect(on).toMatchObject({ ok: true, summary: expect.stringContaining('this computer tells Pocket when an agent waits or answers'), data: { sends: true, on: true } })
+    expect(on).toMatchObject({ ok: true, summary: expect.stringContaining('this computer tells Pocket when an agent waits, when one answers what was written from that phone'), data: { sends: true, on: true } })
     expect(cloud.calls).toEqual([['sendNotices', PHONE, false], ['sendNotices', PHONE, true]])
     cloud.view = withPocket({ notices: { on: false, sends: false } })
     expect((await profiles({ op: 'phone_notices', send: true })).envelope).toMatchObject({ summary: expect.stringContaining('the person turns them on in Companion, on the phone (Settings > Cloud > Notices)'), data: { sends: true, on: false } })
@@ -700,7 +700,7 @@ describe('taking over what another computer builds', () => {
 
   it('says that the other one stops and what it had not published stays there, then asks for the turn', async () => {
     const { effect, done } = await agreed({ op: 'take_over' }, { ref: 'spec:shop-api/7' })
-    expect(effect).toBe('Continues Spec #7 on this computer. Tower stops building it as soon as it finds out, and what it had not uploaded yet stays there for the person to decide: here it goes on from the last thing it uploaded. That computer was last seen at 2026-12-21T09:30Z. It cannot be undone. Go ahead?')
+    expect(effect).toBe('Continues Spec #7 on this computer. Tower stops building it as soon as it finds out, and work that was not delivered stays there for the person to decide: here it begins from what was delivered or, if nothing was, from the project\'s branch. That computer was last seen at 2026-12-21T09:30Z. It cannot be undone. Go ahead?')
     expect(done).toMatchObject({ ok: true, data: { taken: 'spec:shop-api/7', from: 'Tower' }, refs: { spec: 'spec:shop-api/7' } })
     expect(cloud.calls).toEqual([['takeOver', 'p1', { spec: 7 }]])
   })
@@ -708,7 +708,7 @@ describe('taking over what another computer builds', () => {
   it('from a computer that is not in the account any more, says neither that it stops nor that it is seen', async () => {
     cloud.view = signedInView({ computers: [signedInView().computers[0]!], left: [BEA], builds: cloud.view.builds.map((build) => ({ ...build, computer: { ...build.computer, lastSeenAt: null } })) })
     const { effect, done } = await agreed({ op: 'take_over' }, { ref: 'spec:shop-api/7' })
-    expect(effect).toBe('Continues Spec #7 on this computer. Tower, which was building it, is not one of the person\'s computers any more: what it had not uploaded will not be here, and it goes on from the last thing it uploaded. It cannot be undone. Go ahead?')
+    expect(effect).toBe('Continues Spec #7 on this computer. Tower, which was building it, is not one of the person\'s computers any more: what it had not delivered will not be here, and it begins from what it delivered or, if it delivered nothing, from the project\'s branch. It cannot be undone. Go ahead?')
     expect(done).toMatchObject({ ok: true, summary: 'Spec #7 goes on on this computer. Nothing has started here yet: it waits for the person to start it.' })
     expect(cloud.calls).toEqual([['takeOver', 'p1', { spec: 7 }]])
   })

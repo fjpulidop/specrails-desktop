@@ -79,7 +79,7 @@ Su uno schermo largo, le missioni mostrano l’elenco accanto alla conversazione
 
 Il telefono segue le stesse regole del [server MCP](5-mcp-server.md) di Desktop. **Impostazioni ▸ MCP** su Desktop decide cosa può fare: fare modifiche, spendere denaro in lavoro di IA o compiere passi che non si possono annullare. Un’azione disattivata lo dice sul telefono.
 
-Un passo che spende denaro mostra prima il suo costo. Un passo che non si può annullare mostra esattamente cosa farà e aspetta il tuo **Sì**.
+Quando lanci una Spec su un rail, o una catena, vedi prima il suo limite di tempo e di denaro. Anche scrivere a un agente costa, e non chiede conferma. Un passo che non si può annullare mostra esattamente cosa farà e aspetta il tuo **Sì**.
 
 In **Impostazioni ▸ Mobile** su Desktop puoi limitare un dispositivo associato ad alcuni progetti. Quel dispositivo mantiene Spec, rail e Serve la tua decisione di quei progetti. Le missioni richiedono l’accesso a ogni progetto.
 

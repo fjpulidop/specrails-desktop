@@ -15,11 +15,11 @@ From then on the phone can read every project and every mission of all your prof
 
 ## What you can do from it
 
-You read your projects with their Specs, chains and missions, what waits for you in them and what has been spent, as your computers last left it. Without a connection you see the last copy, and when it is from.
+You read your projects with their Specs, chains and missions, what waits for you in them and what has been spent, as your computers last left it. If the connection goes while the app is open, you go on seeing the last copy, and when it is from. Opened without a connection, it shows nothing until there is one.
 
-The phone can also ask a computer to do something, if you allow it on that computer. Turn on **Let it ask this computer for things** as you let the phone in or, later, turn the phone on under **Orders from your computers and phones**. It can ask for [the same things as another computer](3-ask-another-computer.md#what-you-can-ask), and if that computer is off, what you ask waits for it for up to an hour. **What you asked for**, in the app's settings, says how each one went.
+The phone can also ask a computer to do something, if you allow it on that computer. Turn on **Let it ask this computer for things** as you let the phone in or, later, turn the phone on under **Orders from your computers and phones**. It can ask for [the same things as another computer](3-ask-another-computer.md#what-you-can-ask), and if that computer is off, what you ask waits for it for up to an hour. A launch stops if that computer has not accepted the project's commands yet: accept them there. **What you asked for**, in the app's settings, says how each one went.
 
-For the rest, such as writing or editing a Spec, starting a mission, merging or looking at the code, use the computer or [pair the phone with it](../integrations/4-mobile-companion.md).
+For the rest, such as writing or editing a Spec, starting a mission, merging, looking at the code, letting in or removing a computer or deleting the account, use the computer or [pair the phone with it](../integrations/4-mobile-companion.md).
 
 ## Turn on notices {#notices}
 
@@ -35,7 +35,7 @@ In the app, go to **Settings ▸ Cloud ▸ Notices** and choose **Turn on notice
 | **A Spec reached its limit after delivering** | It is delivered, but its limit ran out, or Specrails kept failing, before it was known whether its checks pass. If they were still running, another notice says how they end |
 | **A computer was removed** | You removed one of your computers. Open the app: until then, that computer could still send notices to this phone |
 
-Tap a notice to go to its mission, its Spec or its chain, and decide there. More than three at once come as one, which opens **Needs you**.
+Tap a notice to go to its mission, its Spec or its chain. If the computer that has it accepts orders from this phone, you can decide there; if not, you can only read it. More than three at once come as one, which opens **Needs you**.
 
 What needs nothing from you is there too. Under **What happened**, that screen keeps for a day the Specs and chains your agents have finished on their own, and their answers to what you wrote from this phone, even with the notices turned off. When nothing waits for you, the menu calls it **Inbox**.
 
@@ -53,6 +53,7 @@ On the screen where you turn them on:
 - **You have not compared letters with that computer.** Letting the phone in does it with one. For another to send notices, or to accept orders, choose **Compare letters…** in **Settings ▸ Profiles** there.
 - **They are turned off there.** On that computer, **Send notices to this phone** has to be on, in **Settings ▸ Profiles**.
 - **Some projects send none**: those in **Local**, and the ones you turned off in **Settings ▸ Notifications** on that computer.
+- **It is from before.** What was already waiting when you turned them on, what happened more than six hours ago and what has waited for more than a day are not told.
 - **You answered first.** What can be answered at the computer waits a minute before the phone is told.
 - **A question in the agent's own words**, with no options to choose from, is only told if you had written to it from this phone.
 - **You have not opened the app for a while.** After about six weeks they stop. The screen says until which day they come.
@@ -61,6 +62,7 @@ On the screen where you turn them on:
 ## Good to know
 
 - **Signing in has one address**, companion.specrails.dev. The app at specrails.dev/companion-app is for pairing.
-- **Both ways work together.** You can also pair this phone with a computer. A project it reaches both ways shows twice, with the direct connection first.
-- **Signing out**, in the app's settings, erases from the phone everything of the cloud. Your projects stay where they were.
-- **If you lose the phone, [remove it](5-keys-and-account.md#remove).** Whoever has it unlocked can read your projects, and ask the computers that accept its orders.
+- **Both ways work together.** You can also pair this phone with a computer. The app shows one at a time, the direct connection first. To see the cloud's copy, choose **Read from the cloud** in **Settings ▸ Cloud**.
+- **When the keys of a profile change**, the app shows nothing of it until one of your computers, with Specrails open, has prepared it again.
+- **Signing out**, in the app's settings, erases from the phone everything that came from the cloud. Your projects stay where they were.
+- **If you lose the phone, [remove it](5-keys-and-account.md#remove).** Whoever has it unlocked can read your projects, and ask things of the computers that accept its orders.

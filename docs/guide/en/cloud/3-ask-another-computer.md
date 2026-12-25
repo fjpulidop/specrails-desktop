@@ -20,7 +20,7 @@ There it is always built [alone, on a rail](../building/1-live-or-alone.md), wit
 
 ## What you can ask {#what-you-can-ask}
 
-- **Of a Spec**: build it, stop it, accept or reject a change to a criterion, deliver it, or discard it once it has stopped.
+- **Of a Spec**: build it, stop it, accept or reject a change to a criterion, deliver it or discard it. From a computer you discard it once it has stopped; from the phone, also while it is being built, and then it stops first.
 - **Of a chain**: launch it or hold it.
 - **Of a mission**: write to its agent, answer what it asks or interrupt it.
 
@@ -28,11 +28,11 @@ You ask where you see it: in the panel of the Spec, on the card of the chain or 
 
 ## What you cannot ask
 
-This list is all there is. From another computer nobody can merge, change a setting, a rule or a limit, or send a command. When an agent asks before doing something outside Specrails, you answer it on the computer that has it.
+This list is all there is. No request can merge, change a setting, a rule or a limit, or send a command. But the settings, rules and limits of a project in a profile are the same on all your computers: change one here and it changes there. When an agent asks before doing something outside Specrails, you answer it on the computer that has it.
 
 ## When that computer does not answer {#no-answer}
 
-It has to be on, awake and with Specrails open. If it is not, what you asked waits for it for an hour, or for ten minutes if it was to stop something. Meanwhile you can choose **Cancel**. After that it is not done, and it says that the computer was not there.
+It has to be on, awake and with Specrails open. Closing its window does not quit Specrails: it goes on in the tray. If it is not, what you asked waits for it for an hour, or for ten minutes if it was to stop something. Meanwhile you can choose **Cancel**. After that it is not done, and it says that the computer was not there.
 
 **Orders sent and received**, in **Settings ▸ Profiles**, lists the last 90 days on both computers: what was asked, when and how it ended. What a message said is not kept there.
 

@@ -144,7 +144,7 @@
   },
   "mobile": {
     "heading": "Mobile companion",
-    "description": "Control Specrails from the Specrails Companion app on your phone, 100% over your local network. Off by default. A paired phone can follow your missions and Specs, answer questions, decide amendments and deliver, as far as the MCP permission tiers allow; merging, discarding and settings stay on this computer.",
+    "description": "Control Specrails from the Specrails Companion app on your phone, over a direct connection with this computer. Off by default. A paired phone can follow your missions and Specs, answer, launch, deliver, merge, discard, and change a project's settings and the spending limits, as far as the MCP permission tiers allow. The rest of the app's settings stay on this computer.",
     "accessOn": "Mobile access on",
     "accessOff": "Mobile access off",
     "listeningOnPort": "Listening on port {{port}}",

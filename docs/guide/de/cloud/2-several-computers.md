@@ -26,7 +26,7 @@ Immer nur ein Computer baut eine Spec oder schreibt in einer Mission. Um auf die
 
 - **Eine Spec**, die gerade gebaut wurde, wartet hier gestoppt, bis du sie startest. Sie beginnt mit dem, was schon geliefert war, oder, wenn es nichts gab, mit dem Branch des Projekts. Nicht gelieferte Arbeit bleibt auf dem anderen Computer.
 - **Eine Spec aus einer Kette** kommt mit der ganzen Kette, die wartet, bis du sie wieder startest.
-- **Eine Mission** geht mit ihren Nachrichten weiter. Der Agent hier weiß, was gesagt wurde, nicht, was sich der andere darüber hinaus gemerkt hat, und nicht committete Änderungen bleiben dort.
+- **Eine Mission** geht mit ihren Nachrichten weiter. Der Agent hier weiß, was gesagt wurde, nicht, was sich der andere darüber hinaus gemerkt hat, und Änderungen, die nicht ins Repository gepusht wurden, bleiben dort.
 - **Eine Mission, die gerade eine Spec baut**, kommt mit dieser Spec. Specrails sagt es dir, bevor du Ja sagst.
 
 ## Zwischen zwei Änderungen entscheiden {#conflicts}

@@ -208,10 +208,10 @@
   "effect.remove": "将 {{project}} 从云端移除，对此人的所有电脑生效。每台拥有它的电脑（包括这台）都会保留自己的副本作为本地项目，彼此不再更新。",
   "effect.remove_not_here": "将 {{project}} 从云端移除，对此人的所有电脑生效。它没有在这台上打开，因此这里什么也不留；每台拥有它的电脑会保留自己的副本作为本地项目。若没有任何电脑拥有它，其 Spec 将丢失。",
   "effect.delete": "将配置档 {{profile}} 从云端删除，对此人的所有电脑生效。其中的项目（{{projects}}）会作为本地项目留在拥有它们的每台电脑上，彼此不再更新；没有任何电脑打开过的项目将丢失。",
-  "effect.delete_account": "从 Specrails Cloud 删除整个账户 {{account}}，对此人的所有电脑和手机（{{computers}}）生效：其配置档（{{profiles}}）及全部内容、恢复码、各电脑之间的请求以及 GitHub 名称。此操作无法撤销。每台电脑上的内容都留在原处：其中的项目作为本地项目继续，保留全部内容，彼此不再更新。服务器的每日备份最多需要大约五周才会清除这些内容。",
+  "effect.delete_account": "从 Specrails Cloud 删除整个账户 {{account}}，对此人的所有电脑和手机（{{computers}}）生效：其配置档（{{profiles}}）及全部内容、恢复码、各电脑之间的请求以及 GitHub 名称。此操作无法撤销。每台电脑上的内容都留在原处：其中的项目作为本地项目继续，保留全部内容，彼此不再更新。服务器的每日备份最多需要大约五周才会清除这些内容，之后还留下什么，请看隐私政策。",
   "effect.delete_account_without": "这台电脑没有以下项目的全部内容：{{projects}}。这里缺少的内容将只存在于拥有它们的电脑上。",
-  "effect.take_over": "在这台电脑上继续 {{item}}。{{computer}} 得知后会立即停止构建，它尚未上传的内容留在那里由此人决定：这里从它最后上传的内容继续。{{seen}}",
-  "effect.take_over_left": "在这台电脑上继续 {{item}}。之前构建它的 {{computer}} 已不再是此人的电脑：它没有上传的内容不会过来，这里从它最后上传的内容继续。",
+  "effect.take_over": "在这台电脑上继续 {{item}}。{{computer}} 得知后会立即停止构建，没有交付的工作留在那里由此人决定：这里会从已交付的内容开始；如果还没有交付过，就从项目的分支开始。{{seen}}",
+  "effect.take_over_left": "在这台电脑上继续 {{item}}。之前构建它的 {{computer}} 已不再是此人的电脑：它没有交付的内容不会过来，这里会从它已交付的内容开始；如果它没有交付过，就从项目的分支开始。",
   "effect.continue_mission": "任务 {{mission}} 在这台电脑上继续，{{computer}} 得知后就不再往里写。{{working}}",
   "effect.continue_mission_left": "任务 {{mission}} 在这台电脑上继续。之前持有它的 {{computer}} 已不再是此人的电脑：它没有上传的内容不会过来。{{working}}",
   "effect.continue_mission_apart": "任务 {{mission}} 在这台电脑上继续。这台电脑未登录云端，因此 {{computer}} 不会得知，它没有上传的内容也不会在这里。{{working}}",
@@ -274,7 +274,7 @@
   "done.use_all": "Specrails 显示全部项目。",
   "done.create": "配置档 {{profile}} 已就绪，尚无项目：用 op share 放入一个。",
   "done.rename": "{{before}} 现在名为 {{name}}。",
-  "done.phone_notices_on": "Companion 关闭时，如果有代理在等待或已回复，或者有 Spec 停止或就绪，这台电脑会通知 {{phone}}。",
+  "done.phone_notices_on": "Companion 关闭时，如果有代理在等待、回复了在那部手机上写的内容，或者有 Spec 停止、独自构建的 Spec 就绪，这台电脑会通知 {{phone}}。",
   "done.phone_notices_off": "Companion 关闭时，这台电脑不会通知 {{phone}} 任何事。",
   "done.phone_notices_waits": "这台电脑可以通知 {{phone}}，但那部手机不接收它的通知：由本人在手机的 Companion 中开启（“设置 > 云端 > 通知”）。",
   "done.test_notice_taken": "发给 {{phone}} 的测试已发送。如果本人在手机上没有看到，可能是手机将通知静音了。",
@@ -368,6 +368,6 @@
   "order.where.older": "它没有说明是否接受请求。它的 Specrails 版本可能较旧。",
   "order.where.notAccepting": "它不接受来自这台电脑的请求。可在那台电脑的“设置 > 配置档”中开启。",
   "order.where.noProject": "它没有打开这个项目。",
-  "order.where.begun": "{{computer}} 一得知就会停止构建。它还没有上传的内容会留在它上面。在那里会从最后上传的内容继续。",
-  "order.where.begunHere": "这台电脑会停止构建。它还没有上传的内容会留在这里，由你决定。在那里会从最后上传的内容继续。"
+  "order.where.begun": "{{computer}} 一得知就会停止构建。它没有交付的内容会留在那台电脑上。你选择的电脑会从已交付的内容开始；如果还没有交付过，就从项目的分支开始。",
+  "order.where.begunHere": "这台电脑会停止构建。没有交付的内容会留在这里，由你决定。你选择的电脑会从已交付的内容开始；如果还没有交付过，就从项目的分支开始。"
 }

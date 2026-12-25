@@ -15,11 +15,11 @@ Desde entonces, el teléfono puede leer todos los proyectos y todas las misiones
 
 ## Qué puedes hacer desde él
 
-Lees tus proyectos con sus Specs, sus cadenas y sus misiones, lo que te espera en ellas y lo que se ha gastado, tal como lo dejaron tus ordenadores la última vez. Sin conexión ves la última copia, y de cuándo es.
+Lees tus proyectos con sus Specs, sus cadenas y sus misiones, lo que te espera en ellas y lo que se ha gastado, tal como lo dejaron tus ordenadores la última vez. Si te quedas sin conexión con la app abierta, sigues viendo la última copia, y de cuándo es. Si la abres sin conexión, no enseña nada hasta que la hay.
 
-El teléfono también puede pedirle cosas a un ordenador, si lo permites en ese ordenador. Activa **Dejar que le pida cosas a este ordenador** al dejar entrar al teléfono o, más tarde, activa el teléfono en **Órdenes de tus ordenadores y teléfonos**. Puede pedir [lo mismo que otro ordenador](3-ask-another-computer.md#what-you-can-ask), y si ese ordenador está apagado, lo que pides lo espera hasta una hora. **Lo que has pedido**, en los ajustes de la app, dice cómo ha ido cada cosa.
+El teléfono también puede pedirle cosas a un ordenador, si lo permites en ese ordenador. Activa **Dejar que le pida cosas a este ordenador** al dejar entrar al teléfono o, más tarde, activa el teléfono en **Órdenes de tus ordenadores y teléfonos**. Puede pedir [lo mismo que otro ordenador](3-ask-another-computer.md#what-you-can-ask), y si ese ordenador está apagado, lo que pides lo espera hasta una hora. Un lanzamiento se detiene si ese ordenador aún no ha aceptado los comandos del proyecto: acéptalos allí. **Lo que has pedido**, en los ajustes de la app, dice cómo ha ido cada cosa.
 
-Para lo demás, como escribir o editar una Spec, empezar una misión, fusionar o mirar el código, usa el ordenador o [empareja el teléfono con él](../integrations/4-mobile-companion.md).
+Para lo demás, como escribir o editar una Spec, empezar una misión, fusionar, mirar el código, dejar entrar o quitar un ordenador o borrar la cuenta, usa el ordenador o [empareja el móvil con él](../integrations/4-mobile-companion.md).
 
 ## Activa los avisos {#notices}
 
@@ -35,7 +35,7 @@ En la app, ve a **Ajustes ▸ Nube ▸ Avisos** y elige **Activar los avisos**. 
 | **Una Spec ha agotado su límite después de entregar** | Está entregada, pero se agotó su límite, o Specrails falló una y otra vez, antes de saberse si pasan sus comprobaciones. Si aún estaban en marcha, otro aviso te dice cómo acaban |
 | **Se ha quitado un ordenador** | Has quitado uno de tus ordenadores. Abre la app: hasta entonces, ese ordenador aún podría enviar avisos a este teléfono |
 
-Toca un aviso para ir a su misión, su Spec o su cadena, y decide ahí. Si hay más de tres a la vez, llegan como uno solo, que abre **Requiere tu atención**.
+Toca un aviso para ir a su misión, su Spec o su cadena. Si el ordenador que la tiene acepta órdenes de este móvil, puedes decidir ahí; si no, solo leerla. Si hay más de tres a la vez, llegan como uno solo, que abre **Requiere tu atención**.
 
 Lo que no te pide nada también está ahí. En **Novedades**, esa pantalla guarda durante un día las Specs y las cadenas que tus agentes han terminado solos, y lo que han contestado a lo que escribiste desde este teléfono, aunque tengas los avisos desactivados. Cuando nada te espera, el menú la llama **Bandeja**.
 
@@ -53,14 +53,16 @@ En la pantalla donde los activas:
 - **No has comparado las letras con ese ordenador.** Al dejar entrar al teléfono las comparas con uno. Para que otro envíe avisos, o acepte órdenes, elige **Comparar letras…** en **Ajustes ▸ Perfiles** de ese otro.
 - **Están desactivados allí.** En ese ordenador, **Enviar avisos a este teléfono** tiene que estar activado, en **Ajustes ▸ Perfiles**.
 - **Algunos proyectos no envían ninguno**: los de **Local** y los que has desactivado en **Ajustes ▸ Notificaciones** en ese ordenador.
-- **Has contestado antes.** Lo que se puede contestar en el ordenador espera un minuto antes de llegar al teléfono.
-- **Una pregunta que el agente hace con sus palabras**, sin opciones para elegir, solo avisa si le habías escrito desde este teléfono.
+- **Es de antes.** No se avisa de lo que ya te esperaba al activarlos, de lo que pasó hace más de seis horas ni de lo que lleva más de un día esperando.
+- **Has contestado antes.** Lo que se puede contestar en el ordenador espera un minuto antes de llegar al móvil.
+- **Una pregunta que el agente hace con sus palabras**, sin opciones para elegir, solo avisa si le habías escrito desde este móvil.
 - **Llevas tiempo sin abrir la app.** Pasadas unas seis semanas, dejan de llegar. La pantalla dice hasta qué día llegan.
 - **Un iPhone antiguo.** Necesitan iOS 16.4 o posterior.
 
 ## Bueno saberlo
 
 - **Para entrar hay una sola dirección**, companion.specrails.dev. La app de specrails.dev/companion-app es para emparejar.
-- **Las dos formas funcionan a la vez.** También puedes emparejar este teléfono con un ordenador. Un proyecto al que llega por las dos aparece dos veces, primero con la conexión directa.
-- **Cerrar sesión**, en los ajustes de la app, borra del teléfono todo lo de la nube. Tus proyectos se quedan donde estaban.
-- **Si pierdes el teléfono, [quítalo](5-keys-and-account.md#remove).** Quien lo tenga desbloqueado puede leer tus proyectos y pedir cosas a los ordenadores que aceptan sus órdenes.
+- **Las dos formas funcionan a la vez.** También puedes emparejar este móvil con un ordenador. La app enseña una cada vez, primero la conexión directa. Para ver la copia de la nube, elige **Leer desde la nube** en **Ajustes ▸ Nube**.
+- **Cuando cambian las claves de un perfil**, la app no enseña nada de él hasta que uno de tus ordenadores, con Specrails abierto, lo prepara otra vez.
+- **Cerrar sesión**, en los ajustes de la app, borra del móvil todo lo de la nube. Tus proyectos se quedan donde estaban.
+- **Si pierdes el móvil, [quítalo](5-keys-and-account.md#remove).** Quien lo tenga desbloqueado puede leer tus proyectos y pedir cosas a los ordenadores que aceptan sus órdenes.

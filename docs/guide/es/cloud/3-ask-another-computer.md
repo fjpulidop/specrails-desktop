@@ -20,7 +20,7 @@ Allí se construye siempre [sola, en un rail](../building/1-live-or-alone.md), c
 
 ## Qué puedes pedir {#what-you-can-ask}
 
-- **De una Spec**: construirla, pararla, aceptar o rechazar un cambio en un criterio, entregarla, o descartarla cuando ya está parada.
+- **De una Spec**: construirla, pararla, aceptar o rechazar un cambio en un criterio, entregarla o descartarla. Desde un ordenador se descarta cuando ya está parada; desde el móvil, también mientras se construye, y entonces se para antes.
 - **De una cadena**: lanzarla o pausarla.
 - **De una misión**: escribir a su agente, contestar lo que pregunta o interrumpirlo.
 
@@ -28,11 +28,11 @@ Lo pides donde lo ves: en el panel de la Spec, en la tarjeta de la cadena o en l
 
 ## Qué no puedes pedir
 
-Esta lista es todo lo que hay. Desde otro ordenador nadie puede fusionar, ni cambiar un ajuste, una regla o un límite, ni mandar un comando. Cuando un agente pregunta antes de hacer algo fuera de Specrails, le contestas en el ordenador que lo tiene.
+Esta lista es todo lo que hay. Ninguna petición puede fusionar, ni cambiar un ajuste, una regla o un límite, ni mandar un comando. Pero los ajustes, las reglas y los límites de un proyecto de un perfil son los mismos en todos tus ordenadores: si cambias uno aquí, cambia allí. Cuando un agente pregunta antes de hacer algo fuera de Specrails, le contestas en el ordenador que lo tiene.
 
 ## Cuando ese ordenador no contesta {#no-answer}
 
-Tiene que estar encendido, despierto y con Specrails abierto. Si no, lo que has pedido lo espera una hora, o diez minutos si era para parar algo. Mientras tanto puedes elegir **Cancelar**. Pasado ese tiempo ya no se hace, y pone que el ordenador no estaba.
+Tiene que estar encendido, despierto y con Specrails abierto. Cerrar su ventana no cierra Specrails: sigue en la bandeja. Si no, lo que has pedido lo espera una hora, o diez minutos si era para parar algo. Mientras tanto puedes elegir **Cancelar**. Pasado ese tiempo ya no se hace, y pone que el ordenador no estaba.
 
 **Órdenes enviadas y recibidas**, en **Ajustes ▸ Perfiles**, lista los últimos 90 días en los dos ordenadores: qué se pidió, cuándo y cómo acabó. Lo que decía un mensaje no se guarda ahí.
 

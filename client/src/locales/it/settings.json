@@ -144,7 +144,7 @@
   },
   "mobile": {
     "heading": "Companion mobile",
-    "description": "Controlla Specrails dall'app Specrails Companion sul tuo telefono, 100% sulla tua rete locale. Disattivato per impostazione predefinita. Un telefono associato può seguire le tue missioni e le tue Spec, rispondere alle domande, decidere gli emendamenti e consegnare, nei limiti dei livelli di permesso MCP; il merge, lo scarto e le impostazioni restano su questo computer.",
+    "description": "Controlla Specrails dall'app Specrails Companion sul tuo telefono, con una connessione diretta a questo computer. Disattivato per impostazione predefinita. Un telefono associato può seguire le tue missioni e le tue Spec, rispondere, lanciare, consegnare, unire, scartare e cambiare le impostazioni di un progetto e i limiti di spesa, per quanto lo consentono i livelli di permesso MCP. Le altre impostazioni dell'app restano su questo computer.",
     "accessOn": "Accesso mobile attivo",
     "accessOff": "Accesso mobile disattivato",
     "listeningOnPort": "In ascolto sulla porta {{port}}",

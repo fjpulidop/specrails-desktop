@@ -18,9 +18,10 @@ Specrails Cloud keeps a copy of what is in your profiles. It is encrypted on you
 
 What goes, for each project you put in a profile:
 
+- Its name and the address of its repositories, so that another computer can open it.
 - Its Specs and chains, with their history and how each build is going.
 - Its missions, with everything said in them, their time and their spend.
-- Its settings, rules and instructions. Verification commands go as they are written: keep no secret in them.
+- Its settings, rules and instructions. Everything goes as it is written, verification commands and messages included: keep no secrets in it.
 - What each computer spends in it, added up by day.
 
 Your app preferences go too, such as the theme, the language and the spending limits.
@@ -29,7 +30,7 @@ What does not go:
 
 - **Your code.** It lives in your repository and moves between computers with Git, as always. What a mission quotes of it goes with its messages.
 - **Your keys and sign-ins** for Claude, Codex and the other providers, and the values of environment variables. Only the names of the variables go.
-- **The files attached to a mission.** The other computers only see their names.
+- **Attached files.** Of those in a mission, the other computers see the names; of those in a Spec, nothing.
 - **What your checks and proofs print.** The other computers see whether they passed.
 - **Projects in Local**, and missions with no project.
 
@@ -44,7 +45,7 @@ Places are limited for now. If there are none left, Specrails tells you and goes
 
 ## Keep a recovery code {#recovery-code}
 
-In **Settings ▸ Profiles**, under **Recovery code**, choose **Create a code**. It is shown only once: keep it where you keep your passwords, then choose **I have kept it**.
+In **Settings ▸ Profiles**, under **Recovery code**, choose **Create a code**. Keep it where you keep your passwords, then choose **I have saved it**: after that it is not shown again.
 
 The code opens your profiles on a new computer if you lose all the others. Without it, and with none of your computers left, nobody can open them there, not even us.
 
@@ -56,11 +57,11 @@ The code opens your profiles on a new computer if you lose all the others. Witho
 
 If you no longer have another computer, choose **Use the recovery code** on the new one and type your code.
 
-The new computer then has your profiles. The next page explains how to [open their projects there](2-several-computers.md).
+The new computer then has your profiles: it can read all of them, and change them. The next page explains how to [open their projects there](2-several-computers.md).
 
 ## Good to know
 
 - **Nothing is built in the cloud.** Your agents go on working on your computers, with your own providers. A computer that is off, asleep or with Specrails closed builds nothing.
 - **Your folders stay where they are.** Moving a project to a profile moves no file of your code.
 - **A profile is only yours.** It joins your own computers and phones. It does not share a project with other people: that is still done with Git.
-- **Room is limited.** If the missions of a project do not all fit, the ones where nothing has been said for longest stay on their computer, and Specrails tells you.
+- **Room is limited**: 20 profiles, 20 computers and 5 phones, with 50 MB in each profile and 100 MB in all. If the missions of a project do not all fit, the ones where nothing has been said for longest stay on their computer, and Specrails tells you.

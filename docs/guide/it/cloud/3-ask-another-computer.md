@@ -20,7 +20,7 @@ Lì una Spec viene sempre costruita [da sola, su un rail](../building/1-live-or-
 
 ## Cosa puoi chiedere {#what-you-can-ask}
 
-- **Per una Spec**: costruirla, fermarla, accettare o rifiutare la modifica di un criterio, consegnarla, o scartarla una volta ferma.
+- **Per una Spec**: costruirla, fermarla, accettare o rifiutare la modifica di un criterio, consegnarla o scartarla. Da un computer la scarti una volta ferma; dal telefono anche mentre è in costruzione, e allora viene prima fermata.
 - **Per una catena**: lanciarla o metterla in pausa.
 - **Per una missione**: scrivere al suo agente, rispondere a ciò che chiede o interromperlo.
 
@@ -28,11 +28,11 @@ Lo chiedi dove la vedi: nel pannello della Spec, sulla scheda della catena o nel
 
 ## Cosa non puoi chiedere
 
-Non c’è altro oltre a questo elenco. Da un altro computer nessuno può unire, cambiare un’impostazione, una regola o un limite, né inviare un comando. Quando un agente chiede prima di fare qualcosa fuori da Specrails, gli rispondi sul computer dove sta lavorando.
+Non c’è altro oltre a questo elenco. Nessuna richiesta può unire, cambiare un’impostazione, una regola o un limite, né inviare un comando. Ma le impostazioni, le regole e i limiti di un progetto di un profilo sono gli stessi su tutti i tuoi computer: se ne cambi uno qui, cambia anche lì. Quando un agente chiede prima di fare qualcosa fuori da Specrails, gli rispondi sul computer dove sta lavorando.
 
 ## Quando quel computer non risponde {#no-answer}
 
-Deve essere acceso, attivo e con Specrails aperto. Se non lo è, ciò che hai chiesto lo aspetta per un’ora, o per dieci minuti se serviva a fermare qualcosa. Intanto puoi scegliere **Annulla**. Dopo non viene più fatto, e c’è scritto che il computer non c’era.
+Deve essere acceso, attivo e con Specrails aperto. Chiudere la finestra non chiude Specrails: continua nell’area di notifica. Se non lo è, ciò che hai chiesto lo aspetta per un’ora, o per dieci minuti se serviva a fermare qualcosa. Intanto puoi scegliere **Annulla**. Dopo non viene più fatto, e c’è scritto che il computer non c’era.
 
 **Richieste inviate e ricevute**, in **Impostazioni ▸ Profili**, elenca gli ultimi 90 giorni su entrambi i computer: che cosa è stato chiesto, quando e com’è finita. Ciò che diceva un messaggio non viene conservato lì.
 

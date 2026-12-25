@@ -15,11 +15,11 @@ Von da an kann das Telefon jedes Projekt und jede Mission aller deiner Profile l
 
 ## Was du vom Telefon aus tun kannst
 
-Du liest deine Projekte mit ihren Specs, Ketten und Missionen und siehst, was darin auf dich wartet und was ausgegeben wurde, so wie deine Computer es zuletzt hinterlassen haben. Ohne Verbindung siehst du die letzte Kopie und von wann sie ist.
+Du liest deine Projekte mit ihren Specs, Ketten und Missionen und siehst, was darin auf dich wartet und was ausgegeben wurde, so wie deine Computer es zuletzt hinterlassen haben. Bricht die Verbindung ab, während die App offen ist, siehst du weiter die letzte Kopie und von wann sie ist. Öffnest du die App ohne Verbindung, zeigt sie nichts an, bis es eine gibt.
 
-Das Telefon kann einem Computer auch Aufträge geben, wenn du es auf jenem Computer erlaubst. Schalte **Darf diesem Computer Aufträge geben** ein, wenn du das Telefon hereinlässt, oder schalte das Telefon später unter **Aufträge von deinen Computern und Telefonen** ein. Es kann [dieselben Aufträge geben wie ein anderer Computer](3-ask-another-computer.md#what-you-can-ask), und ist jener Computer aus, wartet dein Auftrag bis zu einer Stunde auf ihn. **Was du verlangt hast** in den Einstellungen der App sagt, was aus jedem Auftrag geworden ist.
+Das Telefon kann einem Computer auch Aufträge geben, wenn du es dort erlaubst. Schalte **Darf diesem Computer Aufträge geben** ein, wenn du das Telefon hereinlässt, oder erlaube es dem Telefon später unter **Aufträge von deinen Computern und Telefonen**. Es kann [dieselben Aufträge geben wie ein anderer Computer](3-ask-another-computer.md#what-you-can-ask), und ist der Computer aus, wartet dein Auftrag bis zu einer Stunde auf ihn. Ein Start bricht ab, wenn die Befehle des Projekts dort noch nicht akzeptiert sind: Akzeptiere sie auf dem Computer. Unter **Deine Aufträge** in den Einstellungen der App steht, was aus jedem Auftrag geworden ist.
 
-Für alles andere, etwa eine Spec schreiben oder bearbeiten, eine Mission beginnen, mergen oder den Code ansehen, nimm den Computer oder [kopple das Telefon mit ihm](../integrations/4-mobile-companion.md).
+Für alles andere, etwa eine Spec schreiben oder bearbeiten, eine Mission beginnen, mergen, den Code ansehen, einen Computer hereinlassen oder entfernen oder das Konto löschen, nimm den Computer oder [kopple das Telefon mit ihm](../integrations/4-mobile-companion.md).
 
 ## Benachrichtigungen einschalten {#notices}
 
@@ -35,7 +35,7 @@ Geh in der App zu **Einstellungen ▸ Cloud ▸ Benachrichtigungen** und wähle 
 | **Eine Spec hat nach der Lieferung ihr Limit aufgebraucht** | Sie ist geliefert, aber ihr Limit war aufgebraucht, oder Specrails ist immer wieder gescheitert, bevor feststand, ob ihre Prüfungen bestehen. Liefen sie noch, sagt dir eine weitere Benachrichtigung, wie sie ausgehen |
 | **Ein Computer wurde entfernt** | Du hast einen deiner Computer entfernt. Öffne die App: Bis dahin könnte er noch Benachrichtigungen an dieses Telefon senden |
 
-Tippe auf eine Benachrichtigung, um zu der Mission, der Spec oder der Kette zu kommen, um die es geht, und entscheide dort. Sind es mehr als drei auf einmal, kommen sie als eine, die **Braucht dich** öffnet.
+Tippe auf eine Benachrichtigung, um zu der Mission, der Spec oder der Kette zu kommen, um die es geht. Nimmt der Computer, der sie hat, Aufträge von diesem Telefon an, kannst du dort entscheiden; wenn nicht, kannst du sie nur lesen. Sind es mehr als drei auf einmal, kommen sie als eine, die **Braucht dich** öffnet.
 
 Was nichts von dir verlangt, steht auch dort. Unter **Neuigkeiten** zeigt dieser Bildschirm einen Tag lang die Specs und Ketten, die deine Agenten allein zu Ende gebracht haben, und ihre Antworten auf das, was du von diesem Telefon aus geschrieben hast, auch bei ausgeschalteten Benachrichtigungen. Wenn nichts auf dich wartet, heißt er im Menü **Posteingang**.
 
@@ -50,9 +50,10 @@ Auf dem Bildschirm, auf dem du sie einschaltest:
 ## Wenn keine Benachrichtigung kommt {#no-notices}
 
 - **Deine Computer senden sie.** Einer, der aus ist, schläft, Specrails Cloud nicht erreicht oder auf dem Specrails geschlossen ist, sendet nichts.
-- **Du hast die Buchstaben mit jenem Computer nicht verglichen.** Wenn du das Telefon hereinlässt, vergleichst du sie mit einem. Damit ein anderer Benachrichtigungen sendet oder Aufträge annimmt, wähle **Buchstaben vergleichen…** dort in **Einstellungen ▸ Profile**.
-- **Sie sind dort ausgeschaltet.** Auf jenem Computer muss **Benachrichtigungen an dieses Telefon senden** eingeschaltet sein, in **Einstellungen ▸ Profile**.
-- **Manche Projekte senden keine**: die unter **Lokal** und die, die du in **Einstellungen ▸ Benachrichtigungen** auf jenem Computer ausgeschaltet hast.
+- **Du hast die Buchstaben mit dem Computer nicht verglichen.** Wenn du das Telefon hereinlässt, vergleichst du sie mit einem. Damit ein anderer Benachrichtigungen sendet oder Aufträge annimmt, wähle **Buchstaben vergleichen…** dort in **Einstellungen ▸ Profile**.
+- **Sie sind dort ausgeschaltet.** Dort muss **Benachrichtigungen an dieses Telefon senden** eingeschaltet sein, in **Einstellungen ▸ Profile**.
+- **Manche Projekte senden keine**: die unter **Lokal** und die, die du dort in **Einstellungen ▸ Benachrichtigungen** ausgeschaltet hast.
+- **Es ist von vorher.** Was schon wartete, als du sie eingeschaltet hast, was mehr als sechs Stunden her ist und was seit über einem Tag wartet, wird nicht gemeldet.
 - **Du hast schon geantwortet.** Was sich am Computer beantworten lässt, wartet eine Minute, bevor das Telefon Bescheid bekommt.
 - **Eine Frage in den eigenen Worten des Agenten**, ohne Optionen zur Auswahl, wird nur gemeldet, wenn du ihm von diesem Telefon aus geschrieben hattest.
 - **Du hast die App länger nicht geöffnet.** Nach etwa sechs Wochen hören sie auf. Der Bildschirm sagt, bis zu welchem Tag sie kommen.
@@ -61,6 +62,7 @@ Auf dem Bildschirm, auf dem du sie einschaltest:
 ## Gut zu wissen
 
 - **Zum Anmelden gibt es nur eine Adresse**, companion.specrails.dev. Die App unter specrails.dev/companion-app ist zum Koppeln da.
-- **Beide Wege gehen zusammen.** Du kannst dieses Telefon auch mit einem Computer koppeln. Ein Projekt, das es auf beiden Wegen erreicht, erscheint zweimal, zuerst mit der direkten Verbindung.
+- **Beide Wege gehen zusammen.** Du kannst dieses Telefon auch mit einem Computer koppeln. Die App zeigt immer nur einen davon, zuerst die direkte Verbindung. Willst du die Kopie aus der Cloud sehen, wähle **Aus der Cloud lesen** unter **Einstellungen ▸ Cloud**.
+- **Wenn sich die Schlüssel eines Profils ändern**, zeigt die App nichts davon an, bis einer deiner Computer mit offenem Specrails es neu vorbereitet hat.
 - **Abmelden** in den Einstellungen der App löscht alles aus der Cloud vom Telefon. Deine Projekte bleiben, wo sie waren.
 - **Wenn du das Telefon verlierst, [entferne es](5-keys-and-account.md#remove).** Wer es entsperrt in der Hand hat, kann deine Projekte lesen und den Computern Aufträge geben, die welche von ihm annehmen.

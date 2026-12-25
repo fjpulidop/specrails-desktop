@@ -129,7 +129,7 @@ describe('a Spec another computer builds', () => {
     expect(screen.getByText('There is an Export button.')).toBeInTheDocument()
 
     fireEvent.click(screen.getByTestId('take-over'))
-    expect(await screen.findByTestId('take-over-dialog')).toHaveTextContent('What it had not uploaded yet stays there, for you to decide.')
+    expect(await screen.findByTestId('take-over-dialog')).toHaveTextContent('Here it begins from what was delivered or, if nothing was, from the project\'s branch. Work that was not delivered stays there, for you to decide.')
     expect(calls).toEqual([])
     fireEvent.click(screen.getByTestId('take-over-confirm'))
     await waitFor(() => expect(calls).toEqual([{ method: 'POST', path: expect.stringMatching(/\/api\/cloud\/takeover$/) as string, body: { projectId: 'p1', item: { spec: 7 } } }]))
@@ -212,7 +212,7 @@ describe('a Spec another computer builds', () => {
 
     fireEvent.click(screen.getByTestId('take-over'))
     const dialog = await screen.findByTestId('take-over-dialog')
-    expect(dialog).toHaveTextContent('Here it continues from the last thing Office uploaded. What it had not uploaded will not be here.')
+    expect(dialog).toHaveTextContent('Here it begins from what Office delivered or, if it delivered nothing, from the project\'s branch. The rest will not be here.')
     expect(dialog).not.toHaveTextContent('stops building')
 
     // Ready to deliver there: its work is not here, so nothing offers to deliver it.
@@ -324,7 +324,7 @@ describe('a chain another computer builds', () => {
     expect(screen.getByTestId('built-elsewhere-note')).toHaveTextContent('Office was building the chain K1 and is no longer one of your computers.')
     fireEvent.click(screen.getByTestId('take-over'))
     const dialog = await screen.findByTestId('take-over-dialog')
-    expect(dialog).toHaveTextContent('Here the whole chain continues from the last thing Office uploaded. What it had not uploaded will not be here.')
+    expect(dialog).toHaveTextContent('Here the whole chain goes on from what Office delivered or, if it delivered nothing, from the project\'s branch. The rest will not be here.')
     expect(dialog).not.toHaveTextContent('stops building')
   })
 

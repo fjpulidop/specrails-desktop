@@ -20,7 +20,7 @@ Lá, uma Spec é sempre construída [sozinha, num rail](../building/1-live-or-al
 
 ## O que pode pedir {#what-you-can-ask}
 
-- **Para uma Spec**: construí-la, pará-la, aceitar ou rejeitar a alteração de um critério, entregá-la, ou descartá-la depois de parada.
+- **Para uma Spec**: construí-la, pará-la, aceitar ou rejeitar a alteração de um critério, entregá-la ou descartá-la. A partir de um computador, descarta-se depois de parada; a partir do telefone, também enquanto está a ser construída, e nesse caso é parada antes.
 - **Para uma cadeia**: lançá-la ou pausá-la.
 - **Para uma missão**: escrever ao seu agente, responder ao que ele pergunta ou interrompê-lo.
 
@@ -28,11 +28,11 @@ Pede no sítio onde a vê: no painel da Spec, no cartão da cadeia ou na missão
 
 ## O que não pode pedir
 
-Esta lista é tudo o que há. A partir de outro computador ninguém pode integrar, mudar uma definição, uma regra ou um limite, nem enviar um comando. Quando um agente pergunta antes de fazer algo fora do Specrails, responde-lhe no computador onde ele está a trabalhar.
+Esta lista é tudo o que há. Nenhum pedido pode integrar, mudar uma definição, uma regra ou um limite, nem enviar um comando. Mas as definições, as regras e os limites de um projeto de um perfil são os mesmos em todos os seus computadores: se mudar algum aqui, muda lá. Quando um agente pergunta antes de fazer algo fora do Specrails, responda-lhe no computador onde ele está a trabalhar.
 
 ## Quando esse computador não responde {#no-answer}
 
-Tem de estar ligado, ativo e com o Specrails aberto. Se não estiver, o que pediu espera por ele uma hora, ou dez minutos se era para parar alguma coisa. Entretanto pode escolher **Cancelar**. Passado esse tempo já não é feito, e fica escrito que o computador não estava.
+Tem de estar ligado, ativo e com o Specrails aberto. Fechar a janela não fecha o Specrails: continua na área de notificação. Se não estiver, o que pediu espera por ele uma hora, ou dez minutos se era para parar alguma coisa. Entretanto pode escolher **Cancelar**. Passado esse tempo já não é feito, e fica escrito que o computador não estava.
 
 **Pedidos enviados e recebidos**, em **Definições ▸ Perfis**, lista os últimos 90 dias nos dois computadores: o que foi pedido, quando e como acabou. O que dizia uma mensagem não fica lá guardado.
 

@@ -208,10 +208,10 @@
   "effect.remove": "Retire {{project}} du cloud, pour tous les ordinateurs de la personne. Chacun de ceux qui l’ont, celui-ci aussi, garde sa copie comme projet local, et ils cessent de se mettre à jour entre eux.",
   "effect.remove_not_here": "Retire {{project}} du cloud, pour tous les ordinateurs de la personne. Il n’est pas ouvert sur celui-ci : rien n’en reste ici ; chaque ordinateur qui l’a garde sa copie comme projet local. Si aucun ne l’a, ses Specs sont perdues.",
   "effect.delete": "Supprime le profil {{profile}} du cloud, pour tous les ordinateurs de la personne. Ses projets ({{projects}}) restent sur chaque ordinateur qui les a, comme projets locaux, et cessent de se mettre à jour entre eux ; celui qu’aucun ordinateur n’a ouvert est perdu.",
-  "effect.delete_account": "Supprime tout le compte {{account}} de Specrails Cloud, pour tous les ordinateurs et téléphones de la personne ({{computers}}) : ses profils ({{profiles}}) avec tout leur contenu, son code de récupération, ce que les ordinateurs se sont demandé et son nom GitHub. C’est irréversible. Ce qui est sur chaque ordinateur y reste : ses projets continuent comme projets locaux, avec tout ce qu’ils ont, et cessent de se mettre à jour entre eux. Les copies quotidiennes du serveur mettent jusqu’à cinq semaines environ à l’oublier.",
+  "effect.delete_account": "Supprime tout le compte {{account}} de Specrails Cloud, pour tous les ordinateurs et téléphones de la personne ({{computers}}) : ses profils ({{profiles}}) avec tout leur contenu, son code de récupération, ce que les ordinateurs se sont demandé et son nom GitHub. C’est irréversible. Ce qui est sur chaque ordinateur y reste : ses projets continuent comme projets locaux, avec tout ce qu’ils ont, et cessent de se mettre à jour entre eux. Les copies quotidiennes du serveur mettent jusqu’à cinq semaines environ à l’oublier, et la politique de confidentialité dit ce qui reste ensuite.",
   "effect.delete_account_without": "Cet ordinateur n’a pas tout de : {{projects}}. Ce qui manque ici ne sera plus que sur les ordinateurs qui l’ont.",
-  "effect.take_over": "Continue {{item}} sur cet ordinateur. {{computer}} cesse de la construire dès qu’il l’apprend, et ce qu’il n’avait pas encore envoyé reste là-bas pour que la personne décide : ici, on reprend à partir de son dernier envoi.{{seen}}",
-  "effect.take_over_left": "Continue {{item}} sur cet ordinateur. {{computer}}, qui la construisait, n’est plus un ordinateur de la personne : ce qu’il n’avait pas envoyé ne sera pas ici, et on reprend à partir de son dernier envoi.",
+  "effect.take_over": "Continue {{item}} sur cet ordinateur. {{computer}} cesse de la construire dès qu’il l’apprend, et le travail non livré reste là-bas pour que la personne décide : ici, on repart de ce qui a été livré ou, si rien ne l’a été, de la branche du projet.{{seen}}",
+  "effect.take_over_left": "Continue {{item}} sur cet ordinateur. {{computer}}, qui la construisait, n’est plus un ordinateur de la personne : ce qu’il n’avait pas livré ne sera pas ici, et on repart de ce qu’il a livré ou, s’il n’a rien livré, de la branche du projet.",
   "effect.continue_mission": "La mission {{mission}} continue sur cet ordinateur, et {{computer}} cesse d’y écrire dès qu’il l’apprend.{{working}}",
   "effect.continue_mission_left": "La mission {{mission}} continue sur cet ordinateur. {{computer}}, qui l’avait, n’est plus un ordinateur de la personne : ce qu’il n’avait pas envoyé ne sera pas ici.{{working}}",
   "effect.continue_mission_apart": "La mission {{mission}} continue sur cet ordinateur. Cet ordinateur n’est pas connecté au cloud : {{computer}} n’en saura rien, et ce qu’il n’avait pas envoyé ne sera pas ici.{{working}}",
@@ -274,7 +274,7 @@
   "done.use_all": "Specrails affiche tous les projets.",
   "done.create": "Le profil {{profile}} est prêt, encore sans projet : op share en ajoute un.",
   "done.rename": "{{before}} s’appelle désormais {{name}}.",
-  "done.phone_notices_on": "Quand Companion est fermé, cet ordinateur prévient {{phone}} lorsqu’un agent attend ou répond, et lorsqu’une Spec s’arrête ou est prête.",
+  "done.phone_notices_on": "Quand Companion est fermé, cet ordinateur prévient {{phone}} lorsqu’un agent attend, lorsqu’un agent répond à ce qui a été écrit depuis ce téléphone, et lorsqu’une Spec s’arrête ou qu’une Spec construite seule est prête.",
   "done.phone_notices_off": "Quand Companion est fermé, cet ordinateur ne prévient {{phone}} de rien.",
   "done.phone_notices_waits": "Cet ordinateur peut prévenir {{phone}}, mais ce téléphone n’accepte pas ses notifications : la personne les active dans Companion, sur le téléphone (Paramètres > Cloud > Notifications).",
   "done.test_notice_taken": "Le test pour {{phone}} a été envoyé. Si la personne ne l’y voit pas, le téléphone met peut-être les notifications en silence.",
@@ -368,6 +368,6 @@
   "order.where.older": "Il n’a pas dit s’il accepte des demandes. Il a peut-être une version plus ancienne de Specrails.",
   "order.where.notAccepting": "Il n’accepte pas les demandes de cet ordinateur. Cela s’active là-bas, dans Paramètres > Profils.",
   "order.where.noProject": "Ce projet n’y est pas ouvert.",
-  "order.where.begun": "{{computer}} arrête de la construire dès qu’il l’apprend. Ce qu’il n’avait pas encore envoyé y reste. Là-bas, on continue à partir de la dernière chose envoyée.",
-  "order.where.begunHere": "Cet ordinateur arrête de la construire. Ce qu’il n’avait pas encore envoyé reste ici, à vous de décider. Là-bas, on continue à partir de la dernière chose envoyée."
+  "order.where.begun": "{{computer}} arrête de la construire dès qu’il l’apprend. Ce qu’il n’avait pas livré y reste. Celui que vous choisissez repart de ce qui a été livré ou, si rien ne l’a été, de la branche du projet.",
+  "order.where.begunHere": "Cet ordinateur arrête de la construire. Ce qu’il n’avait pas livré reste ici, à vous de décider. Celui que vous choisissez repart de ce qui a été livré ou, si rien ne l’a été, de la branche du projet."
 }

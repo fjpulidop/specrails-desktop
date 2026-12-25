@@ -208,10 +208,10 @@
   "effect.remove": "Takes {{project}} out of the cloud, for every computer of the person. Each one that has it, this one too, keeps its own copy as a local project, and they stop updating each other.",
   "effect.remove_not_here": "Takes {{project}} out of the cloud, for every computer of the person. It was never opened on this one, so nothing of it stays here; each computer that has it keeps its own copy as a local project. If none has it, its Specs are lost.",
   "effect.delete": "Deletes the profile {{profile}} from the cloud, for every computer of the person. Its projects ({{projects}}) stay on each computer that has them, as local projects, and stop updating each other; one that no computer opened is lost.",
-  "effect.delete_account": "Deletes the whole account {{account}} from Specrails Cloud, for every computer and phone of the person ({{computers}}): its profiles ({{profiles}}) with everything in them, its recovery code, what was asked between computers and its GitHub name. It cannot be undone. What is on each computer stays there: its projects go on as local ones, with everything they have, and stop updating each other. The daily copies of the server take up to about five weeks to forget it.",
+  "effect.delete_account": "Deletes the whole account {{account}} from Specrails Cloud, for every computer and phone of the person ({{computers}}): its profiles ({{profiles}}) with everything in them, its recovery code, what was asked between computers and its GitHub name. It cannot be undone. What is on each computer stays there: its projects go on as local ones, with everything they have, and stop updating each other. The daily copies of the server take up to about five weeks to forget it, and the privacy policy says what stays after that.",
   "effect.delete_account_without": "This computer does not have everything of: {{projects}}. What is missing here will only be on the computers that have it.",
-  "effect.take_over": "Continues {{item}} on this computer. {{computer}} stops building it as soon as it finds out, and what it had not uploaded yet stays there for the person to decide: here it goes on from the last thing it uploaded.{{seen}}",
-  "effect.take_over_left": "Continues {{item}} on this computer. {{computer}}, which was building it, is not one of the person's computers any more: what it had not uploaded will not be here, and it goes on from the last thing it uploaded.",
+  "effect.take_over": "Continues {{item}} on this computer. {{computer}} stops building it as soon as it finds out, and work that was not delivered stays there for the person to decide: here it begins from what was delivered or, if nothing was, from the project's branch.{{seen}}",
+  "effect.take_over_left": "Continues {{item}} on this computer. {{computer}}, which was building it, is not one of the person's computers any more: what it had not delivered will not be here, and it begins from what it delivered or, if it delivered nothing, from the project's branch.",
   "effect.continue_mission": "The mission {{mission}} goes on on this computer, and {{computer}} stops writing in it as soon as it finds out.{{working}}",
   "effect.continue_mission_left": "The mission {{mission}} goes on on this computer. {{computer}}, which had it, is not one of the person's computers any more: what it had not uploaded will not be here.{{working}}",
   "effect.continue_mission_apart": "The mission {{mission}} goes on on this computer. This computer is not signed in to the cloud, so {{computer}} will not find out, and what it had not uploaded will not be here.{{working}}",
@@ -274,7 +274,7 @@
   "done.use_all": "Specrails shows every project.",
   "done.create": "The profile {{profile}} is ready, with no projects yet: op share puts one in it.",
   "done.rename": "{{before}} is now called {{name}}.",
-  "done.phone_notices_on": "With Companion closed, this computer tells {{phone}} when an agent waits or answers, and when a Spec stops or is ready.",
+  "done.phone_notices_on": "With Companion closed, this computer tells {{phone}} when an agent waits, when one answers what was written from that phone, and when a Spec stops or one built alone is ready.",
   "done.phone_notices_off": "With Companion closed, this computer tells {{phone}} nothing.",
   "done.phone_notices_waits": "This computer may tell {{phone}} things, but that phone takes no notices from it: the person turns them on in Companion, on the phone (Settings > Cloud > Notices).",
   "done.test_notice_taken": "The test for {{phone}} was sent. If the person does not see it there, the phone may be silencing notices.",
@@ -368,6 +368,6 @@
   "order.where.older": "It has not said whether it accepts orders. It may have an older version of Specrails.",
   "order.where.notAccepting": "It does not accept orders from this computer. That is turned on there, in Settings > Profiles.",
   "order.where.noProject": "It does not have this project open.",
-  "order.where.begun": "{{computer}} stops building it as soon as it finds out. What it had not uploaded yet stays on it. There it continues from the last thing that was uploaded.",
-  "order.where.begunHere": "This computer stops building it. What it had not pushed yet stays here, for you to decide. There it continues from the last thing that was pushed."
+  "order.where.begun": "{{computer}} stops building it as soon as it finds out. What it had not delivered stays on it. The one you choose begins from what was delivered or, if nothing was, from the project's branch.",
+  "order.where.begunHere": "This computer stops building it. What it had not delivered stays here, for you to decide. The one you choose begins from what was delivered or, if nothing was, from the project's branch."
 }

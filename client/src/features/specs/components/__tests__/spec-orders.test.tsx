@@ -225,7 +225,7 @@ describe('where a Spec is built', () => {
   it('one that is being built here says that it stops, and what does not go', async () => {
     const { dialog } = await launching(askableView(), { state: 'building', mode: 'live' })
     fireEvent.click(screen.getByTestId('where-office'))
-    expect(dialog).toHaveTextContent('This computer stops building it. What it had not pushed yet stays here, for you to decide.')
+    expect(dialog).toHaveTextContent('This computer stops building it. What it had not delivered stays here, for you to decide.')
   })
   it('one that leaves while the dialog is open is not changed for this computer: the person chooses again', async () => {
     const { orders, ofProject } = await launching(askableView())

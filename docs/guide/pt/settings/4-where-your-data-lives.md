@@ -21,6 +21,8 @@ O Specrails não altera o seu `.gitignore` nem deixa ficheiros próprios no seu 
 1. Saia do Specrails, para que nada esteja a ser escrito.
 2. Copie a pasta `~/.specrails` inteira para um sítio seguro. **Definições ▸ Sobre** mostra a localização exata da base de dados.
 
+Se tem [perfis na nuvem](../cloud/1-profiles.md), essa cópia leva também as chaves deles: guarde-a onde mais ninguém a possa ler.
+
 Para restaurar, saia do Specrails e volte a colocar a pasta no lugar. Guarde a cópia original até ter verificado os seus projetos. Não apague a pasta para resolver um erro de arranque: [reporte o problema](9-server-recovery-and-problem-reports.md) em vez disso.
 
 Um [perfil na nuvem](../cloud/1-profiles.md) não é uma cópia de segurança: o que elimina num computador é eliminado em todos.

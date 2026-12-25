@@ -20,7 +20,7 @@ Dort wird eine Spec immer [allein gebaut, auf einem Rail](../building/1-live-or-
 
 ## Welche Aufträge du geben kannst {#what-you-can-ask}
 
-- **Für eine Spec**: sie bauen, sie stoppen, die Änderung eines Kriteriums annehmen oder ablehnen, sie liefern oder sie verwerfen, sobald sie gestoppt ist.
+- **Für eine Spec**: sie bauen, sie stoppen, die Änderung eines Kriteriums annehmen oder ablehnen, sie liefern oder sie verwerfen. Von einem Computer aus verwirfst du sie, sobald sie gestoppt ist; vom Telefon aus auch, während sie gebaut wird, dann wird sie vorher gestoppt.
 - **Für eine Kette**: sie starten oder anhalten.
 - **Für eine Mission**: ihrem Agenten schreiben, seine Fragen beantworten oder ihn unterbrechen.
 
@@ -28,11 +28,11 @@ Du gibst den Auftrag dort, wo du die Sache siehst: im Panel der Spec, auf der Ka
 
 ## Welche Aufträge nicht gehen
 
-Mehr als diese Liste gibt es nicht. Von einem anderen Computer aus kann niemand mergen, eine Einstellung, eine Regel oder ein Limit ändern oder einen Befehl schicken. Fragt ein Agent, bevor er etwas außerhalb von Specrails tut, antwortest du ihm auf dem Computer, auf dem er arbeitet.
+Mehr als diese Liste gibt es nicht. Kein Auftrag kann mergen, eine Einstellung, eine Regel oder ein Limit ändern oder einen Befehl schicken. Aber die Einstellungen, Regeln und Limits eines Projekts in einem Profil sind auf allen deinen Computern gleich: Änderst du hier etwas daran, ändert es sich auch dort. Fragt ein Agent, bevor er etwas außerhalb von Specrails tut, antwortest du ihm auf dem Computer, auf dem er arbeitet.
 
 ## Wenn jener Computer nicht antwortet {#no-answer}
 
-Er muss an sein, wach und mit offenem Specrails. Sonst wartet dein Auftrag eine Stunde auf ihn, oder zehn Minuten, wenn er etwas stoppen sollte. Bis dahin kannst du **Abbrechen** wählen. Danach wird er nicht mehr ausgeführt, und es steht da, dass der Computer nicht da war.
+Er muss an sein, wach und mit offenem Specrails. Das Fenster zu schließen, beendet Specrails nicht: Es läuft im Infobereich weiter. Sonst wartet dein Auftrag eine Stunde auf ihn, oder zehn Minuten, wenn er etwas stoppen sollte. Bis dahin kannst du **Abbrechen** wählen. Danach wird er nicht mehr ausgeführt, und es steht da, dass der Computer nicht da war.
 
 **Erteilte und erhaltene Aufträge** in **Einstellungen ▸ Profile** zeigt auf beiden Computern die letzten 90 Tage: was verlangt wurde, wann, und wie es ausging. Was in einer Nachricht stand, wird dort nicht aufbewahrt.
 

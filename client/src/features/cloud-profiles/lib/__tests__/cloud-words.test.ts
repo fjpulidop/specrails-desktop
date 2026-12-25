@@ -56,11 +56,11 @@ describe('the cloud in the person’s words', () => {
   it('says in the app\'s language what it means to have taken over a Spec, and leaves alone what somebody wrote', async () => {
     // As `ownership-handover.test.ts` has them.
     const nothing = 'Taken over from St. Mary. MacBook. What it had not delivered stays on that computer.', url = 'https://github.com/acme/shop/pull/7'
-    expect(reasonWords(t, nothing)).toBe('Taken over from St. Mary. MacBook. What it had not uploaded stays on that computer.')
+    expect(reasonWords(t, nothing)).toBe(nothing)
     await setLanguage('es')
     const es = i18n.getFixedT('es', 'cloudProfiles') as TFunction<'cloudProfiles'>
     await setLanguage('en')
-    expect(reasonWords(es, nothing)).toBe('La tenía St. Mary. MacBook. Lo que no hubiera subido se queda en ese ordenador.')
+    expect(reasonWords(es, nothing)).toBe('La tenía St. Mary. MacBook. Lo que no hubiera entregado se queda en ese ordenador.')
     expect(reasonWords(es, `Taken over from MacBook. Its work so far is in ${url}.`)).toBe(`La tenía MacBook. Lo que llevaba hecho está en ${url}.`)
     expect(reasonWords(es, 'Taken over from MacBook. Its work so far is in the branch spec/7.')).toBe('La tenía MacBook. Lo que llevaba hecho está en spec/7.')
     expect(reasonWords(es, 'I need the key of the shop.')).toBe('I need the key of the shop.')

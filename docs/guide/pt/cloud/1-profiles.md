@@ -18,9 +18,10 @@ O Specrails Cloud guarda uma cópia do que está nos seus perfis. É cifrada no 
 
 O que vai, de cada projeto que põe num perfil:
 
+- O nome e o endereço dos seus repositórios, para que outro computador o possa abrir.
 - As suas Specs e cadeias, com o histórico e o ponto em que está cada construção.
 - As suas missões, com tudo o que nelas se disse, o seu tempo e o seu gasto.
-- As suas definições, regras e instruções. Os comandos de verificação vão tal como estão escritos: não ponha segredos neles.
+- As suas definições, regras e instruções. Tudo vai tal como está escrito, incluindo os comandos de verificação e as mensagens: não ponha aí segredos.
 - O que cada computador gasta nele, somado por dia.
 
 As suas preferências da app também vão, como o tema, o idioma e os limites de gasto.
@@ -29,7 +30,7 @@ O que não vai:
 
 - **O seu código.** Vive no seu repositório e passa de um computador para outro com o Git, como sempre. O que uma missão cita dele vai com as mensagens.
 - **As suas chaves e sessões** do Claude, do Codex e dos outros fornecedores, nem os valores das variáveis de ambiente. Das variáveis só vão os nomes.
-- **Os ficheiros anexados a uma missão.** Os outros computadores só veem os nomes.
+- **Os ficheiros anexados.** Dos de uma missão, os outros computadores veem os nomes; dos de uma Spec, nada.
 - **O que imprimem as suas verificações e provas.** Os outros computadores veem se passaram.
 - **Os projetos de Local**, nem as missões sem projeto.
 
@@ -44,7 +45,7 @@ Por agora, os lugares são limitados. Se não restar nenhum, o Specrails diz-lho
 
 ## Guardar um código de recuperação {#recovery-code}
 
-Em **Definições ▸ Perfis**, em **Código de recuperação**, escolha **Criar um código**. Só é mostrado uma vez: guarde-o onde guarda as suas palavras-passe e depois escolha **Já o guardei**.
+Em **Definições ▸ Perfis**, em **Código de recuperação**, escolha **Criar um código**. Guarde-o onde guarda as suas palavras-passe e depois escolha **Já o guardei**: a partir daí não volta a ser mostrado.
 
 O código abre os seus perfis num computador novo se perder todos os outros. Sem ele, e se não lhe restar nenhum dos seus computadores, ninguém os pode abrir aí, nem nós.
 
@@ -56,11 +57,11 @@ O código abre os seus perfis num computador novo se perder todos os outros. Sem
 
 Se já não tem outro computador, escolha **Usar o código de recuperação** no novo e escreva o seu código.
 
-O computador novo já tem os seus perfis. A página seguinte explica como [abrir nele os respetivos projetos](2-several-computers.md).
+O computador novo já tem os seus perfis: pode lê-los todos, e alterá-los. A página seguinte explica como [abrir nele os respetivos projetos](2-several-computers.md).
 
 ## Bom saber
 
 - **Nada é construído na nuvem.** Os seus agentes continuam a trabalhar nos seus computadores, com os seus próprios fornecedores. Um computador desligado, em suspensão ou com o Specrails fechado não constrói nada.
 - **As suas pastas ficam onde estão.** Mover um projeto para um perfil não move nenhum ficheiro do seu código.
 - **Um perfil é só seu.** Junta os seus próprios computadores e telefones. Não partilha um projeto com outras pessoas: isso continua a fazer-se com o Git.
-- **O espaço é limitado.** Se as missões de um projeto não couberem todas, aquelas em que nada se diz há mais tempo ficam no computador onde estão, e o Specrails diz-lho.
+- **O espaço é limitado**: 20 perfis, 20 computadores e 5 telefones, com 50 MB em cada perfil e 100 MB no total. Se as missões de um projeto não couberem todas, aquelas em que nada se diz há mais tempo ficam no computador onde estão, e o Specrails diz-lho.

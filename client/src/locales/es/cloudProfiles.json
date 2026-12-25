@@ -47,7 +47,7 @@
   "account": {
     "title": "Cuenta en la nube",
     "what": "Entra para trabajar en los mismos proyectos desde varios ordenadores: sus Specs, sus cadenas, sus misiones y sus ajustes van contigo.",
-    "private": "Todo se cifra en este ordenador antes de salir y solo pueden leerlo los ordenadores y teléfonos que dejas entrar. También van contigo tus preferencias de la app (tema, idioma, límites). Un proyecto que no pongas en un perfil se queda solo aquí.",
+    "private": "Tus proyectos y tus preferencias de la app, como el tema, el idioma y los límites, se cifran en este ordenador antes de salir, y solo pueden leerlos los ordenadores y móviles que dejas entrar. La nube sí ve tu nombre de GitHub y cómo se llaman tus ordenadores y móviles. Un proyecto que no pongas en un perfil no va a la nube.",
     "signIn": "Entrar con GitHub",
     "privacy": "Aviso de privacidad",
     "openAgain": "Abrir otra vez el navegador",
@@ -80,9 +80,9 @@
   },
   "deleteAccount": {
     "title": "¿Borrar tu cuenta de Specrails Cloud?",
-    "goes": "Se borra todo lo que la nube guarda de ti, para todos tus ordenadores y teléfonos: los perfiles con todo lo que tienen, el código de recuperación y tu nombre de GitHub.",
+    "goes": "Se borra tu cuenta de la nube, para todos tus ordenadores y móviles: los perfiles con todo lo que tienen, el código de recuperación y tu nombre de GitHub.",
     "stays": "Lo que hay en cada ordenador se queda allí: sus proyectos siguen como locales, con todo lo que tienen. Dejan de actualizarse entre sí y tus teléfonos dejan de verlos a través de la nube.",
-    "forever": "No se puede deshacer. Las copias diarias del servidor tardan hasta unas cinco semanas en olvidarlo.",
+    "forever": "No se puede deshacer. Las copias diarias del servidor tardan hasta unas cinco semanas en olvidarlo, y la política de privacidad dice qué queda después.",
     "typeName": "Para confirmar, escribe tu nombre de GitHub: {{name}}",
     "confirm": "Borrar la cuenta",
     "missing": "Si sigues, lo que falta aquí solo estará en los ordenadores que lo tengan:",
@@ -165,7 +165,7 @@
     "one": "Teléfono",
     "notices": {
       "send": "Enviar avisos a este teléfono",
-      "on": "Con Companion cerrado, este ordenador le avisa cuando un agente te espera o te contesta, y cuando una Spec se para o está lista. Nada de los proyectos que hayas silenciado aquí.",
+      "on": "Con Companion cerrado, este ordenador le avisa cuando un agente te espera, cuando uno contesta a lo que escribiste desde ese móvil, y cuando una Spec se para o una construida sola está lista. Nada de los proyectos que hayas silenciado aquí.",
       "off": "Con Companion cerrado, este ordenador no le avisa de nada.",
       "phoneOff": "Ese teléfono no admite avisos de este ordenador. Se activan en Companion, en el teléfono: Ajustes > Nube > Avisos.",
       "test": "Enviar una prueba",
@@ -194,7 +194,7 @@
     "replaceTitle": "¿Cambiar el código de recuperación?",
     "replaceBody": "Recibes uno nuevo y el que guardaste deja de servir.",
     "dialogTitle": "Tu código de recuperación",
-    "warning": "Solo se enseña esta vez y nadie puede recuperarlo por ti. Guárdalo donde guardas tus contraseñas.",
+    "warning": "Cuando elijas «Lo he guardado» no se volverá a enseñar, y nadie puede recuperarlo por ti. Guárdalo donde guardas tus contraseñas.",
     "copy": "Copiar",
     "copied": "Copiado",
     "kept": "Lo he guardado",
@@ -239,7 +239,7 @@
     "renameTitle": "Cambiar el nombre del perfil",
     "delete": "Borrar el perfil",
     "deleteTitle": "¿Borrar {{profile}}?",
-    "deleteBody": "Desaparece de la nube para todos tus ordenadores y no se puede deshacer. Sus proyectos se quedan en cada ordenador que los tenga, como proyectos locales.",
+    "deleteBody": "Desaparece de la nube para todos tus ordenadores y no se puede deshacer. Sus proyectos se quedan en cada ordenador que los tenga, como proyectos locales. El que no tenga abierto ninguno se pierde.",
     "new": {
       "title": "Nuevo perfil en la nube",
       "body": "Un perfil reúne un grupo de proyectos: el trabajo, casa, un cliente.",
@@ -264,7 +264,7 @@
     "remove": "Quitar de la nube",
     "removeHint": "Para todos tus ordenadores",
     "removeTitle": "¿Quitar {{project}} de la nube?",
-    "removeBody": "Sale del perfil para todos tus ordenadores. Cada uno que lo tenga conserva su copia como proyecto local y dejan de actualizarse entre sí."
+    "removeBody": "Sale del perfil para todos tus ordenadores. Cada uno que lo tenga conserva su copia como proyecto local y dejan de actualizarse entre sí. Si no lo tiene abierto ninguno, se pierde."
   },
   "open": {
     "title": "Abrir {{name}} aquí",
@@ -435,13 +435,13 @@
     "lastSeen": "Ese ordenador se vio por última vez {{when}}.",
     "takeOver": "Seguir aquí…",
     "confirmTitle": "¿Seguir en este ordenador?",
-    "confirmSpec": "{{computer}} deja de construirla en cuanto se entere. Lo que aún no hubiera subido se queda allí, para que decidas. Aquí se sigue desde lo último que subió.",
-    "confirmChain": "{{computer}} deja de construir toda la cadena en cuanto se entere. Lo que aún no hubiera subido se queda allí, para que decidas. Aquí se sigue desde lo último que subió.",
+    "confirmSpec": "{{computer}} deja de construirla en cuanto se entere. Aquí se empieza desde lo que se entregó o, si no se entregó nada, desde la rama del proyecto. El trabajo sin entregar se queda allí, para que decidas.",
+    "confirmChain": "{{computer}} deja de construir toda la cadena en cuanto se entere. Aquí cada Spec empieza desde lo que se entregó o, si no se entregó nada, desde la rama del proyecto. El trabajo sin entregar se queda allí, para que decidas.",
     "confirmWhole": "{{spec}} es parte de una cadena ({{chain}}), y viene toda.",
-    "confirmSpecLeft": "Aquí se sigue desde lo último que subió {{computer}}. Lo que no llegó a subir no estará aquí.",
-    "confirmChainLeft": "Aquí se sigue con toda la cadena desde lo último que subió {{computer}}. Lo que no llegó a subir no estará aquí.",
+    "confirmSpecLeft": "Aquí se empieza desde lo que entregó {{computer}} o, si no entregó nada, desde la rama del proyecto. Lo demás no estará aquí.",
+    "confirmChainLeft": "Aquí se sigue con toda la cadena desde lo que entregó {{computer}} o, si no entregó nada, desde la rama del proyecto. Lo demás no estará aquí.",
     "confirm": "Seguir aquí",
-    "taken": "La tenía {{computer}}. Lo que no hubiera subido se queda en ese ordenador.",
+    "taken": "La tenía {{computer}}. Lo que no hubiera entregado se queda en ese ordenador.",
     "takenWork": "La tenía {{computer}}. Lo que llevaba hecho está en {{place}}.",
     "leftThere": "{{computer}} la estaba construyendo cuando este proyecto pasó a estar solo en este ordenador. Iníciala para construirla aquí.",
     "leftAlone": "No se estaba construyendo aquí cuando este proyecto pasó a estar solo en este ordenador. Iníciala para construirla aquí."
@@ -468,7 +468,7 @@
     "comesSpec": "{{spec}} viene con ella.",
     "comesChain": "{{spec}} viene con ella, y también toda su cadena ({{chain}}).",
     "confirmMemory": "Aquí el agente parte de los mensajes, no de su memoria exacta.",
-    "confirmFiles": "Los cambios sin commitear se quedan en ese ordenador."
+    "confirmFiles": "Los cambios que no se han subido al repositorio se quedan en ese ordenador."
   },
   "orders": {
     "title": "Órdenes de tus ordenadores y teléfonos",
@@ -482,7 +482,7 @@
     "acceptTitle": "¿Aceptar órdenes de {{computer}}?",
     "acceptBody": "Quien use {{computer}} podrá construir, parar, contestar, entregar y descartar Specs en este ordenador, lanzar y pausar sus cadenas y escribir a los agentes de sus misiones. El trabajo lo hacen los agentes de este ordenador y cuenta en su gasto.",
     "acceptCommands": "Al lanzar desde allí, aquí se aceptan también los comandos del proyecto que ya habías aceptado allí.",
-    "acceptNever": "Desde allí no se puede fusionar nada ni cambiar ningún ajuste, regla o límite.",
+    "acceptNever": "Ninguna orden puede fusionar ni cambiar un ajuste, una regla o un límite. Los de los proyectos de tus perfiles son los mismos en todos tus ordenadores, con esto o sin esto.",
     "acceptConfirm": "Aceptar sus órdenes",
     "history": {
       "title": "Órdenes enviadas y recibidas",
@@ -595,8 +595,8 @@
       "noAgent": "Ahora mismo no puede trabajar allí ningún agente. Instala uno o inicia su sesión en ese ordenador.",
       "agent": "Agente",
       "alone": "Allí se construye sin nadie delante y cuenta en el gasto de ese ordenador.",
-      "begun": "{{computer}} deja de construirla en cuanto se entere. Lo que aún no hubiera subido se queda en él. Allí se sigue desde lo último que se subió.",
-      "begunHere": "Este ordenador deja de construirla. Lo que aún no hubiera subido se queda aquí, para que decidas. Allí se sigue desde lo último que se subió.",
+      "begun": "{{computer}} deja de construirla en cuanto se entere. Lo que no hubiera entregado se queda en él. El que elijas empieza desde lo que se entregó o, si no se entregó nada, desde la rama del proyecto.",
+      "begunHere": "Este ordenador deja de construirla. Lo que no hubiera entregado se queda aquí, para que decidas. El que elijas empieza desde lo que se entregó o, si no se entregó nada, desde la rama del proyecto.",
       "confirm": "Lanzar en {{computer}}"
     },
     "comes": "Va con toda su cadena ({{chain}}): {{specs}}. Lanza la cadena en su lugar.",

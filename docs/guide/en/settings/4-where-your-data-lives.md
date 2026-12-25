@@ -21,6 +21,8 @@ Specrails does not change your `.gitignore` or leave its own files in your repos
 1. Quit Specrails, so nothing is being written.
 2. Copy the whole `~/.specrails` folder somewhere safe. **Settings ▸ About** shows the exact location of the database.
 
+If you have [cloud profiles](../cloud/1-profiles.md), that copy has their keys too: keep it where nobody else can read it.
+
 To restore, quit Specrails and put the folder back. Keep the original copy until you have checked your projects. Do not delete the folder to fix a startup error: [report the problem](9-server-recovery-and-problem-reports.md) instead.
 
 A [cloud profile](../cloud/1-profiles.md) is not a backup: what you delete on one computer is deleted on all of them.

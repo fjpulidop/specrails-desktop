@@ -83,7 +83,7 @@
     "collapse": "Einstellungen ausblenden",
     "overflow": "Weitere Aktionen",
     "addLocalHero": "Lokale Engine hinzufügen",
-    "emptyLocalPitch": "Noch keine lokale Engine. Richte die App auf einen OpenAI-kompatiblen Endpunkt, um den Agenten auf deiner eigenen Hardware laufen zu lassen – die Kosten bleiben unter deiner Kontrolle und nichts verlässt dein Netzwerk."
+    "emptyLocalPitch": "Noch keine lokale Engine. Richte die App auf einen OpenAI-kompatiblen Endpunkt, um den Agenten auf deiner eigenen Hardware laufen zu lassen: Die Kosten bleiben unter deiner Kontrolle, und was der Agent liest, geht nur an deine Engine. Die Missionen eines Projekts in einem Cloud-Profil gehen auch zu Specrails Cloud, verschlüsselt."
   },
   "cliNames": {
     "claude": "Claude",

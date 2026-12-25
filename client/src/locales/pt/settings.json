@@ -144,7 +144,7 @@
   },
   "mobile": {
     "heading": "Companion móvel",
-    "description": "Controle o Specrails a partir da app Specrails Companion no seu telemóvel, 100% através da sua rede local. Desativado por omissão. Um telemóvel emparelhado pode acompanhar as suas missões e Specs, responder a perguntas, decidir alterações e entregar, até onde os níveis de permissão do MCP o permitam; a integração, o descarte e as definições ficam neste computador.",
+    "description": "Controle o Specrails a partir da app Specrails Companion no seu telemóvel, com uma ligação direta a este computador. Desativado por omissão. Um telemóvel emparelhado pode acompanhar as suas missões e Specs, responder, lançar, entregar, integrar, descartar e mudar as definições de um projeto e os limites de gastos, até onde os níveis de permissão do MCP o permitam. As restantes definições da app ficam neste computador.",
     "accessOn": "Acesso móvel ligado",
     "accessOff": "Acesso móvel desligado",
     "listeningOnPort": "À escuta na porta {{port}}",

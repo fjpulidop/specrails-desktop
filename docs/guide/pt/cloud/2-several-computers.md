@@ -26,7 +26,7 @@ Só um computador de cada vez constrói uma Spec ou escreve numa missão. Para c
 
 - **Uma Spec** que estava a ser construída espera aqui, parada, até a iniciar. Parte do que já estava entregue ou, se não havia nada, do ramo do projeto. O trabalho por entregar fica no outro computador.
 - **Uma Spec de uma cadeia** vem com a cadeia inteira, que espera até a lançar de novo.
-- **Uma missão** continua a partir das suas mensagens. O agente daqui sabe o que foi dito, não o que o outro recordava além disso, e as alterações sem commit ficam lá.
+- **Uma missão** continua a partir das suas mensagens. O agente daqui sabe o que foi dito, não o que o outro recordava além disso, e as alterações que não foram enviadas para o repositório ficam lá.
 - **Uma missão que está a construir uma Spec** vem com essa Spec. O Specrails avisa-o antes de dizer que sim.
 
 ## Decidir entre duas alterações {#conflicts}

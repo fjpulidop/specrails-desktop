@@ -47,7 +47,7 @@
   "account": {
     "title": "Cloud account",
     "what": "Sign in to work on the same projects from several computers: their Specs, their chains, their missions and their settings go with you.",
-    "private": "Everything is encrypted on this computer before it leaves, and only the computers and phones you let in can read it. Your app preferences (theme, language, limits) go with you too. A project you do not put in a profile stays only here.",
+    "private": "Your projects and your app preferences, such as the theme, the language and the limits, are encrypted on this computer before they leave, and only the computers and phones you let in can read them. The cloud does see your GitHub name and what your computers and phones are called. A project you do not put in a profile does not go to the cloud.",
     "signIn": "Sign in with GitHub",
     "privacy": "Privacy notice",
     "openAgain": "Open the browser again",
@@ -80,9 +80,9 @@
   },
   "deleteAccount": {
     "title": "Delete your Specrails Cloud account?",
-    "goes": "Everything the cloud keeps of you is deleted, for all your computers and phones: the profiles with everything in them, the recovery code and your GitHub name.",
+    "goes": "Your account is deleted from the cloud, for all your computers and phones: the profiles with everything in them, the recovery code and your GitHub name.",
     "stays": "What is on each computer stays there: its projects go on as local ones, with everything they have. They stop updating each other, and your phones stop seeing them through the cloud.",
-    "forever": "It cannot be undone. The daily copies of the server take up to about five weeks to forget it.",
+    "forever": "It cannot be undone. The daily copies of the server take up to about five weeks to forget it, and the privacy policy says what stays after that.",
     "typeName": "To confirm, type your GitHub name: {{name}}",
     "confirm": "Delete the account",
     "missing": "If you go on, what is missing here will only be on the computers that have it:",
@@ -165,7 +165,7 @@
     "one": "Phone",
     "notices": {
       "send": "Send notices to this phone",
-      "on": "With Companion closed, this computer tells it when an agent waits for you or answers you, and when a Spec stops or is ready. Nothing of the projects you have muted here.",
+      "on": "With Companion closed, this computer tells it when an agent waits for you, when one answers what you wrote from that phone, and when a Spec stops or one built alone is ready. Nothing about the projects you have muted here.",
       "off": "With Companion closed, this computer tells it nothing.",
       "phoneOff": "That phone takes no notices from this computer. They are turned on in Companion, on the phone: Settings > Cloud > Notices.",
       "test": "Send a test",
@@ -194,7 +194,7 @@
     "replaceTitle": "Replace the recovery code?",
     "replaceBody": "You get a new one, and the one you kept stops working.",
     "dialogTitle": "Your recovery code",
-    "warning": "It is shown only this time and nobody can recover it for you. Keep it where you keep your passwords.",
+    "warning": "Once you choose “I have saved it”, it is not shown again and nobody can recover it for you. Keep it where you keep your passwords.",
     "copy": "Copy",
     "copied": "Copied",
     "kept": "I have kept it",
@@ -239,7 +239,7 @@
     "renameTitle": "Rename the profile",
     "delete": "Delete the profile",
     "deleteTitle": "Delete {{profile}}?",
-    "deleteBody": "It disappears from the cloud for all your computers, and this cannot be undone. Its projects stay on each computer that has them, as local projects.",
+    "deleteBody": "It disappears from the cloud for all your computers, and this cannot be undone. Its projects stay on each computer that has them, as local projects. One that no computer has open is lost.",
     "new": {
       "title": "New cloud profile",
       "body": "A profile keeps a group of projects together: work, home, a client.",
@@ -264,7 +264,7 @@
     "remove": "Remove from the cloud",
     "removeHint": "For all your computers",
     "removeTitle": "Remove {{project}} from the cloud?",
-    "removeBody": "It leaves the profile for all your computers. Each one that has it keeps its own copy as a local project, and they stop updating each other."
+    "removeBody": "It leaves the profile for all your computers. Each one that has it keeps its own copy as a local project, and they stop updating each other. If none has it open, it is lost."
   },
   "open": {
     "title": "Open {{name}} here",
@@ -435,13 +435,13 @@
     "lastSeen": "That computer was last seen {{when}}.",
     "takeOver": "Continue here…",
     "confirmTitle": "Continue on this computer?",
-    "confirmSpec": "{{computer}} stops building it as soon as it finds out. What it had not uploaded yet stays there, for you to decide. Here it continues from the last thing it uploaded.",
-    "confirmChain": "{{computer}} stops building the whole chain as soon as it finds out. What it had not uploaded yet stays there, for you to decide. Here it continues from the last thing it uploaded.",
+    "confirmSpec": "{{computer}} stops building it as soon as it finds out. Here it begins from what was delivered or, if nothing was, from the project's branch. Work that was not delivered stays there, for you to decide.",
+    "confirmChain": "{{computer}} stops building the whole chain as soon as it finds out. Here each Spec begins from what was delivered or, if nothing was, from the project's branch. Work that was not delivered stays there, for you to decide.",
     "confirmWhole": "{{spec}} is part of a chain ({{chain}}), and all of it comes.",
-    "confirmSpecLeft": "Here it continues from the last thing {{computer}} uploaded. What it had not uploaded will not be here.",
-    "confirmChainLeft": "Here the whole chain continues from the last thing {{computer}} uploaded. What it had not uploaded will not be here.",
+    "confirmSpecLeft": "Here it begins from what {{computer}} delivered or, if it delivered nothing, from the project's branch. The rest will not be here.",
+    "confirmChainLeft": "Here the whole chain goes on from what {{computer}} delivered or, if it delivered nothing, from the project's branch. The rest will not be here.",
     "confirm": "Continue here",
-    "taken": "Taken over from {{computer}}. What it had not uploaded stays on that computer.",
+    "taken": "Taken over from {{computer}}. What it had not delivered stays on that computer.",
     "takenWork": "Taken over from {{computer}}. Its work so far is in {{place}}.",
     "leftThere": "{{computer}} was building it when this project went on only on this computer. Start it to build it here.",
     "leftAlone": "It was not being built here when this project went on only on this computer. Start it to build it here."
@@ -468,7 +468,7 @@
     "comesSpec": "{{spec}} comes with it.",
     "comesChain": "{{spec}} comes with it, and so does its whole chain ({{chain}}).",
     "confirmMemory": "Here the agent starts from the messages, not from its exact memory.",
-    "confirmFiles": "Changes that are not committed stay on that computer."
+    "confirmFiles": "Changes that were not pushed to the repository stay on that computer."
   },
   "orders": {
     "title": "Orders from your computers and phones",
@@ -482,7 +482,7 @@
     "acceptTitle": "Accept orders from {{computer}}?",
     "acceptBody": "Whoever uses {{computer}} will be able to build, stop, answer, deliver and discard Specs on this computer, to launch and hold its chains, and to write to the agents of its missions. The agents of this computer do the work, and it counts in its spending.",
     "acceptCommands": "A launch from there also accepts here the commands of the project that you had accepted there.",
-    "acceptNever": "From there nothing can be merged, and no setting, rule or limit can be changed.",
+    "acceptNever": "No order can merge or change a setting, a rule or a limit. Those of the projects in your profiles are the same on all your computers, with or without this.",
     "acceptConfirm": "Accept its orders",
     "history": {
       "title": "Orders sent and received",
@@ -595,8 +595,8 @@
       "noAgent": "No agent can work there now. Install one or sign in to it on that computer.",
       "agent": "Agent",
       "alone": "There it is built with nobody present, and it counts in that computer's spending.",
-      "begun": "{{computer}} stops building it as soon as it finds out. What it had not uploaded yet stays on it. There it continues from the last thing that was uploaded.",
-      "begunHere": "This computer stops building it. What it had not pushed yet stays here, for you to decide. There it continues from the last thing that was pushed.",
+      "begun": "{{computer}} stops building it as soon as it finds out. What it had not delivered stays on it. The one you choose begins from what was delivered or, if nothing was, from the project's branch.",
+      "begunHere": "This computer stops building it. What it had not delivered stays here, for you to decide. The one you choose begins from what was delivered or, if nothing was, from the project's branch.",
       "confirm": "Launch on {{computer}}"
     },
     "comes": "It comes with its whole chain ({{chain}}): {{specs}}. Launch the chain instead.",

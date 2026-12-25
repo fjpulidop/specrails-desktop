@@ -79,7 +79,7 @@ En una pantalla ancha, las misiones muestran la lista junto a la conversación, 
 
 El móvil sigue las mismas reglas que el [servidor MCP](5-mcp-server.md) de Desktop. **Ajustes ▸ MCP** en Desktop decide lo que puede hacer: hacer cambios, gastar dinero en trabajo de IA o dar pasos que no se pueden deshacer. Si una acción está desactivada, el móvil lo dice.
 
-Un paso que gasta dinero muestra antes su coste. Un paso que no se puede deshacer muestra exactamente lo que hará y espera tu **Sí**.
+Al lanzar una Spec en un rail, o una cadena, ves antes su límite de tiempo y de dinero. Escribir a un agente también gasta, y no pregunta. Un paso que no se puede deshacer muestra exactamente lo que hará y espera tu **Sí**.
 
 En **Ajustes ▸ Móvil** de Desktop puedes limitar un dispositivo emparejado a algunos proyectos. Ese dispositivo conserva las Specs, los rails y Requiere tu atención de esos proyectos. Las misiones necesitan acceso a todos los proyectos.
 

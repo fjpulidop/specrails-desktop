@@ -208,10 +208,10 @@
   "effect.remove": "Retira {{project}} da nuvem, para todos os computadores da pessoa. Cada um que o tenha, este também, fica com a sua cópia como projeto local, e deixam de se atualizar entre si.",
   "effect.remove_not_here": "Retira {{project}} da nuvem, para todos os computadores da pessoa. Neste não foi aberto, por isso nada fica aqui; cada computador que o tenha fica com a sua cópia como projeto local. Se nenhum o tiver, as Specs perdem-se.",
   "effect.delete": "Apaga o perfil {{profile}} da nuvem, para todos os computadores da pessoa. Os seus projetos ({{projects}}) ficam em cada computador que os tenha, como projetos locais, e deixam de se atualizar entre si; o que nenhum computador tenha aberto perde-se.",
-  "effect.delete_account": "Apaga toda a conta {{account}} do Specrails Cloud, para todos os computadores e telefones da pessoa ({{computers}}): os seus perfis ({{profiles}}) com tudo o que têm, o código de recuperação, o que os computadores pediram uns aos outros e o nome do GitHub. Não se pode desfazer. O que está em cada computador fica lá: os projetos continuam como locais, com tudo o que têm, e deixam de se atualizar entre si. As cópias diárias do servidor demoram até cerca de cinco semanas a esquecê-lo.",
+  "effect.delete_account": "Apaga toda a conta {{account}} do Specrails Cloud, para todos os computadores e telefones da pessoa ({{computers}}): os seus perfis ({{profiles}}) com tudo o que têm, o código de recuperação, o que os computadores pediram uns aos outros e o nome do GitHub. Não se pode desfazer. O que está em cada computador fica lá: os projetos continuam como locais, com tudo o que têm, e deixam de se atualizar entre si. As cópias diárias do servidor demoram até cerca de cinco semanas a esquecê-lo, e a política de privacidade diz o que fica depois.",
   "effect.delete_account_without": "Este computador não tem tudo de: {{projects}}. O que falta aqui só ficará nos computadores que o tenham.",
-  "effect.take_over": "Continua {{item}} neste computador. {{computer}} deixa de a construir assim que souber, e o que ainda não tivesse enviado fica lá para a pessoa decidir: aqui segue-se a partir da última coisa que enviou.{{seen}}",
-  "effect.take_over_left": "Continua {{item}} neste computador. Estava a construí-la {{computer}}, que já não é um computador da pessoa: o que não tinha enviado não estará aqui, e segue-se a partir da última coisa que enviou.",
+  "effect.take_over": "Continua {{item}} neste computador. {{computer}} deixa de a construir assim que souber, e o trabalho por entregar fica lá para a pessoa decidir: aqui parte-se do que foi entregue ou, se não houve entrega, do ramo do projeto.{{seen}}",
+  "effect.take_over_left": "Continua {{item}} neste computador. Estava a construí-la {{computer}}, que já não é um computador da pessoa: o que não tinha entregado não estará aqui, e parte-se do que entregou ou, se não entregou nada, do ramo do projeto.",
   "effect.continue_mission": "A missão {{mission}} segue neste computador, e {{computer}} deixa de escrever nela assim que souber.{{working}}",
   "effect.continue_mission_left": "A missão {{mission}} segue neste computador. Tinha-a {{computer}}, que já não é um computador da pessoa: o que não tinha enviado não estará aqui.{{working}}",
   "effect.continue_mission_apart": "A missão {{mission}} segue neste computador. Este computador não está ligado à nuvem, por isso {{computer}} não vai saber, e o que não tinha enviado não estará aqui.{{working}}",
@@ -274,7 +274,7 @@
   "done.use_all": "O Specrails mostra todos os projetos.",
   "done.create": "O perfil {{profile}} está pronto, ainda sem projetos: op share põe um nele.",
   "done.rename": "{{before}} chama-se agora {{name}}.",
-  "done.phone_notices_on": "Com o Companion fechado, este computador avisa {{phone}} quando um agente espera ou responde, e quando uma Spec para ou está pronta.",
+  "done.phone_notices_on": "Com o Companion fechado, este computador avisa {{phone}} quando um agente espera, quando um responde ao que se escreveu a partir desse telefone, e quando uma Spec se detém ou uma construída sozinha fica pronta.",
   "done.phone_notices_off": "Com o Companion fechado, este computador não avisa {{phone}} de nada.",
   "done.phone_notices_waits": "Este computador pode avisar {{phone}}, mas esse telefone não aceita as suas notificações: a pessoa ativa-as no Companion, no telefone (Definições > Nuvem > Notificações).",
   "done.test_notice_taken": "O teste para {{phone}} foi enviado. Se a pessoa não o vir lá, o telefone pode estar a silenciar as notificações.",
@@ -368,6 +368,6 @@
   "order.where.older": "Não disse se aceita pedidos. Pode ter uma versão anterior do Specrails.",
   "order.where.notAccepting": "Não aceita pedidos deste computador. Ativa-se lá, em Definições > Perfis.",
   "order.where.noProject": "Não tem este projeto aberto.",
-  "order.where.begun": "{{computer}} deixa de a construir assim que souber. O que ainda não tinha enviado fica nele. Lá continua-se a partir da última coisa enviada.",
-  "order.where.begunHere": "Este computador deixa de a construir. O que ainda não tinha enviado fica aqui, para decidir. Lá continua-se a partir da última coisa enviada."
+  "order.where.begun": "{{computer}} deixa de a construir assim que souber. O que não tinha entregado fica nele. No computador que escolher, parte-se do que foi entregue ou, se não houve entrega, do ramo do projeto.",
+  "order.where.begunHere": "Este computador deixa de a construir. O que não tinha entregado fica aqui, para você decidir. No computador que escolher, parte-se do que foi entregue ou, se não houve entrega, do ramo do projeto."
 }

@@ -79,7 +79,7 @@ Sur un grand écran, les missions affichent la liste à côté de la conversatio
 
 Le téléphone suit les mêmes règles que le [serveur MCP](5-mcp-server.md) de Desktop. **Paramètres ▸ MCP** sur Desktop décide de ce qu'il peut faire : faire des modifications, dépenser de l'argent en travail d'IA, ou faire des actions irréversibles. Une action désactivée le signale sur le téléphone.
 
-Une action qui coûte de l'argent affiche d'abord son coût. Une action irréversible montre exactement ce qu'elle fera et attend votre **Oui**.
+Quand vous lancez une Spec sur un rail, ou une chaîne, vous voyez d'abord sa limite de temps et d'argent. Écrire à un agent coûte aussi, sans confirmation. Une action irréversible montre exactement ce qu'elle fera et attend votre **Oui**.
 
 Dans **Paramètres ▸ Mobile** sur Desktop, vous pouvez limiter un appareil appairé à certains projets. Cet appareil garde les Specs, les rails et ce qui vous attend pour ces projets. Les missions ont besoin d'accéder à tous les projets.
 

@@ -20,7 +20,7 @@ Là-bas, une Spec est toujours construite [seule, sur un rail](../building/1-liv
 
 ## Ce que vous pouvez demander {#what-you-can-ask}
 
-- **Pour une Spec** : la construire, l'arrêter, accepter ou refuser la modification d'un critère, la livrer, ou l'abandonner une fois arrêtée.
+- **Pour une Spec** : la construire, l'arrêter, accepter ou refuser la modification d'un critère, la livrer ou l'abandonner. Depuis un ordinateur, on l'abandonne une fois arrêtée ; depuis le téléphone, même en cours de construction, et elle est alors d'abord arrêtée.
 - **Pour une chaîne** : la lancer ou la mettre en pause.
 - **Pour une mission** : écrire à son agent, répondre à ce qu'il demande ou l'interrompre.
 
@@ -28,11 +28,11 @@ Vous demandez là où vous le voyez : dans le panneau de la Spec, sur la carte d
 
 ## Ce que vous ne pouvez pas demander
 
-Il n'y a rien d'autre que cette liste. Depuis un autre ordinateur, personne ne peut fusionner, modifier un réglage, une règle ou une limite, ni envoyer une commande. Quand un agent demande avant de faire quelque chose hors de Specrails, vous lui répondez sur l'ordinateur où il travaille.
+Il n'y a rien d'autre que cette liste. Aucune demande ne peut fusionner, modifier un réglage, une règle ou une limite, ni envoyer une commande. Mais les réglages, les règles et les limites d'un projet d'un profil sont les mêmes sur tous vos ordinateurs : si vous en changez un ici, il change là-bas. Quand un agent demande votre accord avant de faire quelque chose hors de Specrails, vous lui répondez sur l'ordinateur où il travaille.
 
 ## Quand l'autre ordinateur ne répond pas {#no-answer}
 
-Il doit être allumé, éveillé et avec Specrails ouvert. Sinon, ce que vous avez demandé l'attend pendant une heure, ou dix minutes s'il s'agissait d'arrêter quelque chose. D'ici là, vous pouvez choisir **Annuler**. Passé ce délai, ce n'est plus fait, et il est indiqué que l'ordinateur n'était pas là.
+Il doit être allumé, éveillé et avec Specrails ouvert. Fermer la fenêtre ne quitte pas Specrails : il continue dans la zone de notification. Sinon, ce que vous avez demandé l'attend pendant une heure, ou dix minutes s'il s'agissait d'arrêter quelque chose. D'ici là, vous pouvez choisir **Annuler**. Passé ce délai, ce n'est plus fait, et il est indiqué que l'ordinateur n'était pas là.
 
 **Demandes envoyées et reçues**, dans **Paramètres ▸ Profils**, liste les 90 derniers jours sur les deux ordinateurs : ce qui a été demandé, quand, et comment cela s'est terminé. Ce que disait un message n'y est pas conservé.
 

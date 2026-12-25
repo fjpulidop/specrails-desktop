@@ -142,7 +142,7 @@ describe('a phone', () => {
     for (const words of ['Whoever uses My phone will be able to build, stop, answer, deliver and discard Specs on this computer', 'counts in its spending', 'You can change it later, on this page.']) expect(dialog).toHaveTextContent(words)
     click('phone-asks')
     expect(dialog).toHaveTextContent('only runs the commands of the project that are already accepted on this computer')
-    expect(dialog).toHaveTextContent('nothing can be merged')
+    expect(dialog).toHaveTextContent('No order can merge')
     fireEvent.click(screen.getByTestId('phone-replaces'))
     fireEvent.click(await screen.findByRole('option', { name: 'Old phone' }))
     await screen.findByTestId('paired-none')

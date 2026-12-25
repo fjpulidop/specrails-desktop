@@ -36,7 +36,7 @@ describe('deleting the account of the cloud', () => {
     const server = card(canDelete(), ({ method, path }) => { if (method === 'DELETE' && path === '/account') server.view = cloudView({ ...OUT }); return undefined })
     click('cloud-delete-account')
     const dialog = await screen.findByTestId('delete-account-dialog')
-    for (const said of ['Everything the cloud keeps of you is deleted, for all your computers and phones', 'What is on each computer stays there', 'It cannot be undone. The daily copies of the server take up to about five weeks to forget it.', 'type your GitHub name: Ana']) expect(dialog).toHaveTextContent(said)
+    for (const said of ['Your account is deleted from the cloud, for all your computers and phones', 'What is on each computer stays there', 'It cannot be undone. The daily copies of the server take up to about five weeks to forget it, and the privacy policy says what stays after that.', 'type your GitHub name: Ana']) expect(dialog).toHaveTextContent(said)
     expect(dialog.textContent).not.toMatch(/device/i)
     expect(field()).toHaveFocus()
     for (const other of ['', 'eva', 'ana maria']) { type(other); expect(confirm()).toBeDisabled(); fireEvent.submit(field()) }

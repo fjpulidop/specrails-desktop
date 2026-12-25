@@ -18,9 +18,10 @@ Specrails Cloud garde une copie de ce que contiennent vos profils. Elle est chif
 
 Ce qui y va, pour chaque projet que vous mettez dans un profil :
 
+- Son nom et l'adresse de ses dépôts, pour qu'un autre ordinateur puisse l'ouvrir.
 - Ses Specs et ses chaînes, avec leur historique et l'avancement de chaque construction.
 - Ses missions, avec tout ce qui s'y est dit, leur durée et leur dépense.
-- Ses paramètres, ses règles et ses instructions. Les commandes de vérification partent telles qu'elles sont écrites : n'y mettez aucun secret.
+- Ses paramètres, ses règles et ses instructions. Tout part tel que c'est écrit, y compris les commandes de vérification et les messages : n'y mettez aucun secret.
 - Ce que chaque ordinateur y dépense, additionné par jour.
 
 Vos préférences de l'app y vont aussi, comme le thème, la langue et les limites de dépense.
@@ -29,7 +30,7 @@ Ce qui n'y va pas :
 
 - **Votre code.** Il vit dans votre dépôt et passe d'un ordinateur à l'autre avec Git, comme toujours. Ce qu'une mission en cite part avec ses messages.
 - **Vos clés et vos connexions** à Claude, Codex et aux autres fournisseurs, ni les valeurs des variables d'environnement. Seuls les noms des variables y vont.
-- **Les fichiers joints à une mission.** Les autres ordinateurs ne voient que leur nom.
+- **Les fichiers joints.** De ceux d'une mission, les autres ordinateurs voient les noms ; de ceux d'une Spec, rien.
 - **Ce qu'affichent vos vérifications et vos preuves.** Les autres ordinateurs voient si elles sont passées.
 - **Les projets de Local**, ni les missions sans projet.
 
@@ -44,7 +45,7 @@ Les places sont limitées pour l'instant. S'il n'en reste aucune, Specrails vous
 
 ## Garder un code de récupération {#recovery-code}
 
-Dans **Paramètres ▸ Profils**, sous **Code de récupération**, choisissez **Créer un code**. Il n'est affiché qu'une seule fois : gardez-le là où vous gardez vos mots de passe, puis choisissez **Je l’ai gardé en lieu sûr**.
+Dans **Paramètres ▸ Profils**, sous **Code de récupération**, choisissez **Créer un code**. Gardez-le là où vous gardez vos mots de passe, puis choisissez **Je l’ai gardé en lieu sûr** : ensuite, il n'est plus affiché.
 
 Le code ouvre vos profils sur un nouvel ordinateur si vous perdez tous les autres. Sans lui, et s'il ne vous reste aucun de vos ordinateurs, personne ne peut les y ouvrir, pas même nous.
 
@@ -56,11 +57,11 @@ Le code ouvre vos profils sur un nouvel ordinateur si vous perdez tous les autre
 
 Si vous n'avez plus d'autre ordinateur, choisissez **Utiliser le code de récupération** sur le nouveau et saisissez votre code.
 
-Le nouvel ordinateur a maintenant vos profils. La page suivante explique comment [y ouvrir leurs projets](2-several-computers.md).
+Le nouvel ordinateur a maintenant vos profils : il peut tous les lire, et les modifier. La page suivante explique comment [y ouvrir leurs projets](2-several-computers.md).
 
 ## À garder à l'esprit
 
 - **Rien n'est construit dans le cloud.** Vos agents continuent de travailler sur vos ordinateurs, avec vos propres fournisseurs. Un ordinateur éteint, en veille ou avec Specrails fermé ne construit rien.
 - **Vos dossiers restent où ils sont.** Déplacer un projet vers un profil ne déplace aucun fichier de votre code.
 - **Un profil n'est qu'à vous.** Il relie vos propres ordinateurs et téléphones. Il ne partage pas un projet avec d'autres personnes : cela se fait toujours avec Git.
-- **La place est limitée.** Si les missions d'un projet ne tiennent pas toutes, celles où rien n'a été dit depuis le plus longtemps restent sur leur ordinateur, et Specrails vous le dit.
+- **La place est limitée** : 20 profils, 20 ordinateurs et 5 téléphones, avec 50 Mo par profil et 100 Mo en tout. Si les missions d'un projet ne tiennent pas toutes, celles où rien n'a été dit depuis le plus longtemps restent sur leur ordinateur, et Specrails vous le dit.

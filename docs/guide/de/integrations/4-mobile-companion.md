@@ -79,7 +79,7 @@ Auf einem breiten Bildschirm zeigen Missionen die Liste neben dem Gespräch, und
 
 Das Smartphone folgt denselben Regeln wie der [MCP-Server](5-mcp-server.md) von Desktop. **Einstellungen ▸ MCP** in Desktop legt fest, was es darf: Änderungen vornehmen, Geld für KI-Arbeit ausgeben oder Schritte ausführen, die sich nicht rückgängig machen lassen. Eine abgeschaltete Aktion sagt das auf dem Smartphone.
 
-Ein Schritt, der Geld kostet, zeigt zuerst die Kosten. Ein Schritt, der sich nicht rückgängig machen lässt, zeigt genau, was er tun wird, und wartet auf dein **Ja**.
+Startest du eine Spec auf einem Rail oder eine Kette, siehst du vorher ihr Limit an Zeit und Geld. Einem Agenten zu schreiben, kostet auch etwas, und es wird nicht nachgefragt. Ein Schritt, der sich nicht rückgängig machen lässt, zeigt genau, was er tun wird, und wartet auf dein **Ja**.
 
 In **Einstellungen ▸ Mobil** in Desktop kannst du ein gekoppeltes Gerät auf einige Projekte beschränken. Dieses Gerät behält Specs, Rails und „Braucht dich“ dieser Projekte. Missionen brauchen Zugriff auf alle Projekte.
 

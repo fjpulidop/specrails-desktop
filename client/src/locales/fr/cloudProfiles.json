@@ -47,7 +47,7 @@
   "account": {
     "title": "Compte cloud",
     "what": "Connectez-vous pour travailler sur les mêmes projets depuis plusieurs ordinateurs : leurs Specs, leurs chaînes, leurs missions et leurs paramètres vous suivent.",
-    "private": "Tout est chiffré sur cet ordinateur avant d’en sortir, et seuls les ordinateurs et téléphones que vous laissez entrer peuvent le lire. Vos préférences de l’app (thème, langue, limites) vous suivent aussi. Un projet que vous ne mettez pas dans un profil reste uniquement ici.",
+    "private": "Vos projets et vos préférences de l’app, comme le thème, la langue et les limites, sont chiffrés sur cet ordinateur avant d’en sortir, et seuls les ordinateurs et téléphones que vous laissez entrer peuvent les lire. Le cloud voit en revanche votre nom GitHub et le nom de vos ordinateurs et téléphones. Un projet que vous ne mettez pas dans un profil ne va pas dans le cloud.",
     "signIn": "Se connecter avec GitHub",
     "privacy": "Avis de confidentialité",
     "openAgain": "Rouvrir le navigateur",
@@ -80,9 +80,9 @@
   },
   "deleteAccount": {
     "title": "Supprimer votre compte Specrails Cloud ?",
-    "goes": "Tout ce que le cloud garde de vous est supprimé, pour tous vos ordinateurs et téléphones : les profils avec tout leur contenu, le code de récupération et votre nom GitHub.",
+    "goes": "Votre compte est supprimé du cloud, pour tous vos ordinateurs et téléphones : les profils avec tout leur contenu, le code de récupération et votre nom GitHub.",
     "stays": "Ce qui est sur chaque ordinateur y reste : ses projets continuent comme projets locaux, avec tout ce qu’ils ont. Ils cessent de se mettre à jour entre eux, et vos téléphones ne les voient plus par le cloud.",
-    "forever": "C’est irréversible. Les copies quotidiennes du serveur mettent jusqu’à cinq semaines environ à l’oublier.",
+    "forever": "C’est irréversible. Les copies quotidiennes du serveur mettent jusqu’à cinq semaines environ à l’oublier, et la politique de confidentialité dit ce qui reste ensuite.",
     "typeName": "Pour confirmer, saisissez votre nom GitHub : {{name}}",
     "confirm": "Supprimer le compte",
     "missing": "Si vous continuez, ce qui manque ici ne sera plus que sur les ordinateurs qui l’ont :",
@@ -165,7 +165,7 @@
     "one": "Téléphone",
     "notices": {
       "send": "Envoyer des notifications à ce téléphone",
-      "on": "Quand Companion est fermé, cet ordinateur le prévient lorsqu’un agent vous attend ou vous répond, et lorsqu’une Spec s’arrête ou est prête. Rien des projets dont vous avez coupé les notifications ici.",
+      "on": "Quand Companion est fermé, cet ordinateur le prévient lorsqu’un agent vous attend, lorsqu’un agent répond à ce que vous avez écrit depuis ce téléphone, et lorsqu’une Spec s’arrête ou qu’une Spec construite seule est prête. Rien pour les projets dont vous avez coupé les notifications ici.",
       "off": "Quand Companion est fermé, cet ordinateur ne le prévient de rien.",
       "phoneOff": "Ce téléphone n’accepte pas de notifications de cet ordinateur. Elles s’activent dans Companion, sur le téléphone : Paramètres > Cloud > Notifications.",
       "test": "Envoyer un test",
@@ -194,7 +194,7 @@
     "replaceTitle": "Remplacer le code de récupération ?",
     "replaceBody": "Vous en recevez un nouveau et celui que vous gardiez ne fonctionne plus.",
     "dialogTitle": "Votre code de récupération",
-    "warning": "Il n’est affiché que cette fois et personne ne peut le récupérer pour vous. Gardez-le là où vous gardez vos mots de passe.",
+    "warning": "Une fois que vous avez choisi « Je l’ai gardé en lieu sûr », il n’est plus affiché et personne ne peut le récupérer pour vous. Gardez-le là où vous gardez vos mots de passe.",
     "copy": "Copier",
     "copied": "Copié",
     "kept": "Je l’ai gardé en lieu sûr",
@@ -239,7 +239,7 @@
     "renameTitle": "Renommer le profil",
     "delete": "Supprimer le profil",
     "deleteTitle": "Supprimer {{profile}} ?",
-    "deleteBody": "Il disparaît du cloud pour tous vos ordinateurs, et c’est irréversible. Ses projets restent sur chaque ordinateur qui les a, comme projets locaux.",
+    "deleteBody": "Il disparaît du cloud pour tous vos ordinateurs, et c’est irréversible. Ses projets restent sur chaque ordinateur qui les a, comme projets locaux. Celui qu’aucun ordinateur n’a ouvert est perdu.",
     "new": {
       "title": "Nouveau profil dans le cloud",
       "body": "Un profil réunit un groupe de projets : le travail, la maison, un client.",
@@ -264,7 +264,7 @@
     "remove": "Retirer du cloud",
     "removeHint": "Pour tous vos ordinateurs",
     "removeTitle": "Retirer {{project}} du cloud ?",
-    "removeBody": "Il quitte le profil pour tous vos ordinateurs. Chacun de ceux qui l’ont garde sa copie comme projet local, et elles ne se mettent plus à jour entre elles."
+    "removeBody": "Il quitte le profil pour tous vos ordinateurs. Chacun de ceux qui l’ont garde sa copie comme projet local, et elles ne se mettent plus à jour entre elles. Si aucun ne l’a ouvert, il est perdu."
   },
   "open": {
     "title": "Ouvrir {{name}} ici",
@@ -435,13 +435,13 @@
     "lastSeen": "Cet ordinateur a été vu pour la dernière fois {{when}}.",
     "takeOver": "Continuer ici…",
     "confirmTitle": "Continuer sur cet ordinateur ?",
-    "confirmSpec": "{{computer}} arrête de la construire dès qu’il l’apprend. Ce qu’il n’avait pas encore envoyé reste là-bas, à vous de décider. Ici, on continue à partir de la dernière chose qu’il a envoyée.",
-    "confirmChain": "{{computer}} arrête de construire toute la chaîne dès qu’il l’apprend. Ce qu’il n’avait pas encore envoyé reste là-bas, à vous de décider. Ici, on continue à partir de la dernière chose qu’il a envoyée.",
+    "confirmSpec": "{{computer}} arrête de la construire dès qu’il l’apprend. Ici, elle repart de ce qui a été livré ou, si rien ne l’a été, de la branche du projet. Le travail non livré reste là-bas, à vous de décider.",
+    "confirmChain": "{{computer}} arrête de construire toute la chaîne dès qu’il l’apprend. Ici, chaque Spec repart de ce qui a été livré ou, si rien ne l’a été, de la branche du projet. Le travail non livré reste là-bas, à vous de décider.",
     "confirmWhole": "{{spec}} fait partie d’une chaîne ({{chain}}), qui vient tout entière.",
-    "confirmSpecLeft": "Ici, on continue à partir de la dernière chose que {{computer}} a envoyée. Ce qu’il n’avait pas envoyé ne sera pas ici.",
-    "confirmChainLeft": "Ici, on continue toute la chaîne à partir de la dernière chose que {{computer}} a envoyée. Ce qu’il n’avait pas envoyé ne sera pas ici.",
+    "confirmSpecLeft": "Ici, elle repart de ce que {{computer}} a livré ou, s’il n’a rien livré, de la branche du projet. Le reste ne sera pas ici.",
+    "confirmChainLeft": "Ici, toute la chaîne repart de ce que {{computer}} a livré ou, s’il n’a rien livré, de la branche du projet. Le reste ne sera pas ici.",
     "confirm": "Continuer ici",
-    "taken": "Reprise depuis {{computer}}. Ce qui n’avait pas été envoyé reste sur cet ordinateur-là.",
+    "taken": "Reprise depuis {{computer}}. Ce qui n’avait pas été livré reste sur cet ordinateur-là.",
     "takenWork": "Reprise depuis {{computer}}. Le travail déjà fait est dans {{place}}.",
     "leftThere": "{{computer}} la construisait quand ce projet n’a plus été que sur cet ordinateur. Lancez-la pour la construire ici.",
     "leftAlone": "Elle n’était pas en construction ici quand ce projet n’a plus été que sur cet ordinateur. Lancez-la pour la construire ici."
@@ -468,7 +468,7 @@
     "comesSpec": "{{spec}} vient avec elle.",
     "comesChain": "{{spec}} vient avec elle, ainsi que toute sa chaîne ({{chain}}).",
     "confirmMemory": "Ici, l’agent repart des messages, pas de sa mémoire exacte.",
-    "confirmFiles": "Les modifications non commitées restent sur cet ordinateur-là."
+    "confirmFiles": "Les modifications qui n’ont pas été poussées vers le dépôt restent sur cet ordinateur-là."
   },
   "orders": {
     "title": "Demandes de vos ordinateurs et téléphones",
@@ -482,7 +482,7 @@
     "acceptTitle": "Accepter les demandes de {{computer}} ?",
     "acceptBody": "Toute personne qui utilise {{computer}} pourra construire, arrêter, livrer et abandonner des Specs sur cet ordinateur, répondre à ce qu’elles demandent, lancer ses chaînes et les mettre en pause, et écrire aux agents de ses missions. Le travail est fait par les agents de cet ordinateur et compte dans ses dépenses.",
     "acceptCommands": "Un lancement depuis là-bas accepte aussi ici les commandes du projet que vous aviez déjà acceptées là-bas.",
-    "acceptNever": "Depuis là-bas, rien ne peut être fusionné, et aucun réglage, aucune règle ni aucune limite ne peut être modifié.",
+    "acceptNever": "Aucune demande ne peut fusionner, ni modifier un réglage, une règle ou une limite. Ceux des projets de vos profils sont les mêmes sur tous vos ordinateurs, avec ou sans cette autorisation.",
     "acceptConfirm": "Accepter ses demandes",
     "history": {
       "title": "Demandes envoyées et reçues",
@@ -595,8 +595,8 @@
       "noAgent": "Aucun agent ne peut y travailler pour l’instant. Installez-en un ou connectez-le sur cet ordinateur.",
       "agent": "Agent",
       "alone": "Là-bas, elle est construite sans que personne soit présent et compte dans les dépenses de cet ordinateur.",
-      "begun": "{{computer}} arrête de la construire dès qu’il l’apprend. Ce qu’il n’avait pas encore envoyé y reste. Là-bas, on continue à partir de la dernière chose envoyée.",
-      "begunHere": "Cet ordinateur arrête de la construire. Ce qu’il n’avait pas encore envoyé reste ici, à vous de décider. Là-bas, on continue à partir de la dernière chose envoyée.",
+      "begun": "{{computer}} arrête de la construire dès qu’il l’apprend. Ce qu’il n’avait pas livré y reste. Celui que vous choisissez repart de ce qui a été livré ou, si rien ne l’a été, de la branche du projet.",
+      "begunHere": "Cet ordinateur arrête de la construire. Ce qu’il n’avait pas livré reste ici, à vous de décider. Celui que vous choisissez repart de ce qui a été livré ou, si rien ne l’a été, de la branche du projet.",
       "confirm": "Lancer sur {{computer}}"
     },
     "comes": "Elle vient avec toute sa chaîne ({{chain}}) : {{specs}}. Lancez plutôt la chaîne.",

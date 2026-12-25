@@ -21,6 +21,8 @@ Specrails ne modifie pas votre `.gitignore` et ne laisse pas ses propres fichier
 1. Quittez Specrails, pour que rien ne soit en cours d'écriture.
 2. Copiez tout le dossier `~/.specrails` en lieu sûr. **Paramètres ▸ À propos** montre l'emplacement exact de la base de données.
 
+Si vous avez des [profils dans le cloud](../cloud/1-profiles.md), cette copie contient aussi leurs clés : gardez-la là où personne d'autre ne peut la lire.
+
 Pour restaurer, quittez Specrails et remettez le dossier en place. Gardez la copie d'origine jusqu'à avoir vérifié vos projets. Ne supprimez pas le dossier pour corriger une erreur de démarrage : [signalez le problème](9-server-recovery-and-problem-reports.md) à la place.
 
 Un [profil dans le cloud](../cloud/1-profiles.md) n'est pas une sauvegarde : ce que vous supprimez sur un ordinateur est supprimé sur tous.

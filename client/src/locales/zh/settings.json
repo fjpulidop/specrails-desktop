@@ -144,7 +144,7 @@
   },
   "mobile": {
     "heading": "移动伴侣",
-    "description": "通过手机上的 Specrails Companion 应用控制 Specrails，完全经由本地网络。默认关闭。已配对的手机可以跟进你的任务和 Spec、回答问题、决定修订并交付，具体取决于 MCP 权限级别；合并、丢弃和设置仍只能在这台电脑上操作。",
+    "description": "通过手机上的 Specrails Companion 应用控制 Specrails，手机与这台电脑直接连接。默认关闭。在 MCP 权限级别允许的范围内，已配对的手机可以跟进你的任务和 Spec、回答问题、启动、交付、合并、丢弃，还可以更改项目的设置和支出上限。应用的其他设置只能在这台电脑上更改。",
     "accessOn": "移动访问已开启",
     "accessOff": "移动访问已关闭",
     "listeningOnPort": "正在监听端口 {{port}}",

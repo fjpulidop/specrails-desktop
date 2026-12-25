@@ -26,7 +26,7 @@ Only one computer at a time builds a Spec or writes in a mission. To go on with 
 
 - **A Spec** that was being built waits here, stopped, until you start it. It begins from what was already delivered or, if nothing was, from the project's branch. Work that was not delivered stays on the other computer.
 - **A Spec of a chain** comes with the whole chain, which waits until you launch it again.
-- **A mission** goes on from its messages. The agent here knows what was said, not what the other one remembered besides, and changes that were not committed stay there.
+- **A mission** goes on from its messages. The agent here knows what was said, not what else the other one remembered, and changes that were not pushed to the repository stay there.
 - **A mission that is building a Spec** comes with that Spec. Specrails tells you before you say yes.
 
 ## Decide between two changes {#conflicts}
