@@ -77,6 +77,18 @@ describe('the phone beside the demo', () => {
     expect(json).toMatchObject({ protocolVersion: 3, features: { missions: true, codeExplorer: false } })
   })
 
+  it('hears an answer while it is written, a part at a time', async () => {
+    const mission = 'demo-mission-55'
+    demoServer.open(sceneFor('companion', 'es'), { pace: 0.3 })
+    door.receive({ type: 'subscribe', projects: [project], topics: ['missions'] } as never)
+    door.receive({ type: 'watch_missions', conversationIds: [mission] } as never)
+    expect((await call('specrails_missions', { action: 'send', ref: `mission:${mission}`, message: 'El precio de hoy' })).error).toBeUndefined()
+    await vi.waitFor(() => expect(missionWorld.busy(mission)).toBe(false), 10_000)
+    const parts = sent.filter(({ event, messageId }) => event === 'agent_stream' && messageId === missionWorld.messages(mission).slice(-1)[0]!.id)
+    expect(parts.length).toBeGreaterThan(1)
+    expect(parts.map(({ delta }) => delta).join('')).toBe(missionWorld.messages(mission).slice(-1)[0]!.content)
+  })
+
   it('answers the agent, saves its Intent, builds it and merges, as the computer would see it', async () => {
     const mission = 'demo-mission-55'
     door.receive({ type: 'subscribe', projects: [project], topics: ['missions', 'tickets', 'rails', 'inbox'] } as never)

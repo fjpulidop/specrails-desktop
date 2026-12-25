@@ -1,12 +1,13 @@
 /**
  * The demo's missions: their messages, and an agent that plays what the scene wrote.
  *
- * A turn reaches the screen by the same events a real one does (`agent_dequeued`, `agent_tool`,
- * `agent_stream`, `agent_done`), so the app draws it with its own components and timing.
+ * A turn reaches the screen by the same events a real one does (`agent_dequeued`, and what `turn-voice.ts`
+ * tells of it), so the app draws it with its own components and timing.
  */
-import type { AgentContextReference, AgentConversation, AgentMessage, AgentMessageIntent } from '../../features/missions/lib/agent-api'
+import type { AgentContextReference, AgentConversation, AgentLive, AgentMessage, AgentMessageIntent } from '../../features/missions/lib/agent-api'
 import { broadcast } from './live'
 import { DEMO_PROJECT } from './project'
+import { turnVoice, type TurnVoice } from './turn-voice'
 
 const conversations = new Map<string, AgentConversation>()
 const messages = new Map<string, AgentMessage[]>()
@@ -15,7 +16,7 @@ const turns = new Map<string, Promise<void>>()
 const done = new Map<string, number>()
 /** The missions a screen has asked for in full. */
 const read = new Set<string>()
-const live = new Map<string, { text: string; startedAt: string }>()
+const live = new Map<string, TurnVoice>()
 /** Missions in the trash, and since when. */
 const trash = new Map<string, string>()
 let sequence = 0
@@ -42,9 +43,11 @@ export interface TurnStage {
 
 const nextId = (kind: string): string => `demo-${kind}-${++sequence}`
 
-function append(conversationId: string, row: Omit<AgentMessage, 'id' | 'conversation_id' | 'created_at'> & { id?: string }): AgentMessage {
+/** In its place: what began before goes first, whenever it is written. */
+function append(conversationId: string, row: Omit<AgentMessage, 'id' | 'conversation_id' | 'created_at'> & { id?: string; created_at?: string }): AgentMessage {
   const message: AgentMessage = { id: row.id ?? nextId('message'), conversation_id: conversationId, created_at: new Date().toISOString(), ...row }
-  messages.set(conversationId, [...(messages.get(conversationId) ?? []), message])
+  const rows = messages.get(conversationId) ?? [], place = rows.filter(({ created_at }) => created_at <= message.created_at).length
+  messages.set(conversationId, [...rows.slice(0, place), message, ...rows.slice(place)])
   return message
 }
 
@@ -100,13 +103,14 @@ export const missionWorld = {
   /** Tool calls and replies so far: the length of the work, in the units a scene knows. */
   work: (id: string): number => done.get(id) ?? 0,
   busy: (id: string): boolean => turns.has(id),
+  /** What its agent is doing now. */
+  live: (id: string): AgentLive => live.get(id)?.live() ?? { streamingText: '', isStreaming: false },
   /** What GET …/conversations/:id answers. */
   snapshot(id: string) {
     const conversation = conversations.get(id)
     if (!conversation) return undefined
     read.add(id)
-    const now = live.get(id)
-    return { conversation, messages: messages.get(id) ?? [], pendingMessages: [], live: now ? { streamingText: now.text, isStreaming: true, startedAt: now.startedAt } : { streamingText: '', isStreaming: false } }
+    return { conversation, messages: messages.get(id) ?? [], pendingMessages: [], live: missionWorld.live(id) }
   },
   /** Every mission with a turn under way (GET …/active-turns). */
   activeTurns: (): string[] => [...live.keys()],
@@ -164,26 +168,24 @@ async function playTurn(conversationId: string, mine: number, play: (stage: Turn
     await new Promise<void>(resolve => { window.setTimeout(resolve, ms * pace) })
     if (mine !== generation) throw new SceneOver()
   }
-  const state = { text: '', startedAt: new Date().toISOString() }
-  live.set(conversationId, state)
+  const voice = turnVoice(conversationId, nextId('turn'), row => append(conversationId, row))
+  live.set(conversationId, voice)
   const stage: TurnStage = {
     pause,
     async tool({ tool, input, output, ms = 900 }) {
-      const toolId = nextId('tool')
-      broadcast({ type: 'agent_tool', conversationId, tool, input, detail: input, toolId })
+      const over = voice.call(tool, input)
       await pause(ms)
-      broadcast({ type: 'agent_tool_result', conversationId, toolId, output: output ?? '' })
+      over(output ?? '')
       done.set(conversationId, (done.get(conversationId) ?? 0) + 1)
       onWork(conversationId)
       await pause(180)
     },
     async say(text) {
-      const lead = state.text ? '\n\n' : ''
-      for (const word of `${lead}${text}`.match(/\s*\S+/g) ?? []) {
-        state.text += word
-        broadcast({ type: 'agent_stream', conversationId, delta: word })
+      for (const word of text.match(/\s*\S+/g) ?? []) {
+        voice.word(word)
         await pause(38)
       }
+      voice.close()
     },
     plan(steps) {
       const at = new Date().toISOString()
@@ -196,8 +198,7 @@ async function playTurn(conversationId: string, mine: number, play: (stage: Turn
   } finally {
     live.delete(conversationId)
   }
-  const row = append(conversationId, { role: 'assistant', content: state.text })
-  missionWorld.update(conversationId, { updated_at: row.created_at })
-  broadcast({ type: 'agent_done', conversationId, messageId: row.id, fullText: state.text })
+  voice.end()
+  missionWorld.update(conversationId, { updated_at: new Date().toISOString() })
   onWork(conversationId)
 }

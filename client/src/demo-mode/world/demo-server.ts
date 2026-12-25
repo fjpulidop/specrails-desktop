@@ -42,7 +42,8 @@ let asked = false
 
 /** What a mission has consumed: plausible for its length, and it grows as the agent works. */
 function usageOf(conversationId: string) {
-  const spoken = missionWorld.messages(conversationId).filter(row => row.role === 'assistant').length
+  // An answer is many messages: the ones of a turn count once.
+  const spoken = new Set(missionWorld.messages(conversationId).filter(row => row.role === 'assistant').map(row => row.core_turn_id ?? row.id)).size
   const record = specWorld.ofConversation(conversationId), build = record ? buildWorld.facts(record).usage : undefined
   const steps = spoken * 3 + missionWorld.work(conversationId)
   const outputTokens = steps * 640, cacheReadTokens = steps * 21_000, inputTokens = steps * 1_050, cacheWriteTokens = steps * 3_000
