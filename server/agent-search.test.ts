@@ -13,6 +13,7 @@ import {
   deleteAgentMessagesByIds,
   foldSearchText,
   searchAgentConversations,
+  searchMissions,
   updateAgentConversation,
   updateAgentMessageContent,
   MISSION_SEARCH_MAX_LIMIT,
@@ -118,7 +119,8 @@ describe('mission search index', () => {
 
 describe('the missions of an earlier version', () => {
   const say = (conversationId: string, content: string) => addAgentMessage(db, { conversationId, role: 'user', content })
-  const found = (query: string) => searchAgentConversations(db, query).map((h) => h.conversation.id)
+  const found = async (query: string) => (await searchMissions(db, query)).map((h) => h.conversation.id)
+  const foundOf = (...queries: string[]) => Promise.all(queries.map(found))
   const theOneBefore = () => (db.prepare("SELECT name FROM sqlite_master WHERE name LIKE 'agent_messages_fts_before%'").all() as { name: string }[]).map((table) => table.name)
   /** It is seen after each of its steps. */
   const until = async (isSo: () => boolean) => { while (!isSo()) await new Promise((resolve) => { setImmediate(resolve) }) }
@@ -140,17 +142,34 @@ describe('the missions of an earlier version', () => {
     say(other.id, 'the hours of the shop')
     renewSearchIndex(db)
     expect([ftsRows(), searchIndexLeft(db)]).toEqual([0, 4])
-    expect([found('receipt'), found('hours')]).toEqual([[one.id, other.id], [other.id]])
+    expect(await foundOf('receipt', 'hours')).toEqual([[one.id, other.id], [other.id]])
 
     updateAgentMessageContent(db, first.id, 'the invoice of the shop')
     deleteAgentMessagesByIds(db, [gone.id])
     say(one.id, 'one more receipt')
-    const meanwhile = ['receipt', 'invoice', 'hours', 'nobody'].map(found)
+    const meanwhile = await foundOf('receipt', 'invoice', 'hours', 'nobody')
     expect(meanwhile).toEqual([[one.id], [one.id], [other.id], []])
 
     await fillSearchIndex(db, 0)
     expect([ftsRows(), searchIndexLeft(db)]).toEqual([4, null])
-    expect(['receipt', 'invoice', 'hours', 'nobody'].map(found)).toEqual(meanwhile)
+    expect(await foundOf('receipt', 'invoice', 'hours', 'nobody')).toEqual(meanwhile)
+  })
+
+  it('are searched a few at a time while they are not in the index, and no more once nobody waits', async () => {
+    const old = conversation('Old'), long = conversation('Long')
+    say(old.id, 'the hours of the shop')
+    db.transaction(() => { for (let at = 0; at < 2_000; at++) say(long.id, `${at} the table is kept until the shop closes`) })()
+    renewSearchIndex(db)
+    let turns = 0, isOver = false
+    const count = () => { turns++; if (!isOver) setImmediate(count) }
+    setImmediate(count)
+    expect(await foundOf('hours', 'table')).toEqual([[old.id], [long.id]])
+    isOver = true
+    expect(turns).toBeGreaterThan(3)
+
+    const nobody = new AbortController(), asked = searchMissions(db, 'hours', 20, nobody.signal)
+    nobody.abort()
+    expect(await asked).toEqual([])
   })
 
   it('go on into the index from where it was when the app closed, the newest first', async () => {
@@ -181,9 +200,9 @@ describe('the missions of an earlier version', () => {
     const then = left()
     expect(then).toBeGreaterThan(0)
     openAgain()
-    expect([left(), found('shop')]).toEqual([then, [c.id]])
+    expect([left(), await found('shop')]).toEqual([then, [c.id]])
     await fillSearchIndex(db, 0)
-    expect([theOneBefore(), ftsRows(), found('shop')]).toEqual([[], 700, [c.id]])
+    expect([theOneBefore(), ftsRows(), await found('shop')]).toEqual([[], 700, [c.id]])
   })
 
   it('do not keep the app from opening when the index of before is damaged', async () => {
@@ -193,9 +212,9 @@ describe('the missions of an earlier version', () => {
     db.exec('DROP TABLE agent_messages_fts_docsize')
     db.unsafeMode(false)
     renewSearchIndex(db)
-    expect([theOneBefore(), found('hours')]).toEqual([[], [c.id]])
+    expect([theOneBefore(), await found('hours')]).toEqual([[], [c.id]])
     await fillSearchIndex(db, 0)
-    expect([ftsRows(), found('hours')]).toEqual([1, [c.id]])
+    expect([ftsRows(), await found('hours')]).toEqual([1, [c.id]])
   })
 })
 
