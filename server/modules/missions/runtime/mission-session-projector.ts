@@ -1,7 +1,7 @@
 import type { DbInstance } from '../../../db'
 import { attachmentManager } from '../../../attachment-manager'
 import { recordAgentInvocation } from '../../../desktop-db'
-import type { ProviderAdapter } from '../../../providers/types'
+import type { PromptRange, ProviderAdapter } from '../../../providers/types'
 import { attributeSafely, sqliteCostLedger } from '../../accounting/runtime/mission-cost'
 import { SessionCostProjection } from '../../accounting/runtime/session-cost'
 import { finaliseNormalisedResult } from '../../accounting/runtime/result-event'
@@ -10,7 +10,7 @@ import { addAgentMessage, getAgentConversation } from '../../agents/runtime/agen
 import { recordPolicyDenial, recordToolCall, type AgentAuditRecorder } from '../../audit'
 import { parsePolicyDenial, type PolicyDenial } from '../../agent-policy'
 import { advanceSessionCursor, appendSubagentEvent, conversationSessionState, coreTurnInvocationId, getSessionContextUsage, getSessionCursor, getSessionSnapshot, isCoreTurnRecorded, putSessionSnapshot, setResidentState, setSessionContextUsage, upsertSubagent } from './agent-session-store'
-import { contextSnapshotFromCore } from './mission-context-usage'
+import { contextSnapshotFromCore, promptRangeOf } from './mission-context-usage'
 import { continuePlanIds, launchLink, type PlanStep } from './mission-plan-model'
 import { afterToolCall } from './turn-text'
 import { backgroundTurnEnded, backgroundTurnSaid, backgroundTurnStarted, backgroundTurnUsed } from './mission-live'
@@ -304,12 +304,13 @@ export class MissionSessionProjector implements ProjectionSink {
             break
           case 'turn.closed': {
             this.recordTurnCost(op, seq)
+            const prompts = promptRangeOf(getSessionContextUsage(this.deps.db, conversationId, this.coreSessionId)?.usedTokens, op.context)
             this.recordContext(op)
             const followed = this.userTurns.get(op.turnId)
             if (followed) {
               this.userTurns.delete(op.turnId)
               // Its runner let go before Core completed it (healed, stop timed out): record what the runner could not.
-              if (this.detached(followed.inputIds)) this.recordReleasedTurn(op, followed.startedAt, outbox, timestamp)
+              if (this.detached(followed.inputIds)) this.recordReleasedTurn(op, prompts, followed.startedAt, outbox, timestamp)
               break
             }
             const turn = this.background.get(op.turnId)
@@ -329,7 +330,7 @@ export class MissionSessionProjector implements ProjectionSink {
             const message = text.trim() || attachmentIds.length
               ? addAgentMessage(this.deps.db, { conversationId, role: 'assistant', content: text, attachmentIds, turnOrigin: turn.origin, coreTurnId: op.turnId })
               : null
-            this.recordInvocation(conversation, { id: coreTurnInvocationId(conversation.id, op.turnId, this.coreSessionId), providerId: conversation.provider, model: null, usage: op.usage, status: op.status, origin: turn.origin, startedAt: turn.startedAt, finishedAt: op.at })
+            this.recordInvocation(conversation, { id: coreTurnInvocationId(conversation.id, op.turnId, this.coreSessionId), providerId: conversation.provider, model: null, usage: op.usage, prompts, status: op.status, origin: turn.origin, startedAt: turn.startedAt, finishedAt: op.at })
             outbox.push({ type: 'agent_turn_done', conversationId, turnId: op.turnId, origin: turn.origin, status: op.status, triggeredBy: turn.triggeredBy, fullText: text, ...(message ? { messageId: message.id } : {}), ...(attachmentIds.length ? { attachmentIds } : {}), ...this.tag, timestamp })
             if (conversation.pinned_project_id) outbox.push({ type: 'spending.invalidated', projectId: conversation.pinned_project_id })
             break
@@ -489,13 +490,13 @@ export class MissionSessionProjector implements ProjectionSink {
   }
 
   /** A user turn its runner released: its spend (once), and its reply when the runner stored none. */
-  private recordReleasedTurn(op: Extract<ProjectionOp, { kind: 'turn.closed' }>, startedAt: string, outbox: Array<Record<string, unknown>>, timestamp: string): void {
+  private recordReleasedTurn(op: Extract<ProjectionOp, { kind: 'turn.closed' }>, prompts: PromptRange | null, startedAt: string, outbox: Array<Record<string, unknown>>, timestamp: string): void {
     const conversationId = this.conversationId
     const conversation = getAgentConversation(this.deps.db, conversationId)
     if (!conversation) return
     const invocationId = coreTurnInvocationId(conversation.id, op.turnId, this.coreSessionId)
     if (!this.deps.db.prepare('SELECT 1 FROM agent_invocations WHERE id = ?').get(invocationId)) {
-      this.recordInvocation(conversation, { id: invocationId, providerId: conversation.provider, model: null, usage: op.usage, status: op.status, origin: 'user', startedAt, finishedAt: op.at })
+      this.recordInvocation(conversation, { id: invocationId, providerId: conversation.provider, model: null, usage: op.usage, prompts, status: op.status, origin: 'user', startedAt, finishedAt: op.at })
       if (conversation.pinned_project_id) outbox.push({ type: 'spending.invalidated', projectId: conversation.pinned_project_id })
     }
     const stored = this.deps.db.prepare('SELECT 1 FROM agent_messages WHERE conversation_id = ? AND core_turn_id = ?').get(conversationId, op.turnId)
@@ -518,6 +519,7 @@ export class MissionSessionProjector implements ProjectionSink {
     providerId: string
     model: string | null
     usage: Usage
+    prompts?: PromptRange | null
     status: string
     origin: TurnOrigin
     startedAt: string
@@ -531,6 +533,7 @@ export class MissionSessionProjector implements ProjectionSink {
       ...(usage.outputTokens !== null ? { tokens_out: usage.outputTokens } : {}),
       ...(usage.cacheReadTokens !== null ? { tokens_cache_read: usage.cacheReadTokens } : {}),
       ...(usage.cacheWriteTokens !== null ? { tokens_cache_create: usage.cacheWriteTokens } : {}),
+      ...(invocation.prompts ? { prompt_range: invocation.prompts } : {}),
       ...(usage.costUsd !== null && !usage.costEstimated ? { total_cost_usd: usage.costUsd } : {}),
       ...(usage.model ?? invocation.model ? { model: usage.model ?? invocation.model! } : {}),
     }

@@ -399,6 +399,7 @@ describe('codexAdapter.extractResult — from fixture', () => {
     expect(result.tokens_in).toBe(11923)
     expect(result.tokens_cache_read).toBe(2432)
     expect(result.tokens_out).toBe(45)
+    expect(result.prompt_range).toBeUndefined() // `codex exec` does not say how long each request was
     expect(result.tokens_cache_create).toBeUndefined()
     expect(result.total_cost_usd).toBeUndefined() // codex does not report cost
     expect(result.num_turns).toBe(1)

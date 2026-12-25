@@ -138,6 +138,26 @@ describe('MissionSessionProjector', () => {
     })
   })
 
+  it('prices the turns it records by how long their requests were, never by what they add up to', () => {
+    conversationId = createAgentConversation(db, { provider: 'codex', model: 'gpt-6.2-sol' }).id
+    ensureSessionCursor(db, conversationId, conversationId, 'global')
+    state = initialProjection(conversationId)
+    projector = new MissionSessionProjector(conversationId, { db, broadcast: () => undefined, adapterFor: getAdapter, detachedInput: () => true })
+    const million = { inputTokens: 1_000_000, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: null, totalTokens: null, costUsd: null, costEstimated: false, model: 'gpt-6.2-sol' }
+    const turn = (turnId: string, origin: 'user' | 'subagent', context: { usedTokens: number; windowTokens: number; model: string } | undefined) => [
+      { type: 'turn.started', turnId, origin, inputIds: origin === 'user' ? [`in-${turnId}`] : [], ...(origin === 'subagent' ? { trigger: { subagentIds: [] } } : {}) },
+      { type: 'turn.completed', turnId, status: 'completed', text: 'ok', usage: million, ...(context ? { context } : {}) },
+    ] as Array<Omit<SessionEvent, 'at'>>
+    const context = (usedTokens: number) => ({ usedTokens, windowTokens: 475_000, model: 'gpt-6.2-sol' })
+    // $2 per 1M up to 272K tokens of prompt and $4 past them.
+    feed(turn('short', 'user', context(172_000)))
+    feed(turn('crosses', 'subagent', context(372_000)))
+    feed(turn('long', 'user', context(400_000)))
+    feed(turn('not-measured', 'subagent', undefined))
+    expect(db.prepare('SELECT total_cost_usd AS usd, total_cost_usd_estimated AS estimated FROM agent_invocations WHERE conversation_id = ? ORDER BY rowid').all(conversationId))
+      .toEqual([{ usd: 2, estimated: 1 }, { usd: 3, estimated: 1 }, { usd: 4, estimated: 1 }, { usd: 2, estimated: 1 }])
+  })
+
   it('persists sub-agents and continuation turns, leaves user turns to the manager and advances the cursor atomically', () => {
     feed([
       { type: 'session.process', state: 'started', generation: 1 },

@@ -6,7 +6,7 @@ import { hostSupportsFlowSessions, hostSupportsSessionEnv, hostSupportsFreshProv
 import type { SessionHostRegistry } from '../../agent-sessions/runtime/session-host-registry'
 import type { AgentAuditRecorder } from '../../audit'
 import { getAgentConversation, type AgentConversation } from '../../agents/runtime/agent-store'
-import { conversationSessionState, ensureSessionCursor, getMissionCoreSession, getSessionCursor, isMissionCoreSessionId, listSessionCursors, listSubagents, missionCoreSessionId, missionSessionKey, renewMissionCoreSession, resetSessionProjection, setMissionCoreSessionProvider, setSessionContextUsage } from './agent-session-store'
+import { conversationSessionState, ensureSessionCursor, getMissionCoreSession, getSessionContextUsage, getSessionCursor, isMissionCoreSessionId, listSessionCursors, listSubagents, missionCoreSessionId, missionSessionKey, renewMissionCoreSession, resetSessionProjection, setMissionCoreSessionProvider, setSessionContextUsage } from './agent-session-store'
 import { sessionPolicyFor, type CoreSessionTurnContext, type TurnHandle } from './core-session-runner'
 import { MissionSessionProjector, type MissionSessionProjectorDeps } from './mission-session-projector'
 import { missionSessionBoundary } from './mission-tool-policy'
@@ -236,6 +236,7 @@ export class MissionCoreSessions {
       driver: adapter.id,
       policy,
       mcpServers,
+      contextTokens: getSessionContextUsage(this.deps.db, conversationId, sessionId)?.usedTokens,
       // Sub-agents off: no delegation guidance either (the operator core never
       // mentions sub-agents, so each state has one byte-stable system prompt).
       ...(policy.subagents === 'enabled' && policy.subagentRuntime?.mode === 'delegated' ? { systemPromptAddendum: delegationGuidance(policy.subagentRuntime) } : {}),
@@ -320,6 +321,7 @@ export class MissionCoreSessions {
       driver: adapter.id,
       policy,
       mcpServers,
+      contextTokens: getSessionContextUsage(this.deps.db, conversationId, sessionId)?.usedTokens,
       ...(addendum ? { systemPromptAddendum: addendum } : {}),
       // Mid-turn input reaches the running Intent turn at its next tool boundary;
       // only an input the person marked Interrupt cuts it.

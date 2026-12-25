@@ -28,6 +28,7 @@ import type {
   AdapterEvent,
   DetectionResult,
   NormalisedResult,
+  PromptRange,
   ProviderAdapter,
   ReasoningEffort,
   SpawnAction,
@@ -307,6 +308,8 @@ function extractCodexResult(events: readonly AdapterEvent[]): NormalisedResult {
     tokens_cache_read: usage?.cached_input_tokens,
     // Codex has no separate "cache creation" tier — left undefined.
     tokens_cache_create: undefined,
+    // Only the live session sees each request; `codex exec` reports the run's sums.
+    prompt_range: resultPayload.prompt_range as PromptRange | undefined,
     // total_cost_usd intentionally absent — estimated via pricing.ts.
     // Derive from the number of turn.completed events rather than hardcoding 1
     // (a single `codex exec` normally emits exactly one, but don't assume it).

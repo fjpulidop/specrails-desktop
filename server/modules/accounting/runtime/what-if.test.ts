@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { initDb, type DbInstance } from '../../../db'
 import { initDesktopDb, recordAgentInvocation } from '../../../desktop-db'
+import { createAgentConversation } from '../../agents/runtime/agent-store'
 import { recordInvocation } from './ai-invocations'
 import { clampDays, computeWhatIf, hasPricing, listPricedModels } from './what-if'
 
@@ -15,9 +16,9 @@ const usage = { tokens_in: 1_000_000, tokens_out: 200_000, tokens_cache_read: 0,
 
 let agentSeq = 0
 /** One agent turn (a mission or a Spec it builds) in the desktop ledger. */
-function agentTurn(over: { project?: string | null; provider?: string; model: string | null; at: string; cost?: number | null; usage?: Partial<typeof usage> | null }) {
+function agentTurn(over: { conversation?: string; project?: string | null; provider?: string; model: string | null; at: string; cost?: number | null; usage?: Partial<typeof usage> | null }) {
   recordAgentInvocation(desktopDb, {
-    id: `turn-${++agentSeq}`, conversation_id: 'c1', project_id: over.project === undefined ? 'p1' : over.project, provider: over.provider ?? 'claude',
+    id: `turn-${++agentSeq}`, conversation_id: over.conversation ?? 'c1', project_id: over.project === undefined ? 'p1' : over.project, provider: over.provider ?? 'claude',
     model: over.model, status: 'success', started_at: over.at, total_cost_usd: over.cost === undefined ? 1 : over.cost,
     ...(over.usage === null ? {} : { ...usage, ...over.usage }),
   })
@@ -48,8 +49,8 @@ describe('what-if pricing', () => {
     record({ model: 'sonnet', at: day(3) })
     record({ model: 'sonnet', at: day(5) })
     const { result } = computeWhatIf(db, 'p1', 30, { from: { provider: 'claude', model: 'sonnet' }, to: { provider: 'claude', model: 'haiku' } }, { now: NOW })
-    // sonnet 2.00/10.00 per 1M: 1M in + 0.2M out = 2 + 2 = 4 per run; haiku 5.5 (prompt >100k => 0.50/2.50 tier): 0.5 + 0.5 = 1 per run.
-    expect(result).toMatchObject({ invocations: 2, repriced: 2, skipped: 0, estimateCurrentUsd: 8, estimateWhatIfUsd: 2, deltaUsd: -6, noPricing: null })
+    // sonnet 2.00/10.00 per 1M: 1M in + 0.2M out = 2 + 2 = 4 per run; haiku 0.10/0.50: 0.1 + 0.1 = 0.2 per run.
+    expect(result).toMatchObject({ invocations: 2, repriced: 2, skipped: 0, estimateCurrentUsd: 8, estimateWhatIfUsd: 0.4, deltaUsd: -7.6, noPricing: null })
     expect(result?.tokens).toEqual({ in: 2_000_000, out: 400_000, cacheRead: 0, cacheCreate: 0 })
     expect(result?.recordedUsd).toBe(2) // recorded cost is reported apart, never part of the delta
   })
@@ -70,17 +71,30 @@ describe('what-if pricing', () => {
     record({ model: 'sonnet', at: day(1), usage: { tokens_in: 0, tokens_out: 0 } })
     recordInvocation(db, { project_id: 'other', provider: 'claude', surface: 'loop', status: 'success', started_at: day(1), model: 'sonnet', total_cost_usd: 50, ...usage })
     const { result } = computeWhatIf(db, 'p1', 30, { from: { provider: 'claude', model: 'sonnet' }, to: { provider: 'claude', model: 'haiku' } }, { now: NOW })
-    expect(result).toMatchObject({ invocations: 2, repriced: 1, skipped: 1, estimateCurrentUsd: 4, estimateWhatIfUsd: 1 })
+    expect(result).toMatchObject({ invocations: 2, repriced: 1, skipped: 1, estimateCurrentUsd: 4, estimateWhatIfUsd: 0.2 })
   })
 
-  it('applies a long-context tier per invocation, not on the sum', () => {
-    const big = { tokens_in: 250_000, tokens_out: 0 }
-    const small = { tokens_in: 100_000, tokens_out: 0 }
-    record({ provider: 'gemini', model: 'gemini-2.5-pro', at: day(1), usage: big })
-    record({ provider: 'gemini', model: 'gemini-2.5-pro', at: day(1), usage: small })
+  it('never takes what a run adds up to for the size of its requests', () => {
+    record({ provider: 'gemini', model: 'gemini-2.5-pro', at: day(1), usage: { tokens_in: 2_000_000, tokens_out: 0 } })
     const { result } = computeWhatIf(db, 'p1', 30, { from: { provider: 'gemini', model: 'gemini-2.5-pro' }, to: { provider: 'gemini', model: 'gemini-2.5-flash' } }, { now: NOW })
-    // 250k at the >200k tier (2.50/1M = 0.625) + 100k at 1.25/1M (0.125) = 0.75; summing first (350k) would give 0.875 -> tier on the sum is wrong.
-    expect(result?.estimateCurrentUsd).toBe(0.75)
+    // How long its requests were is not known: 1.25 per 1M, not the 2.50 of a prompt over 200k.
+    expect(result?.estimateCurrentUsd).toBe(2.5)
+  })
+
+  it('applies a long-context tier to an agent turn by how full it left its context', () => {
+    const conversation = createAgentConversation(desktopDb, { provider: 'claude', model: 'sonnet' }).id
+    const measure = (turn: string, tokens: typeof usage, context: number, window: number) => desktopDb.prepare(`INSERT INTO agent_turn_costs (conversation_id, core_session_id, turn_id, seq, origin, status, outcome, started_at, completed_at,
+      tokens_in, tokens_out, tokens_cache_read, tokens_cache_create, context_tokens, context_window) VALUES (?, 's1', ?, 1, 'user', 'completed', 'own', ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(conversation, turn, day(1), day(1), tokens.tokens_in, tokens.tokens_out, tokens.tokens_cache_read, tokens.tokens_cache_create, context, window)
+    const long = { ...usage, tokens_in: 2_000_000 }
+    agentTurn({ conversation, model: 'sonnet', at: day(1), usage: long })
+    measure('long', long, 150_000, 1_000_000)
+    // The last answer counts in the context: no prompt was longer than the window.
+    agentTurn({ conversation, model: 'sonnet', at: day(1) })
+    measure('short', usage, 100_400, 100_000)
+    const { result } = computeWhatIf(db, 'p1', 30, { from: { provider: 'claude', model: 'sonnet' }, to: { provider: 'claude', model: 'haiku' } }, { now: NOW, agentLedgerDb: desktopDb })
+    // haiku: the first at its >100k tier (2M at 0.50 + 0.2M at 2.50 = 1.5), the second at 0.10/0.50 (0.2). sonnet has one price: 6 + 4.
+    expect(result).toMatchObject({ repriced: 2, estimateCurrentUsd: 10, estimateWhatIfUsd: 1.7 })
   })
 
   it('re-prices the agent turns pinned to the project with its own invocations', () => {
@@ -93,7 +107,7 @@ describe('what-if pricing', () => {
     const overview = computeWhatIf(db, 'p1', 30, { from: { provider: 'claude', model: 'sonnet' }, to: { provider: 'claude', model: 'haiku' } }, { now: NOW, agentLedgerDb: desktopDb })
     expect(overview.agentLedger).toBe('included')
     expect(overview.sources).toEqual([expect.objectContaining({ provider: 'claude', model: 'sonnet', invocations: 3, agentInvocations: 2, recordedUsd: 11 })])
-    expect(overview.result).toMatchObject({ invocations: 3, agentInvocations: 2, repriced: 3, skipped: 0, recordedUsd: 11, estimateCurrentUsd: 12, estimateWhatIfUsd: 3, deltaUsd: -9 })
+    expect(overview.result).toMatchObject({ invocations: 3, agentInvocations: 2, repriced: 3, skipped: 0, recordedUsd: 11, estimateCurrentUsd: 12, estimateWhatIfUsd: 0.6, deltaUsd: -11.4 })
   })
 
   it('counts agent turns it cannot re-price apart, never as zero', () => {
@@ -103,7 +117,7 @@ describe('what-if pricing', () => {
     record({ model: null, at: day(1), cost: 4 })
     const overview = computeWhatIf(db, 'p1', 30, { from: { provider: 'claude', model: 'sonnet' }, to: { provider: 'claude', model: 'haiku' } }, { now: NOW, agentLedgerDb: desktopDb })
     expect(overview.unattributed).toEqual({ invocations: 2, agentInvocations: 1, recordedUsd: 7 })
-    expect(overview.result).toMatchObject({ invocations: 2, agentInvocations: 2, repriced: 1, skipped: 1, estimateCurrentUsd: 4, estimateWhatIfUsd: 1 })
+    expect(overview.result).toMatchObject({ invocations: 2, agentInvocations: 2, repriced: 1, skipped: 1, estimateCurrentUsd: 4, estimateWhatIfUsd: 0.2 })
   })
 
   it('says when the agent ledger was not read', () => {

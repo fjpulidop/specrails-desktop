@@ -143,6 +143,8 @@ describe('CoreSessionTurnRunner', () => {
     expect(h.events.filter((event) => event.kind === 'text-delta').map((event) => event.kind === 'text-delta' && event.text).join('')).toBe('Hello')
     expect(h.accepted()).toBe(1)
     expect(result).toMatchObject({ code: 0, spawnFailed: false, child: null, sessionId: 'prov-1', usage: { tokens_in: 100, tokens_out: 20, tokens_cache_read: 5, total_cost_usd: 0.012, model: 'haiku' } })
+    // Core did not measure the context of this turn.
+    expect(result.usage).not.toHaveProperty('prompt_range')
     expect(handles.map((handle) => handle === null ? 'cleared' : 'set')).toEqual(['set', 'cleared'])
   })
 
@@ -486,6 +488,23 @@ describe('CoreSessionTurnRunner', () => {
     const result = await running
     expect(result).toMatchObject({ code: 0, coreTurnId: 't2', usage: { tokens_in: 150, total_cost_usd: 0.032 } })
     expect(h.events.filter((event) => event.kind === 'text-delta').map((event) => (event as { text: string }).text)).toEqual(['Start', 'Corrected'])
+  })
+
+  it('says how long the prompts were, from the context the session had to the one the last turn followed left', async () => {
+    const core = new FakeCore()
+    const measured = (usedTokens: number) => ({ usedTokens, windowTokens: 475_000, model: 'gpt' })
+    core.onInput = (inputId, delivery) => delivery === 'interrupt'
+      ? [
+          { type: 'turn.completed', turnId: 't1', status: 'interrupted', text: '', usage, context: measured(70_000) },
+          { type: 'turn.started', turnId: 't2', origin: 'user', inputIds: [inputId] },
+          { type: 'turn.completed', turnId: 't2', status: 'completed', text: 'Corrected', usage, context: measured(90_000) },
+        ]
+      : [{ type: 'input.state', inputId, state: 'started' }, { type: 'turn.started', turnId: 't1', origin: 'user', inputIds: [inputId] }]
+    const h = hooks()
+    const running = createCoreSessionRunner(context(core, { contextTokens: 40_000, inputDelivery: 'interrupt' }))(h.value)
+    await tick()
+    await h.sink()!.send({ id: 'fix-3', text: 'and this' })
+    expect((await running).usage).toMatchObject({ tokens_in: 200, prompt_range: { first: 40_000, largest: 90_000 } })
   })
 
   it('Intent: a turn that finishes before the stop still hands over to the correction', async () => {

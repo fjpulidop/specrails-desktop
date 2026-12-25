@@ -207,7 +207,7 @@ export function recordTurnCostIn(ledger: CostLedger, turn: ClosedTurn): void {
     ...(usage.cacheReadTokens !== null ? { tokens_cache_read: usage.cacheReadTokens } : {}),
     ...(usage.cacheWriteTokens !== null ? { tokens_cache_create: usage.cacheWriteTokens } : {}),
   }
-  const ownCeilingUsd = turn.provider ? estimateCostUsd(turn.provider, model, tokens, { cacheWrites: 'longest-ttl' }) : null
+  const ownCeilingUsd = turn.provider ? estimateCostUsd(turn.provider, model, tokens, { ceiling: true }) : null
   const attribution = attributeTurnCost({ reportedCostUsd: usage.costUsd, costEstimated: usage.costEstimated, ownCeilingUsd, windows })
   const carved = attribution.shares.reduce((sum, share) => sum + share.micros, 0)
   ledger.insertTurn({
