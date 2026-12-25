@@ -7,6 +7,7 @@ subdirectories, where present, enforce inward dependency rules.
 ## Reviewed public entry points
 
 - [domain/intent.ts](domain/intent.ts)
+- [domain/intent-card.ts](domain/intent-card.ts)
 - [domain/non-goals.ts](domain/non-goals.ts)
 - [domain/spec-chain.ts](domain/spec-chain.ts)
 - [domain/spec-delivery.ts](domain/spec-delivery.ts)
@@ -94,6 +95,9 @@ after each change ([`domain/spec-history.ts`](domain/spec-history.ts), pure;
 [`runtime/spec-history.ts`](runtime/spec-history.ts), in the project's database: tables
 `spec_histories` and `spec_changes`).
 
+- **A version is what the person can bring back**: what the Spec asks for, how each criterion is shown, the answers, what
+  was decided while defining it, how it will be seen and what to be careful with. Never what was offered or found, nor how
+  it was read. A field that nobody wrote is not said, so an older Spec is not a change.
 - **It is written where Specs are written.** `changeSpec` and the card store's
   `mutateStore` take who makes the change as their first argument. A route gets it from
   the request ([`changeAuthor`](../../caller.ts)) and never from the body. `mutateStore`

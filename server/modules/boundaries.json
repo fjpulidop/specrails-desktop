@@ -1514,6 +1514,7 @@
       ],
       "runtime/bring-back-service.ts": [
         "../../specs/domain/intent",
+        "../../specs/domain/intent-card",
         "../../specs/domain/non-goals",
         "../../specs/domain/spec-history",
         "../../specs/domain/spec-ownership",
@@ -2435,6 +2436,7 @@
   "specs": {
     "publicEntries": [
       "domain/auto-check.ts",
+      "domain/intent-card.ts",
       "domain/intent.ts",
       "domain/non-goals.ts",
       "domain/spec-chain.ts",
@@ -2477,6 +2479,7 @@
         "./spec-record"
       ],
       "domain/spec-markdown.ts": [
+        "./intent-card",
         "./spec-record"
       ],
       "domain/spec-ownership.ts": [

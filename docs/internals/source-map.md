@@ -2013,7 +2013,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [spec-chain.ts](../../server/modules/specs/domain/spec-chain.ts) · [test](../../server/modules/specs/domain/spec-chain.test.ts)
 - [spec-delivery.ts](../../server/modules/specs/domain/spec-delivery.ts)
 - [spec-history.ts](../../server/modules/specs/domain/spec-history.ts) · [test](../../server/modules/specs/domain/spec-history.test.ts)
-- [spec-markdown.ts](../../server/modules/specs/domain/spec-markdown.ts)
+- [spec-markdown.ts](../../server/modules/specs/domain/spec-markdown.ts) · [test](../../server/modules/specs/domain/spec-markdown.test.ts)
 - [spec-ownership.ts](../../server/modules/specs/domain/spec-ownership.ts)
 - [spec-progress.ts](../../server/modules/specs/domain/spec-progress.ts) · [test](../../server/modules/specs/domain/spec-progress.test.ts)
 - [spec-record.ts](../../server/modules/specs/domain/spec-record.ts) · [test](../../server/modules/specs/domain/spec-record.test.ts)
