@@ -60,7 +60,9 @@ function pullRequests(id: number, branch: string, prUrl: string, numbers: Record
 const buildOf = (id: number): Build => {
   const found = builds.get(id)
   if (found) return found
-  const fresh: Build = { facts: {}, script: scripts[id], done: 0, before: { workedMs: 0, spentUsd: 0 }, startedAt: performance.now(), edits: 0, merge: 'pending', log: [] }
+  // At rest until its agent begins: what it waits for its turn is nobody's work.
+  const now = performance.now()
+  const fresh: Build = { facts: {}, script: scripts[id], done: 0, before: { workedMs: 0, spentUsd: 0 }, startedAt: now, restedAt: now, edits: 0, merge: 'pending', log: [] }
   builds.set(id, fresh)
   return fresh
 }
@@ -215,7 +217,6 @@ export const buildWorld = {
     for (const [key, past] of Object.entries(options.past ?? {})) {
       const id = Number(key), record = specWorld.get(id)!, build = buildOf(id), { delivery } = record
       build.before = { workedMs: past.minutes * 60_000, spentUsd: past.spentUsd }
-      build.startedAt = build.restedAt = performance.now()
       build.log = past.log
       build.merge = past.checks === 'passing' ? 'ready' : 'pending'
       build.facts = { candidateHash: demoHash(`${id}:past`), repositories: worktrees(id, delivery?.branch ?? build.script?.branch ?? `spec-${id}`) }

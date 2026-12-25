@@ -1,12 +1,14 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { specApi, SpecRefusal } from '../../features/specs/lib/spec-record-api'
 import { getAgentConversation } from '../../features/missions/lib/agent-api'
 import { installDemoFetchInterceptor } from '../demo-api'
+import { buildWorld } from '../world/build-world'
 import { demoServer } from '../world/demo-server'
 import { onBroadcast } from '../world/live'
 import { missionWorld } from '../world/mission-world'
 import { DEMO_PROJECT } from '../world/project'
 import { sceneFor } from '../world/scenes'
+import { specWorld } from '../world/spec-world'
 
 const original = window.fetch
 const project = DEMO_PROJECT.id
@@ -24,7 +26,7 @@ describe('the Rails scene', () => {
     heard = []
     stop = onBroadcast(message => { heard.push(message) })
   })
-  afterEach(() => { stop(); missionWorld.reset(); window.fetch = original })
+  afterEach(() => { stop(); missionWorld.reset(); window.fetch = original; vi.restoreAllMocks() })
   const chain = async () => (await specApi.chains(project))[0]!
 
   it('opens with a chain ready to launch, a rail that needs the person and one that finished', async () => {
@@ -54,6 +56,16 @@ describe('the Rails scene', () => {
     expect(await specApi.chainMergeState(project, id)).toMatchObject({ state: 'ready' })
     expect(await specApi.mergeChain(project, id)).toMatchObject({ closed: [51, 52, 53], merge: { state: 'merged' } })
     expect(heard.some(message => message.type === 'spec_chain_updated')).toBe(true)
+  })
+
+  it('counts as work only what its agents worked, not what a Spec waited for its turn', async () => {
+    const { id } = await chain(), ids = [51, 52, 53], now = performance.now.bind(performance)
+    // The app looks at what each one has written as soon as it opens, and the chain is launched ten minutes later.
+    ids.forEach(specId => buildWorld.touched(specWorld.get(specId)!))
+    vi.spyOn(performance, 'now').mockImplementation(() => now() + 600_000)
+    await specApi.launchChain(project, id)
+    await until(async () => (await chain()).state === 'done')
+    for (const specId of ids) expect((await specApi.standing(project, specId)).usage!.workedMs).toBeLessThan(120_000)
   })
 
   it('keeps the order of the chain when a Spec of it is started by itself', async () => {
