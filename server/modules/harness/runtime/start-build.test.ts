@@ -9,6 +9,7 @@ import { mutateStore, readStore } from '../../specs/runtime/ticket-store'
 import { FakeOwnership } from '../__fixtures__/fake-ownership'
 import type { BuildEnv } from './build-service'
 import { presentIntent } from './intent-service'
+import { readRailState, resetRailState, writeRailState } from './rail-supervisor'
 import { cancelJobs, DEFAULT_WAIT_MS, endHeard, runningJob, specJobs, startOrJoin } from './running-jobs'
 import { readSpecWorkspace, readStoredVerification, writeSpecWorkspace, writeTakenBack } from './spec-workspace'
 import { measureBaselineInBackground, personJoined, startBuild, takingTurn, type BuildStartDeps } from './start-build'
@@ -79,6 +80,14 @@ describe('starting to build a Spec', () => {
     const second = await startBuild(PERSON, env, id, 'alone', d)
     expect(second).toMatchObject({ created: false, workspace: first.workspace, change: { record: { state: 'building', mode: 'alone', conversationId: 'conv-1' } } })
     expect(d.prepare).toHaveBeenCalledTimes(1)
+  })
+
+  it('brings the files with keys as they are now to the checkouts it kept, not to the ones it has just cut', async () => {
+    const id = savedSpec(), d = deps({ copyEnvFiles: vi.fn(async () => undefined) })
+    const { workspace } = await startBuild(PERSON, env, id, 'live', d, 'conv-1')
+    expect(d.copyEnvFiles).not.toHaveBeenCalled()
+    await startBuild(PERSON, env, id, 'alone', d)
+    expect((d.copyEnvFiles as ReturnType<typeof vi.fn>).mock.calls).toEqual([[workspace]])
   })
 
   it('mounts again, on the branches they had, the checkouts of a Spec that were taken off the disk, and goes on where its work was', async () => {
@@ -224,6 +233,26 @@ describe('the person writes in a conversation whose Spec is built alone', () => 
     expect(personJoined(env, 'conv-1')).toBeUndefined()
     // Alone again hands it back, in the same checkouts.
     expect((await startBuild(PERSON, env, id, 'alone', deps())).change.record).toMatchObject({ mode: 'alone', conversationId: 'conv-1' })
+  })
+
+  it('keeps when they wrote last in one that is being built, which goes back by that hour, and leaves to another one what it asked for', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2026-12-25T10:00:00.000Z') })
+    try {
+      const id = savedSpec(), left = (): string | undefined => readRailState(env, id)?.leftAt
+      const alone = async (): Promise<void> => { await startBuild(PERSON, env, id, 'alone', deps(), 'conv-1'); resetRailState(env, id) }
+      await alone()
+      writeRailState(env, id, { ...readRailState(env, id)!, asks: { why: 'signin', of: 'claude', said: 'Login expired', since: '2026-12-25T09:00:00.000Z' } })
+      personJoined(env, 'conv-1')
+      expect([left(), readRailState(env, id)?.asks]).toEqual(['2026-12-25T10:00:00.000Z', undefined])
+      vi.setSystemTime(Date.parse('2026-12-25T10:20:00.000Z'))
+      personJoined(env, 'conv-1')
+      expect(left()).toBe('2026-12-25T10:20:00.000Z')
+      // One that is delivered stays with them.
+      await alone()
+      changeSpec(PERSON, env, id, (record, at) => markDelivered(record, { branch: 'spec/1-export', commit: 'c1' }, at))
+      personJoined(env, 'conv-1')
+      expect([loadSpec(env, id).record.mode, left()]).toEqual(['live', undefined])
+    } finally { vi.useRealTimers() }
   })
 })
 
