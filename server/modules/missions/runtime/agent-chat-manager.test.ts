@@ -48,6 +48,7 @@ import treeKill from 'tree-kill'
 import { attachmentManager } from '../../../attachment-manager'
 import { AgentChatManager, sanitizeAgentTitle } from './agent-chat-manager'
 import { MissionCoreSessions } from './mission-core-sessions'
+import { bindTurnNews } from './turn-news'
 import { bindQuotaStore } from '../../provider-quota/runtime/quota-reports'
 import { createQuotaStore, realTimers } from '../../provider-quota/runtime/quota-store'
 import type { SessionHostRegistry } from '../../agent-sessions/runtime/session-host-registry'
@@ -480,6 +481,27 @@ describe('AgentChatManager cost accounting (HIGH-3)', () => {
     const env = vi.mocked(mockSpawn).mock.calls[0][2]?.env as NodeJS.ProcessEnv
     expect(env).not.toHaveProperty('KIMI_MODEL_THINKING_EFFORT')
     expect(rows()[0].model).toBe(alias)
+  })
+})
+
+describe('AgentChatManager what happened out of the agent\'s sight', () => {
+  afterEach(() => bindTurnNews(null))
+  it('goes once in the turn that begins, before what the person says', async () => {
+    const db = initDesktopDb(':memory:'), mgr = new AgentChatManager(vi.fn(), db, 4200)
+    const mission = createAgentConversation(db, { provider: 'claude' })
+    updateAgentConversation(db, mission.id, { title: 'Existing title' })
+    const news = [`On the card since your last turn: They took out C2.`, '']
+    bindTurnNews(conversationId => conversationId === mission.id ? news.shift()! : 'Of another mission.')
+    const prompts: string[] = []
+    for (const text of ['And the date too', 'Thanks']) {
+      primeTurn([assistantLine('ok'), resultLine({ session_id: 's' })])
+      await mgr.sendMessage(mission.id, text)
+      const args = vi.mocked(mockSpawn).mock.lastCall![1] as string[]
+      prompts.push(args[args.indexOf('-p') + 1])
+    }
+    expect(prompts[0]).toMatch(/They took out C2\.\n\n[\s\S]*And the date too/)
+    expect(prompts[1]).not.toMatch(/They took out|Of another/)
+    db.close()
   })
 })
 

@@ -25,6 +25,7 @@ undeclared changes. Prefer a focused file over a barrel.
 - [runtime/mission-plan.ts](runtime/mission-plan.ts): the plan and its sub-agent overlay
 - [runtime/mobile-view.ts](runtime/mobile-view.ts): the mission as the phone renders it
 - [runtime/person-messages.ts](runtime/person-messages.ts): which messages the person wrote, and whether they wrote the words an agent copies
+- [runtime/project-guide.ts](runtime/project-guide.ts), [runtime/turn-news.ts](runtime/turn-news.ts): what the agent already knows (below)
 - [runtime/session-renewal.ts](runtime/session-renewal.ts)
 
 Run `npx vitest run server/modules/missions` and any affected consumers.
@@ -59,6 +60,20 @@ repositories; the server enforces the same rule on every clone
 of reach, the agent proposes a `workspace-plan` card; the
 [workspace-setup](../workspace-setup/README.md) module carries it out after the
 person approves.
+
+## What the agent already knows
+
+- **Of the project**, once per session with the project snapshot
+  ([agent-context-resolver.ts](runtime/agent-context-resolver.ts)): the guides its
+  repositories keep for people and agents
+  ([project-guide.ts](runtime/project-guide.ts), cut to what fits) and what the
+  person settled in earlier Specs of the project, in other missions
+  ([decided-before.ts](../specs/domain/decided-before.ts)). None of it is asked
+  again.
+- **Of what happened out of its sight** ([turn-news.ts](runtime/turn-news.ts)):
+  whoever knows binds itself (`bindTurnNews`) and the next turn begins with it.
+  The composition root ([defining-host.ts](../../defining-host.ts)) binds what the
+  person did on the card of the Intent being defined.
 
 ## Tools, boundaries and connectors
 

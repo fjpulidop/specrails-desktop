@@ -1491,6 +1491,7 @@
       "runtime/delivery-waiting.ts",
       "runtime/harness-failure.ts",
       "runtime/harness-hosts.ts",
+      "runtime/intent-news.ts",
       "runtime/intent-reading.ts",
       "runtime/intent-service.ts",
       "runtime/intent-shown.ts",
@@ -1972,7 +1973,8 @@
       "runtime/mobile-view.ts",
       "runtime/person-messages.ts",
       "runtime/project-guide.ts",
-      "runtime/session-renewal.ts"
+      "runtime/session-renewal.ts",
+      "runtime/turn-news.ts"
     ],
     "dependencies": {
       "runtime/agent-chat-manager.ts": [
@@ -2038,6 +2040,7 @@
         "./mission-usage-push",
         "./person-messages",
         "./session-renewal",
+        "./turn-news",
         "./turn-text",
         "child_process",
         "crypto",
