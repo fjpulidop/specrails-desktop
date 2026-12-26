@@ -336,6 +336,15 @@ describe('inbox projection: Intents', () => {
     expect(items.map(item => item.conversationId)).toEqual(['conv-2'])
   })
 
+  it('says nothing of one that another computer has, unless that one is not in the account any more', () => {
+    const id = intent('conv-1'), onTower = (left: boolean) => {
+      env = { ...env, ownership: { elsewhere: () => 'Tower', abandoned: () => left } as never }
+      return specItems().map(item => item.subjectId)
+    }
+    expect(onTower(false)).toEqual([])
+    expect(onTower(true)).toEqual([String(id)])
+  })
+
   it('a plan asks once what several of its steps do, says how the first one stands, and under way each asks in its turn', () => {
     const [a, b, c] = [intent('conv-a'), intent('conv-b', [{ question: 'Who may import?' }]), intent('conv-c', [{ question: 'who may import? ' }])]
     plan([a, b, c])

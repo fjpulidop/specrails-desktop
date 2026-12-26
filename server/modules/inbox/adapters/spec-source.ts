@@ -113,7 +113,7 @@ function intentsWaiting(handle: SpecInboxHandle, records: readonly SpecRecord[],
   const { env, project, facts, isAway } = handle, items: InboxItem[] = [], planned = new Set<number>()
   const add = (steps: readonly SpecRecord[], view: IntentView | PlanView | undefined, item: Pick<InboxItem, 'title' | 'action' | 'subjectId' | 'conversationId'>): void => {
     const { conversationId } = item, asking = steps.find(step => unanswered(step).length) ?? steps[0]!, [first] = unanswered(asking)
-    if (!view || !isWaiting(view.stage) || steps.some(step => !step.reading || holderOf(handle, { spec: step.id }))) return
+    if (!view || !isWaiting(view.stage) || steps.some(step => !step.reading || isAskedThere(handle, step.id))) return
     if (conversationId && (isAway?.(conversationId) || facts?.(conversationId, asking.createdAt)?.turnLive)) return
     // Their yes is given, and it goes on by itself once it can be read. Only a session is theirs to open, and an answer to give.
     const { kept, lapsed } = yesOn(env, item.action === 'open-chain' ? { chain: item.subjectId } : { spec: asking.id })
@@ -142,6 +142,7 @@ function holderOf({ env: { ownership } }: SpecInboxHandle, item: Buildable): { n
   const name = ownership?.elsewhere(item)
   return name ? { name, left: !!ownership!.abandoned?.(item) } : null
 }
+const isAskedThere = (handle: SpecInboxHandle, spec: number): boolean => { const holder = holderOf(handle, { spec }); return !!holder && !holder.left }
 /** Nobody goes on with it. Told once for each computer that leaves it so. */
 const abandonedBy = (projectId: string, id: string, computer: string) => ({ id: inboxItemId(projectId, 'abandoned', id), kind: 'abandoned' as const, detail: null, version: `abandoned:${computer}`, computer })
 
