@@ -107,7 +107,9 @@ export function resolveLang(input: { explicit?: unknown; session?: { lang?: Lang
   return reconnect ?? appLanguage(input.db) ?? 'en'
 }
 
-export type Params = Record<string, string | number | null | undefined>
+/** `Message`: a part of the sentence that has words of its own. */
+export type Params = Record<string, string | number | null | undefined | Message>
+export interface Message { key: string; params?: Params }
 
 function lookup(lang: string, key: string): string | undefined {
   const dot = key.indexOf('.')
@@ -125,8 +127,9 @@ export function interpolate(template: string, params: Params = {}): string {
 }
 
 /** Message `area.key` in `lang`, falling back to English, then to the key itself. */
-export function t(lang: Lang, key: string, params?: Params): string {
-  return interpolate(lookup(lang, key) ?? lookup('en', key) ?? key, params)
+export function t(lang: Lang, key: string, params: Params = {}): string {
+  const said = Object.entries(params).map(([name, value]) => [name, value && typeof value === 'object' ? t(lang, String(value.key), value.params) : value] as const)
+  return interpolate(lookup(lang, key) ?? lookup('en', key) ?? key, Object.fromEntries(said))
 }
 
 /** True when the key exists in English (the reference catalog). */

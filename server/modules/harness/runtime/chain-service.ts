@@ -88,6 +88,7 @@ export interface ChainView extends ChainProgress {
   conversationId?: string
   engine?: SpecChain['engine']
   heldReason?: string
+  heldStart?: SpecChain['heldStart']
   createdAt: string
   updatedAt: string
   launchedAt?: string
@@ -137,7 +138,7 @@ export function chainView(env: BuildEnv, chain: SpecChain, here?: OnBoard): Chai
   const intent = chain.state === 'draft' ? planIntent(env, entries) : undefined, starting = chain.state === 'draft' ? startingAs(env, { chain: chain.id }) : undefined
   return {
     id: chain.id, name: chain.name, state: chain.state, ...chainProgress(chain, members),
-    ...(chain.conversationId ? { conversationId: chain.conversationId } : {}), ...(chain.engine ? { engine: chain.engine } : {}), ...(chain.heldReason ? { heldReason: chain.heldReason } : {}),
+    ...(chain.conversationId ? { conversationId: chain.conversationId } : {}), ...(chain.engine ? { engine: chain.engine } : {}), ...(chain.heldReason ? { heldReason: chain.heldReason } : {}), ...(chain.heldStart ? { heldStart: chain.heldStart } : {}),
     createdAt: chain.createdAt, updatedAt: chain.updatedAt, ...(chain.launchedAt ? { launchedAt: chain.launchedAt } : {}), ...(chain.doneAt ? { doneAt: chain.doneAt } : {}),
     ...(branch ? { branch } : {}), ...(prUrl ? { prUrl } : {}), ...(builtBy ? { builtBy } : {}), ...(autoCheck ? { autoCheck } : {}), ...(intent ? { intent } : {}), ...yesOn(env, { chain: chain.id }), ...(starting ? { starting } : {}),
     members: entries.map(({ record, member }) => {

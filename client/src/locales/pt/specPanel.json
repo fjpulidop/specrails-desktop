@@ -743,6 +743,7 @@
     "place": "{{name}} · {{position}}/{{total}}",
     "waitsFor": "Espera por #{{id}}",
     "heldBySpecrails": "O Specrails pô-la em pausa: {{reason}}",
+    "startFailed": "#{{id}} não conseguiu começar. {{reason}}",
     "heldHint": "Nada de novo arranca até ser lançada de novo. Uma Spec que já está a trabalhar continua.",
     "stoppedAt": "#{{id}} parou. As Specs seguintes esperam até que continue.",
     "asksAt": "É a vez de #{{id}}, e antes de ser construída precisa de algo seu. Abra-a: a cadeia continua a partir daí.",

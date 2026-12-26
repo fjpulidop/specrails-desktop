@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next'
 import i18n from '../../../lib/i18n'
 import { ownershipWords, reasonWords } from '../../cloud-profiles/lib/cloud-words'
-import type { NotStartedWhy } from './spec-record'
+import type { NotStartedWhy, SpecChain } from './spec-record'
 import type { Away, NotDelivered } from './spec-record-api'
 
 /** What a refusal says, in the person's language, when it is one of those the app knows how to put. Null: any other. `said`: the server's own words. */
@@ -25,6 +25,9 @@ export const awayWords = (t: TFunction<never>, away: Away | undefined): string |
   away && away.of !== 'git' && ENGINE_AWAY.includes(away.why) ? t('specPanel:card.state.failedWhy', { reason: t(`specPanel:card.state.why.${away.why}`) }) : null
 /** Why a building could not start: as it came, when the app has no words of its own for it. */
 export const notStartedWords = (t: TFunction<never>, { reason, code = '', details = [] }: NotStartedWhy): string => refusalWords(t, code, details, reason) ?? reason
+/** Why Specrails holds a plan: one of its Specs could not start, or what it wrote about another computer. */
+export const heldWords = (t: TFunction<never>, { heldReason = '', heldStart }: Pick<SpecChain, 'heldReason' | 'heldStart'>): string =>
+  heldStart ? t('specPanel:chain.startFailed', { id: heldStart.spec, reason: notStartedWords(t, heldStart) }) : reasonWords(t, heldReason)
 
 const WORDED_STOPS = ['budget', 'noProgress', 'specrailsFailure', 'prClosed', 'missionElsewhere', 'missionArchived', 'cardDeleted'] as const
 const AGENT_CANNOT = ['signin', 'notStarted', 'silent', 'failed'] as const

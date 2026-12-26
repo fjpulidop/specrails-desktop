@@ -34,6 +34,8 @@ describe('language resolution', () => {
     expect(t('en', 'core.nope.missing')).toBe('core.nope.missing')
     expect(t('en', 'core.summary.done', { label: 'specrails_specs(get)' })).toBe('specrails_specs(get) done.')
     expect(interpolate('{{a}} and {{ b }} and {{c}}', { a: 1, b: 'two' })).toBe('1 and two and {{c}}')
+    // A part of the sentence may have words of its own, in the same language.
+    expect(t('es', 'core.hold.stopped', { reason: { key: 'core.hold.stopped', params: { reason: '{{x}}' } } })).toBe('Parada: Parada: {{x}}')
   })
 })
 

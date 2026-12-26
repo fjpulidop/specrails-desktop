@@ -163,5 +163,19 @@
   "hold.stopped_why.signin": "Son agent ne pouvait pas travailler : votre fournisseur d’IA vous demande de vous connecter. Faites-le, puis relancez la Spec ; son travail est resté où il était.",
   "hold.stopped_why.notStarted": "Son agent ne démarrait même pas : le programme de votre fournisseur d’IA ne fonctionne pas sur cet ordinateur. Vérifiez qu’il est installé et qu’il s’ouvre, puis relancez la Spec.",
   "hold.stopped_why.silent": "Son agent s’arrêtait à chaque fois sans rien dire ni rien faire. Son travail est resté où il était : relancez la Spec ou reprenez-la en direct.",
-  "hold.stopped_why.failed": "Son agent échouait à chaque fois avant d’avoir fait quoi que ce soit. Voici ce qu’il disait : « {{reason}} »"
+  "hold.stopped_why.failed": "Son agent échouait à chaque fois avant d’avoir fait quoi que ce soit. Voici ce qu’il disait : « {{reason}} »",
+  "hold.chain.start_failed": "#{{id}} n’a pas pu démarrer. {{reason}}",
+  "start.repository_has_no_commits": "Le dépôt de ce projet n’a encore aucun commit. Faites le premier, puis relancez la construction.",
+  "start.git_identity_missing": "Git ne sait pas encore qui vous êtes sur cet ordinateur. Indiquez-lui votre nom et votre e-mail (user.name et user.email), puis réessayez.",
+  "start.closed-before-start": "Specrails s’est fermé avant qu’elle ne démarre.",
+  "start.no-git-repository": "Ce projet n’a aucun dépôt Git dans lequel construire.",
+  "start.no-repository_one": "{{specs}} ne dit pas dans quels dépôts elle se construit. Choisissez-les dans la Spec.",
+  "start.no-repository_other": "{{specs}} ne disent pas dans quels dépôts elles se construisent. Choisissez-les dans chaque Spec.",
+  "start.cloud-offline": "Pas de connexion avec le cloud, et ce projet en a besoin pour commencer. Réessayez quand elle sera revenue.",
+  "start.cloud-not-ready": "Le cloud n’est pas encore à jour sur cet ordinateur. Réessayez dans un moment.",
+  "start.cloud-slow-down": "Trop de demandes ont été faites à Specrails Cloud en peu de temps. Réessayez dans un instant.",
+  "start.built-elsewhere": "Elle est en construction sur {{computer}}. Ouvrez-la pour continuer ici.",
+  "start.delivered-elsewhere": "Elle a été livrée depuis {{computer}}. Fusionnez-la ou modifiez-la là-bas, ou ouvrez-la pour continuer ici.",
+  "start.mission-elsewhere": "La mission est maintenant sur {{computer}}. Ouvrez-la pour continuer ici.",
+  "start.earlier-work-elsewhere": "Le travail de la Spec #{{number}} n’est pas encore sur cet ordinateur. Intégrez sa pull request et réessayez."
 }

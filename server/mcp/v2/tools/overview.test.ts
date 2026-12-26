@@ -202,8 +202,9 @@ describe('specrails_overview(project)', () => {
     const { envelope } = await overview({ action: 'project', project: 'shop', lang: 'es' })
     expect(envelope.summary).toMatch(/\(guardada 3, en construcción 1\)/)
     expect(envelope.summary).not.toMatch(/saved|being built/)
-    // And why one stopped, as its panel says it.
+    // And why one stopped, or a plan is held, as the app says it.
     expect(envelope.data.rails[2].stopped).toEqual({ rule: 'budget', reason: expect.stringMatching(/^Se agotó el tiempo/) })
+    expect(envelope.data.chains[0].heldReason).toBe('Specrails retuvo la cadena: The checks of #4 failed.')
   })
 
   it('detail adds the newest specs per column and each chain\'s Specs', async () => {

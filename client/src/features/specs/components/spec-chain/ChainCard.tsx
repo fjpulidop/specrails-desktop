@@ -15,9 +15,9 @@ import { cn } from '../../../../lib/utils'
 import { BuiltElsewhereMark, BuiltElsewhereNote } from '../../../cloud-profiles/components/BuiltElsewhere'
 import { OrdersAbout } from '../../../cloud-profiles/components/OrderStatus'
 import { useHasLeft, useLastSeen } from '../../../cloud-profiles/hooks/useLastSeen'
-import { reasonWords } from '../../../cloud-profiles/lib/cloud-words'
 import type { BuildView } from '../../../cloud-profiles/lib/types'
 import { useChainBuiltElsewhere, useSpecTurnElsewhere } from '../../hooks/useBuiltElsewhere'
+import { heldWords } from '../../lib/refusal-words'
 import { specApi } from '../../lib/spec-record-api'
 import { chainRunState, type ChainMember, type RailRow, type SpecChain } from '../../lib/spec-record'
 import { UndoButton } from '../spec-panel/Agreed'
@@ -143,7 +143,7 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
       {(isHeld || stopped || asking || (chain.state === 'draft' && unsaved > 0) || chain.branch) && (
         <p className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5 px-3 pb-1.5 text-caption text-muted-foreground" data-testid="chain-note">
           {prClosed ? <span className="min-w-0 text-foreground">{t('chain.prClosed.note')}</span>
-            : isHeld && chain.heldReason ? <span className="min-w-0 text-foreground">{t('chain.heldBySpecrails', { reason: reasonWords(t, chain.heldReason) })}</span>
+            : isHeld && chain.heldReason ? <span className="min-w-0 text-foreground">{t('chain.heldBySpecrails', { reason: heldWords(t, chain) })}</span>
             : stopped ? <span className="min-w-0 text-foreground">{t('chain.stoppedAt', { id: stopped.id })}</span>
             : asking ? <span className="min-w-0 text-foreground">{t('chain.asksAt', { id: asking.id })}</span>
             : isHeld ? <span className="min-w-0">{t('chain.heldHint')}</span>

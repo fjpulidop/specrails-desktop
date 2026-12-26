@@ -91,6 +91,10 @@ describe('specrails_wait(until)', () => {
     // What its agent wrote is theirs, as they wrote it.
     expect(await reason(spec(23, 'stopped', { stop: { rule: 'personOnly', reason: 'Hace falta la clave de la pasarela.', at: '2026-12-19T10:00:00Z' } }), specRef(23))).toBe('Parada: Hace falta la clave de la pasarela.')
     expect(await reason(chain('K7', 'held', { heldReason: 'prClosed' }), `chain:${SHOP}/K7`)).toMatch(/^Su pull request se cerró sin fusionar/)
+    // What refused to start one is told the same way, of a Spec and of one of a plan.
+    const refusal = { reason: 'No worktree.', code: 'repository_has_no_commits' }
+    expect(await reason(chain('K8', 'held', { heldReason: 'Spec #5 could not be started: No worktree.', heldStart: { spec: 5, ...refusal } }), `chain:${SHOP}/K8`)).toMatch(/: #5 no ha podido empezar\. El repositorio de este proyecto aún no tiene ningún commit\./)
+    expect(await reason(spec(24, 'saved', { notStarted: { mode: 'live', at: '2026-12-19T10:00:00Z', ...refusal } }), specRef(24))).toMatch(/^Está guardada, pero no ha podido empezar: El repositorio de este proyecto/)
   })
 
   it('tells that what they agreed to was saved and could not start', async () => {

@@ -163,5 +163,19 @@
   "hold.stopped_why.signin": "O agente desta Spec não conseguia trabalhar: o seu fornecedor de IA pede-lhe que inicie sessão. Inicie sessão e lance a Spec de novo; o trabalho está onde estava.",
   "hold.stopped_why.notStarted": "O agente desta Spec nem chegava a arrancar: o programa do seu fornecedor de IA não funciona neste computador. Verifique que está instalado e que abre, e lance a Spec de novo.",
   "hold.stopped_why.silent": "O agente desta Spec terminava sempre sem dizer nem fazer nada. O trabalho está onde estava: lance a Spec de novo ou retome-a em direto.",
-  "hold.stopped_why.failed": "O agente desta Spec falhava sempre antes de fazer alguma coisa. Isto é o que dizia: «{{reason}}»"
+  "hold.stopped_why.failed": "O agente desta Spec falhava sempre antes de fazer alguma coisa. Isto é o que dizia: «{{reason}}»",
+  "hold.chain.start_failed": "#{{id}} não conseguiu começar. {{reason}}",
+  "start.repository_has_no_commits": "O repositório deste projeto ainda não tem nenhum commit. Faça o primeiro e volte a construí-la.",
+  "start.git_identity_missing": "O Git ainda não sabe quem é neste computador. Indique-lhe o seu nome e o seu e-mail (user.name e user.email) e tente de novo.",
+  "start.closed-before-start": "O Specrails fechou antes de ela começar.",
+  "start.no-git-repository": "Este projeto não tem nenhum repositório Git onde construir.",
+  "start.no-repository_one": "{{specs}} não diz em que repositórios é construída. Escolha-os na Spec.",
+  "start.no-repository_other": "{{specs}} não dizem em que repositórios são construídas. Escolha-os em cada Spec.",
+  "start.cloud-offline": "Não há ligação à nuvem e este projeto precisa dela para começar. Tente quando voltar.",
+  "start.cloud-not-ready": "A nuvem ainda não está em dia neste computador. Tente daqui a um momento.",
+  "start.cloud-slow-down": "Pediram-se demasiadas coisas ao Specrails Cloud em pouco tempo. Tente de novo daqui a pouco.",
+  "start.built-elsewhere": "Está a ser construída em {{computer}}. Abra-a para continuar aqui.",
+  "start.delivered-elsewhere": "Foi entregue a partir de {{computer}}. Integre-a ou altere-a lá, ou abra-a para continuar aqui.",
+  "start.mission-elsewhere": "A missão está agora em {{computer}}. Abra-a para continuar aqui.",
+  "start.earlier-work-elsewhere": "O trabalho da Spec #{{number}} ainda não está neste computador. Integre o seu pull request e tente outra vez."
 }

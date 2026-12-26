@@ -378,6 +378,8 @@ export interface SpecChain {
   builtBy?: { provider: string; model?: string; effort?: string }
   /** Why Specrails itself held it. */
   heldReason?: string
+  /** Held because one of its Specs could not be started: which one, and what refused it. */
+  heldStart?: { spec: number } & NotStartedWhy
   createdAt: string
   updatedAt: string
   launchedAt?: string

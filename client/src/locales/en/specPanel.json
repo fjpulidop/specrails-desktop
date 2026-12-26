@@ -743,6 +743,7 @@
     "place": "{{name}} · {{position}}/{{total}}",
     "waitsFor": "Waits for #{{id}}",
     "heldBySpecrails": "Specrails held it: {{reason}}",
+    "startFailed": "#{{id}} could not start. {{reason}}",
     "heldHint": "Nothing new starts until it is launched again. A Spec already at work goes on.",
     "stoppedAt": "#{{id}} stopped. The Specs behind it wait until it goes on.",
     "asksAt": "It is the turn of #{{id}}, and it needs something from you before it is built. Open it: the chain goes on from there.",

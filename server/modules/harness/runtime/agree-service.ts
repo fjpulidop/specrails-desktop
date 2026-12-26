@@ -15,7 +15,7 @@ import { SPECRAILS, type ChangeAuthor } from '../../specs/domain/spec-history'
 import { refuseElsewhere, type Buildable } from '../../specs/domain/spec-ownership'
 import { SpecRecordError, openMarks, refuse, repositoriesToName, type AgreedNext, type AgreedVia, type KeptYes, type LapsedYes, type Said, type SpecMode, type SpecRecord } from '../../specs/domain/spec-record'
 import { buildOfConversation, changeSpec, loadSpec, onBoard, refuseRenumbered, specHash, watchSpec, type SpecChange } from '../../specs/runtime/spec-records'
-import { CLOSED, aboutToStart } from './about-to-start'
+import { CLOSED, aboutToStart, whyNotStarted } from './about-to-start'
 import { refuseDuringAutoCheck } from './auto-check-service'
 import type { BuildEnv } from './build-service'
 import { chainRecords, chainStartRefusal, loadChain, planIntent } from './chain-service'
@@ -321,18 +321,12 @@ async function begin(env: BuildEnv, item: Buildable, { first, chain: plan }: Pic
     const { record, chain = plan && loadChain(env, plan.id) } = await host.start(plan && first && mode === 'live' ? { spec: first.id } : item, mode, ask.engine)
     return { started: { mode, ...(record?.conversationId ? { conversationId: record.conversationId } : {}) }, ...(record ? { records: plan ? records.map(each => each.id === record.id ? record : each) : [record] } : {}), ...(chain ? { chain } : {}), ...(waits ? { queued: true as const } : {}) }
   } catch (error) {
-    const why = isAppClosing() ? CLOSED : whyOf(error), left = records.find(({ state }) => state === 'saved')
+    const why = isAppClosing() ? CLOSED : whyNotStarted(error), left = records.find(({ state }) => state === 'saved')
     if (left) {
       try { host.changed(changeSpec(SPECRAILS, env, left.id, (record, at) => noteNotStarted(record, mode, why, at))) } catch (failed) { console.error(`[harness] why spec ${left.id} did not start could not be written:`, failed) }
     }
     return { notStarted: { mode, ...why }, records: records.map(record => record.id === left?.id ? loadSpec(env, record.id).record : record) }
   }
-}
-
-/** `code`: for whoever tells it in the person's language. */
-function whyOf(error: unknown): NotStartedWhy {
-  const { code, details } = (error ?? {}) as { code?: unknown; details?: unknown }
-  return { reason: error instanceof Error ? error.message : String(error), ...(typeof code === 'string' && code ? { code } : {}), ...(Array.isArray(details) && details.length ? { details: details.map(String) } : {}) }
 }
 
 const NOTHING_MORE = { took: [], careful: [], setAside: [] }
@@ -478,7 +472,7 @@ async function goOn(env: BuildEnv, item: Buildable, kept: Kept): Promise<void> {
 }
 /** For whoever shows it. What fails while it is read is no refusal of what they asked for. */
 function whyLapsed(error: unknown): Omit<LapsedYes, 'then' | 'at'> {
-  return error instanceof NotCovered ? { why: error.why } : error instanceof SpecRecordError ? { why: 'refused', ...whyOf(error) } : { why: 'unread' }
+  return error instanceof NotCovered ? { why: error.why } : error instanceof SpecRecordError ? { why: 'refused', ...whyNotStarted(error) } : { why: 'unread' }
 }
 
 /** What reads it is not there now, and it will be: their yes stays given, and it is read again then. */

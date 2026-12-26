@@ -163,5 +163,19 @@
   "hold.stopped_why.signin": "Its agent could not work: your AI provider asks you to sign in. Do it and launch the Spec again; its work is where it was.",
   "hold.stopped_why.notStarted": "Its agent did not even start: your AI provider’s program does not run on this computer. Check that it is installed and opens, then launch the Spec again.",
   "hold.stopped_why.silent": "Its agent ended time after time without saying or doing anything. Its work is where it was: launch the Spec again, or take it up live.",
-  "hold.stopped_why.failed": "Its agent failed time after time before doing anything. This is what it said: “{{reason}}”"
+  "hold.stopped_why.failed": "Its agent failed time after time before doing anything. This is what it said: “{{reason}}”",
+  "hold.chain.start_failed": "#{{id}} could not start. {{reason}}",
+  "start.repository_has_no_commits": "This project’s repository has no commits yet. Make the first one, and build it again.",
+  "start.git_identity_missing": "Git does not know yet who you are on this computer. Set your name and email in it (user.name and user.email), and try again.",
+  "start.closed-before-start": "Specrails closed before it started.",
+  "start.no-git-repository": "This project has no Git repository to build in.",
+  "start.no-repository_one": "{{specs}} does not say which repositories it is built in. Choose them on the Spec.",
+  "start.no-repository_other": "{{specs}} do not say which repositories they are built in. Choose them on each Spec.",
+  "start.cloud-offline": "There is no connection with the cloud, and this project needs it to start. Try again when it is back.",
+  "start.cloud-not-ready": "The cloud is not up to date on this computer yet. Try again in a moment.",
+  "start.cloud-slow-down": "Too much has been asked of Specrails Cloud in a short time. Try again in a moment.",
+  "start.built-elsewhere": "It is being built on {{computer}}. Open it to continue here.",
+  "start.delivered-elsewhere": "It was delivered from {{computer}}. Merge it or change it there, or open it to continue here.",
+  "start.mission-elsewhere": "The mission is on {{computer}} now. Open it to continue here.",
+  "start.earlier-work-elsewhere": "The work of Spec #{{number}} is not on this computer yet. Merge its pull request and try again."
 }

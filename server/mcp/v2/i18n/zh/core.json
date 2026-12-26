@@ -163,5 +163,19 @@
   "hold.stopped_why.signin": "它的代理无法工作：你的 AI 提供商要求你登录。登录后重新启动它即可；它的工作还在原处。",
   "hold.stopped_why.notStarted": "它的代理根本没能启动：你的 AI 提供商的程序在这台电脑上无法运行。请检查是否已安装并能打开，然后重新启动它。",
   "hold.stopped_why.silent": "它的代理每次都没说什么也没做什么就结束了。它的工作还在原处：重新启动它，或实时接手。",
-  "hold.stopped_why.failed": "它的代理每次还没做任何事就失败了。它给出的信息是：“{{reason}}”"
+  "hold.stopped_why.failed": "它的代理每次还没做任何事就失败了。它给出的信息是：“{{reason}}”",
+  "hold.chain.start_failed": "#{{id}} 未能启动。{{reason}}",
+  "start.repository_has_no_commits": "此项目的仓库还没有任何提交。请先提交一次，再重新构建。",
+  "start.git_identity_missing": "这台电脑上的 Git 还不知道你是谁。请在其中设置你的姓名和邮箱（user.name 和 user.email），然后重试。",
+  "start.closed-before-start": "Specrails 在它开始之前就关闭了。",
+  "start.no-git-repository": "此项目没有可用于构建的 Git 仓库。",
+  "start.no-repository_one": "{{specs}} 没有说明在哪些仓库中构建。请在该 Spec 中选择。",
+  "start.no-repository_other": "{{specs}} 没有说明在哪些仓库中构建。请在每个 Spec 中选择。",
+  "start.cloud-offline": "没有与云端的连接，而这个项目需要它才能开始。请在恢复后再试。",
+  "start.cloud-not-ready": "这台电脑上的云端内容还不是最新。请稍后再试。",
+  "start.cloud-slow-down": "短时间内向 Specrails Cloud 发出的请求太多。请稍后再试。",
+  "start.built-elsewhere": "它正在 {{computer}} 上构建。打开它即可在这里继续。",
+  "start.delivered-elsewhere": "它是从 {{computer}} 交付的。请在那里合并或修改，或打开它在这里继续。",
+  "start.mission-elsewhere": "任务现在在 {{computer}} 上。打开它即可在这里继续。",
+  "start.earlier-work-elsewhere": "Spec #{{number}} 的工作还不在这台电脑上。请合并它的拉取请求，然后再试。"
 }

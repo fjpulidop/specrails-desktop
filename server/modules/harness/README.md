@@ -164,7 +164,8 @@ Specrails' own and not the agent's, and the tools the agent calls to reach them.
   [runtime/chain-build.ts](runtime/chain-build.ts): chains of Specs. The first is the
   person's side (view, put together, launch, hold, dissolve); the second starts each
   Spec when the one before it has finished, on the branch the chain shares, ending in
-  one pull request. A Spec that stopped holds the ones behind it. Once that pull request
+  one pull request. A Spec that stopped holds the ones behind it, and one that could not
+  be started holds the chain (`heldStart`: which one, and what refused it, for whoever words it). Once that pull request
   is merged it takes nothing more: what comes after opens another one, from a branch name
   the chain has not delivered on, whichever computer did. A Spec whose card is in the trash
   keeps its place in the chain and counts for nothing until it comes back; what it had

@@ -88,6 +88,11 @@ describe('a chain, as it is shown', () => {
     render(<ChainCard projectId="p1" chain={chainOf({ state: 'held', standing: 'held', heldReason: 'Spec #11 could not be started: no checkout.' })} />)
     expect(screen.getByTestId('chain-note')).toHaveTextContent('Specrails held it: Spec #11 could not be started: no checkout.')
     expect(screen.getByTestId('chain-launch-again')).toBeInTheDocument()
+    // What refused to start it is told in the app's words, when it is one of those that it knows.
+    cleanup()
+    const heldStart = { spec: 11, reason: 'Could not cut an isolated worktree.', code: 'repository_has_no_commits' }
+    render(<ChainCard projectId="p1" chain={chainOf({ state: 'held', standing: 'held', heldReason: `Spec #11 could not be started: ${heldStart.reason}`, heldStart })} />)
+    expect(screen.getByTestId('chain-note')).toHaveTextContent('Specrails held it: #11 could not start. This project’s repository has no commits yet. Make the first one, and build it again.')
     // The Spec that held it was deleted, and the other one is finished: nothing of it is left to launch.
     cleanup()
     render(<ChainCard projectId="p1" chain={chainOf({ state: 'held', standing: 'done', heldReason: 'Spec #11 could not be started: no checkout.', branch: 'chain/k1', members: [member(12, 'delivered')] })} />)

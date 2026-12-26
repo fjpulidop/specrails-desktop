@@ -743,6 +743,7 @@
     "place": "{{name}} · {{position}}/{{total}}",
     "waitsFor": "等待 #{{id}}",
     "heldBySpecrails": "Specrails 已将其暂停：{{reason}}",
+    "startFailed": "#{{id}} 未能启动。{{reason}}",
     "heldHint": "重新启动之前不会开始新的 Spec。已在进行的 Spec 会继续。",
     "stoppedAt": "#{{id}} 已停止。后面的 Spec 会等到它继续。",
     "asksAt": "轮到 #{{id}} 了，构建之前还需要你确认。打开它，链就从那里继续。",

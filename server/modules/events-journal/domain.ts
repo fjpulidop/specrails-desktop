@@ -49,6 +49,9 @@ export interface JournalData {
   projectId?: string
   slug?: string
   code?: string
+  /** What refused a building or a yes, for whoever words it: `detail` is that reason as it came. `unstarted`: the Spec of a plan that could not start. */
+  refused?: { code: string; details?: string[] }
+  unstarted?: number
 }
 
 /** What `classifyMessage` produces; the journal assigns `seq` and `at`. */
