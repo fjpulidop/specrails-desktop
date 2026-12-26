@@ -42,7 +42,7 @@ O que é passageiro não para uma Spec. Ela mostra **Em pausa** e porquê, com a
 | **Em pausa: serviço indisponível** | O serviço do fornecedor |
 | **Em pausa: é preciso iniciar sessão** | A sua sessão: as [Pendências](../getting-started/7-the-inbox.md) dizem o que fazer |
 | **Em pausa: o agente está a falhar** | Que o seu agente volte a funcionar. Se demorar meia hora, as Pendências avisam-no |
-| **Em pausa: limite de gastos** | Que um [limite de gastos](../insights/1-spend-and-limits.md#daily-budget) seja reposto, ou que o aumente |
+| **Em pausa: limite de gasto** | Que um [limite de gasto](../insights/1-spend-and-limits.md#daily-budget) seja reposto, ou que o aumente |
 
 Volta a tentar ao fim de um minuto, depois cada vez com menos frequência, e pelo menos de meia em meia hora. Uma só Spec tenta por todas as que esperam o mesmo. **Tentar novamente** tenta de imediato.
 

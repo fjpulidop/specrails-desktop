@@ -42,7 +42,7 @@ Ce qui est passager n'arrête pas une Spec. Elle affiche **En pause** et pourquo
 | **En pause : service indisponible** | Le service du fournisseur |
 | **En pause : compte non connecté** | Que vous vous connectiez : [À traiter](../getting-started/7-the-inbox.md) indique quoi faire |
 | **En pause : l’agent échoue** | Que son agent fonctionne à nouveau. Au bout d'une demi-heure, À traiter vous le signale |
-| **En pause : limite de dépenses** | Qu'une [limite de dépenses](../insights/1-spend-and-limits.md#daily-budget) se réinitialise, ou que vous la releviez |
+| **En pause : limite de dépense** | Qu'une [limite de dépense](../insights/1-spend-and-limits.md#daily-budget) se réinitialise, ou que vous la releviez |
 
 Elle réessaie au bout d'une minute, puis de moins en moins souvent, et au moins toutes les demi-heures. Une seule Spec essaie pour toutes celles qui attendent la même chose. **Réessayer** lance un essai tout de suite.
 

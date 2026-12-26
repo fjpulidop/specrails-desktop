@@ -13,7 +13,7 @@ Le bouton **À traiter** de la barre de titre (**Cmd+Shift+I**, **Ctrl+Alt+I** s
 | **Des remarques de revue bloquent encore** | Les revues sont épuisées et des remarques bloquent toujours. Livrez avec les remarques sous les yeux, ou continuez à travailler |
 | **Chaîne en attente d'une Spec arrêtée**, **Chaîne retenue** | Une [chaîne](../building/4-chains.md) ne peut pas continuer tant que vous n'agissez pas |
 | **Plus personne ne la construit** | L'ordinateur qui construisait une Spec ou une chaîne n'est plus l'un des vôtres. Vous pouvez [la continuer sur celui-ci](../cloud/2-several-computers.md#continue-here) |
-| Une limite de dépenses atteinte | Les rails attendent que la limite se réinitialise ou que vous la releviez. Voir [les limites de dépenses](../insights/1-spend-and-limits.md#daily-budget) |
+| Une limite de dépense atteinte | Les rails attendent que la limite se réinitialise ou que vous la releviez. Voir [les limites de dépense](../insights/1-spend-and-limits.md#daily-budget) |
 | **Compte non connecté**, **L’agent échoue à chaque fois**, **Git a besoin de vous** | Les Specs construites seules ont besoin d'un agent, ou de Git, et vous seul pouvez régler le problème. La ligne indique quoi faire et vaut pour toutes : faites-le, cliquez sur **Réessayer** et elles [continuent](../building/1-live-or-alone.md#waits) |
 | **Échec de la synchronisation Jira** | Le déplacement d'une Spec n'a pas pu atteindre son ticket Jira. Voir [Jira](../integrations/3-jira-integration.md) |
 | **Attend votre réponse** | Une mission vous pose une question, ou attend le retour de sa connexion |
@@ -34,6 +34,6 @@ Specrails vous prévient quand quelque chose a besoin de vous. La façon dont il
 - **Dans l'application, ailleurs** : un petit toast.
 - **Déjà en train de le regarder** : rien.
 
-Dans **Paramètres ▸ Notifications**, **M'avertir** active ou désactive tout. Sous **M'avertir pour**, choisissez ce dont vous voulez être informé : questions et réponses, revues prêtes (une livraison qui vous attend), échecs (une Spec qui s'est arrêtée ou ne peut pas continuer sans vous), limites de dépenses, et travail terminé pendant votre absence.
+Dans **Paramètres ▸ Notifications**, **M'avertir** active ou désactive tout. Sous **M'avertir pour**, choisissez ce dont vous voulez être informé : questions et réponses, revues prêtes (une livraison qui vous attend), échecs (une Spec qui s'est arrêtée ou ne peut pas continuer sans vous), limites de dépense, et travail terminé pendant votre absence.
 
 Vous pouvez aussi ajouter un son, masquer le **Badge du Dock** (le nombre d'éléments À traiter que vous n'avez pas vus) ou désactiver un projet. Les éléments d'un projet mis en sourdine s'affichent toujours dans À traiter.
