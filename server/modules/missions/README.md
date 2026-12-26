@@ -240,7 +240,7 @@ Core ([the projector](runtime/mission-session-projector.ts)) and for those that 
   command, a path or an output. Moving the plan and waiting for a sub-agent are not calls that count. One that was cut with its
   turn did not fail, though Claude tells it as an error, with words that are for the agent and nobody is shown; the lines that
   it was going to change are not counted.
-- **A picture that a text shows by the path of a file** (`![…](docs/page.png)`) is copied to the attachments of its message
+- **A picture that a text shows by the path of a file** (`docs/page.png`, not an address) is copied to the attachments of its message
   as soon as its words are whole, by the same door and with the same limits as the ones that an agent makes
   (`importAgentGeneratedImage`), with what the text says of it (`writtenAs`), by which each window finds it there: those same
   words tell it, and its row afterwards. Only the files of the mission's folders are looked at: the worktrees of the Spec that

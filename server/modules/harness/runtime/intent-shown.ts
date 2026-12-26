@@ -4,8 +4,9 @@
  * is not going on here.
  */
 import type { SpecRecord } from '../../specs/domain/spec-record'
-import { summarizeSpec, type SpecRecordsEnv, type SpecSummary } from '../../specs/runtime/spec-records'
+import { intentsBeside, planGoneWith, specOfConversation, summarizeSpec, type SpecRecordsEnv, type SpecSummary } from '../../specs/runtime/spec-records'
 import { startingAs } from './about-to-start'
+import { missionOf } from './intent-service'
 import { yesOn } from './kept-agreements'
 import { restOf } from './rest-asked'
 
@@ -49,4 +50,18 @@ export function shownIntent(env: Where, record: SpecRecord): SpecRecord {
 export function summaryOf(env: Where & Pick<SpecRecordsEnv, 'projectHome' | 'repositories' | 'ownership'>, record: SpecRecord, notAccepted?: readonly string[]): SpecSummary {
   const { kept, lapsed } = yesOn(env, { spec: record.id }), starting = record.state === 'saved' && !record.notStarted ? startingAs(env, { spec: record.id }) : undefined, rest = restOf(env, record)
   return { ...summarizeSpec(shownIntent(env, record), notAccepted, env.repositories?.()), ...(starting ? { starting } : {}), ...(record.state !== 'intent' ? {} : kept ? { kept } : lapsed ? { lapsed } : {}), ...(rest ? { rest } : {}) }
+}
+/**
+ * What a mission shows of its Specs: the one it is about, whose summary says the mission that one is in (of a step of a
+ * plan, the plan's: another one, when that took it up); the whole plan that went there from this one; and the other
+ * Intents that this one is defining.
+ */
+export function specsOfMission(env: Parameters<typeof summaryOf>[0], conversationId: string): { id: number; state: SpecRecord['state']; summary: SpecSummary; plan?: { id: string; name: string; conversationId: string }; beside?: SpecSummary[] } | null {
+  const record = specOfConversation(env, conversationId)
+  if (!record) return null
+  const mission = missionOf(env, record), plan = planGoneWith(env, conversationId, record), beside = intentsBeside(env, conversationId, record)
+  return {
+    id: record.id, state: record.state, summary: { ...summaryOf(env, record), ...(mission ? { conversationId: mission } : {}) },
+    ...(plan ? { plan: { id: plan.id, name: plan.name, conversationId: plan.conversationId } } : {}), ...(beside.length ? { beside: beside.map(each => summaryOf(env, each)) } : {}),
+  }
 }
