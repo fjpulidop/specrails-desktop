@@ -143,6 +143,14 @@ export class MissionFrames<Follower extends MissionFollower> {
     mission.toolsAt = this.deps.clock()
   }
 
+  /** What is gathered goes now: before a read that already has it. */
+  tellNow(): void {
+    if (!this.timer) return
+    clearTimeout(this.timer)
+    this.timer = null
+    this.tell()
+  }
+
   /** Every mission with something that has not gone yet. */
   private tell(): void {
     for (const [conversationId, mission] of this.missions) {

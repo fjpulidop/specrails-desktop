@@ -60,6 +60,18 @@ describe('what a phone hears of what the agent says and does', () => {
     ])
   })
 
+  it('sends what it has gathered when it is asked to, once', () => {
+    const { frames, of } = phone()
+    say('Three tests '); say('fail ')
+    expect(of('agent_stream')).toEqual([])
+    bridge.tellMissionsNow()
+    expect(of('agent_stream')).toMatchObject([{ offset: 0, delta: 'Three tests fail ' }])
+    bridge.tellMissionsNow()
+    expect(of('agent_stream')).toHaveLength(1)
+    say('here.\n\n'); vi.advanceTimersByTime(200)
+    expect([...read(frames).values()]).toEqual(['Three tests fail here.\n\n'])
+  })
+
   it('what is said before the work, the work, and what is said after it are three messages, in their order', () => {
     const { frames, of } = phone()
     say('I look at the rules first.'); vi.advanceTimersByTime(200)
