@@ -7,9 +7,9 @@ interface Page {
   url: string; said: string[]; answer: boolean | string
   text(given?: { in?: string }): string; see(text: string | RegExp, given?: { in?: string }): Page; gone(text: string | RegExp, given?: { in?: string }): Page
   value(name: string): string | boolean; options(name: string): string[]; can(name: string, given?: { in?: string }): boolean; appears(text: string): Promise<Page>
-  press(name: string, given?: { in?: string; times?: number }): Promise<Page>; write(name: string, value: unknown, given?: { in?: string }): Promise<Page>; enter(name: string): Promise<Page>
+  press(name: string, given?: { in?: string; times?: number; late?: boolean }): Promise<Page>; write(name: string, value: unknown, given?: { in?: string }): Promise<Page>; enter(name: string, given?: { times?: number; late?: boolean }): Promise<Page>
   choose(name: string, option: string): Promise<Page>; tick(name: string): Promise<Page>; untick(name: string): Promise<Page>
-  go(to: string): Promise<Page>; reload(): Promise<Page>; back(): Promise<Page>; open(to: string): Promise<Page>
+  go(to: string): Promise<Page>; reload(): Promise<Page>; back(given?: { kept?: boolean }): Promise<Page>; open(to: string): Promise<Page>
 }
 const { openPage } = await import('./page.mjs' as string) as { openPage(address: string, given?: { language?: string; storage?: Record<string, string>; headers?: Record<string, string>; cookies?: Record<string, string> }): Promise<Page> }
 
@@ -112,10 +112,13 @@ describe('opening a page in a test', () => {
     await page.write('Name', 'Ana')
     await page.enter('Name')
     expect(all).toHaveLength(1)
-    // The page does not take care of it: the second press books again.
+    // The page does not take care of it: the second press books again, and so does the second Enter.
     await page.write('Name', 'Eva')
     await page.press('Book', { times: 2 })
     expect(all).toHaveLength(3)
+    await page.write('Name', 'Leo')
+    await page.enter('Name', { times: 2 })
+    expect(all).toHaveLength(5)
     const once = await serve({ '/': '<form><input aria-label="Text"><button>Send</button></form><p>0</p><script>let sent = 0; document.forms[0].onsubmit = event => { event.preventDefault(); document.querySelector("button").disabled = true; document.querySelector("p").textContent = ++sent }</script>' })
     ;(await (await openPage(once.url)).press('Send', { times: 2 })).see(/^Send 1$/)
   })
@@ -136,6 +139,16 @@ describe('opening a page in a test', () => {
     ;(await page.press('Pay')).see('paid 1')
     const { url } = await serve({ '/': `<button>One</button><p></p><script>const [one] = document.querySelectorAll('button'), all = []; for (const type of ['click', 'dblclick']) one.addEventListener(type, event => { all.push(type + event.detail); document.querySelector('p').textContent = all.join(' ') }); one.click()</script>` })
     ;(await (await openPage(url)).press('One', { times: 2 })).see('click0 click1 click2 dblclick2')
+  })
+
+  it('goes back to the page as it was left, when it is asked for: browsers often keep it', async () => {
+    const { url } = await serve({ '/': '<p>free</p><button>Pay</button><script>const [said] = document.querySelectorAll("p"); document.querySelector("button").onclick = () => { said.textContent = "paying"; location.href = "/thanks" }; addEventListener("pageshow", event => { if (event.persisted) said.textContent += ", and back" })</script>', '/thanks': '<p>Thanks</p>' })
+    const page = await openPage(url)
+    ;(await page.press('Pay')).see('Thanks')
+    ;(await page.back({ kept: true })).see('paying, and back')
+    ;(await page.press('Pay')).see('Thanks')
+    // Asked for again, it starts anew.
+    ;(await page.back()).see(/^free/)
   })
 
   it('answers what the page asks, yes unless it is told otherwise', async () => {

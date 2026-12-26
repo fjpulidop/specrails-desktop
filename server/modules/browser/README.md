@@ -48,8 +48,11 @@ not there or still is: one line is then a proof, in any project that has pages. 
 
 [tool/page.mjs](tool/page.mjs) is one file without dependencies that a project's own
 tests can use to open its pages as a person would: the project's server answers, the
-page's scripts run, and only what can be read, pressed or filled in is. Nothing is
-drawn: what needs a real browser goes through `$SPECRAILS_BROWSE`.
+page's scripts run, and only what can be read, pressed or filled in is. It also does
+what goes wrong most often: a second press at once or after the page answered
+(`times`, `late`, of a button or of Enter), and going back to the page as the browser
+kept it (`back({ kept: true })`). Nothing is drawn: what needs a real browser goes
+through `$SPECRAILS_BROWSE`.
 
 [runtime/page-driver.ts](runtime/page-driver.ts) says when it is of use: the repository
 has a `package.json` and an HTML page, and none of its packages drives pages or makes

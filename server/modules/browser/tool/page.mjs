@@ -10,7 +10,7 @@
  *   await page.press('Pay', { times: 2 })           // a double click: the second press comes at once, with event.detail 2
  *   await page.press('Pay', { times: 2, late: true })   // the same, when the page has answered the first press by then
  *   await page.write('Email', 'ana@example.com')    // in the field with that label, and leaves it
- *   await page.enter('Email')                       // presses Enter in it
+ *   await page.enter('Email')                       // presses Enter in it; times and late, as with press
  *   await page.choose('Delivery', 'Pick up')        // an option of a list, or of a group
  *   await page.tick('I agree')                      // and untick()
  *   page.see('Total 31.95 €')                       // fails saying what the page shows; gone() is the opposite
@@ -18,6 +18,7 @@
  *   await page.appears('Ready')                     // waits for what arrives by itself
  *   page.text({ in: 'Ana' }), page.value('Email'), page.options('Delivery'), page.can('Pay'), page.url
  *   await page.go('/orders'), page.reload(), page.back(), page.open('/')   // open(): a second tab of the same person
+ *   await page.back({ kept: true })                 // the page as it was left, which browsers often keep: `pageshow`, persisted
  *
  * Each step waits until the page has had the answers it asked for, and fails with what its scripts threw, or with why
  * the browser would not send a form. Nothing is drawn: sizes, colours and what covers what are for a real browser.
@@ -538,11 +539,12 @@ class Page {
     }
   }
   note(entry, isReplaced) { if (!isReplaced || this.at < 0) this.entries.length = ++this.at; this.entries[this.at] = entry }
-  move(by) { const entry = this.entries[this.at + by]; if (entry) { this.at += by; this.next = { to: entry.url, entry } } }
-  async load({ to, entry, isReplaced, method, body }) {
+  move(by, isKept) { const entry = this.entries[this.at + by]; if (entry) { this.at += by; this.next = { to: entry.url, entry, isKept } } }
+  async load({ to, entry, isKept, isReplaced, method, body }) {
     const { visit } = this, tell = type => { visit.url = to; visit.run(() => visit.window.dispatchEvent(new PageEvent(type, { state: entry?.state ?? null }))) }
     if (entry && entry.visit === visit) return tell('popstate')
     if (visit && !method && !isReplaced && !entry && to.includes('#') && to.split('#')[0] === visit.url.split('#')[0]) { this.note({ url: to, visit }); return tell('hashchange') }
+    if (isKept && entry?.visit) { this.visit = entry.visit; return this.visit.run(() => this.visit.window.dispatchEvent(new PageEvent('pageshow', { persisted: true }))) }
     const { answer, url } = await this.ask(to, { method, body, headers: { accept: 'text/html' } }), text = await answer.text()
     for (const cancel of visit?.timers.values() ?? []) cancel()
     this.visit = new Visit(this, url.includes('#') ? url : url + new URL(to).hash)
@@ -607,20 +609,23 @@ class Page {
   /** Whether something with that name is there to be pressed. */
   can(name, { in: near } = {}) { try { return !isDisabled(this.button(name, near)) } catch { return false } }
 
-  async press(name, { in: near, times = 1, late = false } = {}) {
+  /** Does it as often as somebody in a hurry: each time on what is there by then, the same thing or the one that took its name and its place. */
+  async hurry(find, work, { times = 1, late = false }) {
     await this.settle()
     const { visit } = this
-    let button = this.button(name, near)
-    if (isDisabled(button)) assert.fail(`${quote(name)} cannot be pressed: it is disabled. ${this.shows()}`)
-    for (let detail = 1; detail <= times; detail++) {
-      visit.run(() => { fire(button, 'pointerdown'); fire(button, 'mousedown', { detail }); if (button.matches(`button, a[href], ${FIELDS}`)) button.focus(); fire(button, 'pointerup'); fire(button, 'mouseup', { detail }); button.click({ detail }); if (detail === 2) fire(button, 'dblclick', { detail }) })
+    let item = find()
+    for (let turn = 1; turn <= times; turn++) {
+      visit.run(() => work(item, turn))
       await (late ? this.settle() : new Promise(resolve => setImmediate(resolve)))
-      // The next press falls on what is there by then: the same button, or the one that took its name and its place.
       if (visit !== this.visit) break
-      if (!button.isConnected) try { button = this.button(name, near) } catch { break }
-      if (isDisabled(button) || !isShown(button)) break
+      if (!item.isConnected) try { item = find() } catch { break }
+      if (isDisabled(item) || !isShown(item)) break
     }
     return this.settle()
+  }
+  async press(name, { in: near, ...often } = {}) {
+    const find = () => { const button = this.button(name, near); if (isDisabled(button)) assert.fail(`${quote(name)} cannot be pressed: it is disabled. ${this.shows()}`); return button }
+    return this.hurry(find, (button, detail) => { fire(button, 'pointerdown'); fire(button, 'mousedown', { detail }); if (button.matches(`button, a[href], ${FIELDS}`)) button.focus(); fire(button, 'pointerup'); fire(button, 'mouseup', { detail }); button.click({ detail }); if (detail === 2) fire(button, 'dblclick', { detail }) }, often)
   }
   async write(name, value, { in: near } = {}) {
     return this.act(() => {
@@ -628,16 +633,14 @@ class Page {
       return () => { field.focus(); fire(field, 'keydown', { key }); field.value = text; fire(field, 'input', { data: text }); fire(field, 'keyup', { key }); if (field.value !== before) fire(field, 'change'); field.blur() }
     })
   }
-  async enter(name, { in: near } = {}) {
-    return this.act(() => {
-      const field = this.field(name, near), key = { key: 'Enter', code: 'Enter', cancelable: true }
-      return () => {
-        field.focus()
-        const button = field.form?.elements.find(one => /^(submit|image)$/.test(one.type))
-        if (fire(field, 'keydown', key) && field.localName === 'input' && field.form) { if (button) button.click(); else field.form.requestSubmit() }
-        fire(field, 'keyup', key)
-      }
-    })
+  async enter(name, { in: near, ...often } = {}) {
+    const key = { key: 'Enter', code: 'Enter', cancelable: true }
+    return this.hurry(() => this.field(name, near), field => {
+      field.focus()
+      const button = field.form?.elements.find(one => /^(submit|image)$/.test(one.type))
+      if (fire(field, 'keydown', key) && field.localName === 'input' && field.form) { if (button) button.click(); else field.form.requestSubmit() }
+      fire(field, 'keyup', key)
+    }, often)
   }
   async choose(name, option, { in: near } = {}) {
     await this.settle()
@@ -654,7 +657,7 @@ class Page {
 
   async go(to) { this.next = { to: new URL(to, this.visit?.url).href }; return this.settle() }
   async reload() { this.next = { to: this.url, isReplaced: true }; return this.settle() }
-  async back() { this.move(-1); return this.settle() }
+  async back({ kept: isKept = false } = {}) { this.move(-1, isKept); return this.settle() }
   async open(to) { return new Page(this.person).go(new URL(to, this.url).href) }
 }
 
