@@ -278,7 +278,8 @@
       "laterFirst_one": "独自构建时也会采用这个回答。再按一次即可继续",
       "laterFirst_other": "独自构建时也会采用这些回答。再按一次即可继续"
     },
-    "wentOn": "这个 Intent 在另一个任务中继续：请在那里阅读、修改并同意它。"
+    "wentOn": "这个 Intent 在另一个任务中继续：请在那里阅读、修改并同意它。",
+    "planWentOn": "这个计划在另一个任务中继续，所有步骤都在那里。"
   },
   "autoCheck": {
     "explain": "它会采用推荐的回答，处理读者标出的问题，然后保存为 Spec。如果还剩下只有你能回答的问题，它会停下来问你。",
@@ -653,6 +654,7 @@
   "actions": {
     "more": "更多操作",
     "openConversation": "打开它的对话",
+    "openMission": "打开任务",
     "rules": "更改它的规则",
     "rulesHint": "此 Spec 在 Rail 上的上限和其他规则。",
     "close": "关闭它",

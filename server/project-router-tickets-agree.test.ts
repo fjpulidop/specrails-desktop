@@ -42,7 +42,7 @@ import { defineIntent } from './modules/specs/domain/intent-card'
 import { newChain } from './modules/specs/domain/spec-chain'
 import { AGENT, SPECRAILS } from './modules/specs/domain/spec-history'
 import type { SpecRecord } from './modules/specs/domain/spec-record'
-import { readSpecChain, readSpecRecord, writeSpecChain, writeSpecRecord } from './modules/specs/runtime/spec-record-store'
+import { deleteSpecChain, readSpecChain, readSpecRecord, writeSpecChain, writeSpecRecord } from './modules/specs/runtime/spec-record-store'
 import { changeSpec } from './modules/specs/runtime/spec-records'
 import { readNotes, readSpecWorkspace, writeNotes } from './modules/harness/runtime/spec-workspace'
 import { createSpecHistory } from './modules/specs/runtime/spec-history'
@@ -867,7 +867,13 @@ describe('a yes in the words of the person', () => {
     expect((await request(app).get(`${api}/spec-records`)).body.records).toHaveLength(1)
     expect((await inWords(id, 'guárdalo', 'save', {}, agent(other))).body.detail).toContain('since the Intent last changed')
     // Both missions know where it is.
+    const whereItIs = async () => (await request(app).get(`${api}/conversations/${mission}/spec`)).body
     for (const conversation of [mission, other]) expect((await request(app).get(`${api}/conversations/${conversation}/spec`)).body).toMatchObject({ id, state: 'intent', summary: { conversationId: other } })
+    // A plan that it becomes a step of there was never a plan of the one it left.
+    writeSpecChain(projectHomeDir('proj'), { ...newChain('K1', { name: 'Customers', specs: [id, await intent({ title: 'Import the customers' }, '')] }, step => ({ id: step, title: String(step), state: 'intent' }), () => undefined, new Date().toISOString()), conversationId: other })
+    expect(await whereItIs()).toMatchObject({ id, summary: { conversationId: other } })
+    expect(await whereItIs()).not.toHaveProperty('plan')
+    deleteSpecChain(projectHomeDir('proj'), 'K1')
     rewrite(id, record => ({ ...record, wordedAt: new Date(Date.now() - 60_000).toISOString() }))
     write('sí, guárdalo'); write('sí, guárdalo', { conversation: other })
     expect((await inWords(id, 'sí, guárdalo')).body.detail).toBe(elsewhere)
@@ -886,6 +892,25 @@ describe('a yes in the words of the person', () => {
     write('la segunda no, déjala')
     expect((await undo(steps[1]!, { words: 'la segunda no, déjala' }, agent())).body.record.state).toBe('intent')
     expect(recordOf(steps[0]!).state).toBe('saved')
+  })
+
+  it('is given to a whole plan where another mission took it, and the one it left is told which that is', async () => {
+    const steps = [await intent({ title: 'Import the customers' }, ''), await intent(), await intent({ title: 'Print the customers' }, '')], other = createAgentConversation(desktopDb, { provider: 'claude', model: 'haiku' }).id
+    writeSpecChain(projectHomeDir('proj'), { ...newChain('K1', { name: 'Customers in and out', specs: steps }, id => ({ id, title: String(id), state: 'intent' }), () => undefined, new Date().toISOString()), conversationId: mission })
+    const of = async (conversation: string, what: string) => (await request(app).get(`${api}/conversations/${conversation}/${what}`)).body
+    busy.add(other)
+    // Whichever step changes last there, the mission it left names the first one, also when it says no mission by itself.
+    for (const step of [1, 2]) {
+      await post('/spec-intents', { conversationId: other, by: 'agent', spec: steps[step], keep: true, seeing: `Open the list ${step}.` }, agent(other))
+      expect(await of(mission, 'spec')).toMatchObject({ id: steps[0], state: 'intent', summary: { conversationId: other }, plan: { id: 'K1', name: 'Customers in and out', conversationId: other } })
+    }
+    expect(await of(other, 'spec')).not.toHaveProperty('plan')
+    expect([(await of(mission, 'plan')).chain, (await of(other, 'plan')).chain?.id]).toEqual([null, 'K1'])
+    for (const id of steps) rewrite(id, record => ({ ...record, wordedAt: new Date(Date.now() - 60_000).toISOString() }))
+    write('sí, los tres'); write('sí, los tres', { conversation: other })
+    expect((await post('/spec-chains/K1/agree', { then: 'save', words: 'sí, los tres' }, agent())).body.error).toBe('person-only')
+    // What changed there is still to be read, and their yes waits for that.
+    expect((await post('/spec-chains/K1/agree', { then: 'save', words: 'sí, los tres' }, agent(other))).body).toMatchObject({ message: 'sí, los tres', kept: { then: 'save' } })
   })
 
   it('is about one Intent: with several, the call says which', async () => {

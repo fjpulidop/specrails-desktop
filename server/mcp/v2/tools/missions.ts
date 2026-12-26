@@ -252,19 +252,19 @@ async function readMission(ctx: V2CallContext, id: string): Promise<MissionRead>
 
 /**
  * The Spec a mission defines, has saved or builds (`GET /conversations/:id/spec`); null when it has none.
- * `mission`: the one it goes on in, when that is another: it was defined here, and that one took it up or builds it.
+ * `mission`: the one it goes on in, when that is another: it was defined here, and that one took it up or builds it. `chain`: the plan it is a step of, when all of it went there.
  */
-interface MissionSpec { ref: Ref; id: number; state: string; mission?: Ref; summary: Row }
+interface MissionSpec { ref: Ref; id: number; state: string; mission?: Ref; chain?: Ref; summary: Row }
 
 async function missionSpec(ctx: V2CallContext, row: ProjectRow | null, id: string): Promise<MissionSpec | null> {
   if (!row) return null
   try {
     const body = record(await apiCall(ctx, 'GET', `/projects/${enc(row.id)}/conversations/${enc(id)}/spec`))
-    const specId = Number(body.id), summary = record(body.summary), goesOnIn = str(summary.conversationId)
-    return Number.isSafeInteger(specId) ? { ref: formatRef('spec', specId, row.slug), id: specId, state: String(body.state ?? ''), ...(goesOnIn && goesOnIn !== id ? { mission: missionRef(goesOnIn) } : {}), summary } : null
+    const specId = Number(body.id), summary = record(body.summary), goesOnIn = str(summary.conversationId), plan = str(record(body.plan).id)
+    return Number.isSafeInteger(specId) ? { ref: formatRef('spec', specId, row.slug), id: specId, state: String(body.state ?? ''), ...(goesOnIn && goesOnIn !== id ? { mission: missionRef(goesOnIn) } : {}), ...(plan ? { chain: formatRef('chain', plan, row.slug) } : {}), summary } : null
   } catch { return null }
 }
-const whatSpec = ({ ref, state, mission }: MissionSpec): Pick<MissionSpec, 'ref' | 'state' | 'mission'> => ({ ref, state, ...(mission ? { mission } : {}) })
+const whatSpec = ({ ref, state, mission, chain }: MissionSpec): Pick<MissionSpec, 'ref' | 'state' | 'mission' | 'chain'> => ({ ref, state, ...(mission ? { mission } : {}), ...(chain ? { chain } : {}) })
 
 /**
  * The plan of several Specs a mission defined, how far it is and, finished, that it is (`GET /conversations/:id/plan`); null when it has none.

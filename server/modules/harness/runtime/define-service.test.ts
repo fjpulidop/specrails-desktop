@@ -6,7 +6,7 @@ import { changeIntentPart, type DefineInput } from '../../specs/domain/intent-ca
 import type { Said, SpecRecord } from '../../specs/domain/spec-record'
 import { PERSON } from '../../specs/domain/spec-history'
 import { listSpecChains, listSpecRecords } from '../../specs/runtime/spec-record-store'
-import { changeSpec, loadSpec } from '../../specs/runtime/spec-records'
+import { changeSpec, loadSpec, saveChain } from '../../specs/runtime/spec-records'
 import { readStore } from '../../specs/runtime/ticket-store'
 import type { BuildEnv } from './build-service'
 import { presentByAgent, type DefiningPorts, type PresentedByAgent, type PresentedFrom, type WhatIsPresented } from './define-service'
@@ -161,6 +161,13 @@ describe('an Intent that goes on in another mission', () => {
     // Named again by its number, a step stays one of the plan.
     await send({ conversationId: 'another', spec: 2, intent: { keep: true, outcome: 'It is read from a CSV file.' } })
     expect([missions(2), draftPlanOf(env, 'another')?.specs]).toEqual([[undefined, 'another'], [1, 2]])
+  })
+  it('stays in its plan once that is being built, and whoever changed it is told where its card is', async () => {
+    await send({ plan: 'Lists', steps: [INTENT, { ...INTENT, title: 'Import customers' }] })
+    saveChain(env, { ...listSpecChains(env.projectHome)[0]!, state: 'running' })
+    const { intents } = await send({ conversationId: 'another', spec: 2, intent: { keep: true, outcome: 'It is read from a file.' } }, { isOutside: () => true })
+    expect(intents[0]!.left).toEqual([expect.stringContaining('It is a step of a plan that is already being built, and stays in it')])
+    expect([now(2).outcome, missions(2), now(2).cameFrom, listSpecChains(env.projectHome)[0]!.conversationId]).toEqual(['It is read from a file.', [undefined, undefined], undefined, 'conv'])
   })
   it('is not guessed from a name that is none, nor corrected where there is nothing', async () => {
     await expect(send({ spec: 'the first', intent: INTENT })).rejects.toThrow('spec is the number of a card, as in spec: 12, and "the first" is none.')

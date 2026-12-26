@@ -320,6 +320,10 @@ describe('specrails_specs(record)', () => {
     const one = await action.handler(ctx(), { options: { op: 'summaries', conversation: 'conv 1' } }) as { data: { records: unknown[] } }
     expect(api).toHaveBeenLastCalledWith(expect.anything(), 'GET', '/projects/p1/conversations/conv%201/spec')
     expect(one.data.records).toEqual([{ id: 7, state: 'building', conversationId: 'conv 1', ref: 'spec:proj/7' }])
+    // The plan that went to another mission with it is one of its own, by its name.
+    api.mockResolvedValueOnce({ id: 7, state: 'intent', plan: { id: 'K1', name: 'Customers', conversationId: 'conv-9' }, summary: { id: 7, state: 'intent', conversationId: 'conv-9' } })
+    const went = await action.handler(ctx(), { options: { op: 'summaries', conversation: 'conv 1' } }) as { data: { records: unknown[] } }
+    expect(went.data.records).toEqual([{ id: 7, state: 'intent', conversationId: 'conv-9', plan: { id: 'K1', name: 'Customers', conversationId: 'conv-9' }, ref: 'spec:proj/7' }])
     // A mission that has no Spec is an answer, not a failure; anything else still fails.
     api.mockResolvedValueOnce({})
     expect((await action.handler(ctx(), { options: { op: 'summaries', conversation: 'conv-2' } }) as { data: { records: unknown[] } }).data.records).toEqual([])

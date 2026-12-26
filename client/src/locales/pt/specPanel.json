@@ -278,7 +278,8 @@
       "laterFirst_one": "Construído sozinho, vai também com essa resposta. Prima de novo para continuar",
       "laterFirst_other": "Construído sozinho, vai também com essas respostas. Prima de novo para continuar"
     },
-    "wentOn": "Este Intent continua noutra missão: leia-o, altere-o e dê o seu sim lá."
+    "wentOn": "Este Intent continua noutra missão: leia-o, altere-o e dê o seu sim lá.",
+    "planWentOn": "Este plano continua noutra missão, com todos os seus passos."
   },
   "autoCheck": {
     "explain": "Usa as respostas recomendadas, resolve o que o leitor assinala e guarda o Intent. Se ficar algo que só a si cabe decidir, detém-se e pergunta-lhe.",
@@ -653,6 +654,7 @@
   "actions": {
     "more": "Mais ações",
     "openConversation": "Abrir a conversa da Spec",
+    "openMission": "Abrir missão",
     "rules": "Alterar as regras",
     "rulesHint": "O limite e as restantes regras de um rail, para esta Spec.",
     "close": "Fechá-la",
