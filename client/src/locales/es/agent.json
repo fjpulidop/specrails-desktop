@@ -379,6 +379,15 @@
     "exportTranscript": "Exportar transcripción (.txt)",
     "exportTranscriptSuccess": "Exportación de transcripción iniciada",
     "exportTranscriptFailed": "No se pudo exportar la transcripción",
+    "transcript": {
+      "mission": "Misión",
+      "id": "ID de la misión",
+      "project": "Proyecto",
+      "path": "Ruta del proyecto",
+      "exported": "Exportada el",
+      "messages": "Mensajes",
+      "none": "Sin mensajes."
+    },
     "delete": "Eliminar misión",
     "deleteFailed": "No se pudo eliminar la misión",
     "fork": "Crear un fork"
@@ -418,7 +427,7 @@
     "stop": "Detener proceso",
     "stopCommand": "Detener {{command}}",
     "stopFailed": "No se pudo detener el proceso. Inténtalo de nuevo.",
-    "truncated": "Se muestra una ventana limitada de logs. Puede faltar salida anterior o parte de líneas largas. Copiar y descargar incluyen sólo esta vista.",
+    "truncated": "Se muestra una ventana limitada de logs. Puede faltar salida anterior o parte de líneas largas. Copiar y descargar incluyen solo esta vista.",
     "paused": "Vista pausada. El proceso sigue funcionando.",
     "loadFailed": "No se pudieron cargar los logs. Puede haber vencido su retención; se conserva la salida ya cargada.",
     "retry": "Reintentar",
@@ -429,7 +438,7 @@
     "noMatches": "No hay salida que coincida.",
     "empty": "Todavía no hay salida.",
     "lineCount": "{{count}} de {{total}} líneas",
-    "exportHint": "La exportación incluye sólo el filtro actual y la salida conservada.",
+    "exportHint": "La exportación incluye solo el filtro actual y la salida conservada.",
     "status": {
       "starting": "Iniciando",
       "running": "En ejecución",

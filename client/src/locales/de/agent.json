@@ -379,6 +379,15 @@
     "exportTranscript": "Transkript exportieren (.txt)",
     "exportTranscriptSuccess": "Transkriptexport gestartet",
     "exportTranscriptFailed": "Transkript konnte nicht exportiert werden",
+    "transcript": {
+      "mission": "Mission",
+      "id": "Missions-ID",
+      "project": "Projekt",
+      "path": "Projektpfad",
+      "exported": "Exportiert am",
+      "messages": "Nachrichten",
+      "none": "Keine Nachrichten."
+    },
     "delete": "Mission löschen",
     "deleteFailed": "Mission konnte nicht gelöscht werden",
     "fork": "Fork erstellen"

@@ -41,7 +41,7 @@ import {
   setAgentMessageIntent,
   isAgentMessageIntentKind,
   isIntentStatusFor,
-  searchAgentConversations,
+  searchMissions,
   MISSION_SEARCH_DEFAULT_LIMIT,
   MISSION_SEARCH_MAX_LIMIT,
 } from '../../agents/runtime/agent-store'
@@ -269,7 +269,7 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
 
   // Mission search (search-missions-in-palette): title + user/assistant content,
   // one row per conversation, title hits first. Blank `q` is a client bug → 400.
-  router.get('/search', (req: Request, res: Response) => {
+  router.get('/search', async (req: Request, res: Response) => {
     const q = typeof req.query.q === 'string' ? req.query.q.trim() : ''
     if (!q) {
       res.status(400).json({ error: 'q is required' })
@@ -279,7 +279,9 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     const limit = Number.isFinite(rawLimit) && rawLimit > 0
       ? Math.min(MISSION_SEARCH_MAX_LIMIT, Math.floor(rawLimit))
       : MISSION_SEARCH_DEFAULT_LIMIT
-    res.json({ results: searchAgentConversations(desktopDb, q, limit) })
+    const abort = new AbortController()
+    res.on('close', () => { if (!res.writableEnded) abort.abort() })
+    res.json({ results: await searchMissions(desktopDb, q, limit, abort.signal) })
   })
 
   router.get('/active-turns', (_req: Request, res: Response) => {

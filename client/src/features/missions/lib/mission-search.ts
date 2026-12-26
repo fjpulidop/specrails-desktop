@@ -31,7 +31,7 @@ export interface MissionSearchRow {
 /** Lowercase + strip combining diacritics — the same folding the server index
  *  applies, so a client title match and a server hit agree. */
 export function foldText(value: string): string {
-  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u00a0/g, ' ').toLowerCase()
 }
 
 /**

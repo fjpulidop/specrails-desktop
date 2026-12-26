@@ -379,6 +379,15 @@
     "exportTranscript": "Esporta trascrizione (.txt)",
     "exportTranscriptSuccess": "Esportazione della trascrizione avviata",
     "exportTranscriptFailed": "Impossibile esportare la trascrizione",
+    "transcript": {
+      "mission": "Missione",
+      "id": "ID missione",
+      "project": "Progetto",
+      "path": "Percorso del progetto",
+      "exported": "Esportata il",
+      "messages": "Messaggi",
+      "none": "Nessun messaggio."
+    },
     "delete": "Elimina missione",
     "deleteFailed": "Impossibile eliminare la missione",
     "fork": "Crea un fork"
@@ -751,7 +760,7 @@
     "history": "Cronologia",
     "peakValue": "Picco {{value}}",
     "historyHint": "Un punto ogni 3 s mentre la missione lavorava. Passa il mouse su una linea per vedere ora e valore.",
-    "cpuShareHint": "Di tutto il Mac ({{cores}} core): 100 % significa tutti i core occupati."
+    "cpuShareHint": "Di tutto il Mac ({{cores}} core): 100% significa tutti i core occupati."
   },
   "contextUsage": {
     "tokens": "{{used}} / {{window}}",

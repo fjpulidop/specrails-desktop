@@ -81,7 +81,7 @@
   },
   "toolbar": {
     "newSpec": "新しい Spec",
-    "newSpecTooltip": "新しい Spec (⌘↵)"
+    "newSpecTooltip": "新しい Spec（⌘↵）"
   },
   "search": {
     "placeholder": "Spec を検索",

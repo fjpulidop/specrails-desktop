@@ -55,7 +55,7 @@
     "costUnavailableTooltip": "提供商已完成这些调用，但未提供足以确定成本的遥测数据。",
     "trackingStarted": "追踪始于 {{date}}",
     "trackingStartedFallback": "首次调用后开始追踪",
-    "emptyState": "当前筛选窗口内暂无调用。",
+    "emptyState": "此期间暂无调用。",
     "segmentTitle": "{{label}}：{{value}}",
     "apiEquivalent": "按 API 计价的等值估算",
     "statInvocations": "调用",
@@ -82,7 +82,7 @@
   "providerCard": {
     "title": "按提供商",
     "description": "<tilde>~</tilde> = 按本地价格估算。",
-    "noCost": "此时间窗口内暂无成本记录。",
+    "noCost": "此期间暂无成本记录。",
     "segmentTitle": "{{label}}：{{value}}（{{count}}）",
     "costUnavailable": "成本不可用",
     "costUnavailableTooltip": "此提供商已运行，但未提供足以确定成本的遥测数据。",
