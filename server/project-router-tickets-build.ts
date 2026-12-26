@@ -51,6 +51,7 @@ import { mergeSpec, resolveSpec, specMergeView, type MergeResult, type ResolvePo
 import { PROVIDER_DEFAULT_MODEL } from './modules/specs/runtime/spec-models'
 import { verificationForAgent, type CheckCommand } from './modules/harness/domain/verification'
 import { LIVE_START_TEXT } from './modules/harness/domain/instructions'
+import type { NotBuildable } from './modules/harness/domain/intent-answer'
 import { isolatedRepositoryTarget, prepareIsolatedWorktree } from './modules/delivery/runtime/isolated-worktree'
 import { createAgentConversation, getAgentConversation, lastSaidByAgent } from './modules/agents/runtime/agent-store'
 import { whereToSee, type AppUrls } from './modules/terminals/runtime/app-urls'
@@ -124,6 +125,12 @@ async function withoutCommits(project: Parameters<typeof getProjectRepositories>
   const all = getProjectRepositories(project).filter(({ kind }) => kind === 'git')
   const found = await Promise.all(repositoriesToBuildIn(record, all).map(async ({ id, name, path: folder }) => { const bare = await readWithoutCommits(folder); return bare ? [{ id, name, ...bare }] : [] }))
   return found.flat().length ? { noCommits: found.flat() } : {}
+}
+
+/** What only the person can put right before anything is built in the project. */
+export async function whyNotBuildable(project: Parameters<typeof getProjectRepositories>[0], record: SpecRecord): Promise<NotBuildable | undefined> {
+  if (!getProjectRepositories(project).some(({ kind }) => kind === 'git')) return 'no-git'
+  return (await withoutCommits(project, record)).noCommits ? 'no-commits' : undefined
 }
 
 /** The repositories of a project a Spec can be built in: its Git ones (a context folder holds no work of its own). */

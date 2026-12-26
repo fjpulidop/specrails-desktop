@@ -25,7 +25,7 @@ import { loadSpec, type SpecChange, type SpecRecordsEnv } from './modules/specs/
 import { typedOnCard } from './person-words'
 import type { ProjectRoutesDeps } from './project-router-helpers'
 import { getProjectRepositories } from './project-repositories'
-import { buildEnvOf } from './project-router-tickets-build'
+import { buildEnvOf, whyNotBuildable } from './project-router-tickets-build'
 import { announceSpec, requireParsedTicketIdParam, specFailure as fail } from './project-router-tickets-shared'
 import { specStateEffects } from './spec-state-effects'
 import type { LocalTicket, SpecChainUpdatedMessage, TicketCreatedMessage } from './types'
@@ -85,7 +85,8 @@ export function registerDefiningRoutes(deps: ProjectRoutesDeps, { envOf, view }:
         const ports: DefiningPorts = { ...readingPortsOf(deps, req, env), onStored, onPlan }
         const { records, intents, refused, chain } = await presentByAgent(author, env, { ...(conversationId ? { conversationId } : {}), spec, intent: input as DefineInput, ...(step === undefined ? {} : { step }), ...(steps === undefined ? {} : { steps }), ...(plan === undefined ? {} : { plan }) }, { repositories: getProjectRepositories(project), gaps: () => projectBases(context).gaps({ by: whoLooks(req) }), pictures: picturesOf(conversationId), ...wordsIn(req, words) }, ports)
         if (!records.length) { res.status(409).json({ error: 'missing-field', detail: refused.map(({ reason }) => reason).join(' ') || 'There is no step in it.' }); return }
-        res.status(intents[0]!.created ? 201 : 200).json({ ...standing(req, standingOf(env, records[0]!)), created: intents[0]!.created, intents, refused, ...(chain ? { plan: chainView(env, chain) } : {}) })
+        const notBuildable = await whyNotBuildable(project, records[0]!)
+        res.status(intents[0]!.created ? 201 : 200).json({ ...standing(req, standingOf(env, records[0]!)), created: intents[0]!.created, intents, refused, ...(chain ? { plan: chainView(env, chain) } : {}), ...(notBuildable ? { notBuildable } : {}) })
         return
       }
       if ((step !== undefined || plan !== undefined) && !conversationId) { res.status(409).json({ error: 'missing-field', detail: 'A plan belongs to a conversation: step and plan need conversationId.' }); return }
