@@ -52,6 +52,7 @@ describe('operator core — non-negotiable rules stay always loaded', () => {
     'nothing of the real world is made up': ['(a price, an address, a legal text) are theirs or the project\'s, never made up', 'it stays empty until they give it'],
     'a drawing nobody asked for': ['A screen that changes shape, or the way through several, is drawn unasked', 'not a text or a colour'],
     'work of several builds': ['this is only the first, something they can open and try', '`later` says the rest', 'If they ask for the whole plan, read `chains`'],
+    'what is said to be theirs is theirs': ['all they wrote, copied, whenever it answers or asks for something', 'a decision wholly theirs has asked: true'],
     'the yes is theirs': ['Agreeing is theirs', '`specrails_mission(agree)` with those words', 'A yes to something else is not one', 'nor a question, thanks, or one with something to do first', 'all they wrote, copied'],
     'what is not an Intent': ['diagnosis first, never a restart', 'they never become specs'],
     'reporting': ['Be concise', 'Announce cost before spending; announce risk before destroying', 'short paragraphs separated by blank lines', 'prefix the cost with `~`', 'unavailable when Kimi reports none', 'offer the problem report'],
@@ -164,7 +165,7 @@ describe('the person\'s instructions and workspace plans', () => {
     // The core as it is sent when nobody wrote instructions of their own.
     for (const text of ['', '   \n ']) {
       const digest = createHash('sha256').update(buildOperatorSystemPrompt(text)).digest('hex')
-      expect(digest).toBe('afeec14875cc84560e66e8ba88316ec88d1c18b605791c0571a156dda02d9202')
+      expect(digest).toBe('01f253c652c44cea3d8344e490b378d1cf42f65f2aa89b5cf2238e365314bcd7')
     }
   })
 
