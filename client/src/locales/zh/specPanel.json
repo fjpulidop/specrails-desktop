@@ -739,7 +739,7 @@
       "in-chain": "它会随所在的链一起合并。",
       "chain-not-done": "该链尚未完成。"
     },
-    "confirmTitle": "将 {{prs}} 合并到 {{base}}?",
+    "confirmTitle": "将 {{prs}} 合并到 {{base}}？",
     "confirmBody": "Specrails 会按检查通过时的状态将 {{prs}} 合并到 {{base}}。此处无法撤销。",
     "done": "已将 {{prs}} 合并到 {{base}}。",
     "queued": "GitHub 已接受 {{prs}}：队列允许后即会合并。",

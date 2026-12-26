@@ -1,7 +1,7 @@
 import i18n from 'i18next'
 import type { TFunction } from 'i18next'
 import { describe, expect, it } from 'vitest'
-import { LANGUAGE_IDS, setLanguage } from '../../../../lib/i18n'
+import { LANGUAGE_IDS, loadLanguage, setLanguage } from '../../../../lib/i18n'
 import { aboutWords, byHandWords, elapsedWords, goneSince, lastNoticeWords, missionPlaceWords, noticeWords, otherInFull, ownershipWords, reasonWords, placeWords, problemWords, syncWords, valueWords } from '../cloud-words'
 import type { CloudErrorCode, CloudNotice, CloudView, ConflictView, NoticeEnd, ProfileView, SyncProblem, UntrustedView } from '../types'
 import { cloudProject, profile } from './cloud-fixtures'
@@ -116,12 +116,16 @@ describe('the cloud in the person’s words', () => {
     expect(valueWords(t, 'custom', ['settings', 'mode'], 'settings')).toBe('custom')
   })
 
-  it('gives the whole of what is gone as text to keep', () => {
+  it('gives the whole of what is gone as text to keep', async () => {
     const record = { id: 12, title: 'Export', problem: 'It is lost.', outcome: 'It is kept.', criteria: [{ id: 'C1', text: 'As a file.' }, { id: 'C2', text: 'In a second.' }], constraints: ['No server.'], outOfScope: [], proofs: [{ id: 'x' }] }
     expect(otherInFull(t, conflict({ other: { uid: 'u', card: {}, record } }))).toBe('Title: Export\nProblem: It is lost.\nOutcome: It is kept.\nCriteria:\nC1. As a file.\nC2. In a second.\nConstraints: No server.')
     expect(otherInFull(t, conflict({ other: { uid: 'u', card: { title: 'Old', description: 'Of before.' } } }))).toBe('Title: Old\nDescription: Of before.')
     expect(otherInFull(t, conflict({ about: { kind: 'chain', key: 'K1' }, other: { id: 'K1', name: 'First', specs: [3, 4] } }))).toBe('Name: First\nSpecs in order:\n3\n4')
     expect(otherInFull(t, conflict({ other: null }))).toBe('Deleted')
+    await loadLanguage('fr')
+    const criteria = [{ id: 'C1', text: 'Un fichier.' }]
+    expect(otherInFull(i18n.getFixedT('fr', 'cloudProfiles'), conflict({ other: { uid: 'u', card: {}, record: { title: 'Export', criteria: [...criteria, { id: 'C2', text: 'Une seconde.' }] } } })))
+      .toBe('Titre\u00a0: Export\nCritères\u00a0:\nC1. Un fichier.\nC2. Une seconde.')
   })
 
   it('says what is wrong, and with what when it is of one project', () => {

@@ -959,7 +959,7 @@
       "invalid_destination": "目标必须是绝对文件夹路径。",
       "invalid_repository": "这不是此卡片可以克隆的 GitHub 仓库。",
       "public_repository_blocked": "其他所有者的公开仓库：仅在 设置 ▸ AI 提供商 ▸ 任务代理 ▸ 公开 GitHub 仓库 开启时允许。",
-      "repository_access_unknown": "无法判断此仓库是否公开。请登录 GitHub CLI (gh auth login)，或从“添加项目”自行添加。"
+      "repository_access_unknown": "无法判断此仓库是否公开。请登录 GitHub CLI（gh auth login），或从“添加项目”自行添加。"
     },
     "errors": {
       "clone_failed": "无法克隆 {{name}}。请检查仓库、网络和这台电脑的 Git 凭据后重试。已完成的克隆会被重复使用。",

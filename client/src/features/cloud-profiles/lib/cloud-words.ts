@@ -115,6 +115,8 @@ export function placeWords(t: T, { about: { kind }, path }: ConflictView): strin
 /** A value with parts, one per line, without the signs of the file it is stored in. */
 const partsOf = (value: Json): string => typeof value !== 'object' ? String(value) : value === null ? '' : Array.isArray(value) ? value.map(partsOf).join(', ') : Object.entries(value).map(([name, part]) => `${name}: ${partsOf(part)}`).join('\n')
 
+const labelled = (t: T, name: string, value: string): string => t('common:labelled', { label: t(`field.${name}`), value })
+
 type Parts = { [key: string]: Json }
 const partOf = (value: Json, name: string): Json => value !== null && typeof value === 'object' && !Array.isArray(value) ? value[name] ?? null : null
 const CHAIN_STANDING: ReadonlyMap<Json, string> = new Map([['draft', 'plan'], ['running', 'working'], ['held', 'held'], ['done', 'done']])
@@ -151,7 +153,7 @@ function documentWords(t: T, kind: string, value: Json): string {
   const field = (from: Json, name: string): string[] => {
     const said = partOf(from, name)
     const text = Array.isArray(said) ? said.map((item) => { const id = partOf(item, 'id'), words = partOf(item, 'text'); return words === null ? partsOf(item) : `${id === null ? '' : `${String(id)}. `}${String(words)}` }).join('\n') : said === null ? '' : partsOf(said)
-    return text ? [`${t(`field.${name}`)}:${text.includes('\n') ? '\n' : ' '}${text}`] : []
+    return text ? [text.includes('\n') ? `${labelled(t, name, '').trimEnd()}\n${text}` : labelled(t, name, text)] : []
   }
   if (kind === 'chain') return [...field(value, 'name'), ...field(value, 'specs')].join('\n')
   if (kind !== 'spec') return partsOf(value)
@@ -161,7 +163,7 @@ function documentWords(t: T, kind: string, value: Json): string {
 
 /** The side that gave way, in full: what is copied, and what is shown when nothing else can be done with it. */
 export function otherInFull(t: T, { about: { kind }, path, other, together }: ConflictView): string {
-  if (together) return Object.entries(together as Parts).flatMap(([name, value]) => { const words = standingWords(t, kind, name, value); return words ? [`${t(`field.${name}`)}: ${words}`] : [] }).join('\n') || valueWords(t, other, path, kind)
+  if (together) return Object.entries(together as Parts).flatMap(([name, value]) => { const words = standingWords(t, kind, name, value); return words ? [labelled(t, name, words)] : [] }).join('\n') || valueWords(t, other, path, kind)
   return path.length || other === null ? valueWords(t, other, path, kind) : documentWords(t, kind, other)
 }
 

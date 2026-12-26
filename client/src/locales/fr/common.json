@@ -98,6 +98,7 @@
     }
   },
   "estimated": "estimé",
+  "labelled": "{{label}} : {{value}}",
   "help": {
     "learnMore": "En savoir plus",
     "learnMoreAbout": "En savoir plus sur {{topic}}",
