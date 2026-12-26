@@ -40,7 +40,7 @@ import type { MissionConnectors } from './mission-connectors-discovery'
 import { writeClaudeConnectorDenyFile, writeGeminiExcluded } from './mission-connectors-discovery'
 import { installPolicyHookIn, parsePolicyDenial, refreshPolicyHookIn } from '../../agent-policy'
 import { codexDisableOverrides } from './mission-connectors'
-import { mintAgentCapability, revokeAgentCapability } from '../../../mcp/agent-capability'
+import { mintAgentCapability, revokeAgentCapability, stopAgentCapability } from '../../../mcp/agent-capability'
 import { attachmentManager, USER_ATTACHMENT_SYSTEM_NOTE } from '../../../attachment-manager'
 import {
   buildAgentProjectContextBlock,
@@ -2813,7 +2813,8 @@ export class AgentChatManager {
     if (desktopTurn) this._abortedTurns.set(conversationId, by)
     this._summaryAborts.get(conversationId)?.abort()
     const capability = this._steeringCapabilities.get(conversationId)
-    if (capability) revokeAgentCapability(capability)
+    // The program of a Core session stays for the next turns, and it may be starting still: it has to be able to connect.
+    if (capability) (this._coreSessions?.retains(conversationId, capability) ? stopAgentCapability : revokeAgentCapability)(capability)
     this._steeringCapabilities.delete(conversationId)
     this._nativeInputNotifiers.delete(conversationId)
     this._coreSessions?.stopDetached(conversationId, { keepSent: keepQueue })

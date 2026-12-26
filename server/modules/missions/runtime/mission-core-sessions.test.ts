@@ -364,6 +364,38 @@ describe('missions on Core agent sessions', () => {
     expect(manager.isStreaming(conversation.id)).toBe(false)
   })
 
+  it('lets the program of a stopped turn connect, for the next ones, and does nothing more for that turn', async () => {
+    const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+    mcp.spec.mockClear()
+    mcp.remove.mockClear()
+    host.script = (inputId, turnId) => [
+      { type: 'input.state', inputId, state: 'started' },
+      { type: 'session.phase', phase: 'turn' },
+      { type: 'turn.started', turnId, origin: 'user', inputIds: [inputId] },
+    ]
+    const turn = manager.sendMessage(conversation.id, 'long task')
+    await waitFor(() => manager.isStreaming(conversation.id))
+    manager.abort(conversation.id)
+    const stopped = capabilityOf(0)
+    const connects = () => verifyAgentCapability(stopped, { stopped: true }) !== null
+    expect([verifyAgentCapability(stopped), connects()]).toEqual([null, true])
+    host.emit(conversation.id, [{ type: 'turn.completed', turnId: 't1', status: 'stopped', text: '', usage: usage(0.005) }, { type: 'session.phase', phase: 'idle' }])
+    await turn
+    expect(connects()).toBe(true)
+    expect(mcp.remove).not.toHaveBeenCalledWith(conversation.id)
+    // The next turn's takes its place.
+    host.script = (inputId, turnId) => [
+      { type: 'input.state', inputId, state: 'started' },
+      { type: 'session.phase', phase: 'turn' },
+      { type: 'turn.started', turnId, origin: 'user', inputIds: [inputId] },
+      { type: 'turn.completed', turnId, status: 'completed', text: 'done', usage: usage(0.01) },
+      { type: 'session.phase', phase: 'idle' },
+    ]
+    await manager.sendMessage(conversation.id, 'go on')
+    await waitFor(() => doneCount() === 1)
+    expect([connects(), verifyAgentCapability(capabilityOf(1)) !== null]).toEqual([false, true])
+  })
+
   it('marks the turn input read on the server once the Core turn streams output, with no receipt instruction', async () => {
     const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
     host.script = (inputId, turnId) => [

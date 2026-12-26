@@ -209,9 +209,10 @@ export class McpServerManager {
   async handleHttp(req: Request, res: Response): Promise<void> {
     // The external Settings toggle gates third-party clients. Only a live,
     // server-minted per-turn capability identifies the in-app agent and may
-    // bypass it; caller-authored context headers grant no authority.
+    // bypass it; caller-authored context headers grant no authority. That of a
+    // stopped turn connects too; each call is refused where it is dispatched.
     const suppliedCapability = req.headers[AGENT_CAPABILITY_HEADER]
-    const capability = verifyAgentCapability(suppliedCapability)
+    const capability = verifyAgentCapability(suppliedCapability, { stopped: true })
     if (suppliedCapability !== undefined && !capability) {
       res.status(401).json(jsonRpcError('Agent capability expired or was revoked. Start a new mission turn.', -32001))
       return

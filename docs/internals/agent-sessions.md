@@ -124,7 +124,9 @@ MCP: each turn mints a capability and rewrites the conversation's capability
 file; the bridge re-reads it per request, so a resident provider always presents
 the current turn's capability. The capability outlives the turn while
 background work may still call Specrails tools, until the next turn rotates it
-or Core retires the process. Structured MCP specs include the Specrails bridge,
+or Core retires the process. When its turn is stopped nothing more is done with it, and what was being done ends, but it
+still connects: the provider's program may be starting, and one whose server is refused then has no Specrails tools in
+any of the turns that follow (`stopAgentCapability`). Structured MCP specs include the Specrails bridge,
 external servers and app-installed plugin servers.
 
 ### How long a turn takes to begin

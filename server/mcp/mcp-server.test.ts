@@ -9,7 +9,7 @@ import type { ProjectRegistry } from '../project-registry'
 import { McpServerManager } from './mcp-server'
 import { V2_INSTRUCTIONS, V2_IN_APP_INSTRUCTIONS, v2Catalog } from './v2'
 import { AGENT_CAPABILITY_HEADER, AGENT_TIER_HEADER } from '../modules/missions/runtime/agent-tier'
-import { _resetAgentCapabilitiesForTest, mintAgentCapability, revokeAgentCapability } from './agent-capability'
+import { _resetAgentCapabilitiesForTest, mintAgentCapability, revokeAgentCapability, stopAgentCapability } from './agent-capability'
 import { RecoveringHttpTransport, authenticatedFetch } from '../../mcp-bridge/src/http-transport'
 import { connectBridge } from '../../mcp-bridge/src/bridge'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
@@ -262,6 +262,35 @@ describe('McpServerManager (embedded MCP server)', () => {
       expect(bridgeClosed).toBe(false)
       expect((await provider.listTools()).tools.length).toBeGreaterThan(1)
       await provider.close()
+    })
+
+    it('connects a program that was still starting when its turn was stopped, does nothing for it, and serves its next turn', async () => {
+      const turn1 = mintAgentCapability({ conversationId: 'resident', mode: 'live' })
+      const bridge = residentBridge(turn1)
+      stopAgentCapability(turn1)
+      await bridge.client.connect(bridge.transport)
+      expect((await bridge.client.listTools()).tools.map((tool) => tool.name)).toContain('specrails_mission')
+      const ask = () => bridge.client.callTool({ name: 'specrails_projects', arguments: { action: 'list' } })
+      const refused = await ask()
+      expect(refused.isError).toBe(true)
+      expect(JSON.stringify(refused.structuredContent)).toContain('unauthorized')
+      bridge.file.capability = mintAgentCapability({ conversationId: 'resident', mode: 'live' })
+      revokeAgentCapability(turn1)
+      expect((await ask()).isError).toBeFalsy()
+      await bridge.client.close()
+    })
+
+    it('ends the call that a turn was making when it was stopped', async () => {
+      const turn1 = mintAgentCapability({ conversationId: 'resident', mode: 'live' })
+      const bridge = residentBridge(turn1)
+      await bridge.client.connect(bridge.transport)
+      const from = performance.now()
+      const waiting = bridge.client.callTool({ name: 'specrails_wait', arguments: { action: 'until', for: 'any', timeoutMs: 45_000 } })
+      await new Promise((resolve) => setTimeout(resolve, 200))
+      stopAgentCapability(turn1)
+      await waiting
+      expect(performance.now() - from).toBeLessThan(10_000)
+      await bridge.client.close()
     })
 
     it('keeps working when the file changes before the old session is gone', async () => {
