@@ -757,6 +757,7 @@
         "../../missions/runtime/turn-rows",
         "../domain/contract",
         "../domain/merge",
+        "../domain/notice-rule",
         "../ports",
         "./kept-values",
         "./mission-space",
@@ -1831,8 +1832,11 @@
       ],
       "runtime/delivery-waiting.ts": [
         "../../specs/domain/spec-record",
+        "../../specs/runtime/spec-records",
         "./build-service",
+        "./harness-hosts",
         "./rail-view",
+        "./running-jobs",
         "./spec-workspace"
       ],
       "runtime/files-there.ts": [
