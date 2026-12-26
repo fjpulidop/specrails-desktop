@@ -357,6 +357,7 @@
     "findings_other": "{{refs}} sont des constats de revue bloquants.",
     "reviewNone": "Aucune revue n’a encore été faite.",
     "reviewStale": "Le contenu a changé après la dernière revue.",
+    "onlyThere": "Seul {{computer}} sait si ce contenu est vérifié et relu : le travail est là-bas.",
     "verificationNone": "Le contenu actuel n’a pas été vérifié.",
     "verificationFailed": "La dernière vérification de ce contenu n’a pas réussi."
   },

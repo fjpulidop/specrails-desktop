@@ -672,6 +672,23 @@ describe('in a project the person\'s computers share', () => {
     expect((await request(app).get(`${api}/tickets/${id}/build/state`)).body.record.state).toBe('building')
   })
 
+  it('does not judge with what is here the work that another computer has: it says what the Spec tells, and that only that one knows the rest', async () => {
+    const id = await savedSpec(), home = projectHomeDir('proj'), stateOf = async () => (await request(app).get(`${api}/tickets/${id}/build/state`)).body
+    await started(id)
+    storeVerification(home, id, { last: { status: 'failed', candidateHash: 'hash-1', deliverable: false, checks: [], scoped: false, startedAt: '', completedAt: '2026-12-26T10:00:00.000Z' } as never })
+    const here = await stateOf()
+    expect(here.gaps.map((gap: { kind: string }) => gap.kind)).toContain('verification')
+    expect(here).toMatchObject({ lastVerification: { status: 'failed' } })
+    expect(here).not.toHaveProperty('notKnown')
+    ownership.away.set(`#${id}`, 'MacBook')
+    const there = await stateOf()
+    expect(there.gaps.filter((gap: { kind: string }) => gap.kind === 'verification')).toEqual([{ kind: 'verification', notKnown: true, text: 'Only the computer that builds it knows whether its content is verified and reviewed.' }])
+    expect(there.notKnown).toEqual(['lastVerification', 'candidateHash', 'undelivered'])
+    for (const field of ['lastVerification', 'candidateHash', 'verification', 'undelivered']) expect(there, field).not.toHaveProperty(field)
+    // Its record is the same on both: what has no proof yet is said here too.
+    expect(there.gaps[0]).toEqual(here.gaps[0])
+  })
+
   it('cuts a branch the remote does not have yet: a push to one another computer made would be refused', async () => {
     fs.writeFileSync(path.join(tmpDir, 'README.md'), 'x')
     const git = (...args: string[]): string => execFileSync('git', ['-c', 'user.email=t@example.test', '-c', 'user.name=T', '-c', 'commit.gpgsign=false', ...args], { cwd: tmpDir, encoding: 'utf8' }).trim()

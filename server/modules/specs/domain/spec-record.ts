@@ -1143,7 +1143,7 @@ export function followCardMove(record: SpecRecord, status: BoardStatus, now: str
 }
 
 interface VerificationStanding { candidateHash: string; deliverable: boolean; status: string; /** The round of review that read this same content under another name. */ read?: number }
-export interface DeliveryGap { kind: 'proof' | 'amendment' | 'verification' | 'review' | 'findings'; text: string; refs?: string[]; /** There is a proof, and its command came from another computer and is not accepted on this one. */ notAccepted?: true }
+export interface DeliveryGap { kind: 'proof' | 'amendment' | 'verification' | 'review' | 'findings'; text: string; refs?: string[]; /** There is a proof, and its command came from another computer and is not accepted on this one. */ notAccepted?: true; /** Whether this is left is only known on the computer that has its work. */ notKnown?: true }
 /** Why these criteria count as unproven here, whatever another computer saw. */
 export const notAcceptedText = (criteria: readonly string[]): string => `What proves ${criteria.join(', ')} is a command that was written on another computer and is not accepted on this one, so it does not run here. Register a proof of your own, or let the person accept that command when they launch the Spec here.`
 /**
@@ -1165,6 +1165,15 @@ export function deliveryGaps(record: SpecRecord, candidateHash: string | undefin
   else if (!last || !candidateHash || (last.candidateHash !== candidateHash && !(verification?.candidateHash === candidateHash && verification.read === last.round))) gaps.push({ kind: 'review', text: last ? 'The content changed since the last review.' : 'It has not been reviewed yet.' })
   return gaps
 }
+/** The same for one whose work is on another computer: what its record tells, and that only that one knows the rest. */
+export function gapsFromAfar(record: SpecRecord): DeliveryGap[] {
+  return [
+    ...deliveryGaps(record, undefined, undefined).filter(({ kind }) => kind !== 'verification' && (kind !== 'review' || !record.reviews.length)),
+    { kind: 'verification', notKnown: true, text: 'Only the computer that builds it knows whether its content is verified and reviewed.' },
+  ]
+}
+/** What nobody else can say of it, by the names that it has in the answer of how a Spec stands. */
+export const NOT_KNOWN_FROM_AFAR = ['lastVerification', 'candidateHash', 'undelivered'] as const
 
 /** The board status that shows a Spec's state. */
 export function boardStatus(state: SpecState): BoardStatus {

@@ -9,7 +9,7 @@
  * - `verify`: Specrails runs the project's checks and the proofs on the content as it is,
  *   and can register in that same run the proofs it is given.
  */
-import { SpecRecordError, activeCriteria, amend, deliveryGaps, markProofsPassed, notAcceptedText, recordDecision, registerProof, undeliveredChanges, type AmendmentChange, type CriterionKind, type DeliveryGap, type ProofCommand, type ProofKind, type SpecAmendment, type SpecDecision, type Said, type SpecRecord, type SpecRules } from '../../specs/domain/spec-record'
+import { NOT_KNOWN_FROM_AFAR, SpecRecordError, activeCriteria, amend, deliveryGaps, gapsFromAfar, markProofsPassed, notAcceptedText, recordDecision, registerProof, undeliveredChanges, type AmendmentChange, type CriterionKind, type DeliveryGap, type ProofCommand, type ProofKind, type SpecAmendment, type SpecDecision, type Said, type SpecRecord, type SpecRules } from '../../specs/domain/spec-record'
 import { changeSpec, loadSpec, specRules, type SpecChange, type SpecRecordsEnv, type SpecSummary } from '../../specs/runtime/spec-records'
 import { asStandardCheck, measuredBefore, measuredOf, standingOf, withMeasured, type CheckCommand, type VerificationRequest, type VerificationResult, type VerificationStanding } from '../domain/verification'
 import { commandHash } from '../../accepted-commands/domain/command-hash'
@@ -54,6 +54,8 @@ interface SpecState {
   gaps: DeliveryGap[]
   /** Delivered, and the content now is not what went out: there is work to deliver again. */
   undelivered?: true
+  /** What this computer cannot say of it, because its work is on another one. */
+  notKnown?: typeof NOT_KNOWN_FROM_AFAR
 }
 
 function requireWorkspace(env: BuildEnv, id: number): SpecWorkspace {
@@ -87,6 +89,8 @@ function request(env: BuildEnv, id: number, record: SpecRecord, workspace: SpecW
 /** The Spec, the rules in force and what stands between it and a delivery. */
 export async function specState(env: BuildEnv, id: number, options: RunOptions = {}): Promise<SpecState> {
   const { record } = loadSpec(env, id)
+  // A checkout of it that was left here is not what that computer builds, nor what was verified in it.
+  if (record.state !== 'intent' && record.state !== 'saved' && env.ownership?.elsewhere({ spec: id })) return { record, summary: summaryOf(env, record), rules: specRules(env, record).rules, gaps: gapsFromAfar(record), notKnown: NOT_KNOWN_FROM_AFAR }
   const workspace = checkoutsInUse(env.projectHome, id)
   const stored = readStoredVerification(env.projectHome, id)
   let candidateHash: string | undefined

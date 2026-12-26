@@ -357,6 +357,7 @@
     "findings_other": "{{refs}} sind blockierende Review-Befunde.",
     "reviewNone": "Es gab noch kein Review.",
     "reviewStale": "Der Inhalt hat sich nach dem letzten Review geändert.",
+    "onlyThere": "Nur {{computer}} weiß, ob dieser Inhalt verifiziert ist und sein Review hatte: Die Arbeit liegt dort.",
     "verificationNone": "Der aktuelle Inhalt wurde nicht verifiziert.",
     "verificationFailed": "Die letzte Verifizierung dieses Inhalts wurde nicht bestanden."
   },

@@ -357,6 +357,7 @@
     "findings_other": "{{refs}} 是阻塞性的评审发现。",
     "reviewNone": "尚未评审。",
     "reviewStale": "上次评审之后内容有变化。",
+    "onlyThere": "只有 {{computer}} 知道这份内容是否已验证和评审：工作在那台电脑上。",
     "verificationNone": "当前内容尚未验证。",
     "verificationFailed": "这份内容的上次验证未通过。"
   },

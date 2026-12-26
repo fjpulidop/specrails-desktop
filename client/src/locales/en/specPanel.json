@@ -357,6 +357,7 @@
     "findings_other": "{{refs}} are review findings that block.",
     "reviewNone": "It has not been reviewed yet.",
     "reviewStale": "The content changed after the last review.",
+    "onlyThere": "Only {{computer}} knows whether this content is verified and reviewed: the work is there.",
     "verificationNone": "The current content has not been verified.",
     "verificationFailed": "The last verification of this content did not pass."
   },

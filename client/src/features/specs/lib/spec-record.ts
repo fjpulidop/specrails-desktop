@@ -146,8 +146,8 @@ export interface SpecSummary {
 export const goesOnIn = ({ conversationId }: Pick<SpecSummary, 'conversationId'>, here: string | null): string | undefined => conversationId && conversationId !== here ? conversationId : undefined
 
 type DeliveryGapKind = 'proof' | 'amendment' | 'verification' | 'review' | 'findings'
-/** `notAccepted`: there is a proof, and its command came from another computer and is not accepted on this one. */
-export interface DeliveryGap { kind: DeliveryGapKind; text: string; refs?: string[]; notAccepted?: true }
+/** `notAccepted`: there is a proof, and its command came from another computer and is not accepted on this one. `notKnown`: only the computer that has its work knows whether this is left. */
+export interface DeliveryGap { kind: DeliveryGapKind; text: string; refs?: string[]; notAccepted?: true; notKnown?: true }
 /** What is launched, as its commands are asked for. */
 export type CommandTarget = { spec: number } | { chain: string }
 /** A command that building it here would run, written on another computer or a phone and not accepted on this one. `line`: all of it, as it is shown. */
@@ -192,6 +192,8 @@ export interface SpecStanding {
   candidateHash?: string
   verification?: { candidateHash: string; deliverable: boolean; status: string; at: string }
   gaps: DeliveryGap[]
+  /** What this computer cannot say of it, by its name here, because its work is on another one. */
+  notKnown?: ReadonlyArray<'lastVerification' | 'candidateHash' | 'undelivered'>
   supervisor: { last?: RailLogLine; log: RailLogLine[] }
   usage?: SpecUsage
   lastVerification?: LastVerification

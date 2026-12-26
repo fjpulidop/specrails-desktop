@@ -357,6 +357,7 @@
     "findings_other": "{{refs}} はブロックするレビューの指摘です。",
     "reviewNone": "まだレビューされていません。",
     "reviewStale": "最後のレビューの後に内容が変わりました。",
+    "onlyThere": "この内容の検証とレビューが済んでいるかどうかは、{{computer}} だけが知っています。作業内容はそのコンピューターにあります。",
     "verificationNone": "現在の内容は検証されていません。",
     "verificationFailed": "この内容の最後の検証は合格しませんでした。"
   },

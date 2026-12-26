@@ -357,6 +357,7 @@
     "findings_other": "{{refs}} sono rilievi della revisione che bloccano.",
     "reviewNone": "Non c’è ancora stata una revisione.",
     "reviewStale": "Il contenuto è cambiato dopo l’ultima revisione.",
+    "onlyThere": "Solo {{computer}} sa se questo contenuto è verificato e revisionato: il lavoro è lì.",
     "verificationNone": "Il contenuto attuale non è stato verificato.",
     "verificationFailed": "L’ultima verifica di questo contenuto non è stata superata."
   },
