@@ -52,7 +52,8 @@ A turn that carries a verified server-minted capability (a mission agent, `ctx.f
 `buildServer({ inApp: true })`. Settings ▸ MCP's on/off switch gates external clients only.
 
 - **Catalog.** The 11 tools and the first-party `specrails_mission` (`v2/tools/mission.ts`: `plan`,
-  `acknowledge_updates`, `acknowledge_inputs`, `subagent_*`, and the agent's own Spec through `v2/tools/mission-spec.ts`,
+  `acknowledge_updates`, `acknowledge_inputs`, `subagent_*` only in a mission whose sub-agents Specrails launches
+  ([who launches them](agent-sessions.md#sub-agent-runtime-who-launches-them)), and the agent's own Spec through `v2/tools/mission-spec.ts`,
   `mission-intent.ts` and `mission-agree.ts`: `intent`, `agree`, `undo`, `spec`, `decide`, `amend`, `prove`, `review`, `verify`,
   `deliver`, `stop`), all with `alwaysLoad` except
   `DEFERRED_IN_APP_V2_TOOLS` (`specrails_providers`), which keeps Claude Code tool search on. The instructions are
@@ -435,7 +436,15 @@ Each thing that an agent says along a turn is a message of its own, with the wor
 - `lastReply` (also what a wait and `send` give back) is all that the last finished turn said, under the id of its last message,
   where its cards are. While a turn runs, `live` is the end of what it has said so far, and its messages are not the last reply yet.
 - With `fields: ["messages"]` they come one by one. A `turn-work` row says what was done (`read 4, run 3, 1 failed`) and a `turn-end` row
-  how the turn ended (`status`, `code`, the provider's words). Neither counts in `messages`, which is how many things were said.
+  how the turn ended: `status`, `code`, `reason` (why, in the language of the call) and `text`, what the provider said last. Neither
+  counts in `messages`, which is how many things were said. `lastTurn` is that row when it is the last thing that there is.
+- `send`, `create` and `specrails_wait` are told when a turn ends without its answer, also when it had said nothing: `status`
+  `stopped` or `failed` with its `code`, and why in the language of the call ([turn-end.ts](../../server/mcp/v2/core/turn-end.ts)).
+  The codes are those of [why a turn failed](../../server/modules/missions/README.md#why-a-turn-failed), also for a usage limit and
+  a wait for the network, which the mission then gives as its `hold`.
+- `abort` waits until the turn has ended (25 s, `options.waitMs`) and says how: `stopped`, `over` (it had ended before),
+  `stopping` (asked, not ended yet), `unconfirmed` (it did not answer) or `idle`. What waited in the queue is dropped, as with
+  the button of the app, unless `options.keepQueue`. A phone does not wait: it follows the mission.
 - `message` with the id of `lastReply` gives all of that reply, whole. With the id of a `turn-work` row it opens it: its calls, with
   their input and output, read again from the journal of Core. On a computer that does not have that journal it answers `not_found`.
 
@@ -537,7 +546,7 @@ tokens.
   - the whole catalog ≤ 4,300 tokens (Codex shape; it measures 3,923);
   - each tool ≤ 650 (the largest, `specrails_missions`, measures 590);
   - the four always-loaded tools ≤ 1,400 (Claude shape);
-  - the in-app catalog plus instructions ≤ 5,100 (it measures 4,673);
+  - the in-app catalog plus instructions ≤ 5,100 (it measures 4,537; 4,770 where Specrails launches the sub-agents);
   - each output schema ≤ 50, the instructions ≤ 600, field descriptions ≤ 8 words, no ±2^53 integer bounds;
   - the `approxTokens` estimate never more than 10% under the real count.
 

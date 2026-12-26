@@ -22,14 +22,18 @@ export function turnEvents(send: (message: unknown) => void, conversationId: str
   }
   return {
     /** More of what a piece says. */
-    say(delta: string, id = `${turnId}:1`): void {
+    say(delta: string, id = `${turnId}:1`, more: object = {}): void {
       const text = written.get(id) ?? ''
       written.set(id, text + delta)
-      send({ type: 'agent_stream', ...base, messageId: id, startedAt: beginOf(id), offset: text.length, delta, timestamp: now() })
+      send({ type: 'agent_stream', ...base, messageId: id, startedAt: beginOf(id), offset: text.length, delta, ...more, timestamp: now() })
     },
     /** A piece is closed: its row. */
     close(id = `${turnId}:1`, content = written.get(id) ?? '', more: object = {}): void {
       send({ type: 'agent_message', conversationId, message: { ...row(id, 'assistant', content), ...more }, timestamp: now() })
+    },
+    /** What was being written was the error of the provider: it goes, without a row. */
+    withdraw(id = `${turnId}:1`): void {
+      send({ type: 'agent_message_withdrawn', ...base, messageId: id, timestamp: now() })
     },
     call(toolId: string, tool: string, { input, kind = 'tool', id = `${turnId}:work`, ...more }: { input?: string; kind?: WorkKind; id?: string; detail?: string } = {}): void {
       const group = groups.get(id) ?? { kind: 'turn-work', turnId, startedAt: beginOf(id), endedAt: null, calls: 0, running: 0, failed: 0, asked: 0, did: [], canOpen: true }

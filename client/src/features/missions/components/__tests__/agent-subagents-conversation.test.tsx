@@ -174,7 +174,7 @@ describe('mission conversation with Core sub-agents', () => {
     await mount([])
     emit({ type: 'agent_error', conversationId: 'c1', error: 'raw Core text', code: 'policy_unenforceable', provider: 'codex' })
     expect(await within(screen.getByRole('log')).findByText(/Codex can't turn sub-agents off/)).toBeInTheDocument()
-    expect(screen.queryByText(/raw Core text/)).not.toBeInTheDocument()
+    expect(screen.getByText('raw Core text')).not.toBeVisible()
   })
 
   it('shows session notices in the mission and dismisses them', async () => {

@@ -7,7 +7,7 @@
 import type { TFunction } from 'i18next'
 import { formatUsd } from '../../../lib/format-usd'
 import { reasonWords } from '../../cloud-profiles/lib/cloud-words'
-import { notStartedWords, stopReason } from '../../specs/lib/refusal-words'
+import { heldWords, notStartedWords, stopReason } from '../../specs/lib/refusal-words'
 import type { InboxItem } from './inbox-model'
 
 export interface InboxItemText {
@@ -58,6 +58,7 @@ export function inboxItemText(item: InboxItem, t: Translate): InboxItemText {
   if (item.start) return { title, kindLabel, detail: notStartedWords(t as TFunction<never>, item.start) }
   if (item.stop) return { title, kindLabel, detail: stopReason(t as TFunction<never>, item.stop) }
   const chain = item.chain
+  if (chain?.heldStart) return { title, kindLabel, detail: heldWords(t as TFunction<never>, chain) }
   const progress = chain && chain.total > 0 ? String(t('inbox:chain.specs', { done: Math.min(chain.done, chain.total), total: chain.total })) : null
   if (item.kind === 'finished') return { title, kindLabel, detail: [progress, String(t('inbox:chain.unmerged'))].filter(Boolean).join(' · ') }
   return { title, kindLabel, detail: item.detail ? reasonWords(t as TFunction<never>, item.detail) : progress }

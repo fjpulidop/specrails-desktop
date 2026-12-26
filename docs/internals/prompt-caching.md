@@ -25,7 +25,7 @@ then the tool definitions, then the earlier messages. A cache write costs about
 | --- | --- | --- |
 | System prompt: the operator core ([agent-operator-prompt.ts](../../server/modules/missions/runtime/agent-operator-prompt.ts)) or, in a build session, the build instructions ([instructions.ts](../../server/modules/harness/domain/instructions.ts)), the person's instructions, the slots line, the sub-agent or delegation addendum | Core `session.open` / `session.update` `systemPrompt` (Codex, Gemini and Kimi missions: the cwd instructions file) | the configuration changes: instructions edited, sub-agents switched, slots declared |
 | Session configuration: model, effort, policy with the MCP server list | Core `session.update`, every turn | the configuration changes |
-| Specrails tool definitions (in-app `tools/list`) | the provider, from the Specrails MCP server | a new app version |
+| Specrails tool definitions (in-app `tools/list`) | the provider, from the Specrails MCP server | a new app version, or "Run sub-agents with" changing who launches them (what is for sub-agents is listed only where Specrails does) |
 | The user turn | Core `session.send` | every turn (below) |
 | Steering | `session.send` `steer`: fixed instructions and the messages | per steer |
 
@@ -36,7 +36,7 @@ The user turn, in order ([agent-chat-manager.ts](../../server/modules/missions/r
 3. The project snapshot ([agent-context-resolver.ts](../../server/modules/missions/runtime/agent-context-resolver.ts)), or a one-line pointer to the one the session already holds.
 4. A review the build agent must address, once (rides the next user turn).
 5. The open plan, and what happened out of the agent's sight since its last turn ([turn-news.ts](../../server/modules/missions/runtime/turn-news.ts)).
-6. The telemetry line (build session): the only volatile values. In a mission, the line that asks for a first word (`OPENING_NOTE`), always the same.
+6. The telemetry line (build session): the only volatile values. In a mission, the line that asks for a first word (`openingNote`), always the same with each provider; before it, only after a turn that the person stopped, that what they asked there is not pending.
 7. The person's message, attachments and resolved references.
 
 Two calls leave nothing in the cache, because nobody sends the same text twice: a question to a
@@ -139,7 +139,9 @@ more than the writes. Run the harness for today's numbers.
   - the snapshot only when it changed, never on a session that does not hold
     it, the header once in a seeded turn;
   - same inputs, same bytes;
-  - the same Specrails `tools/list` for every in-app session.
+  - the same Specrails `tools/list` for every in-app session with the same sub-agent setting; that it does not change
+    from one turn of a mission to the next, nor in its build, is in
+    [mission-flow-turns.test.ts](../../server/modules/missions/runtime/mission-flow-turns.test.ts).
 - [agent-context-resolver.test.ts](../../server/modules/missions/runtime/agent-context-resolver.test.ts):
   the snapshot free of clock and key order; `projectSnapshotForTurn` and
   `rememberProjectSnapshot` case by case.

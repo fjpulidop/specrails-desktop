@@ -5,11 +5,13 @@ import { toast } from 'sonner'
 import { SendHorizontal, History, Square, X, Check, Pencil, ListTree, Activity, Zap, Paperclip } from 'lucide-react'
 import { useAgentChat } from '../context/AgentChatContext'
 import { useActiveQueued, useIsStreaming } from '../hooks/useAgentLive'
+import { useSessionHostAhead } from '../hooks/useSessionHostAhead'
 import { useAgentWorkspace } from '../context/AgentWorkspaceContext'
 import { useBackgroundProcesses } from '../../background/context/BackgroundProcessesContext'
 import { useDesktop } from '../../../hooks/useDesktop'
 import { blockMissionTransfer } from '../lib/mission-view-state'
 import { useMissionWindows } from '../context/MissionWindowsContext'
+import { useFocusToComposer } from '../hooks/useFocusToComposer'
 import { API_ORIGIN } from '../../../lib/origin'
 import { uploadAgentAttachment, deleteAgentAttachment, findMissionFiles, renewAgentSessionWithSummary, SessionRenewError, type AgentAttachment } from '../lib/agent-api'
 import { ApiResponseError } from '../../../lib/api-response'
@@ -130,6 +132,18 @@ const EMPTY_REFERENCES: AgentInlineReference[] = []
 /** Renewal refusals the app explains in the person's language (same set as the context ring's). */
 const RENEW_REFUSALS = new Set(['MISSION_BUSY', 'MISSION_IN_INTENT', 'MISSION_ARCHIVED', 'NOTHING_TO_SUMMARIZE', 'RENEWAL_CANCELLED', 'SHUTTING_DOWN'])
 const EMPTY_ATTACHMENTS: AgentAttachment[] = []
+
+function StopButton({ onPress }: { onPress: () => void }) {
+  const { t } = useTranslation('agent')
+  const button = useRef<HTMLButtonElement>(null)
+  useFocusToComposer(button)
+  return (
+    <button ref={button} type="button" onClick={onPress} aria-label={t('stop')} title={t('stop')}
+      className="inline-flex h-8 w-8 items-center justify-center shrink-0 rounded-full bg-destructive p-1.5 text-destructive-foreground transition-colors hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/50 focus-visible:ring-offset-1 focus-visible:ring-offset-card">
+      <Square className="h-4 w-4" fill="currentColor" />
+    </button>
+  )
+}
 
 /**
  * Shared agent composer — controls row (project · provider · model · effort · tier),
@@ -264,6 +278,7 @@ export function AgentComposer({
   // EMPTY compose screen) — never the app's active project.
   const gitProjectId = active ? active.pinned_project_id : draftPinnedProjectId
   const pinnedProjectId = gitProjectId
+  useSessionHostAhead(pinnedProjectId, input !== '' && !blocked)
   // The mission extension's mode (a Spec being built): Interrupt is available as a secondary
   // action of a busy send, and the git strip shows the Spec's branch.
   const conversationMode = useMissionConversationMode(active?.id ?? null, active?.pinned_project_id ?? null)
@@ -851,6 +866,7 @@ export function AgentComposer({
     try {
       const result = await send(textForTurn, {
         ...opts,
+        ...(attached.length ? { attachments: attached } : {}),
         queueId: requestIdentity.queueId,
         ...(deliveryMode ? { deliveryMode } : {}),
         ...(agentTurn ? { agentBusy: true } : {}),
@@ -1027,8 +1043,8 @@ export function AgentComposer({
           <MissionPlanPill messages={messages} />
         </MissionElsewhereStrip>
       </MissionOrders>
-      {/* Split view: the row of the git bar, so that it lines up with the composers beside it. */}
-      <div aria-hidden className="mt-1.5 hidden h-[22px] [[data-mission-split-layout]_&]:block" />
+      {/* As far from the end of the window, and in split view in line with the composers beside it. */}
+      <AgentGitBar projectId={null} />
     </div>
   )
 
@@ -1318,12 +1334,7 @@ export function AgentComposer({
               onModel={value => { void setModel(value).catch(() => notifyError(t('errors.modelSwitchFailed'))) }}
               onEffort={value => { void setEffort(value).catch(() => notifyError(t('errors.effortSwitchFailed'))) }} />
         {/* Stop remains separate from Send/Save so typing never hides it. */}
-        {busy && (
-          <button type="button" onClick={() => void abort()} aria-label={t('stop')} title={t('stop')}
-            className="inline-flex h-8 w-8 items-center justify-center shrink-0 rounded-full bg-destructive p-1.5 text-destructive-foreground transition-colors hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/50 focus-visible:ring-offset-1 focus-visible:ring-offset-card">
-            <Square className="h-4 w-4" fill="currentColor" />
-          </button>
-        )}
+        {busy && <StopButton onPress={() => void abort()} />}
         {inQueueEdit ? (
           <button
             type="button"
@@ -1389,13 +1400,8 @@ export function AgentComposer({
         </div>
       </div>
       {/* Git strip: current branch (switchable) + last commit of the mission's
-          pinned project, or the branch of the Spec the mission builds. Hidden
-          without a project or outside a git repo. */}
-      {gitProjectId
-        ? <AgentGitBar projectId={gitProjectId} branchOverride={conversationMode?.gitBranch ?? null} />
-        // Split view: reserve the git bar's row so side-by-side composers line up
-        // (a mission without a project has none). Single view keeps its height.
-        : <div aria-hidden className="hidden h-[22px] mt-1.5 [[data-mission-split-layout]_&]:block" data-testid="agent-git-bar-spacer" />}
+          pinned project, or the branch of the Spec the mission builds. */}
+      <AgentGitBar projectId={gitProjectId} branchOverride={conversationMode?.gitBranch ?? null} />
       {selectedProcess && selectedProcess.chatId === activeId && selectedProcess.projectId === backgroundProjectId && (
         <BackgroundProcessLogsModal
           process={backgroundProcessHistory.find(process => backgroundProcessKey(process) === backgroundProcessKey(selectedProcess)) ?? selectedProcess}

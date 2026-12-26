@@ -1,6 +1,7 @@
 // What a turn leaves in its mission, from Core's journal to the messages and the windows: through the real mission
 // manager, its Core sessions and the app's database. Only Core's own process is simulated.
 import { EventEmitter } from 'events'
+import os from 'os'
 import { Readable } from 'stream'
 import express from 'express'
 import request from 'supertest'
@@ -8,11 +9,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('child_process', () => ({ spawn: vi.fn(), execSync: vi.fn(), execFileSync: vi.fn(), execFile: vi.fn() }))
 vi.mock('tree-kill', () => ({ default: vi.fn() }))
+vi.mock('../../../binary-probe', async (original) => ({ ...await original<object>(), binaryOnPathAsync: vi.fn(async () => true) }))
 vi.mock('./agent-cwd-manager', () => ({ ensureAgentCwd: () => '/tmp/agent-cwd-test', ensureAgentConversationCwd: (id: string) => `/tmp/agent-cwd-test/conversations/${id}` }))
 vi.mock('../../../agent-mcp-config', () => ({ prepareAgentMcp: vi.fn(() => ({ extraArgs: [], env: {} })), prepareAgentMcpSpec: vi.fn(() => []), removeAgentCapabilityFile: vi.fn() }))
 vi.mock('../../../attachment-manager', () => ({ attachmentManager: { getClaudeArgsAgent: vi.fn(async () => ({ textBlocks: [], imagePaths: [] })), deleteAllAgent: vi.fn(async () => {}), importAgentGeneratedImage: vi.fn((_id: string, path: string) => ({ id: `att:${path}` })) }, USER_ATTACHMENT_SYSTEM_NOTE: '' }))
 
 import { spawn as mockSpawn } from 'child_process'
+import { binaryOnPathAsync } from '../../../binary-probe'
 import type { DbInstance } from '../../../db'
 import { initDesktopDb } from '../../../desktop-db'
 import { _resetAgentCapabilitiesForTest, revokeAgentCapability } from '../../../mcp/agent-capability'
@@ -21,6 +24,8 @@ import { getAdapter } from '../../../providers/registry'
 import { SessionRequestError, type InitializeResult, type SessionEvent, type SessionEventEnvelope, type SessionHostClient } from '../../agent-sessions'
 import { SessionHostRegistry } from '../../agent-sessions/runtime/session-host-registry'
 import { createAgentConversation, listAgentMessages } from '../../agents/runtime/agent-store'
+import { bindQuotaStore } from '../../provider-quota/runtime/quota-reports'
+import { createQuotaStore, realTimers } from '../../provider-quota/runtime/quota-store'
 import { AgentChatManager } from './agent-chat-manager'
 import { createAgentChatRouter } from './agent-chat-router'
 import { getSessionCursor } from './agent-session-store'
@@ -42,6 +47,9 @@ class FakeCore implements SessionHostClient {
   script: (turnId: string, inputId: string) => Body[] = () => []
   /** Whether a stop ends the turn. */
   stops = true
+  /** Whether a turn begins as soon as its input is given; else when `begin` says it. */
+  starts = true
+  begin: () => void = () => {}
   open: { sessionId: string; turnId: string } | null = null
   private events = new Set<(envelope: SessionEventEnvelope) => void>()
 
@@ -58,7 +66,7 @@ class FakeCore implements SessionHostClient {
     }
     if (method === 'session.events' || method === 'session.snapshot') {
       if (!journal) throw new SessionRequestError('Unknown session', { code: 'session_not_found', retryable: false })
-      return (method === 'session.events' ? { events: journal.filter(({ seq }) => seq > Number(params.afterSeq)), hasMore: false } : { lastSeq: journal.length, status: 'open', phase: 'idle', openTurn: null, inputs: {} }) as T
+      return (method === 'session.events' ? { events: journal.filter(({ seq }) => seq > Number(params.afterSeq)), hasMore: false } : { lastSeq: journal.length, status: 'open', phase: this.open ? 'turn' : 'idle', openTurn: this.open && { turnId: this.open.turnId, inputIds: [] }, inputs: {} }) as T
     }
     if (method === 'session.interrupt' && this.open && this.stops) {
       const { turnId } = this.open
@@ -75,8 +83,11 @@ class FakeCore implements SessionHostClient {
       }
       if (delivery !== 'steer') {
         const turnId = `t${1 + journal!.filter(({ event }) => event.type === 'turn.started').length}`
-        this.open = { sessionId, turnId }
-        setImmediate(() => this.emit(sessionId, [{ type: 'input.state', inputId, state: 'started' }, { type: 'session.phase', phase: 'turn' }, { type: 'turn.started', turnId, origin: 'user', inputIds: [inputId] }, ...this.script(turnId, inputId)]))
+        this.begin = () => {
+          this.open = { sessionId, turnId }
+          this.emit(sessionId, [{ type: 'input.state', inputId, state: 'started' }, { type: 'session.phase', phase: 'turn' }, { type: 'turn.started', turnId, origin: 'user', inputIds: [inputId] }, ...this.script(turnId, inputId)])
+        }
+        if (this.starts) setImmediate(this.begin)
       }
       return { inputId, state: 'accepted' } as T
     }
@@ -106,7 +117,7 @@ const reads = (turnId: string, toolUseId: string, file: string): Body[] => [
   { type: 'turn.tool', turnId, toolUseId, name: 'Read', phase: 'started', input: { file_path: file } },
   { type: 'turn.tool', turnId, toolUseId, name: 'Read', phase: 'completed', output: 'ok' },
 ]
-const ends = (turnId: string, text = '', status: 'completed' | 'failed' = 'completed', extra: Record<string, unknown> = {}): Body[] => [{ type: 'turn.completed', turnId, status, text, usage, ...extra }, { type: 'session.phase', phase: 'idle' }]
+const ends = (turnId: string, text = '', status: 'completed' | 'failed' | 'stopped' = 'completed', extra: Record<string, unknown> = {}): Body[] => [{ type: 'turn.completed', turnId, status, text, usage, ...extra }, { type: 'session.phase', phase: 'idle' }]
 
 describe('the messages of a turn', () => {
   let db: DbInstance, core: FakeCore, manager: AgentChatManager, told: Array<Record<string, unknown>>, mission: string
@@ -130,6 +141,7 @@ describe('the messages of a turn', () => {
   const ask = async (text: string, script: FakeCore['script']): Promise<void> => { core.script = script; await manager.sendMessage(mission, text); await waitFor(() => !manager.isBusy(mission)) }
 
   beforeEach(() => {
+    vi.mocked(binaryOnPathAsync).mockResolvedValue(true)
     _resetAgentCapabilitiesForTest()
     vi.stubEnv('SPECRAILS_MISSION_SUPERVISOR_MS', '0')
     vi.spyOn(console, 'log').mockImplementation(() => {}); vi.spyOn(console, 'warn').mockImplementation(() => {})
@@ -237,6 +249,7 @@ describe('the messages of a turn', () => {
       const turn = manager.sendMessage(mission, 'Write the guide')
       await waitFor(() => heard('agent_stream').length === 1)
       expect(manager.abort(mission)).toBe(true)
+      expect(await manager.howItStops(mission, 5_000)).toBe('stopped')
       await turn
       await waitFor(() => !manager.isBusy(mission))
       expect(rows()).toEqual([['user', 'Write the guide'], ['assistant', 'I begin with the'], ['turn-end', 'stopped stopped']])
@@ -244,21 +257,159 @@ describe('the messages of a turn', () => {
       expect(spent()).toEqual([expect.objectContaining({ status: 'aborted', tokens_in: 100 })])
     })
 
-    it('stopped, and Core does not confirm it: the same, and what Core says of it later changes the row and adds none', async () => {
+    it.each([
+      ['its program tells the agent why, as an error', "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file)."],
+      ['its program says nothing of it', null],
+    ])('stopped in the middle of its work: nothing of it failed, and it counts no line that may not be there (%s)', async (_how, words) => {
+      const begins = (turnId: string, toolUseId: string, name: string, input: unknown): Body => ({ type: 'turn.tool', turnId, toolUseId, name, phase: 'started', input })
+      core.script = (turn) => [begins(turn, 'a', 'Bash', { command: 'npm test' }), begins(turn, 'b', 'Write', { file_path: '/shop/hours.md', content: 'nine to six\n' })]
       core.stops = false
+      const turn = manager.sendMessage(mission, 'Write the opening hours')
+      await waitFor(() => heard('agent_tool').length === 2)
+      const work = heard('agent_tool')[0]!.workId as string
+      manager.abort(mission)
+      core.emit(mission, [...(words === null ? [] : ['a', 'b'].map((toolUseId): Body => ({ type: 'turn.tool', turnId: 't1', toolUseId, name: toolUseId === 'a' ? 'Bash' : 'Write', phase: 'completed', output: words, isError: true }))), ...ends('t1', '', 'stopped')])
+      await turn
+      await waitFor(() => !manager.isBusy(mission))
+      expect(rows()).toEqual([['user', 'Write the opening hours'], ['turn-work', 'run 1, edit 1'], ['turn-end', 'stopped stopped']])
+      expect(JSON.parse(listAgentMessages(db, mission)[1]!.content)).toMatchObject({ calls: 2, running: 0, failed: 0, asked: 0, did: [{ do: 'run', n: 1 }, { do: 'edit', n: 1 }] })
+      expect(JSON.parse(listAgentMessages(db, mission)[1]!.content).did[1]).toEqual({ do: 'edit', n: 1 })
+      const told = [...heard('agent_tool_result'), ...(await manager.workCalls(mission, work))!]
+      expect(told.filter(({ isError, output }) => isError || output)).toEqual([])
+    })
+
+    it('stopped right after it was sent, before Core begins it: it ends as it begins, and says nothing', async () => {
+      core.starts = false
+      const turn = manager.sendMessage(mission, 'Write the guide')
+      await waitFor(() => core.requests.some(({ method }) => method === 'session.send'))
+      expect(manager.abort(mission)).toBe(true)
+      expect([await manager.howItStops(mission, 10), manager.isBusy(mission)]).toEqual(['stopping', true])
+      const how = manager.howItStops(mission, 5_000)
+      core.begin()
+      await turn
+      expect(await how).toBe('stopped')
+      await waitFor(() => !manager.isBusy(mission))
+      expect(rows()).toEqual([['user', 'Write the guide'], ['turn-end', 'stopped stopped']])
+      expect(heard('agent_error')).toEqual([])
+      expect(spent()).toEqual([expect.objectContaining({ id: `core-turn:${mission}:t1`, status: 'aborted' })])
+    })
+
+    it('stopped before Core begins it, with something added to it meanwhile: that is not said to the agent either', async () => {
+      core.starts = false
+      const turn = manager.sendMessage(mission, 'Write the guide')
+      await waitFor(() => core.requests.some(({ method }) => method === 'session.send'))
+      await manager.sendMessage(mission, 'With the opening hours', { deliveryMode: 'steer', queueId: 'q-2' })
+      manager.abort(mission)
+      core.begin()
+      await turn
+      await waitFor(() => !manager.isBusy(mission))
+      expect(core.requests.filter(({ method }) => method === 'session.send')).toHaveLength(1)
+      expect(rows()).toEqual([['user', 'Write the guide'], ['user', 'With the opening hours'], ['turn-end', 'stopped stopped']])
+      expect(heard('agent_queue_cleared')).toEqual([expect.objectContaining({ messages: [expect.objectContaining({ content: 'With the opening hours', delivery_status: 'cancelled' })] })])
+    })
+
+    it('stopped before Core begins it, and something else written while it stops: that is answered, in a turn of its own', async () => {
+      core.starts = false
+      const turn = manager.sendMessage(mission, 'Write the guide')
+      await waitFor(() => core.requests.some(({ method }) => method === 'session.send'))
+      manager.abort(mission)
+      const next = manager.sendMessage(mission, 'Only the opening hours', { deliveryMode: 'steer', queueId: 'q-2' })
+      core.begin()
+      core.starts = true
+      core.script = (id) => [says(id, 'From nine to six.'), ...ends(id)]
+      await Promise.all([turn, next])
+      await waitFor(() => !manager.isBusy(mission))
+      expect(rows()).toEqual([['user', 'Write the guide'], ['turn-end', 'stopped stopped'], ['user', 'Only the opening hours'], ['assistant', 'From nine to six.']])
+    })
+
+    it.each([
+      ['after', 'the next one goes on in that session, and does not say it again', true],
+      ['before', 'the next one says it', false],
+    ])('the first of a mission, stopped %s its provider was given it: %s', async (_when, _then, isGiven) => {
+      core.starts = false
+      const sent = () => core.requests.flatMap(({ method, params }) => (method === 'session.send' ? [params.input as { inputId: string; text: string }] : []))
+      const turn = manager.sendMessage(mission, 'Write the guide')
+      await waitFor(() => sent().length === 1)
+      manager.abort(mission)
+      if (isGiven) { core.emit(mission, [{ type: 'session.provider-ref', providerSessionRef: 'theirs' }]); core.begin() } else core.emit(mission, [{ type: 'input.state', inputId: sent()[0]!.inputId, state: 'interrupted' }])
+      await turn
+      await waitFor(() => !manager.isBusy(mission))
+      core.starts = true
+      await ask('And the opening hours?', (id) => [says(id, 'From nine to six.'), ...ends(id)])
+      expect(sent()[1]!.text).toContain('And the opening hours?')
+      expect(sent()[1]!.text.includes('Write the guide')).toBe(!isGiven)
+      expect(rows()).toEqual([['user', 'Write the guide'], ['turn-end', 'stopped stopped'], ['user', 'And the opening hours?'], ['assistant', 'From nine to six.']])
+    })
+
+    describe('stopped, and Core does not confirm it', () => {
+      const asked = [['user', 'Write the guide'], ['assistant', 'I begin with the'], ['turn-end', 'failed stop_unconfirmed']]
+      beforeEach(async () => {
+        core.stops = false
+        core.script = (turn) => [says(turn, 'I begin with the ')]
+        const turn = manager.sendMessage(mission, 'Write the guide')
+        await waitFor(() => heard('agent_stream').length === 1)
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+        let how: Promise<string>
+        try { manager.abort(mission, { by: 'budget' }); how = manager.howItStops(mission, 45_000); await vi.advanceTimersByTimeAsync(60_000) } finally { vi.useRealTimers() }
+        expect(await how).toBe('unconfirmed')
+        await turn
+        await waitFor(() => !manager.isBusy(mission))
+      })
+
+      it('says that, and not that it was stopped', () => {
+        expect([rows(), spent()]).toEqual([asked, []])
+        expect(heard('agent_error')).toEqual([expect.objectContaining({ code: 'stop_unconfirmed', stored: true })])
+      })
+
+      it.each([
+        ['stopped', {}, 'stopped budget'],
+        ['failed', { error: 'The model is overloaded' }, 'failed other'],
+      ] as const)('and says how it ended when Core does (%s), in the same place', async (status, extra, end) => {
+        const row = listAgentMessages(db, mission).at(-1)!.id
+        core.emit(mission, ends('t1', '', status as 'failed', extra))
+        await waitFor(() => spent().length === 1)
+        expect(rows()).toEqual([asked[0], asked[1], ['turn-end', end]])
+        expect(listAgentMessages(db, mission).at(-1)!.id).toBe(row)
+        expect(heard('agent_system_row').at(-1)).toMatchObject({ messageId: row, status, code: end.split(' ')[1] })
+      })
+
+      it('and goes on saying it of a turn that went on to its end', async () => {
+        core.emit(mission, [says('t1', 'opening hours'), ...ends('t1', '', 'completed')])
+        await waitFor(() => spent().length === 1)
+        expect(rows()).toEqual([asked[0], ['assistant', 'I begin with the opening hours'], asked[2]])
+        expect(spent()).toEqual([expect.objectContaining({ id: `core-turn:${mission}:t1`, tokens_in: 100 })])
+      })
+    })
+
+    it('stopped with something in it that it had not read, which begins nothing: it is one end, of the turn that was seen', async () => {
       core.script = (turn) => [says(turn, 'I begin with the ')]
       const turn = manager.sendMessage(mission, 'Write the guide')
       await waitFor(() => heard('agent_stream').length === 1)
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-      try { manager.abort(mission); await vi.advanceTimersByTimeAsync(60_000) } finally { vi.useRealTimers() }
+      await later()
+      await manager.sendMessage(mission, 'and the prices', { deliveryMode: 'steer', queueId: 'q-2' })
+      await waitFor(() => core.requests.filter(({ method }) => method === 'session.send').length === 2)
+      const late = (core.requests.filter(({ method }) => method === 'session.send')[1]!.params.input as { inputId: string }).inputId
+      manager.abort(mission)
+      await waitFor(() => core.journals.get(mission)!.some(({ event }) => event.type === 'turn.completed'))
+      core.open = { sessionId: mission, turnId: 't2' }
+      core.emit(mission, [{ type: 'input.state', inputId: late, state: 'started' }, { type: 'session.phase', phase: 'turn' }, { type: 'turn.started', turnId: 't2', origin: 'user', inputIds: [late] }])
       await turn
       await waitFor(() => !manager.isBusy(mission))
-      const stopped = [['user', 'Write the guide'], ['assistant', 'I begin with the'], ['turn-end', 'stopped stopped']]
-      expect([rows(), spent()]).toEqual([stopped, []])
-      core.emit(mission, [says('t1', 'opening hours'), ...ends('t1', '', 'completed')])
-      await waitFor(() => spent().length === 1)
-      expect(rows()).toEqual([stopped[0], ['assistant', 'I begin with the opening hours'], stopped[2]])
-      expect(spent()).toEqual([expect.objectContaining({ id: `core-turn:${mission}:t1`, tokens_in: 100 })])
+      expect(rows()).toEqual([['user', 'Write the guide'], ['assistant', 'I begin with the'], ['user', 'and the prices'], ['turn-end', 'stopped stopped']])
+      expect(JSON.parse(listAgentMessages(db, mission).at(-1)!.content)).toMatchObject({ turnId: 't1' })
+    })
+
+    it('stopped when the next message had cut another one and has said nothing: what that one said is there once', async () => {
+      core.script = (turn) => turn === 't1' ? [says(turn, 'I will use red.')] : []
+      const turn = manager.sendMessage(mission, 'Pick a colour')
+      await waitFor(() => heard('agent_stream').length === 1)
+      await later()
+      await manager.sendMessage(mission, 'Not red', { deliveryMode: 'steer', interrupt: true, queueId: 'q-2' })
+      await waitFor(() => core.open?.turnId === 't2')
+      manager.abort(mission)
+      await turn
+      await waitFor(() => !manager.isBusy(mission))
+      expect(rows()).toEqual([['user', 'Pick a colour'], ['assistant', 'I will use red.'], ['user', 'Not red'], ['turn-end', 'stopped stopped']])
     })
 
     describe.each([
@@ -281,6 +432,7 @@ describe('the messages of a turn', () => {
         core.open = { sessionId: mission, turnId: 'own-1' }
         await waitFor(() => manager.isBusy(mission))
         cut()
+        expect(await manager.howItStops(mission, 5_000)).toBe('stopped')
         await waitFor(() => !manager.isBusy(mission))
         expect(rows().slice(2)).toEqual([['assistant', 'The tests'], ['turn-end', `stopped ${code}`]])
       })
@@ -292,6 +444,7 @@ describe('the messages of a turn', () => {
       await waitFor(() => heard('agent_stream').length === 1)
       core.emit(mission, ends('t1', 'The guide is ready.'))
       manager.abort(mission)
+      expect(await manager.howItStops(mission, 5_000)).toBe('over')
       await turn
       await waitFor(() => !manager.isBusy(mission))
       expect([rows(), spent()]).toEqual([[['user', 'Write the guide'], ['assistant', 'The guide is ready.']], [expect.objectContaining({ status: 'success' })]])
@@ -342,11 +495,82 @@ describe('the messages of a turn', () => {
       expect(heard('agent_system_row').map(({ kind }) => kind)).toEqual(['turn-end'])
     })
 
-    it('failed for the network: its own card says it, and there is no other row', async () => {
-      manager.setNetworkProbe(async () => 'down')
-      await ask('Write the guide', (turn) => ends(turn, 'Connection error.', 'failed', { error: 'Connection error.', failure: { kind: 'provider_unavailable', network: true } }))
-      expect(rows().map(([kind]) => kind)).not.toContain('turn-end')
-      expect(heard('agent_error')).toEqual([expect.not.objectContaining({ stored: true })])
+    describe('failed, with what the provider said last', () => {
+      const OVERLOADED = 'API Error: 529 Overloaded. This is a server-side issue, usually temporary — try again in a moment.'
+      const LOST = 'API Error: Connection refused — a firewall or proxy may be blocking it (ECONNREFUSED)'
+      const told = () => JSON.parse(listAgentMessages(db, mission).at(-1)!.content) as Record<string, unknown>
+
+      it('as Core types it, in the conversation and to whoever is looking', async () => {
+        await ask('Write the guide', (turn) => [says(turn, 'I begin'), ...ends(turn, 'I begin', 'failed', { error: 'Provider process exited (code 1)', failure: { kind: 'signed_out', said: 'Not logged in · Please run /login' } })])
+        expect(rows()).toEqual([['user', 'Write the guide'], ['assistant', 'I begin'], ['turn-end', 'failed signed_out']])
+        expect(told()).toMatchObject({ provider: 'claude', detail: 'Not logged in · Please run /login' })
+        expect(heard('agent_error')).toEqual([expect.objectContaining({ code: 'signed_out', provider: 'claude', error: 'Not logged in · Please run /login', stored: true })])
+      })
+
+      it('and never as said by the agent, when Core gives it so too', async () => {
+        await ask('Write the guide', (turn) => [says(turn, OVERLOADED), ...ends(turn, OVERLOADED, 'failed', { error: OVERLOADED, failure: { kind: 'provider_unavailable', network: false } })])
+        expect(rows()).toEqual([['user', 'Write the guide'], ['turn-end', 'failed service_down']])
+        expect(told().detail).toBe(OVERLOADED)
+        expect(heard('agent_message_withdrawn')).toEqual([expect.objectContaining({ conversationId: mission, turnId: 't1', origin: 'user', messageId: heard('agent_stream')[0]!.messageId })])
+        // Right after something that the agent did say, which stays.
+        await ask('Go on', (turn) => [says(turn, 'I begin with the hours.'), says(turn, `\n\n${OVERLOADED}`), ...ends(turn, OVERLOADED, 'failed', { error: OVERLOADED })])
+        expect(rows().slice(2)).toEqual([['user', 'Go on'], ['assistant', 'I begin with the hours.'], ['turn-end', 'failed service_down']])
+      })
+
+      it('for the network: its own card says it, and nothing else does', async () => {
+        manager.setNetworkProbe(async () => 'down')
+        await ask('Write the guide', (turn) => [says(turn, LOST), ...ends(turn, LOST, 'failed', { error: LOST, failure: { kind: 'provider_unavailable', network: true } })])
+        expect(rows()).toEqual([['user', 'Write the guide'], ['mission-network-wait', 'lost undefined']])
+        expect(told().reason).toBe(LOST)
+        expect(heard('agent_error')).toEqual([expect.objectContaining({ code: 'no_network', provider: 'claude', error: LOST, card: true })])
+      })
+
+      describe('while the limit of the provider is known to be used up', () => {
+        const store = () => createQuotaStore({ timers: realTimers })
+        let quota: ReturnType<typeof store>
+        beforeEach(() => { quota = store(); bindQuotaStore(quota) })
+        afterEach(() => { bindQuotaStore(null); quota.dispose() })
+
+        it('for that limit: its own card says it, also in words that only Core knows', async () => {
+          const said = "API Error: Request rejected (429) · This request would exceed your organization's rate limit of 50 requests per minute."
+          await ask('Write the guide', (turn) => [says(turn, said), ...ends(turn, said, 'failed', { error: said, failure: { kind: 'limit' } })])
+          expect(rows()).toEqual([['user', 'Write the guide'], ['usage-limit', 'undefined undefined']])
+          expect(told()).toMatchObject({ provider: 'claude', message: said })
+          expect(heard('agent_error')).toEqual([expect.objectContaining({ code: 'limit', provider: 'claude', card: true })])
+          expect(quota.view('claude')?.level).toBe('rejected')
+        })
+
+        it('for something else that Core knows: it is not taken for the limit', async () => {
+          await ask('Write the guide', (turn) => ends(turn, '', 'failed', { error: "You've hit your session limit", failure: { kind: 'limit' } }))
+          await ask('And now?', (turn) => ends(turn, '', 'failed', { error: 'Login expired', failure: { kind: 'signed_out' } }))
+          expect(rows().slice(2)).toEqual([['user', 'And now?'], ['turn-end', 'failed signed_out']])
+        })
+      })
+
+      it.each([
+        ['there: it does not start', true, undefined, 'not_started', undefined],
+        ['not there', false, undefined, 'not_installed', undefined],
+        ['there, and says why it does not start', false, { kind: 'not_started', said: "error: unknown option '--made-up'" }, 'not_started', "error: unknown option '--made-up'"],
+      ] as const)('before the turn could begin, with the program of the provider %s', async (_how, isThere, failure, code, detail) => {
+        vi.mocked(binaryOnPathAsync).mockResolvedValue(isThere)
+        core.starts = false
+        const turn = manager.sendMessage(mission, 'Write the guide')
+        await waitFor(() => core.requests.some(({ method }) => method === 'session.send'))
+        const { inputId } = core.requests.find(({ method }) => method === 'session.send')!.params.input as { inputId: string }
+        core.emit(mission, [{ type: 'input.state', inputId, state: 'interrupted', reason: 'crashed', ...(failure ? { failure } : {}) }])
+        await turn
+        await waitFor(() => !manager.isBusy(mission))
+        expect(rows()).toEqual([['user', 'Write the guide'], ['turn-end', `failed ${code}`]])
+        expect(told()).toMatchObject({ provider: 'claude' })
+        expect(told().detail).toBe(detail)
+      })
+
+      it('without its secrets, nor where the home of the person is', async () => {
+        const error = `Incorrect API key provided: sk-ant-api03-abcdefghijklmnopqrstuvwxyz012345, read from ${os.homedir()}/.made-up/auth.json`
+        await ask('Write the guide', (turn) => ends(turn, '', 'failed', { error }))
+        const clean = 'Incorrect API key provided: ***, read from ~/.made-up/auth.json'
+        expect([told().detail, heard('agent_error')[0]!.error]).toEqual([clean, clean])
+      })
     })
 
     it('never begun: that its program could not be started, and not a word of Core', async () => {
@@ -366,6 +590,9 @@ describe('the messages of a turn', () => {
 
     it.each([
       ['its provider asks for a session', { error: 'Invalid API key · Please run /login' }, { code: 'signin', said: 'Invalid API key · Please run /login' }],
+      ['the same, in words that only Core knows', { error: 'Session needed', failure: { kind: 'signed_out' } }, { code: 'signin', said: 'Session needed' }],
+      ['its program is not here', { error: 'Provider process exited (code 127)', failure: { kind: 'not_installed' } }, { code: 'notStarted', said: '' }],
+      ['its program ends in the middle', { error: 'Provider process exited (code 1)', failure: { kind: 'exited', said: 'Out of memory' } }, { code: 'failed', said: 'Out of memory' }],
       ['it says anything else', { error: 'The model does not exist' }, { code: 'failed', said: 'The model does not exist' }],
       ['nothing was said', { error: 'No provider activity before the inactivity limit (600 s)' }, { code: 'silent', said: '' }],
       ['a tool of its work took too long', { error: 'A tool call produced no provider activity before the tool inactivity limit (1800 s)' }, null],
@@ -398,11 +625,14 @@ describe('the messages of a turn', () => {
       core.emit(mission, [{ type: 'turn.started', turnId: 'own-2', origin: 'subagent', inputIds: [] }, says('own-2', 'They pass.'), ...ends('own-2')])
       await waitFor(() => heard('agent_turn_done').length === 2)
       expect(rows().slice(4)).toEqual([['assistant', 'They pass.']])
-      expect(spent()).toHaveLength(3)
+      core.emit(mission, [{ type: 'turn.started', turnId: 'own-4', origin: 'subagent', inputIds: [] }, ...ends('own-4', '', 'failed', { error: 'Login expired', failure: { kind: 'signed_out' } })])
+      await waitFor(() => rows().at(-1)![0] === 'turn-end')
+      expect(rows().slice(5)).toEqual([['turn-end', 'failed signed_out']])
+      expect(spent()).toHaveLength(4)
       // Core ends by itself one that has worked for too long with nobody there: the person has not stopped it.
       const error = 'Stopped at the background time limit after the grace period'
       core.emit(mission, [{ type: 'turn.started', turnId: 'own-3', origin: 'subagent', inputIds: [] }, says('own-3', 'I go on'), { type: 'turn.completed', turnId: 'own-3', status: 'stopped', text: '', usage, error }])
-      await waitFor(() => rows().at(-1)![0] === 'turn-end')
+      await waitFor(() => rows().length === 8)
       expect(rows().at(-1)).toEqual(['turn-end', 'stopped other'])
       expect(JSON.parse(listAgentMessages(db, mission).at(-1)!.content).detail).toBe(error)
     })

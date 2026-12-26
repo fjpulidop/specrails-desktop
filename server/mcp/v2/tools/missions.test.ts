@@ -53,6 +53,9 @@ let queue: Map<string, Row[]>
 let sent: Array<{ id: string; text: string; options: Row }>
 let replyMode: 'reply' | 'silent' | 'error'
 let streaming: string
+/** The stops that the route passed on, and what a mission does with one (null: its turn is over at once, and nothing is heard). */
+let stops: Row[]
+let howItStops: string, waits: number[]
 /** Missions whose agent runs a turn of its own (no Desktop turn). */
 let agentTurns: Set<string>
 /** The delivery supervisor's view per mission. */
@@ -101,7 +104,8 @@ function fakeManager(): AgentChatManager {
     activeTurns: () => ({ turns: [...busy].map((conversationId) => ({ conversationId })), sessions: [] }),
     notifyConversationCreated: () => {},
     notifyTitle: () => {},
-    abort: (id: string) => busy.delete(id),
+    abort: (id: string, options: Row = {}) => { const wasBusy = busy.has(id); stops.push({ id, ...options }); busy.delete(id); return wasBusy },
+    howItStops: async (_id: string, waitMs: number) => { waits.push(waitMs); return howItStops },
     closeCoreSession: async () => {},
     // The router still asks whether a conversation builds through the old Intent session: none does now.
     isFlowActive: () => false,
@@ -176,6 +180,7 @@ beforeEach(async () => {
   fs.mkdirSync(testHome, { recursive: true })
   renewalFake = { state: null, outcome: { status: 'none', reason: 'no-session' }, forces: [] }
   busy = new Set(); queue = new Map(); sent = []; replyMode = 'reply'; streaming = ''; missionSpecs = new Map(); missionPlans = new Map()
+  stops = []; waits = []; howItStops = 'stopped'
   agentTurns = new Set(); liveTurns = new Map(); workCalls = new Map(); supervisors = new Map(); networkWaits = new Map(); networkActions = []; reminders = new Map(); reminderPatches = []
   h = createHarness()
   const app = express()
@@ -417,6 +422,60 @@ describe('specrails_missions: send and wait', () => {
     expect(woke.envelope.summary).toContain(`${ref} replied: P1: shadowBlur per cell.`)
   })
 
+  describe('a turn that did not end by itself', () => {
+    const end = (id: string, status: string, code: string, more: Row = {}) => h.ctx.eventBus.publish({ type: 'agent_system_row', conversationId: id, messageId: 'm1', kind: 'turn-end', turnId: 't1', status, code, provider: 'claude', ...more, timestamp: 'now' } as never)
+    const told = (id: string, text: string) => h.ctx.eventBus.publish({ type: 'agent_done', conversationId: id, fullText: text, timestamp: 'now' } as never)
+    const later = (then: () => void) => { setTimeout(then, 30) }
+
+    it('is not waited for by who sent it, and what it had said is told as cut', async () => {
+      replyMode = 'silent'
+      const [silent, cut] = [mission(), mission()]
+      later(() => { end(silent, 'stopped', 'stopped'); told(cut, 'I begin with the'); end(cut, 'stopped', 'stopped') })
+      const send = async (id: string) => (await missions({ action: 'send', ref: `mission:${id}`, message: 'Write the guide', options: { waitMs: 3_000 } })).envelope as Row
+      const [nothing, half] = await Promise.all([send(silent), send(cut)])
+      expect(nothing.data).toMatchObject({ status: 'stopped', code: 'stopped' })
+      expect(nothing.data.reply).toBeUndefined()
+      expect(nothing.summary).toBe(`mission:${silent} did not finish its turn: You stopped it.`)
+      expect(half.data).toMatchObject({ status: 'stopped', code: 'stopped', reply: { text: 'I begin with the' } })
+      expect(half.summary).toContain('did not finish its turn')
+    })
+
+    it('that a card of the mission tells, as a limit that is used up, is told to who sent it', async () => {
+      replyMode = 'silent'
+      const id = mission()
+      later(() => h.ctx.eventBus.publish({ type: 'agent_error', conversationId: id, error: "You've hit your session limit", code: 'limit', provider: 'claude', card: true, timestamp: 'now' } as never))
+      const { envelope } = await missions({ action: 'send', ref: `mission:${id}`, message: 'Write the guide', options: { waitMs: 3_000 } })
+      expect(envelope.data).toMatchObject({ status: 'failed', code: 'limit', error: "You've hit your session limit" })
+      expect(envelope.summary).toBe(`mission:${id} did not finish its turn: Claude usage limit reached.`)
+    })
+
+    it('is there for whoever reads the mission afterwards: why, and what the provider said last', async () => {
+      const id = mission(), ref = `mission:${id}`
+      say(id, 'user', 'Write the guide')
+      const detail = 'Not logged in · Please run /login'
+      say(id, 'system', JSON.stringify({ kind: 'turn-end', v: 1, turnId: 't1', status: 'failed', code: 'signed_out', provider: 'claude', detail, startedAt: 'a', endedAt: 'b' }))
+      const { envelope } = await missions({ action: 'get', ref, fields: ['messages'] })
+      expect(envelope.data.lastTurn).toEqual({ status: 'failed', code: 'signed_out', reason: 'Claude asks you to sign in', text: detail })
+      expect(envelope.data.messageList.at(-1)).toMatchObject({ card: 'turn-end', status: 'failed', code: 'signed_out', reason: 'Claude asks you to sign in', text: detail })
+      expectUntrusted(envelope, '/data/lastTurn/text')
+      expect((await missions({ action: 'get', ref, lang: 'es' })).envelope.data.lastTurn.reason).toBe('Claude te pide que inicies sesión')
+      // What came after it is what there is now.
+      await missions({ action: 'get', ref, lang: 'en' })
+      say(id, 'user', 'And now?')
+      expect((await missions({ action: 'get', ref })).envelope.data.lastTurn).toBeUndefined()
+    })
+
+    it('wakes who waits for the mission, which says why', async () => {
+      const id = mission(), ref = `mission:${id}`
+      eventJournalFor(h.db, h.ctx.eventBus)
+      h.ctx.eventBus.publish({ type: 'agent_input_started', conversationId: id, queueId: null, timestamp: 'now' } as never)
+      const waiting = call(client, 'specrails_wait', { action: 'until', refs: [ref], timeoutMs: 3_000 })
+      later(() => end(id, 'stopped', 'other_computer'))
+      const { envelope } = await waiting
+      expect(envelope.data).toMatchObject({ timedOut: false, fired: [{ ref, status: 'cancelled', reason: 'Another computer went on with it', data: { code: 'other_computer' } }] })
+    })
+  })
+
   it('a wait right after a new turn starts never returns the previous turn\'s end (no cursor)', async () => {
     const id = mission()
     const ref = `mission:${id}`
@@ -470,6 +529,22 @@ describe('specrails_missions: send and wait', () => {
     const after = await missions({ action: 'get', ref: `mission:${id}`, options: { after: last } })
     expect(after.envelope.data.messageList.at(-1)).toMatchObject({ card: 'turn-end', status: 'failed', code: 'other', text: 'The model is overloaded' })
     expectUntrusted(after.envelope, '/data/messageList/2/text')
+  })
+
+  it('says the names of the files of each message, also of the ones that are on another computer', async () => {
+    const id = mission(), ref = `mission:${id}`
+    const attached = await missions({ action: 'attach', ref, options: { file: 'sign-in.txt', base64: Buffer.from('plan').toString('base64') } })
+    addAgentMessage(h.db, { conversationId: id, role: 'user', content: 'Like this one', attachmentIds: [attached.envelope.data.attachmentId as string] })
+    h.db.prepare('UPDATE agent_messages SET remote_files = ? WHERE id = ?').run('["before.png"]', say(id, 'user', 'It was like this').id)
+    const [, last] = turn(id, 't1', ['I see it.', 'It is done.'])
+    h.db.prepare('UPDATE agent_messages SET remote_files = ? WHERE id = ?').run('["after.png"]', last)
+    const read = await missions({ action: 'get', ref, fields: ['messages'], view: 'detail' })
+    expect(read.envelope.data.messageList.map(({ files }: Row) => files)).toEqual([['sign-in.txt'], ['before.png'], undefined, ['after.png']])
+    expectUntrusted(read.envelope, '/data/messageList/0/files')
+    // A whole reply has the ones of everything that was said in it.
+    const whole = await missions({ action: 'message', ref })
+    expect(whole.envelope.data).toMatchObject({ id: last, files: ['after.png'] })
+    expectUntrusted(whole.envelope, '/data/files')
   })
 
   it('what a running turn has said so far is not its reply yet: `live` tells it', async () => {
@@ -651,6 +726,39 @@ describe('specrails_missions: send and wait', () => {
     expect(aborted.envelope.data.aborted).toBe(true)
   })
 
+  describe('abort', () => {
+    const stop = async (options: Row = {}) => { const id = mission(); busy.add(id); return { id, ...(await missions({ action: 'abort', ref: `mission:${id}`, options })).envelope } as Row }
+
+    it.each([
+      ['stopped', 'Stopped the running turn of'],
+      ['over', 'had ended before it could be stopped'],
+      ['unconfirmed', 'did not answer when it was asked to stop'],
+      ['stopping', 'has not ended yet'],
+    ])('waits for the turn to end and says how: %s', async (status, summary) => {
+      howItStops = status
+      const got = await stop()
+      expect(got.data).toMatchObject({ aborted: true, status })
+      expect(got.summary).toContain(summary)
+      expect(waits).toEqual([25_000])
+    })
+
+    it('answers a phone at once: it follows the mission, and shows the end when it comes', async () => {
+      (h.ctx.sessionState as Row).external = false; (h.ctx.sessionState as Row).companion = true
+      expect([(await stop()).data, waits]).toMatchObject([{ aborted: true, status: 'stopping' }, []])
+    })
+
+    it('drops what waits behind the turn, or lets it go on', async () => {
+      const { id } = await stop()
+      await missions({ action: 'abort', ref: `mission:${id}`, options: { keepQueue: true } })
+      expect(stops).toEqual([{ id, keepQueue: false }, { id, keepQueue: true }])
+    })
+
+    it('says so when nothing was running', async () => {
+      const { envelope } = await missions({ action: 'abort', ref: `mission:${mission()}` })
+      expect(envelope.data).toMatchObject({ aborted: false, status: 'idle' })
+    })
+  })
+
   it('refuses a first-party mission messaging itself', async () => {
     const id = mission()
     const res = await missionsTool.actions.send.handler!({ ...h.ctx, firstPartyAgent: true, originConversationId: id, v2: { target: () => ({ id, ref: `mission:${id}` }), t: (key: string) => key } } as never, { ref: `mission:${id}`, message: 'loop' })
@@ -716,6 +824,9 @@ describe('specrails_missions: get, cards and links', () => {
     expect(plain.envelope.data.spec).toEqual({ ref: 'spec:shop-api/7', state: 'building', mission: `mission:${other}` })
     const whole = await missions({ action: 'get', ref: `mission:${id}`, fields: ['spec'] })
     expect(whole.envelope.data.spec).toMatchObject({ ref: 'spec:shop-api/7', mission: `mission:${other}`, title: 'Dark mode' })
+    // When the whole plan went, which one it is: it is asked for by its ref.
+    missionSpecs.set(id, { id: 7, state: 'intent', plan: { id: 'K1', name: 'Checkout', conversationId: other }, summary: { id: 7, state: 'intent', conversationId: other, title: 'Dark mode', criteria: { total: 3, accepted: 0, proven: 0, judgement: 0 } } })
+    expect((await missions({ action: 'get', ref: `mission:${id}` })).envelope.data.spec).toEqual({ ref: 'spec:shop-api/7', state: 'intent', mission: `mission:${other}`, chain: 'chain:shop-api/K1' })
     // In the one it is in, nothing says so.
     missionSpecs.set(other, { id: 7, state: 'building', summary: { id: 7, state: 'building', conversationId: other, title: 'Dark mode', criteria: { total: 3, accepted: 3, proven: 1, judgement: 0 } } })
     expect((await missions({ action: 'get', ref: `mission:${other}` })).envelope.data.spec).toEqual({ ref: 'spec:shop-api/7', state: 'building' })

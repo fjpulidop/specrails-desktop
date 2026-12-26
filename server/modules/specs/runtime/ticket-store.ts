@@ -19,6 +19,8 @@ export interface Attachment {
   mimeType: string
   size: number
   addedAt: string
+  /** A picture that a text of an agent shows by its path, as the text says it: it is seen there. */
+  writtenAs?: string
 }
 
 export interface Ticket {

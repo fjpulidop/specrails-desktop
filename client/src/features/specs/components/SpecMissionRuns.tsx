@@ -194,6 +194,12 @@ export function useSpecLiveRuns({ conversationId, projectId }: MissionConversati
       if (plan.state !== 'done' || !goesOn) return runs
     }
     if (!spec || !projectId) return runs
+    // They defined it here as a plan, and as a plan it went.
+    if (own?.plan) return [{
+      key: planRunKey(own.plan.id), label: t('chain.label'), title: own.plan.name, state: 'queued', ...CALM,
+      headline: <span data-testid="spec-plan-headline">{t('strip.wentOn')}</span>, panel: <WentOn title={own.plan.name} mission={own.plan.conversationId} />,
+      mode: { label: t('chain.label'), icon: Link2 }, attributes: { 'data-chain-id': own.plan.id },
+    }, ...runs]
     // The standing follows the Spec a moment after its summary: until it is the same Spec, only the summary speaks.
     const known = standing && standing.record.id === spec.id ? standing : null
     const summary = known?.summary ?? spec.summary

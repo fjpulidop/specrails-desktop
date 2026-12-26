@@ -165,5 +165,19 @@
   "hold.stopped_why.signin": "エージェントが作業できませんでした。AI プロバイダーがサインインを求めています。サインインしてから、この Spec をもう一度開始してください。作業内容はそのまま残っています。",
   "hold.stopped_why.notStarted": "エージェントを起動できませんでした。AI プロバイダーのプログラムがこのコンピューターで動きません。インストールされていて開けることを確かめてから、この Spec をもう一度開始してください。",
   "hold.stopped_why.silent": "エージェントが、何も言わず何もしないまま毎回終了しました。作業内容はそのまま残っています。この Spec をもう一度開始するか、ライブで引き継いでください。",
-  "hold.stopped_why.failed": "エージェントが、何もしないうちに毎回失敗しました。エージェントのメッセージ：「{{reason}}」"
+  "hold.stopped_why.failed": "エージェントが、何もしないうちに毎回失敗しました。エージェントのメッセージ：「{{reason}}」",
+  "hold.chain.start_failed": "#{{id}} を開始できませんでした。{{reason}}",
+  "start.repository_has_no_commits": "このプロジェクトのリポジトリにはまだコミットがありません。最初のコミットをしてから、もう一度実装してください。",
+  "start.git_identity_missing": "このコンピューターの Git には、まだあなたの情報がありません。名前とメールアドレス（user.name と user.email）を設定して、もう一度試してください。",
+  "start.closed-before-start": "開始する前に Specrails が終了しました。",
+  "start.no-git-repository": "このプロジェクトには実装に使える Git リポジトリがありません。",
+  "start.no-repository_one": "{{specs}} はどのリポジトリで実装するかを示していません。Spec で選んでください。",
+  "start.no-repository_other": "{{specs}} はどのリポジトリで実装するかを示していません。各 Spec で選んでください。",
+  "start.cloud-offline": "クラウドに接続できません。このプロジェクトの開始には接続が必要です。接続が戻ってからお試しください。",
+  "start.cloud-not-ready": "このコンピューターではクラウドの内容がまだ最新ではありません。少し待ってからお試しください。",
+  "start.cloud-slow-down": "短い時間に Specrails Cloud への要求が多すぎました。少し待ってからもう一度お試しください。",
+  "start.built-elsewhere": "{{computer}} で実装中です。ここで続けるには開いてください。",
+  "start.delivered-elsewhere": "{{computer}} から納品済みです。マージや変更はそのコンピューターで行ってください。ここで続けるには開いてください。",
+  "start.mission-elsewhere": "ミッションは現在 {{computer}} にあります。ここで続けるには開いてください。",
+  "start.earlier-work-elsewhere": "Spec #{{number}} の成果はまだこのコンピューターにありません。そのプルリクエストをマージしてから、もう一度お試しください。"
 }

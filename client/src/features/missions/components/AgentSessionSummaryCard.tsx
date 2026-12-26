@@ -7,12 +7,10 @@
 
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import ReactMarkdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
 import { RefreshCcw } from 'lucide-react'
 import type { SessionSummaryRow } from '../lib/agent-api'
 import { AgentRunEventLine } from './AgentRunEventLine'
-import { MISSION_MARKDOWN_CLASS } from './AgentMessage'
+import { MISSION_MARKDOWN_CLASS, MissionMarkdown } from './AgentMessage'
 
 /** Parse a system row; null when it is not a session summary marker. */
 export function parseSessionSummaryRow(content: string): SessionSummaryRow | null {
@@ -57,7 +55,7 @@ export function AgentSessionSummaryCard({ row }: { row: SessionSummaryRow }) {
             {row.model ? ` · ${row.model}` : ''}
           </p>
           <div className={MISSION_MARKDOWN_CLASS}>
-            <ReactMarkdown remarkPlugins={[remarkGfm]}>{row.summary}</ReactMarkdown>
+            <MissionMarkdown text={row.summary} />
           </div>
         </div>
       )}

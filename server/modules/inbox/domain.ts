@@ -104,6 +104,8 @@ export interface InboxChain {
   /** `stopped`: one of its Specs stopped and the ones behind it wait; `held`: Specrails held it and says why; `done`: all of them are built. */
   standing: 'stopped' | 'held' | 'done'
   heldReason?: string
+  /** Held because one of its Specs could not be started: which one, and what refused it. */
+  heldStart?: { spec: number; reason: string; code?: string; details?: string[] }
   /** The Spec the chain waits on. */
   current?: number
   done: number

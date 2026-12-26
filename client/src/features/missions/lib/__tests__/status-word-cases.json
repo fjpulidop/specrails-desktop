@@ -1,0 +1,37 @@
+[
+  {
+    "of": "the first word is said at once",
+    "is": [[0, "thinking"]],
+    "says": [[0, "thinking"]]
+  },
+  {
+    "of": "one that has been there long enough gives way at once",
+    "is": [[0, "thinking"], [2000, "writing"], [5000, "working"]],
+    "says": [[0, "thinking"], [2000, "writing"], [5000, "working"]]
+  },
+  {
+    "of": "what comes and goes before anybody could read it is not said",
+    "is": [[0, "thinking"], [1000, "working"], [1500, "thinking"], [1510, "working"], [3000, "writing"], [3200, "working"]],
+    "says": [[0, "thinking"], [1000, "working"], [3000, "writing"], [3700, "working"]]
+  },
+  {
+    "of": "after a word that has just come, what is true once it could be read",
+    "is": [[0, "thinking"], [100, "writing"], [400, "working"]],
+    "says": [[0, "thinking"], [700, "working"]]
+  },
+  {
+    "of": "a lost connection is said at once, and for as long as the others when it is back at once",
+    "is": [[0, "thinking"], [1000, "working"], [1100, "retrying"], [1200, "working"]],
+    "says": [[0, "thinking"], [1000, "working"], [1100, "retrying"], [1800, "working"]]
+  },
+  {
+    "of": "stopping is said at once",
+    "is": [[0, "thinking"], [1000, "writing"], [1050, "stopping"]],
+    "says": [[0, "thinking"], [1000, "writing"], [1050, "stopping"]]
+  },
+  {
+    "of": "a message that does not get there, and then does",
+    "is": [[0, "thinking"], [2000, "sending"], [2300, "thinking"]],
+    "says": [[0, "thinking"], [2000, "sending"], [2700, "thinking"]]
+  }
+]

@@ -278,7 +278,8 @@
       "laterFirst_one": "Costruito da solo, va anche con quella risposta. Premi di nuovo per proseguire",
       "laterFirst_other": "Costruito da solo, va anche con quelle risposte. Premi di nuovo per proseguire"
     },
-    "wentOn": "Questo Intent continua in un’altra missione: leggilo, cambialo e dai il tuo sì lì."
+    "wentOn": "Questo Intent continua in un’altra missione: leggilo, cambialo e dai il tuo sì lì.",
+    "planWentOn": "Questo piano continua in un’altra missione, con tutti i suoi passi."
   },
   "autoCheck": {
     "explain": "Usa le risposte consigliate, risolve ciò che il lettore segnala e salva l’Intent. Se resta qualcosa a cui puoi rispondere solo tu, si ferma e te lo chiede.",
@@ -653,6 +654,7 @@
   "actions": {
     "more": "Altre azioni",
     "openConversation": "Apri la sua conversazione",
+    "openMission": "Apri missione",
     "rules": "Cambia le sue regole",
     "rulesHint": "Il limite e le altre regole di un rail, per questa Spec.",
     "close": "Chiudila",
@@ -725,7 +727,7 @@
     "builtElsewhere": "È in costruzione su {{computer}}. Aprila per continuare qui.",
     "deliveredElsewhere": "È stata consegnata da {{computer}}. Uniscila o modificala lì, oppure aprila per continuare qui.",
     "renumbered": "Ora è la Spec #{{number}}: un altro computer aveva già usato quel numero.",
-    "earlierWorkElsewhere": "Il lavoro della Spec #{{number}} non è ancora su questo computer. Integra la sua pull request e riprova.",
+    "earlierWorkElsewhere": "Il lavoro della Spec #{{number}} non è ancora su questo computer. Unisci la sua pull request e riprova.",
     "foreignPullRequest": "La sua pull request non è di nessun repository di questo progetto, quindi non è stata toccata.",
     "notMergeable": "Così com’è ora non si può unire. La Spec dice perché.",
     "openPullRequest": "Apri la pull request",
@@ -750,6 +752,7 @@
     "place": "{{name}} · {{position}}/{{total}}",
     "waitsFor": "Aspetta #{{id}}",
     "heldBySpecrails": "Specrails l’ha messa in pausa: {{reason}}",
+    "startFailed": "#{{id}} non è partita. {{reason}}",
     "heldHint": "Non parte nulla di nuovo finché non viene rilanciata. Una Spec già al lavoro continua.",
     "stoppedAt": "#{{id}} si è fermata. Le Spec dietro aspettano che riprenda.",
     "asksAt": "Tocca a #{{id}}, e prima di costruirla serve qualcosa da te. Aprila: la catena prosegue da lì.",

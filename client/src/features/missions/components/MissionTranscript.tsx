@@ -2,7 +2,7 @@
 // it what the agent is doing now and what waits its turn. It follows its end while it grows.
 import { memo, startTransition, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { motion, AnimatePresence } from 'motion/react'
+import { motion, AnimatePresence, useIsPresent } from 'motion/react'
 import { ArrowDown, MessagesSquare } from 'lucide-react'
 import { PolicyDeniedNotice } from '../../../components/agent-policy/PolicyDeniedNotice'
 import { parsePolicyDeniedRow } from '../../../components/agent-policy/policy-denial'
@@ -15,14 +15,16 @@ import { isLocalEngineId } from '../../providers/lib/provider-capabilities'
 import { useActiveTheme } from '../../settings/context/ThemeContext'
 import { useAgentChat } from '../context/AgentChatContext'
 import { useMissionSession, useMissionSessions } from '../context/MissionSessionsContext'
-import { useActiveLive, useActiveQueued, useLiveStore, usePieceText } from '../hooks/useAgentLive'
+import { useActiveLive, useActiveQueued, useLiveStore, usePiecePictures, usePieceText } from '../hooks/useAgentLive'
 import { useAgentRefActions } from '../hooks/useAgentRefActions'
+import { useFocusToComposer } from '../hooks/useFocusToComposer'
 import { useFollowEnd } from '../hooks/useFollowEnd'
+import { useMessageFiles } from '../hooks/useMessageFiles'
 import { useNewSinceAway } from '../hooks/useNewSinceAway'
-import { getAvailableProviders, listAgentAttachments, type AgentAttachment, type AgentMessage as AgentMessageRow, type AgentSubagent } from '../lib/agent-api'
+import { getAvailableProviders, type AgentMessage as AgentMessageRow, type AgentSubagent } from '../lib/agent-api'
 import { writeComposerDraft } from '../lib/agent-composer-drafts'
 import type { AgentRefTarget } from '../lib/agent-refs'
-import { growRows, openRows, type DrawnRows } from '../lib/drawn-rows'
+import { growRows, moreRows, openRows, type DrawnRows } from '../lib/drawn-rows'
 import { EMPTY_LIVE } from '../lib/live-store'
 import { placeSubagents } from '../lib/mission-sessions'
 import { readMissionRows, saveMissionRows } from '../lib/mission-view-state'
@@ -50,8 +52,6 @@ import { TurnEndLine, TurnWorkLine } from './TurnLines'
 
 const NO_ROWS: AgentMessageRow[] = []
 const ALL_ROWS: DrawnRows = { from: 0, isVirtual: false }
-/** Older rows skip layout and paint until scrolled near (content-visibility). */
-const RECENT_ROWS_FULL_RENDER = 12
 /** Pieces of a turn are closer together than two turns, and the work closest to the words that it goes with. */
 const GAP: Record<TranscriptItem['gap'], string | undefined> = { none: undefined, work: 'pt-1', piece: 'pt-3', turn: 'pt-5' }
 
@@ -78,10 +78,36 @@ function sameMessageProps(a: AgentMessageProps, b: AgentMessageProps): boolean {
 const MemoAgentMessage = memo(AgentMessage, sameMessageProps)
 
 /** Something that the agent says: the same element from its first word on. Only it is drawn again while its text comes out. */
-const SaidPiece = memo(function SaidPiece({ content, ...props }: AgentMessageProps & { messageId: string }) {
+const SaidPiece = memo(function SaidPiece({ content, attachments, ...props }: AgentMessageProps & { messageId: string }) {
   const growing = usePieceText(props.messageId)
-  return <AgentMessage {...props} content={growing ?? content} streaming={growing !== undefined} />
+  const pictures = usePiecePictures(props.messageId)
+  return <AgentMessage {...props} content={growing ?? content} attachments={attachments?.length ? attachments : pictures} streaming={growing !== undefined} />
 }, sameMessageProps)
+
+function ToEndButton({ newCount, onPress }: { newCount: number; onPress: () => void }) {
+  const { t } = useTranslation('agent')
+  const button = useRef<HTMLButtonElement>(null)
+  useFocusToComposer(button, !useIsPresent())
+  const name = newCount > 0 ? undefined : t('conversation.toEnd')
+  return (
+    <motion.button
+      ref={button}
+      type="button"
+      onClick={onPress}
+      data-testid="agent-jump-to-latest"
+      aria-label={name}
+      title={name}
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: 6 }}
+      transition={{ duration: 0.15, ease: 'easeOut' }}
+      className={cn('absolute bottom-2 right-4 z-10 inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-border/60 bg-card text-label text-foreground shadow-md shadow-black/10 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary', newCount > 0 ? 'px-3' : 'w-8')}
+    >
+      <ArrowDown className="h-3.5 w-3.5" aria-hidden />
+      {newCount > 0 && t('conversation.newMessages', { count: newCount })}
+    </motion.button>
+  )
+}
 
 export interface MissionTranscriptProps {
   inline: boolean
@@ -120,18 +146,19 @@ export function MissionTranscript({ inline, elsewhere, answersWhileBusy, answere
     [isOpening, id, rows, turn, background, waiting, isStreaming, startedAt],
   )
 
-  const { scrollRef, contentRef, follow, isFollowing, isAway, leftAt } = useFollowEnd(id, items.length > 0)
+  const { scrollRef, contentRef, follow, isFollowing, isAway, leftAt } = useFollowEnd(id, items)
   const [known, setKnown] = useState<DrawnRows | null>(null)
-  const drawn = known ?? (items.length > 0 ? openRows(items.length, leftAt === null ? null : (id && readMissionRows(id)) || ALL_ROWS) : null)
+  const lengthOf = (index: number): number => items[index]?.row.content.length ?? 0
+  const drawn = known ?? (items.length > 0 ? openRows(items.length, leftAt === null ? null : (id && readMissionRows(id)) || ALL_ROWS, lengthOf) : null)
   if (drawn !== known) setKnown(drawn)
   const { from, isVirtual } = drawn ?? ALL_ROWS
   const older = useMemo(() => items.slice(0, isVirtual ? from : 0), [items, isVirtual, from])
-  const isPartial = !isVirtual && from > 0
+  const more = !isVirtual && from > 0 ? moreRows({ from, isVirtual }, lengthOf).from : null
   useEffect(() => {
-    if (!isPartial) return
-    const frame = requestAnimationFrame(() => startTransition(() => setKnown(ALL_ROWS)))
+    if (more === null) return
+    const frame = requestAnimationFrame(() => startTransition(() => setKnown({ from: more, isVirtual: false })))
     return () => cancelAnimationFrame(frame)
-  }, [isPartial])
+  }, [more])
   useEffect(() => {
     if (drawn) setKnown(growRows(drawn, items.length, isFollowing))
   }, [drawn, items.length, isFollowing])
@@ -204,26 +231,7 @@ export function MissionTranscript({ inline, elsewhere, answersWhileBusy, answere
   const refsProjectId = active?.pinned_project_id ?? null
   const onOpenRef = useMemo(() => (refsProjectId ? (ref: AgentRefTarget) => { void openRef(refsProjectId, ref) } : undefined), [refsProjectId, openRef])
 
-  const [attachmentById, setAttachmentById] = useState<Map<string, AgentAttachment>>(new Map())
-  const attachmentKey = useMemo(() => {
-    const ids = new Set<string>()
-    for (const { attachment_ids } of rows) for (const one of attachment_ids ?? []) ids.add(one)
-    for (const { attachmentIds } of queued) for (const one of attachmentIds ?? []) ids.add(one)
-    return [...ids].sort().join('\0')
-  }, [rows, queued])
-  useEffect(() => {
-    if (!id || !attachmentKey) {
-      setAttachmentById(new Map())
-      return
-    }
-    let cancelled = false
-    const wanted = new Set(attachmentKey.split('\0'))
-    listAgentAttachments(id)
-      .then((attachments) => { if (!cancelled) setAttachmentById(new Map(attachments.filter((one) => wanted.has(one.id)).map((one) => [one.id, one]))) })
-      .catch(() => { if (!cancelled) setAttachmentById(new Map()) })
-    return () => { cancelled = true }
-  }, [id, attachmentKey])
-  const attachmentsOf = (ids: readonly string[] | undefined): AgentAttachment[] => (ids ?? []).flatMap((one) => attachmentById.get(one) ?? [])
+  const filesOf = useMessageFiles(id, rows, queued)
 
   // Sub-agents are drawn once, under what launched them; at the end while they work for the turn that runs.
   const session = useMissionSession(id)
@@ -290,7 +298,7 @@ export function MissionTranscript({ inline, elsewhere, answersWhileBusy, answere
     const continuation = isSaid && begins && (row.turn_origin === 'subagent' || row.turn_origin === 'system') ? row.turn_origin : null
     const Message = isSaid ? SaidPiece : MemoAgentMessage
     return (
-      <div className={cn('space-y-1', !isVirtual && leftAt === null && index < items.length - RECENT_ROWS_FULL_RENDER && '[content-visibility:auto] [contain-intrinsic-size:auto_120px]')}>
+      <div className="space-y-1">
         {continuation && <AgentTurnOriginLabel origin={continuation} />}
         <Message
           role={row.role}
@@ -314,7 +322,7 @@ export function MissionTranscript({ inline, elsewhere, answersWhileBusy, answere
           viaMcp={row.surface === 'mcp'}
           sentFrom={row.by_order}
           conversationId={row.conversation_id}
-          attachments={attachmentsOf(row.attachment_ids)}
+          attachments={filesOf(row.attachment_ids, row.attachments)}
           remoteFiles={row.remote_files}
           elsewhere={elsewhere}
         />
@@ -332,7 +340,7 @@ export function MissionTranscript({ inline, elsewhere, answersWhileBusy, answere
     const selectionId = isOpen || row.id.startsWith('local-') || row.id.startsWith('err-') ? undefined : row.id
     // The card stands in the place of a line that has nothing else to tell.
     return (
-      <div key={key} data-mission-message={selectionId} className={GAP[content === null && gap === 'work' ? 'piece' : gap]}>
+      <div key={key} data-row={key} data-mission-message={selectionId} className={GAP[content === null && gap === 'work' ? 'piece' : gap]}>
         {isNewHere && <NewSinceAwayDivider />}
         {row.source_message_id && row.role !== 'user' && !turnRowOf(row)
           ? <fieldset disabled className="min-w-0" aria-label={t('selection.inherited')}>{content}</fieldset>
@@ -361,7 +369,8 @@ export function MissionTranscript({ inline, elsewhere, answersWhileBusy, answere
           // What is news is said apart, whole (MissionAnnouncements): here text grows and rows mount while scrolling.
           aria-live="off"
           tabIndex={0}
-          className="min-h-0 flex-1 overflow-y-auto px-4 py-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-primary/50"
+          // While the end is followed, the browser holds nothing else in its place.
+          className={cn('min-h-0 flex-1 overflow-y-auto px-4 py-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-primary/50', isFollowing && '[overflow-anchor:none]')}
         >
           {committed.length === 0 && items.length === 0 && !isStreaming && (
             <div className="flex h-full flex-col items-center justify-center text-center text-muted-foreground">
@@ -391,7 +400,7 @@ export function MissionTranscript({ inline, elsewhere, answersWhileBusy, answere
             {queued.length > 0 && (
               <div className="space-y-2 pt-5" data-testid="agent-queued-messages">
                 {queued.map((item) => isQueuedByThePerson(item)
-                  ? <AgentQueuedMessage key={item.queueId} item={item} conversationId={id} onEdit={onEditQueued} attachments={attachmentsOf(item.attachmentIds)} />
+                  ? <AgentQueuedMessage key={item.queueId} item={item} conversationId={id} onEdit={onEditQueued} attachments={filesOf(item.attachmentIds, item.attachments)} />
                   : <div key={item.queueId} className="opacity-70"><AgentAutomaticTurn content={item.text} contextRefs={item.contextRefs} /></div>)}
               </div>
             )}
@@ -399,25 +408,8 @@ export function MissionTranscript({ inline, elsewhere, answersWhileBusy, answere
         </motion.div>
       </MissionSelectionMenu>
       <AnimatePresence>
-        {isAway && (
-          <motion.button
-            key="jump-to-latest"
-            type="button"
-            // A way that is short and still is seen; the end of something that grows is not where it was.
-            onClick={() => follow.follow(!isReduced && status === null)}
-            data-testid="agent-jump-to-latest"
-            aria-label={newCount > 0 ? undefined : t('conversation.toEnd')}
-            title={newCount > 0 ? undefined : t('conversation.toEnd')}
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 6 }}
-            transition={{ duration: 0.15, ease: 'easeOut' }}
-            className={cn('absolute bottom-2 right-4 z-10 inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-border/60 bg-card text-label text-foreground shadow-md shadow-black/10 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary', newCount > 0 ? 'px-3' : 'w-8')}
-          >
-            <ArrowDown className="h-3.5 w-3.5" aria-hidden />
-            {newCount > 0 && t('conversation.newMessages', { count: newCount })}
-          </motion.button>
-        )}
+        {/* A way that is short and still is seen; the end of something that grows is not where it was. */}
+        {isAway && <ToEndButton key="to-end" newCount={newCount} onPress={() => follow.follow(!isReduced && status === null)} />}
       </AnimatePresence>
     </>
   )

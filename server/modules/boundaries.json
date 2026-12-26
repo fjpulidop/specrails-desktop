@@ -1734,6 +1734,7 @@
         "../../specs/domain/spec-record",
         "../../specs/runtime/spec-record-store",
         "../../specs/runtime/spec-records",
+        "./about-to-start",
         "./build-service",
         "./chain-service",
         "./deliver-service",
@@ -2288,12 +2289,14 @@
       "runtime/agent-chat-manager.ts": [
         "../../../agent-mcp-config",
         "../../../attachment-manager",
+        "../../../binary-probe",
         "../../../db",
         "../../../desktop-db",
         "../../../external-mcp",
         "../../../mcp/agent-capability",
         "../../../plugins/codex-spawn",
         "../../../project-env",
+        "../../../project-repositories",
         "../../../provider-limit",
         "../../../provider-outage",
         "../../../providers",
@@ -2331,11 +2334,13 @@
         "./claude-transcript-reader",
         "./codex-rollout-reader",
         "./core-session-runner",
+        "./failed-turn",
         "./flow-turn-context",
         "./mission-connectors",
         "./mission-connectors-discovery",
         "./mission-context-usage",
         "./mission-core-sessions",
+        "./mission-file-search",
         "./mission-live",
         "./mission-network-wait",
         "./mission-plan",
@@ -2350,6 +2355,7 @@
         "./process-turn",
         "./session-renewal",
         "./turn-news",
+        "./turn-rows",
         "./turn-transcript",
         "child_process",
         "crypto",
@@ -2458,6 +2464,12 @@
         "./mission-context-usage",
         "node:crypto"
       ],
+      "runtime/failed-turn.ts": [
+        "../../../mobile/mobile-redact",
+        "../../../turn-failure",
+        "../../agent-sessions",
+        "../../audit"
+      ],
       "runtime/flow-turn-context.ts": [
         "../../agent-sessions"
       ],
@@ -2494,6 +2506,7 @@
         "./core-session-runner",
         "./flow-turn-context",
         "./mission-connectors",
+        "./mission-live",
         "./mission-session-projector",
         "./mission-tool-policy",
         "./turn-transcript",
@@ -2505,11 +2518,13 @@
         "express"
       ],
       "runtime/mission-file-search.ts": [
+        "../../../project-repositories",
         "../../code/runtime/code-explorer-router",
         "node:path"
       ],
       "runtime/mission-live.ts": [
-        "../../agent-sessions"
+        "../../agent-sessions",
+        "../../specs/runtime/ticket-store"
       ],
       "runtime/mission-network-wait.ts": [
         "../../../db",
@@ -2586,7 +2601,9 @@
       "runtime/mission-supervisor.ts": [
         "./core-session-runner"
       ],
-      "runtime/mission-tool-detail.ts": [],
+      "runtime/mission-tool-detail.ts": [
+        "../../agent-sessions"
+      ],
       "runtime/mission-tool-policy.ts": [
         "../../../feature-flags",
         "../../../providers/runtime",
@@ -2649,11 +2666,19 @@
         "./mission-tool-detail",
         "./turn-rows",
         "./turn-work-calls",
+        "./written-pictures",
         "crypto"
       ],
       "runtime/turn-work-calls.ts": [
         "../../agent-sessions",
         "./mission-tool-detail"
+      ],
+      "runtime/written-path.ts": [],
+      "runtime/written-pictures.ts": [
+        "../../code/runtime/code-explorer-router",
+        "./written-path",
+        "node:fs",
+        "node:path"
       ]
     }
   },

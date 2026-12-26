@@ -160,6 +160,8 @@ export interface SpecSummary {
   /** What comes after an Intent, defined too. Absent: nothing comes after it, or nobody can be asked for it here. */
   rest?: RestOfPlan
 }
+/** The Spec of a conversation. `plan`: it went to another conversation, and the whole plan it is a step of with it. */
+export interface ConversationSpec { id: number; state: SpecState; summary: SpecSummary; plan?: { id: string; name: string; conversationId: string } }
 /** The mission a Spec goes on in, when it is not this one: it was defined here, and another one took it up or builds it. */
 export const goesOnIn = ({ conversationId }: Pick<SpecSummary, 'conversationId'>, here: string | null): string | undefined => conversationId && conversationId !== here ? conversationId : undefined
 
@@ -389,6 +391,8 @@ export interface SpecChain {
   builtBy?: { provider: string; model?: string; effort?: string }
   /** Why Specrails itself held it. */
   heldReason?: string
+  /** Held because one of its Specs could not be started: which one, and what refused it. */
+  heldStart?: { spec: number } & NotStartedWhy
   createdAt: string
   updatedAt: string
   launchedAt?: string

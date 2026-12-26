@@ -1,4 +1,4 @@
-import type { JournalDraft } from '../../../modules/events-journal'
+import type { JournalData, JournalDraft } from '../../../modules/events-journal'
 
 /**
  * A Spec or a chain changing state, as rows of the event journal
@@ -21,6 +21,12 @@ import type { JournalDraft } from '../../../modules/events-journal'
 type Row = Record<string, unknown>
 const row = (value: unknown): Row | null => value && typeof value === 'object' && !Array.isArray(value) ? value as Row : null
 const text = (value: unknown, max = 240): string | null => typeof value === 'string' && value.trim() ? (value.length > max ? `${value.slice(0, max - 1)}…` : value) : null
+
+/** What refused it, when it says which refusal it was. */
+function refused(why: Row | null): Pick<JournalData, 'refused'> {
+  const code = text(why?.code, 60), details = Array.isArray(why?.details) ? why.details.slice(0, 5).map(each => String(each).slice(0, 80)) : []
+  return code ? { refused: { code, ...(details.length ? { details } : {}) } } : {}
+}
 
 const SETTLED_SPEC: ReadonlySet<string> = new Set(['stopped', 'delivered', 'closed', 'discarded'])
 const SETTLED_CHAIN: ReadonlySet<string> = new Set(['stopped', 'held', 'done'])
@@ -51,7 +57,7 @@ export function specJournalDrafts(message: unknown): JournalDraft[] {
       attention: state === 'stopped' || failed ? 'blocked' : pending || waits === 'asks' ? 'question' : waits === 'ready' || (lapsed && !waits) ? 'approval' : waits,
       settled: SETTLED_SPEC.has(state),
       title: text(summary.title, 120), detail: state === 'stopped' ? text(stop?.reason) : text((failed ?? lapsed)?.reason),
-      data: typeof row(summary.delivery)?.prUrl === 'string' ? { prUrl: row(summary.delivery)!.prUrl as string } : null,
+      data: typeof row(summary.delivery)?.prUrl === 'string' ? { prUrl: row(summary.delivery)!.prUrl as string } : state === 'stopped' && typeof stop?.code === 'string' ? { code: stop.code } : failed ?? lapsed ? refused(failed ?? lapsed) : null,
       source: 'spec_record_updated',
     }]
   }
@@ -62,14 +68,14 @@ export function specJournalDrafts(message: unknown): JournalDraft[] {
     // Dissolved: the chain is gone; its Specs stay as they are.
     if (!chain) return [{ projectId, refKind: 'chain', refId: id, kind: 'chain.standing', status: 'dissolved', hold: null, attention: null, settled: true, title: null, detail: null, data: null, source: 'spec_chain_updated' }]
     const standing = text(chain.standing) ?? 'plan'
-    const held = text(chain.heldReason)
+    const start = row(chain.heldStart), held = text(start?.reason) ?? text(chain.heldReason)
     return [{
       projectId, refKind: 'chain', refId: id, kind: 'chain.standing', status: standing,
       hold: standing === 'held' ? (held ? 'specrails' : 'person') : null,
       attention: standing === 'stopped' || (standing === 'held' && held) ? 'blocked' : standing === 'asks' ? 'question' : null,
       settled: SETTLED_CHAIN.has(standing),
       title: text(chain.name, 120), detail: held,
-      data: null,
+      data: standing === 'held' && start ? { ...refused(start), unstarted: Number(start.spec) } : null,
       source: 'spec_chain_updated',
     }]
   }

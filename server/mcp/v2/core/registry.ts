@@ -5,7 +5,7 @@ import { z, type ZodRawShape } from 'zod'
 import type { ProjectRow } from '../../../desktop-db'
 import type { WsMessage } from '../../../types'
 import { TIER_VALUE_KEY, tierRefusalMessage, type McpTier } from '../../mcp-tiers'
-import { verifyAgentCapability } from '../../agent-capability'
+import { agentCallSignal, verifyAgentCapability } from '../../agent-capability'
 import { AGENT_CAPABILITY_HEADER } from '../../../modules/missions/runtime/agent-tier'
 import { acknowledgeAgentInputsRead, acknowledgeAgentSteering, onAgentSteering, runWithAgentSteering } from '../../../modules/missions/runtime/agent-steering'
 import { getAgentConversation } from '../../../modules/agents/runtime/agent-store'
@@ -369,6 +369,7 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
     const suppliedCapability = extra?.requestInfo?.headers?.[AGENT_CAPABILITY_HEADER]
     const capability = verifyAgentCapability(suppliedCapability)
     if (suppliedCapability !== undefined && !capability) return fail(new V2ToolError('unauthorized', 'Agent capability expired or was revoked. Start a new mission turn to reconnect.'))
+    const signal = agentCallSignal(suppliedCapability, extra?.signal)
 
     const spec = def.actions[action]
     if (!spec) return fail(new V2ToolError('invalid_input', t('core.error.unknown_action', { action, actions: Object.keys(def.actions).join(', ') })))
@@ -378,7 +379,7 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
       ...ctx,
       sessionState: session,
       ...(capability ? { requestProjectId: capability.projectId, originConversationId: capability.conversationId, firstPartyAgent: true, agentMode: capability.mode } : {}),
-      signal: extra?.signal,
+      signal,
     } as V2CallContext
     const scope = (a: Record<string, unknown>) => ({ project: a.project, pinnedProjectId: callCtx.requestProjectId ?? null, sessionProjectId: session.activeProjectId })
     const confirmAboveUsd = readConfirmThreshold(ctx.desktopDb)
@@ -628,7 +629,7 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
       callCtx.acknowledgeAgentUpdates = (revision) => acknowledgeAgentSteering(ctx.desktopDb, suppliedCapability, revision)
       callCtx.acknowledgeAgentInputsRead = (inputIds) => acknowledgeAgentInputsRead(ctx.desktopDb, suppliedCapability, inputIds)
       callCtx.onMissionInput = (listener) => onAgentSteering(ctx.desktopDb, suppliedCapability, listener)
-      return runWithAgentSteering(ctx.desktopDb, suppliedCapability, extra?.signal, operation, { acknowledgement: false })
+      return runWithAgentSteering(ctx.desktopDb, suppliedCapability, signal, operation, { acknowledgement: false })
     }
     callCtx.acknowledgeAgentUpdates = undefined
     callCtx.acknowledgeAgentInputsRead = undefined

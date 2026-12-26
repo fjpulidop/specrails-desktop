@@ -60,6 +60,7 @@ export interface PresentedByAgent {
 }
 
 const GOES_ON_HERE = 'It goes on in this mission from now on, and its card with it. A yes they gave before does not cover it: they look at it here.'
+const STAYS_THERE = 'It is a step of a plan that is already being built, and stays in it: its card is in the mission of that plan. Tell them that they look at it there.'
 const NOT_THEIR_WORDS = 'Those words are not something they wrote since the Intent was put in front of them, or they only ask: the change is yours, and their yes is still theirs to give.'
 const MORE_THAN_THEY_SAID = 'You changed more than they said: a yes they gave with those words does not cover it. They look at it and say yes, here or on the card.'
 
@@ -122,7 +123,7 @@ export async function presentByAgent(author: ChangeAuthor, env: BuildEnv, given:
   forgetLapsed(env, [...before].flatMap(([id, { said }]) => said ? [id] : []))
 
   const code = hasCode(from.repositories), stored = new Map(steps.map(({ record: { id } }) => [id, loadSpec(env, id).record]))
-  const intents = await Promise.all(steps.map(async ({ record: { id }, created, left, waits, step, cameFrom }): Promise<AnsweredIntent> => {
+  const intents = await Promise.all(steps.map(async ({ record: { id }, created, left, waits, step, cameFrom, stays }): Promise<AnsweredIntent> => {
     const record = stored.get(id)!
     const { next, marks, hasWritten, asked, detail } = await readPresented(env, id, ports, { ...(conversationId ? { conversationId } : {}), hasCode: code, waits, until })
     const known = before.get(id), after = loadSpec(env, id).record, missing = lacking(after, env.repositories?.())
@@ -134,7 +135,7 @@ export async function presentByAgent(author: ChangeAuthor, env: BuildEnv, given:
     noteTold(env, after)
     return {
       id, ...(chain && step ? { step } : {}), created, ...(leavesUnsaid(env, after) ? { leavesMore: true as const } : {}), ...(after.sketch ? { drawn: true as const } : {}), next, marks, missing, hasWritten, asked, meanwhile, numbers: numbersOf(known?.record, record), ...(detail ? { detail } : {}), ...(isCovered ? { said: true as const } : {}),
-      left: [...left, ...noLongerMarked(record, after), ...(known?.said === null ? [NOT_THEIR_WORDS] : []), ...(cameFrom ? [GOES_ON_HERE] : known?.said !== null && wentBeyond ? [MORE_THAN_THEY_SAID] : []), ...(after.state === 'intent' ? strandedChoices(after) : [])],
+      left: [...left, ...noLongerMarked(record, after), ...(known?.said === null ? [NOT_THEIR_WORDS] : []), ...(cameFrom ? [GOES_ON_HERE] : stays ? [STAYS_THERE] : known?.said !== null && wentBeyond ? [MORE_THAN_THEY_SAID] : []), ...(after.state === 'intent' ? strandedChoices(after) : [])],
     }
   }))
   return { records: steps.map(({ record }) => loadSpec(env, record.id).record), intents, refused, ...(chain ? { chain } : {}), ...(rest && lines?.left.length ? { rest: { id: rest.own.id, left: lines.left } } : untold ? { rest: { ...untold, isUntold: true as const } } : {}) }

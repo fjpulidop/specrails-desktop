@@ -91,6 +91,8 @@ export class MissionFrames<Follower extends MissionFollower> {
       timestamp,
       ...(type === 'agent_session_notice' && code === 'provider.retrying' ? { code } : {}),
       ...(type === 'agent_input_receipt' && messageId ? { messageId, receipt } : {}),
+      // The text that a phone has begun to write, and that is not of the agent.
+      ...(type === 'agent_message_withdrawn' ? { messageId } : {}),
       ...(type === 'agent_system_row' ? planInNews(msg) : {}),
     })
   }

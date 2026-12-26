@@ -43,6 +43,17 @@ describe('MissionUsageLimitCard', () => {
   })
 })
 
+describe('what the provider said of its limit', () => {
+  it('is folded in its card', async () => {
+    const said = "You've hit your session limit · resets 11pm"
+    render(withWs(<MissionUsageLimitCard row={{ kind: 'usage-limit', provider: 'claude', resumeAt: null, message: said, at: 't' }} conversationId="c1" latest={false} installedProviders={['claude']} onContinueWith={async () => {}} />))
+    expect(screen.getByText('Claude usage limit reached')).toBeVisible()
+    expect(screen.getByText(said)).not.toBeVisible()
+    await userEvent.click(screen.getByText('Technical details'))
+    expect(screen.getByText(said)).toBeVisible()
+  })
+})
+
 describe('ProviderQuotaBridge', () => {
   it('keeps the quota store live from pushes and announces escalations once, as budget attention', async () => {
     const dispatch = vi.fn(async () => 'toast' as const)

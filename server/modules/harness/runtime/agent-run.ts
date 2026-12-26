@@ -60,9 +60,9 @@ export function readOnlyPolicy(driver: Pick<DriverDescriptor, 'capabilities'> | 
 export async function runAgentOnce(host: AgentSessionHost, request: AgentRunRequest): Promise<AgentRunResult> {
   const { scope, sessionId } = request
   /** Its engine was not there: the same run can be done later. Without `why`, nobody knows that it passes. */
-  const failed = (message: string, why: PassingFailure | null, { cause, said = message }: { cause?: unknown; said?: string } = {}): HarnessFailure => new HarnessFailure(message, cause, why ? { of: request.driver, why, said } : undefined)
+  const failed = (message: string, why: PassingFailure | null, cause?: unknown): HarnessFailure => new HarnessFailure(message, cause, why ? { of: request.driver, why } : undefined)
   let client: SessionHostClient
-  try { client = await host.acquire(scope) } catch (error) { throw failed(`The agent session host is not available: ${error instanceof Error ? error.message : String(error)}`, 'engine', { cause: error }) }
+  try { client = await host.acquire(scope) } catch (error) { throw failed(`The agent session host is not available: ${error instanceof Error ? error.message : String(error)}`, 'engine', error) }
   let cursor = 0
   let ended: (spent: AgentRunSpent) => void = () => {}
   let settle: (op: Extract<ProjectionOp, { kind: 'turn.closed' }>) => void = () => {}
@@ -91,7 +91,7 @@ export async function runAgentOnce(host: AgentSessionHost, request: AgentRunRequ
     await host.track(scope, sessionId, sink, listener)
     await client.request('session.send', { sessionId, input: { inputId: randomUUID(), text: request.prompt, delivery: 'queue' } })
     const turn = await closed
-    if (turn.status !== 'completed') throw failed(`The agent's turn ended as ${turn.status}${turn.error ? `: ${turn.error}` : '.'}`, passingFailure(turn), { said: turn.error ?? undefined })
+    if (turn.status !== 'completed') throw failed(`The agent's turn ended as ${turn.status}${turn.error ? `: ${turn.error}` : '.'}`, passingFailure(turn))
     return { status: turn.status, text: turn.text, error: turn.error, usage: turn.usage, context: turn.context }
   } catch (error) {
     if (opened) {
@@ -102,7 +102,7 @@ export async function runAgentOnce(host: AgentSessionHost, request: AgentRunRequ
     }
     if (error instanceof HarnessFailure || request.signal?.aborted) throw error
     const said = error instanceof Error ? error.message : String(error)
-    throw failed(`The agent could not be run: ${said}`, passingFailure({ error: said, code: (error as { code?: string }).code }), { cause: error, said })
+    throw failed(`The agent could not be run: ${said}`, passingFailure({ error: said, code: (error as { code?: string }).code }), error)
   } finally {
     clearTimeout(timer)
     request.signal?.removeEventListener('abort', onAbort)

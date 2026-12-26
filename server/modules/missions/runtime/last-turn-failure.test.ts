@@ -16,15 +16,13 @@ const ends = (end: object): ReturnType<typeof lastTurnCut> => { row('user', 'Def
 describe('what cut the last turn of a mission', () => {
   it('is that somebody stopped it, or that what its agent needs was away', () => {
     expect(ends({ status: 'stopped' })).toBe('stopped')
-    expect(ends({ status: 'failed', code: 'provider_inactivity' })).toBe('provider')
-    expect(ends({ status: 'failed', detail: "API Error: Can't reach the API server — check your internet or DNS (ENOTFOUND)" })).toBe('network')
-    expect(ends({ status: 'failed', detail: 'Not logged in. Please run /login' })).toBe('signin')
+    for (const [code, away] of [['provider_inactivity', 'provider'], ['service_down', 'provider'], ['no_network', 'network'], ['signed_out', 'signin'], ['limit', 'quota']]) expect(ends({ status: 'failed', code, detail: 'What it said' })).toBe(away)
     row('user', 'Define this too'); row('system', { kind: 'usage-limit', provider: 'claude' })
     expect(lastTurnCut(db, mission)).toBe('quota')
   })
   it('is nothing when it got to its end, when it failed for something else, or when there is none', () => {
     expect(lastTurnCut(db, mission)).toBeNull()
-    expect(ends({ status: 'failed', detail: 'the tool broke' })).toBeNull()
+    for (const code of ['other', 'exited', 'refused', 'not_started']) expect(ends({ status: 'failed', code, detail: 'What it said' })).toBeNull()
     expect(ends({ status: 'completed' })).toBeNull()
     row('system', '{"kind":"turn-end" and nobody can read it')
     expect(lastTurnCut(db, mission)).toBeNull()

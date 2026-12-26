@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CHAIN_LIMITS, SpecChainError, adoptChain, chainListOrder, chainOfSpec, chainPlace, chainProgress, chainStep, changeChain, finishChain, holdAgain, holdChain, holdForClosedPullRequest, launchChain, mayTakeBackInChain, memberFinished, newChain, personStartRefusal, reopenChain, type ChainMember, type SpecChain } from './spec-chain'
+import { CHAIN_LIMITS, SpecChainError, adoptChain, chainListOrder, chainOfSpec, chainPlace, chainProgress, chainStep, changeChain, finishChain, holdAgain, holdChain, holdForClosedPullRequest, holdForStart, launchChain, mayTakeBackInChain, memberFinished, newChain, personStartRefusal, reopenChain, type ChainMember, type SpecChain } from './spec-chain'
 
 const T0 = '2026-12-19T10:00:00.000Z', T1 = '2026-12-19T11:00:00.000Z'
 const member = (id: number, state: ChainMember['state'], over: Partial<ChainMember> = {}): ChainMember => ({ id, title: `Spec ${id}`, state, ...over })
@@ -239,6 +239,15 @@ describe('a chain of Specs', () => {
     expect(again.heldReason).toBeUndefined()
     expect(holdChain(running, T1).heldReason).toBeUndefined()
     expect(finishChain(running, T1)).toMatchObject({ state: 'done', doneAt: T1 })
+  })
+
+  it('held because one of its Specs could not start, says which one and what refused it until it goes on', () => {
+    const members = [member(1, 'saved'), member(2, 'saved')], running = launchChain(make(members), members, T0)
+    const held = holdForStart(running, T1, { spec: 2, reason: 'This repository has no commits yet.', code: 'repository_has_no_commits', details: [] })
+    expect(held).toMatchObject({ state: 'held', heldReason: 'Spec #2 could not be started: This repository has no commits yet.', heldStart: { spec: 2, reason: 'This repository has no commits yet.', code: 'repository_has_no_commits' }, updatedAt: T1 })
+    expect(held.heldStart).not.toHaveProperty('details')
+    expect(holdForStart(running, T1, { spec: 1, reason: 'x'.repeat(5000), details: ['#1'] }).heldStart).toEqual({ spec: 1, reason: 'x'.repeat(1000), details: ['#1'] })
+    for (const after of [launchChain(held, members, T1), holdForClosedPullRequest(held, T1), reopenChain(held, members, T1)]) expect(after).not.toHaveProperty('heldStart')
   })
 
   it('is listed with what waits for the person first, what finished last, and the newest change first within each', () => {

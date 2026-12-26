@@ -35,6 +35,8 @@ describe('language resolution', () => {
     expect(t('en', 'core.nope.missing')).toBe('core.nope.missing')
     expect(t('en', 'core.summary.done', { label: 'specrails_specs(get)' })).toBe('specrails_specs(get) done.')
     expect(interpolate('{{a}} and {{ b }} and {{c}}', { a: 1, b: 'two' })).toBe('1 and two and {{c}}')
+    // A part of the sentence may have words of its own, in the same language.
+    expect(t('es', 'core.hold.stopped', { reason: { key: 'core.hold.stopped', params: { reason: '{{x}}' } } })).toBe('Parada: Parada: {{x}}')
   })
 })
 
@@ -44,6 +46,9 @@ describe('this computer', () => {
     expect(translator('es')('missions.hold.coming')).toBe(t('es', 'missions.hold.coming'))
     expect(translator('es', 'Estudio')('missions.hold.coming')).toBe('Está en camino; no se puede decir nada en ella hasta que esté en Estudio.')
     expect(translator('en', 'Studio')('missions.choice.continue_here', { computer: 'Tower' })).toBe('The mission continues on Studio instead of on Tower.')
+    const part = { reason: { key: 'missions.hold.coming' } }
+    expect(translator('es', 'Estudio')('core.hold.stopped', part)).toMatch(/hasta que esté en Estudio\.$/)
+    expect(t('es', 'core.hold.stopped', part)).toMatch(/hasta que esté en este ordenador\.$/)
   })
 
   it('needs no param in any language, and leaves nothing of it for a phone to read', () => {

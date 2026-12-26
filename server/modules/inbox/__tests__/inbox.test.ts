@@ -184,6 +184,10 @@ describe('inbox projection: Specs', () => {
       id: inboxItemId('p1', 'chain', 'K1'), kind: 'chain', action: 'open-chain', subjectId: 'K1', title: 'Checkout', detail: 'The machine has no room for another build.', conversationId: 'conv-plan', specId: a,
       chain: { id: 'K1', name: 'Checkout', standing: 'held', heldReason: 'The machine has no room for another build.', current: a, done: 0, total: 2 },
     })])
+    // One of its Specs that could not start: which one and what refused it, for whoever words it.
+    const heldStart = { spec: a, reason: 'This repository has no commits yet.', code: 'repository_has_no_commits' }
+    writeSpecChain(env.projectHome, { id: 'K1', name: 'Checkout', specs: [a, b], state: 'held', heldReason: `Spec #${a} could not be started: ${heldStart.reason}`, heldStart, createdAt: iso(-60_000), updatedAt: iso(-30_000) } as never)
+    expect(specItems()[0].chain).toMatchObject({ standing: 'held', heldStart })
   })
 
   it('lists a chain stopped on one of its Specs only when others wait behind it', () => {

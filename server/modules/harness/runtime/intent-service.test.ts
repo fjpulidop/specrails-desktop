@@ -179,7 +179,7 @@ describe('defining a Spec', () => {
     const failure = await checkIntent(env, record.id, deps()).catch(caught => caught)
     expect(failure).toBeInstanceOf(HarnessFailure)
     expect([whyUnread(failure), asked.length]).toEqual([[`The Intent could not be read: ${error.message}`, why], times])
-    expect(failure.needs).toEqual(why && { of: 'claude', why, said: error.message })
+    expect(failure.needs).toEqual(why && { of: 'claude', why })
   })
 
   it('tells the accounts of every call the reader made, the ones that did not answer as asked included', async () => {

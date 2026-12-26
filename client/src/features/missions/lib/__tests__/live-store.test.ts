@@ -67,6 +67,42 @@ describe('live store', () => {
       expect(store.textOf('a')).toBe('One two three four five six')
     })
 
+    it('knows which text came whole, while it is written and once it has its row', () => {
+      store.begin(M, AT)
+      // Whole: nothing of it was told before its row, or all of it came faster than it is written out.
+      store.hearRow(M, said('a', LONG))
+      store.hearText(M, text('b', 0, LONG))
+      expect(['a', 'b'].map(store.cameWhole)).toEqual([true, true])
+      store.hearRow(M, said('b', LONG))
+      store.hearText(M, text('c', 0, 'Bit by '))
+      vi.advanceTimersByTime(400)
+      store.hearText(M, text('c', 7, 'bit'))
+      expect(['b', 'c'].map(store.cameWhole)).toEqual([true, false])
+      store.hearRow(M, said('c', 'Bit by bit'))
+      expect(store.cameWhole('c')).toBe(false)
+      // Known from its middle on: nobody knows how it had come.
+      store.adopt(M, { live: running({ streamingText: LONG, turn: { id: 't1', origin: 'user', startedAt: AT, piece: { kind: 'said', id: 'd', startedAt: AT } } }) }, store.mark())
+      expect(store.cameWhole('d')).toBe(false)
+    })
+
+    it('knows the pictures that a text shows from the words that show them on, also when it has its row', () => {
+      const picture = { id: 'p1', filename: 'a.png', storedName: 'p1', mimeType: 'image/png', size: 1, addedAt: AT, writtenAs: 'docs/a.png' }
+      const drawn = vi.fn()
+      store.begin(M, AT)
+      store.subscribePiece('a', drawn)
+      store.hearText(M, text('a', 0, 'Look: '))
+      expect(store.picturesOf('a')).toBeUndefined()
+      drawn.mockClear()
+      store.hearText(M, { ...text('a', 6, '![A page](docs/a.png)'), attachments: [picture] })
+      expect(drawn).toHaveBeenCalled()
+      store.hearText(M, text('a', 27, ' and'))
+      store.hearRow(M, said('a', 'Look: ![A page](docs/a.png) and'))
+      expect(store.picturesOf('a')).toEqual([picture])
+      // Whoever opens the mission in the middle of a text knows them by what it reads.
+      store.adopt('other', { live: running({ streamingText: '![A page](docs/a.png)', turn: { id: 't9', origin: 'user', startedAt: AT, piece: { kind: 'said', id: 'z', startedAt: AT, attachments: [picture] } } }) }, store.mark())
+      expect(store.picturesOf('z')).toEqual([picture])
+    })
+
     it('changes nothing for what comes late of a piece that has its row, or of a turn that is over', () => {
       store.begin(M, AT)
       store.hearText(M, text('a', 0, 'Hello'))
@@ -82,6 +118,23 @@ describe('live store', () => {
       store.begin(M, AT)
       store.hearText(M, text('c', 0, 'New', 't2'))
       expect(live()?.turn).toMatchObject({ id: 't2', piece: { id: 'c' } })
+    })
+
+    it('takes away at once a text that was not of the agent, and hears no more of it', () => {
+      store.begin(M, AT)
+      store.hearText(M, text('a', 0, 'API Error: 529 Overloaded.'))
+      store.withdraw(M, 'a')
+      expect(store.textOf('a')).toBeUndefined()
+      expect(live()).toMatchObject({ isStreaming: true, turn: { id: 't1', piece: null } })
+      store.hearText(M, text('a', 26, ' Try again.'))
+      expect(live()?.turn?.piece).toBeNull()
+      // Heard before the text itself, which came by another way.
+      store.withdraw(M, 'b')
+      store.hearText(M, text('b', 0, 'API Error: 529 Overloaded.'))
+      expect(live()?.turn?.piece).toBeNull()
+      store.end(M, { turnId: 't1' })
+      expect(live()).toBeUndefined()
+      expect(missed).not.toHaveBeenCalled()
     })
 
     it('leaves on the screen a piece whose row did not come, when the turn goes on, ends or is another one', () => {
@@ -313,8 +366,9 @@ describe('live store', () => {
       store.hearRow(M, said('a', LONG))
       store.end(M, { turnId: 't1' })
       expect(store.textOf('a')).toBe(seen)
+      vi.advanceTimersByTime(320)
       expect(live()).toMatchObject({ isStreaming: false, status: 'writing', since: AT })
-      vi.advanceTimersByTime(700)
+      vi.advanceTimersByTime(380)
       expect(store.textOf('a')).toBeUndefined()
       expect(live()).toBeUndefined()
       expect(vi.getTimerCount()).toBe(0)
@@ -327,9 +381,11 @@ describe('live store', () => {
       store.hearCall(M, calls('w', {}, { id: 'c1', tool: 'Bash' }))
       store.hearRow(M, { ...workRow('end'), content: '{"kind":"turn-end"}' })
       expect([...live()!.waiting]).toEqual(['a', 'w', 'end'])
-      // The status line does not wait.
+      vi.advanceTimersByTime(710)
+      // The status line does not wait: only for its word to have been read.
+      expect(live()?.waiting.size).toBe(2)
       expect(live()?.status).toBe('working')
-      vi.advanceTimersByTime(1_020)
+      vi.advanceTimersByTime(310)
       expect(live()?.waiting.size).toBe(0)
     })
 
@@ -381,9 +437,12 @@ describe('live store', () => {
     it('with less motion shows text as it comes, by whole words, and the last one when no more comes', () => {
       isMotionReduced = true
       store.begin(M, AT)
-      store.hearText(M, text('a', 0, 'Read the no'))
-      expect(store.textOf('a')).toBe('Read the ')
       vi.advanceTimersByTime(600)
+      store.hearText(M, text('a', 0, 'Read the no'))
+      // Not when something else has its time.
+      vi.advanceTimersByTime(490)
+      expect(store.textOf('a')).toBe('Read the ')
+      vi.advanceTimersByTime(20)
       expect(store.textOf('a')).toBe('Read the no')
       store.hearText(M, text('a', 11, 'tes first.'))
       store.hearRow(M, said('a', 'Read the notes first.'))
@@ -393,39 +452,100 @@ describe('live store', () => {
     it('says what the agent is doing, with the time of its turn', () => {
       store.begin(M, AT)
       expect(live()).toMatchObject({ status: 'thinking', since: AT })
+      vi.advanceTimersByTime(3_000)
       store.hearText(M, text('a', 0, 'Short.'))
       expect(live()?.status).toBe('writing')
-      vi.advanceTimersByTime(520)
+      vi.advanceTimersByTime(990)
+      expect(live()?.status).toBe('writing')
+      vi.advanceTimersByTime(20)
       expect(live()?.status).toBe('thinking')
-      store.hearRow(M, said('a', 'Short.'))
+      vi.advanceTimersByTime(1_000)
       store.hearCallComing(M)
+      // The row of what it said before the call is not news of what it does now.
+      store.hearRow(M, said('a', 'Short.'))
       expect(live()?.status).toBe('working')
       store.hearCall(M, calls('w', {}, { id: 'c1', tool: 'Bash' }))
       vi.advanceTimersByTime(45_010)
       expect(live()?.status).toBe('stillWorking')
+      vi.advanceTimersByTime(1_000)
       store.hearCall(M, calls('w', { running: 0 }, { id: 'c1', output: '' }))
       expect(live()?.status).toBe('working')
-      vi.advanceTimersByTime(510)
+      vi.advanceTimersByTime(1_010)
       expect(live()?.status).toBe('thinking')
-      store.hearRetrying(M)
-      expect(live()?.status).toBe('retrying')
-      store.hearText(M, text('b', 0, 'Back.'))
-      expect(live()?.status).toBe('writing')
       store.stop(M, true)
       expect(live()?.status).toBe('stopping')
       store.stop(M, false)
-      expect(live()?.status).toBe('writing')
+      vi.advanceTimersByTime(710)
+      expect(live()?.status).toBe('thinking')
       store.stop(M, true)
-      store.hearRow(M, said('b', 'Back.'))
       store.end(M)
-      vi.advanceTimersByTime(1_000)
       expect(live()).toBeUndefined()
+    })
+
+    it('keeps each word for long enough to be read, and says at once that it stops or that there is no connection', () => {
+      const words: Array<string | null> = []
+      const listen = store.subscribeId(M, () => { const word = live()?.status ?? null; if (word !== words[words.length - 1]) words.push(word) })
+      store.begin(M, AT)
+      vi.advanceTimersByTime(3_000)
+      // Two calls and what it says between them, all within a second.
+      store.hearCall(M, calls('w1', {}, { id: 'c1', tool: 'Read' }))
+      vi.advanceTimersByTime(100)
+      store.hearCall(M, calls('w1', { running: 0 }, { id: 'c1', output: '' }))
+      store.hearRow(M, workRow('w1'))
+      vi.advanceTimersByTime(100)
+      store.hearText(M, text('a', 0, 'And now the rest.'))
+      vi.advanceTimersByTime(100)
+      store.hearCall(M, calls('w2', {}, { id: 'c2', tool: 'Read' }))
+      vi.advanceTimersByTime(1_000)
+      expect(words).toEqual(['thinking', 'working'])
+      store.hearRetrying(M)
+      expect(live()?.status).toBe('retrying')
+      vi.advanceTimersByTime(100)
+      store.stop(M, true)
+      expect(live()?.status).toBe('stopping')
+      // Nor does it stay when the turn is over.
+      store.end(M)
+      expect(words).toEqual(['thinking', 'working', 'retrying', 'stopping', null])
+      listen()
+    })
+
+    it('says that a message is on its way when it takes long to get there, until it does', () => {
+      const arrived = store.sending(M)
+      store.begin(M, AT)
+      vi.advanceTimersByTime(1_990)
+      expect(live()?.status).toBe('thinking')
+      vi.advanceTimersByTime(20)
+      expect(live()?.status).toBe('sending')
+      // Cut off, that is what has to be known.
+      store.setCut(true)
+      expect(live()?.status).toBe('retrying')
+      store.setCut(false)
+      vi.advanceTimersByTime(710)
+      expect(live()?.status).toBe('sending')
+      vi.advanceTimersByTime(710)
+      arrived()
+      expect(live()?.status).toBe('thinking')
+    })
+
+    it.each<[string, () => void]>([
+      ['the server says that its turn runs', () => store.begin(M, AT)],
+      ['something is heard of its turn', () => store.hearText(M, text('a', 0, 'Yes.'))],
+      ['another window sent it', () => {}],
+    ])('does not say that it is on its way when %s', (name, arrives) => {
+      const arrived = name.startsWith('another') ? () => {} : store.sending(M)
+      store.begin(M, AT)
+      vi.advanceTimersByTime(1_000)
+      arrives()
+      vi.advanceTimersByTime(9_000)
+      expect(live()?.status).toBe('thinking')
+      arrived()
     })
 
     it('says that the provider is being tried again when a read tells of it, and what was heard since wins', () => {
       const lost = running({ turn: { id: 't1', origin: 'user', startedAt: AT, isRetrying: true, piece: null } })
       store.adopt(M, { live: lost }, store.mark())
       expect(live()?.status).toBe('retrying')
+      vi.advanceTimersByTime(700)
       const asked = store.mark()
       store.heard(M)
       store.hearText(M, text('a', 0, 'Back.'))
@@ -433,7 +553,7 @@ describe('live store', () => {
       expect(live()?.status).toBe('writing')
       store.hearRetrying(M)
       store.adopt(M, { live: running() }, store.mark())
-      vi.advanceTimersByTime(1_000)
+      vi.advanceTimersByTime(1_500)
       expect(live()?.status).toBe('thinking')
     })
 
@@ -442,6 +562,7 @@ describe('live store', () => {
       expect(live()).toBeUndefined()
       store.begin(M, AT)
       expect(live()?.status).toBe('retrying')
+      vi.advanceTimersByTime(700)
       store.setCut(false)
       expect(live()?.status).toBe('thinking')
       store.stop(M, true)

@@ -165,5 +165,19 @@
   "hold.stopped_why.signin": "Il suo agente non poteva lavorare: il tuo provider di IA ti chiede di accedere. Accedi e rilancia la Spec; il suo lavoro è dov’era.",
   "hold.stopped_why.notStarted": "Il suo agente non partiva nemmeno: il programma del tuo provider di IA non funziona su questo computer. Controlla che sia installato e che si apra, poi rilancia la Spec.",
   "hold.stopped_why.silent": "Il suo agente finiva ogni volta senza dire né fare nulla. Il suo lavoro è dov’era: rilancia la Spec o riprendila dal vivo.",
-  "hold.stopped_why.failed": "Il suo agente falliva ogni volta prima di fare qualcosa. Ecco che cosa diceva: «{{reason}}»"
+  "hold.stopped_why.failed": "Il suo agente falliva ogni volta prima di fare qualcosa. Ecco che cosa diceva: «{{reason}}»",
+  "hold.chain.start_failed": "#{{id}} non è partita. {{reason}}",
+  "start.repository_has_no_commits": "Il repository di questo progetto non ha ancora nessun commit. Fai il primo e costruiscila di nuovo.",
+  "start.git_identity_missing": "Git non sa ancora chi sei su questo computer. Imposta il tuo nome e la tua email (user.name e user.email) e riprova.",
+  "start.closed-before-start": "Specrails si è chiuso prima che iniziasse.",
+  "start.no-git-repository": "Questo progetto non ha alcun repository Git in cui costruire.",
+  "start.no-repository_one": "{{specs}} non dice in quali repository viene costruita. Scegli i repository nella Spec.",
+  "start.no-repository_other": "{{specs}} non dicono in quali repository vengono costruite. Sceglili in ogni Spec.",
+  "start.cloud-offline": "Non c’è connessione con il cloud e questo progetto ne ha bisogno per iniziare. Riprova quando torna.",
+  "start.cloud-not-ready": "Il cloud non è ancora aggiornato su questo computer. Riprova tra un momento.",
+  "start.cloud-slow-down": "Sono state chieste troppe cose a Specrails Cloud in poco tempo. Riprova tra un momento.",
+  "start.built-elsewhere": "È in costruzione su {{computer}}. Aprila per continuare qui.",
+  "start.delivered-elsewhere": "È stata consegnata da {{computer}}. Uniscila o modificala lì, oppure aprila per continuare qui.",
+  "start.mission-elsewhere": "La missione ora è su {{computer}}. Aprila per continuare qui.",
+  "start.earlier-work-elsewhere": "Il lavoro della Spec #{{number}} non è ancora su questo computer. Unisci la sua pull request e riprova."
 }

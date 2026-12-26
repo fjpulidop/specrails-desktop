@@ -6,7 +6,7 @@
  */
 import { SpecRecordError, activeCriteria, applyReaderPass, mechanicalProblems, newIntent, openMarks, readerScope, refuse, repositoriesToName, resolveRepositories, type BuildableRepository, type ReaderMark, type ReadingFailure, type SpecActor, type SpecRecord } from '../../specs/domain/spec-record'
 import { CARD_LIMITS, askedOnce, defineIntent, goesOnIn, type DefineInput, type HostKnows } from '../../specs/domain/intent-card'
-import { chainOfSpec } from '../../specs/domain/spec-chain'
+import { chainOfSpec, type SpecChain } from '../../specs/domain/spec-chain'
 import { refuseElsewhere } from '../../specs/domain/spec-ownership'
 import { listSpecChains } from '../../specs/runtime/spec-record-store'
 import { changeSpec, createIntentCard, intentOfConversation, leftFrom, loadSpec, refuseRenumbered, specHash, type SpecChange, type SpecRecordsEnv } from '../../specs/runtime/spec-records'
@@ -16,7 +16,7 @@ import { closeSketch } from '../domain/intent-sketch'
 import { goesOnElsewhere, withTheirHand, type IntentFacts } from '../domain/intent-news'
 import type { PureModelError, PureModelRunner, PureModelUsage } from './pure-model'
 import { HarnessFailure } from './harness-failure'
-import { inOneLine, passingFailure, type PassingFailure } from '../../../turn-failure'
+import { passingFailure, type PassingFailure } from '../../../turn-failure'
 import { keepSketchPage } from './intent-sketch'
 import { askedBeside } from './plan-questions'
 import { SPECRAILS, type ChangeAuthor } from '../../specs/domain/spec-history'
@@ -59,8 +59,9 @@ export function standingOf(env: SpecRecordsEnv, record: SpecRecord, extra: Parti
   return { record, missing: mechanicalProblems(record, env.repositories?.()), marks: openMarks(record), read: false, ...extra }
 }
 
+const planOf = (env: Pick<SpecRecordsEnv, 'projectHome'>, { id }: SpecRecord): SpecChain | undefined => chainOfSpec(listSpecChains(env.projectHome), id)
 /** The mission whose agent defines it: its own, or the one that planned the steps it is one of. */
-export const missionOf = (env: Pick<SpecRecordsEnv, 'projectHome'>, record: SpecRecord): string | undefined => record.conversationId ?? chainOfSpec(listSpecChains(env.projectHome), record.id)?.conversationId
+export const missionOf = (env: Pick<SpecRecordsEnv, 'projectHome'>, record: SpecRecord): string | undefined => record.conversationId ?? planOf(env, record)?.conversationId
 
 /** An Intent as it is sent: with a page that shows it, when seeing it says more than words. */
 export interface PresentedInput extends DefineInput { sketch?: unknown }
@@ -83,6 +84,8 @@ export interface Presented extends IntentStanding {
   waits: boolean
   /** The mission it was in until now, when another one goes on with it. */
   cameFrom?: string
+  /** Another mission changed it, and it stays where it was. */
+  stays?: true
 }
 
 /** The repositories the work changes as the project's ids. A name it lacks is refused to the person, and told to an agent. */
@@ -116,8 +119,9 @@ export function presentIntent(author: ChangeAuthor, env: SpecRecordsEnv, target:
   const others = askedBeside(env, existing?.id, beside), asks = Math.max(0, CARD_LIMITS.asked - askedOnce([{ openQuestions: others }]).length)
   const named = withRepositories(fitted, env.repositories?.() ?? [], by, left)
   const input = told && existing ? withTheirHand(told, existing, named) : named
-  // A card that nobody was defining becomes the Intent of the conversation that takes it up, and so does one that another's agent names.
-  const { conversationId } = target, was = existing && missionOf(env, existing), cameFrom = by === 'agent' && conversationId !== was ? was : undefined
+  // A card that nobody was defining becomes the Intent of the conversation that takes it up, and so does one that another's agent names. A step of a plan that is already being built stays with it.
+  const { conversationId } = target, plan = existing && planOf(env, existing), was = existing?.conversationId ?? plan?.conversationId
+  const isTheirs = by === 'agent' && !!conversationId && !!was && conversationId !== was, stays = isTheirs && !!plan && plan.state !== 'draft', cameFrom = isTheirs && !stays ? was : undefined
   const define = (record: SpecRecord, at: string): SpecRecord => {
     const defined = defineIntent(record, input, by, at, { ...knows, asks, askedBeside: others, ...(sketch === undefined ? {} : { sketch: sketch && { hash: specHash(sketch.html), at, ...(sketch.note ? { note: sketch.note } : {}) } }) })
     if (conversationId && cameFrom) return goesOnIn(defined, conversationId, cameFrom, at)
@@ -133,7 +137,7 @@ export function presentIntent(author: ChangeAuthor, env: SpecRecordsEnv, target:
   // Its page goes with the change that says it is there, and not with one that is refused.
   const change = changeSpec(author, env, id, (record, at) => { const defined = define(record, at); if (sketch !== undefined) keepSketchPage(projectHome, card, sketch); return defined }, conversationId && cameFrom ? ticket => { ticket.origin_conversation_id = conversationId } : undefined)
   if (by === 'agent') left.push(...notAsBuilt, ...(wrong ? [`${wrong} Send it again with keep: true.`] : []), ...notTaken(existing, input, change.record, told), ...(knows.said ? notLookedAt(knows.front?.record ?? existing, input, change.record) : []), ...settledBeyond(input, change.record, asks < CARD_LIMITS.asked))
-  return { ...standingOf(env, change.record, { change }), created: !existing, left, waits, ...(conversationId && cameFrom ? { cameFrom } : {}) }
+  return { ...standingOf(env, change.record, { change }), created: !existing, left, waits, ...(cameFrom ? { cameFrom } : {}), ...(stays ? { stays } : {}) }
 }
 
 /**
@@ -178,7 +182,7 @@ export async function checkIntent(env: SpecRecordsEnv, id: number, deps: ReaderD
     }
   }
   const said = failure instanceof Error ? failure.message : String(failure), why = passes(failure)
-  throw new HarnessFailure(`The Intent could not be read: ${said}`, failure, why ? { of: deps.provider, why, said: inOneLine(said) } : undefined)
+  throw new HarnessFailure(`The Intent could not be read: ${said}`, failure, why ? { of: deps.provider, why } : undefined)
 }
 const passes = (error: unknown): PassingFailure | null => (error as Partial<PureModelError> | undefined)?.timedOut ? 'provider' : passingFailure({ error: error instanceof Error ? error.message : String(error) })
 /** Why it was not read, as its reading keeps it: what was said, and what it needed when that passes. */

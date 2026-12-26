@@ -487,6 +487,11 @@ describe('the life of a Spec', () => {
       expect(merge('spec', BUILDING, stopped('Late'), stopped('Wrong branch')).conflicts).toMatchObject([{ path: ['record', 'stop'], mine: { reason: 'Late' }, theirs: { reason: 'Wrong branch' } }])
       const held = (heldReason: string): Json => ({ id: 'K1', specs: [1], state: 'held', heldReason })
       expect(merge('chain', { id: 'K1', specs: [1], state: 'running' }, held('prClosed'), held('No agent')).conflicts).toMatchObject([{ path: ['heldReason'], mine: 'prClosed', theirs: 'No agent' }])
+      // Which of its Specs could not start goes with why it is held, and is told by it alone.
+      const unstarted = (why: string): Json => ({ ...held(`Spec #1 could not be started: ${why}`) as object, heldStart: { spec: 1, reason: why, code: 'no-repository' } }), both = merge('chain', { id: 'K1', specs: [1], state: 'running' }, held('No agent'), unstarted('No Git'))
+      expect(both.content).toMatchObject({ heldStart: { spec: 1, reason: 'No Git' } })
+      expect(both.conflicts.map(({ path }) => path)).toEqual([['heldReason']])
+      expect(merge('chain', { id: 'K1', specs: [1], state: 'running' }, held('Spec #1 could not be started: No Git'), unstarted('No Git')).conflicts).toEqual([])
     }
     // What this side did is in force, with more that only the other did.
     expect(spec(BUILDING, record(BUILDING, draft => { draft.mode = 'live' }), delivered(1, { ...building, mode: 'live' })).result.conflicts).toEqual([])

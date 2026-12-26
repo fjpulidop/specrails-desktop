@@ -48,6 +48,7 @@ vi.mock('../../lib/agent-api', async (orig) => {
     listAgentAttachments: vi.fn(async () => []),
     fetchAgentAttachmentBlob: vi.fn(async () => new Blob(['x'])),
     abortAgentTurn: vi.fn(async () => {}),
+    startAgentSessionHost: vi.fn(async () => {}),
     editQueuedAgentMessage: vi.fn(async () => 'saved' as const),
     steerQueuedAgentMessage: vi.fn(async () => 'saved' as const),
     removeQueuedAgentMessage: vi.fn(async () => 'saved' as const),
@@ -299,5 +300,40 @@ describe('archived mission composer', () => {
     expect(editorText(await composerBox())).toBe('Draft to retain')
     await act(async () => { fireEvent.keyDown(await composerBox(), { key: 'Enter' }) })
     expect(agentApi.sendAgentMessage).toHaveBeenCalledOnce()
+  })
+})
+
+describe('the session host of the project is started while the person writes, before they send', () => {
+  const started = () => vi.mocked(agentApi.startAgentSessionHost).mock.calls.map(([projectId]) => projectId)
+
+  it('for the project of the mission, once for each message', async () => {
+    vi.mocked(agentApi.createAgentConversation).mockResolvedValue({ ...conversation('c-new'), pinned_project_id: 'p1' })
+    renderFloatingPanel()
+    await waitFor(() => expect(chat).not.toBeNull())
+    await act(async () => { chat!.open() })
+    await waitFor(() => expect(chat!.active?.id).toBe('c-new'))
+    const box = await composerBox()
+    expect(started()).toEqual([])
+    inputEditor(box, 'r')
+    expect(started()).toEqual(['p1'])
+    inputEditor(box, 'revisa el código')
+    expect(started()).toEqual(['p1'])
+    expect(agentApi.sendAgentMessage).not.toHaveBeenCalled()
+    inputEditor(box, '')
+    inputEditor(box, 'y ahora')
+    expect(started()).toEqual(['p1', 'p1'])
+  })
+
+  it('for a mission that is not made yet, and without a word when it cannot', async () => {
+    vi.mocked(agentApi.startAgentSessionHost).mockRejectedValue(new Error('no answer'))
+    renderAgentMode()
+    await waitFor(() => expect(chat).not.toBeNull())
+    await act(async () => { chat!.startNewConversation() })
+    await act(async () => { chat!.setPinnedProject('p1') })
+    inputEditor(await composerBox(), 'una misión nueva')
+    expect(started()).toEqual(['p1'])
+    expect(agentApi.createAgentConversation).not.toHaveBeenCalled()
+    await act(async () => { chat!.setPinnedProject(null) })
+    expect(started()).toEqual(['p1', null])
   })
 })

@@ -253,6 +253,11 @@ describe('specrails_specs(record)', () => {
     api.mockResolvedValue({ merge: { state: 'ready', pullRequests: [], branches: [branch], toFillIn: [{ spec: 7, id: 'D3', text: 'The address of the shop is empty.' }] } })
     expect((await preview(words, merge)).effect).toBe(`${first.effect} specs.summary.to_fill_in undefined D3 The address of the shop is empty.`)
     expect((await action.handler(words, { ref: 'spec:proj/7', options: { op: 'merge_state' } }) as { summary: string }).summary).toMatch(/ specs\.summary\.to_fill_in undefined D3 The address of the shop is empty\.$/)
+    // What would not go in is said at once, and nobody is asked for a yes to it.
+    for (const [state, reason, told] of [['waiting', 'conflict', 'specs.merge.because'], ['none', 'not-delivered', 'specs.merge.reason.not-delivered']]) {
+      api.mockResolvedValue({ merge: { state, reason, pullRequests: [], branches: state === 'none' ? [] : [{ ...branch, state: 'conflict' }] } })
+      await expect(preview(words, merge)).rejects.toMatchObject({ code: 'conflict', message: expect.stringContaining(told!), extra: { backendCode: 'not-mergeable' } })
+    }
     // With a pull request of another repository beside it, it is told as a merge of pull requests, and names both.
     const both = { state: 'ready', pullRequests: [{ url: 'https://github.com/acme/api/pull/3', state: 'ready', headSha: 'c'.repeat(40), base: 'main' }], branches: [branch] }
     api.mockResolvedValue({ merge: both })
@@ -315,6 +320,10 @@ describe('specrails_specs(record)', () => {
     const one = await action.handler(ctx(), { options: { op: 'summaries', conversation: 'conv 1' } }) as { data: { records: unknown[] } }
     expect(api).toHaveBeenLastCalledWith(expect.anything(), 'GET', '/projects/p1/conversations/conv%201/spec')
     expect(one.data.records).toEqual([{ id: 7, state: 'building', conversationId: 'conv 1', ref: 'spec:proj/7' }])
+    // The plan that went to another mission with it is one of its own, by its name.
+    api.mockResolvedValueOnce({ id: 7, state: 'intent', plan: { id: 'K1', name: 'Customers', conversationId: 'conv-9' }, summary: { id: 7, state: 'intent', conversationId: 'conv-9' } })
+    const went = await action.handler(ctx(), { options: { op: 'summaries', conversation: 'conv 1' } }) as { data: { records: unknown[] } }
+    expect(went.data.records).toEqual([{ id: 7, state: 'intent', conversationId: 'conv-9', plan: { id: 'K1', name: 'Customers', conversationId: 'conv-9' }, ref: 'spec:proj/7' }])
     // A mission that has no Spec is an answer, not a failure; anything else still fails.
     api.mockResolvedValueOnce({})
     expect((await action.handler(ctx(), { options: { op: 'summaries', conversation: 'conv-2' } }) as { data: { records: unknown[] } }).data.records).toEqual([])

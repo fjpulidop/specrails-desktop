@@ -278,7 +278,8 @@
       "laterFirst_one": "Construit seul, il suit aussi cette réponse. Appuyez de nouveau pour continuer",
       "laterFirst_other": "Construit seul, il suit aussi ces réponses. Appuyez de nouveau pour continuer"
     },
-    "wentOn": "Cet Intent continue dans une autre mission : c’est là que vous le lisez, le modifiez et donnez votre accord."
+    "wentOn": "Cet Intent continue dans une autre mission : c’est là que vous le lisez, le modifiez et donnez votre accord.",
+    "planWentOn": "Ce plan continue dans une autre mission, avec toutes ses étapes."
   },
   "autoCheck": {
     "explain": "Il prend les réponses recommandées, règle ce que le lecteur signale et enregistre l’Intent. S’il reste une question dont la réponse ne dépend que de vous, il s’arrête et vous la pose.",
@@ -653,6 +654,7 @@
   "actions": {
     "more": "Plus d’actions",
     "openConversation": "Ouvrir sa conversation",
+    "openMission": "Ouvrir la mission",
     "rules": "Modifier ses règles",
     "rulesHint": "La limite et les autres règles d’un rail, pour cette Spec.",
     "close": "La fermer",
@@ -725,7 +727,7 @@
     "builtElsewhere": "Elle est en construction sur {{computer}}. Ouvrez-la pour continuer ici.",
     "deliveredElsewhere": "Elle a été livrée depuis {{computer}}. Fusionnez-la ou modifiez-la là-bas, ou ouvrez-la pour continuer ici.",
     "renumbered": "C’est maintenant la Spec #{{number}} : un autre ordinateur avait déjà pris ce numéro.",
-    "earlierWorkElsewhere": "Le travail de la Spec #{{number}} n’est pas encore sur cet ordinateur. Intégrez sa pull request et réessayez.",
+    "earlierWorkElsewhere": "Le travail de la Spec #{{number}} n’est pas encore sur cet ordinateur. Fusionnez sa pull request et réessayez.",
     "foreignPullRequest": "Sa pull request n’appartient à aucun dépôt de ce projet : elle n’a pas été touchée.",
     "notMergeable": "Impossible de fusionner en l’état. La Spec dit pourquoi.",
     "openPullRequest": "Ouvrir la pull request",
@@ -750,6 +752,7 @@
     "place": "{{name}} · {{position}}/{{total}}",
     "waitsFor": "Attend #{{id}}",
     "heldBySpecrails": "Specrails l’a mise en pause : {{reason}}",
+    "startFailed": "#{{id}} n’a pas pu démarrer. {{reason}}",
     "heldHint": "Rien de nouveau ne démarre tant qu’elle n’est pas relancée. Une Spec déjà en cours continue.",
     "stoppedAt": "#{{id}} s’est arrêtée. Les Specs suivantes attendent qu’elle reprenne.",
     "asksAt": "C’est le tour de #{{id}}, et il lui faut quelque chose de vous avant d’être construite. Ouvrez-la : la chaîne reprend de là.",

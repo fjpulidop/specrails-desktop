@@ -11,7 +11,7 @@ const MAX_SPOKEN = 600
 /** What is said stays for a moment, so that nothing that comes right after it takes its place before it is heard. */
 const KEPT = 5
 /** What is worth saying of what the agent is doing, beside that it began and that it ended. */
-const SPOKEN_STATUS = new Set(['stopping', 'retrying'])
+const SPOKEN_STATUS = new Set(['sending', 'stopping', 'retrying'])
 
 /**
  * What a screen reader hears of the open mission: that the agent works, each thing it says once it is whole, and how its

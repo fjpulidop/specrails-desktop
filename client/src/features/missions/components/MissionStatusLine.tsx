@@ -7,6 +7,7 @@ import { useSecondsSince } from '../hooks/useSecondsSince'
 import type { MissionStatus } from '../lib/mission-status'
 
 export const STATUS_WORDS: Record<MissionStatus, string> = {
+  sending: 'turnStatus.sending',
   thinking: 'thinking',
   writing: 'turnStatus.writing',
   working: 'turnStatus.working',

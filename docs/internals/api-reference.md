@@ -313,7 +313,7 @@ its title and star, archive, unarchive, branch, trash and restore.
 | POST | `/conversations/:id/send` | Send a message. It starts a turn; while one runs it reaches it (`deliveryMode: "steer"`) or waits for the next (`"queue"`). Without a `deliveryMode` it reaches it in a mission of a project and waits in one without; the answer says which |
 | PATCH/DELETE | `/conversations/:id/queue/:queueId` | Edit or remove a queued message |
 | POST | `/conversations/:id/queue/:queueId/steer` | Send a queued message into the running turn |
-| POST | `/conversations/:id/abort` | Stop the turn |
+| POST | `/conversations/:id/abort` | Stop the turn, and what waits behind it unless `keepQueue`. With `waitMs` (45 s at most) it answers when the turn has ended, with `status`: `stopped`, `over` (it had ended before), `stopping` (not yet) or `unconfirmed` (nobody knows) |
 | GET | `/conversations/:id/work/:workId` | The calls of a line of work, with their input and output; `404 work_not_here` where Core's journal of them is not |
 | PATCH | `/conversations/:id/messages/:messageId/intent` | Record the person's choice on a card |
 | POST | `/conversations/:id/side-questions` | "Ask about this": one answer with no tools |
@@ -333,6 +333,7 @@ its title and star, archive, unarchive, branch, trash and restore.
 | GET | `/active-turns` | Turns in flight (reconnect snapshot) |
 | POST | `/conversations/:id/messages/:messageId/workspace-plan/preview` / `apply` | Workspace setup plan of a message |
 | GET | `/session-hosts` | Core session hosts per scope (project or `global`) |
+| POST | `/session-hosts` | Start the host of `projectId` (null: of the missions with no project) while a message to its agent is being written. Answers `202` at once |
 | POST | `/session-hosts/:scope/retry` | Start a degraded host again |
 
 ## Project routes (`/api/projects/:projectId`)
@@ -549,7 +550,7 @@ plus a few broadcast directly):
 | App | `desktop.attention_prefs`, `desktop.interface`, `desktop.cloud` (the whole cloud profiles view), `desktop.settings_changed` and `project.settings_changed` (settings that arrived from another computer), `providers.detected_changed`, `provider_quota.updated`, `subscription_usage.updated`, `core_update.progress`, `slots.state`, `inbox.changed` |
 | Specs | `ticket_created`, `ticket_updated`, `ticket_deleted`, `spec_record_updated`, `spec_chain_updated` |
 | Spending | `spending.invalidated` |
-| Missions | `agent_stream`, `agent_message`, `agent_done`, `agent_error`, `agent_tool`, `agent_tool_result`, `agent_title`, `agent_live`, `agent_favorite`, `agent_message_updated`, `agent_context_usage`, `agent_usage`, `agent_limit_continue`, `agent_network_wait`, `agent_plan_reminder`, `agent_conversation_created`, `agent_conversation_changed` (another computer continued it, or this one did), `agent_queued`, `agent_dequeued`, `agent_queue_cleared`, `agent_queue_edited`, `agent_queue_removed`, `agent_steered`, `agent_input_started`, `agent_input_receipt`, `agent_system_row`, `agent_session_renewal`, `agent_session_notice`, `agent_subagent`, `agent_resident_state`, `agent_sessions_host` |
+| Missions | `agent_stream`, `agent_message`, `agent_message_withdrawn`, `agent_done`, `agent_error`, `agent_tool`, `agent_tool_result`, `agent_title`, `agent_live`, `agent_favorite`, `agent_message_updated`, `agent_context_usage`, `agent_usage`, `agent_limit_continue`, `agent_network_wait`, `agent_plan_reminder`, `agent_conversation_created`, `agent_conversation_changed` (another computer continued it, or this one did), `agent_queued`, `agent_dequeued`, `agent_queue_cleared`, `agent_queue_edited`, `agent_queue_removed`, `agent_steered`, `agent_input_started`, `agent_input_receipt`, `agent_system_row`, `agent_session_renewal`, `agent_session_notice`, `agent_subagent`, `agent_resident_state`, `agent_sessions_host` |
 | Project | `project.agent_instructions_changed`, `background_process.started`, `background_process.exited`, `background_process.updated` |
 | Code explorer | `file.summary_updated`, `file.summary_failed`, `file.summary_skipped`, `file.story_updated` |
 | Plugins | `plugin.installed`, `plugin.uninstalled`, `plugin.health_changed`, `plugin.install_progress`, `plugin.prereq_install_progress`, `plugin.prereq_installed`, `plugin.headroom_progress`, `plugin.tapflow_status` |
@@ -557,16 +558,23 @@ plus a few broadcast directly):
 | Companion | `mobile.device_paired`, `mobile.device_revoked`, `mobile.device_updated`, `mobile.gateway_state`, `mobile.pair_code` |
 | MCP | `mcp.state`, `mcp.activity` |
 
+A row of a mission that has files, in an event or in `GET /conversations/:id`, says in `attachments` what each one is (`filename`,
+`mimeType`, `size`). One with `writtenAs` is a picture that the text of the row shows by its path, as the text says it.
+
 What the agent of a mission says and does along a turn, with the id of each piece, which is that of the row it becomes
 ([what a turn says and does](../../server/modules/missions/README.md#what-a-turn-says-and-does)):
 
 | Type | Says |
 |---|---|
-| `agent_stream` | `messageId`, `offset`, `delta`: these words go there in that message. A window that lacks what goes before reads the mission again |
+| `agent_stream` | `messageId`, `offset`, `delta`: these words go there in that message. A window that lacks what goes before reads the mission again. `attachments`, when the text shows one more picture by its path: the files of all that it shows by then; one that is not among them is not there |
 | `agent_tool`, `agent_tool_result` | A call began or ended: `workId`, `do` (its kind) and `work` (the group as it is now). Without `workId` the call is still being written |
 | `agent_message` | A row, whole: something said, the work of a group, or how the turn ended. One with the same id takes its place |
+| `agent_message_withdrawn` | What was growing in `messageId` was the error of the provider, not of the agent: it goes, and no row comes for it |
 
 Each has `turnId` and `origin` (`user`, `subagent`, `system`). They come in the order of what they tell: words, the row that closes
 them, the call. `GET /conversations/:id` gives the rows and, in `live`, what is open: `turn` (null when none runs) and `streamingText`.
 `answeredAt` comes when the person decided something of its Spec by another way than the conversation (a yes on the card, a delivery
 approved elsewhere): a question that the agent wrote before then is not asked any more.
+
+`agent_error` has `error` (what the provider said last), `code` ([why](../../server/modules/missions/README.md#why-a-turn-failed)) and
+`provider`; `stored` when a row of the conversation tells it, and `card` when a card does.

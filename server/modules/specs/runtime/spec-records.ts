@@ -114,6 +114,19 @@ export function leftFrom(env: SpecRecordsEnv, conversationId: string): SpecRecor
   return listSpecRecords(env.projectHome).filter(record => record.cameFrom?.includes(conversationId) && record.state !== 'closed' && record.state !== 'discarded').filter(onBoard(env)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
 }
 
+/** The plan that went from a conversation to another one with this Spec in it, until it is finished: other steps of it were here too. One that the Spec became a step of there is no plan of this conversation. */
+export function planGoneWith(env: SpecRecordsEnv, conversationId: string, { id }: SpecRecord): (SpecChain & { conversationId: string }) | undefined {
+  const plan = chainOfSpec(listSpecChains(env.projectHome), id), there = plan?.conversationId
+  if (!plan || !there || there === conversationId || plan.state === 'done') return undefined
+  const left = new Set(leftFrom(env, conversationId).map(record => record.id))
+  return plan.specs.filter(step => left.has(step)).length > 1 ? { ...plan, conversationId: there } : undefined
+}
+/** The one of them a conversation is about: of a plan always its first step, whichever of them changes there. */
+function goneFrom(env: SpecRecordsEnv, conversationId: string): SpecRecord | undefined {
+  const left = leftFrom(env, conversationId), plan = left[0] && planGoneWith(env, conversationId, left[0])
+  return plan?.specs.map(id => left.find(record => record.id === id)).find(Boolean) ?? left[0]
+}
+
 /**
  * The Spec a conversation is about, for whoever shows it: the one it builds now, else the Intent it is defining, else
  * the newest of the others: saved, stopped or delivered here, or agreed to here and built in a conversation of its own.
@@ -127,7 +140,7 @@ export function specOfConversation(env: SpecRecordsEnv, conversationId: string):
   if (intent) return intent
   const tickets = readStore(env.ticketStorePath).tickets, chains = listSpecChains(env.projectHome)
   const cameFromHere = ({ id }: SpecRecord): boolean => tickets[String(id)]?.origin_conversation_id === conversationId && !chainOfSpec(chains, id)
-  return latest(listSpecRecords(env.projectHome).filter(record => tickets[String(record.id)] && ['saved', 'building', 'stopped', 'delivered'].includes(record.state) && (record.conversationId === conversationId || cameFromHere(record))), 'createdAt') ?? leftFrom(env, conversationId)[0]
+  return latest(listSpecRecords(env.projectHome).filter(record => tickets[String(record.id)] && ['saved', 'building', 'stopped', 'delivered'].includes(record.state) && (record.conversationId === conversationId || cameFromHere(record))), 'createdAt') ?? goneFrom(env, conversationId)
 }
 
 /**

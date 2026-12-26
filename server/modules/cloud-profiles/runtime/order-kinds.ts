@@ -18,6 +18,8 @@ const chain = ({ projectId }: About, item: string): string => `/projects/${encod
 const mission = (item: string): string => `/agent/conversations/${keyOf(item)}`
 const post = (route: string, body: object = {}): OrderCall => ({ method: 'POST', route, body })
 const engineOf = ({ engine }: { engine?: object }): object => engine ? { engine } : {}
+/** Longer than what an agent that is there takes to stop, or to be given up. */
+const STOP_WAIT_MS = 25_000
 
 const CALLS: { [K in Doing]: (order: OrderOf<K>, about: About) => OrderCall[] } = {
   // Always alone: nobody is in front of it here.
@@ -34,7 +36,7 @@ const CALLS: { [K in Doing]: (order: OrderOf<K>, about: About) => OrderCall[] } 
     const [message, kind, index] = order.card.split(':')
     return order.answer === 'dismiss' ? [{ method: 'PATCH', route: `${mission(order.item)}/messages/${encodeURIComponent(message!)}/intent`, body: { kind, proposalIndex: Number(index), status: 'dismissed' } }] : [post(`${mission(order.item)}/send`, { text: about.card!.options[order.answer], queueId: about.id })]
   },
-  'mission.stop': order => [post(`${mission(order.item)}/abort`, { keepQueue: true })],
+  'mission.stop': order => [post(`${mission(order.item)}/abort`, { keepQueue: true, waitMs: STOP_WAIT_MS })],
 }
 export const callsOf = (order: Order & { kind: Doing }, about: About): OrderCall[] => (CALLS[order.kind] as (order: Order, about: About) => OrderCall[])(order, about)
 
@@ -52,6 +54,8 @@ export function answerOf({ status, body }: { status: number; body: unknown }): O
   const code = typeof error === 'string' && CODE.test(error) ? error : 'refused', why = text(detail) ?? (code === error ? undefined : text(error))
   return saidNo(code, why)
 }
+/** An agent that was asked to stop and has not said that it did may go on: nobody is told that it is done. */
+export const stoppedOr = (said: unknown): OrderReply => ['stopping', 'unconfirmed'].includes((said as { status?: string } | null)?.status ?? '') ? { v: 1, state: 'unknown' } : DONE
 /** How the gate ended (`DeliverOutcome`, or what the route says of it). */
 export function deliveredOr(outcome: unknown): OrderReply {
   const { delivered, step, reason, findings } = (outcome && typeof outcome === 'object' ? outcome : {}) as { delivered?: unknown; step?: unknown; reason?: unknown; findings?: unknown }

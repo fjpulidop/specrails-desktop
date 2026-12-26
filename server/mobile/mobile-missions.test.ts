@@ -43,6 +43,9 @@ describe('mobile mission routes', () => {
       const snap = missionSnapshot({ messages: [{ id: 'm1', role: 'assistant', content: 'Here', attachment_ids: ['img', 'gone', '../x'] }] }, aid => mobileAttachmentView(cid, aid))
       expect(snap.messages[0].attachments).toEqual([{ id: 'img', name: 'img.png', mimeType: 'image/png', size: png.length }])
       expect(JSON.stringify(snap)).not.toContain('stored')
+      // One that its text shows says where in it.
+      vi.mocked(attachmentManager.getAgentMeta).mockReturnValueOnce({ id: 'img', filename: 'img.png', storedName: 's', addedAt: 'now', mimeType: 'image/png', size: 3, writtenAs: 'docs/img.png' })
+      expect(mobileAttachmentView(cid, 'img')).toEqual({ id: 'img', name: 'img.png', mimeType: 'image/png', size: 3, writtenAs: 'docs/img.png' })
       const image = await request(app).get(`${base()}/${cid}/attachments/img`)
       expect(image.status).toBe(200)
       expect(image.body.attachment).toEqual({ id: 'img', name: 'img.png', mimeType: 'image/png', size: png.length })

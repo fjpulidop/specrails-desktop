@@ -922,6 +922,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     port,
     broadcast: (message) => broadcast(message as unknown as WsMessage),
     adapterFor: getAdapter,
+    folders: (conversationId) => agentChatManager.folders(conversationId),
     availability: () => coreSessionsAvailability(),
     projectKey: (projectId) => registry.getProjectRow(projectId)?.slug ?? null,
     revokeCapability: revokeAgentCapability,
@@ -1139,7 +1140,11 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   setAgentChatManager(isAgentChatEnabled() ? agentChatManager : null)
   void whoHasEach.then(() => goOnWithWhatTheySaid(registry, harnessEnv)).catch(logRejection('agreements that were waiting'))
   // Before the agent router: `/api/agent/session-hosts` is not a conversation route.
-  app.use('/api/agent/session-hosts', createSessionHostsRouter(sessionHosts))
+  app.use('/api/agent/session-hosts', createSessionHostsRouter({
+    hosts: () => sessionHosts.hosts(),
+    retry: (scope) => sessionHosts.retry(scope),
+    startAhead: (projectId) => missionCoreSessions.startHostAhead(projectId),
+  }))
   // Workspace plans (mission-workspace-plan): the person approves the agent's plan on its card and the
   // server sets the workspace up through the app's own routes (clone, projects, memberships, spec scope).
   app.use('/api/agent/conversations/:id/messages/:messageId/workspace-plan', missionElsewhereGate(registry.desktopDb))

@@ -320,7 +320,7 @@ describe('a change that meets another computer', () => {
     const pullRequests = [{ url: 'https://github.com/acme/shop-api/pull/3', state: 'ready', headSha: 'a', base: 'main' }], asks = { action: 'record', ref: 'spec:shop-api/7' }
     desktop.on('GET', '/projects/p1/tickets/7/build/merge', { merge: { state: 'ready', pullRequests, elsewhere: 'Tower' } })
     const seen = (await specs({ ...asks, options: { op: 'merge_state' } })).envelope
-    expect([seen.summary, seen.untrusted]).toEqual([expect.stringMatching(/^Merge of spec:shop-api\/7: ready\. It was delivered from Tower, and what is left of it is done there, merging it too/), expect.arrayContaining(['/data/merge/elsewhere'])])
+    expect([seen.summary, seen.untrusted]).toEqual([expect.stringMatching(/^Merge of spec:shop-api\/7: https:\/\/github\.com\/acme\/shop-api\/pull\/3 can be merged into main\. It was delivered from Tower, and what is left of it is done there, merging it too/), expect.arrayContaining(['/data/merge/elsewhere'])])
     const { error } = (await specs({ ...asks, options: { op: 'merge' } })).envelope
     expect(error).toMatchObject({
       code: 'conflict', backendCode: 'delivered-elsewhere', message: expect.stringMatching(/^It was delivered from Tower/),
