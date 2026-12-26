@@ -18,7 +18,13 @@ describe('why a turn failed', () => {
     ['Session expired. Please run /login to sign in again.', 'signin'],
     ['Your access token could not be refreshed because your refresh token has expired. Please log out and sign in again.', 'signin'],
     ['Your authentication session could not be refreshed automatically. Please log out and sign in again.', 'signin'],
+    // A session that is there and cannot be read or renewed. Core hides the word after `token:`, whatever it is.
+    ["Failed to refresh OAuth token: can't save to the Keychain. If locked, run `security unlock-keychain`. If sandboxed, use `claude setup-token`. Otherwise, retry, then `claude auth login`", 'signin'],
+    ["Failed to refresh OAuth token: [REDACTED]'t save to the Keychain. If locked, run `security unlock-keychain`.", 'signin'],
+    ["Nothing was sent: can't read the Mac keychain. Run security unlock-keychain in another terminal, then send again.", 'signin'],
+    ['Failed to refresh OAuth token: [REDACTED] Claude Code process is refreshing it or exited mid-refresh. This is usually transient; retry in a minute.', 'provider'],
     // What does not pass, or nobody recognises.
+    ['Failed to refresh OAuth token: the disk that holds the Claude Code config directory is full.', null],
     ['A tool call produced no provider activity before the tool inactivity limit', null],
     ['Prompt is too long', null],
     ['Something nobody has written down', null],

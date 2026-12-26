@@ -5,8 +5,10 @@ import { resolveResetText } from './modules/provider-quota/domain'
 import { extractLimitReset } from './provider-limit'
 
 interface Row { conversation_id: string; started_at: string; finished_at: string; status: string; failed_why: WaitReason | null; failed_with: string | null; model: string | null }
-// A turn that failed says no model: it is the one of its conversation.
-const COLUMNS = 'conversation_id, started_at, finished_at, status, failed_why, failed_with, COALESCE((SELECT model FROM agent_conversations WHERE id = conversation_id), model) AS model'
+// A turn that failed says no model: it is the one of its conversation. A review has its own.
+const COLUMNS = "conversation_id, started_at, finished_at, status, failed_why, failed_with, CASE WHEN surface = 'spec-review' THEN model ELSE COALESCE((SELECT model FROM agent_conversations WHERE id = conversation_id), model) END AS model"
+// A review that was answered says that its engine works. One that was not leaves no row, or one without its reason.
+const ANSWERS = "(surface IN ('agent-chat', 'flow') OR (surface = 'spec-review' AND status = 'success'))"
 function asTurn({ conversation_id: conversationId, started_at: startedAt, finished_at: endedAt, status, failed_why: why, failed_with: said, model }: Row): EngineTurn {
   const until = why === 'quota' ? resolveResetText(extractLimitReset(said ?? ''), Date.parse(endedAt)) : null
   return { conversationId, startedAt, endedAt, ok: status === 'success', why, ...(said ? { said } : {}), ...(model ? { model } : {}), ...(until ? { until } : {}) }
@@ -15,7 +17,7 @@ function asTurn({ conversation_id: conversationId, started_at: startedAt, finish
 /** More than the tries of a whole day. They come as they were written, the last one first: a clock that is put back does not change that. */
 const LAST = 100
 export function engineTurnsOf(db: DbInstance): (providerId: string) => EngineTurn[] {
-  const read = db.prepare(`SELECT ${COLUMNS} FROM agent_invocations WHERE provider = ? AND surface IN ('agent-chat', 'flow') AND finished_at IS NOT NULL AND status != 'aborted' ORDER BY rowid DESC LIMIT ${LAST}`)
+  const read = db.prepare(`SELECT ${COLUMNS} FROM agent_invocations WHERE provider = ? AND ${ANSWERS} AND finished_at IS NOT NULL AND status != 'aborted' ORDER BY rowid DESC LIMIT ${LAST}`)
   return providerId => (read.all(providerId) as Row[]).map(asTurn)
 }
 
