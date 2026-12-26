@@ -27,7 +27,7 @@ Na app, vá a **Definições ▸ Nuvem ▸ Notificações** e escolha **Ativar a
 
 | Notificação | Quando chega |
 | --- | --- |
-| **Um agente está à sua espera** | Pede-lhe que escolha, quer alterar um critério, tem trabalho pronto que aguarda a sua aprovação, ou precisa de algo que só você pode fazer |
+| **Um agente está à sua espera** | Pede-lhe que escolha, faz-lhe uma pergunta antes da Spec seguinte de um plano, quer alterar um critério, tem trabalho pronto que aguarda a sua aprovação, ou precisa de algo que só você pode fazer |
 | **O seu agente respondeu-lhe** | O agente a quem escreveu a partir deste telemóvel terminou a resposta |
 | **Uma Spec parou** | Uma regra ou uma falha parou-a. Não chega quando é você a pará-la |
 | **Uma Spec está pronta**, **Uma cadeia está pronta** | Foi construída sozinha, está entregue e as suas verificações passam, ou não tem nenhuma. Uma cadeia avisa uma só vez, no fim |

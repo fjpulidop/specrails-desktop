@@ -27,7 +27,7 @@ Dans l'app, allez dans **Paramètres ▸ Cloud ▸ Notifications** et choisissez
 
 | Notification | Quand elle arrive |
 | --- | --- |
-| **Un agent vous attend** | Il vous demande de choisir, veut modifier un critère, a un travail prêt qui attend votre accord, ou a besoin de quelque chose que vous seul pouvez faire |
+| **Un agent vous attend** | Il vous demande de choisir, vous pose une question avant la Spec suivante d'un plan, veut modifier un critère, a un travail prêt qui attend votre accord, ou a besoin de quelque chose que vous seul pouvez faire |
 | **Votre agent vous a répondu** | L'agent à qui vous avez écrit depuis ce téléphone a terminé sa réponse |
 | **Une Spec s’est arrêtée** | Une règle ou un échec l'a arrêtée. Pas quand vous l'arrêtez vous-même |
 | **Une Spec est prête**, **Une chaîne est prête** | Elle a été construite seule, elle est livrée et ses vérifications passent, ou elle n'en a pas. Une chaîne vous prévient une seule fois, à la fin |

@@ -5,7 +5,7 @@ import { listSpecRecords } from '../../specs/runtime/spec-record-store'
 import { onBoard } from '../../specs/runtime/spec-records'
 import { chainViews, type ChainView } from '../../harness/runtime/chain-service'
 import { summaryOf } from '../../harness/runtime/intent-shown'
-import { yesOn } from '../../harness/runtime/kept-agreements'
+import { waitsForThem, yesOn } from '../../harness/runtime/kept-agreements'
 import type { BuildEnv } from '../../harness/runtime/build-service'
 import { deliveryWaiting } from '../../harness/runtime/delivery-waiting'
 import { railRows, type ConversationFactsReader } from '../../harness/runtime/rail-view'
@@ -116,7 +116,7 @@ function intentsWaiting(handle: SpecInboxHandle, records: readonly SpecRecord[],
     if (conversationId && (isAway?.(conversationId) || facts?.(conversationId, asking.createdAt)?.turnLive)) return
     // Their yes is given, and it goes on by itself once it can be read. Only a session is theirs to open, and an answer to give.
     const { kept, lapsed } = yesOn(env, item.action === 'open-chain' ? { chain: item.subjectId } : { spec: asking.id })
-    if (kept && kept.why !== 'signin' && !(kept.asks && view.stage === 'asks')) return
+    if (!waitsForThem(kept, view.stage === 'asks')) return
     items.push({
       ...item, id: inboxItemId(project.id, 'intent', item.subjectId), projectId: project.id, projectName: project.name, kind: 'intent', specId: asking.id,
       detail: oneLine(first?.question, 200), at: steps.map(step => step.updatedAt ?? nowIso).sort().at(-1)!, version: `intent:${view.version}${lapsed ? `:${lapsed.at}` : ''}`,

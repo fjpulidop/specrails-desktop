@@ -1708,6 +1708,7 @@
       ],
       "runtime/chain-build.ts": [
         "../../../process-admission",
+        "../../specs/domain/intent-card",
         "../../specs/domain/spec-chain",
         "../../specs/domain/spec-delivery",
         "../../specs/domain/spec-history",
@@ -1718,6 +1719,7 @@
         "./build-service",
         "./chain-service",
         "./deliver-service",
+        "./kept-agreements",
         "./rail-supervisor",
         "./spec-workspace",
         "./start-build",

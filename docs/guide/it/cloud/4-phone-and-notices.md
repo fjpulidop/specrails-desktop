@@ -27,7 +27,7 @@ Nell’app, vai in **Impostazioni ▸ Cloud ▸ Notifiche** e scegli **Attiva le
 
 | Notifica | Quando arriva |
 | --- | --- |
-| **Un agente ti aspetta** | Ti chiede di scegliere, vuole modificare un criterio, ha un lavoro pronto che aspetta il tuo via libera, o ha bisogno di qualcosa che puoi fare solo tu |
+| **Un agente ti aspetta** | Ti chiede di scegliere, ti fa una domanda prima della Spec successiva di un piano, vuole modificare un criterio, ha un lavoro pronto che aspetta il tuo via libera, o ha bisogno di qualcosa che puoi fare solo tu |
 | **Il tuo agente ti ha risposto** | L’agente a cui hai scritto da questo telefono ha finito la sua risposta |
 | **Una Spec si è fermata** | L’ha fermata una regola o un errore. Non arriva quando la fermi tu |
 | **Una Spec è pronta**, **Una catena è pronta** | È stata costruita da sola, è consegnata e i suoi controlli passano, oppure non ne ha. Una catena avvisa una volta sola, alla fine |
