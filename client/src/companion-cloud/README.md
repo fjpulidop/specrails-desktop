@@ -134,6 +134,14 @@ No tool changes anything from here.
 - Nothing made out of a text is run, nothing is brought at run time: it works under a content policy without `unsafe-eval`.
 - Every document passes the same checks of shape as in Desktop, and what is compressed is opened up to a limit, one at a time.
 
+## Pictures
+
+`pictures.ts` answers `GET /v1/projects/:id/missions/:id/attachments/:id?size=small|large`. What was seen is kept in
+this browser, sealed again for this phone alone, up to 50 MB; the rest is asked of the computer that has the mission,
+those of one screen together. `{ error }` says why one does not come: `computer_off`, `not_there`, `too_large`,
+`not_here`, `too_many`, `older` or `offline`. `desk/picture-ids.ts` gives each one its id, from what the message says.
+`mission.send` is offered with `pictures` (how many may go) only when the server and that computer know of them.
+
 ## Building it and taking it to Companion
 
 ```sh

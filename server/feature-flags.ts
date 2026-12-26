@@ -51,12 +51,12 @@ export function isAgentPolicyHookEnabled(): boolean {
 
 /**
  * Cloud profiles (server/modules/cloud-profiles): signing in, the projects of a person in step between
- * their computers, and their phones. Default OFF until its server is published: set
- * SPECRAILS_CLOUD_PROFILES="true" to turn it on, or SPECRAILS_CLOUD_URL to use another server
- * (development). With it off nothing is asked of the network and every project is a local one.
+ * their computers, and their phones. Default ON, and still nothing is asked of the network until the
+ * person signs in. Set SPECRAILS_CLOUD_PROFILES="false" to turn it off (every project is then a local
+ * one), or SPECRAILS_CLOUD_URL to use another server (development).
  */
 export function isCloudProfilesEnabled(): boolean {
-  return process.env.SPECRAILS_CLOUD_PROFILES === 'true' || (process.env.SPECRAILS_CLOUD_PROFILES !== 'false' && !!process.env.SPECRAILS_CLOUD_URL)
+  return process.env.SPECRAILS_CLOUD_PROFILES !== 'false'
 }
 export function cloudProfilesServer(): string {
   return (process.env.SPECRAILS_CLOUD_URL || 'https://cloud.specrails.dev').replace(/\/+$/, '')

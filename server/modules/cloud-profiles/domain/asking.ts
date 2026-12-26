@@ -31,7 +31,7 @@ export function seenNow(kind: OrderKind, item: string, read: ReadDocument, befor
 }
 
 /** What the person decided, and what they were looking at (`seen`). */
-export interface Asked { kind: OrderKind; item: string; seen?: string | null; change?: string; accept?: boolean; acceptFindings?: string[]; text?: string; card?: string; answer?: number | 'dismiss'; engine?: { provider: string; model?: string; effort?: string } }
+export interface Asked { kind: OrderKind; item: string; seen?: string | null; change?: string; accept?: boolean; acceptFindings?: string[]; text?: string; /** On their way already, by their id. */ pictures?: Array<{ id: string; name: string }>; card?: string; answer?: number | 'dismiss'; engine?: { provider: string; model?: string; effort?: string } }
 /**
  * What the order of each kind says, and nothing else of what came with it. `holder`: who has it now. `commands`: what is accepted where it is asked,
  * which only a computer can say. Anything that is missing or wrong is refused when the order is written (`writeOrder`).
@@ -42,7 +42,7 @@ export function saysOf({ kind, item, seen, engine, ...asked }: Asked, { to, hold
   switch (kind) {
     case 'spec.answer': return { ...own, change: asked.change, accept: asked.accept } as OrderSays
     case 'spec.deliver': return { ...own, acceptFindings: asked.acceptFindings ?? [] } as OrderSays
-    case 'mission.send': return { ...own, text: asked.text } as OrderSays
+    case 'mission.send': return { ...own, text: asked.text, ...(asked.pictures?.length ? { pictures: asked.pictures } : {}) } as OrderSays
     case 'mission.card': return { ...own, card: asked.card, answer: asked.answer } as OrderSays
     case 'check': case 'mission.stop': return { kind, item } as OrderSays
     default: return own as OrderSays

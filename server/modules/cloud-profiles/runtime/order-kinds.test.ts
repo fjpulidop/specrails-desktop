@@ -17,6 +17,7 @@ describe('what each order is here', () => {
     expect(calls({ kind: 'chain.hold', item: 'chain/K1' })).toEqual([['POST', `${chain}/hold`, {}]])
     // The app knows a message by the order that brought it: a second time it is the same one.
     expect(calls({ kind: 'mission.send', item: `mission/${M}`, text: 'Hi' })).toEqual([['POST', `${mission}/send`, { text: 'Hi', queueId: 'order-1' }]])
+    expect(callsOf({ kind: 'mission.send', item: `mission/${M}`, text: 'Hi' } as never, { id: 'order-1', projectId: 'atlas', isBuilding: false, attached: ['a1'] })[0]!.body).toEqual({ text: 'Hi', queueId: 'order-1', attachments: { ids: ['a1'] } })
     expect(calls({ kind: 'mission.stop', item: `mission/${M}` })).toEqual([['POST', `${mission}/abort`, { keepQueue: true, waitMs: 25_000 }]])
   })
 

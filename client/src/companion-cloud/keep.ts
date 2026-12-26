@@ -11,7 +11,9 @@ import type { OrderState } from '../../../server/modules/cloud-profiles/domain/o
 import { isRead, type OrderKind } from '../../../server/modules/cloud-profiles/domain/orders'
 import type { Past } from '../../../server/modules/cloud-profiles/ports'
 
-const NAME = 'specrails-cloud', VERSION = 2
+const NAME = 'specrails-cloud', VERSION = 3
+/** The pictures that were seen stay, those that were opened last, up to this. */
+const PICTURES_BYTES = 50 * 1024 * 1024
 /** Orders that ended are kept while they are among the last ones. */
 const ORDERS_KEPT = 50
 
@@ -68,6 +70,8 @@ export interface KeptNews {
   /** By the key of each thing. Zero: it is still there. Otherwise, since when it is not. */
   seen: Record<string, number>
 }
+/** The pictures that are kept, by what each one is, which says nothing of it. */
+type KeptPictures = Record<string, { bytes: number; seenAt: number }>
 /** A sign-in that left for the browser's page and has not come back. */
 export interface Attempt { state: string; verifier: string; server: string; redirectUri: string; expiresAt: number }
 
@@ -150,6 +154,7 @@ export async function openKeep(factory: IDBFactory = indexedDB, onNewer: () => v
         result.createObjectStore('records', { keyPath: ['profile', 'id'] })
       }
       if (oldVersion < 2) result.createObjectStore('orders', { keyPath: 'id' })
+      if (oldVersion < 3) result.createObjectStore('pictures')
     }
     const opened = await asked(opening)
     // It cannot go on while this one holds it.
@@ -166,7 +171,7 @@ export async function openKeep(factory: IDBFactory = indexedDB, onNewer: () => v
     if (isOver) db.close()
   }
 
-  type Stores = 'own' | 'attempts' | 'copies' | 'records' | 'orders'
+  type Stores = 'own' | 'attempts' | 'copies' | 'records' | 'orders' | 'pictures'
   /** All of it or nothing. What `work` returns is good once everything is written. */
   async function step<T>(stores: Stores[], mode: IDBTransactionMode, work: (store: (name: Stores) => IDBObjectStore) => Promise<T>): Promise<T> {
     let transaction: IDBTransaction
@@ -201,8 +206,8 @@ export async function openKeep(factory: IDBFactory = indexedDB, onNewer: () => v
   return {
     identity: (): Promise<Identity | undefined> => step(['own'], 'readonly', store => identityIn(store('own'))),
     /** A new one, with nothing of whoever was here before. */
-    enter: (identity: Identity): Promise<void> => step(['own', 'copies', 'records', 'orders'], 'readwrite', async store => {
-      for (const name of ['own', 'copies', 'records', 'orders'] as const) store(name).clear()
+    enter: (identity: Identity): Promise<void> => step(['own', 'copies', 'records', 'orders', 'pictures'], 'readwrite', async store => {
+      for (const name of ['own', 'copies', 'records', 'orders', 'pictures'] as const) store(name).clear()
       await asked(store('own').put(identity, 'identity'))
     }),
     /** Changes what is known by the one that is signed in now. Undefined: it is not `device` any more. */
@@ -214,9 +219,9 @@ export async function openKeep(factory: IDBFactory = indexedDB, onNewer: () => v
       return after
     }),
     /** `device`: only if it is still that one. */
-    wipe: (device?: string): Promise<void> => step(['own', 'attempts', 'copies', 'records', 'orders'], 'readwrite', async store => {
+    wipe: (device?: string): Promise<void> => step(['own', 'attempts', 'copies', 'records', 'orders', 'pictures'], 'readwrite', async store => {
       if (device !== undefined && !await isStill(device, store('own'))) return
-      for (const name of ['own', 'attempts', 'copies', 'records', 'orders'] as const) await asked(store(name).clear())
+      for (const name of ['own', 'attempts', 'copies', 'records', 'orders', 'pictures'] as const) await asked(store(name).clear())
     }),
 
     begin: (attempt: Attempt, now: number): Promise<void> => step(['attempts'], 'readwrite', async store => {
@@ -295,6 +300,27 @@ export async function openKeep(factory: IDBFactory = indexedDB, onNewer: () => v
     }),
     /** The last ones first. None when it is not `device` any more. */
     orders: (device: string): Promise<KeptOrder[]> => step(['own', 'orders'], 'readonly', async store => await isStill(device, store('own')) ? (await asked(store('orders').getAll() as IDBRequest<KeptOrder[]>)).sort(newestFirst) : []),
+
+    /** One that was kept, sealed. It is now the one that was seen last. */
+    picture: (device: string, key: string, now: number): Promise<Uint8Array<ArrayBuffer> | undefined> => step(['own', 'pictures'], 'readwrite', async store => {
+      if (!await isStill(device, store('own'))) return undefined
+      const [body, list = {}] = await Promise.all([asked(store('pictures').get(key) as IDBRequest<Uint8Array<ArrayBuffer> | undefined>), asked(store('own').get('pictures') as IDBRequest<KeptPictures | undefined>)])
+      if (body && list[key]) store('own').put({ ...list, [key]: { ...list[key], seenAt: now } }, 'pictures')
+      return body
+    }),
+    /** `most`: what all of them may take. The ones that nobody has seen for longest leave first. */
+    keepPicture: (device: string, key: string, body: Uint8Array<ArrayBuffer>, now: number, most = PICTURES_BYTES): Promise<void> => step(['own', 'pictures'], 'readwrite', async store => {
+      if (!await isStill(device, store('own')) || body.length > most) return
+      const list: KeptPictures = { ...await asked(store('own').get('pictures') as IDBRequest<KeptPictures | undefined>), [key]: { bytes: body.length, seenAt: now } }
+      let all = Object.values(list).reduce((sum, { bytes }) => sum + bytes, 0)
+      for (const [old, { bytes }] of Object.entries(list).sort(([, a], [, b]) => a.seenAt - b.seenAt)) {
+        if (all <= most) break
+        if (old === key) continue
+        all -= bytes; delete list[old]; store('pictures').delete(old)
+      }
+      store('pictures').put(body, key)
+      await asked(store('own').put(list, 'pictures'))
+    }),
 
     copies: (): Promise<string[]> => step(['copies'], 'readonly', async store => (await asked(store('copies').getAllKeys())).map(String)),
     close(): void { isOver = true; db.close() },

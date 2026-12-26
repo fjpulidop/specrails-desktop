@@ -70,6 +70,8 @@ export interface OrdersDeps {
   /** Only from that computer. */
   takeOver(projectId: string, item: Buildable, from: string): Promise<void>
   missing(project: StoredProject): Promise<OrderCheck['missing']>
+  /** The ones that came with a message, kept as attachments of its mission. */
+  takePictures(mission: string, from: OrderSender, pictures: ReadonlyArray<{ id: string; name: string }>): Promise<string[]>
   note(notice: CloudNotice): void
   changed(): void
   /** The mailbox is to be looked at before what was planned. */
@@ -181,7 +183,12 @@ export function createOrders(deps: OrdersDeps) {
       }
     }
     const card = order.kind === 'mission.card' ? cardOf(project, order) : undefined, isBuilding = (read(project, local) as { record?: { state?: string } } | null | undefined)?.record?.state === 'building'
-    for (const { method, route, body } of callsOf(order, { id, projectId, isBuilding, ...(card ? { card } : {}) })) {
+    let attached: string[] = []
+    if (order.kind === 'mission.send' && order.pictures) {
+      // Without what it shows, the message would say something else: it is not sent.
+      try { attached = await deps.takePictures(local.slice('mission/'.length), sender, order.pictures) } catch (error) { return { v: 1, state: 'failed', code: 'failed', detail: short(messageOf(error), 500) } }
+    }
+    for (const { method, route, body } of callsOf(order, { id, projectId, isBuilding, ...(card ? { card } : {}), attached })) {
       let answer: { status: number; body: unknown }
       try { answer = await host.call(sender.id, method, route, body) } catch (error) { return { v: 1, state: 'unknown', detail: short(messageOf(error), 500) } }
       const no = answerOf(answer)

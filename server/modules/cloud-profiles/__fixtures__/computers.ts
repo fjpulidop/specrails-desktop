@@ -219,7 +219,7 @@ export function testComputer(name: string, server: FakeCloud, handover?: CloudPr
     const api = createCloudApi({ server: () => server.url, token: () => identity.read()?.token ?? null, rests: createRests(() => Date.now() + self.clock), fetch: (async (input: string, init?: RequestInit) => { await self.before?.(`${init?.method ?? 'GET'} ${new URL(input).pathname}`); return server.fetch(input, init) }) as typeof fetch })
     const session = createCloudSession({ api, identity, server: () => server.url, device: () => ({ name, platform: 'test' }), now: () => Date.now() + self.clock, changed: () => { service?.changed() } })
     self.session = session
-    const service: CloudProfiles = createCloudProfiles({
+    const service: CloudProfiles = createCloudProfiles({ pictures: { find: async () => null, reduce: async () => null, keep: async () => 'kept' },
       db, api, session, redirectUri: CALLBACK, profileName: id => identity.read()?.profiles[id]?.name ?? null, watched: () => self.watched, changed: view => { self.shown.push(copy(view)) }, now: () => new Date(Date.now() + self.clock),
       settings: { get: key => settings.get(key), set: (key, value) => { settings.set(key, value) } },
       notices: { push: async message => { self.pushed.push(message); return await self.delivers?.(message) ?? { status: 201, retryAfter: null } }, server: () => server.url, isMuted: projectId => self.muted.includes(projectId) },

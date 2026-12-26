@@ -33,6 +33,8 @@ const Answers = {
   changes: z.object({ seq: Count, tag: Tag.nullable(), past: z.object({ since: Count, tag: Tag }).optional(), more: z.boolean(), format: Count, keyId: KeyId, records: z.array(z.object({ id: z.string(), rev: Count, seq: Count, keyVersion: Count, body: z.string(), claim: z.string().nullable(), device: Id, changedAt: Time })), claims: z.array(Claim) })
     .refine(page => page.more || page.tag !== null),
   sent: z.object({ state: OrderState }), taken: z.object({ taken: z.boolean() }), cancelled: z.object({ cancelled: z.boolean() }),
+  pictures: z.object({ waiting: z.array(z.object({ id: z.string().max(100), from: Id, body: z.string().nullable() })).max(1000) }),
+  picture: z.object({ body: z.string().nullable() }), pictureAnswered: z.object({ answered: z.literal(true) }), pictureGone: z.object({ gone: z.literal(true) }),
   orders: z.object({
     waiting: z.array(z.object({ id: Tag, from: Id, body: Key.nullable(), expiresAt: Time })), since: Count, more: z.boolean(),
     sent: z.array(z.object({ id: Tag, to: Id, state: OrderState, reply: Key.nullable(), expiresAt: Time })),
@@ -101,6 +103,7 @@ export function createCloudApi({ server, token, fetch: send = globalThis.fetch, 
   const profile = (id: string): string => `/profiles/${encodeURIComponent(id)}`
   const claim = (profileId: string, id: string): string => `${profile(profileId)}/claims/${encodeURIComponent(id)}`
   const order = (id: string): string => `/orders/${encodeURIComponent(id)}`
+  const picture = (id: string): string => `/pictures/${encodeURIComponent(id)}`
 
   return {
     token: input => ask(Answers.token, 'POST', '/auth/token', { body: input, anonymous: true }),
@@ -136,5 +139,9 @@ export function createCloudApi({ server, token, fetch: send = globalThis.fetch, 
     takeOrder: async id => (await ask(Answers.taken, 'POST', `${order(id)}/take`)).taken,
     answerOrder: (id, body, final) => tell('PUT', `${order(id)}/reply`, { body, final }),
     cancelOrder: async id => (await ask(Answers.cancelled, 'DELETE', order(id))).cancelled,
+    pictures: () => ask(Answers.pictures, 'GET', '/pictures'),
+    picture: async id => (await ask(Answers.picture, 'GET', picture(id), { slow: true })).body,
+    answerPicture: async (id, body) => { await ask(Answers.pictureAnswered, 'PUT', `${picture(id)}/reply`, { body: { body }, slow: true }) },
+    dropPicture: async id => { await ask(Answers.pictureGone, 'DELETE', picture(id)) },
   }
 }

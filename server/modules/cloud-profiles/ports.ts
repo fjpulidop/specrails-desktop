@@ -85,6 +85,12 @@ export interface CloudApi {
   answerOrder(id: string, body: string | null, final: boolean): Promise<void>
   /** False: the other computer had taken it. */
   cancelOrder(id: string): Promise<boolean>
+  /** Everything that a phone left for this computer. `body: null`: one of its own pictures, which a message of it names. */
+  pictures(): Promise<{ waiting: Array<{ id: string; from: string; body: string | null }> }>
+  /** What it left. Null: it was answered already. */
+  picture(id: string): Promise<string | null>
+  answerPicture(id: string, body: string): Promise<void>
+  dropPicture(id: string): Promise<void>
 }
 export type WireOrderState = 'waiting' | 'taken' | 'answered' | 'cancelled'
 export interface WireClaim { id: string; device: string | null; epoch: number }

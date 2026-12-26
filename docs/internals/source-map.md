@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1795 source/build files. Nearby tests are linked where names
+Includes 1803 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -44,6 +44,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [no-eval.ts](../../client/src/companion-cloud/no-eval.ts)
 - [notices.ts](../../client/src/companion-cloud/notices.ts) · [test](../../client/src/companion-cloud/__tests__/notices.test.ts)
 - [orders.ts](../../client/src/companion-cloud/orders.ts) · [test](../../client/src/companion-cloud/__tests__/orders.test.ts)
+- [pictures.ts](../../client/src/companion-cloud/pictures.ts) · [test](../../client/src/companion-cloud/__tests__/pictures.test.ts)
 - [push.ts](../../client/src/companion-cloud/push.ts)
 - [session.ts](../../client/src/companion-cloud/session.ts)
 - [unseal.ts](../../client/src/companion-cloud/unseal.ts)
@@ -54,6 +55,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [desk.ts](../../client/src/companion-cloud/desk/desk.ts)
 - [files.ts](../../client/src/companion-cloud/desk/files.ts)
 - [missions.ts](../../client/src/companion-cloud/desk/missions.ts)
+- [picture-ids.ts](../../client/src/companion-cloud/desk/picture-ids.ts)
 - [projects.ts](../../client/src/companion-cloud/desk/projects.ts)
 - [routes.ts](../../client/src/companion-cloud/desk/routes.ts)
 - [spend.ts](../../client/src/companion-cloud/desk/spend.ts)
@@ -1328,6 +1330,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [chromium-resolver.ts](../../server/chromium-resolver.ts) · [test](../../server/chromium-resolver.test.ts)
 - [cloud-profiles-equipment.ts](../../server/cloud-profiles-equipment.ts) · [test](../../server/cloud-profiles-equipment.test.ts)
 - [cloud-profiles-orders.ts](../../server/cloud-profiles-orders.ts) · [test](../../server/cloud-profiles-orders.test.ts)
+- [cloud-profiles-pictures.ts](../../server/cloud-profiles-pictures.ts) · [test](../../server/cloud-profiles-pictures.test.ts)
 - [cloud-profiles-setup.ts](../../server/cloud-profiles-setup.ts) · [test](../../server/cloud-profiles-setup.test.ts)
 - [config.ts](../../server/config.ts) · [test](../../server/config.test.ts)
 - [core-compat.ts](../../server/core-compat.ts) · [test](../../server/core-compat.test.ts)
@@ -1767,6 +1770,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [http.ts](../../server/modules/cloud-profiles/adapters/http.ts) · [test](../../server/modules/cloud-profiles/adapters/http.test.ts)
 - [orders-http.ts](../../server/modules/cloud-profiles/adapters/orders-http.ts) · [test](../../server/modules/cloud-profiles/adapters/orders-http.test.ts)
+- [picture-reducer.ts](../../server/modules/cloud-profiles/adapters/picture-reducer.ts) · [test](../../server/modules/cloud-profiles/adapters/picture-reducer.test.ts)
 - [push.ts](../../server/modules/cloud-profiles/adapters/push.ts) · [test](../../server/modules/cloud-profiles/adapters/push.test.ts)
 
 ## server/modules/cloud-profiles/domain
@@ -1781,6 +1785,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [notice-texts.ts](../../server/modules/cloud-profiles/domain/notice-texts.ts) · [test](../../server/modules/cloud-profiles/domain/notice-texts.test.ts)
 - [order-state.ts](../../server/modules/cloud-profiles/domain/order-state.ts) · [test](../../server/modules/cloud-profiles/domain/order-state.test.ts)
 - [orders.ts](../../server/modules/cloud-profiles/domain/orders.ts) · [test](../../server/modules/cloud-profiles/domain/orders.test.ts)
+- [pictures.ts](../../server/modules/cloud-profiles/domain/pictures.ts) · [test](../../server/modules/cloud-profiles/domain/pictures.test.ts)
 - [shapes.ts](../../server/modules/cloud-profiles/domain/shapes.ts) · [test](../../server/modules/cloud-profiles/domain/shapes.test.ts)
 
 ## server/modules/cloud-profiles/runtime
@@ -1808,6 +1813,8 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [order-runner.ts](../../server/modules/cloud-profiles/runtime/order-runner.ts) · [test](../../server/modules/cloud-profiles/runtime/order-runner.test.ts)
 - [order-sender.ts](../../server/modules/cloud-profiles/runtime/order-sender.ts) · [test](../../server/modules/cloud-profiles/runtime/order-sender.test.ts)
 - [orders.ts](../../server/modules/cloud-profiles/runtime/orders.ts) · [test](../../server/modules/cloud-profiles/runtime/orders.test.ts)
+- [pictures-ports.ts](../../server/modules/cloud-profiles/runtime/pictures-ports.ts)
+- [pictures.ts](../../server/modules/cloud-profiles/runtime/pictures.ts) · [test](../../server/modules/cloud-profiles/runtime/pictures.test.ts)
 - [portable.ts](../../server/modules/cloud-profiles/runtime/portable.ts) · [test](../../server/modules/cloud-profiles/runtime/portable.test.ts)
 - [profile-keys.ts](../../server/modules/cloud-profiles/runtime/profile-keys.ts)
 - [project-configuration.ts](../../server/modules/cloud-profiles/runtime/project-configuration.ts)
@@ -2098,6 +2105,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [turn-transcript.ts](../../server/modules/missions/runtime/turn-transcript.ts) · [test](../../server/modules/missions/runtime/turn-transcript.test.ts)
 - [turn-work-calls.ts](../../server/modules/missions/runtime/turn-work-calls.ts) · [test](../../server/modules/missions/runtime/turn-work-calls.test.ts)
 - [written-path.ts](../../server/modules/missions/runtime/written-path.ts)
+- [written-pictures-text.ts](../../server/modules/missions/runtime/written-pictures-text.ts)
 - [written-pictures.ts](../../server/modules/missions/runtime/written-pictures.ts) · [test](../../server/modules/missions/runtime/written-pictures.test.ts)
 
 ## server/modules/onboarding

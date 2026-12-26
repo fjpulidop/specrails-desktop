@@ -240,7 +240,8 @@ export interface Peer { id: string; publicKey: Uint8Array }
 export interface OrderPlace { accountId: string; orderId: string }
 
 // The size of a message says what it is about. All of them have one of these.
-const PADDED = [1, 4, 16, 64].map(kilobytes => kilobytes * 1024), LENGTH_BYTES = 4
+const PADDED = [1, 4, 16, 64].map(kilobytes => kilobytes * 1024)
+export const LENGTH_BYTES = 4
 const uint32 = (value: number): Bytes => { const bytes = new Uint8Array(LENGTH_BYTES); new DataView(bytes.buffer).setUint32(0, value); return bytes }
 const readUint32 = (bytes: Uint8Array): number => new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(0)
 /** What fits in an order or a reply. */
@@ -276,6 +277,20 @@ export async function openReply(sealed: Uint8Array, own: OwnKeys & Peer, from: P
 }
 
 // Always the same size, whatever they carry.
+/** The pictures on their way that they write about. `ask`: what a phone asks for. `sent`: one of its own. `answer`: what a computer gives it. */
+export interface PicturePlace { accountId: string; pictureId: string; what: 'ask' | 'sent' | 'answer' }
+const ASKED = [1024, 4096], PICTURES = [16, 64, 256, 1024].map(kilobytes => kilobytes * 1024)
+const pictureSizes = ({ what }: PicturePlace): number[] => what === 'ask' ? ASKED : PICTURES
+/** What fits at once. */
+export const PICTURE_BYTES = PICTURES.at(-1)! - LENGTH_BYTES
+const pictures = ({ accountId, pictureId, what }: PicturePlace, from: string, to: string): Context => ['picture', accountId, pictureId, what, from, to]
+export async function sealPicture(content: Uint8Array, own: OwnKeys & Peer, to: Peer, place: PicturePlace): Promise<Bytes> {
+  return sealFor(to.publicKey, await agree(await readPrivateKey(own), to.publicKey), pad(content, pictureSizes(place)), pictures(place, own.id, to.id))
+}
+export async function openPicture(sealed: Uint8Array, own: OwnKeys & Peer, from: Peer, place: PicturePlace): Promise<Bytes> {
+  return unpad(await openAs(own, await agree(await readPrivateKey(own), from.publicKey), sealed, pictures(place, from.id, own.id)), pictureSizes(place))
+}
+
 const BOX = [2048], PASS = [512]
 const notices = (accountId: string, phoneId: string, computerId: string, n: number): Context => ['notices', accountId, phoneId, computerId, n]
 /**

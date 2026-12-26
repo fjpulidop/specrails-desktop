@@ -30,7 +30,7 @@ What does not go:
 
 - **Your code.** It lives in your repository and moves between computers with Git, as always. What a mission quotes of it goes with its messages.
 - **Your keys and sign-ins** for Claude, Codex and the other providers, and the values of environment variables. Only the names of the variables go.
-- **Attached files.** Of those in a mission, the other computers see the names; of those in a Spec, nothing.
+- **Attached files.** Of those in a mission, the other computers see the names; of those in a Spec, nothing. The phone can ask for the pictures of a mission: the computer that has them sends them encrypted, and they are erased from the cloud when they arrive, or within the hour.
 - **What your checks and proofs print.** The other computers see whether they passed.
 - **Projects in Local**, and missions with no project.
 

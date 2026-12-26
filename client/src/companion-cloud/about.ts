@@ -6,6 +6,7 @@
 import { seenNow, whyNotAsked, type WhyNotAsked } from '../../../server/modules/cloud-profiles/domain/asking'
 import type { Json, MissionDocument } from '../../../server/modules/cloud-profiles/domain/contract'
 import { isLaunch, isToStart, seenHash, seenOfCard, seenToAnswer, type OrderKind } from '../../../server/modules/cloud-profiles/domain/orders'
+import { PICTURE_LIMITS } from '../../../server/modules/cloud-profiles/domain/pictures'
 import { titleIn } from '../../../server/modules/cloud-profiles/runtime/documents'
 import { onRail } from '../../../server/modules/harness/runtime/rail-view'
 import { chainOfSpec, type SpecChain } from '../../../server/modules/specs/domain/spec-chain'
@@ -22,7 +23,9 @@ type What = 'add' | 'change' | 'retire'
 export type Can =
   | { kind: 'spec.start'; seen: string; from?: string; rules: { minutes?: number; spendUsd?: number } }
   | { kind: 'chain.launch'; seen: string; from?: string }
-  | { kind: 'spec.stop' | 'spec.discard' | 'chain.hold' | 'mission.send'; seen: string }
+  | { kind: 'spec.stop' | 'spec.discard' | 'chain.hold'; seen: string }
+  /** `pictures`: how many may go with it. Absent: none, there or on the way. */
+  | { kind: 'mission.send'; seen: string; pictures?: number }
   | { kind: 'spec.answer'; seen: string; change: { id: string; what: What; criterion?: string; before?: string; after?: string; reason: string } }
   | { kind: 'spec.deliver'; seen: string; waits: 'word' | 'findings'; findings: Array<{ id: string; text: string }> }
   | { kind: 'mission.card'; seen: string; card: string; message: string; options: string[]; dismiss?: true }
@@ -46,7 +49,7 @@ const THERE_MS = 10 * 60_000
 const isThere = ({ lastSeenAt }: KnownComputer): boolean => Date.now() - Date.parse(lastSeenAt) < THERE_MS
 const revOf = ({ rev, changedAt }: Held): string => `${rev} ${changedAt}`
 
-export interface AboutDeps { desk: Desk; session: Pick<Session, 'identity' | 'known' | 'computers' | 'carries'> }
+export interface AboutDeps { desk: Desk; session: Pick<Session, 'identity' | 'known' | 'computers' | 'carries' | 'offers'> }
 export function createAbout({ desk, session }: AboutDeps) {
   const known = (id: string | null): KnownComputer | undefined => session.known().find(computer => computer.id === id)
 
@@ -107,12 +110,12 @@ export function createAbout({ desk, session }: AboutDeps) {
     if (state === 'running' && standing !== 'done' && isAskable) return [{ kind: 'chain.hold', seen: await seenOf(thing, 'chain.hold') }]
     return state === 'held' || (state === 'draft' && standing === 'ready') || (state === 'running' && standing !== 'done' && hasLeft) ? [{ kind: 'chain.launch', seen: await seenOf(thing, 'chain.launch'), ...fromOf(thing) }] : []
   }
-  async function ofMission({ project, item, held }: Thing, isAskable: boolean): Promise<Can[]> {
+  async function ofMission({ project, item, held, holder }: Thing, isAskable: boolean): Promise<Can[]> {
     const id = item.slice('mission/'.length), { workingSince, asks = [], home, archivedAt } = project.missions.get(id)!.content
     // One that was put away is only read, on its computer too.
     if (!isAskable || archivedAt) return []
     const messages = (await project.copy.mission(held) as MissionDocument | null)?.messages ?? [], last = messages.at(-1)?.id, can: Can[] = []
-    if (last) can.push({ kind: 'mission.send', seen: last })
+    if (last) can.push({ kind: 'mission.send', seen: last, ...(session.offers('pictures') && holder && desk.computers.saysOf(holder)?.pictures ? { pictures: PICTURE_LIMITS.sent } : {}) })
     for (const { card, options, dismiss, seen } of asks) {
       const message = card.split(':')[0]!
       if (messages.some(one => one.id === message) && await seenHash(seenOfCard(card, options)) === seen) can.push({ kind: 'mission.card', seen, card, message, options, ...(dismiss ? { dismiss: true as const } : {}) })

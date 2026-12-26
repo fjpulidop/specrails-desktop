@@ -217,8 +217,8 @@ All are on unless set as shown.
 
 | Variable | Effect |
 |---|---|
-| `SPECRAILS_CLOUD_PROFILES=true` | Turns on cloud profiles, and what the in-app guide says of them (off by default; `false` keeps them off whatever `SPECRAILS_CLOUD_URL` says) |
-| `SPECRAILS_CLOUD_URL` | Another Specrails Cloud server, for development. Setting it also turns cloud profiles on |
+| `SPECRAILS_CLOUD_PROFILES=false` | Turns off cloud profiles, and what the in-app guide says of them (on by default; nothing is asked of their server until the person signs in) |
+| `SPECRAILS_CLOUD_URL` | Another Specrails Cloud server, for development |
 | `SPECRAILS_CODEX_BETA=0` | Turns off the Codex provider (legacy name `SPECRAILS_HUB_CODEX_BETA`) |
 | `SPECRAILS_GEMINI_BETA=0` | Turns off the Gemini provider |
 | `SPECRAILS_LOCAL_ENGINES=false` | No local OpenAI-compatible engines |

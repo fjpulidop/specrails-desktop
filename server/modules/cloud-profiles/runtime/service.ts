@@ -23,6 +23,8 @@ import { createComputerDocuments } from './computer-documents'
 import { localOf, messageOf } from './documents'
 import { createNotices } from './notices'
 import { createOrderLedger } from './order-ledger'
+import { createPictures } from './pictures'
+import type { PictureFiles } from './pictures-ports'
 import { createOrders, type OrderHost } from './orders'
 import { whatIsMissing, type Equipment, type OpenedProject } from './missing'
 import { createProfileOpener, twinOf, type CloudProject, type LocalProject, type OpenFrom, type RepositoryFolder } from './open-profile'
@@ -76,6 +78,7 @@ export interface CloudProfilesDeps {
   missions: MissionHomes
   /** What the app does for what is asked of this computer from another one, or from a phone. */
   orders: OrderHost
+  pictures: PictureFiles
   /** What leaves for the phones of the person while their app is closed. `server`: the cloud of this computer. `isMuted`: a project they want to hear nothing of. */
   notices: { push: SendPush; server(): string; isMuted(projectId: string): boolean }
   /** Somebody is looking: changes are looked for more often. */
@@ -188,7 +191,9 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       return { tools, variables: needs?.variables ?? [], repositories: needs?.repositories ?? [], ...(unchecked ? { unchecked } : {}) }
     },
     note, changed: announce, soon: () => atOnce(),
+    takePictures: (mission, from, sent) => pictures.take(mission, from, sent),
   })
+  const pictures = createPictures({ api: deps.api, session, store, files: deps.pictures, read: asItIs, mission: id => deps.missions.find(id), now: at, hurry: () => { if (!current) schedule() } })
   const notices = createNotices({
     db: deps.db, store, session, now: at, ...deps.notices,
     isActive: () => isIn() && !stopped && !leaving && !ending,
@@ -227,7 +232,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
   // ── Keeping in step ──────────────────────────────────────────────────────────────────────
 
   /** Nothing of the account is known any more: every project of it goes on here as a local one, and so does what other computers had of them. */
-  function letGo(): void { sync.letGo(); store.clear(); orders.clear(); notices.letGo(); unreached.clear(); rests.forget(); settings.set(RECENT, '[]'); settleMissions() }
+  function letGo(): void { sync.letGo(); store.clear(); orders.clear(); pictures.forget(); notices.letGo(); unreached.clear(); rests.forget(); settings.set(RECENT, '[]'); settleMissions() }
   /**
    * The person deleted the account from here. It may only be known a while later, by another round or after a restart, and by then nobody remembers how
    * the other computers were called: it is written down before it is asked for (`ENDED`).
@@ -252,6 +257,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     settings.set(ACCOUNT, id)
     sync.signedInAgain()
     orders.signedInAgain()
+    pictures.forget()
     notices.signedInAgain()
     settings.set(COMPUTER, here)
   }
@@ -325,6 +331,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       rests.over(EVERYTHING)
       away = false; failure = undefined; toWait = null
       behind = new Set(there.filter(profile => deps.profileName(profile.id) !== null && sync.needsRound(profile.id, profile)).map(({ id }) => id))
+      if (isIn() && !leaving && !ending) pictures.attend(isWhole ? undefined : mail)
       // What another computer is asked for does not wait for what there is to bring. The person is leaving: nothing more is taken.
       if (isIn() && !leaving && !ending) await orders.attend(mail, { isWhole, isAwaited }).catch(error => { if (!stopped) console.warn('[cloud-profiles] the mailbox could not be looked at:', messageOf(error)) })
       for (const profile of there) {
@@ -381,7 +388,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     clearTimeout(timer)
     if (!started || stopped || state() === 'out') return
     const isBuilding = (): boolean => store.profiles().some(profile => store.claims(profile.id).some(claim => claim.deviceId === session.deviceId()))
-    const wait = ms ?? Math.min(isPairing() ? PAIRING_INTERVAL_MS : deps.watched() || isBuilding() ? SYNC_INTERVAL_MS : IDLE_INTERVAL_MS, (isIn() && orders.rhythm()) || IDLE_INTERVAL_MS)
+    const wait = ms ?? Math.min(isPairing() ? PAIRING_INTERVAL_MS : deps.watched() || isBuilding() ? SYNC_INTERVAL_MS : IDLE_INTERVAL_MS, (isIn() && orders.rhythm()) || IDLE_INTERVAL_MS, (isIn() && pictures.rhythm()) || IDLE_INTERVAL_MS)
     timer = setTimeout(() => { void run() }, wait)
     unhurried = wait > SYNC_INTERVAL_MS
     timer.unref()
@@ -819,6 +826,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       stopped = true
       opener.stop()
       orders.stop()
+      pictures.stop()
       notices.stop()
       clearTimeout(timer)
       let limit: NodeJS.Timeout | undefined
@@ -914,7 +922,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       asksOf: (id: string): { asks: MissionAsk[]; last: string | null } => { needIn(); return orders.asksOf(id) },
       accept: (id: string, on: boolean): void => { needIn(); orders.accept(id, on); announce(); atOnce() },
       /** Until nothing that came is in hand. */
-      idle: orders.idle,
+      idle: async () => { await orders.idle(); await pictures.idle() },
     },
     /** What this computer tells a phone while its app is closed (`notices.ts`). */
     notices: {

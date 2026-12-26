@@ -1,5 +1,6 @@
 /** What the server reads from the computer it runs on. A phone has no folders, processes nor terminals: only a project's repositories are known, by its documents. */
 import type { ProjectRepository } from '../../../../server/project-repositories'
+import { pictureFile } from '../desk/picture-ids'
 import { theDesk } from '../desk/desk'
 
 const onlyOnAComputer = (): never => { throw new Error('Only a computer can do that') }
@@ -7,7 +8,7 @@ export const getProjectRepositories = ({ id }: { id: string }): ProjectRepositor
 export const resolveProjectRepository = (project: { id: string }, repositoryId?: string) => getProjectRepositories(project).find(({ id, isPrimary }) => repositoryId ? id === repositoryId : isPrimary) ?? null
 export const loadOrGenerateToken = onlyOnAComputer
 export const safeEqual = (): boolean => false
-export const attachmentManager = { getAgentMeta: () => null, getAgentFilePath: () => null }
+export const attachmentManager = { getAgentMeta: (_mission: string, id: string) => pictureFile(id), getAgentFilePath: () => null }
 export const scanWorktreeEnvRequirements = onlyOnAComputer
 export const agentRepositoryAccess = onlyOnAComputer
 

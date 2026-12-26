@@ -33,7 +33,7 @@ function world({ documents, turns = {}, carries = 'now', computers = COMPUTERS }
   const all: Record<string, Json> = { ...structuredClone(atlas()), [`computer/${STUDIO}`]: says(), [`computer/${LAPTOP}`]: says() }
   documents?.(all)
   const { desk } = deskOf(all, { turns: turnsIn(ATLAS, turns), computers })
-  const about = createAbout({ desk, session: { identity: () => ({ device: ME }) as never, known: () => computers, computers: async () => computers.map(computer => computer.compared ? computer : { ...computer, letters: 'AB12' }), carries: () => carries } })
+  const about = createAbout({ desk, session: { identity: () => ({ device: ME }) as never, known: () => computers, computers: async () => computers.map(computer => computer.compared ? computer : { ...computer, letters: 'AB12' }), carries: () => carries, offers: () => true } })
   const of = (item: string, before: Before[] = []) => about.about(about.find(ATLAS, item)!, before)
   return { all, about, of, can: async (item: string, before?: Before[]): Promise<Can[]> => (await of(item, before)).can, kinds: async (item: string, before?: Before[]): Promise<string[]> => (await of(item, before)).can.map(({ kind }) => kind) }
 }

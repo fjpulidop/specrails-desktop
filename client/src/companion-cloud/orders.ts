@@ -8,8 +8,9 @@
  */
 import { z } from 'zod'
 import { saysOf, type WhyNotAsked } from '../../../server/modules/cloud-profiles/domain/asking'
-import { ORDER_BYTES, openReply, sealOrder } from '../../../server/modules/cloud-profiles/domain/encryption'
+import { ORDER_BYTES, PICTURE_BYTES, openReply, sealOrder } from '../../../server/modules/cloud-profiles/domain/encryption'
 import { LEAST_MS, afterHearing, asOfHere, hasEnded, nextSeq, notSent, orderOf, overdue, seqAfter, serverSays, type Change, type OrderState } from '../../../server/modules/cloud-profiles/domain/order-state'
+import { PICTURE_LIMITS } from '../../../server/modules/cloud-profiles/domain/pictures'
 import { ORDER_KINDS, ORDER_LIMITS, isLaunch, isRead, isUrgent, readReply, writeOrder, type OrderKind, type OrderReply } from '../../../server/modules/cloud-profiles/domain/orders'
 import { CloudRefusal, CloudUnreachable, isToWait, isUnanswered } from '../../../server/modules/cloud-profiles/ports'
 import { isItem, keyOf, type About, type Before, type Can, type Thing } from './about'
@@ -38,7 +39,7 @@ const Text = z.string().max(500)
 const Asked = z.object({
   to: z.guid(), project: z.guid(), kind: z.enum(ORDER_KINDS), item: z.string().refine(isItem),
   seen: Text.optional(), from: z.guid().optional(), change: z.union([Text, z.object({ id: Text }).transform(({ id }) => id)]).optional(), card: Text.optional(),
-  accept: z.boolean().optional(), acceptFindings: z.array(Text).max(ORDER_LIMITS.findings).optional(), text: z.string().optional(), answer: z.union([z.int(), z.literal('dismiss')]).optional(),
+  accept: z.boolean().optional(), acceptFindings: z.array(Text).max(ORDER_LIMITS.findings).optional(), text: z.string().optional(), pictures: z.array(z.object({ name: z.string().min(1).max(200), base64: z.base64().min(1).max(Math.ceil(PICTURE_BYTES / 3) * 4) })).max(PICTURE_LIMITS.sent).optional(), answer: z.union([z.int(), z.literal('dismiss')]).optional(),
   engine: z.object({ provider: Text, model: Text.optional(), effort: Text.optional() }).optional(),
 }).refine(({ kind, item }) => kind === 'check' ? !item.startsWith('mission/') : item.startsWith(`${kind.split('.')[0]!}/`))
 type Asked = z.infer<typeof Asked>
@@ -68,11 +69,14 @@ export interface OrdersDeps {
   tell: (order: OrderShown) => void
   /** Looks again now. */
   look: () => void
+  /** Leaves these for that computer. Their ids. */
+  sendPictures: (to: string, pictures: ReadonlyArray<{ name: string; content: Uint8Array }>) => Promise<SentPicture[]>
   /** Something is awaited since a moment ago: the next look may be sooner. */
   soon: () => void
   now: () => number
 }
-export function createOrders({ keep, cloud, session, about, isReady, isOffline, tell, look, soon, now }: OrdersDeps) {
+interface SentPicture { id: string; name: string }
+export function createOrders({ sendPictures, keep, cloud, session, about, isReady, isOffline, tell, look, soon, now }: OrdersDeps) {
   /** The last thing that its computer said of each one, by its number. Null: the server has it no more, or says that there will be none. */
   let said = new Map<string, { n: number; reply: OrderReply | null }>()
   /** What was offered to the person, and how the document was: of the ones that left from this page since it opened. */
@@ -171,7 +175,7 @@ export function createOrders({ keep, cloud, session, about, isReady, isOffline, 
   function inTurn<Value>(work: () => Promise<Value>): Promise<Value> { const own = turn.then(work); turn = own.catch(() => undefined); return own }
 
   /** Checked against what is known here, sealed and written down. */
-  async function write(asked: Asked): Promise<{ device: string; order: KeptOrder }> {
+  async function write(asked: Asked, pictures: readonly SentPicture[]): Promise<{ device: string; order: KeptOrder }> {
     const { to, kind, item } = asked, thing = about.find(asked.project, item), computer = about.known(to)
     if (!thing) throw new No(404, 'not_there')
     const why = computer ? about.whyNot(computer, thing.project) : 'notCompared'
@@ -179,7 +183,7 @@ export function createOrders({ keep, cloud, session, about, isReady, isOffline, 
     const can = isRead(kind) ? null : await offerOf(thing, asked), own = session.self(), peer = session.peer(to)
     if (!own) throw notHere()
     if (!peer) throw new No(409, WHY.notCompared)
-    const { device } = session.identity()!, id = crypto.randomUUID(), says = saysOf(asked, { to, holder: thing.holder }), place = { profile: thing.project.profile.id, project: thing.project.row.id }
+    const { device } = session.identity()!, id = crypto.randomUUID(), says = saysOf({ ...asked, pictures: pictures.map(({ id, name }) => ({ id, name })) }, { to, holder: thing.holder }), place = { profile: thing.project.profile.id, project: thing.project.row.id }
     const seq = await keep.number(device, number => nextSeq(number, now()))
     if (seq === undefined) throw notHere()
     const sealing = orderOf(says, place, seq, now())
@@ -192,13 +196,22 @@ export function createOrders({ keep, cloud, session, about, isReady, isOffline, 
     if (can) offered.set(id, { key: keyOf(can), rev: about.revOf(thing) })
     return { device, order }
   }
+  /** They go before the message that names them: without them it would say something else. */
+  async function leavePictures({ kind, to, pictures = [] }: Asked): Promise<SentPicture[]> {
+    if (!pictures.length) return []
+    if (kind !== 'mission.send' || !session.offers('pictures') || !session.peer(to)) throw badOrder()
+    try { return await sendPictures(to, pictures.map(({ name, base64 }) => ({ name, content: bytesOf(base64) }))) } catch (error) {
+      if (error instanceof CloudRefusal) throw error.status === 429 ? new No(429, isToWait(error) ? 'slow_down' : 'too_many_orders') : badOrder()
+      throw new No(503, 'offline')
+    }
+  }
   async function send(body: unknown): Promise<OrderShown> {
     if (session.carries() === 'never') throw new No(409, 'not_yet')
     const read = Asked.safeParse(body)
     if (!read.success) throw badOrder()
     // Nothing waits here for the network to come back. The person may have done something else by then.
     if (isOffline() || session.carries() !== 'now') { look(); throw new No(503, 'offline') }
-    const { device, order } = await inTurn(() => write(read.data))
+    const { device, order } = await leavePictures(read.data).then(pictures => inTurn(() => write(read.data, pictures)))
     try { await post(device, order) } catch (error) {
       if (!(error instanceof CloudRefusal)) throw error
       // The person is told now, and there is nothing to follow, unless it was told meanwhile that it was leaving.

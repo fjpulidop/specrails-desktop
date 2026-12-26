@@ -1,8 +1,10 @@
 /** The missions of the projects, as the rows of the app say them (`agents/runtime/agent-store.ts`). Only read, and only what travels of them. */
 import type { AgentConversation, AgentMessage } from '../../../../server/modules/agents/runtime/agent-store'
 import type { Json, JsonObject, MissionDocument, MissionMessage } from '../../../../server/modules/cloud-profiles/domain/contract'
+import { writtenPictures } from '../../../../server/modules/missions/runtime/written-pictures-text'
 import { foldSearchText, MARK_END, MARK_START, parseMarkedSnippet, windowMarked, type SearchSnippet } from '../../../../server/util/search-snippet'
 import type { Computers } from './computers'
+import { pictureId, typeOf } from './picture-ids'
 import type { DeskProject, Paper, Projects } from './projects'
 
 /** For how long a search goes on opening missions: the page that asks gives up at 15 s. */
@@ -15,8 +17,14 @@ function refOf(ref: Json, projectId: string): Json {
   const isOwn = (ref.kind === 'project' && ref.id === '') || (ref.kind === 'alias' && ref.id === 'current:'), { scope } = ref
   return { ...ref, ...(isOwn ? { id: `${ref.id as string}${projectId}` } : {}), ...(isObject(scope) ? { scope: { ...(Object.hasOwn(scope, 'projectId') ? {} : { projectId }), ...scope } } : {}) }
 }
+/** The pictures of a message, by what the computer that has them is asked with. */
+function picturesOf({ id: message, content, files = [], role }: Pick<MissionMessage, 'id' | 'content' | 'files' | 'role'>): string[] {
+  const seen = new Map<string, number>()
+  const attached = files.map(name => { const nth = seen.get(name) ?? 0; seen.set(name, nth + 1); return { message, name, nth } }).filter(({ name }) => typeOf(name))
+  return [...attached, ...(role === 'assistant' ? writtenPictures(content) : []).filter(typeOf).map(name => ({ message, name, nth: 0, isWritten: true }))].map((which, place) => pictureId(which, place))
+}
 const messageOf = (mission: string, projectId: string, { id, role, content, at, delivery, turnOrigin, turn, surface, intent, refs, files }: MissionMessage) => ({
-  id, conversation_id: mission, role, content, created_at: at, attachment_ids: [], context_refs: (refs ?? []).map(ref => refOf(ref, projectId)), intents: Array.isArray(intent) ? intent : [], remote_files: files ?? [],
+  id, conversation_id: mission, role, content, created_at: at, attachment_ids: picturesOf({ id, content, files, role }), context_refs: (refs ?? []).map(ref => refOf(ref, projectId)), intents: Array.isArray(intent) ? intent : [], remote_files: (files ?? []).filter(name => !typeOf(name)),
   ...(delivery ? { delivery_status: delivery } : {}), ...(turnOrigin ? { turn_origin: turnOrigin } : {}), ...(turn ? { core_turn_id: turn } : {}), ...(surface ? { surface } : {}),
 }) as unknown as AgentMessage
 
