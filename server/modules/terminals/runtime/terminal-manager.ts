@@ -560,7 +560,7 @@ export class TerminalManager {
       killTerminalTree(s.pty.pid)
       try { s.pty.kill('SIGTERM') } catch { /* ignore */ }
     }
-    await new Promise((r) => setTimeout(r, TERMINAL_KILL_GRACE_MS))
+    if (all.length) await new Promise((r) => setTimeout(r, TERMINAL_KILL_GRACE_MS))
     for (const s of Array.from(this.sessions.values())) {
       killTerminalTree(s.pty.pid)
           try { s.pty.kill('SIGKILL') } catch { /* ignore */ }
