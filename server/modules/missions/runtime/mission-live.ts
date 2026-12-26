@@ -53,13 +53,13 @@ export function liveTurnStarted(conversationId: string, lane: Lane, turn: Pick<L
   lanes[lane].set(conversationId, { coreSessionId: null, ...turn, piece: null, tool: null, isRetrying: false })
 }
 
-/** `id`: that of the piece, which is the one its row has. `input`: the preview of the call that begins. `pictures`: the ones of a text that grew. */
-export function liveTurnMoved(conversationId: string, turnId: string, id: string, change: PieceChange, { input, pictures }: { input?: string; pictures?: ShownPictures } = {}): void {
+/** `id`: that of the piece, which is the one its row has. `input`: the preview of the call that begins. */
+export function liveTurnMoved(conversationId: string, turnId: string, id: string, change: PieceChange, input?: string): void {
   const turn = find(conversationId, turnId)
   if (!turn) return
   turn.isRetrying = false
   if (change.change === 'closed') { if (turn.piece?.id === id) turn.piece = null; return }
-  if (change.change === 'grew') { turn.piece = { kind: 'said', id, startedAt: change.piece.startedAt, grewAt: new Date().toISOString(), text: change.piece.text, ...(pictures?.size ? { pictures } : {}) }; return }
+  if (change.change === 'grew') { turn.piece = { kind: 'said', id, startedAt: change.piece.startedAt, grewAt: new Date().toISOString(), text: change.piece.text }; return }
   const { call } = change
   const previews = inputs.get(turnId) ?? new Map<string, string>()
   if (call.endedAt !== null) previews.delete(call.id)
@@ -113,10 +113,18 @@ export function onBackgroundTurnEnded(listener: (conversationId: string) => void
 /** What it is saying right now; empty while it works. */
 export const openTextOf = (turn: LiveTurn | null): string => turn?.piece?.kind === 'said' ? turn.piece.text : ''
 
-/** The pictures of a text that is still open; undefined when it has none, or is not open. */
-export function picturesOfOpen(conversationId: string, turnId: string, id: string): ShownPictures | undefined {
+const openText = (conversationId: string, turnId: string, id: string) => {
   const piece = find(conversationId, turnId)?.piece
-  return piece?.kind === 'said' && piece.id === id ? piece.pictures : undefined
+  return piece?.kind === 'said' && piece.id === id ? piece : undefined
+}
+
+/** The pictures of a text that is still open; undefined when it has none, or is not open. */
+export const picturesOfOpen = (conversationId: string, turnId: string, id: string): ShownPictures | undefined => openText(conversationId, turnId, id)?.pictures
+
+/** Keeps them with it. To be said again each time that it grows. */
+export function liveTextShows(conversationId: string, turnId: string, id: string, pictures: ShownPictures): void {
+  const piece = openText(conversationId, turnId, id)
+  if (piece) piece.pictures = pictures
 }
 
 /** The files of the pictures of a text, as its message says them. */

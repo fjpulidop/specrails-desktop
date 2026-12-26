@@ -544,6 +544,9 @@ plus a few broadcast directly):
 | Companion | `mobile.device_paired`, `mobile.device_revoked`, `mobile.device_updated`, `mobile.gateway_state`, `mobile.pair_code` |
 | MCP | `mcp.state`, `mcp.activity` |
 
+A row of a mission that has files, in an event or in `GET /conversations/:id`, says in `attachments` what each one is (`filename`,
+`mimeType`, `size`). One with `writtenAs` is a picture that the text of the row shows by its path, as the text says it.
+
 What the agent of a mission says and does along a turn, with the id of each piece, which is that of the row it becomes
 ([what a turn says and does](../../server/modules/missions/README.md#what-a-turn-says-and-does)):
 
@@ -555,5 +558,3 @@ What the agent of a mission says and does along a turn, with the id of each piec
 
 Each has `turnId` and `origin` (`user`, `subagent`, `system`). They come in the order of what they tell: words, the row that closes
 them, the call. `GET /conversations/:id` gives the rows and, in `live`, what is open: `turn` (null when none runs) and `streamingText`.
-In both, a row with files says in `attachments` what each one is (`filename`, `mimeType`, `size`); one with `writtenAs` is a
-picture that the text of the row shows by its path, as the text says it.

@@ -9,7 +9,7 @@ import type { DbInstance } from '../../../db'
 import type { PieceChange, SaidPiece, TurnOrigin, TurnWork } from '../../agent-sessions'
 import { addAgentMessage, getAgentMessage, type AgentMessage } from '../../agents/runtime/agent-store'
 import { coreTurnInvocationId, getSessionCursor } from './agent-session-store'
-import { filesShown, liveTurnMoved, liveTurnOf, liveTurnsOf, picturesOfOpen, type ShownPictures } from './mission-live'
+import { filesShown, liveTextShows, liveTurnMoved, liveTurnOf, liveTurnsOf, picturesOfOpen, type ShownPictures } from './mission-live'
 import { toolInputPreview, toolInputView, toolOutputView } from './mission-tool-detail'
 import { parseTurnWork, type StoredWork } from './turn-rows'
 import type { WorkSpan } from './turn-work-calls'
@@ -156,7 +156,8 @@ export function transcribe(port: TranscriptPort, turn: TranscribedTurn, change: 
   // A picture is looked for with the words that end it: it is seen, or known not to be there, as soon as it is written.
   const pictures = change.change === 'grew' && change.delta.includes(')') && change.piece.text.includes('![')
     ? picturesOf(change.piece.text, shown ?? picturesOfRow(getAgentMessage(port.db, id)), conversationId, port) : shown
-  liveTurnMoved(conversationId, turnId, id, change, { input, pictures })
+  liveTurnMoved(conversationId, turnId, id, change, input)
+  if (pictures?.size) liveTextShows(conversationId, turnId, id, pictures)
   if (change.change === 'grew') {
     port.send({ type: 'agent_stream', conversationId, turnId, origin, messageId: id, startedAt: change.piece.startedAt, offset: change.offset, delta: change.delta, ...(pictures?.size && pictures !== shown ? { attachments: filesShown(pictures) } : {}), timestamp: new Date().toISOString() })
     return null

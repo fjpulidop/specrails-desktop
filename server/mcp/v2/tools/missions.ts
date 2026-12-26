@@ -102,7 +102,7 @@ function projectOfPin(ctx: V2CallContext, pin: unknown): ProjectRow | null {
   return ctx.v2.projects().find((row) => row.id === pin) ?? null
 }
 
-type MissionMessage = MessageLike & { core_turn_id?: string; automatic?: string; files?: string[] }
+type MissionMessage = MessageLike & { core_turn_id?: string; automatic?: string }
 
 interface MissionRead {
   conversation: Row; messages: MissionMessage[]; pending: Row[]; live: Row; session: Row | null; limitContinueAt: string | null
@@ -343,7 +343,7 @@ function workWords(work: Row): string {
 
 const brief = (card: MissionCard): Row => ({ id: card.id, kind: card.kind, ...(card.decisions ? { decisions: card.decisions } : {}), ...(card.decided ? { decided: card.decided } : {}) })
 
-function messageView(message: MessageLike & { attachments?: number; automatic?: string; files?: string[] }): Row {
+function messageView(message: MessageLike & { attachments?: number; automatic?: string }): Row {
   if (message.role === 'system') {
     let card: Row = {}
     try { card = record(JSON.parse(message.content)) } catch { /* plain system row */ }
