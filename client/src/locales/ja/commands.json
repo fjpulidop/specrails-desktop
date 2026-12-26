@@ -138,8 +138,7 @@
       "settings": {
         "label": "設定",
         "placeholder": "設定を検索…",
-        "prompt": "入力して設定を検索します。",
-        "commandsFallback": "「/{{query}}」に一致するコマンド"
+        "prompt": "入力して設定を検索します。"
       },
       "files": {
         "label": "ファイル",

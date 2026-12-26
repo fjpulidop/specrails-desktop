@@ -3,7 +3,6 @@
   "errors": {
     "uploadFailed": "アップロードに失敗しました（{{status}}）",
     "deleteFailed": "削除に失敗しました（{{status}}）",
-    "bulkDeleteFailed": "一括削除に失敗しました（{{status}}）",
     "listFailed": "一覧の取得に失敗しました（{{status}}）",
     "fetchFailed": "取得に失敗しました（{{status}}）",
     "removeFailed": "添付ファイルの削除に失敗しました",

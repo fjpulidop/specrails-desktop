@@ -67,8 +67,7 @@
   "labelFilter": {
     "ariaLabel": "按标签筛选",
     "all": "全部标签",
-    "empty": "此项目没有标签。",
-    "clear": "清除"
+    "empty": "此项目没有标签。"
   },
   "epicFilter": {
     "all": "所有史诗",
