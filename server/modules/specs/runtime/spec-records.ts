@@ -9,7 +9,7 @@ import { createHash } from 'crypto'
 import fs from 'fs'
 import path from 'path'
 import { mutateStore, readStore, type Ticket } from './ticket-store'
-import { activeCriteria, boardStatus, decisionsInForce, effectiveRules, followCardMove, intentFromLegacy, mechanicalProblems, newIntent, openFindings, openMarks, pendingAmendments, toFillIn, unprovenCriteria, type AutoCheck, type BoardStatus, type BuildableRepository, type KeptYes, type LapsedYes, type SpecMode, type SpecRecord, type SpecRules, type SpecState } from '../domain/spec-record'
+import { activeCriteria, boardStatus, decisionsInForce, effectiveRules, followCardMove, intentFromLegacy, mechanicalProblems, newIntent, openFindings, openMarks, pendingAmendments, toFillIn, unprovenCriteria, type AutoCheck, type BoardStatus, type BuildableRepository, type KeptYes, type LapsedYes, type RestOfPlan, type SpecMode, type SpecRecord, type SpecRules, type SpecState } from '../domain/spec-record'
 import { intentView, type IntentView } from '../domain/intent-card'
 import { OwnershipError, refuseElsewhere, type Buildable, type SpecOwnership } from '../domain/spec-ownership'
 import { chainOfSpec, type SpecChain } from '../domain/spec-chain'
@@ -261,6 +261,8 @@ export interface SpecSummary {
   kept?: KeptYes
   /** What became of a yes that waited and holds no more, until they give it again or change something of it. */
   lapsed?: LapsedYes
+  /** What comes after an Intent, defined too. Absent: nothing comes after it, or nobody can be asked for it here. */
+  rest?: RestOfPlan
   /** An Intent whose readings are being settled without the person, or how that ended while nothing changed since. */
   autoCheck?: { state: AutoCheck['state']; pass: number; maxPasses: number; reason?: AutoCheck['reason'] }
 }

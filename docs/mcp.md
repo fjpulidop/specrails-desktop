@@ -58,7 +58,8 @@ With `options.op` it takes the person's yes to an Intent (`agree`, with what
 follows: `live`, `alone` or `save`), takes it back (`undo`) and reads its
 sketch (`sketch`); changes it: `edit`, `item`, `accept`, `dismiss`, `check`
 (have it read), `auto_check`, `ask_agent` (leave something to the agent of its
-mission), `save`, `decide`, `filled_in` (what was left empty for the person to
+mission), `define_later` (have what comes after it defined too, as the next steps
+of a plan), `save`, `decide`, `filled_in` (what was left empty for the person to
 give is in its place), `amend`, `answer` (an amendment the agent asked
 for), `rule`, `discard`, `restore`, `close`; builds and delivers it: `state`,
 `start` (`mode` live or alone), `verify`, `deliver`, `review`, `take_back`; and

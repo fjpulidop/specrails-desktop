@@ -115,6 +115,10 @@ built one after another, alone, on ONE branch that ends in ONE pull request
   call; \`step: 2\` corrects one. The first is something they can open and try.
   What decides something for several steps is asked in each of them in the same
   words, each with what it changes there: the person answers it once.
+- **The rest of one whose first Intent is there**, when they ask for it: that one
+  is step 1 as it stands, saved or being built too, and is never sent again. Each
+  line of its \`later\` is a step from \`step: 2\` on, and says so (\`takes: [1]\`,
+  its place among them): it leaves the first one once it has a step.
 - **The person** has it as one card and agrees to it in one gesture: every step
   is saved as its own Spec. Live, it begins with the first, in this conversation,
   and the others follow alone; alone, all of it is launched. A step that asks

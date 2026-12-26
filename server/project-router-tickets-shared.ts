@@ -9,7 +9,7 @@ import { validateTicketRepositoryIds, RepositoryValidationError } from './projec
 import type { ProjectRoutesDeps } from './project-router-helpers'
 import { ownershipOf } from './modules/cloud-profiles/runtime/binding'
 import { OwnershipError, refuseElsewhere } from './modules/specs/domain/spec-ownership'
-import { SpecRecordError, type BoardStatus } from './modules/specs/domain/spec-record'
+import { SpecRecordError, type BoardStatus, type SpecRecord } from './modules/specs/domain/spec-record'
 import { SpecChainError } from './modules/specs/domain/spec-chain'
 import { SpecNotFoundError, followCard, type SpecChange, type SpecRecordsEnv } from './modules/specs/runtime/spec-records'
 import { readSpecRecord } from './modules/specs/runtime/spec-record-store'
@@ -123,7 +123,12 @@ export function announceSpec({ broadcast, ticketWatcher, project }: ProjectConte
     ticketWatcher.notifyDesktopWrite(revision)
     broadcast({ type: 'ticket_updated', ticket: ticket as unknown as LocalTicket, projectId: project.id, timestamp } satisfies TicketUpdatedMessage)
   }
-  broadcast({ type: 'spec_record_updated', projectId: project.id, ticketId: record.id, summary: summaryOf(env, record), timestamp } satisfies SpecRecordUpdatedMessage)
+  announceStanding({ broadcast, project }, env, record)
+}
+
+/** Nothing of it was written, and it is shown in another way now: every window is told. */
+export function announceStanding({ broadcast, project }: Pick<ProjectContext, 'broadcast' | 'project'>, env: Parameters<typeof summaryOf>[0], record: SpecRecord): void {
+  broadcast({ type: 'spec_record_updated', projectId: project.id, ticketId: record.id, summary: summaryOf(env, record), timestamp: new Date().toISOString() } satisfies SpecRecordUpdatedMessage)
 }
 
 /**

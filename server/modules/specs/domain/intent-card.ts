@@ -333,6 +333,11 @@ function withLines(record: SpecRecord, key: 'careful' | 'later', lines: string[]
   return lines.length ? { ...rest, [key]: lines } : rest
 }
 
+/** Some of what comes after it is a step of its plan by now, and is told there. Whatever its state: nothing of what it is changes. */
+export function laterTaken(record: SpecRecord, lines: readonly string[], now: string): SpecRecord {
+  return touch(withLines(record, 'later', (record.later ?? []).filter(line => !lines.includes(line))), now, {})
+}
+
 function resolveMarks(record: SpecRecord, answers: unknown, resolve: (mark: ReaderMark) => ReaderMark): SpecRecord {
   if (answers === undefined || answers === null) return record
   const ids = (Array.isArray(answers) ? answers : [answers]).map(id => String(id).trim()).filter(Boolean)
@@ -808,11 +813,14 @@ export function undoGesture(record: SpecRecord, now: string): SpecRecord {
   return touch({ ...rest, state: 'saved' }, now, {})
 }
 
-/** Everything the Intent says to the person, in one text: two that say the same give the same. */
+/**
+ * Everything that agreeing to an Intent agrees to, in one text: two that say the same give the same. What comes after it is
+ * not in it: a yes takes none of it, and still holds once those lines are steps of its plan.
+ */
 function wording(record: SpecRecord): string {
   return JSON.stringify([record.title, record.problem, record.outcome, activeCriteria(record).map(item => [item.id, item.text, item.kind, item.shown ?? '']), record.constraints, record.outOfScope, record.repositoryIds ?? [],
     record.openQuestions.map(item => [item.question, item.options ?? [], item.changes ?? '', item.answer ?? '', item.delegated ?? false]), record.decisions.filter(item => item.defining).map(item => [item.id, item.text, item.reason, item.otherwise ?? null]),
-    record.seeing ?? '', record.completes ?? '', record.sketch?.hash ?? '', record.careful ?? [], isSmall(record), ...(record.later ? [record.later] : [])])
+    record.seeing ?? '', record.completes ?? '', record.sketch?.hash ?? '', record.careful ?? [], isSmall(record)])
 }
 /**
  * A small change, while it stays within what one is: it is read once and built lightly. It is measured by what was

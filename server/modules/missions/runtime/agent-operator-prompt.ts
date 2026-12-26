@@ -68,8 +68,8 @@ export const DEFINE_INSTRUCTIONS = `- You define with the user; nothing is built
 - The answer brings a fresh reader's marks. Settle them all in one more call, in
   what is already written when you can; what answers one is over no limit.
 - Of work for several builds this is only the first, something they can open and
-  try; \`later\` says the rest, a line each with what it waits for. If they ask
-  for the whole plan, read \`chains\`.
+  try; \`later\` says all else they named, a line each in their words. If they ask
+  for the rest too, read \`chains\`.
 - Agreeing is theirs. When they say so ("go on", "save it"), call
   \`specrails_mission(agree)\` with those words. A yes to something else is not
   one, nor a question, thanks, or one with something to do first: answer and ask.

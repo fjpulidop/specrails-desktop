@@ -96,14 +96,16 @@ describe('the words an agent copies from the person', () => {
     send('Go on', 10, { byOrder: 'PC' })
     send('Go on', 10, { contextRefs: [{ kind: AUTOMATIC_TURN_REF_KIND, id: 'turn', label: 'Specrails', token: '' }] })
     send(LIMIT_CONTINUE_PROMPT)
+    // Words of the app that a press of theirs sends: they asked for that, and for nothing else that an agent makes of it.
     send('Continue where the previous agent stopped.', 10, {}, `resume-${mission}-1`)
+    send('Define this too: import them.', 10, {}, 'define-later:1:1')
     db.prepare("UPDATE agent_messages SET remote_files = '[]' WHERE id = ?").run(send('Go on'))
     db.prepare("UPDATE agent_messages SET source_message_id = 'other' WHERE id = ?").run(send('Go on'))
     db.prepare("UPDATE agent_messages SET turn_origin = 'subagent' WHERE id = ?").run(send('Go on'))
     addAgentMessage(db, { conversationId: mission, role: 'assistant', content: 'Go on' })
     const other = createAgentConversation(db, { provider: 'claude', model: 'haiku' }).id
     addAgentMessage(db, { conversationId: other, role: 'user', content: 'Go on' })
-    for (const quote of ['Go on', LIMIT_CONTINUE_PROMPT, 'Continue where the previous agent stopped.']) expect(said(quote)).toBeUndefined()
+    for (const quote of ['Go on', LIMIT_CONTINUE_PROMPT, 'Continue where the previous agent stopped.', 'Define this too: import them.']) expect(said(quote)).toBeUndefined()
   })
 
   it('do not come from an assistant outside the app, which is told apart', () => {

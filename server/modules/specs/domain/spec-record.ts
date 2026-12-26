@@ -182,6 +182,13 @@ export interface KeptYes { then: AgreedNext; why?: ReadingFailure; again?: strin
  * (`code` and `details`: which refusal it was, for whoever words it).
  */
 export interface LapsedYes { then: AgreedNext; at: string; why: 'changed' | 'marks' | 'asks' | 'unread' | 'refused'; reason?: string; code?: string; details?: string[] }
+/**
+ * What comes after an Intent, defined too when they ask for it: its agent writes those lines as the steps that follow it.
+ * `offered`: they can ask. `writing`: they did, and it is not whole yet. `failed`: it was not written, for `why`: what the
+ * agent needs was away, somebody `stopped` it, or its turn ended without it (`unfinished`). They can ask again.
+ */
+export interface RestOfPlan { state: 'offered' | 'writing' | 'failed'; why?: RestFailure }
+export type RestFailure = ReadingFailure | 'stopped' | 'unfinished'
 export type AgreedVia = 'app' | 'companion' | 'mcp' | 'words'
 
 export type AmendmentChange = 'added' | 'changed' | 'retired'

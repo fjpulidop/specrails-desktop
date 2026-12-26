@@ -3,6 +3,7 @@
  * one thing that is next. In the answer of its own call, or in a turn of its own when it comes after it.
  */
 import { activeCriteria, type ReaderMark, type SpecRecord } from '../../specs/domain/spec-record'
+import { maybeSaidTwice, restStillLeft, type LineLeft } from './rest-of-plan'
 
 /** What presenting it led to. `settle`: it has marks for the agent. `late`: the reader is still at it. */
 export type NextStep = 'incomplete' | 'waits' | 'not-looked' | 'settle' | 'late' | 'failed' | 'asks' | 'done'
@@ -32,7 +33,13 @@ export interface AnsweredIntent {
   said?: boolean
   /** Why it could not be read. */
   detail?: string
+  /** Something comes after it, and they have not been told. */
+  leavesMore?: boolean
 }
+/** A step that could not be taken, and why. `stays`: what it is about is as it has to be. */
+export interface AnsweredRefusal { step?: number; reason: string; stays?: true }
+/** The lines of what comes after an Intent that have no step yet. Its agent was asked to write them, or added steps that may be of them and do not say it (`isUntold`). */
+export interface AnsweredRest { id: number; left: readonly LineLeft[]; isUntold?: true }
 
 const WHOSE = { project: 'the project answers it', person: 'only the user can answer it', builder: 'there is a sensible answer' } as const
 const markLine = (mark: AnsweredMark): string => {
@@ -61,6 +68,8 @@ const STANDS: Record<'late' | 'failed' | 'asks' | 'done', readonly [string, stri
   // The card opens over the conversation: what is asked only there is not seen.
   done: ['Read and ready.', `${LAST} The card is open over it, so what you would still ask the user goes on the card first, with keep: true.`],
 }
+/** What they named and is not in this one is said with it: in what they are told already, never in a line more. */
+const LEAVES_MORE = 'Half of one of those lines says what is defined now, and that the rest, which the card lists, is one press or one word away.'
 /** Only the agent knows whether they were. */
 const THEIR_YES = 'If what they wrote was their yes too,'
 /** The first that applies speaks for all the steps of a plan. */
@@ -75,7 +84,8 @@ function nextLine(intents: readonly AnsweredIntent[]): string {
   if (next === 'settle') return NEXT.settle + (isTheirs ? ` ${THEIR_YES} decide what has a usual answer instead of asking them again, and then call agree with all they wrote.` : '')
   if (next === 'waits' || next === 'not-looked') return named + NEXT[next]
   const [stands, last] = STANDS[next], then = those.some(({ created, drawn }) => created && !drawn) ? `${DRAW}Then ${last}` : last, why = next === 'failed' && those[0]!.detail ? ` (${those[0]!.detail})` : ''
-  return `${named}${why ? stands.replace(/\.$/, `${why}.`) : stands} ${isTheirs ? `${THEIR_YES} call agree now with all they wrote, and tell them what you decided since. If not, ${then[0]!.toLowerCase()}${then.slice(1)}` : then[0]!.toUpperCase() + then.slice(1)}`
+  const more = intents.some(({ leavesMore }) => leavesMore) ? ` ${LEAVES_MORE}` : ''
+  return `${named}${why ? stands.replace(/\.$/, `${why}.`) : stands} ${isTheirs ? `${THEIR_YES} call agree now with all they wrote, and tell them what you decided since. If not, ${then[0]!.toLowerCase()}${then.slice(1)}` : then[0]!.toUpperCase() + then.slice(1)}${more}`
 }
 
 /** Why nothing can be built in the project yet, which is the person's to put right. Their card says it. */
@@ -85,8 +95,11 @@ const NOT_BUILDABLE: Record<NotBuildable, string> = {
   'no-commits': 'nobody has committed anything in the repository, and their card has the button that does it',
 }
 
-/** The answer to `intent`. `plan`: its name and how many steps it has, when the work is split. `refused`: the steps that could not be taken, and why. */
-export function intentAnswer(intents: readonly AnsweredIntent[], plan?: { name: string; steps: number }, refused: ReadonlyArray<{ step?: number; reason: string }> = [], notBuildable?: NotBuildable): string {
+/**
+ * The answer to `intent`. `plan`: its name and how many steps it has, when the work is split. `refused`: the steps that could
+ * not be taken. `rest`: what is still to be written of what comes after one of them.
+ */
+export function intentAnswer(intents: readonly AnsweredIntent[], plan?: { name: string; steps: number }, refused: readonly AnsweredRefusal[] = [], notBuildable?: NotBuildable, rest?: AnsweredRest): string {
   const each = intents.map(intent => [
     `${plan && intent.step ? `Step ${intent.step}, Spec ${intent.id}` : `Spec ${intent.id}`}: ${intent.created ? 'the user has its card.' : 'corrected.'}${intent.numbers ? ` ${intent.numbers}` : ''}`,
     ...(intent.meanwhile ? [`On the card meanwhile: ${intent.meanwhile} That stays as they have it.`] : []),
@@ -96,8 +109,9 @@ export function intentAnswer(intents: readonly AnsweredIntent[], plan?: { name: 
   ].join('\n'))
   return [
     ...(plan ? [`The plan "${plan.name}" has ${plan.steps} ${plan.steps === 1 ? 'step' : 'steps'}, built in this order.`] : []), ...each,
-    ...refused.map(({ step, reason }) => `${step ? `Step ${step}` : 'One of them'} was not taken: ${reason}${intents.length ? ' The others are stored: send only this one again, with its step.' : ''}`),
-    ...(intents.length ? [nextLine(intents)] : []),
+    ...refused.map(({ step, reason, stays }) => stays ? reason : `${step ? `Step ${step}` : 'One of them'} was not taken: ${reason}${intents.length ? ' The others are stored: send only this one again, with its step.' : ''}`),
+    // Its turn is not over while something they asked for has no step.
+    ...(rest?.left.length && !rest.isUntold ? [...(intents.some(({ next }) => !(next in STANDS)) ? [nextLine(intents)] : []), restStillLeft(rest.id, rest.left)] : [...(rest?.left.length ? [maybeSaidTwice(rest.id, rest.left)] : []), ...(intents.length ? [nextLine(intents)] : [])]),
     // They may agree to it, and would be told only after pressing.
     ...(notBuildable && intents.length && intents.every(({ next }) => next in STANDS) ? [`It cannot be built yet: ${NOT_BUILDABLE[notBuildable]}. Say that too, and do not ask them to go ahead.`] : []),
   ].join('\n')

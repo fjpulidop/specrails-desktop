@@ -13,8 +13,10 @@ import { purgeTrashedTicket, restoreTicket, softDeleteTicket } from '../../specs
 import { storeVerification } from '../../harness/runtime/spec-workspace'
 import { specJobs, startOrJoin } from '../../harness/runtime/running-jobs'
 import { presentIntent } from '../../harness/runtime/intent-service'
+import { setDefiningHost } from '../../harness/runtime/harness-hosts'
 import { noteUnderWay } from '../../harness/runtime/intent-shown'
 import { dropKept, forgetLapsed, keepAgreement, noteLapsed } from '../../harness/runtime/kept-agreements'
+import { askForRest, restNotWritten } from '../../harness/runtime/rest-service'
 import type { BuildEnv } from '../../harness/runtime/build-service'
 import type { ConversationFactsReader } from '../../harness/runtime/rail-view'
 import { collectInbox } from '../application'
@@ -254,6 +256,25 @@ describe('inbox projection: Intents', () => {
   it('says what only the person can answer, and where the answer goes; one with a recommended answer holds nothing back', () => {
     intent('conv-1', [{ question: 'Which date format?', options: [{ text: 'The one of the browser', recommended: true }, { text: 'ISO' }] }, { question: 'Who may export?', options: [{ text: 'Everybody' }, { text: 'The owner' }] }, { question: 'What is it called?' }])
     expect(specItems()).toEqual([expect.objectContaining({ kind: 'intent', detail: 'Who may export?', intent: { stage: 'asks', asks: 2, first: { question: 1, asked: 'Who may export?', options: ['Everybody', 'The owner'] } } })])
+  })
+
+  it('says that what comes after one can be defined too, of a plan the first that has something, and not while it is being written', () => {
+    const takes = { value: true }
+    setDefiningHost({ busy: () => false, takesMessages: () => takes.value, tell: async () => true, ask: () => true, isWaiting: () => false, isTakenBack: () => false, goOn: () => false, wroteSince: () => false })
+    try {
+      const [a, b] = [intent('conv-a'), intent('conv-b')]
+      for (const id of [a, b]) changeSpec(PERSON, env, id, record => ({ ...record, ...(id === b ? { later: ['Import them.'] } : {}) }))
+      const rest = () => specItems().map(item => item.intent!.rest)
+      expect(rest()).toEqual([undefined, { spec: b, state: 'offered' }])
+      plan([a, b])
+      expect(rest()).toEqual([{ spec: b, state: 'offered' }])
+      askForRest(env, b, 'Define this too: import them.', {})
+      expect(rest()).toEqual([undefined])
+      restNotWritten(env, 'conv-b', () => 'quota')
+      expect(rest()).toEqual([{ spec: b, state: 'failed' }])
+      takes.value = false
+      expect(rest()).toEqual([undefined])
+    } finally { setDefiningHost(null) }
   })
 
   it('comes back as new when what it says changes, and only then', () => {

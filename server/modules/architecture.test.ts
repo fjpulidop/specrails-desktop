@@ -138,11 +138,12 @@ const coreDependencies: Record<string, string[]> = {
   'harness/domain/delivery-answer.ts': [],
   'harness/domain/instructions.ts': ['../../specs/domain/intent-card', '../../specs/domain/spec-record'],
   // Defining: what an agent sends, what it is told and what it is owed, all over the Intent alone.
-  'harness/domain/intent-answer.ts': ['../../specs/domain/spec-record'],
+  'harness/domain/intent-answer.ts': ['../../specs/domain/spec-record', './rest-of-plan'],
   'harness/domain/intent-input.ts': ['../../specs/domain/intent-card', '../../specs/domain/spec-record', './intent-news'],
   'harness/domain/intent-news.ts': ['../../specs/domain/intent-card', '../../specs/domain/spec-record'],
   'harness/domain/intent-sketch.ts': ['../../specs/domain/intent-card', '../../specs/domain/spec-record'],
   'harness/domain/intent-reader.ts': ['../../specs/domain/intent-card', '../../specs/domain/spec-record'],
+  'harness/domain/rest-of-plan.ts': [],
   'harness/domain/reviewer.ts': ['../../specs/domain/spec-record', './instructions', './verification'],
   'harness/domain/supervisor.ts': ['../../specs/domain/spec-record', './instructions'],
   // Project rules inventory (.specrails/rules.json, annex D.5): pure parsing.

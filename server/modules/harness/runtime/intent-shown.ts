@@ -7,6 +7,7 @@ import type { SpecRecord } from '../../specs/domain/spec-record'
 import { summarizeSpec, type SpecRecordsEnv, type SpecSummary } from '../../specs/runtime/spec-records'
 import { startingAs } from './about-to-start'
 import { yesOn } from './kept-agreements'
+import { restOf } from './rest-asked'
 
 type Work = 'auto-check' | 'reading'
 type Where = Pick<SpecRecordsEnv, 'ticketStorePath'>
@@ -45,7 +46,7 @@ export function shownIntent(env: Where, record: SpecRecord): SpecRecord {
   return shown
 }
 /** What the board, the inbox and every screen are told of a Spec. `notAccepted`: the criteria whose proof does not run on this computer, when that is known. */
-export function summaryOf(env: Where & Pick<SpecRecordsEnv, 'repositories'>, record: SpecRecord, notAccepted?: readonly string[]): SpecSummary {
-  const { kept, lapsed } = yesOn(env, { spec: record.id }), starting = record.state === 'saved' && !record.notStarted ? startingAs(env, { spec: record.id }) : undefined
-  return { ...summarizeSpec(shownIntent(env, record), notAccepted, env.repositories?.()), ...(starting ? { starting } : {}), ...(record.state !== 'intent' ? {} : kept ? { kept } : lapsed ? { lapsed } : {}) }
+export function summaryOf(env: Where & Pick<SpecRecordsEnv, 'projectHome' | 'repositories' | 'ownership'>, record: SpecRecord, notAccepted?: readonly string[]): SpecSummary {
+  const { kept, lapsed } = yesOn(env, { spec: record.id }), starting = record.state === 'saved' && !record.notStarted ? startingAs(env, { spec: record.id }) : undefined, rest = restOf(env, record)
+  return { ...summarizeSpec(shownIntent(env, record), notAccepted, env.repositories?.()), ...(starting ? { starting } : {}), ...(record.state !== 'intent' ? {} : kept ? { kept } : lapsed ? { lapsed } : {}), ...(rest ? { rest } : {}) }
 }

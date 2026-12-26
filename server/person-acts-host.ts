@@ -10,7 +10,6 @@ import type { BuildEnv } from './modules/harness/runtime/build-service'
 import { chainNews, launchChainByPerson, loadChain } from './modules/harness/runtime/chain-service'
 import { readNow } from './modules/harness/runtime/intent-reading'
 import { missionOf } from './modules/harness/runtime/intent-service'
-import { summaryOf } from './modules/harness/runtime/intent-shown'
 import { commandsToAccept } from './modules/harness/runtime/launch-commands'
 import { withTurn } from './modules/harness/runtime/start-build'
 import type { UndoPorts } from './modules/harness/runtime/undo-service'
@@ -24,10 +23,10 @@ import { projectHomeDir } from './install-config-path'
 import { originOf } from './person-words'
 import type { ProjectRegistry } from './project-registry'
 import { liveStartKey, startSpecBuild, type BuildStarter } from './project-router-tickets-build'
-import { announceSpec } from './project-router-tickets-shared'
+import { announceSpec, announceStanding } from './project-router-tickets-shared'
 import { railPlaces } from './rail-places'
 import { checkoutLooks, takenBackPorts } from './spec-checkout-release'
-import type { SpecChainUpdatedMessage, SpecRecordUpdatedMessage } from './types'
+import type { SpecChainUpdatedMessage } from './types'
 import { resolveProjectTicketsPath } from './workspace-resolution'
 
 export type ActingFor = Pick<BuildStarter, 'context' | 'env' | 'desktopDb' | 'author'>
@@ -47,7 +46,7 @@ export function goOnWithWhatTheySaid(registry: Pick<ProjectRegistry, 'listContex
 }
 
 export function agreeHostOf(acting: ActingFor, registry: Pick<ProjectRegistry, 'listContexts'>): AgreeHost {
-  const { context, env, desktopDb, author } = acting, { broadcast, project } = context
+  const { context, env, desktopDb, author } = acting, { project } = context
   const changed = (change: SpecChange): void => announceSpec(context, env, change)
   return {
     read: id => readNow(env, id, intentReaderDeps(desktopDb, project, loadSpec(env, id).record), changed),
@@ -68,7 +67,7 @@ export function agreeHostOf(acting: ActingFor, registry: Pick<ProjectRegistry, '
     changed,
     moved: item => {
       if ('chain' in item) announceChain(acting, loadChain(env, item.chain))
-      else broadcast({ type: 'spec_record_updated', projectId: project.id, ticketId: item.spec, summary: summaryOf(env, loadSpec(env, item.spec).record), timestamp: now() } satisfies SpecRecordUpdatedMessage)
+      else announceStanding(context, env, loadSpec(env, item.spec).record)
     },
     tell: (conversationId, text, key) => { void getAgentChatManager()?.startAutomaticTurn(conversationId, text, { turnKey: key, label: 'Specrails' }) },
   }

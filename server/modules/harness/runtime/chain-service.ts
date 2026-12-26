@@ -200,7 +200,8 @@ export function createChain(env: BuildEnv, input: ChainInput): SpecChain {
   const { find, taken } = world(env)
   const chain = newChain(nextSpecChainId(env.projectHome), input, find, taken, now(env))
   for (const spec of chain.specs) refuseElsewhere(env.ownership, { spec })
-  return saveChain(env, chain)
+  // The one that a plan begins with may be under way already: then so is the plan.
+  return saveChain(env, adoptChain(chain, chainRecords(env, chain).map(entry => entry.member), now(env)) ?? chain)
 }
 
 export function updateChain(env: BuildEnv, id: string, input: ChainInput): SpecChain {
