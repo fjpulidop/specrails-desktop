@@ -126,7 +126,7 @@
   "agree.unread": "Ainda não foi tudo lido. Isso vem primeiro, e depois continua sozinho, a não ser que falte alguma resposta sua.",
   "agree.commands": "Começa sem estes comandos, escritos noutro lugar e ainda não aceites neste computador: {{commands}}. Para que sejam executados, aceite-os primeiro.",
   "agree.place": "Todos os rails estão ocupados ({{running}} de {{most}}). Começa quando um ficar livre.",
-  "agree.limit": "Esgotou-se um limite de gastos. Começa quando o limite for reposto ou aumentado.",
+  "agree.limit": "Esgotou-se um limite de gasto. Começa quando o limite for reposto ou aumentado.",
   "agree.repositories": "Falta dizer em que repositórios se faz: {{repositories}}.",
   "summary.agreed.live": "Guardou-se {{target}}, e a construção decorre agora na sua conversa.",
   "summary.agreed.alone": "Guardou-se {{target}}, e um agente trata da construção sozinho.",
