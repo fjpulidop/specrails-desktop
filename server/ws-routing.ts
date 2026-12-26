@@ -1,6 +1,8 @@
-// Pure, testable WebSocket routing decisions (H-09). Kept out of index.ts (which
-// is excluded from coverage and not unit-tested) so the project-isolation logic
-// that the Mobile Gateway will depend on is covered and verifiable.
+// Testable pieces of the app's WebSockets: pure routing decisions (H-09), and how
+// they end. Kept out of index.ts (which is excluded from coverage and not
+// unit-tested) so the project-isolation logic that the Mobile Gateway will depend
+// on is covered and verifiable.
+import type { WebSocketServer } from 'ws'
 
 /**
  * Decide whether a broadcast message should be delivered to a given connection.
@@ -42,4 +44,16 @@ export function parseSubscribeFrame(raw: string): { subscribe: boolean; projectI
     // Malformed control frame — ignore.
   }
   return { subscribe: false, projectId: null }
+}
+
+/**
+ * Ends these servers with the sockets that they hold. Neither their `close()` nor
+ * `closeAllConnections()` of the HTTP server ends one that is open, and with one
+ * open (a window is enough) the HTTP server never ends by itself.
+ */
+export function endWithSockets(servers: readonly WebSocketServer[]): void {
+  for (const each of servers) {
+    each.close()
+    for (const socket of each.clients) socket.terminate()
+  }
 }

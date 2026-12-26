@@ -78,7 +78,7 @@ import {
   loadOrGenerateToken,
   tokenFromUpgradeRequest,
 } from './auth'
-import { shouldDeliverToSubscriber, parseSubscribeFrame } from './ws-routing'
+import { endWithSockets, shouldDeliverToSubscriber, parseSubscribeFrame } from './ws-routing'
 import { getTerminalManager } from './modules/terminals/runtime/terminal-manager'
 import { cleanupStaleShimDirs } from './terminal-shell-integration'
 import { isBrowserCaptureEnabled, isCloudProfilesEnabled } from './feature-flags'
@@ -1408,13 +1408,11 @@ async function shutdown(exitCode = 0): Promise<void> {
   try {
     await _headroomManager?.shutdown()
   } catch { /* ignore */ }
-  try { wss.close() } catch { /* ignore */ }
-  try { terminalWss.close() } catch { /* ignore */ }
-  try { browserWss.close() } catch { /* ignore */ }
-  // Force-close lingering keep-alive / WebSocket sockets so server.close()'s
+  // Force-close lingering WebSocket / keep-alive sockets so server.close()'s
   // callback actually fires. The persistent /ws client connection and terminal
   // sockets would otherwise hold the server open, stalling the port release that
   // a relaunching desktop instance is waiting on. (Node 18.2+.)
+  try { endWithSockets([wss, terminalWss, browserWss]) } catch { /* ignore */ }
   try {
     ;(server as unknown as { closeAllConnections?: () => void }).closeAllConnections?.()
   } catch { /* ignore */ }
