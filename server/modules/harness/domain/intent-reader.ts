@@ -46,7 +46,7 @@ Rules:
 
 And say two things of what they can choose:
 - "taken": each question that waits and has a recommended answer, which a yes would take without them noticing. In "for", copy the words of theirs or the fact of the project that ask for that answer, or leave it empty. In "most", whether nine out of ten people who had written what they wrote would take it over the others. That it is the smaller one, the quicker one to build, or how it works today, says nothing of what they want.
-- "whole": of the ways with a name (Q1.2, D1), the ones that could be taken just as they say, with every sentence still true and nothing missing: the outcome, the criteria, the decisions, how it will be seen, the other steps. In doubt, leave it out.
+- "whole": of the ways with a name (Q1.2, D1), the ones that could be taken just as they say, with every sentence still true and nothing missing: the outcome, the criteria, the decisions, how it will be seen, the sketch when there is one, the other steps. In doubt, leave it out.
 
 Answer with JSON only:
 {"marks":[{"about":"criterion","criterion":"C2","text":"why","suggestion":"the criterion as it would stand"},{"about":"coverage","text":"what is missing","suggestion":"the criterion that would cover it"},{"about":"question","text":"what would have to be guessed","who":"person","options":["one answer","another"]}],"taken":[{"question":"Q1","for":"","most":false}],"whole":["Q1.2","D1"]}`

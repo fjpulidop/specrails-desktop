@@ -197,7 +197,8 @@ describe('the fresh reader', () => {
     const whole = (names: unknown): string[] => parseReaderAnswer(JSON.stringify({ marks: [], whole: names }), record, FULL)!.whole
     expect(whole(['Q3.2', ' D1 ', 'D1'])).toEqual(['Q3.2', 'D1'])
     for (const names of [undefined, 'D1', [4], ['C1', 'Q3', 'the first', 'D1x']]) expect(whole(names)).toEqual([])
-    expect(READER_SYSTEM_PROMPT).toContain('In doubt, leave it out.')
+    // It does not see the page: whoever drew it looks at it again.
+    expect(READER_SYSTEM_PROMPT).toContain('how it will be seen, the sketch when there is one, the other steps. In doubt, leave it out.')
   })
 
   it('cannot mark what it was not asked about, a criterion that does not exist, one twice, or one that is the person’s to judge', () => {
