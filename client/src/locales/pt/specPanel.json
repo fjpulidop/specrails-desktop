@@ -692,7 +692,7 @@
     "planHint_other": "{{count}} Intents ainda por guardar.",
     "autoCheck": {
       "start": "Auto Check dos {{count}}",
-      "explain": "Percorre todos os Intents do plano, um após outro: usa as respostas recomendadas, resolve o que o leitor assinala e guarda cada um. Detém-se onde só a si cabe responder, e não lança o plano.",
+      "explain": "Percorre todos os Intents do plano, um após outro: usa as respostas recomendadas, resolve o que o leitor assinala e guarda cada um. Deixa-lhe os que têm algo a que só a si cabe responder, e não lança o plano.",
       "running": "Auto Check · Spec {{position}} de {{total}}",
       "pass": "passagem {{pass}} de {{max}}",
       "needsYou": "Precisa de si",
