@@ -47,7 +47,7 @@ Hay una revisión completa y después hasta dos rondas de revisión que miran so
 
 Entregar hace commit solo del trabajo (ninguno de los archivos propios de Specrails), sube la rama de la Spec y abre una pull request en borrador en cada repositorio. Specrails escribe la descripción a partir de la Spec: cada criterio con su prueba, las decisiones, las enmiendas, los arreglos ajenos a la Spec, lo que ya fallaba, lo que solo pasó al segundo intento y lo que queda para que lo mires tú.
 
-- El agente no inventa nada del mundo real que alguien vaya a leer. Una dirección, un teléfono, un precio o un texto legal que nadie ha dado se queda vacío; la pull request lo dice al principio, y **Fusionar**, junto a su botón. Dile al agente qué es, o escríbelo tú y pulsa **Ya está puesto**.
+- El agente no inventa nada del mundo real que alguien vaya a leer. Una dirección, un número de contacto, un precio o un texto legal que nadie ha dado se queda vacío; la pull request lo dice al principio, y **Fusionar**, junto a su botón. Dile al agente qué es, o escríbelo tú y pulsa **Ya está puesto**.
 - Un repositorio sin remoto se entrega en su rama local, y la Spec dice en cuál.
 - Volver a entregar después de más trabajo añade commits a la misma pull request. El historial nunca se reescribe.
 - Cuando lo hayas visto y quieras otra cosa, dilo en la conversación. Entra primero en la Spec, como un criterio con tus palabras, y después se construye, se comprueba y se entrega en la misma pull request.

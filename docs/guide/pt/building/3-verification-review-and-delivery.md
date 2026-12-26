@@ -47,7 +47,7 @@ Há uma revisão completa e depois até duas rondas de revisão que olham só pa
 
 Entregar faz commit só do trabalho (nenhum dos ficheiros próprios do Specrails), faz push do branch da Spec e abre um pull request em rascunho em cada repositório. O Specrails escreve a descrição a partir da Spec: cada critério com a sua prova, decisões, emendas, reparações fora da Spec, o que já falhava, o que só passou à segunda tentativa e o que fica para você ver.
 
-- O agente não inventa nada do mundo real que alguém vá ler. Uma morada, um telefone, um preço ou um texto legal que ninguém deu fica vazio; o pull request di-lo no início, e **Integrar** ao lado do seu botão. Diga ao agente o que é, ou escreva-o diretamente e carregue em **Já está preenchido**.
+- O agente não inventa nada do mundo real que alguém vá ler. Uma morada, um número de contacto, um preço ou um texto legal que ninguém deu fica vazio; o pull request di-lo no início, e **Integrar** ao lado do seu botão. Diga ao agente o que é, ou escreva-o diretamente e carregue em **Já está preenchido**.
 - Um repositório sem remoto é entregue no seu branch local, e a Spec diz qual.
 - Entregar de novo depois de mais trabalho acrescenta commits ao mesmo pull request. O histórico nunca é reescrito.
 - Quando o tiver visto e quiser outra coisa, diga-o na conversa. Entra primeiro na Spec, como um critério com as suas palavras, e depois é construído, comprovado e entregue no mesmo pull request.

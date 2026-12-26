@@ -1697,6 +1697,7 @@
         "../domain/instructions",
         "../domain/verification",
         "./build-service",
+        "./files-there",
         "./found-since",
         "./plan-settled",
         "./spec-workspace",
@@ -1804,6 +1805,10 @@
         "./build-service",
         "./rail-view",
         "./spec-workspace"
+      ],
+      "runtime/files-there.ts": [
+        "child_process",
+        "path"
       ],
       "runtime/found-since.ts": [
         "../../specs/domain/spec-record",
