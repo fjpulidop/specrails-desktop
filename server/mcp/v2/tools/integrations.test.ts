@@ -17,6 +17,7 @@ import type { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { call, createHarness, type Harness } from '../__fixtures__/harness'
 import { registerV2Tool } from '../core/registry'
 import { approxTokens } from '../core/size-guard'
+import { clockText } from '../core/lang'
 import { matchesPointer } from '../__fixtures__/untrusted-pointer'
 import { v2Catalog } from '../index'
 import { integrationsTool } from './integrations'
@@ -465,7 +466,7 @@ describe('webhooks and mobile', () => {
     expect((await tool({ action: 'mobile', options: { op: 'disable' } })).envelope.ok).toBe(true)
     const revoke = await tool({ action: 'mobile', id: 'd', options: { op: 'revoke' } })
     expect(revoke.envelope.error.preview).toMatchObject({ class: 'irreversible', reversible: false })
-    expect(revoke.envelope.error.preview.effect).toContain('«Phone» (last seen 2026-12-20T08:15Z)')
+    expect(revoke.envelope.error.preview.effect).toContain(`«Phone» (last seen ${clockText('en', '2026-12-20T08:15:00.000Z')})`)
   })
 
   describe('connecting a phone', () => {

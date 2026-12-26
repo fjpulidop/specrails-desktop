@@ -221,7 +221,7 @@
   "effect.mission_spec_left": " {{spec}} vient avec elle.",
   "effect.mission_chain": " {{spec}} vient avec elle, ainsi que toute sa chaîne ({{chain}}). {{computer}} arrête de les construire.",
   "effect.mission_chain_left": " {{spec}} vient avec elle, ainsi que toute sa chaîne ({{chain}}).",
-  "effect.last_seen": " L’autre ordinateur a été vu pour la dernière fois le {{at}}.",
+  "effect.last_seen": " L’autre ordinateur a été vu pour la dernière fois : {{at}}.",
   "effect.confirm": "Fait confiance à {{computer}}, un ordinateur du compte, pour autoriser celui-ci : il pourra dès lors ouvrir tous les profils. Seulement si les deux affichent les mêmes lettres ; sinon, c’est refusé.",
   "effect.approve": "Autorise {{computer}} : il pourra dès lors lire et modifier tous les profils de la personne. Seulement si les deux ordinateurs affichent les mêmes lettres ; sinon, c’est refusé.",
   "effect.refuse_computer": "Refuse {{computer}}, qui demande à entrer, et le déconnecte : il ne lit jamais rien.",

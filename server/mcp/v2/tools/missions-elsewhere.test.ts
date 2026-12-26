@@ -16,6 +16,7 @@ import { registerV2Surface } from '../index'
 import { ANA, BEA, createCloudStub, signedInView, type CloudStub } from './__fixtures__/cloud-stub'
 import { connectFormClient } from './__fixtures__/form-client'
 import { startDesktop, type FakeDesktop } from './__fixtures__/wp2-desktop'
+import { clockText } from '../core/lang'
 
 // A mission that another of the person's computers has, end to end: the tool, the app's own mission routes with their
 // gate over a real database, and the route that goes on with it here over a cloud that the test writes.
@@ -81,7 +82,7 @@ describe('a mission that another computer has', () => {
     setMissionHome(h.db, mission, BEA, SINCE)
     expect((await missions({ action: 'list' })).data.items[0].elsewhere).toEqual({ computer: 'Tower', workingSince: '2026-12-21T09:12Z' })
     const { state } = await missions({ action: 'get', ref, lang: 'es' })
-    expect(state).toMatchObject({ status: 'running', hold: { reason: 'Su agente está trabajando en Tower, otro ordenador, desde 2026-12-21T09:12Z: aquí solo se puede leer hasta que se siga en este ordenador.' } })
+    expect(state).toMatchObject({ status: 'running', hold: { reason: `Su agente está trabajando en Tower, otro ordenador, desde ${clockText('es', '2026-12-21T09:12:00.000Z')}: aquí solo se puede leer hasta que se siga en este ordenador.` } })
     expect(state.offers[0].label).toBe('Seguir aquí')
   })
 
@@ -119,7 +120,7 @@ describe('a mission whose computer is not seen any more', () => {
   it('is asked about all the same before going on with it, with when that computer was last seen', async () => {
     seen('2026-12-20T08:00:00.000Z')
     const { error } = await goOn()
-    expect(error).toMatchObject({ code: 'confirmation_required', preview: { effect: expect.stringMatching(/as soon as it finds out\. That computer was last seen at 2026-12-20T08:00Z\. It changes/) } })
+    expect(error).toMatchObject({ code: 'confirmation_required', preview: { effect: expect.stringContaining(`as soon as it finds out. That computer was last seen: ${clockText('en', '2026-12-20T08:00:00.000Z')}. It changes`) } })
     seen(null)
     expect((await goOn()).error).toMatchObject({ code: 'confirmation_required', preview: { effect: expect.stringMatching(/as soon as it finds out\. It changes/) } })
     expect(cloud.calls).toEqual([])
@@ -184,7 +185,7 @@ describe('going on with it here', () => {
   it('asks first when its agent is working there, and the yes is for that', async () => {
     setMissionHome(h.db, mission, BEA, SINCE)
     const { error } = await goOn()
-    expect(error).toMatchObject({ code: 'confirmation_required', preview: { effect: expect.stringContaining('Its agent has been working there since 2026-12-21T09:12Z: it will be interrupted, and what it had said is kept.') } })
+    expect(error).toMatchObject({ code: 'confirmation_required', preview: { effect: expect.stringContaining(`Its agent has been working there since ${clockText('en', '2026-12-21T09:12:00.000Z')}: it will be interrupted, and what it had said is kept.`) } })
     expect(cloud.calls).toEqual([])
     // What it says meanwhile changes nothing of what was asked.
     addAgentMessage(h.db, { conversationId: mission, role: 'assistant', content: 'Done with the cards.' })

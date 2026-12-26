@@ -259,7 +259,7 @@ describe('what was asked', () => {
     expect(data.computers[1]).toMatchObject({ name: 'Tower', version: '5.0.0', mayAskThisOne: true, canBeAsked: true })
     expect(data.computers[0]).not.toHaveProperty('canBeAsked')
     expect(data.builds[0]).toMatchObject({ canAsk: ['spec.stop', 'spec.answer', 'spec.deliver'], amendments: ['A3'], blocking: ['R1'] })
-    expect(data.orders).toEqual([expect.objectContaining({ order: `order:${ORDER}`, says: 'Waiting for Tower, until 2026-12-21T10:30Z' })])
+    expect(data.orders).toEqual([expect.objectContaining({ order: `order:${ORDER}`, says: `Waiting for Tower, until ${new Intl.DateTimeFormat('en-US', { hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date('2026-12-21T10:30:00.000Z'))}` })])
   })
 })
 

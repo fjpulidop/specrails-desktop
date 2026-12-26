@@ -221,7 +221,7 @@
   "effect.mission_spec_left": " {{spec}} comes with it.",
   "effect.mission_chain": " {{spec}} comes with it, and so does its whole chain ({{chain}}). {{computer}} stops building them.",
   "effect.mission_chain_left": " {{spec}} comes with it, and so does its whole chain ({{chain}}).",
-  "effect.last_seen": " That computer was last seen at {{at}}.",
+  "effect.last_seen": " That computer was last seen: {{at}}.",
   "effect.confirm": "Trusts {{computer}}, a computer of the account, to let this one in: from then on this one can open every profile. Only if both show the same letters; if not, it is refused.",
   "effect.approve": "Lets {{computer}} in: from then on it can read and change every profile of the person. Only if both computers show the same letters; if not, it is refused.",
   "effect.refuse_computer": "Refuses {{computer}}, which is asking to come in, and signs it out: it never gets to read anything.",

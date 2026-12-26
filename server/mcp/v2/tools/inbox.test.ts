@@ -8,7 +8,7 @@ import { createHarness, call, type Harness } from '../__fixtures__/harness'
 import { registerV2Surface, v2Catalog } from '../index'
 import { approxTokens } from '../core/size-guard'
 import { buildDecisionState } from '../core/decision-state'
-import { translator } from '../core/lang'
+import { clockText, translator } from '../core/lang'
 import { readInboxDismissals } from '../../../mobile/mobile-inbox'
 import type { InboxItem } from '../../../modules/inbox'
 import { enqueueOutbox, markOutboxDead } from '../../../jira/jira-db'
@@ -142,7 +142,7 @@ describe('specrails_inbox(list)', () => {
     const [asked, limit] = envelope.data.items
     expect(asked).toMatchObject({ projectId: 'p1', projectName: 'Shop API', mission: 'mission:conv-amend', amendment: { id: ids.amendmentId, change: 'changed', criterionId: 'C1', text: 'It lists the paid orders.' }, state: { status: 'needs_you' } })
     expect(limit).toMatchObject({ projectId: 'p1', limit: { scope: 'desktop', period: 'week', limitUsd: 20, spentUsd: 21 }, state: { status: 'blocked' } })
-    expect(limit.state.hold.reason).toBe('The app-wide weekly spend limit is reached: 21.00 of 20.00 USD; it resets 2026-12-21T00:00:00.000Z.')
+    expect(limit.state.hold.reason).toBe(`The app-wide weekly spend limit is reached: 21.00 of 20.00 USD; it resets ${clockText('en', '2026-12-21T00:00:00.000Z')}.`)
   })
 
   it('says in their language what to put right when the agent of a Spec could not work', async () => {
@@ -358,9 +358,9 @@ describe('inbox projection against the domain', () => {
     expect(state(0, 'es').hold?.reason).toBe('Se agotó el tiempo o el gasto fijado para esta Spec. Su trabajo sigue donde estaba.')
     expect(state(2).recommended).toBe('deliver')
     expect(state(3).offers.map((offer) => offer.id)).toEqual(['deliver.with_findings', 'open'])
-    expect(state(6).hold?.reason).toBe('The app-wide daily spend limit is reached: 5.50 of 5.00 USD; it resets 2026-11-22T00:00:00.000Z.')
+    expect(state(6).hold?.reason).toBe(`The app-wide daily spend limit is reached: 5.50 of 5.00 USD; it resets ${clockText('en', '2026-11-22T00:00:00.000Z')}.`)
     // Scope and period words come translated, never as raw English inside another language.
-    expect(state(6, 'es').hold?.reason).toBe('Se alcanzó el límite de gasto diario de toda la app: 5.50 de 5.00 USD; se reinicia 2026-11-22T00:00:00.000Z.')
+    expect(state(6, 'es').hold?.reason).toBe(`Se alcanzó el límite de gasto diario de toda la app: 5.50 de 5.00 USD; se reinicia ${clockText('es', '2026-11-22T00:00:00.000Z')}.`)
     expect(state(6).offers.map((offer) => [offer.id, offer.call.args.scope, offer.needs])).toEqual([['limit.view', 'app', undefined], ['limit.raise', 'app', ['options.limits']]])
     expect(state(7).offers[0]).toMatchObject({ id: 'jira.retry', external: true, needsConfirm: true, call: { args: { project: 'shop', id: '12' } } })
     // A plan is answered where it asks, and agreed to as a whole; one that could not be read may be read again.

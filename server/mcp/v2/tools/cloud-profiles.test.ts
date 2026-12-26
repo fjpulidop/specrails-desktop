@@ -16,6 +16,7 @@ import { createHarness, call, type Harness } from '../__fixtures__/harness'
 import { matchesPointer } from '../__fixtures__/untrusted-pointer'
 import { CHOICES_IN_CLIENT_KEY } from '../core/choices'
 import { approxTokens } from '../core/size-guard'
+import { clockText } from '../core/lang'
 import { registerV2Surface } from '../index'
 import { ANA, BEA, buildOnTower, CID, createCloudStub, NOTES, PHONE, RECOVERY_CODE, SEEN, SHOP, signedInView, withPocket, WORK, HOME, type CloudStub } from './__fixtures__/cloud-stub'
 import { connectFormClient, type FormClient } from './__fixtures__/form-client'
@@ -700,7 +701,7 @@ describe('taking over what another computer builds', () => {
 
   it('says that the other one stops and what it had not published stays there, then asks for the turn', async () => {
     const { effect, done } = await agreed({ op: 'take_over' }, { ref: 'spec:shop-api/7' })
-    expect(effect).toBe('Continues Spec #7 on this computer, from what was delivered or, if nothing was, from the project\'s branch. Tower stops building it as soon as it finds out, and work that was not delivered stays there for the person to decide. That computer was last seen at 2026-12-21T09:30Z. It cannot be undone. Go ahead?')
+    expect(effect).toBe(`Continues Spec #7 on this computer, from what was delivered or, if nothing was, from the project's branch. Tower stops building it as soon as it finds out, and work that was not delivered stays there for the person to decide. That computer was last seen: ${clockText('en', '2026-12-21T09:30:00.000Z')}. It cannot be undone. Go ahead?`)
     expect(done).toMatchObject({ ok: true, data: { taken: 'spec:shop-api/7', from: 'Tower' }, refs: { spec: 'spec:shop-api/7' } })
     expect(cloud.calls).toEqual([['takeOver', 'p1', { spec: 7 }]])
   })
