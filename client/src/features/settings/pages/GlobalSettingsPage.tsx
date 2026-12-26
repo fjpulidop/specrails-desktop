@@ -1,6 +1,7 @@
 import { MissionAgentSection } from '../components/MissionAgentSection'
 import { GlobalSubagentsSection } from '../components/SubagentsSettingsSection'
 import { GlobalSessionRenewalSection } from '../components/SessionRenewalSettingsSection'
+import { RailsAtOnceSection } from '../components/RailsAtOnceSection'
 import { openBudgetPanel, type AppSettingsSection } from '../../../lib/app-settings-events'
 import { SubscriptionUsagePanel } from '../../subscription-usage/components/SubscriptionUsagePanel'
 import { lazy, Suspense, useEffect, useState, useCallback } from 'react'
@@ -501,6 +502,8 @@ export default function SettingsDialog({ open, onClose, onOpenOnboarding, initia
                   <p className="text-caption text-muted-foreground">{t('budgetMoved')}</p>
                 </div>
               </SettingsCard>
+
+              <RailsAtOnceSection />
 
               <LiveSettingAnchor id="sessionRenewal" shows={['session_renewal']}>
                 <SettingsCard title={t('sessionRenewal.title')}>
