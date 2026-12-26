@@ -15,12 +15,13 @@ import { projectHomeDir } from './install-config-path'
 import { stopAutoCheck } from './modules/harness/runtime/auto-check-service'
 import { afterTheirHand } from './modules/harness/runtime/intent-reading'
 import { answerInAllSteps } from './modules/harness/runtime/plan-questions'
+import { withDelivery } from './modules/harness/runtime/delivery-waiting'
 import { shownIntent, summaryOf } from './modules/harness/runtime/intent-shown'
 import { readingPortsOf, registerDefiningRoutes } from './project-router-tickets-define'
 import { ownershipOf } from './modules/cloud-profiles/runtime/binding'
 import { announceSpec, requireParsedTicketIdParam, specFailure, stopFirst } from './project-router-tickets-shared'
 import type { ProjectRoutesDeps } from './project-router-helpers'
-import { buildableRepositoriesOf, repositoriesToShow } from './project-router-tickets-build'
+import { buildableRepositoriesOf, envOfRequest, repositoriesToShow } from './project-router-tickets-build'
 import { callerOf, changeAuthor } from './caller'
 
 export function registerTicketRecordRoutes(deps: ProjectRoutesDeps): void {
@@ -28,7 +29,7 @@ export function registerTicketRecordRoutes(deps: ProjectRoutesDeps): void {
   const envOf = (req: Request): SpecRecordsEnv => ({ projectHome: projectHomeDir(ctx(req).project.slug), ticketStorePath: ticketPath(req), noteModelCall: specModelCallRecorder(registry.desktopDb, ctx(req).project.id), onStateMoved: specStateEffects(ctx(req)), ownership: ownershipOf(ctx(req).project.id), repositories: () => buildableRepositoriesOf(ctx(req).project) })
   const fail = specFailure
   // `repositories`: the project's, in a project with several a Spec can be built in, so a screen can name and change them.
-  const view = (req: Request, stored: SpecRecord, persisted: boolean, record = shownIntent(envOf(req), stored)) => ({ record, persisted, summary: summaryOf(envOf(req), record), ...specRules(envOf(req), record), ...repositoriesToShow(ctx(req).project) })
+  const view = (req: Request, stored: SpecRecord, persisted: boolean, record = shownIntent(envOf(req), stored)) => ({ record, persisted, summary: withDelivery(envOfRequest(deps, req), ctx(req).project.id, record, summaryOf(envOf(req), record)), ...specRules(envOf(req), record), ...repositoriesToShow(ctx(req).project) })
   /** Applies a change the person made and answers with the Spec as it now stands. */
   const change = (req: Request, res: Response, what: string, apply: (record: SpecRecord, at: string) => SpecRecord, first?: typeof stopFirst): void => {
     const id = requireParsedTicketIdParam(req, res)

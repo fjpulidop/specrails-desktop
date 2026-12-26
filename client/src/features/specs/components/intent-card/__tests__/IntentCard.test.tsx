@@ -556,7 +556,7 @@ describe('what Auto Check would still change', () => {
   })
 
   it('comes with who Auto Check is, where it is named and where what it said is', async () => {
-    const who = 'Auto Check is a second reader that has not seen your conversation. It marks what is vague or missing before anything is built.'
+    const who = 'Auto Check is a second reader. It knows what you wrote, but not what the agent answered. It marks what is vague or missing before anything is built.'
     await card(intentStanding(intentRecord({ marks, readerSeen: {} })))
     expect(screen.getByTestId('spec-intent-state-words')).toHaveAttribute('title', who)
     fireEvent.click(screen.getByTestId('spec-intent-fold-check'))

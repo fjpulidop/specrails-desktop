@@ -47,7 +47,7 @@ specrails-desktop stop
 
 | Step | What happens |
 | --- | --- |
-| Define | In a mission, the agent looks at the project and presents an Intent: the criteria and how each one is shown, what only you can answer, and what it decided for you and why. Auto Check, a reader that has not seen the conversation, marks what is vague, what no criterion covers and what it would have to guess, and the agent settles it. You say yes once and it is a Spec. From then on its criteria change only through recorded amendments. |
+| Define | In a mission, the agent looks at the project and presents an Intent: the criteria and how each one is shown, what only you can answer, and what it decided for you and why. Auto Check, a reader that knows what you wrote but not what the agent answered, marks what is vague, what no criterion covers and what it would have to guess, and the agent settles it. You say yes once and it is a Spec. From then on its criteria change only through recorded amendments. |
 | Build | One agent builds the Spec in its own checkout per repository. **Live**: you are present and confirm the delivery. **Alone on a rail**: a supervisor gives the agent its turns, waits on provider usage limits, the network or a spending limit, and stops on no progress, naming the rule that stopped it. |
 | Verify and review | Core runs the project's checks on the host and classifies each one (passed, new failure, already failing, flaky, environment, not run). An independent reviewer reads the Spec and the change. |
 | Deliver | Every criterion has its proof, verification passes and the review approves; then Specrails commits, pushes and opens a draft pull request written from the Spec. A project with no remote delivers to its local branch. |

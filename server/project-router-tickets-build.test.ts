@@ -485,22 +485,26 @@ describe('building a Spec', () => {
       expect(theirYes('Which files did you touch?', asked(60_000))).toEqual({ no: 'They ask something, and a question is not a yes. Answer it, and ask them whether to deliver it.' })
     })
 
-    it('says where it can be seen while it waits for their word, and not before', async () => {
+    it('says that it waits for their word and where it can be seen meanwhile, and not before', async () => {
       const shop = net.createServer().listen(0, '127.0.0.1')
       await new Promise(resolve => shop.once('listening', resolve))
       const { port } = shop.address() as net.AddressInfo
       try {
         const mission = createAgentConversation(desktopDb, { provider: 'claude', model: 'sonnet' }).id, id = await savedSpec()
         const seeAt = async (): Promise<unknown> => (await request(app).get(`${api}/tickets/${id}/build/state`)).body.seeAt
+        const waits = async (): Promise<unknown[]> => await Promise.all(['build/state', 'record'].map(async (path) => (await request(app).get(`${api}/tickets/${id}/${path}`)).body.summary.waits))
         await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'live', conversationId: mission })
         addAgentMessage(desktopDb, { conversationId: mission, role: 'assistant', content: `The export is ready: http://localhost:${port}/orders. Shall I deliver it?` })
         expect(await seeAt()).toBeUndefined()
+        expect(await waits()).toEqual([undefined, undefined])
         changeSpec(PERSON, envNow(), id, (record, at) => applyReview(registerProof(registerProof(record, { criterionId: 'C1', kind: 'test', command: { repositoryId: 'app', command: 'npm', args: ['test'] } }, at), { criterionId: 'C2', kind: 'note', note: 'Seen.' }, at), { kind: 'full', candidateHash: 'hash-1', summary: 'Fine.', findings: [] }, at).record)
         storeVerification(projectHomeDir('proj'), id, { standing: { candidateHash: 'hash-1', deliverable: true, status: 'passed' } as never })
         expect(await seeAt()).toEqual({ local: [`http://localhost:${port}/orders`], network: [] })
+        expect(await waits()).toEqual(['word', 'word'])
         // Delivered: the question is answered.
         changeSpec(PERSON, envNow(), id, (record, at) => markDelivered(record, { branch: 'spec/1-export', prUrls: [], deliveredAt: at, candidateHash: 'hash-1' } as never, at))
         expect(await seeAt()).toBeUndefined()
+        expect(await waits()).toEqual([undefined, undefined])
       } finally { shop.close() }
     })
 

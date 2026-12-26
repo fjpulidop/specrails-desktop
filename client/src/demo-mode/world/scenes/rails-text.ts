@@ -118,7 +118,7 @@ const es: RailsSceneText = {
     review: 'Los totales coinciden con el pedido en todos los casos probados. Ningún hallazgo bloquea.',
   },
   done: ['Buscar pedidos por cliente', 'Mantener la sesión abierta una semana', 'Mostrar los precios en la moneda del cliente'],
-  check: 'Pasar las pruebas y mirar el resultado',
+  check: 'Pasar los tests y mirar el resultado',
   readyLive: 'Está listo: cada criterio tiene su prueba, las comprobaciones pasan y la revisión no encontró nada que bloquee. Cuando estés de acuerdo, entrégalo.',
   readyAlone: 'Cada criterio tiene su prueba, las comprobaciones pasan y la revisión no encontró nada que bloquee. Lo entrego ahora.',
   anything: 'Esto es una demo, así que mis respuestas están escritas de antemano. Lo demás es real: lanza la cadena desde el tablero, construye una Spec por su cuenta o fusiona la pull request que está lista.',

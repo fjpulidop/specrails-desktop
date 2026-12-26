@@ -181,7 +181,7 @@
       "settled_other": "Auto Check : {{count}} points réglés",
       "nothing": "Auto Check : rien à changer",
       "nothingHint": "Il l’a lu en entier et ne changerait rien.",
-      "what": "Auto Check est un second lecteur qui n’a pas vu votre conversation. Il signale ce qui est vague ou ce qui manque avant que l’on construise quoi que ce soit.",
+      "what": "Auto Check est un second lecteur. Il connaît ce que vous avez écrit, mais pas ce que l’agent vous a répondu. Il signale ce qui est vague ou ce qui manque avant que l’on construise quoi que ce soit.",
       "open_one": "Auto Check : un point qu’il changerait encore",
       "open_other": "Auto Check : {{count}} points qu’il changerait encore",
       "after": "Reformulé après la dernière lecture",

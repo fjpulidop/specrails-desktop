@@ -142,7 +142,8 @@ function buildCodexArgs(action: SpawnAction, opts: SpawnOptions): string[] {
     }
     case 'spec-gen':
     case 'auto-title': {
-      args.push('exec', '--json', ...sandboxFlags(opts), SKIP_GIT_CHECK)
+      // One question that nobody goes on with: it leaves no session in the person's own Codex history.
+      args.push('exec', '--json', '--ephemeral', ...sandboxFlags(opts), SKIP_GIT_CHECK)
       args.push(fold(opts.systemPrompt, opts.prompt))
       args.push('--model', opts.model)
       // Native reasoning effort (codex 0.139+). String value is quoted to match

@@ -22,7 +22,8 @@ at boot by [server/index.ts](../../index.ts), and read by [v2/tools/wait.ts](../
 `seq` (AUTOINCREMENT, never reused), `at`, `project_id`, `ref_kind` + `ref_id`, `kind`, the domain
 `status` word, `prev_status`, `hold`, `attention` (question, approval, review, failed, blocked,
 budget — null when nobody has to act), `settled`, short untrusted `title`/`detail`, and small
-`data`. `classifyMessage` writes the first three kinds:
+`data`. The numbers of the Specs and the chains are of each project: those refs are known with their `project_id`
+([domain.ts](domain.ts) `NUMBERED_BY_PROJECT`, `refKey`), and any other by its id alone. `classifyMessage` writes the first three kinds:
 
 - `spec.status` from `ticket_created` / `ticket_updated` / `ticket_deleted`; `data.version` is the
   Spec's content fingerprint, so a content edit that keeps the status is still a new row.

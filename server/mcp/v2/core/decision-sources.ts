@@ -157,6 +157,7 @@ export function projectSpec(ref: Ref, summary: Row, ticket: Row = {}, there: Els
     const projected = projectStopped(ref, { rule: stop.rule, reason: String(stop.reason ?? ''), code: stop.code }, String(stop.at ?? ''))
     return { ...projected, versionFacts }
   }
+  if (summary.waits === 'word' || summary.waits === 'findings') return { ...projectDelivery(ref, summary.waits, null), versionFacts: { ...versionFacts, w: summary.waits } }
   const offers: OfferDraft[] = []
   let recommended: string | null = null, hold: HoldDraft | undefined
   switch (state) {
@@ -205,7 +206,7 @@ export function projectAmendment(ref: Ref, amendment: { id: string }, since: str
 }
 
 /** A delivery that waits for the person's word; with findings still open it goes out only if they say so. */
-export function projectDelivery(ref: Ref, waits: 'word' | 'findings', since: string): Projected {
+export function projectDelivery(ref: Ref, waits: 'word' | 'findings', since: string | null): Projected {
   const offers: OfferDraft[] = waits === 'findings'
     ? [{ id: 'deliver.with_findings', labelKey: 'core.offer.spec.deliver_with_findings', call: record(ref, { op: 'deliver', accept: true }) }, open(ref)]
     : [{ id: 'deliver', labelKey: 'core.offer.spec.deliver', call: record(ref, { op: 'deliver' }) }, open(ref)]

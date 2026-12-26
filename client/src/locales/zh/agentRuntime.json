@@ -83,7 +83,8 @@
     "collapse": "隐藏设置",
     "overflow": "更多操作",
     "addLocalHero": "添加本地引擎",
-    "emptyLocalPitch": "还没有本地引擎。将应用指向一个 OpenAI 兼容端点，即可在你自己的硬件上运行代理：成本由你掌控，代理读取的内容只会发送给你的引擎。如果项目在云端配置档中，它的任务也会加密后存入 Specrails Cloud。"
+    "emptyLocalPitch": "还没有本地引擎。将应用指向一个 OpenAI 兼容端点，即可在你自己的硬件上运行代理：成本由你掌控，代理读取的内容只会发送给你的引擎。",
+    "emptyLocalPitchCloud": "如果项目在云端配置档中，它的任务也会加密后存入 Specrails Cloud。"
   },
   "cliNames": {
     "claude": "Claude",

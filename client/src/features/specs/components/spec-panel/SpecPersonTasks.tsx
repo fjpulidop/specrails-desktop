@@ -121,9 +121,10 @@ export function SpecPersonTasks({ projectId, standing, conversationId, readOnly 
       )
     }
     if (task.kind === 'redeliver') {
+      // Before the merge of what is out already, which would leave this out.
       return (
         <Task key="redeliver" state="review" testId="spec-task-redeliver" actions={
-          <RunPrimaryButton primary={{ id: 'redeliver', label: t('tasks.redeliver.action'), kind: 'outward' }} disabled={busy !== null} data-testid="spec-redeliver" onClick={() => deliver(false)} className={PRIMARY_ACTION}>
+          <RunPrimaryButton primary={{ id: 'redeliver', label: t('tasks.redeliver.action'), kind: 'outward', rank: 5 }} disabled={busy !== null} data-testid="spec-redeliver" onClick={() => deliver(false)} className={PRIMARY_ACTION}>
             {spinner('deliver')}{busy === 'deliver' ? t('deliver.delivering', { elapsed: formatElapsed(elapsed) }) : t('tasks.redeliver.action')}
           </RunPrimaryButton>
         }>

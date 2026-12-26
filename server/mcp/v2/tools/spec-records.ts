@@ -51,11 +51,12 @@ function becameOf(ctx: V2CallContext, ref: Ref, op: string, body: Row): string {
   return ctx.v2.t(op === 'deliver' ? body.delivered === true ? 'specs.summary.now.delivered' : body.running === true ? 'specs.summary.delivering' : 'specs.summary.not_delivered'
     : MOVES.has(op) && SAID_NOW.has(state) ? `specs.summary.now.${state}` : 'specs.summary.record_changed', { ref })
 }
+/** The phone draws the whole Spec; an assistant reads what its card says, and the rest when it asks for the detail. */
+const isBrief = (ctx: V2CallContext): boolean => ctx.v2.view === 'summary' && ctx.sessionState?.companion !== true
 /** `more`: what an act answers beside the Spec; `said`: how it went, in words. */
 function view(ctx: V2CallContext, ref: Ref, body: Row, key: 'specs.summary.record' | 'specs.summary.record_changed', more: Row = {}, said: ResultMeta = {}) {
   const summary = asRecord(body.summary), criteria = asRecord(summary.criteria)
-  // The phone draws the whole Spec; an assistant reads what its card says, and the rest when it asks for the detail.
-  const brief = ctx.v2.view === 'summary' && ctx.sessionState?.companion !== true, ownRules = !Array.isArray(body.changed) || body.changed.length > 0
+  const brief = isBrief(ctx), ownRules = !Array.isArray(body.changed) || body.changed.length > 0
   return result({ ref, record: brief ? cardOf(asRecord(body.record)) : body.record, persisted: body.persisted === true, summary, ...(brief && !ownRules ? {} : { rules: body.rules }), changedRules: body.changed, ...(body.missing !== undefined ? { missing: body.missing } : {}), ...(body.marks !== undefined ? { marks: body.marks } : {}), ...(body.repositories !== undefined ? { repositories: body.repositories } : {}), ...(body.saved === true ? { saved: true } : {}), ...(body.undoable === true ? { undoable: true } : {}), ...(body.kept !== undefined ? { kept: body.kept } : {}), ...(body.lapsed ? { lapsed: body.lapsed } : {}), ...askedHere(ctx, asRecord(body.record)), ...more },
     { summary: ctx.v2.t(key, { ref, criteria: String(criteria.total ?? 0) }), refs: { spec: ref }, ...(brief ? { capTokens: RESPONSE_BUDGET.detailTarget } : {}), ...said, state: ctx.v2.state(projectSpec(ref, { ...summary, undoable: body.undoable === true || !!body.kept })) })
 }
@@ -329,7 +330,8 @@ export function specRecordActions(target: Target) {
       const body = await api(ctx, operation.method, `${base(row)}/tickets/${id}/build/${operation.path(args)}`, operation.body(args))
       const there = operation.method === 'GET' ? (await cloudProject(ctx, row)).spec(id) : null, waiting = name === 'start' ? await leftOut(ctx, `${base(row)}/tickets/${id}/build/commands`) : []
       const summary = asRecord(body.summary), own = !there && summary.state ? { state: ctx.v2.state(projectSpec(ref, { ...summary, undoable: body.undoable === true || !!body.kept })) } : {}
-      return result({ ref, ...body, ...(waiting.length ? { notAccepted: waiting } : {}) }, { ...leftWaiting(ctx, waiting), ...own, ...stateElsewhere(ctx, ref, asRecord(body.record).state, there), ...(there ? { untrusted: untrusted('/state/hold/reason', '/state/offers/*/effect', ...(asRecord(body.usage).step ? ['/data/usage/step/text'] : [])) } : {}), summary: operation.method === 'GET' ? ctx.v2.t('specs.summary.record', { ref, criteria: String(asRecord(asRecord(body.summary).criteria).total ?? asRecord(asRecord(asRecord(body.record).criteria)).length ?? 0) }) : becameOf(ctx, ref, name, body), refs: { spec: ref } })
+      const brief = isBrief(ctx)
+      return result({ ref, ...body, ...(brief && body.record ? { record: cardOf(asRecord(body.record)) } : {}), ...(waiting.length ? { notAccepted: waiting } : {}) }, { ...(brief ? { capTokens: RESPONSE_BUDGET.detailTarget } : {}), ...leftWaiting(ctx, waiting), ...own, ...stateElsewhere(ctx, ref, asRecord(body.record).state, there), ...(there ? { untrusted: untrusted('/state/hold/reason', '/state/offers/*/effect', ...(asRecord(body.usage).step ? ['/data/usage/step/text'] : [])) } : {}), summary: operation.method === 'GET' ? ctx.v2.t('specs.summary.record', { ref, criteria: String(asRecord(asRecord(body.summary).criteria).total ?? asRecord(asRecord(asRecord(body.record).criteria)).length ?? 0) }) : becameOf(ctx, ref, name, body), refs: { spec: ref } })
     }
     if (name === 'save') return save(ctx, row, id, ref)
     const body = await api(ctx, operation.method, `${base(row)}/tickets/${id}/record/${operation.path(args)}`, operation.body(args))

@@ -16,6 +16,7 @@ import { OPEN_MISSION_EVENT } from '../../../../../lib/mission-events'
 import { specChainsStore } from '../../../lib/spec-chains-store'
 import { specStandingStore } from '../../../lib/spec-standing-store'
 import type { SpecRecord, SpecStanding } from '../../../lib/spec-record'
+import { bestRunPrimary, RunPrimaryScope, type RunPrimaryAction } from '../../../../missions/components/run-primary'
 import { SpecPanel } from '../SpecPanel'
 import { fakeServer, specRecord, standingOf, type Call } from './spec-panel-fixtures'
 
@@ -384,6 +385,24 @@ describe('a Spec that is being built, in the panel', () => {
     expect(calls[0]).toMatchObject({ method: 'POST', path: '/tickets/7/build/deliver', body: { byPerson: true } })
   })
 
+  it('gives the strip the delivery of what is not out yet, and not the merge of what is, whichever came first', async () => {
+    const declared = new Map<symbol, RunPrimaryAction>(), chosen = () => bestRunPrimary(declared.values())?.id
+    let undelivered = false
+    const delivered = () => standingOf(specRecord({ state: 'delivered', mode: 'live', delivery: { deliveredAt: '2026-12-20T18:52:00.000Z', commits: ['c'], candidateHash: 'h1', prUrl: 'https://example.test/pr/39' } }), { gaps: [], ...(undelivered ? { undelivered: true } : {}) })
+    fakeServer(delivered, (call) => call.path === '/tickets/7/build/merge' ? { body: { merge: { state: 'ready', pullRequests: [{ url: 'https://example.test/pr/39', number: 39, state: 'ready' }] } } } : undefined)
+    render(<RunPrimaryScope registry={{ set: (owner, action) => { declared.set(owner, action) }, remove: (owner) => { declared.delete(owner) } }}><SpecPanel projectId="p1" specId={7} conversationId={null} /></RunPrimaryScope>)
+    await screen.findByTestId('spec-merge')
+    await waitFor(() => expect(chosen()).toBe('merge'))
+    undelivered = true
+    await act(() => specStandingStore.refresh('p1', 7))
+    expect(screen.getByTestId('spec-redeliver')).toBeInTheDocument()
+    expect(screen.getByTestId('spec-merge')).toBeInTheDocument()
+    expect(chosen()).toBe('redeliver')
+    undelivered = false
+    await act(() => specStandingStore.refresh('p1', 7))
+    expect(chosen()).toBe('merge')
+  })
+
   it('asks before it goes out with findings that still block', async () => {
     const round = (kind: 'full' | 'check') => ({ round: 1, kind, at: '', candidateHash: 'h1', approved: false, summary: 'Two cases break.' })
     const { calls } = await panel(building({ reviews: [round('full'), round('check'), round('check')], findings: [{ id: 'R1', blocking: true, about: 'defect', text: 'Arabic text loses letters.', state: 'open', openedIn: 1 }] }, { gaps: [{ kind: 'findings', text: '', refs: ['R1'] }] }),
@@ -463,18 +482,18 @@ describe('a Spec that is being built, in the panel', () => {
 
 describe('a saved Spec of a chain, in the panel', () => {
   const member = (id: number, state: string, finished = false) => ({ id, title: `Spec ${id}`, state, criteria: { total: 1, proven: 0 }, finished })
-  const chain = (state: string, members: Array<ReturnType<typeof member>>) => ({ id: 'K3', name: 'Tetris 3D', state, standing: state === 'running' ? 'working' : 'ready', current: members.find(({ finished }) => !finished)?.id, total: members.length, done: 0, createdAt: '', updatedAt: '', members })
+  const chain = (state: string, members: Array<ReturnType<typeof member>>) => ({ id: 'K3', name: 'Shop website', state, standing: state === 'running' ? 'working' : 'ready', current: members.find(({ finished }) => !finished)?.id, total: members.length, done: 0, createdAt: '', updatedAt: '', members })
   const withChains = (chains: unknown[]) => (call: Call) => call.path.endsWith('/spec-chains') ? { body: { chains } } : undefined
 
   it('offers to build the first one of a chain not launched, saying that the chain then gets going', async () => {
     await panel(standingOf(specRecord({ state: 'saved' })), withChains([chain('draft', [member(7, 'saved'), member(8, 'saved')])]))
-    await waitFor(() => expect(screen.getByTestId('spec-panel-build')).toHaveTextContent('It is the first of its chain “Tetris 3D”: building it gets the chain going'))
+    await waitFor(() => expect(screen.getByTestId('spec-panel-build')).toHaveTextContent('It is the first of its chain “Shop website”: building it gets the chain going'))
     expect(screen.getByTestId('spec-build-alone')).toBeInTheDocument()
   })
 
   it('offers no start to a later one: it says which it comes after, or that the running chain starts it', async () => {
     const { calls } = await panel(standingOf(specRecord({ state: 'saved' })), withChains([chain('draft', [member(6, 'saved'), member(7, 'saved')])]))
-    expect(await screen.findByTestId('spec-panel-chain-order')).toHaveTextContent('It comes after #6 in its chain “Tetris 3D”: its Specs are built in order.')
+    expect(await screen.findByTestId('spec-panel-chain-order')).toHaveTextContent('It comes after #6 in its chain “Shop website”: its Specs are built in order.')
     expect(screen.queryByTestId('spec-build-alone')).not.toBeInTheDocument()
     expect(screen.queryByTestId('spec-build-live')).not.toBeInTheDocument()
     expect(calls).toEqual([])
@@ -482,7 +501,7 @@ describe('a saved Spec of a chain, in the panel', () => {
 
   it('leaves a saved Spec of a running chain to the chain', async () => {
     await panel(standingOf(specRecord({ state: 'saved' })), withChains([chain('running', [member(6, 'building'), member(7, 'saved')])]))
-    expect(await screen.findByTestId('spec-panel-chain-order')).toHaveTextContent('The chain “Tetris 3D” starts it when its turn comes.')
+    expect(await screen.findByTestId('spec-panel-chain-order')).toHaveTextContent('The chain “Shop website” starts it when its turn comes.')
     expect(screen.queryByTestId('spec-build-alone')).not.toBeInTheDocument()
   })
 })

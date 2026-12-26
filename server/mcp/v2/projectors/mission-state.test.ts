@@ -31,6 +31,21 @@ describe('mission delivery state', () => {
     expect(say({})).toMatchObject({ labelKey: 'missions.offer.queue' })
   })
 
+  it('waits for what its Spec waits for, once nobody is at work in it and nothing else is in the way', () => {
+    const call = { tool: 'specrails_specs', args: { action: 'record', ref: 'spec:shop/7' } }
+    const waits: MissionFacts['waits'] = { status: 'needs_you', hold: { kind: 'intent', reasonKey: 'inbox.hold.intent_ready' }, offers: [{ id: 'agree.live', labelKey: 'specs.offer.agree_live', call }, { id: 'open', labelKey: 'core.offer.spec.open', call }], recommended: 'agree.live', versionFacts: { v: 1 } }
+    const spec = { ref: 'spec:shop/7' as MissionFacts['ref'], state: 'intent' }, state = projectMissionState(facts({ inProject: true, spec, waits }))
+    expect(state).toMatchObject({ status: 'needs_you', hold: waits.hold, recommended: 'agree.live' })
+    // Its Spec is opened by the offer the mission always has.
+    expect(state.offers.map((offer) => offer.id)).toEqual(['agree.live', 'send', 'spec'])
+    for (const patch of [{ busy: true }, { agentTurn: true }, { archived: true }, { limit: { resumeAt: null, provider: 'claude', at: 't' } }]) {
+      const other = projectMissionState(facts({ inProject: true, spec, waits, ...patch }))
+      expect(other.status).not.toBe('needs_you')
+      expect(other.offers.map((offer) => offer.id)).not.toContain('agree.live')
+    }
+    expect(projectMissionState(facts({ inProject: true, spec })).status).toBe('succeeded')
+  })
+
   it('asks no more what the person decided by another way since, and asks what came after that', () => {
     const asked = (id: string, created_at: string) => ({ id, role: 'assistant', content: 'Shall I deliver it?\n```options\n["Yes, deliver it","Not yet"]\n```', created_at })
     const pending = (created_at: string, answeredAt?: string | null) => projectCards([asked('a', created_at)], { busy: false, answeredAt }).map((card) => [card.pending, card.decisions])

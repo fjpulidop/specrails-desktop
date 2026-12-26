@@ -99,6 +99,19 @@ describe('specrails_specs(record)', () => {
     expect(api).toHaveBeenLastCalledWith(expect.anything(), 'PUT', '/projects/p1/spec-rules/noProgress', { value: null })
   })
 
+  it('tells an assistant how a Spec that is being built stands with what its card says, and the phone with the whole of it', async () => {
+    const criterion = { id: 'C1', text: 'It is dark', kind: 'checkable', accepted: true, proposedBy: 'person' }
+    const record = { id: 7, state: 'building', criteria: [criterion], decisions: [], openQuestions: [], marks: [{ id: 'M1', state: 'dismissed' }], createdAt: '2026-12-19T10:00:00Z' }
+    api.mockResolvedValue({ ...body, record, elapsedMs: 1 })
+    const read = async (over: Record<string, unknown>) => await action.handler(ctx(over), { ref: 'spec:proj/7', options: { op: 'state' } }) as { data: { record: Record<string, unknown> }; capTokens?: number }
+    const brief = await read({ v2: { view: 'summary' } })
+    expect(brief.data).toMatchObject({ elapsedMs: 1, record: { state: 'building', criteria: [{ id: 'C1', text: 'It is dark' }] } })
+    for (const key of ['marks', 'createdAt']) expect(brief.data.record).not.toHaveProperty(key)
+    // A Spec with all its criteria is longer than what an answer may be by default.
+    expect(brief.capTokens).toBeGreaterThan(1_500)
+    for (const over of [{ v2: { view: 'detail' } }, { v2: { view: 'summary' }, sessionState: { companion: true } }]) expect((await read(over)).data.record).toEqual(record)
+  })
+
   it('says what became of the Spec, and of a delivery whether it went out', async () => {
     const after = async (options: Record<string, unknown>, answered: Record<string, unknown>) => {
       api.mockImplementation(async (_ctx, _method, path: string) => path.endsWith('/commands') ? { commands: [] } : answered)

@@ -69,9 +69,9 @@ const es: ProjectsSceneText = {
   ready: 'El proyecto está listo y esta misión ya trabaja en él. `orders-api` ya guarda dónde está cada pedido, así que casi todo el trabajo es enseñarlo.\n\nEl Intent también está listo: no tienes que decidir nada.',
   intent: {
     title: 'Seguir una entrega en un mapa', problem: 'Los clientes llaman a soporte para preguntar dónde está su pedido.', outcome: 'Desde su pedido, un cliente ve en un mapa dónde está la entrega y cuándo llega.',
-    criteria: ['Un pedido en camino tiene un enlace «Seguir la entrega».', 'El mapa muestra la última posición conocida y la hora prevista.', 'La posición del mapa nunca tiene más de un minuto.'], shown: ['Una prueba abre un pedido en camino y encuentra el enlace.', 'Una prueba le da al mapa una posición y mira lo que dibuja.', 'Una prueba adelanta el reloj un minuto y mira de cuándo es la posición.'], outOfScope: ['Mensajes al repartidor.'],
+    criteria: ['Un pedido en camino tiene un enlace «Seguir la entrega».', 'El mapa muestra la última posición conocida y la hora prevista.', 'La posición del mapa nunca tiene más de un minuto.'], shown: ['Un test abre un pedido en camino y encuentra el enlace.', 'Un test le da al mapa una posición y mira lo que dibuja.', 'Un test adelanta el reloj un minuto y mira de cuándo es la posición.'], outOfScope: ['Mensajes al repartidor.'],
   },
-  steps: { data: 'Dar la posición de un pedido', page: 'Dibujarla en el mapa', link: 'Añadir el enlace al pedido', check: 'Pasar las pruebas de los tres repositorios' },
+  steps: { data: 'Dar la posición de un pedido', page: 'Dibujarla en el mapa', link: 'Añadir el enlace al pedido', check: 'Pasar los tests de los tres repositorios' },
   says: {
     data: 'Empiezo en `orders-api`: la posición ya se guarda, solo hay que darla.',
     page: 'Ahora, el repositorio nuevo: el mapa pide la posición cada treinta segundos.',

@@ -83,7 +83,8 @@
     "collapse": "Nascondi impostazioni",
     "overflow": "Altre azioni",
     "addLocalHero": "Aggiungi motore locale",
-    "emptyLocalPitch": "Nessun motore locale per ora. Punta l’app su un endpoint compatibile con OpenAI per eseguire l’agente sul tuo hardware: il costo resta sotto il tuo controllo e ciò che l’agente legge va solo al tuo motore. Le missioni di un progetto che sta in un profilo cloud vanno anche a Specrails Cloud, cifrate."
+    "emptyLocalPitch": "Nessun motore locale per ora. Punta l’app su un endpoint compatibile con OpenAI per eseguire l’agente sul tuo hardware: il costo resta sotto il tuo controllo e ciò che l’agente legge va solo al tuo motore.",
+    "emptyLocalPitchCloud": "Le missioni di un progetto che sta in un profilo cloud vanno anche a Specrails Cloud, cifrate."
   },
   "cliNames": {
     "claude": "Claude",

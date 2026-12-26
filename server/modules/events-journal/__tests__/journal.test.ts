@@ -57,7 +57,7 @@ describe('event journal', () => {
 
   it('filters by refs, project, settled and attention identically in SQL and in memory', () => {
     const { journal } = setup()
-    const drafts = Array.from({ length: 300 }, (_, i) => draft(i, { refId: `r${i % 40}`, status: `s${i}` }))
+    const drafts = [...Array.from({ length: 300 }, (_, i) => draft(i, { refId: `r${i % 40}`, status: `s${i}` })), ...['p1', 'p2'].map((projectId) => draft(1, { projectId, refKind: 'spec', refId: '1' }))]
     journal.record(drafts)
     const all = journal.read(0, {}, 1000).events
     const filters: JournalFilter[] = [
@@ -65,10 +65,31 @@ describe('event journal', () => {
       { refs: [{ kind: 'run', id: 'r7' }, { kind: 'run', id: 'r8' }] },
       { refs: [{ kind: 'run', id: 'r8' }], match: 'settled', alsoAttention: true },
       { refs: [{ kind: 'run', id: 'r8' }], projectId: 'p8', match: 'all', alsoAttention: true },
+      { refs: [{ kind: 'spec', id: '1', projectId: 'p1' }] }, { refs: [{ kind: 'spec', id: '1' }] }, { refs: [{ kind: 'run', id: 'r8', projectId: 'p1' }] },
     ]
     for (const filter of filters) {
       expect(journal.read(0, filter, 1000).events.map((e) => e.seq), JSON.stringify(filter)).toEqual(all.filter((e) => matchesFilter(filter, e)).map((e) => e.seq))
     }
+  })
+
+  it('keeps the Specs and the chains of two projects apart, though they have the same number', () => {
+    let clock = Date.parse('2026-11-01T00:00:00Z')
+    const { db, journal } = setup({ now: () => clock })
+    for (const [refKind, refId] of [['spec', '1'], ['chain', 'K1']] as const) {
+      const of = (projectId: string, status: string) => draft(1, { projectId, refKind, refId, status, attention: null, settled: status === 'delivered' })
+      const ref = (projectId?: string) => ({ kind: refKind, id: refId, ...(projectId ? { projectId } : {}) })
+      journal.record([of('p1', 'building'), of('p2', 'building'), of('p2', 'delivered'), of('p1', 'delivered')])
+      // Neither is a repeat of the other's, and each comes from its own state before.
+      const rows = journal.read(0, { refs: [ref()] }, 50).events
+      expect(rows.map((e) => [e.projectId, e.status, e.prevStatus])).toEqual([['p1', 'building', null], ['p2', 'building', null], ['p2', 'delivered', 'building'], ['p1', 'delivered', 'building']])
+      expect(journal.latest([ref('p1'), ref('p2'), ref('p3')])).toEqual(new Map([[`${refKind}:p1/${refId}`, rows[3]], [`${refKind}:p2/${refId}`, rows[2]]]))
+    }
+    // What came later in one takes nothing of the other away.
+    journal.record([draft(1, { projectId: 'p2', refKind: 'spec', refId: '1', status: 'closed', attention: null })])
+    journal.flush()
+    clock += 2 * 24 * 3600_000
+    createSqliteJournalStore(db).compact({ maxAgeMs: 7 * 24 * 3600_000, maxRows: 1000, compactAfterMs: 24 * 3600_000 }, clock)
+    expect(journal.read(0, { refs: [{ kind: 'spec', id: '1' }] }, 50).events.map((e) => `${e.projectId}:${e.status}`)).toEqual(['p1:delivered', 'p2:closed'])
   })
 
   it('pages with a cursor that stays put when nothing matched', () => {

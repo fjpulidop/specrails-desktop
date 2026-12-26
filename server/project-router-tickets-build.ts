@@ -55,7 +55,7 @@ import type { NotBuildable } from './modules/harness/domain/intent-answer'
 import { isolatedRepositoryTarget, prepareIsolatedWorktree } from './modules/delivery/runtime/isolated-worktree'
 import { createAgentConversation, getAgentConversation, lastSaidByAgent } from './modules/agents/runtime/agent-store'
 import { whereToSee, type AppUrls } from './modules/terminals/runtime/app-urls'
-import { deliveryWaiting } from './modules/harness/runtime/delivery-waiting'
+import { deliveryWaiting, withDelivery } from './modules/harness/runtime/delivery-waiting'
 import { listBackgroundProcesses } from './transient-children'
 import { getAgentChatManager } from './modules/missions/runtime/agent-chat-registry'
 import { endMissionPlan } from './modules/missions/runtime/mission-plan'
@@ -471,8 +471,9 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     try {
       const env = envOf(req), read = await specState(env, id)
       const shown = shownIntent(env, read.record), state = shown === read.record ? read : { ...read, record: shown, summary: summaryOf(env, shown) }
+      const summary = withDelivery(env, ctx(req).project.id, state.record, state.summary)
       const told = env.ownership?.told?.(id), usage = specUsage(state.record, getHarnessConversationFacts(), told), last = read.notKnown ? undefined : readStoredVerification(env.projectHome, id).last
-      res.json({ ...state, supervisor: railLog(env, id), ...(usage ? { usage } : {}), ...(last ? { lastVerification: { ...verificationForAgent(last), at: last.completedAt, candidateHash: last.candidateHash } } : {}),
+      res.json({ ...state, summary, supervisor: railLog(env, id), ...(usage ? { usage } : {}), ...(last ? { lastVerification: { ...verificationForAgent(last), at: last.completedAt, candidateHash: last.candidateHash } } : {}),
         ...(onRail(state.record) ? { standing: told?.there !== undefined ? railStandingThere(state.record, readRailState(env, id), told) : railStanding(state.record, readRailState(env, id), usage, delivering(req, id), !!limitSpent(req)) } : {}),
         delivering: told?.there !== undefined ? !!told.there?.delivering : delivering(req, id),
         ...(told?.there === undefined ? { ...await toSee(req, env, state.record), ...await withoutCommits(ctx(req).project, state.record) } : {}),

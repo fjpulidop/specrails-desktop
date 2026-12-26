@@ -181,7 +181,7 @@
       "settled_other": "Auto Check: {{count}} things settled",
       "nothing": "Auto Check: nothing to change",
       "nothingHint": "It read the whole Intent and would change nothing.",
-      "what": "Auto Check is a second reader that has not seen your conversation. It marks what is vague or missing before anything is built.",
+      "what": "Auto Check is a second reader. It knows what you wrote, but not what the agent answered. It marks what is vague or missing before anything is built.",
       "open_one": "Auto Check: one thing it would still change",
       "open_other": "Auto Check: {{count}} things it would still change",
       "after": "Reworded after the last reading",

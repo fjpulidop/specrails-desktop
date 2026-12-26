@@ -111,7 +111,7 @@ const es: McpSceneText = {
   again: {
     title: 'Repetir un pedido anterior', problem: 'Quien pide lo mismo cada mes tiene que volver a buscar cada producto.', outcome: 'Un pedido anterior se puede repetir con un clic.',
     criteria: ['Cada pedido anterior tiene un botón «Pedir de nuevo» que llena el carrito con sus productos.', 'Lo que ya no se vende se queda fuera, y se avisa al cliente.'],
-    shown: ['Una prueba lo pulsa y encuentra los mismos productos en el carrito.', 'Una prueba repite un pedido con un producto que ya no se vende y lee el aviso.'],
+    shown: ['Un test lo pulsa y encuentra los mismos productos en el carrito.', 'Un test repite un pedido con un producto que ya no se vende y lee el aviso.'],
     steps: [{ name: 'Llenar el carrito desde un pedido', says: 'El carrito ya sabe añadir varios productos a la vez. Lo aprovecho.' }, { name: 'Añadir el botón «Pedir de nuevo»', says: 'Ahora el botón, en la lista de pedidos y en cada pedido.' }],
     review: 'Los precios son los de hoy, no los del pedido antiguo, y lo que ya no se vende se queda fuera. Ningún hallazgo bloquea.',
   },

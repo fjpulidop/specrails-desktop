@@ -13,7 +13,8 @@ import type { JournalData, JournalDraft } from '../../../modules/events-journal'
  *   answer (`question`, held by `asks`), for their yes (`approval`, by `ready`),
  *   or because it could not be read (`failed`). Not when their yes is given and it
  *   goes on by itself once it is read; when it did not go on after all, it is held
- *   by `lapsed_` and why.
+ *   by `lapsed_` and why. A delivery that nothing but the person holds back waits for
+ *   them as well (`approval`, held by `deliver`, or by `deliver_findings` with findings still open).
  * - `chain.standing`: where a chain stands. Stopped, or held by Specrails with
  *   its reason, waits for the person; done and held are settled.
  */
@@ -51,10 +52,11 @@ export function specJournalDrafts(message: unknown): JournalDraft[] {
     // They agreed to have it built, and nobody builds it.
     const failed = state === 'saved' ? row(summary.notStarted) : null
     const pending = Number(row(summary.amendments)?.pending ?? 0) > 0
+    const delivery = summary.waits === 'word' ? 'deliver' : summary.waits === 'findings' ? 'deliver_findings' : null
     return [{
       projectId, refKind: 'spec', refId: String(id), kind: 'spec.state', status: state,
-      hold: state === 'stopped' && typeof stop?.rule === 'string' ? stop.rule : failed ? 'start' : lapsed ? `lapsed_${String(lapsed.why)}` : waits,
-      attention: state === 'stopped' || failed ? 'blocked' : pending || waits === 'asks' ? 'question' : waits === 'ready' || (lapsed && !waits) ? 'approval' : waits,
+      hold: state === 'stopped' && typeof stop?.rule === 'string' ? stop.rule : failed ? 'start' : lapsed ? `lapsed_${String(lapsed.why)}` : waits ?? delivery,
+      attention: state === 'stopped' || failed ? 'blocked' : pending || waits === 'asks' ? 'question' : waits === 'ready' || (lapsed && !waits) || delivery ? 'approval' : waits,
       settled: SETTLED_SPEC.has(state),
       title: text(summary.title, 120), detail: state === 'stopped' ? text(stop?.reason) : text((failed ?? lapsed)?.reason),
       data: typeof row(summary.delivery)?.prUrl === 'string' ? { prUrl: row(summary.delivery)!.prUrl as string } : state === 'stopped' && typeof stop?.code === 'string' ? { code: stop.code } : failed ?? lapsed ? refused(failed ?? lapsed) : null,

@@ -266,4 +266,13 @@ function specVersion(ticket: Record<string, unknown>): string {
   return hash.toString(16).padStart(8, '0')
 }
 
-export const refKey = (kind: string, id: string): string => `${kind}:${id}`
+/** What a row is about. A Spec and a chain are numbered in their project: `projectId` says which one it is. */
+export interface JournalRef { kind: string; id: string; projectId?: string | null }
+/** The kinds whose ids are only of their project: every project has a Spec 1. */
+export const NUMBERED_BY_PROJECT = ['spec', 'chain'] as const satisfies readonly JournalRefKind[]
+const projectOf = ({ kind, projectId }: JournalRef): string | null => (NUMBERED_BY_PROJECT as readonly string[]).includes(kind) && projectId ? projectId : null
+export const refKey = (ref: JournalRef): string => { const project = projectOf(ref); return `${ref.kind}:${project ? `${project}/` : ''}${ref.id}` }
+/** Whether a row is about `ref`. One that says no project is of any. */
+export const isAbout = (ref: JournalRef, event: Pick<JournalEvent, 'refKind' | 'refId' | 'projectId'>): boolean =>
+  ref.kind === event.refKind && ref.id === event.refId && (projectOf(ref) ?? event.projectId) === event.projectId
+export const journalRefOf = (event: Pick<JournalDraft, 'refKind' | 'refId' | 'projectId'>): JournalRef => ({ kind: event.refKind, id: event.refId, projectId: event.projectId })
