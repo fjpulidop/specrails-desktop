@@ -78,8 +78,15 @@ function nextLine(intents: readonly AnsweredIntent[]): string {
   return `${named}${why ? stands.replace(/\.$/, `${why}.`) : stands} ${isTheirs ? `${THEIR_YES} call agree now with all they wrote, and tell them what you decided since. If not, ${then[0]!.toLowerCase()}${then.slice(1)}` : then[0]!.toUpperCase() + then.slice(1)}`
 }
 
+/** Why nothing can be built in the project yet, which is the person's to put right. Their card says it. */
+export type NotBuildable = 'no-git' | 'no-commits'
+const NOT_BUILDABLE: Record<NotBuildable, string> = {
+  'no-git': 'the project has no Git repository, and their card says so',
+  'no-commits': 'nobody has committed anything in the repository, and their card has the button that does it',
+}
+
 /** The answer to `intent`. `plan`: its name and how many steps it has, when the work is split. `refused`: the steps that could not be taken, and why. */
-export function intentAnswer(intents: readonly AnsweredIntent[], plan?: { name: string; steps: number }, refused: ReadonlyArray<{ step?: number; reason: string }> = []): string {
+export function intentAnswer(intents: readonly AnsweredIntent[], plan?: { name: string; steps: number }, refused: ReadonlyArray<{ step?: number; reason: string }> = [], notBuildable?: NotBuildable): string {
   const each = intents.map(intent => [
     `${plan && intent.step ? `Step ${intent.step}, Spec ${intent.id}` : `Spec ${intent.id}`}: ${intent.created ? 'the user has its card.' : 'corrected.'}${intent.numbers ? ` ${intent.numbers}` : ''}`,
     ...(intent.meanwhile ? [`On the card meanwhile: ${intent.meanwhile} That stays as they have it.`] : []),
@@ -91,6 +98,8 @@ export function intentAnswer(intents: readonly AnsweredIntent[], plan?: { name: 
     ...(plan ? [`The plan "${plan.name}" has ${plan.steps} ${plan.steps === 1 ? 'step' : 'steps'}, built in this order.`] : []), ...each,
     ...refused.map(({ step, reason }) => `${step ? `Step ${step}` : 'One of them'} was not taken: ${reason}${intents.length ? ' The others are stored: send only this one again, with its step.' : ''}`),
     ...(intents.length ? [nextLine(intents)] : []),
+    // They may agree to it, and would be told only after pressing.
+    ...(notBuildable && intents.length && intents.every(({ next }) => next in STANDS) ? [`It cannot be built yet: ${NOT_BUILDABLE[notBuildable]}. Say that too, and do not ask them to go ahead.`] : []),
   ].join('\n')
 }
 

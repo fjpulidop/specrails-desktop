@@ -50,6 +50,8 @@ const fakeTool: V2ToolDef = {
   actions: {
     poke: { tier: 'write', handler: async () => result({ ok: 1 }, { summary: 'Poked run 7', refs: { run: 'run:shop-api/7' } }) },
     boom: { tier: 'write', handler: async () => { throw new V2ToolError('conflict', 'The rail is busy') } },
+    close: { tier: 'write', handler: async () => result({ ok: 1 }, { summary: 'spec:shop-api/7 is closed' }) },
+    refuse: { tier: 'write', handler: async () => { throw new V2ToolError('conflict', 'spec:shop-api/7 waits for chain:shop-api/K1') } },
     look: { tier: 'read', handler: async () => result({ seen: true }) },
     // Answers "still running"; its work settles a moment later (an AI result).
     slow: { tier: 'write', handler: async (ctx) => {
@@ -137,7 +139,17 @@ describe('mission journal (external MCP session)', () => {
     expect(rows[0].row).toMatchObject({ action: 'slow', summary: 'The spec is being written' })
     await new Promise((done) => setTimeout(done, 30))
     expect(rows).toHaveLength(1)
-    expect(rows[0].row).toMatchObject({ action: 'slow', ok: true, summary: 'Created spec:shop-api/7', refs: { spec: 'spec:shop-api/7' }, settledAt: expect.any(String) })
+    expect(rows[0].row).toMatchObject({ action: 'slow', ok: true, summary: 'Created #7', refs: { spec: 'spec:shop-api/7' }, settledAt: expect.any(String) })
+  })
+
+  it('names what it did as the person does, and says of which project where nothing else does', async () => {
+    await setup(true)
+    await fake({ action: 'close', ref: 'spec:shop-api/7' })
+    await fake({ action: 'refuse', ref: 'spec:shop-api/7' })
+    expect(rows.map(({ row }) => [row.target, row.summary ?? (row.error as Row).message])).toEqual([['spec:shop-api/7', '#7 is closed'], ['spec:shop-api/7', '#7 waits for K1']])
+    const home = createAgentConversation(h.db, { provider: 'claude' }).id, { name } = h.ctx.registry.listProjects!().find(project => project.slug === 'shop-api')!
+    await fake({ action: 'close', ref: 'spec:shop-api/7', options: { mission: `mission:${home}` } })
+    expect(rows.at(-1)).toMatchObject({ conversationId: home, row: { summary: `#7 (${name}) is closed` } })
   })
 
   it('a reconnecting client (new session) keeps logging in its log mission, a new one only once that is archived', async () => {

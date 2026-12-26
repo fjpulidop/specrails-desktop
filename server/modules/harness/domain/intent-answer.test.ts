@@ -39,6 +39,12 @@ describe('what an agent is answered when it presents an Intent', () => {
     // One thing is next, also when there is something to settle before.
     expect(said({ said: true, next: 'settle', marks: [mark] })).toMatch(/\nA reader who was not here marked this\. Settle all of it in one more call, .* and then call agree with all they wrote\.$/)
   })
+  it('says that nothing can be built there yet as soon as its turn may end, so that nobody is asked to go ahead', () => {
+    const answer = (next: AnsweredIntent['next'], why?: 'no-git' | 'no-commits'): string => intentAnswer([{ id: 12, next }], undefined, [], why)
+    expect(answer('done', 'no-git')).toBe(`${answer('done')}\nIt cannot be built yet: the project has no Git repository, and their card says so. Say that too, and do not ask them to go ahead.`)
+    expect(answer('asks', 'no-commits')).toContain('nobody has committed anything in the repository, and their card has the button that does it')
+    for (const next of ['settle', 'incomplete', 'not-looked'] as const) expect(answer(next, 'no-git')).not.toContain('cannot be built')
+  })
   it('speaks for a whole plan with what is most behind, and says which steps were not taken', () => {
     const steps: AnsweredIntent[] = [{ id: 1, step: 1, next: 'done' }, { id: 2, step: 2, next: 'settle', marks: [mark] }, { id: 3, step: 3, next: 'incomplete', missing: ['It has no title.'] }]
     const text = intentAnswer(steps, { name: 'Returns', steps: 3 }, [{ step: 4, reason: 'step is a number.' }])

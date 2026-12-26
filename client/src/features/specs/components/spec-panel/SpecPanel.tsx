@@ -114,7 +114,13 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
   const mode = record.mode ?? 'live', starting = record.state === 'saved' ? standing.summary.starting : undefined
   const links = deliveryLinks(record.delivery), isSomewhere = links.pullRequests.length > 0 || links.localBranches.length > 0
   // The row that merges it names its branch already.
-  const branchNotes = record.state === 'delivered' && isSomewhere && !elsewhere && (!inChain || inChain.chain.standing === 'done') ? [] : links.localBranches
+  const isInRow = record.state === 'delivered' && isSomewhere && !elsewhere && (!inChain || inChain.chain.standing === 'done')
+  // With several repositories, it says which ones: they usually share the branch's name.
+  const branchNotes = (isInRow ? [] : links.localBranches).map((branch) => {
+    const parts = record.delivery?.pullRequests ?? [], names = parts.length < 2 ? [] : parts.filter((part) => part.local && part.branch === branch)
+      .flatMap((part) => standing.workspace?.repositories.find((repository) => repository.id === part.repositoryId)?.name ?? [])
+    return names.length ? t('delivery.localIn', { repositories: names.join(', '), branch }) : t('delivery.local', { branch })
+  })
   // A Spec of a chain keeps the chain's order: the chain starts its own Specs once running, and
   // until it is launched only its first one to be built starts by itself (the chain then runs).
   const chainOrder = (record.state === 'saved' || record.state === 'intent') && inChain && inChain.chain.state !== 'done' ? (() => {
@@ -223,7 +229,7 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
           <LeftOut projectId={projectId} record={record} shownIn={conversationId} />
           {record.delivery && (branchNotes.length > 0 || record.delivery.withOpenFindings || record.delivery.unreviewedChanges) && (
             <ul className="list-disc space-y-0.5 pl-4 text-body text-foreground" data-testid="spec-delivery-notes">
-              {branchNotes.map((branch) => <li key={branch}>{t('delivery.local', { branch })}</li>)}
+              {branchNotes.map((note) => <li key={note}>{note}</li>)}
               {record.delivery.withOpenFindings && <li>{t('delivery.withOpenFindings')}</li>}
               {record.delivery.unreviewedChanges && <li>{t('delivery.unreviewedChanges')}</li>}
             </ul>

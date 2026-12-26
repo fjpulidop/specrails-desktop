@@ -601,6 +601,7 @@
     "pullRequest": "拉取请求",
     "pullRequestN": "拉取请求 {{number}}",
     "local": "此仓库没有远程仓库：工作已提交到分支 {{branch}}。",
+    "localIn": "{{repositories}} 没有远程仓库：工作已提交到分支 {{branch}}。",
     "withOpenFindings": "交付时仍有阻塞性的评审发现。",
     "unreviewedChanges": "上次评审之后又做了一些更改。"
   },

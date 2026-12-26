@@ -125,6 +125,15 @@ describe('a repository nobody has committed to', () => {
     execFileSync('git', ['-c', 'user.name=Ada', '-c', 'user.email=ada@example.com', 'commit', '-q', '--allow-empty', '-m', 'First'], { cwd: tmpDir })
     expect([await bareIn(intent), await bareIn(saved)]).toEqual([undefined, undefined])
   })
+
+  it('is said to the agent that presents an Intent in it, and so is that there is no Git at all', async () => {
+    const present = async (title: string): Promise<unknown> => (await request(app).post(`${api}/spec-intents`).send({ by: 'agent', title, criteria: [{ text: 'There is an Export button.' }] })).body.notBuildable
+    expect(await present('Export')).toBe('no-commits')
+    execFileSync('git', ['-c', 'user.name=Ada', '-c', 'user.email=ada@example.com', 'commit', '-q', '--allow-empty', '-m', 'First'], { cwd: tmpDir })
+    expect(await present('Import')).toBeUndefined()
+    fs.rmSync(path.join(tmpDir, '.git'), { recursive: true, force: true })
+    expect(await present('Print')).toBe('no-git')
+  })
 })
 
 describe('building a Spec', () => {

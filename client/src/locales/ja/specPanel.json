@@ -601,6 +601,7 @@
     "pullRequest": "プルリクエスト",
     "pullRequestN": "プルリクエスト {{number}}",
     "local": "このリポジトリにはリモートがありません。作業はブランチ {{branch}} にコミットされています。",
+    "localIn": "{{repositories}} にはリモートがありません。作業はブランチ {{branch}} にコミットされています。",
     "withOpenFindings": "ブロックするレビューの指摘が残ったまま納品されました。",
     "unreviewedChanges": "最後のレビューの後に加えられた変更があります。"
   },
