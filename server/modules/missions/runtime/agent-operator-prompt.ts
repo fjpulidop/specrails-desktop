@@ -376,6 +376,21 @@ export function appLanguageNote(language: string | null | undefined, isPersons =
  * rest: one turn in eight went straight to its tools, and nobody read a word for half a minute.
  */
 export const OPENING_NOTE = '[Begin with a line to the person, before any tool: what you will look at, or change.]'
+/**
+ * The same, for Codex. It takes that one to the letter: it also told a greeting or a sum what it was going to do about them,
+ * and went for its tools to do it. Told this way, Claude leaves the language of the message for that of the app.
+ */
+export const OPENING_NOTE_CODEX = '[If this needs a tool, begin with a line to the person before using it: what you will look at, or change. If it does not, just answer.]'
+/**
+ * In the turn after one that the person stopped. The session of its provider keeps what they had asked in it, and an agent
+ * took it up again, or confirmed what had been added to it, whatever they wrote now.
+ */
+export const STOPPED_NOTE = '[The person stopped your previous turn. What they asked in it is not pending: go back to it only if this message is about it, and confirm nothing of it.]'
+
+/** What an agent is told right before the message of the person. */
+export function openingNote(providerId: string, isAfterStop: boolean): string {
+  return [isAfterStop ? STOPPED_NOTE : '', providerId === 'codex' ? OPENING_NOTE_CODEX : OPENING_NOTE].filter(Boolean).join('\n\n')
+}
 
 /** Heads the person's own instructions (Settings ▸ AI providers ▸ Mission agent). Fixed text. */
 export const PERSON_INSTRUCTIONS_PREAMBLE = `

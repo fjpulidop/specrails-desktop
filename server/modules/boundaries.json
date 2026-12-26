@@ -2354,6 +2354,7 @@
         "./process-turn",
         "./session-renewal",
         "./turn-news",
+        "./turn-rows",
         "./turn-transcript",
         "child_process",
         "crypto",

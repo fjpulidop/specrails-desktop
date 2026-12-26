@@ -4,7 +4,7 @@ import { addAgentMessage, createAgentConversation, type AgentMessage } from '../
 import { buildAgentHistoryBlock, buildResolvedAgentContextBlock } from './agent-context-resolver'
 import { buildMovedMissionSeed, buildSeedCatchUpBlock, buildSessionSeedBlock, buildSessionSummaryEvidence, SESSION_SUMMARY_KIND } from './mission-session-summary'
 import { buildSideQuestionEvidence } from './mission-side-question'
-import { asTurns } from './turn-rows'
+import { asTurns, isLastStopped } from './turn-rows'
 
 describe('the messages as an agent is told them', () => {
   const words = 'The cart adds up the lines of the person. '.repeat(12)
@@ -46,6 +46,13 @@ describe('the messages as an agent is told them', () => {
     expect(told(asTurns([asked, row('assistant', 'I begin', { core_turn_id: 't1' }), end('stopped', 'stopped')]))).toEqual([['user', 'Write the guide', []], ['assistant', 'I begin', []]])
     for (const [status, code] of [['interrupted', 'closed'], ['failed', 'service_down'], ['stopped', 'budget']] as const) expect(told(asTurns([asked, end(status, code)]))).toEqual([['user', 'Write the guide', []]])
     expect(buildAgentHistoryBlock([asked, end('stopped', 'stopped')])).toContain('It is not pending.')
+  })
+
+  it('tell whether the person stopped the last turn there was, until something else is said', () => {
+    const end = (status: string, code: string) => row('system', JSON.stringify({ kind: 'turn-end', v: 1, turnId: 't1', status, code, startedAt: null, endedAt: '2026-12-25T10:00:00.000Z' }))
+    const asked = row('user', 'Write the guide'), said = row('assistant', 'I begin', { core_turn_id: 't1' }), plan = row('system', '{"kind":"mission-plan","turn":"t1"}')
+    for (const stopped of [[asked, end('stopped', 'stopped')], [asked, said, work('t1'), end('stopped', 'stopped'), plan]]) expect(isLastStopped(stopped)).toBe(true)
+    for (const other of [[], [asked], [asked, said], [asked, end('stopped', 'stopped'), row('user', 'And the hours?')], [asked, end('stopped', 'stopped'), end('failed', 'service_down')], [asked, end('stopped', 'other_mission')], [asked, end('interrupted', 'closed')]]) expect(isLastStopped(other)).toBe(false)
   })
 
   it('fill the same room in all that is written for one: a new session, a summary, a move, a side question', () => {
