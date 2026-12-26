@@ -17,7 +17,7 @@
 import { parseTimestampMs } from '../../../lib/relative-time'
 import type { AgentLive, AgentLiveTurn, AgentMessage, AgentPendingMessage } from './agent-api'
 import { cameWhole } from './followed'
-import { statusAt, type MissionStatus, type TurnNews } from './mission-status'
+import { saysAt, statusAt, type MissionStatus, type StatusSaid, type TurnNews } from './mission-status'
 import { createTextFlow, type TextFlow } from './text-flow'
 import type { ToolCallView } from './tool-activity'
 import type { TurnWork } from './turn-work'
@@ -96,7 +96,10 @@ export interface LiveStore {
 
   /** A message goes, from this window or another one: a turn of the person's runs. */
   begin(id: string, startedAt: string): void
-  /** This window is sending one. Until the function that it returns is called, no read knows more of the turn or of what waits. */
+  /**
+   * This window is sending one. Until the function that it returns is called, because it got there or could not, no read
+   * knows more of the turn or of what waits, and the turn that begins with it has not got there.
+   */
   sending(id: string): () => void
   /** The agent begins a turn of its own. */
   beginBackground(id: string, turn: Omit<LiveTurn, 'piece'>): void
@@ -140,6 +143,8 @@ const MAX_OVER = 2_000
 const RECENT_ROWS = 400
 /** A hidden or covered window gets no animation frames: a timer goes on for them. */
 const FRAME_FALLBACK_MS = 250
+/** With no more text for this long, a word that waits for its end is seen as it is. */
+const PAUSE_MS = 500
 const NO_CALLS: readonly ToolCallView[] = []
 
 interface GrowingText {
@@ -174,7 +179,7 @@ function remember(ids: Set<string>, id: string): void {
   if (ids.size > MAX_OVER) ids.delete(ids.values().next().value!)
 }
 
-const quiet = (now: number): TurnNews => ({ isStopping: false, isRetrying: false, isCalling: false, isComingOut: false, calledAt: null, saidAt: null, heardAt: now })
+const quiet = (now: number): TurnNews => ({ isStopping: false, isRetrying: false, isCalling: false, isComingOut: false, sentAt: null, calledAt: null, saidAt: null, heardAt: now })
 
 const isIdle = (live: AgentConvLive): boolean => !live.isStreaming && !live.background && !live.status && !live.queued.length && !live.waiting.size
 
@@ -197,6 +202,7 @@ export function createLiveStore({ isMotionReduced = () => false }: { isMotionRed
   /** Messages of this window that are on their way, by mission. */
   const going = new Map<string, number>()
   const news = new Map<string, TurnNews>()
+  const says = new Map<string, StatusSaid>()
   const texts = new Map<string, GrowingText>()
   const calls = new Map<string, readonly ToolCallView[]>()
   const closed = new Set<string>()
@@ -232,7 +238,7 @@ export function createLiveStore({ isMotionReduced = () => false }: { isMotionRed
     news.set(id, known)
     return known
   }
-  const freshNews = (id: string): TurnNews => Object.assign(newsOf(id), { heardAt: time(), isRetrying: false, isCalling: false })
+  const freshNews = (id: string, more: Partial<TurnNews> = {}): void => { Object.assign(newsOf(id), { heardAt: time(), sentAt: null, isRetrying: false, ...more }) }
   const finish = (id: string): void => { flows.get(id)?.finish() }
 
   const commit = (id: string, next: AgentConvLive): void => {
@@ -259,10 +265,13 @@ export function createLiveStore({ isMotionReduced = () => false }: { isMotionRed
       const isCalling = newsOf(id).isCalling || LANES.some((lane) => next[lane]?.piece?.kind === 'work' && next[lane].piece.work.running > 0)
       const now = time()
       const told = newsOf(id)
-      const said = statusAt({ ...told, isRetrying: told.isRetrying || isCutOff, isCalling, isComingOut }, now)
+      const said = saysAt(says.get(id) ?? null, statusAt({ ...told, isRetrying: told.isRetrying || isCutOff, isCalling, isComingOut }, now), now)
+      says.set(id, said)
       status = said.status
-      if (said.until !== null) timers.set(id, setTimeout(() => { flow.rest(); settle(id) }, said.until - now))
-    }
+      const pausesAt = (told.saidAt ?? -Infinity) + PAUSE_MS
+      const wakesAt = Math.min(said.until ?? Infinity, pausesAt > now ? pausesAt : Infinity)
+      if (wakesAt !== Infinity) timers.set(id, setTimeout(() => { if (time() >= pausesAt) flow.rest(); settle(id) }, wakesAt - now))
+    } else says.delete(id)
     const since = next.isStreaming ? next.startedAt : next.background?.startedAt ?? (status ? next.since : null)
     const settled = status === next.status && since === next.since && waiting === next.waiting ? next : { ...next, status, since, waiting }
     if (settled !== map.get(id) && !(isIdle(settled) && !map.has(id))) commit(id, settled)
@@ -454,8 +463,12 @@ export function createLiveStore({ isMotionReduced = () => false }: { isMotionRed
       finish(id)
       const live = liveOf(id)
       // It was known: this window sent the message, or a read told of the turn before its news came.
-      if (live.isStreaming) { settle(id); return }
-      news.set(id, quiet(time()))
+      if (live.isStreaming) {
+        newsOf(id).sentAt = null
+        settle(id)
+        return
+      }
+      news.set(id, { ...quiet(time()), sentAt: going.has(id) ? time() : null })
       settle(id, { ...live, isStreaming: true, startedAt, turn: null })
     },
     sending(id) {
@@ -469,6 +482,10 @@ export function createLiveStore({ isMotionReduced = () => false }: { isMotionRed
         else going.delete(id)
         touch(id, 'turn')
         touch(id, 'queue')
+        const known = news.get(id)
+        if (others || !known || known.sentAt === null) return
+        known.sentAt = null
+        settle(id)
       }
     },
     beginBackground(id, turn) {
@@ -483,7 +500,7 @@ export function createLiveStore({ isMotionReduced = () => false }: { isMotionRed
       if (!lane || closed.has(piece.id)) return
       touch(id, lane)
       const now = time()
-      freshNews(id).saidAt = now
+      freshNews(id, { saidAt: now, isCalling: false })
       const growing = texts.get(piece.id) ?? { text: '', ahead: [], since: now, last: now }
       texts.set(piece.id, growing)
       const before = growing.text.length
@@ -507,7 +524,7 @@ export function createLiveStore({ isMotionReduced = () => false }: { isMotionRed
       const lane = laneOf(id, piece)
       if (!lane) return
       touch(id, lane)
-      freshNews(id).calledAt = time()
+      freshNews(id, { calledAt: time(), isCalling: false })
       // A call that ends after its group was closed: the row of the group is written again.
       if (closed.has(piece.id)) { settle(id); return }
       // It takes its place once: what is on the screen already does not leave it for what another turn writes.
@@ -517,7 +534,7 @@ export function createLiveStore({ isMotionReduced = () => false }: { isMotionRed
       settle(id, live)
     },
     hearCallComing(id) {
-      freshNews(id).isCalling = true
+      freshNews(id, { isCalling: true })
       settle(id)
     },
     hearRow(id, row) {

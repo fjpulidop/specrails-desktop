@@ -109,6 +109,7 @@ export function useAgentSending(core: AgentChatCore, opts: {
     // mode, the person's explicit choice) is admitted as a steer that cuts it.
     const steer = wasBusy && (opts?.deliveryMode === 'steer' || opts?.deliveryMode === 'interrupt')
     const pendingItem: AgentQueuedItem = { queueId, text: trimmed, contextRefs: opts?.contextRefs, attachmentIds: opts?.attachmentIds, deliveryMode: steer ? 'steer' : 'queue', deliveryReceipt: 'sent', timestamp: nowIso }
+    const answered = liveStore.sending(conv.id)
     if (wasBusy) {
       patchLive(conv.id, (p) => ({ ...p, queued: p.queued.some((item) => item.queueId === queueId)
         ? p.queued.map((item) => item.queueId === queueId ? { ...pendingItem, deliveryReceipt: latestReceipt(item.deliveryReceipt, pendingItem.deliveryReceipt), deliveryMode: item.deliveryMode ?? pendingItem.deliveryMode, timestamp: item.timestamp ?? pendingItem.timestamp } : item)
@@ -117,7 +118,6 @@ export function useAgentSending(core: AgentChatCore, opts: {
       setMessages((m) => [...m, userBubble])
       liveStore.begin(conv.id, nowIso)
     }
-    const answered = liveStore.sending(conv.id)
     /** The turn that this window had begun for it, if nothing came of it meanwhile, does not begin. */
     const undoStart = (): void => { if (!wasBusy && !liveStore.heardSince(conv.id, mark)) liveStore.end(conv.id) }
     const attachments = opts?.attachmentIds && opts.attachmentIds.length ? { ids: opts.attachmentIds } : undefined

@@ -49,6 +49,7 @@
   "emptyHint": "可以询问关于此项目的任何问题——代理可以读取内容、规划 Spec 并启动 Rail。",
   "thinking": "思考中…",
   "turnStatus": {
+    "sending": "正在发送…",
     "writing": "回复中…",
     "working": "处理中…",
     "stillThinking": "仍在思考…",

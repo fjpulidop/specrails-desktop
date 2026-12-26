@@ -158,7 +158,9 @@ first word the id of the row that it becomes, so it is one element from then on:
   ([`automatic-turns.ts`](../../../../server/modules/missions/runtime/automatic-turns.ts)), and its words are `automaticTurn.*` in `agent.json`.
 - **The status line** ([`MissionStatusLine`](components/MissionStatusLine.tsx), decided in [`mission-status.ts`](lib/mission-status.ts),
   pure): working, writing or thinking, what is true now and not the last tool, with the time of the turn. It is there from the moment
-  a message is sent until the last word is out.
+  a message is sent until the last word is out. Each word stays long enough to be read: what comes and goes before that is not said,
+  except that it is stopping and that there is no connection, which are said at once. A message that takes two seconds to reach the
+  server is said to be on its way. Its cases are in [`status-word-cases.json`](lib/__tests__/status-word-cases.json), for Companion too.
 - **Following the end** ([`follow-end.ts`](lib/follow-end.ts), [`useFollowEnd`](hooks/useFollowEnd.ts)): the end stays in view, in the same
   frame, until the person goes up, with whatever they do it and however little: the wheel, the keys, the bar, the focus, a search. Whoever
   is reading above is not moved, and a button says how many messages are new. A text that comes whole and does not fit is read from its

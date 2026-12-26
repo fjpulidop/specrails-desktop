@@ -49,6 +49,7 @@
   "emptyHint": "Pregunta lo que quieras sobre este proyecto: el agente puede leer, planificar Specs y lanzar rails.",
   "thinking": "Pensando…",
   "turnStatus": {
+    "sending": "Enviando…",
     "writing": "Escribiendo…",
     "working": "Trabajando…",
     "stillThinking": "Sigue pensando…",

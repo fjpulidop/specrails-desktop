@@ -49,6 +49,7 @@
   "emptyHint": "このプロジェクトについて何でも質問できます。エージェントは読み取り、Spec の計画、レールの開始ができます。",
   "thinking": "考え中…",
   "turnStatus": {
+    "sending": "送信中…",
     "writing": "回答中…",
     "working": "作業中…",
     "stillThinking": "まだ考え中…",

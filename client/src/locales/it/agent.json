@@ -49,6 +49,7 @@
   "emptyHint": "Chiedi qualsiasi cosa su questo progetto: l’agente può leggere, pianificare Spec e avviare rail.",
   "thinking": "Sto pensando…",
   "turnStatus": {
+    "sending": "Invio…",
     "writing": "Sto scrivendo…",
     "working": "Sto lavorando…",
     "stillThinking": "Sto ancora pensando…",
