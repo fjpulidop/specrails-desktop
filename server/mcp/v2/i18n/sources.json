@@ -40,6 +40,10 @@
     "hold.stopped_why.missionElsewhere": "specPanel:stop.why.missionElsewhere",
     "hold.stopped_why.missionArchived": "specPanel:stop.why.missionArchived",
     "hold.stopped_why.cardDeleted": "specPanel:stop.why.cardDeleted",
+    "hold.stopped_why.signin": "specPanel:stop.agent.signin",
+    "hold.stopped_why.notStarted": "specPanel:stop.agent.notStarted",
+    "hold.stopped_why.silent": "specPanel:stop.agent.silent",
+    "hold.stopped_why.failed": "specPanel:stop.agent.failed",
     "refused.cloud_slow_down": "specPanel:errors.cloudSlowDown"
   },
   "specs": {

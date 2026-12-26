@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import i18n, { LANGUAGE_IDS, loadLanguage } from '../../../../lib/i18n'
-import { awayWords, notDeliveredWords } from '../refusal-words'
+import { awayWords, notDeliveredWords, stopReason } from '../refusal-words'
 import type { NotDelivered } from '../spec-record-api'
 
 const AS_ITS_AGENT_READS_IT = 'As its agent reads it.'
@@ -31,6 +31,17 @@ describe('why a Spec was not delivered', () => {
   it('is said as it came when it is another reason', () => {
     expect(said('es', {})).toBe(AS_ITS_AGENT_READS_IT)
     expect(said('es', { why: 'one-of-a-later-version' })).toBe(AS_ITS_AGENT_READS_IT)
+  })
+})
+
+describe('why a Spec stopped because its agent could not work', () => {
+  it('is said in every language, with the words of the agent only when nobody else has any', () => {
+    const said = "Model 'x' not found"
+    for (const language of LANGUAGE_IDS) for (const code of ['signin', 'notStarted', 'silent', 'failed']) {
+      const words = stopReason(i18n.getFixedT(language) as never, { rule: 'noProgress', reason: said, code })
+      expect(words, `${language} ${code}`).not.toMatch(/\{\{|stop\.agent/)
+      expect(words.includes(said), `${language} ${code}`).toBe(code === 'failed')
+    }
   })
 })
 

@@ -357,6 +357,7 @@
     "findings_other": "{{refs}} are review findings that block.",
     "reviewNone": "It has not been reviewed yet.",
     "reviewStale": "The content changed after the last review.",
+    "onlyThere": "Only {{computer}} knows whether this content is verified and reviewed: the work is there.",
     "verificationNone": "The current content has not been verified.",
     "verificationFailed": "The last verification of this content did not pass."
   },
@@ -486,6 +487,12 @@
       "missionElsewhere": "Another computer goes on with its mission, so nobody was building it here. Its work is where it was: go on with the mission here first, or launch the Spec again and a new mission builds it.",
       "missionArchived": "Its mission was archived or deleted, so nobody was building it. Its work is where it was: restore the mission and launch the Spec again, or just launch the Spec again and a new mission builds it.",
       "cardDeleted": "It was deleted while it was being built. Its work is where it was: launch it again to go on with it, or discard it."
+    },
+    "agent": {
+      "signin": "Its agent could not work: your AI provider asks you to sign in. Do it and launch the Spec again; its work is where it was.",
+      "notStarted": "Its agent did not even start: your AI provider’s program does not run on this computer. Check that it is installed and opens, then launch the Spec again.",
+      "silent": "Its agent ended time after time without saying or doing anything. Its work is where it was: launch the Spec again, or take it up live.",
+      "failed": "Its agent failed time after time before doing anything. This is what it said: “{{reason}}”"
     }
   },
   "stopBuild": {

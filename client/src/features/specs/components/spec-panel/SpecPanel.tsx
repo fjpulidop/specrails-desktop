@@ -27,7 +27,7 @@ import { PRIMARY_ACTION, RunPrimaryButton } from '../../../missions/components/r
 import { BuiltElsewhereMark, BuiltElsewhereNote } from '../../../cloud-profiles/components/BuiltElsewhere'
 import { OrdersAbout } from '../../../cloud-profiles/components/OrderStatus'
 import { useHasLeft, useLastSeen } from '../../../cloud-profiles/hooks/useLastSeen'
-import { useSpecBuiltElsewhere } from '../../hooks/useBuiltElsewhere'
+import { useSpecBuiltElsewhere, useSpecTurnElsewhere } from '../../hooks/useBuiltElsewhere'
 import { useAgreeDecided } from '../../hooks/useAgreement'
 import { useChainOfSpec } from '../../hooks/useSpecChains'
 import { useSpecStanding } from '../../hooks/useSpecStanding'
@@ -105,7 +105,7 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
   const [agreeing, setAgreeing] = useState<{ seen: CardSays | Promise<CardSays | null>; by: string; place?: AgreeNeeds['place'] } | null>(null)
   const inChain = useChainOfSpec(projectId, record.id)
   // Another computer builds it: here everything about it is read, and one line says why.
-  const elsewhere = useSpecBuiltElsewhere(projectId, record.id), seen = useLastSeen(elsewhere)
+  const elsewhere = useSpecBuiltElsewhere(projectId, record.id), its = useSpecTurnElsewhere(projectId, record.id) ?? elsewhere, seen = useLastSeen(elsewhere)
   // That one is not in the account any more: what it was asking is told here, and answered once the Spec is continued here.
   const left = useHasLeft()(elsewhere?.computer.id ?? '')
   // A Spec joins a chain, and leaves it, before any work on it: afterwards its work is part of the chain's branch.
@@ -233,7 +233,7 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
           {/* In the order of its card: what it does, what is true when it is done, and then the rest. */}
           <SpecOutcomeSection record={record} />
           <CriteriaSection projectId={projectId} standing={standing} editable={!elsewhere && (record.state === 'saved' || record.state === 'building' || record.state === 'stopped')} onChanged={refresh} />
-          <DeliveryGapsSection standing={standing} {...(elsewhere ? {} : { onCommands: () => void consent.review() })} />
+          <DeliveryGapsSection standing={standing} {...(elsewhere ? { there: its } : { onCommands: () => void consent.review() })} />
           <VerificationSection standing={standing} />
           <ReviewSection record={record} />
           <DecisionsSection record={record} />

@@ -19,6 +19,7 @@ undeclared changes. Prefer a focused file over a barrel.
 - [runtime/agent-steering.ts](runtime/agent-steering.ts)
 - [runtime/agent-tier.ts](runtime/agent-tier.ts): live or alone (below)
 - [runtime/flow-turn-context.ts](runtime/flow-turn-context.ts): the build-turn port
+- [runtime/last-turn-failure.ts](runtime/last-turn-failure.ts): why the last turn of a conversation failed, for whoever keeps an agent going with nobody there
 - [runtime/mission-connectors.ts](runtime/mission-connectors.ts), [runtime/mission-connectors-discovery.ts](runtime/mission-connectors-discovery.ts)
 - [runtime/mission-core-sessions.ts](runtime/mission-core-sessions.ts), [runtime/mission-session-projector.ts](runtime/mission-session-projector.ts): Core sessions and their projection
 - [runtime/mission-elsewhere-gate.ts](runtime/mission-elsewhere-gate.ts): what is refused in a mission that another computer has

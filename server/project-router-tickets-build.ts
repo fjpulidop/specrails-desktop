@@ -456,7 +456,7 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     try {
       const env = envOf(req), read = await specState(env, id)
       const shown = shownIntent(env, read.record), state = shown === read.record ? read : { ...read, record: shown, summary: summaryOf(env, shown) }
-      const told = env.ownership?.told?.(id), usage = specUsage(state.record, getHarnessConversationFacts(), told), last = readStoredVerification(env.projectHome, id).last
+      const told = env.ownership?.told?.(id), usage = specUsage(state.record, getHarnessConversationFacts(), told), last = read.notKnown ? undefined : readStoredVerification(env.projectHome, id).last
       res.json({ ...state, supervisor: railLog(env, id), ...(usage ? { usage } : {}), ...(last ? { lastVerification: { ...verificationForAgent(last), at: last.completedAt, candidateHash: last.candidateHash } } : {}),
         ...(onRail(state.record) ? { standing: told?.there !== undefined ? railStandingThere(state.record, readRailState(env, id), told) : railStanding(state.record, readRailState(env, id), usage, delivering(req, id), !!limitSpent(req)) } : {}),
         delivering: told?.there !== undefined ? !!told.there?.delivering : delivering(req, id),

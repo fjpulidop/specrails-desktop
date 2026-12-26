@@ -75,7 +75,7 @@ export interface InboxItem {
   conversationId: string | null
   /** The Spec the item is about (`stopped`, `amendment`, `delivery`, `abandoned`; the Spec a `chain` waits on). */
   specId?: number | null
-  stop?: { rule: string; reason: string } | null
+  stop?: { rule: string; reason: string; code?: string } | null
   amendment?: InboxAmendment | null
   delivery?: { waits: 'word' | 'findings'; findings?: string[] } | null
   /** `start`: why it could not start. */

@@ -21,8 +21,10 @@ export const stopWords = (t: SpecT, stop: SpecStop): { headline: string; detail:
 export const logLine = (t: SpecT, line: RailLogLine): string => line.code === 'waiting-limit' && line.detail ? `${t('log.waiting-limit')} ${line.detail}`
   : line.code === 'finished' && line.checks === 'none' ? t('log.finished-unchecked') : t(`log.${line.code}`)
 
-export function deliveryGapText(t: SpecT, gap: DeliveryGap, standing: Pick<SpecStanding, 'record' | 'verification' | 'candidateHash'>): string {
+/** `computer`: the other one that has its work. */
+export function deliveryGapText(t: SpecT, gap: DeliveryGap, standing: Pick<SpecStanding, 'record' | 'verification' | 'candidateHash'>, computer = ''): string {
   const refs = (gap.refs ?? []).join(', ')
+  if (gap.notKnown) return t('gaps.onlyThere', { computer })
   switch (gap.kind) {
     case 'proof': return t(gap.notAccepted ? 'gaps.notAccepted' : 'gaps.proof', { count: gap.refs?.length ?? 0, refs })
     case 'amendment': return t('gaps.amendment', { count: gap.refs?.length ?? 0, refs })

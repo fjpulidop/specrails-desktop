@@ -11,6 +11,7 @@ import { formatElapsed } from '../../../../lib/format-duration'
 import { localizedRelativeTime } from '../../../../lib/relative-time'
 import { cn } from '../../../../lib/utils'
 import { CostValue } from '../../../analytics/components/CostValue'
+import type { BuildView } from '../../../cloud-profiles/lib/types'
 import { useWorkedMs } from '../../hooks/useWorkedMs'
 import { specApi } from '../../lib/spec-record-api'
 import {
@@ -166,16 +167,19 @@ export function SpecTextSection({ projectId, record }: { projectId: string; reco
   )
 }
 
-/** `onCommands`: shows the commands that hold a proof back, to accept them. */
-export function DeliveryGapsSection({ standing, onCommands }: { standing: SpecStanding; onCommands?: () => void }) {
+/**
+ * `there`: another computer builds it. What is left is what its record tells, and what only that one knows; once it asks
+ * whether to deliver it, that question says it all. `onCommands`: shows the commands that hold a proof back, to accept them.
+ */
+export function DeliveryGapsSection({ standing, there, onCommands }: { standing: SpecStanding; there?: BuildView | null; onCommands?: () => void }) {
   const { t } = useTranslation('specPanel')
-  if (standing.record.state !== 'building') return null
+  if (standing.record.state !== 'building' || there?.progress?.asks?.delivery) return null
   return (
     <Section title={t('gaps.heading')} testId="spec-gaps">
       {standing.gaps.length === 0
         ? <p className="inline-flex items-center gap-1.5 text-body text-foreground"><CheckCircle2 className="h-3.5 w-3.5 text-accent-success" aria-hidden />{t('gaps.none')}</p>
         : <ul className="list-disc space-y-0.5 pl-4 text-body text-foreground">{standing.gaps.map((gap) => (
-          <li key={`${gap.kind}${gap.notAccepted ? ':not-accepted' : ''}`}>{deliveryGapText(t, gap, standing)}
+          <li key={`${gap.kind}${gap.notAccepted ? ':not-accepted' : ''}`}>{deliveryGapText(t, gap, standing, there?.computer.name)}
             {gap.notAccepted && onCommands && <> <button type="button" data-testid="spec-gap-commands" onClick={onCommands} className="rounded-control text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">{t('gaps.seeCommands')}</button></>}
           </li>))}</ul>}
     </Section>
@@ -201,7 +205,7 @@ function CheckRow({ check, t }: { check: VerificationCheck; t: SpecT }) {
 export function VerificationSection({ standing }: { standing: SpecStanding }) {
   const { t } = useTranslation('specPanel')
   const last = standing.lastVerification
-  if (!standing.workspace && !last) return null
+  if (standing.notKnown?.includes('lastVerification') || (!standing.workspace && !last)) return null
   const current = verificationIsCurrent(standing)
   const groups = FAILING.map((kind) => ({ kind, checks: (last?.checks ?? []).filter((check) => check.class === kind) })).filter((group) => group.checks.length)
   const passed = (last?.checks ?? []).filter((check) => check.class === 'passed').length

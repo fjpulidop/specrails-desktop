@@ -452,8 +452,17 @@ describe('CoreSessionTurnRunner', () => {
     const rejecting = new FakeCore()
     rejecting.onInput = (inputId) => [{ type: 'input.state', inputId, state: 'interrupted', reason: 'delivery_failed' }]
     const rejected = await createCoreSessionRunner(context(rejecting))(hooks().value)
-    expect(rejected.code).toBe(1)
-    expect(rejected.events.at(-1)).toMatchObject({ kind: 'error', message: expect.stringContaining('delivery_failed') })
+    expect(rejected).toMatchObject({ code: 1, errorCode: 'not_started' })
+    expect(rejected.events.at(-1)).toMatchObject({ kind: 'error' })
+
+    // The answer to the send says it better than the event that comes before it.
+    const gone = new FakeCore(), answers = gone.request.bind(gone)
+    gone.request = (async (method: string, params: Record<string, unknown> = {}) => {
+      if (method !== 'session.send') return answers(method, params)
+      gone.push([{ type: 'input.state', inputId: (params.input as { inputId: string }).inputId, state: 'interrupted', reason: 'delivery_failed' }])
+      throw new SessionRequestError('Could not start claude: spawn claude ENOENT', { code: 'driver_unavailable', retryable: false })
+    }) as typeof gone.request
+    expect(await createCoreSessionRunner(context(gone))(hooks().value)).toMatchObject({ code: 1, errorCode: 'not_started', events: [{ kind: 'error', message: 'Could not start claude: spawn claude ENOENT' }] })
 
     const refused = new FakeCore()
     refused.request = async () => { throw new SessionRequestError('Driver "claude" cannot disable sub-agents', { code: 'policy_unenforceable', retryable: false }) }

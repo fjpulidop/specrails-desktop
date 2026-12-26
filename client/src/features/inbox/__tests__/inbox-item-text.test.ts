@@ -25,6 +25,11 @@ describe('one wording per inbox item (row, notification)', () => {
     await loadLanguage('es')
     expect(inboxItemText(spent, i18n.getFixedT('es')).detail).toBe('Se agotó el tiempo o el gasto fijado para esta Spec. Su trabajo sigue donde estaba.')
     expect(inboxItemText(stopped('personOnly', 'Falta la clave de prueba del pago.'), i18n.getFixedT('es')).detail).toBe('Falta la clave de prueba del pago.')
+    // Its agent could not work: why, which is what they can do something about.
+    const cannot = (code: string, reason = 'Its agent could not be started on this computer.'): string | null => inboxItemText(mk({ stop: { rule: 'noProgress', reason, code } }), i18n.getFixedT('es')).detail
+    expect(cannot('signin')).toMatch(/^Su agente no podía trabajar: tu proveedor de IA te pide que inicies sesión\./)
+    expect(cannot('failed', 'The model does not exist.')).toBe('Su agente fallaba una y otra vez antes de hacer nada. Esto es lo que decía: «The model does not exist.»')
+    expect(cannot('one-of-a-later-version')).toBe('El mismo fallo volvía una y otra vez y nada avanzaba.')
     // A rule that this version does not know, and an item that names none.
     expect(text(stopped('laterRule', 'Something new.')).detail).toBe('Something new.')
     expect(text(mk()).detail).toBe('The Spec limit was spent')

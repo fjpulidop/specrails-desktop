@@ -27,10 +27,14 @@ export const awayWords = (t: TFunction<never>, away: Away | undefined): string |
 export const notStartedWords = (t: TFunction<never>, { reason, code = '', details = [] }: NotStartedWhy): string => refusalWords(t, code, details, reason) ?? reason
 
 const WORDED_STOPS = ['budget', 'noProgress', 'specrailsFailure', 'prClosed', 'missionElsewhere', 'missionArchived', 'cardDeleted'] as const
-/** Why a Spec stopped. Specrails' own reasons are worded here; the agent (it needs something only a person has) and the person write theirs. */
-export function stopReason(t: TFunction<never>, { rule, reason }: { rule: string; reason: string }): string {
-  const worded = WORDED_STOPS.find((one) => one === rule)
-  return worded ? t(`specPanel:stop.why.${worded}`) : reasonWords(t, reason)
+const AGENT_CANNOT = ['signin', 'notStarted', 'silent', 'failed'] as const
+/**
+ * Why a Spec stopped. Specrails' own reasons are worded here, and first why its agent could not work when that was it (`code`);
+ * the agent (it needs something only a person has) and the person write theirs.
+ */
+export function stopReason(t: TFunction<never>, { rule, reason, code }: { rule: string; reason: string; code?: string }): string {
+  const cannot = AGENT_CANNOT.find((one) => one === code), worded = WORDED_STOPS.find((one) => one === rule)
+  return cannot ? t(`specPanel:stop.agent.${cannot}`, { reason }) : worded ? t(`specPanel:stop.why.${worded}`) : reasonWords(t, reason)
 }
 
 /** Why the gate did not let a delivery through: as it came, when the app has no words of its own for it. */

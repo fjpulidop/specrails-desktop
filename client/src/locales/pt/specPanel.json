@@ -357,6 +357,7 @@
     "findings_other": "{{refs}} são constatações da revisão que bloqueiam.",
     "reviewNone": "Ainda não foi revisto.",
     "reviewStale": "O conteúdo mudou depois da última revisão.",
+    "onlyThere": "Só {{computer}} sabe se este conteúdo está verificado e revisto: o trabalho está lá.",
     "verificationNone": "O conteúdo atual não foi verificado.",
     "verificationFailed": "A última verificação deste conteúdo não passou."
   },
@@ -486,6 +487,12 @@
       "missionElsewhere": "Outro computador continua a sua missão, por isso ninguém a estava a construir aqui. O seu trabalho está onde estava: continue primeiro a missão aqui, ou lance a Spec de novo e uma nova missão constrói-a.",
       "missionArchived": "A sua missão foi arquivada ou eliminada, por isso ninguém a estava a construir. O seu trabalho está onde estava: restaure a missão e lance a Spec de novo, ou lance-a simplesmente e uma nova missão constrói-a.",
       "cardDeleted": "Foi eliminada enquanto estava a ser construída. O seu trabalho está onde estava: lance-a de novo para continuar, ou descarte-a."
+    },
+    "agent": {
+      "signin": "O agente desta Spec não conseguia trabalhar: o seu fornecedor de IA pede-lhe que inicie sessão. Inicie sessão e lance a Spec de novo; o trabalho está onde estava.",
+      "notStarted": "O agente desta Spec nem chegava a arrancar: o programa do seu fornecedor de IA não funciona neste computador. Verifique que está instalado e que abre, e lance a Spec de novo.",
+      "silent": "O agente desta Spec terminava sempre sem dizer nem fazer nada. O trabalho está onde estava: lance a Spec de novo ou retome-a em direto.",
+      "failed": "O agente desta Spec falhava sempre antes de fazer alguma coisa. Isto é o que dizia: «{{reason}}»"
     }
   },
   "stopBuild": {
