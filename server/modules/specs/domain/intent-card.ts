@@ -505,7 +505,7 @@ export function strandedChoices(record: SpecRecord): string[] {
 }
 
 /** What is said, whatever its case, its spaces and how it ends. */
-const plain = (text: string): string => text.toLowerCase().replace(/\s+/g, ' ').replace(/[\s.!。]+$/, '').trim()
+const plain = (text: string): string => text.toLowerCase().replace(/\s+/g, ' ').replace(/[\s.!?。？]+$/, '').trim()
 /** Two steps of a plan that ask the same in the same words ask it once: one answer holds in both. */
 export const isSameQuestion = (one: string, other: string): boolean => plain(one) === plain(other)
 

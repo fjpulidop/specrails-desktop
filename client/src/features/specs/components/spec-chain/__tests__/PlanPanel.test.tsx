@@ -141,6 +141,24 @@ describe('a plan they have not agreed to', () => {
     expect(screen.queryByTestId('plan-later-open')?.textContent ?? null).toBe(says)
   })
 
+  it('asks once what several of its steps ask in the same words, and counts it once', async () => {
+    await plan([one({ openQuestions: [separator()] }), two({ openQuestions: [separator({ question: 'what separates the columns' }), separator({ question: 'With which name?' })] })])
+    expect(questions()).toEqual([expect.stringContaining('What separates the columns?')])
+    expect(screen.getByTestId('plan-later-open')).toHaveTextContent('1 question about a later step')
+    expect(note()).toHaveTextContent('With 2 recommended answers')
+    press('plan-later-open')
+    await waitFor(() => expect(questions()).toHaveLength(2))
+    expect(questions()[1]).toContain('With which name?')
+  })
+
+  it('counts once what two of its later steps wait for', async () => {
+    await plan([one(), two({ openQuestions: [archived()] }), two({ id: 13, title: 'Merge the customers', openQuestions: [archived()] })], { stage: 'asks' })
+    expect(screen.getByTestId('plan-later-open')).toHaveTextContent('1 question about a later step')
+    press('spec-intent-alone'); await settled()
+    expect(note()).toHaveTextContent('It waits for your answer to one question')
+    expect(questions()).toHaveLength(1)
+  })
+
   it('keeps what they are typing about a later step in sight', async () => {
     await plan([one(), two({ openQuestions: [archived({ options: undefined })] })], { stage: 'asks' })
     press('plan-later-open')
