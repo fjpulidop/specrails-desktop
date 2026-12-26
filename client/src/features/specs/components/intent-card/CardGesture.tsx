@@ -10,16 +10,17 @@ import { cn } from '../../../../lib/utils'
 import { PRIMARY_ACTION, RunPrimaryButton } from '../../../missions/components/run-primary'
 import { isToBeRead, isWaiting, type Pressed } from '../../lib/agreement-store'
 import type { AgreedNext, IntentStage } from '../../lib/spec-record'
-import { FreshMark, GAP, IN_VIEW, QUIET } from './card-parts'
+import { CHOICE, FreshMark, GAP, IN_VIEW, QUIET } from './card-parts'
 import { useFoot } from './use-foot'
 import type { Fresh } from './use-fresh-parts'
 import { useGoTo } from './use-go-to'
 import { useNoticed } from './use-noticed'
 
-/** Why something of the gesture is off, and where pressing it takes them, when it is somewhere. */
-export interface Off { why: string; go?: () => void }
+/** Why something of the gesture is off, and where pressing it takes them, when it is somewhere. `fix`: what puts it right, from here. */
+export interface Off { why: string; go?: () => void; fix?: Fix }
+interface Fix { label: string; busy: boolean; do: () => void }
 /** What came of the last press, or of something they did. */
-export interface Notice { text: string; go?: () => void }
+export interface Notice { text: string; go?: () => void; fix?: Fix }
 /** Something to be careful with before agreeing. `own`: something they did has left it. */
 export interface Careful { text: string; fresh: Fresh; own?: boolean }
 
@@ -29,6 +30,11 @@ const GIVEN = 'aria-pressed:border aria-pressed:border-primary/60 aria-pressed:b
 const GIVEN_PRIMARY = 'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-control border border-primary/60 bg-primary/10 px-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60'
 /** What takes them to what it says. */
 const SAYS_WHERE = 'inline max-w-full break-words rounded-control text-left text-foreground underline underline-offset-2 hover:decoration-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50'
+
+/** What puts right what stops them, beside why. */
+export function FixButton({ label, busy, do: act }: Fix) {
+  return <button type="button" disabled={busy} data-testid="spec-cannot-build-fix" onClick={act} className={cn(CHOICE, 'ml-1 align-middle')}>{busy && <Loader2 className="h-3 w-3 animate-spin" aria-hidden />}{label}</button>
+}
 
 export function CardGesture({ root, primary, others, primaryLabel, ways, otherwise, careful, recommended, notice, agreement, isWriting, stage, off, offToBuild, offLive, onPress, onLimits }: {
   /** The card. */
@@ -97,7 +103,7 @@ export function CardGesture({ root, primary, others, primaryLabel, ways, otherwi
   const testIds: Record<AgreedNext, string> = { live: 'spec-intent-build', alone: 'spec-intent-alone', save: 'spec-intent-save' }
 
   const says: Notice | undefined = shown ? { text: t('card.changedSince'), go: () => goTo(shown) }
-    : notice ?? (untilAnswered ? { text: t('card.agree.given'), go: off?.go } : held ? { text: t(held.state === 'kept' ? 'card.agree.whileWriting' : 'card.agree.kept') } : why ? { text: why.why } : otherwise !== undefined ? { text: otherwise } : undefined)
+    : notice ?? (untilAnswered ? { text: t('card.agree.given'), go: off?.go } : held ? { text: t(held.state === 'kept' ? 'card.agree.whileWriting' : 'card.agree.kept') } : why ? { text: why.why, fix: why.fix } : otherwise !== undefined ? { text: otherwise } : undefined)
   // Whatever else is said of the gesture, what goes with it is said too.
   const goesWith = !off && !sent && !waits && recommended ? t('card.agree.recommended', { count: recommended }) : ''
   /** The limits of building it alone, so they stand right before it. */
@@ -135,6 +141,7 @@ export function CardGesture({ root, primary, others, primaryLabel, ways, otherwi
         <div className="flex min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-1.5">
           <p id={whyId} role="status" className="mr-auto min-w-0 flex-1 basis-48 break-words text-body text-muted-foreground" data-testid="spec-intent-gesture-note">
             {says?.go ? <button type="button" className={SAYS_WHERE} data-testid="spec-intent-says-where" onClick={says.go}>{says.text}</button> : says?.text}
+            {says?.fix && <> <FixButton {...says.fix} /></>}
             {goesWith && <span className="block">{goesWith}</span>}
             {noticed.news > 0 && !off && !waits && !sent && <span className="block"><button type="button" className={SAYS_WHERE} data-testid="spec-intent-news" onClick={() => { const first = noticed.first(); if (first) goTo(first) }}>{t('card.news', { count: noticed.news })}</button></span>}
           </p>

@@ -176,7 +176,8 @@ export function useSpecLiveRuns({ conversationId, projectId }: MissionConversati
     const showsPlan = !!plan && (plan.state !== 'done' || !goesOn || isUnmerged(plan))
     if (plan && showsPlan && projectId && conversationId) {
       const asksThere = [planBuilt, waitsThere].some((build) => build && !hasLeft(build.computer.id))
-      const first = plan.intent?.first?.id, records = [...steps.values()].map(({ record }) => record), begins = records.filter(({ id }) => first === undefined || id === first), asks = { count: begins.reduce((sum, record) => sum + (record.state === 'intent' ? unanswered(record) : 0), 0), first: stoppedBy(begins) }
+      const records = [...steps.values()].map(({ record }) => record), first = plan.intent?.first?.id, begins = records.filter(({ id }) => first === undefined || id === first)
+      const asks = { count: begins.reduce((sum, record) => sum + (record.state === 'intent' ? unanswered(record) : 0), 0), first: stoppedBy(begins) }
       const failed = records.find((record) => record.state === 'saved' && record.notStarted)?.notStarted?.at
       runs.push(inPlace(planRun(t, plan, projectId, conversationId, planAgreement, asks, planBuilt && { mark: tc('elsewhere.mark', { computer: planBuilt.computer.name }), seen: planSeen, left: hasLeft(planBuilt.computer.id) }, asksThere, failed)))
       if (plan.state !== 'done' || !goesOn) return runs

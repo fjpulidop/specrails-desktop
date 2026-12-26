@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1765 source/build files. Nearby tests are linked where names
+Includes 1766 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -995,6 +995,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [spec-conversation.ts](../../client/src/features/specs/components/spec-panel/spec-conversation.ts)
 - [spec-history-words.ts](../../client/src/features/specs/components/spec-panel/spec-history-words.ts)
 - [spec-words.ts](../../client/src/features/specs/components/spec-panel/spec-words.ts)
+- [use-cannot-build.ts](../../client/src/features/specs/components/spec-panel/use-cannot-build.ts)
 
 ## client/src/features/specs/context
 

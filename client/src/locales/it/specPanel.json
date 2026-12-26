@@ -222,6 +222,10 @@
       "asks_one": "Aspetta la tua risposta a una domanda",
       "asks_other": "Aspetta la tua risposta a {{count}} domande",
       "needsGit": "Per costruirlo, questo progetto ha bisogno di un repository Git. Aggiungilo nelle impostazioni del progetto",
+      "noCommits": "In {{names}} non c’è ancora nessun commit, e per costruire ne serve uno.",
+      "leftOut": "Uno vuoto lascia fuori i file della cartella: se all’agente servono, fai tu il commit con quelli.",
+      "commit": "Fai il primo commit",
+      "commitEmpty": "Fanne uno vuoto",
       "building": "Questa missione sta costruendo la #{{id}}: prima consegnala, oppure lascia che questo si costruisca da solo"
     },
     "limits": "Limiti…",
@@ -676,6 +680,7 @@
     "noRepository_other": "{{specs}} non dicono in quali repository vengono costruite. Sceglili in ogni Spec.",
     "noGitRepository": "Questo progetto non ha alcun repository Git in cui costruire.",
     "noCommits": "Il repository di questo progetto non ha ancora nessun commit. Fai il primo e costruiscila di nuovo.",
+    "noGitIdentity": "Git non sa ancora chi sei su questo computer. Imposta il tuo nome e la tua email (user.name e user.email) e riprova.",
     "closedBeforeStart": "Specrails si è chiuso prima che iniziasse.",
     "cloudOffline": "Non c’è connessione con il cloud e questo progetto ne ha bisogno per iniziare. Riprova quando torna.",
     "cloudNotReady": "Il cloud non è ancora aggiornato su questo computer. Riprova tra un momento.",

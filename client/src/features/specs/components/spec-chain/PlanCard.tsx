@@ -17,6 +17,7 @@ import { firstBuild } from '../../lib/first-build'
 import { asAgreed, cardParts, firstUnanswered, isSameQuestion, ofQuestion, planSays, seenNow, stopsAll, unanswered, withRecommended, type AskedQuestion, type CardSays } from '../../lib/intent-card'
 import { lapsedWords } from '../../lib/lapsed-yes'
 import { specApi, type AgreeNeeds } from '../../lib/spec-record-api'
+import { specStandingStore } from '../../lib/spec-standing-store'
 import { carefulOf, intentGaps, isAskedByThem, openMarks, planStage, type AgreedNext, type PlanView, type SpecChain, type SpecRecord } from '../../lib/spec-record'
 import { Fold, FreshMark, Part } from '../intent-card/card-parts'
 import { CardGesture, type Notice, type Off } from '../intent-card/CardGesture'
@@ -29,7 +30,8 @@ import { useLapsed } from '../intent-card/use-lapsed'
 import { useQuestionPlaces, type QuestionPlaces } from '../intent-card/use-question-places'
 import { useCommandConsent } from '../spec-panel/CommandsElsewhere'
 import { useSpecAction, useTellNeeds } from '../spec-panel/spec-actions'
-import { useBuildableRepositories, useNeedsGit } from '../spec-panel/SpecRepositories'
+import { useBuildableRepositories } from '../spec-panel/SpecRepositories'
+import { useCannotBuild } from '../spec-panel/use-cannot-build'
 import { stateLabel } from '../spec-panel/spec-words'
 import { useChainChanges } from './chain-changes'
 import { ChainLaunchDialog } from './ChainLaunchDialog'
@@ -59,11 +61,13 @@ export function PlanCard({ projectId, chain, onOpenSpec }: { projectId: string; 
   useEffect(() => agreementStore.open(by), [by])
   const agreement = useAgreementOf(projectId, chain.id), pressed = pressedOn(agreement, chain.kept), isChanging = useIsChanging(projectId, chain.id)
   const agreeDecided = useAgreeDecided(), takeBack = useTakeBack(), tellNeeds = useTellNeeds()
-  const repositories = useBuildableRepositories(projectId).length, needsGit = useNeedsGit(projectId), isFirst = useFirstBuild(projectId)
+  const repositories = useBuildableRepositories(projectId).length, isFirst = useFirstBuild(projectId)
   const consent = useCommandConsent(projectId, { chain: chain.id }), summaries = useSpecSummaries(projectId)
   const list = useId(), steps = useRef(new Map<number, PressedStep>())
 
   const standings = useStandingsOf(projectId, order)
+  const bare = new Map(order.flatMap((id) => standings.get(id)?.noCommits ?? []).map((repository) => [repository.id, repository]))
+  const cannotBuild = useCannotBuild(projectId, [...bare.values()], () => Promise.all(order.map((id) => specStandingStore.refresh(projectId, id))))
   const intents = chain.members.filter(({ state }) => state === 'intent')
   const known = chain.members.flatMap(({ id }, index) => { const standing = standings.get(id); return standing?.record.state === 'intent' ? [{ ...standing, step: index + 1 }] : [] })
   const records = known.map(({ record }) => record)
@@ -259,7 +263,7 @@ export function PlanCard({ projectId, chain, onOpenSpec }: { projectId: string; 
       {!readOnly && known.length === intents.length && (
         <CardGesture root={root} primary="live" others={['save', 'alone']} primaryLabel={t('card.agree.plan')} ways={isFirst ? { live: howItGoes, alone: t('card.ways.alone') } : undefined} otherwise={isFirst ? undefined : howItGoes}
           careful={careful} recommended={records.reduce((sum, record) => sum + (isLater(record) ? 0 : withRecommended({ openQuestions: questions.get(record.id)!.theirs.map(({ question }) => question) })), 0)} notice={notice} agreement={pressed} isWriting={isChanging} stage={stage}
-          off={off} offToBuild={needsGit ? { why: t('card.off.needsGit') } : undefined} offLive={building ? { why: t('card.off.building', { id: building.id }) } : undefined}
+          off={off} offToBuild={cannotBuild} offLive={building ? { why: t('card.off.building', { id: building.id }) } : undefined}
           onPress={press} onLimits={() => { if (!lacksMore('alone')) setDeciding({ seen: agreementStore.withWhatTheyWrite(projectId, chain.id, settle()) }) }} />
       )}
       {changes.dialogs}
