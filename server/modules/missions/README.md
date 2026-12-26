@@ -472,9 +472,11 @@ A mission of a project in a [cloud profile](../cloud-profiles/README.md) is on o
   constructor calls `settleOrphanedSessionCursors`, since no Core host survives
   a server restart.
 - **Delete.** Soft delete requires archive (409 `NOT_ARCHIVED`); restore clears
-  only `deleted_at`. The router calls `onPermanentlyDeleted` after a permanent
-  removal (including the expired-trash purge), which composition uses to drop
-  the mission's resource history; missions never import the terminals adapter.
+  only `deleted_at`. The router calls `onStopped` when it stops what is live in a
+  mission, which composition uses to end the terminals of its commands, and
+  `onPermanentlyDeleted` after a permanent removal (including the expired-trash
+  purge), which composition uses to drop the mission's resource history; missions
+  never import the terminals adapter.
 - **Branch** (`POST /conversations/:id/branch`, `mode: "empty" | "fork"`,
   `throughMessageId`): a new mission with the source's pin, provider, model and
   effort; fork copies the committed history through that message, attachments

@@ -1,6 +1,7 @@
 import { logRejection } from '../../../util/log-rejection'
 import fs from 'fs'
 import path from 'path'
+import { execFile } from 'child_process'
 import { spawn as ptySpawn, type IPty } from 'node-pty'
 import { newId as uuidv4 } from '../../../ids'
 import { windowsSpawnEnv, treeKillSafe } from '../../../util/win-spawn'
@@ -19,6 +20,8 @@ import {
   type ShellIntegrationSpawn,
 } from '../../../terminal-shell-integration'
 import type { TerminalSettings } from './terminal-settings'
+import { restoreLines, sharedShellKind } from '../domain/shared-shell'
+import { SharedShell, type CommandFrame, type SharedShellOrigin } from './shared-shell'
 
 export const TERMINAL_SCROLLBACK_BYTES = 262_144
 const TERMINAL_KILL_GRACE_MS = 2_000
@@ -41,6 +44,21 @@ export function killTerminalTree(
   kill(pid, 'SIGKILL')
   return true
 }
+
+/**
+ * Kills what a shell is running and leaves the shell. False when there is nothing apart from the shell itself
+ * (one of its own commands, a loop), or it cannot be told, as on Windows.
+ */
+function killForeground(shellPid: number, done: (killed: boolean) => void): void {
+  if (process.platform === 'win32') return done(false)
+  execFile('ps', ['-o', 'tpgid=', '-p', String(shellPid)], (err, stdout) => {
+    const group = Number(String(stdout ?? '').trim())
+    if (err || !Number.isInteger(group) || group <= 1 || group === shellPid) return done(false)
+    try { process.kill(-group, 'SIGKILL') } catch { return done(false) }
+    done(true)
+  })
+}
+
 export const TERMINAL_MAX_PER_PROJECT = 10
 const TERMINAL_NAME_MAX = 64
 const TERMINAL_DEFAULT_COLS = 80
@@ -184,11 +202,30 @@ interface TerminalSessionMeta {
   cols: number
   rows: number
   createdAt: number
+  /** The mission whose commands share it, and whether it is running something. */
+  conversationId?: string
+  busy?: boolean
+}
+
+interface TerminalOptions {
+  cwd: string
+  cols?: number
+  rows?: number
+  name?: string
+  /** Project slug — used to scope shell-integration shim files. */
+  projectSlug?: string
+  /** Project DB — when provided, completed command marks are persisted here. */
+  projectDb?: DbInstance | null
+  /** Resolved terminal settings (shell-integration toggle is the only field consumed today). */
+  settings?: Pick<TerminalSettings, 'shellIntegrationEnabled'>
 }
 
 interface TerminalSession extends TerminalSessionMeta {
   pty: IPty
   buffer: RingBuffer
+  /** Bytes written by the shell since it was opened; the buffer keeps the last ones. */
+  written: number
+  shared: SharedShell | null
   clients: Set<WebSocket>
   /** A client has attached at least once. */
   viewed?: boolean
@@ -215,6 +252,8 @@ export class TerminalLimitExceededError extends Error {
 export class TerminalNotFoundError extends Error {
   constructor() { super('terminal_not_found'); this.name = 'TerminalNotFoundError' }
 }
+/** The shell would give no marks: its integration is off, or its files are missing. */
+class TerminalNotShareableError extends Error {}
 export class TerminalNameInvalidError extends Error {
   constructor() { super('terminal_name_invalid'); this.name = 'TerminalNameInvalidError' }
 }
@@ -266,6 +305,10 @@ export class TerminalManager {
   private byProject = new Map<string, Set<string>>()
   private tombstones = new Map<string, SessionTombstone>()
   private tombstoneTimers = new Map<string, NodeJS.Timeout>()
+  /** Shells that took no command when they were tried. */
+  private hopeless = new Set<string>()
+  /** The commands of each mission that wait for the one before, in the order they were asked for. */
+  private turns = new Map<string, Promise<void>>()
 
   listForProject(projectId: string): TerminalSessionMeta[] {
     const set = this.byProject.get(projectId)
@@ -301,19 +344,94 @@ export class TerminalManager {
     return this.sessions.get(sessionId)
   }
 
+  /**
+   * The terminal the commands of a mission share: the last one they used while it can take another, else a new one
+   * that starts where that one is, with its variables. Null when its shell gives no marks: nothing would tell when
+   * a command begins or ends, and each runs on its own.
+   */
+  shared(projectId: string, opts: TerminalOptions & { conversationId: string; run?: { id: string; command: string } }): TerminalSessionMeta | null {
+    const { conversationId, run, ...options } = opts
+    const place = options.cwd
+    const last = this.ofMission(conversationId)[0]
+    let session = last && last.shared!.origin.place === place && (run ? last.shared!.free : !last.shared!.deaf) ? last : undefined
+    if (!session) {
+      const shell = resolveShell()
+      const kind = sharedShellKind(shell)
+      if (!kind || this.hopeless.has(shell)) return null
+      const left = last?.shared!.left(place)
+      const cwd = left && fs.existsSync(left.folder) ? left.folder : place
+      try {
+        const { id } = this.create(projectId, { ...options, cwd, shared: { conversationId, kind, place, given: left?.variables ?? [] } })
+        session = this.sessions.get(id)!
+      } catch (err) {
+        if (err instanceof TerminalNotShareableError) return null
+        throw err
+      }
+    }
+    if (run) session.shared!.run(run.id, run.command)
+    else session.shared!.kept = true
+    return this.toMeta(session)
+  }
+
+  /**
+   * `shared`, for commands asked for one after another: each waits for the one before while that may still be a short
+   * one (a variable, a folder), to find what it leaves. One that goes on (a server) is not waited for, and nothing
+   * is when the terminal is only opened.
+   */
+  async sharedInTurn(projectId: string, opts: Parameters<TerminalManager['shared']>[1]): Promise<TerminalSessionMeta | null> {
+    const { conversationId } = opts
+    if (!opts.run) return this.shared(projectId, opts)
+    const turn = (this.turns.get(conversationId) ?? Promise.resolve()).then(async () => {
+      while (this.ofMission(conversationId)[0]?.shared?.settled === false) await new Promise((r) => setTimeout(r, 25))
+      return this.shared(projectId, opts)
+    })
+    const over = turn.then(() => {}, () => {})
+    this.turns.set(conversationId, over)
+    void over.then(() => { if (this.turns.get(conversationId) === over) this.turns.delete(conversationId) })
+    return turn
+  }
+
+  /** The living terminals that the commands of a mission have used, the last one first. */
+  ofMission(conversationId: string): TerminalSession[] {
+    return [...this.sessions.values()]
+      .filter((s) => !s.exited && s.shared?.origin.conversationId === conversationId)
+      .sort((a, b) => b.shared!.usedAt - a.shared!.usedAt)
+  }
+
+  /** The mission is gone, and its terminals with it. */
+  endMission(conversationId: string): void {
+    for (const s of this.ofMission(conversationId)) this.killSession(s)
+  }
+
+  /** These folders are about to be taken off the disk: the shells that only wait there for a mission's next command end. */
+  endIdleIn(places: readonly string[]): void {
+    const going = new Set(places.map((place) => path.resolve(place)))
+    for (const s of [...this.sessions.values()]) {
+      if (s.shared?.free && going.has(path.resolve(s.shared.origin.place))) this.killSession(s)
+    }
+  }
+
+  /** Ctrl-C to a command of a shared terminal; asked again for the same one, by force. */
+  stopCommand(projectId: string, sessionId: string, commandId: string): boolean {
+    return this.get(projectId, sessionId)?.shared?.stop(commandId) ?? false
+  }
+
+  /** What the last command of a shared terminal has written (what is kept of it). */
+  lastOutput(session: TerminalSession): Buffer {
+    const id = session.shared?.last?.id
+    const told = (session.shared?.told ?? []).filter(({ frame }) => frame.id === id)
+    const snapshot = session.buffer.snapshot()
+    const at = (phase: CommandFrame['phase']) => told.find(({ frame }) => frame.phase === phase)?.at
+    const start = at('start') ?? at('taken') ?? session.written
+    const kept = (byte: number) => Math.max(0, byte - (session.written - snapshot.length))
+    return snapshot.subarray(kept(start), kept(at('end') ?? session.written))
+  }
+
   create(
     projectId: string,
-    opts: {
-      cwd: string
-      cols?: number
-      rows?: number
-      name?: string
-      /** Project slug — used to scope shell-integration shim files. */
-      projectSlug?: string
-      /** Project DB — when provided, completed command marks are persisted here. */
-      projectDb?: DbInstance | null
-      /** Resolved terminal settings (shell-integration toggle is the only field consumed today). */
-      settings?: Pick<TerminalSettings, 'shellIntegrationEnabled'>
+    opts: TerminalOptions & {
+      /** Shared by the commands of a mission (see `shared`). */
+      shared?: SharedShellOrigin
       /** Runs this program in the PTY instead of the login shell (no shell integration), e.g. an installer. */
       command?: { file: string; args: readonly string[]; env?: Record<string, string> }
       /**
@@ -326,7 +444,7 @@ export class TerminalManager {
     },
   ): TerminalSessionMeta {
     const currentCount = this.byProject.get(projectId)?.size ?? 0
-    if (currentCount >= TERMINAL_MAX_PER_PROJECT) throw new TerminalLimitExceededError()
+    if (currentCount >= TERMINAL_MAX_PER_PROJECT && !this.makeRoom(projectId)) throw new TerminalLimitExceededError()
 
     const shell = opts.command?.file ?? resolveShell()
     const baseArgs = opts.command ? [...opts.command.args] : shellArgs(shell)
@@ -355,7 +473,9 @@ export class TerminalManager {
       projectSlug,
       // A given program is not a shell: integration would wrap it in a shell rc it never reads.
       opts.command ? { shellIntegrationEnabled: false } : (opts.settings ?? { shellIntegrationEnabled: false }),
+      opts.shared ? { restore: restoreLines(opts.shared.kind, opts.shared.given) } : null,
     )
+    if (opts.shared && !shellIntegration.mark) throw new TerminalNotShareableError()
     for (const [k, v] of Object.entries(shellIntegration.env)) env[k] = v
     const args = shellIntegration.replaceArgs ? shellIntegration.args : shellIntegration.args.length > 0
       ? [...shellIntegration.args, ...baseArgs]
@@ -379,6 +499,8 @@ export class TerminalManager {
       id, projectId, name, shell, cwd: opts.cwd, cols, rows,
       createdAt: Date.now(),
       pty, buffer: new RingBuffer(TERMINAL_SCROLLBACK_BYTES),
+      written: 0,
+      shared: null,
       clients: new Set<WebSocket>(),
       exited: false,
       oscParser: shellIntegration.shimPath ? new OscParser() : null,
@@ -388,23 +510,36 @@ export class TerminalManager {
       shellIntegration,
     }
 
+    if (opts.shared) session.shared = this.share(session, opts.shared)
+
     pty.onData((chunk: string) => {
       const buf = Buffer.from(chunk, 'utf8')
+      const before = session.written
       session.buffer.append(buf)
-      // Forward bytes to attached clients (binary, untouched).
-      for (const ws of session.clients) {
-        if (ws.readyState === WS_OPEN) {
-          try { ws.send(buf, { binary: true }) } catch { /* ignore */ }
+      session.written += buf.length
+      const events = session.oscParser?.feed(buf) ?? []
+      // Bytes are forwarded untouched. What is told of a mission's command goes between them, where it happened.
+      let sent = 0
+      if (session.shared) {
+        for (const ev of events) {
+          if (ev.signed !== shellIntegration.mark) continue
+          // It was only slow to begin.
+          if (session.shared.unmarked) this.hopeless.delete(shell)
+          const frame = session.shared.mark(ev, before + ev.end)
+          if (!frame) continue
+          if (ev.end > sent) send(session, buf.subarray(sent, ev.end))
+          sent = ev.end
+          send(session, frame)
         }
       }
-      // Then optionally parse for OSC marks and broadcast structured frames.
-      if (session.oscParser) {
-        const events = session.oscParser.feed(buf)
-        if (events.length > 0) this.handleMarkEvents(session, events)
-      }
+      if (sent < buf.length) send(session, buf.subarray(sent))
+      // Then the OSC marks, as structured frames.
+      if (events.length > 0) this.handleMarkEvents(session, events.filter((ev) => ev.kind !== 'taken' && ev.kind !== 'more'))
+      session.shared?.output()
     })
     pty.onExit((e: { exitCode: number; signal?: number }) => {
       session.exited = true
+      session.shared?.close(e?.exitCode ?? null)
       const now = Date.now()
       const early = now - session.createdAt < TERMINAL_EARLY_EXIT_MS
       // Any open mark gets recorded as killed.
@@ -456,7 +591,16 @@ export class TerminalManager {
     if (!s || (s.exited && !s.heldExit)) return null
     try {
       const snapshot = s.buffer.snapshot()
-      if (snapshot.length > 0) ws.send(snapshot, { binary: true })
+      const from = s.written - snapshot.length
+      let sent = 0
+      // What was told of a mission's commands is told again between the same bytes: whoever comes late finds their output too.
+      for (const { at, frame } of s.shared?.told ?? []) {
+        const until = Math.max(sent, at - from)
+        if (until > sent) ws.send(snapshot.subarray(sent, until), { binary: true })
+        sent = until
+        ws.send(JSON.stringify(frame))
+      }
+      if (sent < snapshot.length) ws.send(snapshot.subarray(sent), { binary: true })
       ws.send(JSON.stringify({ type: 'ready', id: s.id, name: s.name, cols: s.cols, rows: s.rows }))
     } catch {
       return null
@@ -508,6 +652,7 @@ export class TerminalManager {
     const s = this.sessions.get(sessionId)
     if (!s || s.exited) return
     const str = typeof data === 'string' ? data : data.toString('utf8')
+    s.shared?.input(str)
     try { s.pty.write(str) } catch { /* pty may have died between checks */ }
   }
 
@@ -518,6 +663,8 @@ export class TerminalManager {
     const r = clampDim(rows, 2, 1000)
     try { s.pty.resize(c, r) } catch { /* ignore */ }
     s.cols = c; s.rows = r
+    // Only a window that has it on screen tells its size.
+    if (s.shared) s.shared.kept = true
   }
 
   rename(projectId: string, sessionId: string, name: string): TerminalSessionMeta {
@@ -574,6 +721,36 @@ export class TerminalManager {
   sessionCount(): number { return this.sessions.size }
 
   // ─── Private ────────────────────────────────────────────────────────────────
+
+  private share(session: TerminalSession, origin: SharedShellOrigin): SharedShell {
+    const dir = session.shellIntegration.shimDir!
+    const next = path.join(dir, 'next')
+    const taken = path.join(dir, 'taken')
+    return new SharedShell(origin, {
+      keys: (text) => { try { session.pty.write(text) } catch { /* pty may have died between checks */ } },
+      leave: (command) => {
+        try { fs.rmSync(taken, { force: true }); fs.writeFileSync(next, command, { mode: 0o600 }) } catch { /* it is not taken, and the caller is told */ }
+      },
+      // The shell moves it to have it: either this one finds it still there, or the shell has it.
+      takeBack: () => { try { fs.unlinkSync(next); return true } catch { return !fs.existsSync(taken) } },
+      variables: () => { try { return fs.readFileSync(path.join(dir, 'env'), 'utf8') } catch { return '' } },
+      written: () => session.written,
+      tell: (frame) => {
+        if (frame.phase === 'unanswered' && session.shared?.hopeless) this.hopeless.add(session.shell)
+        send(session, frame)
+      },
+      force: () => killForeground(session.pty.pid, (killed) => { if (!killed) this.killSession(session) }),
+    })
+  }
+
+  /** Closes the terminal of a mission that has gone unused for longest, when nobody has written in it. */
+  private makeRoom(projectId: string): boolean {
+    const idle = [...this.sessions.values()]
+      .filter((s) => s.projectId === projectId && s.shared && !s.shared.kept && (s.shared.free || s.shared.deaf))
+      .sort((a, b) => a.shared!.usedAt - b.shared!.usedAt)[0]
+    if (idle) this.killSession(idle)
+    return !!idle
+  }
 
   /**
    * Process an OSC parser event: persist command marks where appropriate and
@@ -654,6 +831,7 @@ export class TerminalManager {
     if (s.projectDb) {
       try { markOpenAsKilled(s.projectDb, s.id, Date.now()) } catch { /* ignore */ }
     }
+    s.shared?.close(null)
     cleanupSessionShim(s.projectSlug, s.id)
     // Close clients so the WS upgrade handlers detach cleanly
     for (const ws of s.clients) {
@@ -694,11 +872,23 @@ export class TerminalManager {
     return {
       id: s.id, projectId: s.projectId, name: s.name, shell: s.shell,
       cwd: s.cwd, cols: s.cols, rows: s.rows, createdAt: s.createdAt,
+      ...(s.shared ? { conversationId: s.shared.origin.conversationId, busy: !s.shared.free } : {}),
     }
   }
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
+
+/** Sends bytes, or what is told of a command, to everybody who is looking. */
+function send(session: TerminalSession, what: Buffer | CommandFrame): void {
+  const binary = Buffer.isBuffer(what)
+  const data = binary ? what : JSON.stringify(what)
+  for (const ws of session.clients) {
+    if (ws.readyState === WS_OPEN) {
+      try { ws.send(data, { binary }) } catch { /* ignore */ }
+    }
+  }
+}
 
 function clampDim(n: number, lo: number, hi: number): number {
   if (!Number.isFinite(n)) return lo

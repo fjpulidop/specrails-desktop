@@ -919,6 +919,8 @@
     "failed": "Terminou com o código {{code}}",
     "stopped": "Parado",
     "stop": "Parar o comando",
+    "stopping": "A parar…",
+    "force": "Forçar a paragem",
     "open": "Abrir no terminal",
     "output": "Saída de {{command}}"
   },

@@ -18,12 +18,12 @@ import { promoteAgentProtocolFences } from './agent-fence-promotion'
 import { FEATURE_TERMINAL_PANEL } from '../../../lib/feature-flags'
 import { useDesktop } from '../../../hooks/useDesktop'
 import { MissionTerminalHostContext } from '../lib/mission-terminal-tabs'
-import { commandRunKey, CommandMessageContext, startCommandRun } from '../lib/mission-command-runs'
+import { commandRunKey, CommandMessageContext, runCommandInPanel, startCommandRun } from '../lib/mission-command-runs'
 import { MissionCommandOutput } from './MissionCommandOutput'
 import { useCopyFeedback } from '../hooks/useCopyFeedback'
 import { useTerminals } from '../../terminals/context/TerminalsContext'
 import { useMissionCommandTarget } from '../context/MissionCommandContext'
-import { commandTerminalName, runnableCommand } from '../lib/run-command'
+import { runnableCommand } from '../lib/run-command'
 import type { AgentMessage as AgentMessageRow, AgentMessageIntent } from '../lib/agent-api'
 import { parseAgentRefHref, remarkAgentRefs, type AgentRefTarget } from '../lib/agent-refs'
 import type { AgentAttachment, AgentContextReference } from '../lib/agent-api'
@@ -114,9 +114,9 @@ function CopyButton({ text, timestampIso, className }: { text: string; timestamp
 }
 
 /**
- * Run for a one-command shell block in a mission with a project: a new terminal of that project (its
- * Intent worktree while one is active) opens in the panel with the command typed and started, so the
- * person sees its output and can answer its prompts (a password, a confirmation). Only on their click.
+ * Run for a one-command shell block in a mission with a project. The commands of a mission share a terminal of
+ * that project (its Intent worktree while one is active), so each finds what the one before left; the person
+ * sees its output and can answer its prompts (a password, a confirmation). Only on their click.
  */
 function RunCommandButton({ command }: { command: string }) {
   const { t } = useTranslation('agent')
@@ -136,10 +136,9 @@ function RunCommandButton({ command }: { command: string }) {
       setState('idle')
       return
     }
-    const session = await terminals.createAndType(target.projectId, `${command}\n`, { name: commandTerminalName(command), conversationId: target.conversationId })
-    if (session) terminals.setVisibility(target.projectId, 'restored')
-    setState(session ? 'started' : 'idle')
-    if (session) window.setTimeout(() => setState('idle'), 2500)
+    const started = await runCommandInPanel(terminals, target.conversationId, target.projectId, command)
+    setState(started ? 'started' : 'idle')
+    if (started) window.setTimeout(() => setState('idle'), 2500)
   }
   const label = state === 'started' ? t('runCommand.started') : t('runCommand.run', { command })
   return (

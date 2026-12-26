@@ -94,6 +94,7 @@ jobs:
           server/host-control.test.ts server/util/win-spawn.test.ts
           server/util/windows-provider-shell.test.ts server/util/cli-prompt-windows.test.ts
           server/modules/terminals/runtime/background-windows-bootstrap.test.ts server/background-windows-job-control.test.ts
+          server/modules/terminals/runtime/shared-terminal.test.ts
           server/mobile/mobile-redact.test.ts server/provider-detection.test.ts
       # Files, folders, the machine's own id and the days of its clock are the parts that change here.
       # SQLite takes the local day from the system, not from TZ: the zone is one that is not UTC and changes its hour.

@@ -14,6 +14,52 @@ prompt asks the user before launching a dev server exposed on the local network;
 nothing here binds or proxies ports. When a process announces a new address, the
 port scan below is invalidated so the next Resources read sees it.
 
+## The terminal of a mission's commands
+
+The commands that a mission's reply offers (its Run button), the ones of
+`specrails_system(terminals, op run)` with `options.mission` and the terminal that the
+person opens in the mission are one interactive shell: what one command leaves (a
+variable, a folder, a function) is there for the next.
+
+- **Which one.** `TerminalManager.shared(projectId, { conversationId, run? })` gives the last
+  one the mission used while its shell can take a command. If that one is busy, or the
+  mission works in another checkout by now, it opens another with the variables that the
+  commands had changed (the exported ones), in the folder where they were; in another
+  checkout, at its root and without the values that name the old one. It returns null where
+  that cannot be (a shell without a shim, shell integration off, a shell that gave no
+  marks), and the command runs in a PTY of its own (`runArgs`). `sharedInTurn` is for
+  commands asked for one after another: each waits for the one before, up to 3 s, to find
+  what it leaves.
+- **How a command gets in** ([shared-shell.ts](runtime/shared-shell.ts), the shims in
+  `server/shell-integration/`). Once the prompt is drawn, the app leaves the command in the
+  file `next` of that terminal's folder (0600) and presses a key that nobody types. The shim
+  moves the file to `taken`, and whoever moves it has it, so that it never runs twice: the
+  app moves it back only if the shell has not. Then zsh, fish and PowerShell run it: zsh
+  gives the person's half-written line back, PowerShell leaves it in its history, and fish
+  forgets it. Bash fills its line with it, and bash 3 has it typed, so there the
+  half-written line stays on the screen. A line that the shell wants more of (a mark in its
+  second prompt says so) is left first. A key without an answer is tried again on a new
+  prompt; after three, the frame is `unanswered` and the window runs the command on its own.
+- **Where its output begins and ends.** The shell signs its marks (OSC 133) with a name that
+  is taken out of the environment at once (`SPECRAILS_SHELL_MARK`): a mark written by
+  something that runs inside is not taken for its own. The socket tells each command by its
+  `runId`, between the bytes it belongs between: `{ type: 'command', id, phase, exitCode? }`,
+  where `phase` is `taken`, `start`, `end` or `unanswered`. Whoever attaches later is told
+  the last 200 in their place.
+- **Stop** is Ctrl-C; asked again for the same command, the foreground process group is
+  killed. The shell stays, with what it knows.
+- **Its life.** It counts among the ten of the project. An idle one that nobody has looked
+  at or written in gives its place up; deleting the mission ends them (`endMission`, wired
+  in `server/index.ts`), and one that only waits in a checkout ends before that checkout is
+  taken off the disk (`endIdleIn`, in `server/spec-checkout-release.ts`). Its folder on disk
+  goes with it, and nothing outlives the app.
+
+Tests: `domain/shared-shell.test.ts` and `runtime/shared-shell.test.ts` (the rules, with a
+pretend shell) and `runtime/shared-terminal.test.ts` (the real shells of the machine: zsh,
+bash, fish and, on Windows, both PowerShells). CI runs it with bash, and Windows parity with
+the PowerShells: after a change in a shim, run it where the others are too. One version
+does not speak for another: bash 3.2, 5.2 and 5.3 differ in what a key may do.
+
 ## Checkout ports
 
 Specs built at the same time each start their own dev or e2e server; without a port of
@@ -175,6 +221,7 @@ audit trail.
 
 ## Reviewed public entry points
 
+- [domain/shared-shell.ts](domain/shared-shell.ts)
 - [runtime/app-urls.ts](runtime/app-urls.ts)
 - [runtime/background-process-control.ts](runtime/background-process-control.ts)
 - [runtime/background-process-service.ts](runtime/background-process-service.ts)

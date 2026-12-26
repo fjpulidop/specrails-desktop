@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1791 source/build files. Nearby tests are linked where names
+Includes 1794 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -1093,6 +1093,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## client/src/features/terminals/lib
 
+- [followed-run.ts](../../client/src/features/terminals/lib/followed-run.ts) · [test](../../client/src/features/terminals/lib/__tests__/followed-run.test.ts)
 - [save-scrollback.ts](../../client/src/features/terminals/lib/save-scrollback.ts)
 - [search-decorations.ts](../../client/src/features/terminals/lib/search-decorations.ts) · [test](../../client/src/features/terminals/lib/__tests__/search-decorations.test.ts)
 - [terminal-notifications.ts](../../client/src/features/terminals/lib/terminal-notifications.ts)
@@ -1420,7 +1421,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [project-router-settings.ts](../../server/project-router-settings.ts)
 - [project-router-spec-chains.ts](../../server/project-router-spec-chains.ts) · [test](../../server/project-router-spec-chains.test.ts)
 - [project-router-spending.ts](../../server/project-router-spending.ts) · [test](../../server/project-router-spending.test.ts)
-- [project-router-terminals.ts](../../server/project-router-terminals.ts)
+- [project-router-terminals.ts](../../server/project-router-terminals.ts) · [test](../../server/project-router-terminals.test.ts)
 - [project-router-tickets-agree.ts](../../server/project-router-tickets-agree.ts) · [test](../../server/project-router-tickets-agree.test.ts)
 - [project-router-tickets-attachments.ts](../../server/project-router-tickets-attachments.ts)
 - [project-router-tickets-build.ts](../../server/project-router-tickets-build.ts) · [test](../../server/project-router-tickets-build.test.ts)
@@ -2279,6 +2280,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [mission-resources.ts](../../server/modules/terminals/domain/mission-resources.ts) · [test](../../server/modules/terminals/domain/mission-resources.test.ts)
 - [run-ports.ts](../../server/modules/terminals/domain/run-ports.ts) · [test](../../server/modules/terminals/domain/run-ports.test.ts)
 - [safe-command.ts](../../server/modules/terminals/domain/safe-command.ts) · [test](../../server/modules/terminals/domain/safe-command.test.ts)
+- [shared-shell.ts](../../server/modules/terminals/domain/shared-shell.ts) · [test](../../server/modules/terminals/domain/shared-shell.test.ts)
 - [worktree-leftovers.ts](../../server/modules/terminals/domain/worktree-leftovers.ts) · [test](../../server/modules/terminals/domain/worktree-leftovers.test.ts)
 
 ## server/modules/terminals/runtime
@@ -2294,6 +2296,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [mission-resource-history.ts](../../server/modules/terminals/runtime/mission-resource-history.ts) · [test](../../server/modules/terminals/runtime/mission-resource-history.test.ts)
 - [resource-sampler.ts](../../server/modules/terminals/runtime/resource-sampler.ts) · [test](../../server/modules/terminals/runtime/resource-sampler.test.ts)
 - [run-port-leases.ts](../../server/modules/terminals/runtime/run-port-leases.ts) · [test](../../server/modules/terminals/runtime/run-port-leases.test.ts)
+- [shared-shell.ts](../../server/modules/terminals/runtime/shared-shell.ts) · [test](../../server/modules/terminals/runtime/shared-shell.test.ts)
 - [terminal-manager.ts](../../server/modules/terminals/runtime/terminal-manager.ts) · [test](../../server/modules/terminals/runtime/terminal-manager.test.ts)
 - [terminal-marks-store.ts](../../server/modules/terminals/runtime/terminal-marks-store.ts) · [test](../../server/modules/terminals/runtime/terminal-marks-store.test.ts)
 - [terminal-osc-parser.ts](../../server/modules/terminals/runtime/terminal-osc-parser.ts) · [test](../../server/modules/terminals/runtime/terminal-osc-parser.test.ts)

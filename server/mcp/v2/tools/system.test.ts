@@ -9,6 +9,8 @@ vi.mock('../../../modules/terminals/runtime/terminal-manager', () => ({
   getTerminalManager: () => ({
     get: (projectId: string, id: string) => { const s = terminal.sessions.get(id); return s && s.projectId === projectId ? s : undefined },
     write: (id: string, data: string) => { terminal.written.push([id, data]) },
+    ofMission: (mission: string) => [...terminal.sessions.values()].filter((s) => (s.shared as { mission?: string } | undefined)?.mission === mission),
+    lastOutput: () => Buffer.from('only the last\r\n'),
   }),
 }))
 
@@ -458,6 +460,49 @@ describe('terminals', () => {
     expect(terminal.written).toEqual([['t2', 'git status\r']])
   })
 
+  describe('the one that the commands of a mission share', () => {
+    const shared = (last: Record<string, unknown> | null) => ({ ...session('s1'), name: 'Sign in', currentCwd: '/tmp/v2-shop-api/src', shared: { mission: 'm1', last } })
+    const running = { id: 'r1', text: 'npm run dev', phase: 'running', exitCode: null }
+
+    it('says whose it is, and how its last command is going', async () => {
+      terminal.sessions.set('s1', shared(running))
+      route(`GET ${P}/terminals`, { body: { sessions: [{ id: 's1', name: 'Sign in', conversationId: 'm1', busy: true }, { id: 't1', name: 'zsh' }] } })
+      const { items } = (await sys({ action: 'terminals' })).envelope.data
+      expect(items[0]).toMatchObject({ mission: 'mission:m1', busy: true })
+      expect(items[1]).not.toHaveProperty('mission')
+      expect((await sys({ action: 'terminals', op: 'read', id: 's1' })).envelope).toMatchObject({ data: { last: { command: 'npm run dev', running: true, exitCode: null }, text: 'ok\nline 2\n' }, untrusted: expect.arrayContaining(['/data/last/command']) })
+      expect((await sys({ action: 'terminals', op: 'read', id: 's1', options: { last: true } })).envelope.data.text).toBe('only the last\n')
+    })
+
+    it('runs a command there after a yes, with what the ones before left', async () => {
+      terminal.sessions.set('s1', shared(null))
+      const sent = vi.fn((_req: unknown) => ({ status: 201, body: { session: { id: 's1', name: 'Sign in' }, shared: true } }))
+      route(`POST ${P}/terminals`, sent as never)
+      route('GET /api/agent/conversations/m1', { body: { conversation: { id: 'm1', pinned_project_id: 'p1' } } })
+      const args = { action: 'terminals', op: 'run', project: 'p1', options: { command: 'npm test', mission: 'mission:m1' } }
+      const first = await sys(args)
+      expect(first.envelope.error).toMatchObject({ code: 'confirmation_required', preview: { effect: expect.stringMatching(/npm test.*mission:m1.*\/src/) } })
+      const done = await sys({ ...args, confirm: first.envelope.error.confirmToken })
+      expect(done.envelope.data).toMatchObject({ id: 's1', sent: 'npm test', next: { args: { op: 'read', id: 's1', options: { last: true } } } })
+      expect(terminal.written).toHaveLength(0)
+      expect(sent).toHaveBeenCalledTimes(1)
+    })
+
+    it('stops its command, and only while there is one', async () => {
+      terminal.sessions.set('s1', shared(running))
+      const stopped = vi.fn(() => ({ status: 200, body: { ok: true } }))
+      route(`POST ${P}/terminals/s1/stop`, stopped as never)
+      const args = { action: 'terminals', op: 'stop', id: 's1' }
+      const first = await sys(args)
+      expect(first.envelope.error.preview.effect).toContain('npm run dev')
+      expect((await sys({ ...args, confirm: first.envelope.error.confirmToken })).envelope.data).toEqual({ id: 's1', stopping: 'npm run dev' })
+      expect(stopped).toHaveBeenCalledTimes(1)
+      terminal.sessions.set('s1', shared({ ...running, phase: 'ended', exitCode: 0 }))
+      const idle = await sys(args)
+      expect((await sys({ ...args, confirm: idle.envelope.error.confirmToken })).envelope.error.code).toBe('invalid_input')
+    })
+  })
+
   describe('from an in-app agent', () => {
     const agent = (mode: 'live' | 'alone', requestProjectId = 'p1') => Object.assign(h.ctx, { firstPartyAgent: true, originConversationId: 'm1', requestProjectId, agentMode: mode })
     afterEach(() => { Object.assign(h.ctx, { firstPartyAgent: undefined, originConversationId: undefined, requestProjectId: undefined, agentMode: undefined }) })
@@ -496,6 +541,8 @@ describe('terminals', () => {
 
     it('asks for any other command, and for a safe one in the person\'s terminal or away from the project root', async () => {
       agent('live')
+      // What a mission's terminal was told before may make another thing of the same words.
+      expect((await sys({ action: 'terminals', op: 'run', project: 'p1', options: { command: 'git status', mission: 'mission:m1' } })).envelope.error.code).toBe('confirmation_required')
       terminal.sessions.set('t1', session('t1'))
       terminal.sessions.set('t3', { ...session('t3'), name: 'MCP', currentCwd: '/elsewhere' })
       for (const result of [await run('npm ci'), await run('git status; rm -rf .'), await run('git status', 't1'), await run('git status', 't3')]) {

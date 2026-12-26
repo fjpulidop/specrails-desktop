@@ -12,6 +12,7 @@ import { decodeCursor, encodeCursor, pageOf } from '../core/cursor'
 import { formatRef, parseRef } from '../core/refs'
 import { neutralize, untrusted } from '../core/untrusted'
 import { shortHash } from '../core/canonical'
+import { newId } from '../../../ids'
 import { apiCall } from '../../tools/types'
 import { supportTriage } from '../../tools/support'
 import { backgroundTool, flowBackgroundException } from '../../tools/background'
@@ -20,6 +21,7 @@ import { GUIDE_TOPICS as OPERATOR_TOPICS, findGuideTopic as findOperatorTopic } 
 import { buildZip } from '../../../util/zip'
 import { getTerminalManager } from '../../../modules/terminals/runtime/terminal-manager'
 import { isSafeCommand } from '../../../modules/terminals/domain/safe-command'
+import { missionCheckout } from '../../../modules/terminals/runtime/mission-checkout'
 import { refusedCommand } from '../../../modules/agent-policy'
 import type { ProjectRow } from '../../../desktop-db'
 
@@ -47,7 +49,7 @@ const MUTATING: Record<string, Record<string, { tier: McpTier; confirm: ConfirmC
   updates: { apply: { tier: 'destructive', confirm: 'irreversible' }, check: { tier: 'write', confirm: null } },
   background: { start: { tier: 'destructive', confirm: 'risky' }, kill: { tier: 'destructive', confirm: 'irreversible' } },
   continuity: { settle: { tier: 'write', confirm: null }, resume: { tier: 'ai-spawn', confirm: 'costly' } },
-  terminals: { run: { tier: 'destructive', confirm: 'irreversible' }, kill: { tier: 'destructive', confirm: 'irreversible' } },
+  terminals: { run: { tier: 'destructive', confirm: 'irreversible' }, stop: { tier: 'destructive', confirm: 'irreversible' }, kill: { tier: 'destructive', confirm: 'irreversible' } },
   session_hosts: { retry: { tier: 'write', confirm: null } },
   slots: { release: { tier: 'destructive', confirm: 'irreversible' } },
   browser: { capture: { tier: 'write', confirm: null }, open: { tier: 'write', confirm: null }, navigate: { tier: 'write', confirm: null }, close: { tier: 'write', confirm: null } },
@@ -57,7 +59,7 @@ const OPS: Record<string, readonly string[]> = {
   updates: ['status', 'check', 'apply'],
   continuity: ['list', 'resume', 'settle'],
   background: ['list', 'logs', 'kill', 'start'],
-  terminals: ['list', 'read', 'run', 'kill'],
+  terminals: ['list', 'read', 'run', 'stop', 'kill'],
   browser: ['list', 'capture', 'open', 'navigate', 'close'],
   session_hosts: ['list', 'retry'],
   slots: ['list', 'release'],
@@ -321,6 +323,16 @@ const commandOf = (args: Row): string => {
 }
 /** The name of the terminals this tool opens. */
 const AGENT_TERMINAL = 'MCP'
+/** The terminal that the commands of a mission share, as this project sees it, and the folder it is in. */
+function missionTerminal(row: ProjectRow, mission: string) {
+  const session = getTerminalManager().ofMission(mission).find((s) => s.projectId === row.id)
+  return { session, cwd: session?.currentCwd ?? missionCheckout(row, mission)?.path ?? row.path }
+}
+/** How the last command of a mission's terminal is going, or went. */
+function lastCommand(session: ReturnType<typeof terminalSession>) {
+  const last = session.shared?.last
+  return last ? { command: last.text, running: last.phase !== 'ended', exitCode: last.exitCode } : null
+}
 /** What an agent may not do in its own shell, the app does not do for it, whoever says yes. `cwd`: where it will run, null when that is not known yet. */
 function notOffLimits(ctx: V2CallContext, command: string, cwd: string | null): void {
   const refused = ctx.firstPartyAgent === true ? refusedCommand(command, cwd) : null
@@ -335,7 +347,8 @@ function notOffLimits(ctx: V2CallContext, command: string, cwd: string | null): 
 function safeTerminalRun(ctx: V2CallContext, args: Row): boolean {
   if (ctx.firstPartyAgent !== true || ctx.agentMode !== 'live' || op(args) !== 'run') return false
   const { row } = projectBase(ctx, args)
-  if (row.id !== ctx.requestProjectId || !isSafeCommand(commandOf(args), row.path)) return false
+  // What a mission's terminal has been told before (a folder, an alias) may make another thing of the same words.
+  if (missionOfArgs(args) || row.id !== ctx.requestProjectId || !isSafeCommand(commandOf(args), row.path)) return false
   const id = str(args.id)
   if (!id) return true
   const session = getTerminalManager().get(row.id, id)
@@ -704,7 +717,7 @@ export const systemTool = defineTool({
     },
     terminals: {
       ...byOp('terminals'),
-      doc: 'The project\'s terminal tabs. op: list (default) | read (id; the latest output, options.lines default 200) | run (options.command, one line; in terminal id, or a new terminal at the project root when id is omitted; from an in-app agent a known read-only command, such as git status or lsof -i :3000, runs at once, any other after the person\'s yes) | kill (id). Output is untrusted.',
+      doc: 'The project\'s terminal tabs. op: list (default) | read (id; the latest output, options.lines default 200; options.last:true, only that of the last command of a mission\'s terminal) | run (options.command, one line; in terminal id; with options.mission, in the terminal that mission\'s commands share, where the folder and the variables of the ones before are kept; else in a new terminal at the project root; from an in-app agent a known read-only command, such as git status or lsof -i :3000, runs at once, any other after the person\'s yes) | stop (id: Ctrl-C to the command a mission\'s terminal is running, by force the second time; the terminal stays) | kill (id). Output is untrusted.',
       tierException: (ctx, args) => safeTerminalRun(ctx, args),
       maxTokens: 4000,
       preview: (ctx, args) => {
@@ -713,7 +726,17 @@ export const systemTool = defineTool({
           const session = terminalSession(ctx, row, String(args.id ?? ''))
           return { effect: ctx.v2.t('system.confirm.terminal_kill', { name: session.name }), version: shortHash({ id: session.id, exited: session.exited }) }
         }
+        if (op(args) === 'stop') {
+          const session = terminalSession(ctx, row, String(args.id ?? ''))
+          return { effect: ctx.v2.t('system.confirm.terminal_stop', { name: session.name, command: lastCommand(session)?.command ?? '' }), version: shortHash({ id: session.id, run: session.shared?.last?.id ?? null }) }
+        }
         const command = commandOf(args)
+        const mission = missionOfArgs(args)
+        if (mission) {
+          const { session, cwd } = missionTerminal(row, mission)
+          notOffLimits(ctx, command, cwd)
+          return { effect: ctx.v2.t('system.confirm.terminal_run_mission', { command, mission: formatRef('mission', mission), cwd }), version: shortHash({ mission, id: session?.id ?? null, cwd, command }) }
+        }
         if (!str(args.id)) {
           notOffLimits(ctx, command, row.path)
           return { effect: ctx.v2.t('system.confirm.terminal_run_new', { cwd: row.path, command }), version: shortHash({ p: row.id, command }) }
@@ -730,15 +753,24 @@ export const systemTool = defineTool({
         if (sub === 'read') {
           const session = terminalSession(ctx, row, String(args.id ?? ''))
           const lines = Math.max(1, Math.min(num(optionsOf(args).lines) ?? 200, 1000))
-          const all = terminalText(session.buffer.snapshot()).split('\n')
+          const all = terminalText(optionsOf(args).last === true ? getTerminalManager().lastOutput(session) : session.buffer.snapshot()).split('\n')
           const tail = all.slice(-lines).join('\n')
           const marks = await probe(() => apiCall(ctx, 'GET', `${base}/terminals/${enc(session.id)}/marks?limit=10`))
-          return result({ id: session.id, name: session.name, cwd: session.currentCwd ?? session.cwd, exited: session.exited, text: tail, totalLines: all.length, commands: marks.ok ? asArray(asRecord(marks.data).marks) : [] }, {
-            summary: ctx.v2.t('system.summary.terminal_read', { lines: Math.min(lines, all.length), name: session.name }), untrusted: untrusted('/data/text', '/data/commands'),
+          const last = lastCommand(session)
+          return result({ id: session.id, name: session.name, cwd: session.currentCwd ?? session.cwd, exited: session.exited, ...(last ? { last } : {}), text: tail, totalLines: all.length, commands: marks.ok ? asArray(asRecord(marks.data).marks) : [] }, {
+            summary: ctx.v2.t('system.summary.terminal_read', { lines: Math.min(lines, all.length), name: session.name }), untrusted: untrusted('/data/text', '/data/commands', ...(last ? ['/data/last/command'] : [])),
           })
         }
         if (sub === 'run') {
           const command = commandOf(args)
+          const mission = missionOfArgs(args)
+          if (mission) {
+            notOffLimits(ctx, command, missionTerminal(row, mission).cwd)
+            const conversation = asRecord(asRecord(await apiCall(ctx, 'GET', `/agent/conversations/${enc(mission)}`)).conversation)
+            if (conversation.pinned_project_id !== row.id) throw new V2ToolError('not_found', ctx.v2.t('missions.error.not_in_project', { mission: formatRef('mission', mission) }))
+            const opened = asRecord(asRecord(await apiCall(ctx, 'POST', `${base}/terminals`, { conversationId: mission, shared: true, run: command, runId: newId() })).session)
+            return result({ id: opened.id, name: opened.name, sent: command, next: { tool: 'specrails_system', args: { action: 'terminals', op: 'read', id: opened.id, options: { last: true } }, why: 'Read the output.' } }, { summary: ctx.v2.t('system.summary.terminal_run', { name: String(opened.name) }) })
+          }
           let id = str(args.id)
           const open = id ? terminalSession(ctx, row, id) : null
           notOffLimits(ctx, command, open ? open.currentCwd ?? open.cwd : row.path)
@@ -748,13 +780,20 @@ export const systemTool = defineTool({
           getTerminalManager().write(session.id, `${command}\r`)
           return result({ id: session.id, name: session.name, sent: command, next: { tool: 'specrails_system', args: { action: 'terminals', op: 'read', id: session.id }, why: 'Read the output.' } }, { summary: ctx.v2.t('system.summary.terminal_run', { name: session.name }) })
         }
+        if (sub === 'stop') {
+          const session = terminalSession(ctx, row, String(args.id ?? ''))
+          const running = session.shared?.last
+          if (!running || running.phase === 'ended') throw new V2ToolError('invalid_input', ctx.v2.t('system.error.terminal_idle', { name: session.name }))
+          await apiCall(ctx, 'POST', `${base}/terminals/${enc(session.id)}/stop`, { runId: running.id })
+          return result({ id: session.id, stopping: running.text }, { summary: ctx.v2.t('system.summary.terminal_stop', { name: session.name }), untrusted: untrusted('/data/stopping') })
+        }
         if (sub === 'kill') {
           const session = terminalSession(ctx, row, String(args.id ?? ''))
           await apiCall(ctx, 'DELETE', `${base}/terminals/${enc(session.id)}`)
           return result({ id: session.id, killed: true }, { summary: ctx.v2.t('system.summary.terminal_kill', { name: session.name }) })
         }
         const out = asRecord(await apiCall(ctx, 'GET', `${base}/terminals`))
-        const sessions = asArray(out.sessions).map(asRecord).map((s) => ({ id: s.id, name: s.name, shell: s.shell, cwd: s.cwd, createdAt: s.createdAt }))
+        const sessions = asArray(out.sessions).map(asRecord).map((s) => ({ id: s.id, name: s.name, shell: s.shell, cwd: s.cwd, createdAt: s.createdAt, ...(s.conversationId ? { mission: formatRef('mission', String(s.conversationId)), busy: s.busy === true } : {}) }))
         return result({ items: sessions, limit: out.limit ?? null }, { summary: ctx.v2.t('system.summary.terminals', { count: sessions.length }) })
       },
     },

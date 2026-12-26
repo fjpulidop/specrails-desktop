@@ -919,6 +919,8 @@
     "failed": "Finished with code {{code}}",
     "stopped": "Stopped",
     "stop": "Stop the command",
+    "stopping": "Stopping…",
+    "force": "Stop by force",
     "open": "Open in terminal",
     "output": "Output of {{command}}"
   },

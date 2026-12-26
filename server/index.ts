@@ -1198,6 +1198,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
       const projectId = getAgentConversation(registry.desktopDb, conversationId)?.pinned_project_id, env = projectId ? harnessEnv(projectId) : null
       return env ? decidedIn(env, conversationId) : undefined
     },
+    onStopped: (id) => getTerminalManager().endMission(id),
     onPermanentlyDeleted: (id) => {
       missionDeletedForGood(registry.desktopDb, id)
       for (const context of registry.listContexts()) {

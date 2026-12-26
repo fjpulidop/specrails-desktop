@@ -2,9 +2,10 @@ import { execFileSync } from 'child_process'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { builderActs, checkoutCommits, checkoutLeftovers, checkoutLooks, checkoutReleasePorts, porcelainPaths, takenBackPorts } from './spec-checkout-release'
 import { initDesktopDb } from './desktop-db'
+import { getTerminalManager } from './modules/terminals/runtime/terminal-manager'
 import { defaultGitRunner } from './worktree-manager'
 
 // Against a real repository: the work of a Spec that is over is set aside, nothing but what
@@ -45,7 +46,9 @@ describe('taking the checkout of a Spec that is over off the disk', () => {
     const aside = await ports.setAside(item, 'spec-1')
     expect(aside).toBe('spec/1-export-set-aside-spec-1')
     expect(await ports.leftovers(item)).toEqual([])
+    const endIdleIn = vi.spyOn(getTerminalManager(), 'endIdleIn')
     await ports.stopProcesses(1, [checkout])
+    expect(endIdleIn).toHaveBeenCalledWith([checkout])
     await ports.remove(item)
     expect(fs.existsSync(checkout)).toBe(false)
     expect(git(repo, 'branch', '--format=%(refname:short)').split('\n').sort()).toEqual(['main', 'spec/1-export', 'spec/1-export-set-aside-spec-1'])

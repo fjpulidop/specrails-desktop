@@ -67,6 +67,8 @@ import { getProjectRepositories } from '../../../project-repositories'
 interface AgentRouterDeps {
   manager: AgentChatManager
   desktopDb: DbInstance
+  /** A mission is being deleted, for now or for good: what still runs for it elsewhere (its terminals) ends too. */
+  onStopped?: (conversationId: string) => void
   /** Best-effort cleanup in open projects; closed projects sweep on their next open. */
   onPermanentlyDeleted?: (conversationId: string) => void
   /** Test seam for "Ask about this" (defaults to the shared one-shot generator). */
@@ -744,13 +746,14 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     res.json({ conversation: updated })
   })
 
-  // Stop everything live in a mission (turn, Core session, background processes).
+  // Stop everything live in a mission (turn, Core session, background processes, its commands' terminals).
   // Shared by the soft and the permanent delete; idempotent.
   function stopMission(id: string): void {
     manager.abort(id)
     // Must run before the row is deleted: it reads the conversation's scope.
     void manager.closeCoreSession(id).catch((e) => console.error('[agent-chat] Core session close failed:', e))
     killBackgroundProcessesForChat(id)
+    deps.onStopped?.(id)
   }
 
   // Permanent removal: the row, its history and its attachment directory.

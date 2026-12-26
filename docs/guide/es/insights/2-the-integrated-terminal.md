@@ -8,6 +8,8 @@ Fuera de una misión, pulsa **Cmd+J** (**Ctrl+J** en Windows y Linux) o usa el b
 
 Dentro de una misión el terminal es una pestaña de la misión, no un panel inferior, y la barra de estado no tiene su botón. Usa el botón del terminal en la barra de título de la misión, o **Cmd+J** (**Ctrl+J**) para alternar entre el terminal y la conversación. **+** abre otro, con doble clic en una pestaña la renombras y al cerrarla termina su sesión. Mientras la misión construye una Spec, los terminales nuevos empiezan en la copia de esa Spec; si no, en la carpeta del proyecto. Las pestañas de la misión no se recuperan al cerrar la app. El botón **▶** de un comando en una respuesta lo ejecuta ahí mismo y muestra su salida en un recuadro debajo, donde puedes detenerlo o abrirlo en una pestaña de terminal.
 
+Los comandos de una misión se ejecutan en un mismo terminal, el que abre **Cmd+J**: la variable o la carpeta que deja uno está ahí para el siguiente, y para lo que escribas tú. Mientras uno sigue en marcha, como un servidor, el siguiente se ejecuta en otro terminal, que empieza en la misma carpeta y con las mismas variables de entorno. Al detener un comando se le pide que termine, como con **Ctrl+C**; púlsalo otra vez para terminarlo a la fuerza. En los dos casos el terminal sigue. Si lo cierras, el siguiente comando empieza en uno limpio.
+
 ## Confirma el directorio
 
 Comprueba el proyecto, el repositorio y el directorio actual seleccionados antes de ejecutar un comando. En un proyecto con varios repositorios, rutas relativas parecidas pueden referirse a código distinto. Un terminal abierto fuera de una misión no sigue la copia de una Spec: para ver lo que está construyendo un agente, haz `cd` a esa copia.

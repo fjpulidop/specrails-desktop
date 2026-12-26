@@ -18,6 +18,7 @@ import type { BuilderActs } from './modules/harness/runtime/left-apart'
 import type { Commits, TakenBackPorts } from './modules/harness/runtime/taken-back'
 import type { UndoPorts } from './modules/harness/runtime/undo-service'
 import { runPortLeases } from './modules/terminals/runtime/run-port-leases'
+import { getTerminalManager } from './modules/terminals/runtime/terminal-manager'
 import { reapWorktreeLeftovers } from './modules/terminals/runtime/worktree-process-reaper'
 import { buildFlowId } from './modules/harness/runtime/build-turns'
 import { stopBackgroundProcessesForFlow } from './transient-children'
@@ -95,6 +96,8 @@ export function checkoutReleasePorts(project: RepositoryProject & { id: string }
     leftovers: checkout => checkoutLeftovers(git, checkout),
     stopProcesses: async (specId, paths) => {
       if (specId !== undefined) await stopBackgroundProcessesForFlow(buildFlowId({ id: specId }), project.id)
+      // Left there, it would be in a folder that is no more, and Windows removes none that a shell is in.
+      getTerminalManager().endIdleIn(paths)
       await reapWorktreeLeftovers({ worktreePaths: paths, reason: 'spec-checkout-released', projectId: project.id })
       for (const each of paths) runPortLeases.release(each)
     },

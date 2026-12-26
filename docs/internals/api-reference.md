@@ -497,8 +497,9 @@ repository has no commit a build could start from.
 
 | Method | Path | What |
 |---|---|---|
-| GET/POST | `/terminals` | Terminal sessions |
+| GET/POST | `/terminals` | Terminal sessions. With `conversationId` and `shared: true`, the one that the commands of a mission share; `run` (one line) and `runId` run a command in it. The answer says `shared`: false when the command has one of its own. 400 `terminal_run_invalid` |
 | PATCH/DELETE | `/terminals/:id` | Rename, close |
+| POST | `/terminals/:id/stop` | Ctrl-C to the command `runId` of a shared terminal; asked again, by force. 404 `terminal_command_not_found` when it has ended |
 | GET | `/terminals/:id/marks` | Shell-integration command marks |
 | GET/POST | `/browser/sessions` | Embedded browser sessions |
 | POST | `/browser/sessions/:id/navigate` / `capture` / `capture-breakpoints` / `element` / `clipboard` / `popup-view` | Drive a session |

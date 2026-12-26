@@ -919,6 +919,8 @@
     "failed": "コード {{code}} で終了",
     "stopped": "停止しました",
     "stop": "コマンドを停止",
+    "stopping": "停止しています…",
+    "force": "強制的に停止",
     "open": "ターミナルで開く",
     "output": "{{command}} の出力"
   },

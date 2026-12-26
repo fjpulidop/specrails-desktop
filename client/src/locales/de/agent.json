@@ -919,6 +919,8 @@
     "failed": "Mit Code {{code}} beendet",
     "stopped": "Angehalten",
     "stop": "Befehl anhalten",
+    "stopping": "Wird angehalten…",
+    "force": "Anhalten erzwingen",
     "open": "Im Terminal öffnen",
     "output": "Ausgabe von {{command}}"
   },

@@ -246,6 +246,12 @@ tests (`mobile-tests` row) renders as
   ([`written-pictures.ts`](lib/written-pictures.ts)). Each has its place from the start, with one height, and pressing it opens it
   whole. One that its message does not have says its name, and one of the internet is a link with its words: the page asks nobody for
   what a text says. The cases are in [`written-picture-cases.json`](lib/__tests__/written-picture-cases.json), for Companion too.
+- A block with one command has Run ([`RunCommandButton`](components/AgentMessage.tsx)). All the commands of a mission run in one
+  terminal, the one that the terminal button and Cmd+J open, so that what one leaves (a variable, a folder) is there for the
+  next ([`mission-command-runs.ts`](lib/mission-command-runs.ts)). A box under the block shows what it writes
+  ([`MissionCommandOutput`](components/MissionCommandOutput.tsx)): Stop is Ctrl-C and, pressed again, by force; Run while it goes
+  on starts it again; "Open in terminal" makes a tab of that same terminal, also when the command has ended. How a shell takes
+  them is in the [terminals module](../../../../server/modules/terminals/README.md).
 - A table that is wider than the conversation moves sideways in its own frame, which takes the focus then, so that the arrows
   move it too ([`WrittenTable`](components/WrittenTable.tsx)).
 - The composer editor has a stable accessible name (`composer.ariaLabel`); the

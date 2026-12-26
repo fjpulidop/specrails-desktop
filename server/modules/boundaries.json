@@ -3325,6 +3325,7 @@
       "domain/mission-resources.ts",
       "domain/run-ports.ts",
       "domain/safe-command.ts",
+      "domain/shared-shell.ts",
       "runtime/app-resources.ts",
       "runtime/app-urls.ts",
       "runtime/background-process-control.ts",
@@ -3352,6 +3353,7 @@
         "./mission-resources"
       ],
       "domain/safe-command.ts": [],
+      "domain/shared-shell.ts": [],
       "domain/worktree-leftovers.ts": [
         "./mission-resources"
       ],
@@ -3433,15 +3435,22 @@
         "node:net",
         "node:path"
       ],
+      "runtime/shared-shell.ts": [
+        "../domain/shared-shell",
+        "./terminal-osc-parser"
+      ],
       "runtime/terminal-manager.ts": [
         "../../../db",
         "../../../ids",
         "../../../terminal-shell-integration",
         "../../../util/log-rejection",
         "../../../util/win-spawn",
+        "../domain/shared-shell",
+        "./shared-shell",
         "./terminal-marks-store",
         "./terminal-osc-parser",
         "./terminal-settings",
+        "child_process",
         "fs",
         "node-pty",
         "path",
