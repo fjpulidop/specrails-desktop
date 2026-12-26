@@ -28,6 +28,7 @@
     "deliveryFindings": "Review findings still block it",
     "chainStopped": "Chain waiting on a stopped Spec",
     "chainHeld": "Chain held",
+    "finished": "Plan finished",
     "abandoned": "Nobody is building it any more"
   },
   "actions": {
@@ -102,7 +103,8 @@
   "attempt": "attempt {{number}}",
   "chain": {
     "progress": "Rail {{done}} of {{total}} done",
-    "specs": "{{done}} of {{total}} Specs done"
+    "specs": "{{done}} of {{total}} Specs done",
+    "unmerged": "not merged yet"
   },
   "missionCard": {
     "networkWait": "Connection lost · waiting for you"

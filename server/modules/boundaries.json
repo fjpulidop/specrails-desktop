@@ -3275,6 +3275,7 @@
         "../../../transient-children",
         "../domain/app-urls",
         "./listening-ports",
+        "node:net",
         "node:os"
       ],
       "runtime/background-process-control.ts": [

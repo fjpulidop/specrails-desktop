@@ -529,6 +529,7 @@
       "detail": "Ogni criterio ha la sua prova, i controlli passano e la revisione approva. Consegnare fa il commit del lavoro e, se il repository ha un remoto, apre una pull request in bozza.",
       "action": "Consegna"
     },
+    "seeAt": "Puoi vederla su",
     "findings": {
       "title_one": "Le revisioni sono esaurite e {{ids}} blocca ancora.",
       "title_other": "Le revisioni sono esaurite e {{ids}} bloccano ancora.",
@@ -773,7 +774,8 @@
     "strip": {
       "headline_one": "Piano di {{count}} Spec",
       "headline_other": "Piano di {{count}} Spec",
-      "ready": "Salvato"
+      "ready": "Salvato",
+      "unmerged": "ancora da unire"
     },
     "startsItself": "La catena «{{name}}» la avvia quando è il suo turno.",
     "waitsForFirst": "Viene dopo #{{id}} nella sua catena «{{name}}»: le sue Spec vengono costruite in ordine.",

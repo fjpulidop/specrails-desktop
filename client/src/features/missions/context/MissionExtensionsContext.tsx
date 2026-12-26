@@ -6,7 +6,7 @@
 //
 //   - useConversationMode: a hook returning the mode of a conversation
 //     (surface data-attributes, the branch the git strip shows, whether a busy
-//     send reaches the running turn instead of queueing).
+//     send can cut the running turn, since when what it asked is answered).
 //   - useLiveRuns: the extension's live runs for a conversation (its Spec, its
 //     plan). Missions renders them in the ONE run strip above the composer.
 //   - useRunAttention: which conversations have an extension run waiting for
@@ -63,6 +63,9 @@ export interface MissionConversationMode {
   /** While a turn runs, a send reaches it at its next step (steer) instead of
    *  queueing, and the composer offers Interrupt as a secondary, explicit cut. */
   interruptWhileBusy?: boolean
+  /** When the person last decided something of it by another way than the conversation (a card, another screen), in ms;
+   *  `Infinity` while that is being done. The replies suggested before it are offered no more. */
+  answeredAt?: number
 }
 
 export interface MissionConversationSlotProps {

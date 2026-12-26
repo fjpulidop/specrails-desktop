@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1764 source/build files. Nearby tests are linked where names
+Includes 1765 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -686,6 +686,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [mission-command-runs.ts](../../client/src/features/missions/lib/mission-command-runs.ts)
 - [mission-cost.ts](../../client/src/features/missions/lib/mission-cost.ts)
 - [mission-elsewhere.ts](../../client/src/features/missions/lib/mission-elsewhere.ts) · [test](../../client/src/features/missions/lib/__tests__/mission-elsewhere.test.ts)
+- [mission-input.ts](../../client/src/features/missions/lib/mission-input.ts)
 - [mission-run-state.ts](../../client/src/features/missions/lib/mission-run-state.ts) · [test](../../client/src/features/missions/lib/__tests__/mission-run-state.test.ts)
 - [mission-search.ts](../../client/src/features/missions/lib/mission-search.ts) · [test](../../client/src/features/missions/lib/__tests__/mission-search.test.ts)
 - [mission-sessions.ts](../../client/src/features/missions/lib/mission-sessions.ts) · [test](../../client/src/features/missions/lib/__tests__/mission-sessions.test.ts)

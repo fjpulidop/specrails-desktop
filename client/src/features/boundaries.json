@@ -170,6 +170,7 @@
       "hooks/useOpenMission.ts",
       "lib/agent-api.ts",
       "lib/mission-elsewhere.ts",
+      "lib/mission-input.ts",
       "lib/mission-run-state.ts",
       "lib/mission-search.ts",
       "lib/mission-terminal-actions.ts",

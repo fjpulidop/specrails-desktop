@@ -529,6 +529,7 @@
       "detail": "Chaque critère a sa preuve, les vérifications passent et la revue approuve. Livrer crée le commit du travail et, si le dépôt a un dépôt distant, ouvre une pull request en brouillon.",
       "action": "Livrer"
     },
+    "seeAt": "Vous pouvez la voir sur",
     "findings": {
       "title_one": "Les revues sont épuisées et {{ids}} bloque toujours.",
       "title_other": "Les revues sont épuisées et {{ids}} bloquent toujours.",
@@ -773,7 +774,8 @@
     "strip": {
       "headline_one": "Plan de {{count}} Spec",
       "headline_other": "Plan de {{count}} Specs",
-      "ready": "Enregistré"
+      "ready": "Enregistré",
+      "unmerged": "pas encore fusionnée"
     },
     "startsItself": "La chaîne « {{name}} » la démarre quand vient son tour.",
     "waitsForFirst": "Elle vient après #{{id}} dans sa chaîne « {{name}} » : ses Specs sont construites dans l’ordre.",

@@ -54,5 +54,6 @@ export function inboxItemText(item: InboxItem, t: Translate): InboxItemText {
   if (item.start) return { title: item.title, kindLabel, detail: notStartedWords(t as TFunction<never>, item.start) }
   const chain = item.chain
   const progress = chain && chain.total > 0 ? String(t('inbox:chain.specs', { done: Math.min(chain.done, chain.total), total: chain.total })) : null
+  if (item.kind === 'finished') return { title: item.title, kindLabel, detail: [progress, String(t('inbox:chain.unmerged'))].filter(Boolean).join(' · ') }
   return { title: item.title, kindLabel, detail: item.detail ? reasonWords(t as TFunction<never>, item.detail) : progress }
 }

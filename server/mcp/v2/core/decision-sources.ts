@@ -209,3 +209,9 @@ export function projectChain(project: string, chain: NonNullable<InboxItem['chai
     offers: specRef ? [open(specRef)] : [],
   }
 }
+
+/** A plan whose Specs are all built: what it delivered waits to be merged. */
+export function projectFinished(project: string, chain: { id: string; done: number; total: number }, since: string): Projected {
+  const offer = (op: 'merge_state' | 'merge'): OfferDraft => ({ id: op, labelKey: `core.offer.chain.${op}`, call: { tool: SPECS, args: { action: 'record', project, options: { op, chain: chain.id } } } })
+  return { status: 'delivered', hold: { kind: 'merge', reasonKey: 'inbox.hold.finished', params: { done: chain.done, total: chain.total }, since }, offers: [offer('merge'), offer('merge_state')], recommended: 'merge_state' }
+}

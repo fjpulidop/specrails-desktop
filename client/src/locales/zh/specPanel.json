@@ -529,6 +529,7 @@
       "detail": "每条标准都已有证明，检查通过，评审也已批准。交付会提交这份工作；如果仓库有远程仓库，还会开启一个草稿拉取请求。",
       "action": "交付"
     },
+    "seeAt": "可在此查看：",
     "findings": {
       "title_one": "评审次数已用完，{{ids}} 仍在阻塞。",
       "title_other": "评审次数已用完，{{ids}} 仍在阻塞。",
@@ -773,7 +774,8 @@
     "strip": {
       "headline_one": "{{count}} 个 Spec 的计划",
       "headline_other": "{{count}} 个 Spec 的计划",
-      "ready": "已保存"
+      "ready": "已保存",
+      "unmerged": "尚未合并"
     },
     "startsItself": "链“{{name}}”会在轮到它时启动它。",
     "waitsForFirst": "它在链“{{name}}”中排在 #{{id}} 之后：这条链的 Spec 会按顺序构建。",

@@ -529,6 +529,7 @@
       "detail": "Jedes Kriterium ist nachgewiesen, die Prüfungen sind bestanden und das Review stimmt zu. Beim Liefern wird die Arbeit committet und, wenn das Repository ein Remote hat, ein Pull Request als Entwurf geöffnet.",
       "action": "Liefern"
     },
+    "seeAt": "Zu sehen unter",
     "findings": {
       "title_one": "Die Reviews sind aufgebraucht und {{ids}} blockiert noch.",
       "title_other": "Die Reviews sind aufgebraucht und {{ids}} blockieren noch.",
@@ -773,7 +774,8 @@
     "strip": {
       "headline_one": "Plan mit {{count}} Spec",
       "headline_other": "Plan mit {{count}} Specs",
-      "ready": "Gespeichert"
+      "ready": "Gespeichert",
+      "unmerged": "noch nicht gemergt"
     },
     "startsItself": "Die Kette „{{name}}“ startet sie, wenn sie an der Reihe ist.",
     "waitsForFirst": "Sie kommt nach #{{id}} in ihrer Kette „{{name}}“: Ihre Specs werden der Reihe nach gebaut.",

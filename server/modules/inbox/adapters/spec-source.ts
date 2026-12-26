@@ -33,7 +33,8 @@ import { inboxItemId, oneLine, type InboxIntent, type InboxItem, type LimitWaiti
  *   it out as it is. Not while its agent is in a turn, still working, nor while
  *   it is going out;
  * - a chain that Specrails held (with its reason), or that waits on a Spec that
- *   stopped. A chain the person held themselves needs nobody.
+ *   stopped. A chain the person held themselves needs nobody;
+ * - a plan that ended, once for all of it, for as long as something of it is not merged.
  *
  * A Spec whose card is in the trash keeps its record, with all that it asked: it asks nothing until it comes back, and its chain goes on without it.
  *
@@ -163,9 +164,19 @@ export function specInboxItems(handle: SpecInboxHandle, nowIso: string): InboxIt
   }
   for (const chain of chains) {
     const heldBySpecrails = chain.standing === 'held' && !!chain.heldReason, underWay = chain.standing === 'working' || chain.standing === 'checks'
-    if (chain.standing !== 'stopped' && !heldBySpecrails && !underWay) continue
+    const isUnmerged = chain.standing === 'done' && chain.members.some(member => member.state === 'delivered')
+    if (chain.standing !== 'stopped' && !heldBySpecrails && !underWay && !isUnmerged) continue
     const holder = holderOf(handle, { chain: chain.id })
     if (holder && !holder.left) continue
+    if (isUnmerged) {
+      const at = chain.doneAt ?? chain.updatedAt
+      items.push({
+        id: inboxItemId(handle.project.id, 'finished', chain.id), projectId: handle.project.id, projectName: handle.project.name, kind: 'finished', title: chain.name, detail: null, at,
+        version: `finished:${at}`, action: 'open-chain', subjectId: chain.id, conversationId: chain.conversationId ?? null, specId: chain.members.at(-1)!.id,
+        chain: { id: chain.id, name: chain.name, standing: 'done', done: chain.done, total: chain.total },
+      })
+      continue
+    }
     if (underWay) {
       // Going on with the Spec it is on brings the whole chain: with an item of its own, nothing is left to say.
       if (holder && !(chain.current && told.has(chain.current))) {
