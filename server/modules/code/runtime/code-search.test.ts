@@ -75,6 +75,7 @@ describe('searching a Git repository', () => {
   it('takes the text as it is, and looks for each part of an alternation only when nobody wrote it that way', async () => {
     write('a.ts', 'const total = (cart) => sum\nrefund()\n')
     write('b.ts', 'type Size = small|large\n')
+    write('c.ts', 'const called = /charge\\(/\ncharge()\n')
     repository()
     expect(at(await search('(cart) =>'))).toEqual(['a.ts:1'])
     const literal = await search('small|large')
@@ -84,6 +85,10 @@ describe('searching a Git repository', () => {
     expect(at(either)).toEqual(['a.ts:1', 'a.ts:2'])
     expect(either).toMatchObject({ anyOf: ['refund', 'cart'], total: 2, truncated: false })
     expect((await search('nothing|nobody')).anyOf).toBeUndefined()
+    // A mark with the backslash of a pattern before it is that mark, when nobody wrote it with it.
+    expect(at(await search('charge\\('))).toEqual(['c.ts:1'])
+    expect(await search('refund\\(')).toMatchObject({ anyOf: ['refund('], matches: [{ path: 'a.ts', lineNumber: 2 }] })
+    expect(await search('refund\\(\\)|\\bcart')).toMatchObject({ anyOf: ['refund()', '\\bcart'], total: 1 })
   })
 
   it('goes into the repositories inside it, and names their files from the outside', async () => {

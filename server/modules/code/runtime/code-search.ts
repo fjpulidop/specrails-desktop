@@ -54,10 +54,10 @@ interface SearchOptions {
   listEntries?: () => Promise<TreeScanResult>
 }
 
-/** What a query written as an alternation (`a|b`, `a\|b`) asks for; nothing when it is not one. */
+/** What a query written as a pattern asks for: each part of `a|b` or `a\|b`, and a mark without the backslash before it (`save\(`). Nothing when it is not one. */
 function alternativesOf(query: string): string[] {
-  const parts = query.split(/\\?\|/).map(part => part.trim())
-  return parts.length > 1 && parts.every(part => part.length > 1) ? [...new Set(parts)] : []
+  const parts = query.split(/\\?\|/).map(part => part.replace(/\\([^\p{L}\p{N}\s])/gu, '$1').trim())
+  return parts.every(part => part.length > 1) && (parts.length > 1 || parts[0] !== query.trim()) ? [...new Set(parts)] : []
 }
 
 /** Where a line says any of these, or -1. */

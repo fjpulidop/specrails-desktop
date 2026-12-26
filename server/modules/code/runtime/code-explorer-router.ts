@@ -26,7 +26,7 @@ import { provenanceRepositoryFilter, type ProvenanceRepositoryScope } from '../.
 import { getAdapter, pureOutputToolPolicy } from '../../../providers'
 import { legacyRepositoryKind } from '../../../project-repositories'
 import { listCodeActivity, parseCodeActivityQuery, CodeActivityQueryError, type CodeActivityPathFilter } from './code-activity'
-import { readAt, treeAt } from './code-at'
+import { readAt, treeAt, withFolders } from './code-at'
 import { DEFAULT_MAX_TREE_ENTRIES, DEFAULT_TREE_SCAN_MS, MAX_FILE_BYTES, gitIgnoredSet, isDeniedRelPath, listAllEntries, normalizeRel, readBoundedSource, resolveSafePath, type TreeScanResult } from './code-files'
 import { searchCode } from './code-search'
 
@@ -455,6 +455,8 @@ export function createCodeExplorerRouter(deps: CodeExplorerDeps): Router {
   const MAX_TREE_SNAPSHOTS = 4
   type TreeSnapshot = {
     id: string; scope: string; createdAt: number; entries: TreeScanResult['entries']
+    /** The commit it was listed from, when it was not from the folder. */
+    commit?: CodeAt
     scanMeta: Omit<TreeScanResult, 'entries'> | null
   }
   const treeSnapshots = new Map<string, TreeSnapshot>()
@@ -544,8 +546,12 @@ export function createCodeExplorerRouter(deps: CodeExplorerDeps): Router {
     if (dir !== null && (filter !== 'all' || typeof dir !== 'string' || dir.length > 4096 || (dir !== '' && dir.split('/').some((part) => part === '' || part === '.' || part === '..')))) {
       res.status(400).json({ error: 'invalid_tree_dir' }); return
     }
+    const place = await lookedAt(req, res)
+    if (!place) return
+    // What runs touched is told of the folder, and not of a commit.
+    if (place.commit && (filter !== 'all' || withProvenance)) { res.status(400).json({ error: 'invalid_tree_scope' }); return }
     const scope = JSON.stringify([deps.projectId, deps.repositoryId, deps.projectPath, filter, withProvenance,
-      filter === 'touched-by-ai' ? ticketId : null, filter === 'touched-by-ai' ? jobId : null, dir])
+      filter === 'touched-by-ai' ? ticketId : null, filter === 'touched-by-ai' ? jobId : null, dir, place.commit ? 'build' : null])
     let cursor: TreeCursor | 'expired' | null
     try { cursor = decodeCursor(req.query.cursor) } catch {
       res.status(400).json({ error: 'invalid_tree_cursor' }); return
@@ -587,6 +593,10 @@ export function createCodeExplorerRouter(deps: CodeExplorerDeps): Router {
           scanMeta = { truncated: true, reason: 'entry-limit', visited: entries.length, durationMs: 0,
             maxEntries: DEFAULT_MAX_TREE_ENTRIES, maxDurationMs: DEFAULT_TREE_SCAN_MS }
         }
+      } else if (place.commit) {
+        const files = await treeAt(deps.projectPath, place.commit.sha)
+        if (!files) { res.status(503).json({ error: 'tree_unavailable', retryable: true }); return }
+        entries = withFolders(files)
       } else {
         const result = await getAllEntriesCached()
         entries = result.scan.entries
@@ -603,7 +613,7 @@ export function createCodeExplorerRouter(deps: CodeExplorerDeps): Router {
         }
         entries = folderChildren(entries, dir, scanMeta?.truncated !== true)
       }
-      snapshot = { id: randomUUID(), scope, createdAt: nowMs(), entries: entries.slice(0, DEFAULT_MAX_TREE_ENTRIES), scanMeta }
+      snapshot = { id: randomUUID(), scope, createdAt: nowMs(), entries: entries.slice(0, DEFAULT_MAX_TREE_ENTRIES), scanMeta, ...(place.commit ? { commit: place.commit } : {}) }
       if (snapshot.entries.length > pageLimit) {
         while (treeSnapshots.size >= MAX_TREE_SNAPSHOTS) treeSnapshots.delete(treeSnapshots.keys().next().value!)
         treeSnapshots.set(snapshot.id, snapshot)
@@ -626,19 +636,21 @@ export function createCodeExplorerRouter(deps: CodeExplorerDeps): Router {
         }
       }
     }
-    const visibility = await filterCodeExplorerActivityPaths({
+    // What a commit holds does not change: it was judged when it was listed.
+    const visibility = snapshot.commit ? null : await filterCodeExplorerActivityPaths({
       id: deps.repositoryId ?? `primary-${deps.projectId}`, projectId: deps.projectId,
       name: deps.repositoryName ?? path.basename(deps.projectPath), path: deps.projectPath,
       isPrimary: deps.includeLegacyProvenance !== false, kind: legacyRepositoryKind(deps.projectPath), integrationBranch: null, addedAt: '',
     }, [...policyPaths], DEFAULT_TREE_SCAN_MS)
-    if (visibility.unavailable || visibility.incomplete) {
+    if (visibility && (visibility.unavailable || visibility.incomplete)) {
       res.status(503).json({ error: 'tree_policy_unavailable', retryable: true }); return
     }
+    const isShown = (rel: string): boolean => !visibility || visibility.allowed.has(rel)
     for (const filePath of touchedRowsByPath.keys()) {
-      if (!visibility.allowed.has(filePath)) touchedRowsByPath.delete(filePath)
+      if (!isShown(filePath)) touchedRowsByPath.delete(filePath)
     }
     const summaryHashes = getSummaryHashesCached()
-    const out: TreeEntry[] = candidates.filter(entry => visibility.allowed.has(entry.rel)).map((e) => {
+    const out: TreeEntry[] = candidates.filter(entry => isShown(entry.rel)).map((e) => {
       const isTouchedDir = filter === 'touched-by-ai' && e.isDir
       const rawRows = withProvenance && !isTouchedDir ? (touchedRowsByPath.get(e.rel) ?? []) : []
       const provenance = withProvenance && isTouchedDir
@@ -650,6 +662,7 @@ export function createCodeExplorerRouter(deps: CodeExplorerDeps): Router {
     const scanMeta = snapshot.scanMeta
     res.json({
       entries: out.map(entry => ({ ...entry, provenance: treeProvenanceToJson(entry.provenance) })), nextCursor,
+      ...(snapshot.commit ? { at: snapshot.commit } : {}),
       ...(dir !== null ? { dir, total: snapshot.entries.length } : {}),
       ...(scanMeta ? {
         truncated: scanMeta.truncated, truncationReason: scanMeta.reason,

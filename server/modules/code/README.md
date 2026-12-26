@@ -29,7 +29,7 @@ Mounted per project, and per repository in multi-repository projects, by
 - A search that did not look at everything says so and why
   (`truncationReasons`): an empty answer that was cut proves nothing. Across
   repositories, all are searched at once and each has its share of the answer.
-- `at=build` on `find`, `search`, `file` and `discover` looks at the commit a build
+- `at=build` on `find`, `search`, `tree`, `file` and `discover` looks at the commit a build
   starts from ([build-base.ts](../../build-base.ts)) and not at the folder. It refuses
   what the folder's own reading refuses, says which commit it was, and tells the
   composition root what an agent was shown there.

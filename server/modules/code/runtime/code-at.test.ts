@@ -74,6 +74,22 @@ describe('looking at what a build starts from, through the project', () => {
     expect(seen.mock.calls).toEqual([[newest, ['web/list.js']], [newest, ['web/añadido nuevo.js']], [newest, ['web/añadido nuevo.js', 'web/list.js']]])
   })
 
+  it('lists its folders and files there, whole, folder by folder and by pages, and counts none as looked at', async () => {
+    const at = { ref: 'origin/main', sha: newest }, listed = (body: { entries: Array<{ path: string; kind: string }> }) => body.entries.map(entry => `${entry.kind} ${entry.path}`)
+    const whole = await get('/tree', { at: 'build' })
+    expect(whole.body).toMatchObject({ at, nextCursor: null })
+    expect(listed(whole.body)).toEqual(['dir web', 'file web/añadido nuevo.js', 'file web/big.js', 'file web/list.js'])
+    expect((await get('/tree', { at: 'build', dir: 'web' })).body).toMatchObject({ at, dir: 'web', total: 3 })
+    const first = await get('/tree', { at: 'build', limit: 3 }), rest = await get('/tree', { at: 'build', limit: 3, cursor: first.body.nextCursor })
+    expect([...listed(first.body), ...listed(rest.body)]).toEqual(listed(whole.body))
+    // The folder is another list, and a page of one is not a page of the other.
+    expect(listed((await get('/tree', {})).body)).toContain('file web/old.js')
+    expect((await get('/tree', { limit: 3, cursor: first.body.nextCursor })).status).toBe(400)
+    expect((await get('/tree', { at: 'build', filter: 'touched-by-ai' })).body.error).toBe('invalid_tree_scope')
+    expect((await get('/tree', { at: 'build', dir: 'gone' })).status).toBe(404)
+    expect(seen).not.toHaveBeenCalled()
+  })
+
   it('keeps reading the folder when it is not asked to', async () => {
     const read = await get('/file', { path: 'web/list.js', startLine: 1 })
     expect(read.body.content).toBe('export const orders = 1\n')
@@ -91,7 +107,7 @@ describe('looking at what a build starts from, through the project', () => {
     mount()
     expect(await statusOf('/search', { q: 'orders' })).toBe(409)
     mount(async () => ({ ref: 'origin/main', sha: 'f'.repeat(40) }))
-    expect(await statusOf('/find', { q: 'orders' })).toBe(503)
+    expect([await statusOf('/find', { q: 'orders' }), await statusOf('/tree', {})]).toEqual([503, 503])
   })
 
   it('looks in every repository of the project at what a build of each starts from', async () => {

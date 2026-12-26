@@ -30,6 +30,14 @@ async function filesAt(root: string, commit: string, rel?: string): Promise<File
 /** Its tree, as the one of a folder is listed. Null: Git cannot tell. */
 export const treeAt = (root: string, commit: string): Promise<FileAt[] | null> => filesAt(root, commit)
 
+/** The same with the folders that hold them, in the order in which a folder is listed. */
+export function withFolders(files: readonly FileAt[]): Array<Omit<FileAt, 'isDir' | 'id'> & { isDir: boolean }> {
+  const folders = new Set<string>()
+  for (const { rel } of files) for (let end = rel.lastIndexOf('/'); end > 0 && !folders.has(rel.slice(0, end)); end = rel.lastIndexOf('/', end - 1)) folders.add(rel.slice(0, end))
+  const { compare } = new Intl.Collator()
+  return [...files, ...[...folders].map(rel => ({ rel, isDir: true, size: null, mtime: null }))].sort((one, other) => compare(one.rel, other.rel))
+}
+
 export async function hasAt(root: string, commit: string, rel: string): Promise<boolean> {
   // `./`: from the folder of the project, which may be inside its repository.
   return await gitBytes(root, ['cat-file', '-e', `${commit}:./${rel}`], 1024) !== null
