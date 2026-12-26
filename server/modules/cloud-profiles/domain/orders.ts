@@ -9,6 +9,7 @@
  * is the same one for whoever has none.
  */
 import { z } from 'zod'
+import { PICTURE_LIMITS } from './pictures'
 import { canonical, definitionOf, type SpecDefinition } from '../../specs/domain/spec-history'
 
 export const ORDER_KINDS = ['check', 'spec.start', 'spec.stop', 'spec.answer', 'spec.deliver', 'spec.discard', 'chain.launch', 'chain.hold', 'mission.send', 'mission.card', 'mission.stop'] as const
@@ -67,7 +68,7 @@ export const Order = z.discriminatedUnion('kind', [
   z.strictObject({ ...all, kind: z.literal('chain.launch'), item: Chain, ...launch }),
   z.strictObject({ ...all, kind: z.literal('chain.hold'), item: Chain, seen: Hash }),
   /** `seen`: the last message that was there for whoever writes. */
-  z.strictObject({ ...all, kind: z.literal('mission.send'), item: Mission, seen: Named, text: z.string().max(ORDER_LIMITS.text).refine(text => text.trim() !== '') }),
+  z.strictObject({ ...all, kind: z.literal('mission.send'), item: Mission, seen: Named, text: z.string().max(ORDER_LIMITS.text).refine(text => text.trim() !== ''), pictures: z.array(z.strictObject({ id: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/), name: z.string().min(1).max(200) })).min(1).max(PICTURE_LIMITS.sent).optional() }),
   /** `answer`: which of its options, counted from 0, or that none is wanted. */
   z.strictObject({ ...all, kind: z.literal('mission.card'), item: Mission, seen: Hash, card: Named, answer: z.union([z.int().min(0).max(50), z.literal('dismiss')]) }),
   z.strictObject({ ...all, kind: z.literal('mission.stop'), item: Mission }),

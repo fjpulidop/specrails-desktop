@@ -122,7 +122,7 @@ export function createAnswers({ desk, language, missing = () => [], orders = () 
     /** Only what works here. */
     capabilities: () => ({
       protocolVersion: 5,
-      features: { source: 'cloud', missions: true, missionControl: false, missionQueue: false, missionProcesses: false, repositories: true, codeExplorer: false, missionImages: false, mcp: READS, ...(orders().length ? { orders: orders() } : {}) },
+      features: { source: 'cloud', missions: true, missionControl: false, missionQueue: false, missionProcesses: false, repositories: true, codeExplorer: false, missionImages: true, mcp: READS, ...(orders().length ? { orders: orders() } : {}) },
     }),
     async call(tool: string, body: Args): Promise<Reply> {
       const action = typeof body.action === 'string' ? body.action : '', args = { ...body, lang: isLang(body.lang) ? body.lang : language() }

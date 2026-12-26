@@ -743,7 +743,7 @@ export function createCloudSession(deps: SessionDeps) {
     /** Deleting the account was asked for from here, and nobody has answered. */
     isDeleting: (): boolean => !!current()?.deleting,
     /** Whether the server knows how to do that, as of the last round. */
-    offers: (feature: 'orders' | 'keys' | 'phones' | 'account' | 'notices'): boolean => known.features.includes(feature),
+    offers: (feature: 'orders' | 'keys' | 'phones' | 'account' | 'notices' | 'pictures'): boolean => known.features.includes(feature),
     /** The list of who is in the account as it came last, another one each time: with what each phone left for this computer. Null: there has been none since Specrails started, which says nothing of anybody. */
     listed: (): readonly Listed[] | null => known.listedAt === null ? null : known.devices,
     /** When it was asked for, by the clock of this computer. Null, as there. */

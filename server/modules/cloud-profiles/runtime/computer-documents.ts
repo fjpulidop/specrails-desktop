@@ -17,6 +17,8 @@ export interface ComputerSays {
   projects: string[]
   /** Of each phone whose letters were compared there, by its id. Absent: that Specrails sends no notices. */
   notices?: Record<string, PhoneNotices>
+  /** It gives the pictures of its missions, and takes the ones of a message. Absent: that Specrails does not. */
+  pictures?: true
 }
 export interface ComputerDocumentsDeps {
   store: CloudStore
@@ -39,12 +41,12 @@ export const isComputerDocument = (name: string): boolean => name.startsWith('co
 /** What it said last, in whichever profile, and what it has open in all of them. */
 export function lastSaid(said: ReadonlyArray<ComputerSays & { at: number }>): ComputerSays | null {
   const [last] = [...said].sort((a, b) => b.at - a.at), notices = noticesSaid(last?.notices)
-  return last ? { app: last.app, accepts: last.accepts, projects: said.flatMap(({ projects }) => projects), ...(notices && { notices }) } : null
+  return last ? { app: last.app, accepts: last.accepts, projects: said.flatMap(({ projects }) => projects), ...(notices && { notices }), ...(last.pictures === true && { pictures: true as const }) } : null
 }
 
 export type ComputerDocuments = ReturnType<typeof createComputerDocuments>
 export function createComputerDocuments({ store, here, isOurs, version, accepts, isWanted, isLeaving, notices }: ComputerDocumentsDeps) {
-  const says = (profileId: string): ComputerSays => ({ app: version(), accepts: [...accepts()].sort(), projects: store.projects().flatMap(({ id, profileId: profile, projectId }) => profile === profileId && projectId ? [id] : []).sort(), notices: notices() })
+  const says = (profileId: string): ComputerSays => ({ app: version(), accepts: [...accepts()].sort(), projects: store.projects().flatMap(({ id, profileId: profile, projectId }) => profile === profileId && projectId ? [id] : []).sort(), notices: notices(), pictures: true })
   const of = (id: string): ComputerSays | null => lastSaid(store.profiles().flatMap(profile => { const document = store.document(profile.id, nameOf(id)); return document?.content ? [{ at: document.changedAt, ...document.content as unknown as ComputerSays }] : [] }))
   /** Null: it has never said it, as one that has a Specrails from before this. */
   const versionOf = (id: string): string | null => of(id)?.app ?? null

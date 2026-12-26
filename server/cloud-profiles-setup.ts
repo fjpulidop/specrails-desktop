@@ -11,6 +11,7 @@ import { getDesktopSetting, setDesktopSetting } from './desktop-db'
 import { cloudProfilesServer } from './feature-flags'
 import { createEquipment } from './cloud-profiles-equipment'
 import { createOrderHost } from './cloud-profiles-orders'
+import { createPictureFiles } from './cloud-profiles-pictures'
 import { readDesktopVersion } from './core-compat'
 import { projectHomeDir } from './install-config-path'
 import { createInternalApi } from './internal-api'
@@ -223,6 +224,7 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
     },
     folders: createCloneFolders(isPathSafe),
     equipment: createEquipment(registry),
+    pictures: createPictureFiles(db, attachmentManager),
     orders: createOrderHost({ registry, db, port, version: readDesktopVersion(), envOf }),
     preferences: createAppPreferences({
       desktopDb: db,

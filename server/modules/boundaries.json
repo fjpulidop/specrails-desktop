@@ -566,6 +566,7 @@
     "publicEntries": [
       "adapters/http.ts",
       "adapters/orders-http.ts",
+      "adapters/picture-reducer.ts",
       "adapters/push.ts",
       "domain/asking.ts",
       "domain/contract.ts",
@@ -583,6 +584,7 @@
       "runtime/order-asks.ts",
       "runtime/order-ledger.ts",
       "runtime/orders.ts",
+      "runtime/pictures-ports.ts",
       "runtime/project-files.ts",
       "runtime/repository-match.ts",
       "runtime/rests.ts",
@@ -607,6 +609,13 @@
         "../runtime/service",
         "./http",
         "express"
+      ],
+      "adapters/picture-reducer.ts": [
+        "../domain/pictures",
+        "../runtime/pictures-ports",
+        "module",
+        "playwright-core/lib/utilsBundle",
+        "worker_threads"
       ],
       "adapters/push.ts": [
         "../domain/notice-box",
@@ -653,6 +662,11 @@
       ],
       "domain/orders.ts": [
         "../../specs/domain/spec-history",
+        "./pictures",
+        "zod"
+      ],
+      "domain/pictures.ts": [
+        "./encryption",
         "zod"
       ],
       "domain/shapes.ts": [
@@ -855,6 +869,17 @@
         "./session",
         "./store"
       ],
+      "runtime/pictures-ports.ts": [
+        "../domain/contract",
+        "../domain/pictures",
+        "../ports"
+      ],
+      "runtime/pictures.ts": [
+        "../domain/contract",
+        "../domain/encryption",
+        "../domain/pictures",
+        "./pictures-ports"
+      ],
       "runtime/portable.ts": [
         "../domain/contract",
         "../domain/merge",
@@ -981,6 +1006,8 @@
         "./open-profile",
         "./order-ledger",
         "./orders",
+        "./pictures",
+        "./pictures-ports",
         "./refusal",
         "./repository-match",
         "./rests",
@@ -2679,9 +2706,12 @@
         "./mission-tool-detail"
       ],
       "runtime/written-path.ts": [],
+      "runtime/written-pictures-text.ts": [
+        "./written-path"
+      ],
       "runtime/written-pictures.ts": [
         "../../code/runtime/code-explorer-router",
-        "./written-path",
+        "./written-pictures-text",
         "node:fs",
         "node:path"
       ]

@@ -9,7 +9,7 @@ import { refused } from './order-runner'
 
 export interface OrderCall { method: 'POST' | 'PATCH'; route: string; body: object }
 /** `id`: the order's own, by which the app knows a message that it already has. */
-interface About { id: string; projectId: string; /** Being built here now. */ isBuilding: boolean; /** The card that is answered. */ card?: MissionAsk }
+interface About { id: string; projectId: string; /** Being built here now. */ isBuilding: boolean; /** The card that is answered. */ card?: MissionAsk; /** The pictures that came with the message, as attachments here. */ attached?: string[] }
 type Doing = Exclude<OrderKind, 'check'>
 
 const keyOf = (item: string): string => encodeURIComponent(item.slice(item.indexOf('/') + 1))
@@ -31,7 +31,7 @@ const CALLS: { [K in Doing]: (order: OrderOf<K>, about: About) => OrderCall[] } 
   'spec.discard': (order, about) => [...(about.isBuilding ? [post(`${spec(about, order.item)}/build/stop-by-person`)] : []), post(`${spec(about, order.item)}/record/discard`)],
   'chain.launch': (order, about) => [post(`${chain(about, order.item)}/launch`, engineOf(order))],
   'chain.hold': (order, about) => [post(`${chain(about, order.item)}/hold`)],
-  'mission.send': (order, about) => [post(`${mission(order.item)}/send`, { text: order.text, queueId: about.id })],
+  'mission.send': (order, about) => [post(`${mission(order.item)}/send`, { text: order.text, queueId: about.id, ...(about.attached?.length ? { attachments: { ids: about.attached } } : {}) })],
   'mission.card': (order, about) => {
     const [message, kind, index] = order.card.split(':')
     return order.answer === 'dismiss' ? [{ method: 'PATCH', route: `${mission(order.item)}/messages/${encodeURIComponent(message!)}/intent`, body: { kind, proposalIndex: Number(index), status: 'dismissed' } }] : [post(`${mission(order.item)}/send`, { text: about.card!.options[order.answer], queueId: about.id })]

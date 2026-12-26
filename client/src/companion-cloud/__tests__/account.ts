@@ -3,9 +3,10 @@
  * it with the same functions as Desktop. The server can lie: each test changes what it needs in what is here.
  */
 import { gzipSync } from 'node:zlib'
-import { createKeyPair, createProfileKey, enteringLetters, firstKeys, keyId, lettersBetween, nextKeys, openNotices, openOrder, openPass, profileCipher, sealProfileKeys, sealReply, type KeyPair, type ProfileKeys } from '../../../../server/modules/cloud-profiles/domain/encryption'
+import { createKeyPair, createProfileKey, enteringLetters, firstKeys, keyId, lettersBetween, nextKeys, openNotices, openOrder, openPass, openPicture, profileCipher, sealPicture, sealProfileKeys, sealReply, type KeyPair, type ProfileKeys } from '../../../../server/modules/cloud-profiles/domain/encryption'
 import type { Json } from '../../../../server/modules/cloud-profiles/domain/contract'
 import { readNoticeBox, type NoticeBox } from '../../../../server/modules/cloud-profiles/domain/notice-box'
+import { readAsk, writePictures, type Picture, type PictureAsk } from '../../../../server/modules/cloud-profiles/domain/pictures'
 import { readOrder, writeReply, type Order, type OrderReply } from '../../../../server/modules/cloud-profiles/domain/orders'
 import { LAPTOP, NOW, STUDIO } from './documents'
 
@@ -33,6 +34,8 @@ export async function createAccount({ page = 1000 }: { page?: number } = {}) {
   const computers = new Map<string, Computer>(), phones: Phone[] = [], profiles = new Map<string, Profile>(), codes = new Map<string, { challenge: string; redirectUri: string }>()
   const requests: Array<{ method: string; path: string; headers: Record<string, string>; body: unknown }> = []
   const mail = new Map<string, Mail>(), replies = new Map<string, number>()
+  const pictures = new Map<string, { to: string; body: string; reply: string | null; isGone?: true }>()
+  let gives: ((ask: PictureAsk) => Picture[]) | null = null
   let features: string[] | undefined = ['orders', 'keys', 'phones'], counted = 0, clock = NOW, tags = 0, isDown = false, rest = 0, answering: ((path: string, answer: unknown) => unknown) | null = null, changes = 0
   for (const [id, name, platform] of [[STUDIO, 'Studio', 'darwin'], [LAPTOP, 'Laptop', 'win32']] as const) computers.set(id, { id, name, platform, keys: await createKeyPair(), state: 'approved', seenAt: NOW - 1000 })
 
@@ -49,6 +52,11 @@ export async function createAccount({ page = 1000 }: { page?: number } = {}) {
   }
 
   const world = {
+    pictures,
+    /** What the computers do when they are asked for pictures. Null: they are off. */
+    givesPictures(how: ((ask: PictureAsk) => Picture[]) | null): void { gives = how },
+    /** The one that a message brought, as its computer opens it. */
+    async pictureSent(id: string): Promise<Uint8Array> { const { to, body } = pictures.get(id)!, phone = phones.at(-1)!; return openPicture(bytes(body), { ...computers.get(to)!.keys, id: to }, { id: phone.id, publicKey: bytes(phone.publicKey) }, { accountId: account.id, pictureId: id, what: 'sent' }) },
     account, computers, phones, profiles, requests, codes, mail,
     /** What the server says that it knows how to do. Undefined: it says nothing, as one from before. */
     knows(what: string[] | undefined): void { features = what },
@@ -168,6 +176,24 @@ export async function createAccount({ page = 1000 }: { page?: number } = {}) {
     }
     if (method === 'DELETE' && path === `/devices/${phone.id}`) { phones.splice(phones.indexOf(phone), 1); return undefined }
     if (phone.state !== 'approved') throw new Refusal(403, 'device_pending')
+    const picture = /^\/pictures(?:\/([^/]+))?$/.exec(path)
+    if (picture && features?.includes('pictures')) {
+      if (method === 'POST') {
+        const { id, to, body: sealed } = body as unknown as { id: string; to: string; body: string }
+        if (computers.get(to)?.state !== 'approved') throw new Refusal(404, 'not_found')
+        pictures.set(id, { to, body: sealed, reply: null })
+        return { id, expiresAt: 0 }
+      }
+      const kept = pictures.get(picture[1]!)
+      if (method === 'DELETE') { if (kept) kept.isGone = true; return { gone: true } }
+      if (!kept || kept.isGone) throw new Refusal(404, 'not_found')
+      // The computer answers when it looks, which is now, if it is on.
+      if (kept.reply === null && gives) {
+        const place = { accountId: account.id, pictureId: picture[1]! }, own = { ...computers.get(kept.to)!.keys, id: kept.to }, to = { id: phone.id, publicKey: bytes(phone.publicKey) }
+        kept.reply = base64(await sealPicture(writePictures(gives(readAsk(await openPicture(bytes(kept.body), own, to, { ...place, what: 'ask' }))!)), own, to, { ...place, what: 'answer' }))
+      }
+      return { body: kept.reply }
+    }
     const order = /^\/orders\/([^/]+)$/.exec(path)?.[1]
     if (path === '/orders' && method === 'POST') {
       const { id, to, urgent, body: sealed, expiresInMs } = body as unknown as Mail, before = mail.get(id)

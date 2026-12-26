@@ -21,6 +21,7 @@ import { openKeep } from './keep'
 import { createLooks, thisPage, type Around } from './looks'
 import { createNews, type News } from './news'
 import { createNotices, type NoticesState, type SetNotices, type TestNotices } from './notices'
+import { createPictures } from './pictures'
 import { createOrders } from './orders'
 import { createPush, type Browser } from './push'
 import { createSession, type Approver, type KnownComputer, type SignInError } from './session'
@@ -113,7 +114,9 @@ export async function openDoor(options: Options, { factory, fetch, around = this
   let owner: string | undefined
   const isOwner = (): boolean => session.identity()?.device === owner
 
+  const pictures = createPictures({ keep, cloud, session, desk, now })
   const orders = createOrders({
+    sendPictures: pictures.send,
     keep, cloud, session, about: createAbout({ desk, session }), now, isReady: () => reading() === 'ready', isOffline: () => offline,
     tell: order => tell('onFrame', JSON.stringify({ type: 'cloud.order', order })), look: () => void looks.look(), soon: () => looks.plan(),
   })
@@ -181,7 +184,7 @@ export async function openDoor(options: Options, { factory, fetch, around = this
   }
   function forgetAll(): void {
     profiles.clear(); listed = false; isNewer = false; offline = false; syncedAt = null
-    orders.forget(); news.forget()
+    orders.forget(); pictures.forget(); news.forget()
     desk.put([], new Set(), '', [])
     told = { ids: new Set(), projects: '[]', computers: '[]' }
   }
@@ -335,15 +338,14 @@ export async function openDoor(options: Options, { factory, fetch, around = this
   // ── What the app asks ────────────────────────────────────────────────────────────────────
 
   async function answer(method: unknown, path: unknown, body: unknown): Promise<Reply> {
-    const [at = '', search] = String(path).split('?'), asked = `${String(method).slice(0, 10)} ${at.slice(0, 200)}`, who = session.identity()?.device
+    const [at = '', search] = String(path).split('?'), asked = `${String(method).slice(0, 10)} ${at.slice(0, 400)}`, who = session.identity()?.device
     // Whoever asks for one of these is told with a word.
     const isOrder = /^\w+ \/v1\/orders(?:\/|$)/.test(asked), notNow = (): Reply => isOrder ? { status: 409, json: { error: 'not_available' } } : notAvailable(asked)
     // Until everything there is has been read once, what is not there yet would pass for something that is not.
     if (reading() !== 'ready') return notNow()
     if (asked === 'GET /v1/capabilities') return { status: 200, json: answers.capabilities() }
     const tool = /^POST \/v1\/mcp\/(specrails_[a-z_]{1,40})$/.exec(asked)?.[1]
-    // The images of a mission do not travel either.
-    const reply = isOrder ? await orders.answer(asked, new URLSearchParams(search), body) : tool ? await answers.call(tool, isObject(body) ? body : {}) : notAvailable(asked)
+    const reply = isOrder ? await orders.answer(asked, new URLSearchParams(search), body) : pictures.asks(asked) ? await pictures.answer(asked, new URLSearchParams(search)) : tool ? await answers.call(tool, isObject(body) ? body : {}) : notAvailable(asked)
     // It left meanwhile: nothing more is said of what was here.
     return session.identity()?.device === who ? reply : notNow()
   }

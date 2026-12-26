@@ -23,6 +23,9 @@ const LEAVES: ReadonlyArray<{ method: string; path: RegExp; self?: true }> = [
   { method: 'POST', path: /^\/orders$/ },
   { method: 'GET', path: /^\/orders\?since=\d{1,16}(?:&after=\d{1,16})?$/ },
   { method: 'DELETE', path: new RegExp(`^/orders/${ID}$`) },
+  { method: 'POST', path: /^\/pictures$/ },
+  { method: 'GET', path: new RegExp(`^/pictures/${ID}$`) },
+  { method: 'DELETE', path: new RegExp(`^/pictures/${ID}$`) },
   { method: 'POST', path: /^\/notices$/ },
   { method: 'DELETE', path: /^\/notices$/ },
   { method: 'DELETE', path: new RegExp(`^/devices/(${ID})$`), self: true },
@@ -48,6 +51,7 @@ const Answers = {
     records: z.array(z.object({ id: z.string().max(100), rev: Count, seq: Count, keyVersion: Count, body: z.string(), changedAt: Time })),
     claims: z.array(z.object({ id: z.string().max(100), device: Id.nullable() })),
   }).refine(page => page.more ? page.past : page.tag !== null),
+  pictureSent: z.object({ expiresAt: Time }), picture: z.object({ body: z.base64().nullable() }), pictureGone: z.object({ gone: z.literal(true) }),
   sent: z.object({ state: OrderState }), cancelled: z.object({ cancelled: z.boolean() }),
   /** What came for this phone is left out: nobody asks it for anything. */
   orders: z.object({ sent: z.array(z.object({ id: z.string().max(100), to: Id, state: OrderState, reply: z.base64().max(200_000).nullable() })).max(1000), since: Time, more: z.boolean() }),
@@ -143,6 +147,11 @@ export function createCloud({ server, fetch: ask = globalThis.fetch.bind(globalT
     orders: (who: Credentials, since: number, after?: number) => send(Answers.orders, 'GET', `/orders?since=${since}${after === undefined ? '' : `&after=${after}`}`, { who }),
     /** False: a computer had already taken it. */
     cancelOrder: async (who: Credentials, id: string): Promise<boolean> => (await send(Answers.cancelled, 'DELETE', `/orders/${id}`, { who })).cancelled,
+    /** Something for a computer that this phone compared, sealed: what it is asked for, or a picture that a message will name. It is not kept there. */
+    sendPicture: async (who: Credentials, picture: { id: string; to: string; body: string; expiresInMs: number }): Promise<void> => { await send(Answers.pictureSent, 'POST', '/pictures', { who, body: picture, slow: true }) },
+    /** What that computer answered. Null: nothing yet. */
+    picture: async (who: Credentials, id: string): Promise<string | null> => (await send(Answers.picture, 'GET', `/pictures/${id}`, { who, slow: true })).body,
+    dropPicture: async (who: Credentials, id: string): Promise<void> => { await send(Answers.pictureGone, 'DELETE', `/pictures/${id}`, { who }) },
     /** How each computer may tell this phone something, and the passes to do it with: they take the place of all that there was. */
     leaveNotices: (who: Credentials, notices: { boxes: Array<{ to: string; body: string }>; passes: Array<{ from: number; body: string }> }) => send(Answers.notices, 'POST', '/notices', { who, body: notices }),
     /** No computer may any more. */
