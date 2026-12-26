@@ -4,9 +4,9 @@ import path from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const reviewMock = vi.fn(), besideMock = vi.fn(), told = vi.fn()
-let baseMoved = false, criteriaSince: string[] = [], readAhead: string[] = []
+let baseMoved = false, criteriaSince: string[] = [], readAhead: string[] = [], isUntold = false
 vi.mock('./review-service', () => ({ reviewSpec: (...args: unknown[]) => reviewMock(...args), reviewBeside: (...args: unknown[]) => besideMock(...args), baseMovedSinceReview: () => baseMoved, criteriaSinceReview: () => criteriaSince, hasReadLast: () => false,
-  leftByReadAhead: (_env: unknown, _id: number, record: { findings: Array<{ id: string }> }) => record.findings.filter(finding => readAhead.includes(finding.id)), readAheadTold: () => { told(); readAhead = [] } }))
+  leftByReadAhead: (_env: unknown, _id: number, record: { findings: Array<{ id: string }> }) => record.findings.filter(finding => readAhead.includes(finding.id)), readAheadTold: () => { told(); readAhead = []; isUntold = false }, isUntold: () => isUntold }))
 
 import { acceptCriteria, amend, applyReaderPass, applyReview, nextReview, openFindings, registerProof, saveSpec, startBuilding, undeliveredChanges, type ReviewInput, type SpecMode } from '../../specs/domain/spec-record'
 import { changeSpec, loadSpec } from '../../specs/runtime/spec-records'
@@ -52,7 +52,7 @@ function building(mode: SpecMode = 'alone', proofs = true): number {
 }
 
 beforeEach(() => {
-  baseMoved = false; criteriaSince = []; readAhead = []
+  baseMoved = false; criteriaSince = []; readAhead = []; isUntold = false
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'deliver-service-'))
   fs.mkdirSync(path.join(root, 'project', '.specrails'), { recursive: true })
   content = 'h1'; failing = false; reviews = []
@@ -64,6 +64,7 @@ beforeEach(() => {
     const script = reviews.shift() ?? { findings: [] }
     const { record } = loadSpec(reviewEnv, id)
     const change = changeSpec(PERSON, reviewEnv, id, (current, at) => { const applied = applyReview(current, { kind: record.reviews.length ? 'check' : 'full', candidateHash: content, summary: script.summary ?? 's', findings: script.findings, ...(script.closed ? { closed: script.closed } : {}) }, at); return { record: applied.record, value: applied.round } })
+    isUntold = false
     return { change, round: change.value!, dropped: 0 }
   })
 })
@@ -447,7 +448,7 @@ describe('delivering a Spec', () => {
   describe('when somebody read the work while it was still being tried', () => {
     const quick = { blocking: false, quick: true, about: 'defect' as const, text: 'A typo.', file: 'src/export.ts' }
     /** Its round is written, and nobody has been told what it left. */
-    const wasRead = async (id: number, ...findings: Array<typeof blocking | typeof quick>): Promise<void> => { reviews = [{ findings }]; await reviewMock(env, id); reviewMock.mockClear(); readAhead = loadSpec(env, id).record.findings.map(finding => finding.id) }
+    const wasRead = async (id: number, ...findings: Array<typeof blocking | typeof quick>): Promise<void> => { reviews = [{ findings }]; await reviewMock(env, id); reviewMock.mockClear(); readAhead = loadSpec(env, id).record.findings.map(finding => finding.id); isUntold = true }
 
     it.each(['alone', 'live'] as const)('%s, says at once what they left to put right, and runs and reads nothing on a work that is going to change', async mode => {
       const id = building(mode)
@@ -474,6 +475,15 @@ describe('delivering a Spec', () => {
       expect(answer).toMatchObject({ delivered: false, step: 'verification', why: 'checks-fail', findings: [{ id: 'R1' }], remarks: [{ id: 'R2' }] })
       expect(deliverySummary(deliveryAnswer(answer))).toContain('put right with it what they left (findings, remarks)')
       expect(told).toHaveBeenCalledTimes(1)
+    })
+
+    it('says what the check finds still there when it could not be told before, and stops once for what takes a minute', async () => {
+      const id = building()
+      await wasRead(id, quick)
+      // It was about something that changed since: it may have been put right.
+      readAhead = []; content = 'h2'
+      expect(await deliver(PERSON, env, id, deps())).toMatchObject({ delivered: false, step: 'review', why: 'remarks', remarks: [{ id: 'R1' }] })
+      expect(await deliver(PERSON, env, id, deps())).toMatchObject({ delivered: true, remarks: [{ id: 'R1' }] })
     })
 
     it('goes out without another look when they left nothing and the work is the one they read', async () => {

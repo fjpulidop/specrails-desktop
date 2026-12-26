@@ -11,7 +11,7 @@ import type { AgentSessionHost } from './agent-run'
 import type { BuildEnv } from './build-service'
 import { HarnessFailure } from './harness-failure'
 import { presentIntent } from './intent-service'
-import { baseMovedSinceReview, criteriaSinceReview, leftByReadAhead, readAheadTold, reviewAhead, reviewBeside, reviewSpec, type ReviewDeps } from './review-service'
+import { baseMovedSinceReview, criteriaSinceReview, isUntold, leftByReadAhead, readAheadTold, reviewAhead, reviewBeside, reviewSpec, type ReviewDeps } from './review-service'
 import { storeVerification, writeSpecWorkspace } from './spec-workspace'
 import type { VerificationResult } from '../domain/verification'
 import { PAGE_DRIVER_SOURCE } from '../../browser/tool/page-driver.generated'
@@ -323,12 +323,38 @@ describe('a review that is read while whoever built the work still tries it', ()
     expect(criteriaSinceReview(env, id, loadSpec(env, id).record)).toEqual([])
   })
 
+  it('goes by where in a file it is, when it says it: what changed far from there did not put it right', async () => {
+    const id = building(), file = (at = 0): string => Array.from({ length: 60 }, (_, index) => `line ${index + 1}${index + 1 === at ? ', another' : ''}\n`).join('')
+    write('src/export.ts', file())
+    answers = [says(finding({ quick: true, line: 40 }), finding({ quick: true }))]
+    await ahead(id)
+    write('src/export.ts', file(5))
+    // The one that does not say where may be right already.
+    expect(left(id)).toEqual(['R1'])
+    write('src/export.ts', file(33))
+    expect(left(id)).toEqual([])
+    fs.rmSync(path.join(repo, 'src/export.ts'))
+    expect(left(id)).toEqual([])
+  })
+
   it('leaves nothing of a round that was not read ahead: its delivery said it', async () => {
     const id = building()
     write('src/export.ts', 'one\n')
     answers = [says(finding({ quick: true }))]
     await reviewSpec(env, id, deps())
     expect(left(id)).toEqual([])
+    expect(isUntold(env, id, loadSpec(env, id).record)).toBe(false)
+  })
+
+  it('is known to have been told to nobody until it is, or another one comes', async () => {
+    const [id, other] = [building(), building()]
+    write('src/export.ts', 'one\n')
+    await ahead(id); await ahead(other)
+    expect(isUntold(env, id, loadSpec(env, id).record)).toBe(true)
+    readAheadTold(env, id, loadSpec(env, id).record)
+    write('src/export.ts', 'two\n')
+    await reviewSpec(env, other, deps())
+    for (const spec of [id, other]) expect(isUntold(env, spec, loadSpec(env, spec).record)).toBe(false)
   })
 
   it('starts nothing with nothing written, nor when the full review was made', async () => {

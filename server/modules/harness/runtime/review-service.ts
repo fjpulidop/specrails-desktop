@@ -23,7 +23,7 @@ import { parseReview, reviewSystemPrompt, reviewUserPrompt, sameFile, type Revie
 import { failedBefore, isSpotless, type CheckCommand, type VerificationResult } from '../domain/verification'
 import { readOnlyPolicy, runAgentOnce, type AgentRunSpent, type AgentSessionHost } from './agent-run'
 import { coreWorkspace, type BuildEnv } from './build-service'
-import { changesBetween, effectiveBase, measureChange, snapshotTree } from './change-measure'
+import { changesBetween, effectiveBase, linesChanged, measureChange, snapshotTree } from './change-measure'
 import { HarnessFailure } from './harness-failure'
 import { settledInPlan } from './plan-settled'
 import { checkoutsInUse, readStoredVerification, workExclusions, type SpecWorkspace } from './spec-workspace'
@@ -243,16 +243,20 @@ export function reviewAhead(env: BuildEnv, id: number, deps: ReviewDeps, candida
   return readReview(env, id, deps, prepared, signal).then(async answer => writeReview(env, id, deps, prepared, answer, await named ?? Object.values(prepared.trees).join('+'), true))
 }
 
+/** How near to where a finding is a change has to be to have put it right, in lines. */
+const NEAR = 10
 /**
  * What the review that was read ahead left to put right, and nobody has told whoever built the work. Only what is surely still so: a
- * finding about a file that changed since may be put right already, and the check that follows says it.
+ * finding about something that changed since, there or near, may be put right already, and the check that follows says it.
  */
 export function leftByReadAhead(env: BuildEnv, id: number, record: SpecRecord): ReviewFinding[] {
   const round = record.reviews.length, read = round ? readRound(env, id, round) : undefined, workspace = read?.untold && checkoutsInUse(env.projectHome, id)
   if (!read || !workspace) return []
-  const now = treesNow(env, id, workspace), changed = workspace.repositories.flatMap(({ id: repository, path: checkout }) => read.trees[repository] ? changesBetween(checkout, read.trees[repository], now[repository]).map(file => file.path) : [])
-  return openFindings(record).filter(({ openedIn, blocking, quick, left, file }) => openedIn === round && (blocking || quick) && !left && (file ? !changed.some(path => sameFile(path, file)) : isSameWork(read.trees, now)))
+  const now = treesNow(env, id, workspace), changed = workspace.repositories.flatMap(({ id: repository, path: checkout }) => { const from = read.trees[repository], to = now[repository]; return from && to ? changesBetween(checkout, from, to).map(({ path: file, status }) => ({ file, near: (line: number) => status !== 'modified' || linesChanged(checkout, from, to, file).some(([first, last]) => line >= first - NEAR && line <= last + NEAR) })) : [] })
+  return openFindings(record).filter(({ openedIn, blocking, quick, left, file, line }) => openedIn === round && (blocking || quick) && !left && (file ? !changed.some(item => sameFile(item.file, file) && (!line || item.near(line))) : isSameWork(read.trees, now)))
 }
+/** The last review was read ahead, and whoever built the work was told nothing of it: all that it left was about what changed since. */
+export const isUntold = (env: BuildEnv, id: number, record: Pick<SpecRecord, 'reviews'>): boolean => !!readRound(env, id, record.reviews.length)?.untold
 /** They were told. */
 export function readAheadTold(env: BuildEnv, id: number, record: SpecRecord): void {
   const { untold, ...read } = readRound(env, id, record.reviews.length) ?? { round: 0, trees: {} }

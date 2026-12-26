@@ -315,9 +315,10 @@ in turns of the agent. What keeps it so:
   proofs and the decisions known by then, while whoever built the work tries it and puts right what fails. It goes in one
   message with the command that writes the last test and the one that runs them, between the two: the calls of a message go
   one after the other. It judges the work it began with. The delivery waits for it and says what it left, once and only what is surely still so
-  (`leftByReadAhead`: a finding about a file that changed since may be put right already); when it had ended by then, at
-  once, before anything is run on content that is going to change. Content that did not change goes out with no other
-  review; what changed is read by a check, with the whole of any criterion that nothing showed when it was read.
+  (`leftByReadAhead`: a finding about something that changed since, there or a few lines from there, may be put right already);
+  when it had ended by then, at once, before anything is run on content that is going to change. Content that did not change
+  goes out with no other review; what changed is read by a check, with the whole of any criterion that nothing showed when it
+  was read. What was left and could not be told, because all of it had changed, is told after that check if it is still so.
 - **What is needed to try a page is there.** `page.mjs` ([browser](../browser/README.md)) opens the pages of a project in its own
   tests, as whoever visits them does, and one line of `$SPECRAILS_BROWSE` presses, writes and says what is seen. Nobody writes a
   browser for each Spec. The first turn says each only where it is there (what may be there is looked for, and that costs a

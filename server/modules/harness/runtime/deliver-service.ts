@@ -26,7 +26,7 @@ import { coreWorkspace, keepGiven, proofsNotAccepted, prove, verifiedCommands, v
 import { HarnessFailure } from './harness-failure'
 import { isSameContent, leaveApart, seeContent, type BuilderActs, type ContentSeen } from './left-apart'
 import { readRailState } from './rail-supervisor'
-import { baseMovedSinceReview, criteriaSinceReview, hasReadLast, leftByReadAhead, readAheadTold, reviewBeside, reviewSpec, type ReviewDeps } from './review-service'
+import { baseMovedSinceReview, criteriaSinceReview, hasReadLast, isUntold, leftByReadAhead, readAheadTold, reviewBeside, reviewSpec, type ReviewDeps } from './review-service'
 import { checkoutsInUse, readStoredVerification, storeVerification, type SpecWorkspace } from './spec-workspace'
 import type { ChangeAuthor } from '../../specs/domain/spec-history'
 
@@ -214,6 +214,8 @@ async function goThrough(author: ChangeAuthor, env: BuildEnv, id: number, deps: 
     const isPersons = mode === 'live' || options.acceptFindings !== undefined
     const read = toldAhead()
     if (read) return read
+    // What else that reading left was about what changed since: the check that comes says what of it is still so, to whoever has not heard of it.
+    const isNews = isUntold(env, id, record)
     // A review made before the branch took its base in read other work: this content was not reviewed.
     const moved = baseMovedSinceReview(env, id, record.reviews.length)
     if (last && (last.candidateHash === verification.candidateHash || (checked && hasReadLast(env, id, record, checked.trees))) && !moved && !criteriaSinceReview(env, id, record).length) {
@@ -235,7 +237,7 @@ async function goThrough(author: ChangeAuthor, env: BuildEnv, id: number, deps: 
         const left = nextReview(reviewed.change.record)
         if (left !== 'exhausted' || (isPersons && !isLetOut())) return left === 'exhausted' ? blocked(USED_UP, true) : blocked('The reviewer left findings that block.')
         withOpenFindings = true
-      } else if (mode === 'alone' && !options.byPerson && reviewed.round.kind === 'full') {
+      } else if (mode === 'alone' && !options.byPerson && (reviewed.round.kind === 'full' || isNews)) {
         // With the person there it stops before publishing anyway. Alone it stops here, once: the same content asked for again goes out.
         const quick = remarksOf(reviewed.change.record).filter(finding => finding.quick)
         if (quick.length) return refused('review', LEFT_QUICK, { why: 'remarks', remarks: quick })
