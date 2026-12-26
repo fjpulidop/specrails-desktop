@@ -24,6 +24,8 @@ import { readPrCiStatus, readPrLifecycle } from './modules/delivery/runtime/pr-c
 import { defaultExec } from './modules/delivery/runtime/pr-publisher'
 import { closePreparedCheckouts } from './modules/delivery/runtime/worktree-preparation-pool'
 import { setHarnessConversationFacts, setHarnessSessionHost } from './modules/harness/runtime/harness-hosts'
+import { withDelivery } from './modules/harness/runtime/delivery-waiting'
+import { buildOfConversation } from './modules/specs/runtime/spec-records'
 import { personJoined } from './modules/harness/runtime/start-build'
 import { installAppWorktreeProcessReaper } from './worktree-process-reaper'
 import { configureCoreChildRegistry, reapOrphanedCoreChildren } from './util/core-child-process'
@@ -979,8 +981,9 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
       missionMoved(conversationId)
       const conversation = getAgentConversation(registry.desktopDb, conversationId)
       continuity.turnStarted(conversationId, { provider: conversation?.provider ?? null, sessionId: conversation?.session_id ?? null })
+      announceDelivery(conversationId, true)
     },
-    settled: (conversationId, state) => { missionMoved(conversationId); defining.ended(conversationId, state === 'terminal'); continuity.turnSettled(conversationId, state) },
+    settled: (conversationId, state) => { missionMoved(conversationId); defining.ended(conversationId, state === 'terminal'); continuity.turnSettled(conversationId, state); announceDelivery(conversationId, false) },
     takenBack: (conversationId) => defining.takenBack(conversationId),
   })
   // In-turn agent policy: write the hook script now (worktrees and the mission
@@ -1011,6 +1014,17 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   const announceStanding = (projectId: string, record: SpecRecord): void => {
     const env = harnessEnv(projectId)
     if (env) broadcast({ type: 'spec_record_updated', projectId, ticketId: record.id, summary: summaryOf(env, record), timestamp: new Date().toISOString() } as unknown as WsMessage)
+  }
+  // That the delivery of a build waits for the person is no change of its Spec: who follows it is told when a turn of
+  // its agent begins, and when one is over and only their word is missing. After the turn has let go of its mission.
+  const announceDelivery = (conversationId: string, began: boolean): void => {
+    setImmediate(() => { try {
+      const projectId = getAgentConversation(registry.desktopDb, conversationId)?.pinned_project_id, env = projectId ? harnessEnv(projectId) : null
+      const record = env && buildOfConversation(env, conversationId)
+      if (!projectId || !record || record.mode === 'alone') return
+      const summary = withDelivery(env, projectId, record, summaryOf(env, record))
+      if (began ? record.state === 'building' : summary.waits) broadcast({ type: 'spec_record_updated', projectId, ticketId: record.id, summary, timestamp: new Date().toISOString() } as unknown as WsMessage)
+    } catch (error) { console.warn(`[spec-state] what the delivery of the build in ${conversationId} waits for was not told:`, error instanceof Error ? error.message : error) } })
   }
   const defining = tieDefining({ db: registry.desktopDb, missions: agentChatManager, envFor: harnessEnv, moved: announceStanding })
   onBackgroundTurnEnded((conversationId) => defining.ended(conversationId, true))

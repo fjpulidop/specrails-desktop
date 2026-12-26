@@ -280,6 +280,8 @@ export interface SpecSummary {
   /** Saved to be built, and its building could not start. */
   notStarted?: { reason: string; code?: string }
   delivery?: { prUrl?: string; withOpenFindings?: boolean }
+  /** What its delivery waits for from the person, when nothing else is missing. Only where one Spec is told of (harness/runtime/delivery-waiting.ts). */
+  waits?: 'word' | 'findings'
   /** When the person last decided what its agent may have asked them: what it had asked before is answered. */
   decidedAt?: string
   /** What code alone says is missing before an Intent can be saved. */

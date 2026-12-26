@@ -64,7 +64,7 @@ export const GUIDE_TOPICS: readonly GuideTopic[] = [
   t('waiting-and-events', 'Waiting and events', 'following Specs, chains and missions without polling', [
     '`specrails_wait(until)` blocks until something changes, up to `timeoutMs` (default 25 s, max 45 s, within every client\'s tool timeout).',
     '',
-    '- `refs` + `for:"settled"` (default with refs): returns when each is finished or needs the person. A Spec settles when it is delivered, closed, discarded or stopped, or when an amendment waits for an answer. Already-settled refs return at once.',
+    '- `refs` + `for:"settled"` (default with refs): returns when each is finished or needs the person. A Spec settles when it is delivered, closed, discarded or stopped, when an amendment waits for an answer, or when only the person\'s word is missing to deliver it. Already-settled refs return at once.',
     '- Refs can be Specs, chains (`chain:<project>/K1`), missions, projects and clones.',
     '- No refs: wakes for anything app-wide that needs the person (`for:"needs_you"`).',
     '- `for:"changed"` returns on any transition; `for:"any"` combines both.',

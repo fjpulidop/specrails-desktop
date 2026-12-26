@@ -99,6 +99,26 @@ describe('specrails_wait(until)', () => {
     expect(needed.data.fired.map((item: { ref: string }) => item.ref).sort()).toEqual([specRef(2), specRef(2, WEB)])
   })
 
+  it('wakes when only the person is missing to deliver a Spec, and again after what they asked for then', async () => {
+    const { client, publish } = await setup()
+    publish(spec(1, 'building'))
+    await tick()
+    const working = await wait(client, { action: 'until', refs: [specRef(1)], timeoutMs: 1_000 })
+    expect(working.envelope.data).toMatchObject({ fired: [], timedOut: true })
+    let cursor: string = working.envelope.data.cursor
+    for (const [waits, move] of [['word', 'building'], ['findings', 'building'], ['word', 'delivered']] as const) {
+      publish(spec(1, move, { waits }))
+      const { envelope } = await wait(client, { action: 'until', refs: [specRef(1)], since: cursor })
+      expect(envelope.data.fired).toMatchObject([{ ref: specRef(1), status: 'ready_for_review', next: { tool: 'specrails_specs', args: { action: 'record', ref: specRef(1) } } }])
+      // Its agent goes on, and then it waits for them once more.
+      publish(spec(1, 'building'))
+      await tick()
+      cursor = envelope.data.cursor
+    }
+    const asked = await wait(client, { action: 'until', refs: [specRef(1)], timeoutMs: 1_000, since: cursor })
+    expect(asked.envelope.data.fired).toEqual([])
+  })
+
   it('says why a Spec stopped, and why a plan is held, as the window says it', async () => {
     const { client, publish } = await setup(), reason = async (message: unknown, ref: string) => { publish(message); await tick(); return (await wait(client, { action: 'until', refs: [ref], lang: 'es' })).envelope.data.fired[0].reason }
     expect(await reason(stopped(21, '6 turns in a row ended without anything changing.'), specRef(21))).toBe('El mismo fallo volvía una y otra vez y nada avanzaba.')

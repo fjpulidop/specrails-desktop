@@ -28,6 +28,15 @@ describe('buildDecisionState', () => {
     expect(hold('cardDeleted', 'es')).toMatchObject({ kind: 'stopped', code: 'cardDeleted', reason: expect.stringMatching(/^Se eliminó mientras se construía.*lánzala de nuevo/) })
   })
 
+  it('offers to deliver a Spec that only waits for the person\'s word, and asks before it goes out with findings open', () => {
+    const state = (summary: object) => buildDecisionState(projectSpec('spec:shop/1', { state: 'building', ...summary }), env('es'))
+    expect(state({})).toMatchObject({ status: 'running', recommended: 'state' })
+    for (const move of ['building', 'delivered']) expect(state({ state: move, waits: 'word' })).toMatchObject({ status: 'ready_for_review', recommended: 'deliver', hold: { kind: 'delivery', reason: expect.stringContaining('visto bueno') } })
+    const open = state({ waits: 'findings' })
+    expect(open).toMatchObject({ status: 'ready_for_review', offers: [{ id: 'deliver.with_findings' }, { id: 'open' }] })
+    expect(open.recommended ?? null).toBeNull()
+  })
+
   it('says why the agent of a stopped Spec could not work, which is what they can put right', () => {
     const hold = (code: string, reason: string): unknown => buildDecisionState(projectSpec('spec:shop/1', { state: 'stopped', stop: { rule: 'noProgress', reason, code, at: '' } }), env('es')).hold
     expect(hold('signin', 'The provider of its agent asks the person to sign in.')).toMatchObject({ kind: 'stopped', code: 'noProgress', reason: expect.stringMatching(/^Su agente no podía trabajar: tu proveedor de IA te pide que inicies sesión/) })
