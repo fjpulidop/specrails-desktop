@@ -58,7 +58,7 @@ import { setAgentChatManager } from './agent-chat-registry'
 import { publishMissionPlan } from './mission-plan'
 import { SessionRenewalCoordinator } from './session-renewal'
 import { SESSION_RENEWAL_DEFAULTS } from '../../../shared/session-renewal-settings'
-import { OPENING_NOTE, STOPPED_NOTE } from './agent-operator-prompt'
+import { OPENING_NOTE, OPENING_NOTE_CODEX, STOPPED_NOTE } from './agent-operator-prompt'
 import { FLOW_SESSION_BOUNDARY, type IntentTurn } from './flow-turn-context'
 import { MissionCoreSessions } from './mission-core-sessions'
 
@@ -295,6 +295,16 @@ describe('Intent turns in missions', () => {
     await manager.sendMessage(conversation.id, 'build it')
     await waitFor(() => doneCount() === 3)
     expect(last()).not.toContain(OPENING_NOTE)
+  })
+
+  it('asks it of Codex only for the turns that need a tool: it takes it to the letter, and announced every answer', async () => {
+    host.initialize = { ...host.initialize, drivers: [{ ...host.initialize.drivers[0]!, id: 'codex', displayName: 'Codex' }] }
+    const conversation = createAgentConversation(db, { provider: 'codex', model: 'gpt-6.2-sol' })
+    await manager.sendMessage(conversation.id, 'hello')
+    await waitFor(() => doneCount() === 1)
+    const sent = String((host.requests.filter((request) => request.method === 'session.send').at(-1)!.params.input as { text: string }).text)
+    expect(sent.endsWith(`${OPENING_NOTE_CODEX}\n\nhello`)).toBe(true)
+    expect(sent).not.toContain(OPENING_NOTE)
   })
 
   it('says after a stop, once, that what was asked in that turn is not pending, and nothing of it to who builds', async () => {
