@@ -128,6 +128,16 @@ const NOT_READ_YET_MS = 3_000
 /** From when on what the person writes can be about what they were shown at `shownAt`: what was sent sooner was typed before seeing it. */
 export const answersFrom = (shownAt: string): number => Date.parse(shownAt) + NOT_READ_YET_MS
 
+/** When its agent had last told them something that they could read before writing that message, wherever it was in the queue since. */
+export function toldBefore(db: DbInstance, conversationId: string, { messageId }: Pick<Said, 'messageId'>): string | undefined {
+  try {
+    const wrote = db.prepare('SELECT COALESCE(i.created_at, m.created_at) FROM agent_messages m LEFT JOIN agent_inputs i ON i.message_id = m.id WHERE m.id = ? AND m.conversation_id = ?').pluck().get(messageId, conversationId) as string | undefined
+    const readBy = wrote && new Date(Date.parse(isoOf(wrote)) - NOT_READ_YET_MS).toISOString().replace('T', ' ').replace('Z', '')
+    const told = readBy && db.prepare("SELECT created_at FROM agent_messages WHERE conversation_id = ? AND role = 'assistant' AND created_at <= ? ORDER BY created_at DESC, rowid DESC LIMIT 1").pluck().get(conversationId, readBy) as string | undefined
+    return told ? isoOf(told) : undefined
+  } catch { return undefined }
+}
+
 /** An assistant outside the app wrote it for the person, in a mission: its words, not theirs. */
 const fromOutside = (row: Row): boolean => row.surface === 'mcp' || (parseJson(row.input_options) as { surface?: unknown } | null)?.surface === 'mcp'
 /** The person pressed a button to go on with a turn that was cut, and the window worded it (`resumeQueueId` in the client). */

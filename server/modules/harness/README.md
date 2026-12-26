@@ -55,8 +55,10 @@ Specrails' own and not the agent's, and the tools the agent calls to reach them.
   ([`../specs/domain/spec-delivery.ts`](../specs/domain/spec-delivery.ts)). It takes the proofs
   that are still to be registered, and runs them in that same verification. It stops at
   the first step that fails and says exactly what. With the person present it stops before
-  publishing: their yes counts for the content they were asked about, and only with what they wrote
-  after being asked. What the Spec came to ask for while all this ran stops it too: nothing shows it
+  publishing: their yes counts with what they wrote after being asked, and for the content they had in front then:
+  the one they were asked about, or what became of it since when its agent had told them by the time they wrote
+  (`asItWasAt`: nothing in the checkouts was written later) and the review of it left nothing they have not been told.
+  What the Spec came to ask for while all this ran stops it too: nothing shows it
   and nobody reviewed it. So does anything written in a checkout meanwhile: only what was checked goes out.
   Remarks that take a minute stop it once too (`remarks`), when nobody is there to be asked: each is put right, or
   left with its reason (`left`), and delivered again it goes out.
@@ -169,7 +171,8 @@ Specrails' own and not the agent's, and the tools the agent calls to reach them.
   delivered is still on the branch they share. One that comes back before the Spec whose
   work is in that checkout waits for it, and one that comes back to a chain that had
   finished holds it: nothing starts until the person launches it again. A Spec that
-  another computer builds by itself is waited for only in its turn.
+  another computer builds by itself is waited for only in its turn. When its turn comes to an Intent that waits for
+  the person, the chain keeps which one and since when (`asking`): the notice on their phone is told from there.
 - [runtime/checkout-release.ts](runtime/checkout-release.ts): a day after a Spec is
   over, its checkouts are taken off the disk unless another Spec still needs them. One
   whose card was deleted for good is over too. Uncommitted work goes to a branch of its

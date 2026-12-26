@@ -287,12 +287,12 @@ describe('delivering a Spec', () => {
   it('takes the yes of the person only for the work they were asked about, and only with what they wrote then', async () => {
     const id = building('live')
     let wrote = ''
-    const d = deps({ whyNotTheirs: vi.fn(words => words === wrote ? null : 'That is not something they wrote since they were asked.') }), yes = (words = 'yes, go') => deliver(PERSON, env, id, d, { personSaidYes: true, words })
+    const d = deps({ theirYes: vi.fn(words => words === wrote ? {} : { no: 'That is not something they wrote since they were asked.' }) }), yes = (words = 'yes, go') => deliver(PERSON, env, id, d, { personSaidYes: true, words })
     // A yes from before there was anything to say yes to.
     expect(await yes()).toMatchObject({ delivered: false, step: 'confirmation' })
-    expect(d.whyNotTheirs).not.toHaveBeenCalled()
+    expect(d.theirYes).not.toHaveBeenCalled()
     expect(await yes()).toMatchObject({ delivered: false, step: 'confirmation', reason: expect.stringContaining('not something they wrote since') })
-    expect(d.whyNotTheirs).toHaveBeenCalledWith('yes, go', expect.stringMatching(/^\d{4}-/))
+    expect(d.theirYes).toHaveBeenCalledWith('yes, go', expect.stringMatching(/^\d{4}-/))
     expect(await yes('')).toMatchObject({ delivered: false, step: 'confirmation', reason: expect.stringContaining('copy it in words') })
     expect(env.verification.verify).toHaveBeenCalledTimes(1)
     wrote = 'yes, go'
@@ -304,7 +304,7 @@ describe('delivering a Spec', () => {
 
   it('takes the press that has its pull request put right as the yes to deliver it again, once, and only while they write nothing else', async () => {
     const id = building('live'), prUrl = 'https://github.com/acme/app/pull/1', said: string[] = [], wroteSince = vi.fn(() => false)
-    const d = deps({ publish: vi.fn(async () => ({ state: 'pr-created' as const, prUrl })), whyNotTheirs: () => 'Not theirs.', wroteSince }), press = (head: string) => resolveSpec(env, 'p1', id, { say: (_conversation, text) => { said.push(text) }, merge: async () => ({ merged: true }),
+    const d = deps({ publish: vi.fn(async () => ({ state: 'pr-created' as const, prUrl })), theirYes: () => ({ no: 'Not theirs.' }), wroteSince }), press = (head: string) => resolveSpec(env, 'p1', id, { say: (_conversation, text) => { said.push(text) }, merge: async () => ({ merged: true }),
       read: async url => ({ url, number: 1, state: 'conflict', draft: true, headSha: head.repeat(40), base: 'main', failing: [] }) } as never)
     expect(await deliver(PERSON, env, id, d, { byPerson: true })).toMatchObject({ delivered: true })
     await vi.waitFor(() => expect(new Date().toISOString() > loadSpec(env, id).record.delivery!.deliveredAt).toBe(true))

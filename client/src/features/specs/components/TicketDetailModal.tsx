@@ -622,15 +622,13 @@ export function TicketDetailModal({
                   </button>
                 </div>
               )}
-              {/* Status selector — manual transitions from the detail view.
-                  Jira-backed specs offer the board's REAL workflow statuses
-                  (transition rides the outbox); local specs offer the manual
-                  targets (never INTO on_review/draft — pipeline-owned). */}
-              <div>
-                <span className="text-label text-muted-foreground block mb-1.5">
-                  {t('fields.status')}
-                </span>
-                {isJiraBacked ? (
+              {/* A Jira spec moves through the board's REAL workflow statuses (the transition
+                  rides the outbox). Any other only follows its state, which the heading says. */}
+              {isJiraBacked && (
+                <div>
+                  <span className="text-label text-muted-foreground block mb-1.5">
+                    {t('fields.status')}
+                  </span>
                   <Select
                     value={jiraStatusValue || undefined}
                     disabled={readOnly || statusMoving || jiraStatuses === null}
@@ -652,10 +650,8 @@ export function TicketDetailModal({
                       ))}
                     </SelectContent>
                   </Select>
-                ) : (
-                  <SpecStateBadge ticketId={ticket.id} status={ticket.status} />
-                )}
-              </div>
+                </div>
+              )}
 
               {/* Priority selector */}
               <div>
