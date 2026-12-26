@@ -23,6 +23,13 @@ describe('mission delivery state', () => {
     expect(projectMissionState(facts({ deliveryHold: { kind: 'stuck', since: null } })).hold).toBeNull()
   })
 
+  it('what they say while it builds a Spec reaches the turn that runs, and waits when another mission builds it', () => {
+    const spec = { ref: 'spec:shop/7' as MissionFacts['ref'], state: 'building' }
+    const say = (patch: Partial<MissionFacts>) => projectMissionState(facts({ busy: true, ...patch })).offers.find((offer) => offer.id === 'send')
+    expect(say({ spec })).toMatchObject({ labelKey: 'missions.offer.steer', call: { args: { options: { deliveryMode: 'steer' } } } })
+    expect(say({ spec: { ...spec, mission: 'mission:c2' as MissionFacts['ref'] } })).toMatchObject({ labelKey: 'missions.offer.queue' })
+  })
+
   it('keeps the healed and continued rows as settled cards with their facts', () => {
     const cards = projectCards([
       { id: 'h', role: 'system', content: JSON.stringify({ kind: 'mission-healed', action: 'settled-turn', detail: 'released', at: 't1' }), created_at: 't1' },

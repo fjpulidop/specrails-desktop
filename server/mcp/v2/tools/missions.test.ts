@@ -689,6 +689,18 @@ describe('specrails_missions: get, cards and links', () => {
     expect(plain.envelope.state.offers.map((offer: Row) => offer.id)).not.toContain('spec')
   })
 
+  it('says in which mission a Spec goes on when another one took it up, and what is said here does not reach its build', async () => {
+    const id = mission(), other = mission()
+    missionSpecs.set(id, { id: 7, state: 'building', summary: { id: 7, state: 'building', conversationId: other, title: 'Dark mode', criteria: { total: 3, accepted: 3, proven: 1, judgement: 0 } } })
+    const plain = await missions({ action: 'get', ref: `mission:${id}` })
+    expect(plain.envelope.data.spec).toEqual({ ref: 'spec:shop-api/7', state: 'building', mission: `mission:${other}` })
+    const whole = await missions({ action: 'get', ref: `mission:${id}`, fields: ['spec'] })
+    expect(whole.envelope.data.spec).toMatchObject({ ref: 'spec:shop-api/7', mission: `mission:${other}`, title: 'Dark mode' })
+    // In the one it is in, nothing says so.
+    missionSpecs.set(other, { id: 7, state: 'building', summary: { id: 7, state: 'building', conversationId: other, title: 'Dark mode', criteria: { total: 3, accepted: 3, proven: 1, judgement: 0 } } })
+    expect((await missions({ action: 'get', ref: `mission:${other}` })).envelope.data.spec).toEqual({ ref: 'spec:shop-api/7', state: 'building' })
+  })
+
   it('detail adds cards, subagents, attachments, resources and processes (preview app URLs)', async () => {
     const id = mission()
     seedCards(id)
