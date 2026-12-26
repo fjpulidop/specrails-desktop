@@ -205,7 +205,9 @@ deadline ("before Friday") never hold it.
 To choose is to answer: "on its own", "here with me" or "just save it for later"
 are what is said to an agent that asks which way to have it built. They count to
 build or to save, and never to deliver; which one it is, the agent knows, for it
-asked.
+asked. So does "can you just save it?", which to deliver is a question. What
+stays on this computer is taken back with a press, and there the way they choose
+is enough for a second reading wherever it is in what they tell.
 
 What has no name in those words (to throw a Spec away, to close it, to erase
 something for good) goes through `readOrder`: a yes, or an order that the agent

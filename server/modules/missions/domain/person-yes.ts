@@ -175,13 +175,16 @@ function clausesOf(message: string): Clause[] {
   // and Japanese what asks is in any place, and says "whoever" as well as "who": it asks where the sentence ends.
   const goesOn = (clause: Clause, index: number): boolean => clause.bits.some(areSigns) ? all[index + 1]?.sentence === clause.sentence
     : all[index - 1]?.sentence === clause.sentence && !isWhole(all[index - 1]!)
-  return all.map((clause, index) => ({ ...clause, asked: clause.asked || (wonders(clause) && !goesOn(clause, index)) }))
+  // "Deliver it, ok?" asks nothing of what is done. "You deliver it, right?" and "can you deliver it, ok?" do.
+  const isBeforeTag = (clause: Clause): boolean => { const last = all.filter(({ sentence }) => sentence === clause.sentence).at(-1)!; return last !== clause && last.bits.every(bit => says(bit, 'heard')) }
+  return all.map((clause, index) => ({ ...clause, asked: (clause.asked && !isBeforeTag(clause)) || (wonders(clause) && !goesOn(clause, index)) }))
 }
 const HOLDS_NOTHING: ReadonlySet<WordKind> = new Set(['fine']), HOLDS_IT: ReadonlySet<WordKind> = new Set(['wait'])
-/** What they want is to have it done, or how: nothing is between that and the "I want" that is not understood. In Chinese and Japanese the "I want" may come after it. */
+/** What they want is to have it done, how, or when: nothing is between that and the "I want" that is not understood. In Chinese and Japanese the "I want" may come after it. */
 function isWhatTheyWant(bits: Bit[], at: number): boolean {
-  const leads = (others: Bit[]): boolean => says(others.find(other => !isKnown(other) || !says(other, 'fine') || says(other, 'how')), 'save', 'build', 'go', 'how')
-  return leads(bits.slice(at + 1)) || (areSigns(bits[at]!) && leads(bits.slice(0, at).reverse()))
+  const leads = (others: Bit[]): boolean => says(others.find(other => !isKnown(other) || !says(other, 'fine') || says(other, 'how')), 'save', 'build', 'go', 'how', 'later')
+  // "Here, better", and not "do it better".
+  return leads(bits.slice(at + 1)) || (areSigns(bits[at]!) && leads(bits.slice(0, at).reverse())) || (at === bits.length - 1 && says(bits[at - 1], 'how'))
 }
 /** What some words say, knowing what is beside them. */
 function inPlace(bit: Bit, before: Bit | undefined, after: Bit | undefined): Bit {
@@ -212,7 +215,7 @@ const NOTHING: Bit = { words: [], says: new Set() }
 /** They hold it: they say so, or they take an order back. */
 const isHeld = (clause: Clause): boolean => isPlain(clause, 'stop') || clause.bits.some((bit, at) => says(bit, 'no', 'stop', 'yet') && clause.bits.some((order, index) => says(order, ...ANY_ORDER) && (at <= index || clause.bits.slice(index, at).every(isKnown))))
 /** "…, ok?" after an order asks nothing. */
-const isTag = (clause: Clause): boolean => clause.asked && isWhole(clause) && has(clause, 'yes', 'thanks') && !has(clause, 'asks', 'could', ...ANY_ORDER)
+const isTag = (clause: Clause): boolean => clause.asked && isWhole(clause) && has(clause, 'yes', 'thanks', 'heard') && !has(clause, 'asks', 'could', ...ANY_ORDER)
 /** An order that stands, or a yes: where it is, whether nothing in it is left without understanding, whether something around it makes one doubt, and whether a "but" hangs on it. */
 interface Order { clause: Clause; isClear: boolean; isSure: boolean; hangs: boolean }
 /** Nothing it hangs on, in it or before it in its sentence, and nothing after it that takes it back. Why something is done, after it, is nothing of this. */
@@ -281,8 +284,16 @@ function readClauses(all: Clause[], act: YesTo, isLong: boolean): Reading {
     const last = said.filter(clause => isSaid(clause) && (has(clause, ...orders) ? standing(said, clause, orders, leaves, isLong) : !holds(clause) && opens(clause))).at(-1)
     return !!last && unknownIn(all.flatMap(({ bits }) => bits)) >= A_STORY && !all.slice(all.findIndex(({ bits }) => bits === last.bits) + 1).some(holds)
   }
-  const not = (why: NotYes): Reading => endsWithYes() ? 'look' : why
-  if (!said.length || (all.some(clause => clause.asked && !isTag(clause)) && !order && (leaves || !goes))) return not('question')
+  /** What stays here is taken back with a press. Where the order, or the way, is somewhere in what they tell and nothing weighs it, whoever asked reads it. "Here" is also where they are. */
+  const isTold = (): boolean => !leaves && unknownIn(all.flatMap(({ bits }) => bits)) >= A_STORY && !all.some(clause => has(clause, 'wait', 'first', 'told') || (clause.asked && !isTag(clause) && !has(clause, 'could')))
+    && all.some(clause => clause.bits.some(bit => says(bit, 'go', ...ORDERS[act]) || (says(bit, 'how') && !says(bit, 'fine'))) && !has(clause, 'no', 'stop', 'yet', 'when'))
+  const not = (why: NotYes): Reading => endsWithYes() || isTold() ? 'look' : why
+  const questions = all.filter(clause => clause.asked && !isTag(clause))
+  if (!said.length || (questions.length && !order && (leaves || !goes))) {
+    // "Can you just save it?" may be how they ask for it. To deliver, they are asked again.
+    const isRequest = (clause: Clause): boolean => isWhole(clause) && !has(clause, 'asks') && has(clause, 'go', 'how', ...ORDERS[act])
+    return !leaves && questions.length && questions.every(isRequest) && !said.some(clause => isHeld(clause) || has(clause, 'wait', 'first', 'told')) ? 'look' : not('question')
+  }
   // What is missing and they leave for another day is not asked for now.
   const wants = (clause: Clause): boolean => isPlain(clause, 'change') && !inSentenceOf(clause).slice(inSentenceOf(clause).indexOf(clause)).some(other => has(other, 'later', 'yet'))
   if (leaves && said.some(wants)) return not('more')
@@ -293,12 +304,13 @@ function readClauses(all: Clause[], act: YesTo, isLong: boolean): Reading {
   // "Go ahead, the photos are for another day": what is left for later may be another thing.
   const saves = act === 'build' ? best('save') : undefined
   if (saves) return goes && has(saves.clause, 'which') ? 'look' : 'only-save'
-  if (said.some(isHeld)) return not('wait')
+  if (said.some(isHeld)) return endsWithYes() ? 'look' : 'wait'
   const isAllKnown = said.every(clause => isWhole(clause) && (!has(clause, 'no', 'yet') || clause.bits.length === 1))
   if (goes && !leaves) return isPlainly(goes) ? 'yes' : 'look'
   // "On its own", "here, I want to watch": it answers which way to have it built, and whoever asked knows what they asked.
   // With a yes beside it ("yes, both of them") that is what it is.
-  if (!leaves && !(yes && isPlainly(yes)) && said.some((clause, at) => has(clause, 'how') && said.slice(0, at + 1).every(isWhole) && standing(said, clause, ['how'], leaves, isLong))) return 'look'
+  const opens = (clause: Clause): boolean => inSentenceOf(clause).slice(0, inSentenceOf(clause).indexOf(clause) + 1).every(isWhole)
+  if (!leaves && !(yes && isPlainly(yes)) && said.some(clause => has(clause, 'how') && opens(clause) && standing(said, clause, ['how'], leaves, isLong))) return 'look'
   if (goes) return !goes.isClear || goes.hangs ? not('more') : isAllKnown && isPlainly(goes) ? 'yes' : 'look'
   // "Yes, please do." as a sentence of its own is one whatever they tell in the others.
   const isApart = !!yes?.isClear && inSentenceOf(yes.clause).every(isWhole)

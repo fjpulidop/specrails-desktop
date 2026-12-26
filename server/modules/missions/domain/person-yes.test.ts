@@ -91,6 +91,7 @@ const TOLD_NOT: Record<'agree' | 'deliver', string[]> = {
   agree: [
     'Next week the spring stock arrives and I would rather not start anything new until then. It does look lovely, my sister said the same.',
     'La semana que viene llega el género de primavera y no quiero líos hasta entonces. Está muy bien explicado, eso sí.',
+    'No la construyas. Mi hermana llega el domingo con los niños y nos sentamos juntos, que a ella le gustan estas cosas.',
     'Mi socio dice que adelante, que él lo tiene clarísimo. Yo todavía no lo he leído entero, que hoy no he parado.',
     'Le plan est clair et ma fille est emballée. Je préfère quand même attendre lundi, le temps que le comptable me réponde.',
     'Klingt alles vernünftig. Meine Frau will es heute Abend noch lesen, vorher mache ich nichts, sonst gibt es Ärger.',
@@ -115,14 +116,18 @@ const TOLD_NOT: Record<'agree' | 'deliver', string[]> = {
 const WAYS: Record<'here' | 'alone' | 'save' | 'none', string[]> = {
   here: [
     'here with me', "let's do it together now", 'I want to watch it happen so lets do it together', 'live please', 'Aquí conmigo', 'Prefiero que lo montemos ahora los dos, así voy viendo.', 'los dos juntos', "Je préfère qu'on le construise ensemble tout de suite.", 'ici avec moi', 'zusammen, jetzt', 'Hier, ich will sehen wie das geht.',
+    'Ya se han ido. Aquí conmigo, que quiero verlo', 'aquí mejor, y así lo voy viendo',
     'Quero fazer contigo agora, para ir vendo.', 'aqui comigo', 'Preferisco costruirlo ora con te, così capisco.', 'qui con me', '咱们现在一起做吧', '就在这儿做，我看着', '一緒に作りましょう', 'ここで作ってください。見ながら確認したいです。',
   ],
   alone: [
     'on its own', 'Leave it building on its own please.', "I'd rather you did it alone", 'solo', 'Mejor constrúyela tú solo', 'Déjalo construyendo y luego lo miro.', 'Encárgate tú y me avisas cuando esté.', 'tout seul', 'Laisse-le se construire, je reviens plus tard.', 'alleine', 'Lass es einfach laufen.', 'sozinho', 'Deixa construindo que depois eu vejo.',
+    "I've got to go and unload a delivery, so you crack on without me. I'll have a look when the boxes are in.", 'My knees are killing me after standing all day. Can you just get on with it by yourself? I trust you.',
+    'Sie dürfen das gern selbstständig fertigstellen. Ich habe bis 18 Uhr durchgehend Kundschaft.', "C'era una coda assurda in posta. Comunque arrangiati pure, quando è pronto lo guardo.",
     'da solo', 'Pensaci tu, grazie.', 'vai avanti da solo poi guardo', '交给你了，做好了我再看。', '自动生成吧，我晚点来看。', '一人で作っておいて', '作っといて、あとで見ます',
   ],
   save: [
-    'Not today, keep it for later please.', 'Just save it for later', 'save it without building it', 'Mejor guardarlo.', 'Guárdala sin construir', 'Mejor para después, hoy no me da la vida', 'para luego', 'pas maintenant, mets-le de côté', "Enregistre-le pour plus tard, je n'ai pas le temps", 'heute nicht mehr, bitte aufheben', 'Nur speichern', 'agora não dá, guarda por favor', 'guarda pra depois',
+    'Not today, keep it for later please.', 'Just save it for later', 'save it without building it', 'Mejor guardarlo.', 'Guárdala sin construir', 'Mejor para después, hoy no me da la vida', 'Mejor otro día, que se me ha inundado el almacén y estoy fregando. No la borres, eh.', 'Guárdala, pero no construyas nada todavía', 'para luego', 'pas maintenant, mets-le de côté', "Enregistre-le pour plus tard, je n'ai pas le temps", 'heute nicht mehr, bitte aufheben', 'Nur speichern', 'agora não dá, guarda por favor', 'guarda pra depois',
+    'Can you file it for later? A kid has just been sick in the corridor and I am the only one here.', 'fica para outra altura, pode ser? estou com o bebé ao colo e só tenho uma mão',
     'oggi no, tienilo lì', 'Salvalo e basta', '今天没空，先帮我存一下。', '存着以后再说', 'あとでにするので保存してください。', '今日は時間ないから取っといて',
   ],
   none: [
@@ -205,6 +210,17 @@ describe('a yes in what the person writes', () => {
       // A question, also without its mark.
       ['deliver', 'Yes please. My mum, who trusts nothing with a screen, nodded at it.', 'look', 'Yes please. Who else trusts it', 'question'],
       ['build', '一起做', 'yes', '一起做和你自己做有啥区别', 'look'],
+      // "Ok?" asks whether they were heard, and "right?" whether it is so.
+      ['deliver', 'Deliver it, ok?', 'yes', 'You deliver it and they can see it, right?', 'question'],
+      ['deliver', 'entrega, tá?', 'yes', 'Can you deliver it, ok?', 'question'],
+      // A polite way of asking for what is only kept here, and a question about it.
+      ['save', 'Can you just save it for later?', 'look', 'Can you save it in another folder?', 'question'],
+      ['build', '¿Puedes hacerlo tú solo?', 'look', '¿Cuánto tarda si lo hace solo?', 'question'],
+      ['deliver', 'Deliver it.', 'yes', 'Can you deliver it?', 'question'],
+      // The way they choose somewhere in what they tell, and the same with something that weighs it.
+      ['build', 'I made myself a coffee and I am sitting down to do it with you. We open the gym at seven tomorrow', 'look', "I'm torn between letting you run with it and sitting down to do it with you. We open the gym at seven tomorrow", 'wait'],
+      // "Better" what comes after it, whatever that is.
+      ['save', 'Mejor otro día', 'look', 'Mejor con otro color', 'wait'],
       // With a yes, whichever way it is; by itself it is read by whoever asked.
       ['build', 'Sí, los dos', 'yes', 'Los dos', 'look'],
       ['build', 'Yes, on its own', 'yes', 'Yes, on its own. But wait for Ann', 'wait'],
