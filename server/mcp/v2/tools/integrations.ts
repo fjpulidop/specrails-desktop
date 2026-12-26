@@ -164,19 +164,28 @@ function repositoriesOf(ctx: V2CallContext, row: ProjectRow) {
   return getProjectRepositories(project as Parameters<typeof getProjectRepositories>[0])
 }
 
-interface CodeScope { row: ProjectRow; base: string; repositoryId?: string; multi: boolean }
+interface CodeScope {
+  row: ProjectRow; base: string; repositoryId?: string; multi: boolean
+  /** What says which repository a line found is of: nothing when there is no doubt, its name when no other has it. */
+  whose: readonly string[]
+}
 
+/** The repository a call names: by its id, its ref or, when no other of the project has it, its name. */
 function codeScope(ctx: V2CallContext, args: Row): CodeScope {
   const row = ctx.v2.project(args)
-  const raw = args.repository
-  const parsed = parseRef(raw)
-  const repositoryId = parsed?.kind === 'repository' ? parsed.id : str(raw)
+  const parsed = parseRef(args.repository)
+  const asked = parsed?.kind === 'repository' ? parsed.id : str(args.repository)
   const members = repositoriesOf(ctx, row)
-  if (repositoryId && !members.some((m) => m.id === repositoryId)) {
-    throw new V2ToolError('invalid_input', `Unknown repository "${repositoryId}".`, { choices: members.map((m) => ({ ref: formatRef('repository', m.id, row.slug), name: m.name })) })
+  const known = asked === undefined ? [] : members.filter((m) => m.id === asked)
+  const named = asked === undefined || known.length ? known : members.filter((m) => m.name.toLowerCase() === asked.toLowerCase())
+  if (asked !== undefined && named.length !== 1) {
+    const choices = (named.length ? named : members).map((m) => ({ ref: formatRef('repository', m.id, row.slug), name: m.name }))
+    throw named.length ? new V2ToolError('ambiguous', `Several repositories are named "${asked}": pass the ref of one.`, { choices }) : new V2ToolError('invalid_input', `Unknown repository "${asked}".`, { choices })
   }
+  const repositoryId = named[0]?.id
   const base = `/projects/${enc(row.id)}${repositoryId ? `/repositories/${enc(repositoryId)}` : ''}`
-  return { row, base, ...(repositoryId ? { repositoryId } : {}), multi: members.length > 1 }
+  const names = new Set(members.map((m) => m.name.toLowerCase())), multi = members.length > 1
+  return { row, base, ...(repositoryId ? { repositoryId } : {}), multi, whose: repositoryId || !multi ? [] : names.size === members.length ? ['repositoryName'] : ['repositoryId', 'repositoryName'] }
 }
 
 /** File reads in a multi-repository project need a repository; list the choices. */
@@ -185,6 +194,13 @@ function requireRepository(ctx: V2CallContext, scope: CodeScope): void {
     const members = repositoriesOf(ctx, scope.row)
     throw new V2ToolError('ambiguous', 'This project has several repositories; pass repository.', { choices: members.map((m) => ({ ref: formatRef('repository', m.id, scope.row.slug), name: m.name })) })
   }
+}
+
+/** A file as it is listed, without what is already known of it: the repository, when it is the one that was asked for. */
+function ofScope(entry: Row, scope: CodeScope): Row {
+  if (!scope.repositoryId) return entry
+  const { repositoryId: _repositoryId, repositoryName: _repositoryName, ...rest } = entry
+  return rest
 }
 
 /** Why a search did not look at everything, by the kind of reason; the rest are files that could not be read. */
@@ -379,7 +395,7 @@ export const integrationsTool = defineTool({
   owner: 'WP10',
   fields: {
     ...WRITE_FIELDS,
-    repository: z.string().describe('Repository id (multi-repo projects)'),
+    repository: z.string().describe('Repository name or id (multi-repo projects)'),
     query: z.string(),
     path: z.string(),
     id: z.string().describe('Plugin, webhook, device or Jira outbox id'),
@@ -670,17 +686,18 @@ export const integrationsTool = defineTool({
     // ── Code Explorer (read; summary regeneration is costly) ──
     code_tree: {
       tier: 'read',
-      doc: 'The file tree, every file by default. options: filter (all|touched-by-ai: files earlier AI runs touched, history), dir (one folder\'s own children, folders first; "." the root), withProvenance, ticketId, jobId. Pages with cursor.',
+      doc: 'The file tree, every file by default. path: one folder\'s own children, folders first ("." the root). options: filter (all|touched-by-ai: files earlier AI runs touched, history), at "build" (what a build starts from, which the folder may be behind), withProvenance, ticketId, jobId. Pages with cursor.',
       handler: async (ctx, args) => {
         const scope = codeScope(ctx, args)
         const options = optionsOf(args)
+        const dir = typeof options.dir === 'string' ? options.dir || '.' : str(args.path)
         const out = asRecord(await apiCall(ctx, 'GET', `${scope.base}/code/tree${qs({
-          filter: options.dir !== undefined ? 'all' : str(options.filter), dir: typeof options.dir === 'string' ? options.dir || '.' : undefined, withProvenance: options.withProvenance === true ? '1' : undefined, cursor: str(args.cursor),
+          filter: dir !== undefined ? 'all' : str(options.filter), dir, at: lookedAt(args), withProvenance: options.withProvenance === true ? '1' : undefined, cursor: str(args.cursor),
           limit: typeof args.limit === 'number' ? args.limit : 100, ticketId: num(options.ticketId), jobId: str(options.jobId),
         })}`))
-        const entries = asArray(out.entries).map(asRecord).map((entry) => options.withProvenance === true ? entry : { path: entry.path, kind: entry.kind, ...(entry.repositoryId ? { repositoryId: entry.repositoryId } : {}) })
+        const entries = asArray(out.entries).map((entry) => ofScope(asRecord(entry), scope)).map((entry) => options.withProvenance === true ? entry : { path: entry.path, kind: entry.kind, ...(entry.repositoryId ? { repositoryId: entry.repositoryId } : {}) })
         const cursor = str(out.nextCursor) ?? null
-        return result({ items: entries, ...(typeof out.dir === 'string' ? { dir: out.dir, total: out.total } : {}) }, {
+        return result({ items: entries, ...pick(out, ['at']), ...(typeof out.dir === 'string' ? { dir: out.dir, total: out.total } : {}) }, {
           summary: ctx.v2.t('integrations.summary.code_tree', { count: entries.length, more: cursor ? '+' : '' }),
           page: { cursor, truncated: Boolean(cursor) },
         })
@@ -696,7 +713,7 @@ export const integrationsTool = defineTool({
         const out = asRecord(scope.multi && !scope.repositoryId
           ? await apiCall(ctx, 'GET', `${scope.base}/code/discover${qs({ kind: 'find', q: query, limit, at: lookedAt(args) })}`)
           : await apiCall(ctx, 'GET', `${scope.base}/code/find${qs({ q: query, limit, at: lookedAt(args) })}`))
-        const items = asArray(out.matches ?? out.items ?? out.results)
+        const items = asArray(out.matches ?? out.items ?? out.results).map((item) => ofScope(asRecord(item), scope))
         return result({ items, truncated: out.truncated === true, ...pick(out, ['at']) }, { summary: ctx.v2.t('integrations.summary.code_find', { count: items.length, query: neutralize(query) }) })
       },
     },
@@ -711,8 +728,8 @@ export const integrationsTool = defineTool({
         const out = asRecord(scope.multi && !scope.repositoryId
           ? await apiCall(ctx, 'GET', `${scope.base}/code/discover${qs({ kind: 'search', ...params })}`)
           : await apiCall(ctx, 'GET', `${scope.base}/code/search${qs(params)}`))
-        const found = asArray(out.matches ?? out.results ?? out.items).map(asRecord)
-        const items = ctx.v2.view === 'detail' ? found : found.map((line) => pick(line, ['repositoryId', 'repositoryName', 'path', 'lineNumber', 'snippet']))
+        const found = asArray(out.matches ?? out.results ?? out.items).map((line) => ofScope(asRecord(line), scope))
+        const items = ctx.v2.view === 'detail' ? found : found.map((line) => pick(line, [...scope.whose, 'path', 'lineNumber', 'snippet']))
         return result({ items, truncated: out.truncated === true, ...pick(out, ['at', 'total', 'files', 'anyOf']), ...(out.truncated === true ? pick(out, ['truncationReasons', 'repositories']) : {}) }, {
           summary: searchSummary(ctx, query, out, items.length),
           untrusted: untrusted('/data/items/*/snippet'),
@@ -733,7 +750,7 @@ export const integrationsTool = defineTool({
         const out = asRecord(await withFindHint(path, () => apiCall(ctx, 'GET', `${scope.base}/code/file${qs({ path, startLine: start, endLine: end, startColumn: num(options.startColumn), expectedHash: str(options.expectedHash), at })}`), at))
         const total = out.totalLines ?? out.lineCount ?? '?'
         // fileHash: what options.expectedHash takes back; startColumn: where a page that resumes a split line starts.
-        const data = pick(out, ['path', 'at', 'content', 'startLine', 'startColumn', 'endLine', 'totalLines', 'nextLine', 'nextColumn', 'fileHash', 'truncated', 'language', 'repositoryId'])
+        const data = ofScope(pick(out, ['path', 'at', 'content', 'startLine', 'startColumn', 'endLine', 'totalLines', 'nextLine', 'nextColumn', 'fileHash', 'truncated', 'language', 'repositoryId']), scope)
         if (ctx.v2.view === 'detail') Object.assign(data, pick(out, ['summary', 'provenance']))
         return result(data, {
           summary: ctx.v2.t('integrations.summary.code_read', { path, start: Number(out.startLine ?? start), end: Number(out.endLine ?? end), total: String(total) }),

@@ -154,7 +154,7 @@ export function buildBaseNote(gaps: readonly FolderGap[]): string {
   const lines = gaps.map(({ name, ref, behind, ahead, files }) => `- ${name}: ${[...(behind ? [`${ref} is ${commits(behind)} ahead of the folder`] : [`a build starts from ${ref}`]), ...(ahead ? [`the folder has ${commits(ahead)} of its own that a build will not have`] : [])].join(', and ')}. ${files.length ? `Not the same: ${named(files)}` : 'No file is different'}.`)
   return [
     '### What a build starts from',
-    `A build is cut from the branch named here and not from the folder, which is theirs and stays as it is. What is not the same is out of date in the folder: look at it as a build will have it, with \`specrails_integrations\` (code_read, code_search, code_find) and \`options.at: "build"\`. Say to them in one line that their folder is not up to date and what you looked at.`,
+    `A build is cut from the branch named here and not from the folder, which is theirs and stays as it is. What is not the same is out of date in the folder: look at it as a build will have it, with \`specrails_integrations\` (code_read, code_search, code_find, code_tree), \`options.at: "build"\` and, as \`repository\`, the name it has here; leave \`project\` out, it is this one. Say to them in one line that their folder is not up to date and what you looked at.`,
     lines.join('\n'),
   ].join('\n\n')
 }
