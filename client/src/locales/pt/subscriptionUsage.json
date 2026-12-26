@@ -20,7 +20,7 @@
   "dataDetails": "Detalhes dos dados",
   "observed": "Última atualização bem-sucedida: {{time}}",
   "source": "Fonte: {{source}}",
-  "accountWide": "Inclui atividade fora do Specrails. Cada janela tem o seu próprio limite.",
+  "accountWide": "Inclui atividade fora do Specrails. Cada período tem o seu próprio limite.",
   "details": "Ver detalhes",
   "refreshing": "A atualizar uso…",
   "ready": "Uso atualizado",
@@ -30,7 +30,7 @@
     "session": "5 horas",
     "weekly": "7 dias",
     "monthly": "30 dias",
-    "window": "Janela"
+    "window": "Período"
   },
   "issues": {
     "cli-missing": "CLI não detetado",
