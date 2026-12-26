@@ -19,6 +19,7 @@ import { MISSION_PLAN_KIND, forgetMissionPlan } from '../../missions/runtime/mis
 import { TURN_WORK_KIND } from '../../missions/runtime/turn-rows'
 import { documentName, type Json, type JsonObject, type LocalName, type MissionAsk, type MissionDocument, type MissionMessage, type MissionUsage } from '../domain/contract'
 import { sameContent } from '../domain/merge'
+import { timeOf } from '../domain/notice-rule'
 import type { DocumentSource, ProjectComputers, SharedNames } from '../ports'
 import { isObject, without } from './kept-values'
 import { lastActivity } from './mission-space'
@@ -53,7 +54,9 @@ export interface MissionFilesDeps {
  * for as long as it weighs, between these two. That it starts, the first thing it says and that it ends go at once.
  */
 const BYTES_PER_MS = 4, LONGEST_REST_MS = 60_000
-export const SHORTEST_REST_MS = 10_000
+export const SHORTEST_REST_MS = 3_000
+/** Whoever has written in it from somewhere else is probably still in front of it there: for this long it weighs four times less. */
+const FOLLOWED_FOR_MS = 10 * 60_000, FOLLOWED_BYTES_PER_MS = 4 * BYTES_PER_MS
 /** Whoever hears of a new mission reads the whole list again: when many enter together, only of the newest is told. */
 const TOLD_ONE_BY_ONE = 5
 /**
@@ -303,7 +306,8 @@ export function createMissionFiles(deps: MissionFilesDeps): DocumentSource {
   const settled = new Map<string, { here: string; there: string | undefined }>()
   /** By mission, what was last told of it while its agent worked: how it was here, what the cloud had until then, when it left and for how long it rests. */
   const live = new Map<string, { since: string; here: string | undefined; there: string | undefined; at: number; rest: number }>()
-  const restOf = (content: Json): number => Math.min(LONGEST_REST_MS, Math.max(SHORTEST_REST_MS, Buffer.byteLength(JSON.stringify(content)) / BYTES_PER_MS))
+  const isFollowed = ({ messages }: MissionDocument): boolean => messages.some(({ byOrder, at }) => byOrder && now() - timeOf(at) < FOLLOWED_FOR_MS)
+  const restOf = (content: Json): number => Math.min(LONGEST_REST_MS, Math.max(SHORTEST_REST_MS, Buffer.byteLength(JSON.stringify(content)) / (isFollowed(content as unknown as MissionDocument) ? FOLLOWED_BYTES_PER_MS : BYTES_PER_MS)))
   function resting(id: string): { here: string | undefined; there: string | undefined } | undefined {
     const told = live.get(id)
     return told && told.since === toldWorking(id) && Math.abs(now() - told.at) < told.rest ? told : undefined

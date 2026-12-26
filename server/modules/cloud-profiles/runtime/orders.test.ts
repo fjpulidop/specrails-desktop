@@ -538,6 +538,22 @@ describe('the rhythm', () => {
     expect(server.requests.filter(request => request === 'GET /v1/profiles').length - asked).toBeGreaterThanOrEqual(3)
     await mac.cloud.stop()
   })
+  it('is close for two minutes after somebody writes in a mission from somewhere else', async () => {
+    const { mac, pc, onPc, ask } = await pair()
+    onPc.said.add(M, 'Hello')
+    await settle(pc, mac)
+    const { last } = mac.cloud.orders.asksOf(M)
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    void pc.cloud.start(); await pass(pc, 2)
+    mac.watched = pc.watched = false
+    await ask({ kind: 'mission.send', item: `mission/${M}`, text: 'Go on, please', seen: last! })
+    await pass(pc, 16)
+    const asks = async (seconds: number): Promise<number> => { const before = server.requests.length; await pass(pc, seconds); return server.requests.slice(before).filter(request => request === 'GET /v1/profiles').length }
+    expect(await asks(30)).toBeGreaterThanOrEqual(8)
+    await pass(pc, 90)
+    expect(await asks(30)).toBeLessThanOrEqual(2)
+    await pc.cloud.stop()
+  })
   it('leaves the mailbox alone while the server fails with it, and everything else goes on', async () => {
     const { mac, pc, onMac, ask } = await pair()
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
