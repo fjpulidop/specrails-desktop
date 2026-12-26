@@ -132,5 +132,7 @@
   "summary.session_renewed": "{{mission}} 根据交接在新会话中继续。",
   "summary.session_renewal_pending": "{{mission}} 的会话更新待定；以下结束后执行：{{waits}}。",
   "summary.session_renewal_none": "{{mission}} 没有可更新的会话。",
-  "summary.files": "找到 {{count}} 个与“{{query}}”匹配的文件。"
+  "summary.files": "找到 {{count}} 个与“{{query}}”匹配的文件。",
+  "word.named": "任务“{{title}}”",
+  "word.untitled": "这个任务"
 }

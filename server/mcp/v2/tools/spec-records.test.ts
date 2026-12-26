@@ -94,6 +94,22 @@ describe('specrails_specs(record)', () => {
     expect(api).toHaveBeenLastCalledWith(expect.anything(), 'PUT', '/projects/p1/spec-rules/noProgress', { value: null })
   })
 
+  it('says what became of the Spec, and of a delivery whether it went out', async () => {
+    const after = async (options: Record<string, unknown>, answered: Record<string, unknown>) => {
+      api.mockImplementation(async (_ctx, _method, path: string) => path.endsWith('/commands') ? { commands: [] } : answered)
+      const done = await action.handler(ctx(), { ref: 'spec:proj/7', options }) as { summary: string }
+      return done.summary
+    }
+    const now = (state: string) => ({ ...body, record: { ...body.record, state } })
+    expect(await after({ op: 'deliver' }, { delivered: true, pullRequests: [] })).toBe('specs.summary.now.delivered')
+    expect(await after({ op: 'deliver' }, { running: true, elapsedMs: 40_000 })).toBe('specs.summary.delivering')
+    expect(await after({ op: 'deliver' }, { delivered: false, step: 'verification', reason: 'npm test failed.' })).toBe('specs.summary.not_delivered')
+    for (const [op, state] of [['save', 'saved'], ['start', 'building'], ['stop', 'stopped'], ['take_back', 'stopped'], ['close', 'closed'], ['discard', 'discarded']]) expect(await after({ op }, now(state!))).toBe(`specs.summary.now.${state}`)
+    // An Intent that is taken up again is not anywhere else, and an edit only changes it.
+    expect(await after({ op: 'restore' }, now('intent'))).toBe('specs.summary.record_changed')
+    expect(await after({ op: 'dismiss', mark: 'M1' }, now('saved'))).toBe('specs.summary.record_changed')
+  })
+
   it('shows what a launch would run that was written elsewhere, and accepts what the person was shown', async () => {
     const waits = [{ hash: 'h1', kind: 'proof', spec: 7, criterionId: 'C1', repositoryId: 'r', command: 'npm', args: ['run', 'e2e'], cwd: 'web' }, { hash: 'h2', kind: 'verification', repositoryId: 'r', command: 'make', args: ['check'], env: ['DB'], from: { computer: 'Studio' } }]
     api.mockImplementation(async (_ctx, _method, path: string) => path.endsWith('/commands') ? { commands: waits } : path.endsWith('/accept') ? { commands: [waits[1]] } : body)

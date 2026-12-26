@@ -132,5 +132,7 @@
   "summary.session_renewed": "{{mission}} continúa en una sesión nueva a partir de su traspaso.",
   "summary.session_renewal_pending": "La renovación de {{mission}} está pendiente; se hará cuando termine: {{waits}}.",
   "summary.session_renewal_none": "No hay nada que renovar en {{mission}}.",
-  "summary.files": "Hay {{count}} archivo(s) que coinciden con «{{query}}»."
+  "summary.files": "Hay {{count}} archivo(s) que coinciden con «{{query}}».",
+  "word.named": "la misión «{{title}}»",
+  "word.untitled": "esta misión"
 }
