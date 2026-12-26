@@ -52,7 +52,7 @@ from `.git` files — the hook never spawns `git`. The shell reader
 (`domain/shell.ts`) splits commands on `;`, `&&`, `||`, `|`, `&`, newlines and
 parentheses, follows `cd`/`pushd`, strips wrappers (`sudo`, `env`, `command`,
 `timeout`, `nice`, assignments), reads nested scripts (`$(…)`, backticks,
-`bash -c`, `eval`) and does not read heredoc bodies as commands. It is a guard rail,
+`bash -c`, `powershell -Command`, `cmd /c`, `eval`) and does not read heredoc bodies as commands. It is a guard rail,
 not a sandbox: an agent determined to evade it (writing a script then running it) is
 out of scope.
 

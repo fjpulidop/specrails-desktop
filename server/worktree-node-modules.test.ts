@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import * as fs from 'fs'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
 import { spawnSync } from 'node:child_process'
@@ -33,6 +33,17 @@ function mkRepo(structure: string[]): void {
   }
 }
 
+/** Windows for somebody who is not its administrator: a folder can be linked, a single file cannot. */
+function withoutRights<T>(run: () => T): T {
+  const { platform } = process, link = fs.symlinkSync
+  Object.defineProperty(process, 'platform', { value: 'win32' })
+  const links = vi.spyOn(fs, 'symlinkSync').mockImplementation((target, at, type) => {
+    if (type !== 'junction') throw Object.assign(new Error(`EPERM: operation not permitted, symlink '${String(target)}' -> '${String(at)}'`), { code: 'EPERM' })
+    link(target, at, type)
+  })
+  try { return run() } finally { links.mockRestore(); Object.defineProperty(process, 'platform', { value: platform }) }
+}
+
 beforeEach(() => {
   baseRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'sr-nm-base-'))
   worktree = fs.mkdtempSync(path.join(os.tmpdir(), 'sr-nm-wt-'))
@@ -56,6 +67,22 @@ describe('linkNodeModulesIntoWorktree', () => {
     expect(fs.lstatSync(dest).isDirectory()).toBe(true)
     expect(fs.lstatSync(path.join(dest, 'left-pad')).isSymbolicLink()).toBe(true)
     expect(fs.existsSync(path.join(dest, 'left-pad', 'index.js'))).toBe(true)
+  })
+
+  it('copies on Windows what npm leaves next to the packages, when a single file cannot be linked there', () => {
+    mkRepo(['package.json', 'node_modules/left-pad/index.js', 'node_modules/@scope/kit/index.js', 'node_modules/.package-lock.json'])
+    fs.symlinkSync(path.join(baseRepo, 'gone'), path.join(baseRepo, 'node_modules', 'was-linked'), 'junction')
+    expect(withoutRights(() => linkNodeModulesIntoWorktree(baseRepo, worktree))).toMatchObject({ linked: ['node_modules'], warnings: [] })
+    const dest = path.join(worktree, 'node_modules')
+    for (const name of ['left-pad', '@scope/kit']) expect(fs.lstatSync(path.join(dest, name)).isSymbolicLink(), name).toBe(true)
+    expect(fs.lstatSync(path.join(dest, '.package-lock.json')).isFile()).toBe(true)
+    expect(fs.existsSync(path.join(dest, 'was-linked'))).toBe(false)
+    // It is as much ours as the links, until somebody changes it.
+    const ours = () => withoutRights(() => authenticateWarmNodeModulesLinks(baseRepo, worktree)).sort()
+    expect(ours()).toEqual(['node_modules/.package-lock.json', 'node_modules/@scope/kit', 'node_modules/left-pad'])
+    fs.writeFileSync(path.join(dest, '.package-lock.json'), '{"changed":true}')
+    expect(ours()).toEqual(['node_modules/@scope/kit', 'node_modules/left-pad'])
+    expect(fs.readFileSync(path.join(baseRepo, 'node_modules', '.package-lock.json'), 'utf8')).toBe('{}')
   })
 
   it('links nested package installs (client/node_modules) at the same relative path', () => {

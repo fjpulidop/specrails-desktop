@@ -3484,6 +3484,7 @@
     "dependencies": {
       "adapters/carry.ts": [
         "../../../providers/types",
+        "../../../util/link-entry",
         "../../../worktree-overlay",
         "../../agent-policy",
         "../domain",

@@ -5,8 +5,9 @@
  * project/local places Claude still reads (verified on Claude Code 2.1.337):
  * - `.claude/settings.local.json`: their hooks (chained beside Specrails'
  *   policy hook, never replacing it) and their enabled plugins;
- * - `.claude/{skills,agents,commands}/<name>`: links to their own entries,
- *   at the lowest priority (a project entry of the same name wins);
+ * - `.claude/{skills,agents,commands}/<name>`: links to their own entries
+ *   (copies of a single file, where Windows lets them link none), at the
+ *   lowest priority (a project entry of the same name wins);
  * - `.claude/rules/specrails-user-instructions.md`: their CLAUDE.md with its
  *   `@imports` inlined (a linked CLAUDE.md would lose relative imports).
  *
@@ -20,6 +21,7 @@ import fs from 'fs'
 import path from 'path'
 import type { ProviderUserEnvironment } from '../../../providers/types'
 import { updateClaudeLocalSettings } from '../../agent-policy'
+import { fileDigest, linkEntry } from '../../../util/link-entry'
 import { applyUserScopeOverlay, type OverlayUserScope, type UserScopeOverlayResult } from '../../../worktree-overlay'
 import {
   CARRIED_CHILDREN,
@@ -105,14 +107,20 @@ export function readCarriedScope(environment: ProviderUserEnvironment | undefine
 /** Sidecar in an app-owned dir: exactly what was carried there last. */
 export const APP_OWNED_SIDECAR = '.claude/specrails-user-environment.json'
 
-interface Sidecar { carried: CarriedLocalSettings | null; links: string[]; rule: boolean }
+/** `copies`: what could not be linked, with the digest of what was copied. */
+interface Sidecar { carried: CarriedLocalSettings | null; links: string[]; copies: Record<string, string>; rule: boolean }
+
+const isCarriedRel = (rel: string): boolean => !rel.split('/').includes('..')
 
 function readSidecar(dir: string): Sidecar {
   const raw = readJsonSync(path.join(dir, ...APP_OWNED_SIDECAR.split('/')))
   const record = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw as Record<string, unknown> : {}
   return {
     carried: parseCarriedSettings(record.carried),
-    links: Array.isArray(record.links) ? record.links.filter((rel): rel is string => typeof rel === 'string' && !rel.split('/').includes('..')) : [],
+    links: Array.isArray(record.links) ? record.links.filter((rel): rel is string => typeof rel === 'string' && isCarriedRel(rel)) : [],
+    copies: record.copies && typeof record.copies === 'object' && !Array.isArray(record.copies)
+      ? Object.fromEntries(Object.entries(record.copies).filter((entry): entry is [string, string] => typeof entry[1] === 'string' && isCarriedRel(entry[0])))
+      : {},
     rule: record.rule === true,
   }
 }
@@ -127,12 +135,15 @@ interface CarryResult {
 /**
  * Carry `scope` into an app-owned directory (null removes what an earlier
  * turn carried). Only Desktop writes there: entries are recognised by the
- * sidecar, never by guessing, and a non-link entry is never replaced.
+ * sidecar, never by guessing, and what is neither a link nor an unchanged copy
+ * of ours is never replaced.
  */
 export function carryIntoAppOwnedDir(dir: string, scope: CarriedScope | null): CarryResult {
   const result: CarryResult = { linked: 0, settings: 'none', instructions: false, warnings: [] }
   const previous = readSidecar(dir)
   const links: string[] = []
+  const copies: Record<string, string> = {}
+  const isOurCopy = (rel: string, dest: string): boolean => rel in previous.copies && fileDigest(dest) === previous.copies[rel]
   const wanted = new Set<string>()
   if (scope) {
     for (const child of scope.children) {
@@ -146,12 +157,14 @@ export function carryIntoAppOwnedDir(dir: string, scope: CarriedScope | null): C
         let current: string | null = null
         try { current = fs.lstatSync(dest).isSymbolicLink() ? path.resolve(path.dirname(dest), fs.readlinkSync(dest)) : 'other' } catch { /* absent */ }
         if (current === path.resolve(source)) { links.push(rel); continue }
-        if (current !== null && !(current !== 'other' && previous.links.includes(rel))) continue // not ours: left alone
+        if (current !== null && !(current === 'other' ? isOurCopy(rel, dest) : previous.links.includes(rel))) continue // not ours: left alone
+        // A copy follows the file it is of.
+        if (current === 'other' && fileDigest(source) === previous.copies[rel]) { copies[rel] = previous.copies[rel]!; continue }
         try {
           if (current !== null) fs.unlinkSync(dest)
           fs.mkdirSync(path.dirname(dest), { recursive: true, mode: 0o700 })
-          fs.symlinkSync(source, dest, process.platform === 'win32' && fs.statSync(source).isDirectory() ? 'junction' : undefined)
-          links.push(rel)
+          if (linkEntry(source, dest) === 'link') links.push(rel)
+          else copies[rel] = fileDigest(dest) ?? ''
         } catch (error) {
           result.warnings.push(`failed to link ${rel}: ${(error as Error).message}`)
         }
@@ -163,7 +176,12 @@ export function carryIntoAppOwnedDir(dir: string, scope: CarriedScope | null): C
     const dest = path.join(dir, ...rel.split('/'))
     try { if (fs.lstatSync(dest).isSymbolicLink()) fs.unlinkSync(dest) } catch { /* gone */ }
   }
-  result.linked = links.length
+  for (const rel of Object.keys(previous.copies)) {
+    const dest = path.join(dir, ...rel.split('/'))
+    try { if (!(rel in copies) && fs.lstatSync(dest).isFile() && isOurCopy(rel, dest)) fs.unlinkSync(dest) } catch { /* gone */ }
+  }
+  const copied = Object.keys(copies).length
+  result.linked = links.length + copied
 
   // The instructions rule.
   const rule = path.join(dir, '.claude', 'rules', USER_INSTRUCTIONS_RULE)
@@ -194,10 +212,10 @@ export function carryIntoAppOwnedDir(dir: string, scope: CarriedScope | null): C
 
   const sidecar = path.join(dir, ...APP_OWNED_SIDECAR.split('/'))
   try {
-    if (!next && links.length === 0 && !result.instructions) fs.rmSync(sidecar, { force: true })
+    if (!next && result.linked === 0 && !result.instructions) fs.rmSync(sidecar, { force: true })
     else {
       fs.mkdirSync(path.dirname(sidecar), { recursive: true, mode: 0o700 })
-      fs.writeFileSync(sidecar, `${JSON.stringify({ carried: next, links, rule: result.instructions }, null, 2)}\n`, { mode: 0o600 })
+      fs.writeFileSync(sidecar, `${JSON.stringify({ carried: next, links, ...(copied ? { copies } : {}), rule: result.instructions }, null, 2)}\n`, { mode: 0o600 })
     }
   } catch (error) {
     result.warnings.push(`failed to record the carried setup: ${(error as Error).message}`)

@@ -74,6 +74,19 @@ describe('what an agent hands to Specrails', () => {
     expect(asRead(String.raw`grep "a\.b" file`, own, 'darwin')).toBe(String.raw`grep "a\.b" file`)
   })
 
+  it('reads what Windows runs before it is quoted, and a quote that a backslash keeps in its word both ways', () => {
+    const { platform } = process
+    Object.defineProperty(process, 'platform', { value: 'win32' })
+    try {
+      for (const command of [
+        ['node', '-e', `fetch('${api('/api/cloud')}')`], `node -e "fetch(\\"${api('/api/cloud')}\\")"`,
+        ['powershell', '-Command', `Get-Content '${home}\\.specrails\\desktop.token'`], `robocopy "${home}\\.specrails\\" D:\\copy`,
+      ]) expect(refusedCommand(command, home), JSON.stringify(command)).toMatch(/off limits to agents/)
+      expect(refusedCommand('type "%F%"', home, { NOTE: "it's here", F: `${home}\\.specrails\\desktop.token` })).toMatch(/off limits to agents/)
+      for (const command of [['node', '-e', "console.log('it\\'s fine')"], 'node -e "console.log(\\"fine\\")"', 'dir "C:\\data\\"', ['type', 'C:\\data\\notes.txt']]) expect(refusedCommand(command, home), JSON.stringify(command)).toBeNull()
+    } finally { Object.defineProperty(process, 'platform', { value: platform }) }
+  })
+
   it('asks the disk once for each file and each folder, and a value that grows is let go', () => {
     const asked: string[] = [], known = new Map<string, string>()
     const resolve = (file: string): string => { asked.push(file); if (file === '/w' || file === '/') return file; throw new Error('not there') }

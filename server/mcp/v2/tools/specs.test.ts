@@ -378,8 +378,8 @@ describe('specrails_specs trash, purge, attachments', () => {
     const link = path.join(tmpDir, 'plain'), home = path.join(tmpDir, 'home')
     fs.mkdirSync(path.join(home, '.ssh'), { recursive: true })
     fs.writeFileSync(path.join(home, '.ssh', 'id_rsa'), 'KEY')
-    fs.symlinkSync(path.join(home, '.ssh'), link)
-    vi.stubEnv('HOME', home)
+    fs.symlinkSync(path.join(home, '.ssh'), link, 'junction')
+    for (const name of ['HOME', 'USERPROFILE']) vi.stubEnv(name, home)
     Object.assign(h.ctx, { firstPartyAgent: true, originConversationId: 'm1', requestProjectId: 'p1', agentMode: 'live' })
     try {
       for (const file of ['~/.ssh/id_rsa', '~/.specrails/../.ssh/id_rsa', path.join(link, 'id_rsa')]) {

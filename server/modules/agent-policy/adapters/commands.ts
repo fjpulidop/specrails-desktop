@@ -45,6 +45,12 @@ const factsIn = (cwd: string | null): OffLimitsFacts => {
 }
 const quoted = (word: string): string => `'${word.replace(/'/g, `'\\''`)}'`
 
+/** A line of Windows, in the two ways a `\"` of it can be meant: a folder that ends there, or a quote that stays in its word. */
+function linesAsRead(line: string, home: string): string[] {
+  const kept = line.split('\\"')
+  return process.platform === 'win32' && kept.length > 1 ? [asRead(line, home), kept.map((part) => asRead(part, home)).join('\\"')] : [asRead(line, home)]
+}
+
 /**
  * Why an agent's command is not run, or null. A list is an executable and its arguments, which no shell opens. `cwd`: where it
  * will run, which is what its relative paths are read from; null when that is not known. `env`: what is set for it.
@@ -52,9 +58,14 @@ const quoted = (word: string): string => `'${word.replace(/'/g, `'\\''`)}'`
 export function refusedCommand(command: string | readonly string[], cwd: string | null, env: Readonly<Record<string, string>> = {}): string | null {
   if (!isAgentPolicyHookEnabled()) return null
   const line = typeof command === 'string' ? command : command.map(quoted).join(' ')
-  const given = Object.entries(env).filter(([name]) => /^[A-Za-z_]\w*$/.test(name)).map(([name, value]) => `${name}=${quoted(value)} `).join('')
-  const decision = evaluateOffLimits(asRead(given + line, os.homedir()), factsIn(cwd))
-  return decision && `${decision.reason} Refused: ${line.length > 200 ? `${line.slice(0, 200)}…` : line}`
+  // A word is read before it is quoted: what quotes it is ours, and no path.
+  const home = os.homedir(), facts = factsIn(cwd), word = (text: string): string => quoted(asRead(text, home))
+  const given = Object.entries(env).filter(([name]) => /^[A-Za-z_]\w*$/.test(name)).map(([name, value]) => `${name}=${word(value)} `).join('')
+  for (const read of typeof command === 'string' ? linesAsRead(command, home) : [command.map(word).join(' ')]) {
+    const decision = evaluateOffLimits(given + read, facts)
+    if (decision) return `${decision.reason} Refused: ${line.length > 200 ? `${line.slice(0, 200)}…` : line}`
+  }
+  return null
 }
 
 /** The folders where a check of a project may run: a Spec's checkout, also of one of several repositories, and the project's own. */

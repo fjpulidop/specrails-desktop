@@ -2,7 +2,8 @@
  * Reuse installed packages without sharing tool caches with the base checkout.
  * Each worktree owns its node_modules directory; package entries remain links,
  * while .vite, .vite-temp and .cache are local writable directories. No install,
- * dependency copy or permission broadening is performed. Legacy whole-directory
+ * dependency copy or permission broadening is performed (a single file next to
+ * the packages is copied where Windows lets link none). Legacy whole-directory
  * links are migrated only after their exact source has been authenticated.
  *
  * Cleanup authority covers individual source-anchored links, never the entire
@@ -19,6 +20,7 @@ import { createHash } from 'crypto'
 import * as fs from 'fs'
 import * as path from 'path'
 import { checkoutSubdirectory } from './util/checkout-path'
+import { fileDigest, linkEntry } from './util/link-entry'
 
 interface NodeModulesLinkResult {
   /** Worktree-relative dependency directories prepared by THIS call. */
@@ -289,6 +291,7 @@ export function authenticateWarmNodeModulesLinks(
           const entryRel = `${rel}/${name}`
           const entry = authenticate(entryRel)
           if (entry) { owned.add(entry); continue }
+          if (isCopiedEntry(path.join(baseRepo, ...entryRel.split('/')), path.join(dest, name))) { owned.add(project(entryRel)); continue }
           // Scoped package parents are local too; never follow foreign symlinks.
           if (name.startsWith('@') && fs.lstatSync(path.join(dest, name)).isDirectory()) {
             for (const scoped of fs.readdirSync(path.join(dest, name))) {
@@ -303,9 +306,18 @@ export function authenticateWarmNodeModulesLinks(
   return [...owned]
 }
 
+/** Next to the packages there are single files (what npm, yarn or pnpm installed): on Windows they may have to be copies. */
 function linkDependencyEntry(source: string, destination: string): void {
-  fs.symlinkSync(source, destination, process.platform === 'win32'
-    ? (isDir(source) ? 'junction' : 'file') : undefined)
+  // What was linked there and is gone has nothing to copy.
+  if (process.platform === 'win32' && !fs.existsSync(source)) return
+  linkEntry(source, destination)
+}
+
+/** A copy that `linkDependencyEntry` made on Windows and nobody has changed since. */
+function isCopiedEntry(source: string, destination: string): boolean {
+  if (process.platform !== 'win32' || !fs.lstatSync(destination).isFile()) return false
+  const digest = fileDigest(destination)
+  return digest !== null && digest === fileDigest(source)
 }
 
 function createLocalDependencyTree(source: string, destination: string): void {

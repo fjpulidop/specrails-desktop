@@ -68,7 +68,7 @@ export function parseBrowseArgs(argv: readonly string[]): BrowseOptions {
     }
     switch (flag) {
       case '-h': case '--help': options.help = true; break
-      case '--url': options.url = value(); break
+      case '--url': options.url = pageUrl(value()); break
       case '--start': options.start = value(); break
       case '--start-timeout': options.startTimeoutMs = millis(value(), flag, 600_000); break
       case '--timeout': options.timeoutMs = millis(value(), flag, 300_000); break
@@ -131,6 +131,17 @@ function isPrivateHost(host: string): boolean {
   return value.endsWith('.local') || value.endsWith('.internal') || value === 'metadata.google.internal'
 }
 
+/** The page as the browser takes it: the shell that Git brings to Windows writes `C:/` as `/c/`. */
+function pageUrl(raw: string): string {
+  return process.platform === 'win32' ? raw.replace(/^file:\/\/\/([a-z])(?=\/)/i, 'file:///$1:') : raw
+}
+
+/** The file that a file:// URL names: on Windows its drive comes after a slash. */
+function fileOf(url: URL): string {
+  const named = decodeURIComponent(url.pathname)
+  return process.platform === 'win32' ? named.replace(/^\/(?=[a-z]:)/i, '') : named
+}
+
 function within(root: string, file: string): boolean {
   const relative = path.relative(root, file)
   return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative))
@@ -151,7 +162,7 @@ export function refusedUrl(raw: string, policy: UrlPolicy): string | null {
   if (url.protocol === 'data:' || url.protocol === 'blob:' || url.protocol === 'about:') return null
   if (url.protocol === 'file:') {
     let file: string
-    try { file = policy.realpath(decodeURIComponent(url.pathname)) } catch { return `${url.pathname} does not exist` }
+    try { file = policy.realpath(fileOf(url)) } catch { return `${url.pathname} does not exist` }
     return policy.roots.some((root) => within(root, file)) ? null : `${file} is outside this run's repositories`
   }
   if (url.protocol !== 'http:' && url.protocol !== 'https:' && url.protocol !== 'ws:' && url.protocol !== 'wss:') return `${url.protocol} URLs are not allowed`

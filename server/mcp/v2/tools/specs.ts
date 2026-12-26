@@ -6,7 +6,7 @@ import { F, WRITE_FIELDS, optionsOf, resolveFields } from '../core/views'
 import { asRecord, clip } from '../core/text'
 import { V2ToolError, result, type ResultMeta } from '../core/envelope'
 import { decodeCursor, encodeCursor, pageOf } from '../core/cursor'
-import { formatRef, parseRef, type Ref } from '../core/refs'
+import { formatRef, parseRef, type Ref, writtenPath } from '../core/refs'
 import { specStatusWord } from '../core/lang'
 import { untrusted, neutralize } from '../core/untrusted'
 import { approxTokens } from '../core/size-guard'
@@ -555,7 +555,7 @@ async function attachFile(ctx: V2CallContext, args: Row): Promise<unknown> {
     buffer = Buffer.from(options.base64, 'base64')
     name = path.basename(file)
   } else {
-    const resolved = path.resolve(file.replace(/^~(?=$|\/)/, process.env.HOME ?? '~'))
+    const resolved = writtenPath(file)
     const refused = ctx.firstPartyAgent === true ? refusedFile(resolved) : null
     if (refused) throw new V2ToolError('unauthorized', refused)
     const stat = await fs.promises.stat(resolved).catch(() => null)

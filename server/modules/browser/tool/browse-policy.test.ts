@@ -58,6 +58,20 @@ describe('refusedUrl', () => {
     expect(refusedUrl('file:///etc/hosts', policy)).toMatch(/outside/)
     expect(refusedUrl(`file://${root}/link.html`, { ...policy, realpath: () => '/etc/passwd' })).toMatch(/outside/)
   })
+  it('names a file of Windows by its drive, also as the shell of Git writes it', () => {
+    const { platform } = process
+    Object.defineProperty(process, 'platform', { value: 'win32' })
+    try {
+      const asked: string[] = []
+      const there = { ...policy, realpath: (file: string) => { asked.push(file); return file.startsWith('C:/runs/r1/') ? `${root}/index.html` : '/elsewhere/index.html' } }
+      expect(refusedUrl('file:///C:/runs/r1/my%20page.html', there)).toBeNull()
+      expect(refusedUrl(parseBrowseArgs(['--url', 'file:///C:/other/index.html']).url!, there)).toMatch(/outside/)
+      expect(parseBrowseArgs(['--url', 'file:///c/runs/r1/index.html']).url).toBe('file:///c:/runs/r1/index.html')
+      expect(asked).toEqual(['C:/runs/r1/my page.html', 'C:/other/index.html'])
+      Object.defineProperty(process, 'platform', { value: 'linux' })
+      expect(parseBrowseArgs(['--url', 'file:///c/runs/index.html']).url).toBe('file:///c/runs/index.html')
+    } finally { Object.defineProperty(process, 'platform', { value: platform }) }
+  })
   it('reads the run roots from the cwd, the repo dir and the declared repositories', () => {
     expect(runRoots('/w', { SPECRAILS_REPO_DIR: '/repo', SPECRAILS_REPOSITORIES: JSON.stringify([{ id: 'a', path: '/a' }, { id: 'b' }]) })).toEqual(['/w', '/repo', '/a'])
     expect(runRoots('/w', { SPECRAILS_REPOSITORIES: 'not json' })).toEqual(['/w'])

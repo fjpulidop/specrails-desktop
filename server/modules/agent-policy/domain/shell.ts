@@ -4,7 +4,7 @@
  * It is NOT a shell: it splits a command line into simple commands, removes
  * quotes, expands only `~` / `$HOME` (everything else that would expand is
  * marked `dynamic`), records redirect targets, follows `cd` for the following
- * commands, and surfaces nested scripts (`$(…)`, backticks, `bash -c '…'`,
+ * commands, and surfaces nested scripts (`$(…)`, backticks, `bash -c '…'`, `cmd /c "…"`,
  * `eval …`) so the rules can read them too. Heredoc bodies are data: they are
  * kept apart, with the command that reads them. Pure; never throws for any input (unbalanced quotes simply end the
  * word at the end of the text).
@@ -53,6 +53,8 @@ interface ShellContext {
 const SEPARATORS = new Set([';', '&', '&&', '||', '|', '|&', '\n', '(', ')'])
 const WRAPPERS = new Set(['sudo', 'doas', 'command', 'builtin', 'exec', 'nohup', 'time', 'nice', 'env', 'timeout', 'stdbuf', 'caffeinate'])
 const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'fish'])
+/** The shells of Windows: a script comes to them in one word, with an option before it or none. */
+const WINDOWS_SHELL = /^(?:cmd|powershell|pwsh)(?:\.exe)?$/i
 /** `$SPECRAILS_BROWSE`, by its variable or by its name. */
 const BROWSE_TOOL = /^(?:\$\{?SPECRAILS_BROWSE\}?|specrails-browse(?:\.cmd)?)$/
 const DECLARES = new Set(['export', 'local', 'declare', 'typeset', 'readonly'])
@@ -410,6 +412,7 @@ export function readScript(script: string, ctx: ShellContext, depth = 0): Simple
       }
       if (inner) open(inner, head === 'eval' ? norm.words.slice(1).map((w) => w.text) : [inner])
     }
+    if (head && WINDOWS_SHELL.test(head)) for (const word of norm.words.slice(1)) if (/\s/.test(word.text)) open(word.text, [word.text])
     // The run's browser tool starts the project's app with a line of its own.
     if (head && BROWSE_TOOL.test(head)) for (const [at, word] of norm.words.entries()) if (norm.words[at - 1]?.text === '--start') open(word.text, [word.text])
     words = []

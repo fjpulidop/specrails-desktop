@@ -50,7 +50,7 @@ export function placeIn(repositories: readonly LookedAtRepository[], gaps: reado
     return { repository, relative }
   }
   return (written, named) => {
-    const whole = written.trim().replace(/^~(?=\/)/, os.homedir())
+    const whole = written.trim().replace(/^~(?=[\\/])/, () => os.homedir())
     const first = repositories.find(repository => named !== undefined && (repository.id === named || repository.name.toLowerCase() === named.toLowerCase()))
     for (const text of new Set([whole, whole.replace(LINES, '')])) {
       for (const each of first ? [first, ...repositories.filter(item => item !== first)] : repositories) {

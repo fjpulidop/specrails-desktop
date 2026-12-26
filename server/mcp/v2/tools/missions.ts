@@ -9,7 +9,7 @@ import { F, WRITE_FIELDS, optionsOf, resolveFields } from '../core/views'
 import { waitMsOf as boundedWaitMs } from '../core/bus'
 import { V2ToolError, isV2Result, oneLine, result } from '../core/envelope'
 import { decodeCursor, encodeCursor, pageOf } from '../core/cursor'
-import { formatRef, type Ref } from '../core/refs'
+import { formatRef, type Ref, writtenPath } from '../core/refs'
 import type { Translate } from '../core/lang'
 import { turnEndWords } from '../core/turn-end'
 import { neutralize, untrusted } from '../core/untrusted'
@@ -559,7 +559,7 @@ async function readUpload(ctx: V2CallContext, args: Row): Promise<{ buffer: Buff
     name = path.basename(file)
     if (buffer.length > ATTACH_INLINE_MAX) throw new V2ToolError('invalid_input', ctx.v2.t('missions.error.file_too_large', { max: 5 }))
   } else {
-    const resolved = path.resolve(file.replace(/^~(?=$|\/)/, process.env.HOME ?? '~'))
+    const resolved = writtenPath(file)
     const refused = ctx.firstPartyAgent === true ? refusedFile(resolved) : null
     if (refused) throw new V2ToolError('unauthorized', refused)
     const stat = await fs.promises.stat(resolved).catch(() => null)

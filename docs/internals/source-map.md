@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1794 source/build files. Nearby tests are linked where names
+Includes 1795 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -2398,6 +2398,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [git-invocation.ts](../../server/util/git-invocation.ts) · [test](../../server/util/git-invocation.test.ts)
 - [git-remote.ts](../../server/util/git-remote.ts)
 - [github-url.ts](../../server/util/github-url.ts)
+- [link-entry.ts](../../server/util/link-entry.ts) · [test](../../server/util/link-entry.test.ts)
 - [local-day.ts](../../server/util/local-day.ts)
 - [log-rejection.ts](../../server/util/log-rejection.ts)
 - [paced.ts](../../server/util/paced.ts) · [test](../../server/util/paced.test.ts)

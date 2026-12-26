@@ -233,7 +233,7 @@ All are on unless set as shown.
 | `SPECRAILS_BROWSER_CAPTURE=false` | No embedded browser capture |
 | `SPECRAILS_TERMINAL_PANEL=false` | No terminal panel |
 | `SPECRAILS_WORKTREE_PREPARATION=false` | Checkouts are created with a plain `git worktree add` |
-| `SPECRAILS_WORKTREE_NODE_MODULES=false` | Checkouts do not link the repository's `node_modules` |
+| `SPECRAILS_WORKTREE_NODE_MODULES=false` | Checkouts do not link the repository's `node_modules` (each package is a link; a single file next to them is a copy where Windows lets link none) |
 | `SPECRAILS_LEGACY_MIGRATION=false` | Data an older version kept inside a repository (`.specrails/`) is not moved to the project's workspace |
 | `SPECRAILS_ALLOW_LOCAL_WEBHOOKS=1` | Development only: webhooks may target loopback |
 
