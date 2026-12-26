@@ -50,7 +50,7 @@ describe('while the files of a Spec are read', () => {
 })
 
 describe('the person launches a Spec', () => {
-  it.each([['as they launch it', 0], ['a minute after', 1]] as const)('and writes to it %s, and leaves: it goes back to its rail and is delivered', { timeout: 60_000 }, async (_, minutes) => {
+  it.each([['as they launch it', 0], ['a minute after', 1]] as const)('and writes to it %s, and leaves: it goes back to its rail and is delivered', async (_, minutes) => {
     app = await unattended({ places: 1 })
     const id = app.rail()
     app.engine.answers = turn => turn.text.includes('By the way') ? { kind: 'idles', minutes: 1 } : { kind: 'works', minutes: 20, delivers: true }
@@ -60,7 +60,7 @@ describe('the person launches a Spec', () => {
     expect(app.record(id).state).toBe('delivered')
   })
 
-  it('and writes to it while it works, and another one takes its place: it goes back in line, and no more of them work than there are places', { timeout: 60_000 }, async () => {
+  it('and writes to it while it works, and another one takes its place: it goes back in line, and no more of them work than there are places', async () => {
     app = await unattended({ places: 1 })
     const id = app.rail(), other = app.rail()
     app.engine.answers = turn => turn.text.includes('By the way') ? { kind: 'idles', minutes: 1 } : { kind: 'works', minutes: 20, delivers: app.turnsOf(other).length > 4 }

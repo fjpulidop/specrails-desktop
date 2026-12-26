@@ -20,7 +20,7 @@ describe('a lid that is closed', () => {
     expect(app.standing(id)).toBe('working')
   })
 
-  it('a dozen times in a day does not stop what was being built', { timeout: 60_000 }, async () => {
+  it('a dozen times in a day does not stop what was being built', async () => {
     app = await unattended({ places: 2 })
     const ids = Array.from({ length: 3 }, () => app.rail('shop', { minutes: 240 }))
     app.engine.answers = () => ({ kind: 'works', minutes: 30, delivers: true })

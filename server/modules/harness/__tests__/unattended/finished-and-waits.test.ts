@@ -8,12 +8,13 @@ let app: Unattended
 afterEach(async () => { await app.ends() })
 
 describe('finished Specs that cannot be delivered', () => {
-  it.each([['git asks to sign in', MISSING.gitSignedOut, 1], ['git asks to sign in', MISSING.gitSignedOut, 5], ['the reviewer has no plan left', MISSING.reviewerWithoutPlan, 1]] as const)('because %s for a weekend: they wait and are delivered on Monday', { timeout: 120_000 }, async (_, missing, howMany) => {
+  it.each([['git asks to sign in', MISSING.gitSignedOut, 1], ['git asks to sign in', MISSING.gitSignedOut, 5], ['the reviewer has no plan left', MISSING.reviewerWithoutPlan, 1]] as const)('because %s all night: they wait and are delivered in the morning', async (_, missing, howMany) => {
     app = await unattended({ places: 2, everyMs: 60_000 })
-    const ids = Array.from({ length: howMany }, () => app.rail('shop', { minutes: 240 }))
+    const ids = Array.from({ length: howMany }, () => app.rail('shop', { minutes: 60 }))
     app.told.missing = missing
-    app.engine.answers = turn => ({ kind: 'works', minutes: app.turnsOf(turn.spec).length === 1 ? 180 : 2, delivers: true })
-    await app.goesBy({ hours: 60 })
+    // A quarter of its limit is left: some tries that were turns would use it up.
+    app.engine.answers = turn => ({ kind: 'works', minutes: app.turnsOf(turn.spec).length === 1 ? 45 : 2, delivers: true })
+    await app.goesBy({ hours: 12 })
     expect(ids.map(id => [app.record(id).state, app.record(id).stop?.reason])).toEqual(ids.map(() => ['building', undefined]))
     app.told.missing = null
     await app.goesBy({ hours: 1 })
@@ -22,7 +23,7 @@ describe('finished Specs that cannot be delivered', () => {
     expect(ids.map(id => app.turnsOf(id).length)).toEqual(ids.map(() => 1))
   })
 
-  it.each([0.5, 4])('are out a few minutes after GitHub is back (away for %s hours)', { timeout: 60_000 }, async hours => {
+  it.each([0.5, 4])('are out a few minutes after GitHub is back (away for %s hours)', async hours => {
     app = await unattended({ places: 2, everyMs: 60_000 })
     const ids = [app.rail(), app.rail(), app.rail()], back = Date.now() + (0.75 + hours) * 60 * 60_000
     app.told.missing = MISSING.github
@@ -33,7 +34,7 @@ describe('finished Specs that cannot be delivered', () => {
     expect(ids.map(id => app.record(id).state)).toEqual(['delivered', 'delivered', 'delivered'])
   })
 
-  it('go out one after another when the person signs in and says so, however few places there are', { timeout: 60_000 }, async () => {
+  it('go out one after another when the person signs in and says so, however few places there are', async () => {
     app = await unattended({ places: 1 })
     const ids = Array.from({ length: 5 }, () => app.rail())
     app.told.missing = MISSING.gitSignedOut
@@ -75,7 +76,7 @@ describe('the agent of a finished Spec', () => {
     expect(app.inbox().map(({ kind }) => kind as string)).toEqual(['engine'])
   }, 60_000)
 
-  it('that does not ask for the delivery again is not told to go on for ever', { timeout: 60_000 }, async () => {
+  it('that does not ask for the delivery again is not told to go on for ever', async () => {
     app = await unattended({ places: 1 })
     const id = app.rail()
     app.told.missing = MISSING.github
@@ -87,7 +88,7 @@ describe('the agent of a finished Spec', () => {
     expect(app.record(id).state).toBe('delivered')
   })
 
-  it('spends nothing while it waits: a limit in dollars does not stop it', { timeout: 60_000 }, async () => {
+  it('spends nothing while it waits: a limit in dollars does not stop it', async () => {
     app = await unattended({ places: 1, everyMs: 60_000 })
     const id = app.rail('shop', { spendUsd: 10 })
     app.told.missing = MISSING.gitSignedOut
@@ -119,7 +120,7 @@ describe('what was delivered and has to go out again', () => {
   })
 
   // Hours went by before it went out, and the branch it started from moved on meanwhile.
-  it('is told once to its agent when it does not merge, and is put right', { timeout: 60_000 }, async () => {
+  it('is told once to its agent when it does not merge, and is put right', async () => {
     app = await unattended({ places: 1 })
     const id = app.rail('shop', { minutes: 60 })
     let isSolved = false

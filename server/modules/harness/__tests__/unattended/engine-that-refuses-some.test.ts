@@ -10,7 +10,7 @@ const states = (ids: readonly number[], project = 'shop') => ids.map(id => [app.
 describe('the engine refuses two Specs and would answer the rest', () => {
   it.each([
     [1, { kind: 'fails', ...WORDS.overloaded }], [2, { kind: 'fails', ...WORDS.overloaded }], [2, { kind: 'fails', text: 'Execution error: the settings of this project could not be read' }],
-  ] as const)('and the others are built, with %i at a time (%o)', { timeout: 60_000 }, async (places, refusal) => {
+  ] as const)('and the others are built, with %i at a time (%o)', async (places, refusal) => {
     app = await unattended({ places, projects: ['broken', 'shop'], everyMs: 60_000 })
     const refused = [app.rail('broken'), app.rail('broken')].map(id => app.record(id, 'broken').conversationId), fine = [app.rail(), app.rail(), app.rail()]
     app.engine.answers = ({ conversationId }) => refused.includes(conversationId) ? refusal : { kind: 'works', minutes: 20, delivers: true }
@@ -20,7 +20,7 @@ describe('the engine refuses two Specs and would answer the rest', () => {
 })
 
 describe('only one model has a limit, or is down', () => {
-  it.each(["You've reached your Opus limit for this week. Switch models?", "You've hit your Opus limit · resets Tue at 9am"])('its week is used up, and the Specs of another one are built (%s)', { timeout: 60_000 }, async text => {
+  it.each(["You've reached your Opus limit for this week. Switch models?", "You've hit your Opus limit · resets Tue at 9am"])('its week is used up, and the Specs of another one are built (%s)', async text => {
     app = await unattended({ places: 2, everyMs: 60_000, projects: ['shop', 'blog'] })
     const used = [app.rail('shop', { model: 'opus' }), app.rail('shop', { model: 'opus' })].map(id => app.record(id).conversationId), others = [app.rail('blog'), app.rail('blog'), app.rail('blog')]
     app.engine.answers = turn => used.includes(turn.conversationId) ? { kind: 'fails', text } : { kind: 'works', minutes: 20, delivers: true }
@@ -28,7 +28,7 @@ describe('only one model has a limit, or is down', () => {
     expect(states(others, 'blog')).toEqual(others.map(() => ['delivered', undefined]))
   })
 
-  it.each([1, 3])('its service is down for three hours: %i Specs of it wait, and are delivered when it is back', { timeout: 60_000 }, async howMany => {
+  it.each([1, 3])('its service is down for three hours: %i Specs of it wait, and are delivered when it is back', async howMany => {
     app = await unattended({ places: howMany + 1, everyMs: 60_000 })
     // The one of the other model works all night, in turns of ten minutes.
     const other = app.rail('shop', { model: 'sonnet' }), ids = Array.from({ length: howMany }, () => app.rail())

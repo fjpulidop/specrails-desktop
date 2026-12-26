@@ -8,7 +8,7 @@ let app: Unattended
 afterEach(async () => { await app.ends() })
 
 describe('the plan is used up and says when it comes back', () => {
-  it.each([['midnight', '12am (UTC)', 2], ['three in the morning', '3am (UTC)', 5]] as const)('the Spec goes on within two minutes of %s', { timeout: 60_000 }, async (_, words, hours) => {
+  it.each([['midnight', '12am (UTC)', 2], ['three in the morning', '3am (UTC)', 5]] as const)('the Spec goes on within two minutes of %s', async (_, words, hours) => {
     app = await unattended({ places: 1, everyMs: 60_000 })
     const id = app.rail(), back = Date.now() + hours * 60 * 60_000
     app.engine.answers = () => Date.now() >= back ? { kind: 'works', minutes: 20, delivers: true } : { kind: 'fails', ...WORDS.limitUntil(words) }

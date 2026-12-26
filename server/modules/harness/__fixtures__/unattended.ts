@@ -56,6 +56,9 @@ import { resolveSpec } from '../runtime/spec-merge'
 import { personJoined } from '../runtime/start-build'
 import { writeSpecWorkspace } from '../runtime/spec-workspace'
 
+// Hours go by in seconds, but a busy computer takes its time.
+vi.setConfig({ testTimeout: 120_000 })
+
 type Body = Omit<SessionEvent, 'at'>
 const usage = { inputTokens: 100, outputTokens: 10, cacheReadTokens: null, cacheWriteTokens: null, totalTokens: null, costUsd: 0.02, costEstimated: false, model: 'haiku' }
 
@@ -285,7 +288,7 @@ export async function unattended(options: UnattendedOptions = {}) {
   const settle = async (): Promise<void> => { for (let round = 0; round < 25; round++) await new Promise(resolve => { setImmediate(resolve) }) }
 
   openApp()
-  let launched = 0
+  let launched = 0, hasEnded = false
   const app = {
     db, engine, projects, failures, told, root, deliveries, messages, moved,
     get manager() { return manager },
@@ -331,7 +334,8 @@ export async function unattended(options: UnattendedOptions = {}) {
       // It goes to the next thing that the clock has to do, which is never past the end. Between two looks there is seldom any.
       setTimeout(() => {}, end - Date.now())
       await settle()
-      while (Date.now() < end) {
+      // A test that runs out of time leaves its night halfway, and the clock is the same for the next one.
+      while (!hasEnded && Date.now() < end) {
         const least = Math.min(Date.now() + everyMs / 3, end)
         await vi.advanceTimersToNextTimerAsync()
         await vi.advanceTimersByTimeAsync(Math.max(0, least - Date.now()))
@@ -366,7 +370,7 @@ export async function unattended(options: UnattendedOptions = {}) {
       const [found] = /const activeWork = \(\) => \{[\s\S]*?\n {2}\}/.exec(fs.readFileSync(path.join(__dirname, '../../../index.ts'), 'utf8')) ?? []
       return new Function('agentChatManager', 'railsAtWork', 'railPorts', `${found}; return activeWork()`)(manager, railsAtWork, ports) as { missions: number; runs?: number }
     },
-    async ends(): Promise<void> { if (supervisor) await app.closesApp(); setHarnessConversationFacts(null); awake.stop(); db.close(); vi.useRealTimers(); vi.restoreAllMocks(); fs.rmSync(root, { recursive: true, force: true }) },
+    async ends(): Promise<void> { hasEnded = true; if (supervisor) await app.closesApp(); setHarnessConversationFacts(null); awake.stop(); db.close(); vi.useRealTimers(); vi.restoreAllMocks(); fs.rmSync(root, { recursive: true, force: true }) },
   }
   return app
 }

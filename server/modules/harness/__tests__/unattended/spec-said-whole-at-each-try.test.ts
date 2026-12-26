@@ -7,7 +7,7 @@ let app: Unattended
 afterEach(async () => { await app.ends() })
 
 describe('a Spec that was never answered', () => {
-  it('is not said again and again in one session', { timeout: 60_000 }, async () => {
+  it('is not said again and again in one session', async () => {
     app = await unattended({ places: 1, everyMs: 60_000 })
     app.rail()
     app.engine.answers = () => ({ kind: 'fails', ...WORDS.signedOut })

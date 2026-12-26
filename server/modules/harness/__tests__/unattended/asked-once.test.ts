@@ -23,7 +23,7 @@ async function noticesIn(ids: readonly number[], minutes: number, each: (minute:
 }
 
 describe('the session expired', () => {
-  it('is asked for once, also when the connection goes for some minutes each hour', { timeout: 60_000 }, async () => {
+  it('is asked for once, also when the connection goes for some minutes each hour', async () => {
     app = await unattended({ places: 2, everyMs: 60_000 })
     const ids = Array.from({ length: 5 }, () => app.rail())
     app.engine.answers = () => SIGNED_OUT
@@ -110,7 +110,7 @@ describe('the Spec that asked is no longer one that waits', () => {
 })
 
 describe('a delivered Spec that has something to put right', () => {
-  it.each([1, 5])('asks too, when the session expired and its checks fail (%i Specs, one place)', { timeout: 60_000 }, async howMany => {
+  it.each([1, 5])('asks too, when the session expired and its checks fail (%i Specs, one place)', async howMany => {
     app = await unattended({ at: '2026-12-25T00:00:00.000Z', places: 1, everyMs: 60_000 })
     Array.from({ length: howMany }, () => app.rail())
     app.told.ci = () => Date.now() < Date.parse('2026-12-25T00:40:00.000Z') ? { state: 'pending' } : { state: 'failing', detail: 'build: exit 1' }

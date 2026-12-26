@@ -7,7 +7,7 @@ let app: Unattended
 afterEach(async () => { await app.ends() })
 
 describe('what was delivered no longer merges', () => {
-  it.each(['signedOut', 'overloaded', 'unreachable'] as const)('while its engine is away: its agent is told when it is back (%s)', { timeout: 60_000 }, async words => {
+  it.each(['signedOut', 'overloaded', 'unreachable'] as const)('while its engine is away: its agent is told when it is back (%s)', async words => {
     app = await unattended({ places: 2 })
     const id = app.rail()
     let isAway = false, isSolved = false, isMerged = false
@@ -56,7 +56,7 @@ describe('what was delivered no longer merges', () => {
 })
 
 describe('eight delivered Specs have something to put right at once, with two places', () => {
-  it.each(['conflict', 'failing'] as const)('no more than one over the places work (%s)', { timeout: 60_000 }, async state => {
+  it.each(['conflict', 'failing'] as const)('no more than one over the places work (%s)', async state => {
     app = await unattended({ places: 2, everyMs: 60_000 })
     Array.from({ length: 8 }, () => app.rail())
     const solved = new Set<number>()

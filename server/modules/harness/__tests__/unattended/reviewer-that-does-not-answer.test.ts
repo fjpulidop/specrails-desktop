@@ -30,7 +30,7 @@ async function needsOf(how: 'does not open' | 'opens no session' | 'its process 
 }
 
 describe('a finished Spec whose reviewer', () => {
-  it.each([['does not open', 'engine'], ['opens no session', 'engine'], ['its process dies', 'provider'], ['says nothing', 'provider']] as const)('%s for three hours is delivered when it is back', { timeout: 60_000 }, async (what, why) => {
+  it.each([['does not open', 'engine'], ['opens no session', 'engine'], ['its process dies', 'provider'], ['says nothing', 'provider']] as const)('%s for three hours is delivered when it is back', async (what, why) => {
     const needs = await needsOf(what)
     expect(needs).toMatchObject({ of: 'codex', why })
     app = await unattended({ places: 1, everyMs: 60_000 })
@@ -56,7 +56,7 @@ describe('a finished Spec whose reviewer', () => {
   })
 
   // The engine that reviews it builds the others too, and after a while each one waits half an hour for its next try.
-  it.each(['review', 'turn'] as const)('is the engine that builds another: once its session is back, whoever is answered first (the %s) takes the other along', { timeout: 60_000 }, async first => {
+  it.each(['review', 'turn'] as const)('is the engine that builds another: once its session is back, whoever is answered first (the %s) takes the other along', async first => {
     app = await unattended({ places: 2, everyMs: 60_000 })
     const night = app, finished = night.rail(), builds = night.rail(), { env } = night.projects.get('shop')!
     let isOut = false
