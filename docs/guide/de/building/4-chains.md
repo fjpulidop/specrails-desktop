@@ -4,10 +4,10 @@ Eine Kette sind mehrere gespeicherte Specs in einer Reihenfolge, die auf einmal 
 
 ## Eine Kette bilden
 
-- **Aus einem Plan.** In einer Mission kann der Agent mehrere Intents in einer Reihenfolge vorlegen. **Den Plan bauen** nimmt alle an und startet die Kette; **Nur speichern** lässt sie startbereit.
+- **Aus einem Plan.** In einer Mission kann der Agent mehrere Intents in einer Reihenfolge vorlegen. **Den Plan bauen** nimmt alle an und beginnt mit dem ersten, dort mit dir; die anderen folgen als Kette. **Allein bauen lassen** baut alle auf einem Rail, und **Nur speichern** lässt die Kette startbereit.
 - **Von Hand.** Wähle bei einer gespeicherten Spec **Zu einer Kette hinzufügen…** und dann eine **Kette** oder eine **Neue Kette** mit ihrem Namen.
 
-Ketten erscheinen über den [Rails](1-live-or-alone.md#rails-list), jede als Karte: ihre Specs in Reihenfolge, wie viele fertig sind und wo sie steht (**Gespeichert**, **In Arbeit**, **Wartet auf ihre Prüfungen**, **Eine Spec hat angehalten**, **Angehalten** oder **Fertig**). Jede Spec zeigt ihren Platz, etwa **2/3**, und die wartende zeigt **Wartet auf #12**. Eine Spec auf einem Rail zeigt in ihrer Zeile, was die Liste der Rails zeigt (wie ihr Rail steht, die letzte Zeile der Aufsicht, Zeit und Ausgaben), und wird darunter nicht noch einmal aufgeführt.
+Ketten erscheinen über den [Rails](1-live-or-alone.md#rails-list), jede als Karte: ihre Specs in Reihenfolge, wie viele fertig sind und wo sie steht (**Gespeichert**, **In Arbeit**, **Wartet auf ihre Prüfungen**, **Braucht deine Antwort**, **Eine Spec hat angehalten**, **Angehalten** oder **Fertig**). Jede Spec zeigt ihren Platz, etwa **2/3**, und die wartende zeigt **Wartet auf #12**. Eine Spec auf einem Rail zeigt in ihrer Zeile, was die Liste der Rails zeigt (wie ihr Rail steht, die letzte Zeile der Aufsicht, Zeit und Ausgaben), und wird darunter nicht noch einmal aufgeführt.
 
 Auf der Karte kannst du sie **Umbenennen**, eine Spec **Nach oben** oder **Nach unten** verschieben, eine Spec **Aus der Kette nehmen** oder die Kette **Auflösen**: Ihre Specs bleiben, wie sie sind, jede für sich.
 
@@ -26,10 +26,13 @@ Eine Kette behält ihre Reihenfolge. Startest du ihre erste Spec für sich, live
 ## Wenn etwas dazwischenkommt
 
 - **Eine Spec stoppt**: Die dahinter warten; eine Kette überspringt nie eine. Nimm sie wieder auf oder starte sie erneut; sobald sie geliefert ist, geht die Kette von selbst weiter. Verwirfst du sie, wird ihre Arbeit auf einem eigenen Branch beiseitegelegt; die Kette macht dort weiter, wo sie war.
+- **Braucht deine Antwort**: Die nächste Spec ist noch ein Intent, weil du zum Plan Ja gesagt hast, bevor du beantwortet hast, was sie fragt. Antworte auf ihrer Karte, und die Kette geht weiter.
 - **Anhalten** verhindert, dass neue Specs beginnen. Die, die schon arbeitet, macht weiter. **Erneut starten** setzt die Kette fort.
 - Schreibst du in das Gespräch der Spec, die gerade gebaut wird, geht sie wie immer live weiter; die Kette wartet auf sie.
 
 ## Eine Kette mergen
+
+Die Mission, in der der Plan definiert wurde, sagt, wie es um ihn steht und wann er fertig ist: über dem Nachrichtenfeld, mit dem, was noch zu mergen ist. Er steht dann auch in der [Liste „Offen“](../getting-started/7-the-inbox.md), einmal.
 
 Sobald jede Spec fertig ist, bietet die Karte **Mergen** für den Pull Request an, den sie sich teilen, oder für ihren Branch, wenn das Repository kein Remote hat, und ebenso das Panel jeder ihrer Specs: siehe [Mergen](3-verification-review-and-delivery.md#merging). Bis dahin sagt eine gelieferte Spec der Kette, dass sie mit ihrer Kette gemergt wird. Ist er gemergt, schließen sich alle ihre Specs.
 

@@ -15,6 +15,12 @@ describe('what the agent is told of a delivery', () => {
     expect(deliverySummary({ delivered: true })).not.toContain('steps of your plan')
   })
 
+  it('has the agent offer to define what the person left for after it, the first one now and the rest kept', () => {
+    expect(deliverySummary({ delivered: true, later: ['Pay by card.', 'Send the receipt.'] })).toContain('What the person left for after it: 1. Pay by card. 2. Send the receipt. Offer to define the first one now, with the rest written again in its later.')
+    expect(deliverySummary({ delivered: true, later: ['Pay by card.'] })).toMatch(/1\. Pay by card\. Offer to define the first one now\.$/)
+    expect(deliverySummary({ delivered: true })).not.toContain('left for after it')
+  })
+
   it('says at which step it stopped and what comes next in each case', () => {
     const next = (step: string, forPerson = false): string => deliverySummary({ delivered: false, step, reason: 'Why it stopped.', ...(forPerson ? { forPerson } : {}) })
     expect(next('proofs')).toMatch(/^Not delivered\. Stopped at proofs: Why it stopped\. Call deliver again with those proofs, and only those\.$/)
@@ -27,9 +33,26 @@ describe('what the agent is told of a delivery', () => {
     expect(deliverySummary({ delivered: false, step: 'review', reason: 'One blocks.', findings: [{ id: 'R1', text: 'x' }], remarks: [{ id: 'R2', text: 'A typo' }] })).toContain('put right with it what takes a minute')
     expect(next('confirmation', true)).toContain('ask whether to deliver')
     expect(next('confirmation', true)).toContain('words: what they wrote, copied')
+    // Why their words are not a yes already says what to do: it is not told to ask as if it had not.
+    const notAYes = deliverySummary({ delivered: false, step: 'confirmation', forPerson: true, why: 'not-a-yes', reason: 'They ask something. Answer it.' })
+    expect(notAYes).toBe('Not delivered. Stopped at confirmation: They ask something. Answer it. Nothing was run again, and they can also deliver it themselves.')
     expect(next('review', true)).toContain('A yes written here does not deliver it')
     expect(next('amendments', true)).toContain('the person\'s to decide')
     expect(next('amendments')).toContain('go on with what does not depend on it')
+  })
+
+  it('alone, has what takes a minute put right before it goes out, or left with why', () => {
+    const said = deliverySummary({ delivered: false, step: 'review', why: 'remarks', reason: 'The reviewer approves the work.', remarks: [{ id: 'R2', text: 'The focus is lost' }] })
+    expect(said).toContain('Put these right, with a test when one would have noticed, and call deliver again.')
+    expect(said).toContain('left: [{ id, reason }]')
+  })
+
+  it('has the person told of what only they can give while it is still empty, and asked for it when they are there', () => {
+    const toFillIn = [{ id: 'D2', text: 'The phone of the shop is empty (config/shop.json).' }]
+    expect(deliverySummary({ delivered: true, toFillIn })).toContain('What only they can give is still empty (toFillIn): say it to them, with where it goes.')
+    expect(deliverySummary({ delivered: false, step: 'confirmation', reason: 'It waits.', forPerson: true, toFillIn })).toContain('ask them for what is still empty (toFillIn')
+    expect(deliverySummary({ delivered: true })).not.toContain('empty')
+    expect(deliveryEnded({ delivered: true, toFillIn })).toContain('- D2, still empty: The phone of the shop is empty (config/shop.json).')
   })
 
   it('told in a turn of its own, carries what the proofs and the review said, a line each', () => {

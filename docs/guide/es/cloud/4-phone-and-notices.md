@@ -27,7 +27,7 @@ En la app, ve a **Ajustes ▸ Nube ▸ Avisos** y elige **Activar los avisos**. 
 
 | Aviso | Cuándo llega |
 | --- | --- |
-| **Un agente te espera** | Te pide que elijas, quiere cambiar un criterio, tiene trabajo listo que espera tu visto bueno, o necesita algo que solo puedes hacer tú |
+| **Un agente te espera** | Te pide que elijas, te pregunta algo antes de seguir con la siguiente Spec de un plan, quiere cambiar un criterio, tiene trabajo listo que espera tu visto bueno, o necesita algo que solo puedes hacer tú |
 | **Tu agente te ha contestado** | El agente al que escribiste desde este móvil ha terminado su respuesta |
 | **Una Spec se ha parado** | La ha parado una regla o un fallo. No llega cuando la paras tú |
 | **Una Spec está lista**, **Una cadena está lista** | Se ha construido sola, está entregada y pasan sus comprobaciones, o no tiene ninguna. Una cadena avisa una sola vez, al final |

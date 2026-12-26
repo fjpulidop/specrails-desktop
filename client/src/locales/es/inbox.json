@@ -20,6 +20,7 @@
     "amendment": "Piden cambiar un criterio",
     "intentWord": "Un Intent espera tu visto bueno",
     "planWord": "Un plan espera tu visto bueno",
+    "intentLapsed": "Tu sí no ha seguido adelante",
     "start": "No ha podido empezar",
     "intentAsks_one": "Una pregunta te espera",
     "intentAsks_other": "{{count}} preguntas te esperan",
@@ -27,6 +28,7 @@
     "deliveryFindings": "Hallazgos de la revisión aún lo bloquean",
     "chainStopped": "Cadena a la espera de una Spec parada",
     "chainHeld": "Cadena retenida",
+    "finished": "Plan terminado",
     "abandoned": "Ya no la construye nadie"
   },
   "actions": {
@@ -42,6 +44,13 @@
   "working": "Procesando…",
   "rowLabel": "{{action}}: {{title}}",
   "abandoned": "La estaba construyendo {{computer}}, que ya no es uno de tus ordenadores. Puedes seguir aquí.",
+  "lapsed": {
+    "changed": "Ha cambiado desde entonces. Vuelve a leerlo y decide",
+    "marks": "Auto Check aún cambiaría algo",
+    "unread": "No se ha podido leer. Dilo otra vez para que se lea de nuevo",
+    "decide": "Hay algo que decidir antes de que empiece",
+    "building": "Su misión está construyendo otra Spec"
+  },
   "snooze": {
     "hour": "Posponer 1 hora",
     "tomorrow": "Posponer hasta mañana"
@@ -94,7 +103,8 @@
   "attempt": "intento {{number}}",
   "chain": {
     "progress": "Rail {{done}} de {{total}} terminado",
-    "specs": "{{done}} de {{total}} Specs hechas"
+    "specs": "{{done}} de {{total}} Specs hechas",
+    "unmerged": "sin fusionar todavía"
   },
   "missionCard": {
     "networkWait": "Conexión perdida · te espera"

@@ -5,16 +5,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import express from 'express'
 import { initDb, type DbInstance } from '../../../db'
 import { enqueueOutbox, markOutboxDead } from '../../../jira/jira-db'
-import { acceptCriteria, amend, applyReaderPass, applyReview, markDelivered, registerProof, saveSpec, startBuilding, stopBuilding, undoDelivery, type SpecMode } from '../../specs/domain/spec-record'
+import { acceptCriteria, amend, applyReaderPass, applyReview, closeSpec, markDelivered, registerProof, saveSpec, startBuilding, stopBuilding, undoDelivery, type SpecMode } from '../../specs/domain/spec-record'
 import { beginReading, changeIntentPart, closeReading, noteNotStarted, noteReading } from '../../specs/domain/intent-card'
 import { changeSpec, specHash } from '../../specs/runtime/spec-records'
-import { writeSpecChain } from '../../specs/runtime/spec-record-store'
+import { readSpecRecord, writeSpecChain } from '../../specs/runtime/spec-record-store'
 import { purgeTrashedTicket, restoreTicket, softDeleteTicket } from '../../specs/runtime/ticket-trash'
 import { storeVerification } from '../../harness/runtime/spec-workspace'
 import { specJobs, startOrJoin } from '../../harness/runtime/running-jobs'
 import { presentIntent } from '../../harness/runtime/intent-service'
 import { noteUnderWay } from '../../harness/runtime/intent-shown'
-import { dropKept, keepAgreement } from '../../harness/runtime/kept-agreements'
+import { dropKept, forgetLapsed, keepAgreement, noteLapsed } from '../../harness/runtime/kept-agreements'
 import type { BuildEnv } from '../../harness/runtime/build-service'
 import type { ConversationFactsReader } from '../../harness/runtime/rail-view'
 import { collectInbox } from '../application'
@@ -195,6 +195,23 @@ describe('inbox projection: Specs', () => {
     expect(items.find(item => item.kind === 'chain')).toMatchObject({ subjectId: 'K1', detail: 'Spec of conv-a', chain: { standing: 'stopped', current: a, done: 0, total: 2 } })
   })
 
+  it('says once that a plan ended, for as long as something of it is not merged, and nothing of a Spec by itself', () => {
+    const a = spec('conv-a', 'live'), b = spec('conv-b', 'live'), other = spec('conv-c', 'live')
+    const plan = (state: string, over = {}): void => writeSpecChain(env.projectHome, { id: 'K1', name: 'Checkout', specs: [a, b], state, conversationId: 'conv-plan', createdAt: iso(-60_000), updatedAt: iso(-10_000), ...over } as never)
+    for (const id of [a, b, other]) changeSpec(PERSON, env, id, (record, at) => markDelivered(record, { branch: 'feat/checkout', commit: 'c'.repeat(40) } as never, at))
+    expect(specItems()).toEqual([])
+    plan('done', { doneAt: iso(-20_000) })
+    expect(specItems()).toEqual([expect.objectContaining({
+      id: inboxItemId('p1', 'finished', 'K1'), kind: 'finished', action: 'open-chain', subjectId: 'K1', title: 'Checkout', conversationId: 'conv-plan', specId: b, at: iso(-20_000), version: `finished:${iso(-20_000)}`,
+      chain: { id: 'K1', name: 'Checkout', standing: 'done', done: 2, total: 2 },
+    })])
+    // One of them merged, and then the other: nothing is left to look at.
+    changeSpec(PERSON, env, a, (record, at) => closeSpec(record, at))
+    expect(specItems()).toHaveLength(1)
+    changeSpec(PERSON, env, b, (record, at) => closeSpec(record, at))
+    expect(specItems()).toEqual([])
+  })
+
   it('asks nothing for a Spec that was deleted, until it is taken out of the trash, nor for one that is gone for good', () => {
     const stopped = spec('conv-stopped'), amended = spec('conv-amended', 'live'), verified = spec('conv-verified', 'live'), specs = [stopped, amended, verified]
     changeSpec(PERSON, env, stopped, (record, at) => stopBuilding(record, { rule: 'noProgress', reason: 'The same failure three times.' }, at))
@@ -273,10 +290,41 @@ describe('inbox projection: Intents', () => {
     expect([asked({ chain: 'K1' }, 'network'), asked({ chain: 'K1' }, 'signin'), specItems().length]).toEqual([[], ['K1'], 1])
   })
 
+  it('comes back, saying why, when a yes that waited to be read did not go ahead', () => {
+    const id = intent('conv-1'), [before] = specItems(), lapsed = { then: 'live' as const, why: 'changed' as const, at: iso(0) }
+    noteLapsed(env, { item: { spec: id }, lapsed, had: [readSpecRecord(env.projectHome, id)!] })
+    const [item] = specItems()
+    expect(item).toMatchObject({ id: before!.id, intent: { stage: 'ready', lapsed } })
+    expect(item!.version).not.toBe(before!.version)
+    forgetLapsed(env, [id])
+    expect(specItems()).toEqual([before])
+  })
+
+  it('raises the step of a plan they agreed to that asks them something, and not once they have answered', () => {
+    const id = intent('conv-1', [{ question: 'Who may import?' }])
+    keepAgreement(env, { spec: id }, { then: 'save', at: iso(0), asks: true, stop: () => undefined, moved: () => undefined })
+    expect(specItems()).toMatchObject([{ subjectId: String(id), detail: 'Who may import?' }])
+    changeSpec(PERSON, env, id, (record, at) => changeIntentPart(record, { question: 0, answer: 'The owner' }, at))
+    expect(specItems()).toEqual([])
+    dropKept(env, { spec: id })
+  })
+
   it('says nothing of one whose mission was put away or goes on in another computer, as the mission itself', () => {
     intent('conv-1'); intent('conv-2')
     const items = createProjectInboxSource({ project: { id: 'p1', name: 'Alpha' }, db, specs: { env, facts, isAway: id => id === 'conv-1' } }, () => NOW).collect()
     expect(items.map(item => item.conversationId)).toEqual(['conv-2'])
+  })
+
+  it('a plan asks once what several of its steps do, says how the first one stands, and under way each asks in its turn', () => {
+    const [a, b, c] = [intent('conv-a'), intent('conv-b', [{ question: 'Who may import?' }]), intent('conv-c', [{ question: 'who may import? ' }])]
+    plan([a, b, c])
+    expect(specItems()).toMatchObject([{ action: 'open-chain', intent: { stage: 'asks', asks: 1, starts: 'ready' } }])
+    writeSpecChain(env.projectHome, { id: 'K1', name: 'Customers', specs: [a, b, c], state: 'running', conversationId: 'conv-plan', createdAt: iso(-60_000), updatedAt: iso(-30_000) } as never)
+    const first = (state: object) => changeSpec(PERSON, env, a, record => ({ ...record, ...state }))
+    first({ state: 'building', mode: 'live' })
+    expect(specItems()).toEqual([])
+    first({ state: 'delivered', delivery: { commits: [], deliveredAt: iso(0) } })
+    expect(specItems()).toMatchObject([{ kind: 'intent', specId: b, action: 'open-spec', detail: 'Who may import?', intent: { asks: 1 } }])
   })
 
   it('a plan that is still to be agreed to is one, and asks what any of its steps asks', () => {

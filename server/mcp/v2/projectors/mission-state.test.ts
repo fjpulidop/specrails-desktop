@@ -4,7 +4,7 @@ import { projectCards, projectMissionState, type MissionFacts } from './mission-
 describe('mission delivery state', () => {
   const facts = (patch: Partial<MissionFacts> = {}): MissionFacts => ({
     ref: 'mission:c1' as MissionFacts['ref'], conversationId: 'c1', updatedAt: '2026-12-12T11:52:59.000Z', archived: false, busy: false,
-    queued: 0, cards: [], limitContinueAt: null, limit: null, projectSlug: null, ...patch,
+    queued: 0, cards: [], limitContinueAt: null, limit: null, ...patch,
   })
 
   it('the agent\'s own turn is work in flight: running, Stop offered, input queued', () => {
@@ -21,6 +21,14 @@ describe('mission delivery state', () => {
       expect(state.hold).toMatchObject({ kind: 'input', code: kind, reasonKey: key, params: { count: 1 }, since: '2026-12-12T11:53:00.000Z' })
     }
     expect(projectMissionState(facts({ deliveryHold: { kind: 'stuck', since: null } })).hold).toBeNull()
+  })
+
+  it('what they say while it defines or builds in a project reaches the turn that runs, and waits in a mission without one', () => {
+    const say = (patch: Partial<MissionFacts>) => projectMissionState(facts({ busy: true, ...patch })).offers.find((offer) => offer.id === 'send')
+    for (const spec of [null, { ref: 'spec:shop/7' as MissionFacts['ref'], state: 'intent' }, { ref: 'spec:shop/7' as MissionFacts['ref'], state: 'building' }]) {
+      expect(say({ inProject: true, spec })).toMatchObject({ labelKey: 'missions.offer.steer', call: { args: { options: { deliveryMode: 'steer' } } } })
+    }
+    expect(say({})).toMatchObject({ labelKey: 'missions.offer.queue' })
   })
 
   it('keeps the healed and continued rows as settled cards with their facts', () => {

@@ -12,6 +12,7 @@
   },
   "standing": {
     "queued": "Waiting to start",
+    "starting": "Starting",
     "working": "Working alone",
     "delivering": "Delivering",
     "ready": "Ready to deliver",
@@ -47,6 +48,7 @@
     "labelIntent": "Intent",
     "branchLabel": "Spec branch",
     "intentEmpty": "Defining the Intent",
+    "wentOn": "Goes on in another mission",
     "building": "Building it with you",
     "task": {
       "amendment": "The agent asks to amend a criterion",
@@ -54,7 +56,8 @@
       "findings": "The reviews ran out with findings that block",
       "stopped": "The Spec stopped",
       "abandoned": "Nobody is building it any more: you can continue it here",
-      "redeliver": "Work since the delivery waits to go out"
+      "redeliver": "Work since the delivery waits to go out",
+      "fill-in": "Something only you can give is still empty"
     }
   },
   "intent": {
@@ -82,6 +85,7 @@
       "looking": "Looking at the project",
       "reading": "Auto Check is reading it with fresh eyes",
       "settling": "Auto Check: the agent is settling what came up",
+      "writingIn": "The agent is writing in what your choice changes",
       "ready": "Ready. Auto Check has read it",
       "asks_one": "One question waits for you",
       "asks_other": "{{count}} questions wait for you",
@@ -122,7 +126,12 @@
     "before": "It used to say: {{text}}",
     "renamed": "It used to be called: {{text}}",
     "fromRecommended": "From the recommended answer",
+    "takesOut": "This takes out: {{text}}",
+    "takesOutMany_one": "This takes out {{count}} thing",
+    "takesOutMany_other": "This takes out {{count}} things",
     "decisions": "What I will do if you say nothing",
+    "mine_one": "{{count}} decision of mine",
+    "mine_other": "{{count}} decisions of mine",
     "why": "Why",
     "instead": "Instead: {{text}}",
     "insteadOf": "What you want instead of: {{text}}",
@@ -132,6 +141,13 @@
     "back": "Leave it as it was",
     "decidedLater": "I will decide it as I build",
     "seeing": "How you will see it: {{how}}",
+    "later": "What comes after it",
+    "base": {
+      "behind_one": "Your folder is {{count}} commit behind {{ref}}. This is defined, and will be built, on what {{ref}} has now.",
+      "behind_other": "Your folder is {{count}} commits behind {{ref}}. This is defined, and will be built, on what {{ref}} has now.",
+      "ahead_one": "Your folder has {{count}} commit that is not in {{ref}}: a build starts without it.",
+      "ahead_other": "Your folder has {{count}} commits that are not in {{ref}}: a build starts without them."
+    },
     "sketch": "A sketch",
     "sketchLarge": "See it larger",
     "sketchUnread": "There is a sketch of how it will look, and it could not be shown",
@@ -177,6 +193,7 @@
     "unplaced": {
       "title": "You wrote this, and what it was about has gone",
       "late": "You wrote this, and it is not part of the Spec",
+      "where": "What you were writing is above: what it was about has gone",
       "send": "Send it to the agent",
       "message": "Put it in your message",
       "drop": "Throw it away"
@@ -186,11 +203,19 @@
       "alone": "Leave it to build alone",
       "save": "Just save it",
       "plan": "Build the plan",
+      "inTurn": "Build it in its turn",
       "whenRead": "As soon as it is read",
+      "whenAnswered": "As soon as you answer",
       "whileWriting": "It waits for you to finish writing. Press again if you think better of it",
       "kept": "Press again if you think better of it",
-      "recommended_one": "With the recommended answer to one question",
-      "recommended_other": "With the recommended answer to {{count}} questions"
+      "given": "You have said yes already: answer this and it goes on. Press again if you think better of it",
+      "recommended_one": "With one recommended answer",
+      "recommended_other": "With {{count}} recommended answers"
+    },
+    "ways": {
+      "live": "With you: the agent asks you whatever comes up, and delivers when you say so.",
+      "alone": "On a rail: the agent decides whatever comes up, writes down why, and delivers on its own.",
+      "plan": "It starts with step {{step}}, here with you. The others follow on their own."
     },
     "off": {
       "autoCheck": "Auto Check is on it, and saves it when it ends",
@@ -198,6 +223,10 @@
       "asks_one": "It waits for your answer to one question",
       "asks_other": "It waits for your answer to {{count}} questions",
       "needsGit": "To build it, this project needs a Git repository. Add one in the project’s settings",
+      "noCommits": "There is no commit yet in {{names}}, and a build starts from one.",
+      "leftOut": "An empty one leaves out the files in its folder: if the agent needs them, commit them yourself.",
+      "commit": "Make the first commit",
+      "commitEmpty": "Make an empty one",
       "building": "This mission is building #{{id}}: deliver it first, or let this one build alone"
     },
     "limits": "Limits…",
@@ -219,12 +248,30 @@
     "youSaid": "You said: “{{words}}”",
     "notStarted": "It is saved, but it could not start: {{reason}}",
     "noPlace": "Every rail is busy ({{running}} of {{most}}). It will start when one is free",
+    "lapsed": {
+      "strip": "“{{action}}” did not go ahead",
+      "changed": "“{{action}}” did not go ahead: it has changed since. Read it again before you go on",
+      "marks_one": "“{{action}}” did not go ahead: Auto Check would still change one thing. Press again to go on with it as it is",
+      "marks_other": "“{{action}}” did not go ahead: Auto Check would still change {{count}} things. Press again to go on with it as it is",
+      "asks": "“{{action}}” did not go ahead: it has a question for you. Answer it and press again",
+      "unread": "“{{action}}” did not go ahead: it could not be read. Press again to have it read once more",
+      "decide": "“{{action}}” did not go ahead: there is something to decide before it can start. Press again and you will see it",
+      "building": "“{{action}}” did not go ahead: this mission is building another Spec. Deliver that one first, or leave this one to build alone",
+      "refused": "“{{action}}” did not go ahead: {{reason}}"
+    },
     "step": {
       "name": "Step {{step}}",
-      "criteria_one": "{{count}} criterion",
-      "criteria_other": "{{count}} criteria",
-      "waits": "Its last criteria are written later: {{text}}"
-    }
+      "waits": "Its last criteria are written later: {{text}}",
+      "later_one": "{{count}} question about a later step",
+      "later_other": "{{count}} questions about later steps",
+      "laterWait_one": "it can wait",
+      "laterWait_other": "they can wait",
+      "laterGo_one": "it goes with the recommended answer",
+      "laterGo_other": "they go with the recommended answer",
+      "laterFirst_one": "Left alone, it goes with that answer too. Press again to go on",
+      "laterFirst_other": "Left alone, it goes with those answers too. Press again to go on"
+    },
+    "wentOn": "This Intent goes on in another mission: read it, change it and agree to it there."
   },
   "autoCheck": {
     "explain": "It takes the recommended answers, settles what the reader marks and saves the Spec. If something only you can answer is left, it stops and asks you.",
@@ -311,6 +358,7 @@
     "findings_other": "{{refs}} are review findings that block.",
     "reviewNone": "It has not been reviewed yet.",
     "reviewStale": "The content changed after the last review.",
+    "onlyThere": "Only {{computer}} knows whether this content is verified and reviewed: the work is there.",
     "verificationNone": "The current content has not been verified.",
     "verificationFailed": "The last verification of this content did not pass."
   },
@@ -340,13 +388,28 @@
     "approved": "Approved.",
     "notApproved": "Not approved.",
     "blocking": "Blocks",
+    "withHarm": "Blocks: {{harm}}",
+    "harm": {
+      "money": "somebody would pay or be paid the wrong amount",
+      "twice": "something would happen twice",
+      "lost": "something would be lost",
+      "shown": "somebody would see what is not theirs",
+      "stuck": "somebody would be left with no way out",
+      "invented": "it says something made up about the real world"
+    },
     "note": "Note",
+    "quick": "takes a minute to put right",
+    "left": "Left as it is: {{reason}}",
     "closed_one": "{{count}} finding settled",
     "closed_other": "{{count}} findings settled"
   },
   "decisions": {
     "heading": "Decisions and amendments",
     "outsideSpec": "repair outside the Spec",
+    "replaces": "instead of {{ids}}",
+    "replacedBy": "replaced by {{id}}",
+    "empty": "still empty: you fill it in",
+    "filledIn": "filled in",
     "by": {
       "agent": "the agent",
       "person": "you"
@@ -440,6 +503,12 @@
       "missionElsewhere": "Another computer goes on with its mission, so nobody was building it here. Its work is where it was: go on with the mission here first, or launch the Spec again and a new mission builds it.",
       "missionArchived": "Its mission was archived or deleted, so nobody was building it. Its work is where it was: restore the mission and launch the Spec again, or just launch the Spec again and a new mission builds it.",
       "cardDeleted": "It was deleted while it was being built. Its work is where it was: launch it again to go on with it, or discard it."
+    },
+    "agent": {
+      "signin": "Its agent could not work: your AI provider asks you to sign in. Do it and launch the Spec again; its work is where it was.",
+      "notStarted": "Its agent did not even start: your AI provider’s program does not run on this computer. Check that it is installed and opens, then launch the Spec again.",
+      "silent": "Its agent ended time after time without saying or doing anything. Its work is where it was: launch the Spec again, or take it up live.",
+      "failed": "Its agent failed time after time before doing anything. This is what it said: “{{reason}}”"
     }
   },
   "stopBuild": {
@@ -487,6 +556,7 @@
       "detail": "Every criterion is shown, the checks pass and the review approves. Delivering commits the work and, if the repository has a remote, opens a draft pull request.",
       "action": "Deliver"
     },
+    "seeAt": "You can see it at",
     "findings": {
       "title_one": "The reviews ran out and {{ids}} still blocks.",
       "title_other": "The reviews ran out and {{ids}} still block.",
@@ -504,6 +574,10 @@
       "ready": "There is work since the delivery that is not part of it yet.",
       "detail": "Delivering again verifies it, has the reviewer look at what is new and adds it to what was delivered.",
       "action": "Deliver again"
+    },
+    "fillIn": {
+      "action": "It is filled in",
+      "detail": "Only you can give it. Tell its agent what it is, or write it in yourself, before anybody else sees this."
     }
   },
   "deliver": {
@@ -518,13 +592,16 @@
       "checks-fail": "Something fails because of this change. The last verification says what.",
       "cannot-run": "The checks could not run: something is missing on this computer. The last verification says what.",
       "not-finished": "The checks did not finish.",
-      "changed-meanwhile": "The work changed while it was being checked. Deliver it again once nobody is writing in it."
+      "changed-meanwhile": "The work changed while it was being checked. Deliver it again once nobody is writing in it.",
+      "remarks_one": "The review approves. {{refs}} takes a minute to put right: its agent does it before delivering.",
+      "remarks_other": "The review approves. {{refs}} take a minute to put right: its agent does it before delivering."
     }
   },
   "delivery": {
     "pullRequest": "Pull request",
     "pullRequestN": "Pull request {{number}}",
     "local": "This repository has no remote: the work is committed on the branch {{branch}}.",
+    "localIn": "No remote in {{repositories}}: the work is committed on the branch {{branch}}.",
     "withOpenFindings": "Delivered with review findings that still block.",
     "unreviewedChanges": "Some changes were made after the last review."
   },
@@ -633,6 +710,7 @@
     "noRepository_other": "{{specs}} do not say which repositories they are built in. Choose them on each Spec.",
     "noGitRepository": "This project has no Git repository to build in.",
     "noCommits": "This project’s repository has no commits yet. Make the first one, and build it again.",
+    "noGitIdentity": "Git does not know yet who you are on this computer. Set your name and email in it (user.name and user.email), and try again.",
     "closedBeforeStart": "Specrails closed before it started.",
     "cloudOffline": "There is no connection with the cloud, and this project needs it to start. Try again when it is back.",
     "cloudNotReady": "The cloud is not up to date on this computer yet. Try again in a moment.",
@@ -653,6 +731,7 @@
       "plan": "Plan",
       "ready": "Saved",
       "working": "Working",
+      "asks": "Needs your answer",
       "checks": "Waiting for its checks",
       "stopped": "A Spec stopped",
       "held": "Held",
@@ -666,6 +745,7 @@
     "heldBySpecrails": "Specrails held it: {{reason}}",
     "heldHint": "Nothing new starts until it is launched again. A Spec already at work goes on.",
     "stoppedAt": "#{{id}} stopped. The Specs behind it wait until it goes on.",
+    "asksAt": "It is the turn of #{{id}}, and it needs something from you before it is built. Open it: the chain goes on from there.",
     "planHint_one": "{{count}} Intent is not saved yet.",
     "planHint_other": "{{count}} Intents are not saved yet.",
     "autoCheck": {
@@ -729,7 +809,8 @@
     "strip": {
       "headline_one": "Plan of {{count}} Spec",
       "headline_other": "Plan of {{count}} Specs",
-      "ready": "Saved"
+      "ready": "Saved",
+      "unmerged": "not merged yet"
     },
     "startsItself": "The chain “{{name}}” starts it when its turn comes.",
     "waitsForFirst": "It comes after #{{id}} in its chain “{{name}}”: its Specs are built in order.",
@@ -797,7 +878,8 @@
     "closed": "{{prs}} was closed without being merged",
     "closedDetail": "Its work did not go in. In a few minutes its Specs stop: then launch them again (a new pull request) or discard them.",
     "foreign": "{{prs}} is not from this project",
-    "foreignDetail": "Its address came with the Spec, and the pull request does not belong to any repository of this project. Specrails does not read it, merge it or close it. If it should be here, add its repository to the project."
+    "foreignDetail": "Its address came with the Spec, and the pull request does not belong to any repository of this project. Specrails does not read it, merge it or close it. If it should be here, add its repository to the project.",
+    "toFillIn": "Still empty, for you to fill in before it is published:"
   },
   "repositories": {
     "label": "Repositories",

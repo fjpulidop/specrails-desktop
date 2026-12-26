@@ -4,7 +4,9 @@ Puedes preparar el siguiente mensaje mientras un agente trabaja, o guiarlo al in
 
 ## Poner en cola o guiar
 
-Enviar durante un turno deja el mensaje en cola para el siguiente turno. Los mensajes pendientes ofrecen **Guiar**, borrar y **Editar**. Con el cuadro de mensaje vacío, **↑**/**↓** también recorre la cola para que puedas editar un mensaje en cola en su sitio; al borrar uno aparece **Deshacer** durante unos segundos. Cuando la entrega ya está en curso, esas acciones se desactivan para no cambiar una entrada que el agente puede haber recibido ya.
+En una misión de un proyecto, lo que escribes mientras el agente trabaja se suma a lo que está haciendo: lee tu mensaje en su siguiente paso, sin detenerse. Para dejar un mensaje para el siguiente turno, empiézalo con `/queue`. En una misión sin proyecto, lo que envías mientras el agente trabaja espera al siguiente turno.
+
+Los mensajes que esperan ofrecen **Guiar**, borrar y **Editar**. Con el cuadro de mensaje vacío, **↑**/**↓** también recorre la cola para que puedas editar un mensaje en cola en su sitio; al borrar uno aparece **Deshacer** durante unos segundos. Cuando la entrega ya está en curso, esas acciones se desactivan para no cambiar una entrada que el agente puede haber recibido ya.
 
 Con Claude y Codex, el agente recibe un mensaje guiado mientras trabaja. Otros motores lo reciben en el siguiente punto seguro, o al empezar el siguiente turno. Guiar no deshace lo que el agente ya ha hecho.
 

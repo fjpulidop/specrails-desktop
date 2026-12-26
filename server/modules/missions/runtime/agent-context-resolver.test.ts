@@ -168,6 +168,18 @@ describe('agent project context isolation', () => {
     expect(projectSnapshotForTurn(build(), previous, resumed).text).toContain('Prices are kept in euros.')
   })
 
+  it('says what of the folder is not what a build starts from, whole, between what the project is and its guides', () => {
+    fs.mkdirSync(projects[0].path, { recursive: true })
+    fs.writeFileSync(path.join(projects[0].path, 'AGENTS.md'), 'Prices are kept in cents.')
+    for (let index = 0; index < 60; index++) writeTicket(projects[0], `A card with a long name ${index} `.repeat(20))
+    const buildBase = `### What a build starts from\n\n${'- web/list.js '.repeat(150)}and no more.`
+    const block = buildAgentProjectContextBlock({ desktopDb, registry, fallbackProjectId: 'a', buildBase })
+    expect(block).toContain(buildBase)
+    expect(block.indexOf('project.id: a')).toBeLessThan(block.indexOf(buildBase))
+    expect(block.indexOf(buildBase)).toBeLessThan(block.indexOf('Prices are kept in cents.'))
+    expect(buildAgentProjectContextBlock({ desktopDb, registry, fallbackProjectId: 'a' })).not.toContain('What a build starts from')
+  })
+
   it('says what the person already decided in the project, in other missions than this one', () => {
     const previous = process.env.SPECRAILS_REGISTRY_HOME
     process.env.SPECRAILS_REGISTRY_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'decided-home-'))

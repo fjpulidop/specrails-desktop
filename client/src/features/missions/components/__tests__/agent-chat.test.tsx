@@ -1569,7 +1569,7 @@ describe('AgentComposer queue-edit mode', () => {
     await act(async () => { wsHandler!({ type: 'agent_queued', conversationId: 'c1', queueId: key, text: 'The checks of the pull request you delivered failed.', contextRefs: [{ kind: 'system-briefing', id: key, label: 'Specrails', token: '', metadata: { automatic: true } }], deliveryMode: 'queue', timestamp: new Date().toISOString() }) })
     expect(screen.getByTestId('queued')).toHaveTextContent('2')
     expect(screen.getAllByTestId('agent-queued-message')).toHaveLength(1)
-    expect(screen.getByRole('button', { name: 'Automatic turn · The checks failed' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Specrails · The checks failed' })).toBeInTheDocument()
     fireEvent.keyDown(box, { key: 'ArrowUp' })
     expect(editorText(box)).toBe('mine')
   })
@@ -1905,11 +1905,11 @@ describe('Mission conversation accessibility and navigation', () => {
     const key = 'rail:p1:7:ci:2::'
     const said = { conversationId: 'c1', queueId: key, text: 'The checks of the pull request failed.', contextRefs: [{ kind: 'system-briefing', id: key, label: 'Specrails', token: '', metadata: { automatic: true } }], timestamp: new Date().toISOString() }
     await act(async () => { wsHandler!({ type: 'agent_queued', deliveryMode: 'queue', ...said }) })
-    expect(within(log).getByTestId('agent-queued-messages')).toHaveTextContent('Automatic turn · The checks failed')
+    expect(within(log).getByTestId('agent-queued-messages')).toHaveTextContent('Specrails · The checks failed')
     expect(log.scrollTop).toBe(300)
     await act(async () => { wsHandler!({ type: 'agent_dequeued', messageId: 'said-by-specrails', ...said }) })
     expect(screen.queryByTestId('agent-queued-messages')).toBeNull()
-    expect(within(log).getByRole('button', { name: 'Automatic turn · The checks failed' })).toBeInTheDocument()
+    expect(within(log).getByRole('button', { name: 'Specrails · The checks failed' })).toBeInTheDocument()
     expect(log.scrollTop).toBe(300)
   })
 

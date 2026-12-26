@@ -237,7 +237,7 @@ describe('what there is to be careful with', () => {
   /** A foot as tall as its warnings, in a panel that shows 400 px. */
   const measured = (each: number): void => {
     vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} unobserve() {} })
-    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) { const list = this.matches('footer') ? this.querySelector('[data-testid="spec-intent-careful"]') : this.matches('[data-testid="spec-intent-careful"]') ? this : null; return (this.matches('footer') ? 60 : 0) + (list?.querySelectorAll('li').length ?? 0) * each })
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) { return (this.matches('footer') ? 60 : 0) + this.querySelectorAll('[data-testid="spec-intent-careful"] li').length * each })
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(400)
   }
   const inPanel = async (record: Partial<SpecRecord>): Promise<IntentHost> => {

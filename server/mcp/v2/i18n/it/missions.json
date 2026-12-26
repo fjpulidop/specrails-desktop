@@ -82,6 +82,7 @@
   "summary.queue_steered": "Il messaggio in coda è entrato nel turno in corso di {{mission}}.",
   "summary.queued": "In coda in {{mission}}; verrà letto dopo il turno in corso. Attendi con specrails_wait(until, refs:[{{mission}}]).",
   "summary.queued_network": "Trattenuto in {{mission}} mentre attende la rete del provider; parte quando la missione riprende. Attendi con specrails_wait(until, refs:[{{mission}}]).",
+  "summary.steered": "Aggiunto a ciò che {{mission}} sta facendo; l'agente lo legge al passo successivo. Attendi con specrails_wait(until, refs:[{{mission}}]).",
   "summary.renewed": "Riepilogo scritto; il prossimo turno di {{mission}} avvia una nuova sessione.",
   "summary.replied": "{{mission}} ha risposto: {{reply}} — Riferiscilo con parole tue e continua la conversazione in questa missione; proponi un menu solo per una vera decisione.",
   "summary.restored": "{{mission}} ripristinata.",
@@ -131,5 +132,7 @@
   "summary.session_renewed": "{{mission}} prosegue in una nuova sessione dal suo passaggio di consegne.",
   "summary.session_renewal_pending": "Il rinnovo di {{mission}} è in attesa; avverrà quando termina: {{waits}}.",
   "summary.session_renewal_none": "Niente da rinnovare in {{mission}}.",
-  "summary.files": "{{count}} file corrispondono a «{{query}}»."
+  "summary.files": "{{count}} file corrispondono a «{{query}}».",
+  "word.named": "la missione «{{title}}»",
+  "word.untitled": "questa missione"
 }

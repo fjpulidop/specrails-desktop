@@ -82,6 +82,7 @@
   "summary.queue_steered": "排队的消息已进入 {{mission}} 正在进行的轮次。",
   "summary.queued": "已在 {{mission}} 中排队；它会在当前轮次之后被读取。使用 specrails_wait(until, refs:[{{mission}}]) 等待。",
   "summary.queued_network": "{{mission}} 正在等待提供方的网络，消息已保留；任务继续时发送。请用 specrails_wait(until, refs:[{{mission}}]) 等待。",
+  "summary.steered": "已加入 {{mission}} 正在做的事情；代理会在下一步读取它。使用 specrails_wait(until, refs:[{{mission}}]) 等待。",
   "summary.renewed": "已写好摘要；{{mission}} 的下一轮将开始一个新会话。",
   "summary.replied": "{{mission}} 回复：{{reply}} —— 用你自己的话转述，并在此任务中继续对话；只有遇到真正的决定时才提供菜单。",
   "summary.restored": "已恢复 {{mission}}。",
@@ -131,5 +132,7 @@
   "summary.session_renewed": "{{mission}} 根据交接在新会话中继续。",
   "summary.session_renewal_pending": "{{mission}} 的会话更新待定；以下结束后执行：{{waits}}。",
   "summary.session_renewal_none": "{{mission}} 没有可更新的会话。",
-  "summary.files": "找到 {{count}} 个与“{{query}}”匹配的文件。"
+  "summary.files": "找到 {{count}} 个与“{{query}}”匹配的文件。",
+  "word.named": "任务“{{title}}”",
+  "word.untitled": "这个任务"
 }

@@ -79,7 +79,9 @@ function ofSpec(number: number, document: SpecDocument, { here, isChained }: Not
   ]
 }
 /** The Spec that ended badly has already said so: its chain does not say that it is ready. Nor does one that was only built live, with the person there. */
-function ofChain({ state, doneAt, specs }: SpecChain, { spec }: NoticeReading): Fact[] {
+function ofChain({ state, doneAt, specs, asking }: SpecChain, { spec }: NoticeReading): Fact[] {
+  // Its next step is an Intent, and nothing goes on until they answer what it asks.
+  if (state === 'running') return asking && (spec(asking.spec)?.record as { state?: string } | undefined)?.state === 'intent' ? [{ fact: `asks:${asking.spec}:${asking.at}`, kind: 'waits_card', at: timeOf(asking.at) }] : []
   const members = specs.flatMap(number => spec(number) ?? []), isBuilt = ({ record }: SpecDocument): boolean => ['delivered', 'closed'].includes(String(record?.state)) && record?.mode === 'alone'
   return state === 'done' && doneAt && members.some(isBuilt) && !members.some(member => ENDED_BADLY.includes(endOf(member)?.code ?? '')) ? [{ fact: `done:${doneAt}`, kind: 'ready_chain', at: timeOf(doneAt) }] : []
 }

@@ -6,9 +6,10 @@
  */
 import { SpecChainError } from '../../../../server/modules/specs/domain/spec-chain'
 import type { AgentConversation, AgentMessage } from '../../features/missions/lib/agent-api'
+import { takesWhatIsAdded } from '../../features/missions/lib/mission-input'
 import { PROVIDER_MODELS } from '../../features/providers/lib/provider-models'
 import type { LocalTicket } from '../../types'
-import { carefulOf } from '../../../../server/modules/specs/domain/intent-card'
+import { carefulOf, unanswered } from '../../../../server/modules/specs/domain/intent-card'
 import { amend, boardStatus, closeSpec, discardSpec, decideAmendment, followCardMove, intentFromLegacy, restoreSpec, saveSpec, setRepositories, setRule, SpecRecordError, type AgreedNext, type BoardStatus, type SpecRecord } from '../../../../server/modules/specs/domain/spec-record'
 import { agentSession } from './agent-session'
 import { appRoutes, appWorld } from './app-world'
@@ -266,10 +267,15 @@ const routes: Route[] = [
   ['PUT', `${chains}/([^/]+)`, ([id], { name, specs, engine }) => ({ chain: chainWorld.change(id!, { ...(name !== undefined ? { name } : {}), ...(specs !== undefined ? { specs } : {}), ...(engine !== undefined ? { engine } : {}) }) })],
   ['DELETE', `${chains}/([^/]+)`, ([id]) => { chainWorld.dissolve(id!); return { dissolved: true } }],
   ['POST', `${chains}/([^/]+)/launch`, ([id], body) => ({ chain: chainWorld.launch(id!, { ...(body.rules ? { rules: body.rules as Body } : {}), ...(body.engine !== undefined ? { engine: body.engine } : {}) }) })],
-  // A plan is built alone, one Spec after another.
+  // Alone, one Spec after another. Here with them, its first Spec, and the others follow.
   ['POST', `${chains}/([^/]+)/agree`, ([id], body) => {
-    const ask = agreeing(body), isStarted = ask.then !== 'save'
-    const came = intentWorld.agree({ chain: id! }, ask, (agreed) => { if (isStarted) chainWorld.launch(id!, {}); return { ...wentWithIt(agreed), ...(isStarted ? { started: { mode: 'alone' } } : {}) } })
+    const ask = agreeing(body), { then } = ask, { current, conversationId } = chainWorld.view(id!)
+    const came = intentWorld.agree({ chain: id! }, ask, (agreed) => {
+      if (then === 'live' && current !== undefined) { buildWorld.start(current, 'live', conversationId); chainWorld.started(current) }
+      if (then === 'alone') chainWorld.launch(id!, {})
+      const asks = then === 'live' ? chainWorld.intentsOf(id!).flatMap((spec) => unanswered(specOf(String(spec))).map(({ question }) => ({ spec, question }))) : []
+      return { ...wentWithIt(agreed), ...(then === 'save' ? {} : { started: { mode: then, ...(then === 'live' ? { conversationId: specOf(String(current)).conversationId } : {}) } }), ...(asks.length ? { asks } : {}) }
+    })
     return { chain: chainWorld.view(id!), ...came }
   }],
   ['POST', `${chains}/([^/]+)/undo`, ([id]) => { intentWorld.drop({ chain: id! }); return { chain: chainWorld.view(id!) } }],
@@ -411,7 +417,7 @@ const routes: Route[] = [
   ['GET', `${mission}/files`, () => ({ scope: 'none', matches: [] })],
   ['POST', `${mission}/send`, ([id], body) => {
     if (!missionWorld.get(id!)) missing('conversation_not_found')
-    return { accepted: true, ...missionWorld.person(id!, String(body.text ?? ''), typeof body.queueId === 'string' ? body.queueId : undefined, (stage, text) => answerPerson(id!, text, stage), undefined, body.deliveryMode === 'steer') }
+    return { accepted: true, ...missionWorld.person(id!, String(body.text ?? ''), typeof body.queueId === 'string' ? body.queueId : undefined, (stage, text) => answerPerson(id!, text, stage), undefined, body.deliveryMode === undefined ? takesWhatIsAdded(missionWorld.get(id!)!) : body.deliveryMode !== 'queue') }
   }],
   ['POST', `${mission}/abort`, ([id], body) => {
     // What another computer does is not stopped by this.

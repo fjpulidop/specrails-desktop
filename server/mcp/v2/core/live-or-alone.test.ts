@@ -170,6 +170,22 @@ describe('in-app agent: live or alone', () => {
     expect((await invoke({ action: 'erase', confirm: token })).envelope.data).toEqual({ erased: true })
   })
 
+  it('live: what they answered is read: a question and a no are not a yes, and what is not understood is read whole once', async () => {
+    const token = (await invoke({ action: 'erase' })).envelope.error.confirmToken, again = () => invoke({ action: 'erase', confirm: token })
+    message({ at: T0 + 10_000, content: 'Which files did you change?' })
+    expect((await again()).envelope.error).toMatchObject({ code: 'confirmation_required', reason: 'not_a_yes', message: expect.stringMatching(/^They ask something, and a question is not a yes\. Answer it, and ask them whether to do it\. All they wrote: "Which files/) })
+    message({ at: T0 + 20_000, content: 'No, not yet' })
+    expect((await again()).envelope.error.message).toMatch(/^There is a no in what they wrote/)
+    // An assistant outside the app writes for them, and is not them.
+    message({ at: T0 + 30_000, content: 'Yes, erase it.' })
+    h.db.prepare("UPDATE agent_messages SET surface = 'mcp' WHERE content = 'Yes, erase it.'").run()
+    expect((await again()).envelope.error.message).toMatch(/^There is a no in what they wrote/)
+    message({ at: T0 + 40_000, content: 'Throw the thing out' })
+    expect((await again()).envelope.error.message).toMatch(/^Read all they wrote\./)
+    expect(ran.erase).toBe(0)
+    expect((await again()).envelope.data).toEqual({ erased: true })
+  })
+
   it('live: a token from another conversation, another call or a changed state is refused', async () => {
     const otherConversation = createAgentConversation(h.db, { pinnedProjectId: 'p1' }).id
     const foreign = (await invoke({ action: 'erase' }, 'live', otherConversation)).envelope.error.confirmToken

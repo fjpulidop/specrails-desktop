@@ -28,7 +28,7 @@ import { recordAgentInvocation, type AgentInvocationStatus, type AgentInvocation
 import { ensureAgentConversationCwd, ensureAgentCwd, ensureAgentProjectCwd } from './agent-cwd-manager'
 import { resolveAgentInstructions } from '../../agent-instructions'
 import { readProjectAgentInstructions } from '../../agent-instructions/adapters/file-store'
-import { appLanguageNote, buildOperatorSystemPrompt, instructionsBlock, normalizeAppLanguage, providerLoadsOperatorCore } from './agent-operator-prompt'
+import { OPENING_NOTE, appLanguageNote, buildOperatorSystemPrompt, instructionsBlock, normalizeAppLanguage, providerLoadsOperatorCore } from './agent-operator-prompt'
 import { missionReadOnlyGap, missionSpawnPolicy } from './mission-tool-policy'
 import { followProcessTurn } from './process-turn'
 import { imageImporter, isShownInText, keepOpenPiece, saidInTurn } from './turn-transcript'
@@ -252,6 +252,8 @@ export class AgentChatManager {
   private _userEnvironment: ((providerId: string, cwd: string) => void) | null = null
   /** Execution slots of the pinned project (null: none declared, or a Core without slots). */
   private _slotTurnContext: ((projectId: string | null) => { note: string; persona: string } | null) | null = null
+  /** What of the pinned project's folder is not what a build starts from, for whoever defines one ('': nothing). */
+  private _buildBase: ((projectId: string) => Promise<string>) | null = null
   /** Claude transcript paths found per provider session (bounded by this manager's missions). */
   private readonly _claudeTranscriptPaths = new Map<string, string>()
   private _claudeTranscriptReader: (sessionId: string, cwd: string | null) => Promise<string | null> =
@@ -454,6 +456,11 @@ export class AgentChatManager {
   /** Composition-time wiring of execution slots: the classes line of a turn and the persona line. */
   setSlotTurnContext(resolve: ((projectId: string | null) => { note: string; persona: string } | null) | null): void {
     this._slotTurnContext = resolve
+  }
+
+  /** Composition-time wiring of what a build of the pinned project starts from. */
+  setBuildBase(resolve: ((projectId: string) => Promise<string>) | null): void {
+    this._buildBase = resolve
   }
 
   /** Composition-time wiring of the agent actions audit (per pinned project). */
@@ -1500,6 +1507,10 @@ export class AgentChatManager {
           : defaultReasoningEffortForModel(adapter, model)) as ReasoningEffort)
       : undefined
 
+    // Whoever builds has its own copy, cut from there already.
+    const lookingUpBase = flowTurn || !conversation.pinned_project_id ? null
+      : this._buildBase?.(conversation.pinned_project_id).catch((error: unknown) => { console.warn(`[agent-chat] what a build starts from is not known (${conversationId}):`, error); return '' })
+
     // Resolve attachments (conversation-keyed) into extracted text blocks +
     // absolute image paths. Extraction failure degrades to a text-only turn.
     const attachmentIds = options.attachmentIds ?? []
@@ -1533,6 +1544,8 @@ export class AgentChatManager {
         console.error(`[agent-chat] attachment extraction failed (${conversationId}):`, err)
       }
     }
+    const buildBase = lookingUpBase && await this._awaitWhileLive(lookingUpBase)
+    if (buildBase?.disposed) return
     if (this._disposed || this._abortedTurns.has(conversationId)) return
     const contextBlock = buildResolvedAgentContextBlock(options.contextRefs ?? [], {
       desktopDb: this._db,
@@ -1631,6 +1644,7 @@ export class AgentChatManager {
       registry: this._registry,
       fallbackProjectId: conversation.pinned_project_id,
       conversationId,
+      ...(buildBase?.value ? { buildBase: buildBase.value } : {}),
     })
     // The turn's own input needs no agent acknowledgement: the server marks it
     // read once the provider produces output for it (see `turnInputRead`), so
@@ -1643,7 +1657,9 @@ export class AgentChatManager {
     const telemetry = flowTurn ? this._intentTelemetry(conversation, flowTurn) : null
     // The snapshot this turn carries: in full, or a pointer to the one the provider session already holds.
     let snapshotTurn: { session: string | null; core: boolean; unchanged: boolean; usedTokens: number | null } = { session: null, core: false, unchanged: false, usedTokens: null }
-    const promptFor = (snapshot: string, goesOn: boolean): string => [contextPrefix, snapshot, flowBriefing(goesOn), openPlan, telemetry, userWithAttachments].filter(Boolean).join('\n\n')
+    // What Specrails writes on its own asks for work, and nobody is waiting for a first word.
+    const opening = flowTurn || isAutomaticTurn(options) ? '' : OPENING_NOTE
+    const promptFor = (snapshot: string, goesOn: boolean): string => [contextPrefix, snapshot, flowBriefing(goesOn), openPlan, telemetry, opening, userWithAttachments].filter(Boolean).join('\n\n')
     // The person's instructions ride after the core (mission) and after the Intent persona; read per
     // turn so an edit applies next turn. A pinned project's own instructions replace the app-wide ones.
     const instructions = this._agentInstructions(conversation.pinned_project_id)
@@ -3392,6 +3408,7 @@ const MAX_END_DETAIL = 300
 /** The causes that a person can do something about have words of their own in every client; the rest are told with the provider's. */
 function endCodeOf(error: string, code?: string): string {
   if (code === 'policy_unenforceable') return code
+  if (code === 'not_started' || code === 'driver_unavailable') return 'not_started'
   if (/A tool call produced no provider activity before the tool inactivity limit/i.test(error)) return 'tool_inactivity'
   return /No provider activity before the inactivity limit/i.test(error) ? 'provider_inactivity' : 'other'
 }

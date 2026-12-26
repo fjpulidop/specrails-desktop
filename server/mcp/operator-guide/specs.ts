@@ -72,7 +72,7 @@ export const TOPIC_RAIL_LAUNCH_CARDS = `# A Spec built alone on a rail
 
 A rail is a Spec built alone, with its rules. It begins when the person agrees to
 it that way: on its card, in its panel (where its rules are set), or telling you.
-A plan of several Specs is launched whole as a chain.
+A plan of several Specs left alone is launched whole as a chain.
 
 **The rules** (every Spec starts with the project's defaults; only the person
 changes them, for that Spec):
@@ -109,11 +109,16 @@ A chain is several saved Specs in order, launched at once by the person and
 built one after another, alone, on ONE branch that ends in ONE pull request
 (one section per Spec).
 
-- **Where they come from**: a mission splits an Intent into a plan
-  (\`specrails_mission(intent)\` with \`plan\` and \`steps\`). The person has it as
-  one card and agrees to it in one gesture: every step is saved as its own Spec
-  and, when they say so, the chain is launched. A milestone is just a chain's
-  name; later ones are defined when their time comes, in the same conversation.
+- **Defining one**, only when the person asks for the whole plan: otherwise the
+  first is an Intent and \`later\` says the rest. \`specrails_mission(intent)\`
+  takes \`plan\`, its name, and \`steps\`: an Intent each, in order, four to a
+  call; \`step: 2\` corrects one. The first is something they can open and try.
+  What decides something for several steps is asked in each of them in the same
+  words, each with what it changes there: the person answers it once.
+- **The person** has it as one card and agrees to it in one gesture: every step
+  is saved as its own Spec. Live, it begins with the first, in this conversation,
+  and the others follow alone; alone, all of it is launched. A step that asks
+  what only they can answer stays an Intent until its turn (standing \`asks\`).
 - **A step that waits** for what an earlier one settles says so (\`completes\`).
   Whoever builds it adds those last criteria before starting, and never changes
   the ones the person agreed to.
@@ -128,7 +133,7 @@ built one after another, alone, on ONE branch that ends in ONE pull request
   verification of the whole content, a review of what it changed).
 - **Reading**: \`specrails_specs(record, options:{op:"chains"})\` lists every
   chain with its Specs, how far it is and its standing (plan, ready, working,
-  checks, stopped, held, done); \`options.conversation\` gives the chain a
+  checks, asks, stopped, held, done); \`options.conversation\` gives the chain a
   mission planned. Follow one with \`specrails_wait(until, refs:["chain:<project>/K1"])\`.
 - Putting a chain together by hand, launching it, holding it and dissolving it
   are the person's, in the app.
@@ -158,9 +163,17 @@ and a delivery. What each action takes goes inside \`input\`.
   not pass is not registered. The link between criterion and proof lives in the
   Spec, never in test names.
 - **prove** \`{proofs}\` registers the same before the end, when you want it.
+- **review** \`{proofs}\`, as soon as the tests of your work are written: the
+  independent reviewer starts to read while you try it, and deliver does not
+  wait for a second one.
 - **decide** \`{text, reason}\` when you settle something the Spec did not say
   (\`outsideSpec: true\` for a repair outside what it asked, done because it
-  stood in the way).
+  stood in the way). \`replaces: ["D2"]\`: the earlier ones that no longer hold,
+  so that the Spec never says two opposite things.
+- **Nothing of the real world is made up** (an address, a phone, a price, a legal
+  text): it stays empty and marked in the work, with a decision
+  \`{text, reason, beforePublishing: true}\` that says what is missing and where
+  it goes, and you tell the person.
 - **amend** \`{change: added | changed | retired, criterion, text, reason}\`, or
   several at once, \`{amendments: [...], reason}\`: live it waits for the
   person's answer, or applies at once with \`words\`, all they wrote asking for
@@ -170,10 +183,12 @@ and a delivery. What each action takes goes inside \`input\`.
   flaky, or environment (something missing on the machine: yours to fix).
   Content that already passed is not verified again. \`input.only\` narrows it.
   Run single tests in your own shell.
-- **The review** gives findings (\`R1\`…), each blocking or not. One full review,
-  then at most two that only check what changed. Findings are kept in the Spec.
-  Those that do not block come in the answer of deliver (\`remarks\`): what takes
-  a minute is put right, what is left is said to the person in a line each.
+- **The review** gives findings (\`R1\`…), each blocking or not. What blocks is a
+  criterion that is not met, or something whoever uses the work would suffer
+  (\`harm\`). One full review, then at most two that only check what changed.
+  Findings are kept in the Spec. Of the others, what takes a minute (\`quick\`) is
+  put right before the delivery, alone too; what you leave goes in \`left\`,
+  \`[{id, reason}]\`, and is said to the person in a line each.
   When the reviews run out with blocking findings, alone the draft goes out
   with them visible; live the person decides.
 - **stop** \`{reason}\` (alone) when you need something only a person has.

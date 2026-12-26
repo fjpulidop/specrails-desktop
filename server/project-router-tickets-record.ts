@@ -14,6 +14,7 @@ import { DEFAULT_SPEC_RULES } from './modules/specs/domain/spec-record'
 import { projectHomeDir } from './install-config-path'
 import { stopAutoCheck } from './modules/harness/runtime/auto-check-service'
 import { afterTheirHand } from './modules/harness/runtime/intent-reading'
+import { answerInAllSteps } from './modules/harness/runtime/plan-questions'
 import { shownIntent, summaryOf } from './modules/harness/runtime/intent-shown'
 import { readingPortsOf, registerDefiningRoutes } from './project-router-tickets-define'
 import { ownershipOf } from './modules/cloud-profiles/runtime/binding'
@@ -33,13 +34,16 @@ export function registerTicketRecordRoutes(deps: ProjectRoutesDeps): void {
     const id = requireParsedTicketIdParam(req, res)
     if (id === null) return
     try {
-      const env = envOf(req)
-      first?.(ctx(req), env, changeAuthor(req), id)
-      const before = loadSpec(env, id).record, outcome = changeSpec(changeAuthor(req), env, id, apply)
-      // The person's hand goes first: an Auto Check of this Intent stops where it is.
-      void stopAutoCheck(env, id, 'edited')
-      announceSpec(ctx(req), env, outcome)
-      afterTheirHand(env, before, outcome.record, readingPortsOf(deps, req, env))
+      const env = envOf(req), author = changeAuthor(req)
+      first?.(ctx(req), env, author, id)
+      const before = loadSpec(env, id).record, outcome = changeSpec(author, env, id, apply)
+      // What they answered holds in every step of the plan that asks the same.
+      for (const each of [{ ...outcome, before }, ...answerInAllSteps(author, env, before, outcome.record)]) {
+        // The person's hand goes first: an Auto Check of this Intent stops where it is.
+        void stopAutoCheck(env, each.record.id, 'edited')
+        announceSpec(ctx(req), env, each)
+        afterTheirHand(env, each.before, each.record, readingPortsOf(deps, req, env))
+      }
       res.json(view(req, loadSpec(env, id).record, true))
     } catch (error) { fail(res, error, what) }
   }
@@ -77,7 +81,7 @@ export function registerTicketRecordRoutes(deps: ProjectRoutesDeps): void {
     res.type('text/markdown').send(document)
   })
   // PUT /:projectId/tickets/:id/record/intent { title?, problem?, outcome?, criteria?, constraints?, outOfScope?, repositoryIds?, openQuestions?,
-  // decisions?, found?, seeing?, completes?, small?, careful?, keep?, drop?, by? }: any part of an Intent, as its agent presents
+  // decisions?, found?, seeing?, completes?, later?, small?, careful?, keep?, drop?, by? }: any part of an Intent, as its agent presents
   // it. `by: 'agent'` marks the wording as an agent's: it then waits for the person to accept it.
   router.put('/:projectId/tickets/:id/record/intent', (req: Request, res: Response) => {
     const { by, ...input } = (req.body ?? {}) as Parameters<typeof defineIntent>[1] & { by?: unknown }
@@ -114,18 +118,18 @@ export function registerTicketRecordRoutes(deps: ProjectRoutesDeps): void {
   router.post('/:projectId/tickets/:id/record/marks/:markId/dismiss', (req: Request, res: Response) => {
     change(req, res, 'dismiss a mark of', (record, at) => dismissMark(record, String(req.params.markId), at))
   })
-  // POST /:projectId/tickets/:id/record/decisions { text, reason, criteria? }: a decision the person takes.
+  // POST /:projectId/tickets/:id/record/decisions { text, reason, criteria?, replaces?, beforePublishing? }: a decision the person takes. `replaces`: the ones that no longer hold with it.
   router.post('/:projectId/tickets/:id/record/decisions', (req: Request, res: Response) => {
-    const body = (req.body ?? {}) as { text?: unknown; reason?: unknown; criteria?: unknown }
-    change(req, res, 'record a decision in', (record, at) => recordDecision(record, { text: text(body.text), reason: text(body.reason), by: 'person', ...(Array.isArray(body.criteria) ? { criteria: body.criteria.map(String) } : {}) }, at).record)
+    const body = (req.body ?? {}) as { text?: unknown; reason?: unknown; criteria?: unknown; replaces?: unknown; beforePublishing?: unknown }
+    change(req, res, 'record a decision in', (record, at) => recordDecision(record, { text: text(body.text), reason: text(body.reason), by: 'person', ...(Array.isArray(body.criteria) ? { criteria: body.criteria.map(String) } : {}), ...(Array.isArray(body.replaces) ? { replaces: body.replaces.map(String) } : {}), ...(body.beforePublishing === true ? { beforePublishing: true } : {}) }, at).record)
   })
-  // POST /:projectId/tickets/:id/record/amendments { change, criterionId?, text?, kind?, shown?, reason }: the person amends; it applies at once.
+  // POST /:projectId/tickets/:id/record/amendments { change, criterionId?, text?, kind?, shown?, reason, replaces? }: the person amends; it applies at once.
   router.post('/:projectId/tickets/:id/record/amendments', (req: Request, res: Response) => {
-    const body = (req.body ?? {}) as { change?: unknown; criterionId?: unknown; text?: unknown; kind?: unknown; shown?: unknown; reason?: unknown }
+    const body = (req.body ?? {}) as { change?: unknown; criterionId?: unknown; text?: unknown; kind?: unknown; shown?: unknown; reason?: unknown; replaces?: unknown }
     const kind = body.kind === 'judgement' ? 'judgement' : body.kind === 'checkable' ? 'checkable' : undefined
     if (body.change !== 'added' && body.change !== 'changed' && body.change !== 'retired') { res.status(400).json({ error: 'change must be added, changed or retired' }); return }
     const wanted = body.change
-    change(req, res, 'amend', (record, at) => amend(record, { change: wanted, ...(typeof body.criterionId === 'string' ? { criterionId: body.criterionId } : {}), ...(typeof body.text === 'string' ? { text: body.text } : {}), ...(kind ? { kind } : {}), ...(typeof body.shown === 'string' ? { shown: body.shown } : {}), reason: text(body.reason), by: 'person' }, record.mode ?? 'live', at).record)
+    change(req, res, 'amend', (record, at) => amend(record, { change: wanted, ...(typeof body.criterionId === 'string' ? { criterionId: body.criterionId } : {}), ...(typeof body.text === 'string' ? { text: body.text } : {}), ...(kind ? { kind } : {}), ...(typeof body.shown === 'string' ? { shown: body.shown } : {}), ...(Array.isArray(body.replaces) ? { replaces: body.replaces.map(String) } : {}), reason: text(body.reason), by: 'person' }, record.mode ?? 'live', at).record)
   })
   // POST /:projectId/tickets/:id/record/amendments/:amendmentId/decide { accept }: answer an amendment an agent asked for.
   router.post('/:projectId/tickets/:id/record/amendments/:amendmentId/decide', (req: Request, res: Response) => {

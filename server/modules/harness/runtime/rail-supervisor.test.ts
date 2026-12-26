@@ -291,6 +291,50 @@ describe('the supervisor, running over the rails', () => {
     expect(loadSpec(env, id).record.stop).toMatchObject({ rule: 'noProgress', reason: '6 turns in a row ended without anything changing.' })
   })
 
+  it('says why its agent cannot work and leaves it, instead of trying again and again', async () => {
+    const id = rail('conv-1'), p = ports()
+    /** Its agent ends its turn at once with that failure, and is looked at `seconds` later. */
+    const fails = async (failure: ConversationFacts['failure'], seconds = 15): Promise<void> => {
+      conversations['conv-1'] = base({ turnsEnded: conversations['conv-1'].turnsEnded + 1, ...(failure ? { failure } : {}) })
+      clock += seconds * 1000
+      await superviseRails(p)
+    }
+    await superviseRails(p)
+    await fails({ code: 'signin', said: 'Please run /login' })
+    // It never read what it was to begin with: it is told that again, not that it goes on.
+    expect([said('start'), said('continue')]).toEqual([2, 0])
+    await fails({ code: 'signin', said: 'Please run /login' })
+    expect(loadSpec(env, id).record).toMatchObject({ state: 'stopped', stop: { rule: 'noProgress', code: 'signin', reason: 'The provider of its agent asks the person to sign in.' } })
+    expect(codes(id)).toEqual(['started', 'continued', 'stopped'])
+    // There is nobody to ask where the work is left.
+    expect(said('stopped')).toBe(0)
+  })
+
+  it('gives its agent time before the last try, and forgets what failed as soon as a turn does something', async () => {
+    const id = rail('conv-1'), p = ports(), failure = { code: 'failed' as const, said: 'The model does not exist.' }
+    const ends = async (over: Partial<ConversationFacts>): Promise<number> => {
+      conversations['conv-1'] = base({ turnsEnded: conversations['conv-1'].turnsEnded + 1, ...over })
+      await superviseRails(p)
+      return talks.filter(({ kind }) => kind === 'say').length
+    }
+    await superviseRails(p)
+    expect([await ends({ failure }), await ends({ failure })]).toEqual([2, 2])
+    clock += 30_000; await superviseRails(p)
+    expect(talks).toHaveLength(2)
+    clock += 60_000; await superviseRails(p)
+    expect(talks).toHaveLength(3)
+    // It worked and then failed: that is another matter, and the count begins again.
+    content = 'c2'
+    await ends({ failure }); await ends({ failure }); await ends({ failure })
+    expect(loadSpec(env, id).record.state).toBe('building')
+    clock += 90_000; await superviseRails(p)
+    await ends({ failure })
+    expect(loadSpec(env, id).record).toMatchObject({ state: 'stopped', stop: { code: 'failed', reason: failure.said } })
+    // Launched again, nothing of it is remembered.
+    resetRailState(env, id)
+    expect(readRailState(env, id)).not.toHaveProperty('failing')
+  })
+
   it('counts the same verification failing on the same content', async () => {
     const id = rail('conv-1')
     const p = ports()

@@ -41,10 +41,11 @@ const abandoned = ({ projectId }: Project, id: string, holder: string) => ({ id:
 
 /** A chain says something its stopped Spec does not only when others wait behind it, and one that nobody goes on with when its Spec does not say it. */
 function ofChains(project: Project, told: ReadonlySet<number | null>): InboxItem[] {
-  return chainWorld.views(project.projectId).flatMap(({ id, name, standing, current, done, total, updatedAt, conversationId }): InboxItem[] => {
+  return chainWorld.views(project.projectId).flatMap(({ id, name, standing, current, done, total, updatedAt, doneAt = updatedAt, conversationId, members }): InboxItem[] => {
     const holder = computers.of(chainItem(id)), base = { ...project, title: name, at: updatedAt, action: 'open-chain' as const, subjectId: id, conversationId: conversationId ?? null, specId: current ?? null }
     if (holder && !computers.hasLeft(holder)) return []
     if (holder && (standing === 'working' || standing === 'checks')) return told.has(current ?? null) ? [] : [{ ...base, ...abandoned(project, id, holder) }]
+    if (standing === 'done') return members.some(({ state }) => state === 'delivered') ? [{ ...base, id: `${project.projectId}:finished:${id}`, kind: 'finished', detail: null, at: doneAt, version: `finished:${doneAt}`, specId: members[members.length - 1]!.id, chain: { id, name, standing, done, total } }] : []
     return standing !== 'stopped' || current === undefined || total - done <= 1 ? [] : [{
       ...base, id: `${project.projectId}:chain:${id}`, kind: 'chain' as const, detail: specWorld.get(current)?.title ?? null, version: `chain:stopped:${current}:${updatedAt}`, chain: { id, name, standing: 'stopped' as const, current, done, total },
     }]

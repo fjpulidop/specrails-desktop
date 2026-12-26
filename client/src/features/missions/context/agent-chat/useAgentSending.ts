@@ -20,6 +20,7 @@ import {
   type MissionElsewhere,
 } from '../../lib/agent-api'
 import { elsewhereOf } from '../../lib/mission-elsewhere'
+import { takesWhatIsAdded } from '../../lib/mission-input'
 import { migrateNewMissionComposerDrafts } from '../../lib/agent-composer-drafts'
 import { latestReceipt } from '../../lib/agent-chat-transcript'
 import { nextQueueSeq } from '../../lib/agent-chat-ws'
@@ -103,12 +104,11 @@ export function useAgentSending(core: AgentChatCore, opts: {
       delivery_receipt: 'sending' as const,
       created_at: nowIso,
     }
-    // Busy sends wait for the next turn unless the user explicitly picks Steer.
-    // A turn the agent runs on its own counts as busy: the server queues (or steers) the input.
+    // A turn the agent runs on its own counts as busy: the server steers (or queues) the input.
     const wasBusy = liveStore.get(conv.id)?.isStreaming === true || opts?.agentBusy === true
-    // A steer reaches the running turn at its next tool boundary; an interrupt (IntentSession
-    // mode, the person's explicit choice) is admitted as a steer that cuts it.
-    const steer = wasBusy && (opts?.deliveryMode === 'steer' || opts?.deliveryMode === 'interrupt')
+    // A steer reaches the running turn at its next tool boundary; an interrupt (the person's explicit
+    // choice) is admitted as a steer that cuts it. What they choose nothing for goes as in the server.
+    const steer = wasBusy && (opts?.deliveryMode ?? (takesWhatIsAdded(conv) ? 'steer' : 'queue')) !== 'queue'
     const pendingItem: AgentQueuedItem = { queueId, text: trimmed, contextRefs: opts?.contextRefs, attachmentIds: opts?.attachmentIds, attachments: opts?.attachments, deliveryMode: steer ? 'steer' : 'queue', deliveryReceipt: 'sending', timestamp: nowIso }
     const answered = liveStore.sending(conv.id)
     if (wasBusy) {
@@ -124,7 +124,7 @@ export function useAgentSending(core: AgentChatCore, opts: {
     const attachments = opts?.attachmentIds && opts.attachmentIds.length ? { ids: opts.attachmentIds } : undefined
     try {
       const contextRefs = opts?.contextRefs && opts.contextRefs.length ? opts.contextRefs : undefined
-      const res = await sendAgentMessage(conv.id, trimmed, { attachments, queueId, contextRefs, ...(steer && opts?.deliveryMode ? { deliveryMode: opts.deliveryMode } : {}), ...(opts?.questionId ? { questionId: opts.questionId } : {}) })
+      const res = await sendAgentMessage(conv.id, trimmed, { attachments, queueId, contextRefs, ...(opts?.deliveryMode && (steer || opts.deliveryMode === 'queue') ? { deliveryMode: opts.deliveryMode } : {}), ...(opts?.questionId ? { questionId: opts.questionId } : {}) })
       if (res.duplicateOf && res.duplicateOf !== queueId) {
         // The same text was sent moments ago (a double tap, the same option twice):
         // the server kept that message. Drop this send's optimistic bubble or chip.

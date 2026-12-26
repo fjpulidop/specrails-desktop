@@ -145,12 +145,12 @@ export function registerGitRoutes(deps: ProjectRoutesDeps): void {
       res.status(500).json({ error: 'Checkout failed' })
     }
   })
-  // "Create initial commit" for a repository with an unborn HEAD (shown next to
-  // `repository_has_no_commits`). Primary repository only; an empty commit with
-  // zero files, under the repository lock. 409 when it already has commits or
-  // Git has no author identity.
-  router.post('/:projectId/git/initial-commit', async (req: Request, res: Response) => {
-    const repository = requireGit(req, res, undefined)
+  // The first commit of a repository with an unborn HEAD (`repository_has_no_commits`,
+  // and `noCommits` in the state of a Spec): the primary one, or the one named. An
+  // empty commit with zero files, under the repository lock. 409 when it already has
+  // commits or Git has no author identity.
+  router.post(['/:projectId/repositories/:repositoryId/git/initial-commit', '/:projectId/git/initial-commit'], async (req: Request, res: Response) => {
+    const repository = requireGit(req, res)
     if (!repository) return
     const project = ctx(req).project
     try {

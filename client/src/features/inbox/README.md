@@ -46,7 +46,8 @@ project**, grouped by project, newest first.
 - **Sources** (`server/modules/inbox/domain.ts`): a Spec that `stopped` (a rule or the person stopped it), an
   `amendment` the agent asked for, a `delivery` that waits for the person's word (or that review findings still block),
   an `intent` (or a plan of several) nobody is with that is ready to agree to, or that asks them something: its row opens its card, and
-  never agrees to it from the list, where nobody has read it, a `chain` that waits (on a stopped Spec, or held by Specrails), a Spec or a chain `abandoned` by the computer that
+  never agrees to it from the list, where nobody has read it, a `chain` that waits (on a stopped Spec, or held by Specrails), a plan that `finished` and is not merged yet (told once:
+  the last of its Specs gives no notice of its own, `isLastOfPlan` of [specs](../specs/README.md)), a Spec or a chain `abandoned` by the computer that
   was building it (it is not in the account any more; it is continued where the item leads), a spend `limit` that is reached (daily, weekly or
   monthly), a `jira` write that exhausted its retries, and a `mission` that stopped waiting for its provider's network.
 - **Primary action**: *Open Spec* (`open-spec`) opens the Spec panel (`?spec=<id>`, over the Spec's mission in Mission

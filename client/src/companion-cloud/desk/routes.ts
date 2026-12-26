@@ -4,7 +4,7 @@
  * `files.ts`. Anything else is unknown, and says so with an error: whoever asked must not take it for something empty.
  */
 import type { SpecRecord } from '../../../../server/modules/specs/domain/spec-record'
-import { DEFAULT_SPEC_RULES, SpecRecordError } from '../../../../server/modules/specs/domain/spec-record'
+import { DEFAULT_SPEC_RULES, NOT_KNOWN_FROM_AFAR, SpecRecordError, gapsFromAfar } from '../../../../server/modules/specs/domain/spec-record'
 import { readProjectSpecRuleOverrides, readProjectSpecRules, listSpecRecords } from '../../../../server/modules/specs/runtime/spec-record-store'
 import { loadSpec, specOfConversation, specRules } from '../../../../server/modules/specs/runtime/spec-records'
 import { searchSpecs } from '../../../../server/modules/specs/runtime/spec-search'
@@ -50,19 +50,16 @@ export function createRoutes({ projects, computers, missions, spend, account, no
   const repositoriesToShow = ({ repositories }: DeskProject): object => repositories.length > 1 ? { repositories: repositories.map(({ id, name }) => ({ id, name })) } : {}
 
   /**
-   * A Spec and what stands between it and its delivery. What was verified, and on what content, stays on the computer that
-   * builds it: `notKnown` names what is missing, and the gap that is left in its place says why.
+   * A Spec and what stands between it and its delivery. Nothing is built here, whoever has it: what was verified, and on what
+   * content, stays on the computer that builds it.
    */
   async function stateOf(project: DeskProject, id: number): Promise<unknown> {
     const env = envOf(project), read = await specState(env, id), record = shownIntent(env, read.record), told = env.ownership!.told!(id), usage = specUsage(record, null, told), rail = readRailState(env, id)
-    const isBuilt = record.state !== 'intent' && record.state !== 'saved', gaps = !isBuilt ? read.gaps : [
-      ...read.gaps.filter(({ kind }) => kind !== 'verification' && (kind !== 'review' || !record.reviews.length)),
-      { kind: 'verification' as const, notKnown: true, text: 'Only the computer that builds it knows whether its content is verified and reviewed.' },
-    ]
+    const isBuilt = record.state !== 'intent' && record.state !== 'saved', gaps = isBuilt ? gapsFromAfar(record) : read.gaps
     return {
       record, summary: summaryOf(env, record), rules: read.rules, gaps, supervisor: railLog(env, id), ...(usage ? { usage } : {}),
       ...(onRail(record) ? { standing: told.there !== undefined ? railStandingThere(record, rail, told) : railStanding(record, rail, usage, false) } : {}),
-      delivering: !!told.there?.delivering, ...(record.state === 'intent' ? { unread: intentUnread(record) } : {}), ...(isBuilt ? { notKnown: ['lastVerification', 'candidateHash', 'undelivered'] } : {}), ...repositoriesToShow(project),
+      delivering: !!told.there?.delivering, ...(record.state === 'intent' ? { unread: intentUnread(record) } : {}), ...(isBuilt ? { notKnown: NOT_KNOWN_FROM_AFAR } : {}), ...repositoriesToShow(project),
     }
   }
   function trashOf({ store }: DeskProject): unknown {

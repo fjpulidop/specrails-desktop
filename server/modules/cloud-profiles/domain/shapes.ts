@@ -85,36 +85,46 @@ const inside = matching(/^(?![~/\\]|[A-Za-z]:)(?!(?:[^]*[\\/])?\.\.(?:[\\/]|$))[
 const file = matching(/^(?![/\\]|[A-Za-z]:)(?!(?:[^]*[\\/])?\.\.(?:[\\/]|$))[^\0]+$/)
 /** The person's own words, and the message they were in. */
 const said = object({ text, at: short }, { messageId: short })
-/** A criterion that a choice would write, and one that a choice wrote. */
-const prepared = object({ text }, { id: short, kind, shown: text })
-const wrote = listOf(object({ id: short, text }, { before: object({ text, kind, accepted: flag, proposedBy: short }, { shown: text, before: text }) }))
-const questions = listOf(object({ question: text }, { answer: text, delegated: flag, changes: text, settledBy: short, wrote, said, options: listOf(object({ text }, { recommended: flag, criteria: listOf(prepared), careful: text })) }))
+const criterion = object({ id: short, text, kind, accepted: flag, proposedBy: short }, { retiredBy: short, shown: text, before: text })
+/** What a choice would change: criteria it writes, what goes with it, and what the outcome and how it will be seen say then. */
+const choice: Fields = { criteria: listOf(object({ text }, { id: short, kind, shown: text })), drop: listOf(short), outcome: text, seeing: text, careful: text }
+/** What a choice changed, as it was: whoever takes it back puts it there again. */
+const wasOtherwise = object({ was: text, is: text })
+const did: Fields = {
+  wrote: listOf(object({ id: short, text }, { before: object({ text, kind, accepted: flag, proposedBy: short }, { shown: text, before: text }) })),
+  took: object({}, {
+    criteria: listOf(object({ place: count, was: criterion })), decisions: listOf(object({ place: count, was: value => decision(value) })), marks: listOf(short), outcome: wasOtherwise, seeing: wasOtherwise,
+  }),
+}
+const questions = listOf(object({ question: text }, { answer: text, delegated: flag, changes: text, settledBy: short, ...did, said, options: listOf(object({ text }, { recommended: flag, ...choice })) }))
+const decision = object({ id: short, text, reason: text, at: short, by: short }, {
+  criteria: listOf(short), outsideSpec: flag, defining: flag, said, otherwise: object({ text }, choice), turned: object({ text, reason: text, at: short }, { ...did, said }),
+  replaces: listOf(short), replacedBy: short, beforePublishing: flag, filledIn: object({ at: short }),
+})
 /** What every version has always written has to be there: whoever reads a record counts on it. What came later may not be. */
 const record = (id: number): Shape => object({
   schemaVersion: that(value => value === 1), id: that(value => value === id), state: oneOf('intent', 'saved', 'building', 'stopped', 'delivered', 'closed', 'discarded'), title: text,
   problem: text, outcome: text, constraints: texts, outOfScope: texts, openQuestions: questions,
-  criteria: listOf(object({ id: short, text, kind, accepted: flag, proposedBy: short }, { retiredBy: short, shown: text, before: text })),
-  decisions: listOf(object({ id: short, text, reason: text, at: short, by: short }, {
-    criteria: listOf(short), outsideSpec: flag, defining: flag, otherwise: object({ text }, { criteria: listOf(prepared), careful: text }), turned: object({ text, reason: text, at: short }, { wrote, said }),
-  })),
-  amendments: listOf(object({ id: short, change: oneOf('added', 'changed', 'retired'), criterionId: short, reason: text, at: short, by: short, state: oneOf('pending', 'applied', 'rejected') }, { before: text, after: text, kind, decidedAt: short, shown: text, said })),
+  criteria: listOf(criterion),
+  decisions: listOf(decision),
+  amendments: listOf(object({ id: short, change: oneOf('added', 'changed', 'retired'), criterionId: short, reason: text, at: short, by: short, state: oneOf('pending', 'applied', 'rejected') }, { before: text, after: text, kind, decidedAt: short, shown: text, said, replaces: listOf(short) })),
   proofs: listOf(object({ criterionId: short, kind: oneOf('test', 'evidence', 'note'), registeredAt: short }, { command, artifact: text, note: text, passedOn: short, passedAt: short })),
-  findings: listOf(object({ id: short, text, blocking: flag, about: short, state: oneOf('open', 'closed'), openedIn: count }, { ref: short, file: text, line: count, closedIn: count })),
+  findings: listOf(object({ id: short, text, blocking: flag, about: short, state: oneOf('open', 'closed'), openedIn: count }, { ref: short, file: text, line: count, closedIn: count, harm: short, quick: flag, left: text })),
   reviews: listOf(object({ round: count, kind: short, at: short, candidateHash: short, approved: flag, summary: text }, { reviewer: short })),
   marks: listOf(object({ id: short, text, state: oneOf('open', 'dismissed', 'resolved'), at: short, about: short }, {
-    criterionId: short, suggestion: text, asWritten: flag, dismissedAt: short, answeredBy: short, who: short, settled: object({ by: short, text, at: short }, { where: text }),
+    criterionId: short, suggestion: text, asWritten: flag, dismissedAt: short, answeredBy: short, who: short, options: texts, settled: object({ by: short, text, at: short }, { where: text }),
   })),
   rules, ruleChanges: listOf(object({ rule: short, at: short })), counters: mapOf(count), createdAt: short, updatedAt: short,
 }, {
-  repositoryIds: listOf(short), keptQuestions: questions, readerSeen: object({ body: text, criteria: mapOf(text), fullAt: short }), mode: oneOf('live', 'alone'), savedAt: short,
+  repositoryIds: listOf(short), keptQuestions: questions, readerSeen: object({ body: text, criteria: mapOf(text), fullAt: short }, { whole: texts }), cameFrom: listOf(short), mode: oneOf('live', 'alone'), savedAt: short,
   autoCheck: object({ state: short, pass: count, maxPasses: count, startedAt: short, changes: listOf(object({ kind: short, text, pass: count }, { criterionId: short, before: text })) }, { endedAt: short, reason: short, detail: text }),
   delivery: object({ commits: listOf(commit), deliveredAt: short }, {
     branch, prUrl: address, prNumber: count, candidateHash: short, withOpenFindings: flag, unreviewedChanges: flag, pullRequests: listOf(object({ repositoryId: short, branch }, { prUrl: address, local: flag })),
   }),
-  stop: object({ rule: short, reason: text, at: short }),
-  found: object({ at: short, places: listOf(object({ path: inside, why: text }, { repositoryId: short, symbol: text })) }, { today: text, reuse: texts, commands: texts, discarded: texts, commits: listOf(object({ repositoryId: short, sha: commit }, { uncommitted: listOf(file) })) }),
-  reading: object({ state: short, round: count, startedAt: short }, { endedAt: short, detail: text, unlooked: flag, after: object({ criteria: listOf(short) }) }),
-  seeing: text, completes: text, careful: texts, small: object({ on: flag, by: short }), pictures: listOf(object({ id: short, name: text })), sketch: object({ hash: short, at: short }, { note: text }),
+  stop: object({ rule: short, reason: text, at: short }, { code: short }),
+  found: object({ at: short, places: listOf(object({ path: inside, why: text }, { repositoryId: short, symbol: text })) }, { today: text, reuse: texts, commands: texts, discarded: texts, commits: listOf(object({ repositoryId: short, sha: commit }, { uncommitted: listOf(file) })), base: listOf(object({ repositoryId: short, ref: short, behind: count }, { ahead: count })) }),
+  reading: object({ state: short, round: count, startedAt: short }, { endedAt: short, detail: text, unlooked: flag, theirs: flag, after: object({ criteria: listOf(short) }) }),
+  seeing: text, completes: text, later: texts, careful: texts, small: object({ on: flag, by: short }), pictures: listOf(object({ id: short, name: text })), sketch: object({ hash: short, at: short }, { note: text }),
   wordedAt: short, passed: count, agreed: object({ at: short, via: short, then: short }, { said }), notStarted: object({ mode: short, reason: text, at: short }, { code: short, details: texts }),
 })
 const rail = object({ started: flag, told: anObject, harnessFailures: count, log: listOf(object({ at: short, code: short }, { detail: text })) }, {
@@ -125,7 +135,7 @@ const spec = (key: string): Shape => object({ card: card(Number(key)) }, {
   progress: mapOf(object({}, { workedMs: amount, spentUsd: orNull(amount), turns: count, workingSince: short, held: short, delivering: flag, limitSpent: flag, step: object({ number: count, of: count, text }), asks: object({}, { build: short, changes: listOf(object({ id: short, seen: short })), delivery: object({ waits: short, seen: short }, { findings: listOf(short) }) }) })),
 })
 const chain = (key: string): Shape => object({ id: that(value => value === key), specs: listOf(specNumber), state: oneOf('draft', 'running', 'held', 'done'), name: short, createdAt: short, updatedAt: short }, {
-  engine: object({ provider: short }, { model: short, effort: short }), heldReason: text, launchedAt: short, doneAt: short,
+  engine: object({ provider: short }, { model: short, effort: short }), heldReason: text, launchedAt: short, doneAt: short, asking: object({ spec: specNumber, at: short }),
 })
 
 // ── A mission ────────────────────────────────────────────────────────────────────────────

@@ -82,6 +82,7 @@
   "summary.queue_steered": "Le message en file a été intégré au tour en cours de {{mission}}.",
   "summary.queued": "Mis en file dans {{mission}} ; il sera lu après le tour en cours. Attendez avec specrails_wait(until, refs:[{{mission}}]).",
   "summary.queued_network": "Retenu dans {{mission}} pendant qu'elle attend le réseau du fournisseur ; il part quand la mission reprend. Attendez avec specrails_wait(until, refs:[{{mission}}]).",
+  "summary.steered": "Ajouté à ce que fait {{mission}} ; l'agent le lit à sa prochaine étape. Attendez avec specrails_wait(until, refs:[{{mission}}]).",
   "summary.renewed": "Résumé rédigé ; le prochain tour de {{mission}} démarre une nouvelle session.",
   "summary.replied": "{{mission}} a répondu : {{reply}} — Relayez-le avec vos mots et poursuivez la conversation dans cette mission ; ne proposez un menu que pour une vraie décision.",
   "summary.restored": "{{mission}} restaurée.",
@@ -131,5 +132,7 @@
   "summary.session_renewed": "{{mission}} se poursuit dans une nouvelle session à partir de son relais.",
   "summary.session_renewal_pending": "Le renouvellement de {{mission}} est en attente ; il aura lieu une fois ceci terminé : {{waits}}.",
   "summary.session_renewal_none": "Rien à renouveler dans {{mission}}.",
-  "summary.files": "{{count}} fichier(s) correspondent à « {{query}} »."
+  "summary.files": "{{count}} fichier(s) correspondent à « {{query}} ».",
+  "word.named": "la mission « {{title}} »",
+  "word.untitled": "cette mission"
 }

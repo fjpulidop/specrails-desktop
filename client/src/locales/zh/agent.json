@@ -1264,18 +1264,18 @@
     "interruptingHint": "再按 Esc 立即停止。"
   },
   "automaticTurn": {
-    "automatic": "自动轮次",
-    "network": "自动轮次 · 断线后继续",
-    "continued": "自动轮次 · 已自动继续",
-    "session": "自动轮次 · 在新会话中继续",
-    "workspace": "自动轮次 · 工作区已就绪",
-    "intent": "自动轮次 · Intent 有更新",
-    "agreement": "自动轮次 · 关于你同意的内容",
-    "build": "自动轮次 · 开始构建 Spec",
-    "delivery": "自动轮次 · 交付的结果",
-    "checks": "自动轮次 · 检查未通过",
-    "merge": "自动轮次 · 拉取请求需要同步更新",
-    "rail": "自动轮次 · Rail 的监督者"
+    "automatic": "Specrails 给代理发了消息",
+    "network": "Specrails · 断线后继续",
+    "continued": "Specrails · 已自动继续",
+    "session": "Specrails · 在新会话中继续",
+    "workspace": "Specrails · 工作区已就绪",
+    "intent": "Specrails · Intent 有更新",
+    "agreement": "Specrails · 关于你同意的内容",
+    "build": "Specrails · 开始构建 Spec",
+    "delivery": "Specrails · 交付的结果",
+    "checks": "Specrails · 检查未通过",
+    "merge": "Specrails · 拉取请求需要同步更新",
+    "rail": "Specrails · Rail 的监督者"
   },
   "terminalTabs": {
     "mission": "任务",

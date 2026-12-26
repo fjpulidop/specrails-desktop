@@ -4,7 +4,9 @@ Vous pouvez préparer le message suivant pendant qu'un agent travaille, ou l'ori
 
 ## Mettre en file ou orienter
 
-Envoyer pendant un tour met le message en file pour le tour suivant. Les messages en attente proposent **Orienter**, la suppression et **Modifier**. Quand la zone de message est vide, **↑**/**↓** parcourt aussi la file pour modifier un message en attente sur place ; supprimer un message affiche **Annuler** pendant quelques secondes. Une fois la remise en cours, ces actions sont désactivées pour éviter de changer une entrée que l'agent a peut-être déjà reçue.
+Dans une mission d'un projet, ce que vous écrivez pendant que l'agent travaille s'ajoute à ce qu'il fait : il lit votre message à sa prochaine étape, sans s'arrêter. Pour laisser un message pour le tour suivant, commencez-le par `/queue`. Dans une mission sans projet, ce que vous envoyez pendant que l'agent travaille attend le tour suivant.
+
+Les messages en attente proposent **Orienter**, la suppression et **Modifier**. Quand la zone de message est vide, **↑**/**↓** parcourt aussi la file pour modifier un message en attente sur place ; supprimer un message affiche **Annuler** pendant quelques secondes. Une fois la remise en cours, ces actions sont désactivées pour éviter de changer une entrée que l'agent a peut-être déjà reçue.
 
 Avec Claude et Codex, l'agent reçoit un message orienté pendant qu'il travaille. Les autres moteurs le reçoivent au prochain point sûr, ou au début du tour suivant. Orienter n'annule pas ce que l'agent a déjà fait.
 

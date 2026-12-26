@@ -82,6 +82,7 @@
   "summary.queue_steered": "キューにあったメッセージが {{mission}} の実行中のターンに入りました。",
   "summary.queued": "{{mission}} のキューに入れました。実行中のターンの後に読まれます。specrails_wait(until, refs:[{{mission}}]) で待ってください。",
   "summary.queued_network": "{{mission}} はプロバイダーのネットワークを待っているため保留しました。ミッションが続行すると送信されます。specrails_wait(until, refs:[{{mission}}]) で待ってください。",
+  "summary.steered": "{{mission}} が進めている作業に追加しました。エージェントは次のステップで読みます。specrails_wait(until, refs:[{{mission}}]) で待ってください。",
   "summary.renewed": "要約を書きました。{{mission}} の次のターンで新しいセッションが始まります。",
   "summary.replied": "{{mission}} の返答：{{reply}} — 自分の言葉で伝え、このミッションで会話を続けてください。メニューは本当の判断が必要なときだけ出してください。",
   "summary.restored": "{{mission}} を復元しました。",
@@ -131,5 +132,7 @@
   "summary.session_renewed": "{{mission}} は引き継ぎから新しいセッションで続行します。",
   "summary.session_renewal_pending": "{{mission}} の更新は保留中です。次が終わると実行されます：{{waits}}。",
   "summary.session_renewal_none": "{{mission}} に更新するものはありません。",
-  "summary.files": "「{{query}}」に一致するファイルが {{count}} 件あります。"
+  "summary.files": "「{{query}}」に一致するファイルが {{count}} 件あります。",
+  "word.named": "ミッション「{{title}}」",
+  "word.untitled": "このミッション"
 }

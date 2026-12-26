@@ -95,7 +95,7 @@ describe('what says that it was seen', () => {
   })
   it('is also written as a page of the phone does that was open since before a Spec said all that it says now', () => {
     const full = { ...spec, record: { ...record, criteria: [{ ...record.criteria[0], shown: 'A test' }], openQuestions: [{ question: 'Who pays?', answer: 'The shop', options: [{ text: 'The shop', recommended: true }], changes: 'The fee', settledBy: 'person' }],
-      decisions: [{ id: 'D1', text: 'In cents', reason: 'No rounding', at: 't', by: 'agent', defining: true }], seeing: 'Pay with a card', completes: 'The receipt', careful: ['Prices are cents'] } }
+      decisions: [{ id: 'D1', text: 'In cents', reason: 'No rounding', at: 't', by: 'agent', defining: true }], seeing: 'Pay with a card', completes: 'The receipt', later: ['Paying by phone'], careful: ['Prices are cents'] } }
     // To the letter: that page is never changed.
     const told = '{"criteria":[{"id":"C1","kind":"checkable","text":"It pays"}],"labels":["a"],"openQuestions":[{"answer":"The shop","changes":"The fee","options":[{"recommended":true,"text":"The shop"}],"question":"Who pays?","settledBy":"person"}],"outcome":"o","problem":"p","title":"Pay"},{"budget":{"minutes":60,"spendUsd":null}}'
     expect(seenToStart(full, rules, true)).toBe(`["specrails start",${told},"saved",null,{"budget":{"minutes":240,"spendUsd":null}}]`)

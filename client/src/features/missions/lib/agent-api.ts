@@ -540,9 +540,9 @@ export async function sendAgentMessage(
     attachments?: { ids: string[] }
     queueId?: string
     contextRefs?: AgentContextReference[]
-    /** A busy send: `steer` reaches the running turn at its next tool boundary;
-     *  `interrupt` (Intent only, the person's explicit choice) cuts it. */
-    deliveryMode?: 'steer' | 'interrupt'
+    /** A busy send: `steer` reaches the running turn at its next tool boundary, `queue` waits for the next one;
+     *  `interrupt` (while a Spec is built, the person's explicit choice) cuts it. Without it the server decides. */
+    deliveryMode?: 'queue' | 'steer' | 'interrupt'
     /** The message whose question it answers: refused (`QUESTION_PASSED`) when it is not the last thing said any more. */
     questionId?: string
   } = {},

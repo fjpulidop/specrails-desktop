@@ -18,7 +18,7 @@ function intent(title = 'Export the customers'): number {
 }
 const sayYes = (id: number, then: 'live' | 'alone' = 'alone'): void => { changeSpec(PERSON, env, id, (record, at) => agree({ ...record, readerSeen: 'read' }, { then, via: 'app' }, at)) }
 /** Whoever was starting it never answers: Specrails closed. */
-const closedWhile = (item: Parameters<typeof aboutToStart>[1], work: () => void = () => undefined): void => { void aboutToStart(env.projectHome, item, 'alone', () => { work(); return new Promise(() => undefined) }) }
+const closedWhile = (item: Parameters<typeof aboutToStart>[1], work: () => void = () => undefined): void => { void aboutToStart(env, item, 'alone', () => { work(); return new Promise(() => undefined) }) }
 const notes = (): boolean => fs.existsSync(path.join(env.projectHome, 'about-to-start.json'))
 
 beforeEach(() => {
@@ -32,8 +32,8 @@ afterEach(() => { vi.restoreAllMocks(); fs.rmSync(root, { recursive: true, force
 describe('closing between their yes and the start of its building', () => {
   it('leaves nothing written once it started, or could not', async () => {
     const id = intent()
-    expect(await aboutToStart(env.projectHome, { spec: id }, 'live', async () => { sayYes(id, 'live'); return notes() })).toBe(true)
-    await expect(aboutToStart(env.projectHome, { spec: id }, 'live', async () => { throw new Error('no room') })).rejects.toThrow('no room')
+    expect(await aboutToStart(env, { spec: id }, 'live', async () => { sayYes(id, 'live'); return notes() })).toBe(true)
+    await expect(aboutToStart(env, { spec: id }, 'live', async () => { throw new Error('no room') })).rejects.toThrow('no room')
     expect(notes()).toBe(false)
     tellClosedBeforeStart(env)
     expect(now(id).notStarted).toBeUndefined()

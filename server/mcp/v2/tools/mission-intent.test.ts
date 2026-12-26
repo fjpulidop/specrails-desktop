@@ -23,6 +23,10 @@ describe('specrails_mission(intent)', () => {
     expect(answer.data).toEqual({ specs: [{ spec: 12 }] })
     expect(answer.summary).toMatch(/^Spec 12: the user has its card\.\nMarks:\n- M1 \(C1\): It cannot be told\. Instead: "The button is in the toolbar\."\n.*Settle all of it in one more call/s)
   })
+  it('has the agent say that it cannot be built yet, when that is so', async () => {
+    apiCall.mockResolvedValue({ intents: [{ id: 12, created: true, next: 'done' }], refused: [], notBuildable: 'no-git' })
+    expect((await present({ title: 'Export' })).summary).toContain('It cannot be built yet: the project has no Git repository')
+  })
   it('sends the steps of a plan together, and says of each how it stands', async () => {
     apiCall.mockResolvedValue({ intents: [{ id: 11, step: 1, created: true, next: 'done' }], refused: [{ step: 2, reason: 'It has no title.' }], plan: { name: 'Customers in and out', members: [{ id: 11 }, { id: 12 }] } })
     const steps = [{ title: 'Export' }, {}], answer = await present({ plan: 'Customers in and out', steps })

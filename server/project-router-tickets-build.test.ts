@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import fs from 'fs'
+import net from 'net'
 import os from 'os'
 import path from 'path'
 import express from 'express'
@@ -11,6 +12,9 @@ vi.mock('./modules/harness/runtime/core-verification', () => ({ coreVerification
 vi.mock('./modules/delivery/runtime/isolated-worktree', async original => ({ ...await original<typeof import('./modules/delivery/runtime/isolated-worktree')>(), prepareIsolatedWorktree: (...args: unknown[]) => prepareMock(...args) }))
 const deliverMock = vi.fn(), stopMock = vi.fn(), takeBackMock = vi.fn()
 vi.mock('./modules/harness/runtime/deliver-service', () => ({ deliver: (...args: unknown[]) => deliverMock(...args), stop: (...args: unknown[]) => stopMock(...args), takeBackDelivery: (...args: unknown[]) => takeBackMock(...args) }))
+
+const aheadMock = vi.fn()
+vi.mock('./modules/harness/runtime/review-service', async original => ({ ...await original<typeof import('./modules/harness/runtime/review-service')>(), reviewAhead: (...args: unknown[]) => aheadMock(...args) }))
 
 // Git answers for real; what GitHub is asked is only written down.
 const ghMock = vi.fn(async (_args: string[], _cwd: string) => ({ code: 1, stdout: '', stderr: 'offline' }))
@@ -28,17 +32,16 @@ import type { AgentChatManager } from './modules/missions/runtime/agent-chat-man
 import { initDb } from './db'
 import { initDesktopDb } from './desktop-db'
 import type { ProjectRegistry, ProjectContext } from './project-registry'
-import { acceptCriteria, applyReaderPass, saveSpec } from './modules/specs/domain/spec-record'
+import { acceptCriteria, applyReaderPass, applyReview, markDelivered, registerProof, saveSpec, stopBuilding } from './modules/specs/domain/spec-record'
 import { listSpecChains, readSpecRecord, writeSpecRecord } from './modules/specs/runtime/spec-record-store'
 import { OwnershipError } from './modules/specs/domain/spec-ownership'
 import { createChain } from './modules/harness/runtime/chain-service'
-import { writeSpecWorkspace } from './modules/harness/runtime/spec-workspace'
+import { storeVerification, writeSpecWorkspace } from './modules/harness/runtime/spec-workspace'
 import { mergePortsFor, readProjectChecks, readReviewer } from './project-router-tickets-build'
 import { branchStandings } from './spec-branch-merge'
 import { setDetectedProvidersSupplier } from './provider-selection'
 import { setHarnessConversationFacts, setHarnessSessionHost } from './modules/harness/runtime/harness-hosts'
 import { loadSpec, changeSpec } from './modules/specs/runtime/spec-records'
-import { markDelivered, stopBuilding } from './modules/specs/domain/spec-record'
 import { projectHomeDir } from './install-config-path'
 import { HarnessFailure } from './modules/harness/runtime/harness-failure'
 import { endOfJob, runningJob, specJobs } from './modules/harness/runtime/running-jobs'
@@ -100,7 +103,7 @@ beforeEach(() => {
   previousHome = process.env.SPECRAILS_REGISTRY_HOME
   process.env.SPECRAILS_REGISTRY_HOME = home
   app = createApp()
-  for (const mock of [verifyMock, identifyMock, baselineMock, prepareMock, deliverMock, stopMock, takeBackMock]) mock.mockReset()
+  for (const mock of [verifyMock, identifyMock, baselineMock, prepareMock, deliverMock, stopMock, takeBackMock, aheadMock]) mock.mockReset()
   setHarnessSessionHost({ acquire: vi.fn(), track: vi.fn(), untrack: vi.fn() } as never)
   identifyMock.mockResolvedValue('hash-1')
   baselineMock.mockResolvedValue({ facts: { status: 'green' }, candidateHash: 'hash-1', planHash: 'p', state: { schemaVersion: 1 } })
@@ -111,6 +114,26 @@ afterEach(() => {
   if (previousHome === undefined) delete process.env.SPECRAILS_REGISTRY_HOME
   else process.env.SPECRAILS_REGISTRY_HOME = previousHome
   fs.rmSync(tmpDir, { recursive: true, force: true }); fs.rmSync(home, { recursive: true, force: true })
+})
+
+describe('a repository nobody has committed to', () => {
+  const bareIn = async (id: number): Promise<unknown> => (await request(app).get(`${api}/tickets/${id}/build/state`)).body.noCommits
+  it('is said before anything is started in it, and no more once it has a commit', async () => {
+    const intent = await presentIntent({ by: 'agent', title: 'Export', criteria: [{ text: 'There is an Export button.' }] }), saved = await savedSpec()
+    const bare = [{ id: expect.any(String), name: expect.any(String), hasFiles: expect.any(Boolean) }]
+    expect([await bareIn(intent), await bareIn(saved)]).toEqual([bare, bare])
+    execFileSync('git', ['-c', 'user.name=Ada', '-c', 'user.email=ada@example.com', 'commit', '-q', '--allow-empty', '-m', 'First'], { cwd: tmpDir })
+    expect([await bareIn(intent), await bareIn(saved)]).toEqual([undefined, undefined])
+  })
+
+  it('is said to the agent that presents an Intent in it, and so is that there is no Git at all', async () => {
+    const present = async (title: string): Promise<unknown> => (await request(app).post(`${api}/spec-intents`).send({ by: 'agent', title, criteria: [{ text: 'There is an Export button.' }] })).body.notBuildable
+    expect(await present('Export')).toBe('no-commits')
+    execFileSync('git', ['-c', 'user.name=Ada', '-c', 'user.email=ada@example.com', 'commit', '-q', '--allow-empty', '-m', 'First'], { cwd: tmpDir })
+    expect(await present('Import')).toBeUndefined()
+    fs.rmSync(path.join(tmpDir, '.git'), { recursive: true, force: true })
+    expect(await present('Print')).toBe('no-git')
+  })
 })
 
 describe('building a Spec', () => {
@@ -140,6 +163,16 @@ describe('building a Spec', () => {
     expect((await request(app).post(`${api}/tickets/${intent}/build/start`).send({ mode: 'live' })).body.error).toBe('not-saved')
   })
 
+  it('says everywhere that it is starting, for as long as its checkout takes', async () => {
+    const id = await savedSpec(), told = (): unknown => { const last = broadcast.mock.calls.map(([message]) => message).filter(message => message.type === 'spec_record_updated').at(-1); return [last?.summary.state, last?.summary.starting] }
+    let during: unknown
+    prepareMock.mockImplementationOnce(async () => { during = [told(), (await request(app).get(`${api}/tickets/${id}/record`)).body.summary.starting]; throw new Error('no room') })
+    expect((await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'live', conversationId: 'conv-1' })).status).toBe(502)
+    expect([during, told()]).toEqual([[['saved', 'live'], 'live'], ['saved', undefined]])
+    await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'live', conversationId: 'conv-1' }).expect(200)
+    expect(told()).toEqual(['building', undefined])
+  })
+
   it('keeps the order of a chain: only its first Spec starts by itself, and then the chain runs', async () => {
     const first = await savedSpec()
     const record = readSpecRecord(projectHomeDir('proj'), first)!
@@ -164,7 +197,7 @@ describe('building a Spec', () => {
     expect(started.status).toBe(200)
     const conversationId = started.body.record.conversationId as string
     expect(conversationId).toMatch(/^[0-9a-f-]{36}$/)
-    expect(getAgentConversation(desktopDb, conversationId)).toMatchObject({ pinned_project_id: 'proj-1', title: 'Export' })
+    expect(getAgentConversation(desktopDb, conversationId)).toMatchObject({ pinned_project_id: 'proj-1', title: `#${id} Export` })
     // Started again, it goes on with the same one.
     expect((await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'alone' })).body.record.conversationId).toBe(conversationId)
   })
@@ -332,6 +365,44 @@ describe('building a Spec', () => {
       expect(loadSpec(envNow(), id).record.decisions.map(item => item.id)).toEqual(['D1', 'D2'])
     })
 
+    it('takes a decision with the words of the person as theirs, and only then what they settled themselves is replaced', async () => {
+      const mission = createAgentConversation(desktopDb, { provider: 'claude', model: 'sonnet' }).id, id = await savedSpec()
+      setAgentChatManager({ isBusy: () => true, abort: vi.fn(), startAutomaticTurn: vi.fn() } as unknown as AgentChatManager)
+      try {
+        await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'live', conversationId: mission })
+        // They have had it in front for a while: what they write now is about it.
+        writeSpecRecord(projectHomeDir('proj'), { ...readSpecRecord(projectHomeDir('proj'), id)!, wordedAt: new Date(Date.now() - 60_000).toISOString() })
+        const decide = (body: object) => request(app).post(`${api}/tickets/${id}/build/decisions`).set(callerMark({ kind: 'agent', mission })).send(body)
+        await decide({ text: 'Commas.', reason: 'The standard.' })
+        const theirs = { text: 'Semicolons.', reason: 'They asked for it.', replaces: ['D1'], words: 'better with semicolons' }
+        expect((await decide(theirs)).body).toMatchObject({ error: 'person-only', detail: expect.stringContaining('That is not something they wrote since') })
+        addAgentMessage(desktopDb, { conversationId: mission, role: 'user', content: 'Better with semicolons' })
+        expect((await decide(theirs)).body.decision).toMatchObject({ id: 'D2', by: 'person', replaces: ['D1'], said: { text: 'Better with semicolons' } })
+        expect((await decide({ text: 'Tabs.', reason: 'Shorter.', replaces: ['D2'] })).body.error).toBe('person-only')
+        expect(loadSpec(envNow(), id).record.decisions.map(item => [item.id, item.replacedBy])).toEqual([['D1', 'D2'], ['D2', undefined]])
+      } finally { setAgentChatManager(null) }
+    })
+
+    it('keeps what was left empty until the person, and nobody else, says that it is filled in', async () => {
+      const id = await building(), filledIn = (is: boolean) => request(app).put(`${api}/tickets/${id}/build/decisions/D1/filled-in`)
+      await request(app).post(`${api}/tickets/${id}/build/decisions`).send({ text: 'The phone is empty (config/shop.json).', reason: 'Only they know it.', beforePublishing: true })
+      for (const caller of [{ kind: 'agent', mission: 'conv-1' }, { kind: 'app' }] as const) expect((await filledIn(true).set(callerMark(caller)).send({ filledIn: true })).body.error).toBe('person-only')
+      expect((await filledIn(true).send({ filledIn: true })).body.record.decisions[0]).toMatchObject({ beforePublishing: true, filledIn: { at: expect.any(String) } })
+      expect((await filledIn(false).send({ filledIn: false })).body.record.decisions[0]).not.toHaveProperty('filledIn')
+      expect((await request(app).put(`${api}/tickets/${id}/build/decisions/D7/filled-in`).send({ filledIn: true })).status).toBe(404)
+    })
+
+    it('writes why a remark of the review stays before it delivers', async () => {
+      const id = await building()
+      changeSpec(PERSON, envNow() as never, id, (record, at) => applyReview(record, { kind: 'full', candidateHash: 'h', summary: 's', findings: [{ blocking: false, quick: true, about: 'defect', text: 'The focus is lost.' }] }, at).record)
+      deliverMock.mockResolvedValue({ delivered: false, step: 'verification', reason: 'A check fails.' })
+      const leaving = (left: object[]) => request(app).post(`${api}/tickets/${id}/build/deliver`).send({ left })
+      expect((await leaving([{ id: 'R9', reason: 'x' }])).body.error).toBe('unknown-finding')
+      expect(deliverMock).not.toHaveBeenCalled()
+      expect((await leaving([{ id: 'R1', reason: 'Nothing there takes it.' }])).body.step).toBe('verification')
+      expect(loadSpec(envNow(), id).record.findings[0]).toMatchObject({ left: 'Nothing there takes it.' })
+    })
+
     it('registers the proofs that pass, and says of each of the others why not', async () => {
       const id = await building()
       const answer = await request(app).post(`${api}/tickets/${id}/build/proofs`).send({ proofs: [{ criterionId: 'C1', kind: 'test', command }, { criterionId: 'C2', kind: 'note', note: 'Open the list.' }, { criterionId: 'C9', kind: 'note', note: 'n' }] })
@@ -353,18 +424,83 @@ describe('building a Spec', () => {
       expect(deliverMock).toHaveBeenCalledTimes(1)
     })
 
+    it('says what the person left for after it once it is delivered, only when they are there to be offered it', async () => {
+      const deliveredOf = async (mode: 'live' | 'alone'): Promise<unknown> => {
+        const id = await building(mode)
+        const change = changeSpec(PERSON, envNow() as never, id, (record, at) => markDelivered({ ...record, later: ['Import them too.'] }, { branch: 'spec/1-export', commit: 'sha1' }, at))
+        deliverMock.mockResolvedValueOnce({ delivered: true, change, pullRequests: [], summary: 's', withOpenFindings: false, unreviewedChanges: false })
+        return (await request(app).post(`${api}/tickets/${id}/build/deliver`).send({})).body.later
+      }
+      expect([await deliveredOf('live'), await deliveredOf('alone')]).toEqual([['Import them too.'], undefined])
+    })
+
+    it('has the work read while its agent tries it, with how each criterion will be shown, and the delivery waits for that reading', async () => {
+      const id = await building()
+      let end: (value: unknown) => void = () => undefined
+      aheadMock.mockImplementationOnce(() => new Promise(resolve => { end = resolve }))
+      deliverMock.mockImplementation(async (...args: unknown[]) => { await (args[4] as { reading?: Promise<unknown> }).reading; return { delivered: false, step: 'review', reason: 'r' } })
+      const ahead = (body: object) => request(app).post(`${api}/tickets/${id}/build/review-ahead`).send(body)
+      const answer = await ahead({ proofs: [{ criterionId: 'C1', kind: 'test', command }, { criterionId: 'C9', kind: 'note', note: 'n' }], decisions: [{ text: 'Semicolons.', reason: 'Their Excel.' }] })
+      expect([answer.status, answer.body.reading, answer.body.refused.map((item: { criterionId: string }) => item.criterionId)]).toEqual([202, true, ['C9']])
+      expect(loadSpec(envNow(), id).record.decisions.map(item => item.text)).toEqual(['Semicolons.'])
+      const [, calledId, , candidate, running] = aheadMock.mock.calls[0]!
+      expect([calledId, candidate.proofs.map((proof: { criterionId: string }) => proof.criterionId), running.map((item: { key?: string }) => item.key)]).toEqual([id, ['C1'], ['C1']])
+      // Nothing is registered before it runs.
+      expect(loadSpec(envNow(), id).record.proofs).toEqual([])
+
+      const delivery = request(app).post(`${api}/tickets/${id}/build/deliver`).send({}).then(response => response.body)
+      await vi.waitFor(() => { expect(deliverMock).toHaveBeenCalledTimes(1) })
+      expect((await ahead({})).body.error).toBe('invalid-state')
+      const { record } = loadSpec(envNow(), id)
+      end({ change: { record, cardChanged: false } })
+      expect(await delivery).toMatchObject({ step: 'review' })
+      expect(broadcast).toHaveBeenCalledWith(expect.objectContaining({ type: 'spec_record_updated', ticketId: id }))
+
+      // None is due: whoever builds it just goes on.
+      aheadMock.mockReturnValueOnce(undefined)
+      expect((await ahead({})).body).toEqual({ reading: false, refused: [] })
+      expect((await ahead({ proofs: [{ criterionId: 'C1', kind: 'sermon' }] })).status).toBe(400)
+    })
+
     it('looks for the yes that the agent passes on in what the person wrote in that mission once they were asked', async () => {
       const mission = createAgentConversation(desktopDb, { provider: 'claude', model: 'sonnet' }).id, id = await savedSpec()
       await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'live', conversationId: mission })
       deliverMock.mockResolvedValueOnce({ delivered: false, step: 'confirmation', reason: 'r', forPerson: true })
       await request(app).post(`${api}/tickets/${id}/build/deliver`).send({ personSaidYes: true, words: 'yes, deliver it' })
       expect(deliverMock.mock.calls[0]![4]).toMatchObject({ personSaidYes: true, words: 'yes, deliver it' })
-      const { theyWrote } = deliverMock.mock.calls[0]![3] as { theyWrote(words: string, askedAt: string): boolean }
+      const { theirYes } = deliverMock.mock.calls[0]![3] as { theirYes(words: string, askedAt: string): { no?: string; told?: string } }
       const { created_at } = addAgentMessage(desktopDb, { conversationId: mission, role: 'user', content: 'Yes, deliver it' }), at = Date.parse(`${created_at.replace(' ', 'T')}Z`)
       const asked = (msBefore: number): string => new Date(at - msBefore).toISOString()
-      expect([theyWrote('yes, deliver it', asked(60_000)), theyWrote('go ahead', asked(60_000)), theyWrote('', asked(60_000))]).toEqual([true, false, false])
+      const NOT_WRITTEN = { no: expect.stringContaining('not something they wrote since they were asked') }
+      expect([theirYes('yes, deliver it', asked(60_000)), theirYes('go ahead', asked(60_000)), theirYes('', asked(60_000))]).toEqual([{}, NOT_WRITTEN, NOT_WRITTEN])
       // Written before they were asked, or before they could read it.
-      expect([theyWrote('yes, deliver it', asked(-60_000)), theyWrote('yes, deliver it', asked(1_000))]).toEqual([false, false])
+      expect([theirYes('yes, deliver it', asked(-60_000)), theirYes('yes, deliver it', asked(1_000))]).toEqual([NOT_WRITTEN, NOT_WRITTEN])
+      // It goes with when the agent had last told them something: what it did after that they had not seen.
+      const says = (msBefore: number): string => { const time = asked(msBefore); addAgentMessage(desktopDb, { conversationId: mission, role: 'assistant', content: 'Done.', span: { startedAt: time, endedAt: time } }); return time }
+      const told = says(20_000); says(1_000)
+      expect(theirYes('yes, deliver it', asked(60_000))).toEqual({ told })
+      // Theirs, and no yes.
+      addAgentMessage(desktopDb, { conversationId: mission, role: 'user', content: 'Which files did you touch?' })
+      expect(theirYes('Which files did you touch?', asked(60_000))).toEqual({ no: 'They ask something, and a question is not a yes. Answer it, and ask them whether to deliver it.' })
+    })
+
+    it('says where it can be seen while it waits for their word, and not before', async () => {
+      const shop = net.createServer().listen(0, '127.0.0.1')
+      await new Promise(resolve => shop.once('listening', resolve))
+      const { port } = shop.address() as net.AddressInfo
+      try {
+        const mission = createAgentConversation(desktopDb, { provider: 'claude', model: 'sonnet' }).id, id = await savedSpec()
+        const seeAt = async (): Promise<unknown> => (await request(app).get(`${api}/tickets/${id}/build/state`)).body.seeAt
+        await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'live', conversationId: mission })
+        addAgentMessage(desktopDb, { conversationId: mission, role: 'assistant', content: `The export is ready: http://localhost:${port}/orders. Shall I deliver it?` })
+        expect(await seeAt()).toBeUndefined()
+        changeSpec(PERSON, envNow(), id, (record, at) => applyReview(registerProof(registerProof(record, { criterionId: 'C1', kind: 'test', command: { repositoryId: 'app', command: 'npm', args: ['test'] } }, at), { criterionId: 'C2', kind: 'note', note: 'Seen.' }, at), { kind: 'full', candidateHash: 'hash-1', summary: 'Fine.', findings: [] }, at).record)
+        storeVerification(projectHomeDir('proj'), id, { standing: { candidateHash: 'hash-1', deliverable: true, status: 'passed' } as never })
+        expect(await seeAt()).toEqual({ local: [`http://localhost:${port}/orders`], network: [] })
+        // Delivered: the question is answered.
+        changeSpec(PERSON, envNow(), id, (record, at) => markDelivered(record, { branch: 'spec/1-export', prUrls: [], deliveredAt: at, candidateHash: 'hash-1' } as never, at))
+        expect(await seeAt()).toBeUndefined()
+      } finally { shop.close() }
     })
 
     it('waits less than the agent does: past that, the agent would take the call for lost', async () => {
@@ -627,6 +763,23 @@ describe('in a project the person\'s computers share', () => {
     expect((await request(app).get(`${api}/tickets/${id}/build/state`)).body.record.state).toBe('building')
   })
 
+  it('does not judge with what is here the work that another computer has: it says what the Spec tells, and that only that one knows the rest', async () => {
+    const id = await savedSpec(), home = projectHomeDir('proj'), stateOf = async () => (await request(app).get(`${api}/tickets/${id}/build/state`)).body
+    await started(id)
+    storeVerification(home, id, { last: { status: 'failed', candidateHash: 'hash-1', deliverable: false, checks: [], scoped: false, startedAt: '', completedAt: '2026-12-26T10:00:00.000Z' } as never })
+    const here = await stateOf()
+    expect(here.gaps.map((gap: { kind: string }) => gap.kind)).toContain('verification')
+    expect(here).toMatchObject({ lastVerification: { status: 'failed' } })
+    expect(here).not.toHaveProperty('notKnown')
+    ownership.away.set(`#${id}`, 'MacBook')
+    const there = await stateOf()
+    expect(there.gaps.filter((gap: { kind: string }) => gap.kind === 'verification')).toEqual([{ kind: 'verification', notKnown: true, text: 'Only the computer that builds it knows whether its content is verified and reviewed.' }])
+    expect(there.notKnown).toEqual(['lastVerification', 'candidateHash', 'undelivered'])
+    for (const field of ['lastVerification', 'candidateHash', 'verification', 'undelivered']) expect(there, field).not.toHaveProperty(field)
+    // Its record is the same on both: what has no proof yet is said here too.
+    expect(there.gaps[0]).toEqual(here.gaps[0])
+  })
+
   it('cuts a branch the remote does not have yet: a push to one another computer made would be refused', async () => {
     fs.writeFileSync(path.join(tmpDir, 'README.md'), 'x')
     const git = (...args: string[]): string => execFileSync('git', ['-c', 'user.email=t@example.test', '-c', 'user.name=T', '-c', 'commit.gpgsign=false', ...args], { cwd: tmpDir, encoding: 'utf8' }).trim()
@@ -665,7 +818,7 @@ describe('in a project the person\'s computers share', () => {
     const id = await savedSpec()
     const first = await started(id)
     expect(first.body.record.conversationId).not.toBe('conv-1')
-    expect(getAgentConversation(desktopDb, first.body.record.conversationId)).toMatchObject({ pinned_project_id: 'proj-1', title: 'Export' })
+    expect(getAgentConversation(desktopDb, first.body.record.conversationId)).toMatchObject({ pinned_project_id: 'proj-1', title: `#${first.body.record.id} Export` })
     // Started again, it goes on with the same one.
     expect((await started(id, { mode: 'live' })).body.record.conversationId).toBe(first.body.record.conversationId)
     expect(conversations()).toBe(1)
@@ -686,7 +839,7 @@ describe('in a project the person\'s computers share', () => {
     ownership.onClaim = () => {}
     const { status, body } = await started(second, { mode: 'live', conversationId: stays })
     expect([status, body.record.conversationId === stays, conversations()]).toEqual([200, false, before + 1])
-    expect(getAgentConversation(desktopDb, body.record.conversationId)).toMatchObject({ title: 'Export', provider: 'claude' })
+    expect(getAgentConversation(desktopDb, body.record.conversationId)).toMatchObject({ title: `#${body.record.id} Export`, provider: 'claude' })
     expect(getAgentConversation(desktopDb, stays)!.elsewhere).toBeDefined()
   })
 

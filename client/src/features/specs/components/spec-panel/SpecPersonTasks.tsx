@@ -11,6 +11,7 @@ import { ConfirmDialog } from '../../../../components/ui/confirm-dialog'
 import { RunStateGlyph } from '../../../../components/ui/run-state/run-state-glyph'
 import { formatElapsed } from '../../../../lib/format-duration'
 import { notifyError } from '../../../../lib/notify-error'
+import { openExternalUrl } from '../../../../lib/tauri-shell'
 import { cn } from '../../../../lib/utils'
 import { PRIMARY_ACTION, RunPrimaryButton } from '../../../missions/components/run-primary'
 import { specApi, untilDone } from '../../lib/spec-record-api'
@@ -46,6 +47,19 @@ export function AmendmentWords({ amendment }: { amendment: SpecAmendment }) {
   )
 }
 
+/** The way to look at what was built, beside the question about it: an address of this computer, or of its network when it has no other. */
+function SeeAt({ at }: { at: SpecStanding['seeAt'] }) {
+  const { t } = useTranslation('specPanel')
+  const urls = at?.local.length ? at.local : at?.network ?? []
+  if (!urls.length) return null
+  return (
+    <p data-testid="spec-see-at" className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5">
+      <span>{t('tasks.seeAt')}</span>
+      {urls.map((url) => <button key={url} type="button" onClick={() => void openExternalUrl(url)} className="min-w-0 break-all rounded-sm text-left text-accent-info underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary">{url}</button>)}
+    </p>
+  )
+}
+
 export function SpecPersonTasks({ projectId, standing, conversationId, readOnly = false, onChanged, onRelaunch, onStarted }: {
   projectId: string
   standing: SpecStanding
@@ -53,7 +67,8 @@ export function SpecPersonTasks({ projectId, standing, conversationId, readOnly 
   readOnly?: boolean
   onChanged: () => void | Promise<void>
   /** Opens the launch dialog to send a stopped Spec out again with other rules. */
-  onRelaunch: () => void
+  /** `asItWas`: its agent could not work, so it lacked nothing else. */
+  onRelaunch: (asItWas: boolean) => void
   onStarted?: (conversationId: string) => void
 }) {
   const { t } = useTranslation('specPanel')
@@ -100,6 +115,7 @@ export function SpecPersonTasks({ projectId, standing, conversationId, readOnly 
           </RunPrimaryButton>
         }>
           <p className="font-medium">{t('tasks.deliver.ready')}</p>
+          <SeeAt at={standing.seeAt} />
           <p className="mt-0.5 text-muted-foreground">{t('tasks.deliver.detail')}</p>
         </Task>
       )
@@ -112,6 +128,7 @@ export function SpecPersonTasks({ projectId, standing, conversationId, readOnly 
           </RunPrimaryButton>
         }>
           <p className="font-medium">{t('tasks.redeliver.ready')}</p>
+          <SeeAt at={standing.seeAt} />
           <p className="mt-0.5 text-muted-foreground">{t('tasks.redeliver.detail')}</p>
         </Task>
       )
@@ -124,16 +141,29 @@ export function SpecPersonTasks({ projectId, standing, conversationId, readOnly 
           </Button>
         }>
           <p className="font-medium">{t('tasks.findings.title', { count: task.ids.length, ids: task.ids.join(', ') })}</p>
+          <SeeAt at={standing.seeAt} />
           <p className="mt-0.5 text-muted-foreground">{t('tasks.findings.detail')}</p>
         </Task>
       )
     }
-    const words = stopWords(t, task.stop)
+    if (task.kind === 'fill-in') {
+      const { decision } = task, name = `fill-in:${decision.id}`
+      return (
+        <Task key={name} state="needs-input" testId="spec-task-fill-in" actions={
+          <Button type="button" variant="outline" size="sm" disabled={busy !== null} data-testid="spec-filled-in" onClick={() => void run(name, () => specApi.fillIn(projectId, record.id, decision.id, true))}>{spinner(name)}{t('tasks.fillIn.action')}</Button>
+        }>
+          <p className="break-words font-medium">{decision.text}</p>
+          <p className="mt-0.5 text-muted-foreground">{t('tasks.fillIn.detail')}</p>
+        </Task>
+      )
+    }
+    const words = stopWords(t, task.stop), asItWas = !!task.stop.code
+    const relaunch = <Button type="button" variant={asItWas ? 'default' : 'outline'} size="sm" disabled={busy !== null} data-testid="spec-stopped-relaunch" onClick={() => onRelaunch(asItWas)}>{asItWas ? `${t('launch.confirm.relaunch')}…` : t('tasks.stopped.relaunch')}</Button>
+    const resume = <Button type="button" variant={asItWas ? 'outline' : 'default'} size="sm" disabled={busy !== null} data-testid="spec-stopped-resume" onClick={resumeLive}>{spinner('resume')}{t('tasks.stopped.resume')}</Button>
     return (
       <Task key="stopped" state="blocked" testId="spec-task-stopped" actions={!readOnly && <>
         <Button type="button" variant="ghost" size="sm" disabled={busy !== null} data-testid="spec-stopped-discard" onClick={() => setConfirm('discard')}>{t('tasks.stopped.discard')}</Button>
-        <Button type="button" variant="outline" size="sm" disabled={busy !== null} data-testid="spec-stopped-relaunch" onClick={onRelaunch}>{t('tasks.stopped.relaunch')}</Button>
-        <Button type="button" size="sm" disabled={busy !== null} data-testid="spec-stopped-resume" onClick={resumeLive}>{spinner('resume')}{t('tasks.stopped.resume')}</Button>
+        {asItWas ? <>{resume}{relaunch}</> : <>{relaunch}{resume}</>}
       </>}>
         <p className="font-medium">{words.headline}</p>
         <p className="mt-0.5 break-words text-muted-foreground">{words.detail}</p>
