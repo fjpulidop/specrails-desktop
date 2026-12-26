@@ -23,6 +23,7 @@ import {
   setProjectProvidersMirror,
 } from './desktop-db'
 import type { DbInstance } from './db'
+import { engineTurnsOf } from './engine-turns'
 import { addAskedToClaims, CLOUD_ASIDE_SCHEMA, CLOUD_SCHEMA, createCloudStore } from './modules/cloud-profiles/runtime/store'
 import { createNoticeLedger, NOTICES_SCHEMA } from './modules/cloud-profiles/runtime/notice-ledger'
 import { createOrderLedger, ORDERS_SCHEMA } from './modules/cloud-profiles/runtime/order-ledger'
@@ -987,6 +988,28 @@ it('migration 58 adds what the phones were told, which goes with its document, a
     // A profile takes with it what was known of what it had. What a phone wants is not of a profile.
     createCloudStore(connection).forgetProfile('p1')
     expect([ledger.facts('p1', name).size, ledger.waitedFor(), ledger.phone('phone').onSince]).toEqual([0, [], 5])
+  } finally { if (connection.open) connection.close(); fs.rmSync(root, { recursive: true, force: true }) }
+})
+
+it('from version 61, a turn says why it failed, the ones from before say nothing of it, and replaying it keeps what they say', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'turn-failure-migration-'))
+  const file = path.join(root, 'desktop.sqlite')
+  let connection = initDesktopDb(file)
+  try {
+    connection.exec(`DROP INDEX idx_agent_inv_provider; ALTER TABLE agent_invocations DROP COLUMN failed_why; ALTER TABLE agent_invocations DROP COLUMN failed_with; DELETE FROM schema_migrations WHERE version = 62;
+      INSERT INTO agent_invocations (id, conversation_id, provider, status, started_at, finished_at) VALUES ('before', 'm1', 'claude', 'failed', '2026-12-24T10:00:00.000Z', '2026-12-24T10:00:02.000Z')`)
+    connection.close()
+
+    connection = initDesktopDb(file)
+    recordAgentInvocation(connection, { id: 'after', conversation_id: 'm1', provider: 'claude', status: 'failed', started_at: '2026-12-25T10:00:00.000Z', finished_at: '2026-12-25T10:00:02.000Z', failed: { why: 'signin', said: 'Please run /login' } })
+    const turns = () => engineTurnsOf(connection)('claude').map(({ ok, why, said }) => ({ ok, why, said }))
+    const kept = [{ ok: false, why: 'signin', said: 'Please run /login' }, { ok: false, why: null, said: undefined }]
+    expect(turns()).toEqual(kept)
+    connection.exec('DELETE FROM schema_migrations WHERE version = 62')
+    connection.close()
+    connection = initDesktopDb(file)
+    expect(turns()).toEqual(kept)
+    expect(connection.prepare("SELECT COUNT(*) AS count FROM sqlite_master WHERE type = 'index' AND name = 'idx_agent_inv_provider'").get()).toEqual({ count: 1 })
   } finally { if (connection.open) connection.close(); fs.rmSync(root, { recursive: true, force: true }) }
 })
 
