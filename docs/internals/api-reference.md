@@ -421,6 +421,7 @@ not there, and the same can be done later.
 | GET/POST | `/spec-chains/:chainId/agree` | The same as `/tickets/:id/record/agree`, for a whole plan at once: `then` is `alone` or `save`, `seen` the `intent.version` of the chain. All its Intents are saved, or none |
 | POST | `/spec-chains/:chainId/undo` | The whole plan as it was, or nothing. `{ waiting: true }` and `keptIn`, as for a Spec |
 | POST | `/spec-chains/:chainId/launch` / `hold` | Start or hold a chain |
+| POST | `/spec-chains/:chainId/discard` | Give it up in one act: the Spec being built stops, its Specs not closed are discarded and the chain is forgotten |
 | GET/POST | `/spec-chains/:chainId/merge`, POST `/spec-chains/:chainId/resolve` | The same as for a Spec, once every Spec of the chain has finished |
 | GET | `/conversations/:conversationId/plan` | The chain a mission planned, or `null` |
 

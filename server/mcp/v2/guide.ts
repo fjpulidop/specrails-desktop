@@ -116,7 +116,7 @@ export const GUIDE_TOPICS: readonly GuideTopic[] = [
     '- `op:"chain"` puts one together (`options.name`, `options.specs` in order, `options.engine`) or, with `options.chain`, changes it.',
     '- `op:"launch_chain"` (`options.chain`, `options.rules` set on every Spec not started) launches it: each Spec is built alone by a fresh agent, the next starting when the one before it is delivered and its checks pass. One branch, one pull request with a section per Spec.',
     '- A Spec that stops holds the ones behind it; none is skipped. Once it is taken up and delivered, the chain goes on.',
-    '- `op:"hold_chain"` starts no further Spec; `op:"dissolve_chain"` ends the chain (the Specs stay); `op:"discard_chain"` gives it up (its Specs not closed are discarded).',
+    '- `op:"hold_chain"` starts no further Spec; `op:"dissolve_chain"` ends the chain (the Specs stay); `op:"discard_chain"` gives it up (its Specs not closed are discarded, and the one being built stops first).',
     '- A chain whose pull request was closed without being merged is held: `op:"launch_chain"` builds its stopped Specs again, to a new pull request, or `op:"discard_chain"` gives it up.',
     '- Follow one with `specrails_wait(until, refs:["chain:<project>/K1"])`.',
   ]),
