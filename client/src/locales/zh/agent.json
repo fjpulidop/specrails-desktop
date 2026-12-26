@@ -378,6 +378,15 @@
     "exportTranscript": "导出转录（.txt）",
     "exportTranscriptSuccess": "转录导出已开始",
     "exportTranscriptFailed": "无法导出转录",
+    "transcript": {
+      "mission": "任务",
+      "id": "任务 ID",
+      "project": "项目",
+      "path": "项目路径",
+      "exported": "导出时间",
+      "messages": "消息",
+      "none": "没有消息。"
+    },
     "delete": "删除任务",
     "deleteFailed": "无法删除任务",
     "fork": "创建 Fork"

@@ -18,9 +18,16 @@ describe('one wording per inbox item (row, notification)', () => {
     expect(inboxAttentionText(limit)).toEqual({ title: 'Work paused', body: 'Alpha · Project daily limit reached · $5.12 of $5.00 spent' })
   })
 
-  it('says why a Spec stopped in the server\'s one plain line', () => {
-    expect(text(mk())).toEqual({ title: 'Add login', kindLabel: 'Spec stopped', detail: 'The Spec limit was spent' })
-    expect(inboxAttentionText(mk()).body).toBe('Alpha · Add login · The Spec limit was spent')
+  it('says why a Spec stopped in the person\'s language, and as it was written when the agent or the person wrote it', async () => {
+    const stopped = (rule: string, reason: string): InboxItem => mk({ detail: reason, stop: { rule, reason } }), spent = stopped('budget', 'This Spec has used its 4 hours.')
+    expect(text(spent)).toEqual({ title: 'Add login', kindLabel: 'Spec stopped', detail: 'The time or the spend set for this Spec is used up. Its work is where it was.' })
+    expect(inboxAttentionText(spent).body).toBe('Alpha · Add login · The time or the spend set for this Spec is used up. Its work is where it was.')
+    await loadLanguage('es')
+    expect(inboxItemText(spent, i18n.getFixedT('es')).detail).toBe('Se agotó el tiempo o el gasto fijado para esta Spec. Su trabajo sigue donde estaba.')
+    expect(inboxItemText(stopped('personOnly', 'Falta la clave de prueba del pago.'), i18n.getFixedT('es')).detail).toBe('Falta la clave de prueba del pago.')
+    // A rule that this version does not know, and an item that names none.
+    expect(text(stopped('laterRule', 'Something new.')).detail).toBe('Something new.')
+    expect(text(mk()).detail).toBe('The Spec limit was spent')
   })
 
   it('tells a delivery that waits for the word from one that review findings still block', () => {

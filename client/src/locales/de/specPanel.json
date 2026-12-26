@@ -720,7 +720,7 @@
     "planHint_other": "{{count}} Intents sind noch nicht gespeichert.",
     "autoCheck": {
       "start": "Auto Check für alle {{count}}",
-      "explain": "Geht alle Intents des Plans nacheinander durch: Er übernimmt die empfohlenen Antworten, klärt, was der Leser anmerkt, und speichert jeden. Wo nur du antworten kannst, hält er an, und den Plan startet er nicht.",
+      "explain": "Geht alle Intents des Plans nacheinander durch: Er übernimmt die empfohlenen Antworten, klärt, was der Leser anmerkt, und speichert jeden. Die, in denen nur du etwas beantworten kannst, überlässt er dir, und den Plan startet er nicht.",
       "running": "Auto Check · Spec {{position}} von {{total}}",
       "pass": "Durchgang {{pass}} von {{max}}",
       "needsYou": "Braucht dich",

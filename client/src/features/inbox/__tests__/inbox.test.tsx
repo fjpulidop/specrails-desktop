@@ -131,7 +131,7 @@ describe('Inbox panel', () => {
     const stopped = rows.find((r) => r.getAttribute('data-item-id') === 'p2:stopped:9')!
     // A stopped Spec waits for someone to look: the warning triangle, and the reason in one plain line.
     expect(stopped.querySelector('[data-run-state="blocked"]')).toHaveClass('text-accent-warning')
-    expect(stopped).toHaveTextContent('Spec stopped · Spent its limit')
+    expect(stopped).toHaveTextContent('Spec stopped · The time or the spend set for this Spec is used up. Its work is where it was.')
     expect(within(stopped).getByTestId('inbox-primary')).toHaveTextContent('Open Spec')
     const delivery = rows.find((r) => r.getAttribute('data-item-id') === 'p1:delivery:12')!
     expect(delivery).toHaveTextContent('Ready: waits for your word')

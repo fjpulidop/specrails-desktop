@@ -4,7 +4,7 @@
 import type { TFunction } from 'i18next'
 import { formatElapsed } from '../../../../lib/format-duration'
 import { formatUsd } from '../../../../lib/format-usd'
-import { reasonWords } from '../../../cloud-profiles/lib/cloud-words'
+import { stopReason } from '../../lib/refusal-words'
 import type { DeliveryGap, PlanStep, RailLogLine, RailStanding, SpecRuleName, SpecRules, SpecStanding, SpecState, SpecStop } from '../../lib/spec-record'
 
 export type SpecT = TFunction<'specPanel'>
@@ -14,12 +14,8 @@ export const standingLabel = (t: SpecT, standing: RailStanding): string => t(`st
 export const stepWords = (t: SpecT, step: PlanStep): string => t('rails.step', { ...step })
 export const ruleLabel = (t: SpecT, rule: SpecStop['rule']): string => t(`rules.name.${rule}`)
 
-/** Why a Spec stopped: the rule in the person's words, and what was written about it when somebody wrote it. */
-export function stopWords(t: SpecT, stop: SpecStop): { headline: string; detail: string } {
-  // The agent (it needs something only a person has) and the person write their own reason; the supervisor's are worded here.
-  const written = stop.rule === 'personOnly' || stop.rule === 'person' || stop.rule === 'machine' || stop.rule === 'keepTheBar'
-  return { headline: t('stop.by', { rule: ruleLabel(t, stop.rule) }), detail: written ? reasonWords(t, stop.reason) : t(`stop.why.${stop.rule}`) }
-}
+/** Why a Spec stopped: the rule in the person's words, and the reason. */
+export const stopWords = (t: SpecT, stop: SpecStop): { headline: string; detail: string } => ({ headline: t('stop.by', { rule: ruleLabel(t, stop.rule) }), detail: stopReason(t, stop) })
 
 /** A supervisor line in the person's words; a spent limit adds its own text ("Today's spend of $20.00 has reached…"). */
 export const logLine = (t: SpecT, line: RailLogLine): string => line.code === 'waiting-limit' && line.detail ? `${t('log.waiting-limit')} ${line.detail}`

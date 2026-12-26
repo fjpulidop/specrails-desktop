@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import i18n from '../../../lib/i18n'
-import { ownershipWords } from '../../cloud-profiles/lib/cloud-words'
+import { ownershipWords, reasonWords } from '../../cloud-profiles/lib/cloud-words'
 import type { NotStartedWhy } from './spec-record'
 import type { NotDelivered } from './spec-record-api'
 
@@ -21,6 +21,13 @@ export function refusalWords(t: TFunction<never>, code: string, details: readonl
 }
 /** Why a building could not start: as it came, when the app has no words of its own for it. */
 export const notStartedWords = (t: TFunction<never>, { reason, code = '', details = [] }: NotStartedWhy): string => refusalWords(t, code, details, reason) ?? reason
+
+const WORDED_STOPS = ['budget', 'noProgress', 'specrailsFailure', 'prClosed', 'missionElsewhere', 'missionArchived', 'cardDeleted'] as const
+/** Why a Spec stopped. Specrails' own reasons are worded here; the agent (it needs something only a person has) and the person write theirs. */
+export function stopReason(t: TFunction<never>, { rule, reason }: { rule: string; reason: string }): string {
+  const worded = WORDED_STOPS.find((one) => one === rule)
+  return worded ? t(`specPanel:stop.why.${worded}`) : reasonWords(t, reason)
+}
 
 /** Why the gate did not let a delivery through: as it came, when the app has no words of its own for it. */
 export function notDeliveredWords(t: TFunction<never>, { why, reason, refs = [], findings = [] }: NotDelivered): string {
