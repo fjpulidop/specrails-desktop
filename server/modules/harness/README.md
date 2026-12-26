@@ -213,7 +213,9 @@ agent settles the marks before the person has to look at any of it.
 - **The person's hand goes first.** What they choose on the card is written by code; what
   they write in their own words goes to the agent (`afterTheirHand`, `askAgent`), and the
   rest is read again once they leave it alone. The agent learns all they did at the start
-  of its next turn ([runtime/intent-news.ts](runtime/intent-news.ts)).
+  of its next turn ([runtime/intent-news.ts](runtime/intent-news.ts)). When it follows what
+  they wrote and says nothing of a question that was in front of them, it is told which one
+  still waits (`notLookedAt`): their words may have answered it, or left it without sense.
 - **A yes can come with a change** ("yes, but with a semicolon"). What an agent changes with
   the person's own words (`words`), and after them, needs no other yes: up to one piece for
   each word they wrote, three at least, counted from the Intent as they had it when they
