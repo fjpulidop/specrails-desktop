@@ -4,6 +4,7 @@ import os from 'os'
 import path from 'path'
 import { mutateStore, readStore, type Ticket } from './ticket-store'
 import {
+  deletedForGood,
   softDeleteTicket,
   restoreTicket,
   listTrashedTickets,
@@ -95,6 +96,20 @@ describe('ticket trash (soft delete)', () => {
     const r = restoreTicket(PERSON, file, 1)
     expect(r?.alreadyLive).toBe(true)
     expect(readStore(file).tickets['1'].title).toBe('live again')
+  })
+
+  it('tells a card deleted for good from one on the board and from one that can come back', () => {
+    const gone = (): boolean[] => [1, 3, 9].map(deletedForGood(file))
+    expect(gone()).toEqual([false, false, true])
+    softDeleteTicket(PERSON, file, 1)
+    expect(gone()).toEqual([false, false, true])
+    purgeTrashedTicket(file, 1)
+    expect(gone()).toEqual([true, false, true])
+    // What cannot be read says nothing.
+    fs.writeFileSync(trashPathFor(file), '{')
+    expect(gone()).toEqual([false, false, false])
+    fs.rmSync(file)
+    expect(gone()).toEqual([false, false, false])
   })
 
   it('purges only entries older than 30 days, idempotently', () => {

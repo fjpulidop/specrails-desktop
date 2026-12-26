@@ -378,6 +378,15 @@
     "exportTranscript": "トランスクリプトをエクスポート（.txt）",
     "exportTranscriptSuccess": "トランスクリプトのエクスポートを開始しました",
     "exportTranscriptFailed": "トランスクリプトをエクスポートできませんでした",
+    "transcript": {
+      "mission": "ミッション",
+      "id": "ミッション ID",
+      "project": "プロジェクト",
+      "path": "プロジェクトパス",
+      "exported": "エクスポート日時",
+      "messages": "メッセージ",
+      "none": "メッセージはありません。"
+    },
     "delete": "ミッションを削除",
     "deleteFailed": "ミッションを削除できませんでした",
     "fork": "Fork を作成"
@@ -756,7 +765,7 @@
     "history": "履歴",
     "peakValue": "ピーク {{value}}",
     "historyHint": "ミッションの作業中は 3 秒ごとに 1 点。線にカーソルを合わせると時刻と値が表示されます。",
-    "cpuShareHint": "Mac 全体に対する割合（{{cores}} コア）：100 % はすべてのコアが使用中です。"
+    "cpuShareHint": "Mac 全体に対する割合（{{cores}} コア）：100% はすべてのコアが使用中です。"
   },
   "contextUsage": {
     "tokens": "{{used}} / {{window}}",

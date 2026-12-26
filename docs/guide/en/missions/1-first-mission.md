@@ -29,6 +29,6 @@ Your yes saves it as a Spec and has it built. **Build it now** does so in this s
 
 Sending a message while the agent works queues it for the next turn. To correct the agent now, use **Steer** on the waiting message. **Esc** interrupts the turn. See [queue and steer](3-steering-and-receipts.md).
 
-**Plan** shows the agent's task list as it advances, and each tool call appears as a row you can open.
+**Plan** shows the agent's task list as it advances. What the agent writes appears as it writes it, and what it does between two texts is one line you can open.
 
 Next: [from Intent to Spec](2-from-intent-to-spec.md).

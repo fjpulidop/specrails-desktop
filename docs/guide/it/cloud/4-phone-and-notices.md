@@ -37,7 +37,7 @@ Nell’app, vai in **Impostazioni ▸ Cloud ▸ Notifiche** e scegli **Attiva le
 
 Tocca una notifica per andare alla sua missione, alla sua Spec o alla sua catena. Se il computer che ce l’ha accetta richieste da questo telefono, puoi decidere lì; altrimenti puoi solo leggerla. Se sono più di tre insieme, arrivano come una sola, che apre **Serve la tua decisione**.
 
-Lì c’è anche ciò che non ti chiede nulla. Sotto **Novità**, quella schermata conserva per un giorno le Spec e le catene che i tuoi agenti hanno finito da soli, e le loro risposte a ciò che hai scritto da questo telefono, anche con le notifiche disattivate. Quando nulla ti aspetta, il menu la chiama **Posta in arrivo**.
+Lì c’è anche ciò che non ti chiede nulla. Sotto **Novità**, quella schermata conserva per un giorno le Spec e le catene che i tuoi agenti hanno finito da soli, e le loro risposte a ciò che hai scritto da questo telefono, anche con le notifiche disattivate.
 
 Se l’app era aperta in secondo piano, può darsi che un iPhone la riporti solo in primo piano, così come l’avevi lasciata. In quel caso è l’app stessa a dirti ciò che non hai ancora visto. Appena l’ha fatto, le notifiche spariscono dallo schermo del telefono.
 

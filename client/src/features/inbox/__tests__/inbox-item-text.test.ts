@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import i18n, { loadLanguage } from '../../../lib/i18n'
 import { inboxItemText } from '../lib/inbox-item-text'
-import { inboxAttentionText } from '../hooks/useInboxAttention'
+import { inboxAttentionCopy, inboxAttentionText } from '../hooks/useInboxAttention'
 import type { InboxItem } from '../lib/inbox-model'
 
 const mk = (over: Partial<InboxItem> = {}): InboxItem => ({
@@ -18,9 +18,16 @@ describe('one wording per inbox item (row, notification)', () => {
     expect(inboxAttentionText(limit)).toEqual({ title: 'Work paused', body: 'Alpha · Project daily limit reached · $5.12 of $5.00 spent' })
   })
 
-  it('says why a Spec stopped in the server\'s one plain line', () => {
-    expect(text(mk())).toEqual({ title: 'Add login', kindLabel: 'Spec stopped', detail: 'The Spec limit was spent' })
-    expect(inboxAttentionText(mk()).body).toBe('Alpha · Add login · The Spec limit was spent')
+  it('says why a Spec stopped in the person\'s language, and as it was written when the agent or the person wrote it', async () => {
+    const stopped = (rule: string, reason: string): InboxItem => mk({ detail: reason, stop: { rule, reason } }), spent = stopped('budget', 'This Spec has used its 4 hours.')
+    expect(text(spent)).toEqual({ title: 'Add login', kindLabel: 'Spec stopped', detail: 'The time or the spend set for this Spec is used up. Its work is where it was.' })
+    expect(inboxAttentionText(spent).body).toBe('Alpha · Add login · The time or the spend set for this Spec is used up. Its work is where it was.')
+    await loadLanguage('es')
+    expect(inboxItemText(spent, i18n.getFixedT('es')).detail).toBe('Se agotó el tiempo o el gasto fijado para esta Spec. Su trabajo sigue donde estaba.')
+    expect(inboxItemText(stopped('personOnly', 'Falta la clave de prueba del pago.'), i18n.getFixedT('es')).detail).toBe('Falta la clave de prueba del pago.')
+    // A rule that this version does not know, and an item that names none.
+    expect(text(stopped('laterRule', 'Something new.')).detail).toBe('Something new.')
+    expect(text(mk()).detail).toBe('The Spec limit was spent')
   })
 
   it('tells a delivery that waits for the word from one that review findings still block', () => {
@@ -37,6 +44,12 @@ describe('one wording per inbox item (row, notification)', () => {
     expect(inboxAttentionText(intent({ intent: { asks: 1 } }))).toEqual({ title: 'One question waits for you', body: 'Alpha · Export the customers' })
     await loadLanguage('es')
     expect(inboxItemText(intent(), i18n.getFixedT('es')).kindLabel).toBe('Un Intent espera tu visto bueno')
+  })
+
+  it('says in the person\'s language that a mission has no title yet', () => {
+    const mission = mk({ kind: 'mission', action: 'open-mission', title: 'Untitled mission', untitled: true, detail: null })
+    expect(inboxItemText(mission, i18n.getFixedT('es')).title).toBe('Misión sin título')
+    expect([text(mission).title, inboxAttentionCopy(mission).subject, inboxAttentionText(mission).body]).toEqual(['Untitled mission', 'Untitled mission', 'Alpha · Untitled mission'])
   })
 
   it('says who was building it when that computer is not one of the person\'s any more', async () => {

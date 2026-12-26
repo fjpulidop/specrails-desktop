@@ -37,7 +37,7 @@ En la app, ve a **Ajustes ▸ Nube ▸ Avisos** y elige **Activar los avisos**. 
 
 Toca un aviso para ir a su misión, su Spec o su cadena. Si el ordenador que la tiene acepta órdenes de este móvil, puedes decidir ahí; si no, solo leerla. Si hay más de tres a la vez, llegan como uno solo, que abre **Requiere tu atención**.
 
-Lo que no te pide nada también está ahí. En **Novedades**, esa pantalla guarda durante un día las Specs y las cadenas que tus agentes han terminado solos, y lo que han contestado a lo que escribiste desde este móvil, aunque tengas los avisos desactivados. Cuando nada te espera, el menú la llama **Bandeja**.
+Lo que no te pide nada también está ahí. En **Novedades**, esa pantalla guarda durante un día las Specs y las cadenas que tus agentes han terminado solos, y lo que han contestado a lo que escribiste desde este móvil, aunque tengas los avisos desactivados.
 
 Si la app estaba abierta en segundo plano, puede que un iPhone solo la traiga al frente, tal como la dejaste. Entonces es la propia app la que te dice lo que aún no has visto. En cuanto lo ha hecho, los avisos se quitan de la pantalla del móvil.
 

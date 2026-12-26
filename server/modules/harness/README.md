@@ -153,11 +153,14 @@ Specrails' own and not the agent's, and the tools the agent calls to reach them.
   is merged it takes nothing more: what comes after opens another one, from a branch name
   the chain has not delivered on, whichever computer did. A Spec whose card is in the trash
   keeps its place in the chain and counts for nothing until it comes back; what it had
-  delivered is still on the branch they share. One that comes back to a chain that had
-  finished holds it: nothing starts until the person launches it again.
+  delivered is still on the branch they share. One that comes back before the Spec whose
+  work is in that checkout waits for it, and one that comes back to a chain that had
+  finished holds it: nothing starts until the person launches it again. A Spec that
+  another computer builds by itself is waited for only in its turn.
 - [runtime/checkout-release.ts](runtime/checkout-release.ts): a day after a Spec is
-  over, its checkouts are taken off the disk unless another Spec still needs them.
-  Uncommitted work goes to a branch of its own first, so nothing is lost.
+  over, its checkouts are taken off the disk unless another Spec still needs them. One
+  whose card was deleted for good is over too. Uncommitted work goes to a branch of its
+  own first, so nothing is lost.
 - [runtime/bring-back-service.ts](runtime/bring-back-service.ts): what a Spec said
   before, back as a new change through the same operations as any other: an Intent whole,
   a saved Spec only in its criteria (amendments of the person), and a new Intent out of

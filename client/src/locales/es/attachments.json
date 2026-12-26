@@ -3,7 +3,6 @@
   "errors": {
     "uploadFailed": "Error al subir ({{status}})",
     "deleteFailed": "Error al eliminar ({{status}})",
-    "bulkDeleteFailed": "Error al eliminar en bloque ({{status}})",
     "listFailed": "Error al listar ({{status}})",
     "fetchFailed": "Error al obtener ({{status}})",
     "removeFailed": "No se pudo quitar el adjunto",

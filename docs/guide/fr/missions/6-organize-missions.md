@@ -23,7 +23,7 @@ Parler à l'agent est la principale façon de travailler avec Specrails. Cette p
 - **Renommer :** double-cliquez sur le nom dans la barre latérale.
 - **Filtrer :** l'icône à côté de **Projets** affiche **Toutes**, **Actives** (qui travaillent en ce moment) ou **Archivées**.
 - **Favorites :** **Ajouter aux favorites** garde une mission en haut. Votre téléphone affiche [les mêmes favorites](../integrations/4-mobile-companion.md).
-- **Archiver** garde une mission terminée en lecture seule jusqu'à ce que vous choisissiez **Restaurer**. Les missions supprimées restent dans **Supprimés récemment** pendant 30 jours.
+- **Archiver** garde une mission terminée en lecture seule jusqu'à ce que vous choisissiez **Restaurer**. Les missions supprimées d'un projet restent dans ses **Supprimés récemment** pendant 30 jours.
 
 Sélectionnez du texte dans une mission pour le réutiliser : **Poser une question** (une question à part, qui n'est pas enregistrée), **Ajouter à la mission** ou **Démarrer une autre mission**.
 

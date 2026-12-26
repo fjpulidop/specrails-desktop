@@ -24,7 +24,7 @@
     "epic": "史诗",
     "epicWithCount": "史诗 · {{count}}",
     "raw": "Raw",
-    "rawTitle": "Raw Spec——录入时不经过 AI 生成",
+    "rawTitle": "按原文保存，未经 AI 处理",
     "openParentEpicTitle": "打开父级 Epic #{{id}} · {{title}}"
   },
   "card": {
@@ -67,8 +67,7 @@
   "labelFilter": {
     "ariaLabel": "按标签筛选",
     "all": "全部标签",
-    "empty": "此项目没有标签。",
-    "clear": "清除"
+    "empty": "此项目没有标签。"
   },
   "epicFilter": {
     "all": "所有史诗",
@@ -81,7 +80,7 @@
   },
   "toolbar": {
     "newSpec": "新建 Spec",
-    "newSpecTooltip": "新建 Spec (⌘↵)"
+    "newSpecTooltip": "新建 Spec（⌘↵）"
   },
   "search": {
     "placeholder": "搜索 Spec",

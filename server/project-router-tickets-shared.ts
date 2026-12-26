@@ -93,10 +93,18 @@ export function refusedElsewhere(projectId: string, ticketId: string, res: Respo
   }
 }
 
+/**
+ * A failure of Specrails itself, as every route of a Spec answers it. `away`: neither did Specrails fail, but what it needed (`of`:
+ * an engine, or git) was not there, and `why`. The same can be done later, and the window says so in the person's words.
+ */
+export function answerHarnessFailure(res: Response, { message, needs }: HarnessFailure): void {
+  res.status(502).json({ error: 'specrails_failure', detail: message, ...(needs ? { away: { of: needs.of, why: needs.why } } : {}) })
+}
+
 /** Why a Spec could not be read or changed, as every route of its record answers it. */
 export function specFailure(res: Response, error: unknown, what: string): void {
   if (error instanceof SpecNotFoundError) { res.status(404).json({ error: 'spec_not_found' }); return }
-  if (error instanceof HarnessFailure) { res.status(502).json({ error: 'specrails_failure', detail: error.message }); return }
+  if (error instanceof HarnessFailure) { answerHarnessFailure(res, error); return }
   if (error instanceof SpecRecordError || error instanceof SpecChainError) {
     // `needs`: what the person has to decide first, for whoever shows it to ask them.
     res.status(error.code.startsWith('unknown') ? 404 : 409).json({ error: error.code, detail: error.message, ...(error.details ? { details: error.details } : {}), ...(error instanceof ToDecideError ? { needs: error.needs } : {}) })
@@ -118,10 +126,13 @@ export function announceSpec({ broadcast, ticketWatcher, project }: ProjectConte
   broadcast({ type: 'spec_record_updated', projectId: project.id, ticketId: record.id, summary: summaryOf(env, record), timestamp } satisfies SpecRecordUpdatedMessage)
 }
 
-/** A Spec is given up, by its card or in its panel: what is being built for it stops first, as when the person stops it. Nobody goes on working for it. */
-export function stopFirst(context: ProjectContext, env: SpecRecordsEnv, author: ChangeAuthor, id: number, cause?: StopCause): void {
-  if (readSpecRecord(env.projectHome, id)?.state !== 'building') return
-  announceSpec(context, env, stopByHand(author, env, context.project.id, id, conversationId => { getAgentChatManager()?.abort(conversationId) }, cause))
+/**
+ * A Spec is given up, by its card or in its panel: what is being built for it stops first, as when the person stops it, and
+ * nobody goes on working for it. The stop, for whoever gave it up to tell: it is no news of its own when the Spec is discarded.
+ */
+export function stopFirst({ project }: ProjectContext, env: SpecRecordsEnv, author: ChangeAuthor, id: number, cause?: StopCause): SpecChange | undefined {
+  if (readSpecRecord(env.projectHome, id)?.state !== 'building') return undefined
+  return stopByHand(author, env, project.id, id, conversationId => { getAgentChatManager()?.abort(conversationId) }, cause)
 }
 /** A card moved by hand takes its Spec with it (`cardMoveFollows`). Whoever moved it tells of the card, with whatever else changed in it. */
 export function moveItsSpec(context: ProjectContext, env: SpecRecordsEnv, author: ChangeAuthor, id: number, status: BoardStatus): SpecChange {

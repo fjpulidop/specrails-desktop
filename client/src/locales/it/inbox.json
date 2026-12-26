@@ -94,7 +94,7 @@
   "attempt": "tentativo {{number}}",
   "chain": {
     "progress": "Rail {{done}} di {{total}} completato",
-    "specs": "{{done}} di {{total}} Spec completati"
+    "specs": "{{done}} di {{total}} Spec completate"
   },
   "missionCard": {
     "networkWait": "Connessione persa · ti aspetta"

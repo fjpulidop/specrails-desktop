@@ -20,7 +20,7 @@ Das Koppeln läuft über zwei QR-Codes, du tippst also nichts ein:
 
 Wenn eine Kamera nicht funktioniert, kopple stattdessen mit einem Code. Wähle auf Desktop **Stattdessen mit einem Code koppeln**: Ein 8-stelliger Code erscheint, drei Minuten und nur einmal gültig. Wähle auf dem Telefon **Mit einem Code koppeln** und gib ihn ein. Beide Bildschirme zeigen dann dieselbe 4-stellige Zahl: Prüfe, dass sie übereinstimmen, und drücke auf Desktop **Koppeln**. Wenn die Zahl auf Desktop nicht die deines Telefons ist, drücke **Ablehnen**. Erlaube unter Windows Specrails in privaten Netzwerken, wenn die Firewall fragt.
 
-Du kannst ein Telefon mit mehreren Desktops koppeln, etwa dem Mac im Büro und dem zu Hause. In der App listet **Einstellungen ▸ Gekoppelte Desktops** sie auf, und über den Titel auf der Startseite wechselst du zwischen ihnen.
+Du kannst ein Telefon mit mehreren Desktops koppeln, etwa dem Mac im Büro und dem zu Hause. In der App listet **Einstellungen ▸ Gekoppelte Desktops** sie auf: Tippe auf einen, um zu ihm zu wechseln.
 
 ## Dich in der App zurechtfinden
 

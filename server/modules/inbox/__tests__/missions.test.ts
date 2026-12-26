@@ -45,6 +45,12 @@ describe('inbox: missions waiting on the network', () => {
     expect(JSON.stringify(items)).not.toContain('private message')
   })
 
+  it('says of one that has no title yet that it has none, for each surface to say it in the person\'s language', () => {
+    conversation('conv-new', 'p1', { title: '' })
+    wait('conv-new', 'manual')
+    expect(source().collect()).toEqual([expect.objectContaining({ title: 'Untitled mission', untitled: true })])
+  })
+
   it('a retry moves the version, so a dismissed item comes back', () => {
     conversation('conv-net', 'p1')
     wait('conv-net', 'manual', 1)

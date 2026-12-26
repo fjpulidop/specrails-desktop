@@ -1,6 +1,6 @@
 import { afterEach, expect, it } from 'vitest'
-import { createServer, type Server } from 'node:http'
-import type { AddressInfo } from 'node:net'
+import { createServer, type RequestListener, type Server } from 'node:http'
+import type { AddressInfo, Socket } from 'node:net'
 import request from 'supertest'
 
 const servers: Server[] = []
@@ -19,6 +19,16 @@ afterEach(async () => {
     server.close(error => error ? reject(error) : resolve())
     server.closeAllConnections()
   })))
+})
+
+it('starts an app on the one address that it asks, where no other program can have its port, and closes it', async () => {
+  let started: Server | undefined
+  const app: RequestListener = (req, res) => {
+    started = (req.socket as Socket & { server: Server }).server
+    res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ url: req.url, at: started.address() }))
+  }
+  expect((await request(app).get('/proof?a=1').query({ b: 2 })).body).toEqual({ url: '/proof?a=1&b=2', at: { address: '127.0.0.1', family: 'IPv4', port: expect.any(Number) } })
+  expect(started?.listening).toBe(false)
 })
 
 it('connects to its IPv6 fixture when an unrelated IPv4 service owns the same numeric port', async () => {

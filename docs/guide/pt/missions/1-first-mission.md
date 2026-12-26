@@ -29,6 +29,6 @@ O seu sim guarda-o como Spec e manda construí-la. **Construir agora** fá-lo ne
 
 Enviar uma mensagem enquanto o agente trabalha coloca-a em fila para o turno seguinte. Para corrigir o agente já, use **Orientar** na mensagem em espera. **Esc** interrompe o turno. Veja [fila e orientação](3-steering-and-receipts.md).
 
-**Plano** mostra a lista de tarefas do agente à medida que avança, e cada chamada a uma ferramenta aparece como uma linha que pode abrir.
+**Plano** mostra a lista de tarefas do agente à medida que avança. O que o agente escreve aparece à medida que o escreve, e o que faz entre dois textos ocupa uma única linha que pode abrir.
 
 A seguir: [do Intent à Spec](2-from-intent-to-spec.md).

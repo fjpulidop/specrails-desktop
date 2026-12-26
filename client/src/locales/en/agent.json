@@ -378,6 +378,15 @@
     "exportTranscript": "Export transcript (.txt)",
     "exportTranscriptSuccess": "Transcript export started",
     "exportTranscriptFailed": "Could not export transcript",
+    "transcript": {
+      "mission": "Mission",
+      "id": "Mission ID",
+      "project": "Project",
+      "path": "Project path",
+      "exported": "Exported at",
+      "messages": "Messages",
+      "none": "No messages."
+    },
     "delete": "Delete mission",
     "deleteFailed": "Could not delete the mission",
     "fork": "Create a fork"
@@ -756,7 +765,7 @@
     "history": "History",
     "peakValue": "Peak {{value}}",
     "historyHint": "One point every 3 s while the mission worked. Hover a line to see the time and value.",
-    "cpuShareHint": "Of the whole Mac ({{cores}} cores): 100 % is every core busy."
+    "cpuShareHint": "Of the whole Mac ({{cores}} cores): 100% is every core busy."
   },
   "contextUsage": {
     "tokens": "{{used}} / {{window}}",

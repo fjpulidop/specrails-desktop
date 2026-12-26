@@ -378,6 +378,15 @@
     "exportTranscript": "Exportar transcrição (.txt)",
     "exportTranscriptSuccess": "Exportação da transcrição iniciada",
     "exportTranscriptFailed": "Não foi possível exportar a transcrição",
+    "transcript": {
+      "mission": "Missão",
+      "id": "ID da missão",
+      "project": "Projeto",
+      "path": "Caminho do projeto",
+      "exported": "Exportada em",
+      "messages": "Mensagens",
+      "none": "Sem mensagens."
+    },
     "delete": "Eliminar missão",
     "deleteFailed": "Não foi possível eliminar a missão",
     "fork": "Criar um fork"
@@ -756,7 +765,7 @@
     "history": "Histórico",
     "peakValue": "Pico {{value}}",
     "historyHint": "Um ponto a cada 3 s enquanto a missão trabalhava. Passe o rato sobre uma linha para ver a hora e o valor.",
-    "cpuShareHint": "De todo o Mac ({{cores}} núcleos): 100 % é todos os núcleos ocupados."
+    "cpuShareHint": "De todo o Mac ({{cores}} núcleos): 100% é todos os núcleos ocupados."
   },
   "contextUsage": {
     "tokens": "{{used}} / {{window}}",
@@ -1047,7 +1056,7 @@
     "avgContext": "Contexto por pedido",
     "tokens": "{{tokens}} tokens",
     "compactions": "Compactações",
-    "compactionsDetected": "{{count}} (detectadas)",
+    "compactionsDetected": "{{count}} (detetadas)",
     "perStep": "Custo por passo concluído",
     "perStepValue_one": "{{usd}} · {{count}} passo",
     "perStepValue_other": "{{usd}} · {{count}} passos",

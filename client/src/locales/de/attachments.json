@@ -3,7 +3,6 @@
   "errors": {
     "uploadFailed": "Upload fehlgeschlagen ({{status}})",
     "deleteFailed": "Löschen fehlgeschlagen ({{status}})",
-    "bulkDeleteFailed": "Massenlöschen fehlgeschlagen ({{status}})",
     "listFailed": "Auflisten fehlgeschlagen ({{status}})",
     "fetchFailed": "Abruf fehlgeschlagen ({{status}})",
     "removeFailed": "Anhang konnte nicht entfernt werden",

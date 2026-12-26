@@ -170,7 +170,8 @@ export function useConversationActions(core: AgentChatCore, opts: {
     pushUndo({
       projectId: deleted?.pinned_project_id ?? activeProjectId,
       label: i18n.t('undo:missionDeleted', { title: deleted?.title?.trim() || i18n.t('undo:missionUntitled') }),
-      recoverableDays: TRASH_RETENTION_DAYS,
+      // Recently deleted is a list of a project: a mission without one is in none.
+      recoverableDays: deleted?.pinned_project_id ? TRASH_RETENTION_DAYS : undefined,
       undo: async () => {
         applyArchiveConversation(await restoreAgentConversation(id))
         await refreshConversations()

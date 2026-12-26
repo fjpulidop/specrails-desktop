@@ -138,8 +138,7 @@
       "settings": {
         "label": "Einstellungen",
         "placeholder": "Einstellungen durchsuchen…",
-        "prompt": "Tippen, um Einstellungen zu suchen.",
-        "commandsFallback": "Befehle passend zu „/{{query}}“"
+        "prompt": "Tippen, um Einstellungen zu suchen."
       },
       "files": {
         "label": "Dateien",
@@ -355,7 +354,7 @@
       "toggleLeftSidebar": "Linke Seitenleiste umschalten",
       "toggleTerminal": "Terminal-Panel umschalten",
       "toggleAgent": "Agent-Chat umschalten",
-      "navigateProjectPage": "Zu Projektseite navigieren (Board/Analysen/Einstellungen)",
+      "navigateProjectPage": "Zu einer Seite des Projekts: Board, Analysen, Code, Integrationen, Einstellungen",
       "switchProject": "Projekt nach Position wechseln",
       "paletteJumpBackIn": "Eine Zeile aus „Weitermachen“ öffnen, während die ⌘K-Palette offen ist",
       "goDashboard": "Zum Board",

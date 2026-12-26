@@ -138,8 +138,7 @@
       "settings": {
         "label": "设置",
         "placeholder": "搜索设置…",
-        "prompt": "输入以搜索设置。",
-        "commandsFallback": "与“/{{query}}”匹配的命令"
+        "prompt": "输入以搜索设置。"
       },
       "files": {
         "label": "文件",
@@ -355,7 +354,7 @@
       "toggleLeftSidebar": "切换左侧边栏",
       "toggleTerminal": "切换终端面板",
       "toggleAgent": "切换代理聊天",
-      "navigateProjectPage": "导航到项目页面（看板/分析/设置）",
+      "navigateProjectPage": "前往项目页面：看板、分析、代码、集成、设置",
       "switchProject": "按位置切换项目",
       "paletteJumpBackIn": "在 ⌘K 面板打开时打开“继续”中的一行",
       "goDashboard": "前往看板",

@@ -53,6 +53,8 @@ describe('matchesPaletteQuery', () => {
     expect(matchesPaletteQuery('BETA', 'Project Beta')).toBe(true)
     expect(matchesPaletteQuery('alpha', 'Project Beta', ['project-alpha'])).toBe(true)
     expect(matchesPaletteQuery('mision', 'Misión')).toBe(true)
+    // French is shown with a space that does not break before its marks; nobody types that one.
+    expect(matchesPaletteQuery('tableau : eff', 'Tableau\u00a0: effacer la sélection')).toBe(true)
     expect(matchesPaletteQuery('xyz', 'Project Beta', ['', 'other'])).toBe(false)
   })
 })

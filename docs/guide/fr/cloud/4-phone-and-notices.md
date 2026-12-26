@@ -37,7 +37,7 @@ Dans l'app, allez dans **Paramètres ▸ Cloud ▸ Notifications** et choisissez
 
 Touchez une notification pour aller à sa mission, à sa Spec ou à sa chaîne. Si l'ordinateur qui l'a accepte les demandes de ce téléphone, vous pouvez décider là ; sinon, vous pouvez seulement la lire. S'il y en a plus de trois à la fois, elles arrivent en une seule, qui ouvre **Votre décision est attendue**.
 
-Ce qui ne vous demande rien y est aussi. Sous **Nouveautés**, cet écran garde pendant un jour les Specs et les chaînes que vos agents ont terminées seuls, et leurs réponses à ce que vous avez écrit depuis ce téléphone, même si les notifications sont désactivées. Quand rien ne vous attend, le menu l'appelle **Boîte de réception**.
+Ce qui ne vous demande rien y est aussi. Sous **Nouveautés**, cet écran garde pendant un jour les Specs et les chaînes que vos agents ont terminées seuls, et leurs réponses à ce que vous avez écrit depuis ce téléphone, même si les notifications sont désactivées.
 
 Si l'app était ouverte en arrière-plan, il se peut qu'un iPhone la ramène seulement au premier plan, telle que vous l'aviez laissée. C'est alors l'app elle-même qui vous dit ce que vous n'avez pas encore vu. Dès qu'elle l'a fait, les notifications disparaissent de l'écran du téléphone.
 

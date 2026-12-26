@@ -11,9 +11,10 @@ import { notifyError } from '../lib/notify-error'
  * ⌘Z / Ctrl+Z undoes the latest live entry while focus is not in a text field,
  * code editor or terminal.
  *
- * The stack is per project. An entry remembers the project it belongs to, ⌘Z
- * only considers entries of the ACTIVE project, and switching project dismisses
- * the previous project's toasts. The `undo` callback must therefore address its
+ * The stack is per project. An entry remembers the project it belongs to (none,
+ * for a mission without one while no project is active), ⌘Z only considers
+ * entries of the ACTIVE project, and switching project dismisses the previous
+ * project's toasts. The `undo` callback must therefore address its
  * project explicitly (never "whatever is active now").
  */
 
@@ -36,7 +37,7 @@ export interface UndoRequest {
 
 interface UndoEntry {
   id: string
-  projectId: string
+  projectId: string | null
   label: string
   undo: () => void | Promise<void>
   expiresAt: number
@@ -108,7 +109,6 @@ export function UndoProvider({ children }: { children: ReactNode }) {
 
   const pushUndo = useCallback((request: UndoRequest): boolean => {
     const projectId = request.projectId ?? activeRef.current
-    if (!projectId) return false
     const entry: UndoEntry = {
       id: `undo-${++entrySeq}`,
       projectId,

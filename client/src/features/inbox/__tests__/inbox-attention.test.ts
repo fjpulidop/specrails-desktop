@@ -8,6 +8,8 @@ import {
 } from '../lib/inbox-model'
 import { inboxAttentionCopy, inboxAttentionText, inboxItemOnScreen, useInboxAttention } from '../hooks/useInboxAttention'
 import type { AttentionCenter, AttentionEvent } from '../../../lib/attention/attention-center'
+import { specAttention } from '../../specs/hooks/useSpecNotifications'
+import type { SpecSummary } from '../../specs/lib/spec-record'
 
 const DAY = 24 * 60 * 60 * 1000
 const mk = (over: Partial<InboxItem> = {}): InboxItem => ({
@@ -147,10 +149,27 @@ describe('useInboxAttention', () => {
     rerender(props([first, second]))
     rerender(props([first, second]))
     expect(events).toHaveLength(1)
-    expect(events[0]).toMatchObject({ category: 'question', projectId: 'p2', subjectKey: 'question:amendment:4', title: 'Change to a criterion asked', body: 'Beta · Checkout · No network in the tests', copy: { kind: 'question', project: 'Beta', subject: 'Checkout' } })
+    expect(events[0]).toMatchObject({ category: 'question', projectId: 'p2', subjectKey: 'question:spec:p2:4', title: 'Change to a criterion asked', body: 'Beta · Checkout · No network in the tests', copy: { kind: 'question', project: 'Beta', subject: 'Checkout' } })
     events[0].open?.()
     expect(open).toHaveBeenCalledWith(second)
     expect(JSON.parse(localStorage.getItem(ANNOUNCED_KEY)!)).toHaveProperty([inboxItemKey(second)])
+  })
+
+  it('names a Spec as its own notice does, so that one of the two is heard, and apart from the same number of another project', () => {
+    const { events, props } = setup()
+    const { rerender } = renderHook((p) => useInboxAttention(p), { initialProps: props([]) })
+    const subjects = (items: InboxItem[]): string[] => { rerender(props(items)); return events.splice(0).map((event) => event.subjectKey!) }
+    const spec: SpecSummary = { id: 12, state: 'building', mode: 'alone', title: 'Add login', criteria: { total: 1, accepted: 1, proven: 0, judgement: 0 }, decisions: 0, amendments: { applied: 0, pending: 0 }, marks: 0, findings: { open: 0, blocking: 0 } }
+    const own = (now: Partial<SpecSummary>): string => specAttention(spec, { ...spec, ...now }, 'p1', 'Alpha')!.subjectKey!
+    expect(subjects([mk({ id: 's', kind: 'stopped' })])).toEqual([own({ state: 'stopped', stop: { rule: 'budget', reason: 'r', at: 't' } })])
+    expect(subjects([mk({ id: 'q', kind: 'amendment' })])).toEqual([own({ amendments: { applied: 0, pending: 1 } })])
+    for (const kind of ['stopped', 'amendment', 'delivery', 'chain'] as const) {
+      expect(new Set(subjects(['p1', 'p2'].map((projectId) => mk({ id: `${projectId}:${kind}:1`, projectId, kind })))).size, kind).toBe(2)
+    }
+    // Every project tells of the limit of the whole app: it is one.
+    const limit = (scope: 'project' | 'desktop') => ['p1', 'p2'].map((projectId) => mk({ id: `${projectId}:limit:${scope}`, projectId, kind: 'limit', subjectId: `${scope}:day`, limit: { scope, period: 'day', limitUsd: 5, spentUsd: 5, resetsAt: '2026-12-26T00:00:00.000Z' } }))
+    expect(new Set(subjects(limit('desktop'))).size).toBe(1)
+    expect(new Set(subjects(limit('project'))).size).toBe(2)
   })
 
   it('a restart (a new session) never announces what was already there', () => {

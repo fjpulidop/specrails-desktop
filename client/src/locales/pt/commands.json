@@ -138,8 +138,7 @@
       "settings": {
         "label": "Definições",
         "placeholder": "Pesquisar definições…",
-        "prompt": "Escreva para pesquisar definições.",
-        "commandsFallback": "Comandos que correspondem a «/{{query}}»"
+        "prompt": "Escreva para pesquisar definições."
       },
       "files": {
         "label": "Ficheiros",
@@ -355,7 +354,7 @@
       "toggleLeftSidebar": "Alternar barra lateral esquerda",
       "toggleTerminal": "Alternar painel do terminal",
       "toggleAgent": "Mostrar/ocultar chat do agente",
-      "navigateProjectPage": "Navegar para página do projeto (Quadro/Estatísticas/Definições)",
+      "navigateProjectPage": "Ir para uma página do projeto: Quadro, Estatísticas, Código, Integrações, Definições",
       "switchProject": "Mudar de projeto por posição",
       "paletteJumpBackIn": "Abrir uma linha de «Retomar» com a paleta ⌘K aberta",
       "goDashboard": "Ir para o Quadro",

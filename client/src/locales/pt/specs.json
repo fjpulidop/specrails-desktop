@@ -24,7 +24,7 @@
     "epic": "Épico",
     "epicWithCount": "Épico · {{count}}",
     "raw": "Raw",
-    "rawTitle": "Spec Raw — sem geração por IA na criação",
+    "rawTitle": "Guardada tal como foi escrita, sem IA",
     "openParentEpicTitle": "Abrir o Épico pai #{{id}} · {{title}}"
   },
   "card": {
@@ -67,8 +67,7 @@
   "labelFilter": {
     "ariaLabel": "Filtrar por etiquetas",
     "all": "Todas as etiquetas",
-    "empty": "Não há etiquetas neste projeto.",
-    "clear": "limpar"
+    "empty": "Não há etiquetas neste projeto."
   },
   "epicFilter": {
     "all": "Todos os épicos",

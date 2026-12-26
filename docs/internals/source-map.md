@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1754 source/build files. Nearby tests are linked where names
+Includes 1757 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -663,6 +663,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [useNewSinceAway.ts](../../client/src/features/missions/hooks/useNewSinceAway.ts) · [test](../../client/src/features/missions/hooks/__tests__/useNewSinceAway.test.ts)
 - [useOpenMission.ts](../../client/src/features/missions/hooks/useOpenMission.ts)
 - [useSecondsSince.ts](../../client/src/features/missions/hooks/useSecondsSince.ts)
+- [useSessionHostAhead.ts](../../client/src/features/missions/hooks/useSessionHostAhead.ts)
 
 ## client/src/features/missions/lib
 
@@ -867,9 +868,10 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 ## client/src/features/settings/components/theme-effects
 
 - [BladeTrail.tsx](../../client/src/features/settings/components/theme-effects/BladeTrail.tsx) · [test](../../client/src/features/settings/components/theme-effects/__tests__/BladeTrail.test.tsx)
-- [CodeRainEffect.tsx](../../client/src/features/settings/components/theme-effects/CodeRainEffect.tsx)
+- [CodeRainEffect.tsx](../../client/src/features/settings/components/theme-effects/CodeRainEffect.tsx) · [test](../../client/src/features/settings/components/theme-effects/__tests__/CodeRainEffect.test.tsx)
 - [Starfield.tsx](../../client/src/features/settings/components/theme-effects/Starfield.tsx) · [test](../../client/src/features/settings/components/theme-effects/__tests__/Starfield.test.tsx)
 - [ThemeEffectLayer.tsx](../../client/src/features/settings/components/theme-effects/ThemeEffectLayer.tsx) · [test](../../client/src/features/settings/components/theme-effects/__tests__/ThemeEffectLayer.test.tsx)
+- [decoration-frames.ts](../../client/src/features/settings/components/theme-effects/decoration-frames.ts) · [test](../../client/src/features/settings/components/theme-effects/__tests__/decoration-frames.test.ts)
 
 ## client/src/features/settings/context
 
@@ -1142,6 +1144,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [keyboard-label.ts](../../client/src/lib/keyboard-label.ts) · [test](../../client/src/lib/__tests__/keyboard-label.test.ts)
 - [layers.ts](../../client/src/lib/layers.ts)
 - [mac-overlay.ts](../../client/src/lib/mac-overlay.ts)
+- [marks.ts](../../client/src/lib/marks.ts)
 - [mission-events.ts](../../client/src/lib/mission-events.ts)
 - [modal-geometry.ts](../../client/src/lib/modal-geometry.ts) · [test](../../client/src/lib/__tests__/modal-geometry.test.ts)
 - [modal-safe-area.ts](../../client/src/lib/modal-safe-area.ts) · [test](../../client/src/lib/__tests__/modal-safe-area.test.ts)

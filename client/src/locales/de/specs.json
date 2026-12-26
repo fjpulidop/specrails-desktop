@@ -24,7 +24,7 @@
     "epic": "Epic",
     "epicWithCount": "Epic · {{count}}",
     "raw": "Raw",
-    "rawTitle": "Raw-Spec – keine KI-Generierung bei der Erfassung",
+    "rawTitle": "Gespeichert, wie sie geschrieben wurde, ohne KI",
     "openParentEpicTitle": "Übergeordnetes Epic #{{id}} öffnen · {{title}}"
   },
   "card": {
@@ -67,8 +67,7 @@
   "labelFilter": {
     "ariaLabel": "Nach Labels filtern",
     "all": "Alle Labels",
-    "empty": "Keine Labels in diesem Projekt.",
-    "clear": "zurücksetzen"
+    "empty": "Keine Labels in diesem Projekt."
   },
   "epicFilter": {
     "all": "Alle Epics",

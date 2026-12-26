@@ -188,6 +188,7 @@ describe('the messages of a turn', () => {
     core.script = (turn) => [says(turn, 'I will use ')]
     const turn = manager.sendMessage(mission, 'Pick a colour')
     await waitFor(() => heard('agent_stream').length === 1)
+    await later()
     await manager.sendMessage(mission, 'Not red', { deliveryMode: 'steer', queueId: 'q-2' })
     await waitFor(() => heard('agent_steered').length === 1)
     const steer = (core.requests.filter(({ method }) => method === 'session.send').at(-1)!.params.input as { inputId: string }).inputId
@@ -403,6 +404,7 @@ describe('the messages of a turn', () => {
       core.script = (turn) => turn === 't1' ? [says(turn, 'I will use red.')] : [says(turn, 'Blue, then.'), ...ends(turn)]
       const turn = manager.sendMessage(mission, 'Pick a colour')
       await waitFor(() => heard('agent_stream').length === 1)
+      await later()
       await manager.sendMessage(mission, 'Not red', { deliveryMode: 'steer', interrupt: true, queueId: 'q-2' })
       await turn
       await waitFor(() => !manager.isBusy(mission))
@@ -610,6 +612,7 @@ describe('the messages of a turn', () => {
       core.script = (turn) => turn === 't1' ? [says(turn, 'I will use red.')] : [says(turn, 'Blue, ')]
       void manager.sendMessage(mission, 'Pick a colour')
       await waitFor(() => heard('agent_stream').length === 1)
+      await later()
       if (isHeard) {
         void manager.sendMessage(mission, 'Not red', { deliveryMode: 'steer', interrupt: true, queueId: 'q-2' })
         await waitFor(() => heard('agent_stream').length === 2)
@@ -667,6 +670,7 @@ describe('the messages of a turn', () => {
       core.script = (turn) => turn === 't1' ? [says(turn, 'I will use red.')] : [says(turn, 'Blue, then.'), ...ends(turn)]
       const turn = manager.sendMessage(mission, 'Pick a colour')
       await waitFor(() => heard('agent_stream').length === 1)
+      await later()
       await manager.sendMessage(mission, 'Not red', { deliveryMode: 'steer', interrupt: true, queueId: 'q-2' })
       await turn
       await waitFor(() => !manager.isBusy(mission))

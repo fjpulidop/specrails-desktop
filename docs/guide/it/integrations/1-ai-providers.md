@@ -12,7 +12,7 @@ Avere effettuato l’accesso non garantisce la quota per la chiamata successiva.
 
 ## Vedere quanto resta del tuo piano
 
-La barra di stato mostra un piccolo anello per provider che si riempie man mano che usi l’abbonamento. Cliccaci per vedere ogni finestra di utilizzo e quando si azzera. **Impostazioni ▸ Utilizzo abbonamenti** mostra lo stesso con più dettagli. I valori includono ciò che usi fuori da Specrails.
+La barra di stato mostra un piccolo anello per provider che si riempie man mano che usi l’abbonamento. Cliccaci per vedere ogni periodo di utilizzo e quando si azzera. **Impostazioni ▸ Utilizzo abbonamenti** mostra lo stesso con più dettagli. I valori includono ciò che usi fuori da Specrails.
 
 ## Aggiungere un motore locale
 

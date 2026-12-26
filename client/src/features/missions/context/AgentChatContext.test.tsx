@@ -34,6 +34,12 @@ vi.mock('../../../hooks/useDesktop', () => ({
   useDesktop: () => ({ projects: [], activeProjectId: null, setActiveProjectId: vi.fn() }),
 }))
 
+const pushUndo = vi.hoisted(() => vi.fn(() => true))
+vi.mock('../../../hooks/useUndo', async original => ({
+  ...await original<typeof import('../../../hooks/useUndo')>(),
+  useUndo: () => ({ pushUndo, undoLast: async () => false, peekUndo: () => null }),
+}))
+
 vi.mock('../../../context/UiModeContext', () => ({
   useUiMode: () => ({ uiMode: 'agent', setUiMode: vi.fn(), toggleUiMode: vi.fn() }),
 }))
@@ -240,6 +246,17 @@ describe('cross-client mission synchronization', () => {
     await act(async () => { wsHandler!(event); wsHandler!(event) })
     expect(screen.getByTestId('message-text').textContent).toBe('From my phone')
     expect(screen.getByTestId('streaming')).toHaveTextContent('true')
+  })
+})
+
+describe('what the notice of a deleted mission promises', () => {
+  it.each([['p1', 30], [null, undefined]])('of a mission of project %s, that Recently deleted keeps it %s days', async (project, days) => {
+    vi.mocked(agentApi.listAgentConversations).mockResolvedValue([{ ...api.conv1, pinned_project_id: project }, api.conv2])
+    render(<AgentChatProvider><Harness /></AgentChatProvider>)
+    await act(async () => { fireEvent.click(screen.getByText('refresh-list')) })
+    await waitFor(() => expect(screen.getByTestId('conversation-ids')).toHaveTextContent('c1,c2'))
+    await act(async () => { fireEvent.click(screen.getByText('delete-c1')) })
+    await waitFor(() => expect(pushUndo).toHaveBeenCalledWith(expect.objectContaining({ recoverableDays: days })))
   })
 })
 

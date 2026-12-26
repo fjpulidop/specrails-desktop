@@ -37,7 +37,7 @@ In the app, go to **Settings ▸ Cloud ▸ Notices** and choose **Turn on notice
 
 Tap a notice to go to its mission, its Spec or its chain. If the computer that has it accepts orders from this phone, you can decide there; if not, you can only read it. More than three at once come as one, which opens **Needs you**.
 
-What needs nothing from you is there too. Under **What happened**, that screen keeps for a day the Specs and chains your agents have finished on their own, and their answers to what you wrote from this phone, even with the notices turned off. When nothing waits for you, the menu calls it **Inbox**.
+What needs nothing from you is there too. Under **What happened**, that screen keeps for a day the Specs and chains your agents have finished on their own, and their answers to what you wrote from this phone, even with the notices turned off.
 
 If the app was open in the background, an iPhone may only bring it to the front, as you left it. Then the app itself tells you what you have not seen yet. Once it has, the notices leave the phone's screen.
 

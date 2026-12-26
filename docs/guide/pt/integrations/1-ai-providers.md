@@ -12,7 +12,7 @@ Ter a sessão iniciada não garante quota para a chamada seguinte. Se uma chamad
 
 ## Ver quanto resta do seu plano
 
-A barra de estado mostra um pequeno anel por fornecedor, que se vai enchendo à medida que usa a subscrição. Clique nele para ver todas as janelas de utilização e quando cada uma reinicia. **Definições ▸ Uso das subscrições** mostra o mesmo com mais detalhe. Os valores incluem o que usa fora do Specrails.
+A barra de estado mostra um pequeno anel por fornecedor, que se vai enchendo à medida que usa a subscrição. Clique nele para ver todos os períodos de utilização e quando cada um reinicia. **Definições ▸ Uso das subscrições** mostra o mesmo com mais detalhe. Os valores incluem o que usa fora do Specrails.
 
 ## Adicionar um motor local
 

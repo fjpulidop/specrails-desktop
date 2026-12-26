@@ -40,6 +40,7 @@ import { setHarnessConversationFacts, setHarnessSessionHost } from './modules/ha
 import { loadSpec, changeSpec } from './modules/specs/runtime/spec-records'
 import { markDelivered, stopBuilding } from './modules/specs/domain/spec-record'
 import { projectHomeDir } from './install-config-path'
+import { HarnessFailure } from './modules/harness/runtime/harness-failure'
 import { endOfJob, runningJob, specJobs } from './modules/harness/runtime/running-jobs'
 import { callerMark } from './caller'
 import { bindProjectOwnership } from './modules/cloud-profiles/runtime/binding'
@@ -76,9 +77,15 @@ const result = (checks: Array<Record<string, unknown>>, over: Record<string, unk
     counts: { passed: checks.filter(item => item.class === 'passed').length, new: checks.filter(item => item.class === 'new').length, preexisting: checks.filter(item => item.class === 'preexisting').length, flaky: 0, environment: 0, 'not-run': 0 }, summary: 's', fingerprint: 'f', repeats: failing ? 1 : 0, ...over }
 }
 const envNow = () => ({ projectHome: projectHomeDir('proj'), ticketStorePath: path.join(tmpDir, '.specrails', 'local-tickets.json') })
+/** Presents an Intent in the mission. When something else is answered, the failure shows all of it. */
+async function presentIntent(input: Record<string, unknown>): Promise<number> {
+  const { body } = await request(app).post(`${api}/spec-intents`).send({ conversationId: 'conv-1', problem: 'P', outcome: 'O', ...input })
+  expect(body).toMatchObject({ record: { id: expect.any(Number) } })
+  return body.record.id
+}
 /** A saved Spec, ready to be built. */
 async function savedSpec(): Promise<number> {
-  const id = (await request(app).post(`${api}/spec-intents`).send({ conversationId: 'conv-1', by: 'agent', title: 'Export', problem: 'P', outcome: 'O', criteria: [{ text: 'There is an Export button.' }, { text: 'It looks tidy.', kind: 'judgement' }] })).body.record.id as number
+  const id = await presentIntent({ by: 'agent', title: 'Export', criteria: [{ text: 'There is an Export button.' }, { text: 'It looks tidy.', kind: 'judgement' }] })
   const record = readSpecRecord(projectHomeDir('proj'), id)!
   writeSpecRecord(projectHomeDir('proj'), saveSpec(applyReaderPass(acceptCriteria(record, undefined, NOW), [], text => text, NOW), NOW))
   return id
@@ -248,8 +255,12 @@ describe('building a Spec', () => {
     verifyMock.mockRejectedValueOnce(new Error('spawn node ENOENT'))
     const failed = await request(app).post(`${api}/tickets/${id}/build/verify`).send({})
     expect(failed.status).toBe(502)
-    expect(failed.body).toMatchObject({ error: 'specrails_failure' })
+    expect(failed.body).toEqual({ error: 'specrails_failure', detail: 'spawn node ENOENT' })
     expect((await request(app).post(`${api}/tickets/999/build/verify`).send({})).status).toBe(404)
+    // Neither did it fail when what it needed was not there: whoever shows it says so in their own words.
+    deliverMock.mockRejectedValueOnce(new HarnessFailure("The agent's turn ended as failed: usage limit", undefined, { of: 'claude', why: 'quota', said: 'usage limit' }))
+    const away = await request(app).post(`${api}/tickets/${id}/build/deliver`).send({})
+    expect([away.status, away.body]).toEqual([502, { error: 'specrails_failure', detail: "The agent's turn ended as failed: usage limit", away: { of: 'claude', why: 'quota' } }])
   })
 
   it('reads the project’s own checks from its settings, and none when there are no settings', () => {
@@ -310,7 +321,7 @@ describe('building a Spec', () => {
     it('goes on telling it which Spec it built while the next one is defined in the same mission', async () => {
       const id = await building('live')
       changeSpec(PERSON, envNow() as never, id, (record, at) => markDelivered(record, { branch: 'spec/1-export', prUrl: 'https://github.com/o/r/pull/7', commit: 'sha1' }, at))
-      const next = (await request(app).post(`${api}/spec-intents`).send({ conversationId: 'conv-1', title: 'Import', problem: 'P', outcome: 'O', criteria: [{ text: 'There is an Import button.' }] })).body.record.id
+      const next = await presentIntent({ title: 'Import', criteria: [{ text: 'There is an Import button.' }] })
       expect((await request(app).get(`${api}/conversations/conv-1/spec`)).body).toMatchObject({ id: next, state: 'intent', repositories: [], build: { id, repositories: [{ path: path.join(tmpDir, 'wt') }] } })
     })
 
@@ -480,9 +491,12 @@ describe('building a Spec', () => {
         ]) {
           const id = await savedSpec(), card = async () => (await request(app).get(`${api}/tickets/${id}`)).body.ticket.status
           await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'alone', conversationId: 'conv-1' })
+          broadcast.mockClear()
           expect((await discard(id)).status).toBe(200)
           expect(abort.mock.calls.splice(0)).toEqual([['conv-1']])
           expect([loadSpec(envNow(), id).record.state, await card()]).toEqual(['discarded', 'cancelled'])
+          // The windows are told that it was discarded, and not that it stopped.
+          expect(broadcast.mock.calls.map(([message]) => message).filter(({ type }) => type === 'spec_record_updated').map(({ summary }) => summary.state)).toEqual(['discarded'])
           // Taken back, it is stopped with its work where it was: nobody is building it.
           expect((await move(id, 'in_progress')).status).toBe(200)
           expect(loadSpec(envNow(), id).record).toMatchObject({ state: 'stopped', stop: { rule: 'person' } })
