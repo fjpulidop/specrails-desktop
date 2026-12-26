@@ -83,6 +83,16 @@ describe('specrails_wait(until)', () => {
     expect(next.envelope.data.pending).toBeUndefined()
   })
 
+  it('says why a Spec stopped, and why a plan is held, as the window says it', async () => {
+    const { client, publish } = await setup(), reason = async (message: unknown, ref: string) => { publish(message); await tick(); return (await wait(client, { action: 'until', refs: [ref], lang: 'es' })).envelope.data.fired[0].reason }
+    expect(await reason(stopped(21, '6 turns in a row ended without anything changing.'), specRef(21))).toBe('El mismo fallo volvía una y otra vez y nada avanzaba.')
+    // That its agent could not even work goes first, with what to put right.
+    expect(await reason(spec(22, 'stopped', { stop: { rule: 'noProgress', code: 'signin', reason: 'Its provider asks to sign in.', at: '2026-12-19T10:00:00Z' } }), specRef(22))).toMatch(/inicies sesión/)
+    // What its agent wrote is theirs, as they wrote it.
+    expect(await reason(spec(23, 'stopped', { stop: { rule: 'personOnly', reason: 'Hace falta la clave de la pasarela.', at: '2026-12-19T10:00:00Z' } }), specRef(23))).toBe('Parada: Hace falta la clave de la pasarela.')
+    expect(await reason(chain('K7', 'held', { heldReason: 'prClosed' }), `chain:${SHOP}/K7`)).toMatch(/^Su pull request se cerró sin fusionar/)
+  })
+
   it('tells that what they agreed to was saved and could not start', async () => {
     const { client, publish } = await setup()
     const pending = wait(client, { action: 'until', refs: [specRef(7)], for: 'needs_you', timeoutMs: 5_000 })

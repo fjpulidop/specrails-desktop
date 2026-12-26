@@ -253,6 +253,11 @@ describe('specrails_specs(record)', () => {
     api.mockResolvedValue({ merge: { state: 'ready', pullRequests: [], branches: [branch], toFillIn: [{ spec: 7, id: 'D3', text: 'The address of the shop is empty.' }] } })
     expect((await preview(words, merge)).effect).toBe(`${first.effect} specs.summary.to_fill_in undefined D3 The address of the shop is empty.`)
     expect((await action.handler(words, { ref: 'spec:proj/7', options: { op: 'merge_state' } }) as { summary: string }).summary).toMatch(/ specs\.summary\.to_fill_in undefined D3 The address of the shop is empty\.$/)
+    // What would not go in is said at once, and nobody is asked for a yes to it.
+    for (const [state, reason, told] of [['waiting', 'conflict', 'specs.merge.because'], ['none', 'not-delivered', 'specs.merge.reason.not-delivered']]) {
+      api.mockResolvedValue({ merge: { state, reason, pullRequests: [], branches: state === 'none' ? [] : [{ ...branch, state: 'conflict' }] } })
+      await expect(preview(words, merge)).rejects.toMatchObject({ code: 'conflict', message: expect.stringContaining(told!), extra: { backendCode: 'not-mergeable' } })
+    }
     // With a pull request of another repository beside it, it is told as a merge of pull requests, and names both.
     const both = { state: 'ready', pullRequests: [{ url: 'https://github.com/acme/api/pull/3', state: 'ready', headSha: 'c'.repeat(40), base: 'main' }], branches: [branch] }
     api.mockResolvedValue({ merge: both })
