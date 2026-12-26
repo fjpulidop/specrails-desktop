@@ -22,6 +22,7 @@ import { cloudOf, cloudPointers, elsewhereHold, inLine, profileField, progressLi
 import { projectElsewhere, projectFinished, projectPlan, projectSpec } from '../core/decision-sources'
 import { RESPONSE_BUDGET } from '../core/size-guard'
 import { cardOf } from '../core/spec-card'
+import { holdsMerge, mergeWords } from '../core/merge-words'
 import { addressOf, deliveredElsewhere, isOwnershipRefusal } from '../core/ownership-refusals'
 import { statusFromChain, statusFromSpecState } from '../core/status-map'
 import { untrusted } from '../core/untrusted'
@@ -248,6 +249,11 @@ export function specRecordActions(target: Target) {
     const out = (value: unknown): Row[] => (Array.isArray(value) ? value as Row[] : []).filter(({ state }) => state !== 'merged')
     return { prs: out(merge.pullRequests), branches: out(merge.branches) }
   }
+  /** The pull request of no repository of the project that holds it all back, said by its address. */
+  const foreignIn = (ctx: V2CallContext, merge: Row): string | undefined => {
+    const foreign = merge.reason === 'foreign' && (Array.isArray(merge.pullRequests) ? merge.pullRequests as Row[] : []).find(pr => pr.state === 'foreign')
+    return foreign ? ctx.v2.t('core.refused.foreign_pull_request', { url: addressOf(foreign.url) }) : undefined
+  }
   /**
    * merge_state: whether it can be merged now, read from GitHub, or from Git where there is no remote (anyone may
    * ask). merge: the person merges it; Specrails merges each pull request at the head whose checks it read, and each
@@ -259,9 +265,9 @@ export function specRecordActions(target: Target) {
     const body = name === 'merge' ? await api(ctx, 'POST', path, {}) : await api(ctx, 'GET', path)
     const merge = asRecord(body.merge)
     if (name === 'merge_state') {
-      const foreign = merge.reason === 'foreign' && (Array.isArray(merge.pullRequests) ? merge.pullRequests as Row[] : []).find(pr => pr.state === 'foreign')
-      if (foreign) return result({ ...about, merge }, { summary: ctx.v2.t('core.refused.foreign_pull_request', { url: addressOf(foreign.url) }) })
-      const state = merge.reason ? `${String(merge.state)} (${String(merge.reason)})` : String(merge.state), summary = ctx.v2.t('specs.summary.merge_state', { target: shown, state }) + emptyIn(ctx, merge)
+      const foreign = foreignIn(ctx, merge)
+      if (foreign) return result({ ...about, merge }, { summary: foreign })
+      const summary = ctx.v2.t('specs.summary.merge_state', { target: shown, state: mergeWords(ctx.v2.t, merge) }) + emptyIn(ctx, merge)
       if (!merge.elsewhere) return result({ ...about, merge }, { summary })
       return result({ ...about, merge }, { summary: `${summary} ${ctx.v2.t('core.refused.delivered_elsewhere', { computer: inLine(String(merge.elsewhere), 80) })}`, untrusted: untrusted('/data/merge/elsewhere') })
     }
@@ -278,7 +284,7 @@ export function specRecordActions(target: Target) {
     personOnly(ctx)
     const { path, about, name: shown } = mergeTarget(ctx, args)
     const merge = asRecord((await api(ctx, 'POST', path.replace(/\/merge$/, '/resolve'), {})).merge)
-    return result({ ...about, merge }, { summary: ctx.v2.t('specs.summary.resolve', { target: shown, reason: String(merge.reason ?? merge.state) }) })
+    return result({ ...about, merge }, { summary: ctx.v2.t('specs.summary.resolve', { target: shown, reason: holdsMerge(ctx.v2.t, merge) }) })
   }
   /** The person's confirmation: of a merge it names what goes in, and goes stale when a head moves; of commands, each one. */
   const confirmation = async (ctx: V2CallContext, args: Row): Promise<PreviewInput> => {
@@ -287,6 +293,10 @@ export function specRecordActions(target: Target) {
     const { path, name } = mergeTarget(ctx, args)
     const merge = asRecord((await api(ctx, 'GET', path)).merge)
     if (merge.elsewhere) throw deliveredElsewhere(String(merge.elsewhere))
+    // Nobody is asked for a yes to what would not go in.
+    const foreign = foreignIn(ctx, merge)
+    if (foreign) throw new V2ToolError('conflict', foreign, { backendCode: 'foreign-pull-request' })
+    if (merge.state !== 'ready') throw new V2ToolError('conflict', ctx.v2.t('specs.summary.merge_state', { target: name, state: mergeWords(ctx.v2.t, merge) }), { backendCode: 'not-mergeable' })
     const { prs, branches } = stillOut(merge), named = [...new Set(branches.map(({ branch }) => String(branch)))]
     const base = [...new Set([...prs, ...branches].map(item => String(item.base ?? 'main')))].join(', ') || 'main'
     return {
