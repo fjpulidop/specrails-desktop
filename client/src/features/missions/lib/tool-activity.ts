@@ -31,17 +31,19 @@ export interface ToolCallView {
 export type ToolCallStatus = 'running' | 'done' | 'asked' | 'error' | 'settled'
 
 /**
- * Specrails held the call until the person agrees: providers report it as an
- * error, but nothing failed. The output may be a preview cut short, so it is
- * matched, not parsed.
+ * Specrails held the call until the person agrees, or sent the agent back to
+ * what the person wrote: providers report it as an error, but nothing failed.
+ * The output may be a preview cut short, so it is matched, not parsed.
  */
-function askedForPermission(call: ToolCallView): boolean {
-  return call.isError === true && /(^|[._])specrails_/.test(call.tool) && /\\?"code\\?"\s*:\s*\\?"confirmation_required\\?"/.test(call.output ?? '')
+function heldFor(call: ToolCallView): string | undefined {
+  if (!call.isError || !/(^|[._])specrails_/.test(call.tool)) return undefined
+  return /\\?"(?:code|backendCode)\\?"\s*:\s*\\?"(confirmation_required|person-only)\\?"/.exec(call.output ?? '')?.[1]
 }
 
 /** `settled`: the turn ended without a result event for this call (providers that report none). */
 export function toolCallStatus(call: ToolCallView, turnLive: boolean): ToolCallStatus {
-  if (call.output !== undefined) return askedForPermission(call) ? 'asked' : call.isError ? 'error' : 'done'
+  const held = heldFor(call)
+  if (call.output !== undefined) return held === 'confirmation_required' ? 'asked' : call.isError && !held ? 'error' : 'done'
   return turnLive ? 'running' : 'settled'
 }
 
