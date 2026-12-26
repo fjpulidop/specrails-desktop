@@ -94,7 +94,7 @@ describe('the one gesture', () => {
 
   it('counts the questions that go with their recommended answer', async () => {
     const host = await card(read({ openQuestions: [separator(), separator({ question: 'What is the file called?' })] }), accepts())
-    expect(note()).toHaveTextContent('With the recommended answer to 2 questions')
+    expect(note()).toHaveTextContent('With 2 recommended answers')
     press('spec-intent-build')
     await waitFor(() => expect(agreed(host)).toHaveLength(1))
   })
@@ -149,6 +149,76 @@ describe('the one gesture', () => {
     expect(agreed(host)).toEqual([])
     press('spec-intent-alone')
     await waitFor(() => expect(agreed(host)).toEqual([{ then: 'alone', seen: 'v2' }]))
+  })
+})
+
+describe('a step of a chain, on its card', () => {
+  const member = (id: number, state: string) => ({ id, title: `Spec ${id}`, state, criteria: { total: 1, proven: 0 }, finished: false })
+  const inChain = (state: 'draft' | 'running', ...members: Array<ReturnType<typeof member>>): Answers => (call, host) => call.path === '/spec-chains'
+    ? { body: { chains: [{ id: 'K3', name: 'Customers', state, standing: state === 'running' ? 'asks' : 'plan', current: members[0]!.id, total: members.length, done: 0, createdAt: '', updatedAt: '', members }] } } : accepts()(call, host)
+  const others = (): string[] => ['spec-intent-build', 'spec-intent-alone', 'spec-intent-limits'].filter((id) => screen.queryByTestId(id))
+
+  it.each([
+    ['of one that runs', inChain('running', member(7, 'intent')), 'The chain “Customers” starts it when its turn comes.'],
+    ['of a plan with another one before it', inChain('draft', member(6, 'saved'), member(7, 'intent')), 'It comes after #6 in its chain “Customers”: its Specs are built in order.'],
+  ])('%s is agreed to for its turn, and there is nothing else to press', async (_which, answer, says) => {
+    const host = await card(read(), answer)
+    await waitFor(() => expect(screen.getByTestId('spec-intent-save')).toHaveTextContent('Build it in its turn'))
+    expect([others(), note().textContent]).toEqual([[], says])
+    press('spec-intent-save')
+    await waitFor(() => expect(agreed(host)).toEqual([{ then: 'save', seen: 'v2' }]))
+  })
+
+  it('keeps every way of the gesture when it is the one the plan starts with', async () => {
+    await card(read(), inChain('draft', member(7, 'intent'), member(8, 'intent')))
+    await screen.findByText('Customers')
+    expect(others()).toHaveLength(3)
+    expect(screen.getByTestId('spec-intent-save')).toHaveTextContent('Just save it')
+  })
+
+  it('says that the yes they gave to the whole plan waits for this answer, and lets go of it with the same press', async () => {
+    const asks = intentStanding(intentRecord({ openQuestions: [archived()] }), { stage: 'asks', version: 'v2' })
+    const host = await card({ ...asks, kept: { then: 'save', asks: true } }, inChain('running', member(7, 'intent')))
+    await waitFor(() => expect(screen.getByTestId('spec-intent-save')).toHaveTextContent('As soon as you answer'))
+    expect(screen.getByTestId('spec-intent-save')).toHaveAttribute('aria-pressed', 'true')
+    expect(note()).toHaveTextContent('You have said yes already: answer this and it goes on. Press again if you think better of it')
+    press(within(note()).getByRole('button'))
+    await waitFor(() => expect(screen.getAllByTestId('spec-intent-option')[0]).toHaveFocus())
+    press('spec-intent-save')
+    await waitFor(() => expect(takenBack(host)).toEqual([{ waiting: true }]))
+    await waitFor(() => expect(note()).toHaveTextContent('It waits for your answer to one question'))
+  })
+})
+
+describe('the difference between building it with them and leaving it alone', () => {
+  const ways = (): string[] => screen.queryByTestId('spec-intent-ways') ? within(screen.getByTestId('spec-intent-ways')).getAllByRole('listitem').map((item) => item.textContent!.replace(/\s+/g, ' ')) : []
+
+  it('is told beside the gesture to whoever has never built anything: who answers, and what happens at the end', async () => {
+    await card(read(), accepts())
+    await waitFor(() => expect(ways()).toEqual([
+      'Build it now With you: the agent asks you whatever comes up, and delivers when you say so.',
+      'Leave it to build alone On a rail: the agent decides whatever comes up, writes down why, and delivers on its own.',
+    ]))
+  })
+
+  it('goes on being told after they only save one, and not once they have built one', async () => {
+    const host = await card(read(), accepts())
+    await waitFor(() => expect(ways()).toHaveLength(2))
+    press('spec-intent-save')
+    await waitFor(() => expect(state()).toBe('saved'))
+    await becomes(host, read())
+    expect(ways()).toHaveLength(2)
+    press('spec-intent-build')
+    await waitFor(() => expect(state()).toBe('building'))
+    await becomes(host, read())
+    expect(ways()).toEqual([])
+  })
+
+  it('is not told where a Spec of the project has been built', async () => {
+    await card(read(), accepts())
+    await waitFor(() => expect(ways()).toHaveLength(2))
+    act(() => { specSummariesStore.apply('p1', summaryOf(specRecord({ id: 5, state: 'closed', mode: 'alone' }))) })
+    expect(ways()).toEqual([])
   })
 })
 

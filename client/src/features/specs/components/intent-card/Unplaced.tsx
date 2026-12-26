@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { writeThere } from '../../../cloud-profiles/hooks/useWrittenThere'
 import { cardDrafts, type Unplaced as Words } from '../../lib/card-drafts'
@@ -17,21 +17,37 @@ function Kept({ projectId, specId, title, send }: { projectId: string; specId: n
   const { unplaced } = useCardDrafts(projectId, specId)
   if (!unplaced.length) return null
   return (
-    <Part title={title} testId="spec-intent-unplaced">
-      <ul className="flex min-w-0 flex-col gap-2">
-        {unplaced.map((words, index) => (
-          <li key={index} className="min-w-0">
-            {words.about && <Detail>{words.about}</Detail>}
-            <p className="whitespace-pre-wrap break-words text-body text-foreground">{words.text}</p>
-            <div className="mt-1 flex flex-wrap items-center gap-1.5">
-              {send(words)}
-              <button type="button" className={QUIET} data-testid="spec-intent-unplaced-drop" onClick={() => cardDrafts.drop(projectId, specId, words)}>{t('card.unplaced.drop')}</button>
-            </div>
-          </li>
-        ))}
-      </ul>
-    </Part>
+    // It has the focus itself when they are taken to it: Enter, which they may be about to press, does nothing there.
+    <div tabIndex={-1} data-testid="spec-intent-unplaced" className="min-w-0 rounded-control border border-accent-warning/50 px-3 py-2 outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
+      <Part title={title}>
+        <ul className="flex min-w-0 flex-col gap-2">
+          {unplaced.map((words, index) => (
+            <li key={index} className="min-w-0">
+              {words.about && <Detail>{words.about}</Detail>}
+              <p className="whitespace-pre-wrap break-words text-body text-foreground">{words.text}</p>
+              <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                {send(words)}
+                <button type="button" className={QUIET} data-testid="spec-intent-unplaced-drop" onClick={() => cardDrafts.drop(projectId, specId, words)}>{t('card.unplaced.drop')}</button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </Part>
+    </div>
   )
+}
+
+/**
+ * What they were writing has just lost its place: they are taken to where it is kept, whatever the card says around it.
+ * What it answers takes them there again, for as long as there is something. `inside`: the part of the card it is in.
+ */
+export function useUnplaced(unplaced: readonly Words[], goTo: (where: string) => void, inside = ''): { go: () => void } | null {
+  const before = useRef(unplaced.length), go = useCallback(() => goTo(`${inside} [data-testid="spec-intent-unplaced"]`), [goTo, inside])
+  useEffect(() => {
+    if (unplaced.length > before.current) go()
+    before.current = unplaced.length
+  }, [unplaced.length, go])
+  return unplaced.length ? { go } : null
 }
 
 /** On the card of an Intent: what it was about has gone, and its agent can be told. */

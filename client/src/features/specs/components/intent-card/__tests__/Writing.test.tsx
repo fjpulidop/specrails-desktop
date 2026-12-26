@@ -1,7 +1,7 @@
 // What the person writes on the card of an Intent, whatever happens to it meanwhile.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '../../../../../test-utils'
+import { act, fireEvent, render, screen, waitFor, within } from '../../../../../test-utils'
 
 vi.mock('../../../../../hooks/useSharedWebSocket', async () => ({ useSharedWebSocket: (await import('./fake-socket')).useFakeSocket }))
 const notifyError = vi.fn()
@@ -107,6 +107,35 @@ describe('what is half typed when the card changes under it', () => {
     types()
     await becomes(host, after); await wait(60)
     expect(onScreen()).toContain(WORDS)
+  })
+
+  it('is where they are taken when it loses its place, and the card says where it is until they do something with it', async () => {
+    const host = await card(read({}, 'v1'))
+    typeIn(open(3), WORDS)
+    await becomes(host, read({ criteria: intentRecord().criteria.slice(0, 3) }))
+    const kept = screen.getByTestId('spec-intent-unplaced')
+    expect(kept).toHaveTextContent(WORDS)
+    // On none of its buttons: they were about to press Enter.
+    await waitFor(() => expect(kept).toHaveFocus())
+    expect(note()).toHaveTextContent('What you were writing is above: what it was about has gone')
+    act(() => screen.getByTestId('spec-intent-title').focus())
+    fireEvent.click(screen.getByTestId('spec-intent-says-where'))
+    expect(kept).toHaveFocus()
+    press('spec-intent-unplaced-drop')
+    expect(note()).not.toHaveTextContent('What you were writing is above')
+  })
+
+  it('does not take them away from something else they are writing', async () => {
+    const host = await card(intentStanding(intentRecord({ openQuestions: [archived({ options: undefined })] }), { stage: 'asks' }), (call, host) => {
+      if (!call.path.endsWith('/intent/item')) return undefined
+      host.now = read()
+      return { status: 409, body: { error: 'changed-since', detail: '' } }
+    })
+    const answer = typeIn('spec-intent-answer', 'Only the owner'), title = screen.getByTestId<HTMLTextAreaElement>('spec-intent-title')
+    typeIn(title, 'Download'); expect(answer).not.toHaveFocus()
+    await becomes(host, read()); await wait(60)
+    expect(screen.getByTestId('spec-intent-unplaced')).toHaveTextContent('Only the owner')
+    expect(title).toHaveFocus()
   })
 
   it('is written when they go to another mission, and what lost its place is there when they come back', async () => {

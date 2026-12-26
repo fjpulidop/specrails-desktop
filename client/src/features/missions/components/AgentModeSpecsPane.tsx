@@ -55,9 +55,10 @@ const HAS_WORK: ReadonlySet<SpecState> = new Set<SpecState>(['intent', 'saved', 
  * the person there, and is being built for as long as that computer is seen (`useLastSeen`). Once that one is not in the
  * account any more (`left`) it waits here, also when it is only half built: nobody goes on with it.
  */
-export function specRowTone(state: SpecState, summary: Pick<SpecSummary, 'state' | 'amendments'> | undefined, there: { seen: string | null; left?: boolean } | null = null): RunState | null {
+export function specRowTone(state: SpecState, summary: Pick<SpecSummary, 'state' | 'amendments' | 'starting'> | undefined, there: { seen: string | null; left?: boolean } | null = null): RunState | null {
   if (there && !there.left) return state === 'building' && there.seen === null ? specRunState(state) : null
   if (summary && summaryNeedsPerson(summary)) return state === 'stopped' ? 'blocked' : 'needs-input'
+  if (state === 'saved' && summary?.starting) return 'working'
   return state !== 'building' ? null : there ? 'blocked' : specRunState(state)
 }
 

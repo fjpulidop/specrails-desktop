@@ -12,6 +12,7 @@
   },
   "standing": {
     "queued": "等待开始",
+    "starting": "正在开始",
     "working": "独自工作中",
     "delivering": "交付中",
     "ready": "可以交付",
@@ -47,6 +48,7 @@
     "labelIntent": "Intent",
     "branchLabel": "Spec 分支",
     "intentEmpty": "正在定义 Intent",
+    "wentOn": "在另一个任务中继续",
     "building": "正在与你一起构建",
     "task": {
       "amendment": "代理请求修订一条标准",
@@ -82,6 +84,7 @@
       "looking": "代理正在查看项目",
       "reading": "自动检查正在以全新的眼光阅读",
       "settling": "自动检查：代理正在处理发现的问题",
+      "writingIn": "代理正在写入你的选择带来的改动",
       "ready": "已就绪。自动检查已读过",
       "asks_one": "有 1 个问题等你回答",
       "asks_other": "有 {{count}} 个问题等你回答",
@@ -122,7 +125,12 @@
     "before": "之前写的是：{{text}}",
     "renamed": "之前的名称：{{text}}",
     "fromRecommended": "来自推荐的回答",
+    "takesOut": "这样会去掉：{{text}}",
+    "takesOutMany_one": "这样会去掉 {{count}} 项",
+    "takesOutMany_other": "这样会去掉 {{count}} 项",
     "decisions": "你不说的话，我会这样做",
+    "mine_one": "我做的 {{count}} 个决定",
+    "mine_other": "我做的 {{count}} 个决定",
     "why": "原因",
     "instead": "改为：{{text}}",
     "insteadOf": "你想把这一条改成什么：{{text}}",
@@ -132,6 +140,13 @@
     "back": "恢复原样",
     "decidedLater": "我在构建时决定",
     "seeing": "如何看到效果：{{how}}",
+    "later": "之后要做的事",
+    "base": {
+      "behind_one": "你的文件夹比 {{ref}} 落后 {{count}} 个提交。这里按 {{ref}} 现在的内容定义，构建也从那里开始。",
+      "behind_other": "你的文件夹比 {{ref}} 落后 {{count}} 个提交。这里按 {{ref}} 现在的内容定义，构建也从那里开始。",
+      "ahead_one": "你的文件夹有 {{count}} 个提交不在 {{ref}} 中：构建不会包含它。",
+      "ahead_other": "你的文件夹有 {{count}} 个提交不在 {{ref}} 中：构建不会包含它们。"
+    },
     "sketch": "草图",
     "sketchLarge": "放大查看",
     "sketchUnread": "有一张展示效果的草图，但没能显示出来",
@@ -177,6 +192,7 @@
     "unplaced": {
       "title": "你写了这些，但所针对的内容已经不在了",
       "late": "你写了这些，但它不在 Spec 里",
+      "where": "你写的内容在上方：它所针对的部分已经不在了",
       "send": "发给代理",
       "message": "放进你的消息",
       "drop": "丢弃"
@@ -186,11 +202,19 @@
       "alone": "让它独自构建",
       "save": "仅保存",
       "plan": "构建整个计划",
+      "inTurn": "轮到它时构建",
       "whenRead": "读完就执行",
+      "whenAnswered": "回答完就执行",
       "whileWriting": "等你写完就开始。改变主意就再按一次",
       "kept": "改变主意就再按一次",
-      "recommended_one": "其中 1 个问题采用推荐的回答",
-      "recommended_other": "其中 {{count}} 个问题采用推荐的回答"
+      "given": "你已经同意了：回答这个就会继续。改变主意就再按一次",
+      "recommended_one": "采用 1 个推荐的回答",
+      "recommended_other": "采用 {{count}} 个推荐的回答"
+    },
+    "ways": {
+      "live": "和你一起：遇到要决定的事，代理会问你，你说可以才交付。",
+      "alone": "放到 Rail 上：遇到要决定的事由代理决定，写下原因，并自行交付。",
+      "plan": "从第 {{step}} 步开始，在这里和你一起。后面的步骤自行进行。"
     },
     "off": {
       "autoCheck": "自动检查正在处理，结束后会保存",
@@ -232,10 +256,17 @@
     },
     "step": {
       "name": "第 {{step}} 步",
-      "criteria_one": "{{count}} 条标准",
-      "criteria_other": "{{count}} 条标准",
-      "waits": "最后几条标准稍后再写：{{text}}"
-    }
+      "waits": "最后几条标准稍后再写：{{text}}",
+      "later_one": "后面的步骤有 {{count}} 个问题",
+      "later_other": "后面的步骤有 {{count}} 个问题",
+      "laterWait_one": "可以稍后再答",
+      "laterWait_other": "可以稍后再答",
+      "laterGo_one": "采用推荐的回答",
+      "laterGo_other": "采用推荐的回答",
+      "laterFirst_one": "独自构建时也会采用这个回答。再按一次即可继续",
+      "laterFirst_other": "独自构建时也会采用这些回答。再按一次即可继续"
+    },
+    "wentOn": "这个 Intent 在另一个任务中继续：请在那里阅读、修改并同意它。"
   },
   "autoCheck": {
     "explain": "它会采用推荐的回答，处理读者标出的问题，然后保存为 Spec。如果还剩下只有你能回答的问题，它会停下来问你。",

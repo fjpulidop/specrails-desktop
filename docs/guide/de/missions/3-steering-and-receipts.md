@@ -4,7 +4,9 @@ Du kannst die nächste Nachricht vorbereiten, während ein Agent arbeitet, oder 
 
 ## Einreihen oder steuern
 
-Wer während eines Zugs sendet, reiht die Nachricht für den nächsten Zug ein. Wartende Nachrichten bieten **Steuern**, Löschen und **Bearbeiten**. Bei leerem Nachrichtenfeld wandern **↑**/**↓** auch durch die Warteschlange, sodass du eine eingereihte Nachricht an Ort und Stelle bearbeiten kannst; nach dem Löschen einer Nachricht erscheint einige Sekunden lang **Rückgängig**. Sobald die Zustellung läuft, sind diese Aktionen deaktiviert, damit keine Eingabe geändert wird, die der Agent vielleicht schon erhalten hat.
+In einer Mission eines Projekts fließt, was du während der Arbeit des Agenten schreibst, in das ein, was er gerade tut: Er liest deine Nachricht beim nächsten Schritt, ohne anzuhalten. Soll eine Nachricht bis zum nächsten Zug warten, beginne sie mit `/queue`. In einer Mission ohne Projekt wartet alles, was du währenddessen sendest, auf den nächsten Zug.
+
+Wartende Nachrichten bieten **Steuern**, Löschen und **Bearbeiten**. Bei leerem Nachrichtenfeld wandern **↑**/**↓** auch durch die Warteschlange, sodass du eine eingereihte Nachricht an Ort und Stelle bearbeiten kannst; nach dem Löschen einer Nachricht erscheint einige Sekunden lang **Rückgängig**. Sobald die Zustellung läuft, sind diese Aktionen deaktiviert, damit keine Eingabe geändert wird, die der Agent vielleicht schon erhalten hat.
 
 Bei Claude und Codex erhält der Agent eine gesteuerte Nachricht, während er arbeitet. Andere Engines erhalten sie am nächsten sicheren Punkt oder zu Beginn des nächsten Zugs. Steuern macht nicht rückgängig, was der Agent schon getan hat.
 

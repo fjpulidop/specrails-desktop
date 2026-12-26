@@ -109,13 +109,13 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
   // A Spec joins a chain, and leaves it, before any work on it: afterwards its work is part of the chain's branch.
   const untouched = record.state === 'intent' || record.state === 'saved'
   const inConversation = !!conversationId && record.conversationId === conversationId
-  const mode = record.mode ?? 'live'
+  const mode = record.mode ?? 'live', starting = record.state === 'saved' ? standing.summary.starting : undefined
   const links = deliveryLinks(record.delivery), isSomewhere = links.pullRequests.length > 0 || links.localBranches.length > 0
   // The row that merges it names its branch already.
   const branchNotes = record.state === 'delivered' && isSomewhere && !elsewhere && (!inChain || inChain.chain.standing === 'done') ? [] : links.localBranches
-  // A saved Spec of a chain keeps the chain's order: the chain starts its own Specs once running, and
+  // A Spec of a chain keeps the chain's order: the chain starts its own Specs once running, and
   // until it is launched only its first one to be built starts by itself (the chain then runs).
-  const chainOrder = record.state === 'saved' && inChain && inChain.chain.state !== 'done' ? (() => {
+  const chainOrder = (record.state === 'saved' || record.state === 'intent') && inChain && inChain.chain.state !== 'done' ? (() => {
     const { name, state, current } = inChain.chain
     if (state === 'running') return { kind: 'startsItself' as const, name }
     return current && current !== record.id ? { kind: 'waitsForFirst' as const, name, id: current } : state === 'draft' ? { kind: 'startsChain' as const, name } : null
@@ -141,9 +141,9 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
       started(await startInConversation(projectId, record, 'live', conversationId))
     }))
   }
-  // Left to itself: only while something is left of it, and the line of its state does not offer it already.
+  // Left to itself: only while something is left of it.
   const stage = standing.summary.intent?.stage
-  const canCheck = record.state === 'intent' && record.autoCheck?.state !== 'running' && (stage === 'ready' || stage === 'asks') && (openMarks(record).length > 0 || untouchedQuestions(record).length > 0)
+  const canCheck = record.state === 'intent' && record.autoCheck?.state !== 'running' && (stage === 'unread' || ((stage === 'ready' || stage === 'asks') && (openMarks(record).length > 0 || untouchedQuestions(record).length > 0)))
   const more: OverflowActionItem[] = elsewhere ? [] : [
     ...(canCheck ? [{ id: 'auto-check', label: t('card.check.run'), hint: t('autoCheck.explain'), icon: <WandSparkles className="h-3.5 w-3.5" aria-hidden />, onSelect: () => void run('auto-check', () => specApi.autoCheck(projectId, record.id)), testId: 'spec-action-auto-check' }] : []),
     ...(record.state === 'building' || record.state === 'saved' || record.state === 'stopped' ? [{ id: 'rules', label: t('actions.rules'), hint: t('actions.rulesHint'), icon: <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden />, onSelect: () => setLaunch('rules'), testId: 'spec-action-rules' }] : []),
@@ -188,7 +188,7 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
               </div>
             )}
             <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-muted-foreground">
-              <StandingPill state={record.state} standing={standing.standing} seen={seen} isReady={!elsewhere && personTasks(standing)[0]?.kind === 'deliver'} quiet={standing.standing === 'watching-ci' || (record.state === 'building' && !standing.usage?.turnLive)} data-testid="spec-panel-state" />
+              <StandingPill state={record.state} standing={standing.standing} seen={seen} isStarting={!!starting} isReady={!elsewhere && personTasks(standing)[0]?.kind === 'deliver'} quiet={standing.standing === 'watching-ci' || (record.state === 'building' && !standing.usage?.turnLive)} data-testid="spec-panel-state" />
               {(record.state === 'building' || record.state === 'delivered') && record.mode && (
                 <span className="inline-flex items-center gap-1" data-testid="spec-panel-mode">{mode === 'alone' ? <TrainTrack className="h-3 w-3" aria-hidden /> : <UserRound className="h-3 w-3" aria-hidden />}{t(`mode.${mode}`)}</span>
               )}
@@ -214,7 +214,7 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
         : <p className="text-caption text-muted-foreground" data-testid="spec-merge-with-chain">{t('merge.chainNotDone', { name: inChain.chain.name })}</p>)}
 
       {isIntent ? (
-        <IntentCard projectId={projectId} standing={standing} heading={heading} marks={(inChain || elsewhere) && <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-muted-foreground">{marks}</p>} aside={aside} turnRunning={turnRunning} readOnly={!!elsewhere}
+        <IntentCard projectId={projectId} standing={standing} heading={heading} marks={(inChain || elsewhere) && <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-muted-foreground">{marks}</p>} aside={aside} turnRunning={turnRunning} readOnly={!!elsewhere} inTurn={chainOrder && chainOrder.kind !== 'startsChain' ? t(`chain.${chainOrder.kind}`, chainOrder) : undefined}
           onChanged={refresh} onDecide={decide} onLimits={(seen, by) => { setAgreeing({ seen, by }); setLaunch('launch') }}>{history}</IntentCard>
       ) : (
         <>
@@ -253,15 +253,16 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
       )}
       {!elsewhere && record.state === 'saved' && (!chainOrder || chainOrder.kind === 'startsChain') && (
         <footer className={cn('flex flex-wrap items-center justify-end gap-2', leads ? IN_VIEW : 'border-t border-border pt-3')} data-testid="spec-panel-build">
-          <p className="mr-auto min-w-[12rem] flex-1 text-body text-muted-foreground">{chainOrder ? t('chain.startsChain', chainOrder) : t('build.prompt')}</p>
-          <Button type="button" variant="outline" size="sm" disabled={busy !== null} data-testid="spec-build-alone" onClick={() => setLaunch('launch')}><TrainTrack className="mr-1.5 h-3.5 w-3.5" aria-hidden />{t('build.alone')}</Button>
-          {leads ? (
-            <RunPrimaryButton primary={{ id: 'build-live', label: t('build.live'), kind: 'outward' }} disabled={busy !== null} data-testid="spec-build-live" onClick={startLive} className={PRIMARY_ACTION}>
-              {busy === 'live' ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden /> : <Play className="h-3.5 w-3.5" aria-hidden />}{t('build.live')}
+          {/* What they pressed stays there, at work, until it is being built: nothing of it is asked again. */}
+          {!starting && <p className="mr-auto min-w-[12rem] flex-1 text-body text-muted-foreground">{chainOrder ? t('chain.startsChain', chainOrder) : t('build.prompt')}</p>}
+          {starting !== 'live' && <Button type="button" variant="outline" size="sm" disabled={busy !== null || !!starting} data-testid="spec-build-alone" onClick={() => setLaunch('launch')}>{starting ? <Loader2 className="mr-1.5 h-3 w-3 animate-spin" aria-hidden /> : <TrainTrack className="mr-1.5 h-3.5 w-3.5" aria-hidden />}{t('build.alone')}</Button>}
+          {starting === 'alone' ? null : leads ? (
+            <RunPrimaryButton primary={{ id: 'build-live', label: t('build.live'), kind: 'outward' }} disabled={busy !== null || !!starting} data-testid="spec-build-live" onClick={startLive} className={PRIMARY_ACTION}>
+              {busy === 'live' || starting ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden /> : <Play className="h-3.5 w-3.5" aria-hidden />}{t('build.live')}
             </RunPrimaryButton>
           ) : (
-            <Button type="button" variant="outline" size="sm" disabled={busy !== null} data-testid="spec-build-live" onClick={startLive}>
-              {busy === 'live' ? <Loader2 className="mr-1.5 h-3 w-3 animate-spin" aria-hidden /> : <Play className="mr-1.5 h-3.5 w-3.5" aria-hidden />}{t('build.live')}
+            <Button type="button" variant="outline" size="sm" disabled={busy !== null || !!starting} data-testid="spec-build-live" onClick={startLive}>
+              {busy === 'live' || starting ? <Loader2 className="mr-1.5 h-3 w-3 animate-spin" aria-hidden /> : <Play className="mr-1.5 h-3.5 w-3.5" aria-hidden />}{t('build.live')}
             </Button>
           )}
         </footer>

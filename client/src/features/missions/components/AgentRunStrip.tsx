@@ -75,6 +75,7 @@ interface StripEntry {
   wantsPrimary: boolean
   panel: ReactNode | null
   autoOpenToken: string | null
+  autoFoldToken: string | null
   attributes: Readonly<Record<string, string>>
   announcement: string | null
 }
@@ -272,6 +273,21 @@ export function AgentRunStrip({ conversationId, projectId, inline }: AgentRunStr
     return () => cancelAnimationFrame(frame)
   }, [takesFocus, panelOpen])
 
+  // Auto-fold (what goes on now is in the conversation it covers), each time a run it was shown for has another token. Before
+  // auto-open: what asks to be seen at that moment stays in front.
+  const foldTokens = useRef(new Map<string, string | null>())
+  const foldSignature = entries.map((entry) => `${entry.key}=${entry.autoFoldToken ?? ''}`).join('|')
+  useEffect(() => {
+    const before = foldTokens.current
+    foldTokens.current = new Map(entries.map((entry) => [entry.key, entry.autoFoldToken]))
+    const shown = entries.find((entry) => entry.key === openKey)
+    if (!shown?.autoFoldToken || !before.has(shown.key) || before.get(shown.key) === shown.autoFoldToken) return
+    // What they pressed goes away with it, and the focus with it: it stays on the strip, right below.
+    const focused = document.activeElement
+    closePanel(!focused || focused === document.body || !!panelRef.current?.contains(focused))
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the tokens
+  }, [foldSignature])
+
   // Auto-open (a run whose panel asks to be seen): once per token.
   const seenTokens = useRef(new Set<string>())
   const tokenSignature = entries.map((entry) => entry.autoOpenToken ?? '').join('|')
@@ -279,7 +295,9 @@ export function AgentRunStrip({ conversationId, projectId, inline }: AgentRunStr
     for (const entry of entries) {
       if (!entry.autoOpenToken || seenTokens.current.has(entry.autoOpenToken)) continue
       seenTokens.current.add(entry.autoOpenToken)
-      openPanel(entry.key, !isTextEntry(document.activeElement))
+      // It asks again because of what they are doing in it: they go on from where they are.
+      const active = document.activeElement
+      openPanel(entry.key, !isTextEntry(active) && !(openKey === entry.key && panelRef.current?.contains(active)))
       return
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the tokens
@@ -735,6 +753,7 @@ function stripEntry(run: MissionLiveRun): StripEntry {
     wantsPrimary: run.wantsPrimary ?? (run.tone !== 'running' && run.tone !== 'launching' && run.tone !== 'info'),
     panel: run.panel ?? null,
     autoOpenToken: run.autoOpenToken ?? null,
+    autoFoldToken: run.autoFoldToken ?? null,
     attributes: run.attributes ?? {},
     announcement: run.announcement ?? null,
   }

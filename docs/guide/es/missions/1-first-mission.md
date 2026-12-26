@@ -27,7 +27,7 @@ Tu sí lo guarda como Spec y hace que se construya. **Construir ahora** lo hace 
 
 ## Mientras el agente trabaja
 
-Si envías un mensaje mientras el agente trabaja, queda en cola para el siguiente turno. Para corregir al agente ahora, usa **Guiar** en el mensaje que espera. **Esc** interrumpe el turno. Consulta [poner en cola y guiar](3-steering-and-receipts.md).
+En una misión de un proyecto, el mensaje que envías mientras el agente trabaja le llega en su siguiente paso. Para dejar uno para el siguiente turno, empiézalo con `/queue`. **Esc** interrumpe el turno. Consulta [poner en cola y guiar](3-steering-and-receipts.md).
 
 **Plan** muestra la lista de tareas del agente a medida que avanza. Lo que el agente escribe aparece según lo escribe, y lo que hace entre un texto y otro ocupa una sola línea que puedes abrir.
 

@@ -82,6 +82,7 @@
   "summary.queue_steered": "El mensaje en cola entró en el turno en curso de {{mission}}.",
   "summary.queued": "En cola en {{mission}}; se lee después del turno en curso. Espera con specrails_wait(until, refs:[{{mission}}]).",
   "summary.queued_network": "Retenido en {{mission}} mientras espera la red del proveedor; se envía cuando la misión continúe. Espera con specrails_wait(until, refs:[{{mission}}]).",
+  "summary.steered": "Añadido a lo que está haciendo {{mission}}; el agente lo lee en su siguiente paso. Espera con specrails_wait(until, refs:[{{mission}}]).",
   "summary.renewed": "Resumen escrito; el próximo turno de {{mission}} empieza una sesión nueva.",
   "summary.replied": "{{mission}} respondió: {{reply}} — Cuéntalo con tus palabras y sigue la conversación en esta misión; ofrece un menú solo ante una decisión real.",
   "summary.restored": "{{mission}} restaurada.",
