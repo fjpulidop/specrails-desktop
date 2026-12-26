@@ -16,6 +16,8 @@ export function registerTicketAttachmentRoutes(deps: ProjectRoutesDeps): void {
   // ─── Ticket attachments ─────────────────────────────────────────────────────
 
   const attachmentUpload = multer({
+    // A browser sends the name of a file in UTF-8.
+    defParamCharset: 'utf8',
     storage: multer.memoryStorage(),
     limits: { fileSize: 25 * 1024 * 1024 }, // 25 MB per file
     fileFilter: (req, file, cb) => {
@@ -126,11 +128,8 @@ export function registerTicketAttachmentRoutes(deps: ProjectRoutesDeps): void {
       return
     }
     res.setHeader('Content-Type', meta.mimeType)
-    // Strip quotes AND CR/LF: a newline in the stored (raw) original filename
-    // makes Node's setHeader throw ERR_INVALID_CHAR after Content-Type is
-    // already set, 500-ing the download. Also emit an RFC 5987 filename* so
-    // non-ASCII names survive.
-    const asciiName = meta.filename.replace(/[\r\n"]/g, '_')
+    // A header takes no other letters: the name as it is goes in the second one.
+    const asciiName = meta.filename.replace(/[^\x20-\x7e]|["\\]/g, '_')
     res.setHeader(
       'Content-Disposition',
       `inline; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(meta.filename)}`,

@@ -5,11 +5,13 @@ import { toast } from 'sonner'
 import { SendHorizontal, History, Square, X, Check, Pencil, ListTree, Activity, Zap, Paperclip } from 'lucide-react'
 import { useAgentChat } from '../context/AgentChatContext'
 import { useActiveQueued, useIsStreaming } from '../hooks/useAgentLive'
+import { useSessionHostAhead } from '../hooks/useSessionHostAhead'
 import { useAgentWorkspace } from '../context/AgentWorkspaceContext'
 import { useBackgroundProcesses } from '../../background/context/BackgroundProcessesContext'
 import { useDesktop } from '../../../hooks/useDesktop'
 import { blockMissionTransfer } from '../lib/mission-view-state'
 import { useMissionWindows } from '../context/MissionWindowsContext'
+import { useFocusToComposer } from '../hooks/useFocusToComposer'
 import { API_ORIGIN } from '../../../lib/origin'
 import { uploadAgentAttachment, deleteAgentAttachment, findMissionFiles, renewAgentSessionWithSummary, SessionRenewError, type AgentAttachment } from '../lib/agent-api'
 import { ApiResponseError } from '../../../lib/api-response'
@@ -47,6 +49,7 @@ import {
 } from '../lib/agent-composer-drafts'
 import { isBrowserCaptureEnabled } from '../../browser/lib/browser-capture'
 import { AgentComposerAttachmentChip } from './AgentComposerAttachmentChip'
+import { isFromThePerson, isQueuedByThePerson } from './AgentAutomaticTurn'
 import {
   buildPaletteItems,
   discoveredFileItems,
@@ -81,12 +84,19 @@ import { useMissionResourceHistory } from '../../background/hooks/useMissionReso
 import { BackgroundProcessesPanel } from '../../background/components/BackgroundProcessesPanel'
 import { HoverPopover } from '../../../components/ui/hover-popover'
 import { MissionPlanPill } from './MissionPlanPill'
+import { closeRunStripPanel } from './run-strip-keys'
+import { MissionElsewhereStrip } from '../../cloud-profiles/components/MissionElsewhere'
+import { MissionOrders } from '../../cloud-profiles/components/MissionOrders'
+import { useWrittenHere } from '../../cloud-profiles/hooks/useWrittenThere'
+import { elsewhereOf } from '../lib/mission-elsewhere'
 import { backgroundProcessKey } from '../../background/lib/background-processes-api'
 import { useAvailableProviders } from '../../providers/hooks/useAvailableProviders'
 import { isPublicProvider, reasoningEffortsForProvider, defaultReasoningEffortForProvider } from '../../providers/lib/provider-capabilities'
 
 import { notifyError } from '../../../lib/notify-error'
+import { takesWhatIsAdded } from '../lib/mission-input'
 import { isUnstartedMission } from '../lib/mission-unstarted'
+import type { AgentSendOptions } from '../context/agent-chat/types'
 
 // The resource charts (recharts) load when the popover first opens.
 const MissionResourcesPanel = lazy(() => import('../../background/components/MissionResourcesPanel').then(m => ({ default: m.MissionResourcesPanel })))
@@ -123,6 +133,18 @@ const EMPTY_REFERENCES: AgentInlineReference[] = []
 const RENEW_REFUSALS = new Set(['MISSION_BUSY', 'MISSION_IN_INTENT', 'MISSION_ARCHIVED', 'NOTHING_TO_SUMMARIZE', 'RENEWAL_CANCELLED', 'SHUTTING_DOWN'])
 const EMPTY_ATTACHMENTS: AgentAttachment[] = []
 
+function StopButton({ onPress }: { onPress: () => void }) {
+  const { t } = useTranslation('agent')
+  const button = useRef<HTMLButtonElement>(null)
+  useFocusToComposer(button)
+  return (
+    <button ref={button} type="button" onClick={onPress} aria-label={t('stop')} title={t('stop')}
+      className="inline-flex h-8 w-8 items-center justify-center shrink-0 rounded-full bg-destructive p-1.5 text-destructive-foreground transition-colors hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/50 focus-visible:ring-offset-1 focus-visible:ring-offset-card">
+      <Square className="h-4 w-4" fill="currentColor" />
+    </button>
+  )
+}
+
 /**
  * Shared agent composer — controls row (project · provider · model · effort · tier),
  * prompt-history editor, send/stop. Context-driven so the floating panel and
@@ -135,6 +157,7 @@ export function AgentComposer({
   hideProjectSelector = false,
   queueEditRequest,
   focusShortcut = false,
+  lost = false,
 }: {
   autoFocus?: boolean
   /** Kanban floating panel: its window header carries the project selector
@@ -144,18 +167,20 @@ export function AgentComposer({
   queueEditRequest?: { conversationId: string; queueId: string; revision: number }
   /** The Mission-mode dock: ⌘K (Ctrl+K) from elsewhere in its pane focuses this editor. */
   focusShortcut?: boolean
+  /** The mission was open here when another computer went on with it. */
+  lost?: boolean
 }) {
   const { t } = useTranslation('agent')
   const {
     active, messages, conversations, providersReady, draftPinnedProjectId,
     draftProvider, draftModel, draftEffort, setEffort,
     send, abort, setProvider, setModel, setPinnedProject, materializeDraftConversation,
-    editQueuedMessage, wasQueueConsumed,
+    editQueuedMessage, wasQueueConsumed, setMissionPlace,
   } = useAgentChat()
   const isStreaming = useIsStreaming()
   const [resourcesOpen, setResourcesOpen] = useState(false)
   const allQueuedMessages = useActiveQueued()
-  const queuedMessages = useMemo(() => allQueuedMessages.filter((item) => item.deliveryMode !== 'steer'), [allQueuedMessages])
+  const queuedMessages = useMemo(() => allQueuedMessages.filter((item) => item.deliveryMode !== 'steer' && isQueuedByThePerson(item)), [allQueuedMessages])
   const paletteId = useId()
   const [dragOver, setDragOver] = useState(false)
   const [specDragOver, setSpecDragOver] = useState(false)
@@ -217,7 +242,7 @@ export function AgentComposer({
   const [scopedTickets, setScopedTickets] = useState<LocalTicket[]>([])
   const inHistory = histIndex !== null
   const history = useMemo(
-    () => messages.filter((m) => m.role === 'user').map((m) => m.content),
+    () => messages.filter(isFromThePerson).map((m) => m.content),
     [messages],
   )
   // ── Queue-edit mode (↑/↓ navigate queued messages, edit in place) ──────────
@@ -235,7 +260,7 @@ export function AgentComposer({
   useEffect(() => {
     if (uploading || submitting || inQueueEdit) return blockMissionTransfer(draftKey)
   }, [draftKey, uploading, submitting, inQueueEdit])
-  const blocked = Boolean(active?.archivedAt) || providersReady === false || (active ? !missionWindows.isEditable(active.id) : !!missionWindows.current)
+  const blocked = Boolean(active?.archivedAt) || Boolean(active?.elsewhere) || providersReady === false || (active ? !missionWindows.isEditable(active.id) : !!missionWindows.current)
   // Attachments upload to a conversation-keyed endpoint. On the EMPTY compose
   // screen we materialise the draft conversation just before the upload.
   const canAttach = !blocked && !inQueueEdit
@@ -253,15 +278,16 @@ export function AgentComposer({
   // EMPTY compose screen) — never the app's active project.
   const gitProjectId = active ? active.pinned_project_id : draftPinnedProjectId
   const pinnedProjectId = gitProjectId
-  // The mission extension's mode (a Spec being built): a busy send reaches the running turn at
-  // its next tool boundary (steer, nothing is cut); Interrupt stays available as a secondary
-  // action. The git strip shows the Spec's branch.
+  useSessionHostAhead(pinnedProjectId, input !== '' && !blocked)
+  // The mission extension's mode (a Spec being built): Interrupt is available as a secondary
+  // action of a busy send, and the git strip shows the Spec's branch.
   const conversationMode = useMissionConversationMode(active?.id ?? null, active?.pinned_project_id ?? null)
   // A turn the agent runs on its own (after a sub-agent finished): the mission is working too.
   const agentSession = useMissionSession(active?.id ?? null)
   const agentTurn = !isStreaming && !!agentSession?.backgroundTurn
   const busy = isStreaming || agentTurn
-  const steering = busy && !!conversationMode?.interruptWhileBusy
+  // A busy send reaches the running turn at its next tool boundary (steer, nothing is cut).
+  const canInterrupt = busy && !!conversationMode?.interruptWhileBusy, steering = canInterrupt || (busy && takesWhatIsAdded(active))
 
   // A single provider-tagged request owns models, effort tiers and image
   // capability. Tagging prevents one render of stale options after a switch.
@@ -334,7 +360,7 @@ export function AgentComposer({
     if (!project || fileQuery.length < fileQueryMin) return
     const request = new AbortController()
     const done = (matches: Array<{ path: string; repositoryId: string; repositoryName: string }>) => {
-      if (!request.signal.aborted) setFileResults({ key: fileQueryKey, items: discoveredFileItems(project, matches) })
+      if (!request.signal.aborted) setFileResults({ key: fileQueryKey, items: discoveredFileItems(project, matches, t) })
     }
     // The project's repositories through the code explorer (a new mission, or a server without the mission search).
     const discover = () => {
@@ -354,7 +380,7 @@ export function AgentComposer({
         .catch((error: unknown) => { if (error instanceof ApiResponseError && error.status === 404) discover() })
     }, 140)
     return () => { clearTimeout(timer); request.abort() }
-  }, [active?.id, pinnedProjectId, projects, fileQuery, fileQueryMin, fileQueryKey])
+  }, [active?.id, pinnedProjectId, projects, fileQuery, fileQueryMin, fileQueryKey, t])
 
   const paletteSource = useMemo(() => ({
     projects,
@@ -370,7 +396,7 @@ export function AgentComposer({
   const paletteItems = useMemo(() => {
     if (!paletteTrigger) return []
     if (paletteTrigger.mode === 'command') return commandArgItems
-    const base = buildPaletteItems(paletteTrigger.mode, paletteSource)
+    const base = buildPaletteItems(paletteTrigger.mode, paletteSource, t)
     if (paletteTrigger.mode === 'reference') {
       const files = fileQuery.length >= fileQueryMin && fileResults.key === fileQueryKey ? fileResults.items : []
       return scopeReferenceItems([...base, ...files], mention?.scope ?? null)
@@ -378,16 +404,16 @@ export function AgentComposer({
     if (commandTrigger) return [...matchSlashCommands(paletteTrigger.query).map(commandPaletteItem), ...base]
     return base
     // eslint-disable-next-line react-hooks/exhaustive-deps -- commandArgItems/commandPaletteItem follow models, efforts and language
-  }, [paletteTrigger, paletteSource, fileResults, fileQueryKey, fileQuery, fileQueryMin, mention?.scope, commandTrigger, commandArgKey])
+  }, [paletteTrigger, paletteSource, fileResults, fileQueryKey, fileQuery, fileQueryMin, mention?.scope, commandTrigger, commandArgKey, t])
   const paletteQuery = mention ? mention.query : paletteTrigger?.query ?? ''
   const visiblePaletteItems = useMemo(
     () => {
       if (!paletteTrigger) return []
       const filtered = filterPaletteItems(paletteItems, paletteQuery)
       if (filtered.length > 0) return filtered
-      return buildNoResultPaletteItems(paletteTrigger.mode, paletteQuery)
+      return buildNoResultPaletteItems(paletteTrigger.mode, paletteQuery, t)
     },
-    [paletteItems, paletteTrigger, paletteQuery],
+    [paletteItems, paletteTrigger, paletteQuery, t],
   )
   const paletteOpen = paletteTrigger !== null && !inQueueEdit
   const hasDraft = input.trim().length > 0 || contextChips.length > 0
@@ -406,22 +432,26 @@ export function AgentComposer({
   // own meaning, so ⌘K twice still opens the command palette.
   const paneId = useMissionPaneId()
   const split = useMissionSplitViews()
+  const isElsewhere = Boolean(active?.elsewhere)
   const ownsFocusChord = focusShortcut && (paneId === null || paneId === (split.focusedId ?? PRIMARY_PANE))
   useEffect(() => {
-    if (!ownsFocusChord || blocked) return
+    if (!ownsFocusChord || (blocked && !isElsewhere)) return
     const onKey = (event: KeyboardEvent): void => {
       if (event.defaultPrevented || !isFocusComposerChord(event) || keepsOwnCommandK(event.target)) return
       const root = rootRef.current
       // A pane hidden behind a maximized one, or a stacked tab, is inert.
       if (!root || root.closest('[inert], [hidden]')) return
       if (document.activeElement && root.contains(document.activeElement)) return
+      // Of a mission that another computer has, the field that writes to that one; without it the key is not ours.
+      const field = isElsewhere ? root.querySelector('textarea') : editorRef.current
+      if (isElsewhere && !field) return
       event.preventDefault()
       event.stopPropagation()
-      editorRef.current?.focus()
+      field?.focus()
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [ownsFocusChord, blocked])
+  }, [ownsFocusChord, blocked, isElsewhere])
   // The composer survives conversation switches (no key/remount): pending chips
   // are keyed to the conversation they were uploaded to (foreign ids silently
   // no-op server-side) and a stale histIndex could index past the new history.
@@ -475,7 +505,7 @@ export function AgentComposer({
   }
 
   const uploadFiles = async (files: File[]) => {
-    if (active?.archivedAt || files.length === 0) return
+    if (active?.archivedAt || active?.elsewhere || files.length === 0) return
     setUploading(true)
     let conversation = active
     if (!conversation) {
@@ -499,6 +529,8 @@ export function AgentComposer({
         const att = await uploadAgentAttachment(conversation.id, f)
         setAttachmentDraft(conversation.id, (prev) => [...prev, att])
       } catch (err) {
+        const elsewhere = elsewhereOf(err)
+        if (elsewhere) { setMissionPlace?.(conversation.id, elsewhere); break }
         notifyError(t('workspace.uploadFailed'), { detail: err instanceof Error ? err.message : undefined })
       }
     }
@@ -538,6 +570,30 @@ export function AgentComposer({
       editorRef.current?.setSelectionRange(caret, caret)
     })
   }
+  // Whoever opens a mission with the mouse goes on writing in it. With the keyboard they go on along the list, on a touch
+  // screen its keyboard would cover what they came to read, and nobody asked for it when the page loads.
+  const openedId = useRef<string | null>(null)
+  useEffect(() => {
+    if (openedId.current === activeId) return
+    const isMounting = openedId.current === null
+    openedId.current = activeId
+    if (!activeId || !ownsFocusChord || (isMounting && !navigator.userActivation?.isActive)) return
+    if (document.activeElement?.matches(':focus-visible') || window.matchMedia?.('(pointer: coarse)').matches) return
+    focusEditorAt((composerDrafts.get(activeId) ?? '').length)
+  }, [activeId, ownsFocusChord])
+  // Continued here: the editor is back, and it is where the person goes on.
+  const focusWhenHere = useRef(false)
+  const elsewhere = active?.elsewhere
+  useEffect(() => {
+    if (elsewhere || !focusWhenHere.current) return
+    focusWhenHere.current = false
+    // After what has just come with it, which this render did not have.
+    focusEditorAt((composerDrafts.get(draftKey) ?? '').length)
+  }, [elsewhere]) // eslint-disable-line react-hooks/exhaustive-deps
+  // What was being written for its agent there goes on here, after what this composer had (its references keep their place).
+  // It waits while another window has the mission, and while what is shown is not the draft: it would be written over.
+  const takesDraft = !!active && !elsewhere && missionWindows.isEditable(active.id) && !inHistory && !inQueueEdit && !submitting
+  useWrittenHere(takesDraft ? active.id : null, (text) => writeComposerDraft(active!.id, [composerDrafts.get(active!.id), text].filter(Boolean).join('\n\n'), composerReferenceDrafts.get(active!.id) ?? []))
   const openPaletteMode = (mode: AgentPaletteMode): void => {
     if (inQueueEdit) return
     const trigger = triggerForMode(mode)
@@ -771,15 +827,15 @@ export function AgentComposer({
     // A known slash command runs here; anything else starting with `/` is sent as typed.
     const slash = parseSlashCommand(input)
     if (slash && !isMessageCommand(slash)) { await runSlashCommand(slash); return }
-    if (slash?.command.id === 'interrupt' && busy && !steering) {
-      // Where a send does not steer, an interrupt is a stop; the message then opens the next turn.
+    if (slash?.command.id === 'interrupt' && busy && !canInterrupt) {
+      // Where a send cannot cut the turn, an interrupt is a stop; the message then opens the next turn.
       cancelInterrupt()
       await abort()
     }
     const textForTurn = (slash ? slash.args : input.trim()) || contextChips.map((chip) => chip.token).join(' ')
     // `/steer` and `/queue` pick the delivery of a busy send; `/interrupt` cuts the running turn.
-    const deliveryMode: 'steer' | 'interrupt' | undefined = slash
-      ? (slash.command.id === 'steer' && busy ? 'steer' : slash.command.id === 'interrupt' && busy && steering ? 'interrupt' : undefined)
+    const deliveryMode: AgentSendOptions['deliveryMode'] = slash
+      ? (slash.command.id === 'queue' ? 'queue' : slash.command.id === 'steer' && busy ? 'steer' : slash.command.id === 'interrupt' && canInterrupt ? 'interrupt' : undefined)
       : steering ? (mode === 'interrupt' ? 'interrupt' : 'steer') : undefined
     const opts = {
       ...(attached.length ? { attachmentIds: attached.map((a) => a.id) } : {}),
@@ -810,6 +866,7 @@ export function AgentComposer({
     try {
       const result = await send(textForTurn, {
         ...opts,
+        ...(attached.length ? { attachments: attached } : {}),
         queueId: requestIdentity.queueId,
         ...(deliveryMode ? { deliveryMode } : {}),
         ...(agentTurn ? { agentBusy: true } : {}),
@@ -903,6 +960,12 @@ export function AgentComposer({
       setCommandPanel(null)
       return
     }
+    // A card open over the conversation goes first.
+    if (e.key === 'Escape' && closeRunStripPanel(e.currentTarget)) {
+      e.preventDefault()
+      e.stopPropagation()
+      return
+    }
     // Esc interrupts the running turn (Undo for a moment; Esc again stops it at once).
     if (e.key === 'Escape' && busy && !blocked && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey) {
       e.preventDefault()
@@ -971,6 +1034,19 @@ export function AgentComposer({
   }
 
   if (active?.archivedAt) return <p role="status" className="px-4 py-3 text-sm text-muted-foreground">{t('archive.readOnly')}</p>
+  if (active && elsewhere) return (
+    <div ref={rootRef} className="@container shrink-0">
+      <MissionOrders key={active.id} missionId={active.id} projectId={active.pinned_project_id} place={elsewhere} lastSaid={messages[messages.length - 1]?.id}>
+        <MissionElsewhereStrip missionId={active.id} place={elsewhere} lost={lost} draftKept={hasDraft || attached.length > 0}
+          onContinued={() => { focusWhenHere.current = true; setMissionPlace?.(active.id, null) }}
+          onRefused={(name) => setMissionPlace?.(active.id, { computerId: '', name: name || elsewhere.name })}>
+          <MissionPlanPill messages={messages} />
+        </MissionElsewhereStrip>
+      </MissionOrders>
+      {/* As far from the end of the window, and in split view in line with the composers beside it. */}
+      <AgentGitBar projectId={null} />
+    </div>
+  )
 
   return (
     <div ref={rootRef} className="@container shrink-0">
@@ -1249,7 +1325,7 @@ export function AgentComposer({
         )}
 
           <div className="ml-auto flex min-w-0 max-w-[60%] items-center gap-1">
-            {active && <AgentUsagePill conversationId={active.id} usage={active.usage} contextUsage={active.contextUsage} busy={isStreaming} modeBlocked={!!conversationMode} />}
+            {active && <AgentUsagePill conversationId={active.id} usage={active.usage} contextUsage={active.contextUsage} busy={isStreaming} modeBlocked={!!conversationMode?.interruptWhileBusy} />}
             <AgentRuntimeSelector provider={provider} providers={selectableProviders.map(value => ({ value, label: providerOptionLabel(value) }))}
               models={models} model={effectiveModel} efforts={efforts} effort={effort}
               defaultEffort={defaultReasoningEffortForProvider(provider, effectiveModel) ?? ''}
@@ -1258,12 +1334,7 @@ export function AgentComposer({
               onModel={value => { void setModel(value).catch(() => notifyError(t('errors.modelSwitchFailed'))) }}
               onEffort={value => { void setEffort(value).catch(() => notifyError(t('errors.effortSwitchFailed'))) }} />
         {/* Stop remains separate from Send/Save so typing never hides it. */}
-        {busy && (
-          <button type="button" onClick={() => void abort()} aria-label={t('stop')} title={t('stop')}
-            className="inline-flex h-8 w-8 items-center justify-center shrink-0 rounded-full bg-destructive p-1.5 text-destructive-foreground transition-colors hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/50 focus-visible:ring-offset-1 focus-visible:ring-offset-card">
-            <Square className="h-4 w-4" fill="currentColor" />
-          </button>
-        )}
+        {busy && <StopButton onPress={() => void abort()} />}
         {inQueueEdit ? (
           <button
             type="button"
@@ -1278,7 +1349,7 @@ export function AgentComposer({
         ) : steering ? (
           <>
             {/* Secondary: cut the running step now (the person's explicit choice). */}
-            <button
+            {canInterrupt && <button
               type="button"
               onClick={() => void submit('interrupt')}
               disabled={blocked || !hasDraft || submitting}
@@ -1288,7 +1359,7 @@ export function AgentComposer({
               className="inline-flex h-7 w-7 items-center justify-center shrink-0 rounded-full border border-border/60 p-1 text-muted-foreground transition-colors hover:border-accent-highlight/60 hover:text-accent-highlight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-highlight/50 disabled:cursor-not-allowed disabled:opacity-40"
             >
               <Zap className="h-3.5 w-3.5" />
-            </button>
+            </button>}
             {/* Primary: the message reaches the running turn at its next step; nothing is cut. */}
             <button
               type="button"
@@ -1329,13 +1400,8 @@ export function AgentComposer({
         </div>
       </div>
       {/* Git strip: current branch (switchable) + last commit of the mission's
-          pinned project, or the branch of the Spec the mission builds. Hidden
-          without a project or outside a git repo. */}
-      {gitProjectId
-        ? <AgentGitBar projectId={gitProjectId} branchOverride={conversationMode?.gitBranch ?? null} />
-        // Split view: reserve the git bar's row so side-by-side composers line up
-        // (a mission without a project has none). Single view keeps its height.
-        : <div aria-hidden className="hidden h-[22px] mt-1.5 [[data-mission-split-layout]_&]:block" data-testid="agent-git-bar-spacer" />}
+          pinned project, or the branch of the Spec the mission builds. */}
+      <AgentGitBar projectId={gitProjectId} branchOverride={conversationMode?.gitBranch ?? null} />
       {selectedProcess && selectedProcess.chatId === activeId && selectedProcess.projectId === backgroundProjectId && (
         <BackgroundProcessLogsModal
           process={backgroundProcessHistory.find(process => backgroundProcessKey(process) === backgroundProcessKey(selectedProcess)) ?? selectedProcess}

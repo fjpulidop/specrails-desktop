@@ -36,12 +36,12 @@ Validate navigation with `node scripts/audit-client-features.mjs --check`.
 split by [DashboardSplitter](components/DashboardSplitter.tsx) (width per project,
 [useDashboardSplit](hooks/useDashboardSplit.ts)). The page composes focused hooks in [hooks/](hooks/):
 
-- [useBoardSpecColumns](hooks/useBoardSpecColumns.ts): the Specs and Done columns, labels and the ticket map.
+- [useBoardSpecColumns](hooks/useBoardSpecColumns.ts): the lists of open and closed Specs, labels and the ticket map.
 - [useSpecOrder](hooks/useSpecOrder.ts) and [lib/spec-order.ts](lib/spec-order.ts): the drag order, per project in
   `localStorage` (best-effort).
 - [useBoardViewPrefs](hooks/useBoardViewPrefs.ts): sort and view tier per project.
 - [useBoardDnd](hooks/useBoardDnd.ts), [BoardDragOverlay](components/BoardDragOverlay.tsx) and
-  [lib/dashboard-dnd.ts](lib/dashboard-dnd.ts): drag and drop between Specs and Done.
+  [lib/dashboard-dnd.ts](lib/dashboard-dnd.ts): drag and drop between the open Specs and the closed ones; what a card's Spec does not allow is said and moves nothing.
 - [useSpecBulkActions](hooks/useSpecBulkActions.tsx): the board's bulk handlers (status, Jira move, label, priority,
   delete), each through the single-Spec handler with one grouped Undo. Nothing is launched in bulk: a Spec is
   launched from its own panel or as part of a chain.

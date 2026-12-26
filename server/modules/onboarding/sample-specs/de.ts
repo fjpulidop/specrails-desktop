@@ -1,0 +1,72 @@
+import type { SampleSpecTexts } from '../domain'
+
+export const de: SampleSpecTexts = {
+  'restart-button': {
+    title: 'Button für ein neues Spiel hinzufügen',
+    summary: 'Ein neues Spiel starten, ohne die Seite neu zu laden.',
+    problem: 'Wer noch einmal spielen oder ein angefangenes Spiel abbrechen will, muss die Seite neu laden.',
+    outcome: 'Ein Button „Restart“ unter dem Spielfeld startet jederzeit ein neues Spiel, ohne die Seite neu zu laden.',
+    criteria: [
+      { text: 'Drückt man nach drei Zügen „Restart“, sind alle neun Felder leer, und die Zeile über dem Spielfeld zeigt „Player X to move“.', shown: 'Ein Test der Seite, der drei Züge spielt, „Restart“ drückt und Felder und Zeile liest.' },
+      { text: 'Nach einem Sieg von X startet „Restart“ ein neues Spiel: Das nächste gedrückte Feld zeigt ein X.', shown: 'Ein Test der Seite, der mit der oberen Reihe gewinnt, „Restart“ drückt und dann ein Feld.' },
+      { text: '„Restart“ vor dem ersten Zug ändert nichts.', shown: 'Ein Test der Seite, der „Restart“ gleich nach dem Öffnen drückt.' },
+    ],
+    constraints: [],
+    outOfScope: ['Siege zählen: Das ist die Spec „Punktestand über Runden führen“.'],
+    decision: { text: '„Restart“ fragt nicht nach.', reason: 'Ein Spiel hat höchstens neun Züge, es gibt also wenig zu verlieren.', otherwise: 'Bei einem angefangenen Spiel wird vorher nachgefragt.' },
+    places: [
+      'Die Seite: Der Button kommt unter das Spielfeld.',
+      'Zeichnet das Spielfeld nach jedem Zug neu.',
+      'Sagt allein anhand des Spielfelds, wer am Zug ist: Ist es leer, dann X.',
+      'Öffnet die Seite in einem Test, drückt ihre Buttons und liest, was sie zeigt.',
+    ],
+    today: 'Das Spielfeld entsteht einmal, beim Laden der Seite. Hat jemand gewonnen, passiert beim Drücken eines Felds nichts.',
+    seeing: 'Öffne index.html im Browser: Der Button ist unter dem Spielfeld.',
+  },
+  'winning-line': {
+    title: 'Gewinnlinie hervorheben',
+    summary: 'Zeigt, welche drei Felder den Sieg gebracht haben.',
+    problem: 'Wenn jemand gewinnt, sagt die Seite, wer, aber nicht, mit welchen Feldern.',
+    outcome: 'Die Felder des Siegs sind auf dem Spielfeld hervorgehoben, sobald jemand gewinnt.',
+    criteria: [
+      { text: 'Gewinnt X mit der oberen Reihe, sind diese drei Felder hervorgehoben und die anderen sechs nicht.', shown: 'Ein Test der Seite, der dieses Spiel spielt und nachsieht, wie jedes Feld markiert ist.' },
+      { text: 'Schließt der letzte Zug zwei Linien auf einmal, sind die fünf Felder beider Linien hervorgehoben.', shown: 'Ein Test der Seite, in dem X mit demselben Zug die obere Reihe und die linke Spalte schließt.' },
+      { text: 'Solange niemand gewonnen hat und bei einem Unentschieden ist kein Feld hervorgehoben.', shown: 'Ein Test der Seite mit einem laufenden Spiel und mit einem Unentschieden.' },
+      { text: 'Die hervorgehobenen Felder erkennt man auf den ersten Blick.', shown: 'Gewinne ein Spiel auf der Seite und sieh dir das Spielfeld an.' },
+    ],
+    constraints: ['Welche Felder den Sieg bringen, wird in logic.js ermittelt, bei den anderen Regeln, und nicht in der Seite.'],
+    outOfScope: ['Felder zu bewegen oder einen Ton abzuspielen.'],
+    decision: { text: 'Die Felder des Siegs bekommen einen anderen Hintergrund und einen dickeren Rand.', reason: 'Eine reine Farbänderung würden manche nicht sehen.', otherwise: 'Nur ihr Hintergrund ändert sich.' },
+    places: [
+      'Geht die Linien durch und sagt, wer gewonnen hat. Mit welcher, sagt es nicht.',
+      'Zeichnet die neun Felder nach jedem Zug neu.',
+      'So sieht ein Feld aus.',
+      'Öffnet die Seite in einem Test, drückt ihre Buttons und liest, was sie zeigt.',
+    ],
+    today: 'Wenn jemand gewinnt, ändert sich nur die Textzeile über dem Spielfeld.',
+    seeing: 'Öffne index.html im Browser und gewinne ein Spiel: mit X die ganze obere Reihe.',
+  },
+  scoreboard: {
+    title: 'Punktestand über Runden führen',
+    summary: 'Zählt Siege von X, Siege von O und Unentschieden.',
+    problem: 'Nach ein paar Spielen weiß niemand mehr, wie viele jeder gewonnen hat.',
+    outcome: 'Über dem Spielfeld zählt die Seite die Siege von X, die Siege von O und die Unentschieden und hat sie noch, wenn man sie wieder öffnet.',
+    criteria: [
+      { text: 'Beim ersten Öffnen der Seite zeigt der Punktestand „X 0 · O 0 · Draws 0“.', shown: 'Ein Test der Seite, bei dem nichts gespeichert ist.' },
+      { text: 'Nach zwei Siegen von X und einem Unentschieden zeigt er „X 2 · O 0 · Draws 1“, auch wenn man die Seite wieder öffnet.', shown: 'Ein Test der Seite, der die drei Spiele spielt, sie für jedes neu öffnet und am Ende noch einmal.' },
+      { text: 'Ein Spiel zählt nur einmal: Nach dem Ende weitere Felder zu drücken ändert den Punktestand nicht.', shown: 'Ein Test der Seite, der nach einem Sieg weiter Felder drückt.' },
+      { text: 'Lässt der Browser die Seite nichts speichern, spielt man wie bisher, und der Punktestand beginnt jedes Mal bei null.', shown: 'Ein Test der Seite, wenn sie nirgends speichern kann.' },
+    ],
+    constraints: ['Was ein Spiel zum Punktestand beiträgt, wird in logic.js berechnet, bei den anderen Regeln, und nicht in der Seite.'],
+    outOfScope: ['Namen für die Spieler.', 'Ein Button, der den Punktestand auf null setzt.'],
+    decision: { text: 'Der Punktestand wird im Browser gespeichert, auf diesem Computer.', reason: 'Das Spiel hat keinen Server, und heute startet man ein neues Spiel, indem man die Seite neu lädt.', otherwise: 'Der Punktestand beginnt bei jedem Öffnen der Seite bei null.' },
+    places: [
+      'Die Seite: Der Punktestand kommt über das Spielfeld.',
+      'Zeichnet nach jedem Zug das Spielfeld und die Zeile darüber.',
+      'Sagt zusammen mit winner, dass ein Spiel zu Ende ist und wie.',
+      'Öffnet die Seite in einem Test. Speichern kann sie dort noch nichts.',
+    ],
+    today: 'Mit jedem Öffnen der Seite beginnt ein Spiel, und vom vorigen bleibt nichts.',
+    seeing: 'Öffne index.html im Browser: Der Punktestand ist über dem Spielfeld.',
+  },
+}

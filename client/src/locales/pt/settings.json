@@ -35,7 +35,7 @@
       "webhooks": "Webhooks",
       "about": "Sobre",
       "effects": "Efeitos",
-      "subscriptionUsage": "Utilização de subscrições",
+      "subscriptionUsage": "Uso das subscrições",
       "notifications": "Notificações",
       "storage": "Armazenamento",
       "profiles": "Perfis"
@@ -52,7 +52,7 @@
     "onboardingHeading": "Onboarding",
     "platformTour": "Tour da plataforma",
     "platformTourDescription": "Repita a visita guiada da Missão e a do Quadro.",
-    "replayTour": "Repetir tour",
+    "replayTour": "Rever o tour",
     "infoHeading": "Sobre",
     "infoPort": "Porta",
     "infoProjects": "Projetos",
@@ -71,7 +71,7 @@
   },
   "webhooks": {
     "heading": "Webhooks de saída",
-    "description": "Notifique ferramentas externas (Slack, Zapier, CI/CD) sobre eventos do Desktop. Os pedidos são assinados via <code>X-Specrails-Signature</code> quando há um segredo definido.",
+    "description": "Avise outras ferramentas, como o chat da sua equipa ou a sua CI, quando uma Spec muda de estado. Os pedidos são assinados com <code>X-Specrails-Signature</code> quando há um segredo.",
     "disable": "Desativar",
     "enable": "Ativar",
     "sendTestPing": "Enviar ping de teste",
@@ -98,8 +98,8 @@
   },
   "terminal": {
     "title": "Painel de terminal",
-    "desktopDescription": "Predefinições do Desktop aplicadas a todos os projetos, salvo override por projeto.",
-    "projectDescription": "Overrides por projeto para o painel de terminal. Deixe um campo inalterado para herdar a predefinição do Desktop.",
+    "desktopDescription": "As predefinições para todos os projetos. Cada projeto pode alterá-las nas suas definições.",
+    "projectDescription": "Altera o terminal só neste projeto. O que deixar como está segue a predefinição do Desktop.",
     "fontFamily": "Tipo de letra",
     "fontSize": "Tamanho da letra ({{min}}–{{max}})",
     "renderMode": "Modo de renderização",
@@ -108,13 +108,13 @@
     "notifyLongRunning": "Notificar comandos de longa duração",
     "longCommandThreshold": "Limiar de comando longo (ms)",
     "imageRendering": "Renderização de imagens inline (Sixel + iTerm2)",
-    "browserShortcutUrl": "URL do atalho do browser",
+    "browserShortcutUrl": "URL do atalho do navegador",
     "quickScript": "Script rápido (colado no terminal ativo — Enter manualmente)",
     "reset": "Repor",
     "unsavedChanges": "Alterações não guardadas",
     "clearOverride": "Limpar override",
     "clear": "Limpar",
-    "inheritingDefault": "A herdar a predefinição do Desktop",
+    "inheritingDefault": "Segue a predefinição do Desktop",
     "nothingToSave": "Nada para guardar",
     "saved": "Definições do terminal guardadas"
   },
@@ -122,7 +122,7 @@
     "heading": "Secção de código",
     "summaryLanguage": "Idioma dos resumos",
     "monthlyBudget": "Limite mensal (USD)",
-    "budgetHelper": "Limite de gasto em `surface=file-summary` por mês de calendário. Regenerações iniciadas pelo utilizador podem ignorá-lo."
+    "budgetHelper": "O que a IA pode gastar a explicar o seu código num mês de calendário. Passado o limite, cada explicação pergunta-lhe antes de ser escrita."
   },
   "appearance": {
     "followSystem": "Seguir o sistema",
@@ -135,16 +135,16 @@
       "obsidian-dark": "Grafite pro — quase preto neutro com um único acento violeta suave",
       "specrails": "Tema da marca — azul-marinho-índigo profundo com acentos ciano saturados",
       "code-rain": "Terminal de fósforo — menta suave sobre quase preto esverdeado",
-      "galaxy": "Azul de espaço profundo com um rasto brilhante de lâmina"
+      "galaxy": "Espaço profundo — quase preto com acentos azuis e um campo de estrelas"
     },
-    "heading": "Aspeto",
+    "heading": "Aparência",
     "themeGroupLabel": "Tema",
     "currentlyActive": "Atualmente ativo",
     "updateFailed": "Falha ao atualizar o tema"
   },
   "mobile": {
     "heading": "Companion móvel",
-    "description": "Controle o Specrails a partir da app Specrails Companion no seu telemóvel, 100% através da sua rede local. Desativado por omissão. Um telemóvel emparelhado pode acompanhar as suas missões e Specs, responder a perguntas, decidir alterações e entregar, até onde os níveis de permissão do MCP o permitam; a integração, o descarte e as definições ficam neste computador.",
+    "description": "Controle o Specrails a partir da app Specrails Companion no seu telemóvel, com uma ligação direta a este computador. Desativado por omissão. Um telemóvel emparelhado pode acompanhar as suas missões e Specs, responder, lançar, entregar, integrar, descartar e mudar as definições de um projeto e os limites de gasto, até onde os níveis de permissão do MCP o permitam. As restantes definições da app ficam neste computador.",
     "accessOn": "Acesso móvel ligado",
     "accessOff": "Acesso móvel desligado",
     "listeningOnPort": "À escuta na porta {{port}}",
@@ -157,7 +157,7 @@
     "identityReset": "Identidade móvel reposta",
     "enableFailed": "Não foi possível ativar o acesso móvel",
     "disableFailed": "Não foi possível desativar o acesso móvel",
-    "windowsFirewall": "A Firewall do Windows pedirá para permitir o servidor Specrails na primeira ativação — escolha “Permitir em redes privadas”.",
+    "windowsFirewall": "A Firewall do Windows pedirá para permitir o servidor Specrails na primeira ativação — escolha «Permitir em redes privadas».",
     "pairedDevices": "Dispositivos emparelhados",
     "noDevices": "Ainda não há dispositivos emparelhados.",
     "revokeDevice": "Revogar {{name}}",
@@ -168,13 +168,17 @@
     "projectAccessLabel": "Projetos a que {{name}} chega",
     "allProjects": "Todos os projetos",
     "projectAccessHint": "As missões e as decisões a partir do telemóvel precisam de todos os projetos.",
-    "projectAccessFailed": "Não foi possível alterar os projetos do dispositivo"
+    "projectAccessFailed": "Não foi possível alterar os projetos do dispositivo",
+    "revokeFailed": "Não foi possível revogar {{name}}: ainda pode entrar",
+    "lastSeen": "Visto pela última vez {{when}}",
+    "devicesUnknown": "Não foi possível abrir a lista de dispositivos emparelhados.",
+    "alsoInCloud": "Revogar um telemóvel aqui só corta a sua ligação direta. Um telemóvel que lê os seus perfis pela nuvem retira-se em Definições > Perfis."
   },
   "pairWeb": {
     "title": "Emparelhar companion web",
     "description": "Abra specrails.dev/companion-app no seu telemóvel e leia este código com ele.",
     "startFailed": "Não foi possível iniciar o emparelhamento: {{error}}",
-    "showThenScan": "Depois de o seu telemóvel ler isto, toque em “Ler código do telemóvel” e aponte a câmara para o telemóvel.",
+    "showThenScan": "Depois de o seu telemóvel ler isto, toque em «Ler código do telemóvel» e aponte a câmara para o telemóvel.",
     "scanAnswer": "Ler código do telemóvel",
     "scanning": "Aponte a câmara para o código no seu telemóvel…",
     "cameraFailed": "Câmara indisponível",
@@ -186,20 +190,20 @@
     "cancel": "Cancelar"
   },
   "pairCode": {
-    "description": "Abra o Companion no telemóvel, escolha «Ligar com um código» e escreva este código.",
+    "description": "Abra o Companion no telemóvel, escolha «Emparelhar com um código» e escreva este código.",
     "typeIt": "Escreva este código no Companion",
     "codeLabel": "Código de emparelhamento: {{code}}",
     "expiresIn": "Válido durante {{time}}",
-    "connecting": "O telefone está a ligar-se…",
+    "connecting": "O telemóvel está a ligar-se…",
     "confirmTitle": "«{{device}}» quer emparelhar",
-    "confirmCheck": "Confirme que o telefone mostra este número:",
+    "confirmCheck": "Confirme que o telemóvel mostra este número:",
     "checkLabel": "Número de verificação: {{check}}",
-    "confirmWarning": "Emparelhe apenas se for o seu telefone e o número for o mesmo.",
+    "confirmWarning": "Emparelhe apenas se for o seu telemóvel e o número for o mesmo.",
     "approve": "Emparelhar",
     "decline": "Recusar",
     "denied": "Emparelhamento recusado. Nada foi emparelhado.",
     "expired": "O código expirou. Peça um novo para emparelhar.",
-    "failed": "O telefone não conseguiu ligar-se. Peça um novo código e tente outra vez.",
+    "failed": "O telemóvel não conseguiu ligar-se. Peça um novo código e tente outra vez.",
     "newCode": "Novo código",
     "startFailed": "Não foi possível iniciar o emparelhamento: {{error}}",
     "useQr": "Emparelhar com um código QR",
@@ -242,12 +246,12 @@
     "needsNewerDesktop": "O Core {{version}} precisa de um Specrails Desktop mais recente. Atualize o Desktop para obtê-lo.",
     "autoOn": "O Core é atualizado automaticamente",
     "autoOff": "Atualizações automáticas do Core desativadas",
-    "autoSaveFailed": "Não foi possível salvar a configuração de atualização do Core"
+    "autoSaveFailed": "Não foi possível guardar a definição de atualização do Core"
   },
   "updateChannel": {
     "heading": "Canal de atualização",
     "loading": "A carregar canal…",
-    "scope": "Aplica-se ao Specrails Desktop e ao framework specrails-core.",
+    "scope": "Aplica-se ao Specrails Desktop e ao Specrails Core.",
     "saved": "Canal de atualização: {{channel}}",
     "saveFailed": "Não foi possível alterar o canal de atualização",
     "latest": {
@@ -262,19 +266,19 @@
   "appUpdate": {
     "heading": "Specrails Desktop",
     "installed": "Instalada:",
-    "check": "Verificar atualizações",
+    "check": "Procurar atualizações",
     "checking": "A verificar…",
     "upToDate": "Está na versão mais recente",
     "updateAvailable": "Atualização disponível: {{version}}",
     "autoHint": "Verificação automática ao iniciar e a cada 6 horas.",
     "unavailable": "As atualizações só estão disponíveis na app de desktop.",
     "toastUpToDate": "O Specrails Desktop está atualizado",
-    "toastCheckFailed": "Falha ao verificar atualizações",
+    "toastCheckFailed": "Falha ao procurar atualizações",
     "stableUnavailable": "Ainda nenhuma versão foi promovida ao canal Estável. Mude para Mais recente ou tente novamente mais tarde."
   },
   "projectDialog": {
     "title": "{{name}} — Definições",
-    "description": "Configuração do projeto: prompts, branch, ambiente, limites, auditoria de agentes, regras e terminal.",
+    "description": "Os repositórios deste projeto, as instruções do agente, as verificações, o branch, o ambiente, os limites, as regras e o terminal.",
     "nav": {
       "general": "Geral",
       "agentInstructions": "Instruções do agente",
@@ -291,17 +295,17 @@
     "navLabel": "Secções das definições do projeto"
   },
   "integrationBranch": {
-    "title": "Ramo de integração",
-    "description": "O ramo a partir do qual os rails paralelos derivam e para o qual apontam os seus PRs em rascunho. Deixe vazio para resolver automaticamente para o ramo predefinido do repositório.",
-    "placeholder": "automático (ramo predefinido)",
-    "resolved": "Os rails derivam de <mono>{{branch}}</mono>",
-    "save": "Guardar ramo",
-    "saved": "Ramo de integração guardado",
-    "saveFailed": "Não foi possível guardar o ramo de integração"
+    "title": "Branch de integração",
+    "description": "O branch de que parte cada Spec e para onde vai o seu pull request. Deixe vazio para usar o branch predefinido do repositório.",
+    "placeholder": "automático (branch predefinido)",
+    "resolved": "As Specs partem de <mono>{{branch}}</mono>",
+    "save": "Guardar branch",
+    "saved": "Branch de integração guardado",
+    "saveFailed": "Não foi possível guardar o branch de integração"
   },
   "worktreeEnv": {
-    "title": "Ambiente dos worktrees",
-    "description": "Escolha os nomes de variáveis de ambiente que este projeto passa aos agentes que constroem as suas Specs, nas respetivas cópias. Só os nomes são guardados; os valores são lidos quando um agente arranca, recuperados da shell de login se faltarem ao processo do desktop.",
+    "title": "Variáveis de ambiente nas cópias das Specs",
+    "description": "Indique os nomes das variáveis de ambiente que recebem os agentes que constroem as Specs deste projeto. Só os nomes são guardados. Os valores são lidos quando um agente arranca, da sua shell de login se o Specrails não foi iniciado com eles.",
     "label": "Variável de ambiente",
     "placeholder": "NODE_AUTH_TOKEN",
     "helper": "Prima Enter ou Adicionar. Pode colar vários nomes separados por vírgulas ou espaços.",
@@ -309,8 +313,8 @@
     "empty": "Ainda não há variáveis específicas para este projeto.",
     "remove": "Remover {{name}}",
     "save": "Guardar ambiente",
-    "saved": "Ambiente dos worktrees guardado",
-    "saveFailed": "Não foi possível guardar o ambiente dos worktrees",
+    "saved": "Variáveis de ambiente guardadas",
+    "saveFailed": "Não foi possível guardar as variáveis de ambiente",
     "invalidName": "{{name}} não é um nome válido de variável de ambiente",
     "noValues": "Adicione apenas nomes de variáveis, não segredos KEY=value.",
     "status": {
@@ -338,8 +342,8 @@
     "unresolvedTitle": "Os agentes arrancam sem estas variáveis:"
   },
   "agentEnv": {
-    "title": "Ambiente dos agentes",
-    "description": "Escolha que variáveis de ambiente recebem os agentes deste projeto: construção de Specs, missões, conversas e ajudantes de specs.",
+    "title": "Ambiente do agente",
+    "description": "Escolha que variáveis de ambiente recebem os agentes deste projeto: construção de Specs, missões, conversas e ajudantes de Specs.",
     "modes": {
       "inherit": {
         "label": "Herdar (predefinição)",
@@ -368,8 +372,8 @@
     "heading": "Efeitos",
     "description": "Detalhes visuais da app. Cada um pode ser desativado aqui.",
     "thinkingHalo": {
-      "label": "Halo de raciocínio no compositor do agente",
-      "description": "Enquanto o agente pensa ou escreve, um anel em órbita brilha à volta do editor: aparece quando um turno começa e desvanece quando a resposta termina."
+      "label": "Halo de raciocínio à volta da caixa de mensagem",
+      "description": "Enquanto o agente pensa ou escreve, um anel de luz gira à volta da caixa de mensagem. Aparece quando um turno começa e desvanece quando a resposta termina."
     },
     "reducedMotion": "Respeita a definição de movimento reduzido do sistema: o anel fica como um brilho estático.",
     "preview": "Pré-visualização",
@@ -434,12 +438,12 @@
     "rerun": "Refazer inventário",
     "running": "A inventariar…",
     "coreRequired": "O Core instalado não suporta o inventário de regras. Atualize o Core para executá-lo.",
-    "missing": "Ainda não há inventário. Execute-o para listar os gates e as regras do projeto.",
+    "missing": "Ainda não há inventário. Execute-o para listar as verificações e as regras do projeto.",
     "invalid": "Não foi possível ler o ficheiro de regras: {{message}}",
     "inventoryDone": "Inventário de regras atualizado",
     "inventoryFailed": "O inventário de regras falhou",
     "specCreated": "Spec #{{id}} criada",
-    "specFailed": "Não foi possível criar a spec",
+    "specFailed": "Não foi possível criar a Spec",
     "status": {
       "automatable": "Automatizável",
       "humanOnly": "Apenas humana",
@@ -447,12 +451,12 @@
       "unclassified": "Não classificada"
     },
     "generatedAt": "Gerado {{date}}",
-    "gates_one": "{{count}} gate",
-    "gates_other": "{{count}} gates",
-    "gatesHint": "Os comandos de gate simples são oferecidos primeiro como verificações nas definições do agent runtime quando nenhuma está configurada.",
+    "gates_one": "{{count}} verificação",
+    "gates_other": "{{count}} verificações",
+    "gatesHint": "Quando Comandos de verificação está vazio, as mais simples são aí propostas primeiro.",
     "enforcedBy": "Aplicada por {{check}}",
     "proposedCheck": "Verificação proposta: {{check}}",
-    "createSpec": "Criar spec",
+    "createSpec": "Criar Spec",
     "dropped_one": "{{count}} entrada não seguia o formato e foi ignorada",
     "dropped_other": "{{count}} entradas não seguiam o formato e foram ignoradas",
     "classification": {
@@ -470,7 +474,7 @@
       "setupDone": "Inventariado automaticamente após a configuração."
     }
   },
-  "budgetMoved": "Os limites são editados em Análises ▸ Limites de gasto.",
+  "budgetMoved": "Os limites são editados em Estatísticas ▸ Limites de gasto.",
   "openBudget": "Abrir Limites de gasto",
   "accessibility": {
     "density": {
@@ -479,7 +483,7 @@
       "comfortable": "Confortável",
       "comfortableHint": "Cartões e linhas arejados",
       "compact": "Compacta",
-      "compactHint": "Mais specs e linhas no ecrã",
+      "compactHint": "Mais Specs e linhas no ecrã",
       "resetBoard": "Usar também no quadro",
       "resetBoardDone": "O quadro deste projeto passa a segui-la."
     },
@@ -564,10 +568,10 @@
     "sound": "Tocar um som",
     "soundHint": "O som de notificação do sistema",
     "dockBadge": "Selo do Dock",
-    "dockBadgeHint": "O ícone da app mostra quantos itens da caixa de entrada ainda não viu",
-    "dockBadgeDesktopOnly": "Na app de desktop, o ícone da app mostra quantos itens da caixa de entrada ainda não viu",
+    "dockBadgeHint": "O ícone da app mostra quantos itens das Pendências ainda não viu",
+    "dockBadgeDesktopOnly": "Na app de desktop, o ícone da app mostra quantos itens das Pendências ainda não viu",
     "projectsHeading": "Projetos",
-    "projectsDescription": "Desative um projeto para silenciar as suas notificações. Os itens dele continuam na caixa de entrada.",
+    "projectsDescription": "Desative um projeto para silenciar as suas notificações. Os itens dele continuam nas Pendências.",
     "saveFailed": "Não foi possível guardar as definições de notificação"
   },
   "envFiles": {
@@ -608,7 +612,7 @@
     "description": "Como o agente de missão trabalha para si: as suas próprias instruções, que repositórios do GitHub pode usar e onde os clona.",
     "instructions": {
       "label": "As suas instruções",
-      "hint": "Acrescentadas depois das regras integradas em cada turno de missão. Nunca se sobrepõem a confirmações nem permissões. Um projeto com instruções próprias (configurações do projeto ▸ Instruções do agente) usa essas em vez destas.",
+      "hint": "Acrescentadas depois das regras integradas em cada turno de missão. Nunca se sobrepõem a confirmações nem permissões. Um projeto com instruções próprias (definições do projeto ▸ Instruções do agente) usa essas em vez destas.",
       "placeholder": "Por exemplo: antes de propor repositórios, procura no MCP da nossa base de conhecimento (kb) os serviços envolvidos.",
       "count": "{{count}} / {{max}} caracteres"
     },
@@ -635,49 +639,49 @@
     "effective": {
       "label": "O agente segue",
       "project": "As deste projeto",
-      "app": "As instruções globais",
+      "app": "As instruções gerais da app",
       "none": "Nenhuma instrução"
     },
     "mode": {
       "label": "Origem das instruções",
-      "inherit": "Usar as globais",
+      "inherit": "Usar as gerais",
       "own": "Próprias do projeto"
     },
     "inherit": {
-      "hint": "Este projeto usa as instruções de Configurações ▸ {{section}} ▸ {{card}}:",
-      "none": "Não há instruções globais: o agente usa apenas o seu comportamento base.",
-      "editGlobal": "Editar as globais",
-      "writeGlobal": "Escrever as globais"
+      "hint": "Este projeto usa as instruções de Definições ▸ {{section}} ▸ {{card}}:",
+      "none": "Não há instruções gerais: o agente usa apenas o seu comportamento base.",
+      "editGlobal": "Editar as gerais",
+      "writeGlobal": "Escrever as gerais"
     },
     "own": {
       "label": "Instruções deste projeto",
-      "hint": "Substituem as instruções globais neste projeto e somam-se às regras base do Specrails.",
+      "hint": "Substituem as instruções gerais da app neste projeto e somam-se às regras base do Specrails.",
       "placeholder": "Por exemplo: raciocina primeiro a partir do domínio, propõe a menor mudança e escreve os testes antes do código.",
-      "startFromGlobal": "Partir das globais",
-      "empty": "Escreva as instruções ou escolha Usar as globais.",
+      "startFromGlobal": "Partir das gerais",
+      "empty": "Escreva as instruções ou escolha «Usar as gerais».",
       "count": "{{count}} / {{max}} caracteres"
     },
-    "scope": "Aplicam-se a partir do próximo turno de missão ou de Intent. Nunca relaxam permissões, confirmações nem a etapa de spec.",
+    "scope": "Aplicam-se a partir do próximo turno de missão ou de Intent. Nunca relaxam permissões nem confirmações, e o código continua a mudar só com uma Spec.",
     "storage": "Guardadas fora dos repositórios, em",
     "updated": "atualizadas {{when}}",
     "save": "Guardar",
     "saving": "A guardar…",
     "discard": "Descartar",
     "savedOwn": "Este projeto usa agora as suas próprias instruções",
-    "savedInherit": "Este projeto usa agora as instruções globais",
+    "savedInherit": "Este projeto usa agora as instruções gerais da app",
     "saveFailed": "Não foi possível guardar as instruções do agente",
     "confirmInherit": {
       "title": "Deixar de usar as instruções deste projeto?",
-      "descriptionGlobal": "As suas instruções são apagadas e o agente volta a usar as globais neste projeto.",
-      "descriptionNone": "As suas instruções são apagadas. Sem instruções globais, o agente usa apenas o seu comportamento base.",
-      "confirm": "Apagar e usar as globais"
+      "descriptionGlobal": "As suas instruções são apagadas e o agente volta a usar as gerais neste projeto.",
+      "descriptionNone": "As suas instruções são apagadas. Sem instruções gerais, o agente usa apenas o seu comportamento base.",
+      "confirm": "Apagar e usar as gerais"
     }
   },
   "sessionRenewal": {
     "title": "Novas sessões nos passos do plano",
-    "label": "Continuar a construção de uma spec numa nova sessão",
-    "hint": "As construções longas de uma spec releem todo o contexto em cada pedido. No passo seguinte do plano, ultrapassado um dos limites, o agente escreve uma passagem de contexto e continua numa nova sessão no mesmo branch. Ativado por omissão; as missões normais não mudam.",
-    "projectHint": "Opcional. Substitui a definição da app para as construções de specs deste projeto.",
+    "label": "Continuar a construção de uma Spec numa nova sessão",
+    "hint": "As construções longas de uma Spec releem todo o contexto em cada pedido. No passo seguinte do plano, ultrapassado um dos limites, o agente escreve uma passagem de contexto e continua numa nova sessão no mesmo branch. Ativado por omissão; as missões normais não mudam.",
+    "projectHint": "Opcional. Substitui a definição da app para as construções de Specs deste projeto.",
     "modeLabel": "Quando continuar numa nova sessão",
     "mode": {
       "inherit": "Igual à app",
@@ -692,7 +696,7 @@
   },
   "interfaceLevel": {
     "title": "Interface",
-    "description": "Uma instalação nova começa como um chat, como no Claude Code ou no Codex. O Quadro, as specs e os rails aparecem quando se tornam úteis e não voltam a esconder-se depois de os usar.",
+    "description": "Uma instalação nova começa como um chat, como no Claude Code ou no Codex. O Quadro, as Specs e os rails aparecem quando se tornam úteis e não voltam a esconder-se depois de os usar.",
     "auto": "Adaptar ao que uso",
     "autoHint": "Os conceitos aparecem quando são úteis",
     "full": "Mostrar tudo",
@@ -705,17 +709,17 @@
     "loadFailed": "Não foi possível ler a definição de interface."
   },
   "userEnvironment": {
-    "line": "Usando {{parts}}",
-    "provider": "sua configuração do {{provider}}: {{items}}",
-    "notCarried": "sua configuração do {{provider}} não é levada",
+    "line": "A usar {{parts}}",
+    "provider": "a sua configuração do {{provider}}: {{items}}",
+    "notCarried": "a sua configuração do {{provider}} não é levada",
     "details": "Detalhes",
     "hide": "Ocultar detalhes",
     "more": "+{{count}} a mais",
     "project": "Do próprio projeto: {{items}}",
     "conflictsTitle": "O Specrails define de propósito",
-    "carryLabel": "Levar minha configuração do Claude Code para as sessões do Specrails",
+    "carryLabel": "Levar a minha configuração do Claude Code para as sessões do Specrails",
     "carryHint": "As missões (e as Specs que constroem ao vivo) recebem os seus hooks (ao lado do hook de segurança do Specrails), plugins, skills, subagentes, comandos e CLAUDE.md. As Specs construídas sozinhas mantêm a configuração própria do Specrails.",
-    "saveFailed": "Não foi possível salvar a configuração",
+    "saveFailed": "Não foi possível guardar a configuração",
     "count": {
       "mcpServers_one": "{{count}} servidor MCP",
       "mcpServers_other": "{{count}} servidores MCP",
@@ -750,14 +754,14 @@
       "permission_mode": "Modo de permissões {{yours}}: o Specrails define o seu por superfície (missões só de leitura, acesso total dentro do Intent e das cópias das Specs, com o seu hook de segurança por cima).",
       "permission_rules": "{{yours}} regras de permissão não são levadas: uma pergunta travaria uma sessão sem supervisão.",
       "output_style": "Estilo de saída {{yours}}: as sessões usam o prompt de sistema próprio do Specrails.",
-      "approval_policy": "Política de aprovação {{yours}}: as sessões rodam com never; as verificações do Specrails decidem.",
+      "approval_policy": "Política de aprovação {{yours}}: as sessões correm com never; as verificações do Specrails decidem.",
       "sandbox_mode": "Sandbox {{yours}}: o Specrails escolhe o sandbox por superfície.",
-      "env_not_carried": "{{yours}} variáveis env das configurações não são copiadas para as pastas de sessão (seus valores podem ser segredos).",
-      "hooks_disabled": "Suas configurações desligam todos os hooks, então nenhum é levado.",
+      "env_not_carried": "{{yours}} variáveis env das definições não são copiadas para as pastas de sessão (os seus valores podem ser segredos).",
+      "hooks_disabled": "As suas definições desligam todos os hooks, por isso nenhum é levado.",
       "specrails_mcp_duplicate": "{{yours}} é o servidor MCP do próprio Specrails: as sessões usam o delas.",
       "mcp_off_in_specrails": "Desligados no Specrails (Conectores ou servidores deste projeto): {{yours}}.",
       "local_mcp_not_loaded": "Servidores adicionados só a este projeto (claude mcp add) não são carregados: {{yours}}.",
-      "carry_off": "Levar sua configuração está desativado."
+      "carry_off": "Levar a sua configuração está desativado."
     }
   }
 }

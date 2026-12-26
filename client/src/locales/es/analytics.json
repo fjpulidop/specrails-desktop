@@ -8,7 +8,7 @@
     "fileSummary": "Resúmenes de archivo",
     "loop": "Loops (anteriores)",
     "chatSidebar": "Chat",
-    "specLauncher": "Lanzador de specs",
+    "specLauncher": "Lanzador de Specs",
     "proposal": "Propuesta",
     "agentStudio": "Agent Studio",
     "setup": "Configuración",
@@ -32,7 +32,7 @@
   "runs_other": "{{count}} invocaciones",
   "page": {
     "title": "Analíticas",
-    "subtitle": "En qué se va el gasto: coste, tokens y actividad por modelo, spec y motor.",
+    "subtitle": "En qué se va el gasto: coste, tokens y actividad por modelo, Spec y motor.",
     "all": "Todo",
     "engine": "Motor",
     "failedToLoad": "No se pudieron cargar las analíticas. Inténtalo de nuevo.",
@@ -43,19 +43,19 @@
     "categoryFilterAria": "Filtrar por categoría",
     "surfaceChip": "Superficie: {{surface}}",
     "clearSurfaceFilter": "Quitar filtro de superficie",
-    "ticketChipLabel": "spec #{{id}}",
+    "ticketChipLabel": "Spec #{{id}}",
     "allEngines": "Todos los motores",
     "period": "Periodo"
   },
   "hero": {
     "spending": "Gasto",
-    "vsPrev": "{{pct}}% vs anterior",
+    "vsPrev": "{{pct}} % vs anterior",
     "usageUnavailableTooltip": "El proveedor completó estas invocaciones pero no expuso telemetría de tokens.",
     "costUnavailable": "coste no disponible",
     "costUnavailableTooltip": "El proveedor completó estas invocaciones pero no expuso telemetría suficiente para determinar su coste.",
     "trackingStarted": "Seguimiento iniciado el {{date}}",
     "trackingStartedFallback": "El seguimiento empieza con la primera invocación",
-    "emptyState": "Aún no hay invocaciones para esta ventana de filtros.",
+    "emptyState": "Aún no hay invocaciones en este periodo.",
     "segmentTitle": "{{label}}: {{value}}",
     "apiEquivalent": "Estimación equivalente en API",
     "statInvocations": "Invocaciones",
@@ -67,10 +67,22 @@
     "withoutUsage_one": "{{count}} de {{total}} invocaciones sin uso de tokens.",
     "withoutUsage_other": "{{count}} de {{total}} invocaciones sin uso de tokens."
   },
+  "computers": {
+    "title": "Por ordenador",
+    "label": "Qué ordenadores",
+    "all": "Todos los ordenadores",
+    "here": "Este ordenador",
+    "another": "Otro ordenador",
+    "others": "Otros ordenadores",
+    "hereBefore": "Este ordenador, antes",
+    "hereBeforeHint": "Lo gastado en este ordenador antes de volver a instalar Specrails o de volver a añadir el proyecto. Los detalles ya no están aquí, solo lo que costó.",
+    "leftOut": "Esto es solo lo que ha gastado este ordenador. Tus otros ordenadores también han gastado en este proyecto, pero no se sabe cuánto corresponde a estos filtros.",
+    "onlyHere": "A partir de aquí, solo este ordenador: tus otros ordenadores comparten lo que han gastado, no cada invocación."
+  },
   "providerCard": {
     "title": "Por proveedor",
     "description": "<tilde>~</tilde> = estimado con precios locales.",
-    "noCost": "Aún no hay coste registrado en esta ventana.",
+    "noCost": "Aún no hay coste registrado en este periodo.",
     "segmentTitle": "{{label}}: {{value}} ({{count}})",
     "costUnavailable": "coste no disponible",
     "costUnavailableTooltip": "Este proveedor se ejecutó pero no expuso telemetría suficiente para determinar el coste.",
@@ -105,13 +117,13 @@
   },
   "topTickets": {
     "title": "Specs principales",
-    "empty": "Sin actividad de specs en este periodo.",
+    "empty": "Sin actividad de Specs en este periodo.",
     "unattributed": "Sin atribuir",
-    "deletedTicket": "spec eliminada #{{id}}",
+    "deletedTicket": "Spec eliminada #{{id}}",
     "costUnavailable": "coste no disponible",
-    "costUnavailableTooltip": "Ninguna invocación de esta spec expuso telemetría de coste.",
+    "costUnavailableTooltip": "Ninguna invocación de esta Spec expuso telemetría de coste.",
     "costPartiallyUnavailable": "no disponibles: {{count}}",
-    "costPartiallyUnavailableTooltip": "Solo el subtotal conocido; algunas invocaciones de esta spec no tienen coste disponible."
+    "costPartiallyUnavailableTooltip": "Solo el subtotal conocido; algunas invocaciones de esta Spec no tienen coste disponible."
   },
   "table": {
     "title": "Todas las invocaciones",
@@ -180,7 +192,7 @@
     "costPartiallyUnavailable_one": "Subtotal de coste conocido; {{count}} invocación sin datos.",
     "costPartiallyUnavailable_other": "Subtotal de coste conocido; {{count}} invocaciones sin datos.",
     "homeAndBlueprint": "Sin proyecto",
-    "homeAndBlueprintHint": "Turnos del agente no fijados a un proyecto cargado: misiones sin proyecto y chats anteriores de Blueprint y Builder.",
+    "homeAndBlueprintHint": "Turnos del agente no fijados a un proyecto cargado, como los de las misiones sin proyecto.",
     "agentTurns_one": "{{count}} turno del agente",
     "agentTurns_other": "{{count}} turnos del agente"
   },
@@ -194,7 +206,7 @@
   "categories": {
     "implementation": {
       "label": "Implementación",
-      "why": "Construir Specs, y los trabajos y loops anteriores"
+      "why": "Construir Specs"
     },
     "missions": {
       "label": "Misiones",
@@ -202,7 +214,7 @@
     },
     "specs": {
       "label": "Specs",
-      "why": "Escribir y refinar specs"
+      "why": "Escribir y refinar Specs"
     },
     "code": {
       "label": "Código",
@@ -249,9 +261,9 @@
         "month": "Límite mensual del proyecto (USD)"
       },
       "desktop": {
-        "day": "Límite diario global (USD)",
-        "week": "Límite semanal global (USD)",
-        "month": "Límite mensual global (USD)"
+        "day": "Límite diario de toda la app (USD)",
+        "week": "Límite semanal de toda la app (USD)",
+        "month": "Límite mensual de toda la app (USD)"
       }
     },
     "noCap": "Sin límite",
@@ -298,6 +310,7 @@
     },
     "capsMetered": "Límites en dólares (proveedores por uso)",
     "planLimits": "Límites del plan",
-    "turnsUnit": "turnos"
+    "turnsUnit": "turnos",
+    "onlyHere": "Para estos límites solo cuenta lo que gasta este ordenador. Lo que gastan tus otros ordenadores no cuenta."
   }
 }

@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ArrowDown, ArrowRight, ArrowUp, AlertCircle, ChevronUp, MoreHorizontal, Tag, Trash2, X } from 'lucide-react'
+import { getActiveProjectId } from '../../../lib/api'
 import { cn } from '../../../lib/utils'
 import {
   DropdownMenu,
@@ -10,7 +11,8 @@ import {
   DropdownMenuTrigger,
 } from '../../../components/ui/dropdown-menu'
 import type { LocalTicket, TicketPriority } from '../../../types'
-import { MANUAL_STATUS_TARGETS, STATUS_LABEL_KEY, isJiraBackedTicket } from '../lib/ticket-status-moves'
+import { useSpecSummaries } from '../hooks/useSpecSummaries'
+import { CARD_MOVE_LABEL, isJiraBackedTicket, sharedCardMoves } from '../lib/ticket-status-moves'
 import { BULK_PRIORITIES, labelsOf, type SpecBulkHandlers } from '../lib/bulk-actions'
 
 interface SpecsBulkBarProps {
@@ -39,11 +41,13 @@ function Heading({ children }: { children: React.ReactNode }) {
  */
 export function SpecsBulkBar({ selected, handlers, onClear }: SpecsBulkBarProps) {
   const { t } = useTranslation('specs')
-  const { t: tTickets } = useTranslation('tickets')
+  const specs = useSpecSummaries(getActiveProjectId())
   const ids = selected.map((s) => s.id)
   const count = ids.length
   const jiraIds = selected.filter((s) => isJiraBackedTicket(s, handlers.jiraConnected)).map((s) => s.id)
-  const localIds = ids.filter((id) => !jiraIds.includes(id))
+  const local = selected.filter((s) => !jiraIds.includes(s.id))
+  const localIds = local.map((s) => s.id)
+  const moves = sharedCardMoves(local, specs)
   const present = labelsOf(selected)
   const addable = handlers.allLabels.filter((l) => !selected.every((s) => (s.labels ?? []).includes(l)))
 
@@ -131,13 +135,14 @@ export function SpecsBulkBar({ selected, handlers, onClear }: SpecsBulkBarProps)
           {localIds.length > 0 && (
             <>
               <Heading>{t('bulk.statusLocal', { count: localIds.length })}</Heading>
-              {MANUAL_STATUS_TARGETS.map((status) => (
+              {moves.length === 0 && <p className="px-2 py-1.5 text-caption text-muted-foreground">{t('bulk.noStatuses')}</p>}
+              {moves.map((status) => (
                 <DropdownMenuItem
                   key={status}
                   data-testid={`specs-bulk-move-local-${status}`}
                   onSelect={() => { void handlers.onStatus(localIds, { kind: 'local', status }) }}
                 >
-                  {tTickets(STATUS_LABEL_KEY[status])}
+                  {t(CARD_MOVE_LABEL[status])}
                 </DropdownMenuItem>
               ))}
             </>

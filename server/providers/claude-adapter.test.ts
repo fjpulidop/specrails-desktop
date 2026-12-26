@@ -10,6 +10,7 @@ vi.mock('../util/bounded-exec', async () => {
 })
 
 import { execBounded } from '../util/bounded-exec'
+import { buildProviderEnv } from './runtime'
 import { claudeAdapter, _normaliseClaudeModel, _resolveClaudeSpawnModel, isClaudeNotificationResultFrame } from './claude-adapter'
 import type { AdapterEvent } from './types'
 
@@ -227,6 +228,16 @@ describe('claudeAdapter.buildArgs', () => {
     expect(args).not.toContain('--dangerously-skip-permissions')
   })
 
+  it('asks again fewer times by itself in a question without tools, and as Claude would in any other turn', () => {
+    const retries = (toolPolicy?: 'none' | 'read-only') => buildProviderEnv(claudeAdapter, { prompt: 'x', model: 'sonnet', ...(toolPolicy ? { toolPolicy } : {}) }, {}).CLAUDE_CODE_MAX_RETRIES
+    expect([retries('none'), retries('read-only'), retries()]).toEqual(['6', undefined, undefined])
+  })
+
+  it('keeps nothing to be read again of a question without tools, and what it always keeps of any other turn', () => {
+    const kept = (toolPolicy?: 'none' | 'read-only') => buildProviderEnv(claudeAdapter, { prompt: 'x', model: 'sonnet', ...(toolPolicy ? { toolPolicy } : {}) }, {}).DISABLE_PROMPT_CACHING
+    expect([kept('none'), kept('read-only'), kept()]).toEqual(['1', undefined, undefined])
+  })
+
   it('toolPolicy=read-only uses plan mode with only Read, Grep, and Glob', () => {
     const args = claudeAdapter.buildArgs('spec-gen', {
       prompt: 'ground this text',
@@ -362,6 +373,12 @@ describe('claudeAdapter.buildArgs', () => {
     expect(args.slice(args.indexOf('--tools'), args.indexOf('--tools') + 2))
       .toEqual(['--tools', '__none__'])
     expect(args).not.toContain('--dangerously-skip-permissions')
+  })
+
+  it('auto-title carries a line of instructions, not all that Claude has by default', () => {
+    const systemPrompt = (over: { systemPrompt?: string } = {}) => { const args = claudeAdapter.buildArgs('auto-title', { prompt: 'x', model: 'sonnet', ...over }); return args[args.indexOf('--system-prompt') + 1] }
+    expect(systemPrompt()).toMatch(/^.{20,100}$/)
+    expect(systemPrompt({ systemPrompt: 'Mine.' })).toBe('Mine.')
   })
 
   it('auto-title runs on the model it is recorded under, never on Claude\'s own default', () => {
@@ -526,6 +543,8 @@ describe('claudeAdapter.extractResult — no-result aggregation (CRIT-1 / HIGH-8
     expect(result.tokens_out).toBe(50)
     expect(result.tokens_cache_read).toBe(12)
     expect(result.tokens_cache_create).toBe(5)
+    // Each message is a request of its own: its prompt is input + cache read + cache write.
+    expect(result.prompt_range).toEqual({ first: 107, largest: 310 })
     expect(result.total_cost_usd).toBeUndefined() // estimation is the caller's job
     expect(result.model).toBe('claude-sonnet-4-6')
     expect(result.session_id).toBe('S-AGG')
@@ -543,6 +562,7 @@ describe('claudeAdapter.extractResult — no-result aggregation (CRIT-1 / HIGH-8
     const result = claudeAdapter.extractResult(events)
     expect(result.tokens_in).toBe(100) // NOT 200
     expect(result.tokens_out).toBe(25) // last snapshot wins
+    expect(result.prompt_range).toEqual({ first: 100, largest: 100 })
   })
 
   it('treats usage frames without a message id as distinct anonymous calls', () => {
@@ -567,6 +587,7 @@ describe('claudeAdapter.extractResult — no-result aggregation (CRIT-1 / HIGH-8
     expect(result.tokens_in).toBe(999)
     expect(result.tokens_out).toBe(111)
     expect(result.total_cost_usd).toBe(0.5)
+    expect(result.prompt_range).toBeUndefined()
   })
 })
 

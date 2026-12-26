@@ -71,7 +71,7 @@
   },
   "webhooks": {
     "heading": "Outbound webhooks",
-    "description": "Notify external tools (Slack, Zapier, CI/CD) on Desktop events. Requests are signed via <code>X-Specrails-Signature</code> when a secret is set.",
+    "description": "Tell external tools, such as your team's chat or your CI, when a Spec changes state. Requests are signed with <code>X-Specrails-Signature</code> when there is a secret.",
     "disable": "Disable",
     "enable": "Enable",
     "sendTestPing": "Send test ping",
@@ -98,8 +98,8 @@
   },
   "terminal": {
     "title": "Terminal panel",
-    "desktopDescription": "App-wide defaults applied to every project unless a per-project override is set.",
-    "projectDescription": "Per-project overrides for the terminal panel. Leave a field unchanged to inherit the Desktop default.",
+    "desktopDescription": "The defaults for every project. Each project can change them in its own settings.",
+    "projectDescription": "Changes the terminal for this project only. What you leave as it is follows Desktop's default.",
     "fontFamily": "Font family",
     "fontSize": "Font size ({{min}}–{{max}})",
     "renderMode": "Render mode",
@@ -114,7 +114,7 @@
     "unsavedChanges": "Unsaved changes",
     "clearOverride": "Clear override",
     "clear": "Clear",
-    "inheritingDefault": "Inheriting Desktop default",
+    "inheritingDefault": "Follows Desktop's default",
     "nothingToSave": "Nothing to save",
     "saved": "Terminal settings saved"
   },
@@ -122,7 +122,7 @@
     "heading": "Code section",
     "summaryLanguage": "Summary language",
     "monthlyBudget": "Monthly limit (USD)",
-    "budgetHelper": "Limit on `surface=file-summary` spend per calendar month. User-initiated regenerations can override."
+    "budgetHelper": "What explaining your code with AI may spend in a calendar month. Past it, an explanation asks you before it is written."
   },
   "appearance": {
     "followSystem": "Match the system",
@@ -135,7 +135,7 @@
       "obsidian-dark": "Graphite pro — neutral near-black with one muted violet accent",
       "specrails": "Brand theme — deep navy-indigo with saturated cyan accents",
       "code-rain": "Phosphor terminal — soft mint on green-tinted near-black",
-      "galaxy": "Deep-space blue with a glowing blade trail"
+      "galaxy": "Deep space — near-black with blue accents and a field of stars"
     },
     "heading": "Appearance",
     "themeGroupLabel": "Theme",
@@ -144,7 +144,7 @@
   },
   "mobile": {
     "heading": "Mobile companion",
-    "description": "Control Specrails from the Specrails Companion app on your phone, 100% over your local network. Off by default. A paired phone can follow your missions and Specs, answer questions, decide amendments and deliver, as far as the MCP permission tiers allow; merging, discarding and settings stay on this computer.",
+    "description": "Control Specrails from the Specrails Companion app on your phone, over a direct connection with this computer. Off by default. A paired phone can follow your missions and Specs, answer, launch, deliver, merge, discard, and change a project's settings and the spending limits, as far as the MCP permission tiers allow. The rest of the app's settings stay on this computer.",
     "accessOn": "Mobile access on",
     "accessOff": "Mobile access off",
     "listeningOnPort": "Listening on port {{port}}",
@@ -168,7 +168,11 @@
     "projectAccessLabel": "Projects {{name}} can reach",
     "allProjects": "Every project",
     "projectAccessHint": "Missions and decisions from the phone need every project.",
-    "projectAccessFailed": "Could not change the device's projects"
+    "projectAccessFailed": "Could not change the device's projects",
+    "revokeFailed": "Could not revoke {{name}}: it can still come in",
+    "lastSeen": "Last seen {{when}}",
+    "devicesUnknown": "The list of paired devices did not open.",
+    "alsoInCloud": "Revoking a phone here only ends its direct pairing. A phone that reads your profiles through the cloud is removed in Settings > Profiles."
   },
   "pairWeb": {
     "title": "Pair web companion",
@@ -247,7 +251,7 @@
   "updateChannel": {
     "heading": "Update channel",
     "loading": "Loading channel…",
-    "scope": "Applies to Specrails Desktop and the specrails-core framework.",
+    "scope": "Applies to Specrails Desktop and Specrails Core.",
     "saved": "Update channel set to {{channel}}",
     "saveFailed": "Could not change the update channel",
     "latest": {
@@ -274,7 +278,7 @@
   },
   "projectDialog": {
     "title": "{{name}} — Settings",
-    "description": "Project-level configuration: prompts, branch, environment, limits, agent audit, rules and terminal.",
+    "description": "This project's repositories, agent instructions, checks, branch, environment, limits, rules and terminal.",
     "nav": {
       "general": "General",
       "agentInstructions": "Agent instructions",
@@ -292,16 +296,16 @@
   },
   "integrationBranch": {
     "title": "Integration branch",
-    "description": "The branch parallel rails branch from and target their draft PRs at. Leave empty to auto-resolve to the repository's default branch.",
+    "description": "The branch each Spec starts from and its pull request goes to. Leave it empty to use the repository's default branch.",
     "placeholder": "auto (repository default)",
-    "resolved": "Rails branch off <mono>{{branch}}</mono>",
+    "resolved": "Specs start from <mono>{{branch}}</mono>",
     "save": "Save branch",
     "saved": "Integration branch saved",
     "saveFailed": "Could not save the integration branch"
   },
   "worktreeEnv": {
-    "title": "Worktree environment",
-    "description": "Choose environment variable names this project passes to the agents that build its Specs, in their own checkouts. Only names are saved; values are read when an agent starts, with login-shell recovery when the desktop process is missing them.",
+    "title": "Environment variables in Spec checkouts",
+    "description": "Name the environment variables that the agents building this project's Specs receive. Only names are saved. The values are read when an agent starts, from your login shell if Specrails was not started with them.",
     "label": "Environment variable",
     "placeholder": "NODE_AUTH_TOKEN",
     "helper": "Press Enter or Add. You can paste several names separated by commas or spaces.",
@@ -309,8 +313,8 @@
     "empty": "No project-specific variables configured yet.",
     "remove": "Remove {{name}}",
     "save": "Save environment",
-    "saved": "Worktree environment saved",
-    "saveFailed": "Could not save the worktree environment",
+    "saved": "Environment variables saved",
+    "saveFailed": "Could not save the environment variables",
     "invalidName": "{{name}} is not a valid environment variable name",
     "noValues": "Add only variable names here, not KEY=value secrets.",
     "status": {
@@ -339,7 +343,7 @@
   },
   "agentEnv": {
     "title": "Agent environment",
-    "description": "Choose which environment variables this project’s agents receive: Spec builds, missions, chats and spec helpers.",
+    "description": "Choose which environment variables this project’s agents receive: Spec builds, missions, chats and Spec helpers.",
     "modes": {
       "inherit": {
         "label": "Inherit (default)",
@@ -368,8 +372,8 @@
     "heading": "Effects",
     "description": "Visual flourishes across the app. Each one can be switched off here.",
     "thinkingHalo": {
-      "label": "Thinking halo on the agent composer",
-      "description": "While the agent is thinking or writing, an orbiting ring glows around the composer — it fades in when a turn starts and fades out when the reply settles."
+      "label": "Thinking halo around the message box",
+      "description": "While the agent thinks or writes, a ring of light turns around the message box. It appears when a turn starts and fades out when the reply ends."
     },
     "reducedMotion": "Follows your system's reduced-motion setting: the ring stays as a static glow.",
     "preview": "Preview",
@@ -434,12 +438,12 @@
     "rerun": "Re-run inventory",
     "running": "Running inventory…",
     "coreRequired": "The installed Core does not support the rules inventory. Update Core to run it.",
-    "missing": "No inventory yet. Run it to list the project's gates and rules.",
+    "missing": "No inventory yet. Run it to list the project's checks and rules.",
     "invalid": "The rules file could not be read: {{message}}",
     "inventoryDone": "Rules inventory updated",
     "inventoryFailed": "The rules inventory failed",
     "specCreated": "Spec #{{id}} created",
-    "specFailed": "Could not create the spec",
+    "specFailed": "Could not create the Spec",
     "status": {
       "automatable": "Automatable",
       "humanOnly": "Human only",
@@ -447,12 +451,12 @@
       "unclassified": "Unclassified"
     },
     "generatedAt": "Generated {{date}}",
-    "gates_one": "{{count}} gate",
-    "gates_other": "{{count}} gates",
-    "gatesHint": "Plain gate commands are offered first as verification checks in the agent runtime settings when none are configured.",
+    "gates_one": "{{count}} check",
+    "gates_other": "{{count}} checks",
+    "gatesHint": "When Verification commands is empty, the simple ones are suggested there first.",
     "enforcedBy": "Enforced by {{check}}",
     "proposedCheck": "Proposed check: {{check}}",
-    "createSpec": "Create spec",
+    "createSpec": "Create Spec",
     "dropped_one": "{{count}} entry did not match the format and was skipped",
     "dropped_other": "{{count}} entries did not match the format and were skipped",
     "classification": {
@@ -479,7 +483,7 @@
       "comfortable": "Comfortable",
       "comfortableHint": "Roomy cards and rows",
       "compact": "Compact",
-      "compactHint": "More specs and rows on screen",
+      "compactHint": "More Specs and rows on screen",
       "resetBoard": "Use this for the board too",
       "resetBoardDone": "The board of this project now follows it."
     },
@@ -635,42 +639,42 @@
     "effective": {
       "label": "The agent follows",
       "project": "This project's instructions",
-      "app": "The global instructions",
+      "app": "The app-wide instructions",
       "none": "No instructions"
     },
     "mode": {
       "label": "Instructions source",
-      "inherit": "Use global",
+      "inherit": "Use app-wide",
       "own": "Project's own"
     },
     "inherit": {
       "hint": "This project uses the instructions from Settings ▸ {{section}} ▸ {{card}}:",
-      "none": "There are no global instructions: the agent uses only its built-in behaviour.",
-      "editGlobal": "Edit global instructions",
-      "writeGlobal": "Write global instructions"
+      "none": "There are no app-wide instructions: the agent uses only its built-in behaviour.",
+      "editGlobal": "Edit app-wide instructions",
+      "writeGlobal": "Write app-wide instructions"
     },
     "own": {
       "label": "This project's instructions",
-      "hint": "They replace the global instructions in this project and add to Specrails' built-in rules.",
+      "hint": "They replace the app-wide instructions in this project and add to Specrails' built-in rules.",
       "placeholder": "For example: reason from the domain first, propose the smallest change and write the tests before the code.",
-      "startFromGlobal": "Start from the global ones",
-      "empty": "Write the instructions, or choose Use global.",
+      "startFromGlobal": "Start from the app-wide ones",
+      "empty": "Write the instructions, or choose Use app-wide.",
       "count": "{{count}} / {{max}} characters"
     },
-    "scope": "Applied from the next mission or Intent turn. They never relax permissions, confirmations or the spec gate.",
+    "scope": "Applied from the next mission or Intent turn. They never relax permissions or confirmations, and code still changes only through a Spec.",
     "storage": "Stored outside the repositories, in",
     "updated": "updated {{when}}",
     "save": "Save",
     "saving": "Saving…",
     "discard": "Discard",
     "savedOwn": "This project now uses its own agent instructions",
-    "savedInherit": "This project now uses the global agent instructions",
+    "savedInherit": "This project now uses the app-wide agent instructions",
     "saveFailed": "Could not save the agent instructions",
     "confirmInherit": {
       "title": "Stop using this project's instructions?",
-      "descriptionGlobal": "Its instructions are deleted and the agent goes back to the global ones in this project.",
-      "descriptionNone": "Its instructions are deleted. With no global instructions, the agent uses only its built-in behaviour.",
-      "confirm": "Delete and use global"
+      "descriptionGlobal": "Its instructions are deleted and the agent goes back to the app-wide ones in this project.",
+      "descriptionNone": "Its instructions are deleted. With no app-wide instructions, the agent uses only its built-in behaviour.",
+      "confirm": "Delete and use app-wide"
     }
   },
   "sessionRenewal": {
@@ -692,7 +696,7 @@
   },
   "interfaceLevel": {
     "title": "Interface",
-    "description": "A new install starts as a chat, as in Claude Code or Codex. The Board, specs and rails appear when they become useful, and never hide once you use them.",
+    "description": "A new install starts as a chat, as in Claude Code or Codex. The Board, Specs and rails appear when they become useful, and never hide once you use them.",
     "auto": "Adapt to what I use",
     "autoHint": "Concepts appear when they are useful",
     "full": "Show everything",

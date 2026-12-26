@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import i18n from '../../../../lib/i18n'
 import { notifyError } from '../../../../lib/notify-error'
 import { listAgentConversations, type ArchiveScope, type AgentConversation } from '../../lib/agent-api'
+import { keepingRows } from '../../lib/agent-chat-transcript'
 import { ARCHIVE_SCOPE_KEY, loadArchiveScope } from '../../lib/agent-chat-storage'
 
 export function useConversationList() {
@@ -41,7 +42,7 @@ export function useConversationList() {
       const list = await listAgentConversations({ archiveScope: scope })
       if (generation !== listGenerationRef.current || scope !== archiveScopeRef.current) return
       scopeCacheRef.current.set(scope, list)
-      setConversations(list)
+      setConversations((current) => keepingRows(current, list))
     } catch (error) {
       if (generation !== listGenerationRef.current || scope !== archiveScopeRef.current) return
       setConversationsError(error instanceof Error ? error.message : String(error))

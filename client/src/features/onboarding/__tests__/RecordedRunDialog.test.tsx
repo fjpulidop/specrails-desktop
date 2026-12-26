@@ -6,7 +6,7 @@ import { RECORDED_LINES, RECORDED_LINE_INTERVAL_MS } from '../lib/recorded-run'
 afterEach(() => { vi.useRealTimers() })
 
 describe('RecordedRunDialog', () => {
-  it('replays the recorded log line by line, labels it a recording and ends at the pull request', () => {
+  it('replays the recorded log line by line, labels it a recording and ends at the delivery', () => {
     vi.useFakeTimers()
     render(<RecordedRunDialog open onOpenChange={vi.fn()} />)
     expect(screen.getByTestId('recording-badge')).toHaveTextContent(/nothing is running and nothing is charged/i)
@@ -18,8 +18,9 @@ describe('RecordedRunDialog', () => {
 
     act(() => { vi.advanceTimersByTime(RECORDED_LINE_INTERVAL_MS * RECORDED_LINES.length) })
     expect(screen.getByTestId('recording-log').children).toHaveLength(RECORDED_LINES.length)
-    expect(screen.getByTestId('recording-delivery')).toHaveTextContent(/Pull request \(recorded\)/)
-    expect(screen.getByTestId('recording-delivery')).toHaveTextContent('logic.test.js')
+    expect(screen.getByTestId('recording-log')).toHaveTextContent('3 of 3 criteria proven · 9 tests passing')
+    expect(screen.getByTestId('recording-delivery')).toHaveTextContent(/The delivery \(recorded\)/)
+    expect(screen.getByTestId('recording-delivery')).toHaveTextContent('page.test.js')
   })
 
   it('shows the whole recording at once under reduced motion', () => {

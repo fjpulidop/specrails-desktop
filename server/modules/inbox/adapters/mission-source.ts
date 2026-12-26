@@ -10,7 +10,7 @@ import { replay, settle, type Settled } from '../../../util/event-loop-slices'
  * `manual`: the window ran out or its one retry was spent;
  * missions/runtime/mission-network-wait.ts). A wait that still continues by
  * itself, or that the person paused, needs nobody. Archived and deleted
- * missions never count.
+ * missions never count, nor those that another computer has.
  *
  * {@link readMissionCards} serves every project of a request with one query;
  * each project still gets only its own cards.
@@ -30,14 +30,16 @@ const record = (value: unknown): Row => value && typeof value === 'object' && !A
 
 type CardProject = MissionCardHandle['project']
 
-function item(project: CardProject, row: { conversation_id: string; title: string | null }, card: InboxMissionCard, detail: string | null, at: string, version: string): InboxItem {
+/** No detail: the provider's own error is in English and says less than the card. Whoever shows it has the words. */
+function item(project: CardProject, row: { conversation_id: string; title: string | null }, card: InboxMissionCard, at: string, version: string): InboxItem {
+  const title = oneLine(row.title, 80)
   return {
     id: inboxItemId(project.id, 'mission', card.id),
     projectId: project.id,
     projectName: project.name,
     kind: 'mission',
-    title: oneLine(row.title, 80) ?? 'Mission',
-    detail,
+    ...(title ? { title } : { title: 'Untitled mission', untitled: true }),
+    detail: null,
     at,
     version,
     action: 'open-mission',
@@ -65,7 +67,7 @@ function readMissionCards(db: DbInstance, projects: readonly CardProject[], nowM
     FROM desktop_settings s
     JOIN agent_conversations c ON c.id = substr(s.key, ${'mission_network_wait:'.length + 1})
     WHERE s.key LIKE 'mission_network_wait:%' AND c.pinned_project_id IN (SELECT value FROM json_each(?))
-      AND c.deleted_at IS NULL AND c.archived_at IS NULL
+      AND c.deleted_at IS NULL AND c.archived_at IS NULL AND c.home_computer IS NULL
   `).all(JSON.stringify(projects.map((project) => project.id))) as Array<{ value: string; conversation_id: string; title: string | null; project_id: string }>
   for (const row of waits) {
     const project = byId.get(row.project_id)
@@ -75,7 +77,7 @@ function readMissionCards(db: DbInstance, projects: readonly CardProject[], nowM
     const provider = typeof wait.provider === 'string' ? wait.provider : undefined
     const card: InboxMissionCard = { id: `${wait.key}:network-wait:0`, kind: 'network-wait', ...(provider ? { provider } : {}) }
     const resumes = typeof wait.resumes === 'number' ? wait.resumes : 0
-    out.get(project.id)!.push(item(project, row, card, oneLine(typeof wait.reason === 'string' ? wait.reason : null, 160), toIso(wait.since, nowIso), `network-wait:${wait.key}:${resumes}`))
+    out.get(project.id)!.push(item(project, row, card, toIso(wait.since, nowIso), `network-wait:${wait.key}:${resumes}`))
   }
   return out
 }

@@ -4,7 +4,7 @@ Use one Spec when a change crosses repository boundaries, such as an API endpoin
 
 ## Define the boundaries
 
-Add the repositories to the same project in **Project settings ▸ General ▸ Project workspaces and context folders**, name them and choose each one's integration branch, for example `staging`. A Spec's branches start from it, and its pull requests go to it.
+Add the repositories to the same project in **Project settings ▸ General ▸ Repositories and folders**, name them and choose each one's integration branch, for example `staging`. A Spec's branches start from it, and its pull requests go to it.
 
 ## Say where the change goes
 

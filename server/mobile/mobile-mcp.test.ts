@@ -134,6 +134,17 @@ describe('/v1/mcp/:tool — the phone through the MCP v2 surface', () => {
     expect((await post('specrails_specs', { action: 'get', ref: 'spec:p1/1', path: 'src/a.ts' })).body.data.content).not.toContain('/Users/someone')
   })
 
+  it('hands over the sketch of an Intent as it was drawn, and only the sketch', async () => {
+    const html = '<p>Saved in /Users/someone/orders.csv</p>'
+    reply = { content: [], structuredContent: { v: 2, ok: true, summary: 'How it will look.', data: { html, note: 'Drawn from /Users/someone/work/app' } } }
+    const post = (options: Record<string, unknown>) => request(build(fake)).post('/v1/mcp/specrails_specs').set('Authorization', 'Bearer tok').send({ action: 'record', ref: 'spec:p1/1', options })
+    const drawn = (await post({ op: 'sketch' })).body.data
+    expect(drawn.html).toBe(html)
+    expect(drawn.note).not.toContain('/Users/someone')
+    // Any other answer with a page in it is redacted whole.
+    expect((await post({ op: 'summary' })).body.data.html).not.toContain('/Users/someone')
+  })
+
   it('requires the device token', async () => {
     expect((await request(build(fake)).post('/v1/mcp/specrails_specs').send({ action: 'list' })).status).toBe(401)
   })
@@ -142,7 +153,8 @@ describe('/v1/mcp/:tool — the phone through the MCP v2 surface', () => {
     expect(Object.keys(MOBILE_MCP_ACTIONS).sort()).toEqual(['specrails_inbox', 'specrails_insights', 'specrails_integrations', 'specrails_missions', 'specrails_overview', 'specrails_projects', 'specrails_providers', 'specrails_settings', 'specrails_specs', 'specrails_system'])
     // The cards and their Specs as the phone drives them (record: the Intent, building, delivering, chains); no purge.
     expect([...MOBILE_MCP_ACTIONS.specrails_specs].sort()).toEqual(['attach', 'create', 'delete', 'get', 'list', 'record', 'restore', 'search', 'trash', 'update'])
-    expect([...MOBILE_MCP_ACTIONS.specrails_integrations].sort()).toEqual(['code_find', 'code_read', 'code_tree', 'mobile_tests', 'mobile_tests_status'])
+    // Of Git, only the first commit of a repository that has none.
+    expect([...MOBILE_MCP_ACTIONS.specrails_integrations].sort()).toEqual(['code_find', 'code_read', 'code_tree', 'git_initial_commit', 'mobile_tests', 'mobile_tests_status'])
     // The inbox as the phone handles it; never `act`, which re-dispatches past this list.
     expect([...MOBILE_MCP_ACTIONS.specrails_inbox].sort()).toEqual(['done', 'list', 'open', 'snooze'])
     expect([...MOBILE_MCP_ACTIONS.specrails_overview].sort()).toEqual(['app', 'project'])
@@ -241,6 +253,21 @@ describe('phone-only argument guards', () => {
     expect(mobileArgumentRefusal('specrails_settings', 'get', { project: 'p1', options: { sections: ['general', 'mobile'] } })).toMatch(/Project settings only/)
     expect(mobileArgumentRefusal('specrails_settings', 'get', { project: 'p1', options: { sections: ['guardrails'] } })).toMatch(/Project settings only/)
     expect(mobileArgumentRefusal('specrails_settings', 'get', { project: 'p1' })).toMatch(/Project settings only/)
+    // What a write changes is its section: a list for reading beside it opens no other.
+    for (const section of ['external_mcp', 'mobile', 'webhooks', 'mcp']) {
+      expect(mobileArgumentRefusal('specrails_settings', 'set', { project: 'p1', section, values: {}, options: { sections: ['rules'] } }), section).toMatch(/Project settings only/)
+      expect(mobileArgumentRefusal('specrails_settings', 'get', { project: 'p1', section, options: { sections: ['rules'] } }), section).toMatch(/Project settings only/)
+    }
+    expect(mobileArgumentRefusal('specrails_settings', 'set', { project: 'p1', values: {}, options: { sections: ['rules'] } })).toMatch(/Project settings only/)
+  })
+})
+
+describe('the history of a Spec from a phone', () => {
+  it('is read and a version brought back; taking something out of it is done at a computer', async () => {
+    const { mobileArgumentRefusal } = await import('./mobile-mcp')
+    const record = (options?: unknown) => mobileArgumentRefusal('specrails_specs', 'record', { action: 'record', ref: 'spec:shop/7', ...(options === undefined ? {} : { options }) })
+    for (const options of [undefined, {}, { op: 'history' }, { op: 'history', version: 'c1' }, { op: 'bring_back', version: 'c1' }, { op: 'save' }]) expect(record(options), JSON.stringify(options)).toBeNull()
+    for (const op of ['forget_version', 'clear_history', ' clear_history ']) expect(record({ op, version: 'c1' }), op).toMatch(/cannot be undone/)
   })
 })
 
@@ -248,8 +275,8 @@ describe('cloud profiles from a phone', () => {
   it('reads them, syncs and takes a Spec over; who gets in, the code and what goes in or out stay on Desktop', async () => {
     const { mobileArgumentRefusal } = await import('./mobile-mcp')
     const profiles = (options?: unknown) => mobileArgumentRefusal('specrails_projects', 'profiles', { action: 'profiles', ...(options === undefined ? {} : { options }) })
-    for (const options of [undefined, {}, { op: 'list' }, { op: 'sync' }, { op: 'take_over' }]) expect(profiles(options), JSON.stringify(options)).toBeNull()
-    for (const op of ['use', 'create', 'rename', 'delete', 'share', 'open', 'leave', 'remove', 'resolve', 'sign_in', 'sign_out', 'confirm', 'approve', 'rename_computer', 'remove_computer', 'recovery_create', 'recovery_use', '', 7, ['sync'], null]) expect(profiles({ op }), String(op)).toMatch(/decided on Desktop/)
+    for (const options of [undefined, {}, { op: 'list' }, { op: 'sync' }, { op: 'take_over' }, { op: 'continue_mission' }]) expect(profiles(options), JSON.stringify(options)).toBeNull()
+    for (const op of ['use', 'create', 'rename', 'delete', 'share', 'open', 'leave', 'remove', 'resolve', 'sign_in', 'sign_out', 'confirm', 'approve', 'rename_computer', 'remove_computer', 'phone_notices', 'test_notice', 'recovery_create', 'recovery_use', '', 7, ['sync'], null]) expect(profiles({ op }), String(op)).toMatch(/decided on Desktop/)
     expect(mobileArgumentRefusal('specrails_projects', 'list', {})).toBeNull()
   })
 
@@ -269,7 +296,14 @@ describe('cloud profiles from a phone', () => {
     expect((await post({ ref: 'spec:shop/7', options: { op: 'take_over' } })).status).toBe(200)
     expect((await post({ ref: 'spec:blog/7', options: { op: 'take_over' } })).body.error).toBe('project_not_allowed')
     expect((await post({ options: { op: 'take_over' } })).body.error).toBe('project_required')
+    // Missions are only for a device that has every project, also those of one of its own.
+    db.prepare("INSERT INTO agent_conversations (id, provider, pinned_project_id) VALUES ('c-shop', 'claude', 'p1')").run()
+    const goOn = { ref: 'mission:c-shop', options: { op: 'continue_mission' } }
+    expect((await post(goOn)).body.error).toBe('project_not_allowed')
     expect(calls).toHaveLength(2)
+    setAllowedProjects(db, deviceId, [])
+    expect((await post(goOn)).status).toBe(200)
+    expect(calls[2]).toMatchObject(goOn)
   })
 })
 

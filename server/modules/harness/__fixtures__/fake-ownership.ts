@@ -1,6 +1,6 @@
 /**
- * Who has each Spec and each chain, as a test says it: `away` names the computer that has it,
- * `free` is what nobody has yet, and everything else is built here. What was asked is in `asked`, in order.
+ * Who has each Spec and each chain, as a test says it: `away` names the computer that has it, `delivered` is what nobody
+ * builds any more, `free` is what nobody has yet, and everything else is built here. What was asked is in `asked`, in order.
  */
 import { refuseElsewhere, type Buildable, type SpecOwnership } from '../../specs/domain/spec-ownership'
 
@@ -10,11 +10,13 @@ export class FakeOwnership implements SpecOwnership {
   asked: string[] = []
   away = new Map<string, string>()
   free = new Set<string>()
+  delivered = new Set<string>()
   /** What taking a turn brings, or why it is refused (it throws). */
   onClaim: (item: Buildable) => void = () => {}
   onConfirm: (item: Buildable) => void = () => {}
   builds(item: Buildable): boolean { return !this.away.has(named(item)) && !this.free.has(named(item)) }
   elsewhere(item: Buildable): string | null { return this.away.get(named(item)) ?? null }
+  isDelivered(item: Buildable): boolean { return this.delivered.has(named(item)) }
   async claim(item: Buildable): Promise<{ abandon(): void }> {
     this.asked.push(`claim ${named(item)}`)
     this.onClaim(item)

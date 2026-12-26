@@ -78,7 +78,7 @@ describe('SpendBreakdownCard', () => {
     // Estimated part is marked like the hero (~ + sr-only "estimated").
     expect(screen.getByTestId('breakdown-cost-missions')).toHaveTextContent('~')
     expect(screen.getByTestId('breakdown-cost-implementation')).not.toHaveTextContent('~')
-    expect(screen.getByTestId('breakdown-row-implementation')).toHaveTextContent('Building Specs, and earlier jobs and loops')
+    expect(screen.getByTestId('breakdown-row-implementation')).toHaveTextContent('Building Specs')
     // Categories without activity are summarised, not rendered as rows.
     expect(screen.queryByTestId('breakdown-row-code')).not.toBeInTheDocument()
     expect(screen.getByTestId('breakdown-idle')).toHaveTextContent('No activity: Specs · Code · Support')

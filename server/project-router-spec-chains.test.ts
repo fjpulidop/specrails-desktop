@@ -4,16 +4,29 @@ import os from 'os'
 import path from 'path'
 import express from 'express'
 import request from 'supertest'
+import { execFileSync } from 'child_process'
+// Git answers for real; what GitHub is asked is only written down.
+const ghMock = vi.fn(async (_args: string[]) => ({ code: 0, stdout: '{}', stderr: '' }))
+vi.mock('./modules/delivery/runtime/pr-publisher', async original => {
+  const actual = await original<typeof import('./modules/delivery/runtime/pr-publisher')>()
+  return { ...actual, defaultExec: { run: (command: string, args: string[], cwd: string) => command === 'gh' ? ghMock(args) : actual.defaultExec.run(command, args, cwd) } }
+})
+
 import { createProjectRouter } from './project-router'
 import { initDb } from './db'
 import { initDesktopDb } from './desktop-db'
 import { createAgentConversation } from './modules/agents/runtime/agent-store'
 import type { ProjectRegistry, ProjectContext } from './project-registry'
-import { applyReaderPass, saveSpec } from './modules/specs/domain/spec-record'
-import { readSpecRecord, writeSpecRecord } from './modules/specs/runtime/spec-record-store'
+import { applyReaderPass, markDelivered, saveSpec } from './modules/specs/domain/spec-record'
+import { readSpecRecord, specRecordDir, writeSpecRecord } from './modules/specs/runtime/spec-record-store'
+import { PERSON } from './modules/specs/domain/spec-history'
+import { launchChainByPerson } from './modules/harness/runtime/chain-service'
 import { projectHomeDir } from './install-config-path'
 import { bindProjectOwnership } from './modules/cloud-profiles/runtime/binding'
 import { FakeOwnership } from './modules/harness/__fixtures__/fake-ownership'
+import { commandHash } from './modules/accepted-commands/domain/command-hash'
+import { createProjectCommands } from './modules/accepted-commands/runtime/project-commands'
+import { loadProjectChecks } from './modules/agent-runtime/runtime/agent-runtime-settings'
 import * as pureModel from './modules/harness/runtime/pure-model'
 
 // Chains of Specs over HTTP: the person's routes.
@@ -24,6 +37,7 @@ const api = '/api/projects/proj-1'
 
 const SPENT_LIMIT = { error: 'daily_budget_exceeded', scope: 'project', budgetUsd: 20, spentUsd: 20, resetsAt: '2026-12-19T00:00:00.000Z', detail: "Today's spend of $20.00 has reached the project's daily limit of $20.00.", action: 'Raise it.' }
 let spentLimit: typeof SPENT_LIMIT | null = null
+let context: ProjectContext
 function createApp(): express.Express {
   broadcast = vi.fn()
   const ctx = {
@@ -34,6 +48,7 @@ function createApp(): express.Express {
     broadcast,
     dailyBudgetRejection: () => spentLimit,
   } as unknown as ProjectContext
+  context = ctx
   desktopDb = initDesktopDb(':memory:')
   const registry = { desktopDb, getContext: vi.fn(() => ctx), getContextByPath: vi.fn(() => undefined), touchProject: vi.fn(), listContexts: vi.fn(() => [ctx]) } as unknown as ProjectRegistry
   const server = express()
@@ -64,6 +79,48 @@ afterEach(() => {
   else process.env.SPECRAILS_REGISTRY_HOME = previousHome
   fs.rmSync(tmpDir, { recursive: true, force: true })
   fs.rmSync(home, { recursive: true, force: true })
+})
+
+describe('commands that were written on another computer', () => {
+  const run = (...args: string[]) => ({ repositoryId: 'primary', command: 'npm', args })
+  /** Its proof arrives with its record. */
+  const proofArrives = (id: number, ...args: string[]): void => { const home = projectHomeDir('proj'), record = readSpecRecord(home, id)!; writeSpecRecord(home, { ...record, proofs: [{ criterionId: 'C1', kind: 'test', command: run(...args), registeredAt: '2026-12-23T10:00:00.000Z' }] }) }
+
+  it('are shown before launching a chain, or the Spec that starts it, and run once the person accepts what they were shown', async () => {
+    const commands = createProjectCommands({ db: context.db, project: () => context.project, projectHome: projectHomeDir('proj') })
+    commands.change(() => ({ verification: [run('test')] }), checks => checks.verification)
+    const [first, second, other, over] = [await spec('Export'), await spec('Import'), await spec('Alone'), await spec('Over')] as [number, number, number, number]
+    await request(app).post(`${api}/spec-chains`).send({ name: 'Plan', specs: [first, second, over] })
+    for (const [id, script] of [[first, 'export'], [second, 'import'], [other, 'alone'], [over, 'over']] as const) proofArrives(id, 'run', script)
+    writeSpecRecord(projectHomeDir('proj'), { ...readSpecRecord(projectHomeDir('proj'), over)!, state: 'discarded' })
+    commands.offer({ verification: [run('test'), run('lint')], setup: [{ ...run('ci'), cwd: 'web' }] }, { computer: 'Studio' })
+
+    const checks = [
+      { hash: commandHash(run('lint')), kind: 'verification', ...run('lint'), from: { computer: 'Studio' }, line: 'npm lint' }, { hash: commandHash({ ...run('ci'), cwd: 'web' }), kind: 'setup', ...run('ci'), cwd: 'web', from: { computer: 'Studio' }, line: 'cd web && npm ci' },
+    ]
+    const proof = (id: number, script: string) => ({ hash: commandHash(run('run', script)), kind: 'proof', spec: id, criterionId: 'C1', ...run('run', script), line: `npm run ${script}` })
+    const ofChain = [...checks, proof(first, 'export'), proof(second, 'import')]
+    for (const at of [`spec-chains/K1`, `tickets/${first}/build`]) expect((await request(app).get(`${api}/${at}/commands`)).body.commands).toEqual(ofChain)
+    expect((await request(app).get(`${api}/tickets/${other}/build/commands`)).body.commands).toEqual([...checks, proof(other, 'alone')])
+
+    // One of them is not of this Spec, and another one was never shown to anybody: neither is accepted.
+    const strange = commandHash(run('strange'))
+    broadcast.mockClear()
+    expect((await request(app).post(`${api}/spec-chains/K1/commands/accept`).send({ commands: [checks[0]!.hash, ofChain[2]!.hash, proof(other, 'alone').hash, strange] })).body.commands).toEqual([checks[1], ofChain[3]])
+    expect([commands.isAccepted(run('run', 'alone')), commands.isAccepted(run('strange'))]).toEqual([false, false])
+    expect(loadProjectChecks(context.project).verification.map(item => item.args)).toEqual([['test']])
+    expect(frames('project.settings_changed')).toEqual([])
+    // Whoever is looking at the Spec sees at once that its proof counts now.
+    expect(frames('spec_record_updated')).toMatchObject([{ projectId: 'proj-1', ticketId: first, summary: { id: first } }])
+
+    expect((await request(app).post(`${api}/tickets/${second}/build/commands/accept`).send({ commands: ofChain.map(item => item.hash) })).body.commands).toEqual([])
+    expect(loadProjectChecks(context.project)).toMatchObject({ verification: [run('test'), run('lint')], setup: [run('ci')] })
+    expect(frames('project.settings_changed')).toEqual([expect.objectContaining({ keys: ['checks'] })])
+    // Nothing is accepted by asking for nothing, or for something that is not there.
+    proofArrives(first, 'run', 'later')
+    expect((await request(app).post(`${api}/spec-chains/K1/commands/accept`).send({})).body.commands).toMatchObject([{ spec: first, args: ['run', 'later'] }])
+    expect([(await request(app).get(`${api}/spec-chains/K9/commands`)).status, (await request(app).get(`${api}/tickets/99/build/commands`)).status]).toEqual([404, 404])
+  })
 })
 
 describe('chains of Specs', () => {
@@ -151,6 +208,33 @@ describe('chains of Specs', () => {
     expect(listed[1]!.members[0]).not.toHaveProperty('stop')
   })
 
+  it('are given up whole in one act, also while one of their Specs is being built', async () => {
+    const [a, b] = [await spec('First'), await spec('Second')], projectHome = projectHomeDir('proj')
+    await request(app).post(`${api}/spec-chains`).send({ name: 'M', specs: [a, b] })
+    writeSpecRecord(projectHome, { ...readSpecRecord(projectHome, a)!, state: 'building', mode: 'alone' })
+    broadcast.mockClear()
+    expect((await request(app).post(`${api}/spec-chains/K1/discard`).send({})).body).toEqual({ discarded: [a, b] })
+    // It was stopped as when they stop it, and all that is told is that it was given up.
+    expect(readSpecRecord(projectHome, a)).toMatchObject({ state: 'discarded', stop: { rule: 'person' } })
+    expect(frames('spec_record_updated').map(({ ticketId, summary }) => [ticketId, summary.state])).toEqual([[a, 'discarded'], [b, 'discarded']])
+    expect((await request(app).get(`${api}/spec-chains`)).body.chains).toEqual([])
+  })
+
+  it('are told again when a card of theirs is deleted or comes back, by itself or with others', async () => {
+    const first = await spec('First'), second = await spec('Second')
+    await request(app).post(`${api}/spec-chains`).send({ name: 'M', specs: [first, second] })
+    const told = async (act: request.Test): Promise<unknown> => {
+      broadcast.mockClear()
+      expect((await act).status).toBe(200)
+      return frames('spec_chain_updated').map(({ projectId, chainId, chain }) => [projectId, chainId, chain?.members.map(({ id }: { id: number }) => id) ?? null])
+    }
+    expect(await told(request(app).delete(`${api}/tickets/${first}`))).toEqual([['proj-1', 'K1', [second]]])
+    expect(await told(request(app).post(`${api}/tickets/bulk`).send({ op: 'trash', ids: [second] }))).toEqual([['proj-1', 'K1', null]])
+    expect((await request(app).get(`${api}/spec-chains`)).body.chains).toEqual([])
+    expect(await told(request(app).post(`${api}/tickets/bulk`).send({ op: 'restore', ids: [second] }))).toEqual([['proj-1', 'K1', [second]]])
+    expect(await told(request(app).post(`${api}/tickets/${first}/restore`))).toEqual([['proj-1', 'K1', [first, second]]])
+  })
+
   it('refuse with the reason: no such chain, no such Spec, a Spec already in a chain, an Intent at launch', async () => {
     const first = await spec('First'), draft = await spec('Draft', false)
     await request(app).post(`${api}/spec-chains`).send({ name: 'A', specs: [first, draft] })
@@ -220,5 +304,22 @@ describe('in a project the person\'s computers share', () => {
     const changed = await request(app).put(`${api}/spec-chains/K1`).send({ name: 'Other' }), gone = await request(app).delete(`${api}/spec-chains/K1`)
     expect([[changed.status, changed.body], [gone.status, gone.body]]).toEqual([refusal, refusal])
     expect((await request(app).get(`${api}/spec-chains`)).body.chains).toMatchObject([{ id: 'K1', name: 'M' }])
+  })
+})
+
+describe('the pull request of a chain', () => {
+  it('is neither read nor merged when it is of no repository of the project', async () => {
+    const THEIRS = 'https://github.com/acme/app-evil/pull/9', home = projectHomeDir('proj')
+    execFileSync('git', ['init', '-q', tmpDir]); execFileSync('git', ['remote', 'add', 'origin', 'https://github.com/acme/app.git'], { cwd: tmpDir })
+    const ids = [await spec('One'), await spec('Two')]
+    const { id } = (await request(app).post(`${api}/spec-chains`).send({ name: 'Milestone', specs: ids })).body.chain
+    launchChainByPerson(PERSON, { projectHome: home, ticketStorePath: path.join(tmpDir, '.specrails', 'local-tickets.json') } as never, id)
+    for (const spec of ids) {
+      writeSpecRecord(home, markDelivered(readSpecRecord(home, spec)!, { branch: 'chain/milestone', prUrl: THEIRS }, '2026-12-19T10:00:00.000Z'))
+      fs.writeFileSync(path.join(specRecordDir(home, spec), 'supervisor.json'), JSON.stringify({ started: true, finished: true, turnsSeen: 1, idleTurns: 0, told: {}, harnessFailures: 0, log: [] }))
+    }
+    expect((await request(app).get(`${api}/spec-chains/${id}/merge`)).body.merge).toMatchObject({ state: 'waiting', reason: 'foreign' })
+    for (const act of ['merge', 'resolve']) expect((await request(app).post(`${api}/spec-chains/${id}/${act}`).send({})).body).toMatchObject({ error: 'foreign-pull-request', details: [THEIRS] })
+    expect(ghMock.mock.calls.filter(([args]) => args[0] === 'pr')).toEqual([])
   })
 })

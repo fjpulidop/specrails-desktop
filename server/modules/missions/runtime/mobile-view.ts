@@ -3,6 +3,8 @@ import type { DbInstance } from '../../../db'
 import { attachmentManager } from '../../../attachment-manager'
 import { getAgentConversation } from '../../agents/runtime/agent-store'
 import { createHash } from 'node:crypto'
+import { automaticTurnAbout, type AutomaticTurn } from './automatic-turns'
+import { sendableText } from './mission-live'
 import { MISSION_PLAN_KIND, parseMissionPlanRow } from './mission-plan'
 
 /**
@@ -13,8 +15,8 @@ import { MISSION_PLAN_KIND, parseMissionPlanRow } from './mission-plan'
  * inputs and arbitrary context metadata never cross.
  */
 
-/** What a message's attachment looks like to the phone: no stored name or path. */
-interface MobileAttachmentView { id: string; name: string; mimeType: string; size: number }
+/** What a message's attachment looks like to the phone: no stored name or path. `writtenAs`: the picture is seen in the text, where it says this. */
+interface MobileAttachmentView { id: string; name: string; mimeType: string; size: number; writtenAs?: string }
 type MobileAttachmentLookup = (attachmentId: string) => MobileAttachmentView | null
 
 const ID = /^[A-Za-z0-9_-]{1,160}$/
@@ -30,33 +32,34 @@ export function mobileAttachmentView(conversationId: string, attachmentId: strin
   try {
     const meta = attachmentManager.getAgentMeta(conversationId, attachmentId)
     if (!meta) return null
-    return { id: meta.id, name: String(meta.filename).split(/[\\/]/).pop() ?? '', mimeType: meta.mimeType, size: meta.size }
+    return { id: meta.id, name: String(meta.filename).split(/[\\/]/).pop() ?? '', mimeType: meta.mimeType, size: meta.size, ...(meta.writtenAs ? { writtenAs: meta.writtenAs } : {}) }
   } catch { return null }
 }
 
-/** The conversation's header as the phone shows it (engine, the context ring). */
+/**
+ * The conversation's header as the phone shows it (engine, the context ring). `elsewhere`: another of the person's
+ * computers has it, so it is only read here; one that does not know the field has what it sends refused in words.
+ * That its agent works there is said only while that computer is being seen.
+ */
 function conversationView(value: unknown) {
   // How full the provider session's context window is (the phone's context
   // ring): the provider's own numbers, nothing else of the session.
   const usage = record(record(value).contextUsage)
   const contextUsage = Object.keys(usage).length ? pick(usage, ['usedTokens', 'windowTokens', 'percent', 'compacted', 'measuredAt']) : null
-  return { ...pick(value, ['id', 'title', 'provider', 'model', 'pinned_project_id', 'reasoning_effort', 'created_at', 'updated_at']), ...(contextUsage ? { contextUsage } : {}) }
+  const { elsewhere } = record(value), isGone = record(elsewhere).gone === true
+  return { ...pick(value, ['id', 'title', 'provider', 'model', 'pinned_project_id', 'reasoning_effort', 'created_at', 'updated_at']), ...(contextUsage ? { contextUsage } : {}), ...(elsewhere ? { elsewhere: pick(elsewhere, ['name', ...(isGone ? [] : ['workingSince']), 'coming']) } : {}) }
 }
 
 /** A user turn the SERVER wrote (Desktop shows it as a muted chip, never a
- *  bubble): the turn a mission continues with after its provider's network came
- *  back (`network`) or after a limit (`continued`), what the supervisor of a rail
- *  tells the agent while nobody is there (`rail`), or another automatic turn.
- *  `briefing`: a row an older version wrote (an app-posted briefing). Only that
- *  kind crosses; the reference's metadata does not. */
-function automaticTurnOf(message: unknown): 'automatic' | 'network' | 'continued' | 'rail' | 'briefing' | undefined {
+ *  bubble), by what it is about. `briefing`: a row an older version wrote (an
+ *  app-posted briefing). Only that word crosses; the reference's metadata does not. */
+export function automaticTurnOf(message: unknown): AutomaticTurn | 'briefing' | undefined {
   if (record(message).role !== 'user') return undefined
   const refs = Array.isArray(record(message).context_refs) ? record(message).context_refs as unknown[] : []
   const ref = refs.map(record).find(value => value.kind === 'system-briefing')
   if (!ref) return undefined
   if (record(ref.metadata).automatic !== true) return 'briefing'
-  const id = typeof ref.id === 'string' ? ref.id : ''
-  return id.startsWith('network:') ? 'network' : id.startsWith('auto-continue:') ? 'continued' : id.startsWith('rail') ? 'rail' : 'automatic'
+  return automaticTurnAbout(ref.id)
 }
 
 const CARD_TEXT = 600
@@ -64,6 +67,28 @@ const list = (value: unknown): unknown[] => Array.isArray(value) ? value : []
 const words = (value: unknown, max = CARD_TEXT): string | null => typeof value === 'string' && value.trim() ? (value.length > max ? `${value.slice(0, max - 1)}…` : value) : null
 /** `pick`, with long text cut to a card's length. */
 const pickText = (value: unknown, keys: string[]) => Object.fromEntries(Object.entries(pick(value, keys)).map(([key, item]) => [key, typeof item === 'string' ? words(item) : item]))
+
+/** What the calls between two things the agent said did (`turn-work`): never which command, path or output. */
+export const workCard = (work: unknown): Record<string, unknown> => ({
+  ...pickText(work, ['kind', 'turnId', 'startedAt', 'endedAt', 'calls', 'running', 'failed', 'asked']),
+  did: list(record(work).did).slice(0, 8).map((one) => pick(one, ['do', 'n', 'added', 'removed'])),
+})
+
+/** A turn that runs, with the piece that is open. What a call was given stays on Desktop. */
+function liveTurn(value: unknown): Record<string, unknown> | null {
+  const turn = record(value), piece = record(turn.piece), now = record(piece.now)
+  if (typeof turn.id !== 'string') return null
+  return { ...pick(turn, ['id', 'origin', 'startedAt', 'isRetrying']), piece: typeof piece.id !== 'string' ? null : {
+    ...pick(piece, ['kind', 'id', 'startedAt']),
+    ...(piece.kind === 'work' ? { work: workCard(piece.work), now: typeof now.tool === 'string' ? pickText(now, ['toolId', 'tool', 'do', 'startedAt']) : null } : {}),
+  } }
+}
+
+/** The open text of a turn, as far as it can leave this computer (the gateway sends the rest as it comes). */
+const openText = (text: unknown, turn: unknown): string => {
+  const grewAt = Date.parse(String(record(record(turn).piece).grewAt ?? ''))
+  return sendableText(String(text ?? ''), Number.isFinite(grewAt) ? Date.now() - grewAt : Infinity)
+}
 
 /**
  * What a `system` row shows on the phone, or null when it shows nothing there
@@ -84,6 +109,9 @@ function systemCard(content: string): Record<string, unknown> | null {
     // Older histories: a mission continued on its own after a limit (or hit its daily cap); the supervisor healed delivery.
     case 'mission-auto-continue': return pickText(row, ['kind', 'status', 'reason', 'attempt', 'max', 'at'])
     case 'mission-healed': return pickText(row, ['kind', 'action', 'at'])
+    case 'turn-work': return workCard(row)
+    // How a turn that did not end by itself ended: the person stopped it, its provider failed…
+    case 'turn-end': return pickText(row, ['kind', 'turnId', 'status', 'code', 'provider', 'detail', 'startedAt', 'endedAt'])
     default: return null
   }
 }
@@ -121,6 +149,12 @@ function planOf(messages: readonly unknown[], stale: boolean): Record<string, un
   return null
 }
 
+/** The plan in the news of a row, as a read says it; nothing for any other row. One that has just moved is not stale. */
+export function planInNews(row: object): { plan?: Record<string, unknown> } {
+  const plan = planOf([{ role: 'system', content: JSON.stringify(row) }], false)
+  return plan ? { plan } : {}
+}
+
 /** The mission's wait for its provider's network (mission-network-wait.ts), as the phone's card shows it; null when it does not wait. */
 function networkWaitOf(supervisor: Record<string, unknown>): Record<string, unknown> | null {
   const wait = record(supervisor.networkWait)
@@ -146,8 +180,28 @@ function subagentsOf(session: Record<string, unknown>): Array<Record<string, unk
   })
 }
 
+/** The window: what the person sent and the turns of the agent, each whole, counted together; and rows, at most. */
+const WINDOW_MAX = 200
+const WINDOW_ROWS_MAX = 600
+
+/** How many of the last rows are in the window. */
+function windowOf(messages: readonly unknown[]): number {
+  const turns = new Set<string>()
+  let taken = 0, counted = 0
+  for (; taken < Math.min(messages.length, WINDOW_ROWS_MAX); taken += 1) {
+    const { role, core_turn_id: turnId } = record(messages[messages.length - 1 - taken])
+    if (role !== 'user' && typeof turnId === 'string') {
+      if (turns.has(turnId)) continue
+      if (counted === WINDOW_MAX) break
+      turns.add(turnId)
+    } else if (counted === WINDOW_MAX) break
+    counted += 1
+  }
+  return taken
+}
+
 /** Explicit mobile DTO of `GET /api/agent/conversations/:id` (its raw body):
- * the last 200 messages with receipts, automatic turns, intents, attachments
+ * the last messages with receipts, automatic turns, intents, attachments
  * and cards, the queue and the live reply, within one shared text budget. */
 export function missionSnapshot(value: unknown, attachmentOf: MobileAttachmentLookup = () => null, options: { rich?: boolean } = {}) {
   const data = record(value)
@@ -164,16 +218,16 @@ export function missionSnapshot(value: unknown, attachmentOf: MobileAttachmentLo
     if (text.length < raw.length) truncated = true
     return text
   }
-  const live = record(data.live), liveRaw = String(live.streamingText ?? '')
+  const live = record(data.live), liveRaw = openText(live.streamingText, live.turn)
   const streamingText = take(liveRaw, 80_000)
   const pending = Array.isArray(data.pendingMessages) ? data.pendingMessages : []
   const pendingMessages = pending.slice(0, 50).map(value => {
-    const raw = String(record(value).text ?? ''), text = take(raw, 4_000)
-    return { ...pick(value, ['queueId', 'deliveryMode', 'timestamp']), text, textTruncated: text.length < raw.length }
+    const raw = String(record(value).text ?? ''), text = take(raw, 4_000), automatic = automaticTurnOf({ role: 'user', context_refs: record(value).contextRefs })
+    return { ...pick(value, ['queueId', 'deliveryMode', 'timestamp']), ...(automatic ? { automatic } : {}), text, textTruncated: text.length < raw.length }
   })
   // Turns the session started itself are live too, with their own words.
   const background = record(live.background)
-  const backgroundText = typeof background.turnId === 'string' ? take(String(background.text ?? ''), 80_000) : ''
+  const backgroundText = typeof background.turnId === 'string' ? take(openText(background.text, background.turn), 80_000) : ''
   const bounded: Record<string, unknown>[] = []
   // A row that shows nothing on the phone is left out: it would take the
   // place of a message in the window, and stand as the mission's last one.
@@ -184,8 +238,9 @@ export function missionSnapshot(value: unknown, attachmentOf: MobileAttachmentLo
     // A phone that does not say it knows the newer cards would draw each as a delivery.
     if (card && (options.rich || LEGACY_CARDS.has(String(card.kind)))) shown.push({ message, card })
   }
-  if (shown.length > 200) truncated = true
-  for (const { message, card } of shown.slice(-200).reverse()) {
+  const inWindow = windowOf(shown.map(({ message }) => message))
+  if (shown.length > inWindow) truncated = true
+  for (const { message, card } of shown.slice(shown.length - inWindow).reverse()) {
     const raw = String(record(message).content ?? '')
     if (remaining === 0) { truncated = true; break }
     const content = record(message).role === 'system' ? '' : take(raw, 40_000)
@@ -193,7 +248,7 @@ export function missionSnapshot(value: unknown, attachmentOf: MobileAttachmentLo
       .filter((id): id is string => typeof id === 'string').slice(0, 10)
       .map(attachmentOf).filter((view): view is MobileAttachmentView => view !== null)
     const automatic = automaticTurnOf(message)
-    bounded.unshift({ ...pick(message, ['id', 'role', 'created_at', 'delivery_status', 'delivery_receipt', 'turn_origin', 'core_turn_id']), content, ...(automatic ? { automatic } : {}), ...(attachments.length ? { attachments } : {}), intents: (Array.isArray(record(message).intents) ? record(message).intents as unknown[] : []).slice(0, 30).map(value => pick(value, ['kind', 'proposalIndex', 'status'])), ...(card ? { card } : {}) })
+    bounded.unshift({ ...pick(message, ['id', 'role', 'created_at', 'delivery_status', 'delivery_receipt', 'queue_id', 'turn_origin', 'core_turn_id']), content, ...(automatic ? { automatic } : {}), ...(attachments.length ? { attachments } : {}), intents: (Array.isArray(record(message).intents) ? record(message).intents as unknown[] : []).slice(0, 30).map(value => pick(value, ['kind', 'proposalIndex', 'status'])), ...(card ? { card } : {}) })
   }
   // A branch: where it came from, and the copied turn the new conversation
   // starts after (its own id here: copies keep their source's id apart).
@@ -213,7 +268,8 @@ export function missionSnapshot(value: unknown, attachmentOf: MobileAttachmentLo
     live: {
       ...pick(live, ['isStreaming', 'startedAt']), streamingText, textTruncated: streamingText.length < liveRaw.length,
       ...(typeof live.tool === 'string' ? { tool: live.tool.slice(0, 100) } : {}),
-      ...(typeof background.turnId === 'string' ? { background: { startedAt: background.startedAt ?? null, text: backgroundText, ...(typeof background.tool === 'string' ? { tool: background.tool.slice(0, 100) } : {}) } } : {}),
+      turn: liveTurn(live.turn),
+      ...(typeof background.turnId === 'string' ? { background: { startedAt: background.startedAt ?? null, text: backgroundText, ...(typeof background.tool === 'string' ? { tool: background.tool.slice(0, 100) } : {}), turn: liveTurn(background.turn) } } : {}),
       phase: typeof session.residentPhase === 'string' ? session.residentPhase : 'idle',
       liveSubagents: typeof session.liveSubagents === 'number' ? session.liveSubagents : 0,
     } }
@@ -221,8 +277,8 @@ export function missionSnapshot(value: unknown, attachmentOf: MobileAttachmentLo
 
 // ── Changes since the phone's last read ─────────────────────────────────────
 
-/** The sections a read may leave out when the phone already has them as they are. */
-const SECTIONS = ['conversation', 'forkedFrom', 'pendingMessages', 'plan', 'networkWait', 'subagents', 'cards'] as const
+/** The sections a read may leave out when the phone already has them as they are. `state`: what goes beside the snapshot, its next steps. */
+const SECTIONS = ['conversation', 'forkedFrom', 'pendingMessages', 'plan', 'networkWait', 'subagents', 'cards', 'spec', 'limitContinueAt', 'usage', 'state'] as const
 
 /** What one read sent, so the next one can send only what changed. */
 export interface SentSnapshot { id: string; order: string[]; messages: Map<string, string>; sections: Map<string, string> }

@@ -176,8 +176,8 @@ export function InvocationsTable({
                         onClick={(e) => { e.stopPropagation(); setOpenId(openId === r.id ? null : r.id) }}
                         className="text-left rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
-                        <span className={`inline-flex items-center gap-1.5 px-2 h-5 rounded-full text-caption font-medium ${accent.bg} ${accent.text}`}>
-                          <span className="w-1.5 h-1.5 rounded-full" style={{ background: categoryColor[category] }} aria-hidden />
+                        <span className={`inline-flex items-center gap-1.5 px-2 h-5 rounded-full text-caption font-medium whitespace-nowrap ${accent.bg} ${accent.text}`}>
+                          <span className="w-1.5 h-1.5 shrink-0 rounded-full" style={{ background: categoryColor[category] }} aria-hidden />
                           {surfaceLabel}
                         </span>
                         <span className="mt-0.5 block text-caption text-muted-foreground" data-testid="invocation-category">

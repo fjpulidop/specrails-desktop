@@ -1,6 +1,6 @@
 {
   "modal": {
-    "dialogLabel": "Captura de navegador",
+    "dialogLabel": "Captura del navegador",
     "nav": {
       "forward": "Adelante",
       "reload": "Recargar"
@@ -33,7 +33,7 @@
     },
     "select": {
       "active": "Haz clic en un elemento o arrastra…",
-      "start": "Seleccionar para crear spec",
+      "start": "Seleccionar para crear Spec",
       "hint": "Haz clic en un elemento resaltado para capturarlo, o arrastra un rectángulo a medida. Usa el breadcrumb (o ↑/↓) para afinar. Pulsa Esc para cancelar."
     },
     "closeBrowser": "Cerrar navegador",
@@ -45,7 +45,7 @@
     },
     "error": {
       "unavailable": "El navegador no está disponible.",
-      "devHint": "En desarrollo, ejecuta <cmd>npx playwright install chromium</cmd> una vez. En la app de escritorio, Chromium viene incluido."
+      "help": "Vuelve a intentarlo. Si sigue pasando, cierra Specrails y ábrelo de nuevo."
     },
     "breadcrumb": {
       "hint": "↑ padre · ↓ hijo"
@@ -72,14 +72,14 @@
     "capturedAlt": "Selección capturada",
     "discardConfirm": "¿Descartar las anotaciones?",
     "reselect": "Volver a seleccionar",
-    "createSpec": "Crear spec",
+    "createSpec": "Crear Spec",
     "skipContinue": "Omitir y continuar"
   },
   "session": {
     "connectionError": "Error de conexión",
-    "lostConnection": "Se perdió la conexión con el navegador. Cierra y vuelve a abrir “Desde una web”.",
+    "lostConnection": "Se perdió la conexión con el navegador.",
     "tooManySessions": "Demasiadas sesiones de navegador abiertas. Cierra una y reinténtalo.",
-    "launchFailed": "El navegador no pudo iniciarse en el servidor.",
+    "launchFailed": "El navegador no se ha abierto.",
     "openFailed": "No se pudo abrir el navegador."
   },
   "popup": {

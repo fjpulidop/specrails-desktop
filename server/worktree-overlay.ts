@@ -57,6 +57,7 @@ import {
   USER_INSTRUCTIONS_RULE, mergeCarriedSettings, parseCarriedSettings, stripCarriedSettings, type CarriedLocalSettings,
 } from './modules/user-environment/domain'
 import { cloneCopySync } from './util/clone-copy'
+import { fileDigest, linkEntry } from './util/link-entry'
 
 const OPENSPEC_CONFIG_FILES = ['openspec/config.yaml', 'openspec/config.yml'] as const
 
@@ -128,8 +129,9 @@ type OverlayManifestRecord =
   /** A link; `target` is the absolute resolved target. */
   | { kind: 'symlink'; target: string }
   /** A copied file. `json` is the parsed body of the managed local settings,
-   *  so release can compare it after stripping Specrails-owned entries. */
-  | { kind: 'file'; sha256: string; size: number; json?: Record<string, unknown> }
+   *  so release can compare it after stripping Specrails-owned entries. `from`:
+   *  the person's own file it is a copy of (see {@link linkedRecord}). */
+  | { kind: 'file'; sha256: string; size: number; json?: Record<string, unknown>; from?: string }
   /** A dereferencing directory copy (link fallback): its dereferenced digest. */
   | { kind: 'directory'; digest: string }
 
@@ -235,7 +237,8 @@ function parseManifestRecord(value: unknown): OverlayManifestRecord | null {
     const json = record.json && typeof record.json === 'object' && !Array.isArray(record.json)
       ? record.json as Record<string, unknown>
       : undefined
-    return { kind: 'file', sha256: record.sha256, size: record.size, ...(json ? { json } : {}) }
+    const from = typeof record.from === 'string' && path.isAbsolute(record.from) ? record.from : undefined
+    return { kind: 'file', sha256: record.sha256, size: record.size, ...(json ? { json } : {}), ...(from ? { from } : {}) }
   }
   if (record.kind === 'directory' && typeof record.digest === 'string' && /^[0-9a-f]{64}$/.test(record.digest)) {
     return { kind: 'directory', digest: record.digest }
@@ -400,17 +403,24 @@ function userScopeSource(input: Pick<WorktreeOverlayInput, 'providerDir' | 'user
   return path.join(scope.root, ...parts)
 }
 
-/** True when the worktree entry at `rel` is a link into the person's user scope (a carried entry). */
-function isUserScopeLink(input: Pick<WorktreeOverlayInput, 'worktreePath' | 'providerDir' | 'userScope'>, rel: string): boolean {
+/** True when the worktree entry at `rel` was carried from the person's user scope: a link into it, or the copy that `record` says, as it was made. */
+function isUserScopeEntry(input: Pick<WorktreeOverlayInput, 'worktreePath' | 'providerDir' | 'userScope'>, rel: string, record: OverlayManifestRecord | undefined): boolean {
   const source = userScopeSource(input, rel)
   if (!source) return false
   const destination = path.join(input.worktreePath, ...rel.split('/'))
   try {
-    if (!fs.lstatSync(destination).isSymbolicLink()) return false
-    return path.resolve(path.dirname(destination), fs.readlinkSync(destination)) === path.resolve(source)
+    if (fs.lstatSync(destination).isSymbolicLink()) return path.resolve(path.dirname(destination), fs.readlinkSync(destination)) === path.resolve(source)
   } catch {
     return false
   }
+  return record?.kind === 'file' && record.from === path.resolve(source) && matchesOverlayManifestRecord(destination, rel, record)
+}
+
+/** Link `source` at `dest`, and the record of what was left there: a copy of it, where one file cannot be linked (Windows, without special rights). */
+function linkedRecord(source: string, dest: string): OverlayManifestRecord {
+  if (linkEntry(source, dest) === 'link') return { kind: 'symlink', target: path.resolve(source) }
+  const bytes = fs.readFileSync(dest)
+  return { kind: 'file', sha256: sha256([bytes]), size: bytes.length }
 }
 
 function sha256(parts: readonly (string | Buffer)[]): string {
@@ -470,8 +480,9 @@ function authenticatedOverlayPaths(
 ): string[] {
   const owned: string[] = []
   const seen = new Set<string>()
-  // What the last user-scope pass merged into the managed local settings.
-  const carried = input.userScope ? readOverlayManifest(path.join(input.worktreePath, OVERLAY_MANIFEST))?.carried ?? null : null
+  // What the last user-scope pass left: the entries it had to copy, and what it merged into the managed local settings.
+  const scoped = input.userScope ? readOverlayManifest(path.join(input.worktreePath, OVERLAY_MANIFEST)) : null
+  const carried = scoped?.carried ?? null
   for (const candidate of candidates) {
     if (typeof candidate !== 'string') continue
     const rel = safeRelativePath(candidate)
@@ -516,7 +527,7 @@ function authenticatedOverlayPaths(
     } else {
       const destinationDigest = dereferencedDigest(destination)
       if (!destinationDigest) continue
-      if (!sources.some((source) => {
+      if (!isUserScopeEntry(input, rel, scoped?.records[rel]) && !sources.some((source) => {
         if (dereferencedDigest(source) === destinationDigest) return true
         // A bootstrap refresh is still an exact, reproducible source copy.
         if (![input.instructionsFilename, 'CLAUDE.md', 'AGENTS.md', 'GEMINI.md', '.kimi-code/AGENTS.md'].includes(rel) || !destinationStat.isFile()) return false
@@ -822,15 +833,16 @@ function applyManagedLocalSettings(
 
 /**
  * Remove what `applyUserScopeOverlay` carried: authenticated links into the
- * person's user scope and the instructions rule (left when an agent changed
+ * person's user scope (or their copies) and the instructions rule (left when an agent changed
  * it; it stays commit-excluded). Returns the removed paths.
  */
 function removeCarriedUserScope(input: WorktreeOverlayInput, prior: readonly string[], warnings: string[]): Set<string> {
   const removed = new Set<string>()
-  let manifest: OverlayManifest | null | undefined
+  const manifest = readOverlayManifest(path.join(input.worktreePath, OVERLAY_MANIFEST))
   for (const rel of prior) {
     const target = path.join(input.worktreePath, ...rel.split('/'))
-    if (isUserScopeLink(input, rel)) {
+    const record = manifest?.records[rel]
+    if (isUserScopeEntry(input, rel, record)) {
       try {
         fs.unlinkSync(target)
         removed.add(rel)
@@ -840,8 +852,6 @@ function removeCarriedUserScope(input: WorktreeOverlayInput, prior: readonly str
       continue
     }
     if (rel !== USER_INSTRUCTIONS_RULE_PATH || input.providerDir !== '.claude') continue
-    if (manifest === undefined) manifest = readOverlayManifest(path.join(input.worktreePath, OVERLAY_MANIFEST))
-    const record = manifest?.records[rel]
     if (!record || !matchesOverlayManifestRecord(target, rel, record)) continue
     try {
       fs.unlinkSync(target)
@@ -1068,9 +1078,8 @@ function ensureLocalDirectory(worktreePath: string, relDir: string, manifest: Ov
         const childRel = `${rel}/${name}`
         const childTarget = path.join(record.target, name)
         try {
-          fs.symlinkSync(childTarget, path.join(abs, name))
+          manifest.records[childRel] = linkedRecord(childTarget, path.join(abs, name))
           manifest.paths.push(childRel)
-          manifest.records[childRel] = { kind: 'symlink', target: childTarget }
         } catch (err) {
           warnings.push(`failed to link ${childRel}: ${errMsg(err)}`)
         }
@@ -1211,16 +1220,20 @@ export function applyUserScopeOverlay(worktreePath: string, input: UserScopeOver
         const rel = `${relDir}/${name}`
         wanted.add(rel)
         const dest = path.join(worktreePath, ...rel.split('/'))
-        if (lstatSafe(dest)) continue // ours already, or the checkout's / the project's entry (it wins)
         const source = path.join(sourceDir, name)
+        const record = manifest.records[rel]
+        // A copy of ours follows the file it is of.
+        const stale = record?.kind === 'file' && isUserScopeEntry(scoped, rel, record) && fileDigest(source) !== record.sha256
+        if (lstatSafe(dest) && !stale) continue // ours already, or the checkout's / the project's entry (it wins)
         try {
-          fs.symlinkSync(source, dest, process.platform === 'win32' && isDir(source) ? 'junction' : undefined)
+          if (stale) fs.unlinkSync(dest)
+          const made = linkedRecord(source, dest)
+          manifest.records[rel] = made.kind === 'file' ? { ...made, from: path.resolve(source) } : made
         } catch (err) {
           result.warnings.push(`failed to link ${rel}: ${errMsg(err)}`)
           continue
         }
         if (!manifest.paths.includes(rel)) manifest.paths.push(rel)
-        manifest.records[rel] = { kind: 'symlink', target: path.resolve(source) }
         result.linked.push(rel)
         changed = true
       }
@@ -1228,7 +1241,7 @@ export function applyUserScopeOverlay(worktreePath: string, input: UserScopeOver
   }
   // 2. Links no longer wanted (carrying off, an entry the person removed).
   for (const rel of [...manifest.paths]) {
-    if (wanted.has(rel) || !isUserScopeLink(scoped, rel)) continue
+    if (wanted.has(rel) || !isUserScopeEntry(scoped, rel, manifest.records[rel])) continue
     try {
       fs.unlinkSync(path.join(worktreePath, ...rel.split('/')))
     } catch (err) {

@@ -9,7 +9,7 @@ import type { SyncProblem } from '../lib/types'
 const DETAILED: ReadonlySet<string> = new Set(['bad_request', 'server', 'refused', 'other_repository', 'clone_failed', 'folder', 'numbers_taken', 'unreachable'])
 
 /** Why nothing can be put in a profile, when it is the profile itself: the words of `SyncProblem`. */
-const PROFILE_PROBLEMS: ReadonlySet<string> = new Set(['format', 'too_large', 'full', 'no_key', 'local', 'number'] satisfies Array<SyncProblem['code']>)
+const PROFILE_PROBLEMS: ReadonlySet<string> = new Set(['format', 'too_large', 'full', 'no_key', 'local', 'number', 'waiting_key', 'waiting_seal', 'older_cloud'] satisfies Array<SyncProblem['code']>)
 /** Behind these two may come a code of the cloud's server ("internal"), which says nothing to a person. */
 const codeOnly = ({ code, detail }: CloudError): boolean => (code === 'server' || code === 'refused') && /^[a-z]+(_[a-z]+)*$/.test(detail)
 

@@ -18,6 +18,8 @@ Protocol: Core's `docs/agent-sessions/protocol.md`; how Desktop uses it: [agent 
 | Wire types Desktop consumes, contract drift check | [domain/protocol.ts](domain/protocol.ts) |
 | Typed protocol errors | [domain/errors.ts](domain/errors.ts) |
 | Core events → surface-neutral projection operations (dedupe, gaps) | [domain/projection.ts](domain/projection.ts) |
+| What a turn says and does: where each thing begins and ends | [domain/turn-pieces.ts](domain/turn-pieces.ts) |
+| What is told of a group of calls (kinds, lines, failures, time) | [domain/turn-work.ts](domain/turn-work.ts) |
 | Host supervision policy (start, backoff, degrade, retry, stop) | [domain/host-state.ts](domain/host-state.ts) |
 | Turn telemetry line (cost, context share, live sub-agents) | [domain/turn-telemetry.ts](domain/turn-telemetry.ts) |
 | Automatic session renewal decision (`decideRenewal`: none, pending, renew; thresholds and safe point) | [domain/renewal-policy.ts](domain/renewal-policy.ts), settings shape in [shared/session-renewal-settings.ts](../../shared/session-renewal-settings.ts) |

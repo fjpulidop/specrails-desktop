@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '../../../../te
 import { OPEN_APP_SETTINGS_EVENT } from '../../../../lib/app-settings-events'
 import { cloudStore } from '../../lib/cloud-store'
 import type { CloudView } from '../../lib/types'
-import { cloudView, fakeCloud, profile } from '../../lib/__tests__/cloud-fixtures'
+import { cloudProject, cloudView, fakeCloud, profile } from '../../lib/__tests__/cloud-fixtures'
 
 const openExternalUrl = vi.hoisted(() => vi.fn(async () => true))
 vi.mock('../../../../lib/tauri-shell', () => ({ openExternalUrl, isTauri: () => false }))
@@ -44,6 +44,16 @@ describe('the profile menu', () => {
     }
   })
 
+  it('is the way back to a profile that is being opened, also with the sidebar folded', async () => {
+    menu(cloudView({ projects: [cloudProject('shop', 'work', null), cloudProject('notes', 'work', null)], opening: { profileId: 'work', folder: '/code', running: true, items: [{ id: 'shop', name: 'shop', state: 'opening' }, { id: 'notes', name: 'notes', state: 'waiting' }] } }))
+    open()
+    expect(screen.getByTestId('profile-opening')).toHaveTextContent('Opening Work: 0 of 2')
+    fireEvent.click(screen.getByTestId('profile-opening'))
+    expect(await screen.findByTestId('open-profile-dialog')).toHaveTextContent('Opening Work')
+    fireEvent.click(screen.getByTestId('open-profile-leave'))
+    await waitFor(() => expect(screen.queryByTestId('open-profile-dialog')).toBeNull())
+  })
+
   it('chooses a profile', async () => {
     const server = menu(cloudView())
     open()
@@ -68,6 +78,11 @@ describe('the profile menu', () => {
     open()
     expect(screen.getByTestId('profile-local')).toHaveTextContent('Needs your attention')
     expect(screen.getByTestId('profile-work')).toHaveTextContent('Up to date')
+    // Signed out too, with the way to it.
+    act(() => cloudStore.apply(cloudView({ session: 'out', account: null, profiles: [], projects: [], conflicts: [clash] })))
+    expect(screen.getByTestId('profile-manage')).toHaveTextContent('1 change to decide')
+    act(() => cloudStore.apply(cloudView({ session: 'out', account: null, profiles: [], projects: [] })))
+    expect(screen.queryByTestId('profile-manage')).toBeNull()
   })
 
   it('says a computer is waiting to be let in, and goes where it is let in', () => {
@@ -88,6 +103,9 @@ describe('the profile menu', () => {
     expect(screen.queryByTestId('profile-all')).toBeNull()
     expect(screen.queryByTestId('profile-new')).toBeNull()
     expect(screen.getByTestId('profile-sign-in')).toHaveTextContent('To keep the projects you choose in step between your computers.')
+    fireEvent.click(screen.getByTestId('profile-privacy'))
+    expect(openExternalUrl).toHaveBeenCalledWith('https://specrails.dev/privacy')
+    open()
     fireEvent.click(screen.getByTestId('profile-sign-in'))
     await waitFor(() => expect(openExternalUrl).toHaveBeenCalledWith('https://github.test/login'))
     open()

@@ -4,7 +4,7 @@ import { Check, Copy, Square, SquareTerminal } from 'lucide-react'
 import { cn } from '../../../lib/utils'
 import { useCopyFeedback } from '../hooks/useCopyFeedback'
 import { useTerminals } from '../../terminals/context/TerminalsContext'
-import { openCommandRunInTerminal, stopCommandRun, useMissionCommandRun } from '../lib/mission-command-runs'
+import { goesOn, openCommandRunInTerminal, stopCommandRun, useMissionCommandRun } from '../lib/mission-command-runs'
 
 const BUTTON = 'flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-background/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary'
 
@@ -24,16 +24,20 @@ export function MissionCommandOutput({ runKey, conversationId }: { runKey: strin
   if (!run) return null
   const copyLabel = copied ? t('copied') : failed ? t('header.copyFailed') : t('runCommand.copy')
   const status = run.status === 'running' ? t('runCommand.running')
+    : run.status === 'stopping' ? t('runCommand.stopping')
     : run.status === 'stopped' ? t('runCommand.stopped')
     : run.exitCode ? t('runCommand.failed', { code: run.exitCode })
     : t('runCommand.done')
+  // It has been asked to end: pressing again does not ask.
+  const byForce = run.status === 'stopping'
+  const stopLabel = byForce ? t('runCommand.force') : t('runCommand.stop')
   return (
     <div className="mt-1 rounded-md border border-border/50 bg-surface/30" data-testid="agent-command-output" data-agent-interactive>
       {/* Same columns as the command block's Run and Copy above (right-8, right-1.5; the 1px is this box's border). */}
       <div className="flex items-center gap-0.5 py-0.5 pl-2 pr-[5px]">
         <span role="status" className="flex-1 text-xs text-muted-foreground">{status}</span>
-        {run.status === 'running' && run.sessionId && (
-          <button type="button" className={BUTTON} aria-label={t('runCommand.stop')} title={t('runCommand.stop')} onClick={() => stopCommandRun(terminals, runKey)}>
+        {goesOn(run) && run.sessionId && (
+          <button type="button" className={cn(BUTTON, byForce && 'text-destructive hover:text-destructive')} aria-label={stopLabel} title={stopLabel} onClick={() => void stopCommandRun(terminals, runKey)}>
             <Square className="h-3 w-3" aria-hidden />
           </button>
         )}

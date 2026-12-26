@@ -50,8 +50,8 @@ export function isAgentPolicyHookEnabled(): boolean {
 }
 
 /**
- * Cloud profiles (server/modules/cloud-profiles): signing in and keeping Specs and settings in step
- * between the person's computers. Default OFF until its server is published: set
+ * Cloud profiles (server/modules/cloud-profiles): signing in, the projects of a person in step between
+ * their computers, and their phones. Default OFF until its server is published: set
  * SPECRAILS_CLOUD_PROFILES="true" to turn it on, or SPECRAILS_CLOUD_URL to use another server
  * (development). With it off nothing is asked of the network and every project is a local one.
  */

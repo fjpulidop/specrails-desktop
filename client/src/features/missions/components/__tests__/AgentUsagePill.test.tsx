@@ -97,7 +97,7 @@ describe('AgentUsagePill', () => {
     expect(rows[2]).toHaveTextContent('on codex')
     expect(rows[2]).toHaveTextContent('$0.42')
     expect(rows[3]).toHaveTextContent('Not itemized')
-    expect(screen.getByTestId('agent-usage-prompt-only')).toHaveTextContent('does not itemize each sub-agent\'s output')
+    expect(screen.getByTestId('agent-usage-prompt-only')).toHaveTextContent('does not itemize each sub-agent’s output')
     // The main agent's memory is the section below, never a row bar.
     expect(within(rows[0]!).queryByTestId('agent-usage-row-memory')).toBeNull()
   })

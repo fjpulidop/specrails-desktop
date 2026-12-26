@@ -83,6 +83,7 @@ vi.mock('../../lib/agent-api', async (orig) => {
 import { AgentChatProvider, useAgentChat } from '../../context/AgentChatContext'
 import { AgentConversationView } from '../AgentConversationView'
 import * as liveHooks from '../../hooks/useAgentLive'
+import { turnEvents } from '../../lib/__tests__/turn-events'
 
 const renders = { app: 0, sidebar: 0 }
 /** Event-loop lag sampler: how long the main thread was blocked between 4ms ticks. */
@@ -180,9 +181,10 @@ describe('streaming concurrency harness', () => {
     reset()
     const lag = lagSampler()
     const TICKS = 60
+    const turns = ['c2', 'c3', 'c4'].map((id) => turnEvents(wsHandler, id, `turn-${id}`))
     for (let i = 0; i < TICKS; i++) {
-      for (const id of ['c2', 'c3', 'c4']) {
-        for (let k = 0; k < 3; k++) wsHandler({ type: 'agent_stream', conversationId: id, delta: `tok${i}-${k} ` })
+      for (const turn of turns) {
+        for (let k = 0; k < 3; k++) turn.say(`tok${i}-${k} `)
         await tick(0)
       }
       await tick(16)
@@ -205,9 +207,8 @@ describe('streaming concurrency harness', () => {
     await chatApi!.refreshConversations()
     await until(() => chatApi!.conversations.length === 4)
     let n = 0
-    const timer = setInterval(() => {
-      for (const id of ['c2', 'c3', 'c4']) wsHandler({ type: 'agent_stream', conversationId: id, delta: `t${n++} ` })
-    }, 16)
+    const turns = ['c2', 'c3', 'c4'].map((id) => turnEvents(wsHandler, id, `turn-${id}`))
+    const timer = setInterval(() => { for (const turn of turns) turn.say(`t${n++} `) }, 16)
     await tick(200)
     reset()
     requests.length = 0
@@ -238,14 +239,15 @@ describe('streaming concurrency harness', () => {
     await tick(300)
     reset()
     const lag = lagSampler()
+    const turn = turnEvents(wsHandler, 'c1')
     for (let i = 0; i < 60; i++) {
-      for (let k = 0; k < 3; k++) wsHandler({ type: 'agent_stream', conversationId: 'c1', delta: `word${i}-${k} ` })
+      for (let k = 0; k < 3; k++) turn.say(`word${i}-${k} `)
       await tick(16)
     }
     await tick(400)
     metrics.activeTokens = { events: 180, lag: lag.stop(), appRenders: renders.app, sidebarRenders: renders.sidebar, markdownRenders: markdownRenders.count }
     expect(document.body.textContent).toContain('word0-0')
-    // Settled messages are memoised: markdown renders only for the live bubble.
+    // Settled messages are memoised: markdown renders only for the one that grows.
     expect(markdownRenders.count).toBeLessThan(400)
   }, 60000)
 
@@ -298,16 +300,16 @@ describe('streaming concurrency harness', () => {
     await until(() => chatApi?.active?.id === 'c1' && chatApi.messages.length === 160)
     await until(() => markdownRenders.count >= 80)
     const paragraph = (i: number) => `Paragraph ${i}: ${'the agent explains what it changed and why. '.repeat(10)}\n\n`
-    for (let i = 0; i < 40; i++) wsHandler({ type: 'agent_stream', conversationId: 'c1', delta: paragraph(i) })
-    await tick(800) // the smoothed reveal catches up with the 18 KB burst
+    const turn = turnEvents(wsHandler, 'c1')
+    for (let i = 0; i < 40; i++) turn.say(paragraph(i))
     await until(() => document.body.textContent?.includes('Paragraph 39') === true, 20000)
-    // The smoothed reveal and backfill finish late on slow CI runners: measure
-    // only once they stop rendering, so the count is the live tail's alone.
+    // The text comes out at its rhythm and the older rows mount late on slow CI runners: measure
+    // only once they stop rendering, so the count is of what grows alone.
     await settled()
     reset()
     const FRAMES = 40
     for (let i = 0; i < FRAMES; i++) {
-      wsHandler({ type: 'agent_stream', conversationId: 'c1', delta: `live${i} ` })
+      turn.say(`live${i} `)
       await tick(16)
     }
     await tick(300)
@@ -325,9 +327,11 @@ describe('streaming concurrency harness', () => {
     await until(() => markdownRenders.count >= 80)
     await settled()
     reset()
-    wsHandler({ type: 'agent_stream', conversationId: 'c1', delta: 'Working' })
+    const turn = turnEvents(wsHandler, 'c1')
+    turn.say('Working')
     await tick(300)
-    wsHandler({ type: 'agent_done', conversationId: 'c1', messageId: 'done-1', fullText: 'All done' })
+    turn.close()
+    turn.done()
     await tick(400)
     metrics.turnBoundary = { markdownRenders: markdownRenders.count }
     // 80 assistant rows would re-parse on each boundary if rows followed the in-flight flag.

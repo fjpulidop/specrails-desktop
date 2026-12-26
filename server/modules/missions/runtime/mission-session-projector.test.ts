@@ -18,8 +18,9 @@ import type { DbInstance } from '../../../db'
 import '../../../providers'
 import { getAdapter } from '../../../providers/registry'
 import { initialProjection, reduceEnvelope, type ProjectionState, type SessionEvent } from '../../agent-sessions'
-import { createAgentConversation, listAgentMessages } from '../../agents/runtime/agent-store'
+import { createAgentConversation, listAgentMessages, updateAgentConversation } from '../../agents/runtime/agent-store'
 import { ensureSessionCursor, getSessionContextUsage, getSessionCursor, listSubagents, pageSubagentEvents, resetSessionProjection } from './agent-session-store'
+import { liveTurnEnded, liveTurnOf } from './mission-live'
 import { MissionSessionProjector } from './mission-session-projector'
 
 const at = (second: number) => `2026-10-07T10:00:${String(second).padStart(2, '0')}.000Z`
@@ -129,16 +130,48 @@ describe('MissionSessionProjector', () => {
       feed([{ type: 'turn.completed', turnId: 'u2', status: 'completed', text: 'Working… done', usage: usage(0.5) }])
       expect(db.prepare('SELECT origin, total_cost_usd FROM agent_invocations WHERE conversation_id = ?').all(conversationId)).toEqual([{ origin: 'user', total_cost_usd: 0.5 }])
       expect(listAgentMessages(db, conversationId)).toMatchObject([{ content: 'Working… done', core_turn_id: 'u2' }])
-      // A user turn whose runner settled normally stays the manager's.
+      // One whose runner followed it to its end is written and counted here like all the rest: only the end is the manager's to say.
       feed([
         { type: 'turn.started', turnId: 'u3', origin: 'user', inputIds: ['in-3'] },
         { type: 'turn.completed', turnId: 'u3', status: 'completed', text: 'mine', usage: usage(0.1) },
       ])
-      expect(listAgentMessages(db, conversationId)).toHaveLength(1)
+      expect(listAgentMessages(db, conversationId).map(({ content }) => content)).toEqual(['Working… done', 'mine'])
+      expect(db.prepare('SELECT total_cost_usd FROM agent_invocations WHERE conversation_id = ?').pluck().all(conversationId)).toEqual([0.5, 0.1])
+      expect(broadcasts.filter((message) => message.type === 'agent_turn_done').map((message) => message.turnId)).toEqual(['u2'])
     })
   })
 
-  it('persists sub-agents and continuation turns, leaves user turns to the manager and advances the cursor atomically', () => {
+  it('prices the turns it records by how long their requests were, never by what they add up to', () => {
+    conversationId = createAgentConversation(db, { provider: 'codex', model: 'gpt-6.2-sol' }).id
+    ensureSessionCursor(db, conversationId, conversationId, 'global')
+    state = initialProjection(conversationId)
+    projector = new MissionSessionProjector(conversationId, { db, broadcast: () => undefined, adapterFor: getAdapter, detachedInput: () => true })
+    const million = { inputTokens: 1_000_000, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: null, totalTokens: null, costUsd: null, costEstimated: false, model: 'gpt-6.2-sol' }
+    const turn = (turnId: string, origin: 'user' | 'subagent', context: { usedTokens: number; windowTokens: number; model: string } | undefined) => [
+      { type: 'turn.started', turnId, origin, inputIds: origin === 'user' ? [`in-${turnId}`] : [], ...(origin === 'subagent' ? { trigger: { subagentIds: [] } } : {}) },
+      { type: 'turn.completed', turnId, status: 'completed', text: 'ok', usage: million, ...(context ? { context } : {}) },
+    ] as Array<Omit<SessionEvent, 'at'>>
+    const context = (usedTokens: number) => ({ usedTokens, windowTokens: 475_000, model: 'gpt-6.2-sol' })
+    // $2 per 1M up to 272K tokens of prompt and $4 past them.
+    feed(turn('short', 'user', context(172_000)))
+    feed(turn('crosses', 'subagent', context(372_000)))
+    feed(turn('long', 'user', context(400_000)))
+    feed(turn('not-measured', 'subagent', undefined))
+    expect(db.prepare('SELECT total_cost_usd AS usd, total_cost_usd_estimated AS estimated FROM agent_invocations WHERE conversation_id = ? ORDER BY rowid').all(conversationId))
+      .toEqual([{ usd: 2, estimated: 1 }, { usd: 3, estimated: 1 }, { usd: 4, estimated: 1 }, { usd: 2, estimated: 1 }])
+  })
+
+  it('counts a turn with the provider that ran it, also when the mission has gone to another one meanwhile', () => {
+    feed([
+      { type: 'session.opened', driver: 'claude', model: 'haiku', resumed: false, providerSessionRef: null },
+      { type: 'turn.started', turnId: 't1', origin: 'user', inputIds: ['u1'] },
+    ] as Array<Omit<SessionEvent, 'at'>>)
+    updateAgentConversation(db, conversationId, { provider: 'codex', model: null })
+    feed([{ type: 'turn.completed', turnId: 't1', status: 'completed', text: 'Done', usage: usage(0.02) }])
+    expect(db.prepare('SELECT provider, model FROM agent_invocations').all()).toEqual([{ provider: 'claude', model: 'haiku' }])
+  })
+
+  it('persists sub-agents and what every turn says and spends, and advances the cursor atomically', () => {
     feed([
       { type: 'session.process', state: 'started', generation: 1 },
       { type: 'session.phase', phase: 'turn' },
@@ -161,24 +194,24 @@ describe('MissionSessionProjector', () => {
 
     expect(getSessionCursor(db, conversationId)).toMatchObject({ lastSeq: 17, residentPhase: 'idle', processAlive: true, liveSubagents: 0 })
     const messages = listAgentMessages(db, conversationId)
-    // The user turn is not persisted here; only the continuation turn is.
-    expect(messages).toHaveLength(1)
-    expect(messages[0]).toMatchObject({ role: 'assistant', content: 'Sub-agent finished: SUBDONE', turn_origin: 'subagent', core_turn_id: 't2' })
+    expect(messages).toHaveLength(2)
+    expect(messages[0]).toMatchObject({ role: 'assistant', content: 'LAUNCHED', turn_origin: 'user', core_turn_id: 't1' })
+    expect(messages[1]).toMatchObject({ role: 'assistant', content: 'Sub-agent finished: SUBDONE', turn_origin: 'subagent', core_turn_id: 't2' })
     const [subagent] = listSubagents(db, conversationId)
     expect(subagent).toMatchObject({ subagentId: 'a1', phase: 'idle', resultSummary: 'SUBDONE', launchedInTurnId: 't1', agentType: 'general-purpose' })
     expect(pageSubagentEvents(db, conversationId, 'a1', 0, 10)).toMatchObject({ hasMore: false, events: [{ channel: 'text', delta: 'working…' }, { channel: 'tool', tool: { name: 'Bash' } }] })
     const invocation = db.prepare('SELECT origin, status, total_cost_usd, total_cost_usd_estimated, provider FROM agent_invocations WHERE conversation_id = ?').all(conversationId)
-    expect(invocation).toEqual([{ origin: 'subagent', status: 'success', total_cost_usd: 0.03, total_cost_usd_estimated: 0, provider: 'claude' }])
+    expect(invocation).toEqual([['user', 0.02], ['subagent', 0.03]].map(([origin, total_cost_usd]) => ({ origin, status: 'success', total_cost_usd, total_cost_usd_estimated: 0, provider: 'claude' })))
 
     const types = broadcasts.map((message) => message.type)
     expect(types).toContain('agent_subagent')
     expect(types).toContain('agent_subagent_event')
     expect(broadcasts.filter((message) => message.type === 'agent_turn_started')).toEqual([expect.objectContaining({ turnId: 't2', origin: 'subagent', triggeredBy: ['a1'] })])
-    expect(broadcasts.filter((message) => message.type === 'agent_stream').map((message) => message.turnId)).toEqual(['t2'])
-    expect(broadcasts.find((message) => message.type === 'agent_turn_done')).toMatchObject({ turnId: 't2', messageId: messages[0]!.id, status: 'completed' })
+    expect(broadcasts.filter((message) => message.type === 'agent_stream').map((message) => [message.turnId, message.origin, message.messageId])).toEqual([['t1', 'user', messages[0]!.id], ['t2', 'subagent', messages[1]!.id]])
+    expect(broadcasts.filter((message) => message.type === 'agent_turn_done')).toEqual([expect.objectContaining({ turnId: 't2', messageId: messages[1]!.id, status: 'completed' })])
   })
 
-  it('keeps what a background turn says before and after a tool call as two paragraphs, live and saved', () => {
+  it('keeps what a turn says before and after a tool call as two messages with the work between them, live and saved', () => {
     feed([
       { type: 'session.phase', phase: 'turn' },
       { type: 'turn.started', turnId: 't2', origin: 'subagent', inputIds: [], trigger: { subagentIds: [] } },
@@ -189,9 +222,12 @@ describe('MissionSessionProjector', () => {
       { type: 'turn.output', turnId: 't2', channel: 'text', delta: 'good.' },
       { type: 'turn.completed', turnId: 't2', status: 'completed', text: 'Checking it.All good.', usage: usage(0.01) },
     ])
-    expect(listAgentMessages(db, conversationId)[0]).toMatchObject({ content: 'Checking it.\n\nAll good.' })
-    expect(broadcasts.filter((message) => message.type === 'agent_stream').map((message) => message.delta).join('')).toBe('Checking it.\n\nAll good.')
-    expect(broadcasts.find((message) => message.type === 'agent_turn_done')).toMatchObject({ fullText: 'Checking it.\n\nAll good.' })
+    const rows = listAgentMessages(db, conversationId)
+    expect(rows.map(({ role, content }) => role === 'assistant' ? content : JSON.parse(content).kind)).toEqual(['Checking it.', 'turn-work', 'All good.'])
+    expect(JSON.parse(rows[1]!.content)).toMatchObject({ turnId: 't2', calls: 1, running: 0, did: [{ do: 'read', n: 1 }], session: conversationId, seq: [4, 5] })
+    expect(broadcasts.filter((message) => message.type === 'agent_stream').map(({ messageId, offset, delta }) => [messageId, offset, delta])).toEqual([[rows[0]!.id, 0, 'Checking it.'], [rows[2]!.id, 0, 'All '], [rows[2]!.id, 4, 'good.']])
+    expect(broadcasts.filter((message) => message.type === 'agent_message').map((message) => (message.message as { id: string }).id)).toEqual(rows.map(({ id }) => id))
+    expect(broadcasts.find((message) => message.type === 'agent_turn_done')).toMatchObject({ fullText: 'Checking it.\n\nAll good.', messageId: rows[2]!.id })
   })
 
   it('rolls back rows and cursor together when a write fails, and broadcasts nothing', () => {
@@ -215,6 +251,16 @@ describe('MissionSessionProjector', () => {
     expect(ended).toEqual([conversationId])
     expect(broadcasts.find((message) => message.type === 'agent_session_updated')).toMatchObject({ outcome: 'deferred', changes: { model: 'opus' } })
     expect(broadcasts.find((message) => message.type === 'agent_session_notice')).toMatchObject({ level: 'warning', code: 'illegal_transition' })
+  })
+
+  it('keeps that the provider is being tried again, for whoever opens the mission meanwhile, until it answers', () => {
+    feed([{ type: 'turn.started', turnId: 'u1', origin: 'user', inputIds: ['i1'] }, { type: 'provider.diagnostic', level: 'warning', code: 'illegal_transition', message: 'x' }])
+    expect(liveTurnOf(conversationId, 'person')?.isRetrying).toBe(false)
+    feed([{ type: 'provider.diagnostic', level: 'warning', code: 'provider.retrying', message: 'Reconnecting... 2/5' }])
+    expect(liveTurnOf(conversationId, 'person')?.isRetrying).toBe(true)
+    feed([{ type: 'turn.output', turnId: 'u1', channel: 'text', delta: 'Back' }])
+    expect(liveTurnOf(conversationId, 'person')?.isRetrying).toBe(false)
+    liveTurnEnded(conversationId, 'person')
   })
 
   it('ignores output for unknown sub-agents and continuation turns of a deleted conversation', () => {
@@ -310,6 +356,7 @@ describe('MissionSessionProjector', () => {
       { type: 'turn.started', turnId: 't1', origin: 'user', inputIds: ['u1'] },
       { type: 'turn.tool', turnId: 't1', toolUseId: 'r', name: 'Read', phase: 'started', input: { file_path: 'README.md' } },
       { type: 'turn.tool', turnId: 't1', toolUseId: 'td', name: 'TodoWrite', phase: 'started', input: { todos: [{ content: 'Minecart', status: 'in_progress' }] } },
+      { type: 'subagent.started', subagentId: 'sh1', parentId: null, kind: 'foreground', agentType: 'shell', description: 'npm test' },
       { type: 'subagent.started', subagentId: 'a1', parentId: null, kind: 'background', agentType: 'general-purpose', description: '[step 2] Build the poses' },
       { type: 'subagent.phase', subagentId: 'a1', phase: 'idle' },
     ])
@@ -369,7 +416,7 @@ describe('MissionSessionProjector', () => {
     expect(ended).toEqual([])
   })
 
-  it('attaches the images a background turn generated to its reply, skipping unusable files', () => {
+  it('keeps each image that a turn generated as a thing it said, skipping unusable files', () => {
     const imported: string[] = []
     projector = new MissionSessionProjector(conversationId, {
       db, broadcast: (message) => broadcasts.push(message), adapterFor: getAdapter,
@@ -383,9 +430,10 @@ describe('MissionSessionProjector', () => {
     ])
 
     expect(imported).toEqual(['/g/earth.png', '/g/missing.png'])
-    const [message] = listAgentMessages(db, conversationId)
-    expect(message).toMatchObject({ role: 'assistant', content: '', attachment_ids: ['att:/g/earth.png'], core_turn_id: 't9' })
-    expect(broadcasts.find((m) => m.type === 'agent_turn_done')).toMatchObject({ messageId: message!.id, attachmentIds: ['att:/g/earth.png'] })
+    const messages = listAgentMessages(db, conversationId)
+    expect(messages).toMatchObject([{ role: 'assistant', content: '', attachment_ids: ['att:/g/earth.png'], core_turn_id: 't9' }])
+    expect(broadcasts.filter((m) => m.type === 'agent_message').map((m) => (m.message as { id: string }).id)).toEqual([messages[0]!.id])
+    expect(broadcasts.find((m) => m.type === 'agent_turn_done')).toMatchObject({ messageId: messages[0]!.id })
   })
 
   it('saves and restores the projected state through the pump (a restart replays only what is newer)', async () => {

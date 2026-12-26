@@ -305,7 +305,7 @@ export interface WelcomeResult {
 
 export interface DataChannelPeerDeps {
   /** The reused push/control fan-out. */
-  bridge: { attach(ws: SocketLike, deviceId: string): void }
+  bridge: { attach(ws: SocketLike, deviceId: string): void; tellMissionsNow?(): void }
   /** Validate the pairing secret and register the device; returns the welcome. */
   registerDevice: (input: {
     secret: string
@@ -707,6 +707,8 @@ export class DataChannelPeer {
         const method = typeof msg.method === 'string' ? msg.method : 'GET'
         const path = typeof msg.path === 'string' ? msg.path : ''
         const r = await this._deps.rpcDispatch({ method, path, body: msg.body, token: this._token })
+        // What a read of a mission already has goes before it: an app that adds what arrives to what it read would have it twice.
+        if (path.endsWith('/specrails_missions')) this._deps.bridge.tellMissionsNow?.()
         this._send({ type: 'rpc_result', id, status: r.status, json: r.json })
         return
       }

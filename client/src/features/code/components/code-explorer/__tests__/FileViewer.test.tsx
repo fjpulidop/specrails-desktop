@@ -139,7 +139,7 @@ describe('FileViewer', () => {
     // Switch to the raw Log view → the classic provenance timeline.
     fireEvent.click(screen.getByText('Log'))
     expect(screen.getByTestId('file-provenance-timeline')).toBeInTheDocument()
-    expect(screen.getByText('spec #42')).toBeInTheDocument()
+    expect(screen.getByText('Spec #42')).toBeInTheDocument()
     expect(screen.getByText('job-abcdef12')).toBeInTheDocument()
     expect(screen.queryByTestId('construction-story')).not.toBeInTheDocument()
     // Back to Story.

@@ -8,7 +8,7 @@ Au premier lancement, Specrails suit la langue de votre système d'exploitation.
 
 ## Séparer la langue du contenu du projet
 
-Changer l'interface ne traduit pas automatiquement le code source, les specs existantes ni les réponses du fournisseur. Indiquez la langue de réponse voulue quand elle compte pour la mission, et laissez les identifiants techniques inchangés.
+Changer l'interface ne traduit pas automatiquement le code source, les Specs existantes ni les réponses du fournisseur. Indiquez la langue de réponse voulue quand elle compte pour la mission, et laissez les identifiants techniques inchangés.
 
 Les explications de fichiers générées enregistrent leur langue et leurs métadonnées de génération. Régénérez une explication quand vous en avez besoin dans une autre langue, plutôt que de supposer qu'une ancienne réponse en cache a changé avec l'interface.
 

@@ -45,7 +45,7 @@ Targets are single-line and capped at 512 characters.
 
 | Source | Where | Notes |
 | --- | --- | --- |
-| Mission Core sessions | `MissionSessionProjector` | `turn.tool` (role `mission`) and sub-agent tool output (role `subagent`), recorded after the projection commit, in the mission's pinned project. A Spec's build session is projected the same way |
+| Mission Core sessions | `MissionSessionProjector` | `turn.tool` (role `mission`) and sub-agent tool output (role `subagent`), recorded after the projection commit, in the mission's pinned project. A Spec's build session is projected the same way. Core names the tools of Codex its own way (`commandExecution`, `fileChange`, `<server>.<tool>`) |
 | Mission native sessions | `AgentChatManager` | Adapter tool-use previews (truncated input; paths are recovered when visible) |
 | Mission MCP calls | `recordMissionMcpAction` in the v2 registry (`server/mcp/v2/core/registry.ts`) and in `registerTieredTool` (`specrails_mission`) | Only first-party (capability-bearing) calls of a pinned project; external MCP clients leave no rows |
 | In-turn policy denials | stream taps, `MissionSessionProjector`, `AgentChatManager`, denial spool | Source `policy-hook`, target `denied by policy (<rule>): <attempted target>`, recorded next to the attempt; see [agent policy and continuity](agent-policy-and-continuity.md#reporting-a-denial) |

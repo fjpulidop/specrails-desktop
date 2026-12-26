@@ -8,7 +8,7 @@ import request from 'supertest'
 import { addProject, initDesktopDb } from '../../../desktop-db'
 import type { DbInstance } from '../../../db'
 import { createAgentConversation } from '../../agents/runtime/agent-store'
-import type { AgentChatManager } from './agent-chat-manager'
+import { AgentChatManager } from './agent-chat-manager'
 import { createAgentChatRouter } from './agent-chat-router'
 import { createMissionFileSearch, FILE_LISTING_TTL_MS, fuzzyPathScore, rankMissionFiles, type MissionFileRoot } from './mission-file-search'
 import { toolInputDetail, TOOL_DETAIL_MAX_CHARS } from './mission-tool-detail'
@@ -92,6 +92,18 @@ describe('GET /api/agent/conversations/:id/files', () => {
     const intent = await request(app()).get(`/api/agent/conversations/${mission.id}/files?q=lim`)
     expect(intent.body.scope).toBe('worktree')
     expect(search).toHaveBeenLastCalledWith([{ repositoryId: 'primary-p1', repositoryName: 'shop', path: '/tmp/wt/shop', worktree: true }], 'lim', 20)
+  })
+
+  it('the pictures that a mission shows are looked for in the same folders', async () => {
+    addProject(db, { id: 'p1', slug: 'shop', name: 'shop', path: os.tmpdir() })
+    const mission = createAgentConversation(db, { pinnedProjectId: 'p1' }), manager = new AgentChatManager(() => {}, db, 4200)
+    try {
+      expect(manager.folders(mission.id)).toEqual([os.tmpdir()])
+      expect(manager.folders(createAgentConversation(db, {}).id)).toEqual([])
+      // While it builds a Spec, only its worktrees: what is in the project is not what it has done.
+      manager.setFlowTurnContext({ forConversation: () => ({ flowId: 'f1', cwd: '/w/shop', worktrees: [{ name: 'shop', path: '/w/shop' }, { name: 'web', path: '/w/web' }] }) } as unknown as Parameters<AgentChatManager['setFlowTurnContext']>[0])
+      expect(manager.folders(mission.id)).toEqual(['/w/shop', '/w/web'])
+    } finally { await manager.shutdown() }
   })
 
   it('validates the query, the mission and a mission without a project', async () => {

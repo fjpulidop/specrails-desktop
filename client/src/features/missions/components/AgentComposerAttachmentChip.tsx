@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Paperclip, X } from 'lucide-react'
-import { fetchAgentAttachmentBlob, type AgentAttachment } from '../lib/agent-api'
+import { useAttachmentPicture } from '../hooks/useAttachmentPicture'
+import type { AgentAttachment } from '../lib/agent-api'
 import { formatBytes, isImageAttachment } from '../lib/attachment-display'
 import { LiveDot } from '../../../components/ui/live-dot'
 import { MediaLightbox } from '../../../components/AttachmentPreviewLightbox'
@@ -31,29 +32,9 @@ export function AgentComposerAttachmentChip({
   const { t } = useTranslation('agent')
   const image = isImageAttachment(attachment) && conversationId !== null
   const [viewing, setViewing] = useState(false)
-  const [objectUrl, setObjectUrl] = useState<string | null>(null)
-  const [failed, setFailed] = useState(false)
+  const { src: objectUrl, error } = useAttachmentPicture(conversationId, image ? attachment.id : null)
 
-  useEffect(() => {
-    if (!image || !conversationId) return
-    let disposed = false
-    let url: string | null = null
-    fetchAgentAttachmentBlob(conversationId, attachment.id)
-      .then((blob) => {
-        if (disposed) return
-        url = URL.createObjectURL(blob)
-        setObjectUrl(url)
-      })
-      .catch(() => {
-        if (!disposed) setFailed(true)
-      })
-    return () => {
-      disposed = true
-      if (url) URL.revokeObjectURL(url)
-    }
-  }, [image, conversationId, attachment.id])
-
-  if (image && !failed) {
+  if (image && error === null) {
     return (
       <span
         className="group relative inline-flex h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-border/60 bg-surface/70"

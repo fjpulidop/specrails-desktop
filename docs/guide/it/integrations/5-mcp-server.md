@@ -20,7 +20,9 @@ Specrails si aggiunge alla configurazione del client, conserva una copia di back
 
 **Chiedi prima di spendere** (nello stesso pannello) è l’importo oltre il quale un assistente deve chiederti prima di avviare un lavoro a pagamento; consegne, pull request ed eliminazioni chiedono sempre. Gli assistenti ricevono un unico insieme compatto di 11 strumenti, con i passi successivi suggeriti e risposte nella tua lingua. Anche le tue missioni usano questo insieme.
 
-Ogni decisione ti arriva come un breve menu con l’opzione consigliata per prima. Prima di qualsiasi cosa irreversibile, o di un lavoro a pagamento oltre il tuo limite, l’assistente mostra un’anteprima e chiede; il tuo sì vale solo per quell’azione esatta. Il server MCP vive dentro l’app e ascolta solo sulla tua macchina, quindi Specrails deve essere in esecuzione; chiudere la finestra lo lascia in esecuzione nell’area di notifica.
+Ogni decisione ti arriva come un breve menu con l’opzione consigliata per prima. Prima di qualsiasi cosa irreversibile, o di un lavoro a pagamento oltre il tuo limite, l’assistente mostra un’anteprima e chiede; il tuo sì vale solo per quell’azione esatta. Il server MCP vive dentro l’app e ascolta solo sulla tua macchina, quindi Specrails deve essere in esecuzione; chiudere la finestra lo lascia in esecuzione nella barra dei menu su un Mac, e nell’area di notifica su Windows e Linux.
+
+Con un profilo nel cloud, un assistente può anche vedere che cosa fanno gli altri tuoi computer e chiedere loro del lavoro. Ha bisogno ogni volta del tuo sì per far entrare un computer, per [chiedere qualcosa a un altro](../cloud/3-ask-another-computer.md), per continuare qui ciò che sta costruendo, per togliere un progetto dal cloud e per eliminare un profilo o l’account. Un computer accetta richieste solo se lo hai permesso nella sua finestra.
 
 ## Usare i tuoi server MCP nelle missioni
 
@@ -38,7 +40,7 @@ Un progetto possiede un unico insieme di Spec. Una Spec può nominare più repos
 
 ### Definire e costruire una Spec
 
-La conversazione di una missione definisce un Intent; tu lo salvi come Spec con i suoi criteri di accettazione. Poi un agente la costruisce, dal vivo in quella conversazione o da solo su un rail con le sue regole, e la consegna passa per un controllo di ogni criterio e una revisione indipendente. Un assistente legge una Spec con `specrails_specs` (`record`) e la attende con `specrails_wait`; modificare una Spec resta compito tuo.
+La conversazione di una missione definisce un Intent; con il tuo sì diventa una Spec. Poi un agente la costruisce, dal vivo in quella conversazione o da solo su un rail con le sue regole, e la consegna passa per un controllo di ogni criterio e una revisione indipendente. Un assistente legge una Spec con `specrails_specs` (`record`) e la attende con `specrails_wait`; il sì, e ogni modifica della Spec, restano compito tuo.
 
 ### Leggere il risultato
 

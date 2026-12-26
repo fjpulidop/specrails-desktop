@@ -31,6 +31,13 @@ function anchorsOf(file: string): string[] {
   return anchors
 }
 
+/** What every language has in common: the level and the anchor of each heading, and where the links go. */
+function outlineOf(file: string): string[] {
+  const text = fs.readFileSync(file, 'utf8').replace(/^```[\s\S]*?^```/gm, '')
+  const headings = [...text.matchAll(/^(#{1,6})\s.*?(\{#[a-z0-9-]+\})?\s*$/gm)].map(([, level, anchor = '']) => level + anchor)
+  return [...headings, ...[...text.matchAll(/\]\(([^)\s]+)\)/g)].map(([, target]) => target).sort()]
+}
+
 describe('help topics', () => {
   const topics = Object.entries(HELP_TOPICS) as [HelpTopicId, (typeof HELP_TOPICS)[HelpTopicId]][]
 
@@ -60,13 +67,14 @@ describe('help topics', () => {
   }
 
   for (const lang of LANGUAGE_IDS) {
-    it(`${lang}: every link between guide pages names a page that exists`, () => {
+    it(`${lang}: every link between guide pages names a page and an anchor that exist`, () => {
       const dead: string[] = []
       for (const category of fs.readdirSync(path.join(GUIDE_ROOT, lang))) {
         const dir = path.join(GUIDE_ROOT, lang, category)
         for (const file of fs.readdirSync(dir)) {
-          for (const [, target] of fs.readFileSync(path.join(dir, file), 'utf8').matchAll(/\]\((?!#|[a-z][a-z0-9+.-]*:)([^)#?\s]+)[^)]*\)/gi)) {
-            if (!fs.existsSync(path.join(dir, target))) dead.push(`${lang}/${category}/${file}: ${target}`)
+          for (const [, target, anchor] of fs.readFileSync(path.join(dir, file), 'utf8').matchAll(/\]\((?!#|[a-z][a-z0-9+.-]*:)([^)#?\s]+)(?:#([^)\s]+))?[^)]*\)/gi)) {
+            const page = path.join(dir, target)
+            if (!fs.existsSync(page) || (anchor && !anchorsOf(page).includes(anchor))) dead.push(`${lang}/${category}/${file}: ${target}${anchor ? `#${anchor}` : ''}`)
           }
         }
       }
@@ -74,9 +82,12 @@ describe('help topics', () => {
     })
   }
 
-  it('every language has every page', () => {
+  it('every language has every page, with the same headings and links', () => {
     const pages = (lang: string) => fs.readdirSync(path.join(GUIDE_ROOT, lang)).flatMap((category) => fs.readdirSync(path.join(GUIDE_ROOT, lang, category)).map((file) => `${category}/${file}`)).sort()
-    for (const lang of LANGUAGE_IDS) expect(pages(lang), lang).toEqual(pages('en'))
+    for (const lang of LANGUAGE_IDS) {
+      expect(pages(lang), lang).toEqual(pages('en'))
+      for (const page of pages('en')) expect(outlineOf(path.join(GUIDE_ROOT, lang, page)), `${lang}/${page}`).toEqual(outlineOf(path.join(GUIDE_ROOT, 'en', page)))
+    }
   })
 
   it('every topic has a human name for the accessible label', () => {

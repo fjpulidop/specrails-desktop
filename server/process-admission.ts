@@ -65,6 +65,9 @@ export function beginAppProcessQuiescence(): void {
   appGeneration += 1
 }
 
+/** Whatever is cut from here on, closing cut it: it did not fail, and is gone on with, or told, once Specrails opens again. */
+export const isAppClosing = (): boolean => !appOpen
+
 /** Invalidate all earlier continuations and reject new work for one project. */
 export function beginProjectProcessQuiescence(projectId: string): void {
   closedProjects.add(projectId)

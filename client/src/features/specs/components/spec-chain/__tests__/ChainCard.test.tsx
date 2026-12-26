@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '../../../../../test-utils'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '../../../../../test-utils'
 
 vi.mock('../../../../../hooks/useSharedWebSocket', () => ({ useSharedWebSocket: () => ({ registerHandler: vi.fn(), unregisterHandler: vi.fn(), connectionStatus: 'connected' }) }))
 const notifyError = vi.fn()
@@ -7,7 +7,9 @@ vi.mock('../../../../../lib/notify-error', () => ({ notifyError: (...args: unkno
 
 import { OPEN_MISSION_EVENT } from '../../../../../lib/mission-events'
 import { specChainsStore } from '../../../lib/spec-chains-store'
-import type { SpecChain } from '../../../lib/spec-record'
+import { specStandingStore } from '../../../lib/spec-standing-store'
+import { specSummariesStore } from '../../../lib/spec-summaries-store'
+import type { SpecChain, SpecSummary } from '../../../lib/spec-record'
 import { AddToChainDialog } from '../AddToChainDialog'
 import { ChainCard } from '../ChainCard'
 import { ChainChip } from '../ChainChip'
@@ -21,7 +23,7 @@ const card = (chain: SpecChain, onOpenSpec = vi.fn()) => { chains = [chain]; con
 const menu = async (trigger: string, item: string): Promise<void> => { fireEvent.click(screen.getByTestId(trigger)); fireEvent.click(await screen.findByTestId(item)) }
 const last = (calls: Call[]): Call | undefined => calls[calls.length - 1]
 
-beforeEach(() => { specChainsStore.reset(); notifyError.mockReset(); opened = []; chains = []; window.addEventListener(OPEN_MISSION_EVENT, hearOpen) })
+beforeEach(() => { specChainsStore.reset(); specSummariesStore.reset(); specStandingStore.reset(); notifyError.mockReset(); opened = []; chains = []; window.addEventListener(OPEN_MISSION_EVENT, hearOpen) })
 afterEach(() => { window.removeEventListener(OPEN_MISSION_EVENT, hearOpen) })
 
 describe('a chain, as it is shown', () => {
@@ -43,6 +45,17 @@ describe('a chain, as it is shown', () => {
     expect(within(rows[2]!).getByTestId('chain-member-more-13')).toBeInTheDocument()
     expect(screen.getByTestId('chain-hold')).toBeInTheDocument()
     expect(screen.queryByTestId('chain-launch')).toBeNull()
+  })
+
+  it('says that its next steps are being written, while one of its Specs has what comes after it asked for', async () => {
+    const chain = chainOf({ state: 'running', standing: 'working', current: 11, members: [member(11, 'building'), member(12, 'intent')] }), summary = (rest?: object) => ({ id: 11, state: 'building', ...(rest ? { rest } : {}) }) as unknown as SpecSummary
+    card(chain)
+    await act(() => specSummariesStore.ensure('p1'))
+    expect(screen.queryByTestId('chain-rest')).not.toBeInTheDocument()
+    act(() => specSummariesStore.apply('p1', summary({ state: 'writing' })))
+    expect(screen.getByTestId('chain-rest')).toHaveTextContent('The next steps are being written.')
+    act(() => specSummariesStore.apply('p1', summary()))
+    expect(screen.queryByTestId('chain-rest')).not.toBeInTheDocument()
   })
 
   it('has every Intent of a plan settled at once, says how far it is, and what each Spec got', async () => {
@@ -67,6 +80,19 @@ describe('a chain, as it is shown', () => {
     expect(screen.getByTestId('chain-member-auto-check')).toHaveTextContent('Needs you')
   })
 
+  it('says whose turn it is when that one still needs something from them', () => {
+    const { onOpenSpec } = card(chainOf({ state: 'running', standing: 'asks', done: 1, current: 12, members: [member(11, 'delivered', { finished: true }), member(12, 'intent'), member(13, 'saved')] }))
+    expect(screen.getByTestId('chain-standing')).toHaveTextContent('Needs your answer')
+    expect(screen.getByTestId('chain-note')).toHaveTextContent('It is the turn of #12, and it needs something from you before it is built.')
+    fireEvent.click(within(screen.getAllByTestId('chain-member')[1]!).getByRole('button', { name: 'Open #12' }))
+    expect(onOpenSpec).toHaveBeenCalledWith(12)
+  })
+
+  it('says which of the later ones ask something, that they may answer before its turn', () => {
+    card(chainOf({ state: 'running', standing: 'working', current: 11, members: [member(11, 'building'), member(12, 'intent', { asks: 1 }), member(13, 'intent')] }))
+    expect(screen.getAllByTestId('chain-member').map((row) => within(row).queryByTestId('chain-member-line')?.textContent ?? null)).toEqual([null, 'One question waits for you', null])
+  })
+
   it('names what waits for the person: a Spec that stopped, or why Specrails held it', () => {
     const { unmount } = render(<ChainCard projectId="p1" chain={chainOf({ state: 'running', standing: 'stopped', current: 12, members: [member(11, 'closed', { finished: true }), member(12, 'stopped', { stop: { rule: 'budget', reason: 'r', at: '' } }), member(13, 'saved', { waitsFor: 12 })] })} />)
     expect(screen.getByTestId('chain-note')).toHaveTextContent('#12 stopped. The Specs behind it wait until it goes on.')
@@ -75,6 +101,16 @@ describe('a chain, as it is shown', () => {
     render(<ChainCard projectId="p1" chain={chainOf({ state: 'held', standing: 'held', heldReason: 'Spec #11 could not be started: no checkout.' })} />)
     expect(screen.getByTestId('chain-note')).toHaveTextContent('Specrails held it: Spec #11 could not be started: no checkout.')
     expect(screen.getByTestId('chain-launch-again')).toBeInTheDocument()
+    // What refused to start it is told in the app's words, when it is one of those that it knows.
+    cleanup()
+    const heldStart = { spec: 11, reason: 'Could not cut an isolated worktree.', code: 'repository_has_no_commits' }
+    render(<ChainCard projectId="p1" chain={chainOf({ state: 'held', standing: 'held', heldReason: `Spec #11 could not be started: ${heldStart.reason}`, heldStart })} />)
+    expect(screen.getByTestId('chain-note')).toHaveTextContent('Specrails held it: #11 could not start. This project’s repository has no commits yet. Make the first one, and build it again.')
+    // The Spec that held it was deleted, and the other one is finished: nothing of it is left to launch.
+    cleanup()
+    render(<ChainCard projectId="p1" chain={chainOf({ state: 'held', standing: 'done', heldReason: 'Spec #11 could not be started: no checkout.', branch: 'chain/k1', members: [member(12, 'delivered')] })} />)
+    expect(screen.queryByTestId('chain-launch-again')).not.toBeInTheDocument()
+    expect(screen.getByTestId('chain-note')).not.toHaveTextContent('Specrails held it')
   })
 
   it('a chain whose pull request was closed offers to launch it again or give it up, and asks before giving it up', async () => {
@@ -120,6 +156,21 @@ describe('a chain, as it is shown', () => {
     await waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: '/spec-chains/K1/merge', body: {} }))
   })
 
+  it('offers it too where there is no remote: the branch its Specs share', async () => {
+    const done = chainOf({ state: 'done', standing: 'done', done: 2, branch: 'feat/11-12', members: [member(11, 'delivered', { finished: true }), member(12, 'delivered', { finished: true })] })
+    chains = [done]
+    fakeChainServer(() => chains, (call) => call.path === '/spec-chains/K1/merge'
+      ? { body: { merge: { state: 'ready', chain: 'K1', pullRequests: [], branches: [{ repositoryId: 'app', repository: 'shop', branch: 'feat/11-12', base: 'main', state: 'ready', headSha: 'a'.repeat(40), files: [] }],
+        toFillIn: [{ spec: 12, id: 'D3', text: 'The address of the shop is empty.' }] } } } : undefined)
+    render(<ChainCard projectId="p1" chain={done} />)
+    const row = await screen.findByTestId('spec-merge')
+    expect(row).toHaveTextContent('feat/11-12 can be merged into main')
+    // What any of its Specs still has empty goes in with it: it is named here and in the question, and holds nothing back.
+    expect(within(row).getByTestId('spec-merge-fill-in')).toHaveTextContent('The address of the shop is empty.')
+    fireEvent.click(within(row).getByTestId('spec-merge-action'))
+    expect(within(await screen.findByTestId('spec-merge-confirm')).getByTestId('spec-merge-fill-in')).toHaveTextContent('The address of the shop is empty.')
+  })
+
   it('offers no merge while a Spec of it is still being built or watched', () => {
     fakeChainServer(() => [])
     render(<ChainCard projectId="p1" chain={chainOf({ state: 'running', standing: 'checks', current: 11, prUrl: 'https://github.com/acme/app/pull/9', members: [member(11, 'delivered', { standing: 'watching-ci' }), member(12, 'saved', { waitsFor: 11 })] })} />)
@@ -149,6 +200,16 @@ describe('a chain, as it is shown', () => {
     expect(plan.calls).toEqual([])
   })
 
+  it('says that it is being started from the moment it is launched, on it and on its first Spec', () => {
+    card(chainOf({ starting: 'alone' }))
+    expect(screen.getByTestId('chain-standing')).toHaveTextContent('Starting')
+    expect(screen.getByTestId('chain-standing')).toHaveAttribute('data-run-state', 'working')
+    expect(screen.getByTestId('chain-launch')).toBeDisabled()
+    const [first, second] = screen.getAllByTestId('chain-member')
+    expect(first).toHaveTextContent('Starting')
+    expect(second).not.toHaveTextContent('Starting')
+  })
+
   it('opens the launch dialog on the project\'s rules and sends what the person changed', async () => {
     // Planned by a mission on Codex: that agent builds its Specs unless the person picks another.
     const { calls } = card(chainOf({ builtBy: { provider: 'codex', model: 'gpt-5', effort: 'high' } }))
@@ -159,6 +220,7 @@ describe('a chain, as it is shown', () => {
     expect(within(dialog).getByTestId('agent-runtime-selector')).toBeInTheDocument()
     const minutes = await within(dialog).findByTestId('spec-rule-minutes')
     fireEvent.change(minutes, { target: { value: '20' } })
+    await waitFor(() => expect(screen.getByTestId('chain-launch-confirm')).toBeEnabled())
     fireEvent.click(screen.getByTestId('chain-launch-confirm'))
     await waitFor(() => expect(last(calls)).toMatchObject({ method: 'POST', path: '/spec-chains/K1/launch' }))
     // A rule that says what the project says goes back to the project's; the one that moved is set.
@@ -213,6 +275,51 @@ describe('a chain, as it is shown', () => {
     render(<ChainCard projectId="p1" chain={chains[0]!} />)
     fireEvent.click(screen.getByTestId('chain-hold'))
     await waitFor(() => expect(notifyError).toHaveBeenCalledWith('That could not be done', expect.objectContaining({ detail: 'Only a chain that is running can be held' })))
+  })
+})
+
+describe('a chain in a repository where nobody has committed anything', () => {
+  /** Of its Specs, the second one is built in another repository, which has its commits. */
+  const bareHost = (chain: SpecChain, hasFiles = false) => {
+    const committed: string[] = []
+    chains = [chain]
+    const { calls } = fakeChainServer(() => chains, ({ method, path }) => {
+      const made = /^\/repositories\/(\w+)\/git\/initial-commit$/.exec(path)?.[1]
+      if (made) { committed.push(made); return { status: 201, body: { sha: 'a'.repeat(40) } } }
+      const id = /^\/tickets\/(\d+)\/build\/state$/.exec(path)?.[1]
+      if (method !== 'GET' || !id) return undefined
+      return { body: { record: { id: Number(id), state: 'saved' }, summary: { id: Number(id), state: 'saved' }, ...(id !== '12' && !committed.length ? { noCommits: [{ id: 'r1', name: 'web', hasFiles }] } : {}) } }
+    })
+    render(<ChainCard projectId="p1" chain={chain} />)
+    return { calls, committed }
+  }
+
+  it('says it before it is launched, with the button that makes the first one', async () => {
+    const { calls, committed } = bareHost(chainOf())
+    fireEvent.click(screen.getByTestId('chain-launch'))
+    const dialog = await screen.findByTestId('chain-launch-dialog')
+    expect(await within(dialog).findByTestId('chain-cannot-build')).toHaveTextContent('There is no commit yet in web, and a build starts from one.')
+    await within(dialog).findByTestId('spec-rule-minutes')
+    expect(screen.getByTestId('chain-launch-confirm')).toBeDisabled()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Make the first commit' }))
+    await waitFor(() => expect(within(dialog).queryByTestId('chain-cannot-build')).toBeNull())
+    expect(committed).toEqual(['r1'])
+    await waitFor(() => expect(screen.getByTestId('chain-launch-confirm')).toBeEnabled())
+    fireEvent.click(screen.getByTestId('chain-launch-confirm'))
+    await waitFor(() => expect(last(calls)).toMatchObject({ path: '/spec-chains/K1/launch' }))
+  })
+
+  it('held for it, the commit is made where it says so, and then it can be launched again', async () => {
+    const heldStart = { spec: 11, reason: 'Could not cut an isolated worktree.', code: 'repository_has_no_commits' }
+    const { calls } = bareHost(chainOf({ state: 'held', standing: 'held', heldReason: `Spec #11 could not be started: ${heldStart.reason}`, heldStart }), true)
+    const note = () => screen.getByTestId('chain-note')
+    await waitFor(() => expect(note()).toHaveTextContent('Specrails held it: There is no commit yet in web, and a build starts from one. An empty one leaves out the files in its folder'))
+    expect(screen.getByTestId('chain-launch-again')).toBeDisabled()
+    fireEvent.click(within(note()).getByRole('button', { name: 'Make an empty one' }))
+    await waitFor(() => expect(note()).toHaveTextContent('Nothing new starts until it is launched again.'))
+    expect(note()).not.toHaveTextContent('Specrails held it')
+    fireEvent.click(screen.getByTestId('chain-launch-again'))
+    await waitFor(() => expect(last(calls)).toMatchObject({ path: '/spec-chains/K1/launch' }))
   })
 })
 

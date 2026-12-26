@@ -138,7 +138,7 @@ describe('PairWebCompanionModal', () => {
       return { ok: true, status: 200, json: async () => ({ sdp: 'v=0', secret: 's', hubName: 'Mac', hubInstanceId: 'i' }) } as Response
     }) as never
     render(<PairWebCompanionModal open onClose={vi.fn()} onPaired={vi.fn()} />)
-    expect(await screen.findByRole('button', { name: "Scan phone's code" })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: "Scan phone’s code" })).toBeTruthy()
     expect(screen.getByText('Open specrails.dev/companion-app on your phone, then scan this code with it.')).toBeTruthy()
     // No code is made, and nothing reaches the mailbox, until the person asks for one.
     expect(calls).toEqual(['/api/mobile/webrtc/offer'])

@@ -8,18 +8,18 @@ import { TrainTrack } from 'lucide-react'
 import { RailTrack } from '../../../components/brand/RailTrack'
 import { EmptyState } from '../../../components/ui/empty-state'
 import { LoadError } from '../../../components/ui/load-error'
-import { RunStatePill } from '../../../components/ui/run-state/run-state-pill'
 import { requestOpenMission } from '../../../lib/mission-events'
 import { cn } from '../../../lib/utils'
 import { BuiltElsewhereMark } from '../../cloud-profiles/components/BuiltElsewhere'
 import { useCloud } from '../../cloud-profiles/hooks/useCloud'
-import { specBuiltElsewhere } from '../../cloud-profiles/lib/profile-projects'
+import { useLastSeen } from '../../cloud-profiles/hooks/useLastSeen'
+import { builtElsewhere } from '../../cloud-profiles/lib/profile-projects'
 import type { BuildView, CloudView } from '../../cloud-profiles/lib/types'
 import { ChainCard } from '../../specs/components/spec-chain/ChainCard'
 import { RailFacts } from '../../specs/components/spec-panel/RailFacts'
-import { standingLabel } from '../../specs/components/spec-panel/spec-words'
+import { StandingPill } from '../../specs/components/spec-panel/StandingPill'
 import { useSpecChains } from '../../specs/hooks/useSpecChains'
-import { railRunState, type RailRow } from '../../specs/lib/spec-record'
+import type { RailRow } from '../../specs/lib/spec-record'
 import { useSpecRails } from '../hooks/useSpecRails'
 
 interface SpecRailsListProps {
@@ -29,20 +29,22 @@ interface SpecRailsListProps {
   className?: string
 }
 
-/** `elsewhere`: another computer builds it. How it goes and what it has spent are known there, not here. */
+/** `elsewhere`: another computer builds it, and how it goes is what that one says. An older version of the app there says nothing. */
 function Row({ rail, elsewhere, onOpen }: { rail: RailRow; elsewhere: BuildView | null; onOpen: () => void }) {
   const { t } = useTranslation('specPanel')
+  const seen = useLastSeen(elsewhere), known = !elsewhere || !!elsewhere.progress
   return (
     <li>
       <button type="button" onClick={onOpen} data-testid="spec-rail-row" data-spec-id={rail.id} data-standing={elsewhere ? 'elsewhere' : rail.standing}
         className="flex w-full min-w-0 flex-col gap-1 px-3 py-(--density-row-y) text-left transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50">
         <span className="flex min-w-0 items-center gap-2">
-          {!elsewhere && <RunStatePill state={railRunState(rail.standing)} label={standingLabel(t, rail.standing)} quiet={rail.standing === 'watching-ci'} />}
+          {known && <StandingPill state="building" standing={rail.standing} seen={seen} quiet={rail.standing === 'watching-ci'} />}
           <span className="min-w-0 flex-1 truncate text-strong text-foreground">{rail.title || t('untitled')}</span>
           <span className="num shrink-0 font-mono text-caption text-muted-foreground">#{rail.id}</span>
         </span>
-        <span className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5 text-caption text-muted-foreground">
-          {elsewhere ? <><BuiltElsewhereMark build={elsewhere} className="flex-1" /><span className="num shrink-0">{t('criteria.progress', { proven: rail.criteria.proven, total: rail.criteria.total })}</span></> : <RailFacts rail={rail} />}
+        <span className={cn('flex min-w-0 flex-wrap gap-x-3 gap-y-0.5 text-caption text-muted-foreground', elsewhere ? 'items-center' : 'items-baseline')}>
+          {elsewhere && <BuiltElsewhereMark build={elsewhere} short={known} className="max-w-none flex-1 basis-20" />}
+          {known ? <RailFacts rail={rail} lineBelow={!!elsewhere} unseen={seen !== null} /> : <span className="num shrink-0">{t('criteria.progress', { proven: rail.criteria.proven, total: rail.criteria.total })}</span>}
         </span>
       </button>
     </li>
@@ -58,12 +60,12 @@ export function SpecRailsList({ projectId, onOpenSpec, className }: SpecRailsLis
   // One that finished stays in sight until its pull request is merged and its Specs close.
   const chains = useSpecChains(projectId).filter((chain) => chain.state !== 'done' || chain.members.some((member) => member.state !== 'closed' && member.state !== 'discarded'))
   const builds = useCloud(buildsOf)
-  const elsewhere = new Map(rails.map(({ id }) => [id, specBuiltElsewhere({ builds }, projectId, id, chains.find((chain) => chain.members.some((member) => member.id === id))?.id)]))
+  const elsewhere = new Map(rails.map(({ id }) => [id, builtElsewhere({ builds }, projectId, { spec: id })]))
   // One that another computer builds takes no place here.
   const here = rails.filter(({ id }) => !elsewhere.get(id))
   const working = here.filter((rail) => rail.standing === 'working' || rail.standing === 'delivering').length
   // Each Spec once: a rail of a chain shown above is said in its chain's row, with what its own row said.
-  const byId = new Map(here.map((rail) => [rail.id, rail]))
+  const byId = new Map(rails.filter(({ id }) => { const there = elsewhere.get(id); return !there || there.progress }).map((rail) => [rail.id, rail]))
   const inChains = new Set(chains.flatMap((chain) => chain.members.map((member) => member.id)))
   const alone = rails.filter((rail) => !inChains.has(rail.id))
   const chainList = chains.length > 0 && (

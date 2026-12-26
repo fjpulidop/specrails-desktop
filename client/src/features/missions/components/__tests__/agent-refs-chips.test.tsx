@@ -3,8 +3,9 @@ import { render, screen, fireEvent } from '@testing-library/react'
 
 // ── Mocks ─────────────────────────────────────────────────────────────────────
 
+const openWebView = vi.hoisted(() => vi.fn())
 vi.mock('../../../browser/context/WebViewModalContext', () => ({
-  useWebViewModal: () => ({ openWebView: vi.fn(), canOpenWebView: false }),
+  useWebViewModal: () => ({ openWebView, canOpenWebView: false }),
 }))
 
 const projects = [
@@ -88,17 +89,14 @@ describe('AgentMessage ref chips (settled, pinned project)', () => {
     expect(screen.getByText(/see #3/)).toBeInTheDocument()
   })
 
-  it('never linkifies the live streaming buffer', () => {
-    render(
-      <AgentMessage
-        role="assistant"
-        content={`streaming #3 and run ${UUID}`}
-        streaming
-        refsProjectId="p1"
-        onOpenRef={onOpenRef}
-      />,
-    )
-    expect(screen.queryByTestId('agent-ref-chip')).toBeNull()
+  it('links a ref while the message is being written, so that nothing changes when it ends', () => {
+    const message = (content: string, streaming: boolean) => <AgentMessage role="assistant" content={content} streaming={streaming} refsProjectId="p1" onOpenRef={onOpenRef} />
+    const { rerender } = render(message('It is in #31 and', true))
+    const chip = screen.getByTestId('agent-ref-chip')
+    expect(chip).toHaveTextContent('#31')
+    rerender(message(`It is in #31 and run ${UUID}`, true))
+    rerender(message(`It is in #31 and run ${UUID}`, false))
+    expect(screen.getByTestId('agent-ref-chip')).toBe(chip)
   })
 
   it('leaves normal markdown links as anchors', () => {

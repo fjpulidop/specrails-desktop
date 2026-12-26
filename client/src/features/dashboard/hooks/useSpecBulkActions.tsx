@@ -4,7 +4,7 @@ import { jiraApi } from '../../integrations/lib/jira-api'
 import type { BulkResult } from '../../specs/hooks/useTickets'
 import type { SpecBulkHandlers } from '../../specs/lib/bulk-actions'
 import { reportBulk } from '../../specs/lib/bulk-report'
-import { moveJiraSpecToStatus } from '../../specs/lib/ticket-status-moves'
+import { moveJiraSpecToStatus, type CardMove } from '../../specs/lib/ticket-status-moves'
 import type { LocalTicket, TicketPriority } from '../../../types'
 
 interface Deps {
@@ -13,7 +13,7 @@ interface Deps {
   /** Bulk mutations of the ticket store (they run the per-spec handlers and push ONE grouped Undo). */
   store: {
     bulkDelete: (ids: readonly number[]) => Promise<BulkResult>
-    bulkUpdateStatus: (ids: readonly number[], status: LocalTicket['status']) => Promise<BulkResult>
+    bulkUpdateStatus: (ids: readonly number[], status: CardMove) => Promise<BulkResult>
     bulkUpdatePriority: (ids: readonly number[], priority: LocalTicket['priority']) => Promise<BulkResult>
     bulkUpdateLabels: (ids: readonly number[], change: { add?: readonly string[]; remove?: readonly string[] }) => Promise<BulkResult>
   }

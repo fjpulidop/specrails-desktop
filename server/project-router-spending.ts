@@ -3,7 +3,9 @@
 import { Request, Response } from 'express'
 import { getConfig } from './config'
 import { getTicketSpendingSummary } from './modules/accounting/runtime/ai-invocations'
+import { SPEND_CATEGORIES, categoryForSurface, type SpendCategory } from './modules/accounting/runtime/spend-categories'
 import { getSpending, getInvocations, parseSpendingFilters } from './modules/accounting/runtime/spending'
+import { limitsReach, spentElsewhereOn } from './modules/accounting/runtime/spent-elsewhere'
 import type { DbInstance } from './db'
 import { clampDays, computeWhatIf } from './modules/accounting/runtime/what-if'
 import { readSpendOverview } from './modules/execution/runtime/budget-overview'
@@ -203,10 +205,10 @@ export function registerSpendingRoutes(deps: ProjectRoutesDeps): void {
         ].join(','))
         lines.push('')
         lines.push('# Daily timeline')
-        lines.push('date,jobsCostUsd,quickCostUsd,exploreCostUsd,aiEditCostUsd,smashCostUsd,fileSummaryCostUsd,loopCostUsd,missionCostUsd,totalCostUsd')
-        for (const d of data.dailyTimeline) {
-          lines.push(`${d.date},${d.jobsCostUsd},${d.quickCostUsd},${d.exploreCostUsd},${d.aiEditCostUsd},${d.smashCostUsd},${d.fileSummaryCostUsd},${d.loopCostUsd},${d.missionCostUsd},${d.totalCostUsd}`)
-        }
+        // By category, as the page counts them: every surface is in one of them, whatever version recorded it.
+        const costColumns = SPEND_CATEGORIES.map((category) => `${category}CostUsd`).join(',')
+        lines.push(`date,${costColumns},totalCostUsd`)
+        for (const d of data.dailyTimeline) lines.push([d.date, ...SPEND_CATEGORIES.map((category) => d.byCategory[category]), d.totalCostUsd].join(','))
         lines.push('')
         lines.push('# By category')
         lines.push('category,count,costUsd,estimatedCostUsd,tokens')
@@ -214,7 +216,7 @@ export function registerSpendingRoutes(deps: ProjectRoutesDeps): void {
         lines.push('')
         lines.push('# By surface')
         lines.push('surface,count,costUsd')
-        for (const s of data.bySurface) lines.push(`${s.surface},${s.count},${s.costUsd}`)
+        for (const s of data.bySurface) if (s.count) lines.push(`${s.surface},${s.count},${s.costUsd}`)
         lines.push('')
         lines.push('# By model')
         lines.push('model,count,costUsd')
@@ -228,25 +230,27 @@ export function registerSpendingRoutes(deps: ProjectRoutesDeps): void {
         if (Math.abs(byModelRemainder) > 1e-9) {
           lines.push(`${csvEscape('(other / unmodeled)')},,${byModelRemainder}`)
         }
+        // Everything above is of this computer; what the person's other ones spent is told apart, and adds to it.
+        if (data.elsewhere?.computers.length) {
+          lines.push('', '# Other computers', 'computer,count,costUsd,estimatedCostUsd,tokens')
+          for (const computer of data.elsewhere.computers) lines.push(`${csvEscape(computer.here ? '(this computer, earlier)' : computer.name || '(another computer)')},${computer.count},${computer.costUsd},${computer.estimatedCostUsd},${computer.tokens}`)
+          lines.push('', '# Other computers by day', 'date,count,costUsd,estimatedCostUsd,tokens')
+          for (const day of data.elsewhere.byDay) lines.push(`${day.date},${day.count},${day.costUsd},${day.estimatedCostUsd},${day.tokens}`)
+        }
         lines.push('')
         lines.push('# Top tickets')
-        // BUG-ANALYTICS-17: emit all 7 surface cost columns (was 4) so they sum to
-        // totalCostUsd. BUG-ANALYTICS-36: add a ticketTitle column so the export is
+        // The cost columns sum to totalCostUsd. BUG-ANALYTICS-36: add a ticketTitle column so the export is
         // reconcilable to a human-readable ticket (topTickets is enriched above).
-        lines.push('ticketId,ticketTitle,totalCostUsd,totalRuns,jobCost,quickCost,exploreCost,aiEditCost,smashCost,fileSummaryCost,loopCost')
+        lines.push(`ticketId,ticketTitle,totalCostUsd,totalRuns,${costColumns}`)
         for (const t of data.topTickets) {
+          const costs = Object.fromEntries(SPEND_CATEGORIES.map((category) => [category, 0])) as Record<SpendCategory, number>
+          for (const [surface, { costUsd }] of Object.entries(t.bySurface)) costs[categoryForSurface(surface)] += costUsd
           lines.push([
             t.ticketId ?? '(unattributed)',
             csvEscape(t.ticketTitle ?? ''),
             t.totalCostUsd,
             t.totalRuns,
-            t.bySurface.job.costUsd,
-            t.bySurface['quick-spec'].costUsd,
-            t.bySurface['explore-spec'].costUsd,
-            t.bySurface['ai-edit'].costUsd,
-            t.bySurface.smash.costUsd,
-            t.bySurface['file-summary'].costUsd,
-            t.bySurface.loop.costUsd,
+            ...SPEND_CATEGORIES.map((category) => costs[category]),
           ].join(','))
         }
         res.setHeader('Content-Type', 'text/csv')
@@ -351,7 +355,7 @@ export function registerSpendingRoutes(deps: ProjectRoutesDeps): void {
       // The person's LOCAL day, over everything the project's limits count: its own ledger
       // and the agent turns pinned to it (missions and the Specs they build), so the meter
       // shows what the daily limit is held against.
-      const { startIso, endIso } = localDayBoundsUtc(parseTzOffsetMinutes(req.query.tzOffsetMinutes))
+      const tzOffsetMinutes = parseTzOffsetMinutes(req.query.tzOffsetMinutes), { startIso, endIso } = localDayBoundsUtc(tzOffsetMinutes)
       const own = db.prepare(`SELECT total_cost_usd FROM ai_invocations WHERE started_at >= ? AND started_at < ?`).all(startIso, endIso) as Array<{ total_cost_usd: number | null }>
       const pinned = appLedgerRowsSince(pinnedAppLedger(agentLedger(), project.id), startIso).filter((row) => row.started_at < endIso)
       const rows = [...own, ...pinned]
@@ -370,6 +374,9 @@ export function registerSpendingRoutes(deps: ProjectRoutesDeps): void {
         pricedRuns,
         unpricedRuns,
         budgetUtilizationPct,
+        // Beside it, never in it: the limits are held against what this computer spends.
+        ...limitsReach([project.id]),
+        ...spentElsewhereOn([project.id], new Date(Date.parse(startIso) + tzOffsetMinutes * 60_000).toISOString().slice(0, 10)),
       })
     } catch (err) {
       console.error('[project-router] budget get error:', err)
@@ -422,6 +429,7 @@ export function registerSpendingRoutes(deps: ProjectRoutesDeps): void {
         config: readProjectCaps(c.db),
         appConfig: readDesktopCaps((key) => getDesktopSetting(registry.desktopDb, key)),
         caps: c.budgetCaps?.(at) ?? [],
+        ...limitsReach([c.project.id]),
       })
     } catch (err) {
       console.error('[project-router] budget caps error:', err)

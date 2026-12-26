@@ -1,8 +1,8 @@
 /**
- * Tool activity in the transcript, through the real provider and WebSocket
- * events: rows stream with the turn (whole input from `detail`, duration from
- * the result's timestamp), stay above the reply once it settles (folded), and
- * a steered segment keeps the calls that led to it.
+ * What the agent says and does along a turn, through the real provider and
+ * WebSocket events: each thing it says is its own message, the calls between
+ * two of them are one line at their place, which is the same before and after
+ * the turn ends and opens them.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -38,12 +38,15 @@ vi.mock('../../lib/agent-api', async (orig) => {
     getAvailableProviders: vi.fn(async () => ({ any: true, installed: ['claude'] })),
     getAgentActiveTurns: vi.fn(async () => ({ snapshotVersion: 1, capturedAt: new Date().toISOString(), turns: [] })),
     getMissionSubagents: vi.fn(async () => ({ subagents: [], session: null })),
+    getWorkCalls: vi.fn(async () => []),
     getAgentModels: vi.fn(async () => ({ models: [], supportsImageInput: true, customModelAliases: false, efforts: [] })),
   }
 })
 
 import { AgentChatProvider, useAgentChat } from '../../context/AgentChatContext'
 import { AgentConversationView } from '../AgentConversationView'
+import { getWorkCalls } from '../../lib/agent-api'
+import { turnEvents } from '../../lib/__tests__/turn-events'
 
 let chat: ReturnType<typeof useAgentChat> | null = null
 function Capture() { const value = useAgentChat(); useEffect(() => { chat = value }); return null }
@@ -51,56 +54,83 @@ const Shell = ({ children }: { children: ReactNode }) => <AgentChatProvider><Cap
 
 const edit = JSON.stringify({ file_path: '/repo/src/limits.ts', old_string: 'export const MAX = 10', new_string: 'export const MAX = 20' })
 
-beforeEach(() => { wsHandlers.clear(); chat = null })
+beforeEach(() => { wsHandlers.clear(); chat = null; vi.mocked(getWorkCalls).mockClear() })
 
-describe('tool activity in the transcript', () => {
-  it('streams rows with the turn and keeps them folded above the reply once it settles', async () => {
-    render(<Shell><AgentConversationView variant="inline" /></Shell>)
-    await waitFor(() => expect(chat).not.toBeNull())
-    await act(async () => { await chat!.refreshConversations() })
-    await act(async () => { await chat!.selectConversation('c1') })
-    await screen.findByText('Raise the limit')
+async function open() {
+  render(<Shell><AgentConversationView variant="inline" /></Shell>)
+  await waitFor(() => expect(chat).not.toBeNull())
+  await act(async () => { await chat!.refreshConversations() })
+  await act(async () => { await chat!.selectConversation('c1') })
+  await screen.findByText('Raise the limit')
+  return turnEvents(ws, 'c1')
+}
+/** What is drawn, from top to bottom, without the person's message. */
+const drawn = () => [...document.querySelectorAll('[role="log"] article p, [role="log"] [data-testid="agent-turn-tools"], [role="log"] [data-testid="agent-tool-row"], [role="log"] [data-testid="agent-turn-end"]')]
+  .map((element) => element.textContent)
 
-    ws({ type: 'agent_tool', conversationId: 'c1', tool: 'Read', input: '{"file_path":"/repo/src/limits.ts"}', toolId: 'u-read', timestamp: '2026-12-12T10:00:01.000Z' })
-    ws({ type: 'agent_tool_result', conversationId: 'c1', toolId: 'u-read', output: 'export const MAX = 10', timestamp: '2026-12-12T10:00:01.250Z' })
+describe('a turn in the transcript', () => {
+  it('says, works and says again: three things in their order, during the turn and after it', async () => {
+    const turn = await open()
+    turn.say('I look where the limit is.', 'said-1')
+    turn.close('said-1')
+    turn.call('u-read', 'Read', { input: '{"file_path":"/repo/src/limits.ts"}', kind: 'read' })
+    expect(await screen.findByTestId('agent-tool-row')).toHaveTextContent('Reading')
+    expect(screen.getByTestId('agent-tool-row')).toHaveTextContent('limits.ts')
+    turn.result('u-read', 'export const MAX = 10', { kind: 'read' })
     // A long input: the preview is cut, `detail` carries it whole (the diff needs it).
-    ws({ type: 'agent_tool', conversationId: 'c1', tool: 'Edit', input: edit.slice(0, 40), detail: edit, toolId: 'u-edit', timestamp: '2026-12-12T10:00:02.000Z' })
+    turn.call('u-edit', 'Edit', { input: edit.slice(0, 40), detail: edit, kind: 'edit' })
+    turn.result('u-edit', 'ok', { kind: 'edit' })
+    turn.closeWork()
+    turn.say('Raised MAX to 20.', 'said-2')
+    const story = ['I look where the limit is.', 'Read 1 file · edited 1 file', 'Raised MAX to 20.']
+    await waitFor(() => expect(drawn()).toEqual(story))
+    const line = screen.getByTestId('agent-turn-tools')
+    turn.close('said-2')
+    turn.done()
+    await waitFor(() => expect(screen.queryByTestId('agent-activity-chip')).not.toBeInTheDocument())
+    expect(drawn()).toEqual(story)
+    expect(screen.getByTestId('agent-turn-tools')).toBe(line)
 
-    const live = await screen.findByTestId('agent-tool-calls')
-    const rows = within(live).getAllByTestId('agent-tool-row')
+    fireEvent.click(line)
+    const rows = within(screen.getByTestId('agent-turn-tool-calls')).getAllByTestId('agent-tool-row')
     expect(rows).toHaveLength(2)
     expect(rows[0]).toHaveAttribute('data-tool-status', 'done')
-    expect(rows[0]).toHaveTextContent('250ms')
-    expect(rows[1]).toHaveAttribute('data-tool-status', 'running')
     expect(within(rows[1]).getByTestId('agent-tool-diff')).toHaveTextContent('export const MAX = 20')
-
-    ws({ type: 'agent_tool_result', conversationId: 'c1', toolId: 'u-edit', output: 'ok', timestamp: '2026-12-12T10:00:02.400Z' })
-    ws({ type: 'agent_done', conversationId: 'c1', messageId: 'a1', fullText: 'Raised MAX to 20.' })
-
-    await screen.findByText('Raised MAX to 20.')
-    await waitFor(() => expect(screen.queryByTestId('agent-tool-calls')).not.toBeInTheDocument())
-    const summary = screen.getByTestId('agent-turn-tools')
-    expect(summary).toHaveTextContent('Used 2 tools · edited 1 file')
-    expect(summary).toHaveTextContent('+1 −1')
-    fireEvent.click(within(summary).getByRole('button'))
-    expect(within(summary).getAllByTestId('agent-tool-row')).toHaveLength(2)
+    // It has seen them all: nothing is read again.
+    expect(getWorkCalls).not.toHaveBeenCalled()
   })
 
-  it('keeps the calls that led to a steered segment with it', async () => {
-    render(<Shell><AgentConversationView variant="inline" /></Shell>)
-    await waitFor(() => expect(chat).not.toBeNull())
-    await act(async () => { await chat!.refreshConversations() })
-    await act(async () => { await chat!.selectConversation('c1') })
-    await screen.findByText('Raise the limit')
+  it('a message of the person in the middle stands where it came, with what was said before it above and what follows below', async () => {
+    const turn = await open()
+    turn.call('g', 'Grep', { input: '{"pattern":"MAX"}', kind: 'search', id: 'work-1' })
+    turn.result('g', 'limits.ts', { kind: 'search', id: 'work-1' })
+    turn.closeWork('work-1')
+    turn.say('Found it in limits.ts.', 'said-1')
+    turn.close('said-1')
+    ws({ type: 'agent_steered', conversationId: 'c1', messageId: 'u2', queueId: 'q1', text: 'Use 30', timestamp: new Date().toISOString() })
+    turn.call('b', 'Bash', { input: '{"command":"npm test"}', kind: 'run', id: 'work-2' })
 
-    ws({ type: 'agent_tool', conversationId: 'c1', tool: 'Grep', input: '{"pattern":"MAX"}', toolId: 'g', timestamp: '2026-12-12T10:00:01.000Z' })
-    ws({ type: 'agent_steered', conversationId: 'c1', messageId: 'u2', queueId: 'q1', text: 'Use 30', assistantSegment: { id: 'seg', content: 'Found it in limits.ts.', created_at: '2026-12-12T10:00:02.000Z' }, timestamp: '2026-12-12T10:00:02.000Z' })
-    ws({ type: 'agent_tool', conversationId: 'c1', tool: 'Bash', input: '{"command":"npm test"}', toolId: 'b', timestamp: '2026-12-12T10:00:03.000Z' })
+    await screen.findByText('Use 30')
+    const text = document.querySelector('[role="log"]')!.textContent!
+    const at = ['Searched 1 time', 'Found it in limits.ts.', 'Use 30', 'npm test'].map((part) => text.indexOf(part))
+    expect(at.every((place) => place >= 0), text).toBe(true)
+    expect([...at].sort((a, b) => a - b)).toEqual(at)
+  })
 
-    await screen.findByText('Found it in limits.ts.')
-    expect(screen.getByTestId('agent-turn-tools')).toHaveTextContent('Used 1 tool')
-    const live = screen.getByTestId('agent-tool-calls')
-    expect(within(live).getAllByTestId('agent-tool-row')).toHaveLength(1)
-    expect(live).toHaveTextContent('npm test')
+  it('reads from the journal the calls that this window has not seen', async () => {
+    vi.mocked(getWorkCalls).mockResolvedValueOnce([
+      { id: 'one', tool: 'Bash', input: '{"command":"npm ci"}', output: 'added 10 packages' },
+      { id: 'two', tool: 'Bash', input: '{"command":"npm test"}', output: '12 passed' },
+    ])
+    await open()
+    const work = { kind: 'turn-work', turnId: 'old', startedAt: '2026-12-12T10:00:01.000Z', endedAt: '2026-12-12T10:00:35.000Z', calls: 2, running: 0, failed: 0, asked: 0, did: [{ do: 'run', n: 2 }], canOpen: true }
+    ws({ type: 'agent_message', conversationId: 'c1', message: { id: 'old-work', conversation_id: 'c1', role: 'system', content: JSON.stringify(work), core_turn_id: 'old', created_at: '2026-12-12T10:00:01.000Z' } })
+    const line = await screen.findByTestId('agent-turn-tools')
+    expect(line).toHaveTextContent('Ran 2 commands · 34s')
+    fireEvent.click(line)
+    expect(await screen.findByText('12 passed')).toBeInTheDocument()
+    expect(getWorkCalls).toHaveBeenCalledExactlyOnceWith('c1', 'old-work')
+    fireEvent.click(line)
+    expect(screen.queryByText('12 passed')).not.toBeInTheDocument()
   })
 })

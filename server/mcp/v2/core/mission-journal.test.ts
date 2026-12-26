@@ -16,6 +16,7 @@ import { createAgentChatRouter } from '../../../modules/missions/runtime/agent-c
 import type { AgentChatManager } from '../../../modules/missions/runtime/agent-chat-manager'
 import { setAgentChatManager } from '../../../modules/missions/runtime/agent-chat-registry'
 import { archiveAgentConversation, createAgentConversation, getAgentConversation, listAgentConversations } from '../../../modules/agents/runtime/agent-store'
+import { setMissionHome } from '../../../modules/agents/runtime/mission-home'
 
 /**
  * mission-journal: an external MCP client's changes are logged in a mission
@@ -49,6 +50,8 @@ const fakeTool: V2ToolDef = {
   actions: {
     poke: { tier: 'write', handler: async () => result({ ok: 1 }, { summary: 'Poked run 7', refs: { run: 'run:shop-api/7' } }) },
     boom: { tier: 'write', handler: async () => { throw new V2ToolError('conflict', 'The rail is busy') } },
+    close: { tier: 'write', handler: async () => result({ ok: 1 }, { summary: 'spec:shop-api/7 is closed' }) },
+    refuse: { tier: 'write', handler: async () => { throw new V2ToolError('conflict', 'spec:shop-api/7 waits for chain:shop-api/K1') } },
     look: { tier: 'read', handler: async () => result({ seen: true }) },
     // Answers "still running"; its work settles a moment later (an AI result).
     slow: { tier: 'write', handler: async (ctx) => {
@@ -136,7 +139,17 @@ describe('mission journal (external MCP session)', () => {
     expect(rows[0].row).toMatchObject({ action: 'slow', summary: 'The spec is being written' })
     await new Promise((done) => setTimeout(done, 30))
     expect(rows).toHaveLength(1)
-    expect(rows[0].row).toMatchObject({ action: 'slow', ok: true, summary: 'Created spec:shop-api/7', refs: { spec: 'spec:shop-api/7' }, settledAt: expect.any(String) })
+    expect(rows[0].row).toMatchObject({ action: 'slow', ok: true, summary: 'Created #7', refs: { spec: 'spec:shop-api/7' }, settledAt: expect.any(String) })
+  })
+
+  it('names what it did as the person does, and says of which project where nothing else does', async () => {
+    await setup(true)
+    await fake({ action: 'close', ref: 'spec:shop-api/7' })
+    await fake({ action: 'refuse', ref: 'spec:shop-api/7' })
+    expect(rows.map(({ row }) => [row.target, row.summary ?? (row.error as Row).message])).toEqual([['spec:shop-api/7', '#7 is closed'], ['spec:shop-api/7', '#7 waits for K1']])
+    const home = createAgentConversation(h.db, { provider: 'claude' }).id, { name } = h.ctx.registry.listProjects!().find(project => project.slug === 'shop-api')!
+    await fake({ action: 'close', ref: 'spec:shop-api/7', options: { mission: `mission:${home}` } })
+    expect(rows.at(-1)).toMatchObject({ conversationId: home, row: { summary: `#7 (${name}) is closed` } })
   })
 
   it('a reconnecting client (new session) keeps logging in its log mission, a new one only once that is archived', async () => {
@@ -152,6 +165,22 @@ describe('mission journal (external MCP session)', () => {
     ;(h.ctx.sessionState as unknown as { journalMissions: Record<string, string> }).journalMissions = {}
     await fake({ action: 'poke' })
     expect(rows[2].conversationId).not.toBe(log.id)
+  })
+
+  it('writes nothing in a mission that another computer has: it goes on in a log of this one', async () => {
+    await setup(true)
+    const chosen = createAgentConversation(h.db, { provider: 'claude', pinnedProjectId: 'p1' }).id
+    await fake({ action: 'poke', options: { mission: `mission:${chosen}` } })
+    setMissionHome(h.db, chosen, 'tower')
+    await fake({ action: 'poke' })
+    await fake({ action: 'poke', options: { mission: `mission:${chosen}` } })
+    const [log, ...more] = listAgentConversations(h.db).filter((c) => c.origin === 'mcp' && !c.elsewhere)
+    expect([rows.map((r) => r.conversationId), more]).toEqual([[chosen, log.id, log.id], []])
+    // Nor in the log that the same client has in another computer.
+    setMissionHome(h.db, log.id, 'tower')
+    ;(h.ctx.sessionState as unknown as { journalMissions: Record<string, string> }).journalMissions = {}
+    await fake({ action: 'poke' })
+    expect(rows[3].conversationId).not.toBe(log.id)
   })
 
   it('does nothing for a session that is not an external client', async () => {

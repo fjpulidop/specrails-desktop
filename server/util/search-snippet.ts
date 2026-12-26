@@ -20,16 +20,23 @@ const FALLBACK_CONTEXT = 60
 export const MARK_START = '\u0001'
 export const MARK_END = '\u0002'
 
+/** With the apostrophe of the keyboard, which is the one that somebody who searches types: a text may have the curly one. */
+export function typedMarks(text: string): string {
+  return text.replace(/\u2019/g, "'")
+}
+
 /** Lowercase + strip combining diacritics, mirroring the index tokenizer so a
  *  title compare and a content compare agree on what "matches". */
 export function foldSearchText(value: string): string {
-  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  return typedMarks(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 }
 
 /** Quote a raw user query as one FTS5 phrase so operators/punctuation in it
- *  never become syntax; a trigram phrase is a plain substring match. */
+ *  never become syntax; a trigram phrase is a plain substring match. The index
+ *  has each apostrophe as it was written: either finds the other. */
 export function ftsPhrase(query: string): string {
-  return `"${query.replace(/"/g, '""')}"`
+  const typed = typedMarks(query), phrase = (text: string): string => `"${text.replace(/"/g, '""')}"`
+  return typed.includes("'") ? `${phrase(typed)} OR ${phrase(typed.replace(/'/g, '\u2019'))}` : phrase(typed)
 }
 
 /** Literal `\n` escapes and Markdown heading hashes read as noise in a one-line excerpt. */

@@ -42,6 +42,28 @@ describe('mobile mission view', () => {
     }
   })
 
+  it('counts the turns of the agent, not what it said and did along each, and leaves none in half', () => {
+    const turn = (n: number) => [
+      { id: `u${n}`, role: 'user', content: 'Go on' },
+      ...Array.from({ length: 3 }, (_, i) => ({ id: `a${n}.${i}`, role: 'assistant', content: 'x', core_turn_id: `t${n}` })),
+    ]
+    const result = missionSnapshot({ messages: Array.from({ length: 120 }, (_, n) => turn(n)).flat() })
+    expect([result.messages.length, result.messages[0]!.id, result.truncated]).toEqual([400, 'u20', true])
+    expect(missionSnapshot({ messages: turn(1) })).toMatchObject({ truncated: false, messages: [{}, {}, {}, {}] })
+    // One turn with hundreds of messages is cut by its rows.
+    const long = missionSnapshot({ messages: Array.from({ length: 700 }, (_, i) => ({ id: `r${i}`, role: 'assistant', content: 'x', core_turn_id: 't' })) })
+    expect([long.messages.length, long.messages.at(-1)!.id, long.truncated]).toEqual([600, 'r699', true])
+  })
+
+  it('a message that waited keeps the id that it waited under, so that it is one message and not two', () => {
+    const waiting = missionSnapshot({ messages: [], pendingMessages: [{ queueId: 'k1', text: 'And the prices', deliveryMode: 'queue' }] })
+    const sent = missionSnapshot({ messages: [
+      { id: 'm1', role: 'user', content: 'And the prices', queue_id: 'k1' },
+      { id: 'm2', role: 'assistant', content: 'Here they are' },
+    ] })
+    expect(sent.messages.map(m => m.queue_id)).toEqual([waiting.pendingMessages[0]!.queueId, undefined])
+  })
+
   it('marks the turns the server wrote, without their reference metadata', () => {
     const ref = (id: string, metadata: Record<string, unknown>) => [{ kind: 'system-briefing', id, label: 'x', token: '', metadata }]
     const result = missionSnapshot({ messages: [
@@ -53,8 +75,14 @@ describe('mobile mission view', () => {
       { id: 'e', role: 'user', content: 'Build this Spec alone…', context_refs: ref('rail:p1:7:start:0:', { automatic: true }) },
       { id: 'f', role: 'user', content: 'A note for the builder…', context_refs: ref('rail-note:c1:20:A note', { automatic: true }) },
     ] })
+    // One that waits behind what the agent is doing is not the person's either.
+    const waiting = missionSnapshot({ messages: [], pendingMessages: [
+      { queueId: 'q1', text: 'And the prices', deliveryMode: 'queue', contextRefs: [] },
+      { queueId: 'resolve:p1:7:checks-failing:c0ffee', text: 'The person asked you to fix…', deliveryMode: 'queue', contextRefs: ref('resolve:p1:7:checks-failing:c0ffee', { automatic: true }) },
+    ] })
+    expect(waiting.pendingMessages.map(m => m.automatic)).toEqual([undefined, 'checks'])
     // An opening turn of the old Intent reads as an ordinary automatic turn; a reference without `automatic` is a briefing an older version posted.
-    expect(result.messages.map(m => m.automatic)).toEqual(['automatic', 'automatic', 'briefing', undefined, 'rail', 'rail'])
+    expect(result.messages.map(m => m.automatic)).toEqual(['automatic', 'automatic', 'briefing', undefined, 'build', 'rail'])
     expect(JSON.stringify(result)).not.toContain('railIndex')
   })
 
@@ -116,6 +144,30 @@ describe('the phone\'s whole mission screen', () => {
     expect(JSON.stringify(view)).not.toMatch(/private/)
     // A phone that does not say it knows the newer cards never gets these rows.
     expect(missionSnapshot({ messages: [system('n', { kind: 'mission-network-wait', status: 'lost', key: 'k' })] }).messages).toEqual([])
+  })
+
+  it('carries the work between two things the agent said and how a turn ended, by their counts and codes only', () => {
+    const work = { kind: 'turn-work', v: 1, turnId: 't1', startedAt: 's', endedAt: 'e', calls: 5, running: 0, failed: 1, asked: 0, did: [{ do: 'read', n: 3 }, { do: 'edit', n: 1, added: 8, removed: 2 }] }
+    const end = { kind: 'turn-end', turnId: 't1', status: 'failed', code: 'provider_inactivity', provider: 'codex', detail: 'No answer for 15 minutes', startedAt: 's', endedAt: 'e' }
+    const view = missionSnapshot({ messages: [system('w', { ...work, session: 'private', seq: [3, 9], canOpen: true }), system('e', { ...end, v: 1, private: 'x' })] }, () => null, { rich: true })
+    const { v: _v, ...card } = work
+    expect(view.messages.map((message) => message.card)).toEqual([card, end])
+  })
+
+  it('says which piece of each turn is open, without what the call was given', () => {
+    const now = { toolId: 'c1', tool: 'Bash', do: 'run', input: 'cat /private', startedAt: 's' }
+    const work = { kind: 'turn-work', v: 1, turnId: 't1', startedAt: 's', endedAt: null, calls: 1, running: 1, failed: 0, asked: 0, did: [] }
+    const { live } = missionSnapshot({ messages: [], live: {
+      isStreaming: true, startedAt: 's', streamingText: '', tool: 'Bash', turn: { id: 't1', origin: 'user', startedAt: 's', piece: { kind: 'work', id: 'p1', startedAt: 's', work, now } },
+      background: { turnId: 'b1', startedAt: 's', text: 'Half a wor', tool: null, turn: { id: 'b1', origin: 'subagent', startedAt: 's', piece: { kind: 'said', id: 'p2', startedAt: 's', grewAt: new Date().toISOString() } } },
+    } })
+    const { v: _v, ...card } = work
+    expect(live.turn).toEqual({ id: 't1', origin: 'user', startedAt: 's', piece: { kind: 'work', id: 'p1', startedAt: 's', work: card, now: { toolId: 'c1', tool: 'Bash', do: 'run', startedAt: 's' } } })
+    // The last word is held back as in what the gateway sends, and that does not make the text a shortened one.
+    expect(live).toMatchObject({ textTruncated: false, background: { text: 'Half a ', turn: { id: 'b1', origin: 'subagent', startedAt: 's', piece: { kind: 'said', id: 'p2', startedAt: 's' } } } })
+    expect(JSON.stringify(live)).not.toMatch(/private|grewAt/)
+    // Always there: it is how a phone knows that this Desktop tells the pieces of a turn apart.
+    expect(missionSnapshot({ messages: [], live: { isStreaming: false, streamingText: '', turn: null, background: null } }).live).toMatchObject({ turn: null })
   })
 
   it('never shows a sub-agent as working once its session is gone', () => {

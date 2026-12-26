@@ -5,7 +5,6 @@
  */
 import type { Router } from 'express'
 import { AgentRuntimeConfigError, loadRuntimeProviders, saveRuntimeProviders } from './modules/agent-runtime/runtime/agent-runtime-settings'
-import type { WsMessage } from './types'
 import { getSnapshotSync, refreshLocalDetection } from './provider-detection'
 import { getCachedProbe, probeConnection } from './local-engine-detection'
 import { isLocalEnginesEnabled, syncLocalAdapters } from './providers/local-adapter-registry'
@@ -16,14 +15,12 @@ export type RuntimeProviderStatus =
   | { kind: 'cli'; reachable: boolean; installed: boolean; executable: boolean; authState: 'authenticated' | 'unauthenticated' | 'unknown'; models: string[]; version?: string; error?: string; probing?: boolean }
 type RuntimeProviderStatusMap = Record<string, RuntimeProviderStatus>
 
-export function registerRuntimeProviderRoutes(router: Router, deps: { broadcast: (msg: WsMessage) => void }): void {
-  const { broadcast } = deps
+export function registerRuntimeProviderRoutes(router: Router): void {
   // ─── Runtime provider connections (local AI engines) ──────────────────────
   // GET returns every connection plus a per-id status: local ids read the
   // detection cache (reachable/authState/models), CLI ids the detection
-  // snapshot. PUT saves, re-syncs the local adapters, re-probes them (awaited)
-  // and broadcasts `providers.detected_changed` when the usable set changed so
-  // open engine selectors update live. POST /test probes an UNSAVED draft.
+  // snapshot. PUT saves, re-syncs the local adapters and re-probes them (awaited).
+  // POST /test probes an UNSAVED draft.
   const runtimeProviderStatus = (providers: ReturnType<typeof loadRuntimeProviders>): RuntimeProviderStatusMap => {
     const snapshot = getSnapshotSync()
     const status: RuntimeProviderStatusMap = {}
@@ -59,15 +56,7 @@ export function registerRuntimeProviderRoutes(router: Router, deps: { broadcast:
     } catch (error) { res.status(error instanceof AgentRuntimeConfigError ? 400 : 500).json({ message: (error as Error).message }); return }
     try {
       syncLocalAdapters(saved)
-      const { snapshot, changed } = await refreshLocalDetection()
-      if (changed) {
-        broadcast({
-          type: 'providers.detected_changed',
-          detected: snapshot.detected,
-          providers: snapshot.providers,
-          timestamp: new Date().toISOString(),
-        } as unknown as WsMessage)
-      }
+      await refreshLocalDetection()
     } catch (error) {
       console.warn('[runtime-providers] local engine re-sync failed (non-fatal):', (error as Error).message)
     }

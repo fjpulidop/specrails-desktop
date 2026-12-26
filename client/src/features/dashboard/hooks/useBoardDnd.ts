@@ -1,6 +1,6 @@
 /**
  * Drag and drop of the board: sensors, collision detection, the floating
- * overlay's subject and the drop rules between Specs and Done.
+ * overlay's subject and the drop rules between the open Specs and the closed ones.
  */
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -21,21 +21,22 @@ import { arrayMove } from '@dnd-kit/sortable'
 import { toast } from 'sonner'
 import type { LocalTicket } from '../../../types'
 import { insertAt, resolveDestContainer } from '../lib/dashboard-dnd'
-import type { useTickets } from '../../specs/hooks/useTickets'
+import { specSummariesStore } from '../../specs/lib/spec-summaries-store'
+import { cardMoves, type CardMove } from '../../specs/lib/ticket-status-moves'
 import type { SpecOrderUpdater } from './useSpecOrder'
 
 const CONTAINERS: ReadonlySet<string> = new Set(['specs', 'done-specs'])
 
 export function useBoardDnd(args: {
-  tickets: LocalTicket[]
+  projectId: string | null
   ticketMap: ReadonlyMap<number, LocalTicket>
   specTickets: LocalTicket[]
   doneSpecTickets: LocalTicket[]
   updateSpecOrder: SpecOrderUpdater
-  updateTicket: ReturnType<typeof useTickets>['updateTicket']
+  moveCard: (ticketId: number, move: CardMove) => void
   resetSortAfterManualReorder: () => void
 }) {
-  const { tickets, ticketMap, specTickets, doneSpecTickets, updateSpecOrder, updateTicket, resetSortAfterManualReorder } = args
+  const { projectId, ticketMap, specTickets, doneSpecTickets, updateSpecOrder, moveCard, resetSortAfterManualReorder } = args
   const { t } = useTranslation('dashboard')
   const [activeId, setActiveId] = useState<number | null>(null)
 
@@ -79,7 +80,7 @@ export function useBoardDnd(args: {
     const destContainer = resolveDestContainer(overId, CONTAINERS, findContainer) ?? sourceContainer
 
     if (sourceContainer === destContainer) {
-      // Reorder within the Specs column. Done keeps its own sort.
+      // Reorder within the open Specs. The closed ones keep their own sort.
       if (destContainer !== 'specs') return
       const ids = specTickets.map((t) => t.id)
       const oldIdx = ids.indexOf(draggedId)
@@ -92,19 +93,18 @@ export function useBoardDnd(args: {
       return
     }
 
-    // Specs → Done. The server follows the card's Spec, and refuses what its Spec does not allow.
-    if (sourceContainer === 'specs' && destContainer === 'done-specs') {
-      if (tickets.find((tk) => tk.id === draggedId)?.status === 'on_review') {
-        toast.info(t('toasts.onReviewCannotMoveToRail'))
-        return
-      }
-      updateSpecOrder((prev) => (prev ?? specTickets.map((t) => t.id)).filter((id) => id !== draggedId))
-      updateTicket(draggedId, { status: 'done' })
+    // Dropped on the other list a card is closed, or taken up again. It follows its Spec: where that does not go, it stays and the person is told.
+    const move = destContainer === 'done-specs' ? 'done' : 'todo'
+    const card = ticketMap.get(draggedId)
+    if (!card || !cardMoves(card.status, specSummariesStore.read(projectId).get(draggedId)).includes(move)) {
+      toast.info(t('toasts.cardFollowsSpec'))
       return
     }
-    // Done → Specs.
-    updateTicket(draggedId, { status: 'todo' })
-    updateSpecOrder((prev) => insertAt(prev ?? specTickets.map((t) => t.id), draggedId, overId))
+    updateSpecOrder((prev) => {
+      const ids = prev ?? specTickets.map((t) => t.id)
+      return move === 'done' ? ids.filter((id) => id !== draggedId) : insertAt(ids, draggedId, overId)
+    })
+    moveCard(draggedId, move)
   }
 
   const activeTicket = activeId !== null ? ticketMap.get(activeId) : undefined

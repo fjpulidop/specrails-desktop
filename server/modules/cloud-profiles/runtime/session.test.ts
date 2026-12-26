@@ -4,14 +4,12 @@ import path from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as encryption from '../domain/encryption'
 import { CloudRefusal, CloudUnreachable } from '../ports'
+import { accountOf, b64, bytes, callback, type Computer } from '../__fixtures__/accounts'
 import { startFakeCloud, type FakeCloud } from '../__fixtures__/fake-cloud'
 import { createCloudApi } from './cloud-api'
 import { createIdentityFile, createMemoryIdentity, type CloudIdentity, type IdentityStore } from './identity-file'
 import { createCloudSession, type CloudSession } from './session'
 
-const callback = 'http://127.0.0.1:4200/api/cloud/callback'
-const b64 = (bytes: Uint8Array): string => Buffer.from(bytes).toString('base64')
-const bytes = (text: string): Uint8Array<ArrayBuffer> => new Uint8Array(Buffer.from(text, 'base64'))
 const outcome = (work: Promise<unknown>): Promise<string> => work.then(() => 'ok', error => error instanceof CloudRefusal ? error.code : error instanceof CloudUnreachable ? 'unreachable' : `unexpected ${String(error)}`)
 
 let cloud: FakeCloud
@@ -23,75 +21,12 @@ beforeEach(() => {
 })
 afterEach(() => { vi.restoreAllMocks() })
 
-/** A computer with Desktop. `restart()` is the same one after closing it: only what is on disk is left. */
-interface Computer { name: string; identity: IdentityStore; session: CloudSession; changes: number; restart(): void; signIn(person?: string): Promise<string>; own(): CloudIdentity }
-function computer(name: string, identity = createMemoryIdentity(), fetch = cloud.fetch): Computer {
-  const as = (token: () => string | null) => createCloudApi({ server: () => cloud.url, token, fetch })
-  const start = (): CloudSession => createCloudSession({
-    api: as(() => identity.read()?.token ?? null), as: token => as(() => token),
-    identity, server: () => cloud.url, device: () => ({ name, platform: 'test' }), changed: () => { self.changes++ },
-  })
-  const self: Computer = {
-    name, identity, changes: 0, session: undefined as unknown as CloudSession,
-    restart() { self.session = start() },
-    signIn: person => self.session.finishSignIn(cloud.signIn(self.session.beginSignIn(callback).url, person)),
-    own: () => identity.read()!,
-  }
-  self.session = start()
-  return self
-}
-/** What syncing does with trust: what one wrote in the profiles reaches the other, if both can open one. */
-async function syncTrust(...computers: Computer[]): Promise<void> {
-  for (const from of computers) {
-    for (const to of computers) {
-      const shared = from.session.profiles().find(profile => profile.name !== null && to.session.profiles().some(other => other.id === profile.id && other.name !== null))
-      if (from === to || !shared) continue
-      const id = await (await from.session.cipher(shared.id))!.id('trust')
-      for (const { name, content } of from.session.trustDocuments()) {
-        const sealed = await (await from.session.cipher(shared.id))!.seal(id, 1, Buffer.from(JSON.stringify(content)))
-        to.session.learnTrust(name, JSON.parse(Buffer.from(await (await to.session.cipher(shared.id))!.open(id, 1, sealed)).toString()))
-      }
-    }
-  }
-}
-/** A code that the person asks for, and says they have kept. */
-async function newCode(of: Computer): Promise<string> {
-  const code = await of.session.createRecovery()
-  await of.session.recoveryKept(code)
-  return code
-}
-const names = (of: Computer): Array<string | null> => of.session.profiles().map(profile => profile.name)
-const deviceOf = (of: Computer) => cloud.data.devices.get(of.own().device.id)!
-const envelopesOf = (profileId: string) => cloud.data.profiles.get(profileId)!.envelopes
-const lettersOn = { waiting: (of: Computer, who: Computer) => of.session.view().approvers.find(approver => approver.id === who.own().device.id)?.letters, approving: (of: Computer, who: Computer) => of.session.view().computers.find(known => known.id === who.own().device.id)?.letters }
-
-/** The person says yes on one of the two, having read there the letters of the other. */
-const confirm = (on: Computer, who: Computer): Promise<void> => on.session.confirmApprover(who.own().device.id, lettersOn.waiting(on, who)!)
-const approve = (on: Computer, who: Computer): Promise<void> => on.session.approve(who.own().device.id, lettersOn.approving(on, who)!)
-const doubts = (of: Computer) => of.session.untrusted().map(({ id, why }) => [id, why])
-/** The person compares the letters and says yes on both. */
-async function letIn(approver: Computer, newcomer: Computer): Promise<void> {
-  await approver.session.refresh()
-  const read = lettersOn.approving(approver, newcomer)!
-  expect(lettersOn.waiting(newcomer, approver)).toBe(read)
-  await newcomer.session.confirmApprover(approver.own().device.id, read)
-  await approver.session.approve(newcomer.own().device.id, read)
-  expect(await newcomer.session.refresh()).toBe('in')
-}
-async function twoComputers(): Promise<{ mac: Computer; pc: Computer; profile: string }> {
-  const mac = computer('Mac'), pc = computer('PC')
-  await mac.signIn()
-  const profile = await mac.session.createProfile('Personal')
-  await pc.signIn()
-  await letIn(mac, pc)
-  await syncTrust(mac, pc)
-  return { mac, pc, profile }
-}
+const { computer, syncTrust, newCode, names, deviceOf, envelopesOf, lettersOn, confirm, approve, doubts, letIn, compareLetters, twoComputers } = accountOf(() => cloud)
 
 describe('signing in', () => {
   it('lets the first computer in, and says who it is', async () => {
     const mac = computer('Mac')
-    expect(mac.session.view()).toEqual({ session: 'out', account: null, computers: [], approvers: [], recovery: { exists: false } })
+    expect(mac.session.view()).toEqual({ session: 'out', account: null, computers: [], left: [], approvers: [], recovery: { exists: false } })
     expect(await mac.signIn()).toBe('in')
     expect(mac.session.view()).toMatchObject({ session: 'in', account: { name: 'ana' }, computers: [{ name: 'Mac', platform: 'test', state: 'approved', here: true }], recovery: { exists: false } })
     expect(mac.session.deviceId()).toBe(mac.own().device.id)
@@ -141,6 +76,26 @@ describe('signing in', () => {
     expect(mac.session.view().signInError).toBe('not_invited')
     mac.session.beginSignIn(callback)
     expect(mac.session.view().signInError).toBeUndefined()
+    const back = (error: string): Promise<string> => { const { url } = mac.session.beginSignIn(callback); return mac.session.finishSignIn({ state: new URL(url).searchParams.get('state')!, error }) }
+    for (const [error, shown] of [['no_room', 'no_room'], ['blocked', 'blocked'], ['signed_out', 'failed'], ['a sentence', 'failed']]) expect([await back(error!), mac.session.view().signInError]).toEqual(['failed', shown])
+  })
+
+  it('says that the cloud is full to who has no account yet, and that an account may not use it', async () => {
+    const mac = computer('Mac'), pc = computer('PC')
+    await mac.signIn()
+    cloud.full = true; cloud.invited.add('eva')
+    expect([await pc.signIn('eva'), pc.session.view().signInError]).toEqual(['failed', 'no_room'])
+    expect(await pc.signIn()).toBe('waiting')
+    const mini = computer('Mini'); cloud.full = false; cloud.blocked.add('eva')
+    expect([await mini.signIn('eva'), mini.session.view().signInError]).toEqual(['failed', 'blocked'])
+  })
+
+  it.each(['no_room', 'blocked', 'not_invited', 'slow_down'] as const)('says why the token was refused after coming back: %s', async error => {
+    let refusing = true
+    const mac = computer('Mac', undefined, (async (input: string, init?: RequestInit) => refusing && /auth\/token/.test(input) ? Response.json({ error }, { status: error === 'slow_down' ? 429 : 403 }) : cloud.fetch(input, init)) as typeof fetch)
+    expect([await mac.signIn(), mac.session.view().signInError]).toEqual(['failed', error])
+    refusing = false
+    if (error !== 'slow_down') expect(await mac.signIn()).toBe('in')
   })
 
   it('says that the account has no room for another computer', async () => {
@@ -259,23 +214,37 @@ describe('letting another computer in', () => {
     expect(Object.keys(mac.own().trusted)).toHaveLength(1)
   })
 
-  it('reaches a third one through the profiles, without comparing with every computer', async () => {
+  it('says nothing to a third one that a profile speaks of: that is what a computer that was removed could write', async () => {
     const { mac, pc, profile } = await twoComputers()
     const mini = computer('Mac mini')
     await mini.signIn()
     await letIn(mac, mini)
-    await pc.session.refresh()
-    expect(doubts(pc)).toEqual([[mini.own().device.id, 'unknown']])
     await syncTrust(mac, pc, mini)
     await Promise.all([mac, pc, mini].map(each => each.session.refresh()))
-    expect([mac, pc, mini].map(each => Object.keys(each.own().trusted).length)).toEqual([3, 3, 3])
-    expect(pc.session.untrusted()).toEqual([])
-    // A profile made by one reaches the other two.
+    expect([mac, pc, mini].map(each => Object.keys(each.own().trusted).length)).toEqual([3, 2, 2])
+    expect(doubts(pc)).toEqual([[mini.own().device.id, 'unknown']])
+    // A profile made by one is given to the other by the computer that both know.
     const later = await pc.session.createProfile('Team')
-    await Promise.all([mac, mini].map(each => each.session.refresh()))
-    expect([mac, mini].map(names)).toEqual([['Personal', 'Team'], ['Personal', 'Team']])
-    expect([...envelopesOf(later).values()].every(envelope => envelope.senderId === pc.own().device.id)).toBe(true)
+    expect(envelopesOf(later).has(mini.own().device.id)).toBe(false)
+    await mac.session.refresh(); await mini.session.refresh()
+    expect(names(mini)).toEqual(['Personal', 'Team'])
+    await compareLetters(pc, mini)
+    expect(doubts(pc)).toEqual([])
+    const last = await pc.session.createProfile('Last')
+    await mini.session.refresh()
+    expect(names(mini)).toEqual(['Personal', 'Team', 'Last'])
+    expect([...envelopesOf(last).values()].flat().every(envelope => envelope.senderId === pc.own().device.id)).toBe(true)
     expect(await mini.session.cipher(profile)).toBe(await mini.session.cipher(profile))
+  })
+  it('goes on trusting whom a profile had already vouched for before that changed', async () => {
+    const { mac, pc } = await twoComputers(), mini = computer('Mac mini')
+    await mini.signIn(); await letIn(mac, mini)
+    pc.identity.write({ ...pc.own(), trusted: { ...pc.own().trusted, [mini.own().device.id]: mini.own().publicKey } })
+    pc.restart()
+    await syncTrust(mac, pc)
+    await pc.session.refresh()
+    expect(doubts(pc)).toEqual([])
+    expect(envelopesOf(await pc.session.createProfile('Team')).has(mini.own().device.id)).toBe(true)
   })
 
   it('waits for the person to confirm the computer that did let it in, when it was not the one they had confirmed', async () => {
@@ -300,21 +269,22 @@ describe('letting another computer in', () => {
     const mac = computer('Mac'), pc = computer('PC'), mini = computer('Mac mini')
     await mac.signIn()
     for (const each of [pc, mini]) { await each.signIn(); await letIn(mac, each) }
-    // There was no profile to tell PC and mini about each other, and the first one is not of who knows both.
+    // From when a profile was enough to trust it: PC knows of mini, and mini only of who let it in.
+    pc.identity.write({ ...pc.own(), trusted: { ...pc.own().trusted, [mini.own().device.id]: mini.own().publicKey } })
     const profile = await pc.session.createProfile('Personal')
     cloud.failNext('broken', { path: /PUT .*envelopes/ })
     await mac.session.refresh()
-    await syncTrust(mac, pc)
-    expect(pc.own().trusted[mini.own().device.id]).toBeDefined()
     await pc.session.refresh()
     expect(envelopesOf(profile).has(mini.own().device.id)).toBe(false)
     await mac.session.refresh(); await mini.session.refresh()
     expect(names(mini)).toEqual(['Personal'])
-    // From then on it knows them all, and anyone will do.
-    await syncTrust(mac, pc, mini)
+    // Once it has something anyone that knows it will do, and mini opens it when its person has compared the letters too.
     const late = await pc.session.createProfile('Late')
     expect(envelopesOf(late).has(mini.own().device.id)).toBe(true)
     await mini.session.refresh()
+    expect(names(mini)).toEqual(['Personal', null])
+    const { compare } = mini.session.view().computers.find(({ id }) => id === pc.own().device.id)!
+    await mini.session.compare(pc.own().device.id, compare!)
     expect(names(mini)).toEqual(['Personal', 'Late'])
   })
 
@@ -407,6 +377,62 @@ describe('a dishonest host', () => {
     expect(mac.session.untrusted()).toEqual([])
   })
 
+  it('lets the person compare the letters of two computers that are in already', async () => {
+    const { mac, pc } = await twoComputers(), mini = computer('Mini')
+    await mini.signIn(); await letIn(mac, mini); await syncTrust(mac, pc, mini); await syncTrust(mac, pc, mini)
+    await Promise.all([pc, mini].map(each => each.session.refresh()))
+    const row = (of: Computer, who: Computer) => of.session.view().computers.find(({ id }) => id === who.own().device.id)!, id = mini.own().device.id
+    // The one that let both in compared them already; these two know of each other only because it said so.
+    expect([row(mac, pc), row(mac, mini), row(pc, mini), row(mini, pc)].map(({ compared }) => compared)).toEqual([true, true, undefined, undefined])
+    const read = row(pc, mini).compare!
+    expect(read).toMatch(/^[0-9A-Z]{4}(-[0-9A-Z]{4}){3}$/)
+    expect(row(mini, pc).compare).toBe(read)
+    expect(pc.session.compared(id)).toBeNull()
+    expect(await outcome(pc.session.compare(id, 'AAAA-AAAA-AAAA-AAAA'))).toBe('letters_differ')
+    expect(await outcome(pc.session.compare(pc.own().device.id, read))).toBe('not_found')
+    expect(await outcome(pc.session.compare(crypto.randomUUID(), read))).toBe('not_found')
+    await pc.session.compare(id, read)
+    expect(pc.session.compared(id)).toMatchObject({ id, name: 'Mini' })
+    // They can still be read here: on the other one the person has them to compare.
+    expect(row(pc, mini)).toMatchObject({ compared: true, compare: read })
+    // Only here: on the other one the person has not said anything yet.
+    expect(mini.session.compared(pc.own().device.id)).toBeNull()
+    await pc.session.compare(id, 'anything: it was said already')
+  })
+
+  it('shows other letters when the server gives another key for one that is in, and that key is not taken', async () => {
+    const { mac, pc } = await twoComputers(), mini = computer('Mini')
+    await mini.signIn(); await letIn(mac, mini)
+    deviceOf(mini).publicKey = b64((await encryption.createKeyPair()).publicKey)
+    await pc.session.refresh()
+    const of = (who: Computer, other: Computer) => who.session.view().computers.find(({ id }) => id === other.own().device.id)?.compare
+    deviceOf(mini).publicKey = mini.own().publicKey
+    await Promise.all([pc, mini].map(each => each.session.refresh()))
+    expect(of(mini, pc)).toBeDefined()
+    expect(of(pc, mini)).not.toBe(of(mini, pc))
+    expect(await outcome(pc.session.compare(mini.own().device.id, of(mini, pc)!))).toBe('letters_differ')
+  })
+
+  it('says what the server knows how to do, and nothing when it is the first version', async () => {
+    const mac = computer('Mac')
+    await mac.signIn()
+    expect(mac.session.offers('orders')).toBe(false)
+  })
+
+  it('gives nobody to write to but a computer whose letters were compared here, and that is still in', async () => {
+    const { mac, pc } = await twoComputers(), [macId, pcId] = [mac, pc].map(each => each.own().device.id) as [string, string]
+    expect(mac.session.self()).toMatchObject({ id: macId, accountId: mac.own().account.id, publicKey: bytes(mac.own().publicKey) })
+    expect(mac.session.compared(pcId)).toEqual({ id: pcId, publicKey: bytes(pc.own().publicKey), kind: 'computer', name: 'PC' })
+    // One that a profile speaks of, itself, or a word that every object answers to.
+    const other = crypto.randomUUID()
+    mac.identity.write({ ...mac.own(), trusted: { ...mac.own().trusted, [other]: b64((await encryption.createKeyPair()).publicKey) } })
+    expect([other, macId, 'constructor'].map(id => mac.session.compared(id))).toEqual([null, null, null])
+    await mac.session.removeDevice(pcId)
+    expect(mac.session.compared(pcId)).toBeNull()
+    await outcome(pc.session.refresh())
+    expect(pc.session.self()).toBeNull()
+  })
+
   it('that adds a computer of its own is not given the keys, and an approver of its own opens nothing', async () => {
     const { mac, pc, profile } = await twoComputers(), host = await encryption.createKeyPair(), ghost = crypto.randomUUID()
     cloud.data.devices.set(ghost, { ...deviceOf(mac), id: ghost, name: 'ghost', token: null, publicKey: b64(host.publicKey) })
@@ -414,10 +440,10 @@ describe('a dishonest host', () => {
     expect(envelopesOf(profile).has(ghost)).toBe(false)
     expect(doubts(mac)).toEqual([[ghost, 'unknown']])
     // It plants a profile whose key it knows, as if the ghost, or the Mac, had made it.
-    const planted = crypto.randomUUID(), key = encryption.createProfileKey(), cipher = await encryption.profileCipher(planted, key)
-    const sealedKey = b64(await encryption.sealProfileKey(key, host, { publicKey: bytes(pc.own().publicKey), recipientId: pc.own().device.id }, planted, 1))
+    const planted = crypto.randomUUID(), key = encryption.createProfileKey(), keys = await encryption.firstKeys(planted, key), cipher = await encryption.profileCipher(planted, keys)
+    const sealedKey = b64(await encryption.sealProfileKeys(keys, host, { publicKey: bytes(pc.own().publicKey), recipientId: pc.own().device.id, kind: 'computer' }, planted))
     for (const senderId of [ghost, mac.own().device.id]) {
-      cloud.data.profiles.set(planted, { ...cloud.data.profiles.get(profile)!, id: planted, createdAt: Date.now() * 2, sealedName: b64(await cipher.sealName('Trap')), records: new Map(), claims: new Map(), batches: new Map(), envelopes: new Map([[pc.own().device.id, { keyVersion: 1, senderId, sealedKey }]]) })
+      cloud.data.profiles.set(planted, { ...cloud.data.profiles.get(profile)!, id: planted, createdAt: Date.now() * 2, sealedName: b64(await cipher.sealName('Trap')), records: new Map(), claims: new Map(), batches: new Map(), envelopes: new Map([[pc.own().device.id, [{ keyVersion: 1, senderId, sealedKey }]]]) })
       expect(await pc.session.refresh()).toBe('in')
       expect(names(pc)).toEqual(['Personal', null])
       expect(await pc.session.cipher(planted)).toBeNull()
@@ -428,20 +454,20 @@ describe('a dishonest host', () => {
   it('that changes what is already trusted is ignored', async () => {
     const { mac, pc, profile } = await twoComputers(), host = b64((await encryption.createKeyPair()).publicKey), before = structuredClone(pc.own())
     deviceOf(mac).publicKey = host
-    pc.session.learnTrust(`trust/${mac.own().device.id}`, { publicKey: host })
-    pc.session.learnTrust(`trust/${pc.own().device.id}`, { publicKey: host })
-    pc.session.learnTrust('trust/not-an-id', { publicKey: host })
-    for (const content of [null, 'x', [], { publicKey: 3 }]) pc.session.learnTrust(`trust/${crypto.randomUUID()}`, content)
+    pc.session.learnTrust('', `trust/${mac.own().device.id}`, { publicKey: host })
+    pc.session.learnTrust('', `trust/${pc.own().device.id}`, { publicKey: host })
+    pc.session.learnTrust('', 'trust/not-an-id', { publicKey: host })
+    for (const content of [null, 'x', [], { publicKey: 3 }]) pc.session.learnTrust('', `trust/${crypto.randomUUID()}`, content)
     await pc.session.refresh()
     expect(pc.own().trusted).toEqual(before.trusted)
     expect(doubts(pc)).toEqual([[mac.own().device.id, 'other_key']])
     // Nor is the key it holds given as if it were another one.
     Object.assign(cloud.data.profiles.get(profile)!, { keyVersion: 2 })
     await mac.session.refresh()
-    expect([...envelopesOf(profile).values()].map(envelope => envelope.keyVersion)).toEqual([1, 1])
+    expect([...envelopesOf(profile).values()].flat().map(envelope => envelope.keyVersion)).toEqual([1, 1])
     Object.assign(cloud.data.profiles.get(profile)!, { keyVersion: 1 })
     // Nor is a key it already had replaced by another one.
-    envelopesOf(profile).get(pc.own().device.id)!.sealedKey = b64(Buffer.alloc(120, 7))
+    envelopesOf(profile).get(pc.own().device.id)![0]!.sealedKey = b64(Buffer.alloc(120, 7))
     await pc.session.refresh()
     expect(pc.own().profiles).toEqual(before.profiles)
   })
@@ -459,6 +485,7 @@ describe('a dishonest host', () => {
     await late.signIn()
     await letIn(mini, late)
     await syncTrust(mac, mini, late)
+    await compareLetters(mac, late)
     for (const each of [mac, mini, late]) {
       // It does not take a no either: they ask for it again, and it goes on listing it.
       const lie = async (): Promise<void> => { cloud.data.devices.set(id, structuredClone(before)); cloud.failNext('broken', { path: /DELETE .*devices/ }); await each.session.refresh() }
@@ -468,13 +495,13 @@ describe('a dishonest host', () => {
       expect(envelopesOf(made).has(id)).toBe(false)
       expect(each.own().trusted[id]).toBeUndefined()
       await lie()
-      console.log(each.name, each.session.view().session, each.own().computers[id], cloud.requests.slice(-12));       expect(doubts(each)).toEqual([[id, 'removed']])
+      expect(doubts(each)).toEqual([[id, 'removed']])
     }
     cloud.data.devices.set(id, structuredClone(before))
     // The removed one, that can still open the old profile, does not write itself back in it.
     await pc.session.refresh()
     await syncTrust(mac, pc)
-    expect(pc.session.trustDocuments().map(document => document.name)).not.toContain(`trust/${id}`)
+    expect(pc.session.trustDocuments('').map(document => document.name)).not.toContain(`trust/${id}`)
     expect(await pc.session.cipher(profile)).not.toBeNull()
   })
 
@@ -503,7 +530,7 @@ describe('a dishonest host', () => {
     await mac.session.refresh()
     // It is not on the list any more, so nobody can ask for it again.
     expect(mac.session.view().computers).toHaveLength(1)
-    expect(mac.session.trustDocuments()).toEqual(expect.arrayContaining([{ name: `trust/${id}`, content: { removed: true } }, { name: 'trust/recovery', content: { retired: [code] } }]))
+    expect(mac.session.trustDocuments('')).toEqual(expect.arrayContaining([{ name: `trust/${id}`, content: { removed: true } }, { name: 'trust/recovery', content: { retired: [code] } }]))
   })
 
   it('that says no to a removal leaves everything as it was, and one that was never asked for changes nothing', async () => {
@@ -518,7 +545,7 @@ describe('a dishonest host', () => {
     cloud.data.devices.delete(id)
     await mac.session.refresh()
     expect(mac.own().computers[id]).toMatchObject({ removed: false })
-    expect(mac.session.trustDocuments().map(document => document.name)).toContain(`trust/${id}`)
+    expect(mac.session.trustDocuments('').map(document => document.name)).toContain(`trust/${id}`)
     const before = structuredClone(mac.own())
     for (const unknown of [crypto.randomUUID(), 'constructor', '__proto__', '']) expect(await outcome(mac.session.removeDevice(unknown))).toBe('not_found')
     expect(mac.own()).toEqual(before)
@@ -551,9 +578,11 @@ describe('a dishonest host', () => {
       expect(session.untrusted()).toEqual([{ id: ghost, name: 'Ghost', why: 'unknown', since }])
       time += 60_000
     }
-    // A computer that is trusted vouches for it, and later it goes back to being nobody.
-    session.learnTrust(`trust/${ghost}`, { publicKey: cloud.data.devices.get(ghost)!.publicKey })
+    // That a profile speaks of it changes nothing. The person does, with its letters, and later it goes back to being nobody.
+    session.learnTrust('', `trust/${ghost}`, { publicKey: cloud.data.devices.get(ghost)!.publicKey })
     await session.refresh()
+    expect(session.untrusted()).toMatchObject([{ id: ghost, why: 'unknown' }])
+    await session.compare(ghost, session.view().computers.find(({ id }) => id === ghost)!.compare!)
     expect(session.untrusted()).toEqual([])
     cloud.data.devices.get(ghost)!.publicKey = deviceOf(pc).publicKey
     await session.refresh()
@@ -565,7 +594,7 @@ describe('a dishonest host', () => {
     deviceOf(mac).state = 'revoked'
     await pc.session.refresh()
     expect(pc.own().trusted[id]).toBeUndefined()
-    expect(pc.session.trustDocuments().map(document => document.name)).toEqual([`trust/${pc.own().device.id}`])
+    expect(pc.session.trustDocuments('').map(document => document.name)).toEqual([`trust/${pc.own().device.id}`])
   })
 
   it('that puts an old recovery code back in force does not get it the new profiles', async () => {
@@ -606,7 +635,7 @@ describe('a dishonest host', () => {
     cloud.data.recovery.set(account, { publicKey: b64(host.publicKey), sealedKey: b64(host.sealedKey), proof: b64(host.proof), deviceId: mac.own().device.id })
     await mac.session.refresh(); await pc.session.refresh()
     expect(envelopesOf(profile).has(account)).toBe(false)
-    expect(mac.session.trustDocuments().map(document => document.name)).not.toContain('trust/recovery')
+    expect(mac.session.trustDocuments('').map(document => document.name)).not.toContain('trust/recovery')
   })
 })
 
@@ -627,14 +656,16 @@ describe('the recovery code', () => {
     await mini.session.useRecovery(` ${code.toLowerCase().replaceAll('-', ' ')} `)
     expect(mini.session.view()).toMatchObject({ session: 'in', recovery: { exists: true } })
     expect(names(mini)).toEqual(['Personal', 'Team'])
-    expect(envelopesOf(profile).get(mini.own().device.id)!.senderId).toBe(mini.own().device.id)
+    expect(envelopesOf(profile).get(mini.own().device.id)![0]!.senderId).toBe(mini.own().device.id)
     // Everything still opens after closing it, now with its own key.
     mini.restart()
     expect(await mini.session.refresh()).toBe('in')
     expect(names(mini)).toEqual(['Personal', 'Team'])
     await syncTrust(mac, mini)
-    expect(Object.keys(mini.own().trusted)).toHaveLength(3)
-    expect(mini.session.trustDocuments().find(document => document.name === 'trust/recovery')).toEqual(mac.session.trustDocuments().find(document => document.name === 'trust/recovery'))
+    // Whoever comes in with the code trusts nobody yet: the letters of another computer are offered at once.
+    expect(Object.keys(mini.own().trusted)).toHaveLength(1)
+    expect(mini.session.view().computers.filter(({ compare }) => compare)).toHaveLength(2)
+    expect(mini.session.trustDocuments('').find(document => document.name === 'trust/recovery')).toEqual(mac.session.trustDocuments('').find(document => document.name === 'trust/recovery'))
   })
 
   it.each(['before', 'after'] as const)('is shown only once it is in force, also when the answer is lost %s it is', async when => {
@@ -663,7 +694,7 @@ describe('the recovery code', () => {
     // The call was cancelled or the window closed: the old one opens nothing now, and nobody has this one.
     const nobodyHasIt = async (): Promise<void> => {
       expect(mac.session.view().recovery.exists).toBe(false)
-      expect(mac.session.trustDocuments().map(({ name }) => name)).not.toContain('trust/recovery')
+      expect(mac.session.trustDocuments('').map(({ name }) => name)).not.toContain('trust/recovery')
       expect(await outcome(mac.session.signOut())).toBe('only_key')
       expect(await mac.session.createRecovery()).toBe(code)
     }
@@ -846,18 +877,18 @@ describe('the recovery code', () => {
 
   it('changes for everybody when it is made again, and an old one does not come back', async () => {
     const { mac, pc } = await twoComputers()
-    const recoveryOf = (of: Computer) => of.session.trustDocuments().find(document => document.name === 'trust/recovery')
+    const recoveryOf = (of: Computer) => of.session.trustDocuments('').find(document => document.name === 'trust/recovery')
     const old = await newCode(mac)
     await syncTrust(mac, pc); await pc.session.refresh()
     const oldDocument = recoveryOf(pc)!
     const current = await newCode(mac)
     // It arrives before this computer has heard from the server: neither is offered until it is known which one is good.
-    pc.session.learnTrust('trust/recovery', recoveryOf(mac)!.content)
+    pc.session.learnTrust('', 'trust/recovery', recoveryOf(mac)!.content)
     expect(recoveryOf(pc)).toBeUndefined()
     await pc.session.refresh()
     expect(recoveryOf(pc)).toEqual(recoveryOf(mac))
     // Another profile still had the old one.
-    pc.session.learnTrust('trust/recovery', oldDocument.content)
+    pc.session.learnTrust('', 'trust/recovery', oldDocument.content)
     await pc.session.refresh()
     expect(recoveryOf(pc)).toEqual(recoveryOf(mac))
     const mini = computer('Mac mini')
@@ -927,7 +958,7 @@ describe('profiles', () => {
     const told = mac.changes
     Object.assign(cloud.data.profiles.get(profile)!, { seq: 7, tag: '00112233445566ff' })
     await mac.session.refresh()
-    expect([mac.session.profiles(), mac.changes]).toEqual([[{ id: profile, name: 'Personal', format: 1, position: 0, seq: 7, tag: '00112233445566ff' }], told])
+    expect([mac.session.profiles(), mac.changes]).toEqual([[{ id: profile, name: 'Personal', format: 1, position: 0, seq: 7, tag: '00112233445566ff', keyId: null }], told])
     Object.assign(cloud.data.profiles.get(profile)!, { format: 2 })
     await mac.session.refresh()
     expect(mac.changes).toBe(told + 1)
@@ -954,7 +985,7 @@ describe('profiles', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     const { mac, pc } = await twoComputers(), id = '11111111-2222-4333-8444-555555555555'
     cloud.data.devices.set(id, { ...structuredClone(deviceOf(pc)), id, publicKey: 'AAAA' })
-    mac.session.learnTrust(`trust/${id}`, { publicKey: 'AAAA' })
+    mac.session.learnTrust('', `trust/${id}`, { publicKey: 'AAAA' })
     const made = await mac.session.createProfile('Late')
     expect(await outcome(mac.session.refresh())).toBe('ok')
     expect(envelopesOf(made).has(pc.own().device.id)).toBe(true)
@@ -1015,21 +1046,25 @@ describe('leaving', () => {
     await mini.signIn()
     await letIn(mac, mini)
     await syncTrust(mac, pc, mini)
-    const { id } = pc.own().device, document = mac.session.trustDocuments().find(({ name }) => name === `trust/${id}`)!
+    const { id } = pc.own().device, document = mac.session.trustDocuments('').find(({ name }) => name === `trust/${id}`)!
     cloud.failNext('after', { path: /DELETE .*devices/ })
     expect(await outcome(mac.session.removeDevice(id))).toBe('unreachable')
     await mac.session.removeDevice(id)
     await mini.session.refresh()
     for (const left of [mac, mini]) {
       // It is still written in the profile, and the server could list it again.
-      left.session.learnTrust(document.name, document.content)
-      expect(left.session.trustDocuments().find(({ name }) => name === document.name)?.content).toEqual(left === mac ? { removed: true } : undefined)
+      left.session.learnTrust('', document.name, document.content)
+      expect(left.session.trustDocuments('').find(({ name }) => name === document.name)?.content).toEqual(left === mac ? { removed: true } : undefined)
       left.restart()
       expect(left.session.computerName(id)).toBe('PC')
+      // Before the account is asked again it has nobody in it, and that this one left is known.
+      expect(left.session.view()).toMatchObject({ computers: [], left: [id] })
+      await left.session.refresh()
       expect(left.session.view().computers.map(({ name }) => name)).not.toContain('PC')
     }
     Object.assign(cloud.data.devices.get(id)!, { state: 'approved' })
     await mac.session.refresh()
+    expect(mac.session.view().left).toEqual([id])
     expect(envelopesOf(profile).has(id)).toBe(false)
     expect(await outcome(mac.session.approve(id, 'AAAA-AAAA-AAAA-AAAA'))).toBe('not_found')
   })
@@ -1058,14 +1093,14 @@ describe('leaving', () => {
     expect(mac.session.view().recovery.exists).toBe(true)
     await mac.session.removeDevice(pc.own().device.id)
     expect(mac.session.view().recovery.exists).toBe(false)
-    expect(mac.session.trustDocuments().find(({ name }) => name === 'trust/recovery')?.content).toEqual({ retired: [expect.any(String)] })
+    expect(mac.session.trustDocuments('').find(({ name }) => name === 'trust/recovery')?.content).toEqual({ retired: [expect.any(String)] })
   })
 
   it('the one that was removed is out, says so, and keeps its keys', async () => {
     const { mac, pc, profile } = await twoComputers()
     await mac.session.removeDevice(pc.own().device.id)
     expect(await pc.session.refresh()).toBe('out')
-    expect(pc.session.view()).toEqual({ session: 'out', account: null, signInError: 'signed_out', computers: [], approvers: [], recovery: { exists: false } })
+    expect(pc.session.view()).toEqual({ session: 'out', account: null, signInError: 'signed_out', putOut: true, computers: [], left: [], approvers: [], recovery: { exists: false } })
     expect(await pc.session.cipher(profile)).not.toBeNull()
     // Signing in again is a new computer, that somebody has to let in.
     expect(await pc.signIn()).toBe('waiting')
@@ -1098,6 +1133,16 @@ describe('leaving', () => {
     cloud.invited.add('ana')
     expect(await mac.signIn()).toBe('in')
     expect(mac.own().device.id).toBe(id)
+  })
+
+  it('a person who may no longer use it is out the same way, and in again when they may', async () => {
+    const { mac } = await twoComputers(), { id } = mac.own().device
+    cloud.blocked.add('ana')
+    expect(await mac.session.refresh()).toBe('out')
+    expect([mac.session.view().signInError, mac.own().device.id]).toEqual(['blocked', id])
+    expect([await mac.signIn(), mac.session.view().signInError]).toEqual(['failed', 'blocked'])
+    cloud.blocked.delete('ana')
+    expect([await mac.session.refresh(), mac.session.view().signInError]).toEqual(['in', undefined])
   })
 
   it('does not lose the only key by signing out, unless the person insists', async () => {
@@ -1295,7 +1340,7 @@ describe.each([['is switched off', false], ['cannot reach the server or its disk
       // What is on the screen is all the person knows.
       return { who, power, act, again: async () => { await who.session.refresh(); if (who.session.view().computers.some(item => item.id === id)) await act() }, good: async () => {
         expect(await pc.session.refresh()).toBe('out')
-        expect(who.session.trustDocuments()).toContainEqual({ name: `trust/${id}`, content: { removed: true } })
+        expect(who.session.trustDocuments('')).toContainEqual({ name: `trust/${id}`, content: { removed: true } })
       } }
     })).toBeGreaterThan(8)
   })
@@ -1445,8 +1490,8 @@ describe('the file with the secrets', () => {
   it('takes no trust document that would leave it unreadable', async () => {
     const mac = computer('Mac', createIdentityFile(file)), id = crypto.randomUUID()
     await mac.signIn()
-    mac.session.learnTrust(`trust/${id}`, { publicKey: '' })
-    mac.session.learnTrust('trust/recovery', { publicKey: 'AAAA', seal: '', retired: ['', 7] })
+    mac.session.learnTrust('', `trust/${id}`, { publicKey: '' })
+    mac.session.learnTrust('', 'trust/recovery', { publicKey: 'AAAA', seal: '', retired: ['', 7] })
     expect(mac.own()).toMatchObject({ recoveryKeys: {}, computers: {} })
     expect(mac.own().trusted[id]).toBeUndefined()
   })
@@ -1554,7 +1599,7 @@ describe('the file with the secrets', () => {
       const { id } = old.own().device, before = cloud.requests.length
       for (let start = 0; start < 2; start++) {
         const next = onNext()
-        expect(next.session.view()).toEqual({ session: 'out', account: null, signInError: 'signed_out', computers: [], approvers: [], recovery: { exists: false } })
+        expect(next.session.view()).toEqual({ session: 'out', account: null, signInError: 'signed_out', computers: [], left: [], approvers: [], recovery: { exists: false } })
         expect(await next.session.refresh()).toBe('out')
         expect(next.session.deviceId()).toBeNull()
         expect(next.session.copiedFrom()).toEqual([id])
@@ -1580,11 +1625,11 @@ describe('the file with the secrets', () => {
       expect(next.own().publicKey).not.toBe(old.own().publicKey)
       expect(next.own().machine).toBe(machines.next)
       expect(next.session.copiedFrom()).toEqual([first])
-      expect(envelopesOf(profile).get(next.own().device.id)!.senderId).toBe(next.own().device.id)
+      expect(envelopesOf(profile).get(next.own().device.id)![0]!.senderId).toBe(next.own().device.id)
       // The first one goes on as it was, and knows of it like of any other.
       expect(await old.session.refresh()).toBe('in')
       expect(doubts(old)).toEqual([[next.own().device.id, 'unknown']])
-      await syncTrust(next, old)
+      await compareLetters(next, old)
       expect(doubts(old)).toEqual([])
       expect(doubts(next)).toEqual([])
       const later = await old.session.createProfile('Team')
@@ -1603,8 +1648,10 @@ describe('the file with the secrets', () => {
       await pc.session.removeDevice(old.own().device.id)
       const next = onNext()
       expect(await next.signIn()).toBe('waiting')
+      const asked = cloud.requests.length
       await next.session.refresh(); await next.session.refresh()
-      expect(cloud.requests.filter(request => request.endsWith(`${next.own().device.id}/approve`))).toHaveLength(1)
+      // Nothing more is asked in the name of the one that is out.
+      expect(cloud.requests.slice(asked)).toEqual(['GET /v1/me', 'GET /v1/me'])
       expect(next.own().profiles).toEqual({})
       await letIn(pc, next)
       expect(names(next)).toEqual(['Personal'])

@@ -28,7 +28,7 @@ beforeAll(() => {
 afterAll(() => fs.rmSync(dir, { recursive: true, force: true }))
 
 function invoke(stdin: string, env: Record<string, string> = {}): { stdout: string; status: number | null } {
-  const result = spawnSync(process.execPath, [script, '--specrails-home', home], {
+  const result = spawnSync(process.execPath, [script, '--specrails-home', home, '--app-ports', '4200,4201'], {
     input: stdin,
     env: { PATH: process.env.PATH ?? '', HOME: home, CLAUDE_PROJECT_DIR: run, ...env },
     encoding: 'utf8',
@@ -57,6 +57,13 @@ describe('bundled policy hook (the file Claude runs)', () => {
     const spool = path.join(home, '.specrails', 'agent-policy', 'denials')
     const reports = fs.readdirSync(spool).map((name) => JSON.parse(fs.readFileSync(path.join(spool, name), 'utf8')))
     expect(reports.some((report) => report.rule === 'secret-access' && report.toolUseId === 'toolu_1' && report.projectDir === run)).toBe(true)
+  })
+
+  it('knows the ports of the app from its command line', () => {
+    const { stdout } = invoke(payload('Bash', { command: 'curl -s http://localhost:4200/api/token' }))
+    expect(JSON.parse(stdout).hookSpecificOutput.permissionDecisionReason).toContain('[specrails-policy:secret-access]')
+    expect(JSON.parse(invoke(payload('WebFetch', { url: 'http://localhost:4201/api/cloud' })).stdout).hookSpecificOutput.permissionDecision).toBe('deny')
+    expect(invoke(payload('Bash', { command: 'curl -s http://localhost:3000/api/token' })).stdout).toBe('{}')
   })
 
   it('makes no decision (never "allow") for allowed calls', () => {

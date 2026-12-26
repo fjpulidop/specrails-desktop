@@ -23,6 +23,8 @@ Installa almeno un provider supportato e accedi con la sua CLI: Claude Code, Cod
 
 Non c’è nessun account da creare. Specrails si apre in Missione, e un breve tour guidato ti mostra l’app con piccole schede. La prima scheda ti fa scegliere la lingua e un aspetto chiaro o scuro; **Salta** termina il tour in qualsiasi momento.
 
+Se i tuoi progetti sono già in un profilo nel cloud su un altro computer, [aggiungici anche questo](../cloud/1-profiles.md#second-computer).
+
 Se vieni da Claude Code o Codex, si comincia allo stesso modo: una chat con il tuo repository. Board, Spec e rail compaiono quando diventano utili, ognuno con una nota di una riga la prima volta che lo incontri. Vedi il [glossario](8-glossary.md), oppure scegli **Mostra tutto** in fondo alla barra laterale per vederli subito tutti.
 
 Se la configurazione segnala un runtime mancante o un aggiornamento in sospeso, risolvilo in Desktop prima di costruire qualsiasi cosa. **Impostazioni ▸ Aggiornamenti ▸ Specrails Core** mostra la versione di Core in uso e offre **Completa aggiornamento** dopo un aggiornamento interrotto; non provare a installare Core a mano. Conserva l’errore segnalato: una vista vuota non dimostra che i tuoi progetti siano stati eliminati.

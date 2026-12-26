@@ -11,8 +11,9 @@ const here = path.dirname(fileURLToPath(import.meta.url))
 const shim = path.join(here, 'engine', 'claude')
 const codex = path.join(here, 'engine', 'codex')
 const REVIEW = { type: 'object', additionalProperties: false, required: ['approved', 'summary', 'issues', 'score', 'aspects'], properties: { approved: { type: 'boolean' }, summary: { type: 'string' }, issues: { type: 'array' }, score: { type: 'number' }, aspects: { type: 'object', required: ['security'], properties: { security: { type: 'number' } } } } }
-// The first words of the reader's system prompt (server/modules/harness/domain/intent-reader.ts).
-const READER = 'You are reading a specification that someone else wrote. You were not in the conversation that produced it.'
+// The first words of the reader's system prompt, taken from where the app keeps it: one that begins in another way is
+// noticed here, and not when every scenario that saves a Spec stops.
+const READER = /READER_SYSTEM_PROMPT = `([^\n`]+)/.exec(fs.readFileSync(new URL('../../server/modules/harness/domain/intent-reader.ts', import.meta.url), 'utf8'))[1].slice(0, 160)
 
 test('mode from the prompt marker, else the default, else complete', () => {
   assert.equal(modeOf('do it [eval-engine:limit] now'), 'limit')

@@ -25,19 +25,22 @@ then the tool definitions, then the earlier messages. A cache write costs about
 | --- | --- | --- |
 | System prompt: the operator core ([agent-operator-prompt.ts](../../server/modules/missions/runtime/agent-operator-prompt.ts)) or, in a build session, the build instructions ([instructions.ts](../../server/modules/harness/domain/instructions.ts)), the person's instructions, the slots line, the sub-agent or delegation addendum | Core `session.open` / `session.update` `systemPrompt` (Codex, Gemini and Kimi missions: the cwd instructions file) | the configuration changes: instructions edited, sub-agents switched, slots declared |
 | Session configuration: model, effort, policy with the MCP server list | Core `session.update`, every turn | the configuration changes |
-| Specrails tool definitions (in-app `tools/list`) | the provider, from the Specrails MCP server | a new app version |
+| Specrails tool definitions (in-app `tools/list`) | the provider, from the Specrails MCP server | a new app version, or "Run sub-agents with" changing who launches them (what is for sub-agents is listed only where Specrails does) |
 | The user turn | Core `session.send` | every turn (below) |
 | Steering | `session.send` `steer`: fixed instructions and the messages | per steer |
 
 The user turn, in order ([agent-chat-manager.ts](../../server/modules/missions/runtime/agent-chat-manager.ts)):
 
 1. The history seed, only when the provider session is fresh.
-2. The header: `[Active project: … | Provider | Model | Reasoning effort | build facts and plan reminder | mission plan rule | Slots | Public GitHub repos | App language | Surface]`. It changes only with the configuration.
+2. The header: `[Active project: … | Provider | Model | Reasoning effort | build facts | Slots | Public GitHub repos | App language | Surface]`. It changes only with the configuration.
 3. The project snapshot ([agent-context-resolver.ts](../../server/modules/missions/runtime/agent-context-resolver.ts)), or a one-line pointer to the one the session already holds.
 4. A review the build agent must address, once (rides the next user turn).
-5. The open plan.
-6. The telemetry line (build session): the only volatile values.
+5. The open plan, and what happened out of the agent's sight since its last turn ([turn-news.ts](../../server/modules/missions/runtime/turn-news.ts)).
+6. The telemetry line (build session): the only volatile values. In a mission, the line that asks for a first word (`openingNote`), always the same with each provider; before it, only after a turn that the person stopped, that what they asked there is not pending.
 7. The person's message, attachments and resolved references.
+
+Two calls leave nothing in the cache, because nobody sends the same text twice: a question to a
+model without tools (the reader of an Intent, the title of a mission), sent with the cache off.
 
 ## Measure
 
@@ -136,7 +139,9 @@ more than the writes. Run the harness for today's numbers.
   - the snapshot only when it changed, never on a session that does not hold
     it, the header once in a seeded turn;
   - same inputs, same bytes;
-  - the same Specrails `tools/list` for every in-app session.
+  - the same Specrails `tools/list` for every in-app session with the same sub-agent setting; that it does not change
+    from one turn of a mission to the next, nor in its build, is in
+    [mission-flow-turns.test.ts](../../server/modules/missions/runtime/mission-flow-turns.test.ts).
 - [agent-context-resolver.test.ts](../../server/modules/missions/runtime/agent-context-resolver.test.ts):
   the snapshot free of clock and key order; `projectSnapshotForTurn` and
   `rememberProjectSnapshot` case by case.
@@ -164,8 +169,7 @@ more than the writes. Run the harness for today's numbers.
   follows the settings' order (spawn arguments are another change's area).
 - **The pointer needs a context measurement.** A provider that reports none
   always gets the whole snapshot (the previous behaviour).
-- **Per-turn rules kept on purpose:** the mission plan rule (~330 B) and the
-  Public GitHub repos note (~150 B, off). They are not in the system prompt,
-  and the per-turn reminder exists because agents skipped it otherwise.
+- **A per-turn rule kept on purpose:** the Public GitHub repos note (~150 B,
+  off). It is not in the system prompt.
 - **The build session's snapshot** still says the operator cwd is app-owned; a
   build session works in the Spec's checkout.

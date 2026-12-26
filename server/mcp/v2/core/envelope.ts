@@ -48,6 +48,10 @@ interface V2ErrorBody extends Omit<EnvelopeError, 'code'> {
   reason?: string
   /** `budget_exceeded`: the spend limit that refused it. */
   budget?: BudgetRefusal
+  /** The reasons a route gave, one each (also in `message`). */
+  details?: string[]
+  /** What the person has to decide first, as the route says it. */
+  needs?: unknown
 }
 
 /** A reached spend cap, as the app's 409 `daily_budget_exceeded` body states it. */
@@ -106,7 +110,7 @@ interface PageBase {
   path?: string
 }
 
-interface V2Result<D = unknown> extends ResultMeta {
+export interface V2Result<D = unknown> extends ResultMeta {
   [RESULT]: true
   data: D
   pageBase?: PageBase
@@ -116,10 +120,12 @@ interface V2Result<D = unknown> extends ResultMeta {
    * Not part of the envelope.
    */
   bounded?: true
+  /** The most tokens this answer may take, whatever its view: a whole with no pages, which a cut would leave without a way to the rest. Not part of the envelope. */
+  capTokens?: number
 }
 
 /** What a v2 handler returns: data plus its own summary/refs/state/page. Plain data also works. */
-export function result<D>(data: D, meta: ResultMeta & { pageBase?: PageBase; bounded?: true } = {}): V2Result<D> {
+export function result<D>(data: D, meta: ResultMeta & { pageBase?: PageBase; bounded?: true; capTokens?: number } = {}): V2Result<D> {
   return { ...meta, data, [RESULT]: true }
 }
 
@@ -142,6 +148,9 @@ export class V2ToolError extends Error {
     this.name = 'V2ToolError'
   }
 }
+
+/** Only doing it told that the preview did not say it all, and nothing was done: the registry asks with the preview as it is now: with a token, or in the person's own dialog (`ownYes`). */
+export class PreviewOutdated extends V2ToolError { constructor() { super('stale', 'Something changed since the preview.') } }
 
 /** Any thrown value → a v2 failure. v1 errors (McpToolError, McpApiError) keep their mapping. */
 export function failure(err: unknown, label: string, summary?: string): V2Failure {

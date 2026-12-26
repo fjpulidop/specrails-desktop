@@ -12,6 +12,7 @@ const coreDependencies: Record<string, string[]> = {
   'accounting/domain/cost-attribution.ts': ['../../../util/distribute-int'],
   // Consumption by agent: tokens by kind in one meaning for every provider (pure).
   'accounting/domain/agent-usage.ts': [],
+  'accounting/domain/spend-sum.ts': [],
   'subscription-usage/domain.ts': [],
   'subscription-usage/ports.ts': ['./domain'],
   'subscription-usage/application.ts': ['./domain'],
@@ -28,11 +29,26 @@ const coreDependencies: Record<string, string[]> = {
   'power/ports.ts': ['./domain'],
   'power/application.ts': ['./domain', './ports'],
   'power/index.ts': ['./application', './domain', './ports', './registry'],
+  // Which commands may run on this computer: what of a command counts, and how it is shown.
+  'accepted-commands/domain/command-hash.ts': ['crypto'],
+  'accepted-commands/domain/command-line.ts': [],
   // Cloud profiles: what computers and the cloud say to each other, how two versions become one and how it is sealed.
-  'cloud-profiles/domain/contract.ts': ['../../specs/domain/spec-ownership'],
+  'specs/domain/spec-progress.ts': [],
+  'cloud-profiles/domain/asking.ts': ['./contract', './orders'],
+  'cloud-profiles/domain/contract.ts': ['../../accounting/domain/spend-sum', '../../specs/domain/spec-ownership', '../../specs/domain/spec-progress', './orders'],
   'cloud-profiles/domain/encryption.ts': [],
-  'cloud-profiles/domain/merge.ts': ['../../specs/domain/spec-record', './contract'],
-  'cloud-profiles/ports.ts': ['../specs/domain/spec-ownership', './domain/contract', './domain/encryption'],
+  'cloud-profiles/domain/left-alone.ts': ['../../specs/domain/spec-record', './contract', './merge'],
+  'cloud-profiles/domain/merge.ts': ['../../specs/domain/intent-card', '../../specs/domain/spec-record', './contract'],
+  'cloud-profiles/domain/notice-box.ts': ['./notice-texts', 'zod'],
+  'cloud-profiles/domain/notice-rule.ts': ['../../specs/domain/spec-chain', '../../specs/domain/spec-progress', '../../specs/domain/spec-record', './contract', './notice-box', './notice-texts'],
+  'cloud-profiles/domain/notice-texts.ts': [],
+  'cloud-profiles/domain/order-state.ts': ['./orders'],
+  'cloud-profiles/domain/orders.ts': ['../../specs/domain/spec-history', 'zod'],
+  'cloud-profiles/domain/shapes.ts': ['../../specs/domain/spec-record', './contract'],
+  'cloud-profiles/ports.ts': ['../specs/domain/spec-history', '../specs/domain/spec-ownership', './domain/contract', './domain/encryption'],
+  // What the person writes in a mission: whether it is a yes, looked at as words and nothing else.
+  'missions/domain/person-yes.ts': ['./person-yes-words'],
+  'missions/domain/person-yes-words.ts': [],
   // Per-project agent instructions: pure resolution; the file store and HTTP are adapters.
   'agent-instructions/domain.ts': [],
   'agent-instructions/index.ts': ['./domain'],
@@ -46,7 +62,10 @@ const coreDependencies: Record<string, string[]> = {
   'execution/index.ts': ['./domain/daily-budget', './domain/agent-env', './domain/spend-caps'],
   'agent-sessions/domain/protocol.ts': [],
   'agent-sessions/domain/errors.ts': ['./protocol'],
-  'agent-sessions/domain/projection.ts': ['./protocol'],
+  'agent-sessions/domain/projection.ts': ['./protocol', './turn-pieces', './turn-work'],
+  // A turn as the pieces it is made of, and what the calls of one did: pure rules (the lines of an edit are counted with `diff`).
+  'agent-sessions/domain/turn-pieces.ts': ['./turn-work'],
+  'agent-sessions/domain/turn-work.ts': ['diff'],
   'agent-sessions/domain/host-state.ts': [],
   'agent-sessions/domain/availability.ts': [],
   'agent-sessions/domain/subagent-policy.ts': ['./protocol'],
@@ -58,12 +77,13 @@ const coreDependencies: Record<string, string[]> = {
   'user-environment/index.ts': ['./domain', './adapters/detect', './adapters/carry', './adapters/settings', './adapters/http'],
   'agent-sessions/ports.ts': ['./domain/projection', './domain/protocol'],
   'agent-sessions/application/session-event-pump.ts': ['../domain/projection', '../domain/protocol', '../ports'],
-  'agent-sessions/index.ts': ['./domain/protocol', './domain/errors', './domain/subagent-policy', './domain/projection', './domain/host-state', './application/session-event-pump', './ports', './domain/availability', './domain/turn-telemetry', './domain/renewal-policy'],
+  'agent-sessions/index.ts': ['./domain/protocol', './domain/errors', './domain/subagent-policy', './domain/projection', './domain/turn-pieces', './domain/turn-work', './domain/host-state', './application/session-event-pump', './ports', './domain/availability', './domain/turn-telemetry', './domain/renewal-policy'],
   'terminals/domain/app-resources.ts': ['./mission-resources'],
   'terminals/domain/app-urls.ts': [],
   'terminals/domain/mission-resources.ts': [],
   'terminals/domain/run-ports.ts': ['./mission-resources'],
   'terminals/domain/safe-command.ts': [],
+  'terminals/domain/shared-shell.ts': [],
   'terminals/domain/worktree-leftovers.ts': ['./mission-resources'],
   // Loop scorecard: metric rules stay pure; SQLite and HTTP are adapters.
   'audit/domain.ts': [],
@@ -73,7 +93,10 @@ const coreDependencies: Record<string, string[]> = {
   'audit/index.ts': ['./application', './domain', './ports'],
   // Agent policy: pure rules (git rules shared with the app's push path), shell reader, denial marker, settings merge.
   'agent-policy/domain/shell.ts': [],
-  'agent-policy/domain/rules.ts': ['../../../git-guardrails', './shell', './busy-wait', './detached', './slots'],
+  'agent-policy/domain/rules.ts': ['../../../git-guardrails', './shell', './busy-wait', './detached', './slots', './private-api', './globs', './readings'],
+  'agent-policy/domain/globs.ts': [],
+  'agent-policy/domain/readings.ts': ['./globs'],
+  'agent-policy/domain/private-api.ts': ['./shell'],
   // Execution-slot steering reads the host's ledger with the shared (pure) setting rules.
   'agent-policy/domain/slots.ts': ['./shell', '../../../shared/execution-slots'],
   'agent-policy/domain/busy-wait.ts': ['./shell'],
@@ -82,7 +105,7 @@ const coreDependencies: Record<string, string[]> = {
   'agent-policy/domain/settings.ts': [],
   'agent-policy/domain/run-profile.ts': [],
   'agent-policy/domain/report.ts': ['./rules'],
-  'agent-policy/index.ts': ['./domain/rules', './domain/denial', './domain/settings', './adapters/install', './adapters/spool', './adapters/ingest', './domain/report', './domain/busy-wait'],
+  'agent-policy/index.ts': ['./domain/rules', './domain/denial', './domain/settings', './adapters/commands', './adapters/install', './adapters/spool', './adapters/ingest', './domain/report', './domain/busy-wait'],
   // Execution slots: pure declarations, environment and state rules on the shared setting; the store and Core are ports.
   'execution-slots/domain.ts': ['../../shared/execution-slots'],
   'execution-slots/ports.ts': ['./domain'],
@@ -99,18 +122,31 @@ const coreDependencies: Record<string, string[]> = {
   'specs/domain/intent.ts': [],
   // The Spec as the one record of a piece of work, and what is written from it.
   'specs/domain/spec-record.ts': [],
+  // What changed in a Spec and what it said each time, and what arrives of it from another computer.
+  'specs/domain/spec-history.ts': ['./intent', './spec-record'],
   // Who may work on a Spec: a port for whoever knows of other computers, and what is so without one.
-  'specs/domain/spec-ownership.ts': ['./spec-record'],
-  'specs/domain/spec-markdown.ts': ['./spec-record'],
-  'specs/domain/auto-check.ts': ['./spec-record'],
+  'specs/domain/spec-ownership.ts': ['./spec-progress', './spec-record'],
+  'specs/domain/spec-markdown.ts': ['./intent-card', './spec-record'],
+  'specs/domain/auto-check.ts': ['./intent-card', './spec-record'],
+  // The Intent as the person agrees to it stands on the record, which knows nothing of it.
+  'specs/domain/intent-card.ts': ['./spec-record'],
+  // What earlier Specs settled that touches what is being defined.
+  'specs/domain/decided-before.ts': ['./spec-record'],
   'specs/domain/spec-delivery.ts': ['./spec-record'],
   'specs/domain/spec-chain.ts': ['./spec-record'],
   // The harness decides over the Spec alone: what a reader, a reviewer, the gate and the supervisor are given and say.
   'harness/domain/verification.ts': [],
-  'harness/domain/instructions.ts': ['../../specs/domain/spec-record'],
-  'harness/domain/intent-reader.ts': ['../../specs/domain/spec-record'],
-  'harness/domain/reviewer.ts': ['../../specs/domain/spec-record', './verification'],
-  'harness/domain/supervisor.ts': ['../../specs/domain/spec-record'],
+  'harness/domain/delivery-answer.ts': [],
+  'harness/domain/instructions.ts': ['../../specs/domain/intent-card', '../../specs/domain/spec-record'],
+  // Defining: what an agent sends, what it is told and what it is owed, all over the Intent alone.
+  'harness/domain/intent-answer.ts': ['../../specs/domain/spec-record', './rest-of-plan'],
+  'harness/domain/intent-input.ts': ['../../specs/domain/intent-card', '../../specs/domain/spec-record', './intent-news'],
+  'harness/domain/intent-news.ts': ['../../specs/domain/intent-card', '../../specs/domain/spec-record'],
+  'harness/domain/intent-sketch.ts': ['../../specs/domain/intent-card', '../../specs/domain/spec-record'],
+  'harness/domain/intent-reader.ts': ['../../specs/domain/intent-card', '../../specs/domain/spec-record'],
+  'harness/domain/rest-of-plan.ts': [],
+  'harness/domain/reviewer.ts': ['../../specs/domain/spec-record', './instructions', './verification'],
+  'harness/domain/supervisor.ts': ['../../specs/domain/spec-record', './instructions'],
   // Project rules inventory (.specrails/rules.json, annex D.5): pure parsing.
   'project-rules/domain.ts': [],
   // Inbox (needs-you read-model): pure vocabulary; the collector depends only on its own port.

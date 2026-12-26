@@ -41,6 +41,7 @@ import {
   claimDrainable,
   countOutboxByState,
   deleteConnection,
+  dropUntriedCreate,
   enqueueMany,
   enqueueHeldUpdate,
   enqueueOutbox,
@@ -82,6 +83,7 @@ import type {
   OutboxListRow,
   SpecLogicalState,
 } from './types'
+import { JIRA } from '../modules/specs/domain/spec-history'
 
 const POLL_INTERVAL_MS = 60_000
 const DRAIN_INTERVAL_MS = 10_000
@@ -582,7 +584,7 @@ export class JiraSyncManager {
     })
 
     let updated: Ticket | undefined
-    const promoteStore = mutateStore(file, (s) => {
+    const promoteStore = mutateStore(JIRA, file, (s) => {
       const t = s.tickets[String(localId)]
       if (t) {
         t.source = 'jira'
@@ -755,16 +757,22 @@ export class JiraSyncManager {
    * In Progress; delivered, to review with a comment; closed, to Done (with the pull
    * request when there is one); discarded, to the connection's discard status when one
    * is set, else back to the backlog; saved again (restored, or a delivery taken back),
-   * to the backlog. A stopped Spec is still in progress and an Intent is not in Jira's
-   * workflow yet: nothing moves for them.
+   * to the backlog. A stopped Spec is still in progress: nothing moves for it. An
+   * Intent is not in Jira's workflow yet; when it is the person who took back their yes,
+   * its issue goes back to the backlog, and one that nobody had tried to create is not created.
    *
    * Outbox only: the card was already written by whoever moved the Spec. `ref` names
    * this move, so a retry of the same move enqueues nothing twice. Never throws.
    */
   onSpecMoved(localId: number, to: 'intent' | 'saved' | 'building' | 'stopped' | 'delivered' | 'closed' | 'discarded', ref: string, facts: { prUrl?: string | null; from?: string } = {}): void {
     try {
-      if (!this.isActive() || to === 'intent' || to === 'stopped') return
+      if (!this.isActive() || to === 'stopped') return
       const link = getLinkByLocalId(this.db, localId)
+      if (to === 'intent' && (!link || link.tombstoned)) {
+        if (dropUntriedCreate(this.db, pendingCreateIssueId(localId))) this.broadcastOutboxState()
+        return
+      }
+      if (to === 'intent' && facts.from !== 'building') return
       // An Intent saved as a Spec in a project whose backlog is Jira becomes an issue there (durably, once).
       if ((!link || link.tombstoned) && to === 'saved' && facts.from === 'intent') { this.enqueuePromote(localId, `spec:${localId}:promote`); return }
       if (!link || link.tombstoned) return
@@ -774,7 +782,7 @@ export class JiraSyncManager {
       })
       const ops: EnqueueOutboxInput[] = []
       if (to === 'building') ops.push(transition('in_progress', { logicalState: 'in_progress' as SpecLogicalState }))
-      else if (to === 'saved') ops.push(transition('todo', { logicalState: 'todo' as SpecLogicalState }))
+      else if (to === 'saved' || to === 'intent') ops.push(transition('todo', { logicalState: 'todo' as SpecLogicalState }))
       else if (to === 'delivered') {
         ops.push({
           jiraIssueId: link.jiraIssueId, opType: 'comment', idempotencyKey: `${ref}:${localId}:comment:on-review`,
@@ -1284,7 +1292,7 @@ export class JiraSyncManager {
       const file = resolveTicketStoragePath(this._artifactRoot())
       const ids = new Set(localIds.map(String))
       const now = new Date().toISOString()
-      const store = mutateStore(file, (s) => {
+      const store = mutateStore(JIRA, file, (s) => {
         for (const id of ids) {
           const t = s.tickets[id]
           if (t && (t.status !== status || (rawJiraStatus !== undefined && t.jira_status !== rawJiraStatus))) {

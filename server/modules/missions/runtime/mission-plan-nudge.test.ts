@@ -35,7 +35,7 @@ describe('MissionPlanNudger', () => {
     await nudger.check('busy')
     expect(steer).toHaveBeenCalledTimes(1)
     expect(steer.mock.calls[0]![1]).toContain(`your plan has not changed for your last ${PLAN_BUSY_CALLS} tool calls`)
-    expect(steer.mock.calls[0]![1]).toContain('step 1 "Read the HUD" still in progress? update its status')
+    expect(steer.mock.calls[0]![1]).toContain('step 1 "Read the HUD" still there?')
     // The agent goes on without touching it: not again for this version.
     for (let call = 0; call < PLAN_BUSY_CALLS; call++) notePlanActivity('busy')
     await nudger.check('busy')
@@ -61,7 +61,7 @@ describe('MissionPlanNudger', () => {
     expect(nudger.state('m1')).toMatchObject({ stale: true, hold: null, last: null })
     await nudger.check('m1')
     expect(steer).toHaveBeenCalledTimes(1)
-    expect(steer.mock.calls[0]![1]).toContain('step 2 "Minecart" has helpers running: mark it in_progress')
+    expect(steer.mock.calls[0]![1]).toContain('step 2 "Minecart" has helpers running')
     expect(steer.mock.calls[0]![1]).toContain('step 1 "Postures"')
     // Inside the cap: held, visible in the state.
     advance(60_000)

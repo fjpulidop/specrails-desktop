@@ -70,7 +70,7 @@ function makeManager(fetchImpl: FetchImpl, opts: Partial<JiraSyncManagerOpts> = 
 
 function seedLinked(localId: number, jiraIssueId: string, over: Partial<Ticket> = {}) {
   insertLinkWithId(db, { localId, jiraIssueId, jiraKey: `ACME-${localId}`, jiraProjectId: '10000', deployment: 'cloud' })
-  mutateStore(resolveTicketStoragePath(projectPath), (s) => {
+  mutateStore(null, resolveTicketStoragePath(projectPath), (s) => {
     s.tickets[String(localId)] = {
       id: localId, title: `Ticket ${localId}`, description: '', status: 'todo', priority: 'medium',
       labels: [], assignee: null, prerequisites: [], metadata: {}, comments: [], origin_conversation_id: null,
@@ -188,7 +188,7 @@ describe('safety invariant: local-tickets.json changes never push to Jira', () =
 
   it('editing local-tickets.json directly does NOT enqueue a Jira write', () => {
     seedLinked(8, 'I-8')
-    mutateStore(resolveTicketStoragePath(projectPath), (s) => {
+    mutateStore(null, resolveTicketStoragePath(projectPath), (s) => {
       s.tickets['8'].title = 'Edited straight in the file (e.g. by specrails-core)'
     })
     // Nothing watches the file to push — only the explicit onSpecEdited path does.

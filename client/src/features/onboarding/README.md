@@ -20,6 +20,7 @@ load every UI component. Changes to this surface require updating the boundary m
 ## Feature dependencies
 
 - [settings](../settings/README.md)
+- [specs](../specs/README.md)
 
 Dependencies record existing collaboration; they do not claim every feature is
 independent or that this is a hexagonal frontend. Pure models should not gain
@@ -44,7 +45,8 @@ React, network or native-shell dependencies. Bind effects in hooks and adapters.
    behind try/catch).
 5. **Build the first Spec** ([RunFirstSpec](components/RunFirstSpec.tsx)): the single call to
    action on the rail step. It calls the ordinary Spec route
-   `POST /api/projects/:id/tickets/:specId/build/start { mode: 'alone' }`; a spent limit answers
+   `POST /api/projects/:id/tickets/:specId/build/start { mode: 'alone', engine }`, with the agent the
+   cost statement named; a spent limit answers
    409 `daily_budget_exceeded` and is shown as such.
 6. **Nothing ready?** The server reports readiness ([sample-model](lib/sample-model.ts)). With no
    provider (or signed out) the same place offers **Watch a recorded run**

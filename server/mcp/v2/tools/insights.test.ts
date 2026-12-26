@@ -7,6 +7,7 @@ import { initialUsage, normalizeClaude, normalizeCodex, type UsageSnapshot } fro
 import type { CapStatus } from '../../../modules/execution/domain/spend-caps'
 import type { SpendOverview } from '../../../modules/execution/runtime/budget-overview'
 import type { DesktopAnalyticsResponse } from '../../../modules/accounting/runtime/desktop-analytics'
+import type { SpendingResponse } from '../../../modules/accounting/runtime/spending'
 import { call, createHarness, registerTools, type Harness } from '../__fixtures__/harness'
 import { ConfirmationLedger } from '../core/confirm'
 import { createCatalog } from '../core/registry'
@@ -14,7 +15,8 @@ import { settingsTool } from './settings'
 import { approxTokens, RESPONSE_BUDGET } from '../core/size-guard'
 import { matchesPointer } from '../__fixtures__/untrusted-pointer'
 import { V2_TOOLS } from './index'
-import { budgetPatch, clockText, durationText, insightsTool, scenarioOf } from './insights'
+import { clockText } from '../core/lang'
+import { budgetPatch, durationText, insightsTool, scenarioOf } from './insights'
 
 // specrails_insights through the real v2 registry. Loopback routes are stubbed at
 // `fetch`; their bodies come from the real domain functions (quota store,
@@ -154,6 +156,86 @@ describe('spend', () => {
       byModel: [{ provider: 'codex', model: 'gpt-5.5', usd: 5, runs: 4 }], bySurface: [{ surface: 'job', usd: 5, runs: 4 }], timeline: [{ date: '2026-12-01', usd: 5 }] })
     expect(envelope.data).not.toHaveProperty('failureRate')
     expect(envelope.data).not.toHaveProperty('avgCostPerRunUsd')
+  })
+
+  const spent = (costUsd: number, count: number, estimatedCostUsd = 0, unpricedCount = 0) => ({ costUsd, estimatedCostUsd, count, unpricedCount, tokens: count * 10 })
+  const byCategory = { implementation: 0, missions: 0, specs: 0, code: 0, support: 0 }
+
+  it('answers the total of all the computers of a shared project, how much is of each one, and what is only of this one', async () => {
+    const elsewhere: NonNullable<SpendingResponse['elsewhere']> = {
+      ...spent(20, 6, 5, 1), prev: spent(6, 2),
+      computers: [{ id: 'b', name: 'Tower', ...spent(17, 4, 5, 1) }, { id: 'c', name: '', ...spent(2, 1) }, { id: 'a', name: 'Laptop', here: true, ...spent(1, 1) }],
+      byDay: [{ date: '2026-11-30', ...spent(20, 6, 5, 1), byCategory: { ...byCategory, missions: 20 } }],
+      byCategory: [{ category: 'missions', ...spent(20, 6, 5, 1) }], byProvider: [{ provider: 'codex', ...spent(20, 6, 5, 1) }], byModel: [{ provider: 'codex', model: 'gpt-5.5', ...spent(20, 6, 5, 1) }],
+    }
+    route(/^\/projects\/p1\/spending\?/, {
+      summary: { totalCostUsd: 5, totalEstimatedCostUsd: 0, totalRuns: 4, pricedRuns: 4, unpricedRuns: 0, prevTotalCostUsd: 2, deltaPct: 150, totalTokens: 9000 },
+      byCategory: [{ category: 'implementation', count: 4, costUsd: 5, estimatedCostUsd: 0 }], byProvider: [{ provider: 'claude', count: 4, costUsd: 5, estimatedCostUsd: 0 }], byModel: [], bySurface: [],
+      dailyTimeline: [{ date: '2026-12-01', totalCostUsd: 5 }], topTickets: [], agentMissions: { topConversations: [] }, elsewhere,
+    })
+    route(/^\/projects\/p1\/budget\/caps$/, { ...overview([cap()]), onlyThisComputer: true })
+    const { envelope } = await call(client, T, { action: 'spend', project: 'shop-api', since: '30d', view: 'detail' })
+    expect(envelope.data).toMatchObject({
+      usd: 25, estimatedUsd: 5, reportedUsd: 20, runs: 10, unpricedRuns: 1, tokens: 9060, previous: { usd: 8, deltaPct: null },
+      byComputer: [{ here: true, usd: 5, runs: 4 }, { name: 'Tower', usd: 17, runs: 4 }, { usd: 2, runs: 1 }, { here: true, before: true, usd: 1, runs: 1 }],
+      byCategory: [{ category: 'missions', usd: 20 }, { category: 'implementation', usd: 5 }],
+      byProvider: [{ provider: 'codex', usd: 20, estimatedUsd: 5, reportedUsd: 15 }, { provider: 'claude', usd: 5 }],
+      timeline: [{ date: '2026-11-30', usd: 20 }, { date: '2026-12-01', usd: 5 }],
+      onlyThisComputer: ['top', 'bySurface', 'caps', 'projection'],
+    })
+    expect(envelope.untrusted).toContain('/data/byComputer/*/name')
+    expect(envelope.summary).toMatch(/^Spent \$25\.00 in Shop API .* This computer: \$6\.00; your other computers: \$19\.00\. .*Only what this computer spends counts towards the limits\./)
+
+    const dashboard = (await call(client, T, { action: 'analytics', project: 'shop-api' })).envelope
+    expect(dashboard.data).toMatchObject({ usd: 25, previousUsd: 8, byComputer: [{ here: true, usd: 5 }, { name: 'Tower' }, {}, { before: true }] })
+    expect(dashboard.summary).toContain('your other computers: $19.00')
+    const spanish = (await call(client, T, { action: 'spend', project: 'shop-api', since: '30d', lang: 'es' })).envelope
+    expect(spanish.summary).toContain('tus otros ordenadores: 19,00')
+    await call(client, T, { action: 'spend', lang: 'en' })
+  })
+
+  it('compares with what all of them spent before, also when only this one spends now', async () => {
+    route(/^\/projects\/p1\/spending\?/, {
+      summary: { totalCostUsd: 10, totalEstimatedCostUsd: 0, totalRuns: 4, pricedRuns: 4, unpricedRuns: 0, prevTotalCostUsd: 5, deltaPct: 100, totalTokens: 9000 },
+      byCategory: [], byProvider: [], byModel: [], bySurface: [], dailyTimeline: [], topTickets: [], agentMissions: { topConversations: [] },
+      elsewhere: { ...spent(0, 0), prev: spent(95, 2), computers: [], byDay: [], byCategory: [], byProvider: [], byModel: [] },
+    })
+    route(/^\/projects\/p1\/budget\/caps$/, overview([]))
+    const { envelope } = await call(client, T, { action: 'spend', project: 'shop-api', since: '7d', view: 'detail' })
+    expect(envelope.data).toMatchObject({ usd: 10, runs: 4, previous: { usd: 100, deltaPct: -90 } })
+    // All of it is of this computer: there is nothing to tell apart.
+    expect(envelope.data).not.toHaveProperty('byComputer'); expect(envelope.data).not.toHaveProperty('onlyThisComputer'); expect(envelope.summary).not.toContain('computer')
+  })
+
+  it('answers the same for the app, and nothing about computers when nobody else spent', async () => {
+    const elsewhere: NonNullable<DesktopAnalyticsResponse['elsewhere']> = {
+      ...spent(30, 3), today: spent(2, 1), computers: [{ id: 'b', name: 'Tower', ...spent(30, 3) }], byDay: [{ date: '2026-11-21', ...spent(30, 3), byCategory: { ...byCategory, missions: 30 } }],
+      byCategory: [{ category: 'missions', ...spent(30, 3) }], byProject: [{ projectId: 'p2', ...spent(30, 3) }],
+    }
+    route(/^\/analytics\?/, { ...analyticsBody(), elsewhere })
+    route(/^\/budget\/caps$/, { ...overview([]), projection: null, onlyThisComputer: true })
+    const { envelope } = await call(client, T, { action: 'spend' })
+    // Which engines the others used is not known for the whole app: the split is of this one, and says so.
+    expect(envelope.data).toMatchObject({ usd: 42.4, runs: 34, byComputer: [{ here: true, usd: 12.4, runs: 31 }, { name: 'Tower', usd: 30, runs: 3 }], onlyThisComputer: ['byProvider'] })
+    expect(envelope.data.top[0]).toMatchObject({ ref: 'project:proj-2', usd: 39.95, runs: 8 })
+    const dashboard = (await call(client, T, { action: 'analytics' })).envelope
+    expect(dashboard.data).toMatchObject({ usd: 42.4, today: { usd: 14.4 }, byComputer: [{ here: true, usd: 12.4 }, { name: 'Tower', usd: 30 }] })
+
+    route(/^\/analytics\?/, analyticsBody())
+    route(/^\/budget\/caps$/, overview([cap()]))
+    const alone = (await call(client, T, { action: 'spend' })).envelope
+    expect(alone.data).not.toHaveProperty('byComputer'); expect(alone.data).not.toHaveProperty('onlyThisComputer')
+    expect(alone.summary).not.toContain('computer')
+  })
+
+  it('a phone that answers by itself spends nothing: it is not one of the computers, nor is anything said to be spent here', async () => {
+    const elsewhere = { ...spent(30, 3), nobodyHere: true, today: spent(2, 1), computers: [{ id: 'b', name: 'Tower', ...spent(20, 2) }, { id: 'c', name: '', ...spent(10, 1) }], byDay: [], byCategory: [], byProject: [] }
+    route(/^\/analytics\?/, { period: '30d', kpi: {}, projectBreakdown: [], costTimeline: [], byCategory: [], elsewhere })
+    route(/^\/budget\/caps$/, overview([]))
+    const { envelope } = await call(client, T, { action: 'spend' })
+    expect(envelope.data).toMatchObject({ usd: 30, byComputer: [{ name: 'Tower', usd: 20, runs: 2 }, { usd: 10, runs: 1 }] })
+    expect(envelope.data.byComputer.some((share: object) => 'here' in share)).toBe(false)
+    expect(envelope.summary).not.toContain('computer')
   })
 
   it('stays useful when one read model fails (partial, with a warning)', async () => {
@@ -347,6 +429,15 @@ describe('spend limits', () => {
     expect(envelope.summary).toBe('No spend limit is set; spent $3.50 today.')
     expect(envelope.data.limits).toEqual({ day: null, week: null, month: null })
     expect(envelope.state).toBeUndefined()
+  })
+
+  it('says that they count only this computer where another one can spend too', async () => {
+    route(/^\/budget$/, { desktopDailyBudgetUsd: 20, desktopWeeklyBudgetUsd: null, desktopMonthlyBudgetUsd: null, costToday: 3.5, pricedRuns: 4, unpricedRuns: 0, budgetUtilizationPct: 17.5, onlyThisComputer: true, elsewhereToday: { costUsd: 9, estimatedCostUsd: 0, count: 1, unpricedCount: 0, tokens: 0 } })
+    route(/^\/budget\/caps$/, { ...overview([cap({ scope: 'desktop', spentUsd: 3.5 })]), onlyThisComputer: true })
+    route(/^\/inbox$/, { items: [], projects: [], generatedAt: '' })
+    const { envelope } = await call(client, T, { action: 'limits' })
+    expect(envelope.data).toMatchObject({ onlyThisComputer: true, today: { usd: 3.5 } })
+    expect(envelope.summary).toMatch(/used, resets .*\. Only what this computer spends counts towards the limits\.$/)
   })
 
   it('shows a used-up project limit as a hold with a raise offer, and what waits behind it', async () => {

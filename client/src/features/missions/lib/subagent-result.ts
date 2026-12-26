@@ -1,13 +1,15 @@
+import { fileNameOf } from './written-pictures'
+
 /**
  * One-line reading of a sub-agent's markdown result for a collapsed row:
  * emphasis, headings, list and quote markers, links and fences are reduced to
- * their text so the preview never shows raw `**` or `#`. The expanded row
- * renders the full markdown.
+ * their text so the preview never shows raw `**` or `#`, and a picture to its
+ * words or the name of its file. The expanded row renders the full markdown.
  */
 export function resultPreview(markdown: string): string {
   return markdown
     .replace(/```[^\n]*\n([\s\S]*?)```/g, '$1')
-    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/!\[([^\]]*)\]\(<?([^)>]*)>?[^)]*\)/g, (_, words: string, path: string) => words || fileNameOf(path))
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
     .replace(/^\s{0,3}#{1,6}\s+/gm, '')
     .replace(/^\s{0,3}>\s?/gm, '')

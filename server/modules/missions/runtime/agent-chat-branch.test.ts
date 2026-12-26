@@ -57,7 +57,8 @@ describe('mission branches', () => {
     expect(history[0]).toMatchObject({ ...first, id: expect.any(String), conversation_id: branch.id, source_message_id: first.id })
     expect(history[0].id).not.toBe(first.id)
     expect(history[1].intents[0]).toMatchObject({ kind: 'workspace-plan', status: 'accepted', config: { project: 'old' } })
-    expect(history[1].core_turn_id).toBeUndefined()
+    // Which turn it belongs to goes with it: its pieces are still one answer.
+    expect(history[1].core_turn_id).toBe('old-core-turn')
     expect(files.listAgent(branch.id)).toEqual([file])
     expect(listAgentMessages(db, source.id)).toEqual(before)
     expect(getAgentConversation(db, source.id)?.session_id).toBe('private-provider-session')

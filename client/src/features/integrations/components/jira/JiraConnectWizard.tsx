@@ -14,17 +14,11 @@ import {
 } from '../../lib/jira-api'
 
 import { notifyError } from '../../../../lib/notify-error'
+import { STATUS_LABEL_KEY } from '../../../../lib/ticket-status-labels'
 type WizardStep = 1 | 2 | 3 | 4
 type TestState = 'idle' | 'testing' | 'ok' | 'error'
 
 const STATE_KEYS: SpecLogicalState[] = ['todo', 'in_progress', 'on_review', 'done', 'cancelled']
-const STATE_LABEL: Record<SpecLogicalState, string> = {
-  todo: 'todo',
-  in_progress: 'inProgress',
-  on_review: 'onReview',
-  done: 'done',
-  cancelled: 'cancelled',
-}
 
 interface JiraConnectWizardProps {
   /** Called after a successful connect. */
@@ -269,13 +263,13 @@ function JiraConnectWizardContent({ onConnected, onSkip, apiBase }: JiraConnectW
           )}
           {loadingStatuses && <p role="status" className="text-xs text-muted-foreground">{t('mapping.loading')}</p>}
           {STATE_KEYS.map((s) => (
-            <Field key={s} label={t(`mapping.${STATE_LABEL[s]}`)}>
+            <Field key={s} label={t(STATUS_LABEL_KEY[s])}>
               <JiraStatusSelect
                 value={statusMap[s] ?? ''}
                 onChange={(value) => setStatusMap((m) => ({ ...m, [s]: value || undefined }))}
                 statuses={statuses}
                 emptyLabel={t('mapping.auto')}
-                aria-label={t(`mapping.${STATE_LABEL[s]}`)}
+                aria-label={t(STATUS_LABEL_KEY[s])}
                 data-testid={`jira-wizard-statusmap-${s}`}
               />
             </Field>

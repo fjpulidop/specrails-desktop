@@ -6,7 +6,7 @@ Specrails ejecuta en tu ordenador un pequeño servidor que mantiene en marcha tu
 
 - **Specrails lo reinicia por ti.** El servidor vuelve en la misma dirección y las ventanas abiertas se reconectan solas; la barra de estado muestra **Reconectando…** durante unos segundos.
 - **Un aviso explica lo ocurrido**: cuándo se detuvo el servidor y por qué (un código de salida o una señal). Un turno de misión que estuviera en marcha en ese momento puede haberse interrumpido: revísalo y vuelve a enviarlo si hace falta. Las Specs que se construyen solas se reanudan por su cuenta.
-- **Como mucho tres reinicios por minuto.** Si el servidor se sigue deteniendo, Specrails deja de reiniciarlo para no ocultar un problema y muestra un diálogo. Elige **Reintentar** para arrancarlo ahora, o cierra y vuelve a abrir Specrails. Tus proyectos guardados siguen en el disco.
+- **Como mucho tres reinicios por minuto.** Si el servidor se sigue deteniendo, Specrails deja de reiniciarlo para no ocultar un problema y muestra un diálogo. Elige **Reintentar** para arrancarlo ahora, o sal de Specrails y vuelve a abrirlo. Tus proyectos guardados siguen en el disco.
 - **El siguiente arranque también lo explica.** Si Specrails se cerró mientras el servidor estaba detenido, el aviso aparece la próxima vez que lo abras.
 
 Elige **Descartar** en el aviso cuando lo hayas leído; no volverá a aparecer por esas paradas.

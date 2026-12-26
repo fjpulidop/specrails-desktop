@@ -9,10 +9,14 @@ import { DemoRefusal } from './refusal'
 
 const HOME = '/Users/demo/code'
 let projects: DesktopProject[] = [DEMO_PROJECT]
+/** The ones that were taken off this computer. */
+let removed: DesktopProject[] = []
 /** Which project a card is in, when it is not the demo's main one. */
 let homes: Record<number, string> = {}
 /** Repositories of a plan that are already on this computer. */
 let onDisk: Record<string, string> = {}
+/** The repositories made here, and when: a README and its commit is all they have. */
+let made: Record<string, string> = {}
 let count = 0
 
 const slug = (name: string): string => name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'project'
@@ -21,7 +25,7 @@ const find = (id: string): DesktopProject => projects.find(project => project.id
 const tell = (): void => broadcast({ type: 'desktop.projects', projects })
 const repository = (projectId: string, input: RepositoryInput, isPrimary: boolean): ProjectRepository => ({
   id: isPrimary ? `primary-${projectId}` : `repo-${++count}`, projectId, name: input.name?.trim() || folderName(input.path), path: input.path, isPrimary, kind: 'git',
-  integrationBranch: input.integrationBranch ?? null, pushAfterLocalMerge: input.pushAfterLocalMerge === true, addedAt: new Date().toISOString(), available: true,
+  integrationBranch: input.integrationBranch ?? null, addedAt: new Date().toISOString(), available: true,
 })
 function add(name: string, repositories: RepositoryInput[]): DesktopProject {
   const id = `demo-project-${String(++count + 1).padStart(3, '0')}`, at = new Date().toISOString()
@@ -45,8 +49,10 @@ function actionOf(item: PlanRepository, destination: string): WorkspacePreview['
 export const projectWorld = {
   reset(seed?: { projects?: DesktopProject[]; homes?: Record<number, string>; onDisk?: Record<string, string> }): void {
     projects = seed?.projects ?? [DEMO_PROJECT]
+    removed = []
     homes = seed?.homes ?? {}
     onDisk = seed?.onDisk ?? {}
+    made = {}
     count = projects.length
   },
   list: (): DesktopProject[] => projects,
@@ -71,14 +77,29 @@ export const projectWorld = {
     tell()
     return { project: find(id) }
   },
-  remove(id: string): void { find(id); projects = projects.filter(project => project.id !== id); broadcast({ type: 'desktop.project_removed', projectId: id }) },
+  remove(id: string): void { removed = [...removed, find(id)]; projects = projects.filter(project => project.id !== id); broadcast({ type: 'desktop.project_removed', projectId: id }) },
+  /** The one that was taken off this computer and had its files there. */
+  removedFrom: (path: string): string | undefined => removed.find(project => project.path === path)?.id,
+  /** It is on this computer again, in that folder. */
+  bringBack(id: string, path: string): void {
+    const project = removed.find(item => item.id === id)
+    if (!project) return
+    removed = removed.filter(item => item !== project)
+    const back = { ...project, path, ...(project.repositories ? { repositories: project.repositories.map(item => item.isPrimary ? { ...item, path } : item) } : {}) }
+    projects = [...projects, back]
+    broadcast({ type: 'desktop.project_added', project: back })
+  },
   repositories: (id: string) => { const project = find(id); return { repositories: project.repositories ?? [repository(id, { path: project.path, name: project.name }, true)], primaryRepositoryId: project.primaryRepositoryId ?? `primary-${id}` } },
+  /** A new repository, in a folder of its own. */
+  make(path: string): { path: string } { made = { ...made, [path]: new Date().toISOString() }; return { path } },
+  madeAt: (path: string): string | undefined => made[path],
   /** The Git state of a repository: on its main branch, with nothing pending. */
   git(id: string, repositoryId?: string) {
-    const { repositories } = projectWorld.repositories(id), found = repositories.find(item => item.id === repositoryId) ?? repositories[0]!, hash = '4f2c9e1'
+    const { repositories } = projectWorld.repositories(id), found = repositories.find(item => item.id === repositoryId) ?? repositories[0]!, since = made[found.path]
+    const hash = since ? 'b71d0e4' : '4f2c9e1', lastCommit = since ? { subject: 'Initial commit', at: since } : { subject: 'chore: update dependencies', at: new Date(Date.now() - 3 * 3_600_000).toISOString() }
     return {
       repositoryId: found.id, git: true, branch: 'main', detached: false, dirty: false, branches: ['main'],
-      lastCommit: { hash, subject: 'chore: update dependencies', at: new Date(Date.now() - 3 * 3_600_000).toISOString() }, worktrees: [{ path: found.path, branch: 'main', head: hash, isMain: true }],
+      lastCommit: { hash, ...lastCommit }, worktrees: [{ path: found.path, branch: 'main', head: hash, isMain: true }],
     }
   },
   addRepository(id: string, input: RepositoryInput): { repository: ProjectRepository; project: DesktopProject } {
@@ -121,6 +142,7 @@ export const projectWorld = {
       else await pause(500)
     }
     const pathOf = (item: typeof chosen[number]): string => 'path' in item.action ? item.action.path : item.destination ?? ''
+    for (const item of chosen) if (item.action.kind === 'new_repository') projectWorld.make(pathOf(item))
     const inputs = chosen.map(item => ({ path: pathOf(item), name: item.name }))
     let project: DesktopProject
     if (preview.project.mode === 'create') {

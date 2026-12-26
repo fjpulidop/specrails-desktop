@@ -1,10 +1,13 @@
 // ─── ProjectRow (app-level) — re-exported from desktop-db for WS message use ──
 
 import type { ProjectRow } from './desktop-db'
+import type { TurnWork, WorkKind } from './modules/agent-sessions'
+import type { AgentMessage } from './modules/agents/runtime/agent-store'
 import type { AttentionPrefs } from './modules/inbox/attention-prefs'
 import type { DisclosureBroadcast } from './modules/disclosure'
 import type { CloudMessage } from './modules/cloud-profiles/domain/contract'
 import type { MissionUsage } from './modules/accounting/runtime/mission-usage'
+import type { Attachment } from './modules/specs/runtime/ticket-store'
 export type { ProjectRow }
 
 export type AnalyticsPeriod = '7d' | '30d' | '90d' | 'all' | 'custom'
@@ -26,6 +29,8 @@ interface DesktopProjectsMessage {
 interface DesktopProjectAddedMessage {
   type: 'desktop.project_added'
   project: ProjectRow
+  /** One of several that arrive by themselves: nobody is told of it nor taken to it. */
+  quiet?: true
   timestamp: string
 }
 
@@ -92,6 +97,9 @@ export interface SpecRecordUpdatedMessage {
   summary: import('./modules/specs/runtime/spec-records').SpecSummary
   timestamp: string
 }
+
+/** The history of a Spec changed without the Spec: a version was forgotten, it was cleared, or another computer told what it did. */
+export interface SpecHistoryChangedMessage { type: 'spec_history_changed'; projectId: string; ticketId: number; timestamp: string }
 
 /** A chain of Specs changed: it was put together, launched, held, finished or dissolved (`chain` null). */
 export interface SpecChainUpdatedMessage {
@@ -415,7 +423,7 @@ export type WsMessage =
   /** App settings that arrived from another computer of the person (their `desktop_settings` keys); whoever shows them reads them again. */
   | { type: 'desktop.settings_changed'; keys: string[]; timestamp: string }
   | { type: 'project.settings_changed'; projectId: string; keys: string[]; timestamp: string }
-  | TicketCreatedMessage | TicketUpdatedMessage | TicketDeletedMessage | SpecRecordUpdatedMessage
+  | TicketCreatedMessage | TicketUpdatedMessage | TicketDeletedMessage | SpecRecordUpdatedMessage | SpecHistoryChangedMessage
   | SpecChainUpdatedMessage
   | PluginInstalledMessage | PluginUninstalledMessage
   | PluginHealthChangedMessage
@@ -428,20 +436,50 @@ export type WsMessage =
   | MobileDeviceRevokedMessage | MobileDeviceUpdatedMessage | MobileGatewayStateMessage | MobilePairCodeMessage
   | JiraSyncedMessage | JiraSyncErrorMessage | JiraAuthExpiredMessage
   | JiraOutboxChangedMessage | JiraDegradedMessage
-  | AgentStreamMessage | AgentPartialMessage | AgentDoneMessage | AgentErrorMessage | AgentToolMessage | AgentToolResultMessage
+  | AgentStreamMessage | AgentMessageMessage | AgentMessageWithdrawnMessage | AgentDoneMessage | AgentErrorMessage | AgentToolMessage | AgentToolResultMessage
   | AgentSessionRenewalMessage
   | AgentTitleMessage | AgentFavoriteMessage | AgentLiveMessage | AgentMessageUpdatedMessage | AgentContextUsageMessage | AgentUsageMessage | AgentLimitContinueMessage | AgentNetworkWaitMessage | AgentPlanReminderMessage
   | { type: 'agent_conversation_created'; conversationId: string; timestamp: string }
+  /** Something of it came from another computer, or it changed hands: whoever shows it reads it again. */
+  | { type: 'agent_conversation_changed'; conversationId: string; timestamp: string }
   | AgentQueuedMessage | AgentDequeuedMessage | AgentQueueClearedMessage | AgentSteeredMessage | AgentInputReceiptMessage
   | AgentQueueEditedMessage | AgentQueueRemovedMessage | AgentSystemRowMessage
 
 // ─── App-global agent chat (no projectId — fans to all subscribers) ───────────
 
-/** A text delta from the agent's current turn. */
-interface AgentStreamMessage {
+/** What a turn does, the person's or one the agent runs on its own, belongs to one of its pieces (`agent-sessions/domain/turn-pieces.ts`). */
+interface AgentTurnPart {
+  turnId: string
+  origin: 'user' | 'subagent' | 'system'
+}
+
+/** What the agent is saying grows. `offset`: where `delta` goes in it, in UTF-16 units. */
+interface AgentStreamMessage extends AgentTurnPart {
   type: 'agent_stream'
   conversationId: string
+  /** The piece it is of, which is the id that its message will have. */
+  messageId: string
+  startedAt: string
+  offset: number
   delta: string
+  /** When the text shows one more picture by its path: the files of all that it shows up to here. One that is not among them is not there. */
+  attachments?: Attachment[]
+  timestamp: string
+}
+
+/** A piece of a turn is in the conversation: `message` is the row, new or written again. */
+interface AgentMessageMessage {
+  type: 'agent_message'
+  conversationId: string
+  message: AgentMessage
+  timestamp: string
+}
+
+/** What was growing was not of the agent (the error of its provider): it goes, and no row comes for it. */
+interface AgentMessageWithdrawnMessage extends AgentTurnPart {
+  type: 'agent_message_withdrawn'
+  conversationId: string
+  messageId: string
   timestamp: string
 }
 
@@ -581,7 +619,7 @@ interface AgentUsageMessage {
   timestamp: string
 }
 
-/** The agent's turn finished; `fullText` is the persisted assistant message. */
+/** The agent's turn finished; `fullText` is all that it said, and `messageId` the message with the last of it. */
 interface AgentDoneMessage {
   type: 'agent_done'
   conversationId: string
@@ -590,28 +628,30 @@ interface AgentDoneMessage {
   timestamp: string
 }
 
-/** Non-empty assistant output preserved when the provider turn fails. */
-interface AgentPartialMessage {
-  type: 'agent_partial'
-  conversationId: string
-  fullText: string
-  messageId?: string
-  error: string
-  timestamp: string
-}
-
 /** The agent's turn failed (spawn error / non-zero exit / busy). */
 interface AgentErrorMessage {
   type: 'agent_error'
   conversationId: string
+  /** The words of its provider, clean, in one line. */
   error: string
+  /** Why, as a `turn-end` row says it. */
+  code?: string
+  provider?: string
+  /** The conversation has a row that tells it (`turn-end`). */
+  stored?: true
+  /** The conversation has a card that tells it: a usage limit, or a wait for the network. */
+  card?: true
   timestamp: string
 }
 
-/** The agent invoked a tool — drives the live tool-card in the panel. */
-interface AgentToolMessage {
+/** The agent invoked a tool. Without `workId`, it is still writing the call. */
+interface AgentToolMessage extends AgentTurnPart {
   type: 'agent_tool'
   conversationId: string
+  /** The line of work it is part of (the id of its row), what kind of work it is, and the whole line now. */
+  workId?: string
+  do?: WorkKind
+  work?: TurnWork
   tool: string
   /** Bounded JSON preview of the tool input (adapter `inputPreview`). */
   input?: string
@@ -626,11 +666,13 @@ interface AgentToolMessage {
   timestamp: string
 }
 
-/** A tool call finished — carries a bounded output preview for the activity
- *  log modal. Claude-only today (other adapters emit no tool-result event). */
-interface AgentToolResultMessage {
+/** A tool call finished, with a bounded preview of its output. */
+interface AgentToolResultMessage extends AgentTurnPart {
   type: 'agent_tool_result'
   conversationId: string
+  workId: string
+  do: WorkKind
+  work: TurnWork
   toolId?: string
   output: string
   isError?: boolean
@@ -663,6 +705,10 @@ interface AgentQueuedMessage {
   attachmentIds?: string[]
   deliveryMode?: 'queue' | 'steer'
   position: number
+  /** The other computer, or the phone, the person sent it from. */
+  byOrder?: string
+  /** An assistant outside the app wrote it. */
+  surface?: 'mcp'
   timestamp: string
 }
 
@@ -676,6 +722,7 @@ interface AgentDequeuedMessage {
   attachmentIds?: string[]
   messageId?: string
   deliveryReceipt?: 'sent' | 'received' | 'read'
+  byOrder?: string
   timestamp: string
 }
 
@@ -690,7 +737,7 @@ interface AgentSteeredMessage {
   text: string
   contextRefs?: AgentContextRefMessage[]
   attachmentIds?: string[]
-  assistantSegment?: { id: string; content: string; created_at: string }
+  byOrder?: string
   timestamp: string
 }
 
@@ -707,7 +754,7 @@ interface AgentInputReceiptMessage {
 interface AgentQueueClearedMessage {
   type: 'agent_queue_cleared'
   conversationId: string
-  messages?: Array<import('./modules/agents/runtime/agent-store').AgentMessage & { delivery_status: 'delivered' | 'cancelled' | 'interrupted' }>
+  messages?: Array<AgentMessage & { delivery_status: 'delivered' | 'cancelled' | 'interrupted' }>
   timestamp: string
 }
 
@@ -717,6 +764,8 @@ interface AgentQueueEditedMessage {
   conversationId: string
   queueId: string
   text: string
+  /** `mcp`: an assistant outside the app worded it. Null: it did not. Absent: as it was. */
+  surface?: 'mcp' | null
   deliveryMode?: 'queue' | 'steer'
   contextRefs?: AgentContextRefMessage[]
   timestamp: string

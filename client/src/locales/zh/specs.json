@@ -2,25 +2,17 @@
   "board": {
     "title": "Spec",
     "dropHere": "拖放到此处",
-    "emptyNoSpecs": "暂无 spec",
-    "emptyNoLabelMatch": "没有符合所选标签的 spec",
-    "emptyNoActiveSpecs": "没有进行中的 spec",
-    "emptyHint": "点击\"新建 Spec\"开始",
-    "dropToMarkDone": "拖放至此标记为完成",
-    "emptyNoDoneLabelMatch": "没有符合所选标签的已完成 spec",
-    "emptyNoCompleted": "暂无已完成的 spec",
-    "emptyNoStatusMatch": "没有符合所选状态的 spec",
-    "doneHeading": "已完成 · {{count}}",
+    "emptyNoSpecs": "暂无 Spec",
+    "emptyNoLabelMatch": "没有符合所选标签的 Spec",
+    "emptyNoActiveSpecs": "没有进行中的 Spec",
+    "emptyHint": "点击“新建 Spec”开始",
+    "dropToMarkDone": "拖放至此即可关闭",
+    "emptyNoDoneLabelMatch": "没有符合所选标签的已关闭 Spec",
+    "emptyNoCompleted": "暂无已关闭的 Spec",
+    "emptyNoStatusMatch": "没有符合所选状态的 Spec",
+    "doneHeading": "已关闭 · {{count}}",
     "clearFilters": "清除筛选",
-    "emptyNoSearchMatch": "没有匹配\"{{query}}\"的 Spec"
-  },
-  "status": {
-    "todo": "待办",
-    "inProgress": "进行中",
-    "onReview": "评审中",
-    "onReviewHint": "已实现 — 草稿 PR 正在等待你的评审决定",
-    "done": "完成",
-    "cancelled": "已取消"
+    "emptyNoSearchMatch": "没有匹配“{{query}}”的 Spec"
   },
   "priority": {
     "critical": "紧急",
@@ -29,14 +21,14 @@
     "low": "低"
   },
   "badges": {
-    "epic": "Epic",
-    "epicWithCount": "Epic · {{count}}",
+    "epic": "史诗",
+    "epicWithCount": "史诗 · {{count}}",
     "raw": "Raw",
-    "rawTitle": "Raw spec——录入时不经过 AI 生成",
+    "rawTitle": "按原文保存，未经 AI 处理",
     "openParentEpicTitle": "打开父级 Epic #{{id}} · {{title}}"
   },
   "card": {
-    "deleteSpec": "删除 spec #{{id}}",
+    "deleteSpec": "删除 Spec #{{id}}",
     "dependsOn": "依赖 {{count}} 项"
   },
   "errors": {
@@ -75,8 +67,7 @@
   "labelFilter": {
     "ariaLabel": "按标签筛选",
     "all": "全部标签",
-    "empty": "此项目没有标签。",
-    "clear": "清除"
+    "empty": "此项目没有标签。"
   },
   "epicFilter": {
     "all": "所有史诗",
@@ -89,7 +80,7 @@
   },
   "toolbar": {
     "newSpec": "新建 Spec",
-    "newSpecTooltip": "新建 Spec (⌘↵)"
+    "newSpecTooltip": "新建 Spec（⌘↵）"
   },
   "search": {
     "placeholder": "搜索 Spec",
@@ -115,7 +106,7 @@
     "resultCount": "{{shown}} / {{total}}",
     "more": "+{{count}}",
     "chip": {
-      "search": "搜索：\"{{query}}\"",
+      "search": "搜索：“{{query}}”",
       "label": "标签：{{label}}",
       "epic": "史诗：{{name}}",
       "sprint": "冲刺：{{name}}",
@@ -130,18 +121,18 @@
     "view": "视图"
   },
   "bulk": {
-    "toolbarLabel_one": "批量操作,已选择 {{count}} 个 Spec",
-    "toolbarLabel_other": "批量操作,已选择 {{count}} 个 Spec",
+    "toolbarLabel_one": "批量操作，已选择 {{count}} 个 Spec",
+    "toolbarLabel_other": "批量操作，已选择 {{count}} 个 Spec",
     "count_one": "已选 {{count}} 个",
     "count_other": "已选 {{count}} 个",
-    "listLabel": "Spec(多选)",
+    "listLabel": "Spec（多选）",
     "selectSpec": "选择 Spec #{{id}}",
     "moveTo": "移至",
     "label": "标签",
     "priority": "优先级",
     "delete": "删除",
     "clear": "取消选择",
-    "clearTitle": "取消选择(Esc)",
+    "clearTitle": "取消选择（Esc）",
     "statusLocal_one": "状态 · {{count}} 个 Spec",
     "statusLocal_other": "状态 · {{count}} 个 Spec",
     "statusJira_one": "Jira 状态 · {{count}} 个 Spec",
@@ -159,8 +150,8 @@
       "labeled_other": "已更新 {{count}} 个 Spec 的标签",
       "prioritized_one": "已更改 {{count}} 个 Spec 的优先级",
       "prioritized_other": "已更改 {{count}} 个 Spec 的优先级",
-      "railed_one": "已将 {{count}} 个 Spec 加入轨道",
-      "railed_other": "已将 {{count}} 个 Spec 加入轨道",
+      "railed_one": "已将 {{count}} 个 Spec 加入 Rail",
+      "railed_other": "已将 {{count}} 个 Spec 加入 Rail",
       "deleted_one": "已删除 {{count}} 个 Spec",
       "deleted_other": "已删除 {{count}} 个 Spec"
     },
@@ -171,7 +162,7 @@
   },
   "views": {
     "trigger": "视图",
-    "triggerActive": "视图,当前:{{name}}",
+    "triggerActive": "视图，当前：{{name}}",
     "menuLabel": "已保存的视图",
     "empty": "还没有已保存的视图",
     "saveCurrent": "保存当前视图…",
@@ -201,7 +192,7 @@
   "movePicker": {
     "titleOne": "移动 Spec #{{id}}",
     "titleMany": "移动 {{count}} 个 Spec",
-    "description": "选择一个状态,效果等同于把卡片拖过去。",
+    "description": "选择一个状态，效果等同于把卡片拖过去。",
     "statusHeading": "状态",
     "jiraLoading": "正在加载 Jira 状态…",
     "jiraFailed": "无法加载 Jira 状态。",
@@ -209,7 +200,6 @@
     "hintNavigate": "移动",
     "hintChoose": "选择",
     "hintClose": "关闭",
-    "current": "当前",
     "descriptionOne": "“{{title}}”。选择一个状态。"
   }
 }

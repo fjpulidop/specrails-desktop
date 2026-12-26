@@ -4,17 +4,17 @@ The sample project lets you watch a Spec become a delivered change before you po
 
 ## Create it
 
-While you have no projects, **Try it on a sample project** appears in two places: on the Board's welcome screen, and on the **Your projects and missions** card of the guided tour. Choose it. Before anything happens, the dialog says what it creates (a small game in its own Git repository, with three Specs), where (by default `~/Specrails Samples/tic-tac-toe`; you can pick another folder, and an existing folder is never overwritten) and roughly what building one would cost. A dollar amount appears only when your provider bills per use; on a subscription plan it says there is no extra charge, and a local engine has no API cost.
+While you have no projects, **Try it on a sample project** appears in two places: on the Board's welcome screen, and on the **Your projects and missions** card of the guided tour. Choose it. Before anything happens, the dialog says what it creates (a small game in its own Git repository, with three Specs), where (by default `~/Specrails Samples/tic-tac-toe`; you can pick another folder, and an existing folder is never overwritten) and roughly what building one would cost: an estimate in dollars in case your provider bills per use, no extra charge if it sees that you are on a subscription plan, and no API cost with a local engine.
 
 Creating the sample runs nothing and costs nothing. Choose **Create sample project** and you land on the Board.
 
 ## Follow the three steps
 
-A small guide card points at the real Board one step at a time. You can dismiss it; the **Sample project** pill brings it back.
+A small guide card points at the real Board one step at a time. You can dismiss it; the **Sample project** button brings it back.
 
-1. **The spec.** Each Spec says what to build and how to know it is done.
-2. **The rail.** **Run the first spec** launches it on a rail: one agent builds it alone, proves each acceptance criterion and delivers it. It pauses and asks before passing a small spending limit.
-3. **The review.** Nothing is merged on its own. When the rail delivers, the Spec's pull request waits for you.
+1. **The Spec.** Each Spec says what to build and how to know it is done.
+2. **The rail.** **Build the first Spec** launches it on a rail: one agent builds it alone, proves each acceptance criterion and delivers it. If going on would break one of its [rules](../building/2-rules-and-limits.md), it stops and says which one.
+3. **The review.** Nothing is merged on its own. The sample has no remote, so the finished change waits for you on its own branch, and **Merge** on its Spec brings it in. In a project that has one, it waits as a pull request.
 
 If no provider is installed and signed in yet, you get **Watch a recorded run** instead: a clearly labelled replay that runs and charges nothing. Sign in to a provider, then choose **Check again** to build it for real.
 

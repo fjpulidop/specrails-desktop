@@ -1,0 +1,72 @@
+import type { SampleSpecTexts } from '../domain'
+
+export const es: SampleSpecTexts = {
+  'restart-button': {
+    title: 'Añadir un botón para volver a empezar',
+    summary: 'Permite empezar una partida nueva sin recargar la página.',
+    problem: 'Para jugar otra vez, o para dejar una partida a medias, hay que recargar la página.',
+    outcome: 'Un botón «Restart» bajo el tablero empieza otra partida en cualquier momento, sin recargar la página.',
+    criteria: [
+      { text: 'Con tres jugadas hechas, al pulsar «Restart» las nueve casillas quedan vacías y la línea de encima del tablero dice «Player X to move».', shown: 'Una prueba de la página que hace tres jugadas, pulsa «Restart» y lee las casillas y la línea.' },
+      { text: 'Después de ganar X, al pulsar «Restart» empieza otra partida: la siguiente casilla que se pulsa muestra una X.', shown: 'Una prueba de la página que gana con la fila de arriba, pulsa «Restart» y luego una casilla.' },
+      { text: 'Pulsar «Restart» antes de la primera jugada no cambia nada.', shown: 'Una prueba de la página que pulsa «Restart» nada más abrirla.' },
+    ],
+    constraints: [],
+    outOfScope: ['Contar quién gana: eso es la Spec «Llevar la puntuación entre partidas».'],
+    decision: { text: '«Restart» no pide confirmación.', reason: 'Una partida tiene nueve jugadas como mucho: hay poco que perder.', otherwise: 'Pide confirmación cuando hay una partida a medias.' },
+    places: [
+      'La página: el botón va bajo el tablero.',
+      'Vuelve a dibujar el tablero después de cada jugada.',
+      'Dice de quién es el turno con solo mirar el tablero: si está vacío, de X.',
+      'Abre la página dentro de una prueba, pulsa sus botones y lee lo que muestra.',
+    ],
+    today: 'El tablero se crea una sola vez, al cargar la página. Cuando alguien gana, pulsar una casilla no hace nada.',
+    seeing: 'Abre index.html en el navegador: el botón está bajo el tablero.',
+  },
+  'winning-line': {
+    title: 'Resaltar la línea ganadora',
+    summary: 'Muestra qué tres casillas dieron la victoria.',
+    problem: 'Cuando alguien gana, la página dice quién, pero no con qué casillas.',
+    outcome: 'Las casillas de la victoria resaltan en el tablero en cuanto alguien gana.',
+    criteria: [
+      { text: 'Cuando X gana con la fila de arriba, resaltan sus tres casillas y las otras seis no.', shown: 'Una prueba de la página que juega esa partida y mira cómo está marcada cada casilla.' },
+      { text: 'Cuando la última jugada completa dos líneas a la vez, resaltan las cinco casillas de las dos.', shown: 'Una prueba de la página en la que X cierra la fila de arriba y la columna izquierda con la misma jugada.' },
+      { text: 'Mientras nadie ha ganado, y cuando hay empate, no resalta ninguna casilla.', shown: 'Una prueba de la página con una partida a medias y con un empate.' },
+      { text: 'Las casillas que resaltan se distinguen de un vistazo.', shown: 'Gana una partida en la página y mira el tablero.' },
+    ],
+    constraints: ['Qué casillas dan la victoria se calcula en logic.js, con las demás reglas, y no en la página.'],
+    outOfScope: ['Mover las casillas o poner sonidos.'],
+    decision: { text: 'Las casillas de la victoria llevan otro fondo y un borde más grueso.', reason: 'Si solo cambiara el color, algunas personas no lo verían.', otherwise: 'Solo cambia su fondo.' },
+    places: [
+      'Recorre las líneas para decir quién ha ganado. No dice con cuál.',
+      'Vuelve a dibujar las nueve casillas después de cada jugada.',
+      'El aspecto de una casilla.',
+      'Abre la página dentro de una prueba, pulsa sus botones y lee lo que muestra.',
+    ],
+    today: 'Cuando alguien gana, solo cambia la línea de texto de encima del tablero.',
+    seeing: 'Abre index.html en el navegador y gana una partida: con X, toda la fila de arriba.',
+  },
+  scoreboard: {
+    title: 'Llevar la puntuación entre partidas',
+    summary: 'Cuenta las victorias de X, las de O y los empates.',
+    problem: 'Después de unas cuantas partidas, nadie recuerda cuántas ha ganado cada uno.',
+    outcome: 'Encima del tablero, la página cuenta las partidas que gana X, las que gana O y los empates, y los conserva al volver a abrirla.',
+    criteria: [
+      { text: 'La primera vez que se abre la página, el marcador dice «X 0 · O 0 · Draws 0».', shown: 'Una prueba de la página sin nada guardado.' },
+      { text: 'Después de dos partidas ganadas por X y un empate dice «X 2 · O 0 · Draws 1», y lo sigue diciendo al volver a abrir la página.', shown: 'Una prueba de la página que juega las tres partidas, abriéndola de nuevo para cada una y otra vez al final.' },
+      { text: 'Una partida cuenta una sola vez: pulsar más casillas cuando ya ha terminado no cambia el marcador.', shown: 'Una prueba de la página que sigue pulsando casillas después de una victoria.' },
+      { text: 'Si el navegador no deja que la página guarde nada, se juega igual que antes y el marcador empieza en cero cada vez.', shown: 'Una prueba de la página sin sitio donde guardar.' },
+    ],
+    constraints: ['Lo que una partida suma al marcador se calcula en logic.js, con las demás reglas, y no en la página.'],
+    outOfScope: ['Nombres para los jugadores.', 'Un botón que ponga el marcador a cero.'],
+    decision: { text: 'El marcador se guarda en el navegador, en este ordenador.', reason: 'El juego no tiene servidor, y hoy se empieza otra partida recargando la página.', otherwise: 'El marcador empieza en cero cada vez que se abre la página.' },
+    places: [
+      'La página: el marcador va encima del tablero.',
+      'Dibuja el tablero y la línea de encima después de cada jugada.',
+      'Junto con winner, dice que una partida ha terminado y cómo.',
+      'Abre la página dentro de una prueba. Aún no tiene dónde guardar.',
+    ],
+    today: 'Cada vez que se abre la página empieza una partida, y de la anterior no queda nada.',
+    seeing: 'Abre index.html en el navegador: el marcador está encima del tablero.',
+  },
+}

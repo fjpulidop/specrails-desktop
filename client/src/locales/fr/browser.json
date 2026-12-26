@@ -33,7 +33,7 @@
     },
     "select": {
       "active": "Cliquez sur un élément ou faites glisser…",
-      "start": "Sélectionner pour créer une spec",
+      "start": "Sélectionner pour créer une Spec",
       "hint": "Cliquez sur un élément en surbrillance pour le capturer, ou tracez un rectangle personnalisé. Utilisez le fil d'Ariane (ou ↑/↓) pour affiner. Appuyez sur Échap pour annuler."
     },
     "closeBrowser": "Fermer le navigateur",
@@ -45,7 +45,7 @@
     },
     "error": {
       "unavailable": "Le navigateur est indisponible.",
-      "devHint": "En dev, exécutez <cmd>npx playwright install chromium</cmd> une fois. Dans l'app de bureau, Chromium est intégré."
+      "help": "Réessayez. Si cela continue, fermez Specrails et rouvrez-le."
     },
     "breadcrumb": {
       "hint": "↑ parent · ↓ enfant"
@@ -72,14 +72,14 @@
     "capturedAlt": "Sélection capturée",
     "discardConfirm": "Abandonner les annotations ?",
     "reselect": "Resélectionner",
-    "createSpec": "Créer une spec",
+    "createSpec": "Créer une Spec",
     "skipContinue": "Passer et continuer"
   },
   "session": {
     "connectionError": "Erreur de connexion",
-    "lostConnection": "Connexion au navigateur perdue. Fermez puis rouvrez « Depuis un site web ».",
+    "lostConnection": "La connexion au navigateur a été perdue.",
     "tooManySessions": "Trop de sessions de navigateur ouvertes. Fermez-en une et réessayez.",
-    "launchFailed": "Le navigateur n'a pas pu démarrer sur le serveur.",
+    "launchFailed": "Le navigateur ne s'est pas ouvert.",
     "openFailed": "Impossible d'ouvrir le navigateur."
   },
   "popup": {
@@ -87,7 +87,7 @@
     "stacked": "+{{count}} de plus",
     "backToPage": "Retour à la page",
     "show": "Afficher la fenêtre de connexion",
-    "openFailed": "Impossible d’ouvrir la fenêtre de connexion. Réessaie de te connecter."
+    "openFailed": "Impossible d’ouvrir la fenêtre de connexion. Réessayez de vous connecter."
   },
   "native": {
     "devtools": "DevTools",

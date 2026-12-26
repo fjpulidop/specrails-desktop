@@ -86,6 +86,22 @@ describe('composeShellIntegrationSpawn', () => {
     expect(fs.readFileSync(got.shimPath!, 'utf-8')).toMatch(/powershell-shim\.ps1/)
   })
 
+  it('gives each shell a name of its own to sign with, and a folder for commands only to the one a mission shares', () => {
+    const plain = composeShellIntegrationSpawn('/bin/zsh', 's6', 'proj', ENABLED)
+    expect(plain.mark).toMatch(/^[0-9a-f]{24}$/)
+    expect(plain.env.SPECRAILS_SHELL_MARK).toBe(plain.mark)
+    expect(plain.env.SPECRAILS_SHELL_DIR).toBeUndefined()
+    expect(fs.existsSync(path.join(plain.shimDir!, 'env'))).toBe(false)
+    for (const [shell, entry] of [['/bin/zsh', '.zshrc'], ['/bin/bash', 'shim.bash'], ['/usr/bin/fish', 'init.fish'], ['pwsh', 'profile.ps1']] as const) {
+      const shared = composeShellIntegrationSpawn(shell, `s7-${entry}`, 'proj', ENABLED, { restore: "export A='1'\n" })
+      expect(shared.mark).not.toBe(plain.mark)
+      expect(shared.env.SPECRAILS_SHELL_DIR).toBe(shared.shimDir)
+      // The person's own files come first, and only they can read what is left there.
+      expect(fs.readFileSync(path.join(shared.shimDir!, entry), 'utf-8')).toMatch(/-shim\.[\s\S]*export A='1'/)
+      expect(fs.statSync(path.join(shared.shimDir!, 'env')).mode & 0o777).toBe(0o600)
+    }
+  })
+
   it('unsupported shell falls back to NO_SHELL_INTEGRATION', () => {
     const got = composeShellIntegrationSpawn('/bin/tcsh', 's5', 'proj', ENABLED)
     expect(got).toEqual(NO_SHELL_INTEGRATION)

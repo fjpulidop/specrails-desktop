@@ -31,12 +31,12 @@
     "retry": "Retry"
   },
   "hintRecoverable": "or press {{keys}} · kept {{days}} days in Recently deleted",
-  "bulkDeleted_one": "Deleted {{count}} spec",
-  "bulkDeleted_other": "Deleted {{count}} specs",
-  "bulkStatusMoved_one": "Moved {{count}} spec to {{status}}",
-  "bulkStatusMoved_other": "Moved {{count}} specs to {{status}}",
-  "bulkPriorityChanged_one": "Priority changed on {{count}} spec",
-  "bulkPriorityChanged_other": "Priority changed on {{count}} specs",
-  "bulkLabelsUpdated_one": "Labels updated on {{count}} spec",
-  "bulkLabelsUpdated_other": "Labels updated on {{count}} specs"
+  "bulkDeleted_one": "Deleted {{count}} Spec",
+  "bulkDeleted_other": "Deleted {{count}} Specs",
+  "bulkStatusMoved_one": "Moved {{count}} Spec to {{status}}",
+  "bulkStatusMoved_other": "Moved {{count}} Specs to {{status}}",
+  "bulkPriorityChanged_one": "Priority changed on {{count}} Spec",
+  "bulkPriorityChanged_other": "Priority changed on {{count}} Specs",
+  "bulkLabelsUpdated_one": "Labels updated on {{count}} Spec",
+  "bulkLabelsUpdated_other": "Labels updated on {{count}} Specs"
 }

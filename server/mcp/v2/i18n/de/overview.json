@@ -12,7 +12,7 @@
   "next.projects": "Ein Projekt zum Arbeiten auswählen",
   "next.inbox": "Alles ansehen, was auf dich wartet",
   "summary.building": "{{count}} im Bau",
-  "summary.delivered": "{{count}} ausgeliefert",
+  "summary.delivered": "{{count}} geliefert",
   "summary.project_stopped": ", {{count}} gestoppt",
   "summary.project_chains": "; {{count}} Ketten",
   "next.cloud": "Entscheiden, was in den Cloud-Profilen wartet"

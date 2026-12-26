@@ -82,6 +82,8 @@ export interface AgentRuntimeSettingsResponse {
   config: ProjectChecks
   /** Whether the paired Core that runs the checks was found. */
   runtimeAvailable: boolean
+  /** `config` came from another computer or a phone and nobody accepted it on this one: until then `inUse` is what runs. `commands`: the ones to accept, as they are shown. */
+  waiting?: { id: string; from: { computer: string } | { phone: true }; inUse: ProjectChecks; commands: Array<{ list: 'verification' | 'setup'; line: string }> }
 }
 export interface VerificationSuggestion { repositoryId: string; command: string; args: string[]; reason: string }
 interface VerificationSuggestionsResponse { repositories: Array<{ id: string; name: string }>; suggestions: VerificationSuggestion[] }

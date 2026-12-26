@@ -214,7 +214,7 @@ export function MissionSplitLayout({ children }: { children: ReactNode }) {
         if (views.maximizedId) views.toggleMaximize(next)
         views.focusPane(next)
         const pane = box.current?.querySelector<HTMLElement>(`:scope > [data-split-pane="${CSS.escape(next)}"]`)
-        requestAnimationFrame(() => (pane?.querySelector<HTMLElement>('[data-mission-composer] [role="textbox"]') ?? pane)?.focus({ preventScroll: true }))
+        requestAnimationFrame(() => (pane?.querySelector<HTMLElement>('[data-mission-composer] [role="textbox"], [data-mission-composer] textarea') ?? pane)?.focus({ preventScroll: true }))
       } else if (command === 'maximize') views.toggleMaximize(current)
       else if (command === 'equalize') views.equalize()
       else views.closePane(current)

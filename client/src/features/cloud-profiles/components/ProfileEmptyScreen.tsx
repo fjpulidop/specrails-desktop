@@ -2,11 +2,14 @@ import { Suspense, lazy, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Cloud, Laptop } from 'lucide-react'
 import { Button } from '../../../components/ui/button'
+import { RunStateGlyph } from '../../../components/ui/run-state/run-state-glyph'
 import { useDesktop } from '../../../hooks/useDesktop'
 import { useCloud } from '../hooks/useCloud'
 import { useShownProjects } from '../hooks/useShownProjects'
 import { shownProfile } from '../lib/profile-projects'
+import { openingDialog } from '../lib/opening-dialog'
 import type { CloudProjectView } from '../lib/types'
+import { openingState, useOpenAllWays } from './ProfileOpening'
 
 const OpenProjectDialog = lazy(() => import('./OpenProjectDialog').then((module) => ({ default: module.OpenProjectDialog })))
 
@@ -19,6 +22,7 @@ export function ProfileEmptyScreen({ otherwise }: { otherwise: ReactNode }) {
   const { setActiveProjectId } = useDesktop()
   const { projects, hidden, unopened } = useShownProjects()
   const shown = useCloud(shownProfile)
+  const ways = useOpenAllWays()
   const [opening, setOpening] = useState<CloudProjectView | null>(null)
   if (projects.length || (!hidden.size && !unopened.length)) return otherwise
   const Icon = shown === 'local' ? Laptop : Cloud, empty = shown === 'local' ? 'projects.emptyLocal' as const : 'projects.empty' as const
@@ -29,6 +33,15 @@ export function ProfileEmptyScreen({ otherwise }: { otherwise: ReactNode }) {
         <h2 className="text-headline">{t(unopened.length ? 'projects.notHere' : empty)}</h2>
         {!unopened.length && <p className="max-w-sm text-caption text-muted-foreground">{t(shown === 'local' ? 'projects.emptyLocalHint' : 'projects.emptyHint')}</p>}
       </div>
+      {ways.length > 0 && (
+        <div className="flex flex-col items-center gap-2">
+          {ways.map(({ profile, words, opening }) => (
+            <Button key={profile.id} variant={opening ? 'outline' : 'default'} size="sm" onClick={() => openingDialog.show(profile.id)} data-testid={`empty-open-all-${profile.id}`}>
+              {opening && <RunStateGlyph state={openingState(opening)} className="mr-1.5" />}{words}
+            </Button>
+          ))}
+        </div>
+      )}
       {unopened.length > 0 && (
         <ul className="w-full max-w-sm divide-y divide-border">
           {unopened.map((project) => (

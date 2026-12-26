@@ -6,6 +6,8 @@ Eine Spec wird in einer eigenen Arbeitskopie gebaut: ein Git-Worktree für jedes
 
 Jede Arbeitskopie startet vom Integrations-Branch des Repositorys (**Projekteinstellungen ▸ Branch**, oder der jedes Repositorys unter **Allgemein**). Wird die Spec erneut gebaut oder neu gestartet, geht es in denselben Arbeitskopien weiter. Eine [Kette](4-chains.md) nutzt eine Arbeitskopie und einen Branch für alle ihre Specs.
 
+In einem Repository, in dem noch niemand etwas committet hat, gibt es nichts, wovon gestartet werden kann. Die Karte sagt es, bevor du drückst, mit einem Knopf, der den ersten Commit erstellt. Liegen in seinem Ordner schon Dateien, lässt dieser Commit sie weg: Braucht der Agent sie, committe sie selbst.
+
 Specrails hinterlässt keine eigenen Dateien in der Arbeitskopie, und nur Specrails committet und pusht von dort.
 
 ## Ports {#ports}

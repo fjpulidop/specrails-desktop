@@ -5,7 +5,8 @@
  * mission.
  */
 import { useCallback, useEffect, useRef, type Dispatch, type SetStateAction } from 'react'
-import { patchAgentConversation, type AgentConversation } from '../../lib/agent-api'
+import { patchAgentConversation, type AgentConversation, type MissionElsewhere } from '../../lib/agent-api'
+import { elsewhereOf } from '../../lib/mission-elsewhere'
 import type { UiMode } from '../../../../context/UiModeContext'
 import type { useDesktop } from '../../../../hooks/useDesktop'
 import { useShownProjects } from '../../../cloud-profiles/hooks/useShownProjects'
@@ -19,18 +20,24 @@ export function useConversationSettings(core: AgentChatCore, opts: {
   setActiveProjectId: ReturnType<typeof useDesktop>['setActiveProjectId']
   setConversations: Dispatch<SetStateAction<AgentConversation[]>>
   draft: ReturnType<typeof useComposeDraft>
+  setMissionPlace: (conversationId: string, elsewhere: MissionElsewhere | null) => void
 }) {
   const { secondaryWindow, editable, active, setActive, messagesRef, metadataVersion } = core
-  const { fixedConversationId, uiMode, activeProjectId, setActiveProjectId, setConversations, draft } = opts
+  const { fixedConversationId, uiMode, activeProjectId, setActiveProjectId, setConversations, draft, setMissionPlace } = opts
   const { draftProviderChosenRef, setDraftProvider, setDraftModel, setDraftEffort, draftPinRef, setDraftPinnedProjectId } = draft
   const { hidden } = useShownProjects()
 
   const patchActive = useCallback(async (patch: Parameters<typeof patchAgentConversation>[1]) => {
-    if (!active || !editable(active.id)) return
+    if (!active || !editable(active.id) || active.elsewhere) return
     const revision = (metadataVersion.current.get(active.id) ?? 0) + 1
     metadataVersion.current.set(active.id, revision)
-    const updated = await patchAgentConversation(active.id, patch)
-    if (metadataVersion.current.get(active.id) !== revision) return
+    const updated = await patchAgentConversation(active.id, patch).catch((error: unknown) => {
+      const elsewhere = elsewhereOf(error)
+      if (!elsewhere) throw error
+      setMissionPlace(active.id, elsewhere)
+      return null
+    })
+    if (!updated || metadataVersion.current.get(active.id) !== revision) return
     setActive(current => current?.id === updated.id ? updated : current)
     setConversations((c) => c.map((x) => (x.id === updated.id ? updated : x)))
   }, [active])

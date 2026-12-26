@@ -57,7 +57,6 @@ function repositoryView(row: ProjectRow, repository: ProjectRepository): Row {
     kind: repository.kind,
     primary: repository.isPrimary,
     integrationBranch: repository.integrationBranch,
-    ...(repository.pushAfterLocalMerge ? { pushAfterLocalMerge: true } : {}),
     ...(repository.workspacePaths?.length ? { workspacePaths: repository.workspacePaths } : repository.workspacePath ? { workspacePaths: [repository.workspacePath] } : {}),
     ...(repository.available === false ? { available: false } : {}),
   }
@@ -110,7 +109,7 @@ function repositoryBody(args: Row): Row {
   const body: Row = {}
   if (str(args.path)) body.path = str(args.path)
   if (str(args.name)) body.name = str(args.name)
-  for (const key of ['integrationBranch', 'pushAfterLocalMerge', 'workspacePaths'] as const) {
+  for (const key of ['integrationBranch', 'workspacePaths'] as const) {
     const value = options[key] !== undefined ? options[key] : args[key]
     if (value !== undefined) body[key] = value
   }
@@ -149,7 +148,7 @@ function cloneView(ctx: V2CallContext, id: string, row: JournalEvent) {
 }
 
 function cloneRow(ctx: V2CallContext, id: string): JournalEvent {
-  const row = settleInterruptedClones(ctx, [id]).get(refKey('clone', id))
+  const row = settleInterruptedClones(ctx, [id]).get(refKey({ kind: 'clone', id }))
   if (!row) throw new V2ToolError('not_found', ctx.v2.t('projects.error.clone_unknown', { ref: cloneRef(id) }))
   return row
 }
@@ -382,7 +381,7 @@ export const projectsTool = defineTool({
     repository_update: {
       tier: 'write',
       required: ['repository'],
-      doc: 'path, name; options: integrationBranch (null clears), pushAfterLocalMerge (true: Integrate locally then pushes the integration branch to origin; never forced), workspacePaths[].',
+      doc: 'path, name; options: integrationBranch (null clears), workspacePaths[].',
       handler: async (ctx, args) => {
         const row = projectOf(ctx, args)
         const repository = repositoryOf(ctx, row, args)

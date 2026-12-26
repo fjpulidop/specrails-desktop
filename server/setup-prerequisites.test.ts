@@ -304,6 +304,21 @@ describe('setup prerequisites', () => {
     expect(kimi?.installHint).toContain('kimi login')
   })
 
+  it.each(['darwin', 'win32', 'linux'] as const)('on %s it only names the Codex that OpenAI publishes', async (platform) => {
+    const originalPlatform = process.platform
+    Object.defineProperty(process, 'platform', { value: platform, configurable: true })
+    try {
+      mockSpawnSync.mockReturnValue({ status: 1, stdout: '', stderr: '' })
+      const codex = (await getSetupPrerequisitesStatus()).prerequisites.find((item) => item.key === 'codex')
+      expect(codex?.installHint).toContain('https://developers.openai.com/codex')
+      // `codex-cli` in PyPI is somebody else's package.
+      expect(codex?.installHint).not.toMatch(/pipx?\b|codex-cli/)
+      if (platform === 'linux') expect(codex?.installHint).toContain('npm i -g @openai/codex')
+    } finally {
+      Object.defineProperty(process, 'platform', { value: originalPlatform, configurable: true })
+    }
+  })
+
   it('does NOT block when at least one provider is usable', async () => {
     mockSpawnSync.mockImplementation((cmd: any) => {
       if (cmd === 'which' || cmd === 'where') return { status: 0 } as any

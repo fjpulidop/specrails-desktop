@@ -28,9 +28,9 @@
     "saving": "保存中…",
     "error": "エラー"
   },
-  "status": {
-    "draft": "下書き",
-    "onReview": "レビュー中"
+  "starting": {
+    "title": "ミッションとプロジェクトを準備しています",
+    "body": "アップデート後の初回は、ミッションが多いと時間がかかることがあります。操作は必要ありません。準備ができると、Specrails が自動的に開きます。"
   },
   "runState": {
     "queued": "開始待ち",
@@ -69,7 +69,7 @@
   "repositories": {
     "title": "リポジトリとフォルダー",
     "additional": "追加のフォルダー",
-    "sharedBacklog": "プロジェクト全体で1つのバックログを共有します。各specで1つ以上のリポジトリを選択できます。",
+    "sharedBacklog": "プロジェクトのすべての Spec は 1 つのボードを共有し、それぞれが 1 つ以上のリポジトリを変更できます。",
     "folderNumber": "フォルダー {{number}}",
     "removeFolder": "フォルダーを削除",
     "addFolder": "フォルダーを追加",
@@ -77,34 +77,32 @@
     "contextOnly": "コンテキスト専用",
     "unavailable": "利用不可",
     "detach": "関連付けを解除",
-    "detachHint": "解除されるのは関連付けのみで、ファイルはディスク上に残ります。先にspecと未完了の成果物からの参照を解除する必要があります。",
+    "detachHint": "関連付けを解除すると、フォルダーがプロジェクトから外れます。ファイルはディスクに残ります。いずれかの Spec が使っている間は解除できません。",
     "name": "名前",
     "path": "フォルダーのパス",
     "browse": "フォルダーを選択",
     "integrationBranch": "統合ブランチ",
     "branchDefault": "リポジトリのデフォルトを使用",
-    "pushAfterLocalMerge": "ローカル統合後にプッシュ",
-    "pushAfterLocalMergeHint": "「ローカルに統合」で統合ブランチも origin にプッシュし、新しいミッションや共同作業者がそこから始められるようにします。強制プッシュはしません。拒否された場合は納品に警告が表示されます。",
-    "pushesToOrigin": "origin にプッシュ",
     "invalidSelection": "選択されたリポジトリは登録が解除されています。保存する前に選択を更新してください。",
     "select": "リポジトリ",
-    "workspacePath": "コード作業ディレクトリ",
-    "workspaceHint": "任意。1 行に 1 ディレクトリ（絶対パスまたはこのリポジトリからの相対パス）。空の場合はリポジトリのフォルダーを使います。ここで実装される Spec は、記載された各コードワークスペースを検証します。",
+    "workspacePath": "コードのあるフォルダー",
+    "workspaceHint": "任意。1 行に 1 フォルダー（絶対パスまたはこのリポジトリからの相対パス）。空ならリポジトリのフォルダーです。ここで実装する Spec は、それぞれのフォルダーで検証されます。",
     "advanced": "複数リポジトリの設定",
     "clone": {
-      "title": "GitHubからクローン",
+      "title": "GitHub からクローン",
       "description": "ローカルコピーを作成してプロジェクトに追加します。",
-      "url": "GitHubリポジトリ",
+      "url": "GitHub リポジトリ",
       "destination": "保存先（新しいフォルダー）",
       "browse": "親フォルダーを選択",
       "hint": "親フォルダーは既存、新しいフォルダーは未作成である必要があります。このコンピューターのGit認証情報を使用します。登録をキャンセルしてもコピーは保持されます。",
-      "preview": "クローン先: {{path}}",
+      "preview": "クローン先：{{path}}",
       "busy": "クローン中…数分かかる場合があります。",
       "submit": "リポジトリをクローン",
       "failed": "リポジトリをクローンできませんでした。"
     }
   },
   "estimated": "推定",
+  "labelled": "{{label}}：{{value}}",
   "help": {
     "learnMore": "詳しく見る",
     "learnMoreAbout": "{{topic}}について詳しく見る",
@@ -115,12 +113,13 @@
       "aiProviders": "AI プロバイダー",
       "mcpServer": "MCP サーバー",
       "mobileCompanion": "モバイルコンパニオン",
+      "cloudProfiles": "クラウドのプロファイル",
       "existingProjects": "プロジェクトのチェックとルール",
       "updates": "アップデート",
       "dailyBudget": "支出上限",
       "recentlyDeleted": "最近削除した項目",
       "inbox": "「対応待ち」リスト",
-      "specsBoard": "Spec とダッシュボード",
+      "specsBoard": "Spec とボード",
       "accessibility": "アクセシビリティとカスタマイズ",
       "attention": "通知",
       "serverRecovery": "ローカルサーバーが停止したとき",

@@ -23,6 +23,18 @@ describe('classifyMessage', () => {
     expect(classifyMessage({ type: 'agent_limit_continue', conversationId: 'm1', at: 'z', timestamp: 't' })[0]).toMatchObject({ hold: 'provider_limit', attention: 'blocked' })
   })
 
+  it('records how a turn ended when it did not by itself, once', () => {
+    const end = (status: string, code: string) => ({ type: 'agent_system_row', conversationId: 'm1', messageId: 'r1', kind: 'turn-end', turnId: 't1', status, code, detail: 'Overloaded', timestamp: 't' })
+    // Stopped before it said anything: nothing else says that it is over.
+    expect(classifyMessage(end('stopped', 'stopped'))[0]).toMatchObject({ refKind: 'mission', refId: 'm1', kind: 'mission.turn', status: 'cancelled', settled: true, attention: null, data: { code: 'stopped' } })
+    expect(classifyMessage(end('failed', 'other'))[0]).toMatchObject({ status: 'failed', settled: true, attention: 'failed', detail: 'Overloaded', data: { code: 'other' } })
+    expect(classifyMessage({ type: 'agent_error', conversationId: 'm1', error: 'Overloaded', stored: true, timestamp: 't' })).toEqual([])
+    // A card of the mission tells it, or nothing does.
+    expect(classifyMessage({ type: 'agent_error', conversationId: 'm1', error: 'Overloaded', timestamp: 't' })[0]).toMatchObject({ status: 'failed', settled: true, data: null })
+    expect(classifyMessage({ type: 'agent_error', conversationId: 'm1', error: 'Limit reached', code: 'limit', provider: 'claude', card: true, timestamp: 't' })[0]).toMatchObject({ status: 'failed', data: { code: 'limit', provider: 'claude' } })
+    expect(classifyMessage({ ...end('stopped', 'stopped'), kind: 'policy-denied' })).toEqual([])
+  })
+
   it('bounds untrusted text', () => {
     const long = 'x'.repeat(5000)
     const [row] = classifyMessage({ type: 'ticket_updated', projectId: 'p1', ticket: { id: 1, status: 'todo', title: long } })

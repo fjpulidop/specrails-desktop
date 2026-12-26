@@ -99,13 +99,13 @@ outside every workspace.
 ## Building a Spec
 
 A conversation whose Spec is being built (live, or alone on a rail) runs its
-build turns in a separate Core session (`flow:<id>`) whose cwd is the Spec's
+build turns in a separate Core session (`flow:<id>…`) whose cwd is the Spec's
 checkout, with `permissions: 'bypass'` and default tools (Claude
 `--dangerously-skip-permissions`, Codex `--sandbox danger-full-access`). The
 agent can therefore write, run the typecheck and tests, and install
 dependencies in the checkout without interactive approvals. Long-lived apps run
 as Specrails background processes in that checkout, after the person confirmed
-the exact command. See [build turns](../../server/modules/missions/README.md#build-turns).
+the exact command. See [build turns](../../server/modules/missions/README.md#building-a-spec-in-the-conversation).
 
 The containment is honest but not a sandbox: the cwd, the instruction never to
 touch anything outside the checkout, the in-turn

@@ -111,6 +111,20 @@ describe('SessionHostRegistry', () => {
     expect(sink.cursor('s1')).toBe(4)
   })
 
+  it('settles a session once everything its host has journaled is applied, and at once when nobody follows it', async () => {
+    const launcher = new FakeLauncher()
+    const registry = new SessionHostRegistry({ launcher, clock: new ManualClock() })
+    const sink = new Sink()
+    await registry.track('p1', 's1', sink, () => {})
+    // Journaled, but its live event did not arrive.
+    launcher.journal.push(event(1), event(2))
+    await registry.settle('p1', 's1')
+    expect(sink.cursor('s1')).toBe(2)
+    await expect(registry.settle('p1', 'other')).resolves.toBeUndefined()
+    await expect(registry.settle('p2', 's1')).resolves.toBeUndefined()
+    expect(launcher.hosts).toHaveLength(1)
+  })
+
   it('degrades after repeated failures, refuses new sessions, and recovers on manual retry', async () => {
     const launcher = new FakeLauncher()
     const clock = new ManualClock()

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  criterionStanding, deliveryLinks, intentGaps, limitUsed, personTasks, railRunState, reviewsExhausted, specRunState, summaryNeedsPerson, verificationIsCurrent,
-  type ReviewRound, type SpecRecord, type SpecStanding,
+  carefulOf, chosenOption, criterionStanding, definingDecisions, deliveryLinks, intentGaps, limitUsed, personTasks, railRunState, reviewsExhausted, specRunState, summaryNeedsPerson, verificationIsCurrent,
+  sinceAgreed, untouchedQuestions, type ReviewRound, type SpecAmendment, type SpecQuestion, type SpecRecord, type SpecStanding,
 } from '../spec-record'
 
 export function record(over: Partial<SpecRecord> = {}): SpecRecord {
@@ -11,13 +11,54 @@ export function record(over: Partial<SpecRecord> = {}): SpecRecord {
 }
 const round = (kind: ReviewRound['kind'], approved = false): ReviewRound => ({ round: 1, kind, at: '', candidateHash: 'h', approved, summary: '' })
 
-describe('what an Intent lacks before it can be saved', () => {
+describe('what an Intent does not say yet', () => {
   it('names each thing in the order the person meets it', () => {
-    const intent = record({ state: 'intent', title: ' ', outcome: '', criteria: [{ id: 'C1', text: 'x', kind: 'checkable', accepted: false, proposedBy: 'agent' }, { id: 'C2', text: 'y', kind: 'checkable', accepted: true, proposedBy: 'person' }, { id: 'C3', text: 'gone', kind: 'checkable', accepted: false, proposedBy: 'agent', retiredBy: 'A1' }],
-      openQuestions: [{ question: 'a?' }, { question: 'b?', answer: 'yes' }, { question: 'c?', delegated: true }], marks: [{ id: 'M1', about: 'coverage', text: 'm', state: 'open', at: '' }, { id: 'M2', about: 'question', text: 'n', state: 'dismissed', at: '' }] })
-    expect(intentGaps(intent)).toEqual([{ kind: 'title' }, { kind: 'outcome' }, { kind: 'acceptance', ids: ['C1'] }, { kind: 'questions', count: 1 }, { kind: 'marks', count: 1 }])
-    expect(intentGaps(record({ state: 'intent', criteria: [] }))).toEqual([{ kind: 'criteria' }])
-    expect(intentGaps(record({ state: 'intent' }))).toEqual([])
+    const retired = { id: 'C3', text: 'gone', kind: 'checkable' as const, accepted: false, proposedBy: 'agent' as const, retiredBy: 'A1' }
+    expect(intentGaps(record({ state: 'intent', title: ' ', problem: '', outcome: '', criteria: [retired] }))).toEqual(['title', 'problem', 'outcome', 'criteria'])
+    // Criteria nobody has said yes to, questions and marks are not missing: the card has a place for each.
+    expect(intentGaps(record({ state: 'intent', criteria: [{ id: 'C1', text: 'x', kind: 'checkable', accepted: false, proposedBy: 'agent' }], openQuestions: [{ question: 'a?' }], marks: [{ id: 'M1', about: 'coverage', text: 'm', state: 'open', at: '' }] }))).toEqual([])
+  })
+  it('asks where it is built only when there is more than one repository to choose from', () => {
+    const intent = record({ state: 'intent' })
+    expect([intentGaps(intent, 1), intentGaps(intent, 2), intentGaps({ ...intent, repositoryIds: ['app'] }, 2)]).toEqual([[], ['repositories'], []])
+  })
+})
+
+describe('what the card of an Intent asks and decides', () => {
+  const question: SpecQuestion = { question: 'Which separator?', options: [{ text: 'Comma' }, { text: 'Semicolon', recommended: true }] }
+  it('says what the choices that stand may collide with, once each', () => {
+    const options = [{ text: 'Comma', careful: 'Names with commas break it.' }, { text: 'Semicolon', recommended: true as const, careful: 'Old spreadsheets open it badly.' }]
+    const decision = { id: 'D1', text: 'Included.', reason: '', at: '', by: 'person' as const, defining: true as const, otherwise: { text: 'Included.', careful: 'They asked to be forgotten.' }, turned: { text: 'Left out.', reason: 'r', at: '' } }
+    const intent = record({ careful: ['They asked to be forgotten.'], openQuestions: [{ ...question, options }], decisions: [decision] })
+    expect(carefulOf(intent)).toEqual(['They asked to be forgotten.', 'Old spreadsheets open it badly.'])
+    expect(carefulOf({ ...intent, careful: undefined, openQuestions: [{ ...question, options, delegated: true }], decisions: [{ ...decision, text: 'Left out.', turned: undefined }] })).toEqual([])
+  })
+  it('shows the recommended option as chosen until the person says otherwise', () => {
+    expect(chosenOption(question)).toBe(1)
+    expect(chosenOption({ ...question, answer: 'Comma', settledBy: 'person' })).toBe(0)
+    // What they wrote themselves, and what they left to the agent, is none of the options.
+    expect(chosenOption({ ...question, answer: 'Tabs', settledBy: 'person' })).toBeNull()
+    expect(chosenOption({ ...question, delegated: true })).toBeNull()
+    expect(chosenOption({ question: 'Who can export?' })).toBeNull()
+    expect(untouchedQuestions(record({ openQuestions: [question, { ...question, answer: 'Comma' }, { ...question, delegated: true }] }))).toEqual([question])
+  })
+  it('tells what was decided while defining from what was decided while building', () => {
+    const decision = { id: 'D1', text: 'Comma as separator.', reason: 'It is what the others use.', at: '', by: 'agent' as const }
+    expect(definingDecisions(record({ decisions: [{ ...decision, defining: true }, { ...decision, id: 'D2' }] })).map((item) => item.id)).toEqual(['D1'])
+  })
+})
+
+describe('what the agent did to a criterion after the person agreed to the rest', () => {
+  const at = '2026-12-20T10:00:00.000Z', later = '2026-12-20T11:00:00.000Z'
+  const amendment = (over: Partial<SpecAmendment>): SpecAmendment => ({ id: 'A1', change: 'changed', criterionId: 'C1', reason: 'r', at, decidedAt: at, by: 'agent', state: 'applied', ...over })
+  it('is what it changed or added by itself, and not what the person asked for or said yes to', () => {
+    const of = (...amendments: SpecAmendment[]) => sinceAgreed({ amendments }, 'C1')
+    expect([of(), of(amendment({ criterionId: 'C2' }))]).toEqual([null, null])
+    expect([of(amendment({})), of(amendment({ change: 'added' }))]).toEqual(['changed', 'added'])
+    expect([of(amendment({ by: 'person' })), of(amendment({ decidedAt: later })), of(amendment({ state: 'pending', decidedAt: undefined }))]).toEqual([null, null, null])
+    // Added by the agent and reworded later: still nobody said yes to it, until the person has the last word.
+    expect(of(amendment({ change: 'added' }), amendment({ id: 'A2' }))).toBe('added')
+    expect(of(amendment({ change: 'added' }), amendment({ id: 'A2', by: 'person' }))).toBeNull()
   })
 })
 
@@ -29,6 +70,8 @@ describe('how a criterion stands', () => {
     expect(criterionStanding(spec, c1!, 'hash-1')).toBe('verified')
     expect(criterionStanding(spec, c1!, 'hash-2')).toBe('proven')
     expect(criterionStanding(spec, c1!)).toBe('proven')
+    // Its proof runs a command that is not accepted on this computer: here nothing shows it.
+    expect(criterionStanding(spec, c1!, 'hash-1', ['C1'])).toBe('unproven')
     expect(criterionStanding(spec, c2!, 'hash-1')).toBe('judgement')
     expect(criterionStanding(spec, { ...c1!, retiredBy: 'A1' }, 'hash-1')).toBe('retired')
   })
@@ -59,6 +102,15 @@ describe('what waits for the person', () => {
     expect(personTasks(standing({ state: 'saved' }))).toEqual([])
   })
 
+  it('is what only they can give, with the last question and from the delivery on, until it is filled in', () => {
+    const empty = { id: 'D1', text: 'The address of the shop is empty.', reason: 'Nobody gave it.', at: '', by: 'agent' as const, beforePublishing: true as const }, fill = { kind: 'fill-in', decision: empty }
+    // It holds nothing back: while it is being built, whoever builds it goes on.
+    expect(personTasks(standing({ state: 'building', mode: 'live', decisions: [empty] }, [{ kind: 'review', text: '' }]))).toEqual([])
+    expect(personTasks(standing({ state: 'building', mode: 'live', decisions: [empty] }))).toEqual([{ kind: 'deliver' }, fill])
+    expect(personTasks(standing({ state: 'delivered', mode: 'alone', decisions: [empty] }))).toEqual([fill])
+    expect(personTasks(standing({ state: 'delivered', mode: 'alone', decisions: [{ ...empty, filledIn: { at: '' } }, { ...empty, id: 'D2', replacedBy: 'D3' }] }))).toEqual([])
+  })
+
   it('hands the person the findings that still block once no review is left', () => {
     const exhausted = [round('full'), round('check'), round('check')]
     expect(reviewsExhausted({ reviews: exhausted })).toBe(true)
@@ -76,6 +128,8 @@ describe('what waits for the person', () => {
     expect(summaryNeedsPerson({ state: 'stopped', amendments: { applied: 0, pending: 0 } })).toBe(true)
     expect(summaryNeedsPerson({ state: 'building', amendments: { applied: 1, pending: 1 } })).toBe(true)
     expect(summaryNeedsPerson({ state: 'building', amendments: { applied: 3, pending: 0 } })).toBe(false)
+    expect(summaryNeedsPerson({ state: 'delivered', amendments: { applied: 0, pending: 0 }, toFillIn: 1 })).toBe(true)
+    expect(summaryNeedsPerson({ state: 'building', amendments: { applied: 0, pending: 0 }, toFillIn: 1 })).toBe(false)
   })
 })
 

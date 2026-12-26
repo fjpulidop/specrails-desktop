@@ -1,7 +1,7 @@
 {
   "heading": "MCP 服务器",
   "explainer": {
-    "what": "MCP（模型上下文协议）服务器让其他 AI 工具，例如 Claude Desktop、Cursor 或任何 MCP 客户端，直接与 Specrails 通信。它们可以浏览你的项目、读取 spec，并在你允许时启动工作。一切都通过一个安全的本地连接完成。",
+    "what": "MCP（模型上下文协议）服务器让其他 AI 工具，例如 Claude Desktop、Cursor 或任何 MCP 客户端，直接与 Specrails 通信。它们可以浏览你的项目、读取 Spec，并在你允许时启动工作。一切都通过一个安全的本地连接完成。",
     "how": "默认开启。在下方连接 Claude Code 或 Codex，或把客户端配置复制到其他 AI 工具中。Specrails 只在你自己的电脑上监听，不会暴露到互联网。",
     "grants": "所有权限层级默认开启。取消勾选某个层级即可逐项限制客户端能做的事。"
   },
@@ -56,7 +56,7 @@
   "external": {
     "heading": "外部 MCP 服务器",
     "description": "让任务代理可以使用你自己的 MCP 服务器。发现的条目来自你的 AI 提供商配置并实时解析；勾选提供商即可在其任务中启用服务器。",
-    "warning": "任务回合运行时不会弹出工具批准提示，外部工具也不受 Specrails 权限层级约束。请只启用你信任的服务器。",
+    "warning": "任务轮次运行时不会弹出工具批准提示，外部工具也不受 Specrails 权限层级约束。请只启用你信任的服务器。",
     "sourceDiscovered": "来自 {{provider}}",
     "sourceCustom": "自定义",
     "orphan": "在源配置中未找到",
@@ -130,11 +130,8 @@
   },
   "preferences": {
     "threshold": "花费前先询问",
-    "thresholdHelp": "当已连接的 AI 启动的工作可能超过此金额，或启动不止一个 Rail 时，会先询问你。PR、合并和删除总会询问。",
+    "thresholdHelp": "当已连接的 AI 启动的工作可能超过此金额，或启动不止一个 Rail 时，会先询问你。拉取请求、合并和删除总会询问。",
     "thresholdInvalid": "请输入 0 到 {{max}} 之间的金额",
-    "v2": "精简版 MCP 工具",
-    "v2Help": "15 个工具，附带现成的下一步，无需轮询即可等待，并用你的语言回答。默认开启；关闭后客户端将使用之前的工具集。对新的客户端会话生效。",
-    "v2Forced": "由环境变量 SPECRAILS_MCP_V2 设定。",
     "saveFailed": "无法保存 MCP 设置"
   }
 }

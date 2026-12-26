@@ -6,6 +6,7 @@ import { useCloud } from '../hooks/useCloud'
 import { useShownProjects } from '../hooks/useShownProjects'
 import { shownProfile } from '../lib/profile-projects'
 import type { CloudProjectView, CloudView, ProfileView } from '../lib/types'
+import { OpenAllRows } from './ProfileOpening'
 
 const OpenProjectDialog = lazy(() => import('./OpenProjectDialog').then((module) => ({ default: module.OpenProjectDialog })))
 const ShareProjectDialog = lazy(() => import('./ShareProjectDialog').then((module) => ({ default: module.ShareProjectDialog })))
@@ -27,7 +28,7 @@ export function CloudProjectMark({ projectId }: { projectId: string }) {
 
 /**
  * What follows the projects of the sidebar: those of the profile that are not on this
- * computer, with the way to open them here, or why the list is empty.
+ * computer, with the way to open them here one by one or all at once, or why the list is empty.
  */
 export function ProfileProjectRows() {
   const { t } = useTranslation('cloudProfiles')
@@ -40,6 +41,7 @@ export function ProfileProjectRows() {
   const nothing = !projects.length && !unopened.length && (shown !== 'local' ? shown !== 'all' : hidden.size > 0)
   return (
     <>
+      <OpenAllRows />
       {unopened.map((project) => (
         <button key={project.id} type="button" onClick={() => setOpening(project)} data-testid={`unopened-project-${project.id}`} title={t('projects.notHere')}
           className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">

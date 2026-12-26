@@ -37,6 +37,10 @@ describe('MissionNetworkWaitCard', () => {
     expect(await screen.findByText('Connection to Claude lost')).toBeTruthy()
     expect(screen.getByText(/continues by itself when the network is back/)).toBeTruthy()
     expect(screen.getByTestId('mission-network-wait-held').textContent).toBe('2 messages held until it continues')
+    const said = screen.getByText(WAIT.reason)
+    expect(said).not.toBeVisible()
+    fireEvent.click(screen.getByText('Technical details'))
+    expect(said).toBeVisible()
     fireEvent.click(screen.getByTestId('mission-network-wait-pause'))
     await waitFor(() => expect(screen.getByText(/Waiting is paused/)).toBeTruthy())
     expect(calls.at(-1)).toEqual({ method: 'POST', body: { action: 'pause' } })
@@ -82,6 +86,6 @@ describe('MissionNetworkWaitCard', () => {
   })
   it('names the turn it continues with as resuming after the outage (true whoever continued it)', () => {
     render(<AgentAutomaticTurn content="[Specrails] Your turn stopped…" contextRefs={[{ kind: 'failure-briefing', id: 'network:c1:1:resume:1', label: 'Continued after the connection came back', token: '', metadata: { automatic: true } } as never]} />)
-    expect(screen.getByText('Automatic turn · Resumes after the outage')).toBeTruthy()
+    expect(screen.getByText('Specrails · Resumes after the outage')).toBeTruthy()
   })
 })

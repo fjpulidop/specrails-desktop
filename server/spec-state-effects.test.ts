@@ -34,13 +34,19 @@ describe('what follows a Spec when it moves', () => {
   })
 
   it('names an event for every state a webhook can be told of, and none for an Intent or a Spec saved again', () => {
-    expect(['building', 'delivered', 'stopped', 'closed', 'discarded'].map((state) => webhookEventOf(state as SpecRecord['state'])))
+    const to = (state: string, from = 'delivered') => webhookEventOf({ from: from as SpecRecord['state'], to: state as SpecRecord['state'] })
+    expect(['building', 'delivered', 'stopped', 'closed', 'discarded'].map((state) => to(state)))
       .toEqual(['spec.started', 'spec.delivered', 'spec.stopped', 'spec.closed', 'spec.discarded'])
-    expect(webhookEventOf('intent')).toBeNull()
-    expect(webhookEventOf('saved')).toBeNull()
+    expect([to('intent', 'saved'), to('saved', 'discarded'), to('saved', 'intent')]).toEqual([null, null, null])
     const deliver = vi.fn()
     specStateEffects({ project: { id: 'p1' }, jiraSyncManager: { onSpecMoved: vi.fn() } }, { deliver })({ id: 7, from: 'discarded', to: 'saved', at: 't', record: record({ state: 'saved' }) })
     expect(deliver).not.toHaveBeenCalled()
+  })
+
+  it('tells a webhook that heard of its start when the person takes that back', () => {
+    const deliver = vi.fn(), follow = specStateEffects({ project: { id: 'p1' }, jiraSyncManager: { onSpecMoved: vi.fn() } }, { deliver })
+    follow({ id: 7, from: 'building', to: 'intent', at: 't', record: record({ state: 'intent', mode: undefined }) })
+    expect(deliver).toHaveBeenCalledWith('p1', 'spec.stopped', { specId: 7, title: 'Export customers', from: 'building', to: 'intent', stop: { rule: 'person', reason: 'The person took back its start.' } })
   })
 
   it('tells a webhook the pull request of a delivery, never the text or the code of the Spec', () => {

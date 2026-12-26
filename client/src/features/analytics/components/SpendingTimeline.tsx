@@ -1,11 +1,11 @@
 import { useTranslation } from 'react-i18next'
-import { format, parseISO } from 'date-fns'
+import { parseISO } from 'date-fns'
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, Legend } from 'recharts'
 import type { SpendCategory, SpendingResponse } from '../types/spending'
 import { SPEND_CATEGORIES } from '../types/spending'
 import { useCategoryColors } from '../lib/category-colors'
 import { formatUsd } from '../lib/format'
-import { getDateFnsLocale } from '../../../lib/i18n'
+import { shortDay } from '../../../lib/relative-time'
 import { Skeleton } from '../../../components/ui/skeleton'
 import { ChartTooltip } from './ChartTooltip'
 import { InfoHint } from './InfoHint'
@@ -40,7 +40,7 @@ export function SpendingTimeline({ data, loading }: Props) {
   // The server already re-buckets dailyTimeline by the viewer's LOCAL calendar
   // day (it receives tzOffsetMinutes and applies it in the day-bucket SQL), so
   // each d.date is already a local YYYY-MM-DD string. The ONLY correct client
-  // step is to label it in the viewer's language ("24 Oct") — parseISO reads a date-only
+  // step is to label it in the viewer's language ("Oct 24") — parseISO reads a date-only
   // string as LOCAL midnight, so no offset is applied twice and the label never shifts a day.
   const split = data.dailyTimeline.map((d) => ({ d, byCategory: dayByCategory(d) }))
   // One axis: category. Only categories with spend in the window get a series
@@ -48,7 +48,7 @@ export function SpendingTimeline({ data, loading }: Props) {
   const series = SPEND_CATEGORIES.filter((category) => split.some(({ byCategory }) => byCategory[category] > 0))
   const label = (category: SpendCategory) => t(`categories.${category}.label`)
   const chartData = split.map(({ d, byCategory }) => ({
-    date: format(parseISO(d.date), 'd MMM', { locale: getDateFnsLocale() }),
+    date: shortDay(parseISO(d.date)),
     ...Object.fromEntries(series.map((category) => [label(category), byCategory[category]])),
   }))
 

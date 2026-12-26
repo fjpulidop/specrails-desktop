@@ -12,6 +12,8 @@ Scegli **Aggiungi progetto** nella barra laterale. Specrails ti chiede come vuoi
 | **Nuovo progetto** | Hai solo un’idea |
 | **Parlarne in una missione** | Non sei sicuro di quali repository ti servano. Di’ all’agente il tuo obiettivo: trova i repository adatti, o ne crea uno, e configura il progetto con te |
 
+Un progetto che è già in un profilo nel cloud non si aggiunge di nuovo: [aprilo dal suo profilo](../cloud/2-several-computers.md#open-projects), e le sue Spec e le sue missioni arrivano con lui.
+
 ## Aggiungere un progetto esistente
 
 1. In **Percorso del progetto**, scegli la cartella con il tuo codice. Per prenderlo da GitHub, scegli **Clona da GitHub**, poi indica il repository e una nuova cartella per lui. La clonazione usa le credenziali Git del tuo computer.
@@ -21,7 +23,7 @@ Scegli **Aggiungi progetto** nella barra laterale. Specrails ti chiede come vuoi
 
 Specrails controlla prima gli strumenti necessari. Se manca qualcosa di essenziale, il pulsante resta disattivato e **Maggiori informazioni** mostra come installarlo.
 
-Il progetto compare subito nella barra laterale, e le missioni funzionano da subito. Se la preparazione del progetto non riesce, la sua riga dice **Preparazione del workspace non riuscita — clicca per riprovare**.
+Il progetto compare subito nella barra laterale, e le missioni funzionano da subito.
 
 Aggiungere un progetto non modifica il tuo repository. Specrails tiene i propri file fuori da esso; vedi [dove vivono i tuoi dati](../settings/4-where-your-data-lives.md).
 
@@ -31,7 +33,7 @@ Scegli **Nuovo progetto**, dagli un **Nome**, scegli **Dove crearlo** e, se vuoi
 
 ## Cambiarlo in seguito
 
-Apri **Impostazioni progetto ▸ Generale ▸ Repository e cartelle** per aggiungere, modificare o scollegare cartelle e scegliere il branch di integrazione di ogni repository. Una cartella senza Git è **Solo contesto**: gli agenti possono leggerla, ma nessuna Spec può modificarla.
+Apri **Impostazioni del progetto ▸ Generale ▸ Repository e cartelle** per aggiungere, modificare o scollegare cartelle e scegliere il branch di integrazione di ogni repository. Una cartella senza Git è **Solo contesto**: gli agenti possono leggerla, ma nessuna Spec può modificarla.
 
 ## Più progetti sullo stesso repository
 

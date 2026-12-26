@@ -18,9 +18,9 @@
       "docs": "Guia"
     },
     "nav": {
-      "dashboard": "Dashboard",
-      "desktopAnalytics": "Análises do Desktop",
-      "projectAnalytics": "Análises do projeto",
+      "dashboard": "Quadro",
+      "desktopAnalytics": "Estatísticas do Desktop",
+      "projectAnalytics": "Estatísticas do projeto",
       "desktopSettings": "Definições",
       "docs": "Docs",
       "replayTour": "Rever o tour"
@@ -47,8 +47,8 @@
     "actions": {
       "verbs": "novo,nova,criar,adicionar,lançar,executar,mover,abrir,trocar,mudar,alternar,ir,entregar,pausar,retomar,desfazer,mostrar,iniciar,restaurar,new,launch,move,open,switch,run,toggle,go,undo,selecionar,guardar,limpar,eliminar,apagar,select,save,clear,delete",
       "back": "Voltar",
-      "newSpec": "Nova spec",
-      "moveSpec": "Mover spec para",
+      "newSpec": "Nova Spec",
+      "moveSpec": "Mover Spec para",
       "moveSpecN": "Mover #{{id}} para",
       "newMission": "Nova missão",
       "switchTheme": "Trocar tema",
@@ -65,33 +65,33 @@
       "recentlyDeleted": "Eliminados recentemente",
       "pages": {
         "statusTitle": "Mover #{{id}} para",
-        "statusPlaceholder": "Escolha um estado...",
+        "statusPlaceholder": "Escolha um estado…",
         "noStatuses": "Nenhum estado disponível.",
         "current": "atual",
-        "specTitle": "Escolha uma spec",
-        "specPlaceholder": "Pesquisar specs...",
-        "noSpecs": "Nenhuma spec correspondente.",
+        "specTitle": "Escolha uma Spec",
+        "specPlaceholder": "Pesquisar Specs…",
+        "noSpecs": "Nenhuma Spec correspondente.",
         "themeTitle": "Tema",
-        "themePlaceholder": "Escolha um tema...",
+        "themePlaceholder": "Escolha um tema…",
         "noThemes": "Nenhum tema disponível.",
         "appSettingsTitle": "Definições",
         "projectSettingsTitle": "Definições do projeto",
-        "sectionPlaceholder": "Escolha uma secção...",
+        "sectionPlaceholder": "Escolha uma secção…",
         "noSections": "Nenhuma secção.",
         "projectTitle": "Projetos",
-        "projectPlaceholder": "Escolha um projeto...",
+        "projectPlaceholder": "Escolha um projeto…",
         "noProjects": "Nenhum outro projeto.",
-        "loading": "A carregar...",
+        "loading": "A carregar…",
         "loadFailed": "Não foi possível carregar as opções.",
         "statusSelectedTitle": "Mover a seleção para",
         "labelSelectedTitle": "Adicionar uma etiqueta à seleção",
-        "labelPlaceholder": "Escolha uma etiqueta...",
+        "labelPlaceholder": "Escolha uma etiqueta…",
         "noLabels": "Nenhuma etiqueta para adicionar.",
         "prioritySelectedTitle": "Prioridade da seleção",
-        "priorityPlaceholder": "Escolha uma prioridade...",
+        "priorityPlaceholder": "Escolha uma prioridade…",
         "noPriorities": "Nenhuma prioridade disponível.",
         "viewTitle": "Vistas guardadas",
-        "viewPlaceholder": "Escolha uma vista...",
+        "viewPlaceholder": "Escolha uma vista…",
         "noViews": "Nenhuma vista guardada."
       },
       "openInbox": "Abrir Pendências",
@@ -99,23 +99,23 @@
       "opensOptions": "abre opções",
       "selectAll": "Selecionar tudo na coluna",
       "clearSelection": "Limpar a seleção",
-      "moveSelected": "Mover as specs selecionadas para",
-      "moveSelectedN_one": "Mover {{count}} spec selecionada para",
-      "moveSelectedN_other": "Mover {{count}} specs selecionadas para",
-      "labelSelected": "Adicionar etiqueta às specs selecionadas",
-      "labelSelectedN_one": "Adicionar etiqueta a {{count}} spec selecionada",
-      "labelSelectedN_other": "Adicionar etiqueta a {{count}} specs selecionadas",
-      "prioritySelected": "Definir a prioridade das specs selecionadas",
-      "prioritySelectedN_one": "Definir a prioridade de {{count}} spec selecionada",
-      "prioritySelectedN_other": "Definir a prioridade de {{count}} specs selecionadas",
-      "deleteSelected": "Eliminar as specs selecionadas",
-      "deleteSelectedN_one": "Eliminar {{count}} spec selecionada",
-      "deleteSelectedN_other": "Eliminar {{count}} specs selecionadas",
+      "moveSelected": "Mover as Specs selecionadas para",
+      "moveSelectedN_one": "Mover {{count}} Spec selecionada para",
+      "moveSelectedN_other": "Mover {{count}} Specs selecionadas para",
+      "labelSelected": "Adicionar etiqueta às Specs selecionadas",
+      "labelSelectedN_one": "Adicionar etiqueta a {{count}} Spec selecionada",
+      "labelSelectedN_other": "Adicionar etiqueta a {{count}} Specs selecionadas",
+      "prioritySelected": "Definir a prioridade das Specs selecionadas",
+      "prioritySelectedN_one": "Definir a prioridade de {{count}} Spec selecionada",
+      "prioritySelectedN_other": "Definir a prioridade de {{count}} Specs selecionadas",
+      "deleteSelected": "Eliminar as Specs selecionadas",
+      "deleteSelectedN_one": "Eliminar {{count}} Spec selecionada",
+      "deleteSelectedN_other": "Eliminar {{count}} Specs selecionadas",
       "saveView": "Guardar a vista atual",
       "switchView": "Mudar de vista",
       "openBudget": "Abrir Limites de gasto (limites, projeção, e se…)",
       "openBudgetKeywords": "orçamento, limite, semanal, mensal, gasto, custo, budget",
-      "moveFocusedSpec": "Mover a spec em foco…",
+      "moveFocusedSpec": "Mover a Spec em foco…",
       "toggleKeepAwake": "Manter o computador acordado (ativar / desativar)",
       "toggleKeepAwakeKeywords": "manter acordado, impedir repouso, repouso, suspensão"
     },
@@ -124,11 +124,11 @@
       "needsProject": "Abra um projeto para pesquisar aqui.",
       "searching": "A pesquisar…",
       "failed": "A pesquisa não está disponível agora.",
-      "empty": "Nada encontrado para “{{query}}”.",
+      "empty": "Nada encontrado para «{{query}}».",
       "specs": {
         "label": "Specs",
-        "placeholder": "Pesquise specs por título, descrição, etiquetas ou notas…",
-        "prompt": "Escreva para pesquisar specs."
+        "placeholder": "Pesquise Specs por título, descrição, etiquetas ou notas…",
+        "prompt": "Escreva para pesquisar Specs."
       },
       "missions": {
         "label": "Missões",
@@ -138,8 +138,7 @@
       "settings": {
         "label": "Definições",
         "placeholder": "Pesquisar definições…",
-        "prompt": "Escreva para pesquisar definições.",
-        "commandsFallback": "Comandos que correspondem a “/{{query}}”"
+        "prompt": "Escreva para pesquisar definições."
       },
       "files": {
         "label": "Ficheiros",
@@ -154,7 +153,7 @@
     },
     "specs": {
       "fields": {
-        "id": "Número da spec",
+        "id": "Número da Spec",
         "title": "Título",
         "summary": "Resumo",
         "description": "Descrição",
@@ -194,7 +193,7 @@
           "keywords": "fornecedor, claude, codex, gemini, chave de api, login, motor, local, provider"
         },
         "subagentsApp": {
-          "label": "Sub-agentes (Desktop)",
+          "label": "Subagentes (Desktop)",
           "keywords": "subagentes, sub-agentes, nativos, delegados, paralelo, subagents"
         },
         "missionConnectors": {
@@ -202,7 +201,7 @@
           "keywords": "conectores, mcp, claude.ai, codex, servidores, google drive, ferramentas"
         },
         "mobileCompanion": {
-          "label": "App móvel complementar",
+          "label": "Companion móvel",
           "keywords": "móvel, telemóvel, companion, telefone, emparelhar, qr, ipad, remoto, mobile"
         },
         "registeredProjects": {
@@ -210,7 +209,7 @@
           "keywords": "projetos, remover projeto, repositórios, registados, projects"
         },
         "budgetAlerts": {
-          "label": "Limite diário global",
+          "label": "Limite diário de toda a app",
           "keywords": "orçamento, diário, custo, gasto, limite, alerta, dinheiro, budget"
         },
         "notifications": {
@@ -222,7 +221,7 @@
           "keywords": "webhook, http, slack, discord, eventos, notificar"
         },
         "updateChannel": {
-          "label": "Canal de atualizações",
+          "label": "Canal de atualização",
           "keywords": "canal, atualizações, beta, estável, versão, update channel"
         },
         "appUpdate": {
@@ -258,7 +257,7 @@
           "keywords": "verificação, comando de teste, lint, typecheck, build, setup, comandos"
         },
         "subagentsProject": {
-          "label": "Sub-agentes (projeto)",
+          "label": "Subagentes (projeto)",
           "keywords": "subagentes, sub-agentes, nativos, delegados, paralelo, projeto"
         },
         "integrationBranch": {
@@ -266,7 +265,7 @@
           "keywords": "branch, integração, main, branch base, git, destino do merge"
         },
         "worktreeEnv": {
-          "label": "Ambiente do worktree",
+          "label": "Variáveis de ambiente nas cópias das Specs",
           "keywords": "worktree, ambiente, env, variáveis, .env, dependências, instalar"
         },
         "agentEnv": {
@@ -282,7 +281,7 @@
           "keywords": "orçamento, diário, custo, gasto, limite, pausar, budget"
         },
         "agentAudit": {
-          "label": "Auditoria de ações dos agentes",
+          "label": "Registo de ações dos agentes",
           "keywords": "auditoria, ações dos agentes, registo, chamadas de ferramentas, histórico, audit"
         },
         "specRules": {
@@ -355,11 +354,11 @@
       "toggleLeftSidebar": "Alternar barra lateral esquerda",
       "toggleTerminal": "Alternar painel do terminal",
       "toggleAgent": "Mostrar/ocultar chat do agente",
-      "navigateProjectPage": "Navegar para página do projeto (Quadro/Análises/Definições)",
+      "navigateProjectPage": "Ir para uma página do projeto: Quadro, Estatísticas, Código, Integrações, Definições",
       "switchProject": "Mudar de projeto por posição",
-      "paletteJumpBackIn": "Abrir uma linha de “Retomar” com a paleta ⌘K aberta",
-      "goDashboard": "Ir para o Dashboard",
-      "goAnalytics": "Ir para Análises",
+      "paletteJumpBackIn": "Abrir uma linha de «Retomar» com a paleta ⌘K aberta",
+      "goDashboard": "Ir para o Quadro",
+      "goAnalytics": "Ir para Estatísticas",
       "goSettings": "Ir para Definições",
       "nextItem": "Item seguinte na lista",
       "prevItem": "Item anterior na lista",
@@ -369,28 +368,28 @@
       "historyBackForward": "Voltar / avançar para o lugar anterior ou seguinte",
       "undoLast": "Desfazer a última alteração",
       "openInbox": "Abrir Pendências",
-      "boardSelect": "Quadro: selecionar / desmarcar a spec em foco",
-      "boardSelectClick": "Quadro: clique alterna uma spec, Shift+clique seleciona um intervalo",
-      "boardSelectColumn": "Quadro: selecionar todas as specs da coluna",
+      "boardSelect": "Quadro: selecionar / desmarcar a Spec em foco",
+      "boardSelectClick": "Quadro: clique alterna uma Spec, Shift+clique seleciona um intervalo",
+      "boardSelectColumn": "Quadro: selecionar todas as Specs da coluna",
       "boardClearSelection": "Quadro: limpar a seleção",
-      "boardMove": "Quadro: mover a spec em foco (estado ou rail)",
+      "boardMove": "Quadro: mover a Spec em foco (estado ou rail)",
       "splitFocusPane": "Ir para o painel de missão seguinte / anterior",
       "splitMaximize": "Maximizar ou restaurar o painel de missão ativo",
       "splitEqualize": "Igualar os painéis de missão",
       "splitClose": "Fechar o painel de missão ativo",
-      "composerSend": "Editor da missão: enviar, mesmo com um menu aberto",
-      "composerInterrupt": "Editor da missão: interromper o turno em andamento (Desfazer por um instante; Esc de novo para já)",
-      "composerEditQueued": "Editor da missão: editar a última mensagem na fila (cursor no início)",
-      "composerFocus": "Ir para o editor da missão (de novo: paleta de comandos)",
-      "composerCommands": "Editor da missão: comandos (/model, /effort, /plan, /compact, /cost, /help…)",
-      "composerMentions": "Editor da missão: mencionar um ficheiro, spec ou projeto (@spec: @file: restringem)"
+      "composerSend": "Caixa de mensagem: enviar, mesmo com um menu aberto",
+      "composerInterrupt": "Caixa de mensagem: interromper o turno em curso (Desfazer por um instante; Esc de novo para já)",
+      "composerEditQueued": "Caixa de mensagem: editar a última mensagem em fila (cursor no início)",
+      "composerFocus": "Ir para a caixa de mensagem da missão (de novo: paleta de comandos)",
+      "composerCommands": "Caixa de mensagem: comandos (/model, /effort, /plan, /compact, /cost, /help…)",
+      "composerMentions": "Caixa de mensagem: mencionar um ficheiro, Spec ou projeto (@spec: @file: restringem)"
     },
     "searchLabel": "Pesquisar atalhos e guias",
     "searchPlaceholder": "Pesquisar atalhos e guias…",
-    "noShortcuts": "Nenhum atalho corresponde a “{{query}}”.",
+    "noShortcuts": "Nenhum atalho corresponde a «{{query}}».",
     "guidesHeading": "No guia",
     "openGuide": "Abrir guia: {{title}}",
-    "noGuides": "Nenhum guia corresponde a “{{query}}”."
+    "noGuides": "Nenhum guia corresponde a «{{query}}»."
   },
   "update": {
     "title": {
@@ -451,7 +450,7 @@
   },
   "notifications": {
     "attention": {
-      "openInbox": "Abrir caixa de entrada",
+      "openInbox": "Abrir Pendências",
       "actions": {
         "answer": "Responder",
         "review": "Rever",

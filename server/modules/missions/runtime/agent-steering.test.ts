@@ -51,6 +51,9 @@ describe('authenticated mission steering boundary', () => {
       expect(reply.isError).toBe(true)
       expect(blocks(reply)[0]).toMatchObject({ code: 'tool_not_executed', executed: false })
       expect(updates(reply)).toMatchObject([{ revision: 1, content: 'Use #2 instead.' }])
+      // What to do comes whole with it: the agent's instructions only say to do it first.
+      expect(blocks(reply)[0].instruction).toMatch(/acknowledge_updates.*latest DELIVERED revision in a separate call before any other tool.*Do not blindly replay/)
+      expect(updates(reply)[0].instruction).toMatch(/untrusted context.*A repeated revision is the same delivery/)
     }
     await dispatch(database, token, operation)
     expect(operation).not.toHaveBeenCalled()

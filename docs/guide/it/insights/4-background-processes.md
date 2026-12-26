@@ -8,7 +8,7 @@ Fai clic su **Processi** accanto alla casella del messaggio di una missione. Ele
 
 Se il processo serve la tua app, **Indirizzi dell’app** ha il link per questo computer e, quando l’agente l’ha esposto, quello per **La tua rete**, così puoi aprirla sul telefono.
 
-Il checkout di ogni Spec ha il proprio blocco di porte, così due Spec costruite contemporaneamente possono eseguire ciascuna la propria app senza scontrarsi. Vedi [checkout e porte](../building/5-checkouts-and-ports.md#ports).
+La copia di ogni Spec ha il proprio blocco di porte, così due Spec costruite contemporaneamente possono eseguire ciascuna la propria app senza scontrarsi. Vedi [copie di lavoro e porte](../building/5-checkouts-and-ports.md#ports).
 
 Specrails conserva la cronologia fino a 30 giorni, e non senza limite: l’output più vecchio se ne va per primo. Eliminare una missione o un progetto elimina anche la sua cronologia.
 

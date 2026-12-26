@@ -28,9 +28,9 @@
     "saving": "Salvataggio…",
     "error": "Errore"
   },
-  "status": {
-    "draft": "Bozza",
-    "onReview": "In revisione"
+  "starting": {
+    "title": "Sto preparando le tue missioni e i tuoi progetti",
+    "body": "La prima volta dopo un aggiornamento può volerci un po’, se hai molte missioni. Non devi fare nulla: Specrails si apre da solo."
   },
   "runState": {
     "queued": "In attesa di partire",
@@ -69,7 +69,7 @@
   "repositories": {
     "title": "Repository e cartelle",
     "additional": "Cartelle aggiuntive",
-    "sharedBacklog": "Un progetto, un backlog condiviso. Ogni spec può selezionare uno o più repository.",
+    "sharedBacklog": "Tutte le Spec del progetto condividono una Board, e ognuna può modificare uno o più dei suoi repository.",
     "folderNumber": "Cartella {{number}}",
     "removeFolder": "Rimuovi cartella",
     "addFolder": "Aggiungi cartella",
@@ -77,19 +77,16 @@
     "contextOnly": "Solo contesto",
     "unavailable": "Non disponibile",
     "detach": "Scollega",
-    "detachHint": "Scollegare rimuove solo l’associazione. I file rimangono sul disco. Le spec e le consegne in sospeso devono prima rilasciare i propri riferimenti.",
+    "detachHint": "Scollegare toglie la cartella dal progetto; i suoi file restano sul disco. Non si può fare finché una Spec la usa.",
     "name": "Nome",
     "path": "Percorso della cartella",
     "browse": "Scegli cartella",
     "integrationBranch": "Branch di integrazione",
     "branchDefault": "Usa il branch predefinito del repository",
-    "pushAfterLocalMerge": "Esegui il push dopo l’integrazione locale",
-    "pushAfterLocalMergeHint": "«Integra in locale» esegue anche il push del ramo di integrazione su origin, così le nuove missioni e gli altri collaboratori partono da lì. Mai forzato: un push rifiutato lascia un avviso sulla consegna.",
-    "pushesToOrigin": "Esegue il push su origin",
     "invalidSelection": "Un repository selezionato non è più registrato. Aggiorna la selezione prima di salvare.",
     "select": "Repository",
-    "workspacePath": "Cartelle di codice",
-    "workspaceHint": "Facoltativo. Una cartella per riga, assoluta o relativa a questo repository. Vuoto usa la cartella del repository. Le Spec costruite qui verificano ogni spazio di codice elencato.",
+    "workspacePath": "Cartelle con il codice",
+    "workspaceHint": "Facoltativo. Una cartella per riga, assoluta o relativa a questo repository; vuoto significa la cartella del repository. Una Spec costruita qui viene verificata in ognuna.",
     "advanced": "Configurazione multi-repository",
     "clone": {
       "title": "Clona da GitHub",
@@ -105,6 +102,7 @@
     }
   },
   "estimated": "stimato",
+  "labelled": "{{label}}: {{value}}",
   "help": {
     "learnMore": "Scopri di più",
     "learnMoreAbout": "Scopri di più su {{topic}}",
@@ -114,18 +112,19 @@
       "integratedTerminal": "il terminale integrato",
       "aiProviders": "i provider di IA",
       "mcpServer": "il server MCP",
-      "mobileCompanion": "l’app mobile companion",
+      "mobileCompanion": "il companion mobile",
+      "cloudProfiles": "i profili nel cloud",
       "existingProjects": "le verifiche e le regole del tuo progetto",
       "updates": "gli aggiornamenti",
       "dailyBudget": "i limiti di spesa",
       "recentlyDeleted": "gli elementi eliminati di recente",
       "inbox": "l’elenco «Da gestire»",
-      "specsBoard": "le spec e la dashboard",
+      "specsBoard": "le Spec e la Board",
       "accessibility": "accessibilità e personalizzazione",
       "attention": "Notifiche",
       "serverRecovery": "Se il server locale si arresta",
-      "glossaryMission": "le mission",
-      "glossarySpec": "le spec",
+      "glossaryMission": "le missioni",
+      "glossarySpec": "le Spec",
       "glossaryRail": "i rail",
       "interfaceLevel": "cosa appare, e quando"
     }

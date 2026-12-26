@@ -7,7 +7,7 @@
 import { specApi } from './spec-record-api'
 import type { SpecChain } from './spec-record'
 
-interface Entry { chains: readonly SpecChain[]; loaded: boolean; loading: Promise<void> | null; again: boolean; listeners: Set<() => void> }
+interface Entry { chains: readonly SpecChain[]; loaded: boolean; loading: Promise<boolean> | null; again: boolean; listeners: Set<() => void> }
 
 const EMPTY: readonly SpecChain[] = []
 const entries = new Map<string, Entry>()
@@ -31,21 +31,31 @@ export const specChainsStore = {
     return () => { target.listeners.delete(listener) }
   },
   /** Loads a project's chains unless they are loaded or loading. A failure leaves them as they were and is retried by the next call. */
-  ensure(projectId: string | null): Promise<void> {
-    if (!projectId) return Promise.resolve()
+  async ensure(projectId: string | null): Promise<void> {
+    if (!projectId) return
     const target = entry(projectId)
-    if (target.loaded) return Promise.resolve()
-    return target.loading ?? specChainsStore.reload(projectId)
+    if (!target.loaded) await (target.loading ?? specChainsStore.reload(projectId))
   },
-  /** Reads them again. Asked while a read is running, it runs once more when that one ends: many Specs changing at once cost two reads, not one each. */
-  reload(projectId: string): Promise<void> {
+  /**
+   * Reads them again. Asked while a read is running, it runs once more when that one ends: many Specs changing at once
+   * cost two reads, not one each. Whoever asked waits for the last one. False: it could not be read, and what was known stays.
+   */
+  reload(projectId: string): Promise<boolean> {
     const target = entry(projectId)
     if (target.loading) { target.again = true; return target.loading }
-    // An answer that is not a list (a server from before chains) reads as no chains.
-    const run: Promise<void> = specApi.chains(projectId).then((chains) => { target.loaded = true; publish(target, Array.isArray(chains) ? chains : EMPTY) }, () => undefined).finally(() => {
-      target.loading = null
-      if (target.again) { target.again = false; void specChainsStore.reload(projectId) }
-    })
+    const run = (async () => {
+      for (;;) {
+        target.again = false
+        let isRead = false
+        try {
+          const chains = await specApi.chains(projectId)
+          target.loaded = isRead = true
+          // An answer that is not a list (a server from before chains) reads as no chains.
+          publish(target, Array.isArray(chains) ? chains : EMPTY)
+        } catch { /* What was read before stays, and the next call reads it. */ }
+        if (!target.again) { target.loading = null; return isRead }
+      }
+    })()
     target.loading = run
     return run
   },
@@ -62,6 +72,8 @@ export const specChainsStore = {
   },
   /** Whether a project has any chain: a project with none is not asked again for every Spec that changes. */
   any(projectId: string): boolean { return entry(projectId).chains.length > 0 },
+  /** A read of them is on its way: what it brings may be from before what has just changed. */
+  loading(projectId: string): boolean { return entry(projectId).loading !== null },
   loadedProjects(): string[] { return [...entries].filter(([, value]) => value.loaded).map(([projectId]) => projectId) },
   /** Tests start from nothing. */
   reset(): void { entries.clear() },

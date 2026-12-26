@@ -4,10 +4,14 @@ import { useTranslation } from 'react-i18next'
 import { Smartphone, ShieldCheck, Trash2, Globe } from 'lucide-react'
 import { Button } from '../../../components/ui/button'
 import { ConfirmDialog } from '../../../components/ui/confirm-dialog'
+import { LoadError } from '../../../components/ui/load-error'
 import { useSharedWebSocket } from '../../../hooks/useSharedWebSocket'
 import { SettingsCard } from './SettingsCard'
 import { MobileDeviceProjects } from './MobileDeviceProjects'
 import { useMountOnOpen } from '../../../hooks/useMountOnOpen'
+import { useCloud } from '../../cloud-profiles/hooks/useCloud'
+import { sinceWords } from '../../cloud-profiles/lib/cloud-words'
+import { pairedPhones, unpairPhone, type PairedPhone } from '../lib/paired-phones'
 
 // The QR encode/scan libraries (qrcode.react, jsqr) load with the pairing dialog.
 const PairWebCompanionModal = lazy(() => import('./PairWebCompanionModal').then(m => ({ default: m.PairWebCompanionModal })))
@@ -19,16 +23,6 @@ interface MobileStatus {
   port: number
   certFingerprint: string | null
   desktopName: string
-}
-
-interface MobileDevice {
-  id: string
-  name: string
-  platform: 'ios' | 'android' | 'web'
-  createdAt: string
-  lastSeenAt: string | null
-  revoked: boolean
-  allowedProjects?: string[] | null
 }
 
 const isWindows = typeof navigator !== 'undefined' && /Win/i.test(navigator.platform)
@@ -43,11 +37,12 @@ function shortFp(fp: string | null): string {
 export function MobileAccessSection() {
   const { t } = useTranslation('settings')
   const [status, setStatus] = useState<MobileStatus | null>(null)
-  const [devices, setDevices] = useState<MobileDevice[]>([])
+  const [devices, setDevices] = useState<PairedPhone[] | 'unknown' | null>(null)
   const [busy, setBusy] = useState(false)
   const [confirmReset, setConfirmReset] = useState(false)
   const [webPairOpen, setWebPairOpen] = useState(false)
   const webPairMounted = useMountOnOpen(webPairOpen)
+  const phonesInCloud = useCloud((cloud) => cloud.computers.some(({ phone, state }) => phone && state === 'approved'))
 
   const loadStatus = useCallback(async () => {
     try {
@@ -57,10 +52,8 @@ export function MobileAccessSection() {
   }, [])
 
   const loadDevices = useCallback(async () => {
-    try {
-      const r = await fetch('/api/mobile/devices')
-      if (r.ok) setDevices(((await r.json()) as { devices: MobileDevice[] }).devices)
-    } catch { /* ignore */ }
+    // What was read before still says more than nothing.
+    try { setDevices(await pairedPhones()) } catch { setDevices((before) => before ?? 'unknown') }
   }, [])
 
   useEffect(() => {
@@ -101,8 +94,8 @@ export function MobileAccessSection() {
     }
   }
 
-  async function revoke(id: string): Promise<void> {
-    await fetch(`/api/mobile/devices/${id}`, { method: 'DELETE' }).catch(() => {})
+  async function revoke(phone: PairedPhone): Promise<void> {
+    try { await unpairPhone(phone.id) } catch (e) { notifyError(t('mobile.revokeFailed', { name: phone.name }), { detail: (e as Error).message, retry: () => void revoke(phone) }) }
     void loadDevices()
   }
 
@@ -120,6 +113,7 @@ export function MobileAccessSection() {
 
   if (!status) return <div role="status" aria-busy="true" aria-label={t('common:states.loading')} className="h-20 bg-muted/30 rounded-lg motion-safe:animate-pulse" />
 
+  const on = status.enabled && status.running
   return (
     <SettingsCard
       title={<span className="flex items-center gap-2"><Smartphone className="h-3.5 w-3.5 text-muted-foreground" aria-hidden /> {t('mobile.heading')}</span>}
@@ -138,7 +132,7 @@ export function MobileAccessSection() {
         </Button>
       </div>
 
-      {status.enabled && status.running && (
+      {on && (
         <>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -158,31 +152,33 @@ export function MobileAccessSection() {
               {t('mobile.windowsFirewall')}
             </p>
           )}
+        </>
+      )}
 
-          <div className="space-y-1">
-            <div className="text-xs font-semibold text-muted-foreground">{t('mobile.pairedDevices')}</div>
-            {devices.filter((d) => !d.revoked).length === 0 ? (
-              <div className="text-xs text-muted-foreground">{t('mobile.noDevices')}</div>
-            ) : (
-              devices.filter((d) => !d.revoked).map((d) => (
+      {/* Turning access off cuts none of them, and they come in again once it is on: they are here, to be revoked, either way. */}
+      {(on || phonesInCloud || devices === 'unknown' || !!devices?.length) && (
+        <div className="space-y-1">
+          <div className="text-xs font-semibold text-muted-foreground">{t('mobile.pairedDevices')}</div>
+          {devices === 'unknown' ? <LoadError message={t('mobile.devicesUnknown')} onRetry={() => void loadDevices()} testId="devices-unknown" />
+            : devices?.length === 0 ? <div className="text-xs text-muted-foreground">{t('mobile.noDevices')}</div>
+              : devices?.map((d) => (
                 <div key={d.id} className="flex items-start justify-between rounded-md bg-muted/30 px-3 py-2">
                   <div className="text-sm">
-                    {d.name} <span className="text-xs text-muted-foreground">· {d.platform}</span>
+                    {d.name} <span className="text-xs text-muted-foreground">· {d.platform} · {t('mobile.lastSeen', { when: sinceWords(d.lastSeenAt ?? d.createdAt) })}</span>
                     <MobileDeviceProjects deviceId={d.id} deviceName={d.name} allowedProjects={d.allowedProjects ?? null} onChanged={loadDevices} />
                   </div>
                   <button
                     type="button"
                     aria-label={t('mobile.revokeDevice', { name: d.name })}
                     className="rounded-sm p-1 text-muted-foreground hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    onClick={() => revoke(d.id)}
+                    onClick={() => void revoke(d)}
                   >
                     <Trash2 className="h-4 w-4" aria-hidden />
                   </button>
                 </div>
-              ))
-            )}
-          </div>
-        </>
+              ))}
+          {phonesInCloud && <p className="text-xs text-muted-foreground" data-testid="phones-in-cloud">{t('mobile.alsoInCloud')}</p>}
+        </div>
       )}
 
       {webPairMounted && (

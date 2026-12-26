@@ -50,7 +50,7 @@ export function NewProjectForm({ onBack, onCreated }: {
       const created = await requestJson<{ path: string }>('/api/repositories/create', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ destination: projectDestination(location, name), name: name.trim() }) })
       const added = await addProject(created.path, name.trim())
       if (!added) return
-      toast.success(t('addProject.newProject.toasts.created', { name: added.project.name }))
+      toast.success(t('addProject.newProject.toasts.created', { name: added.project.name }), { id: `project-added-${added.project.id}` })
       await onCreated(added.project.id, idea.trim())
     } catch (error) {
       notifyError(t('addProject.newProject.errors.createFailed'), { detail: error instanceof Error ? error.message : String(error) })

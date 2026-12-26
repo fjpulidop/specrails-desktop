@@ -8,7 +8,7 @@ No primeiro arranque, o Specrails segue o idioma do seu sistema operativo. Para 
 
 ## Separar o idioma do conteúdo do projeto
 
-Mudar a interface não traduz automaticamente o código-fonte, as specs existentes nem as respostas do fornecedor. Indique o idioma de resposta que quer quando isso for importante para a missão e mantenha os identificadores técnicos inalterados.
+Mudar a interface não traduz automaticamente o código-fonte, as Specs existentes nem as respostas do fornecedor. Indique o idioma de resposta que quer quando isso for importante para a missão e mantenha os identificadores técnicos inalterados.
 
 As explicações de ficheiros geradas registam o seu idioma e os metadados da geração. Gere de novo uma explicação quando precisar dela noutro idioma, em vez de assumir que uma resposta antiga em cache mudou com a interface.
 

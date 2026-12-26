@@ -31,7 +31,7 @@ O Tapflow transmite o iOS Simulator e os emuladores Android para dentro do Specr
 
 Os agentes podem usá-lo no turno de missão seguinte. Se estiver instalado mas não funcionar, o agente continua sem ele.
 
-A linha **Estado** diz como está o Serena nesse projeto: *instalado*, *desativado* (instalado, mas desligado), *degradado* (instalado, mas a não funcionar), *órfão* (restos de uma instalação interrompida) ou *não instalado*. Para o desligar ou desinstalar, peça ao agente numa missão desse projeto.
+A linha **Estado** diz como está o Serena nesse projeto: *instalado*, *desativado* (instalado, mas desligado), *não funciona* ou *não instalado*. Para o desligar ou desinstalar, peça ao agente numa missão desse projeto.
 
 ## Jira
 

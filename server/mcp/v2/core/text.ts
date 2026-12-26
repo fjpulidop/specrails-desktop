@@ -32,3 +32,8 @@ export function clipDeep(value: unknown, maxString = 600, maxItems = 20, depth =
   }
   return value
 }
+
+const PROVIDER_NAMES: Record<string, string> = { claude: 'Claude', codex: 'Codex', gemini: 'Gemini', kimi: 'Kimi', opencode: 'OpenCode' }
+
+/** A provider as a person reads it. */
+export const providerName = (id: string): string => PROVIDER_NAMES[id] ?? id

@@ -16,6 +16,7 @@ import {
 } from '../../../providers'
 import { defaultMachineProvider } from '../../../provider-selection'
 import { isCodeExplorerEnabled } from '../../../feature-flags'
+import { callerOf } from '../../../caller'
 import { attachmentManager } from '../../../attachment-manager'
 import {
   archiveAgentConversation,
@@ -34,22 +35,26 @@ import {
   listDeletedAgentConversations,
   listExpiredAgentConversationIds,
   AGENT_TRASH_RETENTION_MS,
+  lastSaidId,
   listAgentMessages,
   addAgentMessage,
   setAgentMessageIntent,
   isAgentMessageIntentKind,
   isIntentStatusFor,
-  searchAgentConversations,
+  searchMissions,
   MISSION_SEARCH_DEFAULT_LIMIT,
   MISSION_SEARCH_MAX_LIMIT,
 } from '../../agents/runtime/agent-store'
+import { missionLiveElsewhere } from '../../agents/runtime/mission-home'
 import { killBackgroundProcessesForChat, listBackgroundProcesses, purgeBackgroundProcessHistory } from '../../../transient-children'
-import { decorateAgentInputMessages, getAgentInput, AgentInputConflictError, AgentInputLimitError } from './agent-input-store'
+import { decorateAgentInputMessages, getAgentInput, AgentInputConflictError, AgentInputLimitError, type WordedBy } from './agent-input-store'
 import { askSideQuestion, SideQuestionError, validateSideQuestionRequest, type SideQuestionDeps } from './mission-side-question'
+import { elsewhereRefusal, missionElsewhereGate } from './mission-elsewhere-gate'
+import { withFiles, withOpenableWork } from './turn-transcript'
 import { SessionRenewalError, summaryLanguage, writeSessionSummary, type SessionSummaryDeps } from './mission-session-summary'
 import { missionPlanView } from './mission-plan'
 import { normalizePlanReminderPatch } from './mission-plan-reminder'
-import { createMissionFileSearch, type MissionFileRoot } from './mission-file-search'
+import { createMissionFileSearch, missionFileRoots } from './mission-file-search'
 import { getProject } from '../../../desktop-db'
 import { getProjectRepositories } from '../../../project-repositories'
 
@@ -62,6 +67,8 @@ import { getProjectRepositories } from '../../../project-repositories'
 interface AgentRouterDeps {
   manager: AgentChatManager
   desktopDb: DbInstance
+  /** A mission is being deleted, for now or for good: what still runs for it elsewhere (its terminals) ends too. */
+  onStopped?: (conversationId: string) => void
   /** Best-effort cleanup in open projects; closed projects sweep on their next open. */
   onPermanentlyDeleted?: (conversationId: string) => void
   /** Test seam for "Ask about this" (defaults to the shared one-shot generator). */
@@ -72,22 +79,12 @@ interface AgentRouterDeps {
   fileSearch?: ReturnType<typeof createMissionFileSearch>
   /** Somebody wrote in a conversation (the app, the phone or their own MCP client), as opposed to a turn Specrails started itself. Never a reason to fail the send. */
   onPersonMessage?: (conversationId: string) => void
+  /** When the person last decided, by another way than writing here, what its agent may have asked them (ISO). */
+  answeredAt?: (conversationId: string) => string | undefined
 }
 
-/** Where `@file` looks: the Intent's worktrees while one is active, else the pinned project's repositories. */
-function missionFileRoots(manager: AgentChatManager, desktopDb: DbInstance, conversation: { id: string; pinned_project_id: string | null }): MissionFileRoot[] {
-  const project = conversation.pinned_project_id ? getProject(desktopDb, conversation.pinned_project_id) : undefined
-  const repositories = project ? getProjectRepositories(project) : []
-  const worktrees = manager.intentWorktrees?.(conversation.id) ?? null
-  if (worktrees?.length) {
-    const primary = repositories.find((repository) => repository.isPrimary) ?? repositories[0]
-    return worktrees.map((tree) => {
-      const repository = repositories.find((item) => item.name === tree.name) ?? primary
-      return { repositoryId: repository?.id ?? tree.name, repositoryName: repository?.name ?? tree.name, path: tree.path, worktree: true }
-    })
-  }
-  return repositories.filter((repository) => repository.available !== false).map((repository) => ({ repositoryId: repository.id, repositoryName: repository.name, path: repository.path, worktree: false }))
-}
+/** A message without a `deliveryMode` reaches the turn that is running in it, at its next step, instead of waiting for the next turn. */
+export const takesWhatIsAdded = (mission: { pinned_project_id?: string | null }): boolean => !!mission.pinned_project_id
 
 export function isAgentChatEnabled(): boolean {
   return process.env.SPECRAILS_AGENT_CHAT !== 'false'
@@ -167,12 +164,16 @@ function sanitizeContextRefs(value: unknown): AgentContextReference[] {
 }
 
 const attachmentUpload = multer({
+  // A browser sends the name of a file in UTF-8.
+  defParamCharset: 'utf8',
   storage: multer.memoryStorage(),
   limits: { fileSize: 25 * 1024 * 1024 },
 })
 
 /** Marks the app-written invitation that opens a workspace mission (Add project ▸ Talk it through in a mission). */
 const MISSION_OPENING_REF_KIND = 'mission-opening'
+/** The longest that whoever stops a mission waits to be told how it ended. */
+const STOP_WAIT_MAX_MS = 45_000
 
 export function createAgentChatRouter(deps: AgentRouterDeps): Router {
   const { manager, desktopDb } = deps
@@ -187,6 +188,8 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     }
     next()
   })
+  // What another of the person's computers has is only read here (mission-elsewhere-gate.ts).
+  router.use('/conversations/:id', missionElsewhereGate(desktopDb))
 
   // Per-provider model catalog for the header model selector.
   router.get('/models', (req: Request, res: Response) => {
@@ -247,7 +250,7 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     const session = manager.sessionState(id)
     const liveSession = session && (session.residentPhase !== 'idle' || session.liveSubagents > 0)
     const liveProcess = listBackgroundProcesses({ chatId: id }).some((process) => process.status === 'starting' || process.status === 'running')
-    if (manager.isBusy(id) || liveSession || liveProcess) {
+    if (manager.isBusy(id) || liveSession || liveProcess || missionLiveElsewhere(id)) {
       res.status(409).json({ error: 'This mission is live. Wait for its work to finish before archiving.', code: 'MISSION_LIVE' })
       return
     }
@@ -262,7 +265,7 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
 
   // Mission search (search-missions-in-palette): title + user/assistant content,
   // one row per conversation, title hits first. Blank `q` is a client bug → 400.
-  router.get('/search', (req: Request, res: Response) => {
+  router.get('/search', async (req: Request, res: Response) => {
     const q = typeof req.query.q === 'string' ? req.query.q.trim() : ''
     if (!q) {
       res.status(400).json({ error: 'q is required' })
@@ -272,7 +275,9 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     const limit = Number.isFinite(rawLimit) && rawLimit > 0
       ? Math.min(MISSION_SEARCH_MAX_LIMIT, Math.floor(rawLimit))
       : MISSION_SEARCH_DEFAULT_LIMIT
-    res.json({ results: searchAgentConversations(desktopDb, q, limit) })
+    const abort = new AbortController()
+    res.on('close', () => { if (!res.writableEnded) abort.abort() })
+    res.json({ results: await searchMissions(desktopDb, q, limit, abort.signal) })
   })
 
   router.get('/active-turns', (_req: Request, res: Response) => {
@@ -467,15 +472,18 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     res.json({ plan: plan ? { ...plan, stale: nudge?.stale === true } : null })
   })
 
-  router.get('/conversations/:id', (req: Request, res: Response) => {
+  router.get('/conversations/:id', async (req: Request, res: Response) => {
+    if (typeof manager.cutTurnsRead === 'function') await manager.cutTurnsRead(String(req.params.id))
     const conversation = getAgentConversation(desktopDb, String(req.params.id))
     if (!conversation || conversation.deleted_at) {
       res.status(404).json({ error: 'Unknown conversation' })
       return
     }
+    const answeredAt = deps.answeredAt?.(conversation.id)
     res.json({
       conversation,
-      messages: decorateAgentInputMessages(desktopDb, listAgentMessages(desktopDb, conversation.id)),
+      ...(answeredAt ? { answeredAt } : {}),
+      messages: withFiles(withOpenableWork(desktopDb, decorateAgentInputMessages(desktopDb, listAgentMessages(desktopDb, conversation.id)))),
       pendingMessages: manager.pendingMessages(conversation.id),
       live: manager.conversationLive(conversation.id),
       // Every sub-agent by default (unchanged). `?subagents=recent`: the running ones and the
@@ -555,7 +563,8 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     const requested = Number.parseInt(typeof req.query.limit === 'string' ? req.query.limit : '', 10)
     const limit = Number.isFinite(requested) ? Math.min(50, Math.max(1, requested)) : 20
     if (!isCodeExplorerEnabled()) { res.json({ scope: 'unavailable', matches: [], truncated: false }); return }
-    const roots = missionFileRoots(manager, desktopDb, conversation)
+    const project = conversation.pinned_project_id ? getProject(desktopDb, conversation.pinned_project_id) : undefined
+    const roots = missionFileRoots(manager.intentWorktrees?.(conversation.id) ?? null, project ? getProjectRepositories(project) : [])
     if (roots.length === 0) { res.json({ scope: 'none', matches: [], truncated: false }); return }
     const found = await searchMissionFiles(roots, q, limit)
     res.json({
@@ -613,6 +622,19 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
       return
     }
     res.json(pageSubagentEvents(desktopDb, conversation.id, String(req.params.subagentId), after, limit))
+  })
+
+  // The calls of one group of a turn (the `turn-work` rows of the conversation, or the one that is open).
+  router.get('/conversations/:id/work/:workId', async (req: Request, res: Response) => {
+    const conversation = getAgentConversation(desktopDb, String(req.params.id))
+    if (!conversation || conversation.deleted_at) { res.status(404).json({ error: 'Unknown conversation' }); return }
+    try {
+      const calls = await manager.workCalls(conversation.id, String(req.params.workId))
+      if (!calls) { res.status(404).json({ error: 'The calls of this work are not on this computer', code: 'work_not_here' }); return }
+      res.json({ calls })
+    } catch (err) {
+      res.status(502).json({ error: err instanceof Error ? err.message : 'Could not read the calls' })
+    }
   })
 
   router.post('/conversations/:id/subagents/stop', async (req: Request, res: Response) => {
@@ -724,13 +746,14 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     res.json({ conversation: updated })
   })
 
-  // Stop everything live in a mission (turn, Core session, background processes).
+  // Stop everything live in a mission (turn, Core session, background processes, its commands' terminals).
   // Shared by the soft and the permanent delete; idempotent.
   function stopMission(id: string): void {
     manager.abort(id)
     // Must run before the row is deleted: it reads the conversation's scope.
     void manager.closeCoreSession(id).catch((e) => console.error('[agent-chat] Core session close failed:', e))
     killBackgroundProcessesForChat(id)
+    deps.onStopped?.(id)
   }
 
   // Permanent removal: the row, its history and its attachment directory.
@@ -866,7 +889,8 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
       return
     }
     res.setHeader('Content-Type', meta.mimeType)
-    const asciiName = meta.filename.replace(/[\r\n"]/g, '_')
+    // A header takes no other letters: the name as it is goes in the second one.
+    const asciiName = meta.filename.replace(/[^\x20-\x7e]|["\\]/g, '_')
     res.setHeader(
       'Content-Disposition',
       `inline; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(meta.filename)}`,
@@ -930,7 +954,6 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
       return
     }
     const interrupt = body.deliveryMode === 'interrupt'
-    const deliveryMode = interrupt ? 'steer' : body.deliveryMode as 'queue' | 'steer' | undefined
     let attachmentIds: string[] = []
     const rawAtt = body.attachments
     if (rawAtt && typeof rawAtt === 'object' && Array.isArray((rawAtt as { ids?: unknown }).ids)) {
@@ -944,8 +967,11 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     const contextRefs = sanitizeContextRefs(body.contextRefs)
     // `surface: 'mcp'`: written from the person's own MCP client (v2 send); the turn tells the agent so.
     const surface = body.surface === 'mcp' ? 'mcp' as const : undefined
-    // `byAgent`: another mission's in-app agent sent it (v2 send); it is never the person's yes to a confirmation.
-    const byAgent = body.byAgent === true
+    // `byOrder`: the person wrote it in front of another computer, or of a phone. The mark says it, never the body.
+    // `byAgent`: the agent of another mission sent it (v2 send); it is never the person's yes to a confirmation, nor their words.
+    const caller = callerOf(req), byOrder = caller.kind === 'order' ? caller.device : undefined, byAgent = body.byAgent === true || caller.kind === 'agent'
+    // A quick reply names the message whose question it answers.
+    const questionId = typeof body.questionId === 'string' && body.questionId ? body.questionId : undefined
     // The app's (or MCP session's) language: the agent writes its intent card in it.
     const language = normalizeAppLanguage(body.language) ?? undefined
     // Fire-and-forget: the turn streams over WS.
@@ -953,9 +979,13 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     // synchronous frame (the enqueue happens before sendMessage's first await),
     // so the flag the client gets always matches what actually happened.
     const queued = manager.isBusy(conversation.id)
+    // In a mission of a project the agent defines and builds with the person: what they add while it works is about that,
+    // and it reaches the running turn unless they leave it for the next one. What another mission's agent sends waits.
+    const said = interrupt ? 'steer' : body.deliveryMode as 'queue' | 'steer' | undefined
+    const deliveryMode = said ?? (queued && !byAgent && takesWhatIsAdded(conversation) ? 'steer' : undefined)
     // The same text sent again within seconds (a double tap, the same option
     // picked twice) is the message already admitted: answer with its queueId.
-    const repeated = typeof manager.recentDuplicate === 'function' ? manager.recentDuplicate(conversation.id, text, { queueId, attachmentIds, contextRefs }) : null
+    const repeated = typeof manager.recentDuplicate === 'function' ? manager.recentDuplicate(conversation.id, text, { queueId, attachmentIds, contextRefs, surface, byAgent, byOrder, questionId }) : null
     if (repeated) {
       const original = getAgentInput(desktopDb, conversation.id, repeated)
       const pendingOriginal = manager.pendingMessages(conversation.id).find((item) => item.queueId === repeated)
@@ -970,10 +1000,17 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
       })
       return
     }
+    const previous = queueId ? getAgentInput(desktopDb, conversation.id, queueId) : undefined
+    // Whoever was away may have in front a question that is not asked any more: answered there meanwhile, or left behind
+    // by an agent that is at work again. Its yes would be taken for the answer to the next one.
+    if (questionId && !previous && (lastSaidId(desktopDb, conversation.id) !== questionId || (queued && deliveryMode !== 'steer'))) {
+      res.status(409).json({ error: 'The mission has gone on since that question.', code: 'QUESTION_PASSED' })
+      return
+    }
     try {
-      const previous = queueId ? getAgentInput(desktopDb, conversation.id, queueId) : undefined
-      try { deps.onPersonMessage?.(conversation.id) } catch (error) { console.warn('[agent-chat] onPersonMessage failed:', error instanceof Error ? error.message : error) }
-      void manager.sendMessage(conversation.id, text, { model, attachmentIds, queueId, contextRefs, deliveryMode, ...(interrupt ? { interrupt: true } : {}), ...(surface ? { surface } : {}), ...(byAgent ? { byAgent: true } : {}), ...(language ? { language } : {}) }).catch((e) =>
+      // They are not present here, and the agent of another mission is not them: a build that goes on alone still does.
+      if (!byOrder && !byAgent) try { deps.onPersonMessage?.(conversation.id) } catch (error) { console.warn('[agent-chat] onPersonMessage failed:', error instanceof Error ? error.message : error) }
+      void manager.sendMessage(conversation.id, text, { model, attachmentIds, queueId, contextRefs, deliveryMode, ...(interrupt ? { interrupt: true } : {}), ...(surface ? { surface } : {}), ...(byAgent ? { byAgent: true } : {}), ...(byOrder ? { byOrder } : {}), ...(questionId ? { questionId } : {}), ...(language ? { language } : {}) }).catch((e) =>
         console.error('[agent-chat] send failed:', e),
       )
       const input = queueId ? getAgentInput(desktopDb, conversation.id, queueId) : undefined
@@ -1036,6 +1073,19 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     res.json({ message: result.message })
   })
 
+  /** What waits and an agent did not write is not an agent's to change or take out: those words can be the person's yes. */
+  const refuseToAgent = (req: Request, res: Response, conversationId: string): boolean => {
+    const written = callerOf(req).kind === 'agent' ? getAgentInput(desktopDb, conversationId, String(req.params.queueId)) : undefined
+    if (!written || written.options.byAgent) return false
+    res.status(403).json({ error: 'person-only', detail: 'The person wrote it: only they change it or take it out.' })
+    return true
+  }
+  /** Who words what a request writes, when it is not the person here. */
+  const wordedBy = (req: Request): WordedBy => {
+    const caller = callerOf(req)
+    return caller.kind === 'mcp' ? { surface: 'mcp' } : caller.kind === 'agent' ? { byAgent: true } : caller.kind === 'order' ? { byOrder: caller.device } : {}
+  }
+
   // Edit a still-queued (not yet dispatched) message in place. 409 when the
   // queue already consumed it — the client keeps the user's text as a draft so
   // nothing is lost (never-lose-input semantics).
@@ -1055,7 +1105,8 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
       res.status(400).json({ error: 'text is required' })
       return
     }
-    const edited = manager.editQueued(conversation.id, String(req.params.queueId), text)
+    if (refuseToAgent(req, res, conversation.id)) return
+    const edited = manager.editQueued(conversation.id, String(req.params.queueId), text, wordedBy(req))
     if (!edited) {
       res.status(409).json({ error: 'Message already dispatched' })
       return
@@ -1086,6 +1137,7 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
       res.status(404).json({ error: 'Unknown conversation' })
       return
     }
+    if (refuseToAgent(req, res, conversation.id)) return
     if (!manager.removeQueued(conversation.id, String(req.params.queueId))) {
       res.status(409).json({ error: 'Message already dispatched' })
       return
@@ -1093,9 +1145,15 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     res.json({ ok: true })
   })
 
-  router.post('/conversations/:id/abort', (req: Request, res: Response) => {
-    const aborted = manager.abort(String(req.params.id))
-    res.json({ aborted })
+  router.post('/conversations/:id/abort', async (req: Request, res: Response) => {
+    // `keepQueue`: what the person wrote after that goes on. `waitMs`: the answer waits until it has stopped, that long at most, and says how it ended.
+    const { keepQueue, waitMs } = (req.body ?? {}) as { keepQueue?: unknown; waitMs?: unknown }
+    const id = String(req.params.id), aborted = manager.abort(id, { keepQueue: keepQueue === true })
+    // Nothing of it was running here: whoever wants it to stop has to know who has it.
+    const elsewhere = aborted ? undefined : getAgentConversation(desktopDb, id)?.elsewhere
+    if (elsewhere) { res.status(409).json(elsewhereRefusal(elsewhere)); return }
+    const wait = aborted && typeof waitMs === 'number' && waitMs > 0 ? Math.min(waitMs, STOP_WAIT_MAX_MS) : 0
+    res.json({ aborted, ...(wait ? { status: await manager.howItStops(id, wait) } : {}) })
   })
 
   return router

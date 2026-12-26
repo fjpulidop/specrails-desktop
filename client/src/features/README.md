@@ -148,7 +148,7 @@ Rules:
 The Welcome screen offers *Try it on a sample project* next to *Add your project*
 ([`features/onboarding`](onboarding/README.md)). It creates a bundled tic-tac-toe repo with three
 specs under `~/Specrails Samples`, registers it, lands on the Board and shows a 3-step guide (spec,
-rail, review) with a **Run the first spec** action (the agent builds it alone through
+rail, review) with a **Build the first Spec** action (the agent builds it alone through
 `POST /api/projects/:id/tickets/:ticketId/build/start`) and **Watch a recorded run** as the honest
 fallback. Costs are always labelled estimates. The platform tour is under **Help**: *Replay tour* in
 the Docs dialog and Settings (`replayTour()` in `lib/onboarding-events.ts`; the shell listens in

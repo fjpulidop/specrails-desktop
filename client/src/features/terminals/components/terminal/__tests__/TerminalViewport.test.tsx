@@ -72,6 +72,21 @@ describe('TerminalViewport', () => {
     expect(container.querySelector('[data-terminal-viewport]')).toBeTruthy()
   })
 
+  it('takes a terminal in once: a change of the list neither moves it nor gives it the focus again', () => {
+    const terminal = document.createElement('div'), other = document.createElement('div'), notifyAdopted = vi.fn()
+    const value = () => ({ ...mocks.useTerminals(), notifyAdopted, getContainer: (id: string) => (id === 'a' ? terminal : other) })
+    mocks.useTerminals.mockReturnValue(value())
+    const { container, rerender } = render(<TerminalViewport activeId="a" />)
+    const slot = container.querySelector('[data-terminal-viewport]')!
+    expect(terminal.parentElement).toBe(slot)
+    mocks.useTerminals.mockReturnValue(value())
+    rerender(<TerminalViewport activeId="a" />)
+    expect(notifyAdopted.mock.calls).toEqual([['a']])
+    rerender(<TerminalViewport activeId="b" />)
+    expect(other.parentElement).toBe(slot)
+    expect(notifyAdopted.mock.calls).toEqual([['a'], ['b']])
+  })
+
   it('pastes native file paths instead of allowing file previews on drop', () => {
     const term = makeTerm()
     const writeToSession = vi.fn(() => true)

@@ -8,7 +8,7 @@ import { __clearComposerDrafts, captureComposerDraft, writeComposerDraft } from 
 
 const state = vi.hoisted(() => ({
   providersReady: true,
-  active: { id: 'source', archivedAt: null as string | null, provider: 'claude', model: 'opus' as string | null },
+  active: { id: 'source', archivedAt: null as string | null, provider: 'claude', model: 'opus' as string | null, elsewhere: undefined as { computerId: string; name: string } | undefined },
   send: vi.fn(), refreshConversations: vi.fn(), open: vi.fn(), toggle: vi.fn(),
 }))
 vi.mock('../../context/AgentChatContext', () => ({ useAgentChat: () => state }))
@@ -22,7 +22,7 @@ beforeEach(() => {
   state.providersReady = true
   __clearComposerDrafts()
   window.getSelection()?.removeAllRanges()
-  state.active = { id: 'source', archivedAt: null, provider: 'claude', model: 'opus' }
+  state.active = { id: 'source', archivedAt: null, provider: 'claude', model: 'opus', elsewhere: undefined }
   state.send = vi.fn(async () => ({ accepted: true, conversationId: 'source' }))
   state.refreshConversations.mockResolvedValue(undefined)
   vi.mocked(branchAgentConversation).mockResolvedValue({ id: 'new-mission' } as Awaited<ReturnType<typeof branchAgentConversation>>)
@@ -193,4 +193,15 @@ it('[spec:mission-ask-about-this] "Ask about this" opens the side-question modal
   expect(askAboutSelection).toHaveBeenCalledExactlyOnceWith('source', expect.objectContaining({ selection: 'Selected message', throughMessageId: 'last', question: 'What is it?', thread: [] }), expect.any(AbortSignal))
   expect(state.send).not.toHaveBeenCalled()
   expect(branchAgentConversation).not.toHaveBeenCalled()
+})
+
+it('of a mission that another computer has, starts another one and adds nothing to it', async () => {
+  state.active.elsewhere = { computerId: 'tower', name: 'Tower' }
+  render(<Transcript />)
+  open()
+  expect(screen.getByRole('menuitem', { name: 'Add to mission' })).toBeDisabled()
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Start a separate mission' }))
+  await act(async () => { fireEvent.click(screen.getByRole('menuitem', { name: /With context/ })) })
+  expect(branchAgentConversation).toHaveBeenCalledWith('source', 'last', 'fork')
+  expect(state.open).toHaveBeenCalledWith('new-mission', { focusComposer: true })
 })

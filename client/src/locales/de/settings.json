@@ -52,8 +52,8 @@
     "onboardingHeading": "Onboarding",
     "platformTour": "Plattform-Tour",
     "platformTourDescription": "Spiele die Tour durch Mission und die durch das Board erneut ab.",
-    "replayTour": "Tour erneut abspielen",
-    "infoHeading": "Über",
+    "replayTour": "Tour wiederholen",
+    "infoHeading": "Info",
     "infoPort": "Port",
     "infoProjects": "Projekte",
     "infoDb": "Datenbank",
@@ -71,7 +71,7 @@
   },
   "webhooks": {
     "heading": "Ausgehende Webhooks",
-    "description": "Externe Tools (Slack, Zapier, CI/CD) bei Desktop-Ereignissen benachrichtigen. Anfragen werden über <code>X-Specrails-Signature</code> signiert, wenn ein Secret gesetzt ist.",
+    "description": "Benachrichtige andere Tools, etwa den Chat deines Teams oder deine CI, wenn eine Spec ihren Status ändert. Anfragen werden mit <code>X-Specrails-Signature</code> signiert, wenn es ein Secret gibt.",
     "disable": "Deaktivieren",
     "enable": "Aktivieren",
     "sendTestPing": "Test-Ping senden",
@@ -98,8 +98,8 @@
   },
   "terminal": {
     "title": "Terminal-Panel",
-    "desktopDescription": "Desktop-weite Standardwerte für alle Projekte, sofern kein projektspezifischer Override gesetzt ist.",
-    "projectDescription": "Projektspezifische Overrides für das Terminal-Panel. Lassen Sie ein Feld unverändert, um den Desktop-Standard zu erben.",
+    "desktopDescription": "Die Standardwerte für alle Projekte. Jedes Projekt kann sie in seinen Einstellungen ändern.",
+    "projectDescription": "Ändert das Terminal nur für dieses Projekt. Was du so lässt, folgt dem Standard von Desktop.",
     "fontFamily": "Schriftfamilie",
     "fontSize": "Schriftgröße ({{min}}–{{max}})",
     "renderMode": "Render-Modus",
@@ -114,7 +114,7 @@
     "unsavedChanges": "Ungespeicherte Änderungen",
     "clearOverride": "Override entfernen",
     "clear": "Entfernen",
-    "inheritingDefault": "Erbt Desktop-Standard",
+    "inheritingDefault": "Folgt dem Standard von Desktop",
     "nothingToSave": "Nichts zu speichern",
     "saved": "Terminal-Einstellungen gespeichert"
   },
@@ -122,7 +122,7 @@
     "heading": "Code-Bereich",
     "summaryLanguage": "Sprache der Zusammenfassungen",
     "monthlyBudget": "Monatslimit (USD)",
-    "budgetHelper": "Obergrenze für `surface=file-summary`-Ausgaben pro Kalendermonat. Von Nutzern angestoßene Neugenerierungen können sie überschreiten."
+    "budgetHelper": "Was die KI in einem Kalendermonat für das Erklären deines Codes ausgeben darf. Danach fragt jede Erklärung, bevor sie geschrieben wird."
   },
   "appearance": {
     "followSystem": "Dem System folgen",
@@ -133,18 +133,18 @@
       "dracula": "Das Original — dunkel mit Violettstich und lebhaften Neon-Akzenten",
       "aurora-light": "Zeichentisch bei Tageslicht — Tinte auf warmem Papier, Tiefe durch weiche Schatten",
       "obsidian-dark": "Graphit Pro — neutrales Fast-Schwarz mit einem gedämpften Violett-Akzent",
-      "specrails": "Marken-Theme — tiefes Marine-Indigo mit satten Cyan-Akzenten",
+      "specrails": "Marken-Design — tiefes Marine-Indigo mit satten Cyan-Akzenten",
       "code-rain": "Phosphor-Terminal — sanftes Mint auf grünlichem Fast-Schwarz",
-      "galaxy": "Tiefraum-Blau mit einer leuchtenden Klingenspur"
+      "galaxy": "Weltraum — Fast-Schwarz mit blauen Akzenten und einem Sternenfeld"
     },
-    "heading": "Erscheinungsbild",
-    "themeGroupLabel": "Theme",
+    "heading": "Darstellung",
+    "themeGroupLabel": "Design",
     "currentlyActive": "Derzeit aktiv",
-    "updateFailed": "Theme konnte nicht aktualisiert werden"
+    "updateFailed": "Design konnte nicht aktualisiert werden"
   },
   "mobile": {
     "heading": "Mobile Companion",
-    "description": "Steuern Sie Specrails über die Specrails Companion-App auf Ihrem Smartphone – zu 100 % über Ihr lokales Netzwerk. Standardmäßig aus. Ein gekoppeltes Smartphone kann Ihre Missionen und Specs verfolgen, Fragen beantworten, über Änderungen entscheiden und ausliefern, soweit die MCP-Berechtigungsstufen es erlauben; Mergen, Verwerfen und Einstellungen bleiben auf diesem Computer.",
+    "description": "Steuere Specrails über die App Specrails Companion auf deinem Telefon, mit einer direkten Verbindung zu diesem Computer. Standardmäßig aus. Ein gekoppeltes Telefon kann deine Missionen und Specs verfolgen, antworten, starten, liefern, mergen, verwerfen und die Einstellungen eines Projekts und die Ausgabenlimits ändern, soweit die MCP-Berechtigungsstufen es erlauben. Die übrigen Einstellungen der App bleiben auf diesem Computer.",
     "accessOn": "Mobilzugriff an",
     "accessOff": "Mobilzugriff aus",
     "listeningOnPort": "Lauscht auf Port {{port}}",
@@ -157,7 +157,7 @@
     "identityReset": "Mobile Identität zurückgesetzt",
     "enableFailed": "Mobilzugriff konnte nicht aktiviert werden",
     "disableFailed": "Mobilzugriff konnte nicht deaktiviert werden",
-    "windowsFirewall": "Die Windows-Firewall fragt beim ersten Aktivieren, ob der Specrails-Server zugelassen werden soll – wählen Sie „In privaten Netzwerken zulassen“.",
+    "windowsFirewall": "Die Windows-Firewall fragt beim ersten Aktivieren, ob der Specrails-Server zugelassen werden soll – wähle „In privaten Netzwerken zulassen“.",
     "pairedDevices": "Gekoppelte Geräte",
     "noDevices": "Noch keine Geräte gekoppelt.",
     "revokeDevice": "{{name}} widerrufen",
@@ -167,22 +167,26 @@
     "projectAccessSome_other": "Zugriff: {{count}} Projekte",
     "projectAccessLabel": "Projekte, die {{name}} erreicht",
     "allProjects": "Alle Projekte",
-    "projectAccessHint": "Missionen und Entscheidungen vom Handy brauchen alle Projekte.",
-    "projectAccessFailed": "Die Projekte des Geräts ließen sich nicht ändern"
+    "projectAccessHint": "Missionen und Entscheidungen vom Telefon brauchen alle Projekte.",
+    "projectAccessFailed": "Die Projekte des Geräts ließen sich nicht ändern",
+    "revokeFailed": "{{name}} konnte nicht widerrufen werden und hat weiterhin Zugriff",
+    "lastSeen": "Zuletzt gesehen {{when}}",
+    "devicesUnknown": "Die Liste der gekoppelten Geräte ließ sich nicht öffnen.",
+    "alsoInCloud": "Widerrufst du ein Telefon hier, endet nur seine direkte Kopplung. Ein Telefon, das deine Profile über die Cloud liest, entfernst du unter Einstellungen > Profile."
   },
   "pairWeb": {
     "title": "Web-Companion koppeln",
-    "description": "Öffnen Sie specrails.dev/companion-app auf Ihrem Smartphone und scannen Sie damit diesen Code.",
+    "description": "Öffne specrails.dev/companion-app auf deinem Telefon und scanne damit diesen Code.",
     "startFailed": "Koppeln konnte nicht gestartet werden: {{error}}",
-    "showThenScan": "Nachdem Ihr Smartphone dies gescannt hat, tippen Sie auf „Code des Smartphones scannen“ und richten Sie die Kamera auf Ihr Smartphone.",
-    "scanAnswer": "Code des Smartphones scannen",
-    "scanning": "Richten Sie die Kamera auf den Code auf Ihrem Smartphone…",
+    "showThenScan": "Nachdem dein Telefon dies gescannt hat, tippe auf „Code des Telefons scannen“ und richte die Kamera auf dein Telefon.",
+    "scanAnswer": "Code des Telefons scannen",
+    "scanning": "Richte die Kamera auf den Code auf deinem Telefon…",
     "cameraFailed": "Kamera nicht verfügbar",
     "notAnswer": "Dieser QR-Code ist keine Kopplungsantwort.",
     "connecting": "Verbinden…",
     "paired": "✓ Gekoppelt",
     "pairedToast": "Web-Companion gekoppelt",
-    "answerRejected": "Der Desktop hat diesen Code abgelehnt. Erzeugen Sie einen neuen und versuchen Sie es erneut.",
+    "answerRejected": "Der Desktop hat diesen Code abgelehnt. Erzeuge einen neuen und versuche es erneut.",
     "cancel": "Abbrechen"
   },
   "pairCode": {
@@ -247,7 +251,7 @@
   "updateChannel": {
     "heading": "Update-Kanal",
     "loading": "Kanal wird geladen…",
-    "scope": "Gilt für Specrails Desktop und das specrails-core-Framework.",
+    "scope": "Gilt für Specrails Desktop und Specrails Core.",
     "saved": "Update-Kanal: {{channel}}",
     "saveFailed": "Update-Kanal konnte nicht geändert werden",
     "latest": {
@@ -274,7 +278,7 @@
   },
   "projectDialog": {
     "title": "{{name}} — Einstellungen",
-    "description": "Projektkonfiguration: Prompts, Branch, Umgebung, Limits, Agenten-Audit, Regeln und Terminal.",
+    "description": "Repositorys, Agent-Anweisungen, Prüfungen, Branch, Umgebung, Limits, Regeln und Terminal dieses Projekts.",
     "nav": {
       "general": "Allgemein",
       "agentInstructions": "Agent-Anweisungen",
@@ -283,7 +287,7 @@
       "budget": "Ausgabenlimits",
       "audit": "Agenten-Audit",
       "terminal": "Terminal",
-      "agentRuntime": "Verifikationsbefehle",
+      "agentRuntime": "Prüfbefehle",
       "subagents": "Sub-Agenten",
       "rules": "Regeln",
       "recentlyDeleted": "Zuletzt gelöscht"
@@ -291,28 +295,28 @@
     "navLabel": "Bereiche der Projekteinstellungen"
   },
   "integrationBranch": {
-    "title": "Integrationszweig",
-    "description": "Der Branch, von dem parallele Rails abzweigen und auf den ihre Entwurfs-PRs zielen. Leer lassen, um automatisch den Standard-Branch des Repositorys zu verwenden.",
+    "title": "Integrations-Branch",
+    "description": "Der Branch, von dem jede Spec startet und in den ihr Pull Request geht. Leer lassen, um den Standard-Branch des Repositorys zu verwenden.",
     "placeholder": "automatisch (Standard-Branch)",
-    "resolved": "Rails zweigen von <mono>{{branch}}</mono> ab",
+    "resolved": "Specs starten von <mono>{{branch}}</mono>",
     "save": "Branch speichern",
-    "saved": "Integrationszweig gespeichert",
-    "saveFailed": "Integrationszweig konnte nicht gespeichert werden"
+    "saved": "Integrations-Branch gespeichert",
+    "saveFailed": "Integrations-Branch konnte nicht gespeichert werden"
   },
   "worktreeEnv": {
-    "title": "Worktree-Umgebung",
-    "description": "Wähle die Namen der Umgebungsvariablen, die dieses Projekt an die Agenten übergibt, die seine Specs in eigenen Arbeitskopien bauen. Nur Namen werden gespeichert; Werte werden beim Start eines Agenten gelesen, notfalls aus der Login-Shell, wenn sie dem Desktop-Prozess fehlen.",
+    "title": "Umgebungsvariablen in Spec-Arbeitskopien",
+    "description": "Nenne die Umgebungsvariablen, die die Agenten erhalten, die die Specs dieses Projekts bauen. Nur die Namen werden gespeichert. Die Werte werden beim Start eines Agenten gelesen, aus deiner Login-Shell, falls Specrails nicht mit ihnen gestartet wurde.",
     "label": "Umgebungsvariable",
     "placeholder": "NODE_AUTH_TOKEN",
-    "helper": "Drücken Sie Enter oder Hinzufügen. Mehrere Namen können durch Kommas oder Leerzeichen getrennt eingefügt werden.",
+    "helper": "Drück Enter oder Hinzufügen. Mehrere Namen können durch Kommas oder Leerzeichen getrennt eingefügt werden.",
     "add": "Hinzufügen",
     "empty": "Für dieses Projekt sind noch keine eigenen Variablen konfiguriert.",
     "remove": "{{name}} entfernen",
     "save": "Umgebung speichern",
-    "saved": "Worktree-Umgebung gespeichert",
-    "saveFailed": "Worktree-Umgebung konnte nicht gespeichert werden",
+    "saved": "Umgebungsvariablen gespeichert",
+    "saveFailed": "Umgebungsvariablen konnten nicht gespeichert werden",
     "invalidName": "{{name}} ist kein gültiger Name für eine Umgebungsvariable",
-    "noValues": "Fügen Sie hier nur Variablennamen hinzu, keine KEY=value-Geheimnisse.",
+    "noValues": "Füge hier nur Variablennamen hinzu, keine KEY=value-Geheimnisse.",
     "status": {
       "inherited": "Geerbt",
       "recovered": "Aus Login-Shell",
@@ -338,7 +342,7 @@
     "unresolvedTitle": "Agenten starten ohne diese Variablen:"
   },
   "agentEnv": {
-    "title": "Agentenumgebung",
+    "title": "Agent-Umgebung",
     "description": "Wähle, welche Umgebungsvariablen die Agenten dieses Projekts erhalten: Spec-Bau, Missionen, Chats und Spec-Helfer.",
     "modes": {
       "inherit": {
@@ -354,7 +358,7 @@
       "inherit": "Agenten erben die vollständige Umgebung",
       "minimal": "Agenten erhalten jetzt die minimale Umgebung"
     },
-    "saveFailed": "Die Agentenumgebung konnte nicht gespeichert werden",
+    "saveFailed": "Die Agent-Umgebung konnte nicht gespeichert werden",
     "namesTitle": "Im Minimalmodus übergebene Variablen",
     "shared": "Alle Agenten",
     "passthrough": "Projektnamen (oben)",
@@ -368,8 +372,8 @@
     "heading": "Effekte",
     "description": "Visuelle Akzente in der App. Jeder lässt sich hier abschalten.",
     "thinkingHalo": {
-      "label": "Denk-Halo am Agent-Composer",
-      "description": "Während der Agent denkt oder schreibt, leuchtet ein kreisender Ring um die Eingabe – er blendet zu Beginn eines Zugs ein und aus, sobald die Antwort steht."
+      "label": "Denk-Halo um das Nachrichtenfeld",
+      "description": "Während der Agent denkt oder schreibt, kreist ein Lichtring um das Nachrichtenfeld. Er erscheint, wenn ein Zug beginnt, und verblasst, sobald die Antwort steht."
     },
     "reducedMotion": "Folgt der Systemeinstellung für reduzierte Bewegung: der Ring bleibt ein statisches Leuchten.",
     "preview": "Vorschau",
@@ -434,7 +438,7 @@
     "rerun": "Inventur erneut ausführen",
     "running": "Inventur läuft…",
     "coreRequired": "Der installierte Core unterstützt die Regelinventur nicht. Aktualisiere Core, um sie auszuführen.",
-    "missing": "Noch keine Inventur. Führe sie aus, um die Gates und Regeln des Projekts aufzulisten.",
+    "missing": "Noch keine Inventur. Führe sie aus, um die Prüfungen und Regeln des Projekts aufzulisten.",
     "invalid": "Die Regeldatei konnte nicht gelesen werden: {{message}}",
     "inventoryDone": "Regelinventur aktualisiert",
     "inventoryFailed": "Die Regelinventur ist fehlgeschlagen",
@@ -447,9 +451,9 @@
       "unclassified": "Nicht eingestuft"
     },
     "generatedAt": "Erstellt {{date}}",
-    "gates_one": "{{count}} Gate",
-    "gates_other": "{{count}} Gates",
-    "gatesHint": "Einfache Gate-Befehle werden in den Agent-Runtime-Einstellungen zuerst als Verifikationsprüfungen angeboten, wenn keine konfiguriert sind.",
+    "gates_one": "{{count}} Prüfung",
+    "gates_other": "{{count}} Prüfungen",
+    "gatesHint": "Ist „Prüfbefehle“ leer, werden die einfachen dort zuerst vorgeschlagen.",
     "enforcedBy": "Durchgesetzt durch {{check}}",
     "proposedCheck": "Vorgeschlagene Prüfung: {{check}}",
     "createSpec": "Spec erstellen",
@@ -462,15 +466,15 @@
       "empty": "Es wurden keine schriftlichen Regeln gefunden.",
       "unknown": "Die Regeln sind nicht eingestuft."
     },
-    "autoRunning": "Das Inventar läuft nach der Einrichtung. Diese Liste wird aktualisiert, sobald es fertig ist.",
+    "autoRunning": "Die Inventur läuft nach der Einrichtung. Diese Liste wird aktualisiert, sobald sie fertig ist.",
     "lastRun": {
-      "setupFailed": "Das automatische Inventar nach der Einrichtung ist fehlgeschlagen ({{date}}).",
-      "manualFailed": "Der letzte Inventarlauf ist fehlgeschlagen ({{date}}).",
-      "retryHint": "Behebe die oben gezeigte Ursache und starte das Inventar erneut.",
-      "setupDone": "Nach der Einrichtung automatisch inventarisiert."
+      "setupFailed": "Die automatische Inventur nach der Einrichtung ist fehlgeschlagen ({{date}}).",
+      "manualFailed": "Die letzte Inventur ist fehlgeschlagen ({{date}}).",
+      "retryHint": "Behebe die oben gezeigte Ursache und führe die Inventur erneut aus.",
+      "setupDone": "Inventur nach der Einrichtung automatisch ausgeführt."
     }
   },
-  "budgetMoved": "Limits werden unter Analytics ▸ Ausgabenlimits bearbeitet.",
+  "budgetMoved": "Limits werden unter Analysen ▸ Ausgabenlimits bearbeitet.",
   "openBudget": "Ausgabenlimits öffnen",
   "accessibility": {
     "density": {
@@ -564,10 +568,10 @@
     "sound": "Ton abspielen",
     "soundHint": "Der Benachrichtigungston des Systems",
     "dockBadge": "Dock-Badge",
-    "dockBadgeHint": "Das App-Symbol zeigt, wie viele Einträge im Posteingang du noch nicht gesehen hast",
-    "dockBadgeDesktopOnly": "In der Desktop-App zeigt das App-Symbol, wie viele Einträge im Posteingang du noch nicht gesehen hast",
+    "dockBadgeHint": "Das App-Symbol zeigt, wie viele Einträge unter „Offen“ du noch nicht gesehen hast",
+    "dockBadgeDesktopOnly": "In der Desktop-App zeigt das App-Symbol, wie viele Einträge unter „Offen“ du noch nicht gesehen hast",
     "projectsHeading": "Projekte",
-    "projectsDescription": "Schalte ein Projekt aus, um seine Benachrichtigungen stummzuschalten. Seine Einträge bleiben im Posteingang.",
+    "projectsDescription": "Schalte ein Projekt aus, um seine Benachrichtigungen stummzuschalten. Seine Einträge bleiben unter „Offen“.",
     "saveFailed": "Die Benachrichtigungseinstellungen konnten nicht gespeichert werden"
   },
   "envFiles": {
@@ -605,9 +609,9 @@
   },
   "missionAgent": {
     "title": "Missions-Agent",
-    "description": "Wie der Missions-Agent für Sie arbeitet: Ihre eigenen Anweisungen, welche GitHub-Repositorys er verwenden darf und wohin er sie klont.",
+    "description": "Wie der Missions-Agent für dich arbeitet: deine eigenen Anweisungen, welche GitHub-Repositorys er verwenden darf und wohin er sie klont.",
     "instructions": {
-      "label": "Ihre Anweisungen",
+      "label": "Deine Anweisungen",
       "hint": "Werden in jedem Missionszug nach den eingebauten Regeln angefügt. Sie heben Bestätigungen und Berechtigungen nie auf. Ein Projekt mit eigenen Anweisungen (Projekteinstellungen ▸ Agent-Anweisungen) verwendet stattdessen diese.",
       "placeholder": "Zum Beispiel: Suche vor dem Vorschlagen von Repositorys im MCP unserer Wissensdatenbank (kb) nach den beteiligten Diensten.",
       "count": "{{count}} / {{max}} Zeichen"
@@ -615,9 +619,9 @@
     "publicRepos": {
       "label": "Öffentliche GitHub-Repositorys",
       "stateOn": "Ein: Agenten dürfen öffentliche Repositorys beliebiger Eigentümer finden und klonen.",
-      "stateOff": "Aus: nur Repositorys Ihres GitHub-Kontos und Ihrer Organisationen oder private.",
+      "stateOff": "Aus: nur Repositorys deines GitHub-Kontos und deiner Organisationen oder private.",
       "enabled": "Agenten dürfen öffentliche GitHub-Repositorys verwenden",
-      "disabled": "Agenten verwenden nur Ihre Repositorys"
+      "disabled": "Agenten verwenden nur deine Repositorys"
     },
     "cloneRoot": {
       "label": "Klon-Ordner",
@@ -635,42 +639,42 @@
     "effective": {
       "label": "Der Agent folgt",
       "project": "Den Anweisungen dieses Projekts",
-      "app": "Den globalen Anweisungen",
+      "app": "Den app-weiten Anweisungen",
       "none": "Keinen Anweisungen"
     },
     "mode": {
       "label": "Herkunft der Anweisungen",
-      "inherit": "Globale verwenden",
+      "inherit": "App-weite verwenden",
       "own": "Eigene des Projekts"
     },
     "inherit": {
       "hint": "Dieses Projekt verwendet die Anweisungen aus Einstellungen ▸ {{section}} ▸ {{card}}:",
-      "none": "Es gibt keine globalen Anweisungen: Der Agent nutzt nur sein Grundverhalten.",
-      "editGlobal": "Globale bearbeiten",
-      "writeGlobal": "Globale schreiben"
+      "none": "Es gibt keine app-weiten Anweisungen: Der Agent nutzt nur sein Grundverhalten.",
+      "editGlobal": "App-weite bearbeiten",
+      "writeGlobal": "App-weite schreiben"
     },
     "own": {
       "label": "Anweisungen dieses Projekts",
-      "hint": "Sie ersetzen in diesem Projekt die globalen Anweisungen und ergänzen die Grundregeln von Specrails.",
+      "hint": "Sie ersetzen in diesem Projekt die app-weiten Anweisungen und ergänzen die Grundregeln von Specrails.",
       "placeholder": "Zum Beispiel: Denke zuerst von der Domäne her, schlage die kleinste Änderung vor und schreibe die Tests vor dem Code.",
-      "startFromGlobal": "Von den globalen ausgehen",
-      "empty": "Schreibe die Anweisungen oder wähle Globale verwenden.",
+      "startFromGlobal": "Von den app-weiten ausgehen",
+      "empty": "Schreibe die Anweisungen oder wähle „App-weite verwenden“.",
       "count": "{{count}} / {{max}} Zeichen"
     },
-    "scope": "Gelten ab dem nächsten Missions- oder Intent-Zug. Sie lockern nie Berechtigungen, Bestätigungen oder das Spec-Gate.",
-    "storage": "Außerhalb der Repositories gespeichert, in",
+    "scope": "Gelten ab dem nächsten Missions- oder Intent-Zug. Sie lockern nie Berechtigungen oder Bestätigungen, und Code ändert sich weiterhin nur über eine Spec.",
+    "storage": "Außerhalb der Repositorys gespeichert, in",
     "updated": "aktualisiert {{when}}",
     "save": "Speichern",
     "saving": "Speichern…",
     "discard": "Verwerfen",
     "savedOwn": "Dieses Projekt verwendet jetzt eigene Agent-Anweisungen",
-    "savedInherit": "Dieses Projekt verwendet jetzt die globalen Agent-Anweisungen",
+    "savedInherit": "Dieses Projekt verwendet jetzt die app-weiten Agent-Anweisungen",
     "saveFailed": "Die Agent-Anweisungen konnten nicht gespeichert werden",
     "confirmInherit": {
       "title": "Anweisungen dieses Projekts nicht mehr verwenden?",
-      "descriptionGlobal": "Seine Anweisungen werden gelöscht und der Agent verwendet in diesem Projekt wieder die globalen.",
-      "descriptionNone": "Seine Anweisungen werden gelöscht. Ohne globale Anweisungen nutzt der Agent nur sein Grundverhalten.",
-      "confirm": "Löschen und globale verwenden"
+      "descriptionGlobal": "Seine Anweisungen werden gelöscht und der Agent verwendet in diesem Projekt wieder die app-weiten.",
+      "descriptionNone": "Seine Anweisungen werden gelöscht. Ohne app-weite Anweisungen nutzt der Agent nur sein Grundverhalten.",
+      "confirm": "Löschen und app-weite verwenden"
     }
   },
   "sessionRenewal": {

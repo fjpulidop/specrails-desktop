@@ -10,14 +10,8 @@ import { jiraApi, type ConnectionState, type JiraStatusOption, type SpecLogicalS
 import { JiraStatusSelect } from './JiraStatusSelect'
 
 import { notifyError } from '../../../../lib/notify-error'
+import { STATUS_LABEL_KEY } from '../../../../lib/ticket-status-labels'
 const STATE_KEYS: SpecLogicalState[] = ['todo', 'in_progress', 'on_review', 'done', 'cancelled']
-const STATE_LABEL: Record<SpecLogicalState, string> = {
-  todo: 'todo',
-  in_progress: 'inProgress',
-  on_review: 'onReview',
-  done: 'done',
-  cancelled: 'cancelled',
-}
 
 /**
  * Connected-state management for a project's Jira board: status header, the
@@ -189,14 +183,14 @@ function JiraConnectedCardContent({ state, onChanged, apiBase }: Props) {
         <div className="space-y-2">
           {STATE_KEYS.map((s) => (
             <label key={s} className="flex items-center justify-between gap-3">
-              <span className="text-xs text-muted-foreground">{t(`mapping.${STATE_LABEL[s]}`)}</span>
+              <span className="text-xs text-muted-foreground">{t(STATUS_LABEL_KEY[s])}</span>
               <JiraStatusSelect
                 value={statusMap[s] ?? ''}
                 onChange={(value) => void changeStatusMap(s, value)}
                 statuses={statuses}
                 emptyLabel={t('mapping.auto')}
                 className="w-44"
-                aria-label={t(`mapping.${STATE_LABEL[s]}`)}
+                aria-label={t(STATUS_LABEL_KEY[s])}
                 data-testid={`jira-statusmap-${s}`}
               />
             </label>

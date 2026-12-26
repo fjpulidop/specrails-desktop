@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
+import i18next from 'i18next'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MissionWindowAction, MissionWindowError } from '../MissionWindowAction'
 import type { MissionWindowTransfer } from '../../lib/mission-windows'
@@ -71,6 +72,17 @@ it.each(['unavailable', 'no-conversation'])('does not advertise detach for %s', 
   else mocks.active = null
   render(<MissionWindowAction />)
   expect(screen.queryByRole('button')).not.toBeInTheDocument()
+})
+
+it('does not say in English, in another language, what the window system answered', () => {
+  const { language } = i18next
+  mocks.windows.error = 'The mission window is still preparing. Retry the transfer.'
+  try {
+    i18next.language = 'es'
+    render(<MissionWindowError />)
+    expect(screen.getByRole('alert').textContent).toBe('No se pudo trasladar la misión. Cerrar aviso')
+    expect(screen.getByTitle('The mission window is still preparing. Retry the transfer.')).toBeInTheDocument()
+  } finally { i18next.language = language }
 })
 
 it('shows a recoverable transfer error and dismisses only the notice', () => {

@@ -5,7 +5,7 @@ Each capability owns its runtime coordination, stores and adjacent tests. The
 and its externally consumed subpaths. Explicit subpaths keep consumers from
 initializing unrelated adapters through a catch-all barrel.
 
-Modules: [accounting](accounting/README.md), [agent-instructions](agent-instructions/README.md),
+Modules: [accepted-commands](accepted-commands/README.md), [accounting](accounting/README.md), [agent-instructions](agent-instructions/README.md),
 [agent-policy](agent-policy/README.md), [agent-runtime](agent-runtime/README.md),
 [agent-sessions](agent-sessions/README.md), [agents](agents/README.md), [audit](audit/README.md),
 [browser](browser/README.md), [cloud-profiles](cloud-profiles/README.md), [code](code/README.md),

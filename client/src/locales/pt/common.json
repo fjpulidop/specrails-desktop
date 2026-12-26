@@ -12,7 +12,7 @@
     "cancel": "Cancelar",
     "close": "Fechar",
     "delete": "Eliminar",
-    "retry": "Repetir",
+    "retry": "Tentar novamente",
     "copy": "Copiar",
     "copied": "Copiado",
     "back": "Voltar",
@@ -28,9 +28,9 @@
     "saving": "A guardar…",
     "error": "Erro"
   },
-  "status": {
-    "draft": "Rascunho",
-    "onReview": "Em revisão"
+  "starting": {
+    "title": "A preparar as suas missões e os seus projetos",
+    "body": "Na primeira vez depois de uma atualização, pode demorar um pouco se tiver muitas missões. Não precisa de fazer nada: o Specrails abre sozinho."
   },
   "runState": {
     "queued": "À espera de começar",
@@ -69,7 +69,7 @@
   "repositories": {
     "title": "Repositórios e pastas",
     "additional": "Pastas adicionais",
-    "sharedBacklog": "Um projeto, um backlog partilhado. Cada spec pode selecionar um ou vários repositórios.",
+    "sharedBacklog": "Todas as Specs do projeto partilham um Quadro, e cada uma pode alterar um ou vários dos seus repositórios.",
     "folderNumber": "Pasta {{number}}",
     "removeFolder": "Remover pasta",
     "addFolder": "Adicionar pasta",
@@ -77,19 +77,16 @@
     "contextOnly": "Apenas contexto",
     "unavailable": "Indisponível",
     "detach": "Desvincular",
-    "detachHint": "Desvincular remove apenas a associação. Os ficheiros permanecem no disco. As specs e as entregas pendentes devem primeiro libertar as suas referências.",
+    "detachHint": "Desvincular retira a pasta do projeto; os ficheiros ficam no disco. Não é possível enquanto alguma Spec a usar.",
     "name": "Nome",
     "path": "Caminho da pasta",
     "browse": "Escolher pasta",
     "integrationBranch": "Branch de integração",
     "branchDefault": "Usar o branch predefinido do repositório",
-    "pushAfterLocalMerge": "Fazer push depois de integrar localmente",
-    "pushAfterLocalMergeHint": "«Integrar localmente» também envia o ramo de integração para a origin, para que as novas missões e outras pessoas partam dele. Nunca é forçado: se o push for rejeitado, a entrega mostra um aviso.",
-    "pushesToOrigin": "Faz push para a origin",
     "invalidSelection": "Um repositório selecionado já não está registado. Atualize a seleção antes de guardar.",
     "select": "Repositório",
-    "workspacePath": "Pastas de código",
-    "workspaceHint": "Opcional. Uma pasta por linha, absoluta ou relativa a este repositório. Vazio usa a pasta do repositório. As Specs construídas aqui verificam cada espaço de código indicado.",
+    "workspacePath": "Pastas com o código",
+    "workspaceHint": "Opcional. Uma pasta por linha, absoluta ou relativa a este repositório; vazio significa a pasta do repositório. Uma Spec construída aqui é verificada em cada uma.",
     "advanced": "Configuração multirrepositório",
     "clone": {
       "title": "Clonar do GitHub",
@@ -105,6 +102,7 @@
     }
   },
   "estimated": "estimado",
+  "labelled": "{{label}}: {{value}}",
   "help": {
     "learnMore": "Saiba mais",
     "learnMoreAbout": "Saiba mais sobre {{topic}}",
@@ -114,18 +112,19 @@
       "integratedTerminal": "o terminal integrado",
       "aiProviders": "os fornecedores de IA",
       "mcpServer": "o servidor MCP",
-      "mobileCompanion": "a app móvel complementar",
+      "mobileCompanion": "o Companion móvel",
+      "cloudProfiles": "os perfis na nuvem",
       "existingProjects": "as verificações e regras do seu projeto",
       "updates": "as atualizações",
       "dailyBudget": "os limites de gasto",
       "recentlyDeleted": "os itens eliminados recentemente",
-      "inbox": "a lista de pendências",
-      "specsBoard": "as specs e o Painel",
+      "inbox": "as Pendências",
+      "specsBoard": "as Specs e o Quadro",
       "accessibility": "acessibilidade e personalização",
       "attention": "Notificações",
       "serverRecovery": "Se o servidor local parar",
       "glossaryMission": "as missões",
-      "glossarySpec": "as specs",
+      "glossarySpec": "as Specs",
       "glossaryRail": "os rails",
       "interfaceLevel": "o que aparece, e quando"
     }

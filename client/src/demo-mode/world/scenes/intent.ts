@@ -1,28 +1,39 @@
 /**
  * Scene "From an idea to an Intent": a mission where the agent has written down what the person
- * wants. Its criteria wait for the person's word, and the fresh reader left a question only they
- * can answer. From there the visitor can go all the way: save it, have it built, deliver it.
+ * wants, with one question that is theirs and what it will do unless they say otherwise. From there
+ * the visitor can go all the way in one gesture: have it built, now or alone, and deliver it.
  */
-import { applyReaderPass, newIntent, proposeIntent, setRepositories, type SpecRecord } from '../../../../../server/modules/specs/domain/spec-record'
+import { agree, defineIntent, settleMark } from '../../../../../server/modules/specs/domain/intent-card'
+import { newIntent, openMarks, setRepositories, type SpecRecord } from '../../../../../server/modules/specs/domain/spec-record'
 import type { AgentMessage } from '../../../features/missions/lib/agent-api'
 import type { ProjectRepository } from '../../../features/projects/lib/project-repositories'
 import { buildWorld } from '../build-world'
 import { missionWorld, newMission as mission, type TurnStage } from '../mission-world'
 import { DEMO_PROJECT, DEMO_REPOSITORY } from '../project'
 import type { BuildScript, Scene, SceneTurn } from '../scene'
-import { builtSpec, cardOf, savedSpec } from '../spec-seeds'
-import { demoHash, specWorld } from '../spec-world'
-import { intentSceneText, type IntentSceneText } from './intent-text'
+import { alreadyRead, builtSpec, cardOf } from '../spec-seeds'
+import { specWorld } from '../spec-world'
+import { intentSceneText, type IntentSceneText, type OtherWay } from './intent-text'
 
 const MISSION = 'demo-mission-export'
 const SPEC = 41
 
-/** The Intent as the agent presented it and the fresh reader read it: criteria waiting for the person, one question open. */
-function intentRecord(text: IntentSceneText, now: string): SpecRecord {
-  let record = setRepositories(newIntent(SPEC, now, { conversationId: MISSION }), [DEMO_REPOSITORY.id], now)
-  record = proposeIntent(record, text.intent, 'agent', now)
-  return applyReaderPass(record, [{ about: 'question', text: text.readerQuestion }], demoHash, now)
+/** The Intent as its agent presents it, whole and in one go. */
+function intentRecord({ intent: { question, decisions, found, ...said } }: IntentSceneText, now: string): SpecRecord {
+  const criterion = ({ criterion: text, shown }: OtherWay) => ({ text, shown })
+  return defineIntent(setRepositories(newIntent(SPEC, now, { conversationId: MISSION }), [DEMO_REPOSITORY.id], now), {
+    ...said,
+    openQuestions: [{ question: question.text, changes: question.changes, options: [{ text: question.recommended, recommended: true }, { text: question.other.text, criteria: [{ id: 'C2', ...criterion(question.other) }] }] }],
+    decisions: decisions.map(({ otherwise, ...decision }) => ({ ...decision, otherwise: { text: otherwise.text, criteria: [criterion(otherwise)] } })),
+    found: { places: [{ path: 'src/pages/Customers.tsx', why: found.page }, { path: 'src/hooks/useCustomerFilters.ts', symbol: 'useCustomerFilters', why: found.filters }], today: found.today, commands: ['npx vitest run'] },
+  }, 'agent', now)
 }
+
+/** Auto Check asks one thing of it, which the project already answers: the person never has to. */
+const reading = ({ settled }: IntentSceneText): Required<Pick<Scene, 'reader' | 'settles'>> => ({
+  reader: record => record.id === SPEC && !record.marks.length ? [{ about: 'question', text: settled.asks, who: 'project' }] : [],
+  settles: (record, now) => openMarks(record).reduce((next, mark) => settleMark(next, mark.id, { answer: settled.answer, where: 'src/hooks/useCustomers.ts' }, now), record),
+})
 
 function buildScript({ build, later }: IntentSceneText): BuildScript {
   const test = (file: string) => ({ command: 'npx', args: ['vitest', 'run', file] })
@@ -50,7 +61,7 @@ function buildScript({ build, later }: IntentSceneText): BuildScript {
     ready: { live: build.readyLive, alone: build.readyAlone },
     branch: `spec/${SPEC}-export-customers-csv`,
     prUrl: 'https://github.com/example/my-saas-app/pull/128',
-    correction: { says: later.correctionSays, ready: later.correctionReady, tools: [
+    correction: { asks: { ...later.criterion, test: test('src/lib/customers-csv.test.ts') }, says: later.correctionSays, ready: later.correctionReady, tools: [
       { tool: 'Edit', input: 'src/lib/customers-csv.ts', ms: 1_200 }, { tool: 'Edit', input: 'src/lib/customers-csv.test.ts' }, { tool: 'Bash', input: 'npx vitest run', output: 'Test Files  38 passed (38)\n     Tests  215 passed (215)', ms: 1_600 },
     ] },
   }
@@ -71,21 +82,20 @@ export function intentScene(language: string, now = Date.now()): Scene {
       { conversation: mission(MISSION, text.title, ago(2)), messages },
       ...text.others.map((title, index) => ({ conversation: mission(`demo-mission-other-${index + 1}`, title, ago(60 * 26 * (index + 1))), messages: [] })),
     ],
-    records: [intentRecord(text, ago(2))],
+    records: [alreadyRead(intentRecord(text, ago(3)), reading(text), ago(2))],
     tickets: [{
       id: SPEC, title: text.intent.title, description: text.intent.problem, status: 'draft', priority: null, labels: [], assignee: null, prerequisites: [], metadata: {},
       repositoryIds: [DEMO_REPOSITORY.id], origin_conversation_id: MISSION, created_at: ago(3), updated_at: ago(2), created_by: 'hub', source: 'hub',
     }],
-    // Its question is the only thing it had to ask: once settled, a second look finds nothing more.
-    reader: () => [],
+    ...reading(text),
     builds: { [SPEC]: buildScript(text) },
-    reply: ({ stage }) => answer(stage, text),
+    reply: ({ stage, text: said }) => answer(stage, text, said),
   }
 }
 
 /** Once it is delivered, what the person asks for is one more change; before that, the agent has nothing else to say. */
-async function answer(stage: TurnStage, text: IntentSceneText): Promise<void> {
-  if (!await buildWorld.correct(SPEC, stage)) await stage.say(text.anything)
+async function answer(stage: TurnStage, text: IntentSceneText, said: string): Promise<void> {
+  if (!await buildWorld.correct(SPEC, stage, said)) await stage.say(text.anything)
 }
 
 /**
@@ -94,7 +104,7 @@ async function answer(stage: TurnStage, text: IntentSceneText): Promise<void> {
  */
 export function deliverScene(language: string, now = Date.now()): Scene {
   const text = intentSceneText(language), scene = intentScene(language, now), at = new Date(now - 60_000).toISOString(), build = buildScript(text)
-  const saved = savedSpec(SPEC, { ...text.intent, constraints: [...text.intent.constraints] }, new Date(now - 40 * 60_000).toISOString(), MISSION)
+  const agreedAt = new Date(now - 40 * 60_000).toISOString(), saved = agree(alreadyRead(intentRecord(text, agreedAt), reading(text), agreedAt), { then: 'live', via: 'app' }, agreedAt)
   const record = builtSpec(saved, { mode: 'live', review: build.review.summary, proofs: build.steps.flatMap(step => step.proofs ?? []) }, MISSION, at)
   const conflict = { deliveries: 2, says: text.later.conflictSays, ready: text.later.conflictReady, tools: [
     { tool: 'Bash', input: 'git merge origin/main', output: 'CONFLICT (content): Merge conflict in src/pages/Customers.tsx', ms: 1_200 }, { tool: 'Edit', input: 'src/pages/Customers.tsx', ms: 1_300 },
@@ -111,16 +121,17 @@ export function deliverScene(language: string, now = Date.now()): Scene {
 export function ideaScene(language: string, now = Date.now()): Scene {
   const text = intentSceneText(language), scene = intentScene(language, now)
   const [{ conversation }, ...others] = scene.missions
-  async function reply({ stage, define }: SceneTurn): Promise<void> {
-    if (specWorld.get(SPEC)) return answer(stage, text)
+  async function reply({ stage, define, text: said }: SceneTurn): Promise<void> {
+    if (specWorld.get(SPEC)) return answer(stage, text, said)
+    await stage.say(text.looks)
     await stage.tool({ tool: 'Read', input: 'src/pages/Customers.tsx' })
     await stage.tool({ tool: 'Grep', input: 'useCustomerFilters', output: 'src/pages/Customers.tsx\nsrc/hooks/useCustomerFilters.ts' })
-    define(intentRecord(text, new Date().toISOString()))
+    await define(intentRecord(text, new Date().toISOString()))
     missionWorld.name(MISSION, text.title)
     await stage.say(text.reply)
   }
   // Its project has a second repository the work does not touch: the Intent says which of them changes.
-  const repository = (id: string, name: string, isPrimary: boolean): ProjectRepository => ({ id, projectId: DEMO_PROJECT.id, name, path: `/Users/demo/code/${name}`, isPrimary, kind: 'git', integrationBranch: null, pushAfterLocalMerge: false, addedAt: DEMO_PROJECT.added_at, available: true })
+  const repository = (id: string, name: string, isPrimary: boolean): ProjectRepository => ({ id, projectId: DEMO_PROJECT.id, name, path: `/Users/demo/code/${name}`, isPrimary, kind: 'git', integrationBranch: null, addedAt: DEMO_PROJECT.added_at, available: true })
   const project = { ...DEMO_PROJECT, repositories: [repository(DEMO_REPOSITORY.id, DEMO_REPOSITORY.name, true), repository('repo-reports', 'reports-api', false)], primaryRepositoryId: DEMO_REPOSITORY.id }
   return { ...scene, id: 'idea', projects: [project], missions: [{ conversation: { ...conversation, title: null }, messages: [] }, ...others], records: [], tickets: [], reply }
 }
@@ -128,5 +139,5 @@ export function ideaScene(language: string, now = Date.now()): Scene {
 /** A whole morning: the idea, and the phone the person takes with them while it is built. */
 export const dayScene = (language: string, now = Date.now()): Scene => {
   const scene = ideaScene(language, now)
-  return { ...scene, id: 'day', phone: true, spending: { projects: [{ id: DEMO_PROJECT.id, name: DEMO_PROJECT.name, weight: 0.4, specs: [{ id: SPEC, title: intentSceneText(language).title }], missions: intentSceneText(language).others }] } }
+  return { ...scene, id: 'day', phone: true }
 }

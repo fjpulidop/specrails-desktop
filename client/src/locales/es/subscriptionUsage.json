@@ -9,7 +9,7 @@
   "loading": "Cargando uso…",
   "loadFailed": "No se pudo actualizar el uso. Inténtalo de nuevo.",
   "unknown": "Uso no disponible",
-  "used": "{{value}}% usado",
+  "used": "{{value}} % usado",
   "updated": "Actualizado {{time}}",
   "stale": "Desactualizado",
   "resets": "Se reinicia {{time}}",
@@ -20,7 +20,7 @@
   "dataDetails": "Detalles del dato",
   "observed": "Última actualización correcta: {{time}}",
   "source": "Fuente: {{source}}",
-  "accountWide": "El uso incluye actividad fuera de Specrails. Cada ventana tiene su propio límite.",
+  "accountWide": "El uso incluye actividad fuera de Specrails. Cada periodo tiene su propio límite.",
   "details": "Ver detalles",
   "refreshing": "Actualizando uso…",
   "ready": "Uso actualizado",
@@ -30,7 +30,7 @@
     "session": "5 horas",
     "weekly": "7 días",
     "monthly": "30 días",
-    "window": "Ventana"
+    "window": "Periodo"
   },
   "issues": {
     "cli-missing": "CLI no detectado",
@@ -68,6 +68,7 @@
   },
   "today": {
     "title": "Gastado hoy",
-    "estimated": "Incluye estimaciones de proveedores que no informan del precio"
+    "estimated": "Incluye estimaciones de proveedores que no informan del precio",
+    "split": "{{here}} en este ordenador, {{others}} en tus otros ordenadores"
   }
 }

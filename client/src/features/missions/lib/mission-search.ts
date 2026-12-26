@@ -1,5 +1,6 @@
 import type { AgentConversation, MissionSearchHit, MissionSearchSnippet } from './agent-api'
 import type { UiMode } from '../../../context/UiModeContext'
+import { typedMarks } from '../../../lib/marks'
 import { parseTimestampMs } from '../../../lib/relative-time'
 
 // ─── Mission search model (search-missions-in-palette) ────────────────────────
@@ -28,10 +29,10 @@ export interface MissionSearchRow {
   snippet: MissionSearchSnippet | null
 }
 
-/** Lowercase + strip combining diacritics — the same folding the server index
- *  applies, so a client title match and a server hit agree. */
+/** Lowercase, without diacritics and with the marks of the keyboard: what the server's
+ *  searches do too, so a client title match and a server hit agree. */
 export function foldText(value: string): string {
-  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  return typedMarks(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 }
 
 /**

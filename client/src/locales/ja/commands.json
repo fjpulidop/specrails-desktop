@@ -18,7 +18,7 @@
       "docs": "ガイド"
     },
     "nav": {
-      "dashboard": "ダッシュボード",
+      "dashboard": "ボード",
       "desktopAnalytics": "Desktop 分析",
       "projectAnalytics": "プロジェクト分析",
       "desktopSettings": "設定",
@@ -61,37 +61,37 @@
       "toggleRightSidebar": "右サイドバーを切り替え",
       "goBack": "戻る",
       "goForward": "進む",
-      "undoLast": "元に戻す: {{label}}",
+      "undoLast": "元に戻す：{{label}}",
       "recentlyDeleted": "最近削除した項目",
       "pages": {
         "statusTitle": "#{{id}} の移動先",
-        "statusPlaceholder": "ステータスを選択...",
+        "statusPlaceholder": "ステータスを選択…",
         "noStatuses": "利用できるステータスがありません。",
         "current": "現在",
         "specTitle": "Spec を選択",
-        "specPlaceholder": "Spec を検索...",
+        "specPlaceholder": "Spec を検索…",
         "noSpecs": "一致する Spec がありません。",
         "themeTitle": "テーマ",
-        "themePlaceholder": "テーマを選択...",
+        "themePlaceholder": "テーマを選択…",
         "noThemes": "利用できるテーマがありません。",
         "appSettingsTitle": "設定",
         "projectSettingsTitle": "プロジェクト設定",
-        "sectionPlaceholder": "セクションを選択...",
+        "sectionPlaceholder": "セクションを選択…",
         "noSections": "セクションがありません。",
         "projectTitle": "プロジェクト",
-        "projectPlaceholder": "プロジェクトを選択...",
+        "projectPlaceholder": "プロジェクトを選択…",
         "noProjects": "他のプロジェクトはありません。",
-        "loading": "読み込み中...",
+        "loading": "読み込み中…",
         "loadFailed": "オプションを読み込めませんでした。",
         "statusSelectedTitle": "選択の移動先",
         "labelSelectedTitle": "選択にラベルを追加",
-        "labelPlaceholder": "ラベルを選択...",
+        "labelPlaceholder": "ラベルを選択…",
         "noLabels": "追加できるラベルがありません。",
         "prioritySelectedTitle": "選択の優先度",
-        "priorityPlaceholder": "優先度を選択...",
+        "priorityPlaceholder": "優先度を選択…",
         "noPriorities": "利用できる優先度がありません。",
         "viewTitle": "保存したビュー",
-        "viewPlaceholder": "ビューを選択...",
+        "viewPlaceholder": "ビューを選択…",
         "noViews": "保存したビューはありません。"
       },
       "openInbox": "対応待ちを開く",
@@ -138,8 +138,7 @@
       "settings": {
         "label": "設定",
         "placeholder": "設定を検索…",
-        "prompt": "入力して設定を検索します。",
-        "commandsFallback": "「/{{query}}」に一致するコマンド"
+        "prompt": "入力して設定を検索します。"
       },
       "files": {
         "label": "ファイル",
@@ -222,7 +221,7 @@
           "keywords": "webhook, http, slack, discord, イベント, 通知"
         },
         "updateChannel": {
-          "label": "アップデートチャンネル",
+          "label": "アップデートチャネル",
           "keywords": "チャンネル, アップデート, ベータ, 安定版, バージョン, update channel"
         },
         "appUpdate": {
@@ -266,7 +265,7 @@
           "keywords": "ブランチ, 統合, main, ベースブランチ, git, マージ先, branch"
         },
         "worktreeEnv": {
-          "label": "Worktree 環境",
+          "label": "Spec のチェックアウト内の環境変数",
           "keywords": "worktree, 環境, env, 変数, .env, 依存関係, インストール"
         },
         "agentEnv": {
@@ -282,7 +281,7 @@
           "keywords": "予算, 1日, コスト, 支出, 上限, 一時停止, budget"
         },
         "agentAudit": {
-          "label": "エージェント操作の監査",
+          "label": "エージェント操作の監査ログ",
           "keywords": "監査, エージェント操作, ログ, ツール呼び出し, 履歴, audit"
         },
         "specRules": {
@@ -355,10 +354,10 @@
       "toggleLeftSidebar": "左サイドバーの表示を切り替え",
       "toggleTerminal": "ターミナルパネルの表示を切り替え",
       "toggleAgent": "エージェントチャットの切り替え",
-      "navigateProjectPage": "プロジェクトページへ移動 (ボード/分析/設定)",
+      "navigateProjectPage": "プロジェクトのページへ移動：ボード、分析、コード、連携、設定",
       "switchProject": "位置でプロジェクトを切り替え",
       "paletteJumpBackIn": "⌘K パレットを開いているときに「再開する」の行を開く",
-      "goDashboard": "ダッシュボードへ移動",
+      "goDashboard": "ボードへ移動",
       "goAnalytics": "分析へ移動",
       "goSettings": "設定へ移動",
       "nextItem": "リストの次の項目",
@@ -369,21 +368,21 @@
       "historyBackForward": "前の場所 / 次の場所へ戻る・進む",
       "undoLast": "直前の変更を元に戻す",
       "openInbox": "対応待ちを開く",
-      "boardSelect": "ボード: フォーカス中の Spec を選択 / 選択解除",
-      "boardSelectClick": "ボード: クリックで切り替え、Shift+クリックで範囲選択",
-      "boardSelectColumn": "ボード: 列内の Spec をすべて選択",
-      "boardClearSelection": "ボード: 選択を解除",
-      "boardMove": "ボード:フォーカス中の Spec を移動(ステータスまたはレール)",
+      "boardSelect": "ボード：フォーカス中の Spec を選択 / 選択解除",
+      "boardSelectClick": "ボード：クリックで切り替え、Shift+クリックで範囲選択",
+      "boardSelectColumn": "ボード：列内の Spec をすべて選択",
+      "boardClearSelection": "ボード：選択を解除",
+      "boardMove": "ボード：フォーカス中の Spec を移動（ステータスまたはレール）",
       "splitFocusPane": "次 / 前のミッションペインへ移動",
       "splitMaximize": "選択中のミッションペインを最大化 / 元に戻す",
       "splitEqualize": "ミッションペインを均等にする",
       "splitClose": "選択中のミッションペインを閉じる",
-      "composerSend": "ミッション入力欄: メニューが開いていても送信",
-      "composerInterrupt": "ミッション入力欄: 実行中のターンを中断(少しの間は取り消し可能。もう一度 Esc で即時停止)",
-      "composerEditQueued": "ミッション入力欄: 最後にキューに入れたメッセージを編集(カーソルが先頭のとき)",
-      "composerFocus": "ミッション入力欄へ移動(もう一度: コマンドパレット)",
-      "composerCommands": "ミッション入力欄: コマンド(/model、/effort、/plan、/compact、/cost、/help…)",
-      "composerMentions": "ミッション入力欄: ファイル、spec、プロジェクトをメンション(@spec: @file: で絞り込み)"
+      "composerSend": "ミッション入力欄：メニューが開いていても送信",
+      "composerInterrupt": "ミッション入力欄：実行中のターンを中断（少しの間は取り消し可能。もう一度 Esc で即時停止）",
+      "composerEditQueued": "ミッション入力欄：最後にキューに入れたメッセージを編集（カーソルが先頭のとき）",
+      "composerFocus": "ミッション入力欄へ移動（もう一度：コマンドパレット）",
+      "composerCommands": "ミッション入力欄：コマンド（/model、/effort、/plan、/compact、/cost、/help…）",
+      "composerMentions": "ミッション入力欄：ファイル、Spec、プロジェクトをメンション（@spec: @file: で絞り込み）"
     },
     "searchLabel": "ショートカットとガイドを検索",
     "searchPlaceholder": "ショートカットとガイドを検索…",
@@ -440,8 +439,8 @@
     "work": {
       "missions_one": "ミッションのターン {{count}} 件",
       "missions_other": "ミッションのターン {{count}} 件",
-      "runs_one": "構築中の Spec {{count}} 件",
-      "runs_other": "構築中の Spec {{count}} 件",
+      "runs_one": "実装中の Spec {{count}} 件",
+      "runs_other": "実装中の Spec {{count}} 件",
       "something": "進行中の作業"
     },
     "chip": {
@@ -451,7 +450,7 @@
   },
   "notifications": {
     "attention": {
-      "openInbox": "受信トレイを開く",
+      "openInbox": "対応待ちを開く",
       "actions": {
         "answer": "回答",
         "review": "確認",

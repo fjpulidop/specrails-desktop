@@ -22,6 +22,26 @@ describe('what Core refuses in the checkouts', () => {
   })
 })
 
+describe('a command that says nothing', () => {
+  it('is taken for hung after ten times what the longest known one took, between a minute and a half and the five minutes of Core', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'core-verification-'))
+    try {
+      cli = path.join(root, 'core.js')
+      // A Core that only says how long it was told to wait.
+      fs.writeFileSync(cli, `process.stdin.resume(); process.stdin.on('end', () => console.log(JSON.stringify({ type: 'verification-result', outcome: { limit: process.env.SPECRAILS_VERIFY_IDLE_TIMEOUT_MS ?? null } })))`)
+      const limit = async (state?: unknown): Promise<unknown> => (await coreVerification.verify({ workspace: { id: 'w', stateRoot: root, repositories: [{ id: 'app', name: 'App', path: root }] }, state }) as unknown as { limit: unknown }).limit
+      vi.stubEnv('SPECRAILS_VERIFY_IDLE_TIMEOUT_MS', undefined)
+      expect(await limit()).toBeNull()
+      expect(await limit({ durations: {} })).toBeNull()
+      expect(await limit({ durations: { lint: 900, tests: 1_200 } })).toBe('90000')
+      expect(await limit({ durations: { tests: 15_000 } })).toBe('150000')
+      expect(await limit({ durations: { tests: 80_000 } })).toBe('300000')
+      vi.stubEnv('SPECRAILS_VERIFY_IDLE_TIMEOUT_MS', '1000')
+      expect(await limit({ durations: { tests: 15_000 } })).toBe('1000')
+    } finally { vi.unstubAllEnvs(); fs.rmSync(root, { recursive: true, force: true }) }
+  })
+})
+
 describe('a verification that is cut', () => {
   it('ends Core with it and fails with the reason; cut before it began, Core is not even started', async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'core-verification-'))

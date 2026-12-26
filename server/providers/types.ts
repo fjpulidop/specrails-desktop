@@ -118,11 +118,20 @@ export type AdapterEvent =
 
 export type AdapterEventParseResult = AdapterEvent | readonly AdapterEvent[] | null
 
+/** Prompt sizes (cached tokens included) of the first and the largest request of
+ *  a run. A rate card's long-context tier goes by the prompt of each request. */
+export interface PromptRange {
+  first: number
+  largest: number
+}
+
 export interface NormalisedResult {
   tokens_in?: number
   tokens_out?: number
   tokens_cache_read?: number
   tokens_cache_create?: number
+  /** Absent = unknown; the sums above never stand in for it. */
+  prompt_range?: PromptRange
   /** Only populated when the provider reports cost natively. Estimation is
    *  the caller's job (see server/modules/accounting/runtime/pricing.ts). */
   total_cost_usd?: number
@@ -186,6 +195,12 @@ interface ProviderCapabilities {
    * Optional — absent ⇒ false.
    */
   supportsImageInput?: boolean
+  /**
+   * The most bytes that a message can have, when the CLI takes it as an argument:
+   * the system limits a command line (Linux one argument, Windows all of it).
+   * What is longer is handed over in a file. Absent: messages go in another way.
+   */
+  messageBytes?: number
   /**
    * Non-default tool boundaries that the CLI enforces natively in headless
    * mode. Absence/empty means output-only and read-only actions MUST fail

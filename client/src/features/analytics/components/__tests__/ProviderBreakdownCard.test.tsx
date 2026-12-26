@@ -122,7 +122,7 @@ describe('ProviderBreakdownCard', () => {
       makeProvider({ provider: 'codex', count: 2, pricedCount: 2, unpricedCount: 0 }),
     ])
     render(<ProviderBreakdownCard data={data} loading={false} />)
-    expect(screen.getByText('No cost recorded yet in this window.')).toBeInTheDocument()
+    expect(screen.getByText('No cost recorded yet in this period.')).toBeInTheDocument()
     // Exact coverage says these are real priced zeroes, so the provider rows
     // remain available even though there is no stacked cost bar.
     expect(screen.getByText('Claude')).toBeInTheDocument()

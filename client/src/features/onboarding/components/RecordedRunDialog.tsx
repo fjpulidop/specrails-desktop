@@ -14,7 +14,7 @@ interface RecordedRunDialogProps {
 
 /**
  * "Watch a recorded run": a bundled recording of a finished sample run, replayed
- * when no AI provider is ready. It ends at the pull request a real run stops at.
+ * when no AI provider is ready. It ends at the delivery a real run stops at.
  * It is labelled a recording throughout; nothing runs and nothing is billed.
  */
 export function RecordedRunDialog({ open, onOpenChange }: RecordedRunDialogProps) {
@@ -52,9 +52,9 @@ export function RecordedRunDialog({ open, onOpenChange }: RecordedRunDialogProps
           <ol role="log" aria-live="polite" aria-label={t('recording.logLabel')} className="space-y-1 rounded-card border border-border/40 bg-muted/20 p-3 font-mono text-caption" data-testid="recording-log">
             {RECORDED_LINES.slice(0, shown).map((line) => (
               <li key={line.id} className="flex gap-2">
-                <span className="tabular-nums text-muted-foreground">{line.timestamp}</span>
+                <span className="tabular-nums text-muted-foreground">{line.time}</span>
                 <span className={line.marker === '✓' ? 'text-accent-success' : 'text-accent-primary'} aria-hidden>{line.marker}</span>
-                <span className="text-foreground">{t(`recording.lines.${line.key}`)}</span>
+                <span className="text-foreground">{t(`recording.lines.${line.key}`, { tests: RECORDED_DELIVERY.tests })}</span>
               </li>
             ))}
           </ol>
@@ -68,7 +68,6 @@ export function RecordedRunDialog({ open, onOpenChange }: RecordedRunDialogProps
                     <Check className="size-3 text-accent-success" aria-hidden />
                     <span className="text-foreground">{file.path}</span>
                     <span className="tabular-nums text-accent-success">+{file.added}</span>
-                    <span className="tabular-nums text-destructive">−{file.removed}</span>
                   </li>
                 ))}
               </ul>

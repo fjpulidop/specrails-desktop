@@ -40,6 +40,7 @@
     "build:policy-hook": "node scripts/build-policy-hook.mjs",
     "build:browse-tool": "node scripts/build-browse-tool.mjs",
     "build:local-runner": "node scripts/build-local-runner.mjs",
+    "build:companion-cloud": "node scripts/build-companion-cloud.mjs",
     "build:desktop": "npm run build:server && cd client && npm run build && cd .. && npm run build:sidecar && npm run build:mcp-bridge && npm run build:local-runner && tauri build",
     "build:desktop:verified": "npm run build:server && npm run build:sidecar && npm run build:mcp-bridge && npm run build:local-runner && tauri build",
     "assemble-runtimes": "node scripts/assemble-runtimes-local.mjs",

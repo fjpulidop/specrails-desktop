@@ -1,8 +1,12 @@
 import type { AgentConversation } from './agent-api'
 import type { DesktopProject } from '../../../hooks/useDesktop'
-import type { LocalTicket } from '../../../types'
+import type { LocalTicket, TicketStatus } from '../../../types'
+import { STATUS_LABEL_KEY } from '../../../lib/ticket-status-labels'
 import type { SlashCommandId } from './slash-commands'
 import { bestFuzzyScore } from './fuzzy-match'
+
+/** The words of the menus, in the person's language: `t` of the `agent` texts. */
+export type PaletteWords = (key: string, values?: Record<string, string>) => string
 
 /** `command`: the argument of a slash command (`/model op…`), offered by the composer. */
 export type AgentPaletteMode = 'reference' | 'trace' | 'action' | 'command'
@@ -65,7 +69,8 @@ export interface AgentPaletteItem {
   icon: AgentContextKind | 'action'
   chip?: AgentContextChip
   insertText?: string
-  risk?: 'cost' | 'destructive'
+  /** It may cost money: the menu says so. */
+  risk?: 'cost'
   keywords?: string[]
   /** A composer slash command (`/model`, `/compact` …): selecting it runs or completes it. */
   command?: SlashCommandId
@@ -95,11 +100,11 @@ export function scopeReferenceItems(items: AgentPaletteItem[], scope: MentionSco
   return items.filter((item) => item.icon === 'file')
 }
 
-export function discoveredFileItems(project: Pick<DesktopProject, 'id' | 'name'>, matches: Array<{ path: string; repositoryId: string; repositoryName: string }>): AgentPaletteItem[] {
+export function discoveredFileItems(project: Pick<DesktopProject, 'id' | 'name'>, matches: Array<{ path: string; repositoryId: string; repositoryName: string }>, t: PaletteWords): AgentPaletteItem[] {
   return matches.map((match) => ({
     id: `file:${project.id}:${match.repositoryId}:${match.path}`,
     mode: 'reference', title: match.path, subtitle: match.repositoryName,
-    group: 'Files', icon: 'file', keywords: [match.path, match.repositoryName],
+    group: t('palette.group.files'), icon: 'file', keywords: [match.path, match.repositoryName],
     chip: {
       kind: 'file', id: match.path, label: `${match.repositoryName} · ${match.path}`,
       token: `@${match.repositoryName}/${match.path}`,
@@ -183,6 +188,12 @@ function projectChip(project: DesktopProject): AgentContextChip {
   }
 }
 
+/** A ticket's status in the words of the board. */
+export function statusWords(status: string, t: PaletteWords): string {
+  const key = STATUS_LABEL_KEY[status as TicketStatus]
+  return key ? t(key) : status
+}
+
 export function ticketChip(ticket: LocalTicket, projectId: string | null, projectLabel: string | null): AgentContextChip {
   return {
     kind: 'spec',
@@ -202,14 +213,14 @@ export function ticketChip(ticket: LocalTicket, projectId: string | null, projec
   }
 }
 
-function conversationChip(conversation: AgentConversation, projectLabel: string | null): AgentContextChip {
-  const label = conversation.title || 'Untitled mission'
+function conversationChip(conversation: AgentConversation, projectLabel: string | null, t: PaletteWords): AgentContextChip {
+  const label = conversation.title || t('untitled')
   return {
     kind: 'conversation',
     id: conversation.id,
     label,
     token: `@${label}`,
-    detail: projectLabel ? `Mission / ${projectLabel}` : 'Mission',
+    detail: projectLabel ?? undefined,
     projectId: conversation.pinned_project_id,
     projectName: projectLabel,
     metadata: { provider: conversation.provider },
@@ -266,7 +277,7 @@ export function filterPaletteItems(items: AgentPaletteItem[], query: string): Ag
   return direct.slice(0, 12)
 }
 
-export function buildReferenceItems(state: PaletteSourceState): AgentPaletteItem[] {
+export function buildReferenceItems(state: PaletteSourceState, t: PaletteWords): AgentPaletteItem[] {
   const pinnedName = projectName(state.projects, state.pinnedProjectId)
   const activeProject = state.pinnedProjectId
     ? state.projects.find((p) => p.id === state.pinnedProjectId) ?? null
@@ -279,22 +290,20 @@ export function buildReferenceItems(state: PaletteSourceState): AgentPaletteItem
       mode: 'reference',
       title: '@current',
       subtitle: activeProject.name,
-      detail: 'Pinned project',
-      group: 'Current',
+      group: t('palette.group.project'),
       icon: 'alias',
       chip: { ...projectChip(activeProject), kind: 'alias', id: `current:${activeProject.id}`, token: '@current' },
       keywords: ['this', 'project', activeProject.name],
     })
   }
   if (state.activeConversation) {
-    const chip = conversationChip(state.activeConversation, pinnedName)
+    const chip = conversationChip(state.activeConversation, pinnedName, t)
     items.push({
       id: `conversation:${state.activeConversation.id}`,
       mode: 'reference',
       title: chip.label,
       subtitle: chip.detail,
-      detail: 'Current mission',
-      group: 'Created here',
+      group: t('palette.group.mission'),
       icon: 'conversation',
       chip,
       keywords: ['mission', 'conversation', 'last'],
@@ -307,8 +316,7 @@ export function buildReferenceItems(state: PaletteSourceState): AgentPaletteItem
       mode: 'reference',
       title: chip.label,
       subtitle: chip.detail,
-      detail: 'Already in context',
-      group: 'Current context',
+      group: t('palette.group.added'),
       icon: chip.kind,
       chip,
     })
@@ -321,9 +329,8 @@ export function buildReferenceItems(state: PaletteSourceState): AgentPaletteItem
       id: `spec:${chip.projectId ?? 'home'}:${ticket.id}`,
       mode: 'reference' as const,
       title: ticket.title,
-      subtitle: `Spec #${ticket.id}${ticket.status ? ` · ${ticket.status}` : ''}`,
-      detail: chip.detail,
-      group: attention ? 'Active in project' : 'Specs',
+      subtitle: `#${ticket.id}${ticket.status ? ` · ${statusWords(ticket.status, t)}` : ''}`,
+      group: t(attention ? 'palette.group.underWay' : 'palette.group.specs'),
       icon: 'spec' as const,
       chip,
       keywords: [String(ticket.id), ticket.priority ?? '', ...(ticket.labels ?? [])],
@@ -337,9 +344,8 @@ export function buildReferenceItems(state: PaletteSourceState): AgentPaletteItem
       id: `project:${project.id}`,
       mode: 'reference',
       title: project.name,
-      subtitle: 'Project',
-      detail: project.path,
-      group: project.id === state.activeProjectId ? 'Current app project' : 'Projects',
+      subtitle: project.path,
+      group: t(project.id === state.activeProjectId ? 'palette.group.openProject' : 'palette.group.projects'),
       icon: 'project',
       chip,
       keywords: [project.slug, project.path],
@@ -349,7 +355,7 @@ export function buildReferenceItems(state: PaletteSourceState): AgentPaletteItem
   return items
 }
 
-export function buildTraceItems(state: PaletteSourceState): AgentPaletteItem[] {
+export function buildTraceItems(state: PaletteSourceState, t: PaletteWords): AgentPaletteItem[] {
   const pinnedName = projectName(state.projects, state.pinnedProjectId)
   const items: AgentPaletteItem[] = []
   // # addresses a Spec by its number, in numeric order.
@@ -359,9 +365,9 @@ export function buildTraceItems(state: PaletteSourceState): AgentPaletteItem[] {
       id: `trace:spec:${ticket.id}`,
       mode: 'trace',
       title: `#${ticket.id}`,
-      subtitle: `${ticket.title} · ${ticket.status}`,
+      subtitle: `${ticket.title} · ${statusWords(ticket.status, t)}`,
       detail: pinnedName ?? undefined,
-      group: 'Specs',
+      group: t('palette.group.specs'),
       icon: 'spec',
       chip: { ...chip, kind: 'trace', token: `#${ticket.id}` },
       keywords: [String(ticket.id), ticket.title, ticket.status],
@@ -370,28 +376,30 @@ export function buildTraceItems(state: PaletteSourceState): AgentPaletteItem[] {
   return items
 }
 
-const ACTIONS: AgentPaletteItem[] = [
-  { id: 'action:create-spec', mode: 'action', title: 'Create spec', subtitle: 'Turn this into a structured spec', group: 'Create', icon: 'action', insertText: '/create spec', risk: 'cost', keywords: ['new ticket quick add'] },
-  { id: 'action:update-spec', mode: 'action', title: 'Update spec', subtitle: 'Edit the selected spec', group: 'Refine', icon: 'action', insertText: '/update spec', keywords: ['edit ticket'] },
-  { id: 'action:status', mode: 'action', title: 'Show status', subtitle: 'Summarize the current workbench', group: 'Review', icon: 'action', insertText: '/status', keywords: ['state overview'] },
-  { id: 'action:diagnose', mode: 'action', title: 'Diagnose', subtitle: 'Inspect git, setup, Jira, and failures', group: 'Review', icon: 'action', insertText: '/diagnose', keywords: ['debug health failed'] },
-  { id: 'action:compare', mode: 'action', title: 'Compare', subtitle: 'Compare selected specs, diffs, or costs', group: 'Review', icon: 'action', insertText: '/compare', keywords: ['diff versus'] },
-  { id: 'action:summarize', mode: 'action', title: 'Summarize', subtitle: 'Condense selected context', group: 'Review', icon: 'action', insertText: '/summarize', keywords: ['recap'] },
-  { id: 'action:save-as-spec', mode: 'action', title: 'Save as spec', subtitle: 'Capture the selected context as durable work', group: 'Create', icon: 'action', insertText: '/save as spec', keywords: ['persist capture'] },
-  { id: 'action:generate-report', mode: 'action', title: 'Generate report', subtitle: 'Create a written artifact from selected context', group: 'Create', icon: 'action', insertText: '/generate report', keywords: ['document export'] },
-  { id: 'action:show-spend', mode: 'action', title: 'Show spend', subtitle: 'Review cost and limits', group: 'Review', icon: 'action', insertText: '/show spend', keywords: ['cost budget analytics'] },
-  { id: 'action:search', mode: 'action', title: 'Search current project', subtitle: 'Find specs, files, or context', group: 'Navigate', icon: 'action', insertText: '/search', keywords: ['find'] },
-  { id: 'action:search-all', mode: 'action', title: 'Search all projects', subtitle: 'Fan out across registered projects', group: 'Navigate', icon: 'action', insertText: '/search all projects', keywords: ['global home'] },
-  { id: 'action:open', mode: 'action', title: 'Open item', subtitle: 'Open the selected object in Specrails', group: 'Navigate', icon: 'action', insertText: '/open', keywords: ['navigate'] },
-  { id: 'action:show-diff', mode: 'action', title: 'Show diff', subtitle: 'Inspect the changes of the selected work', group: 'Review', icon: 'action', insertText: '/show diff', keywords: ['files changes'] },
-  { id: 'action:files-touched', mode: 'action', title: 'Show files touched', subtitle: 'Inspect provenance for selected work', group: 'Review', icon: 'action', insertText: '/show files touched', keywords: ['provenance'] },
-  { id: 'action:connect-jira', mode: 'action', title: 'Connect Jira', subtitle: 'Start the Jira connection flow', group: 'Integrate', icon: 'action', insertText: '/connect Jira', keywords: ['integration'] },
-  { id: 'action:sync-jira', mode: 'action', title: 'Sync Jira', subtitle: 'Refresh Jira-backed specs', group: 'Integrate', icon: 'action', insertText: '/sync Jira', keywords: ['integration'] },
-  { id: 'action:install-plugin', mode: 'action', title: 'Install plugin', subtitle: 'Preview and install an integration', group: 'Integrate', icon: 'action', insertText: '/install plugin', keywords: ['mcp integration'] },
-  { id: 'action:set-budget', mode: 'action', title: 'Set limit', subtitle: 'Adjust the spend limits', group: 'Configure', icon: 'action', insertText: '/set limit', keywords: ['cost budget'] },
+/** What the agent can be asked for from the menu: `command` is what it reads, and the menu says it in the person's language (`palette.actions.<words>`). */
+interface PaletteAction { id: string; words: string; group: string; command: string; risk?: 'cost'; keywords: string[] }
+const ACTIONS: PaletteAction[] = [
+  { id: 'action:create-spec', words: 'createSpec', group: 'create', command: '/create spec', risk: 'cost', keywords: ['new ticket quick add'] },
+  { id: 'action:update-spec', words: 'updateSpec', group: 'refine', command: '/update spec', keywords: ['edit ticket'] },
+  { id: 'action:status', words: 'status', group: 'review', command: '/status', keywords: ['state overview'] },
+  { id: 'action:diagnose', words: 'diagnose', group: 'review', command: '/diagnose', keywords: ['debug health failed'] },
+  { id: 'action:compare', words: 'compare', group: 'review', command: '/compare', keywords: ['diff versus'] },
+  { id: 'action:summarize', words: 'summarize', group: 'review', command: '/summarize', keywords: ['recap'] },
+  { id: 'action:save-as-spec', words: 'saveAsSpec', group: 'create', command: '/save as spec', keywords: ['persist capture'] },
+  { id: 'action:generate-report', words: 'generateReport', group: 'create', command: '/generate report', keywords: ['document export'] },
+  { id: 'action:show-spend', words: 'showSpend', group: 'review', command: '/show spend', keywords: ['cost budget analytics'] },
+  { id: 'action:search', words: 'search', group: 'navigate', command: '/search', keywords: ['find'] },
+  { id: 'action:search-all', words: 'searchAll', group: 'navigate', command: '/search all projects', keywords: ['global home'] },
+  { id: 'action:open', words: 'open', group: 'navigate', command: '/open', keywords: ['navigate'] },
+  { id: 'action:show-diff', words: 'showDiff', group: 'review', command: '/show diff', keywords: ['files changes'] },
+  { id: 'action:files-touched', words: 'filesTouched', group: 'review', command: '/show files touched', keywords: ['provenance'] },
+  { id: 'action:connect-jira', words: 'connectJira', group: 'integrate', command: '/connect Jira', keywords: ['integration'] },
+  { id: 'action:sync-jira', words: 'syncJira', group: 'integrate', command: '/sync Jira', keywords: ['integration'] },
+  { id: 'action:install-plugin', words: 'installPlugin', group: 'integrate', command: '/install plugin', keywords: ['mcp integration'] },
+  { id: 'action:set-budget', words: 'setLimit', group: 'configure', command: '/set limit', keywords: ['cost budget'] },
 ]
 
-function actionScore(action: AgentPaletteItem, chips: AgentContextChip[]): number {
+function actionScore(action: PaletteAction, chips: AgentContextChip[]): number {
   const kinds = new Set(chips.map((c) => c.kind))
   let score = 0
   if (chips.length === 0) {
@@ -409,83 +417,51 @@ function actionScore(action: AgentPaletteItem, chips: AgentContextChip[]): numbe
   return score
 }
 
-export function buildActionItems(state: PaletteSourceState): AgentPaletteItem[] {
+export function buildActionItems(state: PaletteSourceState, t: PaletteWords): AgentPaletteItem[] {
   return [...ACTIONS]
     .sort((a, b) => actionScore(b, state.chips) - actionScore(a, state.chips))
-    .map((action) => ({
-      ...action,
-      chip: {
-        kind: 'action',
-        id: action.id,
-        label: action.title,
-        token: action.insertText ?? `/${action.title.toLowerCase()}`,
-        detail: action.subtitle,
-        metadata: {
-          risk: action.risk ?? null,
-        },
-      },
-    }))
+    .map(({ id, words, group, command, risk, keywords }) => {
+      const title = t(`palette.actions.${words}.title`), subtitle = t(`palette.actions.${words}.subtitle`)
+      return {
+        id, mode: 'action', title, subtitle, group: t(`palette.group.${group}`), icon: 'action', insertText: command, risk,
+        // Its command finds it in any language.
+        keywords: [command, ...keywords],
+        chip: { kind: 'action', id, label: title, token: command, detail: subtitle, metadata: { risk: risk ?? null } },
+      }
+    })
 }
 
-export function buildPaletteItems(mode: AgentPaletteMode, state: PaletteSourceState): AgentPaletteItem[] {
-  if (mode === 'reference') return buildReferenceItems(state)
-  if (mode === 'trace') return buildTraceItems(state)
+export function buildPaletteItems(mode: AgentPaletteMode, state: PaletteSourceState, t: PaletteWords): AgentPaletteItem[] {
+  if (mode === 'reference') return buildReferenceItems(state, t)
+  if (mode === 'trace') return buildTraceItems(state, t)
   // A command's arguments come from the composer (its models and effort levels).
   if (mode === 'command') return []
-  return buildActionItems(state)
+  return buildActionItems(state, t)
 }
 
-export function buildNoResultPaletteItems(mode: AgentPaletteMode, query: string): AgentPaletteItem[] {
+export function buildNoResultPaletteItems(mode: AgentPaletteMode, query: string, t: PaletteWords): AgentPaletteItem[] {
   const q = query.trim()
   if (!q || mode === 'command') return []
   const safe = q.slice(0, 80)
-  const items: AgentPaletteItem[] = [
-    {
-      id: `fallback:search-all:${mode}:${safe}`,
-      mode,
-      title: 'Search all Specrails',
-      subtitle: `Find "${safe}" across every project`,
-      group: 'No matches',
-      icon: 'action',
-      insertText: `/search all projects ${safe}`,
-      keywords: ['fallback global search all'],
-    },
-    {
-      id: `fallback:ask-agent:${mode}:${safe}`,
-      mode,
-      title: `Ask agent about "${safe}"`,
-      subtitle: 'Keep the wording and let the agent resolve it',
-      group: 'No matches',
-      icon: 'action',
-      insertText: safe,
-      keywords: ['fallback ask agent clarify'],
-    },
+  const item = (words: 'search' | 'create' | 'archived' | 'ask', keywords: string[], extra: Partial<AgentPaletteItem> = {}): AgentPaletteItem => ({
+    id: `fallback:${words}:${mode}:${safe}`,
+    mode,
+    title: t(`palette.noMatch.${words}.title`, { query: safe }),
+    subtitle: t(`palette.noMatch.${words}.subtitle`, { query: safe }),
+    group: t('palette.noMatches'),
+    icon: 'action',
+    // What stays written in the message, for the agent to read.
+    insertText: words === 'ask' ? safe : t(`palette.noMatch.${words}.text`, { query: safe }),
+    keywords,
+    ...extra,
+  })
+  return [
+    item('search', ['fallback global search all']),
+    mode === 'trace'
+      ? item('archived', ['fallback archived old completed canceled'])
+      : item('create', ['fallback create new spec'], { risk: 'cost' }),
+    item('ask', ['fallback ask agent clarify']),
   ]
-  if (mode !== 'trace') {
-    items.splice(1, 0, {
-      id: `fallback:create-spec:${mode}:${safe}`,
-      mode,
-      title: `Create "${safe}"`,
-      subtitle: 'Turn this unmatched reference into a spec',
-      group: 'No matches',
-      icon: 'action',
-      insertText: `/create spec ${safe}`,
-      risk: 'cost',
-      keywords: ['fallback create new spec'],
-    })
-  } else {
-    items.splice(1, 0, {
-      id: `fallback:archived:${mode}:${safe}`,
-      mode,
-      title: 'Include archived results',
-      subtitle: `Search closed and discarded specs for "${safe}"`,
-      group: 'No matches',
-      icon: 'action',
-      insertText: `/search all projects archived ${safe}`,
-      keywords: ['fallback archived old completed canceled'],
-    })
-  }
-  return items
 }
 
 export function insertPaletteSelection(

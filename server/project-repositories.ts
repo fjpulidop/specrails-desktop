@@ -15,8 +15,6 @@ export interface ProjectRepository {
   isPrimary: boolean
   kind: 'git' | 'folder'
   integrationBranch: string | null
-  /** "Integrate locally" pushes the integration branch to origin once it advances. */
-  pushAfterLocalMerge?: boolean
   addedAt: string
   available?: boolean
 }
@@ -36,7 +34,6 @@ export interface ProjectRepositoryInput {
   workspacePaths?: string[] | null
   name?: string
   integrationBranch?: string | null
-  pushAfterLocalMerge?: boolean
 }
 
 export class RepositoryValidationError extends Error {

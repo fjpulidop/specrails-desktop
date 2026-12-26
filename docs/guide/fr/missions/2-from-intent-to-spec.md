@@ -1,61 +1,78 @@
 # De l'Intent à la Spec
 
-Avant que quoi que ce soit soit construit, l'agent écrit ce que vous voulez sous forme d'**Intent**. Quand il est complet et que vous l'avez accepté, vous l'enregistrez comme **Spec** : à partir de là, c'est ce que l'agent construit, et ses critères ne changent que par amendement.
+Dites ce que vous voulez. L'agent regarde votre projet, puis met votre demande par écrit sous forme d'**Intent** : ce que vous pourrez faire, et comment vous saurez que c'est terminé. Vous lisez une carte et vous appuyez sur un bouton. À partir de là, c'est une **Spec** : ce que l'agent construit, et ce à quoi son travail est comparé.
 
-## La carte Intent
+## Ce qui se passe
 
-Quand l'agent vous a compris, il présente l'Intent. Une ligne au-dessus de la zone de message l'affiche, et le **panneau Spec** s'ouvre de lui-même la première fois. Vous pouvez corriger chaque champ à la main, ou en le disant à l'agent.
+1. **Vous dites ce que vous voulez**, avec vos mots, dans une mission.
+2. **L'agent regarde votre projet.** Tant qu'il définit ce qu'il faut construire, il ne fait que lire : il ne peut rien modifier. Si votre dossier est en retard sur la [branche d'intégration](../building/5-checkouts-and-ports.md) d'où part la construction, il regarde ce que contient cette branche, et la carte vous le dit.
+3. **Il présente l'Intent** sur une carte. Une ligne au-dessus de la zone de message l'affiche, et le panneau s'ouvre de lui-même la première fois ; **Échap** le ferme.
+4. **Auto Check le lit** d'un œil neuf, et l'agent règle ce qui en ressort.
+5. **Vous dites oui.** Inutile d'attendre la fin de la lecture : appuyez, et la suite s'enchaîne dès que l'Intent est lu. S'il en ressort quelque chose que vous seul pouvez trancher, tout s'arrête et la carte vous le dit.
 
-| Champ | Ce qu'il contient |
+## Ce que dit la carte
+
+| Sur la carte | Ce qu'elle vous dit |
 | --- | --- |
-| **Titre** | Une ligne qui le nomme |
-| **Problème** | Pourquoi cela vaut la peine d'être fait |
-| **Résultat** | Ce qui sera vrai une fois terminé |
-| **Critères** | Chacun, quelque chose que n'importe qui peut regarder et auquel il peut répondre par oui ou par non |
-| **Contraintes** | Ce qui doit être respecté : technique, compatibilité, style |
-| **Hors périmètre** | Ce à quoi il ne faut pas toucher |
-| **Questions ouvertes** | Ce que l'agent n'a pas pu trancher en lisant le code |
-| **Dépôts** | Avec plusieurs dépôts : ceux que son travail modifie |
+| Le titre et la première ligne | Ce que vous pourrez faire quand ce sera terminé |
+| **À vous de décider** | Ce que vous seul pouvez trancher, trois questions au plus |
+| **Quand ce sera fait** | Les critères : ce qui doit être vrai, une ligne chacun, et comment le vérifier |
+| **Ce que je ferai si vous ne dites rien** | Ce que l'agent a décidé pour vous, pourquoi, et l'autre façon de faire |
+| **Comment vous le verrez** | La première chose à faire pour le voir fonctionner |
+| **Attention** | Au-dessus des boutons : ce qu'on ne peut pas annuler, ou ce que d'autres personnes vont remarquer |
+| **Ce qui vient après** | Ce que vous avez demandé et que cet Intent laisse pour plus tard |
+| À la fin, replié | **Problème**, **Ce que je laisse de côté**, **Ce qu'il faut respecter**, **Ce que j'ai trouvé** dans le projet et ce qu'a dit **Auto Check** |
 
-Un Intent dit quoi et pourquoi, jamais comment. Le comment revient à l'agent. Si vous devez imposer une partie du comment, mettez-la dans **Contraintes**. Dans un projet à plusieurs dépôts, **Dépôts** indique ceux que son travail modifie. L'agent les détecte en lisant le code ; vous les corrigez dans l'Intent, ou dans la Spec enregistrée tant qu'elle n'est pas construite. Sans eux, il n'est ni enregistré ni construit.
+Un Intent dit quoi et pourquoi, jamais comment. Si une partie du comment compte pour vous, dites-la : elle va dans **Ce qu'il faut respecter**. Quand un écran change de forme, l'agent ajoute un croquis sans que vous ayez à le demander. Avec plusieurs dépôts, la carte indique aussi ceux que le travail modifie.
 
-## Accepter les critères
+## Répondre à ce qu'il vous revient de décider
 
-Les critères sont à vous. L'agent propose leur formulation, marquée **Rédigé par l'agent** ; aucun ne compte tant que vous ne l'avez pas accepté avec **Accepter** (**Accepter les N en attente** les prend tous). Vous pouvez en modifier, en retirer ou **Ajouter un critère**.
+Chaque question vient avec les réponses qui conviennent à votre projet, et avec un exemple chiffré quand c'est utile. Choisissez-en une, écrivez la vôtre dans **Autre chose…**, ou choisissez **Laisser l'agent décider**. Ce que votre réponse ajoute ou retire se lit juste sous la question. Si elle change quelque chose qui n'était pas préparé, l'agent l'écrit et le tout est relu ; si vous dites oui entre-temps, votre oui attend cette lecture.
 
-Chaque critère a un type :
+Une réponse n'est **Recommandée** que si vos propres mots ou votre projet la demandent, ou si presque tout le monde la choisirait. Si vous ne touchez pas à la question, votre oui retient celle-là, et la carte le dit à côté des boutons. Quand chaque réponse vous donnerait quelque chose de différent, aucune n'est recommandée et la question vous attend : tant que vous n'y avez pas répondu, rien n'est enregistré ni construit.
 
-- **Vérifiable** : un test ou une preuve le montrera.
-- **À vous de juger** : vous seul pouvez dire s'il est rempli, par exemple « ça paraît calme ». Il ne retient jamais une livraison ; la livraison le liste pour que vous le regardiez.
+## Changer ce qui ne vous convient pas
 
-## Régler les questions ouvertes
+- **Ce que l'agent a décidé** : choisissez l'autre façon, ou écrivez ce que vous voulez à la place. **Laisser comme c'était** revient à ce que l'agent avait décidé.
+- **Un critère** : réécrivez-le, retirez-le, ou choisissez **Ajouter un critère**.
+- **Tout le reste** : réécrivez-le sur la carte, ou dites-le à l'agent dans la conversation.
 
-Répondez à chaque question, ou choisissez **À toi de décider** : l'agent tranchera pendant la construction et notera pourquoi.
+Ce que vous changez à la main est relu avant d'être construit. Si l'agent reformule quelque chose que vous aviez écrit, la carte montre ce qui était écrit avant.
 
-## Vérifier avec un lecteur neuf
+Certains critères, vous seul pouvez en juger, par exemple « ça paraît calme ». Ils portent la mention **À vous de juger** et ne retiennent jamais une livraison : la livraison les liste pour que vous les regardiez.
 
-Avant l'enregistrement, Specrails donne l'Intent à un lecteur neuf : un autre modèle qui n'a pas vu votre conversation, exactement comme le recevrait un agent qui le construit seul. Le lecteur signale les critères vagues, les parties du résultat qu'aucun critère ne couvre et tout ce qu'il devrait deviner. Il peut suggérer de scinder un Intent qui contient deux résultats indépendants.
+Un Intent peut continuer dans une autre mission : ouvrez-en une et demandez-le par son numéro, par exemple #12. Dès lors il se trouve là-bas, et la mission d'où il vient indique où il est parti.
 
-Chaque remarque se place à côté de ce qu'elle concerne. **Utiliser la suggestion**, **Ajouter comme critère**, réécrivez vous-même, ou choisissez **C'est bien ainsi**. Une remarque qui pose une question a son propre champ de réponse : écrivez votre réponse, ou choisissez **Laissez-le à l’agent**. Dans les deux cas, elle devient l’une des questions ouvertes. L'agent de la conversation voit les mêmes remarques et peut aider à les régler. **Vérifier avec un lecteur neuf** le relit ; après la première lecture, seul ce qui a changé est relu.
+## Dire oui
 
-## Laisser faire Auto Check
+Un seul appui suffit pour accepter toute la carte et l'enregistrer comme Spec. Vous n'avez rien à accepter point par point.
 
-**Auto Check** règle tout pour vous, passe après passe, jusqu'à enregistrer la Spec. Il accepte les critères, laisse toutes les questions à l'agent, applique les suggestions du lecteur et fait relire ce qui a changé. Le bouton indique la passe en cours. Il fait au plus 4 passes, et chacune est un appel au modèle de la mission.
+- **Construire maintenant** : l'agent la construit dans cette conversation, avec vous.
+- **Le laisser se construire seul** : il part sur un rail, dans une mission à lui, et vous passez à autre chose. **Limites…** fixe le temps et l'argent qu'il peut utiliser au plus.
+- **Enregistrer seulement** : pour la construire un autre jour.
 
-Il lui faut un titre, un problème, un résultat et au moins un critère (et les dépôts, s'il y en a plusieurs). **Arrêter** l'interrompt, tout comme une modification de l'Intent ; ce qui était réglé reste. Si quelque chose ne peut pas être réglé sans vous, il s'arrête et le dit. À la fin, il liste les critères reformulés ou ajoutés et les questions laissées à l'agent : regardez-les avant de construire, car vous ne les avez pas encore lus.
+Le dire dans la conversation compte aussi : « vas-y », « laisse-le se construire ». La Spec garde les mots avec lesquels vous avez dit oui.
 
-Dans un plan avec plusieurs Intents, **Auto Check des N** fait de même avec tous, dans l'ordre, et enregistre chacun. Si l'un a besoin de vous, il le laisse et passe au suivant ; **Arrêter** met fin à tout le parcours. Chaque ligne indique ensuite ce qui a été réglé dans cette Spec. Il ne lance jamais le plan.
+**Annuler** retire votre oui tant que rien n'est construit. Voir [en direct ou seul](../building/1-live-or-alone.md).
 
-## L'enregistrer
+## Ce que fait Auto Check
 
-**Avant de pouvoir l'enregistrer** liste ce qui manque : un titre, un problème, un résultat, au moins un critère, des critères en attente de votre accord, des questions ni répondues ni laissées à l'agent, et des remarques du lecteur non réglées. Quand rien ne manque, **Enregistrer comme Spec**.
+Auto Check est un second lecteur. Il connaît ce que vous avez écrit, mais pas ce que l'agent vous a répondu. Il lit l'Intent comme le ferait un agent qui devrait le construire seul, et signale ce qui est vague, ce qu'aucun critère ne couvre et ce qu'il devrait deviner. L'agent de votre mission répond aux questions dont la réponse est déjà dans votre projet et corrige le reste ; ce que vous seul savez devient une question sur la carte. Auto Check lit deux fois au plus, et la seconde fois seulement ce qui a changé. Si l'Intent ne peut pas être lu, la carte dit pourquoi et propose **Réessayer**. Quand la cause est passagère, comme une connexion perdue, l'accord que vous avez donné reste valable : la lecture est relancée toute seule, puis tout continue.
 
-Une Spec enregistrée reçoit son numéro et apparaît sur le Tableau. Ensuite, construisez-la : **La construire en direct** ou **Lancer sur un rail…**. Voir [en direct ou seul](../building/1-live-or-alone.md). Ou laissez-la enregistrée et construisez-la plus tard.
+Ce qu'il a réglé se trouve à la fin de la carte, sous **Auto Check**. S'il y a encore quelque chose qu'il changerait, choisissez **L'utiliser**, **Laisser l'agent s'en charger** ou **C'est bien ainsi**. Vous pouvez aussi dire oui avec cela en suspens. Si cela apparaît pendant que votre oui attend la lecture, la carte vous le montre d'abord et demande un second appui.
+
+**Lancer Auto Check et l'enregistrer**, dans **Plus d'actions** tant qu'il reste quelque chose à régler, continue sans vous : il retient les réponses recommandées, règle ce qui est signalé et enregistre la Spec. Il ne commence pas à construire, et il s'arrête s'il reste quelque chose que vous seul pouvez trancher.
+
+## Petits changements
+
+Quand l'agent voit qu'il y a peu à faire, la carte indique **Petit changement** et elle est plus courte. Le reste est sous **Détails**, qui indique combien de décisions l'agent a prises pour vous. Il est lu une fois et construit avec moins de cérémonie, mais avec les mêmes garanties : sa propre copie, une preuve pour chaque critère, une revue indépendante et une pull request. **Y regarder de plus près** le traite comme n'importe quel autre.
 
 ## Un plan de plusieurs Specs
 
-Pour quelque chose de plus gros, l'agent peut présenter plusieurs Intents dans l'ordre : un plan. Une bande au-dessus de la zone de message l'affiche (**Plan de N Specs**). Chaque Intent est accepté, relu et enregistré comme n'importe quel autre. Une fois tous enregistrés, le plan peut être lancé comme une [chaîne](../building/4-chains.md).
+Pour quelque chose de plus gros, l'agent définit la première partie, que vous pourrez utiliser dès qu'elle sera terminée, et range tout ce que vous avez nommé d'autre dans **Ce qui vient après**. Avec **Définir aussi cela**, sous cette liste, il écrit le reste et vous avez un plan : plusieurs Intents dans l'ordre, à commencer par celui que vous avez sous les yeux, tel que vous l'avez laissé. Vous pouvez accepter celui-là sans attendre les autres. Une seule carte montre les étapes du plan, chacune avec ce que vous pourrez faire quand elle sera terminée, et ce que vous devez décider pour commencer. Ce que demandent les étapes suivantes et ce que l'agent a décidé tiennent chacun sur une ligne, qui s'ouvre. Ouvrez une étape pour la lire en entier ou la modifier. Ce que plusieurs étapes demandent n'est demandé qu'une fois.
+
+**Construire le plan** l'accepte et commence par la première étape, ici avec vous ; les autres suivent seules, l'une après l'autre, comme une [chaîne](../building/4-chains.md). Celle qui a encore besoin d'une réponse de votre part l'attend quand vient son tour. **Le laisser se construire seul** les construit toutes sans vous, et **Enregistrer seulement** les laisse enregistrées.
 
 ## Des Specs sans conversation
 
-Un assistant connecté via [MCP](../integrations/5-mcp-server.md) peut aussi présenter un Intent. Il passe par les mêmes vérifications, et l'enregistrer reste votre décision. Une Spec plus ancienne sans critères s'ouvre comme un Intent la première fois que vous la construisez.
+Un assistant connecté via [MCP](../integrations/5-mcp-server.md) peut aussi présenter un Intent. Il est lu de la même façon, et le oui reste le vôtre. Une Spec plus ancienne sans critères s'ouvre comme un Intent la première fois que vous la construisez.

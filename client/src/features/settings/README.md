@@ -20,6 +20,7 @@ load every UI component. Changes to this surface require updating the boundary m
 - [context/LanguageContext.tsx](context/LanguageContext.tsx)
 - [context/ThemeContext.tsx](context/ThemeContext.tsx)
 - [lib/effects-prefs.ts](lib/effects-prefs.ts)
+- [lib/paired-phones.ts](lib/paired-phones.ts)
 - [lib/project-settings-section-ids.ts](lib/project-settings-section-ids.ts)
 - [lib/settings-registry.ts](lib/settings-registry.ts)
 - [lib/terminal-settings-events.ts](lib/terminal-settings-events.ts)

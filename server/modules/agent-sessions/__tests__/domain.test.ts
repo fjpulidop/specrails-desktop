@@ -89,6 +89,14 @@ describe('projection of a long session', () => {
     expect(restorableProjection({ ...saved, state: { ...state, subagents: [] } }, 's1', 100)).toBeNull()
     expect(restorableProjection(null, 's1', 100)).toBeNull()
   })
+
+  it('one saved before a turn was kept as its pieces is good when no turn was open', () => {
+    const { state } = run(backgroundRun)
+    const saved = JSON.parse(JSON.stringify({ version: 1, state })) as { version: number; state: ProjectionState }
+    expect(state.openTurn).toBeNull()
+    expect(restorableProjection(saved, 's1', state.lastSeq)).toEqual(state)
+    expect(restorableProjection({ ...saved, state: { ...state, openTurn: { turnId: 't', origin: 'user', startedAt: 'now' } } }, 's1', state.lastSeq)).toBeNull()
+  })
 })
 
 describe('surface-neutral projection', () => {

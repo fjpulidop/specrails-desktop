@@ -6,7 +6,7 @@
   "loading": "プロジェクトを確認しています…",
   "empty": {
     "title": "未対応の項目はありません",
-    "description": "すべてのプロジェクトで、停止した Spec や承認待ちの Spec、待機中のチェーン、上限に達した項目がここに表示されます。"
+    "description": "すべてのプロジェクトで、承認待ちの Intent や Spec、停止した Spec、待機中のチェーン、上限に達した項目がここに表示されます。"
   },
   "error": {
     "title": "対応待ちを読み込めませんでした",
@@ -18,21 +18,39 @@
     "capReached": "作業を一時停止中",
     "stopped": "Spec が停止",
     "amendment": "基準の変更が求められています",
+    "intentWord": "Intent があなたの承認を待っています",
+    "planWord": "プランがあなたの承認を待っています",
+    "intentLapsed": "承認は先に進みませんでした",
+    "start": "開始できませんでした",
+    "intentAsks_one": "1 件の質問があなたの回答を待っています",
+    "intentAsks_other": "{{count}} 件の質問があなたの回答を待っています",
     "deliveryWord": "準備完了：あなたの承認待ち",
     "deliveryFindings": "レビューの指摘がまだ妨げています",
     "chainStopped": "停止した Spec を待つチェーン",
-    "chainHeld": "保留中のチェーン"
+    "chainHeld": "保留中のチェーン",
+    "finished": "プランが完了しました",
+    "abandoned": "どのコンピューターも実装していません"
   },
   "actions": {
     "open": "開く",
     "retry": "再試行",
     "raiseCap": "上限を引き上げる",
     "openMission": "ミッションを開く",
+    "openIntent": "Intent を開く",
+    "openPlan": "プランを開く",
     "openSpec": "Spec を開く",
     "openChain": "チェーンを開く"
   },
   "working": "処理中…",
   "rowLabel": "{{action}}：{{title}}",
+  "abandoned": "実装していた {{computer}} は、もうあなたのコンピューターではありません。ここで続けられます。",
+  "lapsed": {
+    "changed": "そのあとに内容が変わっています。もう一度読んでから決めてください",
+    "marks": "自動チェックには、まだ直したい点があります",
+    "unread": "内容を読み取れませんでした。もう一度承認すると、読み直します",
+    "decide": "開始する前に決めることがあります",
+    "building": "このミッションは別の Spec を実装中です"
+  },
   "snooze": {
     "hour": "1 時間後に通知",
     "tomorrow": "明日まで後で通知"
@@ -85,7 +103,8 @@
   "attempt": "試行 {{number}}",
   "chain": {
     "progress": "レール {{total}} 件中 {{done}} 件完了",
-    "specs": "{{total}} 件中 {{done}} 件の Spec が完了"
+    "specs": "{{total}} 件中 {{done}} 件の Spec が完了",
+    "unmerged": "未マージ"
   },
   "missionCard": {
     "networkWait": "接続が切れました · 対応が必要"

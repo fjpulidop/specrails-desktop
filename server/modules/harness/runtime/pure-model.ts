@@ -5,8 +5,8 @@
 import { createInterface } from 'readline'
 import treeKill from 'tree-kill'
 import { getAdapter } from '../../../providers'
-import { buildProviderEnv, parseStreamEvents, pureOutputToolPolicy } from '../../../providers/runtime'
-import type { AdapterEvent, SpawnOptions } from '../../../providers/types'
+import { buildProviderEnv, parseStreamEvents, pureOutputToolPolicy, reasoningEffortsForModel } from '../../../providers/runtime'
+import type { AdapterEvent, ReasoningEffort, SpawnOptions } from '../../../providers/types'
 import { spawnAiCli } from '../../../util/cli-prompt'
 import { trackTransientChild } from '../../../transient-children'
 import { resolveProjectExecution } from '../../../workspace-resolution'
@@ -23,6 +23,8 @@ export interface PureModelRequest {
   project: { slug: string; path: string }
   provider: string
   model: string
+  /** How much it thinks before it answers. Absent, or one that this model does not take: what is usual for it. */
+  effort?: ReasoningEffort
   systemPrompt: string
   userPrompt: string
   signal?: AbortSignal
@@ -44,9 +46,9 @@ export interface PureModelResult extends PureModelUsage {
   text: string
 }
 
-/** Error raised by the runner; `partial` carries usage billed before failing. */
+/** Error raised by the runner; `partial` carries usage billed before failing. `timedOut`: the provider had not answered in time. */
 export class PureModelError extends Error {
-  constructor(message: string, readonly partial?: PureModelUsage) {
+  constructor(message: string, readonly partial?: PureModelUsage, readonly timedOut = false) {
     super(message)
     this.name = 'PureModelError'
   }
@@ -65,6 +67,7 @@ export const runPureModel: PureModelRunner = (request) => {
     model: request.model,
     maxTurns: 1,
     toolPolicy,
+    ...(request.effort && reasoningEffortsForModel(adapter, request.model).includes(request.effort) ? { reasoning_effort: request.effort } : {}),
   }
   const args = adapter.buildArgs('spec-gen', options)
   // Same cwd/env contract as spec generation (relocated ⇒ workspace).
@@ -112,17 +115,17 @@ export const runPureModel: PureModelRunner = (request) => {
         try { child.kill('SIGTERM') } catch { /* best effort */ }
       }
     }
-    const fail = (message: string, killChild = false): void => {
+    const fail = (message: string, killChild = false, timedOut = false): void => {
       if (settled) return
       settled = true
       clearTimeout(timer)
       request.signal?.removeEventListener('abort', onAbort)
       if (killChild) kill()
-      reject(new PureModelError(message, usage()))
+      reject(new PureModelError(message, usage(), timedOut))
     }
     const timeoutMs = request.timeoutMs ?? PURE_MODEL_TIMEOUT_MS
     const onAbort = (): void => fail(`${request.label} aborted`, true)
-    const timer = setTimeout(() => fail(`${request.label} timed out after ${timeoutMs} ms`, true), timeoutMs)
+    const timer = setTimeout(() => fail(`${request.label} timed out after ${timeoutMs} ms`, true, true), timeoutMs)
     if (typeof timer.unref === 'function') timer.unref()
     request.signal?.addEventListener('abort', onAbort, { once: true })
 

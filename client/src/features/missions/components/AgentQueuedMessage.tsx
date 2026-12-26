@@ -8,7 +8,8 @@ import { useAgentChat, type AgentQueuedItem } from '../context/AgentChatContext'
 import { useIsStreaming } from '../hooks/useAgentLive'
 import { composerDrafts, composerReferenceDrafts, writeComposerDraft } from '../lib/agent-composer-drafts'
 import type { AgentAttachment } from '../lib/agent-api'
-import { AgentAttachmentChips, AgentContextInlineTokens } from './AgentMessage'
+import { AgentAttachmentChips } from './AgentAttachments'
+import { AgentContextInlineTokens } from './AgentMessage'
 import { AgentDeliveryReceipt } from './AgentDeliveryReceipt'
 
 import { notifyError } from '../../../lib/notify-error'
@@ -20,7 +21,7 @@ export function AgentQueuedMessage({ item, conversationId, attachments, onEdit }
   onEdit: (queueId: string) => void
 }) {
   const { t } = useTranslation('agent')
-  const { steerQueuedMessage, removeQueuedMessage, send } = useAgentChat()
+  const { active, steerQueuedMessage, removeQueuedMessage, send } = useAgentChat()
   const streamingRef = useRef(false)
   streamingRef.current = useIsStreaming()
   const [menuOpen, setMenuOpen] = useState(false)
@@ -28,7 +29,8 @@ export function AgentQueuedMessage({ item, conversationId, attachments, onEdit }
   const busyRef = useRef(false)
   const menuRef = useRef<HTMLDivElement>(null)
   const promoted = item.deliveryMode === 'steer'
-  const locked = busy || promoted
+  // Another computer has the mission: what still waits here is only read.
+  const locked = busy || promoted || !!active?.elsewhere
 
   useEffect(() => {
     if (!menuOpen) return
@@ -115,7 +117,10 @@ export function AgentQueuedMessage({ item, conversationId, attachments, onEdit }
           <AgentAttachmentChips conversationId={conversationId} attachments={attachments} />
         </div>
         <div className="flex items-center justify-end gap-1 border-t border-border/40 px-2 py-1.5">
-          <div className="mr-auto pl-1.5"><AgentDeliveryReceipt receipt={item.deliveryReceipt ?? 'sent'} /></div>
+          <div className="mr-auto flex items-center gap-1.5 pl-1.5">
+            {item.surface === 'mcp' && <span className="text-caption">{t('mcp.viaMcp')}</span>}
+            <AgentDeliveryReceipt receipt={item.deliveryReceipt ?? 'sent'} />
+          </div>
           <button type="button" disabled={locked} onClick={() => void perform('steer')} title={lockedHint ?? t('queue.steerHint')}
             className={`flex items-center gap-1.5 rounded-md px-2 py-1 text-label hover:bg-foreground/5 disabled:opacity-40 ${FOCUS_RING}`}>
             <CornerUpRight className="h-3.5 w-3.5" />{t('queue.steer')}

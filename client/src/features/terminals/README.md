@@ -34,6 +34,10 @@ React, network or native-shell dependencies. Bind effects in hooks and adapters.
   sits in a hidden host and [TerminalViewport](components/terminal/TerminalViewport.tsx) reparents the active one into
   the panel and back. Never unmount xterm to hide a terminal.
 - **The server is the truth**: switching project re-reads `GET /terminals` and reconciles local handles against it.
+- **A terminal may be shared by the commands of a mission** (`create(…, { conversationId, shared, run })`), and then it stays
+  when one of them ends. [FollowedRun](lib/followed-run.ts) reads the output of each from the rows of the real terminal, with
+  its colours and progress bars resolved: the socket's `command` frames, applied in their place among the bytes (`whenRead`),
+  say between which rows. A command with a terminal of its own reads all of it, and ends with it.
 - Inside a mission the terminal is a tab of its column ([MissionTerminalTabs](../missions/components/MissionTerminalTabs.tsx)); the bottom panel and its status-bar toggle remain only where no mission is open ([terminal-placement](../../lib/terminal-placement.ts)).
 - Panel visibility and height are per project in `localStorage`.
 - xterm and its addons load on demand ([xterm-runtime](lib/xterm-runtime.ts)); the app shell never ships them.

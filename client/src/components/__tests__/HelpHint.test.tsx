@@ -30,7 +30,7 @@ describe('HelpHint', () => {
 
   it('link variant reads "Learn more" but keeps the topic in its accessible name', () => {
     render(<HelpHint topic="glossarySpec" variant="link" />)
-    const button = screen.getByRole('button', { name: 'Learn more about specs' })
+    const button = screen.getByRole('button', { name: 'Learn more about Specs' })
     expect(button).toHaveTextContent('Learn more')
   })
 

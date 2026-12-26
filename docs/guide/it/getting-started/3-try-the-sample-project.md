@@ -4,17 +4,17 @@ Il progetto di esempio ti fa vedere una Spec diventare una modifica consegnata p
 
 ## Crearlo
 
-Finché non hai progetti, **Provalo su un progetto di esempio** compare in due punti: nella schermata di benvenuto del Board e nella scheda **I tuoi progetti e missioni** del tour guidato. Sceglilo. Prima che succeda qualsiasi cosa, la finestra dice cosa crea (un piccolo gioco nel proprio repository Git, con tre Spec), dove (per impostazione predefinita `~/Specrails Samples/tic-tac-toe`; puoi scegliere un’altra cartella, e una cartella esistente non viene mai sovrascritta) e quanto costerebbe all’incirca costruirne una. Un importo in dollari compare solo quando il tuo provider fattura a consumo; con un piano in abbonamento dice che non c’è nessun costo aggiuntivo, e un motore locale non ha costi di API.
+Finché non hai progetti, **Provalo su un progetto di esempio** compare in due punti: nella schermata di benvenuto del Board e nella scheda **I tuoi progetti e missioni** del tour guidato. Sceglilo. Prima che succeda qualsiasi cosa, la finestra dice cosa crea (un piccolo gioco nel proprio repository Git, con tre Spec), dove (per impostazione predefinita `~/Specrails Samples/tic-tac-toe`; puoi scegliere un’altra cartella, e una cartella esistente non viene mai sovrascritta) e quanto costerebbe all’incirca costruirne una: una stima in dollari nel caso il tuo provider fatturi a consumo, nessun costo aggiuntivo se vede che hai un piano in abbonamento e nessun costo di API con un motore locale.
 
 Creare l’esempio non esegue nulla e non costa nulla. Scegli **Crea progetto di esempio** e arrivi sul Board.
 
 ## Seguire i tre passi
 
-Una piccola scheda guida indica il Board reale un passo alla volta. Puoi chiuderla; la pillola **Progetto di esempio** la riporta.
+Una piccola scheda guida indica il Board reale un passo alla volta. Puoi chiuderla; il pulsante **Progetto di esempio** la riporta.
 
-1. **La spec.** Ogni Spec dice cosa costruire e come sapere che è fatto.
-2. **Il rail.** **Esegui la prima spec** la lancia su un rail: un agente la costruisce da solo, dimostra ogni criterio di accettazione e la consegna. Si ferma e chiede prima di superare un piccolo limite di spesa.
-3. **La revisione.** Nulla viene unito da solo. Quando il rail consegna, la pull request della Spec ti aspetta.
+1. **La Spec.** Ogni Spec dice cosa costruire e come sapere che è fatto.
+2. **Il rail.** **Costruisci la prima Spec** la lancia su un rail: un agente la costruisce da solo, dimostra ogni criterio di accettazione e la consegna. Se andare avanti significasse infrangere una delle sue [regole](../building/2-rules-and-limits.md), si ferma e dice quale.
+3. **La revisione.** Nulla viene unito da solo. L’esempio non ha un remoto, quindi la modifica finita ti aspetta sul proprio branch, e **Unisci**, nella sua Spec, la integra. In un progetto che ne ha uno, ti aspetta come pull request.
 
 Se nessun provider è ancora installato e con accesso effettuato, ottieni invece **Guarda un'esecuzione registrata**: una riproduzione chiaramente indicata come tale, che non esegue nulla e non addebita nulla. Accedi a un provider, poi scegli **Controlla di nuovo** per costruirla davvero.
 

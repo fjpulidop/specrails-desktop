@@ -4,8 +4,10 @@
 // launch chain uses it to launch chunks through the ordinary rails launch
 // route — the single authority for its ~15 guards — so a chunk launch behaves
 // byte-identically to a dashboard launch and every 4xx becomes a typed reason.
+// Every call says who it is for (server/caller.ts): a route must never take it for the window.
 
 import { loadOrGenerateToken } from './auth'
+import { callerMark, type MarkedCaller } from './caller'
 
 type InternalApiMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
@@ -23,19 +25,22 @@ export interface InternalApi {
 
 interface InternalApiDeps {
   port: number
+  caller: MarkedCaller
   fetchImpl?: typeof fetch
   token?: () => string
 }
 
+/** What a call of the app to itself carries: the master token and who it is for. */
+export const internalHeaders = (caller: MarkedCaller, token: () => string = loadOrGenerateToken): Record<string, string> => ({ Authorization: `Bearer ${token()}`, ...callerMark(caller) })
+
 export function createInternalApi(deps: InternalApiDeps): InternalApi {
   const fetchImpl = deps.fetchImpl ?? fetch
-  const token = deps.token ?? loadOrGenerateToken
   return {
     async call(method, path, body) {
       const res = await fetchImpl(`http://127.0.0.1:${deps.port}/api${path}`, {
         method,
         headers: {
-          Authorization: `Bearer ${token()}`,
+          ...internalHeaders(deps.caller, deps.token),
           ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
         },
         body: body !== undefined ? JSON.stringify(body) : undefined,

@@ -24,6 +24,8 @@ export type PrMergeState =
   | 'checking'
   | 'merged'
   | 'closed'
+  /** It is not of a repository of the project: nothing is asked about it, and nothing is done to it (`pr-repository.ts`). */
+  | 'foreign'
   /** GitHub could not be asked. */
   | 'unknown'
 
@@ -47,8 +49,11 @@ export type PrMergeOutcome =
 
 const VIEW_FIELDS = 'number,state,isDraft,mergeable,mergeStateStatus,reviewDecision,headRefOid,baseRefName,statusCheckRollup'
 
+/** One of which nothing was read. */
+const unread = (prUrl: string, state: 'unknown' | 'foreign'): PrMergeability => ({ url: prUrl, number: numberOf(prUrl), state, draft: false, headSha: null, base: null, failing: [] })
+
 export async function readPrMergeability(exec: Exec, cwd: string, prUrl: string): Promise<PrMergeability> {
-  const unknown: PrMergeability = { url: prUrl, number: numberOf(prUrl), state: 'unknown', draft: false, headSha: null, base: null, failing: [] }
+  const unknown = unread(prUrl, 'unknown')
   let view: Record<string, unknown>
   try {
     const result = await exec.run('gh', ['pr', 'view', prUrl, '--json', VIEW_FIELDS], cwd)
@@ -133,7 +138,10 @@ export async function mergePullRequest(exec: Exec, cwd: string, prUrl: string, e
   return after.state === 'closed' ? { merged: false, reason: 'closed' } : { merged: false, queued: true }
 }
 
-/** Reading and merging through `gh`, from `cwd` (the project's checkout). */
-export function prMergePorts(exec: Exec, cwd: string): { read(prUrl: string): Promise<PrMergeability>; merge(prUrl: string, headSha: string): Promise<PrMergeOutcome> } {
-  return { read: prUrl => readPrMergeability(exec, cwd, prUrl), merge: (prUrl, headSha) => mergePullRequest(exec, cwd, prUrl, headSha) }
+/** Reading and merging through `gh`, from `cwd` (the project's checkout), those of the project's repositories (`isOurs`) and no other. */
+export function prMergePorts(exec: Exec, cwd: string, isOurs: (prUrl: string) => Promise<boolean>): { read(prUrl: string): Promise<PrMergeability>; merge(prUrl: string, headSha: string): Promise<PrMergeOutcome> } {
+  return {
+    read: async prUrl => await isOurs(prUrl) ? readPrMergeability(exec, cwd, prUrl) : unread(prUrl, 'foreign'),
+    merge: async (prUrl, headSha) => await isOurs(prUrl) ? mergePullRequest(exec, cwd, prUrl, headSha) : { merged: false, reason: 'foreign' },
+  }
 }

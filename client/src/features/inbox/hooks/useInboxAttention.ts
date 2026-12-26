@@ -13,7 +13,7 @@ import type { AttentionCopy, AttentionCopyKind } from '../../../lib/attention/at
 import { isMissionOnScreen } from '../../../lib/attention/mission-screen'
 import { isMainFocused } from '../../../lib/attention/window-focus'
 import { INBOX_PARAM, SPEC_PARAM } from '../../../lib/places'
-import { inboxItemText } from '../lib/inbox-item-text'
+import { inboxItemText, inboxItemTitle } from '../lib/inbox-item-text'
 import { attentionCategoryOf, inboxItemKey, inboxSpecId, planAnnouncements, readAnnounced, writeAnnounced, type InboxItem } from '../lib/inbox-model'
 
 /** The notification of an item: its kind as the title, then project · item · why, worded exactly like the inbox row. */
@@ -26,13 +26,15 @@ export function inboxAttentionText(item: InboxItem): { title: string; body: stri
 /** What the item is, for the return toast: its kind, project and title ("Alpha · Add login is ready for review"). */
 export function inboxAttentionCopy(item: InboxItem): AttentionCopy {
   const kind: AttentionCopyKind = item.kind === 'amendment' ? 'question'
+    : item.kind === 'intent' ? (item.intent?.asks ? 'question' : 'review')
     : item.kind === 'delivery' ? 'review'
     : item.kind === 'stopped' ? 'stopped'
     : item.kind === 'chain' ? (item.chain?.standing === 'held' ? 'held' : 'stopped')
     : item.kind === 'limit' ? 'paused'
+    : item.kind === 'finished' ? 'done'
     : 'generic'
   // A reached limit is about the project's spending, not one Spec.
-  return { kind, project: item.projectName, subject: item.kind === 'limit' ? null : item.title }
+  return { kind, project: item.projectName, subject: item.kind === 'limit' ? null : inboxItemTitle(item, i18n.t.bind(i18n)) }
 }
 
 /**
@@ -45,6 +47,16 @@ export function inboxItemOnScreen(item: InboxItem, location: { pathname: string;
   if (item.action !== 'open-spec') return false
   const specId = inboxSpecId(item)
   return specId !== null && params.get(SPEC_PARAM) === String(specId)
+}
+
+/**
+ * What an item is about: of the same subject only one notice is given. A Spec that stopped, or that asks to change a criterion,
+ * is named as in `useSpecNotifications`, which tells of it too. Every project numbers its own Specs and chains; a limit of the
+ * whole app is one, whichever project tells of it.
+ */
+function subjectOf(item: InboxItem, category: string): string {
+  if (item.kind === 'stopped' || item.kind === 'amendment') return `${item.kind === 'stopped' ? 'stopped' : 'question'}:spec:${item.projectId}:${item.subjectId}`
+  return `${category}:${item.kind}:${item.limit?.scope === 'desktop' ? '' : `${item.projectId}:`}${item.subjectId}`
 }
 
 interface InboxAttentionInput {
@@ -80,7 +92,7 @@ export function useInboxAttention({ status, snapshot, visible, locationRef, open
       const category = attentionCategoryOf(item)
       const event: AttentionEvent = {
         key: `inbox:${inboxItemKey(item)}`,
-        subjectKey: `${category}:${item.kind}:${item.subjectId}`,
+        subjectKey: subjectOf(item, category),
         category,
         projectId: item.projectId,
         title,

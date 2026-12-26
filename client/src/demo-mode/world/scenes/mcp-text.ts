@@ -17,24 +17,25 @@ export interface McpSceneText {
     done: string
   }
   idea: {
-    /** What the agent asks the mission for, and what the mission answers when the Intent is written. */
-    message: string; found: string
+    /** What the agent asks the mission for, what the mission says before it looks, and what it answers when the Intent is written. */
+    message: string; looks: string; found: string
     /** Followed by the criteria, one per line. */
     relay: string; question: string
     already: string
   }
-  build: { onRail: string; done: string; already: string }
+  /** `declined`: they said no when they were asked. */
+  build: { onRail: string; done: string; already: string; declined: string }
   /** {spec}, {reason} and {pull} are what the app says. */
   waiting: { stopped: string; ready: string; nothing: string }
   merge: { done: string; declined: string; notReady: string }
   anything: string
-  /** The Spec the idea becomes. */
-  again: RailsSceneText['dates']
+  /** The Spec the idea becomes. `shown`: how each of its criteria is, in the same order. */
+  again: RailsSceneText['dates'] & { shown: string[] }
 }
 
 const en: McpSceneText = {
   ask: {
-    launch: 'Launch the "Order notices" chain and tell me as each Spec is ready', idea: 'I want customers to be able to repeat an order with one click', build: 'Yes, save it and build it by itself',
+    launch: 'Launch the "Order notices" chain and tell me as each Spec is ready', idea: 'I want customers to be able to repeat an order with one click', build: 'Yes, leave it to build alone',
     waiting: 'What is waiting for me?', mergeChain: 'Merge the pull request of the chain', mergeAgain: 'Merge that pull request', mergeInvoice: 'Merge the invoice pull request',
   },
   no: 'No',
@@ -48,15 +49,17 @@ const en: McpSceneText = {
   },
   idea: {
     message: 'Customers should be able to repeat an earlier order with one click.',
-    found: 'I looked at the orders page. The Intent is written: a button in each past order that fills the cart again, and says what is no longer sold.',
+    looks: 'First I will look at how orders and the cart work today.',
+    found: 'The cart already knows how to add several products at once, and repeating an order can use that. The Intent is ready: there is nothing in it you have to decide.',
     relay: 'The mission looked at the code and wrote the Intent. This is how we will know it is done:',
-    question: 'Shall I save it as a Spec and have it built by itself?',
+    question: 'Shall I leave it to build alone?',
     already: 'That Intent is already written. You can see it on the board: "{spec}".',
   },
   build: {
     onRail: 'It is on a rail. The agent builds it alone, within the limits of the project. I will wait for it.',
     done: '"{spec}" is ready, in pull request #{pull}: every criterion has its proof. Shall I merge it?',
     already: 'That Spec has already been launched. You can follow it in the rails.',
+    declined: 'All right, nothing is built. The Intent stays as it is.',
   },
   waiting: {
     stopped: '"{spec}" has stopped and needs you: {reason}', ready: 'Besides, "{spec}" is delivered and its checks pass: pull request #{pull} can be merged.', nothing: 'Nothing is waiting for you right now.',
@@ -66,6 +69,7 @@ const en: McpSceneText = {
   again: {
     title: 'Repeat an earlier order', problem: 'Whoever orders the same every month has to look for each product again.', outcome: 'An earlier order can be repeated with one click.',
     criteria: ['Every past order has an "Order again" button that fills the cart with its products.', 'What is no longer sold is left out, and the customer is told.'],
+    shown: ['A test presses it and finds the same products in the cart.', 'A test repeats an order with a product that is no longer sold and reads the notice.'],
     steps: [{ name: 'Fill the cart from an order', says: 'The cart already knows how to add several products at once. I use that.' }, { name: 'Add the "Order again" button', says: 'Now the button, in the list of orders and in each order.' }],
     review: 'Prices are today\'s, not those of the old order, and what is no longer sold is left out. No finding blocks.',
   },
@@ -73,7 +77,7 @@ const en: McpSceneText = {
 
 const es: McpSceneText = {
   ask: {
-    launch: 'Lanza la cadena «Avisos de pedidos» y avísame cuando cada Spec esté lista', idea: 'Quiero que los clientes puedan repetir un pedido con un clic', build: 'Sí, guárdala y que se construya sola',
+    launch: 'Lanza la cadena «Avisos de pedidos» y avísame cuando cada Spec esté lista', idea: 'Quiero que los clientes puedan repetir un pedido con un clic', build: 'Sí, que se construya solo',
     waiting: '¿Qué me está esperando?', mergeChain: 'Fusiona la pull request de la cadena', mergeAgain: 'Fusiona esa pull request', mergeInvoice: 'Fusiona la pull request de la factura',
   },
   no: 'No',
@@ -87,15 +91,17 @@ const es: McpSceneText = {
   },
   idea: {
     message: 'Los clientes tienen que poder repetir un pedido anterior con un clic.',
-    found: 'He mirado la página de pedidos. El Intent está escrito: un botón en cada pedido anterior que vuelve a llenar el carrito y avisa de lo que ya no se vende.',
+    looks: 'Primero miro cómo funcionan hoy los pedidos y el carrito.',
+    found: 'El carrito ya sabe añadir varios productos a la vez, y repetir un pedido puede aprovecharlo. El Intent está listo: no tienes que decidir nada.',
     relay: 'La misión ha mirado el código y ha escrito el Intent. Así sabremos que está hecho:',
-    question: '¿Lo guardo como Spec y que se construya sola?',
+    question: '¿Dejo que se construya solo?',
     already: 'Ese Intent ya está escrito. Lo tienes en el tablero: «{spec}».',
   },
   build: {
     onRail: 'Ya está en un rail. El agente la construye solo, dentro de los límites del proyecto. Espero a que termine.',
     done: '«{spec}» está lista, en la pull request #{pull}: cada criterio tiene su prueba. ¿La fusiono?',
     already: 'Esa Spec ya se ha lanzado. Puedes seguirla en los rails.',
+    declined: 'De acuerdo, no se construye nada. El Intent se queda como está.',
   },
   waiting: {
     stopped: '«{spec}» se ha parado y te necesita: {reason}', ready: 'Además, «{spec}» está entregada y sus comprobaciones pasan: la pull request #{pull} se puede fusionar.', nothing: 'Ahora mismo no hay nada que te espere.',
@@ -105,6 +111,7 @@ const es: McpSceneText = {
   again: {
     title: 'Repetir un pedido anterior', problem: 'Quien pide lo mismo cada mes tiene que volver a buscar cada producto.', outcome: 'Un pedido anterior se puede repetir con un clic.',
     criteria: ['Cada pedido anterior tiene un botón «Pedir de nuevo» que llena el carrito con sus productos.', 'Lo que ya no se vende se queda fuera, y se avisa al cliente.'],
+    shown: ['Un test lo pulsa y encuentra los mismos productos en el carrito.', 'Un test repite un pedido con un producto que ya no se vende y lee el aviso.'],
     steps: [{ name: 'Llenar el carrito desde un pedido', says: 'El carrito ya sabe añadir varios productos a la vez. Lo aprovecho.' }, { name: 'Añadir el botón «Pedir de nuevo»', says: 'Ahora el botón, en la lista de pedidos y en cada pedido.' }],
     review: 'Los precios son los de hoy, no los del pedido antiguo, y lo que ya no se vende se queda fuera. Ningún hallazgo bloquea.',
   },

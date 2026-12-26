@@ -1,18 +1,23 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Cloud, FolderInput, FolderOpen, Plus } from 'lucide-react'
+import { Cloud, FolderDown, FolderInput, FolderOpen, Plus } from 'lucide-react'
 import { Button } from '../../../components/ui/button'
 import { ConfirmDialog } from '../../../components/ui/confirm-dialog'
 import { OverflowActions } from '../../../components/ui/overflow-actions'
+import { RunStateGlyph } from '../../../components/ui/run-state/run-state-glyph'
 import { useDesktop } from '../../../hooks/useDesktop'
 import { SettingsCard } from '../../settings/components/SettingsCard'
 import { useCloud } from '../hooks/useCloud'
 import { useCloudAction } from '../hooks/useCloudAction'
 import { cloudApi } from '../lib/cloud-api'
-import { problemWords, profileName, sinceWords, syncWords } from '../lib/cloud-words'
+import { openingWords, problemWords, profileName, sinceWords, syncWords } from '../lib/cloud-words'
 import type { CloudProjectView, ProfileView } from '../lib/types'
+import { MissingDialog } from './MissingHere'
 import { NameDialog } from './NameDialog'
+import { OpenProfileDialog } from './OpenProfileDialog'
 import { OpenProjectDialog } from './OpenProjectDialog'
+import { openingState } from './ProfileOpening'
+import { ProfileWays } from './ProfileWays'
 import { ShareProjectDialog } from './ShareProjectDialog'
 
 /** The profiles, one card each with its projects, and a new one. */
@@ -37,11 +42,14 @@ function ProfileCard({ profile }: { profile: ProfileView }) {
   const cloud = useCloud()
   const { projects: here } = useDesktop()
   const { busy, run } = useCloudAction()
-  const [open, setOpen] = useState<'rename' | 'delete' | 'share' | null>(null)
+  const [open, setOpen] = useState<'rename' | 'delete' | 'share' | 'all' | 'missing' | null>(null)
   const [opening, setOpening] = useState<CloudProjectView | null>(null)
   const [stopping, setStopping] = useState<{ how: 'leave' | 'remove'; project: CloudProjectView } | null>(null)
   const name = profileName(t, profile)
   const projects = cloud.projects.filter(({ profileId }) => profileId === profile.id)
+  const notHere = projects.filter(({ projectId }) => !here.some(({ id }) => id === projectId)).length
+  // The way back to it, while it runs or has something to say.
+  const all = cloud.opening?.profileId === profile.id ? cloud.opening : null
   const { problem, at, state } = profile.sync
   // Up to date is now, whenever the last change came: only when it stopped is the time worth telling.
   const stopped = at !== null && (state === 'offline' || state === 'attention')
@@ -55,9 +63,11 @@ function ProfileCard({ profile }: { profile: ProfileView }) {
       description={[syncWords(t, profile), stopped ? t('sync.lastTime', { when: sinceWords(at) }) : ''].filter(Boolean).join(' · ')}
       action={<OverflowActions label={t('profiles.actions', { profile: name })} disabled={busy !== null} testId={`profile-more-${profile.id}`} items={[
         ...(profile.name === null ? [] : [{ id: 'rename', label: t('rename'), onSelect: () => setOpen('rename'), testId: `profile-rename-${profile.id}` }]),
+        ...(notHere < projects.length ? [{ id: 'missing', label: t('missing.title'), onSelect: () => setOpen('missing'), testId: `profile-missing-${profile.id}` }] : []),
         { id: 'delete', label: t('profiles.delete'), destructive: true, onSelect: () => setOpen('delete'), testId: `profile-delete-${profile.id}` },
       ]} />}>
       {problem && <p role="status" className="text-body text-accent-warning" data-testid={`profile-problem-${profile.id}`}>{problemWords(t, problem, projects.map((project) => project.name))}</p>}
+      <ProfileWays profile={profile} />
       {projects.length ? (
         <ul className="divide-y divide-border">
           {projects.map((project) => {
@@ -78,13 +88,22 @@ function ProfileCard({ profile }: { profile: ProfileView }) {
         </ul>
       ) : <p className="text-body text-muted-foreground">{t('projects.empty')}</p>}
       {profile.name !== null && (
-        <Button type="button" variant="outline" size="sm" disabled={busy !== null} onClick={() => setOpen('share')} data-testid={`profile-share-${profile.id}`}>
-          <FolderInput className="mr-1.5 h-3.5 w-3.5" aria-hidden />{t('profiles.moveHere')}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" size="sm" disabled={busy !== null} onClick={() => setOpen('share')} data-testid={`profile-share-${profile.id}`}>
+            <FolderInput className="mr-1.5 h-3.5 w-3.5" aria-hidden />{t('profiles.moveHere')}
+          </Button>
+          {(all || notHere > 1) && (
+            <Button type="button" variant="outline" size="sm" onClick={() => setOpen('all')} data-testid={`profile-open-all-${profile.id}`}>
+              {all ? <RunStateGlyph state={openingState(all)} className="mr-1.5" /> : <FolderDown className="mr-1.5 h-3.5 w-3.5" aria-hidden />}{all ? openingWords(t, all, name) : t('openAll.action')}
+            </Button>
+          )}
+        </div>
       )}
       {open === 'rename' && <NameDialog open onOpenChange={() => setOpen(null)} title={t('profiles.renameTitle')} label={t('profiles.new.label')} initial={profile.name ?? ''} confirmLabel={t('common:actions.save')} busy={busy !== null}
         onSubmit={(next) => void run('rename', () => cloudApi.renameProfile(profile.id, next)).then((done) => { if (done) setOpen(null) })} />}
       {open === 'share' && <ShareProjectDialog profile={profile} onClose={() => setOpen(null)} />}
+      {open === 'all' && <OpenProfileDialog profile={profile} onClose={() => setOpen(null)} />}
+      {open === 'missing' && <MissingDialog profile={profile} onClose={() => setOpen(null)} />}
       {opening && <OpenProjectDialog project={opening} onClose={() => setOpening(null)} />}
       <ConfirmDialog open={open === 'delete'} onOpenChange={() => setOpen(null)} busy={busy !== null} title={t('profiles.deleteTitle', { profile: name })} description={t('profiles.deleteBody')} confirmLabel={t('profiles.delete')}
         onConfirm={async () => { await run('delete', () => cloudApi.deleteProfile(profile.id)); setOpen(null) }} testId="delete-profile-dialog" confirmTestId="delete-profile-confirm" />

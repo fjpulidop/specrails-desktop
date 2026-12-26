@@ -10,6 +10,7 @@ import {
   type RuntimeCli, type RuntimeCliProvider, type RuntimeLocalProvider, type RuntimeProvider, type RuntimeProviderStatus,
 } from '../../lib/agent-runtime'
 import { isLocalEnginesEnabled } from '../../../../lib/feature-flags'
+import { useCloud } from '../../../cloud-profiles/hooks/useCloud'
 import { cn } from '../../../../lib/utils'
 import { Button } from '../../../../components/ui/button'
 import { ConnectionRow } from './ConnectionRow'
@@ -36,6 +37,7 @@ export function ProviderConnectionsCard() {
   const { t } = useTranslation('agentRuntime')
   const { t: tc } = useTranslation('common')
   const legacy = !isLocalEnginesEnabled()
+  const inCloud = useCloud((cloud) => cloud.enabled)
   const [rows, setRows] = useState<Row[] | null>(null)
   const [saved, setSaved] = useState<RuntimeProvider[] | null>(null)
   const [status, setStatus] = useState<Record<string, RuntimeProviderStatus>>({})
@@ -185,7 +187,7 @@ export function ProviderConnectionsCard() {
             {localRows.length === 0
               ? <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-card/30 px-4 py-8 text-center" data-testid="local-empty">
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-accent-highlight/30 bg-accent-highlight/10 text-accent-highlight"><Server className="h-5 w-5" aria-hidden /></span>
-                <p className="max-w-md text-xs text-muted-foreground">{t('providers.emptyLocalPitch')}</p>
+                <p className="max-w-md text-xs text-muted-foreground">{t('providers.emptyLocalPitch')}{inCloud && <> {t('providers.emptyLocalPitchCloud')}</>}</p>
                 {addLocalButton}
               </div>
               : <div className="space-y-3">

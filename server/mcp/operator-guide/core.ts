@@ -12,12 +12,13 @@ export const TOPIC_PLATFORM_MODEL = `# Platform model
   are relative to their repository and the same path may exist in several:
   pass \`repository\` on code and Git reads when there is more than one.
 - **Mission**: a conversation with an agent (\`mission:<id>\`). It has two
-  phases: it defines an Intent with the person, and once the person saves it
-  as a Spec and starts its build, the same conversation can build it.
-- **Intent**: what the person wants, written as a Spec that is not saved yet:
-  title, problem, outcome, criteria, constraints, out of scope, open questions.
-  It says what and why, never how.
-- **Spec** (\`spec:<project>/<n>\`): a saved Intent. Its criteria (\`C1\`, \`C2\`…)
+  phases: it defines an Intent with the person, and once they agree to it the
+  same conversation can build it.
+- **Intent**: what the person wants, as a Spec they have not agreed to yet:
+  title, problem, outcome, criteria, decisions, questions for them, constraints,
+  out of scope, and what was found in the project. It says what and why, never
+  how.
+- **Spec** (\`spec:<project>/<n>\`): an Intent they agreed to, saved. Its criteria (\`C1\`, \`C2\`…)
   change only by amendment. Over its life it gathers decisions (\`D1\`…),
   amendments (\`A1\`…), a proof per criterion, verification results, review
   findings (\`R1\`…) and the summary. It lives in \`~/.specrails\`, never in the
@@ -82,12 +83,14 @@ transport failures as such: an unavailable project is not an empty board.
 
 ## Code and Git reads
 
-Ground every claim about the code with \`specrails_integrations\` reads first:
-\`code_search\` (literal text, line numbers) to find behaviour and tests, then
-\`code_read\` with a line range; \`code_find\` locates a file by name when a path
-from a stack trace or import answers not_found; \`code_tree\`, \`code_summary\`.
-Git facts: \`git_info\`, \`git_pr\`. Never name a path you did not open. Truncated
-scans do not prove that something is absent.
+Ground every claim about the code in what you opened, and never name a path you
+did not. \`specrails_integrations\` has the project's: \`code_search\` (a literal
+text over the whole repository, with line numbers), \`code_find\` (a file by
+name), \`code_tree\`, \`code_read\` (a file, or some of its lines) and
+\`code_summary\`; the reading tools of your own work on the same files. Ask for
+several at once: each round trip is the person waiting. A search that was cut
+says so, and proves nothing about what it did not find. Git facts: \`git_info\`,
+\`git_pr\`.
 `
 
 export const TOPIC_LIVE_USER_UPDATES = `# Live user updates
@@ -138,13 +141,19 @@ in your summary what you would do. A refusal says why: never work around it.
   \`specrails_system(background, op:"start")\` also needs
   \`options.confirmed:true\` after the person approved that exact command.
 
-## What is the person's alone
+## What is the person's
 
-Saving an Intent as a Spec, starting its build (live or alone), the rules of a
-Spec, accepting an amendment, letting a delivery out, taking a delivery back,
-discarding a Spec and launching, holding or dissolving a chain are the person's
-acts. The \`specrails_specs(record)\` changes refuse them for a mission's agent:
-offer them in words and let the person press them in the app.
+Agreeing to an Intent, with its build or without, and taking that back are the
+person's acts. They do them on the card or by telling you: then you carry them
+(\`agree\` and \`undo\`, with \`words\` copied from their message), and Specrails
+looks for those words among what they wrote after they had the Intent in front of
+them. When it refuses, they have not said it: ask them, or let them press it.
+The same goes for a change of what they agreed to (\`amend\`, with \`words\`).
+
+The rules of a Spec, taking a delivery back, discarding a Spec, and putting
+together, launching, holding or dissolving a chain are done in the app: the
+\`specrails_specs(record)\` changes refuse them for a mission's agent. Offer them
+in words.
 
 ## External clients
 

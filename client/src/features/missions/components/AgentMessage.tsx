@@ -1,34 +1,35 @@
-import { Children, isValidElement, memo, useEffect, useMemo, useRef, useState, type ComponentProps, type ComponentType, type ReactNode, useContext } from 'react'
+import { Children, isValidElement, memo, useMemo, useRef, useState, type ComponentProps, type ComponentType, type ReactNode, useContext } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { AlertCircle, AtSign, Bot, BriefcaseBusiness, Check, Copy, Download, File, FileText, GitPullRequest, Hash, Image as ImageIcon, Loader2, Paperclip, Play, Sparkles, type LucideIcon } from 'lucide-react'
+import { AtSign, Bot, BriefcaseBusiness, Check, Copy, FileText, GitPullRequest, Hash, Loader2, Paperclip, Play, Sparkles, type LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { format, isToday } from 'date-fns'
 import { getDateFnsLocale } from '../../../lib/i18n'
-import { toDate } from '../../../lib/relative-time'
-import { splitStreamedMarkdown } from '../lib/stream-markdown-blocks'
+import { shortDay, toDate } from '../../../lib/relative-time'
+import { paintable } from '../lib/live-markdown'
+import { isReadWhole, rehypeSteadyText, splitStreamedMarkdown } from '../lib/stream-markdown-blocks'
 import { cn } from '../../../lib/utils'
 import { keyboardLabel } from '../../../lib/keyboard-label'
 import { useWebViewModal } from '../../browser/context/WebViewModalContext'
-import { MediaLightbox } from '../../../components/AttachmentPreviewLightbox'
-import { formatBytes, isImageAttachment } from '../lib/attachment-display'
-import { Button } from '../../../components/ui/button'
-import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../../components/ui/dialog'
+import { rehypePictures } from '../lib/written-pictures'
+import { AgentAttachmentChips, AgentReplyAttachments, MessageFilesContext, WrittenPicture } from './AgentAttachments'
 import { extractAgentOptions } from './agent-options'
 import { promoteAgentProtocolFences } from './agent-fence-promotion'
 import { FEATURE_TERMINAL_PANEL } from '../../../lib/feature-flags'
 import { useDesktop } from '../../../hooks/useDesktop'
 import { MissionTerminalHostContext } from '../lib/mission-terminal-tabs'
-import { commandRunKey, CommandMessageContext, startCommandRun } from '../lib/mission-command-runs'
+import { commandRunKey, CommandMessageContext, runCommandInPanel, startCommandRun } from '../lib/mission-command-runs'
 import { MissionCommandOutput } from './MissionCommandOutput'
 import { useCopyFeedback } from '../hooks/useCopyFeedback'
 import { useTerminals } from '../../terminals/context/TerminalsContext'
 import { useMissionCommandTarget } from '../context/MissionCommandContext'
-import { commandTerminalName, runnableCommand } from '../lib/run-command'
-import type { AgentMessageIntent } from '../lib/agent-api'
+import { runnableCommand } from '../lib/run-command'
+import type { AgentMessage as AgentMessageRow, AgentMessageIntent } from '../lib/agent-api'
 import { parseAgentRefHref, remarkAgentRefs, type AgentRefTarget } from '../lib/agent-refs'
-import { fetchAgentAttachmentBlob, type AgentAttachment, type AgentContextReference } from '../lib/agent-api'
+import type { AgentAttachment, AgentContextReference } from '../lib/agent-api'
+import { MessageSentFrom } from '../../cloud-profiles/components/MissionElsewhere'
 import { AgentRefChip } from './AgentRefChip'
+import { WrittenTable } from './WrittenTable'
 import { AgentDeliveryReceipt } from './AgentDeliveryReceipt'
 import { extractExtensionFences } from './agent-extension-fences'
 import { AgentWorkspacePlanCard } from './AgentWorkspacePlanCard'
@@ -42,29 +43,48 @@ import { LiveDot } from '../../../components/ui/live-dot'
 /** Mission markdown styling, shared with the "Ask about this" side thread. */
 export const MISSION_MARKDOWN_CLASS = cn(
   'max-w-[72ch] text-body leading-relaxed text-foreground [overflow-wrap:anywhere]',
+  '[&>:first-child]:mt-0 [&>:last-child]:mb-0',
   '[&_p]:my-3.5 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0',
   '[&_h1]:mt-5 [&_h1]:mb-2 [&_h1]:text-title [&_h1]:font-semibold',
   '[&_h2]:mt-5 [&_h2]:mb-2 [&_h2]:text-strong [&_h2]:font-semibold',
   '[&_h3]:mt-4 [&_h3]:mb-1.5 [&_h3]:text-sm [&_h3]:font-semibold',
   '[&_strong]:font-semibold [&_strong]:text-foreground',
   '[&_em]:italic',
-  '[&_a]:text-accent-info [&_a]:underline [&_a]:underline-offset-2',
+  '[&_a[href]]:text-accent-info [&_a[href]]:underline [&_a[href]]:underline-offset-2',
   '[&_ul]:my-3 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:my-3 [&_ol]:list-decimal [&_ol]:pl-5 [&_li]:my-1',
+  // Two parts of a list that is written in chunks (`splitStreamedMarkdown`) are as close as two of its items.
+  '[&_ul+ul]:mt-0 [&_ul:has(+ul)]:mb-0 [&_ol+ol]:mt-0 [&_ol:has(+ol)]:mb-0',
   '[&_code]:rounded-control [&_code]:bg-muted [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[0.85em] [&_code]:text-foreground',
   '[&_pre]:my-2 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-surface [&_pre]:p-3',
   '[&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_pre_code]:text-foreground',
   '[&_blockquote]:my-2 [&_blockquote]:border-l-2 [&_blockquote]:border-accent-primary/40 [&_blockquote]:pl-3 [&_blockquote]:text-foreground',
   '[&_hr]:my-3 [&_hr]:border-border/60',
-  // Premium tables
-  '[&_table]:w-full [&_table]:border-collapse [&_table]:rounded-lg',
+  // Premium tables. A column is never narrower than its longest word: the table moves sideways in its frame instead.
+  '[&_table]:w-full [&_table]:border-collapse [&_table]:rounded-lg [&_table]:[overflow-wrap:break-word]',
   '[&_th]:border [&_th]:border-border [&_th]:bg-surface [&_th]:px-2.5 [&_th]:py-1.5 [&_th]:text-left [&_th]:font-semibold',
   '[&_td]:border [&_td]:border-border [&_td]:px-2.5 [&_td]:py-1.5',
   '[&_tr:nth-child(even)]:bg-surface/40',
 )
 
+type MarkdownPlugins = ComponentProps<typeof ReactMarkdown>['remarkPlugins']
+type MarkdownComponents = ComponentProps<typeof ReactMarkdown>['components']
+
+/** What is drawn in its own way wherever a text has those styles. */
+const MISSION_MARKDOWN_PARTS: MarkdownComponents = {
+  table: ({ children }: { children?: ReactNode }) => <WrittenTable>{children}</WrittenTable>,
+  img: WrittenPicture,
+}
+const PICTURES: MarkdownPlugins = [rehypePictures]
+const STEADY: MarkdownPlugins = [rehypePictures, rehypeSteadyText]
+
+/** A text of a mission that is not one of its messages. */
+export function MissionMarkdown({ text }: { text: string }) {
+  return <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={PICTURES} components={MISSION_MARKDOWN_PARTS}>{text}</ReactMarkdown>
+}
+
 const MD = MISSION_MARKDOWN_CLASS
 
-function CopyButton({ text, timestampIso }: { text: string; timestampIso?: string }) {
+function CopyButton({ text, timestampIso, className }: { text: string; timestampIso?: string; className?: string }) {
   const { t } = useTranslation('agent')
   const { copied, failed, copy } = useCopyFeedback()
   const onCopy = () => {
@@ -84,7 +104,7 @@ function CopyButton({ text, timestampIso }: { text: string; timestampIso?: strin
       onClick={onCopy}
       aria-label={label}
       title={label}
-      className="flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-surface hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary group-hover:opacity-100"
+      className={cn('flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-surface hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary group-hover:opacity-100', className)}
       data-agent-interactive
     >
       {copied ? <Check className="h-3 w-3 text-accent-success" aria-hidden /> : <Copy className={cn('h-3 w-3', failed && 'text-destructive')} aria-hidden />}
@@ -94,9 +114,9 @@ function CopyButton({ text, timestampIso }: { text: string; timestampIso?: strin
 }
 
 /**
- * Run for a one-command shell block in a mission with a project: a new terminal of that project (its
- * Intent worktree while one is active) opens in the panel with the command typed and started, so the
- * person sees its output and can answer its prompts (a password, a confirmation). Only on their click.
+ * Run for a one-command shell block in a mission with a project. The commands of a mission share a terminal of
+ * that project (its Intent worktree while one is active), so each finds what the one before left; the person
+ * sees its output and can answer its prompts (a password, a confirmation). Only on their click.
  */
 function RunCommandButton({ command }: { command: string }) {
   const { t } = useTranslation('agent')
@@ -108,7 +128,6 @@ function RunCommandButton({ command }: { command: string }) {
   const [state, setState] = useState<'idle' | 'busy' | 'started'>('idle')
   // The terminal panel shows the active project's terminals: run only where the person will see it.
   if (!FEATURE_TERMINAL_PANEL || !target || target.projectId !== activeProjectId) return null
-  if (inMissionColumn && messageId === null) return null
   const run = async () => {
     setState('busy')
     // In a mission column the output shows in a box under the block; elsewhere in the bottom panel.
@@ -117,10 +136,9 @@ function RunCommandButton({ command }: { command: string }) {
       setState('idle')
       return
     }
-    const session = await terminals.createAndType(target.projectId, `${command}\n`, { name: commandTerminalName(command), conversationId: target.conversationId })
-    if (session) terminals.setVisibility(target.projectId, 'restored')
-    setState(session ? 'started' : 'idle')
-    if (session) window.setTimeout(() => setState('idle'), 2500)
+    const started = await runCommandInPanel(terminals, target.conversationId, target.projectId, command)
+    setState(started ? 'started' : 'idle')
+    if (started) window.setTimeout(() => setState('idle'), 2500)
   }
   const label = state === 'started' ? t('runCommand.started') : t('runCommand.run', { command })
   return (
@@ -154,11 +172,12 @@ function AgentCodeBlock({ children }: { children?: ReactNode }) {
   const codeClass = isValidElement<{ className?: string; children?: ReactNode }>(child) ? child.props.className ?? '' : ''
   const language = /language-([\w+#.-]+)/.exec(codeClass)?.[1] ?? null
   const source = isValidElement<{ children?: ReactNode }>(child) ? Children.toArray(child.props.children).map((part) => (typeof part === 'string' ? part : '')).join('') : ''
-  const command = runnableCommand(language, source)
+  const messageId = useContext(CommandMessageContext)
+  // While the message is being written, a command can still be half of one.
+  const command = messageId === null ? null : runnableCommand(language, source)
   const band = language !== null
   const target = useMissionCommandTarget()
   const inMissionColumn = useContext(MissionTerminalHostContext)
-  const messageId = useContext(CommandMessageContext)
   const label = copied ? t('copied') : failed ? t('header.copyFailed') : t('copyCode')
   return (
     <div className={cn('group/code relative', !band && 'rounded-lg bg-surface pr-9')} data-testid="agent-code-block">
@@ -185,8 +204,8 @@ function AgentCodeBlock({ children }: { children?: ReactNode }) {
         <span className="sr-only" role="status">{copied ? t('copied') : ''}</span>
       </button>
       <pre ref={preRef} style={band ? { paddingTop: '1.75rem' } : { background: 'transparent' }}>{children}</pre>
-      {command && inMissionColumn && target && messageId !== null && (
-        <MissionCommandOutput runKey={commandRunKey(target.conversationId, messageId, command)} conversationId={target.conversationId} />
+      {command && inMissionColumn && target && (
+        <MissionCommandOutput runKey={commandRunKey(target.conversationId, messageId ?? '', command)} conversationId={target.conversationId} />
       )}
     </div>
   )
@@ -197,8 +216,7 @@ function AgentCodeBlock({ children }: { children?: ReactNode }) {
  * hover of the bubble group) — readable without competing with the message.
  * Today shows `HH:mm`, older messages `MMM d, HH:mm` (locale-aware); the full
  * locale date+time is the tooltip and the copy payload keeps the sortable
- * `yyyy-MM-dd HH:mm:ss`. Renders nothing without a valid timestamp (streaming
- * buffer / optimistic rows) so it can't flicker.
+ * `yyyy-MM-dd HH:mm:ss`. Renders nothing without a valid timestamp.
  */
 function MessageTime({ iso }: { iso?: string }) {
   if (!iso) return null
@@ -211,212 +229,8 @@ function MessageTime({ iso }: { iso?: string }) {
       title={format(d, 'PPpp', { locale })}
       className="shrink-0 select-none text-xs leading-none tabular-nums text-muted-foreground transition-colors duration-200 group-hover:text-muted-foreground"
     >
-      {format(d, isToday(d) ? 'HH:mm' : 'MMM d, HH:mm', { locale })}
+      {isToday(d) ? format(d, 'HH:mm') : shortDay(d, { withTime: true })}
     </time>
-  )
-}
-
-
-function AgentAttachmentDialog({
-  conversationId,
-  attachment,
-  onClose,
-}: {
-  conversationId: string
-  attachment: AgentAttachment | null
-  onClose: () => void
-}) {
-  const { t } = useTranslation('agent')
-  const [objectUrl, setObjectUrl] = useState<string | null>(null)
-  const [loadError, setLoadError] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (!attachment) {
-      setObjectUrl(null)
-      setLoadError(null)
-      return
-    }
-    let disposed = false
-    setObjectUrl(null)
-    setLoadError(null)
-    fetchAgentAttachmentBlob(conversationId, attachment.id)
-      .then((blob) => {
-        if (disposed) return
-        setObjectUrl(URL.createObjectURL(blob))
-      })
-      .catch((err) => {
-        if (disposed) return
-        setLoadError(err instanceof Error ? err.message : t('attachment.loadFailed'))
-      })
-    return () => {
-      disposed = true
-    }
-  }, [attachment, conversationId, t])
-
-  useEffect(() => {
-    return () => {
-      if (objectUrl) URL.revokeObjectURL(objectUrl)
-    }
-  }, [objectUrl])
-
-  if (!attachment) return null
-
-  if (isImageAttachment(attachment)) {
-    // One lightbox for the whole app (modal standard): Radix on the media layer.
-    return (
-      <MediaLightbox
-        open
-        onClose={onClose}
-        filename={attachment.filename}
-        subtitle={formatBytes(attachment.size) || attachment.mimeType}
-        src={objectUrl}
-        mimeType={attachment.mimeType}
-        error={loadError ? t('attachment.loadError', { error: loadError }) : null}
-      />
-    )
-  }
-
-  // Non-image attachment: a short download confirm on the modal standard.
-  return (
-    <Dialog open onOpenChange={(open) => { if (!open) onClose() }}>
-      <DialogContent size="confirm" layer="media" showCloseButton={false}>
-        <DialogHeader icon={<File />}>
-          <DialogTitle>{t('attachment.downloadTitle')}</DialogTitle>
-          <DialogDescription>{t('attachment.downloadPrompt')}</DialogDescription>
-        </DialogHeader>
-        <DialogBody className="space-y-3">
-          <div className="min-w-0">
-            <p className="truncate text-body font-medium text-foreground">{attachment.filename}</p>
-            <p className="text-xs text-muted-foreground">{[formatBytes(attachment.size), attachment.mimeType].filter(Boolean).join(' · ')}</p>
-          </div>
-          {loadError && (
-            <div className="flex items-start gap-2 rounded-lg border border-destructive/25 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-              <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-              <span>{t('attachment.loadError', { error: loadError })}</span>
-            </div>
-          )}
-        </DialogBody>
-        <DialogFooter>
-          <Button type="button" variant="ghost" onClick={onClose} data-agent-interactive>
-            {t('attachment.cancelDownload')}
-          </Button>
-          {objectUrl ? (
-            <Button asChild data-agent-interactive>
-              <a href={objectUrl} download={attachment.filename}>
-                <Download className="mr-1.5 h-3.5 w-3.5" aria-hidden />
-                {t('attachment.download')}
-              </a>
-            </Button>
-          ) : (
-            <Button type="button" disabled>
-              {loadError ? <Download className="mr-1.5 h-3.5 w-3.5" aria-hidden /> : <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin motion-reduce:animate-none" aria-hidden />}
-              {t('attachment.download')}
-            </Button>
-          )}
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-/**
- * Files the agent produced with its reply (e.g. images Codex generated): images
- * render inline and open the lightbox; any other file falls back to a chip.
- */
-export function AgentReplyAttachments({ conversationId, attachments }: { conversationId?: string; attachments?: AgentAttachment[] }) {
-  const [selected, setSelected] = useState<AgentAttachment | null>(null)
-  if (!conversationId || !attachments || attachments.length === 0) return null
-  const images = attachments.filter(isImageAttachment)
-  const files = attachments.filter((attachment) => !isImageAttachment(attachment))
-  return (
-    <>
-      {images.length > 0 && (
-        <div className="mt-1 flex flex-wrap gap-2" data-testid="agent-reply-images">
-          {images.map((image) => (
-            <AgentReplyImage key={image.id} conversationId={conversationId} image={image} onOpen={() => setSelected(image)} />
-          ))}
-        </div>
-      )}
-      {files.length > 0 && <AgentAttachmentChips conversationId={conversationId} attachments={files} />}
-      <AgentAttachmentDialog conversationId={conversationId} attachment={selected} onClose={() => setSelected(null)} />
-    </>
-  )
-}
-
-function AgentReplyImage({ conversationId, image, onOpen }: { conversationId: string; image: AgentAttachment; onOpen: () => void }) {
-  const { t } = useTranslation('agent')
-  const [src, setSrc] = useState<string | null>(null)
-  const [failed, setFailed] = useState(false)
-  useEffect(() => {
-    let disposed = false
-    let url: string | null = null
-    setSrc(null)
-    setFailed(false)
-    fetchAgentAttachmentBlob(conversationId, image.id)
-      .then((blob) => {
-        if (disposed) return
-        url = URL.createObjectURL(blob)
-        setSrc(url)
-      })
-      .catch(() => { if (!disposed) setFailed(true) })
-    return () => {
-      disposed = true
-      if (url) URL.revokeObjectURL(url)
-    }
-  }, [conversationId, image.id])
-  return (
-    <button
-      type="button"
-      onClick={onOpen}
-      aria-label={t('attachment.openPreview', { name: image.filename })}
-      title={image.filename}
-      className="group/image relative block w-full max-w-[28rem] overflow-hidden rounded-xl border border-border/60 bg-foreground/[0.04] transition-colors hover:border-accent-primary/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary/60"
-      data-agent-interactive
-    >
-      {src
-        ? <img src={src} alt={image.filename} className="block h-auto w-full" />
-        : <div className="flex aspect-square w-full items-center justify-center text-xs text-muted-foreground">
-            {failed ? t('attachment.loadFailed') : <ImageIcon className="h-6 w-6 animate-pulse text-muted-foreground" aria-hidden />}
-          </div>}
-    </button>
-  )
-}
-
-export function AgentAttachmentChips({
-  conversationId,
-  attachments,
-}: {
-  conversationId?: string
-  attachments?: AgentAttachment[]
-}) {
-  const { t } = useTranslation('agent')
-  const [selected, setSelected] = useState<AgentAttachment | null>(null)
-  if (!conversationId || !attachments || attachments.length === 0) return null
-  return (
-    <>
-      <div className="mt-2 flex flex-wrap gap-1.5 border-t border-border/40 pt-2">
-        {attachments.map((attachment) => {
-          const image = isImageAttachment(attachment)
-          const Icon = image ? ImageIcon : FileText
-          return (
-            <button
-              key={attachment.id}
-              type="button"
-              onClick={() => setSelected(attachment)}
-              title={attachment.filename}
-              aria-label={image ? t('attachment.openPreview', { name: attachment.filename }) : t('attachment.openDownload', { name: attachment.filename })}
-              className="inline-flex max-w-[12rem] items-center gap-1.5 rounded-lg border border-border/60 bg-background/45 px-2 py-1 text-left text-xs text-muted-foreground transition-colors hover:border-accent-primary/45 hover:bg-accent-primary/10 hover:text-foreground"
-              data-agent-interactive
-            >
-              <Icon className="h-3.5 w-3.5 shrink-0 text-accent-primary" />
-              <span className="min-w-0 flex-1 truncate">{attachment.filename}</span>
-              {attachment.size > 0 && <span className="shrink-0 text-xs text-muted-foreground">{formatBytes(attachment.size)}</span>}
-            </button>
-          )
-        })}
-      </div>
-      <AgentAttachmentDialog conversationId={conversationId} attachment={selected} onClose={() => setSelected(null)} />
-    </>
   )
 }
 
@@ -510,15 +324,19 @@ function AgentExtensionPending() {
 interface Props {
   /** The person wrote it from an external MCP client: the bubble says so. */
   viaMcp?: boolean
+  /** The other computer it was written on. */
+  sentFrom?: string
   /** `system` rows are app-authored records: the conversation view renders their
    *  cards itself, and one that reaches here renders through the assistant path. */
   role: 'user' | 'assistant' | 'system'
   content: string
-  /** ISO creation time — rendered as a subtle per-bubble timestamp. Absent on
-   *  the live streaming buffer (the time appears once the turn settles). */
+  /** ISO creation time — rendered as a subtle per-bubble timestamp. */
   createdAt?: string
-  /** Streaming assistant bubble: render markdown live, hide the copy button. */
+  /** More of its text is still coming out: `content` is what is seen of it so far. */
   streaming?: boolean
+  /** The time and the actions go under it. One turn says several things: only
+   *  the last of them has it, and the others show their copy on hover or focus. */
+  hasFooter?: boolean
   /** True only for the newest message while no turn is streaming — gates chips. */
   isLast?: boolean
   /** True for the newest message in the thread, streaming or not. Unlike
@@ -529,8 +347,8 @@ interface Props {
    *  actions so a click can't queue a duplicate concurrent reply. */
   isStreaming?: boolean
   /** Sends the clicked option label as the user's reply (the same send() the
-   *  composer's submit() calls). */
-  onPickOption?: (option: string) => void
+   *  composer's submit() calls). `messageId`: the message that asks. */
+  onPickOption?: (option: string, messageId: string) => void
   /** Project scope for Spec ref chips: the mission's pinned project.
    *  null/undefined (Home / app-global conversations) ⇒ refs stay plain text. */
   refsProjectId?: string | null
@@ -538,10 +356,14 @@ interface Props {
   onOpenRef?: (ref: AgentRefTarget) => void
   /** Structured refs selected in the composer. User messages render them as chips. */
   contextRefs?: AgentContextReference[]
-  /** Attachments persisted with a user message. */
-  attachments?: AgentAttachment[]
+  /** What the person attached, or what an agent made or shows in its text. */
+  attachments?: readonly AgentAttachment[]
+  /** The names of the files it had on another computer. */
+  remoteFiles?: string[]
+  /** Another computer has the mission: its cards are read here and decided there. */
+  elsewhere?: boolean
   deliveryStatus?: 'delivered' | 'interrupted' | 'cancelled'
-  deliveryReceipt?: 'sent' | 'received' | 'read'
+  deliveryReceipt?: AgentMessageRow['delivery_receipt']
   /** Conversation id needed to fetch the attachment blob for preview/download. */
   conversationId?: string
   /** Local (OpenAI-compatible) engines only: re-tag ```json protocol blocks. CLI providers stay strict. */
@@ -552,30 +374,24 @@ interface Props {
   intents?: readonly AgentMessageIntent[] | null
 }
 
-type MarkdownPlugins = ComponentProps<typeof ReactMarkdown>['remarkPlugins']
-type MarkdownComponents = ComponentProps<typeof ReactMarkdown>['components']
-
-/** One settled chunk of a streaming answer: parsed once, never again. */
-const StreamedChunk = memo(function StreamedChunk({ text, remarkPlugins, components }: { text: string; remarkPlugins: MarkdownPlugins; components: MarkdownComponents }) {
-  return <ReactMarkdown remarkPlugins={remarkPlugins} components={components}>{text}</ReactMarkdown>
+/** A chunk of a message: parsed once, unless it is the one that is being written. */
+const MarkdownChunk = memo(function MarkdownChunk({ text, isSteady, remarkPlugins, components }: { text: string; isSteady: boolean; remarkPlugins: MarkdownPlugins; components: MarkdownComponents }) {
+  return <ReactMarkdown remarkPlugins={remarkPlugins} rehypePlugins={isSteady ? STEADY : PICTURES} components={components}>{text}</ReactMarkdown>
 })
 
 /**
- * The message body. A LONG streaming answer renders as settled chunks (memoised)
- * plus the live tail, so each frame re-parses the tail only; everything else
- * (settled messages, short streams) renders whole.
+ * The message body. One that is seen while it is written is painted in chunks,
+ * of which only the last is parsed again in each frame, and stays as it was
+ * painted when it is over: nothing in it moves, and what the person selected
+ * stays selected. The others are painted whole.
  */
-function MessageMarkdown({ body, streaming, remarkPlugins, components }: { body: string; streaming: boolean; remarkPlugins: MarkdownPlugins; components: MarkdownComponents }) {
-  const chunks = useMemo(() => (streaming ? splitStreamedMarkdown(body) : null), [body, streaming])
-  if (!chunks || chunks.stable.length === 0) {
-    return <ReactMarkdown remarkPlugins={remarkPlugins} components={components}>{body}</ReactMarkdown>
-  }
-  return (
-    <>
-      {chunks.stable.map((text, index) => <StreamedChunk key={index} text={text} remarkPlugins={remarkPlugins} components={components} />)}
-      <ReactMarkdown remarkPlugins={remarkPlugins} components={components}>{chunks.tail}</ReactMarkdown>
-    </>
-  )
+function MessageMarkdown({ body, isGrowing, remarkPlugins, components }: { body: string; isGrowing: boolean; remarkPlugins: MarkdownPlugins; components: MarkdownComponents }) {
+  const [wasGrowing] = useState(isGrowing)
+  const isInChunks = isGrowing || (wasGrowing && !isReadWhole(body))
+  const { stable, tail } = useMemo(() => (isInChunks ? splitStreamedMarkdown(body) : { stable: [], tail: body }), [body, isInChunks])
+  return [...stable, isGrowing ? paintable(tail) : tail].map((text, index) => (
+    <MarkdownChunk key={index} text={text} isSteady={wasGrowing} remarkPlugins={remarkPlugins} components={components} />
+  ))
 }
 
 /** A single agent chat message: markdown-rendered, with a subtle per-bubble copy. */
@@ -599,14 +415,12 @@ function LiveBusyFenceCard({ Card, ...props }: { Card: ComponentType<MissionFenc
   return <Card {...props} isStreaming={busy} />
 }
 
-export function AgentMessage({ role, content, createdAt, streaming, isLast, isLatest, isStreaming, onPickOption, refsProjectId, onOpenRef, contextRefs, attachments, conversationId, deliveryStatus, deliveryReceipt, tolerantFences = false, messageId, intents = null, viaMcp = false }: Props) {
+export function AgentMessage({ role, content, createdAt, streaming, isLast, isLatest, isStreaming, onPickOption, refsProjectId, onOpenRef, contextRefs, attachments, conversationId, deliveryStatus, deliveryReceipt, tolerantFences = false, messageId, intents = null, viaMcp = false, sentFrom, remoteFiles, elsewhere = false, hasFooter = true }: Props) {
   const { t } = useTranslation('agent')
   const isUser = role === 'user'
   const { openWebView, canOpenWebView } = useWebViewModal()
 
-  // Ref chips linkify ONLY settled assistant content: the live streaming buffer
-  // re-parses per frame (useSmoothStream), so it must stay untouched.
-  const refsEnabled = !isUser && !streaming && !!refsProjectId && !!onOpenRef
+  const refsEnabled = !isUser && !!refsProjectId && !!onOpenRef
   const remarkPlugins = useMemo(
     () => (refsEnabled ? [remarkGfm, remarkAgentRefs] : [remarkGfm]),
     [refsEnabled],
@@ -616,10 +430,11 @@ export function AgentMessage({ role, content, createdAt, streaming, isLast, isLa
   // descriptions) instead of navigating the whole webview away. When the
   // embedded browser can't open (no project / feature off), keep target=_blank.
   const markdownComponents = useMemo(() => ({
+    ...MISSION_MARKDOWN_PARTS,
     pre: AgentCodeBlock,
     a: ({ href, children }: { href?: string; children?: React.ReactNode }) => {
-      // `#agentref:` fragments are emitted by remarkAgentRefs (settled renders
-      // only) — render them as clickable ticket/job chips instead of anchors.
+      // `#agentref:` fragments are emitted by remarkAgentRefs — render them as
+      // clickable Spec / pull request chips instead of anchors.
       const refTarget = parseAgentRefHref(href)
       if (refTarget && onOpenRef) {
         return (
@@ -628,6 +443,8 @@ export function AgentMessage({ role, content, createdAt, streaming, isLast, isLa
           </AgentRefChip>
         )
       }
+      // Its address is still coming: its words are read already, and this same element becomes the link.
+      if (!href) return <a>{children}</a>
       return (
         <a
           href={href}
@@ -635,7 +452,7 @@ export function AgentMessage({ role, content, createdAt, streaming, isLast, isLa
           rel="noreferrer"
           data-agent-interactive
           onClick={(e) => {
-            if (canOpenWebView && typeof href === 'string' && /^https?:\/\//i.test(href)) {
+            if (canOpenWebView && /^https?:\/\//i.test(href)) {
               e.preventDefault()
               e.stopPropagation()
               openWebView(href)
@@ -646,28 +463,23 @@ export function AgentMessage({ role, content, createdAt, streaming, isLast, isLa
         </a>
       )
     },
-    // Wide tables scroll inside the column instead of pushing the thread sideways.
-    table: ({ children }: { children?: ReactNode }) => (
-      <div className="my-2 max-w-full overflow-x-auto" data-testid="agent-md-table-wrap">
-        <table>{children}</table>
-      </div>
-    ),
   }), [openWebView, canOpenWebView, onOpenRef])
 
   if (isUser) {
     return (
       <article aria-label={t('message.you')} className="group flex flex-col items-end gap-0.5">
-        <div className="flex items-start justify-end gap-1">
+        <div className="flex max-w-[85%] items-start justify-end gap-1">
           <CopyButton text={content} timestampIso={createdAt} />
-          <div className="max-w-[85%] whitespace-pre-wrap [overflow-wrap:anywhere] rounded-2xl rounded-br-sm border border-border/50 bg-foreground/[0.06] px-3.5 py-2 text-sm text-foreground">
+          <div className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere] rounded-2xl rounded-br-sm border border-border/50 bg-foreground/[0.06] px-3.5 py-2 text-sm text-foreground">
             <AgentContextInlineTokens content={content} contextRefs={contextRefs} />
-            <AgentAttachmentChips conversationId={conversationId} attachments={attachments} />
+            <AgentAttachmentChips conversationId={conversationId} attachments={attachments} remoteFiles={remoteFiles} />
             {(deliveryStatus || deliveryReceipt) && <div className="mt-1 flex justify-end"><AgentDeliveryReceipt receipt={deliveryReceipt} status={deliveryStatus} /></div>}
           </div>
         </div>
-        {(createdAt || viaMcp) && (
+        {(createdAt || viaMcp || sentFrom) && (
           <div className="flex items-center gap-1.5 pr-1.5">
             {viaMcp && <span className="text-caption text-muted-foreground" data-testid="agent-message-via-mcp">{t('mcp.viaMcp')}</span>}
+            {sentFrom && <MessageSentFrom computerId={sentFrom} />}
             {createdAt && <MessageTime iso={createdAt} />}
           </div>
         )}
@@ -675,10 +487,8 @@ export function AgentMessage({ role, content, createdAt, streaming, isLast, isLa
     )
   }
 
-  // Assistant messages are always markdown-rendered — including WHILE streaming,
-  // so formatting (bold, lists, tables) appears live instead of showing raw
-  // markdown until the turn settles. The bottom activity chip signals streaming;
-  // the copy button appears once it's done.
+  // Assistant messages are always markdown-rendered, also while they are being
+  // written. The copy button appears once all of the text is there.
   //
   // A valid trailing ```options block (the agent asking the user to choose) is
   // ALWAYS stripped from the rendered markdown; the chips themselves render only
@@ -686,13 +496,11 @@ export function AgentMessage({ role, content, createdAt, streaming, isLast, isLa
   //
   // A fenced block of a card missions renders (a workspace plan) is stripped
   // too and its card renders below the prose; while it is still streaming in,
-  // the raw JSON tail is cut and a small "preparing" chip shows instead. The
-  // extraction is memoized on (content, streaming) so a streaming turn does
-  // not reparse the protocols on every frame.
+  // the raw JSON tail is cut and a small "preparing" chip shows instead.
   const { body, options, cardBlocks, cardPending } = useMemo(() => {
     // Small/local models emit protocol JSON under ```json: re-tag first.
     const promoted = tolerantFences ? promoteAgentProtocolFences(content) : content
-    const withoutOptions = extractAgentOptions(promoted)
+    const withoutOptions = extractAgentOptions(promoted, streaming)
     const withoutCards = extractExtensionFences(withoutOptions.body, FENCE_CARD_TAGS, streaming)
     return {
       body: withoutCards.body,
@@ -702,14 +510,21 @@ export function AgentMessage({ role, content, createdAt, streaming, isLast, isLa
     }
   }, [content, streaming, tolerantFences])
   const showChips = !!options && !!isLast && !streaming && !!onPickOption
+  const files = useMemo(() => ({ conversationId, attachments }), [conversationId, attachments])
   return (
-    <article aria-label={t('message.agent')} aria-busy={streaming || undefined} className="group flex flex-col gap-1">
-      <div className={cn('max-w-full', MD)}>
-        <CommandMessageContext.Provider value={streaming ? null : messageId ?? ''}>
-          <MessageMarkdown body={body} streaming={!!streaming} remarkPlugins={remarkPlugins} components={markdownComponents} />
-        </CommandMessageContext.Provider>
+    <article aria-label={t('message.agent')} aria-busy={streaming || undefined} className="group relative flex flex-col gap-1">
+      {/* As wide as the text and, beside it, the copy of a message that has no footer. */}
+      <div className="relative max-w-[calc(72ch+2rem)] text-body">
+        <div className={cn('max-w-full', MD)}>
+          <CommandMessageContext.Provider value={streaming ? null : messageId ?? ''}>
+            <MessageFilesContext.Provider value={files}>
+              <MessageMarkdown body={body} isGrowing={!!streaming} remarkPlugins={remarkPlugins} components={markdownComponents} />
+            </MessageFilesContext.Provider>
+          </CommandMessageContext.Provider>
+        </div>
+        {!streaming && !hasFooter && body.trim() && <CopyButton text={body} timestampIso={createdAt} className="absolute right-0 top-0 h-5 w-5 border border-border/60 bg-card hover:bg-surface" />}
       </div>
-      <AgentReplyAttachments conversationId={conversationId} attachments={attachments} />
+      <AgentReplyAttachments conversationId={conversationId} attachments={attachments} remoteFiles={remoteFiles} />
       {!streaming && cardBlocks.map((block) => {
         const Card = MISSION_FENCE_CARDS[block.tag]
         return Card ? (
@@ -725,7 +540,7 @@ export function AgentMessage({ role, content, createdAt, streaming, isLast, isLa
             intents={intents}
             isLatest={!!isLatest}
             isStreaming={!!isStreaming}
-            onSend={onPickOption}
+            elsewhere={elsewhere}
           />
         ) : null
       })}
@@ -736,7 +551,7 @@ export function AgentMessage({ role, content, createdAt, streaming, isLast, isLa
             <button
               key={`${i}-${option}`}
               type="button"
-              onClick={() => onPickOption?.(option)}
+              onClick={() => onPickOption?.(option, messageId ?? '')}
               title={i < 9 ? keyboardLabel(`⌥${i + 1}`) : undefined}
               aria-keyshortcuts={i < 9 ? `Alt+${i + 1}` : undefined}
               className="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-surface/70 px-3 py-1 text-xs text-foreground transition-colors hover:border-accent-primary/45 hover:bg-accent-primary/15 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary/50"
@@ -748,10 +563,10 @@ export function AgentMessage({ role, content, createdAt, streaming, isLast, isLa
           ))}
         </div>
       )}
-      {!streaming && (body.trim() || createdAt) && (
-        <div className="flex items-center gap-2">
-          {body.trim() && <CopyButton text={body} timestampIso={createdAt} />}
+      {!streaming && hasFooter && (body.trim() || createdAt) && (
+        <div className="flex h-6 items-center gap-2">
           {createdAt && <MessageTime iso={createdAt} />}
+          {body.trim() && <CopyButton text={body} timestampIso={createdAt} />}
         </div>
       )}
     </article>

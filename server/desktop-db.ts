@@ -1,4 +1,7 @@
-import { CLOUD_SCHEMA } from './modules/cloud-profiles/runtime/store'
+import { renewSearchIndex } from './modules/agents/runtime/search-index'
+import { addAskedToClaims, CLOUD_ASIDE_SCHEMA, CLOUD_SCHEMA } from './modules/cloud-profiles/runtime/store'
+import { NOTICES_SCHEMA } from './modules/cloud-profiles/runtime/notice-ledger'
+import { ORDERS_SCHEMA } from './modules/cloud-profiles/runtime/order-ledger'
 import { parseSubagentRuntimeSetting, type SubagentRuntimeSetting } from './modules/project-settings'
 import { readSessionRenewalSetting, type SessionRenewalOverride } from './shared/session-renewal-settings'
 import fs from 'fs'
@@ -138,54 +141,6 @@ function migrateLegacyDbFile(dbPath: string): void {
 
 function getProjectDbPath(slug: string): string {
   return path.join(resolveSpecrailsHome(), '.specrails', 'projects', slug, 'jobs.sqlite')
-}
-
-// ─── Mission search index ─────────────────────────────────────────────────────
-
-/**
- * DDL for the mission full-text index (migration 24). Kept as a constant so
- * `rebuildAgentSearchIndex` and tests can reason about the same schema. The
- * column order matters: `content` is column 3, which is what `snippet()` and
- * `highlight()` address in `agent-store.ts`.
- */
-const AGENT_SEARCH_INDEX_DDL = `
-  CREATE VIRTUAL TABLE IF NOT EXISTS agent_messages_fts USING fts5(
-    conversation_id UNINDEXED,
-    message_id UNINDEXED,
-    role UNINDEXED,
-    content,
-    tokenize='trigram remove_diacritics 1'
-  );
-  CREATE TRIGGER IF NOT EXISTS agent_messages_fts_ai AFTER INSERT ON agent_messages BEGIN
-    INSERT INTO agent_messages_fts (conversation_id, message_id, role, content)
-    VALUES (new.conversation_id, new.id, new.role, new.content);
-  END;
-  CREATE TRIGGER IF NOT EXISTS agent_messages_fts_ad AFTER DELETE ON agent_messages BEGIN
-    DELETE FROM agent_messages_fts WHERE message_id = old.id;
-  END;
-  CREATE TRIGGER IF NOT EXISTS agent_messages_fts_au AFTER UPDATE OF content, role, conversation_id ON agent_messages BEGIN
-    DELETE FROM agent_messages_fts WHERE message_id = old.id;
-    INSERT INTO agent_messages_fts (conversation_id, message_id, role, content)
-    VALUES (new.conversation_id, new.id, new.role, new.content);
-  END;
-`
-
-/**
- * Re-derive the whole mission search index from `agent_messages`. Idempotent
- * and cheap (the corpus is a few MB at most); the migration calls it once, and
- * any future bulk writer that bypasses SQL triggers (an import, a repair tool)
- * must call it afterwards. Runs in one transaction so a reader never observes
- * a half-empty index.
- */
-export function rebuildAgentSearchIndex(db: DbInstance): void {
-  const tx = db.transaction(() => {
-    db.exec('DELETE FROM agent_messages_fts')
-    db.exec(`
-      INSERT INTO agent_messages_fts (conversation_id, message_id, role, content)
-      SELECT conversation_id, id, role, content FROM agent_messages
-    `)
-  })
-  tx()
 }
 
 // ─── Schema migrations ────────────────────────────────────────────────────────
@@ -579,19 +534,14 @@ function applyDesktopMigrations(db: DbInstance): void {
       `)
     },
     // 24: mission search (search-missions-in-palette). A standard FTS5 table
-    // (NOT external-content: `agent_messages` has a TEXT primary key, so its
-    // rowid is implicit and a VACUUM may renumber it — an external-content
-    // index keyed on that rowid would silently desync) carrying its own copy of
+    // (not external-content) carrying its own copy of
     // every message body plus UNINDEXED conversation/message/role columns so a
     // search never has to join back. The trigram tokenizer gives substring
     // semantics ("etris" finds "Tetris") with an index and `snippet()`;
     // `remove_diacritics 1` makes "mision" find "misión". Three triggers keep
-    // it in sync so every existing writer stays untouched; the one-off rebuild
-    // indexes the history already on disk.
-    () => {
-      db.exec(AGENT_SEARCH_INDEX_DDL)
-      rebuildAgentSearchIndex(db)
-    },
+    // it in sync so every existing writer stays untouched; the history already
+    // on disk is indexed once the app answers.
+    () => { renewSearchIndex(db) },
     // 25: Builder decision cards (premium-milestone-progress follow-up): a user
     // turn sent from a one-click card ("surprise me", "approve") keeps its
     // intent so the thread renders the settled decision card in place of the
@@ -1040,6 +990,54 @@ function applyDesktopMigrations(db: DbInstance): void {
     // 53: cloud profiles (server/modules/cloud-profiles/runtime/store.ts): what this computer remembers
     // of the profiles it shares with others. Empty, and unused, until the person signs in.
     () => { db.exec(CLOUD_SCHEMA) },
+    // 54: missions of projects that several computers of the person share. `home_computer`: the other
+    // computer that has the mission, where it can go on; NULL = this one (every mission that is not
+    // shared). `home_working_since`: its agent is working there since. `agent_messages.remote_files`:
+    // the names (JSON) of the files a message had on the computer it was written on. Column-guarded.
+    () => {
+      const columns = (table: 'agent_conversations' | 'agent_messages'): string[] => (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map(column => column.name)
+      for (const name of ['home_computer', 'home_working_since']) if (!columns('agent_conversations').includes(name)) db.exec(`ALTER TABLE agent_conversations ADD COLUMN ${name} TEXT`)
+      if (!columns('agent_messages').includes('remote_files')) db.exec('ALTER TABLE agent_messages ADD COLUMN remote_files TEXT')
+    },
+    // 55: which turns of a cloud project this computer asked for (server/modules/cloud-profiles/runtime/store.ts):
+    // one that the server hands out by itself starts nothing here. Column-guarded.
+    () => { addAskedToClaims(db) },
+    // 56: what was asked between this computer and the others of the person, and whom it accepts orders from
+    // (server/modules/cloud-profiles/runtime/order-ledger.ts). Nobody, until the person says so.
+    // `agent_messages.by_order`: the computer or the phone the person wrote it on, when it came as an order. Column-guarded.
+    () => {
+      db.exec(ORDERS_SCHEMA)
+      if (!(db.prepare('PRAGMA table_info(agent_messages)').all() as { name: string }[]).some(column => column.name === 'by_order')) db.exec('ALTER TABLE agent_messages ADD COLUMN by_order TEXT')
+    },
+    // 57: the records of a cloud profile that are not used here, and why (server/modules/cloud-profiles/runtime/store.ts).
+    () => { db.exec(CLOUD_ASIDE_SCHEMA) },
+    // 58: what this computer has already told the phones of the person, and what waits to be told (server/modules/cloud-profiles/runtime/notice-ledger.ts).
+    () => { db.exec(NOTICES_SCHEMA) },
+    // 59: a turn of a mission is stored as the pieces it is made of, each one when it is closed
+    // (server/modules/missions/runtime/turn-transcript.ts). `transcript_seq`: the last event of the session whose turns
+    // were stored the way of before, one message each. Nothing moves it: a replay of the journal adds no pieces to
+    // them. Column-guarded.
+    () => {
+      const columns = (db.prepare('PRAGMA table_info(agent_session_cursors)').all() as { name: string }[]).map(column => column.name)
+      if (columns.includes('transcript_seq')) return
+      db.exec('ALTER TABLE agent_session_cursors ADD COLUMN transcript_seq INTEGER NOT NULL DEFAULT 0')
+      db.exec('UPDATE agent_session_cursors SET transcript_seq = last_seq')
+    },
+    // 60: `agent_conversations.changes` counts what is written in the rows that say what a mission is: its messages, what
+    // became of them and its turns once they are over. Whoever keeps a copy of it knows whether there is something new
+    // without reading them (server/modules/cloud-profiles/runtime/mission-files.ts). Column-guarded.
+    () => {
+      if (!(db.prepare('PRAGMA table_info(agent_conversations)').all() as { name: string }[]).some(column => column.name === 'changes')) db.exec('ALTER TABLE agent_conversations ADD COLUMN changes INTEGER NOT NULL DEFAULT 0')
+      for (const [table, when] of [['agent_messages', ''], ['agent_inputs', ''], ['agent_invocations', 'WHEN new.finished_at IS NOT NULL']]) for (const event of ['insert', 'update', 'delete']) {
+        db.exec(`CREATE TRIGGER IF NOT EXISTS ${table}_counted_${event} AFTER ${event} ON ${table} ${event === 'delete' ? '' : when} BEGIN
+          UPDATE agent_conversations SET changes = changes + 1 WHERE id = ${event === 'delete' ? 'old' : 'new'}.conversation_id;
+        END`)
+      }
+    },
+    // 61: the mission search finds a message in its index by its number, and leaves out what the app writes: with a row for
+    // each thing said and done, deleting a mission stopped the app for as long as it takes to read the whole index once a row.
+    // The messages that are there are put in it once the app answers (server/modules/agents/runtime/search-index.ts).
+    () => { renewSearchIndex(db) },
   ]
 
   // Migration 43 rebuilds `projects`: with foreign keys on, its DROP would cascade-delete the
@@ -1158,14 +1156,12 @@ export function addProject(
 interface ProjectRepositoryRaw {
   id: string; project_id: string; name: string; path: string; is_primary: number
   kind: 'git' | 'folder'; integration_branch: string | null; added_at: string; workspace_path: string | null; workspace_paths: string | null
-  push_after_local_merge?: number | null
 }
 
 export function listProjectRepositories(db: DbInstance, projectId: string): ProjectRepository[] {
   return (db.prepare('SELECT * FROM project_repositories WHERE project_id = ? ORDER BY is_primary DESC, added_at, rowid').all(projectId) as ProjectRepositoryRaw[]).map((row) => ({
     id: row.id, projectId: row.project_id, name: row.name, path: row.path,
     isPrimary: row.is_primary === 1, kind: row.kind, integrationBranch: row.integration_branch,
-    pushAfterLocalMerge: row.push_after_local_merge === 1,
     addedAt: row.added_at, available: repositoryAvailable(row.path) && (row.workspace_paths ? (JSON.parse(row.workspace_paths) as string[]).every(repositoryAvailable) : repositoryAvailable(row.workspace_path ?? row.path)),
     ...(row.workspace_path ? { workspacePath: row.workspace_path } : {}),
     ...(row.workspace_paths ? { workspacePaths: JSON.parse(row.workspace_paths) as string[] } : {}),
@@ -1208,10 +1204,8 @@ export function updateProjectRepository(db: DbInstance, projectId: string, repos
     root.gitIdentity = (db.prepare('SELECT git_identity FROM project_repositories WHERE id = ?').get(repositoryId) as { git_identity: string | null }).git_identity
   }
   assertDistinctRepositories([...repositories.filter((repo) => repo.id !== repositoryId).map(asRegistered), root])
-  if (input.pushAfterLocalMerge !== undefined && typeof input.pushAfterLocalMerge !== 'boolean') throw new RepositoryValidationError('pushAfterLocalMerge must be true or false')
-  const pushAfterLocalMerge = input.pushAfterLocalMerge ?? current.pushAfterLocalMerge ?? false
-  db.prepare('UPDATE project_repositories SET name = ?, path = ?, canonical_key = ?, git_identity = ?, kind = ?, integration_branch = ?, workspace_path = ?, workspace_paths = ?, push_after_local_merge = ? WHERE project_id = ? AND id = ?')
-    .run(root.name ?? current.name, input.path === undefined ? current.path : root.path, root.canonicalKey, root.gitIdentity, root.kind, root.integrationBranch ?? null, root.workspacePath ?? null, root.workspacePaths ? JSON.stringify(root.workspacePaths) : null, pushAfterLocalMerge ? 1 : 0, projectId, repositoryId)
+  db.prepare('UPDATE project_repositories SET name = ?, path = ?, canonical_key = ?, git_identity = ?, kind = ?, integration_branch = ?, workspace_path = ?, workspace_paths = ? WHERE project_id = ? AND id = ?')
+    .run(root.name ?? current.name, input.path === undefined ? current.path : root.path, root.canonicalKey, root.gitIdentity, root.kind, root.integrationBranch ?? null, root.workspacePath ?? null, root.workspacePaths ? JSON.stringify(root.workspacePaths) : null, projectId, repositoryId)
   return listProjectRepositories(db, projectId).find((repo) => repo.id === repositoryId)!
 }
 
@@ -1226,8 +1220,9 @@ export function removeProjectRepository(db: DbInstance, projectId: string, repos
 export function removeProject(db: DbInstance, id: string): void {
   db.prepare('DELETE FROM projects WHERE id = ?').run(id)
   // No FK on agent_conversations.pinned_project_id — unpin so orphaned agent
-  // conversations fold into Home instead of dangling on a dead project id.
-  db.prepare('UPDATE agent_conversations SET pinned_project_id = NULL WHERE pinned_project_id = ?').run(id)
+  // conversations fold into Home instead of dangling on a dead project id. What another computer
+  // has of them is a copy of this one from here on: nothing shares it any more.
+  db.prepare('UPDATE agent_conversations SET pinned_project_id = NULL, home_computer = NULL, home_working_since = NULL WHERE pinned_project_id = ?').run(id)
 }
 
 export function touchProject(db: DbInstance, id: string): void {

@@ -21,9 +21,9 @@ at any time in Settings — an explicit off stays off across upgrades.
 
 ## How work flows
 
-A conversation (a mission) defines an **Intent**. The person saves it as a
-**Spec**: acceptance criteria, each checkable or for the person to judge. One
-agent builds the Spec, either **live** in that conversation or **alone on a
+A conversation (a mission) defines an **Intent**. With the person's yes it
+becomes a **Spec**: acceptance criteria, each checkable or for the person to
+judge. One agent builds the Spec, either **live** in that conversation or **alone on a
 rail** with its rules (the machine it may use, keep the bar, a time and spend
 limit, what only a person has, no progress, Specrails failure). The agent
 records a proof per criterion, Specrails runs the verification on the host,
@@ -54,14 +54,22 @@ Code loads the four everyday ones up front (`overview`, `inbox`, `wait`,
 
 **A Spec through `specrails_specs(record)`.** Without `options.op` it reads the
 Spec (criteria, decisions, amendments, proofs, review findings, rules, state).
-With `options.op` it changes it: `edit`, `item`, `accept`, `dismiss`, `check`
-(a fresh reader), `save`, `decide`, `amend`, `answer` (an amendment the agent
-asked for), `rule`, `discard`, `restore`, `close`; builds and delivers it:
-`state`, `start` (`mode` live or alone), `verify`, `deliver`, `review`,
-`take_back`; and reads or changes the project's Specs: `summaries`, `rails`,
-`chains`, `chain`, `launch_chain`, `hold_chain`, `dissolve_chain`. Changing a
-Spec is the person's: the agent of a mission can read through `record`, and
-every write is refused for it.
+With `options.op` it takes the person's yes to an Intent (`agree`, with what
+follows: `live`, `alone` or `save`), takes it back (`undo`) and reads its
+sketch (`sketch`); changes it: `edit`, `item`, `accept`, `dismiss`, `check`
+(have it read), `auto_check`, `ask_agent` (leave something to the agent of its
+mission), `define_later` (have what comes after it defined too, as the next steps
+of a plan), `save`, `decide`, `filled_in` (what was left empty for the person to
+give is in its place), `amend`, `answer` (an amendment the agent asked
+for), `rule`, `discard`, `restore`, `close`; builds and delivers it: `state`,
+`start` (`mode` live or alone), `verify`, `deliver`, `review`, `take_back`; and
+reads or changes the project's Specs: `summaries`, `rails`, `chains`, `chain`,
+`agree_chain`, `undo_chain`, `launch_chain`, `hold_chain`, `dissolve_chain`.
+An assistant asks the person before it agrees for them. `history`
+says what changed in it, by whom, and what it said each time; `bring_back`,
+`forget_version` and `clear_history` are always confirmed. Changing a Spec is
+the person's: the agent of a mission can read through `record`, and every
+write is refused for it.
 
 **Limits.** `specrails_insights(limits)` reads the spend limits of the app and
 of a project; `limits_set` changes them (through the `budget` settings
@@ -72,30 +80,54 @@ person can do, and rails already working wait (`paused-limit`).
 **Cloud profiles.** They are switched off by default
 ([how to turn them on](internals/configuration.md)); Settings ▸ Profiles only
 appears with them on. A project is only on this computer unless you sign in and
-put it in a cloud profile; its Specs, chains and settings then stay in step
+put it in a cloud profile; its Specs, chains, missions and settings then stay in step
 between your computers, end-to-end encrypted. `specrails_projects(profiles)`
 does with `options.op` everything Settings ▸ Profiles does: `list` (the
 default), `sync`, `use`, `create`, `rename`, `delete`, `share`, `open`,
-`leave`, `remove`, `resolve`, `take_over`, `sign_in`, `sign_out`, `confirm`,
-`approve`, `rename_computer`, `remove_computer`, `recovery_create` and
-`recovery_use`. What stays with you:
+`leave`, `remove`, `resolve`, `take_over`, `continue_mission`, `order`,
+`orders`, `cancel_order`, `sign_in`,
+`sign_out`, `confirm`, `approve`, `compare`, `rename_computer`, `remove_computer`,
+`phone_notices`, `test_notice`,
+`change_keys`, `go_on_without`, `write_over`, `recovery_create`,
+`recovery_use` and `delete_account`. What stays with you:
 
-- **Your own yes.** `approve`, `confirm`, `recovery_create`, `recovery_use`,
-  `take_over`, `remove`, `delete`, `remove_computer` and a forced `sign_out`
+- **Your own yes.** `approve`, `confirm`, `compare`, `change_keys`,
+  `go_on_without`, `write_over`, `order`, `recovery_create`, `recovery_use`,
+  `take_over`, `remove`, `delete`, `remove_computer`, `delete_account` and a forced `sign_out`
   run only when you agree in a dialog of your client, never on the agent's word
   that you did, whatever `mcp_confirm_in_client` says about the other
   confirmations. A client that shows no dialogs tells you where to do it in
   Specrails.
+- **Deleting the account** takes your GitHub name, typed by you. Everything the cloud
+  keeps is deleted for all your computers and phones, and it cannot be undone; what is
+  on each computer stays there. The daily copies of the server take up to about five
+  weeks to forget it.
 - **Signing in** is yours: the agent gives you an address to open in the
   browser of this computer.
-- **Letting a computer in.** Both show letters, and you type the ones you read
-  on the *other* one. The agent is never told the letters of this computer:
+- **Letting a computer or a phone in.** Both show letters, and you type the ones
+  you read on the *other* one. The agent is never told the letters of this computer:
   comparing them is what shows that nobody is in between.
 - **The recovery code** never enters the conversation. It is written to a new
   private file you name, outside any project or repository, and read from one.
 - **One computer at a time builds a Spec or a chain.** What another one is
   building says so, with its name, and can only be read here until you have it
-  taken over: that computer stops, and what it had not published stays there.
+  taken over: that computer stops, and what it had not published stays there. A
+  Spec of a chain comes with the whole chain, and you are asked about the chain.
+- **A mission is on one computer at a time.** On the others it can be read,
+  renamed, archived, deleted and forked, and says which one has it.
+  `continue_mission` goes on with it on this one, together with a Spec that is
+  being built in it; you are asked first when there is one, or while its agent is
+  working on the other, and nothing comes that you were not told of. While the
+  other is at work in it, it cannot be archived, unless that computer has not been
+  seen for a while.
+- **Asking another computer** for something (`order`: build, stop, answer,
+  deliver or discard a Spec, launch or hold a chain, write in a mission) is done
+  there, and only if you turned on, in the window of that computer, that it
+  accepts orders from this one. No client can turn that on.
+- **Notices on your phone** while Companion is closed are turned on in Companion, on
+  the phone: its browser asks for a tap there. From a client, `phone_notices` says
+  whether this computer sends them to that phone and `test_notice` sends one now; `list`
+  shows how the last one went.
 - **A change made on two computers** comes with both texts; you choose.
 
 **What every answer carries.**
@@ -150,8 +182,9 @@ The app's own mission agents get the same 11 tools plus the first-party
 `specrails_mission`: `plan` (the agent's plan in its mission),
 `acknowledge_updates` / `acknowledge_inputs`, `subagent_*` (when Specrails
 launches the mission's sub-agents), and the agent's own Spec: `intent` (define
-it; several in order with `step`/`plan`), `spec` (what is left), `decide`,
-`amend`, `prove`, `verify`, `deliver`, `stop`. All tools load up front except
+it, whole; a big one as a `plan` with its `steps`), `spec` (what is left), `decide`,
+`amend`, `prove`, `review` (the independent review starts while the work is still
+being tried), `verify`, `deliver`, `stop`. All tools load up front except
 `specrails_providers`, which stays deferred so the client's tool search stays
 on. The server instructions are a shorter in-app version: whether the person is
 present (live or alone) governs the agent; see *Confirmations* below.

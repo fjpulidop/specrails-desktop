@@ -8,6 +8,8 @@ import {
   type Ticket,
   type TicketStore,
 } from './ticket-store'
+import type { ChangeAuthor } from '../domain/spec-history'
+import { tellHistory } from './spec-history-binding'
 
 /**
  * Soft-delete ("Recently deleted") for specs.
@@ -97,7 +99,7 @@ interface SoftDeleteResult {
 }
 
 /** Move a spec to the trash. Returns null when the spec is neither live nor trashed. */
-export function softDeleteTicket(storePath: string, ticketId: number, now: Date = new Date()): SoftDeleteResult | null {
+export function softDeleteTicket(by: ChangeAuthor, storePath: string, ticketId: number, now: Date = new Date()): SoftDeleteResult | null {
   const key = String(ticketId)
   const live = readStore(storePath).tickets[key]
   if (!live) {
@@ -112,7 +114,7 @@ export function softDeleteTicket(storePath: string, ticketId: number, now: Date 
     t.items[key] = { ticket: live, deleted_at: now.toISOString(), orphaned_child_ids: orphanedChildIds }
   })
   const orphanedChildren: Ticket[] = []
-  const store = mutateStore(storePath, (s) => {
+  const store = mutateStore(by, storePath, (s) => {
     if (!s.tickets[key]) return
     // SMASH: deleting an epic orphans its children rather than cascading.
     if (s.tickets[key].is_epic) {
@@ -141,7 +143,7 @@ interface RestoreResult {
 }
 
 /** Move a spec back from the trash. Returns null when it is in neither place. */
-export function restoreTicket(storePath: string, ticketId: number, now: Date = new Date()): RestoreResult | null {
+export function restoreTicket(by: ChangeAuthor, storePath: string, ticketId: number, now: Date = new Date()): RestoreResult | null {
   const key = String(ticketId)
   const entry = withTrash(storePath, (t) => t.items[key])
   const current = readStore(storePath)
@@ -152,7 +154,7 @@ export function restoreTicket(storePath: string, ticketId: number, now: Date = n
   const readoptedChildren: Ticket[] = []
   let alreadyLive = false
   let restored: Ticket = entry.ticket
-  const store = mutateStore(storePath, (s) => {
+  const store = mutateStore(by, storePath, (s) => {
     if (s.tickets[key]) { alreadyLive = true; restored = s.tickets[key]; return }
     restored = { ...entry.ticket, updated_at: now.toISOString() }
     s.tickets[key] = restored
@@ -186,14 +188,33 @@ export function listTrashedTickets(storePath: string): TrashedTicket[] {
     .sort((a, b) => b.deleted_at.localeCompare(a.deleted_at))
 }
 
+/** The history of a card goes with it, before its last trace does. One that is live again keeps it: what the trash has of it is a leftover. */
+function forgetFor(storePath: string, entries: TrashedTicket[]): void {
+  const live = entries.length ? readStore(storePath).tickets : {}
+  tellHistory(storePath, history => { for (const { ticket } of entries) if (!live[String(ticket.id)]) history.removed(ticket.id, ticket.created_at) })
+}
+
 /** Remove one entry for good. Returns the removed spec so the caller can run its cascade. */
 export function purgeTrashedTicket(storePath: string, ticketId: number): TrashedTicket | null {
   return withTrash(storePath, (t) => {
     const entry = t.items[String(ticketId)]
     if (!entry) return null
+    forgetFor(storePath, [entry])
     delete t.items[String(ticketId)]
     return entry
   })
+}
+
+/**
+ * Whether a card was deleted for good: it is not on the board, nor in the trash to come back from. For whoever goes
+ * through what a card leaves behind: both are read once, and while they cannot be, no card was.
+ */
+export function deletedForGood(storePath: string): (ticketId: number) => boolean {
+  if (!fs.existsSync(storePath)) return () => false
+  try {
+    const live = readStore(storePath).tickets, trashed = readTrash(trashPathFor(storePath)).items
+    return ticketId => !live[String(ticketId)] && !trashed[String(ticketId)]
+  } catch { return () => false }
 }
 
 /** Remove every entry older than the retention window. Idempotent. */
@@ -209,6 +230,7 @@ export function purgeExpiredTickets(storePath: string, now: Date = new Date(), r
         delete t.items[key]
       }
     }
+    forgetFor(storePath, expired)
     return expired
   })
 }

@@ -17,6 +17,9 @@ export interface ProjectRoutesDeps {
   ticketPath: (req: Request) => string
 }
 
+/** What a request brings, or nothing when it is not a form. */
+export const bodyOf = (req: Request): Record<string, unknown> => req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : {}
+
 const TERMINAL_PANEL_ENABLED = process.env.SPECRAILS_TERMINAL_PANEL !== 'false'
 
 /**

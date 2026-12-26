@@ -62,7 +62,7 @@
     "cleanUp": "Pulisci",
     "cleanUpHint": "Rimuovi ciò che hanno lasciato i processi terminati"
   },
-  "cpuShareHint": "Di tutto il Mac ({{cores}} core): 100 % significa tutti i core occupati.",
+  "cpuShareHint": "Di tutto il Mac ({{cores}} core): 100% significa tutti i core occupati.",
   "memoryNotice": {
     "swapped": "{{size}} in swap",
     "inRamHint": "Memoria in RAM. La memoria che un simulatore ha compresso o messo in swap è mostrata a parte.",

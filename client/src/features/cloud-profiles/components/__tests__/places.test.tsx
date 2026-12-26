@@ -7,6 +7,7 @@ import { ArcSidebar } from '../../../../components/ArcSidebar'
 import { CommandPalette } from '../../../../components/CommandPalette'
 import { TitleBar } from '../../../../components/TitleBar'
 import { cloudStore } from '../../lib/cloud-store'
+import { openingDialog } from '../../lib/opening-dialog'
 import { ProfileEmptyScreen } from '../ProfileEmptyScreen'
 import type { CloudView } from '../../lib/types'
 import { cloudProject, cloudView, fakeCloud, profile } from '../../lib/__tests__/cloud-fixtures'
@@ -74,6 +75,16 @@ describe('the sidebar', () => {
     fireEvent.change(screen.getByTestId('open-path'), { target: { value: '/Api' } })
     fireEvent.click(screen.getByTestId('open-project-confirm'))
     await waitFor(() => expect(desktop.setActiveProjectId).toHaveBeenCalledWith('api'))
+  })
+
+  it('offers to open them all at once when there are several, and the title bar has the dialog', async () => {
+    const two = [cloudProject('c-api', 'work', null, { name: 'Api' }), cloudProject('c-web', 'work', null, { name: 'Web' })]
+    fakeCloud(cloud({ projects: two }))
+    render(<><TitleBar /><ArcSidebar onAddProject={vi.fn()} onOpenPlugins={vi.fn()} /></>)
+    fireEvent.click(screen.getByTestId('open-all-work'))
+    expect(await screen.findByTestId('open-profile-dialog')).toHaveTextContent('Open Work on this computer')
+    act(() => cloudStore.apply(cloud({ projects: two.slice(1) })))
+    expect(screen.queryByTestId('open-all-work')).toBeNull()
   })
 
   it('shows them all with which profile each is in', () => {
@@ -148,6 +159,18 @@ describe('the middle of the window, with no project open', () => {
     screenOf({ projects: [cloudProject('c-api', 'work', null, { name: 'Api' })] })
     fireEvent.click(within(screen.getByTestId('profile-empty-screen')).getByRole('button', { name: /Open here/ }))
     expect(await screen.findByTestId('open-project-confirm')).toBeInTheDocument()
+  })
+
+  it('offers to open them all at once when there are several, and is the way back while it runs', () => {
+    const projects = [cloudProject('c-api', 'work', null, { name: 'Api' }), cloudProject('c-web', 'work', null, { name: 'Web' })]
+    screenOf({ projects })
+    fireEvent.click(screen.getByTestId('empty-open-all-work'))
+    expect(openingDialog.get()).toBe('work')
+    openingDialog.close()
+    act(() => cloudStore.apply(cloud({ projects, opening: { profileId: 'work', folder: '/code', running: true, items: [{ id: 'c-api', name: 'Api', state: 'opening' }, { id: 'c-web', name: 'Web', state: 'waiting' }] } })))
+    expect(screen.getByTestId('empty-open-all-work')).toHaveTextContent('Opening Work: 0 of 2')
+    act(() => cloudStore.apply(cloud({ projects: projects.slice(1) })))
+    expect(screen.queryByTestId('empty-open-all-work')).toBeNull()
   })
 
   it.each([['projects are shown', { active: 'work' }], ['the feature is off', { enabled: false, active: 'local' }]])('stays out of the way while %s', (_, over) => {

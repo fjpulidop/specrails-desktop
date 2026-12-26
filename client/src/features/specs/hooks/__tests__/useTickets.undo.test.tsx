@@ -5,6 +5,8 @@ import type { ReactNode } from 'react'
 import { useTickets, type LocalTicket } from '../useTickets'
 import { UndoProvider } from '../../../../hooks/useUndo'
 import { purgeProjectCache } from '../../../../hooks/useProjectCache'
+import type { SpecSummary } from '../../lib/spec-record'
+import { specSummariesStore } from '../../lib/spec-summaries-store'
 
 vi.mock('../../../../hooks/useSharedWebSocket', () => ({
   useSharedWebSocket: () => ({ registerHandler: vi.fn(), unregisterHandler: vi.fn(), connectionStatus: 'connected' as const }),
@@ -120,10 +122,31 @@ describe('useTickets: undo instead of confirm', () => {
     const { result } = await setup()
     await act(async () => { await result.current.updateTicketStatus(7, 'done') })
     expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ status: 'done' })
-    expect(toastFn.mock.calls.at(-1)![0]).toBe('Moved #7 to Done')
+    expect(toastFn.mock.calls.at(-1)![0]).toBe('Moved #7 to Closed')
     await act(async () => { lastAction().onClick() })
     const patches = calls.filter((c) => c.method === 'PATCH')
     expect(patches.at(-1)?.body).toEqual({ status: 'todo' })
+  })
+
+  it('a discard is taken back and a restore too; a closed Spec is not opened again, so it is told with no Undo', async () => {
+    const read = vi.spyOn(specSummariesStore, 'read').mockReturnValue(new Map([[7, { id: 7, state: 'delivered' } as SpecSummary]]))
+    const { result } = await setup()
+    await act(async () => { await result.current.updateTicketStatus(7, 'done') })
+    expect(toastFn).not.toHaveBeenCalled()
+    expect(toastFn.success).toHaveBeenCalledWith('Moved #7 to Closed')
+    await act(async () => { await result.current.updateTicketStatus(7, 'cancelled') })
+    expect(toastFn.mock.calls.at(-1)![0]).toBe('Moved #7 to Discarded')
+    await act(async () => { lastAction().onClick() })
+    expect(calls.filter((c) => c.method === 'PATCH').map((c) => c.body)).toEqual([{ status: 'done' }, { status: 'cancelled' }, { status: 'todo' }])
+    read.mockRestore()
+  })
+
+  it('taking up again a discarded Spec says so by its name, and its Undo discards it again', async () => {
+    const { result } = await setup([ticket({ status: 'cancelled' })])
+    await act(async () => { await result.current.updateTicketStatus(7, 'todo') })
+    expect(toastFn.mock.calls.at(-1)![0]).toBe('Restored “Fix login”')
+    await act(async () => { lastAction().onClick() })
+    expect(calls.filter((c) => c.method === 'PATCH').map((c) => c.body)).toEqual([{ status: 'todo' }, { status: 'cancelled' }])
   })
 
   it('a label change offers Undo that restores the previous labels', async () => {
@@ -167,7 +190,7 @@ describe('useTickets: bulk changes with ONE grouped undo (CD4)', () => {
     expect(calls.filter((c) => c.method === 'DELETE').map((c) => c.url.split('/').pop())).toEqual(['1', '2', '3'])
     expect(calls.filter((c) => c.method === 'GET')).toHaveLength(1)
     expect(undoToasts()).toHaveLength(1)
-    expect(toastFn.mock.calls.at(-1)![0]).toBe('Deleted 3 specs')
+    expect(toastFn.mock.calls.at(-1)![0]).toBe('Deleted 3 Specs')
     expect((toastFn.mock.calls.at(-1)![1] as { description: string }).description).toMatch(/Recently deleted$/)
     calls.length = 0
     await act(async () => { lastAction().onClick() })
@@ -187,7 +210,7 @@ describe('useTickets: bulk changes with ONE grouped undo (CD4)', () => {
     let outcome: Awaited<ReturnType<typeof result.current.bulkDelete>> | undefined
     await act(async () => { outcome = await result.current.bulkDelete([1, 2, 3]) })
     expect(outcome).toMatchObject({ ok: [1, 3], failed: [2] })
-    expect(toastFn.mock.calls.at(-1)![0]).toBe('Deleted 2 specs')
+    expect(toastFn.mock.calls.at(-1)![0]).toBe('Deleted 2 Specs')
     calls.length = 0
     await act(async () => { lastAction().onClick() })
     expect(calls.filter((c) => c.method === 'POST')).toHaveLength(2)
@@ -209,7 +232,7 @@ describe('useTickets: bulk changes with ONE grouped undo (CD4)', () => {
     await act(async () => { await result.current.bulkUpdateStatus([1, 3], 'done') })
     expect(calls.filter((c) => c.method === 'PATCH').map((c) => c.body)).toEqual([{ status: 'done' }, { status: 'done' }])
     expect(undoToasts()).toHaveLength(1)
-    expect(toastFn.mock.calls.at(-1)![0]).toBe('Moved 2 specs to Done')
+    expect(toastFn.mock.calls.at(-1)![0]).toBe('Moved 2 Specs to Closed')
     calls.length = 0
     await act(async () => { lastAction().onClick() })
     const patches = calls.filter((c) => c.method === 'PATCH')
@@ -223,12 +246,18 @@ describe('useTickets: bulk changes with ONE grouped undo (CD4)', () => {
     expect(undoToasts()).toHaveLength(0)
   })
 
+  it('several discarded ones taken up again are told by their number', async () => {
+    const { result } = await setup([ticket({ id: 1, status: 'cancelled' }), ticket({ id: 2, status: 'cancelled' })])
+    await act(async () => { await result.current.bulkUpdateStatus([1, 2], 'todo') })
+    expect(toastFn.mock.calls.at(-1)![0]).toBe('Moved 2 Specs')
+  })
+
   it('bulk labels add and remove per spec; a spec the change would not alter is skipped; Undo restores each previous set', async () => {
     const { result } = await setup()
     await act(async () => { await result.current.bulkUpdateLabels([1, 2], { add: ['bug', 'ui'] }) })
     // #1 already has bug → gains ui; #2 gains both.
     expect(calls.filter((c) => c.method === 'PATCH').map((c) => [c.url.split('/').pop(), c.body])).toEqual([['1', { labels: ['bug', 'ui'] }], ['2', { labels: ['bug', 'ui'] }]])
-    expect(toastFn.mock.calls.at(-1)![0]).toBe('Labels updated on 2 specs')
+    expect(toastFn.mock.calls.at(-1)![0]).toBe('Labels updated on 2 Specs')
     calls.length = 0
     await act(async () => { lastAction().onClick() })
     expect(calls.filter((c) => c.method === 'PATCH').map((c) => [c.url.split('/').pop(), c.body])).toEqual([['2', { labels: [] }], ['1', { labels: ['bug'] }]])
@@ -246,7 +275,7 @@ describe('useTickets: bulk changes with ONE grouped undo (CD4)', () => {
     const { result } = await setup()
     await act(async () => { await result.current.bulkUpdatePriority([1, 3], 'critical') })
     expect(calls.filter((c) => c.method === 'PATCH').map((c) => c.body)).toEqual([{ priority: 'critical' }, { priority: 'critical' }])
-    expect(toastFn.mock.calls.at(-1)![0]).toBe('Priority changed on 2 specs')
+    expect(toastFn.mock.calls.at(-1)![0]).toBe('Priority changed on 2 Specs')
     calls.length = 0
     await act(async () => { lastAction().onClick() })
     expect(calls.filter((c) => c.method === 'PATCH').map((c) => [c.url.split('/').pop(), c.body])).toEqual([['3', { priority: 'low' }], ['1', { priority: 'medium' }]])

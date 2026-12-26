@@ -173,7 +173,7 @@ class FakeCoreHost implements SessionHostClient {
   /** That turn ends; a fresh provider session Core deferred applies now (nothing runs), unless `settle` ends it otherwise. */
   finishAgentTurn(sessionId: string, turnId: string, text: string, options: { settle?: 'superseded' | 'dropped' } = {}): void {
     this.liveTurns.delete(sessionId)
-    this.emit(sessionId, [{ type: 'turn.completed', turnId, status: 'completed', text, usage }])
+    this.emit(sessionId, [{ type: 'turn.output', turnId, channel: 'text', delta: `\n\n${text}` }, { type: 'turn.completed', turnId, status: 'completed', text, usage }])
     if (!this.pendingFresh.has(sessionId)) return
     if (options.settle) { this.settleFresh(sessionId, options.settle, options.settle === 'dropped' ? 'session_closed' : 'unchanged'); return }
     const seed = this.pendingFresh.get(sessionId) ?? null
@@ -185,7 +185,7 @@ class FakeCoreHost implements SessionHostClient {
     const journal = this.journals.get(sessionId) ?? []
     this.journals.set(sessionId, journal)
     for (const body of bodies) {
-      const envelope = { sessionId, seq: journal.length + 1, event: { ...body, at: '2026-12-12T10:00:00.000Z' } as SessionEvent }
+      const envelope = { sessionId, seq: journal.length + 1, event: { ...body, at: new Date().toISOString() } as SessionEvent }
       journal.push(envelope)
       for (const listener of this.events) listener(envelope)
     }

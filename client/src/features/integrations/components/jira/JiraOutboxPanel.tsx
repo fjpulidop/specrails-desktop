@@ -5,6 +5,7 @@ import { SharedWebSocketContext } from '../../../../hooks/useSharedWebSocket'
 import { jiraApi, type OutboxCounts, type OutboxOp } from '../../lib/jira-api'
 
 import { notifyError } from '../../../../lib/notify-error'
+import { STATUS_LABEL_KEY } from '../../../../lib/ticket-status-labels'
 interface Props {
   projectId: string
   baseUrl: string
@@ -87,7 +88,7 @@ export function JiraOutboxPanel({ projectId, baseUrl, apiBase, initialCounts, re
         <div className="mt-2 space-y-2">
           <p className="text-xs text-muted-foreground">{t('outbox.deadHelp')}</p>
           {snapshot.ops.map((op) => {
-            const target = op.targetStatus || (op.logicalState ? t(`mapping.${stateLabel(op.logicalState)}`) : null)
+            const target = op.targetStatus ? t('outbox.target', { status: op.targetStatus }) : op.logicalState ? t('outbox.targetState', { state: t(STATUS_LABEL_KEY[op.logicalState]) }) : null
             const reason = op.deadReason ?? op.lastError ?? ''
             return (
               <div key={op.id} className="flex items-start justify-between gap-2 rounded border border-border/60 px-2 py-2">
@@ -98,7 +99,7 @@ export function JiraOutboxPanel({ projectId, baseUrl, apiBase, initialCounts, re
                     ) : <span className="font-medium">{t('outbox.issueFallback', { id: op.jiraIssueId })}</span>}
                     {' · '}{t(op.opType === 'transition' ? 'outbox.opTransition' : op.opType === 'comment' ? 'outbox.opComment' : op.opType === 'update' ? 'outbox.opUpdate' : 'outbox.opCreate')}
                   </p>
-                  {target && <p className="break-words text-muted-foreground">{t('outbox.target', { status: target })}</p>}
+                  {target && <p className="break-words text-muted-foreground">{target}</p>}
                   <p className="max-h-32 overflow-y-auto whitespace-pre-wrap break-words text-muted-foreground">{reason}</p>
                 </div>
                 <Button className="shrink-0" variant="outline" size="sm" disabled={retrying.has(op.id)} onClick={() => void retry(op.id)}>
@@ -111,8 +112,4 @@ export function JiraOutboxPanel({ projectId, baseUrl, apiBase, initialCounts, re
       )}
     </div>
   )
-}
-
-function stateLabel(state: string): string {
-  return state === 'in_progress' ? 'inProgress' : state === 'on_review' ? 'onReview' : state
 }

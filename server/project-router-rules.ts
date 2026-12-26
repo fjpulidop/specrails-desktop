@@ -11,6 +11,7 @@ import { runRulesInventory } from './modules/project-rules/runtime/rules-store'
 import { mutateStore, type Ticket } from './modules/specs/runtime/ticket-store'
 import type { ProjectRoutesDeps } from './project-router-helpers'
 import type { LocalTicket, TicketCreatedMessage } from './types'
+import { changeAuthor } from './caller'
 
 export function registerRulesRoutes({ router, ctx, ticketPath }: ProjectRoutesDeps): void {
   // What the paired Core announces, for the settings screens (each surface waits for its own flag).
@@ -29,7 +30,7 @@ export function registerRulesRoutes({ router, ctx, ticketPath }: ProjectRoutesDe
       createRuleSpec: (fields) => {
         const now = new Date().toISOString()
         let created: Ticket | undefined
-        const store = mutateStore(ticketPath(req), (s) => {
+        const store = mutateStore(changeAuthor(req), ticketPath(req), (s) => {
           const id = s.next_id++
           created = {
             id,

@@ -55,6 +55,8 @@ interface BrowserSessionState {
 }
 
 interface UseBrowserCaptureSession extends BrowserSessionState {
+  /** Opens the browser again, after an error. */
+  retry: () => void
   canvasRef: React.RefObject<HTMLCanvasElement | null>
   forwardInput: (e: BrowserInputEvent) => void
   navigate: (action: 'goto' | 'back' | 'forward' | 'reload', url?: string) => Promise<void>
@@ -127,6 +129,8 @@ export function useBrowserCaptureSession(opts: {
     }
   }, [])
 
+  const [attempt, setAttempt] = useState(0)
+  const retry = useCallback(() => setAttempt((n) => n + 1), [])
   const [state, setState] = useState<BrowserSessionState>({
     status: 'connecting',
     errorMsg: null,
@@ -261,7 +265,7 @@ export function useBrowserCaptureSession(opts: {
         }
       }
     }
-  }, [open, projectId, initialUrl, flushPendingKills, flushViewport])
+  }, [open, projectId, initialUrl, attempt, flushPendingKills, flushViewport])
 
   const forwardInput = useCallback((event: BrowserInputEvent) => {
     const ws = wsRef.current
@@ -359,6 +363,7 @@ export function useBrowserCaptureSession(opts: {
 
   return {
     ...state,
+    retry,
     canvasRef,
     forwardInput,
     navigate,

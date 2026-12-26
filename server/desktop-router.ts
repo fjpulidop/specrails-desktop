@@ -30,6 +30,7 @@ import { getDesktopSetting, setDesktopSetting } from './desktop-db'
 import type { MissionConnectors } from './modules/missions/runtime/mission-connectors-discovery'
 import { registerWebhookRoutes } from './desktop-router-webhooks'
 import { registerCloudRoutes } from './modules/cloud-profiles/adapters/http'
+import { registerOrderRoutes } from './modules/cloud-profiles/adapters/orders-http'
 import type { CloudProfiles } from './modules/cloud-profiles/runtime/service'
 import { registerDesktopUpdateRoutes } from './desktop-router-updates'
 import { registerQuotaRoutes } from './modules/provider-quota/adapters/http'
@@ -80,7 +81,8 @@ export function createDesktopRouter(
   registerWebhookRoutes(router, { registry })
   // Cloud profiles (modules/cloud-profiles): Specs and settings kept in step between the person's computers.
   registerCloudRoutes(router, options.cloudProfiles ?? (() => null))
-  registerRuntimeProviderRoutes(router, { broadcast })
+  registerOrderRoutes(router, options.cloudProfiles ?? (() => null))
+  registerRuntimeProviderRoutes(router)
   registerCoreUpdateRoutes(router, { registry, broadcast, autoUpdate: options.coreAutoUpdate })
   // Desktop app updates over HTTP (MCP): manifest check + relay to the window's updater.
   registerDesktopUpdateRoutes(router, { desktopDb: registry.desktopDb, broadcast })

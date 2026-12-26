@@ -109,7 +109,7 @@ describe('CoreUpdateSection', () => {
     routeFetch({ '/core-update/status': { ok: true, body: STATUS({ available: false, currentVersion: null, bundledVersion: null }) } })
     render(<CoreUpdateSection />)
     await screen.findByText('Specrails Core')
-    expect(screen.getByText("Core updates aren't available in this build.")).toBeTruthy()
+    expect(screen.getByText("Core updates aren’t available in this build.")).toBeTruthy()
     expect(screen.queryByText('Check for updates')).toBeNull()
   })
 

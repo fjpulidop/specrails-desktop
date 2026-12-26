@@ -12,7 +12,8 @@ import { backgroundTool } from './mcp/tools/background'
 import type { McpToolContext } from './mcp/tools/types'
 import type { ProjectContext } from './project-registry'
 import { registerBackgroundProcessRoutes } from './project-router-background-processes'
-import { getBackgroundProcess, killBackgroundProcessesForChat, awaitBackgroundProcessesStopped, initializeBackgroundProcessPersistence, closeBackgroundProcessPersistence, type BackgroundProcess } from './transient-children'
+import { onceItSpeaks } from './modules/terminals/runtime/app-urls'
+import { getBackgroundProcess, killBackgroundProcessesForChat, awaitBackgroundProcessesStopped, initializeBackgroundProcessPersistence, closeBackgroundProcessPersistence, startBackgroundProcess, type BackgroundProcess } from './transient-children'
 
 // Real process + real registry + MCP launch + HTTP logs/stop. Only the project
 // catalog is a fixture. The child is a disposable local HTTP application.
@@ -93,6 +94,27 @@ process.on('SIGTERM', () => {});
     expect(broadcast).toHaveBeenCalledWith(expect.objectContaining({ type: 'background_process.updated', process: expect.objectContaining({ status: 'stopping' }) }))
     expect(broadcast).toHaveBeenCalledWith(expect.objectContaining({ type: 'background_process.exited', process: expect.objectContaining({ status: 'killed' }) }))
   }, 15_000)
+
+  it('answers a start with where the app is, or with why it ended', async () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'specrails first word ')); roots.push(root)
+    initializeBackgroundProcessPersistence(path.join(root, 'background.sqlite'))
+    const db = initDb(':memory:'); databases.push(db)
+    const project = { id: 'first-word-project', name: 'Fixture application', path: root }, projectContext = { db, project, broadcast: vi.fn() } as unknown as ProjectContext
+    const ctx = { firstPartyAgent: true, personConfirmed: true, originConversationId: 'process-flow-fixture', requestProjectId: project.id,
+      broadcast: vi.fn(), registry: { getContext: (id: string) => id === project.id ? projectContext : undefined } } as unknown as McpToolContext
+    const app = (name: string, source: string): string => { const file = path.join(root, name); writeFileSync(file, source); return `${quote(process.execPath)} ${quote(file)}` }
+    const start = async (command: string) => await backgroundTool().handler(ctx, { action: 'start', confirmed: true, command }) as { process: BackgroundProcess; lines?: Array<{ line: string }>; hint: string }
+
+    const up = await start(app('up.cjs', "require('node:http').createServer((_, res) => res.end('ready')).listen(0, '127.0.0.1', function () { console.log('Listening on http://127.0.0.1:' + this.address().port) })"))
+    expect(up.process.status).toBe('running')
+    expect(await (await fetch(up.process.appUrls!.local[0]!)).text()).toBe('ready')
+    expect(up.hint).toMatch(/^appUrls are the addresses/)
+    const failed = await start(app('fails.cjs', "console.error('Port 4000 is taken'); process.exitCode = 1"))
+    expect(failed).toMatchObject({ process: { status: 'failed', exitCode: 1 }, lines: [{ line: 'Port 4000 is taken' }], hint: expect.stringMatching(/^It has already ended/) })
+    // One that says nothing is waited for only a while.
+    const quiet = startBackgroundProcess(app('quiet.cjs', 'setInterval(() => {}, 1000)'), root, 'process-flow-fixture', project.id)
+    expect(await onceItSpeaks(quiet, 200)).toMatchObject({ process: { status: 'running' }, ended: false, lines: [] })
+  }, 20_000)
 
   it('reads a failed application through REST and MCP after its owning server process exits', async () => {
     const root = mkdtempSync(path.join(tmpdir(), 'specrails persisted process ')); roots.push(root)

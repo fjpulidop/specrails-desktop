@@ -3,7 +3,7 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import type { DbInstance } from '../db'
 import { getAllowedProjects } from './mobile-devices'
 import type { MobileAuthedRequest } from './mobile-auth'
-import { redact } from './mobile-redact'
+import { forPhone } from './mobile-redact'
 import { parseRef, REF_KINDS } from '../mcp/v2/core/refs'
 
 /**
@@ -57,13 +57,14 @@ export const MOBILE_MCP_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> =
   // delivering, chains) and the project's Specs, rails and chains at a glance.
   specrails_specs: new Set(['list', 'get', 'search', 'create', 'update', 'delete', 'restore', 'attach', 'trash', 'record']),
   // The projects this device may see (a limited device gets its own only) and a project's repositories.
-  // `profiles`: how the cloud profiles stand, bringing them up to date, and going on with a Spec here
-  // that another computer builds (see MOBILE_CLOUD_OPS).
+  // `profiles`: how the cloud profiles stand, bringing them up to date, and going on here with a Spec
+  // that another computer builds or a mission that it has (see MOBILE_CLOUD_OPS).
   specrails_projects: new Set(['list', 'get', 'repositories', 'profiles']),
   // A provider's models.
   specrails_providers: new Set(['models']),
-  // The Code explorer (read only) and the app's own tests of a mobile project.
-  specrails_integrations: new Set(['code_tree', 'code_find', 'code_read', 'mobile_tests', 'mobile_tests_status']),
+  // The Code explorer (read only), the app's own tests of a mobile project and the first commit of a
+  // repository that has none, empty: without one nothing can be built in it (noCommits in the state of a Spec).
+  specrails_integrations: new Set(['code_tree', 'code_find', 'code_read', 'mobile_tests', 'mobile_tests_status', 'git_initial_commit']),
   // A project's settings (its Settings screen): read and change them, one
   // project at a time; app-wide settings stay on Desktop (see below).
   specrails_settings: new Set(['get', 'set']),
@@ -93,13 +94,17 @@ export const MISSION_ACCESS_REASON = 'Mission agents can access more than their 
 
 /**
  * The cloud profile ops a phone runs. Reading and syncing change nothing the
- * person decides, and `take_over` is one of the offers of a Spec the phone
- * already drives (always confirmed). The rest belongs in front of a computer:
+ * person decides, and `take_over` and `continue_mission` are offers of a Spec and
+ * of a mission the phone already drives (the first always confirmed, the other
+ * when its agent is working there). The rest belongs in front of a computer:
  * who gets in is told by comparing letters on two screens, the recovery code
  * goes to a file of that disk, a project is opened in one of its folders, and
  * what leaves this computer, or stops being kept, is read whole before a yes.
  */
-const MOBILE_CLOUD_OPS = new Set(['list', 'sync', 'take_over'])
+const MOBILE_CLOUD_OPS = new Set(['list', 'sync', 'take_over', 'continue_mission'])
+
+/** What is taken out of a Spec's history cannot be put back: it is done at a computer. Reading it and bringing a version back are not. */
+const DESKTOP_HISTORY_OPS = new Set(['forget_version', 'clear_history'])
 
 /** The background-process ops a phone runs (never start: a mission's agent starts its own). */
 const MOBILE_BACKGROUND_OPS = new Set(['list', 'logs', 'kill'])
@@ -116,7 +121,8 @@ const MOBILE_CATALOG_READS: Readonly<Record<string, ReadonlySet<string>>> = {
 /**
  * The project settings sections a phone may read and change: the project's
  * own Settings, as Desktop shows them. App-wide sections (webhooks, MCP,
- * pairing, appearance…) and the terminal stay on Desktop.
+ * pairing, appearance…) and the terminal stay on Desktop. The commands it
+ * writes in `verification` run on Desktop once they are accepted there.
  */
 const MOBILE_PROJECT_SETTINGS = new Set([
   'agent_instructions', 'verification', 'subagents', 'branch', 'env', 'budget', 'telemetry', 'rules',
@@ -132,7 +138,9 @@ export function mobileArgumentRefusal(tool: string, action: string, args: Record
   if (tool === 'specrails_settings') {
     if (typeof args.project !== 'string' || !args.project.trim()) return 'Name the project: a phone changes a project\'s settings, not the app\'s.'
     const options = args.options && typeof args.options === 'object' ? args.options as Record<string, unknown> : {}
-    const sections = Array.isArray(options.sections) ? options.sections : [args.section]
+    // A read may name several; a write changes `section`, whatever else is listed beside it.
+    const listed = action === 'get' && Array.isArray(options.sections) ? options.sections : null
+    const sections = [...listed ?? [], ...(listed && args.section === undefined ? [] : [args.section])]
     if (!sections.length || sections.some((section) => typeof section !== 'string' || !MOBILE_PROJECT_SETTINGS.has(section))) {
       return `Project settings only (${[...MOBILE_PROJECT_SETTINGS].join(', ')}); the rest stays on Desktop.`
     }
@@ -140,6 +148,10 @@ export function mobileArgumentRefusal(tool: string, action: string, args: Record
   if (tool === 'specrails_projects' && action === 'profiles') {
     const options = args.options && typeof args.options === 'object' ? args.options as Record<string, unknown> : {}
     if (!MOBILE_CLOUD_OPS.has(typeof options.op === 'string' ? options.op.trim() : options.op === undefined ? 'list' : '')) return `A phone reads the cloud profiles (${[...MOBILE_CLOUD_OPS].join(', ')}); signing in, computers, the recovery code and what goes in or out of a profile are decided on Desktop.`
+  }
+  if (tool === 'specrails_specs' && action === 'record') {
+    const options = args.options && typeof args.options === 'object' ? args.options as Record<string, unknown> : {}
+    if (typeof options.op === 'string' && DESKTOP_HISTORY_OPS.has(options.op.trim())) return 'A version is forgotten, and a history cleared, at one of the person\'s computers: it cannot be undone.'
   }
   if (tool === 'specrails_system' && action === 'background') {
     const options = args.options && typeof args.options === 'object' ? args.options as Record<string, unknown> : {}
@@ -207,7 +219,6 @@ interface MobileMcpDeps {
 }
 
 const TOOL_RE = /^specrails_[a-z_]{1,40}$/
-const JSON_POINTER_RE = /^(\/[A-Za-z0-9_~-]*)+$/
 const LANGS = new Set(['en', 'es', 'fr', 'de', 'pt', 'it', 'zh', 'ja'])
 
 /** The v2 envelope of a tool result (structuredContent), or a failure envelope. */
@@ -254,6 +265,13 @@ function sourceTextOf(envelope: Record<string, unknown>, body: Record<string, un
   const data = envelope.data as Record<string, unknown>
   if (typeof data.content !== 'string' || !relativeCodePath(data.path) || data.path !== body.path) return null
   return data.content
+}
+
+/** The page of a sketch, as it was drawn: it runs nothing and loads nothing, and the phone shows it in a closed frame. */
+function sketchOf(envelope: Record<string, unknown>, body: Record<string, unknown>): string | null {
+  if (envelope.ok !== true || !envelope.data || typeof envelope.data !== 'object') return null
+  const { op } = (body.options && typeof body.options === 'object' ? body.options : {}) as Record<string, unknown>, { html } = envelope.data as Record<string, unknown>
+  return op === 'sketch' && typeof html === 'string' ? html : null
 }
 
 export function createMobileMcpRouter(deps: MobileMcpDeps): Router {
@@ -308,11 +326,11 @@ export function createMobileMcpRouter(deps: MobileMcpDeps): Router {
       const envelope = envelopeOf(await call(device.id, tool, args))
       if (projectList && allowed !== null) onlyAllowedProjects(envelope, allowed)
       const source = tool === 'specrails_integrations' && action === 'code_read' ? sourceTextOf(envelope, body) : null
-      const out = redact(envelope, { keepRelativePaths: true })
+      const sketch = tool === 'specrails_specs' && action === 'record' ? sketchOf(envelope, body) : null
+      const out = forPhone(envelope)
       // Source text reaches the phone verbatim (the path scrubber would rewrite `/a/b` inside code); its metadata is redacted.
       if (source !== null) (out.data as Record<string, unknown>).content = source
-      // `untrusted` holds JSON pointers into the envelope (`/data/items/0/title`), not file paths.
-      if (Array.isArray(envelope.untrusted)) out.untrusted = envelope.untrusted.filter((p): p is string => typeof p === 'string' && JSON_POINTER_RE.test(p))
+      if (sketch !== null) (out.data as Record<string, unknown>).html = sketch
       res.json(out)
     } catch {
       res.status(502).json({ error: 'mcp_call_failed' })

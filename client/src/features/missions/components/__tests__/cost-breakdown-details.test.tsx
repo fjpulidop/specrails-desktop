@@ -21,7 +21,7 @@ const metrics: CostMetrics = {
 describe('CostBreakdownDetails', () => {
   it('splits the billed cost into own turns and estimated sub-agent shares, and says what is not split', () => {
     render(<CostBreakdownDetails costUsd={660} breakdown={breakdown} metrics={metrics} />)
-    expect(screen.getByTestId('cost-details-own')).toHaveTextContent("Agent's own turns≈ $207.45")
+    expect(screen.getByTestId('cost-details-own')).toHaveTextContent("Agent’s own turns≈ $207.45")
     expect(screen.getByTestId('cost-details-subagents')).toHaveTextContent('Sub-agents≈ $436.12')
     expect(screen.getByTestId('cost-details-unsplit')).toHaveTextContent('Not split (earlier turns)$16.43')
     expect(screen.getByTestId('cost-details-hint')).toHaveTextContent('Estimated split')

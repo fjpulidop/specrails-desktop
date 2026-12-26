@@ -1,7 +1,7 @@
 {
   "topBar": {
     "title": "Terminal",
-    "openCliMulti": "AI-CLI in neuem Terminal öffnen",
+    "openCliMulti": "KI-CLI in neuem Terminal öffnen",
     "openCli": "{{cli}} in neuem Terminal öffnen",
     "maxTerminals": "Max. {{max}} Terminals pro Projekt",
     "openInBrowser": "Im Browser öffnen",
@@ -56,7 +56,7 @@
   },
   "errors": {
     "limitReached": "Terminal-Limit erreicht (max. {{max}}).",
-    "spawnFailed": "Die Shell konnte nicht gestartet werden – der App fehlen womöglich File-Deskriptoren. Versuche, die App neu zu starten.",
+    "spawnFailed": "Die Shell konnte nicht gestartet werden – der App fehlen womöglich Dateideskriptoren. Versuche, die App neu zu starten.",
     "invalidName": "Ungültiger Terminal-Name.",
     "openFailed": "Terminal konnte nicht geöffnet werden.",
     "serverUnreachable": "Server zum Öffnen eines Terminals nicht erreichbar.",

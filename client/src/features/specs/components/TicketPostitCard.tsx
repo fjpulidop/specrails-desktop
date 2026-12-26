@@ -6,9 +6,9 @@ import { Link2, ArrowUp, Crown, Trash2 } from 'lucide-react'
 import { Badge } from '../../../components/ui/badge'
 import { getActiveProjectId } from '../../../lib/api'
 import type { LocalTicket } from '../../../types'
-import { BuiltElsewhereMark } from '../../cloud-profiles/components/BuiltElsewhere'
 import { useSpecBuiltElsewhere } from '../hooks/useBuiltElsewhere'
 import { PriorityBadge } from './PriorityBadge'
+import { SpecElsewhereMark } from './SpecElsewhereMark'
 import { SpecStateBadge } from './SpecStateBadge'
 import { ChainChip } from './spec-chain/ChainChip'
 import { SpecSelectCheckbox, SELECTED_CARD_CLASS, type CardSelection } from './SpecSelectCheckbox'
@@ -253,7 +253,7 @@ export function TicketPostitCard({
       <h3 className="text-strong leading-snug line-clamp-2 text-foreground">
         {ticket.title}
       </h3>
-      <BuiltElsewhereMark build={elsewhere} className="max-w-full" />
+      <SpecElsewhereMark specId={ticket.id} className="max-w-full" />
 
       {/* Summary (if present) */}
       {summary && (

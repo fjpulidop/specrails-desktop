@@ -145,8 +145,10 @@ function extractGeminiResult(events: readonly AdapterEvent[]): NormalisedResult 
   let sessionId: string | undefined
   let resultPayload: Record<string, unknown> | null = null
   let turnCount = 0
+  let usedTools = false
   for (const ev of events) {
     if (ev.kind === 'session-started') sessionId = ev.sessionId
+    else if (ev.kind === 'tool-use') usedTools = true
     else if (ev.kind === 'result') {
       resultPayload = ev.payload
       turnCount += 1
@@ -168,6 +170,8 @@ function extractGeminiResult(events: readonly AdapterEvent[]): NormalisedResult 
     // must not double-count.
     tokens_cache_read: stats?.cached,
     tokens_cache_create: undefined,
+    // The stats add up the run: only without a tool call are they one request.
+    prompt_range: usedTools || !stats?.input_tokens ? undefined : { first: stats.input_tokens, largest: stats.input_tokens },
     // total_cost_usd intentionally absent — estimated via pricing.ts.
     num_turns: turnCount || 1,
     // Stream events do not carry the model; the manager wrapper stamps the

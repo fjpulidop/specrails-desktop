@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import type { DrawnRows } from './drawn-rows'
 import type { MissionWindowSnapshot } from './mission-windows'
 
 // Renderer-local state is transferred explicitly, never raced through shared
@@ -14,6 +15,10 @@ const blockers = new Map<string, Set<symbol>>()
 const listeners = new Set<() => void>()
 export function saveMissionScroll(id: string, value: MissionWindowSnapshot['scroll']) { scroll.set(id, value) }
 export function readMissionScroll(id: string) { return scroll.get(id) ?? null }
+// Which of its rows were in the virtual list: its place is right only with the same heights above it.
+const rows = new Map<string, DrawnRows>()
+export function saveMissionRows(id: string, value: DrawnRows) { rows.set(id, value) }
+export function readMissionRows(id: string) { return rows.get(id) ?? null }
 export function restoreMissionView(id: string, value: MissionWindowSnapshot['scroll']) {
   scroll.set(id, value)
   revisions.set(id, (revisions.get(id) ?? 0) + 1)

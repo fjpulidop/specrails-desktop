@@ -265,7 +265,7 @@ describe('GlobalSettingsPage (Settings dialog)', () => {
 
     await waitFor(() => {
       expect(mockRemoveProject).toHaveBeenCalledWith('p1')
-      expect(toast.success).toHaveBeenCalledWith('Project removed')
+      expect(toast.success).toHaveBeenCalledWith('Project removed', { id: 'project-removed-p1' })
     })
   })
 
@@ -364,7 +364,7 @@ describe('GlobalSettingsPage (Settings dialog)', () => {
         return Promise.resolve({ ok: true, json: async () => ({ webhooks: [] }) })
       }
       if (typeof url === 'string' && url.includes('/api/budget')) {
-        return Promise.resolve({ ok: true, json: async () => ({ desktopDailyBudgetUsd: 10 }) })
+        return Promise.resolve({ ok: true, json: async () => ({ desktopDailyBudgetUsd: 10, onlyThisComputer: true }) })
       }
       return Promise.resolve({ ok: true, json: async () => desktopSettings })
     })
@@ -372,6 +372,7 @@ describe('GlobalSettingsPage (Settings dialog)', () => {
     expect(await screen.findByText('Currently $10.00 a day')).toBeInTheDocument()
     expect(screen.queryByPlaceholderText(/e\.g\. 10\.00/i)).toBeNull()
     expect(screen.getByText('Limits are edited in Analytics ▸ Spend limits.')).toBeInTheDocument()
+    expect(screen.getByTestId('settings-budget-only-here')).toHaveTextContent('Only what this computer spends counts towards these limits.')
     const opened = vi.fn()
     window.addEventListener(OPEN_BUDGET_PANEL_EVENT, opened)
     try {

@@ -57,7 +57,7 @@ describe('useSpecBulkActions (CD4)', () => {
     const s = setup()
     s.store.bulkUpdatePriority.mockResolvedValueOnce(result([], [1, 2], false))
     await act(async () => { await s.h.onPriority([1, 2], 'low') })
-    expect(toast.error).toHaveBeenCalledWith('Couldn’t update 2 specs')
+    expect(toast.error).toHaveBeenCalledWith('Couldn’t update 2 Specs')
   })
 
   it('moves Jira-backed specs through the Jira outbox call, one per spec, with ONE summary', async () => {
@@ -66,7 +66,7 @@ describe('useSpecBulkActions (CD4)', () => {
     expect(jira.moveSpecToStatus.mock.calls.map((c) => c.slice(0, 2))).toEqual([[5, 'Code Review'], [6, 'Code Review'], [7, 'Code Review']])
     expect(s.store.bulkUpdateStatus).not.toHaveBeenCalled()
     expect(toast.success).toHaveBeenCalledTimes(1)
-    expect(toast.success).toHaveBeenCalledWith('Moved 3 specs')
+    expect(toast.success).toHaveBeenCalledWith('Moved 3 Specs')
   })
 
   it('a Jira move that fails for some specs is reported once as partial', async () => {

@@ -225,14 +225,6 @@ describe('tokenFromUpgradeRequest', () => {
   })
 })
 
-describe('CORS middleware', () => {
-  it('allows requests without Origin header (same-origin / non-browser)', async () => {
-    // The corsMiddleware is not imported here — tested via index integration.
-    // This is a placeholder that ensures the CORS tests are tracked.
-    expect(true).toBe(true)
-  })
-})
-
 // ─── Fase 0 hardening helpers ────────────────────────────────────────────────
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

@@ -26,6 +26,8 @@ export interface BudgetOverview {
   /** Present on a project overview: the app-wide config, edited from the same panel. */
   appConfig: CapConfig | null
   caps: CapStatus[]
+  /** Other computers may spend in the project, and what they spend does not count here. */
+  onlyThisComputer?: true
 }
 
 const record = (value: unknown): Record<string, unknown> | null =>
@@ -75,7 +77,7 @@ export function parseBudgetOverview(raw: unknown): BudgetOverview | null {
     if (budgetUsd === null || spentUsd === null) continue
     caps.push({ scope: cap.scope, period: cap.period as CapPeriod, budgetUsd, spentUsd, exhausted: cap.exhausted === true, resetsAt: String(cap.resetsAt ?? '') })
   }
-  return { spend: { day, week, month }, projection: parseProjection(body.projection), config, appConfig: parseConfig(body.appConfig), caps }
+  return { spend: { day, week, month }, projection: parseProjection(body.projection), config, appConfig: parseConfig(body.appConfig), caps, ...(body.onlyThisComputer === true ? { onlyThisComputer: true } : {}) }
 }
 
 export async function fetchBudgetOverview(projectBase: string | null, signal?: AbortSignal): Promise<BudgetOverview | null> {

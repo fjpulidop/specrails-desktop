@@ -4,7 +4,7 @@ import { execFileSync } from 'child_process'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
-import { getProjectGitInfo, checkoutProjectBranch, parseWorktreePorcelain, compactCheckoutError } from './project-git'
+import { getProjectGitInfo, checkoutProjectBranch, parseWorktreePorcelain, compactCheckoutError, readWithoutCommits } from './project-git'
 import { registerGitRoutes } from './project-router-git'
 import type { ProjectRoutesDeps } from './project-router-helpers'
 import { listenOnLoopback } from './__fixtures__/loopback-test-server'
@@ -15,7 +15,6 @@ const GIT_ENV = {
   GIT_AUTHOR_EMAIL: 'test@test.local',
   GIT_COMMITTER_NAME: 'test',
   GIT_COMMITTER_EMAIL: 'test@test.local',
-  GIT_CONFIG_NOSYSTEM: '1',
 }
 
 function run(cwd: string, ...args: string[]): void {
@@ -97,6 +96,32 @@ describe('project-git', () => {
     run(repo, 'checkout', '--', 'file.txt')
   })
 
+  it('works with the Git settings of the whole computer, where Windows keeps how lines end and the filters of large files', async () => {
+    const own = fs.mkdtempSync(path.join(os.tmpdir(), 'sr-git-own-'))
+    const copy = path.join(own, 'copy'), notes = path.join(copy, 'notes.txt'), photo = path.join(copy, 'sea.photo')
+    const write = (lines: string, picture: string): void => { fs.writeFileSync(notes, lines); fs.writeFileSync(photo, picture) }
+    fs.mkdirSync(copy)
+    fs.writeFileSync(path.join(own, 'computer'), '[core]\n\tautocrlf = true\n[filter "large"]\n\tclean = sed s/photo/pointer/\n\tsmudge = sed s/pointer/photo/\n\trequired = true\n')
+    vi.stubEnv('GIT_CONFIG_NOSYSTEM', '0'); vi.stubEnv('GIT_CONFIG_SYSTEM', path.join(own, 'computer')); vi.stubEnv('GIT_CONFIG_GLOBAL', path.join(own, 'person'))
+    const git = (...args: string[]): string => execFileSync('git', args, { cwd: copy, encoding: 'utf8', stdio: 'pipe', env: { ...GIT_ENV, ...process.env } })
+    try {
+      git('init', '--initial-branch=main')
+      fs.writeFileSync(path.join(copy, '.gitattributes'), '*.photo filter=large -text\n')
+      write('one\r\n', 'photo of the sea\n')
+      git('add', '.'); git('commit', '-m', 'first')
+      git('checkout', '-b', 'feature')
+      write('one\r\ntwo\r\n', 'photo of the beach\n')
+      git('commit', '-am', 'second')
+      git('checkout', 'main')
+      // Saved again as it was: Git has to read it to know that it is the same.
+      for (const file of [notes, photo]) fs.utimesSync(file, new Date(), new Date(Date.now() - 60_000))
+      expect((await getProjectGitInfo(copy)).dirty).toBe(false)
+      expect(await checkoutProjectBranch(copy, 'feature')).toEqual({ ok: true })
+      expect([notes, photo].map((file) => fs.readFileSync(file, 'utf8'))).toEqual(['one\r\ntwo\r\n', 'photo of the beach\n'])
+      expect(git('status', '--porcelain')).toBe('')
+    } finally { vi.unstubAllEnvs(); fs.rmSync(own, { recursive: true, force: true }) }
+  })
+
   it('reports an unborn fresh repo as git:true with no commits', async () => {
     const fresh = fs.mkdtempSync(path.join(os.tmpdir(), 'sr-fresh-'))
     try {
@@ -156,7 +181,7 @@ describe('project-git', () => {
       expect(info.worktrees[0].isMain).toBe(true)
       const linked = info.worktrees[1]
       expect(linked.branch).toBe('feature')
-      expect(fs.realpathSync(linked.path)).toBe(fs.realpathSync(wtPath))
+      expect(fs.realpathSync.native(linked.path)).toBe(fs.realpathSync.native(wtPath))
     } finally {
       run(repo, 'worktree', 'remove', '--force', wtPath)
     }
@@ -294,6 +319,33 @@ describe('git routes', () => {
       expect(again.status).toBe(409)
       expect(again.body.error).toBe('repository_has_commits')
       expect(execFileSync('git', ['rev-list', '--count', 'HEAD'], { cwd: dir, encoding: 'utf8' }).trim()).toBe('1')
+    })
+
+    it('is made in the repository that is named, in a project with several', async () => {
+      const dir = unbornRepo()
+      execFileSync('git', ['config', 'user.name', 'Ada'], { cwd: dir })
+      execFileSync('git', ['config', 'user.email', 'ada@example.com'], { cwd: dir })
+      const r = await req(makeApp(dir), 'POST', '/api/projects/p1/repositories/primary-p1/git/initial-commit', {})
+      expect([r.status, r.body.repositoryId]).toEqual([201, 'primary-p1'])
+      expect((await req(makeApp(dir), 'POST', '/api/projects/p1/repositories/other/git/initial-commit', {})).status).toBe(404)
+    })
+
+    it('is known to be missing, with whether there is something in the folder that it would leave out', async () => {
+      const dir = unbornRepo(), empty = path.join(scratch, 'empty')
+      execFileSync('git', ['init', '-q', '-b', 'main', empty])
+      expect([await readWithoutCommits(dir), await readWithoutCommits(empty)]).toEqual([{ hasFiles: true }, { hasFiles: false }])
+      execFileSync('git', ['-c', 'user.name=Ada', '-c', 'user.email=ada@example.com', 'commit', '-q', '--allow-empty', '-m', 'First'], { cwd: empty })
+      expect(await readWithoutCommits(empty)).toBeNull()
+      // Also once its branches are packed, on a commit and no branch, and in a checkout of it; and a folder outside Git is none.
+      execFileSync('git', ['pack-refs', '--all'], { cwd: empty })
+      expect(await readWithoutCommits(empty)).toBeNull()
+      execFileSync('git', ['checkout', '-q', '--detach'], { cwd: empty })
+      const beside = path.join(scratch, 'beside')
+      execFileSync('git', ['worktree', 'add', '-q', '-b', 'side', beside], { cwd: empty })
+      expect([await readWithoutCommits(empty), await readWithoutCommits(beside), await readWithoutCommits(scratch)]).toEqual([null, null, null])
+      // A branch that was started apart from the others has none yet, and the repository does.
+      execFileSync('git', ['checkout', '-q', '--orphan', 'apart'], { cwd: empty })
+      expect(await readWithoutCommits(empty)).toBeNull()
     })
 
     it('refuses with 409 when the repository already has commits', async () => {

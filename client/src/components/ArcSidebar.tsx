@@ -23,6 +23,7 @@ import { localizedRelativeTime, absoluteTime } from '../lib/relative-time'
 import { useDesktop } from '../hooks/useDesktop'
 import type { DesktopProject } from '../hooks/useDesktop'
 import { CloudProjectMark, ProfileProjectRows } from '../features/cloud-profiles/components/ProfileProjectRows'
+import { MissionElsewhereMark } from '../features/cloud-profiles/components/MissionElsewhere'
 import { useShownProjects } from '../features/cloud-profiles/hooks/useShownProjects'
 import { orderAfterMove } from '../features/cloud-profiles/lib/profile-projects'
 import { useSidebarPin } from '../context/SidebarPinContext'
@@ -36,6 +37,7 @@ import { RunStateDot } from './ui/run-state/run-state-dot'
 import { motion } from 'motion/react'
 import { useMissionSessions } from '../features/missions/context/MissionSessionsContext'
 import type { AgentConversation } from '../features/missions/lib/agent-api'
+import { withoutElsewhere } from '../features/missions/lib/mission-elsewhere'
 import { filterActiveConversations } from '../lib/filterActiveConversations'
 import { FEATURE_AGENT_MODE } from '../lib/feature-flags'
 
@@ -285,7 +287,7 @@ function ConversationRow({
   }
 
   return (
-    <MissionConversationMenu conversationId={conversation.id} label={label} onRename={expanded ? startRename : undefined}>
+    <MissionConversationMenu conversationId={conversation.id} label={label} onRename={expanded ? startRename : undefined} forkable={!!conversation.elsewhere}>
     <div
       className={cn(
         'group relative flex items-center gap-1 w-full h-7 rounded-md transition-colors',
@@ -373,6 +375,7 @@ function ConversationRow({
                 <span className="sr-only">{t('agent:mcp.missionBadgeTitle', { client: conversation.origin_client ?? 'MCP' })}</span>
               </span>
             )}
+            <MissionElsewhereMark place={conversation.elsewhere} />
             {unread && <span aria-hidden className="h-1.5 w-1.5 flex-shrink-0 rounded-full bg-accent-primary" data-testid="conversation-unread-dot" />}
             <span className="flex-1" aria-hidden />
             {streaming && <RunStateDot state="working" data-testid="conversation-live-dot" />}
@@ -907,13 +910,14 @@ export function ArcSidebar({
       .finally(() => setShowingEverything(false))
   }
   const agentChat = useAgentChat()
-  // A mission is live while a turn streams or its agents work in the background.
+  // A mission is live while a turn streams or its agents work in the background, on this computer.
   const { backgroundConversationIds } = useMissionSessions()
   const streamingConversationIds = useStreamingConversationIds()
-  const liveConversationIds = useMemo(
+  const workingConversationIds = useMemo(
     () => backgroundConversationIds.size === 0 ? streamingConversationIds : new Set([...streamingConversationIds, ...backgroundConversationIds]),
     [streamingConversationIds, backgroundConversationIds],
   )
+  const liveConversationIds = useMemo(() => withoutElsewhere(workingConversationIds, agentChat.conversations), [workingConversationIds, agentChat.conversations])
   const agentMode = uiMode === 'agent'
 
   // Conversations grouped by pinned project (null → Home). A pin to a
@@ -1143,8 +1147,8 @@ export function ArcSidebar({
   async function handleRemove(project: DesktopProject) {
     try {
       await removeProject(project.id)
-    } catch {
-      // errors handled via toast in parent
+    } catch (error) {
+      notifyError(t('settings:desktop.projectRemoveFailed'), { detail: (error as Error).message, retry: () => void handleRemove(project) })
     }
   }
 

@@ -3,21 +3,22 @@ import files from 'fs/promises'
 import os from 'os'
 import path from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-vi.mock('../../../auth', () => ({ loadOrGenerateToken: () => 'v2-cloud-test-token' }))
+vi.mock('../../../auth', async (original) => ({ ...await original<object>(), loadOrGenerateToken: () => 'v2-cloud-test-token' }))
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { setDesktopSetting } from '../../../desktop-db'
 import { createDesktopRouter } from '../../../desktop-router'
 import { testComputer } from '../../../modules/cloud-profiles/__fixtures__/computers'
 import { startFakeCloud } from '../../../modules/cloud-profiles/__fixtures__/fake-cloud'
 import { CloudError } from '../../../modules/cloud-profiles/runtime/service'
-import type { CloudView, ConflictView } from '../../../modules/cloud-profiles/domain/contract'
+import type { CloudView, ConflictView, OpeningItem } from '../../../modules/cloud-profiles/domain/contract'
 import { OwnershipError } from '../../../modules/specs/domain/spec-ownership'
 import { createHarness, call, type Harness } from '../__fixtures__/harness'
 import { matchesPointer } from '../__fixtures__/untrusted-pointer'
 import { CHOICES_IN_CLIENT_KEY } from '../core/choices'
 import { approxTokens } from '../core/size-guard'
+import { clockText } from '../core/lang'
 import { registerV2Surface } from '../index'
-import { ANA, BEA, buildOnTower, CID, createCloudStub, NOTES, RECOVERY_CODE, SEEN, SHOP, signedInView, WORK, HOME, type CloudStub } from './__fixtures__/cloud-stub'
+import { ANA, BEA, buildOnTower, CID, createCloudStub, NOTES, PHONE, RECOVERY_CODE, SEEN, SHOP, signedInView, withPocket, WORK, HOME, type CloudStub } from './__fixtures__/cloud-stub'
 import { connectFormClient, type FormClient } from './__fixtures__/form-client'
 import { startDesktop, type FakeDesktop } from './__fixtures__/wp2-desktop'
 
@@ -123,7 +124,7 @@ describe('profiles list', () => {
       'Project settings: what was different here is now as in the cloud (integrationBranch).', 'Spec #4 is not in the chain it was put in here: another computer had put it in K1.',
     ])
     expect(envelope.data.profiles[0].standing).toMatch(/^Another computer used that number.*\(Shop API #12\)\.$/)
-    expect(envelope.data.notTrusted).toMatchObject([{ id: BEA, name: 'Tower', why: expect.stringContaining('they should remove it') }, { id: CID, why: expect.stringContaining('If they do not recognise it') }])
+    expect(envelope.data.notTrusted).toMatchObject([{ id: BEA, name: 'Tower', why: expect.stringContaining('they should remove it') }, { id: CID, why: expect.stringContaining('they compare the letters (op compare)') }])
     expect(envelope.summary).toContain('The cloud gives a different key for «Tower» than the one the person checked')
     expect(envelope.summary).not.toContain('Old Mac')
     expect((envelope.untrusted as string[]).some((pattern) => matchesPointer(pattern, '/data/notTrusted/0/name'))).toBe(true)
@@ -137,6 +138,20 @@ describe('profiles list', () => {
     cloud.view = signedInView({ recent: [{ at: SEEN, projectId: '', code: 'not_opened', name: 'Blog', why: 'clone_failed', detail: 'fatal: no access' }] })
     const { envelope } = await profiles()
     expect(envelope.data.recent).toMatchObject([{ project: null, text: 'Blog could not be opened on this computer. The repository could not be cloned (fatal: no access). If it is already on this computer, open it from its folder instead (path).' }])
+  })
+
+  it('says which missions are not going up, and that nothing else is held by it', async () => {
+    cloud.view = signedInView({ recent: [{ at: SEEN, projectId: '', code: 'missions_out', why: 'full', name: 'Work' }, { at: SEEN, projectId: 'p1', code: 'missions_out', why: 'too_large', name: 'Checkout' }] })
+    expect((await profiles()).envelope.data.recent.map((item: { text: string }) => item.text)).toEqual([expect.stringMatching(/^The missions of Work do not all fit .* goes on as usual\.$/), expect.stringMatching(/^The mission “Checkout” is too big .* goes on as usual\.$/)])
+  })
+
+  it('says what of another computer is not used, and how much more there is', async () => {
+    const items = Array.from({ length: 8 }, (_, index) => ({ kind: 'spec' as const, key: String(index + 1), title: 'Export' }))
+    cloud.view = signedInView({ recent: [{ at: SEEN, projectId: 'p1', code: 'unusable', computer: 'Tower', items }, { at: SEEN, projectId: '', code: 'unusable', computer: '', items: [{ kind: 'preferences' }] }] })
+    expect((await profiles()).envelope.data.recent.map((item: { text: string }) => item.text)).toEqual([
+      'Some of what Tower saved in the cloud is not valid and is not used here: Spec #1 «Export», Spec #2 «Export», Spec #3 «Export», Spec #4 «Export», Spec #5 «Export» and 3 more. What was on this computer stays as it was.',
+      'Some of what is saved in the cloud is not valid and is not used here: The person\'s preferences. What was on this computer stays as it was.',
+    ])
   })
 
   it('stays under the summary cap however much there is, and says how much it left out', async () => {
@@ -172,7 +187,12 @@ describe('profiles list', () => {
 
   it('answers in the language of the person', async () => {
     cloud.view = signedInView({ session: 'out', account: null, computers: [], profiles: [], projects: [], signInError: 'not_invited' })
-    expect((await profiles({}, { lang: 'es' })).envelope.summary).toBe('Sin cuenta (op sign_in): todos los proyectos están solo en este ordenador. El último intento fue con una cuenta de GitHub que todavía no tiene invitación.')
+    expect((await profiles({}, { lang: 'es' })).envelope.summary).toBe('Sin cuenta (op sign_in): todos los proyectos están solo en este ordenador. La cuenta de GitHub todavía no tiene invitación.')
+    // One that was in and is not taken any more is told what becomes of what it had, and what is left for it to choose.
+    cloud.view = signedInView({ session: 'out', account: null, computers: [], profiles: [], projects: [], signInError: 'blocked', putOut: true })
+    expect((await profiles({}, { lang: 'en' })).envelope.summary).toMatch(/cannot use Specrails Cloud\. Everything this computer had is still here, as local projects\.$/)
+    cloud.view = { ...cloud.view, signInError: 'signed_out' }
+    expect((await profiles({}, { lang: 'en' })).envelope.summary.match(/still here/g)).toHaveLength(1)
   })
 
   it('refuses an op there is not, with the ones there are', async () => {
@@ -184,8 +204,9 @@ describe('signing in, and the two computers that recognise each other', () => {
   it('gives the address for the person and how to wait for it; the wait answers when they are in', async () => {
     cloud.view = signedInView({ session: 'out', account: null, computers: [], profiles: [], projects: [] })
     const { envelope } = await profiles({ op: 'sign_in' })
-    expect(envelope.data).toEqual({ url: 'https://cloud.example.test/authorize?state=abc', wait: { tool: 'specrails_projects', args: { action: 'profiles', options: { op: 'list', waitMs: 45_000 } } } })
+    expect(envelope.data).toEqual({ url: 'https://cloud.example.test/authorize?state=abc', privacy: 'https://specrails.dev/privacy', wait: { tool: 'specrails_projects', args: { action: 'profiles', options: { op: 'list', waitMs: 45_000 } } } })
     expect(envelope.summary).toContain('Never open it or sign in for them.')
+    expect(envelope.summary).toContain('The privacy policy is at https://specrails.dev/privacy.')
     const waiting = call(client, envelope.data.wait.tool, envelope.data.wait.args)
     await vi.waitFor(() => expect(desktop.calls.filter((item) => item.path === '/cloud')).toHaveLength(2))
     cloud.announce(h.ctx.eventBus!, waitingView())
@@ -268,6 +289,74 @@ describe('signing in, and the two computers that recognise each other', () => {
     expect(effect).toContain('A recovery code that it created stops working')
     expect(done).toMatchObject({ ok: true, warnings: [expect.stringContaining('no longer works')] })
     expect(cloud.calls.at(-1)).toEqual(['removeComputer', BEA])
+  })
+})
+
+describe('what this computer tells a phone', () => {
+  it('is in the list, phone by phone, and nothing of it with a cloud that never offered it', async () => {
+    cloud.view = withPocket({ notices: { on: true, sends: true, last: { at: SEEN, how: 'unreachable', test: false } } })
+    const rows = (await profiles()).envelope.data.computers as Array<Record<string, unknown>>
+    expect(rows.find((item) => item.id === PHONE)).toMatchObject({ phone: true, notices: { on: true, sends: true, last: { at: '2026-12-21T09:30Z', how: 'unreachable', test: false } } })
+    expect(rows.filter((item) => 'notices' in item)).toHaveLength(1)
+    cloud.view = withPocket({ notices: undefined })
+    expect(JSON.stringify((await profiles()).envelope.data)).not.toContain('notices')
+  })
+
+  it('is turned off and on for the one phone there is or the one that is named, with no yes to ask for, and says when the phone has them off', async () => {
+    cloud.view = withPocket()
+    const off = (await profiles({ op: 'phone_notices', send: false })).envelope, on = (await profiles({ op: 'phone_notices', computer: 'pocket', send: true })).envelope
+    expect(off).toMatchObject({ ok: true, summary: 'With Companion closed, this computer tells Pocket nothing.', data: { computer: PHONE, sends: false } })
+    expect(on).toMatchObject({ ok: true, summary: expect.stringContaining('this computer tells Pocket when an agent waits, when one answers what was written from that phone'), data: { sends: true, on: true } })
+    expect(cloud.calls).toEqual([['sendNotices', PHONE, false], ['sendNotices', PHONE, true]])
+    cloud.view = withPocket({ notices: { on: false, sends: false } })
+    expect((await profiles({ op: 'phone_notices', send: true })).envelope).toMatchObject({ summary: expect.stringContaining('the person turns them on in Companion, on the phone (Settings > Cloud > Notices)'), data: { sends: true, on: false } })
+  })
+
+  it('is tried now, and how it went is said with what puts it right', async () => {
+    cloud.view = withPocket()
+    const ends = { taken: 'was sent', unreachable: 'lack of connection', no_pass: 'renewed when the person opens Companion', gone: 'put right when the person opens Companion', refused: 'put right when the person opens Companion' } as const
+    for (const [how, words] of Object.entries(ends)) {
+      cloud.noticeEnd = how as keyof typeof ends
+      const { data, summary } = (await profiles({ op: 'test_notice' })).envelope
+      expect(summary, how).toContain(words)
+      expect(data).toMatchObject({ computer: PHONE, how })
+      expect(data.next?.map((item: { args: { options: unknown } }) => item.args.options) ?? [], how).toEqual(how === 'taken' ? [] : [{ op: 'test_notice', computer: PHONE }])
+    }
+    expect(cloud.calls).toEqual(Object.keys(ends).map(() => ['testNotice', PHONE]))
+  })
+
+  it('is not tried right after another, and that is what is said, not that too much was asked of the cloud: nothing was', async () => {
+    cloud.view = withPocket()
+    cloud.refuse = new CloudError('slow_down')
+    expect((await profiles({ op: 'test_notice' })).envelope.error).toMatchObject({ code: 'rate_limited', backendCode: 'slow_down', retryable: true, message: 'There were too many attempts in a short time. It can be tried again in a moment.' })
+  })
+
+  it('needs a phone, whether it is on or off, and a cloud that carries it; and says what to do about each', async () => {
+    const refused = async (options: Record<string, unknown>) => (await profiles({ op: 'phone_notices', send: true, ...options })).envelope.error
+    expect(await refused({})).toMatchObject({ code: 'not_found', message: expect.stringContaining('signing in to Companion with the same account') })
+    cloud.view = withPocket()
+    expect(await refused({ computer: 'Tower' })).toMatchObject({ code: 'not_found', choices: [{ id: PHONE, name: 'Pocket' }] })
+    for (const send of [undefined, 'yes']) expect(await refused({ send })).toMatchObject({ code: 'invalid_input', message: expect.stringContaining('options.send is true') })
+    cloud.view = withPocket({ notices: undefined })
+    expect(await refused({})).toMatchObject({ code: 'conflict', message: expect.stringContaining('does not carry notices to phones yet'), next: [{ args: { options: { op: 'sync' } } }] })
+    expect(cloud.calls).toEqual([])
+    cloud.view = withPocket()
+    cloud.refuse = new CloudError('notices_off')
+    expect((await profiles({ op: 'test_notice' })).envelope.error).toMatchObject({ code: 'conflict', backendCode: 'notices_off', message: expect.stringContaining('On the phone they are turned on in Companion'), next: [{ args: { options: { op: 'list' } } }] })
+  })
+
+  it('removing a computer says who ends it on the phone, and that until then it may still hear; not without a phone, nor when it is the phone that goes', async () => {
+    const words = 'Open Companion to finish removing it. Until then it could still send notices to your phone.'
+    const effect = async (computer: string) => { form.replies = ['no']; await call(form.client, 'specrails_projects', { action: 'profiles', options: { op: 'remove_computer', computer } }); return form.asked.at(-1)! }
+    expect(await effect('Tower')).not.toContain('Open Companion')
+    cloud.view = withPocket()
+    expect(await effect('Tower')).toContain(words)
+    expect(await effect('Pocket')).not.toContain('Open Companion')
+    // Not compared here, so what it takes is not known; compared and with nothing of it, that cloud never carried any.
+    cloud.view = withPocket({ notices: undefined, compared: undefined })
+    expect(await effect('Tower')).toContain(words)
+    cloud.view = withPocket({ notices: undefined })
+    expect(await effect('Tower')).not.toContain('Open Companion')
   })
 })
 
@@ -391,7 +480,7 @@ describe('profiles and their projects', () => {
     h.ctx.sessionState.activeProjectId = 'p2'
     expect((await profiles({ op: 'share' })).envelope.error).toMatchObject({ code: 'invalid_input', message: expect.stringContaining('project') })
     const { effect, done } = await confirmed({ op: 'share' }, { project: 'blog' })
-    expect(effect).toMatch(/end-to-end encrypted: its Specs with their cards and criteria.*Stays here: conversations, attachments, costs, the folder it is in and the values of environment variables;.*Its verification commands go as they are written/s)
+    expect(effect).toMatch(/end-to-end encrypted: its Specs with their cards, criteria and the history of their changes.*Stays here: the files attached to the missions, .*, the folder it is in and the values of environment variables;.*Its verification commands go as they are written/s)
     expect(done).toMatchObject({ ok: true, data: { project: 'project:blog', profile: WORK } })
     expect(cloud.calls).toEqual([['share', 'p2', WORK]])
     expect((await profiles({ op: 'share' }, { project: 'shop-api' })).envelope.error).toMatchObject({ code: 'conflict', backendCode: 'already_shared' })
@@ -450,6 +539,75 @@ describe('profiles and their projects', () => {
     expect((await confirmed({ op: 'open' }, { path: '/tmp/v2-notes' })).done.ok).toBe(true)
   })
 
+  it('opens a whole profile after one yes to all of it, tells each time one is done, and ends with what is left and why', async () => {
+    const items = [{ id: NOTES, name: 'Notes' }, { id: HOME, name: 'Ledger' }, { id: SHOP, name: 'Site' }]
+    cloud.view = signedInView({ projects: items.map((item) => ({ ...item, profileId: WORK, projectId: null, remote: null })) })
+    cloud.plan = [{ ...items[0]!, how: 'clone' }, { ...items[1]!, how: 'link' }, { ...items[2]!, how: 'manual' }]
+    const opening = (running: boolean, states: Array<Partial<OpeningItem>>): Partial<CloudView> => ({ opening: { profileId: WORK, folder: '/tmp/v2-code', running, items: items.map((item, at) => ({ ...item, state: 'waiting', ...states[at] })) } })
+    cloud.then = (name) => { if (name === 'openProfile') cloud.announce(h.ctx.eventBus!, opening(true, [{ state: 'opening' }])) }
+    const { effect, done } = await confirmed({ op: 'open_all', folder: '/tmp/v2-code' })
+    expect(effect).toMatch(/projects of the profile Work.*Clones into new folders of \/tmp\/v2-code.*: 1 \(Notes\)\. Links with what this computer already has: 1 \(Ledger\)\..*go to the person's other computers.*only clones from GitHub: 1 \(Site\)/s)
+    expect(done).toMatchObject({ ok: true, summary: expect.stringContaining('on this computer: 2.'), data: { profile: WORK, folder: '/tmp/v2-code', status: 'running', wait: { args: { options: { op: 'list' } } } } })
+    expect(cloud.calls).toEqual([['openProfile', WORK, '/tmp/v2-code']])
+    // Which one it is with is not worth an answer; that one is done, it is.
+    const reads = () => desktop.calls.filter((item) => item.path === '/cloud').length, before = reads()
+    const waiting = call(client, done.data.wait.tool, done.data.wait.args)
+    await vi.waitFor(() => expect(reads()).toBeGreaterThan(before))
+    cloud.announce(h.ctx.eventBus!, opening(true, [{ state: 'opening' }, {}, { state: 'waiting' }]))
+    cloud.announce(h.ctx.eventBus!, opening(true, [{ state: 'opened', projectId: 'p2' }, { state: 'opening' }]))
+    expect((await waiting).envelope).toMatchObject({ summary: expect.stringContaining('1 of 3 projects so far'), data: { openingProfile: { profile: 'Work', folder: '/tmp/v2-code', status: 'running', opened: 1, projects: [{ name: 'Ledger', state: 'opening' }, { name: 'Site', state: 'waiting' }] } } })
+    cloud.view = { ...cloud.view, ...opening(false, [{ state: 'opened', projectId: 'p2' }, { state: 'failed', why: 'numbers_taken', detail: '#12' }, { state: 'manual' }]) }
+    const ended = (await profiles({ op: 'list', waitMs: 5_000 })).envelope
+    expect(ended.summary).toContain('ended with 1 of 3 projects. Not opened: Ledger, Site.')
+    expect(ended.data.openingProfile).toMatchObject({ status: 'ended', projects: [{ state: 'failed', reason: expect.stringContaining('(#12)') }, { state: 'manual' }] })
+    for (const pointer of ['/data/openingProfile/projects/0/name', '/data/openingProfile/projects/0/reason', '/data/openingProfile/profile']) expect(ended.untrusted.some((pattern: string) => matchesPointer(pattern, pointer)), pointer).toBe(true)
+    expect((await profiles({ op: 'close_opening' })).envelope.summary).toBe('The list of Work is closed. What was opened stays open.')
+    expect(cloud.calls.at(-1)).toEqual(['closeOpening', WORK])
+    cloud.view = signedInView()
+    expect((await profiles({ op: 'close_opening' })).envelope.error.message).toBe('No profile is being opened on this computer.')
+  })
+
+  it('leaves to the person a project that may be one of this computer, and says which', async () => {
+    const doubt = { id: HOME, name: 'Web', candidates: ['Ops', 'Tools'] }
+    cloud.view = signedInView({ projects: [{ id: NOTES, name: 'Notes' }, { id: HOME, name: 'Web' }].map((item) => ({ ...item, profileId: WORK, projectId: null, remote: null })) })
+    cloud.plan = [{ id: NOTES, name: 'Notes', how: 'clone' }, { ...doubt, how: 'manual' }]
+    cloud.then = (name) => { if (name === 'openProfile') cloud.view = { ...cloud.view, opening: { profileId: WORK, folder: '/tmp/v2-code', running: false, items: [{ id: NOTES, name: 'Notes', state: 'opened', projectId: 'p2' }, { ...doubt, state: 'manual' }] } } }
+    const { effect, done } = await confirmed({ op: 'open_all', folder: '/tmp/v2-code' })
+    expect(effect).toContain('projects of the same repository and only they know whether one of them is it: 1 (Web: Ops, Tools).')
+    expect(effect).not.toContain('only clones from GitHub')
+    expect(done.summary).toContain('on this computer: 1.')
+    expect((await profiles()).envelope.data.openingProfile).toMatchObject({ projects: [{ name: 'Web', state: 'manual', reason: expect.stringMatching(/^This computer has projects of the same repository \(Ops, Tools\), and only the person knows.*op open/) }] })
+    // With nothing else to open, nothing is asked: both reasons are said.
+    cloud.plan = [{ id: NOTES, name: 'Notes', how: 'manual' }, { ...doubt, how: 'manual' }]
+    expect((await profiles({ op: 'open_all', folder: '/tmp/v2-code' })).envelope.error).toMatchObject({ code: 'conflict', message: expect.stringMatching(/what is left of Work \(Notes\): it only clones from GitHub.*same repository \(Web: Ops, Tools\)/) })
+    cloud.plan = [{ ...doubt, how: 'manual' }]
+    expect((await profiles({ op: 'open_all', folder: '/tmp/v2-code' })).envelope.error.message).toMatch(/^This computer has projects of the same repository \(Web: Ops, Tools\)/)
+  })
+
+  it('a yes to opening a profile does not cover what changed meanwhile, and nothing is asked when there is nothing it can do', async () => {
+    const asked = await profiles({ op: 'open_all', folder: '/tmp/v2-code' })
+    cloud.plan = [{ id: NOTES, name: 'Notes', how: 'link' }]
+    expect((await profiles({ op: 'open_all', folder: '/tmp/v2-code' }, { confirm: asked.envelope.error.confirmToken })).envelope.error.code).toBe('stale')
+    cloud.plan = [{ id: NOTES, name: 'Notes', how: 'manual' }]
+    expect((await profiles({ op: 'open_all', folder: '/tmp/v2-code' })).envelope.error).toMatchObject({ code: 'conflict', message: expect.stringMatching(/what is left of Work \(Notes\).*from its folder/) })
+    cloud.plan = []
+    expect((await profiles({ op: 'open_all', folder: '/tmp/v2-code' })).envelope.error.message).toBe('Every project of Work is already open on this computer.')
+    expect((await profiles({ op: 'open_all' })).envelope.error.message).toContain('options.folder')
+    expect((await profiles({ op: 'open_all', folder: 'code' })).envelope.error.message).toContain('absolute path')
+    cloud.refuse = new CloudError('folder', 'It does not exist.')
+    expect((await profiles({ op: 'open_all', folder: '/tmp/nowhere/code' })).envelope.error).toMatchObject({ code: 'invalid_input', backendCode: 'folder', message: expect.stringContaining('It does not exist.') })
+    expect(cloud.calls).toEqual([])
+  })
+
+  it('says what this computer lacks for a profile, by its name and with what to do', async () => {
+    expect((await profiles({ op: 'missing' })).envelope).toMatchObject({ summary: 'Nothing is missing on this computer for the projects of Work that are open here.', data: { profile: WORK, projects: [] } })
+    cloud.missing = { tools: [{ id: 'gh', name: 'GitHub CLI', why: 'signed_out' }], providers: [{ id: 'codex', name: 'Codex', why: 'not_installed' }], projects: [{ projectId: 'p1', name: 'Shop API', variables: ['API_URL', 'STRIPE_KEY'], ofChecks: ['STRIPE_KEY'], repositories: ['web'] }], unchecked: true }
+    const { envelope } = await profiles({ op: 'missing', recheck: true })
+    expect(envelope.summary).toMatch(/Programs: GitHub CLI \(signed out\)\. Agents: Codex \(not installed\)\. Environment variables without a value, in Shop API:.*never in the conversation\. Repositories that are not here, in Shop API:.*did not end in time/)
+    expect(envelope.data).toMatchObject({ projects: [{ project: 'project:shop-api', variables: ['API_URL', 'STRIPE_KEY'], ofChecks: ['STRIPE_KEY'], repositories: ['web'] }], unchecked: true, next: [{ tool: 'specrails_projects', args: { action: 'prerequisites' } }, { tool: 'specrails_providers' }, { args: { options: { op: 'missing', profile: WORK, recheck: true } } }] })
+    expect(cloud.calls).toEqual([['missing', WORK, false], ['missing', WORK, true]])
+  })
+
   it('leaves, takes out of the cloud and deletes a profile saying what happens on every computer', async () => {
     const left = await confirmed({ op: 'leave' }, { project: 'shop-api' })
     expect(left.effect).toContain('The cloud and the person\'s other computers keep it')
@@ -484,7 +642,19 @@ describe('profiles and their projects', () => {
     expect((await profiles({ op: 'resolve', conflict: 'x-2', keep: 'mine' })).envelope.error.code).toBe('invalid_input')
     cloud.then = () => { cloud.view = signedInView({ conflicts: [conflict('x-1')] }) }
     expect((await profiles({ op: 'resolve', conflict: 'x-2', keep: 'other' })).envelope).toMatchObject({ ok: true, data: { resolved: 'x-2', keep: 'other', left: 1 } })
-    expect(cloud.calls).toEqual([['resolve', 'x-2', 'other']])
+    expect(cloud.calls).toEqual([['resolve', 'x-2', 'other', { actor: 'person', via: 'mcp' }]])
+    // Whoever is signed in: it is of the projects of this computer.
+    cloud.view = signedInView({ session: 'out', account: null, computers: [], profiles: [], projects: [], conflicts: [conflict('x-3')] }); cloud.then = undefined
+    expect((await profiles()).envelope.summary).toContain('Changes that clashed, for the person to decide (op resolve): 1.')
+    // With nobody signed in, what is chosen is only written on this computer.
+    const effect = async (): Promise<string> => (await profiles({ op: 'resolve' })).envelope.data.choices[1].effect
+    expect(await effect()).toBe('It takes the place of the one in force, on this computer.')
+    cloud.view = { ...cloud.view, session: 'waiting', account: { name: 'ana' } }
+    expect([(await profiles()).envelope.summary, await effect()]).toEqual([expect.stringContaining('Changes that clashed, for the person to decide (op resolve): 1.'), expect.stringContaining('on this computer')])
+    cloud.view = signedInView({ conflicts: [conflict('x-3')] })
+    expect(await effect()).toBe('It takes the place of the one in force, on every computer.')
+    cloud.view = signedInView({ session: 'out', account: null, computers: [], profiles: [], projects: [], conflicts: [conflict('x-3')] })
+    expect((await profiles({ op: 'resolve', conflict: 'x-3', keep: 'in-force' })).envelope).toMatchObject({ ok: true, data: { resolved: 'x-3' } })
   })
 
   it('a clash that can only be read is told whole, and only closes', async () => {
@@ -504,7 +674,7 @@ describe('profiles and their projects', () => {
     expect((await profiles({ op: 'resolve', conflict: 'x-1', keep: 'other' })).envelope.error).toMatchObject({ code: 'conflict', backendCode: 'cannot_choose', message: expect.stringContaining('can no longer be put back') })
     expect(cloud.calls).toEqual([])
     await profiles({ op: 'resolve', conflict: 'x-1', keep: 'in-force' })
-    expect(cloud.calls).toEqual([['resolve', 'x-1', 'in-force']])
+    expect(cloud.calls).toEqual([['resolve', 'x-1', 'in-force', { actor: 'person', via: 'mcp' }]])
   })
 
   it('shared and not all of it up yet is done, and says what is pending', async () => {
@@ -531,8 +701,16 @@ describe('taking over what another computer builds', () => {
 
   it('says that the other one stops and what it had not published stays there, then asks for the turn', async () => {
     const { effect, done } = await agreed({ op: 'take_over' }, { ref: 'spec:shop-api/7' })
-    expect(effect).toBe('Continues Spec #7 on this computer. Tower stops building it as soon as it finds out, and what it had not uploaded yet stays there for the person to decide: here it goes on from the last thing it uploaded. That computer was last seen at 2026-12-21T09:30Z. It cannot be undone. Go ahead?')
+    expect(effect).toBe(`Continues Spec #7 on this computer, from what was delivered or, if nothing was, from the project's branch. Tower stops building it as soon as it finds out, and work that was not delivered stays there for the person to decide. That computer was last seen: ${clockText('en', '2026-12-21T09:30:00.000Z')}. It cannot be undone. Go ahead?`)
     expect(done).toMatchObject({ ok: true, data: { taken: 'spec:shop-api/7', from: 'Tower' }, refs: { spec: 'spec:shop-api/7' } })
+    expect(cloud.calls).toEqual([['takeOver', 'p1', { spec: 7 }]])
+  })
+
+  it('from a computer that is not in the account any more, says neither that it stops nor that it is seen', async () => {
+    cloud.view = signedInView({ computers: [signedInView().computers[0]!], left: [BEA], builds: cloud.view.builds.map((build) => ({ ...build, computer: { ...build.computer, lastSeenAt: null } })) })
+    const { effect, done } = await agreed({ op: 'take_over' }, { ref: 'spec:shop-api/7' })
+    expect(effect).toBe('Continues Spec #7 on this computer. Tower, which was building it, is not one of the person\'s computers any more: what it had not delivered will not arrive, and it begins from what it delivered or, if it delivered nothing, from the project\'s branch. It cannot be undone. Go ahead?')
+    expect(done).toMatchObject({ ok: true, summary: 'Spec #7 continues on this computer. Nothing has started yet: it waits for the person to start it.' })
     expect(cloud.calls).toEqual([['takeOver', 'p1', { spec: 7 }]])
   })
 
@@ -565,6 +743,10 @@ describe('taking over what another computer builds', () => {
     cloud.refuse = new OwnershipError('cloud-offline', 'The cloud cannot be reached.')
     const refused = await agreed({ op: 'take_over' }, { ref: 'spec:shop-api/7' })
     expect(refused.done.error).toMatchObject({ code: 'provider_unavailable', backendCode: 'cloud-offline', message: expect.stringContaining('look for no way around it') })
+    cloud.refuse = new OwnershipError('cloud-slow-down', 'Too much has been asked.')
+    const later = await agreed({ op: 'take_over' }, { ref: 'spec:shop-api/7' })
+    expect(later.done.error).toMatchObject({ code: 'provider_unavailable', backendCode: 'cloud-slow-down', next: [{ tool: 'specrails_projects', args: { action: 'profiles', ref: 'spec:shop-api/7', options: { op: 'take_over' } } }] })
+    expect(later.done.error.next).toHaveLength(1)
   })
 })
 
@@ -573,9 +755,9 @@ describe('an agent of a mission', () => {
 
   it('reads, but who the person is, what leaves this computer and what stops being kept is theirs', async () => {
     agent('live')
-    cloud.view = withPending()
+    cloud.view = { ...withPending(), account: { name: 'ana', canDelete: true } }
     expect((await profiles()).envelope.ok).toBe(true)
-    for (const options of [{ op: 'sign_in' }, { op: 'sign_out' }, { op: 'approve', letters: 'WXYZ-1122' }, { op: 'confirm', letters: 'x' }, { op: 'share' }, { op: 'open', destination: '/tmp/x' }, { op: 'leave' }, { op: 'remove' }, { op: 'delete', profile: WORK }, { op: 'remove_computer', computer: BEA }, { op: 'resolve', keep: 'other' }, { op: 'recovery_create', file: path.join(dir, 'x.txt') }, { op: 'recovery_use', file: path.join(dir, 'x.txt') }]) {
+    for (const options of [{ op: 'sign_in' }, { op: 'delete_account', account: 'ana' }, { op: 'sign_out' }, { op: 'approve', letters: 'WXYZ-1122' }, { op: 'confirm', letters: 'x' }, { op: 'share' }, { op: 'open', destination: '/tmp/x' }, { op: 'open_all', folder: '/tmp/x' }, { op: 'leave' }, { op: 'remove' }, { op: 'delete', profile: WORK }, { op: 'remove_computer', computer: BEA }, { op: 'phone_notices', computer: PHONE, send: false }, { op: 'test_notice', computer: PHONE }, { op: 'resolve', keep: 'other' }, { op: 'recovery_create', file: path.join(dir, 'x.txt') }, { op: 'recovery_use', file: path.join(dir, 'x.txt') }]) {
       const { envelope } = await profiles(options, { project: 'shop-api' })
       expect(envelope.error, options.op).toMatchObject({ code: 'unauthorized', message: expect.stringContaining('Only the person does this') })
     }

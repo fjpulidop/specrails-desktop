@@ -130,7 +130,7 @@ describe('CommandPalette', () => {
     await user.keyboard('{Meta>}k{/Meta}')
 
     await waitFor(() => {
-      expect(screen.getByText('Dashboard')).toBeInTheDocument()
+      expect(screen.getByText('Board')).toBeInTheDocument()
       expect(screen.getByText('Project analytics')).toBeInTheDocument()
       expect(screen.getByText('Settings', { selector: '[cmdk-item] *' })).toBeInTheDocument()
       expect(screen.getByText('Docs')).toBeInTheDocument()
@@ -290,7 +290,7 @@ describe('CommandPalette', () => {
     // Projects from context should still show even if fetch fails
     await waitFor(() => {
       expect(screen.getByText('Project Beta')).toBeInTheDocument()
-      expect(screen.getByText('Dashboard')).toBeInTheDocument()
+      expect(screen.getByText('Board')).toBeInTheDocument()
     })
   })
 

@@ -10,6 +10,10 @@ export function useSpecBuiltElsewhere(projectId: string | null, specId: number):
   const chainId = useChainOfSpec(there ? projectId : null, specId)?.chain.id
   return useCloud((cloud) => specBuiltElsewhere(cloud, projectId, specId, chainId))
 }
+/** The turn of the Spec itself, which says how it goes there, also when it is taken with its whole chain. */
+export function useSpecTurnElsewhere(projectId: string | null, specId: number): BuildView | null {
+  return useCloud((cloud) => builtElsewhere(cloud, projectId, { spec: specId }))
+}
 export function useChainBuiltElsewhere(projectId: string, chainId: string): BuildView | null {
   return useCloud((cloud) => builtElsewhere(cloud, projectId, { chain: chainId }))
 }

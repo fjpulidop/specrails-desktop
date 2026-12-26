@@ -16,7 +16,8 @@ import { useReducedMotion } from '../../../../hooks/useReducedMotion'
  *  - `pointer-events: none` — never captures clicks.
  *  - Respects `prefers-reduced-motion`: when set, the component renders
  *    nothing at all (no canvas, no animation loop).
- *  - Pauses the animation loop while the document is hidden.
+ *  - Asks for frames only while there is a trail to draw, and never while the
+ *    document is hidden.
  *  - The trail fades naturally when the pointer stops moving or leaves the
  *    viewport — samples age out of the ring buffer after `SAMPLE_TTL_MS`.
  */
@@ -49,7 +50,6 @@ export function BladeTrail() {
 
     let samples: Sample[] = []
     let rafId = 0
-    let visible = !document.hidden
 
     function resize() {
       const dpr = window.devicePixelRatio || 1
@@ -66,6 +66,7 @@ export function BladeTrail() {
       const now = performance.now()
       samples.push({ x: e.clientX, y: e.clientY, t: now })
       if (samples.length > SAMPLE_MAX) samples.splice(0, samples.length - SAMPLE_MAX)
+      if (rafId === 0) rafId = requestAnimationFrame(tick)
     }
 
     function onPointerLeaveWindow() {
@@ -73,16 +74,12 @@ export function BladeTrail() {
     }
 
     function onVisibility() {
-      visible = !document.hidden
-      if (visible) {
-        rafId = requestAnimationFrame(tick)
-      } else {
-        cancelAnimationFrame(rafId)
-      }
+      cancelAnimationFrame(rafId)
+      // On the way back, what was left of the trail is wiped.
+      rafId = document.hidden ? 0 : requestAnimationFrame(tick)
     }
 
     function tick() {
-      if (!visible) return
       const now = performance.now()
       while (samples.length > 0 && now - samples[0]!.t > SAMPLE_TTL_MS) samples.shift()
       const w = window.innerWidth
@@ -113,7 +110,7 @@ export function BladeTrail() {
         ctx.shadowBlur = 0
       }
 
-      rafId = requestAnimationFrame(tick)
+      rafId = samples.length > 0 ? requestAnimationFrame(tick) : 0
     }
 
     resize()
@@ -121,7 +118,6 @@ export function BladeTrail() {
     window.addEventListener('pointermove', onPointerMove)
     document.addEventListener('mouseleave', onPointerLeaveWindow)
     document.addEventListener('visibilitychange', onVisibility)
-    rafId = requestAnimationFrame(tick)
 
     return () => {
       cancelAnimationFrame(rafId)

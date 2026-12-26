@@ -4,7 +4,7 @@ Specrails si adatta al modo in cui lavori. Tutto ciò che è qui si trova in **I
 
 ## Densità {#density}
 
-**Comoda** mantiene schede e righe spaziose. **Compatta** fa entrare più cose sullo schermo: il board delle Spec parte come righe compatte. Una vista del board salvata mantiene il proprio layout, quindi una vista salvata come post-it si apre ancora come post-it. Se il board di questo progetto ha già un proprio layout, **Usala anche per la bacheca** sotto la scelta gli fa seguire di nuovo la densità.
+**Comoda** mantiene schede e righe spaziose. **Compatta** fa entrare più cose sullo schermo: il board delle Spec parte come righe compatte. Una vista del board salvata mantiene il proprio layout, quindi una vista salvata come post-it si apre ancora come post-it. Se il board di questo progetto ha già un proprio layout, **Usala anche per il Board** sotto la scelta gli fa seguire di nuovo la densità.
 
 ## Ridurre il movimento {#reduce-motion}
 

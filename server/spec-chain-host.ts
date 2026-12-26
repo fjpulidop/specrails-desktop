@@ -3,6 +3,7 @@
 import { commitWorktreeAndVerify, type GitRunner } from './worktree-manager'
 import { kebabTitle } from './modules/delivery/runtime/pr-naming'
 import { checkoutExclusions } from './modules/harness/runtime/spec-workspace'
+import { SPECRAILS_SIGNS } from './local-repository'
 
 /** The commit a checkout stands on. */
 export async function headOf(git: GitRunner, cwd: string): Promise<string> {
@@ -29,6 +30,14 @@ export function chainBranchName(chain: { id: string; name: string }): string {
   return `feat/${kebabTitle(chain.name) || `chain-${chain.id.toLowerCase()}`}`
 }
 
+/** The same git, that signs with the name of Specrails where it does not know the person: what is put away has to be kept there too. */
+async function signing(git: GitRunner, cwd: string): Promise<GitRunner> {
+  for (const who of ['GIT_AUTHOR_IDENT', 'GIT_COMMITTER_IDENT']) {
+    if ((await git.run(['var', who], cwd)).code !== 0) return { run: (args, dir) => git.run(args[0] === 'commit' ? [...SPECRAILS_SIGNS, ...args] : args, dir) }
+  }
+  return git
+}
+
 /**
  * Moves what nobody committed in a checkout to a branch of its own and leaves the checkout
  * clean on the branch it was on. What Specrails itself put in the checkout stays where it
@@ -43,7 +52,7 @@ export async function setAsideUncommitted(git: GitRunner, checkout: { path: stri
   if (created.code !== 0) throw new Error(`The branch ${aside} could not be created: ${created.stderr.trim()}`)
   let committed = false
   try {
-    const result = await commitWorktreeAndVerify(git, checkout.path, `Set aside by Specrails: work nobody delivered\n\n${why}`, checkoutExclusions(checkout))
+    const result = await commitWorktreeAndVerify(await signing(git, checkout.path), checkout.path, `Set aside by Specrails: work nobody delivered\n\n${why}`, checkoutExclusions(checkout))
     if (result.error) throw new Error(`What nobody delivered in ${checkout.path} could not be set aside: ${result.error}`)
     committed = result.committed
   } finally {

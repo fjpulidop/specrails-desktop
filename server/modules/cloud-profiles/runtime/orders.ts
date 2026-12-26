@@ -1,0 +1,346 @@
+/**
+ * What the person asks between their computers, as the rest of cloud profiles sees it: what goes from here (`order-sender.ts`), what
+ * comes and is carried out here (`order-runner.ts`), and when the mailbox of this computer is looked at. An order is about
+ * a project that both have open, and each one says what it saw of it from the same documents.
+ */
+import { commandHashes } from '../../accepted-commands/domain/command-hash'
+import type { ChainEngine } from '../../specs/domain/spec-chain'
+import type { Buildable } from '../../specs/domain/spec-ownership'
+import type { SpecAsks } from '../../specs/domain/spec-progress'
+import { SYNC_INTERVAL_MS, documentName, type CloudNotice, type ComesWithMission, type ComputerView, type Json, type LocalName, type MissionAsk, type MissionDocument, type OrderRequest, type OrderView, type OrdersView, type SpecDocument } from '../domain/contract'
+import { saysOf as sayingOf, seenNow as seenIn, specsIn } from '../domain/asking'
+import { ORDER_KINDS, ORDER_LIMITS, isLaunch, isRead, isToStart, type Order, type OrderCheck, type OrderKind, type OrderOf, type OrderRefusalCode, type OrderReply, type OrderSays } from '../domain/orders'
+import { hasNoNetwork, isToWait, type CloudApi, type MissionAway } from '../ports'
+import type { ComputerDocuments } from './computer-documents'
+import { itemOf, messageOf, titleIn } from './documents'
+import { seenOf } from './order-asks'
+import { DONE, answerOf, callsOf, deliveredOr, saidNo, stoppedOr, whyNotDelivered } from './order-kinds'
+import type { OrderLedger, OrderRow } from './order-ledger'
+import { createOrderRunner, refused, type Looked, type OrderSender } from './order-runner'
+import { createOrderSender } from './order-sender'
+import { CloudError, MoreComes } from './refusal'
+import type { Rests } from './rests'
+import type { CloudSession } from './session'
+import type { CloudStore, StoredProject } from './store'
+
+/** What the app does for what is asked of this computer. */
+export interface OrderHost {
+  /** Of Specrails. */
+  version(): string
+  /** One of the app's own routes, for that computer or phone of the person, by its id: its name is what the cloud says, and may be none. Throws when nobody answers, which says nothing of what was done. */
+  call(from: string, method: 'POST' | 'PATCH', route: string, body: object): Promise<{ status: number; body: unknown }>
+  /** How the delivery under way of a Spec ends, or has just ended. */
+  deliveryOf(projectId: string, spec: number): Promise<unknown> | undefined
+  /** What building it here needs and is not there. Null: it can begin. Nothing of the project changes. */
+  preflight(projectId: string, item: Buildable, engine: ChainEngine | undefined): Promise<{ code: string; detail?: string } | null>
+  /** What building it here would run and is not accepted on this computer, as the person reads it. */
+  toAccept(projectId: string, item: Buildable): Array<{ hash: string; line: string }>
+  accept(projectId: string, item: Buildable, hashes: string[]): void
+  agents(projectId: string, item: Buildable): Promise<OrderCheck['agents']>
+  places(): OrderCheck['places']
+  /** That mission builds a Spec alone. */
+  isRail(projectId: string, mission: string): boolean
+  /** The message that this order brought is in it. */
+  hasMessage(mission: string, order: string): boolean
+}
+export interface OrdersDeps {
+  api: Pick<CloudApi, 'sendOrder' | 'orders' | 'takeOrder' | 'answerOrder' | 'cancelOrder'>
+  session: CloudSession
+  store: CloudStore
+  ledger: OrderLedger
+  /** How long what fails is left alone; the mailbox by itself. */
+  rests: Rests
+  computers: ComputerDocuments
+  settings: { get(key: string): string | undefined; set(key: string, value: string): void }
+  host: OrderHost
+  now(): number
+  /** This computer, also under the identity it had before signing in again. */
+  isOurs(id: string): boolean
+  /** The cloud could not be reached the last time. */
+  isAway(): boolean
+  /** A document of a project of this computer, as its files say it now. */
+  read(project: StoredProject & { projectId: string }, local: LocalName): Json | undefined
+  /** The same one as the cloud has it. */
+  there(project: StoredProject, local: LocalName): Json | undefined
+  mission(id: string): MissionAway | null | undefined
+  /** Brings and publishes everything of the project. Refuses when it is not in step after it. */
+  inStep(profileId: string, cloudProjectId: string): Promise<void>
+  /** The last round found news of that profile, and has not brought them yet. */
+  isBehind(profileId: string): boolean
+  /** Only from that computer. */
+  takeOver(projectId: string, item: Buildable, from: string): Promise<void>
+  missing(project: StoredProject): Promise<OrderCheck['missing']>
+  note(notice: CloudNotice): void
+  changed(): void
+  /** The mailbox is to be looked at before what was planned. */
+  soon(): void
+}
+
+/** What was sent is shown where it was asked for until it ends, and this long after. */
+const SHOWN_MS = 10 * 60_000
+/** Somebody is in front of the screen, waiting for another computer: closely at first. */
+const CLOSELY_MS = 3_000, CLOSELY_FOR_MS = 2 * 60_000, AWAITED_MS = 10_000
+/** What was done there comes a moment after its answer, with everything else. */
+const ARRIVES_MS = 15_000
+/** Whoever sends an order here waits this long for it to be seen. */
+const ACCEPTING_MS = 15_000
+/** What it is called among what is left alone (`rests.ts`). */
+const MAILBOX = 'mailbox'
+const PAGE = 100
+const short = (text: string, most = 200): string => text.slice(0, most)
+
+export type Orders = ReturnType<typeof createOrders>
+export function createOrders(deps: OrdersDeps) {
+  const { api, session, store, ledger, rests, host, now, read } = deps
+  type Open = StoredProject & { projectId: string }
+  const holderOf = (project: StoredProject, local: LocalName): string | null => { const record = store.recordOf(project.profileId, documentName(project.id, local)); return record ? store.claim(project.profileId, record.recordId)?.deviceId ?? null : null }
+  const isHere = (id: string | null): boolean => id !== null && deps.isOurs(id)
+
+  /** What says that the person was looking at what is there now, of what both computers can read by themselves. */
+  function seenNow(kind: OrderKind, project: Open, local: LocalName, before = false): string | null {
+    const seen = seenIn(kind, local, name => read(project, name as LocalName), before)
+    return seen === null ? null : seenOf(seen)
+  }
+
+  // ── What comes ───────────────────────────────────────────────────────────────────────────
+
+  const asksOf = (project: Open, local: LocalName): SpecAsks => { const here = session.deviceId(); return (here ? (read(project, local) as unknown as SpecDocument | null | undefined)?.progress?.[here]?.asks : undefined) ?? {} }
+  const cardOf = (project: Open, order: OrderOf<'mission.card'>): MissionAsk | undefined => (read(project, order.item as LocalName) as unknown as MissionDocument | null | undefined)?.asks?.find(({ card }) => card === order.card)
+  /** What is there now is what whoever sent it had in front. */
+  function isAsSeen(order: Order, project: Open): boolean {
+    const local = order.item as LocalName
+    switch (order.kind) {
+      case 'check': case 'mission.stop': return true
+      case 'spec.stop': return asksOf(project, local).build === order.seen
+      case 'spec.answer': return asksOf(project, local).changes?.find(({ id }) => id === order.change)?.seen === order.seen
+      case 'spec.deliver': return asksOf(project, local).delivery?.seen === order.seen
+      case 'mission.send': return !!(read(project, local) as unknown as MissionDocument | null | undefined)?.messages.some(({ id }) => id === order.seen)
+      case 'mission.card': return cardOf(project, order)?.seen === order.seen
+      default: return seenNow(order.kind, project, local) === order.seen || (isLaunch(order.kind) && seenNow(order.kind, project, local, true) === order.seen)
+    }
+  }
+  const openProject = (order: Pick<Order, 'project' | 'profile'>): Open | null => { const project = store.project(order.project); return project?.projectId && project.profileId === order.profile ? { ...project, projectId: project.projectId } : null }
+  function look(order: Order): Looked {
+    const project = openProject(order), local = order.item as LocalName
+    if (!project) return { why: 'project_closed', again: false }
+    const content = read(project, local), title = short(titleIn(content) ?? ''), looked = { projectId: project.projectId, title }
+    if (order.kind === 'check') return looked
+    const no = (why: OrderRefusalCode, again = true): Looked => ({ why, again, title })
+    if (!content) return no('not_there')
+    const holder = holderOf(project, local), isElsewhere = holder !== null && !isHere(holder)
+    if (local.startsWith('mission/')) {
+      const mission = deps.mission(local.slice('mission/'.length))
+      if (mission === undefined) return no('not_there')
+      if (mission) return no('elsewhere')
+    } else if (isElsewhere && !('from' in order && order.from === holder)) return no('elsewhere')
+    if (!isAsSeen(order, project)) return no('changed')
+    if (isLaunch(order.kind) && !isToStart(content, isElsewhere)) return no('not_to_start', false)
+    if (order.kind === 'mission.card') {
+      const { options, dismiss } = cardOf(project, order)!
+      if (order.answer === 'dismiss' ? !dismiss : options[order.answer] === undefined) return no('only_there', false)
+    }
+    return looked
+  }
+  /** What the sender saw that would run. A phone is not where a command is written: what it says of them is not taken into account. */
+  const acceptedThere = (order: Order, sender: OrderSender): string[] => 'commands' in order && order.commands && sender.kind === 'computer' ? order.commands : []
+  async function prepare(order: Order, projectId: string, sender: OrderSender): Promise<OrderReply | null> {
+    if (order.kind === 'mission.stop') return host.isRail(projectId, order.item.slice('mission/'.length)) ? refused('built_alone') : null
+    if (order.kind !== 'spec.start' && order.kind !== 'chain.launch') return null
+    const item = itemOf(order.item as LocalName)!, seen = acceptedThere(order, sender), left = host.toAccept(projectId, item).filter(({ hash }) => !seen.includes(hash))
+    if (left.length) return refused('commands', left.map(({ line }) => line).join('\n'))
+    const wrong = await host.preflight(projectId, item, order.engine)
+    return wrong && refused(wrong.code as OrderRefusalCode, wrong.detail)
+  }
+
+  async function check(order: OrderOf<'check'>, project: Open): Promise<OrderReply> {
+    const local = order.item as LocalName, item = itemOf(local)!, holder = holderOf(project, local), [missing, agents] = await Promise.all([deps.missing(project), host.agents(project.projectId, item)])
+    return { ...DONE, check: {
+      app: short(host.version()), item: !read(project, local) ? 'missing' : holder === null ? 'free' : isHere(holder) ? 'here' : 'elsewhere',
+      missing: { tools: missing.tools.slice(0, 50).map(({ id, name, why }) => ({ id: short(id), name: short(name), why: short(why) })), variables: missing.variables.slice(0, 500).map(name => short(name)), repositories: missing.repositories.slice(0, 100).map(name => short(name)), ...(missing.unchecked ? { unchecked: true as const } : {}) },
+      agents, places: host.places(),
+    } }
+  }
+  /** Whoever asked for one Spec is told each one that would come with it, by its name. */
+  const allOf = (project: Open, comes: readonly ComesWithMission[]): NonNullable<OrderReply['comes']> => comes.flatMap(({ spec, title, chain }) => {
+    if (!chain) return [{ spec, title: short(title) }]
+    const { specs = [spec] } = read(project, `chain/${chain.id}`) as { specs?: number[] } | null ?? {}
+    return specs.map(one => ({ spec: one, title: short(titleIn(read(project, `spec/${one}`)) ?? ''), chain: { id: short(chain.id), name: short(chain.name) } }))
+  })
+  async function run(order: Order, id: string, projectId: string, sender: OrderSender): Promise<OrderReply> {
+    const project = openProject(order)!, local = order.item as LocalName
+    if (order.kind === 'check') return check(order, project)
+    if (order.kind === 'spec.start' || order.kind === 'chain.launch') {
+      const item = itemOf(local)!, seen = acceptedThere(order, sender)
+      if (seen.length) host.accept(projectId, item, seen)
+      if (order.from && holderOf(project, local) === order.from && !isHere(order.from)) {
+        try { await deps.takeOver(projectId, item, order.from) } catch (error) {
+          if (error instanceof MoreComes) return { ...refused('more_comes'), comes: allOf(project, error.comes).slice(0, 100) }
+          const { code, message } = error as { code?: unknown; message?: string }
+          return saidNo(typeof code !== 'string' || code === 'built-elsewhere' ? 'elsewhere' : code, message?.slice(0, 500))
+        }
+      }
+    }
+    const card = order.kind === 'mission.card' ? cardOf(project, order) : undefined, isBuilding = (read(project, local) as { record?: { state?: string } } | null | undefined)?.record?.state === 'building'
+    for (const { method, route, body } of callsOf(order, { id, projectId, isBuilding, ...(card ? { card } : {}) })) {
+      let answer: { status: number; body: unknown }
+      try { answer = await host.call(sender.id, method, route, body) } catch (error) { return { v: 1, state: 'unknown', detail: short(messageOf(error), 500) } }
+      const no = answerOf(answer)
+      if (no) return no
+      if (order.kind === 'mission.stop') return stoppedOr(answer.body)
+      if (order.kind !== 'spec.deliver') continue
+      const ending = answer.status === 202 ? host.deliveryOf(projectId, Number(local.slice('spec/'.length))) : Promise.resolve(answer.body)
+      return ending ? ending.then(deliveredOr, whyNotDelivered) : { v: 1, state: 'unknown' }
+    }
+    return DONE
+  }
+
+  const runner = createOrderRunner({
+    api, keys: session, ledger, now, look, prepare, run, changed: deps.changed,
+    bring: order => deps.inStep(order.profile, order.project), isBehind: order => deps.isBehind(order.profile),
+    recall: ({ kind, item, id }) => (kind === 'mission.send' || kind === 'mission.card') && item && host.hasMessage(item.slice('mission/'.length), id) ? DONE : null,
+    begins: (order, projectId, title, sender) => {
+      if (!isRead(order.kind)) deps.note({ code: 'order', at: new Date(now()).toISOString(), projectId, computer: sender.name, ...(sender.kind === 'phone' ? { phone: true as const } : {}), kind: order.kind, about: order.item, title })
+    },
+  })
+  const sender = createOrderSender({ api, keys: session, ledger, settings: deps.settings, now, changed: deps.changed })
+
+  // ── What goes ────────────────────────────────────────────────────────────────────────────
+
+  function needOrders(): void { if (!session.offers('orders')) throw deps.isAway() ? new CloudError('offline') : new CloudError('not_yet') }
+  /** What each kind says, with what this computer finds out by itself. */
+  function saysOf(request: OrderRequest, project: Open): OrderSays {
+    const { kind, item, to } = request, local = item as LocalName, asked = { ...request, seen: seenNow(kind, project, local) ?? request.seen }, holder = holderOf(project, local)
+    if (!isLaunch(kind)) return sayingOf(asked, { to, holder })
+    const waiting = new Set(host.toAccept(project.projectId, itemOf(local)!).map(({ hash }) => hash)), specs = specsIn<Json>(local, name => read(project, name as LocalName))
+    return sayingOf(asked, { to, holder, commands: commandHashes({ settings: read(project, 'settings'), specs }).filter(hash => !waiting.has(hash)).slice(0, ORDER_LIMITS.commands) })
+  }
+  async function send(request: OrderRequest): Promise<OrderView> {
+    needOrders()
+    const { to, kind, item } = request, linked = store.projectOf(request.projectId), local = item as LocalName
+    if (!linked?.projectId) throw new CloudError('not_found')
+    if (!ORDER_KINDS.includes(kind) || !/^(?:spec|chain|mission)\/[A-Za-z0-9-]+$/.test(item) || (kind !== 'check' && kind.split('.')[0] !== item.split('/')[0])) throw new CloudError('bad_request', 'This cannot be asked of another computer.')
+    if (session.compared(to)?.kind !== 'computer') throw new CloudError('not_compared')
+    if (!there(to)) throw new CloudError('earlier_version')
+    const project: Open = { ...linked, projectId: linked.projectId }
+    if (!read(project, local)) throw new CloudError('not_found')
+    // What is asked is about what the person has just seen: what they changed here goes first, and nothing that comes meanwhile is asked for in their name.
+    const before = seenNow(kind, project, local)
+    if (before !== null) {
+      await deps.inStep(project.profileId, project.id)
+      if (store.projectOf(project.projectId)?.id !== project.id || seenNow(kind, project, local) !== before) throw new CloudError('nothing_asked')
+    }
+    const row = await sender.send(to, saysOf(request, project), { profile: project.profileId, project: project.id }, short(titleIn(read(project, local)) ?? ''))
+    deps.soon()
+    return viewOf(row)
+  }
+
+  // ── What is shown ────────────────────────────────────────────────────────────────────────
+
+  function viewOf(row: OrderRow): OrderView {
+    const { id, direction, kind, item, title, state, reply } = row, project = row.project ? store.project(row.project) : undefined
+    return {
+      id, direction, computer: { id: row.peer, name: session.computerName(row.peer) || row.name }, kind, projectId: project?.projectId ?? null, item, title, at: new Date(row.at).toISOString(), expiresAt: new Date(row.expiresAt).toISOString(), state,
+      ...(reply?.code ? { code: reply.code } : {}), ...(reply?.detail ? { detail: reply.detail } : {}), ...(reply?.comes ? { comes: reply.comes } : {}), ...(reply?.check ? { check: reply.check } : {}),
+    }
+  }
+  const view = (): OrdersView => ({ ready: session.offers('orders'), from: ledger.senders(), sent: ledger.sentSince(now() - SHOWN_MS).map(viewOf) })
+  /** What a computer of the account says of itself. */
+  function there(id: string): ComputerView['there'] { const said = deps.computers.of(id), here = session.deviceId(); return said ? { app: said.app, accepts: !!here && said.accepts.includes(here), projects: said.projects } : undefined }
+
+  // ── The mailbox ──────────────────────────────────────────────────────────────────────────
+
+  /** `since`: what it has already been told of its own. `mail`: the mark the mailbox had when it was looked at last. */
+  let since = 0, mail: string | null | undefined, isLooked = false
+  /** It has been looked at, and it is not known yet whether the server attended to everything. */
+  let isTried = false
+  /** The mark that there was then. */
+  let tried: string | null | undefined
+  /** Who is not in the account any more, or has another key, sends nothing here: letting it in again is another decision. And nobody will say how what it was asked for went. */
+  function forgetStrangers(): void {
+    for (const id of ledger.senders()) if (!session.compared(id)) ledger.stopAccepting(id)
+    for (const { id, peer } of ledger.open('out')) if (!session.compared(peer)) { ledger.change('out', id, { state: 'unknown', reply: null, body: null }, now()); deps.changed() }
+  }
+  /** `heard`: the mark that the mailbox has now; undefined when nobody has said it, and then it is looked at. `isWhole`: it is looked at whatever the mark. `isAwaited`: the person is waiting. */
+  async function attend(heard: string | null | undefined, { isWhole = false, isAwaited = false } = {}): Promise<void> {
+    if (!session.self()) return
+    // Also of a cloud that says that it carries no orders now: by the time it does, that one may be in again.
+    forgetStrangers()
+    if (!session.offers('orders')) return
+    noteHowItWent()
+    // Something has come since: it may be somebody who wants a build stopped, and that does not wait for whatever else fails here.
+    const isNews = heard !== undefined && heard !== tried
+    if (rests.isOn(MAILBOX) && !isAwaited && !isNews) return
+    if (heard !== undefined) tried = heard
+    try { await exchange(isWhole ? undefined : heard); isTried = true } catch (error) { if (!hasNoNetwork(error) && !isToWait(error)) rests.failed(MAILBOX); throw error }
+  }
+  /** What is taken and answered goes on after a look has ended, and nobody is told that it failed: at the next one there is something left to ask for again, or not. */
+  function noteHowItWent(): void {
+    if (!isTried) return
+    if (runner.owes() || ledger.open('out').some(({ state, body }) => state === 'sending' && body !== null)) rests.failed(MAILBOX)
+    else if (runner.isAsking()) return
+    else rests.over(MAILBOX)
+    isTried = false
+  }
+  async function exchange(heard: string | null | undefined): Promise<void> {
+    await sender.flush()
+    if (!isLooked || heard === undefined || heard !== mail || runner.owes()) {
+      let page: Awaited<ReturnType<CloudApi['orders']>>, after: number | undefined
+      do {
+        page = await api.orders(since, after)
+        await runner.receive(page.waiting)
+        await sender.hear(page.sent)
+        after = page.since
+      } while (page.more)
+      since = Math.max(since, page.since); isLooked = true
+      if (heard !== undefined) mail = heard
+    }
+    await runner.answerOwed()
+    sender.expire()
+    ledger.prune(now())
+  }
+  /** How long until the next look, at most. Null: nobody waits for one. */
+  function rhythm(): number | null {
+    if (!session.offers('orders')) return null
+    if (ledger.sentSince(now() - ARRIVES_MS).some(({ state, kind }) => state === 'done' && kind !== null && !isRead(kind))) return CLOSELY_MS
+    // Whoever has just written in a mission of this computer is probably still in front of it there.
+    if (ledger.cameSince(now() - CLOSELY_FOR_MS)) return CLOSELY_MS
+    const last = Math.max(0, ...ledger.open('out').map(({ createdAt }) => createdAt))
+    return last ? now() - last < CLOSELY_FOR_MS ? CLOSELY_MS : AWAITED_MS : runner.owes() ? SYNC_INTERVAL_MS : ledger.senders().length ? ACCEPTING_MS : null
+  }
+
+  return {
+    attend, rhythm, view, there, send,
+    async cancel(id: string): Promise<OrderView> { needOrders(); const row = await sender.cancel(id); return viewOf(row) },
+    one(id: string): OrderView { const row = ledger.find('out', id) ?? ledger.find('in', id); if (!row) throw new CloudError('not_found'); return viewOf(row) },
+    /** `size`: how many of them, up to a whole page. */
+    page(before?: string, size = PAGE): { orders: OrderView[]; next: string | null } {
+      const [, createdAt, id] = /^(\d{1,16}):([0-9a-f-]{36})$/i.exec(before ?? '') ?? []
+      if (before !== undefined && !id) throw new CloudError('bad_request', 'before is what the page before said in next.')
+      if (!Number.isInteger(size) || size < 1 || size > PAGE) throw new CloudError('bad_request', `size goes from 1 to ${PAGE}.`)
+      const rows = ledger.page(id ? { createdAt: Number(createdAt), id } : undefined, size), last = rows[rows.length - 1]
+      return { orders: rows.map(viewOf), next: rows.length === size && last ? `${last.createdAt}:${last.id}` : null }
+    },
+    /** Whether this computer does what is asked from that one, or from that phone. What was sent before saying yes is not done. */
+    accept(id: string, on: boolean): void {
+      if (!on) { ledger.stopAccepting(id); return }
+      needOrders()
+      if (!session.compared(id) || isHere(id)) throw new CloudError('not_compared')
+      ledger.accept(id, now())
+    },
+    /** What a mission that another computer has asks the person, and the last thing that was said in it, as this one knows it. */
+    asksOf(id: string): { asks: MissionAsk[]; last: string | null } {
+      const mission = deps.mission(id), project = mission?.projectId ? store.projectOf(mission.projectId) : undefined
+      if (!mission) throw new CloudError('not_found')
+      const said = project && deps.there(project, `mission/${id}`) as unknown as MissionDocument | null | undefined
+      return { asks: said?.asks ?? [], last: said?.messages.at(-1)?.id ?? null }
+    },
+    forgetStrangers,
+    recover: runner.recover,
+    /** It is another person's account. */
+    clear: ledger.clear,
+    /** This computer is another one for the server, which keeps nothing of what the one before sent or was asked for. */
+    signedInAgain(): void { since = 0; mail = tried = undefined; isLooked = false; runner.forget(); sender.forget() },
+    idle: runner.idle,
+    stop: runner.stop,
+  }
+}

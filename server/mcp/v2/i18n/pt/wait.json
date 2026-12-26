@@ -12,5 +12,8 @@
   "error.too_many_refs": "Aguarde no máximo {{max}} refs de uma vez.",
   "error.kind": "Uma espera não pode acompanhar refs do tipo {{kind}}. Suportados: {{kinds}}.",
   "notice": "{{ref}} precisa de si. Chame specrails_wait(until) ou abra-o.",
-  "reason.chain_stopped": "Uma das suas Specs parou; as que vêm depois esperam."
+  "reason.chain_stopped": "Uma das suas Specs parou; as que vêm depois esperam.",
+  "reason.intent_asks": "Aguarda uma resposta que só você pode dar.",
+  "reason.intent_ready": "Está pronto e aguarda o seu sim.",
+  "reason.intent_failed": "Não foi possível lê-lo: aceite-o como está ou mande lê-lo de novo."
 }

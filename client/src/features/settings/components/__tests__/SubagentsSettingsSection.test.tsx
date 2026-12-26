@@ -98,7 +98,7 @@ describe('Run sub-agents with', () => {
     fireEvent.click(screen.getByTestId('subagent-runtime-confirm-accept'))
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Sub-agents now run with Claude'))
     expect(lastBody(calls)).toEqual({ subagentRuntime: { provider: 'claude', model: 'sonnet', effort: 'medium' } })
-    expect(screen.getByText(/Claude's own sub-agents ignore effort/)).toBeInTheDocument()
+    expect(screen.getByText(/Claude’s own sub-agents ignore effort/)).toBeInTheDocument()
   })
 
   it('renders the warning with the shared ConfirmDialog anatomy (non-destructive, confirm focused)', async () => {

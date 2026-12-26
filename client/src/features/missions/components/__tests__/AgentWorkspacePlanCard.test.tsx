@@ -48,7 +48,7 @@ function stub(routes: Record<string, (body: Record<string, unknown>) => { status
 
 // Card decisions are remembered per message for the session: each test uses its own message.
 let messageCounter = 0
-function renderCard(props: { intents?: AgentMessageIntent[]; onSend?: (text: string) => void; payload?: unknown } = {}) {
+function renderCard(props: { intents?: AgentMessageIntent[]; payload?: unknown; elsewhere?: boolean } = {}) {
   const messageId = `m${++messageCounter}`
   return render(
     <AgentWorkspacePlanCard
@@ -61,7 +61,7 @@ function renderCard(props: { intents?: AgentMessageIntent[]; onSend?: (text: str
       intents={props.intents ?? []}
       isLatest
       isStreaming={false}
-      onSend={props.onSend}
+      elsewhere={props.elsewhere}
     />,
   )
 }
@@ -81,25 +81,21 @@ describe('AgentWorkspacePlanCard', () => {
     expect(screen.getByRole('button', { name: 'Create project' })).toBeEnabled()
   })
 
-  it('[spec:mission-workspace-plan] sets the workspace up and tells the agent', async () => {
-    const onSend = vi.fn()
+  it('[spec:mission-workspace-plan] sets the workspace up with the choices of the card, and writes nothing in the person\'s name', async () => {
     const calls = stub({
       '/workspace-plan/preview': () => ({ status: 200, body: preview() }),
       '/workspace-plan/apply': () => ({ status: 200, body: { applied: { projectId: 'p1', projectName: 'Shop', created: true, specId: null, repositories: [{ index: 0, name: 'checkout-web', path: '/home/me/repos/checkout-web', repositoryId: 'r1', action: 'clone' }] } } }),
     })
-    renderCard({ onSend })
+    renderCard()
     const name = await screen.findByDisplayValue('Checkout')
     await userEvent.clear(name)
     await userEvent.type(name, 'Shop')
     await userEvent.click(screen.getByRole('button', { name: 'Create project' }))
-    await waitFor(() => expect(onSend).toHaveBeenCalled())
+    expect(await screen.findByText(/Workspace ready: created project “Shop”/)).toBeInTheDocument()
     const apply = calls.find((call) => call.url.endsWith('/apply'))!
     expect(apply.body).toMatchObject({ proposalIndex: 0, include: [0], projectName: 'Shop' })
     expect(Object.keys(apply.body.cloneIds as object)).toEqual(['0'])
-    expect(calls.some((call) => call.url.endsWith('/conversations/c1') && call.body.pinnedProjectId === 'p1')).toBe(true)
-    expect(onSend.mock.calls[0][0]).toContain('projectId p1')
-    expect(onSend.mock.calls[0][0]).toContain('checkout-web (repositoryId r1')
-    expect(await screen.findByText(/Workspace ready: created project “Shop”/)).toBeInTheDocument()
+    expect(calls.some((call) => call.url.endsWith('/send'))).toBe(false)
   })
 
   it('shows a failed setup in the person\'s words and stays approvable', async () => {
@@ -152,5 +148,13 @@ describe('AgentWorkspacePlanCard', () => {
     handler({ type: 'repository.clone_progress', cloneId, phase: 'receiving', percent: 50 })
     expect(await screen.findByText('Cloning… 35%')).toBeInTheDocument()
     release()
+  })
+
+  it('is not decided here while another computer has the mission', async () => {
+    const calls = stub({})
+    renderCard({ elsewhere: true })
+    expect(screen.getByTestId('workspace-plan-elsewhere')).toHaveTextContent('This plan is decided on the computer that has the mission.')
+    expect(screen.queryByRole('button')).toBeNull()
+    expect(calls).toEqual([])
   })
 })

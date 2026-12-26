@@ -47,7 +47,7 @@ import { getAdapter } from '../../../providers/registry'
 import { _resetAgentCapabilitiesForTest, revokeAgentCapability } from '../../../mcp/agent-capability'
 import { SessionRequestError, type InitializeResult, type SessionEvent, type SessionEventEnvelope, type SessionHostClient } from '../../agent-sessions'
 import { SessionHostRegistry } from '../../agent-sessions/runtime/session-host-registry'
-import { addAgentMessage, createAgentConversation, findAgentSystemMessages, getAgentConversation, updateAgentConversation } from '../../agents/runtime/agent-store'
+import { addAgentMessage, createAgentConversation, findAgentSystemMessages, getAgentConversation, listAgentMessages, updateAgentConversation } from '../../agents/runtime/agent-store'
 import { AgentChatManager } from './agent-chat-manager'
 // The build turn's instructions (harness/runtime/build-turns.ts), the persona every build session opens with.
 import { BUILD_INSTRUCTIONS as FLOW_SYSTEM_PROMPT } from '../../harness/domain/instructions'
@@ -58,7 +58,8 @@ import { setAgentChatManager } from './agent-chat-registry'
 import { publishMissionPlan } from './mission-plan'
 import { SessionRenewalCoordinator } from './session-renewal'
 import { SESSION_RENEWAL_DEFAULTS } from '../../../shared/session-renewal-settings'
-import { FLOW_SESSION_BOUNDARY, INTENT_PLAN_REMINDER, type IntentTurn } from './flow-turn-context'
+import { OPENING_NOTE, OPENING_NOTE_CODEX, STOPPED_NOTE } from './agent-operator-prompt'
+import { FLOW_SESSION_BOUNDARY, type IntentTurn } from './flow-turn-context'
 import { MissionCoreSessions } from './mission-core-sessions'
 
 const usage = { inputTokens: 100, outputTokens: 10, cacheReadTokens: null, cacheWriteTokens: null, totalTokens: null, costUsd: 0.02, costEstimated: false, model: 'haiku' }
@@ -77,8 +78,14 @@ class FakeCoreHost implements SessionHostClient {
   turn = 0
   /** Hold the first turn open so mid-turn input can be tested. */
   holdTurn = false
+  /** What the provider says of the next message, which it does not begin. */
+  refusal: string | null = null
   /** What `session.snapshot` reports (the renewal's last check before closing). */
   snapshotPhase: string | null = null
+  /** The provider session of a Core session and its process, as `session.snapshot` tells them. `busy`: something still runs there. */
+  processes = new Map<string, { providerSessionRef: string; alive: boolean; busy?: boolean }>()
+  /** What each user turn spends. */
+  turnUsage: Record<string, unknown> = usage
   /** Core's context measurement on each completed user turn (null: none). */
   turnContext: { usedTokens: number | null; windowTokens: number | null; model: string | null } | null = null
   private events = new Set<(envelope: SessionEventEnvelope) => void>()
@@ -101,13 +108,15 @@ class FakeCoreHost implements SessionHostClient {
         this.journals.set(sessionId, [])
         this.configs.set(sessionId, params)
         return { sessionId, snapshot: { lastSeq: 0 } } as T
-      case 'session.snapshot':
-        return (this.snapshotPhase ? { status: 'open', phase: this.snapshotPhase } : {}) as T
+      case 'session.snapshot': {
+        const own = this.processes.get(sessionId)
+        return { ...(this.snapshotPhase ? { status: 'open', phase: this.snapshotPhase } : {}), ...(own ? { providerSessionRef: own.providerSessionRef, process: { generation: 1, alive: own.alive } } : {}) } as T
+      }
       case 'session.list':
         return { sessions: [...this.configs].filter(([id]) => !this.closed.has(id)).map(([id, config]) => ({ sessionId: id, metadata: config.metadata })) } as T
       case 'session.update':
         this.configs.set(sessionId, { ...this.configs.get(sessionId), ...params })
-        return { outcome: 'applied' } as T
+        return { outcome: this.processes.get(sessionId)?.busy ? 'deferred' : 'applied' } as T
       case 'session.events':
         return { events: (this.journals.get(sessionId) ?? []).filter((envelope) => envelope.seq > Number(params.afterSeq)), hasMore: false } as T
       case 'session.send': {
@@ -122,13 +131,17 @@ class FakeCoreHost implements SessionHostClient {
             { type: 'turn.output', turnId: next, channel: 'text', delta: 'corrected' },
             { type: 'turn.completed', turnId: next, status: 'completed', text: 'corrected', usage },
           ]))
+        } else if (input.delivery === 'queue' && this.refusal) {
+          const failure = { kind: 'not_started' as const, said: this.refusal }
+          this.refusal = null
+          setImmediate(() => this.emit(sessionId, [{ type: 'input.state', inputId: input.inputId, state: 'interrupted', reason: 'crashed', failure }]))
         } else if (input.delivery === 'queue') {
           const turnId = `t${++this.turn}`
           setImmediate(() => this.emit(sessionId, [
             { type: 'input.state', inputId: input.inputId, state: 'started' },
             { type: 'turn.started', turnId, origin: 'user', inputIds: [input.inputId] },
             { type: 'turn.output', turnId, channel: 'text', delta: 'partial' },
-            ...(this.holdTurn ? [] : [{ type: 'turn.completed', turnId, status: 'completed', text: 'partial', usage, ...(this.turnContext ? { context: this.turnContext } : {}) } as Body]),
+            ...(this.holdTurn ? [] : [{ type: 'turn.completed', turnId, status: 'completed', text: 'partial', usage: this.turnUsage, ...(this.turnContext ? { context: this.turnContext } : {}) } as Body]),
           ]))
         }
         return { inputId: input.inputId, state: 'accepted' } as T
@@ -142,7 +155,7 @@ class FakeCoreHost implements SessionHostClient {
     const journal = this.journals.get(sessionId) ?? []
     this.journals.set(sessionId, journal)
     for (const body of bodies) {
-      const envelope = { sessionId, seq: journal.length + 1, event: { ...body, at: '2026-10-21T10:00:00.000Z' } as SessionEvent }
+      const envelope = { sessionId, seq: journal.length + 1, event: { ...body, at: new Date().toISOString() } as SessionEvent }
       journal.push(envelope)
       for (const listener of this.events) listener(envelope)
     }
@@ -247,6 +260,95 @@ describe('Intent turns in missions', () => {
     expect(String(opens().at(-1)!.params.systemPrompt)).toBe(FLOW_SYSTEM_PROMPT)
   })
 
+  it('tells who defines what of the folder is not what a build starts from, once, and never who builds, which has its own copy', async () => {
+    const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku', pinnedProjectId: 'shop' }), asked: string[] = []
+    let known: () => Promise<string> = async () => '### What a build starts from\n\n- shop: origin/main is 3 commits ahead of the folder.'
+    manager.setBuildBase(projectId => { asked.push(projectId); return known() })
+    const say = async (text: string): Promise<string> => {
+      const done = doneCount()
+      await manager.sendMessage(conversation.id, text)
+      await waitFor(() => doneCount() === done + 1)
+      return String((host.requests.filter((request) => request.method === 'session.send').at(-1)!.params.input as { text: string }).text)
+    }
+    const first = await say('hide what is out of stock')
+    expect(first).toContain('origin/main is 3 commits ahead of the folder.')
+    expect(first.indexOf('origin/main')).toBeLessThan(first.indexOf('hide what is out of stock'))
+    // One that cannot be told never stops a message.
+    known = async () => { throw new Error('no telling') }
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    expect(await say('and in the cart')).not.toContain('What a build starts from')
+    flow = flowTurn()
+    expect(await say('build it')).not.toContain('What a build starts from')
+    expect(asked).toEqual(['shop', 'shop'])
+  })
+
+  it('asks for a first word right before what the person writes, and neither of who builds nor of what Specrails says on its own', async () => {
+    const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+    const last = () => String((host.requests.filter((request) => request.method === 'session.send').at(-1)!.params.input as { text: string }).text)
+    await manager.sendMessage(conversation.id, 'hide what is out of stock')
+    await waitFor(() => doneCount() === 1)
+    expect(last().endsWith(`${OPENING_NOTE}\n\nhide what is out of stock`)).toBe(true)
+    await manager.startAutomaticTurn(conversation.id, 'They chose another way.', { turnKey: 'intent:1', label: 'Specrails' })
+    await waitFor(() => doneCount() === 2)
+    expect(last()).not.toContain(OPENING_NOTE)
+    flow = flowTurn()
+    await manager.sendMessage(conversation.id, 'build it')
+    await waitFor(() => doneCount() === 3)
+    expect(last()).not.toContain(OPENING_NOTE)
+  })
+
+  it('asks it of Codex only for the turns that need a tool: it takes it to the letter, and announced every answer', async () => {
+    host.initialize = { ...host.initialize, drivers: [{ ...host.initialize.drivers[0]!, id: 'codex', displayName: 'Codex' }] }
+    const conversation = createAgentConversation(db, { provider: 'codex', model: 'gpt-6.2-sol' })
+    await manager.sendMessage(conversation.id, 'hello')
+    await waitFor(() => doneCount() === 1)
+    const sent = String((host.requests.filter((request) => request.method === 'session.send').at(-1)!.params.input as { text: string }).text)
+    expect(sent.endsWith(`${OPENING_NOTE_CODEX}\n\nhello`)).toBe(true)
+    expect(sent).not.toContain(OPENING_NOTE)
+  })
+
+  it('says after a stop, once, that what was asked in that turn is not pending, and nothing of it to who builds', async () => {
+    const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+    /** What the agent gets with it. */
+    const say = async (text: string): Promise<string> => {
+      const done = doneCount()
+      await manager.sendMessage(conversation.id, text)
+      await waitFor(() => doneCount() > done)
+      return String((host.requests.filter((request) => request.method === 'session.send').at(-1)!.params.input as { text: string }).text)
+    }
+    /** Begins a turn and stops it, as the person does. */
+    const stop = async (sessionId: () => string, text: string) => {
+      const stops = host.requests.filter((request) => request.method === 'session.interrupt').length
+      host.holdTurn = true
+      const seen = broadcasts.filter((message) => message.type === 'agent_stream').length
+      const sending = manager.sendMessage(conversation.id, text)
+      await waitFor(() => broadcasts.filter((message) => message.type === 'agent_stream').length > seen)
+      manager.abort(conversation.id)
+      await waitFor(() => host.requests.filter((request) => request.method === 'session.interrupt').length > stops)
+      host.emit(sessionId(), [{ type: 'turn.completed', turnId: `t${host.turn}`, status: 'stopped', text: 'partial', usage }])
+      await sending
+      await waitFor(() => !manager.isBusy(conversation.id))
+      host.holdTurn = false
+    }
+    await stop(() => [...host.journals.keys()].at(-1)!, 'write the guide')
+    expect((await say('how much is 7 by 8?')).endsWith(`${STOPPED_NOTE}\n\n${OPENING_NOTE}\n\nhow much is 7 by 8?`)).toBe(true)
+    expect(await say('and by 9?')).not.toContain(STOPPED_NOTE)
+    // What a build was doing goes on being its work.
+    flow = flowTurn()
+    await stop(() => 'flow:f1', 'build it')
+    expect(await say('with the blue one')).not.toContain(STOPPED_NOTE)
+  })
+
+  it('what Specrails says on its own, always in English, does not decide the language of the answer', async () => {
+    setDesktopSetting(db, 'ui_language', 'es')
+    const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+    await manager.startAutomaticTurn(conversation.id, 'The person agreed to this Spec.', { turnKey: 'spec-live:1', label: 'Specrails' })
+    await waitFor(() => doneCount() === 1)
+    const sent = host.requests.filter((request) => request.method === 'session.send').map((request) => String((request.params.input as { text: string }).text))
+    expect(sent.at(-1)).toContain(' | App language: Spanish (es); this message is from Specrails: write to the person in the language of their Spec or of their own messages')
+    expect(sent.at(-1)).not.toContain("reply in the language of the person's message")
+  })
+
   it('a build session in a Spec\'s checkout gets that checkout\'s port block; a defining session does not', async () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'sr-build-ports-'))
     const checkout = path.join(home, '.specrails', 'projects', 'shop', 'worktrees', 'spec-7', 'shop')
@@ -308,8 +410,6 @@ describe('Intent turns in missions', () => {
     expect(String(open.systemPrompt)).not.toContain('Sub-agents in Intent')
     const firstPrompt = String((host.requests.find((request) => request.method === 'session.send')!.params.input as { text: string }).text)
     expect(firstPrompt).toContain('Intent: worktree="/wt/f1/ticket-7" branch=feat/7-idea')
-    // [spec:mission-plan/sources] every Intent turn reminds the agent to keep its plan (intentTurnNote).
-    expect(firstPrompt).toContain(`| ${INTENT_PLAN_REMINDER}`)
     // The fixed pin sentence is for mission turns only; an Intent works in its worktree.
     expect(firstPrompt).not.toContain('changing the execution target requires changing the conversation pin')
     expect(firstPrompt).toContain('earlier mission question')
@@ -445,9 +545,27 @@ describe('Intent turns in missions', () => {
     expect(doneCount()).toBe(0)
     host.emit('flow:f1', [{ type: 'turn.completed', turnId: `t${host.turn}`, status: 'completed', text: 'partial and blue', usage }])
     await waitFor(() => doneCount() === 1)
-    // The text before the steer was checkpointed ahead of the person's message; the reply continues after it.
-    expect(broadcasts.find((message) => message.type === 'agent_steered')).toMatchObject({ deliveryStatus: 'delivered', deliveryReceipt: 'received', assistantSegment: { content: 'partial' } })
-    expect(broadcasts.find((message) => message.type === 'agent_done')).toMatchObject({ fullText: 'and blue' })
+    // What the agent was saying goes on: the message does not cut it in two.
+    expect(broadcasts.find((message) => message.type === 'agent_steered')).toMatchObject({ deliveryStatus: 'delivered', deliveryReceipt: 'received' })
+    expect(broadcasts.find((message) => message.type === 'agent_done')).toMatchObject({ fullText: 'partial and blue' })
+    expect(listAgentMessages(db, conversation.id).map(({ role, content }) => [role, content])).toEqual([['user', 'start building'], ['assistant', 'partial and blue'], ['user', 'also use blue']])
+  })
+
+  it('tells a running turn what changed meanwhile at its next step, as nobody\'s message; one at rest is not woken for it', async () => {
+    const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+    flow = flowTurn()
+    const notes = () => host.requests.filter((request) => request.method === 'session.send' && (request.params.input as { delivery: string }).delivery === 'steer')
+    expect(await manager.tellNow(conversation.id, 'C3 is new.')).toBe(false)
+    host.holdTurn = true
+    void manager.sendMessage(conversation.id, 'start building')
+    await waitFor(() => broadcasts.some((message) => message.type === 'agent_stream'))
+    expect(await manager.tellNow(conversation.id, 'C3 is new.')).toBe(true)
+    expect(notes().map((request) => request.params)).toEqual([{ sessionId: 'flow:f1', input: { inputId: expect.any(String), text: 'C3 is new.', delivery: 'steer' } }])
+    host.emit('flow:f1', [{ type: 'turn.completed', turnId: `t${host.turn}`, status: 'completed', text: 'partial and C3', usage }])
+    await waitFor(() => doneCount() === 1)
+    expect(await manager.tellNow(conversation.id, 'C3 is new.')).toBe(false)
+    expect(notes()).toHaveLength(1)
+    expect(listAgentMessages(db, conversation.id).filter((message) => message.role === 'user').map((message) => message.content)).toEqual(['start building'])
   })
 
   it('mid-turn input in Intent interrupts the running turn only when the person chose Interrupt (no session.interrupt first)', async () => {
@@ -463,8 +581,10 @@ describe('Intent turns in missions', () => {
     expect(interrupt?.params).toMatchObject({ sessionId: 'flow:f1', input: { delivery: 'interrupt', text: expect.stringContaining('actually use blue') } })
     expect(host.requests.some((request) => request.method === 'session.interrupt')).toBe(false)
     expect(broadcasts.find((message) => message.type === 'agent_done')).toMatchObject({ fullText: 'corrected' })
-    // One invocation for the user turn with both Core turns' usage.
-    expect(db.prepare('SELECT surface, total_cost_usd, tokens_in FROM agent_invocations WHERE conversation_id = ?').all(conversation.id)).toEqual([{ surface: 'flow', total_cost_usd: 0.04, tokens_in: 200 }])
+    // One invocation for each Core turn, with its own usage.
+    expect(db.prepare('SELECT surface, status, total_cost_usd, tokens_in FROM agent_invocations WHERE conversation_id = ? ORDER BY rowid').all(conversation.id)).toEqual([
+      { surface: 'flow', status: 'aborted', total_cost_usd: 0.02, tokens_in: 100 }, { surface: 'flow', status: 'success', total_cost_usd: 0.02, tokens_in: 100 },
+    ])
   })
 
   it('never falls back to a legacy transport when the host lacks flowSessions', async () => {
@@ -557,7 +677,7 @@ describe('Intent turns in missions', () => {
     expect(text.indexOf('Back from Intent → Spec')).toBeLessThan(text.indexOf('ok, lets fix it'))
     expect(String(opens()[0]!.params.systemPrompt)).not.toContain('Back from Intent')
     await waitFor(() => briefingDelivered.mock.calls.length === 1)
-    expect(briefingDelivered).toHaveBeenCalledWith(conversation.id, 'f1')
+    expect(briefingDelivered).toHaveBeenCalledWith(conversation.id, 'f1', undefined)
     await manager.sendMessage(conversation.id, 'next')
     await waitFor(() => doneCount() === 2)
     const last = host.requests.filter((request) => request.method === 'session.send').at(-1)!
@@ -600,6 +720,21 @@ describe('Intent turns in missions', () => {
       expect(listSessionCursors(db, conversation.id).map((cursor) => cursor.coreSessionId)).toContain('flow:f1:g1')
     })
 
+    it('a session that the provider no longer has is opened as a new one and the turn retried once', async () => {
+      const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+      const renewSession = renewingContext(flowTurn())
+      await manager.sendMessage(conversation.id, 'build the trail')
+      await waitFor(() => doneCount() === 1)
+      host.refusal = 'No conversation found with session ID: 5b2f0a1c'
+      await manager.sendMessage(conversation.id, 'now the shockwave')
+      await waitFor(() => doneCount() === 2)
+      expect(renewSession).toHaveBeenCalledTimes(1)
+      expect(broadcasts.some((message) => message.type === 'agent_error')).toBe(false)
+      const last = host.requests.filter((request) => request.method === 'session.send').at(-1)!
+      expect(last.params.sessionId).toBe('flow:f1:g1')
+      expect(String((last.params.input as { text: string }).text)).toContain('build the trail')
+    })
+
     it('a session closed by this process (pause) is never sent to: renewal happens before the turn', async () => {
       const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
       const renewSession = renewingContext(flowTurn())
@@ -640,6 +775,192 @@ describe('Intent turns in missions', () => {
     })
   })
 
+  describe('a build that goes on in the session in which its Spec was defined', () => {
+    const REF = 'provider-session-1'
+    const sent = () => host.requests.filter((request) => request.method === 'session.send').map((request) => ({ session: request.params.sessionId, text: String((request.params.input as { text: string }).text) }))
+    const turn = async (id: string, text: string) => { const next = doneCount() + 1; await manager.sendMessage(id, text); await waitFor(() => doneCount() === next) }
+    const goingOn = (): IntentTurn => ({ ...flowTurn(), briefing: 'THE-WHOLE-SPEC', goesOn: 'GO-ON-WITH-IT' })
+    /** A mission that has defined its Spec, with that much in its context. */
+    const defined = async (usedTokens: number | null, windowTokens: number | null = 1_000_000) => {
+      host.turnContext = usedTokens === null ? null : { usedTokens, windowTokens, model: 'haiku' }
+      const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+      await turn(conversation.id, 'define the export')
+      updateAgentConversation(db, conversation.id, { session_id: REF })
+      host.processes.set(conversation.id, { providerSessionRef: REF, alive: true })
+      host.requests.length = 0
+      return conversation
+    }
+
+    it('takes up the provider session, once the process of the mission has let go of it, and is told only what is new', async () => {
+      const conversation = await defined(48_000)
+      flow = goingOn()
+      await turn(conversation.id, 'build it')
+      expect(opens()[0]!.params).toMatchObject({ sessionId: 'flow:f1', cwd: '/wt/f1/ticket-7', providerSessionRef: REF, policy: { permissions: 'bypass', tools: { mode: 'default' } } })
+      // Two processes in one provider session lose a branch of it: the mission's ends first.
+      const order = host.requests.map((request) => [request.method, request.params.sessionId])
+      expect(order.findIndex(([method, session]) => method === 'session.update' && session === conversation.id)).toBeLessThan(order.findIndex(([method, session]) => method === 'session.open' && session === 'flow:f1'))
+      const [first] = sent()
+      expect(first!.text).toContain('GO-ON-WITH-IT')
+      for (const known of ['THE-WHOLE-SPEC', 'define the export']) expect(first!.text).not.toContain(known)
+    })
+
+    it.each([
+      ['it holds more than a build has room for', 130_000, 1_000_000],
+      ['it holds more than a third of what the model takes', 70_000, 200_000],
+      ['nobody knows how much it holds', null, null],
+    ] as const)('starts one of its own, told everything, when %s', async (_why, used, window) => {
+      const conversation = await defined(used, window)
+      flow = goingOn()
+      await turn(conversation.id, 'build it')
+      expect(opens()[0]!.params.sessionId).toBe('flow:f1')
+      expect(opens()[0]!.params.providerSessionRef).toBeUndefined()
+      for (const line of ['THE-WHOLE-SPEC', 'define the export']) expect(sent()[0]!.text).toContain(line)
+      expect(sent()[0]!.text).not.toContain('GO-ON-WITH-IT')
+    })
+
+    it('starts one of its own while something of the mission still runs in it', async () => {
+      const conversation = await defined(48_000)
+      host.processes.set(conversation.id, { providerSessionRef: REF, alive: true, busy: true })
+      flow = goingOn()
+      await turn(conversation.id, 'build it')
+      expect(opens()[0]!.params.providerSessionRef).toBeUndefined()
+      expect(sent()[0]!.text).toContain('THE-WHOLE-SPEC')
+    })
+
+    it('goes back to the mission with all that was built, once the process of the build has let go of it', async () => {
+      const conversation = await defined(48_000)
+      flow = goingOn()
+      await turn(conversation.id, 'build it')
+      host.processes.set('flow:f1', { providerSessionRef: REF, alive: true })
+      host.requests.length = 0
+      // The next turn of the same build asks nobody anything.
+      flow = { ...flowTurn() }
+      await turn(conversation.id, 'and the header')
+      expect(host.requests.some((request) => request.method === 'session.snapshot')).toBe(false)
+      host.requests.length = 0
+      flow = null
+      await turn(conversation.id, 'thanks')
+      // It is opened there now: the one the mission had would count all that the build cost as its own.
+      const back = `${conversation.id}:g1`
+      const order = host.requests.map((request) => [request.method, String((request.params.resume as { sessionId?: string } | undefined)?.sessionId ?? request.params.sessionId)])
+      const ended = order.findIndex(([method, session]) => method === 'session.update' && session === 'flow:f1')
+      expect(ended).toBeGreaterThan(-1)
+      expect(ended).toBeLessThan(order.findIndex(([method, session]) => method === 'session.open' && session === back))
+      expect(host.closed).toContain(conversation.id)
+      expect(opens()[0]!.params).toMatchObject({ sessionId: back, providerSessionRef: REF })
+      expect(sent()).toHaveLength(1)
+      expect(sent()[0]).toMatchObject({ session: back })
+      for (const known of ['define the export', 'build it']) expect(sent()[0]!.text).not.toContain(known)
+      // And it stays there while nobody else speaks in it.
+      await turn(conversation.id, 'and now?')
+      expect(sent().map(({ session }) => session)).toEqual([back, back])
+      // A process that is not there any more needs no ending.
+      flow = goingOn()
+      await turn(conversation.id, 'once more')
+      host.processes.set('flow:f1', { providerSessionRef: REF, alive: false })
+      host.requests.length = 0
+      flow = null
+      await turn(conversation.id, 'thanks again')
+      expect(host.requests.some((request) => request.method === 'session.update' && request.params.sessionId === 'flow:f1')).toBe(false)
+    })
+
+    it('prices the first turn of each from what the other left in it, not as if it were empty', async () => {
+      host.initialize = { ...host.initialize, drivers: [{ ...host.initialize.drivers[0]!, id: 'codex', displayName: 'Codex' }] }
+      // Codex says no cost: a million tokens cost $2, or $4 in a request that holds more than 272K.
+      host.turnUsage = { ...usage, inputTokens: 1_000_000, outputTokens: 0, cacheReadTokens: 0, costUsd: null, model: null }
+      const conversation = createAgentConversation(db, { provider: 'codex', model: 'gpt-6.2-sol' })
+      const holding = async (usedTokens: number, text: string) => { host.turnContext = { usedTokens, windowTokens: 1_000_000, model: null }; await turn(conversation.id, text) }
+      await holding(100_000, 'define the export')
+      updateAgentConversation(db, conversation.id, { session_id: REF })
+      host.processes.set(conversation.id, { providerSessionRef: REF, alive: true })
+      flow = goingOn()
+      await holding(300_000, 'build it')
+      host.processes.set('flow:f1', { providerSessionRef: REF, alive: true })
+      flow = null
+      await holding(310_000, 'thanks')
+      expect(opens().slice(1).map(({ params }) => params.providerSessionRef)).toEqual([REF, REF])
+      const paid = db.prepare('SELECT total_cost_usd AS usd FROM agent_invocations WHERE conversation_id = ? AND total_cost_usd IS NOT NULL ORDER BY rowid').all(conversation.id) as Array<{ usd: number }>
+      // It goes from 100K to 300K, of which 28K are past 272K: 14% of it costs double. And then it is past it from the start.
+      expect(paid.map(({ usd }) => Number(usd.toFixed(6)))).toEqual([2, 2.28, 4])
+    })
+
+    describe('the next Spec of the same mission', () => {
+      const next = (): IntentTurn => ({ ...goingOn(), flowId: 'f2', coreSessionId: 'flow:f2' })
+      /** The first one was built there, and holds that much by now. */
+      const built = async (usedTokens: number, providerSessionRef = REF) => {
+        const conversation = await defined(48_000)
+        flow = goingOn()
+        host.turnContext = { usedTokens, windowTokens: 1_000_000, model: 'haiku' }
+        await turn(conversation.id, 'build it')
+        host.processes.set('flow:f1', { providerSessionRef, alive: true })
+        host.requests.length = 0
+        flow = next()
+        await turn(conversation.id, 'build the next one')
+        return conversation
+      }
+
+      it('goes on there too, and the first one is told everything in a new session when it has to go on', async () => {
+        const conversation = await built(90_000)
+        expect(opens()[0]!.params).toMatchObject({ sessionId: 'flow:f2', providerSessionRef: REF })
+        expect(host.requests.findIndex(({ method, params }) => method === 'session.update' && params.sessionId === 'flow:f1')).toBeLessThan(host.requests.indexOf(opens()[0]!))
+        flow = flowTurn()
+        const renewSession = vi.fn(async () => { flow = { ...flowTurn(), coreSessionId: 'flow:f1:g1', briefing: 'THE-WHOLE-SPEC' }; return flow })
+        manager.setFlowTurnContext({ forConversation: () => flow, renewSession })
+        await turn(conversation.id, 'the checks fail')
+        expect(renewSession).toHaveBeenCalledTimes(1)
+        expect(sent().at(-1)).toMatchObject({ session: 'flow:f1:g1', text: expect.stringContaining('THE-WHOLE-SPEC') })
+      })
+
+      it.each([
+        ['that one holds too much by now', 300_000, REF],
+        ['it was defined in another one, which the first was built in', 90_000, 'provider-session-2'],
+      ])('is built in one of its own when %s', async (_why, usedTokens, ref) => {
+        await built(usedTokens, ref)
+        expect(opens()[0]!.params.sessionId).toBe('flow:f2')
+        expect(opens()[0]!.params.providerSessionRef).toBeUndefined()
+        expect(sent()[0]!.text).toContain('THE-WHOLE-SPEC')
+      })
+    })
+
+    it('leaves the mission a session of its own while something of the build still runs', async () => {
+      const conversation = await defined(48_000)
+      flow = goingOn()
+      await turn(conversation.id, 'build it')
+      host.processes.set('flow:f1', { providerSessionRef: REF, alive: true, busy: true })
+      host.requests.length = 0
+      flow = null
+      await turn(conversation.id, 'how is it going?')
+      expect(sent()[0]!.session).toBe(`${conversation.id}:g1`)
+      expect(sent()[0]!.text).toContain('build it')
+      expect(opens()[0]!.params.providerSessionRef).toBeUndefined()
+    })
+
+    it.each([
+      ['refuses it', 'delivery_failed'],
+      ['ends without a word', 'crashed'],
+    ])('is told everything in a new session, without the person seeing an error, when the provider no longer has that one and %s', async (_how, reason) => {
+      const conversation = await defined(48_000)
+      flow = goingOn()
+      const renewSession = vi.fn(async () => { flow = { ...flowTurn(), coreSessionId: 'flow:f1:g1', briefing: 'THE-WHOLE-SPEC' }; return flow })
+      manager.setFlowTurnContext({ forConversation: () => flow, renewSession })
+      const request = host.request.bind(host)
+      host.request = (async (method: string, params: Record<string, unknown> = {}) => {
+        if (method === 'session.send' && params.sessionId === 'flow:f1') {
+          // As Core tells it: the input was taken and never became a turn. What the provider said is not in it.
+          const { inputId, text } = params.input as { inputId: string; text: string }
+          host.emit('flow:f1', [{ type: 'input.accepted', inputId, delivery: 'queue', text }, { type: 'input.state', inputId, state: 'interrupted', reason }] as Body[])
+          throw new SessionRequestError('Could not deliver input', { code: 'internal', retryable: false })
+        }
+        return request(method, params)
+      }) as typeof host.request
+      await turn(conversation.id, 'build it')
+      expect(renewSession).toHaveBeenCalledTimes(1)
+      expect(broadcasts.some((message) => message.type === 'agent_error')).toBe(false)
+      expect(sent().at(-1)).toMatchObject({ session: 'flow:f1:g1', text: expect.stringContaining('THE-WHOLE-SPEC') })
+      expect(sent().at(-1)!.text).toContain('define the export')
+    })
+  })
+
   describe('turn telemetry and the project\'s MCP servers reach Intent turns', () => {
     it('the per-project MCP server choice shapes the Intent session and the telemetry line rides its user turn', async () => {
       addProject(db, { id: 'p1', slug: 'shop', name: 'Shop', path: '/repos/shop' })
@@ -664,7 +985,6 @@ describe('Intent turns in missions', () => {
       const text = String((host.requests.find((request) => request.method === 'session.send')!.params.input as { text: string }).text)
       // Rounded, and last before the person's message: the header keeps the same bytes every turn (prompt caching).
       expect(text).toContain('\n\nTelemetry: mission $41 | context 60% of 200k over half: delegate\n\nbuild the board')
-      expect(text).toContain(`| ${INTENT_PLAN_REMINDER}`)
       expect(text.slice(0, text.indexOf(']\n\n'))).not.toContain('Telemetry')
       expect(text).not.toContain('changing the execution target requires changing the conversation pin')
       // A plain mission turn of the same project carries no telemetry; the pin rule is the operator core's (its system prompt), never repeated per turn.
@@ -898,6 +1218,27 @@ describe('Intent turns in missions', () => {
       expect(String(open.systemPrompt)).not.toContain('subagent_start')
     })
 
+    it.each([['launches them', { provider: 'codex', model: 'gpt-5' }, true], ['does not launch them', null, false]])('says before each turn is given whether Specrails %s, the same in all the turns of a mission and of its build', async (_name, choice, delegates) => {
+      allowSubagents = true
+      runtimeChoice = choice
+      host.initialize = {
+        ...host.initialize,
+        capabilities: { ...host.initialize.capabilities, delegation: 1 },
+        drivers: [...host.initialize.drivers, { ...host.initialize.drivers[0]!, id: 'codex', displayName: 'Codex' }],
+      }
+      const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' }), said: Array<[string, boolean]> = [], request = host.request.bind(host)
+      host.request = async <T>(method: string, params: Record<string, unknown> = {}) => {
+        if (method === 'session.send') said.push([String(params.sessionId), manager.delegatesSubagents(conversation.id)])
+        return request<T>(method, params)
+      }
+      for (const [turn, text] of ['hello', 'and more', 'build', 'go on'].entries()) {
+        if (turn === 2) flow = flowTurn()
+        await manager.sendMessage(conversation.id, text)
+        await waitFor(() => doneCount() === turn + 1)
+      }
+      expect(said).toEqual([[conversation.id, delegates], [conversation.id, delegates], ['flow:f1', delegates], ['flow:f1', delegates]])
+    })
+
     it('policy on (delegated) delegates in the Intent session; Core gives children its cwd', async () => {
       allowSubagents = true
       runtimeChoice = { provider: 'codex', model: 'gpt-5' }
@@ -956,6 +1297,137 @@ describe('Intent turns in missions', () => {
       expect(db.prepare('SELECT COUNT(*) AS n FROM agent_invocations').get()).toEqual(before)
       expect(listSubagents(db, conversation.id).map((row) => [row.coreSessionId, row.subagentId])).toEqual(expect.arrayContaining([[conversation.id, 'mission-a1'], ['flow:f1', 'flow-a1']]))
       expect(listSubagents(db, conversation.id)).toHaveLength(2)
+    })
+  })
+
+  describe('a Spec that is built in one mission at a time', () => {
+    let hosts: Record<string, FakeCoreHost>
+    let builds: Record<string, IntentTurn | null>
+    /** Ends a held turn when it is stopped, or its session closed, as Core does. */
+    const answersStops = (core: FakeCoreHost): FakeCoreHost => {
+      const request = core.request.bind(core)
+      core.request = async <T>(method: string, params: Record<string, unknown> = {}): Promise<T> => {
+        const sessionId = String(params.sessionId ?? ''), journal = core.journals.get(sessionId) ?? []
+        const started = journal.filter(({ event }) => event.type === 'turn.started').at(-1)?.event as { turnId: string } | undefined
+        const open = started && !journal.some(({ event }) => event.type === 'turn.completed' && event.turnId === started.turnId)
+        const answer = await request<T>(method, params)
+        if (open && (method === 'session.interrupt' || method === 'session.close')) core.emit(sessionId, [{ type: 'turn.completed', turnId: started.turnId, status: 'stopped', text: 'partial', usage } as Body])
+        return answer
+      }
+      return core
+    }
+    /** The app over the two projects, each with its own Core; again: after a restart. */
+    const open = (): void => {
+      manager = new AgentChatManager((message) => broadcasts.push(message as unknown as Record<string, unknown>), db, 4200, null)
+      const registry = new SessionHostRegistry({ launcher: { launch: async (scope) => hosts[scope]! }, clock: { now: () => Date.now(), after: (ms, callback) => { const timer = setTimeout(callback, ms); return { cancel: () => clearTimeout(timer) } } } })
+      coreSessions = new MissionCoreSessions({ db, registry, port: 4200, broadcast: (message) => broadcasts.push(message), adapterFor: getAdapter, availability: async () => ({ enabled: true, flag: 'auto', reason: 'test' }),
+        projectKey: (id) => ({ p1: 'shop', p2: 'notes' })[id] ?? null, revokeCapability: revokeAgentCapability, subagentPolicy: () => 'disabled' })
+      manager.setCoreSessions(coreSessions)
+      manager.setFlowTurnContext({ forConversation: (id) => builds[id] ?? null })
+    }
+    const mission = (projectId = 'p1') => createAgentConversation(db, { provider: 'claude', model: 'haiku', pinnedProjectId: projectId })
+    const building = (coreSessionId: string, spec = 1): IntentTurn => ({ ...flowTurn(), flowId: `spec-${spec}`, coreSessionId })
+    const said = (conversationId: string) => (db.prepare("SELECT content FROM agent_messages WHERE conversation_id = ? AND role = 'assistant' ORDER BY rowid").all(conversationId) as Array<{ content: string }>).map(({ content }) => content)
+    const methods = (core: FakeCoreHost, sessionId: string) => core.requests.filter((request) => request.params.sessionId === sessionId && !['session.send', 'session.events'].includes(request.method)).map((request) => request.method)
+    beforeEach(async () => {
+      await manager.shutdown()
+      addProject(db, { id: 'p1', slug: 'shop', name: 'Shop', path: '/repos/shop' })
+      addProject(db, { id: 'p2', slug: 'notes', name: 'Notes', path: '/repos/notes' })
+      hosts = { shop: answersStops(new FakeCoreHost()), notes: answersStops(new FakeCoreHost()) }
+      builds = {}
+      open()
+    })
+
+    it('follows two builds that an earlier version called the same, by the number of their Specs in two projects', async () => {
+      const shop = mission('p1'), notes = mission('p2')
+      addAgentMessage(db, { conversationId: notes.id, role: 'user', content: 'Notes have colours' })
+      builds = { [shop.id]: building('flow:spec-1'), [notes.id]: building('flow:spec-1') }
+      await manager.sendMessage(shop.id, 'build the basket')
+      await manager.sendMessage(notes.id, 'build the notes')
+      await waitFor(() => doneCount() === 2)
+      // The second one is told what was said before, as the first one was.
+      expect(String((hosts.notes!.requests.find((request) => request.method === 'session.send')!.params.input as { text: string }).text)).toContain('Notes have colours')
+      // A turn its agent starts by itself: seen, and stopped, in its own mission.
+      hosts.notes!.emit('flow:spec-1', [{ type: 'turn.started', turnId: 'own', origin: 'subagent', inputIds: [] } as Body, { type: 'turn.output', turnId: 'own', channel: 'text', delta: 'The colours' } as Body])
+      await waitFor(() => manager.isBusy(notes.id))
+      expect(manager.isBusy(shop.id)).toBe(false)
+      manager.abort(notes.id)
+      await waitFor(() => !manager.isBusy(notes.id))
+      expect(methods(hosts.notes!, 'flow:spec-1')).toContain('session.interrupt')
+      expect(methods(hosts.shop!, 'flow:spec-1')).not.toContain('session.interrupt')
+      expect([said(shop.id).length, said(notes.id).length]).toEqual([1, 2])
+      expect(db.prepare('SELECT COUNT(*) AS n FROM agent_invocations WHERE conversation_id = ?').get(notes.id)).toEqual({ n: 2 })
+      // One of them goes on in another computer: the other keeps its session.
+      manager.missionLost(shop.id)
+      await waitFor(() => hosts.shop!.closed.has('flow:spec-1'))
+      expect(hosts.notes!.closed.size).toBe(0)
+      await manager.sendMessage(notes.id, 'and the icons')
+      await waitFor(() => doneCount() === 3)
+      expect(hosts.notes!.requests.filter((request) => request.method === 'session.send').map((request) => request.params.sessionId)).toEqual(['flow:spec-1', 'flow:spec-1'])
+    })
+
+    it.each([['another mission builds it', undefined, 'other_mission'], ['the person took its start back', 'person', 'stopped']] as const)('ends the turn of the mission that built it, keeps what it had said, and closes its session: %s', async (_why, by, code) => {
+      const first = mission()
+      builds = { [first.id]: building('flow:spec-1:a') }
+      hosts.shop!.holdTurn = true
+      void manager.sendMessage(first.id, 'build the basket')
+      await waitFor(() => hosts.shop!.journals.get('flow:spec-1:a')?.some(({ event }) => event.type === 'turn.output') ?? false)
+      builds = {}
+      await manager.leaveBuild(first.id, { projectId: 'p1', flowId: 'spec-1', coreSessionId: 'flow:spec-1:a' }, by)
+      // Told to stop before it is closed: Core says how the turn ended.
+      expect(methods(hosts.shop!, 'flow:spec-1:a').slice(-2)).toEqual(['session.interrupt', 'session.close'])
+      expect(manager.isStreaming(first.id)).toBe(false)
+      await waitFor(() => !manager.isBusy(first.id))
+      expect(said(first.id)).toEqual(['partial'])
+      expect(JSON.parse(listAgentMessages(db, first.id).at(-1)!.content)).toMatchObject({ kind: 'turn-end', status: 'stopped', code })
+      expect(broadcasts.filter((message) => message.type === 'agent_error')).toEqual([])
+      // The mission goes on in its own session.
+      hosts.shop!.holdTurn = false
+      await manager.sendMessage(first.id, 'how did it go?')
+      expect(hosts.shop!.requests.filter((request) => request.method === 'session.send').at(-1)!.params.sessionId).toBe(first.id)
+    })
+
+    it.each([['mission', 'other_mission'], ['person', 'stopped']] as const)('ends a turn its agent started by itself there too, and says who ended it: %s', async (by, code) => {
+      const first = mission()
+      builds = { [first.id]: building('flow:spec-1:a') }
+      await manager.sendMessage(first.id, 'build the basket')
+      hosts.shop!.emit('flow:spec-1:a', [{ type: 'turn.started', turnId: 'own', origin: 'subagent', inputIds: [] } as Body, { type: 'turn.output', turnId: 'own', channel: 'text', delta: 'More' } as Body])
+      await waitFor(() => manager.isBusy(first.id))
+      await manager.leaveBuild(first.id, { projectId: 'p1', flowId: 'spec-1', coreSessionId: 'flow:spec-1:a' }, by)
+      await waitFor(() => !manager.isBusy(first.id))
+      expect(hosts.shop!.closed.has('flow:spec-1:a')).toBe(true)
+      expect(JSON.parse(listAgentMessages(db, first.id).at(-1)!.content)).toMatchObject({ kind: 'turn-end', status: 'stopped', code })
+    })
+
+    it.each([
+      ['in its own session', null],
+      ['in another Spec', 'flow:spec-2:a'],
+    ])('cuts nothing that the mission does meanwhile %s', async (_where, other) => {
+      const first = mission()
+      builds = { [first.id]: building('flow:spec-1:a') }
+      await manager.sendMessage(first.id, 'build the basket')
+      builds = { [first.id]: other ? building(other, 2) : null }
+      hosts.shop!.holdTurn = true
+      void manager.sendMessage(first.id, 'and what about invoices?')
+      const running = other ?? first.id
+      await waitFor(() => hosts.shop!.journals.get(running)?.some(({ event }) => event.type === 'turn.output') ?? false)
+      await manager.leaveBuild(first.id, { projectId: 'p1', flowId: 'spec-1', coreSessionId: 'flow:spec-1:a' })
+      expect([...hosts.shop!.closed]).toEqual(['flow:spec-1:a'])
+      expect(manager.isBusy(first.id)).toBe(true)
+      expect(hosts.shop!.requests.some((request) => request.method === 'session.interrupt')).toBe(false)
+      manager.abort(first.id)
+      await waitFor(() => !manager.isBusy(first.id))
+    })
+
+    it('closes the session of a mission that built it before the app was restarted, also when the mission is gone', async () => {
+      const first = mission()
+      builds = { [first.id]: building('flow:spec-1') }
+      await manager.sendMessage(first.id, 'build the basket')
+      await manager.shutdown()
+      db.prepare('DELETE FROM agent_conversations WHERE id = ?').run(first.id)
+      open()
+      await manager.leaveBuild(first.id, { projectId: 'p1', flowId: 'spec-1', coreSessionId: 'flow:spec-1' })
+      expect([[...hosts.shop!.closed], [...hosts.notes!.closed]]).toEqual([['flow:spec-1'], []])
     })
   })
 })

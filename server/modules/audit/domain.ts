@@ -130,8 +130,8 @@ function normaliseRole(value: unknown, fallback = 'agent'): string {
 // ─── Tool classification ─────────────────────────────────────────────────────
 
 const READ_TOOLS = new Set(['read', 'grep', 'glob', 'ls', 'notebookread', 'read_file', 'read_many_files', 'list_directory', 'search_file_content', 'glob_files', 'view', 'find_files', 'list_files', 'read_text_file', 'search'])
-const WRITE_TOOLS = new Set(['edit', 'write', 'multiedit', 'notebookedit', 'apply_patch', 'write_file', 'replace', 'edit_file', 'create_file', 'str_replace_editor', 'str_replace_based_edit_tool', 'file_change', 'delete_file'])
-const EXEC_TOOLS = new Set(['bash', 'shell', 'exec_command', 'local_shell', 'local_shell_call', 'run_shell_command', 'command_execution', 'container.exec', 'powershell', 'run_command', 'terminal'])
+const WRITE_TOOLS = new Set(['edit', 'write', 'multiedit', 'notebookedit', 'apply_patch', 'write_file', 'replace', 'edit_file', 'create_file', 'str_replace_editor', 'str_replace_based_edit_tool', 'file_change', 'filechange', 'delete_file'])
+const EXEC_TOOLS = new Set(['bash', 'shell', 'exec_command', 'local_shell', 'local_shell_call', 'run_shell_command', 'command_execution', 'commandexecution', 'container.exec', 'powershell', 'run_command', 'terminal'])
 const NETWORK_TOOLS = new Set(['webfetch', 'websearch', 'web_fetch', 'web_search', 'google_web_search', 'fetch', 'http_request', 'browse'])
 /** Bare commands Core reports as tool names for host-run environment checks. */
 
@@ -139,7 +139,9 @@ function asRecord(value: unknown): Record<string, unknown> {
   if (typeof value === 'string') {
     try { value = JSON.parse(value) } catch { return {} }
   }
-  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}
+  // Codex gives what it changes as a bare list.
+  if (Array.isArray(value)) return { changes: value }
+  return value && typeof value === 'object' ? value as Record<string, unknown> : {}
 }
 
 function str(value: unknown): string | undefined {
@@ -156,6 +158,8 @@ export function classifyToolName(name: string): AgentActionKind | null {
   if (WRITE_TOOLS.has(lower)) return 'write'
   if (EXEC_TOOLS.has(lower)) return 'exec'
   if (NETWORK_TOOLS.has(lower)) return 'network'
+  // A Core session of Codex names the tool of a server `<server>.<tool>`, and what it asks of its sub-agents `agent.<tool>`.
+  if (/^[\w-]+\.[\w./-]+$/.test(lower) && !lower.startsWith('agent.')) return 'mcp'
   return null
 }
 
@@ -188,6 +192,7 @@ function pathsOf(input: Record<string, unknown>): string[] {
     if (value) { out.push(value); break }
   }
   if (Array.isArray(input.paths)) for (const value of input.paths) if (typeof value === 'string' && value.trim()) out.push(value)
+  if (Array.isArray(input.changes)) for (const change of input.changes) { const changed = str(asRecord(change).path); if (changed) out.push(changed) }
   return out
 }
 
@@ -226,8 +231,7 @@ export function classifyToolCall(name: string, input: unknown, source: string, r
       const paths = pathsOf(args)
       if (paths.length === 0 && patch) paths.push(...patchPaths(patch))
       if (paths.length === 0 && preview) {
-        const quoted = /"(?:file_path|path|notebook_path)"\s*:\s*"([^"]+)"/.exec(preview)
-        if (quoted) paths.push(quoted[1]!)
+        for (const quoted of preview.matchAll(/"(?:file_path|path|notebook_path)"\s*:\s*"([^"]+)"/g)) paths.push(quoted[1]!)
       }
       // Content hash only when the call carries the whole new file content.
       const content = typeof args.content === 'string' ? args.content : undefined

@@ -8,6 +8,11 @@
  * Recorded usage is per invocation (provider + model), so the source is a
  * `provider:model` bucket.
  *
+ * A long-context price goes by the prompt of each request, and a row holds the sums
+ * of a run. How full an agent turn left its context is beside its cost
+ * (`agent_turn_costs`), and it is priced by that; any other run, at the standard
+ * rates. Both sides alike.
+ *
  * Two ledgers feed it: the project's own `ai_invocations` and the agent turns
  * pinned to the project in the desktop DB (`agent_invocations`: missions and
  * the Specs they build, most of the spend). An agent turn without a model
@@ -86,13 +91,19 @@ export function hasPricing(ref: ModelRef): boolean {
 interface Row {
   provider: string; model: string | null; tokens_in: number | null; tokens_out: number | null
   tokens_cache_read: number | null; tokens_cache_create: number | null; total_cost_usd: number | null
+  /** Rows of the agent ledger only: null when Core did not measure the turn. */
+  context_tokens?: number | null
   /** Set on rows read from the agent ledger. */
   agent?: true
 }
 
 const COLUMNS = `COALESCE(provider, 'claude') AS provider, NULLIF(model, '') AS model, tokens_in, tokens_out, tokens_cache_read, tokens_cache_create, total_cost_usd`
 const SELECT = `SELECT ${COLUMNS} FROM ai_invocations WHERE project_id = ? AND started_at >= ?`
-const SELECT_AGENT = `SELECT ${COLUMNS} FROM agent_invocations WHERE project_id = ? AND started_at >= ?`
+/** The turn behind a row is the one of its conversation with the very same tokens: a person's turns carry ids of their own. */
+const CONTEXT_TOKENS = `(SELECT MAX(MIN(t.context_tokens, COALESCE(t.context_window, t.context_tokens))) FROM agent_turn_costs t
+  WHERE t.conversation_id = a.conversation_id AND t.tokens_in IS a.tokens_in AND t.tokens_out IS a.tokens_out
+    AND t.tokens_cache_read IS a.tokens_cache_read AND t.tokens_cache_create IS a.tokens_cache_create)`
+const SELECT_AGENT = `SELECT ${COLUMNS}, ${CONTEXT_TOKENS} AS context_tokens FROM agent_invocations a WHERE project_id = ? AND started_at >= ?`
 
 /** The agent turns pinned to the project; null when the desktop ledger cannot be read. */
 function agentRows(agentLedgerDb: DbInstance | undefined, projectId: string, since: string): Row[] | null {
@@ -154,9 +165,9 @@ export function computeWhatIf(db: DbInstance, projectId: string, days: number, p
       if (row.total_cost_usd != null) { recorded += row.total_cost_usd; anyRecorded = true }
       const usage = { tokens_in: row.tokens_in ?? 0, tokens_out: row.tokens_out ?? 0, tokens_cache_read: row.tokens_cache_read ?? 0, tokens_cache_create: row.tokens_cache_create ?? 0 }
       tokens.in += usage.tokens_in; tokens.out += usage.tokens_out; tokens.cacheRead += usage.tokens_cache_read; tokens.cacheCreate += usage.tokens_cache_create
-      // Per invocation: a long-context tier depends on THAT request's prompt size.
-      const was = estimateCostUsd(from.provider, from.model, usage)
-      const would = estimateCostUsd(to.provider, to.model, usage)
+      const measured = { ...usage, ...(row.context_tokens ? { prompt_range: { first: row.context_tokens, largest: row.context_tokens } } : {}) }
+      const was = estimateCostUsd(from.provider, from.model, measured)
+      const would = estimateCostUsd(to.provider, to.model, measured)
       if (was === null || would === null) continue
       current += was; whatIf += would; repriced++
     }

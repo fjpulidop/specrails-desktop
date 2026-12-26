@@ -6,7 +6,7 @@ Un rapport de problème utile identifie la version de l'application, l'opératio
 
 Notez votre système d'exploitation, la version de Specrails, le fournisseur d'IA, la mission ou la Spec, l'étape qui a échoué et l'erreur exacte. Si l'app semble vide, regardez d'abord la barre d'état : elle a peut-être seulement perdu son serveur local, et vos données sont toujours là.
 
-Pour une Spec, notez son numéro, son état et ce que dit son panneau sous **Dernière vérification** et **Ce qu'a fait le superviseur**. Gardez son checkout et sa branche jusqu'à ce que la défaillance soit comprise. Pour les problèmes de navigateur, précisez si vous utilisiez l'app native ou la version navigateur.
+Pour une Spec, notez son numéro, son état et ce que dit son panneau sous **Dernière vérification** et **Ce qu'a fait le superviseur**. Gardez sa copie et sa branche jusqu'à ce que la défaillance soit comprise. Pour les problèmes de navigateur, précisez si vous utilisiez l'app native ou la version navigateur.
 
 ## Enregistrer un rapport de problème
 

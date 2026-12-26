@@ -12,13 +12,13 @@ Specrails fonctionne avec l'IA que vous avez déjà : une CLI de code connectée
 
 ## Voir ce qu'il reste de votre forfait
 
-La barre d'état affiche un petit anneau par fournisseur, qui se remplit à mesure que vous utilisez votre abonnement. Cliquez dessus pour voir chaque fenêtre d'utilisation et le moment où elle se réinitialise. **Paramètres ▸ Utilisation des abonnements** montre la même chose plus en détail. Les chiffres incluent ce que vous utilisez en dehors de Specrails.
+La barre d'état affiche un petit anneau par fournisseur, qui se remplit à mesure que vous utilisez votre abonnement. Cliquez dessus pour voir chaque période d'utilisation et le moment où elle se réinitialise. **Paramètres ▸ Utilisation des abonnements** montre la même chose plus en détail. Les chiffres incluent ce que vous utilisez en dehors de Specrails.
 
 ## Ajouter un moteur local
 
 Un moteur local est n'importe quel serveur avec un endpoint compatible OpenAI.
 
-1. Dans **Paramètres ▸ Fournisseurs d'IA**, choisissez **Afficher les connexions des fournisseurs**, puis **Ajouter un moteur local**.
+1. Dans **Paramètres ▸ Fournisseurs d'IA**, choisissez **Ajouter un moteur local**.
 2. Saisissez un identifiant et l'**URL de base de l'API**, par exemple `http://127.0.0.1:11434/v1`.
 3. Si le serveur a besoin d'une clé, saisissez le **nom** de la variable d'environnement qui la contient. Specrails ne stocke jamais la clé.
 4. Appuyez sur **Tester la connexion**. La liste des modèles proposés par le serveur s'affiche.
@@ -38,5 +38,7 @@ Si l'app indique que la variable n'est pas définie, c'est qu'une app ouverte de
 ## Ce qui quitte votre ordinateur
 
 Specrails garde ses relevés sur votre ordinateur. Le fournisseur que vous choisissez reçoit les messages, les fichiers et les références dont une requête a besoin. Un moteur local les reçoit sur votre propre serveur.
+
+Les projets que vous mettez dans un profil dans le cloud vont aussi vers Specrails Cloud, chiffrés. Voir [ce qui y va et ce qui n'y va pas](../cloud/1-profiles.md#what-travels).
 
 Les fournisseurs diffèrent dans ce qu'ils prennent en charge, comme l'effort de raisonnement ou l'orientation d'une réponse en cours. Voir [connecteurs et sous-agents dans les missions](../missions/6-organize-missions.md).

@@ -30,6 +30,17 @@ describe('Settings ▸ Profiles', () => {
     expect(screen.getByTestId('cloud-account')).toHaveTextContent('Sign in to work on the same projects from several computers')
     expect(screen.getByTestId('cloud-sign-in-error')).toHaveTextContent('This GitHub account is not invited yet.')
     expect(screen.queryByTestId('cloud-computers')).toBeNull()
+    expect(screen.getByTestId('cloud-sign-in-error')).not.toHaveTextContent('still here')
+  })
+
+  it('put out of the account, says that everything is still here, and what waits to be chosen can be', async () => {
+    const server = section(cloudView({ session: 'out', account: null, signInError: 'blocked', putOut: true, computers: [], profiles: [], projects: [], conflicts: [conflict()] }))
+    expect(screen.getByTestId('cloud-sign-in-error')).toHaveTextContent('This GitHub account cannot use Specrails Cloud. Everything this computer had is still here, as local projects.')
+    click('conflict-keep-other-x1')
+    await waitFor(() => expect(server.calls).toEqual([{ method: 'POST', path: '/conflicts/x1', body: { keep: 'other' } }]))
+    // Its own words say it already.
+    act(() => cloudStore.apply({ ...server.view, signInError: 'signed_out' }))
+    expect(screen.getByTestId('cloud-sign-in-error').textContent!.match(/still here/g)).toHaveLength(1)
   })
 
   it('waiting: the letters of each computer that can let it in, or the recovery code', async () => {
@@ -170,7 +181,7 @@ describe('Settings ▸ Profiles', () => {
   it('moves a local project to a profile, saying what goes and what stays', async () => {
     const server = section(cloudView({ projects: [cloudProject('c-shop', 'work', 'shop', { name: 'Shop' })] }))
     click('profile-share-work')
-    expect(await screen.findByTestId('share-project-dialog')).toHaveTextContent('Conversations, attachments, costs and the values of environment variables.')
+    expect(await screen.findByTestId('share-project-dialog')).toHaveTextContent('The files attached to a mission, what its agent remembers beyond the messages, the detail of the costs and the values of environment variables.')
     expect(screen.getByTestId('share-project')).toHaveTextContent('Blog')
     click('share-project-confirm')
     await waitFor(() => expect(server.calls).toEqual([{ method: 'POST', path: '/projects', body: { projectId: 'blog', profileId: 'work' } }]))
@@ -209,6 +220,28 @@ describe('Settings ▸ Profiles', () => {
     expect(server.calls.map(({ body }) => body)).toEqual([{ path: '/code/other' }, { destination: '/code/api' }])
   })
 
+  it('opens a whole profile when several are not here, is the way back to it, and says what is missing for the ones that are', async () => {
+    const apart = [cloudProject('api', 'work', null), cloudProject('web', 'work', null)]
+    const server = section(cloudView({ projects: apart }), ({ path }) => path.includes('/missing') ? { body: { missing: { tools: [], providers: [], projects: [] } } } : undefined)
+    expect(screen.getByTestId('profile-open-all-work')).toHaveTextContent('Open all here…')
+    click('profile-open-all-work')
+    expect(await screen.findByTestId('open-profile-dialog')).toHaveTextContent('Open Work on this computer')
+    fireEvent.keyDown(screen.getByTestId('open-profile-dialog'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByTestId('open-profile-dialog')).toBeNull())
+    // With none here there is nothing to look at.
+    click('profile-more-work')
+    expect(await screen.findByTestId('profile-delete-work')).toBeInTheDocument()
+    expect(screen.queryByTestId('profile-missing-work')).toBeNull()
+    fireEvent.keyDown(screen.getByTestId('profile-delete-work'), { key: 'Escape' })
+    act(() => cloudStore.apply({ ...server.view, projects: [{ ...apart[0]!, projectId: 'shop' }, apart[1]!], opening: { profileId: 'work', folder: '/code', running: false, items: [{ id: 'api', name: 'api', state: 'opened', projectId: 'shop' }, { id: 'web', name: 'web', state: 'failed', why: 'clone_failed' }] } }))
+    expect(screen.getByTestId('profile-open-all-work')).toHaveTextContent('Work: 1 project not opened')
+    act(() => cloudStore.apply({ ...server.view, projects: [{ ...apart[0]!, projectId: 'shop' }, apart[1]!] }))
+    expect(screen.queryByTestId('profile-open-all-work')).toBeNull()
+    await more('profile-more-work', 'profile-missing-work')
+    expect(await screen.findByTestId('missing-dialog')).toHaveTextContent('For the projects of Work that are open here.')
+    expect(await screen.findByTestId('missing-nothing')).toBeInTheDocument()
+  })
+
   it('a long clone can be left alone: it goes on, and its failure is told', async () => {
     let fail: () => void = () => {}
     const slow = new Promise<void>((resolve) => { fail = resolve })
@@ -244,7 +277,7 @@ describe('Settings ▸ Profiles', () => {
     const server = section(cloudView({ projects: [cloudProject('c-shop', 'work', 'shop', { name: 'Shop' })], conflicts: [conflict()] }))
     expect(screen.getByTestId('cloud-conflicts')).toHaveTextContent('1 change to decide')
     const row = screen.getByTestId('conflict-x1')
-    expect(row).toHaveTextContent('Spec #12 «Export»')
+    expect(row).toHaveTextContent('Spec #12 “Export”')
     expect(row).toHaveTextContent('Criterion C3 · Text · Shop')
     expect(row).toHaveTextContent('From another computer · in use')
     expect(within(row).getByTestId('conflict-in-force')).toHaveTextContent('It takes 2 s.')
@@ -299,7 +332,7 @@ describe('Settings ▸ Profiles', () => {
 
   it('says which computer changed its key and lets the person remove it; the rest without alarm', async () => {
     const server = section(cloudView({ untrusted: [{ id: 'office', name: 'Office', why: 'other_key' }, { id: 'gone', name: 'Old', why: 'removed' }] }))
-    expect(screen.getByTestId('untrusted-office')).toHaveTextContent('a different key for this computer than the one you checked')
+    expect(screen.getByTestId('untrusted-office')).toHaveTextContent('a different key for it than the one you checked')
     expect(screen.getByTestId('untrusted-gone')).toHaveTextContent('You do not have to do anything.')
     expect(screen.queryByTestId('untrusted-remove-gone')).toBeNull()
     click('untrusted-remove-office')

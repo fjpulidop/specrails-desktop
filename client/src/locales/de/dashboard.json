@@ -1,6 +1,6 @@
 {
   "toasts": {
-    "onReviewCannotMoveToRail": "Diese Spec wartet auf die PR-Prüfung — löse zuerst die PR-Entscheidung"
+    "cardFollowsSpec": "Diese Karte folgt ihrer Spec und lässt sich nicht dorthin verschieben."
   },
   "rail": {},
   "errors": {

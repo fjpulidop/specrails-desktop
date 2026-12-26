@@ -5,14 +5,17 @@ import './globals.css'
 import App from './App'
 import { initAuth, installFetchInterceptor } from './lib/auth'
 import { initI18n } from './lib/i18n'
+import { explainWait, hostGaveUp } from './lib/splash'
 import { applyA11yPrefs } from './lib/a11y-prefs'
 
 async function bootstrap() {
   // Density / reduce-motion attributes on <html> before first paint.
   applyA11yPrefs()
   // Token and UI language are independent: load them together. The language
-  // (persisted or OS-detected) still applies before the first paint.
-  await Promise.all([initAuth(), initI18n()])
+  // (persisted or OS-detected) still applies before the first paint, and the
+  // splash says in it what is happening if the server takes long.
+  const answered = initAuth(hostGaveUp())
+  await Promise.all([answered, initI18n().then(() => explainWait(answered))])
   installFetchInterceptor()
 
   createRoot(document.getElementById('root')!).render(

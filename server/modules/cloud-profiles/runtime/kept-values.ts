@@ -12,6 +12,7 @@ export interface KeptValue { path: string[]; value?: Json; here?: Json }
 
 export const isObject = (value: unknown): value is JsonObject => typeof value === 'object' && value !== null && !Array.isArray(value)
 export const own = (value: Json | undefined, key: string): Json | undefined => isObject(value) && Object.hasOwn(value, key) ? value[key] : undefined
+export const without = (value: JsonObject, keys: readonly string[]): JsonObject => Object.fromEntries(Object.entries(value).filter(([key]) => !keys.includes(key)))
 
 /** Every place where `here` does not say what `wanted` says. `inside`: the objects whose fields stand each on its own; any other is one value. */
 export function keptValues(wanted: JsonObject, here: JsonObject, inside: (path: string[]) => boolean, path: string[] = []): KeptValue[] {

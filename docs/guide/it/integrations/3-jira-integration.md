@@ -1,18 +1,18 @@
 # Tenere Jira legato al progetto
 
-L’integrazione con Jira collega le Spec di un progetto agli issue di un progetto Jira. Ogni issue segue la sua Spec man mano che viene costruita. Un progetto con più repository ha comunque una sola connessione Jira.
+L’integrazione con Jira collega le Spec di un progetto ai ticket di un progetto Jira. Ogni ticket segue la sua Spec man mano che viene costruita. Un progetto con più repository ha comunque una sola connessione Jira.
 
 ## Configurare la corrispondenza
 
 Apri **Plugin**, scegli **Installa** sulla scheda Jira (**Gestisci** se un altro progetto lo usa già) e seleziona il progetto. La procedura guidata ha quattro passi: collegare il tuo account (l’URL di Jira più l’email di un account e un token API per Jira Cloud, oppure un token di accesso personale per Jira Data Center), scegliere il progetto Jira, mappare gli stati (facoltativo; altrimenti vengono abbinati per categoria) e **Connetti**. Il token viene conservato cifrato sul tuo computer.
 
-Un progetto si sincronizza con un solo progetto Jira; progetti diversi possono usarne di diversi. Gli issue di Jira compaiono sul Board con la loro chiave e **Apri in Jira**.
+Un progetto si sincronizza con un solo progetto Jira; progetti diversi possono usarne di diversi. I ticket di Jira compaiono sul Board con la loro chiave e **Apri in Jira**.
 
-## L’issue segue la Spec
+## Il ticket segue la Spec
 
-| La Spec | Il suo issue Jira |
+| La Spec | Il suo ticket Jira |
 | --- | --- |
-| Un Intent viene salvato come Spec | Viene creato un nuovo issue |
+| Un Intent viene salvato come Spec | Viene creato un nuovo ticket |
 | Inizia a essere costruita, dal vivo o da sola | Passa a in corso |
 | Viene consegnata | Passa al tuo stato di revisione, con un commento che collega la pull request |
 | Viene chiusa | Passa a fatto, con la pull request |
@@ -25,4 +25,4 @@ Per gestire la connessione, apri **Plugin**, scegli **Gestisci** sulla scheda Ji
 
 ## Quando un aggiornamento non riesce
 
-Specrails riprova ogni aggiornamento, e quello che continua a fallire compare in [Da gestire](../getting-started/7-the-inbox.md) come **Sincronizzazione Jira non riuscita** invece di andare perso. Controlla che Jira consenta quel cambio di stato, poi premi **Riprova**. Se compare **Jira disconnesso**, il tuo token è scaduto: premi **Riconnetti**.
+Specrails riprova ogni aggiornamento, e quello che continua a fallire compare in [Da gestire](../getting-started/7-the-inbox.md) come **Sincronizzazione Jira non riuscita** invece di andare perso. Controlla che Jira consenta quel cambio di stato, poi premi **Riprova**. Se gli aggiornamenti restano in **Aggiornamenti Jira in sospeso**, forse il tuo token è scaduto: premi **Disconnetti** e connetti di nuovo il progetto con un nuovo token.

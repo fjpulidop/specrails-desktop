@@ -5,6 +5,7 @@ import { defaultMachineProvider } from '../../../provider-selection'
 import { isV2Result } from './envelope'
 import { parseRef } from './refs'
 import type { V2CallContext, V2SessionState } from './registry'
+import { spoken, type Known } from './spoken'
 
 /**
  * What an external MCP client (Claude Code, Codex…) does is visible in Desktop.
@@ -15,8 +16,8 @@ import type { V2CallContext, V2SessionState } from './registry'
  *   operated, or one named with `options.mission`), else
  * - the session's own log mission for that project ("MCP · <client>"),
  *   created on its first change there.
- * Each change is an `mcp-action` row (tool, action, outcome, summary, refs) and
- * the mission is the call's origin, so a launched run, a PR card or a CI repair
+ * Each change is an `mcp-action` row (tool, action, outcome, summary, refs; its
+ * words name things as the person does, `spoken.ts`) and the mission is the call's origin, so a launched run, a PR card or a CI repair
  * shows there as it would for a mission's own agent. Reads leave no trace;
  * in-app mission agents (a capability) keep their own mission and cards.
  */
@@ -38,10 +39,11 @@ type Args = Record<string, unknown>
 
 export interface JournalTarget { conversationId: string; projectId: string | null }
 
+/** One that nothing can be written in from here (deleted, or of another of the person's computers) takes no rows: the log mission does. */
 const live = (ctx: V2CallContext, id: string | null | undefined) => {
   if (!id) return null
   const conversation = getAgentConversation(ctx.desktopDb, id)
-  return conversation && !conversation.deleted_at ? conversation : null
+  return conversation && !conversation.deleted_at && !conversation.elsewhere ? conversation : null
 }
 
 function missionOf(ctx: V2CallContext, value: unknown): ReturnType<typeof live> {
@@ -129,14 +131,14 @@ export interface JournalPatch { ok: boolean; summary?: string; refs?: Record<str
 /** The call's row, amendable when its work settles later (e.g. a spec the AI finished writing). */
 export interface JournalHandle { amend(patch: JournalPatch): void }
 
-/** Writes the call's row in its mission: what was asked, and how it ended. */
+/** Writes the call's row in its mission: what was asked, and how it ended. `known`: how the person calls what its words name. */
 export function recordJournalAction(ctx: V2CallContext, target: JournalTarget, entry: {
   tool: string; action: string; tier: string; args: Args; value?: unknown; error?: { code: string; message: string }
-}): JournalHandle | null {
+}, known: Known): JournalHandle | null {
   if (!entry.error && SELF_EVIDENT.has(`${entry.tool}.${entry.action}`)) return null
   const manager = getAgentChatManager()
   if (!manager) return null
-  const value = entry.value
+  const value = entry.value, say = (text: string): string => spoken(text, known).slice(0, SUMMARY_CHARS)
   // A created mission is the row's own mission: its summary only tells the agent what to do next.
   const created = entry.tool === 'specrails_missions' && (entry.action === 'create' || entry.action === 'intent_start')
   const summary = !created && isV2Result(value) && typeof value.summary === 'string' ? value.summary : null
@@ -150,9 +152,9 @@ export function recordJournalAction(ctx: V2CallContext, target: JournalTarget, e
     tier: entry.tier,
     ok: !entry.error,
     ...(typeof entry.args.ref === 'string' ? { target: entry.args.ref.slice(0, 200) } : {}),
-    ...(summary ? { summary: summary.slice(0, SUMMARY_CHARS) } : {}),
+    ...(summary ? { summary: say(summary) } : {}),
     ...(Object.keys(refs).length ? { refs: Object.fromEntries(Object.entries(refs).slice(0, 6)) } : {}),
-    ...(entry.error ? { error: { code: entry.error.code, message: entry.error.message.slice(0, SUMMARY_CHARS) } } : {}),
+    ...(entry.error ? { error: { code: entry.error.code, message: say(entry.error.message) } } : {}),
     at: new Date().toISOString(),
   }
   try { manager.upsertSystemRow(target.conversationId, row, key) } catch { return null }
@@ -161,9 +163,9 @@ export function recordJournalAction(ctx: V2CallContext, target: JournalTarget, e
       const { error: _error, ...kept } = row
       row = {
         ...kept, ok: patch.ok,
-        ...(patch.summary ? { summary: patch.summary.slice(0, SUMMARY_CHARS) } : {}),
+        ...(patch.summary ? { summary: say(patch.summary) } : {}),
         ...(patch.refs ? { refs: { ...(row.refs as Record<string, string> | undefined), ...patch.refs } } : {}),
-        ...(patch.error ? { error: { code: patch.error.code, message: patch.error.message.slice(0, SUMMARY_CHARS) } } : {}),
+        ...(patch.error ? { error: { code: patch.error.code, message: say(patch.error.message) } } : {}),
         settledAt: new Date().toISOString(),
       }
       try { getAgentChatManager()?.upsertSystemRow(target.conversationId, row, key) } catch { /* the log never fails the tool */ }

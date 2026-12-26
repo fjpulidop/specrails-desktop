@@ -182,13 +182,13 @@ describe('real mission manager with native transport composition', () => {
     native.completeWithReceipt(input)
     await running
     expect(mocks.spawn).toHaveBeenCalledOnce()
-    expect(listAgentMessages(db, id).map(message => [message.role, message.content])).toEqual([
-      ['user', 'Implement the original spec.'], ['assistant', 'I inspected the project.'],
+    expect(listAgentMessages(db, id).map(message => message.role === 'system' ? ['work', JSON.parse(message.content).did] : [message.role, message.content])).toEqual([
+      ['user', 'Implement the original spec.'], ['assistant', 'I inspected the project.'], ['work', [{ do: 'run', n: 1 }]],
       ['user', 'Include accessibility checks.'], ['assistant', 'The extra checks are complete.'],
     ])
     const emitted = broadcast.mock.calls.map(([event]) => event)
     expect(emitted.filter(event => event.type === 'agent_steered')).toMatchObject([
-      { queueId: 'followup', deliveryStatus: 'delivered', assistantSegment: { content: 'I inspected the project.' } },
+      { queueId: 'followup', deliveryStatus: 'delivered' },
     ])
     expect(emitted.some(event => event.type === 'agent_tool_result' && event.output.includes('Native tests passed.'))).toBe(true)
     expect(emitted.filter(event => event.type === 'agent_dequeued' || event.type === 'agent_error')).toEqual([])

@@ -63,11 +63,12 @@
     "progress": "Claudeの月間利用額"
   },
   "statusBar": {
-    "label": "プラン使用量: {{provider}} {{percent}}%。詳細を表示",
-    "rejectedLabel": "プラン使用量: {{provider}} の上限に達しました。詳細を表示"
+    "label": "プラン使用量：{{provider}} {{percent}}%。詳細を表示",
+    "rejectedLabel": "プラン使用量：{{provider}} の上限に達しました。詳細を表示"
   },
   "today": {
     "title": "今日の支出",
-    "estimated": "価格を報告しないプロバイダーの推定値を含みます"
+    "estimated": "価格を報告しないプロバイダーの推定値を含みます",
+    "split": "このコンピューター {{here}}、ほかのコンピューター {{others}}"
   }
 }

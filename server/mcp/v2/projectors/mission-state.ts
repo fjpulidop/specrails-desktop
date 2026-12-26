@@ -2,6 +2,7 @@ import { parseWorkspacePlan } from '../../../modules/workspace-setup'
 import type { CanonicalStatus } from '../core/status-map'
 import type { DecisionStateInput, HoldDraft, OfferDraft } from '../core/decision-state'
 import type { Ref } from '../core/refs'
+import { providerName } from '../core/text'
 
 /**
  * Pure projectors of a mission (agent conversation) into the v2 decision
@@ -70,6 +71,8 @@ export interface MessageLike {
   content: string
   intents?: Array<{ kind: string; proposalIndex: number; status: string; config?: Row }>
   created_at: string
+  /** The names of its files, pictures too. */
+  files?: string[]
 }
 
 const cardId = (messageId: string, kind: CardKind, index: number) => `${messageId}:${kind}:${index}`
@@ -107,13 +110,18 @@ function pick(row: Row, keys: string[]): Row {
   return Object.fromEntries(keys.filter((key) => row[key] !== undefined && row[key] !== null).map((key) => [key, row[key]]))
 }
 
+/** What is kept in the database has no zone: it is UTC. */
+const timeOf = (at: string): number => Date.parse(at.includes('T') ? at : `${at.replace(' ', 'T')}Z`)
+
 /**
  * Every card of the transcript, oldest first. `busy`: a turn is running, so the
  * newest message's chips (options, readings) are not answerable yet, exactly
- * like the app (newest card only, not mid-turn). System rows re-posted in
+ * like the app (newest card only, not mid-turn). `answeredAt`: when the person last
+ * decided by another way (they agreed on the card, or delivered it): what was asked
+ * before is asked no more. System rows re-posted in
  * place keep only their latest copy per dedupe identity.
  */
-export function projectCards(messages: readonly MessageLike[], options: { busy: boolean; provider?: string }): MissionCard[] {
+export function projectCards(messages: readonly MessageLike[], options: { busy: boolean; provider?: string; answeredAt?: string | null }): MissionCard[] {
   const cards: MissionCard[] = []
   const lastAssistant = [...messages].reverse().find((message) => message.role === 'assistant')
   for (const message of messages) {
@@ -126,8 +134,8 @@ export function projectCards(messages: readonly MessageLike[], options: { busy: 
     const content = message.content ?? ''
     const newest = message.id === lastAssistant?.id && !options.busy
     const decided = (kind: string, index: number) => (message.intents ?? []).find((intent) => intent.kind === kind && intent.proposalIndex === index)
-    const opts = parseOptions(content)
-    if (opts) cards.push({ id: cardId(message.id, 'options', 0), kind: 'options', messageId: message.id, pending: newest, ...(newest ? { decisions: opts.map((_, i) => String(i)) } : {}), data: { options: opts }, at: message.created_at })
+    const opts = parseOptions(content), asks = newest && !(options.answeredAt && timeOf(message.created_at) < timeOf(options.answeredAt))
+    if (opts) cards.push({ id: cardId(message.id, 'options', 0), kind: 'options', messageId: message.id, pending: asks, ...(asks ? { decisions: opts.map((_, i) => String(i)) } : {}), data: { options: opts }, at: message.created_at })
     fences(content, 'workspace-plan').forEach((raw, index) => {
       const parsed = parseWorkspacePlan(raw)
       if (!parsed.ok) return
@@ -188,17 +196,40 @@ export interface MissionFacts {
   limit: { resumeAt: string | null; provider: string | null; at: string } | null
   /** The mission waits for its provider's network (mission-network-wait.ts); null: it does not. */
   networkWait?: { mode: 'auto' | 'retry_once' | 'manual'; paused: boolean; since: string; deadline: string; nextProbeAt: string | null; provider: string; queued: number } | null
-  /** Project slug of the pin. */
-  projectSlug?: string | null
-  /** The Spec the mission defines or builds (`specrails_specs(record)` reads it), when it has one. */
-  spec?: { ref: Ref; state: string } | null
+  /** It is of a project: what is added while it works reaches the turn that runs (agent-chat-router.ts, `takesWhatIsAdded`). */
+  inProject?: boolean
+  /** The Spec the mission defines or builds (`specrails_specs(record)` reads it), when it has one. `mission`: the other one it goes on in, and `chain`: with the whole plan it is a step of. */
+  spec?: { ref: Ref; state: string; mission?: Ref; chain?: Ref } | null
+  /** What that Spec, or the plan it defined, waits for from the person, as the inbox has it: their yes, an answer, their word to deliver. */
+  waits?: DecisionStateInput | null
+  /** Another of the person's computers has it (agents/runtime/mission-home.ts): here it is only read, until it is continued here. */
+  elsewhere?: { computer: string; workingSince: string | null; coming: boolean } | null
 }
+
+/** What another computer has: nothing is said in it nor decided from here, only going on with it here, and what any computer may do. */
+function projectElsewhereMission(facts: MissionFacts, { computer, workingSince, coming }: NonNullable<MissionFacts['elsewhere']>): DecisionStateInput {
+  const offers: OfferDraft[] = [
+    ...(coming ? [] : [{ id: 'continue_here', labelKey: 'missions.offer.continue_here', labelParams: { computer }, call: { tool: 'specrails_projects', args: { action: 'profiles', ref: facts.ref, options: { op: 'continue_mission' } } } }]),
+    ...(facts.archived ? [{ id: 'unarchive', labelKey: 'missions.offer.unarchive', call: { tool: TOOL, args: { action: 'unarchive', ref: facts.ref } } }] : []),
+    ...specOffer(facts),
+  ]
+  return {
+    status: workingSince ? 'running' : coming ? 'waiting' : 'succeeded',
+    hold: { kind: 'elsewhere', code: 'mission', reasonKey: coming ? 'missions.hold.coming' : workingSince ? 'missions.hold.elsewhere_working' : 'missions.hold.elsewhere', params: { computer, since: workingSince ?? '' }, since: workingSince },
+    offers, recommended: null,
+    versionFacts: { u: facts.updatedAt, e: computer, w: workingSince, c: coming, s: facts.spec?.state ?? null },
+  }
+}
+
+/** The mission's Spec: what it says, what stands between it and a delivery. */
+const specOffer = ({ spec }: MissionFacts): OfferDraft[] => spec ? [{ id: 'spec', labelKey: 'missions.offer.spec_get', call: { tool: 'specrails_specs', args: { action: 'record', ref: spec.ref, options: { op: 'state' } } } }] : []
 
 /**
  * What a mission can do now. Pending cards come first (the person's
  * decisions), then the limit continue, then the ordinary conversation moves.
  */
 export function projectMissionState(input: MissionFacts): DecisionStateInput {
+  if (input.elsewhere) return projectElsewhereMission(input, input.elsewhere)
   // The agent's own turn is work in flight too: Stop stops it, new input queues or steers into it.
   const facts = { ...input, busy: input.busy || input.agentTurn === true }
   const offers: OfferDraft[] = []
@@ -232,28 +263,32 @@ export function projectMissionState(input: MissionFacts): DecisionStateInput {
     if (facts.limitContinueAt) offers.push({ id: 'limit.cancel', labelKey: 'missions.offer.limit_cancel', call: self('limit_continue', { options: { at: null } }) })
     else if (facts.limit.resumeAt) offers.push({ id: 'limit.continue', labelKey: 'missions.offer.limit_continue', labelParams: { at: facts.limit.resumeAt }, call: self('limit_continue', { options: { at: facts.limit.resumeAt } }) })
   }
+  // With nobody at work in it and nothing else in the way, it waits for what its Spec waits for.
+  const waits = facts.busy || facts.archived || network || facts.limit || pending.length ? null : facts.waits ?? null
+  if (waits) {
+    offers.push(...waits.offers.filter(({ id }) => id !== 'open'))
+    recommended = waits.recommended ?? null
+  }
   if (facts.archived) {
     offers.push({ id: 'unarchive', labelKey: 'missions.offer.unarchive', call: self('unarchive') })
   } else {
     if (facts.busy) offers.push({ id: 'abort', labelKey: 'missions.offer.abort', call: self('abort') })
-    // While a Spec is being built in the conversation, new input reaches the running turn at its next tool
-    // boundary (nothing is cut), as the app's composer does; elsewhere a busy mission queues it.
-    const building = facts.busy && facts.spec?.state === 'building'
-    if (building) offers.push({ id: 'send', labelKey: 'missions.offer.steer', call: self('send', { options: { deliveryMode: 'steer' } }), needs: ['message'] })
+    // In a mission of a project, new input reaches the running turn at its next tool boundary (nothing is cut), as the
+    // app's composer does; one without a project queues it.
+    if (facts.busy && facts.inProject) offers.push({ id: 'send', labelKey: 'missions.offer.steer', call: self('send', { options: { deliveryMode: 'steer' } }), needs: ['message'] })
     else offers.push({ id: 'send', labelKey: facts.busy || network ? 'missions.offer.queue' : 'missions.offer.send', call: self('send'), needs: ['message'] })
   }
-  // The mission's Spec: what it says, what stands between it and a delivery.
-  if (facts.spec) offers.push({ id: 'spec', labelKey: 'missions.offer.spec_get', call: { tool: 'specrails_specs', args: { action: 'record', ref: facts.spec.ref, options: { op: 'state' } } } })
+  offers.push(...specOffer(facts))
 
   const needsYou = pending.length > 0 && !facts.busy
   const status: CanonicalStatus = facts.busy ? 'running'
     : network ? (network.mode === 'manual' ? 'blocked' : network.paused ? 'paused' : 'waiting')
-      : facts.limit && !facts.limitContinueAt ? 'blocked' : needsYou ? 'needs_you' : facts.limitContinueAt ? 'waiting' : 'succeeded'
+      : facts.limit && !facts.limitContinueAt ? 'blocked' : needsYou ? 'needs_you' : facts.limitContinueAt ? 'waiting' : waits ? waits.status : 'succeeded'
   let hold: HoldDraft | null = null
   if (network) hold = {
     kind: 'network',
     reasonKey: network.mode === 'manual' ? 'missions.hold.network_lost' : network.paused ? 'missions.hold.network_paused' : 'missions.hold.network_wait',
-    params: { provider: network.provider, at: network.nextProbeAt ?? '', until: network.deadline, count: network.queued },
+    params: { provider: providerName(network.provider), at: network.nextProbeAt ?? '', until: network.deadline, count: network.queued },
     since: network.since,
     ...(network.mode !== 'manual' && !network.paused ? { resumeAt: network.nextProbeAt } : {}),
   }
@@ -261,6 +296,7 @@ export function projectMissionState(input: MissionFacts): DecisionStateInput {
     ? { kind: 'quota', reasonKey: 'missions.hold.limit_scheduled', params: { at: facts.limitContinueAt }, since: facts.limit.at, resumeAt: facts.limitContinueAt }
     : { kind: 'quota', reasonKey: facts.limit.resumeAt ? 'core.hold.provider_limit_until' : 'core.hold.provider_limit', params: { at: facts.limit.resumeAt ?? '' }, since: facts.limit.at, resumeAt: facts.limit.resumeAt }
   else if (needsYou) hold = { kind: 'question', reasonKey: 'missions.hold.cards', params: { count: pending.length }, since: pending[0].at }
+  else if (waits) hold = waits.hold ?? null
   else if (facts.busy && facts.deliveryHold) hold = { kind: 'input', code: facts.deliveryHold.kind, reasonKey: DELIVERY_HOLD_KEYS[facts.deliveryHold.kind], params: { count: facts.deliveryHold.queued ?? facts.queued }, since: facts.deliveryHold.since }
   return {
     status,
@@ -268,7 +304,7 @@ export function projectMissionState(input: MissionFacts): DecisionStateInput {
     hold,
     offers,
     recommended,
-    versionFacts: { u: facts.updatedAt, q: facts.queued, c: pending.map((card) => card.id), l: facts.limitContinueAt, a: input.agentTurn === true, h: facts.deliveryHold?.kind ?? null, n: network ? `${network.mode}:${network.paused}` : null, s: facts.spec?.state ?? null },
+    versionFacts: { u: facts.updatedAt, q: facts.queued, c: pending.map((card) => card.id), l: facts.limitContinueAt, a: input.agentTurn === true, h: facts.deliveryHold?.kind ?? null, n: network ? `${network.mode}:${network.paused}` : null, s: facts.spec?.state ?? null, ...(waits ? { w: waits.versionFacts } : {}) },
   }
 }
 

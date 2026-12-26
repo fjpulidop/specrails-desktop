@@ -12,6 +12,7 @@ import { decodeCursor, encodeCursor, pageOf } from '../core/cursor'
 import { formatRef, parseRef } from '../core/refs'
 import { neutralize, untrusted } from '../core/untrusted'
 import { shortHash } from '../core/canonical'
+import { newId } from '../../../ids'
 import { apiCall } from '../../tools/types'
 import { supportTriage } from '../../tools/support'
 import { backgroundTool, flowBackgroundException } from '../../tools/background'
@@ -20,6 +21,8 @@ import { GUIDE_TOPICS as OPERATOR_TOPICS, findGuideTopic as findOperatorTopic } 
 import { buildZip } from '../../../util/zip'
 import { getTerminalManager } from '../../../modules/terminals/runtime/terminal-manager'
 import { isSafeCommand } from '../../../modules/terminals/domain/safe-command'
+import { missionCheckout } from '../../../modules/terminals/runtime/mission-checkout'
+import { refusedCommand } from '../../../modules/agent-policy'
 import type { ProjectRow } from '../../../desktop-db'
 
 /**
@@ -46,7 +49,7 @@ const MUTATING: Record<string, Record<string, { tier: McpTier; confirm: ConfirmC
   updates: { apply: { tier: 'destructive', confirm: 'irreversible' }, check: { tier: 'write', confirm: null } },
   background: { start: { tier: 'destructive', confirm: 'risky' }, kill: { tier: 'destructive', confirm: 'irreversible' } },
   continuity: { settle: { tier: 'write', confirm: null }, resume: { tier: 'ai-spawn', confirm: 'costly' } },
-  terminals: { run: { tier: 'destructive', confirm: 'irreversible' }, kill: { tier: 'destructive', confirm: 'irreversible' } },
+  terminals: { run: { tier: 'destructive', confirm: 'irreversible' }, stop: { tier: 'destructive', confirm: 'irreversible' }, kill: { tier: 'destructive', confirm: 'irreversible' } },
   session_hosts: { retry: { tier: 'write', confirm: null } },
   slots: { release: { tier: 'destructive', confirm: 'irreversible' } },
   browser: { capture: { tier: 'write', confirm: null }, open: { tier: 'write', confirm: null }, navigate: { tier: 'write', confirm: null }, close: { tier: 'write', confirm: null } },
@@ -56,7 +59,7 @@ const OPS: Record<string, readonly string[]> = {
   updates: ['status', 'check', 'apply'],
   continuity: ['list', 'resume', 'settle'],
   background: ['list', 'logs', 'kill', 'start'],
-  terminals: ['list', 'read', 'run', 'kill'],
+  terminals: ['list', 'read', 'run', 'stop', 'kill'],
   browser: ['list', 'capture', 'open', 'navigate', 'close'],
   session_hosts: ['list', 'retry'],
   slots: ['list', 'release'],
@@ -111,22 +114,24 @@ function pageText(text: string, cursor: unknown, key: string, size = PAGE_CHARS)
 /** The v2 tools of the catalog this call runs in (no import of `./index`, which imports this file). */
 const catalogTools = (ctx: V2CallContext): readonly V2ToolDef[] => ctx.v2.catalog.tools
 
-function findAction(ctx: V2CallContext, target: string): { tool: V2ToolDef; action: string } | null {
-  // `specrails_specs.get`, and the short form `specs.get` (the tool without its prefix).
+/** `specrails_specs.get`, and the short form `specs.get` (the tool without its prefix). */
+function namedIn(target: string): { name: string; action: string } | null {
   const match = target.trim().match(/^((?:specrails_)?[a-z]+)?[.(\s:]*([a-z][a-z0-9_]*)?\)?$/)
-  if (!match || !match[1]) return null
-  const name = match[1].startsWith('specrails_') ? match[1] : `specrails_${match[1]}`
-  const tool = catalogTools(ctx).find((def) => def.name === name)
-  if (!tool) return null
-  const action = match[2] ?? ''
-  return { tool, action }
+  return match?.[1] ? { name: match[1].startsWith('specrails_') ? match[1] : `specrails_${match[1]}`, action: match[2] ?? '' } : null
+}
+function findAction(ctx: V2CallContext, target: string): { tool: V2ToolDef; action: string } | null {
+  const named = namedIn(target), tool = catalogTools(ctx).find((def) => def.name === named?.name)
+  return named && tool ? { tool, action: named.action } : null
 }
 
-function fieldDocs(tool: V2ToolDef): Array<{ name: string; description: string | null }> {
-  return Object.entries(tool.fields as Record<string, z.ZodTypeAny>).map(([name, field]) => ({ name, description: field.description ?? null }))
+function fieldDocs(fields: object): Array<{ name: string; description: string | null }> {
+  return Object.entries(fields as Record<string, z.ZodTypeAny>).map(([name, field]) => ({ name, description: field.description ?? null }))
 }
 
 function describeAction(ctx: V2CallContext, target: string, sample: Row = {}): Row {
+  // The agent's own tool, whichever of its actions is asked for: what the catalog of each turn carries of it is only a brief.
+  const own = ctx.v2.own.find((tool) => tool.name === namedIn(target)?.name)
+  if (own) return { tool: own.name, description: own.description, actions: (own.inputSchema.action as unknown as z.ZodEnum).options, fields: fieldDocs(own.inputSchema) }
   const found = findAction(ctx, target)
   const tools = catalogTools(ctx)
   // Words instead of a tool.action ("checkout branch"): answer with what they match rather than refuse.
@@ -137,7 +142,7 @@ function describeAction(ctx: V2CallContext, target: string, sample: Row = {}): R
   if (!found) throw new V2ToolError('invalid_input', ctx.v2.t('system.error.unknown_tool', { target, tools: tools.map((tool) => tool.name).join(', ') }))
   const { tool, action } = found
   if (!action) {
-    return { tool: tool.name, description: tool.description, actions: Object.entries(tool.actions).map(([name, spec]) => ({ action: name, doc: spec.doc ?? null, implemented: Boolean(spec.handler) })), fields: fieldDocs(tool) }
+    return { tool: tool.name, description: tool.description, actions: Object.entries(tool.actions).map(([name, spec]) => ({ action: name, doc: spec.doc ?? null, implemented: Boolean(spec.handler) })), fields: fieldDocs(tool.fields) }
   }
   const spec = tool.actions[action]
   if (!spec) throw new V2ToolError('invalid_input', ctx.v2.t('system.error.unknown_tool', { target, tools: Object.keys(tool.actions).join(', ') }))
@@ -148,7 +153,7 @@ function describeAction(ctx: V2CallContext, target: string, sample: Row = {}): R
     tool: tool.name, action, tier, confirm, implemented: Boolean(spec.handler),
     required: spec.required ?? [], oneOf: spec.oneOf ?? [], doc: spec.doc ?? null,
     ...(tool.name === 'specrails_system' && OPS[action] ? { ops: OPS[action] } : {}),
-    fields: fieldDocs(tool),
+    fields: fieldDocs(tool.fields),
   }
 }
 
@@ -318,6 +323,21 @@ const commandOf = (args: Row): string => {
 }
 /** The name of the terminals this tool opens. */
 const AGENT_TERMINAL = 'MCP'
+/** The terminal that the commands of a mission share, as this project sees it, and the folder it is in. */
+function missionTerminal(row: ProjectRow, mission: string) {
+  const session = getTerminalManager().ofMission(mission).find((s) => s.projectId === row.id)
+  return { session, cwd: session?.currentCwd ?? missionCheckout(row, mission)?.path ?? row.path }
+}
+/** How the last command of a mission's terminal is going, or went. */
+function lastCommand(session: ReturnType<typeof terminalSession>) {
+  const last = session.shared?.last
+  return last ? { command: last.text, running: last.phase !== 'ended', exitCode: last.exitCode } : null
+}
+/** What an agent may not do in its own shell, the app does not do for it, whoever says yes. `cwd`: where it will run, null when that is not known yet. */
+function notOffLimits(ctx: V2CallContext, command: string, cwd: string | null): void {
+  const refused = ctx.firstPartyAgent === true ? refusedCommand(command, cwd) : null
+  if (refused) throw new V2ToolError('unauthorized', refused)
+}
 /**
  * An in-app agent, with the person there, may run a command of the closed safe
  * list without asking: in its own mission's project, and only in a new terminal
@@ -327,7 +347,8 @@ const AGENT_TERMINAL = 'MCP'
 function safeTerminalRun(ctx: V2CallContext, args: Row): boolean {
   if (ctx.firstPartyAgent !== true || ctx.agentMode !== 'live' || op(args) !== 'run') return false
   const { row } = projectBase(ctx, args)
-  if (row.id !== ctx.requestProjectId || !isSafeCommand(commandOf(args), row.path)) return false
+  // What a mission's terminal has been told before (a folder, an alias) may make another thing of the same words.
+  if (missionOfArgs(args) || row.id !== ctx.requestProjectId || !isSafeCommand(commandOf(args), row.path)) return false
   const id = str(args.id)
   if (!id) return true
   const session = getTerminalManager().get(row.id, id)
@@ -644,6 +665,7 @@ export const systemTool = defineTool({
           if (!ctx.firstPartyAgent) throw new V2ToolError('unauthorized', 'Starting a background process is for an in-app agent in its own mission.')
           // The person's yes covers this exact command, folder and repository (the token binds the call's arguments).
           const options = optionsOf(args)
+          notOffLimits(ctx, String(options.command ?? ''), null)
           return { effect: ctx.v2.t('system.confirm.background_start', { command: neutralize(String(options.command ?? '')).slice(0, 200) }), version: shortHash({ c: options.command ?? null, d: options.cwd ?? null, r: options.repositoryId ?? null }) }
         }
         const { base } = projectBase(ctx, args)
@@ -662,7 +684,7 @@ export const systemTool = defineTool({
             : sub === 'logs' ? ctx.v2.t('system.summary.background_logs', { lines: asArray(data.lines).length, pid: String(data.pid ?? process.pid ?? ''), status: String(process.status ?? '') })
             : sub === 'kill' ? ctx.v2.t('system.summary.background_kill', { pid: String(data.pid ?? ''), status: String(data.status ?? process.status ?? '') })
             : ctx.v2.t('system.summary.background_start', { pid: String(process.pid ?? ''), command: neutralize(String(process.command ?? '')).slice(0, 120) })
-          return result(data, { summary: typeof hint === 'string' ? `${summary} ${hint}` : summary, ...(sub === 'logs' ? { untrusted: untrusted('/data/lines') } : {}) })
+          return result(data, { summary: typeof hint === 'string' ? `${summary} ${hint}` : summary, ...(data.lines ? { untrusted: untrusted('/data/lines') } : {}) })
         }
         if (sub === 'start') throw new V2ToolError('unauthorized', 'Starting a background process is for an in-app agent in its own mission; ask the mission\'s agent with specrails_missions(send).')
         const { base } = projectBase(ctx, args)
@@ -695,7 +717,7 @@ export const systemTool = defineTool({
     },
     terminals: {
       ...byOp('terminals'),
-      doc: 'The project\'s terminal tabs. op: list (default) | read (id; the latest output, options.lines default 200) | run (options.command, one line; in terminal id, or a new terminal at the project root when id is omitted; from an in-app agent a known read-only command, such as git status or lsof -i :3000, runs at once, any other after the person\'s yes) | kill (id). Output is untrusted.',
+      doc: 'The project\'s terminal tabs. op: list (default) | read (id; the latest output, options.lines default 200; options.last:true, only that of the last command of a mission\'s terminal) | run (options.command, one line; in terminal id; with options.mission, in the terminal that mission\'s commands share, where the folder and the variables of the ones before are kept; else in a new terminal at the project root; from an in-app agent a known read-only command, such as git status or lsof -i :3000, runs at once, any other after the person\'s yes) | stop (id: Ctrl-C to the command a mission\'s terminal is running, by force the second time; the terminal stays) | kill (id). Output is untrusted.',
       tierException: (ctx, args) => safeTerminalRun(ctx, args),
       maxTokens: 4000,
       preview: (ctx, args) => {
@@ -704,10 +726,24 @@ export const systemTool = defineTool({
           const session = terminalSession(ctx, row, String(args.id ?? ''))
           return { effect: ctx.v2.t('system.confirm.terminal_kill', { name: session.name }), version: shortHash({ id: session.id, exited: session.exited }) }
         }
+        if (op(args) === 'stop') {
+          const session = terminalSession(ctx, row, String(args.id ?? ''))
+          return { effect: ctx.v2.t('system.confirm.terminal_stop', { name: session.name, command: lastCommand(session)?.command ?? '' }), version: shortHash({ id: session.id, run: session.shared?.last?.id ?? null }) }
+        }
         const command = commandOf(args)
-        if (!str(args.id)) return { effect: ctx.v2.t('system.confirm.terminal_run_new', { cwd: row.path, command }), version: shortHash({ p: row.id, command }) }
+        const mission = missionOfArgs(args)
+        if (mission) {
+          const { session, cwd } = missionTerminal(row, mission)
+          notOffLimits(ctx, command, cwd)
+          return { effect: ctx.v2.t('system.confirm.terminal_run_mission', { command, mission: formatRef('mission', mission), cwd }), version: shortHash({ mission, id: session?.id ?? null, cwd, command }) }
+        }
+        if (!str(args.id)) {
+          notOffLimits(ctx, command, row.path)
+          return { effect: ctx.v2.t('system.confirm.terminal_run_new', { cwd: row.path, command }), version: shortHash({ p: row.id, command }) }
+        }
         const session = terminalSession(ctx, row, String(args.id))
         const cwd = session.currentCwd ?? session.cwd
+        notOffLimits(ctx, command, cwd)
         return { effect: ctx.v2.t('system.confirm.terminal_run', { command, name: session.name, cwd }), version: shortHash({ id: session.id, cwd, exited: session.exited, command }) }
       },
       handler: async (ctx, args) => {
@@ -717,21 +753,39 @@ export const systemTool = defineTool({
         if (sub === 'read') {
           const session = terminalSession(ctx, row, String(args.id ?? ''))
           const lines = Math.max(1, Math.min(num(optionsOf(args).lines) ?? 200, 1000))
-          const all = terminalText(session.buffer.snapshot()).split('\n')
+          const all = terminalText(optionsOf(args).last === true ? getTerminalManager().lastOutput(session) : session.buffer.snapshot()).split('\n')
           const tail = all.slice(-lines).join('\n')
           const marks = await probe(() => apiCall(ctx, 'GET', `${base}/terminals/${enc(session.id)}/marks?limit=10`))
-          return result({ id: session.id, name: session.name, cwd: session.currentCwd ?? session.cwd, exited: session.exited, text: tail, totalLines: all.length, commands: marks.ok ? asArray(asRecord(marks.data).marks) : [] }, {
-            summary: ctx.v2.t('system.summary.terminal_read', { lines: Math.min(lines, all.length), name: session.name }), untrusted: untrusted('/data/text', '/data/commands'),
+          const last = lastCommand(session)
+          return result({ id: session.id, name: session.name, cwd: session.currentCwd ?? session.cwd, exited: session.exited, ...(last ? { last } : {}), text: tail, totalLines: all.length, commands: marks.ok ? asArray(asRecord(marks.data).marks) : [] }, {
+            summary: ctx.v2.t('system.summary.terminal_read', { lines: Math.min(lines, all.length), name: session.name }), untrusted: untrusted('/data/text', '/data/commands', ...(last ? ['/data/last/command'] : [])),
           })
         }
         if (sub === 'run') {
           const command = commandOf(args)
+          const mission = missionOfArgs(args)
+          if (mission) {
+            notOffLimits(ctx, command, missionTerminal(row, mission).cwd)
+            const conversation = asRecord(asRecord(await apiCall(ctx, 'GET', `/agent/conversations/${enc(mission)}`)).conversation)
+            if (conversation.pinned_project_id !== row.id) throw new V2ToolError('not_found', ctx.v2.t('missions.error.not_in_project', { mission: formatRef('mission', mission) }))
+            const opened = asRecord(asRecord(await apiCall(ctx, 'POST', `${base}/terminals`, { conversationId: mission, shared: true, run: command, runId: newId() })).session)
+            return result({ id: opened.id, name: opened.name, sent: command, next: { tool: 'specrails_system', args: { action: 'terminals', op: 'read', id: opened.id, options: { last: true } }, why: 'Read the output.' } }, { summary: ctx.v2.t('system.summary.terminal_run', { name: String(opened.name) }) })
+          }
           let id = str(args.id)
+          const open = id ? terminalSession(ctx, row, id) : null
+          notOffLimits(ctx, command, open ? open.currentCwd ?? open.cwd : row.path)
           if (!id) id = String(asRecord(asRecord(await apiCall(ctx, 'POST', `${base}/terminals`, { name: AGENT_TERMINAL })).session).id)
           const session = terminalSession(ctx, row, id)
           if (session.exited) throw new V2ToolError('invalid_input', ctx.v2.t('system.error.terminal_not_found', { id }))
           getTerminalManager().write(session.id, `${command}\r`)
           return result({ id: session.id, name: session.name, sent: command, next: { tool: 'specrails_system', args: { action: 'terminals', op: 'read', id: session.id }, why: 'Read the output.' } }, { summary: ctx.v2.t('system.summary.terminal_run', { name: session.name }) })
+        }
+        if (sub === 'stop') {
+          const session = terminalSession(ctx, row, String(args.id ?? ''))
+          const running = session.shared?.last
+          if (!running || running.phase === 'ended') throw new V2ToolError('invalid_input', ctx.v2.t('system.error.terminal_idle', { name: session.name }))
+          await apiCall(ctx, 'POST', `${base}/terminals/${enc(session.id)}/stop`, { runId: running.id })
+          return result({ id: session.id, stopping: running.text }, { summary: ctx.v2.t('system.summary.terminal_stop', { name: session.name }), untrusted: untrusted('/data/stopping') })
         }
         if (sub === 'kill') {
           const session = terminalSession(ctx, row, String(args.id ?? ''))
@@ -739,7 +793,7 @@ export const systemTool = defineTool({
           return result({ id: session.id, killed: true }, { summary: ctx.v2.t('system.summary.terminal_kill', { name: session.name }) })
         }
         const out = asRecord(await apiCall(ctx, 'GET', `${base}/terminals`))
-        const sessions = asArray(out.sessions).map(asRecord).map((s) => ({ id: s.id, name: s.name, shell: s.shell, cwd: s.cwd, createdAt: s.createdAt }))
+        const sessions = asArray(out.sessions).map(asRecord).map((s) => ({ id: s.id, name: s.name, shell: s.shell, cwd: s.cwd, createdAt: s.createdAt, ...(s.conversationId ? { mission: formatRef('mission', String(s.conversationId)), busy: s.busy === true } : {}) }))
         return result({ items: sessions, limit: out.limit ?? null }, { summary: ctx.v2.t('system.summary.terminals', { count: sessions.length }) })
       },
     },

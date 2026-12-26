@@ -3,20 +3,21 @@ import { useTranslation } from 'react-i18next'
 import { BookOpen, FileText, GraduationCap, Search } from 'lucide-react'
 import { Button } from '../../../components/ui/button'
 import { replayTour } from '../../../lib/onboarding-events'
+import { typedMarks } from '../../../lib/marks'
 import { cn } from '../../../lib/utils'
 import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../../../components/ui/dialog'
 import { Input } from '../../../components/ui/input'
-import { DocView, docsUrl, type DocCategory, type DocScrollRequest, type DocsIndex } from './DocView'
+import { DocView, fetchDocsIndex, type DocCategory, type DocScrollRequest, type DocsIndex } from './DocView'
 import type { DocsTarget } from '../../../lib/docs-events'
 
 // ─── Sidebar ──────────────────────────────────────────────────────────────────
 
 /** Case-insensitive title filter; categories without a match are hidden. */
 function filterDocCategories(categories: DocCategory[], query: string): DocCategory[] {
-  const q = query.trim().toLocaleLowerCase()
+  const q = typedMarks(query.trim()).toLocaleLowerCase()
   if (!q) return categories
   return categories
-    .map((cat) => ({ ...cat, docs: cat.docs.filter((doc) => doc.title.toLocaleLowerCase().includes(q)) }))
+    .map((cat) => ({ ...cat, docs: cat.docs.filter((doc) => typedMarks(doc.title).toLocaleLowerCase().includes(q)) }))
     .filter((cat) => cat.docs.length > 0)
 }
 
@@ -172,9 +173,8 @@ function DocsDialogImpl({ open, onClose, target = null, showReplayTour = true }:
     if (!open) return
     setIndexLoading(true)
     landedRef.current = false
-    fetch(docsUrl(`?lang=${encodeURIComponent(lang)}`))
-      .then((res) => res.json())
-      .then((data: DocsIndex) => setIndex(data))
+    fetchDocsIndex(lang)
+      .then(setIndex)
       .catch(() => setIndex({ categories: [] }))
       .finally(() => setIndexLoading(false))
   }, [open, lang])

@@ -10,6 +10,8 @@ import { notifyError } from '../../../lib/notify-error'
 import type { LocalTicket } from '../../../types'
 import { ownershipWords } from '../../cloud-profiles/lib/cloud-words'
 import type { SpecIntent } from '../lib/spec-intent'
+import { specSummariesStore } from '../lib/spec-summaries-store'
+import { CARD_MOVE_LABEL, type CardMove } from '../lib/ticket-status-moves'
 
 // Re-export for backward compat
 export type { LocalTicket }
@@ -261,7 +263,8 @@ export function useTickets() {
         setNewTicketIds((prev) => new Set([...prev, ticket.id]))
         // Stable id so the several live useTickets instances (dashboard, ticket
         // modal context, …) collapse to ONE toast instead of one each.
-        toast.success(t('toasts.newTicket', { title: ticket.title }), { id: `new-ticket-${ticket.id}` })
+        // An Intent is not one yet, and its card opens by itself in its conversation.
+        if (ticket.status !== 'draft') toast.success(t('toasts.newTicket', { title: ticket.title }), { id: `new-ticket-${ticket.id}` })
         setTimeout(() => {
           setNewTicketIds((prev) => {
             const next = new Set(prev)
@@ -331,13 +334,13 @@ export function useTickets() {
     refused?.()
   }, [t])
 
-  const patchTicketIn = useCallback(async (projectId: string, ticketId: number, fields: Record<string, unknown>, refresh = true): Promise<boolean> => {
+  const patchTicketIn = useCallback(async (projectId: string, ticketId: number, fields: Record<string, unknown>, refresh = true, refused?: () => void): Promise<boolean> => {
     const res = await fetch(`${ticketsApiBase(projectId)}/tickets/${ticketId}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(fields),
     })
-    if (!res.ok) await tellWhoBuilds(res)
+    if (!res.ok) await tellWhoBuilds(res, refused)
     else if (refresh && activeProjectIdRef.current === projectId) await loadTickets(projectId, 'merge')
     return res.ok
   }, [loadTickets, tellWhoBuilds])
@@ -376,22 +379,26 @@ export function useTickets() {
   }, [activeProjectId, loadTickets, pushUndo, tellWhoBuilds, tUndo])
 
   const updateTicketStatus = useCallback(
-    async (ticketId: number, status: LocalTicket['status'], opts?: ItemOpts): Promise<boolean> => {
+    async (ticketId: number, status: CardMove, opts?: ItemOpts): Promise<boolean> => {
       const ownerProjectId = activeProjectId
       if (!ownerProjectId) return false
       const before = ticketsRef.current.find((tk) => tk.id === ticketId)
       try {
-        const ok = await patchTicketIn(ownerProjectId, ticketId, { status }, opts?.refresh !== false)
+        const ok = await patchTicketIn(ownerProjectId, ticketId, { status }, opts?.refresh !== false, opts?.refused)
         if (ok && before && before.status !== status) {
           const previous = before.status
-          if (opts?.collect) {
+          const label = status === 'todo' ? tUndo('recent.restored', { title: before.title }) : tUndo('statusMoved', { id: ticketId, status: t(CARD_MOVE_LABEL[status]) })
+          if (status === 'done' && specSummariesStore.read(ownerProjectId).has(ticketId)) {
+            // A closed Spec is not opened again, so there is no Undo to offer.
+            if (!opts?.collect) toast.success(label)
+          } else if (opts?.collect) {
             opts.collect(async () => {
               if (!(await patchTicketIn(ownerProjectId, ticketId, { status: previous }, false))) throw new Error('status undo failed')
             })
           } else {
             pushUndo({
               projectId: ownerProjectId,
-              label: tUndo('statusMoved', { id: ticketId, status: t(`ticketStatus.${status}`) }),
+              label,
               undo: async () => {
                 if (!(await patchTicketIn(ownerProjectId, ticketId, { status: previous }))) throw new Error('status undo failed')
               },
@@ -533,8 +540,8 @@ export function useTickets() {
   )
 
   const bulkUpdateStatus = useCallback(
-    (ids: readonly number[], status: LocalTicket['status']) =>
-      runBulk(ids, (n) => tUndo('bulkStatusMoved', { count: n, status: t(`ticketStatus.${status}`) }), (id, o) => updateTicketStatus(id, status, o)),
+    (ids: readonly number[], status: CardMove) =>
+      runBulk(ids, (n) => (status === 'todo' ? t('specs:bulk.result.moved', { count: n }) : tUndo('bulkStatusMoved', { count: n, status: t(CARD_MOVE_LABEL[status]) })), (id, o) => updateTicketStatus(id, status, o)),
     [runBulk, updateTicketStatus, tUndo, t],
   )
 

@@ -107,7 +107,9 @@ export function resolveLang(input: { explicit?: unknown; session?: { lang?: Lang
   return reconnect ?? appLanguage(input.db) ?? 'en'
 }
 
-export type Params = Record<string, string | number | null | undefined>
+/** `Message`: a part of the sentence that has words of its own. */
+export type Params = Record<string, string | number | null | undefined | Message>
+export interface Message { key: string; params?: Params }
 
 function lookup(lang: string, key: string): string | undefined {
   const dot = key.indexOf('.')
@@ -124,9 +126,33 @@ export function interpolate(template: string, params: Params = {}): string {
   })
 }
 
-/** Message `area.key` in `lang`, falling back to English, then to the key itself. */
-export function t(lang: Lang, key: string, params?: Params): string {
-  return interpolate(lookup(lang, key) ?? lookup('en', key) ?? key, params)
+export const LOCALE: Record<Lang, string> = { en: 'en-US', es: 'es-ES', fr: 'fr-FR', de: 'de-DE', pt: 'pt-PT', it: 'it-IT', zh: 'zh-CN', ja: 'ja-JP' }
+
+/** "23:10" today, "Mon 09:00" within a week, else "Dec 2, 09:00" (the machine's local time). */
+export function clockText(lang: Lang, iso: string | null, now = new Date()): string {
+  if (!iso) return '?'
+  const at = new Date(iso)
+  if (!Number.isFinite(at.getTime())) return '?'
+  const locale = LOCALE[lang] ?? 'en-US'
+  const time: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit', hour12: false }
+  const sameDay = at.toDateString() === now.toDateString()
+  if (sameDay) return new Intl.DateTimeFormat(locale, time).format(at)
+  const days = Math.abs(at.getTime() - now.getTime()) / 86_400_000
+  if (days < 6.5) return new Intl.DateTimeFormat(locale, { weekday: 'short', ...time }).format(at)
+  return new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', ...time }).format(at)
+}
+
+/** A moment, as the machines write it. */
+const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/
+
+/**
+ * Message `area.key` in `lang`, falling back to English, then to the key itself. `{{onThisComputer}}` needs no param: see
+ * `translator`. A moment is said by the person's clock; the calls and the fields keep it as it is.
+ */
+export function t(lang: Lang, key: string, params: Params = {}): string {
+  const onThisComputer = params.onThisComputer ?? lookup(lang, 'core.word.on_this_computer')
+  const said = Object.entries(params).map(([name, value]) => [name, value && typeof value === 'object' ? t(lang, String(value.key), { onThisComputer, ...value.params }) : typeof value === 'string' && INSTANT.test(value) ? clockText(lang, value) : value] as const)
+  return interpolate(lookup(lang, key) ?? lookup('en', key) ?? key, { onThisComputer, ...Object.fromEntries(said) })
 }
 
 /** True when the key exists in English (the reference catalog). */
@@ -136,11 +162,13 @@ export function hasMessage(key: string): boolean {
 
 export type Translate = (key: string, params?: Params) => string
 
-export function translator(lang: Lang): Translate {
-  return (key, params) => t(lang, key, params)
+/** [computer]: the name of this computer, when its words are read somewhere else. On a phone, "this computer" would be the phone. */
+export function translator(lang: Lang, computer?: string): Translate {
+  const named = computer ? { onThisComputer: t(lang, 'core.word.on_computer', { name: computer }) } : undefined
+  return (key, params) => t(lang, key, named ? { ...named, ...params } : params)
 }
 
-/** Languages whose status words read lowercased inside a sentence ("todo 3, in progress 1"). */
+/** Languages whose status words read lowercased inside a sentence ("saved 3, being built 1"). */
 const LOWERCASE_WORDS: ReadonlySet<Lang> = new Set(['en', 'es', 'fr', 'pt', 'it'])
 
 /** A spec status (`on_review`) as the app words it in `lang`, for counts inside a summary; unknown → the raw word. */

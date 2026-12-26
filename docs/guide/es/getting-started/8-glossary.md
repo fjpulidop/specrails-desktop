@@ -5,11 +5,12 @@
 | Specrails | En tu CLI | Lo que añade Specrails |
 | --- | --- | --- |
 | Misión | Tu chat | Se guarda por proyecto, con su historial y las Specs que definió |
-| Intent | Lo que le dices al agente antes de que empiece | Se pone por escrito como un problema, un resultado y criterios de aceptación, y se comprueba antes de guardarlo |
+| Intent | Lo que le dices al agente antes de que empiece | Se pone por escrito en una tarjeta, con lo que será cierto cuando esté terminado, y se lee con ojos nuevos antes de construirlo |
 | Spec | El prompt que pegarías | Guardada, con criterios que necesitan cada uno una prueba antes de la entrega |
 | Rail | Una sesión que dejas en marcha | El agente construye una Spec solo, dentro de sus reglas, hasta entregarla |
 | Cadena | Varias sesiones una detrás de otra | Specs construidas en orden en una rama, que terminan en una sola pull request |
 | Tablero | Tu lista de incidencias | Cada Spec con su estado, y los rails que las construyen |
+| [Perfil en la nube](../cloud/1-profiles.md) | Lo que copias a mano a tu otro ordenador | Los mismos proyectos, Specs y misiones en todos tus ordenadores, y en tu móvil |
 
 ## Misión {#mission}
 
@@ -17,7 +18,7 @@ Una misión es tu chat: una conversación con un agente, fijada a un proyecto, c
 
 ## Intent {#intent}
 
-Un Intent es lo que quieres, puesto por escrito antes de construir nada: el problema, el resultado y los criterios de aceptación, además de las restricciones y lo que queda fuera de alcance. El agente lo escribe a partir de vuestra conversación; tú aceptas cada criterio y respondes sus preguntas abiertas. Un lector nuevo comprueba que lo pueda construir alguien que nunca vio la conversación. Al guardarlo, se convierte en una Spec. Consulta [del Intent a la Spec](../missions/2-from-intent-to-spec.md).
+Un Intent es lo que quieres, puesto por escrito antes de construir nada: qué será cierto cuando esté terminado, cómo se comprueba cada cosa y qué se ha decidido por ti. El agente lo escribe después de mirar tu proyecto; tú respondes lo que solo tú puedes decidir y dices que sí una sola vez. Auto Check lo lee antes, para asegurarse de que lo podría construir alguien que nunca vio la conversación. Con tu sí pasa a ser una Spec. Consulta [del Intent a la Spec](../missions/2-from-intent-to-spec.md).
 
 ## Spec {#spec}
 

@@ -1,6 +1,6 @@
 # Choisir un thème {#themes}
 
-Ouvrez **Paramètres ▸ Apparence** pour choisir l'aspect de Specrails. Un thème s'applique aussitôt, à tous les projets, et il est mémorisé sur cet ordinateur.
+Ouvrez **Paramètres ▸ Apparence** pour choisir l'aspect de Specrails. Un thème s'applique aussitôt, à tous les projets, et il est mémorisé.
 
 ## Choisir un thème
 

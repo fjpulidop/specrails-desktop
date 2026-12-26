@@ -103,7 +103,7 @@ describe('UserEnvironmentSummary', () => {
     render(<UserEnvironmentSummary projectId="p1" />)
     fireEvent.click(await screen.findByTestId('user-environment-toggle', {}, { timeout: 10_000 }))
     expect(calls[0]!.url).toMatch(/\/api\/user-environment\?projectId=p1$/)
-    expect(screen.getByTestId('user-environment-claude-project')).toHaveTextContent("This project's own: CLAUDE.md, 1 skill, 1 hook")
+    expect(screen.getByTestId('user-environment-claude-project')).toHaveTextContent("This project’s own: CLAUDE.md, 1 skill, 1 hook")
   })
 
   it('shows nothing when no setup is found or the read fails', async () => {

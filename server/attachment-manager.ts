@@ -313,7 +313,7 @@ export class AttachmentManager {
     fs.writeFileSync(path.join(dir, storedName), opts.file.buffer)
     fs.writeFileSync(this.sidecarPath(opts.slug, opts.ticketKey, id), JSON.stringify(attachment, null, 2), 'utf-8')
     if (opts.ticketStorePath) {
-      mutateStore(opts.ticketStorePath, (store) => {
+      mutateStore(null, opts.ticketStorePath, (store) => {
         const ticket = store.tickets[String(opts.ticketKey)]
         if (ticket) {
           ticket.attachments = [...(ticket.attachments ?? []), attachment]
@@ -369,7 +369,7 @@ export class AttachmentManager {
     const side = this.sidecarPath(opts.slug, opts.ticketKey, opts.attachmentId)
     if (fs.existsSync(side)) fs.unlinkSync(side)
     if (opts.ticketStorePath) {
-      mutateStore(opts.ticketStorePath, (store) => {
+      mutateStore(null, opts.ticketStorePath, (store) => {
         const ticket = store.tickets[String(opts.ticketKey)]
         if (ticket?.attachments) {
           ticket.attachments = ticket.attachments.filter((a) => a.id !== opts.attachmentId)
@@ -405,7 +405,7 @@ export class AttachmentManager {
     fs.mkdirSync(path.dirname(dst), { recursive: true })
     fs.renameSync(src, dst)
     const list = this.list(opts.slug, opts.realTicketId)
-    mutateStore(opts.ticketStorePath, (store) => {
+    mutateStore(null, opts.ticketStorePath, (store) => {
       const ticket = store.tickets[String(opts.realTicketId)]
       if (ticket) {
         const existing = ticket.attachments ?? []
@@ -543,7 +543,8 @@ export class AttachmentManager {
   }
 
   /**
-   * Copy an image a provider generated (Core `turn.image`) into the
+   * Copy an image a provider generated (Core `turn.image`), or one that a text
+   * of its agent shows by its path (`writtenAs`, as the text says it), into the
    * conversation's attachments. The path comes from the local session host, so
    * it is still checked: an absolute regular file (not a symlink), at most
    * {@link MAX_GENERATED_IMAGE_BYTES}, whose bytes are a PNG, JPEG, GIF or
@@ -551,7 +552,7 @@ export class AttachmentManager {
    * null when the file is unusable. Synchronous so a projection can call it
    * inside its transaction.
    */
-  importAgentGeneratedImage(conversationId: string, sourcePath: string): Attachment | null {
+  importAgentGeneratedImage(conversationId: string, sourcePath: string, writtenAs?: string): Attachment | null {
     if (!path.isAbsolute(sourcePath)) return null
     let stat: fs.Stats
     try { stat = fs.lstatSync(sourcePath) } catch { return null }
@@ -569,6 +570,7 @@ export class AttachmentManager {
       mimeType,
       size: buffer.length,
       addedAt: new Date().toISOString(),
+      ...(writtenAs ? { writtenAs } : {}),
     }
     const dir = this.agentDir(conversationId)
     fs.mkdirSync(dir, { recursive: true })

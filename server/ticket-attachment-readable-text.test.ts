@@ -74,6 +74,18 @@ describe('ticket attachment upload: readable-text opt-in', () => {
     expect(res.body.attachment.mimeType).toBe('text/plain')
   })
 
+  // The accents of the last one are written apart from their letters, as a Mac does.
+  it.each(['presupuesto añadido.md', '見積書 2.md', 'cafe\u0301 "nuevo".md'])('keeps the name of a file as the person wrote it, up and down: %s', async (filename) => {
+    // As a browser writes it: the letters in UTF-8, and a quote told apart.
+    const body = Buffer.from(`--edge\r\nContent-Disposition: form-data; name="file"; filename="${filename.replaceAll('"', '%22')}"\r\nContent-Type: text/markdown\r\n\r\n# Notes\r\n--edge--\r\n`)
+    const res = await request(app).post(`${base}/${PENDING_ID}/attachments?readableText=1`).set('Content-Type', 'multipart/form-data; boundary=edge').send(body)
+    expect(res.body.attachment).toMatchObject({ filename })
+
+    const down = await request(app).get(`${base}/${PENDING_ID}/attachments/${res.body.attachment.id}`)
+    expect(down.status).toBe(200)
+    expect(decodeURIComponent(/filename\*=UTF-8''(\S+)$/.exec(down.headers['content-disposition'])![1]!)).toBe(filename)
+  })
+
   it('refuses a zip on a pending spec when opted in, with the reasoned message', async () => {
     const res = await upload(PENDING_ID, '?readableText=1', ZIP_HEADER, 'bundle.zip', 'application/zip')
 

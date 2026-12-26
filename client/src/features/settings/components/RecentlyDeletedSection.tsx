@@ -80,7 +80,8 @@ function RecentlyDeleted({ projectId }: { projectId: string }) {
         await restoreAgentConversation(target.id)
         await refreshConversations()
       }
-      toast.success(t('recent.restored', { title: target.title }))
+      // A Spec that comes back also reaches the Board as a new one: the notice is the same, and this is what it ends up saying.
+      toast.success(t('recent.restored', { title: target.title }), target.kind === 'spec' ? { id: `new-ticket-${target.id}` } : undefined)
       await load()
     } catch {
       notifyError(t('recent.restoreFailed'), { retry: () => void restore(target) })

@@ -21,6 +21,7 @@ import type { FitAddon } from '@xterm/addon-fit'
 import type { WebLinksAddon } from '@xterm/addon-web-links'
 import type { SearchAddon } from '@xterm/addon-search'
 import { getXtermRuntime, loadXtermRuntime } from '../lib/xterm-runtime'
+import { FollowedRun, whenRead, type CommandPhase, type TerminalRun } from '../lib/followed-run'
 import type { TerminalSettings } from '../../settings/lib/terminal-settings-types'
 import { DEFAULT_TERMINAL_SETTINGS, TERMINAL_FONT_SIZE_MAX, TERMINAL_FONT_SIZE_MIN, clampFontSize } from '../../settings/lib/terminal-settings-types'
 import { ingestMark, disposeSession as disposeMarksSession, getMarks } from '../../../lib/command-mark-store'
@@ -49,6 +50,21 @@ export interface TerminalRef {
   createdAt: number
 }
 
+/** `runId`: its command goes in a terminal it shares with others, and is known there by that name. */
+export interface OpenedTerminal extends TerminalRef { runId?: string }
+
+interface CreateOptions {
+  cols?: number
+  rows?: number
+  name?: string
+  /** A mission's terminal opens where it works (its active Intent worktree, else the project). */
+  conversationId?: string
+  /** The one that the commands of that mission share: the last they used, or a new one that goes on from it. */
+  shared?: boolean
+  /** Runs this command line. Where it cannot be in a shared terminal, it has one of its own that ends with it. */
+  run?: TerminalRun
+}
+
 export interface ProjectPanelState {
   visibility: PanelVisibility
   userHeight: number
@@ -69,11 +85,14 @@ interface TerminalsContextValue {
   togglePanel: (projectId: string) => void
   setUserHeight: (projectId: string, h: number) => void
   setActive: (projectId: string, id: string) => void
-  /** `conversationId`: a mission's terminal opens where it works (its active Intent worktree, else the project). */
-  create: (projectId: string, opts?: { cols?: number; rows?: number; name?: string; conversationId?: string; run?: TerminalRun }) => Promise<TerminalRef | null>
+  create: (projectId: string, opts?: CreateOptions) => Promise<OpenedTerminal | null>
   /** Create a new terminal and type the given text into it once the PTY is attached.
    *  Used by the "Open Claude" shortcut and similar quick-launchers. */
-  createAndType: (projectId: string, text: string, opts?: { cols?: number; rows?: number; name?: string; conversationId?: string }) => Promise<TerminalRef | null>
+  createAndType: (projectId: string, text: string, opts?: Omit<CreateOptions, 'shared' | 'run'>) => Promise<TerminalRef | null>
+  /** Ctrl-C to a command of a shared terminal; asked again for the same one, by force. False when it is not there any more. */
+  stopRun: (projectId: string, sessionId: string, runId: string) => Promise<boolean>
+  /** Its shell goes on: it can be shown. */
+  isOpen: (sessionId: string) => boolean
   /** Write text to a session's PTY without creating a new one. Used by the
    *  Quick Script shortcut to paste-and-not-execute into the active terminal. */
   writeToSession: (sessionId: string, text: string) => boolean
@@ -104,28 +123,9 @@ const TerminalsContext = createContext<TerminalsContextValue | null>(null)
 
 // ─── Internals ────────────────────────────────────────────────────────────────
 
-/** One command line run on its own, without an interactive shell, whose output is read as plain text. */
-export interface TerminalRun {
-  command: string
-  onOutput: (text: string) => void
-  /** Return true to leave the usual "process exited" notice in the terminal (it is on screen somewhere). */
-  onEnd: (exitCode: number | null) => boolean
-}
-
-/** What the terminal shows as plain text: escape codes resolved and soft-wrapped rows joined back. */
-function bufferText(term: Terminal): string {
-  const buffer = term.buffer.active
-  let text = ''
-  for (let i = 0; i < buffer.length; i++) {
-    const line = buffer.getLine(i)
-    if (!line) continue
-    text += (i > 0 && !line.isWrapped ? '\n' : '') + line.translateToString(true)
-  }
-  return text.replace(/\n+$/, '')
-}
+export type { TerminalRun } from '../lib/followed-run'
 
 interface XtermHandle {
-  run?: TerminalRun
   term: Terminal
   fit: FitAddon
   webLinks: WebLinksAddon
@@ -217,6 +217,30 @@ function ensureTerminalHost(): HTMLDivElement {
   return host
 }
 
+/**
+ * Fits a terminal to the place it is shown in and tells its shell the size.
+ * Never while it is out of sight (in the hidden host, or under something that is not displayed): fitted to
+ * nothing, it would lose what it has written, and its shell would draw its line again in two columns.
+ */
+function fitToPlace({ container, fit, term, ws }: Pick<XtermHandle, 'container' | 'fit' | 'term' | 'ws'>): void {
+  if (!container.isConnected || container.clientWidth === 0 || container.clientHeight === 0) return
+  try { fit.fit() } catch { return }
+  if (ws?.readyState !== WebSocket.OPEN) return
+  try { ws.send(JSON.stringify({ type: 'resize', cols: term.cols, rows: term.rows })) } catch { /* ignore */ }
+}
+
+/**
+ * Moving a terminal in the page takes its scrollbar to the top while it goes on showing the rows where the
+ * person was: the wheel would do nothing until something new is written. One row away and back puts it where it is.
+ */
+function keepScrollPlace(term: Terminal): void {
+  try {
+    if (term.buffer.active.viewportY === 0) return
+    term.scrollLines(-1)
+    term.scrollLines(1)
+  } catch { /* ignore */ }
+}
+
 // ─── xterm theme — driven by the active app theme ─────────────────────────────
 // `getActiveTheme()` reads `<html data-theme>` and returns the matching xterm
 // palette from `themes.ts`. Existing terminal instances are reconfigured live
@@ -239,18 +263,26 @@ export function TerminalsProvider({ children, activeProjectId }: ProviderProps) 
   const xtermHandles = useRef<Map<string, XtermHandle>>(new Map())
   // Map of sessionId → projectId. Needed to find owner on project-removal cleanup.
   const sessionOwners = useRef<Map<string, string>>(new Map())
+  // The commands that go on: by the name each has in its shared terminal, or by the session that is only for it.
+  const followedRuns = useRef<Map<string, FollowedRun>>(new Map())
+
+  /** Lets go of a terminal here (nothing is asked of the server). A command that was going on in it has no end to tell. */
+  const drop = useCallback((sessionId: string) => {
+    const handle = xtermHandles.current.get(sessionId)
+    if (handle) disposeHandle(handle)
+    xtermHandles.current.delete(sessionId)
+    sessionOwners.current.delete(sessionId)
+    disposeMarksSession(sessionId)
+    for (const [id, run] of [...followedRuns.current]) if (run.sessionId === sessionId) { followedRuns.current.delete(id); run.end(null, false) }
+  }, [])
 
   const hostRef = useRef<HTMLDivElement | null>(null)
   useEffect(() => {
     hostRef.current = ensureTerminalHost()
-    return () => {
-      // On unmount (rare): dispose everything
-      for (const handle of xtermHandles.current.values()) disposeHandle(handle)
-      xtermHandles.current.clear()
-      sessionOwners.current.clear()
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+    const handles = xtermHandles.current
+    // On unmount (rare): dispose everything
+    return () => { for (const id of [...handles.keys()]) drop(id) }
+  }, [drop])
 
   // ─── Live theme reconciliation ────────────────────────────────────────────
   // When the app theme changes, update every existing terminal in place. xterm
@@ -330,15 +362,10 @@ export function TerminalsProvider({ children, activeProjectId }: ProviderProps) 
         // xterm loads with the first session; a project without any never fetches it.
         if (body.sessions.length > 0) await loadXtermRuntime()
         if (cancelled) return
+        // Drop local refs the server no longer knows about (server restart scenario)
+        const serverIds = new Set(body.sessions.map((r) => r.id))
+        for (const { id } of statesRef.current[activeProjectId]?.sessions ?? []) if (!serverIds.has(id)) drop(id)
         updateProject(activeProjectId, (s) => {
-          const serverIds = new Set(body.sessions.map((r) => r.id))
-          // Drop local refs the server no longer knows about (server restart scenario)
-          for (const id of s.sessions.map((r) => r.id)) {
-            if (!serverIds.has(id)) {
-              const h = xtermHandles.current.get(id)
-              if (h) { disposeHandle(h); xtermHandles.current.delete(id); sessionOwners.current.delete(id); disposeMarksSession(id) }
-            }
-          }
           // Merge: server is authoritative for existence; keep client-side name if we have it
           const merged: TerminalRef[] = body.sessions.map((srv) => {
             const local = s.sessions.find((l) => l.id === srv.id)
@@ -349,7 +376,7 @@ export function TerminalsProvider({ children, activeProjectId }: ProviderProps) 
           // Prewarm xterm for each known session so switching is instant
           for (const m of merged) {
             if (!xtermHandles.current.has(m.id)) {
-              ensureXtermForSession(m.projectId, m.id, m.cols, m.rows, xtermHandles.current, sessionOwners.current, hostRef.current)
+              ensureXtermForSession(m.projectId, m.id, m.cols, m.rows, xtermHandles.current, sessionOwners.current, followedRuns.current, hostRef.current)
             }
           }
           return { ...s, sessions: merged, activeId }
@@ -357,13 +384,18 @@ export function TerminalsProvider({ children, activeProjectId }: ProviderProps) 
       } catch { /* non-fatal */ }
     })()
     return () => { cancelled = true }
-  }, [activeProjectId, ensureProject, updateProject])
+  }, [activeProjectId, ensureProject, updateProject, drop])
 
   // ─── Actions: create/rename/kill ───────────────────────────────────────────
 
-  const create = useCallback(async (projectId: string, opts?: { cols?: number; rows?: number; name?: string; conversationId?: string; run?: TerminalRun }): Promise<TerminalRef | null> => {
+  const create = useCallback(async (projectId: string, opts?: CreateOptions): Promise<OpenedTerminal | null> => {
     const cols = opts?.cols ?? 80
     const rows = opts?.rows ?? 24
+    const run = opts?.run && new FollowedRun(opts.run)
+    // Known before it is asked for: in a terminal that is already here, it begins before the answer comes.
+    const runId = run && opts?.shared ? crypto.randomUUID() : undefined
+    if (run && runId) followedRuns.current.set(runId, run)
+    let inShared = false
     // Fetch xterm alongside the spawn request (no-op once loaded).
     const xtermLoad = loadXtermRuntime()
     xtermLoad.catch(() => { /* surfaced by the await below */ })
@@ -371,7 +403,7 @@ export function TerminalsProvider({ children, activeProjectId }: ProviderProps) 
       const res = await fetch(`${API_ORIGIN}/api/projects/${projectId}/terminals`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ cols, rows, name: opts?.name, ...(opts?.conversationId ? { conversationId: opts.conversationId } : {}), ...(opts?.run ? { run: opts.run.command } : {}) }),
+        body: JSON.stringify({ cols, rows, name: opts?.name, conversationId: opts?.conversationId, shared: opts?.shared, run: opts?.run?.command, runId }),
       })
       if (!res.ok) {
         // Surface WHY the terminal could not open instead of silently no-op'ing
@@ -386,37 +418,56 @@ export function TerminalsProvider({ children, activeProjectId }: ProviderProps) 
         )
         return null
       }
-      const body = await res.json() as { session: TerminalRef }
+      const body = await res.json() as { session: TerminalRef; shared?: boolean }
       const session = body.session
       await xtermLoad
+      inShared = body.shared === true
+      const known = xtermHandles.current.get(session.id)
+      // It goes on in the server, but this window lost it (its socket): it is read again, whole.
+      if (known && !isLive(known)) { disposeHandle(known); xtermHandles.current.delete(session.id); disposeMarksSession(session.id) }
       // Bootstrap xterm + WS
-      ensureXtermForSession(
+      const handle = ensureXtermForSession(
         projectId, session.id, session.cols, session.rows,
-        xtermHandles.current, sessionOwners.current, hostRef.current,
+        xtermHandles.current, sessionOwners.current, followedRuns.current, hostRef.current,
         DEFAULT_TERMINAL_SETTINGS, undefined, undefined,
         true, // isFreshSpawn — eligible for sentinel-not-seen toast
       )
-      const run = opts?.run
-      const handle = run ? xtermHandles.current.get(session.id) : undefined
-      if (run && handle) {
-        handle.run = run
-        const sub = handle.term.onWriteParsed(() => run.onOutput(bufferText(handle.term)))
-        handle.disposers.push(() => sub.dispose())
+      if (run) {
+        run.sessionId = session.id
+        if (!inShared) { followedRuns.current.set(session.id, run); run.follow(handle.term) }
       }
       updateProject(projectId, (s) => ({
         ...s,
-        sessions: [...s.sessions, session],
-        // A command's own session does not take over the panel's selection.
-        activeId: run ? s.activeId : session.id,
+        sessions: s.sessions.some((r) => r.id === session.id) ? s.sessions.map((r) => (r.id === session.id ? { ...r, ...session } : r)) : [...s.sessions, session],
+        // A command does not take over the panel's selection.
+        activeId: run ? s.activeId ?? session.id : session.id,
       }))
-      return session
+      return inShared && runId ? { ...session, runId } : session
     } catch {
       notifyError(i18n.t('terminal:errors.serverUnreachable'))
       return null
+    } finally {
+      if (runId && !inShared) followedRuns.current.delete(runId)
     }
   }, [updateProject])
 
-  const createAndType = useCallback(async (projectId: string, text: string, opts?: { cols?: number; rows?: number; name?: string; conversationId?: string }): Promise<TerminalRef | null> => {
+  const stopRun = useCallback(async (projectId: string, sessionId: string, runId: string): Promise<boolean> => {
+    try {
+      const res = await fetch(`${API_ORIGIN}/api/projects/${projectId}/terminals/${sessionId}/stop`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ runId }),
+      })
+      return res.ok
+    } catch { return false }
+  }, [])
+
+  const isOpen = useCallback((sessionId: string): boolean => {
+    const handle = xtermHandles.current.get(sessionId)
+    return !!handle && isLive(handle)
+  }, [])
+
+  const createAndType = useCallback(async (projectId: string, text: string, opts?: Omit<CreateOptions, 'shared' | 'run'>): Promise<TerminalRef | null> => {
     const session = await create(projectId, opts)
     if (!session) return null
     const handle = xtermHandles.current.get(session.id)
@@ -465,8 +516,7 @@ export function TerminalsProvider({ children, activeProjectId }: ProviderProps) 
 
   const kill = useCallback(async (projectId: string, id: string): Promise<void> => {
     // Optimistic: dispose xterm + remove ref
-    const h = xtermHandles.current.get(id)
-    if (h) { disposeHandle(h); xtermHandles.current.delete(id); sessionOwners.current.delete(id); disposeMarksSession(id) }
+    drop(id)
     updateProject(projectId, (s) => {
       const remaining = s.sessions.filter((r) => r.id !== id)
       const activeId = s.activeId === id ? (remaining[0]?.id ?? null) : s.activeId
@@ -475,7 +525,7 @@ export function TerminalsProvider({ children, activeProjectId }: ProviderProps) 
     try {
       await fetch(`${API_ORIGIN}/api/projects/${projectId}/terminals/${id}`, { method: 'DELETE' })
     } catch { /* best effort — state already removed locally */ }
-  }, [updateProject])
+  }, [updateProject, drop])
 
   const focusActive = useCallback((projectId: string) => {
     const s = statesRef.current[projectId]
@@ -488,12 +538,7 @@ export function TerminalsProvider({ children, activeProjectId }: ProviderProps) 
 
   const disposeProject = useCallback((projectId: string) => {
     // Called when a project is removed from the app
-    for (const [sid, owner] of sessionOwners.current.entries()) {
-      if (owner !== projectId) continue
-      const h = xtermHandles.current.get(sid)
-      if (h) { disposeHandle(h); xtermHandles.current.delete(sid) }
-      sessionOwners.current.delete(sid)
-    }
+    for (const [sid, owner] of [...sessionOwners.current]) if (owner === projectId) drop(sid)
     setStates((prev) => {
       if (!prev[projectId]) return prev
       const { [projectId]: _drop, ...rest } = prev
@@ -501,7 +546,7 @@ export function TerminalsProvider({ children, activeProjectId }: ProviderProps) 
       return rest
     })
     try { localStorage.removeItem(storageKey(projectId)) } catch { /* ignore */ }
-  }, [])
+  }, [drop])
 
   const getContainer = useCallback((sessionId: string): HTMLDivElement | null => {
     const h = xtermHandles.current.get(sessionId)
@@ -524,22 +569,14 @@ export function TerminalsProvider({ children, activeProjectId }: ProviderProps) 
         })
       }
     }
-    try { h.fit.fit() } catch { /* ignore */ }
+    fitToPlace(h)
+    if (!justOpened) keepScrollPlace(h.term)
     try { h.term.focus() } catch { /* ignore */ }
-    // Send resize to server based on the fit result
-    const cols = h.term.cols, rows = h.term.rows
-    if (h.ws && h.ws.readyState === WebSocket.OPEN) {
-      try { h.ws.send(JSON.stringify({ type: 'resize', cols, rows })) } catch { /* ignore */ }
-    }
   }, [])
 
   const refitActive = useCallback((sessionId: string) => {
     const h = xtermHandles.current.get(sessionId)
-    if (!h || !h.attached) return
-    try { h.fit.fit() } catch { /* ignore */ }
-    if (h.ws && h.ws.readyState === WebSocket.OPEN) {
-      try { h.ws.send(JSON.stringify({ type: 'resize', cols: h.term.cols, rows: h.term.rows })) } catch { /* ignore */ }
-    }
+    if (h?.attached) fitToPlace(h)
   }, [])
 
   const subscribeMarks = useCallback((sessionId: string, fn: (m: MarkFrame) => void) => {
@@ -575,10 +612,10 @@ export function TerminalsProvider({ children, activeProjectId }: ProviderProps) 
   const value = useMemo<TerminalsContextValue>(() => ({
     states,
     getState, ensureProject, setVisibility, togglePanel, setUserHeight,
-    setActive, create, createAndType, writeToSession, rename, kill, focusActive, disposeProject,
+    setActive, create, createAndType, stopRun, isOpen, writeToSession, rename, kill, focusActive, disposeProject,
     getContainer, notifyAdopted, refitActive, subscribeMarks, getCwd, getShell,
     getSearchAddon, subscribeOpenSearch, getTerminalInstance,
-  }), [states, getState, ensureProject, setVisibility, togglePanel, setUserHeight, setActive, create, createAndType, writeToSession, rename, kill, focusActive, disposeProject, getContainer, notifyAdopted, refitActive, subscribeMarks, getCwd, getShell, getSearchAddon, subscribeOpenSearch, getTerminalInstance])
+  }), [states, getState, ensureProject, setVisibility, togglePanel, setUserHeight, setActive, create, createAndType, stopRun, isOpen, writeToSession, rename, kill, focusActive, disposeProject, getContainer, notifyAdopted, refitActive, subscribeMarks, getCwd, getShell, getSearchAddon, subscribeOpenSearch, getTerminalInstance])
 
   return <TerminalsContext.Provider value={value}>{children}</TerminalsContext.Provider>
 }
@@ -595,6 +632,8 @@ const NOOP_CONTEXT: TerminalsContextValue = {
   setActive: () => {},
   create: async () => null,
   createAndType: async () => null,
+  stopRun: async () => false,
+  isOpen: () => false,
   writeToSession: () => false,
   rename: async () => false,
   kill: async () => {},
@@ -688,6 +727,7 @@ function ensureXtermForSession(
   rows: number,
   handles: Map<string, XtermHandle>,
   owners: Map<string, string>,
+  runs: Map<string, FollowedRun>,
   host: HTMLDivElement | null,
   settings: TerminalSettings = DEFAULT_TERMINAL_SETTINGS,
   onMark?: (m: MarkFrame) => void,
@@ -826,9 +866,22 @@ function ensureXtermForSession(
     if (typeof ev.data === 'string') {
       // Control frame
       try {
-        const msg = JSON.parse(ev.data) as { type?: string; name?: string; kind?: string; ts?: number; code?: number | null; signal?: number | null; early?: boolean; payload?: { exitCode?: number; path?: string } }
+        const msg = JSON.parse(ev.data) as { type?: string; name?: string; kind?: string; ts?: number; code?: number | null; signal?: number | null; early?: boolean; payload?: { exitCode?: number; path?: string }; id?: string; phase?: CommandPhase; exitCode?: number | null }
         if (msg?.type === 'ready') {
           // nothing to do — we already allocated xterm
+          return
+        }
+        if (msg?.type === 'command' && msg.id && msg.phase) {
+          // What is told of a mission's command belongs between the bytes it arrives between.
+          const { id, phase, exitCode } = msg
+          const run = runs.get(id)
+          if (run) {
+            run.sessionId = sessionId
+            whenRead(term, () => {
+              run.told(term, phase, exitCode ?? null)
+              if (run.ended) runs.delete(id)
+            })
+          }
           return
         }
         if (msg?.type === 'exit') {
@@ -891,21 +944,25 @@ function ensureXtermForSession(
   const showSessionEnded = (h: XtermHandle, code: number | null, early: boolean): void => {
     if (h.exitShown) return
     h.exitShown = true
-    const run = h.run
-    if (run) {
-      // The exit frame follows the last output: an empty write lands after all of it is parsed.
-      h.term.write('', () => {
-        run.onOutput(bufferText(h.term))
-        if (run.onEnd(code)) h.term.write(`\r\n\x1b[2m${i18n.t('terminal:session.processExited')}\x1b[0m\r\n`)
+    const notice = (known: number | null): void => {
+      const exitedText = known === null
+        ? i18n.t('terminal:session.processExited')
+        : i18n.t('terminal:session.processExitedWithCode', { code: known })
+      try { h.term.write(`\r\n\x1b[2m${exitedText}\x1b[0m\r\n`) } catch { /* ignore */ }
+    }
+    const here = () => [...runs].filter(([, run]) => run.sessionId === sessionId)
+    if (here().length > 0) {
+      // The exit frame follows the last output, and it may follow the end of a command.
+      whenRead(h.term, () => {
+        const going = here()
+        const seen = going.map(([id, run]) => { runs.delete(id); return run.end(code, true) })
+        // The command itself tells how it ended; where nobody looks at the terminal there is nothing to tell.
+        if (seen.includes(true)) notice(null)
+        else if (going.length === 0) notice(code)
       })
       return
     }
-    try {
-      const exitedText = code === null
-        ? i18n.t('terminal:session.processExited')
-        : i18n.t('terminal:session.processExitedWithCode', { code })
-      h.term.write(`\r\n\x1b[2m${exitedText}\x1b[0m\r\n`)
-    } catch { /* ignore */ }
+    notice(code)
     if (early && !h.gotUserInput) {
       notifyError(i18n.t('terminal:errors.exitedImmediately'))
     }
@@ -938,13 +995,7 @@ function ensureXtermForSession(
   // sidebar-transition tick-storms coalesce into a single resize.
   let debounceTimer: ReturnType<typeof setTimeout> | null = null
   const RESIZE_DEBOUNCE_MS = 120
-  const fitAndSend = () => {
-    if (!container.isConnected) return
-    try { fit.fit() } catch { return }
-    if (ws.readyState === WebSocket.OPEN) {
-      try { ws.send(JSON.stringify({ type: 'resize', cols: term.cols, rows: term.rows })) } catch { /* ignore */ }
-    }
-  }
+  const fitAndSend = () => fitToPlace({ container, fit, term, ws })
   const scheduleFit = () => {
     if (debounceTimer) clearTimeout(debounceTimer)
     debounceTimer = setTimeout(() => { debounceTimer = null; fitAndSend() }, RESIZE_DEBOUNCE_MS)
@@ -1023,6 +1074,9 @@ export function webgl2Available(): boolean {
     return !!(c.getContext('webgl2') || c.getContext('experimental-webgl2'))
   } catch { return false }
 }
+
+/** Its shell goes on, and this window hears it. */
+const isLive = ({ ws, exitShown, disposing }: XtermHandle): boolean => !exitShown && !disposing && !!ws && ws.readyState <= WebSocket.OPEN
 
 function disposeHandle(handle: XtermHandle): void {
   // Mark intent first so the ws.onclose handler treats this as a deliberate

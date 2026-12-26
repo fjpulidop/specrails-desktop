@@ -14,6 +14,7 @@ import { Starfield } from '../../settings/components/theme-effects/Starfield'
 import { AgentConversationView } from './AgentConversationView'
 import { AgentConversationHeader } from './AgentConversationHeader'
 import { MissionHome } from './MissionHome'
+import { NoProviderNotice } from './NoProviderNotice'
 import { ConceptHint } from '../../../components/ConceptHint'
 
 const AgentModeCodePane = lazy(() =>
@@ -86,6 +87,7 @@ export function AgentModeSurface({ splitPane = false }: { splitPane?: boolean } 
           // `layoutId`, so the first send morphs it down into the docked
           // composer of the conversation view (and New Mission morphs it back).
           <div className="relative z-10 flex h-full w-full flex-col overflow-hidden">
+            <NoProviderNotice />
             {/* The same header as any mission: project › New mission, split, close, ⋮. */}
             <AgentConversationHeader />
             <div className="flex min-h-0 flex-1 justify-center overflow-y-auto px-4">

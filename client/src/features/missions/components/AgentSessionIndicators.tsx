@@ -1,39 +1,17 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AlertTriangle, Bot, Info, Loader2, RotateCcw, Settings2, X } from 'lucide-react'
-import { LiveDot } from '../../../components/ui/live-dot'
-
-import type { BackgroundTurnView, SessionNotice } from '../lib/mission-sessions'
+import type { SessionNotice } from '../lib/mission-sessions'
 import { retryAgentSessionHost } from '../lib/agent-api'
-import { AgentMessage } from './AgentMessage'
 import { providerLabel } from '../../providers/lib/provider-capabilities'
 
-/** A turn the agent runs on its own after sub-agents finished, streaming live. */
-export function AgentBackgroundTurn({ turn }: { turn: BackgroundTurnView }) {
-  const { t } = useTranslation('agent')
-  return (
-    <div className="space-y-1" data-testid="agent-background-turn">
-      <AgentTurnOriginLabel origin={turn.origin} />
-      {turn.text
-        ? <AgentMessage role="assistant" content={turn.text} streaming />
-        : (
-          // One working vocabulary: the running lamp + muted label (no gradient text).
-          <p className="flex items-center gap-2 px-1 text-label text-muted-foreground">
-            <LiveDot tone="info" size="xs" aria-hidden />
-            {t('subagents.backgroundTurn')}
-          </p>
-        )}
-    </div>
-  )
-}
-
-/** Quiet label above a message the agent produced after background work. */
-export function AgentTurnOriginLabel({ origin }: { origin: 'subagent' | 'system' | 'user' }) {
+/** Quiet label above what the agent says in a turn of its own, after background work. */
+export function AgentTurnOriginLabel({ origin }: { origin: 'subagent' | 'system' }) {
   const { t } = useTranslation('agent')
   return (
     <p className="flex items-center gap-1.5 px-1 text-xs text-muted-foreground" data-testid="agent-turn-origin">
       <Bot className="h-3 w-3" aria-hidden />
-      {origin === 'user' ? t('subagents.answeringYou') : origin === 'system' ? t('subagents.continuationSystem') : t('subagents.continuation')}
+      {t(origin === 'system' ? 'subagents.continuationSystem' : 'subagents.continuation')}
     </p>
   )
 }

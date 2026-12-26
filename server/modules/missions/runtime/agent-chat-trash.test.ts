@@ -21,10 +21,10 @@ describe('missions: soft delete and Recently deleted', () => {
   let db: DbInstance
   let manager: Record<string, ReturnType<typeof vi.fn>>
 
-  function app(onPermanentlyDeleted?: (id: string) => void) {
+  function app(onPermanentlyDeleted?: (id: string) => void, onStopped?: (id: string) => void) {
     const server = express()
     server.use(express.json())
-    server.use('/api/agent', createAgentChatRouter({ manager: manager as unknown as AgentChatManager, desktopDb: db, onPermanentlyDeleted }))
+    server.use('/api/agent', createAgentChatRouter({ manager: manager as unknown as AgentChatManager, desktopDb: db, onPermanentlyDeleted, onStopped }))
     return server
   }
 
@@ -54,9 +54,11 @@ describe('missions: soft delete and Recently deleted', () => {
     db.prepare('UPDATE agent_conversations SET title = ? WHERE id = ?').run('Zebra mission', c.id)
 
     archiveAgentConversation(db, c.id)
-    const res = await request(app()).delete(`/api/agent/conversations/${c.id}`)
+    const stopped = vi.fn()
+    const res = await request(app(undefined, stopped)).delete(`/api/agent/conversations/${c.id}`)
     expect(res.status).toBe(200)
     expect(res.body.restorable).toBe(true)
+    expect(stopped).toHaveBeenCalledExactlyOnceWith(c.id)
     expect(manager.abort).toHaveBeenCalledWith(c.id)
     expect(manager.closeCoreSession).toHaveBeenCalledWith(c.id)
 

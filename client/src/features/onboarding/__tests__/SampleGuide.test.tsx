@@ -2,6 +2,9 @@ import { act } from 'react'
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor } from '../../../test-utils'
 import userEvent from '@testing-library/user-event'
+import { toast } from 'sonner'
+import { specSummariesStore } from '../../specs/lib/spec-summaries-store'
+import type { SpecSummary } from '../../specs/lib/spec-record'
 import { SampleGuide } from '../components/SampleGuide'
 import { SAMPLE_GUIDE_KEY } from '../lib/sample-guide-state'
 import { tourRunning } from '../lib/tour-model'
@@ -34,6 +37,7 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 beforeEach(() => {
   localStorage.clear()
+  specSummariesStore.reset()
   uiMode = 'kanban'
   status = WITH_SAMPLE
   activeProjectId = 'sample-p'
@@ -145,10 +149,23 @@ describe('SampleGuide: run the first spec', () => {
     expect(screen.getByTestId('sample-cost')).toHaveTextContent(/estimate/i)
     await user.click(screen.getByTestId('run-first-spec'))
     await waitFor(() => expect(launchFirstSpec).toHaveBeenCalledTimes(1))
-    expect(launchFirstSpec).toHaveBeenCalledWith('sample-p', 11)
+    expect(launchFirstSpec).toHaveBeenCalledWith('sample-p', 11, expect.objectContaining({ provider: 'claude', model: 'sonnet' }))
     expect(await screen.findByTestId('sample-launched')).toBeInTheDocument()
     expect(JSON.parse(localStorage.getItem(SAMPLE_GUIDE_KEY) as string)).toMatchObject({ launched: true })
     expect(screen.queryByTestId('run-first-spec')).not.toBeInTheDocument()
+  })
+
+  it('follows the first spec once it is started, wherever it was started from', async () => {
+    globalThis.fetch = (async () => new Response(JSON.stringify({ records: [{ id: 11, state: 'building' }] }), { headers: { 'content-type': 'application/json' } })) as typeof fetch
+    await toRail()
+    const says = () => screen.getByTestId('sample-launched')
+    expect(await screen.findByText(/^Started\. It takes about 5–12 min/)).toBe(says())
+    const becomes = (state: SpecSummary['state']) => act(() => { specSummariesStore.apply('sample-p', { id: 11, state } as SpecSummary) })
+    becomes('stopped')
+    expect(says()).toHaveTextContent('It stopped before it was finished. Open the Spec to see why and go on.')
+    becomes('delivered')
+    expect(says()).toHaveTextContent('Delivered: each criterion has its proof. Open the Spec to see it.')
+    expect(launchFirstSpec).not.toHaveBeenCalled()
   })
 
   it('falls back to a recorded run, honestly labelled, when no provider is ready (and never launches)', async () => {
@@ -190,6 +207,7 @@ describe('SampleGuide: remove the sample', () => {
     await user.click(screen.getByTestId('remove-sample-confirm'))
     await waitFor(() => expect(removeSampleProject).toHaveBeenCalledWith(false))
     expect(refreshProjects).toHaveBeenCalled()
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(expect.any(String), { id: 'project-removed-sample-p' }))
   })
 
   it('deleting the folder is a separate, explicit, irreversible choice', async () => {

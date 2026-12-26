@@ -30,7 +30,7 @@ import {
   BoardToolbarSpacer,
   BoardToolbarTitle,
 } from '../../../components/ui/board-toolbar'
-import { useElementWidth } from '../../../hooks/useElementWidth'
+import { useRowWithWords } from '../../../hooks/useRowWithWords'
 import { normalizeSpecQuery, specMatchesQuery } from '../lib/spec-search'
 import {
   isSpecStatusFilterValue,
@@ -65,7 +65,7 @@ import {
   type SpecView,
   type SpecViewState,
 } from '../lib/spec-views'
-import { MANUAL_STATUS_TARGETS, STATUS_LABEL_KEY, isJiraBackedTicket } from '../lib/ticket-status-moves'
+import { CARD_MOVE_LABEL, cardMoves, isJiraBackedTicket, sharedCardMoves, type CardMove } from '../lib/ticket-status-moves'
 import { BULK_PRIORITIES, type SpecBulkHandlers } from '../lib/bulk-actions'
 import { PROJECT_PARAM } from '../../../lib/places'
 import type { SpecSortMode, SpecSortDir } from '../types/spec-sort'
@@ -103,7 +103,7 @@ interface SpecsBoardProps {
   /** Called when the user clicks the row/post-it toggle in the toolbar. */
   onViewTierChange?: (tier: SpecsViewTier) => void
   /** Right-click context menu — status change. */
-  onTicketStatusChange?: (ticketId: number, status: TicketStatus) => void
+  onTicketStatusChange?: (ticketId: number, status: CardMove) => void
   /** Right-click context menu — priority change. */
   onTicketPriorityChange?: (ticketId: number, priority: TicketPriority) => void
   /** Bulk handlers: when present the board is multi-select (x, ⌘/Shift-click, ⌘A) with a floating bulk bar. */
@@ -130,8 +130,7 @@ export function SpecsBoard({
   onTicketPriorityChange,
   bulk,
 }: SpecsBoardProps) {
-  const { t } = useTranslation('specs')
-  const { t: tTickets } = useTranslation('tickets')
+  const { t, i18n } = useTranslation('specs')
   const [jiggleMode, setJiggleMode] = useState(false)
   // Exit jiggle mode when clicking outside any card or pressing Escape.
   useEffect(() => {
@@ -413,16 +412,21 @@ export function SpecsBoard({
     return () => window.removeEventListener('keydown', handleSlash)
   }, [])
 
+  const filterCount = countActiveSpecFilters({ labels: activeLabels, epic: activeEpic, sprint: activeSprint, jiraStatus: activeJiraStatus })
   // Width tiers for the command row (measured on the row, not the viewport).
-  const [row1Ref, row1W] = useElementWidth<HTMLDivElement>()
-  const compactControls = row1W !== null && row1W < 560
+  const [row1Ref, row1W, wordsFit] = useRowWithWords<HTMLDivElement>([i18n.language, sortMode, sortDir, filterCount].join())
+  const compactControls = !wordsFit || (row1W !== null && row1W < 560)
   const iconOnlyNew = row1W !== null && row1W < 420
   const hideTitleIcon = row1W !== null && row1W < 400
+  // The narrowest window leaves less than the icons take: the search goes under them, and nothing is out of sight.
+  const searchBelow = row1W !== null && row1W < 348
+  const searchField = <SpecSearchField ref={searchRef} value={search} onChange={setSearch} className={searchBelow ? 'w-full flex-none' : undefined} />
 
-  const filterCount = countActiveSpecFilters({ labels: activeLabels, epic: activeEpic, sprint: activeSprint, jiraStatus: activeJiraStatus })
   const narrowed = filterCount > 0 || q !== ''
   const { isOver, setNodeRef } = useDroppable({ id: 'specs' })
-  const { isOver: isDoneOver, setNodeRef: setDoneNodeRef } = useDroppable({ id: 'done-specs' })
+  const { isOver: isOverDone, active: dragged, setNodeRef: setDoneNodeRef } = useDroppable({ id: 'done-specs' })
+  // Only a card whose Spec can be closed is received there.
+  const isDoneOver = isOverDone && tickets.some((tk) => tk.id === dragged?.id && cardMoves(tk.status, specSummaries.get(tk.id)).includes('done'))
 
   // Status filter ⇒ which buckets render. In `all`, active specs first, done
   // pinned at the bottom (always). `done` shows only the Done bucket; every
@@ -652,9 +656,7 @@ export function SpecsBoard({
       if (!bulk) return []
       const picked = selectedIds().map((id) => visibleById.get(id)).filter((tk): tk is LocalTicket => !!tk)
       const options: PaletteStatusOption[] = []
-      if (picked.some((tk) => !isJiraBackedTicket(tk, bulk.jiraConnected))) {
-        for (const st of MANUAL_STATUS_TARGETS) options.push({ id: `local:${st}`, label: tTickets(STATUS_LABEL_KEY[st]), current: false })
-      }
+      for (const move of sharedCardMoves(picked.filter((tk) => !isJiraBackedTicket(tk, bulk.jiraConnected)), specSummaries)) options.push({ id: `local:${move}`, label: t(CARD_MOVE_LABEL[move]), current: false })
       if (picked.some((tk) => isJiraBackedTicket(tk, bulk.jiraConnected))) {
         for (const name of await bulk.loadJiraStatuses()) options.push({ id: `jira:${name}`, label: `${name} (Jira)`, current: false })
       }
@@ -668,7 +670,7 @@ export function SpecsBoard({
         void bulk.onStatus(ids, { kind: 'jira', status: optionId.slice(5) })
       } else if (optionId.startsWith('local:')) {
         const ids = picked.filter((tk) => !isJiraBackedTicket(tk, bulk.jiraConnected)).map((tk) => tk.id)
-        void bulk.onStatus(ids, { kind: 'local', status: optionId.slice(6) as TicketStatus })
+        void bulk.onStatus(ids, { kind: 'local', status: optionId.slice(6) as CardMove })
       }
     },
     priorityOptions: () => BULK_PRIORITIES.map((p) => ({ id: p, label: t(`priority.${p}`) })),
@@ -724,11 +726,11 @@ export function SpecsBoard({
           splitter. Row 1: title, search, Filters, display, New spec. Row 2:
           the status selector. Row 3 (only while narrowed): active chips. */}
       <BoardToolbar data-testid="specs-toolbar">
-        <BoardToolbarRow size="primary" ref={row1Ref}>
+        <BoardToolbarRow size="primary" ref={row1Ref} className={searchBelow ? 'h-auto min-h-12 flex-wrap py-2' : undefined}>
           <BoardToolbarTitle id="specs-board-title" icon={FileText} hideIconBelow={hideTitleIcon}>
             {t('board.title')}
           </BoardToolbarTitle>
-          <SpecSearchField ref={searchRef} value={search} onChange={setSearch} />
+          {!searchBelow && searchField}
           <BoardToolbarSpacer />
           <SpecFiltersPopover
             ref={filtersPopoverRef}
@@ -782,6 +784,7 @@ export function SpecsBoard({
             <Plus className="w-3.5 h-3.5" aria-hidden />
             {!iconOnlyNew && t('toolbar.newSpec')}
           </Button>
+          {searchBelow && searchField}
         </BoardToolbarRow>
         <BoardToolbarRow size="secondary">
           <SpecStatusFilter
@@ -1043,7 +1046,7 @@ export function SpecsBoard({
 interface MaybeContextMenuProps {
   ticket: LocalTicket
   onTicketDelete?: (ticketId: number) => void
-  onTicketStatusChange?: (ticketId: number, status: TicketStatus) => void
+  onTicketStatusChange?: (ticketId: number, status: CardMove) => void
   onTicketPriorityChange?: (ticketId: number, priority: TicketPriority) => void
   children: React.ReactNode
 }

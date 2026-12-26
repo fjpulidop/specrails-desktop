@@ -58,7 +58,7 @@ another tool, **GUI-only** with the reason, **API-only** a route with no GUI con
 | Mobile companion on/off | Mobile | `settings(set, mobile, {enabled})` → `integrations(mobile, op enable/disable)` (enable: risky) | rw |
 | Revoke a paired device | Mobile | `settings(set, mobile, {revokeDevice})` → `integrations(mobile, op revoke)` (irreversible) | rw |
 | Rotate the gateway certificate | Mobile | `settings(set, mobile, {rotateCert: true})` → `integrations(mobile, op rotate)` (irreversible: every device pairs again) | **added** |
-| Pair the web companion | Mobile ▸ Pair | `specrails_integrations(mobile)` `options.op: pair`, `pair_approve`, `pair_cancel` | By a short code. The QR pairing stays GUI-only: it scans a QR code between the two devices |
+| Pair the web companion | Mobile ▸ Pair | `specrails_integrations(mobile)` `options.op: pair`, `pair_approve`, `pair_cancel` | By a short code. `pair_approve` needs the person's own yes in a dialog of the client; an agent of the app can do neither `pair` nor `pair_approve`. The QR pairing stays GUI-only: it scans a QR code between the two devices |
 | Remove a registered project | Projects | `projects(unregister)` | action |
 | Daily spend limit (shown here) | Advanced ▸ Spend alerts | `settings(set, budget, {dailyBudgetUsd})` | rw |
 | Keep the machine awake (`runs` / `always` / `off`; `runs`: while agents work) | — (no GUI control yet; the status-bar toggle is a separate native assertion) | `settings(set, app, {keepAwake})`; live state in `settings(get, app).power` | **added** |
@@ -68,7 +68,10 @@ another tool, **GUI-only** with the reason, **API-only** a route with no GUI con
 | App / Core update | Updates | `system(updates)` (apply: irreversible) | action |
 | Report a problem | About | `system(report)` | action |
 | Cloud account: sign in, sign out | Profiles | `projects(profiles, op sign_in / sign_out)`: the person opens the address it gives; `op list` with `waitMs` waits for them | action |
-| Computers: let one in, rename, remove | Profiles | `projects(profiles, op confirm / approve / rename_computer / remove_computer)`; the letters are the ones the person reads on the other computer | action |
+| Cloud account: delete it | Profiles | `projects(profiles, op delete_account)`: the person types their GitHub name and says yes in their client's dialog; not from a phone | action |
+| Computers and phones: let one in, compare letters, rename, remove | Profiles | `projects(profiles, op confirm / approve / compare / rename_computer / remove_computer)`; the letters are the ones the person reads on the other one | action |
+| Notices to a phone while Companion is closed: this computer sends them or not, send a test | Profiles | `projects(profiles, op phone_notices)` with `options.send`, `op test_notice`; how the last one went in `op list` (`computers[].notices`); not from a phone. The phone turns them on for itself, in Companion | rw |
+| Keys of the profiles: change them now, go on without something, put back what does not open | Profiles | `projects(profiles, op change_keys / go_on_without / write_over)`; not from a phone | action |
 | Recovery code: create, use | Profiles | `projects(profiles, op recovery_create / recovery_use)`, to and from a private file the person names (`options.file`) | action |
 | Profiles: create, rename, delete, sync now | Profiles | `projects(profiles, op create / rename / delete / sync)` | rw |
 | Project in a profile: put it in, open one here, stop here, take it out of the cloud | Profiles; the project menu | `projects(profiles, op share / open / leave / remove)` | rw |
@@ -83,6 +86,7 @@ another tool, **GUI-only** with the reason, **API-only** a route with no GUI con
 | Repositories (add, edit, remove) | General ▸ Repositories | `projects(repository_add / repository_update / repository_remove)` | rw |
 | Verification commands | Agent runtime ▸ Verification | `settings(set, verification, {verification})` | rw, **policy** added: risky (they run on this machine) |
 | Setup commands | Agent runtime ▸ Verification | `settings(set, verification, {setup})` | rw, **policy** added: risky |
+| Accept the commands that wait (written on another computer or a phone) | Agent runtime ▸ Verification | `settings(set, verification, {accept: <id>})`; `get` says who wrote them, which ones they are and `inUse` | rw, **policy** added: risky; refused to a phone and to the agent of a mission |
 | Use the suggested commands | Agent runtime ▸ Verification | `settings(set, verification, {useSuggestions: true})`; `get` with `view: detail` lists them | rw, **policy** added: risky |
 | Environment plan | Agent runtime | `settings(set, environment_plan, {apply})` | rw |
 | Allow sub-agents (project) | Sub-agents | `settings(set, subagents, {allowSubagents})` (on: risky) | rw, **source** fixed: the default is on (it read as `project` when unset) |

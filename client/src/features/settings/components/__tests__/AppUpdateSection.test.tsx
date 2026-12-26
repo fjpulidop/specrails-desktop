@@ -36,7 +36,7 @@ describe('AppUpdateSection', () => {
     mockCheck.mockResolvedValue(null)
     render(<AppUpdateSection />)
     fireEvent.click(screen.getByRole('button', { name: /Check for updates/i }))
-    await waitFor(() => expect(screen.getByText("You're on the latest version")).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText("You’re on the latest version")).toBeInTheDocument())
     expect(toast.success).toHaveBeenCalled()
   })
 

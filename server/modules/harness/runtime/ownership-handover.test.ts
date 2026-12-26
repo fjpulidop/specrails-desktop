@@ -16,6 +16,8 @@ import { superviseRails, type RailPorts } from './rail-supervisor'
 import { runningJob, startOrJoin } from './running-jobs'
 import { readSpecWorkspace, writeSpecWorkspace, type SpecWorkspace } from './spec-workspace'
 import { startBuild, type BuildStartDeps } from './start-build'
+import { allAccepted } from '../../accepted-commands/__fixtures__/all-accepted'
+import { PERSON } from '../../specs/domain/spec-history'
 
 // A Spec changes hands between two computers: what the one that takes it finds, and what the one that loses it stops.
 
@@ -23,13 +25,13 @@ let root: string, env: BuildEnv, ownership: FakeOwnership, ports: HandoverPorts
 const PR = 'https://example.test/pr/7'
 
 function spec(title: string, state: 'saved' | 'building' | 'delivered' = 'saved', conversationId?: string): number {
-  const id = presentIntent(env, conversationId ? { conversationId } : {}, { title, problem: 'P', outcome: 'O', criteria: [{ text: 'C' }] }, 'person').record.id
-  changeSpec(env, id, (record, at) => saveSpec(applyReaderPass(acceptCriteria(record, undefined, at), [], text => text, at), at))
+  const id = presentIntent(PERSON, env, conversationId ? { conversationId } : {}, { title, problem: 'P', outcome: 'O', criteria: [{ text: 'C' }] }, 'person').record.id
+  changeSpec(PERSON, env, id, (record, at) => saveSpec(applyReaderPass(acceptCriteria(record, undefined, at), [], text => text, at), at))
   if (state !== 'saved') build(id, state, conversationId)
   return id
 }
 function build(id: number, state: 'building' | 'delivered', conversationId?: string): void {
-  changeSpec(env, id, (record, at) => {
+  changeSpec(PERSON, env, id, (record, at) => {
     const building = startBuilding(record, 'alone', at, conversationId)
     return state === 'building' ? building : markDelivered(building, { branch: 'feat/x', prUrl: PR, pullRequests: [{ repositoryId: 'app', branch: 'feat/x', prUrl: PR }], commit: 'sha-theirs' }, at)
   })
@@ -45,7 +47,7 @@ beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'ownership-handover-'))
   fs.mkdirSync(path.join(root, 'project', '.specrails'), { recursive: true })
   ownership = new FakeOwnership()
-  env = { projectHome: path.join(root, 'home'), ticketStorePath: path.join(root, 'project', '.specrails', 'local-tickets.json'), projectChecks: () => ({ checks: [], setup: [] }), ownership,
+  env = { projectHome: path.join(root, 'home'), ticketStorePath: path.join(root, 'project', '.specrails', 'local-tickets.json'), projectChecks: () => ({ checks: [], setup: [] }), commands: allAccepted, ownership,
     verification: { verify: vi.fn(), baseline: vi.fn(async () => { throw new Error('none') }), identify: vi.fn(async () => 'c1') } }
   ports = { projects: () => [{ projectId: 'p1', env }], interrupt: vi.fn(async () => undefined), changed: vi.fn(), chainMoved: vi.fn() }
 })
@@ -58,7 +60,7 @@ describe('this computer takes what another one was building', () => {
     expect(loadSpec(env, id).record).toMatchObject({ state: 'stopped', stop: { rule: 'person', reason: 'Taken over from MacBook. What it had not delivered stays on that computer.' } })
     expect(ports.changed).toHaveBeenCalledWith('p1', expect.objectContaining({ record: expect.objectContaining({ id, state: 'stopped' }) }))
     const deps = startDeps()
-    const started = await startBuild(env, id, 'alone', deps, 'conv-here')
+    const started = await startBuild(PERSON, env, id, 'alone', deps, 'conv-here')
     expect(started).toMatchObject({ created: true, change: { record: { state: 'building', conversationId: 'conv-here' } }, workspace: { repositories: [{ branch: 'feat/new' }] } })
     expect(deps.remount).not.toHaveBeenCalled()
   })
@@ -69,7 +71,7 @@ describe('this computer takes what another one was building', () => {
     expect(loadSpec(env, id).record).toMatchObject({ state: 'delivered', delivery: { prUrl: PR } })
     expect(ports.changed).not.toHaveBeenCalled()
     const deps = startDeps({ bringDelivered: vi.fn(async () => ({ baseSha: 'fork-point' })) })
-    const started = await startBuild(env, id, 'live', deps, 'conv-here')
+    const started = await startBuild(PERSON, env, id, 'live', deps, 'conv-here')
     expect(deps.bringDelivered).toHaveBeenCalledWith({ repositoryId: 'app', primary: true, branch: 'feat/x', commits: ['sha-theirs'] })
     expect(deps.prepare).not.toHaveBeenCalled()
     expect(started.workspace.repositories[0]).toMatchObject({ branch: 'feat/x', baseSha: 'fork-point', baseBranch: 'main' })
@@ -78,7 +80,7 @@ describe('this computer takes what another one was building', () => {
   it('refuses to go on from a delivery nobody can find, and says how to start over', async () => {
     const id = spec('Export', 'delivered')
     const deps = startDeps({ bringDelivered: vi.fn(async () => undefined) })
-    await expect(startBuild(env, id, 'live', deps, 'conv-here')).rejects.toMatchObject({ code: 'invalid-state', message: expect.stringContaining('Take the delivery back to build it here from the start.') })
+    await expect(startBuild(PERSON, env, id, 'live', deps, 'conv-here')).rejects.toMatchObject({ code: 'invalid-state', message: expect.stringContaining('Take the delivery back to build it here from the start.') })
     expect(deps.prepare).not.toHaveBeenCalled()
     expect(ownership.asked).toContain(`abandon #${id}`)
     expect(readSpecWorkspace(env.projectHome, id)).toBeUndefined()
@@ -96,14 +98,14 @@ describe('this computer takes what another one was building', () => {
     writeSpecWorkspace(env.projectHome, delivered, workspace())
     takenOver(env, { spec: delivered }, 'MacBook', ports)
     const deps = startDeps({ bringDelivered: vi.fn(async () => ({ baseSha: 'fork-point' })) })
-    await startBuild(env, delivered, 'live', deps, 'conv-here')
+    await startBuild(PERSON, env, delivered, 'live', deps, 'conv-here')
     expect(deps.bringDelivered).toHaveBeenCalledTimes(1)
   })
 
   it('holds a chain that was running, with where its work is', () => {
     const first = spec('First'), second = spec('Second'), third = spec('Third')
     createChain(env, { name: 'Milestone', specs: [first, second, third] })
-    launchChainByPerson(env, 'K1')
+    launchChainByPerson(PERSON, env, 'K1')
     build(first, 'delivered'); build(second, 'building')
     beingTaken(first, second, third)
     takenOver(env, { chain: 'K1' }, 'MacBook', ports)
@@ -118,7 +120,7 @@ describe('this computer takes what another one was building', () => {
   it('touches no Spec of the chain that it already had, or that a third computer has', () => {
     const taken = spec('Taken'), own = spec('Own'), delivered = spec('Own too'), theirs = spec('Theirs')
     createChain(env, { name: 'Milestone', specs: [taken, own, delivered, theirs] })
-    launchChainByPerson(env, 'K1')
+    launchChainByPerson(PERSON, env, 'K1')
     build(taken, 'building'); build(own, 'building', 'conv-own'); build(delivered, 'delivered'); build(theirs, 'building')
     for (const id of [own, delivered, theirs]) writeSpecWorkspace(env.projectHome, id, workspace())
     beingTaken(taken); ownership.away.set(`#${theirs}`, 'Mac mini')
@@ -144,8 +146,7 @@ describe('another computer takes what this one was building', () => {
     lostTo(env, { spec: id }, 'Mac mini', ports)
     await expect(delivering).rejects.toMatchObject({ code: 'built-elsewhere', details: ['Mac mini'] })
     expect(cut).toBeInstanceOf(OwnershipError)
-    expect(ports.interrupt).toHaveBeenCalledTimes(1)
-    expect(ports.interrupt).toHaveBeenCalledWith('conv-1')
+    expect(ports.interrupt).toHaveBeenCalledExactlyOnceWith('conv-1', 'computer')
     // Another Spec's work goes on.
     expect(runningJob(`p1:${other}:verify:all`)).toBeDefined()
     finish(); await theirs
@@ -175,7 +176,7 @@ describe('another computer takes what this one was building', () => {
     lostTo(env, { chain: 'K1' }, 'Mac mini', ports)
     finish()
     expect(await verifying).toEqual({ running: false, value: 'done' })
-    expect((ports.interrupt as ReturnType<typeof vi.fn>).mock.calls).toEqual([['conv-1']])
+    expect((ports.interrupt as ReturnType<typeof vi.fn>).mock.calls).toEqual([['conv-1', 'computer']])
     expect([lost, own].map(id => readSpecWorkspace(env.projectHome, id)?.left)).toEqual([true, undefined])
   })
 
@@ -190,7 +191,7 @@ describe('another computer takes what this one was building', () => {
     expect(await superviseRails(rails)).toEqual([])
     // Started again: its checkout is brought to the delivered branch, and the agent is told the Spec again.
     const deps = startDeps({ bringDelivered: vi.fn(async () => ({ baseSha: 'fork-point' })) })
-    const started = await startBuild(env, id, 'live', deps, 'conv-1')
+    const started = await startBuild(PERSON, env, id, 'live', deps, 'conv-1')
     expect(deps.bringDelivered).toHaveBeenCalledWith({ repositoryId: 'app', primary: true, branch: 'feat/x', commits: ['sha-theirs'], checkout: workspace().repositories[0] })
     // The same branch: what it started from stays.
     expect(started.workspace).toEqual(workspace())
@@ -204,7 +205,7 @@ describe('another computer takes what this one was building', () => {
     takenOver(env, { spec: id }, 'Mac mini', ports)
     expect(loadSpec(env, id).record.state).toBe('stopped')
     const deps = startDeps({ bringDelivered: vi.fn() })
-    expect((await startBuild(env, id, 'alone', deps, 'conv-1')).workspace).toEqual(workspace())
+    expect((await startBuild(PERSON, env, id, 'alone', deps, 'conv-1')).workspace).toEqual(workspace())
     expect(deps.bringDelivered).not.toHaveBeenCalled()
     expect(deps.prepare).not.toHaveBeenCalled()
   })

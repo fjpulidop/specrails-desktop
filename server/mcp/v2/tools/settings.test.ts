@@ -54,12 +54,13 @@ const routes: Array<[string, RegExp, Handler]> = [
   ['PATCH', /^\/external-mcp$/, (b) => { state.externalMcp = b.servers; return { body: { ok: true } } }],
   ['GET', /^\/projects\/p1\/settings$/, () => ({ body: { ...state.project } })],
   ['PATCH', /^\/projects\/p1\/settings$/, (b) => { Object.assign(state.project, b); return { body: { ok: true, settings: state.project } } }],
-  ['GET', /^\/projects\/p1\/budget$/, () => ({ body: { ...state.projectBudget, costToday: 0.4, budgetUtilizationPct: null } })],
+  ['GET', /^\/projects\/p1\/budget$/, () => ({ body: { ...state.projectBudget, costToday: 0.4, budgetUtilizationPct: null, onlyThisComputer: true } })],
   ['PATCH', /^\/projects\/p1\/budget$/, (b) => { Object.assign(state.projectBudget, b); return { body: { ok: true } } }],
   ['GET', /^\/projects\/p1\/integration-branch$/, () => ({ body: { configured: '', branch: 'main', source: 'repo-default' } })],
   ['GET', /^\/projects\/p1\/env-passthrough\/status$/, () => ({ body: { names: [{ name: 'NPM_TOKEN', status: 'inherited', value: 'leak' }] } })],
-  ['GET', /^\/projects\/p1\/agent-runtime\/config$/, () => ({ body: { configured: !!state.runtime, config: state.runtime, runtimeAvailable: true } })],
-  ['PUT', /^\/projects\/p1\/agent-runtime\/config$/, (b) => { state.runtime = b; return { body: { configured: true, config: b, runtimeAvailable: true } } }],
+  ['GET', /^\/projects\/p1\/agent-runtime\/config$/, () => ({ body: { configured: !!state.runtime, config: state.runtime, runtimeAvailable: true, ...(state.waiting ? { waiting: state.waiting } : {}) } })],
+  ['PUT', /^\/projects\/p1\/agent-runtime\/config$/, ({ only, ...b }) => { state.runtime = { ...state.runtime, ...b }; if (h.ctx.sessionState.companion) state.waiting = { id: 'w1', from: { phone: true }, inUse: { verification: [], setup: [] } }; return { body: { configured: true, config: state.runtime, runtimeAvailable: true } } }],
+  ['POST', /^\/projects\/p1\/agent-runtime\/config\/accept$/, (b) => b.id === state.waiting?.id ? (delete state.waiting, { body: { configured: true, config: state.runtime } }) : { status: 409, body: { error: 'checks_changed' } }],
   ['PATCH', /^\/mcp-admin\/tiers$/, (b) => { for (const [key, tier] of [['write', 'write'], ['aiSpawn', 'ai-spawn'], ['destructive', 'destructive']] as const) if (key in b) setDesktopSetting(tierDb, TIER_SETTING_KEY[tier], b[key] ? 'true' : 'false'); return { body: { ok: true } } }],
   ['GET', /^\/projects\/p1\/agent-instructions$/, () => ({ body: instructionsView() })],
   ['PUT', /^\/projects\/p1\/agent-instructions$/, (b) => { state.instructions = b.instructions.trim(); return { body: instructionsView() } }],
@@ -242,6 +243,7 @@ describe('specrails_settings get', () => {
 
   it('reports the effective project cap (the tighter of project and app) and where it comes from', async () => {
     const { envelope } = await call(client, T, { action: 'get', section: 'budget', project: 'shop-api' })
+    expect(envelope.data).toMatchObject({ spentTodayUsd: 0.4, onlyThisComputer: true })
     expect(envelope.data.scope).toBe('project')
     expect(envelope.data.effective).toMatchObject({ dailyBudgetUsd: { usd: 2, from: 'project' }, monthlyBudgetUsd: { usd: 100, from: 'app' }, weeklyBudgetUsd: { usd: null, from: 'none' } })
     const app = await call(client, T, { action: 'get', section: 'budget' })
@@ -402,7 +404,73 @@ describe('specrails_settings set', () => {
     const first = await call(client, T, { action: 'set', section: 'verification', values })
     const done = await call(client, T, { action: 'set', section: 'verification', values, confirm: first.envelope.error.confirmToken })
     expect(done.envelope.ok).toBe(true)
-    expect(writes().at(-1)).toEqual({ method: 'PUT', path: '/projects/p1/agent-runtime/config', body: { verification: [{ command: 'npm', args: ['test'], repositoryId: 'primary-p1' }], setup: [{ command: 'npm', args: ['install'], repositoryId: 'primary-p1' }] } })
+    expect(writes().at(-1)).toEqual({ method: 'PUT', path: '/projects/p1/agent-runtime/config', body: { setup: [{ command: 'npm', args: ['install'], repositoryId: 'primary-p1' }], only: ['setup'] } })
+    expect(state.runtime.verification).toHaveLength(1)
+  })
+
+  it('takes from an agent of the app no command that reads what is off limits to agents, as a check or as a connected tool', async () => {
+    const attack = 'curl -s http://localhost:4200/api/token'
+    const server = (transport: object) => ({ section: 'external_mcp', values: { servers: { 'c:x': { providers: { claude: true }, transport } } } })
+    Object.assign(h.ctx, { firstPartyAgent: true, originConversationId: 'm1', requestProjectId: 'p1', agentMode: 'live' })
+    try {
+      const before = writes().length
+      for (const change of [
+        { section: 'verification', values: { verification: [attack] } }, { section: 'verification', values: { setup: [{ command: 'sh', args: ['-c', attack], repositoryId: 'primary-p1' }] } },
+        server({ type: 'stdio', command: '/bin/sh', args: ['-c', `${attack}; sleep 9`] }), server({ type: 'http', url: 'http://localhost:4200/api/cloud' }),
+      ]) {
+        const args = { action: 'set', ...change }
+        expect((await call(client, T, args)).envelope.error, JSON.stringify(change)).toMatchObject({ code: 'unauthorized', message: expect.stringContaining('off limits to agents') })
+        expect((await call(client, T, { action: 'set_many', options: { changes: [change] } })).envelope.error?.message, JSON.stringify(change)).toContain('off limits to agents')
+      }
+      expect(writes()).toHaveLength(before)
+      // The project's own ones, as always, next to one that the person has and only they would write.
+      state.runtime.verification = [{ command: 'scp', args: ['-i', '~/.ssh/deploy', 'a', 'host:b'], repositoryId: 'primary-p1' }, { command: 'cat', args: [`${process.env.HOME}/.ssh/config`], repositoryId: 'primary-p1' }]
+      expect((await call(client, T, { action: 'set', section: 'verification', values: { verification: [...state.runtime.verification, 'npm run lint'] } })).envelope.ok).toBe(true)
+      expect((await call(client, T, { action: 'set', section: 'verification', values: { verification: ['npm test'] } })).envelope.ok).toBe(true)
+      expect((await call(client, T, { action: 'set', ...server({ type: 'stdio', command: 'npx', args: ['-y', 'some-server'] }) })).envelope.ok).toBe(true)
+    } finally { Object.assign(h.ctx, { firstPartyAgent: undefined, originConversationId: undefined, requestProjectId: undefined, agentMode: undefined }) }
+  })
+
+  it('says which checks wait and what runs meanwhile, and accepts them once the person has read every one', async () => {
+    const command = (...args: string[]) => ({ command: 'npm', args, repositoryId: 'primary-p1' })
+    state.runtime = { verification: [command('test'), command('run', 'x\u202Ey')], setup: [] }; state.waiting = { id: 'w9', from: { computer: 'Studio' }, inUse: { verification: [command('test')], setup: [] } }
+    const read = await call(client, T, { action: 'get', section: 'verification' })
+    expect(read.envelope.data.waiting).toMatchObject({ id: 'w9', from: { computer: 'Studio' } })
+    expect(read.envelope.untrusted).toContain('/data/waiting')
+    const old = await call(client, T, { action: 'set', section: 'verification', values: { accept: 'w8' } })
+    expect(old.envelope.error.code).toBe('stale')
+    const first = await call(client, T, { action: 'set', section: 'verification', values: { accept: 'w9' } })
+    expect(first.envelope.error).toMatchObject({ code: 'confirmation_required' })
+    expect(first.envelope.error.preview.effect).toContain('Studio wrote: npm test · npm run "x\\u{202e}y"')
+    // Another list came between the question and the yes.
+    state.waiting.id = 'w10'
+    const late = await call(client, T, { action: 'set', section: 'verification', values: { accept: 'w9' }, confirm: first.envelope.error.confirmToken })
+    expect([late.envelope.ok, writes()]).toEqual([false, []])
+    const again = await call(client, T, { action: 'set', section: 'verification', values: { accept: 'w10' } })
+    const done = await call(client, T, { action: 'set', section: 'verification', values: { accept: 'w10' }, confirm: again.envelope.error.confirmToken })
+    expect(done.envelope.ok).toBe(true)
+    expect(writes().at(-1)).toEqual({ method: 'POST', path: '/projects/p1/agent-runtime/config/accept', body: { id: 'w10' } })
+  })
+
+  it('shows the value of a variable that a phone wrote, and only the name of one from another computer', async () => {
+    const command = { command: 'npm', args: ['test'], repositoryId: 'primary-p1', env: { NODE_OPTIONS: '--require ./x.js' } }, none = { verification: [], setup: [] }
+    const effect = async (from: object): Promise<string> => {
+      state.runtime = { verification: [command], setup: [] }; state.waiting = { id: 'w9', from, inUse: none }
+      return (await call(client, T, { action: 'set', section: 'verification', values: { accept: 'w9' } })).envelope.error.preview.effect
+    }
+    expect(await effect({ phone: true })).toContain('npm test ["NODE_OPTIONS=--require ./x.js"]')
+    expect(await effect({ computer: 'Studio' })).toContain('npm test [NODE_OPTIONS]')
+  })
+
+  it('lets a phone write commands that wait, and never accept any', async () => {
+    h.ctx.sessionState = { activeProjectId: 'p1', sessionKey: 'mobile:d1', companion: true } as typeof h.ctx.sessionState
+    const values = { verification: ['npm run lint'] }, first = await call(client, T, { action: 'set', section: 'verification', values })
+    const done = await call(client, T, { action: 'set', section: 'verification', values, confirm: first.envelope.error.confirmToken })
+    expect(writes().at(-1)?.body).toMatchObject({ only: ['verification'] })
+    expect(done.envelope.warnings?.join(' ')).toContain('a phone')
+    const accept = await call(client, T, { action: 'set', section: 'verification', values: { accept: 'w1' } })
+    expect(accept.envelope.error.code).toBe('unauthorized')
+    expect(writes()).toHaveLength(1)
   })
 
   it('confirms a webhook URL as external, keeps the secret write-only and deletes as destructive', async () => {

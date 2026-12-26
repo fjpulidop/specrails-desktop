@@ -2,13 +2,15 @@ import { z } from 'zod'
 import type { McpToolContext, McpToolSpec } from './types'
 import type { ProjectContext } from '../../project-registry'
 import { requireProject, requireRepository } from './types'
-import { startBackgroundProcess, getBackgroundProcess, getBackgroundProcessLogs, listBackgroundProcesses } from '../../transient-children'
+import { McpToolError } from './envelope'
+import { startBackgroundProcess, getBackgroundProcess, getBackgroundProcessLogs, listBackgroundProcesses, type BackgroundProcess } from '../../transient-children'
 import { resolveBackgroundCwd, backgroundProcessHooks, stopOwnedBackgroundProcess } from '../../modules/terminals/runtime/background-process-service'
 import { missionCheckout, type MissionCheckout } from '../../modules/terminals/runtime/mission-checkout'
-import { withAppUrls } from '../../modules/terminals/runtime/app-urls'
+import { onceItSpeaks, withAppUrls } from '../../modules/terminals/runtime/app-urls'
 import { getProjectRepositories } from '../../project-repositories'
 import { actionEnum, type ActionFields } from './actions'
 import { mobileTests } from '../../modules/tapflow'
+import { refusedCommand } from '../../modules/agent-policy'
 
 /**
  * `specrails_background`: long-running application processes (dev servers,
@@ -18,7 +20,14 @@ import { mobileTests } from '../../modules/tapflow'
 
 const APP_URLS_HINT = 'appUrls are the addresses this process announced. Give the user each as a clickable markdown link: local opens on this computer; network opens from a phone or another device on the same Wi-Fi/VPN. No network URL means the server only listens on this computer (it was started without its host/LAN flag).'
 
-const CHECKOUT_APP_HINT = 'Started in the checkout of the Spec you are building. Read specrails_system(background, op:"logs", id:<pid>, options:{processId}) now for the listening URL or a startup failure, then give the user the appUrls as clickable links.'
+const READ_LOGS_HINT = 'It has announced no address yet. Read specrails_system(background, op:"logs", id:<pid>, options:{processId}) for the listening URL or a startup failure, without asking again, then give the user the appUrls as clickable links.'
+const ENDED_HINT = 'It has already ended: its status and its last lines say why.'
+
+/** What a start answers: where the app is, or why it ended, when it says so at once; else how to find out. */
+async function startAnswer(started: BackgroundProcess): Promise<Record<string, unknown>> {
+  const { process, ended, lines } = await onceItSpeaks(started)
+  return { process, ...(ended ? { lines, hint: ENDED_HINT } : { hint: process.appUrls ? APP_URLS_HINT : READ_LOGS_HINT }) }
+}
 
 export const BACKGROUND_ACTIONS = ['start', 'list', 'logs', 'kill', 'mobile_tests', 'mobile_status'] as const
 
@@ -117,21 +126,24 @@ export function backgroundTool(): McpToolSpec {
           // While the conversation builds its Spec the app runs in that Spec's checkout (never the
           // project's own), tagged with the build so it is told apart from the project's processes.
           const build = ownBuild(projectCtx, chatId)
+          // No hook reads a command that the app runs, and a yes may come from whoever has the person's phone.
+          const allowed = (cwd: string): void => { const refused = refusedCommand(command, cwd); if (refused) throw new McpToolError('unauthorized', refused) }
           if (build) {
             const cwd = resolveBackgroundCwd(build.path, args.cwd as string | undefined, "the Spec's checkout")
+            allowed(cwd)
             const repository = getProjectRepositories(projectCtx.project).find((member) => member.id === build.repositoryId)
             const process = startBackgroundProcess(command.trim(), cwd, chatId.trim(), projectCtx.project.id,
               backgroundProcessHooks(ctx.broadcast), { flowId: build.flowId, ...(repository ? { repositoryId: repository.id, repositoryName: repository.name } : {}) })
-            return { ok: true, flowId: build.flowId, cwd, process, hint: CHECKOUT_APP_HINT }
+            return { ok: true, flowId: build.flowId, cwd, ...await startAnswer(process) }
           }
           // The build's exception admitted this call, but the build stopped meanwhile.
           if (ctx.firstPartyAgent && !ctx.personConfirmed) throw new Error('Your Spec is no longer being built, so starting a process outside its checkout is an ordinary destructive action: call it again to ask the person first (it is not available while a Spec is built alone).')
           const repository = requireRepository(ctx, args.projectId as string | undefined, args.repositoryId as string | undefined)
           const cwd = resolveBackgroundCwd(repository.path, args.cwd as string | undefined)
+          allowed(cwd)
           const process = startBackgroundProcess(command.trim(), cwd, chatId.trim(), projectCtx.project.id,
             backgroundProcessHooks(ctx.broadcast), { repositoryId: repository.id, repositoryName: repository.name })
-          return { ok: true, repositoryId: repository.id, process,
-            hint: 'Application command accepted, not proof of readiness. Preserve pid and processId; inspect specrails_system(background, op:"logs", id:<pid>, options:{processId}) now for the listening URL or startup failure as part of this launch, without asking for another permission to read. The user can inspect persisted logs from its chip or mission process history.' }
+          return { ok: true, repositoryId: repository.id, ...await startAnswer(process) }
         }
 
         case 'mobile_tests': {

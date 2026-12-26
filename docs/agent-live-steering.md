@@ -1,6 +1,6 @@
 # Messages during a mission
 
-You can keep writing while the agent works, for example "include frontend and backend" or "keep the current API compatible". A message sent during a turn waits in a queue for the next turn. Each queued message has its own controls:
+You can keep writing while the agent works, for example "include frontend and backend" or "keep the current API compatible". In a mission of a project the message reaches the agent at its next step, without stopping it: what you add is about what it defines or builds with you. Start it with `/queue` to leave it for the next turn. In a mission without a project, a message sent during a turn waits in a queue for the next one. Each queued message has its own controls:
 
 - **Steer**: sends it to the agent now, without stopping the model. The other messages keep their place.
 - **Delete**: removes it before it runs.

@@ -10,6 +10,7 @@ import { cn } from '../lib/utils'
 import { LiveDot } from './ui/live-dot'
 import { getApiBase } from '../lib/api'
 import { formatUsd } from '../lib/format-usd'
+import type { Spent } from '../types'
 
 interface Stats {
   costToday: number
@@ -18,11 +19,13 @@ interface Stats {
   pricedRuns?: number
   /** Runs whose provider reports no price (e.g. Kimi): the figure is then a lower bound. */
   unpricedRuns?: number
+  /** What was spent today in the project and is not in `costToday`: by the person's other computers, and by this one before the project was added again (`hereBefore`). */
+  elsewhereToday?: Spent & { hereBefore?: Spent }
 }
 
 /**
  * Today's spend for the active project, inside the usage popover (never in the
- * bar itself). Read when the popover opens; nothing renders without a figure.
+ * bar itself): of every computer of the person, as the analytics page, and how much is of this one. Read when the popover opens; nothing renders without a figure.
  */
 export function TodaySpend() {
   const { t } = useTranslation('subscriptionUsage')
@@ -40,22 +43,25 @@ export function TodaySpend() {
     return () => controller.abort()
   }, [])
   if (!stats) return null
-  const unpriced = stats.unpricedRuns ?? 0
-  const priced = stats.pricedRuns ?? 0
-  const unavailable = !(stats.costToday > 0) && unpriced > 0 && priced === 0
-  if (!(stats.costToday > 0) && !unavailable) return null
+  const { elsewhereToday: others } = stats
+  const costToday = stats.costToday + (others?.costUsd ?? 0), costBefore = others?.hereBefore?.costUsd ?? 0
+  const unpriced = (stats.unpricedRuns ?? 0) + (others?.unpricedCount ?? 0)
+  const priced = (stats.pricedRuns ?? 0) + (others ? others.count - others.unpricedCount : 0)
+  const unavailable = !(costToday > 0) && unpriced > 0 && priced === 0
+  if (!(costToday > 0) && !unavailable) return null
   // BUG-ANALYTICS-27: never present a rate-card estimate as a billed figure;
   // unpriced runs make the figure a known lower bound.
-  const estimated = (stats.estimatedCostToday ?? 0) > 0
+  const estimated = (stats.estimatedCostToday ?? 0) + (others?.estimatedCostUsd ?? 0) > 0
   const partial = !unavailable && unpriced > 0
   const title = unavailable ? tAnalytics('desktop.costUnavailable')
     : partial ? tAnalytics('desktop.costPartiallyUnavailable', { count: unpriced })
       : estimated ? t('today.estimated') : undefined
-  return <div data-testid="usage-today-spend" className="mx-3 flex items-center justify-between gap-2 border-t border-border/40 py-2 text-caption">
+  return <div data-testid="usage-today-spend" className="mx-3 flex flex-wrap items-center justify-between gap-x-2 border-t border-border/40 py-2 text-caption">
     <span className="text-muted-foreground">{t('today.title')}</span>
     <span className="num text-foreground" data-estimated={estimated ? 'true' : undefined} title={title}>
-      {unavailable ? tAnalytics('desktop.costUnavailableShort') : `${estimated ? '~' : ''}${partial ? '≥' : ''}${formatUsd(stats.costToday)}`}
+      {unavailable ? tAnalytics('desktop.costUnavailableShort') : `${estimated ? '~' : ''}${partial ? '≥' : ''}${formatUsd(costToday)}`}
     </span>
+    {others && others.count > (others.hereBefore?.count ?? 0) && !unavailable && <span className="w-full text-muted-foreground num" data-testid="usage-today-computers">{t('today.split', { here: formatUsd(stats.costToday + costBefore), others: formatUsd(others.costUsd - costBefore) })}</span>}
   </div>
 }
 

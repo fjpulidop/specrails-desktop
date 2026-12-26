@@ -10,7 +10,6 @@ import {
   formatToolDuration,
   languageOf,
   shortPath,
-  summarizeToolCalls,
   toolCallDurationMs,
   toolCallFileEdits,
   toolCallInputText,
@@ -203,35 +202,6 @@ export const AgentToolCallList = memo(function AgentToolCallList({ calls, live, 
         </button>
       )}
       {calls.slice(hidden).map((call) => <AgentToolCallRow key={call.id} call={call} live={live} />)}
-    </div>
-  )
-})
-
-/**
- * A settled turn's tool calls above its reply: one quiet line ("Used 7 tools ·
- * edited 2 files +12 −3 · 34s") that opens the rows.
- */
-export const AgentTurnToolsSummary = memo(function AgentTurnToolsSummary({ calls }: { calls: readonly ToolCallView[] }) {
-  const { t } = useTranslation('agent')
-  const [open, setOpen] = useState(false)
-  const totals = useMemo(() => summarizeToolCalls(calls), [calls])
-  if (calls.length === 0) return null
-  const parts = [t('toolRow.summary.tools', { count: totals.tools })]
-  if (totals.files > 0) parts.push(t('toolRow.summary.files', { count: totals.files }))
-  return (
-    <div className="min-w-0" data-testid="agent-turn-tools">
-      <button type="button" onClick={() => setOpen((value) => !value)} aria-expanded={open}
-        className="inline-flex max-w-full items-center gap-1.5 rounded-md px-1.5 py-0.5 text-caption text-muted-foreground hover:bg-muted/30 hover:text-foreground">
-        <ChevronRight className={cn('h-3 w-3 shrink-0 transition-transform motion-reduce:transition-none', open && 'rotate-90')} aria-hidden />
-        <span className="truncate">{parts.join(' · ')}</span>
-        {totals.files > 0 && (
-          <span className="shrink-0 tabular-nums"><span className="text-accent-success">+{totals.added}</span> <span className="text-destructive">−{totals.removed}</span></span>
-        )}
-        {totals.asked > 0 && <span className="shrink-0">· {t('toolRow.summary.asked', { count: totals.asked })}</span>}
-        {totals.errors > 0 && <span className="shrink-0 text-destructive">· {t('toolRow.summary.failed', { count: totals.errors })}</span>}
-        {totals.durationMs !== null && totals.durationMs > 0 && <span className="shrink-0 tabular-nums">· {formatToolDuration(totals.durationMs)}</span>}
-      </button>
-      {open && <div className="mt-0.5"><AgentToolCallList calls={calls} live={false} visible={Infinity} testId="agent-turn-tool-calls" /></div>}
     </div>
   )
 })

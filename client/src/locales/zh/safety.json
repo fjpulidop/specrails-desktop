@@ -8,7 +8,7 @@
       "git-reset-hard": "在 Spec 分支之外执行 git reset --hard",
       "git-branch-delete": "删除分支",
       "gh-pr-merge": "合并拉取请求",
-      "rm-outside-run": "在 Spec 检出副本之外删除",
+      "rm-outside-run": "在 Spec 工作副本之外删除",
       "secret-access": "访问凭据",
       "policy-tamper": "修改策略文件",
       "machine-install": "全机安装",

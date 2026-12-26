@@ -4,10 +4,14 @@ import path from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { acceptCriteria, applyReaderPass, markDelivered, registerProof, saveSpec, setRule, startBuilding, stopBuilding, type SpecMode } from '../../specs/domain/spec-record'
 import { changeSpec, loadSpec } from '../../specs/runtime/spec-records'
+import { LOCAL_OWNERSHIP, type ToldOfSpec } from '../../specs/domain/spec-ownership'
 import type { BuildEnv } from './build-service'
 import { presentIntent } from './intent-service'
-import { onRail, railRows, railStanding, specUsage, type ConversationFactsReader } from './rail-view'
+import { restoreTicket, softDeleteTicket } from '../../specs/runtime/ticket-trash'
+import { onRail, railRows, railStanding, specProgress, specUsage, type ConversationFactsReader } from './rail-view'
 import { superviseRails, type ConversationFacts, type RailPorts } from './rail-supervisor'
+import { allAccepted, onlyAccepted } from '../../accepted-commands/__fixtures__/all-accepted'
+import { PERSON } from '../../specs/domain/spec-history'
 
 let root: string, env: BuildEnv
 let conversations: Record<string, ConversationFacts>
@@ -16,8 +20,8 @@ const base = (over: Partial<ConversationFacts> = {}): ConversationFacts => ({ tu
 const facts: ConversationFactsReader = id => conversations[id]
 
 function spec(conversationId: string, mode: SpecMode | null = 'alone'): number {
-  const id = presentIntent(env, { conversationId }, { title: `Spec of ${conversationId}`, problem: 'P', outcome: 'O', criteria: [{ text: 'C' }, { text: 'It looks tidy.', kind: 'judgement' }] }, 'person').record.id
-  changeSpec(env, id, (record, at) => { const saved = saveSpec(applyReaderPass(acceptCriteria(record, undefined, at), [], text => text, at), SAVED); return mode ? startBuilding(saved, mode, at, conversationId) : saved })
+  const id = presentIntent(PERSON, env, { conversationId }, { title: `Spec of ${conversationId}`, problem: 'P', outcome: 'O', criteria: [{ text: 'C' }, { text: 'It looks tidy.', kind: 'judgement' }] }, 'person').record.id
+  changeSpec(PERSON, env, id, (record, at) => { const saved = saveSpec(applyReaderPass(acceptCriteria(record, undefined, at), [], text => text, at), SAVED); return mode ? startBuilding(saved, mode, at, conversationId) : saved })
   conversations[conversationId] = base()
   return id
 }
@@ -30,7 +34,7 @@ beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'rail-view-'))
   fs.mkdirSync(path.join(root, 'project', '.specrails'), { recursive: true })
   conversations = {}
-  env = { projectHome: path.join(root, 'home'), ticketStorePath: path.join(root, 'project', '.specrails', 'local-tickets.json'), projectChecks: () => ({ checks: [], setup: [] }),
+  env = { projectHome: path.join(root, 'home'), ticketStorePath: path.join(root, 'project', '.specrails', 'local-tickets.json'), projectChecks: () => ({ checks: [], setup: [] }), commands: allAccepted,
     verification: { verify: vi.fn(), baseline: vi.fn(), identify: vi.fn(async () => 'content') } }
 })
 afterEach(() => { fs.rmSync(root, { recursive: true, force: true }) })
@@ -49,10 +53,14 @@ describe('where a rail stands', () => {
     expect(railStanding({ state: 'building' }, { started: true }, idle, false, true)).toBe('paused-limit')
     expect(railStanding({ state: 'building' }, undefined, idle, false, true)).toBe('paused-limit')
     expect(railStanding({ state: 'building' }, { started: true }, working, false, true)).toBe('working')
-    expect(railStanding({ state: 'delivered' }, { started: true }, idle, false)).toBe('watching-ci')
+    const delivered = (...pullRequests: Array<{ repositoryId: string; branch: string; prUrl?: string; local?: true }>) => ({ state: 'delivered' as const, delivery: { deliveredAt: 'then', commits: [], pullRequests } })
+    const published = delivered({ repositoryId: 'app', branch: 'feat/1', prUrl: 'https://example.test/pr/1' })
+    expect(railStanding(published, { started: true }, idle, false)).toBe('watching-ci')
     // Its pull request's checks failed and the agent is putting it right.
-    expect(railStanding({ state: 'delivered' }, { started: true }, working, false)).toBe('working')
-    expect(railStanding({ state: 'delivered' }, { started: true, finished: true }, idle, false)).toBe('delivered')
+    expect(railStanding(published, { started: true }, working, false)).toBe('working')
+    expect(railStanding(published, { started: true, finished: true }, idle, false)).toBe('delivered')
+    // On a branch of this computer there are no checks to watch, also before the supervisor writes that it is over.
+    expect(railStanding(delivered({ repositoryId: 'app', branch: 'feat/1', local: true }), { started: true }, idle, false)).toBe('delivered')
     expect(railStanding({ state: 'stopped' }, { started: true }, working, true)).toBe('stopped')
   })
 
@@ -64,7 +72,7 @@ describe('where a rail stands', () => {
 describe('the rails of a project, as rows', () => {
   it('lists every Spec built alone with what it worked and spent, its limits and the last thing the supervisor did', async () => {
     const first = spec('conv-1'), live = spec('conv-live', 'live'), saved = spec('conv-saved', null)
-    changeSpec(env, first, (record, at) => setRule(registerProof(record, { criterionId: 'C2', kind: 'note', note: 'Open the list.' }, at), 'budget', { minutes: 30, spendUsd: 5 }, at))
+    changeSpec(PERSON, env, first, (record, at) => setRule(registerProof(record, { criterionId: 'C2', kind: 'note', note: 'Open the list.' }, at), 'budget', { minutes: 30, spendUsd: 5 }, at))
     await superviseRails(ports())
     conversations['conv-1'] = base({ turnLive: true, workedMs: 125_000, spentUsd: 1.25 })
     const rows = railRows(env, { facts, delivering: () => false })
@@ -74,16 +82,33 @@ describe('the rails of a project, as rows', () => {
     expect(rows.map(row => row.id)).not.toContain(saved)
   })
 
+  it('does not count as proven what a command that is not accepted here proves, unless another computer has the rail', () => {
+    const id = spec('conv-1')
+    changeSpec(PERSON, env, id, (record, at) => registerProof(record, { criterionId: 'C1', kind: 'test', command: { repositoryId: 'app', command: 'npm', args: ['test'] } }, at))
+    const proven = (commands: BuildEnv['commands'], told?: ToldOfSpec): number => railRows({ ...env, commands, ownership: { ...LOCAL_OWNERSHIP, told: () => told ?? {} } }, { facts, delivering: () => false })[0]!.criteria.proven
+    expect(proven(allAccepted)).toBe(1)
+    expect(proven(onlyAccepted())).toBe(0)
+    expect(proven(onlyAccepted(), { there: null })).toBe(1)
+  })
+
   it('puts first what needs the person and last what is over, and names the rule that stopped a rail', async () => {
     const delivered = spec('conv-done'), working = spec('conv-work'), queued = spec('conv-queue'), stopped = spec('conv-stop')
     const p = ports(2)
     await superviseRails(p)
-    changeSpec(env, delivered, (record, at) => markDelivered(record, { prUrl: 'https://example.test/pr/1', commit: 'c'.repeat(40) }, at))
-    changeSpec(env, stopped, (record, at) => stopBuilding(record, { rule: 'budget', reason: 'The 240 minutes of work set for this Spec are used up.' }, at))
+    changeSpec(PERSON, env, delivered, (record, at) => markDelivered(record, { prUrl: 'https://example.test/pr/1', commit: 'c'.repeat(40) }, at))
+    changeSpec(PERSON, env, stopped, (record, at) => stopBuilding(record, { rule: 'budget', reason: 'The 240 minutes of work set for this Spec are used up.' }, at))
     const rows = railRows(env, { facts, delivering: id => id === working })
     expect(rows.map(row => [row.id, row.standing])).toEqual([[stopped, 'stopped'], [working, 'delivering'], [queued, 'queued'], [delivered, 'watching-ci']])
     expect(rows[0]!.stop).toMatchObject({ rule: 'budget', reason: expect.stringContaining('240 minutes') })
     expect(rows[3]).toMatchObject({ prUrl: 'https://example.test/pr/1', limit: { minutes: 240, spendUsd: null } })
+  })
+
+  it('leaves out one whose card is in the trash, until it comes back', () => {
+    const [deleted, other] = [spec('conv-1'), spec('conv-2')], rows = (): number[] => railRows(env, { facts, delivering: () => false }).map(row => row.id).sort()
+    softDeleteTicket(PERSON, env.ticketStorePath, deleted)
+    expect(rows()).toEqual([other])
+    restoreTicket(PERSON, env.ticketStorePath, deleted)
+    expect(rows()).toEqual([deleted, other])
   })
 
   it('shows no usage when the conversation is gone or nobody can read it, instead of failing', () => {
@@ -99,5 +124,57 @@ describe('the rails of a project, as rows', () => {
     const reader = vi.fn(() => base({ workedMs: 9_000, spentUsd: null, turnsEnded: 4, turnLive: true }))
     expect(specUsage(loadSpec(env, id).record, reader)).toEqual({ workedMs: 9_000, spentUsd: null, turns: 4, turnLive: true, held: 'no' })
     expect(reader).toHaveBeenCalledWith('conv-1', SAVED)
+  })
+})
+
+describe('a Spec that more than one computer has worked on', () => {
+  const step = { number: 3, of: 7, text: 'Tests' }, others = { workedMs: 600_000, spentUsd: 2, turns: 4 }
+  const told = (what: ToldOfSpec): void => { env = { ...env, ownership: { ...LOCAL_OWNERSHIP, told: () => what } } }
+
+  it('adds up what all of them did, apart from what the limits count here', () => {
+    const id = spec('conv-1')
+    conversations['conv-1'] = base({ workedMs: 60_000, spentUsd: 0.5, turnsEnded: 1, workingSince: SAVED, turnLive: true, step })
+    told({ others })
+    expect(railRows(env, { facts, delivering: () => false })).toMatchObject([{ id, workedMs: 60_000, spentUsd: 0.5, total: { workedMs: 660_000, spentUsd: 2.5, turns: 5 }, workingSince: SAVED, step }])
+    told({})
+    expect(railRows(env, { facts, delivering: () => false })[0]).not.toHaveProperty('total')
+    // Nothing has been done here yet: what the others did is not lost.
+    expect(specUsage({ conversationId: undefined, savedAt: SAVED, createdAt: SAVED }, facts, { others })).toEqual({ workedMs: 0, spentUsd: null, turns: 0, turnLive: false, held: 'no', total: others })
+  })
+
+  it('shows one that another computer has as that one says, with the time of the turn that runs there', () => {
+    spec('conv-1')
+    const now = Date.parse(SAVED) + 60_000, there = { ...others, workingSince: SAVED, step }
+    expect(specUsage({ conversationId: 'conv-1', createdAt: SAVED }, facts, { there, others: { workedMs: 1_000, spentUsd: null, turns: 1 } }, now)).toEqual({ ...others, workedMs: 660_000, turnLive: true, held: 'no', workingSince: SAVED, step, total: { workedMs: 661_000, spentUsd: 2, turns: 5 } })
+    const standing = (there: ToldOfSpec['there']): string => { told({ there }); return railRows(env, { facts, delivering: () => true, limitSpent: () => 'spent' })[0]!.standing }
+    expect([standing({ ...others, held: 'quota' }), standing({ ...others, limitSpent: true }), standing({ ...others, delivering: true }), standing(null)]).toEqual(['paused-quota', 'paused-limit', 'delivering', 'queued'])
+    expect(railRows(env, { facts, delivering: () => false })[0]).toMatchObject({ workedMs: 0, spentUsd: null })
+  })
+
+  it('does not say that one works when its computer has not been seen for a while', async () => {
+    spec('conv-1')
+    await superviseRails(ports())
+    const standing = (what: ToldOfSpec): string => { told(what); return railRows(env, { facts, delivering: () => false })[0]!.standing }
+    expect([standing({ there: { ...others, workingSince: SAVED } }), standing({ there: others, gone: true }), standing({ there: null, gone: true })]).toEqual(['working', 'paused-network', 'paused-network'])
+  })
+})
+
+describe('what this computer tells the others of a Spec', () => {
+  const record = { conversationId: 'conv-1', savedAt: SAVED, createdAt: SAVED, state: 'building', mode: 'alone' } as const, now = { delivering: false, limitSpent: () => false }
+  const step = { number: 1, of: 2, text: 'Form' }
+
+  it('does not change with the clock: only when a turn, a step, a wait or a delivery does', () => {
+    const at = (workedMs: number) => specProgress(record, () => base({ workedMs, endedMs: 60_000, turnLive: true, workingSince: SAVED, step, turnsEnded: 2 }), now)
+    expect(at(61_000)).toEqual({ workedMs: 60_000, spentUsd: 0.5, turns: 2, workingSince: SAVED, step })
+    expect(at(999_000)).toEqual(at(61_000))
+  })
+
+  it('says why its agent waits, and nothing of what it waits for once the Spec is over', () => {
+    const idle = base({ held: 'network', step })
+    expect(specProgress(record, () => idle, { delivering: true, limitSpent: () => true })).toMatchObject({ held: 'network', delivering: true, limitSpent: true, step })
+    // Somebody is there: a live build does not wait for the limit.
+    expect(specProgress({ ...record, mode: 'live' }, () => idle, { delivering: false, limitSpent: () => true })).not.toHaveProperty('limitSpent')
+    expect(specProgress({ ...record, state: 'delivered' }, () => idle, { delivering: false, limitSpent: () => true })).toEqual({ workedMs: 60_000, spentUsd: 0.5, turns: 0 })
+    expect([specProgress({ ...record, conversationId: undefined }, facts, now), specProgress(record, () => undefined, now), specProgress(record, null, now)]).toEqual([null, null, null])
   })
 })

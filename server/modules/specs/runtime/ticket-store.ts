@@ -3,6 +3,9 @@ import path from 'path'
 import { readSpecAddenda, type SpecAddendum } from './spec-addenda-core'
 import { normalizeNonGoals } from '../domain/non-goals'
 import { normalizeSpecIntent, type SpecIntent } from '../domain/intent'
+import type { ChangeAuthor } from '../domain/spec-history'
+import type { CardMoment } from './spec-history'
+import { specHistoryOf, tellHistory } from './spec-history-binding'
 
 // âââ Types âââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââ
 
@@ -16,6 +19,8 @@ export interface Attachment {
   mimeType: string
   size: number
   addedAt: string
+  /** A picture that a text of an agent shows by its path, as the text says it: it is seen there. */
+  writtenAs?: string
 }
 
 export interface Ticket {
@@ -488,13 +493,23 @@ function writeStore(filePath: string, store: TicketStore): void {
   fs.renameSync(tmp, filePath)
 }
 
-/** Execute a read-modify-write cycle, writing changes back */
-export function mutateStore(filePath: string, fn: (store: TicketStore) => void): TicketStore {
+/** Every card as its history compares it. Written down: `fn` changes the cards in place. */
+function cardsOf(store: TicketStore): Map<string, CardMoment> {
+  return new Map(Object.entries(store.tickets).map(([id, { title, description, priority, labels, assignee, nonGoals, intent, repositoryIds, created_at: createdAt, updated_at: updatedAt }]) =>
+    [id, { createdAt, updatedAt, card: JSON.stringify({ title, description, priority, labels, assignee, nonGoals, intent, repositoryIds }) }]))
+}
+
+/**
+ * Execute a read-modify-write cycle, writing changes back. `by`: who changes the cards, for their history. Null: nobody
+ * does (a copy that arrives, a number that moves), or whoever calls tells it (`changeSpec`).
+ */
+export function mutateStore(by: ChangeAuthor | null, filePath: string, fn: (store: TicketStore) => void): TicketStore {
   acquireLock(filePath)
   try {
-    const store = readStore(filePath)
+    const store = readStore(filePath), before = by && specHistoryOf(filePath) ? cardsOf(store) : null
     fn(store)
     writeStore(filePath, store)
+    if (by && before) tellHistory(filePath, history => history.cards(by, before, cardsOf(store)))
     return store
   } finally {
     releaseLock(filePath)
@@ -609,4 +624,12 @@ export function validatePriorityForStatus(
     return 'invalid priority value'
   }
   return null
+}
+
+/**
+ * The same rule for a change of a card: only what it changes is looked at. A Spec saved from an Intent has no priority
+ * until somebody gives it one, so a label, a title or a move that its Spec makes (`follows`) do not ask for it.
+ */
+export function priorityProblem(ticket: Pick<Ticket, 'status' | 'priority'>, { status = ticket.status, priority = ticket.priority }: { status?: TicketStatus; priority?: TicketPriority | null }, follows = false): string | null {
+  return priority !== ticket.priority || (status !== ticket.status && !follows) ? validatePriorityForStatus(status, priority) : null
 }

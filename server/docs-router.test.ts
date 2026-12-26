@@ -42,6 +42,8 @@ describe('docs-router', () => {
     // Ensure no stale bundled-docs env leaks in from the runner.
     delete process.env.SPECRAILS_BUNDLED_DOCS_PATH
     delete process.env.SPECRAILS_BUNDLED_RUNTIMES_PATH
+    // Nor whether the cloud is on there: here it is off unless a test turns it on.
+    vi.stubEnv('SPECRAILS_CLOUD_PROFILES', ''); vi.stubEnv('SPECRAILS_CLOUD_URL', '')
   })
 
   afterEach(() => {
@@ -319,6 +321,62 @@ describe('docs-router', () => {
       fs.rmSync(resourceDir, { recursive: true, force: true })
     })
   })
+  // ── The cloud section, that exists only with its feature ───────────────────
+
+  describe('the cloud section', () => {
+    const get = (url: string, query: Record<string, string> = {}) => request(buildApp()).get(url).query(query)
+    const categoriesOf = async (lang = 'en'): Promise<Array<{ slug: string; name: string; docs: Array<{ slug: string }> }>> => (await get('/docs', { lang })).body.categories
+    const PHONE = [
+      '# The phone', '',
+      'Scan the code of the computer.', '',
+      'It can also come in [through the cloud](../cloud/1-profiles.md).', '',
+      '| When | Where it tells you |', '| --- | --- |', '| The app is open | On the screen |', '| The app is closed | In a [notice](../cloud/1-profiles.md#notices) |', '',
+      '- It works on your Wi-Fi.', '- Lost? [Remove it](../cloud/1-profiles.md).', '- See [the inbox](../getting-started/1-inbox.md).',
+    ]
+
+    beforeEach(() => {
+      writeDoc(guideRoot, 'en', 'building', '1-rails.md', '# Rails')
+      writeDoc(guideRoot, 'en', 'integrations', '1-phone.md', PHONE.join('\n'))
+      writeDoc(guideRoot, 'en', 'cloud', '1-profiles.md', '# Profiles\n\n## Notices {#notices}\n')
+    })
+
+    it('is not in the guide while the feature is off, nor is what the other pages say of it', async () => {
+      expect((await categoriesOf()).map(({ slug }) => slug)).toEqual(['building', 'integrations'])
+      expect((await get('/docs/cloud/profiles')).status).toBe(404)
+      expect((await get('/docs/search', { q: 'notices' })).body.results).toEqual([])
+      const { content } = (await get('/docs/integrations/phone')).body
+      expect(content.split('\n').filter(Boolean)).toEqual(PHONE.filter((line) => line && !line.includes('../cloud/')))
+    })
+
+    it('has its place and its name with the feature on, and the other pages are whole', async () => {
+      vi.stubEnv('SPECRAILS_CLOUD_PROFILES', 'true')
+      expect((await categoriesOf()).map(({ slug, name }) => [slug, name])).toEqual([['building', 'Building'], ['cloud', 'Cloud'], ['integrations', 'Integrations']])
+      expect((await categoriesOf('es')).map(({ name }) => name)).toEqual(['Construir', 'En la nube', 'Integraciones'])
+      expect((await get('/docs/cloud/profiles')).body).toMatchObject({ category: 'cloud', title: 'Profiles' })
+      expect((await get('/docs/search', { q: 'notices' })).body.results).toEqual([expect.objectContaining({ category: 'cloud', slug: 'profiles', anchor: 'notices' })])
+      expect((await get('/docs/integrations/phone')).body.content).toBe(PHONE.join('\n'))
+    })
+
+    /** Pages that speak of other clouds: the one of Jira and the credentials of any. */
+    const OTHER_CLOUDS = ['integrations/jira-integration', 'settings/project-environment']
+    it.each([['en', /cloud/i], ['es', /nube/i], ['fr', /cloud/i], ['de', /cloud/i], ['pt', /nuvem/i], ['it', /cloud/i], ['zh', /云/], ['ja', /クラウド/]])('the shipped guide (%s) only speaks of it with the feature on', async (lang, cloud) => {
+      fs.rmSync(guideRoot, { recursive: true })
+      const pages = async (): Promise<string[]> => (await categoriesOf(lang)).flatMap(({ slug, docs }) => docs.map((doc) => `${slug}/${doc.slug}`))
+      const speaking = async (): Promise<string[]> => {
+        const found: string[] = []
+        for (const page of await pages()) if (!OTHER_CLOUDS.includes(page) && cloud.test((await get(`/docs/${page}`, { lang })).body.content)) found.push(page)
+        return found
+      }
+      expect(await speaking()).toEqual([])
+      const without = await pages()
+      vi.stubEnv('SPECRAILS_CLOUD_PROFILES', 'true')
+      const section = (await pages()).filter((page) => !without.includes(page))
+      expect(section.length).toBeGreaterThan(0)
+      for (const page of section) expect(page).toMatch(/^cloud\//)
+      expect(await speaking()).toEqual(expect.arrayContaining(section))
+    })
+  })
+
   // ── Heading anchors and search ───────────────────────────────────────────
 
   describe('heading anchors and GET /docs/search', () => {
@@ -360,6 +418,13 @@ describe('docs-router', () => {
       expect(fenced.body.results).toEqual([])
       const empty = await request(buildApp()).get('/docs/search').query({ q: '  ' })
       expect(empty.body.results).toEqual([])
+    })
+
+    it('takes both apostrophes as the same', async () => {
+      writeDoc(guideRoot, 'fr', 'building', '1-rails.md', "# Rails\n\n## Quand un rail s'arrête\n\n## L’ordre des Specs\n")
+      const found = async (q: string) => (await request(buildApp()).get('/docs/search').query({ q, lang: 'fr' })).body.results.map((result: { heading: string }) => result.heading)
+      expect([await found("s'arrête"), await found('s’arrête')]).toEqual([["Quand un rail s'arrête"], ["Quand un rail s'arrête"]])
+      expect(await found("l'ordre")).toEqual(['L’ordre des Specs'])
     })
 
     it('searches the requested language and falls back to English per page', async () => {

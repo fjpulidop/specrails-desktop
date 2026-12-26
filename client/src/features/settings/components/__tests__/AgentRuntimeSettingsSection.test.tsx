@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
-import { render, screen, fireEvent, act, within } from '../../../../test-utils'
+import { render, screen, fireEvent, act, waitFor, within } from '../../../../test-utils'
 import { AgentRuntimeSettingsSection } from '../AgentRuntimeSettingsSection'
 import { formatVerificationCommand, parseVerificationCommand, type ProjectChecks } from '../../lib/agent-runtime'
 import type { DesktopProject } from '../../../../hooks/useDesktop'
@@ -198,5 +198,48 @@ describe('AgentRuntimeSettingsSection', () => {
     const saved = putBodies().at(-1)!
     expect(saved.setup).toEqual([{ repositoryId: 'primary-p1', key: 'browsers', label: 'Browsers', command: 'npx', args: ['playwright', 'install', 'chromium'], timeoutMs: 600000 }])
     expect(saved.verification).toEqual(config.verification)
+  })
+
+  describe('checks that came from elsewhere and nobody accepted here', () => {
+    const run = (word: string) => ({ repositoryId: 'primary-p1', command: 'npm', args: [word] })
+    const waitingFor = (id: string, word: string) => ({ ...snapshot({ verification: [run(word)], setup: [] }, true, true),
+      waiting: { id, from: { computer: 'Studio' }, inUse: { verification: [run('test')], setup: [] }, commands: [{ list: 'verification', line: `npm ${word}` }] } })
+
+    it('shows the new ones, where they came from and what runs meanwhile, and accepts exactly the ones that were read', async () => {
+      const user = userEvent.setup(), accepted: unknown[] = []
+      let now: ReturnType<typeof snapshot> = waitingFor('w1', 'lint'), next = now
+      global.fetch = vi.fn().mockImplementation(async (url: string, init?: RequestInit) => {
+        if (!String(url).endsWith('/accept')) return response(now)
+        accepted.push(JSON.parse(String(init?.body)))
+        if (now === next) { next = snapshot(now.config, true, true); return response(next) }
+        now = next
+        return { ...response({ error: 'checks_changed' }, false), status: 409 } as Response
+      })
+      render(<AgentRuntimeSettingsSection />)
+      const waiting = await screen.findByTestId('checks-waiting')
+      expect(waiting).toHaveTextContent('New commands from Studio')
+      expect(within(waiting).getAllByRole('listitem').map((row) => row.textContent)).toEqual(['npm lint', 'npm test'])
+      // The editor has the new ones, which are what the other computers have too.
+      expect(screen.getByLabelText('Command')).toHaveValue('npm lint')
+      // Others came while the person was reading: nothing is accepted, and those are shown.
+      next = waitingFor('w2', 'deploy')
+      await user.click(screen.getByTestId('checks-accept'))
+      expect(await within(waiting).findByRole('alert')).toHaveTextContent('They changed while you were reading them')
+      await waitFor(() => expect(screen.getByLabelText('Command')).toHaveValue('npm deploy'))
+      await user.click(screen.getByTestId('checks-accept'))
+      await waitFor(() => expect(screen.queryByTestId('checks-waiting')).not.toBeInTheDocument())
+      expect(accepted).toEqual([{ id: 'w1' }, { id: 'w2' }])
+      expect(putBodies()).toEqual([])
+    })
+
+    it('goes on with the ones that run here by writing them again, for every computer', async () => {
+      const user = userEvent.setup()
+      global.fetch = vi.fn().mockImplementation(async (_url: string, init?: RequestInit) => response(init?.method === 'PUT' ? snapshot(JSON.parse(String(init.body)) as ProjectChecks, true, true) : waitingFor('w1', 'lint')))
+      render(<AgentRuntimeSettingsSection />)
+      await user.click(await screen.findByTestId('checks-keep'))
+      await waitFor(() => expect(screen.queryByTestId('checks-waiting')).not.toBeInTheDocument())
+      expect(putBodies()).toEqual([{ verification: [run('test')], setup: [] }])
+      expect(screen.getByLabelText('Command')).toHaveValue('npm test')
+    })
   })
 })

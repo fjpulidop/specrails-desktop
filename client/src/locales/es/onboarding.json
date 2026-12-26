@@ -1,23 +1,23 @@
 {
   "entry": {
     "try": "Pruébalo en un proyecto de ejemplo",
-    "cost": "Mirar es gratis. Ejecutar una spec cuesta unos {{usd}} (≈ estimación).",
+    "cost": "Mirar es gratis. Construir una Spec cuesta unos {{usd}} (≈ estimación).",
     "local": "Mirar es gratis. Se ejecuta en tu motor local, sin coste de API.",
     "recordedOnly": "Aún no hay ningún proveedor de IA listo, así que puedes ver una ejecución grabada."
   },
   "dialog": {
     "title": "Prueba Specrails en un proyecto de ejemplo",
-    "description": "Un juego pequeño y tres specs ya escritas. Verás una spec construirse en un raíl y entregarse, sin tocar tu propio código.",
+    "description": "Un juego pequeño y tres Specs ya escritas. Verás una Spec construirse en un rail y entregarse, sin tocar tu propio código.",
     "gets": {
       "repo": "Un pequeño juego web ({{name}}) en su propio repositorio git",
-      "specs": "Tres specs ya escritas en tu tablero",
-      "nothingRuns": "No se ejecuta nada hasta que pulses Ejecutar"
+      "specs": "Tres Specs ya escritas en tu tablero",
+      "nothingRuns": "No se construye nada hasta que tú lo digas"
     },
     "folder": "Carpeta",
     "folderHint": "Se crea aquí, dentro de tu carpeta personal. Una carpeta existente nunca se sobrescribe.",
     "choose": "Elegir carpeta",
     "chooseTitle": "Elige dónde crear el ejemplo",
-    "runLater": "Cuando ejecutes una spec más adelante",
+    "runLater": "Cuando construyas una Spec más adelante",
     "localAlso": "Tu motor local ({{engine}}) también está disponible, sin coste de API.",
     "noProvider": "Aún no hay ningún proveedor de IA listo. Puedes crear el ejemplo y ver una ejecución grabada.",
     "notSignedIn": "Tu proveedor de IA está instalado pero no ha iniciado sesión. Puedes crear el ejemplo y ver una ejecución grabada.",
@@ -35,7 +35,7 @@
     "plan": "Usa tu plan, sin cargo adicional · {{time}} (estimación)",
     "metered": "≈ {{usd}} · {{time}} (estimación)",
     "unknown": "≈ {{usd}} si se factura por uso · {{time}} (estimación)",
-    "using": "{{model}} en {{provider}}"
+    "using": "Con {{model}}"
   },
   "guide": {
     "label": "Guía del proyecto de ejemplo",
@@ -50,8 +50,8 @@
   },
   "steps": {
     "spec": {
-      "title": "La spec",
-      "body": "Estas tres specs están escritas para ti. Cada una dice qué construir y cómo saber que está terminada."
+      "title": "La Spec",
+      "body": "Estas tres Specs están escritas para ti. Cada una dice qué construir y cómo saber que está terminada."
     },
     "rail": {
       "title": "El rail",
@@ -59,21 +59,23 @@
     },
     "review": {
       "title": "La revisión",
-      "body": "Nada se fusiona solo. Cuando el rail entrega, el pull request de la Spec te espera: tú decides qué pasa con él."
+      "body": "Nada se fusiona solo. El ejemplo no tiene remoto, así que el cambio terminado te espera en su propia rama. En un proyecto que sí lo tiene, te espera como pull request."
     }
   },
   "run": {
-    "noProvider": "No hay ningún proveedor de IA listo en este equipo, así que aún no es posible una ejecución real. Una ejecución grabada muestra el mismo recorrido.",
+    "noProvider": "No hay ningún proveedor de IA listo en este ordenador, así que aún no es posible una ejecución real. Una ejecución grabada muestra el mismo recorrido.",
     "notSignedIn": "Tu proveedor de IA no ha iniciado sesión, así que aún no es posible una ejecución real. Una ejecución grabada muestra el mismo recorrido.",
     "watchRecording": "Ver una ejecución grabada",
     "recheck": "Comprobar de nuevo",
     "recordingNote": "Es una grabación: no se ejecuta nada y no se cobra nada.",
     "started": "Iniciada. Tarda unos {{low}}–{{high}} min; síguela en el rail.",
-    "cta": "Ejecutar la primera spec",
+    "delivered": "Entregada: cada criterio tiene su prueba. Abre la Spec para verla.",
+    "stopped": "Se ha parado antes de terminar. Abre la Spec para ver por qué y seguir.",
+    "cta": "Construir la primera Spec",
     "launching": "Iniciando…",
     "overBudget": "Ya se alcanzó el límite diario. Súbelo en Analíticas ▸ Límites de gasto y vuelve a intentarlo.",
-    "failed": "No se pudo lanzar la spec. Vuelve a intentarlo.",
-    "failedDetail": "No se pudo lanzar la spec: {{detail}}"
+    "failed": "No se pudo lanzar la Spec. Vuelve a intentarlo.",
+    "failedDetail": "No se pudo lanzar la Spec: {{detail}}"
   },
   "pill": {
     "label": "Proyecto de ejemplo",
@@ -96,24 +98,23 @@
   },
   "recording": {
     "title": "Una ejecución grabada",
-    "description": "Cómo se construye la primera spec, desde la spec hasta su entrega.",
+    "description": "Cómo se construye la primera Spec, desde la Spec hasta su entrega.",
     "badge": "Grabación: no se está ejecutando nada y no se cobra nada",
     "logLabel": "Registro de la ejecución grabada",
     "lines": {
       "setup": "Copia lista en su propia rama",
-      "specPhase": "El agente lee la spec y planifica el cambio",
-      "specDone": "Plan listo para «Añadir un botón Reiniciar»",
+      "specPhase": "El agente lee la Spec y el proyecto",
       "implementPhase": "Construyendo el cambio",
-      "implementDone": "La compilación pasa · 4 archivos modificados",
-      "testPhase": "Probando cada criterio de aceptación",
-      "testDone": "5 pruebas pasan",
+      "implementDone": "Cambio escrito · 4 archivos modificados",
+      "testPhase": "Demostrando cada criterio de aceptación",
+      "testDone": "3 de 3 criterios demostrados · {{tests}} tests pasan",
       "reviewPhase": "Revisión independiente del cambio",
-      "shipped": "Entregada · el pull request espera tu revisión"
+      "shipped": "Entregada · el cambio espera en su propia rama"
     },
     "delivery": {
-      "title": "Pull request (grabado)",
-      "summary": "{{tests}} pruebas pasan · todos los criterios de aceptación probados. El cambio está listo para tu decisión.",
-      "decision": "De verdad, el pull request de la spec te espera aquí: tú decides qué pasa con él. Nada se integra sin ti."
+      "title": "La entrega (grabada)",
+      "summary": "{{tests}} tests pasan · todos los criterios de aceptación demostrados. El cambio está listo para tu decisión.",
+      "decision": "El ejemplo no tiene remoto, así que su cambio espera en su propia rama. En un proyecto que sí lo tiene, espera como pull request: tú decides qué pasa con él. Nada se fusiona sin ti."
     },
     "replay": "Repetir",
     "close": "Cerrar"
@@ -139,7 +140,7 @@
     "mission": {
       "welcome": {
         "title": "Te damos la bienvenida",
-        "body": "Dile a un agente qué quieres construir, poneos de acuerdo y revisa el resultado antes de integrarlo. Este recorrido corto te enseña dónde está todo."
+        "body": "Dile a un agente qué quieres construir, poneos de acuerdo y revisa el resultado antes de que se fusione nada. Este recorrido corto te enseña dónde está todo."
       },
       "beyond": {
         "title": "Lo que Specrails añade a tu CLI",
@@ -159,7 +160,7 @@
           },
           "delivery": {
             "title": "Entregado como PR",
-            "body": "El trabajo termina en una pull request revisada o en un merge local, nunca en un push por sorpresa."
+            "body": "El trabajo termina en una pull request revisada o, si el proyecto no tiene remoto, en un commit en su propia rama. Nada se fusiona sin ti."
           }
         }
       },
@@ -173,7 +174,7 @@
       },
       "start": {
         "title": "¿No sabes por dónde empezar?",
-        "body": "Empieza por un problema: el agente acuerda contigo qué construir y lo deja por escrito como un Intent. Guardado, se convierte en una Spec, que se construye contigo o sola en un raíl."
+        "body": "Empieza por un problema: el agente acuerda contigo qué construir y lo deja por escrito como un Intent. Guardado, se convierte en una Spec, que se construye contigo o sola en un rail."
       },
       "projects": {
         "title": "Tus proyectos y misiones",
@@ -181,12 +182,12 @@
       },
       "panel": {
         "title": "El trabajo, de cerca",
-        "body": "Este panel lateral muestra los raíles, specs, costes, navegador, terminal y archivos del proyecto sin salir de la misión.",
-        "bodyGuided": "Este panel lateral muestra los costes, navegador, terminal y archivos del proyecto sin salir de la misión. Las specs y los raíles se suman cuando los tengas."
+        "body": "Este panel lateral muestra los rails, Specs, costes, navegador, terminal y archivos del proyecto sin salir de la misión.",
+        "bodyGuided": "Este panel lateral muestra los costes, navegador, terminal y archivos del proyecto sin salir de la misión. Las Specs y los rails se suman cuando los tengas."
       },
       "topbar": {
         "title": "Lo demás, aquí arriba",
-        "body": "De izquierda a derecha: lo que se está ejecutando, los costes, tu móvil con Companion, la ayuda, los ajustes y claro u oscuro. La bandeja reúne lo que espera tu decisión."
+        "body": "De izquierda a derecha: lo que se está ejecutando, los costes, tu móvil con Companion, la ayuda, los ajustes y claro u oscuro. Pendientes reúne lo que espera tu decisión."
       },
       "footer": {
         "title": "Tenlo controlado",
@@ -194,25 +195,25 @@
       },
       "modes": {
         "title": "Y también hay un Tablero",
-        "body": "Misión es para conversar. El Tablero muestra el mismo trabajo como specs y rails, y tiene su propio recorrido la primera vez que lo abres. Para encontrar cualquier cosa, pulsa {{search}}."
+        "body": "Misión es para conversar. El Tablero muestra el mismo trabajo como Specs y rails, y tiene su propio recorrido la primera vez que lo abres. Para encontrar cualquier cosa, pulsa {{search}}."
       }
     },
     "board": {
       "specs": {
         "title": "Esto es el Tablero",
-        "body": "El mismo proyecto, como una lista de specs. Una spec dice qué construir y cómo saber que está terminado. Arriba puedes filtrarlas por estado."
+        "body": "El mismo proyecto, como una lista de Specs. Una Spec dice qué construir y cómo saber que está terminado. Arriba puedes filtrarlas por estado."
       },
       "newSpec": {
-        "title": "Añade una spec",
-        "body": "Describe una idea y deja que la IA escriba la spec, o escríbela tú."
+        "title": "Empieza una Spec hablando",
+        "body": "Abre una misión en este proyecto. Di lo que quieres: el agente lo pone por escrito contigo y, cuando digas que sí, es una Spec en este Tablero."
       },
       "rail": {
         "title": "Los rails hacen el trabajo",
-        "body": "Aquí aparecen las Specs que se construyen solas, en raíles: cada una con su estado, su tiempo y gasto frente a su límite y la última línea del supervisor."
+        "body": "Aquí aparecen las Specs que se construyen solas, en rails: cada una con su estado, su tiempo y gasto frente a su límite y la última línea del supervisor."
       },
       "review": {
         "title": "Tú tienes la última palabra",
-        "body": "Cuando un raíl entrega, el pull request de la Spec te espera. Cuando uno se detiene, la bandeja dice por qué y qué puedes hacer."
+        "body": "Cuando un rail entrega, la pull request de la Spec te espera. Cuando uno se detiene, Pendientes dice por qué y qué puedes hacer."
       },
       "pages": {
         "title": "El resto del proyecto",
@@ -231,8 +232,8 @@
     "dismiss": "Ocultar este consejo",
     "hint": {
       "mission": "Una misión es tu chat: la misma conversación que en tu CLI, con tu repositorio y todo su historial.",
-      "spec": "Una spec es el prompt que pegarías, por escrito y con criterios de aceptación que un rail construye y comprueba.",
-      "rail": "Un raíl es una sesión que dejas en marcha: el agente construye una spec solo, dentro de sus reglas, hasta entregarla."
+      "spec": "Una Spec es el prompt que pegarías, por escrito y con criterios de aceptación que un rail construye y comprueba.",
+      "rail": "Un rail es una sesión que dejas en marcha: el agente construye una Spec solo, dentro de sus reglas, hasta entregarla."
     }
   }
 }

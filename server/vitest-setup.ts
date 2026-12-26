@@ -3,28 +3,46 @@ import os from 'os'
 import path from 'path'
 import type { Server } from 'node:http'
 import request from 'supertest'
+import { vi } from 'vitest'
 
-// Supertest starts fixtures on the default (usually IPv6) wildcard socket but
-// builds an IPv4 URL. On hosts with separate port namespaces that URL can reach
-// an unrelated local service. Connect to the family actually owned by the fixture.
-// Keep Supertest responsible for starting and closing its ephemeral servers.
+// Supertest starts an app on every address (`::`) for each request, and asks it on `127.0.0.1`. macOS also gives such a
+// server a port that another program has on one address only (a CLI waiting for its sign-in listens on `127.0.0.1` and on
+// `[::1]`), and then that program gets the request. So an app is started on the very address that the request goes to:
+// there no port is given that somebody has. Supertest still closes it. A server that a test started by itself on every
+// address is asked in the family that it owns.
 const transportMarker = Symbol.for('specrails.supertest.address-family')
+type Done = (error: unknown, response: unknown) => void
 const testPrototype = request.Test.prototype as unknown as {
+  url: string
+  _server?: Server
   serverAddress(server: Server, path: string): string
+  end(done?: Done): unknown
   [transportMarker]?: boolean
 }
 if (!testPrototype[transportMarker]) {
-  const serverAddress = testPrototype.serverAddress
+  const { serverAddress, end } = testPrototype
+  const toStart = new WeakMap<object, { server: Server; path: string }>()
   testPrototype.serverAddress = function (server, requestPath) {
-    const original = serverAddress.call(this, server, requestPath)
     const address = server.address()
-    if (address && typeof address !== 'string' && address.family === 'IPv6'
+    if (!address) { toStart.set(this, { server, path: requestPath }); return `http://127.0.0.1${requestPath}` }
+    const original = serverAddress.call(this, server, requestPath)
+    if (typeof address !== 'string' && address.family === 'IPv6'
       && (address.address === '::' || address.address === '::1')) {
       const url = new URL(original)
       url.hostname = '[::1]'
       return url.toString()
     }
     return original
+  }
+  testPrototype.end = function (done) {
+    const own = toStart.get(this)
+    if (!own) return end.call(this, done)
+    toStart.delete(this)
+    this._server = own.server.listen(0, '127.0.0.1', () => {
+      this.url = serverAddress.call(this, own.server, own.path)
+      end.call(this, done)
+    })
+    return this
   }
   testPrototype[transportMarker] = true
 }
@@ -58,3 +76,12 @@ for (const key of Object.keys(process.env)) {
  * host's real home). Tests that need a specific home override it per-test.
  */
 process.env.SPECRAILS_REGISTRY_HOME = mkdtempSync(path.join(os.tmpdir(), 'specrails-desktop-test-home-'))
+
+/**
+ * No test starts the developer's own assistant. An Intent that an agent presents is read in that same call, so any
+ * suite that posts one would. A test where it is read says what the reader answers, by mocking this itself.
+ */
+vi.mock('./modules/harness/runtime/pure-model', async original => ({
+  ...await original<typeof import('./modules/harness/runtime/pure-model')>(),
+  runPureModel: () => Promise.reject(new Error('A test has to say what the model answers: mock runPureModel.')),
+}))

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { applyWorkspacePlan, previewWorkspacePlan } from '../../features/missions/lib/workspace-plan'
-import { createAgentConversation, getAgentConversation, patchAgentConversation, sendAgentMessage } from '../../features/missions/lib/agent-api'
+import { createAgentConversation, getAgentConversation, sendAgentMessage } from '../../features/missions/lib/agent-api'
 import { specApi } from '../../features/specs/lib/spec-record-api'
 import en from '../../locales/en/agent.json'
 import es from '../../locales/es/agent.json'
@@ -46,14 +46,15 @@ describe('the Projects scene', () => {
     expect(applied).toMatchObject({ projectName: 'Entregas', created: true })
     expect(heard.filter(message => message.type === 'repository.clone_progress').length).toBeGreaterThan(2)
     expect((await getAgentConversation(MISSION)).messages.find(row => row.id === PLAN)?.intents).toMatchObject([{ kind: 'workspace-plan', status: 'accepted' }])
-    await patchAgentConversation(MISSION, { pinnedProjectId: applied.projectId })
-    await sendAgentMessage(MISSION, 'Listo, continúa.')
     await quiet(MISSION)
-    const { projectId } = applied
+    const { projectId } = applied, { conversation, messages } = await getAgentConversation(MISSION)
+    // Specrails tells the agent: nothing is written in the person's name.
+    expect(conversation.pinned_project_id).toBe(projectId)
+    expect(messages.filter(({ role }) => role === 'user').map(({ context_refs }) => context_refs?.[0]?.label)).toEqual([undefined, 'Specrails'])
     expect((await specApi.summaries(projectId)).map(record => record.id)).toEqual([1])
-    await specApi.accept(projectId, 1)
-    await specApi.save(projectId, 1)
-    await specApi.start(projectId, 1, 'live', MISSION)
+    const { summary } = await specApi.standing(projectId, 1)
+    expect(summary.intent).toMatchObject({ stage: 'ready', asks: 0 })
+    expect(await specApi.agree(projectId, 1, { then: 'live', seen: summary.intent!.version })).toMatchObject({ started: { mode: 'live', conversationId: MISSION } })
     await quiet(MISSION)
     await specApi.deliver(projectId, 1)
     const { record } = await specApi.standing(projectId, 1)
@@ -79,9 +80,37 @@ describe('the Projects scene', () => {
     expect(projectWorld.list()).toHaveLength(2)
   })
 
+  it('starts a new repository with its first commit, and nothing in it but its name', async () => {
+    const { path } = await post('/api/repositories/create', { destination: '/Users/demo/code/pistas', name: 'Pistas' }) as { path: string }
+    const { project } = await post('/api/projects', { path, name: 'Pistas' }) as { project: { id: string } }
+    expect(projectWorld.git(project.id).lastCommit.subject).toBe('Initial commit')
+    const { entries } = await (await fetch(`/api/projects/${project.id}/code/tree`)).json() as { entries: Array<{ path: string }> }
+    expect(entries.map(entry => entry.path)).toEqual(['README.md'])
+    const another = projectWorld.list()[0]!.id
+    expect(projectWorld.git(another).lastCommit.subject).not.toBe('Initial commit')
+  })
+
   it('starts a mission that looks for its project with the words of the app', async () => {
     const created = await createAgentConversation({ pinnedProjectId: null, opening: { kind: 'workspace', text: 'Hola' } })
     expect(created.pinned_project_id).toBeNull()
     expect((await getAgentConversation(created.id)).messages).toMatchObject([{ role: 'assistant', content: 'Hola' }])
+  })
+
+  it('answers in such a mission with a workspace to approve, whatever the idea, and goes on to its Intent', async () => {
+    const { id } = await createAgentConversation({ pinnedProjectId: null, opening: { kind: 'workspace', text: 'Hola' } })
+    const used = async () => ((await (await fetch(`/api/agent/conversations/${id}/usage`)).json()) as { totals: { processedTokens: number } }).totals.processedTokens
+    expect(await used()).toBe(0)
+    await sendAgentMessage(id, 'Quiero una tienda de discos')
+    await quiet(id)
+    expect(await used()).toBeGreaterThan(0)
+    const card = (await getAgentConversation(id)).messages.at(-1)!
+    expect(card.content).toContain(projectsSceneText('es').example)
+    const applied = await applyWorkspacePlan(id, card.id, 0, { include: [0, 1, 2], destinations: {}, projectName: 'Entregas' }, {})
+    await quiet(id)
+    expect((await specApi.standing(applied.projectId, 1)).record).toMatchObject({ state: 'intent', conversationId: id })
+    // Once it is there, neither this mission nor the one the scene opens with writes it again.
+    await sendAgentMessage(MISSION, 'Y otra cosa')
+    await quiet(MISSION)
+    expect((await getAgentConversation(MISSION)).messages.at(-1)!.content).toBe(projectsSceneText('es').anything)
   })
 })

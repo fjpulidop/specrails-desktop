@@ -8,6 +8,11 @@ export function isSpecRecordUpdated(raw: unknown): raw is SpecRecordUpdatedMessa
   const msg = raw as Partial<SpecRecordUpdatedMessage> | null
   return !!msg && msg.type === 'spec_record_updated' && typeof msg.projectId === 'string' && typeof msg.ticketId === 'number' && !!msg.summary
 }
+/** A Spec changed, or its card went to the trash or came back from it: a list of the Specs under way is read again. */
+export function isSpecMoved(raw: unknown): raw is { projectId: string } {
+  const msg = raw as { type?: unknown; projectId?: unknown } | null
+  return isSpecRecordUpdated(raw) || (!!msg && (msg.type === 'ticket_created' || msg.type === 'ticket_deleted') && typeof msg.projectId === 'string')
+}
 
 /** The summaries of a project's Specs, by spec id. Empty until loaded. */
 export function useSpecSummaries(projectId: string | null): SpecSummaries {

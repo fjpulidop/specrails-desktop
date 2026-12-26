@@ -5,19 +5,11 @@
     "medium": "Medium",
     "low": "Low"
   },
-  "ticketStatus": {
-    "todo": "Todo",
-    "inProgress": "In progress",
-    "done": "Done",
-    "cancelled": "Cancelled",
-    "draft": "Draft",
-    "onReview": "On review"
-  },
   "source": {
     "manual": "Created manually",
     "productBacklog": "From product backlog",
-    "proposeSpec": "From spec proposal",
-    "getBacklogSpecs": "From backlog specs",
+    "proposeSpec": "From Spec proposal",
+    "getBacklogSpecs": "From backlog Specs",
     "freePrompt": "From raw prompt",
     "mission": "From a mission",
     "mcp": "From an MCP client",
@@ -29,7 +21,7 @@
     "status": "Status",
     "priority": "Priority",
     "labels": "Labels",
-    "markdownPlaceholder": "Markdown description...",
+    "markdownPlaceholder": "Markdown description…",
     "supportsMarkdown": "Supports markdown",
     "removeLabel": "Remove label {{label}}"
   },
@@ -42,16 +34,16 @@
     "moreActions": "More actions",
     "toast": {
       "updated": "Spec updated",
-      "updateFailed": "Failed to update spec",
-      "deleteFailed": "Failed to delete spec"
+      "updateFailed": "Failed to update Spec",
+      "deleteFailed": "Failed to delete Spec"
     },
     "compare": "Compare",
-    "compareTooltip": "Compare with another spec",
+    "compareTooltip": "Compare with another Spec",
     "doneEditing": "Done editing",
-    "addDescription": "Add a description...",
+    "addDescription": "Add a description…",
     "prerequisites": "Prerequisites",
     "addLabel": "Add label",
-    "addLabelPlaceholder": "Add label...",
+    "addLabelPlaceholder": "Add label…",
     "effort": "Effort",
     "assignee": "Assignee"
   },
@@ -61,7 +53,7 @@
   },
   "contextMenu": {
     "ariaLabel": "Spec actions",
-    "deleteTicket": "Delete spec",
+    "deleteTicket": "Delete Spec",
     "changeStatus": "Change status",
     "statusOptions": "Status options",
     "setPriority": "Set priority",
@@ -69,66 +61,21 @@
   },
   "comparePicker": {
     "title": "Compare with…",
-    "count": "({{n}} specs)",
-    "searchPlaceholder": "Search specs…",
-    "noMatches": "No matching specs",
-    "empty": "No other specs to compare"
-  },
-  "spendingLine": {
-    "ariaLabel": "View spec spending in Analytics",
-    "turns_one": "{{count}} agent turn",
-    "turns_other": "{{count}} agent turns",
-    "turnsAtLeast_one": "{{count}}+ agent turn",
-    "turnsAtLeast_other": "{{count}}+ agent turns",
-    "active": "{{duration}} active",
-    "breakdownItem": "{{n}} {{label}}",
-    "estimatedTooltip": "Estimated from the local pricing table — this provider does not report cost natively.",
-    "costUnavailableTooltip": "None of this spec's invocations exposed cost telemetry.",
-    "costPartiallyUnavailableTooltip": "Known cost subtotal only; some invocations did not expose cost telemetry.",
-    "turnsUnavailableTooltip": "Turn telemetry is unavailable for this spec.",
-    "turnsPartiallyUnavailableTooltip": "Known turn subtotal only; some invocations did not expose turn telemetry."
+    "count": "({{n}} Specs)",
+    "searchPlaceholder": "Search Specs…",
+    "noMatches": "No matching Specs",
+    "empty": "No other Specs to compare"
   },
   "toasts": {
-    "newTicket": "New spec: {{title}}",
-    "newTicketsAdded_one": "{{count}} new spec added from product discovery",
-    "newTicketsAdded_other": "{{count}} new specs added from product discovery"
+    "newTicket": "New Spec: {{title}}",
+    "newTicketsAdded_one": "{{count}} new Spec added",
+    "newTicketsAdded_other": "{{count}} new Specs added"
   },
   "intent": {
-    "title": "Intent",
-    "add": "Add the intent: the problem, the outcome and how you will know",
-    "addShort": "Add intent",
-    "editorHint": "Describe the problem, not the solution. Agents derive the how from this.",
-    "save": "Save intent",
-    "problem": "Problem",
-    "outcome": "Outcome sought",
-    "hypothesis": "Hypothesis (optional)",
-    "successSignals": "How we will know",
-    "affects": "Who and what it affects",
-    "constraints": "Constraints",
-    "openQuestions": "Open questions",
-    "questionsAnswered_one": "Questions · {{count}} answered",
-    "questionsAnswered_other": "Questions · {{count}} answered",
-    "onePerLine": "One per line",
-    "required": "Required",
-    "problemPlaceholder": "What is wrong today, for whom, and when it hurts",
-    "outcomePlaceholder": "What is true once this is solved",
-    "hypothesisPlaceholder": "We believe … will produce …; we will know when …",
-    "successSignalsPlaceholder": "Observable signals that the outcome happened",
-    "affectsPlaceholder": "People, teams, screens or systems",
-    "constraintsPlaceholder": "Limits any solution must respect",
-    "questionPlaceholder": "What nobody knows yet",
-    "answerPlaceholder": "Answer (leave empty while open)",
-    "questionLabel": "Open question {{n}}",
-    "answerLabel": "Answer",
-    "answerAria": "Answer to open question {{n}}",
-    "removeQuestion": "Remove open question {{n}}",
-    "addQuestion": "Add open question",
-    "unanswered": "Open",
-    "openCount_one": "{{count}} open question",
-    "openCount_other": "{{count}} open questions"
+    "title": "Intent"
   },
   "split": {
-    "label": "Compare specs",
+    "label": "Compare Specs",
     "resize": "Resize panels"
   }
 }

@@ -8,7 +8,7 @@
     "fileSummary": "Riepiloghi file",
     "loop": "Loop (precedenti)",
     "chatSidebar": "Chat",
-    "specLauncher": "Avvio spec",
+    "specLauncher": "Avvio Spec",
     "proposal": "Proposta",
     "agentStudio": "Agent Studio",
     "setup": "Configurazione",
@@ -31,10 +31,10 @@
   "runs_one": "{{count}} invocazione",
   "runs_other": "{{count}} invocazioni",
   "page": {
-    "title": "Analytics",
-    "subtitle": "Dove va la spesa: costo, token e attività per modello, spec e motore.",
+    "title": "Statistiche",
+    "subtitle": "Dove va la spesa: costo, token e attività per modello, Spec e motore.",
     "all": "Tutti",
-    "engine": "Engine",
+    "engine": "Motore",
     "failedToLoad": "Impossibile caricare le analisi. Riprova.",
     "modelChip": "Modello: {{model}}",
     "clearModelFilter": "Rimuovi filtro modello",
@@ -43,7 +43,7 @@
     "categoryFilterAria": "Filtra per categoria",
     "surfaceChip": "Superficie: {{surface}}",
     "clearSurfaceFilter": "Rimuovi filtro superficie",
-    "ticketChipLabel": "spec #{{id}}",
+    "ticketChipLabel": "Spec #{{id}}",
     "allEngines": "Tutti i motori",
     "period": "Periodo"
   },
@@ -55,7 +55,7 @@
     "costUnavailableTooltip": "Il provider ha completato queste invocazioni senza esporre telemetria sufficiente per determinarne il costo.",
     "trackingStarted": "Tracciamento iniziato il {{date}}",
     "trackingStartedFallback": "Il tracciamento inizia alla prima invocazione",
-    "emptyState": "Ancora nessuna invocazione per questa finestra di filtri.",
+    "emptyState": "Ancora nessuna invocazione in questo periodo.",
     "segmentTitle": "{{label}}: {{value}}",
     "apiEquivalent": "Stima equivalente in API",
     "statInvocations": "Invocazioni",
@@ -67,10 +67,22 @@
     "withoutUsage_one": "{{count}} di {{total}} invocazioni senza uso di token.",
     "withoutUsage_other": "{{count}} di {{total}} invocazioni senza uso di token."
   },
+  "computers": {
+    "title": "Per computer",
+    "label": "Quali computer",
+    "all": "Tutti i computer",
+    "here": "Questo computer",
+    "another": "Un altro computer",
+    "others": "Altri computer",
+    "hereBefore": "Questo computer, prima",
+    "hereBeforeHint": "Speso su questo computer prima che Specrails o il progetto venisse configurato di nuovo. I dettagli non sono più qui, solo quanto è costato.",
+    "leftOut": "Questa è solo la spesa di questo computer. Anche gli altri tuoi computer hanno speso in questo progetto, ma non si sa quanto corrisponda a questi filtri.",
+    "onlyHere": "Da qui in poi, solo questo computer: gli altri tuoi computer condividono quanto hanno speso, non ogni invocazione."
+  },
   "providerCard": {
     "title": "Per provider",
     "description": "<tilde>~</tilde> = stimato dai prezzi locali.",
-    "noCost": "Ancora nessun costo registrato in questa finestra.",
+    "noCost": "Ancora nessun costo registrato in questo periodo.",
     "segmentTitle": "{{label}}: {{value}} ({{count}})",
     "costUnavailable": "costo non disponibile",
     "costUnavailableTooltip": "Questo provider è stato eseguito ma il suo modello non è nella tabella prezzi, quindi non è stato possibile calcolare alcun costo.",
@@ -104,14 +116,14 @@
     "costPartiallyUnavailable_other": "Il grafico include solo invocazioni con prezzo; {{count}} invocazioni non hanno un costo disponibile."
   },
   "topTickets": {
-    "title": "Top spec",
-    "empty": "Nessuna attività sulle spec in questo periodo.",
+    "title": "Top Spec",
+    "empty": "Nessuna attività sulle Spec in questo periodo.",
     "unattributed": "Non attribuito",
-    "deletedTicket": "spec eliminata #{{id}}",
+    "deletedTicket": "Spec eliminata #{{id}}",
     "costUnavailable": "costo non disponibile",
-    "costUnavailableTooltip": "Nessuna invocazione di questa spec ha esposto telemetria dei costi.",
+    "costUnavailableTooltip": "Nessuna invocazione di questa Spec ha esposto telemetria dei costi.",
     "costPartiallyUnavailable": "non disponibili: {{count}}",
-    "costPartiallyUnavailableTooltip": "Solo il subtotale noto; alcune invocazioni di questa spec non hanno un costo disponibile."
+    "costPartiallyUnavailableTooltip": "Solo il subtotale noto; alcune invocazioni di questa Spec non hanno un costo disponibile."
   },
   "table": {
     "title": "Tutte le invocazioni",
@@ -160,7 +172,7 @@
     "failed": "Esportazione non riuscita"
   },
   "desktop": {
-    "title": "Analytics di Desktop",
+    "title": "Statistiche di Desktop",
     "refreshAria": "Aggiorna le analytics",
     "failedToLoad": "Impossibile caricare le analisi di Desktop. Prova ad aggiornare.",
     "totalCost": "Costo totale",
@@ -180,7 +192,7 @@
     "costPartiallyUnavailable_one": "Subtotale dei costi noti; invocazioni senza costo: {{count}}.",
     "costPartiallyUnavailable_other": "Subtotale dei costi noti; invocazioni senza costo: {{count}}.",
     "homeAndBlueprint": "Senza progetto",
-    "homeAndBlueprintHint": "Turni dell’agente non legati a un progetto caricato: missioni senza progetto e chat precedenti di Blueprint e Builder.",
+    "homeAndBlueprintHint": "Turni dell’agente non legati a un progetto caricato, come quelli delle missioni senza progetto.",
     "agentTurns_one": "{{count}} turno dell’agente",
     "agentTurns_other": "{{count}} turni dell’agente"
   },
@@ -194,7 +206,7 @@
   "categories": {
     "implementation": {
       "label": "Implementazione",
-      "why": "Costruire Spec, e i job e loop precedenti"
+      "why": "Costruire Spec"
     },
     "missions": {
       "label": "Missioni",
@@ -202,7 +214,7 @@
     },
     "specs": {
       "label": "Spec",
-      "why": "Scrivere e rifinire spec"
+      "why": "Scrivere e rifinire Spec"
     },
     "code": {
       "label": "Codice",
@@ -249,9 +261,9 @@
         "month": "Limite mensile del progetto (USD)"
       },
       "desktop": {
-        "day": "Limite giornaliero globale (USD)",
-        "week": "Limite settimanale globale (USD)",
-        "month": "Limite mensile globale (USD)"
+        "day": "Limite giornaliero dell’app (USD)",
+        "week": "Limite settimanale dell’app (USD)",
+        "month": "Limite mensile dell’app (USD)"
       }
     },
     "noCap": "Nessun limite",
@@ -298,6 +310,7 @@
     },
     "capsMetered": "Limiti in dollari (provider a consumo)",
     "planLimits": "Limiti del piano",
-    "turnsUnit": "turni"
+    "turnsUnit": "turni",
+    "onlyHere": "Per questi limiti conta solo ciò che spende questo computer. Ciò che spendono gli altri tuoi computer non conta."
   }
 }

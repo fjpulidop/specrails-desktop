@@ -12,12 +12,14 @@ const testHome = vi.hoisted(() => {
 })
 
 import { initDesktopDb, type DbInstance } from '../../../desktop-db'
-import { createAgentConversation } from '../../agents/runtime/agent-store'
+import { attachmentManager } from '../../../attachment-manager'
+import { addAgentMessage, createAgentConversation } from '../../agents/runtime/agent-store'
 import { createAgentChatRouter } from './agent-chat-router'
 import type { AgentChatManager } from './agent-chat-manager'
 
 const MAX_UPLOAD_BYTES = 25 * 1024 * 1024
 const ZIP_HEADER = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00, 0x00, 0x00, 0x08, 0x00])
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01])
 
 let db: DbInstance
 let conversationId: string
@@ -33,11 +35,16 @@ afterEach(() => {
   fs.rmSync(testHome, { recursive: true, force: true })
 })
 
-function upload(file: Buffer, filename: string, contentType?: string) {
+function served() {
   const app = express()
   app.use(express.json())
-  app.use('/api/agent', createAgentChatRouter({ manager: {} as unknown as AgentChatManager, desktopDb: db }))
-  return request(app)
+  const manager = { pendingMessages: () => [], conversationLive: () => ({ isStreaming: false }), sessionState: () => null }
+  app.use('/api/agent', createAgentChatRouter({ manager: manager as unknown as AgentChatManager, desktopDb: db }))
+  return app
+}
+
+function upload(file: Buffer, filename: string, contentType?: string) {
+  return request(served())
     .post(`/api/agent/conversations/${conversationId}/attachments`)
     .attach('file', file, { filename, contentType })
 }
@@ -70,6 +77,33 @@ describe('agent conversation attachment upload', () => {
 
     expect(res.status).toBe(201)
     expect(res.body.attachment.mimeType).toBe('application/pdf')
+  })
+
+  it.each(['diseño.png', 'Screenshot 2026-12-26 at 2.39.37\u202fAM.png', '画面.png'])('keeps the name of %s, and serves it', async (filename) => {
+    const { body: { attachment } } = await upload(PNG, filename, 'image/png')
+    expect(attachment.filename).toBe(filename)
+
+    const res = await request(served()).get(`/api/agent/conversations/${conversationId}/attachments/${attachment.id}`)
+
+    expect(res.status).toBe(200)
+    expect(res.headers['content-type']).toBe('image/png')
+    expect(decodeURIComponent(/filename\*=UTF-8''(.*)$/.exec(res.headers['content-disposition']!)![1]!)).toBe(filename)
+  })
+
+  it('says with each message what its files are', async () => {
+    const { body: { attachment } } = await upload(PNG, 'sign-in.png', 'image/png')
+    const ofPerson = addAgentMessage(db, { conversationId, role: 'user', content: 'Like this', attachmentIds: [attachment.id, 'gone'] })
+    const picture = `${testHome}/drawn.png`
+    fs.writeFileSync(picture, PNG)
+    const drawn = attachmentManager.importAgentGeneratedImage(conversationId, picture, 'docs/drawn.png')!
+    addAgentMessage(db, { conversationId, role: 'assistant', content: '![Drawn](docs/drawn.png)', attachmentIds: [drawn.id] })
+    addAgentMessage(db, { conversationId, role: 'user', content: 'Thanks' })
+
+    const { body: { messages } } = await request(served()).get(`/api/agent/conversations/${conversationId}`)
+
+    expect(messages[0]).toMatchObject({ id: ofPerson.id, attachment_ids: [attachment.id, 'gone'], attachments: [attachment] })
+    expect(messages[1].attachments).toEqual([{ ...drawn, writtenAs: 'docs/drawn.png' }])
+    expect(messages[2]).not.toHaveProperty('attachments')
   })
 
   it('still reports a missing file field', async () => {

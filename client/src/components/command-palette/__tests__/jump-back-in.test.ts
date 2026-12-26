@@ -102,3 +102,23 @@ describe('refreshJumpEntries (frozen order)', () => {
     expect(rows[0].state).toBe('failed')
   })
 })
+
+describe('missions that another computer has', () => {
+  it('say which one, and never run here', () => {
+    const elsewhere = { computerId: 'tower', name: 'Tower', workingSince: at(3) }
+    const src = sources({ missions: [mission('there', 1, { elsewhere }), mission('here', 2)], attention: new Set(['here']), streaming: new Set(['there']) })
+    const [there, here] = buildJumpBackIn(src)
+    expect(there).toMatchObject({ id: 'there', state: null, elsewhere })
+    expect(here!.state).not.toBeNull()
+    expect(here).not.toHaveProperty('elsewhere')
+    // Continued here while the palette is open: the row says so in its place.
+    const [now] = refreshJumpEntries([there!], { ...src, missions: [mission('there', 1)] })
+    expect(now!.state).not.toBeNull()
+    expect(now).not.toHaveProperty('elsewhere')
+  })
+  it('wait for the person here when nobody else can be asked', () => {
+    // The computer that had it left the account: the lists of missions mark it, and so does the palette.
+    const src = sources({ missions: [mission('there', 1, { elsewhere: { computerId: 'gone', name: 'Tower' } })], attention: new Set(['there']) })
+    expect(buildJumpBackIn(src)[0]!.state).toBe(buildJumpBackIn({ ...src, missions: [mission('there', 1)] })[0]!.state)
+  })
+})

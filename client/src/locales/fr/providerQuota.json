@@ -19,7 +19,7 @@
     "scheduled": "Continue seule à {{time}}.",
     "cancel": "Annuler",
     "continueWith": "Continuer maintenant avec {{provider}}",
-    "continuePrompt": "Reprenez là où l'agent précédent s'est arrêté à sa limite d'utilisation. Vérifiez ce qui a déjà été fait avant de répéter une étape.",
+    "continuePrompt": "Reprends là où l'agent précédent s'est arrêté à sa limite d'utilisation. Vérifie ce qui a déjà été fait avant de refaire une étape.",
     "failed": "Impossible de programmer la mission : {{detail}}"
   }
 }

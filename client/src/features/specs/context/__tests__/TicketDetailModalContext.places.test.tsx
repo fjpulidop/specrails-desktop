@@ -157,7 +157,7 @@ describe('spec modal as a place', () => {
     vi.useFakeTimers()
     mount('/?spec=99')
     await act(async () => { await vi.advanceTimersByTimeAsync(1500) })
-    expect(h.toast).toHaveBeenCalledWith('That spec no longer exists, so it was skipped.', expect.anything())
+    expect(h.toast).toHaveBeenCalledWith('That Spec no longer exists, so it was skipped.', expect.anything())
     expect(url()).toBe('/')
   })
 
@@ -172,7 +172,7 @@ describe('spec modal as a place', () => {
     vi.useFakeTimers()
     act(() => places?.back())
     await act(async () => { await vi.advanceTimersByTimeAsync(1500) })
-    expect(h.toast).toHaveBeenCalledWith('That spec no longer exists, so it was skipped.', expect.anything())
+    expect(h.toast).toHaveBeenCalledWith('That Spec no longer exists, so it was skipped.', expect.anything())
     // The history went on to the place before it (the plain board), not a dead modal.
     expect(url()).toBe('/')
     expect(screen.queryByTestId('spec-modal')).not.toBeInTheDocument()

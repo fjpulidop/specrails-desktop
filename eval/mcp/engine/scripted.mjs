@@ -19,7 +19,7 @@ export function modeOf(prompt, fallback) {
 }
 
 /** Whether a turn is the fresh reader of an Intent (server/modules/harness/domain/intent-reader.ts; pure). */
-export const isReaderTurn = text => /You are reading a specification that someone else wrote/.test(String(text ?? ''))
+export const isReaderTurn = text => /You are reading what someone else is about to have built/.test(String(text ?? ''))
 
 /** The reader's answer: nothing to mark (pure). */
 export const READER_ANSWER = JSON.stringify({ marks: [] })

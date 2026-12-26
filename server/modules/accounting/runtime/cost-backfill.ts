@@ -407,7 +407,7 @@ class SessionRebuild {
     }
   }
 
-  /** Background turns carry their deterministic ledger id; a user turn only when that row exists (a released turn). */
+  /** Background turns carry their deterministic ledger id; a user turn only when that row exists (an older version gave it a random one). */
   private invocationId(turnId: string, origin: string): string | null {
     const id = this.service.turnInvocationId(this.target.conversationId, turnId, this.target.coreSessionId)
     if (!id || origin !== 'user') return id

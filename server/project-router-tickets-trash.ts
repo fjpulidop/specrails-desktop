@@ -5,12 +5,44 @@
 // ticket id, and before the two-segment DELETE routes it would shadow.
 
 import type { Request, Response } from 'express'
-import { restoreTicket, listTrashedTickets, purgeTrashedTicket, TRASH_RETENTION_DAYS, TRASH_RETENTION_MS } from './modules/specs/runtime/ticket-trash'
+import type { BuildEnv } from './modules/harness/runtime/build-service'
+import { chainOf } from './modules/harness/runtime/chain-service'
+import { CARD_DELETED } from './modules/harness/runtime/stop-build'
+import { onBoard } from './modules/specs/runtime/spec-records'
+import { softDeleteTicket, restoreTicket, listTrashedTickets, purgeTrashedTicket, TRASH_RETENTION_DAYS, TRASH_RETENTION_MS } from './modules/specs/runtime/ticket-trash'
 import { finalizeTrashedTicket, purgeProjectTrash } from './modules/specs/runtime/ticket-trash-service'
 import type { TicketCreatedMessage } from './types'
 import { attachmentManager } from './attachment-manager'
-import { refusedElsewhere, requireTicketIdParam } from './project-router-tickets-shared'
+import { announceChain } from './person-acts-host'
+import { envOfRequest } from './project-router-tickets-build'
+import { announceSpec, refusedElsewhere, requireTicketIdParam, stopFirst } from './project-router-tickets-shared'
 import type { ProjectRoutesDeps } from './project-router-helpers'
+import { changeAuthor } from './caller'
+
+/** The chain of a card that went to the trash, or came back, goes on without its Spec, or counts it again. */
+function tellItsChain(context: ReturnType<ProjectRoutesDeps['ctx']>, env: BuildEnv, id: number): void {
+  const chain = chainOf(env, id)
+  if (chain) announceChain({ context, env }, chain)
+}
+
+/**
+ * A card goes to the trash. What is being built for it stops first, as when the person stops it: nobody works for
+ * a card that is not on the board. Brought back, its Spec is stopped, with its work where it was.
+ */
+export function trashTicket(deps: ProjectRoutesDeps, req: Request, id: number): ReturnType<typeof softDeleteTicket> {
+  const context = deps.ctx(req), author = changeAuthor(req), env = envOfRequest(deps, req)
+  const stopped = onBoard(env)({ id }) ? stopFirst(context, env, author, id, CARD_DELETED) : undefined
+  if (stopped) announceSpec(context, env, stopped)
+  const result = softDeleteTicket(author, env.ticketStorePath, id)
+  if (result && !result.alreadyTrashed) tellItsChain(context, env, id)
+  return result
+}
+/** It comes back to the board, and to its place in its chain. */
+export function restoreCard(deps: ProjectRoutesDeps, req: Request, id: number): ReturnType<typeof restoreTicket> {
+  const result = restoreTicket(changeAuthor(req), deps.ticketPath(req), id)
+  if (result && !result.alreadyLive) tellItsChain(deps.ctx(req), envOfRequest(deps, req), id)
+  return result
+}
 
 export function registerTicketTrashRoutes(deps: ProjectRoutesDeps): void {
   const { router, ctx, ticketPath } = deps
@@ -45,7 +77,7 @@ export function registerTicketTrashRoutes(deps: ProjectRoutesDeps): void {
     const ticketId = requireTicketIdParam(req, res)
     if (ticketId === null || refusedElsewhere(ctx(req).project.id, ticketId, res)) return
     try {
-      const result = restoreTicket(ticketPath(req), Number(ticketId))
+      const result = restoreCard(deps, req, Number(ticketId))
       if (!result) {
         res.status(404).json({ error: 'Ticket not found in recently deleted' }); return
       }

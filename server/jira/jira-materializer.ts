@@ -21,6 +21,7 @@ import {
 import { adfToText } from './jira-adf'
 import { getLinkByIssueId, insertLinkWithId, markLinkBehind, updateLinkStatusCategory } from './jira-db'
 import type { JiraConnection, JiraIssue, JiraStatusCategory, SpecLogicalState } from './types'
+import { JIRA } from '../modules/specs/domain/spec-history'
 
 // Keep in sync with CANCEL_LEXICON in jira-status-resolver.ts. 'discard'/'discarded'
 // cover "Discard"/"Discarded" so an inbound issue parked in a Discarded status reads
@@ -287,7 +288,7 @@ export function upsertIssuesIntoStore(
 
   // ── Write pass (locked): persist only the tickets that actually changed ────
   const changedLocalIds: number[] = []
-  const store = mutateStore(ticketFile, (s) => {
+  const store = mutateStore(JIRA, ticketFile, (s) => {
     for (const issue of issues) {
       let link = getLinkByIssueId(db, issue.id)
       if (!link) {

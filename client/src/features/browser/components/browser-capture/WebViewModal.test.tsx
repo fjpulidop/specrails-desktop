@@ -70,6 +70,17 @@ describe('WebViewModal engine and surface sizing', () => {
     expect(session.setPopupView).toHaveBeenCalledWith('root')
   })
 
+  it('says what to do when its browser cannot be used, and opens it again with the keyboard', async () => {
+    const session = { ...browser.session(), status: 'error', errorMsg: 'The browser did not start.', retry: vi.fn() }
+    browser.session.mockReturnValue(session)
+    render(<WebViewModal open url="https://example.test" projectId="p1" onClose={vi.fn()} />)
+    expect(await screen.findByText('Try again. If it keeps happening, close Specrails and open it again.')).toBeInTheDocument()
+    screen.getByRole('button', { name: 'Retry' }).focus()
+    await userEvent.keyboard('{Enter}')
+    expect(session.retry).toHaveBeenCalledTimes(1)
+    expect(session.forwardInput).not.toHaveBeenCalled()
+  })
+
   it('fits the fallback page to the visible surface instead of leaving the default viewport', async () => {
     render(<WebViewModal open url="https://example.test" projectId="p1" onClose={vi.fn()} />)
     await waitFor(() => expect(browser.setViewport).toHaveBeenCalledWith(1400, 900, window.devicePixelRatio))

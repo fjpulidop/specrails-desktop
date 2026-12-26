@@ -28,9 +28,9 @@
     "saving": "Enregistrement…",
     "error": "Erreur"
   },
-  "status": {
-    "draft": "Brouillon",
-    "onReview": "En révision"
+  "starting": {
+    "title": "Préparation de vos missions et de vos projets",
+    "body": "La première fois après une mise à jour, cela peut prendre un moment si vous avez beaucoup de missions. Vous n’avez rien à faire : Specrails s’ouvre tout seul."
   },
   "runState": {
     "queued": "En attente de démarrage",
@@ -69,7 +69,7 @@
   "repositories": {
     "title": "Dépôts et dossiers",
     "additional": "Dossiers supplémentaires",
-    "sharedBacklog": "Un projet, un backlog partagé. Chaque spec peut cibler un ou plusieurs dépôts.",
+    "sharedBacklog": "Toutes les Specs du projet partagent un même Tableau, et chacune peut modifier un ou plusieurs de ses dépôts.",
     "folderNumber": "Dossier {{number}}",
     "removeFolder": "Retirer le dossier",
     "addFolder": "Ajouter un dossier",
@@ -77,19 +77,16 @@
     "contextOnly": "Contexte uniquement",
     "unavailable": "Indisponible",
     "detach": "Dissocier",
-    "detachHint": "La dissociation retire uniquement le lien. Les fichiers restent sur le disque. Les specs et les livraisons inachevées doivent d’abord libérer leurs références.",
+    "detachHint": "Dissocier retire le dossier du projet ; ses fichiers restent sur le disque. Impossible tant qu’une Spec l’utilise.",
     "name": "Nom",
     "path": "Chemin du dossier",
     "browse": "Choisir un dossier",
     "integrationBranch": "Branche d’intégration",
     "branchDefault": "Utiliser la branche par défaut du dépôt",
-    "pushAfterLocalMerge": "Pousser après l’intégration locale",
-    "pushAfterLocalMergeHint": "« Intégrer en local » pousse aussi la branche d’intégration vers origin, pour que les nouvelles missions et les autres contributeurs en partent. Jamais forcé : un push refusé laisse un avertissement sur la livraison.",
-    "pushesToOrigin": "Pousse vers origin",
     "invalidSelection": "Un dépôt sélectionné n’est plus enregistré. Mettez à jour la sélection avant d’enregistrer.",
     "select": "Dépôt",
-    "workspacePath": "Dossiers de code",
-    "workspaceHint": "Facultatif. Un dossier par ligne, absolu ou relatif à ce dépôt. Vide utilise le dossier du dépôt. Les Specs construites ici vérifient chaque espace de code listé.",
+    "workspacePath": "Dossiers contenant le code",
+    "workspaceHint": "Facultatif. Un dossier par ligne, absolu ou relatif à ce dépôt ; vide signifie le dossier du dépôt. Une Spec construite ici est vérifiée dans chacun d’eux.",
     "advanced": "Configuration multi-dépôts",
     "clone": {
       "title": "Cloner depuis GitHub",
@@ -105,6 +102,7 @@
     }
   },
   "estimated": "estimé",
+  "labelled": "{{label}} : {{value}}",
   "help": {
     "learnMore": "En savoir plus",
     "learnMoreAbout": "En savoir plus sur {{topic}}",
@@ -114,18 +112,19 @@
       "integratedTerminal": "le terminal intégré",
       "aiProviders": "les fournisseurs d’IA",
       "mcpServer": "le serveur MCP",
-      "mobileCompanion": "l’application mobile compagnon",
+      "mobileCompanion": "le compagnon mobile",
+      "cloudProfiles": "les profils dans le cloud",
       "existingProjects": "les vérifications et règles de votre projet",
       "updates": "les mises à jour",
-      "dailyBudget": "les plafonds de dépense",
+      "dailyBudget": "les limites de dépense",
       "recentlyDeleted": "les éléments supprimés récemment",
       "inbox": "la liste « À traiter »",
-      "specsBoard": "les specs et le tableau de bord",
+      "specsBoard": "les Specs et le Tableau",
       "accessibility": "l'accessibilité et la personnalisation",
       "attention": "Notifications",
       "serverRecovery": "Si le serveur local s’arrête",
       "glossaryMission": "les missions",
-      "glossarySpec": "les specs",
+      "glossarySpec": "les Specs",
       "glossaryRail": "les rails",
       "interfaceLevel": "ce qui apparaît, et quand"
     }

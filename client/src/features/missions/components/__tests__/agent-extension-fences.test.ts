@@ -33,4 +33,11 @@ describe('extractExtensionFences', () => {
     const text = '```flow-offer-v2\n{}\n```'
     expect(extractExtensionFences(text, ['flow-offer']).blocks).toEqual([])
   })
+
+  it('reads a block as fast however many spaces there are in it', () => {
+    const began = performance.now()
+    const parsed = extractExtensionFences(`Hi\n\`\`\`flow-offer\n{"idea":${' '.repeat(2_000)}"Try it"}\n`, ['flow-offer'])
+    expect(parsed).toEqual({ body: 'Hi', blocks: [{ tag: 'flow-offer', index: 0, payload: { idea: 'Try it' } }], pending: [] })
+    expect(performance.now() - began).toBeLessThan(500)
+  })
 })

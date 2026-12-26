@@ -4,30 +4,16 @@
  */
 import { execFileSync } from 'child_process'
 import { gitInvocationEnv } from '../../../util/git-invocation'
+import { normalizeRemote } from '../../../util/git-remote'
 import type { ProjectMeta } from '../domain/contract'
 
 type SharedRepository = ProjectMeta['repositories'][number]
 interface LocalRepository { id: string; name: string; /** Normalised. */ remote: string | null; primary: boolean }
 export interface RepositoryPair { sharedId: string; localId: string }
 
-const DEFAULT_PORT: Record<string, string> = { https: '443', http: '80', ssh: '22', git: '9418' }
 const READ_TIMEOUT_MS = 3_000
 
-/**
- * `host/path`, the same for every way of writing it (https, ssh, `git@`), without credentials. Null
- * for what is not on a server: a folder of this computer means nothing on another one.
- */
-export function normalizeRemote(url: string): string | null {
-  const text = url.trim()
-  const address = /^(?:git\+)?(https?|ssh|git):\/\/(?:[^/]*@)?(\[[^\]]+\]|[^:/?#]+)(?::(\d*))?\/([^?#]*)/i.exec(text)
-  // `host:path`, as Git writes it. One letter before the colon is a drive of Windows.
-  const short = address ? null : /^(?:[^@/\\]+@)?([^:/\\@]{2,}):(?!\/\/)([^?#]*)/.exec(text)
-  if (!address && !short) return null
-  const [host, port, path] = address ? [address[2]!, address[3], address[4]!] : [short![1]!, undefined, short![2]!]
-  const name = path.replace(/^\/+|\/+$/g, '').replace(/\.git$/i, '').replace(/\/+$/, '')
-  if (!name) return null
-  return `${host.toLowerCase()}${port && port !== DEFAULT_PORT[address![1]!.toLowerCase()] ? `:${port}` : ''}/${name}`
-}
+export { normalizeRemote }
 
 /** Where a folder was cloned from, or null: it is not a repository, it has no `origin`, or Git does not answer. */
 export function readRemote(folder: string): string | null {

@@ -1,0 +1,72 @@
+import type { SampleSpecTexts } from '../domain'
+
+export const pt: SampleSpecTexts = {
+  'restart-button': {
+    title: 'Adicionar um botão para recomeçar',
+    summary: 'Permite começar um novo jogo sem recarregar a página.',
+    problem: 'Para voltar a jogar, ou para deixar um jogo a meio, é preciso recarregar a página.',
+    outcome: 'Um botão “Restart” abaixo do tabuleiro começa outro jogo em qualquer momento, sem recarregar a página.',
+    criteria: [
+      { text: 'Com três jogadas feitas, ao carregar em “Restart” as nove casas ficam vazias e a linha acima do tabuleiro diz “Player X to move”.', shown: 'Um teste da página que faz três jogadas, carrega em “Restart” e lê as casas e a linha.' },
+      { text: 'Depois de X ganhar, carregar em “Restart” começa outro jogo: a casa em que se carrega a seguir mostra um X.', shown: 'Um teste da página que ganha com a linha de cima, carrega em “Restart” e depois numa casa.' },
+      { text: 'Carregar em “Restart” antes da primeira jogada não muda nada.', shown: 'Um teste da página que carrega em “Restart” assim que ela abre.' },
+    ],
+    constraints: [],
+    outOfScope: ['Contar quem ganha: isso é a Spec “Manter a pontuação entre jogos”.'],
+    decision: { text: '“Restart” não pede confirmação.', reason: 'Um jogo tem nove jogadas, no máximo: há pouco a perder.', otherwise: 'Pede confirmação quando há um jogo a meio.' },
+    places: [
+      'A página: o botão fica abaixo do tabuleiro.',
+      'Volta a desenhar o tabuleiro depois de cada jogada.',
+      'Diz de quem é a vez só pelo tabuleiro: se estiver vazio, do X.',
+      'Abre a página dentro de um teste, carrega nos seus botões e lê o que ela mostra.',
+    ],
+    today: 'O tabuleiro é criado uma só vez, quando a página abre. Depois de alguém ganhar, carregar numa casa não faz nada.',
+    seeing: 'Abra index.html no navegador: o botão está abaixo do tabuleiro.',
+  },
+  'winning-line': {
+    title: 'Destacar a linha vencedora',
+    summary: 'Mostra que três casas deram a vitória.',
+    problem: 'Quando alguém ganha, a página diz quem, mas não com que casas.',
+    outcome: 'As casas da vitória destacam-se no tabuleiro assim que alguém ganha.',
+    criteria: [
+      { text: 'Quando X ganha com a linha de cima, as suas três casas destacam-se e as outras seis não.', shown: 'Um teste da página que joga esse jogo e vê como está marcada cada casa.' },
+      { text: 'Quando a última jogada completa duas linhas ao mesmo tempo, destacam-se as cinco casas das duas.', shown: 'Um teste da página em que X fecha a linha de cima e a coluna da esquerda com a mesma jogada.' },
+      { text: 'Enquanto ninguém ganhou, e quando há empate, nenhuma casa se destaca.', shown: 'Um teste da página com um jogo a meio e com um empate.' },
+      { text: 'As casas destacadas distinguem-se à primeira vista.', shown: 'Ganhe um jogo na página e olhe para o tabuleiro.' },
+    ],
+    constraints: ['As casas que dão a vitória são apuradas em logic.js, com as outras regras, e não na página.'],
+    outOfScope: ['Mover as casas ou tocar um som.'],
+    decision: { text: 'As casas da vitória ficam com outro fundo e uma borda mais grossa.', reason: 'Se só mudasse a cor, algumas pessoas não dariam por isso.', otherwise: 'Só muda o fundo.' },
+    places: [
+      'Percorre as linhas para dizer quem ganhou. Não diz com qual.',
+      'Volta a desenhar as nove casas depois de cada jogada.',
+      'O aspeto de uma casa.',
+      'Abre a página dentro de um teste, carrega nos seus botões e lê o que ela mostra.',
+    ],
+    today: 'Quando alguém ganha, só muda a linha de texto acima do tabuleiro.',
+    seeing: 'Abra index.html no navegador e ganhe um jogo: com X, toda a linha de cima.',
+  },
+  scoreboard: {
+    title: 'Manter a pontuação entre jogos',
+    summary: 'Conta as vitórias do X, as do O e os empates.',
+    problem: 'Ao fim de alguns jogos, já ninguém se lembra de quantos ganhou cada um.',
+    outcome: 'Acima do tabuleiro, a página conta os jogos ganhos por X, os ganhos por O e os empates, e continua a tê-los quando se volta a abrir.',
+    criteria: [
+      { text: 'Da primeira vez que a página abre, a pontuação diz “X 0 · O 0 · Draws 0”.', shown: 'Um teste da página sem nada guardado.' },
+      { text: 'Depois de dois jogos ganhos por X e um empate diz “X 2 · O 0 · Draws 1”, e continua a dizê-lo quando se volta a abrir a página.', shown: 'Um teste da página que joga os três jogos, abrindo-a de novo para cada um e mais uma vez no fim.' },
+      { text: 'Um jogo conta uma só vez: carregar em mais casas depois de terminar não muda a pontuação.', shown: 'Um teste da página que continua a carregar em casas depois de uma vitória.' },
+      { text: 'Se o navegador não deixar a página guardar nada, joga-se como antes e a pontuação começa sempre em zero.', shown: 'Um teste da página sem sítio onde guardar.' },
+    ],
+    constraints: ['O que um jogo soma à pontuação é calculado em logic.js, com as outras regras, e não na página.'],
+    outOfScope: ['Nomes para os jogadores.', 'Um botão que ponha a pontuação a zero.'],
+    decision: { text: 'A pontuação é guardada no navegador, neste computador.', reason: 'O jogo não tem servidor e, hoje, outro jogo começa recarregando a página.', otherwise: 'A pontuação começa em zero sempre que a página abre.' },
+    places: [
+      'A página: a pontuação fica acima do tabuleiro.',
+      'Desenha o tabuleiro e a linha acima dele depois de cada jogada.',
+      'Com winner, diz que um jogo terminou e como.',
+      'Abre a página dentro de um teste. Ainda não tem onde guardar.',
+    ],
+    today: 'Cada vez que a página abre começa um jogo, e do anterior não fica nada.',
+    seeing: 'Abra index.html no navegador: a pontuação está acima do tabuleiro.',
+  },
+}

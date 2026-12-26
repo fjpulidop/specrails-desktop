@@ -171,9 +171,9 @@ export function decidePlanNudge(facts: PlanNudgeFacts): PlanNudgeDecision {
 }
 
 const ASK: Record<PlanNudgeStep['ask'], string> = {
-  in_progress: 'has helpers running: mark it in_progress',
-  verify: 'its helpers finished: verify it, then mark it completed (or say what is left)',
-  update: 'still in progress? update its status',
+  in_progress: 'has helpers running',
+  verify: 'its helpers finished: verify it',
+  update: 'still there?',
 }
 
 /** The short reminder steered into the running turn (agent-facing; the person never reads it). */
@@ -182,5 +182,5 @@ export function planNudgeText(decision: Extract<PlanNudgeDecision, { kind: 'nudg
   const why = decision.stale ? `your plan has not changed for ${minutesSinceChange} min while work went on`
     : decision.reasons.includes('busy') ? `your plan has not changed for your last ${callsSinceChange} tool calls`
     : 'your plan does not match the work in progress'
-  return `[Specrails plan reminder] ${why}. Update it with your plan tool at this point, then continue${steps.length ? `: ${steps.join('; ')}` : ''}. Not a new task; keep your current work.`
+  return `[Specrails plan reminder] ${why}${steps.length ? `: ${steps.join('; ')}` : ''}. Say which step you are at (specrails_mission, plan with now) or update your own list, beside your next call. Not a new task; keep your current work.`
 }

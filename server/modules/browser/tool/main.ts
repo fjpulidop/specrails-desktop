@@ -129,8 +129,22 @@ async function startApp(command: string, url: string, timeoutMs: number, out: st
   return fail(`${url} did not answer within ${timeoutMs} ms. Make the app listen on $PORT (${process.env.PORT ?? 'unset'}). Output: ${log}`)
 }
 
+/** What a person would press by that name. */
+const named = (page: Page, name: string) => (['button', 'link', 'tab', 'menuitem', 'checkbox', 'radio', 'switch'] as const).map((role) => page.getByRole(role, { name, exact: true })).reduce((all, one) => all.or(one))
+const field = (page: Page, name: string) => page.getByLabel(name, { exact: true }).or(page.getByPlaceholder(name, { exact: true }))
+/** Until the page shows a text, or no longer does: only what can be read on it, whatever it is split into. */
+async function waitForText(page: Page, text: string, isThere: boolean, timeout: number): Promise<void> {
+  const plain = text.replace(/\s+/g, ' ').trim().toLowerCase()
+  await page.waitForFunction(([wanted, expected]) => document.body.innerText.replace(/\s+/g, ' ').toLowerCase().includes(wanted) === expected, [plain, isThere] as const, { timeout })
+    .catch(() => { throw new Error(isThere ? 'the page does not show it' : 'the page still shows it') })
+}
+
 async function runAction(page: Page, action: BrowseAction, timeout: number): Promise<unknown> {
   switch (action.kind) {
+    case 'tap': await named(page, action.name).click({ timeout }); return null
+    case 'fill': await field(page, action.name).fill(action.text, { timeout }); return null
+    case 'choose': await field(page, action.name).selectOption({ label: action.text }, { timeout }); return null
+    case 'see': case 'gone': await waitForText(page, action.text, action.kind === 'see', timeout); return null
     case 'wait': await page.locator(action.selector).first().waitFor({ state: 'visible', timeout }); return null
     case 'click': await page.locator(action.selector).first().click({ timeout }); return null
     case 'type': await page.locator(action.selector).first().fill(action.text, { timeout }); return null
@@ -169,6 +183,8 @@ function describeAction(action: BrowseAction): string {
     case 'eval': return `eval ${action.script.slice(0, 80)}`
     case 'sleep': return `sleep ${action.ms}`
     case 'press': return `press ${action.key}`
+    case 'tap': case 'fill': case 'choose': return `${action.kind} "${action.name}"`
+    case 'see': case 'gone': return `${action.kind} "${action.text}"`
     default: return `${action.kind} ${action.selector}`
   }
 }

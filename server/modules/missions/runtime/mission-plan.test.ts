@@ -15,8 +15,8 @@ vi.mock('./agent-chat-registry', () => ({
 }))
 
 import {
-  currentMissionPlan, flushPlanOverlay, forgetMissionPlan, isTodoTool, latestMissionPlan, missionPlanFacts, missionPlanNote, missionPlanView, normalizePlan,
-  notePlanActivity, onPlanActivity, onStepCompleted, openPlanConversationIds, parseMissionPlanRow, planFromTodoCall, planFromTodoWrite, publishMissionPlan, subagentChanged, type PlanStepCompleted,
+  currentMissionPlan, currentPlanStep, endMissionPlan, flushPlanOverlay, forgetMissionPlan, isTodoTool, latestMissionPlan, missionPlanFacts, missionPlanNote, missionPlanView, normalizePlan,
+  notePlanActivity, onPlanActivity, onPlanChanged, onStepCompleted, openPlanConversationIds, parseMissionPlanRow, planFromTodoCall, planFromTodoWrite, publishMissionPlan, subagentChanged, type PlanStepCompleted,
 } from './mission-plan'
 
 beforeEach(() => { rows.clear(); forgetMissionPlan() })
@@ -253,5 +253,35 @@ describe('mission plan v2: parallel steps, stable ids and the Specrails overlay'
     publishMissionPlan('facts', { title: null, steps: [step('A', 'completed'), step('B', 'completed')] }, 'agent')
     expect(missionPlanFacts('facts')).toBeNull()
     expect(openPlanConversationIds()).not.toContain('facts')
+  })
+
+  it('ends with the work it was of: the step the agent was at is done, and the ones it never said are given back', () => {
+    const plan = { title: 'Export', steps: [{ content: 'Read', status: 'completed' as const }, { content: 'Write', status: 'in_progress' as const }, { content: 'Header', status: 'pending' as const }] }
+    publishMissionPlan('end', plan, 'agent')
+    // A plan nobody touched since the build began is of something else: it stays as it is.
+    expect(endMissionPlan('end', new Date(Date.now() + 60_000).toISOString())).toEqual([])
+    expect(rowOf('end').steps.map((step) => step.status)).toEqual(['completed', 'in_progress', 'pending'])
+    expect(endMissionPlan('end', new Date(Date.now() - 60_000).toISOString())).toEqual(['Header'])
+    expect(rowOf('end').steps.map((step) => step.status)).toEqual(['completed', 'completed', 'pending'])
+    // Without one, or once it is finished, there is nothing to say.
+    publishMissionPlan('end', { ...plan, steps: plan.steps.map((step) => ({ ...step, status: 'completed' as const })) }, 'agent')
+    expect([endMissionPlan('end'), endMissionPlan('nobody')]).toEqual([[], []])
+  })
+
+  it('names the step a plan is on, and tells each time that a plan changes', () => {
+    const heard: string[] = [], stop = onPlanChanged((conversationId) => { heard.push(conversationId) })
+    try {
+      expect(currentPlanStep('steps')).toBeNull()
+      publishMissionPlan('steps', { title: null, steps: [step('A', 'completed'), step('B', 'pending'), step('C', 'in_progress')] }, 'agent')
+      expect(currentPlanStep('steps')).toEqual({ number: 3, of: 3, text: 'C' })
+      publishMissionPlan('steps', { title: null, steps: [step('A', 'completed'), step('B', 'pending'), step('C', 'completed')] }, 'agent')
+      expect(currentPlanStep('steps')).toEqual({ number: 2, of: 3, text: 'B' })
+      expect(heard).toEqual(['steps', 'steps'])
+      // A plan the agent has not touched since then was of something else.
+      expect(currentPlanStep('steps', new Date(Date.now() + 60_000).toISOString())).toBeNull()
+      expect(currentPlanStep('steps', '2026-01-01T00:00:00.000Z')).not.toBeNull()
+    } finally { stop() }
+    publishMissionPlan('steps', { title: null, steps: [step('A', 'completed'), step('B', 'completed'), step('C', 'completed')] }, 'agent')
+    expect([currentPlanStep('steps'), heard.length]).toEqual([null, 2])
   })
 })

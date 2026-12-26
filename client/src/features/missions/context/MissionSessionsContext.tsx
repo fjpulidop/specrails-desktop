@@ -12,7 +12,7 @@ import {
   type SessionWsMessage,
 } from '../lib/mission-sessions'
 
-const SESSION_EVENTS = new Set(['agent_resident_state', 'agent_subagent', 'agent_subagent_event', 'agent_turn_started', 'agent_turn_done', 'agent_session_updated', 'agent_session_notice', 'agent_sessions_host', 'agent_stream'])
+const SESSION_EVENTS = new Set(['agent_resident_state', 'agent_subagent', 'agent_subagent_event', 'agent_turn_started', 'agent_turn_done', 'agent_session_updated', 'agent_session_notice', 'agent_sessions_host'])
 
 interface MissionSessionsValue {
   sessions: MissionSessionsState
@@ -48,8 +48,6 @@ function MissionSessionsRoot({ children }: { children: ReactNode }) {
     const handler = (raw: unknown): void => {
       const message = raw as SessionWsMessage
       if (!message || typeof message.type !== 'string' || !SESSION_EVENTS.has(message.type)) return
-      // A user turn's tokens belong to the live store; only background turns carry a turnId.
-      if (message.type === 'agent_stream' && !message.turnId) return
       setSessions((state) => applySessionMessage(state, message))
     }
     registerHandler(handlerId, handler)

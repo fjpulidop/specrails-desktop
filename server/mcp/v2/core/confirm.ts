@@ -160,6 +160,7 @@ export function conversationConfirmationKey(conversationId: string): string {
 }
 
 const VERSION = /^[A-Za-z0-9_-]{1,64}$/
+const NONCE_BYTES = 9, NONCE_CHARS = 12
 
 export class ConfirmationLedger {
   private readonly secret: Buffer
@@ -183,7 +184,7 @@ export class ConfirmationLedger {
   issue(binding: Binding): string {
     if (!VERSION.test(binding.version)) throw new Error(`Invalid state version "${binding.version}".`)
     const exp = (this.now() + this.ttlMs).toString(36)
-    const nonce = randomBytes(9).toString('base64url')
+    const nonce = randomBytes(NONCE_BYTES).toString('base64url')
     return `ct1.${exp}.${nonce}.${binding.version}.${this.mac(exp, nonce, binding.version, binding)}`
   }
 
@@ -196,7 +197,9 @@ export class ConfirmationLedger {
     const [, exp, nonce, version, mac] = parts
     const expected = Buffer.from(this.mac(exp, nonce, version, binding))
     const given = Buffer.from(mac)
-    if (given.length !== expected.length || !timingSafeEqual(given, expected)) return { ok: false, reason: 'mismatch' }
+    // With characters missing it is one that was copied badly, not one of another call.
+    if (given.length !== expected.length || nonce.length !== NONCE_CHARS) return { ok: false, reason: 'malformed' }
+    if (!timingSafeEqual(given, expected)) return { ok: false, reason: 'mismatch' }
     if (parseInt(exp, 36) <= this.now()) return { ok: false, reason: 'expired' }
     if (this.used.has(nonce)) return { ok: false, reason: 'replayed' }
     if (version !== binding.version) return { ok: false, reason: 'stale' }

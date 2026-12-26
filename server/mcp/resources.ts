@@ -126,7 +126,7 @@ const STATUS_TYPES = new Set([
 ])
 const BOARD_TYPES = new Set(['ticket_created', 'ticket_updated', 'ticket_deleted', 'spec_record_updated', 'spec_chain_updated'])
 /** High-volume stream frames never notify on their own. */
-const NOISE = new Set(['log', 'agent_stream', 'agent_partial'])
+const NOISE = new Set(['log', 'agent_stream', 'agent_message', 'agent_message_withdrawn'])
 
 /** The resource URIs a broadcast WebSocket message may have changed. Pure. */
 export function resourceUrisFor(msg: WsMessage): string[] {

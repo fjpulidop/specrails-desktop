@@ -20,7 +20,9 @@ O Specrails adiciona-se à configuração do próprio cliente, guarda uma cópia
 
 **Perguntar antes de gastar** (no mesmo painel) é o valor acima do qual um assistente tem de lhe perguntar antes de iniciar trabalho pago; entregas, pull requests e eliminações perguntam sempre. Os assistentes recebem um único conjunto compacto de 11 ferramentas, com próximos passos sugeridos e respostas no seu idioma. As suas missões também usam este conjunto.
 
-Cada decisão chega-lhe como um menu curto, com a opção recomendada em primeiro lugar. Antes de qualquer ação irreversível, ou de trabalho pago acima do seu limite, o assistente mostra uma pré-visualização e pergunta; o seu sim aplica-se apenas a essa ação exata. O servidor MCP vive dentro da app e só escuta no seu computador, por isso o Specrails tem de estar a correr; fechar a janela mantém-no a correr na área de notificação.
+Cada decisão chega-lhe como um menu curto, com a opção recomendada em primeiro lugar. Antes de qualquer ação irreversível, ou de trabalho pago acima do seu limite, o assistente mostra uma pré-visualização e pergunta; o seu sim aplica-se apenas a essa ação exata. O servidor MCP vive dentro da app e só escuta no seu computador, por isso o Specrails tem de estar a correr; fechar a janela mantém-no a correr na barra de menus num Mac, e na área de notificação no Windows e no Linux.
+
+Com um perfil na nuvem, um assistente também pode ver o que os seus outros computadores estão a fazer e pedir-lhes trabalho. Precisa do seu sim de cada vez para deixar entrar um computador, para [pedir algo a outro](../cloud/3-ask-another-computer.md), para continuar aqui o que ele está a construir, para retirar um projeto da nuvem e para eliminar um perfil ou a conta. Que um computador aceite pedidos só se ativa na sua própria janela.
 
 ## Usar os seus próprios servidores MCP nas missões
 
@@ -38,7 +40,7 @@ Um projeto tem um único conjunto de Specs. Uma Spec pode nomear vários reposit
 
 ### Definir e construir uma Spec
 
-A conversa de uma missão define um Intent; o utilizador guarda-o como Spec com os seus critérios de aceitação. Depois um agente constrói-a, em direto nessa conversa ou sozinho num rail com as suas regras, e a entrega passa pela verificação de cada critério e por uma revisão independente. Um assistente lê uma Spec com `specrails_specs` (`record`) e aguarda-a com `specrails_wait`; alterar uma Spec continua a ser consigo.
+A conversa de uma missão define um Intent; com o seu sim torna-se uma Spec. Depois um agente constrói-a, em direto nessa conversa ou sozinho num rail com as suas regras, e a entrega passa pela verificação de cada critério e por uma revisão independente. Um assistente lê uma Spec com `specrails_specs` (`record`) e aguarda-a com `specrails_wait`; o sim, e qualquer alteração à Spec, continuam a ser consigo.
 
 ### Ler o resultado
 

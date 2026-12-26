@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
-import { Trans, useTranslation } from 'react-i18next'
-import { ArrowLeft, ArrowRight, RotateCw, X, Crop, Globe, AlertTriangle, Monitor, Tablet, Smartphone, Maximize2, Network, Ratio, ChevronRight, Lock, ExternalLink } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import { ArrowLeft, ArrowRight, RotateCw, X, Crop, Globe, Monitor, Tablet, Smartphone, Maximize2, Network, Ratio, ChevronRight, Lock, ExternalLink } from 'lucide-react'
 import { Button } from '../../../../components/ui/button'
 import { useBrowserCaptureSession } from './useBrowserCaptureSession'
 import { useBrowserViewport } from './useBrowserViewport'
@@ -25,6 +25,7 @@ import {
 } from '../../lib/browser-capture'
 
 import { notifyError } from '../../../../lib/notify-error'
+import { BrowserUnavailable } from './BrowserUnavailable'
 import { isMacTauriOverlay } from '../../../../lib/mac-overlay'
 
 interface BrowserCaptureModalProps {
@@ -535,15 +536,11 @@ export function BrowserCaptureModal({ open, onClose, projectId, pendingSpecId, o
         ref={surfaceRef}
         className="relative flex-1 min-h-0 overflow-hidden flex items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         tabIndex={0}
-        onKeyDown={onKeyDown}
-        onKeyUp={onKeyUp}
+        onKeyDown={status === 'error' ? undefined : onKeyDown}
+        onKeyUp={status === 'error' ? undefined : onKeyUp}
       >
         {status === 'error' ? (
-          <div className="flex flex-col items-center gap-2 text-center max-w-md px-6">
-            <AlertTriangle className="w-8 h-8 text-accent-warning" />
-            <p className="text-sm text-foreground">{errorMsg ?? t('modal.error.unavailable')}</p>
-            <p className="text-xs text-muted-foreground"><Trans i18nKey="modal.error.devHint" t={t} components={{ cmd: <code className="font-mono" /> }} /></p>
-          </div>
+          <BrowserUnavailable message={errorMsg} onRetry={() => { containerRef.current?.focus(); session.retry() }} />
         ) : (
           <>
             {/* Interactive canvas (browse mode forwards input to the page). Direct

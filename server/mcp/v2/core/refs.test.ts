@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { ProjectRow } from '../../../desktop-db'
 import { translator } from './lang'
-import { formatRef, parseRef, resolveProject, resolveProjectSelector, resolveTarget } from './refs'
+import os from 'os'
+import path from 'path'
+import { formatRef, parseRef, resolveProject, resolveProjectSelector, resolveTarget, writtenPath } from './refs'
 
 const t = translator('en')
 const row = (id: string, slug: string, name: string, path: string) => ({ id, slug, name, path }) as ProjectRow
@@ -28,6 +30,16 @@ describe('global refs', () => {
   it('rejects strings that are not refs', () => {
     for (const value of ['8f3c', 'chain:8f3c', 'chain:shop/a/b', 'unknown:x/1', 'mission:a/b', '', 42]) expect(parseRef(value), String(value)).toBeNull()
     expect(() => formatRef('chain', 'x')).toThrow(/needs a project/)
+  })
+})
+
+describe('a path as somebody writes it', () => {
+  it('starts at their folder with ~, in both ways of writing one, and nowhere else', () => {
+    expect(writtenPath('~')).toBe(path.resolve(os.homedir()))
+    expect(writtenPath('~/notes/a.md')).toBe(path.join(os.homedir(), 'notes', 'a.md'))
+    expect(writtenPath('~\\notes.md')).toBe(path.resolve(`${os.homedir()}\\notes.md`))
+    expect(writtenPath('~somebody/a.md')).toBe(path.resolve('~somebody/a.md'))
+    expect(writtenPath(path.join(os.homedir(), 'a~b', '~'))).toBe(path.join(os.homedir(), 'a~b', '~'))
   })
 })
 

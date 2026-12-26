@@ -8,6 +8,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ArrowUpRight, ChevronRight, ListChecks, Maximize2, Minimize2, X } from 'lucide-react'
 import { runStateLook, type RunState } from '../../../components/ui/run-state/run-state'
+import { useCloud } from '../../cloud-profiles/hooks/useCloud'
+import { useHasLeft, useLastSeen } from '../../cloud-profiles/hooks/useLastSeen'
+import { builtElsewhere } from '../../cloud-profiles/lib/profile-projects'
 import { useAgentChat } from '../context/AgentChatContext'
 import { useOpenMission } from '../hooks/useOpenMission'
 import { RailTrack } from '../../../components/brand/RailTrack'
@@ -48,11 +51,15 @@ const HAS_WORK: ReadonlySet<SpecState> = new Set<SpecState>(['intent', 'saved', 
 
 /**
  * The tone a row is outlined in, when its Spec is being built or waits for the person;
- * null for one at rest (its badge already says where it stands).
+ * null for one at rest (its badge already says where it stands). One that another computer builds (`there`) waits for
+ * the person there, and is being built for as long as that computer is seen (`useLastSeen`). Once that one is not in the
+ * account any more (`left`) it waits here, also when it is only half built: nobody goes on with it.
  */
-export function specRowTone(state: SpecState, summary: Pick<SpecSummary, 'state' | 'amendments'> | undefined): RunState | null {
+export function specRowTone(state: SpecState, summary: Pick<SpecSummary, 'state' | 'amendments' | 'starting'> | undefined, there: { seen: string | null; left?: boolean } | null = null): RunState | null {
+  if (there && !there.left) return state === 'building' && there.seen === null ? specRunState(state) : null
   if (summary && summaryNeedsPerson(summary)) return state === 'stopped' ? 'blocked' : 'needs-input'
-  return state === 'building' ? specRunState(state) : null
+  if (state === 'saved' && summary?.starting) return 'working'
+  return state !== 'building' ? null : there ? 'blocked' : specRunState(state)
 }
 
 function SpecRow({ ticket, summary, onOpen, projectId, draftKey, fresh, currentConversationId, onOpenMission, onPrefetchMission }: {
@@ -64,7 +71,8 @@ function SpecRow({ ticket, summary, onOpen, projectId, draftKey, fresh, currentC
   const reduceMotion = useReducedMotion()
   const dragged = useRef(false)
   const state = cardSpecState(ticket.status, summary)
-  const tone = specRowTone(state, summary)
+  const there = useCloud((cloud) => builtElsewhere(cloud, projectId, { spec: ticket.id })), seen = useLastSeen(there), hasLeft = useHasLeft()
+  const tone = specRowTone(state, summary, there && { seen, left: hasLeft(there.computer.id) })
   // Its conversation, when that is another one than the one being looked at.
   const elsewhere = summary?.conversationId && summary.conversationId !== currentConversationId && HAS_WORK.has(state) ? summary.conversationId : null
   return (

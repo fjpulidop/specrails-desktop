@@ -6,7 +6,7 @@
   "loading": "Controllo dei tuoi progetti…",
   "empty": {
     "title": "Nulla in sospeso",
-    "description": "Qui compaiono, da tutti i progetti, le Spec che si fermano o attendono il tuo via libera, le catene in attesa e i limiti raggiunti."
+    "description": "Qui compaiono, da tutti i progetti, gli Intent e le Spec che attendono il tuo via libera, le Spec che si fermano, le catene in attesa e i limiti raggiunti."
   },
   "error": {
     "title": "Impossibile caricare l’elenco Da gestire",
@@ -18,21 +18,39 @@
     "capReached": "Lavoro in pausa",
     "stopped": "Spec fermata",
     "amendment": "Richiesta modifica di un criterio",
+    "intentWord": "Un Intent attende il tuo via libera",
+    "planWord": "Un piano attende il tuo via libera",
+    "intentLapsed": "Il tuo sì non ha avuto seguito",
+    "start": "Non è riuscita a partire",
+    "intentAsks_one": "Una domanda ti aspetta",
+    "intentAsks_other": "{{count}} domande ti aspettano",
     "deliveryWord": "Pronto: attende il tuo via libera",
     "deliveryFindings": "Rilievi della revisione lo bloccano ancora",
     "chainStopped": "Catena in attesa di una Spec fermata",
-    "chainHeld": "Catena trattenuta"
+    "chainHeld": "Catena trattenuta",
+    "finished": "Piano completato",
+    "abandoned": "Non la costruisce più nessuno"
   },
   "actions": {
     "open": "Apri",
     "retry": "Riprova",
     "raiseCap": "Aumenta limite",
     "openMission": "Apri missione",
+    "openIntent": "Apri Intent",
+    "openPlan": "Apri piano",
     "openSpec": "Apri Spec",
     "openChain": "Apri catena"
   },
   "working": "In corso…",
   "rowLabel": "{{action}}: {{title}}",
+  "abandoned": "La stava costruendo {{computer}}, che non è più uno dei tuoi computer. Puoi continuare qui.",
+  "lapsed": {
+    "changed": "Nel frattempo è cambiato. Rileggilo e poi decidi",
+    "marks": "Auto Check cambierebbe ancora qualcosa",
+    "unread": "Non è stato possibile leggerlo. Di’ di nuovo sì per farlo rileggere",
+    "decide": "C’è qualcosa da decidere prima che parta",
+    "building": "La sua missione sta costruendo un’altra Spec"
+  },
   "snooze": {
     "hour": "Posticipa di 1 ora",
     "tomorrow": "Posticipa a domani"
@@ -67,9 +85,9 @@
         "month": "Limite mensile del progetto raggiunto"
       },
       "desktop": {
-        "day": "Limite giornaliero globale raggiunto",
-        "week": "Limite settimanale globale raggiunto",
-        "month": "Limite mensile globale raggiunto"
+        "day": "Limite giornaliero dell’app raggiunto",
+        "week": "Limite settimanale dell’app raggiunto",
+        "month": "Limite mensile dell’app raggiunto"
       }
     },
     "detail": "{{spent}} su {{budget}} spesi"
@@ -85,7 +103,8 @@
   "attempt": "tentativo {{number}}",
   "chain": {
     "progress": "Rail {{done}} di {{total}} completato",
-    "specs": "{{done}} di {{total}} Spec completati"
+    "specs": "{{done}} di {{total}} Spec completate",
+    "unmerged": "ancora da unire"
   },
   "missionCard": {
     "networkWait": "Connessione persa · ti aspetta"

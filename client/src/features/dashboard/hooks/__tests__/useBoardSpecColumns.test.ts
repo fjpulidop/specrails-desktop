@@ -16,7 +16,7 @@ describe('useBoardSpecColumns', () => {
     expect(specTickets.map((t) => t.id)).toEqual([1, 2])
   })
 
-  it("shows the sample project's specs", () => {
+  it('shows the specs of a sample project of an earlier version', () => {
     const sample = { ...ticket(1, 'manual'), created_by: 'specrails' }
     expect(columns([sample]).specTickets.map((t) => t.id)).toEqual([1])
   })
