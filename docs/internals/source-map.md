@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1749 source/build files. Nearby tests are linked where names
+Includes 1751 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -837,6 +837,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [ProjectRepositoriesSection.tsx](../../client/src/features/settings/components/ProjectRepositoriesSection.tsx) · [test](../../client/src/features/settings/components/__tests__/ProjectRepositoriesSection.test.tsx)
 - [ProjectRulesSection.tsx](../../client/src/features/settings/components/ProjectRulesSection.tsx) · [test](../../client/src/features/settings/components/__tests__/ProjectRulesSection.test.tsx)
 - [ProjectSettingsSections.tsx](../../client/src/features/settings/components/ProjectSettingsSections.tsx)
+- [RailsAtOnceSection.tsx](../../client/src/features/settings/components/RailsAtOnceSection.tsx) · [test](../../client/src/features/settings/components/__tests__/RailsAtOnceSection.test.tsx)
 - [RecentlyDeletedSection.tsx](../../client/src/features/settings/components/RecentlyDeletedSection.tsx) · [test](../../client/src/features/settings/components/__tests__/RecentlyDeletedSection.test.tsx)
 - [SessionRenewalSettingsSection.tsx](../../client/src/features/settings/components/SessionRenewalSettingsSection.tsx) · [test](../../client/src/features/settings/components/__tests__/SessionRenewalSettingsSection.test.tsx)
 - [SettingAnchor.tsx](../../client/src/features/settings/components/SettingAnchor.tsx)
@@ -1319,7 +1320,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [delivery-failure.ts](../../server/delivery-failure.ts) · [test](../../server/delivery-failure.test.ts)
 - [dev-ports.ts](../../server/dev-ports.ts) · [test](../../server/dev-ports.test.ts)
 - [docs-router.ts](../../server/docs-router.ts) · [test](../../server/docs-router.test.ts)
-- [engine-turns.ts](../../server/engine-turns.ts)
+- [engine-turns.ts](../../server/engine-turns.ts) · [test](../../server/engine-turns.test.ts)
 - [external-mcp.ts](../../server/external-mcp.ts) · [test](../../server/external-mcp.test.ts)
 - [feature-flags.ts](../../server/feature-flags.ts) · [test](../../server/feature-flags.test.ts)
 - [git-diagnostics.ts](../../server/git-diagnostics.ts) · [test](../../server/git-diagnostics.test.ts)
@@ -2081,7 +2082,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [activity.ts](../../server/modules/power/activity.ts)
 - [application.ts](../../server/modules/power/application.ts)
-- [awake.ts](../../server/modules/power/awake.ts)
+- [awake.ts](../../server/modules/power/awake.ts) · [test](../../server/modules/power/__tests__/awake.test.ts)
 - [domain.ts](../../server/modules/power/domain.ts)
 - [index.ts](../../server/modules/power/index.ts)
 - [ports.ts](../../server/modules/power/ports.ts)
@@ -2384,5 +2385,6 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [main.rs](../../src-tauri/src/main.rs)
 - [mission_windows.rs](../../src-tauri/src/mission_windows.rs)
 - [plugin_windows.rs](../../src-tauri/src/plugin_windows.rs)
+- [quit.rs](../../src-tauri/src/quit.rs)
 - [sidecar_supervisor.rs](../../src-tauri/src/sidecar_supervisor.rs)
 - [surface_windows.rs](../../src-tauri/src/surface_windows.rs)

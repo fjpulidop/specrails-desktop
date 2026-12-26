@@ -8,6 +8,7 @@ mod host_profile;
 mod mission_windows;
 mod device_windows;
 mod plugin_windows;
+mod quit;
 mod surface_windows;
 mod sidecar_supervisor;
 
@@ -324,12 +325,12 @@ fn tray_action_for_id(id: &str) -> TrayAction {
 }
 
 /// Terminate the sidecar (if still running) using the identity-gated kill
-/// primitive. Shared by the tray "Exit" path and the true-quit
+/// primitive. Shared by quitting (`quit::ask_to_quit`) and the
 /// `RunEvent::ExitRequested` hook so both reap the sidecar identically.
 ///
 /// Idempotent: `terminate_process` no-ops when the PID is `None` (the
 /// `CommandEvent::Terminated` handler nulled it) or when `pid_is_sidecar`
-/// rejects a recycled/unrelated PID — so calling this twice (tray Exit then the
+/// rejects a recycled/unrelated PID — so calling this twice (quitting, then the
 /// `ExitRequested` fired by `app.exit(0)`) is safe.
 fn shutdown_sidecar(state: &SidecarState) {
     if let Some(pid) = state.begin_stop() {
@@ -337,17 +338,20 @@ fn shutdown_sidecar(state: &SidecarState) {
     }
 }
 
-/// Rebuild the tray menu with new "Open"/"Exit" labels. Invoked from the client
-/// on startup and on every UI-language change so the menu matches the active
-/// language. Builds a fresh `Menu` each call (menu item text is not mutated in
-/// place) and swaps it onto the live tray via `set_menu`.
+/// Rebuild the tray menu with new "Open"/"Exit" labels, and keep the words that
+/// quitting asks with. Invoked from the client on startup and on every UI-language
+/// change so both match the active language. Builds a fresh `Menu` each call (menu
+/// item text is not mutated in place) and swaps it onto the live tray via `set_menu`.
 #[tauri::command]
 fn set_tray_labels(
     app: tauri::AppHandle,
     tray: tauri::State<'_, TrayState>,
+    asks: tauri::State<'_, quit::Quit>,
     open: String,
     exit: String,
+    quit: quit::QuitWords,
 ) -> Result<(), String> {
+    asks.say(quit);
     let guard = tray.tray.lock().map_err(|e| e.to_string())?;
     let Some(tray_icon) = guard.as_ref() else {
         return Err("tray not initialized".to_string());
@@ -916,8 +920,8 @@ fn report_server_stopped(app: &tauri::AppHandle, state: &SidecarState, exit: &st
 pub fn run() {
     // Shared, captured by `move` into the setup closure; exposed to commands via
     // SidecarState. The window-close handler no longer needs the PID (close now
-    // hides to tray); sidecar termination runs from the tray Exit path and the
-    // true-quit `RunEvent::ExitRequested` hook, which read SidecarState.
+    // hides to tray); sidecar termination runs when the person quits (quit.rs) and
+    // in the `RunEvent::ExitRequested` hook, which read SidecarState.
     let sidecar_state = SidecarState::new();
 
     tauri::Builder::default()
@@ -933,6 +937,7 @@ pub fn run() {
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_notification::init())
         .manage(desktop_status::DesktopStatus::default())
+        .manage(quit::Quit::default())
         .invoke_handler(|invoke| invoke_guard::dispatch(invoke, tauri::generate_handler![
             restart_app,
             set_tray_labels,
@@ -983,8 +988,8 @@ pub fn run() {
         .setup(move |app| {
             let app_handle = app.handle().clone();
 
-            // Expose the sidecar PID to the `restart_app` command, the tray Exit
-            // handler, and the `RunEvent::ExitRequested` quit hook.
+            // Expose the sidecar PID to the `restart_app` command, to quitting, and
+            // to the `RunEvent::ExitRequested` hook.
             app.manage(sidecar_state.clone());
 
             // --- Port conflict check (with a grace window) ---
@@ -1041,14 +1046,7 @@ pub fn run() {
                 .tooltip("Specrails")
                 .on_menu_event(|app, event| match tray_action_for_id(event.id.as_ref()) {
                     TrayAction::Open => show_main_window(app),
-                    TrayAction::Exit => {
-                        // Terminate the sidecar, then quit. `app.exit(0)` also
-                        // fires `RunEvent::ExitRequested`, which calls
-                        // `shutdown_sidecar` again — idempotent by design.
-                        let state = app.state::<SidecarState>();
-                        shutdown_sidecar(&state);
-                        app.exit(0);
-                    }
+                    TrayAction::Exit => quit::ask_to_quit(app),
                     TrayAction::Unknown => {}
                 })
                 .on_tray_icon_event(|tray, event| {
@@ -1065,7 +1063,8 @@ pub fn run() {
             app.manage(TrayState {
                 tray: Mutex::new(Some(tray)),
             });
-
+            #[cfg(target_os = "macos")]
+            quit::mac::hear_requests_to_quit(&app_handle);
 
             // --- Spawn sidecar ---
             // Later generations are relaunched by the supervisor (recover_from_exit).
@@ -1093,8 +1092,10 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while running tauri application")
         .run(|app_handle, event| {
-            // A TRUE OS quit (Cmd-Q / app.exit / the tray "Exit" path) reaps the
-            // sidecar here. Idempotent via `shutdown_sidecar` + the identity gate.
+            // `app.exit` (a person who quits, an update restart) reaps the sidecar
+            // here. Idempotent via `shutdown_sidecar` + the identity gate. A Mac that
+            // logs out, restarts or shuts down does not come through here: the app
+            // ends at once, and the sidecar when it finds that its parent is gone.
             if let RunEvent::ExitRequested { .. } = event {
                 let state = app_handle.state::<SidecarState>();
                 shutdown_sidecar(&state);

@@ -24,12 +24,21 @@ describe('useTrayLabels', () => {
     expect(invokeMock).not.toHaveBeenCalled()
   })
 
-  it('pushes localized Open / Exit labels when running under Tauri', async () => {
+  it('pushes the labels of the tray and what quitting asks, with the numbers left to the host', async () => {
     ;(window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {}
     renderHook(() => useTrayLabels())
     await waitFor(() => expect(invokeMock).toHaveBeenCalledWith('set_tray_labels', {
       open: 'Open',
       exit: 'Exit',
+      quit: {
+        title: 'Work is still running',
+        stops: 'Quitting now stops {{what}}.',
+        missions: ['{{count}} mission turn', '{{count}} mission turns'],
+        runs: ['{{count}} Spec being built', '{{count}} Specs being built'],
+        goOn: 'The Specs go on when you open Specrails again.',
+        cancel: 'Cancel',
+        exit: 'Exit',
+      },
     }))
   })
 
