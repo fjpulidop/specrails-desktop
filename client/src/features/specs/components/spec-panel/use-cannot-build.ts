@@ -1,10 +1,14 @@
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { BareRepository } from '../../lib/spec-record'
+import type { BareRepository, SpecStanding } from '../../lib/spec-record'
 import { SpecRefusal, specApi } from '../../lib/spec-record-api'
 import type { Off } from '../intent-card/CardGesture'
 import { useSpecAction } from './spec-actions'
 import { useNeedsGit } from './SpecRepositories'
+
+/** Where several Specs would be built and nobody has committed anything, each repository once. */
+export const bareRepositories = (standings: ReadonlyMap<number, SpecStanding>): BareRepository[] =>
+  [...new Map([...standings.values()].flatMap(({ noCommits }) => noCommits ?? []).map((repository) => [repository.id, repository])).values()]
 
 /**
  * Why nothing can be built here yet, before they press: the project is not in Git, or nobody has committed anything in

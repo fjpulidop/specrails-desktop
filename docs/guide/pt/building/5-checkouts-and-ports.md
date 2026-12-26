@@ -6,6 +6,8 @@ Uma Spec é construída na sua própria cópia de trabalho: um worktree Git por 
 
 Cada cópia parte do branch de integração do repositório (**Definições do projeto ▸ Branch**, ou o de cada repositório em **Geral**). Construir a Spec de novo, ou relançá-la, continua nas mesmas cópias. Uma [cadeia](4-chains.md) usa uma só cópia e um só branch para todas as suas Specs.
 
+Num repositório onde ainda ninguém fez nenhum commit, não há de onde partir. O cartão di-lo antes de premir, com um botão que faz o primeiro. Se na pasta já houver ficheiros, esse commit deixa-os de fora: se o agente precisar deles, faça você o commit com eles.
+
 O Specrails não deixa nenhum dos seus próprios ficheiros na cópia, e só o Specrails faz commits e push a partir dela.
 
 ## Portas {#ports}

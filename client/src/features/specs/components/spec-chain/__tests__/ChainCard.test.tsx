@@ -7,6 +7,7 @@ vi.mock('../../../../../lib/notify-error', () => ({ notifyError: (...args: unkno
 
 import { OPEN_MISSION_EVENT } from '../../../../../lib/mission-events'
 import { specChainsStore } from '../../../lib/spec-chains-store'
+import { specStandingStore } from '../../../lib/spec-standing-store'
 import { specSummariesStore } from '../../../lib/spec-summaries-store'
 import type { SpecChain, SpecSummary } from '../../../lib/spec-record'
 import { AddToChainDialog } from '../AddToChainDialog'
@@ -22,7 +23,7 @@ const card = (chain: SpecChain, onOpenSpec = vi.fn()) => { chains = [chain]; con
 const menu = async (trigger: string, item: string): Promise<void> => { fireEvent.click(screen.getByTestId(trigger)); fireEvent.click(await screen.findByTestId(item)) }
 const last = (calls: Call[]): Call | undefined => calls[calls.length - 1]
 
-beforeEach(() => { specChainsStore.reset(); specSummariesStore.reset(); notifyError.mockReset(); opened = []; chains = []; window.addEventListener(OPEN_MISSION_EVENT, hearOpen) })
+beforeEach(() => { specChainsStore.reset(); specSummariesStore.reset(); specStandingStore.reset(); notifyError.mockReset(); opened = []; chains = []; window.addEventListener(OPEN_MISSION_EVENT, hearOpen) })
 afterEach(() => { window.removeEventListener(OPEN_MISSION_EVENT, hearOpen) })
 
 describe('a chain, as it is shown', () => {
@@ -274,6 +275,51 @@ describe('a chain, as it is shown', () => {
     render(<ChainCard projectId="p1" chain={chains[0]!} />)
     fireEvent.click(screen.getByTestId('chain-hold'))
     await waitFor(() => expect(notifyError).toHaveBeenCalledWith('That could not be done', expect.objectContaining({ detail: 'Only a chain that is running can be held' })))
+  })
+})
+
+describe('a chain in a repository where nobody has committed anything', () => {
+  /** Of its Specs, the second one is built in another repository, which has its commits. */
+  const bareHost = (chain: SpecChain, hasFiles = false) => {
+    const committed: string[] = []
+    chains = [chain]
+    const { calls } = fakeChainServer(() => chains, ({ method, path }) => {
+      const made = /^\/repositories\/(\w+)\/git\/initial-commit$/.exec(path)?.[1]
+      if (made) { committed.push(made); return { status: 201, body: { sha: 'a'.repeat(40) } } }
+      const id = /^\/tickets\/(\d+)\/build\/state$/.exec(path)?.[1]
+      if (method !== 'GET' || !id) return undefined
+      return { body: { record: { id: Number(id), state: 'saved' }, summary: { id: Number(id), state: 'saved' }, ...(id !== '12' && !committed.length ? { noCommits: [{ id: 'r1', name: 'web', hasFiles }] } : {}) } }
+    })
+    render(<ChainCard projectId="p1" chain={chain} />)
+    return { calls, committed }
+  }
+
+  it('says it before it is launched, with the button that makes the first one', async () => {
+    const { calls, committed } = bareHost(chainOf())
+    fireEvent.click(screen.getByTestId('chain-launch'))
+    const dialog = await screen.findByTestId('chain-launch-dialog')
+    expect(await within(dialog).findByTestId('chain-cannot-build')).toHaveTextContent('There is no commit yet in web, and a build starts from one.')
+    await within(dialog).findByTestId('spec-rule-minutes')
+    expect(screen.getByTestId('chain-launch-confirm')).toBeDisabled()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Make the first commit' }))
+    await waitFor(() => expect(within(dialog).queryByTestId('chain-cannot-build')).toBeNull())
+    expect(committed).toEqual(['r1'])
+    await waitFor(() => expect(screen.getByTestId('chain-launch-confirm')).toBeEnabled())
+    fireEvent.click(screen.getByTestId('chain-launch-confirm'))
+    await waitFor(() => expect(last(calls)).toMatchObject({ path: '/spec-chains/K1/launch' }))
+  })
+
+  it('held for it, the commit is made where it says so, and then it can be launched again', async () => {
+    const heldStart = { spec: 11, reason: 'Could not cut an isolated worktree.', code: 'repository_has_no_commits' }
+    const { calls } = bareHost(chainOf({ state: 'held', standing: 'held', heldReason: `Spec #11 could not be started: ${heldStart.reason}`, heldStart }), true)
+    const note = () => screen.getByTestId('chain-note')
+    await waitFor(() => expect(note()).toHaveTextContent('Specrails held it: There is no commit yet in web, and a build starts from one. An empty one leaves out the files in its folder'))
+    expect(screen.getByTestId('chain-launch-again')).toBeDisabled()
+    fireEvent.click(within(note()).getByRole('button', { name: 'Make an empty one' }))
+    await waitFor(() => expect(note()).toHaveTextContent('Nothing new starts until it is launched again.'))
+    expect(note()).not.toHaveTextContent('Specrails held it')
+    fireEvent.click(screen.getByTestId('chain-launch-again'))
+    await waitFor(() => expect(last(calls)).toMatchObject({ path: '/spec-chains/K1/launch' }))
   })
 })
 

@@ -15,10 +15,12 @@ import { useAgentProviderCatalog } from '../../../missions/components/useAgentPr
 import { useAvailableProviders } from '../../../providers/hooks/useAvailableProviders'
 import { defaultReasoningEffortForProvider, isPublicProvider, reasoningEffortsForProvider } from '../../../providers/lib/provider-capabilities'
 import { SPEC_RULE_NAMES, type SpecChain, type SpecRuleName, type SpecRules } from '../../lib/spec-record'
+import { FixButton } from '../intent-card/CardGesture'
 import { CommandsInLaunch, useCommandsElsewhere } from '../spec-panel/CommandsElsewhere'
 import { applyRules, rulesAreValid, SpecRulesEditor } from '../spec-panel/SpecRulesEditor'
 import { useSpecAction } from '../spec-panel/spec-actions'
 import { useWhere, WhereToBuild } from '../spec-panel/WhereToBuild'
+import { useChainCannotBuild } from './use-chain-cannot-build'
 
 const REST: readonly SpecRuleName[] = ['machine', 'keepTheBar', 'personOnly', 'noProgress', 'specrailsFailure']
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b)
@@ -60,6 +62,8 @@ export function ChainLaunchDialog({ open, onOpenChange, projectId, chain, place,
   }, [open, projectId])
 
   const commands = useCommandsElsewhere(projectId, { chain: chain.id }, open), where = useWhere(projectId, `chain/${chain.id}`, open)
+  // Of the repositories of this computer: another one of theirs has its own.
+  const { off: cannotBuild } = useChainCannotBuild(projectId, chain, open && !where.computer)
   const confirm = (): void => {
     void run('launch-chain', async () => {
       if (commands?.length) await specApi.acceptCommands(projectId, { chain: chain.id }, commands.map((command) => command.hash))
@@ -91,6 +95,7 @@ export function ChainLaunchDialog({ open, onOpenChange, projectId, chain, place,
           <WhereToBuild where={where} />
           <CommandsInLaunch commands={commands} />
           {place && <p className="pb-2 text-body text-foreground" data-testid="chain-launch-place">{t('card.noPlace', place)}</p>}
+          {cannotBuild && <p className="pb-2 text-body text-foreground" data-testid="chain-cannot-build">{cannotBuild.why}{cannotBuild.fix && <> <FixButton {...cannotBuild.fix} /></>}</p>}
           {!where.computer && <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border/50 pb-2.5 pt-1" data-testid="chain-launch-engine">
             <div className="min-w-[12rem] flex-1">
               <p className="text-label text-foreground">{t('chain.launchDialog.engine')}</p>
@@ -116,7 +121,7 @@ export function ChainLaunchDialog({ open, onOpenChange, projectId, chain, place,
         </DialogBody>
         <DialogFooter>
           <Button type="button" variant="ghost" disabled={busy !== null} onClick={() => onOpenChange(false)}>{t('common:actions.cancel')}</Button>
-          <Button type="button" disabled={busy !== null || !commands || !where.canLaunch || (rules !== null && !rulesAreValid(rules))} data-testid="chain-launch-confirm" onClick={confirm}>
+          <Button type="button" disabled={busy !== null || !commands || !where.canLaunch || !!cannotBuild || (rules !== null && !rulesAreValid(rules))} data-testid="chain-launch-confirm" onClick={confirm}>
             {busy && <Loader2 className="mr-1.5 h-3 w-3 animate-spin" aria-hidden />}{where.computer ? t('cloudProfiles:orders.where.confirm', { computer: where.computer.name }) : t('chain.launchDialog.confirm')}
           </Button>
         </DialogFooter>
