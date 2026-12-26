@@ -64,7 +64,7 @@ describe('what waits behind an agent at work', () => {
   const PACE = 0.05
   const writeTwo = async (id: string) => {
     await sendAgentMessage(id, 'Hello')
-    for (const [queueId, text] of [['q1', 'One'], ['q2', 'Two']] as const) expect(await sendAgentMessage(id, text, { queueId })).toMatchObject({ queued: true })
+    for (const [queueId, text] of [['q1', 'One'], ['q2', 'Two']] as const) expect(await sendAgentMessage(id, text, { queueId, deliveryMode: 'queue' })).toMatchObject({ queued: true })
   }
 
   it('is written again, or taken back, until its moment comes', async () => {
@@ -97,7 +97,7 @@ describe('what waits behind an agent at work', () => {
     play(sceneFor('rails', 'en'), PACE)
     const { record } = await specApi.start(project, 54, 'live'), id = record.conversationId!
     await until(() => heard.some(({ type }) => type === 'agent_tool'))
-    await sendAgentMessage(id, 'Use the date of the order', { queueId: 'q1' })
+    await sendAgentMessage(id, 'Use the date of the order', { queueId: 'q1', deliveryMode: 'queue' })
     expect(await steerQueuedAgentMessage(id, 'q1')).toBe('saved')
     expect(await removeQueuedAgentMessage(id, 'q1')).toBe('conflict')
     await until(() => heard.some(({ type }) => type === 'agent_steered'))
@@ -109,6 +109,14 @@ describe('what waits behind an agent at work', () => {
     await until(() => !missionWorld.busy(id))
     expect(said(id).filter(([, content]) => content === 'Use the date of the order')).toHaveLength(1)
     expect((await specApi.standing(project, 54)).gaps).toEqual([])
+  })
+
+  it('reaches it without being asked for, in a mission of a project', async () => {
+    play(sceneFor('rails', 'en'), PACE)
+    const { record } = await specApi.start(project, 54, 'live')
+    await until(() => heard.some(({ type }) => type === 'agent_tool'))
+    expect(await sendAgentMessage(record.conversationId!, 'Use the date of the order', { queueId: 'q1' })).toMatchObject({ queued: true, deliveryMode: 'steer' })
+    await until(() => heard.some(({ type, queueId }) => type === 'agent_steered' && queueId === 'q1'))
   })
 })
 

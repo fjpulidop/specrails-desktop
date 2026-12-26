@@ -6,6 +6,7 @@
  */
 import { SpecChainError } from '../../../../server/modules/specs/domain/spec-chain'
 import type { AgentConversation, AgentMessage } from '../../features/missions/lib/agent-api'
+import { takesWhatIsAdded } from '../../features/missions/lib/mission-input'
 import { PROVIDER_MODELS } from '../../features/providers/lib/provider-models'
 import type { LocalTicket } from '../../types'
 import { carefulOf, unanswered } from '../../../../server/modules/specs/domain/intent-card'
@@ -416,7 +417,7 @@ const routes: Route[] = [
   ['GET', `${mission}/files`, () => ({ scope: 'none', matches: [] })],
   ['POST', `${mission}/send`, ([id], body) => {
     if (!missionWorld.get(id!)) missing('conversation_not_found')
-    return { accepted: true, ...missionWorld.person(id!, String(body.text ?? ''), typeof body.queueId === 'string' ? body.queueId : undefined, (stage, text) => answerPerson(id!, text, stage), undefined, body.deliveryMode === 'steer') }
+    return { accepted: true, ...missionWorld.person(id!, String(body.text ?? ''), typeof body.queueId === 'string' ? body.queueId : undefined, (stage, text) => answerPerson(id!, text, stage), undefined, body.deliveryMode === undefined ? takesWhatIsAdded(missionWorld.get(id!)!) : body.deliveryMode !== 'queue') }
   }],
   ['POST', `${mission}/abort`, ([id], body) => {
     // What another computer does is not stopped by this.

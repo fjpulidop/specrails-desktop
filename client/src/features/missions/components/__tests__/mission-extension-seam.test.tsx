@@ -293,6 +293,24 @@ describe('missions extension seam (a conversation mode)', () => {
       expect(agentApi.sendAgentMessage).toHaveBeenCalledTimes(1)
     })
 
+    it('goes once the person has decided it by another way, and what is asked later is offered', async () => {
+      let answeredAt: number | undefined
+      const DECIDES: MissionExtensions = { useConversationMode: () => answeredAt === undefined ? null : { answeredAt } }
+      const box = async (): Promise<HTMLElement> => screen.findByRole('textbox')
+      await openWithOptions(DECIDES)
+      // It is being done: from the moment they press it on the card.
+      answeredAt = Infinity
+      await act(async () => { await chat!.selectConversation('c1') })
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'Solid trail' })).toBeNull())
+      expect(screen.getByText('Which trail should the cursor leave?')).toBeInTheDocument()
+      // Nor do the keys that pick one answer it.
+      fireEvent.keyDown(await box(), { key: '2', code: 'Digit2', altKey: true })
+      expect(agentApi.sendAgentMessage).not.toHaveBeenCalled()
+      answeredAt = Date.parse('2026-10-22T09:59:00.000Z')
+      await act(async () => { await chat!.selectConversation('c1') })
+      expect(await screen.findByRole('button', { name: 'Solid trail' })).toBeInTheDocument()
+    })
+
     it('without a mode that steers, a busy turn still suppresses the chips', async () => {
       await openWithOptions()
       act(() => { turnEvents((message) => wsHandler?.(message), 'c1').say('Working on it') })

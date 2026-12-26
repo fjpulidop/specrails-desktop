@@ -19,6 +19,7 @@ import { extractAgentOptions } from './agent-options'
 import { promoteAgentProtocolFences } from './agent-fence-promotion'
 import { useMissionConversationMode } from '../context/MissionExtensionsContext'
 import { lastToRead } from '../lib/transcript-list'
+import { isAnsweredSince } from '../lib/mission-input'
 import { isUnstartedMission } from '../lib/mission-unstarted'
 import { MissionAnnouncements } from './MissionAnnouncements'
 import { MissionHome } from './MissionHome'
@@ -89,14 +90,17 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
     if (active) setQueueEditRequest((previous) => ({ conversationId: active.id, queueId, revision: (previous?.revision ?? 0) + 1 }))
   }, [active])
 
+  // The mission extension's mode of this conversation (its Spec being built): surface attributes, steering while busy.
+  const conversationMode = useMissionConversationMode(active?.id ?? null, active?.pinned_project_id ?? null), answeredAt = conversationMode?.answeredAt
+
   // Alt+1…9 answers the newest message's suggested replies (the numbered
   // chips) while the composer is empty — same gating as the chips themselves.
   const lastMessage = useMemo(() => lastToRead(committedMessages), [committedMessages])
   const pickableOptions = useMemo(() => {
-    if (elsewhere || !lastMessage || lastMessage.source_message_id || lastMessage.role !== 'assistant') return null
+    if (elsewhere || !lastMessage || lastMessage.source_message_id || lastMessage.role !== 'assistant' || isAnsweredSince(lastMessage, answeredAt)) return null
     const content = isLocalEngineId(active?.provider) ? promoteAgentProtocolFences(lastMessage.content) : lastMessage.content
     return extractAgentOptions(content).options ?? null
-  }, [lastMessage, active?.provider, elsewhere])
+  }, [lastMessage, active?.provider, elsewhere, answeredAt])
 
   /** The agent runs a turn of its own. */
   const isOnItsOwn = (): boolean => !isStreaming && !!active && !!liveStore?.get(active.id)?.background
@@ -116,8 +120,6 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
     }
   }
 
-  // The mission extension's mode of this conversation (its Spec being built): surface attributes, steering while busy.
-  const conversationMode = useMissionConversationMode(active?.id ?? null, active?.pinned_project_id ?? null)
   // One stable handler for every row (rows are memoised): reads the latest state.
   const pickRef = useRef<(option: string, questionId: string) => void>(() => {})
   // The same answer to the same question within seconds is one (the server dedupes too), unless it did not go.
@@ -183,7 +185,7 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
         {active?.forkSource && <p className="shrink-0 border-b border-border/40 px-4 py-2 text-xs text-muted-foreground" data-testid="mission-fork-origin">
           {t('selection.origin', { title: active.forkSource.title || t('untitled') })}
         </p>}
-        <MissionTranscript inline={inline} elsewhere={elsewhere} answersWhileBusy={!!conversationMode?.interruptWhileBusy}
+        <MissionTranscript inline={inline} elsewhere={elsewhere} answersWhileBusy={!!conversationMode?.interruptWhileBusy} answeredAt={answeredAt}
           onPickOption={onPickOption} onContinueWith={continueWithProvider} onEditQueued={onEditQueued} />
         </div>
 
