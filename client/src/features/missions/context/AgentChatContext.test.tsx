@@ -579,7 +579,8 @@ describe('AgentChatContext reconnect reconciliation', () => {
     await act(async () => { connect('connected') })
     expect(line()).toHaveTextContent('Connection lost. Trying again…')
     await act(async () => { answer({ conversation: api.conv1, messages: [] }) })
-    expect(line()).toHaveTextContent('Thinking')
+    // Once the word that is there could be read.
+    await waitFor(() => expect(line()).toHaveTextContent('Thinking'), { timeout: 5_000 })
   })
 
   it('a turn that ended while the connection was down is over, as its rows say, and nothing is sent again', async () => {
