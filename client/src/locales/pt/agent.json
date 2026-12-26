@@ -1262,18 +1262,18 @@
     "interruptingHint": "Esc de novo para agora."
   },
   "automaticTurn": {
-    "automatic": "Turno automático",
-    "network": "Turno automático · Retoma após a falha",
-    "continued": "Turno automático · Continuou sozinha",
-    "session": "Turno automático · Continua numa nova sessão",
-    "workspace": "Turno automático · O espaço de trabalho está pronto",
-    "intent": "Turno automático · Novidades do Intent",
-    "agreement": "Turno automático · Sobre o seu acordo",
-    "build": "Turno automático · Começa a construir a Spec",
-    "delivery": "Turno automático · Como terminou a entrega",
-    "checks": "Turno automático · Os checks falharam",
-    "merge": "Turno automático · É preciso atualizar o pull request",
-    "rail": "Turno automático · Supervisor do rail"
+    "automatic": "O Specrails escreveu ao agente",
+    "network": "Specrails · Retoma após a falha",
+    "continued": "Specrails · Continuou sozinha",
+    "session": "Specrails · Continua numa nova sessão",
+    "workspace": "Specrails · O espaço de trabalho está pronto",
+    "intent": "Specrails · Novidades do Intent",
+    "agreement": "Specrails · Sobre o seu acordo",
+    "build": "Specrails · Começa a construir a Spec",
+    "delivery": "Specrails · Como terminou a entrega",
+    "checks": "Specrails · Os checks falharam",
+    "merge": "Specrails · É preciso atualizar o pull request",
+    "rail": "Specrails · Supervisor do rail"
   },
   "terminalTabs": {
     "mission": "Missão",

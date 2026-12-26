@@ -132,5 +132,7 @@
   "summary.session_renewed": "{{mission}} se poursuit dans une nouvelle session à partir de son relais.",
   "summary.session_renewal_pending": "Le renouvellement de {{mission}} est en attente ; il aura lieu une fois ceci terminé : {{waits}}.",
   "summary.session_renewal_none": "Rien à renouveler dans {{mission}}.",
-  "summary.files": "{{count}} fichier(s) correspondent à « {{query}} »."
+  "summary.files": "{{count}} fichier(s) correspondent à « {{query}} ».",
+  "word.named": "la mission « {{title}} »",
+  "word.untitled": "cette mission"
 }

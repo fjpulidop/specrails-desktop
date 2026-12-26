@@ -132,5 +132,7 @@
   "summary.session_renewed": "{{mission}} continua numa nova sessão a partir da sua passagem de contexto.",
   "summary.session_renewal_pending": "A renovação de {{mission}} está pendente; ocorre quando isto terminar: {{waits}}.",
   "summary.session_renewal_none": "Nada a renovar em {{mission}}.",
-  "summary.files": "{{count}} ficheiro(s) correspondem a «{{query}}»."
+  "summary.files": "{{count}} ficheiro(s) correspondem a «{{query}}».",
+  "word.named": "a missão «{{title}}»",
+  "word.untitled": "esta missão"
 }

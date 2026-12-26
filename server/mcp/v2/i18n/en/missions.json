@@ -132,5 +132,7 @@
   "summary.session_renewed": "{{mission}} continues in a fresh session from its handoff.",
   "summary.session_renewal_pending": "Renewal of {{mission}} is pending; it runs once this settles: {{waits}}.",
   "summary.session_renewal_none": "Nothing to renew in {{mission}}.",
-  "summary.files": "Found {{count}} file(s) matching “{{query}}”."
+  "summary.files": "Found {{count}} file(s) matching “{{query}}”.",
+  "word.named": "the mission \"{{title}}\"",
+  "word.untitled": "this mission"
 }

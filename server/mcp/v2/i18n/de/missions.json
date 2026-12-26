@@ -132,5 +132,7 @@
   "summary.session_renewed": "{{mission}} läuft in einer neuen Sitzung aus ihrer Übergabe weiter.",
   "summary.session_renewal_pending": "Die Erneuerung von {{mission}} steht aus; sie läuft, sobald dies endet: {{waits}}.",
   "summary.session_renewal_none": "In {{mission}} gibt es nichts zu erneuern.",
-  "summary.files": "{{count}} Datei(en) passen zu „{{query}}“."
+  "summary.files": "{{count}} Datei(en) passen zu „{{query}}“.",
+  "word.named": "die Mission „{{title}}“",
+  "word.untitled": "diese Mission"
 }

@@ -41,6 +41,15 @@ function askedHere(ctx: V2CallContext, { id, state, conversationId }: Row): Row 
   if (ctx.firstPartyAgent !== true || !conversationId || conversationId === ctx.originConversationId || !['building', 'delivered', 'stopped'].includes(String(state))) return {}
   return { next: `mission:${String(conversationId)} builds it. If it was defined here, what the person asks for of it goes into it first: specrails_mission(amend), with spec ${String(id)} and all they wrote in words. The answer says who takes it up.` }
 }
+/** The acts that leave a Spec somewhere else: they say where. Of the rest it is said that it changed. */
+const MOVES: ReadonlySet<string> = new Set(['save', 'discard', 'restore', 'close', 'start', 'stop', 'take_back'])
+const SAID_NOW: ReadonlySet<string> = new Set(['saved', 'building', 'stopped', 'delivered', 'closed', 'discarded'])
+/** What became of a Spec, in a sentence that a person can read as it is. */
+function becameOf(ctx: V2CallContext, ref: Ref, op: string, body: Row): string {
+  const state = String(asRecord(body.record).state ?? asRecord(body.summary).state)
+  return ctx.v2.t(op === 'deliver' ? body.delivered === true ? 'specs.summary.now.delivered' : body.running === true ? 'specs.summary.delivering' : 'specs.summary.not_delivered'
+    : MOVES.has(op) && SAID_NOW.has(state) ? `specs.summary.now.${state}` : 'specs.summary.record_changed', { ref })
+}
 /** `more`: what an act answers beside the Spec; `said`: how it went, in words. */
 function view(ctx: V2CallContext, ref: Ref, body: Row, key: 'specs.summary.record' | 'specs.summary.record_changed', more: Row = {}, said: ResultMeta = {}) {
   const summary = asRecord(body.summary), criteria = asRecord(summary.criteria)
@@ -303,10 +312,11 @@ export function specRecordActions(target: Target) {
       const body = await api(ctx, operation.method, `${base(row)}/tickets/${id}/build/${operation.path(args)}`, operation.body(args))
       const there = operation.method === 'GET' ? (await cloudProject(ctx, row)).spec(id) : null, waiting = name === 'start' ? await leftOut(ctx, `${base(row)}/tickets/${id}/build/commands`) : []
       const summary = asRecord(body.summary), own = !there && summary.state ? { state: ctx.v2.state(projectSpec(ref, { ...summary, undoable: body.undoable === true || !!body.kept })) } : {}
-      return result({ ref, ...body, ...(waiting.length ? { notAccepted: waiting } : {}) }, { ...leftWaiting(ctx, waiting), ...own, ...stateElsewhere(ctx, ref, asRecord(body.record).state, there), ...(there ? { untrusted: untrusted('/state/hold/reason', '/state/offers/*/effect', ...(asRecord(body.usage).step ? ['/data/usage/step/text'] : [])) } : {}), summary: ctx.v2.t(operation.method === 'GET' ? 'specs.summary.record' : 'specs.summary.record_changed', { ref, criteria: String(asRecord(asRecord(body.summary).criteria).total ?? asRecord(asRecord(asRecord(body.record).criteria)).length ?? 0) }), refs: { spec: ref } })
+      return result({ ref, ...body, ...(waiting.length ? { notAccepted: waiting } : {}) }, { ...leftWaiting(ctx, waiting), ...own, ...stateElsewhere(ctx, ref, asRecord(body.record).state, there), ...(there ? { untrusted: untrusted('/state/hold/reason', '/state/offers/*/effect', ...(asRecord(body.usage).step ? ['/data/usage/step/text'] : [])) } : {}), summary: operation.method === 'GET' ? ctx.v2.t('specs.summary.record', { ref, criteria: String(asRecord(asRecord(body.summary).criteria).total ?? asRecord(asRecord(asRecord(body.record).criteria)).length ?? 0) }) : becameOf(ctx, ref, name, body), refs: { spec: ref } })
     }
     if (name === 'save') return save(ctx, row, id, ref)
-    return view(ctx, ref, await api(ctx, operation.method, `${base(row)}/tickets/${id}/record/${operation.path(args)}`, operation.body(args)), 'specs.summary.record_changed')
+    const body = await api(ctx, operation.method, `${base(row)}/tickets/${id}/record/${operation.path(args)}`, operation.body(args))
+    return view(ctx, ref, body, 'specs.summary.record_changed', {}, { summary: becameOf(ctx, ref, name, body) })
   }
   /**
    * Saving runs the fresh reader first. When it leaves marks, the refusal says so in the person's words
@@ -314,7 +324,8 @@ export function specRecordActions(target: Target) {
    */
   const save = async (ctx: V2CallContext, row: ProjectRow, id: number, ref: Ref): Promise<unknown> => {
     try {
-      return view(ctx, ref, await api(ctx, 'POST', `${base(row)}/tickets/${id}/record/save`, {}), 'specs.summary.record_changed')
+      const body = await api(ctx, 'POST', `${base(row)}/tickets/${id}/record/save`, {})
+      return view(ctx, ref, body, 'specs.summary.record_changed', {}, { summary: becameOf(ctx, ref, 'save', body) })
     } catch (error) {
       if (!(error instanceof V2ToolError) || isOwnershipRefusal(error)) throw error
       const state = await api(ctx, 'GET', `${base(row)}/tickets/${id}/build/state`).catch(() => null)
