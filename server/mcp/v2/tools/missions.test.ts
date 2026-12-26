@@ -464,6 +464,22 @@ describe('specrails_missions: send and wait', () => {
     expectUntrusted(after.envelope, '/data/messageList/2/text')
   })
 
+  it('says the names of the files of each message, also of the ones that are on another computer', async () => {
+    const id = mission(), ref = `mission:${id}`
+    const attached = await missions({ action: 'attach', ref, options: { file: 'sign-in.txt', base64: Buffer.from('plan').toString('base64') } })
+    addAgentMessage(h.db, { conversationId: id, role: 'user', content: 'Like this one', attachmentIds: [attached.envelope.data.attachmentId as string] })
+    h.db.prepare('UPDATE agent_messages SET remote_files = ? WHERE id = ?').run('["before.png"]', say(id, 'user', 'It was like this').id)
+    const [, last] = turn(id, 't1', ['I see it.', 'It is done.'])
+    h.db.prepare('UPDATE agent_messages SET remote_files = ? WHERE id = ?').run('["after.png"]', last)
+    const read = await missions({ action: 'get', ref, fields: ['messages'], view: 'detail' })
+    expect(read.envelope.data.messageList.map(({ files }: Row) => files)).toEqual([['sign-in.txt'], ['before.png'], undefined, ['after.png']])
+    expectUntrusted(read.envelope, '/data/messageList/0/files')
+    // A whole reply has the ones of everything that was said in it.
+    const whole = await missions({ action: 'message', ref })
+    expect(whole.envelope.data).toMatchObject({ id: last, files: ['after.png'] })
+    expectUntrusted(whole.envelope, '/data/files')
+  })
+
   it('what a running turn has said so far is not its reply yet: `live` tells it', async () => {
     const id = mission()
     say(id, 'user', 'Check the cart')

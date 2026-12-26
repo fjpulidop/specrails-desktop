@@ -9,10 +9,11 @@ import type { DbInstance } from '../../../db'
 import type { PieceChange, SaidPiece, TurnOrigin, TurnWork } from '../../agent-sessions'
 import { addAgentMessage, getAgentMessage, type AgentMessage } from '../../agents/runtime/agent-store'
 import { coreTurnInvocationId, getSessionCursor } from './agent-session-store'
-import { liveTurnMoved, liveTurnOf, liveTurnsOf } from './mission-live'
+import { filesShown, liveTurnMoved, liveTurnOf, liveTurnsOf, picturesOfOpen, type ShownPictures } from './mission-live'
 import { toolInputPreview, toolInputView, toolOutputView } from './mission-tool-detail'
 import { parseTurnWork, type StoredWork } from './turn-rows'
 import type { WorkSpan } from './turn-work-calls'
+import { pictureFile, writtenPictures } from './written-pictures'
 
 export interface TranscribedTurn {
   conversationId: string
@@ -25,15 +26,17 @@ export interface TranscribedTurn {
 export interface TranscriptPort {
   db: DbInstance
   send: (message: Record<string, unknown>) => void
-  /** Copies a generated image into the conversation's attachments; its id, or null when it cannot be used. */
-  importImage: (path: string) => string | null
+  /** Copies an image into the conversation's attachments, and with it what the text that shows it says; its id, or null when it cannot be used. */
+  importImage: (path: string, writtenAs?: string) => string | null
+  /** The folders whose files the mission can show. Without them, a picture that a text shows by its path is only its name. */
+  folders?: () => readonly string[]
 }
 
 /** Copies the images that a turn makes into the attachments of its conversation. */
-export function imageImporter(conversationId: string, copy: (conversationId: string, path: string) => string | null = (id, path) => attachmentManager.importAgentGeneratedImage(id, path)?.id ?? null): TranscriptPort['importImage'] {
-  return (path) => {
+export function imageImporter(conversationId: string, copy: (conversationId: string, path: string, writtenAs?: string) => string | null = (id, path, writtenAs) => attachmentManager.importAgentGeneratedImage(id, path, writtenAs)?.id ?? null): TranscriptPort['importImage'] {
+  return (path, writtenAs) => {
     try {
-      const id = copy(conversationId, path)
+      const id = copy(conversationId, path, writtenAs)
       if (!id) console.warn(`[agent-chat] generated image skipped (${conversationId}): ${path} is missing or not an image`)
       return id
     } catch (error) {
@@ -71,6 +74,18 @@ export function withOpenableWork<T extends AgentMessage>(db: DbInstance, message
   })
 }
 
+type AttachedFile = NonNullable<ReturnType<typeof attachmentManager.getAgentMeta>>
+/** What a file of a conversation is; null when there is nothing of it. */
+const fileOf = (conversationId: string, id: string): AttachedFile | null => { try { return attachmentManager.getAgentMeta(conversationId, id) } catch { return null } }
+
+/** Whether a file of a conversation is a picture that a text shows by its path. */
+export const isShownInText = (conversationId: string, id: string): boolean => fileOf(conversationId, id)?.writtenAs !== undefined
+
+/** The rows as a window gets them: a message says what each of its files is, so that they have their place from the start. */
+export function withFiles<T extends AgentMessage>(messages: readonly T[]): Array<T & { attachments?: AttachedFile[] }> {
+  return messages.map((message) => message.attachment_ids.length ? { ...message, attachments: message.attachment_ids.flatMap((id) => fileOf(message.conversation_id, id) ?? []) } : message)
+}
+
 /** Where the calls of a group are, of one that is stored or of one that is open; null when no journal has them. */
 export function workSpanOf(db: DbInstance, conversationId: string, workId: string): WorkSpan & { coreSessionId: string } | null {
   for (const { coreSessionId, piece } of liveTurnsOf(conversationId)) {
@@ -81,15 +96,39 @@ export function workSpanOf(db: DbInstance, conversationId: string, workId: strin
   return work?.session && work.seq ? { coreSessionId: work.session, first: work.seq[0], last: work.seq[1], count: work.calls } : null
 }
 
-function storeSaid({ db, importImage }: TranscriptPort, turn: TranscribedTurn, id: string, piece: Pick<SaidPiece, 'text' | 'startedAt' | 'image'>, endedAt: string): AgentMessage | null {
-  // An image is copied once: its row has it already when the journal is read again.
-  const stored = piece.image ? getAgentMessage(db, id) : undefined
-  if (stored) return stored
-  const attachmentId = piece.image ? importImage(piece.image.path) : null
-  if (!piece.text && !attachmentId) return null
-  return addAgentMessage(db, {
+/** The pictures of a text that are in its row already. */
+const picturesOfRow = (row: AgentMessage | undefined): ShownPictures =>
+  new Map((row?.attachment_ids ?? []).map((id) => fileOf(row!.conversation_id, id)).flatMap((file) => file?.writtenAs ? [[file.writtenAs, file]] : []))
+
+/** The pictures that a text shows by their path: the `known` ones, and what there is now where the others say. Each file is copied once. */
+function picturesOf(text: string, known: ShownPictures, conversationId: string, { importImage, folders }: TranscriptPort): ShownPictures {
+  try {
+    const written = folders ? writtenPictures(text).filter((one) => !known.has(one)) : []
+    if (!written.length) return known
+    const inside = folders!()
+    return new Map([...known, ...written.map((one) => {
+      const file = pictureFile(one, inside), id = file && importImage(file, one)
+      return [one, id ? fileOf(conversationId, id) : null] as const
+    })])
+  } catch (error) {
+    console.warn(`[agent-chat] the pictures of a text could not be looked for (${conversationId}): ${error instanceof Error ? error.message : String(error)}`)
+    return known
+  }
+}
+
+/** `shown`: the pictures that were found while it was written. */
+function storeSaid(port: TranscriptPort, turn: TranscribedTurn, id: string, piece: Pick<SaidPiece, 'text' | 'startedAt' | 'image'>, endedAt: string, shown?: ShownPictures): AgentMessage | null {
+  // What is copied is copied once: its row has it already when the journal is read again.
+  const stored = getAgentMessage(port.db, id)
+  if (piece.image && stored) return stored
+  const generated = piece.image ? port.importImage(piece.image.path) : null
+  // The ones that were not there when they were written are looked for once more.
+  const known = new Map([...[...shown ?? []].filter(([, file]) => file), ...picturesOfRow(stored)])
+  const attachmentIds = generated ? [generated] : [...new Set([...stored?.attachment_ids ?? [], ...filesShown(picturesOf(piece.text, known, turn.conversationId, port)).map(({ id: fileId }) => fileId)])]
+  if (!piece.text && !attachmentIds.length) return null
+  return addAgentMessage(port.db, {
     id, conversationId: turn.conversationId, role: 'assistant', content: piece.text, turnOrigin: turn.origin, coreTurnId: turn.turnId,
-    span: { startedAt: piece.startedAt, endedAt }, ...(attachmentId ? { attachmentIds: [attachmentId] } : {}),
+    span: { startedAt: piece.startedAt, endedAt }, attachmentIds,
   })
 }
 
@@ -113,9 +152,13 @@ export function transcribe(port: TranscriptPort, turn: TranscribedTurn, change: 
   const { conversationId, turnId, origin } = turn
   const id = pieceIdOf(turn, change.piece.index)
   const input = change.change === 'worked' && change.call.endedAt === null ? toolInputPreview(text.input) : undefined
-  liveTurnMoved(conversationId, turnId, id, change, input)
+  const shown = picturesOfOpen(conversationId, turnId, id)
+  // A picture is looked for with the words that end it: it is seen, or known not to be there, as soon as it is written.
+  const pictures = change.change === 'grew' && change.delta.includes(')') && change.piece.text.includes('![')
+    ? picturesOf(change.piece.text, shown ?? picturesOfRow(getAgentMessage(port.db, id)), conversationId, port) : shown
+  liveTurnMoved(conversationId, turnId, id, change, { input, pictures })
   if (change.change === 'grew') {
-    port.send({ type: 'agent_stream', conversationId, turnId, origin, messageId: id, startedAt: change.piece.startedAt, offset: change.offset, delta: change.delta, timestamp: new Date().toISOString() })
+    port.send({ type: 'agent_stream', conversationId, turnId, origin, messageId: id, startedAt: change.piece.startedAt, offset: change.offset, delta: change.delta, ...(pictures?.size && pictures !== shown ? { attachments: filesShown(pictures) } : {}), timestamp: new Date().toISOString() })
     return null
   }
   let stored: AgentMessage | null = null
@@ -125,9 +168,9 @@ export function transcribe(port: TranscriptPort, turn: TranscribedTurn, change: 
     if (call.endedAt === null) port.send({ type: 'agent_tool', ...about, tool: call.tool, ...toolInputView(text.input), timestamp: call.startedAt })
     else port.send({ type: 'agent_tool_result', ...about, output: toolOutputView(text.output), ...(call.state === 'failed' || call.state === 'asked' ? { isError: true } : {}), timestamp: call.endedAt })
     if (change.closed) stored = storeWork(port.db, turn, id, change.piece, work)
-  } else stored = 'work' in change ? storeWork(port.db, turn, id, change.piece, change.work) : storeSaid(port, turn, id, change.piece, change.endedAt)
+  } else stored = 'work' in change ? storeWork(port.db, turn, id, change.piece, change.work) : storeSaid(port, turn, id, change.piece, change.endedAt, shown)
   if (stored) {
-    port.send({ type: 'agent_message', conversationId, message: withOpenableWork(port.db, [stored])[0], timestamp: new Date().toISOString() })
+    port.send({ type: 'agent_message', conversationId, message: withFiles(withOpenableWork(port.db, [stored]))[0], timestamp: new Date().toISOString() })
     for (const listener of storedListeners) {
       try { listener(conversationId) } catch (error) { console.warn('[agent-chat] a listener of what is stored failed:', error) }
     }
@@ -145,6 +188,6 @@ export function keepOpenPiece(port: TranscriptPort, turn: TranscribedTurn): void
   const { piece } = live, endedAt = new Date().toISOString()
   const stored = piece.kind === 'work'
     ? storeWork(port.db, turn, piece.id, { startedAt: piece.startedAt, seq: null }, { ...piece.work, endedAt })
-    : storeSaid(port, turn, piece.id, { text: piece.text.trimEnd(), startedAt: piece.startedAt }, endedAt)
-  if (stored) port.send({ type: 'agent_message', conversationId: turn.conversationId, message: stored, timestamp: endedAt })
+    : storeSaid(port, turn, piece.id, { text: piece.text.trimEnd(), startedAt: piece.startedAt }, endedAt, piece.pictures)
+  if (stored) port.send({ type: 'agent_message', conversationId: turn.conversationId, message: withFiles([stored])[0], timestamp: endedAt })
 }

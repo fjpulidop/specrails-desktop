@@ -543,7 +543,8 @@ export class AttachmentManager {
   }
 
   /**
-   * Copy an image a provider generated (Core `turn.image`) into the
+   * Copy an image a provider generated (Core `turn.image`), or one that a text
+   * of its agent shows by its path (`writtenAs`, as the text says it), into the
    * conversation's attachments. The path comes from the local session host, so
    * it is still checked: an absolute regular file (not a symlink), at most
    * {@link MAX_GENERATED_IMAGE_BYTES}, whose bytes are a PNG, JPEG, GIF or
@@ -551,7 +552,7 @@ export class AttachmentManager {
    * null when the file is unusable. Synchronous so a projection can call it
    * inside its transaction.
    */
-  importAgentGeneratedImage(conversationId: string, sourcePath: string): Attachment | null {
+  importAgentGeneratedImage(conversationId: string, sourcePath: string, writtenAs?: string): Attachment | null {
     if (!path.isAbsolute(sourcePath)) return null
     let stat: fs.Stats
     try { stat = fs.lstatSync(sourcePath) } catch { return null }
@@ -569,6 +570,7 @@ export class AttachmentManager {
       mimeType,
       size: buffer.length,
       addedAt: new Date().toISOString(),
+      ...(writtenAs ? { writtenAs } : {}),
     }
     const dir = this.agentDir(conversationId)
     fs.mkdirSync(dir, { recursive: true })

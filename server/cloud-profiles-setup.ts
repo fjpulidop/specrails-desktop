@@ -198,7 +198,11 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
             createMissionFiles({
               db, projectId, computers, names, working, asks: asksOf, lost: missions.lost, taken: missions.taken, late: missions.late,
               building: conversationId => { const env = envOf(projectId); return !!env && listSpecRecords(env.projectHome).some(({ id, state, conversationId: mission }) => mission === conversationId && state === 'building' && buildsHere(env, { spec: id })) },
-              fileName: (conversationId, attachmentId) => attachmentManager.getAgentMeta(conversationId, attachmentId)?.filename ?? null,
+              fileName: (conversationId, attachmentId) => {
+                const file = attachmentManager.getAgentMeta(conversationId, attachmentId)
+                // The text that shows a picture by its path says which it is.
+                return file && !file.writtenAs ? file.filename : null
+              },
               // A mission is of the app, not of the project that is open.
               broadcast: message => broadcast({ ...message, timestamp: stamp() }),
             }),

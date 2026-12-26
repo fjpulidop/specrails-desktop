@@ -2200,6 +2200,7 @@
         "../../../mcp/agent-capability",
         "../../../plugins/codex-spawn",
         "../../../project-env",
+        "../../../project-repositories",
         "../../../provider-limit",
         "../../../provider-outage",
         "../../../providers",
@@ -2242,6 +2243,7 @@
         "./mission-connectors-discovery",
         "./mission-context-usage",
         "./mission-core-sessions",
+        "./mission-file-search",
         "./mission-live",
         "./mission-network-wait",
         "./mission-plan",
@@ -2407,11 +2409,13 @@
         "express"
       ],
       "runtime/mission-file-search.ts": [
+        "../../../project-repositories",
         "../../code/runtime/code-explorer-router",
         "node:path"
       ],
       "runtime/mission-live.ts": [
-        "../../agent-sessions"
+        "../../agent-sessions",
+        "../../specs/runtime/ticket-store"
       ],
       "runtime/mission-network-wait.ts": [
         "../../../db",
@@ -2550,11 +2554,19 @@
         "./mission-tool-detail",
         "./turn-rows",
         "./turn-work-calls",
+        "./written-pictures",
         "crypto"
       ],
       "runtime/turn-work-calls.ts": [
         "../../agent-sessions",
         "./mission-tool-detail"
+      ],
+      "runtime/written-path.ts": [],
+      "runtime/written-pictures.ts": [
+        "../../code/runtime/code-explorer-router",
+        "./written-path",
+        "node:fs",
+        "node:path"
       ]
     }
   },

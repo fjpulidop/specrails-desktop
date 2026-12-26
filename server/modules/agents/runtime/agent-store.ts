@@ -435,7 +435,7 @@ const rowTime = (iso: string): string => new Date(Date.parse(iso) || Date.now())
 export function addAgentMessage(
   db: DbInstance,
   input: {
-    /** The one it always has, for a row that can be written more than once: the next times change its content and nothing else. */
+    /** The one it always has, for a row that can be written more than once: the next times change its content, the files it is given, and nothing else. */
     id?: string
     /** When it began and ended (ISO), for a row that is written after the fact. */
     span?: { startedAt: string; endedAt: string }
@@ -456,7 +456,7 @@ export function addAgentMessage(
   const attachmentIds = input.attachmentIds && input.attachmentIds.length ? JSON.stringify(input.attachmentIds) : null
   const contextRefs = input.contextRefs && input.contextRefs.length ? JSON.stringify(input.contextRefs) : null
   db.prepare(`INSERT INTO agent_messages (id, conversation_id, role, content, attachment_ids, context_refs, turn_origin, core_turn_id, by_order, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, ${ROW_NOW})) ON CONFLICT(id) DO UPDATE SET content = excluded.content`)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, ${ROW_NOW})) ON CONFLICT(id) DO UPDATE SET content = excluded.content, attachment_ids = COALESCE(excluded.attachment_ids, attachment_ids)`)
     .run(id, input.conversationId, input.role, input.content, attachmentIds, contextRefs, input.turnOrigin ?? null, input.coreTurnId ?? null, input.byOrder ?? null, input.span ? rowTime(input.span.startedAt) : null)
   // Touch the parent so the list stays ordered by latest activity: what is written after the fact does not move it up.
   if (input.span) {

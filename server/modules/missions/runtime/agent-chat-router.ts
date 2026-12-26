@@ -50,11 +50,11 @@ import { killBackgroundProcessesForChat, listBackgroundProcesses, purgeBackgroun
 import { decorateAgentInputMessages, getAgentInput, AgentInputConflictError, AgentInputLimitError, type WordedBy } from './agent-input-store'
 import { askSideQuestion, SideQuestionError, validateSideQuestionRequest, type SideQuestionDeps } from './mission-side-question'
 import { elsewhereRefusal, missionElsewhereGate } from './mission-elsewhere-gate'
-import { withOpenableWork } from './turn-transcript'
+import { withFiles, withOpenableWork } from './turn-transcript'
 import { SessionRenewalError, summaryLanguage, writeSessionSummary, type SessionSummaryDeps } from './mission-session-summary'
 import { missionPlanView } from './mission-plan'
 import { normalizePlanReminderPatch } from './mission-plan-reminder'
-import { createMissionFileSearch, type MissionFileRoot } from './mission-file-search'
+import { createMissionFileSearch, missionFileRoots } from './mission-file-search'
 import { getProject } from '../../../desktop-db'
 import { getProjectRepositories } from '../../../project-repositories'
 
@@ -77,21 +77,6 @@ interface AgentRouterDeps {
   fileSearch?: ReturnType<typeof createMissionFileSearch>
   /** Somebody wrote in a conversation (the app, the phone or their own MCP client), as opposed to a turn Specrails started itself. Never a reason to fail the send. */
   onPersonMessage?: (conversationId: string) => void
-}
-
-/** Where `@file` looks: the Intent's worktrees while one is active, else the pinned project's repositories. */
-function missionFileRoots(manager: AgentChatManager, desktopDb: DbInstance, conversation: { id: string; pinned_project_id: string | null }): MissionFileRoot[] {
-  const project = conversation.pinned_project_id ? getProject(desktopDb, conversation.pinned_project_id) : undefined
-  const repositories = project ? getProjectRepositories(project) : []
-  const worktrees = manager.intentWorktrees?.(conversation.id) ?? null
-  if (worktrees?.length) {
-    const primary = repositories.find((repository) => repository.isPrimary) ?? repositories[0]
-    return worktrees.map((tree) => {
-      const repository = repositories.find((item) => item.name === tree.name) ?? primary
-      return { repositoryId: repository?.id ?? tree.name, repositoryName: repository?.name ?? tree.name, path: tree.path, worktree: true }
-    })
-  }
-  return repositories.filter((repository) => repository.available !== false).map((repository) => ({ repositoryId: repository.id, repositoryName: repository.name, path: repository.path, worktree: false }))
 }
 
 export function isAgentChatEnabled(): boolean {
@@ -172,6 +157,8 @@ function sanitizeContextRefs(value: unknown): AgentContextReference[] {
 }
 
 const attachmentUpload = multer({
+  // A browser sends the name of a file in UTF-8.
+  defParamCharset: 'utf8',
   storage: multer.memoryStorage(),
   limits: { fileSize: 25 * 1024 * 1024 },
 })
@@ -485,7 +472,7 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     }
     res.json({
       conversation,
-      messages: withOpenableWork(desktopDb, decorateAgentInputMessages(desktopDb, listAgentMessages(desktopDb, conversation.id))),
+      messages: withFiles(withOpenableWork(desktopDb, decorateAgentInputMessages(desktopDb, listAgentMessages(desktopDb, conversation.id)))),
       pendingMessages: manager.pendingMessages(conversation.id),
       live: manager.conversationLive(conversation.id),
       // Every sub-agent by default (unchanged). `?subagents=recent`: the running ones and the
@@ -565,7 +552,8 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     const requested = Number.parseInt(typeof req.query.limit === 'string' ? req.query.limit : '', 10)
     const limit = Number.isFinite(requested) ? Math.min(50, Math.max(1, requested)) : 20
     if (!isCodeExplorerEnabled()) { res.json({ scope: 'unavailable', matches: [], truncated: false }); return }
-    const roots = missionFileRoots(manager, desktopDb, conversation)
+    const project = conversation.pinned_project_id ? getProject(desktopDb, conversation.pinned_project_id) : undefined
+    const roots = missionFileRoots(manager.intentWorktrees?.(conversation.id) ?? null, project ? getProjectRepositories(project) : [])
     if (roots.length === 0) { res.json({ scope: 'none', matches: [], truncated: false }); return }
     const found = await searchMissionFiles(roots, q, limit)
     res.json({
@@ -889,7 +877,8 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
       return
     }
     res.setHeader('Content-Type', meta.mimeType)
-    const asciiName = meta.filename.replace(/[\r\n"]/g, '_')
+    // A header takes no other letters: the name as it is goes in the second one.
+    const asciiName = meta.filename.replace(/[^\x20-\x7e]|["\\]/g, '_')
     res.setHeader(
       'Content-Disposition',
       `inline; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(meta.filename)}`,

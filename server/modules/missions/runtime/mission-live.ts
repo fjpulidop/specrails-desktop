@@ -7,6 +7,7 @@
  * In memory: a turn does not outlive the server that runs it, and an open piece can be read again from Core's journal.
  */
 import type { PieceChange, TurnOrigin, TurnWork, WorkKind } from '../../agent-sessions'
+import type { Attachment } from '../../specs/runtime/ticket-store'
 
 interface LiveCall {
   toolId: string
@@ -16,9 +17,11 @@ interface LiveCall {
   input?: string
   startedAt: string
 }
+/** What there is in each path that a text shows a picture of; null: no picture of the mission. */
+export type ShownPictures = ReadonlyMap<string, Attachment | null>
 type LivePiece =
-  /** `grewAt`: when its last words came. */
-  | { kind: 'said'; id: string; startedAt: string; grewAt: string; text: string }
+  /** `grewAt`: when its last words came. `pictures`: the ones that it shows so far; undefined while it shows none. */
+  | { kind: 'said'; id: string; startedAt: string; grewAt: string; text: string; pictures?: ShownPictures }
   /** `now`: the newest of the calls that run. `firstSeq`: where they begin in the journal of the turn's session. */
   | { kind: 'work'; id: string; startedAt: string; work: TurnWork; now: LiveCall | null; firstSeq: number | null }
 export interface LiveTurn {
@@ -50,13 +53,13 @@ export function liveTurnStarted(conversationId: string, lane: Lane, turn: Pick<L
   lanes[lane].set(conversationId, { coreSessionId: null, ...turn, piece: null, tool: null, isRetrying: false })
 }
 
-/** `id`: that of the piece, which is the one its row has. `input`: the preview of the call that begins. */
-export function liveTurnMoved(conversationId: string, turnId: string, id: string, change: PieceChange, input?: string): void {
+/** `id`: that of the piece, which is the one its row has. `input`: the preview of the call that begins. `pictures`: the ones of a text that grew. */
+export function liveTurnMoved(conversationId: string, turnId: string, id: string, change: PieceChange, { input, pictures }: { input?: string; pictures?: ShownPictures } = {}): void {
   const turn = find(conversationId, turnId)
   if (!turn) return
   turn.isRetrying = false
   if (change.change === 'closed') { if (turn.piece?.id === id) turn.piece = null; return }
-  if (change.change === 'grew') { turn.piece = { kind: 'said', id, startedAt: change.piece.startedAt, grewAt: new Date().toISOString(), text: change.piece.text }; return }
+  if (change.change === 'grew') { turn.piece = { kind: 'said', id, startedAt: change.piece.startedAt, grewAt: new Date().toISOString(), text: change.piece.text, ...(pictures?.size ? { pictures } : {}) }; return }
   const { call } = change
   const previews = inputs.get(turnId) ?? new Map<string, string>()
   if (call.endedAt !== null) previews.delete(call.id)
@@ -110,12 +113,21 @@ export function onBackgroundTurnEnded(listener: (conversationId: string) => void
 /** What it is saying right now; empty while it works. */
 export const openTextOf = (turn: LiveTurn | null): string => turn?.piece?.kind === 'said' ? turn.piece.text : ''
 
+/** The pictures of a text that is still open; undefined when it has none, or is not open. */
+export function picturesOfOpen(conversationId: string, turnId: string, id: string): ShownPictures | undefined {
+  const piece = find(conversationId, turnId)?.piece
+  return piece?.kind === 'said' && piece.id === id ? piece.pictures : undefined
+}
+
+/** The files of the pictures of a text, as its message says them. */
+export const filesShown = (pictures: ShownPictures): Attachment[] => [...pictures.values()].filter((file) => file !== null)
+
 /** The turn as a window gets it: its open text travels beside it, and its calls can be read again when Core has them. */
 export function liveTurnView({ turnId, origin, startedAt, coreSessionId, piece, isRetrying }: LiveTurn) {
   return {
     id: turnId, origin, startedAt, ...(isRetrying ? { isRetrying } : {}),
     piece: piece && (piece.kind === 'said'
-      ? { kind: piece.kind, id: piece.id, startedAt: piece.startedAt, grewAt: piece.grewAt }
+      ? { kind: piece.kind, id: piece.id, startedAt: piece.startedAt, grewAt: piece.grewAt, ...(piece.pictures ? { attachments: filesShown(piece.pictures) } : {}) }
       : { kind: piece.kind, id: piece.id, startedAt: piece.startedAt, work: coreSessionId ? { ...piece.work, canOpen: true } : piece.work, now: piece.now }),
   }
 }

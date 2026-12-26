@@ -8,7 +8,7 @@ describe('what the agent of a mission is doing now', () => {
   let pieces: TurnPieces = newTurn('t1', at(0))
   const tell = ([next, changes]: [TurnPieces, PieceChange[]], input?: string): void => {
     pieces = next
-    for (const change of changes) liveTurnMoved('c', 't1', `p${change.piece.index}`, change, input)
+    for (const change of changes) liveTurnMoved('c', 't1', `p${change.piece.index}`, change, { input })
   }
   const start = (lane: 'person' | 'background' = 'person'): void => {
     pieces = newTurn('t1', at(0))

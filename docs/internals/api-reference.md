@@ -547,9 +547,11 @@ What the agent of a mission says and does along a turn, with the id of each piec
 
 | Type | Says |
 |---|---|
-| `agent_stream` | `messageId`, `offset`, `delta`: these words go there in that message. A window that lacks what goes before reads the mission again |
+| `agent_stream` | `messageId`, `offset`, `delta`: these words go there in that message. A window that lacks what goes before reads the mission again. `attachments`, when the text shows one more picture by its path: the files of all that it shows by then; one that is not among them is not there |
 | `agent_tool`, `agent_tool_result` | A call began or ended: `workId`, `do` (its kind) and `work` (the group as it is now). Without `workId` the call is still being written |
 | `agent_message` | A row, whole: something said, the work of a group, or how the turn ended. One with the same id takes its place |
 
 Each has `turnId` and `origin` (`user`, `subagent`, `system`). They come in the order of what they tell: words, the row that closes
 them, the call. `GET /conversations/:id` gives the rows and, in `live`, what is open: `turn` (null when none runs) and `streamingText`.
+In both, a row with files says in `attachments` what each one is (`filename`, `mimeType`, `size`); one with `writtenAs` is a
+picture that the text of the row shows by its path, as the text says it.
