@@ -21,23 +21,25 @@ import { specSummariesStore } from '../../lib/spec-summaries-store'
 import { agreementStore } from '../../lib/agreement-store'
 import { cardSays } from '../../lib/intent-card'
 import { movedSpecs } from '../../lib/moved-specs'
-import type { IntentView, SpecChain, SpecRecord, SpecStanding } from '../../lib/spec-record'
+import type { ConversationSpec, IntentView, SpecChain, SpecRecord, SpecStanding } from '../../lib/spec-record'
 import { SPEC_MISSION_EXTENSIONS, useSpecConversationMode, useSpecLiveRuns, useSpecRunAttention } from '../SpecMissionRuns'
 import { archived, intentRecord, intentStanding } from '../intent-card/__tests__/intent-fixtures'
 import { specRecord, standingOf, summaryOf } from '../spec-panel/__tests__/spec-panel-fixtures'
 
 let current: SpecStanding | null
 let chains: SpecChain[]
+/** The plan that went with it to another mission, as the host says it. */
+let planGone: ConversationSpec['plan']
 const json = (status: number, body: unknown): Response => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 const say = (msg: unknown): void => { for (const handler of [...wsHandlers.values()]) handler(msg) }
 const changed = (): void => say({ type: 'spec_record_updated', projectId: 'p1', ticketId: current!.record.id, summary: current!.summary })
 
 beforeEach(() => {
-  wsHandlers = new Map(); current = null; streaming = false; elsewhere = undefined; chains = []
+  wsHandlers = new Map(); current = null; streaming = false; elsewhere = undefined; chains = []; planGone = undefined
   specStandingStore.reset(); specSummariesStore.reset(); specChainsStore.reset(); cloudStore.reset(); agreementStore.reset(); movedSpecs.reset()
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input)
-    if (url.includes('/conversations/')) return current && [current.record.conversationId, ...current.record.cameFrom ?? []].includes('conv-1') ? json(200, { id: current.record.id, state: current.record.state, summary: current.summary }) : json(200, null)
+    if (url.includes('/conversations/')) return current && [current.record.conversationId, ...current.record.cameFrom ?? []].includes('conv-1') ? json(200, { id: current.record.id, state: current.record.state, summary: current.summary, ...(planGone ? { plan: planGone } : {}) }) : json(200, null)
     if (url.endsWith('/build/state')) return json(200, current)
     if (url.endsWith('/spec-records')) return json(200, { records: current ? [current.summary] : [] })
     if (url.endsWith('/spec-chains')) return json(200, { chains })
@@ -184,7 +186,28 @@ describe('the Spec of a conversation in its run strip', () => {
     window.addEventListener(OPEN_MISSION_EVENT, hear)
     render(<>{result.current[0]!.panel}</>)
     expect(screen.getByTestId('spec-went-on')).toHaveTextContent('#7Export the customersThis Intent goes on in another mission: read it, change it and agree to it there.')
-    fireEvent.click(screen.getByRole('button', { name: 'Open its conversation' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Open mission' }))
+    window.removeEventListener(OPEN_MISSION_EVENT, hear)
+    expect(opened).toEqual(['conv-9'])
+  })
+
+  it('says of a plan that another mission took up where it went, by its name, also while it is built there', async () => {
+    const step = intentRecord({ openQuestions: [archived()], conversationId: 'conv-9', cameFrom: ['conv-1'] })
+    planGone = { id: 'K1', name: 'Customers in and out', conversationId: 'conv-9' }
+    const { result } = await runsOf(step)
+    const went = { key: 'chain:K1', label: 'Chain', title: 'Customers in and out', tone: 'info', state: 'queued', working: false, autoOpenToken: null, wantsPrimary: false }
+    expect(result.current).toMatchObject([went])
+    expect([says(result.current[0]), result.current[0]!.meta]).toEqual(['Goes on in another mission', undefined])
+    const opened: string[] = [], hear = ((event: CustomEvent<{ conversationId: string }>) => { opened.push(event.detail.conversationId) }) as EventListener
+    window.addEventListener(OPEN_MISSION_EVENT, hear)
+    render(<>{result.current[0]!.panel}</>)
+    expect(screen.getByTestId('spec-went-on')).toHaveTextContent(/^Customers in and outThis plan goes on in another mission, with all its steps\.Open mission$/)
+    // Its first step is built in a conversation of its own by then: the plan is where it was taken.
+    current = standingOf(specRecord({ state: 'building', mode: 'alone', conversationId: 'conv-3', cameFrom: ['conv-1'] }))
+    act(changed)
+    await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 50) }) })
+    expect(result.current).toMatchObject([went])
+    fireEvent.click(screen.getByRole('button', { name: 'Open mission' }))
     window.removeEventListener(OPEN_MISSION_EVENT, hear)
     expect(opened).toEqual(['conv-9'])
   })

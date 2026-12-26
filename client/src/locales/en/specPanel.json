@@ -271,7 +271,8 @@
       "laterFirst_one": "Left alone, it goes with that answer too. Press again to go on",
       "laterFirst_other": "Left alone, it goes with those answers too. Press again to go on"
     },
-    "wentOn": "This Intent goes on in another mission: read it, change it and agree to it there."
+    "wentOn": "This Intent goes on in another mission: read it, change it and agree to it there.",
+    "planWentOn": "This plan goes on in another mission, with all its steps."
   },
   "autoCheck": {
     "explain": "It takes the recommended answers, settles what the reader marks and saves the Spec. If something only you can answer is left, it stops and asks you.",
@@ -646,6 +647,7 @@
   "actions": {
     "more": "More actions",
     "openConversation": "Open its conversation",
+    "openMission": "Open mission",
     "rules": "Change its rules",
     "rulesHint": "The limit and the other rules of a rail, for this Spec.",
     "close": "Close it",

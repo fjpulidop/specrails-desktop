@@ -271,7 +271,8 @@
       "laterFirst_one": "Allein gebaut, gilt auch diese Antwort. Drück noch einmal, um weiterzumachen",
       "laterFirst_other": "Allein gebaut, gelten auch diese Antworten. Drück noch einmal, um weiterzumachen"
     },
-    "wentOn": "Dieser Intent geht in einer anderen Mission weiter: Dort liest du ihn, änderst ihn und stimmst zu."
+    "wentOn": "Dieser Intent geht in einer anderen Mission weiter: Dort liest du ihn, änderst ihn und stimmst zu.",
+    "planWentOn": "Dieser Plan geht in einer anderen Mission weiter, mit allen seinen Schritten."
   },
   "autoCheck": {
     "explain": "Er übernimmt die empfohlenen Antworten, klärt, was der Leser anmerkt, und speichert den Intent. Bleibt etwas, das nur du beantworten kannst, hält er an und fragt dich.",
@@ -646,6 +647,7 @@
   "actions": {
     "more": "Weitere Aktionen",
     "openConversation": "Unterhaltung der Spec öffnen",
+    "openMission": "Mission öffnen",
     "rules": "Regeln ändern",
     "rulesHint": "Das Limit und die übrigen Regeln eines Rails, für diese Spec.",
     "close": "Schließen",

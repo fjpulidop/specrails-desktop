@@ -3,7 +3,7 @@ import { useSharedWebSocket } from '../../../hooks/useSharedWebSocket'
 import { specApi } from '../lib/spec-record-api'
 import { movedSpecs } from '../lib/moved-specs'
 import { specStandingStore } from '../lib/spec-standing-store'
-import type { SpecStanding, SpecState, SpecSummary } from '../lib/spec-record'
+import type { ConversationSpec, SpecStanding } from '../lib/spec-record'
 import { isSpecRecordUpdated } from './useSpecSummaries'
 
 /** How often a Spec that is being built is read again for what no frame announces: time worked, spend, the supervisor's last line. */
@@ -60,8 +60,6 @@ export function useSpecStanding(projectId: string | null, specId: number | null)
 
   return { standing: cell.standing, loading: cell.loading || (!cell.standing && !cell.error && !!projectId && specId !== null), error: cell.error, refresh }
 }
-
-interface ConversationSpec { id: number; state: SpecState; summary: SpecSummary }
 
 /** The Spec that was defined in a conversation and is built in one of its own, while the window is open. */
 export function useMovedSpec(projectId: string | null, conversationId: string | null): number | null {

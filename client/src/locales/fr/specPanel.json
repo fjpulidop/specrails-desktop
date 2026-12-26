@@ -271,7 +271,8 @@
       "laterFirst_one": "Construit seul, il suit aussi cette réponse. Appuyez de nouveau pour continuer",
       "laterFirst_other": "Construit seul, il suit aussi ces réponses. Appuyez de nouveau pour continuer"
     },
-    "wentOn": "Cet Intent continue dans une autre mission : c’est là que vous le lisez, le modifiez et donnez votre accord."
+    "wentOn": "Cet Intent continue dans une autre mission : c’est là que vous le lisez, le modifiez et donnez votre accord.",
+    "planWentOn": "Ce plan continue dans une autre mission, avec toutes ses étapes."
   },
   "autoCheck": {
     "explain": "Il prend les réponses recommandées, règle ce que le lecteur signale et enregistre l’Intent. S’il reste une question dont la réponse ne dépend que de vous, il s’arrête et vous la pose.",
@@ -646,6 +647,7 @@
   "actions": {
     "more": "Plus d’actions",
     "openConversation": "Ouvrir sa conversation",
+    "openMission": "Ouvrir la mission",
     "rules": "Modifier ses règles",
     "rulesHint": "La limite et les autres règles d’un rail, pour cette Spec.",
     "close": "La fermer",

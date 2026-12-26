@@ -716,6 +716,9 @@ describe('specrails_missions: get, cards and links', () => {
     expect(plain.envelope.data.spec).toEqual({ ref: 'spec:shop-api/7', state: 'building', mission: `mission:${other}` })
     const whole = await missions({ action: 'get', ref: `mission:${id}`, fields: ['spec'] })
     expect(whole.envelope.data.spec).toMatchObject({ ref: 'spec:shop-api/7', mission: `mission:${other}`, title: 'Dark mode' })
+    // When the whole plan went, which one it is: it is asked for by its ref.
+    missionSpecs.set(id, { id: 7, state: 'intent', plan: { id: 'K1', name: 'Checkout', conversationId: other }, summary: { id: 7, state: 'intent', conversationId: other, title: 'Dark mode', criteria: { total: 3, accepted: 0, proven: 0, judgement: 0 } } })
+    expect((await missions({ action: 'get', ref: `mission:${id}` })).envelope.data.spec).toEqual({ ref: 'spec:shop-api/7', state: 'intent', mission: `mission:${other}`, chain: 'chain:shop-api/K1' })
     // In the one it is in, nothing says so.
     missionSpecs.set(other, { id: 7, state: 'building', summary: { id: 7, state: 'building', conversationId: other, title: 'Dark mode', criteria: { total: 3, accepted: 3, proven: 1, judgement: 0 } } })
     expect((await missions({ action: 'get', ref: `mission:${other}` })).envelope.data.spec).toEqual({ ref: 'spec:shop-api/7', state: 'building' })

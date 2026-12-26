@@ -271,7 +271,8 @@
       "laterFirst_one": "Costruito da solo, va anche con quella risposta. Premi di nuovo per proseguire",
       "laterFirst_other": "Costruito da solo, va anche con quelle risposte. Premi di nuovo per proseguire"
     },
-    "wentOn": "Questo Intent continua in un’altra missione: leggilo, cambialo e dai il tuo sì lì."
+    "wentOn": "Questo Intent continua in un’altra missione: leggilo, cambialo e dai il tuo sì lì.",
+    "planWentOn": "Questo piano continua in un’altra missione, con tutti i suoi passi."
   },
   "autoCheck": {
     "explain": "Usa le risposte consigliate, risolve ciò che il lettore segnala e salva l’Intent. Se resta qualcosa a cui puoi rispondere solo tu, si ferma e te lo chiede.",
@@ -646,6 +647,7 @@
   "actions": {
     "more": "Altre azioni",
     "openConversation": "Apri la sua conversazione",
+    "openMission": "Apri missione",
     "rules": "Cambia le sue regole",
     "rulesHint": "Il limite e le altre regole di un rail, per questa Spec.",
     "close": "Chiudila",

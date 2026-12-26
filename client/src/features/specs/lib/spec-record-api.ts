@@ -5,7 +5,7 @@
 import { getApiBase } from '../../../lib/api'
 import { ApiResponseError, requestJson } from '../../../lib/api-response'
 import type { BringBackPreview, BringBackWay, HistoryView } from './spec-history'
-import type { AgreedNext, CommandElsewhere, CommandTarget, CriterionKind, KeptYes, MergeAnswer, MergeView, NotStartedWhy, RailRow, SpecChain, SpecMode, SpecQuestion, SpecRecord, SpecRuleName, SpecRules, SpecStanding, SpecState, SpecSummary } from './spec-record'
+import type { AgreedNext, CommandElsewhere, CommandTarget, ConversationSpec, CriterionKind, KeptYes, MergeAnswer, MergeView, NotStartedWhy, RailRow, SpecChain, SpecMode, SpecQuestion, SpecRecord, SpecRuleName, SpecRules, SpecStanding, SpecSummary } from './spec-record'
 
 /** A spending limit that is used up, as the server states it (`daily_budget_exceeded`), to word it in the person's language. */
 export interface SpentLimit { scope: 'project' | 'app'; period: 'day' | 'week' | 'month'; limitUsd: number; spentUsd: number; resetsAt: string | null }
@@ -103,7 +103,7 @@ const commandsOf = (target: CommandTarget): string => 'chain' in target ? `/spec
 
 export const specApi = {
   /** The Spec a conversation is defining, has saved or is building; null when it has none. */
-  ofConversation: (projectId: string, conversationId: string) => call<{ id: number; state: SpecState; summary: SpecSummary } | null>(projectId, `/conversations/${encodeURIComponent(conversationId)}/spec`),
+  ofConversation: (projectId: string, conversationId: string) => call<ConversationSpec | null>(projectId, `/conversations/${encodeURIComponent(conversationId)}/spec`),
   standing: (projectId: string, id: number) => call<SpecStanding>(projectId, `${ticket(id)}/build/state`),
   /** The first commit of a repository that has none, with no files in it. */
   firstCommit: (projectId: string, repositoryId: string) => call<{ sha: string }>(projectId, `/repositories/${encodeURIComponent(repositoryId)}/git/initial-commit`, 'POST'),
