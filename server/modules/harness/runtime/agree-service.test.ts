@@ -3,7 +3,7 @@ import os from 'os'
 import path from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { beginAppProcessQuiescence, resetProcessAdmissionForTests } from '../../../process-admission'
-import { answerQuestion, defineIntent, undoGesture } from '../../specs/domain/intent-card'
+import { answerQuestion, defineIntent, noteTheirs, undoGesture } from '../../specs/domain/intent-card'
 import { AGENT, PERSON, SPECRAILS } from '../../specs/domain/spec-history'
 import { startBuilding, type IntentInput, type Said, type SpecRecord } from '../../specs/domain/spec-record'
 import { writeSpecRecord } from '../../specs/runtime/spec-record-store'
@@ -12,11 +12,11 @@ import { mutateStore } from '../../specs/runtime/ticket-store'
 import { agreeByPerson, goOnWithKept, type AgreeAsk, type AgreeHost } from './agree-service'
 import { agreementsOf } from './agreements-of-mission'
 import type { BuildEnv } from './build-service'
-import { createChain, dissolveChain, loadChain } from './chain-service'
-import { readNow } from './intent-reading'
+import { chainView, createChain, dissolveChain, loadChain } from './chain-service'
+import { afterTheirHand, readNow } from './intent-reading'
 import { presentIntent, type ReaderDeps } from './intent-service'
 import { noteUnderWay, summaryOf } from './intent-shown'
-import { dropKept, keptAgreement } from './kept-agreements'
+import { dropKept, forgetLapsed, hadInFront, keptAgreement, yesOn } from './kept-agreements'
 import { startPlanAutoCheck, stopPlanAutoCheck } from './plan-auto-check-service'
 import { readNotes, writeNotes } from './spec-workspace'
 
@@ -282,9 +282,10 @@ describe('a yes that was waiting when Specrails closed', () => {
     rewrite(asks, record => ({ ...record, openQuestions: [{ question: 'Who may export?' }] }))
     goOnWithKept(env, () => host)
     await vi.waitFor(() => expect([keptAgreement(env, { spec: changed }), keptAgreement(env, { spec: asks })]).toEqual([null, null]))
-    expect([now(changed).state, now(asks).state, written()]).toEqual(['intent', 'intent', []])
-    // Its agent, that heard it, tells them. A press is on the card, which waits for another one.
+    expect([now(changed).state, now(asks).state]).toEqual(['intent', 'intent'])
+    // Its agent, that heard it, tells them. Whoever shows it says what became of a press, which waits for another one.
     expect(told).toEqual([expect.stringMatching(/^m2: .*something only they can answer: "Who may export\?"/)])
+    expect([changed, asks].map(id => summaryOf(env, now(id)).lapsed)).toEqual([expect.objectContaining({ then: 'alone', why: 'changed' }), expect.objectContaining({ then: 'alone', why: 'asks' })])
   })
 
   it('is one for a whole plan, and leaves nothing of what is not there any more, or was said again', async () => {
@@ -301,6 +302,146 @@ describe('a yes that was waiting when Specrails closed', () => {
     expect(read).not.toHaveBeenCalledWith(gone)
     await vi.waitFor(() => expect([...steps, again].map(id => now(id).agreed)).toEqual([expect.objectContaining({ then: 'alone' }), expect.objectContaining({ then: 'alone' }), expect.objectContaining({ then: 'save', said: expect.objectContaining({ messageId: 'said-2' }) })]))
     expect(written()).toEqual([])
+  })
+})
+
+describe('a yes that waited and holds no more', () => {
+  const lapsed = (id: number) => summaryOf(env, now(id)).lapsed, written = (): unknown[] => readNotes(env.projectHome, 'kept-agreements')
+  const ports = { readerOf: deps, onStep: () => undefined }
+  /** They press while it is being read, and `ends` leaves it as it is by then. */
+  async function pressed(ends: (record: SpecRecord) => SpecRecord, mission = 'm1'): Promise<number> {
+    const id = await intent({}, mission)
+    noteUnderWay('reading', env, id, true)
+    rewrite(id, record => ({ ...record, reading: reading('reading') }))
+    await yes({ spec: id }, { then: 'live', later: 'always', via: 'app', said: undefined, seen: summaryOf(env, now(id)).intent!.version })
+    noteUnderWay('reading', env, id, false)
+    rewrite(id, record => ends({ ...record, reading: reading('done') }))
+    await vi.waitFor(() => expect(keptAgreement(env, { spec: id })).toBeNull())
+    return id
+  }
+  const rewriteBy = (id: number, change: (record: SpecRecord) => SpecRecord): SpecRecord => changeSpec(PERSON, env, id, change).record
+  const reworded = (record: SpecRecord): SpecRecord => ({ ...record, outcome: 'A spreadsheet is downloaded.' })
+  const marked = (record: SpecRecord): SpecRecord => ({ ...record, marks: [{ id: 'M1', about: 'criterion', criterionId: 'C1', text: 'Which button?', state: 'open', at: record.createdAt }] })
+
+  it.each([
+    ['it says something else', reworded, { why: 'changed' }],
+    ['the reader would still change something', marked, { why: 'marks' }],
+    ['something of it is theirs to say', (record: SpecRecord): SpecRecord => ({ ...record, openQuestions: [{ question: 'Who may export?' }] }), { why: 'asks' }],
+  ])('is told by whoever shows it when %s, with what they had in front', async (_what, ends, why) => {
+    const id = await pressed(ends)
+    expect(lapsed(id)).toEqual({ then: 'live', at: expect.any(String), ...why })
+    expect(hadInFront(env, id)).toMatchObject({ outcome: INTENT.outcome, marks: [], openQuestions: [] })
+    expect([now(id).state, told]).toEqual(['intent', []])
+  })
+  it('is told when it could not be read, and when it was read and something else refuses it', async () => {
+    const id = await pressed(record => { marks = async () => { throw new Error('The answer was cut.') }; return { ...record, readerSeen: undefined } })
+    expect(lapsed(id)).toEqual({ then: 'live', at: expect.any(String), why: 'unread' })
+    marks = async () => []
+    // Its mission began to build another one while this one was read.
+    const other = await pressed(record => { mutateStore(null, env.ticketStorePath, store => { store.tickets['90'] = { ...store.tickets['2']!, id: 90 } }); writeSpecRecord(env.projectHome, { ...record, id: 90, state: 'building', mode: 'live' }); return record }, 'm2')
+    expect(lapsed(other)).toEqual({ then: 'live', at: expect.any(String), why: 'refused', reason: expect.stringContaining('This mission is building #90'), code: 'being-built', details: ['90'] })
+  })
+  it('is told again once Specrails is opened, until it is agreed to', async () => {
+    const id = await pressed(reworded), gone = await pressed(reworded, 'm2'), notes = written(), moved = vi.spyOn(host, 'moved')
+    forgetLapsed(env, [id, gone])
+    expect([lapsed(id), hadInFront(env, id), written()]).toEqual([undefined, undefined, []])
+    writeNotes(env.projectHome, 'kept-agreements', notes)
+    mutateStore(null, env.ticketStorePath, store => { delete store.tickets[String(gone)] })
+    goOnWithKept(env, () => host)
+    expect([lapsed(id), hadInFront(env, id)?.outcome, moved.mock.calls, written().length]).toEqual([expect.objectContaining({ why: 'changed' }), INTENT.outcome, [[{ spec: id }]], 1])
+    await yes({ spec: id }, { via: 'app', said: undefined, seen: summaryOf(env, now(id)).intent!.version })
+    expect([now(id).state, lapsed(id), written()]).toEqual(['saved', undefined, []])
+    // One that was agreed to while Specrails was closed has nothing to tell.
+    writeNotes(env.projectHome, 'kept-agreements', notes)
+    goOnWithKept(env, () => host)
+    expect([yesOn(env, { spec: id }), written()]).toEqual([{ kept: null, lapsed: null }, []])
+  })
+  it('says nothing any more once they change something of it, or give another one', async () => {
+    const id = await pressed(reworded), before = now(id)
+    afterTheirHand(env, before, rewriteBy(id, record => ({ ...record, outcome: 'A sheet.' })), ports)
+    expect([lapsed(id), hadInFront(env, id), written()]).toEqual([undefined, undefined, []])
+    const other = await pressed(marked, 'm2')
+    noteUnderWay('reading', env, other, true)
+    rewrite(other, record => ({ ...record, reading: reading('reading') }))
+    await yes({ spec: other }, { then: 'save', later: 'always' })
+    expect(summaryOf(env, now(other))).toMatchObject({ kept: { then: 'save' } })
+    expect([lapsed(other), written()]).toEqual([undefined, [expect.objectContaining({ ask: expect.objectContaining({ then: 'save' }) })]])
+  })
+  it('is of a whole plan, and of each Intent of it as they had it', async () => {
+    const steps = [await intent({}, ''), await intent({ title: 'Import' }, '')], chain = createChain(env, { name: 'In and out', specs: steps, conversationId: 'm1' }).id
+    noteUnderWay('reading', env, steps[1]!, true)
+    rewrite(steps[1]!, record => ({ ...record, reading: reading('reading') }))
+    await yes({ chain }, { then: 'alone', later: 'always' })
+    noteUnderWay('reading', env, steps[1]!, false)
+    rewrite(steps[1]!, record => ({ ...reworded(record), reading: reading('done'), wordedAt: '2026-12-22T11:00:00.000Z' }))
+    await vi.waitFor(() => expect(chainView(env, loadChain(env, chain))).toMatchObject({ kept: null, lapsed: { then: 'alone', why: 'changed' } }))
+    expect(hadInFront(env, steps[1]!)).toMatchObject({ title: 'Import', outcome: INTENT.outcome })
+    const before = now(steps[0]!)
+    afterTheirHand(env, before, rewriteBy(steps[0]!, record => ({ ...record, outcome: 'A sheet.' })), ports)
+    expect(chainView(env, loadChain(env, chain)).lapsed).toBeNull()
+  })
+})
+
+describe('a yes given while what they had just decided is written in', () => {
+  /** They chose something on the card, its agent is writing it in, and they say yes. */
+  async function chosen(how: Partial<AgreeAsk>): Promise<number> {
+    const id = await intent()
+    noteUnderWay('reading', env, id, true)
+    rewrite(id, noteTheirs)
+    const seen = how.said === undefined ? { via: 'app' as const, seen: summaryOf(env, now(id)).intent!.version } : {}
+    expect((await yes({ spec: id }, { then: 'live', later: 'always', ...how, ...seen })).kept).toEqual({ then: 'live' })
+    return id
+  }
+  const writes = (id: number, change: (record: SpecRecord) => SpecRecord): void => {
+    rewrite(id, record => ({ ...change(record), wordedAt: '2026-12-22T11:00:00.000Z' }))
+    noteUnderWay('reading', env, id, false)
+    rewrite(id, record => ({ ...record, reading: reading('done') }))
+  }
+  it.each([['pressed', { said: undefined }], ['said', { said: SAID }]])('goes on by itself with what that changes (%s)', async (_how, how) => {
+    const id = await chosen(how)
+    writes(id, record => defineIntent(record, { outcome: 'A file with the customers of this month is downloaded.' }, 'agent', record.createdAt))
+    await vi.waitFor(() => expect(now(id)).toMatchObject({ state: 'building', outcome: 'A file with the customers of this month is downloaded.' }))
+    expect(told).toEqual([])
+  })
+  it('stops when that leaves something they have not seen', async () => {
+    const id = await chosen({ said: undefined })
+    writes(id, record => ({ ...record, careful: ['It takes the export of today out.'] }))
+    await vi.waitFor(() => expect(summaryOf(env, now(id)).lapsed).toMatchObject({ why: 'changed' }))
+    expect(now(id).state).toBe('intent')
+  })
+})
+
+describe('a plan built with them, with a later step that asks them something', () => {
+  const question = 'Who may import?'
+  async function agreed(): Promise<{ first: number; second: number; chain: string }> {
+    const [first, second] = [await intent({}, ''), await intent({ title: 'Import', openQuestions: [{ question }] }, '')], chain = createChain(env, { name: 'In and out', specs: [first!, second!], conversationId: 'm1' }).id
+    const { asks } = await yes({ chain }, { then: 'live' })
+    expect([asks, now(first!).state, now(second!).state]).toEqual([[{ spec: second, question }], 'building', 'intent'])
+    return { first: first!, second: second!, chain }
+  }
+  const answers = (id: number, more: Partial<SpecRecord> = {}): void => { rewrite(id, record => ({ ...record, openQuestions: [{ question, answer: 'Only the owner', settledBy: 'person' as const }], wordedAt: '2026-12-22T11:00:00.000Z', ...more })) }
+
+  it('is agreed to once: that step is saved as soon as they have answered', async () => {
+    const { second } = await agreed()
+    expect(summaryOf(env, now(second)).kept).toEqual({ then: 'save', asks: true })
+    answers(second)
+    await vi.waitFor(() => expect(now(second)).toMatchObject({ state: 'saved', agreed: { then: 'save', said: SAID } }))
+    expect(told).toEqual([])
+  })
+  it('goes on waiting once Specrails is opened again', async () => {
+    const { second } = await agreed(), notes = readNotes(env.projectHome, 'kept-agreements')
+    dropKept(env, { spec: second })
+    writeNotes(env.projectHome, 'kept-agreements', notes)
+    goOnWithKept(env, () => host)
+    expect(keptAgreement(env, { spec: second })).toEqual({ then: 'save', asks: true })
+    answers(second)
+    await vi.waitFor(() => expect(now(second).state).toBe('saved'))
+  })
+  it('stops when another question comes, which was not there when they said yes', async () => {
+    const { second } = await agreed()
+    answers(second, { openQuestions: [{ question, answer: 'Only the owner', settledBy: 'person' }, { question: 'In which format?' }] })
+    await vi.waitFor(() => expect(summaryOf(env, now(second)).lapsed).toMatchObject({ then: 'save', why: 'asks' }))
+    expect(now(second).state).toBe('intent')
   })
 })
 

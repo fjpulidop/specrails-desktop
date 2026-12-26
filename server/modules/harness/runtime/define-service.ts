@@ -20,6 +20,7 @@ import { noteTold, toldOf } from './intent-news'
 import { CALL_WAITS_MS, afterTheirHand, readPresented, type ReadingPorts } from './intent-reading'
 import { missionOf, presentIntent, type PresentFacts, type Presented } from './intent-service'
 import { intentKey } from './intent-shown'
+import { forgetLapsed } from './kept-agreements'
 import { answerInAllSteps } from './plan-questions'
 import { isBeingPlanned, presentSteps, takePlanUp } from './plan-service'
 
@@ -107,8 +108,9 @@ export async function presentByAgent(author: ChangeAuthor, env: BuildEnv, given:
     ports.onStored(change, false)
     if (!steps.some(step => step.record.id === change.record.id)) afterTheirHand(env, change.before, change.record, ports)
   }
-  // An Auto Check of it stops where it is.
+  // An Auto Check of it stops where it is. Of a yes that held no more there is nothing to tell once they have gone on talking about it.
   await Promise.all([...before.keys()].map(id => stopAutoCheck(env, id, 'edited')))
+  forgetLapsed(env, [...before].flatMap(([id, { said }]) => said ? [id] : []))
 
   const code = hasCode(from.repositories), stored = new Map(steps.map(({ record: { id } }) => [id, loadSpec(env, id).record]))
   const intents = await Promise.all(steps.map(async ({ record: { id }, created, left, waits, step, cameFrom }): Promise<AnsweredIntent> => {

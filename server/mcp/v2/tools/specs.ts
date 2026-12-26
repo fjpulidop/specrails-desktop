@@ -622,7 +622,7 @@ export const specsTool = defineTool({
     },
     update: {
       tier: 'write', required: ['ref', 'patch'], handler: updateSpec,
-      doc: 'patch: title, body, status, priority, labels, addLabels, removeLabels, assignee, prerequisites, criteria, summary, intent, nonGoals, repositoryIds, metadata. Returns an undo call. The Spec\'s own Intent and criteria change through record.',
+      doc: 'patch: title, body, status, priority, labels, addLabels, removeLabels, assignee, prerequisites, criteria, summary, intent, nonGoals, repositoryIds, metadata. Returns an undo call. The Spec\'s own Intent and criteria change through record. The agent of a mission closes one (status done or cancelled) only when the person asks for it, with options.words (all they just wrote).',
     },
     bulk_update: {
       tier: 'write',
@@ -630,7 +630,7 @@ export const specsTool = defineTool({
       confirm: (args) => asRecord(args.patch).mergeInto !== undefined ? 'irreversible'
         : asRecord(args.patch).trash === true && Array.isArray(args.refs) && args.refs.length > BULK_TRASH_CONFIRM_ABOVE ? 'risky' : null,
       required: ['refs', 'patch'],
-      doc: 'One operation on up to 200 specs. patch: status, priority, labels, addLabels, removeLabels, assignee; or {trash: true} (restorable; over 20 specs confirmed), {restore: true}, {mergeInto: ref} (folds bodies into the target, trashes the rest; confirmed), {reorder: true} (execution order = refs order). Returns skipped specs with reasons and an undo call.',
+      doc: 'One operation on up to 200 specs. patch: status, priority, labels, addLabels, removeLabels, assignee; or {trash: true} (restorable; over 20 specs confirmed), {restore: true}, {mergeInto: ref} (folds bodies into the target, trashes the rest; confirmed), {reorder: true} (execution order = refs order). Returns skipped specs with reasons and an undo call. The agent of a mission closes, trashes or merges only when the person asks for it, with options.words (all they just wrote).',
       preview: (ctx, args) => bulkPreview(ctx, args),
       handler: bulkUpdate,
     },

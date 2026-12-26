@@ -137,6 +137,23 @@ describe('specrails_wait(until)', () => {
     expect((await pending).envelope.data.fired).toEqual([expect.objectContaining({ ref: specRef(35), needs: 'failed' })])
   })
 
+  it('tells why a yes that waited to be read did not go ahead', async () => {
+    const { client, publish } = await setup()
+    const at = '2026-12-22T10:01:00.000Z', waits = (id: number) => spec(id, 'intent', { intent: { stage: 'checking', asks: 0, version: 'v1' }, kept: { then: 'alone' } })
+    const lapses = (id: number, stage: string, lapsed: object) => spec(id, 'intent', { intent: { stage, asks: 0, version: 'v2' }, kept: null, lapsed: { then: 'alone', at, ...lapsed } })
+    for (const id of [36, 37, 38]) publish(waits(id))
+    await tick()
+    const pending = wait(client, { action: 'until', refs: [specRef(36)], timeoutMs: 5_000 })
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    publish(lapses(36, 'ready', { why: 'changed' }))
+    const { envelope } = await pending
+    expect(envelope.data.fired).toEqual([expect.objectContaining({ needs: 'approval', reason: 'Your yes did not go ahead: it has changed since you gave it. Read it again and decide.' })])
+    publish(lapses(37, 'unread', { why: 'refused', reason: 'There is no room on this disk.' })); publish(lapses(38, 'asks', { why: 'asks' }))
+    await tick()
+    const { envelope: rest } = await wait(client, { action: 'until', refs: [specRef(37), specRef(38)], since: envelope.data.cursor })
+    expect(rest.data.fired.map(({ needs, reason }: { needs: string; reason: string }) => [needs, reason])).toEqual([['approval', 'Your yes did not go ahead: There is no room on this disk.'], ['question', 'Your yes did not go ahead: it has a question only you can answer.']])
+  })
+
   it('scopes to a project and supports changed and any', async () => {
     const { client, publish } = await setup()
     const scoped = wait(client, { action: 'until', project: SHOP, timeoutMs: 3_000 })

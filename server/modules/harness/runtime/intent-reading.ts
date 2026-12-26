@@ -19,6 +19,7 @@ import { toldApart, type NextStep } from '../domain/intent-answer'
 import { getDefiningHost } from './harness-hosts'
 import { canBeRead, checkIntent, intentUnread, missionOf, standingOf, whyUnread, type IntentStanding, type ReaderDeps } from './intent-service'
 import { intentKey, isUnderWay, noteUnderWay, whenRead } from './intent-shown'
+import { forgetLapsed } from './kept-agreements'
 import { roomForQuestions } from './plan-questions'
 import type { PureModelUsage } from './pure-model'
 
@@ -322,6 +323,7 @@ const takesMessages = (conversationId: string | undefined): boolean => Boolean(c
  */
 export function afterTheirHand(env: SpecRecordsEnv, before: SpecRecord, after: SpecRecord, ports: ReadingPorts): void {
   const { id } = after
+  forgetLapsed(env, [id])
   if (after.state !== 'intent') { forget(env, id); noteUnderWay('reading', env, id, false); return }
   const known = cycles.get(intentKey(env, id)), hasWritten = wroteOnCard(before, after)
   // While it is read for the first time nothing says yet what the reader saw.
@@ -336,6 +338,7 @@ export function afterTheirHand(env: SpecRecordsEnv, before: SpecRecord, after: S
 export function askAgent(env: SpecRecordsEnv, id: number, ports: ReadingPorts, asked: { mark?: string; text?: string }): boolean {
   const { record } = loadSpec(env, id), conversationId = missionOf(env, record)
   if (record.state !== 'intent' || !takesMessages(conversationId)) return false
+  forgetLapsed(env, [id])
   const cycle = cycles.get(intentKey(env, id)) ?? begin({ ...ports, env, id }, conversationId)
   Object.assign(cycle, { ...ports, env, touched: true })
   if (asked.mark) cycle.left = new Set([...cycle.left, asked.mark])

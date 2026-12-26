@@ -5,6 +5,7 @@
  */
 import type { AgreeOutcome } from '../../../modules/harness/runtime/agree-service'
 import type { Agreeable } from '../../../modules/harness/runtime/agreements-of-mission'
+import type { SpecRecord } from '../../../modules/specs/domain/spec-record'
 import { apiCall, type McpToolContext } from '../../tools/types'
 import { McpToolError, toolResponse } from '../../tools/envelope'
 import type { Refuse } from './mission-build'
@@ -50,11 +51,12 @@ export async function agreeAction(ctx: McpToolContext, base: string, conversatio
   return toolResponse(about, { summary: agreedAnswer(about, body as unknown as Agreed, words) })
 }
 
-type Agreed = Pick<AgreeOutcome, 'started' | 'queued' | 'notStarted' | 'kept' | 'asks' | 'took' | 'careful' | 'setAside'> & { message?: string }
+type Agreed = Pick<AgreeOutcome, 'started' | 'queued' | 'notStarted' | 'kept' | 'asks' | 'took' | 'careful' | 'setAside'> & { message?: string; record?: Pick<SpecRecord, 'reading'> }
 /** What came of their yes, what went with it, and what is next. They may not have the card in front: the agent tells them. */
-function agreedAnswer(item: Item, { started, queued, notStarted, kept, asks, took, careful, setAside, message }: Agreed, words: string): string {
+function agreedAnswer(item: Item, { started, queued, notStarted, kept, asks, took, careful, setAside, message, record }: Agreed, words: string): string {
   const what = named(item), it = what[0]!.toUpperCase() + what.slice(1)
-  const stands = kept ? `${it} is still being read: it is agreed as soon as that ends, unless something is theirs to answer.`
+  const stands = kept && record?.reading?.state === 'settling' && record.reading.theirs ? `What they decided on the card of ${what} is not written in it yet, and their yes waits for that. Write it in now, with intent: it is agreed by itself as soon as that is read.`
+    : kept ? `${it} is still being read: it is agreed as soon as that ends, unless something is theirs to answer.`
     : notStarted ? `${it} is saved, but its building could not start: ${notStarted.reason} Tell them.`
       : started?.mode === 'live' ? `${it} is agreed to, and ${'chain' in item ? 'the building of its first Spec' : 'its building'} starts here in a turn of its own.${'chain' in item ? ' The others follow by themselves, in order, once it is delivered.' : ''}`
         : started ? `${it} is agreed to, and builds by itself${queued ? ' as soon as there is room for it' : ''}: not here, and not by you.`
@@ -65,7 +67,7 @@ function agreedAnswer(item: Item, { started, queued, notStarted, kept, asks, too
   ]
   return [
     stands,
-    ...(asks?.length ? [`Before their turn, these still need an answer of theirs: ${asks.map(({ spec, question }) => `Spec ${spec}, "${question}"`).join('; ')}. Tell them.`] : []),
+    ...(asks?.length ? [`Before their turn, these still need an answer of theirs: ${asks.map(({ spec, question }) => `Spec ${spec}, "${question}"`).join('; ')}. Tell them. Their yes covers these too: once answered, each is saved and built in its turn.`] : []),
     ...(message && message.trim() !== words ? [`All they wrote: "${message.trim()}"`] : []),
     ...(kept || notStarted ? [] : ['If they asked for something in it that the Intent does not say, amend it now, with the same words.']),
     ...(went.length ? [`Their yes took this with it: tell them, in a line each. ${went.join('. ')}.`] : []),

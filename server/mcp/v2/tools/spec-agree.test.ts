@@ -92,6 +92,15 @@ describe('the yes of the person to an Intent', () => {
     expect((await agreed({ op: 'agree', then: 'live' })).done).toMatchObject({ summary: expect.stringContaining(said), data: { kept } })
   })
 
+  it('that waited and did not go ahead is told, of a Spec and of a plan, with the gesture to give it again', async () => {
+    const lapsed = { then: 'live', why: 'changed', at: '2026-07-22T10:05:00.000Z' }, why = 'Your yes did not go ahead: it has changed since you gave it. Read it again and decide.'
+    const read = spec('intent', { lapsed })
+    desktop.on('GET', `${CARD}/record`, { ...read, summary: { ...read.summary, lapsed } })
+    expect(await record({}, { options: undefined })).toMatchObject({ data: { lapsed }, state: { recommended: 'agree.live', hold: { kind: 'intent', code: 'lapsed', reason: why, since: lapsed.at } } })
+    desktop.on('GET', '/projects/p1/spec-chains', { chains: [{ id: 'K1', name: 'Customers', state: 'draft', standing: 'plan', total: 1, done: 0, members: [{ id: 7, state: 'intent' }], intent: { stage: 'ready', version: 'p1' }, lapsed }] })
+    expect((await record({ op: 'chains' }, { project: 'shop-api', ref: undefined })).data.chains[0]).toMatchObject({ lapsed, state: { recommended: 'agree.live', hold: { reason: why } } })
+  })
+
   it('is refused in the person\'s words, with the code and the reasons for a screen', async () => {
     desktop.on('GET', new RegExp(`^${CARD}/record/agree\\?`), refused('not-sufficient', { details: ['Who may export it?'] }))
     expect((await record({ op: 'agree', then: 'save' })).error).toMatchObject({ code: 'conflict', message: 'Not agreed to yet. This comes first: Who may export it?', backendCode: 'not-sufficient', details: ['Who may export it?'] })

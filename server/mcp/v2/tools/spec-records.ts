@@ -46,7 +46,7 @@ function view(ctx: V2CallContext, ref: Ref, body: Row, key: 'specs.summary.recor
   const summary = asRecord(body.summary), criteria = asRecord(summary.criteria)
   // The phone draws the whole Spec; an assistant reads what its card says, and the rest when it asks for the detail.
   const brief = ctx.v2.view === 'summary' && ctx.sessionState?.companion !== true, ownRules = !Array.isArray(body.changed) || body.changed.length > 0
-  return result({ ref, record: brief ? cardOf(asRecord(body.record)) : body.record, persisted: body.persisted === true, summary, ...(brief && !ownRules ? {} : { rules: body.rules }), changedRules: body.changed, ...(body.missing !== undefined ? { missing: body.missing } : {}), ...(body.marks !== undefined ? { marks: body.marks } : {}), ...(body.repositories !== undefined ? { repositories: body.repositories } : {}), ...(body.saved === true ? { saved: true } : {}), ...(body.undoable === true ? { undoable: true } : {}), ...(body.kept !== undefined ? { kept: body.kept } : {}), ...askedHere(ctx, asRecord(body.record)), ...more },
+  return result({ ref, record: brief ? cardOf(asRecord(body.record)) : body.record, persisted: body.persisted === true, summary, ...(brief && !ownRules ? {} : { rules: body.rules }), changedRules: body.changed, ...(body.missing !== undefined ? { missing: body.missing } : {}), ...(body.marks !== undefined ? { marks: body.marks } : {}), ...(body.repositories !== undefined ? { repositories: body.repositories } : {}), ...(body.saved === true ? { saved: true } : {}), ...(body.undoable === true ? { undoable: true } : {}), ...(body.kept !== undefined ? { kept: body.kept } : {}), ...(body.lapsed ? { lapsed: body.lapsed } : {}), ...askedHere(ctx, asRecord(body.record)), ...more },
     { summary: ctx.v2.t(key, { ref, criteria: String(criteria.total ?? 0) }), refs: { spec: ref }, ...(brief ? { capTokens: RESPONSE_BUDGET.detailTarget } : {}), ...said, state: ctx.v2.state(projectSpec(ref, { ...summary, undoable: body.undoable === true || !!body.kept })) })
 }
 
@@ -166,7 +166,7 @@ export function specRecordActions(target: Target) {
     const stateOf = (chain: Row): Row => {
       const there = cloud.chain(String(chain.id)), intent = asRecord(chain.intent)
       // A plan that waits for the person's yes carries it.
-      if (!there) return intent.version ? { state: ctx.v2.state({ status: 'waiting', ...projectPlan(row.slug, { id: String(chain.id), intent }, asRecord(chain.autoCheck).state === 'running'), versionFacts: { i: intent.version } }) } : {}
+      if (!there) return intent.version ? { state: ctx.v2.state({ status: 'waiting', ...projectPlan(row.slug, { id: String(chain.id), intent, lapsed: chain.lapsed as Parameters<typeof projectPlan>[1]['lapsed'] }, asRecord(chain.autoCheck).state === 'running'), versionFacts: { i: intent.version, l: asRecord(chain.lapsed).at ?? null } }) } : {}
       return { state: ctx.v2.state({ ...projectElsewhere(formatRef('chain', String(chain.id), row.slug), statusFromChain(String(chain.standing ?? '')), there, null), versionFacts: { e: there.id } }) }
     }
     return result({ chains: rows.map(chain => ({ ...chainRow(row, chain), ...stateOf(chain) })), ...profileField(cloud.profile) }, { summary: counted(ctx, 'specs.summary.chains', row, rows.length), untrusted: untrusted(...cloudPointers(cloud, '/data/chains/*/name', '/data/chains/*/members/*/title', '/data/chains/*/state/hold/reason', '/data/chains/*/state/offers/*/effect')) })

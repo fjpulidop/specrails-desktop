@@ -1782,6 +1782,7 @@
         "./intent-reading",
         "./intent-service",
         "./intent-shown",
+        "./kept-agreements",
         "./plan-questions",
         "./plan-service"
       ],
@@ -1853,6 +1854,7 @@
         "./harness-hosts",
         "./intent-service",
         "./intent-shown",
+        "./kept-agreements",
         "./plan-questions",
         "./pure-model"
       ],

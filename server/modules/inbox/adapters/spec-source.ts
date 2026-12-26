@@ -5,7 +5,7 @@ import { listSpecRecords } from '../../specs/runtime/spec-record-store'
 import { onBoard } from '../../specs/runtime/spec-records'
 import { chainViews, type ChainView } from '../../harness/runtime/chain-service'
 import { summaryOf } from '../../harness/runtime/intent-shown'
-import { keptAgreement } from '../../harness/runtime/kept-agreements'
+import { yesOn } from '../../harness/runtime/kept-agreements'
 import type { BuildEnv } from '../../harness/runtime/build-service'
 import { deliveryWaiting } from '../../harness/runtime/delivery-waiting'
 import { railRows, type ConversationFactsReader } from '../../harness/runtime/rail-view'
@@ -22,8 +22,9 @@ import { inboxItemId, oneLine, type InboxIntent, type InboxItem, type LimitWaiti
  *   give; a plan that is still to be agreed to is one item. Not while it is
  *   read or the agent of its mission is in a turn, nor when their yes is given
  *   and only waits for it to be read, nor once the mission was put
- *   away: like the mission itself, it asks where its mission is. One from
- *   before Intents were read by themselves says nothing until it is read;
+ *   away: like the mission itself, it asks where its mission is. When their yes
+ *   waited and held no more, it says so. One from before Intents were read by
+ *   themselves says nothing until it is read;
  * - a Spec, or a plan, they said yes to building and that could not start:
  *   until they start it or give it up;
  * - a Spec built with the person present whose last verification and review
@@ -112,13 +113,13 @@ function intentsWaiting(handle: SpecInboxHandle, records: readonly SpecRecord[],
     const { conversationId } = item, asking = steps.find(step => unanswered(step).length) ?? steps[0]!, [first] = unanswered(asking)
     if (!view || !isWaiting(view.stage) || steps.some(step => !step.reading || holderOf(handle, { spec: step.id }))) return
     if (conversationId && (isAway?.(conversationId) || facts?.(conversationId, asking.createdAt)?.turnLive)) return
-    // Their yes is given, and it goes on by itself once it can be read. Only a session is theirs to open.
-    const kept = keptAgreement(env, item.action === 'open-chain' ? { chain: item.subjectId } : { spec: asking.id })
-    if (kept && kept.why !== 'signin') return
+    // Their yes is given, and it goes on by itself once it can be read. Only a session is theirs to open, and an answer to give.
+    const { kept, lapsed } = yesOn(env, item.action === 'open-chain' ? { chain: item.subjectId } : { spec: asking.id })
+    if (kept && kept.why !== 'signin' && !(kept.asks && view.stage === 'asks')) return
     items.push({
       ...item, id: inboxItemId(project.id, 'intent', item.subjectId), projectId: project.id, projectName: project.name, kind: 'intent', specId: asking.id,
-      detail: oneLine(first?.question, 200), at: steps.map(step => step.updatedAt ?? nowIso).sort().at(-1)!, version: `intent:${view.version}`,
-      intent: { stage: view.stage, asks: askedOnce(steps, unanswered).length, ...(view.stage === 'asks' && 'first' in view && view.first ? { starts: view.first.stage } : {}), ...(first ? { first: { question: asking.openQuestions.indexOf(first), asked: first.question, ...(first.options?.length ? { options: first.options.map(option => option.text) } : {}) } } : {}) },
+      detail: oneLine(first?.question, 200), at: steps.map(step => step.updatedAt ?? nowIso).sort().at(-1)!, version: `intent:${view.version}${lapsed ? `:${lapsed.at}` : ''}`,
+      intent: { stage: view.stage, asks: askedOnce(steps, unanswered).length, ...(lapsed ? { lapsed } : {}), ...(view.stage === 'asks' && 'first' in view && view.first ? { starts: view.first.stage } : {}), ...(first ? { first: { question: asking.openQuestions.indexOf(first), asked: first.question, ...(first.options?.length ? { options: first.options.map(option => option.text) } : {}) } } : {}) },
     })
   }
   for (const chain of chains) {

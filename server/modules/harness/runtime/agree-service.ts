@@ -6,13 +6,14 @@
  * being read is kept here and goes on by itself when the reading ends, unless it says something else by then than what
  * they had in front, or something of it is theirs to answer. While what reads it is not there (no connection, its usage
  * limit used up) the yes stays given, and it is tried again. If Specrails closes before that, it goes on on opening.
+ * One that does not go on is never dropped without a word: whoever shows it says why (`kept-agreements.ts`).
  */
 import { isAppClosing } from '../../../process-admission'
-import { agree, asAgreed, closeReading, goesWithYes, intentView, lacking, noteNotStarted, unanswered, type IntentView, type NotStartedWhy } from '../../specs/domain/intent-card'
+import { agree, asAgreed, closeReading, goesWithYes, intentView, lacking, noteNotStarted, toSee, unanswered, type IntentView, type NotStartedWhy } from '../../specs/domain/intent-card'
 import { atWork, type SpecChain } from '../../specs/domain/spec-chain'
 import { SPECRAILS, type ChangeAuthor } from '../../specs/domain/spec-history'
 import { refuseElsewhere, type Buildable } from '../../specs/domain/spec-ownership'
-import { SpecRecordError, openMarks, refuse, repositoriesToName, type AgreedNext, type AgreedVia, type KeptYes, type Said, type SpecMode, type SpecRecord } from '../../specs/domain/spec-record'
+import { SpecRecordError, openMarks, refuse, repositoriesToName, type AgreedNext, type AgreedVia, type KeptYes, type LapsedYes, type Said, type SpecMode, type SpecRecord } from '../../specs/domain/spec-record'
 import { buildOfConversation, changeSpec, loadSpec, onBoard, refuseRenumbered, specHash, watchSpec, type SpecChange } from '../../specs/runtime/spec-records'
 import { CLOSED, aboutToStart } from './about-to-start'
 import { refuseDuringAutoCheck } from './auto-check-service'
@@ -20,7 +21,7 @@ import type { BuildEnv } from './build-service'
 import { chainRecords, chainStartRefusal, loadChain, planIntent } from './chain-service'
 import { intentUnread, missionOf, whyUnread } from './intent-service'
 import { shownIntent } from './intent-shown'
-import { agreementKey, dropKept, endKept, isKept, keepAgreement, keptAgreement, noteAgreement, notedAgreements, type KeptAgreement } from './kept-agreements'
+import { agreementKey, dropKept, endKept, forgetLapsed, isKept, keepAgreement, keptAgreement, noteAgreement, noteLapsed, notedAgreements, type KeptAgreement, type LapsedNote } from './kept-agreements'
 import type { CommandToAccept } from './launch-commands'
 import { planAutoCheckOf } from './plan-auto-check-runs'
 import { notePress, wasPressed } from './presses'
@@ -56,6 +57,8 @@ export interface AgreeAsk {
   engine?: unknown
   /** It answers at once and goes on by itself once it is read: `always`, or only when somebody was reading it already. Otherwise the call waits for the reading. */
   later?: 'always' | 'being-read'
+  /** Given with a whole plan, before they answered what this step of it asks: it waits for that too. */
+  untilAnswered?: true
 }
 /** What only the app can do for it. It outlives the call that brought it. */
 export interface AgreeHost {
@@ -93,7 +96,11 @@ export interface AgreeOutcome {
   setAside: string[]
 }
 
-const changedSince = (): SpecRecordError => new SpecRecordError('changed-since', 'It changed after they saw it. They have to look at it again.')
+/** Why a yes does not cover how it stands: `why`, for whoever tells them. */
+class NotCovered extends SpecRecordError {
+  constructor(readonly why: LapsedYes['why'], code: SpecRecordError['code'], message: string, details?: string[]) { super(code, message, details) }
+}
+const changedSince = (): SpecRecordError => new NotCovered('changed', 'changed-since', 'It changed after they saw it. They have to look at it again.')
 
 // ── One act at a time ───────────────────────────────────────────────────────────────────────
 
@@ -120,22 +127,34 @@ function coveredBy(env: BuildEnv, item: Buildable, then?: AgreedNext): Covered {
 const viewOf = (env: BuildEnv, record: SpecRecord): IntentView => intentView(record, specHash, env.repositories?.())
 /** Between an Intent and a yes: the reader, or its agent, is still at it (`reading`), or nobody has read all of it (`unread`). */
 function waitsFor(record: SpecRecord, ask: AgreeAsk): 'reading' | 'unread' | null {
-  const state = record.reading?.state
-  // Said in words, by the agent that has the marks: what they ask for goes before its polishing.
-  if (state === 'reading' || (state === 'settling' && !(ask.said && !intentUnread(record)))) return 'reading'
+  const { state, theirs } = record.reading ?? {}
+  // Said in words, by the agent that has the marks: what they ask for goes before its polishing, and after what they decided on the card.
+  if (state === 'reading' || (state === 'settling' && (theirs || !ask.said || intentUnread(record)))) return 'reading'
   return intentUnread(record) || state === 'failed' ? 'unread' : null
 }
-/** What they had in front when they said it. No card shows what is marked while it is being read. */
-interface Front { words: string; marks: ReadonlySet<string>; worded: ReadonlyMap<number, string | undefined> }
-const markKeys = ({ intents }: Covered): string[] => intents.flatMap(record => openMarks(record).map(mark => `${record.id}:${mark.id}`))
-const frontOf = (covered: Covered, isBeingRead: boolean): Front => ({ words: covered.view!.words, marks: new Set(isBeingRead ? [] : markKeys(covered)), worded: new Map(covered.intents.map(record => [record.id, record.wordedAt])) })
+/** The Intents as they had them in front when they said it, in their order. No card shows what is marked while it is being read. */
+interface Front { had: SpecRecord[]; isBeingRead: boolean }
+const intentsOf = ({ records, intents, later }: Covered): SpecRecord[] => records.flatMap(({ id }) => [...intents, ...later].find(record => record.id === id) ?? [])
+const frontOf = (covered: Covered, isBeingRead: boolean): Front => ({ had: intentsOf(covered), isBeingRead })
 
-/** Why a yes given before does not cover how it stands now. Null: it does. What is marked counts once it is read: until then its agent may still settle it. */
-function strayed(covered: Covered, front: Front, ask: AgreeAsk, isRead: boolean): SpecRecordError | null {
-  if (ask.said) return covered.intents.some(record => record.wordedAt !== front.worded.get(record.id)) ? changedSince() : null
-  if (covered.view!.words !== front.words) return changedSince()
-  const left = !isRead ? [] : covered.intents.flatMap(record => openMarks(record).filter(mark => !front.marks.has(`${record.id}:${mark.id}`)).map(mark => `${mark.id}: ${mark.text}`))
-  return left.length ? new SpecRecordError('not-sufficient', 'The reader marked something they have not seen. Agreeing again agrees to it as it is.', left) : null
+/**
+ * Why a yes given before does not cover how it stands now. Null: it does. What is marked counts once it is read: until
+ * then its agent may still settle it. What they had just decided on the card, or answer after saying it, changes its words:
+ * their yes covers that, while it leaves nothing new for them to look at.
+ */
+function strayed(env: BuildEnv, covered: Covered, { had, isBeingRead }: Front, ask: AgreeAsk, isRead: boolean): SpecRecordError | null {
+  const before = new Map(had.map(record => [record.id, record]))
+  const isSame = (record: SpecRecord): boolean => {
+    const was = before.get(record.id)
+    if (!was) return false
+    if (was.reading?.theirs || unanswered(was).length) return toSee(record).every(item => toSee(was).includes(item))
+    return ask.said ? record.wordedAt === was.wordedAt : viewOf(env, record).words === viewOf(env, was).words
+  }
+  if (!covered.intents.every(isSame) || (!ask.said && intentsOf(covered).map(({ id }) => id).join() !== had.map(({ id }) => id).join())) return changedSince()
+  if (ask.said || !isRead) return null
+  const seen = (record: SpecRecord): string[] => isBeingRead ? [] : openMarks(before.get(record.id)!).map(({ id }) => id)
+  const left = covered.intents.flatMap(record => openMarks(record).filter(mark => !seen(record).includes(mark.id)).map(mark => `${mark.id}: ${mark.text}`))
+  return left.length ? new NotCovered('marks', 'not-sufficient', 'The reader marked something they have not seen. Agreeing again agrees to it as it is.', left) : null
 }
 /** What a yes cannot give: what is missing of it, and what is theirs to answer. */
 function refuseUnready({ intents, chain }: Covered, repositories: ReturnType<NonNullable<BuildEnv['repositories']>> | undefined, inWords: boolean): void {
@@ -144,7 +163,7 @@ function refuseUnready({ intents, chain }: Covered, repositories: ReturnType<Non
   if (lacks.length) refuse('not-sufficient', 'The Intent is not complete.', lacks)
   if (repositoriesToName(repositories) && intents.some(record => !record.repositoryIds?.length)) throw new ToDecideError({ repositories: repositories!.map(({ id, name }) => ({ id, name })) })
   const questions = lines(record => unanswered(record).map(item => item.question))
-  if (questions.length) refuse('not-sufficient', 'Something is theirs to answer first.', questions)
+  if (questions.length) throw new NotCovered('asks', 'not-sufficient', 'Something is theirs to answer first.', questions)
 }
 /** What starting it would run into, whatever they decide. */
 function refuseStart(env: BuildEnv, { chain, first }: Covered, then: SpecMode): void {
@@ -246,7 +265,7 @@ async function settle(author: ChangeAuthor, env: BuildEnv, item: Buildable, aske
     covered = coveredBy(env, item, ask.then)
     if (!covered.view) return nothingLeft(env, item, ask, host, covered)
     refuseUnready(covered, env.repositories?.(), !!ask.said)
-    const stray = strayed(covered, front, ask, true) ?? (covered.intents.some(intentUnread) ? changedSince() : null)
+    const stray = strayed(env, covered, front, ask, true) ?? (covered.intents.some(intentUnread) ? changedSince() : null)
     if (stray) throw stray
   }
   return save(author, env, item, ask, host, covered)
@@ -278,7 +297,9 @@ async function save(author: ChangeAuthor, env: BuildEnv, item: Buildable, ask: A
     }, card => { const { conversationId } = covered.intents.find(record => record.id === id)!; if (conversationId) card.origin_conversation_id = conversationId }))
     agreedTo.set(agreementKey(env, item), { at, ...(ask.seen ? { seen: ask.seen } : {}) })
     notePress(env.projectHome, ask.press)
+    forgetLapsed(env, changes.map(({ record }) => record.id))
     for (const change of changes) host.changed(change)
+    keepLater(author, env, ask, host, covered)
     return { records: changes.map(({ record }) => record), ...(covered.chain ? { chain: covered.chain } : {}), ...goes, ...(asks.length ? { asks } : {}) }
   }
   if (ask.then === 'save') return written()
@@ -342,10 +363,20 @@ const READ_AGAIN_MS = [1, 2, 5, 10, 15, 30].map(minutes => minutes * 60_000)
 
 function keep(author: ChangeAuthor, env: BuildEnv, item: Buildable, ask: AgreeAsk, host: AgreeHost, covered: Covered, front: Front): AgreeOutcome {
   const at = env.now?.() ?? new Date().toISOString()
-  noteAgreement<KeptNote>(env.projectHome, item, { item, at, author, ask, front: { words: front.words, marks: [...front.marks], worded: [...front.worded] } })
+  forgetLapsed(env, front.had.map(({ id }) => id))
+  noteAgreement<KeptNote>(env.projectHome, item, { item, at, author, ask, front })
   notePress(env.projectHome, ask.press)
   hold(env, item, { at, author, ask, host, front }, covered)
   return { records: covered.intents, ...(covered.chain ? { chain: covered.chain } : {}), kept: { then: ask.then }, ...goesWith(covered.intents), setAside: [] }
+}
+/** A plan is agreed to once. A step that still asks them something keeps that yes: it is saved when they have answered, and built in its turn. */
+function keepLater(author: ChangeAuthor, env: BuildEnv, { via, said }: AgreeAsk, host: AgreeHost, { later }: Covered): void {
+  for (const record of later) {
+    // What is missing of it has not been written yet: they have not had it in front.
+    if (lacking(record, env.repositories?.()).length) continue
+    const item = { spec: record.id }, ask: AgreeAsk = { then: 'save', via, untilAnswered: true, ...(said ? { said } : {}) }
+    keep(author, env, item, ask, host, coveredBy(env, item), { had: [record], isBeingRead: false })
+  }
 }
 
 function hold(env: BuildEnv, item: Buildable, yes: Pick<Kept, 'at' | 'author' | 'ask' | 'host' | 'front'>, { intents }: Covered): void {
@@ -354,24 +385,31 @@ function hold(env: BuildEnv, item: Buildable, yes: Pick<Kept, 'at' | 'author' | 
   timer.unref()
   // Its card can be deleted meanwhile, or its plan taken apart: then nobody shows it.
   const moved = (): void => { try { yes.host.moved(item) } catch (error) { console.warn('[harness] a yes that was waiting has nothing to be shown on:', error instanceof Error ? error.message : error) } }
-  const kept: Kept = { ...yes, then: yes.ask.then, stop: () => { clearInterval(timer); for (const stop of watched) stop() }, moved, busy: false, asked: false, tries: 0 }
+  const kept: Kept = { ...yes, then: yes.ask.then, ...(yes.ask.untilAnswered ? { asks: true as const } : {}), stop: () => { clearInterval(timer); for (const stop of watched) stop() }, moved, busy: false, asked: false, tries: 0 }
   keepAgreement(env, item, kept)
   setImmediate(look)
   moved()
 }
 
 /** What is written of a yes that waits. */
-interface KeptNote extends Pick<Kept, 'at' | 'author' | 'ask'> { item: Buildable; front: { words: string; marks: string[]; worded: Array<[number, string | undefined | null]> } }
+interface KeptNote extends Pick<Kept, 'at' | 'author' | 'ask'> { item: Buildable; front: Front }
 /**
  * Once a project is open, and it is known which computer has each of its Specs: the yeses that were waiting when
  * Specrails closed go on from where they were. What was being read then is read again, and they hold as they would have.
+ * What became of one that held no more is told again.
  */
 export function goOnWithKept(env: BuildEnv, hostFor: (author: ChangeAuthor) => AgreeHost): void {
-  for (const { item, at, author, ask, front } of notedAgreements<KeptNote>(env.projectHome)) {
+  for (const note of notedAgreements<KeptNote | LapsedNote>(env.projectHome)) {
+    const { item } = note
     // They have said it again since.
     if (keptAgreement(env, item)) continue
     try {
-      hold(env, item, { at, author, ask, host: hostFor(author), front: { words: front.words, marks: new Set(front.marks), worded: new Map(front.worded.map(([id, worded]) => [id, worded ?? undefined])) } }, coveredBy(env, item, ask.then))
+      const covered = coveredBy(env, item)
+      if ('lapsed' in note) {
+        if (!covered.view || !covered.intents.every(onBoard(env))) { noteAgreement(env.projectHome, item, null); continue }
+        noteLapsed(env, note, true)
+        hostFor(SPECRAILS).moved(item)
+      } else hold(env, item, { at: note.at, author: note.author, ask: note.ask, host: hostFor(note.author), front: note.front }, coveredBy(env, item, note.ask.then))
     } catch (error) {
       noteAgreement(env.projectHome, item, null)
       console.warn('[harness] a yes that was waiting when Specrails closed is about something that is not there:', error instanceof Error ? error.message : error)
@@ -379,6 +417,11 @@ export function goOnWithKept(env: BuildEnv, hostFor: (author: ChangeAuthor) => A
   }
 }
 
+/** What it asks them is what it asked when they said it: their yes waits for that answer. */
+const waitsForAnswer = ({ ask, front: { had: [was] } }: Kept, record: SpecRecord | undefined): boolean => {
+  const left = ask.untilAnswered && record ? unanswered(record).map(({ question }) => question) : []
+  return left.length > 0 && left.every(question => unanswered(was!).some(item => item.question === question))
+}
 /** Looks whether what a yes waited for has ended: it goes on, waits some more, or no longer holds. */
 async function goOn(env: BuildEnv, item: Buildable, kept: Kept): Promise<void> {
   const isMine = (): boolean => isKept(env, item, kept)
@@ -389,13 +432,14 @@ async function goOn(env: BuildEnv, item: Buildable, kept: Kept): Promise<void> {
     for (;;) {
       const covered = coveredBy(env, item, kept.ask.then)
       if (!covered.view || !covered.intents.every(onBoard(env))) { dropKept(env, item); return }
+      if (waitsForAnswer(kept, covered.intents[0])) return
       refuseUnready(covered, env.repositories?.(), !!kept.ask.said)
       const waits = covered.intents.map(record => ({ id: record.id, why: waitsFor(record, kept.ask) })), unread = waits.filter(({ why }) => why === 'unread')
-      const isRead = waits.every(({ why }) => !why), stray = strayed(covered, kept.front, kept.ask, isRead)
+      const isRead = waits.every(({ why }) => !why), stray = strayed(env, covered, kept.front, kept.ask, isRead)
       if (stray) throw stray
       if (unread.length) {
         if (kept.again && Date.now() < Date.parse(kept.again)) return
-        if (kept.asked) throw new SpecRecordError('not-sufficient', 'It could not be read.')
+        if (kept.asked) throw new NotCovered('unread', 'not-sufficient', 'It could not be read.')
         kept.asked = true
         await readAll(unread.map(({ id }) => id), kept.host)
         if (!isMine()) return
@@ -416,9 +460,18 @@ async function goOn(env: BuildEnv, item: Buildable, kept: Kept): Promise<void> {
     if (!goesOn && (!isMine() || isAppClosing())) return
     if (!goesOn && waitsMore(kept, error)) { kept.moved(); return }
     endKept(env, item, kept)
+    try {
+      // It may be gone, or agreed to already: then there is nothing left to give a yes to.
+      const { view, intents } = coveredBy(env, item)
+      if (view && intents.every(onBoard(env))) noteLapsed(env, { item, had: kept.front.had, lapsed: { then: kept.then, at: env.now?.() ?? new Date().toISOString(), ...whyLapsed(error) } })
+    } catch (failed) { console.warn('[harness] a yes that no longer holds is about something that is not there:', failed instanceof Error ? failed.message : failed) }
     kept.moved()
     try { tellAgent(env, item, kept, (what, records) => `They said yes to ${what}, and it is not agreed: ${whyNotAgreed(records, error)}.`) } catch (failed) { console.error('[harness] the agent could not be told that a yes no longer holds:', failed) }
   } finally { kept.busy = false }
+}
+/** For whoever shows it. What fails while it is read is no refusal of what they asked for. */
+function whyLapsed(error: unknown): Omit<LapsedYes, 'then' | 'at'> {
+  return error instanceof NotCovered ? { why: error.why } : error instanceof SpecRecordError ? { why: 'refused', ...whyOf(error) } : { why: 'unread' }
 }
 
 /** What reads it is not there now, and it will be: their yes stays given, and it is read again then. */

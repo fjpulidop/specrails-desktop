@@ -7,7 +7,7 @@ import { AGENT, PERSON, SPECRAILS } from '../../specs/domain/spec-history'
 import { startBuilding, stopBuilding, type SpecMode, type SpecRecord } from '../../specs/domain/spec-record'
 import { changeSpec, loadSpec } from '../../specs/runtime/spec-records'
 import type { BuildEnv } from './build-service'
-import { createChain, launchChainByPerson, loadChain, updateChain } from './chain-service'
+import { adoptChainOf, createChain, launchChainByPerson, loadChain, updateChain } from './chain-service'
 import { presentIntent } from './intent-service'
 import { keepAgreement, keptAgreement } from './kept-agreements'
 import { readSpecWorkspace, readTakenBack, writeSpecWorkspace, writeTakenBack, type SpecWorkspace } from './spec-workspace'
@@ -157,6 +157,18 @@ describe('taking back a whole plan', () => {
     keepAgreement(env, { chain }, { then: 'alone', at: '2026-12-22T10:00:00.000Z', stop: () => undefined, moved })
     expect((await undoPlan(PERSON, env, chain, ports)).records.map(({ state }) => state)).toEqual(['saved', 'saved'])
     expect([keptAgreement(env, { chain }), moved.mock.calls.length, ports.chainMoved.mock.calls.length]).toEqual([null, 1, 0])
+  })
+  it.each([
+    ['whole', (chain: string) => undoPlan(PERSON, env, chain, ports)], ['by the only step that was started', (_chain: string, [first]: number[]) => undo(first!)],
+  ])('takes back too the yes that waited for them to answer what a later step asks (%s)', async (_how, act) => {
+    const first = saved('Export the customers', 'live'), later = presentIntent(AGENT, env, {}, { title: 'Import', problem: 'By hand.', outcome: 'A list.', criteria: [{ text: 'There is a button.' }] }, 'agent').record.id, chain = plan(first, later)
+    rewrite(first, (record, at) => startBuilding(record, 'live', at, 'm1'))
+    adoptChainOf(env, first)
+    writeSpecWorkspace(env.projectHome, first, { createdAt: '2026-12-22T10:00:00.000Z', repositories: [checkout('one')] })
+    keepAgreement(env, { spec: later }, { then: 'save', asks: true, at: '2026-12-22T10:00:00.000Z', stop: () => undefined, moved: () => undefined })
+    expect(loadChain(env, chain).state).toBe('running')
+    await act(chain, [first, later])
+    expect([loadChain(env, chain).state, now(first).state, keptAgreement(env, { spec: later })]).toEqual(['draft', 'intent', null])
   })
   it('takes back only its launch when they had saved it before', async () => {
     const steps = [saved(), saved('Import')], chain = plan(...steps)

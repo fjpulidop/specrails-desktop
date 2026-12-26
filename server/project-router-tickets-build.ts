@@ -22,7 +22,7 @@ import { HarnessFailure } from './modules/harness/runtime/harness-failure'
 import { intentUnread } from './modules/harness/runtime/intent-service'
 import { DEFAULT_WAIT_MS, endHeard, endOfJob, runningJob, specJobs, startOrJoin } from './modules/harness/runtime/running-jobs'
 import { stopByHand } from './modules/harness/runtime/stop-build'
-import { keptAgreement } from './modules/harness/runtime/kept-agreements'
+import { hadInFront, yesOn } from './modules/harness/runtime/kept-agreements'
 import { isUndoable } from './modules/harness/runtime/undo-service'
 import { measureBaselineInBackground, startBuild, type BuildStartDeps } from './modules/harness/runtime/start-build'
 import { bringDeliveredBranch } from './modules/harness/runtime/delivered-branch'
@@ -436,8 +436,9 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
         delivering: told?.there !== undefined ? !!told.there?.delivering : delivering(req, id),
         // An Intent: whether saving it will first put something in front of the fresh reader.
         ...(state.record.state === 'intent' ? { unread: intentUnread(state.record) } : {}), ...repositoriesToShow(ctx(req).project),
-        // Whether the person can still take back their last gesture on it, and what follows as soon as it is read when their yes waits for that.
-        ...(await isUndoable(env, state.record, checkoutLooks(ctx(req).agentAudit)) ? { undoable: true } : {}), kept: keptAgreement(env, { spec: id }) })
+        // Whether the person can still take back their last gesture on it, and what stands of a yes that waited for it to be read:
+        // what follows then, or why it holds no more, with the Intent as they had it when they gave it.
+        ...(await isUndoable(env, state.record, checkoutLooks(ctx(req).agentAudit)) ? { undoable: true } : {}), ...yesOn(env, { spec: id }), ...(state.record.state === 'intent' ? { had: hadInFront(env, id) } : {}) })
     } catch (error) { fail(res, error, 'read') }
   })
 
