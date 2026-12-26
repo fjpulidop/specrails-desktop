@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import type { DesktopProject } from '../../../../hooks/useDesktop'
+import { purgeProjectCache } from '../../../../hooks/useProjectCache'
 
 let fixtureProjects: DesktopProject[] = []
 vi.mock('../../../../hooks/useDesktop', () => ({ useDesktop: () => ({ projects: fixtureProjects }) }))
@@ -43,6 +44,7 @@ async function openDropdown() {
 beforeEach(() => {
   vi.clearAllMocks()
   fixtureProjects = []
+  for (const id of ['p1', 'p2']) purgeProjectCache(id)
 })
 
 describe('AgentGitBar', () => {
@@ -154,7 +156,7 @@ describe('AgentGitBar', () => {
     view.rerender(<AgentGitBar projectId="p2" />)
     expect(await screen.findByRole('button', { name: 'Branch' })).toHaveTextContent('other-project')
     view.rerender(<AgentGitBar projectId="p1" />)
-    expect(await screen.findByRole('button', { name: 'Branch' })).toHaveTextContent('fresh-project-state')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Branch' })).toHaveTextContent('fresh-project-state'))
     await act(async () => { finishCheckout({ ok: true, json: async () => ({ ...INFO, branch: 'feature' }) }) })
     expect(screen.getByRole('button', { name: 'Branch' })).toHaveTextContent('fresh-project-state')
     expect(toastSuccess).not.toHaveBeenCalled()
@@ -183,11 +185,39 @@ describe('AgentGitBar', () => {
     expect(document.querySelector('select')).toBeNull()
   })
 
-  it('renders nothing when the project is not a git repo', async () => {
-    mockFetchSequence([() => ({ body: { ...INFO, git: false } })])
-    const { container } = render(<AgentGitBar projectId="p1" />)
-    await act(async () => { await Promise.resolve() })
-    expect(container.firstChild).toBeNull()
+  it('is as tall from the start and in every mission, so that the composer over it never moves', async () => {
+    const row = (container: HTMLElement) => {
+      expect(container.children).toHaveLength(1)
+      const { classList } = container.firstElementChild!
+      return [...classList].filter((name) => /^(?:mt-|h-|min-h-|hidden)/.test(name)).join(' ')
+    }
+    const without = render(<AgentGitBar projectId={null} />)
+    const tall = row(without.container)
+    expect(tall).toBe('mt-1.5 h-[22px]')
+    const built = render(<AgentGitBar projectId="p1" branchOverride={{ branch: 'spec/7', label: 'Spec' }} />)
+    expect(row(built.container)).toBe(tall)
+    for (const body of [INFO, { ...INFO, git: false }]) {
+      purgeProjectCache('p1')
+      mockFetchSequence([() => ({ body })])
+      const { container } = render(<AgentGitBar projectId="p1" />)
+      expect(row(container), 'while it is asked for').toBe(tall)
+      await act(async () => { await Promise.resolve() })
+      expect(row(container), JSON.stringify(body)).toBe(tall)
+    }
+    vi.mocked(fetch).mockRejectedValue(new Error('no answer'))
+    const { container } = render(<AgentGitBar projectId="p2" />)
+    await screen.findByText('Git state unavailable')
+    expect(row(container)).toBe(tall)
+  })
+
+  it('says at once what was known of it when another mission of the project opens, and asks again', async () => {
+    mockFetchSequence([() => ({ body: INFO }), () => ({ body: { ...INFO, branch: 'later' } })])
+    const first = render(<AgentGitBar projectId="p1" />)
+    await screen.findByRole('button', { name: 'Branch' })
+    first.unmount()
+    render(<AgentGitBar projectId="p1" />)
+    expect(screen.getByRole('button', { name: 'Branch' })).toHaveTextContent('main')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Branch' })).toHaveTextContent('later'))
   })
 
   it('shows the dirty dot when there are uncommitted changes', async () => {

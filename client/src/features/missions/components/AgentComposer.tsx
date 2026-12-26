@@ -1025,8 +1025,8 @@ export function AgentComposer({
           <MissionPlanPill messages={messages} />
         </MissionElsewhereStrip>
       </MissionOrders>
-      {/* Split view: the row of the git bar, so that it lines up with the composers beside it. */}
-      <div aria-hidden className="mt-1.5 hidden h-[22px] [[data-mission-split-layout]_&]:block" />
+      {/* As far from the end of the window, and in split view in line with the composers beside it. */}
+      <AgentGitBar projectId={null} />
     </div>
   )
 
@@ -1387,13 +1387,8 @@ export function AgentComposer({
         </div>
       </div>
       {/* Git strip: current branch (switchable) + last commit of the mission's
-          pinned project, or the branch of the Spec the mission builds. Hidden
-          without a project or outside a git repo. */}
-      {gitProjectId
-        ? <AgentGitBar projectId={gitProjectId} branchOverride={conversationMode?.gitBranch ?? null} />
-        // Split view: reserve the git bar's row so side-by-side composers line up
-        // (a mission without a project has none). Single view keeps its height.
-        : <div aria-hidden className="hidden h-[22px] mt-1.5 [[data-mission-split-layout]_&]:block" data-testid="agent-git-bar-spacer" />}
+          pinned project, or the branch of the Spec the mission builds. */}
+      <AgentGitBar projectId={gitProjectId} branchOverride={conversationMode?.gitBranch ?? null} />
       {selectedProcess && selectedProcess.chatId === activeId && selectedProcess.projectId === backgroundProjectId && (
         <BackgroundProcessLogsModal
           process={backgroundProcessHistory.find(process => backgroundProcessKey(process) === backgroundProcessKey(selectedProcess)) ?? selectedProcess}
