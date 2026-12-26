@@ -21,6 +21,7 @@ import { useSpecSummaries } from '../../hooks/useSpecSummaries'
 import { heldWords } from '../../lib/refusal-words'
 import { specApi } from '../../lib/spec-record-api'
 import { chainRunState, type ChainMember, type RailRow, type SpecChain } from '../../lib/spec-record'
+import { FixButton } from '../intent-card/CardGesture'
 import { UndoButton } from '../spec-panel/Agreed'
 import { useSpecAction, useUndo } from '../spec-panel/spec-actions'
 import { RailFacts } from '../spec-panel/RailFacts'
@@ -31,6 +32,7 @@ import { useChainChanges } from './chain-changes'
 import { ChainLaunchDialog } from './ChainLaunchDialog'
 import { ChainOrders } from './ChainOrders'
 import { PlanAutoCheck } from './PlanAutoCheck'
+import { useChainCannotBuild } from './use-chain-cannot-build'
 import { MergeRow } from '../spec-merge/MergeRow'
 
 /** What Auto Check settled in each Spec, in the words of its report. */
@@ -87,6 +89,9 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
   const prClosed = chain.heldReason === 'prClosed'
   // Held while its last Spec was being built, and that one finished: there is nothing left to launch.
   const isHeld = chain.state === 'held' && chain.standing !== 'done'
+  // Held because there was no commit to start from: it is made from here, and once there is one that reason is gone.
+  const noCommit = isHeld && !elsewhere && chain.heldStart?.code === 'repository_has_no_commits', bare = useChainCannotBuild(projectId, chain, noCommit)
+  const heldReason = isHeld && chain.heldReason && !(noCommit && bare.isKnown && !bare.off) ? bare.off?.why ?? heldWords(t, chain) : null
   const unsaved = chain.members.filter((member) => member.state === 'intent').length
   const walking = chain.autoCheck?.state === 'running', isStarting = !!chain.starting
   const summaries = useSpecSummaries(projectId), isGrowing = chain.members.some(({ id }) => summaries.get(id)?.rest?.state === 'writing')
@@ -132,7 +137,7 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
           <Button type="button" variant="ghost" size="sm" disabled={busy !== null} data-testid="chain-discard" onClick={() => setDiscarding(true)}>{t('chain.prClosed.discard')}</Button>
         )}
         {isHeld && (
-          <Button type="button" size="sm" disabled={busy !== null} data-testid="chain-launch-again" onClick={() => void consent.ask(() => void run('launch-again', () => specApi.launchChain(projectId, chain.id)))}>
+          <Button type="button" size="sm" disabled={busy !== null || !!bare.off} data-testid="chain-launch-again" onClick={() => void consent.ask(() => void run('launch-again', () => specApi.launchChain(projectId, chain.id)))}>
             {busy === 'launch-again' ? <Loader2 className="mr-1.5 h-3 w-3 animate-spin" aria-hidden /> : <Play className="mr-1.5 h-3.5 w-3.5" aria-hidden />}{prClosed ? t('chain.prClosed.relaunch') : t('chain.launchAgain')}
           </Button>
         )}
@@ -145,7 +150,7 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
       {(isHeld || stopped || asking || (chain.state === 'draft' && unsaved > 0) || chain.branch) && (
         <p className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5 px-3 pb-1.5 text-caption text-muted-foreground" data-testid="chain-note">
           {prClosed ? <span className="min-w-0 text-foreground">{t('chain.prClosed.note')}</span>
-            : isHeld && chain.heldReason ? <span className="min-w-0 text-foreground">{t('chain.heldBySpecrails', { reason: heldWords(t, chain) })}</span>
+            : heldReason ? <span className="min-w-0 text-foreground">{t('chain.heldBySpecrails', { reason: heldReason })}{bare.off?.fix && <> <FixButton {...bare.off.fix} /></>}</span>
             : stopped ? <span className="min-w-0 text-foreground">{t('chain.stoppedAt', { id: stopped.id })}</span>
             : asking ? <span className="min-w-0 text-foreground">{t('chain.asksAt', { id: asking.id })}</span>
             : isHeld ? <span className="min-w-0">{t('chain.heldHint')}</span>
