@@ -6,7 +6,7 @@ const isEmpty = (value: unknown): boolean => value === undefined || value === nu
 
 /**
  * A Spec as an assistant reads it unless it asks for the detail: what its card has in front of the person. What only
- * the host uses, what is over (a mark that was settled, a finding that was closed, an earlier review) and what is
+ * the host uses, what is over (a mark that was settled, a decision that was replaced, a finding that was closed, an earlier review) and what is
  * empty would take the room of the criteria, and a yes is about those.
  */
 export function cardOf(record: Row): Row {
@@ -14,6 +14,7 @@ export function cardOf(record: Row): Row {
   const card: Row = {
     ...record,
     criteria: still(record.criteria, ({ retiredBy }) => !!retiredBy),
+    decisions: still(record.decisions, ({ replacedBy }) => !!replacedBy),
     marks: still(record.marks, ({ state }) => state !== 'open'),
     findings: still(record.findings, ({ state }) => state !== 'open'),
     reviews: Array.isArray(record.reviews) ? record.reviews.slice(-1) : record.reviews,

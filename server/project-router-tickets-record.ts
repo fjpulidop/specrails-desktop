@@ -114,18 +114,18 @@ export function registerTicketRecordRoutes(deps: ProjectRoutesDeps): void {
   router.post('/:projectId/tickets/:id/record/marks/:markId/dismiss', (req: Request, res: Response) => {
     change(req, res, 'dismiss a mark of', (record, at) => dismissMark(record, String(req.params.markId), at))
   })
-  // POST /:projectId/tickets/:id/record/decisions { text, reason, criteria? }: a decision the person takes.
+  // POST /:projectId/tickets/:id/record/decisions { text, reason, criteria?, replaces?, beforePublishing? }: a decision the person takes. `replaces`: the ones that no longer hold with it.
   router.post('/:projectId/tickets/:id/record/decisions', (req: Request, res: Response) => {
-    const body = (req.body ?? {}) as { text?: unknown; reason?: unknown; criteria?: unknown }
-    change(req, res, 'record a decision in', (record, at) => recordDecision(record, { text: text(body.text), reason: text(body.reason), by: 'person', ...(Array.isArray(body.criteria) ? { criteria: body.criteria.map(String) } : {}) }, at).record)
+    const body = (req.body ?? {}) as { text?: unknown; reason?: unknown; criteria?: unknown; replaces?: unknown; beforePublishing?: unknown }
+    change(req, res, 'record a decision in', (record, at) => recordDecision(record, { text: text(body.text), reason: text(body.reason), by: 'person', ...(Array.isArray(body.criteria) ? { criteria: body.criteria.map(String) } : {}), ...(Array.isArray(body.replaces) ? { replaces: body.replaces.map(String) } : {}), ...(body.beforePublishing === true ? { beforePublishing: true } : {}) }, at).record)
   })
-  // POST /:projectId/tickets/:id/record/amendments { change, criterionId?, text?, kind?, shown?, reason }: the person amends; it applies at once.
+  // POST /:projectId/tickets/:id/record/amendments { change, criterionId?, text?, kind?, shown?, reason, replaces? }: the person amends; it applies at once.
   router.post('/:projectId/tickets/:id/record/amendments', (req: Request, res: Response) => {
-    const body = (req.body ?? {}) as { change?: unknown; criterionId?: unknown; text?: unknown; kind?: unknown; shown?: unknown; reason?: unknown }
+    const body = (req.body ?? {}) as { change?: unknown; criterionId?: unknown; text?: unknown; kind?: unknown; shown?: unknown; reason?: unknown; replaces?: unknown }
     const kind = body.kind === 'judgement' ? 'judgement' : body.kind === 'checkable' ? 'checkable' : undefined
     if (body.change !== 'added' && body.change !== 'changed' && body.change !== 'retired') { res.status(400).json({ error: 'change must be added, changed or retired' }); return }
     const wanted = body.change
-    change(req, res, 'amend', (record, at) => amend(record, { change: wanted, ...(typeof body.criterionId === 'string' ? { criterionId: body.criterionId } : {}), ...(typeof body.text === 'string' ? { text: body.text } : {}), ...(kind ? { kind } : {}), ...(typeof body.shown === 'string' ? { shown: body.shown } : {}), reason: text(body.reason), by: 'person' }, record.mode ?? 'live', at).record)
+    change(req, res, 'amend', (record, at) => amend(record, { change: wanted, ...(typeof body.criterionId === 'string' ? { criterionId: body.criterionId } : {}), ...(typeof body.text === 'string' ? { text: body.text } : {}), ...(kind ? { kind } : {}), ...(typeof body.shown === 'string' ? { shown: body.shown } : {}), ...(Array.isArray(body.replaces) ? { replaces: body.replaces.map(String) } : {}), reason: text(body.reason), by: 'person' }, record.mode ?? 'live', at).record)
   })
   // POST /:projectId/tickets/:id/record/amendments/:amendmentId/decide { accept }: answer an amendment an agent asked for.
   router.post('/:projectId/tickets/:id/record/amendments/:amendmentId/decide', (req: Request, res: Response) => {

@@ -380,8 +380,8 @@ for there (`server/person-words.ts`), and without them it is `403 person-only`. 
 | POST | `/tickets/:id/record/save` | Save the Intent as a Spec, with every criterion accepted, every question settled and no mark open |
 | POST | `/tickets/:id/record/accept` | Accept the criteria |
 | POST | `/tickets/:id/record/marks/:markId/dismiss` | Dismiss a reader's mark |
-| POST | `/tickets/:id/record/decisions` | Record a decision |
-| POST | `/tickets/:id/record/amendments` | Amend a criterion: `{ change, criterionId?, text?, kind?, shown?, reason }` |
+| POST | `/tickets/:id/record/decisions` | Record a decision: `{ text, reason, criteria?, replaces?, beforePublishing? }`, the last two as in `build/decisions` |
+| POST | `/tickets/:id/record/amendments` | Amend a criterion: `{ change, criterionId?, text?, kind?, shown?, reason, replaces? }`. `replaces`: the decisions it takes the place of |
 | POST | `/tickets/:id/record/amendments/:amendmentId/decide` | Accept or refuse an agent's amendment |
 | POST | `/tickets/:id/record/discard` / `restore` / `close` | Discard (a build under way stops first), restore, close the Spec |
 | PUT | `/tickets/:id/record/rules/:rule` | One rule of this Spec (for a rail) |

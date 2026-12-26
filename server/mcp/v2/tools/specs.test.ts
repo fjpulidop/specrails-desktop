@@ -424,6 +424,9 @@ describe('spec domain projections', () => {
     expect(offers({ state: 'building' })).toEqual(['state', 'open'])
     expect(offers({ state: 'stopped', stop: { rule: 'budget', reason: 'Out of time.', at: '2026-12-19T10:00:00Z' } })).toEqual(['build.alone', 'build.live', 'limit.raise', 'discard', 'open'])
     expect(offers({ state: 'delivered' })).toEqual(['close', 'open'])
+    // What only the person can give comes first, and says which of them it needs to know.
+    expect(offers({ state: 'delivered', toFillIn: 1 })).toEqual(['filled_in', 'close', 'open'])
+    expect(projectSpecState(row, ticket(), spec({ state: 'delivered', toFillIn: 1 })).offers[0]).toMatchObject({ call: { args: { ref: 'spec:shop-api/7', options: { op: 'filled_in' } } }, needs: ['options.decision'] })
     expect(offers({ state: 'discarded' })).toEqual(['restore', 'open'])
     expect(offers({ state: 'closed' })).toEqual(['open'])
     const stopped = projectSpecState(row, ticket(), spec({ state: 'stopped', stop: { rule: 'noProgress', reason: 'No progress.', at: '2026-12-19T10:00:00Z' } }))
@@ -434,7 +437,7 @@ describe('spec domain projections', () => {
     expect(unread.status).toBe('running')
     expect(unread.offers.map((o) => o.id)).toEqual(['open'])
     for (const state of ['intent', 'saved', 'building', 'stopped', 'delivered', 'closed', 'discarded']) {
-      const input = projectSpecState(row, ticket(), spec({ state, missing: [], stop: { rule: 'budget', reason: 'r', at: 'a' } }))
+      const input = projectSpecState(row, ticket(), spec({ state, missing: [], toFillIn: 1, stop: { rule: 'budget', reason: 'r', at: 'a' } }))
       for (const offer of input.offers) expect(v2Catalog().policyFor(offer.call.tool, String(offer.call.args.action), offer.call.args), `${state}:${offer.id}`).not.toBeNull()
     }
   })

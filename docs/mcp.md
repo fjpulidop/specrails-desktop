@@ -58,7 +58,8 @@ With `options.op` it takes the person's yes to an Intent (`agree`, with what
 follows: `live`, `alone` or `save`), takes it back (`undo`) and reads its
 sketch (`sketch`); changes it: `edit`, `item`, `accept`, `dismiss`, `check`
 (have it read), `auto_check`, `ask_agent` (leave something to the agent of its
-mission), `save`, `decide`, `amend`, `answer` (an amendment the agent asked
+mission), `save`, `decide`, `filled_in` (what was left empty for the person to
+give is in its place), `amend`, `answer` (an amendment the agent asked
 for), `rule`, `discard`, `restore`, `close`; builds and delivers it: `state`,
 `start` (`mode` live or alone), `verify`, `deliver`, `review`, `take_back`; and
 reads or changes the project's Specs: `summaries`, `rails`, `chains`, `chain`,
@@ -181,7 +182,8 @@ The app's own mission agents get the same 11 tools plus the first-party
 `acknowledge_updates` / `acknowledge_inputs`, `subagent_*` (when Specrails
 launches the mission's sub-agents), and the agent's own Spec: `intent` (define
 it, whole; a big one as a `plan` with its `steps`), `spec` (what is left), `decide`,
-`amend`, `prove`, `verify`, `deliver`, `stop`. All tools load up front except
+`amend`, `prove`, `review` (the independent review starts while the work is still
+being tried), `verify`, `deliver`, `stop`. All tools load up front except
 `specrails_providers`, which stays deferred so the client's tool search stays
 on. The server instructions are a shorter in-app version: whether the person is
 present (live or alone) governs the agent; see *Confirmations* below.

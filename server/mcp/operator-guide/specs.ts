@@ -158,9 +158,17 @@ and a delivery. What each action takes goes inside \`input\`.
   not pass is not registered. The link between criterion and proof lives in the
   Spec, never in test names.
 - **prove** \`{proofs}\` registers the same before the end, when you want it.
+- **review** \`{proofs}\`, as soon as the tests of your work are written: the
+  independent reviewer starts to read while you try it, and deliver does not
+  wait for a second one.
 - **decide** \`{text, reason}\` when you settle something the Spec did not say
   (\`outsideSpec: true\` for a repair outside what it asked, done because it
-  stood in the way).
+  stood in the way). \`replaces: ["D2"]\`: the earlier ones that no longer hold,
+  so that the Spec never says two opposite things.
+- **Nothing of the real world is made up** (an address, a phone, a price, a legal
+  text): it stays empty and marked in the work, with a decision
+  \`{text, reason, beforePublishing: true}\` that says what is missing and where
+  it goes, and you tell the person.
 - **amend** \`{change: added | changed | retired, criterion, text, reason}\`, or
   several at once, \`{amendments: [...], reason}\`: live it waits for the
   person's answer, or applies at once with \`words\`, all they wrote asking for
@@ -170,10 +178,12 @@ and a delivery. What each action takes goes inside \`input\`.
   flaky, or environment (something missing on the machine: yours to fix).
   Content that already passed is not verified again. \`input.only\` narrows it.
   Run single tests in your own shell.
-- **The review** gives findings (\`R1\`…), each blocking or not. One full review,
-  then at most two that only check what changed. Findings are kept in the Spec.
-  Those that do not block come in the answer of deliver (\`remarks\`): what takes
-  a minute is put right, what is left is said to the person in a line each.
+- **The review** gives findings (\`R1\`…), each blocking or not. What blocks is a
+  criterion that is not met, or something whoever uses the work would suffer
+  (\`harm\`). One full review, then at most two that only check what changed.
+  Findings are kept in the Spec. Of the others, what takes a minute (\`quick\`) is
+  put right before the delivery, alone too; what you leave goes in \`left\`,
+  \`[{id, reason}]\`, and is said to the person in a line each.
   When the reviews run out with blocking findings, alone the draft goes out
   with them visible; live the person decides.
 - **stop** \`{reason}\` (alone) when you need something only a person has.

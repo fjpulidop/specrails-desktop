@@ -53,7 +53,7 @@ A turn that carries a verified server-minted capability (a mission agent, `ctx.f
 
 - **Catalog.** The 11 tools and the first-party `specrails_mission` (`v2/tools/mission.ts`: `plan`,
   `acknowledge_updates`, `acknowledge_inputs`, `subagent_*`, and the agent's own Spec through `v2/tools/mission-spec.ts`,
-  `mission-intent.ts` and `mission-agree.ts`: `intent`, `agree`, `undo`, `spec`, `decide`, `amend`, `prove`, `verify`,
+  `mission-intent.ts` and `mission-agree.ts`: `intent`, `agree`, `undo`, `spec`, `decide`, `amend`, `prove`, `review`, `verify`,
   `deliver`, `stop`), all with `alwaysLoad` except
   `DEFERRED_IN_APP_V2_TOOLS` (`specrails_providers`), which keeps Claude Code tool search on. The instructions are
   `V2_IN_APP_INSTRUCTIONS`: refs, waiting, offers, untrusted fields and help, without menus; the turn's mode (live or
