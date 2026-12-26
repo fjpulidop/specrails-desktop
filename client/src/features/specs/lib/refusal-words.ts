@@ -2,7 +2,7 @@ import type { TFunction } from 'i18next'
 import i18n from '../../../lib/i18n'
 import { ownershipWords, reasonWords } from '../../cloud-profiles/lib/cloud-words'
 import type { NotStartedWhy } from './spec-record'
-import type { NotDelivered } from './spec-record-api'
+import type { Away, NotDelivered } from './spec-record-api'
 
 /** What a refusal says, in the person's language, when it is one of those the app knows how to put. Null: any other. `said`: the server's own words. */
 export function refusalWords(t: TFunction<never>, code: string, details: readonly string[], said: string): string | null {
@@ -18,6 +18,10 @@ export function refusalWords(t: TFunction<never>, code: string, details: readonl
     default: return ownershipWords(t, code, details, said)
   }
 }
+const ENGINE_AWAY: readonly string[] = ['quota', 'network', 'provider', 'signin']
+/** Why an engine could not do its part, in the person's language. Null: it was not that, or the app has no words for it. */
+export const awayWords = (t: TFunction<never>, away: Away | undefined): string | null =>
+  away && away.of !== 'git' && ENGINE_AWAY.includes(away.why) ? t('specPanel:card.state.failedWhy', { reason: t(`specPanel:card.state.why.${away.why}`) }) : null
 /** Why a building could not start: as it came, when the app has no words of its own for it. */
 export const notStartedWords = (t: TFunction<never>, { reason, code = '', details = [] }: NotStartedWhy): string => refusalWords(t, code, details, reason) ?? reason
 

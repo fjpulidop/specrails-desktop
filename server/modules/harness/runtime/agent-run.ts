@@ -8,6 +8,7 @@
  */
 import { randomUUID } from 'crypto'
 import type { ContextUsage, DriverDescriptor, ProjectionOp, ProjectionSink, PumpListener, SessionHostClient, SessionPolicyInput, Usage } from '../../agent-sessions'
+import { passingFailure, type PassingFailure } from '../../../turn-failure'
 import { HarnessFailure } from './harness-failure'
 
 /** The part of the session host registry this needs. */
@@ -58,8 +59,10 @@ export function readOnlyPolicy(driver: Pick<DriverDescriptor, 'capabilities'> | 
 /** Opens the session, sends the prompt, waits for the turn to end and closes it. A turn that did not complete is a failure of Specrails, not an answer. */
 export async function runAgentOnce(host: AgentSessionHost, request: AgentRunRequest): Promise<AgentRunResult> {
   const { scope, sessionId } = request
+  /** Its engine was not there: the same run can be done later. Without `why`, nobody knows that it passes. */
+  const failed = (message: string, why: PassingFailure | null, { cause, said = message }: { cause?: unknown; said?: string } = {}): HarnessFailure => new HarnessFailure(message, cause, why ? { of: request.driver, why, said } : undefined)
   let client: SessionHostClient
-  try { client = await host.acquire(scope) } catch (error) { throw new HarnessFailure(`The agent session host is not available: ${error instanceof Error ? error.message : String(error)}`, error) }
+  try { client = await host.acquire(scope) } catch (error) { throw failed(`The agent session host is not available: ${error instanceof Error ? error.message : String(error)}`, 'engine', { cause: error }) }
   let cursor = 0
   let ended: (spent: AgentRunSpent) => void = () => {}
   let settle: (op: Extract<ProjectionOp, { kind: 'turn.closed' }>) => void = () => {}
@@ -71,12 +74,12 @@ export async function runAgentOnce(host: AgentSessionHost, request: AgentRunRequ
     request.onOps?.(ops)
     for (const op of ops) {
       if (op.kind === 'turn.closed') { settle(op); ended(op) }
-      else if (op.kind === 'session.closed') abandon(new HarnessFailure(`The agent's session closed before it answered (${op.reason}).`))
-      else if (op.kind === 'process.ended' && op.state === 'exited') abandon(new HarnessFailure(`The agent's process ended before it answered${op.reason ? ` (${op.reason})` : ''}.`))
+      else if (op.kind === 'session.closed') abandon(failed(`The agent's session closed before it answered (${op.reason}).`, 'provider'))
+      else if (op.kind === 'process.ended' && op.state === 'exited') abandon(failed(`The agent's process ended before it answered${op.reason ? ` (${op.reason})` : ''}.`, 'provider'))
     }
   }
   const timeoutMs = request.timeoutMs ?? AGENT_RUN_TIMEOUT_MS
-  const timer = setTimeout(() => abandon(new HarnessFailure(`The agent did not answer in ${Math.round(timeoutMs / 60_000)} minutes.`)), timeoutMs)
+  const timer = setTimeout(() => abandon(failed(`The agent did not answer in ${Math.round(timeoutMs / 60_000)} minutes.`, 'provider')), timeoutMs)
   if (typeof timer.unref === 'function') timer.unref()
   const onAbort = (): void => abandon(new Error('cancelled'))
   request.signal?.addEventListener('abort', onAbort, { once: true })
@@ -88,7 +91,7 @@ export async function runAgentOnce(host: AgentSessionHost, request: AgentRunRequ
     await host.track(scope, sessionId, sink, listener)
     await client.request('session.send', { sessionId, input: { inputId: randomUUID(), text: request.prompt, delivery: 'queue' } })
     const turn = await closed
-    if (turn.status !== 'completed') throw new HarnessFailure(`The agent's turn ended as ${turn.status}${turn.error ? `: ${turn.error}` : '.'}`)
+    if (turn.status !== 'completed') throw failed(`The agent's turn ended as ${turn.status}${turn.error ? `: ${turn.error}` : '.'}`, passingFailure(turn), { said: turn.error ?? undefined })
     return { status: turn.status, text: turn.text, error: turn.error, usage: turn.usage, context: turn.context }
   } catch (error) {
     if (opened) {
@@ -98,7 +101,8 @@ export async function runAgentOnce(host: AgentSessionHost, request: AgentRunRequ
       if (spent) request.onCut!({ usage: spent.usage, context: spent.context })
     }
     if (error instanceof HarnessFailure || request.signal?.aborted) throw error
-    throw new HarnessFailure(`The agent could not be run: ${error instanceof Error ? error.message : String(error)}`, error)
+    const said = error instanceof Error ? error.message : String(error)
+    throw failed(`The agent could not be run: ${said}`, passingFailure({ error: said, code: (error as { code?: string }).code }), { cause: error, said })
   } finally {
     clearTimeout(timer)
     request.signal?.removeEventListener('abort', onAbort)
