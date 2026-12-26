@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { createHash } from 'crypto'
 import { defineTool, type V2CallContext } from '../core/registry'
 import { F, WRITE_FIELDS, optionsOf } from '../core/views'
-import { asRecord } from '../core/text'
+import { asRecord, providerName } from '../core/text'
 import { oneLine, relay, result, V2ToolError, type V2Envelope } from '../core/envelope'
 import { formatRef, type Ref } from '../core/refs'
 import { pageOf } from '../core/cursor'
@@ -97,7 +97,7 @@ export function inboxStateInput(item: InboxItem, slug: string, translate: (key: 
   else if (item.kind === 'delivery' && item.delivery && subject) projected = projectDelivery(subject, item.delivery.waits, item.at)
   else if (item.kind === 'chain' && item.chain) projected = projectChain(slug, item.chain, item.specId !== undefined ? formatRef('spec', item.specId, slug) : null, item.at)
   else if (item.kind === 'finished' && item.chain) projected = projectFinished(slug, item.chain, item.at)
-  else if (item.kind === 'mission' && item.card && subject) projected = { ...missionProjection(subject), hold: { kind: 'network', since: item.at } }
+  else if (item.kind === 'mission' && item.card && subject) projected = { ...missionProjection(subject), hold: { kind: 'network', since: item.at, ...(item.card.provider && { reasonKey: 'missions.hold.network_lost', params: { provider: providerName(item.card.provider) } }) } }
   else if (item.kind === 'limit' && item.limit) {
     const scope = item.limit.scope === 'desktop' ? 'app' : 'project'
     const where = scope === 'project' ? { project: slug } : {}
@@ -148,9 +148,9 @@ export function leanItem(item: InboxItem, slug: string, state: DecisionState): R
     project: slug,
     title: item.title,
     ...(item.detail ? { detail: item.detail } : {}),
-    // A stopped Spec says the rule, and what to put right when its agent could not work; an Intent, what could not start, a chain, a limit or what another computer has says why it waits.
+    // A stopped Spec says the rule, and what to put right when its agent could not work; an Intent, what could not start, a chain, a limit, a mission without network or what another computer has says why it waits.
     ...(item.stop ? { rule: item.stop.rule } : {}),
-    ...(state.hold && (item.stop?.code || item.kind === 'intent' || item.kind === 'start' || item.kind === 'chain' || item.kind === 'finished' || item.kind === 'limit' || state.hold.kind === 'elsewhere') ? { why: state.hold.reason } : {}),
+    ...(state.hold && (item.stop?.code || item.kind === 'intent' || item.kind === 'start' || item.kind === 'chain' || item.kind === 'finished' || item.kind === 'limit' || item.kind === 'mission' || state.hold.kind === 'elsewhere') ? { why: state.hold.reason } : {}),
     // Second precision is enough to order and age an item.
     at: typeof item.at === 'string' ? item.at.replace(/\.\d{3}Z$/, 'Z') : item.at,
     ...(subject ? { subject } : {}),

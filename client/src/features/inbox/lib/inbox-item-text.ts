@@ -53,6 +53,8 @@ export function inboxItemText(item: InboxItem, t: Translate): InboxItemText {
   }
   if (item.kind === 'abandoned' && item.computer) return { title, kindLabel, detail: String(t('inbox:abandoned', { computer: item.computer })) }
   if (item.intent?.lapsed) return { title, kindLabel, detail: lapsedDetail(item, t) }
+  // As its card in the mission says it: the wait is over, and it goes on when they say.
+  if (item.kind === 'mission') return { title, kindLabel, detail: String(t('agent:networkWait.body.manual')) }
   if (item.start) return { title, kindLabel, detail: notStartedWords(t as TFunction<never>, item.start) }
   if (item.stop) return { title, kindLabel, detail: stopReason(t as TFunction<never>, item.stop) }
   const chain = item.chain

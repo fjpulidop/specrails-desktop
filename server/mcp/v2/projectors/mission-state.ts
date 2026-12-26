@@ -2,6 +2,7 @@ import { parseWorkspacePlan } from '../../../modules/workspace-setup'
 import type { CanonicalStatus } from '../core/status-map'
 import type { DecisionStateInput, HoldDraft, OfferDraft } from '../core/decision-state'
 import type { Ref } from '../core/refs'
+import { providerName } from '../core/text'
 
 /**
  * Pure projectors of a mission (agent conversation) into the v2 decision
@@ -277,7 +278,7 @@ export function projectMissionState(input: MissionFacts): DecisionStateInput {
   if (network) hold = {
     kind: 'network',
     reasonKey: network.mode === 'manual' ? 'missions.hold.network_lost' : network.paused ? 'missions.hold.network_paused' : 'missions.hold.network_wait',
-    params: { provider: network.provider, at: network.nextProbeAt ?? '', until: network.deadline, count: network.queued },
+    params: { provider: providerName(network.provider), at: network.nextProbeAt ?? '', until: network.deadline, count: network.queued },
     since: network.since,
     ...(network.mode !== 'manual' && !network.paused ? { resumeAt: network.nextProbeAt } : {}),
   }
