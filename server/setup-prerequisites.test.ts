@@ -22,6 +22,7 @@ import {
   parseSemver,
   type SetupPrerequisitesStatus,
 } from './setup-prerequisites'
+import { listAdapters } from './providers'
 
 /** What each command returns, as `spawnSync` would have: the probes now spawn asynchronously. */
 const mockSpawnSync = vi.fn<(cmd: string, args: string[], opts: unknown) => unknown>()
@@ -302,6 +303,14 @@ describe('setup prerequisites', () => {
     })
     expect(kimi?.installUrl).toContain('kimi.com/code')
     expect(kimi?.installHint).toContain('kimi login')
+  })
+
+  it('says of each engine how to sign in with the command that it has', async () => {
+    mockSpawnSync.mockReturnValue({ status: 1, stdout: '', stderr: '' })
+    const { prerequisites } = await getSetupPrerequisitesStatus()
+    const told = Object.fromEntries(listAdapters().flatMap(({ id, signInCommand }) => signInCommand ? [[id, signInCommand]] : []))
+    expect(told).toMatchObject({ claude: 'claude auth login', codex: 'codex login', kimi: 'kimi login' })
+    for (const [id, command] of Object.entries(told)) expect(prerequisites.find(({ key }) => key === id)?.installHint).toContain(`\`${command}\``)
   })
 
   it.each(['darwin', 'win32', 'linux'] as const)('on %s it only names the Codex that OpenAI publishes', async (platform) => {
