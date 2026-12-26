@@ -535,7 +535,7 @@ export class TerminalManager {
       if (sent < buf.length) send(session, buf.subarray(sent))
       // Then the OSC marks, as structured frames.
       if (events.length > 0) this.handleMarkEvents(session, events.filter((ev) => ev.kind !== 'taken' && ev.kind !== 'more'))
-      session.shared?.output()
+      session.shared?.output(chunk)
     })
     pty.onExit((e: { exitCode: number; signal?: number }) => {
       session.exited = true

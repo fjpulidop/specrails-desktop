@@ -18,7 +18,7 @@ function shell() {
   const mark = (kind: OscMarkEvent['kind'], more: Partial<OscMarkEvent> = {}) => {
     const frame = it.mark({ kind, end: 0, ...more }, 5)
     if (frame) told.push(frame)
-    it.output()
+    it.output('$ ')
   }
   return {
     it, log, told, mark, prompt: (take = 'run') => mark('prompt-start', { take }), has: (text: string) => { variables = text }, said: () => told.map((f) => f.phase),
@@ -37,7 +37,7 @@ describe('SharedShell', () => {
     s.it.run('1', 'ls')
     s.prompt()
     vi.advanceTimersByTime(50)
-    s.it.output()
+    s.it.output('$ ')
     vi.advanceTimersByTime(50)
     expect(s.log).toEqual([])
     vi.advanceTimersByTime(20)
@@ -55,7 +55,7 @@ describe('SharedShell', () => {
     const s = shell()
     s.prompt()
     s.it.run('1', 'ls')
-    for (let i = 0; i < 30; i++) { vi.advanceTimersByTime(40); s.it.output() }
+    for (let i = 0; i < 30; i++) { vi.advanceTimersByTime(40); s.it.output('$ ') }
     expect(s.log).toEqual(['left ls', TAKE])
   })
 
@@ -71,7 +71,7 @@ describe('SharedShell', () => {
   it('a shell that gives no marks is given up soon, and one that never gets to its prompt, later; both only once', () => {
     const quiet = shell()
     quiet.it.run('1', 'ls')
-    quiet.it.output()
+    quiet.it.output('$ ')
     vi.advanceTimersByTime(4000)
     expect(quiet.said()).toEqual(['unanswered'])
     expect(quiet.log).toEqual([])
@@ -83,6 +83,25 @@ describe('SharedShell', () => {
     expect(slow.said()).toEqual([])
     vi.advanceTimersByTime(30_000)
     expect(slow.said()).toEqual(['unanswered'])
+  })
+
+  it('what the console of Windows writes before the shell has begun says nothing of it, however long it takes', () => {
+    const console = ['\x1b[?9001h\x1b[?1004h', '\x1b[?25l\x1b[2J\x1b[m\x1b[H\r\n\x1b]0;C:\\Windows\\System32\\Windows', 'PowerShell\\v1.0\\powershell.exe\x07\x1b[?25h']
+    const busy = shell()
+    busy.it.run('1', 'ls')
+    for (const text of console) busy.it.output(text)
+    vi.advanceTimersByTime(15_000)
+    expect(busy.said()).toEqual([])
+    busy.prompt()
+    vi.advanceTimersByTime(60)
+    busy.takes()
+    expect(busy.said()).toEqual(['taken'])
+
+    const without = shell()
+    without.it.run('1', 'ls')
+    for (const text of [...console, 'PS C:\\> ', '\x1b[?25h']) without.it.output(text)
+    vi.advanceTimersByTime(4000)
+    expect(without.said()).toEqual(['unanswered'])
   })
 
   it('one that says that it takes none is not asked; whether another like it is worth trying depends on why it took none', () => {

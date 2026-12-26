@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { carriedVariables, changedVariables, isOneCommand, isTerminalReply, keysOnceTaken, parseVariables, restoreLines, sharedShellKind, takeMode } from './shared-shell'
+import { carriedVariables, changedVariables, isOneCommand, isTerminalReply, keysOnceTaken, legible, parseVariables, restoreLines, sharedShellKind, takeMode } from './shared-shell'
 
 const vars = (value: Record<string, string>) => new Map(Object.entries(value))
 
@@ -24,6 +24,14 @@ describe('the terminal that the commands of a mission share', () => {
   it('tells what the terminal answers from what the person types', () => {
     for (const reply of ['\x1b[12;40R', '\x1b[?1;2c', '\x1b[>0;276;0c', '\x1b[I', '\x1b[O', '\x1b]11;rgb:1a1a/1a1a/1a1a\x07', '\x1b]10;rgb:ff/ff/ff\x1b\\', '\x1bP1$r0m\x1b\\', '\x1b[?2026;2$y', '\x1b[I\x1b[1;1R']) expect(isTerminalReply(reply), JSON.stringify(reply)).toBe(true)
     for (const typed of ['a', '\r', '\x1b[A', '\x1b', '\x03', 'ls\r', '\x1b[200~x\x1b[201~', '\x1b[1;1Rx']) expect(isTerminalReply(typed), JSON.stringify(typed)).toBe(false)
+  })
+
+  it('tells what can be read from what only moves, colors or titles, though it comes in pieces', () => {
+    for (const no of ['', ' \r\n\t', '\x1b[?25l\x1b[2J\x1b[1;1H', '\x1b]0;a title\x07', '\x1b]0;a title\x1b\\', '\x1b(B\x1b=\x1b7', '\x1bP1$r0m\x1b\\', '\x07\x08']) expect(legible(no), JSON.stringify(no)).toEqual({ is: false, rest: '' })
+    for (const yes of ['$', '\x1b[31m~\x1b[0m', '\x1b]0;a title\x07> ', 'ñ', '\x1b[2JPS C:\\> \x1b[?25']) expect(legible(yes).is, JSON.stringify(yes)).toBe(true)
+    for (const half of ['\x1b', '\x1b[?2', '\x1b]0;a ti', '\x1b]0;a title\x1b', '\x1bP1$r']) expect(legible(` \x1b[H${half}`), JSON.stringify(half)).toEqual({ is: false, rest: half })
+    // One without an end is not waited for: nothing else would be read.
+    expect(legible(`\x1b]0;${'a'.repeat(9000)}`).is).toBe(true)
   })
 
   it('finds what the commands changed', () => {

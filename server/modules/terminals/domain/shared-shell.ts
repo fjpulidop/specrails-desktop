@@ -43,6 +43,24 @@ export const isOneCommand = (command: string): boolean => !!command.trim() && co
 const REPLIES = /^(?:\x1b\[[?>]?[\d;]*[cRnuy]|\x1b\[\??[\d;]*\$y|\x1b\[[IO]|\x1b\[<[\d;]+[Mm]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1bP[^\x1b]*\x1b\\)+$/
 export const isTerminalReply = (keys: string): boolean => REPLIES.test(keys)
 
+/** A title, a color, a movement of the cursor: what a terminal is told, and nobody reads. */
+// eslint-disable-next-line no-control-regex
+const SEQUENCES = /\x1b(?:\][^\x07\x1b]*(?:\x07|\x1b\\)|\[[0-?]*[ -/]*[@-~]|[PX^_][^\x1b]*\x1b\\|[ -/]*[0-OQ-WYZ\\`-~])/g
+/** One that goes on for longer has no end. */
+const SEQUENCE_MAX = 8 * 1024
+
+/**
+ * Whether there is something to read in what a terminal is sent.
+ * `rest`: a sequence that has not arrived whole, which goes before what comes next.
+ */
+export function legible(text: string): { is: boolean; rest: string } {
+  const plain = text.replace(SEQUENCES, '')
+  const cut = plain.indexOf('\x1b')
+  const rest = cut < 0 ? '' : plain.slice(cut)
+  // eslint-disable-next-line no-control-regex
+  return { is: rest.length > SEQUENCE_MAX || /[^\s\x00-\x1f\x7f]/.test(plain.slice(0, plain.length - rest.length)), rest }
+}
+
 export type ShellVariables = ReadonlyMap<string, string>
 
 /** The variables a shell leaves at each prompt: NAME=value, one after another with a NUL between them. */

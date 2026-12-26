@@ -4,7 +4,7 @@
  * `server/shell-integration/`; processes and files are the terminal manager's.
  */
 import {
-  TAKE_KEYS, changedVariables, carriedVariables, isTerminalReply, keysOnceTaken, parseVariables, takeMode,
+  TAKE_KEYS, changedVariables, carriedVariables, isTerminalReply, keysOnceTaken, legible, parseVariables, takeMode,
   type SharedShellKind, type ShellVariables, type TakeMode,
 } from '../domain/shared-shell'
 import type { OscMarkEvent } from './terminal-osc-parser'
@@ -18,7 +18,7 @@ const ANSWER_MS = 1_000
 const TRIES = 3
 /** The person's start-up files may take their time. */
 const START_MS = 20_000
-/** Something is written, and then nothing for this long, with no mark of ours: that shell gives none. */
+/** Something to read is written, and then nothing for this long, with no mark of ours: that shell gives none. */
 const NO_MARKS_MS = 4_000
 /** A Ctrl-C may not be heard by a program that is only starting, or by a shell that is only then drawing its line. */
 const HEARD_MS = 500
@@ -94,6 +94,9 @@ export class SharedShell {
   /** It never answered: nobody asks it again. */
   deaf = false
   private hasTaken = false
+  /** It has written something to read; until then, what has not arrived whole. */
+  private spoke = false
+  private unread = ''
   /** The person has it on screen, or has written in it: it is not closed to make room. */
   kept = false
   usedAt = Date.now()
@@ -180,10 +183,15 @@ export class SharedShell {
     }
   }
 
-  /** The shell has written something. */
-  output(): void {
+  /**
+   * The terminal has written something. On Windows its console clears the screen and says its title before the
+   * shell has begun, and a shell that begins on a busy computer may be silent for long after that.
+   */
+  output(text: string): void {
     this.settle()
-    if (this.first || this.command?.phase !== 'waiting') return
+    if (this.first) return
+    if (!this.spoke) ({ is: this.spoke, rest: this.unread } = legible(this.unread + text))
+    if (!this.spoke || this.command?.phase !== 'waiting') return
     clearTimeout(this.noMarks)
     this.noMarks = this.after(NO_MARKS_MS, () => this.giveUp())
   }

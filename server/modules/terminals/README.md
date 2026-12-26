@@ -40,6 +40,9 @@ variable, a folder, a function) is there for the next.
   half-written line stays on the screen. A line that the shell wants more of (a mark in its
   second prompt says so) is left first. A key without an answer is tried again on a new
   prompt; after three, the frame is `unanswered` and the window runs the command on its own.
+  So it is with a shell that writes something to read and then nothing for 4 s without a
+  mark, or that has given none in 20 s. What the console of Windows writes before the shell
+  begins (a cleared screen, a title) is not something to read.
 - **Where its output begins and ends.** The shell signs its marks (OSC 133) with a name that
   is taken out of the environment at once (`SPECRAILS_SHELL_MARK`): a mark written by
   something that runs inside is not taken for its own. The socket tells each command by its
