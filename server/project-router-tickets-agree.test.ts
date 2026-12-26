@@ -92,11 +92,12 @@ beforeEach(() => {
   app.use(express.json())
   app.use('/api/projects', createProjectRouter(registry))
 })
-afterEach(() => {
+afterEach(async () => {
   setAgentChatManager(null); setDefiningHost(null); unbind(); audit.dispose()
   if (previousHome === undefined) delete process.env.SPECRAILS_REGISTRY_HOME
   else process.env.SPECRAILS_REGISTRY_HOME = previousHome
-  for (const folder of [repo, home]) fs.rmSync(folder, { recursive: true, force: true })
+  // Git may still be taking one of its checkouts off the disk.
+  for (const folder of [repo, home]) await fs.promises.rm(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 })
 })
 
 const envNow = () => ({ projectHome: projectHomeDir('proj'), ticketStorePath: resolveTicketStoragePath(repo) })

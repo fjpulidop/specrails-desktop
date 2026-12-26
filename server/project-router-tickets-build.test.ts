@@ -110,10 +110,11 @@ beforeEach(() => {
   prepareMock.mockResolvedValue({ worktreePath: path.join(tmpDir, 'wt'), branch: 'spec/1-export', baseSha: 'a'.repeat(40), initialSha: 'a'.repeat(40), integrationBranch: 'main' })
   verifyMock.mockImplementation(async (req: { only?: string[] }) => ({ state: { schemaVersion: 1 }, result: result(req.only ? [check({ key: req.only[0], kind: 'proof' })] : [check({ key: 'C1', kind: 'proof' }), check()], req.only ? { scoped: true, deliverable: false } : {}) }))
 })
-afterEach(() => {
+afterEach(async () => {
   if (previousHome === undefined) delete process.env.SPECRAILS_REGISTRY_HOME
   else process.env.SPECRAILS_REGISTRY_HOME = previousHome
-  fs.rmSync(tmpDir, { recursive: true, force: true }); fs.rmSync(home, { recursive: true, force: true })
+  // Git may still be taking one of its checkouts off the disk.
+  for (const folder of [tmpDir, home]) await fs.promises.rm(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 })
 })
 
 describe('a repository nobody has committed to', () => {
