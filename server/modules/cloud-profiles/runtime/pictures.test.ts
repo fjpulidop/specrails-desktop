@@ -19,6 +19,7 @@ async function world(over: Partial<Pick<PicturesDeps, 'files' | 'mission' | 'rea
     keep: vi.fn(async (_mission, { name }) => `kept ${name}`), ...over.files,
   }
   let features = ['pictures'], isIn = true
+  const hurry = vi.fn()
   const pictures = createPictures({
     api: {
       pictures: vi.fn(async () => ({ waiting: [...box].filter(([, { reply }]) => !reply).map(([id, { from, body, isLarge }]) => ({ id, from, body: isLarge ? null : body })) })),
@@ -27,7 +28,7 @@ async function world(over: Partial<Pick<PicturesDeps, 'files' | 'mission' | 'rea
     },
     session: { self: () => isIn ? { ...mac, accountId: ACCOUNT } : null, compared: id => compared.has(id) ? { ...(id === 'phone' ? phone : pc), kind: compared.get(id)!, name: id } : null, offers: feature => features.includes(feature), comparedPhones: () => [...compared].filter(([, kind]) => kind === 'phone').map(([id]) => id) },
     store: { project: id => id === PROJECT ? { id, profileId: PROFILE, projectId: 'atlas' } : undefined },
-    read: over.read ?? (() => ({ messages: [{ id: 'm1' }, { id: 'm2' }] }) as never), mission: over.mission ?? (id => id === MISSION ? null : undefined), now: () => now, files,
+    read: over.read ?? (() => ({ messages: [{ id: 'm1' }, { id: 'm2' }] }) as never), mission: over.mission ?? (id => id === MISSION ? null : undefined), now: () => now, files, hurry,
   })
   async function leave(id: string, from: Device, ask: Partial<PictureAsk> = {}): Promise<void> {
     const body = await sealPicture(writeAsk({ v: 1, at: now, profile: PROFILE, project: PROJECT, mission: MISSION, size: 'small', pictures: [which('m1')], ...ask }), from, mac, { accountId: ACCOUNT, pictureId: id, what: 'ask' })
@@ -37,7 +38,7 @@ async function world(over: Partial<Pick<PicturesDeps, 'files' | 'mission' | 'rea
   const attend = async (): Promise<void> => { pictures.attend(String(++mail)); await pictures.idle() }
   async function given(id: string): Promise<Picture[] | null | undefined> { const reply = box.get(id)?.reply; return reply === undefined ? undefined : readPictures(await openPicture(Buffer.from(reply, 'base64'), phone, mac, { accountId: ACCOUNT, pictureId: id, what: 'answer' })) }
   return {
-    mac, phone, pc, box, dropped, compared, files, pictures, leave, attend,
+    hurry, mac, phone, pc, box, dropped, compared, files, pictures, leave, attend,
     async ask(ask: Partial<PictureAsk> = {}): Promise<string[]> { await leave('one', phone, ask); await attend(); const all = await given('one'); box.delete('one'); return (all ?? []).map(one => 'why' in one ? one.why : `${one.type} ${one.content.length}`) },
     offers(...these: string[]) { features = these }, signOut() { isIn = false },
   }
@@ -87,10 +88,13 @@ describe('the pictures that a phone asks for', () => {
     expect((await ask({ pictures }))[0]).toBe('image/jpeg 10')
   })
   it('are looked for closely while somebody asks, and never where nobody can', async () => {
-    const { ask, pictures, compared, offers, phone, leave, box } = await world()
+    const { ask, pictures, compared, offers, phone, leave, box, hurry } = await world()
     expect(pictures.rhythm()).toBe(15_000)
     await ask()
     expect(pictures.rhythm()).toBe(3_000)
+    // What was planned was for later. Once is enough.
+    await ask()
+    expect(hurry).toHaveBeenCalledOnce()
     now += 2 * 60_000
     expect(pictures.rhythm()).toBe(15_000)
     await leave('x', phone)

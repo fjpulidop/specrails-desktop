@@ -21,10 +21,12 @@ export interface PicturesDeps extends OwnedPictures {
   /** Null: it is of this computer. Undefined: there is none. */
   mission(id: string): object | null | undefined
   now(): number
+  /** Somebody began to ask: the next look was planned for later than `rhythm` says now. */
+  hurry(): void
 }
 
 export type Pictures = ReturnType<typeof createPictures>
-export function createPictures({ api, session, store, files, read, mission, now }: PicturesDeps) {
+export function createPictures({ api, session, store, files, read, mission, now, hurry }: PicturesDeps) {
   let mail: string | null | undefined, askedAt = -Infinity, working: Promise<void> | null = null, again = false, stopped = false
   /** When each phone asked, in the last hour. */
   const asked = new Map<string, number[]>()
@@ -58,7 +60,9 @@ export function createPictures({ api, session, store, files, read, mission, now 
     let ask: PictureAsk | null = null
     try { ask = readAsk(await openPicture(Buffer.from(body, 'base64'), own, phone, { ...place, what: 'ask' })) } catch { /* it is not one */ }
     if (!ask || ask.at > now() + PICTURE_LIMITS.aheadMs || ask.at < now() - PICTURE_LIMITS.lifeMs) return api.dropPicture(id)
+    const isFirst = now() - askedAt >= CLOSELY_FOR_MS
     askedAt = now()
+    if (isFirst) hurry()
     const content = writePictures(await find(ask, from))
     // It took a while: who was removed meanwhile gets nothing, nor does anybody of another account.
     if (stopped || session.self()?.id !== own.id || !session.compared(from)) return

@@ -193,7 +193,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     note, changed: announce, soon: () => atOnce(),
     takePictures: (mission, from, sent) => pictures.take(mission, from, sent),
   })
-  const pictures = createPictures({ api: deps.api, session, store, files: deps.pictures, read: asItIs, mission: id => deps.missions.find(id), now: at })
+  const pictures = createPictures({ api: deps.api, session, store, files: deps.pictures, read: asItIs, mission: id => deps.missions.find(id), now: at, hurry: () => { if (!current) schedule() } })
   const notices = createNotices({
     db: deps.db, store, session, now: at, ...deps.notices,
     isActive: () => isIn() && !stopped && !leaving && !ending,
