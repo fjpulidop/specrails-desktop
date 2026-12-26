@@ -55,7 +55,7 @@
     "costUnavailableTooltip": "プロバイダーはこれらの呼び出しを完了しましたが、コストを特定するための十分なテレメトリを提供しませんでした。",
     "trackingStarted": "トラッキング開始：{{date}}",
     "trackingStartedFallback": "最初の呼び出しからトラッキングを開始",
-    "emptyState": "このフィルター期間の呼び出しはまだありません。",
+    "emptyState": "この期間の呼び出しはまだありません。",
     "segmentTitle": "{{label}}: {{value}}",
     "apiEquivalent": "API 換算の推定値",
     "statInvocations": "呼び出し",
