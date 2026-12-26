@@ -25,7 +25,7 @@ import { __resetBinaryProbeCacheForTest } from './binary-probe'
 import { execFile, execSync } from 'child_process'
 
 // The contract a Core 7 publishes, as far as Desktop reads it.
-const COMPATIBLE_CONTRACT = { schemaVersion: '6.0', coreVersion: '7.0.0' }
+const COMPATIBLE_CONTRACT = { schemaVersion: '6.1', coreVersion: '7.2.0' }
 
 /**
  * Write contract JSON to a temp dir as `<tmpDir>/specrails-core/integration-contract.json`
@@ -62,10 +62,12 @@ describe('checkCoreCompat', () => {
     expect(result.coreVersion).toBeNull()
   })
 
-  it('pairs with the 6.0 contract (Core 7) and still reads a 5.x contract, informational only', async () => {
-    expect(EXPECTED_CORE_CONTRACT_SCHEMA_VERSION).toBe('6.0')
+  it('pairs with the 6.1 contract (Core 7.2) and still reads an earlier 6.0 or 5.x one, informational only', async () => {
+    expect(EXPECTED_CORE_CONTRACT_SCHEMA_VERSION).toBe('6.1')
     setupContractInTmpDir(COMPATIBLE_CONTRACT, tmpDir)
-    expect(await checkCoreCompat()).toMatchObject({ compatible: true, contractFound: true, contractSchemaVersion: '6.0', coreVersion: '7.0.0' })
+    expect(await checkCoreCompat()).toMatchObject({ compatible: true, contractFound: true, contractSchemaVersion: '6.1', coreVersion: '7.2.0' })
+    setupContractInTmpDir({ ...COMPATIBLE_CONTRACT, schemaVersion: '6.0', coreVersion: '7.1.0' }, tmpDir)
+    expect(await checkCoreCompat()).toMatchObject({ compatible: true, contractSchemaVersion: '6.0', coreVersion: '7.1.0' })
     setupContractInTmpDir({ ...COMPATIBLE_CONTRACT, schemaVersion: '5.1', coreVersion: '6.0.1' }, tmpDir)
     expect(await checkCoreCompat()).toMatchObject({ compatible: true, contractSchemaVersion: '5.1' })
   })

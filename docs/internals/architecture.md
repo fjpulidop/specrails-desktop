@@ -18,7 +18,7 @@ the inbox.
 
 Specrails Core does four things for Desktop: agent sessions, host
 verification, execution slots and the rules inventory (Core 7, integration
-contract `6.0`; `server/core-compat.ts`, `server/core-package.ts`).
+contract `6.1`; `server/core-compat.ts`, `server/core-package.ts`).
 
 ## Layers
 

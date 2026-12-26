@@ -16,7 +16,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 /** What Desktop needs of its Core; the schema matches EXPECTED_CORE_CONTRACT_SCHEMA_VERSION in server/core-compat.ts. */
 export const REQUIRED_CORE_CONTRACT = Object.freeze({
-  schemaVersion: '6.0',
+  schemaVersion: '6.1',
   /** The session protocol versions Desktop speaks. */
   sessionProtocols: [1],
   /** Spec builds are verified by Core (`specrails-core runtime verify`). */

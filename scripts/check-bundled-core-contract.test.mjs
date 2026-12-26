@@ -7,25 +7,29 @@ import { coreContractProblems, REQUIRED_CORE_CONTRACT } from './check-bundled-co
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const contract = (overrides = {}) => ({
-  schemaVersion: '6.0',
+  schemaVersion: '6.1',
   agentRuntime: { sessions: { protocolVersions: [1] }, hostVerification: { version: 1 } },
   ...overrides,
 })
 
-test('a Core with contract 6, sessions and host verification builds Specs; a later minor does too', () => {
+test('a Core with contract 6.1, sessions and host verification builds Specs; a later minor does too', () => {
   assert.deepEqual(coreContractProblems(contract()), [])
   assert.deepEqual(coreContractProblems(contract({ schemaVersion: '6.3' })), [])
+})
+
+test('an earlier minor is refused: an installer never brings an older Core than the one Desktop is paired with', () => {
+  assert.deepEqual(coreContractProblems(contract({ schemaVersion: '6.0' })), ['Its integration contract is 6.0; this Desktop needs 6.1.'])
 })
 
 test('the Core published before the harness is refused, with every reason', () => {
   const problems = coreContractProblems({ schemaVersion: '5.23', agentRuntime: { sessions: { protocolVersions: [1] } } })
   assert.equal(problems.length, 2)
-  assert.match(problems[0], /5\.23; this Desktop needs 6\.0/)
+  assert.match(problems[0], /5\.23; this Desktop needs 6\.1/)
   assert.match(problems[1], /cannot verify a Spec/)
 })
 
 test('another major, an unknown session protocol or no contract at all is refused', () => {
-  assert.match(coreContractProblems(contract({ schemaVersion: '7.0' }))[0], /7\.0; this Desktop needs 6\.0/)
+  assert.match(coreContractProblems(contract({ schemaVersion: '7.0' }))[0], /7\.0; this Desktop needs 6\.1/)
   assert.match(coreContractProblems(contract({ agentRuntime: { sessions: { protocolVersions: [2] }, hostVerification: { version: 1 } } }))[0], /no session protocol/)
   assert.deepEqual(coreContractProblems(null), ['Core has no integration contract.'])
 })
