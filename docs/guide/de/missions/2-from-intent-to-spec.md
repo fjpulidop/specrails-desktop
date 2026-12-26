@@ -69,7 +69,7 @@ Sieht der Agent, dass wenig zu tun ist, steht auf der Karte **Kleine Änderung**
 
 ## Ein Plan aus mehreren Specs
 
-Für etwas Größeres legt der Agent mehrere Intents in einer Reihenfolge vor: einen Plan. Eine einzige Karte zeigt seine Schritte, jeden mit dem, was du danach tun kannst, und was du entscheiden musst, damit es losgeht. Was spätere Schritte fragen und was der Agent entschieden hat, steht in je einer Zeile, die du öffnen kannst. Öffne einen Schritt, um ihn ganz zu lesen oder zu ändern. Was mehrere Schritte fragen, wird nur einmal gefragt.
+Bei etwas Größerem definiert der Agent den ersten Teil, den du nutzen kannst, sobald er fertig ist, und führt den Rest unter **Was danach kommt** auf. Willst du gleich das Ganze, legt er mehrere Intents in einer Reihenfolge vor: einen Plan. Eine einzige Karte zeigt seine Schritte, jeden mit dem, was du danach tun kannst, und was du entscheiden musst, damit es losgeht. Was spätere Schritte fragen und was der Agent entschieden hat, steht in je einer Zeile, die du öffnen kannst. Öffne einen Schritt, um ihn ganz zu lesen oder zu ändern. Was mehrere Schritte fragen, wird nur einmal gefragt.
 
 **Den Plan bauen** nimmt ihn an und beginnt mit dem ersten Schritt, hier mit dir; die anderen folgen von selbst, einer nach dem anderen, als [Kette](../building/4-chains.md). Einer, der noch eine Antwort von dir braucht, wartet darauf, wenn er an der Reihe ist. **Allein bauen lassen** baut alle ohne dich, und **Nur speichern** speichert sie, ohne sie zu bauen.
 

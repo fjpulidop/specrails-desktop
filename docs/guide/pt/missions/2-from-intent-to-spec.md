@@ -69,7 +69,7 @@ Quando o agente vê que há pouco a fazer, o cartão diz **Pequena alteração**
 
 ## Um plano de várias Specs
 
-Para algo maior, o agente apresenta vários Intents por ordem: um plano. Um único cartão mostra os seus passos, cada um com o que poderá fazer quando estiver pronto, e o que tem de decidir para começar. O que perguntam os passos seguintes e o que o agente decidiu ocupam uma linha cada, que se abre. Abra um passo para o ler inteiro ou para o alterar. O que vários passos perguntam é perguntado uma só vez.
+Para algo maior, o agente define a primeira parte, uma que possa usar assim que estiver pronta, e deixa o resto em **O que vem depois**. Se lhe pedir tudo, apresenta vários Intents por ordem: um plano. Um único cartão mostra os seus passos, cada um com o que poderá fazer quando estiver pronto, e o que tem de decidir para começar. O que perguntam os passos seguintes e o que o agente decidiu ocupam uma linha cada, que se abre. Abra um passo para o ler inteiro ou para o alterar. O que vários passos perguntam é perguntado uma só vez.
 
 **Construir o plano** aceita-o e começa pelo primeiro passo, aqui consigo; os outros seguem sozinhos, um a seguir ao outro, como uma [cadeia](../building/4-chains.md). O que ainda precisar de uma resposta sua espera por ela quando chegar a sua vez. **Que se construa sozinho** constrói-os todos sem si, e **Só guardar** deixa-os guardados.
 
