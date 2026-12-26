@@ -88,6 +88,9 @@ interface DetachedInput {
   stop?: 'asked' | 'told' | 'kept'
 }
 
+/** A session of the provider in which another of Core's goes on, and how full it was left. */
+type HeldSession = { ref: string; held: ContextUsageSnapshot }
+
 type SessionContext = Pick<CoreSessionTurnContext, 'policy' | 'mcpServers'> & { conversationId: string; sessionId: string; projectId: string | null; scope: string; provider: string; drivers: DriverDescriptor[]; delegation: boolean; flow: boolean }
 
 /**
@@ -110,7 +113,7 @@ export class MissionCoreSessions {
   /** The Core session the conversation's latest turn ran in (sub-agent tools act on it). */
   private readonly current = new Map<string, string>()
   /** The provider session each build session started from (null: a new one), decided once: its first turn may take more than one try. */
-  private readonly startedFrom = new Map<string, string | null>()
+  private readonly startedFrom = new Map<string, HeldSession | null>()
   /** Core sessions whose provider session another one has spoken in since: what that cost would be counted again as theirs, so they take no other turn. */
   private readonly takenOver = new Set<string>()
   /** Core sessions closed (Intent pause/hand-off/renewal, mission generation renewal): never sent another turn. */
@@ -250,7 +253,7 @@ export class MissionCoreSessions {
     const state = getMissionCoreSession(this.deps.db, conversationId)
     let sessionId = missionCoreSessionId(conversationId, state.generation)
     const openedWith = state.provider ?? this.contexts.get(missionSessionKey(conversationId, sessionId))?.provider ?? null
-    let renewed = false
+    let renewed = false, left: ContextUsageSnapshot | undefined
     if ((openedWith && openedWith !== adapter.id) || this.isClosed(conversationId, sessionId)) {
       sessionId = await this.renewMissionSession(conversation, adapter.id, openedWith && openedWith !== adapter.id ? 'provider_changed' : 'session_closed')
       renewed = true
@@ -262,9 +265,12 @@ export class MissionCoreSessions {
       renewed = true
     } else if (!renewed && this.takenOver.has(missionSessionKey(conversationId, sessionId))) {
       // It goes on where the build left it, in a session opened there now: it knows what was counted by then.
+      left = this.lastReading(conversationId, null)?.held
       sessionId = await this.renewMissionSession(conversation, adapter.id, 'build_went_on_there')
     }
     if (!this.isTracked(conversationId, sessionId)) await this.track(scope, conversationId, sessionId, this.deps.broadcast)
+    // Nor is that one empty before its first turn.
+    if (left) setSessionContextUsage(this.deps.db, conversationId, sessionId, left)
     this.current.set(conversationId, sessionId)
 
     // Rotate the capability the resident bridge presents; the previous one is revoked.
@@ -353,6 +359,8 @@ export class MissionCoreSessions {
     const goesOnIn = turn.flow.goesOn ? this.startedFrom.get(key) : null
     if (!(await this.onlyWriter(client, conversationId, sessionId))) console.warn(`[agent-chat] mission ${conversationId} still runs something in the session its build goes on in`)
     if (!this.isTracked(conversationId, sessionId)) await this.track(scope, conversationId, sessionId, this.deps.broadcast)
+    // It does not start empty: what the mission left in it is part of the price of the first turn.
+    if (goesOnIn && !getSessionContextUsage(this.deps.db, conversationId, sessionId)) setSessionContextUsage(this.deps.db, conversationId, sessionId, goesOnIn.held)
     this.current.set(conversationId, sessionId)
     const mcpServers = prepareAgentMcpSpec({ conversationId, port: this.deps.port, capability: turn.capability, external: turn.external })
     for (const plugin of turn.plugins ?? []) if (!mcpServers.some((server) => server.name === plugin.name)) mcpServers.push(plugin)
@@ -390,7 +398,7 @@ export class MissionCoreSessions {
       // The Spec's checkout has its own ports; a Core that takes them passes them to the agent.
       ...(hostSupportsSessionEnv(client.initialize) ? { sessionEnv: true } : {}),
       ...(hostSupportsFreshProvider(client.initialize) ? { freshProvider: true } : {}),
-      ...(goesOnIn ? { legacyProviderSessionRef: goesOnIn, goesOn: true } : {}),
+      ...(goesOnIn ? { legacyProviderSessionRef: goesOnIn.ref, goesOn: true } : {}),
       metadata: { conversationId, surface: 'flow', flowId: turn.flow.flowId },
       ...(this.deps.promptGraceMs !== undefined ? { promptGraceMs: this.deps.promptGraceMs } : {}),
       onReleased: (inputId, { isStopped }) => this.detachInput(conversationId, sessionId, inputId, isStopped ? { stop: 'asked' } : {}),
@@ -408,7 +416,7 @@ export class MissionCoreSessions {
    * own takes it up where the build leaves it. Null, and the build gets a session of its own, when there is none of this
    * provider, it holds too much to go on with (or nobody knows how much), or something of it still runs.
    */
-  private async letGoOn(conversation: AgentConversation, provider: string, client: Requests): Promise<string | null> {
+  private async letGoOn(conversation: AgentConversation, provider: string, client: Requests): Promise<HeldSession | null> {
     const { id, session_id: ref, contextUsage } = getAgentConversation(this.deps.db, conversation.id) ?? conversation
     const last = this.lastReading(id, contextUsage ?? null), most = Math.min(GOES_ON_TOKENS, (last?.held.windowTokens ?? GOES_ON_TOKENS * 3) / 3)
     if (!ref || !last?.held.usedTokens || last.held.usedTokens > most || getMissionCoreSession(this.deps.db, id).provider !== provider) return null
@@ -417,7 +425,7 @@ export class MissionCoreSessions {
       if (last.sessionId !== this.missionSessionId(id) && (await client.request<{ providerSessionRef?: string | null }>('session.snapshot', { sessionId: last.sessionId })).providerSessionRef !== ref) return null
       if (!(await this.letGo(client, last.sessionId))) return null
       this.takenOver.add(missionSessionKey(id, last.sessionId))
-      return ref
+      return { ref, held: last.held }
     } catch (error) {
       console.warn(`[agent-chat] mission ${id} builds in a new session: ${(error as Error).message}`)
       return null

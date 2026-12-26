@@ -83,6 +83,8 @@ class FakeCoreHost implements SessionHostClient {
   snapshotPhase: string | null = null
   /** The provider session of a Core session and its process, as `session.snapshot` tells them. `busy`: something still runs there. */
   processes = new Map<string, { providerSessionRef: string; alive: boolean; busy?: boolean }>()
+  /** What each user turn spends. */
+  turnUsage: Record<string, unknown> = usage
   /** Core's context measurement on each completed user turn (null: none). */
   turnContext: { usedTokens: number | null; windowTokens: number | null; model: string | null } | null = null
   private events = new Set<(envelope: SessionEventEnvelope) => void>()
@@ -138,7 +140,7 @@ class FakeCoreHost implements SessionHostClient {
             { type: 'input.state', inputId: input.inputId, state: 'started' },
             { type: 'turn.started', turnId, origin: 'user', inputIds: [input.inputId] },
             { type: 'turn.output', turnId, channel: 'text', delta: 'partial' },
-            ...(this.holdTurn ? [] : [{ type: 'turn.completed', turnId, status: 'completed', text: 'partial', usage, ...(this.turnContext ? { context: this.turnContext } : {}) } as Body]),
+            ...(this.holdTurn ? [] : [{ type: 'turn.completed', turnId, status: 'completed', text: 'partial', usage: this.turnUsage, ...(this.turnContext ? { context: this.turnContext } : {}) } as Body]),
           ]))
         }
         return { inputId: input.inputId, state: 'accepted' } as T
@@ -780,6 +782,26 @@ describe('Intent turns in missions', () => {
       flow = null
       await turn(conversation.id, 'thanks again')
       expect(host.requests.some((request) => request.method === 'session.update' && request.params.sessionId === 'flow:f1')).toBe(false)
+    })
+
+    it('prices the first turn of each from what the other left in it, not as if it were empty', async () => {
+      host.initialize = { ...host.initialize, drivers: [{ ...host.initialize.drivers[0]!, id: 'codex', displayName: 'Codex' }] }
+      // Codex says no cost: a million tokens cost $2, or $4 in a request that holds more than 272K.
+      host.turnUsage = { ...usage, inputTokens: 1_000_000, outputTokens: 0, cacheReadTokens: 0, costUsd: null, model: null }
+      const conversation = createAgentConversation(db, { provider: 'codex', model: 'gpt-6.2-sol' })
+      const holding = async (usedTokens: number, text: string) => { host.turnContext = { usedTokens, windowTokens: 1_000_000, model: null }; await turn(conversation.id, text) }
+      await holding(100_000, 'define the export')
+      updateAgentConversation(db, conversation.id, { session_id: REF })
+      host.processes.set(conversation.id, { providerSessionRef: REF, alive: true })
+      flow = goingOn()
+      await holding(300_000, 'build it')
+      host.processes.set('flow:f1', { providerSessionRef: REF, alive: true })
+      flow = null
+      await holding(310_000, 'thanks')
+      expect(opens().slice(1).map(({ params }) => params.providerSessionRef)).toEqual([REF, REF])
+      const paid = db.prepare('SELECT total_cost_usd AS usd FROM agent_invocations WHERE conversation_id = ? AND total_cost_usd IS NOT NULL ORDER BY rowid').all(conversation.id) as Array<{ usd: number }>
+      // It goes from 100K to 300K, of which 28K are past 272K: 14% of it costs double. And then it is past it from the start.
+      expect(paid.map(({ usd }) => Number(usd.toFixed(6)))).toEqual([2, 2.28, 4])
     })
 
     describe('the next Spec of the same mission', () => {
