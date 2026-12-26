@@ -56,7 +56,7 @@ describe('an agent presents an Intent', () => {
   it('tells its agent that the answer it marked waits for them, when nobody asked for it, and does not take it marked again', async () => {
     const openQuestions = [{ question: 'Who can export?', options: [{ text: 'Only the owner', recommended: true }, { text: 'Everybody' }] }]
     const marked = (): boolean[] => now(1).openQuestions[0]!.options!.map(option => option.recommended === true)
-    taken = [{ question: 'Q1', for: '', most: false }]
+    taken = [{ question: 'Q1', words: '', project: '', most: false }]
     const first = await send({ intent: { ...INTENT, openQuestions } })
     expect(first.intents[0]).toMatchObject({ next: 'asks', left: [expect.stringContaining('the answer you marked in "Who can export?": none is marked now, and it waits for theirs.')] })
     expect(marked()).toEqual([false, false])

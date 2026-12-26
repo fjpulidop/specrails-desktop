@@ -230,9 +230,11 @@ agent settles the marks before the person has to look at any of it.
   Intents, it found no more there and took twice as long.
 - **What a yes would take without them noticing.** The same reading says which recommended
   answers nobody asked for and not nearly everybody would take: they lose their mark
-  (`leftToThem`) and the button waits for the person. And it says with which of the other ways
-  all the rest still holds (`whole`): choosing one of those needs no agent. A drawing that
-  comes alone is not read again.
+  (`leftToThem`) and the button waits for the person. Their words or a fact of the project ask
+  for one only when they go against the others; and when another one gives the same and
+  something more, whether they want that too is theirs to say. The reading also says with which
+  of the other ways all the rest still holds (`whole`): choosing one of those needs no agent. A
+  drawing that comes alone is not read again.
 - [runtime/intent-service.ts](runtime/intent-service.ts): one reading, at low effort and with
   nothing left in the provider's cache, because nobody reads the same text twice: on recorded
   Intents it finds the same for a fifth less. A failure of Specrails itself

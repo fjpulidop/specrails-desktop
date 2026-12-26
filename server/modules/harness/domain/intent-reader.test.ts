@@ -179,11 +179,15 @@ describe('the fresh reader', () => {
   })
 
   it('tells a recommended answer that nobody asked for, when many would take another', () => {
+    // What every answer fits asks for none of them, and the smaller one is not theirs because it is smaller.
+    expect(READER_SYSTEM_PROMPT).toContain('What the others fit too asks for none of them ("export the list" does not ask for only what is on the screen): leave empty what there is not.')
+    expect(READER_SYSTEM_PROMPT).toContain('Not when another one gives the same and something more: whether they want that too is theirs to say.')
     const taken = (...each: unknown[]): string[] => parseReaderAnswer(JSON.stringify({ marks: [], taken: each }), record, FULL)!.guesses
-    expect(taken({ question: 'Q3', for: '', most: false })).toEqual(['Who can export?'])
-    expect(taken({ question: 'Q3', most: false }, { question: 'Q3', for: ' ', most: false })).toEqual(['Who can export?'])
+    const guess = { words: '', project: '', most: false }
+    expect(taken({ question: 'Q3', ...guess })).toEqual(['Who can export?'])
+    expect(taken({ question: 'Q3', most: false }, { question: 'Q3', words: ' ', project: ' ', most: false })).toEqual(['Who can export?'])
     // Their words or the project ask for it, almost anybody would take it, it was not said, or there is nothing recommended.
-    for (const each of [{ question: 'Q3', for: 'only me', most: false }, { question: 'Q3', for: '', most: true }, { question: 'Q3', for: '' }, { question: 'Q1', for: '', most: false }, { question: 'Q2', for: '', most: false }, { question: 'Q9', for: '', most: false }, 'Q3', null]) expect(taken(each)).toEqual([])
+    for (const each of [{ question: 'Q3', ...guess, words: 'only me' }, { question: 'Q3', ...guess, project: 'The other lists are exported by their owner.' }, { question: 'Q3', ...guess, most: true }, { question: 'Q3', words: '', project: '' }, { question: 'Q1', ...guess }, { question: 'Q2', ...guess }, { question: 'Q9', ...guess }, 'Q3', null]) expect(taken(each)).toEqual([])
     const left = leftToThem(record, ['Who can export?'])
     expect(left.openQuestions[2]!.options).toEqual(record.openQuestions[2]!.options!.map(({ recommended: _recommended, ...option }) => option))
     expect(left.openQuestions.slice(0, 2)).toEqual(record.openQuestions.slice(0, 2))
