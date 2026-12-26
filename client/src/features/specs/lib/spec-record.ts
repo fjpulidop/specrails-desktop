@@ -26,8 +26,12 @@ export interface AutoCheckChange { kind: 'accepted' | 'reworded' | 'added' | 'de
 /** The readings of an Intent settled without the person, up to the save; `pass` counts the readings, the one in progress included. */
 export interface AutoCheck { state: 'running' | 'saved' | 'needs-you' | 'stopped' | 'failed'; pass: number; maxPasses: number; startedAt: string; endedAt?: string; reason?: 'marks' | 'passes' | 'person' | 'edited' | 'interrupted' | 'specrails'; detail?: string; changes: AutoCheckChange[] }
 /** `defining`: taken while the Intent was defined. `turned`: what the agent had decided, when the person wanted something else (`text`). */
-export interface SpecDecision { id: string; text: string; reason: string; at: string; by: SpecActor; criteria?: string[]; outsideSpec?: boolean; defining?: true; otherwise?: { text: string; criteria?: PreparedCriterion[]; careful?: string }; turned?: { text: string; reason: string; at: string; wrote?: WrittenCriterion[]; said?: Said } }
-export interface SpecAmendment { id: string; change: 'added' | 'changed' | 'retired'; criterionId: string; before?: string; after?: string; kind?: CriterionKind; shown?: string; reason: string; at: string; decidedAt?: string; by: SpecActor; state: 'pending' | 'applied' | 'rejected'; said?: Said }
+/**
+ * `replacedBy`: another decision, or an amendment, took its place since. `beforePublishing`: something only the person can give was left
+ * empty, until they say it is `filledIn` or another decision takes its place.
+ */
+export interface SpecDecision { id: string; text: string; reason: string; at: string; by: SpecActor; criteria?: string[]; outsideSpec?: boolean; replaces?: string[]; replacedBy?: string; said?: Said; beforePublishing?: true; filledIn?: { at: string }; defining?: true; otherwise?: { text: string; criteria?: PreparedCriterion[]; careful?: string }; turned?: { text: string; reason: string; at: string; wrote?: WrittenCriterion[]; said?: Said } }
+export interface SpecAmendment { id: string; change: 'added' | 'changed' | 'retired'; criterionId: string; before?: string; after?: string; kind?: CriterionKind; shown?: string; reason: string; at: string; decidedAt?: string; by: SpecActor; state: 'pending' | 'applied' | 'rejected'; replaces?: string[]; said?: Said }
 /** What was seen in the project while defining: where to start, never what to do. */
 export interface SpecFound { at: string; places: Array<{ repositoryId?: string; path: string; symbol?: string; why: string }>; today?: string; reuse?: string[]; commands?: string[]; discarded?: string[] }
 /** The reading by someone who was not there. `after`: the criteria reworded since the last look. `why`: it failed for something that passes, and `detail` is what was said. */
@@ -40,7 +44,10 @@ export type IntentStage = 'incomplete' | 'checking' | 'failed' | 'asks' | 'unrea
 /** How the card of an Intent stands. `version`: which one the person has in front; the gesture sends it back as `seen`. */
 export interface IntentView { stage: IntentStage; asks: number; small: boolean; looked: boolean; version: string }
 interface SpecProof { criterionId: string; kind: 'test' | 'evidence' | 'note'; command?: { repositoryId: string; command: string; args: string[] }; artifact?: string; note?: string; registeredAt: string; passedOn?: string; passedAt?: string }
-interface ReviewFinding { id: string; blocking: boolean; about: string; ref?: string; text: string; file?: string; line?: number; state: 'open' | 'closed'; openedIn: number; closedIn?: number }
+/** What whoever uses the work would suffer (server/modules/specs/domain/spec-record.ts). */
+export const HARMS = ['money', 'twice', 'lost', 'shown', 'stuck', 'invented'] as const
+/** `quick`: it takes a minute to put right. `left`: why whoever built it leaves it as it is. */
+interface ReviewFinding { id: string; blocking: boolean; harm?: (typeof HARMS)[number]; quick?: true; left?: string; about: string; ref?: string; text: string; file?: string; line?: number; state: 'open' | 'closed'; openedIn: number; closedIn?: number }
 export interface ReviewRound { round: number; kind: 'full' | 'check'; at: string; candidateHash: string; approved: boolean; summary: string; reviewer?: string }
 
 export interface SpecRules {
@@ -112,6 +119,8 @@ export interface SpecSummary {
   title: string
   criteria: { total: number; accepted: number; proven: number; judgement: number }
   decisions: number
+  /** How much only the person can give is still empty. */
+  toFillIn?: number
   amendments: { applied: number; pending: number }
   marks: number
   findings: { open: number; blocking: number }
@@ -219,6 +228,8 @@ export function carefulOf(record: Pick<SpecRecord, 'openQuestions' | 'decisions'
 }
 /** What the agent decided while defining, as the person can turn it over. */
 export const definingDecisions = (record: Pick<SpecRecord, 'decisions'>): SpecDecision[] => record.decisions.filter((item) => item.defining)
+/** What was left empty for the person to give, and still is. */
+export const toFillIn = (record: Pick<SpecRecord, 'decisions'>): SpecDecision[] => record.decisions.filter((item) => item.beforePublishing && !item.filledIn && !item.replacedBy)
 const pendingAmendments = (record: Pick<SpecRecord, 'amendments'>): SpecAmendment[] => record.amendments.filter((item) => item.state === 'pending')
 
 /** What an Intent does not say yet, as codes the screen words itself. */
@@ -369,6 +380,7 @@ export type PersonTask =
   | { kind: 'redeliver' }
   | { kind: 'stopped'; stop: SpecStop }
   | { kind: 'findings'; ids: string[] }
+  | { kind: 'fill-in'; decision: SpecDecision }
 export function personTasks(standing: Pick<SpecStanding, 'record' | 'gaps' | 'undelivered'>): PersonTask[] {
   const { record, gaps } = standing
   const tasks: PersonTask[] = pendingAmendments(record).map((amendment) => ({ kind: 'amendment', amendment }))
@@ -385,6 +397,8 @@ export function personTasks(standing: Pick<SpecStanding, 'record' | 'gaps' | 'un
     if (gaps.length && reviewsExhausted(record) && gaps.every((gap) => gap.kind === 'findings')) tasks.push({ kind: 'findings', ids: gaps.flatMap((gap) => gap.refs ?? []) })
     else if (!gaps.some((gap) => gap.kind === 'proof' || gap.kind === 'amendment')) tasks.push({ kind: 'redeliver' })
   }
+  // It holds nothing back, so while it is being built it waits for the last question. From then on it is there: it has to be filled in before anybody else sees the work.
+  if (tasks.some(({ kind }) => kind !== 'amendment') || record.state === 'delivered') tasks.push(...toFillIn(record).map((decision) => ({ kind: 'fill-in' as const, decision })))
   return tasks
 }
 /**
@@ -402,11 +416,11 @@ export function reviewsExhausted(record: Pick<SpecRecord, 'reviews' | 'delivery'
   return !(record.delivery?.deliveredAt && record.delivery.deliveredAt >= lastAt)
 }
 /** What a summary alone says waits for the person (the mission list's attention dot). */
-export function summaryNeedsPerson(summary: Pick<SpecSummary, 'state' | 'amendments'>): boolean {
-  return summary.state === 'stopped' || summary.amendments.pending > 0
+export function summaryNeedsPerson(summary: Pick<SpecSummary, 'state' | 'amendments' | 'toFillIn'>): boolean {
+  return summary.state === 'stopped' || summary.amendments.pending > 0 || (summary.state === 'delivered' && !!summary.toFillIn)
 }
 /** The same once the computer that was building it is not in the account any more: one that is half built waits too, as nobody goes on with it. */
-export function abandonedNeedsPerson(summary: Pick<SpecSummary, 'state' | 'amendments'>): boolean {
+export function abandonedNeedsPerson(summary: Pick<SpecSummary, 'state' | 'amendments' | 'toFillIn'>): boolean {
   return summary.state === 'building' || summaryNeedsPerson(summary)
 }
 
@@ -444,6 +458,8 @@ export interface MergeView {
   resolver?: number
   /** That agent was asked and is at it: the pull request has not moved since. */
   resolving?: { reason: ResolveReason; spec: number }
+  /** What was left empty in what goes in, for the person to give before it is published. It holds nothing back. */
+  toFillIn?: Array<{ spec: number; id: string; text: string }>
   /** The other computer that has it: it is merged there, or here once this one goes on with it. */
   elsewhere?: string
 }

@@ -123,6 +123,10 @@ export function MergeRow({ projectId, target, refreshKey, onMerged, chainName, c
         {chainName && <p className="mb-0.5 text-caption text-muted-foreground" data-testid="spec-merge-chain">{t(open.length ? 'merge.withChain' : 'merge.withChainHere', { name: chainName })}</p>}
         <p className="font-medium">{ready ? t('merge.ready', { prs: names, base }) : closed ? t('merge.closed', { prs: names }) : foreign ? t('merge.foreign', { prs: names }) : t('merge.waiting', { prs: names })}</p>
         <p className="mt-0.5 break-words text-muted-foreground" data-testid="spec-merge-detail">{detail}</p>
+        {!!view.toFillIn?.length && <div className="mt-1.5 break-words" data-testid="spec-merge-fill-in">
+          <p className="text-muted-foreground">{t('merge.toFillIn')}</p>
+          <ul className="list-disc space-y-0.5 pl-4">{view.toFillIn.map(({ spec, id, text }) => <li key={`${spec}:${id}`}>{text}</li>)}</ul>
+        </div>}
         {resolving ? <p className="mt-0.5 text-muted-foreground" data-testid="spec-merge-resolving">{t('merge.resolvingDetail')}</p> : held?.command && <CommandToCopy command={held.command} />}
       </div>
       {closed || foreign ? null : resolving ? (

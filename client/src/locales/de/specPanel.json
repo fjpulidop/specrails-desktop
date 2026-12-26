@@ -54,7 +54,8 @@
       "findings": "Die Reviews sind aufgebraucht, Befunde blockieren noch",
       "stopped": "Die Spec ist gestoppt",
       "abandoned": "Niemand baut mehr daran: Du kannst hier weitermachen",
-      "redeliver": "Arbeit seit der Lieferung wartet auf Veröffentlichung"
+      "redeliver": "Arbeit seit der Lieferung wartet auf Veröffentlichung",
+      "fill-in": "Etwas, das nur du angeben kannst, ist noch leer"
     }
   },
   "intent": {
@@ -340,13 +341,28 @@
     "approved": "Genehmigt.",
     "notApproved": "Nicht genehmigt.",
     "blocking": "Blockiert",
+    "withHarm": "Blockiert: {{harm}}",
+    "harm": {
+      "money": "jemand würde einen falschen Betrag zahlen oder bekommen",
+      "twice": "etwas würde doppelt passieren",
+      "lost": "etwas ginge verloren",
+      "shown": "jemand würde sehen, was nicht für ihn bestimmt ist",
+      "stuck": "jemand käme nicht mehr weiter",
+      "invented": "etwas über die echte Welt ist erfunden"
+    },
     "note": "Hinweis",
+    "quick": "in einer Minute behoben",
+    "left": "Bleibt so: {{reason}}",
     "closed_one": "{{count}} Befund erledigt",
     "closed_other": "{{count}} Befunde erledigt"
   },
   "decisions": {
     "heading": "Entscheidungen und Kriterienänderungen",
     "outsideSpec": "Reparatur außerhalb der Spec",
+    "replaces": "statt {{ids}}",
+    "replacedBy": "ersetzt durch {{id}}",
+    "empty": "noch leer: das trägst du ein",
+    "filledIn": "eingetragen",
     "by": {
       "agent": "der Agent",
       "person": "du"
@@ -504,6 +520,10 @@
       "ready": "Seit der Lieferung gibt es Arbeit, die noch nicht dazugehört.",
       "detail": "Erneut liefern prüft sie, lässt das Review das Neue ansehen und fügt sie dem bereits Gelieferten hinzu.",
       "action": "Erneut liefern"
+    },
+    "fillIn": {
+      "action": "Ist eingetragen",
+      "detail": "Das kannst nur du angeben. Sag es seinem Agenten oder trage es selbst ein, bevor es jemand anderes sieht."
     }
   },
   "deliver": {
@@ -518,7 +538,9 @@
       "checks-fail": "Durch diese Änderung schlägt etwas fehl. Was, steht in der letzten Verifizierung.",
       "cannot-run": "Die Prüfungen konnten nicht laufen: Auf diesem Computer fehlt etwas. Was, steht in der letzten Verifizierung.",
       "not-finished": "Die Prüfungen sind nicht zu Ende gelaufen.",
-      "changed-meanwhile": "Die Arbeit hat sich während der Prüfung geändert. Liefere sie erneut, sobald niemand mehr darin schreibt."
+      "changed-meanwhile": "Die Arbeit hat sich während der Prüfung geändert. Liefere sie erneut, sobald niemand mehr darin schreibt.",
+      "remarks_one": "Das Review stimmt zu. {{refs}} ist in einer Minute behoben: Der Agent erledigt das vor der Lieferung.",
+      "remarks_other": "Das Review stimmt zu. {{refs}} sind in einer Minute behoben: Der Agent erledigt das vor der Lieferung."
     }
   },
   "delivery": {
@@ -797,7 +819,8 @@
     "closed": "{{prs}} wurde ohne Merge geschlossen",
     "closedDetail": "Die Arbeit ist nicht eingeflossen. In wenigen Minuten werden die Specs gestoppt: Dann kannst du sie erneut starten (ein neuer Pull Request) oder verwerfen.",
     "foreign": "{{prs}} gehört nicht zu diesem Projekt",
-    "foreignDetail": "Die Adresse kam mit der Spec, und der Pull Request gehört zu keinem Repository dieses Projekts. Specrails liest, mergt und schließt ihn nicht. Falls er hierher gehört, füge sein Repository zum Projekt hinzu."
+    "foreignDetail": "Die Adresse kam mit der Spec, und der Pull Request gehört zu keinem Repository dieses Projekts. Specrails liest, mergt und schließt ihn nicht. Falls er hierher gehört, füge sein Repository zum Projekt hinzu.",
+    "toFillIn": "Noch leer, von dir einzutragen, bevor es veröffentlicht wird:"
   },
   "repositories": {
     "label": "Repositorys",

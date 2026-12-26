@@ -54,7 +54,8 @@
       "findings": "As revisões esgotaram-se com constatações que bloqueiam",
       "stopped": "A Spec parou",
       "abandoned": "Já ninguém a constrói: pode continuar aqui",
-      "redeliver": "Há trabalho desde a entrega por publicar"
+      "redeliver": "Há trabalho desde a entrega por publicar",
+      "fill-in": "Falta preencher algo que só depende de si"
     }
   },
   "intent": {
@@ -340,13 +341,28 @@
     "approved": "Aprovada.",
     "notApproved": "Não aprovada.",
     "blocking": "Bloqueia",
+    "withHarm": "Bloqueia: {{harm}}",
+    "harm": {
+      "money": "alguém pagaria ou receberia um valor errado",
+      "twice": "algo aconteceria duas vezes",
+      "lost": "alguma coisa perder-se-ia",
+      "shown": "alguém veria o que não é seu",
+      "stuck": "alguém ficaria sem saída",
+      "invented": "diz algo inventado sobre o mundo real"
+    },
     "note": "Nota",
+    "quick": "corrige-se num minuto",
+    "left": "Fica como está: {{reason}}",
     "closed_one": "{{count}} constatação resolvida",
     "closed_other": "{{count}} constatações resolvidas"
   },
   "decisions": {
     "heading": "Decisões e emendas",
     "outsideSpec": "reparação fora da Spec",
+    "replaces": "em vez de {{ids}}",
+    "replacedBy": "substituída por {{id}}",
+    "empty": "ainda vazio: é para preencher por si",
+    "filledIn": "preenchido",
     "by": {
       "agent": "pelo agente",
       "person": "por si"
@@ -504,6 +520,10 @@
       "ready": "Há trabalho posterior à entrega que ainda não faz parte dela.",
       "detail": "Entregar de novo verifica-o, pede à revisão que veja o que é novo e acrescenta-o ao que já foi entregue.",
       "action": "Entregar de novo"
+    },
+    "fillIn": {
+      "action": "Já está preenchido",
+      "detail": "Só depende de si. Diga ao seu agente o que é, ou preencha-o diretamente, antes que mais alguém o veja."
     }
   },
   "deliver": {
@@ -518,7 +538,9 @@
       "checks-fail": "Algo falha por causa desta alteração. A última verificação diz o quê.",
       "cannot-run": "Não foi possível executar as verificações: falta alguma coisa neste computador. A última verificação diz o quê.",
       "not-finished": "As verificações não terminaram.",
-      "changed-meanwhile": "O trabalho mudou enquanto era verificado. Entregue-a de novo quando ninguém estiver a escrever nele."
+      "changed-meanwhile": "O trabalho mudou enquanto era verificado. Entregue-a de novo quando ninguém estiver a escrever nele.",
+      "remarks_one": "A revisão aprova. {{refs}} corrige-se num minuto: o seu agente fá-lo antes de entregar.",
+      "remarks_other": "A revisão aprova. {{refs}} corrigem-se num minuto: o seu agente fá-lo antes de entregar."
     }
   },
   "delivery": {
@@ -797,7 +819,8 @@
     "closed": "{{prs}} foi fechado sem ser integrado",
     "closedDetail": "O trabalho não entrou. Dentro de poucos minutos as suas Specs param: depois pode relançá-las (um pull request novo) ou descartá-las.",
     "foreign": "{{prs}} não é deste projeto",
-    "foreignDetail": "O endereço veio com a Spec e o pull request não é de nenhum repositório deste projeto. O Specrails não o lê, não o integra nem o fecha. Se devia estar aqui, adicione o repositório dele ao projeto."
+    "foreignDetail": "O endereço veio com a Spec e o pull request não é de nenhum repositório deste projeto. O Specrails não o lê, não o integra nem o fecha. Se devia estar aqui, adicione o repositório dele ao projeto.",
+    "toFillIn": "Ainda vazio, para preencher antes de ser publicado:"
   },
   "repositories": {
     "label": "Repositórios",

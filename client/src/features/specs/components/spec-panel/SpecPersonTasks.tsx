@@ -128,6 +128,17 @@ export function SpecPersonTasks({ projectId, standing, conversationId, readOnly 
         </Task>
       )
     }
+    if (task.kind === 'fill-in') {
+      const { decision } = task, name = `fill-in:${decision.id}`
+      return (
+        <Task key={name} state="needs-input" testId="spec-task-fill-in" actions={
+          <Button type="button" variant="outline" size="sm" disabled={busy !== null} data-testid="spec-filled-in" onClick={() => void run(name, () => specApi.fillIn(projectId, record.id, decision.id, true))}>{spinner(name)}{t('tasks.fillIn.action')}</Button>
+        }>
+          <p className="break-words font-medium">{decision.text}</p>
+          <p className="mt-0.5 text-muted-foreground">{t('tasks.fillIn.detail')}</p>
+        </Task>
+      )
+    }
     const words = stopWords(t, task.stop)
     return (
       <Task key="stopped" state="blocked" testId="spec-task-stopped" actions={!readOnly && <>

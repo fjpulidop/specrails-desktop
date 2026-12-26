@@ -22,7 +22,7 @@ export function refusalWords(t: TFunction<never>, code: string, details: readonl
 export const notStartedWords = (t: TFunction<never>, { reason, code = '', details = [] }: NotStartedWhy): string => refusalWords(t, code, details, reason) ?? reason
 
 /** Why the gate did not let a delivery through: as it came, when the app has no words of its own for it. */
-export function notDeliveredWords(t: TFunction<never>, { why, reason, refs = [], findings = [] }: NotDelivered): string {
+export function notDeliveredWords(t: TFunction<never>, { why, reason, refs = [], findings = [], remarks = [] }: NotDelivered): string {
   const ids = findings.map(({ id }) => id), about = (named: readonly string[]) => ({ count: named.length, refs: named.join(', ') })
   switch (why) {
     case 'amendments': return t('specPanel:gaps.amendment', about(refs))
@@ -30,6 +30,7 @@ export function notDeliveredWords(t: TFunction<never>, { why, reason, refs = [],
     case 'not-accepted': return t('specPanel:gaps.notAccepted', about(refs))
     case 'findings': return t('specPanel:gaps.findings', about(ids))
     case 'no-reviews-left': return t('specPanel:tasks.findings.title', { count: ids.length, ids: ids.join(', ') })
+    case 'remarks': return t('specPanel:deliver.why.remarks', about(remarks.map(({ id }) => id)))
     case 'asked-since': case 'not-shown': return t(`specPanel:deliver.why.${why}`, about(refs))
     case 'checks-fail': case 'cannot-run': case 'not-finished': case 'changed-meanwhile': return t(`specPanel:deliver.why.${why}`)
     default: return reason

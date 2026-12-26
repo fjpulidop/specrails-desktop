@@ -54,7 +54,8 @@
       "findings": "Las revisiones se agotaron con hallazgos que bloquean",
       "stopped": "La Spec se ha parado",
       "abandoned": "Ya no la construye nadie: puedes seguir aquí",
-      "redeliver": "Hay trabajo desde la entrega por publicar"
+      "redeliver": "Hay trabajo desde la entrega por publicar",
+      "fill-in": "Falta poner algo que solo tú puedes dar"
     }
   },
   "intent": {
@@ -340,13 +341,28 @@
     "approved": "Aprobada.",
     "notApproved": "Sin aprobar.",
     "blocking": "Bloquea",
+    "withHarm": "Bloquea: {{harm}}",
+    "harm": {
+      "money": "alguien pagaría o cobraría un importe equivocado",
+      "twice": "algo ocurriría dos veces",
+      "lost": "algo se perdería",
+      "shown": "alguien vería lo que no es suyo",
+      "stuck": "alguien se quedaría sin salida",
+      "invented": "dice algo inventado del mundo real"
+    },
     "note": "Nota",
+    "quick": "se arregla en un minuto",
+    "left": "Se deja así: {{reason}}",
     "closed_one": "{{count}} hallazgo resuelto",
     "closed_other": "{{count}} hallazgos resueltos"
   },
   "decisions": {
     "heading": "Decisiones y enmiendas",
     "outsideSpec": "arreglo ajeno a la Spec",
+    "replaces": "en lugar de {{ids}}",
+    "replacedBy": "sustituida por {{id}}",
+    "empty": "aún vacío: lo pones tú",
+    "filledIn": "ya puesto",
     "by": {
       "agent": "el agente",
       "person": "tú"
@@ -504,6 +520,10 @@
       "ready": "Hay trabajo posterior a la entrega que aún no forma parte de ella.",
       "detail": "Entregar de nuevo lo verifica, pide a la revisión que mire lo nuevo y lo añade a lo ya entregado.",
       "action": "Entregar de nuevo"
+    },
+    "fillIn": {
+      "action": "Ya está puesto",
+      "detail": "Solo tú puedes darlo. Dile a su agente qué es, o ponlo tú, antes de que lo vea nadie más."
     }
   },
   "deliver": {
@@ -518,7 +538,9 @@
       "checks-fail": "Algo falla por este cambio. La última verificación dice qué.",
       "cannot-run": "Las comprobaciones no han podido ejecutarse: falta algo en este ordenador. La última verificación dice qué.",
       "not-finished": "Las comprobaciones no han terminado.",
-      "changed-meanwhile": "El trabajo cambió mientras se comprobaba. Entrégala otra vez cuando nadie esté escribiendo en él."
+      "changed-meanwhile": "El trabajo cambió mientras se comprobaba. Entrégala otra vez cuando nadie esté escribiendo en él.",
+      "remarks_one": "La revisión aprueba. {{refs}} se arregla en un minuto: su agente lo hace antes de entregar.",
+      "remarks_other": "La revisión aprueba. {{refs}} se arreglan en un minuto: su agente lo hace antes de entregar."
     }
   },
   "delivery": {
@@ -797,7 +819,8 @@
     "closed": "{{prs}} se cerró sin fusionar",
     "closedDetail": "Su trabajo no entró. En unos minutos sus Specs se paran: después puedes relanzarlas (una pull request nueva) o descartarlas.",
     "foreign": "{{prs}} no es de este proyecto",
-    "foreignDetail": "La dirección vino con la Spec y la pull request no es de ningún repositorio de este proyecto. Specrails no la lee, ni la fusiona ni la cierra. Si debería estar aquí, añade su repositorio al proyecto."
+    "foreignDetail": "La dirección vino con la Spec y la pull request no es de ningún repositorio de este proyecto. Specrails no la lee, ni la fusiona ni la cierra. Si debería estar aquí, añade su repositorio al proyecto.",
+    "toFillIn": "Aún vacío, para que lo pongas antes de publicarlo:"
   },
   "repositories": {
     "label": "Repositorios",
