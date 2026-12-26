@@ -65,7 +65,7 @@ describe('MissionPlanPill: parallel steps and the Specrails overlay', () => {
     expect(screen.getByTestId('mission-plan-now')).toHaveTextContent('Now: Minecart · Lighting')
     expect(screen.getByTestId('mission-plan-attention')).toHaveTextContent('1 step to review · 1 blocked')
     const notes = screen.getAllByTestId('mission-plan-step-note').map((note) => note.textContent)
-    expect(notes).toEqual(['Its helpers finished: the agent checks it next.', "Blocked: it needs the agent's attention."])
+    expect(notes).toEqual(['Its helpers finished: the agent checks it next.', "Blocked: it needs the agent’s attention."])
     // Chips: sub-agents only, live first in the row order, three at most, cancelled ones hidden.
     const minecart = plan.querySelectorAll('li')[1]!
     const chips = [...minecart.querySelectorAll('[data-testid="mission-plan-helper"]')]

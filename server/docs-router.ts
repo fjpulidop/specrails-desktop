@@ -2,6 +2,7 @@ import { Router } from 'express'
 import fs from 'fs'
 import path from 'path'
 import { isCloudProfilesEnabled } from './feature-flags'
+import { typedMarks } from './util/search-snippet'
 import { resolveSpecrailsHome } from './util/specrails-home'
 
 // ─── User-guide docs ────────────────────────────────────────────────────────
@@ -432,7 +433,8 @@ export function createDocsRouter(): Router {
   // not translated falls back to English, like the index.
   router.get('/search', (req, res) => {
     const lang = normalizeLang(req.query.lang)
-    const query = typeof req.query.q === 'string' ? req.query.q.trim().toLocaleLowerCase(lang) : ''
+    const folded = (text: string): string => typedMarks(text).toLocaleLowerCase(lang)
+    const query = typeof req.query.q === 'string' ? folded(req.query.q.trim()) : ''
     const guideRoot = resolveGuideRoot()
     if (!query || query.length > 80 || !guideRoot) {
       res.json({ results: [] })
@@ -449,8 +451,8 @@ export function createDocsRouter(): Router {
         } catch {
           continue
         }
-        const titleHit = doc.title.toLocaleLowerCase(lang).includes(query)
-        const headings = extractHeadings(content).filter((h) => h.level > 1 && h.text.toLocaleLowerCase(lang).includes(query))
+        const titleHit = folded(doc.title).includes(query)
+        const headings = extractHeadings(content).filter((h) => h.level > 1 && folded(h.text).includes(query))
         if (titleHit) {
           results.push({ category: cat.slug, categoryName: cat.name, slug: doc.slug, title: doc.title, heading: null, anchor: null, rank: 0 })
         }

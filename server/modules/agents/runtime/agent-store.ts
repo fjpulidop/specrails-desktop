@@ -5,7 +5,7 @@ import { parseContextUsageSnapshot, type ContextUsageSnapshot } from './conversa
 import { searchIndexLeft } from './search-index'
 import {
   FALLBACK_SCAN_ROWS, MARK_END, MARK_START, TRIGRAM_MIN_CHARS,
-  foldSearchText, ftsPhrase, parseMarkedSnippet, windowMarked, type SearchSnippet,
+  foldSearchText, ftsPhrase, parseMarkedSnippet, typedMarks, windowMarked, type SearchSnippet,
 } from '../../../util/search-snippet'
 
 export { foldSearchText }
@@ -585,10 +585,11 @@ function contentHitsFts(db: DbInstance, query: string, limit: number): ContentHi
     .all(MARK_START, MARK_END, ftsPhrase(query), limit) as ContentHitRow[]
 }
 
-const likeQuery = (query: string): string => `%${query.replace(/[\\%_]/g, (c) => `\\${c}`)}%`
+/** Any one character stands for an apostrophe, so that either finds the other. */
+const likeQuery = (query: string): string => `%${typedMarks(query).replace(/[\\%_]/g, (c) => `\\${c}`).replace(/'/g, '_')}%`
 
 function markedHit(row: { conversation_id: string; message_id: string; content: string }, query: string): ContentHitRow {
-  const needle = query.toLowerCase(), at = row.content.toLowerCase().indexOf(needle)
+  const needle = typedMarks(query).toLowerCase(), at = typedMarks(row.content).toLowerCase().indexOf(needle)
   const marked = at < 0
     ? row.content
     : row.content.slice(0, at) + MARK_START + row.content.slice(at, at + needle.length) + MARK_END + row.content.slice(at + needle.length)

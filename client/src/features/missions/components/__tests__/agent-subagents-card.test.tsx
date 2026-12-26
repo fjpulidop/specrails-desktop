@@ -51,7 +51,7 @@ describe('AgentSubagentsCard', () => {
     fireEvent.click(screen.getByTestId('agent-subagents-summary'))
     expect(urls.filter((url) => url.endsWith('/cost'))).toEqual([])
     fireEvent.click(screen.getByRole('button', { name: 'Show activity of Bears as puppets' }))
-    await waitFor(() => expect(screen.getByTestId('agent-subagent-meta')).toHaveTextContent("254k tokens · 225 tool calls · ≈ $7.50 of the agent's cost"))
+    await waitFor(() => expect(screen.getByTestId('agent-subagent-meta')).toHaveTextContent("254k tokens · 225 tool calls · ≈ $7.50 of the agent’s cost"))
     expect(urls.filter((url) => url.endsWith('/api/agent/conversations/c1/cost'))).toHaveLength(1)
   })
 

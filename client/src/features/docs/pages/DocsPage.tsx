@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useParams, useNavigate } from 'react-router-dom'
 import { BookOpen, ChevronRight, FileText } from 'lucide-react'
 import { cn } from '../../../lib/utils'
-import { DocView, docsUrl, type DocCategory, type DocsIndex as DocsIndexData } from '../components/DocView'
+import { DocView, fetchDocsIndex, type DocCategory, type DocsIndex as DocsIndexData } from '../components/DocView'
 
 // ─── Sidebar ──────────────────────────────────────────────────────────────────
 
@@ -146,9 +146,8 @@ export default function DocsPage() {
   const scrollRef = useRef<HTMLElement>(null)
 
   useEffect(() => {
-    fetch(docsUrl(`?lang=${encodeURIComponent(lang)}`))
-      .then((res) => res.json())
-      .then((data: DocsIndexData) => setIndex(data))
+    fetchDocsIndex(lang)
+      .then(setIndex)
       .catch(() => setIndex({ categories: [] }))
       .finally(() => setIndexLoading(false))
   }, [lang])

@@ -72,7 +72,7 @@ describe('RecentlyDeletedSection', () => {
     ;(global.fetch as ReturnType<typeof vi.fn>).mockImplementationOnce(async () => res({}, false))
     render(<RecentlyDeletedSection />)
     const err = await screen.findByTestId('recently-deleted-error')
-    expect(err).toHaveTextContent("Couldn't load")
+    expect(err).toHaveTextContent("Couldn’t load")
     fireEvent.click(within(err).getByRole('button', { name: 'Retry' }))
     expect(await screen.findByTestId('deleted-spec-12')).toBeInTheDocument()
   })

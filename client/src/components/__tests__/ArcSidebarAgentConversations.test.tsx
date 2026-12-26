@@ -518,7 +518,7 @@ describe('ArcSidebar agent-mode conversation rows', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete “Fix the build”' }))
     fireEvent.click(screen.getByRole('button', { name: 'Confirm deleting “Fix the build”' }))
     await act(async () => { await Promise.resolve() })
-    expect(toastMocks.error).toHaveBeenCalledWith("Couldn't delete the mission. Try again.")
+    expect(toastMocks.error).toHaveBeenCalledWith("Couldn’t delete the mission. Try again.")
   })
 
   it('names the current mode in a labelled segmented control', () => {

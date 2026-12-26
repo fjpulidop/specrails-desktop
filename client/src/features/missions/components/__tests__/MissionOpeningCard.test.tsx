@@ -5,7 +5,7 @@ import { MissionOpeningCard, isMissionOpening } from '../MissionOpeningCard'
 describe('MissionOpeningCard', () => {
   it('[spec:mission-workspace-plan] welcomes the person and feels alive while it waits', () => {
     render(<MissionOpeningCard waiting />)
-    expect(screen.getByRole('heading', { name: "What's your mission today?" })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: "What’s your mission today?" })).toBeInTheDocument()
     expect(screen.getByTestId('mission-opening-status')).toHaveTextContent('Listening')
     expect(screen.getByRole('list', { name: 'What happens next' }).querySelectorAll('li')).toHaveLength(3)
     expect(screen.getByTestId('mission-opening-prompt')).toHaveTextContent('Write your idea below')

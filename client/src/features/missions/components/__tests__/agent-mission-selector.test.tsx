@@ -248,7 +248,7 @@ describe('AgentMissionSelector', () => {
     openDropdown()
     await act(async () => { fireEvent.click(screen.getByTestId('mission-delete-c2')) })
     await act(async () => { fireEvent.click(screen.getByTestId('mission-confirm-yes')) })
-    expect(toast.error).toHaveBeenCalledWith("Couldn't delete the mission")
+    expect(toast.error).toHaveBeenCalledWith("Couldn’t delete the mission")
   })
 
   it('shows a live pulse dot on missions with a streaming turn', async () => {

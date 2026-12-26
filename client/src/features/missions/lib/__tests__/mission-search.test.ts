@@ -42,6 +42,11 @@ describe('foldText', () => {
   it('lowercases and strips diacritics', () => {
     expect(foldText('MISIÓN déploy')).toBe('mision deploy')
   })
+
+  it('takes both apostrophes as the same', () => {
+    expect(matchesPaletteQuery("l'agent", 'Ce que fait l’agent')).toBe(true)
+    expect(matchesPaletteQuery('l’agent', "Ce que fait l'agent")).toBe(true)
+  })
 })
 
 describe('matchesPaletteQuery', () => {
