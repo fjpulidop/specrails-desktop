@@ -263,7 +263,8 @@ function withTheRest(record: SpecRecord, input: DefineInput): DefineInput {
   }
   const lists = {
     criteria: whole(activeCriteria(record).map(item => ({ names: [item.id, item.text], as: { id: item.id, text: item.text } })), numbered.criteria, 'The criteria must be a list.'),
-    openQuestions: whole(record.openQuestions.map(item => ({ names: [item.question], as: { question: item.question, ...(item.answer ? { answer: item.answer } : {}), ...(item.delegated ? { delegated: true } : {}) } })), input.openQuestions, 'The open questions must be a list.'),
+    // Criteria and decisions go by their number, so a question is called by its own too: Q2 is the second one.
+    openQuestions: whole(record.openQuestions.map((item, index) => ({ names: [`Q${index + 1}`, item.question], as: { question: item.question, ...(item.answer ? { answer: item.answer } : {}), ...(item.delegated ? { delegated: true } : {}) } })), input.openQuestions, 'The open questions must be a list.'),
     decisions: whole(record.decisions.filter(item => item.defining).map(item => ({ names: [item.id, item.text], as: { id: item.id, text: item.text, reason: item.reason } })), input.decisions, DECISION_FORM),
   }
   return { ...numbered, keep: true, ...Object.fromEntries(Object.entries(lists).filter(([, sent]) => sent !== undefined)) }

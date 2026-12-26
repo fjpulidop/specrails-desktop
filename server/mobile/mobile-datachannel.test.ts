@@ -84,6 +84,19 @@ describe('DataChannelPeer', () => {
     expect(res).toMatchObject({ id: 'r0', status: 401 })
   })
 
+  it('sends what was gathered of the missions before the answer to a read of them, and of nothing else', async () => {
+    const ch = new FakeChannel()
+    const bridge = { attach: vi.fn(), tellMissionsNow: vi.fn(() => { ch.send(JSON.stringify({ type: 'gathered' })) }) }
+    new DataChannelPeer(ch, { ...deps(), bridge })
+    ch.recv({ type: 'hello', sec: 'good', deviceName: 'iPhone', platform: 'web' })
+    await flush()
+    ch.recv({ type: 'rpc', id: 'r1', method: 'POST', path: '/v1/mcp/specrails_missions', body: { action: 'get' } })
+    await flush()
+    ch.recv({ type: 'rpc', id: 'r2', method: 'POST', path: '/v1/mcp/specrails_specs', body: { action: 'list' } })
+    await flush()
+    expect(ch.json().map((f) => f.type).filter((type) => type !== 'welcome')).toEqual(['gathered', 'rpc_result', 'rpc_result'])
+  })
+
   it('dispatches rpc after pairing and echoes the result with its id', async () => {
     const ch = new FakeChannel()
     const rpc = vi.fn(async () => ({ status: 201, json: { created: true } }))

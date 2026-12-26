@@ -468,6 +468,8 @@ describe('while its agent works', () => {
   const START = '2026-12-22T11:59:30.000Z'
   const working = (): Side => { const mac = side('mac'); mac.missions.open(M, 'shop-mac'); mac.missions.say(M, 'a', 'Do it'); mac.publish(); mac.missions.working.set(M, START); return mac }
 
+  const agoIn = ({ clock }: Side, minutes: number): string => new Date(clock.now - minutes * 60_000).toISOString().slice(0, 19).replace('T', ' ')
+
   /** By second, those at which it goes up, when it is looked at every second and it says something at each of `says`. */
   function goingUp(mac: Side, seconds: number, says: Record<number, string>): number[] {
     const went: number[] = []
@@ -485,16 +487,35 @@ describe('while its agent works', () => {
   it('that it starts, the first thing it says and that it ends go at once, and the rest when it has rested', () => {
     const mac = working()
     expect([mac.publish(), there().workingSince]).toEqual([[LOCAL], START])
-    expect(goingUp(mac, 40, { 2: 'One', 3: 'Two', 9: 'Three', 30: 'Four' })).toEqual([2, 12, 30])
+    expect(goingUp(mac, 40, { 2: 'One', 3: 'Two', 4: 'Three', 30: 'Four' })).toEqual([2, 5, 30])
     addAgentMessage(mac.db, { conversationId: M, role: 'assistant', content: 'Five' }); mac.missions.working.delete(M)
     expect(mac.publish()).toEqual([LOCAL])
     expect([there().workingSince, there().messages.length]).toEqual([undefined, 6])
   })
 
-  it.each([[1_000, 11], [100_000, 27], [2_000_000, 61]])('the more it weighs the longer it rests: with %i letters at the first second, it goes up again at %i', (letters, second) => {
+  it.each([[1_000, 4], [100_000, 27], [2_000_000, 61]])('the more it weighs the longer it rests: with %i letters at the first second, it goes up again at %i', (letters, second) => {
     const mac = working()
     mac.publish()
     expect(goingUp(mac, 100, { 1: 'x'.repeat(letters), 2: 'More' })).toEqual([1, second])
+  })
+
+  it.each([[1_000, 4], [100_000, 8], [2_000_000, 61]])('weighs less for whoever has just written in it from somewhere else, who is in front of it there: with %i letters, again at %i', (letters, second) => {
+    const written = (minutesAgo: number): Side => { const mac = working(); mac.missions.say(M, 'b', 'And this', { by_order: 'phone', created_at: agoIn(mac, minutesAgo) }); mac.publish(); return mac }
+    expect(goingUp(written(8), 100, { 1: 'x'.repeat(letters), 2: 'More' })).toEqual([1, second])
+    // After ten minutes it weighs as it does for everybody.
+    expect(goingUp(written(11), 30, { 1: 'x'.repeat(100_000), 2: 'More' })).toEqual([1, 27])
+  })
+
+  // The table of the README. Something is finished every four seconds, and nothing else goes on in the project.
+  it.each([[10, 12, 12], [100, 2, 7], [300, 1, 3]])('a turn of 47 seconds in a mission of %i KB goes up %i times, and %i when it is followed from somewhere else', (kilobytes, alone, followed) => {
+    const says = Object.fromEntries(Array.from({ length: 12 }, (_, at) => [1 + at * 4, 'y'.repeat(300)]))
+    const times = (from?: string): number => {
+      const mac = working()
+      mac.missions.say(M, 'b', 'x'.repeat(kilobytes * 1_000), from ? { by_order: from, created_at: agoIn(mac, 0) } : {})
+      mac.publish()
+      return goingUp(mac, 47, says).length
+    }
+    expect([times(), times('phone')]).toEqual([alone, followed])
   })
 
   it('what could not go up does not wait', () => {

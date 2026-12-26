@@ -221,7 +221,7 @@
   "effect.mission_spec_left": " {{spec}} viene insieme alla missione.",
   "effect.mission_chain": " {{spec}} viene insieme alla missione, e con lei tutta la sua catena ({{chain}}). {{computer}} smette di costruirle.",
   "effect.mission_chain_left": " {{spec}} viene insieme alla missione, e con lei tutta la sua catena ({{chain}}).",
-  "effect.last_seen": " Quel computer è stato visto l’ultima volta il {{at}}.",
+  "effect.last_seen": " Quel computer è stato visto l’ultima volta: {{at}}.",
   "effect.confirm": "Si fida di {{computer}}, un computer dell’account, perché autorizzi questo: da quel momento questo potrà aprire tutti i profili. Solo se entrambi mostrano le stesse lettere; altrimenti viene rifiutato.",
   "effect.approve": "Autorizza {{computer}}: da quel momento potrà leggere e modificare tutti i profili della persona. Solo se entrambi i computer mostrano le stesse lettere; altrimenti viene rifiutato.",
   "effect.refuse_computer": "Rifiuta {{computer}}, che chiede di entrare, e lo disconnette: non arriva a leggere nulla.",

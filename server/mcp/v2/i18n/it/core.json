@@ -31,7 +31,7 @@
   "appState.hint.done": "Terminato correttamente",
   "appState.hint.stopped": "Terminato senza completarsi: annullato, saltato o sostituito",
   "hold.provider_limit": "È stato raggiunto il limite di utilizzo del provider.",
-  "hold.provider_limit_until": "È stato raggiunto il limite di utilizzo del provider; accetta di nuovo richieste alle {{at}}.",
+  "hold.provider_limit_until": "È stato raggiunto il limite di utilizzo del provider; accetta di nuovo richieste: {{at}}.",
   "hold.question": "La missione ti chiede qualcosa.",
   "hold.quota": "In attesa della quota del provider.",
   "hold.capacity": "In attesa di capacità libera su questa macchina.",

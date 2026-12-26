@@ -38,6 +38,16 @@ describe('language resolution', () => {
     // A part of the sentence may have words of its own, in the same language.
     expect(t('es', 'core.hold.stopped', { reason: { key: 'core.hold.stopped', params: { reason: '{{x}}' } } })).toBe('Parada: Parada: {{x}}')
   })
+
+  it('says a moment by the clock of the person, with its day when it is another one', () => {
+    const today = new Date(); today.setHours(9, 5, 0, 0)
+    const inThreeDays = new Date(today.getTime() + 3 * 86_400_000), day = new Intl.DateTimeFormat('es-ES', { weekday: 'short' }).format(inThreeDays)
+    expect(t('es', 'missions.offer.limit_continue', { at: today.toISOString() })).toBe('Seguir sola: 09:05')
+    expect(t('de', 'missions.offer.limit_continue', { at: today.toISOString().replace(/:\d\d\.\d+Z$/, 'Z') })).toBe('Selbst weiter: 09:05')
+    expect(t('es', 'missions.offer.limit_continue', { at: inThreeDays.toISOString() })).toMatch(new RegExp(`^Seguir sola: ${day},? 0?9:05$`))
+    // Only a moment: a name or a text that carries one stays as it was written.
+    expect(t('en', 'core.summary.done', { label: `Export ${today.toISOString()}` })).toBe(`Export ${today.toISOString()} done.`)
+  })
 })
 
 describe('this computer', () => {

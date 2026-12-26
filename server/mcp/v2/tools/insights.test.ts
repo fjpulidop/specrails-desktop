@@ -15,7 +15,8 @@ import { settingsTool } from './settings'
 import { approxTokens, RESPONSE_BUDGET } from '../core/size-guard'
 import { matchesPointer } from '../__fixtures__/untrusted-pointer'
 import { V2_TOOLS } from './index'
-import { budgetPatch, clockText, durationText, insightsTool, scenarioOf } from './insights'
+import { clockText } from '../core/lang'
+import { budgetPatch, durationText, insightsTool, scenarioOf } from './insights'
 
 // specrails_insights through the real v2 registry. Loopback routes are stubbed at
 // `fetch`; their bodies come from the real domain functions (quota store,

@@ -10,6 +10,7 @@ import { matchesPointer } from '../__fixtures__/untrusted-pointer'
 import { registerV2Surface } from '../index'
 import { ANA, BEA, buildOnTower, CID, createCloudStub, SEEN, signedInView, type CloudStub } from './__fixtures__/cloud-stub'
 import { startDesktop, type FakeDesktop } from './__fixtures__/wp2-desktop'
+import { clockText } from '../core/lang'
 
 // What another of the person's computers builds, as every read of Specs, chains, rails, the inbox and the
 // overview shows it: a hold in plain words with its name, nothing that would start, change or deliver it, and
@@ -184,7 +185,7 @@ describe('how it goes there', () => {
   it('a computer that has not been seen for a while is not told as working: when it was seen last is', async () => {
     on(progress, '2026-12-21T09:15:12.000Z')
     const { envelope } = await specs({ action: 'record', ref: 'spec:shop-api/7' })
-    expect(envelope.state.hold.reason).toBe(`${HOLD} That computer was last seen at 2026-12-21T09:15Z.`)
+    expect(envelope.state.hold.reason).toBe(`${HOLD} That computer was last seen: ${clockText('en', '2026-12-21T09:15:12.000Z')}.`)
     expect(envelope.data.progress).toEqual({ workedMin: 10, spentUsd: 1.2 })
     const profiles = await call(client, 'specrails_projects', { action: 'profiles' })
     expect(profiles.envelope.data.builds[0]).toEqual({ ref: 'spec:shop-api/7', computer: 'Tower', lastSeen: '2026-12-21T09:15Z', workedMin: 10, spentUsd: 1.2 })

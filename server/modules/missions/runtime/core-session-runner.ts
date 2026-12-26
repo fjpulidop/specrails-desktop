@@ -114,6 +114,8 @@ export interface CoreSessionTurnContext {
    */
   onReleased?: (inputId: string, state: { isStopped: boolean }) => void
   onHandle?: (handle: TurnHandle | null) => void
+  /** What the person wrote cut the turn, and has one of its own since then. */
+  onNextTurn?: (startedAt: string) => void
 }
 
 /** A stop that Core never confirms must not leave the mission busy forever. */
@@ -393,6 +395,7 @@ export function createCoreSessionRunner(context: CoreSessionTurnContext): (hooks
             turnInputs = event.inputIds
             turnStartedAt = event.at
             streamed = ''
+            if (!cut) context.onNextTurn?.(event.at)
           }
           return
         case 'turn.output':

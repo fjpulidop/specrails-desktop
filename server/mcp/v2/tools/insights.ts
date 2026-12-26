@@ -5,7 +5,7 @@ import { periodEnd, periodStart, type CapPeriod } from '../../../modules/executi
 import { apiCall } from '../../tools/types'
 import { decodeCursor, encodeCursor } from '../core/cursor'
 import { V2ToolError, relay, result, type V2Envelope } from '../core/envelope'
-import { hasMessage, type Lang } from '../core/lang'
+import { clockText, hasMessage, LOCALE } from '../core/lang'
 import { formatRef, parseRef, type Ref } from '../core/refs'
 import { defineTool, type V2CallContext } from '../core/registry'
 import { neutralize, untrusted } from '../core/untrusted'
@@ -36,7 +36,6 @@ const money4 = (value: number | null): number | null => value === null ? null : 
 
 // ── Formatting (localized numbers, the person's clock) ─────────────────────
 
-const LOCALE: Record<Lang, string> = { en: 'en-US', es: 'es-ES', fr: 'fr-FR', de: 'de-DE', pt: 'pt-PT', it: 'it-IT', zh: 'zh-CN', ja: 'ja-JP' }
 const localeOf = (ctx: V2CallContext) => LOCALE[ctx.v2.lang] ?? 'en-US'
 
 function usdText(ctx: V2CallContext, value: number | null): string {
@@ -45,20 +44,6 @@ function usdText(ctx: V2CallContext, value: number | null): string {
 }
 
 const pctText = (value: number | null): string => value === null ? '?%' : `${Math.round(value)}%`
-
-/** "23:10" today, "Mon 09:00" within a week, else "Dec 2, 09:00" (the machine's local time). */
-export function clockText(lang: Lang, iso: string | null, now = new Date()): string {
-  if (!iso) return '?'
-  const at = new Date(iso)
-  if (!Number.isFinite(at.getTime())) return '?'
-  const locale = LOCALE[lang] ?? 'en-US'
-  const time: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit', hour12: false }
-  const sameDay = at.toDateString() === now.toDateString()
-  if (sameDay) return new Intl.DateTimeFormat(locale, time).format(at)
-  const days = Math.abs(at.getTime() - now.getTime()) / 86_400_000
-  if (days < 6.5) return new Intl.DateTimeFormat(locale, { weekday: 'short', ...time }).format(at)
-  return new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', ...time }).format(at)
-}
 
 export function durationText(ms: number | null): string {
   if (ms === null || !Number.isFinite(ms)) return '?'

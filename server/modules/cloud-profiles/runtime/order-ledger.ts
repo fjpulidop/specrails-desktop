@@ -111,6 +111,8 @@ export function createOrderLedger(db: DbInstance) {
     },
     /** The last ones that went from here, for whoever shows what each thing waits for. */
     sentSince: (since: number): OrderRow[] => several(`SELECT * FROM cloud_orders WHERE direction = 'out' AND (${isOpen} OR changed_at > ?) ORDER BY created_at DESC, id DESC LIMIT ?`, since, PAGE),
+    /** An order about a mission has come in since then. */
+    cameSince: (since: number): boolean => !!db.prepare("SELECT 1 FROM cloud_orders WHERE direction = 'in' AND kind LIKE 'mission.%' AND created_at > ? LIMIT 1").get(since),
     prune(now: number): void { db.prepare(`DELETE FROM cloud_orders WHERE created_at < ? AND NOT ${isOpen}`).run(now - KEPT_MS) },
     /** Another person's account. */
     clear(): void { db.transaction(() => { db.prepare('DELETE FROM cloud_orders').run(); db.prepare('DELETE FROM cloud_order_senders').run() })() },

@@ -128,9 +128,19 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
   in it: then it stays, and goes up again as it is here. Messages of the same second keep the order
   of the document (their rows are numbered again).
 - **While an agent works** its mission goes up when it has finished saying or doing something, each thing with the turn it is of:
-  the first one at once, and then after a rest of ten seconds to a minute, longer the more the mission weighs (`restOf`), because all of it
-  goes each time. That it starts and that it ends, in the next round. What it is still writing does not travel, nor where the calls
-  of a line of work are (`STAYS`): they are read on the computer that made them.
+  the first one at once, and then after a rest of three seconds to a minute, longer the more the mission weighs (`restOf`: 4 KB of it for
+  each second), because all of it goes each time. For ten minutes after somebody writes in it from another computer or a phone it weighs four times
+  less (16 KB), since they are probably in front of it there. That it starts and that it ends, in the next round.
+  What a turn of 47 seconds that finishes something every four sends, with a mission of each weight:
+
+  | The mission weighs | Nobody wrote from elsewhere | Somebody did |
+  | --- | --- | --- |
+  | 10 KB | 12 times, 156 KB | 12 times, 156 KB |
+  | 100 KB | 2 times, 204 KB | 7 times, 719 KB |
+  | 300 KB | once, 301 KB | 3 times, 908 KB |
+
+  What it is still writing does not travel, nor where the calls of a line of work are (`STAYS`): they are read on the
+  computer that made them.
 - **What missions may take.** They go after everything else, the ones where something was said last first, and have
   30 MB sealed and 10,000 records of a profile (`LIMITS`). What does not fit stays on its computer: that is a
   notice (`missions_out`), said once, and not a problem of the profile, which would never be in step again. What the
@@ -432,8 +442,9 @@ another one, or a phone, until its person says so on it.**
 - **Told on both sides.** Each order that was carried out is a notice here that names who sent it, and both computers keep for 90 days what was asked
   and how it ended (`GET /orders`), never what a message said. What never left this computer says so (`not_sent`): it is not that the other one was not there.
 - **Signing out, or in as somebody else**, ends all of them here: what waited is `interrupted`, and what was sent and not answered is `unknown`. None goes on in another account.
-- **Rhythm.** A computer that accepts somebody looks every 15 s, and asks for the mailbox only when its mark (`mail`) moved. One that waits for an answer looks
-  every 3 s for two minutes, and then every 10 s; once it is done, a few seconds more, until what was done has come.
+- **Rhythm.** A computer that accepts somebody looks every 15 s, and asks for the mailbox only when its mark (`mail`) moved; for two minutes after an order
+  about a mission comes in, every 3 s: whoever wrote is probably still in front of it. One that waits for an answer looks every 3 s for two minutes, and then
+  every 10 s; once it is done, a few seconds more, until what was done has come.
 - **A cloud that does not carry orders** (`offers('orders')`) leaves everything as it was: `orders.ready` is false, sending says `not_yet`, and nothing is asked of it.
 
 ## Telling a phone while its app is closed

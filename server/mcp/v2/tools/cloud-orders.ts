@@ -6,7 +6,7 @@ import { apiCall } from '../../tools/types'
 import { shortHash } from '../core/canonical'
 import { cloudFrom, cloudName, goneSince, holdKey, holdParams, inLine, minute, type Elsewhere } from '../core/cloud'
 import { PreviewOutdated, V2ToolError, result } from '../core/envelope'
-import { hasMessage, type Translate } from '../core/lang'
+import { clockText, hasMessage, type Translate } from '../core/lang'
 import { formatRef, type Ref } from '../core/refs'
 import type { PreviewInput, V2CallContext } from '../core/registry'
 import { asRecord, clip, type Row } from '../core/text'
@@ -51,7 +51,9 @@ export function orderWords(ctx: V2CallContext, { kind, item, title }: Pick<Order
 /** How it ended, or what it waits for. */
 export function orderState(ctx: V2CallContext, order: OrderView): string {
   const state = order.code === 'not_sent' ? 'notSent' : order.state === 'running' && order.direction === 'in' ? 'runningHere' : order.state
-  return ctx.v2.t(`cloud.order.state.${state}`, { computer: cloudName(order.computer.name, order.computer.id), time: minute(order.expiresAt) ?? '' })
+  // An order waits for a day at most: its hour says which one.
+  const until = order.expiresAt ? clockText(ctx.v2.lang, order.expiresAt, new Date(order.expiresAt)) : ''
+  return ctx.v2.t(`cloud.order.state.${state}`, { computer: cloudName(order.computer.name, order.computer.id), time: until })
 }
 /** Why it was not done. A code of a newer version, or of the app itself, is said as it is behind words of ours. */
 export function orderWhy(t: Translate, { state, code, detail, comes }: Pick<OrderView, 'state' | 'code' | 'detail' | 'comes'>): string | undefined {

@@ -302,6 +302,8 @@ export function createOrders(deps: OrdersDeps) {
   function rhythm(): number | null {
     if (!session.offers('orders')) return null
     if (ledger.sentSince(now() - ARRIVES_MS).some(({ state, kind }) => state === 'done' && kind !== null && !isRead(kind))) return CLOSELY_MS
+    // Whoever has just written in a mission of this computer is probably still in front of it there.
+    if (ledger.cameSince(now() - CLOSELY_FOR_MS)) return CLOSELY_MS
     const last = Math.max(0, ...ledger.open('out').map(({ createdAt }) => createdAt))
     return last ? now() - last < CLOSELY_FOR_MS ? CLOSELY_MS : AWAITED_MS : runner.owes() ? SYNC_INTERVAL_MS : ledger.senders().length ? ACCEPTING_MS : null
   }

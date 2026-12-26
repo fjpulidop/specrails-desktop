@@ -221,7 +221,7 @@
   "effect.mission_spec_left": " {{spec}} viene con ella.",
   "effect.mission_chain": " {{spec}} viene con ella, y también toda su cadena ({{chain}}). {{computer}} deja de construirlas.",
   "effect.mission_chain_left": " {{spec}} viene con ella, y también toda su cadena ({{chain}}).",
-  "effect.last_seen": " Ese ordenador se vio por última vez el {{at}}.",
+  "effect.last_seen": " Última vez que se vio ese ordenador: {{at}}.",
   "effect.confirm": "Confía en {{computer}}, un ordenador de la cuenta, para que deje entrar a este: desde entonces este podrá abrir todos los perfiles. Solo si los dos enseñan las mismas letras; si no, se rechaza.",
   "effect.approve": "Deja entrar a {{computer}}: desde entonces podrá leer y cambiar todos los perfiles de la persona. Solo si los dos ordenadores enseñan las mismas letras; si no, se rechaza.",
   "effect.refuse_computer": "Rechaza a {{computer}}, que pide entrar, y cierra su sesión: no llega a leer nada.",

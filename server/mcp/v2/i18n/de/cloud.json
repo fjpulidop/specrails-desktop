@@ -221,7 +221,7 @@
   "effect.mission_spec_left": " {{spec}} kommt mit.",
   "effect.mission_chain": " {{spec}} kommt mit, und mit ihr die ganze Kette ({{chain}}). {{computer}} hört auf, sie zu bauen.",
   "effect.mission_chain_left": " {{spec}} kommt mit, und mit ihr die ganze Kette ({{chain}}).",
-  "effect.last_seen": " Dieser Computer wurde zuletzt am {{at}} gesehen.",
+  "effect.last_seen": " Dieser Computer wurde zuletzt gesehen: {{at}}.",
   "effect.confirm": "Vertraut {{computer}}, einem Computer des Kontos, diesen hier hereinzulassen: Ab dann kann dieser alle Profile öffnen. Nur wenn beide dieselben Buchstaben zeigen; sonst wird es abgelehnt.",
   "effect.approve": "Lässt {{computer}} zu: Ab dann kann er alle Profile der Person lesen und ändern. Nur wenn beide Computer dieselben Buchstaben zeigen; sonst wird es abgelehnt.",
   "effect.refuse_computer": "Lehnt {{computer}} ab, der herein möchte, und meldet ihn ab: Er bekommt nie etwas zu lesen.",

@@ -151,6 +151,9 @@ export class MobileWsBridge {
     this._socks.clear()
   }
 
+  /** What was gathered of the missions goes now, and not in its own time. */
+  tellMissionsNow(): void { this._missions.tellNow() }
+
   get socketCount(): number {
     return this._socks.size
   }
