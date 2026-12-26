@@ -27,6 +27,12 @@ describe('what comes after an Intent, line by line', () => {
     expect(linesTaken(left, [], { sent: 3, asked: 3 })).toEqual(left)
   })
 
+  it('and when two of them say the same line: one of the two is of the line that nobody said', () => {
+    const left = linesLeft(LINES, LINES)
+    expect(linesTaken(left, [[1], [1], [3]], { sent: 3, asked: 3 })).toEqual(left)
+    expect(linesTaken(left, [[1], [1]], { sent: 2, asked: 3 }).map(({ number }) => number)).toEqual([1])
+  })
+
   it('tells its agent what to write, from which step on, and never to send the one that is there', () => {
     const asked = restAsked({ id: 12, title: 'Export customers', step: 1, next: 2, left: linesLeft(LINES, LINES) })
     for (const words of ['"Export customers"', '1. Import them from a file.\n2. Send the list by mail.', 'Spec 12 is step 1 just as it stands', 'never send it again', 'from step 2 on', 'plan: a short name for the whole, steps: [{ step: 2, takes: [1], title, … }]', 'each thing in their words']) expect(asked).toContain(words)
@@ -35,6 +41,9 @@ describe('what comes after an Intent, line by line', () => {
     expect(goesOn).toContain('{ steps: [{ step: 4, takes: [3], title, … }] }')
     expect(goesOn).not.toContain('a short name')
     expect(goesOn).not.toContain('1. Import')
+    // One of the steps that are there may be of that line.
+    expect(goesOn).toContain('may be of one of them: send that one with keep: true and takes')
+    expect(asked).not.toContain('may be of one of them')
   })
 
   it('tells it what is left, or that it may be saying the same twice', () => {

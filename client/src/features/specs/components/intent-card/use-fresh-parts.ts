@@ -40,10 +40,12 @@ export function useInFront(root: RefObject<HTMLElement | null>): boolean {
   return inFront
 }
 
+/** Of what comes after it, a line that went is a step of its plan now, or something it does: the ones that are left say what they said. */
+const isLeftOf = (text: string, had: string): boolean => { const lines = had.split('\n'); return text.split('\n').every((line) => lines.includes(line)) }
 /** Whether a part of a card appeared, or was reworded, since the person last had the card in front. Until they have, it is simply what it says. */
 export function freshOf(card: string, [part, text]: CardPart): Fresh {
   const seen = cards.get(card)?.parts, known = seen?.get(part)
-  if (!seen || known?.text === text) return null
+  if (!seen || known?.text === text || (known && part === 'later' && isLeftOf(text, known.text))) return null
   if (known) return 'changed'
   // The same words under another name are not new: the recommended answer they have read, now chosen.
   const family = part.slice(0, part.indexOf(':') + 1)

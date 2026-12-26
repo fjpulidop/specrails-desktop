@@ -10,12 +10,13 @@ export interface LineLeft { number: number; text: string }
 export const linesLeft = (asked: readonly string[], later: readonly string[] = []): LineLeft[] => asked.flatMap((text, at) => later.includes(text) ? [{ number: at + 1, text }] : [])
 
 /**
- * The lines that some steps are of. They say it (`takes`), by number or in their words; when none of them says so, as many
- * new steps as lines there were are all of them. `sent`: the new ones that came since it was asked for.
+ * The lines that some steps are of. They say it (`takes`), by number or in their words; when none of them says so, or two say
+ * the same line, as many new steps as lines there were are all of them. `sent`: the new ones that came since it was asked for.
  */
 export function linesTaken(left: readonly LineLeft[], takes: readonly unknown[], { sent, asked }: { sent: number; asked: number }): LineLeft[] {
-  const named = takes.flatMap(each => Array.isArray(each) ? each : [each]).map(each => String(each).trim()), taken = left.filter(({ number, text }) => named.includes(String(number)) || named.includes(text))
-  return taken.length ? taken : sent >= asked ? [...left] : []
+  const named = takes.map(each => (Array.isArray(each) ? each : [each]).map(one => String(one).trim()))
+  const times = left.map(({ number, text }) => named.filter(names => names.includes(String(number)) || names.includes(text)).length)
+  return sent >= asked && (times.some(count => count > 1) || !times.some(count => count)) ? [...left] : left.filter((_, at) => times[at])
 }
 
 const listed = (lines: readonly LineLeft[]): string => lines.map(({ number, text }) => `${number}. ${text}`).join('\n')
@@ -27,6 +28,7 @@ export function restAsked({ id, title, step, next, left, plan }: RestToWrite): s
   return [
     `The user wants what comes after Spec ${id}, "${title}", defined now too, all of it as one plan. These lines have no step yet:`, listed(left),
     `Spec ${id} is step ${step} just as it stands, with all they did on it: never send it again, also if they agree to it meanwhile. Write each line as a step, in this order, from step ${next} on: specrails_mission(intent) with input { ${plan === undefined ? 'plan: a short name for the whole, ' : ''}steps: [{ step: ${next}, takes: [${left[0]?.number ?? 1}], title, … }] }, four to a call at most. takes says which lines a step is of: one takes two only when neither is worth building alone.`,
+    ...(next > step + 1 ? ['A step that is there already may be of one of them: send that one with keep: true and takes, instead of writing it twice.'] : []),
     'Each is a whole Intent. Look in the project at what its line needs and you have not opened yet. What they named for it is in its criteria, each thing in their words, with the ways in and the cases they told you of. Ask them only what you could not start without.',
     'When all are in, tell them in two lines what the plan is now. The cards say the rest.',
   ].join('\n')
