@@ -263,7 +263,9 @@ It is never something that the agent said. Older engines give the error as the l
 A new code goes in `failed-turn.ts`, in `turnEnd` of the eight `client/src/locales/*/agent.json` and `endWords`
 ([turn-work.ts](../../../client/src/features/missions/lib/turn-work.ts)), and in `end` of the eight
 `server/mcp/v2/i18n/*/missions.json` and [turn-end.ts](../../mcp/v2/core/turn-end.ts). Whoever does not know it says that
-the turn failed, with the detail.
+the turn failed, with the detail. The supervisor of a rail reads the code of the row too
+([last-turn-failure.ts](runtime/last-turn-failure.ts)): one that only the person puts right goes there, so that it does
+not send the agent to try again and again.
 
 ## Input delivery
 
