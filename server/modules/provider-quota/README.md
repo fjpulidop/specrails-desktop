@@ -12,7 +12,7 @@ the read-only HTTP view. The client feature is
 | --- | --- |
 | Core session `provider.rate-limit` (contract 5.14) | `SessionHostRegistry` `onRateLimit` (composition in `server/index.ts`) |
 | Claude `rate_limit_event` of turns Desktop spawns itself | live line handlers (missions, the CLI spawn lifecycle) through [stream-observer](runtime/stream-observer.ts); never replays of stored logs |
-| Provider prose ("You've hit your session limit · resets 3am (Europe/Madrid)") | `server/provider-limit.ts` classifier, kept as the fallback for providers/versions without the typed event; [resolveResetText](domain.ts) turns the words into an instant when they pin one down |
+| Provider prose ("You've hit your session limit · resets 3am (Europe/Madrid)") | `server/provider-limit.ts` classifier, kept as the fallback for providers/versions without the typed event; [resolveResetText](domain.ts) turns the words into an instant when they pin one down (a day without its year is the nearest one) |
 | Subscription usage (OAuth / app-server) | read lazily from the usage service; observed reports also update its rows (no extra polling) |
 
 ## Rules
