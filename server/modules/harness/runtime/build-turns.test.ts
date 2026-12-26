@@ -14,6 +14,8 @@ import { presentIntent } from './intent-service'
 import { storeVerification, writeSpecWorkspace } from './spec-workspace'
 import { startBuild, type BuildStartDeps } from './start-build'
 import { allAccepted } from '../../accepted-commands/__fixtures__/all-accepted'
+import { resetBrowseToolForTests } from '../../browser/runtime/run-browse-tool'
+import { runPortLeases } from '../../terminals/runtime/run-port-leases'
 import { PERSON } from '../../specs/domain/spec-history'
 
 let root: string, env: BuildEnv
@@ -103,6 +105,11 @@ describe('a conversation that builds a Spec', () => {
     const [, driver] = /cp "([^"]+page\.mjs)"/.exec(told)!
     expect(fs.readFileSync(driver!, 'utf8')).toContain('export async function openPage')
     expect(fs.readdirSync(checkout).sort()).toEqual(['.git', 'index.html', 'package.json'])
+    // The browser of Specrails is told where its shell has it, and nowhere else.
+    expect(told).not.toContain('SPECRAILS_BROWSE')
+    resetBrowseToolForTests('/tools/specrails-browse')
+    const ports = vi.spyOn(runPortLeases, 'env').mockImplementation(where => where === checkout ? { PORT: '4310' } : {} as Record<string, string>)
+    try { expect(context().forConversation('conv-1')!.briefing).toContain('your shell has "$SPECRAILS_BROWSE" (--help)') } finally { resetBrowseToolForTests(); ports.mockRestore() }
   })
 
   it('gets a new session, told the Spec again, when the old one can no longer serve it', async () => {

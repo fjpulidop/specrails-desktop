@@ -134,6 +134,9 @@ describe('the Spec as its builder first reads it', () => {
     expect(specBriefing(spec(), DEFAULT_SPEC_RULES, { page: { has: 'test/page.mjs' } })).toContain('The tests of this project open its pages with test/page.mjs. It runs the page')
     for (const does of ["press('Add', { in: 'Iron pan' })", 'times: 2 is a double click', "enter('Email')", 'page.see(', "appears('Ready')"]) expect(ready, does).toContain(does)
     expect(specBriefing(spec(), DEFAULT_SPEC_RULES)).not.toContain('page.mjs')
+    // The browser of Specrails is told only where the shell has it: told as something that may be there, it is looked for.
+    expect(specBriefing(spec(), DEFAULT_SPEC_RULES, { looks: true })).toContain('your shell has "$SPECRAILS_BROWSE" (--help)')
+    for (const text of [BUILD_INSTRUCTIONS, specBriefing(spec(), DEFAULT_SPEC_RULES)]) expect(text).not.toContain('SPECRAILS_BROWSE')
   })
 
   it('says which files there are, all of them while they are few: whoever starts reads what they need at once', () => {

@@ -51,8 +51,8 @@ In your shell:
 - Write only inside your worktree, and only the work: what you keep for yourself (a clone, notes, logs, helper scripts) goes in the system's temporary folder. Specrails verifies and delivers everything in the checkout.
 - A test that waits for something (a page, a server, an answer) has a limit of its own, of some ten seconds, given to whatever runs the tests (not every computer has a timeout command): one that hangs then says which. No command waits for somebody to type. One that takes long goes to the background: go on meanwhile.
 - What your shell does not let a test do (open a browser, listen on a port), do not go round: prove runs that test outside of it and says how it ended.
-- "$SPECRAILS_BROWSE" --help, when it is set, shows you a page as a browser draws it: it presses, fills in and reads by name, and takes captures. The project's tests cannot count on it. A whole browser that you or a test start by hand (Chrome, Chromium) goes with a profile of its own, --use-mock-keychain and --password-store=basic: without them the system asks the person for a password in the middle of their work.
-- What keeps running (the app's dev server, a watcher) starts with specrails_system background (op start, options { command, confirmed: true }): it runs in your worktree, and the person sees it in the mission's Processes and can stop it. Never leave a process running from your shell (&, nohup).
+- A whole browser that you or a test start by hand (Chrome, Chromium) goes with a profile of its own, --use-mock-keychain and --password-store=basic: without them the system asks the person for a password in the middle of their work.
+- What keeps running (the app's dev server, a watcher) starts with specrails_system background (op start, options { command, confirmed: true }), and you stop it with op kill, id its pid: it runs in your worktree, and the person sees it in the mission's Processes and can stop it. Never leave a process running from your shell (&, nohup).
 - Open only the images you need, one at a time.
 
 When something stops you:
@@ -132,6 +132,8 @@ export interface BriefingFacts {
   there?: { folders: readonly string[]; count: number; isAll: boolean }
   /** What drives the pages of the project in its tests: a file of its own that does already, or one ready to be copied. */
   page?: { has: string } | { ready: string }
+  /** Its shell has the browser of Specrails, to look at a page as it is drawn. */
+  looks?: boolean
   /** Who reads it defined the Spec in this same conversation, and still has in front what it read then. */
   goesOn?: boolean
 }
@@ -146,6 +148,8 @@ const pageText = (page: NonNullable<BriefingFacts['page']>): string => `${'has' 
   page.see('Total 31.95 €')                     // also gone('…'), see('…', { in: 'Ana' }), text({ in }), value('Email'), options('Delivery'), can('Pay')
   await page.appears('Ready')                   // also go('/orders'), reload(), back(), open('/') for a second tab
 Every step sets off the events that a browser does, waits for the answers the page asks for, and fails saying what the page shows: there is no need to read how.`
+/** Told only where it is there: whoever reads "when it is set" goes to see whether it is. */
+const LOOKS_TEXT = `To see a page as a browser draws it, your shell has "$SPECRAILS_BROWSE" (--help): it presses, fills in and reads by name, and takes captures. The project's tests cannot count on it.`
 const PLACE_MARK = { changed: ' [changed since: read it]', 'not-in-copy': ' [seen with changes that are not in your copy]' } as const
 const placeText = (place: FoundPlace, facts: BriefingFacts): string => { const now = facts.place?.(place); return `${place.repositoryId ? `${place.repositoryId}: ` : ''}${place.path}${place.symbol ? ` (${place.symbol})` : ''}: ${place.why}${now ? PLACE_MARK[now] : ''}` }
 
@@ -185,7 +189,7 @@ export function specBriefing(record: SpecRecord, rules: SpecRules, facts: Briefi
       list('The commands of the project, as its files name them (nobody has tried them)', (found?.commands ?? []).filter(command => !facts.worked?.includes(command))),
     ]),
     list('Commands seen to work here', facts.worked ?? []),
-    facts.page ? pageText(facts.page) : '',
+    facts.page ? pageText(facts.page) : '', facts.looks ? LOOKS_TEXT : '',
     list(FILES_WITH_IT, facts.files ?? []),
     'Rules:\n' + rulesText(rules),
   ].filter(Boolean).join('\n\n')

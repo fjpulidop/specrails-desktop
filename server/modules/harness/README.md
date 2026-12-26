@@ -320,8 +320,8 @@ in turns of the agent. What keeps it so:
   review; what changed is read by a check, with the whole of any criterion that nothing showed when it was read.
 - **What is needed to try a page is there.** `page.mjs` ([browser](../browser/README.md)) opens the pages of a project in its own
   tests, as whoever visits them does, and one line of `$SPECRAILS_BROWSE` presses, writes and says what is seen. Nobody writes a
-  browser for each Spec. The first turn says it, with the commands that were seen to work: only the ones that a
-  machine ran here and saw pass (`seenToWork`).
+  browser for each Spec. The first turn says each only where it is there (what may be there is looked for, and that costs a
+  call), with the commands that were seen to work: only the ones that a machine ran here and saw pass (`seenToWork`).
 - **Its plan is a list and a number.** `plan` once with its steps, and then only `now`, beside any other
   call. The steps it never said it was at come in the answer of the delivery, and are not closed as done.
 - **Builder and reviewer read the same bar** (`PROOF_BAR` in [instructions.ts](domain/instructions.ts)): a
