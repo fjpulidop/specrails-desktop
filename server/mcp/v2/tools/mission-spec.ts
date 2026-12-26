@@ -75,7 +75,9 @@ async function ask(ctx: McpToolContext, method: 'POST' | 'PUT', path: string, bo
     // It carries the name the person gave that computer: said on one line, as everything from elsewhere.
     const elsewhere = typeof data.error === 'string' && Object.hasOwn(ELSEWHERE, data.error) ? ELSEWHERE[data.error] : null
     const details = Array.isArray(data.details) ? ' ' + data.details.filter((item): item is string => typeof item === 'string').join(' ') : ''
-    throw new McpToolError(error.status === 404 ? 'not_found' : 'conflict', elsewhere ? `Rejected: ${inLine(detail, 300)}${elsewhere}` : `Rejected: ${detail}${details}`)
+    // Sent back to what the person wrote: nothing failed, and the mission shows it so.
+    const isTheirs = data.error === 'person-only' ? { backendCode: data.error } : {}
+    throw new McpToolError(error.status === 404 ? 'not_found' : 'conflict', elsewhere ? `Rejected: ${inLine(detail, 300)}${elsewhere}` : `Rejected: ${detail}${details}`, isTheirs)
   }
 }
 

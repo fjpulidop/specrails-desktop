@@ -7,6 +7,7 @@ import fs from 'fs'
 import os from 'os'
 import path from 'path'
 import type { FolderGap } from '../../../build-base'
+import { canonicalPath } from '../../../repo-lock'
 import { defaultGitRunner, type GitRunner } from '../../../worktree-manager'
 import type { ProjectRepository } from '../../../project-repositories'
 import { resolveSafePath } from '../../code/runtime/code-explorer-router'
@@ -18,9 +19,8 @@ export type LookedAtRepository = Pick<ProjectRepository, 'id' | 'name' | 'path' 
 /** A line, or some lines, named after a file. */
 const LINES = /(?::\d+(?:[-:]\d+)*|#L\d+(?:-L?\d+)?)$/
 const isHere = (root: string, relative: string): boolean => { const file = resolveSafePath(root, relative); return file !== null && fs.existsSync(file) }
-const realOf = (folder: string): string => { try { return fs.realpathSync(folder) } catch { return folder } }
 /** The two names a repository's folder may have: as it was added, and without links. */
-const rootsOf = (repository: LookedAtRepository): string[] => [...new Set([repository.path, realOf(repository.path)])]
+const rootsOf = (repository: LookedAtRepository): string[] => [...new Set([repository.path, canonicalPath(repository.path)])]
 /** A file, or one inside it when it names a folder. */
 const holds = (named: string, file: string): boolean => file === named || file.startsWith(`${named.replace(/\/+$/, '')}/`)
 const inPosix = (relative: string): string => relative.split(path.sep).join('/').replace(/\/+$/, '')
@@ -43,7 +43,7 @@ export function placeIn(repositories: readonly LookedAtRepository[], gaps: reado
   /** The repository a file is of, among the ones that hold it: as it was written first, and where a link leads after. */
   const innermost = (repository: LookedAtRepository, relative: string): { repository: LookedAtRepository; relative: string } => {
     const file = path.join(repository.path, relative)
-    for (const whole of [file, realOf(file)]) {
+    for (const whole of [file, canonicalPath(file)]) {
       const nearest = repositories.flatMap(each => rootsOf(each).map(root => ({ repository: each, relative: path.relative(root, whole) }))).filter(held => isUnder(held.relative)).sort((a, b) => a.relative.length - b.relative.length)[0]
       if (nearest && nearest.repository !== repository) return nearest
     }

@@ -64,13 +64,15 @@ export function workKindOf(tool: string, input?: unknown): WorkKind | 'plan' {
 const CUT_BY_A_STOP = /^(The user doesn't want to proceed with this tool use\.|\[Request interrupted by user)/
 
 /**
- * How a call ended. Providers tell as an error that Specrails held it until the person agrees and that it was stopped, but
- * nothing failed. The output can be cut short, so it is matched, not parsed.
+ * How a call ended. Providers tell as an error that Specrails held it until the person agrees, that it sent the agent back
+ * to what the person wrote, and that it was stopped, but nothing failed. The output can be cut short, so it is matched, not
+ * parsed.
  */
 export function callOutcome({ name, isError, output }: { name: string; isError?: boolean; output?: string | null }): Exclude<CallState, 'running'> {
   if (!isError) return 'done'
   if (CUT_BY_A_STOP.test(output ?? '')) return 'cut'
-  return OWN_TOOL.test(name) && /\\?"code\\?"\s*:\s*\\?"confirmation_required\\?"/.test(output ?? '') ? 'asked' : 'failed'
+  const held = OWN_TOOL.test(name) ? /\\?"(?:code|backendCode)\\?"\s*:\s*\\?"(confirmation_required|person-only)\\?"/.exec(output ?? '')?.[1] : undefined
+  return held === 'confirmation_required' ? 'asked' : held ? 'done' : 'failed'
 }
 
 type Json = Record<string, unknown>

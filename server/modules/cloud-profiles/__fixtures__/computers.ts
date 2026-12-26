@@ -2,6 +2,7 @@
  * Whole computers for tests: the service, its session and its database, with the projects of each kept in memory.
  * They talk to one fake cloud. `restart()` is the same computer after closing Specrails: only what is written is left.
  */
+import { afterEach } from 'vitest'
 import { initDesktopDb, addProject } from '../../../desktop-db'
 import type { DbInstance } from '../../../db'
 import { bindMissionHomes, missionHome, missionsElsewhere, setMissionHome, settleMissionHome, type MissionHome } from '../../agents/runtime/mission-home'
@@ -25,6 +26,9 @@ import { ProjectMissions, missionsOf, type Missions } from './missions'
 const CALLBACK = 'http://127.0.0.1:4200/api/cloud/callback'
 const copy = <T>(value: T): T => structuredClone(value)
 const STARTED = ['building', 'stopped', 'delivered'], OVER = ['closed', 'discarded']
+/** None goes on after its test: the timer that it sets by itself would be one of the next test, which moves its own and waits for them. */
+const open = new Set<CloudProfiles>()
+afterEach(async () => { const left = [...open]; open.clear(); await Promise.all(left.map(cloud => cloud.stop())) })
 
 /** A project in memory. `documents` is what its files say, already without what never travels. */
 export class MemoryProject implements ProjectFiles {
@@ -286,6 +290,7 @@ export function testComputer(name: string, server: FakeCloud, handover?: CloudPr
         },
       },
     })
+    open.add(service)
     return service
   }
   const self: TestComputer = {

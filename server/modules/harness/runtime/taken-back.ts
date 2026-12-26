@@ -9,6 +9,7 @@
 import path from 'path'
 import type { SpecRecord } from '../../specs/domain/spec-record'
 import { listSpecRecords } from '../../specs/runtime/spec-record-store'
+import { messageOf } from './harness-failure'
 import { forgetSpecWorkspace, readSpecWorkspace, readTakenBack, writeTakenBack, type SpecWorkspace, type TakenBack } from './spec-workspace'
 
 type Checkout = SpecWorkspace['repositories'][number]
@@ -29,7 +30,6 @@ export interface TakenBackPorts {
   remove: (checkout: Checkout) => Promise<void>
 }
 
-const messageOf = (error: unknown): string => error instanceof Error ? error.message : String(error)
 const same = (a: string, b: string): boolean => path.resolve(a) === path.resolve(b)
 const isOf = (projectHome: string, id: number, at: string): boolean => !!readSpecWorkspace(projectHome, id)?.repositories.some(checkout => same(checkout.path, at))
 /** Nobody is building it: it works nowhere, whatever is written of where it did. */

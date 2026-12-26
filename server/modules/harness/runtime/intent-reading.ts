@@ -16,6 +16,7 @@ import { SPECRAILS, type ChangeAuthor } from '../../specs/domain/spec-history'
 import { SpecRecordError, openMarks, saveSpec, unwrittenWays, type ReaderMark, type SpecRecord } from '../../specs/domain/spec-record'
 import { changeSpec, loadSpec, refuseRenumbered, specHash, type SpecChange, type SpecRecordsEnv } from '../../specs/runtime/spec-records'
 import { toldApart, type NextStep } from '../domain/intent-answer'
+import { messageOf } from './harness-failure'
 import { getDefiningHost } from './harness-hosts'
 import { canBeRead, checkIntent, intentUnread, missionOf, standingOf, whyUnread, type IntentStanding, type ReaderDeps } from './intent-service'
 import { intentKey, isUnderWay, noteUnderWay, whenRead } from './intent-shown'
@@ -91,7 +92,6 @@ function wait(cycle: Cycle, ms: number): void {
   cycle.timer = setTimeout(() => goOn(cycle), ms)
   cycle.timer.unref?.()
 }
-const messageOf = (error: unknown): string => error instanceof Error ? error.message : String(error)
 const complain = ({ id }: Pick<Place, 'id'>, what: string) => (error: unknown): void => { console.error(`[harness] ${what} (Spec ${id}):`, error) }
 function announce(place: Place, change: SpecChange): void {
   try { place.onStep(change) } catch (error) { complain(place, 'a change could not be announced')(error) }

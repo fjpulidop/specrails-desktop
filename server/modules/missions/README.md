@@ -202,6 +202,19 @@ undoing or changing anything. A way of saying it that is missing goes in its lin
 of [person-yes-words.ts](domain/person-yes-words.ts), with a message of its own
 in the tests.
 
+People tell things around a yes, and what they tell is made of words that are not
+in those lines. So "not today", "my partner says" or "later" take a yes back when
+they are said of it, in clauses that are understood whole, and leave it at `look`
+when they are part of what they tell. A reason ("so the others can see it") and a
+deadline ("before Friday") never hold it.
+
+To choose is to answer: "on its own", "here with me" or "just save it for later"
+are what is said to an agent that asks which way to have it built. They count to
+build or to save, and never to deliver; which one it is, the agent knows, for it
+asked. So does "can you just save it?", which to deliver is a question. What
+stays on this computer is taken back with a press, and there the way they choose
+is enough for a second reading wherever it is in what they tell.
+
 What has no name in those words (to throw a Spec away, to close it, to erase
 something for good) goes through `readOrder`: a yes, or an order that the agent
 reads whole once more, and never a question nor a "no". It counts only in the
