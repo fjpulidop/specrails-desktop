@@ -144,7 +144,7 @@ describe('defining a Spec', () => {
   it('leaves to the person the recommended answer that was only a guess', async () => {
     const asks = [{ question: 'Who can export?', options: [{ text: 'Only the owner', recommended: true }, { text: 'Everybody' }] }, { question: 'Which separator?', options: [{ text: 'Semicolon', recommended: true }, { text: 'Comma' }] }]
     const { record } = presentIntent(PERSON, env, { conversationId: 'conv-1' }, { ...INTENT, openQuestions: asks }, 'agent')
-    answers = [JSON.stringify({ marks: [], taken: [{ question: 'Q1', for: '', most: false }, { question: 'Q2', for: 'we open it with Excel in Spanish', most: true }] })]
+    answers = [JSON.stringify({ marks: [], taken: [{ question: 'Q1', words: '', project: '', most: false }, { question: 'Q2', words: 'we open it with Excel in Spanish', project: '', most: false }] })]
     const read = await checkIntent(env, record.id, deps())
     expect(read.record.openQuestions.map(item => item.options!.map(option => option.recommended === true))).toEqual([[false, false], [true, false]])
     // It was read with what stayed: nothing is left to read because of it.
