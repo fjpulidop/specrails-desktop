@@ -10,8 +10,8 @@ import path from 'path'
 import type { Request, Response } from 'express'
 import { SpecRecordError, type SpecMode, type SpecRecord } from './modules/specs/domain/spec-record'
 import { aboutToStart } from './modules/harness/runtime/about-to-start'
-import { shownIntent, summaryOf } from './modules/harness/runtime/intent-shown'
-import { SpecNotFoundError, buildOfConversation, intentsBeside, planGoneWith, specOfConversation, type SpecSummary } from './modules/specs/runtime/spec-records'
+import { shownIntent, specsOfMission, summaryOf } from './modules/harness/runtime/intent-shown'
+import { SpecNotFoundError, buildOfConversation, type SpecSummary } from './modules/specs/runtime/spec-records'
 import { readSpecRecord } from './modules/specs/runtime/spec-record-store'
 import { amendByAgent, decide, leaveRemarks, markFilledIn, proofsToRun, prove, specState, verifiedCommands, verify, type BuildEnv } from './modules/harness/runtime/build-service'
 import { amendmentInputs, decisionInputs, deliveryAnswer, leftInputs, proofInputs, refusedProofs } from './modules/harness/runtime/build-input'
@@ -20,7 +20,7 @@ import { deliveryEnded, type DeliveryAnswer } from './modules/harness/domain/del
 import { coreVerification } from './modules/harness/runtime/core-verification'
 import { specStateEffects } from './spec-state-effects'
 import { HarnessFailure } from './modules/harness/runtime/harness-failure'
-import { intentUnread, missionOf } from './modules/harness/runtime/intent-service'
+import { intentUnread } from './modules/harness/runtime/intent-service'
 import { DEFAULT_WAIT_MS, endHeard, endOfJob, runningJob, specJobs, startOrJoin } from './modules/harness/runtime/running-jobs'
 import { stopByHand } from './modules/harness/runtime/stop-build'
 import { hadInFront, yesOn } from './modules/harness/runtime/kept-agreements'
@@ -419,16 +419,12 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
   }
 
   // GET /:projectId/conversations/:conversationId/spec: the Spec a conversation is defining, has saved or is building, and where its checkouts are; null when it has none, as most do.
-  // `build`: the one that it built last, when that is another: whoever builds goes on with it (its pull request's checks fail) while the next one is defined.
-  // Its summary says the mission it is in, which for a step of a plan is the plan's: another one, when that took it up. `plan`: the whole plan that went there from this one.
-  // `beside`: the other Intents that it is defining.
+  // `plan`: the plan that went with it to another one. `beside`: the other Intents it is defining. `build`: the one that it built last, when that is another: whoever builds goes on with it (its pull request's checks fail) while the next one is defined.
   router.get('/:projectId/conversations/:conversationId/spec', (req: Request, res: Response) => {
-    const env = envOf(req), conversationId = String(req.params.conversationId)
-    const record = specOfConversation(env, conversationId), build = buildOfConversation(env, conversationId)
-    if (!record) { res.json(null); return }
-    const plan = planGoneWith(env, conversationId, record), beside = intentsBeside(env, conversationId, record)
+    const env = envOf(req), conversationId = String(req.params.conversationId), shown = specsOfMission(env, conversationId), build = buildOfConversation(env, conversationId)
+    if (!shown) { res.json(null); return }
     const placeOf = ({ id }: { id: number }) => ({ id, repositories: (checkoutsInUse(env.projectHome, id)?.repositories ?? []).map(({ id: repository, name, path: folder }) => ({ id: repository, name, path: folder })) })
-    res.json({ ...placeOf(record), state: record.state, summary: { ...summaryOf(env, record), conversationId: missionOf(env, record) }, ...(plan ? { plan: { id: plan.id, name: plan.name, conversationId: plan.conversationId } } : {}), ...(beside.length ? { beside: beside.map(each => summaryOf(env, each)) } : {}), ...(build && build.id !== record.id ? { build: placeOf(build) } : {}) })
+    res.json({ ...shown, ...placeOf(shown), ...(build && build.id !== shown.id ? { build: placeOf(build) } : {}) })
   })
 
   /** Why no rail of this project may work now: a spending limit of the project or of the app is used up. */
