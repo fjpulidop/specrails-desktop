@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { clockText } from '../../../../server/mcp/v2/core/lang'
 import { documentName, type Json, type JsonObject } from '../../../../server/modules/cloud-profiles/domain/contract'
 import type { Reply } from '../answers'
 import { ATLAS, at, atlas, brisa, LAPTOP, LOGIN_MISSION, LOST, NOW, OLD_MISSION, RESET_MISSION, spendOf, STUDIO } from './documents'
@@ -238,7 +239,7 @@ describe('every answer', () => {
 
   it('says how a computer that is not seen left things, not how they are', async () => {
     const { ask } = all({}, { computers: COMPUTERS.map(computer => ({ ...computer, lastSeenAt: at(-600) })) })
-    expect(ok(await ask('specs', { action: 'get', ref: 'spec:atlas/2' })).state).toMatchObject({ hold: { reason: expect.stringContaining('last seen at 2026-03-02T00:00Z') as string } })
+    expect(ok(await ask('specs', { action: 'get', ref: 'spec:atlas/2' })).state).toMatchObject({ hold: { reason: `${ELSEWHERE} That computer was last seen: ${clockText('en', at(-600))}.` } })
     expect(ok(await ask('overview', { action: 'app' })).data).toMatchObject({ counts: { missionsRunning: 0 } })
   })
 })
