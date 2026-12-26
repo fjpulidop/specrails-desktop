@@ -143,14 +143,14 @@ export function specRecordActions(target: Target) {
     const limitSpent = typeof body.limitSpent === 'string' && body.limitSpent ? body.limitSpent : undefined
     return result({ rails: rows.map(item => ({ ...item, ref: formatRef('spec', item.id as number, row.slug), ...elsewhereHold(ctx, cloud.spec(Number(item.id))) })), capacity: body.capacity, ...(limitSpent ? { limitSpent } : {}), ...profileField(cloud.profile) }, { summary: counted(ctx, 'specs.summary.rails', row, rows.length), ...(limitSpent ? { warnings: [limitSpent] } : {}), untrusted: untrusted('/data/rails/*/step/text', ...cloudPointers(cloud, '/data/rails/*/title', '/data/rails/*/hold/reason')) })
   }
-  /** One summary per Spec of the project that has a record; with options.conversation, only the Spec that mission is about, and the plan (`plan`) that went from it to another one with that Spec. Anyone may ask. */
+  /** One summary per Spec of the project that has a record; with options.conversation, only the Spec that mission is about, with the plan (`plan`) that went from it to another one, and then the other Intents it is defining. Anyone may ask. */
   const summaries = async (ctx: V2CallContext, args: Row): Promise<unknown> => {
     const row = ctx.v2.project(args), cloud = await cloudProject(ctx, row)
     const conversation = optionsOf(args).conversation
     let rows: Row[]
     if (typeof conversation === 'string' && conversation) {
-      const { summary, plan } = await api(ctx, 'GET', `${base(row)}/conversations/${encodeURIComponent(conversation)}/spec`)
-      rows = summary ? [{ ...asRecord(summary), ...(plan ? { plan } : {}) }] : []
+      const { summary, plan, beside } = await api(ctx, 'GET', `${base(row)}/conversations/${encodeURIComponent(conversation)}/spec`)
+      rows = summary ? [{ ...asRecord(summary), ...(plan ? { plan } : {}) }, ...(Array.isArray(beside) ? beside as Row[] : [])] : []
     } else {
       const body = await api(ctx, 'GET', `${base(row)}/spec-records`)
       rows = Array.isArray(body.records) ? body.records as Row[] : []

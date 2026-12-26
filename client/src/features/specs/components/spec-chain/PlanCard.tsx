@@ -32,7 +32,7 @@ import { useQuestionPlaces, type QuestionPlaces } from '../intent-card/use-quest
 import { useCommandConsent } from '../spec-panel/CommandsElsewhere'
 import { useSpecAction, useTellNeeds } from '../spec-panel/spec-actions'
 import { useBuildableRepositories } from '../spec-panel/SpecRepositories'
-import { useCannotBuild } from '../spec-panel/use-cannot-build'
+import { bareRepositories, useCannotBuild } from '../spec-panel/use-cannot-build'
 import { stateLabel } from '../spec-panel/spec-words'
 import { useChainChanges } from './chain-changes'
 import { ChainLaunchDialog } from './ChainLaunchDialog'
@@ -67,8 +67,7 @@ export function PlanCard({ projectId, chain, onOpenSpec }: { projectId: string; 
   const list = useId(), steps = useRef(new Map<number, PressedStep>())
 
   const standings = useStandingsOf(projectId, order)
-  const bare = new Map(order.flatMap((id) => standings.get(id)?.noCommits ?? []).map((repository) => [repository.id, repository]))
-  const cannotBuild = useCannotBuild(projectId, [...bare.values()], () => Promise.all(order.map((id) => specStandingStore.refresh(projectId, id))))
+  const cannotBuild = useCannotBuild(projectId, bareRepositories(standings), () => Promise.all(order.map((id) => specStandingStore.refresh(projectId, id))))
   const intents = chain.members.filter(({ state }) => state === 'intent')
   const known = chain.members.flatMap(({ id }, index) => { const standing = standings.get(id); return standing?.record.state === 'intent' ? [{ ...standing, step: index + 1 }] : [] })
   const records = known.map(({ record }) => record)

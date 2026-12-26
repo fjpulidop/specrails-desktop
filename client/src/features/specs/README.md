@@ -157,8 +157,12 @@ and one yes for the whole. Afterwards [`ChainCard`](components/spec-chain/ChainC
 launches, holds, renames, dissolves and reorders what has not started, and takes the yes back while nothing is built;
 [`AddToChainDialog`](components/spec-chain/AddToChainDialog.tsx) adds a Spec to one or starts one;
 [`ChainLaunchDialog`](components/spec-chain/ChainLaunchDialog.tsx) sets the rules once for every Spec that
-has not started. A conversation's plan is its newest unfinished chain, or its newest one once it is finished: its mission
-goes on saying how it ended, what is not merged and where it is, until the conversation goes on with another Spec.
+has not started. Where nothing can be built yet, because nobody has committed anything, the card of an Intent, a plan, a
+Spec and a chain say so before they press, and make the first commit
+([`use-cannot-build.ts`](components/spec-panel/use-cannot-build.ts),
+[`use-chain-cannot-build.ts`](components/spec-chain/use-chain-cannot-build.ts)). A conversation's plan is its newest unfinished chain, or its newest one once it is finished: its mission
+goes on saying how it ended, what is not merged and where it is, until the conversation goes on with another Spec. What
+the conversation goes on with while the plan is not finished has an entry of its own in the strip, beside it.
 
 ## Board toolbar
 

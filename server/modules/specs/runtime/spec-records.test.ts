@@ -38,6 +38,18 @@ describe('the Spec a mission is about', () => {
     expect(specOfConversation(env, 'm')).toBeUndefined()
   })
 
+  it('is an Intent apart from the plan it holds before a step of that one, whichever changed last', () => {
+    spec(1, 'intent', 'm', { made: 11, changed: 15 }); spec(2, 'intent', 'm')
+    const chain = (key: string, id: number, over: object = {}) => writeSpecChain(env.projectHome, { ...newChain(key, { name: 'A plan', specs: [id] }, id => ({ id, title: 'One', state: 'intent' }), () => undefined, '2026-12-18T10:00:00.000Z'), ...over })
+    chain('K1', 1, { conversationId: 'm' })
+    expect(specOfConversation(env, 'm')?.id).toBe(2)
+    // In a chain that they made on the board: nothing here shows that one.
+    chain('K2', 2)
+    expect(specOfConversation(env, 'm')?.id).toBe(2)
+    spec(2, 'discarded', 'm')
+    expect(specOfConversation(env, 'm')?.id).toBe(1)
+  })
+
   it('is also one that was agreed to there and is built in another conversation, unless it is a step of a plan', () => {
     spec(1, 'building', 'rail', { origin: 'm' })
     expect([specOfConversation(env, 'm')?.id, buildOfConversation(env, 'm'), specOfConversation(env, 'rail')?.id]).toEqual([1, undefined, 1])

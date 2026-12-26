@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1790 source/build files. Nearby tests are linked where names
+Includes 1791 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -975,6 +975,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [PlanPanel.tsx](../../client/src/features/specs/components/spec-chain/PlanPanel.tsx) · [test](../../client/src/features/specs/components/spec-chain/__tests__/PlanPanel.test.tsx)
 - [PlanStep.tsx](../../client/src/features/specs/components/spec-chain/PlanStep.tsx)
 - [chain-changes.tsx](../../client/src/features/specs/components/spec-chain/chain-changes.tsx)
+- [use-chain-cannot-build.ts](../../client/src/features/specs/components/spec-chain/use-chain-cannot-build.ts)
 
 ## client/src/features/specs/components/spec-merge
 
