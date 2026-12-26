@@ -1,9 +1,9 @@
 /**
- * A Spec that is over leaves its checkouts behind: closed (its delivery was accepted) or
- * discarded. A day after it ended, when nothing else still needs them, they are taken off
- * the disk. What nobody committed goes first to a branch of its own and the Spec's branch
- * stays, so nothing of the work is lost: restoring the Spec and building it again mounts
- * them where its work was (see `mountAgain`).
+ * A Spec that is over leaves its checkouts behind: closed (its delivery was accepted),
+ * discarded, or with its card deleted for good. A day after it ended, when nothing else
+ * still needs them, they are taken off the disk. What nobody committed goes first to a
+ * branch of its own and the Spec's branch stays, so nothing of the work is lost: restoring
+ * the Spec and building it again mounts them where its work was (see `mountAgain`).
  *
  * Still needed, and kept: a checkout another Spec that is not over works in, and the
  * checkout of a chain while any of its Specs is not over (the next one goes on in it).
@@ -28,19 +28,21 @@ export interface CheckoutReleasePorts {
   stopProcesses(specId: number, paths: string[]): Promise<void>
   /** Takes a checkout off the disk. Its branch stays. */
   remove(checkout: Checkout): Promise<void>
+  /** Which Specs have no card any more, on the board or among those that can still be restored. */
+  deletedForGood(): (specId: number) => boolean
   now(): Date
   log?(message: string): void
 }
 
 interface ReleasedCheckouts { specId: number; paths: string[]; setAside: string[] }
 
-const over = (record: SpecRecord | undefined): boolean => record?.state === 'closed' || record?.state === 'discarded'
 const same = (a: string, b: string): boolean => path.resolve(a) === path.resolve(b)
 
 /** The Specs whose checkouts can go now: over for longer than `graceMs`, and nothing else needs what they hold. */
-export function releasableSpecs(projectHome: string, now: Date, graceMs: number = CHECKOUT_GRACE_MS): Array<{ record: SpecRecord; workspace: SpecWorkspace }> {
+export function releasableSpecs(projectHome: string, now: Date, graceMs: number = CHECKOUT_GRACE_MS, deleted: (specId: number) => boolean = () => false): Array<{ record: SpecRecord; workspace: SpecWorkspace }> {
   const records = listSpecRecords(projectHome)
-  const byId = new Map(records.map(record => [record.id, record]))
+  const states = new Map(records.map(record => [record.id, record.state]))
+  const over = (id: number): boolean => { const state = states.get(id); return state === 'closed' || state === 'discarded' || (state !== 'building' && deleted(id)) }
   const chains = listSpecChains(projectHome)
   const workspaces = new Map(records.map(record => [record.id, readSpecWorkspace(projectHome, record.id)]))
   const recent = (record: SpecRecord): boolean => !(now.getTime() - Date.parse(record.updatedAt) >= graceMs)
@@ -50,13 +52,13 @@ export function releasableSpecs(projectHome: string, now: Date, graceMs: number 
     const workspace = workspaces.get(record.id)
     if (!workspace || workspace.released) continue
     const chain = chainOfSpec(chains, record.id)
-    const chainGoesOn = !!chain && chain.specs.some(id => !over(byId.get(id)))
-    if (!over(record) || chainGoesOn || recent(record)) needed.push(...workspace.repositories.map(repository => repository.path))
+    const chainGoesOn = !!chain && chain.specs.some(id => !over(id))
+    if (!over(record.id) || chainGoesOn || recent(record)) needed.push(...workspace.repositories.map(repository => repository.path))
   }
   const out: Array<{ record: SpecRecord; workspace: SpecWorkspace }> = []
   for (const record of records) {
     const workspace = workspaces.get(record.id)
-    if (!workspace || workspace.released || !over(record)) continue
+    if (!workspace || workspace.released || !over(record.id)) continue
     if (workspace.repositories.some(repository => needed.some(path => same(path, repository.path)))) continue
     out.push({ record, workspace })
   }
@@ -73,7 +75,7 @@ export function releasableSpecs(projectHome: string, now: Date, graceMs: number 
 export async function releaseFinishedCheckouts(projectHome: string, ports: CheckoutReleasePorts, graceMs: number = CHECKOUT_GRACE_MS): Promise<ReleasedCheckouts[]> {
   const log = ports.log ?? (() => {})
   let candidates: ReturnType<typeof releasableSpecs>
-  try { candidates = releasableSpecs(projectHome, ports.now(), graceMs) } catch (error) { log(`the Specs could not be read: ${error instanceof Error ? error.message : String(error)}`); return [] }
+  try { candidates = releasableSpecs(projectHome, ports.now(), graceMs, ports.deletedForGood()) } catch (error) { log(`the Specs could not be read: ${error instanceof Error ? error.message : String(error)}`); return [] }
   const gone = new Map<string, string[]>()
   const released: ReleasedCheckouts[] = []
   for (const { record, workspace } of candidates) {
