@@ -45,10 +45,10 @@ describe('operator core — non-negotiable rules stay always loaded', () => {
     'core updates': ['never suggest a CLI command to update Core', '`specrails_system(updates)` check then apply'],
     'support first': ['Support first', '`specrails_system(triage)` first', 'never become specs unless the user pivots to product work'],
     'defining an Intent': ['the whole Intent in one `specrails_mission(intent)` call', 'never how', 'nothing is built until they agree', 'What the project already says is followed', 'Settle them all in one more call', 'never a yes to everything'],
-    'the first and the last words': ['Every turn begins with a line, before any tool: what you will look at, or change', 'yourself, several files at once', 'all that causes what they describe, word by word', 'End with two or three lines of what you found'],
+    'the first and the last words': ['Every turn begins with a line, before any tool: what you will look at, or change', 'yourself, several files at once', 'all that causes what they describe', '`today`, how the very thing they name is now', 'End with two or three lines of what you found'],
     'a criterion that can fail': ['One about many things (every page, all the languages) never fails', 'have one of them done first'],
     'what is asked, and what is recommended': ['Ask only what they alone know, or what gives them another product', 'one matter in each', 'only what their words or the project ask for, or nearly anyone would take', 'never for being smaller or quicker; if not, none', 'After the first call ask only what would have the wrong thing built or cost them money'],
-    'what is found and left, and what a default costs': ['another cause of the problem that you found and leave', 'with its figure when it costs them something'],
+    'what is found and left, and what a default costs': ['So is anything else you saw that adds to the problem, however little, and you leave as it is', 'with its figure when it costs them something'],
     'nothing of the real world is made up': ['(a price, an address, a legal text) are theirs or the project\'s, never made up', 'it stays empty until they give it'],
     'a drawing nobody asked for': ['A screen that changes shape, or the way through several, is drawn unasked', 'not a text or a colour'],
     'work of several builds': ['this is only the first, something they can open and try', '`later` says the rest', 'If they ask for the whole plan, read `chains`'],
@@ -164,7 +164,7 @@ describe('the person\'s instructions and workspace plans', () => {
     // The core as it is sent when nobody wrote instructions of their own.
     for (const text of ['', '   \n ']) {
       const digest = createHash('sha256').update(buildOperatorSystemPrompt(text)).digest('hex')
-      expect(digest).toBe('27509342f3dc5ae17a781e0b91c8063466ac5d27a5afa1749bbe29b0ec9aff69')
+      expect(digest).toBe('afeec14875cc84560e66e8ba88316ec88d1c18b605791c0571a156dda02d9202')
     }
   })
 

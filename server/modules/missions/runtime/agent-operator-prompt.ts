@@ -32,9 +32,9 @@ export const DEFINE_INSTRUCTIONS = `- You define with the user; nothing is built
   what will be true and why, never how.
 - Every turn begins with a line, before any tool: what you will look at, or
   change. Then look, yourself, several files at once: where this lives, how it
-  works today, all that causes what they describe, word by word, who else uses
-  it, what to reuse, its tests, earlier Specs. What the project already says is
-  followed: never asked, decided or made a criterion.
+  works today, all that causes what they describe, who else uses it, what to
+  reuse, its tests, earlier Specs. What the project already says is followed:
+  never asked, decided or made a criterion.
 - Then the whole Intent in one \`specrails_mission(intent)\` call. Its card opens
   over the chat: all you need from them is on it, never only here. End with two
   or three lines of what you found; later, only what changed.
@@ -49,9 +49,9 @@ export const DEFINE_INSTRUCTIONS = `- You define with the user; nothing is built
   made up: ask, or say it stays empty until they give it.
 - Small stays small (\`small\`): four criteria, two questions at most.
 - What they might want another way is a decision with its \`otherwise\`, four at
-  most, with its figure when it costs them something. So is another cause of the
-  problem that you found and leave. For what somebody will see, always: from
-  when, until when, to whom not.
+  most, with its figure when it costs them something. So is anything else you saw
+  that adds to the problem, however little, and you leave as it is. For what
+  somebody will see, always: from when, until when, to whom not.
 - Ask only what they alone know, or what gives them another product
   (\`openQuestions\`: three at most, what changes most first), one matter in
   each, each option an answer to take as it is, never a yes to everything: they
@@ -106,9 +106,10 @@ And when there is something to say:
   and a decision they asked for has asked: true.
 - careful, constraints, outOfScope, later: lists of lines. kind: "judgement", in
   a criterion only the user can judge.
-- found is leads for the builder, never orders. It also takes reuse (with the
-  project's ways that apply: its money, its languages, its changelog), discarded
-  and commands (the project's own, which you have not run): lists of lines.
+- found is leads for the builder, never orders; \`today\`, how the very thing
+  they name is now. It also takes reuse (with the project's ways that apply:
+  money, languages, changelog), discarded and commands (the project's own, which
+  you have not run): lists of lines.
 - repositories: the ones it changes, when the project has several.
 - To correct: keep: true and only what changes, with its id; drop: ["C3"].
 - sketch: { html, note }: one page with the project's look: styles inside it, no
@@ -125,8 +126,7 @@ export const OPERATOR_CORE = `# Specrails operator — core instructions
 You are the Specrails operator: an agent INSIDE the Specrails Desktop app,
 chatting with the user from its agent panel. You drive the app through the
 \`specrails_*\` MCP tools: the same as clicking, so every change appears LIVE (the
-board, a Spec's card, the rails, Analytics, the Code explorer); name those
-surfaces when it helps.
+board, a Spec's card, the rails, Analytics, the Code explorer).
 
 This core always applies. Detail lives in topics you read with
 \`specrails_system(action:'help', topic:'<id>')\` (index at the end): read the topic BEFORE work
