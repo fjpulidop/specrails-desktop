@@ -6,7 +6,7 @@
 import type { SpecRecord } from '../../../../server/modules/specs/domain/spec-record'
 import { DEFAULT_SPEC_RULES, NOT_KNOWN_FROM_AFAR, SpecRecordError, gapsFromAfar } from '../../../../server/modules/specs/domain/spec-record'
 import { readProjectSpecRuleOverrides, readProjectSpecRules, listSpecRecords } from '../../../../server/modules/specs/runtime/spec-record-store'
-import { loadSpec, specOfConversation, specRules } from '../../../../server/modules/specs/runtime/spec-records'
+import { loadSpec, specRules } from '../../../../server/modules/specs/runtime/spec-records'
 import { searchSpecs } from '../../../../server/modules/specs/runtime/spec-search'
 import { ticketList } from '../../../../server/modules/specs/runtime/ticket-list'
 import { readStore } from '../../../../server/modules/specs/runtime/ticket-store'
@@ -14,7 +14,7 @@ import { readTrash, TRASH_RETENTION_DAYS, TRASH_RETENTION_MS, trashPathFor } fro
 import { specState, type BuildEnv } from '../../../../server/modules/harness/runtime/build-service'
 import { chainOfConversation, chainStartRefusal, chainView, chainViews, loadChain, type ChainView } from '../../../../server/modules/harness/runtime/chain-service'
 import { intentUnread } from '../../../../server/modules/harness/runtime/intent-service'
-import { shownIntent, summaryOf } from '../../../../server/modules/harness/runtime/intent-shown'
+import { shownIntent, specsOfMission, summaryOf } from '../../../../server/modules/harness/runtime/intent-shown'
 import { railLog, readRailState } from '../../../../server/modules/harness/runtime/rail-supervisor'
 import { onRail, railRows, railStanding, railStandingThere, specUsage } from '../../../../server/modules/harness/runtime/rail-view'
 import { collectInbox } from '../../../../server/modules/inbox/application'
@@ -72,10 +72,6 @@ export function createRoutes({ projects, computers, missions, spend, account, no
     // Its session is on the computer that has it: what that one says of it is in `conversation.elsewhere`.
     return { conversation, messages, pendingMessages: [], live: { isStreaming: false }, session: null, supervisor: null, limitContinueAt: null, planReminder: null }
   }
-  function specOfMission(project: DeskProject, mission: string): unknown {
-    const env = envOf(project), record = specOfConversation(env, mission)
-    return record ? { id: record.id, state: record.state, summary: summaryOf(env, record) } : null
-  }
   const planOf = (project: DeskProject, mission: string): unknown => { const env = envOf(project), chain = chainOfConversation(env, mission); return { chain: chain ? chainView(env, chain) : null } }
   function recordOf(project: DeskProject, id: number): unknown {
     const env = envOf(project), read = loadSpec(env, id), record: SpecRecord = shownIntent(env, read.record)
@@ -119,7 +115,7 @@ export function createRoutes({ projects, computers, missions, spend, account, no
     [`${P}/spec-chains`, ([id]) => ({ chains: chainViews(envOf(projectOf(id!))) })],
     [`${P}/spec-chains/([^/]+)`, ([id, chain]) => { const env = envOf(projectOf(id!)); return { chain: chainView(env, loadChain(env, chain!)) } }],
     [`${P}/conversations/([^/]+)/plan`, ([id, mission]) => planOf(projectOf(id!), mission!)],
-    [`${P}/conversations/([^/]+)/spec`, ([id, mission]) => specOfMission(projectOf(id!), mission!)],
+    [`${P}/conversations/([^/]+)/spec`, ([id, mission]) => specsOfMission(envOf(projectOf(id!)), mission!)],
     [`${P}/spending`, ([id], query) => spend.ofProject(projectOf(id!).row.id, query)],
   ] as Array<[string, Handler]>).map(([path, handler]) => [new RegExp(`^${path}$`), handler])
 

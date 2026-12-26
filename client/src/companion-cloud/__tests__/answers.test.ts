@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { documentName, type Json } from '../../../../server/modules/cloud-profiles/domain/contract'
+import { documentName, type Json, type JsonObject } from '../../../../server/modules/cloud-profiles/domain/contract'
 import type { Reply } from '../answers'
 import { ATLAS, at, atlas, brisa, LAPTOP, LOGIN_MISSION, LOST, NOW, OLD_MISSION, RESET_MISSION, spendOf, STUDIO } from './documents'
 import { COMPUTERS, deskOf, PROFILE, turnsIn } from './desk-of'
@@ -69,6 +69,17 @@ describe('Specs', () => {
     expect(ok(await ask('specs', { action: 'record', ref: 'spec:atlas/6', options: { op: 'state' } })).data).not.toHaveProperty('notKnown')
     const amended = ok(await ask('specs', { action: 'record', ref: 'spec:atlas/3', options: { op: 'state' } })).data as unknown as { record: { amendments: unknown[] } }
     expect(amended.record.amendments).toMatchObject([{ criterionId: 'C1', reason: 'The list may be long' }])
+  })
+
+  it('are the ones of a mission: the one it is about, and then the other Intents it is defining', async () => {
+    const theme = documentName(ATLAS, 'spec/1' as never), more = (id: number) => ({ [documentName(ATLAS, `spec/${id}` as never)]: { ...atlas()[theme] as JsonObject, mission: LOGIN_MISSION } })
+    const of = async (documents: Record<string, Json>): Promise<unknown[]> => {
+      const { data } = ok(await all(documents).ask('specs', { action: 'record', project: 'atlas', options: { op: 'summaries', conversation: LOGIN_MISSION } })) as unknown as { data: { records: Array<Record<string, unknown>> } }
+      return data.records.map(({ ref, state, conversationId }) => [ref, state, conversationId])
+    }
+    expect(await of({})).toEqual([['spec:atlas/5', 'delivered', LOGIN_MISSION]])
+    expect(await of(more(1))).toEqual([['spec:atlas/1', 'intent', LOGIN_MISSION]])
+    expect((await of({ ...more(1), ...more(11) })).sort()).toEqual([['spec:atlas/1', 'intent', LOGIN_MISSION], ['spec:atlas/11', 'intent', LOGIN_MISSION]])
   })
 
   it('have the rules of the project, and its chains', async () => {

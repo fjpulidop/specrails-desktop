@@ -1911,6 +1911,7 @@
         "../../specs/domain/spec-record",
         "../../specs/runtime/spec-records",
         "./about-to-start",
+        "./intent-service",
         "./kept-agreements",
         "./rest-asked"
       ],
