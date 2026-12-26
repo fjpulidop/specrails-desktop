@@ -849,6 +849,20 @@ describe('a yes in the words of the person', () => {
     expect((await inWords(id, 'sí, guárdalo', 'save', {}, agent(other))).body.record).toMatchObject({ state: 'saved', conversationId: other })
   })
 
+  it('has beside it there the Intent that the mission was defining already: neither is out of sight', async () => {
+    const id = await intent(), other = createAgentConversation(desktopDb, { provider: 'claude', model: 'haiku' }).id, own = await intent({ title: 'Import the customers' }, other)
+    const shown = async () => (await request(app).get(`${api}/conversations/${other}/spec`)).body
+    expect(await shown()).toMatchObject({ id: own })
+    expect(await shown()).not.toHaveProperty('beside')
+    busy.add(other)
+    await post('/spec-intents', { conversationId: other, by: 'agent', spec: id, keep: true, seeing: 'Open the list.' }, agent(other))
+    expect(await shown()).toMatchObject({ id, beside: [{ id: own, state: 'intent', title: 'Import the customers', intent: { stage: expect.any(String) } }] })
+    // One that is a step of the plan the mission holds is seen in the plan.
+    writeSpecChain(projectHomeDir('proj'), { ...newChain('K1', { name: 'Customers', specs: [own, await intent({ title: 'Print the customers' }, '')] }, step => ({ id: step, title: String(step), state: 'intent' }), () => undefined, new Date().toISOString()), conversationId: other })
+    expect(await shown()).toMatchObject({ id })
+    expect(await shown()).not.toHaveProperty('beside')
+  })
+
   it('is one for a whole plan, and only from the mission that made it', async () => {
     const steps = [await intent(), await intent({ title: 'Import the customers' }, '')], other = createAgentConversation(desktopDb, { provider: 'claude', model: 'haiku' }).id
     writeSpecChain(projectHomeDir('proj'), { ...newChain('K1', { name: 'Customers in and out', specs: steps }, id => ({ id, title: String(id), state: 'intent' }), () => undefined, new Date().toISOString()), conversationId: mission })

@@ -90,10 +90,17 @@ export function loadSpec(env: SpecRecordsEnv, id: number): { record: SpecRecord;
   return { record: legacyRecord(ticketOf(env, id), now(env)), persisted: false }
 }
 
-/** The Intent a conversation is defining, if it has one that is not saved yet. The latest wins. One whose card they deleted holds nobody, here and below. */
-export function intentOfConversation(env: SpecRecordsEnv, conversationId: string): SpecRecord | undefined {
-  return listSpecRecords(env.projectHome).filter(record => record.conversationId === conversationId && record.state === 'intent').filter(onBoard(env)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]
+/** The Intents a conversation is defining, not saved yet, the last one to change first. One whose card they deleted holds nobody, here and below. */
+const intentsOf = (env: SpecRecordsEnv, conversationId: string): SpecRecord[] => listSpecRecords(env.projectHome).filter(record => record.conversationId === conversationId && record.state === 'intent').filter(onBoard(env)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+/** The one it is about when none is named. */
+export const intentOfConversation = (env: SpecRecordsEnv, conversationId: string): SpecRecord | undefined => intentsOf(env, conversationId)[0]
+/** Of them, those that are not seen in a plan of its own. */
+function intentsApart(env: SpecRecordsEnv, conversationId: string): SpecRecord[] {
+  const chains = listSpecChains(env.projectHome)
+  return intentsOf(env, conversationId).filter(({ id }) => chainOfSpec(chains, id)?.conversationId !== conversationId)
 }
+/** The other Intents it is defining, beside the Spec it is about. */
+export const intentsBeside = (env: SpecRecordsEnv, conversationId: string, { id }: SpecRecord): SpecRecord[] => intentsApart(env, conversationId).filter(record => record.id !== id)
 
 const latest = (records: SpecRecord[], by: 'updatedAt' | 'createdAt' = 'updatedAt'): SpecRecord | undefined => [...records].sort((a, b) => b[by].localeCompare(a[by]))[0]
 /** The Spec a conversation is building, else the last one it built: with two of them, its turns are about the one at work. */
@@ -124,12 +131,12 @@ function goneFrom(env: SpecRecordsEnv, conversationId: string): SpecRecord | und
  * The Spec a conversation is about, for whoever shows it: the one it builds now, else the Intent it is defining, else
  * the newest of the others: saved, stopped or delivered here, or agreed to here and built in a conversation of its own.
  * With none of them, the one that goes on in another conversation, for this one to say where. Closed and discarded ones
- * are over, and the steps of a plan are shown with their plan.
+ * are over, and the steps of a plan are shown with their plan: an Intent apart from it comes before them.
  */
 export function specOfConversation(env: SpecRecordsEnv, conversationId: string): SpecRecord | undefined {
   const build = buildOfConversation(env, conversationId)
   if (build?.state === 'building') return build
-  const intent = intentOfConversation(env, conversationId)
+  const intent = intentsApart(env, conversationId)[0] ?? intentOfConversation(env, conversationId)
   if (intent) return intent
   const tickets = readStore(env.ticketStorePath).tickets, chains = listSpecChains(env.projectHome)
   const cameFromHere = ({ id }: SpecRecord): boolean => tickets[String(id)]?.origin_conversation_id === conversationId && !chainOfSpec(chains, id)

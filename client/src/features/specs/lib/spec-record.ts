@@ -151,8 +151,8 @@ export interface SpecSummary {
   /** Only while it is an Intent. */
   intent?: IntentView
 }
-/** The Spec of a conversation. `plan`: it went to another conversation, and the whole plan it is a step of with it. */
-export interface ConversationSpec { id: number; state: SpecState; summary: SpecSummary; plan?: { id: string; name: string; conversationId: string } }
+/** The Spec of a conversation. `plan`: it went to another conversation, and the whole plan it is a step of with it. `beside`: the other Intents that the conversation is defining. */
+export interface ConversationSpec { id: number; state: SpecState; summary: SpecSummary; plan?: { id: string; name: string; conversationId: string }; beside?: SpecSummary[] }
 /** The mission a Spec goes on in, when it is not this one: it was defined here, and another one took it up or builds it. */
 export const goesOnIn = ({ conversationId }: Pick<SpecSummary, 'conversationId'>, here: string | null): string | undefined => conversationId && conversationId !== here ? conversationId : undefined
 
