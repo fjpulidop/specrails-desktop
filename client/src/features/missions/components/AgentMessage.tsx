@@ -60,12 +60,22 @@ export const MISSION_MARKDOWN_CLASS = cn(
   '[&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_pre_code]:text-foreground',
   '[&_blockquote]:my-2 [&_blockquote]:border-l-2 [&_blockquote]:border-accent-primary/40 [&_blockquote]:pl-3 [&_blockquote]:text-foreground',
   '[&_hr]:my-3 [&_hr]:border-border/60',
-  // Premium tables
-  '[&_table]:w-full [&_table]:border-collapse [&_table]:rounded-lg',
+  // Premium tables. A column is never narrower than its longest word: the table moves sideways in its frame instead.
+  '[&_table]:w-full [&_table]:border-collapse [&_table]:rounded-lg [&_table]:[overflow-wrap:break-word]',
   '[&_th]:border [&_th]:border-border [&_th]:bg-surface [&_th]:px-2.5 [&_th]:py-1.5 [&_th]:text-left [&_th]:font-semibold',
   '[&_td]:border [&_td]:border-border [&_td]:px-2.5 [&_td]:py-1.5',
   '[&_tr:nth-child(even)]:bg-surface/40',
 )
+
+/** What is drawn in its own way wherever a text has those styles. */
+export const MISSION_MARKDOWN_PARTS = {
+  // A wide table scrolls inside the column instead of pushing the thread sideways.
+  table: ({ children }: { children?: ReactNode }) => (
+    <div className="my-2 max-w-full overflow-x-auto" data-testid="agent-md-table-wrap">
+      <table>{children}</table>
+    </div>
+  ),
+}
 
 const MD = MISSION_MARKDOWN_CLASS
 
@@ -638,6 +648,7 @@ export function AgentMessage({ role, content, createdAt, streaming, isLast, isLa
   // descriptions) instead of navigating the whole webview away. When the
   // embedded browser can't open (no project / feature off), keep target=_blank.
   const markdownComponents = useMemo(() => ({
+    ...MISSION_MARKDOWN_PARTS,
     pre: AgentCodeBlock,
     a: ({ href, children }: { href?: string; children?: React.ReactNode }) => {
       // `#agentref:` fragments are emitted by remarkAgentRefs — render them as
@@ -670,12 +681,6 @@ export function AgentMessage({ role, content, createdAt, streaming, isLast, isLa
         </a>
       )
     },
-    // Wide tables scroll inside the column instead of pushing the thread sideways.
-    table: ({ children }: { children?: ReactNode }) => (
-      <div className="my-2 max-w-full overflow-x-auto" data-testid="agent-md-table-wrap">
-        <table>{children}</table>
-      </div>
-    ),
   }), [openWebView, canOpenWebView, onOpenRef])
 
   if (isUser) {

@@ -328,6 +328,9 @@ describe('AgentMessage', () => {
     expect(container.querySelector('strong')?.textContent).toBe('strong text')
     expect(container.querySelector('table')).toBeInTheDocument()
     expect(container.querySelectorAll('td').length).toBe(2)
+    // Its words are whole: what does not fit is reached inside its own frame.
+    expect(container.querySelector('table')!.parentElement).toHaveClass('overflow-x-auto', 'max-w-full')
+    expect(container.querySelector('table')!.closest('[class*="[overflow-wrap:anywhere]"]')).toHaveClass('[&_table]:[overflow-wrap:break-word]')
   })
 
   it('hides the copy button while streaming', () => {

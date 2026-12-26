@@ -8,7 +8,7 @@ import { Button } from '../../../components/ui/button'
 import { RailTrack } from '../../../components/brand/RailTrack'
 import { cn } from '../../../lib/utils'
 import { askAboutSelection, type SideQuestionTurn } from '../lib/agent-api'
-import { MISSION_MARKDOWN_CLASS } from './AgentMessage'
+import { MISSION_MARKDOWN_CLASS, MISSION_MARKDOWN_PARTS } from './AgentMessage'
 
 /** Bounds mirrored from the server (server/modules/missions/runtime/mission-side-question.ts). */
 const THREAD_ENTRIES = 10
@@ -183,7 +183,7 @@ function Turn({ turn }: { turn: SideQuestionTurn }) {
   }
   return (
     <article aria-label={t('ask.answer')} className={MISSION_MARKDOWN_CLASS}>
-      <ReactMarkdown remarkPlugins={[remarkGfm]}>{turn.content}</ReactMarkdown>
+      <ReactMarkdown remarkPlugins={[remarkGfm]} components={MISSION_MARKDOWN_PARTS}>{turn.content}</ReactMarkdown>
     </article>
   )
 }

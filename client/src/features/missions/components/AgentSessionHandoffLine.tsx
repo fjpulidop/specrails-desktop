@@ -12,7 +12,7 @@ import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { RefreshCcw } from 'lucide-react'
 import { AgentRunEventLine } from './AgentRunEventLine'
-import { MISSION_MARKDOWN_CLASS } from './AgentMessage'
+import { MISSION_MARKDOWN_CLASS, MISSION_MARKDOWN_PARTS } from './AgentMessage'
 
 interface SessionHandoffRow {
   kind: 'session-handoff'
@@ -63,7 +63,7 @@ export function AgentSessionHandoffLine({ row }: { row: SessionHandoffRow }) {
             {resume ? t('sessionHandoff.resumeWhy') : row.contextPercent !== null ? t('sessionHandoff.whyPercent', { percent: row.contextPercent }) : t('sessionHandoff.why')}
           </p>
           <div className={MISSION_MARKDOWN_CLASS}>
-            <ReactMarkdown remarkPlugins={[remarkGfm]}>{row.handoff}</ReactMarkdown>
+            <ReactMarkdown remarkPlugins={[remarkGfm]} components={MISSION_MARKDOWN_PARTS}>{row.handoff}</ReactMarkdown>
           </div>
         </div>
       )}
