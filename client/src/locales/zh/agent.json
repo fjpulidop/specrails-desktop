@@ -699,6 +699,7 @@
     "newMessages_one": "{{count}} 条新消息",
     "newMessages_other": "{{count}} 条新消息",
     "toEnd": "前往末尾",
+    "wideTable": "较宽的表格，可左右滚动",
     "emptyElsewhere": "还没有收到那边的消息。"
   },
   "message": {

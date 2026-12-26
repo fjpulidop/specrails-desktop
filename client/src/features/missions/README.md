@@ -245,6 +245,8 @@ tests (`mobile-tests` row) renders as
   ([`written-pictures.ts`](lib/written-pictures.ts)). Each has its place from the start, with one height, and pressing it opens it
   whole. One that its message does not have says its name, and one of the internet is a link with its words: the page asks nobody for
   what a text says. The cases are in [`written-picture-cases.json`](lib/__tests__/written-picture-cases.json), for Companion too.
+- A table that is wider than the conversation moves sideways in its own frame, which takes the focus then, so that the arrows
+  move it too ([`WrittenTable`](components/WrittenTable.tsx)).
 - The composer editor has a stable accessible name (`composer.ariaLabel`); the
   placeholder is visual only. A turn the agent runs on its own
   (`backgroundTurn`) makes the composer busy like a Desktop turn.

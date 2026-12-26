@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1780 source/build files. Nearby tests are linked where names
+Includes 1781 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -613,6 +613,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [NoProviderNotice.tsx](../../client/src/features/missions/components/NoProviderNotice.tsx)
 - [SplitDropDrag.tsx](../../client/src/features/missions/components/SplitDropDrag.tsx)
 - [TurnLines.tsx](../../client/src/features/missions/components/TurnLines.tsx)
+- [WrittenTable.tsx](../../client/src/features/missions/components/WrittenTable.tsx) · [test](../../client/src/features/missions/components/__tests__/WrittenTable.test.tsx)
 - [agent-extension-fences.ts](../../client/src/features/missions/components/agent-extension-fences.ts) · [test](../../client/src/features/missions/components/__tests__/agent-extension-fences.test.ts)
 - [agent-fence-promotion.ts](../../client/src/features/missions/components/agent-fence-promotion.ts) · [test](../../client/src/features/missions/components/__tests__/agent-fence-promotion.test.ts)
 - [agent-options.ts](../../client/src/features/missions/components/agent-options.ts) · [test](../../client/src/features/missions/components/__tests__/agent-options.test.ts)

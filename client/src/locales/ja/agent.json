@@ -699,6 +699,7 @@
     "newMessages_one": "新しいメッセージ {{count}} 件",
     "newMessages_other": "新しいメッセージ {{count}} 件",
     "toEnd": "最後へ移動",
+    "wideTable": "横に長い表、左右にスクロールできます",
     "emptyElsewhere": "そちらからのメッセージはまだ届いていません。"
   },
   "message": {

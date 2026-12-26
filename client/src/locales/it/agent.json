@@ -699,6 +699,7 @@
     "newMessages_one": "{{count}} nuovo messaggio",
     "newMessages_other": "{{count}} nuovi messaggi",
     "toEnd": "Vai alla fine",
+    "wideTable": "Tabella larga, scorre in orizzontale",
     "emptyElsewhere": "Da lì non è ancora arrivato nessun messaggio."
   },
   "message": {

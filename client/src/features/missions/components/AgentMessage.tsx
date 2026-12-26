@@ -29,6 +29,7 @@ import { parseAgentRefHref, remarkAgentRefs, type AgentRefTarget } from '../lib/
 import type { AgentAttachment, AgentContextReference } from '../lib/agent-api'
 import { MessageSentFrom } from '../../cloud-profiles/components/MissionElsewhere'
 import { AgentRefChip } from './AgentRefChip'
+import { WrittenTable } from './WrittenTable'
 import { AgentDeliveryReceipt } from './AgentDeliveryReceipt'
 import { extractExtensionFences } from './agent-extension-fences'
 import { AgentWorkspacePlanCard } from './AgentWorkspacePlanCard'
@@ -70,12 +71,7 @@ type MarkdownComponents = ComponentProps<typeof ReactMarkdown>['components']
 
 /** What is drawn in its own way wherever a text has those styles. */
 const MISSION_MARKDOWN_PARTS: MarkdownComponents = {
-  // A wide table scrolls inside the column instead of pushing the thread sideways.
-  table: ({ children }: { children?: ReactNode }) => (
-    <div className="my-2 max-w-full overflow-x-auto" data-testid="agent-md-table-wrap">
-      <table>{children}</table>
-    </div>
-  ),
+  table: ({ children }: { children?: ReactNode }) => <WrittenTable>{children}</WrittenTable>,
   img: WrittenPicture,
 }
 const PICTURES: MarkdownPlugins = [rehypePictures]

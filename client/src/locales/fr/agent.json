@@ -699,6 +699,7 @@
     "newMessages_one": "{{count}} nouveau message",
     "newMessages_other": "{{count}} nouveaux messages",
     "toEnd": "Aller à la fin",
+    "wideTable": "Tableau large, défile horizontalement",
     "emptyElsewhere": "Aucun message n’est encore arrivé de là-bas."
   },
   "message": {
