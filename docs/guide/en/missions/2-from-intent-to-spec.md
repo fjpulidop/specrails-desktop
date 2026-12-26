@@ -5,7 +5,7 @@ Say what you want. The agent looks at your project and writes your request down 
 ## What happens
 
 1. **You say what you want**, in your own words, in a mission.
-2. **The agent looks at your project.** While it defines what to build, it only reads: it cannot change anything.
+2. **The agent looks at your project.** While it defines what to build, it only reads: it cannot change anything. If your folder is behind the [integration branch](../building/5-checkouts-and-ports.md) that builds start from, it looks at what that branch has, and the card tells you.
 3. **It presents the Intent** on one card. A row above the message box shows it, and the panel opens by itself the first time; **Esc** closes it.
 4. **Auto Check reads it** with fresh eyes, and the agent settles what comes up.
 5. **You say yes.** There is no need to wait for the reading: press, and it goes ahead as soon as it is read. If something comes up that only you can answer, it stops and tells you.
@@ -22,13 +22,13 @@ Say what you want. The agent looks at your project and writes your request down 
 | **Careful** | Above the buttons: what cannot be undone, or what other people will notice |
 | At the end, folded | **Problem**, **What I leave out**, **What has to be respected**, **What I found** in the project and what **Auto Check** said |
 
-An Intent says what and why, never how. If a part of the how matters to you, say it: it goes under **What has to be respected**. When you need to agree on how something looks, the agent can add a sketch. With several repositories, the card also says which ones the work changes.
+An Intent says what and why, never how. If a part of the how matters to you, say it: it goes under **What has to be respected**. When a screen changes shape, the agent adds a sketch without being asked. With several repositories, the card also says which ones the work changes.
 
 ## Answer what is yours
 
 Each question comes with the answers that fit your project, and with an example in figures when it helps. Choose one, write your own under **Something else…**, or choose **Let the agent decide**. The criteria change with your answer, and the card marks what is new.
 
-**Recommended** is the answer the agent would choose. If you leave the question alone, your yes takes that one, and the card says so beside the buttons. A question without a recommended answer waits for you: until you answer it, nothing is saved or built.
+An answer is **Recommended** only when your own words or your project ask for it, or when nearly anyone would take it. If you leave the question alone, your yes takes that one, and the card says so beside the buttons. When each answer would give you something different, none is recommended and the question waits for you: until you answer it, nothing is saved or built.
 
 ## Change what you do not like
 
@@ -54,7 +54,7 @@ Saying it in the conversation counts too: “go ahead”, “leave it to build a
 
 ## What Auto Check does
 
-Auto Check is a second reader, which has not seen your conversation. It reads the Intent as an agent that had to build it alone would, and marks what is vague, what no criterion covers and what it would have to guess. The agent of your mission answers what your project already answers and corrects the rest; what only you know becomes a question on the card. It reads twice at most, and the second time only what changed. If the Intent cannot be read, the card says why and offers **Try again**. When it is something that passes, such as having no connection, the yes you have given stays: it is tried again by itself, and then it goes ahead.
+Auto Check is a second reader. It knows what you wrote, but not what the agent answered. It reads the Intent as an agent that had to build it alone would, and marks what is vague, what no criterion covers and what it would have to guess. The agent of your mission answers what your project already answers and corrects the rest; what only you know becomes a question on the card. It reads twice at most, and the second time only what changed. If the Intent cannot be read, the card says why and offers **Try again**. When it is something that passes, such as having no connection, the yes you have given stays: it is tried again by itself, and then it goes ahead.
 
 What it settled is at the end of the card, under **Auto Check**. If it would still change something, choose **Use it**, **Let the agent sort it out** or **It is fine as it is**. You can also say yes with that pending. If something comes up while your yes waits for the reading, the card shows it to you first and asks for a second press.
 
