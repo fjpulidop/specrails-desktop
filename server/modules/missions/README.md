@@ -198,7 +198,9 @@ Core ([the projector](runtime/mission-session-projector.ts)) and for those that 
 
 Whoever counts or reads what an agent said counts turns, not rows: `saidInTurn` gives all that one said, and `asTurns`
 ([turn-rows.ts](runtime/turn-rows.ts), which only reads and so runs in a page too) the messages as they are written for an
-agent (a seed, a summary, a side question), one for each turn, so that the same turns take the same room as always. Rows older than this have neither turn nor milliseconds and are read as they are.
+agent (a seed, a summary, a side question), one for each turn, so that the same turns take the same room as always. A message
+that the person stopped before anything was said of it has a line after it that says so, or the agent would take it for one that
+waits. Rows older than this have neither turn nor milliseconds and are read as they are.
 
 `mission-turn-pieces.test.ts`, `turn-transcript.test.ts`, `turn-rows.test.ts` and `turn-pieces.test.ts` cover these paths.
 
