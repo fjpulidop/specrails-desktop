@@ -12,8 +12,9 @@
 import fs from 'fs'
 import path from 'path'
 import { isAppClosing } from '../../../process-admission'
-import { adoptChain, chainStep, finishChain, holdAgain, holdChain, holdForClosedPullRequest, mayTakeBackInChain, type ChainEngine, type ChainStep, type SpecChain } from '../../specs/domain/spec-chain'
+import { adoptChain, chainStep, finishChain, holdAgain, holdChain, holdForClosedPullRequest, mayTakeBackInChain, noteAsking, type ChainEngine, type ChainStep, type SpecChain } from '../../specs/domain/spec-chain'
 import type { SpecRecord } from '../../specs/domain/spec-record'
+import { unanswered } from '../../specs/domain/intent-card'
 import { OwnershipError } from '../../specs/domain/spec-ownership'
 import { deliveryTitle } from '../../specs/domain/spec-delivery'
 import { listSpecChains, readSpecChain, readSpecRecord, specRecordDir } from '../../specs/runtime/spec-record-store'
@@ -21,6 +22,7 @@ import { buildsHere, onBoard, saveChain, type SpecChange } from '../../specs/run
 import type { BuildEnv } from './build-service'
 import { chainEngineOf, chainOf, chainRecords, everyStep } from './chain-service'
 import type { SharedDelivery } from './deliver-service'
+import { waitsForThem, yesOn } from './kept-agreements'
 import { resetRailState } from './rail-supervisor'
 import { readSpecWorkspace, type SpecWorkspace } from './spec-workspace'
 import { cutCheckouts, cutEach, measureBaselineInBackground, mountAgain, startBuild, takingTurn, type BuildStartDeps } from './start-build'
@@ -150,6 +152,10 @@ export async function superviseChains(ports: ChainPorts): Promise<Array<{ projec
         catch (error) { if (!isAppClosing() && !(error instanceof OwnershipError && error.code.startsWith('cloud-'))) write(current => holdChain(current, at, `Spec #${record.id} could not be started: ${error instanceof Error ? error.message : String(error)}`)) }
       } else if (step.kind === 'done') {
         write(current => finishChain(current, at))
+      } else if (step.kind === 'wait') {
+        // Nobody may be there when its turn comes to an Intent that they have to move on: since when is noted, for whoever tells them.
+        const asks = step.why === 'intent' && waitsForThem(yesOn(env, { spec: step.id }).kept, unanswered(entries.find(entry => entry.record.id === step.id)!.record).length > 0) ? step.id : null
+        if ((listed.asking?.spec ?? null) !== asks) write(current => noteAsking(current, asks, at))
       }
       done.push({ projectId, chainId: listed.id, step })
     }

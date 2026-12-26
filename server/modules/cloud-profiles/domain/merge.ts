@@ -446,7 +446,7 @@ function namedIn({ path, mine, also = [] }: MergeConflict): Set<string> {
 
 // ── The other documents ────────────────────────────────────────────────────────────────────
 
-export const CHAIN_LIFECYCLE = ['state', 'heldReason', 'launchedAt', 'doneAt'] as const
+export const CHAIN_LIFECYCLE = ['state', 'heldReason', 'launchedAt', 'doneAt', 'asking'] as const
 const chain: Rule = (walk, path, place) => ({
   // Who builds is one choice: the model of one provider means nothing to another.
   ...eachField({ id: original, createdAt: original, updatedAt: latest, specs: sequence, engine: value })(walk, path, each(place, side => omit(side, CHAIN_LIFECYCLE))) as JsonObject,

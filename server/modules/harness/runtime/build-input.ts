@@ -41,10 +41,10 @@ export function amendmentInputs(body: unknown): AmendmentInput[] | null {
 export const refusedProofs = (refused: readonly ProofRefusal[]): Array<{ criterionId: string; error: string; detail: string; details?: string[] }> =>
   refused.map(({ criterionId, error }) => ({ criterionId, error: error.code, detail: error.message, ...(error.details ? { details: error.details } : {}) }))
 
-/** How a delivery ended. `planLeft`: the steps of the agent's plan that it never said it was at. */
-export function deliveryAnswer(outcome: DeliverOutcome, planLeft: readonly string[] = []): DeliveryAnswer {
+/** How a delivery ended. `planLeft`: the steps of the agent's plan that it never said it was at. `later`: what comes after it, when the person is there to be offered it. */
+export function deliveryAnswer(outcome: DeliverOutcome, planLeft: readonly string[] = [], later: readonly string[] = []): DeliveryAnswer {
   const { remarks, apart, toFillIn } = outcome, left = { ...(remarks?.length ? { remarks } : {}), ...(toFillIn?.length ? { toFillIn: toFillIn.map(({ id, text }) => ({ id, text })) } : {}), ...(apart?.length ? { apart } : {}) }
-  if (outcome.delivered) return { delivered: true, pullRequests: outcome.pullRequests, summary: outcome.summary, withOpenFindings: outcome.withOpenFindings, unreviewedChanges: outcome.unreviewedChanges, ...left, ...(planLeft.length ? { planLeft: [...planLeft] } : {}) }
+  if (outcome.delivered) return { delivered: true, pullRequests: outcome.pullRequests, summary: outcome.summary, withOpenFindings: outcome.withOpenFindings, unreviewedChanges: outcome.unreviewedChanges, ...left, ...(planLeft.length ? { planLeft: [...planLeft] } : {}), ...(later.length ? { later: [...later] } : {}) }
   const { step, reason, why, refs, refusals, verification, findings, stillOpen, forPerson } = outcome
   return { delivered: false, step, reason, ...(why ? { why } : {}), ...(refs ? { refs } : {}), ...(refusals?.length ? { refused: refusedProofs(refusals) } : {}), ...(verification ? { verification: verificationForAgent(verification) } : {}), ...(findings ? { findings } : {}), ...(stillOpen ? { stillOpen } : {}), ...left, ...(forPerson ? { forPerson: true } : {}) }
 }

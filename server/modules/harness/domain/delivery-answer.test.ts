@@ -15,6 +15,12 @@ describe('what the agent is told of a delivery', () => {
     expect(deliverySummary({ delivered: true })).not.toContain('steps of your plan')
   })
 
+  it('has the agent offer to define what the person left for after it, the first one now and the rest kept', () => {
+    expect(deliverySummary({ delivered: true, later: ['Pay by card.', 'Send the receipt.'] })).toContain('What the person left for after it: 1. Pay by card. 2. Send the receipt. Offer to define the first one now, with the rest written again in its later.')
+    expect(deliverySummary({ delivered: true, later: ['Pay by card.'] })).toMatch(/1\. Pay by card\. Offer to define the first one now\.$/)
+    expect(deliverySummary({ delivered: true })).not.toContain('left for after it')
+  })
+
   it('says at which step it stopped and what comes next in each case', () => {
     const next = (step: string, forPerson = false): string => deliverySummary({ delivered: false, step, reason: 'Why it stopped.', ...(forPerson ? { forPerson } : {}) })
     expect(next('proofs')).toMatch(/^Not delivered\. Stopped at proofs: Why it stopped\. Call deliver again with those proofs, and only those\.$/)

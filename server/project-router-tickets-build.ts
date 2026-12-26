@@ -600,9 +600,9 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
           })
           outcome(req, id, false)
           if (delivery.delivered) {
-            const { conversationId, savedAt } = delivery.change.record
+            const { conversationId, savedAt, mode, later } = delivery.change.record
             announce(req, delivery.change)
-            return deliveryAnswer(delivery, conversationId ? endMissionPlan(conversationId, savedAt) : [])
+            return deliveryAnswer(delivery, conversationId ? endMissionPlan(conversationId, savedAt) : [], mode === 'alone' ? [] : later)
           }
           // What the gate found (a review round, proofs that passed) is already written: show it.
           try { const current = loadSpec(env, id); broadcastRecord(req, current.record.id, summaryOf(env, current.record)) } catch { /* the answer below is what matters */ }

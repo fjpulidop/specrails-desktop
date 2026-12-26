@@ -29,6 +29,8 @@ export interface SpecChain {
   engine?: ChainEngine
   /** Why Specrails itself held it (a Spec could not be started). Absent when the person held it. */
   heldReason?: string
+  /** Its turn came to an Intent that only they can move on: which one, and since when it waits for them. */
+  asking?: { spec: number; at: string }
   createdAt: string
   updatedAt: string
   launchedAt?: string
@@ -251,6 +253,13 @@ export function chainStep(chain: Pick<SpecChain, 'state'>, members: readonly Cha
   // Stopped because its pull request was closed, and the person launched the chain again: it is built again, in its turn.
   if (member.state === 'saved' || (member.state === 'stopped' && member.prClosed)) return { kind: 'start', id: member.id }
   return { kind: 'wait', id: member.id, why: member.state === 'building' ? 'building' : member.state === 'stopped' ? 'stopped' : member.state === 'delivered' ? 'checks' : 'intent' }
+}
+
+/** Notes the Intent whose turn it is and that waits for them, once; `null`: it waits for nobody. */
+export function noteAsking(chain: SpecChain, spec: number | null, now: string): SpecChain {
+  if ((chain.asking?.spec ?? null) === spec) return chain
+  const { asking: _asking, ...rest } = chain
+  return { ...rest, ...(spec === null ? {} : { asking: { spec, at: now } }), updatedAt: now }
 }
 
 /**

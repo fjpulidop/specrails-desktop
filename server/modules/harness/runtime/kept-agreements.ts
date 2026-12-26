@@ -83,6 +83,9 @@ export function yesOn(env: Where, item: Buildable): { kept: KeptYes | null; laps
   return { kept, lapsed: kept ? null : lapsed.get(agreementKey(env, item))?.lapsed ?? null }
 }
 
+/** Nothing moves it on but them: no yes of theirs stands, or it waits for an answer of theirs (`isAsked`) or for a session that only they can open. */
+export const waitsForThem = (kept: KeptYes | null, isAsked: boolean): boolean => !kept || kept.why === 'signin' || (!!kept.asks && isAsked)
+
 // ── Written down ────────────────────────────────────────────────────────────────────────────
 
 const NOTES = 'kept-agreements'

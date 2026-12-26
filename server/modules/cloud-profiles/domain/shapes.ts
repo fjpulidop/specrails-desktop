@@ -135,7 +135,7 @@ const spec = (key: string): Shape => object({ card: card(Number(key)) }, {
   progress: mapOf(object({}, { workedMs: amount, spentUsd: orNull(amount), turns: count, workingSince: short, held: short, delivering: flag, limitSpent: flag, step: object({ number: count, of: count, text }), asks: object({}, { build: short, changes: listOf(object({ id: short, seen: short })), delivery: object({ waits: short, seen: short }, { findings: listOf(short) }) }) })),
 })
 const chain = (key: string): Shape => object({ id: that(value => value === key), specs: listOf(specNumber), state: oneOf('draft', 'running', 'held', 'done'), name: short, createdAt: short, updatedAt: short }, {
-  engine: object({ provider: short }, { model: short, effort: short }), heldReason: text, launchedAt: short, doneAt: short,
+  engine: object({ provider: short }, { model: short, effort: short }), heldReason: text, launchedAt: short, doneAt: short, asking: object({ spec: specNumber, at: short }),
 })
 
 // ── A mission ────────────────────────────────────────────────────────────────────────────
