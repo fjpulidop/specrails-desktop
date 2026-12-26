@@ -1942,6 +1942,21 @@ describe('Mission conversation accessibility and navigation', () => {
     }
   })
 
+  it('gives it to the composer also in a web view that focuses no button pressed with the mouse', async () => {
+    const { log, goUp } = await openTall()
+    act(goUp)
+    const toEnd = await screen.findByTestId('agent-jump-to-latest')
+    act(() => log.focus())
+    await act(async () => { fireEvent.click(toEnd) })
+    expect(screen.getByRole('textbox')).toHaveFocus()
+    await act(async () => { fireEvent.click(screen.getByText('send')) })
+    act(() => log.focus())
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Stop' })) })
+    await act(async () => { turnOf('c1').done() })
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull())
+    expect(screen.getByRole('textbox')).toHaveFocus()
+  })
+
   it('goes to the end when the person sends, even if they had gone up to read', async () => {
     const { log, goUp } = await openTall()
     act(goUp)

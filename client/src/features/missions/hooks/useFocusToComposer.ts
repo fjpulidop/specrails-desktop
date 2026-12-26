@@ -18,7 +18,13 @@ export function useFocusToComposer(button: RefObject<HTMLElement | null>, isLeav
   useLayoutEffect(() => { if (isLeaving) handOver(button.current) }, [button, isLeaving])
   useLayoutEffect(() => {
     const element = button.current
-    // This runs while the button is still in the page.
-    return () => handOver(element)
+    // The Mac's web view focuses no button that is pressed with the mouse: its pane had the focus from then on.
+    const take = () => element?.focus({ preventScroll: true })
+    element?.addEventListener('click', take)
+    return () => {
+      element?.removeEventListener('click', take)
+      // The button is still in the page here.
+      handOver(element)
+    }
   }, [button])
 }
