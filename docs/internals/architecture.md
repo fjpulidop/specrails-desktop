@@ -165,9 +165,10 @@ Each module has a README with its rules.
 - **Chains.** A chain builds several saved Specs one after another, each with
   its own agent and gate, in one checkout and one branch, ending in one pull
   request (`specs/domain/spec-chain.ts`, `harness/runtime/chain-build.ts`).
-- **After the end.** A day after a Spec is closed or discarded, its checkouts
-  are removed when nothing else needs them; uncommitted work is first moved to
-  a branch of its own (`harness/runtime/checkout-release.ts`).
+- **After the end.** A day after a Spec is closed or discarded, or once its card
+  was deleted for good, its checkouts are removed when nothing else needs them;
+  uncommitted work is first moved to a branch of its own
+  (`harness/runtime/checkout-release.ts`).
 - **What follows a Spec.** Every state change goes through
   `server/spec-state-effects.ts`: the linked Jira issue moves, webhooks fire,
   and processes the build started stop when it is closed or discarded.
