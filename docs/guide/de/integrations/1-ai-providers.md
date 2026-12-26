@@ -12,7 +12,7 @@ Angemeldet zu sein garantiert kein Kontingent für den nächsten Aufruf. Schläg
 
 ## Sehen, wie viel von deinem Abo übrig ist
 
-Die Statusleiste zeigt pro Anbieter einen kleinen Ring, der sich füllt, während du dein Abo nutzt. Klicke darauf für jedes Nutzungsfenster und wann es zurückgesetzt wird. **Einstellungen ▸ Abonnementnutzung** zeigt dasselbe ausführlicher. Die Zahlen enthalten auch, was du außerhalb von Specrails nutzt.
+Die Statusleiste zeigt pro Anbieter einen kleinen Ring, der sich füllt, während du dein Abo nutzt. Klicke darauf, um jeden Nutzungszeitraum zu sehen und wann er zurückgesetzt wird. **Einstellungen ▸ Abonnementnutzung** zeigt dasselbe ausführlicher. Die Zahlen enthalten auch, was du außerhalb von Specrails nutzt.
 
 ## Eine lokale Engine hinzufügen
 
