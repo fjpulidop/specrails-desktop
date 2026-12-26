@@ -21,7 +21,7 @@ const hearOpen = ((event: CustomEvent<{ conversationId: string }>) => { opened.p
 beforeEach(() => {
   rails = []; chains = []; opened = []; wsHandler = null; limitSpent = undefined
   specChainsStore.reset(); cloudStore.reset()
-  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => new Response(JSON.stringify(String(input).endsWith('/spec-chains') ? { chains } : { rails, capacity: 2, ...(limitSpent ? { limitSpent } : {}) }), { status: 200, headers: { 'content-type': 'application/json' } })))
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => new Response(JSON.stringify(String(input).endsWith('/spec-chains') ? { chains } : { rails, capacity: 2, records: [], ...(limitSpent ? { limitSpent } : {}) }), { status: 200, headers: { 'content-type': 'application/json' } })))
   window.addEventListener(OPEN_MISSION_EVENT, hearOpen)
 })
 afterEach(() => { window.removeEventListener(OPEN_MISSION_EVENT, hearOpen); vi.useRealTimers() })
