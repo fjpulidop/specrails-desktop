@@ -711,28 +711,33 @@ describe('project-router', () => {
 
     it('[spec:mission-run-commands/where] POST /terminals with a mission runs in the checkout of the Spec it builds, else the project; never a client path', async () => {
       const home = fs.mkdtempSync(path.join(tmpdir, 'mission-home-'))
+      const repo = fs.mkdtempSync(path.join(tmpdir, 'mission-project-'))
       const worktree = fs.mkdtempSync(path.join(tmpdir, 'spec-wt-'))
       const previousHome = process.env.SPECRAILS_REGISTRY_HOME
       process.env.SPECRAILS_REGISTRY_HOME = home
       try {
-        const projectHome = projectHomeDir('p1')
+        const projectHome = projectHomeDir('p1'), board = resolveTicketStoragePath(repo)
         const at = '2026-12-19T09:00:00.000Z'
+        mutateStore(null, board, (s) => { for (const id of [7, 8]) s.tickets[String(id)] = { id, title: `Spec ${id}`, description: '', status: 'todo', priority: null, labels: [], assignee: null, prerequisites: [], metadata: {}, created_at: at, updated_at: at, created_by: 'user', source: 'manual' } })
         writeSpecRecord(projectHome, { ...newIntent(7, at), state: 'building', conversationId: 'm-build' })
         writeSpecWorkspace(projectHome, 7, { repositories: [{ id: 'primary', name: 'p1', path: worktree, baseSha: 'abc', branch: 'feat/7' }], createdAt: at })
         // A conversation still defining its Intent builds nothing: it works in the project.
         writeSpecRecord(projectHome, { ...newIntent(8, at), state: 'intent', conversationId: 'm-intent' })
         writeSpecWorkspace(projectHome, 8, { repositories: [{ id: 'primary', name: 'p1', path: worktree, baseSha: 'abc', branch: 'feat/8' }], createdAt: at })
-        const ctx = makeContext(db, { project: { id: 'proj-1', slug: 'p1', name: 'P1', path: tmpdir, db_path: ':memory:', provider: 'claude', providers: ['claude'], added_at: '', last_seen_at: '' } })
+        const ctx = makeContext(db, { project: { id: 'proj-1', slug: 'p1', name: 'P1', path: repo, db_path: ':memory:', provider: 'claude', providers: ['claude'], added_at: '', last_seen_at: '' } })
         const { app } = createApp(new Map([['proj-1', ctx]]))
-        expect((await request(app).post('/api/projects/proj-1/terminals').send({ conversationId: 'm-build' })).body.session.cwd).toBe(worktree)
-        expect((await request(app).post('/api/projects/proj-1/terminals').send({ conversationId: 'm-intent' })).body.session.cwd).toBe(tmpdir)
-        expect((await request(app).post('/api/projects/proj-1/terminals').send({ conversationId: 'm-build', cwd: '/etc' })).body.session.cwd).toBe(worktree)
-        expect((await request(app).post('/api/projects/proj-1/terminals').send({ cwd: '/etc' })).body.session.cwd).toBe(tmpdir)
+        const runsIn = async (body: object): Promise<string> => (await request(app).post('/api/projects/proj-1/terminals').send(body)).body.session.cwd
+        expect(await runsIn({ conversationId: 'm-build' })).toBe(worktree)
+        expect(await runsIn({ conversationId: 'm-intent' })).toBe(repo)
+        expect(await runsIn({ conversationId: 'm-build', cwd: '/etc' })).toBe(worktree)
+        expect(await runsIn({ cwd: '/etc' })).toBe(repo)
+        // Nor does it build a Spec whose card was deleted.
+        mutateStore(null, board, (s) => { delete s.tickets['7'] })
+        expect(await runsIn({ conversationId: 'm-build' })).toBe(repo)
       } finally {
         if (previousHome === undefined) delete process.env.SPECRAILS_REGISTRY_HOME
         else process.env.SPECRAILS_REGISTRY_HOME = previousHome
-        fs.rmSync(worktree, { recursive: true, force: true })
-        fs.rmSync(home, { recursive: true, force: true })
+        for (const folder of [worktree, repo, home]) fs.rmSync(folder, { recursive: true, force: true })
       }
     })
 
