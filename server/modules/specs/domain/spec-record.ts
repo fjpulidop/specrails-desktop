@@ -261,9 +261,11 @@ interface SpecDelivery { branch?: string; prUrl?: string; prNumber?: number; del
 /**
  * `prClosed`: its pull request was closed without being merged; the work did not go in. `missionElsewhere`, `missionArchived`:
  * nobody can go on in the mission that builds it, because another of the person's computers has it or because it is archived.
- * `cardDeleted`: its card went to the trash while it was being built.
+ * `cardDeleted`: its card went to the trash while it was being built. `code`: nothing moved because its agent could not do
+ * its turns, one after another: its provider asks for a session, its program does not start here, it said nothing, or it
+ * `failed` with the words of `reason`.
  */
-export interface SpecStop { rule: SpecRuleName | 'person' | 'prClosed' | 'missionElsewhere' | 'missionArchived' | 'cardDeleted'; reason: string; at: string }
+export interface SpecStop { rule: SpecRuleName | 'person' | 'prClosed' | 'missionElsewhere' | 'missionArchived' | 'cardDeleted'; reason: string; at: string; code?: 'signin' | 'notStarted' | 'silent' | 'failed' }
 
 export interface SpecRecord {
   schemaVersion: typeof SPEC_RECORD_SCHEMA_VERSION
@@ -1074,11 +1076,11 @@ export function startBuilding(record: SpecRecord, mode: SpecMode, now: string, c
   return touch(rest, now, { state: record.state === 'delivered' ? 'delivered' : 'building', mode, ...(conversationId ? { conversationId } : {}) })
 }
 /** A rail ends without a delivery: which rule stopped it, and why. The work stays where it is. */
-export function stopBuilding(record: SpecRecord, stop: { rule: SpecStop['rule']; reason: string }, now: string): SpecRecord {
+export function stopBuilding(record: SpecRecord, stop: Omit<SpecStop, 'at'>, now: string): SpecRecord {
   if (record.state !== 'building' && record.state !== 'delivered') refuse('not-building', 'Nothing is being built for this Spec.')
   const reason = clean(stop.reason, SPEC_LIMITS.reason, 'The reason')
   if (!reason) refuse('reason-required', 'A stop needs its reason.')
-  return touch(record, now, { state: record.state === 'delivered' ? 'delivered' : 'stopped', stop: { rule: stop.rule, reason, at: now } })
+  return touch(record, now, { state: record.state === 'delivered' ? 'delivered' : 'stopped', stop: { rule: stop.rule, reason, at: now, ...(stop.code ? { code: stop.code } : {}) } })
 }
 export function markDelivered(record: SpecRecord, delivery: Omit<SpecDelivery, 'deliveredAt' | 'commits'> & { commit?: string }, now: string): SpecRecord {
   requireSaved(record)

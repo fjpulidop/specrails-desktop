@@ -120,7 +120,7 @@ const record = (id: number): Shape => object({
   delivery: object({ commits: listOf(commit), deliveredAt: short }, {
     branch, prUrl: address, prNumber: count, candidateHash: short, withOpenFindings: flag, unreviewedChanges: flag, pullRequests: listOf(object({ repositoryId: short, branch }, { prUrl: address, local: flag })),
   }),
-  stop: object({ rule: short, reason: text, at: short }),
+  stop: object({ rule: short, reason: text, at: short }, { code: short }),
   found: object({ at: short, places: listOf(object({ path: inside, why: text }, { repositoryId: short, symbol: text })) }, { today: text, reuse: texts, commands: texts, discarded: texts, commits: listOf(object({ repositoryId: short, sha: commit }, { uncommitted: listOf(file) })), base: listOf(object({ repositoryId: short, ref: short, behind: count }, { ahead: count })) }),
   reading: object({ state: short, round: count, startedAt: short }, { endedAt: short, detail: text, unlooked: flag, theirs: flag, after: object({ criteria: listOf(short) }) }),
   seeing: text, completes: text, later: texts, careful: texts, small: object({ on: flag, by: short }), pictures: listOf(object({ id: short, name: text })), sketch: object({ hash: short, at: short }, { note: text }),

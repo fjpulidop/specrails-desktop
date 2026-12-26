@@ -50,7 +50,7 @@ export interface InboxItem {
   /** The Spec the item is about (`stopped`, `amendment`, `intent`, `start`, `delivery`, `abandoned`; the Spec that stopped a `chain`; the step of a plan that asks, or its first one). */
   specId?: number
   /** `stopped`: the rule that stopped it (`person` when someone did) and why. */
-  stop?: { rule: string; reason: string }
+  stop?: { rule: string; reason: string; code?: string }
   /** `amendment`: what the agent asks to change. */
   amendment?: InboxAmendment
   /** `intent`: what holds it back. */

@@ -24,6 +24,7 @@ import { createAgentConversation, listAgentMessages } from '../../agents/runtime
 import { AgentChatManager } from './agent-chat-manager'
 import { createAgentChatRouter } from './agent-chat-router'
 import { getSessionCursor } from './agent-session-store'
+import { lastTurnFailure } from './last-turn-failure'
 import { MissionCoreSessions } from './mission-core-sessions'
 
 const usage = { inputTokens: 100, outputTokens: 10, cacheReadTokens: null, cacheWriteTokens: null, totalTokens: null, costUsd: 0.02, costEstimated: false, model: 'haiku' }
@@ -342,6 +343,42 @@ describe('the messages of a turn', () => {
       await ask('Write the guide', (turn) => ends(turn, 'Connection error.', 'failed', { error: 'Connection error.', failure: { kind: 'provider_unavailable', network: true } }))
       expect(rows().map(([kind]) => kind)).not.toContain('turn-end')
       expect(heard('agent_error')).toEqual([expect.not.objectContaining({ stored: true })])
+    })
+
+    it('never begun: that its program could not be started, and not a word of Core', async () => {
+      const send = core.request.bind(core)
+      core.request = (async (method: string, params: Record<string, unknown> = {}) => {
+        if (method !== 'session.send') return send(method, params)
+        // As Core tells it when the provider's process has gone.
+        core.emit(mission, [{ type: 'input.state', inputId: (params.input as { inputId: string }).inputId, state: 'interrupted', reason: 'delivery_failed' }])
+        throw new SessionRequestError('Could not deliver input: Claude input is closed', { code: 'internal', retryable: false })
+      }) as typeof core.request
+      await ask('Write the guide', () => [])
+      expect(rows()).toEqual([['user', 'Write the guide'], ['turn-end', 'failed not_started']])
+      expect(JSON.parse(listAgentMessages(db, mission).at(-1)!.content)).not.toHaveProperty('detail')
+      expect(JSON.stringify([rows(), heard('agent_error')])).not.toContain('delivery_failed')
+      expect(lastTurnFailure(db, mission, '')).toEqual({ code: 'notStarted', said: '' })
+    })
+
+    it.each([
+      ['its provider asks for a session', { error: 'Invalid API key · Please run /login' }, { code: 'signin', said: 'Invalid API key · Please run /login' }],
+      ['it says anything else', { error: 'The model does not exist' }, { code: 'failed', said: 'The model does not exist' }],
+      ['nothing was said', { error: 'No provider activity before the inactivity limit (600 s)' }, { code: 'silent', said: '' }],
+      ['a tool of its work took too long', { error: 'A tool call produced no provider activity before the tool inactivity limit (1800 s)' }, null],
+      ['it is the network, which is waited for', { error: 'Connection error.', failure: { kind: 'provider_unavailable', network: true } }, null],
+    ])('is known by why to whoever has to go on without the person: %s', async (_what, extra, failure) => {
+      manager.setNetworkProbe(async () => 'down')
+      await ask('Write the guide', (turn) => ends(turn, '', 'failed', extra))
+      expect(lastTurnFailure(db, mission, '')).toEqual(failure)
+      // What came before the moment that is asked about is not of it.
+      expect(lastTurnFailure(db, mission, '9999')).toBeNull()
+    })
+
+    it('is forgotten with the next one that ends well', async () => {
+      await ask('Write the guide', (turn) => ends(turn, '', 'failed', { error: 'The model does not exist' }))
+      expect(lastTurnFailure(db, mission, '')).not.toBeNull()
+      await ask('And now?', (turn) => [says(turn, 'Written.'), ...ends(turn)])
+      expect(lastTurnFailure(db, mission, '')).toBeNull()
     })
 
     it('without a word: that there was no answer', async () => {

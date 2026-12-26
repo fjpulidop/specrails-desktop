@@ -30,6 +30,8 @@ export interface RailState {
   turnsSeen: number
   idleTurns: number
   lastContent?: string
+  /** Its last turns failed with nothing done: how many in a row, when the last one was seen, and why. */
+  failing?: { times: number; at: string } & TurnFailure
   told: { budget?: boolean; noProgress?: boolean }
   /** The delivered commit whose failing checks the agent was already woken for. */
   wokenFor?: string
@@ -48,6 +50,8 @@ export interface RailState {
   log: RailLogLine[]
 }
 
+/** Why its agent could not do a turn (see `SpecStop`), and what it said. */
+interface TurnFailure { code: NonNullable<SpecStop['code']>; said: string }
 export interface ConversationFacts {
   turnLive: boolean
   held: 'no' | 'quota' | 'network'
@@ -56,6 +60,8 @@ export interface ConversationFacts {
   spentUsd: number | null
   /** How many turns of the agent have ended so far. */
   turnsEnded: number
+  /** The last one failed. */
+  failure?: TurnFailure
   /** What those took: it changes when a turn ends, and not with the clock. */
   endedMs?: number
   /** The turn that is running started then, and what it takes is in `workedMs`. */
@@ -203,7 +209,10 @@ export async function superviseRails(ports: RailPorts, onlyWaiting = false): Pro
       const workspace = readSpecWorkspace(env.projectHome, record.id)
       // Named as a verification names it: it is compared with what one said of it.
       const content = workspace ? await env.verification.identify(coreWorkspace(env, record.id, workspace)).catch(() => undefined) : undefined
-      state = { ...state, turnsSeen: conversation.turnsEnded, idleTurns: content !== undefined && content === state.lastContent ? state.idleTurns + 1 : 0, ...(content !== undefined ? { lastContent: content } : {}) }
+      const isIdle = content !== undefined && content === state.lastContent
+      // Of its first turn nobody knows what was there before it.
+      const failing = conversation.failure && (isIdle || state.lastContent === undefined) ? { times: (state.failing?.times ?? 0) + 1, at: ports.now().toISOString(), ...conversation.failure } : undefined
+      state = { ...state, turnsSeen: conversation.turnsEnded, idleTurns: isIdle ? state.idleTurns + 1 : 0, failing, ...(content !== undefined ? { lastContent: content } : {}) }
     }
     state = withLastTurn(state, conversation, ports.now().toISOString())
     const standing = readStoredVerification(env.projectHome, record.id).standing
@@ -222,7 +231,10 @@ export async function superviseRails(ports: RailPorts, onlyWaiting = false): Pro
     // runs ends, nothing new is said, and it goes on by itself once the limit resets or is raised.
     const limit = conversation.held === 'no' ? ports.limitSpent?.(projectId) ?? null : null
     const held: RailFacts['held'] = limit ? 'limit' : conversation.held
-    const decide = (turnLive: boolean): RailAction => superviseRail({ state: record.state, mode: record.mode, rules: specRules(env, record).rules, turnLive, started: state.started, queued, held, workedMs: conversation.workedMs + (state.cut?.workedMs ?? 0), spentUsd: conversation.spentUsd,
+    const { failing } = state
+    // What it was to begin with never reached an agent that failed before it did anything: it is said again.
+    const isStarted = state.started && !(failing && state.said?.about === 'start')
+    const decide = (turnLive: boolean): RailAction => superviseRail({ state: record.state, mode: record.mode, rules: specRules(env, record).rules, turnLive, started: isStarted, queued, held, ...(failing ? { failing: { ...failing, agoMs: now - Date.parse(failing.at) } } : {}), workedMs: conversation.workedMs + (state.cut?.workedMs ?? 0), spentUsd: conversation.spentUsd,
       idleTurns: state.idleTurns, sameFailure: standing && standing.candidateHash === state.lastContent && !standing.deliverable ? standing.repeats : 0, harnessFailures: state.harnessFailures, told: state.told, ...(unattended ? { unattended } : {}), ...(ci ? { ci } : {}) })
     let action = decide(conversation.turnLive)
     const at = ports.now().toISOString()
@@ -242,24 +254,24 @@ export async function superviseRails(ports: RailPorts, onlyWaiting = false): Pro
         ports.say(conversationId, action.text, `rail:${projectId}:${record.id}:${action.about}:${state.turnsSeen}:${head ?? ''}:${record.savedAt ?? ''}${state.cut ? `:${state.cut.turns}` : ''}`)
         state = { ...state, said: { about: action.about, turns: state.turnsSeen, run: THIS_RUN, at } }
       }
-      if (action.about === 'start') { working++; state = { ...state, started: true, waiting: undefined, log: log('started') } }
-      else if (action.about === 'continue') state = { ...state, waiting: undefined, log: log('continued') }
+      if (action.about === 'start' && !state.started) { working++; state = { ...state, started: true, waiting: undefined, log: log('started') } }
+      else if (action.about === 'start' || action.about === 'continue') state = { ...state, waiting: undefined, log: log('continued') }
       else if (action.about === 'budget') state = { ...state, told: { ...state.told, budget: true }, log: log('warned-budget') }
       else if (action.about === 'noProgress') state = { ...state, told: { ...state.told, noProgress: true }, waiting: undefined, log: log('warned-no-progress') }
       else state = { ...state, ...(head ? { wokenFor: head } : {}), waiting: undefined, log: log(action.about === 'ci' ? 'woken-ci' : 'woken-conflict', ci?.detail?.slice(0, 300)) }
     } else if (action.kind === 'wait') {
       if (state.waiting !== action.why) state = { ...state, waiting: action.why, log: log(`waiting-${action.why}`, action.why === 'limit' ? limit ?? undefined : undefined) }
     } else if (action.kind === 'stop') {
-      const { rule, reason } = action
+      const { rule, reason, code } = action
       if (action.interrupt) await ports.interrupt(conversationId, action.rule).catch(() => undefined)
       if (!buildsHere(env, { spec: record.id })) continue
       // Only work that is still being built is stopped: a Spec that reached its delivery meanwhile keeps it.
-      const change = changeSpec(SPECRAILS, env, record.id, (current, when) => current.state === 'building' ? stopBuilding(current, { rule, reason }, when) : current)
+      const change = changeSpec(SPECRAILS, env, record.id, (current, when) => current.state === 'building' ? stopBuilding(current, { rule, reason, code }, when) : current)
       if (change.record.state === 'stopped') {
         ports.changed(projectId, change)
         state = { ...state, waiting: undefined, log: log('stopped', `${rule}: ${reason}`) }
         // A clean stop: one last short turn to leave written where the work is. Said once per stop, if there is somebody to say it to.
-        if (!unattended) ports.say(conversationId, `The work on this Spec has been stopped: ${reason} In one short turn, record with decide where you are leaving it: what is done and what would come next. Change nothing else.`, `rail:${projectId}:${record.id}:stopped:${state.turnsSeen}`)
+        if (!unattended && !code) ports.say(conversationId, `The work on this Spec has been stopped: ${reason} In one short turn, record with decide where you are leaving it: what is done and what would come next. Change nothing else.`, `rail:${projectId}:${record.id}:stopped:${state.turnsSeen}`)
       }
     } else if (action.kind === 'finish') {
       if (action.interrupt) {

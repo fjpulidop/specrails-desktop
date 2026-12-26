@@ -486,6 +486,12 @@
       "missionElsewhere": "Un autre ordinateur continue sa mission : personne ne la construisait ici. Son travail est resté où il était : continuez d’abord la mission ici, ou relancez la Spec et une nouvelle mission la construira.",
       "missionArchived": "Sa mission a été archivée ou supprimée : personne ne la construisait. Son travail est resté où il était : restaurez la mission et relancez la Spec, ou relancez simplement la Spec et une nouvelle mission la construira.",
       "cardDeleted": "Elle a été supprimée pendant sa construction. Son travail est resté où il était : relancez-la pour la continuer, ou abandonnez-la."
+    },
+    "agent": {
+      "signin": "Son agent ne pouvait pas travailler : votre fournisseur d’IA vous demande de vous connecter. Faites-le, puis relancez la Spec ; son travail est resté où il était.",
+      "notStarted": "Son agent ne démarrait même pas : le programme de votre fournisseur d’IA ne fonctionne pas sur cet ordinateur. Vérifiez qu’il est installé et qu’il s’ouvre, puis relancez la Spec.",
+      "silent": "Son agent s’arrêtait à chaque fois sans rien dire ni rien faire. Son travail est resté où il était : relancez la Spec ou reprenez-la en direct.",
+      "failed": "Son agent échouait à chaque fois avant d’avoir fait quoi que ce soit. Voici ce qu’il disait : « {{reason}} »"
     }
   },
   "stopBuild": {

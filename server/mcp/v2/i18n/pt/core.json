@@ -159,5 +159,9 @@
   "refused.foreign_pull_request": "O pull request {{url}} não é de nenhum repositório deste projeto neste computador, por isso o Specrails não o lê, não o integra nem o fecha. O seu endereço veio com a Spec. Não procure contornar isto: diga à pessoa, que pode adicionar o repositório dele ao projeto se fizer parte dele.",
   "refused.mission_elsewhere": "Esta missão está em {{computer}}: aqui só se pode ler, renomear, arquivar, marcar como favorita ou apagar. Para seguir com ela aqui, a pessoa continua-a neste computador.",
   "refused.mission_coming": "Esta missão está a ser trazida para este computador e nada se pode dizer nela até estar aqui: tentar de novo dentro de momentos.",
-  "hold.stopped_why.cardDeleted": "Foi eliminada enquanto estava a ser construída. O seu trabalho está onde estava: lance-a de novo para continuar, ou descarte-a."
+  "hold.stopped_why.cardDeleted": "Foi eliminada enquanto estava a ser construída. O seu trabalho está onde estava: lance-a de novo para continuar, ou descarte-a.",
+  "hold.stopped_why.signin": "O agente desta Spec não conseguia trabalhar: o seu fornecedor de IA pede-lhe que inicie sessão. Inicie sessão e lance a Spec de novo; o trabalho está onde estava.",
+  "hold.stopped_why.notStarted": "O agente desta Spec nem chegava a arrancar: o programa do seu fornecedor de IA não funciona neste computador. Verifique que está instalado e que abre, e lance a Spec de novo.",
+  "hold.stopped_why.silent": "O agente desta Spec terminava sempre sem dizer nem fazer nada. O trabalho está onde estava: lance a Spec de novo ou retome-a em direto.",
+  "hold.stopped_why.failed": "O agente desta Spec falhava sempre antes de fazer alguma coisa. Isto é o que dizia: «{{reason}}»"
 }

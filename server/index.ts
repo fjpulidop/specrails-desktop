@@ -82,6 +82,7 @@ import { AgentChatManager } from './modules/missions/runtime/agent-chat-manager'
 import { MissionCoreSessions } from './modules/missions/runtime/mission-core-sessions'
 import { onBackgroundTurnEnded } from './modules/missions/runtime/mission-live'
 import { currentPlanStep, onPlanChanged } from './modules/missions/runtime/mission-plan'
+import { lastTurnFailure } from './modules/missions/runtime/last-turn-failure'
 import { onPieceStored } from './modules/missions/runtime/turn-transcript'
 import { MissionConnectors } from './modules/missions/runtime/mission-connectors-discovery'
 import { projectConnectorAllowList } from './modules/missions/runtime/mission-connectors'
@@ -1041,6 +1042,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
       const row = railTotals.get(conversationId, since) as { turns: number; worked: number; spent: number | null }
       return { turns: row.turns, workedMs: row.worked, spentUsd: row.spent }
     },
+    lastFailure: (conversationId, since) => lastTurnFailure(registry.desktopDb, conversationId, since),
     busy: (conversationId) => agentChatManager.isBusy(conversationId),
     // The one that runs now: what another one worked before the person cut it is in the totals already.
     turnStartedAt: (conversationId) => { const { startedAt, turn, background } = agentChatManager.conversationLive(conversationId); return turn?.startedAt ?? startedAt ?? background?.startedAt },

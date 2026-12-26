@@ -2209,6 +2209,7 @@
       "runtime/agent-steering.ts",
       "runtime/agent-tier.ts",
       "runtime/flow-turn-context.ts",
+      "runtime/last-turn-failure.ts",
       "runtime/mission-connectors-discovery.ts",
       "runtime/mission-connectors.ts",
       "runtime/mission-context-usage.ts",
@@ -2405,6 +2406,10 @@
       ],
       "runtime/flow-turn-context.ts": [
         "../../agent-sessions"
+      ],
+      "runtime/last-turn-failure.ts": [
+        "../../../db",
+        "../../../turn-failure"
       ],
       "runtime/mission-connectors-discovery.ts": [
         "../../../db",

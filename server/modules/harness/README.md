@@ -73,7 +73,11 @@ Specrails' own and not the agent's, and the tools the agent calls to reach them.
   is code, not a model. It gives the agent its first turn, tells it to go on when a turn
   ends without a delivery, warns and then stops on the budget and on no progress, stops
   when Specrails itself keeps failing, and after a delivery wakes the agent once per
-  failure of the pull request's checks. Every stop names the rule that caused it. When one
+  failure of the pull request's checks. Every stop names the rule that caused it. An agent
+  that cannot do its turns at all is not told to go on as if it worked: after two tries when its
+  provider asks for a sign-in or its program does not start, three otherwise (the last a minute
+  later), its Spec stops by `noProgress` with why (`code`: `signin`, `notStarted`, `silent`,
+  `failed`, whose `reason` is what the provider said). When one
   runs out after the delivery, the delivery stands and the rail is over: with its checks
   passing, or none, it is as ready as any other; otherwise the last line of its log says
   which rule it was and what they said (`checks`), read once the running turn is cut. If they

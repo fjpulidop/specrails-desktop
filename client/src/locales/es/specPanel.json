@@ -486,6 +486,12 @@
       "missionElsewhere": "Otro ordenador sigue con su misión, así que aquí no la construía nadie. Su trabajo está donde estaba: sigue antes con la misión aquí, o lanza de nuevo la Spec y la construirá una misión nueva.",
       "missionArchived": "Su misión se archivó o se borró, así que no la construía nadie. Su trabajo está donde estaba: restaura la misión y lanza de nuevo la Spec, o lánzala sin más y la construirá una misión nueva.",
       "cardDeleted": "Se eliminó mientras se construía. Su trabajo está donde estaba: lánzala de nuevo para seguir con ella, o descártala."
+    },
+    "agent": {
+      "signin": "Su agente no podía trabajar: tu proveedor de IA te pide que inicies sesión. Hazlo y lanza de nuevo la Spec; su trabajo está donde estaba.",
+      "notStarted": "Su agente ni siquiera arrancaba: el programa de tu proveedor de IA no funciona en este ordenador. Comprueba que está instalado y que se abre, y lanza de nuevo la Spec.",
+      "silent": "Su agente terminaba una y otra vez sin decir ni hacer nada. Su trabajo está donde estaba: lanza de nuevo la Spec o retómala en vivo.",
+      "failed": "Su agente fallaba una y otra vez antes de hacer nada. Esto es lo que decía: «{{reason}}»"
     }
   },
   "stopBuild": {

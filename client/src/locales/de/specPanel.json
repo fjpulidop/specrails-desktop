@@ -486,6 +486,12 @@
       "missionElsewhere": "Ein anderer Computer führt ihre Mission weiter, hier hat also niemand an ihr gebaut. Der bisherige Stand liegt, wo er war: Führe zuerst die Mission hier weiter, oder starte die Spec erneut, dann wird sie von einer neuen Mission gebaut.",
       "missionArchived": "Ihre Mission wurde archiviert oder gelöscht, also hat niemand an ihr gebaut. Der bisherige Stand liegt, wo er war: Stelle die Mission wieder her und starte die Spec erneut, oder starte sie einfach erneut, dann wird sie von einer neuen Mission gebaut.",
       "cardDeleted": "Sie wurde gelöscht, während an ihr gebaut wurde. Der bisherige Stand liegt, wo er war: Starte sie erneut, um weiterzumachen, oder verwirf sie."
+    },
+    "agent": {
+      "signin": "Ihr Agent konnte nicht arbeiten: Dein KI-Anbieter verlangt, dass du dich anmeldest. Melde dich an und starte die Spec erneut. Der bisherige Stand liegt, wo er war.",
+      "notStarted": "Ihr Agent kam gar nicht erst in Gang: Das Programm deines KI-Anbieters läuft auf diesem Computer nicht. Prüf, ob es installiert ist und sich öffnen lässt, und starte die Spec dann erneut.",
+      "silent": "Ihr Agent hörte jedes Mal auf, ohne etwas zu sagen oder zu tun. Der bisherige Stand liegt, wo er war: Starte die Spec erneut oder nimm sie live wieder auf.",
+      "failed": "Ihr Agent ist jedes Mal gescheitert, bevor er etwas getan hat. Das hat er gemeldet: „{{reason}}“"
     }
   },
   "stopBuild": {

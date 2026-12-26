@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { v2Catalog } from '../index'
 import { translator } from './lang'
 import { buildDecisionState, stateVersion, type DecisionEnv, type OfferDraft } from './decision-state'
-import { projectStopped } from './decision-sources'
+import { projectSpec, projectStopped } from './decision-sources'
 
 const env = (lang: 'en' | 'es' = 'en', confirmAboveUsd = 0.5): DecisionEnv => ({ translate: translator(lang), policyFor: v2Catalog().policyFor, confirmAboveUsd })
 const build: OfferDraft = { id: 'build.alone', labelKey: 'core.offer.spec.build_alone', call: { tool: 'specrails_specs', args: { action: 'record', ref: 'spec:shop/1', options: { op: 'start', mode: 'alone' } } } }
@@ -26,6 +26,13 @@ describe('buildDecisionState', () => {
     expect(hold('missionElsewhere', 'es')).toMatchObject({ kind: 'stopped', code: 'missionElsewhere', reason: expect.stringMatching(/^Otro ordenador sigue con su misión.*lanza de nuevo la Spec/) })
     expect(hold('missionArchived', 'en')).toMatchObject({ kind: 'stopped', code: 'missionArchived', reason: expect.stringMatching(/^Its mission was archived or deleted.*restore the mission/) })
     expect(hold('cardDeleted', 'es')).toMatchObject({ kind: 'stopped', code: 'cardDeleted', reason: expect.stringMatching(/^Se eliminó mientras se construía.*lánzala de nuevo/) })
+  })
+
+  it('says why the agent of a stopped Spec could not work, which is what they can put right', () => {
+    const hold = (code: string, reason: string): unknown => buildDecisionState(projectSpec('spec:shop/1', { state: 'stopped', stop: { rule: 'noProgress', reason, code, at: '' } }), env('es')).hold
+    expect(hold('signin', 'The provider of its agent asks the person to sign in.')).toMatchObject({ kind: 'stopped', code: 'noProgress', reason: expect.stringMatching(/^Su agente no podía trabajar: tu proveedor de IA te pide que inicies sesión/) })
+    expect(hold('failed', 'The model does not exist.')).toMatchObject({ reason: expect.stringContaining('«The model does not exist.»') })
+    expect(hold('one-of-a-later-version', 'x')).toMatchObject({ reason: 'El mismo fallo volvía una y otra vez y nada avanzaba.' })
   })
 
   it('decides needsConfirm for costly offers from their cost hint and the threshold', () => {
