@@ -112,6 +112,17 @@ describe('agent-store', () => {
     deleteAgentConversation(db, c.id)
     expect(listAgentMessages(db, c.id)).toEqual([])
   })
+
+  it('dates what is written now and what is written after the fact by the same clock', () => {
+    const c = createAgentConversation(db)
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2031-02-03T04:05:06.789Z') })
+    try {
+      const at = new Date().toISOString()
+      addAgentMessage(db, { conversationId: c.id, role: 'system', content: '{"kind":"turn-end"}', span: { startedAt: at, endedAt: at } })
+      addAgentMessage(db, { conversationId: c.id, role: 'user', content: 'and now this' })
+    } finally { vi.useRealTimers() }
+    expect(listAgentMessages(db, c.id).map(({ role, created_at }) => [role, created_at])).toEqual([['system', '2031-02-03 04:05:06.789'], ['user', '2031-02-03 04:05:06.789']])
+  })
 })
 
 // ── agent-mcp-config (bridge wiring, no token inlined) ─────────────────────────

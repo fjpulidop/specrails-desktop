@@ -427,10 +427,12 @@ export function markAgentMessageSurface(db: DbInstance, messageId: string, surfa
   db.prepare('UPDATE agent_messages SET surface = ? WHERE id = ?').run(surface, messageId)
 }
 
-/** The clock of the database, with milliseconds: two rows of the same second keep their order. */
-const ROW_NOW = "strftime('%Y-%m-%d %H:%M:%f', 'now')"
-/** A time as the rows keep it; now, when it is not one. */
-const rowTime = (iso: string): string => new Date(Date.parse(iso) || Date.now()).toISOString().slice(0, 23).replace('T', ' ')
+/**
+ * A time as the rows keep it, with milliseconds: two rows of the same second keep their order. Now, when it is not one.
+ * All of them come from this clock: on Windows the one of the database is up to 16 ms behind it, and what a person wrote
+ * right after a turn ended went before its end.
+ */
+const rowTime = (iso = ''): string => new Date(Date.parse(iso) || Date.now()).toISOString().slice(0, 23).replace('T', ' ')
 
 export function addAgentMessage(
   db: DbInstance,
@@ -456,8 +458,8 @@ export function addAgentMessage(
   const attachmentIds = input.attachmentIds && input.attachmentIds.length ? JSON.stringify(input.attachmentIds) : null
   const contextRefs = input.contextRefs && input.contextRefs.length ? JSON.stringify(input.contextRefs) : null
   db.prepare(`INSERT INTO agent_messages (id, conversation_id, role, content, attachment_ids, context_refs, turn_origin, core_turn_id, by_order, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, ${ROW_NOW})) ON CONFLICT(id) DO UPDATE SET content = excluded.content, attachment_ids = COALESCE(excluded.attachment_ids, attachment_ids)`)
-    .run(id, input.conversationId, input.role, input.content, attachmentIds, contextRefs, input.turnOrigin ?? null, input.coreTurnId ?? null, input.byOrder ?? null, input.span ? rowTime(input.span.startedAt) : null)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET content = excluded.content, attachment_ids = COALESCE(excluded.attachment_ids, attachment_ids)`)
+    .run(id, input.conversationId, input.role, input.content, attachmentIds, contextRefs, input.turnOrigin ?? null, input.coreTurnId ?? null, input.byOrder ?? null, rowTime(input.span?.startedAt))
   // Touch the parent so the list stays ordered by latest activity: what is written after the fact does not move it up.
   if (input.span) {
     const activeAt = rowTime(input.span.endedAt).slice(0, 19)

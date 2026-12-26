@@ -235,7 +235,8 @@ Core ([the projector](runtime/mission-session-projector.ts)) and for those that 
   the text so far, or the call that runs. It is in no table: Core's journal has it.
 - **What is closed** is a row of `agent_messages`, stored in the transaction that moves the cursor. Its id comes from the turn
   and its place in it, so reading the journal again never doubles it, and `created_at` is when it began, with milliseconds: the
-  order in which it is read. `core_turn_id` is its turn. What was said is a message of the agent. The work is a system row
+  order in which it is read. Every row takes it from the server's clock, never from the database's, which on Windows is up to
+  16 ms behind. `core_turn_id` is its turn. What was said is a message of the agent. The work is a system row
   `{"kind":"turn-work", …}` with how many calls, of what kind, how many launched sub-agents (`agents`), and how long: never a
   command, a path or an output. Moving the plan and waiting for a sub-agent are not calls that count. One that was cut with its
   turn did not fail, though Claude tells it as an error, with words that are for the agent and nobody is shown; the lines that
