@@ -610,6 +610,9 @@
     "policy": {
       "subagent_blocked": "El proveedor lanzó un subagente aunque los subagentes están desactivados en este proyecto; se ha detenido."
     },
+    "provider": {
+      "line_too_large": "El agente dijo algo demasiado grande para leerlo y se ha dejado fuera de esta misión."
+    },
     "retry": "Reintentar",
     "retryFailed": "Sigue sin estar disponible. Revisa el log de la app para ver la causa.",
     "dismiss": "Descartar",
