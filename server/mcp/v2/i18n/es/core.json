@@ -179,5 +179,5 @@
   "start.built-elsewhere": "Se está construyendo en {{computer}}. Ábrela para seguir aquí.",
   "start.delivered-elsewhere": "Se entregó desde {{computer}}. Fusiónala o cámbiala allí, o ábrela para seguir aquí.",
   "start.mission-elsewhere": "La misión está ahora en {{computer}}. Ábrela para seguir aquí.",
-  "start.earlier-work-elsewhere": "El trabajo de la Spec #{{number}} aún no está en este ordenador. Integra su pull request y vuelve a intentarlo."
+  "start.earlier-work-elsewhere": "El trabajo de la Spec #{{number}} aún no está en este ordenador. Fusiona su pull request y vuelve a intentarlo."
 }

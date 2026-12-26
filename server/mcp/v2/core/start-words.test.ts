@@ -17,7 +17,7 @@ describe('why a building could not start, in words', () => {
   })
 
   it('of a plan it says which of its Specs could not', () => {
-    expect(says('es', heldWhy('Spec #5 could not be started: x', { spec: 5, reason: 'x', code: 'earlier-work-elsewhere', details: ['3'] }))).toBe('Specrails retuvo la cadena: #5 no ha podido empezar. El trabajo de la Spec #3 aún no está en este ordenador. Integra su pull request y vuelve a intentarlo.')
+    expect(says('es', heldWhy('Spec #5 could not be started: x', { spec: 5, reason: 'x', code: 'earlier-work-elsewhere', details: ['3'] }))).toBe('Specrails retuvo la cadena: #5 no ha podido empezar. El trabajo de la Spec #3 aún no está en este ordenador. Fusiona su pull request y vuelve a intentarlo.')
     expect(says('en', heldWhy('Taken over from Tower.'))).toBe('Specrails held the chain: Taken over from Tower.')
     expect(says('en', heldWhy('prClosed'))).toMatch(/^Its pull request was closed without being merged/)
   })

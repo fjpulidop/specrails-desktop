@@ -727,7 +727,7 @@
     "builtElsewhere": "Sie wird auf {{computer}} gebaut. Öffne sie, um hier weiterzumachen.",
     "deliveredElsewhere": "Sie wurde von {{computer}} aus geliefert: Dort kannst du sie mergen oder ändern. Öffne sie, um hier weiterzumachen.",
     "renumbered": "Sie ist jetzt Spec #{{number}}: Ein anderer Computer hatte die Nummer schon vergeben.",
-    "earlierWorkElsewhere": "Die Arbeit der Spec #{{number}} ist noch nicht auf diesem Computer. Übernimm ihren Pull Request und versuche es noch einmal.",
+    "earlierWorkElsewhere": "Die Arbeit der Spec #{{number}} ist noch nicht auf diesem Computer. Merge ihren Pull Request und versuche es noch einmal.",
     "foreignPullRequest": "Der Pull Request gehört zu keinem Repository dieses Projekts, deshalb wurde nichts daran geändert.",
     "notMergeable": "So, wie es jetzt ist, lässt es sich nicht mergen. Die Spec sagt, warum.",
     "openPullRequest": "Pull Request öffnen",
