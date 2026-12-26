@@ -402,13 +402,13 @@ describe('missions on Core agent sessions', () => {
       { type: 'input.state', inputId, state: 'started' },
       { type: 'session.phase', phase: 'turn' },
       { type: 'turn.started', turnId, origin: 'user', inputIds: [inputId] },
+      { type: 'turn.output', turnId, channel: 'text', delta: 'Hola' },
     ]
     const turn = manager.sendMessage(conversation.id, 'Hola', { queueId: 'q-core' })
-    await waitFor(() => getAgentInput(db, conversation.id, 'q-core')?.receipt === 'received')
+    await waitFor(() => getAgentInput(db, conversation.id, 'q-core')?.receipt === 'read')
+    expect(doneCount()).toBe(0)
     const send = host.requests.find((request) => request.method === 'session.send')!
     expect((send.params.input as { text: string }).text).not.toContain('acknowledge_inputs')
-    host.emit(conversation.id, [{ type: 'turn.output', turnId: 't1', channel: 'text', delta: 'Hola' }])
-    expect(getAgentInput(db, conversation.id, 'q-core')?.receipt).toBe('read')
     host.emit(conversation.id, [{ type: 'turn.completed', turnId: 't1', status: 'completed', text: 'Hola', usage: usage(0.001) }, { type: 'session.phase', phase: 'idle' }])
     await turn
     expect(broadcasts.filter((message) => message.type === 'agent_input_receipt').map((message) => message.receipt)).toEqual(['received', 'read'])
