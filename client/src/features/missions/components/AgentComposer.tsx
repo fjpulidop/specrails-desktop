@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { SendHorizontal, History, Square, X, Check, Pencil, ListTree, Activity, Zap, Paperclip } from 'lucide-react'
 import { useAgentChat } from '../context/AgentChatContext'
 import { useActiveQueued, useIsStreaming } from '../hooks/useAgentLive'
+import { useFocusToComposer } from '../hooks/useFocusToComposer'
 import { useAgentWorkspace } from '../context/AgentWorkspaceContext'
 import { useBackgroundProcesses } from '../../background/context/BackgroundProcessesContext'
 import { useDesktop } from '../../../hooks/useDesktop'
@@ -128,6 +129,18 @@ const EMPTY_REFERENCES: AgentInlineReference[] = []
 /** Renewal refusals the app explains in the person's language (same set as the context ring's). */
 const RENEW_REFUSALS = new Set(['MISSION_BUSY', 'MISSION_IN_INTENT', 'MISSION_ARCHIVED', 'NOTHING_TO_SUMMARIZE', 'RENEWAL_CANCELLED', 'SHUTTING_DOWN'])
 const EMPTY_ATTACHMENTS: AgentAttachment[] = []
+
+function StopButton({ onPress }: { onPress: () => void }) {
+  const { t } = useTranslation('agent')
+  const button = useRef<HTMLButtonElement>(null)
+  useFocusToComposer(button)
+  return (
+    <button ref={button} type="button" onClick={onPress} aria-label={t('stop')} title={t('stop')}
+      className="inline-flex h-8 w-8 items-center justify-center shrink-0 rounded-full bg-destructive p-1.5 text-destructive-foreground transition-colors hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/50 focus-visible:ring-offset-1 focus-visible:ring-offset-card">
+      <Square className="h-4 w-4" fill="currentColor" />
+    </button>
+  )
+}
 
 /**
  * Shared agent composer — controls row (project · provider · model · effort · tier),
@@ -1316,12 +1329,7 @@ export function AgentComposer({
               onModel={value => { void setModel(value).catch(() => notifyError(t('errors.modelSwitchFailed'))) }}
               onEffort={value => { void setEffort(value).catch(() => notifyError(t('errors.effortSwitchFailed'))) }} />
         {/* Stop remains separate from Send/Save so typing never hides it. */}
-        {busy && (
-          <button type="button" onClick={() => void abort()} aria-label={t('stop')} title={t('stop')}
-            className="inline-flex h-8 w-8 items-center justify-center shrink-0 rounded-full bg-destructive p-1.5 text-destructive-foreground transition-colors hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/50 focus-visible:ring-offset-1 focus-visible:ring-offset-card">
-            <Square className="h-4 w-4" fill="currentColor" />
-          </button>
-        )}
+        {busy && <StopButton onPress={() => void abort()} />}
         {inQueueEdit ? (
           <button
             type="button"

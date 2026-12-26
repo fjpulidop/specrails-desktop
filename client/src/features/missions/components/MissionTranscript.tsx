@@ -2,7 +2,7 @@
 // it what the agent is doing now and what waits its turn. It follows its end while it grows.
 import { memo, startTransition, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { motion, AnimatePresence } from 'motion/react'
+import { motion, AnimatePresence, useIsPresent } from 'motion/react'
 import { ArrowDown, MessagesSquare } from 'lucide-react'
 import { PolicyDeniedNotice } from '../../../components/agent-policy/PolicyDeniedNotice'
 import { parsePolicyDeniedRow } from '../../../components/agent-policy/policy-denial'
@@ -17,6 +17,7 @@ import { useAgentChat } from '../context/AgentChatContext'
 import { useMissionSession, useMissionSessions } from '../context/MissionSessionsContext'
 import { useActiveLive, useActiveQueued, useLiveStore, usePieceText } from '../hooks/useAgentLive'
 import { useAgentRefActions } from '../hooks/useAgentRefActions'
+import { useFocusToComposer } from '../hooks/useFocusToComposer'
 import { useFollowEnd } from '../hooks/useFollowEnd'
 import { useNewSinceAway } from '../hooks/useNewSinceAway'
 import { getAvailableProviders, listAgentAttachments, type AgentAttachment, type AgentMessage as AgentMessageRow, type AgentSubagent } from '../lib/agent-api'
@@ -79,6 +80,31 @@ const SaidPiece = memo(function SaidPiece({ content, ...props }: AgentMessagePro
   const growing = usePieceText(props.messageId)
   return <AgentMessage {...props} content={growing ?? content} streaming={growing !== undefined} />
 }, sameMessageProps)
+
+function ToEndButton({ newCount, onPress }: { newCount: number; onPress: () => void }) {
+  const { t } = useTranslation('agent')
+  const button = useRef<HTMLButtonElement>(null)
+  useFocusToComposer(button, !useIsPresent())
+  const name = newCount > 0 ? undefined : t('conversation.toEnd')
+  return (
+    <motion.button
+      ref={button}
+      type="button"
+      onClick={onPress}
+      data-testid="agent-jump-to-latest"
+      aria-label={name}
+      title={name}
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: 6 }}
+      transition={{ duration: 0.15, ease: 'easeOut' }}
+      className={cn('absolute bottom-2 right-4 z-10 inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-border/60 bg-card text-label text-foreground shadow-md shadow-black/10 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary', newCount > 0 ? 'px-3' : 'w-8')}
+    >
+      <ArrowDown className="h-3.5 w-3.5" aria-hidden />
+      {newCount > 0 && t('conversation.newMessages', { count: newCount })}
+    </motion.button>
+  )
+}
 
 export interface MissionTranscriptProps {
   inline: boolean
@@ -396,25 +422,8 @@ export function MissionTranscript({ inline, elsewhere, answersWhileBusy, onPickO
         </motion.div>
       </MissionSelectionMenu>
       <AnimatePresence>
-        {isAway && (
-          <motion.button
-            key="jump-to-latest"
-            type="button"
-            // A way that is short and still is seen; the end of something that grows is not where it was.
-            onClick={() => follow.follow(!isReduced && status === null)}
-            data-testid="agent-jump-to-latest"
-            aria-label={newCount > 0 ? undefined : t('conversation.toEnd')}
-            title={newCount > 0 ? undefined : t('conversation.toEnd')}
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 6 }}
-            transition={{ duration: 0.15, ease: 'easeOut' }}
-            className={cn('absolute bottom-2 right-4 z-10 inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-border/60 bg-card text-label text-foreground shadow-md shadow-black/10 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary', newCount > 0 ? 'px-3' : 'w-8')}
-          >
-            <ArrowDown className="h-3.5 w-3.5" aria-hidden />
-            {newCount > 0 && t('conversation.newMessages', { count: newCount })}
-          </motion.button>
-        )}
+        {/* A way that is short and still is seen; the end of something that grows is not where it was. */}
+        {isAway && <ToEndButton key="to-end" newCount={newCount} onPress={() => follow.follow(!isReduced && status === null)} />}
       </AnimatePresence>
     </>
   )

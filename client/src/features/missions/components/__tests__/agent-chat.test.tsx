@@ -1860,8 +1860,11 @@ describe('Mission conversation accessibility and navigation', () => {
     await act(async () => { turn.result('r', 'x', { kind: 'read' }); turn.closeWork(); turn.say('Second', 'said-2') })
     expect(log.scrollTop).toBe(300)
     await waitFor(() => expect(pill).toHaveTextContent('1 new message'))
+    act(() => pill.focus())
     await act(async () => { fireEvent.click(pill) })
     expect(log.scrollTop).toBe(800)
+    // What is written next is not lost with the button.
+    expect(screen.getByRole('textbox')).toHaveFocus()
     await waitFor(() => expect(screen.queryByTestId('agent-jump-to-latest')).toBeNull())
   })
 
@@ -1895,6 +1898,19 @@ describe('Mission conversation accessibility and navigation', () => {
     await waitFor(() => expect(statusLine).not.toBeInTheDocument())
     goes.mockRestore()
     expect(log.scrollTop).toBe(800)
+  })
+
+  it('gives the focus of Stop to the composer once the turn ends, and takes nobody else\'s', async () => {
+    await openPanel()
+    for (const holds of [() => screen.getByRole('button', { name: 'Stop' }), () => screen.getByRole('log', { name: 'Mission conversation' })]) {
+      await act(async () => { fireEvent.click(screen.getByText('send')) })
+      const element = holds()
+      act(() => element.focus())
+      expect(element).toHaveFocus()
+      await act(async () => { turnOf('c1').done() })
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull())
+      expect(element.isConnected ? element : screen.getByRole('textbox')).toHaveFocus()
+    }
   })
 
   it('goes to the end when the person sends, even if they had gone up to read', async () => {
