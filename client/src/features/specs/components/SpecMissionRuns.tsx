@@ -12,8 +12,9 @@
 //                 shows its attention dot.
 //   delivered   → calm while its pull request waits; running while a rail still
 //                 watches its checks.
-//   it was defined here and is built in a conversation of its own → calm, with the
-//                 way to it: here the person goes on with something else.
+//   it was defined here and is built in a conversation of its own, or goes on being
+//                 defined in another mission → calm, with the way to it: here the
+//                 person goes on with something else.
 //   the mission is on another computer → calm, with that computer's mark: it runs
 //                 and waits for the person there, not here.
 //   another computer builds the Spec or the chain → calm too: it is decided there.
@@ -42,8 +43,9 @@ import { useStandingsOf } from '../hooks/useStandingsOf'
 import { isToBeRead, isWaiting, pressedOn, type Agreement, type Pressed } from '../lib/agreement-store'
 import { firstUnanswered, unanswered } from '../lib/intent-card'
 import { specSummariesStore } from '../lib/spec-summaries-store'
-import { abandonedNeedsPerson, abandonedTasks, chainNeedsPerson, chainRunState, personTasks, specRunState, summaryNeedsPerson, type IntentStage, type PersonTask, type SpecChain, type SpecRecord, type SpecStanding, type SpecState, type SpecSummary } from '../lib/spec-record'
+import { abandonedNeedsPerson, abandonedTasks, chainNeedsPerson, chainRunState, goesOnIn, personTasks, specRunState, summaryNeedsPerson, type IntentStage, type PersonTask, type SpecChain, type SpecRecord, type SpecStanding, type SpecState, type SpecSummary } from '../lib/spec-record'
 import { changedWords, stageWords, STAGE_STATE } from './intent-card/CardState'
+import { WentOn } from './intent-card/WentOn'
 import { PlanPanel } from './spec-chain/PlanPanel'
 import { SpecPanel } from './spec-panel/SpecPanel'
 import { standingLabel, stateLabel, type SpecT } from './spec-panel/spec-words'
@@ -154,8 +156,9 @@ export function useSpecLiveRuns({ conversationId, projectId }: MissionConversati
     const summary = known?.summary ?? spec.summary
     if (summary.state === 'closed' || summary.state === 'discarded') return []
     const left = !!built && hasLeft(built.computer.id)
-    // It is decided where it is built.
-    const away = !own
+    // It is decided where it goes on.
+    const other = goesOnIn(summary, conversationId), away = !own || other !== undefined
+    const wentOn = summary.state === 'intent' ? other : undefined
     const tasks = !known || away || (built && !left) || (place && !hasLeft(place.computerId)) ? [] : left ? abandonedTasks(known) : personTasks(known)
     const building = summary.state === 'building'
     // Half built, and nobody goes on with it.
@@ -170,10 +173,10 @@ export function useSpecLiveRuns({ conversationId, projectId }: MissionConversati
       key: specRunKey(spec.id),
       label: summary.state === 'intent' ? t('strip.labelIntent') : t('strip.label'),
       title: `#${spec.id} ${summary.title}`.trim(),
-      tone, state, working,
-      headline: <span data-testid="spec-strip-headline">{away && building ? `${t(`mode.${known?.record.mode ?? 'alone'}`)} · ${headline(t, summary, known, tasks)}` : abandoned ? t('strip.task.abandoned') : built && !left && (building || watching) ? tc('elsewhere.mark', { computer: built.computer.name }) : headline(t, summary, left ? null : known, tasks)}</span>,
-      meta: meta(t, summary, known, agreement) || undefined,
-      panel: <SpecPanel projectId={projectId} specId={spec.id} conversationId={conversationId} turnRunning={streaming} className="px-0.5" />,
+      tone, state: wentOn ? specRunState(summary.state) : state, working,
+      headline: <span data-testid="spec-strip-headline">{wentOn ? t('strip.wentOn') : away && building ? `${t(`mode.${known?.record.mode ?? 'alone'}`)} · ${headline(t, summary, known, tasks)}` : abandoned ? t('strip.task.abandoned') : built && !left && (building || watching) ? tc('elsewhere.mark', { computer: built.computer.name }) : headline(t, summary, left ? null : known, tasks)}</span>,
+      meta: wentOn ? undefined : meta(t, summary, known, agreement) || undefined,
+      panel: wentOn ? <WentOn id={spec.id} title={summary.title} mission={wentOn} /> : <SpecPanel projectId={projectId} specId={spec.id} conversationId={conversationId} turnRunning={streaming} className="px-0.5" />,
       // It opens by itself when the agent first presents the Intent, and whenever something new waits for the person.
       autoOpenToken: tasks.length ? `task:${spec.id}:${tasks.map((task) => task.kind === 'amendment' ? task.amendment.id : task.kind).join(',')}` : abandoned ? `task:${spec.id}:abandoned` : summary.state === 'intent' && summary.criteria.total > 0 && !built && stop !== null ? `intent:${spec.id}${stop}` : null,
       // The gesture of an Intent, Build and Deliver stay one click away while the panel is folded.
@@ -190,7 +193,9 @@ export function useSpecLiveRuns({ conversationId, projectId }: MissionConversati
 const withBuilder = (state: SpecState): boolean => state === 'building' || state === 'delivered' || state === 'stopped'
 export function useSpecConversationMode(conversationId: string | null, projectId: string | null): MissionConversationMode | null {
   const { t } = useTranslation('specPanel')
-  const { spec } = useConversationSpec(projectId, conversationId)
+  const { spec: its } = useConversationSpec(projectId, conversationId)
+  // One that another conversation builds is no work of this one.
+  const spec = its && goesOnIn(its.summary, conversationId) === undefined ? its : null
   const { standing } = useSpecStanding(spec && withBuilder(spec.state) ? projectId : null, spec?.id ?? null)
   const branch = standing && standing.record.id === spec?.id && withBuilder(standing.record.state) ? standing.workspace?.repositories[0]?.branch : undefined
   return useMemo(() => branch ? { attributes: { 'data-spec-build': 'true' }, gitBranch: { branch, label: t('strip.branchLabel') }, interruptWhileBusy: true } : null, [branch, t])

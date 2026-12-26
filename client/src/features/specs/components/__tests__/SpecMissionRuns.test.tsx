@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, render, renderHook, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
 
 let wsHandlers: Map<string, (msg: unknown) => void>
 vi.mock('../../../../hooks/useSharedWebSocket', () => ({ useSharedWebSocket: () => ({ registerHandler: (id: string, fn: (msg: unknown) => void) => { wsHandlers.set(id, fn) }, unregisterHandler: (id: string) => { wsHandlers.delete(id) }, connectionStatus: 'connected' }) }))
@@ -11,6 +11,7 @@ vi.mock('../../../missions/hooks/useAgentLive', () => ({ useIsStreaming: () => s
 vi.mock('../spec-panel/SpecPanel', () => ({ SpecPanel: () => null }))
 vi.mock('../spec-chain/PlanPanel', () => ({ PlanPanel: () => null }))
 
+import { OPEN_MISSION_EVENT } from '../../../../lib/mission-events'
 import { type MissionLiveRun } from '../../../missions/context/MissionExtensionsContext'
 import { cloudStore } from '../../../cloud-profiles/lib/cloud-store'
 import { useSpecChainsSync } from '../../hooks/useSpecChains'
@@ -36,7 +37,7 @@ beforeEach(() => {
   specStandingStore.reset(); specSummariesStore.reset(); specChainsStore.reset(); cloudStore.reset(); agreementStore.reset(); movedSpecs.reset()
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input)
-    if (url.includes('/conversations/')) return current?.record.conversationId === 'conv-1' ? json(200, { id: current.record.id, state: current.record.state, summary: current.summary }) : json(200, null)
+    if (url.includes('/conversations/')) return current && [current.record.conversationId, ...current.record.cameFrom ?? []].includes('conv-1') ? json(200, { id: current.record.id, state: current.record.state, summary: current.summary }) : json(200, null)
     if (url.endsWith('/build/state')) return json(200, current)
     if (url.endsWith('/spec-records')) return json(200, { records: current ? [current.summary] : [] })
     if (url.endsWith('/spec-chains')) return json(200, { chains })
@@ -149,6 +150,33 @@ describe('the Spec of a conversation in its run strip', () => {
     act(changed)
     await waitFor(() => expect(says(result.current[0])).toBe('Stopped'))
     expect(result.current[0]).toMatchObject({ tone: 'info', autoOpenToken: null })
+  })
+
+  it('says of an Intent that another mission took up where it went, and nothing of it waits here', async () => {
+    const asks = { openQuestions: [archived()] }, went = { ...asks, conversationId: 'conv-9', cameFrom: ['conv-1'] }
+    const { result } = await runsOf(intentRecord(asks), intentStanding(intentRecord(asks), { stage: 'asks' }))
+    await waitFor(() => expect(result.current[0]).toMatchObject({ key: 'spec:7', wantsPrimary: true, autoOpenToken: expect.stringContaining('asks') }))
+    intent(intentRecord(went), { stage: 'asks' })
+    await waitFor(() => expect(says(result.current[0])).toBe('Goes on in another mission'))
+    expect(result.current[0]).toMatchObject({ key: 'spec:7', tone: 'info', state: 'queued', working: false, autoOpenToken: null, wantsPrimary: false, meta: undefined })
+    const opened: string[] = [], hear = ((event: CustomEvent<{ conversationId: string }>) => { opened.push(event.detail.conversationId) }) as EventListener
+    window.addEventListener(OPEN_MISSION_EVENT, hear)
+    render(<>{result.current[0]!.panel}</>)
+    expect(screen.getByTestId('spec-went-on')).toHaveTextContent('#7Export the customersThis Intent goes on in another mission: read it, change it and agree to it there.')
+    fireEvent.click(screen.getByRole('button', { name: 'Open its conversation' }))
+    window.removeEventListener(OPEN_MISSION_EVENT, hear)
+    expect(opened).toEqual(['conv-9'])
+  })
+
+  it('asks nothing of a Spec that another mission builds, also when the window has just opened', async () => {
+    const { result } = await runsOf(specRecord({ state: 'stopped', mode: 'alone', conversationId: 'conv-9', cameFrom: ['conv-1'], stop: { rule: 'budget', reason: 'r', at: '' } }))
+    await waitFor(() => expect(says(result.current[0])).toBe('Stopped'))
+    expect(result.current[0]).toMatchObject({ tone: 'info', autoOpenToken: null, wantsPrimary: false })
+    // Nor is its branch where this mission works.
+    current = standingOf(specRecord({ state: 'building', mode: 'alone', conversationId: 'conv-9', cameFrom: ['conv-1'] }), { workspace: { repositories: [{ id: 'app', name: 'App', path: '/wt', branch: 'spec/7-export' }] } })
+    const mode = renderHook(() => useSpecConversationMode('conv-1', 'p1'))
+    await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 50) }) })
+    expect(mode.result.current).toBeNull()
   })
 
   it('of one that another computer builds says which one, that it works while it does, and leaves nothing to decide here', async () => {
