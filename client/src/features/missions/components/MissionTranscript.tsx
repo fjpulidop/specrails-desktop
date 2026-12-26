@@ -26,6 +26,7 @@ import { growRows, openRows, type DrawnRows } from '../lib/drawn-rows'
 import { EMPTY_LIVE } from '../lib/live-store'
 import { placeSubagents } from '../lib/mission-sessions'
 import { readMissionRows, saveMissionRows } from '../lib/mission-view-state'
+import { isAnsweredSince } from '../lib/mission-input'
 import { latestLostRowIds, parseNetworkWaitRow } from '../lib/network-wait'
 import { isToRead, lastToRead, transcriptItems, type TranscriptItem } from '../lib/transcript-list'
 import { turnRowOf } from '../lib/turn-work'
@@ -88,12 +89,14 @@ export interface MissionTranscriptProps {
   elsewhere: boolean
   /** An answer reaches the turn that runs. */
   answersWhileBusy: boolean
+  /** What was asked before this moment is answered by another way than the conversation (MissionConversationMode). */
+  answeredAt?: number
   onPickOption: (option: string, messageId: string) => void
   onContinueWith: (provider: string, prompt: string) => Promise<void>
   onEditQueued: (queueId: string) => void
 }
 
-export function MissionTranscript({ inline, elsewhere, answersWhileBusy, onPickOption, onContinueWith, onEditQueued }: MissionTranscriptProps) {
+export function MissionTranscript({ inline, elsewhere, answersWhileBusy, answeredAt, onPickOption, onContinueWith, onEditQueued }: MissionTranscriptProps) {
   const { t } = useTranslation('agent')
   const isReduced = useReducedMotion()
   const { active, messages: committed } = useAgentChat()
@@ -299,7 +302,7 @@ export function MissionTranscript({ inline, elsewhere, answersWhileBusy, onPickO
           hasFooter={!isSaid || ends}
           // What the agent asks is answered under the last thing said, when it works no more, not even on its own: it
           // may be about to ask something else. In a mode that steers while busy, also before: a pick reaches the running turn.
-          isLast={!elsewhere && ((!isStreaming && !background) || answersWhileBusy) && row === latest}
+          isLast={!elsewhere && ((!isStreaming && !background) || answersWhileBusy) && row === latest && !isAnsweredSince(row, answeredAt)}
           isLatest={row === latest}
           isStreaming={isStreaming && row.id === latestSaidId}
           onPickOption={onPickOption}

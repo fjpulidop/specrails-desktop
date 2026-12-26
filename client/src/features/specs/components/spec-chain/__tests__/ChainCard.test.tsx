@@ -171,6 +171,16 @@ describe('a chain, as it is shown', () => {
     expect(plan.calls).toEqual([])
   })
 
+  it('says that it is being started from the moment it is launched, on it and on its first Spec', () => {
+    card(chainOf({ starting: 'alone' }))
+    expect(screen.getByTestId('chain-standing')).toHaveTextContent('Starting')
+    expect(screen.getByTestId('chain-standing')).toHaveAttribute('data-run-state', 'working')
+    expect(screen.getByTestId('chain-launch')).toBeDisabled()
+    const [first, second] = screen.getAllByTestId('chain-member')
+    expect(first).toHaveTextContent('Starting')
+    expect(second).not.toHaveTextContent('Starting')
+  })
+
   it('opens the launch dialog on the project\'s rules and sends what the person changed', async () => {
     // Planned by a mission on Codex: that agent builds its Specs unless the person picks another.
     const { calls } = card(chainOf({ builtBy: { provider: 'codex', model: 'gpt-5', effort: 'high' } }))

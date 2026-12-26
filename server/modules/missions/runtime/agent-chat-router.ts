@@ -94,6 +94,9 @@ function missionFileRoots(manager: AgentChatManager, desktopDb: DbInstance, conv
   return repositories.filter((repository) => repository.available !== false).map((repository) => ({ repositoryId: repository.id, repositoryName: repository.name, path: repository.path, worktree: false }))
 }
 
+/** A message without a `deliveryMode` reaches the turn that is running in it, at its next step, instead of waiting for the next turn. */
+export const takesWhatIsAdded = (mission: { pinned_project_id?: string | null }): boolean => !!mission.pinned_project_id
+
 export function isAgentChatEnabled(): boolean {
   return process.env.SPECRAILS_AGENT_CHAT !== 'false'
 }
@@ -953,7 +956,6 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
       return
     }
     const interrupt = body.deliveryMode === 'interrupt'
-    const deliveryMode = interrupt ? 'steer' : body.deliveryMode as 'queue' | 'steer' | undefined
     let attachmentIds: string[] = []
     const rawAtt = body.attachments
     if (rawAtt && typeof rawAtt === 'object' && Array.isArray((rawAtt as { ids?: unknown }).ids)) {
@@ -979,6 +981,10 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     // synchronous frame (the enqueue happens before sendMessage's first await),
     // so the flag the client gets always matches what actually happened.
     const queued = manager.isBusy(conversation.id)
+    // In a mission of a project the agent defines and builds with the person: what they add while it works is about that,
+    // and it reaches the running turn unless they leave it for the next one. What another mission's agent sends waits.
+    const said = interrupt ? 'steer' : body.deliveryMode as 'queue' | 'steer' | undefined
+    const deliveryMode = said ?? (queued && !byAgent && takesWhatIsAdded(conversation) ? 'steer' : undefined)
     // The same text sent again within seconds (a double tap, the same option
     // picked twice) is the message already admitted: answer with its queueId.
     const repeated = typeof manager.recentDuplicate === 'function' ? manager.recentDuplicate(conversation.id, text, { queueId, attachmentIds, contextRefs, surface, byAgent, byOrder, questionId }) : null

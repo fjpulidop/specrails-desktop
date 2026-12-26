@@ -82,6 +82,7 @@
   "summary.queue_steered": "The queued message went into the running turn of {{mission}}.",
   "summary.queued": "Queued in {{mission}}; it is read after the running turn. Wait with specrails_wait(until, refs:[{{mission}}]).",
   "summary.queued_network": "Held in {{mission}} while it waits for its provider's network; it goes when the mission continues. Wait with specrails_wait(until, refs:[{{mission}}]).",
+  "summary.steered": "Added to what {{mission}} is doing; the agent reads it at its next step. Wait with specrails_wait(until, refs:[{{mission}}]).",
   "summary.renewed": "Wrote the summary; the next turn of {{mission}} starts a fresh session.",
   "summary.replied": "{{mission}} replied: {{reply}} — Relay it in your own words and keep the conversation in this mission; offer a menu only for a real decision.",
   "summary.restored": "Restored {{mission}}.",

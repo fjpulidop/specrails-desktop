@@ -52,6 +52,29 @@ describe('a saved Spec in the panel', () => {
     expect(createAgentConversation).not.toHaveBeenCalled()
   })
 
+  // Its checkout takes seconds to be ready: until then nothing asks again for what they have just asked for.
+  it('says that it is being started, with what they pressed at work and nothing else to press', async () => {
+    const saved = specRecord(), started = standingOf(saved)
+    const { calls } = await panel({ ...started, summary: { ...started.summary, starting: 'live' } })
+    expect(screen.getByTestId('spec-panel-state')).toHaveTextContent('Starting')
+    expect(screen.getByTestId('spec-panel-state')).toHaveAttribute('data-run-state', 'working')
+    const live = screen.getByTestId('spec-build-live')
+    expect(live).toBeDisabled()
+    expect(live.querySelector('.animate-spin')).not.toBeNull()
+    expect(screen.queryByTestId('spec-build-alone')).not.toBeInTheDocument()
+    expect(screen.getByTestId('spec-panel-build')).toHaveTextContent(/^Build it now$/)
+    fireEvent.click(live)
+    expect(calls).toEqual([])
+  })
+
+  it('and on a rail too', async () => {
+    const started = standingOf(specRecord())
+    await panel({ ...started, summary: { ...started.summary, starting: 'alone' } })
+    expect(screen.getByTestId('spec-panel-state')).toHaveTextContent('Starting')
+    expect(screen.getByTestId('spec-build-alone')).toBeDisabled()
+    expect(screen.queryByTestId('spec-build-live')).not.toBeInTheDocument()
+  })
+
   it('gets a conversation of its own, with its name, when it never had one', async () => {
     createAgentConversation.mockResolvedValue({ id: 'conv-new' })
     const { calls } = await panel(standingOf(specRecord({ conversationId: undefined })))

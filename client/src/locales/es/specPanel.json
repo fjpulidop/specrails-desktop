@@ -12,6 +12,7 @@
   },
   "standing": {
     "queued": "Esperando para empezar",
+    "starting": "Empezando",
     "working": "Trabajando sola",
     "delivering": "Entregando",
     "ready": "Lista para entregar",
@@ -772,7 +773,8 @@
     "strip": {
       "headline_one": "Plan de {{count}} Spec",
       "headline_other": "Plan de {{count}} Specs",
-      "ready": "Guardado"
+      "ready": "Guardado",
+      "unmerged": "sin fusionar todavía"
     },
     "startsItself": "La cadena «{{name}}» la arranca cuando le toque.",
     "waitsForFirst": "Va después de #{{id}} en su cadena «{{name}}»: sus Specs se construyen en orden.",

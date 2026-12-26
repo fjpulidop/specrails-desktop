@@ -12,6 +12,7 @@
   },
   "standing": {
     "queued": "En attente de démarrage",
+    "starting": "Démarrage",
     "working": "Travaille seul",
     "delivering": "Livraison en cours",
     "ready": "Prête à livrer",
@@ -772,7 +773,8 @@
     "strip": {
       "headline_one": "Plan de {{count}} Spec",
       "headline_other": "Plan de {{count}} Specs",
-      "ready": "Enregistré"
+      "ready": "Enregistré",
+      "unmerged": "pas encore fusionnée"
     },
     "startsItself": "La chaîne « {{name}} » la démarre quand vient son tour.",
     "waitsForFirst": "Elle vient après #{{id}} dans sa chaîne « {{name}} » : ses Specs sont construites dans l’ordre.",

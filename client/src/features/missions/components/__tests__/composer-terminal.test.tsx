@@ -199,7 +199,7 @@ describe('slash commands', () => {
     await act(async () => { fireEvent.keyDown(box, { key: 'Enter', ctrlKey: true }) })
     const queued = vi.mocked(agentApi.sendAgentMessage).mock.calls.at(-1)!
     expect(queued[1]).toBe('then run the tests')
-    expect(queued[2]).not.toHaveProperty('deliveryMode')
+    expect(queued[2]).toMatchObject({ deliveryMode: 'queue' })
     inputEditor(box, '/interrupt')
     await act(async () => { fireEvent.keyDown(box, { key: 'Enter', ctrlKey: true }) })
     expect(agentApi.abortAgentTurn).toHaveBeenCalledWith('c1')

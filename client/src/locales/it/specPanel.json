@@ -12,6 +12,7 @@
   },
   "standing": {
     "queued": "In attesa di iniziare",
+    "starting": "In avvio",
     "working": "Al lavoro da sola",
     "delivering": "In consegna",
     "ready": "Pronta per la consegna",
@@ -772,7 +773,8 @@
     "strip": {
       "headline_one": "Piano di {{count}} Spec",
       "headline_other": "Piano di {{count}} Spec",
-      "ready": "Salvato"
+      "ready": "Salvato",
+      "unmerged": "ancora da unire"
     },
     "startsItself": "La catena «{{name}}» la avvia quando è il suo turno.",
     "waitsForFirst": "Viene dopo #{{id}} nella sua catena «{{name}}»: le sue Spec vengono costruite in ordine.",

@@ -188,8 +188,8 @@ export interface MissionFacts {
   limit: { resumeAt: string | null; provider: string | null; at: string } | null
   /** The mission waits for its provider's network (mission-network-wait.ts); null: it does not. */
   networkWait?: { mode: 'auto' | 'retry_once' | 'manual'; paused: boolean; since: string; deadline: string; nextProbeAt: string | null; provider: string; queued: number } | null
-  /** Project slug of the pin. */
-  projectSlug?: string | null
+  /** It is of a project: what is added while it works reaches the turn that runs (agent-chat-router.ts, `takesWhatIsAdded`). */
+  inProject?: boolean
   /** The Spec the mission defines or builds (`specrails_specs(record)` reads it), when it has one. `mission`: the other one it goes on in. */
   spec?: { ref: Ref; state: string; mission?: Ref } | null
   /** Another of the person's computers has it (agents/runtime/mission-home.ts): here it is only read, until it is continued here. */
@@ -257,10 +257,9 @@ export function projectMissionState(input: MissionFacts): DecisionStateInput {
     offers.push({ id: 'unarchive', labelKey: 'missions.offer.unarchive', call: self('unarchive') })
   } else {
     if (facts.busy) offers.push({ id: 'abort', labelKey: 'missions.offer.abort', call: self('abort') })
-    // While a Spec is being built in the conversation, new input reaches the running turn at its next tool
-    // boundary (nothing is cut), as the app's composer does; elsewhere a busy mission queues it.
-    const building = facts.busy && facts.spec?.state === 'building' && !facts.spec.mission
-    if (building) offers.push({ id: 'send', labelKey: 'missions.offer.steer', call: self('send', { options: { deliveryMode: 'steer' } }), needs: ['message'] })
+    // In a mission of a project, new input reaches the running turn at its next tool boundary (nothing is cut), as the
+    // app's composer does; one without a project queues it.
+    if (facts.busy && facts.inProject) offers.push({ id: 'send', labelKey: 'missions.offer.steer', call: self('send', { options: { deliveryMode: 'steer' } }), needs: ['message'] })
     else offers.push({ id: 'send', labelKey: facts.busy || network ? 'missions.offer.queue' : 'missions.offer.send', call: self('send'), needs: ['message'] })
   }
   offers.push(...specOffer(facts))

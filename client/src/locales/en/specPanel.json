@@ -12,6 +12,7 @@
   },
   "standing": {
     "queued": "Waiting to start",
+    "starting": "Starting",
     "working": "Working alone",
     "delivering": "Delivering",
     "ready": "Ready to deliver",
@@ -772,7 +773,8 @@
     "strip": {
       "headline_one": "Plan of {{count}} Spec",
       "headline_other": "Plan of {{count}} Specs",
-      "ready": "Saved"
+      "ready": "Saved",
+      "unmerged": "not merged yet"
     },
     "startsItself": "The chain “{{name}}” starts it when its turn comes.",
     "waitsForFirst": "It comes after #{{id}} in its chain “{{name}}”: its Specs are built in order.",

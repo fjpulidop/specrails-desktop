@@ -269,7 +269,7 @@ function missionState(ctx: V2CallContext, id: string, read: MissionRead, cards: 
   return ctx.v2.state(projectMissionState({
     ref: missionRef(id), conversationId: id, updatedAt: String(read.conversation.updated_at ?? ''), archived: Boolean(read.conversation.archivedAt),
     busy: read.live.isStreaming === true, agentTurn: agentTurnOf(read), deliveryHold: deliveryHoldOf(read), networkWait: networkWaitOf(read), queued: read.pending.length, cards, limitContinueAt: read.limitContinueAt,
-    limit: openLimit(read.messages), spec: spec ? whatSpec(spec) : null, elsewhere: elsewhereOf(ctx, read.conversation),
+    limit: openLimit(read.messages), spec: spec ? whatSpec(spec) : null, elsewhere: elsewhereOf(ctx, read.conversation), inProject: !!read.conversation.pinned_project_id,
   }))
 }
 
@@ -704,7 +704,7 @@ async function turnResult(ctx: V2CallContext, id: string, ref: Ref, response: Ro
   const sent = record(response.message)
   const after = str(sent.id)
   const data: Row = {
-    ref, ...(queueId ? { queueId } : {}), accepted: response.accepted === true, queued: response.queued === true,
+    ref, ...(queueId ? { queueId } : {}), accepted: response.accepted === true, queued: response.queued === true, ...(response.queued === true && response.deliveryMode ? { deliveryMode: response.deliveryMode } : {}),
     ...(response.duplicate ? { duplicate: true } : {}),
     status: settled.status === 'replied' ? 'replied' : settled.status === 'failed' ? 'failed' : response.queued ? 'queued' : 'running',
     ...(settled.text !== undefined ? { reply: { ...(settled.messageId ? { messageId: settled.messageId } : {}), text: neutralize(clip(settled.text, REPLY_CHARS)) } } : {}),
@@ -731,7 +731,7 @@ async function turnResult(ctx: V2CallContext, id: string, ref: Ref, response: Ro
   const summary = settled.status === 'replied'
     ? ctx.v2.t(extra.keys?.replied ?? 'missions.summary.replied', { mission: ref, reply: excerpt(settled.text, 200), ...extra.vars })
     : settled.status === 'failed' ? ctx.v2.t('missions.summary.turn_failed', { mission: ref, error: excerpt(settled.error, 160) })
-      : ctx.v2.t(response.queued ? (response.heldForNetwork ? 'missions.summary.queued_network' : 'missions.summary.queued') : extra.keys?.working ?? 'missions.summary.working', { mission: ref, ...extra.vars })
+      : ctx.v2.t(response.queued ? (response.heldForNetwork ? 'missions.summary.queued_network' : response.deliveryMode === 'steer' ? 'missions.summary.steered' : 'missions.summary.queued') : extra.keys?.working ?? 'missions.summary.working', { mission: ref, ...extra.vars })
   return result(data, { summary, refs: { mission: ref }, ...(state ? { state } : {}), untrusted: untrusted('/data/reply/text', '/data/error') })
 }
 
@@ -1099,7 +1099,7 @@ export const missionsTool = defineTool({
     },
     send: {
       ...converse, required: ['ref', 'message'],
-      doc: 'Sends the person\'s message and waits up to options.waitMs (default and max 45000) for the reply. Busy mission: queued; options.deliveryMode steer reaches the running turn at its next tool step. options.attachmentIds, options.queueId (idempotent retry; the same text within 10 s is the same message: duplicate), options.questionId (the id of the message it answers: refused when something else has been said since). Not replied yet: specrails_wait(until, refs:[ref]) wakes with the reply.',
+      doc: 'Sends the person\'s message and waits up to options.waitMs (default and max 45000) for the reply. Busy mission: it reaches the running turn at its next step (options.deliveryMode queue leaves it for the next turn); without a project it is queued (steer reaches the running turn). options.attachmentIds, options.queueId (idempotent retry; the same text within 10 s is the same message: duplicate), options.questionId (the id of the message it answers: refused when something else has been said since). Not replied yet: specrails_wait(until, refs:[ref]) wakes with the reply.',
       preview: (ctx, args) => spendPreview(ctx, args, 'missions.preview.send'),
       handler: (ctx, args) => sendMessage(ctx, args),
     },

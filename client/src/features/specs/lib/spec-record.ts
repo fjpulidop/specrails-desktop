@@ -135,6 +135,8 @@ export interface SpecSummary {
   marks: number
   findings: { open: number; blocking: number }
   stop?: SpecStop
+  /** Saved, and its building is being started this way. */
+  starting?: SpecMode
   delivery?: { prUrl?: string; withOpenFindings?: boolean }
   missing?: string[]
   /** Only while it is an Intent. */
@@ -366,6 +368,8 @@ export interface SpecChain {
   /** A yes to the whole plan that waits for it to be read, like the one of a Spec, or that did not go ahead. */
   kept?: KeptYes | null
   lapsed?: LapsedYes | null
+  /** Not launched yet, and its building is being started this way. */
+  starting?: SpecMode
   members: ChainMember[]
 }
 export function chainRunState(standing: ChainStanding): RunState {

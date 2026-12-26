@@ -82,6 +82,7 @@
   "summary.queue_steered": "Le message en file a été intégré au tour en cours de {{mission}}.",
   "summary.queued": "Mis en file dans {{mission}} ; il sera lu après le tour en cours. Attendez avec specrails_wait(until, refs:[{{mission}}]).",
   "summary.queued_network": "Retenu dans {{mission}} pendant qu'elle attend le réseau du fournisseur ; il part quand la mission reprend. Attendez avec specrails_wait(until, refs:[{{mission}}]).",
+  "summary.steered": "Ajouté à ce que fait {{mission}} ; l'agent le lit à sa prochaine étape. Attendez avec specrails_wait(until, refs:[{{mission}}]).",
   "summary.renewed": "Résumé rédigé ; le prochain tour de {{mission}} démarre une nouvelle session.",
   "summary.replied": "{{mission}} a répondu : {{reply}} — Relayez-le avec vos mots et poursuivez la conversation dans cette mission ; ne proposez un menu que pour une vraie décision.",
   "summary.restored": "{{mission}} restaurée.",
