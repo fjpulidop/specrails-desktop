@@ -12,6 +12,7 @@ vi.mock('../spec-panel/SpecPanel', () => ({ SpecPanel: () => null }))
 vi.mock('../spec-chain/PlanPanel', () => ({ PlanPanel: () => null }))
 
 import { OPEN_MISSION_EVENT } from '../../../../lib/mission-events'
+import { pickStripRun, urgencyOfTone } from '../../../missions/components/mission-run-strip'
 import { type MissionLiveRun } from '../../../missions/context/MissionExtensionsContext'
 import { cloudStore } from '../../../cloud-profiles/lib/cloud-store'
 import { useSpecChainsSync } from '../../hooks/useSpecChains'
@@ -30,16 +31,18 @@ let current: SpecStanding | null
 let chains: SpecChain[]
 /** The plan that went with it to another mission, as the host says it. */
 let planGone: ConversationSpec['plan']
+/** The other Intents that the conversation is defining. */
+let beside: SpecStanding[]
 const json = (status: number, body: unknown): Response => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 const say = (msg: unknown): void => { for (const handler of [...wsHandlers.values()]) handler(msg) }
 const changed = (): void => say({ type: 'spec_record_updated', projectId: 'p1', ticketId: current!.record.id, summary: current!.summary })
 
 beforeEach(() => {
-  wsHandlers = new Map(); current = null; streaming = false; elsewhere = undefined; chains = []; planGone = undefined
+  wsHandlers = new Map(); current = null; streaming = false; elsewhere = undefined; chains = []; planGone = undefined; beside = []
   specStandingStore.reset(); specSummariesStore.reset(); specChainsStore.reset(); cloudStore.reset(); agreementStore.reset(); movedSpecs.reset()
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input)
-    if (url.includes('/conversations/')) return current && [current.record.conversationId, ...current.record.cameFrom ?? []].includes('conv-1') ? json(200, { id: current.record.id, state: current.record.state, summary: current.summary, ...(planGone ? { plan: planGone } : {}) }) : json(200, null)
+    if (url.includes('/conversations/')) return current && [current.record.conversationId, ...current.record.cameFrom ?? []].includes('conv-1') ? json(200, { id: current.record.id, state: current.record.state, summary: current.summary, ...(planGone ? { plan: planGone } : {}), ...(beside.length ? { beside: beside.map(({ summary }) => summary) } : {}) }) : json(200, null)
     if (url.endsWith('/build/state')) return json(200, current)
     if (url.endsWith('/spec-records')) return json(200, { records: current ? [current.summary] : [] })
     if (url.endsWith('/spec-chains')) return json(200, { chains })
@@ -55,6 +58,8 @@ const runsOf = async (record: SpecRecord | null, over: Partial<SpecStanding> = {
 }
 
 const text = (node: unknown): string => { const { container, unmount } = render(<>{node as never}</>), said = container.textContent!; unmount(); return said }
+/** The entry the strip shows while nobody uses it. */
+const inFront = (runs: readonly MissionLiveRun[]): string | undefined => pickStripRun(runs.map(({ key, tone }) => ({ key, urgency: urgencyOfTone(tone) })), null)?.key
 /** The words of the entry, read without touching the page: they are waited for. */
 const says = (run: MissionLiveRun | undefined): string => (run!.headline as ReactElement<{ children: string }>).props.children
 /** The host says how the Intent of the conversation is now. */
@@ -316,12 +321,66 @@ describe('the Spec of a conversation in its run strip', () => {
     expect(text(hook.result.current[0]!.headline)).toBe('Customers in and out · Done')
     finish('closed')
     await waitFor(() => expect(hook.result.current).toMatchObject([{ key: 'chain:K1', meta: '2/2 finished' }]))
-    // The conversation goes on with something else: that is first, and the plan beside it while something of it waits.
+    // The conversation goes on with something else: that is in front, and the plan beside it while something of it waits.
     current = intentStanding(intentRecord({ id: 20 }), { stage: 'ready' })
     act(changed)
     await waitFor(() => expect(hook.result.current.map(({ key }) => key)).toEqual(['spec:20']))
     finish('delivered')
-    await waitFor(() => expect(hook.result.current.map(({ key }) => key)).toEqual(['spec:20', 'chain:K1']))
+    await waitFor(() => expect(hook.result.current.map(({ key }) => key)).toEqual(['chain:K1', 'spec:20']))
+    expect(inFront(hook.result.current)).toBe('spec:20')
+    // What it had delivered before the plan is not what it goes on with.
+    current = standingOf(specRecord({ id: 3, state: 'delivered' }))
+    act(changed)
+    await waitFor(() => expect(hook.result.current.map(({ key }) => key)).toEqual(['chain:K1']))
+  })
+
+  it('has an entry for each Intent that the conversation is defining, by its number', async () => {
+    const { result } = await runsOf(intentRecord(), {})
+    expect(result.current[0]!.label).toBe('Intent')
+    // Another mission's Intent is taken up here: it is what is in front, and the one that was here has its card still.
+    beside = [intentStanding(intentRecord(), { stage: 'asks', asks: 1 })]
+    current = intentStanding(intentRecord({ id: 20, title: 'Import the customers' }), { stage: 'ready' })
+    act(changed)
+    await waitFor(() => expect(result.current.map(({ key, label }) => [key, label])).toEqual([['spec:7', 'Intent #7'], ['spec:20', 'Intent #20']]))
+    expect(inFront(result.current)).toBe('spec:20')
+    expect(result.current[0]).toMatchObject({ title: `#7 ${intentRecord().title}`, tone: 'info', state: 'needs-input', wantsPrimary: true, autoOpenToken: 'intent:7', attributes: { 'data-spec-id': '7', 'data-spec-state': 'intent' } })
+    expect(text(result.current[0]!.headline)).toBe('One question waits for you')
+    // It goes on in another one: it is not here any more.
+    beside = []
+    act(() => say({ type: 'spec_record_updated', projectId: 'p1', ticketId: 7, summary: { ...summaryOf(intentRecord()), conversationId: 'conv-9' } }))
+    await waitFor(() => expect(result.current.map(({ key, label }) => [key, label])).toEqual([['spec:20', 'Intent']]))
+  })
+
+  it('has beside a plan that is not finished what the conversation defines meanwhile, with its card and its presses', async () => {
+    const member = (id: number, state: SpecChain['members'][number]['state']) => ({ id, title: `Step ${id}`, state, criteria: { total: 1, proven: 0 }, finished: false })
+    const plan = (over: Partial<SpecChain>): SpecChain => ({ id: 'K1', name: 'Customers in and out', state: 'running', standing: 'working', total: 2, done: 0, current: 7, conversationId: 'conv-1', createdAt: '', updatedAt: '', members: [member(7, 'building'), member(8, 'saved')], ...over })
+    // Left to build alone, and they go on here.
+    chains = [plan({})]
+    current = intentStanding(intentRecord({ id: 20 }), { stage: 'ready' })
+    const hook = renderHook(() => { useSpecChainsSync(); return useSpecLiveRuns({ conversationId: 'conv-1', projectId: 'p1', inline: true }) })
+    const keys = (): string[] => hook.result.current.map(({ key }) => key)
+    await waitFor(() => expect(keys()).toEqual(['chain:K1', 'spec:20']))
+    expect(hook.result.current[1]).toMatchObject({ label: 'Intent', autoOpenToken: 'intent:20', wantsPrimary: true })
+    current = standingOf(specRecord({ id: 20, state: 'building', mode: 'live' }), { gaps: [{ kind: 'verification', text: '' }] })
+    act(changed)
+    await waitFor(() => expect(hook.result.current[1]).toMatchObject({ key: 'spec:20', tone: 'running' }))
+    // Still to be agreed to, beside one that its agent took up from another mission: older than the plan, and theirs to decide here.
+    chains = [plan({ state: 'draft', standing: 'plan', members: [member(7, 'intent'), member(8, 'intent')], intent: { stage: 'ready', asks: 0, small: false, looked: true, version: 'p1' } })]
+    current = intentStanding(intentRecord({ id: 3 }), { stage: 'ready' })
+    act(() => { say({ type: 'spec_chain_updated', projectId: 'p1', chainId: 'K1', chain: chains[0] }); changed() })
+    await waitFor(() => expect(keys()).toEqual(['chain:K1', 'spec:3']))
+    expect(inFront(hook.result.current)).toBe('spec:3')
+    // One of its own steps is in the plan.
+    current = intentStanding(intentRecord({ id: 7 }), { stage: 'ready' })
+    act(changed)
+    await waitFor(() => expect(keys()).toEqual(['chain:K1']))
+    // While it builds that one here, what it defines has its card all the same.
+    beside = [intentStanding(intentRecord({ id: 20 }), { stage: 'ready' }), intentStanding(intentRecord({ id: 8 }), { stage: 'ready' })]
+    chains = [plan({ members: [member(7, 'building'), member(8, 'intent')] })]
+    current = standingOf(specRecord({ id: 7, state: 'building', mode: 'live' }))
+    act(() => { say({ type: 'spec_chain_updated', projectId: 'p1', chainId: 'K1', chain: chains[0] }); changed() })
+    await waitFor(() => expect(keys()).toEqual(['chain:K1', 'spec:20']))
+    expect(hook.result.current[1]).toMatchObject({ label: 'Intent', autoOpenToken: 'intent:20' })
   })
 
   it('says that a plan is being started, and folds its card when it is built with them', async () => {

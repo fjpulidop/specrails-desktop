@@ -94,8 +94,9 @@ export function useConversationSpec(projectId: string | null, conversationId: st
     if (!projectId || !conversationId) return
     registerHandler(handlerId, (raw) => {
       if (!isSpecRecordUpdated(raw) || raw.projectId !== projectId) return
-      // A change of this conversation's Spec, or of the one shown (it may have stopped being this conversation's).
-      if (raw.summary.conversationId === conversationId || raw.ticketId === current.current?.id) refresh()
+      // A change of a Spec of this conversation, or of one shown (it may have stopped being this conversation's).
+      const shown = current.current
+      if (raw.summary.conversationId === conversationId || raw.ticketId === shown?.id || shown?.beside?.some(({ id }) => id === raw.ticketId)) refresh()
     })
     return () => unregisterHandler(handlerId)
   }, [projectId, conversationId, handlerId, registerHandler, unregisterHandler, refresh])

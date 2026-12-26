@@ -288,18 +288,17 @@ export function AgentRunStrip({ conversationId, projectId, inline }: AgentRunStr
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the tokens
   }, [foldSignature])
 
-  // Auto-open (a run whose panel asks to be seen): once per token.
+  // Auto-open (a run whose panel asks to be seen): once per token. Of several at once, the one the strip shows.
   const seenTokens = useRef(new Set<string>())
   const tokenSignature = entries.map((entry) => entry.autoOpenToken ?? '').join('|')
   useEffect(() => {
-    for (const entry of entries) {
-      if (!entry.autoOpenToken || seenTokens.current.has(entry.autoOpenToken)) continue
-      seenTokens.current.add(entry.autoOpenToken)
-      // It asks again because of what they are doing in it: they go on from where they are.
-      const active = document.activeElement
-      openPanel(entry.key, !isTextEntry(active) && !(openKey === entry.key && panelRef.current?.contains(active)))
-      return
-    }
+    const asking = entries.filter(({ autoOpenToken }) => autoOpenToken && !seenTokens.current.has(autoOpenToken)), entry = pickStripRun(asking, null)
+    for (const { autoOpenToken } of asking) seenTokens.current.add(autoOpenToken!)
+    if (!entry) return
+    // It asks again because of what they are doing in it: they go on from where they are. In the panel of another one they stay there: it is beside it.
+    const active = document.activeElement, isInside = !!panelRef.current?.contains(active)
+    if (isInside && openKey !== null && openKey !== entry.key) return
+    openPanel(entry.key, !isTextEntry(active) && !isInside)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the tokens
   }, [tokenSignature])
 
@@ -748,7 +747,7 @@ function stripEntry(run: MissionLiveRun): StripEntry {
     mode: run.mode ?? null,
     headline: run.headline,
     title: run.title ?? null,
-    headlineText: typeof run.headline === 'string' ? run.headline : run.label,
+    headlineText: typeof run.headline === 'string' ? run.headline : run.title ?? run.label,
     meta: run.tone === 'launching' && !run.meta ? <MetaSkeleton /> : run.meta ?? null,
     wantsPrimary: run.wantsPrimary ?? (run.tone !== 'running' && run.tone !== 'launching' && run.tone !== 'info'),
     panel: run.panel ?? null,
