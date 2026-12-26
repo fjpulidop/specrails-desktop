@@ -11,6 +11,7 @@ import { later, letIn, openPhone, readingPhone, type Phone } from './phone'
 
 const SPEC = documentName(ATLAS, 'spec/6'), globalStream = globalThis.DecompressionStream
 const renamed = (title: string): Json => { const spec = atlas()[SPEC] as { card: JsonObject; record: JsonObject }; return { ...spec, card: { ...spec.card, title }, record: { ...spec.record, title } } as Json }
+const atlasTitle = (atlas()[SPEC] as { card: { title: string } }).card.title
 const titleOf = async (phone: Phone, ref = 'spec:atlas/6'): Promise<string | undefined> => ((await phone.tool('specs', { action: 'get', ref })).json as { data?: { title?: string } }).data?.title
 const changesOf = (account: Account): string[] => account.requests.filter(({ path }) => path.includes('/changes')).map(({ path }) => path.split('?')[1]!)
 const warningsOf = async (phone: Phone): Promise<unknown> => ((await phone.tool('projects', { action: 'list' })).json as { warnings?: string[] }).warnings
@@ -226,6 +227,41 @@ describe('a key that changes', () => {
     await phone.door.refresh()
     expect(phone.state()).toMatchObject({ reading: 'ready', profiles: [{ name: 'Home' }] })
     expect(await phone.tool('projects', { action: 'list' })).toMatchObject({ json: { data: { total: 1 }, warnings: ['partial: 1 profile is still being prepared'] } })
+  })
+
+  it('opens all that it had before it tells anything: nobody who was in reads that it is the first time, nor that something is missing', async () => {
+    const account = await createAccount(), work = await account.profile('Work', atlas()), phone = await openPhone(account)
+    await account.profile('Home', brisa(), { id: '88888888-0000-4000-8000-000000000000' })
+    await letIn(account, phone)
+    phone.door.close()
+    await account.write(work, SPEC, renamed('Guests'))
+    // The server takes its time with what is new.
+    const answered = account.fetch, held: Array<() => void> = []
+    account.fetch = (async (...asked: Parameters<typeof fetch>) => { if (String(asked[0]).includes('/changes')) await new Promise<void>(go => { held.push(go) }); return answered(...asked) }) as typeof fetch
+    const again = await openPhone(account, { db: phone.db }), looking = again.door.refresh()
+    await vi.waitFor(() => { expect(held).toHaveLength(1) })
+    expect(again.states.map(({ reading, profiles, syncedAt }) => [reading, profiles.map(({ name }) => name), syncedAt]).filter(([reading]) => reading !== 'nothing')).toEqual([['ready', ['Work', 'Home'], null]])
+    expect([await warningsOf(again), await titleOf(again)]).toEqual([undefined, atlasTitle])
+    held.forEach(go => { go() })
+    await looking
+    expect([again.state().syncedAt, await titleOf(again)]).toEqual([new Date(NOW).toISOString(), 'Guests'])
+  })
+
+  it('says that a profile that is new here is being read, and not that a computer has to prepare it', async () => {
+    const account = await createAccount(), answered = account.fetch
+    let hold: Promise<void> | null = null, go = (): void => undefined
+    account.fetch = (async (...asked: Parameters<typeof fetch>) => { if (hold && String(asked[0]).includes('/changes')) await hold; return answered(...asked) }) as typeof fetch
+    await account.profile('Work', atlas())
+    const phone = await openPhone(account)
+    await letIn(account, phone)
+    await account.give(await account.profile('Home', brisa(), { id: '88888888-0000-4000-8000-000000000000' }))
+    hold = new Promise(goOn => { go = goOn })
+    const looking = phone.door.refresh()
+    await vi.waitFor(() => { expect(phone.state().profiles).toMatchObject([{ name: 'Work', reading: 'ready' }, { name: 'Home', reading: 'first' }]) })
+    expect(await warningsOf(phone)).toEqual(['partial: 1 profile is being read for the first time'])
+    go()
+    await looking
+    expect([phone.state().profiles.map(({ reading }) => reading), await warningsOf(phone)]).toEqual([['ready', 'ready'], undefined])
   })
 
   it('forgets a profile that is not in the account any more', async () => {

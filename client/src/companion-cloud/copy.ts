@@ -100,6 +100,15 @@ export function createCopy({ profile, keep, cloud, credentials, now = Date.now }
     }
   }
 
+  /** With another key, everything begins again from what the browser has of it. */
+  async function recall(by: OpenProfile): Promise<boolean> {
+    if (opened?.keyId === by.keyId) return false
+    waiting = null
+    await load(by)
+    opened = by
+    return true
+  }
+
   /** What to do with a record that has just come. */
   async function receive(record: Page['records'][number], by: OpenProfile, back: boolean): Promise<{ kept: SealedRecord; document: Held } | { moved: { id: string; there: Position } } | 'known' | 'waits' | 'aside'> {
     const { id, rev, keyVersion, body, changedAt } = record, before = held.get(id), position = before?.there ?? before
@@ -197,15 +206,15 @@ export function createCopy({ profile, keep, cloud, credentials, now = Date.now }
 
   return {
     profile,
+    /** What this browser already had of it, before anything is asked. */
+    recall: async (by: OpenProfile): Promise<void> => { await recall(by) },
     /**
      * Brings what there is until now, with what opens it. `hurry`: also when it was going to wait a little more for a key. `seenAt`:
      * when the server saw the last of the computers.
      */
     async look(listed: Pick<ListedProfile, 'seq' | 'tag'>, by: OpenProfile, { hurry = false, seenAt = 0 }: { hurry?: boolean; seenAt?: number } = {}): Promise<void> {
-      const isNew = opened?.keyId !== by.keyId
-      if (isNew) waiting = null
       // A browser that does not answer has not another copy: what is in the memory is as good as it was.
-      if (isNew || (!onlyHere && await keep.mark(profile).catch(() => mark ?? undefined) !== (mark ?? undefined))) await load(by)
+      if (!await recall(by) && !onlyHere && await keep.mark(profile).catch(() => mark ?? undefined) !== (mark ?? undefined)) await load(by)
       opened = by
       if (waiting && !hurry && now() < waiting.next) return
       const isLast = cursor.whole && !cursor.back && cursor.past?.since === cursor.since, left = Object.values(cursor.older)

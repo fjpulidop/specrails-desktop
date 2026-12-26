@@ -135,11 +135,12 @@ export async function openDoor(options: Options, { factory, fetch, around = this
   }
   /** The person still has something to say, here or on a computer. Also when the letters were compared here again and not yet there: nothing is being prepared. */
   const isToBeLetIn = (): boolean => !!session.identity() && (!session.isIn() || (session.isAwaited() && ['nothing', 'preparing'].includes(reading())))
-  /** The app recognises them by their words: `still being prepared`, `brought up to date`, `cannot be read`. */
+  /** The app recognises them by their words, when there is something that the person can do: `still being prepared`, `brought up to date`, `cannot be read`. */
   function missing(): string[] {
-    const all = [...profiles.values()], waits = all.filter(profile => !isReady(profile)).length, broken = all.filter(({ failed }) => failed).length, unreadable = all.reduce((sum, { copy }) => sum + copy.unreadable(), 0)
+    const all = [...profiles.values()], each = all.map(readingOf), waits = each.filter(one => one === 'preparing').length, first = each.filter(one => one === 'first').length, broken = all.filter(({ failed }) => failed).length, unreadable = all.reduce((sum, { copy }) => sum + copy.unreadable(), 0)
     return [
-      ...(waits ? [`${count(waits, 'profile is', 'profiles are')} still being prepared`] : []), ...(broken ? [`${count(broken, 'profile', 'profiles')} could not be brought up to date`] : []),
+      ...(waits ? [`${count(waits, 'profile is', 'profiles are')} still being prepared`] : []), ...(first ? [`${count(first, 'profile is', 'profiles are')} being read for the first time`] : []),
+      ...(broken ? [`${count(broken, 'profile', 'profiles')} could not be brought up to date`] : []),
       ...(unreadable ? [`${count(unreadable, 'thing', 'things')} of the profiles cannot be read`] : []),
     ]
   }
@@ -212,16 +213,44 @@ export async function openDoor(options: Options, { factory, fetch, around = this
 
   // ── What the server says ─────────────────────────────────────────────────────────────────
 
+  /**
+   * What the browser already had of the profiles that are not here yet, all together and before anything of them is asked: nobody who was in reads
+   * that it is the first time, nor that something is missing, while it is only being opened.
+   */
+  async function recall(there: readonly ListedProfile[]): Promise<void> {
+    const found = new Map<string, OneProfile>(), names = new Set<string>()
+    for (const profile of there) {
+      const { id, sealedName } = profile
+      if (profiles.has(id)) continue
+      const one: OneProfile = { name: '', copy: createCopy({ profile: id, keep, cloud, credentials: session.credentials, now }), opens: false, failed: false }
+      found.set(id, one)
+      try {
+        const by = await session.opens(profile)
+        if (!by) continue
+        one.name = await by.cipher.openName(bytesOf(sealedName))
+        await one.copy.recall(by)
+        one.opens = !await session.removed(one.copy.removed()) || !!await session.opens(profile)
+        for (const name of one.copy.changed()) names.add(name)
+      } catch { /* The look that comes now says what is wrong with it. */ }
+    }
+    if (!found.size || !session.isIn() || !isOwner()) return
+    for (const [id, one] of found) profiles.set(id, one)
+    listed = true
+    show(names)
+    await publish()
+  }
   async function read(hurry: boolean): Promise<void> {
     const there = await cloud.profiles(session.credentials()), ids = new Set(there.map(({ id }) => id)), kept = await keep.copies().catch(() => [])
     if (!session.isIn() || !isOwner()) return
-    listed = true; isNewer = there.some(({ format }) => format > NEWEST_FORMAT)
+    isNewer = there.some(({ format }) => format > NEWEST_FORMAT)
     await session.letInTo(there)
     if (!session.isIn() || !isOwner()) return
+    await recall(there)
+    if (!session.isIn() || !isOwner()) return
+    listed = true
     for (const id of new Set([...profiles.keys(), ...kept])) if (!ids.has(id)) { profiles.delete(id); await keep.drop(id).catch(() => undefined) }
     for (const profile of there) {
-      const { id, sealedName } = profile, one = profiles.get(id) ?? { name: '', copy: createCopy({ profile: id, keep, cloud, credentials: session.credentials, now }), opens: false, failed: false }
-      profiles.set(id, one)
+      const { id, sealedName } = profile, one = profiles.get(id)!
       try {
         const by = await session.opens(profile)
         one.opens = !!by
