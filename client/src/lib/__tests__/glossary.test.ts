@@ -210,7 +210,7 @@ describe('glossary: a thing has one name, wherever it is told', () => {
   /** What several places tell with a key of their own: menus, headings, the palette, Settings. */
   const NAMES = [
     'About', 'Agent environment', 'All-projects analytics', 'Analytics', 'App-wide daily limit', 'Board', 'Browser capture', 'Check for updates', 'Constraints', 'Docs', 'Epic', 'Integration branch', 'Integrations',
-    'Labels', 'New Spec', 'Open inbox', 'Open questions', 'Out of scope', 'Outcome', 'Plugins', 'Problem', 'Project rules', 'Project settings', 'Recently deleted',
+    'Labels', 'New Spec', 'Open inbox', 'Out of scope', 'Outcome', 'Plugins', 'Problem', 'Project rules', 'Project settings', 'Recently deleted',
     'Replay tour', 'Repositories', 'Restore', 'Retry', 'Settings', 'Spend limits', 'Sub-agents', 'Subscription usage', 'Try again', 'Verification commands',
   ]
   it.each(LANGS.slice(1))('%s: what has one name in English has one name', lang => {

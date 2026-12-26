@@ -138,8 +138,7 @@
       "settings": {
         "label": "设置",
         "placeholder": "搜索设置…",
-        "prompt": "输入以搜索设置。",
-        "commandsFallback": "与“/{{query}}”匹配的命令"
+        "prompt": "输入以搜索设置。"
       },
       "files": {
         "label": "文件",

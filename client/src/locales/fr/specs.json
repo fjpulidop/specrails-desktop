@@ -67,8 +67,7 @@
   "labelFilter": {
     "ariaLabel": "Filtrer par étiquette",
     "all": "Toutes les étiquettes",
-    "empty": "Aucune étiquette dans ce projet.",
-    "clear": "effacer"
+    "empty": "Aucune étiquette dans ce projet."
   },
   "epicFilter": {
     "all": "Tous les epics",
