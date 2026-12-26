@@ -29,6 +29,10 @@ Mounted per project, and per repository in multi-repository projects, by
 - A search that did not look at everything says so and why
   (`truncationReasons`): an empty answer that was cut proves nothing. Across
   repositories, all are searched at once and each has its share of the answer.
+- A regular expression (`regex=true`) is read by Git, in its own process: one that
+  never ends stops with the time of its search and never holds the server. Where
+  Git cannot read it, the text is looked for as it is written, and the answer does
+  not say `regex`.
 - `at=build` on `find`, `search`, `tree`, `file` and `discover` looks at the commit a build
   starts from ([build-base.ts](../../build-base.ts)) and not at the folder. It refuses
   what the folder's own reading refuses, says which commit it was, and tells the
