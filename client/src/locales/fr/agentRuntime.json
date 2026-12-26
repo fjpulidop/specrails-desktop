@@ -83,7 +83,8 @@
     "collapse": "Masquer les paramètres",
     "overflow": "Plus d'actions",
     "addLocalHero": "Ajouter un moteur local",
-    "emptyLocalPitch": "Aucun moteur local pour l’instant. Pointez l’app vers un endpoint compatible OpenAI pour faire tourner l’agent sur votre propre matériel : le coût reste sous votre contrôle et ce que lit l’agent ne va qu’à votre moteur. Les missions d’un projet placé dans un profil cloud vont aussi dans Specrails Cloud, chiffrées."
+    "emptyLocalPitch": "Aucun moteur local pour l’instant. Pointez l’app vers un endpoint compatible OpenAI pour faire tourner l’agent sur votre propre matériel : le coût reste sous votre contrôle et ce que lit l’agent ne va qu’à votre moteur.",
+    "emptyLocalPitchCloud": "Les missions d’un projet placé dans un profil cloud vont aussi dans Specrails Cloud, chiffrées."
   },
   "cliNames": {
     "claude": "Claude",
