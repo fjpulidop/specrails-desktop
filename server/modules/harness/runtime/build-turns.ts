@@ -159,7 +159,7 @@ export function createBuildTurnContext(deps: BuildTurnDeps): IntentTurnContext {
   }
   return {
     forConversation: turnOf,
-    isAlone: conversationId => { const record = found(conversationId)?.record; return record?.mode === 'alone' && record.state !== 'stopped' },
+    isAlone: conversationId => { const record = found(conversationId)?.record; return !!record && standingOf(record) === 'alone' },
     async briefingDelivered(conversationId, flowId, told) {
       const spec = found(conversationId)
       // The turn may have built another Spec of this conversation than the one it builds now.

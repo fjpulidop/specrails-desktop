@@ -663,11 +663,11 @@ export class MissionCoreSessions {
     return plan.inheritUserScope
   }
 
-  /** Why Intent cannot run in this scope, in plain words, with what the person can do about it. */
   private unavailable(scope: string, cause?: string): IntentSessionUnavailableError {
     return new IntentSessionUnavailableError(this.unavailableMessage(scope, cause), cause ?? this.deps.registry.hosts().find((item) => item.scope === scope)?.detail ?? undefined)
   }
 
+  /** Why Intent cannot run in this scope, in plain words, with what the person can do about it. */
   private unavailableMessage(scope: string, cause?: string): string {
     const host = this.deps.registry.hosts().find((item) => item.scope === scope)
     const detail = cause ?? host?.detail ?? null
