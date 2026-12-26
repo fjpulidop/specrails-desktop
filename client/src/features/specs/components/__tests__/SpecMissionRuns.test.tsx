@@ -557,9 +557,11 @@ describe('the Spec of a conversation in its run strip', () => {
 
   it('knows when they last decided what its agent may have asked them, whichever way they did', async () => {
     const mode = renderHook(() => useSpecConversationMode('conv-1', 'p1'))
+    await act(() => specSummariesStore.ensure('p1'))
     const agreed = { at: '2026-12-22T10:00:00.000Z', via: 'app' as const, then: 'live' as const }, now = async (record: SpecRecord, over: Partial<SpecStanding>, answeredAt: number): Promise<void> => {
       current = standingOf(record, over)
-      act(changed)
+      // Whoever holds the window keeps the summaries current (`useSpecSummariesSync`).
+      act(() => { specSummariesStore.apply('p1', current!.summary); changed() })
       await waitFor(() => expect(mode.result.current?.answeredAt).toBe(answeredAt))
     }
     // Nothing of what they agreed to is a branch to work in yet, nor a turn to cut.
@@ -570,6 +572,11 @@ describe('the Spec of a conversation in its run strip', () => {
     await now(specRecord({ state: 'building', mode: 'live', agreed }), { delivering: true }, Infinity)
     const delivery = { deliveredAt: '2026-12-22T11:00:00.000Z', commits: ['a'] }
     await now(specRecord({ state: 'delivered', mode: 'live', agreed, delivery }), {}, Date.parse(delivery.deliveredAt))
+    // Merged, the conversation is about no Spec any more: what was asked of that one is not asked again.
+    const merged = standingOf(specRecord({ state: 'closed', mode: 'live', agreed, delivery, updatedAt: '2026-12-22T12:00:00.000Z' })).summary
+    current = null
+    act(() => { specSummariesStore.apply('p1', merged); say({ type: 'spec_record_updated', projectId: 'p1', ticketId: merged.id, summary: merged }) })
+    await waitFor(() => expect(mode.result.current).toEqual({ answeredAt: Date.parse('2026-12-22T12:00:00.000Z') }))
   })
 
   it('marks in the mission list the conversations whose Spec waits for the person', async () => {

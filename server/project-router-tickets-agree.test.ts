@@ -34,6 +34,7 @@ import { startChainMember } from './modules/harness/runtime/chain-build'
 import { loadChain } from './modules/harness/runtime/chain-service'
 import { setDefiningHost } from './modules/harness/runtime/harness-hosts'
 import { noteUnderWay } from './modules/harness/runtime/intent-shown'
+import { enqueueAgentInput } from './modules/missions/runtime/agent-input-store'
 import { getAgentChatManager, setAgentChatManager } from './modules/missions/runtime/agent-chat-registry'
 import type { AgentChatManager } from './modules/missions/runtime/agent-chat-manager'
 import { bindTurnNews } from './modules/missions/runtime/turn-news'
@@ -210,9 +211,9 @@ describe('agreeing to an Intent in one gesture', () => {
 
 describe('who gives a yes, takes it back or sends something to its agent', () => {
   it('is the person, here, on their phone or with an assistant they use: nobody else, whatever it says', async () => {
-    const id = await intent(), before = recordOf(id), routes = [`/tickets/${id}/record/agree`, `/tickets/${id}/record/undo`, `/tickets/${id}/record/ask-agent`, '/spec-chains/K1/agree', '/spec-chains/K1/undo']
+    const id = await intent(), before = recordOf(id), routes = [`/tickets/${id}/record/agree`, `/tickets/${id}/record/undo`, `/tickets/${id}/record/ask-agent`, `/tickets/${id}/record/define-later`, '/spec-chains/K1/agree', '/spec-chains/K1/undo']
     for (const at of routes) {
-      const doors = [['app', 'person-only'], ['agent', 'person-only'], ['order', at.endsWith('ask-agent') ? 'missing-field' : 'person-only'], ['phone', ''], ['mcp', ''], ['', '']] as const
+      const doors = [['app', 'person-only'], ['agent', 'person-only'], ['order', /ask-agent|define-later/.test(at) ? 'missing-field' : 'person-only'], ['phone', ''], ['mcp', ''], ['', '']] as const
       for (const [kind, refused] of doors) {
         const caller = kind === 'agent' ? { kind, mission } : kind === 'phone' || kind === 'order' ? { kind, device: 'd1' } : kind ? { kind } : undefined
         const { body } = await post(at, {}, caller as MarkedCaller | undefined)
@@ -285,7 +286,7 @@ describe('what a yes would take with it, before they give it', () => {
 
 describe('what they send to its agent from the card', () => {
   const ask = (id: number, body: object, as?: MarkedCaller) => post(`/tickets/${id}/record/ask-agent`, body, as)
-  beforeEach(() => { tieDefining({ db: desktopDb, missions: getAgentChatManager()!, envFor: () => null }) })
+  beforeEach(() => { tieDefining({ db: desktopDb, missions: getAgentChatManager()!, envFor: () => null, moved: vi.fn() }) })
   afterEach(() => { bindTurnNews(null); vi.useRealTimers() })
 
   it('is a turn of its mission, about what they were looking at', async () => {
@@ -315,6 +316,36 @@ describe('what they send to its agent from the card', () => {
     await agree(id, 'save')
     expect((await ask(id, { text: 'Do it otherwise' })).body.error).toBe('not-an-intent')
     expect(turns).toEqual([])
+  })
+})
+
+describe('what comes after it, when they want it defined too', () => {
+  const later = (id: number, body: object = { text: 'Define this too: import them.', language: 'es' }, as?: MarkedCaller) => post(`/tickets/${id}/record/define-later`, body, as)
+  const said = vi.fn(async (conversationId: string, text: string, { queueId }: { queueId: string }) => { enqueueAgentInput(desktopDb, { conversationId, queueId, text }) })
+  beforeEach(() => {
+    said.mockClear()
+    tieDefining({ db: desktopDb, missions: Object.assign(getAgentChatManager()!, { sendMessage: said, networkWait: () => null, controlNetworkWait: () => ({ ok: false }) }) as never, envFor: () => null, moved: vi.fn() })
+  })
+  afterEach(() => { bindTurnNews(null) })
+
+  it('is asked for in its mission in their own words, and the card says that it is being written', async () => {
+    const id = await intent({ later: ['Import them from a file.'] }), version = await versionOf(id)
+    expect((await request(app).get(`${api}/tickets/${id}/record`)).body.summary.rest).toEqual({ state: 'offered' })
+    broadcast.mockClear()
+    const { status, body } = await later(id, { text: '  Definir también esto: importarlos.  ', language: 'es-MX' })
+    expect([status, body.summary.rest, body.record.later]).toEqual([200, { state: 'writing' }, ['Import them from a file.']])
+    expect(said.mock.calls).toEqual([[mission, 'Definir también esto: importarlos.', { language: 'es', queueId: expect.stringMatching(new RegExp(`^define-later:${id}:`)), deliveryMode: 'queue' }]])
+    expect(broadcast).toHaveBeenCalledWith(expect.objectContaining({ type: 'spec_record_updated', ticketId: id, summary: expect.objectContaining({ rest: { state: 'writing' } }) }))
+    // A yes to this one goes on as it was, to what they had in front.
+    expect((await post(`/tickets/${id}/record/agree`, { then: 'save', seen: version })).body.summary).toMatchObject({ state: 'saved', rest: { state: 'writing' } })
+  })
+  it('says from where they asked, and takes nothing but words', async () => {
+    const [a, b, c] = [await intent({ later: ['Import them.'] }), await intent({ later: ['Import them.'] }, createAgentConversation(desktopDb, { provider: 'claude' }).id), await intent({}, createAgentConversation(desktopDb, { provider: 'claude' }).id)]
+    await later(a, { text: 'Define it' }, { kind: 'mcp' }); await later(b, { text: 'Define it', language: 'xx' }, { kind: 'order', device: 'the laptop' })
+    expect(said.mock.calls.map(([, , { queueId, ...from }]) => from)).toEqual([{ surface: 'mcp', deliveryMode: 'queue' }, { byOrder: 'the laptop', deliveryMode: 'queue' }])
+    for (const text of [undefined, ' ', 7, 'x'.repeat(4_001)]) expect((await later(c, { text })).body.error).toBe('missing-field')
+    expect((await later(c)).body.error).toBe('changed-since')
+    expect((await later(99)).status).toBe(404)
   })
 })
 
@@ -409,7 +440,7 @@ describe('a yes to what nobody has read', () => {
     expect((await state(id)).lapsed).toBeNull()
     await vi.waitFor(async () => expect((await state(id)).summary.intent.stage).toBe('ready'), { timeout: 10_000 })
     await lapses()
-    tieDefining({ db: desktopDb, missions: getAgentChatManager()!, envFor: () => null })
+    tieDefining({ db: desktopDb, missions: getAgentChatManager()!, envFor: () => null, moved: vi.fn() })
     await request(app).post(`${api}/tickets/${id}/record/ask-agent`).send({ text: 'And with a date' }).expect(200)
     expect((await state(id)).lapsed).toBeNull()
     bindTurnNews(null)
@@ -1129,7 +1160,7 @@ describe('a yes in the words of the person', () => {
     expect((await request(app).put(`${api}/tickets/${id}/record/intent/item`).send({ question: 0, answer: 'A semicolon, for Excel' })).status).toBe(200)
     expect([await send('a semicolon, for excel', 'It opens in Excel in Spanish.'), await send('A comma', 'It opens anywhere.')]).toEqual([[], notTheirs])
     // What they send its agent from the card is no message of the conversation.
-    tieDefining({ db: desktopDb, missions: getAgentChatManager()!, envFor: () => null })
+    tieDefining({ db: desktopDb, missions: getAgentChatManager()!, envFor: () => null, moved: vi.fn() })
     expect((await post(`/tickets/${id}/record/ask-agent`, { question: 0, text: 'Offer me tabs too' })).body).toEqual({ asked: true })
     expect(await send('Offer me tabs too', 'It can have tabs.')).toEqual([])
     // With none of it do they agree to anything.

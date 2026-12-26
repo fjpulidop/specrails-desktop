@@ -48,7 +48,7 @@ Um Intent pode continuar noutra missão: abra uma e peça-o pelo número, como #
 Um só clique aceita o cartão inteiro e guarda-o como Spec. Não há nada para aceitar um a um.
 
 - **Construir agora**: o agente constrói-a nesta conversa, consigo.
-- **Que se construa sozinho**: vai para um rail, numa missão própria, e você continua com outra coisa. **Limites…** define o tempo e o dinheiro que o agente pode usar no máximo.
+- **Deixá-lo construir sozinho**: vai para um rail, numa missão própria, e você continua com outra coisa. **Limites…** define o tempo e o dinheiro que o agente pode usar no máximo.
 - **Só guardar**: para a construir noutro dia.
 
 Dizê-lo na conversa também conta: «avança», «deixa-o a construir». A Spec guarda as palavras com que disse que sim.
@@ -69,9 +69,9 @@ Quando o agente vê que há pouco a fazer, o cartão diz **Pequena alteração**
 
 ## Um plano de várias Specs
 
-Para algo maior, o agente define a primeira parte, uma que possa usar assim que estiver pronta, e deixa o resto em **O que vem depois**. Se lhe pedir tudo, apresenta vários Intents por ordem: um plano. Um único cartão mostra os seus passos, cada um com o que poderá fazer quando estiver pronto, e o que tem de decidir para começar. O que perguntam os passos seguintes e o que o agente decidiu ocupam uma linha cada, que se abre. Abra um passo para o ler inteiro ou para o alterar. O que vários passos perguntam é perguntado uma só vez.
+Para algo maior, o agente define a primeira parte, uma que possa usar assim que estiver pronta, e deixa tudo o resto que mencionou em **O que vem depois**. Com **Definir também isto**, por baixo dessa lista, escreve o resto e fica com um plano: vários Intents por ordem, a começar pelo que tem à sua frente, tal como o deixou. Pode aceitar esse primeiro sem esperar pelos outros. Um único cartão mostra os passos do plano, cada um com o que poderá fazer quando estiver pronto, e o que tem de decidir para começar. O que perguntam os passos seguintes e o que o agente decidiu ocupam uma linha cada, que se abre. Abra um passo para o ler inteiro ou para o alterar. O que vários passos perguntam é perguntado uma só vez.
 
-**Construir o plano** aceita-o e começa pelo primeiro passo, aqui consigo; os outros seguem sozinhos, um a seguir ao outro, como uma [cadeia](../building/4-chains.md). O que ainda precisar de uma resposta sua espera por ela quando chegar a sua vez. **Que se construa sozinho** constrói-os todos sem si, e **Só guardar** deixa-os guardados.
+**Construir o plano** aceita-o e começa pelo primeiro passo, aqui consigo; os outros seguem sozinhos, um a seguir ao outro, como uma [cadeia](../building/4-chains.md). O que ainda precisar de uma resposta sua espera por ela quando chegar a sua vez. **Deixá-lo construir sozinho** constrói-os todos sem si, e **Só guardar** deixa-os guardados.
 
 ## Specs sem conversa
 

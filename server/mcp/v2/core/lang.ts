@@ -107,7 +107,9 @@ export function resolveLang(input: { explicit?: unknown; session?: { lang?: Lang
   return reconnect ?? appLanguage(input.db) ?? 'en'
 }
 
-export type Params = Record<string, string | number | null | undefined>
+/** `Message`: a part of the sentence that has words of its own. */
+export type Params = Record<string, string | number | null | undefined | Message>
+export interface Message { key: string; params?: Params }
 
 function lookup(lang: string, key: string): string | undefined {
   const dot = key.indexOf('.')
@@ -124,9 +126,11 @@ export function interpolate(template: string, params: Params = {}): string {
   })
 }
 
-/** Message `area.key` in `lang`, falling back to English, then to the key itself. */
-export function t(lang: Lang, key: string, params?: Params): string {
-  return interpolate(lookup(lang, key) ?? lookup('en', key) ?? key, params)
+/** Message `area.key` in `lang`, falling back to English, then to the key itself. `{{onThisComputer}}` needs no param: see `translator`. */
+export function t(lang: Lang, key: string, params: Params = {}): string {
+  const onThisComputer = params.onThisComputer ?? lookup(lang, 'core.word.on_this_computer')
+  const said = Object.entries(params).map(([name, value]) => [name, value && typeof value === 'object' ? t(lang, String(value.key), { onThisComputer, ...value.params }) : value] as const)
+  return interpolate(lookup(lang, key) ?? lookup('en', key) ?? key, { onThisComputer, ...Object.fromEntries(said) })
 }
 
 /** True when the key exists in English (the reference catalog). */
@@ -136,8 +140,10 @@ export function hasMessage(key: string): boolean {
 
 export type Translate = (key: string, params?: Params) => string
 
-export function translator(lang: Lang): Translate {
-  return (key, params) => t(lang, key, params)
+/** [computer]: the name of this computer, when its words are read somewhere else. On a phone, "this computer" would be the phone. */
+export function translator(lang: Lang, computer?: string): Translate {
+  const named = computer ? { onThisComputer: t(lang, 'core.word.on_computer', { name: computer }) } : undefined
+  return (key, params) => t(lang, key, named ? { ...named, ...params } : params)
 }
 
 /** Languages whose status words read lowercased inside a sentence ("saved 3, being built 1"). */

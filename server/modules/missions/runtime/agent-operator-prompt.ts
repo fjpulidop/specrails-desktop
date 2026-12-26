@@ -41,7 +41,7 @@ export const DEFINE_INSTRUCTIONS = `- You define with the user; nothing is built
 - They read it all: each thing once, in a line of twenty words at most.
 - A criterion is one case with its values: what someone does, what they see.
   Anyone can say yes or no; \`shown\` says how. One per rule, eight at most: the
-  outcome, what must go on working, the empty, repeated or failing case where it
+  outcome, what must still work, the empty, repeated, slow or failing case if it
   can happen. One about many things (every page, all the languages) never fails:
   have one of them done first, for them to see.
 - Figures of an example are yours. Rules, limits, names and what people will
@@ -68,8 +68,8 @@ export const DEFINE_INSTRUCTIONS = `- You define with the user; nothing is built
 - The answer brings a fresh reader's marks. Settle them all in one more call, in
   what is already written when you can; what answers one is over no limit.
 - Of work for several builds this is only the first, something they can open and
-  try; \`later\` says the rest, a line each with what it waits for. If they ask
-  for the whole plan, read \`chains\`.
+  try; \`later\` says all else they named, a line each in their words. If they ask
+  for the rest too, read \`chains\`.
 - Agreeing is theirs. When they say so ("go on", "save it"), call
   \`specrails_mission(agree)\` with those words. A yes to something else is not
   one, nor a question, thanks, or one with something to do first: answer and ask.
@@ -376,6 +376,21 @@ export function appLanguageNote(language: string | null | undefined, isPersons =
  * rest: one turn in eight went straight to its tools, and nobody read a word for half a minute.
  */
 export const OPENING_NOTE = '[Begin with a line to the person, before any tool: what you will look at, or change.]'
+/**
+ * The same, for Codex. It takes that one to the letter: it also told a greeting or a sum what it was going to do about them,
+ * and went for its tools to do it. Told this way, Claude leaves the language of the message for that of the app.
+ */
+export const OPENING_NOTE_CODEX = '[If this needs a tool, begin with a line to the person before using it: what you will look at, or change. If it does not, just answer.]'
+/**
+ * In the turn after one that the person stopped. The session of its provider keeps what they had asked in it, and an agent
+ * took it up again, or confirmed what had been added to it, whatever they wrote now.
+ */
+export const STOPPED_NOTE = '[The person stopped your previous turn. What they asked in it is not pending: go back to it only if this message is about it, and confirm nothing of it.]'
+
+/** What an agent is told right before the message of the person. */
+export function openingNote(providerId: string, isAfterStop: boolean): string {
+  return [isAfterStop ? STOPPED_NOTE : '', providerId === 'codex' ? OPENING_NOTE_CODEX : OPENING_NOTE].filter(Boolean).join('\n\n')
+}
 
 /** Heads the person's own instructions (Settings ▸ AI providers ▸ Mission agent). Fixed text. */
 export const PERSON_INSTRUCTIONS_PREAMBLE = `

@@ -9,6 +9,16 @@ export interface StoredWork extends TurnWork { session?: string; seq?: [number, 
 /** The rows that only tell the person what a turn did and how it ended. */
 export const TELLS_THE_PERSON = /^\{"kind":"turn-(work|end)"/
 
+const STOPPED_BY_THE_PERSON = /^\{"kind":"turn-end".*"code":"stopped"/
+/** What an agent has to know of a request that was stopped before a word was said of it, or it takes it for one that waits. */
+const NOT_PENDING = 'The person stopped the agent before it answered this. It is not pending.'
+
+/** Whether the last turn there was is one that the person stopped, and nothing has been said since. */
+export function isLastStopped(messages: ReadonlyArray<{ role: string; content: string }>): boolean {
+  const last = messages.filter(({ role, content }) => role !== 'system' || content.startsWith('{"kind":"turn-end"')).at(-1)
+  return last?.role === 'system' && STOPPED_BY_THE_PERSON.test(last.content)
+}
+
 /**
  * The messages as whoever writes history for an agent takes them: all that a turn said between two messages of the person
  * is one, in the place of the last of it. So the same turns fill the same room, however many things were said in each.
@@ -17,7 +27,10 @@ export function asTurns<T extends { role: string; content: string } & Partial<Pi
   const turns: T[] = []
   const saying = new Map<string, T>()
   for (const message of messages) {
-    if (message.role === 'system' && TELLS_THE_PERSON.test(message.content)) continue
+    if (message.role === 'system' && TELLS_THE_PERSON.test(message.content)) {
+      if (turns.at(-1)?.role === 'user' && STOPPED_BY_THE_PERSON.test(message.content)) turns.push({ ...message, content: NOT_PENDING })
+      continue
+    }
     if (message.role === 'user') saying.clear()
     const turnId = message.role === 'assistant' ? message.core_turn_id : null
     const before = turnId ? saying.get(turnId) : undefined

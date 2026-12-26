@@ -39,7 +39,7 @@ vi.mock('../../../agent-mcp-config', () => ({
   removeAgentCapabilityFile: agentMcpMocks.removeCapabilityFile,
 }))
 vi.mock('../../../attachment-manager', () => ({
-  attachmentManager: { getClaudeArgsAgent: vi.fn(async () => ({ textBlocks: [], imagePaths: [] })) },
+  attachmentManager: { getClaudeArgsAgent: vi.fn(async () => ({ textBlocks: [], imagePaths: [] })), getAgentMeta: vi.fn(() => null) },
   USER_ATTACHMENT_SYSTEM_NOTE: 'note',
 }))
 
@@ -184,9 +184,12 @@ describe('AgentChatManager cost accounting (HIGH-3)', () => {
     const source = createAgentConversation(db)
     const historical = addAgentMessage(db, { conversationId: source.id, role: 'user', content: 'Earlier requirement', attachmentIds: ['old-file'] })
     const interrupted = addAgentMessage(db, { conversationId: source.id, role: 'user', content: 'Unfinished', attachmentIds: ['undelivered-file'] })
+    // A picture that the agent showed by its path is in the project: it is not sent to it again.
+    const shown = addAgentMessage(db, { conversationId: source.id, role: 'assistant', content: '![Now](docs/now.png)', attachmentIds: ['shown-file'] })
+    vi.mocked(attachmentManager.getAgentMeta).mockImplementation((_id, file) => file === 'shown-file' ? { writtenAs: 'docs/now.png' } as ReturnType<typeof attachmentManager.getAgentMeta> : null)
     const fork = createAgentConversation(db, { forkSource: { conversationId: source.id, messageId: historical.id, title: 'Original' } })
     updateAgentConversation(db, fork.id, { title: 'Fork' })
-    copyAgentHistory(db, fork.id, [historical, { ...interrupted, delivery_status: 'interrupted' }])
+    copyAgentHistory(db, fork.id, [historical, { ...interrupted, delivery_status: 'interrupted' }, shown])
     vi.mocked(attachmentManager.getClaudeArgsAgent).mockResolvedValueOnce({ textBlocks: ['copied file contents'], imagePaths: [] })
     primeTurn([assistantLine('Understood'), resultLine({ session_id: 'fork-native-session' })])
     await mgr.sendMessage(fork.id, 'Selected text')
@@ -219,7 +222,7 @@ describe('AgentChatManager cost accounting (HIGH-3)', () => {
       // The typed report (streamed in the turn) names the exact reset; the prose is only a fallback.
       expect(row).toMatchObject({ kind: 'usage-limit', provider: 'claude', resumeAt })
       expect(broadcastsOfType(broadcast, 'agent_system_row').some((m) => m.kind === 'usage-limit')).toBe(true)
-      expect(broadcastsOfType(broadcast, 'agent_error').at(-1)).toMatchObject({ code: 'provider_limit', provider: 'claude' })
+      expect(broadcastsOfType(broadcast, 'agent_error').at(-1)).toMatchObject({ code: 'limit', provider: 'claude', card: true })
       expect(store.view('claude')).toMatchObject({ level: 'rejected', rejectedUntil: resumeAt })
       // Offered, never automatic: nothing is scheduled until the person asks.
       expect(mgr.limitContinueAt(conv.id)).toBeNull()

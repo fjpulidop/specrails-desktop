@@ -23,8 +23,10 @@ it relies on the driver capabilities Core declares in `initialize`.
 ## Scopes and hosts
 
 A scope is a project slug, or `global` for missions without a pinned project.
-Desktop starts `specrails-core runtime host --stdio --scope <scope>` lazily on
-the first session of that scope ([`CoreHostLauncher`](../../server/modules/agent-sessions/adapters/host-process.ts))
+Desktop starts `specrails-core runtime host --stdio --scope <scope>` lazily, on
+the first session of that scope or as soon as the person begins to write in one
+of its missions, so that their first message does not wait for it
+([`CoreHostLauncher`](../../server/modules/agent-sessions/adapters/host-process.ts)),
 and supervises it in the [`SessionHostRegistry`](../../server/modules/agent-sessions/runtime/session-host-registry.ts):
 
 - pings with a timeout; unexpected exits restart with capped backoff;
@@ -60,6 +62,11 @@ first `turn.output` (or a clean completion) lets the manager mark it `read`
 server-side, so the prompt asks for no `acknowledge_inputs` call
 ([read receipts](../../server/modules/missions/README.md#input-read-receipts)). Stop goes through a
 `TurnHandle` (`session.interrupt`); deleting a mission calls `session.close`.
+
+A stop can come before Core has begun the turn: the message is on its way, or the provider's program is starting. Core
+contract 6.1 keeps it and answers `{ turnId, inputIds }` with what it stops; an older Core answers and forgets it, so the
+runner says it again at `turn.started`. A turn that never begins is ended with the program it was given to
+([how a stop is followed](../../server/modules/missions/README.md#input-delivery)).
 
 **Input is never parked behind configuration.** When Core answers
 `session.update` with `deferred` (a turn or sub-agents run), the runner waits
@@ -100,21 +107,43 @@ nothing holding the mission is drained; steers waiting while the agent runs a
 turn of its own are delivered. Each heal leaves one quiet `mission-healed` row;
 the mission route and MCP v2 expose `supervisor.hold` / `lastHeal`.
 
+**Why a turn failed.** Core types it in `turn.completed.failure`, which the projection's `turn.closed` and the runner's
+result carry: since 5.25 an outage (`{kind: 'provider_unavailable', network}`), and since 6.1 also `signed_out`, `limit`,
+`refused`, `not_installed`, `not_started` and `exited`, each with `said`, what the program wrote last. Since 6.1 it comes
+too in `input.state` for an input that no turn took, and in the error of `session.send`. An older Core's failure is read by
+the words of the CLI with the same rules ([provider-outage.ts](../../server/provider-outage.ts),
+[turn-failure.ts](../../server/turn-failure.ts)). What the person is told is
+[why a turn failed](../../server/modules/missions/README.md#why-a-turn-failed).
+
 **A provider that cannot be reached** ([mission-network-wait.ts](../../server/modules/missions/runtime/mission-network-wait.ts)):
-Core 5.25 types a failed turn whose provider CLI could not reach its API
-(`turn.completed.failure` `{kind: 'provider_unavailable', network: true}`, carried by the
-projection's `turn.closed` and the runner's result); an older Core's turn is read by the
-CLI's words with the same rule ([provider-outage.ts](../../server/provider-outage.ts)). The
-mission waits for the network instead of ending the turn, holds queued input, and continues
-with an automatic note when the provider answers within 30 minutes; after that only the person continues it. Claude Code's own request retries appear in the journal as `provider.diagnostic`
-`provider.retrying`.
+after a turn that failed for the network the mission waits for it, holds queued input, and continues
+with an automatic note when the provider answers within 30 minutes; after that only the person continues it. Claude Code's
+own request retries appear in the journal as `provider.diagnostic` `provider.retrying`.
 
 MCP: each turn mints a capability and rewrites the conversation's capability
 file; the bridge re-reads it per request, so a resident provider always presents
 the current turn's capability. The capability outlives the turn while
 background work may still call Specrails tools, until the next turn rotates it
-or Core retires the process. Structured MCP specs include the Specrails bridge,
+or Core retires the process. When its turn is stopped nothing more is done with it, and what was being done ends, but it
+still connects: the provider's program may be starting, and one whose server is refused then has no Specrails tools in
+any of the turns that follow (`stopAgentCapability`). Structured MCP specs include the Specrails bridge,
 external servers and app-installed plugin servers.
+
+### How long a turn takes to begin
+
+From sending the message to its first word, on a laptop with other work to do (median of real turns):
+
+| Piece | Whose | First message of a mission | The next ones |
+|---|---|---|---|
+| The message is taken, its context written and Core told (`session.open` or `session.update`, then `session.send`) | Desktop and Core | 0.04 s | 0.1 s |
+| The session host, in a project that has none open | Core | 0.25 to 0.9 s, while the person writes | None |
+| The provider's program loads until it says that the turn has begun | The provider | 0.7 s, and several seconds when the computer is very busy | 0.05 s: it stays open |
+| Its service says the first word | The provider | Claude 0.7 s, Codex 2.7 s | 0.6 s |
+
+The program starts the MCP bridge itself, while it loads (0.2 s): with Specrails' tools and without them the first word comes
+at the same time. The hooks that the person has in `SessionStart` and `UserPromptSubmit` count whole, the second kind in every
+message. So Specrails can only shorten its own part and the host, which starts as soon as something is written in the composer
+(`POST /api/agent/session-hosts`): the rest is the program of the provider and its service.
 
 ## Projection
 
@@ -164,15 +193,19 @@ Core journal ──session.event──▶ SessionEventPump ──ProjectionOp[]�
   has generations (desktop migration 36, `agent_core_sessions`): generation 0
   keeps the conversation id, generation n is `<conversationId>:g<n>`, and the
   table records the provider the current generation was opened with. A turn on
-  another provider (after a switch, also after a restart) or on a closed
-  session closes the current generation and opens the next one, seeded with
-  the conversation history through the fresh-session prompt path. The runner
-  also verifies the driver Core reports when it resumes a session; a mismatch
-  or a closed session (`session_driver_mismatch` / `session_closed`, nothing
-  sent) renews once and retries. A model or effort change on the same provider
-  stays in the session (`session.update`). Later generations project as the
-  mission's own (untagged broadcasts, `agent-chat` billing, ids keyed by the
-  generation's session id).
+  another provider (after a switch, also after a restart) or on a closed session
+  closes the current generation and opens the next one, seeded with the
+  conversation history through the fresh-session prompt path. The runner also
+  verifies the driver Core reports when it resumes a session; a mismatch or a
+  closed session (`session_driver_mismatch` / `session_closed`, nothing sent)
+  renews once and retries. So does a provider that no longer has the session
+  Core goes on in (Claude deletes the old ones; Core 6.1 passes on what it
+  says). One in which no turn ever began, because the app closed first, is not
+  gone on in either: Codex writes a thread down with its first turn, so the
+  runner asks for a new one in the same Core session. A model or effort change
+  on the same provider stays in the session (`session.update`). Later
+  generations project as the mission's own (untagged broadcasts, `agent-chat`
+  billing, ids keyed by the generation's session id).
 - Continuation turns get a deterministic invocation id, so replay never records
   a turn twice. Ids of a build session include its session id
   (`core-turn:<conversation>:<build session>:<turn>`,
@@ -320,7 +353,11 @@ mission agent launches sub-agents through the Specrails MCP: `specrails_mission`
 actions `subagent_start`, `subagent_wait`, `subagent_list` and `subagent_stop`
 call `AgentChatManager.delegateSubagent` / `waitSubagents` / `stopSubagents`,
 which map to Core's `session.delegate`, `session.waitSubagents` and
-`session.stopSubagents`. `MissionCoreSessions` adds a short system prompt
+`session.stopSubagents`. In a native session these actions would be refused, so
+that session's tool does not have them: the MCP server asks
+`AgentChatManager.delegatesSubagents` when the provider's program connects, and
+the answer is the same in every turn until the setting changes.
+`MissionCoreSessions` adds a short system prompt
 addendum that tells the agent how to delegate. Each delegated sub-agent is a
 Core child session (its own process, no shared prompt cache), mirrored into the
 mission's tree with `delegated: { driver, model }`; results nobody waited for

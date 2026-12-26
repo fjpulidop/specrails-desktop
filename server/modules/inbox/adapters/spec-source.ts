@@ -5,6 +5,7 @@ import { listSpecRecords } from '../../specs/runtime/spec-record-store'
 import { onBoard } from '../../specs/runtime/spec-records'
 import { chainViews, type ChainView } from '../../harness/runtime/chain-service'
 import { summaryOf } from '../../harness/runtime/intent-shown'
+import { restOf } from '../../harness/runtime/rest-asked'
 import { waitsForThem, yesOn } from '../../harness/runtime/kept-agreements'
 import type { BuildEnv } from '../../harness/runtime/build-service'
 import { deliveryWaiting } from '../../harness/runtime/delivery-waiting'
@@ -112,15 +113,16 @@ function intentsWaiting(handle: SpecInboxHandle, records: readonly SpecRecord[],
   const { env, project, facts, isAway } = handle, items: InboxItem[] = [], planned = new Set<number>()
   const add = (steps: readonly SpecRecord[], view: IntentView | PlanView | undefined, item: Pick<InboxItem, 'title' | 'action' | 'subjectId' | 'conversationId'>): void => {
     const { conversationId } = item, asking = steps.find(step => unanswered(step).length) ?? steps[0]!, [first] = unanswered(asking)
-    if (!view || !isWaiting(view.stage) || steps.some(step => !step.reading || holderOf(handle, { spec: step.id }))) return
+    if (!view || !isWaiting(view.stage) || steps.some(step => !step.reading || isAskedThere(handle, step.id))) return
     if (conversationId && (isAway?.(conversationId) || facts?.(conversationId, asking.createdAt)?.turnLive)) return
     // Their yes is given, and it goes on by itself once it can be read. Only a session is theirs to open, and an answer to give.
     const { kept, lapsed } = yesOn(env, item.action === 'open-chain' ? { chain: item.subjectId } : { spec: asking.id })
     if (!waitsForThem(kept, view.stage === 'asks')) return
+    const more = steps.flatMap(step => { const rest = restOf(env, step); return rest && rest.state !== 'writing' ? [{ spec: step.id, state: rest.state }] : [] })[0]
     items.push({
       ...item, id: inboxItemId(project.id, 'intent', item.subjectId), projectId: project.id, projectName: project.name, kind: 'intent', specId: asking.id,
       detail: oneLine(first?.question, 200), at: steps.map(step => step.updatedAt ?? nowIso).sort().at(-1)!, version: `intent:${view.version}${lapsed ? `:${lapsed.at}` : ''}`,
-      intent: { stage: view.stage, asks: askedOnce(steps, unanswered).length, ...(lapsed ? { lapsed } : {}), ...(view.stage === 'asks' && 'first' in view && view.first ? { starts: view.first.stage } : {}), ...(first ? { first: { question: asking.openQuestions.indexOf(first), asked: first.question, ...(first.options?.length ? { options: first.options.map(option => option.text) } : {}) } } : {}) },
+      intent: { stage: view.stage, asks: askedOnce(steps, unanswered).length, ...(lapsed ? { lapsed } : {}), ...(view.stage === 'asks' && 'first' in view && view.first ? { starts: view.first.stage } : {}), ...(first ? { first: { question: asking.openQuestions.indexOf(first), asked: first.question, ...(first.options?.length ? { options: first.options.map(option => option.text) } : {}) } } : {}), ...(more ? { rest: more } : {}) },
     })
   }
   for (const chain of chains) {
@@ -140,6 +142,7 @@ function holderOf({ env: { ownership } }: SpecInboxHandle, item: Buildable): { n
   const name = ownership?.elsewhere(item)
   return name ? { name, left: !!ownership!.abandoned?.(item) } : null
 }
+const isAskedThere = (handle: SpecInboxHandle, spec: number): boolean => { const holder = holderOf(handle, { spec }); return !!holder && !holder.left }
 /** Nobody goes on with it. Told once for each computer that leaves it so. */
 const abandonedBy = (projectId: string, id: string, computer: string) => ({ id: inboxItemId(projectId, 'abandoned', id), kind: 'abandoned' as const, detail: null, version: `abandoned:${computer}`, computer })
 
@@ -198,7 +201,7 @@ export function specInboxItems(handle: SpecInboxHandle, nowIso: string): InboxIt
       title: chain.name, detail: oneLine(heldBySpecrails ? chain.heldReason : current?.title, 200), at: chain.updatedAt,
       version: `chain:${chain.standing}:${chain.current ?? ''}:${since}`, action: 'open-chain', subjectId: chain.id,
       conversationId: chain.conversationId ?? null, ...(chain.current ? { specId: chain.current } : {}),
-      chain: { id: chain.id, name: chain.name, standing: heldBySpecrails ? 'held' : 'stopped', ...(chain.heldReason ? { heldReason: chain.heldReason } : {}), ...(chain.current ? { current: chain.current } : {}), done: chain.done, total: chain.total },
+      chain: { id: chain.id, name: chain.name, standing: heldBySpecrails ? 'held' : 'stopped', ...(chain.heldReason ? { heldReason: chain.heldReason } : {}), ...(chain.heldStart ? { heldStart: chain.heldStart } : {}), ...(chain.current ? { current: chain.current } : {}), done: chain.done, total: chain.total },
     })
   }
   return items

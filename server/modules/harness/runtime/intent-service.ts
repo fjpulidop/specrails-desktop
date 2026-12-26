@@ -16,7 +16,7 @@ import { closeSketch } from '../domain/intent-sketch'
 import { goesOnElsewhere, withTheirHand, type IntentFacts } from '../domain/intent-news'
 import type { PureModelError, PureModelRunner, PureModelUsage } from './pure-model'
 import { HarnessFailure } from './harness-failure'
-import { inOneLine, passingFailure, type PassingFailure } from '../../../turn-failure'
+import { passingFailure, type PassingFailure } from '../../../turn-failure'
 import { keepSketchPage } from './intent-sketch'
 import { askedBeside } from './plan-questions'
 import { SPECRAILS, type ChangeAuthor } from '../../specs/domain/spec-history'
@@ -182,7 +182,7 @@ export async function checkIntent(env: SpecRecordsEnv, id: number, deps: ReaderD
     }
   }
   const said = failure instanceof Error ? failure.message : String(failure), why = passes(failure)
-  throw new HarnessFailure(`The Intent could not be read: ${said}`, failure, why ? { of: deps.provider, why, said: inOneLine(said) } : undefined)
+  throw new HarnessFailure(`The Intent could not be read: ${said}`, failure, why ? { of: deps.provider, why } : undefined)
 }
 const passes = (error: unknown): PassingFailure | null => (error as Partial<PureModelError> | undefined)?.timedOut ? 'provider' : passingFailure({ error: error instanceof Error ? error.message : String(error) })
 /** Why it was not read, as its reading keeps it: what was said, and what it needed when that passes. */

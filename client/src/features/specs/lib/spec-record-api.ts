@@ -141,6 +141,8 @@ export const specApi = {
   changeItem: (projectId: string, id: number, item: IntentItem) => call<SpecView>(projectId, `${ticket(id)}/record/intent/item`, 'PUT', item),
   /** Leaves something of the Intent to the agent that defines it: it settles it in its conversation. */
   askAgent: (projectId: string, id: number, about: { mark: string } | { text: string }) => call<{ asked: true }>(projectId, `${ticket(id)}/record/ask-agent`, 'POST', about),
+  /** Has what comes after an Intent defined too: `text`, in the person's words, is said in its mission, and its agent writes the next steps of a plan. */
+  defineLater: (projectId: string, id: number, asked: { text: string; language: string }) => call<SpecView>(projectId, `${ticket(id)}/record/define-later`, 'POST', asked),
   /** The person's one gesture: accepts and saves the Intent, and starts building it when they ask for it. */
   agree: (projectId: string, id: number, input: AgreeInput) => call<AgreeAnswer>(projectId, `${ticket(id)}/record/agree`, 'POST', input),
   /** Takes back what agreeing did, while nothing is built: an Intent again. A yes that Specrails holds only stops waiting. */

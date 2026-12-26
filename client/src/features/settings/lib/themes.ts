@@ -437,7 +437,7 @@ const GALAXY_PALETTE = {
 const GALAXY: ThemeDescriptor = {
   id: 'galaxy',
   displayName: 'Galaxy',
-  tagline: 'Deep-space blue with a glowing blade trail',
+  tagline: 'Deep space — near-black with blue accents and a field of stars',
   scheme: 'dark',
   previewSwatches: {
     background: GALAXY_PALETTE.bg,

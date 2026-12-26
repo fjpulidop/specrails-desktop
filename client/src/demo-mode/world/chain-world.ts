@@ -200,9 +200,7 @@ export const chainWorld = {
     forget(id)
   },
   discard(id: string): number[] {
-    const chain = load(id), building = recordsOf(chain).filter(record => record.state === 'building')
-    if (building.length) throw new SpecChainError('invalid-state', `Spec ${building.map(record => `#${record.id}`).join(', ')} of this chain is being built: stop it before discarding the chain.`)
-    const given = recordsOf(chain).filter(record => record.state !== 'closed' && record.state !== 'discarded').map(record => record.id)
+    const given = recordsOf(load(id)).filter(record => record.state !== 'closed' && record.state !== 'discarded').map(record => record.id)
     forget(id)
     for (const specId of given) specWorld.change(specId, discardSpec)
     return given

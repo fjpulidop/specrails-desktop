@@ -17,6 +17,7 @@ import { PreviewOutdated, V2ToolError, oneLine, result, type ResultMeta, type V2
 import { api, refusalCode } from '../core/loopback'
 import { formatRef, type Ref } from '../core/refs'
 import type { PreviewInput, V2CallContext } from '../core/registry'
+import { startWords } from '../core/start-words'
 import { asRecord, type Row } from '../core/text'
 import { neutralize, untrusted } from '../core/untrusted'
 import { optionsOf } from '../core/views'
@@ -25,7 +26,7 @@ type Target = (ctx: V2CallContext, args: Row) => { row: ProjectRow; id: number; 
 /** How a Spec, or a chain, is answered with. */
 export interface AgreeViews { spec(ctx: V2CallContext, ref: Ref, body: Row, more: Row, said: ResultMeta): V2Result; chain(row: ProjectRow, chain: Row, more: Row, said: ResultMeta): V2Result }
 
-export const AGREE_OPS = ['agree', 'undo', 'ask_agent', 'sketch', 'agree_chain', 'undo_chain'] as const
+export const AGREE_OPS = ['agree', 'undo', 'ask_agent', 'define_later', 'sketch', 'agree_chain', 'undo_chain'] as const
 type AgreeOp = typeof AGREE_OPS[number]
 export const agreeOp = (args: Row): AgreeOp | null => AGREE_OPS.find((op) => op === optionsOf(args).op) ?? null
 export const agreeTier = (op: AgreeOp): McpTier => op === 'sketch' ? 'read' : op === 'undo' || op === 'undo_chain' ? 'write' : 'ai-spawn'
@@ -37,7 +38,7 @@ const NEXT = ['live', 'alone', 'save']
 /** The refusals that are said in the person's language: the rest are for whoever wrote the call. */
 const REFUSALS = {
   agree: ['changed-since', 'not-sufficient', 'auto-checking', 'to-decide', 'no-repository', 'not-an-intent', 'being-built'],
-  undo: ['being-built', 'invalid-state'], ask: ['not-an-intent', 'changed-since', 'invalid-state'], sketch: ['no-sketch'],
+  undo: ['being-built', 'invalid-state'], ask: ['not-an-intent', 'changed-since', 'invalid-state'], later: ['not-an-intent', 'changed-since', 'invalid-state'], sketch: ['no-sketch'],
 }
 
 const rows = (value: unknown): Row[] => Array.isArray(value) ? value.map(asRecord) : []
@@ -135,7 +136,7 @@ export function specAgreeOps(target: Target, views: AgreeViews) {
     // It goes on with the commands that were accepted here before.
     const waiting = started.mode ? await leftOut(ctx, commands) : []
     const more: Row = { ...(waiting.length ? { notAccepted: waiting } : {}), ...Object.fromEntries(['agreed', 'started', 'queued', 'notStarted', 'asks', 'took', 'careful', 'setAside'].flatMap((key) => body[key] === undefined ? [] : [[key, body[key]]])) }
-    const meta: ResultMeta = { ...leftWaiting(ctx, waiting), summary: [t(`specs.summary.agreed.${how}`, { target: ref, ...(notStarted.reason ? { reason: said(notStarted.reason) } : {}) }), ...beforeTurn(ctx, body.asks)].join(' ') }
+    const meta: ResultMeta = { ...leftWaiting(ctx, waiting), summary: [t(`specs.summary.agreed.${how}`, { target: ref, ...(notStarted.reason ? { reason: startWords({ ...notStarted, reason: said(notStarted.reason) }) } : {}) }), ...beforeTurn(ctx, body.asks)].join(' ') }
     if (op === 'agree_chain') return views.chain(row, asRecord(body.chain), { ...more, kept: body.kept ?? null }, meta)
     return views.spec(ctx, ref, body, more, { ...meta, refs: { spec: ref, ...(started.conversationId ? { mission: formatRef('mission', String(started.conversationId)) } : {}) } })
   }
@@ -166,6 +167,12 @@ export function specAgreeOps(target: Target, views: AgreeViews) {
         // It comes whole: it was measured when it was made.
         return result({ ref, html, ...(note ? { note } : {}), hash }, { summary: ctx.v2.t('specs.summary.sketch', { ref }), refs: { spec: ref }, untrusted: untrusted('/data/html', '/data/note'), bounded: true })
       }
+      if (op === 'define_later') {
+        // It is said in its mission as something of theirs: in their language, with the lines as the card has them.
+        const later = lines(asRecord((await call(ctx, 'later', 'GET', path)).record).later), words = ctx.v2.t('specs.define_later')
+        const text = later.length === 1 ? `${words} ${later[0]}` : [words, ...later.map((line, at) => `${at + 1}. ${line}`)].join('\n')
+        return views.spec(ctx, ref, await call(ctx, 'later', 'POST', `${path}/define-later`, { text, language: ctx.v2.lang }), {}, { summary: ctx.v2.t('specs.summary.define_later', { ref }) })
+      }
       const { mark, question, decision, asked, text } = optionsOf(args)
       await call(ctx, 'ask', 'POST', `${path}/ask-agent`, { mark, question, decision, asked, text })
       return result({ ref, asked: true }, { summary: ctx.v2.t('specs.summary.asked_agent', { ref }), refs: { spec: ref } })
@@ -173,4 +180,4 @@ export function specAgreeOps(target: Target, views: AgreeViews) {
   }
 }
 
-export const AGREE_DOC = 'The person\'s yes (ref; always confirmed with everything it takes with it): agree (options.then live: accepted, saved and built now with them; alone: built by itself; save: only saved; it takes the recommended answers they did not touch, sets aside what the reader still marks, and reads first what was not read; options.seen: the summary.intent.version they have in front, by default the one of the preview; options.press: a name for this press, the same when it is sent again because no answer came; options.engine {provider, model?, effort?} for alone; answers started {mode, conversationId}, queued, notStarted {reason} when it is saved but could not start, or kept {then, why?, again?}: it is being read, and it goes on by itself once it is, unless something is theirs to answer; when what reads it is away (why: network, quota, provider or signin) the yes stays given and it is read again by itself, from again on; one that waited and did not go on after all is told in lapsed {then, why: changed|marks|asks|unread|refused, reason?} until they agree again, change it or undo with waiting; refused with backendCode not-sufficient: a question has no recommended answer, or the reader marked something new; changed-since: it is not the one they saw; to-decide: error.needs says what to ask them, then again with options.decided true), undo (takes back the last thing they said, while nothing was built: an Intent again; also a yes that is kept, and only that with options.waiting true), ask_agent (options.mark M1, or options.text with question <position> or decision D1 when it is about one: a turn of the agent of its mission), sketch (read: data.html, a page that runs nothing, and its note). A whole plan, without ref: agree_chain (options.chain, then live|alone|save, seen: the chain\'s intent.version; live builds its first Spec with them, and the others follow by themselves, in order: only what the first one asks has to be answered before, and asks [{spec, question}] says what a later one still needs before its turn: their yes is given for it too, kept with asks true, and it goes on once they answer), undo_chain (options.chain: all of it or nothing). '
+export const AGREE_DOC = 'The person\'s yes (ref; always confirmed with everything it takes with it): agree (options.then live: accepted, saved and built now with them; alone: built by itself; save: only saved; it takes the recommended answers they did not touch, sets aside what the reader still marks, and reads first what was not read; options.seen: the summary.intent.version they have in front, by default the one of the preview; options.press: a name for this press, the same when it is sent again because no answer came; options.engine {provider, model?, effort?} for alone; answers started {mode, conversationId}, queued, notStarted {reason} when it is saved but could not start, or kept {then, why?, again?}: it is being read, and it goes on by itself once it is, unless something is theirs to answer; when what reads it is away (why: network, quota, provider or signin) the yes stays given and it is read again by itself, from again on; one that waited and did not go on after all is told in lapsed {then, why: changed|marks|asks|unread|refused, reason?} until they agree again, change it or undo with waiting; refused with backendCode not-sufficient: a question has no recommended answer, or the reader marked something new; changed-since: it is not the one they saw; to-decide: error.needs says what to ask them, then again with options.decided true), undo (takes back the last thing they said, while nothing was built: an Intent again; also a yes that is kept, and only that with options.waiting true), ask_agent (options.mark M1, or options.text with question <position> or decision D1 when it is about one: a turn of the agent of its mission), define_later (has what comes after it, record.later, defined too: it is said in its mission as the person\'s, and its agent writes those lines as the steps after this one, in a plan; this one stays as it is and can be agreed to meanwhile. summary.rest says how that stands: offered, writing, or failed with why: quota, network, provider, signin, stopped or unfinished; none: there is nothing for later, or nobody to ask here), sketch (read: data.html, a page that runs nothing, and its note). A whole plan, without ref: agree_chain (options.chain, then live|alone|save, seen: the chain\'s intent.version; live builds its first Spec with them, and the others follow by themselves, in order: only what the first one asks has to be answered before, and asks [{spec, question}] says what a later one still needs before its turn: their yes is given for it too, kept with asks true, and it goes on once they answer), undo_chain (options.chain: all of it or nothing). '

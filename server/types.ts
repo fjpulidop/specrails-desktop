@@ -7,6 +7,7 @@ import type { AttentionPrefs } from './modules/inbox/attention-prefs'
 import type { DisclosureBroadcast } from './modules/disclosure'
 import type { CloudMessage } from './modules/cloud-profiles/domain/contract'
 import type { MissionUsage } from './modules/accounting/runtime/mission-usage'
+import type { Attachment } from './modules/specs/runtime/ticket-store'
 export type { ProjectRow }
 
 export type AnalyticsPeriod = '7d' | '30d' | '90d' | 'all' | 'custom'
@@ -435,7 +436,7 @@ export type WsMessage =
   | MobileDeviceRevokedMessage | MobileDeviceUpdatedMessage | MobileGatewayStateMessage | MobilePairCodeMessage
   | JiraSyncedMessage | JiraSyncErrorMessage | JiraAuthExpiredMessage
   | JiraOutboxChangedMessage | JiraDegradedMessage
-  | AgentStreamMessage | AgentMessageMessage | AgentDoneMessage | AgentErrorMessage | AgentToolMessage | AgentToolResultMessage
+  | AgentStreamMessage | AgentMessageMessage | AgentMessageWithdrawnMessage | AgentDoneMessage | AgentErrorMessage | AgentToolMessage | AgentToolResultMessage
   | AgentSessionRenewalMessage
   | AgentTitleMessage | AgentFavoriteMessage | AgentLiveMessage | AgentMessageUpdatedMessage | AgentContextUsageMessage | AgentUsageMessage | AgentLimitContinueMessage | AgentNetworkWaitMessage | AgentPlanReminderMessage
   | { type: 'agent_conversation_created'; conversationId: string; timestamp: string }
@@ -461,6 +462,8 @@ interface AgentStreamMessage extends AgentTurnPart {
   startedAt: string
   offset: number
   delta: string
+  /** When the text shows one more picture by its path: the files of all that it shows up to here. One that is not among them is not there. */
+  attachments?: Attachment[]
   timestamp: string
 }
 
@@ -469,6 +472,14 @@ interface AgentMessageMessage {
   type: 'agent_message'
   conversationId: string
   message: AgentMessage
+  timestamp: string
+}
+
+/** What was growing was not of the agent (the error of its provider): it goes, and no row comes for it. */
+interface AgentMessageWithdrawnMessage extends AgentTurnPart {
+  type: 'agent_message_withdrawn'
+  conversationId: string
+  messageId: string
   timestamp: string
 }
 
@@ -621,9 +632,15 @@ interface AgentDoneMessage {
 interface AgentErrorMessage {
   type: 'agent_error'
   conversationId: string
+  /** The words of its provider, clean, in one line. */
   error: string
+  /** Why, as a `turn-end` row says it. */
+  code?: string
+  provider?: string
   /** The conversation has a row that tells it (`turn-end`). */
   stored?: true
+  /** The conversation has a card that tells it: a usage limit, or a wait for the network. */
+  card?: true
   timestamp: string
 }
 

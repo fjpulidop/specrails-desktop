@@ -31,6 +31,14 @@ describe('mission delivery state', () => {
     expect(say({})).toMatchObject({ labelKey: 'missions.offer.queue' })
   })
 
+  it('asks no more what the person decided by another way since, and asks what came after that', () => {
+    const asked = (id: string, created_at: string) => ({ id, role: 'assistant', content: 'Shall I deliver it?\n```options\n["Yes, deliver it","Not yet"]\n```', created_at })
+    const pending = (created_at: string, answeredAt?: string | null) => projectCards([asked('a', created_at)], { busy: false, answeredAt }).map((card) => [card.pending, card.decisions])
+    // What the database keeps has no zone: it is UTC.
+    expect(pending('2026-12-22 10:59:00', '2026-12-22T11:00:00.000Z')).toEqual([[false, undefined]])
+    for (const answeredAt of ['2026-12-22T10:00:00.000Z', null, undefined]) expect(pending('2026-12-22 10:59:00', answeredAt)).toEqual([[true, ['0', '1']]])
+  })
+
   it('keeps the healed and continued rows as settled cards with their facts', () => {
     const cards = projectCards([
       { id: 'h', role: 'system', content: JSON.stringify({ kind: 'mission-healed', action: 'settled-turn', detail: 'released', at: 't1' }), created_at: 't1' },

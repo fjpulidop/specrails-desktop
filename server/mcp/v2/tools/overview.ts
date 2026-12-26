@@ -7,6 +7,7 @@ import { specStatusWord } from '../core/lang'
 import { untrusted } from '../core/untrusted'
 import { statusFromChain, statusFromSpecState } from '../core/status-map'
 import { collectBoard } from '../core/board'
+import { heldWhy, stoppedWhy } from '../core/decision-sources'
 import type { SpecProgress } from '../../../modules/specs/domain/spec-progress'
 import { cloudOf, cloudPointers, elsewhereHold, profileField, stepLine, type CloudProject } from '../core/cloud'
 import { apiCall, McpApiError } from '../../tools/types'
@@ -47,6 +48,7 @@ async function read<T>(ctx: V2CallContext, path: string, optional404 = false): P
 
 // ── Rails and chains ────────────────────────────────────────────────────────
 
+const told = (ctx: V2CallContext, { reasonKey, params }: ReturnType<typeof stoppedWhy>): string => ctx.v2.t(reasonKey, params)
 const minutes = (ms: unknown): number | null => typeof ms === 'number' && Number.isFinite(ms) ? Math.round(ms / 60_000) : null
 const usd = (amount: number): number => Math.round(amount * 100) / 100
 
@@ -63,7 +65,7 @@ function railLine(ctx: V2CallContext, rail: Row, slug: string, detail: boolean, 
     status: statusFromSpecState(rail.standing === 'stopped' ? 'stopped' : rail.standing === 'delivered' || rail.standing === 'watching-ci' ? 'delivered' : 'building', String(rail.standing ?? '')),
     ...stepLine(rail.step as SpecProgress['step']),
     proven: `${Number(criteria.proven ?? 0)}/${Number(criteria.total ?? 0)}`,
-    ...(typeof stop.rule === 'string' ? { stopped: { rule: stop.rule, reason: stop.reason } } : {}),
+    ...(typeof stop.rule === 'string' ? { stopped: { rule: stop.rule, reason: told(ctx, stoppedWhy({ rule: stop.rule, reason: String(stop.reason ?? ''), code: stop.code })) } } : {}),
     ...elsewhereHold(ctx, there),
     // What every computer that worked on it did; the limits count only what the one that has it did.
     ...(detail || there ? { workedMin: minutes(all.workedMs), ...(typeof all.spentUsd === 'number' ? { spentUsd: usd(all.spentUsd) } : {}) } : {}),
@@ -82,7 +84,7 @@ function chainLine(ctx: V2CallContext, chain: Row, slug: string, detail: boolean
     status: statusFromChain(String(chain.standing ?? ''), typeof chain.heldReason === 'string'),
     progress: `${Number(chain.done ?? 0)}/${Number(chain.total ?? members.length)}`,
     ...(typeof chain.current === 'number' ? { current: formatRef('spec', chain.current, slug) } : {}),
-    ...(typeof chain.heldReason === 'string' ? { heldReason: chain.heldReason } : {}),
+    ...(typeof chain.heldReason === 'string' ? { heldReason: told(ctx, heldWhy(chain.heldReason, chain.heldStart as Parameters<typeof heldWhy>[1])) } : {}),
     ...elsewhereHold(ctx, cloud.chain(String(chain.id))),
     ...(detail ? { specs: members.map((member) => ({ ref: formatRef('spec', Number(member.id), slug), title: member.title, state: member.state })) } : {}),
   }

@@ -60,6 +60,15 @@ describe('something that changes while they look at the card', () => {
     await waitFor(() => expect(agreed(host)).toHaveLength(1))
   })
 
+  it('is not news when what comes after it gets shorter: that line is a step of its plan now; what is said there in other words is', async () => {
+    const says = (): string => screen.getByTestId('spec-intent-later').textContent ?? '', host = await card(read({ later: ['The Excel format (.xlsx).', 'The orders.'] }, 'v1'), accepts())
+    await becomes(host, read({ later: ['The orders.'] }))
+    expect(screen.getAllByTestId('spec-intent-later')).toHaveLength(1)
+    expect(says()).not.toMatch(/Changed|It used to say/)
+    await becomes(host, read({ later: ['The orders of last year.'] }))
+    expect(says()).toMatch(/Changed It used to say: .*\n?The orders\./)
+  })
+
   it('because of something they did is not news to them, and holds nothing', async () => {
     const host = await card(read({ openQuestions: [separator()] }, 'v1'), (call, host) => {
       if (!call.path.endsWith('/intent/item')) return accepts()(call, host)

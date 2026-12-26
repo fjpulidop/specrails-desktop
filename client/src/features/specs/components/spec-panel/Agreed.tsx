@@ -6,7 +6,9 @@ import type { SpecRecord } from '../../lib/spec-record'
 /** What there is to say of the moment they agreed: in which words, when it was talking, and why its building could not start. `solved`: that stands in the way no more. */
 export function Agreed({ record, solved = false }: { record: SpecRecord; solved?: boolean }) {
   const { t } = useTranslation('specPanel')
-  const said = record.agreed?.via === 'words' ? record.agreed.said?.text : undefined
+  // "Save it for later" says nothing of the building they asked for afterwards.
+  const isOver = record.agreed?.then === 'save' && record.state !== 'saved'
+  const said = record.agreed?.via === 'words' && !isOver ? record.agreed.said?.text : undefined
   return (
     <>
       {said && <p className="mt-1 break-words text-body text-muted-foreground" data-testid="spec-agreed-words">{t('card.youSaid', { words: said })}</p>}

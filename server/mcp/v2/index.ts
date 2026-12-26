@@ -28,6 +28,8 @@ export const DEFERRED_IN_APP_V2_TOOLS: ReadonlySet<string> = new Set(['specrails
 
 export interface V2SurfaceOptions {
   inApp: boolean
+  /** In-app: Specrails launches the sub-agents of this mission, so its own tool offers what is for them. */
+  delegates?: boolean
   textMode?: TextMode
   /** The session's resource subscriptions (resources.ts); journal rows notify through them. */
   resources?: { notify(uri: string): void }
@@ -51,7 +53,7 @@ export interface V2Surface {
  */
 export function registerV2Surface(server: McpServer, ctx: McpToolContext, options: V2SurfaceOptions): V2Surface {
   const built = v2Catalog()
-  const own = options.inApp ? missionTools() : []
+  const own = options.inApp ? missionTools({ delegates: options.delegates }) : []
   const callbacks = new Map<string, V2Callback>()
   const dispatch: NonNullable<Parameters<typeof registerV2Tool>[3]['dispatch']> = async (call, extra) => {
     const callback = callbacks.get(call.tool)

@@ -8,6 +8,7 @@ import type { WsMessage } from '../types'
 import { getMobileEventBus, type MobileEventBus } from '../mobile/mobile-event-bus'
 import { isMcpEnabled, MCP_ENABLED_KEY } from './mcp-tiers'
 import { AGENT_CAPABILITY_HEADER } from '../modules/missions/runtime/agent-tier'
+import { getAgentChatManager } from '../modules/missions/runtime/agent-chat-registry'
 import { setDesktopSetting } from '../desktop-db'
 import type { McpToolContext } from './tools/types'
 import { registerResources, registerResourceSubscriptions } from './resources'
@@ -25,6 +26,8 @@ interface McpServerManagerDeps {
   desktopPort: number
   eventBus?: MobileEventBus
   version?: string
+  /** What a paired phone calls this computer. */
+  computerName?: () => string
 }
 
 export interface McpServerStatus {
@@ -60,6 +63,7 @@ const SESSION_IDLE_MS = 30 * 60 * 1000
 export class McpServerManager {
   private readonly _ctx: McpToolContext
   private readonly _version: string
+  private readonly _computerName?: () => string
   private readonly _sessions = new Map<string, McpSession>()
   private readonly _pending = new Set<McpSession>()
   private readonly _deviceSurfaces = new Map<string, ReturnType<typeof registerV2Surface>>()
@@ -73,6 +77,7 @@ export class McpServerManager {
       desktopPort: deps.desktopPort,
     }
     this._version = deps.version ?? '1.0.0'
+    this._computerName = deps.computerName
   }
 
   isEnabledSetting(): boolean {
@@ -138,7 +143,7 @@ export class McpServerManager {
     if (!surface) {
       const server = new McpServer({ name: 'specrails-desktop', version: this._version }, { capabilities: { tools: {} } })
       // The phone reads structuredContent only: content carries the summary, not a second copy of the screen.
-      surface = registerV2Surface(server, { ...this._ctx, sessionState: phoneSession(deviceId) }, { inApp: false, textMode: 'structured' })
+      surface = registerV2Surface(server, { ...this._ctx, sessionState: phoneSession(deviceId, this._computerName) }, { inApp: false, textMode: 'structured' })
       this._deviceSurfaces.set(deviceId, surface)
     }
     return surface.call(tool, args)
@@ -171,7 +176,7 @@ export class McpServerManager {
    * plus its own `specrails_mission`, with the in-app protocol instructions;
    * an external session gets the catalog and the external instructions.
    */
-  private buildServer(options: { inApp?: boolean; protocolVersion?: string } = {}): { server: McpServer; dispose: () => void } {
+  private buildServer(options: { inApp?: boolean; delegates?: boolean; protocolVersion?: string } = {}): { server: McpServer; dispose: () => void } {
     const inApp = options.inApp === true
     const server = new McpServer(
       { name: 'specrails-desktop', version: this._version },
@@ -192,7 +197,7 @@ export class McpServerManager {
     const context = { ...this._ctx, sessionState }
     // One subscription set per session, shared by the app's events and the journal.
     const subscriptions = registerResourceSubscriptions(server, context)
-    const surface = registerV2Surface(server, context, { inApp, textMode: textModeFor(options.protocolVersion), resources: subscriptions })
+    const surface = registerV2Surface(server, context, { inApp, delegates: options.delegates, textMode: textModeFor(options.protocolVersion), resources: subscriptions })
     registerResources(server, context, surface.call)
     registerV2Prompts(server)
     registerV2GuideResources(server)
@@ -208,9 +213,10 @@ export class McpServerManager {
   async handleHttp(req: Request, res: Response): Promise<void> {
     // The external Settings toggle gates third-party clients. Only a live,
     // server-minted per-turn capability identifies the in-app agent and may
-    // bypass it; caller-authored context headers grant no authority.
+    // bypass it; caller-authored context headers grant no authority. That of a
+    // stopped turn connects too; each call is refused where it is dispatched.
     const suppliedCapability = req.headers[AGENT_CAPABILITY_HEADER]
-    const capability = verifyAgentCapability(suppliedCapability)
+    const capability = verifyAgentCapability(suppliedCapability, { stopped: true })
     if (suppliedCapability !== undefined && !capability) {
       res.status(401).json(jsonRpcError('Agent capability expired or was revoked. Start a new mission turn.', -32001))
       return
@@ -248,7 +254,11 @@ export class McpServerManager {
           }
           // A verified in-app agent capability: the session is a Specrails turn.
           const protocolVersion = (req.body as { params?: { protocolVersion?: unknown } }).params?.protocolVersion
-          const { server, dispose } = this.buildServer({ inApp: capability !== null && capability !== undefined, protocolVersion: typeof protocolVersion === 'string' ? protocolVersion : undefined })
+          const { server, dispose } = this.buildServer({
+            inApp: capability !== null && capability !== undefined,
+            delegates: capability ? getAgentChatManager()?.delegatesSubagents(capability.conversationId) : false,
+            protocolVersion: typeof protocolVersion === 'string' ? protocolVersion : undefined,
+          })
           const transport = new StreamableHTTPServerTransport({
             sessionIdGenerator: () => randomUUID(),
             onsessioninitialized: (sid: string) => {

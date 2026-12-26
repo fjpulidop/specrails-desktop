@@ -452,6 +452,10 @@ describe('spec domain projections', () => {
     for (const stage of ['unread', 'failed']) expect([ids(stage), intent(stage).recommended]).toEqual([['agree.live', 'agree.alone', 'agree.save', 'check', 'auto_check', 'open'], 'agree.live'])
     expect([ids('asks'), intent('asks').recommended]).toEqual([['answer', 'auto_check', 'open'], 'answer'])
     expect(ids('incomplete')).toEqual(['check', 'auto_check', 'open'])
+    // And what comes after it, while there is somebody to write it and nobody does yet.
+    const more = (rest: object, over: object = {}) => projectSpecState(row, ticket(), spec({ state: 'intent', missing: [], intent: { stage: 'ready', version: 'v' }, rest, ...over })).offers
+    for (const state of ['offered', 'failed']) expect(more({ state }).find(({ id }) => id === 'define_later')!.call.args).toEqual({ action: 'record', ref: 'spec:shop-api/7', options: { op: 'define_later' } })
+    for (const offers of [more({ state: 'writing' }), more({ state: 'offered' }, { autoCheck: { state: 'running' } })]) expect(offers.map(({ id }) => id)).not.toContain('define_later')
     // What was offered of the one they saw does not hold for another one.
     expect(JSON.stringify(intent('ready').versionFacts)).not.toBe(JSON.stringify(intent('asks').versionFacts))
     expect(offers({ state: 'building', undoable: true })).toEqual(['state', 'undo', 'open'])

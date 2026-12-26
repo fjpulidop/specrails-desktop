@@ -12,7 +12,7 @@ import { useSpecChains, useSpecChainsSync } from '../../../hooks/useSpecChains'
 import { agreementStore } from '../../../lib/agreement-store'
 import { specStandingStore } from '../../../lib/spec-standing-store'
 import { specSummariesStore } from '../../../lib/spec-summaries-store'
-import { intentGaps, type AgreedNext, type PlanView, type ReaderMark, type SpecRecord } from '../../../lib/spec-record'
+import { intentGaps, type AgreedNext, type PlanView, type ReaderMark, type SpecRecord, type SpecStanding } from '../../../lib/spec-record'
 import { unanswered } from '../../../lib/intent-card'
 import { begin, end, leave, note, person, press, reading, settled, typeIn, wait } from '../../intent-card/__tests__/card-harness'
 import { fakeSocket } from '../../intent-card/__tests__/fake-socket'
@@ -124,6 +124,26 @@ describe('a plan they have not agreed to', () => {
     expect(screen.getAllByTestId('spec-intent-decision').map(words)).toEqual(['The button goes at the top, beside the search. Step 1', 'The file is named with the day: customers-2026-12-18.csv. Step 1'])
     press('plan-later-open'); press('plan-decisions-open')
     expect([questions().length, screen.queryAllByTestId('spec-intent-decision').length]).toEqual([1, 0])
+  })
+
+  it('says under its steps what comes after them, once, and has it defined too', async () => {
+    const LATER = ['Merge the ones that are there twice.'], rested = (standing: SpecStanding, rest: object): SpecStanding => ({ ...standing, summary: { ...standing.summary, rest: rest as SpecStanding['summary']['rest'] } })
+    const host = await plan([one(), two({ later: LATER })], {}, (call, now) => { if (call.path === '/tickets/12/record/define-later') now.specs = [now.specs[0]!, rested(now.specs[1]!, { state: 'writing' })] })
+    const after = screen.getByTestId('spec-intent-later')
+    expect([words(after), after.closest('[data-testid="plan-step"]')]).toEqual([`What comes after it${LATER[0]}`, null])
+    openStep(12)
+    expect(screen.getAllByTestId('spec-intent-later')).toHaveLength(1)
+    expect(screen.queryByTestId('spec-intent-define-later')).not.toBeInTheDocument()
+    host.specs = [host.specs[0]!, rested(host.specs[1]!, { state: 'offered' })]
+    fakeSocket.send({ type: 'spec_record_updated', projectId: 'p1', ticketId: 12, summary: host.specs[1]!.summary })
+    await settled()
+    press('spec-intent-define-later')
+    await settled()
+    expect(host.calls.filter((call) => call.path.endsWith('/define-later'))).toEqual([{ method: 'POST', path: '/tickets/12/record/define-later', body: { text: `Define this too: ${LATER[0]}`, language: 'en' } }])
+    expect(screen.getByTestId('spec-intent-rest')).toHaveAttribute('data-state', 'writing')
+    // Once it has its step it is no longer said to come after.
+    await becomes(host, [one(), two(), one({ id: 13, title: 'Merge the customers' })], {})
+    expect([screen.getAllByTestId('plan-step').length, screen.queryByTestId('spec-intent-later')]).toEqual([3, null])
   })
 
   it('counts the questions of the step it begins with as the ones that wait for them', async () => {

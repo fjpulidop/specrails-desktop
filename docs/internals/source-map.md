@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1772 source/build files. Nearby tests are linked where names
+Includes 1789 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -541,6 +541,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## client/src/features/missions/components
 
+- [AgentAttachments.tsx](../../client/src/features/missions/components/AgentAttachments.tsx)
 - [AgentAutomaticTurn.tsx](../../client/src/features/missions/components/AgentAutomaticTurn.tsx) · [test](../../client/src/features/missions/components/__tests__/AgentAutomaticTurn.test.tsx)
 - [AgentBrowserCapture.tsx](../../client/src/features/missions/components/AgentBrowserCapture.tsx) · [test](../../client/src/features/missions/components/__tests__/AgentBrowserCapture.test.tsx)
 - [AgentBrowserCaptureHost.tsx](../../client/src/features/missions/components/AgentBrowserCaptureHost.tsx)
@@ -612,6 +613,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [NoProviderNotice.tsx](../../client/src/features/missions/components/NoProviderNotice.tsx)
 - [SplitDropDrag.tsx](../../client/src/features/missions/components/SplitDropDrag.tsx)
 - [TurnLines.tsx](../../client/src/features/missions/components/TurnLines.tsx)
+- [WrittenTable.tsx](../../client/src/features/missions/components/WrittenTable.tsx) · [test](../../client/src/features/missions/components/__tests__/WrittenTable.test.tsx)
 - [agent-extension-fences.ts](../../client/src/features/missions/components/agent-extension-fences.ts) · [test](../../client/src/features/missions/components/__tests__/agent-extension-fences.test.ts)
 - [agent-fence-promotion.ts](../../client/src/features/missions/components/agent-fence-promotion.ts) · [test](../../client/src/features/missions/components/__tests__/agent-fence-promotion.test.ts)
 - [agent-options.ts](../../client/src/features/missions/components/agent-options.ts) · [test](../../client/src/features/missions/components/__tests__/agent-options.test.ts)
@@ -655,14 +657,18 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [useAgentLive.ts](../../client/src/features/missions/hooks/useAgentLive.ts)
 - [useAgentRefActions.ts](../../client/src/features/missions/hooks/useAgentRefActions.ts)
+- [useAttachmentPicture.ts](../../client/src/features/missions/hooks/useAttachmentPicture.ts)
 - [useCopyFeedback.ts](../../client/src/features/missions/hooks/useCopyFeedback.ts)
+- [useFocusToComposer.ts](../../client/src/features/missions/hooks/useFocusToComposer.ts)
 - [useFollowEnd.ts](../../client/src/features/missions/hooks/useFollowEnd.ts)
 - [useForkMission.ts](../../client/src/features/missions/hooks/useForkMission.ts)
+- [useMessageFiles.ts](../../client/src/features/missions/hooks/useMessageFiles.ts)
 - [useMissionPlaceSync.ts](../../client/src/features/missions/hooks/useMissionPlaceSync.ts)
 - [useMissionReplyNotifications.ts](../../client/src/features/missions/hooks/useMissionReplyNotifications.ts)
 - [useNewSinceAway.ts](../../client/src/features/missions/hooks/useNewSinceAway.ts) · [test](../../client/src/features/missions/hooks/__tests__/useNewSinceAway.test.ts)
 - [useOpenMission.ts](../../client/src/features/missions/hooks/useOpenMission.ts)
 - [useSecondsSince.ts](../../client/src/features/missions/hooks/useSecondsSince.ts)
+- [useSessionHostAhead.ts](../../client/src/features/missions/hooks/useSessionHostAhead.ts)
 
 ## client/src/features/missions/lib
 
@@ -678,6 +684,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [composer-keys.ts](../../client/src/features/missions/lib/composer-keys.ts)
 - [drawn-rows.ts](../../client/src/features/missions/lib/drawn-rows.ts) · [test](../../client/src/features/missions/lib/__tests__/drawn-rows.test.ts)
 - [follow-end.ts](../../client/src/features/missions/lib/follow-end.ts) · [test](../../client/src/features/missions/lib/__tests__/follow-end.test.ts)
+- [followed.ts](../../client/src/features/missions/lib/followed.ts) · [test](../../client/src/features/missions/lib/__tests__/followed.test.ts)
 - [format-tokens.ts](../../client/src/features/missions/lib/format-tokens.ts)
 - [fuzzy-match.ts](../../client/src/features/missions/lib/fuzzy-match.ts)
 - [live-markdown.ts](../../client/src/features/missions/lib/live-markdown.ts)
@@ -717,6 +724,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [turn-work.ts](../../client/src/features/missions/lib/turn-work.ts) · [test](../../client/src/features/missions/lib/__tests__/turn-work.test.ts)
 - [workspace-mission.ts](../../client/src/features/missions/lib/workspace-mission.ts) · [test](../../client/src/features/missions/lib/__tests__/workspace-mission.test.ts)
 - [workspace-plan.ts](../../client/src/features/missions/lib/workspace-plan.ts)
+- [written-pictures.ts](../../client/src/features/missions/lib/written-pictures.ts) · [test](../../client/src/features/missions/lib/__tests__/written-pictures.test.ts)
 
 ## client/src/features/onboarding/components
 
@@ -1513,6 +1521,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [forecast.ts](../../server/mcp/v2/core/forecast.ts) · [test](../../server/mcp/v2/core/forecast.test.ts)
 - [lang.ts](../../server/mcp/v2/core/lang.ts) · [test](../../server/mcp/v2/core/lang.test.ts)
 - [loopback.ts](../../server/mcp/v2/core/loopback.ts)
+- [merge-words.ts](../../server/mcp/v2/core/merge-words.ts) · [test](../../server/mcp/v2/core/merge-words.test.ts)
 - [mission-journal.ts](../../server/mcp/v2/core/mission-journal.ts) · [test](../../server/mcp/v2/core/mission-journal.test.ts)
 - [named-refs.ts](../../server/mcp/v2/core/named-refs.ts)
 - [order-events.ts](../../server/mcp/v2/core/order-events.ts)
@@ -1524,8 +1533,10 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [spec-card.ts](../../server/mcp/v2/core/spec-card.ts) · [test](../../server/mcp/v2/core/spec-card.test.ts)
 - [spec-events.ts](../../server/mcp/v2/core/spec-events.ts)
 - [spoken.ts](../../server/mcp/v2/core/spoken.ts) · [test](../../server/mcp/v2/core/spoken.test.ts)
+- [start-words.ts](../../server/mcp/v2/core/start-words.ts) · [test](../../server/mcp/v2/core/start-words.test.ts)
 - [status-map.ts](../../server/mcp/v2/core/status-map.ts) · [test](../../server/mcp/v2/core/status-map.test.ts)
 - [text.ts](../../server/mcp/v2/core/text.ts)
+- [turn-end.ts](../../server/mcp/v2/core/turn-end.ts) · [test](../../server/mcp/v2/core/turn-end.test.ts)
 - [untrusted.ts](../../server/mcp/v2/core/untrusted.ts)
 - [views.ts](../../server/mcp/v2/core/views.ts) · [test](../../server/mcp/v2/core/views.test.ts)
 
@@ -1952,6 +1963,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [intent-news.ts](../../server/modules/harness/domain/intent-news.ts) · [test](../../server/modules/harness/domain/intent-news.test.ts)
 - [intent-reader.ts](../../server/modules/harness/domain/intent-reader.ts) · [test](../../server/modules/harness/domain/intent-reader.test.ts)
 - [intent-sketch.ts](../../server/modules/harness/domain/intent-sketch.ts) · [test](../../server/modules/harness/domain/intent-sketch.test.ts)
+- [rest-of-plan.ts](../../server/modules/harness/domain/rest-of-plan.ts) · [test](../../server/modules/harness/domain/rest-of-plan.test.ts)
 - [reviewer.ts](../../server/modules/harness/domain/reviewer.ts) · [test](../../server/modules/harness/domain/reviewer.test.ts)
 - [supervisor.ts](../../server/modules/harness/domain/supervisor.ts) · [test](../../server/modules/harness/domain/supervisor.test.ts)
 - [verification.ts](../../server/modules/harness/domain/verification.ts) · [test](../../server/modules/harness/domain/verification.test.ts)
@@ -2000,6 +2012,8 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [rail-ports.ts](../../server/modules/harness/runtime/rail-ports.ts) · [test](../../server/modules/harness/runtime/rail-ports.test.ts)
 - [rail-supervisor.ts](../../server/modules/harness/runtime/rail-supervisor.ts) · [test](../../server/modules/harness/runtime/rail-supervisor.test.ts)
 - [rail-view.ts](../../server/modules/harness/runtime/rail-view.ts) · [test](../../server/modules/harness/runtime/rail-view.test.ts)
+- [rest-asked.ts](../../server/modules/harness/runtime/rest-asked.ts)
+- [rest-service.ts](../../server/modules/harness/runtime/rest-service.ts) · [test](../../server/modules/harness/runtime/rest-service.test.ts)
 - [review-service.ts](../../server/modules/harness/runtime/review-service.ts) · [test](../../server/modules/harness/runtime/review-service.test.ts)
 - [running-jobs.ts](../../server/modules/harness/runtime/running-jobs.ts)
 - [spec-files.ts](../../server/modules/harness/runtime/spec-files.ts) · [test](../../server/modules/harness/runtime/spec-files.test.ts)
@@ -2050,8 +2064,9 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [claude-transcript-reader.ts](../../server/modules/missions/runtime/claude-transcript-reader.ts)
 - [codex-rollout-reader.ts](../../server/modules/missions/runtime/codex-rollout-reader.ts)
 - [core-session-runner.ts](../../server/modules/missions/runtime/core-session-runner.ts) · [test](../../server/modules/missions/runtime/core-session-runner.test.ts)
+- [failed-turn.ts](../../server/modules/missions/runtime/failed-turn.ts) · [test](../../server/modules/missions/runtime/failed-turn.test.ts)
 - [flow-turn-context.ts](../../server/modules/missions/runtime/flow-turn-context.ts) · [test](../../server/modules/missions/runtime/flow-turn-context.test.ts)
-- [last-turn-failure.ts](../../server/modules/missions/runtime/last-turn-failure.ts)
+- [last-turn-failure.ts](../../server/modules/missions/runtime/last-turn-failure.ts) · [test](../../server/modules/missions/runtime/last-turn-failure.test.ts)
 - [mission-connectors-discovery.ts](../../server/modules/missions/runtime/mission-connectors-discovery.ts) · [test](../../server/modules/missions/runtime/mission-connectors-discovery.test.ts)
 - [mission-connectors.ts](../../server/modules/missions/runtime/mission-connectors.ts) · [test](../../server/modules/missions/runtime/mission-connectors.test.ts)
 - [mission-context-usage.ts](../../server/modules/missions/runtime/mission-context-usage.ts) · [test](../../server/modules/missions/runtime/mission-context-usage.test.ts)
@@ -2080,6 +2095,8 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [turn-rows.ts](../../server/modules/missions/runtime/turn-rows.ts) · [test](../../server/modules/missions/runtime/turn-rows.test.ts)
 - [turn-transcript.ts](../../server/modules/missions/runtime/turn-transcript.ts) · [test](../../server/modules/missions/runtime/turn-transcript.test.ts)
 - [turn-work-calls.ts](../../server/modules/missions/runtime/turn-work-calls.ts) · [test](../../server/modules/missions/runtime/turn-work-calls.test.ts)
+- [written-path.ts](../../server/modules/missions/runtime/written-path.ts)
+- [written-pictures.ts](../../server/modules/missions/runtime/written-pictures.ts) · [test](../../server/modules/missions/runtime/written-pictures.test.ts)
 
 ## server/modules/onboarding
 

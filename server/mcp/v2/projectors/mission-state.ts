@@ -2,6 +2,7 @@ import { parseWorkspacePlan } from '../../../modules/workspace-setup'
 import type { CanonicalStatus } from '../core/status-map'
 import type { DecisionStateInput, HoldDraft, OfferDraft } from '../core/decision-state'
 import type { Ref } from '../core/refs'
+import { providerName } from '../core/text'
 
 /**
  * Pure projectors of a mission (agent conversation) into the v2 decision
@@ -70,6 +71,8 @@ export interface MessageLike {
   content: string
   intents?: Array<{ kind: string; proposalIndex: number; status: string; config?: Row }>
   created_at: string
+  /** The names of its files, pictures too. */
+  files?: string[]
 }
 
 const cardId = (messageId: string, kind: CardKind, index: number) => `${messageId}:${kind}:${index}`
@@ -107,13 +110,18 @@ function pick(row: Row, keys: string[]): Row {
   return Object.fromEntries(keys.filter((key) => row[key] !== undefined && row[key] !== null).map((key) => [key, row[key]]))
 }
 
+/** What is kept in the database has no zone: it is UTC. */
+const timeOf = (at: string): number => Date.parse(at.includes('T') ? at : `${at.replace(' ', 'T')}Z`)
+
 /**
  * Every card of the transcript, oldest first. `busy`: a turn is running, so the
  * newest message's chips (options, readings) are not answerable yet, exactly
- * like the app (newest card only, not mid-turn). System rows re-posted in
+ * like the app (newest card only, not mid-turn). `answeredAt`: when the person last
+ * decided by another way (they agreed on the card, or delivered it): what was asked
+ * before is asked no more. System rows re-posted in
  * place keep only their latest copy per dedupe identity.
  */
-export function projectCards(messages: readonly MessageLike[], options: { busy: boolean; provider?: string }): MissionCard[] {
+export function projectCards(messages: readonly MessageLike[], options: { busy: boolean; provider?: string; answeredAt?: string | null }): MissionCard[] {
   const cards: MissionCard[] = []
   const lastAssistant = [...messages].reverse().find((message) => message.role === 'assistant')
   for (const message of messages) {
@@ -126,8 +134,8 @@ export function projectCards(messages: readonly MessageLike[], options: { busy: 
     const content = message.content ?? ''
     const newest = message.id === lastAssistant?.id && !options.busy
     const decided = (kind: string, index: number) => (message.intents ?? []).find((intent) => intent.kind === kind && intent.proposalIndex === index)
-    const opts = parseOptions(content)
-    if (opts) cards.push({ id: cardId(message.id, 'options', 0), kind: 'options', messageId: message.id, pending: newest, ...(newest ? { decisions: opts.map((_, i) => String(i)) } : {}), data: { options: opts }, at: message.created_at })
+    const opts = parseOptions(content), asks = newest && !(options.answeredAt && timeOf(message.created_at) < timeOf(options.answeredAt))
+    if (opts) cards.push({ id: cardId(message.id, 'options', 0), kind: 'options', messageId: message.id, pending: asks, ...(asks ? { decisions: opts.map((_, i) => String(i)) } : {}), data: { options: opts }, at: message.created_at })
     fences(content, 'workspace-plan').forEach((raw, index) => {
       const parsed = parseWorkspacePlan(raw)
       if (!parsed.ok) return
@@ -272,7 +280,7 @@ export function projectMissionState(input: MissionFacts): DecisionStateInput {
   if (network) hold = {
     kind: 'network',
     reasonKey: network.mode === 'manual' ? 'missions.hold.network_lost' : network.paused ? 'missions.hold.network_paused' : 'missions.hold.network_wait',
-    params: { provider: network.provider, at: network.nextProbeAt ?? '', until: network.deadline, count: network.queued },
+    params: { provider: providerName(network.provider), at: network.nextProbeAt ?? '', until: network.deadline, count: network.queued },
     since: network.since,
     ...(network.mode !== 'manual' && !network.paused ? { resumeAt: network.nextProbeAt } : {}),
   }

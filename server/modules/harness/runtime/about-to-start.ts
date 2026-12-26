@@ -31,6 +31,11 @@ export async function aboutToStart<T>(env: Where & Pick<SpecRecordsEnv, 'project
   }
 }
 
+/** Why it could not. `code`: for whoever tells it in the person's language. */
+export function whyNotStarted(error: unknown): NotStartedWhy {
+  const { code, details } = (error ?? {}) as { code?: unknown; details?: unknown }
+  return { reason: error instanceof Error ? error.message : String(error), ...(typeof code === 'string' && code ? { code } : {}), ...(Array.isArray(details) && details.length ? { details: details.map(String) } : {}) }
+}
 export const CLOSED: NotStartedWhy = { code: 'closed-before-start', reason: 'Specrails closed before it started.' }
 /** Once a project opens, before anybody looks at it: what was left there is still saved, and says why. */
 export function tellClosedBeforeStart(env: SpecRecordsEnv): void {

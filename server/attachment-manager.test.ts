@@ -1060,6 +1060,16 @@ describe('AttachmentManager.importAgentGeneratedImage', () => {
     expect(fs.readFileSync(manager.getAgentFilePath('conv-1', attachment!.id)!)).toEqual(PNG)
   })
 
+  it('remembers what a text says of a picture that it shows by its path, also in a branch of the conversation', () => {
+    const source = path.join(tmpDir, 'a.png')
+    fs.writeFileSync(source, PNG)
+    const shown = manager.importAgentGeneratedImage('conv-1', source, 'docs/a.png')!
+    expect(shown.writtenAs).toBe('docs/a.png')
+    expect(manager.importAgentGeneratedImage('conv-1', source)).not.toHaveProperty('writtenAs')
+    manager.copyAgentAttachments('conv-1', 'conv-2', [shown.id])
+    expect(manager.getAgentMeta('conv-2', shown.id)).toEqual(shown)
+  })
+
   it('refuses relative paths, symlinks, missing, empty, oversized and non-image files', () => {
     const dir = path.join(tmpDir, 'generated')
     fs.mkdirSync(dir, { recursive: true })

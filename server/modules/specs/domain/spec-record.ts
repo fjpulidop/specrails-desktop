@@ -182,6 +182,13 @@ export interface KeptYes { then: AgreedNext; why?: ReadingFailure; again?: strin
  * (`code` and `details`: which refusal it was, for whoever words it).
  */
 export interface LapsedYes { then: AgreedNext; at: string; why: 'changed' | 'marks' | 'asks' | 'unread' | 'refused'; reason?: string; code?: string; details?: string[] }
+/**
+ * What comes after an Intent, defined too when they ask for it: its agent writes those lines as the steps that follow it.
+ * `offered`: they can ask. `writing`: they did, and it is not whole yet. `failed`: it was not written, for `why`: what the
+ * agent needs was away, somebody `stopped` it, or its turn ended without it (`unfinished`). They can ask again.
+ */
+export interface RestOfPlan { state: 'offered' | 'writing' | 'failed'; why?: RestFailure }
+export type RestFailure = ReadingFailure | 'stopped' | 'unfinished'
 export type AgreedVia = 'app' | 'companion' | 'mcp' | 'words'
 
 export type AmendmentChange = 'added' | 'changed' | 'retired'
@@ -1178,6 +1185,10 @@ export function closeSpec(record: SpecRecord, now: string): SpecRecord {
 export function discardSpec(record: SpecRecord, now: string): SpecRecord {
   if (record.state === 'closed') refuse('invalid-state', 'A closed Spec cannot be discarded.')
   return touch(record, now, { state: 'discarded' })
+}
+/** When the person last decided what its agent may have asked them, whichever way they did: that they agree to it, that it is delivered or that it is over. */
+export function decidedAt({ agreed, delivery, state, updatedAt }: Pick<SpecRecord, 'agreed' | 'delivery' | 'state' | 'updatedAt'>): string | undefined {
+  return [agreed?.at, delivery?.deliveredAt, state === 'closed' || state === 'discarded' ? updatedAt : undefined].filter(at => at !== undefined).sort().pop()
 }
 /** A discarded Spec is taken up again: saved if it had been, an Intent otherwise. Building it again goes on where its work was, once they ask for it: the yes it had was to a building that they gave up. */
 export function restoreSpec(record: SpecRecord, now: string): SpecRecord {

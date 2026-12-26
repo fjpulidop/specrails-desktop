@@ -35,6 +35,12 @@ describe('one wording per inbox item (row, notification)', () => {
     expect(text(mk()).detail).toBe('The Spec limit was spent')
   })
 
+  it('says which Spec of a plan could not start, and why in the app\'s words', () => {
+    const held = (heldStart: object): InboxItem => mk({ kind: 'chain', detail: 'Spec #4 could not be started: …', chain: { id: 'K1', name: 'Checkout', standing: 'held', heldReason: 'Spec #4 could not be started: …', heldStart: { spec: 4, reason: 'No checkout.', ...heldStart }, done: 0, total: 2 } })
+    expect(text(held({ code: 'built-elsewhere', details: ['Tower'] })).detail).toBe('#4 could not start. It is being built on Tower. Open it to continue here.')
+    expect(text(held({})).detail).toBe('#4 could not start. No checkout.')
+  })
+
   it('tells a delivery that waits for the word from one that review findings still block', () => {
     expect(text(mk({ kind: 'delivery', detail: null, delivery: { waits: 'word' } }))).toMatchObject({ kindLabel: 'Ready: waits for your word', detail: null })
     expect(text(mk({ kind: 'delivery', detail: null, delivery: { waits: 'findings', findings: ['f1'] } })).kindLabel).toBe('Review findings still block it')
@@ -67,7 +73,7 @@ describe('one wording per inbox item (row, notification)', () => {
   it('says in the person\'s language that a mission has no title yet', () => {
     const mission = mk({ kind: 'mission', action: 'open-mission', title: 'Untitled mission', untitled: true, detail: null })
     expect(inboxItemText(mission, i18n.getFixedT('es')).title).toBe('Misión sin título')
-    expect([text(mission).title, inboxAttentionCopy(mission).subject, inboxAttentionText(mission).body]).toEqual(['Untitled mission', 'Untitled mission', 'Alpha · Untitled mission'])
+    expect([text(mission).title, inboxAttentionCopy(mission).subject, inboxAttentionText(mission).body]).toEqual(['Untitled mission', 'Untitled mission', 'Alpha · Untitled mission · Waiting ended. Retry when the network is back.'])
   })
 
   it('says who was building it when that computer is not one of the person\'s any more', async () => {

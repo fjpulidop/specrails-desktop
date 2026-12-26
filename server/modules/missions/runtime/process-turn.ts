@@ -13,7 +13,8 @@ export interface ProcessTurn {
   hear(event: AdapterEvent): void
   /** The agent has a message that the person sent meanwhile: what it says from here on is another thing. */
   messageTaken(): void
-  end(isCompleted: boolean): void
+  /** `error`: what its provider gave as the reason, when it did not end well. */
+  end(isCompleted: boolean, error?: string | null): void
 }
 
 export function followProcessTurn(port: TranscriptPort, conversationId: string, turnId: string): ProcessTurn {
@@ -67,6 +68,6 @@ export function followProcessTurn(port: TranscriptPort, conversationId: string, 
       }
     },
     messageTaken: () => { move(boundary(pieces, now())) },
-    end: (isCompleted) => { move(ended(pieces, { text: '', isCompleted, at: now() })) },
+    end: (isCompleted, error) => { move(ended(pieces, { text: '', error, isCompleted, at: now() })) },
   }
 }

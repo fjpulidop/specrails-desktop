@@ -99,8 +99,9 @@ export function useAgentSending(core: AgentChatCore, opts: {
       role: 'user' as const,
       content: trimmed,
       attachment_ids: opts?.attachmentIds ?? [],
+      attachments: opts?.attachments,
       context_refs: opts?.contextRefs ?? [],
-      delivery_receipt: 'sent' as const,
+      delivery_receipt: 'sending' as const,
       created_at: nowIso,
     }
     // A turn the agent runs on its own counts as busy: the server steers (or queues) the input.
@@ -108,7 +109,8 @@ export function useAgentSending(core: AgentChatCore, opts: {
     // A steer reaches the running turn at its next tool boundary; an interrupt (the person's explicit
     // choice) is admitted as a steer that cuts it. What they choose nothing for goes as in the server.
     const steer = wasBusy && (opts?.deliveryMode ?? (takesWhatIsAdded(conv) ? 'steer' : 'queue')) !== 'queue'
-    const pendingItem: AgentQueuedItem = { queueId, text: trimmed, contextRefs: opts?.contextRefs, attachmentIds: opts?.attachmentIds, deliveryMode: steer ? 'steer' : 'queue', deliveryReceipt: 'sent', timestamp: nowIso }
+    const pendingItem: AgentQueuedItem = { queueId, text: trimmed, contextRefs: opts?.contextRefs, attachmentIds: opts?.attachmentIds, attachments: opts?.attachments, deliveryMode: steer ? 'steer' : 'queue', deliveryReceipt: 'sending', timestamp: nowIso }
+    const answered = liveStore.sending(conv.id)
     if (wasBusy) {
       patchLive(conv.id, (p) => ({ ...p, queued: p.queued.some((item) => item.queueId === queueId)
         ? p.queued.map((item) => item.queueId === queueId ? { ...pendingItem, deliveryReceipt: latestReceipt(item.deliveryReceipt, pendingItem.deliveryReceipt), deliveryMode: item.deliveryMode ?? pendingItem.deliveryMode, timestamp: item.timestamp ?? pendingItem.timestamp } : item)
@@ -117,7 +119,6 @@ export function useAgentSending(core: AgentChatCore, opts: {
       setMessages((m) => [...m, userBubble])
       liveStore.begin(conv.id, nowIso)
     }
-    const answered = liveStore.sending(conv.id)
     /** The turn that this window had begun for it, if nothing came of it meanwhile, does not begin. */
     const undoStart = (): void => { if (!wasBusy && !liveStore.heardSince(conv.id, mark)) liveStore.end(conv.id) }
     const attachments = opts?.attachmentIds && opts.attachmentIds.length ? { ids: opts.attachmentIds } : undefined
@@ -163,7 +164,9 @@ export function useAgentSending(core: AgentChatCore, opts: {
         return { accepted: true, conversationId: conv.id }
       }
       const queued = res?.queued === true
-      if (queued && !wasBusy) {
+      if (queued && wasBusy) {
+        patchLive(conv.id, (p) => ({ ...p, queued: p.queued.map((q) => q.queueId === queueId ? { ...q, deliveryReceipt: latestReceipt(q.deliveryReceipt, 'sent') } : q) }))
+      } else if (queued) {
         // Rare race: the server was actually mid-turn — re-home the optimistic
         // bubble as a queued chip (the agent_queued event dedupes by queueId).
         // If its agent_dequeued ALREADY ran while this POST was in flight, the
@@ -173,15 +176,18 @@ export function useAgentSending(core: AgentChatCore, opts: {
           patchLive(conv.id, (p) =>
             p.queued.some((q) => q.queueId === queueId)
               ? p
-              : { ...p, queued: [...p.queued, { ...pendingItem, deliveryMode: res.deliveryMode === 'interrupt' ? 'steer' : res.deliveryMode ?? pendingItem.deliveryMode }] },
+              : { ...p, queued: [...p.queued, { ...pendingItem, deliveryReceipt: 'sent', deliveryMode: res.deliveryMode === 'interrupt' ? 'steer' : res.deliveryMode ?? pendingItem.deliveryMode }] },
           )
         }
-      } else if (!queued && wasBusy && !consumedQueueIdsRef.current.has(queueId)) {
+      } else if (wasBusy && !consumedQueueIdsRef.current.has(queueId)) {
         // Rare race: the turn had just settled — our chip is running as a direct
         // turn (no agent_dequeued will ever come for it), promote it now.
         patchLive(conv.id, (p) => ({ ...p, queued: p.queued.filter((q) => q.queueId !== queueId) }))
         liveStore.begin(conv.id, nowIso)
-        if (activeIdRef.current === conv.id) setMessages((m) => [...m, userBubble])
+        if (activeIdRef.current === conv.id) setMessages((m) => [...m, { ...userBubble, delivery_receipt: 'sent' }])
+      } else {
+        // It got there, and its row is still to come.
+        setMessages((m) => m.map((row) => (row.id === userBubble.id ? { ...row, delivery_receipt: 'sent' } : row)))
       }
       return { accepted: true, conversationId: conv.id }
     } catch (e) {

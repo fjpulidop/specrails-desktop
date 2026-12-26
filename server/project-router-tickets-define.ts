@@ -82,10 +82,10 @@ export function registerDefiningRoutes(deps: ProjectRoutesDeps, { envOf, view }:
 
       if (by === 'agent') {
         const ports: DefiningPorts = { ...readingPortsOf(deps, req, env), onStored, onPlan }
-        const { records, intents, refused, chain } = await presentByAgent(author, env, { ...(conversationId ? { conversationId } : {}), spec, intent: input as DefineInput, ...(step === undefined ? {} : { step }), ...(steps === undefined ? {} : { steps }), ...(plan === undefined ? {} : { plan }) }, { repositories: getProjectRepositories(project), gaps: () => projectBases(context).gaps({ by: whoLooks(req) }), pictures: picturesOf(conversationId), ...wordsIn(req, words) }, ports)
+        const { records, intents, refused, chain, rest } = await presentByAgent(author, env, { ...(conversationId ? { conversationId } : {}), spec, intent: input as DefineInput, ...(step === undefined ? {} : { step }), ...(steps === undefined ? {} : { steps }), ...(plan === undefined ? {} : { plan }) }, { repositories: getProjectRepositories(project), gaps: () => projectBases(context).gaps({ by: whoLooks(req) }), pictures: picturesOf(conversationId), ...wordsIn(req, words) }, ports)
         if (!records.length) { res.status(409).json({ error: 'missing-field', detail: refused.map(({ reason }) => reason).join(' ') || 'There is no step in it.' }); return }
         const notBuildable = await whyNotBuildable(project, records[0]!)
-        res.status(intents[0]!.created ? 201 : 200).json({ ...standing(req, standingOf(env, records[0]!)), created: intents[0]!.created, intents, refused, ...(chain ? { plan: chainView(env, chain) } : {}), ...(notBuildable ? { notBuildable } : {}) })
+        res.status(intents[0]!.created ? 201 : 200).json({ ...standing(req, standingOf(env, records[0]!)), created: intents[0]!.created, intents, refused, ...(rest ? { rest } : {}), ...(chain ? { plan: chainView(env, chain) } : {}), ...(notBuildable ? { notBuildable } : {}) })
         return
       }
       if ((step !== undefined || plan !== undefined) && !conversationId) { res.status(409).json({ error: 'missing-field', detail: 'A plan belongs to a conversation: step and plan need conversationId.' }); return }

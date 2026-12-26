@@ -1561,6 +1561,8 @@
       "runtime/rail-ports.ts",
       "runtime/rail-supervisor.ts",
       "runtime/rail-view.ts",
+      "runtime/rest-asked.ts",
+      "runtime/rest-service.ts",
       "runtime/review-service.ts",
       "runtime/running-jobs.ts",
       "runtime/spec-files.ts",
@@ -1579,7 +1581,8 @@
         "../../specs/domain/spec-record"
       ],
       "domain/intent-answer.ts": [
-        "../../specs/domain/spec-record"
+        "../../specs/domain/spec-record",
+        "./rest-of-plan"
       ],
       "domain/intent-input.ts": [
         "../../specs/domain/intent-card",
@@ -1598,6 +1601,7 @@
         "../../specs/domain/intent-card",
         "../../specs/domain/spec-record"
       ],
+      "domain/rest-of-plan.ts": [],
       "domain/reviewer.ts": [
         "../../specs/domain/spec-record",
         "./instructions",
@@ -1730,6 +1734,7 @@
         "../../specs/domain/spec-record",
         "../../specs/runtime/spec-record-store",
         "../../specs/runtime/spec-records",
+        "./about-to-start",
         "./build-service",
         "./chain-service",
         "./deliver-service",
@@ -1803,7 +1808,8 @@
         "./intent-shown",
         "./kept-agreements",
         "./plan-questions",
-        "./plan-service"
+        "./plan-service",
+        "./rest-service"
       ],
       "runtime/deliver-service.ts": [
         "../../specs/domain/spec-delivery",
@@ -1905,7 +1911,8 @@
         "../../specs/domain/spec-record",
         "../../specs/runtime/spec-records",
         "./about-to-start",
-        "./kept-agreements"
+        "./kept-agreements",
+        "./rest-asked"
       ],
       "runtime/intent-sketch.ts": [
         "../../specs/domain/spec-record",
@@ -2038,6 +2045,28 @@
         "../../specs/runtime/spec-records",
         "./build-service",
         "./rail-supervisor"
+      ],
+      "runtime/rest-asked.ts": [
+        "../../specs/domain/spec-record",
+        "../../specs/runtime/spec-records",
+        "./harness-hosts",
+        "./intent-service",
+        "./kept-agreements"
+      ],
+      "runtime/rest-service.ts": [
+        "../../specs/domain/intent-card",
+        "../../specs/domain/spec-chain",
+        "../../specs/domain/spec-history",
+        "../../specs/domain/spec-ownership",
+        "../../specs/domain/spec-record",
+        "../../specs/runtime/spec-records",
+        "../domain/rest-of-plan",
+        "./build-service",
+        "./harness-hosts",
+        "./intent-service",
+        "./plan-service",
+        "./rest-asked",
+        "crypto"
       ],
       "runtime/review-service.ts": [
         "../../../providers",
@@ -2197,6 +2226,7 @@
         "../../harness/runtime/intent-shown",
         "../../harness/runtime/kept-agreements",
         "../../harness/runtime/rail-view",
+        "../../harness/runtime/rest-asked",
         "../../harness/runtime/running-jobs",
         "../../specs/domain/intent-card",
         "../../specs/domain/spec-ownership",
@@ -2259,12 +2289,14 @@
       "runtime/agent-chat-manager.ts": [
         "../../../agent-mcp-config",
         "../../../attachment-manager",
+        "../../../binary-probe",
         "../../../db",
         "../../../desktop-db",
         "../../../external-mcp",
         "../../../mcp/agent-capability",
         "../../../plugins/codex-spawn",
         "../../../project-env",
+        "../../../project-repositories",
         "../../../provider-limit",
         "../../../provider-outage",
         "../../../providers",
@@ -2302,11 +2334,13 @@
         "./claude-transcript-reader",
         "./codex-rollout-reader",
         "./core-session-runner",
+        "./failed-turn",
         "./flow-turn-context",
         "./mission-connectors",
         "./mission-connectors-discovery",
         "./mission-context-usage",
         "./mission-core-sessions",
+        "./mission-file-search",
         "./mission-live",
         "./mission-network-wait",
         "./mission-plan",
@@ -2321,6 +2355,7 @@
         "./process-turn",
         "./session-renewal",
         "./turn-news",
+        "./turn-rows",
         "./turn-transcript",
         "child_process",
         "crypto",
@@ -2429,6 +2464,12 @@
         "./mission-context-usage",
         "node:crypto"
       ],
+      "runtime/failed-turn.ts": [
+        "../../../mobile/mobile-redact",
+        "../../../turn-failure",
+        "../../agent-sessions",
+        "../../audit"
+      ],
       "runtime/flow-turn-context.ts": [
         "../../agent-sessions"
       ],
@@ -2465,6 +2506,7 @@
         "./core-session-runner",
         "./flow-turn-context",
         "./mission-connectors",
+        "./mission-live",
         "./mission-session-projector",
         "./mission-tool-policy",
         "./turn-transcript",
@@ -2476,11 +2518,13 @@
         "express"
       ],
       "runtime/mission-file-search.ts": [
+        "../../../project-repositories",
         "../../code/runtime/code-explorer-router",
         "node:path"
       ],
       "runtime/mission-live.ts": [
-        "../../agent-sessions"
+        "../../agent-sessions",
+        "../../specs/runtime/ticket-store"
       ],
       "runtime/mission-network-wait.ts": [
         "../../../db",
@@ -2557,7 +2601,9 @@
       "runtime/mission-supervisor.ts": [
         "./core-session-runner"
       ],
-      "runtime/mission-tool-detail.ts": [],
+      "runtime/mission-tool-detail.ts": [
+        "../../agent-sessions"
+      ],
       "runtime/mission-tool-policy.ts": [
         "../../../feature-flags",
         "../../../providers/runtime",
@@ -2620,11 +2666,19 @@
         "./mission-tool-detail",
         "./turn-rows",
         "./turn-work-calls",
+        "./written-pictures",
         "crypto"
       ],
       "runtime/turn-work-calls.ts": [
         "../../agent-sessions",
         "./mission-tool-detail"
+      ],
+      "runtime/written-path.ts": [],
+      "runtime/written-pictures.ts": [
+        "../../code/runtime/code-explorer-router",
+        "./written-path",
+        "node:fs",
+        "node:path"
       ]
     }
   },

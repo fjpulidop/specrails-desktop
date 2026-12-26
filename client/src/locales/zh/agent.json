@@ -38,7 +38,8 @@
     "loadFailed": "无法加载附件",
     "loadError": "无法加载附件：{{error}}",
     "remove": "移除 {{name}}",
-    "elsewhere": "{{name}}：此文件在添加它的那台电脑上"
+    "elsewhere": "{{name}}：此文件在添加它的那台电脑上",
+    "notHere": "{{name}}：这张图片不在这里"
   },
   "maximize": "最大化",
   "restore": "恢复",
@@ -49,6 +50,7 @@
   "emptyHint": "可以询问关于此项目的任何问题——代理可以读取内容、规划 Spec 并启动 Rail。",
   "thinking": "思考中…",
   "turnStatus": {
+    "sending": "正在发送…",
     "writing": "回复中…",
     "working": "处理中…",
     "stillThinking": "仍在思考…",
@@ -632,7 +634,13 @@
     "otherMission": "已由另一个任务接着进行",
     "closed": "回复过程中 Specrails 已关闭",
     "notStarted": "无法启动 {{provider}}",
-    "noAnswer": "已结束，没有回复"
+    "noAnswer": "已结束，没有回复",
+    "stopUnconfirmed": "要求停止时没有回应，它可能还在继续",
+    "notInstalled": "未安装 {{provider}}",
+    "exited": "{{provider}} 没有完成就退出了",
+    "signedOut": "{{provider}} 要求你登录",
+    "serviceDown": "{{provider}} 的服务出了故障。请稍后再试。",
+    "refused": "{{provider}} 拒绝回应这条消息"
   },
   "runStrip": {
     "decision": {
@@ -697,6 +705,7 @@
     "newMessages_one": "{{count}} 条新消息",
     "newMessages_other": "{{count}} 条新消息",
     "toEnd": "前往末尾",
+    "wideTable": "较宽的表格，可左右滚动",
     "emptyElsewhere": "还没有收到那边的消息。"
   },
   "message": {

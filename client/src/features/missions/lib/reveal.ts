@@ -15,7 +15,7 @@ export interface Reveal {
 
 const REVEAL_MS = 200
 export const REVEAL_MAX_MS = 1_000
-const UNITS_PER_MS = 1
+export const UNITS_PER_MS = 1
 const SLOWEST = 0.045
 
 export const revealWindowMs = (waiting: number): number => Math.min(REVEAL_MAX_MS, Math.max(REVEAL_MS, waiting / UNITS_PER_MS))

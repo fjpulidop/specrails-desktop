@@ -31,7 +31,8 @@ every item is projected from state other capabilities already persist, one proje
 - `delivery`: a Spec built live whose last verification and review leave nothing
   between it and a delivery (`waits: 'word'`), or whose reviews ran out with only
   findings left (`waits: 'findings'`). Never while its agent is in a turn, or while it is going out.
-- `chain`: a chain Specrails held (with its reason), or one that waits on a stopped
+- `chain`: a chain Specrails held (with its reason, and with `heldStart` when it was one of its Specs that could not
+  start: which one, and the `code` a surface words by itself), or one that waits on a stopped
   Spec with others still behind it. A chain the person held themselves is not listed.
 - `finished`: a plan whose Specs are all finished, for as long as something it delivered here is not merged
   (`open-chain`, `chain.standing: 'done'`, at the time it ended). One for the whole plan: a Spec that was delivered is no

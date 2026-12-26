@@ -1,5 +1,5 @@
 import { SPEC_DRAG_TYPE } from '../../lib/agent-spec-drag'
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, onTestFinished, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { StrictMode } from 'react'
@@ -328,6 +328,9 @@ describe('AgentMessage', () => {
     expect(container.querySelector('strong')?.textContent).toBe('strong text')
     expect(container.querySelector('table')).toBeInTheDocument()
     expect(container.querySelectorAll('td').length).toBe(2)
+    // Its words are whole: what does not fit is reached inside its own frame.
+    expect(container.querySelector('table')!.parentElement).toHaveClass('overflow-x-auto', 'max-w-full')
+    expect(container.querySelector('table')!.closest('[class*="[overflow-wrap:anywhere]"]')).toHaveClass('[&_table]:[overflow-wrap:break-word]')
   })
 
   it('hides the copy button while streaming', () => {
@@ -359,6 +362,19 @@ describe('AgentMessage', () => {
     expect(link).toHaveAttribute('target', '_blank')
     fireEvent.click(link)
     expect(mockOpenWebView).toHaveBeenCalledWith('https://specrails.dev/docs')
+  })
+
+  it('writes the words of a link while its address is still coming, and the same words become the link', () => {
+    const { rerender } = render(<AgentMessage role="assistant" content="I read [cancel.ts](/work/shop/src/bookings/can" streaming />)
+    const words = screen.getByText('cancel.ts')
+    expect(words.closest('p')).toHaveTextContent('I read cancel.ts')
+    expect(screen.queryByRole('link')).toBeNull()
+    expect(words).not.toHaveAttribute('target')
+    rerender(<AgentMessage role="assistant" content="I read [cancel.ts](/work/shop/src/bookings/cancel.ts) and" streaming />)
+    const link = screen.getByRole('link', { name: 'cancel.ts' })
+    expect(link).toHaveAttribute('href', '/work/shop/src/bookings/cancel.ts')
+    // Nothing was put in the place of another thing.
+    expect(link).toBe(words)
   })
 
   it('copies the content to the clipboard on click', async () => {
@@ -1022,6 +1038,35 @@ describe('AgentChatProvider', () => {
     expect(editorText(box)).toBe('')
     expect(screen.getByTestId('queued')).toHaveTextContent('0')
     expect(JSON.parse(screen.getByTestId('transcript-data').textContent!).at(-1)).toEqual(canonical)
+  })
+
+  it('shows the picture that is sent with a message from the first moment, also while it waits, without asking what it is', async () => {
+    let respond!: (value: { queued: boolean }) => void
+    vi.mocked(agentApi.sendAgentMessage).mockImplementationOnce(() => new Promise((resolve) => { respond = resolve }))
+    render(<AgentChatProvider><Harness /></AgentChatProvider>)
+    await act(async () => { fireEvent.click(screen.getByText('open')) })
+    const send = async (text: string) => {
+      const box = screen.getByRole('textbox')
+      inputEditor(box, text)
+      await act(async () => { fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [new File(['a'], 'court.png', { type: 'image/png' })] } }) })
+      await act(async () => { fireEvent.keyDown(box, { key: 'Enter' }) })
+    }
+    const pictureOf = (text: string) => within(screen.getAllByText(text).flatMap((one) => one.closest<HTMLElement>('article, [data-testid="agent-queued-message"]') ?? [])[0]!).getByRole('button', { name: 'Preview court.png' })
+
+    await send('Like this')
+    expect(pictureOf('Like this')).toBeInTheDocument()
+    await act(async () => { respond({ queued: false }) })
+
+    // The next one waits its turn, and then has a row that does not say what its files are.
+    vi.mocked(agentApi.uploadAgentAttachment).mockImplementationOnce(async (_id, file) => ({ id: 'att-2', filename: file.name, storedName: 's', mimeType: file.type, size: file.size, addedAt: '' }))
+    vi.mocked(agentApi.sendAgentMessage).mockResolvedValueOnce({ queued: true })
+    await send('And this')
+    expect(pictureOf('And this')).toBeInTheDocument()
+    const { queueId } = vi.mocked(agentApi.sendAgentMessage).mock.calls[1]![2]!
+    await act(async () => { wsHandler!({ type: 'agent_dequeued', conversationId: 'c1', queueId, messageId: 'its-row', text: 'And this', attachmentIds: ['att-2'], timestamp: new Date().toISOString() }) })
+    expect(screen.queryByTestId('agent-queued-message')).toBeNull()
+    expect(pictureOf('And this')).toBeInTheDocument()
+    expect(agentApi.listAgentAttachments).not.toHaveBeenCalled()
   })
 
   it('upserts a retry in its existing FIFO slot when a late queued event follows an ambiguous failure', async () => {
@@ -1818,6 +1863,9 @@ describe('Mission conversation accessibility and navigation', () => {
     Object.defineProperty(log, 'clientHeight', { configurable: true, value: 200 })
     const top = { value: 0 }
     Object.defineProperty(log, 'scrollTop', { configurable: true, get: () => top.value, set: (value: number) => { top.value = Math.max(0, Math.min(800, value)) } })
+    // What comes is a line or two at its end.
+    const placed = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) { return { top: this === log ? 0 : 950 - top.value } as DOMRect })
+    onTestFinished(() => placed.mockRestore())
     // It opens at its end.
     act(() => { log.scrollTop = 800; fireEvent.scroll(log) })
     return { log, goUp: () => { fireEvent.wheel(log, { deltaY: -40 }); log.scrollTop = 300; fireEvent.scroll(log) } }
@@ -1841,8 +1889,11 @@ describe('Mission conversation accessibility and navigation', () => {
     await act(async () => { turn.result('r', 'x', { kind: 'read' }); turn.closeWork(); turn.say('Second', 'said-2') })
     expect(log.scrollTop).toBe(300)
     await waitFor(() => expect(pill).toHaveTextContent('1 new message'))
+    act(() => pill.focus())
     await act(async () => { fireEvent.click(pill) })
     expect(log.scrollTop).toBe(800)
+    // What is written next is not lost with the button.
+    expect(screen.getByRole('textbox')).toHaveFocus()
     await waitFor(() => expect(screen.queryByTestId('agent-jump-to-latest')).toBeNull())
   })
 
@@ -1876,6 +1927,34 @@ describe('Mission conversation accessibility and navigation', () => {
     await waitFor(() => expect(statusLine).not.toBeInTheDocument())
     goes.mockRestore()
     expect(log.scrollTop).toBe(800)
+  })
+
+  it('gives the focus of Stop to the composer once the turn ends, and takes nobody else\'s', async () => {
+    await openPanel()
+    for (const holds of [() => screen.getByRole('button', { name: 'Stop' }), () => screen.getByRole('log', { name: 'Mission conversation' })]) {
+      await act(async () => { fireEvent.click(screen.getByText('send')) })
+      const element = holds()
+      act(() => element.focus())
+      expect(element).toHaveFocus()
+      await act(async () => { turnOf('c1').done() })
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull())
+      expect(element.isConnected ? element : screen.getByRole('textbox')).toHaveFocus()
+    }
+  })
+
+  it('gives it to the composer also in a web view that focuses no button pressed with the mouse', async () => {
+    const { log, goUp } = await openTall()
+    act(goUp)
+    const toEnd = await screen.findByTestId('agent-jump-to-latest')
+    act(() => log.focus())
+    await act(async () => { fireEvent.click(toEnd) })
+    expect(screen.getByRole('textbox')).toHaveFocus()
+    await act(async () => { fireEvent.click(screen.getByText('send')) })
+    act(() => log.focus())
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Stop' })) })
+    await act(async () => { turnOf('c1').done() })
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull())
+    expect(screen.getByRole('textbox')).toHaveFocus()
   })
 
   it('goes to the end when the person sends, even if they had gone up to read', async () => {

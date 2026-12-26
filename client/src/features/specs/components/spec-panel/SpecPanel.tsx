@@ -196,7 +196,7 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
               </div>
             )}
             <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-muted-foreground">
-              <StandingPill state={record.state} standing={standing.standing} seen={seen} isStarting={!!starting} isReady={!elsewhere && personTasks(standing)[0]?.kind === 'deliver'} quiet={standing.standing === 'watching-ci' || (record.state === 'building' && !standing.usage?.turnLive)} data-testid="spec-panel-state" />
+              <StandingPill state={standing.now ?? record.state} standing={standing.now ? undefined : standing.standing} seen={seen} isStarting={!standing.now && !!starting} isReady={!standing.now && !elsewhere && personTasks(standing)[0]?.kind === 'deliver'} quiet={standing.standing === 'watching-ci' || (record.state === 'building' && !standing.usage?.turnLive)} data-testid="spec-panel-state" />
               {(record.state === 'building' || record.state === 'delivered') && record.mode && (
                 <span className="inline-flex items-center gap-1" data-testid="spec-panel-mode">{mode === 'alone' ? <TrainTrack className="h-3 w-3" aria-hidden /> : <UserRound className="h-3 w-3" aria-hidden />}{t(`mode.${mode}`)}</span>
               )}
@@ -204,8 +204,10 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
               {marks}
               {!elsewhere && standing.undoable && undo && <UndoButton busy={busy} testId="spec-undo-agree" onClick={() => takeBack(() => specApi.undoAgree(projectId, record.id))} />}
             </p>
-            <SpecProgressLine standing={standing} there={elsewhere} seen={seen} />
+            {!standing.now && <SpecProgressLine standing={standing} there={elsewhere} seen={seen} />}
             <Agreed record={record} solved={record.notStarted?.code === 'repository_has_no_commits' && !standing.noCommits} />
+            {/* Its plan says it where there is one already. */}
+            {!inChain && standing.summary.rest?.state === 'writing' && <p role="status" className="mt-0.5 text-caption text-muted-foreground" data-testid="spec-rest">{t('card.restWriting')}</p>}
           </div>
           {aside}
         </header>
@@ -275,7 +277,7 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
           )}
         </footer>
       )}
-      {!elsewhere && (record.state === 'building' || (record.state === 'delivered' && standing.standing !== undefined && standing.standing !== 'delivered')) && (
+      {!elsewhere && !standing.now && (record.state === 'building' || (record.state === 'delivered' && standing.standing !== undefined && standing.standing !== 'delivered')) && (
         <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-3" data-testid="spec-panel-mode-switch">
           <p className="mr-auto min-w-[12rem] flex-1 text-body text-muted-foreground">{t(`mode.explain.${mode}`)}</p>
           {mode === 'alone'

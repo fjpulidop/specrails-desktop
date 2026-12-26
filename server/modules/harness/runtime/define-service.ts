@@ -9,20 +9,21 @@ import type { ChangeAuthor } from '../../specs/domain/spec-history'
 import { fields, refuse, type Said, type SpecRecord } from '../../specs/domain/spec-record'
 import { listSpecRecords } from '../../specs/runtime/spec-record-store'
 import { intentOfConversation, loadSpec, type SpecChange } from '../../specs/runtime/spec-records'
-import { numbersOf, type AnsweredIntent } from '../domain/intent-answer'
+import { numbersOf, type AnsweredIntent, type AnsweredRest } from '../domain/intent-answer'
 import { cardNamed, placesIn } from '../domain/intent-input'
 import { noLongerMarked } from '../domain/intent-reader'
 import { factsOf, newsOf, type IntentFacts } from '../domain/intent-news'
 import { stopAutoCheck } from './auto-check-service'
 import type { BuildEnv } from './build-service'
 import { commitsSeen, hasCode, notAsBuilt, placeIn, startsOf, type LookedAtRepository } from './intent-host'
-import { noteTold, toldOf } from './intent-news'
+import { leavesUnsaid, noteTold, toldOf } from './intent-news'
 import { CALL_WAITS_MS, afterTheirHand, readPresented, type ReadingPorts } from './intent-reading'
 import { missionOf, presentIntent, type PresentFacts, type Presented } from './intent-service'
 import { intentKey } from './intent-shown'
 import { forgetLapsed } from './kept-agreements'
 import { answerInAllSteps } from './plan-questions'
-import { isBeingPlanned, presentSteps, takePlanUp } from './plan-service'
+import { isBeingPlanned, presentSteps, takePlanUp, type RefusedStep } from './plan-service'
+import { leftBefore, restToWrite, takeLines } from './rest-service'
 
 export interface WhatIsPresented {
   conversationId?: string
@@ -52,8 +53,10 @@ export interface DefiningPorts extends ReadingPorts {
 export interface PresentedByAgent {
   records: SpecRecord[]
   intents: AnsweredIntent[]
-  refused: Array<{ step?: number; reason: string }>
+  refused: RefusedStep[]
   chain?: SpecChain
+  /** What of a plan's rest its call left without a step. */
+  rest?: AnsweredRest
 }
 
 const GOES_ON_HERE = 'It goes on in this mission from now on, and its card with it. A yes they gave before does not cover it: they look at it here.'
@@ -76,10 +79,13 @@ function frontOf(env: BuildEnv, existing: SpecRecord, said: Said | null | undefi
 
 export async function presentByAgent(author: ChangeAuthor, env: BuildEnv, given: WhatIsPresented, from: PresentedFrom, ports: DefiningPorts): Promise<PresentedByAgent> {
   const until = Date.now() + CALL_WAITS_MS, { conversationId } = given, spec = cardNamed(given.spec)
-  const isPlan = given.step !== undefined || given.steps !== undefined || given.plan !== undefined || (spec === undefined && conversationId !== undefined && isBeingPlanned(env, conversationId))
+  const list = given.steps === undefined ? [given.intent] : Array.isArray(given.steps) ? given.steps : [given.steps]
+  // While the rest of a plan is being written, what comes with no number is more of it, and never goes over the Intent it comes after.
+  const rest = conversationId ? restToWrite(env, conversationId, list, spec !== undefined && given.steps === undefined) : undefined
+  const isPlan = given.step !== undefined || given.steps !== undefined || given.plan !== undefined || rest !== undefined || (spec === undefined && conversationId !== undefined && isBeingPlanned(env, conversationId))
   if (isPlan && !conversationId) refuse('missing-field', 'A plan belongs to a conversation: step and plan need conversationId.')
   if (from.said && !isPlan && spec === undefined && conversationId) refuseSeveral(env, conversationId)
-  const sent: unknown[] = given.steps === undefined ? [{ ...given.intent, ...(given.step === undefined ? {} : { step: given.step }), ...(isPlan && spec !== undefined ? { spec } : {}) }] : Array.isArray(given.steps) ? given.steps : [given.steps]
+  const sent: unknown[] = given.steps === undefined ? [{ ...given.intent, ...(given.step === undefined ? {} : { step: given.step }), ...(isPlan && spec !== undefined ? { spec } : {}) }] : list
   // What cannot be told of the folder never stops an Intent.
   const gaps = await from.gaps?.().catch(() => []) ?? [], place = placeIn(from.repositories, gaps)
   const looked = await Promise.all(sent.map(async each => {
@@ -95,9 +101,12 @@ export async function presentByAgent(author: ChangeAuthor, env: BuildEnv, given:
     if (existing) before.set(existing.id, { record: existing, isOutside, ...(told ? { told } : {}), ...(said === undefined ? {} : { said }) })
     return { place, ...(from.pictures?.length ? { pictures: from.pictures } : {}), ...looked[index], ...(told ? { told } : {}), ...(isOutside ? { said: null } : said ? { said } : {}), ...(front ? { front } : {}) }
   }
-  const { steps, refused, chain, chainChanged } = isPlan ? presentSteps(author, env, conversationId!, { entries: sent, isList: given.steps !== undefined, name: given.plan }, 'agent', knows) : { ...one(author, env, given, spec, knows), refused: [], chainChanged: false, chain: undefined }
+  const { steps, refused, chain, chainChanged } = isPlan ? presentSteps(author, env, conversationId!, { entries: sent, isList: given.steps !== undefined || rest !== undefined, name: given.plan, ...(rest ? { own: rest.own } : {}) }, 'agent', knows) : { ...one(author, env, given, spec, knows), refused: [], chainChanged: false, chain: undefined }
   for (const { change, created } of steps) ports.onStored(change!, created)
   if (chain && chainChanged) ports.onPlan(chain)
+  const lines = rest && takeLines(author, env, rest, steps)
+  if (lines?.change) ports.onStored(lines.change, false)
+  const added = new Set(steps.flatMap(({ record, created, step }) => created && step && step > 1 ? [record.id] : [])), untold = !rest && chain && added.size ? leftBefore(env, chain, added) : undefined
   for (const { record: { id }, cameFrom } of steps) {
     if (!cameFrom || !conversationId) continue
     const plan = takePlanUp(author, env, id, conversationId, cameFrom)
@@ -125,11 +134,11 @@ export async function presentByAgent(author: ChangeAuthor, env: BuildEnv, given:
     const meanwhile = [known?.told ? newsOf(known.told, known.record) : '', newsOf(factsOf(record), after)].filter(Boolean).join(' ')
     noteTold(env, after)
     return {
-      id, ...(chain && step ? { step } : {}), created, ...(after.sketch ? { drawn: true as const } : {}), next, marks, missing, hasWritten, asked, meanwhile, numbers: numbersOf(known?.record, record), ...(detail ? { detail } : {}), ...(isCovered ? { said: true as const } : {}),
+      id, ...(chain && step ? { step } : {}), created, ...(leavesUnsaid(env, after) ? { leavesMore: true as const } : {}), ...(after.sketch ? { drawn: true as const } : {}), next, marks, missing, hasWritten, asked, meanwhile, numbers: numbersOf(known?.record, record), ...(detail ? { detail } : {}), ...(isCovered ? { said: true as const } : {}),
       left: [...left, ...noLongerMarked(record, after), ...(known?.said === null ? [NOT_THEIR_WORDS] : []), ...(cameFrom ? [GOES_ON_HERE] : stays ? [STAYS_THERE] : known?.said !== null && wentBeyond ? [MORE_THAN_THEY_SAID] : []), ...(after.state === 'intent' ? strandedChoices(after) : [])],
     }
   }))
-  return { records: steps.map(({ record }) => loadSpec(env, record.id).record), intents, refused, ...(chain ? { chain } : {}) }
+  return { records: steps.map(({ record }) => loadSpec(env, record.id).record), intents, refused, ...(chain ? { chain } : {}), ...(rest && lines?.left.length ? { rest: { id: rest.own.id, left: lines.left } } : untold ? { rest: { ...untold, isUntold: true as const } } : {}) }
 }
 
 function one(author: ChangeAuthor, env: BuildEnv, { conversationId, intent }: WhatIsPresented, spec: number | undefined, knows: (existing: SpecRecord | undefined, index: number) => PresentFacts): { steps: Array<Presented & { step?: number }> } {

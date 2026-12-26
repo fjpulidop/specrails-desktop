@@ -54,12 +54,13 @@ describe('inbox model: chains and mission cards', () => {
   })
 
   it('words a mission that stopped waiting for its network, in the person\'s language', async () => {
-    // The CLI's words are the detail.
-    expect(text(missionItem())).toEqual({ title: 'Ship the checkout', kindLabel: 'Connection lost · waiting for you', detail: "API Error: Can't reach the API server" })
+    // Never the CLI's own words, which are in English.
+    expect(text(missionItem())).toEqual({ title: 'Ship the checkout', kindLabel: 'Connection lost · waiting for you', detail: 'Waiting ended. Retry when the network is back.' })
     expect(primaryLabelKey(missionItem())).toBe('actions.openMission')
     expect(attentionCategoryOf(missionItem())).toBe('question')
     await loadLanguage('es')
     expect(inboxItemText(chainItem(), i18n.getFixedT('es'))).toMatchObject({ title: 'Checkout', kindLabel: 'Cadena a la espera de una Spec parada' })
+    expect(inboxItemText(missionItem(), i18n.getFixedT('es')).detail).toBe('La espera terminó. Reintenta cuando vuelva la red.')
   })
 })
 
@@ -147,6 +148,9 @@ describe('inbox panel: chains and mission cards', () => {
       mount()
       const row = await openRow('p1:mission:network:c1:1:network-wait:0')
       expect(row).toHaveTextContent('Connection lost · waiting for you')
+      // In the words of its card, never the provider's own error.
+      expect(row).toHaveTextContent('Waiting ended. Retry when the network is back.')
+      expect(row).not.toHaveTextContent('API Error')
       expect(within(row).getByTestId('inbox-primary')).toHaveTextContent('Open mission')
       await waitFor(() => expect(requests).toEqual(['conv-1']))
       await waitFor(() => expect(loc.search).not.toContain('inbox'))

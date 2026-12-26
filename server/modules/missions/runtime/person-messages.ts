@@ -140,8 +140,12 @@ export function toldBefore(db: DbInstance, conversationId: string, { messageId }
 
 /** An assistant outside the app wrote it for the person, in a mission: its words, not theirs. */
 const fromOutside = (row: Row): boolean => row.surface === 'mcp' || (parseJson(row.input_options) as { surface?: unknown } | null)?.surface === 'mcp'
-/** The person pressed a button to go on with a turn that was cut, and the window worded it (`resumeQueueId` in the client). */
-const wordedByTheApp = (row: Row): boolean => row.queue_id?.startsWith('resume-') ?? false
+/**
+ * The person pressed a button and the app worded it, by how its key begins: to go on with a turn that was cut (`resumeQueueId`
+ * in the client), or to have defined what comes after an Intent (`REST_KEY` in the harness).
+ */
+const WORDED_BY_THE_APP = ['resume-', 'define-later:']
+const wordedByTheApp = (row: Row): boolean => WORDED_BY_THE_APP.some((key) => row.queue_id?.startsWith(key))
 
 /**
  * What the person wrote in the words an agent copied (`quote`), in this conversation and after `sinceMs`: those same

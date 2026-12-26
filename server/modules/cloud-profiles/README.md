@@ -422,6 +422,7 @@ another one, or a phone, until its person says so on it.**
 - **What begins** is a Spec that is saved or stopped, or a chain that waits. What is under way begins only when it is taken from the computer that asks for it: one
   that somebody is at here is not begun again (`not_to_start`). A Spec that would bring its
   chain is not taken: `more_comes`, with each Spec that would come.
+- **Interrupting an agent** is `done` when its turn is over. One that does not answer in 25 seconds is `unknown`: it may have gone on.
 - **What it would run.** A launch brings the hashes of the commands that were accepted where it was sent, and those are accepted here with it. Anything
   else that is not accepted here refuses it (`commands`) and names it. The hashes that a phone sends are not looked at.
 - **It is never the person being here.** A message that came by order is marked (`by_order`): it goes to the agent, and it is not the yes that a

@@ -1,7 +1,7 @@
-import { Children, isValidElement, memo, useEffect, useMemo, useRef, useState, type ComponentProps, type ComponentType, type ReactNode, useContext } from 'react'
+import { Children, isValidElement, memo, useMemo, useRef, useState, type ComponentProps, type ComponentType, type ReactNode, useContext } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { AlertCircle, AtSign, Bot, BriefcaseBusiness, Check, Copy, Download, File, FileText, GitPullRequest, Hash, Image as ImageIcon, Laptop, Loader2, Paperclip, Play, Sparkles, type LucideIcon } from 'lucide-react'
+import { AtSign, Bot, BriefcaseBusiness, Check, Copy, FileText, GitPullRequest, Hash, Loader2, Paperclip, Play, Sparkles, type LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { format, isToday } from 'date-fns'
 import { getDateFnsLocale } from '../../../lib/i18n'
@@ -11,10 +11,8 @@ import { isReadWhole, rehypeSteadyText, splitStreamedMarkdown } from '../lib/str
 import { cn } from '../../../lib/utils'
 import { keyboardLabel } from '../../../lib/keyboard-label'
 import { useWebViewModal } from '../../browser/context/WebViewModalContext'
-import { MediaLightbox } from '../../../components/AttachmentPreviewLightbox'
-import { formatBytes, isImageAttachment } from '../lib/attachment-display'
-import { Button } from '../../../components/ui/button'
-import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../../components/ui/dialog'
+import { rehypePictures } from '../lib/written-pictures'
+import { AgentAttachmentChips, AgentReplyAttachments, MessageFilesContext, WrittenPicture } from './AgentAttachments'
 import { extractAgentOptions } from './agent-options'
 import { promoteAgentProtocolFences } from './agent-fence-promotion'
 import { FEATURE_TERMINAL_PANEL } from '../../../lib/feature-flags'
@@ -26,11 +24,12 @@ import { useCopyFeedback } from '../hooks/useCopyFeedback'
 import { useTerminals } from '../../terminals/context/TerminalsContext'
 import { useMissionCommandTarget } from '../context/MissionCommandContext'
 import { commandTerminalName, runnableCommand } from '../lib/run-command'
-import type { AgentMessageIntent } from '../lib/agent-api'
+import type { AgentMessage as AgentMessageRow, AgentMessageIntent } from '../lib/agent-api'
 import { parseAgentRefHref, remarkAgentRefs, type AgentRefTarget } from '../lib/agent-refs'
-import { fetchAgentAttachmentBlob, type AgentAttachment, type AgentContextReference } from '../lib/agent-api'
+import type { AgentAttachment, AgentContextReference } from '../lib/agent-api'
 import { MessageSentFrom } from '../../cloud-profiles/components/MissionElsewhere'
 import { AgentRefChip } from './AgentRefChip'
+import { WrittenTable } from './WrittenTable'
 import { AgentDeliveryReceipt } from './AgentDeliveryReceipt'
 import { extractExtensionFences } from './agent-extension-fences'
 import { AgentWorkspacePlanCard } from './AgentWorkspacePlanCard'
@@ -51,7 +50,7 @@ export const MISSION_MARKDOWN_CLASS = cn(
   '[&_h3]:mt-4 [&_h3]:mb-1.5 [&_h3]:text-sm [&_h3]:font-semibold',
   '[&_strong]:font-semibold [&_strong]:text-foreground',
   '[&_em]:italic',
-  '[&_a]:text-accent-info [&_a]:underline [&_a]:underline-offset-2',
+  '[&_a[href]]:text-accent-info [&_a[href]]:underline [&_a[href]]:underline-offset-2',
   '[&_ul]:my-3 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:my-3 [&_ol]:list-decimal [&_ol]:pl-5 [&_li]:my-1',
   // Two parts of a list that is written in chunks (`splitStreamedMarkdown`) are as close as two of its items.
   '[&_ul+ul]:mt-0 [&_ul:has(+ul)]:mb-0 [&_ol+ol]:mt-0 [&_ol:has(+ol)]:mb-0',
@@ -60,12 +59,28 @@ export const MISSION_MARKDOWN_CLASS = cn(
   '[&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_pre_code]:text-foreground',
   '[&_blockquote]:my-2 [&_blockquote]:border-l-2 [&_blockquote]:border-accent-primary/40 [&_blockquote]:pl-3 [&_blockquote]:text-foreground',
   '[&_hr]:my-3 [&_hr]:border-border/60',
-  // Premium tables
-  '[&_table]:w-full [&_table]:border-collapse [&_table]:rounded-lg',
+  // Premium tables. A column is never narrower than its longest word: the table moves sideways in its frame instead.
+  '[&_table]:w-full [&_table]:border-collapse [&_table]:rounded-lg [&_table]:[overflow-wrap:break-word]',
   '[&_th]:border [&_th]:border-border [&_th]:bg-surface [&_th]:px-2.5 [&_th]:py-1.5 [&_th]:text-left [&_th]:font-semibold',
   '[&_td]:border [&_td]:border-border [&_td]:px-2.5 [&_td]:py-1.5',
   '[&_tr:nth-child(even)]:bg-surface/40',
 )
+
+type MarkdownPlugins = ComponentProps<typeof ReactMarkdown>['remarkPlugins']
+type MarkdownComponents = ComponentProps<typeof ReactMarkdown>['components']
+
+/** What is drawn in its own way wherever a text has those styles. */
+const MISSION_MARKDOWN_PARTS: MarkdownComponents = {
+  table: ({ children }: { children?: ReactNode }) => <WrittenTable>{children}</WrittenTable>,
+  img: WrittenPicture,
+}
+const PICTURES: MarkdownPlugins = [rehypePictures]
+const STEADY: MarkdownPlugins = [rehypePictures, rehypeSteadyText]
+
+/** A text of a mission that is not one of its messages. */
+export function MissionMarkdown({ text }: { text: string }) {
+  return <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={PICTURES} components={MISSION_MARKDOWN_PARTS}>{text}</ReactMarkdown>
+}
 
 const MD = MISSION_MARKDOWN_CLASS
 
@@ -220,224 +235,6 @@ function MessageTime({ iso }: { iso?: string }) {
   )
 }
 
-
-function AgentAttachmentDialog({
-  conversationId,
-  attachment,
-  onClose,
-}: {
-  conversationId: string
-  attachment: AgentAttachment | null
-  onClose: () => void
-}) {
-  const { t } = useTranslation('agent')
-  const [objectUrl, setObjectUrl] = useState<string | null>(null)
-  const [loadError, setLoadError] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (!attachment) {
-      setObjectUrl(null)
-      setLoadError(null)
-      return
-    }
-    let disposed = false
-    setObjectUrl(null)
-    setLoadError(null)
-    fetchAgentAttachmentBlob(conversationId, attachment.id)
-      .then((blob) => {
-        if (disposed) return
-        setObjectUrl(URL.createObjectURL(blob))
-      })
-      .catch((err) => {
-        if (disposed) return
-        setLoadError(err instanceof Error ? err.message : t('attachment.loadFailed'))
-      })
-    return () => {
-      disposed = true
-    }
-  }, [attachment, conversationId, t])
-
-  useEffect(() => {
-    return () => {
-      if (objectUrl) URL.revokeObjectURL(objectUrl)
-    }
-  }, [objectUrl])
-
-  if (!attachment) return null
-
-  if (isImageAttachment(attachment)) {
-    // One lightbox for the whole app (modal standard): Radix on the media layer.
-    return (
-      <MediaLightbox
-        open
-        onClose={onClose}
-        filename={attachment.filename}
-        subtitle={formatBytes(attachment.size) || attachment.mimeType}
-        src={objectUrl}
-        mimeType={attachment.mimeType}
-        error={loadError ? t('attachment.loadError', { error: loadError }) : null}
-      />
-    )
-  }
-
-  // Non-image attachment: a short download confirm on the modal standard.
-  return (
-    <Dialog open onOpenChange={(open) => { if (!open) onClose() }}>
-      <DialogContent size="confirm" layer="media" showCloseButton={false}>
-        <DialogHeader icon={<File />}>
-          <DialogTitle>{t('attachment.downloadTitle')}</DialogTitle>
-          <DialogDescription>{t('attachment.downloadPrompt')}</DialogDescription>
-        </DialogHeader>
-        <DialogBody className="space-y-3">
-          <div className="min-w-0">
-            <p className="truncate text-body font-medium text-foreground">{attachment.filename}</p>
-            <p className="text-xs text-muted-foreground">{[formatBytes(attachment.size), attachment.mimeType].filter(Boolean).join(' · ')}</p>
-          </div>
-          {loadError && (
-            <div className="flex items-start gap-2 rounded-lg border border-destructive/25 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-              <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-              <span>{t('attachment.loadError', { error: loadError })}</span>
-            </div>
-          )}
-        </DialogBody>
-        <DialogFooter>
-          <Button type="button" variant="ghost" onClick={onClose} data-agent-interactive>
-            {t('attachment.cancelDownload')}
-          </Button>
-          {objectUrl ? (
-            <Button asChild data-agent-interactive>
-              <a href={objectUrl} download={attachment.filename}>
-                <Download className="mr-1.5 h-3.5 w-3.5" aria-hidden />
-                {t('attachment.download')}
-              </a>
-            </Button>
-          ) : (
-            <Button type="button" disabled>
-              {loadError ? <Download className="mr-1.5 h-3.5 w-3.5" aria-hidden /> : <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin motion-reduce:animate-none" aria-hidden />}
-              {t('attachment.download')}
-            </Button>
-          )}
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-/**
- * Files the agent produced with its reply (e.g. images Codex generated): images
- * render inline and open the lightbox; any other file falls back to a chip.
- */
-export function AgentReplyAttachments({ conversationId, attachments = [], remoteFiles }: { conversationId?: string; attachments?: AgentAttachment[]; remoteFiles?: string[] }) {
-  const [selected, setSelected] = useState<AgentAttachment | null>(null)
-  if (!conversationId || (attachments.length === 0 && !remoteFiles?.length)) return null
-  const images = attachments.filter(isImageAttachment)
-  const files = attachments.filter((attachment) => !isImageAttachment(attachment))
-  return (
-    <>
-      {images.length > 0 && (
-        <div className="mt-1 flex flex-wrap gap-2" data-testid="agent-reply-images">
-          {images.map((image) => (
-            <AgentReplyImage key={image.id} conversationId={conversationId} image={image} onOpen={() => setSelected(image)} />
-          ))}
-        </div>
-      )}
-      <AgentAttachmentChips conversationId={conversationId} attachments={files} remoteFiles={remoteFiles} />
-      <AgentAttachmentDialog conversationId={conversationId} attachment={selected} onClose={() => setSelected(null)} />
-    </>
-  )
-}
-
-function AgentReplyImage({ conversationId, image, onOpen }: { conversationId: string; image: AgentAttachment; onOpen: () => void }) {
-  const { t } = useTranslation('agent')
-  const [src, setSrc] = useState<string | null>(null)
-  const [failed, setFailed] = useState(false)
-  useEffect(() => {
-    let disposed = false
-    let url: string | null = null
-    setSrc(null)
-    setFailed(false)
-    fetchAgentAttachmentBlob(conversationId, image.id)
-      .then((blob) => {
-        if (disposed) return
-        url = URL.createObjectURL(blob)
-        setSrc(url)
-      })
-      .catch(() => { if (!disposed) setFailed(true) })
-    return () => {
-      disposed = true
-      if (url) URL.revokeObjectURL(url)
-    }
-  }, [conversationId, image.id])
-  return (
-    <button
-      type="button"
-      onClick={onOpen}
-      aria-label={t('attachment.openPreview', { name: image.filename })}
-      title={image.filename}
-      // As tall while it loads as when it is there: nothing below it moves.
-      className="group/image relative block h-60 max-w-full overflow-hidden rounded-xl border border-border/60 bg-foreground/[0.04] transition-colors hover:border-accent-primary/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary/60"
-      data-agent-interactive
-    >
-      {src
-        ? <img src={src} alt={image.filename} className="block h-full w-auto max-w-full object-contain" />
-        : <div className="flex aspect-video h-full max-w-full items-center justify-center text-xs text-muted-foreground">
-            {failed ? t('attachment.loadFailed') : <ImageIcon className="h-6 w-6 animate-pulse text-muted-foreground" aria-hidden />}
-          </div>}
-    </button>
-  )
-}
-
-export function AgentAttachmentChips({
-  conversationId,
-  attachments = [],
-  remoteFiles = [],
-}: {
-  conversationId?: string
-  attachments?: AgentAttachment[]
-  /** The names of files that are only on the computer they were attached on: there is nothing to open here. */
-  remoteFiles?: string[]
-}) {
-  const { t } = useTranslation('agent')
-  const [selected, setSelected] = useState<AgentAttachment | null>(null)
-  if (!conversationId || attachments.length + remoteFiles.length === 0) return null
-  return (
-    <>
-      <div className="mt-2 flex flex-wrap gap-1.5 border-t border-border/40 pt-2">
-        {attachments.map((attachment) => {
-          const image = isImageAttachment(attachment)
-          const Icon = image ? ImageIcon : FileText
-          return (
-            <button
-              key={attachment.id}
-              type="button"
-              onClick={() => setSelected(attachment)}
-              title={attachment.filename}
-              aria-label={image ? t('attachment.openPreview', { name: attachment.filename }) : t('attachment.openDownload', { name: attachment.filename })}
-              className="inline-flex max-w-[12rem] items-center gap-1.5 rounded-lg border border-border/60 bg-background/45 px-2 py-1 text-left text-xs text-muted-foreground transition-colors hover:border-accent-primary/45 hover:bg-accent-primary/10 hover:text-foreground"
-              data-agent-interactive
-            >
-              <Icon className="h-3.5 w-3.5 shrink-0 text-accent-primary" />
-              <span className="min-w-0 flex-1 truncate">{attachment.filename}</span>
-              {attachment.size > 0 && <span className="shrink-0 text-xs text-muted-foreground">{formatBytes(attachment.size)}</span>}
-            </button>
-          )
-        })}
-        {remoteFiles.map((name, index) => {
-          const label = t('attachment.elsewhere', { name })
-          return (
-            <span key={`${index}:${name}`} title={label} data-testid="remote-file" className="inline-flex max-w-[12rem] items-center gap-1.5 rounded-lg border border-dashed border-border/60 px-2 py-1 text-xs text-muted-foreground">
-              <Laptop className="h-3.5 w-3.5 shrink-0" aria-hidden />
-              <span className="min-w-0 flex-1 truncate" aria-hidden>{name}</span>
-              <span className="sr-only">{label}</span>
-            </span>
-          )
-        })}
-      </div>
-      <AgentAttachmentDialog conversationId={conversationId} attachment={selected} onClose={() => setSelected(null)} />
-    </>
-  )
-}
-
 function contextIcon(kind: string): LucideIcon {
   if (kind === 'project' || kind === 'alias') return BriefcaseBusiness
   if (kind === 'spec') return FileText
@@ -560,14 +357,14 @@ interface Props {
   onOpenRef?: (ref: AgentRefTarget) => void
   /** Structured refs selected in the composer. User messages render them as chips. */
   contextRefs?: AgentContextReference[]
-  /** Attachments persisted with a user message. */
-  attachments?: AgentAttachment[]
+  /** What the person attached, or what an agent made or shows in its text. */
+  attachments?: readonly AgentAttachment[]
   /** The names of the files it had on another computer. */
   remoteFiles?: string[]
   /** Another computer has the mission: its cards are read here and decided there. */
   elsewhere?: boolean
   deliveryStatus?: 'delivered' | 'interrupted' | 'cancelled'
-  deliveryReceipt?: 'sent' | 'received' | 'read'
+  deliveryReceipt?: AgentMessageRow['delivery_receipt']
   /** Conversation id needed to fetch the attachment blob for preview/download. */
   conversationId?: string
   /** Local (OpenAI-compatible) engines only: re-tag ```json protocol blocks. CLI providers stay strict. */
@@ -578,13 +375,9 @@ interface Props {
   intents?: readonly AgentMessageIntent[] | null
 }
 
-type MarkdownPlugins = ComponentProps<typeof ReactMarkdown>['remarkPlugins']
-type MarkdownComponents = ComponentProps<typeof ReactMarkdown>['components']
-const STEADY: MarkdownPlugins = [rehypeSteadyText]
-
 /** A chunk of a message: parsed once, unless it is the one that is being written. */
 const MarkdownChunk = memo(function MarkdownChunk({ text, isSteady, remarkPlugins, components }: { text: string; isSteady: boolean; remarkPlugins: MarkdownPlugins; components: MarkdownComponents }) {
-  return <ReactMarkdown remarkPlugins={remarkPlugins} rehypePlugins={isSteady ? STEADY : undefined} components={components}>{text}</ReactMarkdown>
+  return <ReactMarkdown remarkPlugins={remarkPlugins} rehypePlugins={isSteady ? STEADY : PICTURES} components={components}>{text}</ReactMarkdown>
 })
 
 /**
@@ -638,6 +431,7 @@ export function AgentMessage({ role, content, createdAt, streaming, isLast, isLa
   // descriptions) instead of navigating the whole webview away. When the
   // embedded browser can't open (no project / feature off), keep target=_blank.
   const markdownComponents = useMemo(() => ({
+    ...MISSION_MARKDOWN_PARTS,
     pre: AgentCodeBlock,
     a: ({ href, children }: { href?: string; children?: React.ReactNode }) => {
       // `#agentref:` fragments are emitted by remarkAgentRefs — render them as
@@ -650,6 +444,8 @@ export function AgentMessage({ role, content, createdAt, streaming, isLast, isLa
           </AgentRefChip>
         )
       }
+      // Its address is still coming: its words are read already, and this same element becomes the link.
+      if (!href) return <a>{children}</a>
       return (
         <a
           href={href}
@@ -657,7 +453,7 @@ export function AgentMessage({ role, content, createdAt, streaming, isLast, isLa
           rel="noreferrer"
           data-agent-interactive
           onClick={(e) => {
-            if (canOpenWebView && typeof href === 'string' && /^https?:\/\//i.test(href)) {
+            if (canOpenWebView && /^https?:\/\//i.test(href)) {
               e.preventDefault()
               e.stopPropagation()
               openWebView(href)
@@ -668,12 +464,6 @@ export function AgentMessage({ role, content, createdAt, streaming, isLast, isLa
         </a>
       )
     },
-    // Wide tables scroll inside the column instead of pushing the thread sideways.
-    table: ({ children }: { children?: ReactNode }) => (
-      <div className="my-2 max-w-full overflow-x-auto" data-testid="agent-md-table-wrap">
-        <table>{children}</table>
-      </div>
-    ),
   }), [openWebView, canOpenWebView, onOpenRef])
 
   if (isUser) {
@@ -721,13 +511,16 @@ export function AgentMessage({ role, content, createdAt, streaming, isLast, isLa
     }
   }, [content, streaming, tolerantFences])
   const showChips = !!options && !!isLast && !streaming && !!onPickOption
+  const files = useMemo(() => ({ conversationId, attachments }), [conversationId, attachments])
   return (
     <article aria-label={t('message.agent')} aria-busy={streaming || undefined} className="group relative flex flex-col gap-1">
       {/* As wide as the text and, beside it, the copy of a message that has no footer. */}
       <div className="relative max-w-[calc(72ch+2rem)] text-body">
         <div className={cn('max-w-full', MD)}>
           <CommandMessageContext.Provider value={streaming ? null : messageId ?? ''}>
-            <MessageMarkdown body={body} isGrowing={!!streaming} remarkPlugins={remarkPlugins} components={markdownComponents} />
+            <MessageFilesContext.Provider value={files}>
+              <MessageMarkdown body={body} isGrowing={!!streaming} remarkPlugins={remarkPlugins} components={markdownComponents} />
+            </MessageFilesContext.Provider>
           </CommandMessageContext.Provider>
         </div>
         {!streaming && !hasFooter && body.trim() && <CopyButton text={body} timestampIso={createdAt} className="absolute right-0 top-0 h-5 w-5 border border-border/60 bg-card hover:bg-surface" />}

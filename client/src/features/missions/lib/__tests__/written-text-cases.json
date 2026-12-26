@@ -89,12 +89,68 @@
    "painted": "See "
   },
   {
+   "text": "See [the guide](",
+   "painted": "See "
+  },
+  {
+   "text": "See [the guide](/repo/docs/gu",
+   "painted": "See [the guide]()"
+  },
+  {
+   "text": "See [the guide](docs/guide.md",
+   "painted": "See [the guide]()"
+  },
+  {
    "text": "See [the guide](https://exa",
    "painted": "See "
   },
   {
+   "text": "See [the guide](https://example.com/do",
+   "painted": "See [the guide]()"
+  },
+  {
+   "text": "See [the guide](https://example.com/docs \"How it w",
+   "painted": "See [the guide]()"
+  },
+  {
+   "text": "See [the change](https://github.com/acme/app/pu",
+   "painted": "See "
+  },
+  {
+   "text": "See [`guide.md`](docs/gu",
+   "painted": "See [`guide.md`]()"
+  },
+  {
+   "text": "- [1. Start](#1-st",
+   "painted": "- [1. Start]()"
+  },
+  {
+   "text": "**See [the guide](docs/gu",
+   "painted": "**See [the guide]()**"
+  },
+  {
    "text": "See [the guide](https://example.com)",
    "painted": "See [the guide](https://example.com)"
+  },
+  {
+   "text": "See [Go](https://example.com/Go_(gam",
+   "painted": "See [Go]()"
+  },
+  {
+   "text": "See [Go](https://example.com/Go_(game)",
+   "painted": "See [Go]()"
+  },
+  {
+   "text": "See [Go](https://example.com/Go_(game))",
+   "painted": "See [Go](https://example.com/Go_(game))"
+  },
+  {
+   "text": "See item[2](the",
+   "painted": "See item"
+  },
+  {
+   "text": "See item[2](the second o",
+   "painted": "See item[2](the second o"
   },
   {
    "text": "See [1, 2] and",

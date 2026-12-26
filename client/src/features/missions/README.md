@@ -144,8 +144,9 @@ first word the id of the row that it becomes, so it is one element from then on:
   The end changes nothing: what is left goes on coming out. [`text-flow.ts`](lib/text-flow.ts) keeps the order, one thing after
   another. Whole at once: what was there when the mission was opened, a window that nobody sees, less motion.
 - **Markdown that is being written** ([`live-markdown.ts`](lib/live-markdown.ts), pure): a mark whose meaning is not known yet is held
-  back and one that is open is closed, so nothing painted is taken back. Only the last chunk is parsed again
-  ([`stream-markdown-blocks.ts`](lib/stream-markdown-blocks.ts)); a long list has several.
+  back and one that is open is closed, so nothing painted is taken back. The words of a link are read while its address comes, and then
+  they are the link. Only the last chunk is parsed again ([`stream-markdown-blocks.ts`](lib/stream-markdown-blocks.ts)); a long list has
+  several.
 - **The line of work** ([`TurnLines`](components/TurnLines.tsx), words in [`turn-work.ts`](lib/turn-work.ts)): `Read 4 files · ran 3
   commands · 1 failed · 34s`, with colour only for what failed, and while a call runs, what it is
   ([`tool-label.ts`](lib/tool-label.ts)). Sub-agents are told by their card ([`placeSubagents`](lib/mission-sessions.ts)), so the line
@@ -159,9 +160,14 @@ first word the id of the row that it becomes, so it is one element from then on:
   ([`automatic-turns.ts`](../../../../server/modules/missions/runtime/automatic-turns.ts)), and its words are `automaticTurn.*` in `agent.json`.
 - **The status line** ([`MissionStatusLine`](components/MissionStatusLine.tsx), decided in [`mission-status.ts`](lib/mission-status.ts),
   pure): working, writing or thinking, what is true now and not the last tool, with the time of the turn. It is there from the moment
-  a message is sent until the last word is out.
+  a message is sent until the last word is out. Each word stays long enough to be read: what comes and goes before that is not said,
+  except that it is stopping and that there is no connection, which are said at once. A message that takes two seconds to reach the
+  server is said to be on its way. Its cases are in [`status-word-cases.json`](lib/__tests__/status-word-cases.json), for Companion too.
 - **Following the end** ([`follow-end.ts`](lib/follow-end.ts), [`useFollowEnd`](hooks/useFollowEnd.ts)): the end stays in view, in the same
-  frame, until any gesture upwards; whoever is reading above is not moved, and a button says how many messages are new.
+  frame, until the person goes up, with whatever they do it and however little: the wheel, the keys, the bar, the focus, a search. Whoever
+  is reading above is not moved, and a button says how many messages are new. A text that comes whole and does not fit is read from its
+  beginning: it is followed only until its first line is at the top, and there it lets go ([`followed.ts`](lib/followed.ts), pure; its
+  cases are in [`followed-cases.json`](lib/__tests__/followed-cases.json), which Companion follows too).
 - **Screen readers** hear one region ([`MissionAnnouncements`](components/MissionAnnouncements.tsx)): that the agent works, each thing said
   once it is whole, and how the turn ended. The transcript is a `role="log"` that is not live.
 
@@ -172,10 +178,13 @@ A word that arrives draws again only the message it is of.
 - **One commit for each frame**, of the open message and nothing else. Aggregates keep their identity while unchanged, so lists never
   re-render for a text. No React state per token in a WS handler: even a bailed-out `setState` is an urgent update that can starve
   the mission being opened. The text of a mission out of view is kept and wakes nobody.
-- **Opening.** Rows come in an interruptible render, the newest first, so a long history never blocks the switch
-  ([`drawn-rows.ts`](lib/drawn-rows.ts)). From 250 rows the older ones are in a virtual list
+- **Opening.** Rows come in an interruptible render, the newest first and then the ones before them a few at a time, so that a long
+  history never blocks the switch and no frame of it is long ([`drawn-rows.ts`](lib/drawn-rows.ts)). Every row that is drawn has its own
+  height from then on (no `content-visibility`): one that is a guess until it is near moves what is read when its turn comes, and WebKit,
+  which the app for Mac draws with, does not make up for it. From 250 rows the older ones are in a virtual list
   ([`MissionVirtualTranscript`](components/MissionVirtualTranscript.tsx), `@tanstack/react-virtual`), and the last ones, which grow and are
-  read most, always outside it: a mission opens at its end, whatever its length. Find-in-page and selection only see mounted rows.
+  read most, always outside it: a mission opens at its end, whatever its length. Find-in-page, selection and screen readers only have the
+  rows that are drawn, which is why that list does not begin earlier: opening costs the same with 60, 210 or 250.
 - **Revisits are instant.** The provider keeps a stale-while-revalidate snapshot of recent missions and exposes
   `prefetchConversation(id)` for sidebar hover and focus.
 - **Invariants** (guarded by [`streaming-store-regressions.test.tsx`](components/__tests__/streaming-store-regressions.test.tsx)): a read that
@@ -231,9 +240,18 @@ tests (`mobile-tests` row) renders as
 - What the agent asks is answered under the last thing said, when it works no more, not even on its own, or at any moment in a
   mode that steers. The reply names its question (`questionId`): one that comes late does not go, and the window says so and reads
   the mission again. What they have decided since by another way than the conversation (`answeredAt` of its mode) is asked no more.
+- Pictures are seen as pictures ([`AgentAttachments`](components/AgentAttachments.tsx)): small in the message of the person who
+  attached them, and where the agent says them when it shows one by the path of a file
+  ([`written-pictures.ts`](lib/written-pictures.ts)). Each has its place from the start, with one height, and pressing it opens it
+  whole. One that its message does not have says its name, and one of the internet is a link with its words: the page asks nobody for
+  what a text says. The cases are in [`written-picture-cases.json`](lib/__tests__/written-picture-cases.json), for Companion too.
+- A table that is wider than the conversation moves sideways in its own frame, which takes the focus then, so that the arrows
+  move it too ([`WrittenTable`](components/WrittenTable.tsx)).
 - The composer editor has a stable accessible name (`composer.ariaLabel`); the
   placeholder is visual only. A turn the agent runs on its own
   (`backgroundTurn`) makes the composer busy like a Desktop turn.
+- The composer is in the same place in every mission: the row of Git under it is there before what it says is known. What
+  goes away with the focus on it (Stop, the button to the end) gives it to the composer ([`useFocusToComposer`](hooks/useFocusToComposer.ts)).
 - In a mission of a project a busy send steers into the running turn at its next
   tool boundary (`takesWhatIsAdded` in [`mission-input.ts`](lib/mission-input.ts), the
   same rule as the server); `/queue` leaves it for the next turn, as in a mission

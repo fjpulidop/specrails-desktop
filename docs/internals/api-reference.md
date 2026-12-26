@@ -313,7 +313,7 @@ its title and star, archive, unarchive, branch, trash and restore.
 | POST | `/conversations/:id/send` | Send a message. It starts a turn; while one runs it reaches it (`deliveryMode: "steer"`) or waits for the next (`"queue"`). Without a `deliveryMode` it reaches it in a mission of a project and waits in one without; the answer says which |
 | PATCH/DELETE | `/conversations/:id/queue/:queueId` | Edit or remove a queued message |
 | POST | `/conversations/:id/queue/:queueId/steer` | Send a queued message into the running turn |
-| POST | `/conversations/:id/abort` | Stop the turn |
+| POST | `/conversations/:id/abort` | Stop the turn, and what waits behind it unless `keepQueue`. With `waitMs` (45 s at most) it answers when the turn has ended, with `status`: `stopped`, `over` (it had ended before), `stopping` (not yet) or `unconfirmed` (nobody knows) |
 | GET | `/conversations/:id/work/:workId` | The calls of a line of work, with their input and output; `404 work_not_here` where Core's journal of them is not |
 | PATCH | `/conversations/:id/messages/:messageId/intent` | Record the person's choice on a card |
 | POST | `/conversations/:id/side-questions` | "Ask about this": one answer with no tools |
@@ -333,6 +333,7 @@ its title and star, archive, unarchive, branch, trash and restore.
 | GET | `/active-turns` | Turns in flight (reconnect snapshot) |
 | POST | `/conversations/:id/messages/:messageId/workspace-plan/preview` / `apply` | Workspace setup plan of a message |
 | GET | `/session-hosts` | Core session hosts per scope (project or `global`) |
+| POST | `/session-hosts` | Start the host of `projectId` (null: of the missions with no project) while a message to its agent is being written. Answers `202` at once |
 | POST | `/session-hosts/:scope/retry` | Start a degraded host again |
 
 ## Project routes (`/api/projects/:projectId`)
@@ -379,6 +380,7 @@ not there, and the same can be done later.
 | POST | `/tickets/:id/record/agree` | The person's yes: accepted, saved and, with `then` `live` or `alone`, started (`save`: only saved). `{ then, seen, press?, decided?, engine? }`, with the `summary.intent.version` they had in front. `press`: a name for this press, the same however many times it is sent; one already known is answered with how the Spec stands, also after it was taken back. Answers the Spec with `started`, `queued`, `notStarted` (saved, but it could not start: why) or `kept` (nobody has read it yet, or it is being read; it goes on by itself when that ends, also if Specrails closes in between). `409`: `changed-since`, `not-sufficient` (a question only they can answer), `to-decide` with `needs` (nothing was done; the same again with `decided: true`) |
 | POST | `/tickets/:id/record/undo` | Take back the last thing they said, while nothing is done: an Intent again, or a saved Spec when only the start was apart. A yes that is kept stops waiting; with `{ waiting: true }`, only that. Taken back already, it answers how the Spec stands. `keptIn`: where what was in its checkouts is now (branches, or folders that stay); `held`: the plan it is a step of, which waits for them to launch it again. `409 being-built` once there is work |
 | POST | `/tickets/:id/record/ask-agent` | Send something of the card to the agent of its mission: `{ mark }`, or `{ text, question? \| decision? }` |
+| POST | `/tickets/:id/record/define-later` | Have what comes after the Intent (`record.later`) defined too: `{ text, language? }`, what the person asks for in their own words, said as theirs in its mission. Its agent writes those lines as the next steps of a plan that begins with this Intent, which does not change. `summary.rest` says how it stands: `{ state: offered \| writing \| failed, why? }`, absent when nothing comes after it or nobody can be asked. `409`: `not-an-intent`, `changed-since` (nothing comes after it any more), `invalid-state` (its mission takes no messages here) |
 | POST | `/tickets/:id/record/save` | Save the Intent as a Spec, with every criterion accepted, every question settled and no mark open |
 | POST | `/tickets/:id/record/accept` | Accept the criteria |
 | POST | `/tickets/:id/record/marks/:markId/dismiss` | Dismiss a reader's mark |
@@ -420,6 +422,7 @@ not there, and the same can be done later.
 | GET/POST | `/spec-chains/:chainId/agree` | The same as `/tickets/:id/record/agree`, for a whole plan at once: `then` is `alone` or `save`, `seen` the `intent.version` of the chain. All its Intents are saved, or none |
 | POST | `/spec-chains/:chainId/undo` | The whole plan as it was, or nothing. `{ waiting: true }` and `keptIn`, as for a Spec |
 | POST | `/spec-chains/:chainId/launch` / `hold` | Start or hold a chain |
+| POST | `/spec-chains/:chainId/discard` | Give it up in one act: the Spec being built stops, its Specs not closed are discarded and the chain is forgotten |
 | GET/POST | `/spec-chains/:chainId/merge`, POST `/spec-chains/:chainId/resolve` | The same as for a Spec, once every Spec of the chain has finished |
 | GET | `/conversations/:conversationId/plan` | The chain a mission planned, or `null` |
 
@@ -547,7 +550,7 @@ plus a few broadcast directly):
 | App | `desktop.attention_prefs`, `desktop.interface`, `desktop.cloud` (the whole cloud profiles view), `desktop.settings_changed` and `project.settings_changed` (settings that arrived from another computer), `providers.detected_changed`, `provider_quota.updated`, `subscription_usage.updated`, `core_update.progress`, `slots.state`, `inbox.changed` |
 | Specs | `ticket_created`, `ticket_updated`, `ticket_deleted`, `spec_record_updated`, `spec_chain_updated` |
 | Spending | `spending.invalidated` |
-| Missions | `agent_stream`, `agent_message`, `agent_done`, `agent_error`, `agent_tool`, `agent_tool_result`, `agent_title`, `agent_live`, `agent_favorite`, `agent_message_updated`, `agent_context_usage`, `agent_usage`, `agent_limit_continue`, `agent_network_wait`, `agent_plan_reminder`, `agent_conversation_created`, `agent_conversation_changed` (another computer continued it, or this one did), `agent_queued`, `agent_dequeued`, `agent_queue_cleared`, `agent_queue_edited`, `agent_queue_removed`, `agent_steered`, `agent_input_started`, `agent_input_receipt`, `agent_system_row`, `agent_session_renewal`, `agent_session_notice`, `agent_subagent`, `agent_resident_state`, `agent_sessions_host` |
+| Missions | `agent_stream`, `agent_message`, `agent_message_withdrawn`, `agent_done`, `agent_error`, `agent_tool`, `agent_tool_result`, `agent_title`, `agent_live`, `agent_favorite`, `agent_message_updated`, `agent_context_usage`, `agent_usage`, `agent_limit_continue`, `agent_network_wait`, `agent_plan_reminder`, `agent_conversation_created`, `agent_conversation_changed` (another computer continued it, or this one did), `agent_queued`, `agent_dequeued`, `agent_queue_cleared`, `agent_queue_edited`, `agent_queue_removed`, `agent_steered`, `agent_input_started`, `agent_input_receipt`, `agent_system_row`, `agent_session_renewal`, `agent_session_notice`, `agent_subagent`, `agent_resident_state`, `agent_sessions_host` |
 | Project | `project.agent_instructions_changed`, `background_process.started`, `background_process.exited`, `background_process.updated` |
 | Code explorer | `file.summary_updated`, `file.summary_failed`, `file.summary_skipped`, `file.story_updated` |
 | Plugins | `plugin.installed`, `plugin.uninstalled`, `plugin.health_changed`, `plugin.install_progress`, `plugin.prereq_install_progress`, `plugin.prereq_installed`, `plugin.headroom_progress`, `plugin.tapflow_status` |
@@ -555,14 +558,21 @@ plus a few broadcast directly):
 | Companion | `mobile.device_paired`, `mobile.device_revoked`, `mobile.device_updated`, `mobile.gateway_state`, `mobile.pair_code` |
 | MCP | `mcp.state`, `mcp.activity` |
 
+A row of a mission that has files, in an event or in `GET /conversations/:id`, says in `attachments` what each one is (`filename`,
+`mimeType`, `size`). One with `writtenAs` is a picture that the text of the row shows by its path, as the text says it.
+
 What the agent of a mission says and does along a turn, with the id of each piece, which is that of the row it becomes
 ([what a turn says and does](../../server/modules/missions/README.md#what-a-turn-says-and-does)):
 
 | Type | Says |
 |---|---|
-| `agent_stream` | `messageId`, `offset`, `delta`: these words go there in that message. A window that lacks what goes before reads the mission again |
+| `agent_stream` | `messageId`, `offset`, `delta`: these words go there in that message. A window that lacks what goes before reads the mission again. `attachments`, when the text shows one more picture by its path: the files of all that it shows by then; one that is not among them is not there |
 | `agent_tool`, `agent_tool_result` | A call began or ended: `workId`, `do` (its kind) and `work` (the group as it is now). Without `workId` the call is still being written |
 | `agent_message` | A row, whole: something said, the work of a group, or how the turn ended. One with the same id takes its place |
+| `agent_message_withdrawn` | What was growing in `messageId` was the error of the provider, not of the agent: it goes, and no row comes for it |
 
 Each has `turnId` and `origin` (`user`, `subagent`, `system`). They come in the order of what they tell: words, the row that closes
 them, the call. `GET /conversations/:id` gives the rows and, in `live`, what is open: `turn` (null when none runs) and `streamingText`.
+
+`agent_error` has `error` (what the provider said last), `code` ([why](../../server/modules/missions/README.md#why-a-turn-failed)) and
+`provider`; `stored` when a row of the conversation tells it, and `card` when a card does.

@@ -16,6 +16,7 @@ import { intentReaderDeps } from './intent-reader-deps'
 import { commandsToAccept } from './modules/harness/runtime/launch-commands'
 import { withTurn } from './modules/harness/runtime/start-build'
 import { acceptShownCommands, answerMerge, envOfRequest, mergePortsFor } from './project-router-tickets-build'
+import { stopFirst } from './project-router-tickets-shared'
 import { chainMergeView, mergeChain, resolveChain } from './modules/harness/runtime/spec-merge'
 import { DEFAULT_WAIT_MS, chainJobs, startOrJoin } from './modules/harness/runtime/running-jobs'
 import type { LocalTicket, SpecChainUpdatedMessage, SpecRecordUpdatedMessage, TicketUpdatedMessage } from './types'
@@ -155,7 +156,8 @@ export function registerSpecChainRoutes(deps: ProjectRoutesDeps): void {
   // POST /:projectId/spec-chains/:chainId/discard: the person gives the chain up; its Specs not closed are discarded and the chain is forgotten.
   router.post('/:projectId/spec-chains/:chainId/discard', (req: Request, res: Response) => {
     try {
-      const { chain, changes } = discardChain(changeAuthor(req), envOf(req), chainId(req))
+      const env = envOf(req), author = changeAuthor(req)
+      const { chain, changes } = discardChain(author, env, chainId(req), spec => { stopFirst(ctx(req), env, author, spec) })
       for (const change of changes) announceSpec(req, change)
       announce(req, chain, true)
       res.json({ discarded: changes.map(change => change.record.id) })

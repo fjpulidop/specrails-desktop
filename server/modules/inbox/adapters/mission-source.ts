@@ -30,7 +30,8 @@ const record = (value: unknown): Row => value && typeof value === 'object' && !A
 
 type CardProject = MissionCardHandle['project']
 
-function item(project: CardProject, row: { conversation_id: string; title: string | null }, card: InboxMissionCard, detail: string | null, at: string, version: string): InboxItem {
+/** No detail: the provider's own error is in English and says less than the card. Whoever shows it has the words. */
+function item(project: CardProject, row: { conversation_id: string; title: string | null }, card: InboxMissionCard, at: string, version: string): InboxItem {
   const title = oneLine(row.title, 80)
   return {
     id: inboxItemId(project.id, 'mission', card.id),
@@ -38,7 +39,7 @@ function item(project: CardProject, row: { conversation_id: string; title: strin
     projectName: project.name,
     kind: 'mission',
     ...(title ? { title } : { title: 'Untitled mission', untitled: true }),
-    detail,
+    detail: null,
     at,
     version,
     action: 'open-mission',
@@ -76,7 +77,7 @@ function readMissionCards(db: DbInstance, projects: readonly CardProject[], nowM
     const provider = typeof wait.provider === 'string' ? wait.provider : undefined
     const card: InboxMissionCard = { id: `${wait.key}:network-wait:0`, kind: 'network-wait', ...(provider ? { provider } : {}) }
     const resumes = typeof wait.resumes === 'number' ? wait.resumes : 0
-    out.get(project.id)!.push(item(project, row, card, oneLine(typeof wait.reason === 'string' ? wait.reason : null, 160), toIso(wait.since, nowIso), `network-wait:${wait.key}:${resumes}`))
+    out.get(project.id)!.push(item(project, row, card, toIso(wait.since, nowIso), `network-wait:${wait.key}:${resumes}`))
   }
   return out
 }

@@ -38,7 +38,8 @@
     "loadFailed": "Could not load attachment",
     "loadError": "Could not load attachment: {{error}}",
     "remove": "Remove {{name}}",
-    "elsewhere": "{{name}}: this file is on the computer it was attached on"
+    "elsewhere": "{{name}}: this file is on the computer it was attached on",
+    "notHere": "{{name}}: this picture is not here"
   },
   "maximize": "Maximize",
   "restore": "Restore",
@@ -49,6 +50,7 @@
   "emptyHint": "Ask anything about this project — the agent can read, plan Specs and launch rails.",
   "thinking": "Thinking…",
   "turnStatus": {
+    "sending": "Sending…",
     "writing": "Writing…",
     "working": "Working…",
     "stillThinking": "Still thinking…",
@@ -632,7 +634,13 @@
     "otherMission": "Another mission went on with it",
     "closed": "Specrails was closed while the agent was answering",
     "notStarted": "{{provider}} could not be started",
-    "noAnswer": "It ended without an answer"
+    "noAnswer": "It ended without an answer",
+    "stopUnconfirmed": "It did not answer when asked to stop, and may have gone on",
+    "notInstalled": "{{provider}} is not installed",
+    "exited": "{{provider}} closed before it finished",
+    "signedOut": "{{provider}} asks you to sign in",
+    "serviceDown": "{{provider}}’s service failed. Try again in a while.",
+    "refused": "{{provider}} declined to answer this"
   },
   "runStrip": {
     "decision": {
@@ -697,6 +705,7 @@
     "newMessages_one": "{{count}} new message",
     "newMessages_other": "{{count}} new messages",
     "toEnd": "Go to the end",
+    "wideTable": "Wide table, scrolls sideways",
     "emptyElsewhere": "No messages have arrived from there yet."
   },
   "message": {

@@ -8,7 +8,7 @@ import { PERSON } from '../../specs/domain/spec-history'
 import { changeSpec } from '../../specs/runtime/spec-records'
 import { softDeleteTicket } from '../../specs/runtime/ticket-trash'
 import type { BuildEnv } from './build-service'
-import { newsForTurn, newsWereRead, noteTold } from './intent-news'
+import { leavesUnsaid, newsForTurn, newsWereRead, noteTold } from './intent-news'
 import { presentIntent } from './intent-service'
 import { presentPlanStep, takePlanUp } from './plan-service'
 
@@ -86,5 +86,27 @@ describe('the news a turn begins with', () => {
     expect(newsForTurn(env, 'other')).toBe(`On the card since your last turn: They agreed to Spec ${alone}, and it is built on its own, in another conversation. What they ask about it from now on is an amendment of that Spec, not a new Intent.`)
     newsWereRead(env, 'other', true)
     expect(newsForTurn(env, 'other')).toBe('')
+  })
+})
+
+describe('what comes after an Intent', () => {
+  const define = (later: string[], id?: number): SpecRecord => {
+    const { record } = presentIntent(PERSON, env, { conversationId: 'conv', ...(id === undefined ? {} : { id }) }, { title: 'Export', problem: 'P', outcome: 'O', criteria: [{ text: 'It is there.' }], later, keep: true }, 'agent')
+    noteTold(env, record)
+    return record
+  }
+  it('is still to be said after each call of the turn that wrote it, and not once that turn has ended', () => {
+    const { id, ...record } = define(['Export to PDF.'])
+    expect(leavesUnsaid(env, { ...record, id })).toBe(true)
+    expect(leavesUnsaid(env, define(['Export to PDF.'], id))).toBe(true)
+    newsWereRead(env, 'conv', true)
+    expect(leavesUnsaid(env, define(['Export to PDF.'], id))).toBe(false)
+    expect(leavesUnsaid(env, define(['Export to PDF.', 'Send it by mail.'], id))).toBe(true)
+  })
+  it('is still to be said when that turn was cut, and has nobody to be said to once they agreed to it', () => {
+    const record = define(['Export to PDF.'])
+    newsWereRead(env, 'conv', false)
+    expect(leavesUnsaid(env, record)).toBe(true)
+    expect(leavesUnsaid(env, { ...record, state: 'saved' })).toBe(false)
   })
 })

@@ -46,7 +46,7 @@ export const pt: SceneTexts = {
       conflictSays: 'Alguém alterou a mesma barra em main. Trago isso para o branch e mantenho as duas alterações.',
       conflictReady: 'O conflito está resolvido: os dois botões estão na barra e os testes passam. Está entregue de novo, no mesmo pull request.',
     },
-    anything: 'Isto é uma demonstração, por isso as minhas respostas já estão escritas. O resto é real: abra o Intent, escolha a outra resposta, altere uma decisão e prima «Construir agora» ou «Que se construa sozinho».',
+    anything: 'Isto é uma demonstração, por isso as minhas respostas já estão escritas. O resto é real: abra o Intent, escolha a outra resposta, altere uma decisão e prima «Construir agora» ou «Deixá-lo construir sozinho».',
     others: ['Pesquisa mais rápida na página de encomendas', 'Tema escuro para o site público'],
   },
   rails: {

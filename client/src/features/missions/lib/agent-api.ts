@@ -52,7 +52,8 @@ export interface AgentContextUsage {
   compacted?: boolean
 }
 
-export type AgentDeliveryReceipt = 'sent' | 'received' | 'read'
+/** `sending`: this window has sent it, and nobody has said yet that it got there. */
+export type AgentDeliveryReceipt = 'sending' | 'sent' | 'received' | 'read'
 
 export interface AgentMessage {
   source_message_id?: string
@@ -62,6 +63,8 @@ export interface AgentMessage {
   role: 'user' | 'assistant' | 'system'
   content: string
   attachment_ids?: string[]
+  /** What each of them is. Absent in a message that has just come from another window or a phone. */
+  attachments?: AgentAttachment[]
   /** The names of the files it had on the computer it was written on. They are only there. */
   remote_files?: string[]
   context_refs?: AgentContextReference[]
@@ -105,6 +108,8 @@ export interface AgentPendingMessage {
   text: string
   contextRefs?: AgentContextReference[]
   attachmentIds?: string[]
+  /** What each of them is, in one that this window has just sent. */
+  attachments?: AgentAttachment[]
   deliveryMode?: 'queue' | 'steer'
   /** A steer the person sent with Interrupt (Intent): it cuts the running turn. */
   interrupt?: boolean
@@ -121,9 +126,9 @@ export interface AgentLiveTurn {
   startedAt: string
   /** The provider does not answer and its process tries again. */
   isRetrying?: boolean
-  /** The text of a `said` one travels beside the turn. `now`: the newest of the calls that run. */
+  /** The text of a `said` one travels beside the turn; `attachments`: the pictures that it shows. `now`: the newest of the calls that run. */
   piece:
-    | { kind: 'said'; id: string; startedAt: string }
+    | { kind: 'said'; id: string; startedAt: string; attachments?: AgentAttachment[] }
     | { kind: 'work'; id: string; startedAt: string; work: TurnWork; now: { toolId: string; tool: string; do?: WorkKind; input?: string; startedAt: string } | null }
     | null
 }
@@ -176,6 +181,8 @@ export interface AgentAttachment {
   mimeType: string
   size: number
   addedAt: string
+  /** A picture that the text of its message shows by the path of a file: the path, as the text says it. */
+  writtenAs?: string
 }
 
 export interface AgentContextReference {
@@ -368,6 +375,11 @@ export async function stopMissionSubagents(conversationId: string, subagentIds?:
 /** Retry a Core session host scope that degraded (e.g. after closing another Desktop instance). */
 export async function retryAgentSessionHost(scope: string): Promise<{ host: { scope: string; status: string; detail: string | null; code: string | null } }> {
   return requestJson(`${base}/session-hosts/${encodeURIComponent(scope)}/retry`, { method: 'POST' })
+}
+
+/** Has the session host of a project open before the message that is being written needs it. */
+export async function startAgentSessionHost(projectId: string | null): Promise<void> {
+  await requestJson(`${base}/session-hosts`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId }) })
 }
 
 export async function getAgentActiveTurns(): Promise<AgentActiveTurnsSnapshot> {

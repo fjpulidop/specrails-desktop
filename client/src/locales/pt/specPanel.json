@@ -142,6 +142,13 @@
     "decidedLater": "Decido-o ao construir",
     "seeing": "Como o vai ver: {{how}}",
     "later": "O que vem depois",
+    "defineLater": "Definir também isto",
+    "laterAsked": "Defina também isto:",
+    "laterWriting": "A ser escrito, como os passos seguintes do plano. Entretanto, pode aceitar o que já existe.",
+    "laterNotWritten": "Não foi possível escrevê-lo.",
+    "laterStopped": "Não foi escrito: o agente foi parado.",
+    "laterUnfinished": "Não está tudo escrito. O que o agente diz está na conversa.",
+    "restWriting": "Os passos seguintes estão a ser escritos.",
     "base": {
       "behind_one": "A sua pasta está {{count}} commit atrás de {{ref}}. Isto foi definido, e será construído, sobre o que {{ref}} tem agora.",
       "behind_other": "A sua pasta está {{count}} commits atrás de {{ref}}. Isto foi definido, e será construído, sobre o que {{ref}} tem agora.",
@@ -200,7 +207,7 @@
     },
     "agree": {
       "live": "Construir agora",
-      "alone": "Que se construa sozinho",
+      "alone": "Deixá-lo construir sozinho",
       "save": "Só guardar",
       "plan": "Construir o plano",
       "inTurn": "Construir quando chegar a sua vez",
@@ -256,7 +263,7 @@
       "asks": "«{{action}}» não teve seguimento: tem uma pergunta para si. Responda-lhe e prima de novo",
       "unread": "«{{action}}» não teve seguimento: não foi possível lê-lo. Prima de novo para que seja lido outra vez",
       "decide": "«{{action}}» não teve seguimento: há algo a decidir antes de começar. Prima de novo e verá o que é",
-      "building": "«{{action}}» não teve seguimento: esta missão está a construir outra Spec. Entregue-a primeiro, ou deixe que este se construa sozinho",
+      "building": "«{{action}}» não teve seguimento: esta missão está a construir outra Spec. Entregue-a primeiro, ou deixe este para o agente construir sozinho",
       "refused": "«{{action}}» não teve seguimento: {{reason}}"
     },
     "step": {
@@ -609,13 +616,13 @@
   "build": {
     "prompt": "Guardada. Construa-a com o agente, ou deixe o agente construí-la sozinho.",
     "live": "Construir agora",
-    "alone": "Que se construa sozinha…"
+    "alone": "Deixá-lo construir sozinho…"
   },
   "launch": {
     "moreRules": "Mais regras",
     "forProject": "Usar também estas regras nas próximas Specs deste projeto",
     "title": {
-      "launch": "Que se construa sozinha, num rail",
+      "launch": "Deixá-lo construir sozinho, num rail",
       "relaunch": "Relançar com mais margem",
       "rules": "As regras desta Spec"
     },
@@ -745,6 +752,7 @@
     "place": "{{name}} · {{position}}/{{total}}",
     "waitsFor": "Espera por #{{id}}",
     "heldBySpecrails": "O Specrails pô-la em pausa: {{reason}}",
+    "startFailed": "#{{id}} não conseguiu começar. {{reason}}",
     "heldHint": "Nada de novo arranca até ser lançada de novo. Uma Spec que já está a trabalhar continua.",
     "stoppedAt": "#{{id}} parou. As Specs seguintes esperam até que continue.",
     "asksAt": "É a vez de #{{id}}, e antes de ser construída precisa de algo seu. Abra-a: a cadeia continua a partir daí.",

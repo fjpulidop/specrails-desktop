@@ -36,6 +36,15 @@ function app(onPersonMessage?: (id: string) => void) {
   return server
 }
 
+describe('a question that they answered by another way', () => {
+  it('is told with the mission: since when, and nothing when they decided nothing', async () => {
+    const [asked, other] = [1, 2].map(() => createAgentConversation(db, { provider: 'claude', model: 'haiku' }).id) as [string, string], server = express()
+    server.use('/api/agent', createAgentChatRouter({ manager, desktopDb: db, answeredAt: id => id === asked ? '2026-12-22T11:00:00.000Z' : undefined }))
+    expect((await request(server).get(`/api/agent/conversations/${asked}`)).body.answeredAt).toBe('2026-12-22T11:00:00.000Z')
+    expect((await request(server).get(`/api/agent/conversations/${other}`)).body).not.toHaveProperty('answeredAt')
+  })
+})
+
 describe('mission plan reminder routes', () => {
   it('reads the defaults with nothing configured, changes one field, resets, and reports the mission in GET', async () => {
     const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
@@ -192,5 +201,16 @@ describe('send', () => {
     expect(abort).toHaveBeenLastCalledWith(conversation.id, { keepQueue: true })
     await stop()
     expect(abort).toHaveBeenLastCalledWith(conversation.id, { keepQueue: false })
+  })
+
+  it('says how the stop ended to whoever waits for it, and nothing of it to who does not', async () => {
+    const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' }), how = vi.spyOn(manager, 'howItStops').mockResolvedValue('unconfirmed')
+    const abort = vi.spyOn(manager, 'abort').mockReturnValue(true), stop = async (body?: object) => (await request(app()).post(`/api/agent/conversations/${conversation.id}/abort`).send(body)).body
+    expect(await stop({ waitMs: 90_000 })).toEqual({ aborted: true, status: 'unconfirmed' })
+    expect(how).toHaveBeenLastCalledWith(conversation.id, 45_000)
+    expect([await stop(), await stop({ waitMs: 0 }), await stop({ waitMs: 'x' })]).toEqual(Array(3).fill({ aborted: true }))
+    abort.mockReturnValue(false)
+    expect(await stop({ waitMs: 1_000 })).toEqual({ aborted: false })
+    expect(how).toHaveBeenCalledTimes(1)
   })
 })

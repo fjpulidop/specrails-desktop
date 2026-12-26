@@ -6,6 +6,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExtern
 import { useTranslation } from 'react-i18next'
 import { WandSparkles } from 'lucide-react'
 import { OverflowActions, type OverflowActionItem } from '../../../../components/ui/overflow-actions'
+import { cn } from '../../../../lib/utils'
 import { useChainBuiltElsewhere } from '../../hooks/useBuiltElsewhere'
 import { useAgreeDecided, useAgreementOf, useIsChanging, useTakeBack } from '../../hooks/useAgreement'
 import { useFirstBuild } from '../../hooks/useFirstBuild'
@@ -205,9 +206,9 @@ export function PlanCard({ projectId, chain, onOpenSpec }: { projectId: string; 
     const cards = records.filter((record) => carefulOf(record).includes(text)).map(({ id }) => `${projectId}:${id}`), part = [`careful:${text}`, text] as const
     return { text, fresh: cards.every((card) => freshOf(card, part)) ? 'new' as const : null, own: cards.every((card) => isLeftBy(card, part)) }
   })
-  const slot = (kind: 'asked' | 'later' | 'decisions', id: number) => <div key={id} id={`${list}-${kind}-${id}`} data-step={id} className="min-w-0 empty:hidden" />
+  const slot = (kind: 'asked' | 'later' | 'decisions' | 'after', id: number) => <div key={id} id={`${list}-${kind}-${id}`} data-step={id} className="min-w-0 empty:hidden" />
   // Those of the step it starts with are always in front. One of another step that everything has come to wait for says so.
-  const placesOf = (id: number) => ({ questions: id === starts ? `${list}-asked-${id}` : showsLater ? `${list}-later-${id}` : undefined, decisions: showsDecisions ? `${list}-decisions-${id}` : undefined })
+  const placesOf = (id: number) => ({ questions: id === starts ? `${list}-asked-${id}` : showsLater ? `${list}-later-${id}` : undefined, decisions: showsDecisions ? `${list}-decisions-${id}` : undefined, later: `${list}-after-${id}` })
   const firstOf = (id: number): number | null => readOnly ? null : (own[0] ?? (needsAll ? others[0] : undefined))?.id === id ? (own[0] ?? others[0])!.first : null
   const laterWords = [t('card.step.later', { count: laterAsked.length }), ...(waiting === laterAsked.length ? [t('card.step.laterWait', { count: waiting })] : waiting ? [] : [t('card.step.laterGo', { count: laterAsked.length })])].join(' · ')
 
@@ -241,6 +242,8 @@ export function PlanCard({ projectId, chain, onOpenSpec }: { projectId: string; 
           </li>
         ) })}
       </ol>
+      {/* What comes after the plan, and after any step while the rest is being written. */}
+      <div className={cn('flex min-w-0 flex-col gap-3', !records.some(({ later }) => later?.length) && 'hidden')}>{records.map(({ id }) => slot('after', id))}</div>
       <Part title={t('card.questions')} hidden={!questions.get(starts ?? NaN)?.theirs.length}>{starts !== undefined && slot('asked', starts)}</Part>
       {(later.length > 0 || listed > 0) && (
         <div className="flex min-w-0 flex-col gap-1">

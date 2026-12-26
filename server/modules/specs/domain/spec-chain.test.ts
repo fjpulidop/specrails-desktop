@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CHAIN_LIMITS, SpecChainError, chainListOrder, chainOfSpec, chainPlace, chainProgress, chainStep, changeChain, finishChain, holdAgain, holdChain, holdForClosedPullRequest, launchChain, mayTakeBackInChain, memberFinished, newChain, personStartRefusal, reopenChain, type ChainMember, type SpecChain } from './spec-chain'
+import { CHAIN_LIMITS, SpecChainError, adoptChain, chainListOrder, chainOfSpec, chainPlace, chainProgress, chainStep, changeChain, finishChain, holdAgain, holdChain, holdForClosedPullRequest, holdForStart, launchChain, mayTakeBackInChain, memberFinished, newChain, personStartRefusal, reopenChain, type ChainMember, type SpecChain } from './spec-chain'
 
 const T0 = '2026-12-19T10:00:00.000Z', T1 = '2026-12-19T11:00:00.000Z'
 const member = (id: number, state: ChainMember['state'], over: Partial<ChainMember> = {}): ChainMember => ({ id, title: `Spec ${id}`, state, ...over })
@@ -159,6 +159,18 @@ describe('a chain of Specs', () => {
     expect(changeChain(make(members.slice(2)), { specs: [5, 3] }, find, taken, T1).specs).toEqual([5, 3])
   })
 
+  it('of a mission may begin with a Spec that is under way, and takes more Intents while it is built', () => {
+    const members = [member(1, 'building'), member(2, 'intent'), member(3, 'intent'), member(4, 'delivered')], { find, taken } = world(members)
+    const plan = newChain('K1', { name: 'Customers', specs: [1, 2], conversationId: 'conv' }, find, taken, T0)
+    expect(plan.specs).toEqual([1, 2])
+    const running = adoptChain(plan, members.slice(0, 2), T0)!
+    expect(changeChain(running, { specs: [1, 2, 3] }, find, taken, T1)).toMatchObject({ state: 'running', specs: [1, 2, 3] })
+    // Only what it begins with: work with a branch of its own goes nowhere else, and one put together by hand takes none.
+    expect(code(() => newChain('K1', { name: 'Customers', specs: [2, 1], conversationId: 'conv' }, find, taken, T0))).toBe('invalid-state')
+    expect(code(() => changeChain(running, { specs: [1, 2, 4] }, find, taken, T1))).toBe('invalid-state')
+    expect(code(() => newChain('K1', { name: 'Customers', specs: [1, 2] }, find, taken, T0))).toBe('invalid-state')
+  })
+
   it('orders what is left to build also when one that was never built stands before what has begun', () => {
     const members = [member(1, 'closed'), member(2, 'discarded'), member(3, 'building', { mode: 'alone' }), member(4, 'saved'), member(5, 'saved')]
     const { find, taken } = world(members), before = members.map(({ id }) => member(id, 'saved')), chain = launchChain(make(before), before, T0)
@@ -227,6 +239,15 @@ describe('a chain of Specs', () => {
     expect(again.heldReason).toBeUndefined()
     expect(holdChain(running, T1).heldReason).toBeUndefined()
     expect(finishChain(running, T1)).toMatchObject({ state: 'done', doneAt: T1 })
+  })
+
+  it('held because one of its Specs could not start, says which one and what refused it until it goes on', () => {
+    const members = [member(1, 'saved'), member(2, 'saved')], running = launchChain(make(members), members, T0)
+    const held = holdForStart(running, T1, { spec: 2, reason: 'This repository has no commits yet.', code: 'repository_has_no_commits', details: [] })
+    expect(held).toMatchObject({ state: 'held', heldReason: 'Spec #2 could not be started: This repository has no commits yet.', heldStart: { spec: 2, reason: 'This repository has no commits yet.', code: 'repository_has_no_commits' }, updatedAt: T1 })
+    expect(held.heldStart).not.toHaveProperty('details')
+    expect(holdForStart(running, T1, { spec: 1, reason: 'x'.repeat(5000), details: ['#1'] }).heldStart).toEqual({ spec: 1, reason: 'x'.repeat(1000), details: ['#1'] })
+    for (const after of [launchChain(held, members, T1), holdForClosedPullRequest(held, T1), reopenChain(held, members, T1)]) expect(after).not.toHaveProperty('heldStart')
   })
 
   it('is listed with what waits for the person first, what finished last, and the newest change first within each', () => {

@@ -46,8 +46,8 @@ interface PlanStepProps {
   /** The card of the plan, and whether the person can see it. */
   root: RefObject<HTMLElement | null>
   inFront: boolean
-  /** The ids of the elements where what it asks, and what it decided, are shown. Without one, it is in the step itself, once it is open. */
-  places: { questions?: string; decisions?: string }
+  /** The ids of the elements where what it asks, what it decided and what comes after it are shown. Without one, it is in the step itself, once it is open. */
+  places: { questions?: string; decisions?: string; later: string }
   /** The plan starts with it: what it asks is in a list of its own, that does not have to say of which step. */
   begins: boolean
   /** Which of the two each question goes to. */
@@ -91,14 +91,14 @@ function Step({ projectId, specId, step, place, planId, root, inFront, places, b
     return () => { all.delete(specId) }
   }, [steps, specId, acts.settle, fresh.seeAll])
   useUnplaced(acts.drafts.unplaced, useGoTo(root), `[data-spec-id="${specId}"]`)
-  const [slots, setSlots] = useState<{ questions: HTMLElement | null; decisions: HTMLElement | null }>({ questions: null, decisions: null })
+  const [slots, setSlots] = useState<{ questions: HTMLElement | null; decisions: HTMLElement | null; later: HTMLElement | null }>({ questions: null, decisions: null, later: null })
   useLayoutEffect(() => {
     const at = (id: string | undefined): HTMLElement | null => id === undefined ? null : document.getElementById(id)
-    setSlots({ questions: at(places.questions), decisions: at(places.decisions) })
-  }, [places.questions, places.decisions])
+    setSlots({ questions: at(places.questions), decisions: at(places.decisions), later: at(places.later) })
+  }, [places.questions, places.decisions, places.later])
   const { outcome } = asAgreed(record), { theirs, aside } = asked(record), asksHere = places.questions === undefined
   // On its name: its place, and what is new inside while it is closed. What the plan has below says it there, and its drawing is always in sight.
-  const inside = open ? [] : cardParts(record).map(([part]) => part).filter((part) => !/^((question|answer|decision|careful):|sketch$)/.test(part)), is = place ?? freshest(fresh, inside)
+  const inside = open ? [] : cardParts(record).map(([part]) => part).filter((part) => !/^((question|answer|decision|careful):|(sketch|later)$)/.test(part)), is = place ?? freshest(fresh, inside)
   /** Why it is worth doing is missing, and it is asked for in its place: also while they write it, whoever writes it first. */
   const asksProblem = !readOnly && (!record.problem.trim() || (fields.has('problem') && cardDrafts.read(projectId, specId, 'problem')?.was === ''))
   // What the plan does not say already: its questions are in the list of all of them.
@@ -140,7 +140,6 @@ function Step({ projectId, specId, step, place, planId, root, inFront, places, b
             {asksHere && <CardQuestions questions={theirs} record={record} fresh={fresh} first={first} readOnly={readOnly} />}
             <CardCriteria record={record} fresh={fresh} answered={asksHere ? theirs : undefined} readOnly={readOnly} />
             <CardCompletes record={record} fresh={fresh} />
-            <CardLater record={record} fresh={fresh} />
             {places.decisions === undefined && <CardDecisions record={record} aside={aside} fresh={fresh} readOnly={readOnly} />}
             <CardSeeing record={record} fresh={fresh} />
             <SpecRepositories projectId={projectId} record={record} readOnly={readOnly} card={{ acts, fresh }} />
@@ -151,6 +150,7 @@ function Step({ projectId, specId, step, place, planId, root, inFront, places, b
         )}
         {slots.questions && createPortal(<CardQuestions questions={theirs} fresh={fresh} first={first} step={begins ? undefined : step} readOnly={readOnly} heading={false} />, slots.questions)}
         {slots.decisions && createPortal(<CardDecisions record={record} aside={aside} fresh={fresh} step={step} readOnly={readOnly} heading={false} />, slots.decisions)}
+        {slots.later && createPortal(<CardLater projectId={projectId} record={record} rest={standing.summary.rest} fresh={fresh} readOnly={readOnly} />, slots.later)}
       </li>
     </ActsProvider>
   )

@@ -130,6 +130,11 @@ export interface SpecRecord {
   savedAt?: string
 }
 
+/**
+ * What comes after an Intent, defined too when the person asks for it: its agent writes those lines as the steps that follow
+ * it. `writing`: also of one that is saved, or being built. `failed`: it was not written, for `why`; they can ask again.
+ */
+export interface RestOfPlan { state: 'offered' | 'writing' | 'failed'; why?: ReadingFailure | 'stopped' | 'unfinished' }
 export interface SpecSummary {
   id: number
   state: SpecState
@@ -147,9 +152,13 @@ export interface SpecSummary {
   /** Saved, and its building is being started this way. */
   starting?: SpecMode
   delivery?: { prUrl?: string; withOpenFindings?: boolean }
+  /** When they last decided what its agent may have asked them: what it had asked before is answered. */
+  decidedAt?: string
   missing?: string[]
   /** Only while it is an Intent. */
   intent?: IntentView
+  /** What comes after an Intent, defined too. Absent: nothing comes after it, or nobody can be asked for it here. */
+  rest?: RestOfPlan
 }
 /** The Spec of a conversation. `plan`: it went to another conversation, and the whole plan it is a step of with it. `beside`: the other Intents that the conversation is defining. */
 export interface ConversationSpec { id: number; state: SpecState; summary: SpecSummary; plan?: { id: string; name: string; conversationId: string }; beside?: SpecSummary[] }
@@ -209,6 +218,8 @@ export interface SpecStanding {
   usage?: SpecUsage
   lastVerification?: LastVerification
   standing?: RailStanding
+  /** What it is by now, as the news of its change said: all the rest is from before, until it is read again. */
+  now?: SpecState
   delivering: boolean
   /** An Intent: something in it has not been read by Auto Check (all of it, or what changed since). */
   unread?: boolean
@@ -380,6 +391,8 @@ export interface SpecChain {
   builtBy?: { provider: string; model?: string; effort?: string }
   /** Why Specrails itself held it. */
   heldReason?: string
+  /** Held because one of its Specs could not be started: which one, and what refused it. */
+  heldStart?: { spec: number } & NotStartedWhy
   createdAt: string
   updatedAt: string
   launchedAt?: string

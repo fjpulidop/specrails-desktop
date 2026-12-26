@@ -4,7 +4,7 @@ Uma cadeia são várias Specs guardadas, por ordem, lançadas de uma vez. São c
 
 ## Criar uma cadeia
 
-- **A partir de um plano.** Numa missão, o agente pode apresentar vários Intents por ordem. **Construir o plano** aceita-os todos e começa pelo primeiro, nessa missão, consigo; os outros seguem como uma cadeia. **Que se construa sozinho** constrói-os todos num rail, e **Só guardar** deixa a cadeia pronta a lançar.
+- **A partir de um plano.** Numa missão, o agente pode apresentar vários Intents por ordem. **Construir o plano** aceita-os todos e começa pelo primeiro, nessa missão, consigo; os outros seguem como uma cadeia. **Deixá-lo construir sozinho** constrói-os todos num rail, e **Só guardar** deixa a cadeia pronta a lançar.
 - **À mão.** Numa Spec guardada, escolha **Adicionar a uma cadeia…** e escolha uma **Cadeia** ou uma **Nova cadeia** com o seu nome.
 
 As cadeias aparecem por cima dos [rails](1-live-or-alone.md#rails-list), cada uma como um cartão: as suas Specs por ordem, quantas estão terminadas e em que ponto está (**Guardada**, **A trabalhar**, **À espera das suas verificações**, **Precisa da sua resposta**, **Uma Spec parou**, **Em pausa** ou **Terminada**). Cada Spec mostra o seu lugar, como **2/3**, e a que está à espera diz **Espera por #12**. Uma Spec num rail mostra na sua linha o que a lista de rails mostra (em que ponto está o seu rail, a última linha do supervisor, o tempo e o gasto), e não volta a aparecer na lista por baixo.

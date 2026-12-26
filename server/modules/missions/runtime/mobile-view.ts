@@ -15,8 +15,8 @@ import { MISSION_PLAN_KIND, parseMissionPlanRow } from './mission-plan'
  * inputs and arbitrary context metadata never cross.
  */
 
-/** What a message's attachment looks like to the phone: no stored name or path. */
-interface MobileAttachmentView { id: string; name: string; mimeType: string; size: number }
+/** What a message's attachment looks like to the phone: no stored name or path. `writtenAs`: the picture is seen in the text, where it says this. */
+interface MobileAttachmentView { id: string; name: string; mimeType: string; size: number; writtenAs?: string }
 type MobileAttachmentLookup = (attachmentId: string) => MobileAttachmentView | null
 
 const ID = /^[A-Za-z0-9_-]{1,160}$/
@@ -32,7 +32,7 @@ export function mobileAttachmentView(conversationId: string, attachmentId: strin
   try {
     const meta = attachmentManager.getAgentMeta(conversationId, attachmentId)
     if (!meta) return null
-    return { id: meta.id, name: String(meta.filename).split(/[\\/]/).pop() ?? '', mimeType: meta.mimeType, size: meta.size }
+    return { id: meta.id, name: String(meta.filename).split(/[\\/]/).pop() ?? '', mimeType: meta.mimeType, size: meta.size, ...(meta.writtenAs ? { writtenAs: meta.writtenAs } : {}) }
   } catch { return null }
 }
 

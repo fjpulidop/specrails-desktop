@@ -167,9 +167,12 @@ const isRail = (record: SpecRecord): boolean => record.mode === 'alone' && (reco
 export function workedHere(env: Pick<BuildEnv, 'projectHome' | 'ownership'>, record: SpecRecord): boolean {
   return !env.ownership || (env.ownership.builds({ spec: record.id }) && !!checkoutsInUse(env.projectHome, record.id))
 }
-/** It has one of the places there are, or the next one that is free: it was started just now. One in line, or held by a limit before it began, has none. */
+/**
+ * It has one of the places there are, or the next one that is free: it was started just now. One in line, or held by a limit before
+ * it began, has none; nor has one that was delivered with no pull request to watch, which the next pass only writes down as finished.
+ */
 export function hasPlace(env: Pick<BuildEnv, 'projectHome' | 'ownership'>, record: SpecRecord): boolean {
-  if (!isRail(record) || !workedHere(env, record)) return false
+  if (!isRail(record) || !workedHere(env, record) || (record.state === 'delivered' && !deliveredPullRequests(record).length)) return false
   const state = readRailState(env, record.id)
   return !state || (!state.finished && (state.started || !state.waiting))
 }
@@ -284,6 +287,8 @@ export async function superviseRails(ports: RailPorts, onlyWaiting = false): Pro
       }
       state = { ...state, finished: true, waiting: undefined, log: log(action.why === 'passing' ? 'finished' : action.why === 'budget' ? 'ended-budget' : action.why === 'mission' ? 'ended-mission' : 'ended-failure', undefined, action.why === 'passing' && ci?.state !== 'none' ? undefined : ci?.state) }
     }
+    // The place it leaves is for the next one in line, in this same pass.
+    if (record.mode === 'alone' && state.started && (state.finished || state.log.at(-1)?.code === 'stopped')) working--
     const said = state.log.at(-1)
     states.set(rail, state)
     writeRailState(env, record.id, state)

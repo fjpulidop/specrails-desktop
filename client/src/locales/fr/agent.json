@@ -38,7 +38,8 @@
     "loadFailed": "Impossible de charger la pièce jointe",
     "loadError": "Impossible de charger la pièce jointe : {{error}}",
     "remove": "Retirer {{name}}",
-    "elsewhere": "{{name}} : ce fichier est sur l’ordinateur où il a été joint"
+    "elsewhere": "{{name}} : ce fichier est sur l’ordinateur où il a été joint",
+    "notHere": "{{name}} : cette image n’est pas ici"
   },
   "maximize": "Agrandir",
   "restore": "Restaurer",
@@ -49,6 +50,7 @@
   "emptyHint": "Posez n’importe quelle question sur ce projet — l’agent peut lire, planifier des Specs et lancer des rails.",
   "thinking": "Réflexion…",
   "turnStatus": {
+    "sending": "Envoi…",
     "writing": "Rédaction…",
     "working": "Travail en cours…",
     "stillThinking": "Réflexion toujours en cours…",
@@ -632,7 +634,13 @@
     "otherMission": "Une autre mission a pris la suite",
     "closed": "Specrails a été fermé pendant la réponse",
     "notStarted": "{{provider}} n’a pas pu démarrer",
-    "noAnswer": "Terminé sans réponse"
+    "noAnswer": "Terminé sans réponse",
+    "stopUnconfirmed": "Pas de réponse à la demande d’arrêt : il a pu continuer",
+    "notInstalled": "{{provider}} n’est pas installé",
+    "exited": "{{provider}} s’est fermé avant d’avoir fini",
+    "signedOut": "{{provider}} vous demande de vous connecter à votre compte",
+    "serviceDown": "Le service de {{provider}} a échoué. Réessayez dans un moment.",
+    "refused": "{{provider}} a refusé de répondre à cela"
   },
   "runStrip": {
     "decision": {
@@ -697,6 +705,7 @@
     "newMessages_one": "{{count}} nouveau message",
     "newMessages_other": "{{count}} nouveaux messages",
     "toEnd": "Aller à la fin",
+    "wideTable": "Tableau large, défile horizontalement",
     "emptyElsewhere": "Aucun message n’est encore arrivé de là-bas."
   },
   "message": {

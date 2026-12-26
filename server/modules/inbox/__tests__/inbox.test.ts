@@ -13,8 +13,10 @@ import { purgeTrashedTicket, restoreTicket, softDeleteTicket } from '../../specs
 import { storeVerification } from '../../harness/runtime/spec-workspace'
 import { specJobs, startOrJoin } from '../../harness/runtime/running-jobs'
 import { presentIntent } from '../../harness/runtime/intent-service'
+import { setDefiningHost } from '../../harness/runtime/harness-hosts'
 import { noteUnderWay } from '../../harness/runtime/intent-shown'
 import { dropKept, forgetLapsed, keepAgreement, noteLapsed } from '../../harness/runtime/kept-agreements'
+import { askForRest, restNotWritten } from '../../harness/runtime/rest-service'
 import type { BuildEnv } from '../../harness/runtime/build-service'
 import type { ConversationFactsReader } from '../../harness/runtime/rail-view'
 import { collectInbox } from '../application'
@@ -182,6 +184,10 @@ describe('inbox projection: Specs', () => {
       id: inboxItemId('p1', 'chain', 'K1'), kind: 'chain', action: 'open-chain', subjectId: 'K1', title: 'Checkout', detail: 'The machine has no room for another build.', conversationId: 'conv-plan', specId: a,
       chain: { id: 'K1', name: 'Checkout', standing: 'held', heldReason: 'The machine has no room for another build.', current: a, done: 0, total: 2 },
     })])
+    // One of its Specs that could not start: which one and what refused it, for whoever words it.
+    const heldStart = { spec: a, reason: 'This repository has no commits yet.', code: 'repository_has_no_commits' }
+    writeSpecChain(env.projectHome, { id: 'K1', name: 'Checkout', specs: [a, b], state: 'held', heldReason: `Spec #${a} could not be started: ${heldStart.reason}`, heldStart, createdAt: iso(-60_000), updatedAt: iso(-30_000) } as never)
+    expect(specItems()[0].chain).toMatchObject({ standing: 'held', heldStart })
   })
 
   it('lists a chain stopped on one of its Specs only when others wait behind it', () => {
@@ -256,6 +262,25 @@ describe('inbox projection: Intents', () => {
     expect(specItems()).toEqual([expect.objectContaining({ kind: 'intent', detail: 'Who may export?', intent: { stage: 'asks', asks: 2, first: { question: 1, asked: 'Who may export?', options: ['Everybody', 'The owner'] } } })])
   })
 
+  it('says that what comes after one can be defined too, of a plan the first that has something, and not while it is being written', () => {
+    const takes = { value: true }
+    setDefiningHost({ busy: () => false, takesMessages: () => takes.value, tell: async () => true, ask: () => true, isWaiting: () => false, isTakenBack: () => false, goOn: () => false, wroteSince: () => false })
+    try {
+      const [a, b] = [intent('conv-a'), intent('conv-b')]
+      for (const id of [a, b]) changeSpec(PERSON, env, id, record => ({ ...record, ...(id === b ? { later: ['Import them.'] } : {}) }))
+      const rest = () => specItems().map(item => item.intent!.rest)
+      expect(rest()).toEqual([undefined, { spec: b, state: 'offered' }])
+      plan([a, b])
+      expect(rest()).toEqual([{ spec: b, state: 'offered' }])
+      askForRest(env, b, 'Define this too: import them.', {})
+      expect(rest()).toEqual([undefined])
+      restNotWritten(env, 'conv-b', () => 'quota')
+      expect(rest()).toEqual([{ spec: b, state: 'failed' }])
+      takes.value = false
+      expect(rest()).toEqual([undefined])
+    } finally { setDefiningHost(null) }
+  })
+
   it('comes back as new when what it says changes, and only then', () => {
     const id = intent('conv-1', [{ question: 'Who may export?' }]), [first] = specItems(), [again] = specItems()
     expect(again!.version).toBe(first!.version)
@@ -313,6 +338,15 @@ describe('inbox projection: Intents', () => {
     intent('conv-1'); intent('conv-2')
     const items = createProjectInboxSource({ project: { id: 'p1', name: 'Alpha' }, db, specs: { env, facts, isAway: id => id === 'conv-1' } }, () => NOW).collect()
     expect(items.map(item => item.conversationId)).toEqual(['conv-2'])
+  })
+
+  it('says nothing of one that another computer has, unless that one is not in the account any more', () => {
+    const id = intent('conv-1'), onTower = (left: boolean) => {
+      env = { ...env, ownership: { elsewhere: () => 'Tower', abandoned: () => left } as never }
+      return specItems().map(item => item.subjectId)
+    }
+    expect(onTower(false)).toEqual([])
+    expect(onTower(true)).toEqual([String(id)])
   })
 
   it('a plan asks once what several of its steps do, says how the first one stands, and under way each asks in its turn', () => {

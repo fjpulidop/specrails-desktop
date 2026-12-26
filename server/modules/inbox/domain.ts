@@ -93,6 +93,8 @@ export interface InboxIntent {
   starts?: string
   /** They had said yes, it waited to be read, and it holds no more: what they asked for (`then`), and why (`LapsedYes`). `code`: for whoever tells the reason in the person's language. */
   lapsed?: { then: 'live' | 'alone' | 'save'; why: string; at: string; reason?: string; code?: string; details?: string[] }
+  /** What comes after one of them can be defined too (`RestOfPlan`): `spec`, the one it comes after. `failed`: it was asked for and not written. */
+  rest?: { spec: number; state: 'offered' | 'failed' }
 }
 
 /** A chain of Specs that waits for the person, or that ended. */
@@ -102,6 +104,8 @@ export interface InboxChain {
   /** `stopped`: one of its Specs stopped and the ones behind it wait; `held`: Specrails held it and says why; `done`: all of them are built. */
   standing: 'stopped' | 'held' | 'done'
   heldReason?: string
+  /** Held because one of its Specs could not be started: which one, and what refused it. */
+  heldStart?: { spec: number; reason: string; code?: string; details?: string[] }
   /** The Spec the chain waits on. */
   current?: number
   done: number

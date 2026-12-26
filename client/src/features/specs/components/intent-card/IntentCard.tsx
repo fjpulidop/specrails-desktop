@@ -188,7 +188,7 @@ export function IntentCard({ projectId, standing, heading = true, marks, aside, 
           <CardQuestions questions={asked.theirs} record={record} fresh={fresh} first={first} readOnly={readOnly} heading={!view.small} />
           <CardCriteria record={record} fresh={fresh} answered={asked.theirs} small={view.small} readOnly={readOnly} />
           <CardCompletes record={record} fresh={fresh} />
-          <CardLater record={record} fresh={fresh} />
+          <CardLater projectId={projectId} record={record} rest={standing.summary.rest} fresh={fresh} readOnly={readOnly} />
           {view.small && repositories}
           {view.small && <div><Fold label={[t('card.details'), ...(mine ? [t('card.mine', { count: mine })] : [])].join(' · ')} open={whole} fresh={newInside} own={!showsRest && fresh.isOwn(inside)} onToggle={() => setOpened(!whole)} controls={rest} testId="spec-intent-details" /></div>}
           {showsRest && (
