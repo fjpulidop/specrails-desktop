@@ -17,6 +17,7 @@ import { PreviewOutdated, V2ToolError, oneLine, result, type ResultMeta, type V2
 import { api, refusalCode } from '../core/loopback'
 import { formatRef, type Ref } from '../core/refs'
 import type { PreviewInput, V2CallContext } from '../core/registry'
+import { startWords } from '../core/start-words'
 import { asRecord, type Row } from '../core/text'
 import { neutralize, untrusted } from '../core/untrusted'
 import { optionsOf } from '../core/views'
@@ -135,7 +136,7 @@ export function specAgreeOps(target: Target, views: AgreeViews) {
     // It goes on with the commands that were accepted here before.
     const waiting = started.mode ? await leftOut(ctx, commands) : []
     const more: Row = { ...(waiting.length ? { notAccepted: waiting } : {}), ...Object.fromEntries(['agreed', 'started', 'queued', 'notStarted', 'asks', 'took', 'careful', 'setAside'].flatMap((key) => body[key] === undefined ? [] : [[key, body[key]]])) }
-    const meta: ResultMeta = { ...leftWaiting(ctx, waiting), summary: [t(`specs.summary.agreed.${how}`, { target: ref, ...(notStarted.reason ? { reason: said(notStarted.reason) } : {}) }), ...beforeTurn(ctx, body.asks)].join(' ') }
+    const meta: ResultMeta = { ...leftWaiting(ctx, waiting), summary: [t(`specs.summary.agreed.${how}`, { target: ref, ...(notStarted.reason ? { reason: startWords({ ...notStarted, reason: said(notStarted.reason) }) } : {}) }), ...beforeTurn(ctx, body.asks)].join(' ') }
     if (op === 'agree_chain') return views.chain(row, asRecord(body.chain), { ...more, kept: body.kept ?? null }, meta)
     return views.spec(ctx, ref, body, more, { ...meta, refs: { spec: ref, ...(started.conversationId ? { mission: formatRef('mission', String(started.conversationId)) } : {}) } })
   }

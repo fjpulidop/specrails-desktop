@@ -32,6 +32,8 @@ interface InboxChain {
   name: string
   standing: 'stopped' | 'held' | 'done'
   heldReason?: string
+  /** Held because one of its Specs could not start: which one, and what refused it. */
+  heldStart?: { spec: number; reason: string; code?: string; details?: string[] }
   /** The Spec the chain waits on. */
   current?: number
   done: number
@@ -139,10 +141,11 @@ function readChain(raw: unknown): InboxChain | null {
   const c = obj(raw)
   const id = text(c?.id)
   if (!c || !id || (c.standing !== 'stopped' && c.standing !== 'held' && c.standing !== 'done')) return null
-  const current = int(c.current, 1)
+  const current = int(c.current, 1), unstarted = int(obj(c.heldStart)?.spec, 1)
   return {
     id, name: text(c.name) ?? id, standing: c.standing,
     ...(text(c.heldReason) ? { heldReason: c.heldReason as string } : {}),
+    ...(unstarted !== null ? { heldStart: { spec: unstarted, ...readStart(c.heldStart) } } : {}),
     ...(current !== null ? { current } : {}),
     done: int(c.done) ?? 0, total: int(c.total) ?? 0,
   }

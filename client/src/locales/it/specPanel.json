@@ -752,6 +752,7 @@
     "place": "{{name}} · {{position}}/{{total}}",
     "waitsFor": "Aspetta #{{id}}",
     "heldBySpecrails": "Specrails l’ha messa in pausa: {{reason}}",
+    "startFailed": "#{{id}} non è partita. {{reason}}",
     "heldHint": "Non parte nulla di nuovo finché non viene rilanciata. Una Spec già al lavoro continua.",
     "stoppedAt": "#{{id}} si è fermata. Le Spec dietro aspettano che riprenda.",
     "asksAt": "Tocca a #{{id}}, e prima di costruirla serve qualcosa da te. Aprila: la catena prosegue da lì.",

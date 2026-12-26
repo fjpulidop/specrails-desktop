@@ -12,13 +12,14 @@
 import fs from 'fs'
 import path from 'path'
 import { isAppClosing } from '../../../process-admission'
-import { adoptChain, chainStep, finishChain, holdAgain, holdChain, holdForClosedPullRequest, mayTakeBackInChain, noteAsking, type ChainEngine, type ChainStep, type SpecChain } from '../../specs/domain/spec-chain'
+import { adoptChain, chainStep, finishChain, holdAgain, holdForClosedPullRequest, holdForStart, mayTakeBackInChain, noteAsking, type ChainEngine, type ChainStep, type SpecChain } from '../../specs/domain/spec-chain'
 import type { SpecRecord } from '../../specs/domain/spec-record'
 import { unanswered } from '../../specs/domain/intent-card'
 import { OwnershipError } from '../../specs/domain/spec-ownership'
 import { deliveryTitle } from '../../specs/domain/spec-delivery'
 import { listSpecChains, readSpecChain, readSpecRecord, specRecordDir } from '../../specs/runtime/spec-record-store'
 import { buildsHere, onBoard, saveChain, type SpecChange } from '../../specs/runtime/spec-records'
+import { whyNotStarted } from './about-to-start'
 import type { BuildEnv } from './build-service'
 import { chainEngineOf, chainOf, chainRecords, everyStep } from './chain-service'
 import type { SharedDelivery } from './deliver-service'
@@ -149,7 +150,7 @@ export async function superviseChains(ports: ChainPorts): Promise<Array<{ projec
         const record = entries.find(entry => entry.record.id === step.id)!.record
         try { ports.changed(projectId, await ports.start(projectId, env, listed, record)) }
         // Without a connection, or while the cloud asks to be left alone, its turn cannot be asked for: nothing for the person to settle, the next pass tries again. So it is when closing cut it.
-        catch (error) { if (!isAppClosing() && !(error instanceof OwnershipError && error.code.startsWith('cloud-'))) write(current => holdChain(current, at, `Spec #${record.id} could not be started: ${error instanceof Error ? error.message : String(error)}`)) }
+        catch (error) { if (!isAppClosing() && !(error instanceof OwnershipError && error.code.startsWith('cloud-'))) write(current => holdForStart(current, at, { spec: record.id, ...whyNotStarted(error) })) }
       } else if (step.kind === 'done') {
         write(current => finishChain(current, at))
       } else if (step.kind === 'wait') {

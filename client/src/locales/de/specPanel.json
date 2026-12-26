@@ -752,6 +752,7 @@
     "place": "{{name}} · {{position}}/{{total}}",
     "waitsFor": "Wartet auf #{{id}}",
     "heldBySpecrails": "Specrails hat sie angehalten: {{reason}}",
+    "startFailed": "#{{id}} konnte nicht starten. {{reason}}",
     "heldHint": "Nichts Neues beginnt, bis sie wieder gestartet wird. Eine Spec, die schon läuft, macht weiter.",
     "stoppedAt": "#{{id}} hat angehalten. Die Specs dahinter warten, bis sie weitergeht.",
     "asksAt": "#{{id}} ist an der Reihe und braucht vor dem Bauen noch etwas von dir. Öffne sie: Von dort geht die Kette weiter.",

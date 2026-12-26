@@ -600,6 +600,8 @@ describe('in a project the person\'s computers share', () => {
     ownership.onClaim = () => { throw new OwnershipError('earlier-work-elsewhere', 'Spec #9, which goes before it, is not merged yet.') }
     await superviseChains(p)
     expect(loadChain(env, 'K1')).toMatchObject({ state: 'held', heldReason: `Spec #${first} could not be started: Spec #9, which goes before it, is not merged yet.` })
+    // With what refused it, for whoever shows it to tell it in the person's language.
+    expect(chainViews(env)[0].heldStart).toEqual({ spec: first, code: 'earlier-work-elsewhere', reason: 'Spec #9, which goes before it, is not merged yet.' })
     ownership.onClaim = () => {}
     launchChainByPerson(PERSON, env, 'K1')
     await superviseChains(p)

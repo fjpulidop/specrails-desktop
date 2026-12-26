@@ -48,6 +48,8 @@ describe('readInboxSnapshot', () => {
     expect(read[1].amendment).toMatchObject({ criterionId: 'c2', text: 'Works offline' })
     expect(read.slice(2, 4).map((i) => i.intent)).toEqual([{ asks: 2 }, { asks: 0 }])
     expect(read[4].chain).toEqual({ id: 'ch1', name: 'Checkout', standing: 'held', heldReason: 'conflict', current: 4, done: 1, total: 3 })
+    const heldStart = { spec: 4, reason: 'It does not say where.', code: 'no-repository', details: ['4'] }
+    expect(readInboxSnapshot({ items: [{ ...wire[4], chain: { ...read[4].chain, heldStart } }] }).items[0].chain?.heldStart).toEqual(heldStart)
     expect(read[5].limit).toMatchObject({ scope: 'project', period: 'day', limitUsd: 10, spentUsd: 12 })
     expect(read[6].card).toEqual({ id: 'k:network-wait:0', kind: 'network-wait', provider: 'claude' })
     expect(read.slice(7)).toMatchObject([{ computer: 'Tower', specId: 5 }, { specId: 8, start: { reason: 'It has no commits.', code: 'repository_has_no_commits' } }, { computer: 'Tower', specId: 6, action: 'open-chain' }, { intent: { asks: 0, lapsed: { why: 'refused', reason: 'The disk is full.', code: 'unreadable' } } }])

@@ -29,6 +29,8 @@ export interface SpecChain {
   engine?: ChainEngine
   /** Why Specrails itself held it (a Spec could not be started). Absent when the person held it. */
   heldReason?: string
+  /** Of one of its Specs that could not be started: which one, and what refused it, for whoever tells it in the person's language. */
+  heldStart?: { spec: number; reason: string; code?: string; details?: string[] }
   /** Its turn came to an Intent that only they can move on: which one, and since when it waits for them. */
   asking?: { spec: number; at: string }
   createdAt: string
@@ -202,7 +204,7 @@ export function launchChain(chain: SpecChain, members: readonly ChainMember[], n
   if (!live.length) refuse('missing-field', 'A chain needs at least one Spec to be launched')
   const unsaved = live.filter(member => member.state === 'intent')
   if (unsaved.length) refuse('not-saved', 'Every Spec of a chain is saved before it is launched.', unsaved.map(member => `#${member.id} ${member.title} is still an Intent.`))
-  const { heldReason: _heldReason, ...rest } = chain
+  const { heldReason: _heldReason, heldStart: _heldStart, ...rest } = chain
   return { ...rest, state: 'running', launchedAt: chain.launchedAt ?? now, updatedAt: now }
 }
 
@@ -210,6 +212,11 @@ export function launchChain(chain: SpecChain, members: readonly ChainMember[], n
 export function holdChain(chain: SpecChain, now: string, reason?: string): SpecChain {
   if (chain.state !== 'running') refuse('invalid-state', 'Only a chain that is running can be held')
   return { ...chain, state: 'held', ...(reason ? { heldReason: reason.slice(0, 1000) } : {}), updatedAt: now }
+}
+/** The turn of one of its Specs came, and it could not be started. */
+export function holdForStart(chain: SpecChain, now: string, { spec, reason, code, details }: NonNullable<SpecChain['heldStart']>): SpecChain {
+  const why = { spec, reason: reason.slice(0, 1000), ...(code ? { code: code.slice(0, 100) } : {}), ...(details?.length ? { details: details.slice(0, 20).map(each => each.slice(0, 200)) } : {}) }
+  return { ...holdChain(chain, now, `Spec #${spec} could not be started: ${reason}`), heldStart: why }
 }
 
 /**
@@ -219,7 +226,7 @@ export function holdChain(chain: SpecChain, now: string, reason?: string): SpecC
  */
 export function holdForClosedPullRequest(chain: SpecChain, now: string): SpecChain {
   if (chain.state === 'draft' || (chain.state === 'held' && chain.heldReason === CHAIN_PR_CLOSED)) return chain
-  const { doneAt: _doneAt, ...rest } = chain
+  const { doneAt: _doneAt, heldStart: _heldStart, ...rest } = chain
   return { ...rest, state: 'held', heldReason: CHAIN_PR_CLOSED, updatedAt: now }
 }
 
@@ -232,7 +239,7 @@ export function holdAgain(chain: SpecChain, now: string): SpecChain {
 /** What launching it did, undone while no work on it has begun: it is being put together again. */
 export function reopenChain(chain: SpecChain, members: readonly ChainMember[], now: string): SpecChain {
   if (chain.state === 'draft' || members.some(started)) return chain
-  const { launchedAt: _launchedAt, heldReason: _heldReason, doneAt: _doneAt, ...rest } = chain
+  const { launchedAt: _launchedAt, heldReason: _heldReason, heldStart: _heldStart, doneAt: _doneAt, ...rest } = chain
   return { ...rest, state: 'draft', updatedAt: now }
 }
 

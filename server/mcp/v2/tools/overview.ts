@@ -84,7 +84,7 @@ function chainLine(ctx: V2CallContext, chain: Row, slug: string, detail: boolean
     status: statusFromChain(String(chain.standing ?? ''), typeof chain.heldReason === 'string'),
     progress: `${Number(chain.done ?? 0)}/${Number(chain.total ?? members.length)}`,
     ...(typeof chain.current === 'number' ? { current: formatRef('spec', chain.current, slug) } : {}),
-    ...(typeof chain.heldReason === 'string' ? { heldReason: told(ctx, heldWhy(chain.heldReason)) } : {}),
+    ...(typeof chain.heldReason === 'string' ? { heldReason: told(ctx, heldWhy(chain.heldReason, chain.heldStart as Parameters<typeof heldWhy>[1])) } : {}),
     ...elsewhereHold(ctx, cloud.chain(String(chain.id))),
     ...(detail ? { specs: members.map((member) => ({ ref: formatRef('spec', Number(member.id), slug), title: member.title, state: member.state })) } : {}),
   }

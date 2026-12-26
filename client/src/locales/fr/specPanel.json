@@ -752,6 +752,7 @@
     "place": "{{name}} · {{position}}/{{total}}",
     "waitsFor": "Attend #{{id}}",
     "heldBySpecrails": "Specrails l’a mise en pause : {{reason}}",
+    "startFailed": "#{{id}} n’a pas pu démarrer. {{reason}}",
     "heldHint": "Rien de nouveau ne démarre tant qu’elle n’est pas relancée. Une Spec déjà en cours continue.",
     "stoppedAt": "#{{id}} s’est arrêtée. Les Specs suivantes attendent qu’elle reprenne.",
     "asksAt": "C’est le tour de #{{id}}, et il lui faut quelque chose de vous avant d’être construite. Ouvrez-la : la chaîne reprend de là.",

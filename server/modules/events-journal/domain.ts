@@ -51,6 +51,9 @@ export interface JournalData {
   code?: string
   /** Whose turn it was, when it did not end by itself (`code`: why). */
   provider?: string
+  /** What refused a building or a yes, for whoever words it: `detail` is that reason as it came. `unstarted`: the Spec of a plan that could not start. */
+  refused?: { code: string; details?: string[] }
+  unstarted?: number
 }
 
 /** What `classifyMessage` produces; the journal assigns `seq` and `at`. */

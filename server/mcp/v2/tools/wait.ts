@@ -11,7 +11,7 @@ import { formatRef, parseRef, resolveProjectSelector, type RefKind } from '../co
 import { approxTokens, RESPONSE_BUDGET } from '../core/size-guard'
 import { statusFromChain, statusFromOrder, statusFromSpec, statusFromSpecState, statusFromWord, type CanonicalStatus } from '../core/status-map'
 import { orderDraft, orderJournalDrafts } from '../core/order-events'
-import { heldWhy, stoppedWhy } from '../core/decision-sources'
+import { heldWhy, lapsedWhy, notStartedWhy, stoppedWhy } from '../core/decision-sources'
 import { specJournalDrafts } from '../core/spec-events'
 import { turnEndWords } from '../core/turn-end'
 import { neutralize, untrusted } from '../core/untrusted'
@@ -99,16 +99,16 @@ export function canonicalOf(event: Pick<JournalEvent, 'refKind' | 'kind' | 'stat
 }
 
 function reasonOf(event: JournalEvent, t: Translate): string | undefined {
-  const told = ({ reasonKey, params }: ReturnType<typeof stoppedWhy>): string => t(reasonKey, params)
+  const told = ({ reasonKey, params }: ReturnType<typeof stoppedWhy>): string => t(reasonKey, params), why = { reason: event.detail ?? '', ...event.data?.refused }
   if (event.refKind === 'spec' && event.kind === 'spec.state') {
     if (event.status === 'stopped') return told(stoppedWhy({ rule: event.hold ?? '', reason: event.detail ?? '', code: event.data?.code }))
-    if (event.hold === 'start') return t('inbox.hold.not_started', { reason: event.detail ?? '' })
-    if (event.status === 'intent') return !event.hold ? undefined : event.hold.startsWith('lapsed_') ? t(`inbox.hold.${event.hold}`, { reason: event.detail ?? '' }) : t(`wait.reason.intent_${event.hold}`)
+    if (event.hold === 'start') return told(notStartedWhy(why))
+    if (event.status === 'intent') return !event.hold ? undefined : event.hold.startsWith('lapsed_') ? told(lapsedWhy({ why: event.hold.slice('lapsed_'.length), ...why })) : t(`wait.reason.intent_${event.hold}`)
     if (event.attention === 'question') return t('core.hold.amendment')
   }
   if (event.refKind === 'mission' && event.data?.code) return turnEndWords(t, event.data)
   if (event.refKind === 'order') return event.hold === 'not_sent' ? t('cloud.order.state.notSent') : orderWhy(t, { state: event.status as OrderView['state'], ...(event.hold ? { code: event.hold } : {}) })
-  if (event.refKind === 'chain' && event.attention === 'blocked') return event.hold === 'specrails' ? told(heldWhy(event.detail ?? '')) : t('wait.reason.chain_stopped')
+  if (event.refKind === 'chain' && event.attention === 'blocked') return event.hold === 'specrails' ? told(heldWhy(why.reason, event.data?.unstarted ? { spec: event.data.unstarted, ...why } : undefined)) : t('wait.reason.chain_stopped')
   switch (event.attention) {
     case 'blocked': return t('wait.reason.blocked')
     default: return undefined
@@ -160,7 +160,7 @@ function itemOf(event: JournalEvent, from: string | null, slugs: Map<string, str
   const status = canonicalOf(event)
   const prev = from !== null ? canonicalOf({ ...event, status: from, hold: null }) : undefined
   const q = event.data?.question
-  const { question: _question, version: _version, ...rest } = event.data ?? {}
+  const { question: _question, version: _version, refused: _refused, unstarted: _unstarted, ...rest } = event.data ?? {}
   const item: FiredItem = {
     ref, status, label: t(`core.status.${status}`),
     ...(prev && prev !== status ? { from: prev } : {}),

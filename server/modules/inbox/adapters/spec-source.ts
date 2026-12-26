@@ -201,7 +201,7 @@ export function specInboxItems(handle: SpecInboxHandle, nowIso: string): InboxIt
       title: chain.name, detail: oneLine(heldBySpecrails ? chain.heldReason : current?.title, 200), at: chain.updatedAt,
       version: `chain:${chain.standing}:${chain.current ?? ''}:${since}`, action: 'open-chain', subjectId: chain.id,
       conversationId: chain.conversationId ?? null, ...(chain.current ? { specId: chain.current } : {}),
-      chain: { id: chain.id, name: chain.name, standing: heldBySpecrails ? 'held' : 'stopped', ...(chain.heldReason ? { heldReason: chain.heldReason } : {}), ...(chain.current ? { current: chain.current } : {}), done: chain.done, total: chain.total },
+      chain: { id: chain.id, name: chain.name, standing: heldBySpecrails ? 'held' : 'stopped', ...(chain.heldReason ? { heldReason: chain.heldReason } : {}), ...(chain.heldStart ? { heldStart: chain.heldStart } : {}), ...(chain.current ? { current: chain.current } : {}), done: chain.done, total: chain.total },
     })
   }
   return items

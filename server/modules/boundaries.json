@@ -1734,6 +1734,7 @@
         "../../specs/domain/spec-record",
         "../../specs/runtime/spec-record-store",
         "../../specs/runtime/spec-records",
+        "./about-to-start",
         "./build-service",
         "./chain-service",
         "./deliver-service",

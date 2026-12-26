@@ -165,5 +165,19 @@
   "hold.stopped_why.signin": "Ihr Agent konnte nicht arbeiten: Dein KI-Anbieter verlangt, dass du dich anmeldest. Melde dich an und starte die Spec erneut. Der bisherige Stand liegt, wo er war.",
   "hold.stopped_why.notStarted": "Ihr Agent kam gar nicht erst in Gang: Das Programm deines KI-Anbieters läuft auf diesem Computer nicht. Prüf, ob es installiert ist und sich öffnen lässt, und starte die Spec dann erneut.",
   "hold.stopped_why.silent": "Ihr Agent hörte jedes Mal auf, ohne etwas zu sagen oder zu tun. Der bisherige Stand liegt, wo er war: Starte die Spec erneut oder nimm sie live wieder auf.",
-  "hold.stopped_why.failed": "Ihr Agent ist jedes Mal gescheitert, bevor er etwas getan hat. Das hat er gemeldet: „{{reason}}“"
+  "hold.stopped_why.failed": "Ihr Agent ist jedes Mal gescheitert, bevor er etwas getan hat. Das hat er gemeldet: „{{reason}}“",
+  "hold.chain.start_failed": "#{{id}} konnte nicht starten. {{reason}}",
+  "start.repository_has_no_commits": "Das Repository dieses Projekts hat noch keinen Commit. Mach den ersten und lass sie noch einmal bauen.",
+  "start.git_identity_missing": "Git weiß auf diesem Computer noch nicht, wer du bist. Trag dort deinen Namen und deine E-Mail ein (user.name und user.email) und versuch es noch einmal.",
+  "start.closed-before-start": "Specrails wurde geschlossen, bevor sie starten konnte.",
+  "start.no-git-repository": "Dieses Projekt hat kein Git-Repository, in dem gebaut werden kann.",
+  "start.no-repository_one": "{{specs}} sagt nicht, in welchen Repositorys sie gebaut wird. Wähle sie in der Spec.",
+  "start.no-repository_other": "{{specs}} sagen nicht, in welchen Repositorys sie gebaut werden. Wähle sie in jeder Spec.",
+  "start.cloud-offline": "Keine Verbindung zur Cloud, und dieses Projekt braucht sie zum Starten. Versuche es, sobald sie wieder da ist.",
+  "start.cloud-not-ready": "Die Cloud ist auf diesem Computer noch nicht aktuell. Versuche es gleich noch einmal.",
+  "start.cloud-slow-down": "Zu viele Anfragen an Specrails Cloud in kurzer Zeit. Versuch es gleich noch einmal.",
+  "start.built-elsewhere": "Sie wird auf {{computer}} gebaut. Öffne sie, um hier weiterzumachen.",
+  "start.delivered-elsewhere": "Sie wurde von {{computer}} aus geliefert: Dort kannst du sie mergen oder ändern. Öffne sie, um hier weiterzumachen.",
+  "start.mission-elsewhere": "Die Mission ist jetzt auf {{computer}}. Öffne sie, um hier weiterzumachen.",
+  "start.earlier-work-elsewhere": "Die Arbeit der Spec #{{number}} ist noch nicht auf diesem Computer. Übernimm ihren Pull Request und versuche es noch einmal."
 }
