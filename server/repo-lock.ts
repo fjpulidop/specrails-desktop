@@ -3,7 +3,8 @@ import * as path from 'path'
 
 const chains = new Map<string, Promise<unknown>>()
 
-function canonicalPath(value: string): string {
+/** Where a path really is, whatever links lead to it. One that is not there is only made whole. */
+export function canonicalPath(value: string): string {
   try { return fs.realpathSync.native(value) } catch { return path.resolve(value) }
 }
 
