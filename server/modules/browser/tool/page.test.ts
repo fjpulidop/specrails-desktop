@@ -120,6 +120,24 @@ describe('opening a page in a test', () => {
     ;(await (await openPage(once.url)).press('Send', { times: 2 })).see(/^Send 1$/)
   })
 
+  it('presses twice as a double click does: at once, or when the page has answered the first press by then', async () => {
+    // The first press brings the total and the second one pays: nobody has read it yet in a double click.
+    const shop = (guard: string): Record<string, string> => ({ '/price': '27', '/': `<main></main><script>
+      const main = document.querySelector('main'); let total = '', paid = 0
+      const draw = () => { main.innerHTML = '<p>' + total + '</p><button>Pay</button><p>paid ' + paid + '</p>' }
+      main.onclick = async event => { if (event.target.localName !== 'button'${guard}) return; if (total) paid++; else total = await (await fetch('/price')).text(); draw() }
+      draw()</script>` })
+    const hasty = (await serve(shop(''))).url, careful = (await serve(shop(' || event.detail > 1'))).url
+    ;(await (await openPage(hasty)).press('Pay', { times: 2 })).see('paid 0')
+    ;(await (await openPage(hasty)).press('Pay', { times: 2, late: true })).see('paid 1')
+    const page = await openPage(careful)
+    ;(await page.press('Pay', { times: 2, late: true })).see('27 Pay paid 0')
+    // Whoever read it and presses again pays; what a script presses by itself is no press of anybody.
+    ;(await page.press('Pay')).see('paid 1')
+    const { url } = await serve({ '/': `<button>One</button><p></p><script>const [one] = document.querySelectorAll('button'), all = []; for (const type of ['click', 'dblclick']) one.addEventListener(type, event => { all.push(type + event.detail); document.querySelector('p').textContent = all.join(' ') }); one.click()</script>` })
+    ;(await (await openPage(url)).press('One', { times: 2 })).see('click0 click1 click2 dblclick2')
+  })
+
   it('answers what the page asks, yes unless it is told otherwise', async () => {
     const { url, all } = await bookings(), page = await openPage(`${url}/`)
     await page.write('Name', 'Ana'); await page.press('Book')

@@ -52,6 +52,8 @@ describe('what the agent building a Spec is told', () => {
 
   it('goes through the work as whoever will use it, and puts right what they would suffer', () => {
     expect(BUILD_INSTRUCTIONS).toMatch(/press twice, press Enter, write something and forget the button beside it, go back, reload, have it open twice.* whether a criterion names it or not/)
+    // Pressing twice what brings the total and then pays would pay an amount that nobody has read yet.
+    expect(BUILD_INSTRUCTIONS).toMatch(/second press of a double click falls on whatever the first one left there: it never says yes to something they have had no time to read, nor acts on what took its place/)
     // What the review leaves is put right or told, never left without a word.
     expect(BUILD_INSTRUCTIONS).toContain('put right what it marks as quick, with a test when one would have noticed, or say why it stays: left.')
     expect(BUILD_INSTRUCTIONS).toContain('left: [{ id: "R1", reason }]')
@@ -130,7 +132,7 @@ describe('the Spec as its builder first reads it', () => {
     const ready = specBriefing(spec(), DEFAULT_SPEC_RULES, { page: { ready: '/home/browser-tool/page.mjs' } })
     expect(ready).toContain('cp "/home/browser-tool/page.mjs" <their folder>/')
     expect(specBriefing(spec(), DEFAULT_SPEC_RULES, { page: { has: 'test/page.mjs' } })).toContain('The tests of this project open its pages with test/page.mjs. It runs the page')
-    for (const does of ["press('Add', { in: 'Iron pan' })", 'times: 2 presses twice', "enter('Email')", 'page.see(', "appears('Ready')"]) expect(ready, does).toContain(does)
+    for (const does of ["press('Add', { in: 'Iron pan' })", 'times: 2 is a double click', "enter('Email')", 'page.see(', "appears('Ready')"]) expect(ready, does).toContain(does)
     expect(specBriefing(spec(), DEFAULT_SPEC_RULES)).not.toContain('page.mjs')
   })
 

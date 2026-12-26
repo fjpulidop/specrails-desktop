@@ -7,7 +7,8 @@
  *
  *   const page = await openPage(`${url}/`, { language: 'es-ES' })
  *   await page.press('Add', { in: 'Iron pan' })     // a button, link or tab by its name; `in`: a text of its row or card
- *   await page.press('Pay', { times: 2 })           // a double click
+ *   await page.press('Pay', { times: 2 })           // a double click: the second press comes at once, with event.detail 2
+ *   await page.press('Pay', { times: 2, late: true })   // the same, when the page has answered the first press by then
  *   await page.write('Email', 'ana@example.com')    // in the field with that label, and leaves it
  *   await page.enter('Email')                       // presses Enter in it
  *   await page.choose('Delivery', 'Pick up')        // an option of a list, or of a group
@@ -323,11 +324,11 @@ class Element extends Node {
     visit.leave(url, method === 'GET' ? {} : { method, body: from('enctype') ? data : new URLSearchParams(data) })
   }
   /** What a click does, whoever gives it: what the page makes of it, and then what the browser does by itself. */
-  click() {
+  click({ detail = 0 } = {}) {
     if (isDisabled(this)) return
     const isBox = isToggle(this), was = this.checked, other = isBox && groupOf(this).find(one => one.checked)
     if (isBox) this.checked = this.type === 'radio' || !was
-    const isFree = fire(this, 'click', { cancelable: true, button: 0 })
+    const isFree = fire(this, 'click', { cancelable: true, button: 0, detail })
     if (isBox) { if (!isFree) { this.checked = was; if (other) other.checked = true } else if (this.checked !== was) { fire(this, 'input'); fire(this, 'change') } return }
     const acts = isFree && this.closest('a[href], button, input, summary, label')
     if (!acts || isDisabled(acts)) return
@@ -606,13 +607,18 @@ class Page {
   /** Whether something with that name is there to be pressed. */
   can(name, { in: near } = {}) { try { return !isDisabled(this.button(name, near)) } catch { return false } }
 
-  async press(name, { in: near, times = 1 } = {}) {
+  async press(name, { in: near, times = 1, late = false } = {}) {
     await this.settle()
-    const { visit } = this, button = this.button(name, near)
+    const { visit } = this
+    let button = this.button(name, near)
     if (isDisabled(button)) assert.fail(`${quote(name)} cannot be pressed: it is disabled. ${this.shows()}`)
-    for (; times > 0 && visit === this.visit && !isDisabled(button) && isShown(button) && button.isConnected; times--) {
-      visit.run(() => { fire(button, 'pointerdown'); fire(button, 'mousedown'); if (button.matches(`button, a[href], ${FIELDS}`)) button.focus(); fire(button, 'pointerup'); fire(button, 'mouseup'); button.click() })
-      await new Promise(resolve => setImmediate(resolve))
+    for (let detail = 1; detail <= times; detail++) {
+      visit.run(() => { fire(button, 'pointerdown'); fire(button, 'mousedown', { detail }); if (button.matches(`button, a[href], ${FIELDS}`)) button.focus(); fire(button, 'pointerup'); fire(button, 'mouseup', { detail }); button.click({ detail }); if (detail === 2) fire(button, 'dblclick', { detail }) })
+      await (late ? this.settle() : new Promise(resolve => setImmediate(resolve)))
+      // The next press falls on what is there by then: the same button, or the one that took its name and its place.
+      if (visit !== this.visit) break
+      if (!button.isConnected) try { button = this.button(name, near) } catch { break }
+      if (isDisabled(button) || !isShown(button)) break
     }
     return this.settle()
   }
