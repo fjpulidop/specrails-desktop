@@ -7,7 +7,7 @@ import fs from 'fs'
 import path from 'path'
 import { defaultGitRunner, removeWorktree, type GitRunner } from './worktree-manager'
 import { getProjectRepositories, type RepositoryProject } from './project-repositories'
-import { withRepoLock } from './repo-lock'
+import { canonicalPath, withRepoLock } from './repo-lock'
 import { setAsideUncommitted } from './spec-chain-host'
 import { isolatedWorktreesRoot } from './modules/delivery/runtime/isolated-worktree'
 import { checkoutExclusions } from './modules/harness/runtime/spec-workspace'
@@ -109,15 +109,14 @@ export function checkoutReleasePorts(project: RepositoryProject & { id: string }
   }
 }
 
-const real = (folder: string): string => { try { return fs.realpathSync.native(folder) } catch { return path.resolve(folder) } }
 /** What a folder is now. One that is no checkout any more may be inside another repository, and git would answer for that one. */
 async function standingOf(git: GitRunner, folder: string): Promise<'checkout' | 'remains' | 'gone'> {
   if (!fs.existsSync(folder)) return 'gone'
   const top = await git.run(['rev-parse', '--show-toplevel'], folder)
-  return top.code === 0 && real(top.stdout.trim()) === real(folder) ? 'checkout' : 'remains'
+  return top.code === 0 && canonicalPath(top.stdout.trim()) === canonicalPath(folder) ? 'checkout' : 'remains'
 }
 /** Below where the checkouts of the project are cut: nothing else is ever deleted. */
-const isOurs = ({ slug }: { slug: string }, folder: string): boolean => { const from = path.relative(real(isolatedWorktreesRoot(slug)), real(folder)); return !!from && !from.startsWith('..') && !path.isAbsolute(from) }
+const isOurs = ({ slug }: { slug: string }, folder: string): boolean => { const from = path.relative(canonicalPath(isolatedWorktreesRoot(slug)), canonicalPath(folder)); return !!from && !from.startsWith('..') && !path.isAbsolute(from) }
 /** What taking off the disk the checkouts of a start that was taken back asks. */
 export function takenBackPorts(project: RepositoryProject & { id: string; slug: string }, git: GitRunner = defaultGitRunner): TakenBackPorts {
   return {

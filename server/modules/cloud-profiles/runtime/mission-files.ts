@@ -20,7 +20,7 @@ import { TURN_WORK_KIND } from '../../missions/runtime/turn-rows'
 import { documentName, type Json, type JsonObject, type LocalName, type MissionAsk, type MissionDocument, type MissionMessage, type MissionUsage } from '../domain/contract'
 import { sameContent } from '../domain/merge'
 import type { DocumentSource, ProjectComputers, SharedNames } from '../ports'
-import { isObject } from './kept-values'
+import { isObject, without } from './kept-values'
 import { lastActivity } from './mission-space'
 import { eachText } from './portable'
 
@@ -72,7 +72,6 @@ interface Row { id: string; title: string | null; provider: string; model: strin
 /** `files`: null for what was written here. `delivery`: what the app says of it, `kept` only what its own row does. */
 interface Said { id: string; role: string; content: string; at: string; attachments: string | null; refs: string | null; intent: string | null; origin: string | null; turn: string | null; surface: string | null; by: string | null; files: string | null; kept: string | null; delivery: string | null }
 
-const without = (value: JsonObject, keys: readonly string[]): JsonObject => Object.fromEntries(Object.entries(value).filter(([key]) => !keys.includes(key)))
 const parsed = (text: string | null): Json => { try { return text ? JSON.parse(text) as Json : null } catch { return null } }
 const listOf = (text: string | null): Json[] => { const value = parsed(text); return Array.isArray(value) ? value : value === null ? [] : [value] }
 const isAbsolute = (value: Json): boolean => typeof value === 'string' && (path.posix.isAbsolute(value) || path.win32.isAbsolute(value))

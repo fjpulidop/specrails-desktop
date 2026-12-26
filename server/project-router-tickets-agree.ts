@@ -19,23 +19,22 @@ import { listSpecRecords } from './modules/specs/runtime/spec-record-store'
 import { loadSpec, specRules, type SpecChange } from './modules/specs/runtime/spec-records'
 import { agreeHostOf, undoPortsOf, type ActingFor } from './person-acts-host'
 import { aboutAgreeing, aboutUndoing, missionsOf, noteAskedOnCard, theirWords, type TheirWords, type WordsAbout, type WordsFor } from './person-words'
-import type { ProjectRoutesDeps } from './project-router-helpers'
-import { buildEnvOf, repositoriesToShow } from './project-router-tickets-build'
+import { bodyOf, type ProjectRoutesDeps } from './project-router-helpers'
+import { envOfRequest, repositoriesToShow } from './project-router-tickets-build'
 import { announceSpec, requireParsedTicketIdParam, specFailure } from './project-router-tickets-shared'
 import { intentReaderDeps } from './intent-reader-deps'
 import { checkoutLooks } from './spec-checkout-release'
-import { specStateEffects } from './spec-state-effects'
 
 const NEXT: readonly unknown[] = ['live', 'alone', 'save'] satisfies AgreedNext[]
 const VIA: Partial<Record<ReturnType<typeof callerOf>['kind'], AgreedVia>> = { window: 'app', phone: 'companion', mcp: 'mcp', agent: 'words' }
 
-export function registerTicketAgreeRoutes({ router, ctx, ticketPath, registry }: ProjectRoutesDeps): void {
-  const bodyOf = (req: Request): Record<string, unknown> => req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : {}
+export function registerTicketAgreeRoutes(deps: ProjectRoutesDeps): void {
+  const { router, ctx, registry } = deps
   const missionOf = (req: Request): string | undefined => { const caller = callerOf(req); return caller.kind === 'agent' && caller.mission ? caller.mission : undefined }
   /** Who acts, and where. With their words, it is them. */
   const actingFor = (req: Request): ActingFor => {
     const context = ctx(req)
-    return { context, env: buildEnvOf(context, ticketPath(req), registry.desktopDb, specStateEffects(context)), desktopDb: registry.desktopDb, author: missionOf(req) ? PERSON : changeAuthor(req) }
+    return { context, env: envOfRequest(deps, req), desktopDb: registry.desktopDb, author: missionOf(req) ? PERSON : changeAuthor(req) }
   }
   const wordsIn = (req: Request, { env }: ActingFor, missions: Parameters<typeof theirWords>[4], about: WordsAbout, act: WordsFor): TheirWords | undefined => callerOf(req).kind === 'agent' ? theirWords(registry.desktopDb, env, req, bodyOf(req).words, missions, about, act) : undefined
   const view = async ({ context, env }: ActingFor, id: number) => {
