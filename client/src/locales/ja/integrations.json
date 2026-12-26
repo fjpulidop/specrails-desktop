@@ -250,7 +250,7 @@
       "deactivated": "無効",
       "not-installed": "未インストール",
       "orphan": "孤立",
-      "degraded": "劣化"
+      "degraded": "動作不良"
     },
     "diagnostics": {
       "title": "Headroom 診断",

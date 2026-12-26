@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1757 source/build files. Nearby tests are linked where names
+Includes 1758 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -867,9 +867,10 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 ## client/src/features/settings/components/theme-effects
 
 - [BladeTrail.tsx](../../client/src/features/settings/components/theme-effects/BladeTrail.tsx) · [test](../../client/src/features/settings/components/theme-effects/__tests__/BladeTrail.test.tsx)
-- [CodeRainEffect.tsx](../../client/src/features/settings/components/theme-effects/CodeRainEffect.tsx)
+- [CodeRainEffect.tsx](../../client/src/features/settings/components/theme-effects/CodeRainEffect.tsx) · [test](../../client/src/features/settings/components/theme-effects/__tests__/CodeRainEffect.test.tsx)
 - [Starfield.tsx](../../client/src/features/settings/components/theme-effects/Starfield.tsx) · [test](../../client/src/features/settings/components/theme-effects/__tests__/Starfield.test.tsx)
 - [ThemeEffectLayer.tsx](../../client/src/features/settings/components/theme-effects/ThemeEffectLayer.tsx) · [test](../../client/src/features/settings/components/theme-effects/__tests__/ThemeEffectLayer.test.tsx)
+- [decoration-frames.ts](../../client/src/features/settings/components/theme-effects/decoration-frames.ts) · [test](../../client/src/features/settings/components/theme-effects/__tests__/decoration-frames.test.ts)
 
 ## client/src/features/settings/context
 

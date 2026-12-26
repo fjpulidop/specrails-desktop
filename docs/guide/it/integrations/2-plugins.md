@@ -31,7 +31,7 @@ Tapflow trasmette il Simulatore iOS e gli emulatori Android dentro Specrails. Co
 
 Gli agenti possono usarlo dal turno successivo della missione. Se è installato ma non funziona, l’agente va avanti senza.
 
-La riga **Stato** dice com’è Serena in quel progetto: *installato*, *disattivato* (installato, ma spento), *degradato* (installato, ma non funzionante), *orfano* (residui di un’installazione interrotta) o *non installato*. Per spegnerlo o disinstallarlo, chiedilo all’agente in una missione di quel progetto.
+La riga **Stato** dice com’è Serena in quel progetto: *installato*, *disattivato* (installato, ma spento), *non funziona* o *non installato*. Per spegnerlo o disinstallarlo, chiedilo all’agente in una missione di quel progetto.
 
 ## Jira
 

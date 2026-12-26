@@ -118,10 +118,13 @@ export function announceSpec({ broadcast, ticketWatcher, project }: ProjectConte
   broadcast({ type: 'spec_record_updated', projectId: project.id, ticketId: record.id, summary: summaryOf(env, record), timestamp } satisfies SpecRecordUpdatedMessage)
 }
 
-/** A Spec is given up, by its card or in its panel: what is being built for it stops first, as when the person stops it. Nobody goes on working for it. */
-export function stopFirst(context: ProjectContext, env: SpecRecordsEnv, author: ChangeAuthor, id: number, cause?: StopCause): void {
-  if (readSpecRecord(env.projectHome, id)?.state !== 'building') return
-  announceSpec(context, env, stopByHand(author, env, context.project.id, id, conversationId => { getAgentChatManager()?.abort(conversationId) }, cause))
+/**
+ * A Spec is given up, by its card or in its panel: what is being built for it stops first, as when the person stops it, and
+ * nobody goes on working for it. The stop, for whoever gave it up to tell: it is no news of its own when the Spec is discarded.
+ */
+export function stopFirst({ project }: ProjectContext, env: SpecRecordsEnv, author: ChangeAuthor, id: number, cause?: StopCause): SpecChange | undefined {
+  if (readSpecRecord(env.projectHome, id)?.state !== 'building') return undefined
+  return stopByHand(author, env, project.id, id, conversationId => { getAgentChatManager()?.abort(conversationId) }, cause)
 }
 /** What a Spec is when its card is moved there, that only the person decides: said to whoever has to ask them. */
 export const ENDS: Partial<Record<BoardStatus, string>> = { done: 'close', cancelled: 'discard' }

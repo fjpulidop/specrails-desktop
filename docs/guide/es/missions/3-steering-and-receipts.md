@@ -26,4 +26,4 @@ Pasa el cursor sobre el acuse para ver su explicación. Que el modelo responda d
 
 Escribe **/** al principio del cuadro de mensaje para ver los comandos: `/model`, `/effort`, `/plan`, `/compact` (o `/fresh`), `/interrupt`, `/steer`, `/queue`, `/cost` y `/help`. Cualquier otro texto que empiece por **/** se envía al agente tal como lo escribiste. Escribe **@** para mencionar un archivo o una Spec: `@spec:` y `@file:` acotan la lista, y basta con que las letras vayan en orden (`@agcomp` encuentra `AgentComposer.tsx`).
 
-Mientras el agente trabaja, cada llamada a una herramienta aparece como una fila con su duración; selecciónala para ver la entrada y la salida completas. Las ediciones de archivos muestran sus cambios en línea.
+Mientras el agente trabaja, lo que escribe aparece según lo escribe, y lo que hace entre un texto y otro ocupa una sola línea: qué ha leído, ejecutado y editado, y cuánto ha tardado. Ábrela para ver cada paso con su entrada y su salida. Las ediciones de archivos muestran ahí sus cambios.

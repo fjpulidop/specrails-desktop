@@ -30,7 +30,7 @@
   },
   "starting": {
     "title": "Deine Missionen und Projekte werden vorbereitet",
-    "body": "Beim ersten Start nach einem Update kann das ein paar Minuten dauern, wenn du viele Missionen hast. Du musst nichts tun: Specrails öffnet sich von selbst."
+    "body": "Beim ersten Start nach einem Update kann das eine Weile dauern, wenn du viele Missionen hast. Du musst nichts tun: Specrails öffnet sich von selbst."
   },
   "runState": {
     "queued": "Wartet auf Start",
