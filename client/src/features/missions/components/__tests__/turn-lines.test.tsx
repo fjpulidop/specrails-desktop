@@ -119,7 +119,7 @@ describe('what the agent did, in a line', () => {
 })
 
 describe('how a turn ended, and what it does now', () => {
-  it('says that the person stopped it quietly, and a failure in its colour with the words of the provider', () => {
+  it('says that the person stopped it quietly, and a failure in its colour, with the words of the provider folded under it', () => {
     const { unmount } = render(<TurnEndLine end={{ kind: 'turn-end', turnId: 't1', status: 'stopped', code: 'stopped', startedAt: AT, endedAt: '2026-12-25T10:01:05.000Z' }} />)
     const end = screen.getByTestId('agent-turn-end')
     expect(end).toHaveTextContent('You stopped it · 1m 5s')
@@ -127,7 +127,10 @@ describe('how a turn ended, and what it does now', () => {
     unmount()
     render(<TurnEndLine end={{ kind: 'turn-end', turnId: 't1', status: 'failed', code: 'not_started', provider: 'codex', detail: 'spawn codex ENOENT' }} />)
     expect(screen.getByText('Codex could not be started')).toHaveClass('text-destructive')
-    expect(screen.getByText('spawn codex ENOENT')).toBeInTheDocument()
+    const said = screen.getByText('spawn codex ENOENT')
+    expect(said).not.toBeVisible()
+    fireEvent.click(screen.getByText('Technical details'))
+    expect(said).toBeVisible()
   })
 
   it('puts the time after the words of a failure that are a sentence, which has its own full stop', () => {

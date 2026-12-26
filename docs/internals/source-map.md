@@ -663,6 +663,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [useNewSinceAway.ts](../../client/src/features/missions/hooks/useNewSinceAway.ts) · [test](../../client/src/features/missions/hooks/__tests__/useNewSinceAway.test.ts)
 - [useOpenMission.ts](../../client/src/features/missions/hooks/useOpenMission.ts)
 - [useSecondsSince.ts](../../client/src/features/missions/hooks/useSecondsSince.ts)
+- [useSessionHostAhead.ts](../../client/src/features/missions/hooks/useSessionHostAhead.ts)
 
 ## client/src/features/missions/lib
 
@@ -1526,6 +1527,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [spoken.ts](../../server/mcp/v2/core/spoken.ts) · [test](../../server/mcp/v2/core/spoken.test.ts)
 - [status-map.ts](../../server/mcp/v2/core/status-map.ts) · [test](../../server/mcp/v2/core/status-map.test.ts)
 - [text.ts](../../server/mcp/v2/core/text.ts)
+- [turn-end.ts](../../server/mcp/v2/core/turn-end.ts)
 - [untrusted.ts](../../server/mcp/v2/core/untrusted.ts)
 - [views.ts](../../server/mcp/v2/core/views.ts) · [test](../../server/mcp/v2/core/views.test.ts)
 
@@ -2053,6 +2055,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [claude-transcript-reader.ts](../../server/modules/missions/runtime/claude-transcript-reader.ts)
 - [codex-rollout-reader.ts](../../server/modules/missions/runtime/codex-rollout-reader.ts)
 - [core-session-runner.ts](../../server/modules/missions/runtime/core-session-runner.ts) · [test](../../server/modules/missions/runtime/core-session-runner.test.ts)
+- [failed-turn.ts](../../server/modules/missions/runtime/failed-turn.ts) · [test](../../server/modules/missions/runtime/failed-turn.test.ts)
 - [flow-turn-context.ts](../../server/modules/missions/runtime/flow-turn-context.ts) · [test](../../server/modules/missions/runtime/flow-turn-context.test.ts)
 - [last-turn-failure.ts](../../server/modules/missions/runtime/last-turn-failure.ts) · [test](../../server/modules/missions/runtime/last-turn-failure.test.ts)
 - [mission-connectors-discovery.ts](../../server/modules/missions/runtime/mission-connectors-discovery.ts) · [test](../../server/modules/missions/runtime/mission-connectors-discovery.test.ts)

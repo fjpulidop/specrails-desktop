@@ -14,7 +14,7 @@ import { hasNoNetwork, isToWait, type CloudApi, type MissionAway } from '../port
 import type { ComputerDocuments } from './computer-documents'
 import { itemOf, messageOf, titleIn } from './documents'
 import { seenOf } from './order-asks'
-import { DONE, answerOf, callsOf, deliveredOr, saidNo, whyNotDelivered } from './order-kinds'
+import { DONE, answerOf, callsOf, deliveredOr, saidNo, stoppedOr, whyNotDelivered } from './order-kinds'
 import type { OrderLedger, OrderRow } from './order-ledger'
 import { createOrderRunner, refused, type Looked, type OrderSender } from './order-runner'
 import { createOrderSender } from './order-sender'
@@ -186,6 +186,7 @@ export function createOrders(deps: OrdersDeps) {
       try { answer = await host.call(sender.id, method, route, body) } catch (error) { return { v: 1, state: 'unknown', detail: short(messageOf(error), 500) } }
       const no = answerOf(answer)
       if (no) return no
+      if (order.kind === 'mission.stop') return stoppedOr(answer.body)
       if (order.kind !== 'spec.deliver') continue
       const ending = answer.status === 202 ? host.deliveryOf(projectId, Number(local.slice('spec/'.length))) : Promise.resolve(answer.body)
       return ending ? ending.then(deliveredOr, whyNotDelivered) : { v: 1, state: 'unknown' }

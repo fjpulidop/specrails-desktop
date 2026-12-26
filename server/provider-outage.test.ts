@@ -35,9 +35,12 @@ describe('provider outage (mirror of Core contract 5.25)', () => {
 
   it('prefers Core\'s typed failure and falls back to the words for older Cores', () => {
     expect(parseTurnFailure({ kind: 'provider_unavailable', network: true, extra: 1 })).toEqual({ kind: 'provider_unavailable', network: true })
-    expect(parseTurnFailure({ kind: 'something_new' })).toBeNull()
+    expect(parseTurnFailure({ kind: 'something_new' })).toEqual({ kind: 'something_new', network: false })
+    for (const failure of [null, undefined, 'provider_unavailable', {}, { kind: '' }]) expect(parseTurnFailure(failure)).toBeNull()
     expect(isProviderNetworkFailure({ kind: 'provider_unavailable', network: false }, "API Error: Can't reach the API server")).toBe(false)
     expect(isProviderNetworkFailure(undefined, "API Error: Can't reach the API server — check your internet or DNS (ENOTFOUND)")).toBe(true)
     expect(isProviderNetworkFailure(null, 'Error: connect ECONNREFUSED 127.0.0.1:4173')).toBe(false)
+    // Core knew that it was something else: its program ended, and it wrote about the network while it did.
+    expect(isProviderNetworkFailure({ kind: 'exited' }, 'API Error: connect ECONNREFUSED 160.79.104.10:443')).toBe(false)
   })
 })

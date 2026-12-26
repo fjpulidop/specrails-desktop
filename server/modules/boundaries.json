@@ -2288,6 +2288,7 @@
       "runtime/agent-chat-manager.ts": [
         "../../../agent-mcp-config",
         "../../../attachment-manager",
+        "../../../binary-probe",
         "../../../db",
         "../../../desktop-db",
         "../../../external-mcp",
@@ -2331,6 +2332,7 @@
         "./claude-transcript-reader",
         "./codex-rollout-reader",
         "./core-session-runner",
+        "./failed-turn",
         "./flow-turn-context",
         "./mission-connectors",
         "./mission-connectors-discovery",
@@ -2458,12 +2460,17 @@
         "./mission-context-usage",
         "node:crypto"
       ],
+      "runtime/failed-turn.ts": [
+        "../../../mobile/mobile-redact",
+        "../../../turn-failure",
+        "../../agent-sessions",
+        "../../audit"
+      ],
       "runtime/flow-turn-context.ts": [
         "../../agent-sessions"
       ],
       "runtime/last-turn-failure.ts": [
-        "../../../db",
-        "../../../turn-failure"
+        "../../../db"
       ],
       "runtime/mission-connectors-discovery.ts": [
         "../../../db",
@@ -2494,6 +2501,7 @@
         "./core-session-runner",
         "./flow-turn-context",
         "./mission-connectors",
+        "./mission-live",
         "./mission-session-projector",
         "./mission-tool-policy",
         "./turn-transcript",
@@ -2586,7 +2594,9 @@
       "runtime/mission-supervisor.ts": [
         "./core-session-runner"
       ],
-      "runtime/mission-tool-detail.ts": [],
+      "runtime/mission-tool-detail.ts": [
+        "../../agent-sessions"
+      ],
       "runtime/mission-tool-policy.ts": [
         "../../../feature-flags",
         "../../../providers/runtime",

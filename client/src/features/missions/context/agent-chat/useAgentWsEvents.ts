@@ -13,14 +13,12 @@ import { readWindowFocus } from '../../../../lib/attention/window-focus'
 import type { AgentConversation, AgentContextUsage, AgentMessage } from '../../lib/agent-api'
 import { isMissionUsage, type MissionUsage } from '../../lib/mission-usage'
 import { latestReceipt, patchCachedTitle, withIntents } from '../../lib/agent-chat-transcript'
-import { describeAgentError, describeAgentErrorToast, nextQueueSeq, type WsAgentMsg } from '../../lib/agent-chat-ws'
+import { describeAgentErrorToast, nextQueueSeq, rowOfFailure, type WsAgentMsg } from '../../lib/agent-chat-ws'
 import type { ToolCallView } from '../../lib/tool-activity'
 import type { AgentChatCore } from './useAgentChatCore'
 
 /** Kinds that are not a message to read: the person's own action, a plan step, quiet lines of what goes on by itself. */
 const QUIET_ROWS = new Set<unknown>(['session-summary', 'session-handoff', 'mission-plan', 'mission-healed', 'mission-auto-continue', 'turn-end'])
-/** Failures that the conversation tells in a card of its own. */
-const TOLD_IN_A_CARD = new Set<string | undefined>(['provider_limit', 'provider_unavailable'])
 const sentFrom = ({ byOrder }: WsAgentMsg): Pick<AgentMessage, 'by_order'> => (byOrder ? { by_order: byOrder } : {})
 
 export function useAgentWsEvents(core: AgentChatCore, opts: {
@@ -148,6 +146,8 @@ export function useAgentWsEvents(core: AgentChatCore, opts: {
         if (msg.message.role === 'assistant') markUnread(convId)
         appendRows(convId, [withReceipt(msg.message)])
         liveStore.hearRow(convId, msg.message)
+      } else if (msg.type === 'agent_message_withdrawn') {
+        if (msg.messageId) liveStore.withdraw(convId, msg.messageId)
       } else if (msg.type === 'agent_turn_started') {
         // The agent goes on by itself after its sub-agents ended, or runs what was said to it meanwhile.
         if (msg.turnId) liveStore.beginBackground(convId, { id: msg.turnId, origin: msg.origin ?? 'system', startedAt: msg.timestamp ?? new Date().toISOString() })
@@ -171,11 +171,9 @@ export function useAgentWsEvents(core: AgentChatCore, opts: {
           })
         }
         // The conversation says it itself, in a row of its own or in a card; a failure that left no row is said only here.
-        if (isActive && !msg.stored && !TOLD_IN_A_CARD.has(msg.code)) {
-          setMessages((m) => [
-            ...m,
-            { id: `err-${Date.now()}`, conversation_id: convId, role: 'assistant', content: `⚠️ ${describeAgentError(msg)}`, client_after_id: m[m.length - 1]?.id ?? null, created_at: new Date().toISOString() },
-          ])
+        if (isActive && !msg.stored && !msg.card) {
+          const row = rowOfFailure(convId, msg, msg.timestamp ?? new Date().toISOString())
+          setMessages((m) => [...m, { ...row, client_after_id: m[m.length - 1]?.id ?? null }])
         }
       } else if (msg.type === 'agent_queued') {
         // Dedupe by queueId: the sending window already parked its own chip.

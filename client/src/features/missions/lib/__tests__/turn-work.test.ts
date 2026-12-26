@@ -46,7 +46,11 @@ describe('the rows of a turn', () => {
     expect(['budget', 'specrails_failure', 'other_computer', 'other_mission'].map((code) => endWords(end(code, { status: 'stopped' }), t)))
       .toEqual(['The time or the spend set for this Spec was used up', 'Specrails itself kept failing', 'Another computer went on with it', 'Another mission went on with it'])
     expect(endWords(end('closed', { status: 'interrupted' }), t)).toBe('Specrails was closed while the agent was answering')
-    expect(endWords(end('not_started', { provider: 'codex' }), t)).toBe('Codex could not be started')
+    expect(endWords(end('stop_unconfirmed'), t)).toBe('It did not answer when asked to stop, and may have gone on')
+    expect(['not_installed', 'not_started', 'exited', 'no_network', 'service_down', 'signed_out', 'limit', 'refused'].map((code) => endWords(end(code, { provider: 'codex' }), t))).toEqual([
+      'Codex is not installed', 'Codex could not be started', 'Codex closed before it finished', 'Connection to Codex lost',
+      'Codex’s service failed. Try again in a while.', 'Codex asks you to sign in', 'Codex usage limit reached', 'Codex declined to answer this',
+    ])
     expect(endWords(end('no_answer'), t)).toBe('It ended without an answer')
     expect(endWords(end('provider_inactivity'), t)).toMatch(/^The provider stopped responding/)
     expect(endWords(end('tool_inactivity'), t)).toMatch(/^A tool ran too long/)

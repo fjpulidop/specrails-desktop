@@ -10,6 +10,8 @@ import { waitMsOf as boundedWaitMs } from '../core/bus'
 import { V2ToolError, isV2Result, oneLine, result } from '../core/envelope'
 import { decodeCursor, encodeCursor, pageOf } from '../core/cursor'
 import { formatRef, type Ref } from '../core/refs'
+import type { Translate } from '../core/lang'
+import { turnEndWords } from '../core/turn-end'
 import { neutralize, untrusted } from '../core/untrusted'
 import { shortHash } from '../core/canonical'
 import { approxTokens } from '../core/size-guard'
@@ -355,14 +357,25 @@ function workWords(work: Row): string {
 
 const brief = (card: MissionCard): Row => ({ id: card.id, kind: card.kind, ...(card.decisions ? { decisions: card.decisions } : {}), ...(card.decided ? { decided: card.decided } : {}) })
 
-function messageView(message: MessageLike & { attachments?: number; automatic?: string }): Row {
+/** How a turn that did not end by itself ended: why, in the language of the call, and what the provider said last. */
+const endView = (t: Translate, end: Row): Row => ({ status: end.status, code: end.code, reason: turnEndWords(t, end), ...(end.detail ? { text: excerpt(end.detail, 300) } : {}) })
+
+const cardIn = (message: MessageLike): Row => { try { return record(JSON.parse(message.content)) } catch { return {} } }
+
+/** The last thing that there is in a mission, when it is that its turn did not end by itself. */
+function lastEndOf(t: Translate, { messages }: MissionRead): Row | null {
+  const last = messages[messages.length - 1]
+  const card = last?.role === 'system' ? cardIn(last) : {}
+  return card.kind === 'turn-end' ? endView(t, card) : null
+}
+
+function messageView(t: Translate, message: MessageLike & { attachments?: number; automatic?: string }): Row {
   if (message.role === 'system') {
-    let card: Row = {}
-    try { card = record(JSON.parse(message.content)) } catch { /* plain system row */ }
+    const card = cardIn(message)
     return {
       id: message.id, role: 'system', card: String(card.kind ?? 'system'), at: minute(message.created_at),
       ...(card.kind === 'turn-work' ? { did: workWords(card) } : {}),
-      ...(card.kind === 'turn-end' ? { status: card.status, code: card.code, ...(card.detail ? { text: excerpt(card.detail, 300) } : {}) } : {}),
+      ...(card.kind === 'turn-end' ? endView(t, card) : {}),
     }
   }
   // A long message is cut here; `message` (options.message=<id>) reads it whole.
@@ -386,7 +399,7 @@ function linksOf(cards: readonly MissionCard[], slug: string | null, specId?: nu
  * `options.after`, every message after that one (oldest first) — the
  * continuation of a `send` that returned before the reply.
  */
-function pageMessages(args: Row, id: string, messages: readonly MessageLike[], budgetTokens?: number): { items: Row[]; page: { cursor: string | null; total: number; truncated: boolean } } {
+function pageMessages(t: Translate, args: Row, id: string, messages: readonly MessageLike[], budgetTokens?: number): { items: Row[]; page: { cursor: string | null; total: number; truncated: boolean } } {
   const key = `m:${id}`
   const limit = typeof args.limit === 'number' ? Math.min(Math.max(1, args.limit), 100) : DEFAULT_MESSAGES
   const after = str(optionsOf(args).after)
@@ -395,7 +408,7 @@ function pageMessages(args: Row, id: string, messages: readonly MessageLike[], b
     if (index < 0) throw new V2ToolError('not_found', `No message ${after} in this mission.`)
     const tail = messages.slice(index + 1)
     const { items, page } = pageOf(tail, { cursor: args.cursor, limit, key: `${key}:a:${after}`, defaultLimit: DEFAULT_MESSAGES })
-    return { items: items.map(messageView), page }
+    return { items: items.map((message) => messageView(t, message)), page }
   }
   const state = decodeCursor(args.cursor, key)
   const fromEnd = state?.offset ?? 0
@@ -405,7 +418,7 @@ function pageMessages(args: Row, id: string, messages: readonly MessageLike[], b
   const views: Row[] = []
   let used = 0
   for (let i = end - 1; i >= Math.max(0, end - limit); i--) {
-    const view = messageView(messages[i])
+    const view = messageView(t, messages[i])
     used += approxTokens(JSON.stringify(view)) + 1
     if (used > budget && views.length) break
     views.unshift(view)
@@ -420,7 +433,8 @@ function pageMessages(args: Row, id: string, messages: readonly MessageLike[], b
 
 // ── Waiting for a reply ─────────────────────────────────────────────────────
 
-interface Settled { status: 'replied' | 'failed' | 'pending'; messageId?: string; text?: string; error?: string }
+/** `end`: the row that says how a turn that did not end by itself ended. It may have said something before. */
+interface Settled { status: 'replied' | 'stopped' | 'failed' | 'pending'; messageId?: string; text?: string; error?: string; end?: { code?: unknown; provider?: unknown; detail?: unknown } }
 
 function waitMsOf(args: Row): number {
   const raw = optionsOf(args).waitMs
@@ -442,6 +456,9 @@ async function sendAndWait(ctx: V2CallContext, conversationId: string, start: ()
   let started = false
   let resolve: ((settled: Settled) => void) | null = null
   const settledPromise = new Promise<Settled>((done) => { resolve = done })
+  // What a turn said and how it ended come one right after the other: both are of what it settled as.
+  let settled: Settled | null = null
+  const settle = (as: Settled) => { settled = Object.assign(settled ?? {}, as); resolve?.(settled) }
   const early: WsMessage[] = []
   const handle = (msg: WsMessage) => {
     const m = msg as unknown as Row
@@ -449,8 +466,10 @@ async function sendAndWait(ctx: V2CallContext, conversationId: string, start: ()
     if (response === null) { early.push(msg); return }
     if (!started && (options.started ?? []).includes(String(m.type)) && m.queueId === options.queueId) { started = true; return }
     if (!started) return
-    if (options.done.includes(String(m.type)) && typeof m.fullText === 'string') resolve?.({ status: 'replied', ...(typeof m.messageId === 'string' ? { messageId: m.messageId } : {}), text: m.fullText })
-    else if (options.failed.includes(String(m.type))) resolve?.({ status: 'failed', error: String(m.error ?? 'failed') })
+    if (options.done.includes(String(m.type)) && typeof m.fullText === 'string') settle({ status: 'replied', ...(typeof m.messageId === 'string' ? { messageId: m.messageId } : {}), text: m.fullText })
+    else if (m.type === 'agent_system_row' && m.kind === 'turn-end') settle({ status: m.status === 'failed' ? 'failed' : 'stopped', end: { code: m.code, provider: m.provider, detail: m.detail } })
+    // Without a row of its own, a card of the mission tells it, or nothing does.
+    else if (options.failed.includes(String(m.type))) settle({ status: 'failed', error: String(m.error ?? ''), ...(m.stored ? {} : { end: { code: m.code, provider: m.provider } }) })
   }
   const unsubscribe = options.waitMs > 0 && ctx.eventBus?.onMessage ? ctx.eventBus.onMessage(handle) : null
   try {
@@ -468,6 +487,12 @@ async function sendAndWait(ctx: V2CallContext, conversationId: string, start: ()
     unsubscribe?.()
   }
 }
+
+/** By then a stop is over, or whoever follows the turn has given up on it and says so. */
+const STOP_WAIT_MS = 25_000
+/** `idle`: nothing was running. The others are of the route. */
+const STOP_SUMMARY = { stopped: 'missions.summary.aborted', over: 'missions.summary.abort_over', stopping: 'missions.summary.abort_asked', unconfirmed: 'missions.summary.abort_unconfirmed', idle: 'missions.summary.idle' }
+const isStopStatus = (status: unknown): status is keyof typeof STOP_SUMMARY => typeof status === 'string' && status in STOP_SUMMARY
 
 // ── Cost forecast ───────────────────────────────────────────────────────────
 
@@ -721,9 +746,10 @@ async function turnResult(ctx: V2CallContext, id: string, ref: Ref, response: Ro
   const data: Row = {
     ref, ...(queueId ? { queueId } : {}), accepted: response.accepted === true, queued: response.queued === true, ...(response.queued === true && response.deliveryMode ? { deliveryMode: response.deliveryMode } : {}),
     ...(response.duplicate ? { duplicate: true } : {}),
-    status: settled.status === 'replied' ? 'replied' : settled.status === 'failed' ? 'failed' : response.queued ? 'queued' : 'running',
+    status: settled.status !== 'pending' ? settled.status : response.queued ? 'queued' : 'running',
+    ...(settled.end ? { code: settled.end.code } : {}),
     ...(settled.text !== undefined ? { reply: { ...(settled.messageId ? { messageId: settled.messageId } : {}), text: neutralize(clip(settled.text, REPLY_CHARS)) } } : {}),
-    ...(settled.error ? { error: excerpt(settled.error, 400) } : {}),
+    ...(settled.error || settled.end?.detail ? { error: excerpt(settled.end?.detail ?? settled.error, 400) } : {}),
     ...(after ? { after } : {}),
   }
   // The reply arrives a moment before the turn settles: wait for that (bounded), so the fresh
@@ -745,7 +771,7 @@ async function turnResult(ctx: V2CallContext, id: string, ref: Ref, response: Ro
   }
   const summary = settled.status === 'replied'
     ? ctx.v2.t(extra.keys?.replied ?? 'missions.summary.replied', { mission: ref, reply: excerpt(settled.text, 200), ...extra.vars })
-    : settled.status === 'failed' ? ctx.v2.t('missions.summary.turn_failed', { mission: ref, error: excerpt(settled.error, 160) })
+    : settled.end ? ctx.v2.t('missions.summary.turn_ended', { mission: ref, reason: turnEndWords(ctx.v2.t, settled.end) })
       : ctx.v2.t(response.queued ? (response.heldForNetwork ? 'missions.summary.queued_network' : response.deliveryMode === 'steer' ? 'missions.summary.steered' : 'missions.summary.queued') : extra.keys?.working ?? 'missions.summary.working', { mission: ref, ...extra.vars })
   return result(data, { summary, refs: { mission: ref }, ...(state ? { state } : {}), untrusted: untrusted('/data/reply/text', '/data/error') })
 }
@@ -843,7 +869,7 @@ async function workOf(ctx: V2CallContext, { id, ref, message }: { id: string; re
     if (room < 0) break
     calls.push(view)
   }
-  return result({ mission: ref, ...messageView(message), calls, ...(calls.length < all.length ? { truncated: true, total: all.length } : {}) }, {
+  return result({ mission: ref, ...messageView(ctx.v2.t, message), calls, ...(calls.length < all.length ? { truncated: true, total: all.length } : {}) }, {
     summary: ctx.v2.t('missions.summary.message', { mission: ref, chars: FULL_MESSAGE_CHARS - Math.max(0, room) }), refs: { mission: ref }, untrusted: untrusted('/data/calls/*/input', '/data/calls/*/output'),
   })
 }
@@ -866,7 +892,7 @@ async function getMission(ctx: V2CallContext, args: Row): Promise<unknown> {
   const planReminder = planReminderView(read)
   const openPlan = sections.includes('plan') ? null : openPlanOf(read)
   const pendingCards = pendingOf(read, cards)
-  const lastReply = lastReplyOf(read)
+  const lastReply = lastReplyOf(read), lastTurn = busy || agentTurn ? null : lastEndOf(ctx.v2.t, read)
   const tail = busy ? liveTail(read) : null
   const data: Row = {
     ...missionItem(ctx, conversation, { running: live, background: new Set(agentTurn ? [id] : []) }),
@@ -876,6 +902,7 @@ async function getMission(ctx: V2CallContext, args: Row): Promise<unknown> {
     ...(read.pending.length ? { queued: read.pending.length } : {}),
     messages: saidCount(read),
     ...(lastReply ? { lastReply: { id: lastReply.id, at: minute(lastReply.created_at), text: neutralize(clip(lastReply.content, sections.includes('messages') ? 600 : 800)) } } : {}),
+    ...(lastTurn ? { lastTurn } : {}),
     ...(pendingCards.length ? { pendingCards: pendingCards.map(brief) } : {}),
     ...(spec ? { spec: whatSpec(spec) } : {}),
     ...(chain ? { chain } : {}),
@@ -885,10 +912,10 @@ async function getMission(ctx: V2CallContext, args: Row): Promise<unknown> {
     ...(openPlan ? { plan: openPlan } : {}),
     ...(conversation.forkSource ? { forkedFrom: missionRef(String(record(conversation.forkSource).conversationId)) } : {}),
   }
-  const marks = ['/data/title', '/data/lastReply/text', '/data/live', ...(chain ? ['/data/chain/name'] : []), ...(conversation.elsewhere ? ELSEWHERE_MARKS : []), ...(openPlan ? PLAN_MARKS : [])]
+  const marks = ['/data/title', '/data/lastReply/text', '/data/lastTurn/text', '/data/live', ...(chain ? ['/data/chain/name'] : []), ...(conversation.elsewhere ? ELSEWHERE_MARKS : []), ...(openPlan ? PLAN_MARKS : [])]
   let page
   if (sections.includes('messages') || str(optionsOf(args).after)) {
-    const paged = pageMessages(args, id, read.messages, ctx.v2.view === 'detail' ? MESSAGES_BUDGET_DETAIL : MESSAGES_BUDGET_SUMMARY)
+    const paged = pageMessages(ctx.v2.t, args, id, read.messages, ctx.v2.view === 'detail' ? MESSAGES_BUDGET_DETAIL : MESSAGES_BUDGET_SUMMARY)
     data.messageList = paged.items
     page = paged.page
     marks.push('/data/messageList/*/text')
@@ -1143,12 +1170,16 @@ export const missionsTool = defineTool({
       },
     },
     abort: {
-      ...write, doc: 'Stops the running turn (queued messages stay).',
+      ...write, doc: 'Stops the running turn and waits up to options.waitMs (default 25000, max 45000) for it to end; the messages that wait are dropped, or go on with options.keepQueue. data.status: stopped, over (it had ended before), stopping (asked, not ended yet: specrails_wait), unconfirmed (it did not answer) or idle.',
       handler: async (ctx, args) => {
         const { id, ref } = missionId(ctx, args)
         refuseSelf(ctx, id)
-        const res = record(await apiCall(ctx, 'POST', `${AGENT}/${enc(id)}/abort`))
-        return result({ ref, aborted: res.aborted === true }, { summary: ctx.v2.t(res.aborted ? 'missions.summary.aborted' : 'missions.summary.idle', { mission: ref }), refs: { mission: ref } })
+        const options = optionsOf(args)
+        // A phone follows the mission, and shows its end when it comes.
+        const waitMs = boundedWaitMs(options, ctx.sessionState.companion === true ? 0 : STOP_WAIT_MS, WAIT_MAX_MS)
+        const said = record(await apiCall(ctx, 'POST', `${AGENT}/${enc(id)}/abort`, { keepQueue: options.keepQueue === true, waitMs }))
+        const status = said.aborted !== true ? 'idle' : isStopStatus(said.status) ? said.status : 'stopping'
+        return result({ ref, aborted: status !== 'idle', status }, { summary: ctx.v2.t(STOP_SUMMARY[status], { mission: ref }), refs: { mission: ref } })
       },
     },
     network_wait: {

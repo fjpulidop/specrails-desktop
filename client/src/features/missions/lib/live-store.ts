@@ -105,6 +105,8 @@ export interface LiveStore {
   hearCallComing(id: string): void
   /** The row of a piece, which is closed with it, or another row that comes in the middle of a turn. */
   hearRow(id: string, row: AgentMessage): void
+  /** What was growing was not of the agent: it leaves the screen, and will have no row. */
+  withdraw(id: string, pieceId: string): void
   hearRetrying(id: string): void
   /** This window lost its connection, or has it again. */
   setCut(isCut: boolean): void
@@ -513,6 +515,14 @@ export function createLiveStore({ isMotionReduced = () => false }: { isMotionRed
         freshNews(id)
       }
       settle(id, closePiece(id, live, row, true))
+    },
+    withdraw(id, pieceId) {
+      const live = liveOf(id)
+      const lane = LANES.find((one) => live[one]?.piece?.id === pieceId)
+      if (!lane) { remember(closed, pieceId); return }
+      const turn = live[lane]!
+      touch(id, lane)
+      settle(id, closePiece(id, live, rowOfPiece(id, turn, turn.piece!), true))
     },
     hearRetrying(id) {
       newsOf(id).isRetrying = true

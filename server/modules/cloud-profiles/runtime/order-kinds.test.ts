@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { SpecRecordError } from '../../specs/domain/spec-record'
 import { ORDER_KINDS, type Order, type OrderKind } from '../domain/orders'
-import { answerOf, callsOf, deliveredOr, whyNotDelivered } from './order-kinds'
+import { answerOf, callsOf, deliveredOr, stoppedOr, whyNotDelivered } from './order-kinds'
 
 const M = '11111111-0000-4000-8000-000000000001', about = { id: 'order-1', projectId: 'shop', isBuilding: false }
 const calls = (order: object, change: object = {}) => callsOf(order as Order & { kind: Exclude<OrderKind, 'check'> }, { ...about, ...change }).map(({ method, route, body }) => [method, route, body])
@@ -17,7 +17,7 @@ describe('what each order is here', () => {
     expect(calls({ kind: 'chain.hold', item: 'chain/K1' })).toEqual([['POST', `${chain}/hold`, {}]])
     // The app knows a message by the order that brought it: a second time it is the same one.
     expect(calls({ kind: 'mission.send', item: `mission/${M}`, text: 'Hi' })).toEqual([['POST', `${mission}/send`, { text: 'Hi', queueId: 'order-1' }]])
-    expect(calls({ kind: 'mission.stop', item: `mission/${M}` })).toEqual([['POST', `${mission}/abort`, { keepQueue: true }]])
+    expect(calls({ kind: 'mission.stop', item: `mission/${M}` })).toEqual([['POST', `${mission}/abort`, { keepQueue: true, waitMs: 25_000 }]])
   })
 
   it('stops what it discards only when it is being built', () => {
@@ -49,6 +49,11 @@ describe('how it ended', () => {
     expect(answerOf({ status: 500, body: { error: 'boom' } })).toEqual({ v: 1, state: 'failed', code: 'failed', detail: 'boom' })
     // What the answer says travels sealed, and still no more than what somebody reads.
     expect(answerOf({ status: 409, body: { error: 'x', detail: 'y'.repeat(9_000) } })!.detail).toHaveLength(500)
+  })
+
+  it('is not known of an agent that has not said that it stopped', () => {
+    expect([{ aborted: true, status: 'stopped' }, { aborted: true, status: 'over' }, { aborted: false }, null].map(stoppedOr)).toEqual(Array(4).fill({ v: 1, state: 'done' }))
+    expect([{ aborted: true, status: 'unconfirmed' }, { aborted: true, status: 'stopping' }].map(stoppedOr)).toEqual(Array(2).fill({ v: 1, state: 'unknown' }))
   })
 
   it('is what the gate said of a delivery', () => {

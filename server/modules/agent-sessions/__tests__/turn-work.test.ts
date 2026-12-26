@@ -45,6 +45,15 @@ describe('what a call did', () => {
     expect(callOutcome({ name: 'Bash', isError: true, output })).toBe('failed')
     expect(callOutcome({ name: 'mcp__specrails__specrails_mission', isError: true, output: output.replace('person-only', 'changed-since') })).toBe('failed')
   })
+
+  it.each([
+    ['Claude, of a call that ran or was going to', "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file).", true, 'cut'],
+    ['Claude, in fewer words', '[Request interrupted by user for tool use]', true, 'cut'],
+    ['a command that prints them and fails', "1 failed: The user doesn't want to proceed with this tool use.", true, 'failed'],
+    ['a file that begins with them', "The user doesn't want to proceed with this tool use.", false, 'done'],
+  ])('stopped is not a failure either, and it is Claude who says it: %s', (_who, output, isError, outcome) => {
+    expect(callOutcome({ name: 'Bash', isError, output })).toBe(outcome)
+  })
 })
 
 describe('what a group of calls did', () => {
@@ -56,9 +65,9 @@ describe('what a group of calls did', () => {
       call('1', { files: ['/a'] }), call('2', { files: ['/a', '/b'] }), call('3', {}),
       call('4', { do: 'run' }), call('5', { do: 'run', state: 'failed' }),
       call('6', { do: 'edit', files: ['/a'], added: 3, removed: 1 }), call('7', { do: 'edit', files: ['/b'], added: 9, removed: 9, state: 'failed' }),
-      call('8', { do: 'plan' }),
+      call('8', { do: 'plan' }), call('9', { do: 'edit', files: ['/b'], added: 9, removed: 9, state: 'cut' }),
     ] }, null)
-    expect(work).toEqual({ kind: 'turn-work', v: 1, turnId: 't', startedAt, endedAt: null, calls: 7, running: 0, failed: 2, asked: 0, did: [{ do: 'read', n: 3 }, { do: 'run', n: 2 }, { do: 'edit', n: 2, added: 3, removed: 1 }] })
+    expect(work).toEqual({ kind: 'turn-work', v: 1, turnId: 't', startedAt, endedAt: null, calls: 8, running: 0, failed: 2, asked: 0, did: [{ do: 'read', n: 3 }, { do: 'run', n: 2 }, { do: 'edit', n: 2, added: 3, removed: 1 }] })
   })
 
   it('says how many of them were sub-agents, which some screens tell apart', () => {

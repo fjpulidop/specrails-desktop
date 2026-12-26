@@ -49,6 +49,8 @@ export interface JournalData {
   projectId?: string
   slug?: string
   code?: string
+  /** Whose turn it was, when it did not end by itself (`code`: why). */
+  provider?: string
 }
 
 /** What `classifyMessage` produces; the journal assigns `seq` and `at`. */
@@ -153,6 +155,9 @@ export function classifyMessage(message: unknown): JournalDraft[] {
   }
 }
 
+/** Why a turn of a mission did not end by itself, by its code and its provider. */
+const whyOf = ({ code, provider }: Record<string, unknown>): JournalData | null => boundData({ code: clip(code, 40) ?? undefined, provider: clip(provider, 40) ?? undefined })
+
 function classify(type: string, msg: Record<string, unknown>, base: Base): JournalDraft[] {
   switch (type) {
     case 'ticket_created':
@@ -209,9 +214,20 @@ function classify(type: string, msg: Record<string, unknown>, base: Base): Journ
         ...(failed ? { attention: 'failed' as const } : {}),
       })]
     }
+    case 'agent_system_row': {
+      // How a turn that did not end by itself ended. When it had said nothing, nothing else says that it is over.
+      const id = str(msg.conversationId)
+      if (!id || msg.kind !== 'turn-end') return []
+      const failed = msg.status === 'failed'
+      return [draft({ ...base, projectId: null }, {
+        refKind: 'mission', refId: id, kind: 'mission.turn', status: failed ? 'failed' : 'cancelled', settled: true, detail: clip(msg.detail),
+        ...(failed ? { attention: 'failed' as const } : {}), data: whyOf(msg),
+      })]
+    }
     case 'agent_error': {
       const id = str(msg.conversationId)
-      return id ? [draft({ ...base, projectId: null }, { refKind: 'mission', refId: id, kind: 'mission.turn', status: 'failed', settled: true, attention: 'failed', detail: clip(msg.error) })] : []
+      // Its row in the conversation has told it already.
+      return id && !msg.stored ? [draft({ ...base, projectId: null }, { refKind: 'mission', refId: id, kind: 'mission.turn', status: 'failed', settled: true, attention: 'failed', detail: clip(msg.error), data: whyOf(msg) })] : []
     }
     case 'agent_network_wait': {
       // A mission waiting for its provider's network: it continues by itself, or (manual, paused) the person decides.

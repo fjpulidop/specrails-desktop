@@ -202,4 +202,15 @@ describe('send', () => {
     await stop()
     expect(abort).toHaveBeenLastCalledWith(conversation.id, { keepQueue: false })
   })
+
+  it('says how the stop ended to whoever waits for it, and nothing of it to who does not', async () => {
+    const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' }), how = vi.spyOn(manager, 'howItStops').mockResolvedValue('unconfirmed')
+    const abort = vi.spyOn(manager, 'abort').mockReturnValue(true), stop = async (body?: object) => (await request(app()).post(`/api/agent/conversations/${conversation.id}/abort`).send(body)).body
+    expect(await stop({ waitMs: 90_000 })).toEqual({ aborted: true, status: 'unconfirmed' })
+    expect(how).toHaveBeenLastCalledWith(conversation.id, 45_000)
+    expect([await stop(), await stop({ waitMs: 0 }), await stop({ waitMs: 'x' })]).toEqual(Array(3).fill({ aborted: true }))
+    abort.mockReturnValue(false)
+    expect(await stop({ waitMs: 1_000 })).toEqual({ aborted: false })
+    expect(how).toHaveBeenCalledTimes(1)
+  })
 })

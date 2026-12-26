@@ -116,7 +116,7 @@ describe('resourceUrisFor', () => {
     expect(resourceUrisFor({ type: 'desktop.cloud', cloud: { projects: [{ projectId: 'p' }, { projectId: null }, { projectId: 'q' }] } } as unknown as WsMessage))
       .toEqual(['specrails://status', 'specrails://projects/p/board', 'specrails://projects/q/board'])
     expect(resourceUrisFor({ type: 'agent_tool', conversationId: 'c' } as unknown as WsMessage)).toEqual(['specrails://missions/c'])
-    expect(resourceUrisFor({ type: 'agent_stream', conversationId: 'c' } as unknown as WsMessage)).toEqual([])
+    for (const type of ['agent_stream', 'agent_message', 'agent_message_withdrawn']) expect(resourceUrisFor({ type, conversationId: 'c' } as unknown as WsMessage)).toEqual([])
     expect(resourceUrisFor({ type: 'log', jobId: 'j' } as unknown as WsMessage)).toEqual([])
     expect(resourceUrisFor({ type: 'rail.job_completed', projectId: 'p', jobId: 'j' } as unknown as WsMessage)).toEqual([])
   })

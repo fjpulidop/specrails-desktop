@@ -632,7 +632,13 @@
     "otherMission": "Eine andere Mission hat weitergemacht",
     "closed": "Specrails wurde während der Antwort geschlossen",
     "notStarted": "{{provider}} konnte nicht gestartet werden",
-    "noAnswer": "Ohne Antwort beendet"
+    "noAnswer": "Ohne Antwort beendet",
+    "stopUnconfirmed": "Keine Antwort auf den Stopp: Er hat womöglich weitergearbeitet",
+    "notInstalled": "{{provider}} ist nicht installiert",
+    "exited": "{{provider}} hat sich vorzeitig beendet",
+    "signedOut": "{{provider}} verlangt, dass du dich anmeldest",
+    "serviceDown": "Der Dienst von {{provider}} ist ausgefallen. Versuche es später noch einmal.",
+    "refused": "{{provider}} hat die Antwort darauf abgelehnt"
   },
   "runStrip": {
     "decision": {

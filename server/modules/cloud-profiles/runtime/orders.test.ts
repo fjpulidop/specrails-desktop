@@ -267,6 +267,15 @@ describe('a mission that another computer has', () => {
     await ask({ kind: 'mission.stop', item: `mission/${M}` })
     expect([ended(await carry()), pc.host.calls.length]).toEqual([['refused', 'built_alone'], 1])
   })
+  it('is not said to have stopped while its agent may go on: that computer waits for it, and says that it does not know', async () => {
+    const { pc, ask, carry } = await talking(), says = (status: string) => { pc.host.answer = () => ({ status: 200, body: { aborted: true, status } }) }
+    for (const [status, state] of [['stopped', 'done'], ['over', 'done'], ['stopping', 'unknown'], ['unconfirmed', 'unknown']] as const) {
+      says(status)
+      await ask({ kind: 'mission.stop', item: `mission/${M}` })
+      expect([status, ended(await carry())]).toEqual([status, state])
+    }
+    expect((pc.host.calls[0]!.body as { waitMs: number }).waitMs).toBeGreaterThan(20_000)
+  })
   it('is not asked anything once it is here', async () => {
     const { mac, pc, ask, carry, last } = await talking(), id = await ask({ kind: 'mission.send', item: `mission/${M}`, text: 'Go on', seen: last })
     await mac.cloud.continueMission(M)

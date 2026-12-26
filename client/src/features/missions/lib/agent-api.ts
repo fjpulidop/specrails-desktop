@@ -370,6 +370,11 @@ export async function retryAgentSessionHost(scope: string): Promise<{ host: { sc
   return requestJson(`${base}/session-hosts/${encodeURIComponent(scope)}/retry`, { method: 'POST' })
 }
 
+/** Has the session host of a project open before the message that is being written needs it. */
+export async function startAgentSessionHost(projectId: string | null): Promise<void> {
+  await requestJson(`${base}/session-hosts`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId }) })
+}
+
 export async function getAgentActiveTurns(): Promise<AgentActiveTurnsSnapshot> {
   return requestJson(`${base}/active-turns`)
 }

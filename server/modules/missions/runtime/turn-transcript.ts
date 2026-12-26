@@ -10,7 +10,7 @@ import type { PieceChange, SaidPiece, TurnOrigin, TurnWork } from '../../agent-s
 import { addAgentMessage, getAgentMessage, type AgentMessage } from '../../agents/runtime/agent-store'
 import { coreTurnInvocationId, getSessionCursor } from './agent-session-store'
 import { liveTurnMoved, liveTurnOf, liveTurnsOf } from './mission-live'
-import { toolInputPreview, toolInputView, toolOutputView } from './mission-tool-detail'
+import { toolInputPreview, toolInputView, toolResultView } from './mission-tool-detail'
 import { parseTurnWork, type StoredWork } from './turn-rows'
 import type { WorkSpan } from './turn-work-calls'
 
@@ -118,12 +118,16 @@ export function transcribe(port: TranscriptPort, turn: TranscribedTurn, change: 
     port.send({ type: 'agent_stream', conversationId, turnId, origin, messageId: id, startedAt: change.piece.startedAt, offset: change.offset, delta: change.delta, timestamp: new Date().toISOString() })
     return null
   }
+  if (change.change === 'withdrawn') {
+    port.send({ type: 'agent_message_withdrawn', conversationId, turnId, origin, messageId: id, timestamp: new Date().toISOString() })
+    return null
+  }
   let stored: AgentMessage | null = null
   if (change.change === 'worked') {
     const { call, work } = change
     const about = { conversationId, turnId, origin, workId: id, do: call.do, work: turn.coreSessionId ? { ...work, canOpen: true } : work, toolId: call.id }
     if (call.endedAt === null) port.send({ type: 'agent_tool', ...about, tool: call.tool, ...toolInputView(text.input), timestamp: call.startedAt })
-    else port.send({ type: 'agent_tool_result', ...about, output: toolOutputView(text.output), ...(call.state === 'failed' || call.state === 'asked' ? { isError: true } : {}), timestamp: call.endedAt })
+    else port.send({ type: 'agent_tool_result', ...about, ...toolResultView(call.state, text.output), timestamp: call.endedAt })
     if (change.closed) stored = storeWork(port.db, turn, id, change.piece, work)
   } else stored = 'work' in change ? storeWork(port.db, turn, id, change.piece, change.work) : storeSaid(port, turn, id, change.piece, change.endedAt)
   if (stored) {

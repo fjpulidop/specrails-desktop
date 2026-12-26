@@ -4,6 +4,7 @@ import { memo, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronRight } from 'lucide-react'
 import { RunStateGlyph } from '../../../components/ui/run-state/run-state-glyph'
+import { TechnicalDetail } from '../../../components/ui/technical-detail'
 import { formatElapsed } from '../../../lib/format-duration'
 import { cn } from '../../../lib/utils'
 import { usePieceCalls } from '../hooks/useAgentLive'
@@ -134,7 +135,7 @@ export function TurnEndLine({ end }: { end: TurnEnd }) {
         <span className={cn(isFailure && 'text-destructive')}>{words}</span>
         {time && <span className="tabular-nums">{/[.。]$/.test(words) ? ' ' : ' · '}{time}</span>}
       </p>
-      {end.detail && <p className="col-start-2 text-caption [overflow-wrap:anywhere]">{end.detail}</p>}
+      {end.detail && <TechnicalDetail summary={t('common:errors.technicalDetails')} className="col-start-2 pb-1 text-caption">{end.detail}</TechnicalDetail>}
     </div>
   )
 }

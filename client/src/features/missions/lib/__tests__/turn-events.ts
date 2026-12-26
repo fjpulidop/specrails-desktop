@@ -31,6 +31,10 @@ export function turnEvents(send: (message: unknown) => void, conversationId: str
     close(id = `${turnId}:1`, content = written.get(id) ?? '', more: object = {}): void {
       send({ type: 'agent_message', conversationId, message: { ...row(id, 'assistant', content), ...more }, timestamp: now() })
     },
+    /** What was being written was the error of the provider: it goes, without a row. */
+    withdraw(id = `${turnId}:1`): void {
+      send({ type: 'agent_message_withdrawn', ...base, messageId: id, timestamp: now() })
+    },
     call(toolId: string, tool: string, { input, kind = 'tool', id = `${turnId}:work`, ...more }: { input?: string; kind?: WorkKind; id?: string; detail?: string } = {}): void {
       const group = groups.get(id) ?? { kind: 'turn-work', turnId, startedAt: beginOf(id), endedAt: null, calls: 0, running: 0, failed: 0, asked: 0, did: [], canOpen: true }
       groups.set(id, group)

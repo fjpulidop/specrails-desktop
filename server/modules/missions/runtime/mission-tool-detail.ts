@@ -6,6 +6,7 @@
  * large: long string fields are clipped one by one (marked `truncated`) rather
  * than cutting the JSON text, so an Edit's old/new strings still diff.
  */
+import type { TurnCall } from '../../agent-sessions'
 
 /** Upper bound of `detail` (characters of JSON). */
 export const TOOL_DETAIL_MAX_CHARS = 48_000
@@ -67,4 +68,7 @@ export function toolInputView(input: unknown): { input?: string; detail?: string
   return { ...(preview ? { input: preview } : {}), ...(detail ? { detail: detail.detail, ...(detail.truncated ? { detailTruncated: true } : {}) } : {}) }
 }
 
-export const toolOutputView = (output: string | null | undefined): string => (output ?? '').slice(0, MAX_OUTPUT_PREVIEW)
+/** What a window gets of how a call ended. Of one that was cut, nothing came back: the words are for the agent. */
+export function toolResultView(state: TurnCall['state'], output: string | null | undefined): { output: string; isError?: true } {
+  return { output: state === 'cut' ? '' : (output ?? '').slice(0, MAX_OUTPUT_PREVIEW), ...(state === 'failed' || state === 'asked' ? { isError: true } : {}) }
+}

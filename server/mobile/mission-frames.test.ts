@@ -161,6 +161,18 @@ describe('what a phone hears of what the agent says and does', () => {
     expect([...read(frames).values()][0]).toHaveLength(80_000)
   })
 
+  it('says that what was being written is not there when it was the error of the provider, and says no more of it', () => {
+    const { frames, of } = phone()
+    const error = 'API Error: 529 Overloaded. Try again in a moment.'
+    say('I look first.'); vi.advanceTimersByTime(210)
+    call('Read', { file_path: 'a.ts' }, 'a'); over('a')
+    say(error); vi.advanceTimersByTime(210); say(' '); turn.end(false, error); vi.advanceTimersByTime(2_000)
+    const { messageId } = frames.filter(({ event }) => event === 'agent_stream').at(-1)!
+    expect(of('agent_message_withdrawn')).toEqual([{ type: 'mission.updated', projectId: 'p1', conversationId: mission, event: 'agent_message_withdrawn', messageId, timestamp: expect.any(String) }])
+    expect(frames.at(-1)!.event).toBe('agent_message_withdrawn')
+    expect(listAgentMessages(db, mission).map(({ role }) => role)).toEqual(['assistant', 'system'])
+  })
+
   it('an image has to be read', () => {
     const { frames } = phone()
     turn.hear({ kind: 'image', imageId: 'i', path: '/g/shop.png', mimeType: 'image/png' } as AdapterEvent)

@@ -97,11 +97,11 @@ describe('in-app catalog token budget (o200k, Claude shape)', () => {
   }
   const total = (tools: Listed[]) => tools.reduce((sum, tool) => sum + tokens(claudeShape(tool)), 0)
 
-  it(`fits the in-app catalog and instructions in ${IN_APP_BUDGET} tokens`, async () => {
-    const inApp = await listFrom((harness) => { registerV2Surface(harness.server, harness.ctx, { inApp: true }) })
+  it.each([false, true])(`fits the in-app catalog and instructions in ${IN_APP_BUDGET} tokens (what is for sub-agents, where Specrails launches them: %s)`, async (delegates) => {
+    const inApp = await listFrom((harness) => { registerV2Surface(harness.server, harness.ctx, { inApp: true, delegates }) })
     expect(inApp.map((tool) => tool.name).sort()).toEqual([...v2Catalog().tools.map((tool) => tool.name), 'specrails_mission'].sort())
     const v2Total = total(inApp) + tokens(V2_IN_APP_INSTRUCTIONS)
-    console.info(`[mcp in-app budget] ${v2Total} (${inApp.length} tools + instructions)`)
+    console.info(`[mcp in-app budget] ${v2Total} (${inApp.length} tools + instructions${delegates ? ', sub-agents included' : ''})`)
     expect(v2Total).toBeLessThanOrEqual(IN_APP_BUDGET)
   })
 })

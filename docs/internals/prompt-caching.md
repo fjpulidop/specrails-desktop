@@ -25,7 +25,7 @@ then the tool definitions, then the earlier messages. A cache write costs about
 | --- | --- | --- |
 | System prompt: the operator core ([agent-operator-prompt.ts](../../server/modules/missions/runtime/agent-operator-prompt.ts)) or, in a build session, the build instructions ([instructions.ts](../../server/modules/harness/domain/instructions.ts)), the person's instructions, the slots line, the sub-agent or delegation addendum | Core `session.open` / `session.update` `systemPrompt` (Codex, Gemini and Kimi missions: the cwd instructions file) | the configuration changes: instructions edited, sub-agents switched, slots declared |
 | Session configuration: model, effort, policy with the MCP server list | Core `session.update`, every turn | the configuration changes |
-| Specrails tool definitions (in-app `tools/list`) | the provider, from the Specrails MCP server | a new app version |
+| Specrails tool definitions (in-app `tools/list`) | the provider, from the Specrails MCP server | a new app version, or "Run sub-agents with" changing who launches them (what is for sub-agents is listed only where Specrails does) |
 | The user turn | Core `session.send` | every turn (below) |
 | Steering | `session.send` `steer`: fixed instructions and the messages | per steer |
 
@@ -139,7 +139,9 @@ more than the writes. Run the harness for today's numbers.
   - the snapshot only when it changed, never on a session that does not hold
     it, the header once in a seeded turn;
   - same inputs, same bytes;
-  - the same Specrails `tools/list` for every in-app session.
+  - the same Specrails `tools/list` for every in-app session with the same sub-agent setting; that it does not change
+    from one turn of a mission to the next, nor in its build, is in
+    [mission-flow-turns.test.ts](../../server/modules/missions/runtime/mission-flow-turns.test.ts).
 - [agent-context-resolver.test.ts](../../server/modules/missions/runtime/agent-context-resolver.test.ts):
   the snapshot free of clock and key order; `projectSnapshotForTurn` and
   `rememberProjectSnapshot` case by case.

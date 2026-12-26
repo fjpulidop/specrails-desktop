@@ -231,14 +231,15 @@ Core ([the projector](runtime/mission-session-projector.ts)) and for those that 
   and its place in it, so reading the journal again never doubles it, and `created_at` is when it began, with milliseconds: the
   order in which it is read. `core_turn_id` is its turn. What was said is a message of the agent. The work is a system row
   `{"kind":"turn-work", …}` with how many calls, of what kind, how many launched sub-agents (`agents`), and how long: never a
-  command, a path or an output. Moving the plan and waiting for a sub-agent are not calls that count.
+  command, a path or an output. Moving the plan and waiting for a sub-agent are not calls that count. One that was cut with its
+  turn did not fail, though Claude tells it as an error, with words that are for the agent and nobody is shown; the lines that
+  it was going to change are not counted.
 - **What it cost** is a row of `agent_invocations` for each turn of Core, of its own id, written in the transaction that reads
   its end: also of one that the next message cut, and of one that nobody followed.
 - **How it ended**, when it did not end by itself, is a row `{"kind":"turn-end", …}` with a code (`stopped` by the person;
   `budget` or `specrails_failure`, a rule of a rail; `other_computer` or `other_mission`, which went on with it; `closed`,
-  `provider_inactivity`, `not_started`, …) and the provider's own words. A usage limit and a wait for the network have their
-  cards instead. When the app starts, a turn that was cut keeps all that it had said, read from the journal, and says so;
-  a read of its mission waits for that, four seconds at most.
+  `stop_unconfirmed`, or [why it failed](#why-a-turn-failed)). When the app starts, a turn that was cut keeps all that it
+  had said, read from the journal, and says so; a read of its mission waits for that, four seconds at most.
 - **The windows** hear `agent_stream` (which message, from where in it, what), `agent_tool` and `agent_tool_result` (with the
   group as it is by then) and `agent_message` (a row, new or written again), in the order of the
   [API reference](../../../docs/internals/api-reference.md). A phone hears the same in fewer and smaller frames, without inputs or
@@ -249,9 +250,37 @@ Core ([the projector](runtime/mission-session-projector.ts)) and for those that 
 
 Whoever counts or reads what an agent said counts turns, not rows: `saidInTurn` gives all that one said, and `asTurns`
 ([turn-rows.ts](runtime/turn-rows.ts), which only reads and so runs in a page too) the messages as they are written for an
-agent (a seed, a summary, a side question), one for each turn, so that the same turns take the same room as always. Rows older than this have neither turn nor milliseconds and are read as they are.
+agent (a seed, a summary, a side question), one for each turn, so that the same turns take the same room as always. A message
+that the person stopped before anything was said of it has a line after it that says so, or the agent would take it for one that
+waits. Rows older than this have neither turn nor milliseconds and are read as they are.
 
 `mission-turn-pieces.test.ts`, `turn-transcript.test.ts`, `turn-rows.test.ts` and `turn-pieces.test.ts` cover these paths.
+
+### Why a turn failed
+
+[failed-turn.ts](runtime/failed-turn.ts) says it, for every provider and every engine, in two parts:
+
+- **A code**, which each client puts in the person's language: `not_installed` (its program is not there), `not_started`,
+  `exited` (it ended in the middle), `no_network`, `service_down`, `signed_out`, `limit`, `refused`, `provider_inactivity`,
+  `tool_inactivity`, `policy_unenforceable`, `no_answer`, or `other`. Core types it since contract 6.1
+  (`turn.completed.failure`, `input.state.failure`); of an older one it is read from the words of the program
+  ([turn-failure.ts](../../turn-failure.ts)).
+- **What the provider said last** (`detail`): one line, 300 characters at most, without secrets or the path of the home.
+  The window and the phone keep it folded under the reason. It is absent when nobody said more than the code does.
+
+The row, `agent_error` and MCP say the same code. A usage limit (`limit`) and a wait for the network (`no_network`) have
+their cards, with the same words folded in them, and no row: their `agent_error` carries `card`, and that of the others
+`stored`. One with neither could not be written in the conversation, and only the window that hears it tells it.
+
+It is never something that the agent said. Older engines give the error as the last words of the turn: they are taken off
+(`withoutError`), and if a window had begun to write them, `agent_message_withdrawn` takes them away.
+
+A new code goes in `failed-turn.ts`, in `turnEnd` of the eight `client/src/locales/*/agent.json` and `endWords`
+([turn-work.ts](../../../client/src/features/missions/lib/turn-work.ts)), and in `end` of the eight
+`server/mcp/v2/i18n/*/missions.json` and [turn-end.ts](../../mcp/v2/core/turn-end.ts). Whoever does not know it says that
+the turn failed, with the detail. The supervisor of a rail reads the code of the row too
+([last-turn-failure.ts](runtime/last-turn-failure.ts)): one that only the person puts right goes there, so that it does
+not send the agent to try again and again.
 
 ## Input delivery
 
@@ -271,6 +300,14 @@ agent (a seed, a summary, a side question), one for each turn, so that the same 
   and what anybody edits is theirs from then on (`WordedBy`). Turns the agent
   starts on its own ([mission-live.ts](runtime/mission-live.ts)) count as busy:
   input queues or steers into them and Stop interrupts them.
+- **Stop** (`abort`) is over when the turn is, and until then the mission is busy. Pressed before the turn has begun, it is
+  told to Core at once, which keeps it since contract 6.1, and told again when the turn begins to a Core that does not
+  ([core-session-runner.ts](runtime/core-session-runner.ts)). What had been steered into that turn and it had not read is
+  stopped with it, except when the queue is kept (`keepQueue`). When Core has not ended it in 10 s it is asked where the turn
+  is, and told once more; 10 s later nobody knows, and the row says that and not that the person stopped it
+  (`stop_unconfirmed`, `failed`). If its end comes after all, it takes the place of that row. The agent's own turn is stopped
+  in the session where it runs, which after a change of session is not the mission's. Whoever asked and waits to know how it
+  ended (an assistant, an order from another computer) is told by `howItStops`.
 - **Quick replies.** `questionId` in a send names the message whose question it
   answers. It is refused (409 `QUESTION_PASSED`) when that is not the last thing
   said any more, or the agent is at work again and it would wait behind: a phone

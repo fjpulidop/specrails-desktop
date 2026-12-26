@@ -103,8 +103,9 @@ export function setResidentState(db: DbInstance, conversationId: string, phase: 
 /**
  * How full one Core session's context was after its last turn (desktop migration 50), per
  * (conversation, Core session): an Intent session's value is its own, never the mission's,
- * and each generation starts unmeasured. Written by the projection (`turn.closed`) and by the
- * mission manager when an Intent user turn settles. No cursor row: nothing is written.
+ * and each generation starts unmeasured, or with what was measured in the provider session it goes
+ * on in. Written by the projection (`turn.closed`) and by the mission manager when an Intent user
+ * turn settles. No cursor row: nothing is written.
  */
 export function setSessionContextUsage(db: DbInstance, conversationId: string, coreSessionId: string, snapshot: ContextUsageSnapshot | null): boolean {
   return db.prepare("UPDATE agent_session_cursors SET context_json = ?, updated_at = datetime('now') WHERE conversation_id = ? AND core_session_id = ?")

@@ -78,10 +78,14 @@ class FakeCoreHost implements SessionHostClient {
   turn = 0
   /** Hold the first turn open so mid-turn input can be tested. */
   holdTurn = false
+  /** What the provider says of the next message, which it does not begin. */
+  refusal: string | null = null
   /** What `session.snapshot` reports (the renewal's last check before closing). */
   snapshotPhase: string | null = null
   /** The provider session of a Core session and its process, as `session.snapshot` tells them. `busy`: something still runs there. */
   processes = new Map<string, { providerSessionRef: string; alive: boolean; busy?: boolean }>()
+  /** What each user turn spends. */
+  turnUsage: Record<string, unknown> = usage
   /** Core's context measurement on each completed user turn (null: none). */
   turnContext: { usedTokens: number | null; windowTokens: number | null; model: string | null } | null = null
   private events = new Set<(envelope: SessionEventEnvelope) => void>()
@@ -127,13 +131,17 @@ class FakeCoreHost implements SessionHostClient {
             { type: 'turn.output', turnId: next, channel: 'text', delta: 'corrected' },
             { type: 'turn.completed', turnId: next, status: 'completed', text: 'corrected', usage },
           ]))
+        } else if (input.delivery === 'queue' && this.refusal) {
+          const failure = { kind: 'not_started' as const, said: this.refusal }
+          this.refusal = null
+          setImmediate(() => this.emit(sessionId, [{ type: 'input.state', inputId: input.inputId, state: 'interrupted', reason: 'crashed', failure }]))
         } else if (input.delivery === 'queue') {
           const turnId = `t${++this.turn}`
           setImmediate(() => this.emit(sessionId, [
             { type: 'input.state', inputId: input.inputId, state: 'started' },
             { type: 'turn.started', turnId, origin: 'user', inputIds: [input.inputId] },
             { type: 'turn.output', turnId, channel: 'text', delta: 'partial' },
-            ...(this.holdTurn ? [] : [{ type: 'turn.completed', turnId, status: 'completed', text: 'partial', usage, ...(this.turnContext ? { context: this.turnContext } : {}) } as Body]),
+            ...(this.holdTurn ? [] : [{ type: 'turn.completed', turnId, status: 'completed', text: 'partial', usage: this.turnUsage, ...(this.turnContext ? { context: this.turnContext } : {}) } as Body]),
           ]))
         }
         return { inputId: input.inputId, state: 'accepted' } as T
@@ -670,6 +678,21 @@ describe('Intent turns in missions', () => {
       expect(listSessionCursors(db, conversation.id).map((cursor) => cursor.coreSessionId)).toContain('flow:f1:g1')
     })
 
+    it('a session that the provider no longer has is opened as a new one and the turn retried once', async () => {
+      const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+      const renewSession = renewingContext(flowTurn())
+      await manager.sendMessage(conversation.id, 'build the trail')
+      await waitFor(() => doneCount() === 1)
+      host.refusal = 'No conversation found with session ID: 5b2f0a1c'
+      await manager.sendMessage(conversation.id, 'now the shockwave')
+      await waitFor(() => doneCount() === 2)
+      expect(renewSession).toHaveBeenCalledTimes(1)
+      expect(broadcasts.some((message) => message.type === 'agent_error')).toBe(false)
+      const last = host.requests.filter((request) => request.method === 'session.send').at(-1)!
+      expect(last.params.sessionId).toBe('flow:f1:g1')
+      expect(String((last.params.input as { text: string }).text)).toContain('build the trail')
+    })
+
     it('a session closed by this process (pause) is never sent to: renewal happens before the turn', async () => {
       const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
       const renewSession = renewingContext(flowTurn())
@@ -797,6 +820,26 @@ describe('Intent turns in missions', () => {
       flow = null
       await turn(conversation.id, 'thanks again')
       expect(host.requests.some((request) => request.method === 'session.update' && request.params.sessionId === 'flow:f1')).toBe(false)
+    })
+
+    it('prices the first turn of each from what the other left in it, not as if it were empty', async () => {
+      host.initialize = { ...host.initialize, drivers: [{ ...host.initialize.drivers[0]!, id: 'codex', displayName: 'Codex' }] }
+      // Codex says no cost: a million tokens cost $2, or $4 in a request that holds more than 272K.
+      host.turnUsage = { ...usage, inputTokens: 1_000_000, outputTokens: 0, cacheReadTokens: 0, costUsd: null, model: null }
+      const conversation = createAgentConversation(db, { provider: 'codex', model: 'gpt-6.2-sol' })
+      const holding = async (usedTokens: number, text: string) => { host.turnContext = { usedTokens, windowTokens: 1_000_000, model: null }; await turn(conversation.id, text) }
+      await holding(100_000, 'define the export')
+      updateAgentConversation(db, conversation.id, { session_id: REF })
+      host.processes.set(conversation.id, { providerSessionRef: REF, alive: true })
+      flow = goingOn()
+      await holding(300_000, 'build it')
+      host.processes.set('flow:f1', { providerSessionRef: REF, alive: true })
+      flow = null
+      await holding(310_000, 'thanks')
+      expect(opens().slice(1).map(({ params }) => params.providerSessionRef)).toEqual([REF, REF])
+      const paid = db.prepare('SELECT total_cost_usd AS usd FROM agent_invocations WHERE conversation_id = ? AND total_cost_usd IS NOT NULL ORDER BY rowid').all(conversation.id) as Array<{ usd: number }>
+      // It goes from 100K to 300K, of which 28K are past 272K: 14% of it costs double. And then it is past it from the start.
+      expect(paid.map(({ usd }) => Number(usd.toFixed(6)))).toEqual([2, 2.28, 4])
     })
 
     describe('the next Spec of the same mission', () => {
@@ -1131,6 +1174,27 @@ describe('Intent turns in missions', () => {
       expect(open.systemPrompt).toBe(FLOW_SYSTEM_PROMPT)
       expect(String(open.systemPrompt)).not.toContain(FLOW_SUBAGENTS_ADDENDUM)
       expect(String(open.systemPrompt)).not.toContain('subagent_start')
+    })
+
+    it.each([['launches them', { provider: 'codex', model: 'gpt-5' }, true], ['does not launch them', null, false]])('says before each turn is given whether Specrails %s, the same in all the turns of a mission and of its build', async (_name, choice, delegates) => {
+      allowSubagents = true
+      runtimeChoice = choice
+      host.initialize = {
+        ...host.initialize,
+        capabilities: { ...host.initialize.capabilities, delegation: 1 },
+        drivers: [...host.initialize.drivers, { ...host.initialize.drivers[0]!, id: 'codex', displayName: 'Codex' }],
+      }
+      const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' }), said: Array<[string, boolean]> = [], request = host.request.bind(host)
+      host.request = async <T>(method: string, params: Record<string, unknown> = {}) => {
+        if (method === 'session.send') said.push([String(params.sessionId), manager.delegatesSubagents(conversation.id)])
+        return request<T>(method, params)
+      }
+      for (const [turn, text] of ['hello', 'and more', 'build', 'go on'].entries()) {
+        if (turn === 2) flow = flowTurn()
+        await manager.sendMessage(conversation.id, text)
+        await waitFor(() => doneCount() === turn + 1)
+      }
+      expect(said).toEqual([[conversation.id, delegates], [conversation.id, delegates], ['flow:f1', delegates], ['flow:f1', delegates]])
     })
 
     it('policy on (delegated) delegates in the Intent session; Core gives children its cwd', async () => {
