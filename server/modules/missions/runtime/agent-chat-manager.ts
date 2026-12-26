@@ -2350,7 +2350,7 @@ export class AgentChatManager {
         const waits = this._waits(conversationId, options, outcome.why)
         // The words of the failure are no answer of the agent.
         const isAnswered = !!r.checkpointed || (!!r.text && r.text !== reason)
-        if (!waits.waits || isAnswered) said(r)
+        if (isAnswered) said(r)
         if (isLimit) {
           if (waits.waits) reportProviderRefusal(adapter.id, limit?.resetsAt ?? null)
           else this._postUsageLimit(conversationId, adapter.id, limit?.message ?? reason, limit?.resetsAt ?? null)

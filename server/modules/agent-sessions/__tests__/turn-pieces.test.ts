@@ -190,12 +190,16 @@ describe('the pieces of a turn in the projection', () => {
   })
 
   it('a turn that failed says why, not as something the agent said', () => {
-    const failed = (text: string, error: string) => rowsOf(piecesOf(project(journal([
+    const failed = (text: string, error: string, ...streamed: string[]) => rowsOf(piecesOf(project(journal([
       { type: 'turn.started', turnId: 't1', origin: 'user', inputIds: ['u1'] },
+      ...streamed.map((delta, index) => ({ type: 'turn.output' as const, turnId: 't1', channel: 'text' as const, messageId: `m${index}`, delta })),
       { type: 'turn.completed', turnId: 't1', status: 'failed', text, error, usage },
     ])).ops))
     expect(failed('API Error: 529', 'API Error: 529')).toEqual([])
     expect(failed('Half an answer', 'API Error: 529')).toEqual(['Half an answer'])
+    // It came as text before the end too.
+    expect(failed('API Error: 529', 'API Error: 529', 'API Error: 529\n')).toEqual([])
+    expect(failed('API Error: 529', 'API Error: 529', 'I will look.', 'API Error: 529')).toEqual(['I will look.'])
   })
 
   it('what comes of another turn does not touch the one that is open', () => {

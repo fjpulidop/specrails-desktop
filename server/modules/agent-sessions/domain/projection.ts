@@ -238,8 +238,8 @@ export function reduceEnvelope(state: ProjectionState, envelope: SessionEventEnv
       const open = next.openTurn
       const heardAt = open?.pieces.at ?? event.at
       movePieces(next, event.turnId, ops, (pieces) => ended(pieces, {
-        // The text of a turn that failed can be the error itself: that is not something the agent said.
-        text: event.error && event.text.trim() === event.error.trim() ? '' : event.text,
+        text: event.text,
+        error: event.error,
         isCompleted: event.status === 'completed',
         at: event.status === 'interrupted' && Object.values(event.usage).every((value) => !value) ? heardAt : event.at,
       }))

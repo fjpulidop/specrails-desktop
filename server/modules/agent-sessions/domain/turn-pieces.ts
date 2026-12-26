@@ -167,10 +167,13 @@ function missing(turn: TurnPieces, whole: string, isCompleted: boolean): string 
   return after(all, whole) ?? after(open, whole) ?? (open || turn.said.includes(whole) ? '' : whole)
 }
 
-export function ended(turn: TurnPieces, { text, isCompleted, at }: { text: string; isCompleted: boolean; at: string }): Step {
+export function ended(turn: TurnPieces, { text, error, isCompleted, at }: { text: string; error?: string | null; isCompleted: boolean; at: string }): Step {
   const changes: PieceChange[] = []
   const move = ([next, more]: Step): void => { turn = next; changes.push(...more) }
-  const rest = missing(turn, text.trim(), isCompleted)
+  // What a turn failed with can come as text, while it runs and at its end: that is not something the agent said.
+  const isFailure = (said: string): boolean => !!error && said.trim() === error.trim()
+  if (turn.open?.kind === 'said' && isFailure(turn.open.text)) turn = { ...turn, open: null }
+  const rest = isFailure(text) ? '' : missing(turn, text.trim(), isCompleted)
   if (rest && turn.open?.kind === 'said') turn = { ...turn, open: { ...turn.open, text: turn.open.text.trimEnd() } }
   move(said(turn, { delta: rest, at }))
   // Nothing goes on running in a turn that is over, and that a call has no end does not say that it failed.

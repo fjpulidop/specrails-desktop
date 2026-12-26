@@ -2541,6 +2541,7 @@
       "runtime/turn-transcript.ts": [
         "../../../attachment-manager",
         "../../../db",
+        "../../../turn-failure",
         "../../agent-sessions",
         "../../agents/runtime/agent-store",
         "./agent-session-store",
