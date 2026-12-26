@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { SessionRequestError, type SessionEvent, type SessionEventEnvelope, type SessionHostClient } from '../../agent-sessions'
 import type { LiveInputSink, LiveSessionHooks } from '../../../providers/live-session-types'
@@ -524,6 +524,18 @@ describe('CoreSessionTurnRunner', () => {
     expect(h.events.filter((event) => event.kind === 'text-delta').map((event) => (event as { text: string }).text)).toEqual(['Done early', 'Then fixed'])
   })
 
+  it('Intent: when the correction is not taken, what the cut turn said is still of that turn', async () => {
+    const core = new FakeCore()
+    core.onInput = (inputId, delivery) => delivery === 'interrupt'
+      ? [{ type: 'turn.completed', turnId: 't1', status: 'interrupted', text: 'Start', usage }, { type: 'input.state', inputId, state: 'rejected', reason: 'delivery_failed' }]
+      : [{ type: 'input.state', inputId, state: 'started' }, { type: 'turn.started', turnId: 't1', origin: 'user', inputIds: [inputId] }, { type: 'turn.output', turnId: 't1', channel: 'text', delta: 'Start' }]
+    const h = hooks()
+    const running = createCoreSessionRunner(context(core, { inputDelivery: 'interrupt' }))(h.value)
+    await tick()
+    await h.sink()!.send({ id: 'fix', text: 'redo' })
+    expect(await running).toMatchObject({ code: 1, coreTurnId: 't1', closedTurnId: 't1' })
+  })
+
   it('Intent: a rejected correction ends the turn with an explicit error and a failed send is never pending', async () => {
     const core = new FakeCore()
     core.onInput = (inputId, delivery) => delivery === 'interrupt'
@@ -553,22 +565,6 @@ describe('CoreSessionTurnRunner', () => {
     expect((await run2).code).toBe(0)
   })
 
-  it('settles a stop that Core never confirms after the grace period (code null)', async () => {
-    const core = new FakeCore()
-    core.onInput = (inputId) => [
-      { type: 'input.state', inputId, state: 'started' },
-      { type: 'turn.started', turnId: 't1', origin: 'user', inputIds: [inputId] },
-    ]
-    let handle: TurnHandle | null = null
-    const handles: Array<TurnHandle | null> = []
-    const running = createCoreSessionRunner(context(core, { interruptGraceMs: 5, onHandle: (value) => { handles.push(value); if (value) handle = value } }))(hooks().value)
-    await tick()
-    await handle!.interrupt()
-    // Core swallows the interrupt: no turn.completed ever arrives.
-    expect((await running).code).toBeNull()
-    expect(handles.at(-1)).toBeNull()
-  })
-
   it('a late completion inside the grace period still wins over the forced stop', async () => {
     const core = new FakeCore()
     core.onInput = (inputId) => [
@@ -581,6 +577,221 @@ describe('CoreSessionTurnRunner', () => {
     await handle!.interrupt()
     core.push([{ type: 'turn.completed', turnId: 't1', status: 'completed', text: 'finished anyway', usage }])
     expect(await running).toMatchObject({ code: 0, usage: { tokens_in: 100 } })
+  })
+
+  describe('a stop', () => {
+    /** A Core that is told to stop: what it answers, and where it says that things are. */
+    class StoppingCore extends FakeCore {
+      answer: () => unknown = () => ({ turnId: null })
+      snapshot: () => unknown = () => ({})
+      override async request<T>(method: string, params: Record<string, unknown> = {}): Promise<T> {
+        if (method === 'session.interrupt') { this.requests.push({ method, params }); return await this.answer() as T }
+        if (method === 'session.snapshot') { this.requests.push({ method, params }); return await this.snapshot() as T }
+        return super.request<T>(method, params)
+      }
+      asked(method: string) { return this.requests.filter((request) => request.method === method).length }
+      ended(turnId: string, status: 'completed' | 'stopped' | 'interrupted' = 'stopped', text = '') { this.push([{ type: 'turn.completed', turnId, status, text, usage }]) }
+      began(turnId: string, ...inputIds: string[]) { this.push([...inputIds.map((inputId) => ({ type: 'input.state' as const, inputId, state: 'started' as const, turnId })), { type: 'turn.started', turnId, origin: 'user', inputIds }]) }
+    }
+    const never = () => new Promise(() => {})
+    /** A turn whose message Core has taken and has not begun. */
+    const sent = async (core: FakeCore, extra: Partial<Parameters<typeof createCoreSessionRunner>[0]> = {}) => {
+      let handle: TurnHandle | null = null
+      const released: Array<[string, boolean]> = [], h = hooks()
+      if (core instanceof StoppingCore) core.onInput = (inputId) => [{ type: 'input.state', inputId, state: 'queued' }]
+      const running = createCoreSessionRunner(context(core, { ...extra, onHandle: (value) => { if (value) handle = value }, onReleased: (id, { isStopped }) => released.push([id, isStopped]) }))(h.value)
+      await tick()
+      return { running, h, released, stop: (options?: { keepSent?: boolean }) => handle!.interrupt(options), id: handle!.probe!().inputId }
+    }
+    afterEach(() => { vi.useRealTimers() })
+
+    it('asked for before the turn has begun is asked for again when it begins, to a Core that forgets it', async () => {
+      const core = new StoppingCore()
+      const turn = await sent(core)
+      await turn.stop()
+      expect(core.asked('session.interrupt')).toBe(1)
+      core.began('t1', turn.id)
+      await tick()
+      expect(core.asked('session.interrupt')).toBe(2)
+      core.ended('t1')
+      expect(await turn.running).toMatchObject({ code: null, coreTurnId: 't1', closedTurnId: 't1' })
+      expect(turn.released).toEqual([])
+      expect(turn.h.events).toEqual([])
+    })
+
+    it('that Core keeps is not asked for twice', async () => {
+      const core = new StoppingCore()
+      const turn = await sent(core)
+      core.answer = () => ({ turnId: null, inputIds: [turn.id] })
+      await turn.stop()
+      core.began('t1', turn.id)
+      await tick()
+      expect(core.asked('session.interrupt')).toBe(1)
+      core.ended('t1')
+      expect((await turn.running).code).toBeNull()
+    })
+
+    it('of a message that the provider never got ends at once, without an error', async () => {
+      const core = new StoppingCore()
+      const turn = await sent(core)
+      core.answer = () => { core.push([{ type: 'input.state', inputId: turn.id, state: 'interrupted', reason: 'user_stop' }]); return { turnId: null, inputIds: [turn.id] } }
+      await turn.stop()
+      expect(await turn.running).toMatchObject({ code: null })
+      expect(turn.h.events).toEqual([])
+    })
+
+    it.each([
+      ['that Core had heard by then is not asked for again', { turnId: 't1' }, 1],
+      ['that Core heard before is asked for again', { turnId: null }, 2],
+    ])('that is on its way when the turn begins and %s', async (_case, answer, times) => {
+      const core = new StoppingCore()
+      const turn = await sent(core)
+      let say!: (value: unknown) => void
+      core.answer = () => new Promise((resolve) => { say = resolve })
+      const stopping = turn.stop()
+      core.began('t1', turn.id)
+      await tick()
+      expect(core.asked('session.interrupt')).toBe(1)
+      core.answer = () => ({ turnId: 't1' })
+      say(answer)
+      await stopping
+      expect(core.asked('session.interrupt')).toBe(times)
+      core.ended('t1')
+      expect((await turn.running).code).toBeNull()
+    })
+
+    it("asked for while the agent works on its own cuts that, and the person's turn behind it too", async () => {
+      const core = new StoppingCore()
+      const turn = await sent(core)
+      core.push([{ type: 'turn.started', turnId: 'own', origin: 'subagent', inputIds: [] }])
+      core.answer = () => ({ turnId: 'own', inputIds: [] })
+      await turn.stop()
+      core.ended('own')
+      core.began('t1', turn.id)
+      await tick()
+      expect(core.asked('session.interrupt')).toBe(2)
+      core.ended('t1')
+      expect(await turn.running).toMatchObject({ code: null, coreTurnId: 't1' })
+    })
+
+    it('reaches what was written into the turn and no turn had read: nothing begins after it', async () => {
+      const core = new StoppingCore()
+      const turn = await sent(core)
+      core.began('t1', turn.id)
+      await turn.h.sink()!.send({ id: 'read', text: 'and this' })
+      await turn.h.sink()!.send({ id: 'late', text: 'and that' })
+      await tick()
+      core.push([{ type: 'input.state', inputId: 'read', state: 'started', turnId: 't1' }])
+      core.answer = () => ({ turnId: 't1' })
+      await turn.stop()
+      // Nothing more goes in: what the person writes now waits for the next turn.
+      expect(await turn.h.sink()!.send({ id: 'next', text: 'something else' })).toBe(false)
+      core.answer = () => ({ turnId: null })
+      core.ended('t1', 'stopped', 'half')
+      core.began('t2', 'late')
+      await tick()
+      expect(core.asked('session.interrupt')).toBe(3)
+      core.ended('t2')
+      // For the person it was one turn, the one that they saw.
+      expect(await turn.running).toMatchObject({ code: null, coreTurnId: 't1', closedTurnId: 't1' })
+      expect(turn.released).toEqual([])
+    })
+
+    it('has nothing to wait for when the turn reads the message before it ends, or Core ends that one too', async () => {
+      const reads = new StoppingCore()
+      const one = await sent(reads)
+      reads.began('t1', one.id)
+      await one.h.sink()!.send({ id: 'm1', text: 'and this' })
+      await one.stop()
+      reads.push([{ type: 'input.state', inputId: 'm1', state: 'started', turnId: 't1' }])
+      reads.ended('t1')
+      expect(await one.running).toMatchObject({ code: null, coreTurnId: 't1' })
+
+      const ends = new StoppingCore()
+      const two = await sent(ends)
+      ends.began('t1', two.id)
+      await two.h.sink()!.send({ id: 'm1', text: 'and this' })
+      await two.stop()
+      ends.ended('t1', 'stopped', 'half')
+      ends.push([{ type: 'input.state', inputId: 'm1', state: 'interrupted', reason: 'user_stop' }])
+      expect(await two.running).toMatchObject({ code: null, coreTurnId: 't1', closedTurnId: 't1' })
+      expect(two.h.events.filter((event) => event.kind === 'error')).toEqual([])
+    })
+
+    it('of the turn alone lets what was written after it go on', async () => {
+      const core = new StoppingCore()
+      const turn = await sent(core)
+      core.began('t1', turn.id)
+      await turn.h.sink()!.send({ id: 'late', text: 'and that' })
+      await turn.stop({ keepSent: true })
+      core.ended('t1')
+      expect(await turn.running).toMatchObject({ code: null, coreTurnId: 't1' })
+      expect(turn.released).toEqual([['late', false]])
+    })
+
+    it('that nobody confirms is told as that, and is still in force for whoever follows the message', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      const core = new StoppingCore()
+      const turn = await sent(core)
+      core.answer = never
+      core.snapshot = never
+      void turn.stop()
+      await vi.advanceTimersByTimeAsync(10_000)
+      let result: Awaited<typeof turn.running> | undefined
+      void turn.running.then((value) => { result = value })
+      await tick()
+      expect(result).toBeUndefined()
+      await vi.advanceTimersByTimeAsync(10_000)
+      await tick()
+      expect(result).toMatchObject({ code: null, errorCode: 'stop_unconfirmed' })
+      expect(turn.released).toEqual([[turn.id, true]])
+    })
+
+    it('that Core heard and does not carry out is asked for again, and is not told as done while the turn goes on', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      const core = new StoppingCore()
+      const turn = await sent(core)
+      core.began('t1', turn.id)
+      core.answer = () => ({ turnId: 't1' })
+      core.snapshot = () => ({ status: 'open', openTurn: { turnId: 't1', inputIds: [turn.id] }, inputs: { [turn.id]: { state: 'started' } } })
+      await turn.stop()
+      await vi.advanceTimersByTimeAsync(10_000)
+      await tick()
+      expect(core.asked('session.interrupt')).toBe(2)
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(await turn.running).toMatchObject({ code: null, errorCode: 'stop_unconfirmed', coreTurnId: 't1' })
+    })
+
+    it('of a message that does not begin ends the process that has it, and the session goes on', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      const core = new StoppingCore()
+      const turn = await sent(core)
+      core.snapshot = () => ({ status: 'open', openTurn: null, inputs: { [turn.id]: { state: 'queued' } } })
+      await turn.stop()
+      const updates = core.asked('session.update')
+      await vi.advanceTimersByTimeAsync(10_000)
+      await tick()
+      expect(core.asked('session.update')).toBe(updates + 1)
+      expect(core.asked('session.close')).toBe(0)
+      core.push([{ type: 'input.state', inputId: turn.id, state: 'interrupted', reason: 'config_change' }])
+      const result = await turn.running
+      expect(result).toMatchObject({ code: null })
+      expect(result.errorCode).toBeUndefined()
+    })
+
+    it('whose end was not heard is found where Core has it', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      const core = new StoppingCore()
+      const turn = await sent(core)
+      core.began('t1', turn.id)
+      core.answer = () => ({ turnId: 't1' })
+      core.snapshot = () => ({ status: 'open', openTurn: null, inputs: { [turn.id]: { state: 'completed' } } })
+      await turn.stop()
+      await vi.advanceTimersByTimeAsync(10_000)
+      const result = await turn.running
+      expect(result).toMatchObject({ code: null, coreTurnId: 't1' })
+      expect(result.errorCode).toBeUndefined()
+    })
   })
 
   it('ends the turn when the session goes idle or background without completing it', async () => {

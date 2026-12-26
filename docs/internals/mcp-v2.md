@@ -430,6 +430,11 @@ Each thing that an agent says along a turn is a message of its own, with the wor
   where its cards are. While a turn runs, `live` is the end of what it has said so far, and its messages are not the last reply yet.
 - With `fields: ["messages"]` they come one by one. A `turn-work` row says what was done (`read 4, run 3, 1 failed`) and a `turn-end` row
   how the turn ended (`status`, `code`, the provider's words). Neither counts in `messages`, which is how many things were said.
+- `send`, `create` and `specrails_wait` are told when a turn ends without its answer, also when it had said nothing: `status`
+  `stopped` or `failed` with its `code`, and why in the language of the call ([turn-end.ts](../../server/mcp/v2/core/turn-end.ts)).
+- `abort` waits until the turn has ended (25 s, `options.waitMs`) and says how: `stopped`, `over` (it had ended before),
+  `stopping` (asked, not ended yet), `unconfirmed` (it did not answer) or `idle`. What waited in the queue is dropped, as with
+  the button of the app, unless `options.keepQueue`. A phone does not wait: it follows the mission.
 - `message` with the id of `lastReply` gives all of that reply, whole. With the id of a `turn-work` row it opens it: its calls, with
   their input and output, read again from the journal of Core. On a computer that does not have that journal it answers `not_found`.
 

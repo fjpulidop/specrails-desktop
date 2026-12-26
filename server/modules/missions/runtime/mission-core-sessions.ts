@@ -8,7 +8,8 @@ import type { AgentAuditRecorder } from '../../audit'
 import { getAgentConversation, type AgentConversation } from '../../agents/runtime/agent-store'
 import type { ContextUsageSnapshot } from '../../agents/runtime/conversation-context-usage'
 import { conversationSessionState, ensureSessionCursor, getMissionCoreSession, getSessionContextUsage, getSessionCursor, isMissionCoreSessionId, listSessionCursors, listSubagents, missionCoreSessionId, missionSessionKey, renewMissionCoreSession, resetSessionProjection, setMissionCoreSessionProvider, setSessionContextUsage } from './agent-session-store'
-import { sessionPolicyFor, type CoreSessionTurnContext, type TurnHandle } from './core-session-runner'
+import { sessionPolicyFor, type CoreSessionTurnContext, type StopFound, type TurnHandle } from './core-session-runner'
+import { liveTurnsOf } from './mission-live'
 import { MissionSessionProjector, type MissionSessionProjectorDeps, type ProjectedTurnEnd } from './mission-session-projector'
 import { missionSessionBoundary } from './mission-tool-policy'
 import { workSpanOf } from './turn-transcript'
@@ -79,6 +80,14 @@ const GOES_ON_ELSEWHERE = 'This conversation goes on in another of its sessions.
 type Requests = { request<T>(method: string, params?: Record<string, unknown>): Promise<T> }
 const codeOf = (error: unknown): string | undefined => (error as { code?: string }).code
 
+/** An input that no turn runner follows. */
+interface DetachedInput {
+  /** Of Specrails, and not the person's: nobody waits for what the agent says to it. */
+  isNote?: boolean
+  /** The person stopped it: a turn of its own ends as it begins, by order of this one (`asked`, then `told`) or by Core itself (`kept`). */
+  stop?: 'asked' | 'told' | 'kept'
+}
+
 type SessionContext = Pick<CoreSessionTurnContext, 'policy' | 'mcpServers'> & { conversationId: string; sessionId: string; projectId: string | null; scope: string; provider: string; drivers: DriverDescriptor[]; delegation: boolean; flow: boolean }
 
 /**
@@ -109,7 +118,7 @@ export class MissionCoreSessions {
   /** Every Core session projected so far (every mission generation and Intent session), and the conversation that owns it. */
   private readonly owners = new Map<string, { conversationId: string; sessionId: string }>()
   /** Inputs sent with no turn runner following them (steered into a turn the agent started itself), per Core session. */
-  private readonly detached = new Map<string, Set<string>>()
+  private readonly detached = new Map<string, Map<string, DetachedInput>>()
   private observer: MissionSessionObserver | null = null
 
   constructor(private readonly deps: MissionCoreSessionsDeps) {}
@@ -138,13 +147,34 @@ export class MissionCoreSessions {
   }
 
   /** From now on a turn that runs only this input is projected as a background turn (its runner let go). */
-  detachInput(conversationId: string, coreSessionId: string, inputId: string): void {
+  detachInput(conversationId: string, coreSessionId: string, inputId: string, input: DetachedInput = {}): void {
     const key = missionSessionKey(conversationId, coreSessionId)
     let inputs = this.detached.get(key)
-    if (!inputs) { inputs = new Set(); this.detached.set(key, inputs) }
-    inputs.add(inputId)
+    if (!inputs) { inputs = new Map(); this.detached.set(key, inputs) }
+    inputs.set(inputId, { ...inputs.get(inputId), ...input })
     // Bounded: older ids are long settled.
-    if (inputs.size > 200) inputs.delete(inputs.values().next().value as string)
+    if (inputs.size > 200) inputs.delete(inputs.keys().next().value as string)
+  }
+
+  /**
+   * The person stops the mission: what was steered into its turns and none has read gets no turn of its own. `keepSent`: what
+   * they wrote goes on, and only the notes of Specrails do not. The turn that runs is stopped by whoever calls this.
+   */
+  stopDetached(conversationId: string, { keepSent = false }: { keepSent?: boolean } = {}): void {
+    for (const [key, inputs] of this.detached) {
+      if (this.owners.get(key)?.conversationId !== conversationId) continue
+      for (const input of inputs.values()) if (input.isNote || !keepSent) input.stop ??= 'asked'
+    }
+  }
+
+  /** A turn begins, and all that it was given had been stopped before: Core is told now, unless it sees to that itself. */
+  private async stopAsItBegins(conversationId: string, coreSessionId: string, turnId: string, inputIds: readonly string[]): Promise<void> {
+    const all = this.detached.get(missionSessionKey(conversationId, coreSessionId))
+    const inputs = inputIds.map((id) => all?.get(id)).filter((input) => input?.stop !== undefined)
+    if (inputs.length < inputIds.length || !inputs.some((input) => input!.stop === 'asked')) return
+    for (const input of inputs) input!.stop = 'told'
+    const conversation = getAgentConversation(this.deps.db, conversationId)
+    if (conversation) await this.tellToStop(conversation, coreSessionId, () => liveTurnsOf(conversationId).some((turn) => turn.turnId === turnId))
   }
 
   /**
@@ -154,10 +184,10 @@ export class MissionCoreSessions {
    * as a turn of its own, which the projection shows like a background turn.
    * Resolves once Core journaled the input (idempotent by `inputId`).
    */
-  async sendDetached(conversation: Pick<AgentConversation, 'id' | 'pinned_project_id'>, input: { inputId: string; text: string; imagePaths?: string[]; interrupt?: boolean }): Promise<{ coreSessionId: string }> {
+  async sendDetached(conversation: Pick<AgentConversation, 'id' | 'pinned_project_id'>, input: { inputId: string; text: string; imagePaths?: string[]; interrupt?: boolean; isNote?: boolean }): Promise<{ coreSessionId: string }> {
     const coreSessionId = this.sessionOf(conversation.id)
     if (!this.isTracked(conversation.id, coreSessionId)) throw new Error('This mission has no open agent session to deliver to.')
-    this.detachInput(conversation.id, coreSessionId, input.inputId)
+    this.detachInput(conversation.id, coreSessionId, input.inputId, { isNote: input.isNote })
     const client = await this.deps.registry.acquire(this.scopeOf(conversation))
     await client.request('session.send', {
       sessionId: coreSessionId,
@@ -166,13 +196,18 @@ export class MissionCoreSessions {
     return { coreSessionId }
   }
 
-  /** Stop the turn the agent runs on its own (Stop with no Desktop turn). Never throws. */
-  async interruptCurrent(conversation: Pick<AgentConversation, 'id' | 'pinned_project_id'>): Promise<boolean> {
-    const coreSessionId = this.sessionOf(conversation.id)
-    if (!this.isTracked(conversation.id, coreSessionId)) return false
+  /** Stop the turn the agent runs on its own (Stop with no Desktop turn), in the session where it runs. Never throws. */
+  async interruptOwnTurn(conversation: Pick<AgentConversation, 'id' | 'pinned_project_id'>, coreSessionId = this.sessionOf(conversation.id)): Promise<boolean> {
+    return this.isTracked(conversation.id, coreSessionId) && this.tellToStop(conversation, coreSessionId)
+  }
+
+  private async tellToStop(conversation: Pick<AgentConversation, 'id' | 'pinned_project_id'>, coreSessionId: string, isStillSo = () => true): Promise<boolean> {
     try {
       const client = await this.deps.registry.acquire(this.scopeOf(conversation))
-      await client.request('session.interrupt', { sessionId: coreSessionId })
+      if (!isStillSo()) return false
+      const found = await client.request<StopFound | null>('session.interrupt', { sessionId: coreSessionId })
+      const inputs = this.detached.get(missionSessionKey(conversation.id, coreSessionId))
+      for (const id of found?.inputIds ?? []) if (inputs?.has(id)) inputs.get(id)!.stop = 'kept'
       return true
     } catch (error) {
       console.warn(`[agent-chat] could not stop the agent's own turn in ${coreSessionId}: ${(error as Error).message}`)
@@ -268,7 +303,7 @@ export class MissionCoreSessions {
       ...(renewed ? { freshSession: true } : {}),
       metadata: { conversationId, surface: 'mission' },
       ...(this.deps.promptGraceMs !== undefined ? { promptGraceMs: this.deps.promptGraceMs } : {}),
-      onReleased: (inputId) => this.detachInput(conversationId, sessionId, inputId),
+      onReleased: (inputId, { isStopped }) => this.detachInput(conversationId, sessionId, inputId, isStopped ? { stop: 'asked' } : {}),
       onHandle: (handle) => {
         if (handle) { this.handles.set(conversationId, handle); return }
         this.handles.delete(conversationId)
@@ -356,7 +391,7 @@ export class MissionCoreSessions {
       ...(goesOnIn ? { legacyProviderSessionRef: goesOnIn, goesOn: true } : {}),
       metadata: { conversationId, surface: 'flow', flowId: turn.flow.flowId },
       ...(this.deps.promptGraceMs !== undefined ? { promptGraceMs: this.deps.promptGraceMs } : {}),
-      onReleased: (inputId) => this.detachInput(conversationId, sessionId, inputId),
+      onReleased: (inputId, { isStopped }) => this.detachInput(conversationId, sessionId, inputId, isStopped ? { stop: 'asked' } : {}),
       onHandle: (handle) => {
         if (handle) { this.handles.set(conversationId, handle); return }
         this.handles.delete(conversationId)
@@ -859,6 +894,7 @@ export class MissionCoreSessions {
       ...(this.deps.agentAudit ? { agentAudit: this.deps.agentAudit } : {}),
       ...(this.deps.onPolicyDenial ? { onPolicyDenial: this.deps.onPolicyDenial } : {}),
       detachedInput: (coreSessionId, inputId) => this.detachedInput(conversationId, coreSessionId, inputId),
+      onTurnBegan: (coreSessionId, turnId, inputIds) => { void this.stopAsItBegins(conversationId, coreSessionId, turnId, inputIds) },
       onInputState: (owner, coreSessionId, input) => this.observer?.onInputState?.(owner, coreSessionId, input),
       onSessionIdle: (owner, coreSessionId) => this.observer?.onSessionIdle?.(owner, coreSessionId),
       onFreshProvider: (owner, coreSessionId, outcome) => this.observer?.onFreshProvider?.(owner, coreSessionId, outcome),

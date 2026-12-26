@@ -61,6 +61,11 @@ server-side, so the prompt asks for no `acknowledge_inputs` call
 ([read receipts](../../server/modules/missions/README.md#input-read-receipts)). Stop goes through a
 `TurnHandle` (`session.interrupt`); deleting a mission calls `session.close`.
 
+A stop can come before Core has begun the turn: the message is on its way, or the provider's program is starting. Core
+contract 6.1 keeps it and answers `{ turnId, inputIds }` with what it stops; an older Core answers and forgets it, so the
+runner says it again at `turn.started`. A turn that never begins is ended with the program it was given to
+([how a stop is followed](../../server/modules/missions/README.md#input-delivery)).
+
 **Input is never parked behind configuration.** When Core answers
 `session.update` with `deferred` (a turn or sub-agents run), the runner waits
 at most `promptGraceMs` (2.5 s) for the pending change to settle (`applied`

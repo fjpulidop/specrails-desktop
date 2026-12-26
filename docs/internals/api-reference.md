@@ -313,7 +313,7 @@ its title and star, archive, unarchive, branch, trash and restore.
 | POST | `/conversations/:id/send` | Send a message (starts a turn or queues it) |
 | PATCH/DELETE | `/conversations/:id/queue/:queueId` | Edit or remove a queued message |
 | POST | `/conversations/:id/queue/:queueId/steer` | Send a queued message into the running turn |
-| POST | `/conversations/:id/abort` | Stop the turn |
+| POST | `/conversations/:id/abort` | Stop the turn, and what waits behind it unless `keepQueue`. With `waitMs` (45 s at most) it answers when the turn has ended, with `status`: `stopped`, `over` (it had ended before), `stopping` (not yet) or `unconfirmed` (nobody knows) |
 | GET | `/conversations/:id/work/:workId` | The calls of a line of work, with their input and output; `404 work_not_here` where Core's journal of them is not |
 | PATCH | `/conversations/:id/messages/:messageId/intent` | Record the person's choice on a card |
 | POST | `/conversations/:id/side-questions` | "Ask about this": one answer with no tools |

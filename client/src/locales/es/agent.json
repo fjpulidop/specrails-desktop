@@ -623,7 +623,8 @@
     "otherMission": "Otra misión siguió con ello",
     "closed": "Specrails se cerró mientras el agente respondía",
     "notStarted": "No se pudo iniciar {{provider}}",
-    "noAnswer": "Terminó sin responder"
+    "noAnswer": "Terminó sin responder",
+    "stopUnconfirmed": "No respondió al pedirle que parara; puede que siguiera trabajando"
   },
   "runStrip": {
     "decision": {

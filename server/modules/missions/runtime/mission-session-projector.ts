@@ -35,6 +35,8 @@ export interface MissionSessionProjectorDeps {
    * is projected here like a background turn, so its reply is never lost.
    */
   detachedInput?: (coreSessionId: string, inputId: string) => boolean
+  /** A turn began (after commit), with these inputs of the person or of Specrails. */
+  onTurnBegan?: (coreSessionId: string, turnId: string, inputIds: readonly string[]) => void
   /** Core reported a user input's state (after commit); the manager keeps receipts of detached inputs. */
   onInputState?: (conversationId: string, coreSessionId: string, input: { inputId: string; state: string; turnId: string | null }) => void
   /** Core retired (or lost) the session's provider process (after commit), with its reason. */
@@ -246,6 +248,7 @@ export class MissionSessionProjector implements ProjectionSink {
     let freshProvider: 'applied' | 'superseded' | 'dropped' | null = null
     const seeds: Array<{ inputId: string; chars: number; at: string }> = []
     const turnsEnded: ProjectedTurnEnd[] = []
+    const turnsBegun: Array<{ turnId: string; inputIds: readonly string[] }> = []
     this.transcriptSeq ??= getSessionCursor(this.deps.db, conversationId, this.coreSessionId)?.transcriptSeq ?? 0
     const isTranscribed = seq > this.transcriptSeq
     let call: CallText = {}
@@ -274,6 +277,7 @@ export class MissionSessionProjector implements ProjectionSink {
             this.turns.set(op.turnId, { inputIds: op.inputIds, triggeredBy: op.triggeredBy, isBackground, isLate: this.isCatchingUp && isTranscribed })
             if (this.turns.size > MAX_OPEN_TURNS) this.turns.delete(this.turns.keys().next().value as string)
             liveTurnStarted(conversationId, isBackground ? 'background' : 'person', { turnId: op.turnId, origin: op.origin, startedAt: op.at, coreSessionId: this.coreSessionId })
+            if (op.inputIds.length > 0) turnsBegun.push({ turnId: op.turnId, inputIds: op.inputIds })
             if (isBackground) outbox.push({ type: 'agent_turn_started', conversationId, turnId: op.turnId, origin: op.origin, triggeredBy: op.triggeredBy, ...this.tag, timestamp })
             break
           }
@@ -405,6 +409,9 @@ export class MissionSessionProjector implements ProjectionSink {
     // The mission's capability belongs to its own resident process only.
     if (processEnded) this.endBackgroundTurns()
     if (processEnded && this.missionSession) this.deps.onProcessEnded?.(conversationId)
+    for (const { turnId, inputIds } of turnsBegun) {
+      try { this.deps.onTurnBegan?.(this.coreSessionId, turnId, inputIds) } catch { /* observers never break the projection */ }
+    }
     for (const input of inputStates) {
       try { this.deps.onInputState?.(conversationId, this.coreSessionId, input) } catch { /* receipts are best-effort */ }
     }

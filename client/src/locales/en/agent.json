@@ -623,7 +623,8 @@
     "otherMission": "Another mission went on with it",
     "closed": "Specrails was closed while the agent was answering",
     "notStarted": "{{provider}} could not be started",
-    "noAnswer": "It ended without an answer"
+    "noAnswer": "It ended without an answer",
+    "stopUnconfirmed": "It did not answer when asked to stop, and may have gone on"
   },
   "runStrip": {
     "decision": {

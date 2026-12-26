@@ -12,6 +12,7 @@ import { approxTokens, RESPONSE_BUDGET } from '../core/size-guard'
 import { statusFromChain, statusFromOrder, statusFromSpec, statusFromSpecState, statusFromWord, type CanonicalStatus } from '../core/status-map'
 import { orderDraft, orderJournalDrafts } from '../core/order-events'
 import { specJournalDrafts } from '../core/spec-events'
+import { turnEndWords } from '../core/turn-end'
 import { neutralize, untrusted } from '../core/untrusted'
 import { F } from '../core/views'
 import { settleInterruptedClones } from '../core/clone-jobs'
@@ -103,6 +104,7 @@ function reasonOf(event: JournalEvent, t: Translate): string | undefined {
     if (event.status === 'intent') return event.hold ? t(`wait.reason.intent_${event.hold}`) : undefined
     if (event.attention === 'question') return t('core.hold.amendment')
   }
+  if (event.refKind === 'mission' && event.data?.code) return turnEndWords(t, event.data)
   if (event.refKind === 'order') return event.hold === 'not_sent' ? t('cloud.order.state.notSent') : orderWhy(t, { state: event.status as OrderView['state'], ...(event.hold ? { code: event.hold } : {}) })
   if (event.refKind === 'chain' && event.attention === 'blocked') return event.hold === 'specrails' ? t('core.hold.chain.held', { reason: event.detail ?? '' }) : t('wait.reason.chain_stopped')
   switch (event.attention) {

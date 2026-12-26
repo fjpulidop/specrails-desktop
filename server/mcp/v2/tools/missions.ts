@@ -10,6 +10,7 @@ import { waitMsOf as boundedWaitMs } from '../core/bus'
 import { V2ToolError, isV2Result, oneLine, result } from '../core/envelope'
 import { decodeCursor, encodeCursor, pageOf } from '../core/cursor'
 import { formatRef, type Ref } from '../core/refs'
+import { turnEndWords } from '../core/turn-end'
 import { neutralize, untrusted } from '../core/untrusted'
 import { shortHash } from '../core/canonical'
 import { approxTokens } from '../core/size-guard'
@@ -401,7 +402,8 @@ function pageMessages(args: Row, id: string, messages: readonly MessageLike[], b
 
 // ── Waiting for a reply ─────────────────────────────────────────────────────
 
-interface Settled { status: 'replied' | 'failed' | 'pending'; messageId?: string; text?: string; error?: string }
+/** `end`: the row that says how a turn that did not end by itself ended. It may have said something before. */
+interface Settled { status: 'replied' | 'stopped' | 'failed' | 'pending'; messageId?: string; text?: string; error?: string; end?: { code?: unknown; provider?: unknown; detail?: unknown } }
 
 function waitMsOf(args: Row): number {
   const raw = optionsOf(args).waitMs
@@ -423,6 +425,9 @@ async function sendAndWait(ctx: V2CallContext, conversationId: string, start: ()
   let started = false
   let resolve: ((settled: Settled) => void) | null = null
   const settledPromise = new Promise<Settled>((done) => { resolve = done })
+  // What a turn said and how it ended come one right after the other: both are of what it settled as.
+  let settled: Settled | null = null
+  const settle = (as: Settled) => { settled = Object.assign(settled ?? {}, as); resolve?.(settled) }
   const early: WsMessage[] = []
   const handle = (msg: WsMessage) => {
     const m = msg as unknown as Row
@@ -430,8 +435,9 @@ async function sendAndWait(ctx: V2CallContext, conversationId: string, start: ()
     if (response === null) { early.push(msg); return }
     if (!started && (options.started ?? []).includes(String(m.type)) && m.queueId === options.queueId) { started = true; return }
     if (!started) return
-    if (options.done.includes(String(m.type)) && typeof m.fullText === 'string') resolve?.({ status: 'replied', ...(typeof m.messageId === 'string' ? { messageId: m.messageId } : {}), text: m.fullText })
-    else if (options.failed.includes(String(m.type))) resolve?.({ status: 'failed', error: String(m.error ?? 'failed') })
+    if (options.done.includes(String(m.type)) && typeof m.fullText === 'string') settle({ status: 'replied', ...(typeof m.messageId === 'string' ? { messageId: m.messageId } : {}), text: m.fullText })
+    else if (m.type === 'agent_system_row' && m.kind === 'turn-end') settle({ status: m.status === 'failed' ? 'failed' : 'stopped', end: { code: m.code, provider: m.provider, detail: m.detail } })
+    else if (options.failed.includes(String(m.type))) settle({ status: 'failed', error: String(m.error ?? 'failed') })
   }
   const unsubscribe = options.waitMs > 0 && ctx.eventBus?.onMessage ? ctx.eventBus.onMessage(handle) : null
   try {
@@ -449,6 +455,12 @@ async function sendAndWait(ctx: V2CallContext, conversationId: string, start: ()
     unsubscribe?.()
   }
 }
+
+/** By then a stop is over, or whoever follows the turn has given up on it and says so. */
+const STOP_WAIT_MS = 25_000
+/** `idle`: nothing was running. The others are of the route. */
+const STOP_SUMMARY = { stopped: 'missions.summary.aborted', over: 'missions.summary.abort_over', stopping: 'missions.summary.abort_asked', unconfirmed: 'missions.summary.abort_unconfirmed', idle: 'missions.summary.idle' }
+const isStopStatus = (status: unknown): status is keyof typeof STOP_SUMMARY => typeof status === 'string' && status in STOP_SUMMARY
 
 // ── Cost forecast ───────────────────────────────────────────────────────────
 
@@ -702,9 +714,10 @@ async function turnResult(ctx: V2CallContext, id: string, ref: Ref, response: Ro
   const data: Row = {
     ref, ...(queueId ? { queueId } : {}), accepted: response.accepted === true, queued: response.queued === true,
     ...(response.duplicate ? { duplicate: true } : {}),
-    status: settled.status === 'replied' ? 'replied' : settled.status === 'failed' ? 'failed' : response.queued ? 'queued' : 'running',
+    status: settled.status !== 'pending' ? settled.status : response.queued ? 'queued' : 'running',
+    ...(settled.end ? { code: settled.end.code } : {}),
     ...(settled.text !== undefined ? { reply: { ...(settled.messageId ? { messageId: settled.messageId } : {}), text: neutralize(clip(settled.text, REPLY_CHARS)) } } : {}),
-    ...(settled.error ? { error: excerpt(settled.error, 400) } : {}),
+    ...(settled.error || settled.end?.detail ? { error: excerpt(settled.end?.detail ?? settled.error, 400) } : {}),
     ...(after ? { after } : {}),
   }
   // The reply arrives a moment before the turn settles: wait for that (bounded), so the fresh
@@ -726,7 +739,8 @@ async function turnResult(ctx: V2CallContext, id: string, ref: Ref, response: Ro
   }
   const summary = settled.status === 'replied'
     ? ctx.v2.t(extra.keys?.replied ?? 'missions.summary.replied', { mission: ref, reply: excerpt(settled.text, 200), ...extra.vars })
-    : settled.status === 'failed' ? ctx.v2.t('missions.summary.turn_failed', { mission: ref, error: excerpt(settled.error, 160) })
+    : settled.end ? ctx.v2.t('missions.summary.turn_ended', { mission: ref, reason: turnEndWords(ctx.v2.t, settled.end) })
+      : settled.status === 'failed' ? ctx.v2.t('missions.summary.turn_failed', { mission: ref, error: excerpt(settled.error, 160) })
       : ctx.v2.t(response.queued ? (response.heldForNetwork ? 'missions.summary.queued_network' : 'missions.summary.queued') : extra.keys?.working ?? 'missions.summary.working', { mission: ref, ...extra.vars })
   return result(data, { summary, refs: { mission: ref }, ...(state ? { state } : {}), untrusted: untrusted('/data/reply/text', '/data/error') })
 }
@@ -1123,12 +1137,16 @@ export const missionsTool = defineTool({
       },
     },
     abort: {
-      ...write, doc: 'Stops the running turn (queued messages stay).',
+      ...write, doc: 'Stops the running turn and waits up to options.waitMs (default 25000, max 45000) for it to end; the messages that wait are dropped, or go on with options.keepQueue. data.status: stopped, over (it had ended before), stopping (asked, not ended yet: specrails_wait), unconfirmed (it did not answer) or idle.',
       handler: async (ctx, args) => {
         const { id, ref } = missionId(ctx, args)
         refuseSelf(ctx, id)
-        const res = record(await apiCall(ctx, 'POST', `${AGENT}/${enc(id)}/abort`))
-        return result({ ref, aborted: res.aborted === true }, { summary: ctx.v2.t(res.aborted ? 'missions.summary.aborted' : 'missions.summary.idle', { mission: ref }), refs: { mission: ref } })
+        const options = optionsOf(args)
+        // A phone follows the mission, and shows its end when it comes.
+        const waitMs = boundedWaitMs(options, ctx.sessionState.companion === true ? 0 : STOP_WAIT_MS, WAIT_MAX_MS)
+        const said = record(await apiCall(ctx, 'POST', `${AGENT}/${enc(id)}/abort`, { keepQueue: options.keepQueue === true, waitMs }))
+        const status = said.aborted !== true ? 'idle' : isStopStatus(said.status) ? said.status : 'stopping'
+        return result({ ref, aborted: status !== 'idle', status }, { summary: ctx.v2.t(STOP_SUMMARY[status], { mission: ref }), refs: { mission: ref } })
       },
     },
     network_wait: {

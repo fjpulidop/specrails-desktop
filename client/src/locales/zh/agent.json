@@ -623,7 +623,8 @@
     "otherMission": "已由另一个任务接着进行",
     "closed": "回复过程中 Specrails 已关闭",
     "notStarted": "无法启动 {{provider}}",
-    "noAnswer": "已结束，没有回复"
+    "noAnswer": "已结束，没有回复",
+    "stopUnconfirmed": "要求停止时没有回应，它可能还在继续"
   },
   "runStrip": {
     "decision": {

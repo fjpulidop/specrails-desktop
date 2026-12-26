@@ -623,7 +623,8 @@
     "otherMission": "別のミッションが続きを引き継ぎました",
     "closed": "回答の途中で Specrails が終了しました",
     "notStarted": "{{provider}} を起動できませんでした",
-    "noAnswer": "回答なしで終了しました"
+    "noAnswer": "回答なしで終了しました",
+    "stopUnconfirmed": "停止の指示に応答せず、作業を続けた可能性があります"
   },
   "runStrip": {
     "decision": {

@@ -116,6 +116,7 @@ export function endWords({ code, provider }: TurnEnd, t: Translate): string {
     case 'other_computer': return t('turnEnd.otherComputer')
     case 'other_mission': return t('turnEnd.otherMission')
     case 'closed': return t('turnEnd.closed')
+    case 'stop_unconfirmed': return t('turnEnd.stopUnconfirmed')
     case 'not_started': return t('turnEnd.notStarted', { provider: providerLabel(provider) })
     case 'no_answer': return t('turnEnd.noAnswer')
     case 'provider_inactivity': return t('turnErrors.providerInactivity')

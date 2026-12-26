@@ -49,6 +49,8 @@ export interface JournalData {
   projectId?: string
   slug?: string
   code?: string
+  /** Whose turn it was, when it did not end by itself (`code`: why). */
+  provider?: string
 }
 
 /** What `classifyMessage` produces; the journal assigns `seq` and `at`. */
@@ -209,9 +211,20 @@ function classify(type: string, msg: Record<string, unknown>, base: Base): Journ
         ...(failed ? { attention: 'failed' as const } : {}),
       })]
     }
+    case 'agent_system_row': {
+      // How a turn that did not end by itself ended. When it had said nothing, nothing else says that it is over.
+      const id = str(msg.conversationId)
+      if (!id || msg.kind !== 'turn-end') return []
+      const failed = msg.status === 'failed'
+      return [draft({ ...base, projectId: null }, {
+        refKind: 'mission', refId: id, kind: 'mission.turn', status: failed ? 'failed' : 'cancelled', settled: true, detail: clip(msg.detail),
+        ...(failed ? { attention: 'failed' as const } : {}), data: boundData({ code: clip(msg.code, 40) ?? undefined, provider: clip(msg.provider, 40) ?? undefined }),
+      })]
+    }
     case 'agent_error': {
       const id = str(msg.conversationId)
-      return id ? [draft({ ...base, projectId: null }, { refKind: 'mission', refId: id, kind: 'mission.turn', status: 'failed', settled: true, attention: 'failed', detail: clip(msg.error) })] : []
+      // Its row in the conversation has told it already.
+      return id && !msg.stored ? [draft({ ...base, projectId: null }, { refKind: 'mission', refId: id, kind: 'mission.turn', status: 'failed', settled: true, attention: 'failed', detail: clip(msg.error) })] : []
     }
     case 'agent_network_wait': {
       // A mission waiting for its provider's network: it continues by itself, or (manual, paused) the person decides.

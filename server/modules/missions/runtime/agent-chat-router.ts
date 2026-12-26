@@ -178,6 +178,8 @@ const attachmentUpload = multer({
 
 /** Marks the app-written invitation that opens a workspace mission (Add project ▸ Talk it through in a mission). */
 const MISSION_OPENING_REF_KIND = 'mission-opening'
+/** The longest that whoever stops a mission waits to be told how it ended. */
+const STOP_WAIT_MAX_MS = 45_000
 
 export function createAgentChatRouter(deps: AgentRouterDeps): Router {
   const { manager, desktopDb } = deps
@@ -1139,13 +1141,15 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     res.json({ ok: true })
   })
 
-  router.post('/conversations/:id/abort', (req: Request, res: Response) => {
-    // `keepQueue`: what the person wrote after that goes on.
-    const id = String(req.params.id), aborted = manager.abort(id, { keepQueue: (req.body as { keepQueue?: unknown } | undefined)?.keepQueue === true })
+  router.post('/conversations/:id/abort', async (req: Request, res: Response) => {
+    // `keepQueue`: what the person wrote after that goes on. `waitMs`: the answer waits until it has stopped, that long at most, and says how it ended.
+    const { keepQueue, waitMs } = (req.body ?? {}) as { keepQueue?: unknown; waitMs?: unknown }
+    const id = String(req.params.id), aborted = manager.abort(id, { keepQueue: keepQueue === true })
     // Nothing of it was running here: whoever wants it to stop has to know who has it.
     const elsewhere = aborted ? undefined : getAgentConversation(desktopDb, id)?.elsewhere
     if (elsewhere) { res.status(409).json(elsewhereRefusal(elsewhere)); return }
-    res.json({ aborted })
+    const wait = aborted && typeof waitMs === 'number' && waitMs > 0 ? Math.min(waitMs, STOP_WAIT_MAX_MS) : 0
+    res.json({ aborted, ...(wait ? { status: await manager.howItStops(id, wait) } : {}) })
   })
 
   return router

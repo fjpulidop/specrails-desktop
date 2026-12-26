@@ -186,7 +186,7 @@ Core ([the projector](runtime/mission-session-projector.ts)) and for those that 
   its end: also of one that the next message cut, and of one that nobody followed.
 - **How it ended**, when it did not end by itself, is a row `{"kind":"turn-end", …}` with a code (`stopped` by the person;
   `budget` or `specrails_failure`, a rule of a rail; `other_computer` or `other_mission`, which went on with it; `closed`,
-  `provider_inactivity`, `not_started`, …) and the provider's own words. A usage limit and a wait for the network have their
+  `stop_unconfirmed`, `provider_inactivity`, `not_started`, …) and the provider's own words. A usage limit and a wait for the network have their
   cards instead. When the app starts, a turn that was cut keeps all that it had said, read from the journal, and says so;
   a read of its mission waits for that, four seconds at most.
 - **The windows** hear `agent_stream` (which message, from where in it, what), `agent_tool` and `agent_tool_result` (with the
@@ -218,6 +218,14 @@ agent (a seed, a summary, a side question), one for each turn, so that the same 
   and what anybody edits is theirs from then on (`WordedBy`). Turns the agent
   starts on its own ([mission-live.ts](runtime/mission-live.ts)) count as busy:
   input queues or steers into them and Stop interrupts them.
+- **Stop** (`abort`) is over when the turn is, and until then the mission is busy. Pressed before the turn has begun, it is
+  told to Core at once, which keeps it since contract 6.1, and told again when the turn begins to a Core that does not
+  ([core-session-runner.ts](runtime/core-session-runner.ts)). What had been steered into that turn and it had not read is
+  stopped with it, except when the queue is kept (`keepQueue`). When Core has not ended it in 10 s it is asked where the turn
+  is, and told once more; 10 s later nobody knows, and the row says that and not that the person stopped it
+  (`stop_unconfirmed`, `failed`). If its end comes after all, it takes the place of that row. The agent's own turn is stopped
+  in the session where it runs, which after a change of session is not the mission's. Whoever asked and waits to know how it
+  ended (an assistant, an order from another computer) is told by `howItStops`.
 - **Quick replies.** `questionId` in a send names the message whose question it
   answers. It is refused (409 `QUESTION_PASSED`) when that is not the last thing
   said any more, or the agent is at work again and it would wait behind: a phone

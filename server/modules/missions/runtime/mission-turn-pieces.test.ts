@@ -41,6 +41,9 @@ class FakeCore implements SessionHostClient {
   script: (turnId: string, inputId: string) => Body[] = () => []
   /** Whether a stop ends the turn. */
   stops = true
+  /** Whether a turn begins as soon as its input is given; else when `begin` says it. */
+  starts = true
+  begin: () => void = () => {}
   open: { sessionId: string; turnId: string } | null = null
   private events = new Set<(envelope: SessionEventEnvelope) => void>()
 
@@ -57,7 +60,7 @@ class FakeCore implements SessionHostClient {
     }
     if (method === 'session.events' || method === 'session.snapshot') {
       if (!journal) throw new SessionRequestError('Unknown session', { code: 'session_not_found', retryable: false })
-      return (method === 'session.events' ? { events: journal.filter(({ seq }) => seq > Number(params.afterSeq)), hasMore: false } : { lastSeq: journal.length, status: 'open', phase: 'idle', openTurn: null, inputs: {} }) as T
+      return (method === 'session.events' ? { events: journal.filter(({ seq }) => seq > Number(params.afterSeq)), hasMore: false } : { lastSeq: journal.length, status: 'open', phase: this.open ? 'turn' : 'idle', openTurn: this.open && { turnId: this.open.turnId, inputIds: [] }, inputs: {} }) as T
     }
     if (method === 'session.interrupt' && this.open && this.stops) {
       const { turnId } = this.open
@@ -74,8 +77,11 @@ class FakeCore implements SessionHostClient {
       }
       if (delivery !== 'steer') {
         const turnId = `t${1 + journal!.filter(({ event }) => event.type === 'turn.started').length}`
-        this.open = { sessionId, turnId }
-        setImmediate(() => this.emit(sessionId, [{ type: 'input.state', inputId, state: 'started' }, { type: 'session.phase', phase: 'turn' }, { type: 'turn.started', turnId, origin: 'user', inputIds: [inputId] }, ...this.script(turnId, inputId)]))
+        this.begin = () => {
+          this.open = { sessionId, turnId }
+          this.emit(sessionId, [{ type: 'input.state', inputId, state: 'started' }, { type: 'session.phase', phase: 'turn' }, { type: 'turn.started', turnId, origin: 'user', inputIds: [inputId] }, ...this.script(turnId, inputId)])
+        }
+        if (this.starts) setImmediate(this.begin)
       }
       return { inputId, state: 'accepted' } as T
     }
@@ -123,6 +129,8 @@ describe('the messages of a turn', () => {
     return card ? [card.kind, card.kind === 'turn-work' ? card.did.map((did: { do: string; n: number }) => `${did.do} ${did.n}`).join(', ') : `${card.status} ${card.code}`] : [role, content]
   })
   const heard = (type: string) => told.filter((message) => message.type === type)
+  /** What is written next is not of the same millisecond, which has no order. */
+  const later = () => new Promise((resolve) => setTimeout(resolve, 20))
   const spent = () => db.prepare('SELECT id, status, tokens_in FROM agent_invocations WHERE conversation_id = ? ORDER BY rowid').all(mission) as Array<{ id: string; status: string; tokens_in: number }>
   const ask = async (text: string, script: FakeCore['script']): Promise<void> => { core.script = script; await manager.sendMessage(mission, text); await waitFor(() => !manager.isBusy(mission)) }
 
@@ -233,6 +241,7 @@ describe('the messages of a turn', () => {
       const turn = manager.sendMessage(mission, 'Write the guide')
       await waitFor(() => heard('agent_stream').length === 1)
       expect(manager.abort(mission)).toBe(true)
+      expect(await manager.howItStops(mission, 5_000)).toBe('stopped')
       await turn
       await waitFor(() => !manager.isBusy(mission))
       expect(rows()).toEqual([['user', 'Write the guide'], ['assistant', 'I begin with the'], ['turn-end', 'stopped stopped']])
@@ -240,21 +249,91 @@ describe('the messages of a turn', () => {
       expect(spent()).toEqual([expect.objectContaining({ status: 'aborted', tokens_in: 100 })])
     })
 
-    it('stopped, and Core does not confirm it: the same, and what Core says of it later changes the row and adds none', async () => {
-      core.stops = false
+    it('stopped right after it was sent, before Core begins it: it ends as it begins, and says nothing', async () => {
+      core.starts = false
+      const turn = manager.sendMessage(mission, 'Write the guide')
+      await waitFor(() => core.requests.some(({ method }) => method === 'session.send'))
+      expect(manager.abort(mission)).toBe(true)
+      expect([await manager.howItStops(mission, 10), manager.isBusy(mission)]).toEqual(['stopping', true])
+      const how = manager.howItStops(mission, 5_000)
+      core.begin()
+      await turn
+      expect(await how).toBe('stopped')
+      await waitFor(() => !manager.isBusy(mission))
+      expect(rows()).toEqual([['user', 'Write the guide'], ['turn-end', 'stopped stopped']])
+      expect(heard('agent_error')).toEqual([])
+      expect(spent()).toEqual([expect.objectContaining({ id: `core-turn:${mission}:t1`, status: 'aborted' })])
+    })
+
+    describe('stopped, and Core does not confirm it', () => {
+      const asked = [['user', 'Write the guide'], ['assistant', 'I begin with the'], ['turn-end', 'failed stop_unconfirmed']]
+      beforeEach(async () => {
+        core.stops = false
+        core.script = (turn) => [says(turn, 'I begin with the ')]
+        const turn = manager.sendMessage(mission, 'Write the guide')
+        await waitFor(() => heard('agent_stream').length === 1)
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+        let how: Promise<string>
+        try { manager.abort(mission, { by: 'budget' }); how = manager.howItStops(mission, 45_000); await vi.advanceTimersByTimeAsync(60_000) } finally { vi.useRealTimers() }
+        expect(await how).toBe('unconfirmed')
+        await turn
+        await waitFor(() => !manager.isBusy(mission))
+      })
+
+      it('says that, and not that it was stopped', () => {
+        expect([rows(), spent()]).toEqual([asked, []])
+        expect(heard('agent_error')).toEqual([expect.objectContaining({ code: 'stop_unconfirmed', stored: true })])
+      })
+
+      it.each([
+        ['stopped', {}, 'stopped budget'],
+        ['failed', { error: 'The model is overloaded' }, 'failed other'],
+      ] as const)('and says how it ended when Core does (%s), in the same place', async (status, extra, end) => {
+        const row = listAgentMessages(db, mission).at(-1)!.id
+        core.emit(mission, ends('t1', '', status as 'failed', extra))
+        await waitFor(() => spent().length === 1)
+        expect(rows()).toEqual([asked[0], asked[1], ['turn-end', end]])
+        expect(listAgentMessages(db, mission).at(-1)!.id).toBe(row)
+        expect(heard('agent_system_row').at(-1)).toMatchObject({ messageId: row, status, code: end.split(' ')[1] })
+      })
+
+      it('and goes on saying it of a turn that went on to its end', async () => {
+        core.emit(mission, [says('t1', 'opening hours'), ...ends('t1', '', 'completed')])
+        await waitFor(() => spent().length === 1)
+        expect(rows()).toEqual([asked[0], ['assistant', 'I begin with the opening hours'], asked[2]])
+        expect(spent()).toEqual([expect.objectContaining({ id: `core-turn:${mission}:t1`, tokens_in: 100 })])
+      })
+    })
+
+    it('stopped with something in it that it had not read, which begins nothing: it is one end, of the turn that was seen', async () => {
       core.script = (turn) => [says(turn, 'I begin with the ')]
       const turn = manager.sendMessage(mission, 'Write the guide')
       await waitFor(() => heard('agent_stream').length === 1)
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-      try { manager.abort(mission); await vi.advanceTimersByTimeAsync(60_000) } finally { vi.useRealTimers() }
+      await later()
+      await manager.sendMessage(mission, 'and the prices', { deliveryMode: 'steer', queueId: 'q-2' })
+      await waitFor(() => core.requests.filter(({ method }) => method === 'session.send').length === 2)
+      const late = (core.requests.filter(({ method }) => method === 'session.send')[1]!.params.input as { inputId: string }).inputId
+      manager.abort(mission)
+      await waitFor(() => core.journals.get(mission)!.some(({ event }) => event.type === 'turn.completed'))
+      core.open = { sessionId: mission, turnId: 't2' }
+      core.emit(mission, [{ type: 'input.state', inputId: late, state: 'started' }, { type: 'session.phase', phase: 'turn' }, { type: 'turn.started', turnId: 't2', origin: 'user', inputIds: [late] }])
       await turn
       await waitFor(() => !manager.isBusy(mission))
-      const stopped = [['user', 'Write the guide'], ['assistant', 'I begin with the'], ['turn-end', 'stopped stopped']]
-      expect([rows(), spent()]).toEqual([stopped, []])
-      core.emit(mission, [says('t1', 'opening hours'), ...ends('t1', '', 'completed')])
-      await waitFor(() => spent().length === 1)
-      expect(rows()).toEqual([stopped[0], ['assistant', 'I begin with the opening hours'], stopped[2]])
-      expect(spent()).toEqual([expect.objectContaining({ id: `core-turn:${mission}:t1`, tokens_in: 100 })])
+      expect(rows()).toEqual([['user', 'Write the guide'], ['assistant', 'I begin with the'], ['user', 'and the prices'], ['turn-end', 'stopped stopped']])
+      expect(JSON.parse(listAgentMessages(db, mission).at(-1)!.content)).toMatchObject({ turnId: 't1' })
+    })
+
+    it('stopped when the next message had cut another one and has said nothing: what that one said is there once', async () => {
+      core.script = (turn) => turn === 't1' ? [says(turn, 'I will use red.')] : []
+      const turn = manager.sendMessage(mission, 'Pick a colour')
+      await waitFor(() => heard('agent_stream').length === 1)
+      await later()
+      await manager.sendMessage(mission, 'Not red', { deliveryMode: 'steer', interrupt: true, queueId: 'q-2' })
+      await waitFor(() => core.open?.turnId === 't2')
+      manager.abort(mission)
+      await turn
+      await waitFor(() => !manager.isBusy(mission))
+      expect(rows()).toEqual([['user', 'Pick a colour'], ['assistant', 'I will use red.'], ['user', 'Not red'], ['turn-end', 'stopped stopped']])
     })
 
     describe.each([
@@ -277,6 +356,7 @@ describe('the messages of a turn', () => {
         core.open = { sessionId: mission, turnId: 'own-1' }
         await waitFor(() => manager.isBusy(mission))
         cut()
+        expect(await manager.howItStops(mission, 5_000)).toBe('stopped')
         await waitFor(() => !manager.isBusy(mission))
         expect(rows().slice(2)).toEqual([['assistant', 'The tests'], ['turn-end', `stopped ${code}`]])
       })
@@ -288,6 +368,7 @@ describe('the messages of a turn', () => {
       await waitFor(() => heard('agent_stream').length === 1)
       core.emit(mission, ends('t1', 'The guide is ready.'))
       manager.abort(mission)
+      expect(await manager.howItStops(mission, 5_000)).toBe('over')
       await turn
       await waitFor(() => !manager.isBusy(mission))
       expect([rows(), spent()]).toEqual([[['user', 'Write the guide'], ['assistant', 'The guide is ready.']], [expect.objectContaining({ status: 'success' })]])
@@ -314,7 +395,7 @@ describe('the messages of a turn', () => {
       core.script = (turn) => [says(turn, 'I will use '), ...(turn === 't1' ? [says(turn, 'red.')] : [])]
       const turn = manager.sendMessage(mission, 'Pick a colour')
       await waitFor(() => heard('agent_stream').length === 2)
-      await new Promise((resolve) => setTimeout(resolve, 20))
+      await later()
       await manager.sendMessage(mission, 'Not red', { deliveryMode: 'steer', interrupt: true, queueId: 'q-2' })
       await waitFor(() => heard('agent_stream').length === 3)
       manager.abort(mission)

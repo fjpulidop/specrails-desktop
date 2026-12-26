@@ -94,7 +94,7 @@ import {
   type WordedBy,
 } from './agent-input-store'
 import { registerAgentSteering, notifyAgentSteering, acknowledgeNativeAgentSteering } from './agent-steering'
-import { createCoreSessionRunner, type CoreInvocationResult, type CoreTurnHeal } from './core-session-runner'
+import { createCoreSessionRunner, STOP_UNCONFIRMED, type CoreInvocationResult, type CoreTurnHeal } from './core-session-runner'
 import { recordPolicyDenial, recordToolCall, type AgentAuditRecorder } from '../../audit'
 import type { MissionCoreSessions } from './mission-core-sessions'
 import type { ProjectedTurnEnd } from './mission-session-projector'
@@ -227,8 +227,10 @@ export class AgentChatManager {
    *  at settle so an abort is never mistaken for a stale session (auto-heal
    *  would resurrect the aborted prompt) nor surfaced as an error. */
   private readonly _abortedTurns = new Map<string, TurnCutBy>()
-  /** Who cut the turns that the agent was running on its own, until Core says that they are over. */
+  /** Who cut the turns that no runner follows, the agent's own and the ones that did not stop in time, until Core says that they are over. */
   private readonly _cutOwnTurns = new Map<string, TurnCutBy>()
+  /** Whoever asked for a stop and waits to know how it ended. */
+  private readonly _stopWaits = new Map<string, Set<(how: StopStatus) => void>>()
   /** Fire-and-forget auxiliary children (the AI title spawn) tracked so
    *  shutdown() can tree-kill them instead of orphaning them. Self-removed on
    *  'close'/'error'. */
@@ -403,6 +405,8 @@ export class AgentChatManager {
     if (end.isBackground && end.status === 'failed' && this._maybeWaitForNetwork(conversationId, { reason: end.error ?? '', failure: end.failure, message: null })) return
     // Cut by what the person wrote next, which is there to be seen.
     if (end.status === 'interrupted' && (end.isCutByInput || !end.isRecovered)) return
+    // Stopped before it began, with the turn that said so: there is nothing of it to be seen.
+    if (end.status === 'stopped' && !cut && !end.error && !this._hasPieces(conversationId, end.turnId)) return
     // Core stops by itself what works for too long with nobody there, and says why.
     const isFailure = end.status === 'failed' || (end.status === 'stopped' && !cut && !!end.error)
     this._postTurnEnd(conversationId, {
@@ -410,6 +414,11 @@ export class AgentChatManager {
       code: isFailure ? endCodeOf(end.error ?? '') : end.status === 'interrupted' ? 'closed' : CUT_CODES[cut ?? 'person'],
       detail: isFailure ? end.error : null,
     })
+  }
+
+  /** Whether a turn left something in the conversation: words, or what it did. */
+  private _hasPieces(conversationId: string, turnId: string): boolean {
+    return this._db.prepare('SELECT 1 FROM agent_messages WHERE conversation_id = ? AND core_turn_id = ? LIMIT 1').get(conversationId, turnId) !== undefined
   }
 
   /** Composition-time wiring of "Connectors in missions". */
@@ -1185,6 +1194,7 @@ export class AgentChatManager {
 
   /** The agent's own turn ended: queued input moves (steers that missed it run in a Desktop turn). */
   private _onAgentTurnEnded(conversationId: string): void {
+    this._tellStop(conversationId, 'over')
     if (this._disposed || this._desktopBusy(conversationId) || this._isAgentTurnLive(conversationId) || this._networkWaits.has(conversationId)) return
     if (this._queue.get(conversationId)?.length) this._resumeQueue(conversationId)
     else this._renewalRecheck(conversationId, 'turn-settled')
@@ -1440,6 +1450,7 @@ export class AgentChatManager {
       const cut = this._abortedTurns.get(conversation.id)
       // Stopped while it was being prepared: `_runTurn` tells the ones that had begun.
       if (cut) this._postTurnEnd(conversation.id, { turnId: null, status: 'stopped', code: CUT_CODES[cut] })
+      this._tellStop(conversation.id, 'over')
       this._settleLifecycle(conversation.id, cut ? 'aborted' : 'terminal')
       this._buildTurns.get(conversation.id)?.settle()
       this._buildTurns.delete(conversation.id)
@@ -2224,13 +2235,17 @@ export class AgentChatManager {
         const by = this._abortedTurns.get(conversationId)
         if (!by) return false
         this._abortedTurns.delete(conversationId)
-        const answer = said(r)
+        const answer = said(r), turnId = r.turnId ?? r.invocationId
         if (answer.messageId && r.code === 0 && r.core?.closedTurnId) return false
         if (answer.messageId) {
           persistSession(r.sessionId, { events: r.events })
           announceDone(r, answer)
         }
-        this._postTurnEnd(conversationId, { turnId: r.turnId ?? r.invocationId, status: 'stopped', code: CUT_CODES[by], startedAt: r.startedAt })
+        if (r.errorCode === STOP_UNCONFIRMED) {
+          // Core does not answer, or what it was told to stop goes on: when it says how it ended, that takes the place of this.
+          this._cutOwnTurns.set(turnId, by)
+          this._failTurn(conversationId, turnId, 'The agent did not answer when it was asked to stop. It may have gone on.', { code: STOP_UNCONFIRMED, endCode: STOP_UNCONFIRMED, startedAt: r.startedAt })
+        } else this._postTurnEnd(conversationId, { turnId, status: 'stopped', code: CUT_CODES[by], startedAt: r.startedAt })
         record(r, 'aborted')
         return true
       }
@@ -2606,8 +2621,15 @@ export class AgentChatManager {
       const existing = findAgentSystemMessages(this._db, conversationId, (content) => {
         try { return (JSON.parse(content) as { dedupeKey?: unknown }).dedupeKey === dedupeKey } catch { return false }
       })
-      if (existing.length > 0) return null
       const content = { ...row, dedupeKey }
+      const [told] = existing
+      if (told && told.content.includes(`"code":"${STOP_UNCONFIRMED}"`)) {
+        // Nobody knew how it ended: now it is known.
+        updateAgentMessageContent(this._db, told.id, JSON.stringify(content))
+        this._broadcast({ type: 'agent_system_row', conversationId, messageId: told.id, ...content, timestamp: told.created_at })
+        return told.id
+      }
+      if (told) return null
       const message = addAgentMessage(this._db, { conversationId, role: 'system', content: JSON.stringify(content), ...(turn ? { coreTurnId: turn.id, span: { startedAt: turn.endedAt, endedAt: turn.endedAt } } : {}) })
       this._broadcast({ type: 'agent_system_row', conversationId, messageId: message.id, ...content, timestamp: message.created_at })
       return message.id
@@ -2626,6 +2648,7 @@ export class AgentChatManager {
     // Not before the last thing it said or did: things of the same millisecond are stored one after another.
     const { last } = this._db.prepare('SELECT MAX(created_at) AS last FROM agent_messages WHERE conversation_id = ? AND core_turn_id = ?').get(conversationId, turnId) as { last: string | null }
     const endedAt = new Date(Math.max(Date.parse(end.endedAt ?? new Date().toISOString()), last ? Date.parse(`${last.replace(' ', 'T')}Z`) : 0)).toISOString()
+    this._tellStop(conversationId, end.code === STOP_UNCONFIRMED ? 'unconfirmed' : end.status === 'stopped' ? 'stopped' : 'over')
     return this._writeSystemRow(conversationId, {
       kind: TURN_END_KIND, v: 1, turnId, status: end.status, code: end.code,
       provider: getAgentConversation(this._db, conversationId)?.provider,
@@ -2780,10 +2803,11 @@ export class AgentChatManager {
     if (capability) revokeAgentCapability(capability)
     this._steeringCapabilities.delete(conversationId)
     this._nativeInputNotifiers.delete(conversationId)
+    this._coreSessions?.stopDetached(conversationId, { keepSent: keepQueue })
     const coreTurn = this._coreSessions?.handle(conversationId)
     if (coreTurn) {
       // Stop the turn inside the resident session; never kill a process by PID.
-      void coreTurn.interrupt().catch(logRejection('mission core turn interrupt'))
+      void coreTurn.interrupt({ keepSent: keepQueue }).catch(logRejection('mission core turn interrupt'))
       return true
     }
     const child = this._active.get(conversationId)
@@ -2792,7 +2816,7 @@ export class AgentChatManager {
       if (!desktopTurn && this._isAgentTurnLive(conversationId) && this._coreSessions) {
         const conversation = getAgentConversation(this._db, conversationId), own = liveTurnOf(conversationId, 'background')
         if (own) this._cutOwnTurns.set(own.turnId, by)
-        if (conversation) void this._coreSessions.interruptCurrent(conversation)
+        if (conversation) void this._coreSessions.interruptOwnTurn(conversation, own?.coreSessionId ?? undefined)
         return true
       }
       // Nothing runs yet: a turn that is still being prepared ends before it sends anything.
@@ -2801,6 +2825,26 @@ export class AgentChatManager {
     this._terminate(child)
     this._active.delete(conversationId)
     return true
+  }
+
+  /** How the stop that was just asked for ends, once it has or after `waitMs`. Until then what runs can still spend and change things. */
+  async howItStops(conversationId: string, waitMs: number): Promise<StopStatus> {
+    if (!this.isBusy(conversationId)) return 'stopped'
+    const waits = this._stopWaits.get(conversationId) ?? new Set()
+    this._stopWaits.set(conversationId, waits)
+    let hear: (how: StopStatus) => void = () => {}, timer: ReturnType<typeof setTimeout> | undefined
+    try {
+      return await new Promise<StopStatus>((resolve) => { hear = resolve; waits.add(hear); timer = setTimeout(() => resolve('stopping'), waitMs) })
+    } finally {
+      clearTimeout(timer)
+      waits.delete(hear)
+      if (!waits.size) this._stopWaits.delete(conversationId)
+    }
+  }
+
+  /** The first that is said of a turn is how it ended. */
+  private _tellStop(conversationId: string, how: StopStatus): void {
+    for (const hear of this._stopWaits.get(conversationId) ?? []) hear(how)
   }
 
   private _clearQueue(conversationId: string): void {
@@ -3054,7 +3098,7 @@ export class AgentChatManager {
     const conversation = getAgentConversation(this._db, conversationId)
     if (this._disposed || !this._coreSessions || !conversation || conversation.archivedAt || conversation.elsewhere) return false
     try {
-      await this._coreSessions.sendDetached(conversation, { inputId: `in_note_${randomUUID()}`, text })
+      await this._coreSessions.sendDetached(conversation, { inputId: `in_note_${randomUUID()}`, text, isNote: true })
       return true
     } catch (error) {
       console.warn(`[agent-chat] could not steer a note (${conversationId}): ${error instanceof Error ? error.message : String(error)}`)
@@ -3378,6 +3422,8 @@ export const TURN_END_KIND = 'turn-end'
 /** Who can cut a turn, and the code of the row that says so: the person, a rule of the rail that builds alone, or who goes on with it. */
 const CUT_CODES = { person: 'stopped', budget: 'budget', specrailsFailure: 'specrails_failure', computer: 'other_computer', mission: 'other_mission' } as const
 type TurnCutBy = keyof typeof CUT_CODES
+/** How a stop that was asked for ended. `over`: the turn had ended before it could be stopped. `stopping`: not yet. `unconfirmed`: nobody knows. */
+type StopStatus = 'stopped' | 'over' | 'stopping' | 'unconfirmed'
 const MAX_END_DETAIL = 300
 /** The causes that a person can do something about have words of their own in every client; the rest are told with the provider's. */
 function endCodeOf(error: string, code?: string): string {

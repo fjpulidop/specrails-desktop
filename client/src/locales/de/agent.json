@@ -623,7 +623,8 @@
     "otherMission": "Eine andere Mission hat weitergemacht",
     "closed": "Specrails wurde während der Antwort geschlossen",
     "notStarted": "{{provider}} konnte nicht gestartet werden",
-    "noAnswer": "Ohne Antwort beendet"
+    "noAnswer": "Ohne Antwort beendet",
+    "stopUnconfirmed": "Keine Antwort auf den Stopp: Er hat womöglich weitergearbeitet"
   },
   "runStrip": {
     "decision": {
