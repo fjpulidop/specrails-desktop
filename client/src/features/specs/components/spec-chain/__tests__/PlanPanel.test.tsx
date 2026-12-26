@@ -222,6 +222,22 @@ describe('the one gesture of a plan', () => {
     expect(told).toMatchObject([{ category: 'question', body: 'Customers' }])
   })
 
+  it('that waited and did not go ahead is told after the window was closed too, with what is not as they had it', async () => {
+    const lapsed = { then: 'live' as const, why: 'changed' as const, at: '2026-12-22T10:01:00.000Z' }
+    const host = planHost([intentStanding(one(), {}, { had: one() }), intentStanding(two({ outcome: 'A file fills the list, and says how many.' }), {}, { had: two() })], {}, accepts, { lapsed })
+    render(<Window />)
+    await waitFor(() => expect(note()).toHaveTextContent('“Build the plan” did not go ahead: it has changed since. Read it again before you go on'))
+    expect(step(12)).toHaveTextContent('Changed')
+    expect(step(11)).not.toHaveTextContent('Changed')
+    // What the reading left is open in its step, and the same press goes on without it.
+    host.over = { lapsed: { then: 'save', why: 'marks', at: '2026-12-22T10:02:00.000Z' } }
+    await becomes(host, [one(), two({ marks: [mark] })], { version: 'p3' })
+    expect(note()).toHaveTextContent('“Just save it” did not go ahead: Auto Check would still change one thing. Press again to go on with it as it is')
+    expect(within(step(12)).getByTestId('spec-mark')).toHaveTextContent('Nothing says what a wrong file does.')
+    press('spec-intent-save'); await settled()
+    expect(agreed(host)).toEqual([{ then: 'save', seen: 'p3' }])
+  })
+
   it('is not done in another order, or with a step more or one less: it says which', async () => {
     const waits = [one({ reading }), two({ reading })], three = intentRecord({ id: 13, title: 'Merge the repeated ones', careful: ['it cannot be undone.'] })
     const host = await plan(waits, { stage: 'checking' }, accepts)

@@ -78,7 +78,7 @@ function Step({ projectId, specId, step, place, planId, root, inFront, places, a
   const { record } = standing
   const view = standing.summary.intent ?? UNKNOWN
   const detail = useId()
-  const fresh = useFreshParts(`${projectId}:${specId}`, record, inFront)
+  const fresh = useFreshParts(`${projectId}:${specId}`, record, inFront, standing?.had)
   const acts = useIntentActs(projectId, record, root, planId, { changed: refresh, wrote: fresh.wrote }), { fields } = acts.drafts
   // What they are writing in it stays in sight. An answer, and what they want instead of a decision, are in the lists below.
   const open = opened || [...fields.keys()].some((field) => !/^(answer|instead):/.test(field))

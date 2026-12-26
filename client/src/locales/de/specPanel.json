@@ -219,6 +219,17 @@
     "youSaid": "Du hast gesagt: „{{words}}“",
     "notStarted": "Sie ist gespeichert, konnte aber nicht starten: {{reason}}",
     "noPlace": "Alle Rails sind belegt ({{running}} von {{most}}). Sie startet, sobald ein Rail frei wird",
+    "lapsed": {
+      "strip": "„{{action}}“ ging nicht weiter",
+      "changed": "„{{action}}“ ging nicht weiter: Er hat sich seitdem geändert. Lies ihn noch einmal, bevor du weitermachst",
+      "marks_one": "„{{action}}“ ging nicht weiter: Auto Check würde noch eine Sache ändern. Drück noch einmal, um so weiterzumachen",
+      "marks_other": "„{{action}}“ ging nicht weiter: Auto Check würde noch {{count}} Dinge ändern. Drück noch einmal, um so weiterzumachen",
+      "asks": "„{{action}}“ ging nicht weiter: Er hat eine Frage an dich. Beantworte sie und drück noch einmal",
+      "unread": "„{{action}}“ ging nicht weiter: Er konnte nicht gelesen werden. Drück noch einmal, damit er erneut gelesen wird",
+      "decide": "„{{action}}“ ging nicht weiter: Vor dem Start ist noch etwas zu entscheiden. Drück noch einmal, dann siehst du es",
+      "building": "„{{action}}“ ging nicht weiter: Diese Mission baut gerade eine andere Spec. Liefere sie zuerst, oder lass diesen hier allein bauen",
+      "refused": "„{{action}}“ ging nicht weiter: {{reason}}"
+    },
     "step": {
       "name": "Schritt {{step}}",
       "criteria_one": "{{count}} Kriterium",

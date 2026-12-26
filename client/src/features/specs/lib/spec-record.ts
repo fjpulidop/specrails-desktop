@@ -35,7 +35,13 @@ export interface IntentReading { state: 'reading' | 'settling' | 'done' | 'faile
 type ReadingFailure = 'quota' | 'network' | 'provider' | 'signin'
 export type AgreedNext = 'live' | 'alone' | 'save'
 /** A yes given before it was read: it goes on by itself then. `again`: it could not be read, because of `why`, and it is tried again at this hour. */
-export interface KeptYes { then: AgreedNext; why?: ReadingFailure; again?: string }
+export interface KeptYes { then: AgreedNext; why?: ReadingFailure; again?: string; /** Given with the whole plan: it waits for them to answer what this step of it asks. */ asks?: true }
+/**
+ * A yes that waited and did not go ahead, wherever they gave it. `why`: something they had not seen is there now (`changed`),
+ * reading it left a mark (`marks`), it asks them something (`asks`), it could not be read (`unread`), or it was refused, for
+ * `reason`. It stands until they give it again or change something themselves.
+ */
+export interface LapsedYes { then: AgreedNext; at: string; why: 'changed' | 'marks' | 'asks' | 'unread' | 'refused'; reason?: string; code?: string; details?: string[] }
 export type IntentStage = 'incomplete' | 'checking' | 'failed' | 'asks' | 'unread' | 'ready'
 /** How the card of an Intent stands. `version`: which one the person has in front; the gesture sends it back as `seen`. */
 export interface IntentView { stage: IntentStage; asks: number; small: boolean; looked: boolean; version: string }
@@ -181,6 +187,9 @@ export interface SpecStanding {
   undoable?: true
   /** They said yes on their phone or in words while it was being read: it goes on by itself as soon as it is. */
   kept?: KeptYes | null
+  lapsed?: LapsedYes | null
+  /** The Intent as they had it in front when they gave the yes that did not go ahead. */
+  had?: SpecRecord
   /** Delivered, and the content now is not what went out: there is work to deliver again. */
   undelivered?: boolean
 }
@@ -341,8 +350,9 @@ export interface SpecChain {
   autoCheck?: PlanAutoCheck
   /** A plan that still has an Intent: how all of them stand together. Its `version` is what agreeing to the plan sends back. */
   intent?: PlanView
-  /** A yes to the whole plan that waits for it to be read, like the one of a Spec. */
+  /** A yes to the whole plan that waits for it to be read, like the one of a Spec, or that did not go ahead. */
   kept?: KeptYes | null
+  lapsed?: LapsedYes | null
   members: ChainMember[]
 }
 export function chainRunState(standing: ChainStanding): RunState {

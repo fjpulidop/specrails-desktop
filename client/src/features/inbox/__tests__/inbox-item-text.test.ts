@@ -39,6 +39,19 @@ describe('one wording per inbox item (row, notification)', () => {
     expect(inboxItemText(intent(), i18n.getFixedT('es')).kindLabel).toBe('Un Intent espera tu visto bueno')
   })
 
+  it('says that a yes that waited did not go ahead and why, in their language', async () => {
+    const lapsed = (over: object, more: Partial<InboxItem> = {}): InboxItem => mk({ kind: 'intent', title: 'Export the customers', detail: null, intent: { asks: 0, lapsed: { why: 'changed', reason: '', ...over } }, ...more })
+    expect(text(lapsed({}))).toEqual({ title: 'Export the customers', kindLabel: 'Your yes did not go ahead', detail: 'It has changed since. Read it again and decide' })
+    expect(text(lapsed({ why: 'marks' }, { action: 'open-chain' })).detail).toBe('Auto Check would still change something in it')
+    // What it asks them is said with its own words.
+    expect(text(lapsed({ why: 'asks' }, { detail: 'Who can export?' })).detail).toBe('Who can export?')
+    expect(text(lapsed({ why: 'refused', code: 'to-decide', reason: 'x' })).detail).toBe('There is something to decide before it can start')
+    expect(text(lapsed({ why: 'refused', code: 'repository_has_no_commits', reason: 'x' })).detail).toBe('This project’s repository has no commits yet. Make the first one, and build it again.')
+    expect(inboxAttentionText(lapsed({ why: 'unread' }))).toEqual({ title: 'Your yes did not go ahead', body: 'Alpha · Export the customers · It could not be read. Say yes again to have it read once more' })
+    await loadLanguage('es')
+    expect(inboxItemText(lapsed({}), i18n.getFixedT('es'))).toMatchObject({ kindLabel: 'Tu sí no ha seguido adelante', detail: 'Ha cambiado desde entonces. Vuelve a leerlo y decide' })
+  })
+
   it('says who was building it when that computer is not one of the person\'s any more', async () => {
     const abandoned = mk({ kind: 'abandoned', detail: null, computer: 'Tower' })
     expect(text(abandoned)).toEqual({ title: 'Add login', kindLabel: 'Nobody is building it any more', detail: 'Tower was building it and is no longer one of your computers. You can continue it here.' })

@@ -137,6 +137,15 @@ describe('the Spec of a conversation in its run strip', () => {
     await waitFor(() => expect(result.current[0]).toMatchObject({ state: 'blocked', meta: 'Leave it to build alone · As soon as it is read' }))
   })
 
+  it('says that a yes that waited did not go ahead, and opens it for them, once, until they press something else', async () => {
+    const { result } = await runsOf(null), lapsed = { then: 'live' as const, why: 'changed' as const, at: '2026-12-22T10:01:00.000Z' }
+    current = intentStanding(intentRecord(), { stage: 'ready' }, { lapsed })
+    act(changed)
+    await waitFor(() => expect(result.current[0]).toMatchObject({ state: 'review', meta: '“Build it now” did not go ahead', autoOpenToken: 'intent:7:lapsed:2026-12-22T10:01:00.000Z' }))
+    act(() => agreementStore.set('p1', 7, { state: 'sending', press: 'one', then: 'save', seen: cardSays(intentRecord()), by: '' }))
+    expect(result.current[0]).toMatchObject({ meta: 'Just save it', autoOpenToken: 'intent:7' })
+  })
+
   it('goes on showing, calm, the Spec that was left to build alone in a conversation of its own', async () => {
     const { result } = await runsOf(intentRecord())
     // The conversation is free: its Spec is built somewhere else.
@@ -205,12 +214,14 @@ describe('the Spec of a conversation in its run strip', () => {
     expect(hook.result.current[0]).toMatchObject({ label: 'Chain', tone: 'info', state: 'review', meta: 'Ready. Auto Check has read it', autoOpenToken: 'plan:K1:2', wantsPrimary: true, attributes: { 'data-chain-id': 'K1', 'data-chain-standing': 'plan' } })
     // What they pressed on the plan, and what stops it, as on an Intent.
     act(() => say({ type: 'spec_chain_updated', projectId: 'p1', chainId: 'K1', chain: plan({ intent: { stage: 'checking', asks: 0, small: false, looked: true, version: 'p2' } }) }))
-    act(() => agreementStore.set('p1', 'K1', { state: 'left', press: 'one', then: 'alone', seen: new Map(), by: '' }))
+    act(() => agreementStore.set('p1', 'K1', { state: 'left', press: 'one', then: 'live', seen: new Map(), by: '' }))
     expect(hook.result.current[0]).toMatchObject({ state: 'working', meta: 'Build the plan · As soon as it is read' })
     act(() => agreementStore.set('p1', 'K1', null))
     expect(hook.result.current[0]).toMatchObject({ meta: 'Auto Check is reading it with fresh eyes' })
-    act(() => say({ type: 'spec_chain_updated', projectId: 'p1', chainId: 'K1', chain: plan({ intent: { stage: 'checking', asks: 0, small: false, looked: true, version: 'p2' }, kept: { then: 'alone' } }) }))
+    act(() => say({ type: 'spec_chain_updated', projectId: 'p1', chainId: 'K1', chain: plan({ intent: { stage: 'checking', asks: 0, small: false, looked: true, version: 'p2' }, kept: { then: 'live' } }) }))
     expect(hook.result.current[0]).toMatchObject({ meta: 'Build the plan · As soon as it is read' })
+    act(() => say({ type: 'spec_chain_updated', projectId: 'p1', chainId: 'K1', chain: plan({ kept: null, lapsed: { then: 'alone', why: 'changed', at: '2026-12-22T10:01:00.000Z' } }) }))
+    expect(hook.result.current[0]).toMatchObject({ meta: '“Leave it to build alone” did not go ahead', autoOpenToken: 'plan:K1:2:lapsed:2026-12-22T10:01:00.000Z' })
     chains = [plan({ intent: { stage: 'asks', asks: 1, small: false, looked: true, version: 'p3' } })]
     current = intentStanding(intentRecord({ openQuestions: [archived()] }), { stage: 'asks', asks: 1 })
     act(changed)

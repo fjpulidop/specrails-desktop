@@ -219,6 +219,17 @@
     "youSaid": "你说过：“{{words}}”",
     "notStarted": "已保存，但未能启动：{{reason}}",
     "noPlace": "所有 Rail 都在忙（{{running}}/{{most}}）。有空闲时就会启动",
+    "lapsed": {
+      "strip": "“{{action}}”没有继续执行",
+      "changed": "“{{action}}”没有继续执行：之后内容有改动。继续之前请再读一遍",
+      "marks_one": "“{{action}}”没有继续执行：自动检查还有 1 处想改。再按一次即按现状继续",
+      "marks_other": "“{{action}}”没有继续执行：自动检查还有 {{count}} 处想改。再按一次即按现状继续",
+      "asks": "“{{action}}”没有继续执行：有一个问题要问你。回答后再按一次",
+      "unread": "“{{action}}”没有继续执行：没能读取。再按一次会重新读取",
+      "decide": "“{{action}}”没有继续执行：开始之前还有事情要决定。再按一次就能看到",
+      "building": "“{{action}}”没有继续执行：这个任务正在构建另一个 Spec。请先交付那个，或让这个独自构建",
+      "refused": "“{{action}}”没有继续执行：{{reason}}"
+    },
     "step": {
       "name": "第 {{step}} 步",
       "criteria_one": "{{count}} 条标准",

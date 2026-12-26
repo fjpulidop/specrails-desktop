@@ -53,9 +53,10 @@ export function freshOf(card: string, [part, text]: CardPart): Fresh {
 /** What is new there is what something they did has left: nobody else has touched it. */
 export const isLeftBy = (card: string, [part, text]: CardPart): boolean => cards.get(card)?.left.get(part) === text
 
-/** `list`: what the card says now. */
-function useFresh(card: string, list: readonly CardPart[], inFront: boolean): FreshParts {
+/** `list`: what the card says now. `had`: what it said when they had it in front, before this window was open or somewhere else. */
+function useFresh(card: string, list: readonly CardPart[], inFront: boolean, had?: readonly CardPart[]): FreshParts {
   const [, redraw] = useReducer((count: number) => count + 1, 0)
+  if (had?.length && !cards.get(card)?.shown) cards.set(card, { shown: true, parts: new Map(had.map(([part, text]) => [part, { text }])), left: new Map() })
   if (list.length && !cards.get(card)?.shown) cards.set(card, { shown: inFront, parts: new Map(list.map(([part, text]) => [part, { text }])), left: new Map() })
   return useMemo(() => {
     const parts = new Map(list), known = (part: string): Seen | undefined => cards.get(card)?.parts.get(part)
@@ -78,9 +79,9 @@ function useFresh(card: string, list: readonly CardPart[], inFront: boolean): Fr
   }, [card, list])
 }
 
-/** What is new on the card of an Intent. While nobody has written anything in it, there is nothing to have had in front. */
-export function useFreshParts(card: string, record: SpecRecord, inFront: boolean): FreshParts {
-  return useFresh(card, useMemo(() => isBlank(record) ? [] : cardParts(record), [record]), inFront)
+/** What is new on the card of an Intent. While nobody has written anything in it, there is nothing to have had in front. `had`: the Intent as they had it when they said yes to it, somewhere else or before the app was closed. */
+export function useFreshParts(card: string, record: SpecRecord, inFront: boolean, had?: SpecRecord): FreshParts {
+  return useFresh(card, useMemo(() => isBlank(record) ? [] : cardParts(record), [record]), inFront, useMemo(() => had && cardParts(had), [had]))
 }
 
 const ORDER = 'order'
