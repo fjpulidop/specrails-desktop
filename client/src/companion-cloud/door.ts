@@ -13,7 +13,7 @@ import { ORDER_KINDS } from '../../../server/modules/cloud-profiles/domain/order
 import { CloudRefusal, CloudUnreachable, isToWait } from '../../../server/modules/cloud-profiles/ports'
 import { createAbout } from './about'
 import { createAnswers, notAvailable, type Reply } from './answers'
-import { createCloud, type Credentials } from './cloud'
+import { createCloud, type Credentials, type ListedProfile } from './cloud'
 import { createCopy, type ProfileCopy, type Reading } from './copy'
 import { bindDesk, createDesk } from './desk/desk'
 import { framesOf } from './frames'
