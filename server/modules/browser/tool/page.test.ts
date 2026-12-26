@@ -173,6 +173,26 @@ describe('opening a page in a test', () => {
     expect([globalThis.fetch === was, typeof (globalThis as { document?: unknown }).document, typeof (globalThis as { window?: unknown }).window]).toEqual([true, 'undefined', 'undefined'])
   })
 
+  it('asks several things at once, and hears what comes little by little', async () => {
+    const { url } = await serve({
+      '/': `<p>-</p><button>Again</button><script>const [said] = document.querySelectorAll('p'), all = async () => { const got = await Promise.all([1, 2, 3, 4].map(n => fetch('/n?' + n).then(answer => answer.json()))); said.textContent = 'sum ' + got.reduce((sum, { n }) => sum + n, 0) }; document.querySelector('button').onclick = () => { said.textContent = ''; return all() }; all()</script>`,
+      '/n': ({ url }: Asked) => ({ body: JSON.stringify({ n: Number(url.split('?')[1]) }), after: 5 }),
+    })
+    const page = await openPage(url)
+    page.see('sum 10')
+    ;(await page.press('Again', { times: 2 })).see('sum 10')
+    const news = http.createServer((request, response) => {
+      if (request.url !== '/news') { response.writeHead(200, { 'content-type': 'text/html' }); return response.end('<p>-</p><script>(async () => { const reader = (await fetch("/news")).body.getReader(), read = new TextDecoder(); for (;;) { const { done, value } = await reader.read(); if (done) break; document.querySelector("p").textContent += read.decode(value) } })()</script>') }
+      response.writeHead(200, { 'content-type': 'text/event-stream' })
+      response.write('one ')
+      setTimeout(() => response.write('two '), 30)
+      setTimeout(() => response.end('three'), 60)
+    })
+    open.push(news)
+    await new Promise<void>(resolve => news.listen(0, '127.0.0.1', resolve))
+    ;(await (await openPage(`http://127.0.0.1:${(news.address() as AddressInfo).port}`)).appears('three')).see('-one two three')
+  })
+
   it('puts what is open in front of the rest', async () => {
     const { url } = await serve({ '/': '<button id="open">Delete</button><dialog><p>Sure?</p><form method="dialog"><button value="yes">Yes</button><button value="no">No</button></form></dialog><p id="said"></p><script>const box = document.querySelector("dialog"); document.getElementById("open").onclick = () => box.showModal(); box.addEventListener("close", () => { document.getElementById("said").textContent = "Said " + box.returnValue })</script>' })
     const page = await openPage(url)

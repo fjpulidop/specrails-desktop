@@ -445,10 +445,7 @@ class Visit {
       alert: text => { tab.said.push(String(text)) }, confirm: text => { tab.said.push(String(text)); return tab.answer !== false }, prompt: (text, given = '') => { tab.said.push(String(text)); return tab.answer === true ? given : tab.answer || null },
       fetch: (to, given = {}) => {
         const url = new URL(to?.url ?? to, visit.url), method = given.method?.toUpperCase() ?? 'GET'
-        return visit.wait(`${method} ${url.pathname}`, async () => {
-          const { answer } = await tab.ask(url, { ...given, method }), isStream = answer.headers.get('content-type')?.includes('event-stream')
-          return isStream ? answer : Object.defineProperty(new Response([204, 304].includes(answer.status) ? null : await answer.arrayBuffer(), answer), 'url', { value: url.href })
-        })
+        return visit.wait(`${method} ${url.pathname}`, async () => (await tab.ask(url, { ...given, method })).answer)
       },
     })
   }
@@ -505,6 +502,13 @@ function itemOf(element) {
   return at
 }
 
+/** What a server answered, whole, or little by little when it comes so. It is asked and read outside of the page that asked: the sockets of Node, and their timers, are not the page's. */
+async function taken(answer, url) {
+  const isStream = answer.headers.get('content-type')?.includes('event-stream'), reader = isStream && answer.body?.getReader()
+  const body = [204, 205, 304].includes(answer.status) ? null : reader ? new ReadableStream({ pull: async into => { const { done, value } = await running.exit(() => reader.read()); if (done) into.close(); else into.enqueue(value) } }) : await running.exit(() => answer.arrayBuffer())
+  return Object.defineProperty(new Response(body, answer), 'url', { value: url })
+}
+
 class Page {
   entries = []
   at = -1
@@ -520,13 +524,13 @@ class Page {
 
   /** Asks a server as the browser of this person: their cookies go and come, and where it sends them is followed. */
   async ask(address, { method = 'GET', body, headers: given, ...more } = {}) {
-    const headers = new Headers({ 'accept-language': this.person.language, ...(this.visit ? { referer: this.url } : {}), ...(method !== 'GET' ? { origin: new URL(this.url).origin } : {}) }), fetch = running.exit(() => globalThis.fetch)
+    const headers = new Headers({ 'accept-language': this.person.language, ...(this.visit ? { referer: this.url } : {}), ...(method !== 'GET' ? { origin: new URL(this.url).origin } : {}) })
     for (const [name, value] of new Headers({ ...this.person.headers, ...Object.fromEntries(new Headers(given)) })) headers.set(name, value)
     for (let url = new URL(address), turn = 0; ; turn++) {
       headers.set('cookie', [...this.person.cookies].map(([name, { value }]) => `${name}=${value}`).join('; '))
-      const answer = await fetch(url, { ...more, method, headers, body, redirect: 'manual' }), to = answer.headers.get('location')
+      const answer = await running.exit(() => fetch(url, { ...more, method, headers, body, redirect: 'manual' })), to = answer.headers.get('location')
       for (const line of answer.headers.getSetCookie?.() ?? []) this.person.take(line)
-      if (!to || answer.status < 300 || answer.status > 399) return { answer, url: url.href }
+      if (!to || answer.status < 300 || answer.status > 399) return { answer: await taken(answer, url.href), url: url.href }
       if (turn === 20) throw new Error(`${address} sends from one place to another without end.`)
       url = new URL(to, url)
       if (answer.status < 304) { method = 'GET'; body = undefined; headers.delete('content-type') }
