@@ -4,7 +4,7 @@
  * failures localized, others keep the server's own text.
  */
 import i18n from '../../../lib/i18n'
-import type { AgentContextReference, AgentDeliveryReceipt, AgentMessage } from './agent-api'
+import type { AgentAttachment, AgentContextReference, AgentDeliveryReceipt, AgentMessage } from './agent-api'
 import type { TurnWork, WorkKind } from './turn-work'
 
 /**
@@ -39,6 +39,8 @@ export interface WsAgentMsg {
   /** `agent_stream`: more of what `messageId` says, from `offset` on. */
   delta?: string
   offset?: number
+  /** `agent_stream`, when the text shows one more picture: the files of the ones that it shows by then. */
+  attachments?: AgentAttachment[]
   /** When that piece began. */
   startedAt?: string
   /** `agent_message`: the row of a piece, or of a group of calls that was written again. */

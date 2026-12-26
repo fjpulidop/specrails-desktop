@@ -38,7 +38,8 @@
     "loadFailed": "无法加载附件",
     "loadError": "无法加载附件：{{error}}",
     "remove": "移除 {{name}}",
-    "elsewhere": "{{name}}：此文件在添加它的那台电脑上"
+    "elsewhere": "{{name}}：此文件在添加它的那台电脑上",
+    "notHere": "{{name}}：这张图片不在这里"
   },
   "maximize": "最大化",
   "restore": "恢复",

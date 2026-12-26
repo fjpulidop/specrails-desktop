@@ -15,12 +15,13 @@ import { isLocalEngineId } from '../../providers/lib/provider-capabilities'
 import { useActiveTheme } from '../../settings/context/ThemeContext'
 import { useAgentChat } from '../context/AgentChatContext'
 import { useMissionSession, useMissionSessions } from '../context/MissionSessionsContext'
-import { useActiveLive, useActiveQueued, useLiveStore, usePieceText } from '../hooks/useAgentLive'
+import { useActiveLive, useActiveQueued, useLiveStore, usePiecePictures, usePieceText } from '../hooks/useAgentLive'
 import { useAgentRefActions } from '../hooks/useAgentRefActions'
 import { useFocusToComposer } from '../hooks/useFocusToComposer'
 import { useFollowEnd } from '../hooks/useFollowEnd'
+import { useMessageFiles } from '../hooks/useMessageFiles'
 import { useNewSinceAway } from '../hooks/useNewSinceAway'
-import { getAvailableProviders, listAgentAttachments, type AgentAttachment, type AgentMessage as AgentMessageRow, type AgentSubagent } from '../lib/agent-api'
+import { getAvailableProviders, type AgentMessage as AgentMessageRow, type AgentSubagent } from '../lib/agent-api'
 import { writeComposerDraft } from '../lib/agent-composer-drafts'
 import type { AgentRefTarget } from '../lib/agent-refs'
 import { growRows, moreRows, openRows, type DrawnRows } from '../lib/drawn-rows'
@@ -76,9 +77,10 @@ function sameMessageProps(a: AgentMessageProps, b: AgentMessageProps): boolean {
 const MemoAgentMessage = memo(AgentMessage, sameMessageProps)
 
 /** Something that the agent says: the same element from its first word on. Only it is drawn again while its text comes out. */
-const SaidPiece = memo(function SaidPiece({ content, ...props }: AgentMessageProps & { messageId: string }) {
+const SaidPiece = memo(function SaidPiece({ content, attachments, ...props }: AgentMessageProps & { messageId: string }) {
   const growing = usePieceText(props.messageId)
-  return <AgentMessage {...props} content={growing ?? content} streaming={growing !== undefined} />
+  const pictures = usePiecePictures(props.messageId)
+  return <AgentMessage {...props} content={growing ?? content} attachments={attachments?.length ? attachments : pictures} streaming={growing !== undefined} />
 }, sameMessageProps)
 
 function ToEndButton({ newCount, onPress }: { newCount: number; onPress: () => void }) {
@@ -226,26 +228,7 @@ export function MissionTranscript({ inline, elsewhere, answersWhileBusy, onPickO
   const refsProjectId = active?.pinned_project_id ?? null
   const onOpenRef = useMemo(() => (refsProjectId ? (ref: AgentRefTarget) => { void openRef(refsProjectId, ref) } : undefined), [refsProjectId, openRef])
 
-  const [attachmentById, setAttachmentById] = useState<Map<string, AgentAttachment>>(new Map())
-  const attachmentKey = useMemo(() => {
-    const ids = new Set<string>()
-    for (const { attachment_ids } of rows) for (const one of attachment_ids ?? []) ids.add(one)
-    for (const { attachmentIds } of queued) for (const one of attachmentIds ?? []) ids.add(one)
-    return [...ids].sort().join('\0')
-  }, [rows, queued])
-  useEffect(() => {
-    if (!id || !attachmentKey) {
-      setAttachmentById(new Map())
-      return
-    }
-    let cancelled = false
-    const wanted = new Set(attachmentKey.split('\0'))
-    listAgentAttachments(id)
-      .then((attachments) => { if (!cancelled) setAttachmentById(new Map(attachments.filter((one) => wanted.has(one.id)).map((one) => [one.id, one]))) })
-      .catch(() => { if (!cancelled) setAttachmentById(new Map()) })
-    return () => { cancelled = true }
-  }, [id, attachmentKey])
-  const attachmentsOf = (ids: readonly string[] | undefined): AgentAttachment[] => (ids ?? []).flatMap((one) => attachmentById.get(one) ?? [])
+  const filesOf = useMessageFiles(id, rows, queued)
 
   // Sub-agents are drawn once, under what launched them; at the end while they work for the turn that runs.
   const session = useMissionSession(id)
@@ -336,7 +319,7 @@ export function MissionTranscript({ inline, elsewhere, answersWhileBusy, onPickO
           viaMcp={row.surface === 'mcp'}
           sentFrom={row.by_order}
           conversationId={row.conversation_id}
-          attachments={attachmentsOf(row.attachment_ids)}
+          attachments={filesOf(row.attachment_ids, row.attachments)}
           remoteFiles={row.remote_files}
           elsewhere={elsewhere}
         />
@@ -414,7 +397,7 @@ export function MissionTranscript({ inline, elsewhere, answersWhileBusy, onPickO
             {queued.length > 0 && (
               <div className="space-y-2 pt-5" data-testid="agent-queued-messages">
                 {queued.map((item) => isQueuedByThePerson(item)
-                  ? <AgentQueuedMessage key={item.queueId} item={item} conversationId={id} onEdit={onEditQueued} attachments={attachmentsOf(item.attachmentIds)} />
+                  ? <AgentQueuedMessage key={item.queueId} item={item} conversationId={id} onEdit={onEditQueued} attachments={filesOf(item.attachmentIds, item.attachments)} />
                   : <div key={item.queueId} className="opacity-70"><AgentAutomaticTurn content={item.text} contextRefs={item.contextRefs} /></div>)}
               </div>
             )}

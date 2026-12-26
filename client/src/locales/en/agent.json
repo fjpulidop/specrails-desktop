@@ -38,7 +38,8 @@
     "loadFailed": "Could not load attachment",
     "loadError": "Could not load attachment: {{error}}",
     "remove": "Remove {{name}}",
-    "elsewhere": "{{name}}: this file is on the computer it was attached on"
+    "elsewhere": "{{name}}: this file is on the computer it was attached on",
+    "notHere": "{{name}}: this picture is not here"
   },
   "maximize": "Maximize",
   "restore": "Restore",

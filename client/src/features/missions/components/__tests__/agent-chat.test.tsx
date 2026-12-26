@@ -1040,6 +1040,35 @@ describe('AgentChatProvider', () => {
     expect(JSON.parse(screen.getByTestId('transcript-data').textContent!).at(-1)).toEqual(canonical)
   })
 
+  it('shows the picture that is sent with a message from the first moment, also while it waits, without asking what it is', async () => {
+    let respond!: (value: { queued: boolean }) => void
+    vi.mocked(agentApi.sendAgentMessage).mockImplementationOnce(() => new Promise((resolve) => { respond = resolve }))
+    render(<AgentChatProvider><Harness /></AgentChatProvider>)
+    await act(async () => { fireEvent.click(screen.getByText('open')) })
+    const send = async (text: string) => {
+      const box = screen.getByRole('textbox')
+      inputEditor(box, text)
+      await act(async () => { fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [new File(['a'], 'court.png', { type: 'image/png' })] } }) })
+      await act(async () => { fireEvent.keyDown(box, { key: 'Enter' }) })
+    }
+    const pictureOf = (text: string) => within(screen.getAllByText(text).flatMap((one) => one.closest<HTMLElement>('article, [data-testid="agent-queued-message"]') ?? [])[0]!).getByRole('button', { name: 'Preview court.png' })
+
+    await send('Like this')
+    expect(pictureOf('Like this')).toBeInTheDocument()
+    await act(async () => { respond({ queued: false }) })
+
+    // The next one waits its turn, and then has a row that does not say what its files are.
+    vi.mocked(agentApi.uploadAgentAttachment).mockImplementationOnce(async (_id, file) => ({ id: 'att-2', filename: file.name, storedName: 's', mimeType: file.type, size: file.size, addedAt: '' }))
+    vi.mocked(agentApi.sendAgentMessage).mockResolvedValueOnce({ queued: true })
+    await send('And this')
+    expect(pictureOf('And this')).toBeInTheDocument()
+    const { queueId } = vi.mocked(agentApi.sendAgentMessage).mock.calls[1]![2]!
+    await act(async () => { wsHandler!({ type: 'agent_dequeued', conversationId: 'c1', queueId, messageId: 'its-row', text: 'And this', attachmentIds: ['att-2'], timestamp: new Date().toISOString() }) })
+    expect(screen.queryByTestId('agent-queued-message')).toBeNull()
+    expect(pictureOf('And this')).toBeInTheDocument()
+    expect(agentApi.listAgentAttachments).not.toHaveBeenCalled()
+  })
+
   it('upserts a retry in its existing FIFO slot when a late queued event follows an ambiguous failure', async () => {
     vi.mocked(agentApi.sendAgentMessage).mockResolvedValue({ queued: false })
     render(<AgentChatProvider><Harness /></AgentChatProvider>)

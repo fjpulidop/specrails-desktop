@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1754 source/build files. Nearby tests are linked where names
+Includes 1762 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -541,6 +541,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## client/src/features/missions/components
 
+- [AgentAttachments.tsx](../../client/src/features/missions/components/AgentAttachments.tsx)
 - [AgentAutomaticTurn.tsx](../../client/src/features/missions/components/AgentAutomaticTurn.tsx) · [test](../../client/src/features/missions/components/__tests__/AgentAutomaticTurn.test.tsx)
 - [AgentBrowserCapture.tsx](../../client/src/features/missions/components/AgentBrowserCapture.tsx) · [test](../../client/src/features/missions/components/__tests__/AgentBrowserCapture.test.tsx)
 - [AgentBrowserCaptureHost.tsx](../../client/src/features/missions/components/AgentBrowserCaptureHost.tsx)
@@ -655,9 +656,12 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [useAgentLive.ts](../../client/src/features/missions/hooks/useAgentLive.ts)
 - [useAgentRefActions.ts](../../client/src/features/missions/hooks/useAgentRefActions.ts)
+- [useAttachmentPicture.ts](../../client/src/features/missions/hooks/useAttachmentPicture.ts)
 - [useCopyFeedback.ts](../../client/src/features/missions/hooks/useCopyFeedback.ts)
+- [useFocusToComposer.ts](../../client/src/features/missions/hooks/useFocusToComposer.ts)
 - [useFollowEnd.ts](../../client/src/features/missions/hooks/useFollowEnd.ts)
 - [useForkMission.ts](../../client/src/features/missions/hooks/useForkMission.ts)
+- [useMessageFiles.ts](../../client/src/features/missions/hooks/useMessageFiles.ts)
 - [useMissionPlaceSync.ts](../../client/src/features/missions/hooks/useMissionPlaceSync.ts)
 - [useMissionReplyNotifications.ts](../../client/src/features/missions/hooks/useMissionReplyNotifications.ts)
 - [useNewSinceAway.ts](../../client/src/features/missions/hooks/useNewSinceAway.ts) · [test](../../client/src/features/missions/hooks/__tests__/useNewSinceAway.test.ts)
@@ -678,6 +682,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [composer-keys.ts](../../client/src/features/missions/lib/composer-keys.ts)
 - [drawn-rows.ts](../../client/src/features/missions/lib/drawn-rows.ts) · [test](../../client/src/features/missions/lib/__tests__/drawn-rows.test.ts)
 - [follow-end.ts](../../client/src/features/missions/lib/follow-end.ts) · [test](../../client/src/features/missions/lib/__tests__/follow-end.test.ts)
+- [followed.ts](../../client/src/features/missions/lib/followed.ts) · [test](../../client/src/features/missions/lib/__tests__/followed.test.ts)
 - [format-tokens.ts](../../client/src/features/missions/lib/format-tokens.ts)
 - [fuzzy-match.ts](../../client/src/features/missions/lib/fuzzy-match.ts)
 - [live-markdown.ts](../../client/src/features/missions/lib/live-markdown.ts)
@@ -716,6 +721,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [turn-work.ts](../../client/src/features/missions/lib/turn-work.ts) · [test](../../client/src/features/missions/lib/__tests__/turn-work.test.ts)
 - [workspace-mission.ts](../../client/src/features/missions/lib/workspace-mission.ts) · [test](../../client/src/features/missions/lib/__tests__/workspace-mission.test.ts)
 - [workspace-plan.ts](../../client/src/features/missions/lib/workspace-plan.ts)
+- [written-pictures.ts](../../client/src/features/missions/lib/written-pictures.ts) · [test](../../client/src/features/missions/lib/__tests__/written-pictures.test.ts)
 
 ## client/src/features/onboarding/components
 
@@ -2059,6 +2065,8 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [turn-rows.ts](../../server/modules/missions/runtime/turn-rows.ts) · [test](../../server/modules/missions/runtime/turn-rows.test.ts)
 - [turn-transcript.ts](../../server/modules/missions/runtime/turn-transcript.ts) · [test](../../server/modules/missions/runtime/turn-transcript.test.ts)
 - [turn-work-calls.ts](../../server/modules/missions/runtime/turn-work-calls.ts) · [test](../../server/modules/missions/runtime/turn-work-calls.test.ts)
+- [written-path.ts](../../server/modules/missions/runtime/written-path.ts)
+- [written-pictures.ts](../../server/modules/missions/runtime/written-pictures.ts) · [test](../../server/modules/missions/runtime/written-pictures.test.ts)
 
 ## server/modules/onboarding
 

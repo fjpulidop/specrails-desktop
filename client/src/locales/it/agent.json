@@ -38,7 +38,8 @@
     "loadFailed": "Impossibile caricare l'allegato",
     "loadError": "Impossibile caricare l'allegato: {{error}}",
     "remove": "Rimuovi {{name}}",
-    "elsewhere": "{{name}}: questo file è sul computer in cui è stato allegato"
+    "elsewhere": "{{name}}: questo file è sul computer in cui è stato allegato",
+    "notHere": "{{name}}: questa immagine non è qui"
   },
   "maximize": "Massimizza",
   "restore": "Ripristina",

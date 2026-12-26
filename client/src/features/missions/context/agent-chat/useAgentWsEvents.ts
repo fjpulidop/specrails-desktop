@@ -128,7 +128,7 @@ export function useAgentWsEvents(core: AgentChatCore, opts: {
       } else if (msg.type === 'agent_stream') {
         if (!msg.turnId || !msg.messageId || !msg.startedAt) return
         markUnread(convId)
-        liveStore.hearText(convId, { turnId: msg.turnId, origin: msg.origin ?? 'user', id: msg.messageId, startedAt: msg.startedAt, offset: msg.offset ?? 0, delta: msg.delta ?? '' })
+        liveStore.hearText(convId, { turnId: msg.turnId, origin: msg.origin ?? 'user', id: msg.messageId, startedAt: msg.startedAt, offset: msg.offset ?? 0, delta: msg.delta ?? '', attachments: msg.attachments })
       } else if (msg.type === 'agent_tool' || msg.type === 'agent_tool_result') {
         if (!msg.turnId || !msg.toolId) return
         if (!msg.workId || !msg.work) { liveStore.hearCallComing(convId); return }

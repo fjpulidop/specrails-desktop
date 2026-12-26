@@ -238,9 +238,16 @@ tests (`mobile-tests` row) renders as
 - What the agent asks is answered under the last thing said, when it works no more, not even on its own, or at any moment in a
   mode that steers. The reply names its question (`questionId`): one that comes late does not go, and the window says so and reads
   the mission again.
+- Pictures are seen as pictures ([`AgentAttachments`](components/AgentAttachments.tsx)): small in the message of the person who
+  attached them, and where the agent says them when it shows one by the path of a file
+  ([`written-pictures.ts`](lib/written-pictures.ts)). Each has its place from the start, with one height, and pressing it opens it
+  whole. One that its message does not have says its name, and one of the internet is a link with its words: the page asks nobody for
+  what a text says. The cases are in [`written-picture-cases.json`](lib/__tests__/written-picture-cases.json), for Companion too.
 - The composer editor has a stable accessible name (`composer.ariaLabel`); the
   placeholder is visual only. A turn the agent runs on its own
   (`backgroundTurn`) makes the composer busy like a Desktop turn.
+- The composer is in the same place in every mission: the row of Git under it is there before what it says is known. What
+  goes away with the focus on it (Stop, the button to the end) gives it to the composer ([`useFocusToComposer`](hooks/useFocusToComposer.ts)).
 - While a Spec is built in the conversation, a busy send steers into the
   running turn at its next tool boundary; the Zap button beside Send is the
   explicit Interrupt. A repeat the server reports (`duplicateOf`) leaves no

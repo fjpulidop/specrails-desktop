@@ -8,6 +8,7 @@
  * - `useActiveLive()`        what runs in the open mission: its open pieces (without
  *                            their text), what waits to be drawn, its status line.
  * - `usePieceText(id)`       what is seen of a text that grows: only its message.
+ * - `usePiecePictures(id)`   the pictures that it shows, from the words that show them on.
  * - `usePieceCalls(id)`      the calls of a group: only its line.
  * - `useIsStreaming()`       is the open mission working (boolean; flips rarely).
  * - `useActiveQueued()`      the open mission's queued inputs.
@@ -21,6 +22,7 @@
 import { useCallback, useContext, useRef, useSyncExternalStore } from 'react'
 import { useAgentChat } from '../context/AgentChatContext'
 import { LiveStoreContext } from '../context/LiveStoreContext'
+import type { AgentAttachment } from '../lib/agent-api'
 import { EMPTY_LIVE, type AgentConvLive, type AgentQueuedItem, type LiveMap, type LiveStore } from '../lib/live-store'
 import type { ToolCallView } from '../lib/tool-activity'
 
@@ -87,6 +89,12 @@ export function useActiveLive(): AgentConvLive {
 export function usePieceText(id: string): string | undefined {
   const store = useLiveStore()
   return useSyncExternalStore(useCallback((listener) => store?.subscribePiece(id, listener) ?? noopSubscribe(), [store, id]), () => store?.textOf(id))
+}
+
+/** The pictures that a text that grew shows, as they came with its words; undefined when nothing was heard of them. */
+export function usePiecePictures(id: string): readonly AgentAttachment[] | undefined {
+  const store = useLiveStore()
+  return useSyncExternalStore(useCallback((listener) => store?.subscribePiece(id, listener) ?? noopSubscribe(), [store, id]), () => store?.picturesOf(id))
 }
 
 const NO_CALLS: readonly ToolCallView[] = []

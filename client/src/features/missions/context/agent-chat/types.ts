@@ -4,6 +4,7 @@
  */
 import type { AgentConvLive, AgentQueuedItem } from '../../lib/live-store'
 import type {
+  AgentAttachment,
   ArchiveScope,
   AgentConversation,
   AgentContextReference,
@@ -16,6 +17,8 @@ export type AgentVisibility = 'hidden' | 'open' | 'minimized'
 
 export interface AgentSendOptions {
   attachmentIds?: string[]
+  /** What each of them is: the pictures have their place in the message from the first moment. */
+  attachments?: AgentAttachment[]
   contextRefs?: AgentContextReference[]
   queueId?: string
   deliveryMode?: 'steer' | 'interrupt'

@@ -68,6 +68,7 @@ vi.mock('../../lib/agent-api', async (orig) => {
     }),
     sendAgentMessage: vi.fn(() => new Promise(() => {})),
     listAgentAttachments: vi.fn(val([])),
+    fetchAgentAttachmentBlob: vi.fn(val(new Blob(['png'], { type: 'image/png' }))),
     patchAgentConversation: vi.fn(val(CONVS[0])),
     getMcpStatus: vi.fn(val({ enabled: true, running: true })),
     getAvailableProviders: vi.fn(val({ any: true, installed: ['claude'] })),
@@ -91,7 +92,7 @@ vi.mock('../../lib/workspace-plan', async (orig) => ({
   })),
 }))
 
-import { patchAgentMessageIntent, sendAgentMessage } from '../../lib/agent-api'
+import { fetchAgentAttachmentBlob, patchAgentMessageIntent, sendAgentMessage } from '../../lib/agent-api'
 import { AgentChatProvider, useAgentChat, retainOptimisticRows, placeOptimisticRows } from '../../context/AgentChatContext'
 import { readMissionSelection } from '../MissionSelectionMenu'
 import { AgentConversationView } from '../AgentConversationView'
@@ -240,6 +241,31 @@ describe('a message that is closed', () => {
     expect(written!.textContent).toBe(`First ${ANSWER} and then some more`)
     // It only grows.
     for (const [index, text] of seen.entries()) expect(text.startsWith(seen[index - 1] ?? `First ${ANSWER}`), text).toBe(true)
+  })
+})
+
+describe('a picture that a text shows', () => {
+  it('is seen as soon as the text says it, and is the same one when the text ends', async () => {
+    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: () => 'blob:court' })
+    Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: () => {} })
+    const picture = { id: 'p1', filename: 'court.png', storedName: 's', mimeType: 'image/png', size: 9, addedAt: '', writtenAs: 'docs/court.png' }
+    state.transcripts.set('c1', [row('c1', 0, 'user', 'How does it look?')])
+    await boot(<AgentConversationView variant="inline" />)
+    await chatApi!.selectConversation('c1')
+    await until(() => chatApi?.active?.id === 'c1')
+    const turn = turnEvents(wsHandler, 'c1')
+    turn.say('This is it:\n\n![The court](docs/court.png)\n\n', undefined, { attachments: [picture] })
+    const shown = () => document.querySelector('[role="log"] article img')
+    await until(() => shown() !== null)
+    const seen = shown()
+    expect(seen).toHaveAttribute('src', 'blob:court')
+    turn.say('The lines are white.')
+    turn.close(undefined, undefined, { attachment_ids: ['p1'], attachments: [{ ...picture }] })
+    turn.done()
+    await until(() => document.body.textContent?.includes('The lines are white.') === true)
+    await tick(300)
+    expect(shown()).toBe(seen)
+    expect(fetchAgentAttachmentBlob).toHaveBeenCalledTimes(1)
   })
 })
 

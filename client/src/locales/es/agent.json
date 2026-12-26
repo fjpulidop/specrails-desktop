@@ -38,7 +38,8 @@
     "loadFailed": "No se pudo cargar el adjunto",
     "loadError": "No se pudo cargar el adjunto: {{error}}",
     "remove": "Quitar {{name}}",
-    "elsewhere": "{{name}}: este archivo está en el ordenador donde se adjuntó"
+    "elsewhere": "{{name}}: este archivo está en el ordenador donde se adjuntó",
+    "notHere": "{{name}}: esta imagen no está aquí"
   },
   "maximize": "Maximizar",
   "restore": "Restaurar",

@@ -1,14 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import ReactMarkdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
 import { ArrowUp, MessageCircleQuestion, RotateCcw } from 'lucide-react'
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../../components/ui/dialog'
 import { Button } from '../../../components/ui/button'
 import { RailTrack } from '../../../components/brand/RailTrack'
 import { cn } from '../../../lib/utils'
 import { askAboutSelection, type SideQuestionTurn } from '../lib/agent-api'
-import { MISSION_MARKDOWN_CLASS, MISSION_MARKDOWN_PARTS } from './AgentMessage'
+import { MISSION_MARKDOWN_CLASS, MissionMarkdown } from './AgentMessage'
 
 /** Bounds mirrored from the server (server/modules/missions/runtime/mission-side-question.ts). */
 const THREAD_ENTRIES = 10
@@ -183,7 +181,7 @@ function Turn({ turn }: { turn: SideQuestionTurn }) {
   }
   return (
     <article aria-label={t('ask.answer')} className={MISSION_MARKDOWN_CLASS}>
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={MISSION_MARKDOWN_PARTS}>{turn.content}</ReactMarkdown>
+      <MissionMarkdown text={turn.content} />
     </article>
   )
 }

@@ -98,6 +98,7 @@ export function useAgentSending(core: AgentChatCore, opts: {
       role: 'user' as const,
       content: trimmed,
       attachment_ids: opts?.attachmentIds ?? [],
+      attachments: opts?.attachments,
       context_refs: opts?.contextRefs ?? [],
       delivery_receipt: 'sent' as const,
       created_at: nowIso,
@@ -108,7 +109,7 @@ export function useAgentSending(core: AgentChatCore, opts: {
     // A steer reaches the running turn at its next tool boundary; an interrupt (IntentSession
     // mode, the person's explicit choice) is admitted as a steer that cuts it.
     const steer = wasBusy && (opts?.deliveryMode === 'steer' || opts?.deliveryMode === 'interrupt')
-    const pendingItem: AgentQueuedItem = { queueId, text: trimmed, contextRefs: opts?.contextRefs, attachmentIds: opts?.attachmentIds, deliveryMode: steer ? 'steer' : 'queue', deliveryReceipt: 'sent', timestamp: nowIso }
+    const pendingItem: AgentQueuedItem = { queueId, text: trimmed, contextRefs: opts?.contextRefs, attachmentIds: opts?.attachmentIds, attachments: opts?.attachments, deliveryMode: steer ? 'steer' : 'queue', deliveryReceipt: 'sent', timestamp: nowIso }
     const answered = liveStore.sending(conv.id)
     if (wasBusy) {
       patchLive(conv.id, (p) => ({ ...p, queued: p.queued.some((item) => item.queueId === queueId)

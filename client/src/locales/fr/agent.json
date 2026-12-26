@@ -38,7 +38,8 @@
     "loadFailed": "Impossible de charger la pièce jointe",
     "loadError": "Impossible de charger la pièce jointe : {{error}}",
     "remove": "Retirer {{name}}",
-    "elsewhere": "{{name}} : ce fichier est sur l’ordinateur où il a été joint"
+    "elsewhere": "{{name}} : ce fichier est sur l’ordinateur où il a été joint",
+    "notHere": "{{name}} : cette image n’est pas ici"
   },
   "maximize": "Agrandir",
   "restore": "Restaurer",

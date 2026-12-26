@@ -85,6 +85,24 @@ describe('live store', () => {
       expect(store.cameWhole('d')).toBe(false)
     })
 
+    it('knows the pictures that a text shows from the words that show them on, also when it has its row', () => {
+      const picture = { id: 'p1', filename: 'a.png', storedName: 'p1', mimeType: 'image/png', size: 1, addedAt: AT, writtenAs: 'docs/a.png' }
+      const drawn = vi.fn()
+      store.begin(M, AT)
+      store.subscribePiece('a', drawn)
+      store.hearText(M, text('a', 0, 'Look: '))
+      expect(store.picturesOf('a')).toBeUndefined()
+      drawn.mockClear()
+      store.hearText(M, { ...text('a', 6, '![A page](docs/a.png)'), attachments: [picture] })
+      expect(drawn).toHaveBeenCalled()
+      store.hearText(M, text('a', 27, ' and'))
+      store.hearRow(M, said('a', 'Look: ![A page](docs/a.png) and'))
+      expect(store.picturesOf('a')).toEqual([picture])
+      // Whoever opens the mission in the middle of a text knows them by what it reads.
+      store.adopt('other', { live: running({ streamingText: '![A page](docs/a.png)', turn: { id: 't9', origin: 'user', startedAt: AT, piece: { kind: 'said', id: 'z', startedAt: AT, attachments: [picture] } } }) }, store.mark())
+      expect(store.picturesOf('z')).toEqual([picture])
+    })
+
     it('changes nothing for what comes late of a piece that has its row, or of a turn that is over', () => {
       store.begin(M, AT)
       store.hearText(M, text('a', 0, 'Hello'))

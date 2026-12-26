@@ -862,6 +862,7 @@ export function AgentComposer({
     try {
       const result = await send(textForTurn, {
         ...opts,
+        ...(attached.length ? { attachments: attached } : {}),
         queueId: requestIdentity.queueId,
         ...(deliveryMode ? { deliveryMode } : {}),
         ...(agentTurn ? { agentBusy: true } : {}),

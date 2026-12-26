@@ -38,7 +38,8 @@
     "loadFailed": "Anhang konnte nicht geladen werden",
     "loadError": "Anhang konnte nicht geladen werden: {{error}}",
     "remove": "{{name}} entfernen",
-    "elsewhere": "{{name}}: Diese Datei ist auf dem Computer, auf dem sie angehängt wurde"
+    "elsewhere": "{{name}}: Diese Datei ist auf dem Computer, auf dem sie angehängt wurde",
+    "notHere": "{{name}}: Dieses Bild ist hier nicht vorhanden"
   },
   "maximize": "Maximieren",
   "restore": "Wiederherstellen",

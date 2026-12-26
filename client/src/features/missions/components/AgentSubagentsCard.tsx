@@ -12,6 +12,7 @@ import { formatElapsed } from '../../../lib/format-duration'
 import { getMissionSubagentEvents, type AgentSubagent, type AgentSubagentEvent } from '../lib/agent-api'
 import { isInterruptedSubagent, isLiveSubagent } from '../lib/mission-sessions'
 import { resultPreview } from '../lib/subagent-result'
+import { rehypePictures } from '../lib/written-pictures'
 import { providerLabel } from '../../providers/lib/provider-capabilities'
 import { formatUsd } from '../../analytics/lib/format'
 import { RunStateDot } from '../../../components/ui/run-state/run-state-dot'
@@ -20,6 +21,7 @@ import { subagentRunState } from '../lib/mission-run-state'
 import { useNow } from '../../../hooks/useNow'
 import { useMissionCost } from '../lib/mission-cost'
 import { pairSubagentToolEvents } from '../lib/tool-activity'
+import { WrittenPicture } from './AgentAttachments'
 import { AgentToolCallRow } from './AgentToolCalls'
 import { subagentWorkTokens } from '../lib/mission-usage'
 
@@ -198,7 +200,7 @@ const RESULT_MARKDOWN_COMPONENTS = {
   a: ({ href, children }: { href?: string; children?: ReactNode }) => (
     <a href={href} target="_blank" rel="noreferrer" className="text-accent-primary underline decoration-accent-primary/40 underline-offset-2 hover:decoration-accent-primary">{children}</a>
   ),
-  img: () => null,
+  img: WrittenPicture,
   code: ({ className, children }: { className?: string; children?: ReactNode }) => className
     ? <code className={className}>{children}</code>
     : <code className="rounded border border-border/50 bg-background-deep/60 px-1 py-px font-mono text-[0.9em] text-accent-info">{children}</code>,
@@ -213,7 +215,7 @@ function SubagentResultMarkdown({ text }: { text: string }) {
       'prose-strong:text-foreground prose-ul:my-1 prose-ol:my-1 prose-li:my-0.5 prose-li:marker:text-accent-primary',
       'prose-pre:my-1.5 prose-pre:rounded-md prose-pre:border prose-pre:border-border/50 prose-pre:bg-background-deep/60 prose-pre:text-xs',
     )}>
-      <ReactMarkdown remarkPlugins={[remarkGfm]} skipHtml components={RESULT_MARKDOWN_COMPONENTS}>{text}</ReactMarkdown>
+      <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypePictures]} skipHtml components={RESULT_MARKDOWN_COMPONENTS}>{text}</ReactMarkdown>
     </div>
   )
 }

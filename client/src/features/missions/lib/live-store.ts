@@ -15,7 +15,7 @@
  * while it is on the screen comes out at its rhythm (`text-flow.ts`).
  */
 import { parseTimestampMs } from '../../../lib/relative-time'
-import type { AgentLive, AgentLiveTurn, AgentMessage, AgentPendingMessage } from './agent-api'
+import type { AgentAttachment, AgentLive, AgentLiveTurn, AgentMessage, AgentPendingMessage } from './agent-api'
 import { cameWhole } from './followed'
 import { saysAt, statusAt, type MissionStatus, type StatusSaid, type TurnNews } from './mission-status'
 import { createTextFlow, type TextFlow } from './text-flow'
@@ -62,8 +62,8 @@ export const EMPTY_LIVE: AgentConvLive = { isStreaming: false, startedAt: null, 
 export type LiveMap = ReadonlyMap<string, AgentConvLive>
 
 interface PieceOf { turnId: string; origin: TurnOrigin; id: string; startedAt: string }
-/** Text that grows, from `offset` on. */
-export interface TextNews extends PieceOf { offset: number; delta: string }
+/** Text that grows, from `offset` on. `attachments`: the pictures that it shows by then, when it shows one more. */
+export interface TextNews extends PieceOf { offset: number; delta: string; attachments?: readonly AgentAttachment[] }
 /** A call that began, or that ended (then without its name and input). Null: it only moves the plan, which has its own place. */
 export interface CallNews extends PieceOf { work: TurnWork; call: (Partial<ToolCallView> & { id: string }) | null }
 
@@ -129,6 +129,8 @@ export interface LiveStore {
   showAll(id: string): void
   /** What is seen of a text that is open or coming out; undefined when it is out: its row has it. */
   textOf(pieceId: string): string | undefined
+  /** The pictures that a text shows, as it was heard, also after it has its row; undefined when nothing was said of them. */
+  picturesOf(pieceId: string): readonly AgentAttachment[] | undefined
   /** It came faster than it is written out, or all at once. */
   cameWhole(pieceId: string): boolean
   /** The calls of a group that this window has seen; not all of them when it was opened in the middle. */
@@ -205,6 +207,7 @@ export function createLiveStore({ isMotionReduced = () => false }: { isMotionRed
   const says = new Map<string, StatusSaid>()
   const texts = new Map<string, GrowingText>()
   const calls = new Map<string, readonly ToolCallView[]>()
+  const pictures = new Map<string, readonly AgentAttachment[]>()
   const closed = new Set<string>()
   /** Texts that came bit by bit and are closed. */
   const flowed = new Set<string>()
@@ -301,12 +304,13 @@ export function createLiveStore({ isMotionReduced = () => false }: { isMotionRed
 
   /** Where the text of a mission comes out; null when nobody is looking at it. */
   const flowOf = (id: string): TextFlow | null => (isUnseen() ? null : flows.get(id) ?? null)
-  const keepCalls = (pieceId: string, list: readonly ToolCallView[]): void => {
-    calls.delete(pieceId)
-    calls.set(pieceId, list.slice(-MAX_CALLS))
-    if (calls.size > MAX_GROUPS) calls.delete(calls.keys().next().value!)
+  const keep = <T>(all: Map<string, readonly T[]>, pieceId: string, list: readonly T[]): void => {
+    all.delete(pieceId)
+    all.set(pieceId, list)
+    if (all.size > MAX_GROUPS) all.delete(all.keys().next().value!)
     tell(pieceListeners.get(pieceId))
   }
+  const keepCalls = (pieceId: string, list: readonly ToolCallView[]): void => keep(calls, pieceId, list.slice(-MAX_CALLS))
 
   /** A piece has its row. What a read brings and had not been heard is seen whole; what was coming out goes on. */
   const closePiece = (id: string, live: AgentConvLive, row: AgentMessage, isHeard: boolean): AgentConvLive => {
@@ -366,6 +370,7 @@ export function createLiveStore({ isMotionReduced = () => false }: { isMotionRed
     let isNew = false
     let open: LivePiece | null = null
     if (piece?.kind === 'said') {
+      if (piece.attachments) keep(pictures, piece.id, piece.attachments)
       const growing = texts.get(piece.id) ?? { text: '', ahead: [], since: -Infinity, last: time() }
       const length = growing.text.length
       add(growing, 0, given!.text)
@@ -499,6 +504,7 @@ export function createLiveStore({ isMotionReduced = () => false }: { isMotionRed
       const lane = laneOf(id, piece)
       if (!lane || closed.has(piece.id)) return
       touch(id, lane)
+      if (piece.attachments) keep(pictures, piece.id, piece.attachments)
       const now = time()
       freshNews(id, { saidAt: now, isCalling: false })
       const growing = texts.get(piece.id) ?? { text: '', ahead: [], since: now, last: now }
@@ -636,6 +642,7 @@ export function createLiveStore({ isMotionReduced = () => false }: { isMotionRed
       const growing = texts.get(pieceId)
       return growing ? cameWhole(growing.text.length, growing.last - growing.since) : !flowed.has(pieceId)
     },
+    picturesOf: (pieceId) => pictures.get(pieceId),
     callsOf: (pieceId) => calls.get(pieceId) ?? NO_CALLS,
   }
 }

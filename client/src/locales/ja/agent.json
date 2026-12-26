@@ -38,7 +38,8 @@
     "loadFailed": "添付ファイルを読み込めませんでした",
     "loadError": "添付ファイルを読み込めませんでした：{{error}}",
     "remove": "{{name}} を削除",
-    "elsewhere": "{{name}}：このファイルは、添付したコンピューターにあります"
+    "elsewhere": "{{name}}：このファイルは、添付したコンピューターにあります",
+    "notHere": "{{name}}：この画像はここにありません"
   },
   "maximize": "最大化",
   "restore": "復元",
