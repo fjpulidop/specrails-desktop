@@ -75,7 +75,7 @@ const conflict = (id: string, over: Partial<ConflictView> = {}): ConflictView =>
 
 describe('profiles, switched off', () => {
   it('says so in one line, asks nothing of the app, and refuses the rest', async () => {
-    vi.stubEnv('SPECRAILS_CLOUD_PROFILES', '')
+    vi.stubEnv('SPECRAILS_CLOUD_PROFILES', 'false')
     vi.stubEnv('SPECRAILS_CLOUD_URL', '')
     const { envelope } = await profiles()
     expect(envelope).toMatchObject({ ok: true, data: { enabled: false }, summary: 'Cloud profiles are switched off in this Specrails: every project is only on this computer.' })
