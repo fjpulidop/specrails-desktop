@@ -75,6 +75,7 @@ export interface InboxItem {
   conversationId: string | null
   /** The Spec the item is about (`stopped`, `amendment`, `delivery`, `abandoned`; the Spec a `chain` waits on). */
   specId?: number | null
+  /** `code`: why its agent could not work, when that is what stopped it. */
   stop?: { rule: string; reason: string; code?: string } | null
   amendment?: InboxAmendment | null
   delivery?: { waits: 'word' | 'findings'; findings?: string[] } | null
@@ -107,7 +108,7 @@ const text = (value: unknown): string | null => (typeof value === 'string' && va
 function readStop(raw: unknown): InboxItem['stop'] {
   const s = obj(raw)
   const rule = text(s?.rule), reason = typeof s?.reason === 'string' ? s.reason : null
-  return rule && reason !== null ? { rule, reason } : null
+  return rule && reason !== null ? { rule, reason, ...(text(s?.code) ? { code: s!.code as string } : {}) } : null
 }
 
 function readStart(raw: unknown): NonNullable<InboxItem['start']> {

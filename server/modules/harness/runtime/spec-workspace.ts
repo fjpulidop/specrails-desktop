@@ -102,8 +102,8 @@ interface StoredVerification {
   /** The last complete result, for the person and the agent to read again. */
   last?: VerificationResult
   standing?: VerificationStanding
-  /** What the gate had ready when it last stopped for the person's word, and when: a yes of theirs is about that content. `trees`: the same, one per checkout. */
-  asked?: { candidateHash: string; at: string; trees?: Record<string, string> }
+  /** What the gate had ready when it last stopped for the person's word, and when: a yes of theirs is about that content. `trees`: the same, one per checkout. `told`: the remarks and what only they can give, by id, that went with it. */
+  asked?: { candidateHash: string; at: string; trees?: Record<string, string>; told?: string[] }
   /** What the builder gave to show a criterion and is not registered yet, with the criterion as it read then (`of`). */
   given?: Array<{ proof: Parameters<typeof registerProof>[1]; of: string }>
 }

@@ -59,7 +59,7 @@ import { deliveryWaiting } from './modules/harness/runtime/delivery-waiting'
 import { listBackgroundProcesses } from './transient-children'
 import { getAgentChatManager } from './modules/missions/runtime/agent-chat-registry'
 import { endMissionPlan } from './modules/missions/runtime/mission-plan'
-import { answersFrom, personSaid, personWroteSince } from './modules/missions/runtime/person-messages'
+import { answersFrom, personSaid, personWroteSince, toldBefore } from './modules/missions/runtime/person-messages'
 import { readWithoutCommits } from './project-git'
 import { getProjectRepositories, type RepositoryProject } from './project-repositories'
 import { getProjectSettings } from './db'
@@ -148,6 +148,9 @@ function engineOf(desktopDb: Parameters<typeof getAgentConversation>[0], convers
 export function chainEngineFrom(desktopDb: Parameters<typeof getAgentConversation>[0], project: { provider?: string }): NonNullable<BuildEnv['chainEngine']> {
   return conversationId => engineOf(desktopDb, conversationId) ?? (project.provider ? { provider: project.provider } : undefined)
 }
+
+/** The conversation that builds a Spec beside the one that defined it, both about the same thing: its number tells which is which. */
+export const buildingTitle = ({ id, title }: Pick<SpecRecord, 'id' | 'title'>): string => `#${id} ${title}`.trim().slice(0, 200)
 
 /**
  * Who builds a Spec: the agent of the first of `missions` that is not gone, else the one that builds its chain, else the
@@ -291,7 +294,7 @@ export async function startSpecBuild({ context, env, desktopDb, author, announce
     // built by an agent of its own: like each Spec of a chain, it gets a conversation, which the
     // person opens to follow it. Without one, nothing would ever push its rail. So is one whose
     // mission cannot build it any more, by an agent set as that one's was.
-    const conversation = createAgentConversation(desktopDb, { provider: engine.provider, model: engine.model ?? null, reasoningEffort: engine.effort ?? null, pinnedProjectId: context.project.id, title: record.title.slice(0, 200) || null })
+    const conversation = createAgentConversation(desktopDb, { provider: engine.provider, model: engine.model ?? null, reasoningEffort: engine.effort ?? null, pinnedProjectId: context.project.id, title: buildingTitle(record) })
     getAgentChatManager()?.notifyConversationCreated(conversation.id)
     return conversation.id
   }, {
@@ -390,11 +393,12 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     shared: record => sharedDelivery(envOf(req), record),
     keepSummary: summary => storeDeliverySummary(envOf(req), id, summary),
     // Their yes, passed on by the agent, is something they have written since they were asked, and it says yes.
-    whyNotTheirs: (words, askedAt) => {
+    theirYes: (words, askedAt) => {
       const { conversationId } = loadSpec(envOf(req), id).record
-      if (!conversationId) return null
+      if (!conversationId) return {}
       const said = personSaid(registry.desktopDb, conversationId, answersFrom(askedAt), words)
-      return said ? whyNotTheirYes(registry.desktopDb, said, words, 'deliver') : 'That is not something they wrote since they were asked: ask them and wait for their answer, or let them press Deliver.'
+      const no = said ? whyNotTheirYes(registry.desktopDb, said, words, 'deliver') : 'That is not something they wrote since they were asked: ask them and wait for their answer, or let them press Deliver.'
+      return no ? { no } : { told: toldBefore(registry.desktopDb, conversationId, said!) }
     },
     wroteSince: at => { const { conversationId } = loadSpec(envOf(req), id).record; return !!conversationId && personWroteSince(registry.desktopDb, conversationId, Date.parse(at)) },
     ...builderOf(req, id),

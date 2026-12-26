@@ -15,7 +15,7 @@ import { tieDefining } from './defining-host'
 import { defaultGitRunner } from './worktree-manager'
 import type { BuildEnv } from './modules/harness/runtime/build-service'
 import { goOnWithWhatTheySaid } from './person-acts-host'
-import { buildEnvOf, buildStartDeps, pullRequestsOf } from './project-router-tickets-build'
+import { buildEnvOf, buildStartDeps, buildingTitle, pullRequestsOf } from './project-router-tickets-build'
 import type { SpecChange } from './modules/specs/runtime/spec-records'
 import { summaryOf } from './modules/harness/runtime/intent-shown'
 import { resolveProjectTicketsPath } from './workspace-resolution'
@@ -1089,7 +1089,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
         setAside: (checkout, label) => setAsideUncommitted(defaultGitRunner, checkout, label),
         branchFor: (named, used) => freeBranchName(defaultGitRunner, context.project.path, chainBranchName(named), used),
         openConversation: (spec) => {
-          const conversation = createAgentConversation(registry.desktopDb, { provider, model: engine?.model ?? null, reasoningEffort: engine?.effort ?? null, pinnedProjectId: projectId, title: spec.title.slice(0, 200) || null })
+          const conversation = createAgentConversation(registry.desktopDb, { provider, model: engine?.model ?? null, reasoningEffort: engine?.effort ?? null, pinnedProjectId: projectId, title: buildingTitle(spec) })
           agentChatManager.notifyConversationCreated(conversation.id)
           return conversation.id
         },

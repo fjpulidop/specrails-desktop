@@ -32,6 +32,15 @@ export const isSameContent = (seen: Record<string, string> | undefined, now: Rec
 const MAX_FILES = 200
 /** When it was last written, or put there. Undefined: it is not there any more, and nothing tells when it went. */
 const writtenAt = (checkout: Checkout, file: string): string | undefined => { try { const { ctimeMs, mtimeMs } = fs.lstatSync(path.join(checkout.path, file)); return new Date(Math.max(ctimeMs, mtimeMs)).toISOString() } catch { return undefined } }
+/** When it was last written; of one that is gone, when something last came to its folder or left it. */
+const touchedAt = (checkout: Checkout, file: string): string => writtenAt(checkout, file) ?? (file === '.' ? new Date().toISOString() : touchedAt(checkout, path.posix.dirname(file)))
+/** What is in the checkouts now, when all that is different since `seen` was there by `at`. Undefined: something came later, or nothing can tell. */
+export function asItWasAt(workspace: SpecWorkspace, seen: ContentSeen, at: string): ContentSeen | undefined {
+  const now = seeContent(workspace)
+  try {
+    return now && workspace.repositories.every(checkout => { const before = seen.trees[checkout.id]; return !!before && changesBetween(checkout.path, before, now.trees[checkout.id]).every(({ path: file }) => touchedAt(checkout, file) <= at) }) ? now : undefined
+  } catch { return undefined }
+}
 
 /**
  * Leaves apart what was written since `seen` while the agent did nothing, and takes back as work what the agent wrote
