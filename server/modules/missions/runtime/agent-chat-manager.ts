@@ -1667,7 +1667,7 @@ export class AgentChatManager {
     // The snapshot this turn carries: in full, or a pointer to the one the provider session already holds.
     let snapshotTurn: { session: string | null; core: boolean; unchanged: boolean; usedTokens: number | null } = { session: null, core: false, unchanged: false, usedTokens: null }
     // What Specrails writes on its own asks for work, and nobody is waiting for a first word.
-    const opening = flowTurn || isAutomaticTurn(options) ? '' : openingNote(isLastStopped(seedMessages))
+    const opening = flowTurn || isAutomaticTurn(options) ? '' : openingNote(adapter.id, isLastStopped(seedMessages))
     const promptFor = (snapshot: string, goesOn: boolean): string => [contextPrefix, snapshot, flowBriefing(goesOn), openPlan, telemetry, opening, userWithAttachments].filter(Boolean).join('\n\n')
     // The person's instructions ride after the core (mission) and after the Intent persona; read per
     // turn so an edit applies next turn. A pinned project's own instructions replace the app-wide ones.
