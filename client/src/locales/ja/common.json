@@ -98,6 +98,7 @@
     }
   },
   "estimated": "推定",
+  "labelled": "{{label}}：{{value}}",
   "help": {
     "learnMore": "詳しく見る",
     "learnMoreAbout": "{{topic}}について詳しく見る",

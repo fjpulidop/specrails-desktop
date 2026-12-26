@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor, within, act } from '../../../../test-utils'
 import { ProjectRepositoriesSection } from '../ProjectRepositoriesSection'
+import { setLanguage } from '../../../../lib/i18n'
 import type { DesktopProject } from '../../../../hooks/useDesktop'
 import type { ProjectRepository } from '../../../projects/lib/project-repositories'
 
@@ -18,6 +19,16 @@ beforeEach(() => {
 })
 
 describe('ProjectRepositoriesSection', () => {
+  it('joins what something is and its value as the language of the person does', async () => {
+    await setLanguage('zh')
+    try {
+      render(<ProjectRepositoriesSection />)
+      expect(screen.getByText('集成分支：develop')).toBeInTheDocument()
+    } finally {
+      await setLanguage('en')
+    }
+  })
+
   it('protects primary path while allowing primary name and branch edits', async () => {
     const user = userEvent.setup()
     render(<ProjectRepositoriesSection />)

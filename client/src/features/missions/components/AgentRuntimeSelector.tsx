@@ -127,7 +127,7 @@ export function AgentRuntimeSelector(props: Props) {
           <div className="mt-1 flex justify-between text-xs text-muted-foreground"><span>{t(`effort.${props.efforts[0]}`)}</span><span>{t(`effort.${props.efforts[props.efforts.length - 1]}`)}</span></div>
         </div>}
         <button type="button" className={`${rowClass} mt-1 border-t border-border text-muted-foreground`} onClick={() => setView('providers')}>
-          <span>{t('provider.label')}: {props.providers.find(provider => provider.value === props.provider)?.label ?? props.provider}</span><ChevronRight className="h-3.5 w-3.5" />
+          <span>{t('common:labelled', { label: t('provider.label'), value: props.providers.find(provider => provider.value === props.provider)?.label ?? props.provider })}</span><ChevronRight className="h-3.5 w-3.5" />
         </button>
       </>}
       </motion.div>
