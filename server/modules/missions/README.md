@@ -218,7 +218,9 @@ Core ([the projector](runtime/mission-session-projector.ts)) and for those that 
   and its place in it, so reading the journal again never doubles it, and `created_at` is when it began, with milliseconds: the
   order in which it is read. `core_turn_id` is its turn. What was said is a message of the agent. The work is a system row
   `{"kind":"turn-work", …}` with how many calls, of what kind, how many launched sub-agents (`agents`), and how long: never a
-  command, a path or an output. Moving the plan and waiting for a sub-agent are not calls that count.
+  command, a path or an output. Moving the plan and waiting for a sub-agent are not calls that count. One that was cut with its
+  turn did not fail, though Claude tells it as an error, with words that are for the agent and nobody is shown; the lines that
+  it was going to change are not counted.
 - **What it cost** is a row of `agent_invocations` for each turn of Core, of its own id, written in the transaction that reads
   its end: also of one that the next message cut, and of one that nobody followed.
 - **How it ended**, when it did not end by itself, is a row `{"kind":"turn-end", …}` with a code (`stopped` by the person;

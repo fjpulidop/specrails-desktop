@@ -48,6 +48,11 @@ describe('the calls of a group', () => {
     expect((await readWorkCalls(journal(TURN), { first: 2, last: null, count: 2 })).map(({ id }) => id)).toEqual(['a', 'b'])
   })
 
+  it('do not show as an error, nor say, what its program tells the agent of the ones that a stop cut', async () => {
+    const events = [began('a', 'Bash', { command: 'npm test' }), over('a', 'Bash', "The user doesn't want to proceed with this tool use. STOP what you are doing.", true)]
+    expect(await readWorkCalls(journal(events), { first: 1, last: 2, count: 1 })).toEqual([{ id: 'a', tool: 'Bash', do: 'run', input: '{"command":"npm test"}', output: '', at: at(1), doneAt: at(2) }])
+  })
+
   it('do not count what only moves the plan, nor the same call twice', async () => {
     const events = [began('p', 'TodoWrite', { todos: [] }), over('p', 'TodoWrite', 'ok'), began('a', 'Read', { file_path: 'a' }), began('a', 'Read', { file_path: 'a' }), over('a', 'Read', 'ok')]
     expect((await readWorkCalls(journal(events), { first: 1, last: 5, count: 1 })).map(({ id }) => id)).toEqual(['a'])

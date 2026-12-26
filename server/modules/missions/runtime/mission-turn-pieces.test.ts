@@ -117,7 +117,7 @@ const reads = (turnId: string, toolUseId: string, file: string): Body[] => [
   { type: 'turn.tool', turnId, toolUseId, name: 'Read', phase: 'started', input: { file_path: file } },
   { type: 'turn.tool', turnId, toolUseId, name: 'Read', phase: 'completed', output: 'ok' },
 ]
-const ends = (turnId: string, text = '', status: 'completed' | 'failed' = 'completed', extra: Record<string, unknown> = {}): Body[] => [{ type: 'turn.completed', turnId, status, text, usage, ...extra }, { type: 'session.phase', phase: 'idle' }]
+const ends = (turnId: string, text = '', status: 'completed' | 'failed' | 'stopped' = 'completed', extra: Record<string, unknown> = {}): Body[] => [{ type: 'turn.completed', turnId, status, text, usage, ...extra }, { type: 'session.phase', phase: 'idle' }]
 
 describe('the messages of a turn', () => {
   let db: DbInstance, core: FakeCore, manager: AgentChatManager, told: Array<Record<string, unknown>>, mission: string
@@ -255,6 +255,27 @@ describe('the messages of a turn', () => {
       expect(rows()).toEqual([['user', 'Write the guide'], ['assistant', 'I begin with the'], ['turn-end', 'stopped stopped']])
       expect(heard('agent_error')).toEqual([])
       expect(spent()).toEqual([expect.objectContaining({ status: 'aborted', tokens_in: 100 })])
+    })
+
+    it.each([
+      ['its program tells the agent why, as an error', "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file)."],
+      ['its program says nothing of it', null],
+    ])('stopped in the middle of its work: nothing of it failed, and it counts no line that may not be there (%s)', async (_how, words) => {
+      const begins = (turnId: string, toolUseId: string, name: string, input: unknown): Body => ({ type: 'turn.tool', turnId, toolUseId, name, phase: 'started', input })
+      core.script = (turn) => [begins(turn, 'a', 'Bash', { command: 'npm test' }), begins(turn, 'b', 'Write', { file_path: '/shop/hours.md', content: 'nine to six\n' })]
+      core.stops = false
+      const turn = manager.sendMessage(mission, 'Write the opening hours')
+      await waitFor(() => heard('agent_tool').length === 2)
+      const work = heard('agent_tool')[0]!.workId as string
+      manager.abort(mission)
+      core.emit(mission, [...(words === null ? [] : ['a', 'b'].map((toolUseId): Body => ({ type: 'turn.tool', turnId: 't1', toolUseId, name: toolUseId === 'a' ? 'Bash' : 'Write', phase: 'completed', output: words, isError: true }))), ...ends('t1', '', 'stopped')])
+      await turn
+      await waitFor(() => !manager.isBusy(mission))
+      expect(rows()).toEqual([['user', 'Write the opening hours'], ['turn-work', 'run 1, edit 1'], ['turn-end', 'stopped stopped']])
+      expect(JSON.parse(listAgentMessages(db, mission)[1]!.content)).toMatchObject({ calls: 2, running: 0, failed: 0, asked: 0, did: [{ do: 'run', n: 1 }, { do: 'edit', n: 1 }] })
+      expect(JSON.parse(listAgentMessages(db, mission)[1]!.content).did[1]).toEqual({ do: 'edit', n: 1 })
+      const told = [...heard('agent_tool_result'), ...(await manager.workCalls(mission, work))!]
+      expect(told.filter(({ isError, output }) => isError || output)).toEqual([])
     })
 
     it('stopped right after it was sent, before Core begins it: it ends as it begins, and says nothing', async () => {

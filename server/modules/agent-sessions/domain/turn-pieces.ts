@@ -193,7 +193,7 @@ export function ended(turn: TurnPieces, { text, error, isCompleted, at }: { text
   move(said(turn, { delta: rest, at }))
   // Nothing goes on running in a turn that is over, and that a call has no end does not say that it failed.
   const now = later(turn, at)
-  const over = (piece: WorkPiece): WorkPiece => ({ ...piece, calls: piece.calls.map((call) => call.endedAt === null ? { ...call, endedAt: now, state: 'done' as const } : call) })
+  const over = (piece: WorkPiece): WorkPiece => ({ ...piece, calls: piece.calls.map((call) => call.endedAt === null ? { ...call, endedAt: now, state: isCompleted ? 'done' : 'cut' } : call) })
   if (turn.open?.kind === 'work') turn = { ...turn, open: over(turn.open) }
   move(boundary(turn, at))
   for (const piece of turn.unfinished.map(over)) changes.push(workedOn(turn.turnId, piece, piece.calls.at(-1)!, now))

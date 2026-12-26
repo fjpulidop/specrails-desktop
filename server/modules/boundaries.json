@@ -2561,7 +2561,9 @@
       "runtime/mission-supervisor.ts": [
         "./core-session-runner"
       ],
-      "runtime/mission-tool-detail.ts": [],
+      "runtime/mission-tool-detail.ts": [
+        "../../agent-sessions"
+      ],
       "runtime/mission-tool-policy.ts": [
         "../../../feature-flags",
         "../../../providers/runtime",

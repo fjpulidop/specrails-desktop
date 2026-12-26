@@ -2,7 +2,7 @@
 import { structuredPatch } from 'diff'
 
 export type WorkKind = 'read' | 'search' | 'edit' | 'run' | 'web' | 'agent' | 'app' | 'tool'
-export type CallState = 'running' | 'done' | 'failed' | 'asked'
+export type CallState = 'running' | 'done' | 'failed' | 'asked' | 'cut'
 export interface TurnCall {
   id: string
   tool: string
@@ -13,7 +13,7 @@ export interface TurnCall {
   removed: number
   startedAt: string
   endedAt: string | null
-  /** `asked`: Specrails held it until the person agrees; nothing failed. */
+  /** `asked`: Specrails held it until the person agrees. `cut`: its turn was cut before it ended. Neither failed. */
   state: CallState
 }
 
@@ -60,12 +60,16 @@ export function workKindOf(tool: string, input?: unknown): WorkKind | 'plan' {
   return actions?.[isRecord(input) ? String(input.action) : ''] ?? 'app'
 }
 
+/** What Claude itself answers to the calls that a stop cuts, for the agent to read. Codex says nothing of them. */
+const CUT_BY_A_STOP = /^(The user doesn't want to proceed with this tool use\.|\[Request interrupted by user)/
+
 /**
- * How a call ended. Providers tell as an error that Specrails held it until the person agrees, but nothing failed. The
- * output can be cut short, so it is matched, not parsed.
+ * How a call ended. Providers tell as an error that Specrails held it until the person agrees and that it was stopped, but
+ * nothing failed. The output can be cut short, so it is matched, not parsed.
  */
 export function callOutcome({ name, isError, output }: { name: string; isError?: boolean; output?: string | null }): Exclude<CallState, 'running'> {
   if (!isError) return 'done'
+  if (CUT_BY_A_STOP.test(output ?? '')) return 'cut'
   return OWN_TOOL.test(name) && /\\?"code\\?"\s*:\s*\\?"confirmation_required\\?"/.test(output ?? '') ? 'asked' : 'failed'
 }
 
