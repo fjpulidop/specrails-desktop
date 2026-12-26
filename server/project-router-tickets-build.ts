@@ -76,7 +76,7 @@ import { createProjectCommands } from './modules/accepted-commands/runtime/proje
 import { projectHomeDir } from './install-config-path'
 import { attachmentManager } from './attachment-manager'
 import { specFiles } from './modules/harness/runtime/spec-files'
-import { requireParsedTicketIdParam } from './project-router-tickets-shared'
+import { answerHarnessFailure, requireParsedTicketIdParam } from './project-router-tickets-shared'
 import type { LocalTicket, SpecChainUpdatedMessage, SpecRecordUpdatedMessage, TicketUpdatedMessage } from './types'
 import type { ProjectRoutesDeps } from './project-router-helpers'
 import type { SpecChange } from './modules/specs/runtime/spec-records'
@@ -325,7 +325,7 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
   const fail = (res: Response, error: unknown, what: string, about?: { req: Request; id: number }): void => {
     if (error instanceof SpecNotFoundError) { res.status(404).json({ error: 'spec_not_found' }); return }
     if (about && !(error instanceof SpecRecordError)) outcome(about.req, about.id, true)
-    if (error instanceof HarnessFailure) { res.status(502).json({ error: 'specrails_failure', detail: error.message }); return }
+    if (error instanceof HarnessFailure) { answerHarnessFailure(res, error); return }
     if (error instanceof SpecRecordError) { res.status(error.code.startsWith('unknown') ? 404 : 409).json({ error: error.code, detail: error.message, ...(error.details ? { details: error.details } : {}) }); return }
     console.error(`[project-router] spec build ${what} error:`, error)
     res.status(502).json({ error: 'specrails_failure', detail: error instanceof Error ? error.message : String(error) })
