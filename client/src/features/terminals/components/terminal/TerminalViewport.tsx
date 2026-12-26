@@ -29,6 +29,8 @@ export function TerminalViewport({ activeId }: TerminalViewportProps) {
   const { t } = useTranslation('terminal')
   const slotRef = useRef<HTMLDivElement | null>(null)
   const terminals = useTerminals()
+  const { notifyAdopted } = terminals
+  const adopted = activeId ? terminals.getContainer(activeId) : null
   const [searchOpen, setSearchOpen] = useState(false)
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
   const tauri = isTauri()
@@ -128,20 +130,20 @@ export function TerminalViewport({ activeId }: TerminalViewportProps) {
     }
   }, [term])
 
+  // Only when it is another terminal: taking the same one in again on any change of the list would
+  // move it out and back and take the focus from wherever the person is writing.
   useEffect(() => {
     const slot = slotRef.current
-    if (!slot || !activeId) return
-    const container = terminals.getContainer(activeId)
-    if (!container) return
-    slot.appendChild(container)
-    terminals.notifyAdopted(activeId)
+    if (!slot || !activeId || !adopted) return
+    slot.appendChild(adopted)
+    notifyAdopted(activeId)
     return () => {
       const host = document.getElementById('specrails-terminal-host')
-      if (host && container.parentElement === slot) {
-        host.appendChild(container)
+      if (host && adopted.parentElement === slot) {
+        host.appendChild(adopted)
       }
     }
-  }, [activeId, terminals])
+  }, [activeId, adopted, notifyAdopted])
 
   // transitionend → immediate refit. Walk ancestors to find sidebar-like elements.
   useEffect(() => {

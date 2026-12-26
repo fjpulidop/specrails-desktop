@@ -217,6 +217,30 @@ function ensureTerminalHost(): HTMLDivElement {
   return host
 }
 
+/**
+ * Fits a terminal to the place it is shown in and tells its shell the size.
+ * Never while it is out of sight (in the hidden host, or under something that is not displayed): fitted to
+ * nothing, it would lose what it has written, and its shell would draw its line again in two columns.
+ */
+function fitToPlace({ container, fit, term, ws }: Pick<XtermHandle, 'container' | 'fit' | 'term' | 'ws'>): void {
+  if (!container.isConnected || container.clientWidth === 0 || container.clientHeight === 0) return
+  try { fit.fit() } catch { return }
+  if (ws?.readyState !== WebSocket.OPEN) return
+  try { ws.send(JSON.stringify({ type: 'resize', cols: term.cols, rows: term.rows })) } catch { /* ignore */ }
+}
+
+/**
+ * Moving a terminal in the page takes its scrollbar to the top while it goes on showing the rows where the
+ * person was: the wheel would do nothing until something new is written. One row away and back puts it where it is.
+ */
+function keepScrollPlace(term: Terminal): void {
+  try {
+    if (term.buffer.active.viewportY === 0) return
+    term.scrollLines(-1)
+    term.scrollLines(1)
+  } catch { /* ignore */ }
+}
+
 // ─── xterm theme — driven by the active app theme ─────────────────────────────
 // `getActiveTheme()` reads `<html data-theme>` and returns the matching xterm
 // palette from `themes.ts`. Existing terminal instances are reconfigured live
@@ -524,22 +548,14 @@ export function TerminalsProvider({ children, activeProjectId }: ProviderProps) 
         })
       }
     }
-    try { h.fit.fit() } catch { /* ignore */ }
+    fitToPlace(h)
+    if (!justOpened) keepScrollPlace(h.term)
     try { h.term.focus() } catch { /* ignore */ }
-    // Send resize to server based on the fit result
-    const cols = h.term.cols, rows = h.term.rows
-    if (h.ws && h.ws.readyState === WebSocket.OPEN) {
-      try { h.ws.send(JSON.stringify({ type: 'resize', cols, rows })) } catch { /* ignore */ }
-    }
   }, [])
 
   const refitActive = useCallback((sessionId: string) => {
     const h = xtermHandles.current.get(sessionId)
-    if (!h || !h.attached) return
-    try { h.fit.fit() } catch { /* ignore */ }
-    if (h.ws && h.ws.readyState === WebSocket.OPEN) {
-      try { h.ws.send(JSON.stringify({ type: 'resize', cols: h.term.cols, rows: h.term.rows })) } catch { /* ignore */ }
-    }
+    if (h?.attached) fitToPlace(h)
   }, [])
 
   const subscribeMarks = useCallback((sessionId: string, fn: (m: MarkFrame) => void) => {
@@ -938,13 +954,7 @@ function ensureXtermForSession(
   // sidebar-transition tick-storms coalesce into a single resize.
   let debounceTimer: ReturnType<typeof setTimeout> | null = null
   const RESIZE_DEBOUNCE_MS = 120
-  const fitAndSend = () => {
-    if (!container.isConnected) return
-    try { fit.fit() } catch { return }
-    if (ws.readyState === WebSocket.OPEN) {
-      try { ws.send(JSON.stringify({ type: 'resize', cols: term.cols, rows: term.rows })) } catch { /* ignore */ }
-    }
-  }
+  const fitAndSend = () => fitToPlace({ container, fit, term, ws })
   const scheduleFit = () => {
     if (debounceTimer) clearTimeout(debounceTimer)
     debounceTimer = setTimeout(() => { debounceTimer = null; fitAndSend() }, RESIZE_DEBOUNCE_MS)

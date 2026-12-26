@@ -21,7 +21,7 @@ vi.mock('../../../terminals/components/terminal/TerminalViewport', () => ({
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string, o?: { name?: string }) => o?.name ? `${k}:${o.name}` : k }) }))
 
 import { MissionTerminalTabs, useMissionTerminalActions } from '../MissionTerminalTabs'
-import { addMissionTerminalTab, resetMissionTerminalTabsForTests } from '../../lib/mission-terminal-tabs'
+import { activateMissionTerminalTab, addMissionTerminalTab, resetMissionTerminalTabsForTests } from '../../lib/mission-terminal-tabs'
 
 function Harness({ id }: { id: string }) {
   const a = useMissionTerminalActions(id, 'p1')
@@ -93,6 +93,48 @@ describe('MissionTerminalTabs', () => {
     await act(async () => { fireEvent.click(screen.getByLabelText('terminalTabs.close:1')) })
     expect(screen.getByTestId('chat-A')).toBe(chat)
     expect(screen.queryAllByRole('tab')).toHaveLength(0)
+  })
+
+  describe('coming back to the mission', () => {
+    const column = (id: string) => <MissionTerminalTabs conversationId={id} projectId="p1" missionName={id}><div data-mission-composer><div role="textbox" tabIndex={0} aria-label={`chat ${id}`} /></div></MissionTerminalTabs>
+    const chat = (id: string) => screen.getByRole('textbox', { name: `chat ${id}` })
+    const inTerminal = (id: string, session: string) => act(() => { sessions.push({ id: session }); addMissionTerminalTab(id, session) })
+
+    it('gives the focus to the chat box of that column, by its tab, by the shortcut and on closing the last terminal', async () => {
+      render(<>{column('A')}{column('B')}</>)
+      inTerminal('A', 's1')
+      expect(chat('A')).not.toHaveFocus()
+      act(() => { fireEvent.click(screen.getByRole('tab', { name: /^A/ })) })
+      expect(chat('A')).toHaveFocus()
+      act(() => { activateMissionTerminalTab('A', 's1') })
+      chat('B').focus()
+      act(() => { activateMissionTerminalTab('A', null) })
+      expect(chat('A')).toHaveFocus()
+      act(() => { activateMissionTerminalTab('A', 's1') })
+      await act(async () => { fireEvent.click(screen.getByLabelText('terminalTabs.close:1')) })
+      expect(chat('A')).toHaveFocus()
+    })
+
+    it('leaves the focus in the name when the person renames the mission from there', () => {
+      render(column('A'))
+      inTerminal('A', 's1')
+      fireEvent.click(screen.getByRole('tab', { name: /^A/ }))
+      fireEvent.doubleClick(screen.getByText('A'))
+      expect(screen.getByRole('textbox', { name: 'header.rename' })).toHaveFocus()
+    })
+
+    it('takes it from no other field when it is the terminal that ended by itself', () => {
+      const view = (id: string) => <><input aria-label="search" />{column(id)}</>
+      const { rerender } = render(view('A'))
+      inTerminal('A', 's1')
+      screen.getByRole('textbox', { name: 'search' }).focus()
+      act(() => { sessions.length = 0; rerender(view('A')) })
+      expect(screen.queryAllByRole('tab')).toHaveLength(0)
+      expect(screen.getByRole('textbox', { name: 'search' })).toHaveFocus()
+      inTerminal('A', 's2')
+      act(() => { (document.activeElement as HTMLElement).blur(); sessions.length = 0; rerender(view('A')) })
+      expect(chat('A')).toHaveFocus()
+    })
   })
 
   it('"+" adds the next number; closing kills only that session (C18, C19)', async () => {

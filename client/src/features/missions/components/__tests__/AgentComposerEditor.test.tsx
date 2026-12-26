@@ -41,6 +41,29 @@ describe('AgentComposerEditor', () => {
     expect(box.childNodes).toHaveLength(0)
   })
 
+  it('goes on from where the person was writing when the focus comes back by itself, and from the end of another text', () => {
+    const { box, ref } = mount('hola mundo', [])
+    ref.current!.setSelectionRange(4, 4)
+    box.blur()
+    // What a browser does with a text that takes the focus from the app: the caret at its start.
+    document.getSelection()!.collapse(box, 0)
+    box.focus()
+    expect([ref.current!.selectionStart, ref.current!.selectionEnd]).toEqual([4, 4])
+    box.blur()
+    box.textContent = 'hola a todos'
+    box.focus()
+    expect(ref.current!.selectionStart).toBe('hola a todos'.length)
+  })
+
+  it('leaves the caret where the person presses', () => {
+    const { box, ref } = mount('hola mundo', [])
+    ref.current!.setSelectionRange(4, 4)
+    box.blur()
+    fireEvent.mouseDown(box)
+    box.focus()
+    expect(ref.current!.selectionStart).not.toBe(4)
+  })
+
   it('keeps a real multi-line draft (text around the line breaks) untouched', () => {
     const { box, onChange } = mount('hola', [])
     box.innerHTML = 'uno<div>dos</div>'

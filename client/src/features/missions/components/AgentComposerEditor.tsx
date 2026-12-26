@@ -263,6 +263,10 @@ export const AgentComposerEditor = forwardRef<AgentComposerEditorHandle, AgentCo
   const composing = useRef(false)
   const compositionBase = useRef<{ value: string; references: AgentInlineReference[] } | null>(null)
   const lastSelection = useRef<[number, number]>([props.value.length, props.value.length])
+  /** The text and the caret when the focus left: given back by a key or by the app, the browser would start at the beginning. */
+  const left = useRef<{ value: string; selection: [number, number] } | null>(null)
+  /** The person is pressing on the text: the caret goes where they press. */
+  const pressed = useRef(false)
   const renderedReferences = useRef<AgentInlineReference[]>([])
   const renderedRemoveLabel = useRef('')
   const pendingInputKind = useRef<string | null>(null)
@@ -335,6 +339,15 @@ export const AgentComposerEditor = forwardRef<AgentComposerEditorHandle, AgentCo
       rememberSelection(selection)
       propsRef.current.onSelect(...selection)
     }
+  }
+
+  const goOnWriting = (): void => {
+    const root = rootRef.current
+    if (!root || pressed.current) return
+    const state = read(), end = state.value.length
+    const selection: [number, number] = !left.current ? lastSelection.current : left.current.value === state.value ? left.current.selection : [end, end]
+    setSelection(root, state, ...selection)
+    rememberSelection(selection)
   }
 
   const reportInput = (inputKind = 'insertText'): void => {
@@ -497,8 +510,14 @@ export const AgentComposerEditor = forwardRef<AgentComposerEditorHandle, AgentCo
         reportInput('insertCompositionText')
       }}
       onKeyUp={reportSelection}
-      onMouseUp={reportSelection}
+      onFocus={goOnWriting}
+      onBlur={() => {
+        pressed.current = false
+        left.current = { value: read().value, selection: lastSelection.current }
+      }}
+      onMouseUp={() => { pressed.current = false; reportSelection() }}
       onMouseDown={(event) => {
+        pressed.current = true
         if ((event.target as HTMLElement).closest('[data-remove-reference]')) event.preventDefault()
       }}
       onClick={(event) => {
