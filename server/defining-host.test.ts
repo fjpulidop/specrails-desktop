@@ -27,14 +27,16 @@ const missions = {
 }
 const moved = vi.fn()
 const mission = (project: string | null = 'shop'): string => createAgentConversation(db, { provider: 'claude', ...(project ? { pinnedProjectId: project } : {}) }).id
+// A turn that ends is looked at a moment later: with a clock of its own, no test hears of the one before.
 beforeEach(() => {
+  vi.useFakeTimers()
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'defining-host-'))
   fs.mkdirSync(path.join(root, 'project', '.specrails'), { recursive: true })
   env = { projectHome: path.join(root, 'home'), ticketStorePath: path.join(root, 'project', '.specrails', 'local-tickets.json') } as BuildEnv
   db = initDesktopDb(':memory:')
   turns = tieDefining({ db, missions: missions as unknown as DefiningTies['missions'], envFor: project => project === 'shop' ? env : null, moved })
 })
-afterEach(() => { setDefiningHost(null); bindTurnNews(null); db.close(); vi.clearAllMocks(); fs.rmSync(root, { recursive: true, force: true }) })
+afterEach(() => { vi.useRealTimers(); setDefiningHost(null); bindTurnNews(null); db.close(); vi.clearAllMocks(); fs.rmSync(root, { recursive: true, force: true }) })
 
 describe('the missions where Intents are defined', () => {
   it('begin their next turn with what the person did on the card, until one gets to its end', () => {
@@ -77,11 +79,9 @@ describe('the missions where Intents are defined', () => {
     let conversationId: string, id: number
     const now = () => { const record = loadSpec(env, id).record; return summaryOf(env, record).rest }
     beforeEach(() => {
-      vi.useFakeTimers()
       conversationId = mission()
       id = presentIntent(PERSON, env, { conversationId }, { title: 'Export', problem: 'P', outcome: 'O', criteria: [{ text: 'There is a button.' }], later: LATER }, 'agent').record.id
     })
-    afterEach(() => { vi.useRealTimers() })
     const press = (): void => askForRest(env, id, TEXT, { language: 'en' })
     const ends = async (): Promise<void> => { turns.ended(conversationId, false); await vi.advanceTimersByTimeAsync(600) }
 
