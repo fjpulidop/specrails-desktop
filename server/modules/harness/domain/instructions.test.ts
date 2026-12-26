@@ -9,7 +9,8 @@ const NOW = '2026-12-18T10:00:00.000Z'
 describe('what the agent building a Spec is told', () => {
   it('has one call that ends the work, and nothing it must do before it', () => {
     // Whoever reads it starts then, and not once it all passes: what they find comes while it is still being put right.
-    expect(BUILD_INSTRUCTIONS).toMatch(/In the same message as the command that runs those tests for the first time, without waiting to see how they end, call review with the proof of every criterion/)
+    // Before the tests run: the calls of a message go one after the other, and asked for behind them it would wait for them to end.
+    expect(BUILD_INSTRUCTIONS).toMatch(/write them and run them apart, with review in between, all in one message: the command that writes the last of the tests; then review, with the proof of every criterion and the decisions you have not recorded; then the command that runs them\./)
     expect(BUILD_INSTRUCTIONS).toContain('Then one call ends it: deliver, with only what is new since.')
     expect(BUILD_INSTRUCTIONS).toContain('Nothing else has to be called before it.')
     // The shape of every action that takes something is here: the agent never reads the tool's long description.

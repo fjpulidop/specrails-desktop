@@ -308,9 +308,10 @@ in turns of the agent. What keeps it so:
   do not are kept: called again, it is sent only what changes.
 - **The review reads while the machine verifies**, on the same content. Not when something says that
   it would not count: a check that failed on the base, or on the last run.
-- **It can start before that.** `review` starts the full review as soon as the code and its tests are written, beside
-  their first run, with the proofs and the decisions known by then, while whoever built the work looks at it and puts
-  right what fails. The delivery waits for it and says what it left, once and only what is surely still so
+- **It can start before that.** `review` starts the full review as soon as the code and its tests are written, with the
+  proofs and the decisions known by then, while whoever built the work tries it and puts right what fails. It goes in one
+  message with the command that writes the last test and the one that runs them, between the two: the calls of a message go
+  one after the other. It judges the work it began with. The delivery waits for it and says what it left, once and only what is surely still so
   (`leftByReadAhead`: a finding about a file that changed since may be put right already); when it had ended by then, at
   once, before anything is run on content that is going to change. Content that did not change goes out with no other
   review; what changed is read by a check, with the whole of any criterion that nothing showed when it was read.

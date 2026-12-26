@@ -64,6 +64,13 @@ describe('the reviewer', () => {
     expect(text).toContain('<diff repository="app">\n+export const a = 1\n</diff>')
     expect(text).toContain('Your review counts only if every one of them passes, so judge as if they had:\n- npm test\n- C1: npx vitest\n')
     expect(text).not.toContain('Verification:')
+    expect(text).not.toContain('no longer like that')
+  })
+
+  it('judges what it began with when the work goes on under it: what changes meanwhile is read again', () => {
+    const text = reviewUserPrompt(material({ verification: undefined, isAhead: true, running: [{ repositoryId: 'app', command: 'npm', args: ['test'] }] }))
+    expect(text).toContain('whoever built it is trying it while you read')
+    expect(text).toContain('When a file you open is no longer like that, judge it as it is here, and do not go back to what you had read')
   })
 
   it('is told, in a check, to settle what it already found and to look only at what changed', () => {
