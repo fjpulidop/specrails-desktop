@@ -59,7 +59,7 @@ import { deliveryWaiting } from './modules/harness/runtime/delivery-waiting'
 import { listBackgroundProcesses } from './transient-children'
 import { getAgentChatManager } from './modules/missions/runtime/agent-chat-registry'
 import { endMissionPlan } from './modules/missions/runtime/mission-plan'
-import { answersFrom, personSaid, personWroteSince } from './modules/missions/runtime/person-messages'
+import { answersFrom, personSaid, personWroteSince, toldBefore } from './modules/missions/runtime/person-messages'
 import { readWithoutCommits } from './project-git'
 import { getProjectRepositories, type RepositoryProject } from './project-repositories'
 import { getProjectSettings } from './db'
@@ -390,11 +390,12 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     shared: record => sharedDelivery(envOf(req), record),
     keepSummary: summary => storeDeliverySummary(envOf(req), id, summary),
     // Their yes, passed on by the agent, is something they have written since they were asked, and it says yes.
-    whyNotTheirs: (words, askedAt) => {
+    theirYes: (words, askedAt) => {
       const { conversationId } = loadSpec(envOf(req), id).record
-      if (!conversationId) return null
+      if (!conversationId) return {}
       const said = personSaid(registry.desktopDb, conversationId, answersFrom(askedAt), words)
-      return said ? whyNotTheirYes(registry.desktopDb, said, words, 'deliver') : 'That is not something they wrote since they were asked: ask them and wait for their answer, or let them press Deliver.'
+      const no = said ? whyNotTheirYes(registry.desktopDb, said, words, 'deliver') : 'That is not something they wrote since they were asked: ask them and wait for their answer, or let them press Deliver.'
+      return no ? { no } : { told: toldBefore(registry.desktopDb, conversationId, said!) }
     },
     wroteSince: at => { const { conversationId } = loadSpec(envOf(req), id).record; return !!conversationId && personWroteSince(registry.desktopDb, conversationId, Date.parse(at)) },
     ...builderOf(req, id),

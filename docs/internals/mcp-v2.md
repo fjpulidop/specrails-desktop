@@ -398,7 +398,8 @@ language keeps English words or the numbered menus inside `confirm.*` / `choose.
   `projects(select, lang)`), then `ui_language`, then `en`. Supported: en, es, fr, de, pt, it, zh and ja.
 - **What a person reads** ([`core/spoken.ts`](../../server/mcp/v2/core/spoken.ts)): a phone shows the summary, the message of an error and the effect of a preview as they
   come, and a client's own dialog asks with the effect. There a Spec is `#12`, a chain `K1` and a mission its title, never their refs; the dialog names
-  the project too, since nothing else on it does. An assistant gets the refs, which is what it calls with.
+  the project too, since nothing else on it does. What that client did stays in the mission as a line of its own, named the same way. An assistant gets
+  the refs, which is what it calls with.
 - **Localized:** summary, hold reasons, offer labels, preview effects, error messages and help topics. Machine fields
   stay English.
 - **Catalogs:**

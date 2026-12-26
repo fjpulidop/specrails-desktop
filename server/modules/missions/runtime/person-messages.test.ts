@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { initDesktopDb, type DbInstance } from '../../../desktop-db'
 import { addAgentMessage, createAgentConversation } from '../../agents/runtime/agent-store'
 import { deliverAgentInput, enqueueAgentInput } from './agent-input-store'
-import { AUTOMATIC_TURN_REF_KIND, LIMIT_CONTINUE_PROMPT, answersFrom, outsiderSaid, personSaid, saidInPart, whatWasWritten, wholeMessage } from './person-messages'
+import { AUTOMATIC_TURN_REF_KIND, LIMIT_CONTINUE_PROMPT, answersFrom, outsiderSaid, personSaid, saidInPart, toldBefore, whatWasWritten, wholeMessage } from './person-messages'
 
 const SHOWN = '2026-12-25T10:00:00.400Z'
 const at = (second: number): string => `2026-12-25 10:00:${String(second).padStart(2, '0')}`
@@ -135,6 +135,31 @@ describe('the words an agent copies from the person', () => {
     db.exec('DROP TABLE agent_inputs')
     expect(said('Save it')).toBeUndefined()
     expect(outsiderSaid(db, mission, answersFrom(SHOWN), 'Save it')).toBe(false)
+  })
+})
+
+describe('what they had been told when they wrote it', () => {
+  const says = (second: number): string => { const time = `${at(second).replace(' ', 'T')}.000Z`; addAgentMessage(db, { conversationId: mission, role: 'assistant', content: 'Done.', span: { startedAt: time, endedAt: time } }); return time }
+  const told = (messageId: string): string | undefined => toldBefore(db, mission, { messageId })
+
+  it('is the last thing its agent said that they had time to read', () => {
+    const first = says(5), second = says(20); says(28)
+    expect([told(send('Go on', 30)), told(send('Go on', 24)), told(send('Go on', 10))]).toEqual([second, second, first])
+    // Before it said anything.
+    expect(told(send('Go on', 6))).toBeUndefined()
+  })
+
+  it('is not what came while their message waited in the queue', () => {
+    const before = says(5); says(20)
+    expect(told(send('Go on', 12, {}, 'q-waited', 25))).toBe(before)
+  })
+
+  it('is nothing when nobody can tell', () => {
+    says(5)
+    const other = createAgentConversation(db, { provider: 'claude', model: 'haiku' }).id
+    expect([told('gone'), toldBefore(db, other, { messageId: send('Go on', 30) }), toldBefore(db, mission, {})]).toEqual([undefined, undefined, undefined])
+    db.exec('DROP TABLE agent_inputs')
+    expect(told('gone')).toBeUndefined()
   })
 })
 

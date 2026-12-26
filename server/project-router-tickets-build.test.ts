@@ -468,16 +468,20 @@ describe('building a Spec', () => {
       deliverMock.mockResolvedValueOnce({ delivered: false, step: 'confirmation', reason: 'r', forPerson: true })
       await request(app).post(`${api}/tickets/${id}/build/deliver`).send({ personSaidYes: true, words: 'yes, deliver it' })
       expect(deliverMock.mock.calls[0]![4]).toMatchObject({ personSaidYes: true, words: 'yes, deliver it' })
-      const { whyNotTheirs } = deliverMock.mock.calls[0]![3] as { whyNotTheirs(words: string, askedAt: string): string | null }
+      const { theirYes } = deliverMock.mock.calls[0]![3] as { theirYes(words: string, askedAt: string): { no?: string; told?: string } }
       const { created_at } = addAgentMessage(desktopDb, { conversationId: mission, role: 'user', content: 'Yes, deliver it' }), at = Date.parse(`${created_at.replace(' ', 'T')}Z`)
       const asked = (msBefore: number): string => new Date(at - msBefore).toISOString()
-      const NOT_WRITTEN = expect.stringContaining('not something they wrote since they were asked')
-      expect([whyNotTheirs('yes, deliver it', asked(60_000)), whyNotTheirs('go ahead', asked(60_000)), whyNotTheirs('', asked(60_000))]).toEqual([null, NOT_WRITTEN, NOT_WRITTEN])
+      const NOT_WRITTEN = { no: expect.stringContaining('not something they wrote since they were asked') }
+      expect([theirYes('yes, deliver it', asked(60_000)), theirYes('go ahead', asked(60_000)), theirYes('', asked(60_000))]).toEqual([{}, NOT_WRITTEN, NOT_WRITTEN])
       // Written before they were asked, or before they could read it.
-      expect([whyNotTheirs('yes, deliver it', asked(-60_000)), whyNotTheirs('yes, deliver it', asked(1_000))]).toEqual([NOT_WRITTEN, NOT_WRITTEN])
+      expect([theirYes('yes, deliver it', asked(-60_000)), theirYes('yes, deliver it', asked(1_000))]).toEqual([NOT_WRITTEN, NOT_WRITTEN])
+      // It goes with when the agent had last told them something: what it did after that they had not seen.
+      const says = (msBefore: number): string => { const time = asked(msBefore); addAgentMessage(desktopDb, { conversationId: mission, role: 'assistant', content: 'Done.', span: { startedAt: time, endedAt: time } }); return time }
+      const told = says(20_000); says(1_000)
+      expect(theirYes('yes, deliver it', asked(60_000))).toEqual({ told })
       // Theirs, and no yes.
       addAgentMessage(desktopDb, { conversationId: mission, role: 'user', content: 'Which files did you touch?' })
-      expect(whyNotTheirs('Which files did you touch?', asked(60_000))).toBe('They ask something, and a question is not a yes. Answer it, and ask them whether to deliver it.')
+      expect(theirYes('Which files did you touch?', asked(60_000))).toEqual({ no: 'They ask something, and a question is not a yes. Answer it, and ask them whether to deliver it.' })
     })
 
     it('says where it can be seen while it waits for their word, and not before', async () => {
