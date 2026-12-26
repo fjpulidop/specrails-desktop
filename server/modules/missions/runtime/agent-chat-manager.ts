@@ -131,6 +131,7 @@ function isStaleResumeError(message: string | null): boolean {
   if (!message) return false
   return (
     /no rollout found for thread id/i.test(message) ||
+    /no conversation found with session id/i.test(message) ||
     /unknown (?:session|thread)(?: id)?\b/i.test(message) ||
     /(?:session|thread)(?: id)?\b[^\n]{0,160}\b(?:not found|does not exist)\b/i.test(message)
   )
@@ -2280,6 +2281,9 @@ export class AgentChatManager {
       }
       if (settledAsCut(r)) return
 
+      // The provider no longer has its session (Claude deletes the old ones): nothing ran, and nothing would ever run in Core's, which goes on in that one.
+      const isForgotten = !r.turnId && isStaleResumeError(r.failure?.said ?? null)
+
       // An Intent session Core reports closed (a journal closed by a pause, a
       // hand-off or a previous process): reopen as a new session and retry
       // once, never a user-facing failure. Nothing ran in a closed session.
@@ -2288,7 +2292,7 @@ export class AgentChatManager {
         !r.spawnFailed && !r.text && !r.checkpointed &&
         !r.events.some((event) => event.kind === 'tool-use' || event.kind === 'tool-result') &&
         // Nor in one that was to go on in the mission's own provider session and never began: that provider may not have it any more.
-        (isClosedFlowSessionError(r.error, r.errorCode) || (!!flowTurn.goesOn && !!r.error && !r.turnId))
+        (isForgotten || isClosedFlowSessionError(r.error, r.errorCode) || (!!flowTurn.goesOn && !!r.error && !r.turnId))
       ) {
         const renewed = await this._renewFlowTurn(conversation, flowTurn, 'flow_session_closed')
         if (renewed) {
@@ -2304,15 +2308,16 @@ export class AgentChatManager {
         }
       }
 
-      // A closed Core mission or a change to its fixed driver or cwd requires
-      // a new generation seeded with the history. No input has run yet.
+      // A closed Core mission, a change to its fixed driver or cwd, or a provider that has
+      // forgotten it requires a new generation seeded with the history. No input has run yet.
       if (
         !flowTurn && missionCoreTurn && this._coreSessions &&
         !r.spawnFailed && !r.text && !r.checkpointed &&
         !r.events.some((event) => event.kind === 'tool-use' || event.kind === 'tool-result') &&
-        (r.errorCode === 'session_cwd_mismatch' || isClosedFlowSessionError(r.error, r.errorCode))
+        (isForgotten || r.errorCode === 'session_cwd_mismatch' || isClosedFlowSessionError(r.error, r.errorCode))
       ) {
-        const renewed = await this._coreSessions.renewMissionSession(conversation, adapter.id, r.errorCode === 'session_cwd_mismatch' ? 'operator_cwd_changed'
+        const renewed = await this._coreSessions.renewMissionSession(conversation, adapter.id, isForgotten ? 'provider_session_lost'
+          : r.errorCode === 'session_cwd_mismatch' ? 'operator_cwd_changed'
           : r.errorCode === 'session_driver_mismatch' ? 'driver_mismatch' : 'session_closed')
         console.log(`[agent-chat] mission Core session unusable (${r.errorCode ?? r.error}) — retrying in ${renewed} conv=${conversationId}`)
         persistSession(null)

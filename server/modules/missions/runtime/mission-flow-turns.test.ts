@@ -77,6 +77,8 @@ class FakeCoreHost implements SessionHostClient {
   turn = 0
   /** Hold the first turn open so mid-turn input can be tested. */
   holdTurn = false
+  /** What the provider says of the next message, which it does not begin. */
+  refusal: string | null = null
   /** What `session.snapshot` reports (the renewal's last check before closing). */
   snapshotPhase: string | null = null
   /** The provider session of a Core session and its process, as `session.snapshot` tells them. `busy`: something still runs there. */
@@ -126,6 +128,10 @@ class FakeCoreHost implements SessionHostClient {
             { type: 'turn.output', turnId: next, channel: 'text', delta: 'corrected' },
             { type: 'turn.completed', turnId: next, status: 'completed', text: 'corrected', usage },
           ]))
+        } else if (input.delivery === 'queue' && this.refusal) {
+          const failure = { kind: 'not_started' as const, said: this.refusal }
+          this.refusal = null
+          setImmediate(() => this.emit(sessionId, [{ type: 'input.state', inputId: input.inputId, state: 'interrupted', reason: 'crashed', failure }]))
         } else if (input.delivery === 'queue') {
           const turnId = `t${++this.turn}`
           setImmediate(() => this.emit(sessionId, [
@@ -630,6 +636,21 @@ describe('Intent turns in missions', () => {
       // Accounting under the new session; exactly one invocation for the turn.
       expect(db.prepare('SELECT surface FROM agent_invocations WHERE conversation_id = ?').all(conversation.id)).toEqual(expect.arrayContaining([{ surface: 'flow' }]))
       expect(listSessionCursors(db, conversation.id).map((cursor) => cursor.coreSessionId)).toContain('flow:f1:g1')
+    })
+
+    it('a session that the provider no longer has is opened as a new one and the turn retried once', async () => {
+      const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+      const renewSession = renewingContext(flowTurn())
+      await manager.sendMessage(conversation.id, 'build the trail')
+      await waitFor(() => doneCount() === 1)
+      host.refusal = 'No conversation found with session ID: 5b2f0a1c'
+      await manager.sendMessage(conversation.id, 'now the shockwave')
+      await waitFor(() => doneCount() === 2)
+      expect(renewSession).toHaveBeenCalledTimes(1)
+      expect(broadcasts.some((message) => message.type === 'agent_error')).toBe(false)
+      const last = host.requests.filter((request) => request.method === 'session.send').at(-1)!
+      expect(last.params.sessionId).toBe('flow:f1:g1')
+      expect(String((last.params.input as { text: string }).text)).toContain('build the trail')
     })
 
     it('a session closed by this process (pause) is never sent to: renewal happens before the turn', async () => {

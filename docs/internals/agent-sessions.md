@@ -193,15 +193,19 @@ Core journal ──session.event──▶ SessionEventPump ──ProjectionOp[]�
   has generations (desktop migration 36, `agent_core_sessions`): generation 0
   keeps the conversation id, generation n is `<conversationId>:g<n>`, and the
   table records the provider the current generation was opened with. A turn on
-  another provider (after a switch, also after a restart) or on a closed
-  session closes the current generation and opens the next one, seeded with
-  the conversation history through the fresh-session prompt path. The runner
-  also verifies the driver Core reports when it resumes a session; a mismatch
-  or a closed session (`session_driver_mismatch` / `session_closed`, nothing
-  sent) renews once and retries. A model or effort change on the same provider
-  stays in the session (`session.update`). Later generations project as the
-  mission's own (untagged broadcasts, `agent-chat` billing, ids keyed by the
-  generation's session id).
+  another provider (after a switch, also after a restart) or on a closed session
+  closes the current generation and opens the next one, seeded with the
+  conversation history through the fresh-session prompt path. The runner also
+  verifies the driver Core reports when it resumes a session; a mismatch or a
+  closed session (`session_driver_mismatch` / `session_closed`, nothing sent)
+  renews once and retries. So does a provider that no longer has the session
+  Core goes on in (Claude deletes the old ones; Core 6.1 passes on what it
+  says). One in which no turn ever began, because the app closed first, is not
+  gone on in either: Codex writes a thread down with its first turn, so the
+  runner asks for a new one in the same Core session. A model or effort change
+  on the same provider stays in the session (`session.update`). Later
+  generations project as the mission's own (untagged broadcasts, `agent-chat`
+  billing, ids keyed by the generation's session id).
 - Continuation turns get a deterministic invocation id, so replay never records
   a turn twice. Ids of a build session include its session id
   (`core-turn:<conversation>:<build session>:<turn>`,

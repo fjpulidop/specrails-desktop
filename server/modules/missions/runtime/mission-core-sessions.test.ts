@@ -868,6 +868,31 @@ describe('missions on Core agent sessions', () => {
       expect(subagentMessage).not.toHaveProperty('coreSessionId')
     })
   })
+
+  it.each([
+    ['claude', 'No conversation found with session ID: 5b2f0a1c-0000-4000-8000-000000000000'],
+    ['codex', 'no rollout found for thread id 5b2f0a1c-0000-4000-8000-000000000000'],
+  ])('goes on in a new session, with all that was said, when %s no longer has the one it had', async (provider, said) => {
+    host.initialize.drivers.push({ ...host.initialize.drivers[0]!, id: 'codex', displayName: 'Codex' })
+    const conversation = createAgentConversation(db, { provider })
+    await manager.sendMessage(conversation.id, 'the courts open at nine')
+    await waitFor(() => doneCount() === 1)
+    const answers = host.script
+    host.script = (inputId) => {
+      host.script = answers
+      return [{ type: 'input.state', inputId, state: 'interrupted', reason: 'crashed', failure: { kind: 'not_started', said } }]
+    }
+    await manager.sendMessage(conversation.id, 'when do they open?')
+    await waitFor(() => doneCount() === 2)
+
+    const sends = host.requests.filter((request) => request.method === 'session.send').map((request) => ({ session: request.params.sessionId, text: String((request.params.input as { text: string }).text) }))
+    expect(sends.map(({ session }) => session)).toEqual([conversation.id, conversation.id, `${conversation.id}:g1`])
+    expect(sends[2]!.text).toContain('the courts open at nine')
+    expect(sends[2]!.text).toContain('when do they open?')
+    // The person sees an answer, and nothing of a failure.
+    expect(broadcasts.some((message) => message.type === 'agent_error')).toBe(false)
+    expect(listAgentMessages(db, conversation.id).filter(({ role }) => role === 'system')).toEqual([])
+  })
 })
 
 describe('the session host of a project that somebody is writing to', () => {

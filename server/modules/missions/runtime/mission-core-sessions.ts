@@ -300,6 +300,7 @@ export class MissionCoreSessions {
       // A new generation starts clean: the turn seeds it with the conversation
       // history (never another provider's thread).
       legacyProviderSessionRef: renewed ? null : (getAgentConversation(this.deps.db, conversationId) ?? conversation).session_id ?? null,
+      ...(hostSupportsFreshProvider(client.initialize) ? { freshProvider: true } : {}),
       ...(renewed ? { freshSession: true } : {}),
       metadata: { conversationId, surface: 'mission' },
       ...(this.deps.promptGraceMs !== undefined ? { promptGraceMs: this.deps.promptGraceMs } : {}),
@@ -388,6 +389,7 @@ export class MissionCoreSessions {
       inputDelivery: 'steer',
       // The Spec's checkout has its own ports; a Core that takes them passes them to the agent.
       ...(hostSupportsSessionEnv(client.initialize) ? { sessionEnv: true } : {}),
+      ...(hostSupportsFreshProvider(client.initialize) ? { freshProvider: true } : {}),
       ...(goesOnIn ? { legacyProviderSessionRef: goesOnIn, goesOn: true } : {}),
       metadata: { conversationId, surface: 'flow', flowId: turn.flow.flowId },
       ...(this.deps.promptGraceMs !== undefined ? { promptGraceMs: this.deps.promptGraceMs } : {}),

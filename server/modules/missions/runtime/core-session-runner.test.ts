@@ -117,6 +117,38 @@ const context = (client: FakeCore, extra: Partial<Parameters<typeof createCoreSe
   ...extra,
 })
 
+describe('a provider session that never had a turn', () => {
+  const never = { providerSessionRef: 'thread-1', turnCount: 0, process: { generation: 1, alive: false } }
+  /** What the session is told before the message, when it is taken up again as `snapshot` says it is. */
+  const told = async (snapshot: Record<string, unknown>, extra: Partial<Parameters<typeof createCoreSessionRunner>[0]> = {}) => {
+    const core = new class extends FakeCore {
+      override async request<T>(method: string, params: Record<string, unknown> = {}): Promise<T> {
+        const answer = await super.request<{ snapshot?: object }>(method, params)
+        return (method === 'session.open' ? { ...answer, snapshot: { ...answer.snapshot, ...snapshot } } : answer) as T
+      }
+    }()
+    core.exists = true
+    const result = await createCoreSessionRunner(context(core, { driver: 'codex', freshProvider: true, ...extra }))(hooks().value)
+    expect(result).toMatchObject({ code: 0 })
+    expect(core.requests.filter(({ method }) => /^session\.(?:update|send)$/.test(method)).map(({ method }) => method)).toEqual(['session.update', 'session.send'])
+    return core.requests.find(({ method }) => method === 'session.update')!.params.providerSession
+  }
+
+  it('is not gone on in once its program has ended: Codex does not have that thread any more', async () => {
+    expect(await told(never)).toBe('fresh')
+  })
+
+  it.each([
+    ['it had one', { ...never, turnCount: 3 }, {}],
+    ['its program still runs', { ...never, process: { generation: 1, alive: true } }, {}],
+    ['there is none yet', { ...never, providerSessionRef: null }, {}],
+    ['the mission had it from before', never, { legacyProviderSessionRef: 'thread-1' }],
+    ['Core cannot give a new one', never, { freshProvider: false }],
+  ])('is kept when %s', async (_when, snapshot, extra) => {
+    expect(await told(snapshot, extra)).toBeUndefined()
+  })
+})
+
 describe('sessionPolicyFor (prompt caching)', () => {
   it('lists the MCP servers in one order, Specrails first, whatever order their sources gave', () => {
     const servers = [{ name: 'linear', command: 'npx' }, { name: 'specrails', command: 'node' }, { name: 'Figma', url: 'https://figma.example/mcp' }, { name: 'github', command: 'npx' }]

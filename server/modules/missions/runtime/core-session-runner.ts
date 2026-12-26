@@ -91,6 +91,8 @@ export interface CoreSessionTurnContext {
   systemPromptAddendum?: string
   /** The host takes `env` on `session.open` (`sessionEnv`): the turn's ports reach the provider process. */
   sessionEnv?: boolean
+  /** The host can give a session a new session of its provider (`sessionFreshProvider`). */
+  freshProvider?: boolean
   /** How mid-turn user input reaches the running turn by default (`steer`: at the
    * next tool boundary, nothing is cut). `interrupt` (Core flowSessions) cuts the
    * turn and runs the input next; an input marked `interrupt` (the person chose
@@ -538,7 +540,7 @@ export function createCoreSessionRunner(context: CoreSessionTurnContext): (hooks
         ? [opts?.systemPrompt, context.systemPromptAddendum].filter(Boolean).join('\n\n')
         : undefined
       const config = { model: opts?.model, ...(opts?.reasoning_effort ? { effort: String(opts.reasoning_effort) } : {}), policy: sessionPolicyFor(context) }
-      let snapshot: { lastSeq?: number; driver?: string; status?: string; phase?: string; systemPrompt?: string | null }
+      let snapshot: { lastSeq?: number; driver?: string; status?: string; phase?: string; systemPrompt?: string | null; providerSessionRef?: string | null; turnCount?: number; process?: { alive?: boolean } }
       try {
         snapshot = (await client.request<{ snapshot: typeof snapshot }>('session.open', { resume: { sessionId } })).snapshot
         if (settled) return done
@@ -563,7 +565,9 @@ export function createCoreSessionRunner(context: CoreSessionTurnContext): (hooks
         const waitForPrompt = changePrompt
           ? new Promise<void>((resolve) => { pendingPrompt = { text: systemPrompt, resolve: () => { promptApplied = true; resolve() } } })
           : undefined
-        const update = await client.request<{ outcome?: 'applied' | 'deferred' }>('session.update', { sessionId, ...config, ...(changePrompt ? { systemPrompt } : {}) })
+        // Codex writes a thread down with its first turn. The app closed before there was one: it does not have the thread any more, and would refuse to go on in it for ever.
+        const isNeverUsed = !!context.freshProvider && snapshot.turnCount === 0 && snapshot.process?.alive === false && !!snapshot.providerSessionRef && !context.legacyProviderSessionRef
+        const update = await client.request<{ outcome?: 'applied' | 'deferred' }>('session.update', { sessionId, ...config, ...(changePrompt ? { systemPrompt } : {}), ...(isNeverUsed ? { providerSession: 'fresh' } : {}) })
         if (settled) return done
         if (update?.outcome === 'deferred' && waitForPrompt) {
           // A running turn or sub-agent defers the new prompt until Core is idle,
