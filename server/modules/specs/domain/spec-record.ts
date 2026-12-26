@@ -1186,6 +1186,10 @@ export function discardSpec(record: SpecRecord, now: string): SpecRecord {
   if (record.state === 'closed') refuse('invalid-state', 'A closed Spec cannot be discarded.')
   return touch(record, now, { state: 'discarded' })
 }
+/** When the person last decided what its agent may have asked them, whichever way they did: that they agree to it, that it is delivered or that it is over. */
+export function decidedAt({ agreed, delivery, state, updatedAt }: Pick<SpecRecord, 'agreed' | 'delivery' | 'state' | 'updatedAt'>): string | undefined {
+  return [agreed?.at, delivery?.deliveredAt, state === 'closed' || state === 'discarded' ? updatedAt : undefined].filter(at => at !== undefined).sort().pop()
+}
 /** A discarded Spec is taken up again: saved if it had been, an Intent otherwise. Building it again goes on where its work was, once they ask for it: the yes it had was to a building that they gave up. */
 export function restoreSpec(record: SpecRecord, now: string): SpecRecord {
   if (record.state !== 'discarded') refuse('invalid-state', 'Only a discarded Spec can be restored.')

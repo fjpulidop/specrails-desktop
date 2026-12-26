@@ -9,7 +9,7 @@ import { createHash } from 'crypto'
 import fs from 'fs'
 import path from 'path'
 import { mutateStore, readStore, type Ticket } from './ticket-store'
-import { activeCriteria, boardStatus, decisionsInForce, effectiveRules, followCardMove, intentFromLegacy, mechanicalProblems, newIntent, openFindings, openMarks, pendingAmendments, toFillIn, unprovenCriteria, type AutoCheck, type BoardStatus, type BuildableRepository, type KeptYes, type LapsedYes, type RestOfPlan, type SpecMode, type SpecRecord, type SpecRules, type SpecState } from '../domain/spec-record'
+import { activeCriteria, boardStatus, decidedAt, decisionsInForce, effectiveRules, followCardMove, intentFromLegacy, mechanicalProblems, newIntent, openFindings, openMarks, pendingAmendments, toFillIn, unprovenCriteria, type AutoCheck, type BoardStatus, type BuildableRepository, type KeptYes, type LapsedYes, type RestOfPlan, type SpecMode, type SpecRecord, type SpecRules, type SpecState } from '../domain/spec-record'
 import { intentView, type IntentView } from '../domain/intent-card'
 import { OwnershipError, refuseElsewhere, type Buildable, type SpecOwnership } from '../domain/spec-ownership'
 import { chainOfSpec, type SpecChain } from '../domain/spec-chain'
@@ -100,6 +100,13 @@ const latest = (records: SpecRecord[], by: 'updatedAt' | 'createdAt' = 'updatedA
 export function buildOfConversation(env: SpecRecordsEnv, conversationId: string): SpecRecord | undefined {
   const own = listSpecRecords(env.projectHome).filter(record => record.conversationId === conversationId && ['building', 'stopped', 'delivered'].includes(record.state)).filter(onBoard(env))
   return latest(own.filter(record => record.state === 'building')) ?? latest(own)
+}
+
+/** When the person last decided something about a Spec that was defined or built in a conversation, also one that is over: what its agent had asked before is answered. */
+export function decidedIn(env: SpecRecordsEnv, conversationId: string): string | undefined {
+  const tickets = readStore(env.ticketStorePath).tickets
+  return listSpecRecords(env.projectHome).filter(({ id, conversationId: own, cameFrom }) => own === conversationId || cameFrom?.includes(conversationId) || tickets[String(id)]?.origin_conversation_id === conversationId)
+    .map(decidedAt).filter(at => at !== undefined).sort().pop()
 }
 
 /** What was defined in a conversation and goes on in another one, whose agent took it up: the last one to change first. */
@@ -253,6 +260,8 @@ export interface SpecSummary {
   /** Saved to be built, and its building could not start. */
   notStarted?: { reason: string; code?: string }
   delivery?: { prUrl?: string; withOpenFindings?: boolean }
+  /** When the person last decided what its agent may have asked them: what it had asked before is answered. */
+  decidedAt?: string
   /** What code alone says is missing before an Intent can be saved. */
   missing?: string[]
   /** An Intent: how its card stands, and which one the person has in front. */
@@ -268,12 +277,12 @@ export interface SpecSummary {
 }
 /** `notAccepted`: the criteria whose proof does not run on this computer, when that is known. `repositories`: the project's, that an Intent may have to name. */
 export function summarizeSpec(record: SpecRecord, notAccepted?: readonly string[], repositories?: readonly BuildableRepository[]): SpecSummary {
-  const criteria = activeCriteria(record), empty = toFillIn(record).length
+  const criteria = activeCriteria(record), empty = toFillIn(record).length, decided = decidedAt(record)
   return { id: record.id, state: record.state, ...(record.mode ? { mode: record.mode } : {}), ...(record.conversationId ? { conversationId: record.conversationId } : {}), title: record.title,
     criteria: { total: criteria.length, accepted: criteria.filter(criterion => criterion.accepted).length, proven: criteria.length - unprovenCriteria(record, notAccepted).length, judgement: criteria.filter(criterion => criterion.kind === 'judgement').length },
     decisions: decisionsInForce(record).length, ...(empty ? { toFillIn: empty } : {}), amendments: { applied: record.amendments.filter(item => item.state === 'applied').length, pending: pendingAmendments(record).length },
     marks: openMarks(record).length, findings: { open: openFindings(record).length, blocking: openFindings(record, true).length },
-    ...(record.stop ? { stop: record.stop } : {}), ...(record.state === 'saved' && record.notStarted ? { notStarted: { reason: record.notStarted.reason, ...(record.notStarted.code ? { code: record.notStarted.code } : {}) } } : {}), ...(record.delivery ? { delivery: { ...(record.delivery.prUrl ? { prUrl: record.delivery.prUrl } : {}), ...(record.delivery.withOpenFindings ? { withOpenFindings: true } : {}) } } : {}),
+    ...(record.stop ? { stop: record.stop } : {}), ...(record.state === 'saved' && record.notStarted ? { notStarted: { reason: record.notStarted.reason, ...(record.notStarted.code ? { code: record.notStarted.code } : {}) } } : {}), ...(record.delivery ? { delivery: { ...(record.delivery.prUrl ? { prUrl: record.delivery.prUrl } : {}), ...(record.delivery.withOpenFindings ? { withOpenFindings: true } : {}) } } : {}), ...(decided ? { decidedAt: decided } : {}),
     ...(record.state === 'intent' ? { missing: mechanicalProblems(record, repositories), intent: intentView(record, specHash, repositories), ...autoCheckSummary(record) } : {}) }
 }
 

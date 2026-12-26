@@ -6,7 +6,7 @@ import { newChain } from '../domain/spec-chain'
 import { PERSON } from '../domain/spec-history'
 import { newIntent, touch, type SpecRecord, type SpecState } from '../domain/spec-record'
 import { writeSpecChain, writeSpecRecord } from './spec-record-store'
-import { SpecNotFoundError, buildOfConversation, changeSpec, intentOfConversation, loadSpec, onBoard, specOfConversation, summarizeSpec, watchSpec, type SpecRecordsEnv } from './spec-records'
+import { SpecNotFoundError, buildOfConversation, changeSpec, decidedIn, intentOfConversation, loadSpec, onBoard, specOfConversation, summarizeSpec, watchSpec, type SpecRecordsEnv } from './spec-records'
 import { mutateStore } from './ticket-store'
 import { restoreTicket, softDeleteTicket } from './ticket-trash'
 
@@ -43,6 +43,23 @@ describe('the Spec a mission is about', () => {
     expect([specOfConversation(env, 'm')?.id, buildOfConversation(env, 'm'), specOfConversation(env, 'rail')?.id]).toEqual([1, undefined, 1])
     writeSpecChain(env.projectHome, newChain('K1', { name: 'A plan', specs: [1] }, id => ({ id, title: 'One', state: 'saved' }), () => undefined, '2026-12-18T10:00:00.000Z'))
     expect(specOfConversation(env, 'm')).toBeUndefined()
+  })
+})
+
+describe('what a person decided of the Specs of a mission', () => {
+  it('is the last yes, delivery or end of any of them, also once it is about none', () => {
+    const at = (hour: number): string => `2026-12-18T${hour}:00:00.000Z`
+    const now = (id: number, over: Partial<SpecRecord>): Array<string | undefined> => {
+      const record = writeSpecRecord(env.projectHome, { ...loadSpec(env, id).record, ...over })
+      return [summarizeSpec(record).decidedAt, ...['m', 'n', 'o', 'other'].map(mission => decidedIn(env, mission))]
+    }
+    spec(1, 'saved', 'n', { origin: 'm' }); spec(2, 'intent', 'n')
+    expect(now(1, { cameFrom: ['o'] })).toEqual([undefined, undefined, undefined, undefined, undefined])
+    expect(now(1, { agreed: { at: at(11), via: 'app', then: 'live' } })).toEqual([at(11), at(11), at(11), at(11), undefined])
+    expect(now(1, { state: 'delivered', delivery: { deliveredAt: at(12), commits: [] } as never })).toEqual([at(12), at(12), at(12), at(12), undefined])
+    expect(now(1, { state: 'closed', updatedAt: at(13) })).toEqual([at(13), at(13), at(13), at(13), undefined])
+    // Of another one of the same mission, later.
+    expect(now(2, { state: 'discarded', updatedAt: at(14) })).toEqual([at(14), at(13), at(14), at(13), undefined])
   })
 })
 

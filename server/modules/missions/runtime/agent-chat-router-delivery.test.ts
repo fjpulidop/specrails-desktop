@@ -36,6 +36,15 @@ function app(onPersonMessage?: (id: string) => void) {
   return server
 }
 
+describe('a question that they answered by another way', () => {
+  it('is told with the mission: since when, and nothing when they decided nothing', async () => {
+    const [asked, other] = [1, 2].map(() => createAgentConversation(db, { provider: 'claude', model: 'haiku' }).id) as [string, string], server = express()
+    server.use('/api/agent', createAgentChatRouter({ manager, desktopDb: db, answeredAt: id => id === asked ? '2026-12-22T11:00:00.000Z' : undefined }))
+    expect((await request(server).get(`/api/agent/conversations/${asked}`)).body.answeredAt).toBe('2026-12-22T11:00:00.000Z')
+    expect((await request(server).get(`/api/agent/conversations/${other}`)).body).not.toHaveProperty('answeredAt')
+  })
+})
+
 describe('mission plan reminder routes', () => {
   it('reads the defaults with nothing configured, changes one field, resets, and reports the mission in GET', async () => {
     const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })

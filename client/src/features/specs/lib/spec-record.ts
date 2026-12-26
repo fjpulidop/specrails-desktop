@@ -152,6 +152,8 @@ export interface SpecSummary {
   /** Saved, and its building is being started this way. */
   starting?: SpecMode
   delivery?: { prUrl?: string; withOpenFindings?: boolean }
+  /** When they last decided what its agent may have asked them: what it had asked before is answered. */
+  decidedAt?: string
   missing?: string[]
   /** Only while it is an Intent. */
   intent?: IntentView

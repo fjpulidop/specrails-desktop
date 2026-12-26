@@ -11,11 +11,12 @@ export function specRecord(over: Partial<SpecRecord> = {}): SpecRecord {
 }
 export function summaryOf(record: SpecRecord): SpecSummary {
   const active = record.criteria.filter((criterion) => !criterion.retiredBy), empty = toFillIn(record).length
+  const decided = [record.agreed?.at, record.delivery?.deliveredAt, record.state === 'closed' || record.state === 'discarded' ? record.updatedAt : undefined].filter((at) => at !== undefined).sort().pop()
   return { id: record.id, state: record.state, ...(record.mode ? { mode: record.mode } : {}), ...(record.conversationId ? { conversationId: record.conversationId } : {}), title: record.title,
     criteria: { total: active.length, accepted: active.filter((criterion) => criterion.accepted).length, proven: active.filter((criterion) => record.proofs.some((proof) => proof.criterionId === criterion.id)).length, judgement: active.filter((criterion) => criterion.kind === 'judgement').length },
     decisions: record.decisions.filter((decision) => !decision.replacedBy).length, ...(empty ? { toFillIn: empty } : {}), amendments: { applied: record.amendments.filter((item) => item.state === 'applied').length, pending: record.amendments.filter((item) => item.state === 'pending').length },
     marks: record.marks.filter((mark) => mark.state === 'open').length, findings: { open: record.findings.filter((finding) => finding.state === 'open').length, blocking: record.findings.filter((finding) => finding.state === 'open' && finding.blocking).length },
-    ...(record.stop ? { stop: record.stop } : {}) }
+    ...(record.stop ? { stop: record.stop } : {}), ...(decided ? { decidedAt: decided } : {}) }
 }
 export function standingOf(record: SpecRecord, over: Partial<SpecStanding> = {}): SpecStanding {
   return { record, summary: summaryOf(record), rules: { ...RULES, ...record.rules } as SpecRules, gaps: [], supervisor: { log: [] }, delivering: false, ...over }

@@ -106,6 +106,8 @@ type MissionMessage = MessageLike & { core_turn_id?: string; automatic?: string 
 
 interface MissionRead {
   conversation: Row; messages: MissionMessage[]; pending: Row[]; live: Row; session: Row | null; limitContinueAt: string | null
+  /** When the person last decided, by another way than writing here, what its agent may have asked them. */
+  answeredAt: string | null
   /** The delivery supervisor's view (what holds the input, the last heal); absent on an older server. */
   supervisor: Row | null
   /** The plan reminder settings (defaults unless the mission changed them); absent on an older server. */
@@ -226,6 +228,7 @@ function missionRead(body: Row): MissionRead {
     live: record(body.live),
     session: body.session ? record(body.session) : null,
     limitContinueAt: str(body.limitContinueAt),
+    answeredAt: str(body.answeredAt),
     supervisor: body.supervisor ? record(body.supervisor) : null,
     planReminder: body.planReminder ? record(body.planReminder) : null,
   }
@@ -556,7 +559,7 @@ function liveTail({ messages, live }: MissionRead): string | null {
 async function cardOf(ctx: V2CallContext, args: Row): Promise<{ id: string; ref: Ref; read: MissionRead; cards: MissionCard[]; card: MissionCard; row: ProjectRow | null }> {
   const { id, ref } = missionId(ctx, args)
   const read = await readMission(ctx, id)
-  const cards = projectCards(read.messages, { busy: read.live.isStreaming === true })
+  const cards = projectCards(read.messages, { busy: read.live.isStreaming === true, answeredAt: read.answeredAt })
   const wanted = parseCardId(args.cardId)
   const card = wanted ? cards.find((item) => item.id === args.cardId) : undefined
   if (!card) throw new V2ToolError('not_found', ctx.v2.t('missions.error.card_unknown', { card: String(args.cardId) }), { next: [{ tool: 'specrails_missions', args: { action: 'get', ref, fields: ['cards'] }, why: 'The mission cards and their ids.' }] })
@@ -635,7 +638,7 @@ async function decideCard(ctx: V2CallContext, args: Row): Promise<unknown> {
 async function cardPoint(ctx: V2CallContext, args: Row): Promise<ChoicePoint | null> {
   const { id, ref } = missionId(ctx, args)
   const read = await readMission(ctx, id)
-  const cards = projectCards(read.messages, { busy: read.live.isStreaming === true })
+  const cards = projectCards(read.messages, { busy: read.live.isStreaming === true, answeredAt: read.answeredAt })
   const card = cards.find((item) => item.id === args.cardId && item.pending)
   if (!card) return null
   const state = missionState(ctx, id, read, cards)
@@ -733,7 +736,7 @@ async function turnResult(ctx: V2CallContext, id: string, ref: Ref, response: Ro
       read = await readMission(ctx, id).catch(() => null)
     }
     if (read) {
-      const cards = projectCards(read.messages, { busy: read.live.isStreaming === true })
+      const cards = projectCards(read.messages, { busy: read.live.isStreaming === true, answeredAt: read.answeredAt })
       const pending = cards.filter((card) => card.pending)
       if (pending.length) data.pendingCards = pending.map(brief)
       const row = projectOfPin(ctx, read.conversation.pinned_project_id)
@@ -756,7 +759,7 @@ export async function missionTurnDigest(ctx: V2CallContext, conversationId: stri
   if (!read || read.live.isStreaming === true) return null
   const last = lastReplyOf(read)
   if (!last) return null
-  const pending = pendingOf(read, projectCards(read.messages, { busy: false }))
+  const pending = pendingOf(read, projectCards(read.messages, { busy: false, answeredAt: read.answeredAt }))
   return { reply: { messageId: last.id, at: minute(last.created_at), text: neutralize(clip(last.content, REPLY_CHARS)) }, ...(pending.length ? { pendingCards: pending.map(brief) } : {}) }
 }
 
@@ -796,7 +799,7 @@ async function mobileMission(ctx: V2CallContext, args: Row): Promise<unknown> {
   let state: DecisionState | undefined
   if (rich) {
     const read = missionRead(body)
-    const cards = projectCards(read.messages, { busy: read.live.isStreaming === true })
+    const cards = projectCards(read.messages, { busy: read.live.isStreaming === true, answeredAt: read.answeredAt })
     // The Spec this mission defines or builds: its state and what it still misses (the screen's Spec pill).
     const spec = await missionSpec(ctx, projectOfPin(ctx, read.conversation.pinned_project_id), id)
     state = missionState(ctx, id, read, cards, spec)
@@ -852,7 +855,7 @@ async function getMission(ctx: V2CallContext, args: Row): Promise<unknown> {
   const conversation = read.conversation
   const row = projectOfPin(ctx, conversation.pinned_project_id)
   const busy = read.live.isStreaming === true
-  const cards = projectCards(read.messages, { busy })
+  const cards = projectCards(read.messages, { busy, answeredAt: read.answeredAt })
   const sections = resolveFields(args, MISSION_SECTIONS)
   // The Spec this mission defines, has saved or builds (project-scoped; only for a pinned mission).
   const [spec, chain] = await Promise.all([missionSpec(ctx, row, id), missionChain(ctx, row, id)])
@@ -1426,7 +1429,7 @@ export const missionsTool = defineTool({
         const readValue = await readMission(ctx, id)
         const limit = openLimit(readValue.messages)
         const at = 'at' in optionsOf(args) ? optionsOf(args).at : limit?.resumeAt ?? null
-        return { effect: ctx.v2.t(at ? 'missions.preview.limit_continue' : 'missions.preview.limit_cancel', { at: String(at ?? '') }), refs: [ref], version: missionState(ctx, id, readValue, projectCards(readValue.messages, { busy: readValue.live.isStreaming === true, provider: String(readValue.conversation.provider ?? 'claude') })).version, ...(at ? { cost: { forecastUsd: missionForecast(ctx, id), runs: 1 } } : {}) }
+        return { effect: ctx.v2.t(at ? 'missions.preview.limit_continue' : 'missions.preview.limit_cancel', { at: String(at ?? '') }), refs: [ref], version: missionState(ctx, id, readValue, projectCards(readValue.messages, { busy: readValue.live.isStreaming === true, answeredAt: readValue.answeredAt, provider: String(readValue.conversation.provider ?? 'claude') })).version, ...(at ? { cost: { forecastUsd: missionForecast(ctx, id), runs: 1 } } : {}) }
       },
       handler: async (ctx, args) => {
         const { id, ref } = missionId(ctx, args)

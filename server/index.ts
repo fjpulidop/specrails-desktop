@@ -16,7 +16,7 @@ import { defaultGitRunner } from './worktree-manager'
 import type { BuildEnv } from './modules/harness/runtime/build-service'
 import { goOnWithWhatTheySaid } from './person-acts-host'
 import { buildEnvOf, buildStartDeps, buildingTitle, pullRequestsOf } from './project-router-tickets-build'
-import type { SpecChange } from './modules/specs/runtime/spec-records'
+import { decidedIn, type SpecChange } from './modules/specs/runtime/spec-records'
 import { summaryOf } from './modules/harness/runtime/intent-shown'
 import { resolveProjectTicketsPath } from './workspace-resolution'
 import { quotaResumeAt } from './modules/provider-quota/runtime/quota-reports'
@@ -1173,6 +1173,11 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
       const env = projectId ? harnessEnv(projectId) : null
       const change = projectId && env ? personJoined(env, conversationId) : undefined
       if (projectId && change) announceSpecChange(projectId, change)
+    },
+    // They agreed on the card, or delivered from another screen: what its agent had asked is answered.
+    answeredAt: (conversationId) => {
+      const projectId = getAgentConversation(registry.desktopDb, conversationId)?.pinned_project_id, env = projectId ? harnessEnv(projectId) : null
+      return env ? decidedIn(env, conversationId) : undefined
     },
     onPermanentlyDeleted: (id) => {
       missionDeletedForGood(registry.desktopDb, id)

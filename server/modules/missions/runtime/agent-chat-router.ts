@@ -77,6 +77,8 @@ interface AgentRouterDeps {
   fileSearch?: ReturnType<typeof createMissionFileSearch>
   /** Somebody wrote in a conversation (the app, the phone or their own MCP client), as opposed to a turn Specrails started itself. Never a reason to fail the send. */
   onPersonMessage?: (conversationId: string) => void
+  /** When the person last decided, by another way than writing here, what its agent may have asked them (ISO). */
+  answeredAt?: (conversationId: string) => string | undefined
 }
 
 /** Where `@file` looks: the Intent's worktrees while one is active, else the pinned project's repositories. */
@@ -486,8 +488,10 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
       res.status(404).json({ error: 'Unknown conversation' })
       return
     }
+    const answeredAt = deps.answeredAt?.(conversation.id)
     res.json({
       conversation,
+      ...(answeredAt ? { answeredAt } : {}),
       messages: withOpenableWork(desktopDb, decorateAgentInputMessages(desktopDb, listAgentMessages(desktopDb, conversation.id))),
       pendingMessages: manager.pendingMessages(conversation.id),
       live: manager.conversationLive(conversation.id),
