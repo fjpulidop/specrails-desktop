@@ -26,6 +26,7 @@ import { MISSION_ELSEWHERE } from '../../../modules/agents/runtime/mission-home'
 import { MOBILE_MISSION_LIST_MAX, automaticTurnOf, missionSnapshot, mobileAttachmentView, mobileMissionList, snapshotSince, type SentSnapshot } from '../../../modules/missions/runtime/mobile-view'
 import { parseMissionPlanRow } from '../../../modules/missions/runtime/mission-plan'
 import { asTurns, TELLS_THE_PERSON } from '../../../modules/missions/runtime/turn-rows'
+import { compareUrgency, inboxStateInput, readInbox } from './inbox'
 import { openLimit, parseCardId, projectCards, projectMissionState, replyFor, type MessageLike, type MissionCard, type MissionDeliveryHoldFacts, type MissionFacts } from '../projectors/mission-state'
 
 /**
@@ -264,6 +265,14 @@ async function missionSpec(ctx: V2CallContext, row: ProjectRow | null, id: strin
     return Number.isSafeInteger(specId) ? { ref: formatRef('spec', specId, row.slug), id: specId, state: String(body.state ?? ''), ...(goesOnIn && goesOnIn !== id ? { mission: missionRef(goesOnIn) } : {}), ...(plan ? { chain: formatRef('chain', plan, row.slug) } : {}), summary } : null
   } catch { return null }
 }
+/** What that Spec, or the plan the mission defined, waits for from the person: the most pressing thing the inbox has of this mission. The phone has its card there. */
+async function specWaits(ctx: V2CallContext, row: ProjectRow | null, id: string, read: MissionRead, spec: MissionSpec | null): Promise<MissionFacts['waits']> {
+  if (!row || !spec || read.live.isStreaming === true || read.conversation.elsewhere || ctx.sessionState?.companion === true) return null
+  try {
+    const [first] = (await readInbox(ctx)).items.filter((item) => item.projectId === row.id && item.conversationId === id && item.kind !== 'mission').sort(compareUrgency)
+    return first ? inboxStateInput(first, row.slug, ctx.v2.t) : null
+  } catch { return null }
+}
 const whatSpec = ({ ref, state, mission, chain }: MissionSpec): Pick<MissionSpec, 'ref' | 'state' | 'mission' | 'chain'> => ({ ref, state, ...(mission ? { mission } : {}), ...(chain ? { chain } : {}) })
 
 /**
@@ -289,11 +298,11 @@ const elsewhereField = (there: ReturnType<typeof elsewhereOf>): Row => there ? {
 /** What waits for the person in it. In one that another computer has it is decided there. */
 const pendingOf = (read: MissionRead, cards: readonly MissionCard[]): MissionCard[] => read.conversation.elsewhere ? [] : cards.filter((card) => card.pending)
 
-function missionState(ctx: V2CallContext, id: string, read: MissionRead, cards: MissionCard[], spec?: MissionSpec | null): DecisionState {
+function missionState(ctx: V2CallContext, id: string, read: MissionRead, cards: MissionCard[], spec?: MissionSpec | null, waits?: MissionFacts['waits']): DecisionState {
   return ctx.v2.state(projectMissionState({
     ref: missionRef(id), conversationId: id, updatedAt: String(read.conversation.updated_at ?? ''), archived: Boolean(read.conversation.archivedAt),
     busy: read.live.isStreaming === true, agentTurn: agentTurnOf(read), deliveryHold: deliveryHoldOf(read), networkWait: networkWaitOf(read), queued: read.pending.length, cards, limitContinueAt: read.limitContinueAt,
-    limit: openLimit(read.messages), spec: spec ? whatSpec(spec) : null, elsewhere: elsewhereOf(ctx, read.conversation), inProject: !!read.conversation.pinned_project_id,
+    limit: openLimit(read.messages), spec: spec ? whatSpec(spec) : null, waits, elsewhere: elsewhereOf(ctx, read.conversation), inProject: !!read.conversation.pinned_project_id,
   }))
 }
 
@@ -773,7 +782,8 @@ async function turnResult(ctx: V2CallContext, id: string, ref: Ref, response: Ro
       const pending = cards.filter((card) => card.pending)
       if (pending.length) data.pendingCards = pending.map(brief)
       const row = projectOfPin(ctx, read.conversation.pinned_project_id)
-      state = missionState(ctx, id, read, cards, await missionSpec(ctx, row, id))
+      const spec = await missionSpec(ctx, row, id)
+      state = missionState(ctx, id, read, cards, spec, await specWaits(ctx, row, id, read, spec))
     }
   }
   const summary = settled.status === 'replied'
@@ -892,7 +902,7 @@ async function getMission(ctx: V2CallContext, args: Row): Promise<unknown> {
   const sections = resolveFields(args, MISSION_SECTIONS)
   // The Spec this mission defines, has saved or builds (project-scoped; only for a pinned mission).
   const [spec, chain] = await Promise.all([missionSpec(ctx, row, id), missionChain(ctx, row, id)])
-  const state = missionState(ctx, id, read, cards, spec)
+  const state = missionState(ctx, id, read, cards, spec, await specWaits(ctx, row, id, read, spec))
   const live = new Set(busy ? [id] : [])
   const agentTurn = agentTurnOf(read)
   const supervisor = supervisorView(read)
@@ -1113,7 +1123,7 @@ export const missionsTool = defineTool({
         })
       },
     },
-    get: { ...read, doc: 'One mission: state (hold elsewhere: another computer has it, offer continue_here), last reply, pending cards, the open plan (steps not done: effective status, the agent\'s own when it differs, helpers per step, source, stale; supervisor.plan: a held or last reminder to update it), chain: the plan of Specs it defined (standing, done of total). fields: messages (newest first; automatic: Specrails wrote it, not the person, and about what; cursor pages older; options.after=<messageId> reads what followed), queue, cards, subagents, attachments, spec (the Spec it defines or builds: specrails_specs(record) reads and changes it), links (specs), resources, processes (dev servers and preview app URLs), plan (every step). options.view:"mobile" (Companion): the conversation screen as the phone renders it (last 200 messages whole, receipts, queue, live reply, plan, sub-agents; options.cards:"all" adds every card and the next steps; options.base=<snapshotId> sends only what changed, and options.state:"changed" the state only when it did).', handler: getMission },
+    get: { ...read, doc: 'One mission: state (needs_you or ready_for_review with the moves of its Spec or plan, when that waits for the person; hold elsewhere: another computer has it, offer continue_here), last reply, pending cards, the open plan (steps not done: effective status, the agent\'s own when it differs, helpers per step, source, stale; supervisor.plan: a held or last reminder to update it), chain: the plan of Specs it defined (standing, done of total). fields: messages (newest first; automatic: Specrails wrote it, not the person, and about what; cursor pages older; options.after=<messageId> reads what followed), queue, cards, subagents, attachments, spec (the Spec it defines or builds: specrails_specs(record) reads and changes it), links (specs), resources, processes (dev servers and preview app URLs), plan (every step). options.view:"mobile" (Companion): the conversation screen as the phone renders it (last 200 messages whole, receipts, queue, live reply, plan, sub-agents; options.cards:"all" adds every card and the next steps; options.base=<snapshotId> sends only what changed, and options.state:"changed" the state only when it did).', handler: getMission },
     create: {
       // With the person's message it starts working in the same call (a turn: the send's tier and confirmation).
       tier: (args) => str(args.message) ? 'ai-spawn' : 'write',

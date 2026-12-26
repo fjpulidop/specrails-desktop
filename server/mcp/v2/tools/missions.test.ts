@@ -71,6 +71,8 @@ let liveTurns: Map<string, Row>
 let workCalls: Map<string, Row[]>
 /** The Spec each mission defines or builds (`GET /projects/:id/conversations/:id/spec`). */
 let missionSpecs: Map<string, Row>
+/** What the app's inbox has. */
+let inboxItems: Row[] = []
 /** The plan of several Specs each mission defined (`GET /projects/:id/conversations/:id/plan`). */
 let missionPlans: Map<string, Row>
 /** Automatic session renewal: what the coordinator reports and the forces it received. */
@@ -179,7 +181,7 @@ function stubProjectRoutes(): Router {
 beforeEach(async () => {
   fs.mkdirSync(testHome, { recursive: true })
   renewalFake = { state: null, outcome: { status: 'none', reason: 'no-session' }, forces: [] }
-  busy = new Set(); queue = new Map(); sent = []; replyMode = 'reply'; streaming = ''; missionSpecs = new Map(); missionPlans = new Map()
+  busy = new Set(); queue = new Map(); sent = []; replyMode = 'reply'; streaming = ''; missionSpecs = new Map(); missionPlans = new Map(); inboxItems = []
   stops = []; waits = []; howItStops = 'stopped'
   agentTurns = new Set(); liveTurns = new Map(); workCalls = new Map(); supervisors = new Map(); networkWaits = new Map(); networkActions = []; reminders = new Map(); reminderPatches = []
   h = createHarness()
@@ -201,6 +203,7 @@ beforeEach(async () => {
   }))
   app.use('/api/agent', createAgentChatRouter({ manager, desktopDb: h.db }))
   app.use('/api/projects', stubProjectRoutes())
+  app.get('/api/inbox', (_req, res) => { res.json({ items: inboxItems, projects: [], generatedAt: '2026-12-19T10:00:00Z' }) })
   await new Promise<void>((resolve) => { server = app.listen(0, '127.0.0.1', () => resolve()) })
   h.ctx.desktopPort = (server.address() as AddressInfo).port
   h.ctx.sessionState = { activeProjectId: 'p1', sessionKey: 'session-a', external: true } as never
@@ -803,6 +806,29 @@ describe('specrails_missions: get, cards and links', () => {
     const plain = await missions({ action: 'get', ref: `mission:${mission()}` })
     expect(plain.envelope.data.spec).toBeUndefined()
     expect(plain.envelope.state.offers.map((offer: Row) => offer.id)).not.toContain('spec')
+  })
+
+  it('waits for the person when its Spec does, as the inbox says, with the moves of that Spec', async () => {
+    const id = mission(), other = mission(), asks = { stage: 'ready', asks: 0 }
+    const item = (conversationId: string, kind: string, more: Row): Row => ({ id: `p1:${kind}:7`, projectId: 'p1', projectName: 'Shop API', kind, title: 'Dark mode', detail: null, at: '2026-12-19T10:00:00Z', version: 'v1', action: 'open-spec', subjectId: '7', specId: 7, conversationId, ...more })
+    missionSpecs.set(id, { id: 7, state: 'intent', summary: { id: 7, state: 'intent', title: 'Dark mode', intent: asks } })
+    inboxItems = [item(other, 'amendment', { amendment: { id: 'A1', change: 'retired', criterionId: 'C1', reason: 'r' } }), item(id, 'intent', { intent: asks })]
+    const stateOf = async (args: Row): Promise<Row> => (await missions({ ref: `mission:${id}`, ...args })).envelope.state
+    for (const args of [{ action: 'get' }, { action: 'send', message: 'And in the settings too.' }]) {
+      const state = await stateOf(args)
+      expect(state, String(args.action)).toMatchObject({ status: 'needs_you', recommended: 'agree.live', hold: { kind: 'intent', reason: 'It is ready and waits for your yes.' } })
+      expect(state.offers.map((offer: Row) => offer.id)).toEqual(['agree.live', 'agree.alone', 'agree.save', 'auto_check', 'send', 'spec'])
+      expect(state.offers[0]).toMatchObject({ needsConfirm: true, call: { args: { ref: 'spec:shop-api/7', options: { op: 'agree', then: 'live' } } } })
+    }
+    missionSpecs.set(id, { id: 7, state: 'building', summary: { id: 7, state: 'building', title: 'Dark mode' } })
+    inboxItems = [item(id, 'delivery', { delivery: { waits: 'word' } })]
+    expect(await stateOf({ action: 'get' })).toMatchObject({ status: 'ready_for_review', recommended: 'deliver' })
+    // The phone has the card of its Spec on that screen.
+    h.ctx.sessionState = { ...h.ctx.sessionState, companion: true } as never
+    expect(await stateOf({ action: 'get', fields: ['cards'] })).toMatchObject({ status: 'succeeded' })
+    h.ctx.sessionState = { ...h.ctx.sessionState, companion: false } as never
+    busy.add(id)
+    expect(await stateOf({ action: 'get' })).toMatchObject({ status: 'running' })
   })
 
   it('tells how far the plan it defined is, also once it is finished', async () => {

@@ -200,6 +200,8 @@ export interface MissionFacts {
   inProject?: boolean
   /** The Spec the mission defines or builds (`specrails_specs(record)` reads it), when it has one. `mission`: the other one it goes on in, and `chain`: with the whole plan it is a step of. */
   spec?: { ref: Ref; state: string; mission?: Ref; chain?: Ref } | null
+  /** What that Spec, or the plan it defined, waits for from the person, as the inbox has it: their yes, an answer, their word to deliver. */
+  waits?: DecisionStateInput | null
   /** Another of the person's computers has it (agents/runtime/mission-home.ts): here it is only read, until it is continued here. */
   elsewhere?: { computer: string; workingSince: string | null; coming: boolean } | null
 }
@@ -261,6 +263,12 @@ export function projectMissionState(input: MissionFacts): DecisionStateInput {
     if (facts.limitContinueAt) offers.push({ id: 'limit.cancel', labelKey: 'missions.offer.limit_cancel', call: self('limit_continue', { options: { at: null } }) })
     else if (facts.limit.resumeAt) offers.push({ id: 'limit.continue', labelKey: 'missions.offer.limit_continue', labelParams: { at: facts.limit.resumeAt }, call: self('limit_continue', { options: { at: facts.limit.resumeAt } }) })
   }
+  // With nobody at work in it and nothing else in the way, it waits for what its Spec waits for.
+  const waits = facts.busy || facts.archived || network || facts.limit || pending.length ? null : facts.waits ?? null
+  if (waits) {
+    offers.push(...waits.offers.filter(({ id }) => id !== 'open'))
+    recommended = waits.recommended ?? null
+  }
   if (facts.archived) {
     offers.push({ id: 'unarchive', labelKey: 'missions.offer.unarchive', call: self('unarchive') })
   } else {
@@ -275,7 +283,7 @@ export function projectMissionState(input: MissionFacts): DecisionStateInput {
   const needsYou = pending.length > 0 && !facts.busy
   const status: CanonicalStatus = facts.busy ? 'running'
     : network ? (network.mode === 'manual' ? 'blocked' : network.paused ? 'paused' : 'waiting')
-      : facts.limit && !facts.limitContinueAt ? 'blocked' : needsYou ? 'needs_you' : facts.limitContinueAt ? 'waiting' : 'succeeded'
+      : facts.limit && !facts.limitContinueAt ? 'blocked' : needsYou ? 'needs_you' : facts.limitContinueAt ? 'waiting' : waits ? waits.status : 'succeeded'
   let hold: HoldDraft | null = null
   if (network) hold = {
     kind: 'network',
@@ -288,6 +296,7 @@ export function projectMissionState(input: MissionFacts): DecisionStateInput {
     ? { kind: 'quota', reasonKey: 'missions.hold.limit_scheduled', params: { at: facts.limitContinueAt }, since: facts.limit.at, resumeAt: facts.limitContinueAt }
     : { kind: 'quota', reasonKey: facts.limit.resumeAt ? 'core.hold.provider_limit_until' : 'core.hold.provider_limit', params: { at: facts.limit.resumeAt ?? '' }, since: facts.limit.at, resumeAt: facts.limit.resumeAt }
   else if (needsYou) hold = { kind: 'question', reasonKey: 'missions.hold.cards', params: { count: pending.length }, since: pending[0].at }
+  else if (waits) hold = waits.hold ?? null
   else if (facts.busy && facts.deliveryHold) hold = { kind: 'input', code: facts.deliveryHold.kind, reasonKey: DELIVERY_HOLD_KEYS[facts.deliveryHold.kind], params: { count: facts.deliveryHold.queued ?? facts.queued }, since: facts.deliveryHold.since }
   return {
     status,
@@ -295,7 +304,7 @@ export function projectMissionState(input: MissionFacts): DecisionStateInput {
     hold,
     offers,
     recommended,
-    versionFacts: { u: facts.updatedAt, q: facts.queued, c: pending.map((card) => card.id), l: facts.limitContinueAt, a: input.agentTurn === true, h: facts.deliveryHold?.kind ?? null, n: network ? `${network.mode}:${network.paused}` : null, s: facts.spec?.state ?? null },
+    versionFacts: { u: facts.updatedAt, q: facts.queued, c: pending.map((card) => card.id), l: facts.limitContinueAt, a: input.agentTurn === true, h: facts.deliveryHold?.kind ?? null, n: network ? `${network.mode}:${network.paused}` : null, s: facts.spec?.state ?? null, ...(waits ? { w: waits.versionFacts } : {}) },
   }
 }
 
