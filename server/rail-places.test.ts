@@ -10,7 +10,7 @@ import { presentIntent } from './modules/harness/runtime/intent-service'
 import { fresh, writeRailState, type RailState } from './modules/harness/runtime/rail-supervisor'
 import { agree } from './modules/specs/domain/intent-card'
 import { PERSON } from './modules/specs/domain/spec-history'
-import { startBuilding, stopBuilding, type SpecMode } from './modules/specs/domain/spec-record'
+import { markDelivered, startBuilding, stopBuilding, type SpecMode } from './modules/specs/domain/spec-record'
 import { changeSpec } from './modules/specs/runtime/spec-records'
 import { softDeleteTicket } from './modules/specs/runtime/ticket-trash'
 
@@ -49,4 +49,12 @@ it('leaves the place of what stopped, finished or went to the trash to the next 
   built('Import the customers', { started: true, finished: true })
   softDeleteTicket(PERSON, env.ticketStorePath, built('Send the invoice', { started: true }))
   expect(places(1)).toEqual({ running: 0, most: 1 })
+})
+
+it('counts a delivered one only while its pull request may still need it, also before anybody writes down that it finished', () => {
+  const deliver = (id: number, prUrl?: string): unknown => changeSpec(PERSON, env, id, (record, at) => markDelivered(record, { branch: `spec/${id}`, commit: 'sha1', ...(prUrl ? { prUrl } : {}) }, at))
+  deliver(built('Export the customers', { started: true }))
+  expect(places(2)).toEqual({ running: 0, most: 2 })
+  deliver(built('Import the customers', { started: true }), 'https://example.test/pr/2')
+  expect(places(2)).toEqual({ running: 1, most: 2 })
 })

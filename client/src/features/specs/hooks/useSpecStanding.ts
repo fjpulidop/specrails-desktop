@@ -45,7 +45,9 @@ export function useSpecStanding(projectId: string | null, specId: number | null)
   useEffect(() => {
     if (!projectId || specId === null) return
     registerHandler(handlerId, (raw) => {
-      if (isSpecRecordUpdated(raw) && raw.projectId === projectId && raw.ticketId === specId) void specStandingStore.refresh(projectId, specId)
+      if (!isSpecRecordUpdated(raw) || raw.projectId !== projectId || raw.ticketId !== specId) return
+      specStandingStore.moved(projectId, specId, raw.summary.state)
+      void specStandingStore.refresh(projectId, specId)
     })
     return () => unregisterHandler(handlerId)
   }, [projectId, specId, handlerId, registerHandler, unregisterHandler])

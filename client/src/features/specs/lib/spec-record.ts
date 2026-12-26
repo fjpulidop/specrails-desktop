@@ -216,6 +216,8 @@ export interface SpecStanding {
   usage?: SpecUsage
   lastVerification?: LastVerification
   standing?: RailStanding
+  /** What it is by now, as the news of its change said: all the rest is from before, until it is read again. */
+  now?: SpecState
   delivering: boolean
   /** An Intent: something in it has not been read by Auto Check (all of it, or what changed since). */
   unread?: boolean
