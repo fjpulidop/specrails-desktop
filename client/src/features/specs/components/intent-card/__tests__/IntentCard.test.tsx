@@ -347,6 +347,14 @@ describe('what they decide on it', () => {
     await waitFor(() => expect(items(calls)).toEqual([{ decision: 'D1', turn: true }, { decision: 'D1', back: true }, { decision: 'D1', instead: 'In the header of the list' }]))
   })
 
+  it('is also what they asked for in words before anybody decided it: it says so, and needs no reason of the agent', async () => {
+    await card(intentStanding(intentRecord({ decisions: [...intentRecord().decisions, { id: 'D3', text: 'The file has no phone numbers.', reason: '', at: '1', by: 'person', defining: true }] })))
+    expect(texts('spec-intent-decision')[2]).toBe('The file has no phone numbers. As you asked')
+    open('spec-intent-decision', 2)
+    expect(line('spec-intent-decision', 2).queryByText('Why')).not.toBeInTheDocument()
+    expect(line('spec-intent-decision', 2).getByTestId('spec-intent-other-way')).toBeInTheDocument()
+  })
+
   it('is also what does not wait for them: it is said with the rest that was decided, and answered there', async () => {
     const left = { question: 'Where does the code go?', changes: 'It decides who maintains it.', delegated: true }
     const taken = { question: 'How long is the file kept?', options: [{ text: 'It is not kept', recommended: true as const }, { text: 'Thirty days' }], answer: 'It is not kept', settledBy: 'recommended' as const }
