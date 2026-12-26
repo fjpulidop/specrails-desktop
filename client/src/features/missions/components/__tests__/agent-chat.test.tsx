@@ -361,6 +361,19 @@ describe('AgentMessage', () => {
     expect(mockOpenWebView).toHaveBeenCalledWith('https://specrails.dev/docs')
   })
 
+  it('writes the words of a link while its address is still coming, and the same words become the link', () => {
+    const { rerender } = render(<AgentMessage role="assistant" content="I read [cancel.ts](/work/shop/src/bookings/can" streaming />)
+    const words = screen.getByText('cancel.ts')
+    expect(words.closest('p')).toHaveTextContent('I read cancel.ts')
+    expect(screen.queryByRole('link')).toBeNull()
+    expect(words).not.toHaveAttribute('target')
+    rerender(<AgentMessage role="assistant" content="I read [cancel.ts](/work/shop/src/bookings/cancel.ts) and" streaming />)
+    const link = screen.getByRole('link', { name: 'cancel.ts' })
+    expect(link).toHaveAttribute('href', '/work/shop/src/bookings/cancel.ts')
+    // Nothing was put in the place of another thing.
+    expect(link).toBe(words)
+  })
+
   it('copies the content to the clipboard on click', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     vi.stubGlobal('navigator', { clipboard: { writeText } })

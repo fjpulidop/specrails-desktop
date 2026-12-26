@@ -143,8 +143,9 @@ first word the id of the row that it becomes, so it is one element from then on:
   The end changes nothing: what is left goes on coming out. [`text-flow.ts`](lib/text-flow.ts) keeps the order, one thing after
   another. Whole at once: what was there when the mission was opened, a window that nobody sees, less motion.
 - **Markdown that is being written** ([`live-markdown.ts`](lib/live-markdown.ts), pure): a mark whose meaning is not known yet is held
-  back and one that is open is closed, so nothing painted is taken back. Only the last chunk is parsed again
-  ([`stream-markdown-blocks.ts`](lib/stream-markdown-blocks.ts)); a long list has several.
+  back and one that is open is closed, so nothing painted is taken back. The words of a link are read while its address comes, and then
+  they are the link. Only the last chunk is parsed again ([`stream-markdown-blocks.ts`](lib/stream-markdown-blocks.ts)); a long list has
+  several.
 - **The line of work** ([`TurnLines`](components/TurnLines.tsx), words in [`turn-work.ts`](lib/turn-work.ts)): `Read 4 files · ran 3
   commands · 1 failed · 34s`, with colour only for what failed, and while a call runs, what it is
   ([`tool-label.ts`](lib/tool-label.ts)). Sub-agents are told by their card ([`placeSubagents`](lib/mission-sessions.ts)), so the line

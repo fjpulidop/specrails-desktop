@@ -10,6 +10,7 @@ const HARD = `# What changed
 The checkout has **three *new* checks** and a [guide](https://example.com/a_b_c) for \`pay()\`; 2 * 3 * 4 stays, and so do snake_case_names and [1, 2].
 
 - [ ] one **bold item** with \`code **not bold**\`
+- [1. Start](#1-start "The *first* step"), **[Go](https://example.com/Go_(game)#rules) and [\`pay.ts\`](/repo/src/pay.ts)**, item[2](the second one)
 - [x] two ~~old~~
   1. nested __strong__
   2. \`\`a \` tick\`\`
@@ -52,8 +53,12 @@ describe('markdown that is still being written', () => {
   it('never shows a raw mark, nor a word that has to be taken back when the rest arrives', () => {
     const finished = wordsOf(HARD)
     const wrong: string[] = []
+    let before = ''
     for (let end = 1; end < HARD.length; end++) {
-      const seen = wordsOf(paintable(HARD.slice(0, end)))
+      const painted = paintable(HARD.slice(0, end))
+      if (painted === before) continue
+      before = painted
+      const seen = wordsOf(painted)
       if (!finished.startsWith(seen.replace(/ ?\[code\]$/, ''))) wrong.push(`${JSON.stringify(HARD.slice(Math.max(0, end - 20), end))} is seen as ${JSON.stringify(seen.slice(-30))}`)
     }
     expect(wrong).toEqual([])

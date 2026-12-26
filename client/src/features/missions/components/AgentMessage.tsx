@@ -51,7 +51,7 @@ export const MISSION_MARKDOWN_CLASS = cn(
   '[&_h3]:mt-4 [&_h3]:mb-1.5 [&_h3]:text-sm [&_h3]:font-semibold',
   '[&_strong]:font-semibold [&_strong]:text-foreground',
   '[&_em]:italic',
-  '[&_a]:text-accent-info [&_a]:underline [&_a]:underline-offset-2',
+  '[&_a[href]]:text-accent-info [&_a[href]]:underline [&_a[href]]:underline-offset-2',
   '[&_ul]:my-3 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:my-3 [&_ol]:list-decimal [&_ol]:pl-5 [&_li]:my-1',
   // Two parts of a list that is written in chunks (`splitStreamedMarkdown`) are as close as two of its items.
   '[&_ul+ul]:mt-0 [&_ul:has(+ul)]:mb-0 [&_ol+ol]:mt-0 [&_ol:has(+ol)]:mb-0',
@@ -650,6 +650,8 @@ export function AgentMessage({ role, content, createdAt, streaming, isLast, isLa
           </AgentRefChip>
         )
       }
+      // Its address is still coming: its words are read already, and this same element becomes the link.
+      if (!href) return <a>{children}</a>
       return (
         <a
           href={href}
@@ -657,7 +659,7 @@ export function AgentMessage({ role, content, createdAt, streaming, isLast, isLa
           rel="noreferrer"
           data-agent-interactive
           onClick={(e) => {
-            if (canOpenWebView && typeof href === 'string' && /^https?:\/\//i.test(href)) {
+            if (canOpenWebView && /^https?:\/\//i.test(href)) {
               e.preventDefault()
               e.stopPropagation()
               openWebView(href)
