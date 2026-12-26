@@ -9,7 +9,7 @@
   "loading": "Nutzung wird geladen…",
   "loadFailed": "Aktualisierung fehlgeschlagen. Erneut versuchen.",
   "unknown": "Nutzung nicht verfügbar",
-  "used": "{{value}}% genutzt",
+  "used": "{{value}} % genutzt",
   "updated": "Aktualisiert {{time}}",
   "stale": "Veraltet",
   "resets": "Zurücksetzung {{time}}",
@@ -20,7 +20,7 @@
   "dataDetails": "Datendetails",
   "observed": "Letzte erfolgreiche Aktualisierung: {{time}}",
   "source": "Quelle: {{source}}",
-  "accountWide": "Enthält Aktivität außerhalb von Specrails. Jedes Zeitfenster hat ein eigenes Limit.",
+  "accountWide": "Enthält Aktivität außerhalb von Specrails. Jeder Zeitraum hat ein eigenes Limit.",
   "details": "Details anzeigen",
   "refreshing": "Nutzung wird aktualisiert…",
   "ready": "Nutzung aktualisiert",
@@ -30,7 +30,7 @@
     "session": "5 Stunden",
     "weekly": "7 Tage",
     "monthly": "30 Tage",
-    "window": "Zeitfenster"
+    "window": "Zeitraum"
   },
   "issues": {
     "cli-missing": "CLI nicht erkannt",

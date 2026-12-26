@@ -15,7 +15,7 @@ import type { TicketCreatedMessage } from './types'
 import { attachmentManager } from './attachment-manager'
 import { announceChain } from './person-acts-host'
 import { buildEnvOf } from './project-router-tickets-build'
-import { refusedElsewhere, requireTicketIdParam, stopFirst } from './project-router-tickets-shared'
+import { announceSpec, refusedElsewhere, requireTicketIdParam, stopFirst } from './project-router-tickets-shared'
 import type { ProjectRoutesDeps } from './project-router-helpers'
 import { specStateEffects } from './spec-state-effects'
 import { changeAuthor } from './caller'
@@ -33,7 +33,8 @@ function tellItsChain(context: ReturnType<ProjectRoutesDeps['ctx']>, env: BuildE
  */
 export function trashTicket(deps: ProjectRoutesDeps, req: Request, id: number): ReturnType<typeof softDeleteTicket> {
   const context = deps.ctx(req), author = changeAuthor(req), env = envOf(deps, req)
-  if (onBoard(env)({ id })) stopFirst(context, env, author, id, CARD_DELETED)
+  const stopped = onBoard(env)({ id }) ? stopFirst(context, env, author, id, CARD_DELETED) : undefined
+  if (stopped) announceSpec(context, env, stopped)
   const result = softDeleteTicket(author, env.ticketStorePath, id)
   if (result && !result.alreadyTrashed) tellItsChain(context, env, id)
   return result

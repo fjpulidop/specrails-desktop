@@ -23,7 +23,7 @@ Talking to the agent is the main way to work with Specrails. This page covers wh
 - **Rename:** double-click the name in the sidebar.
 - **Filter:** the icon beside **Projects** shows **All**, **Active** (working right now) or **Archived** missions.
 - **Favorites:** **Add to favorites** keeps a mission at the top. Your phone shows [the same favorites](../integrations/4-mobile-companion.md).
-- **Archive** keeps a finished mission read-only until you **Restore** it. Deleted missions stay in **Recently deleted** for 30 days.
+- **Archive** keeps a finished mission read-only until you **Restore** it. The deleted missions of a project stay in its **Recently deleted** for 30 days.
 
 Select text in a mission to use it again: **Ask about this** (a side question that is not saved), **Add to mission** or **Start a separate mission**.
 

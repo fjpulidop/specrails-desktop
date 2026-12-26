@@ -55,7 +55,7 @@
     "costUnavailableTooltip": "O fornecedor concluiu estas invocações, mas não forneceu telemetria suficiente para determinar o custo.",
     "trackingStarted": "Registo iniciado em {{date}}",
     "trackingStartedFallback": "O registo começa na primeira invocação",
-    "emptyState": "Ainda não há invocações para esta janela de filtros.",
+    "emptyState": "Ainda não há invocações neste período.",
     "segmentTitle": "{{label}}: {{value}}",
     "apiEquivalent": "Estimativa equivalente em API",
     "statInvocations": "Invocações",
@@ -82,7 +82,7 @@
   "providerCard": {
     "title": "Por fornecedor",
     "description": "<tilde>~</tilde> = estimado com preços locais.",
-    "noCost": "Ainda não há custo registado nesta janela.",
+    "noCost": "Ainda não há custo registado neste período.",
     "segmentTitle": "{{label}}: {{value}} ({{count}})",
     "costUnavailable": "custo indisponível",
     "costUnavailableTooltip": "Este fornecedor foi executado, mas não forneceu telemetria suficiente para determinar o custo.",

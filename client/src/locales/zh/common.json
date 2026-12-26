@@ -30,7 +30,7 @@
   },
   "starting": {
     "title": "正在准备你的任务和项目",
-    "body": "更新后第一次打开时，如果任务很多，可能需要几分钟。你无需进行任何操作，Specrails 会自动打开。"
+    "body": "更新后第一次打开时，如果任务很多，可能需要一些时间。你无需进行任何操作，Specrails 会自动打开。"
   },
   "runState": {
     "queued": "等待开始",
@@ -102,6 +102,7 @@
     }
   },
   "estimated": "估算",
+  "labelled": "{{label}}：{{value}}",
   "help": {
     "learnMore": "了解更多",
     "learnMoreAbout": "了解更多：{{topic}}",

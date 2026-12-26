@@ -26,4 +26,4 @@ Survolez l'accusé pour son explication. Une réponse ultérieure du modèle ne 
 
 Tapez **/** au début de la zone de message pour les commandes : `/model`, `/effort`, `/plan`, `/compact` (ou `/fresh`), `/interrupt`, `/steer`, `/queue`, `/cost` et `/help`. Tout autre texte commençant par **/** est envoyé à l'agent tel que vous l'avez tapé. Tapez **@** pour mentionner un fichier ou une Spec : `@spec:` et `@file:` restreignent la liste, et les lettres doivent seulement être dans l'ordre (`@agcomp` trouve `AgentComposer.tsx`).
 
-Pendant que l'agent travaille, chaque appel d'outil apparaît comme une ligne avec sa durée ; sélectionnez-la pour voir l'entrée et la sortie complètes. Les modifications de fichiers affichent leurs changements en ligne.
+Pendant que l'agent travaille, ce qu'il écrit s'affiche à mesure qu'il l'écrit, et ce qu'il fait entre deux textes tient sur une seule ligne : ce qu'il a lu, exécuté et modifié, et le temps que cela a pris. Ouvrez-la pour voir chaque étape avec son entrée et sa sortie. Les modifications de fichiers y affichent leurs changements.

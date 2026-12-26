@@ -355,7 +355,7 @@
       "toggleLeftSidebar": "Mostra/nascondi barra laterale sinistra",
       "toggleTerminal": "Mostra/nascondi pannello terminale",
       "toggleAgent": "Mostra/nascondi chat dell'agente",
-      "navigateProjectPage": "Vai alla pagina del progetto (Board/Statistiche/Impostazioni)",
+      "navigateProjectPage": "Vai a una pagina del progetto: Board, Statistiche, Codice, Integrazioni, Impostazioni",
       "switchProject": "Passa al progetto per posizione",
       "paletteJumpBackIn": "Aprire una riga di «Riprendi» con la palette ⌘K aperta",
       "goDashboard": "Vai alla Board",

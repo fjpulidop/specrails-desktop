@@ -580,32 +580,61 @@ function contentHitsFts(db: DbInstance, query: string, limit: number): ContentHi
     .all(MARK_START, MARK_END, ftsPhrase(query), limit) as ContentHitRow[]
 }
 
-/** `upto`: only in the messages up to that number. */
-function contentHitsSubstring(db: DbInstance, query: string, limit: number, upto = Number.MAX_SAFE_INTEGER): ContentHitRow[] {
-  const escaped = query.replace(/[\\%_]/g, (c) => `\\${c}`)
+const likeQuery = (query: string): string => `%${query.replace(/[\\%_]/g, (c) => `\\${c}`)}%`
+
+function markedHit(row: { conversation_id: string; message_id: string; content: string }, query: string): ContentHitRow {
+  const needle = query.toLowerCase(), at = row.content.toLowerCase().indexOf(needle)
+  const marked = at < 0
+    ? row.content
+    : row.content.slice(0, at) + MARK_START + row.content.slice(at, at + needle.length) + MARK_END + row.content.slice(at + needle.length)
+  return { conversation_id: row.conversation_id, message_id: row.message_id, marked }
+}
+
+function contentHitsSubstring(db: DbInstance, query: string, limit: number): ContentHitRow[] {
   const rows = db
     .prepare(
       `SELECT conversation_id, id AS message_id, content
        FROM agent_messages
-       WHERE rowid <= ? AND role IN ('user', 'assistant') AND content LIKE ? ESCAPE '\\'
+       WHERE role IN ('user', 'assistant') AND content LIKE ? ESCAPE '\\'
        ORDER BY created_at DESC, rowid DESC
        LIMIT ?`,
     )
-    .all(upto, `%${escaped}%`, FALLBACK_SCAN_ROWS) as Array<{ conversation_id: string; message_id: string; content: string }>
+    .all(likeQuery(query), FALLBACK_SCAN_ROWS) as Array<{ conversation_id: string; message_id: string; content: string }>
   const seen = new Set<string>()
   const hits: ContentHitRow[] = []
-  const needle = query.toLowerCase()
   for (const row of rows) {
     if (seen.has(row.conversation_id)) continue
     seen.add(row.conversation_id)
-    const at = row.content.toLowerCase().indexOf(needle)
-    const marked = at < 0
-      ? row.content
-      : row.content.slice(0, at) + MARK_START + row.content.slice(at, at + needle.length) + MARK_END + row.content.slice(at + needle.length)
-    hits.push({ conversation_id: row.conversation_id, message_id: row.message_id, marked })
+    hits.push(markedHit(row, query))
     if (hits.length >= limit) break
   }
   return hits
+}
+
+/** How many of the messages that are not in the index are read at a time: a few milliseconds of work. */
+const LEFT_AT_A_TIME = 500
+
+/** What is said in the messages that are not in the index yet, from the newest back, a few at a time. */
+async function contentHitsLeft(db: DbInstance, query: string, limit: number, signal?: AbortSignal): Promise<ContentHitRow[]> {
+  const hits = new Map<string, ContentHitRow>()
+  let from = searchIndexLeft(db)
+  while (from !== null && hits.size < limit) {
+    const rows = db
+      .prepare(
+        `SELECT rowid AS at, conversation_id, id AS message_id,
+                CASE WHEN role IN ('user', 'assistant') AND content LIKE ? ESCAPE '\\' THEN content END AS content
+         FROM agent_messages WHERE rowid <= ? ORDER BY rowid DESC LIMIT ?`,
+      )
+      .all(likeQuery(query), from, LEFT_AT_A_TIME) as Array<{ at: number; conversation_id: string; message_id: string; content: string | null }>
+    for (const { content, ...row } of rows) if (content !== null && !hits.has(row.conversation_id)) hits.set(row.conversation_id, markedHit({ ...row, content }, query))
+    if (rows.length < LEFT_AT_A_TIME) break
+    await new Promise<void>((resolve) => { setImmediate(resolve) })
+    if (signal?.aborted || !db.open) break
+    // The ones that went into the index meanwhile are found there.
+    const left = searchIndexLeft(db)
+    from = left === null ? null : Math.min(left, rows[rows.length - 1].at - 1)
+  }
+  return [...hits.values()]
 }
 
 /**
@@ -613,8 +642,9 @@ function contentHitsSubstring(db: DbInstance, query: string, limit: number, upto
  * Returns at most `limit` conversations, one row each: title matches first
  * (newest first), then content matches by relevance. `system` rows (the
  * app-authored PR-decision envelopes) never match. An empty query yields [].
+ * `left`: what was found out of the index, which goes after what is in it.
  */
-export function searchAgentConversations(db: DbInstance, rawQuery: string, limit = MISSION_SEARCH_DEFAULT_LIMIT): MissionSearchHit[] {
+export function searchAgentConversations(db: DbInstance, rawQuery: string, limit = MISSION_SEARCH_DEFAULT_LIMIT, left: ContentHitRow[] = []): MissionSearchHit[] {
   const query = rawQuery.trim()
   if (!query) return []
   const cap = Math.max(1, Math.min(MISSION_SEARCH_MAX_LIMIT, Math.floor(limit)))
@@ -627,10 +657,9 @@ export function searchAgentConversations(db: DbInstance, rawQuery: string, limit
   const folded = foldSearchText(query)
   const titleHits = conversations.filter((c) => c.title && foldSearchText(c.title).includes(folded))
 
-  const most = cap + titleHits.length, left = searchIndexLeft(db)
-  const contentRows = [...query].length < TRIGRAM_MIN_CHARS ? contentHitsSubstring(db, query, most)
-    // What an earlier version left and is not in the index yet is read one by one: nothing is missing meanwhile.
-    : [...contentHitsFts(db, query, most), ...(left === null ? [] : contentHitsSubstring(db, query, most, left))]
+  const contentRows = [...query].length >= TRIGRAM_MIN_CHARS
+    ? [...contentHitsFts(db, query, cap + titleHits.length), ...left]
+    : contentHitsSubstring(db, query, cap + titleHits.length)
   const contentById = new Map<string, ContentHitRow>()
   for (const row of contentRows) if (!contentById.has(row.conversation_id)) contentById.set(row.conversation_id, row)
 
@@ -654,4 +683,15 @@ export function searchAgentConversations(db: DbInstance, rawQuery: string, limit
     if (results.length >= cap) break
   }
   return results
+}
+
+/**
+ * The same search, complete while the index is being made again too (`fillSearchIndex`): the messages that are not in it yet are read
+ * one by one, which with a lot of them takes seconds, and the app goes on in between. `signal`: nobody waits for it any more.
+ */
+export async function searchMissions(db: DbInstance, rawQuery: string, limit = MISSION_SEARCH_DEFAULT_LIMIT, signal?: AbortSignal): Promise<MissionSearchHit[]> {
+  const query = rawQuery.trim()
+  // One that is too short for the index reads all of them anyway. Of the rest, no answer needs more: the missions found by their title may be there too.
+  const left = [...query].length >= TRIGRAM_MIN_CHARS ? await contentHitsLeft(db, query, 2 * MISSION_SEARCH_MAX_LIMIT, signal) : []
+  return signal?.aborted ? [] : searchAgentConversations(db, query, limit, left)
 }

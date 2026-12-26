@@ -41,4 +41,4 @@ Cada Spec tiene además su propio límite de tiempo y de gasto, que se fija al l
 
 ## Consulta los límites de tu proveedor
 
-Los límites de tu proveedor son aparte, y cuenta todo lo que uses con esa cuenta, también fuera de Specrails. La barra de estado y **Ajustes ▸ Uso de suscripciones** muestran cada ventana de uso y cuándo se reinicia. Una Spec que se construye sola y alcanza uno se pausa y se reanuda cuando se reinicia. Consulta [proveedores de IA](../integrations/1-ai-providers.md).
+Los límites de tu proveedor son aparte, y cuenta todo lo que uses con esa cuenta, también fuera de Specrails. La barra de estado y **Ajustes ▸ Uso de suscripciones** muestran cada periodo de uso y cuándo se reinicia. Una Spec que se construye sola y alcanza uno se pausa y se reanuda cuando se reinicia. Consulta [proveedores de IA](../integrations/1-ai-providers.md).

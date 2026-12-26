@@ -55,7 +55,7 @@
     "costUnavailableTooltip": "Der Anbieter hat diese Aufrufe abgeschlossen, aber nicht genügend Telemetrie zur Kostenermittlung bereitgestellt.",
     "trackingStarted": "Tracking gestartet am {{date}}",
     "trackingStartedFallback": "Tracking beginnt mit dem ersten Aufruf",
-    "emptyState": "Noch keine Aufrufe für diesen Filterzeitraum.",
+    "emptyState": "Noch keine Aufrufe in diesem Zeitraum.",
     "segmentTitle": "{{label}}: {{value}}",
     "apiEquivalent": "Schätzung als API-Äquivalent",
     "statInvocations": "Aufrufe",

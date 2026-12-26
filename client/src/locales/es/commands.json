@@ -355,7 +355,7 @@
       "toggleLeftSidebar": "Mostrar/ocultar barra lateral izquierda",
       "toggleTerminal": "Mostrar/ocultar panel del terminal",
       "toggleAgent": "Mostrar/ocultar chat del agente",
-      "navigateProjectPage": "Ir a una página del proyecto (Tablero/Analíticas/Ajustes)",
+      "navigateProjectPage": "Ir a una página del proyecto: Tablero, Analíticas, Código, Integraciones, Ajustes",
       "switchProject": "Cambiar de proyecto por posición",
       "paletteJumpBackIn": "Abrir una fila de «Volver a» con la paleta ⌘K abierta",
       "goDashboard": "Ir al tablero",
@@ -405,7 +405,7 @@
     "desc": {
       "available": "Hay una nueva versión de Specrails lista para instalar.",
       "fetching": "Descargando {{size}}…",
-      "progress": "{{percent}}% · {{downloaded}} de {{total}}",
+      "progress": "{{percent}} % · {{downloaded}} de {{total}}",
       "installing": "Verificando la firma y terminando…",
       "ready": "Reinicia para abrir la versión {{version}}.",
       "errorFallback": "No se pudo completar la actualización. Inténtalo de nuevo.",

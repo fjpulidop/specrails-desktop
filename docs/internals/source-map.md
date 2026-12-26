@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1755 source/build files. Nearby tests are linked where names
+Includes 1760 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -867,9 +867,10 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 ## client/src/features/settings/components/theme-effects
 
 - [BladeTrail.tsx](../../client/src/features/settings/components/theme-effects/BladeTrail.tsx) · [test](../../client/src/features/settings/components/theme-effects/__tests__/BladeTrail.test.tsx)
-- [CodeRainEffect.tsx](../../client/src/features/settings/components/theme-effects/CodeRainEffect.tsx)
+- [CodeRainEffect.tsx](../../client/src/features/settings/components/theme-effects/CodeRainEffect.tsx) · [test](../../client/src/features/settings/components/theme-effects/__tests__/CodeRainEffect.test.tsx)
 - [Starfield.tsx](../../client/src/features/settings/components/theme-effects/Starfield.tsx) · [test](../../client/src/features/settings/components/theme-effects/__tests__/Starfield.test.tsx)
 - [ThemeEffectLayer.tsx](../../client/src/features/settings/components/theme-effects/ThemeEffectLayer.tsx) · [test](../../client/src/features/settings/components/theme-effects/__tests__/ThemeEffectLayer.test.tsx)
+- [decoration-frames.ts](../../client/src/features/settings/components/theme-effects/decoration-frames.ts) · [test](../../client/src/features/settings/components/theme-effects/__tests__/decoration-frames.test.ts)
 
 ## client/src/features/settings/context
 
@@ -941,6 +942,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [IntentCard.tsx](../../client/src/features/specs/components/intent-card/IntentCard.tsx) · [test](../../client/src/features/specs/components/intent-card/__tests__/IntentCard.test.tsx)
 - [KeptAgreements.tsx](../../client/src/features/specs/components/intent-card/KeptAgreements.tsx)
 - [Unplaced.tsx](../../client/src/features/specs/components/intent-card/Unplaced.tsx)
+- [WentOn.tsx](../../client/src/features/specs/components/intent-card/WentOn.tsx)
 - [card-parts.tsx](../../client/src/features/specs/components/intent-card/card-parts.tsx)
 - [missing.ts](../../client/src/features/specs/components/intent-card/missing.ts)
 - [use-foot.ts](../../client/src/features/specs/components/intent-card/use-foot.ts)
@@ -1000,6 +1002,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [useAgreement.ts](../../client/src/features/specs/hooks/useAgreement.ts)
 - [useBuiltElsewhere.ts](../../client/src/features/specs/hooks/useBuiltElsewhere.ts)
+- [useFirstBuild.ts](../../client/src/features/specs/hooks/useFirstBuild.ts)
 - [useSpecChains.ts](../../client/src/features/specs/hooks/useSpecChains.ts)
 - [useSpecHistory.ts](../../client/src/features/specs/hooks/useSpecHistory.ts)
 - [useSpecNotifications.ts](../../client/src/features/specs/hooks/useSpecNotifications.ts) · [test](../../client/src/features/specs/hooks/__tests__/useSpecNotifications.test.ts)
@@ -1016,6 +1019,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [bulk-actions.ts](../../client/src/features/specs/lib/bulk-actions.ts)
 - [bulk-report.ts](../../client/src/features/specs/lib/bulk-report.ts) · [test](../../client/src/features/specs/lib/__tests__/bulk-report.test.ts)
 - [card-drafts.ts](../../client/src/features/specs/lib/card-drafts.ts) · [test](../../client/src/features/specs/lib/__tests__/card-drafts.test.ts)
+- [first-build.ts](../../client/src/features/specs/lib/first-build.ts)
 - [intent-card.ts](../../client/src/features/specs/lib/intent-card.ts) · [test](../../client/src/features/specs/lib/__tests__/intent-card.test.ts)
 - [moved-specs.ts](../../client/src/features/specs/lib/moved-specs.ts)
 - [refusal-words.ts](../../client/src/features/specs/lib/refusal-words.ts) · [test](../../client/src/features/specs/lib/__tests__/refusal-words.test.ts)
@@ -1142,6 +1146,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [keyboard-label.ts](../../client/src/lib/keyboard-label.ts) · [test](../../client/src/lib/__tests__/keyboard-label.test.ts)
 - [layers.ts](../../client/src/lib/layers.ts)
 - [mac-overlay.ts](../../client/src/lib/mac-overlay.ts)
+- [marks.ts](../../client/src/lib/marks.ts)
 - [mission-events.ts](../../client/src/lib/mission-events.ts)
 - [modal-geometry.ts](../../client/src/lib/modal-geometry.ts) · [test](../../client/src/lib/__tests__/modal-geometry.test.ts)
 - [modal-safe-area.ts](../../client/src/lib/modal-safe-area.ts) · [test](../../client/src/lib/__tests__/modal-safe-area.test.ts)

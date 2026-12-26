@@ -3,7 +3,7 @@
   "summary.empty_hidden": "現在、その人が対応すべきものはありません（{{hidden}} 件は後で通知または完了済み）。",
   "summary.list": "その人が対応すべきものが {{count}} 件あります：{{kinds}}。最も緊急：{{project}} の「{{title}}」。",
   "summary.list_one": "その人が対応すべきものがあります：{{project}} の「{{title}}」。",
-  "summary.open": "{{project}} の{{kind}}: 「{{title}}」。{{reason}}",
+  "summary.open": "{{project}} の{{kind}}：「{{title}}」。{{reason}}",
   "summary.snoozed": "{{until}} まで後で通知にしました。その時に戻ってきます。変化があればそれより早く戻ります。",
   "summary.done": "完了にしました。状態が変わった場合にのみ戻ってきます。",
   "summary.restored": "対応待ちに戻しました。",

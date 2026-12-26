@@ -250,7 +250,7 @@
       "deactivated": "deactivated",
       "not-installed": "not installed",
       "orphan": "orphan",
-      "degraded": "degraded"
+      "degraded": "not working"
     },
     "diagnostics": {
       "title": "Headroom diagnostics",

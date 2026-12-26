@@ -56,7 +56,7 @@ La barra in basso resta vuota finché non c’è niente da dire:
 
 - **Connessione** dice **Riconnessione…** o **Offline** solo quando l’app perde il suo server locale.
 - **Aggiorna** compare quando una nuova versione è pronta. Vedi gli [aggiornamenti](../settings/5-updates.md).
-- **Uso del piano** mostra il provider più vicino al limite del suo abbonamento: ambra dall’80 %, rosso dal 90 %. Cliccaci per i dettagli.
+- **Uso del piano** mostra il provider più vicino al limite del suo abbonamento: ambra dall’80%, rosso dal 90%. Cliccaci per i dettagli.
 - **Risorse dell'app** compare mentre c’è lavoro in corso: CPU, memoria e processi. Nell’app nativa qui c’è anche **Mantieni il computer attivo**.
 - L’**interruttore del terminale** apre il [terminale del progetto](../insights/2-the-integrated-terminal.md).
 

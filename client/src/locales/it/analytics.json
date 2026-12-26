@@ -55,7 +55,7 @@
     "costUnavailableTooltip": "Il provider ha completato queste invocazioni senza esporre telemetria sufficiente per determinarne il costo.",
     "trackingStarted": "Tracciamento iniziato il {{date}}",
     "trackingStartedFallback": "Il tracciamento inizia alla prima invocazione",
-    "emptyState": "Ancora nessuna invocazione per questa finestra di filtri.",
+    "emptyState": "Ancora nessuna invocazione in questo periodo.",
     "segmentTitle": "{{label}}: {{value}}",
     "apiEquivalent": "Stima equivalente in API",
     "statInvocations": "Invocazioni",
@@ -82,7 +82,7 @@
   "providerCard": {
     "title": "Per provider",
     "description": "<tilde>~</tilde> = stimato dai prezzi locali.",
-    "noCost": "Ancora nessun costo registrato in questa finestra.",
+    "noCost": "Ancora nessun costo registrato in questo periodo.",
     "segmentTitle": "{{label}}: {{value}} ({{count}})",
     "costUnavailable": "costo non disponibile",
     "costUnavailableTooltip": "Questo provider è stato eseguito ma il suo modello non è nella tabella prezzi, quindi non è stato possibile calcolare alcun costo.",

@@ -76,9 +76,15 @@ const result = (checks: Array<Record<string, unknown>>, over: Record<string, unk
     counts: { passed: checks.filter(item => item.class === 'passed').length, new: checks.filter(item => item.class === 'new').length, preexisting: checks.filter(item => item.class === 'preexisting').length, flaky: 0, environment: 0, 'not-run': 0 }, summary: 's', fingerprint: 'f', repeats: failing ? 1 : 0, ...over }
 }
 const envNow = () => ({ projectHome: projectHomeDir('proj'), ticketStorePath: path.join(tmpDir, '.specrails', 'local-tickets.json') })
+/** Presents an Intent in the mission. When something else is answered, the failure shows all of it. */
+async function presentIntent(input: Record<string, unknown>): Promise<number> {
+  const { body } = await request(app).post(`${api}/spec-intents`).send({ conversationId: 'conv-1', problem: 'P', outcome: 'O', ...input })
+  expect(body).toMatchObject({ record: { id: expect.any(Number) } })
+  return body.record.id
+}
 /** A saved Spec, ready to be built. */
 async function savedSpec(): Promise<number> {
-  const id = (await request(app).post(`${api}/spec-intents`).send({ conversationId: 'conv-1', by: 'agent', title: 'Export', problem: 'P', outcome: 'O', criteria: [{ text: 'There is an Export button.' }, { text: 'It looks tidy.', kind: 'judgement' }] })).body.record.id as number
+  const id = await presentIntent({ by: 'agent', title: 'Export', criteria: [{ text: 'There is an Export button.' }, { text: 'It looks tidy.', kind: 'judgement' }] })
   const record = readSpecRecord(projectHomeDir('proj'), id)!
   writeSpecRecord(projectHomeDir('proj'), saveSpec(applyReaderPass(acceptCriteria(record, undefined, NOW), [], text => text, NOW), NOW))
   return id
@@ -310,7 +316,7 @@ describe('building a Spec', () => {
     it('goes on telling it which Spec it built while the next one is defined in the same mission', async () => {
       const id = await building('live')
       changeSpec(PERSON, envNow() as never, id, (record, at) => markDelivered(record, { branch: 'spec/1-export', prUrl: 'https://github.com/o/r/pull/7', commit: 'sha1' }, at))
-      const next = (await request(app).post(`${api}/spec-intents`).send({ conversationId: 'conv-1', title: 'Import', problem: 'P', outcome: 'O', criteria: [{ text: 'There is an Import button.' }] })).body.record.id
+      const next = await presentIntent({ title: 'Import', criteria: [{ text: 'There is an Import button.' }] })
       expect((await request(app).get(`${api}/conversations/conv-1/spec`)).body).toMatchObject({ id: next, state: 'intent', repositories: [], build: { id, repositories: [{ path: path.join(tmpDir, 'wt') }] } })
     })
 
@@ -480,9 +486,12 @@ describe('building a Spec', () => {
         ]) {
           const id = await savedSpec(), card = async () => (await request(app).get(`${api}/tickets/${id}`)).body.ticket.status
           await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'alone', conversationId: 'conv-1' })
+          broadcast.mockClear()
           expect((await discard(id)).status).toBe(200)
           expect(abort.mock.calls.splice(0)).toEqual([['conv-1']])
           expect([loadSpec(envNow(), id).record.state, await card()]).toEqual(['discarded', 'cancelled'])
+          // The windows are told that it was discarded, and not that it stopped.
+          expect(broadcast.mock.calls.map(([message]) => message).filter(({ type }) => type === 'spec_record_updated').map(({ summary }) => summary.state)).toEqual(['discarded'])
           // Taken back, it is stopped with its work where it was: nobody is building it.
           expect((await move(id, 'in_progress')).status).toBe(200)
           expect(loadSpec(envNow(), id).record).toMatchObject({ state: 'stopped', stop: { rule: 'person' } })

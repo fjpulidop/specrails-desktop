@@ -6,6 +6,7 @@ import remarkGfm from 'remark-gfm'
 import rehypeHighlight from 'rehype-highlight'
 import { RefreshCw } from 'lucide-react'
 import { cn } from '../../../lib/utils'
+import { keepMarks } from '../../../lib/marks'
 import { API_ORIGIN } from '../../../lib/origin'
 import { Button } from '../../../components/ui/button'
 import { DOC_ANCHOR_PREFIX, findDocAnchor, parseHeadingAnchor, resolveDocHref } from '../lib/docs-links'
@@ -77,21 +78,34 @@ const HEADINGS = { h1: headingComponent('h1'), h2: headingComponent('h2'), h3: h
 
 // ─── Markdown ───────────────────────────────────────────────────────────────────
 
+interface TextNode { type: string; value?: string; children?: TextNode[] }
+
+/** `keepMarks` in what a page says, and never in its code or its addresses. */
+function remarkKeepMarks(lang: string) {
+  const inText = (node: TextNode) => {
+    if (node.type === 'text' && node.value) node.value = keepMarks(lang, node.value)
+    node.children?.forEach(inText)
+  }
+  return inText
+}
+
 // Memoized markdown renderer — only re-renders when the content (or the current
 // category, which scopes relative links) changes, so navigating between cached
 // docs doesn't re-parse / re-highlight.
 const MemoMarkdown = memo(function MemoMarkdown({
   content,
+  lang,
   currentCategory,
   onNavigateDoc,
 }: {
   content: string
+  lang: string
   currentCategory: string
   onNavigateDoc: (category: string, slug: string) => void
 }) {
   return (
     <ReactMarkdown
-      remarkPlugins={[remarkGfm]}
+      remarkPlugins={[remarkGfm, [remarkKeepMarks, lang]]}
       rehypePlugins={[rehypeHighlight]}
       components={{
         ...HEADINGS,
@@ -241,7 +255,7 @@ export function DocView({
           prose-th:text-foreground prose-td:text-foreground
           prose-li:text-foreground"
       >
-        <MemoMarkdown content={doc.content} currentCategory={doc.category} onNavigateDoc={onNavigate} />
+        <MemoMarkdown content={doc.content} lang={lang} currentCategory={doc.category} onNavigateDoc={onNavigate} />
       </div>
     </article>
   )
