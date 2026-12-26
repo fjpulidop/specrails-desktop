@@ -29,6 +29,8 @@ export interface SpecChain {
   engine?: ChainEngine
   /** Why Specrails itself held it (a Spec could not be started). Absent when the person held it. */
   heldReason?: string
+  /** Its turn came to an Intent that only they can move on: which one, and since when it waits for them. */
+  asking?: { spec: number; at: string }
   createdAt: string
   updatedAt: string
   launchedAt?: string
@@ -152,7 +154,7 @@ export function changeChain(chain: SpecChain, input: ChainInput, find: (id: numb
  * Where a chain is at: the Spec whose work has begun and is not over, else its first one still to be built. They share
  * a checkout, so one that comes back to its place before that one (it was discarded, or its card deleted) waits for it.
  */
-function atWork(members: readonly ChainMember[]): ChainMember | undefined {
+export function atWork(members: readonly ChainMember[]): ChainMember | undefined {
   const left = members.filter(member => member.state !== 'discarded' && !memberFinished(member))
   // One whose pull request was closed is built again in its turn, as if nothing had begun.
   const begun = left.filter(member => started(member) && !member.prClosed && !member.apart)
@@ -253,13 +255,20 @@ export function chainStep(chain: Pick<SpecChain, 'state'>, members: readonly Cha
   return { kind: 'wait', id: member.id, why: member.state === 'building' ? 'building' : member.state === 'stopped' ? 'stopped' : member.state === 'delivered' ? 'checks' : 'intent' }
 }
 
+/** Notes the Intent whose turn it is and that waits for them, once; `null`: it waits for nobody. */
+export function noteAsking(chain: SpecChain, spec: number | null, now: string): SpecChain {
+  if ((chain.asking?.spec ?? null) === spec) return chain
+  const { asking: _asking, ...rest } = chain
+  return { ...rest, ...(spec === null ? {} : { asking: { spec, at: now } }), updatedAt: now }
+}
+
 /**
  * Where a chain stands, for whoever shows it. `plan`: not launched and something is still
  * an Intent. `ready`: not launched, every Spec saved. `working`: a Spec is being built or
- * about to be. `checks`: the last delivery waits for its checks. `stopped`: a Spec stopped
- * and waits for the person.
+ * about to be. `asks`: it is the turn of an Intent that they have not agreed to. `checks`:
+ * the last delivery waits for its checks. `stopped`: a Spec stopped and waits for the person.
  */
-type ChainStanding = 'plan' | 'ready' | 'working' | 'checks' | 'stopped' | 'held' | 'done'
+type ChainStanding = 'plan' | 'ready' | 'working' | 'asks' | 'checks' | 'stopped' | 'held' | 'done'
 export interface ChainProgress {
   standing: ChainStanding
   /** Specs that count: every one but the discarded. */
@@ -283,7 +292,7 @@ export function chainProgress(chain: Pick<SpecChain, 'state'>, members: readonly
   // Also one that was held while its last Spec was being built: what it delivered can go in.
   if (!first) return { ...base, standing: 'done' }
   if (chain.state === 'held') return { ...base, standing: 'held' }
-  return { ...base, standing: first.state === 'delivered' && first.published ? 'checks' : 'working' }
+  return { ...base, standing: first.state === 'intent' ? 'asks' : first.state === 'delivered' && first.published ? 'checks' : 'working' }
 }
 
 /** Where a Spec is in its chain, as its card says it. */
@@ -322,7 +331,7 @@ export function mayTakeBackInChain(members: readonly ChainMember[], specId: numb
   return !members.slice(index + 1).some(member => started(member))
 }
 
-const LIST_RANK: Record<ChainProgress['standing'], number> = { stopped: 0, held: 2, working: 1, checks: 1, ready: 3, plan: 3, done: 4 }
+const LIST_RANK: Record<ChainProgress['standing'], number> = { stopped: 0, asks: 0, held: 2, working: 1, checks: 1, ready: 3, plan: 3, done: 4 }
 /**
  * The order the chains of a project are listed in, for every client: what
  * waits for the person first (a Spec stopped, or Specrails held the chain and

@@ -11,14 +11,16 @@
  * (`shownIntent`).
  */
 import { isAppClosing } from '../../../process-admission'
-import { beginReading, closeReading, intentView, isInPassing, lookedAtProject, looksFor, noteReading } from '../../specs/domain/intent-card'
+import { beginReading, closeReading, intentView, isInPassing, lookedAtProject, looksFor, noteReading, noteTheirs } from '../../specs/domain/intent-card'
 import { SPECRAILS, type ChangeAuthor } from '../../specs/domain/spec-history'
-import { SpecRecordError, openMarks, saveSpec, type ReaderMark, type SpecRecord } from '../../specs/domain/spec-record'
+import { SpecRecordError, openMarks, saveSpec, unwrittenWays, type ReaderMark, type SpecRecord } from '../../specs/domain/spec-record'
 import { changeSpec, loadSpec, refuseRenumbered, specHash, type SpecChange, type SpecRecordsEnv } from '../../specs/runtime/spec-records'
 import { toldApart, type NextStep } from '../domain/intent-answer'
 import { getDefiningHost } from './harness-hosts'
-import { canBeRead, checkIntent, intentUnread, missionOf, roomForQuestions, standingOf, whyUnread, type IntentStanding, type ReaderDeps } from './intent-service'
+import { canBeRead, checkIntent, intentUnread, missionOf, standingOf, whyUnread, type IntentStanding, type ReaderDeps } from './intent-service'
 import { intentKey, isUnderWay, noteUnderWay, whenRead } from './intent-shown'
+import { forgetLapsed } from './kept-agreements'
+import { roomForQuestions } from './plan-questions'
 import type { PureModelUsage } from './pure-model'
 
 /** What a call waits for the reader: some clients cut one that takes much longer. */
@@ -47,7 +49,7 @@ interface Place extends ReadingPorts { env: SpecRecordsEnv; id: number }
 interface ToSay {
   /** Marks that came after its call. */
   hasLate: boolean
-  /** The marks the person left to it, what they ask for from the card, and whether they wrote on it something to be written in. */
+  /** The marks the person left to it, what they ask for from the card, and whether they decided on it something to be written in. */
   left: ReadonlySet<string>; asked: readonly string[]; hasWritten: boolean
 }
 const NOTHING_TO_SAY: ToSay = { hasLate: false, left: new Set(), asked: [], hasWritten: false }
@@ -154,7 +156,7 @@ function leave(place: Place, state: 'done' | 'not-looked' = 'done'): void {
 
 export interface PresentedReading {
   next: NextStep
-  /** What it has to settle: marks of the reader, and what the person wrote or asked for on the card. */
+  /** What it has to settle: marks of the reader, and what the person decided or asked for on the card. */
   marks: ReaderMark[]; hasWritten: boolean; asked: readonly string[]
   /** Why it could not be read. */
   detail?: string
@@ -175,7 +177,7 @@ export interface PresentedBy {
 /** Reads what an agent has just presented, or closes the reading of what it settled, and says what it has to do next. */
 export async function readPresented(env: SpecRecordsEnv, id: number, ports: ReadingPorts, by: PresentedBy): Promise<PresentedReading> {
   const { conversationId, until = Date.now() + CALL_WAITS_MS } = by, known = cycles.get(intentKey(env, id))
-  const goesOn = known && !known.touched && !(conversationId && getDefiningHost()?.wroteSince(conversationId, known.startedAt))
+  const goesOn = known && !known.touched && known.conversationId === conversationId && !(conversationId && getDefiningHost()?.wroteSince(conversationId, known.startedAt))
   const cycle = goesOn ? Object.assign(known, { ...ports, env }) : begin({ ...ports, env, id }, conversationId)
   wait(cycle, UNATTENDED_MS)
   const { record } = loadSpec(env, id)
@@ -208,11 +210,12 @@ async function goThrough(cycle: Cycle): Promise<PresentedReading> {
     const stands = { ...STANDS, read: Boolean(read?.read), ...(read?.usage ? { usage: read.usage } : {}) }
     // Somebody else took it from here.
     if (!isLive(cycle)) return { ...stands, next: 'done' }
-    const { hasLate, left, hasWritten, asked } = cycle, marks = openMarks(loadSpec(env, id).record).filter(mark => read || hasLate || left.has(mark.id))
+    const stored = loadSpec(env, id).record, { hasLate, left, asked } = cycle, marks = openMarks(stored).filter(mark => read || hasLate || left.has(mark.id))
+    const hasWritten = cycle.hasWritten || (cycle.touched && unwrittenWays(stored).length > 0)
     Object.assign(cycle, NOTHING_TO_SAY)
     if (marks.length || hasWritten || asked.length) {
       cycle.settling = true
-      write(cycle, (current, now) => noteReading(current, 'settling', now))
+      write(cycle, hasWritten ? noteTheirs : (current, now) => noteReading(current, 'settling', now))
       return { ...stands, next: 'settle', marks, hasWritten, asked }
     }
     cycle.settling = false
@@ -240,12 +243,22 @@ function goOn(cycle: Cycle): void {
   const host = getDefiningHost(), { conversationId, told } = cycle
   // The end of that turn wakes it. It looks again by itself too, in case nobody says so.
   if (conversationId && (host?.busy(conversationId) || (told && host?.isWaiting(conversationId, told)))) { wait(cycle, UNATTENDED_MS); return }
-  if (hasToTell(cycle)) tell(cycle).catch(complain(cycle, 'its agent could not be told'))
+  if (hasToTell(cycle) || isLeftUnwritten(cycle)) tell(cycle).catch(complain(cycle, 'its agent could not be told'))
   else if (cycle.unread) readTheirs(cycle).catch(complain(cycle, 'what they changed could not be read'))
   else {
     if (cycle.settling) closeQuietly(cycle)
     forget(cycle.env, cycle.id)
   }
+}
+/** They chose something while the first reading had not said yet with what the rest holds: its agent is told now, once. */
+function isLeftUnwritten(cycle: Cycle): boolean {
+  if (!cycle.unread || cycle.told || !takesMessages(cycle.conversationId)) return false
+  try {
+    const { record } = loadSpec(cycle.env, cycle.id)
+    if (record.state !== 'intent' || !unwrittenWays(record).length) return false
+    leaveToAgent(cycle, true)
+    return true
+  } catch { return false }
 }
 /** Tells the agent, in one turn, all that waits for it about any Intent of its mission. */
 async function tell(cycle: Cycle): Promise<void> {
@@ -288,24 +301,29 @@ function closeQuietly(cycle: Cycle): void {
 
 // ── The person's hand ──────────────────────────────────────────────────────────────────────
 
-/** They wrote an answer, or another way of a decision, in their own words: somebody has to write what it changes. */
+/**
+ * They decided something that is not whole in it yet, and somebody has to write what it changes: an answer or another way of
+ * a decision in their own words, or a way with which its reader did not say that the rest holds.
+ */
 function wroteOnCard(before: SpecRecord, after: SpecRecord): boolean {
-  return after.openQuestions.some(item => item.answer !== undefined && item.settledBy === 'person' && !item.options?.some(option => option.text === item.answer) && before.openQuestions.find(each => each.question === item.question)?.answer !== item.answer)
+  const unwritten = unwrittenWays(before)
+  return unwrittenWays(after).some(way => !unwritten.includes(way)) || after.openQuestions.some(item => item.answer !== undefined && item.settledBy === 'person' && !item.options?.some(option => option.text === item.answer) && before.openQuestions.find(each => each.question === item.question)?.answer !== item.answer)
     || after.decisions.some(item => item.turned !== undefined && item.text !== item.otherwise?.text && before.decisions.find(each => each.id === item.id)?.text !== item.text)
 }
-/** The agent of its mission is about to be told something: until it has written it in, the Intent is not ready. */
-function leaveToAgent(cycle: Cycle): void {
-  cycle.settling = true
+/** The agent of its mission is about to be told something: until it has written it in, the Intent is not ready. `hasWritten`: it is what they decided. */
+function leaveToAgent(cycle: Cycle, hasWritten = cycle.hasWritten): void {
+  Object.assign(cycle, { settling: true, hasWritten })
   noteUnderWay('reading', cycle.env, cycle.id, true)
-  write(cycle, (record, now) => noteReading(record, 'settling', now))
+  write(cycle, hasWritten ? noteTheirs : (record, now) => noteReading(record, 'settling', now))
 }
 const takesMessages = (conversationId: string | undefined): boolean => Boolean(conversationId && getDefiningHost()?.takesMessages(conversationId))
 /**
- * The person changed an Intent. What they wrote in their own words goes to its agent, and the rest is read again once
- * they leave it alone, so that it is read by the time they agree. One that was never read waits for them to ask.
+ * The person changed an Intent. What they decided goes to its agent when it is not whole in it yet, and the rest is read
+ * again once they leave it alone, so that it is read by the time they agree. One that was never read waits for them to ask.
  */
 export function afterTheirHand(env: SpecRecordsEnv, before: SpecRecord, after: SpecRecord, ports: ReadingPorts): void {
   const { id } = after
+  forgetLapsed(env, [id])
   if (after.state !== 'intent') { forget(env, id); noteUnderWay('reading', env, id, false); return }
   const known = cycles.get(intentKey(env, id)), hasWritten = wroteOnCard(before, after)
   // While it is read for the first time nothing says yet what the reader saw.
@@ -313,13 +331,14 @@ export function afterTheirHand(env: SpecRecordsEnv, before: SpecRecord, after: S
   if (!known && !hasWritten && !unread) return
   const cycle = known ?? begin({ ...ports, env, id }, missionOf(env, after))
   Object.assign(cycle, { ...ports, env, touched: true, unread })
-  if (hasWritten && takesMessages(cycle.conversationId)) { cycle.hasWritten = true; leaveToAgent(cycle) }
+  if (hasWritten && takesMessages(cycle.conversationId)) leaveToAgent(cycle, true)
   wait(cycle, hasToTell(cycle) ? GATHERS_MS : QUIET_MS)
 }
 /** The person leaves a mark to the agent, or asks it for something from the card. False: its mission takes no messages. */
 export function askAgent(env: SpecRecordsEnv, id: number, ports: ReadingPorts, asked: { mark?: string; text?: string }): boolean {
   const { record } = loadSpec(env, id), conversationId = missionOf(env, record)
   if (record.state !== 'intent' || !takesMessages(conversationId)) return false
+  forgetLapsed(env, [id])
   const cycle = cycles.get(intentKey(env, id)) ?? begin({ ...ports, env, id }, conversationId)
   Object.assign(cycle, { ...ports, env, touched: true })
   if (asked.mark) cycle.left = new Set([...cycle.left, asked.mark])

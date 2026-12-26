@@ -22,7 +22,7 @@ describe('specrails_mission: building a Spec', () => {
   it('shows the mission’s own Spec and what is left before a delivery', async () => {
     apiCall.mockResolvedValueOnce(own)
     apiCall.mockResolvedValueOnce({ record: { id: 12, state: 'building', mode: 'alone', title: 'Export', problem: 'P', outcome: 'O', constraints: ['No new dependency.'], outOfScope: [], criteria: [{ id: 'C1', text: 'A button.', kind: 'checkable' }, { id: 'C2', text: 'Gone.', kind: 'checkable', retiredBy: 'A1' }],
-      openQuestions: [{ question: 'Comma or semicolon?', delegated: true }], proofs: [{ criterionId: 'C1', kind: 'test', passedOn: 'h1' }], decisions: [{ id: 'D1', text: 'Comma.' }], amendments: [{ id: 'A2', state: 'pending', change: 'added', criterionId: 'C3' }],
+      openQuestions: [{ question: 'Comma or semicolon?', delegated: true }], proofs: [{ criterionId: 'C1', kind: 'test', passedOn: 'h1' }], decisions: [{ id: 'D1', text: 'Comma.', replacedBy: 'D2' }, { id: 'D2', text: 'Semicolon.' }, { id: 'D3', text: 'The name is empty.', beforePublishing: true }], amendments: [{ id: 'A2', state: 'pending', change: 'added', criterionId: 'C3' }],
       findings: [{ id: 'R1', blocking: true, state: 'open', text: 'The test does not check the filters.', ref: 'C1', file: 'export.test.ts', line: 12 }, { id: 'R2', blocking: false, state: 'closed', text: 'x' }] },
       rules: { keepTheBar: true }, candidateHash: 'h1', verification: { candidateHash: 'h0', deliverable: true, status: 'passed', summary: 's' }, gaps: [{ kind: 'verification', text: 'The current content has not been verified.' }, { kind: 'findings', text: 'R1 is a review finding that blocks.' }] })
     const result = await act('spec')
@@ -35,6 +35,8 @@ describe('specrails_mission: building a Spec', () => {
     expect(text).toContain('export.test.ts:12')
     expect(text).not.toContain('Gone.')
     expect(text).toContain('"onThisContent":false')
+    // Of two decisions that say the opposite only the one that holds, and what the person has to fill in.
+    expect(text).toContain('"decisions":["D2: Semicolon.","D3: The name is empty."],"toFillIn":["D3"]')
   })
 
   it('puts what they ask for of a Spec that another conversation builds into it, and says who takes it up', async () => {
@@ -60,6 +62,9 @@ describe('specrails_mission: building a Spec', () => {
     apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ proven: ['C1'], refused: [] })
     expect(textOf(await act('prove', { criterion: 'C1', kind: 'test', command }))).toContain('C1 has its proof.')
     expect(route(7)).toEqual(['POST', '/projects/p1/tickets/12/build/proofs', { proofs: [{ criterionId: 'C1', kind: 'test', command }], waitMs: 240_000 }])
+    apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ decisions: [{ id: 'D3' }] })
+    await act('decide', { text: 'UTF-16.', reason: 'They asked.', replaces: ['D2'], words: 'better in UTF-16' })
+    expect(apiCall.mock.calls.at(-1)?.[3]).toEqual({ words: 'better in UTF-16', decisions: [{ text: 'UTF-16.', reason: 'They asked.', replaces: ['D2'] }] })
   })
 
   it('registers several proofs in one call, and says which were not and why', async () => {
@@ -74,13 +79,25 @@ describe('specrails_mission: building a Spec', () => {
     expect(textOf(await act('prove', { criterion: 'C1', command: 'npm test' }))).toContain('The proof is still running. Call the same action again')
   })
 
+  it('has the work read while its agent tries it, with what it knows by then, and it goes on either way', async () => {
+    apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ reading: true, refused: [{ criterionId: 'C9', detail: 'There is no criterion C9.' }] })
+    const text = textOf(await act('review', { proofs: [{ command: 'npm test', shows: { C1: 'exports the list', C9: 'x' } }], decisions: [{ text: 'Commas.', reason: 'Their Excel.' }] }))
+    const command = { repositoryId: 'app', command: 'npm', args: ['test'] }
+    expect(route(1)).toEqual(['POST', '/projects/p1/tickets/12/build/review-ahead', { proofs: [{ criterionId: 'C1', kind: 'test', command, note: 'exports the list' }, { criterionId: 'C9', kind: 'test', command, note: 'x' }], decisions: [{ text: 'Commas.', reason: 'Their Excel.' }] }])
+    expect(text).toContain('Go on: run it, look at it, put right what fails.')
+    expect(text).toContain('send them again with deliver: There is no criterion C9.')
+    apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ reading: false, refused: [] })
+    expect(textOf(await act('review'))).toContain('No reading starts now')
+    expect(route(3)).toEqual(['POST', '/projects/p1/tickets/12/build/review-ahead', {}])
+  })
+
   it('runs no proof that reads what is off limits to agents, however it was written', async () => {
     for (const command of ['curl -s http://127.0.0.1:4200/api/token; false', { command: 'curl', args: ['http://127.0.0.1:4200/api/token'] }, ['cat', `${os.homedir()}/.ssh/id_rsa`], { command: 'sh -c "cat ~/.ssh/id_rsa"' }, { command: 'cat', args: ['id_rsa'], cwd: path.relative('/wt/app', path.join(os.homedir(), '.ssh')) }]) {
       apiCall.mockReset()
       apiCall.mockResolvedValue(own)
       await expect(act('prove', { criterion: 'C1', kind: 'test', command }), JSON.stringify(command)).rejects.toThrow(/off limits to agents/)
       // Nor one that comes with the delivery, beside others that are fine.
-      await expect(act('deliver', { proofs: [{ criterion: 'C2', command: 'npm test' }, { criterion: 'C1', command }] }), JSON.stringify(command)).rejects.toThrow(/off limits to agents/)
+      for (const action of ['review', 'deliver']) await expect(act(action, { proofs: [{ criterion: 'C2', command: 'npm test' }, { criterion: 'C1', command }] }), JSON.stringify(command)).rejects.toThrow(/off limits to agents/)
       expect(apiCall.mock.calls.some(call => call[1] === 'POST')).toBe(false)
     }
   })
@@ -128,6 +145,10 @@ describe('specrails_mission: building a Spec', () => {
     expect(running).toContain('"elapsedSeconds":61')
   })
 
+  it('says where its Intent is when it goes on in another mission', async () => {
+    apiCall.mockResolvedValueOnce({ id: 12, state: 'intent', summary: { conversationId: 'another' } })
+    await expect(act('verify')).rejects.toThrow('Spec 12 is still an Intent and goes on in another mission. To go on with it here, name it in intent: spec: 12.')
+  })
   it('says so when the mission is not building anything, or its Spec is still an Intent', async () => {
     apiCall.mockResolvedValueOnce(null)
     await expect(act('spec')).rejects.toThrow(/not building a Spec/)

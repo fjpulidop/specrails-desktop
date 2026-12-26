@@ -8,7 +8,7 @@
  * Pure domain.
  */
 import type { SpecIntent } from './intent'
-import { activeCriteria, type CriterionKind, type SpecRecord } from './spec-record'
+import { activeCriteria, type CriterionKind, type SpecDecision, type SpecRecord } from './spec-record'
 
 /** What a Spec says at one moment. `description`: only of a card that has no record. */
 export interface SpecDefinition {
@@ -22,9 +22,10 @@ export interface SpecDefinition {
   openQuestions?: Array<{ question: string; answer?: string; delegated?: boolean }>
   /** The ones taken while it was defined. Without a reason: the person's word. */
   decisions?: Array<{ text: string; reason?: string }>
-  /** How the person will see it, what waits for another Spec, and what it may collide with. */
+  /** How the person will see it, what waits for another Spec, what comes after it, and what it may collide with. */
   seeing?: string
   completes?: string
+  later?: string[]
   careful?: string[]
   repositories?: string[]
   priority?: string
@@ -35,7 +36,7 @@ export interface SpecDefinition {
 }
 export type DefinitionField = keyof SpecDefinition
 /** In the order a person reads them. */
-export const DEFINITION_FIELDS: readonly DefinitionField[] = ['title', 'description', 'problem', 'outcome', 'criteria', 'constraints', 'outOfScope', 'openQuestions', 'decisions', 'seeing', 'completes', 'careful', 'repositories', 'priority', 'labels', 'assignee', 'nonGoals', 'intent']
+export const DEFINITION_FIELDS: readonly DefinitionField[] = ['title', 'description', 'problem', 'outcome', 'criteria', 'constraints', 'outOfScope', 'openQuestions', 'decisions', 'seeing', 'completes', 'later', 'careful', 'repositories', 'priority', 'labels', 'assignee', 'nonGoals', 'intent']
 
 const ACTORS = ['person', 'agent', 'specrails', 'jira', 'unknown'] as const
 const WAYS = ['app', 'mcp', 'companion', 'order', 'merge', 'outside'] as const
@@ -87,15 +88,21 @@ function told(definition: Record<string, unknown>): SpecDefinition {
   return { title: '', ...Object.fromEntries(DEFINITION_FIELDS.flatMap(field => definition[field] === undefined ? [] : [[field, definition[field]]])) }
 }
 
+/** What was agreed to while it was defined, or what took its place since. */
+function agreedNow(decisions: readonly SpecDecision[]): SpecDecision[] {
+  const agreed = new Set(decisions.filter(item => item.defining).map(item => item.id))
+  for (const { id, replaces } of decisions) if (replaces?.some(earlier => agreed.has(earlier))) agreed.add(id)
+  return decisions.filter(item => agreed.has(item.id) && !item.replacedBy)
+}
 /** What a Spec says: its record when it has one, and what only its card has. */
 export function definitionOf(card: object, record?: object): SpecDefinition {
-  const on = card as Card, spec = record as Partial<SpecRecord> | undefined, decided = Array.isArray(spec?.decisions) ? spec.decisions.filter(({ defining }) => defining) : undefined
+  const on = card as Card, spec = record as Partial<SpecRecord> | undefined, decided = Array.isArray(spec?.decisions) ? agreedNow(spec.decisions) : undefined
   const mine = spec ? {
     title: words(spec.title) ?? '', problem: words(spec.problem), outcome: words(spec.outcome),
     criteria: Array.isArray(spec.criteria) && spec.criteria.length ? activeCriteria({ criteria: spec.criteria }).map(({ id, text, kind, shown }) => ({ id, text, kind, ...(shown ? { shown } : {}) })) : undefined,
     constraints: lines(spec.constraints), outOfScope: lines(spec.outOfScope),
     openQuestions: Array.isArray(spec.openQuestions) && spec.openQuestions.length ? spec.openQuestions.map(({ question, answer, delegated }) => ({ question, ...(answer === undefined ? {} : { answer }), ...(delegated === undefined ? {} : { delegated }) })) : undefined,
-    decisions: decided?.length ? decided.map(({ text, reason }) => ({ text, ...(reason ? { reason } : {}) })) : undefined, seeing: words(spec.seeing), completes: words(spec.completes), careful: lines(spec.careful),
+    decisions: decided?.length ? decided.map(({ text, reason }) => ({ text, ...(reason ? { reason } : {}) })) : undefined, seeing: words(spec.seeing), completes: words(spec.completes), later: lines(spec.later), careful: lines(spec.careful),
   } : { title: words(on.title) ?? '', description: words(on.description) }
   return told({ ...mine, repositories: lines(spec?.repositoryIds) ?? lines(on.repositoryIds), priority: words(on.priority), labels: lines(on.labels), assignee: words(on.assignee), nonGoals: lines(on.nonGoals), intent: on.intent && typeof on.intent === 'object' ? on.intent : undefined })
 }
@@ -167,6 +174,7 @@ const READERS: { [F in DefinitionField]-?: (value: unknown) => SpecDefinition[F]
     ? value.map(item => ({ text: item.text, ...(item.reason ? { reason: item.reason } : {}) })) : undefined,
   seeing: value => isText(value, LINE) ? value : undefined,
   completes: value => isText(value, LINE) ? value : undefined,
+  later: value => isList(value, MANY, LINE) ? value : undefined,
   careful: value => isList(value, MANY, LINE) ? value : undefined,
   repositories: value => isList(value, MANY, 200) ? value : undefined,
   priority: value => isText(value, 40) ? value : undefined,

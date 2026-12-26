@@ -31,9 +31,16 @@ Every git spawn routes its env through it:
 | Git bar and checkout | `server/project-git.ts` |
 | MCP Git diagnostics (`specrails_integrations` `git_*`) | `server/git-diagnostics.ts` |
 | Code explorer ignore probe | `server/modules/code/runtime/code-explorer-router.ts` |
+| Code explorer reading a commit (`ls-tree`, `cat-file`) | `server/modules/code/runtime/code-at.ts` |
 | Sync probes (repository identity, verification suggestions) | `project-repositories.ts`, `agent-runtime/runtime/agent-runtime-verification-suggestions.ts` |
 
 Write paths (clone, push, commit) are unaffected by design.
+
+What a build starts from ([build-base.ts](../../server/build-base.ts)) is read through the
+`GitRunner`, in the person's folder, without moving it. While a mission defines, `git fetch
+origin` runs there at most every ten minutes, and not when anybody has fetched since; one that
+fails is not tried again for an hour. It only moves `refs/remotes/origin/*`, as the fetch before
+every build does.
 
 ## index.lock awareness — `git-index-lock.ts`
 

@@ -27,7 +27,7 @@ Votre oui l'enregistre comme Spec et lance sa construction. **Construire mainten
 
 ## Pendant que l'agent travaille
 
-Envoyer un message pendant que l'agent travaille le met en file pour le prochain tour. Pour corriger l'agent tout de suite, utilisez **Orienter** sur le message en attente. **Échap** interrompt le tour. Voir [mettre en file et orienter](3-steering-and-receipts.md).
+Dans une mission d'un projet, un message envoyé pendant que l'agent travaille lui parvient à sa prochaine étape. Pour en laisser un pour le tour suivant, commencez-le par `/queue`. **Échap** interrompt le tour. Voir [mettre en file et orienter](3-steering-and-receipts.md).
 
 **Plan** montre la liste de tâches de l'agent au fur et à mesure qu'il avance. Ce que l'agent écrit s'affiche à mesure qu'il l'écrit, et ce qu'il fait entre deux textes tient sur une seule ligne que vous pouvez ouvrir.
 

@@ -505,7 +505,7 @@ export const buildWorld = {
     const { delivering, ...own } = build.facts, isUsed = record.state !== 'intent' && record.state !== 'saved', unaccepted = own.repositories ? notAccepted(record).map(({ criterionId }) => criterionId) : []
     return {
       // Of its checkout, and of what was verified in it, only the computer that has it knows.
-      ...(holderOf(record.id) ? {} : { ...own, ...(unaccepted.length ? { notAccepted: unaccepted } : {}) }),
+      ...(holderOf(record.id) ? { isAway: isUsed } : { ...own, ...(unaccepted.length ? { notAccepted: unaccepted } : {}) }),
       ...(delivering ? { delivering } : {}), log: build.log, ...(isUsed ? { usage: usage(record, build) } : {}),
     }
   },

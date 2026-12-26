@@ -67,6 +67,19 @@ describe('a chain, as it is shown', () => {
     expect(screen.getByTestId('chain-member-auto-check')).toHaveTextContent('Needs you')
   })
 
+  it('says whose turn it is when that one still needs something from them', () => {
+    const { onOpenSpec } = card(chainOf({ state: 'running', standing: 'asks', done: 1, current: 12, members: [member(11, 'delivered', { finished: true }), member(12, 'intent'), member(13, 'saved')] }))
+    expect(screen.getByTestId('chain-standing')).toHaveTextContent('Needs your answer')
+    expect(screen.getByTestId('chain-note')).toHaveTextContent('It is the turn of #12, and it needs something from you before it is built.')
+    fireEvent.click(within(screen.getAllByTestId('chain-member')[1]!).getByRole('button', { name: 'Open #12' }))
+    expect(onOpenSpec).toHaveBeenCalledWith(12)
+  })
+
+  it('says which of the later ones ask something, that they may answer before its turn', () => {
+    card(chainOf({ state: 'running', standing: 'working', current: 11, members: [member(11, 'building'), member(12, 'intent', { asks: 1 }), member(13, 'intent')] }))
+    expect(screen.getAllByTestId('chain-member').map((row) => within(row).queryByTestId('chain-member-line')?.textContent ?? null)).toEqual([null, 'One question waits for you', null])
+  })
+
   it('names what waits for the person: a Spec that stopped, or why Specrails held it', () => {
     const { unmount } = render(<ChainCard projectId="p1" chain={chainOf({ state: 'running', standing: 'stopped', current: 12, members: [member(11, 'closed', { finished: true }), member(12, 'stopped', { stop: { rule: 'budget', reason: 'r', at: '' } }), member(13, 'saved', { waitsFor: 12 })] })} />)
     expect(screen.getByTestId('chain-note')).toHaveTextContent('#12 stopped. The Specs behind it wait until it goes on.')
@@ -129,9 +142,15 @@ describe('a chain, as it is shown', () => {
     const done = chainOf({ state: 'done', standing: 'done', done: 2, branch: 'feat/11-12', members: [member(11, 'delivered', { finished: true }), member(12, 'delivered', { finished: true })] })
     chains = [done]
     fakeChainServer(() => chains, (call) => call.path === '/spec-chains/K1/merge'
-      ? { body: { merge: { state: 'ready', chain: 'K1', pullRequests: [], branches: [{ repositoryId: 'app', repository: 'shop', branch: 'feat/11-12', base: 'main', state: 'ready', headSha: 'a'.repeat(40), files: [] }] } } } : undefined)
+      ? { body: { merge: { state: 'ready', chain: 'K1', pullRequests: [], branches: [{ repositoryId: 'app', repository: 'shop', branch: 'feat/11-12', base: 'main', state: 'ready', headSha: 'a'.repeat(40), files: [] }],
+        toFillIn: [{ spec: 12, id: 'D3', text: 'The address of the shop is empty.' }] } } } : undefined)
     render(<ChainCard projectId="p1" chain={done} />)
-    expect(await screen.findByTestId('spec-merge')).toHaveTextContent('feat/11-12 can be merged into main')
+    const row = await screen.findByTestId('spec-merge')
+    expect(row).toHaveTextContent('feat/11-12 can be merged into main')
+    // What any of its Specs still has empty goes in with it: it is named here and in the question, and holds nothing back.
+    expect(within(row).getByTestId('spec-merge-fill-in')).toHaveTextContent('The address of the shop is empty.')
+    fireEvent.click(within(row).getByTestId('spec-merge-action'))
+    expect(within(await screen.findByTestId('spec-merge-confirm')).getByTestId('spec-merge-fill-in')).toHaveTextContent('The address of the shop is empty.')
   })
 
   it('offers no merge while a Spec of it is still being built or watched', () => {
@@ -161,6 +180,16 @@ describe('a chain, as it is shown', () => {
     // A plan has nothing finished to count: it says how many Specs it holds.
     expect(screen.getByTestId('chain-progress')).toHaveTextContent('2 Specs')
     expect(plan.calls).toEqual([])
+  })
+
+  it('says that it is being started from the moment it is launched, on it and on its first Spec', () => {
+    card(chainOf({ starting: 'alone' }))
+    expect(screen.getByTestId('chain-standing')).toHaveTextContent('Starting')
+    expect(screen.getByTestId('chain-standing')).toHaveAttribute('data-run-state', 'working')
+    expect(screen.getByTestId('chain-launch')).toBeDisabled()
+    const [first, second] = screen.getAllByTestId('chain-member')
+    expect(first).toHaveTextContent('Starting')
+    expect(second).not.toHaveTextContent('Starting')
   })
 
   it('opens the launch dialog on the project\'s rules and sends what the person changed', async () => {

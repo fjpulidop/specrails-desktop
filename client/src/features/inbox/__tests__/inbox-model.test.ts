@@ -34,20 +34,21 @@ describe('readInboxSnapshot', () => {
       { ...item({ id: 'p1:abandoned:5', kind: 'abandoned', subjectId: '5', specId: 5 }), computer: 'Tower' },
       { ...item({ id: 'p1:start:8', kind: 'start', subjectId: '8', specId: 8 }), start: { mode: 'live', reason: 'It has no commits.', code: 'repository_has_no_commits' } },
       { ...item({ id: 'p1:abandoned:ch2', kind: 'abandoned', action: 'open-chain', subjectId: 'ch2', specId: 6 }), computer: 'Tower' },
+      { ...item({ id: 'p1:intent:8', kind: 'intent', subjectId: '8', specId: 8 }), intent: { asks: 0, lapsed: { then: 'live', at: '1', why: 'refused', reason: 'The disk is full.', code: 'unreadable' } } },
       // A Spec item without a Spec, a chain without its chain, a card without its mission: nothing to open.
       item({ id: 'p1:bad-spec', subjectId: 'x', specId: undefined }),
       item({ id: 'p1:bad-chain', kind: 'chain', action: 'open-chain' }),
       { ...item({ id: 'p1:bad-card', kind: 'mission', action: 'open-mission', conversationId: null }), card: { id: 'k', kind: 'network-wait' } },
     ]
     const read = readInboxSnapshot({ items: wire }).items
-    expect(read.map((i) => i.kind)).toEqual(['stopped', 'amendment', 'intent', 'intent', 'chain', 'limit', 'mission', 'abandoned', 'start', 'abandoned'])
+    expect(read.map((i) => i.kind)).toEqual(['stopped', 'amendment', 'intent', 'intent', 'chain', 'limit', 'mission', 'abandoned', 'start', 'abandoned', 'intent'])
     expect(read[0].stop).toEqual({ rule: 'budget', reason: 'Spent the Spec limit' })
     expect(read[1].amendment).toMatchObject({ criterionId: 'c2', text: 'Works offline' })
     expect(read.slice(2, 4).map((i) => i.intent)).toEqual([{ asks: 2 }, { asks: 0 }])
     expect(read[4].chain).toEqual({ id: 'ch1', name: 'Checkout', standing: 'held', heldReason: 'conflict', current: 4, done: 1, total: 3 })
     expect(read[5].limit).toMatchObject({ scope: 'project', period: 'day', limitUsd: 10, spentUsd: 12 })
     expect(read[6].card).toEqual({ id: 'k:network-wait:0', kind: 'network-wait', provider: 'claude' })
-    expect(read.slice(7)).toMatchObject([{ computer: 'Tower', specId: 5 }, { specId: 8, start: { reason: 'It has no commits.', code: 'repository_has_no_commits' } }, { computer: 'Tower', specId: 6, action: 'open-chain' }])
+    expect(read.slice(7)).toMatchObject([{ computer: 'Tower', specId: 5 }, { specId: 8, start: { reason: 'It has no commits.', code: 'repository_has_no_commits' } }, { computer: 'Tower', specId: 6, action: 'open-chain' }, { intent: { asks: 0, lapsed: { why: 'refused', reason: 'The disk is full.', code: 'unreadable' } } }])
   })
 })
 

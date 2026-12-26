@@ -5,7 +5,8 @@
  */
 import type { SpecRecord } from '../../specs/domain/spec-record'
 import { summarizeSpec, type SpecRecordsEnv, type SpecSummary } from '../../specs/runtime/spec-records'
-import { keptAgreement } from './kept-agreements'
+import { startingAs } from './about-to-start'
+import { yesOn } from './kept-agreements'
 
 type Work = 'auto-check' | 'reading'
 type Where = Pick<SpecRecordsEnv, 'ticketStorePath'>
@@ -45,6 +46,6 @@ export function shownIntent(env: Where, record: SpecRecord): SpecRecord {
 }
 /** What the board, the inbox and every screen are told of a Spec. `notAccepted`: the criteria whose proof does not run on this computer, when that is known. */
 export function summaryOf(env: Where & Pick<SpecRecordsEnv, 'repositories'>, record: SpecRecord, notAccepted?: readonly string[]): SpecSummary {
-  const kept = record.state === 'intent' ? keptAgreement(env, { spec: record.id }) : null
-  return { ...summarizeSpec(shownIntent(env, record), notAccepted, env.repositories?.()), ...(kept ? { kept } : {}) }
+  const { kept, lapsed } = yesOn(env, { spec: record.id }), starting = record.state === 'saved' && !record.notStarted ? startingAs(env, { spec: record.id }) : undefined
+  return { ...summarizeSpec(shownIntent(env, record), notAccepted, env.repositories?.()), ...(starting ? { starting } : {}), ...(record.state !== 'intent' ? {} : kept ? { kept } : lapsed ? { lapsed } : {}) }
 }

@@ -148,6 +148,7 @@ describe('AgentModeSpecsPane', () => {
     const quiet = { amendments: { applied: 0, pending: 0 } }
     expect(specRowTone('intent', { state: 'intent', ...quiet })).toBeNull()
     expect(specRowTone('saved', { state: 'saved', ...quiet })).toBeNull()
+    expect(specRowTone('saved', { state: 'saved', starting: 'live', ...quiet })).toBe('working')
     expect(specRowTone('delivered', { state: 'delivered', ...quiet })).toBeNull()
     expect(specRowTone('closed', undefined)).toBeNull()
     expect(specRowTone('building', { state: 'building', ...quiet })).toBe('working')

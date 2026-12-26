@@ -32,6 +32,12 @@ describe('what its agent is told of what happened on the card', () => {
     const whole = proposeIntent(start, { outcome: 'A file.', constraints: ['No network.'], outOfScope: [] }, 'person', T1)
     expect(newsOf(told, whole)).toBe('They changed the outcome: "A file.". They added to the constraints: "No network.". They took out of the constraints: "No new library.". They took out of what is out of scope: "Importing.".')
   })
+  it('says once all that a choice of theirs changed, and what comes back when they take it back', () => {
+    const [comma, tab] = INTENT.openQuestions![0]!.options!, all = defineIntent(newIntent(1, T0), { ...INTENT, seeing: 'In the menu.', openQuestions: [{ question: SEPARATOR, options: [comma!, { ...tab!, drop: ['C1', 'D1'], outcome: 'A file with tabs.', seeing: 'In the bar.' }] }] }, 'agent', T0)
+    const chosen = changeIntentPart(all, { question: 0, option: 1 }, T1)
+    expect(newsOf(factsOf(all), chosen)).toBe(`They chose "Tab" to "${SEPARATOR}". It wrote C4, took out C1 and D1, changed the outcome and changed how they will see it.`)
+    expect(newsOf(factsOf(chosen), changeIntentPart(chosen, { question: 0, open: true }, T1))).toBe(`They took back their answer to "${SEPARATOR}". D1 is back. C1 is back: "There is an Export button.". They took out C4. They changed the outcome: "The list goes out as CSV.". They changed how they will see it: "In the menu.".`)
+  })
   it('says what they were asked besides, from the reading, and what they took back', () => {
     const asked = { ...start, openQuestions: [...start.openQuestions, { question: 'Who may export?' }] }
     expect(newsOf(told, asked)).toBe('They are now asked too, from the reading: "Who may export?".')
@@ -72,6 +78,16 @@ describe('a call written before its agent knew of it', () => {
   it('leaves their title, outcome and lines as they have them', () => {
     const theirs = proposeIntent(start, { outcome: 'A file.', constraints: ['No network.'], outOfScope: [] }, 'person', T1)
     expect(after(theirs)).toMatchObject({ outcome: 'A file.', title: 'Export customers', constraints: ['No network.'], outOfScope: [] })
+  })
+  it('goes on without what a choice of theirs took out, and leaves what it changed as they have it', () => {
+    const option = { text: 'Tab', drop: ['C1', 'D1'], outcome: 'A file with tabs.', seeing: 'In the bar.' }
+    const all = defineIntent(newIntent(1, T0), { ...INTENT, seeing: 'In the menu.', openQuestions: [{ question: SEPARATOR, options: [{ text: 'Comma' }, option] }] }, 'agent', T0)
+    const chosen = changeIntentPart(all, { question: 0, option: 1 }, T1), late: DefineInput = { ...sent, openQuestions: undefined, seeing: 'In a menu.', decisions: [{ id: 'D1', text: 'It goes in a menu.', reason: 'The rest is there.' }, { text: 'It has an icon.', reason: 'As the rest.' }] }
+    const next = defineIntent(chosen, withTheirHand(factsOf(all), chosen, late), 'agent', T1)
+    expect(texts(next)).toEqual(['C2 It has a row for each one.', 'C3 It has a header, bold.'])
+    expect(next).toMatchObject({ outcome: 'A file with tabs.', seeing: 'In the bar.', decisions: [{ id: 'D2', text: 'It has an icon.' }] })
+    // Sent as it was, and not by its number, it does not come back as a new one either.
+    expect(defineIntent(chosen, withTheirHand(factsOf(all), chosen, { decisions: [{ text: 'It goes in the menu.', reason: 'The rest is there.' }] }), 'agent', T1).decisions).toEqual([])
   })
   it('recognises a criterion that came without its number by what it said', () => {
     const theirs = theyDo({ criterion: 'C1', text: 'There is a button.' })

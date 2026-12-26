@@ -179,7 +179,7 @@ saved with the old `job.*` names are read as their `spec.*` equivalents.
 
 | Method | Path | What |
 |---|---|---|
-| GET | `/inbox` | What waits for the person across projects. Kinds: `stopped`, `amendment`, `intent` (its card, or a plan's, waits for their word), `start` (they agreed to have it built and it could not start), `delivery`, `chain`, `abandoned` (nobody builds it any more: its computer left the account), `limit`, `jira`, `mission` |
+| GET | `/inbox` | What waits for the person across projects. Kinds: `stopped`, `amendment`, `intent` (its card, or a plan's, waits for their word), `start` (they agreed to have it built and it could not start), `delivery`, `chain`, `finished` (a plan that ended with something it delivered still to be merged, once for all of it), `abandoned` (nobody builds it any more: its computer left the account), `limit`, `jira`, `mission` |
 | GET | `/execution-slots` | Core execution slots: classes, holders, queue |
 | POST | `/execution-slots/release` | `{ mode: 'stale' }` or `{ mode: 'force', class, slot, pid }`, with `confirmed: true` |
 | GET | `/continuity/resume-offers` | Mission turns a previous server process left interrupted |
@@ -310,7 +310,7 @@ its title and star, archive, unarchive, branch, trash and restore.
 | GET | `/conversations/trash` | Missions in the trash |
 | POST | `/conversations/:id/archive` / `unarchive` | Archive; `409 MISSION_LIVE` while something is at work in it, here or on the computer that has it (as far as that one is seen) |
 | POST | `/conversations/:id/branch` | New mission from this one (`empty` or `fork`) |
-| POST | `/conversations/:id/send` | Send a message (starts a turn or queues it) |
+| POST | `/conversations/:id/send` | Send a message. It starts a turn; while one runs it reaches it (`deliveryMode: "steer"`) or waits for the next (`"queue"`). Without a `deliveryMode` it reaches it in a mission of a project and waits in one without; the answer says which |
 | PATCH/DELETE | `/conversations/:id/queue/:queueId` | Edit or remove a queued message |
 | POST | `/conversations/:id/queue/:queueId/steer` | Send a queued message into the running turn |
 | POST | `/conversations/:id/abort` | Stop the turn |
@@ -357,9 +357,9 @@ not there, and the same can be done later.
 | Method | Path | What |
 |---|---|---|
 | GET | `/tickets` | Cards, with filters (`status`, `label`, `q`, `priority`, `ids`, …) |
-| GET/PATCH/DELETE | `/tickets/:id` | Read, change, move to trash (a build under way stops first). A new `status` moves the Spec of the card: `cancelled` discards it, `done` closes a delivered one, any other takes a discarded one up again; the rest is refused with 409 |
+| GET/PATCH/DELETE | `/tickets/:id` | Read, change, move to trash (a build under way stops first). A new `status` moves the Spec of the card: `cancelled` discards it, `done` closes a delivered one, any other takes a discarded one up again; the rest is refused with 409. The agent of a mission closes, discards and deletes only with `words`, all the person has just written, and what a card shows of its Spec it changes with `specrails_mission` (409 `person-only`) |
 | POST | `/tickets` | Create a card |
-| POST | `/tickets/bulk` | One operation on up to 200 cards. A `status` moves each Spec as `PATCH` does; one that cannot be moved so is in `skipped`, with the reason |
+| POST | `/tickets/bulk` | One operation on up to 200 cards. A `status` moves each Spec as `PATCH` does; one that cannot be moved so is in `skipped`, with the reason. `trash`, `merge` and a `status` that closes or discards take `words` from an agent as one card does. Cards with criteria of their own are not merged (409 `has-criteria`) |
 | GET | `/tickets/trash` | Cards in the trash |
 | POST | `/tickets/:id/restore` | Restore from trash |
 | DELETE | `/tickets/trash/:id` | Delete for good |
@@ -369,7 +369,7 @@ not there, and the same can be done later.
 | GET | `/spec-records` | Every Spec record of the project |
 | GET | `/tickets/:id/record` | The Spec, its summary and rules |
 | GET | `/tickets/:id/record/document` | The Spec as Markdown |
-| PUT | `/tickets/:id/record/intent` | Change the Intent before it is saved: `title`, `problem`, `outcome`, `criteria` (with `shown`, how each one will be shown), `openQuestions` (with their `options`), `decisions` (with the other way, `otherwise`), `seeing`, `careful`, `constraints`, `outOfScope`, `repositoryIds`, `small`. Each list is the whole list; with `keep: true` only what changes is sent, and what goes is named in `drop` |
+| PUT | `/tickets/:id/record/intent` | Change the Intent before it is saved: `title`, `problem`, `outcome`, `criteria` (with `shown`, how each one will be shown), `openQuestions` (with their `options`), `decisions` (with the other way, `otherwise`), `seeing`, `careful`, `later` (what comes after it, a line each), `constraints`, `outOfScope`, `repositoryIds`, `small`. Each list is the whole list; with `keep: true` only what changes is sent, and what goes is named in `drop` |
 | PUT | `/tickets/:id/record/intent/item` | Change one part of it: `{ question, option \| answer \| delegated \| open, asked?, chosen? }` (`asked` the question and `chosen` the words of the option as they see them: `409 changed-since` when they are others by now), `{ decision, turn \| instead \| back }`, `{ criterion, text?, kind?, shown? }`, `{ criterion, remove }`, `{ text, kind? }` (one more criterion) or `{ small }` |
 | GET | `/tickets/:id/record/sketch` | The page that shows how it will look, as text: `{ html, note?, hash }`. `404 no-sketch` |
 | POST | `/tickets/:id/record/check` | A fresh reader marks what is unclear, of what nobody has read yet |
@@ -382,8 +382,8 @@ not there, and the same can be done later.
 | POST | `/tickets/:id/record/save` | Save the Intent as a Spec, with every criterion accepted, every question settled and no mark open |
 | POST | `/tickets/:id/record/accept` | Accept the criteria |
 | POST | `/tickets/:id/record/marks/:markId/dismiss` | Dismiss a reader's mark |
-| POST | `/tickets/:id/record/decisions` | Record a decision |
-| POST | `/tickets/:id/record/amendments` | Amend a criterion: `{ change, criterionId?, text?, kind?, shown?, reason }` |
+| POST | `/tickets/:id/record/decisions` | Record a decision: `{ text, reason, criteria?, replaces?, beforePublishing? }`, the last two as in `build/decisions` |
+| POST | `/tickets/:id/record/amendments` | Amend a criterion: `{ change, criterionId?, text?, kind?, shown?, reason, replaces? }`. `replaces`: the decisions it takes the place of |
 | POST | `/tickets/:id/record/amendments/:amendmentId/decide` | Accept or refuse an agent's amendment |
 | POST | `/tickets/:id/record/discard` / `restore` / `close` | Discard (a build under way stops first), restore, close the Spec |
 | PUT | `/tickets/:id/record/rules/:rule` | One rule of this Spec (for a rail) |
@@ -395,13 +395,15 @@ not there, and the same can be done later.
 | GET | `/spec-rules` | The project's default rules |
 | PUT | `/spec-rules/:rule` | Change a default rule |
 | POST | `/tickets/:id/build/start` | Start building: `{ mode: 'live' \| 'alone', conversationId? }`. In a new mission when the one asked for, or the Spec's own, is on another computer, archived or deleted: with the same provider, model and effort when that provider can be used here. The answer's `record.conversationId` is the mission that builds it; the session of another one that built it before is closed |
-| GET | `/tickets/:id/build/state` | What stands between the Spec and a delivery. `undoable: true` while what the person said last can be taken back; `kept`: `{ then, why?, again? }` when a yes of theirs waits for the reading, else `null`. `why` (`network`, `quota`, `provider`, `signin`): what reads the Intent is away, and `again` when it is tried next, by itself |
-| POST | `/tickets/:id/build/decisions` | The agent records what it decided: `{ decisions: [{ text, reason, criteria?, outsideSpec? }] }`, or one. Answers `{ decisions }` (`{ decision }` for one); one that is written already is not written twice |
+| GET | `/tickets/:id/build/state` | What stands between the Spec and a delivery. `undoable: true` while what the person said last can be taken back; `kept`: `{ then, why?, again? }` when a yes of theirs waits for the reading, else `null`. `why` (`network`, `quota`, `provider`, `signin`): what reads the Intent is away, and `again` when it is tried next, by itself. `seeAt`: `{ local, network }`, only while it waits for their word to be delivered: the addresses that the apps of its mission announce, or else the last ones its agent wrote that answer. `noCommits`: `[{ id, name, hasFiles }]`, only before it is built: the repositories it would be built in where nobody has committed anything, so nothing can branch from them. `notKnown`: `["lastVerification", "candidateHash", "undelivered"]` when another computer has its work: `gaps` are then those its record tells, and one with `notKnown: true` for the rest, which only that computer knows. `lapsed`: `{ then, at, why, reason?, code?, details? }`, a yes that waited and did not go ahead; `had`: the Intent as they had it when they gave it; `record.stop.code` (`signin`, `notStarted`, `silent`, `failed`): why its agent could not work, when that is what stopped it |
+| POST | `/tickets/:id/build/decisions` | The agent records what it decided: `{ decisions: [{ text, reason, criteria?, outsideSpec?, replaces?, beforePublishing? }], words? }`, or one. `replaces`: the earlier decisions it takes the place of; one of the person's needs `words`, what they wrote, copied (409 otherwise). `beforePublishing`: something only the person can give stays empty until they fill it in. Answers `{ decisions }` (`{ decision }` for one); one that is written already is not written twice |
+| PUT | `/tickets/:id/build/decisions/:decision/filled-in` | `{ filledIn }`: the person says that what a decision left empty is filled in, or that it is not yet. Not for an agent |
 | POST | `/tickets/:id/build/amendments` | The agent asks to amend a criterion, or several at once (`amendments`: all of them or none). With `words`, what the person wrote asking for it, copied: it is theirs, and it applies at once |
 | POST | `/tickets/:id/build/proofs` | Prove criteria: `{ proofs: [{ criterionId, kind, command?, artifact?, note? }] }`, or one. The proofs run first, a command once however many criteria it shows. Answers `{ proven, refused: [{ criterionId, error, detail, details? }] }`: each stands by itself. One sent alone answers 409 when it does not pass |
 | POST | `/tickets/:id/build/verify` | Verify on the host through Core |
 | POST | `/tickets/:id/build/review` | Run the next independent review |
-| POST | `/tickets/:id/build/deliver` | Proofs, verification, review, then commit, push and a draft pull request. Takes `proofs` and `decisions` in the same forms, with what was not sent before: a proof that does not pass is kept, and runs with the next delivery unless its criterion changed. A criterion added or changed while all this runs stops it at `proofs`. Of a mission: `personSaidYes` with `words`, what the person wrote after being asked, copied. `remarks` in the answer is what the review left that does not block; `stillOpen`, what the reviewer says of a finding that is still open once it was put right; `refused`, the proofs that did not pass; `planLeft`, the steps of its plan the agent never said it was at |
+| POST | `/tickets/:id/build/review-ahead` | The agent has just written the work and is about to try it: its full review starts meanwhile, with the `proofs`, `decisions` and `left` it knows by then. Answers at once 202 `{ reading, refused }`. `reading: false` when the full review is not the one that comes next, or nothing is written yet. 409 `invalid-state` while it is being delivered |
+| POST | `/tickets/:id/build/deliver` | Proofs, verification, review, then commit, push and a draft pull request. Takes `proofs` and `decisions` in the same forms, and `left` (`[{ id, reason }]`, the remarks of the review that stay as they are, and why), with what was not sent before: a proof that does not pass is kept, and runs with the next delivery unless its criterion changed. A criterion added or changed while all this runs stops it at `proofs`. Of a mission: `personSaidYes` with `words`, what the person wrote after being asked, copied. `remarks` in the answer is what the review left that does not block (`why: 'remarks'`: it stops there once, for what takes a minute to be put right); `toFillIn`, what only the person can give and is still empty; `stillOpen`, what the reviewer says of a finding that is still open once it was put right; `refused`, the proofs that did not pass; `planLeft`, the steps of its plan the agent never said it was at |
 | POST | `/tickets/:id/build/stop` | End a rail without a delivery, with its reason |
 | POST | `/tickets/:id/build/stop-by-person` | The person stops what is being built, live or alone: its agent is interrupted, what it did stays in the checkout. Not for an agent |
 | POST | `/tickets/:id/build/take-back` | Take back a delivery. 409 `foreign-pull-request` when a pull request of its record is of no repository of the project |
@@ -464,7 +466,7 @@ A rail stops when a limit is reached; the inbox shows it as `limit`.
 | GET | `[/repositories/:repositoryId]/git/pull-requests/:number` | One pull request |
 | GET | `[/repositories/:repositoryId]/git/diagnostic?action=` | Fixed read-only git/gh diagnostics |
 | POST | `[/repositories/:repositoryId]/git/checkout` | Switch branch |
-| POST | `/git/initial-commit` | First commit of an empty repository |
+| POST | `/git/initial-commit`, `/repositories/:repositoryId/git/initial-commit` | The first commit of a repository that has none, with no files in it: the primary one, or the one named |
 
 ### Code explorer (`[/repositories/:repositoryId]/code`)
 
@@ -478,6 +480,15 @@ A rail stops when a limit is reached; the inbox shows it as `limit`.
 | POST | `/file/regenerate-summary` | Summarise again |
 | GET `/file/story`; POST `/file/story/explain` | | How a file was built, Spec by Spec |
 | GET | `/provenance`, `/diff` | Recorded changes and their diff |
+
+`regex=true` on `/code/discover` and `/search` takes the query as a regular expression; the answer says
+`regex: true` when it was read as one.
+
+`at=build` on `/code/discover`, `/find`, `/search`, `/tree` and `GET /file` looks at the commit a build of each
+repository starts from instead of the folder, which may be behind it. The answer says which one
+(`at: { ref, sha }`; in `/code/discover`, one per repository). `/file` then answers one page, as with
+`startLine`, and `/tree` lists every file only (400 `invalid_tree_scope`). 409 `no_build_base` when the
+repository has no commit a build could start from.
 
 ### Terminals, browser, processes, resources
 

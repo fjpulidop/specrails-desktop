@@ -1,5 +1,5 @@
 /**
- * Literal search over the text of one repository.
+ * Search over the text of one repository: a text as it is written, or a pattern when it is asked for.
  *
  * In a Git repository `git grep` looks at every tracked file and every new one that is not ignored, however many
  * there are. A folder without Git is walked instead, within a budget. Either way, whatever was left out is said
@@ -12,6 +12,7 @@ import { spawn } from 'child_process'
 import { BUILD_DIRS } from '../../../build-dirs'
 import { legacyRepositoryKind } from '../../../project-repositories'
 import { gitInvocationEnv } from '../../../util/git-invocation'
+import { hasAt } from './code-at'
 import { gitExecEnv } from './file-provenance'
 import { MAX_FILE_BYTES, gitIgnoredSet, isDeniedRelPath, listAllEntries, normalizeRel, positiveEnvInt, readBoundedSource, resolveSafePath, type TreeScanResult } from './code-files'
 
@@ -26,10 +27,14 @@ const MAX_LINE_BYTES = 4 * 1024 * 1024
 
 export interface CodeSearchInput {
   query: string
+  /** `query` is a regular expression, which only Git reads: it runs apart and ends when its time does. */
+  regex?: boolean
   caseSensitive?: boolean
   /** A folder or a file of the repository; absent, all of it. */
   path?: string
   limit: number
+  /** A commit of it to look in, whatever the folder holds. */
+  at?: string
 }
 export interface CodeSearchMatch { path: string; lineNumber: number; column: number; snippet: string; snippetTruncated: boolean; fileHash?: string }
 export interface CodeSearchResult {
@@ -39,6 +44,8 @@ export interface CodeSearchResult {
   files: number
   /** The query was written `a|b` and nothing has that text: these are the lines with any of them. */
   anyOf?: string[]
+  /** It was looked for as the pattern it is. Absent when one was asked for: it is not a pattern, or there is no Git that reads it, and it was looked for as text. */
+  regex?: true
   truncated: boolean
   truncationReasons: string[]
   scan: Record<string, unknown>
@@ -51,10 +58,10 @@ interface SearchOptions {
   listEntries?: () => Promise<TreeScanResult>
 }
 
-/** What a query written as an alternation (`a|b`, `a\|b`) asks for; nothing when it is not one. */
+/** What a query written as a pattern asks for: each part of `a|b` or `a\|b`, and a mark without the backslash before it (`save\(`). Nothing when it is not one. */
 function alternativesOf(query: string): string[] {
-  const parts = query.split(/\\?\|/).map(part => part.trim())
-  return parts.length > 1 && parts.every(part => part.length > 1) ? [...new Set(parts)] : []
+  const parts = query.split(/\\?\|/).map(part => part.replace(/\\([^\p{L}\p{N}\s])/gu, '$1').trim())
+  return parts.every(part => part.length > 1) && (parts.length > 1 || parts[0] !== query.trim()) ? [...new Set(parts)] : []
 }
 
 /** Where a line says any of these, or -1. */
@@ -79,13 +86,16 @@ function searchEnv(args: readonly string[]): NodeJS.ProcessEnv {
 }
 
 interface GitLines { matches: CodeSearchMatch[]; total: number; files: Set<string>; stopped?: 'time-limit' | 'output-limit' | 'cancelled' }
-/** Every line of the repository with one of `needles`; null when Git cannot say. */
+/** Every line of the repository with one of `needles`, or that the pattern describes; null when Git cannot say. */
 function gitGrep(root: string, needles: readonly string[], input: CodeSearchInput, maxMs: number, signal?: AbortSignal): Promise<GitLines | null> {
-  const args = ['-c', 'grep.fullName=false', 'grep', '-F', '-I', '-n', '-z', '--untracked', '--no-recurse-submodules', '--no-column', '--no-color', ...(input.caseSensitive ? [] : ['-i']),
-    ...needles.flatMap(needle => ['-e', needle]), '--', input.path ? `:(literal)${input.path}` : '.', ...NOT_SEARCHED]
+  const args = ['-c', 'grep.fullName=false', 'grep', input.regex ? '-P' : '-F', '-I', '-n', '-z', ...(input.at ? [] : ['--untracked']), '--no-recurse-submodules', input.regex ? '--column' : '--no-column', '--no-color', ...(input.caseSensitive ? [] : ['-i']),
+    ...needles.flatMap(needle => ['-e', needle]), ...(input.at ? [input.at] : []), '--', input.path ? `:(literal)${input.path}` : '.', ...NOT_SEARCHED]
+  /** In a commit, every path comes with its name in front. */
+  const named = input.at ? input.at.length + 1 : 0
   return new Promise(resolve => {
     const found: GitLines = { matches: [], total: 0, files: new Set() }
     let pending: Buffer = Buffer.alloc(0), read = 0, settled = false
+    const afterDigits = (from: number): number => { let to = from; while (to < pending.length && pending[to] >= 48 && pending[to] <= 57) to++; return to }
     const child = spawn('git', args, { cwd: root, env: searchEnv(args), stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true })
     const finish = (answer: GitLines | null): void => {
       if (settled) return
@@ -108,21 +118,21 @@ function gitGrep(root: string, needles: readonly string[], input: CodeSearchInpu
       read += chunk.length
       pending = pending.length ? Buffer.concat([pending, chunk]) : chunk
       let from = 0
-      // Each line is `<path> NUL <number> NUL <text> LF`.
+      // Each line is `<path> NUL <number> NUL <text> LF`; of a pattern, `<path> NUL <number> NUL <byte of the line> NUL <text> LF`.
       for (;;) {
         const pathEnd = pending.indexOf(0, from)
         if (pathEnd < 0) break
-        let textFrom = pathEnd + 1
-        while (textFrom < pending.length && pending[textFrom] >= 48 && pending[textFrom] <= 57) textFrom++
+        const numberEnd = afterDigits(pathEnd + 1), textFrom = input.regex ? afterDigits(numberEnd + 1) : numberEnd
         const lineEnd = textFrom < pending.length ? pending.indexOf(10, textFrom + 1) : -1
         if (lineEnd < 0) break
-        const rel = pending.toString('utf8', from, pathEnd)
+        const rel = pending.toString('utf8', from + named, pathEnd)
         if (!isDeniedRelPath(rel)) {
           found.total++
           found.files.add(rel)
           if (found.matches.length < input.limit) {
             const line = pending.toString('utf8', textFrom + 1, lineEnd).replace(/\r$/, '')
-            found.matches.push(matchAt(rel, Number(pending.toString('utf8', pathEnd + 1, textFrom)), line, Math.max(0, columnOf(line, needles, input.caseSensitive === true))))
+            const position = input.regex ? pending.toString('utf8', textFrom + 1, textFrom + Number(pending.toString('utf8', numberEnd + 1, textFrom))).length : columnOf(line, needles, input.caseSensitive === true)
+            found.matches.push(matchAt(rel, Number(pending.toString('utf8', pathEnd + 1, numberEnd)), line, Math.max(0, position)))
           }
         }
         from = lineEnd + 1
@@ -161,6 +171,7 @@ async function innerRepositories(root: string): Promise<string[]> {
 
 /** The lines of a repository and of the ones inside it; null when Git cannot say. */
 async function gitLines(root: string, needles: readonly string[], input: CodeSearchInput, left: () => number, signal?: AbortSignal): Promise<GitLines | null> {
+  if (input.at) return gitGrep(root, needles, input, left(), signal)
   const inner = await innerRepositories(root)
   const under = (outer: string, rel: string): string | undefined => rel === outer ? '' : rel.startsWith(`${outer}/`) ? rel.slice(outer.length + 1) : undefined
   const within = input.path ? inner.find(rel => under(rel, input.path!) !== undefined) : undefined
@@ -180,15 +191,16 @@ async function searchGit(root: string, input: CodeSearchInput, options: SearchOp
   const started = Date.now(), maxDurationMs = Math.min(positiveEnvInt('SPECRAILS_CODE_SEARCH_MAX_MS', MAX_GIT_MS), options.maxDurationMs ?? MAX_GIT_MS)
   const left = (): number => Math.max(1, maxDurationMs - (Date.now() - started))
   let found = await gitLines(root, [input.query], input, left, options.signal)
-  if (!found) return null
+  // It is no pattern, or this Git was built without them: it is looked for as the text it is.
+  if (!found) return input.regex ? searchGit(root, { ...input, regex: false }, options) : null
   let anyOf: string[] | undefined
-  if (!found.total && !found.stopped) {
+  if (!found.total && !found.stopped && !input.regex) {
     const alternatives = alternativesOf(input.query)
     const other = alternatives.length ? await gitLines(root, alternatives, input, left, options.signal) : null
     if (other?.total) { found = other; anyOf = alternatives }
   }
   const reasons = [...(found.stopped ? [found.stopped] : []), ...(found.total > input.limit ? ['match-limit'] : [])]
-  return { matches: await withHashes(root, found.matches), total: found.stopped ? null : found.total, files: found.files.size, ...(anyOf ? { anyOf } : {}), truncated: reasons.length > 0, truncationReasons: reasons, scan: { durationMs: Date.now() - started, maxDurationMs } }
+  return { matches: input.at ? found.matches : await withHashes(root, found.matches), total: found.stopped ? null : found.total, files: found.files.size, ...(anyOf ? { anyOf } : {}), ...(input.regex ? { regex: true } : {}), truncated: reasons.length > 0, truncationReasons: reasons, scan: { durationMs: Date.now() - started, maxDurationMs } }
 }
 
 async function searchFolder(root: string, input: CodeSearchInput, options: SearchOptions): Promise<CodeSearchResult> {
@@ -251,6 +263,10 @@ async function scanOf(root: string, rel = '', maxDurationMs?: number): Promise<T
 export async function searchCode(root: string, input: CodeSearchInput, options: SearchOptions = {}): Promise<CodeSearchResult | { refused: CodeSearchRefusal }> {
   const rel = input.path ? normalizeRel(input.path).replace(/^(\.\/)+/, '') : ''
   const narrowed = { ...input, path: rel && rel !== '.' ? rel : undefined }
+  if (input.at) {
+    if (narrowed.path && !await hasAt(root, input.at, narrowed.path)) return { refused: 'path-not-found' }
+    return await searchGit(root, narrowed, options) ?? { refused: 'unavailable' }
+  }
   let file: fs.Stats | undefined
   if (narrowed.path) {
     try { file = await fs.promises.stat(path.join(root, narrowed.path)) } catch (error) { return { refused: (error as NodeJS.ErrnoException).code === 'ENOENT' ? 'path-not-found' : 'unavailable' } }

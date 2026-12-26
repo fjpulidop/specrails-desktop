@@ -49,6 +49,12 @@ export function changesBetween(repoPath: string, from: string, to: string = snap
   }).filter(file => file.path)
 }
 
+/** Where a file changed between two trees, first and last, in the lines it had in the first of them. What was only put in counts at the line it follows. */
+export function linesChanged(repoPath: string, from: string, to: string, file: string): Array<readonly [number, number]> {
+  const diff = git(repoPath, ['diff', '--unified=0', '--no-color', '--no-ext-diff', '--no-renames', from, to, '--', `:(top,literal)${file}`])
+  return [...diff.matchAll(/^@@ -(\d+)(?:,(\d+))? /gm)].map(([, first, count]) => [Number(first), Number(first) + Math.max(Number(count ?? 1), 1) - 1] as const)
+}
+
 /** A path that reads as a test in the conventions of most stacks. A heuristic: it only decides what the reviewer is asked to look at. */
 const TEST_PATH = /(^|\/)(tests?|__tests__|specs?|e2e|integration[-_]tests?)\/|(^|\/)test_[^/]+\.py$|[._-](test|spec|tests|e2e)\.[a-z0-9]+$|_test\.(go|py|rb|rs|dart|exs?|c|cc|cpp)$|Tests?\.(java|kt|cs|swift)$/i
 export function isTestPath(file: string): boolean { return TEST_PATH.test(file.replace(/\\/g, '/')) }

@@ -150,10 +150,14 @@ function written(author: ChangeAuthor, env: BuildEnv, { id }: SpecRecord, ports:
   const chain = chainOf(env, id)
   if (!chain) return { record: change.record }
   const again = reopenChain(chain, everyStep(env, chain).map(({ member }) => member), now(env)), waits = again.state === 'running' && change.record.state === 'saved'
+  if (again.state === 'draft') dropLater(env, chain)
   const left = waits ? holdChain(again, now(env)) : again
   if (left !== chain) ports.chainMoved(saveChain(env, left))
   return { record: change.record, ...(waits ? { held: chain.name } : {}) }
 }
+
+/** The yes to a plan that waits for them to answer what a later step asks: it goes with the rest of it. */
+function dropLater(env: BuildEnv, chain: SpecChain): void { for (const { record: { id } } of chainRecords(env, chain)) if (keptAgreement(env, { spec: id })?.asks) dropKept(env, { spec: id }) }
 
 /** Nothing here says any more that it was started: neither where, nor what was measured there, nor its rail; and the conversation that was opened for it is put away. */
 function forgetStart(env: BuildEnv, { id, conversationId: builder }: SpecRecord, ports: UndoPorts): void {
@@ -185,10 +189,11 @@ interface UndonePlan { chain: SpecChain; records: SpecRecord[]; keptIn: string[]
 async function undoSteps(author: ChangeAuthor, env: BuildEnv, chain: SpecChain, ports: UndoPorts, mission: string | undefined): Promise<UndonePlan> {
   const chainId = chain.id, steps = (): SpecRecord[] => chainRecords(env, chain).map(({ record }) => record), keptIn: string[] = []
   const agreed = steps().filter(record => record.state !== 'intent' && record.state !== 'discarded' && !(record.state === 'saved' && !record.agreed))
-  const launchedApart = chain.state !== 'draft' && agreed.every(record => record.agreed?.then !== 'alone')
+  const launchedApart = chain.state !== 'draft' && agreed.every(record => (record.agreed?.then ?? 'save') === 'save')
   const worked: string[] = []
   for (const record of agreed) if (!await isUndoable(env, record, ports)) worked.push(`#${record.id}`)
   if (worked.length) throw new SpecRecordError('being-built', `Something was already done for ${worked.join(', ')}. A step with nothing done can be taken back on its own.`, worked)
+  dropLater(env, chain)
   // Held first, so that it starts nothing while its steps are taken back.
   if (chain.state === 'running') saveChain(env, holdChain(chain, now(env)))
   try {

@@ -20,6 +20,7 @@ import { mergedDescription, parseBulkPatch, patchedLabels } from './project-rout
 // events as the single-item routes (MCP v2 specrails_specs bulk_update/purge).
 
 let tmpDir: string
+let previousHome: string | undefined
 let app: express.Express
 let broadcast: ReturnType<typeof vi.fn>
 let onSpecEdited: ReturnType<typeof vi.fn>
@@ -63,9 +64,15 @@ const ticket = async (id: number) => (await request(app).get(`/api/projects/proj
 
 beforeEach(() => {
   tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tickets-bulk-'))
+  previousHome = process.env.SPECRAILS_REGISTRY_HOME
+  process.env.SPECRAILS_REGISTRY_HOME = path.join(tmpDir, 'home')
   app = createApp()
 })
-afterEach(() => { fs.rmSync(tmpDir, { recursive: true, force: true }) })
+afterEach(() => {
+  if (previousHome === undefined) delete process.env.SPECRAILS_REGISTRY_HOME
+  else process.env.SPECRAILS_REGISTRY_HOME = previousHome
+  fs.rmSync(tmpDir, { recursive: true, force: true })
+})
 
 describe('POST /tickets/bulk', () => {
   it('rejects bad input with a typed error', async () => {
@@ -153,6 +160,14 @@ describe('POST /tickets/bulk', () => {
     expect((await ticket(dependent)).prerequisites).toEqual([target])
     expect((await request(app).get(`/api/projects/proj-1/tickets/${a}`)).status).toBe(404)
     expect((await bulk({ op: 'merge', targetId: target, ids: [target] })).body.error).toBe('invalid_ids')
+  })
+
+  it('does not merge a Spec with criteria of its own, that the text of a card does not carry', async () => {
+    const ids = await seed([{ title: 'Sizes' }, { title: 'Colours' }])
+    const at = '2026-12-01T10:00:00.000Z'
+    writeSpecRecord(projectHomeDir('proj'), newIntent(ids[1]!, at, { title: 'Colours' }))
+    for (const [targetId, id] of [[ids[0], ids[1]], [ids[1], ids[0]]]) expect((await bulk({ op: 'merge', targetId, ids: [id] })).body).toMatchObject({ error: 'has-criteria', specs: [ids[1]], detail: expect.stringContaining(`#${ids[1]} is a Spec with criteria of its own`) })
+    expect((await ticket(ids[1]!)).title).toBe('Colours')
   })
 
   it('refuses to merge a running spec', async () => {

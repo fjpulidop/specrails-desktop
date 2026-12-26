@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import type { ChangedMeanwhile } from '../../lib/agreement-store'
 
 /** What a press that came back shows them: the first thing on the card that is not as they had it in front, or its beginning when something is gone and nothing can say it. */
@@ -15,6 +15,17 @@ export function useGoTo(root: RefObject<HTMLElement | null>): (where: string | H
     target.scrollIntoView({ block: 'center', behavior: 'instant' })
     if (isNowhere(active) || root.current?.contains(active)) (target.matches(CONTROL) ? target : target.querySelector<HTMLElement>(CONTROL))?.focus({ preventScroll: true })
   }, [root])
+}
+
+/** Goes to what something they have just opened shows. Some of it is drawn in its place only once the rest is. */
+export function useSeek(goTo: (where: string) => void): (where: string) => void {
+  const [seek, setSeek] = useState<string | null>(null)
+  useEffect(() => {
+    if (seek === null) return
+    setSeek(null)
+    queueMicrotask(() => goTo(seek))
+  }, [seek, goTo])
+  return setSeek
 }
 
 /**

@@ -31,6 +31,15 @@ describe('one model call with no tools', () => {
     expect(spawned[0]!.args.join(' ')).toContain('--tools __none__')
   })
 
+  it('thinks as much as it is asked to, where that can be said', async () => {
+    script = { lines: [text('{"marks":[]}'), result()], code: 0 }
+    await runPureModel({ ...request, effort: 'low' })
+    await runPureModel(request)
+    // It is not one of this model's: it is asked as it always was.
+    await runPureModel({ ...request, effort: 'minimal' })
+    expect(spawned.map(({ args }) => args.includes('--effort') ? args[args.indexOf('--effort') + 1] : undefined)).toEqual(['low', undefined, undefined])
+  })
+
   it('reports what the provider itself said when it ends badly, not just an exit code', async () => {
     script = { lines: [result({ is_error: true, result: 'Failed to authenticate: this login reached its time limit and cannot be renewed. Run `claude auth login` to sign in again' })], code: 1 }
     const failure = await runPureModel(request).catch(error => error)

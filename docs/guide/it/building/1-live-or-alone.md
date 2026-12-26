@@ -23,6 +23,7 @@ Non c’è nessuno, quindi l’agente non chiede: decide e annota perché, corre
 - Un turno che finisce senza consegna: dice all’agente di proseguire.
 - Gran parte del limite consumata: dice all’agente di arrivare a una consegna.
 - Lo stesso errore più e più volte: prima un avviso per cambiare approccio, poi uno stop.
+- L’agente non può proprio lavorare (il provider ti chiede di accedere, o il suo programma non parte): si ferma dopo due o tre tentativi, e la Spec ti dice perché.
 - Il limite di utilizzo del provider, una connessione persa o un [limite di spesa](../insights/1-spend-and-limits.md#daily-budget) esaurito: aspetta e riprende. Il tempo di attesa non conta.
 - L’app si riavvia: il rail riprende.
 - Dopo la consegna, i controlli della pull request falliscono o non si unisce più senza conflitti: sveglia l’agente perché li corregga.

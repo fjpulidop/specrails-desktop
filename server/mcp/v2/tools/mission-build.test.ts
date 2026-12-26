@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { commandWords, decisionsOf, deliveryOf, proofCommand, proofsOf, type Refuse } from './mission-build'
+import { amendmentsOf, commandWords, decisionsOf, deliveryOf, proofCommand, proofsOf, type Refuse } from './mission-build'
 
 // What the agent that builds a Spec sends is read however it wrote it: it never fights the form of a call.
 
@@ -84,6 +84,16 @@ describe('the decisions and the delivery of a call', () => {
     expect(decisionsOf({ decisions: [{ text: 'A', reason: 'a' }, { decision: 'B', why: 'b' }] }, refuse)).toEqual([{ text: 'A', reason: 'a' }, { text: 'B', reason: 'b' }])
     expect(() => decisionsOf({ decisions: ['Commas.'] }, refuse)).toThrow(/needs its reason/)
     expect(() => decisionsOf({ decisions: 'Commas.' }, refuse)).toThrow(/^decisions is a list/)
+  })
+
+  it('say what they take the place of, what they leave empty and which remarks stay, however it is written', () => {
+    expect(decisionsOf({ text: 'Semicolons', reason: 'Their Excel', replaces: 'D3, D4', beforePublishing: true }, refuse)).toEqual([{ text: 'Semicolons', reason: 'Their Excel', replaces: ['D3', 'D4'], beforePublishing: true }])
+    expect(decisionsOf({ decisions: [{ text: 'A', reason: 'B', replaces: ['D3'], beforePublishing: 'yes' }] }, refuse)).toEqual([{ text: 'A', reason: 'B', replaces: ['D3'] }])
+    expect(amendmentsOf({ change: 'retired', criterion: 'C2', reason: 'R', replaces: ['D1'] }, refuse)).toEqual([{ change: 'retired', criterionId: 'C2', reason: 'R', replaces: ['D1'] }])
+    const left = [{ id: 'R2', reason: 'The outcome says so.' }]
+    for (const given of [left, { R2: 'The outcome says so.' }, [{ finding: 'R2', why: 'The outcome says so.' }]]) expect(deliveryOf({ left: given }, [], refuse)).toEqual({ left })
+    expect(() => deliveryOf({ left: [{ id: 'R2' }] }, [], refuse)).toThrow('says which remark it is (id) and why (reason)')
+    expect(() => deliveryOf({ left: 'R2' }, [], refuse)).toThrow('left is a list')
   })
 
   it('carries the yes of the person only when they gave it, and nothing the agent may not say', () => {

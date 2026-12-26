@@ -6,7 +6,9 @@ import { openBudgetPanel } from '../../../../lib/app-settings-events'
 import { formatUsd } from '../../../../lib/format-usd'
 import { openExternalUrl } from '../../../../lib/tauri-shell'
 import { awayWords, refusalWords } from '../../lib/refusal-words'
+import type { SpecChain, SpecRecord } from '../../lib/spec-record'
 import { SpecRefusal, type AgreeNeeds, type SpentLimit, type TakenBack } from '../../lib/spec-record-api'
+import { openConversation } from './spec-conversation'
 import { isBringBackRefusal } from './spec-history-words'
 
 /**
@@ -94,13 +96,17 @@ export function useSpecAction(onDone?: () => void | Promise<void>): { busy: stri
 /**
  * Takes back what they have just agreed to, with the `run` of whoever shows it. Once something of it is built, it says what
  * they can do instead; and where it is now, when something had been written that nobody can tell from work.
+ *
+ * `shownIn`: the conversation they take it back from. One that only its building had opened is put away with it, so they
+ * are taken to the mission where the Intent is again.
  */
-export function useUndo(run: ReturnType<typeof useSpecAction>['run']): (undo: () => Promise<TakenBack>) => void {
+export function useUndo(run: ReturnType<typeof useSpecAction>['run'], shownIn: string | null = null): (undo: () => Promise<TakenBack & { record?: Pick<SpecRecord, 'conversationId'>; chain?: Pick<SpecChain, 'conversationId'> }>) => void {
   const { t } = useTranslation('specPanel')
   return useCallback((undo) => {
     void run('undo', async () => {
       try {
-        const { keptIn } = await undo()
+        const { keptIn, record, chain } = await undo(), mission = (chain ?? record)?.conversationId
+        if (shownIn && mission && mission !== shownIn) openConversation(mission)
         if (keptIn?.length) toast.info(t('card.undoKept'), { description: t('card.undoKeptIn', { places: keptIn.join(', ') }), id: 'spec-action:undo-kept', duration: 30_000 })
       }
       catch (error) {
@@ -108,7 +114,7 @@ export function useUndo(run: ReturnType<typeof useSpecAction>['run']): (undo: ()
         notifyError(t('errors.refused'), { detail: t('card.undoLate'), id: 'spec-action:undo', duration: 10_000 })
       }
     })
-  }, [run, t])
+  }, [run, t, shownIn])
 }
 
 /** "Project daily limit ($0.05): $0.10 spent. Raise or clear it, or wait until Sun 00:00." */

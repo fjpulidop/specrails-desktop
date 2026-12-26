@@ -10,7 +10,7 @@ import { chainOf, chainView, loadChain } from './modules/harness/runtime/chain-s
 import type { BuildEnv } from './modules/harness/runtime/build-service'
 import { askAgent } from './modules/harness/runtime/intent-reading'
 import { shownIntent, summaryOf } from './modules/harness/runtime/intent-shown'
-import { dropKept, keptAgreement, noteAgreement } from './modules/harness/runtime/kept-agreements'
+import { dropKept, forgetLapsed, noteAgreement, yesOn } from './modules/harness/runtime/kept-agreements'
 import { isUndoable, undoAgreement, undoPlan } from './modules/harness/runtime/undo-service'
 import { PERSON } from './modules/specs/domain/spec-history'
 import type { Buildable } from './modules/specs/domain/spec-ownership'
@@ -18,7 +18,7 @@ import { SPEC_LIMITS, clean, openMarks, refuse, type AgreedNext, type AgreedVia,
 import { listSpecRecords } from './modules/specs/runtime/spec-record-store'
 import { loadSpec, specRules, type SpecChange } from './modules/specs/runtime/spec-records'
 import { agreeHostOf, undoPortsOf, type ActingFor } from './person-acts-host'
-import { aboutAgreeing, aboutUndoing, missionsOf, theirWords, type TheirWords, type WordsAbout } from './person-words'
+import { aboutAgreeing, aboutUndoing, missionsOf, noteAskedOnCard, theirWords, type TheirWords, type WordsAbout, type WordsFor } from './person-words'
 import type { ProjectRoutesDeps } from './project-router-helpers'
 import { buildEnvOf, repositoriesToShow } from './project-router-tickets-build'
 import { announceSpec, requireParsedTicketIdParam, specFailure } from './project-router-tickets-shared'
@@ -37,10 +37,10 @@ export function registerTicketAgreeRoutes({ router, ctx, ticketPath, registry }:
     const context = ctx(req)
     return { context, env: buildEnvOf(context, ticketPath(req), registry.desktopDb, specStateEffects(context)), desktopDb: registry.desktopDb, author: missionOf(req) ? PERSON : changeAuthor(req) }
   }
-  const wordsIn = (req: Request, { env }: ActingFor, missions: Parameters<typeof theirWords>[4], about: WordsAbout): TheirWords | undefined => callerOf(req).kind === 'agent' ? theirWords(registry.desktopDb, env, req, bodyOf(req).words, missions, about) : undefined
+  const wordsIn = (req: Request, { env }: ActingFor, missions: Parameters<typeof theirWords>[4], about: WordsAbout, act: WordsFor): TheirWords | undefined => callerOf(req).kind === 'agent' ? theirWords(registry.desktopDb, env, req, bodyOf(req).words, missions, about, act) : undefined
   const view = async ({ context, env }: ActingFor, id: number) => {
     const { record: stored, persisted } = loadSpec(env, id), record = shownIntent(env, stored)
-    return { record, persisted, summary: summaryOf(env, record), ...specRules(env, record), ...repositoriesToShow(context.project), ...(await isUndoable(env, record, checkoutLooks(context.agentAudit)) ? { undoable: true } : {}), kept: keptAgreement(env, { spec: id }) }
+    return { record, persisted, summary: summaryOf(env, record), ...specRules(env, record), ...repositoriesToShow(context.project), ...(await isUndoable(env, record, checkoutLooks(context.agentAudit)) ? { undoable: true } : {}), ...yesOn(env, { spec: id }) }
   }
 
   /** `missionsOfIt`: the ones it belongs to, for the words that an agent brings. */
@@ -48,7 +48,7 @@ export function registerTicketAgreeRoutes({ router, ctx, ticketPath, registry }:
     const { then, seen, press, decided, engine } = bodyOf(req), { kind } = callerOf(req)
     let words: TheirWords | undefined
     const outcome = await agreeByPerson(acting.author, acting.env, item, records => {
-      words = wordsIn(req, acting, missionsOfIt(records), aboutAgreeing(acting.env, records))
+      words = wordsIn(req, acting, missionsOfIt(records), aboutAgreeing(acting.env, records), then === 'save' ? 'save' : 'build')
       if (!NEXT.includes(then)) refuse('missing-field', 'then is live, alone or save.')
       const last = records.find(({ agreed }) => agreed)?.agreed
       // It is saved with that message already: it does not ask for its building too.
@@ -70,12 +70,14 @@ export function registerTicketAgreeRoutes({ router, ctx, ticketPath, registry }:
   /** They go on writing, or think better of it, before it is read. */
   const onlyWaiting = (req: Request, env: BuildEnv, item: Buildable): boolean => {
     if (callerOf(req).kind === 'agent' || bodyOf(req).waiting !== true) return false
+    if (dropKept(env, item)) return true
+    forgetLapsed(env, 'spec' in item ? [item.spec] : loadChain(env, item.chain).specs)
     // One that Specrails closed on and has not taken up yet waits too.
-    if (!dropKept(env, item)) noteAgreement(env.projectHome, item, null)
+    noteAgreement(env.projectHome, item, null)
     return true
   }
-  const told = ({ outcome: { started, queued, notStarted, kept, took, careful, setAside }, words }: Awaited<ReturnType<typeof agreeing>>) => ({
-    ...(started ? { started } : {}), ...(queued ? { queued } : {}), ...(notStarted ? { notStarted } : {}), ...(kept ? { kept } : {}), took, careful, setAside, ...(words ? { message: words.message } : {}),
+  const told = ({ outcome: { started, queued, notStarted, kept, asks, took, careful, setAside }, words }: Awaited<ReturnType<typeof agreeing>>) => ({
+    ...(started ? { started } : {}), ...(queued ? { queued } : {}), ...(notStarted ? { notStarted } : {}), ...(kept ? { kept } : {}), ...(asks ? { asks } : {}), took, careful, setAside, ...(words ? { message: words.message } : {}),
   })
   /** Only whoever heard them knows which of the Intents of a mission their words are about. */
   const refuseSeveral = (env: BuildEnv, id: number, mission: string): void => {
@@ -123,7 +125,7 @@ export function registerTicketAgreeRoutes({ router, ctx, ticketPath, registry }:
     try {
       const acting = actingFor(req), { env } = acting, mission = missionOf(req)
       if (onlyWaiting(req, env, { spec: id })) { res.json(await view(acting, id)); return }
-      const { keptIn, held } = await undoAgreement(acting.author, env, id, undoPortsOf(acting), { ...(mission ? { mission } : {}), covers: ([record]) => { wordsIn(req, acting, missionsOf(env, record!), aboutUndoing(env, [record!])) } })
+      const { keptIn, held } = await undoAgreement(acting.author, env, id, undoPortsOf(acting), { ...(mission ? { mission } : {}), covers: ([record]) => { wordsIn(req, acting, missionsOf(env, record!), aboutUndoing(env, [record!]), 'undo') } })
       res.json({ ...await view(acting, id), ...(keptIn.length ? { keptIn } : {}), ...(held ? { held } : {}) })
     } catch (error) { specFailure(res, error, 'undo') }
   })
@@ -138,6 +140,8 @@ export function registerTicketAgreeRoutes({ router, ctx, ticketPath, registry }:
       const asked = askedOf(record, bodyOf(req))
       const ports = { readerOf: (read: SpecRecord) => intentReaderDeps(registry.desktopDb, context.project, read), onStep: (change: SpecChange) => announceSpec(context, env, change) }
       if (!askAgent(env, id, ports, asked)) refuse('invalid-state', 'The mission it was defined in takes no messages here, so there is no agent to send it to.')
+      const { text } = bodyOf(req)
+      if (typeof text === 'string') noteAskedOnCard(env, id, text)
       res.json({ asked: true })
     } catch (error) { specFailure(res, error, 'send to its agent something of') }
   })
@@ -146,8 +150,9 @@ export function registerTicketAgreeRoutes({ router, ctx, ticketPath, registry }:
   router.get('/:projectId/spec-chains/:chainId/agree', (req: Request, res: Response) => {
     try { res.json(foreseen(req, { chain: String(req.params.chainId) })) } catch (error) { specFailure(res, error, 'look at agreeing to') }
   })
-  // POST /:projectId/spec-chains/:chainId/agree { then: alone | save, seen, press?, decided?, engine? } | { then, words }: the same for
-  // all the Intents of a plan at once, which is then launched. All of them are saved, or none.
+  // POST /:projectId/spec-chains/:chainId/agree { then: live | alone | save, seen, press?, decided?, engine? } | { then, words }: the same
+  // for all the Intents of a plan at once. `alone` launches it. `live` builds its first Spec with them, in its mission, and the
+  // others follow; a later one that still asks them something stays an Intent until its turn, and `asks` says what.
   router.post('/:projectId/spec-chains/:chainId/agree', onlyPersonOrTheirWords, async (req: Request, res: Response) => {
     try {
       const acting = actingFor(req), { env } = acting, id = String(req.params.chainId)
@@ -161,7 +166,7 @@ export function registerTicketAgreeRoutes({ router, ctx, ticketPath, registry }:
     try {
       const acting = actingFor(req), { env } = acting, id = String(req.params.chainId), mission = missionOf(req)
       if (onlyWaiting(req, env, { chain: id })) { res.json({ chain: chainView(env, loadChain(env, id)) }); return }
-      const { chain, keptIn } = await undoPlan(acting.author, env, id, undoPortsOf(acting), { ...(mission ? { mission } : {}), covers: records => { const plan = loadChain(env, id); wordsIn(req, acting, [plan.conversationId], aboutUndoing(env, records, plan)) } })
+      const { chain, keptIn } = await undoPlan(acting.author, env, id, undoPortsOf(acting), { ...(mission ? { mission } : {}), covers: records => { const plan = loadChain(env, id); wordsIn(req, acting, [plan.conversationId], aboutUndoing(env, records, plan), 'undo') } })
       res.json({ chain: chainView(env, chain), ...(keptIn.length ? { keptIn } : {}) })
     } catch (error) { specFailure(res, error, 'undo') }
   })

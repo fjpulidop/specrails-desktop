@@ -10,6 +10,7 @@ import { bindProjectOwnership, ownershipOf } from './modules/cloud-profiles/runt
 import type { CloudProfiles } from './modules/cloud-profiles/runtime/service'
 import { SHORTEST_REST_MS, missionDeletedForGood } from './modules/cloud-profiles/runtime/mission-files'
 import { chainBranchName, freeBranchName, headOf, setAsideUncommitted } from './spec-chain-host'
+import { missionBuildBase } from './build-base'
 import { tieDefining } from './defining-host'
 import { defaultGitRunner } from './worktree-manager'
 import type { BuildEnv } from './modules/harness/runtime/build-service'
@@ -81,6 +82,7 @@ import { AgentChatManager } from './modules/missions/runtime/agent-chat-manager'
 import { MissionCoreSessions } from './modules/missions/runtime/mission-core-sessions'
 import { onBackgroundTurnEnded } from './modules/missions/runtime/mission-live'
 import { currentPlanStep, onPlanChanged } from './modules/missions/runtime/mission-plan'
+import { lastTurnFailure } from './modules/missions/runtime/last-turn-failure'
 import { onPieceStored } from './modules/missions/runtime/turn-transcript'
 import { MissionConnectors } from './modules/missions/runtime/mission-connectors-discovery'
 import { projectConnectorAllowList } from './modules/missions/runtime/mission-connectors'
@@ -942,6 +944,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   })
   agentChatManager.setCoreSessions(missionCoreSessions)
   agentChatManager.setSlotTurnContext((projectId) => slotsService.turnContext(projectId))
+  agentChatManager.setBuildBase(async (projectId) => { const context = registry.getContext(projectId); return context ? missionBuildBase(context) : '' })
   agentChatManager.setAgentAudit((projectId) => registry.getContext(projectId)?.agentAudit?.recorder ?? null)
   // Restart continuity: turns the previous process left in flight become
   // resume offers (never replayed without the person); every new mission turn
@@ -1039,6 +1042,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
       const row = railTotals.get(conversationId, since) as { turns: number; worked: number; spent: number | null }
       return { turns: row.turns, workedMs: row.worked, spentUsd: row.spent }
     },
+    lastFailure: (conversationId, since) => lastTurnFailure(registry.desktopDb, conversationId, since),
     busy: (conversationId) => agentChatManager.isBusy(conversationId),
     // The one that runs now: what another one worked before the person cut it is in the totals already.
     turnStartedAt: (conversationId) => { const { startedAt, turn, background } = agentChatManager.conversationLive(conversationId); return turn?.startedAt ?? startedAt ?? background?.startedAt },

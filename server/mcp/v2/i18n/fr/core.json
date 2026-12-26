@@ -38,6 +38,8 @@
   "hold.network": "En attente du réseau du fournisseur.",
   "hold.chain": "La chaîne attend.",
   "offer.chain.launch": "Lancer la chaîne",
+  "offer.chain.merge": "Fusionner le plan",
+  "offer.chain.merge_state": "Voir s’il peut être fusionné",
   "confirm.required": "Il faut l'accord de la personne. Montrez-lui preview.effect et demandez ; si elle accepte, faites l'appel de resend tel quel. Présentez-le en menu : 1. Oui, allez-y · 2. Non · 3. Autre chose — écrivez-la.",
   "confirm.dry_run": "Simulation, rien n'a été exécuté : {{label}} ferait : {{effect}}",
   "confirm.stale": "L'état a changé depuis l'aperçu, la confirmation ne s'applique donc plus. Montrez le nouvel aperçu et demandez de nouveau.",
@@ -78,6 +80,8 @@
   "confirm.own_yes": "Seul l’accord de la personne elle-même, donné dans une boîte de dialogue de ce client, permet de le faire, et il n’est pas venu : elle a refusé ou fermé, ou ce client n’affiche pas de dialogue. Rien n’a été fait, et un oui dans le chat ne suffit pas. Elle peut le faire elle-même dans Specrails : {{where}}. Ne répétez pas l’appel sans qu’elle le demande.",
   "confirm.own_stale": "Ce que la personne a accepté a changé pendant que la boîte de dialogue était ouverte : rien n’a été fait. Refaites le même appel : la question portera sur l’état actuel.",
   "choice.chain.launch": "Ses Specs sont construites l’une après l’autre sur une branche (travail IA).",
+  "choice.chain.merge": "Ce qu’il a livré entre dans la branche d’où il est parti. Impossible à annuler d’ici.",
+  "choice.chain.merge_state": "Consulte sa pull request ou sa branche ; ne change rien.",
   "choose.ask": "{{question}} Choisissez-en une (la première est recommandée) ou écrivez la vôtre.",
   "choose.field": "Votre choix",
   "choose.other": "Autre chose — écrivez-la",
@@ -155,5 +159,9 @@
   "refused.foreign_pull_request": "La pull request {{url}} n’appartient à aucun dépôt de ce projet sur cet ordinateur : Specrails ne la lit pas, ne la fusionne pas et ne la ferme pas. Son adresse est venue avec la Spec. Ne cherchez pas de contournement : dites-le à la personne, qui peut ajouter son dépôt au projet s’il en fait partie.",
   "refused.mission_elsewhere": "Cette mission est sur {{computer}} : ici, on peut seulement la lire, la renommer, l’archiver, la mettre en favori ou la supprimer. Pour la poursuivre ici, la personne la continue sur cet ordinateur.",
   "refused.mission_coming": "Cette mission est en train d’arriver sur cet ordinateur et rien ne peut y être dit tant qu’elle n’est pas là : réessayez dans un instant.",
-  "hold.stopped_why.cardDeleted": "Elle a été supprimée pendant sa construction. Son travail est resté où il était : relancez-la pour la continuer, ou abandonnez-la."
+  "hold.stopped_why.cardDeleted": "Elle a été supprimée pendant sa construction. Son travail est resté où il était : relancez-la pour la continuer, ou abandonnez-la.",
+  "hold.stopped_why.signin": "Son agent ne pouvait pas travailler : votre fournisseur d’IA vous demande de vous connecter. Faites-le, puis relancez la Spec ; son travail est resté où il était.",
+  "hold.stopped_why.notStarted": "Son agent ne démarrait même pas : le programme de votre fournisseur d’IA ne fonctionne pas sur cet ordinateur. Vérifiez qu’il est installé et qu’il s’ouvre, puis relancez la Spec.",
+  "hold.stopped_why.silent": "Son agent s’arrêtait à chaque fois sans rien dire ni rien faire. Son travail est resté où il était : relancez la Spec ou reprenez-la en direct.",
+  "hold.stopped_why.failed": "Son agent échouait à chaque fois avant d’avoir fait quoi que ce soit. Voici ce qu’il disait : « {{reason}} »"
 }

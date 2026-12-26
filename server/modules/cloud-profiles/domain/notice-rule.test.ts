@@ -81,6 +81,15 @@ describe('what a chain has to tell', () => {
     expect([told(chain(), CHAIN, members(live, spec({ mode: 'live', state: 'closed' }))), told(chain(), CHAIN, members(live, good)).length]).toEqual([[], 1])
     for (const state of ['draft', 'running', 'held']) expect(told(chain({ state }), CHAIN, members(good, good)), state).toEqual([])
   })
+  it('is that it waits for their answer, while its next step is an Intent that asks them something', () => {
+    const waits = chain({ state: 'running', doneAt: undefined, asking: { spec: 17, at: T2 } }), asks = members(good, spec({ state: 'intent' }))
+    expect(told(waits, CHAIN, asks)).toEqual([`waits_card asks:17:${T2}`])
+    const [fact] = factsIn(CHAIN, waits, asks)
+    expect([standsNow(CHAIN, waits, fact!, asks), isWaiting(fact!)]).toEqual(['yes', true])
+    // They have answered, or it is held.
+    expect(standsNow(CHAIN, waits, fact!, members(good, spec({ state: 'building' })))).toBe('over')
+    expect(told({ ...(waits as object), state: 'held' } as Json, CHAIN, asks)).toEqual([])
+  })
 })
 
 describe('what a mission has to tell', () => {

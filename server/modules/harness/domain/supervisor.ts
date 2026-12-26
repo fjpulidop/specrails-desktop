@@ -31,6 +31,8 @@ export interface RailFacts {
   spentUsd: number | null
   /** Turns in a row that ended without the content changing and without a delivery. */
   idleTurns: number
+  /** Its agent could not do its last turns, with nothing done in them: how many in a row, how long ago the last one failed, and why (see `SpecStop`). */
+  failing?: { times: number; agoMs: number; code: NonNullable<SpecStop['code']>; said: string }
   /** How many verifications in a row ended with the same failure on the same content. */
   sameFailure: number
   /** Failures of Specrails itself in a row. */
@@ -50,8 +52,8 @@ export type RailAction =
   /** Say something to the agent: a new turn when it is idle, a note into the turn when one is running. */
   | { kind: 'tell'; about: 'start' | 'continue' | 'budget' | 'noProgress' | 'ci' | 'conflict'; text: string }
   /** End the work without a delivery. `interrupt`: a turn is running and has to be cut first. */
-  | { kind: 'stop'; rule: SpecStop['rule']; reason: string; interrupt: false }
-  | { kind: 'stop'; rule: 'budget'; reason: string; interrupt: true }
+  | { kind: 'stop'; rule: SpecStop['rule']; reason: string; code?: SpecStop['code']; interrupt: false }
+  | { kind: 'stop'; rule: 'budget'; reason: string; code?: undefined; interrupt: true }
   /**
    * The rail is over and its delivery stands. `passing`: the checks of its pull request pass.
    * `budget`, `specrailsFailure`: a rule ran out after the delivery and they do not pass; nothing is
@@ -62,6 +64,11 @@ export type RailAction =
   | { kind: 'finish'; why: 'budget' | 'specrailsFailure'; interrupt: boolean }
 
 const BUDGET_WARNING_AT = 0.8
+/** How many times in a row its agent may fail with nothing done. Once more is enough for what only the person puts right; anything else may pass, and the last try waits a little for it. */
+const FAILED_TRIES = 3, LAST_TRY_AFTER_MS = 60_000
+const FAILED: Record<NonNullable<SpecStop['code']>, string | null> = {
+  signin: 'The provider of its agent asks the person to sign in.', notStarted: 'Its agent could not be started on this computer.', silent: 'Its agent ended one turn after another without an answer.', failed: null,
+}
 
 function budgetUsed(facts: RailFacts): { fraction: number; over: string | null } {
   const { minutes, spendUsd } = facts.rules.budget
@@ -121,6 +128,12 @@ export function superviseRail(facts: RailFacts): RailAction {
     return { kind: 'finish', why: facts.ci?.state === 'failing' || facts.ci?.state === 'conflict' ? 'mission' : 'passing', interrupt: false }
   }
   if (facts.held !== 'no') return { kind: 'wait', why: facts.held }
+  const { failing } = facts
+  if (building && failing) {
+    const { times, code, said } = failing
+    if (times >= (code === 'signin' || code === 'notStarted' ? 2 : FAILED_TRIES)) return { kind: 'stop', rule: 'noProgress', code, reason: FAILED[code] ?? said, interrupt: false }
+    if (times === FAILED_TRIES - 1 && failing.agoMs < LAST_TRY_AFTER_MS) return { kind: 'none' }
+  }
   if (!facts.started) return facts.queued ? { kind: 'wait', why: 'queue' } : { kind: 'tell', about: 'start', text: RAIL_TEXTS.start }
   if (facts.harnessFailures > facts.rules.specrailsFailure.retries) return { kind: 'stop', rule: 'specrailsFailure', reason: `Specrails itself failed ${facts.harnessFailures} times in a row.`, interrupt: false }
   if (budget.over) return { kind: 'stop', rule: 'budget', reason: budget.over, interrupt: false }

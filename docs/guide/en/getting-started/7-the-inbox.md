@@ -12,6 +12,7 @@ The **Inbox** button in the title bar (**Cmd+Shift+I**, **Ctrl+Alt+I** on Window
 | **Change to a criterion asked** | The agent asks to add, change or retire a criterion. Accept or reject it |
 | **Ready: waits for your word** | A Spec built live passed every check and waits for your go-ahead to deliver |
 | **Review findings still block it** | The reviews ran out with findings that block. Deliver with the findings in sight, or go on working |
+| **Plan finished** | Every Spec of a [plan](../building/4-chains.md) is built, and what they delivered is not merged yet. You are told once, for the whole plan. Open it to see what was built and to merge it |
 | **Chain waiting on a stopped Spec**, **Chain held** | A [chain](../building/4-chains.md) cannot go on until you act |
 | **Nobody is building it any more** | The computer that was building a Spec or a chain is no longer one of yours. You can [continue it on this one](../cloud/2-several-computers.md#continue-here) |
 | **Work paused** | A spending limit is used up: rails wait until it resets or you raise it. See [spending limits](../insights/1-spend-and-limits.md#daily-budget) |

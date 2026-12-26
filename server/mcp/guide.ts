@@ -33,7 +33,7 @@ export const GUIDE_TOPICS: readonly GuideTopic[] = [
   topic('specs-and-drafts', 'Specs on the board', 'reading Specs, the card of an Intent, Auto Check, older cards', TOPIC_SPECS_AND_DRAFTS),
   topic('explore-or-delegate', 'Building: live or alone', 'how a Spec is built, with the person or alone', TOPIC_EXPLORE_OR_DELEGATE),
   topic('rail-launch-cards', 'A Spec built alone on a rail', 'a rail: its rules, the supervisor, the list of rails', TOPIC_RAIL_LAUNCH_CARDS),
-  topic('chains', 'Chains of Specs', 'several Specs built in order on one branch and one pull request', TOPIC_CHAINS),
+  topic('chains', 'Chains of Specs', 'several Specs in order, one pull request; BEFORE defining a whole plan', TOPIC_CHAINS),
   topic('delivering', 'Proofs, verification and delivery', 'WHILE building: the call that ends it, proofs, decisions, the review', TOPIC_DELIVERING),
   topic('failure-diagnosis-and-recovery', 'When a Spec stops or something fails', 'a stopped Spec, a failed verification, a refused delivery, a failure of Specrails', TOPIC_FAILURE_DIAGNOSIS_AND_RECOVERY),
   topic('background-processes-and-apps', 'Background processes and apps', 'dev servers, watchers, app URLs', TOPIC_BACKGROUND_PROCESSES_AND_APPS),

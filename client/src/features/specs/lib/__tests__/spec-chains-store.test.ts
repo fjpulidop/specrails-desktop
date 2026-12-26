@@ -82,8 +82,9 @@ describe('the chains of a project, as every surface holds them', () => {
 
 describe('what a chain says in the app\'s own words', () => {
   it('maps where it stands to a state, and knows when it waits for the person', () => {
-    expect((['plan', 'ready', 'working', 'checks', 'stopped', 'held', 'done'] as const).map(chainRunState)).toEqual(['queued', 'queued', 'working', 'working', 'blocked', 'paused', 'done'])
+    expect((['plan', 'ready', 'working', 'asks', 'checks', 'stopped', 'held', 'done'] as const).map(chainRunState)).toEqual(['queued', 'queued', 'working', 'needs-input', 'working', 'blocked', 'paused', 'done'])
     expect(chainNeedsPerson({ standing: 'stopped' })).toBe(true)
+    expect(chainNeedsPerson({ standing: 'asks' })).toBe(true)
     expect(chainNeedsPerson({ standing: 'held', heldReason: 'The checkout could not be cut.' })).toBe(true)
     // Held by the person: they know.
     expect(chainNeedsPerson({ standing: 'held' })).toBe(false)

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_SPEC_RULES, SpecRecordError, acceptCriteria, activeCriteria, amend, changeIntentItem, answerMark, applyReaderPass, applyReview, boardStatus, closeSpec, decideAmendment, deliveryGaps, discardSpec, dismissMark, effectiveRules, followCardMove, restoreSpec,
-  intentFromLegacy, markDelivered, markProofsPassed, mechanicalProblems, newIntent, nextReview, openFindings, proposeIntent, readerScope, recordDecision, registerProof, repositoriesToName, resolveRepositories, saveSpec, setRepositories, setRule, startBuilding, stopBuilding,
-  type SpecRecord } from './spec-record'
+import { DEFAULT_SPEC_RULES, SpecRecordError, acceptCriteria, activeCriteria, amend, changeIntentItem, answerMark, applyReaderPass, applyReview, boardStatus, closeSpec, decideAmendment, decisionsInForce, deliveryGaps, discardSpec, dismissMark, effectiveRules, fillIn, followCardMove, restoreSpec,
+  intentFromLegacy, leaveFindings, markDelivered, markProofsPassed, mechanicalProblems, newIntent, nextReview, openFindings, proposeIntent, readerScope, recordDecision, registerProof, repositoriesToName, resolveRepositories, saveSpec, setRepositories, setRule, startBuilding, stopBuilding, toFillIn,
+  type SpecDecision, type SpecRecord } from './spec-record'
 import { renderSpecMarkdown } from './spec-markdown'
 
 const T0 = '2026-12-18T10:00:00.000Z', T1 = '2026-12-18T11:00:00.000Z'
@@ -101,9 +101,9 @@ describe('an Intent', () => {
     expect(loose({ constraints: 'No new dependency.', outOfScope: ['Excel format.'] })).toMatchObject({ constraints: ['No new dependency.'], outOfScope: ['Excel format.'] })
     // A form nobody can read is refused with the way to send it.
     const refusal = (input: unknown): string => { try { loose(input) } catch (error) { return (error as Error).message } return 'no error' }
-    expect(refusal({ openQuestions: [{ ask: 'What?' }] })).toBe('An open question is sent as a sentence, or as { question, options?: [{ text, recommended?: true, criteria? }], changes?, answer?, delegated? }.')
-    expect(refusal({ openQuestions: [42] })).toBe('An open question is sent as a sentence, or as { question, options?: [{ text, recommended?: true, criteria? }], changes?, answer?, delegated? }.')
-    expect(refusal({ openQuestions: { question: 'Not a list' } })).toBe('The open questions must be a list. An open question is sent as a sentence, or as { question, options?: [{ text, recommended?: true, criteria? }], changes?, answer?, delegated? }.')
+    expect(refusal({ openQuestions: [{ ask: 'What?' }] })).toBe('An open question is sent as a sentence, or as { question, options?: [{ text, recommended?: true, criteria?, drop?, outcome?, seeing? }], changes?, answer?, delegated? }.')
+    expect(refusal({ openQuestions: [42] })).toBe('An open question is sent as a sentence, or as { question, options?: [{ text, recommended?: true, criteria?, drop?, outcome?, seeing? }], changes?, answer?, delegated? }.')
+    expect(refusal({ openQuestions: { question: 'Not a list' } })).toBe('The open questions must be a list. An open question is sent as a sentence, or as { question, options?: [{ text, recommended?: true, criteria?, drop?, outcome?, seeing? }], changes?, answer?, delegated? }.')
     expect(refusal({ criteria: [{ wording: 'A button.' }] })).toBe('A criterion is sent as a sentence, or as { id?, text, shown?, kind?: checkable | judgement, answers?: [reader\'s mark ids it answers] }.')
     expect(refusal({ criteria: { text: 'Not a list' } })).toBe('The criteria must be a list. A criterion is sent as a sentence, or as { id?, text, shown?, kind?: checkable | judgement, answers?: [reader\'s mark ids it answers] }.')
     expect(refusal({ constraints: 7 })).toBe('The constraints must be a list of lines')
@@ -206,6 +206,68 @@ describe('a saved Spec', () => {
     expect(recordDecision(first.record, { text: 'UTF-8 with BOM.', reason: 'Excel opens it.', by: 'agent' }, T1).decision.id).toBe('D2')
     expect(code(() => recordDecision(saved(), { text: 'x', reason: ' ', by: 'agent' }, T1))).toBe('reason-required')
     expect(code(() => recordDecision(saved(), { text: 'x', reason: 'y', by: 'agent', criteria: ['C9'] }, T1))).toBe('unknown-criterion')
+  })
+
+  /** With what the agent decided while it was defined, and the person agreed to; `turned`: their own way instead. */
+  const agreed = (mode: 'live' | 'alone', turned = false): SpecRecord => {
+    const defined: SpecDecision = { id: 'D1', text: 'The file is called customers.csv.', reason: 'Short.', at: T0, by: 'agent', defining: true, ...(turned ? { turned: { text: 'It has the date in its name.', reason: '', at: T0 } } : {}) }
+    return startBuilding({ ...saved(), decisions: [defined], counters: { ...saved().counters, D: 1 } }, mode, T1)
+  }
+  const words = { text: 'better with the date in the name', at: T1, messageId: 'm1' }
+
+  it('lets a decision take the place of an earlier one, which stays written and holds no more', () => {
+    const first = recordDecision(agreed('alone'), { text: 'The separator is a comma.', reason: 'The usual one.', by: 'agent' }, T1).record
+    const { record, decision } = recordDecision(first, { text: 'The separator is a semicolon.', reason: 'Their spreadsheet opens it like that.', by: 'agent', replaces: ['D2'] }, T1)
+    expect(decision).toMatchObject({ id: 'D3', replaces: ['D2'] })
+    expect(record.decisions.map(item => [item.id, item.replacedBy])).toEqual([['D1', undefined], ['D2', 'D3'], ['D3', undefined]])
+    expect(decisionsInForce(record).map(item => item.id)).toEqual(['D1', 'D3'])
+    // The one that holds is the one to name, and only one there is.
+    expect(code(() => recordDecision(record, { text: 'A tab.', reason: 'Shorter.', by: 'agent', replaces: ['D2'] }, T1))).toBe('invalid-state')
+    expect(code(() => recordDecision(record, { text: 'A tab.', reason: 'Shorter.', by: 'agent', replaces: ['D9'] }, T1))).toBe('unknown-decision')
+    expect(renderSpecMarkdown(record, DEFAULT_SPEC_RULES)).toContain('~~The separator is a comma.~~ _(replaced by D3)_')
+  })
+
+  it('replaces what they agreed to with their words while they are present, and what is their own never without them', () => {
+    const other = { text: 'Its name has the date.', reason: 'Two exports in a day.', by: 'agent' as const, replaces: ['D1'] }
+    expect(code(() => recordDecision(agreed('live'), other, T1))).toBe('person-only')
+    expect(recordDecision(agreed('live'), { ...other, by: 'person', said: words }, T1)).toMatchObject({ decision: { by: 'person', said: words }, record: { decisions: [{ replacedBy: 'D2' }, {}] } })
+    // Alone nobody can be asked: it is replaced with its reason, as a criterion is amended, unless it is theirs.
+    expect(recordDecision(agreed('alone'), other, T1).record.decisions[0]!.replacedBy).toBe('D2')
+    expect(code(() => recordDecision(agreed('alone', true), other, T1))).toBe('person-only')
+  })
+
+  it('takes a decision away with the amendment that undoes it, once that applies', () => {
+    const asked = { change: 'changed' as const, criterionId: 'C1', text: 'The Export button asks for the name of the file.', reason: 'They want to choose it.', replaces: ['D1'] }
+    const waiting = amend(agreed('live'), { ...asked, by: 'agent' }, 'live', T1)
+    expect([waiting.amendment.replaces, waiting.record.decisions[0]!.replacedBy]).toEqual([['D1'], undefined])
+    expect(decideAmendment(waiting.record, 'A1', false, T1).decisions[0]!.replacedBy).toBeUndefined()
+    expect(decideAmendment(waiting.record, 'A1', true, T1).decisions[0]!.replacedBy).toBe('A1')
+    expect(amend(agreed('live'), { ...asked, by: 'person', said: words }, 'live', T1).record.decisions[0]!.replacedBy).toBe('A1')
+    expect(code(() => amend(agreed('alone', true), { ...asked, by: 'agent' }, 'alone', T1))).toBe('person-only')
+  })
+
+  it('keeps what was left empty for the person to fill in before it is published', () => {
+    const empty = recordDecision(agreed('alone'), { text: 'The page leaves the phone of the shop empty (config/shop.json, phone).', reason: 'Only they know it.', by: 'agent', beforePublishing: true }, T1).record
+    expect(toFillIn(empty).map(item => item.id)).toEqual(['D2'])
+    // They fill it in themselves, or whoever builds it writes what they gave.
+    const filled = fillIn(empty, 'D2', true, T1)
+    expect([toFillIn(filled), filled.decisions[1]!.filledIn]).toEqual([[], { at: T1 }])
+    expect(toFillIn(fillIn(filled, 'D2', false, T1)).map(item => item.id)).toEqual(['D2'])
+    expect(toFillIn(recordDecision(empty, { text: 'The phone is the one they gave.', reason: 'They wrote it.', by: 'person', said: words, replaces: ['D2'] }, T1).record)).toEqual([])
+    expect(code(() => fillIn(empty, 'D1', true, T1))).toBe('unknown-decision')
+    expect(renderSpecMarkdown(empty, DEFAULT_SPEC_RULES)).toContain('## To fill in before it is published\n\n- **D2** The page leaves the phone')
+  })
+
+  it('stops at whatever its user would suffer, and keeps why something that takes a minute was left', () => {
+    const finding = { blocking: false, about: 'defect' as const, text: 'Pressing Export twice sends two mails.' }
+    const { record, round } = applyReview(saved(), { kind: 'full', candidateHash: 'aa', summary: 'Almost.', findings: [{ ...finding, harm: 'twice' }, { ...finding, text: 'The empty list says nothing.', quick: true }] }, T1)
+    expect(round.approved).toBe(false)
+    expect(openFindings(record, true)).toMatchObject([{ id: 'R1', harm: 'twice' }])
+    const left = leaveFindings(record, [{ id: 'R2', reason: 'The outcome says that it stays blank.' }], T1)
+    expect(left.findings[1]).toMatchObject({ quick: true, left: 'The outcome says that it stays blank.', state: 'open' })
+    expect(code(() => leaveFindings(record, [{ id: 'R1', reason: 'Nobody presses twice.' }], T1))).toBe('invalid-state')
+    expect(code(() => leaveFindings(record, [{ id: 'R7', reason: 'No.' }], T1))).toBe('unknown-finding')
+    expect(code(() => leaveFindings(record, [{ id: 'R2', reason: ' ' }], T1))).toBe('reason-required')
   })
 
   it('applies an amendment at once when the agent is alone, and waits for the person when it is not', () => {

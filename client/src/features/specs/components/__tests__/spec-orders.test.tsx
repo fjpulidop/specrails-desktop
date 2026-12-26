@@ -14,7 +14,7 @@ import { askableView, fakeOrders } from '../../../cloud-profiles/lib/__tests__/c
 import { cloudStore } from '../../../cloud-profiles/lib/cloud-store'
 import type { BuildView, CloudView, OrderCheck, SpecAsks } from '../../../cloud-profiles/lib/types'
 import { specChainsStore } from '../../lib/spec-chains-store'
-import type { SpecRecord } from '../../lib/spec-record'
+import type { SpecRecord, SpecStanding } from '../../lib/spec-record'
 import { specStandingStore } from '../../lib/spec-standing-store'
 import { ChainCard } from '../spec-chain/ChainCard'
 import { chainOf, RULES } from '../spec-chain/__tests__/chain-fixtures'
@@ -28,9 +28,9 @@ const CHECK: OrderCheck = {
 const there = (asks?: SpecAsks, item: BuildView['item'] = { spec: 7 }): BuildView => ({ projectId: 'p1', item, computer: { id: 'office', name: 'Office', here: false, lastSeenAt: new Date().toISOString() }, ...(asks ? { progress: { workedMs: 0, spentUsd: null, turns: 1, asks } } : {}) })
 const click = (id: string) => fireEvent.click(screen.getByTestId(id))
 /** The panel of the Spec #7, or the card of a chain, with the routes of the project and of the cloud. */
-function shown(view: CloudView, record: Partial<SpecRecord> | null, chain = chainOf()) {
+function shown(view: CloudView, record: Partial<SpecRecord> | null, chain = chainOf(), standing: Partial<SpecStanding> = {}) {
   const orders = fakeOrders(view), spec = specRecord({ title: 'Export', ...record })
-  const server = fakeServer(() => standingOf(spec), (call) => orders.answer(call) ?? (/\/spec-rules$/.test(call.path) ? { body: { rules: RULES, changed: [], defaults: RULES } } : /\/commands$/.test(call.path) ? { body: { commands: [] } } : /\/spec-chains$/.test(call.path) ? { body: { chains: record ? [] : [chain] } } : undefined))
+  const server = fakeServer(() => standingOf(spec, standing), (call) => orders.answer(call) ?? (/\/spec-rules$/.test(call.path) ? { body: { rules: RULES, changed: [], defaults: RULES } } : /\/commands$/.test(call.path) ? { body: { commands: [] } } : /\/spec-chains$/.test(call.path) ? { body: { chains: record ? [] : [chain] } } : undefined))
   render(record ? <SpecPanel projectId="p1" specId={7} /> : <ChainCard projectId="p1" chain={chain} />)
   /** What was asked to be done: a look changes nothing. */
   return { orders, ofProject: () => server.calls.filter(({ path }) => !path.includes('/api/cloud')), asked: () => orders.sent.filter(({ kind }) => kind !== 'check') }
@@ -46,6 +46,15 @@ describe('a Spec that another computer builds', () => {
     shown({ ...askableView({ builds: [there({ build: 'S1' })] }), orders: { ready: false, from: [], sent: [] } }, { state: 'building', mode: 'alone' })
     expect(await screen.findByTestId('built-elsewhere-note')).toBeInTheDocument()
     expect(screen.queryByTestId('spec-orders')).toBeNull()
+  })
+  it('says what is left as its record tells it, and that only that computer knows the rest, until it asks whether to deliver it', async () => {
+    const view = (asks: SpecAsks) => ({ builds: [there(asks)] }), afar = { gaps: [{ kind: 'proof' as const, refs: ['C1'], text: '' }, { kind: 'verification' as const, notKnown: true as const, text: '' }], notKnown: ['lastVerification', 'candidateHash', 'undelivered'] as const }
+    const { orders } = shown(askableView(view({ build: 'S1' })), { state: 'building', mode: 'live' }, undefined, afar)
+    expect(within(await screen.findByTestId('spec-gaps')).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['C1 has no proof yet.', 'Only Office knows whether this content is verified and reviewed: the work is there.'])
+    expect(screen.queryByTestId('spec-verification')).toBeNull()
+    act(() => orders.show(view({ delivery: { waits: 'word', seen: 'S1' } })))
+    expect(await screen.findByTestId('spec-order-deliver-row')).toHaveTextContent('Everything passes. Deliver it?')
+    expect(screen.queryByTestId('spec-gaps')).toBeNull()
   })
   it('says how to allow it when that computer takes no orders from this one, and offers nothing', async () => {
     shown(askableView({ builds: [there({ build: 'S1' })] }, { there: { app: '5', accepts: false, projects: ['shop'] } }), { state: 'building', mode: 'alone' })

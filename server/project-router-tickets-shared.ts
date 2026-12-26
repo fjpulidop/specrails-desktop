@@ -134,6 +134,8 @@ export function stopFirst({ project }: ProjectContext, env: SpecRecordsEnv, auth
   if (readSpecRecord(env.projectHome, id)?.state !== 'building') return undefined
   return stopByHand(author, env, project.id, id, conversationId => { getAgentChatManager()?.abort(conversationId) }, cause)
 }
+/** What a Spec is when its card is moved there, that only the person decides: said to whoever has to ask them. */
+export const ENDS: Partial<Record<BoardStatus, string>> = { done: 'close', cancelled: 'discard' }
 /** A card moved by hand takes its Spec with it (`cardMoveFollows`). Whoever moved it tells of the card, with whatever else changed in it. */
 export function moveItsSpec(context: ProjectContext, env: SpecRecordsEnv, author: ChangeAuthor, id: number, status: BoardStatus): SpecChange {
   if (status === 'cancelled') stopFirst(context, env, author, id)

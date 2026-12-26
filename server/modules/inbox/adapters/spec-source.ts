@@ -1,11 +1,11 @@
 import { pendingAmendments, type SpecRecord } from '../../specs/domain/spec-record'
-import { unanswered, type IntentView } from '../../specs/domain/intent-card'
+import { askedOnce, unanswered, type IntentView, type PlanView } from '../../specs/domain/intent-card'
 import type { Buildable } from '../../specs/domain/spec-ownership'
 import { listSpecRecords } from '../../specs/runtime/spec-record-store'
 import { onBoard } from '../../specs/runtime/spec-records'
 import { chainViews, type ChainView } from '../../harness/runtime/chain-service'
 import { summaryOf } from '../../harness/runtime/intent-shown'
-import { keptAgreement } from '../../harness/runtime/kept-agreements'
+import { waitsForThem, yesOn } from '../../harness/runtime/kept-agreements'
 import type { BuildEnv } from '../../harness/runtime/build-service'
 import { deliveryWaiting } from '../../harness/runtime/delivery-waiting'
 import { railRows, type ConversationFactsReader } from '../../harness/runtime/rail-view'
@@ -22,8 +22,9 @@ import { inboxItemId, oneLine, type InboxIntent, type InboxItem, type LimitWaiti
  *   give; a plan that is still to be agreed to is one item. Not while it is
  *   read or the agent of its mission is in a turn, nor when their yes is given
  *   and only waits for it to be read, nor once the mission was put
- *   away: like the mission itself, it asks where its mission is. One from
- *   before Intents were read by themselves says nothing until it is read;
+ *   away: like the mission itself, it asks where its mission is. When their yes
+ *   waited and held no more, it says so. One from before Intents were read by
+ *   themselves says nothing until it is read;
  * - a Spec, or a plan, they said yes to building and that could not start:
  *   until they start it or give it up;
  * - a Spec built with the person present whose last verification and review
@@ -32,7 +33,8 @@ import { inboxItemId, oneLine, type InboxIntent, type InboxItem, type LimitWaiti
  *   it out as it is. Not while its agent is in a turn, still working, nor while
  *   it is going out;
  * - a chain that Specrails held (with its reason), or that waits on a Spec that
- *   stopped. A chain the person held themselves needs nobody.
+ *   stopped. A chain the person held themselves needs nobody;
+ * - a plan that ended, once for all of it, for as long as something of it is not merged.
  *
  * A Spec whose card is in the trash keeps its record, with all that it asked: it asks nothing until it comes back, and its chain goes on without it.
  *
@@ -82,7 +84,7 @@ function askedBy(handle: SpecInboxHandle, record: SpecRecord, chain: ChainView |
     items.push({
       ...base(handle, record), id: inboxItemId(handle.project.id, 'stopped', String(record.id)), kind: 'stopped',
       detail: oneLine(record.stop.reason, 200), at: record.stop.at, version: `stopped:${record.stop.rule}:${record.stop.at}`,
-      stop: { rule: record.stop.rule, reason: record.stop.reason },
+      stop: { rule: record.stop.rule, reason: record.stop.reason, ...(record.stop.code ? { code: record.stop.code } : {}) },
     })
   }
   for (const amendment of pendingAmendments(record)) {
@@ -108,20 +110,22 @@ const isWaiting = (stage: IntentView['stage'] | undefined): stage is InboxIntent
 /** The Intents that wait for the person: each plan as one, then the ones that are in none. */
 function intentsWaiting(handle: SpecInboxHandle, records: readonly SpecRecord[], chains: readonly ChainView[], nowIso: string): InboxItem[] {
   const { env, project, facts, isAway } = handle, items: InboxItem[] = [], planned = new Set<number>()
-  const add = (steps: readonly SpecRecord[], view: IntentView | undefined, item: Pick<InboxItem, 'title' | 'action' | 'subjectId' | 'conversationId'>): void => {
+  const add = (steps: readonly SpecRecord[], view: IntentView | PlanView | undefined, item: Pick<InboxItem, 'title' | 'action' | 'subjectId' | 'conversationId'>): void => {
     const { conversationId } = item, asking = steps.find(step => unanswered(step).length) ?? steps[0]!, [first] = unanswered(asking)
     if (!view || !isWaiting(view.stage) || steps.some(step => !step.reading || holderOf(handle, { spec: step.id }))) return
     if (conversationId && (isAway?.(conversationId) || facts?.(conversationId, asking.createdAt)?.turnLive)) return
-    // Their yes is given, and it goes on by itself once it can be read. Only a session is theirs to open.
-    const kept = keptAgreement(env, item.action === 'open-chain' ? { chain: item.subjectId } : { spec: asking.id })
-    if (kept && kept.why !== 'signin') return
+    // Their yes is given, and it goes on by itself once it can be read. Only a session is theirs to open, and an answer to give.
+    const { kept, lapsed } = yesOn(env, item.action === 'open-chain' ? { chain: item.subjectId } : { spec: asking.id })
+    if (!waitsForThem(kept, view.stage === 'asks')) return
     items.push({
       ...item, id: inboxItemId(project.id, 'intent', item.subjectId), projectId: project.id, projectName: project.name, kind: 'intent', specId: asking.id,
-      detail: oneLine(first?.question, 200), at: steps.map(step => step.updatedAt ?? nowIso).sort().at(-1)!, version: `intent:${view.version}`,
-      intent: { stage: view.stage, asks: steps.flatMap(unanswered).length, ...(first ? { first: { question: asking.openQuestions.indexOf(first), asked: first.question, ...(first.options?.length ? { options: first.options.map(option => option.text) } : {}) } } : {}) },
+      detail: oneLine(first?.question, 200), at: steps.map(step => step.updatedAt ?? nowIso).sort().at(-1)!, version: `intent:${view.version}${lapsed ? `:${lapsed.at}` : ''}`,
+      intent: { stage: view.stage, asks: askedOnce(steps, unanswered).length, ...(lapsed ? { lapsed } : {}), ...(view.stage === 'asks' && 'first' in view && view.first ? { starts: view.first.stage } : {}), ...(first ? { first: { question: asking.openQuestions.indexOf(first), asked: first.question, ...(first.options?.length ? { options: first.options.map(option => option.text) } : {}) } } : {}) },
     })
   }
   for (const chain of chains) {
+    // Once it is under way, one that is still an Intent asks for them when its turn comes.
+    if (chain.state === 'running' || chain.state === 'held') for (const { id } of chain.members) if (id !== chain.current) planned.add(id)
     if (!chain.intent) continue
     const ids = new Set(chain.members.map(member => member.id)), steps = records.filter(record => ids.has(record.id) && record.state === 'intent')
     for (const id of ids) planned.add(id)
@@ -160,9 +164,19 @@ export function specInboxItems(handle: SpecInboxHandle, nowIso: string): InboxIt
   }
   for (const chain of chains) {
     const heldBySpecrails = chain.standing === 'held' && !!chain.heldReason, underWay = chain.standing === 'working' || chain.standing === 'checks'
-    if (chain.standing !== 'stopped' && !heldBySpecrails && !underWay) continue
+    const isUnmerged = chain.standing === 'done' && chain.members.some(member => member.state === 'delivered')
+    if (chain.standing !== 'stopped' && !heldBySpecrails && !underWay && !isUnmerged) continue
     const holder = holderOf(handle, { chain: chain.id })
     if (holder && !holder.left) continue
+    if (isUnmerged) {
+      const at = chain.doneAt ?? chain.updatedAt
+      items.push({
+        id: inboxItemId(handle.project.id, 'finished', chain.id), projectId: handle.project.id, projectName: handle.project.name, kind: 'finished', title: chain.name, detail: null, at,
+        version: `finished:${at}`, action: 'open-chain', subjectId: chain.id, conversationId: chain.conversationId ?? null, specId: chain.members.at(-1)!.id,
+        chain: { id: chain.id, name: chain.name, standing: 'done', done: chain.done, total: chain.total },
+      })
+      continue
+    }
     if (underWay) {
       // Going on with the Spec it is on brings the whole chain: with an item of its own, nothing is left to say.
       if (holder && !(chain.current && told.has(chain.current))) {

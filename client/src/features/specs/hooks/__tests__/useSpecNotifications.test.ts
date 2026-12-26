@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { specAttention } from '../useSpecNotifications'
+import { isLastOfPlan, specAttention } from '../useSpecNotifications'
+import type { SpecChain } from '../../lib/spec-record'
 import type { SpecSummary } from '../../lib/spec-record'
 
 const summary = (over: Partial<SpecSummary> = {}): SpecSummary => ({ id: 7, state: 'building', mode: 'alone', conversationId: 'conv-7', title: 'Export customers', criteria: { total: 2, accepted: 2, proven: 0, judgement: 0 }, decisions: 0, amendments: { applied: 0, pending: 0 }, marks: 0, findings: { open: 0, blocking: 0 }, ...over })
@@ -25,6 +26,19 @@ describe('what a change of a Spec is worth telling the person', () => {
     expect(tell(summary({ state: 'stopped', stop: { rule: 'budget', reason: 'r', at: 't' } }))).toBeNull()
     expect(tell(summary({ amendments: { applied: 0, pending: 1 } }))).toBeNull()
     expect(tell(summary({ state: 'delivered' }))).toMatchObject({ category: 'done' })
+  })
+
+  it('leaves it to the plan to say that it ended when the last of its Specs is delivered', () => {
+    const chain = (state: string, ...finished: boolean[]): SpecChain => ({ id: 'K1', state, members: finished.map((done, index) => ({ id: index + 6, finished: done })) }) as unknown as SpecChain
+    expect(isLastOfPlan([chain('running', true, false)], 7)).toBe(true)
+    // Told once it is marked as finished too, whichever comes first.
+    expect(isLastOfPlan([chain('done', true, true)], 7)).toBe(true)
+    expect(isLastOfPlan([chain('running', false, false)], 7)).toBe(false)
+    expect(isLastOfPlan([chain('running', true, false)], 9)).toBe(false)
+    expect(isLastOfPlan([], 7)).toBe(false)
+    expect(specAttention(summary(), summary({ state: 'delivered' }), 'p1', 'Shop', false, true)).toBeNull()
+    // What stops it is told all the same.
+    expect(specAttention(summary(), summary({ state: 'stopped', stop: { rule: 'budget', reason: 'r', at: 't' } }), 'p1', 'Shop', false, true)).not.toBeNull()
   })
 
   it('tells a delivery only when a rail made it, and an amendment when one more waits for an answer', () => {

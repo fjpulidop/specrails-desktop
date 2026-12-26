@@ -2,7 +2,7 @@
 // answers the chains of a project and records every call that changes something.
 
 import { vi } from 'vitest'
-import type { ChainMember, IntentView, SpecChain, SpecRules, SpecStanding } from '../../../lib/spec-record'
+import type { ChainMember, PlanView, SpecChain, SpecRules, SpecStanding } from '../../../lib/spec-record'
 
 export const RULES: SpecRules = { machine: { strict: true, allow: [] }, keepTheBar: true, budget: { minutes: 240, spendUsd: null }, personOnly: { provided: [] }, noProgress: { warnAt: 3, stopAt: 6 }, specrailsFailure: { retries: 1 } }
 
@@ -33,15 +33,16 @@ export function fakeChainServer(chains: () => SpecChain[], answer: (call: Call) 
 }
 
 /** Where the plan of a test lives: its Specs, in order, how all of them stand together, and everything that was asked of it. */
-export interface PlanHost { specs: SpecStanding[]; view: IntentView; over: Partial<SpecChain>; calls: Call[]; chain: () => SpecChain }
+export interface PlanHost { specs: SpecStanding[]; view: PlanView; over: Partial<SpecChain>; calls: Call[]; chain: () => SpecChain }
 /** `answer` changes what the host holds, or answers something else; by itself, what is done to a step answers how it stands now, and what is done to the plan, the plan. */
-export function planHost(specs: SpecStanding[], view: Partial<IntentView> = {}, answer: (call: Call, host: PlanHost) => { status?: number; body?: unknown } | void = () => undefined, over: Partial<SpecChain> = {}): PlanHost {
+export function planHost(specs: SpecStanding[], view: Partial<PlanView> = {}, answer: (call: Call, host: PlanHost) => { status?: number; body?: unknown } | void = () => undefined, over: Partial<SpecChain> = {}): PlanHost {
   const host: PlanHost = {
     specs, view: { stage: 'ready', asks: 0, small: false, looked: true, version: 'p1', ...view }, over, calls: [],
     chain: () => {
       const members = host.specs.map(({ record, summary }) => member(record.id, record.state, { title: record.title, criteria: { total: summary.criteria.total, proven: summary.criteria.proven } }))
-      const isPlan = members.some(({ state }) => state === 'intent')
-      return chainOf({ name: 'Customers', conversationId: 'conv-1', standing: isPlan ? 'plan' : 'ready', total: members.length, current: members[0]?.id, members, ...(isPlan ? { intent: host.view } : {}), ...host.over })
+      const isPlan = members.some(({ state }) => state === 'intent'), starts = host.specs[0]?.summary
+      const first = starts && { first: { id: starts.id, stage: starts.intent?.stage ?? 'ready' as const, asks: starts.intent?.asks ?? 0 } }
+      return chainOf({ name: 'Customers', conversationId: 'conv-1', standing: isPlan ? 'plan' : 'ready', total: members.length, current: members[0]?.id, members, ...(isPlan ? { intent: { ...first, ...host.view } } : {}), ...host.over })
     },
   }
   const { calls } = fakeChainServer(() => [host.chain()], (call) => answer(call, host) ?? stepAnswer(call, host))

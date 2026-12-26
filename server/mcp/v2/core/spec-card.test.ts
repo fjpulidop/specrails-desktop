@@ -10,7 +10,7 @@ const criteria = Array.from({ length: 5 }, (_, n) => ({ id: `C${n + 1}`, text: `
 const intent = {
   schemaVersion: 1, id: 7, state: 'intent', title: 'How much is missing for a free delivery', problem: 'The customer does not know it.', outcome: 'The cart says it.',
   criteria: [...criteria, { ...criteria[0], id: 'C6', text: 'It says it in the header.', retiredBy: 'A1' }], constraints: [], outOfScope: [], openQuestions: [],
-  decisions: [{ id: 'D1', text: 'It is said from the first product.', reason: 'So they know soon.', at: AT, by: 'agent', defining: true }],
+  decisions: [{ id: 'D1', text: 'It is said from the first product.', reason: 'So they know soon.', at: AT, by: 'agent', defining: true }, { id: 'D2', text: 'It is said from the second one.', reason: 'Over.', at: AT, by: 'agent', defining: true, replacedBy: 'D1' }],
   marks: [{ id: 'M1', about: 'criterion', criterionId: 'C1', text: 'Which of the two carts? '.repeat(30), state: 'resolved', at: AT }, { id: 'M2', about: 'criterion', criterionId: 'C2', text: 'Gift cards too?', state: 'open', at: AT }],
   amendments: [], proofs: [], findings: [{ id: 'R1', text: 'Over.', state: 'closed' }], reviews: [], rules: {}, ruleChanges: [], counters: { C: 6, D: 1, A: 1, R: 1, M: 2 }, createdAt: AT, updatedAt: AT, wordedAt: AT,
   readerSeen: { body: HASH, criteria: Object.fromEntries(criteria.map(({ id }) => [id, HASH])), fullAt: AT }, reading: { state: 'done', round: 1, startedAt: AT, endedAt: AT },
@@ -29,10 +29,21 @@ const read = async (args: Record<string, unknown> = {}) => {
 }
 
 describe('a Spec, read by an assistant', () => {
-  it('says all that its card asks the person to agree to, and none of what only the host keeps', async () => {
+  it('says all that its card asks the person to agree to, and none of what is over or only the host keeps', async () => {
     const { data, page, warnings } = await read()
     expect([page, warnings]).toEqual([undefined, undefined])
-    expect(data.record).toEqual({ id: 7, state: 'intent', title: intent.title, problem: intent.problem, outcome: intent.outcome, criteria, decisions: intent.decisions, marks: [intent.marks[1]], found: { today: 'It shows the total.' } })
+    expect(data.record).toEqual({ id: 7, state: 'intent', title: intent.title, problem: intent.problem, outcome: intent.outcome, criteria, decisions: [intent.decisions[0]], marks: [intent.marks[1]], found: { today: 'It shows the total.' } })
+  })
+
+  it('says what a choice changes, and not what it took out to put it back; and what the folder of the person lacks', async () => {
+    const base = [{ repositoryId: 'main', ref: 'origin/main', behind: 14 }], options = [{ text: 'It does.', recommended: true }, { text: 'It does not.', drop: ['C5'], outcome: 'The cart says it without gift cards.' }]
+    const took = { criteria: [{ place: 4, was: criteria[4] }], outcome: { was: intent.outcome, is: options[1]!.outcome } }, turned = { text: 'From the first product.', reason: 'So they know soon.', at: AT }
+    const record = { ...intent, openQuestions: [{ question: 'Do gift cards count?', options, answer: 'It does not.', settledBy: 'person', took }], decisions: [{ ...intent.decisions[0], turned: { ...turned, took } }], found: { ...intent.found, base }, cameFrom: ['m-0'] }
+    desktop.on('GET', '/projects/p1/tickets/7/record', { record, persisted: true, summary: { id: 7, state: 'intent', criteria: { total: 4 }, missing: [], intent: { stage: 'ready', version: 'v3' } }, rules: {}, changed: [] })
+    const { data } = await read()
+    expect(data.record).toMatchObject({ openQuestions: [{ question: 'Do gift cards count?', options, answer: 'It does not.', settledBy: 'person' }], found: { today: 'It shows the total.', base } })
+    expect(data.record.decisions[0].turned).toEqual(turned)
+    expect([data.record.openQuestions[0].took, data.record.cameFrom]).toEqual([undefined, undefined])
   })
 
   it('has every criterion and decision of the largest one there is, which has no pages to go on with', async () => {
@@ -45,7 +56,7 @@ describe('a Spec, read by an assistant', () => {
   })
 
   it('is whole in the detail, and for the phone, which draws it', async () => {
-    expect((await read({ view: 'detail' })).data).toMatchObject({ record: { criteria: intent.criteria, readerSeen: intent.readerSeen, found: intent.found }, rules: { keepTheBar: true } })
+    expect((await read({ view: 'detail' })).data).toMatchObject({ record: { criteria: intent.criteria, decisions: intent.decisions, readerSeen: intent.readerSeen, found: intent.found }, rules: { keepTheBar: true } })
     await client.close()
     h.ctx.sessionState = { ...h.ctx.sessionState, companion: true, responseCapTokens: 100_000 }
     expect((await call(client = await h.connect(), 'specrails_specs', { action: 'record', ref: 'spec:shop-api/7' })).envelope.data).toMatchObject({ record: { marks: intent.marks, counters: intent.counters }, rules: { keepTheBar: true } })

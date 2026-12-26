@@ -9,7 +9,7 @@
  */
 import { changeIntentPart, defineIntent, intentView } from '../../../../server/modules/specs/domain/intent-card'
 import {
-  acceptCriteria, activeCriteria, answerMark, applyReaderPass, deliveryGaps, dismissMark, effectiveRules, mechanicalProblems, openFindings, openMarks, pendingAmendments, readerScope, startBuilding, undeliveredChanges, unprovenCriteria, validateRule,
+  NOT_KNOWN_FROM_AFAR, acceptCriteria, activeCriteria, answerMark, applyReaderPass, deliveryGaps, dismissMark, effectiveRules, gapsFromAfar, mechanicalProblems, openFindings, openMarks, otherWays, pendingAmendments, readerScope, startBuilding, undeliveredChanges, unprovenCriteria, validateRule,
   type AgreedNext, type ReaderFinding, type SpecRecord, type SpecRules,
 } from '../../../../server/modules/specs/domain/spec-record'
 import { beginAutoCheck, endAutoCheck, finishAutoCheck, mayReadAgain, nextPass, settleMarks } from '../../../../server/modules/specs/domain/auto-check'
@@ -22,6 +22,9 @@ export const demoHash = (text: string): string => {
   for (let i = 0; i < text.length; i++) hash = ((hash << 5) + hash + text.charCodeAt(i)) | 0
   return `h${(hash >>> 0).toString(16)}`
 }
+
+/** The reader of the demo: what the scene marks, and what it wrote of each other way is all that choosing it changes. */
+export const readBy = (record: SpecRecord, findings: readonly ReaderFinding[], at: string): SpecRecord => applyReaderPass(record, findings, demoHash, at, record, otherWays(record).map(({ name }) => name))
 
 const records = new Map<number, SpecRecord>()
 /** Cards that came from elsewhere, read as an Intent: they are Specs only once somebody touches them. */
@@ -94,6 +97,8 @@ export interface BuildFacts {
   delivering?: boolean
   /** The criteria proven by commands that another computer wrote and nobody has accepted on this one. */
   notAccepted?: string[]
+  /** Its work is on another computer. */
+  isAway?: boolean
   /** What the supervisor of a rail has written down. */
   log?: RailLogLine[]
 }
@@ -114,7 +119,7 @@ export function standingView(record: SpecRecord, facts: BuildFacts = {}, standin
     ...(verification ? { verification, lastVerification: verification } : {}),
     ...(facts.usage ? { usage: facts.usage } : {}),
     ...(facts.repositories ? { workspace: { repositories: facts.repositories } } : {}),
-    gaps: record.state === 'intent' ? [] : deliveryGaps(record, candidateHash, verification, notAccepted),
+    gaps: record.state === 'intent' ? [] : facts.isAway ? gapsFromAfar(record) : deliveryGaps(record, candidateHash, verification, notAccepted), ...(facts.isAway ? { notKnown: NOT_KNOWN_FROM_AFAR } : {}),
     supervisor: { log: facts.log ?? [], ...(facts.log?.length ? { last: facts.log[facts.log.length - 1] } : {}) }, delivering: facts.delivering === true,
     ...(standing ? { standing } : {}),
     ...(record.state === 'intent' ? { unread: unread(record) } : {}), kept: keptYes.get(record.id) ?? null,
@@ -150,7 +155,7 @@ export const intentActions = {
   autoCheckSettle(id: number, findings: (record: SpecRecord) => ReaderFinding[]): boolean {
     if (specWorld.get(id)?.autoCheck?.state !== 'running') return false
     const after = specWorld.change(id, (record, now) => {
-      const settled = settleMarks(unread(record) ? applyReaderPass(record, findings(record), demoHash, now) : record, now)
+      const settled = settleMarks(unread(record) ? readBy(record, findings(record), now) : record, now)
       return unread(settled) && mayReadAgain(settled) ? settled : finishAutoCheck(settled, demoHash, now)
     })
     return after.autoCheck?.state === 'running'

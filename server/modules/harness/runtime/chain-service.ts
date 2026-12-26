@@ -4,14 +4,15 @@
  *
  * Building the Specs of a chain one after another is `chain-build.ts`.
  */
-import { SpecChainError, adoptChain, chainListOrder, personStartRefusal, chainOfSpec, chainPlace, chainProgress, changeChain, holdChain, launchChain, memberFinished, newChain, type ChainInput, type ChainMember, type ChainProgress, type SpecChain } from '../../specs/domain/spec-chain'
-import { SpecRecordError, discardSpec, repositoriesToName, setRule, type AutoCheck, type AutoCheckChange, type KeptYes, type SpecRecord, type SpecStop } from '../../specs/domain/spec-record'
-import { intentView, planView, triedAgain, type IntentView } from '../../specs/domain/intent-card'
+import { SpecChainError, adoptChain, atWork, chainListOrder, personStartRefusal, chainOfSpec, chainPlace, chainProgress, changeChain, holdChain, launchChain, memberFinished, newChain, type ChainInput, type ChainMember, type ChainProgress, type SpecChain } from '../../specs/domain/spec-chain'
+import { SpecRecordError, discardSpec, repositoriesToName, setRule, type AutoCheck, type AutoCheckChange, type KeptYes, type LapsedYes, type SpecMode, type SpecRecord, type SpecStop } from '../../specs/domain/spec-record'
+import { askedOnce, planView, triedAgain, unanswered, type PlanView } from '../../specs/domain/intent-card'
 import { refuseElsewhere } from '../../specs/domain/spec-ownership'
 import { deleteSpecChain, listSpecChains, nextSpecChainId, readSpecChain } from '../../specs/runtime/spec-record-store'
 import { SpecNotFoundError, changeSpec, loadSpec, onBoard, saveChain, specHash, type SpecChange } from '../../specs/runtime/spec-records'
+import { startingAs } from './about-to-start'
 import { shownIntent } from './intent-shown'
-import { keptAgreement } from './kept-agreements'
+import { yesOn } from './kept-agreements'
 import type { BuildEnv } from './build-service'
 import { planAutoCheckOf, type PlanAutoCheck } from './plan-auto-check-runs'
 import { deliveredPullRequests, readRailState } from './rail-supervisor'
@@ -69,6 +70,8 @@ interface ChainMemberView {
   finished: boolean
   /** The chain was launched and this Spec waits for that one. */
   waitsFor?: number
+  /** The chain was launched and this one is still an Intent: how many things it asks that only they can answer, and no step before it asks. They may before its turn. */
+  asks?: number
   /**
    * How its rail stands, while it is on one: says more than its state. A delivered Spec whose pull
    * request's checks are still watched is not done, and the chain does not go on until it is.
@@ -98,16 +101,21 @@ export interface ChainView extends ChainProgress {
   /** The Auto Check of the whole plan: the one that runs, or how the last one ended since Specrails opened. */
   autoCheck?: PlanAutoCheck
   /** Not launched, with Intents in it: how they stand together, and which ones the person has in front. */
-  intent?: IntentView
+  intent?: PlanView
   /** The person agreed to it while it was being read: what follows as soon as that ends. */
   kept: KeptYes | null
+  /** What became of a yes that waited and holds no more, until they give it again or change something of it. */
+  lapsed: LapsedYes | null
+  /** Not launched yet, and its building is being started this way. */
+  starting?: SpecMode
   members: ChainMemberView[]
 }
 
-/** The Intents among these Specs as one card: the person agrees to all of them at once. Nothing when none is left. */
-export function planIntent(env: BuildEnv, records: readonly SpecRecord[]): IntentView | undefined {
-  const views = records.filter(record => record.state === 'intent').map(record => intentView(shownIntent(env, record), specHash, env.repositories?.()))
-  return views.length ? planView(views, specHash) : undefined
+/** The Intents among the steps of a plan as one card: the person agrees to all of them at once. Nothing when none is left. */
+export function planIntent(env: BuildEnv, entries: ReadonlyArray<Pick<ChainEntry, 'record' | 'member'>>): PlanView | undefined {
+  const intents = entries.filter(({ record }) => record.state === 'intent').map(({ record }) => shownIntent(env, record)), next = atWork(entries.map(({ member }) => member)), repositories = env.repositories?.()
+  const starts = intents.find(({ id }) => id === next?.id) ?? entries.find(({ record }) => record.id === next?.id)?.record
+  return intents.length ? planView(intents, specHash, { ...(starts ? { starts } : {}), ...(repositories ? { repositories } : {}) }) : undefined
 }
 
 function memberAutoCheck(env: BuildEnv, record: SpecRecord): Pick<ChainMemberView, 'autoCheck'> {
@@ -125,19 +133,21 @@ export function chainView(env: BuildEnv, chain: SpecChain, here?: OnBoard): Chai
   const prUrl = every.map(entry => entry.record.delivery?.prUrl).filter(Boolean).at(-1)
   const builtBy = chainEngineOf(env, chain)
   const autoCheck = planAutoCheckOf(env, chain.id)
-  const intent = chain.state === 'draft' ? planIntent(env, entries.map(entry => entry.record)) : undefined
+  const waiting = chain.state === 'draft' ? [] : entries.flatMap(({ record }) => record.state === 'intent' ? [record] : []), askedUpTo = (step: number): number => askedOnce(waiting.slice(0, step), unanswered).length
+  const intent = chain.state === 'draft' ? planIntent(env, entries) : undefined, starting = chain.state === 'draft' ? startingAs(env, { chain: chain.id }) : undefined
   return {
     id: chain.id, name: chain.name, state: chain.state, ...chainProgress(chain, members),
     ...(chain.conversationId ? { conversationId: chain.conversationId } : {}), ...(chain.engine ? { engine: chain.engine } : {}), ...(chain.heldReason ? { heldReason: chain.heldReason } : {}),
     createdAt: chain.createdAt, updatedAt: chain.updatedAt, ...(chain.launchedAt ? { launchedAt: chain.launchedAt } : {}), ...(chain.doneAt ? { doneAt: chain.doneAt } : {}),
-    ...(branch ? { branch } : {}), ...(prUrl ? { prUrl } : {}), ...(builtBy ? { builtBy } : {}), ...(autoCheck ? { autoCheck } : {}), ...(intent ? { intent } : {}), kept: keptAgreement(env, { chain: chain.id }),
+    ...(branch ? { branch } : {}), ...(prUrl ? { prUrl } : {}), ...(builtBy ? { builtBy } : {}), ...(autoCheck ? { autoCheck } : {}), ...(intent ? { intent } : {}), ...yesOn(env, { chain: chain.id }), ...(starting ? { starting } : {}),
     members: entries.map(({ record, member }) => {
       const place = chainPlace(chain, members, record.id), told = env.ownership?.told?.(record.id), rail = onRail(record) ? readRailState(env, record.id) : undefined
+      const waits = waiting.indexOf(record), asks = waits < 0 ? 0 : askedUpTo(waits + 1) - askedUpTo(waits)
       return {
         id: record.id, title: record.title, state: record.state, ...(record.mode ? { mode: record.mode } : {}), ...(record.conversationId ? { conversationId: record.conversationId } : {}),
         criteria: criteriaProven(env, record, told),
         // Why it is stopped, while it is: a Spec that went on or was discarded keeps its last stop on file, and that is not where it stands.
-        ...(record.state === 'stopped' && record.stop ? { stop: record.stop } : {}), finished: memberFinished(member), ...(place?.waitsFor ? { waitsFor: place.waitsFor } : {}),
+        ...(record.state === 'stopped' && record.stop ? { stop: record.stop } : {}), finished: memberFinished(member), ...(place?.waitsFor ? { waitsFor: place.waitsFor } : {}), ...(asks ? { asks } : {}),
         // From the rail's own record: what live facts add (a turn running, a delivery in course) only refines it.
         ...(onRail(record) ? { standing: told?.there !== undefined ? railStandingThere(record, rail, told) : railStanding(record, rail, undefined, false) } : {}), ...memberAutoCheck(env, record),
       }

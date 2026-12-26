@@ -59,11 +59,11 @@ export const specStandingStore = {
     return run
   },
   /** What something they did answered: it is on the screen at once, and a read that left before it does not take it away. */
-  apply(projectId: string, specId: number, { record, summary, ...rest }: Pick<SpecStanding, 'record' | 'summary'> & Partial<Pick<SpecStanding, 'kept'>>): void {
+  apply(projectId: string, specId: number, { record, summary, ...rest }: Pick<SpecStanding, 'record' | 'summary'> & Partial<Pick<SpecStanding, 'kept' | 'lapsed'>>): void {
     const target = entry(keyOf(projectId, specId))
     if (!target.standing) return
     if (target.flight) { target.again = true; target.isBehind = true }
-    publish(target, { standing: { ...target.standing, record, summary, ...('kept' in rest ? { kept: rest.kept } : {}) } })
+    publish(target, { standing: { ...target.standing, record, summary, ...('kept' in rest ? { kept: rest.kept } : {}), ...('lapsed' in rest ? { lapsed: rest.lapsed } : {}) } })
   },
   /** Tests start from nothing. */
   reset(): void { entries.clear() },

@@ -46,6 +46,9 @@ const coreDependencies: Record<string, string[]> = {
   'cloud-profiles/domain/orders.ts': ['../../specs/domain/spec-history', 'zod'],
   'cloud-profiles/domain/shapes.ts': ['../../specs/domain/spec-record', './contract'],
   'cloud-profiles/ports.ts': ['../specs/domain/spec-history', '../specs/domain/spec-ownership', './domain/contract', './domain/encryption'],
+  // What the person writes in a mission: whether it is a yes, looked at as words and nothing else.
+  'missions/domain/person-yes.ts': ['./person-yes-words'],
+  'missions/domain/person-yes-words.ts': [],
   // Per-project agent instructions: pure resolution; the file store and HTTP are adapters.
   'agent-instructions/domain.ts': [],
   'agent-instructions/index.ts': ['./domain'],
@@ -136,7 +139,7 @@ const coreDependencies: Record<string, string[]> = {
   'harness/domain/instructions.ts': ['../../specs/domain/intent-card', '../../specs/domain/spec-record'],
   // Defining: what an agent sends, what it is told and what it is owed, all over the Intent alone.
   'harness/domain/intent-answer.ts': ['../../specs/domain/spec-record'],
-  'harness/domain/intent-input.ts': ['../../specs/domain/intent-card', '../../specs/domain/spec-record'],
+  'harness/domain/intent-input.ts': ['../../specs/domain/intent-card', '../../specs/domain/spec-record', './intent-news'],
   'harness/domain/intent-news.ts': ['../../specs/domain/intent-card', '../../specs/domain/spec-record'],
   'harness/domain/intent-sketch.ts': ['../../specs/domain/intent-card', '../../specs/domain/spec-record'],
   'harness/domain/intent-reader.ts': ['../../specs/domain/intent-card', '../../specs/domain/spec-record'],

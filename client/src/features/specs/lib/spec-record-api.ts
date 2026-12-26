@@ -84,14 +84,14 @@ export type IntentItem =
 /** `seen`: the version of the Intent the person had in front (`IntentView.version`). `press`: the name of their press, the same however many times it is sent. `decided`: they were shown what had to be decided before it starts. */
 export interface AgreeInput { then: AgreedNext; seen: string; press: string; decided?: true }
 /** What came of a yes. `kept`: it is read first, and Specrails goes on with it by itself. `notStarted`: it is saved, and its building could not start. */
-interface Agreed { kept?: KeptYes; started?: { mode: SpecMode; conversationId?: string }; notStarted?: { mode: SpecMode } & NotStartedWhy }
+interface Agreed { kept?: KeptYes; started?: { mode: SpecMode; conversationId?: string }; /** Of a plan built with them: what its later Specs still ask them before their turn. */ asks?: Array<{ spec: number; question: string }>; notStarted?: { mode: SpecMode } & NotStartedWhy }
 export interface AgreeAnswer extends Agreed { record: SpecRecord; summary: SpecSummary; queued?: true }
 /** What taking a yes back leaves: `keptIn`, the branches or the folders where what had already been written is now. */
 export interface TakenBack { keptIn?: string[] }
 /** Only a yes that waits: one that has gone on already stays as it is. */
 export interface OnlyWaiting { waiting: true }
 /** Why the gate did not let it through: `why`, for the app to say it, and `reason`, as its agent reads it. */
-export interface NotDelivered { why?: string; reason: string; refs?: string[]; findings?: Array<{ id: string }> }
+export interface NotDelivered { why?: string; reason: string; refs?: string[]; findings?: Array<{ id: string }>; remarks?: Array<{ id: string }> }
 type DeliverAnswer =
   | { running: true; elapsedMs: number; lastLine?: string }
   | { delivered: true; pullRequests: Array<{ repositoryId: string; branch: string; prUrl?: string; local?: true }>; withOpenFindings?: boolean }
@@ -105,6 +105,8 @@ export const specApi = {
   /** The Spec a conversation is defining, has saved or is building; null when it has none. */
   ofConversation: (projectId: string, conversationId: string) => call<{ id: number; state: SpecState; summary: SpecSummary } | null>(projectId, `/conversations/${encodeURIComponent(conversationId)}/spec`),
   standing: (projectId: string, id: number) => call<SpecStanding>(projectId, `${ticket(id)}/build/state`),
+  /** The first commit of a repository that has none, with no files in it. */
+  firstCommit: (projectId: string, repositoryId: string) => call<{ sha: string }>(projectId, `/repositories/${encodeURIComponent(repositoryId)}/git/initial-commit`, 'POST'),
   summaries: async (projectId: string) => (await call<{ records: SpecSummary[] }>(projectId, '/spec-records')).records,
   /** `limitSpent`: a spending limit of the project or the app is used up, so the rails wait (its text). */
   rails: (projectId: string) => call<{ rails: RailRow[]; capacity: number; limitSpent?: string }>(projectId, '/spec-rails'),
@@ -145,8 +147,8 @@ export const specApi = {
   undoAgree: (projectId: string, id: number, only?: OnlyWaiting) => call<SpecView & TakenBack>(projectId, `${ticket(id)}/record/undo`, 'POST', only),
   /** The page the agent drew to agree on how it looks. */
   sketch: (projectId: string, id: number) => call<{ html: string; note?: string; hash: string }>(projectId, `${ticket(id)}/record/sketch`),
-  /** The same gesture for a whole plan. */
-  agreeChain: (projectId: string, chainId: string, input: Omit<AgreeInput, 'then'> & { then: 'alone' | 'save' }) => call<{ chain: SpecChain } & Agreed>(projectId, `/spec-chains/${encodeURIComponent(chainId)}/agree`, 'POST', input),
+  /** The same gesture for a whole plan: `live` builds its first Spec with them, and the others follow. */
+  agreeChain: (projectId: string, chainId: string, input: AgreeInput) => call<{ chain: SpecChain } & Agreed>(projectId, `/spec-chains/${encodeURIComponent(chainId)}/agree`, 'POST', input),
   /** Takes back what agreeing to the plan did, or only its launch when it was launched apart, while nothing of it is built. */
   undoPlan: (projectId: string, chainId: string, only?: OnlyWaiting) => call<{ chain: SpecChain } & TakenBack>(projectId, `/spec-chains/${encodeURIComponent(chainId)}/undo`, 'POST', only),
   /** The repositories the Spec is built in (ids or names), before its work starts. */
@@ -180,6 +182,8 @@ export const specApi = {
   /** The person accepts the ones they were shown, by their hash. */
   acceptCommands: (projectId: string, target: CommandTarget, commands: string[]) => call<{ commands: CommandElsewhere[] }>(projectId, `${commandsOf(target)}/accept`, 'POST', { commands }),
   start: (projectId: string, id: number, mode: SpecMode, conversationId?: string) => call<{ record: SpecRecord; summary: SpecSummary; created: boolean }>(projectId, `${ticket(id)}/build/start`, 'POST', { mode, ...(conversationId ? { conversationId } : {}) }),
+  /** What a decision left empty for the person is filled in, or not yet after all. */
+  fillIn: (projectId: string, id: number, decisionId: string, filledIn: boolean) => call<{ record: SpecRecord }>(projectId, `${ticket(id)}/build/decisions/${encodeURIComponent(decisionId)}/filled-in`, 'PUT', { filledIn }),
   /** The person's own word: it goes out. `acceptOpenFindings`: with review findings that still block. */
   deliver: (projectId: string, id: number, options: { acceptOpenFindings?: boolean; waitMs?: number } = {}) => call<DeliverAnswer>(projectId, `${ticket(id)}/build/deliver`, 'POST', { byPerson: true, ...options }),
   verify: (projectId: string, id: number, waitMs?: number) => call<WorkAnswer<{ verification: unknown }>>(projectId, `${ticket(id)}/build/verify`, 'POST', waitMs === undefined ? {} : { waitMs }),

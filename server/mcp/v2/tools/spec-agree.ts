@@ -63,11 +63,14 @@ export function specAgreeOps(target: Target, views: AgreeViews) {
     const { row, id, ref } = target(ctx, args), card = `/projects/${encodeURIComponent(row.id)}/tickets/${id}`
     return { row, ref, path: `${card}/record`, commands: `${card}/build/commands` }
   }
-  const nextOf = (args: Row, op: AgreeOp): string => {
-    const { then } = optionsOf(args), allowed = op === 'agree_chain' ? NEXT.slice(1) : NEXT
-    if (typeof then !== 'string' || !allowed.includes(then)) throw new V2ToolError('invalid_input', `Pass options.then: ${allowed.join(', ')}.`)
+  const nextOf = (args: Row): string => {
+    const { then } = optionsOf(args)
+    if (typeof then !== 'string' || !NEXT.includes(then)) throw new V2ToolError('invalid_input', `Pass options.then: ${NEXT.join(', ')}.`)
     return then
   }
+  /** Built with them, a plan starts with its first Spec: what a later one still asks them is for before its turn. */
+  const isPlanLive = (op: AgreeOp, then: string): boolean => op === 'agree_chain' && then === 'live'
+  const beforeTurn = (ctx: V2CallContext, asks: unknown): string[] => rows(asks).map(({ spec, question }) => ctx.v2.t('specs.agree.before_turn', { spec: String(spec), question: said(question) }))
   const seenBy = (args: Row): string | undefined => { const { seen } = optionsOf(args); return typeof seen === 'string' && seen ? seen : undefined }
   /** A refusal of a yes, in the person's words, with what it is about. */
   const inWords = (ctx: V2CallContext, what: keyof typeof REFUSALS, error: unknown): unknown => {
@@ -91,7 +94,7 @@ export function specAgreeOps(target: Target, views: AgreeViews) {
 
   const preview = async (ctx: V2CallContext, args: Row, op: AgreeOp): Promise<PreviewInput> => {
     personOnly(ctx, op)
-    const { ref, path } = place(ctx, args, op), then = nextOf(args, op), seen = seenBy(args), t = ctx.v2.t
+    const { ref, path } = place(ctx, args, op), then = nextOf(args), seen = seenBy(args), t = ctx.v2.t
     let body: Row
     try { body = await api(ctx, 'GET', `${path}/agree?${new URLSearchParams({ then, ...(seen ? { seen } : {}) }).toString()}`) } catch (error) {
       // Nothing of it waits for a yes: the call itself says how it stands.
@@ -101,7 +104,7 @@ export function specAgreeOps(target: Target, views: AgreeViews) {
     const specs = rows(body.specs), needs = asRecord(body.needs), took = rows(body.took)
     shownOf.set(ctx.v2, { version: String(body.version), told: Object.keys(needs).length > 0 })
     const effect = [
-      t(`specs.confirm.agree.${then}`, { target: ref }),
+      t(`specs.confirm.agree.${isPlanLive(op, then) ? 'plan_live' : then}`, { target: ref }),
       ...specs.flatMap((spec) => [
         `${specs.length > 1 ? `#${String(spec.id)} ` : ''}“${said(spec.title)}”: ${said(spec.outcome)}`,
         ...rows(spec.criteria).map((item) => `- ${said(item.text)}${item.shown ? ` (${said(item.shown)})` : ''}${item.recommended === true ? ` [${t('specs.agree.from_recommended')}]` : ''}`),
@@ -110,6 +113,7 @@ export function specAgreeOps(target: Target, views: AgreeViews) {
       ...(took.length ? [t('specs.agree.took', { answers: took.map((item) => `${said(item.question)} → ${said(item.answer)}`).join('; ') })] : []),
       ...lines(body.careful).map((text) => t('specs.agree.careful', { text })),
       ...(lines(body.setAside).length ? [t('specs.agree.set_aside', { marks: lines(body.setAside).join('; ') })] : []),
+      ...beforeTurn(ctx, body.asks),
       ...(body.unread === true ? [t('specs.agree.unread')] : []),
       ...(Object.keys(needs).length ? [needsIn(ctx, needs)] : []),
       t('specs.agree.can_undo'),
@@ -118,7 +122,7 @@ export function specAgreeOps(target: Target, views: AgreeViews) {
   }
 
   const agreed = async (ctx: V2CallContext, args: Row, op: 'agree' | 'agree_chain'): Promise<unknown> => {
-    const { row, ref, path, commands } = place(ctx, args, op), then = nextOf(args, op), options = optionsOf(args), shown = shownOf.get(ctx.v2), seen = seenBy(args) ?? shown?.version, t = ctx.v2.t
+    const { row, ref, path, commands } = place(ctx, args, op), then = nextOf(args), options = optionsOf(args), shown = shownOf.get(ctx.v2), seen = seenBy(args) ?? shown?.version, t = ctx.v2.t
     // A phone asks the person what has to be decided on a screen of its own. Elsewhere they were told in what they said yes to.
     const decided = options.decided === true || (!ctx.sessionState?.device && shown?.told === true)
     let body: Row
@@ -128,12 +132,12 @@ export function specAgreeOps(target: Target, views: AgreeViews) {
     }
     const started = asRecord(body.started), notStarted = asRecord(body.notStarted), kept = asRecord(body.kept)
     // The same press again, once it was taken back or no longer held.
-    const isOpen = op === 'agree' ? asRecord(body.record).state === 'intent' : rows(asRecord(body.chain).members).some(({ state }) => state === 'intent')
-    const how = kept.then ? kept.why === 'signin' ? 'kept_signin' : kept.why ? 'kept_away' : 'kept' : isOpen ? 'taken_back' : notStarted.reason ? 'not_started' : body.queued === true ? 'queued' : started.mode ? String(started.mode) : 'save'
+    const isOpen = op === 'agree' ? asRecord(body.record).state === 'intent' : !started.mode && rows(asRecord(body.chain).members).some(({ state }) => state === 'intent')
+    const how = kept.then ? kept.why === 'signin' ? 'kept_signin' : kept.why ? 'kept_away' : 'kept' : isOpen ? 'taken_back' : notStarted.reason ? 'not_started' : body.queued === true ? 'queued' : started.mode ? isPlanLive(op, String(started.mode)) ? 'plan_live' : String(started.mode) : 'save'
     // It goes on with the commands that were accepted here before.
     const waiting = started.mode ? await leftOut(ctx, commands) : []
-    const more: Row = { ...(waiting.length ? { notAccepted: waiting } : {}), ...Object.fromEntries(['agreed', 'started', 'queued', 'notStarted', 'took', 'careful', 'setAside'].flatMap((key) => body[key] === undefined ? [] : [[key, body[key]]])) }
-    const meta: ResultMeta = { ...leftWaiting(ctx, waiting), summary: t(`specs.summary.agreed.${how}`, { target: ref, ...(notStarted.reason ? { reason: said(notStarted.reason) } : {}) }) }
+    const more: Row = { ...(waiting.length ? { notAccepted: waiting } : {}), ...Object.fromEntries(['agreed', 'started', 'queued', 'notStarted', 'asks', 'took', 'careful', 'setAside'].flatMap((key) => body[key] === undefined ? [] : [[key, body[key]]])) }
+    const meta: ResultMeta = { ...leftWaiting(ctx, waiting), summary: [t(`specs.summary.agreed.${how}`, { target: ref, ...(notStarted.reason ? { reason: said(notStarted.reason) } : {}) }), ...beforeTurn(ctx, body.asks)].join(' ') }
     if (op === 'agree_chain') return views.chain(row, asRecord(body.chain), { ...more, kept: body.kept ?? null }, meta)
     return views.spec(ctx, ref, body, more, { ...meta, refs: { spec: ref, ...(started.conversationId ? { mission: formatRef('mission', String(started.conversationId)) } : {}) } })
   }
@@ -143,7 +147,9 @@ export function specAgreeOps(target: Target, views: AgreeViews) {
     const isOpen = op === 'undo' ? asRecord(body.record).state === 'intent' : rows(asRecord(body.chain).members).some(({ state }) => state === 'intent')
     const { t } = ctx.v2, keptIn = lines(body.keptIn), held = typeof body.held === 'string' ? body.held : ''
     const more: Row = { ...(keptIn.length ? { keptIn } : {}), ...(held ? { held } : {}) }
-    const meta: ResultMeta = { summary: [
+    // Where it is again: the conversation that only its building had opened is put away.
+    const mission = asRecord(op === 'undo' ? body.record : body.chain).conversationId
+    const meta: ResultMeta = { refs: { [op === 'undo' ? 'spec' : 'chain']: ref, ...(typeof mission === 'string' ? { mission: formatRef('mission', mission) } : {}) }, summary: [
       t(isOpen ? 'specs.summary.undone' : 'specs.summary.undone_start', { target: ref }),
       ...(keptIn.length ? [t('specs.summary.undone_kept', { places: keptIn.join(', ') })] : []), ...(held ? [t('specs.summary.undone_held', { name: said(held) })] : []),
     ].join(' ') }
@@ -169,4 +175,4 @@ export function specAgreeOps(target: Target, views: AgreeViews) {
   }
 }
 
-export const AGREE_DOC = 'The person\'s yes (ref; always confirmed with everything it takes with it): agree (options.then live: accepted, saved and built now with them; alone: built by itself; save: only saved; it takes the recommended answers they did not touch, sets aside what the reader still marks, and reads first what was not read; options.seen: the summary.intent.version they have in front, by default the one of the preview; options.press: a name for this press, the same when it is sent again because no answer came; options.engine {provider, model?, effort?} for alone; answers started {mode, conversationId}, queued, notStarted {reason} when it is saved but could not start, or kept {then, why?, again?}: it is being read, and it goes on by itself once it is, unless something is theirs to answer; when what reads it is away (why: network, quota, provider or signin) the yes stays given and it is read again by itself, from again on; refused with backendCode not-sufficient: a question has no recommended answer, or the reader marked something new; changed-since: it is not the one they saw; to-decide: error.needs says what to ask them, then again with options.decided true), undo (takes back the last thing they said, while nothing was built: an Intent again; also a yes that is kept, and only that with options.waiting true), ask_agent (options.mark M1, or options.text with question <position> or decision D1 when it is about one: a turn of the agent of its mission), sketch (read: data.html, a page that runs nothing, and its note). A whole plan, without ref: agree_chain (options.chain, then alone|save, seen: the chain\'s intent.version), undo_chain (options.chain: all of it or nothing). '
+export const AGREE_DOC = 'The person\'s yes (ref; always confirmed with everything it takes with it): agree (options.then live: accepted, saved and built now with them; alone: built by itself; save: only saved; it takes the recommended answers they did not touch, sets aside what the reader still marks, and reads first what was not read; options.seen: the summary.intent.version they have in front, by default the one of the preview; options.press: a name for this press, the same when it is sent again because no answer came; options.engine {provider, model?, effort?} for alone; answers started {mode, conversationId}, queued, notStarted {reason} when it is saved but could not start, or kept {then, why?, again?}: it is being read, and it goes on by itself once it is, unless something is theirs to answer; when what reads it is away (why: network, quota, provider or signin) the yes stays given and it is read again by itself, from again on; one that waited and did not go on after all is told in lapsed {then, why: changed|marks|asks|unread|refused, reason?} until they agree again, change it or undo with waiting; refused with backendCode not-sufficient: a question has no recommended answer, or the reader marked something new; changed-since: it is not the one they saw; to-decide: error.needs says what to ask them, then again with options.decided true), undo (takes back the last thing they said, while nothing was built: an Intent again; also a yes that is kept, and only that with options.waiting true), ask_agent (options.mark M1, or options.text with question <position> or decision D1 when it is about one: a turn of the agent of its mission), sketch (read: data.html, a page that runs nothing, and its note). A whole plan, without ref: agree_chain (options.chain, then live|alone|save, seen: the chain\'s intent.version; live builds its first Spec with them, and the others follow by themselves, in order: only what the first one asks has to be answered before, and asks [{spec, question}] says what a later one still needs before its turn: their yes is given for it too, kept with asks true, and it goes on once they answer), undo_chain (options.chain: all of it or nothing). '

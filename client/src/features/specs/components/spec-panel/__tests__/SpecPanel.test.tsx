@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, fireEvent, render, screen, waitFor, within } from '../../../../../test-utils'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '../../../../../test-utils'
 
 vi.mock('../../../../../hooks/useSharedWebSocket', () => ({ useSharedWebSocket: () => ({ registerHandler: vi.fn(), unregisterHandler: vi.fn(), connectionStatus: 'connected' }) }))
 const notifyError = vi.fn()
@@ -8,6 +8,9 @@ const createAgentConversation = vi.fn()
 vi.mock('../../../../missions/lib/agent-api', () => ({ createAgentConversation: (...args: unknown[]) => createAgentConversation(...args) }))
 const toastSuccess = vi.fn()
 vi.mock('sonner', () => ({ toast: { success: (...args: unknown[]) => toastSuccess(...args) } }))
+
+const openExternalUrl = vi.fn(async () => true)
+vi.mock('../../../../../lib/tauri-shell', async (original) => ({ ...await original<typeof import('../../../../../lib/tauri-shell')>(), openExternalUrl: (...args: unknown[]) => openExternalUrl(...args as []) }))
 
 import { OPEN_MISSION_EVENT } from '../../../../../lib/mission-events'
 import { specChainsStore } from '../../../lib/spec-chains-store'
@@ -50,6 +53,29 @@ describe('a saved Spec in the panel', () => {
     expect(calls[0]).toEqual({ method: 'POST', path: '/tickets/7/build/start', body: { mode: 'live', conversationId: 'conv-1' } })
     await waitFor(() => expect(opened).toEqual(['conv-1']))
     expect(createAgentConversation).not.toHaveBeenCalled()
+  })
+
+  // Its checkout takes seconds to be ready: until then nothing asks again for what they have just asked for.
+  it('says that it is being started, with what they pressed at work and nothing else to press', async () => {
+    const saved = specRecord(), started = standingOf(saved)
+    const { calls } = await panel({ ...started, summary: { ...started.summary, starting: 'live' } })
+    expect(screen.getByTestId('spec-panel-state')).toHaveTextContent('Starting')
+    expect(screen.getByTestId('spec-panel-state')).toHaveAttribute('data-run-state', 'working')
+    const live = screen.getByTestId('spec-build-live')
+    expect(live).toBeDisabled()
+    expect(live.querySelector('.animate-spin')).not.toBeNull()
+    expect(screen.queryByTestId('spec-build-alone')).not.toBeInTheDocument()
+    expect(screen.getByTestId('spec-panel-build')).toHaveTextContent(/^Build it now$/)
+    fireEvent.click(live)
+    expect(calls).toEqual([])
+  })
+
+  it('and on a rail too', async () => {
+    const started = standingOf(specRecord())
+    await panel({ ...started, summary: { ...started.summary, starting: 'alone' } })
+    expect(screen.getByTestId('spec-panel-state')).toHaveTextContent('Starting')
+    expect(screen.getByTestId('spec-build-alone')).toBeDisabled()
+    expect(screen.queryByTestId('spec-build-live')).not.toBeInTheDocument()
   })
 
   it('gets a conversation of its own, with its name, when it never had one', async () => {
@@ -100,6 +126,27 @@ describe('a saved Spec in the panel', () => {
     })))
     expect(screen.getAllByTestId('spec-answer').map((item) => item.textContent)).toEqual(['Who can export? Only the ownerYou answered · You said: “only me, please”', 'What separates the columns? SemicolonThe recommended answer', 'Where does the code go? Left to the agent'])
     expect(screen.getAllByTestId('spec-decision').map((item) => item.textContent)).toEqual(['D1The button goes beside the search.Orders has its own there. · the agent', 'D2It goes in the menu.It was: It goes in the header.'])
+  })
+
+  it('shows what took the place of what, what was only replaced, and what is still empty for the person to give', async () => {
+    const decision = { at: '', by: 'agent' as const }
+    await panel(standingOf(specRecord({
+      decisions: [
+        { id: 'D1', text: 'A return is offered for thirty days.', reason: 'The other pages say so.', ...decision, replacedBy: 'D2' },
+        { id: 'D2', text: 'A return is offered for fourteen days.', reason: 'You asked for it.', ...decision, by: 'person', replaces: ['D1'], said: { text: 'make it fourteen', at: '' } },
+        { id: 'D3', text: 'The address of the shop is empty in config/shop.json.', reason: 'Nobody gave it.', ...decision, beforePublishing: true },
+        { id: 'D4', text: 'The phone of the shop is empty in config/shop.json.', reason: 'Nobody gave it.', ...decision, beforePublishing: true, filledIn: { at: '' } },
+      ],
+      amendments: [{ id: 'A1', change: 'retired', criterionId: 'C2', before: 'It looks tidy.', reason: 'They will look at it later.', at: '', decidedAt: '', by: 'person', state: 'applied', replaces: ['D9'] }],
+    })))
+    const [thirty, fourteen, address, phone] = screen.getAllByTestId('spec-decision')
+    expect(thirty).toHaveAttribute('data-state', 'replaced')
+    // It says nothing any more but what took its place: two decisions never seem to hold at once.
+    expect(thirty!.textContent).toBe('D1A return is offered for thirty days.replaced by D2')
+    expect(fourteen!.textContent).toBe('D2A return is offered for fourteen days.You asked for it. · you · instead of D1 · You said: “make it fourteen”')
+    expect(address!.textContent).toBe('D3The address of the shop is empty in config/shop.json.Nobody gave it. · the agent · still empty: you fill it in')
+    expect(phone!.textContent).toMatch(/ · filled in$/)
+    expect(screen.getByTestId('spec-amendment')).toHaveTextContent('They will look at it later. · you · instead of D9')
   })
 
   it('has what was found in the project, and how each mark was settled, one word each', async () => {
@@ -240,6 +287,22 @@ describe('a Spec that is being built, in the panel', () => {
     expect(screen.queryByTestId('spec-person-tasks')).not.toBeInTheDocument()
   })
 
+  it('gives the way to see it beside the question of delivering it, from this computer or else from its network', async () => {
+    const { now } = await panel(building({}, { seeAt: { local: ['http://localhost:4180/', 'http://localhost:4181/admin'], network: ['http://192.168.1.20:4180/'] } }))
+    const task = screen.getByTestId('spec-task-deliver')
+    expect(within(task).getByTestId('spec-see-at')).toHaveTextContent('You can see it at')
+    expect(within(within(task).getByTestId('spec-see-at')).getAllByRole('button').map((link) => link.textContent)).toEqual(['http://localhost:4180/', 'http://localhost:4181/admin'])
+    fireEvent.click(within(task).getByRole('button', { name: 'http://localhost:4181/admin' }))
+    expect(openExternalUrl).toHaveBeenCalledWith('http://localhost:4181/admin')
+    now.current = building({}, { seeAt: { local: [], network: ['http://192.168.1.20:4180/'] } })
+    await act(() => specStandingStore.refresh('p1', 7))
+    expect(within(screen.getByTestId('spec-see-at')).getAllByRole('button').map((link) => link.textContent)).toEqual(['http://192.168.1.20:4180/'])
+    now.current = building()
+    await act(() => specStandingStore.refresh('p1', 7))
+    expect(screen.getByTestId('spec-task-deliver')).toBeInTheDocument()
+    expect(screen.queryByTestId('spec-see-at')).not.toBeInTheDocument()
+  })
+
   it('lets the person answer an amendment the agent asked for', async () => {
     const pending = { id: 'A1', change: 'changed' as const, criterionId: 'C1', before: 'There is an Export button.', after: 'There is an Export menu.', shown: 'Open Customers and press the menu.', reason: 'The toolbar has no room.', at: '', by: 'agent' as const, state: 'pending' as const }
     const { calls } = await panel(building({ amendments: [pending] }, { gaps: [{ kind: 'amendment', text: '', refs: ['A1'] }] }))
@@ -315,6 +378,31 @@ describe('a Spec that is being built, in the panel', () => {
     await waitFor(() => expect(calls).toHaveLength(1))
     expect(calls[0]!.body).toEqual({ byPerson: true, acceptOpenFindings: true })
     await waitFor(() => expect(notifyError).toHaveBeenCalledWith('It was not delivered', expect.objectContaining({ detail: 'The pull request could not be opened.' })))
+  })
+
+  it('says of each finding what somebody would suffer, what takes a minute, and why one was left as it is', async () => {
+    const finding = { about: 'defect', state: 'open' as const, openedIn: 1 }
+    await panel(building({ reviews: [{ round: 1, kind: 'full', at: '', candidateHash: 'h1', approved: false, summary: 's' }], findings: [
+      { id: 'R1', blocking: true, harm: 'twice', text: 'Pressing twice makes two returns.', file: 'web/order.js', line: 7, ...finding }, { id: 'R2', blocking: true, text: 'C1 is not met.', ...finding },
+      { id: 'R3', blocking: false, quick: true, text: 'The message says the old limit.', ...finding }, { id: 'R4', blocking: false, quick: true, left: 'The list is never that long.', text: 'The list does not scroll.', ...finding }, { id: 'R5', blocking: false, text: 'It was already so.', ...finding }] }))
+    const about = screen.getAllByTestId('spec-finding').map((item) => item.textContent)
+    expect(about).toEqual(['Pressing twice makes two returns.Blocks: something would happen twiceweb/order.js:7', 'C1 is not met.Blocks', 'The message says the old limit.Notetakes a minute to put right', 'The list does not scroll.NoteLeft as it is: The list is never that long.', 'It was already so.Note'].map((words, at) => `R${at + 1}${words}`))
+  })
+
+  it('asks for what only the person can give beside the last question, and takes their word that it is there', async () => {
+    const empty = { id: 'D3', text: 'The address of the shop is empty in config/shop.json.', reason: 'Nobody gave it.', at: '', by: 'agent' as const, beforePublishing: true as const }
+    const { calls } = await panel(building({ decisions: [empty] }), (call, state) => {
+      if (!call.path.endsWith('/filled-in')) return undefined
+      state.current = building({ decisions: [{ ...empty, filledIn: { at: '' } }] })
+      return { body: { record: state.current.record } }
+    })
+    // It holds the delivery back in nothing.
+    expect(screen.getByTestId('spec-deliver')).toBeEnabled()
+    const task = screen.getByTestId('spec-task-fill-in')
+    expect(task).toHaveTextContent('The address of the shop is empty in config/shop.json.Only you can give it. Tell its agent what it is, or write it in yourself, before anybody else sees this.')
+    fireEvent.click(within(task).getByTestId('spec-filled-in'))
+    await waitFor(() => expect(calls).toEqual([{ method: 'PUT', path: '/tickets/7/build/decisions/D3/filled-in', body: { filledIn: true } }]))
+    await waitFor(() => expect(screen.queryByTestId('spec-task-fill-in')).not.toBeInTheDocument())
   })
 
   it('says that it is ready while it waits for their go-ahead, and not that it is being built', async () => {
@@ -423,6 +511,15 @@ describe('a Spec that stopped or was delivered, in the panel', () => {
     expect(screen.getByTestId('spec-panel-open-conversation')).toBeInTheDocument()
   })
 
+  it('says once which repositories of a Spec have no remote, when their branches have the same name', async () => {
+    const parts = [{ repositoryId: 'app', branch: 'spec/7-export', local: true as const }, { repositoryId: 'docs', branch: 'spec/7-export', local: true as const }]
+    await panel(standingOf(specRecord({ state: 'closed', mode: 'alone', delivery: { deliveredAt: '', commits: ['c'], pullRequests: parts } }), {
+      workspace: { repositories: [{ id: 'app', name: 'shop', path: '/w/shop', branch: 'spec/7-export' }, { id: 'docs', name: 'manual', path: '/w/manual', branch: 'spec/7-export' }] },
+    }))
+    const notes = within(screen.getByTestId('spec-delivery-notes')).getAllByRole('listitem')
+    expect(notes.map((note) => note.textContent)).toEqual(['No remote in shop, manual: the work is committed on the branch spec/7-export.'])
+  })
+
   it('leaves the surface it is shown in for the conversation, and only when the person asks for it', async () => {
     const onLeave = vi.fn()
     const now = standingOf(specRecord({ state: 'delivered', mode: 'alone', conversationId: 'conv-9' }))
@@ -490,6 +587,15 @@ describe('a Spec that stopped or was delivered, in the panel', () => {
       expect(calls).toEqual([])
     })
 
+    it('names what is still empty before it goes in, once, and holds nothing back for it', async () => {
+      await panel(delivered(), (call) => call.method === 'GET' && call.path === '/tickets/7/build/merge' ? { body: { merge: { state: 'ready', pullRequests: [pr('ready')], toFillIn: [{ spec: 7, id: 'D3', text: 'The address of the shop is empty.' }] } } } : undefined)
+      const row = await screen.findByTestId('spec-merge')
+      // The panel asks for it itself, right above.
+      expect(within(row).queryByTestId('spec-merge-fill-in')).not.toBeInTheDocument()
+      fireEvent.click(within(row).getByTestId('spec-merge-action'))
+      expect(within(await screen.findByTestId('spec-merge-confirm')).getByTestId('spec-merge-fill-in')).toHaveTextContent('Still empty, for you to fill in before it is published:The address of the shop is empty.')
+    })
+
     it('merges it once GitHub lets it in, after the person confirms, and says so', async () => {
       const { calls } = await panel(delivered(), (call, now) => {
         if (call.path !== '/tickets/7/build/merge') return undefined
@@ -532,12 +638,10 @@ describe('a Spec that stopped or was delivered, in the panel', () => {
 
     it('names what its agent will do for failing checks and a branch behind, and offers nothing for what the repository asks', async () => {
       for (const [reason, label] of [['checks-failing', 'Fix the checks'], ['behind', 'Bring up to date']] as const) {
-        const { unmount } = render(<div />)
-        unmount()
+        cleanup()
         specStandingStore.reset()
         await panel(delivered(), (call) => call.path === '/tickets/7/build/merge' ? { body: { merge: { state: 'waiting', reason, resolver: 7, pullRequests: [pr(reason)] } } } : undefined)
-        const rows = await screen.findAllByTestId('spec-merge')
-        expect(within(rows[rows.length - 1]!).getByTestId('spec-merge-action')).toHaveTextContent(label)
+        expect(within(await screen.findByTestId('spec-merge')).getByTestId('spec-merge-action')).toHaveTextContent(label)
       }
     })
 

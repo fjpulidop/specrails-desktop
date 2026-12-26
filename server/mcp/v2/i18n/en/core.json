@@ -38,6 +38,8 @@
   "hold.network": "Waiting for the provider's network.",
   "hold.chain": "The chain waits.",
   "offer.chain.launch": "Launch the chain",
+  "offer.chain.merge": "Merge the plan",
+  "offer.chain.merge_state": "See if it can merge",
   "confirm.required": "Needs the person's yes. Show them preview.effect and ask; on a yes make the call in resend unchanged. Show it as a menu: 1. Yes, go ahead · 2. No · 3. Something else — write it.",
   "confirm.dry_run": "Dry run, nothing executed: {{label}} would: {{effect}}",
   "confirm.stale": "The state changed since the preview, so the confirmation no longer applies. Show the new preview and ask again.",
@@ -78,6 +80,8 @@
   "confirm.own_yes": "Only the person's own yes does this, given in a dialog of this client, and none came: they said no or closed it, or this client shows none. Nothing was done, and a yes in the chat is not enough. They can do it themselves in Specrails: {{where}}. Do not repeat the call unless they ask for it.",
   "confirm.own_stale": "What the person said yes to changed while the dialog was open, so nothing was done. Make the same call again: they are asked about it as it is now.",
   "choice.chain.launch": "Its Specs are built one after another on one branch (AI work).",
+  "choice.chain.merge": "What it delivered goes into the branch it started from. It cannot be undone from here.",
+  "choice.chain.merge_state": "Reads its pull request or its branch; changes nothing.",
   "choose.ask": "{{question}} Pick one (the first is recommended) or write your own.",
   "choose.field": "Your choice",
   "choose.other": "Something else — write it",
@@ -155,5 +159,9 @@
   "refused.foreign_pull_request": "The pull request {{url}} does not belong to any repository of this project on this computer, so Specrails does not read, merge or close it. Its address came with the Spec. Look for no way around it: tell the person, who can add its repository to the project if it belongs there.",
   "refused.mission_elsewhere": "This mission is on {{computer}}: here it can only be read, renamed, archived, marked as favorite or deleted. To go on with it here, the person continues it on this computer.",
   "refused.mission_coming": "This mission is being brought to this computer and nothing can be said in it until it is here: try again in a moment.",
-  "hold.stopped_why.cardDeleted": "It was deleted while it was being built. Its work is where it was: launch it again to go on with it, or discard it."
+  "hold.stopped_why.cardDeleted": "It was deleted while it was being built. Its work is where it was: launch it again to go on with it, or discard it.",
+  "hold.stopped_why.signin": "Its agent could not work: your AI provider asks you to sign in. Do it and launch the Spec again; its work is where it was.",
+  "hold.stopped_why.notStarted": "Its agent did not even start: your AI provider’s program does not run on this computer. Check that it is installed and opens, then launch the Spec again.",
+  "hold.stopped_why.silent": "Its agent ended time after time without saying or doing anything. Its work is where it was: launch the Spec again, or take it up live.",
+  "hold.stopped_why.failed": "Its agent failed time after time before doing anything. This is what it said: “{{reason}}”"
 }

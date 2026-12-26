@@ -82,6 +82,7 @@
   "summary.queue_steered": "Die eingereihte Nachricht ist in den laufenden Zug von {{mission}} eingeflossen.",
   "summary.queued": "In {{mission}} eingereiht; sie wird nach dem laufenden Zug gelesen. Warte mit specrails_wait(until, refs:[{{mission}}]).",
   "summary.queued_network": "In {{mission}} zurückgehalten, während sie auf das Netz des Anbieters wartet; geht raus, sobald die Mission weiterläuft. Warte mit specrails_wait(until, refs:[{{mission}}]).",
+  "summary.steered": "Zu dem hinzugefügt, woran {{mission}} gerade arbeitet; der Agent liest es beim nächsten Schritt. Warte mit specrails_wait(until, refs:[{{mission}}]).",
   "summary.renewed": "Zusammenfassung geschrieben; der nächste Zug von {{mission}} startet eine neue Sitzung.",
   "summary.replied": "{{mission}} hat geantwortet: {{reply}} — Gib es in eigenen Worten wieder und führe das Gespräch in dieser Mission weiter; biete ein Menü nur bei einer echten Entscheidung an.",
   "summary.restored": "{{mission}} wiederhergestellt.",
@@ -131,5 +132,7 @@
   "summary.session_renewed": "{{mission}} läuft in einer neuen Sitzung aus ihrer Übergabe weiter.",
   "summary.session_renewal_pending": "Die Erneuerung von {{mission}} steht aus; sie läuft, sobald dies endet: {{waits}}.",
   "summary.session_renewal_none": "In {{mission}} gibt es nichts zu erneuern.",
-  "summary.files": "{{count}} Datei(en) passen zu „{{query}}“."
+  "summary.files": "{{count}} Datei(en) passen zu „{{query}}“.",
+  "word.named": "die Mission „{{title}}“",
+  "word.untitled": "diese Mission"
 }

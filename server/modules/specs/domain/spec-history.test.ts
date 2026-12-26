@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { canonical, changedFields, criteriaSteps, definitionOf, differingFields, keptEntries, readComputerName, readDefinition, readHistoryEntry, readTime, whatHappened, type SpecDefinition } from './spec-history'
 import { agree, changeIntentPart, closeReading, defineIntent, reopenIntent } from './intent-card'
-import { MOST_CRITERIA, activeCriteria, amend, decideAmendment, newIntent, proposeIntent, setRule, type SpecRecord } from './spec-record'
+import { MOST_CRITERIA, activeCriteria, amend, decideAmendment, newIntent, proposeIntent, recordDecision, setRule, type SpecRecord } from './spec-record'
 
 const AT = '2026-12-20T10:00:00.000Z', ID = '0f8fad5b-d9cb-469f-a165-70867728950e'
 const criterion = (id: string, text: string, kind: 'checkable' | 'judgement' = 'checkable') => ({ id, text, kind })
@@ -15,14 +15,21 @@ describe('what a Spec says', () => {
   it('is also how each criterion is shown, what was decided, how it will be seen and what to be careful with, never what was offered nor how it was read', () => {
     const defined = defineIntent(record, {
       keep: true, criteria: [{ id: 'C1', text: 'One.', shown: 'A test' }], openQuestions: [{ question: 'Q', options: [{ text: 'A', recommended: true, criteria: [{ text: 'Two.' }] }, { text: 'B' }], changes: 'x' }], decisions: [{ text: 'Keep it', reason: 'why', otherwise: 'Drop it' }, { text: 'It is a file', reason: 'It travels' }],
-      seeing: 'Open it', completes: 'The rest later', careful: ['Money'], found: { places: [{ path: 'a.ts', why: 'x' }] }, small: true,
+      seeing: 'Open it', completes: 'The rest later', later: ['Import them, once they go out'], careful: ['Money'], found: { places: [{ path: 'a.ts', why: 'x' }] }, small: true,
     }, 'agent', AT)
-    const said = { title: 'T', problem: 'P', criteria: [{ ...criterion('C1', 'One.'), shown: 'A test' }], openQuestions: [{ question: 'Q' }], decisions: [{ text: 'Keep it', reason: 'why' }, { text: 'It is a file', reason: 'It travels' }], seeing: 'Open it', completes: 'The rest later', careful: ['Money'], repositories: ['api'] }
+    const said = { title: 'T', problem: 'P', criteria: [{ ...criterion('C1', 'One.'), shown: 'A test' }], openQuestions: [{ question: 'Q' }], decisions: [{ text: 'Keep it', reason: 'why' }, { text: 'It is a file', reason: 'It travels' }], seeing: 'Open it', completes: 'The rest later', later: ['Import them, once they go out'], careful: ['Money'], repositories: ['api'] }
     expect(definitionOf({ title: 'Card' }, defined)).toEqual(said)
     expect(definitionOf({ title: 'Card' }, closeReading(defined, text => text, AT))).toEqual(said)
     expect(readDefinition(JSON.parse(JSON.stringify(said)))).toEqual(said)
     const turned = changeIntentPart(changeIntentPart(defined, { decision: 'D1', turn: true }, AT), { question: 0, option: 0 }, AT)
     expect(definitionOf({}, turned)).toMatchObject({ openQuestions: [{ question: 'Q', answer: 'A' }], decisions: [{ text: 'Drop it' }, { text: 'It is a file' }], criteria: [{ id: 'C1' }, { id: 'C2', text: 'Two.' }] })
+  })
+  it('says what holds now of what was agreed: what took its place since, not what it replaced', () => {
+    const agreed: SpecRecord = { ...record, state: 'building', mode: 'alone', decisions: [{ id: 'D1', text: 'Keep it', reason: 'why', at: AT, by: 'agent', defining: true }], counters: { ...record.counters, D: 1 } }
+    const apart = recordDecision(agreed, { text: 'Named by its date', reason: 'Two in a day', by: 'agent' }, AT).record
+    const first = recordDecision(apart, { text: 'Drop it', reason: 'It is empty', by: 'agent', replaces: ['D1'] }, AT).record
+    expect(definitionOf({}, first).decisions).toEqual([{ text: 'Drop it', reason: 'It is empty' }])
+    expect(definitionOf({}, recordDecision(first, { text: 'Fold it', reason: 'They may want it back', by: 'agent', replaces: ['D3'] }, AT).record).decisions).toEqual([{ text: 'Fold it', reason: 'They may want it back' }])
   })
   it('one that says nothing of that is the same it was before there could be any', () => {
     const old = { ...record, openQuestions: [{ question: 'Q', answer: 'A' }, { question: 'R', delegated: true as const }], decisions: [{ id: 'D1', text: 'Taken while building', reason: 'r', at: AT, by: 'agent' as const }] }

@@ -26,6 +26,7 @@ import { provenanceRepositoryFilter, type ProvenanceRepositoryScope } from '../.
 import { getAdapter, pureOutputToolPolicy } from '../../../providers'
 import { legacyRepositoryKind } from '../../../project-repositories'
 import { listCodeActivity, parseCodeActivityQuery, CodeActivityQueryError, type CodeActivityPathFilter } from './code-activity'
+import { readAt, treeAt, withFolders } from './code-at'
 import { DEFAULT_MAX_TREE_ENTRIES, DEFAULT_TREE_SCAN_MS, MAX_FILE_BYTES, gitIgnoredSet, isDeniedRelPath, listAllEntries, normalizeRel, readBoundedSource, resolveSafePath, type TreeScanResult } from './code-files'
 import { searchCode } from './code-search'
 
@@ -387,7 +388,13 @@ interface CodeExplorerDeps {
   /** Primary provider used by both Code Explorer AI transforms. The server
    *  adapter is authoritative; client-side visibility is only a convenience. */
   aiTransformProvider: string
+  /** The commit that a build of this repository starts from: what `at=build` reads. */
+  buildsFrom?: () => Promise<CodeAt | undefined>
+  /** Whoever asked was shown these files as that commit has them. */
+  onSeenAtBuild?: (req: Request, sha: string, paths: string[]) => void
 }
+/** A commit to read the code at, and the branch it is of. */
+export interface CodeAt { ref: string; sha: string }
 
 export function createCodeExplorerRouter(deps: CodeExplorerDeps): Router {
   const router = Router({ mergeParams: true })
@@ -414,6 +421,14 @@ export function createCodeExplorerRouter(deps: CodeExplorerDeps): Router {
   const listByTicket = deps.listProvenanceByTicket ?? listProvenanceByTicket
   // Summary OUTPUT root (workspace when relocated). Source reads use projectPath.
   const summaryRoot = (): string => deps.resolveSummaryRoot?.() ?? deps.projectPath
+  /** Where a request asks to look: the folder, or `at=build`, the commit a build starts from. Null: it has been answered that there is no telling. */
+  const lookedAt = async (req: Request, res: Response): Promise<{ commit?: CodeAt } | null> => {
+    if (req.query.at === undefined) return {}
+    if (req.query.at !== 'build') { res.status(400).json({ error: 'at must be "build": what a build starts from' }); return null }
+    const commit = await deps.buildsFrom?.()
+    if (!commit) { res.status(409).json({ error: 'no_build_base', detail: 'This repository has no commit that a build could start from: read the folder.' }); return null }
+    return { commit }
+  }
   const aiTransformProvider = deps.aiTransformProvider
   const aiTransformsAvailable = pureOutputToolPolicy(
     getAdapter(aiTransformProvider),
@@ -440,6 +455,8 @@ export function createCodeExplorerRouter(deps: CodeExplorerDeps): Router {
   const MAX_TREE_SNAPSHOTS = 4
   type TreeSnapshot = {
     id: string; scope: string; createdAt: number; entries: TreeScanResult['entries']
+    /** The commit it was listed from, when it was not from the folder. */
+    commit?: CodeAt
     scanMeta: Omit<TreeScanResult, 'entries'> | null
   }
   const treeSnapshots = new Map<string, TreeSnapshot>()
@@ -529,8 +546,12 @@ export function createCodeExplorerRouter(deps: CodeExplorerDeps): Router {
     if (dir !== null && (filter !== 'all' || typeof dir !== 'string' || dir.length > 4096 || (dir !== '' && dir.split('/').some((part) => part === '' || part === '.' || part === '..')))) {
       res.status(400).json({ error: 'invalid_tree_dir' }); return
     }
+    const place = await lookedAt(req, res)
+    if (!place) return
+    // What runs touched is told of the folder, and not of a commit.
+    if (place.commit && (filter !== 'all' || withProvenance)) { res.status(400).json({ error: 'invalid_tree_scope' }); return }
     const scope = JSON.stringify([deps.projectId, deps.repositoryId, deps.projectPath, filter, withProvenance,
-      filter === 'touched-by-ai' ? ticketId : null, filter === 'touched-by-ai' ? jobId : null, dir])
+      filter === 'touched-by-ai' ? ticketId : null, filter === 'touched-by-ai' ? jobId : null, dir, place.commit ? 'build' : null])
     let cursor: TreeCursor | 'expired' | null
     try { cursor = decodeCursor(req.query.cursor) } catch {
       res.status(400).json({ error: 'invalid_tree_cursor' }); return
@@ -572,6 +593,10 @@ export function createCodeExplorerRouter(deps: CodeExplorerDeps): Router {
           scanMeta = { truncated: true, reason: 'entry-limit', visited: entries.length, durationMs: 0,
             maxEntries: DEFAULT_MAX_TREE_ENTRIES, maxDurationMs: DEFAULT_TREE_SCAN_MS }
         }
+      } else if (place.commit) {
+        const files = await treeAt(deps.projectPath, place.commit.sha)
+        if (!files) { res.status(503).json({ error: 'tree_unavailable', retryable: true }); return }
+        entries = withFolders(files)
       } else {
         const result = await getAllEntriesCached()
         entries = result.scan.entries
@@ -588,7 +613,7 @@ export function createCodeExplorerRouter(deps: CodeExplorerDeps): Router {
         }
         entries = folderChildren(entries, dir, scanMeta?.truncated !== true)
       }
-      snapshot = { id: randomUUID(), scope, createdAt: nowMs(), entries: entries.slice(0, DEFAULT_MAX_TREE_ENTRIES), scanMeta }
+      snapshot = { id: randomUUID(), scope, createdAt: nowMs(), entries: entries.slice(0, DEFAULT_MAX_TREE_ENTRIES), scanMeta, ...(place.commit ? { commit: place.commit } : {}) }
       if (snapshot.entries.length > pageLimit) {
         while (treeSnapshots.size >= MAX_TREE_SNAPSHOTS) treeSnapshots.delete(treeSnapshots.keys().next().value!)
         treeSnapshots.set(snapshot.id, snapshot)
@@ -611,19 +636,21 @@ export function createCodeExplorerRouter(deps: CodeExplorerDeps): Router {
         }
       }
     }
-    const visibility = await filterCodeExplorerActivityPaths({
+    // What a commit holds does not change: it was judged when it was listed.
+    const visibility = snapshot.commit ? null : await filterCodeExplorerActivityPaths({
       id: deps.repositoryId ?? `primary-${deps.projectId}`, projectId: deps.projectId,
       name: deps.repositoryName ?? path.basename(deps.projectPath), path: deps.projectPath,
       isPrimary: deps.includeLegacyProvenance !== false, kind: legacyRepositoryKind(deps.projectPath), integrationBranch: null, addedAt: '',
     }, [...policyPaths], DEFAULT_TREE_SCAN_MS)
-    if (visibility.unavailable || visibility.incomplete) {
+    if (visibility && (visibility.unavailable || visibility.incomplete)) {
       res.status(503).json({ error: 'tree_policy_unavailable', retryable: true }); return
     }
+    const isShown = (rel: string): boolean => !visibility || visibility.allowed.has(rel)
     for (const filePath of touchedRowsByPath.keys()) {
-      if (!visibility.allowed.has(filePath)) touchedRowsByPath.delete(filePath)
+      if (!isShown(filePath)) touchedRowsByPath.delete(filePath)
     }
     const summaryHashes = getSummaryHashesCached()
-    const out: TreeEntry[] = candidates.filter(entry => visibility.allowed.has(entry.rel)).map((e) => {
+    const out: TreeEntry[] = candidates.filter(entry => isShown(entry.rel)).map((e) => {
       const isTouchedDir = filter === 'touched-by-ai' && e.isDir
       const rawRows = withProvenance && !isTouchedDir ? (touchedRowsByPath.get(e.rel) ?? []) : []
       const provenance = withProvenance && isTouchedDir
@@ -635,6 +662,7 @@ export function createCodeExplorerRouter(deps: CodeExplorerDeps): Router {
     const scanMeta = snapshot.scanMeta
     res.json({
       entries: out.map(entry => ({ ...entry, provenance: treeProvenanceToJson(entry.provenance) })), nextCursor,
+      ...(snapshot.commit ? { at: snapshot.commit } : {}),
       ...(dir !== null ? { dir, total: snapshot.entries.length } : {}),
       ...(scanMeta ? {
         truncated: scanMeta.truncated, truncationReason: scanMeta.reason,
@@ -662,10 +690,14 @@ export function createCodeExplorerRouter(deps: CodeExplorerDeps): Router {
       return
     }
     const limit = Math.min(parsePositiveInt(req.query.limit) ?? DEFAULT_FIND_LIMIT, MAX_FIND_LIMIT)
-    const { scan } = await getAllEntriesCached()
+    const place = await lookedAt(req, res)
+    if (!place) return
+    const tree = place.commit && await treeAt(deps.projectPath, place.commit.sha)
+    if (tree === null) { res.status(503).json({ error: 'tree_unavailable', retryable: true }); return }
+    const scan = tree ? { entries: tree, truncated: false, reason: null } : (await getAllEntriesCached()).scan
     const ranked = rankFindMatches(scan.entries, q)
     res.json({
-      query: q,
+      query: q, ...(place.commit ? { at: place.commit } : {}),
       matches: ranked.slice(0, limit).map((m) => ({ path: m.rel, sizeBytes: m.size, match: m.match })),
       total: ranked.length,
       truncated: scan.truncated || ranked.length > limit,
@@ -692,9 +724,11 @@ export function createCodeExplorerRouter(deps: CodeExplorerDeps): Router {
     // The person types, and each letter is another search: the one nobody waits for any more ends.
     const gone = new AbortController()
     res.on('close', () => gone.abort())
-    const caseSensitive = req.query.caseSensitive === 'true' || req.query.caseSensitive === '1'
+    const caseSensitive = req.query.caseSensitive === 'true' || req.query.caseSensitive === '1', regex = req.query.regex === 'true'
     const prefix = rawPath ? normalizeRel(rawPath).replace(/^\.\//, '') : ''
-    const found = await searchCode(deps.projectPath, { query, caseSensitive, limit: Math.min(parsePositiveInt(req.query.limit) ?? 30, 100), ...(prefix ? { path: prefix } : {}) }, { signal: gone.signal, listEntries: async () => (await getAllEntriesCached(prefix)).scan })
+    const place = await lookedAt(req, res)
+    if (!place) return
+    const found = await searchCode(deps.projectPath, { query, caseSensitive, ...(regex ? { regex } : {}), limit: Math.min(parsePositiveInt(req.query.limit) ?? 30, 100), ...(prefix ? { path: prefix } : {}), ...(place.commit ? { at: place.commit.sha } : {}) }, { signal: gone.signal, listEntries: async () => (await getAllEntriesCached(prefix)).scan })
     if (gone.signal.aborted) return
     if ('refused' in found) {
       if (found.refused === 'path-excluded') res.status(403).json({ error: 'path is gitignored' })
@@ -702,8 +736,9 @@ export function createCodeExplorerRouter(deps: CodeExplorerDeps): Router {
       else res.status(found.refused === 'path-not-found' ? 404 : 500).json({ error: 'search path is unavailable' })
       return
     }
+    if (place.commit) deps.onSeenAtBuild?.(req, place.commit.sha, [...new Set(found.matches.map(match => match.path))])
     res.json({
-      query, path: prefix || null, caseSensitive, ...found,
+      query, path: prefix || null, caseSensitive, ...found, ...(place.commit ? { at: place.commit } : {}),
       hint: found.truncated
         ? 'Partial search: absence of a match is not proof of absence. Narrow path/query and retry; use read_file at a returned line with its fileHash as expectedHash.'
         : 'Search complete for eligible text files; binary, denied and gitignored paths are excluded. Use read_file at a matching line.',
@@ -728,7 +763,9 @@ export function createCodeExplorerRouter(deps: CodeExplorerDeps): Router {
     }
     // Canonical POSIX form for all summary/provenance/hash lookups.
     const rel = normalizeRel(relRaw)
-    if (await isGitIgnored(deps.projectPath, rel)) {
+    const place = await lookedAt(req, res)
+    if (!place) return
+    if (!place.commit && await isGitIgnored(deps.projectPath, rel)) {
       res.status(403).json({ error: 'path is gitignored' })
       return
     }
@@ -736,7 +773,7 @@ export function createCodeExplorerRouter(deps: CodeExplorerDeps): Router {
 
     // The editor keeps its existing full-preview contract. MCP callers always
     // supply a range, which avoids spending a model context on a 2 MB response.
-    const ranged = req.query.startLine !== undefined || req.query.endLine !== undefined || req.query.startColumn !== undefined
+    const ranged = place.commit !== undefined || req.query.startLine !== undefined || req.query.endLine !== undefined || req.query.startColumn !== undefined
     if (ranged) {
       const startLine = req.query.startLine === undefined ? 1 : parsePositiveInt(req.query.startLine)
       const endLine = req.query.endLine === undefined && startLine !== null ? startLine + 199 : parsePositiveInt(req.query.endLine)
@@ -750,11 +787,12 @@ export function createCodeExplorerRouter(deps: CodeExplorerDeps): Router {
         res.status(400).json({ error: 'expectedHash must be a SHA-256 file hash' })
         return
       }
-      let bytes: Buffer | 'too-large' | 'not-file'
-      try { bytes = await readBoundedSource(abs, MAX_FILE_BYTES) } catch (err) {
+      let bytes: Buffer | 'too-large' | 'not-file' | 'not-found'
+      try { bytes = place.commit ? await readAt(deps.projectPath, place.commit.sha, rel) : await readBoundedSource(abs, MAX_FILE_BYTES) } catch (err) {
         res.status((err as NodeJS.ErrnoException).code === 'ENOENT' ? 404 : 500).json({ error: (err as NodeJS.ErrnoException).code === 'ENOENT' ? 'file not found' : 'failed to read file' })
         return
       }
+      if (bytes === 'not-found') { res.status(404).json({ error: 'file not found' }); return }
       if (bytes === 'too-large') { res.status(413).json({ error: 'file exceeds the 2 MB read limit or changed while reading; use a narrower code search' }); return }
       if (bytes === 'not-file') { res.status(400).json({ error: 'path is not a regular file' }); return }
       if (bytes.includes(0)) { res.status(415).json({ error: 'binary file is not readable as source text' }); return }
@@ -795,7 +833,8 @@ export function createCodeExplorerRouter(deps: CodeExplorerDeps): Router {
         }
         if (lineNumber < lastLine) content += '\n'
       }
-      res.json({ path: rel, content, encoding: 'utf-8', language: languageForExt(path.extname(rel)), fileHash, sizeBytes: bytes.length, startLine, startColumn, endLine: actualEndLine, totalLines: lines.length, nextLine, nextColumn, truncated: nextLine !== null, truncationReason: reason })
+      if (place.commit) deps.onSeenAtBuild?.(req, place.commit.sha, [rel])
+      res.json({ path: rel, content, ...(place.commit ? { at: place.commit } : {}), encoding: 'utf-8', language: languageForExt(path.extname(rel)), fileHash, sizeBytes: bytes.length, startLine, startColumn, endLine: actualEndLine, totalLines: lines.length, nextLine, nextColumn, truncated: nextLine !== null, truncationReason: reason })
       return
     }
 

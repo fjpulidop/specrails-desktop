@@ -12,7 +12,7 @@
 
 export const SPEC_RECORD_SCHEMA_VERSION = 1
 
-export const SPEC_LIMITS = { title: 200, text: 4000, criterion: 600, line: 600, reason: 1000, criteria: 40, list: 30, questions: 20, findings: 200, decisions: 500, shown: 300, options: 4, option: 200, prepared: 6, changes: 300, careful: 300 } as const
+export const SPEC_LIMITS = { title: 200, text: 4000, criterion: 600, line: 600, reason: 1000, criteria: 40, list: 30, questions: 20, findings: 200, decisions: 500, shown: 300, options: 4, option: 200, prepared: 6, changes: 300, careful: 300, seeing: 300 } as const
 export const MOST_CRITERIA = SPEC_LIMITS.criteria
 
 export type SpecState = 'intent' | 'saved' | 'building' | 'stopped' | 'delivered' | 'closed' | 'discarded'
@@ -27,6 +27,22 @@ export interface Said { text: string; at: string; messageId?: string }
 export interface PreparedCriterion { id?: string; text: string; kind?: CriterionKind; shown?: string }
 /** What a choice of the person wrote, so that it can be taken back. Without `before`, it added the criterion. */
 export interface WrittenCriterion { id: string; text: string; before?: Omit<SpecCriterion, 'id' | 'retiredBy'> }
+/**
+ * What choosing something changes, worded before it is needed: the criteria it writes, the criteria and decisions that go
+ * with it (`drop`, by their ids), and what the outcome and how it will be seen say then. `careful`: what choosing it may
+ * collide with, said beside it.
+ */
+export interface ChoiceChanges { criteria?: PreparedCriterion[]; drop?: string[]; outcome?: string; seeing?: string; careful?: string }
+/** What went with a choice, as it was, and its place in the list with nothing of any choice in it. */
+interface Gone<T> { place: number; was: T }
+/** A line that a choice made say something else. */
+interface SaidOtherwise { was: string; is: string }
+/** What a choice did to the Intent, so that all of it is put back when it is taken back. */
+export interface ChoiceDid {
+  wrote?: WrittenCriterion[]
+  /** `marks`: the ones that were open on a criterion that went. */
+  took?: { criteria?: Array<Gone<SpecCriterion>>; decisions?: Array<Gone<SpecDecision>>; marks?: string[]; outcome?: SaidOtherwise; seeing?: SaidOtherwise }
+}
 export interface SpecCriterion {
   id: string
   text: string
@@ -41,9 +57,8 @@ export interface SpecCriterion {
   /** What it said when the person wrote or accepted it, while an agent's rewording waits for them. */
   before?: string
 }
-/** `criteria`: what choosing it writes. `careful`: what choosing it may collide with, said beside it. */
-export interface QuestionOption { text: string; recommended?: true; criteria?: PreparedCriterion[]; careful?: string }
-export interface SpecQuestion {
+export interface QuestionOption extends ChoiceChanges { text: string; recommended?: true }
+export interface SpecQuestion extends ChoiceDid {
   question: string
   /** The text of the option chosen, or what the person wrote. */
   answer?: string
@@ -54,7 +69,6 @@ export interface SpecQuestion {
   changes?: string
   /** The person settled it, or agreed with the recommended option without touching it. */
   settledBy?: 'person' | 'recommended'
-  wrote?: WrittenCriterion[]
   said?: Said
 }
 
@@ -65,6 +79,8 @@ export interface ReaderMark {
   criterionId?: string
   text: string
   suggestion?: string
+  /** The answers it offers, when it is a question. */
+  options?: string[]
   /** The suggestion is a criterion as it would stand. Without it, it may be advice about one (what readers gave before). */
   asWritten?: true
   state: 'open' | 'dismissed' | 'resolved'
@@ -78,6 +94,8 @@ export interface ReaderMark {
   settled?: { by: SpecActor | 'builder'; text: string; where?: string; at: string }
 }
 export type MarkAnswerer = 'project' | 'person' | 'builder'
+/** Whether a mark asks what only the person can answer. */
+export const isForThem = (mark: ReaderMark): boolean => mark.about === 'question' && (mark.who ?? 'person') === 'person'
 
 /** Something Auto Check settled in the person's place, in the reading that led to it (0: before any). */
 export interface AutoCheckChange { kind: 'accepted' | 'reworded' | 'added' | 'delegated'; pass: number; /** The criterion, when it is about one. */ criterionId?: string; text: string; before?: string }
@@ -109,11 +127,23 @@ export interface SpecDecision {
   outsideSpec?: boolean
   /** Taken while the Intent was defined: the person agreed to it with the rest. */
   defining?: true
-  /** Another reasonable way, the criteria it would change and what it may collide with. */
-  otherwise?: { text: string; criteria?: PreparedCriterion[]; careful?: string }
+  /** Another reasonable way, and what it would change. */
+  otherwise?: { text: string } & ChoiceChanges
   /** The person wanted something else: `text` says it, and this is what the agent had decided. */
-  turned?: { text: string; reason: string; at: string; wrote?: WrittenCriterion[]; said?: Said }
+  turned?: { text: string; reason: string; at: string; said?: Said } & ChoiceDid
+  /** The person asked for it in these words. */
+  said?: Said
+  /** The earlier ones it takes the place of. */
+  replaces?: string[]
+  /** The decision, or the amendment, that took its place: it stays written, and nobody follows it any more. */
+  replacedBy?: string
+  /** It leaves empty something of the real world that others will see and only the person can give (an address, a price, a legal text): it is filled in before the work is published. */
+  beforePublishing?: true
+  /** The person says that it is filled in. */
+  filledIn?: { at: string }
 }
+/** Whether what a decision says is what the person asked for: turned over by them, or asked for in their words. */
+export const isAskedByThem = (decision: SpecDecision): boolean => decision.turned !== undefined || (decision.defining === true && decision.by === 'person')
 
 /** What was seen in the project while defining: where to start, never what to do. */
 export interface SpecFound {
@@ -123,26 +153,35 @@ export interface SpecFound {
   /** How it works today. */
   today?: string
   reuse?: string[]
-  /** Commands that were seen to work. */
+  /** The project's own commands, as its files name them: nobody runs anything while it is defined. */
   commands?: string[]
   /** What was looked at and ruled out. */
   discarded?: string[]
   /** The commit each repository was at, so that whoever builds it knows what changed since. `uncommitted`: the places seen with changes that no commit has. */
   commits?: Array<{ repositoryId: string; sha: string; uncommitted?: string[] }>
+  /** What a build starts from, where the person's folder is not on it: the commits of `ref` that the folder lacks, and the ones it has that a build will not. */
+  base?: Array<{ repositoryId: string; ref: string; behind: number; ahead?: number }>
 }
 
 /**
  * The reading of an Intent by someone who was not there. `settling`: the agent that defines it has the marks.
  * `not-looked`: it was written without opening the project, so it was not read; `unlooked` when it was read all the
  * same because the person went on with it. `after`: reworded since the last look. `why`: it failed for something that
- * passes, and `detail` is what was said.
+ * passes, and `detail` is what was said. `theirs`: what is being settled is what the person chose or wrote on the card.
  */
-export interface IntentReading { state: 'reading' | 'settling' | 'done' | 'failed' | 'not-looked'; round: number; startedAt: string; endedAt?: string; detail?: string; why?: ReadingFailure; unlooked?: true; after?: { criteria: string[] } }
+export interface IntentReading { state: 'reading' | 'settling' | 'done' | 'failed' | 'not-looked'; round: number; startedAt: string; endedAt?: string; detail?: string; why?: ReadingFailure; unlooked?: true; theirs?: true; after?: { criteria: string[] } }
 /** What reads it had its usage limit used up, could not be reached, was failing or asked for a session. */
 export type ReadingFailure = 'quota' | 'network' | 'provider' | 'signin'
 export type AgreedNext = 'live' | 'alone' | 'save'
-/** A yes given before it was read: it goes on by itself then. `again`: it could not be read, because of `why`, and it is tried again at this hour. */
-export interface KeptYes { then: AgreedNext; why?: ReadingFailure; again?: string }
+/** A yes given before it was read: it goes on by itself then. `again`: it could not be read, because of `why`, and it is tried again at this hour. `asks`: they gave it to a whole plan, and it goes on once they answer what this step of it asks. */
+export interface KeptYes { then: AgreedNext; why?: ReadingFailure; again?: string; asks?: true }
+/**
+ * A yes that waited and holds no more: nothing was done. They are told until they give it again or change something of it.
+ * `changed`: it says something else than when they gave it. `marks`: the reader would still change something. `asks`:
+ * something of it is theirs to say first. `unread`: it could not be read. `refused`: it could not be done, for `reason`
+ * (`code` and `details`: which refusal it was, for whoever words it).
+ */
+export interface LapsedYes { then: AgreedNext; at: string; why: 'changed' | 'marks' | 'asks' | 'unread' | 'refused'; reason?: string; code?: string; details?: string[] }
 export type AgreedVia = 'app' | 'companion' | 'mcp' | 'words'
 
 export type AmendmentChange = 'added' | 'changed' | 'retired'
@@ -163,6 +202,8 @@ export interface SpecAmendment {
   shown?: string
   /** The person asked for it in these words. */
   said?: Said
+  /** The decisions that do not hold with it: they are replaced when it applies. */
+  replaces?: string[]
 }
 
 export interface ProofCommand { repositoryId: string; command: string; args: string[]; cwd?: string }
@@ -182,6 +223,9 @@ interface SpecProof {
 }
 
 export type FindingAbout = 'criterion' | 'constraint' | 'out-of-scope' | 'proof' | 'amendment' | 'defect'
+/** What whoever uses the work would suffer: they pay or are paid wrong, something is done twice, what they had is lost, somebody sees what is not theirs, there is no way out, or they are told something of the real world that nobody gave. */
+export const HARMS = ['money', 'twice', 'lost', 'shown', 'stuck', 'invented'] as const
+export type Harm = typeof HARMS[number]
 export interface ReviewFinding {
   id: string
   blocking: boolean
@@ -191,6 +235,12 @@ export interface ReviewFinding {
   text: string
   file?: string
   line?: number
+  /** It blocks for this, whatever it is about. */
+  harm?: Harm
+  /** It takes a minute, and nothing about it is the person's to decide. */
+  quick?: true
+  /** Why whoever builds it left it as it is. */
+  left?: string
   state: 'open' | 'closed'
   openedIn: number
   closedIn?: number
@@ -230,9 +280,11 @@ interface SpecDelivery { branch?: string; prUrl?: string; prNumber?: number; del
 /**
  * `prClosed`: its pull request was closed without being merged; the work did not go in. `missionElsewhere`, `missionArchived`:
  * nobody can go on in the mission that builds it, because another of the person's computers has it or because it is archived.
- * `cardDeleted`: its card went to the trash while it was being built.
+ * `cardDeleted`: its card went to the trash while it was being built. `code`: nothing moved because its agent could not do
+ * its turns, one after another: its provider asks for a session, its program does not start here, it said nothing, or it
+ * `failed` with the words of `reason`.
  */
-export interface SpecStop { rule: SpecRuleName | 'person' | 'prClosed' | 'missionElsewhere' | 'missionArchived' | 'cardDeleted'; reason: string; at: string }
+export interface SpecStop { rule: SpecRuleName | 'person' | 'prClosed' | 'missionElsewhere' | 'missionArchived' | 'cardDeleted'; reason: string; at: string; code?: 'signin' | 'notStarted' | 'silent' | 'failed' }
 
 export interface SpecRecord {
   schemaVersion: typeof SPEC_RECORD_SCHEMA_VERSION
@@ -249,8 +301,11 @@ export interface SpecRecord {
   /** Only while it is an Intent. Saving needs every one answered or delegated. */
   openQuestions: SpecQuestion[]
   marks: ReaderMark[]
-  /** What the reader has already looked at: the body and each criterion, by content. */
-  readerSeen?: { body: string; criteria: Record<string, string>; fullAt: string }
+  /**
+   * What the reader has already looked at: the body and each criterion, by content. `whole`: of all that can be chosen, the
+   * ways with which the rest of it holds (`waysThatStand`): the ones it was read with, and the others it said so of.
+   */
+  readerSeen?: { body: string; criteria: Record<string, string>; fullAt: string; whole?: string[] }
   autoCheck?: AutoCheck
   reading?: IntentReading
   found?: SpecFound
@@ -262,6 +317,8 @@ export interface SpecRecord {
   sketch?: { hash: string; at: string; note?: string }
   /** A step of a plan: what its last criteria wait for. */
   completes?: string
+  /** What comes after it, a line each with what it waits for: agreeing to this one agrees to none of it. */
+  later?: string[]
   /** A small change, to be read and built lightly: whether it is one, and who said so last. */
   small?: { on: boolean; by: SpecActor }
   /** What it may collide with: the law, money, safety, other people's data. Said once, before the person agrees. */
@@ -283,6 +340,8 @@ export interface SpecRecord {
   ruleChanges: Array<{ at: string; rule: SpecRuleName; value: unknown }>
   mode?: SpecMode
   conversationId?: string
+  /** The missions it was defined in before the one that has it now, the first one first. */
+  cameFrom?: string[]
   delivery?: SpecDelivery
   stop?: SpecStop
   counters: { C: number; D: number; A: number; R: number; M: number }
@@ -358,7 +417,7 @@ export interface IntentInput {
 // Whoever writes an Intent (the agent of a mission, another agent over MCP, the screen)
 // never has to fight the form: a criterion or an open question is read as a sentence or
 // as an object that carries it, and a refusal for the form says how to send it.
-const QUESTION_FORM = 'An open question is sent as a sentence, or as { question, options?: [{ text, recommended?: true, criteria? }], changes?, answer?, delegated? }.'
+const QUESTION_FORM = 'An open question is sent as a sentence, or as { question, options?: [{ text, recommended?: true, criteria?, drop?, outcome?, seeing? }], changes?, answer?, delegated? }.'
 const CRITERION_FORM = 'A criterion is sent as a sentence, or as { id?, text, shown?, kind?: checkable | judgement, answers?: [reader\'s mark ids it answers] }.'
 export const fields = (value: unknown): Record<string, unknown> | null => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null
 function readQuestion(written: unknown): SpecQuestion {
@@ -380,15 +439,21 @@ function readOptions(written: unknown): QuestionOption[] {
   for (const entry of written) {
     const item = typeof entry === 'string' ? { text: entry } : fields(entry)
     if (!item) refuse('missing-field', QUESTION_FORM)
-    const text = clean(item.text, SPEC_LIMITS.option, 'An option'), criteria = readPrepared((item as { criteria?: unknown }).criteria)
+    const text = clean(item.text, SPEC_LIMITS.option, 'An option')
     if (!text || options.some(option => option.text === text)) continue
-    const recommended = (item as { recommended?: unknown }).recommended === true && !options.some(option => option.recommended), careful = readCareful((item as { careful?: unknown }).careful)
-    options.push({ text, ...(recommended ? { recommended: true as const } : {}), ...(criteria.length ? { criteria } : {}), ...(careful ? { careful } : {}) })
+    const recommended = (item as { recommended?: unknown }).recommended === true && !options.some(option => option.recommended)
+    options.push({ text, ...(recommended ? { recommended: true as const } : {}), ...readChanges(item) })
   }
   return options.length > 1 ? options : []
 }
 export const readCareful = (written: unknown): string => clean(written ?? '', SPEC_LIMITS.careful, 'What to be careful with')
-/** The criteria that choosing something writes. */
+/** What choosing something changes. Only what it says is there. */
+export function readChanges(item: { criteria?: unknown; drop?: unknown; outcome?: unknown; seeing?: unknown; careful?: unknown }): ChoiceChanges {
+  const criteria = readPrepared(item.criteria), drop = cleanList(item.drop ?? undefined, 'What goes with a choice'), careful = readCareful(item.careful)
+  const outcome = clean(item.outcome ?? '', SPEC_LIMITS.text, 'The outcome'), seeing = clean(item.seeing ?? '', SPEC_LIMITS.seeing, 'How the person will see it')
+  return { ...(criteria.length ? { criteria } : {}), ...(drop.length ? { drop } : {}), ...(outcome ? { outcome } : {}), ...(seeing ? { seeing } : {}), ...(careful ? { careful } : {}) }
+}
+/** The criteria that choosing something writes. Of one that is worded twice, the last wording. */
 export function readPrepared(written: unknown): PreparedCriterion[] {
   if (written === undefined || written === null) return []
   const list = typeof written === 'string' ? [written] : written
@@ -397,16 +462,16 @@ export function readPrepared(written: unknown): PreparedCriterion[] {
   return list.map(readCriterion).map(item => {
     const shown = readShown(item.shown)
     return { ...(item.id ? { id: item.id } : {}), text: clean(item.text, SPEC_LIMITS.criterion, 'A criterion'), ...(item.kind === 'judgement' ? { kind: 'judgement' as const } : {}), ...(shown ? { shown } : {}) }
-  }).filter(item => item.text)
+  }).filter((item, at, all) => item.text && !all.slice(at + 1).some(later => item.id && later.id === item.id))
 }
 /** How a criterion will be shown, as it was sent: undefined when it was not, empty when it is taken out. */
 export function readShown(written: unknown): string | undefined { return written === undefined ? undefined : written === null ? '' : clean(written, SPEC_LIMITS.shown, 'How a criterion is shown') }
 /** A question sent again keeps what only Specrails writes in it while its answer is the same one, and its options unless others are sent. */
 function askedAgain(known: SpecQuestion | undefined, sent: SpecQuestion): SpecQuestion {
   if (!known) return sent
-  const { answer, delegated, settledBy, wrote, said, ...asked } = known
+  const { answer, delegated, settledBy, wrote, took, said, ...asked } = known
   const same = (sent.answer ?? '') === (answer ?? '') && Boolean(sent.delegated) === Boolean(delegated)
-  return { ...asked, ...sent, ...(same ? { ...(settledBy ? { settledBy } : {}), ...(wrote ? { wrote } : {}), ...(said ? { said } : {}) } : {}) }
+  return { ...asked, ...sent, ...(same ? { ...(settledBy ? { settledBy } : {}), ...(wrote ? { wrote } : {}), ...(took ? { took } : {}), ...(said ? { said } : {}) } : {}) }
 }
 function readCriterion(written: unknown): { id?: string; text: string; kind?: unknown; shown?: unknown; answers?: string[] } {
   if (typeof written === 'string') return { text: written }
@@ -595,7 +660,113 @@ export function mechanicalProblems(record: SpecRecord, repositories?: readonly B
   return problems
 }
 
-export interface ReaderFinding { about: ReaderMark['about']; criterionId?: string; text: string; suggestion?: string; who?: MarkAnswerer }
+// ── What can be chosen in an Intent ────────────────────────────────────────────────────────
+
+const didSomething = ({ wrote, took }: ChoiceDid): boolean => Boolean(wrote?.length || took)
+/** Every choice that stands and changed something: the answer to a question, or a decision that was turned over. */
+export const choicesOf = (record: SpecRecord): ChoiceDid[] => [...record.openQuestions, ...record.decisions.flatMap(item => item.turned ?? [])].filter(didSomething)
+const forgetting = <T extends ChoiceDid>({ wrote: _wrote, took: _took, ...rest }: T): Omit<T, keyof ChoiceDid> => rest
+/** Changes what the choices of the record keep of what they did. */
+export function mapChoices(record: SpecRecord, change: (did: ChoiceDid) => ChoiceDid): SpecRecord {
+  const changed = <T extends ChoiceDid>(choice: T): T => {
+    if (!didSomething(choice)) return choice
+    const { wrote, took = {} } = change({ wrote: choice.wrote, took: choice.took }), left = Object.entries(took).filter(([, what]) => Array.isArray(what) ? what.length : what)
+    return { ...forgetting(choice), ...(wrote?.length ? { wrote } : {}), ...(left.length ? { took: Object.fromEntries(left) } : {}) } as T
+  }
+  return { ...record, openQuestions: record.openQuestions.map(changed), decisions: record.decisions.map(item => item.turned ? { ...item, turned: changed(item.turned) } : item) }
+}
+/** What comes back is in its place among the ones that are there, counting the ones that other choices keep out. */
+function putBack<T extends { id: string }>(list: T[], back: ReadonlyArray<Gone<T>> = [], out: ReadonlyArray<Gone<T>>): T[] {
+  const isIn = (items: readonly T[], { id }: T): boolean => items.some(item => item.id === id)
+  const all = [...back, ...out].sort((one, other) => one.place - other.place).reduce((items, { place, was }) => isIn(items, was) ? items : [...items.slice(0, place), was, ...items.slice(place)], list)
+  return all.filter(item => isIn(list, item) || back.some(({ was }) => was.id === item.id))
+}
+/**
+ * Puts back what a choice did, except what somebody worded again since. A later choice that went over it goes on from what
+ * was there before it.
+ */
+export function takeBack(record: SpecRecord, { wrote = [], took = {} }: ChoiceDid): SpecRecord {
+  if (!didSomething({ wrote, took: Object.keys(took).length ? took : undefined })) return record
+  const mine = (id: string, text: string | undefined): WrittenCriterion | undefined => wrote.find(item => item.id === id && item.text === text)
+  const over = (later: SaidOtherwise | undefined, earlier: SaidOtherwise | undefined): SaidOtherwise | undefined => later && earlier && later !== earlier && later.was === earlier.is ? { ...later, was: earlier.was } : later
+  const next = mapChoices(record, other => ({
+    wrote: other.wrote?.map(item => {
+      const below = wrote.includes(item) ? undefined : mine(item.id, item.before?.text), { before: _before, ...rest } = item
+      return below ? { ...rest, ...(below.before ? { before: below.before } : {}) } : item
+    }),
+    took: other.took && {
+      ...other.took, outcome: over(other.took.outcome, took.outcome), seeing: over(other.took.seeing, took.seeing),
+      criteria: other.took.criteria?.flatMap(gone => { const below = mine(gone.was.id, gone.was.text); return !below ? [gone] : below.before ? [{ ...gone, was: { id: gone.was.id, ...below.before } }] : [] }),
+    },
+  }))
+  const { seeing, ...rest } = next, seen = took.seeing && took.seeing.is === (seeing ?? '') ? took.seeing.was : seeing
+  const others = choicesOf(record).flatMap(other => other.took && other.took !== took ? [other.took] : [])
+  return {
+    ...rest, ...(seen ? { seeing: seen } : {}), ...(took.outcome?.is === next.outcome ? { outcome: took.outcome!.was } : {}),
+    criteria: putBack(next.criteria.flatMap(criterion => {
+      const written = mine(criterion.id, criterion.text)
+      return !written ? [criterion] : written.before ? [{ id: criterion.id, ...written.before }] : []
+    }), took.criteria, others.flatMap(({ criteria = [] }) => criteria)),
+    decisions: putBack(next.decisions, took.decisions, others.flatMap(({ decisions = [] }) => decisions)),
+    marks: next.marks.map(mark => took.marks?.includes(mark.id) && mark.state === 'resolved' && !mark.answeredBy && !mark.settled ? { ...mark, state: 'open' as const } : mark),
+  }
+}
+/** The Intent with nothing of what the choices did, and each of them where it is. */
+export function withoutChoices(record: SpecRecord): SpecRecord {
+  let next = record
+  for (const [index, choice] of record.openQuestions.entries()) if (didSomething(choice)) {
+    next = takeBack(next, next.openQuestions[index]!)
+    next = { ...next, openQuestions: next.openQuestions.map((item, position) => position === index ? forgetting(item) : item) }
+  }
+  for (const { id, turned } of record.decisions) if (turned && didSomething(turned)) {
+    next = takeBack(next, next.decisions.find(item => item.id === id)!.turned!)
+    next = { ...next, decisions: next.decisions.map(item => item.id === id && item.turned ? { ...item, turned: forgetting(item.turned) } : item) }
+  }
+  return next
+}
+
+/** What tells a way of a question or a decision from its other ways: no text of an Intent holds it. */
+const OF = '\u001f'
+export const optionWay = (question: string, way: string): string => question + OF + way
+export const decisionWay = (id: string, turned?: string): string => turned === undefined ? id : id + OF + turned
+/** What a yes would take in a question: the answer it has, or the recommended one while nobody has touched it. */
+const standingIn = (item: SpecQuestion): string | undefined => item.answer ?? (item.delegated ? undefined : item.options?.find(option => option.recommended)?.text)
+/** The way that stands in each question and decision. `isTheirs`: the person chose it or wrote it. */
+function waysThatStand(record: SpecRecord): Array<{ way: string; isTheirs: boolean }> {
+  return [
+    ...record.openQuestions.flatMap(item => { const way = standingIn(item); return way === undefined ? [] : [{ way: optionWay(item.question, way), isTheirs: item.settledBy === 'person' }] }),
+    ...record.decisions.filter(item => item.defining).map(item => ({ way: decisionWay(item.id, item.turned && item.text), isTheirs: isAskedByThem(item) })),
+  ]
+}
+/** A way that was not taken, and what taking it would change. The reader says by its name whether the Intent would still hold. `redraws`: the outcome is another one with it. */
+export interface OtherWay { name: string; way: string; text: string; changes: ChoiceChanges; redraws: boolean }
+export function otherWays(record: SpecRecord): OtherWay[] {
+  return [
+    ...record.openQuestions.flatMap((item, at) => {
+      const stands = item.options?.find(option => option.text === standingIn(item))
+      return (item.options ?? []).flatMap((option, index) => option === stands ? [] : [{ name: `Q${at + 1}.${index + 1}`, way: optionWay(item.question, option.text), text: option.text, changes: option, redraws: option.outcome !== stands?.outcome }])
+    }),
+    ...record.decisions.filter(item => item.defining).flatMap(({ id, text, turned, otherwise }) => turned ? [{ name: id, way: decisionWay(id), text: turned.text, changes: {}, redraws: text === otherwise?.text && otherwise.outcome !== undefined }]
+      : otherwise ? [{ name: id, way: decisionWay(id, otherwise.text), text: otherwise.text, changes: otherwise, redraws: otherwise.outcome !== undefined }] : []),
+  ]
+}
+/**
+ * The Intent with its sketch, or without one. It draws the outcome that stands, and no reader sees its page: whatever was
+ * said of a way with another outcome, the sketch is not of that one.
+ */
+export function withSketch(record: SpecRecord, sketch: SpecRecord['sketch'] | null): SpecRecord {
+  const { sketch: _before, ...rest } = record, seen = record.readerSeen
+  if (!sketch) return rest
+  const redrawn = otherWays(record).flatMap(({ way, redraws }) => redraws ? [way] : [])
+  return { ...rest, sketch, ...(seen?.whole ? { readerSeen: { ...seen, whole: seen.whole.filter(way => !redrawn.includes(way)) } } : {}) }
+}
+/** The ways that stand and nobody has read with the rest of the Intent: what they change of it may not be written yet. */
+export function unwrittenWays(record: SpecRecord): string[] {
+  const whole = record.readerSeen?.whole
+  return whole ? waysThatStand(record).flatMap(({ way }) => whole.includes(way) ? [] : [way]) : []
+}
+
+export interface ReaderFinding { about: ReaderMark['about']; criterionId?: string; text: string; suggestion?: string; who?: MarkAnswerer; /** What the person would choose between, when only they can say it. */ options?: string[] }
 /**
  * What the reader has to look at now. The first pass is complete; afterwards only
  * the criteria whose wording changed, and the body when it changed: what was already
@@ -605,12 +776,17 @@ export function readerScope(record: SpecRecord, hash: (text: string) => string):
   const seen = record.readerSeen
   if (!seen) return { full: true, body: true, criteria: activeCriteria(record).map(criterion => criterion.id) }
   const chosen = chosenCriteria(record)
+  return { full: false, body: !isBodyRead(record, hash) || unwrittenWays(record).length > 0, criteria: activeCriteria(record).filter(criterion => !chosen.get(criterion.id)?.read && seen.criteria[criterion.id] !== hash(criterionText(criterion))).map(criterion => criterion.id) }
+}
+function isBodyRead(record: SpecRecord, hash: (text: string) => string): boolean {
   // Nothing new to read: a question that was read open and is left to the agent, or one the reader itself asked and nobody has answered.
   const asked = record.openQuestions, open = asked.map(({ delegated: _delegated, ...item }) => item)
-  const itsOwn = (item: SpecQuestion): boolean => !item.answer && !item.options && record.marks.some(mark => mark.about === 'question' && mark.text === item.question)
+  const itsOwn = (item: SpecQuestion): boolean => !item.answer && isAskedByReader(record, item)
   const asRead = [asked, open].flatMap(questions => [questions, questions.filter(item => !itsOwn(item))])
-  return { full: false, body: !asRead.some(openQuestions => hash(bodyText({ ...record, openQuestions })) === seen.body), criteria: activeCriteria(record).filter(criterion => !chosen.get(criterion.id)?.read && seen.criteria[criterion.id] !== hash(criterionText(criterion))).map(criterion => criterion.id) }
+  return asRead.some(openQuestions => hash(bodyText({ ...record, openQuestions })) === record.readerSeen?.body)
 }
+/** Whether a question is as the reader asked it: nobody has given it other answers to choose from. */
+const isAskedByReader = (record: SpecRecord, { question, options }: SpecQuestion): boolean => record.marks.some(mark => mark.about === 'question' && mark.text === question && (options ?? []).map(option => option.text).join('\n') === (mark.options ?? []).join('\n'))
 const criterionText = (criterion: SpecCriterion): string => [criterion.kind, criterion.text, ...(criterion.shown ? [criterion.shown] : [])].join('\n')
 /**
  * The criteria that say what a choice of the person wrote, `added` when it put them there. `read`: as the option or the
@@ -627,35 +803,57 @@ function chosenCriteria(record: SpecRecord): Map<string, { added: boolean; read:
 /**
  * Everything but the wording of the criteria. Which criteria exist is part of it: adding or
  * dropping one can leave the outcome uncovered, while rewording one only concerns that criterion.
+ * What a choice did reads as what the choice says it does (`unwrittenWays` tells which of them are
+ * still to be read with the rest), unless it was worded otherwise since.
  */
 function bodyText(record: SpecRecord): string {
-  const chosen = chosenCriteria(record), decided = record.decisions.filter(decision => decision.defining)
-  return [record.title, record.problem, record.outcome, ...record.constraints, '--', ...record.outOfScope, '--', ...record.openQuestions.map(questionText),
-    '--', activeCriteria(record).filter(criterion => !chosen.get(criterion.id)?.added).map(criterion => criterion.id).join(','),
+  const before = withoutChoices(record), decided = before.decisions.filter(decision => decision.defining)
+  const offered = [...record.openQuestions.flatMap(item => item.options ?? []), ...record.decisions.flatMap(item => item.otherwise ?? [])]
+  const line = (key: 'outcome' | 'seeing'): string => { const was = before[key] ?? '', is = record[key] ?? ''; return was === is || offered.some(changes => changes[key] === is) ? was : `${was}\n${is}` }
+  const seeing = line('seeing')
+  return [record.title, record.problem, line('outcome'), ...record.constraints, '--', ...record.outOfScope, '--', ...record.openQuestions.map(questionText),
+    '--', activeCriteria(before).map(criterion => criterion.id).join(','),
     // Only when there are any: an Intent without them reads as it did before there could be.
-    ...(decided.length ? ['--', ...decided.map(decisionText)] : []), ...(record.seeing ? ['--', record.seeing] : []), ...(record.completes ? ['--', record.completes] : [])].join('\n')
+    ...(decided.length ? ['--', ...decided.map(decisionText)] : []), ...(seeing ? ['--', seeing] : []), ...(record.completes ? ['--', record.completes] : [])].join('\n')
 }
-const preparedText = (prepared: readonly PreparedCriterion[] | undefined): string => (prepared ?? []).map(item => [item.id ?? '+', item.kind ?? '', item.text, item.shown ?? ''].join('|')).join(';')
+/** What a choice changes, as it reads. One that only writes criteria reads as it did before it could do more. */
+function changesText({ criteria, drop, outcome, seeing }: ChoiceChanges): string {
+  const prepared = (criteria ?? []).map(item => [item.id ?? '+', item.kind ?? '', item.text, item.shown ?? ''].join('|')).join(';')
+  return [prepared, ...(drop ? [`-${drop.join(',')}`] : []), ...(outcome ? [`=${outcome}`] : []), ...(seeing ? [`~${seeing}`] : [])].join(';')
+}
 /** A question with options reads the same whichever of them is chosen, and when it is left to the agent. */
 function questionText(item: SpecQuestion): string {
   if (!item.options) return item.question + '=' + (item.answer ?? (item.delegated ? 'delegated' : ''))
   const typed = item.answer !== undefined && !item.options.some(option => option.text === item.answer) ? item.answer : ''
-  return `${item.question}?${item.options.map(option => `${option.text}[${preparedText(option.criteria)}]`).join('/')}${item.changes ?? ''}=${typed}`
+  return `${item.question}?${item.options.map(option => `${option.text}[${changesText(option)}]`).join('/')}${item.changes ?? ''}=${typed}`
 }
 /** A decision reads the same when the person takes the other way it offered; not when they write another one. */
 function decisionText(item: SpecDecision): string {
   const own = item.turned && item.text !== item.otherwise?.text ? item.text : ''
-  return `${item.turned?.text ?? item.text}~${item.turned?.reason ?? item.reason}~${item.otherwise ? `${item.otherwise.text}[${preparedText(item.otherwise.criteria)}]` : ''}=${own}`
+  return `${item.turned?.text ?? item.text}~${item.turned?.reason ?? item.reason}~${item.otherwise ? `${item.otherwise.text}[${changesText(item.otherwise)}]` : ''}=${own}`
 }
-/** The Intent as a reader has now seen it. */
-export function seenByReader(record: SpecRecord, hash: (text: string) => string, now: string): NonNullable<SpecRecord['readerSeen']> {
-  return { body: hash(bodyText(record)), criteria: Object.fromEntries(activeCriteria(record).map(criterion => [criterion.id, hash(criterionText(criterion))])), fullAt: record.readerSeen?.fullAt ?? now }
+type ReaderSeen = NonNullable<SpecRecord['readerSeen']>
+/** The Intent as a reader has now seen it: with the ways that stand in it, and `named`, the others it said it holds with. */
+function seenByReader(record: SpecRecord, hash: (text: string) => string, now: string, named: readonly string[] = []): ReaderSeen {
+  const whole = [...waysThatStand(record).map(({ way }) => way), ...otherWays(record).flatMap(({ name, way, redraws }) => named.includes(name) && !(record.sketch && redraws) ? [way] : [])]
+  return { body: hash(bodyText(record)), criteria: Object.fromEntries(activeCriteria(record).map(criterion => [criterion.id, hash(criterionText(criterion))])), fullAt: record.readerSeen?.fullAt ?? now, whole: [...new Set(whole)] }
+}
+/**
+ * The Intent once nobody looks at it any more (`record`: before the questions of its reader were placed in `closed`). What
+ * its agent changed after the last look counts as read. Not what the person chose or wrote and nobody has read with the
+ * rest; and once more than the wording of a criterion has changed, nobody has said that the ways not taken still hold.
+ */
+export function seenAtTheEnd(record: SpecRecord, closed: SpecRecord, hash: (text: string) => string, now: string): ReaderSeen {
+  const { whole = [] } = record.readerSeen ?? {}, standing = waysThatStand(closed)
+  const held = isBodyRead(record, hash) ? whole : whole.filter(way => standing.some(each => each.way === way))
+  return { ...seenByReader(closed, hash, now), whole: [...new Set([...held, ...standing.flatMap(({ way, isTheirs }) => isTheirs ? [] : [way])])] }
 }
 /**
  * Records what the reader said about the scope it was given, and that it has now seen it. `read`: the Intent as it was
  * read, when it may have changed meanwhile. What changed was not read: no mark lands on it, and it is still to be read.
+ * `whole`: the names of the other ways (`otherWays`) with which, taken, all of it still holds.
  */
-export function applyReaderPass(record: SpecRecord, findings: readonly ReaderFinding[], hash: (text: string) => string, now: string, read: SpecRecord = record): SpecRecord {
+export function applyReaderPass(record: SpecRecord, findings: readonly ReaderFinding[], hash: (text: string) => string, now: string, read: SpecRecord = record, whole: readonly string[] = []): SpecRecord {
   if (record.state !== 'intent') refuse('not-an-intent', 'Only an Intent is read before it is saved.')
   let next = record
   const marks = [...record.marks]
@@ -667,9 +865,10 @@ export function applyReaderPass(record: SpecRecord, findings: readonly ReaderFin
     const issued = nextId(next, 'M')
     next = { ...next, counters: issued.counters }
     const suggestion = finding.suggestion ? clean(finding.suggestion, SPEC_LIMITS.criterion, 'A suggestion') : ''
-    marks.push({ id: issued.id, about: finding.about, ...(finding.criterionId ? { criterionId: finding.criterionId } : {}), text, ...(suggestion ? { suggestion, asWritten: true as const } : {}), state: 'open', at: now, ...(finding.about === 'question' ? { who: finding.who ?? 'builder' } : {}) })
+    const options = finding.about === 'question' ? readOptions(finding.options?.slice(0, SPEC_LIMITS.options)).map(option => option.text) : []
+    marks.push({ id: issued.id, about: finding.about, ...(finding.criterionId ? { criterionId: finding.criterionId } : {}), text, ...(suggestion ? { suggestion, asWritten: true as const } : {}), state: 'open', at: now, ...(finding.about === 'question' ? { who: finding.who ?? 'builder' } : {}), ...(options.length ? { options } : {}) })
   }
-  return touch(next, now, { marks, readerSeen: seenByReader(read, hash, now) })
+  return touch(next, now, { marks, readerSeen: seenByReader(read, hash, now, whole) })
 }
 /**
  * The person answers a question the reader asked, or leaves it to the agent (`delegated`). It becomes one of
@@ -714,20 +913,54 @@ function requireSaved(record: SpecRecord): void {
   if (record.state === 'closed' || record.state === 'discarded') refuse('invalid-state', `The Spec is ${record.state}.`)
 }
 
-export function recordDecision(record: SpecRecord, input: { text: string; reason: string; by: SpecActor; criteria?: string[]; outsideSpec?: boolean }, now: string): { record: SpecRecord; decision: SpecDecision } {
+/** The decisions that hold: one that was replaced stays written, for whoever asks what became of it. */
+export const decisionsInForce = <T extends Pick<SpecDecision, 'replacedBy'>>(record: { decisions: readonly T[] }): T[] => record.decisions.filter(item => !item.replacedBy)
+/** What was left empty because only the person can give it, and is still to be filled in before anybody sees it. */
+export const toFillIn = <T extends Pick<SpecDecision, 'replacedBy' | 'beforePublishing' | 'filledIn'>>(record: { decisions: readonly T[] }): T[] => decisionsInForce(record).filter(item => item.beforePublishing && !item.filledIn)
+/** The person says that one of them is filled in, or that it is not after all. */
+export function fillIn(record: SpecRecord, id: string, isFilled: boolean, now: string): SpecRecord {
+  if (!decisionsInForce(record).some(item => item.id === id && item.beforePublishing)) refuse('unknown-decision', `Nothing was left to fill in under ${id}.`)
+  return touch(record, now, { decisions: record.decisions.map(({ filledIn: was, ...item }) => item.id !== id ? { ...item, ...(was ? { filledIn: was } : {}) } : { ...item, ...(isFilled ? { filledIn: was ?? { at: now } } : {}) }) })
+}
+
+/**
+ * The earlier decisions that something new takes the place of. `theirs`: the person says so, or will before it applies. Without
+ * them, what they settled themselves is not touched, nor what they agreed to while they are present to be asked.
+ */
+function replacing(record: SpecRecord, ids: readonly string[] | undefined, theirs: boolean): string[] {
+  return [...new Set(ids ?? [])].map(id => {
+    const earlier = record.decisions.find(item => item.id === id)
+    if (!earlier) refuse('unknown-decision', `There is no decision ${id}.`)
+    if (earlier.replacedBy) refuse('invalid-state', `${id} was already replaced by ${earlier.replacedBy}: name the one that holds.`)
+    if (!theirs && (earlier.by === 'person' || earlier.turned)) refuse('person-only', `${id} is the person's own: it changes only with what they write. Keep to it.`)
+    if (!theirs && earlier.defining && (record.mode ?? 'live') === 'live') refuse('person-only', `The person agreed to ${id}, and is here: ask them, and send it with what they answer in words.`)
+    return id
+  })
+}
+const replaced = (decisions: readonly SpecDecision[], ids: readonly string[], by: string): SpecDecision[] => decisions.map(item => ids.includes(item.id) && !item.replacedBy ? { ...item, replacedBy: by } : item)
+/** A decision that is already written takes the place of these too. */
+export function replaceDecisions(record: SpecRecord, by: string, ids: readonly string[], theirs: boolean, now: string): SpecRecord {
+  const more = replacing(record, ids.filter(id => record.decisions.find(item => item.id === id)?.replacedBy !== by), theirs)
+  if (!more.length) return record
+  return touch(record, now, { decisions: replaced(record.decisions, more, by).map(item => item.id === by ? { ...item, replaces: [...item.replaces ?? [], ...more] } : item) })
+}
+
+export interface DecisionGiven { text: string; reason: string; by: SpecActor; criteria?: string[]; outsideSpec?: boolean; replaces?: string[]; beforePublishing?: boolean; said?: Said }
+export function recordDecision(record: SpecRecord, input: DecisionGiven, now: string): { record: SpecRecord; decision: SpecDecision } {
   requireSaved(record)
   const text = clean(input.text, SPEC_LIMITS.text, 'The decision'), reason = clean(input.reason, SPEC_LIMITS.reason, 'The reason')
   if (!text) refuse('missing-field', 'A decision needs to say what was decided.')
   if (!reason) refuse('reason-required', 'A decision needs its reason.')
   if (record.decisions.length >= SPEC_LIMITS.decisions) refuse('too-many', 'This Spec has too many decisions.')
   for (const id of input.criteria ?? []) if (!criterionOf(record, id)) refuse('unknown-criterion', `There is no criterion ${id}`)
-  const issued = nextId(record, 'D')
-  const decision: SpecDecision = { id: issued.id, text, reason, at: now, by: input.by, ...(input.criteria?.length ? { criteria: [...new Set(input.criteria)] } : {}), ...(input.outsideSpec ? { outsideSpec: true } : {}) }
-  return { decision, record: touch(record, now, { counters: issued.counters, decisions: [...record.decisions, decision] }) }
+  const issued = nextId(record, 'D'), replaces = replacing(record, input.replaces, input.by === 'person')
+  const decision: SpecDecision = { id: issued.id, text, reason, at: now, by: input.by, ...(input.criteria?.length ? { criteria: [...new Set(input.criteria)] } : {}), ...(input.outsideSpec ? { outsideSpec: true } : {}),
+    ...(replaces.length ? { replaces } : {}), ...(input.said ? { said: input.said } : {}), ...(input.beforePublishing ? { beforePublishing: true } : {}) }
+  return { decision, record: touch(record, now, { counters: issued.counters, decisions: [...replaced(record.decisions, replaces, decision.id), decision] }) }
 }
 
-function applyAmendment(record: SpecRecord, amendment: SpecAmendment): SpecRecord {
-  const shown = amendment.shown ? { shown: amendment.shown } : {}
+function applyAmendment(before: SpecRecord, amendment: SpecAmendment): SpecRecord {
+  const shown = amendment.shown ? { shown: amendment.shown } : {}, record = amendment.replaces ? { ...before, decisions: replaced(before.decisions, amendment.replaces, amendment.id) } : before
   if (amendment.change === 'added') return { ...record, criteria: [...record.criteria, { id: amendment.criterionId, text: amendment.after!, kind: amendment.kind ?? 'checkable', accepted: true, proposedBy: amendment.by, ...shown }] }
   if (amendment.change === 'changed') return { ...record, criteria: record.criteria.map(criterion => criterion.id === amendment.criterionId ? { ...criterion, text: amendment.after!, ...(amendment.kind ? { kind: amendment.kind } : {}), ...shown } : criterion),
     // A proof showed the old wording: it has to be shown again.
@@ -739,7 +972,7 @@ function applyAmendment(record: SpecRecord, amendment: SpecAmendment): SpecRecor
  * Adds, changes or retires a criterion of a saved Spec. An agent working with the
  * person present only asks (`pending`); alone, or when the person does it, it applies at once.
  */
-export function amend(record: SpecRecord, input: { change: AmendmentChange; criterionId?: string; text?: string; kind?: CriterionKind; shown?: string; reason: string; by: SpecActor; said?: Said }, mode: SpecMode, now: string): { record: SpecRecord; amendment: SpecAmendment } {
+export function amend(record: SpecRecord, input: { change: AmendmentChange; criterionId?: string; text?: string; kind?: CriterionKind; shown?: string; reason: string; by: SpecActor; said?: Said; replaces?: string[] }, mode: SpecMode, now: string): { record: SpecRecord; amendment: SpecAmendment } {
   requireSaved(record)
   const reason = clean(input.reason, SPEC_LIMITS.reason, 'The reason')
   if (!reason) refuse('reason-required', 'An amendment needs its reason.')
@@ -761,9 +994,9 @@ export function amend(record: SpecRecord, input: { change: AmendmentChange; crit
     if (input.change === 'retired' && activeCriteria(record).length - pendingRetirements <= 1) refuse('last-criterion', 'A Spec keeps at least one criterion: this is the last one.')
   }
   const issued = nextId(next, 'A')
-  const applies = input.by === 'person' || mode === 'alone'
+  const applies = input.by === 'person' || mode === 'alone', replaces = replacing(record, input.replaces, input.by === 'person' || !applies)
   const amendment: SpecAmendment = { id: issued.id, change: input.change, criterionId, ...(current ? { before: current.text } : {}), ...(input.change !== 'retired' ? { after: text } : {}),
-    ...(input.kind ? { kind: input.kind } : {}), ...(shown ? { shown } : {}), reason, at: now, by: input.by, state: applies ? 'applied' : 'pending', ...(applies ? { decidedAt: now } : {}), ...(input.said ? { said: input.said } : {}) }
+    ...(input.kind ? { kind: input.kind } : {}), ...(shown ? { shown } : {}), reason, at: now, by: input.by, state: applies ? 'applied' : 'pending', ...(applies ? { decidedAt: now } : {}), ...(input.said ? { said: input.said } : {}), ...(replaces.length ? { replaces } : {}) }
   next = { ...next, counters: issued.counters, amendments: [...next.amendments, amendment] }
   return { amendment, record: touch(applies ? applyAmendment(next, amendment) : next, now, {}) }
 }
@@ -823,13 +1056,24 @@ export function undeliveredChanges(record: Pick<SpecRecord, 'state' | 'delivery'
   return record.state === 'delivered' && !!candidateHash && !!record.delivery?.candidateHash && candidateHash !== record.delivery.candidateHash
 }
 export function openFindings(record: Pick<SpecRecord, 'findings'>, blockingOnly = false): ReviewFinding[] { return record.findings.filter(finding => finding.state === 'open' && (!blockingOnly || finding.blocking)) }
+/** Whoever builds it leaves these as they are, each with why. What blocks is not theirs to leave. */
+export function leaveFindings(record: SpecRecord, left: ReadonlyArray<{ id: string; reason: string }>, now: string): SpecRecord {
+  const why = new Map(left.map(({ id, reason }) => {
+    const finding = record.findings.find(item => item.id === id), said = clean(reason, SPEC_LIMITS.reason, 'The reason')
+    if (!finding) refuse('unknown-finding', `There is no finding ${id}`)
+    if (finding.state === 'open' && finding.blocking) refuse('invalid-state', `${id} blocks: it is put right, not left.`)
+    if (!said) refuse('reason-required', `Leaving ${id} as it is needs its reason.`)
+    return [id, said]
+  }))
+  return why.size ? touch(record, now, { findings: record.findings.map(item => item.state === 'open' && why.has(item.id) ? { ...item, left: why.get(item.id)! } : item) }) : record
+}
 
 export interface ReviewInput {
   kind: 'full' | 'check'
   candidateHash: string
   summary: string
   reviewer?: string
-  findings: Array<{ blocking: boolean; about: FindingAbout; ref?: string; text: string; file?: string; line?: number }>
+  findings: Array<{ blocking: boolean; about: FindingAbout; ref?: string; text: string; file?: string; line?: number; harm?: Harm; quick?: boolean }>
   /** Earlier findings this round found resolved. */
   closed?: string[]
 }
@@ -846,8 +1090,8 @@ export function applyReview(record: SpecRecord, input: ReviewInput, now: string)
     if (!text) continue
     const issued = nextId(next, 'R')
     next = { ...next, counters: issued.counters }
-    findings = [...findings, { id: issued.id, blocking: entry.blocking === true, about: entry.about, ...(entry.ref ? { ref: clean(entry.ref, 64, 'The reference') } : {}), text,
-      ...(entry.file ? { file: clean(entry.file, 1024, 'The file') } : {}), ...(Number.isInteger(entry.line) && entry.line! > 0 ? { line: entry.line } : {}), state: 'open', openedIn: number }]
+    findings = [...findings, { id: issued.id, blocking: entry.blocking === true || !!entry.harm, about: entry.about, ...(entry.ref ? { ref: clean(entry.ref, 64, 'The reference') } : {}), text,
+      ...(entry.file ? { file: clean(entry.file, 1024, 'The file') } : {}), ...(Number.isInteger(entry.line) && entry.line! > 0 ? { line: entry.line } : {}), ...(entry.harm ? { harm: entry.harm } : {}), ...(entry.quick ? { quick: true } : {}), state: 'open', openedIn: number }]
   }
   const round: ReviewRound = { round: number, kind: input.kind, at: now, candidateHash: input.candidateHash, approved: !findings.some(finding => finding.state === 'open' && finding.blocking),
     summary: clean(input.summary, SPEC_LIMITS.text, 'The summary'), ...(input.reviewer ? { reviewer: clean(input.reviewer, 200, 'The reviewer') } : {}) }
@@ -896,11 +1140,11 @@ export function startBuilding(record: SpecRecord, mode: SpecMode, now: string, c
   return touch(rest, now, { state: record.state === 'delivered' ? 'delivered' : 'building', mode, ...(conversationId ? { conversationId } : {}) })
 }
 /** A rail ends without a delivery: which rule stopped it, and why. The work stays where it is. */
-export function stopBuilding(record: SpecRecord, stop: { rule: SpecStop['rule']; reason: string }, now: string): SpecRecord {
+export function stopBuilding(record: SpecRecord, stop: Omit<SpecStop, 'at'>, now: string): SpecRecord {
   if (record.state !== 'building' && record.state !== 'delivered') refuse('not-building', 'Nothing is being built for this Spec.')
   const reason = clean(stop.reason, SPEC_LIMITS.reason, 'The reason')
   if (!reason) refuse('reason-required', 'A stop needs its reason.')
-  return touch(record, now, { state: record.state === 'delivered' ? 'delivered' : 'stopped', stop: { rule: stop.rule, reason, at: now } })
+  return touch(record, now, { state: record.state === 'delivered' ? 'delivered' : 'stopped', stop: { rule: stop.rule, reason, at: now, ...(stop.code ? { code: stop.code } : {}) } })
 }
 export function markDelivered(record: SpecRecord, delivery: Omit<SpecDelivery, 'deliveredAt' | 'commits'> & { commit?: string }, now: string): SpecRecord {
   requireSaved(record)
@@ -963,7 +1207,7 @@ export function followCardMove(record: SpecRecord, status: BoardStatus, now: str
 }
 
 interface VerificationStanding { candidateHash: string; deliverable: boolean; status: string; /** The round of review that read this same content under another name. */ read?: number }
-export interface DeliveryGap { kind: 'proof' | 'amendment' | 'verification' | 'review' | 'findings'; text: string; refs?: string[]; /** There is a proof, and its command came from another computer and is not accepted on this one. */ notAccepted?: true }
+export interface DeliveryGap { kind: 'proof' | 'amendment' | 'verification' | 'review' | 'findings'; text: string; refs?: string[]; /** There is a proof, and its command came from another computer and is not accepted on this one. */ notAccepted?: true; /** Whether this is left is only known on the computer that has its work. */ notKnown?: true }
 /** Why these criteria count as unproven here, whatever another computer saw. */
 export const notAcceptedText = (criteria: readonly string[]): string => `What proves ${criteria.join(', ')} is a command that was written on another computer and is not accepted on this one, so it does not run here. Register a proof of your own, or let the person accept that command when they launch the Spec here.`
 /**
@@ -985,6 +1229,15 @@ export function deliveryGaps(record: SpecRecord, candidateHash: string | undefin
   else if (!last || !candidateHash || (last.candidateHash !== candidateHash && !(verification?.candidateHash === candidateHash && verification.read === last.round))) gaps.push({ kind: 'review', text: last ? 'The content changed since the last review.' : 'It has not been reviewed yet.' })
   return gaps
 }
+/** The same for one whose work is on another computer: what its record tells, and that only that one knows the rest. */
+export function gapsFromAfar(record: SpecRecord): DeliveryGap[] {
+  return [
+    ...deliveryGaps(record, undefined, undefined).filter(({ kind }) => kind !== 'verification' && (kind !== 'review' || !record.reviews.length)),
+    { kind: 'verification', notKnown: true, text: 'Only the computer that builds it knows whether its content is verified and reviewed.' },
+  ]
+}
+/** What nobody else can say of it, by the names that it has in the answer of how a Spec stands. */
+export const NOT_KNOWN_FROM_AFAR = ['lastVerification', 'candidateHash', 'undelivered'] as const
 
 /** The board status that shows a Spec's state. */
 export function boardStatus(state: SpecState): BoardStatus {
