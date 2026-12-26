@@ -14,6 +14,7 @@
     "queued": "等待开始",
     "working": "独自工作中",
     "delivering": "交付中",
+    "ready": "可以交付",
     "paused-quota": "已暂停：用量上限",
     "paused-network": "已暂停：无连接",
     "paused-limit": "已暂停：支出上限",
@@ -88,6 +89,13 @@
       "changed": "自动检查读过之后又有改动，会先读改动的部分",
       "failed": "自动检查没能读取",
       "failedWhy": "这与你的操作无关。{{reason}}",
+      "why": {
+        "quota": "提供商的用量上限已用完。",
+        "network": "无法连接到提供商。",
+        "provider": "提供商的服务出现故障。",
+        "signin": "提供商要求你登录。"
+      },
+      "again": "{{reason}}你的同意仍然有效。下次重试：{{time}}。读完后会自动继续。",
       "incomplete": "还不完整",
       "notLooked": "撰写时没有查看项目"
     },
@@ -150,6 +158,7 @@
       "settled_other": "自动检查：已处理 {{count}} 项",
       "nothing": "自动检查：无需改动",
       "nothingHint": "它通读了全文，没有想改的地方。",
+      "what": "自动检查是第二位读者，没有看过你们的对话。它会在开始构建之前，标出含糊或缺少的地方。",
       "open_one": "自动检查：还有 1 处想改",
       "open_other": "自动检查：还有 {{count}} 处想改",
       "after": "在最后一次阅读之后改写",
@@ -362,7 +371,8 @@
       "person": "你自己的决定",
       "prClosed": "拉取请求已关闭",
       "missionElsewhere": "它的任务在另一台电脑上",
-      "missionArchived": "它的任务已归档"
+      "missionArchived": "它的任务已归档",
+      "cardDeleted": "它被删除了"
     },
     "hint": {
       "budget": "代理在这个 Spec 上最多可以工作多久、花费多少。等待用量上限或网络的时间不计入。",
@@ -428,7 +438,8 @@
       "specrailsFailure": "Specrails 自身持续出故障。代理不会绕过它。",
       "prClosed": "它的拉取请求在未合并的情况下被关闭，所以工作没有并入。重新启动以打开新的拉取请求，或将其丢弃。",
       "missionElsewhere": "另一台电脑正在继续它的任务，所以这里没有人在构建它。它的工作还在原处：先在这里继续该任务，或重新启动它，由新的任务来构建。",
-      "missionArchived": "它的任务已被归档或删除，所以没有人在构建它。它的工作还在原处：恢复该任务并重新启动它，或直接重新启动它，由新的任务来构建。"
+      "missionArchived": "它的任务已被归档或删除，所以没有人在构建它。它的工作还在原处：恢复该任务并重新启动它，或直接重新启动它，由新的任务来构建。",
+      "cardDeleted": "它在构建过程中被删除。它的工作还在原处：重新启动以继续，或将其丢弃。"
     }
   },
   "stopBuild": {
@@ -450,6 +461,7 @@
     "woken-conflict": "拉取请求已无法干净合并：它唤醒代理来解决。",
     "stopped": "它停止了工作。",
     "finished": "已交付且检查通过：这条 Rail 结束了。",
+    "finished-unchecked": "已交付，没有需要等待的检查：这条 Rail 结束了。",
     "ended-budget": "交付后上限用完：这条 Rail 结束，交付保留。",
     "ended-failure": "交付后 Specrails 自身持续出故障：这条 Rail 结束，交付保留。",
     "ended-mission": "拉取请求的检查失败，而它的任务不在这里或已归档，没有人能修复：这条 Rail 结束，交付保留。",
@@ -489,15 +501,25 @@
       "discard": "丢弃"
     },
     "redeliver": {
-      "ready": "交付之后有尚未进入拉取请求的工作。",
-      "detail": "再次交付会验证它，让评审查看新增内容，并把它加入同一个拉取请求。",
+      "ready": "交付之后有尚未包含在交付中的工作。",
+      "detail": "再次交付会验证它，让评审查看新增内容，并把它加入已交付的内容。",
       "action": "再次交付"
     }
   },
   "deliver": {
     "delivering": "交付中… {{elapsed}}",
     "done": "已交付。",
-    "notDelivered": "未交付"
+    "notDelivered": "未交付",
+    "why": {
+      "asked-since_one": "{{refs}} 在检查期间被新增或修改，还需要构建并证明。",
+      "asked-since_other": "{{refs}} 在检查期间被新增或修改，还需要构建并证明。",
+      "not-shown_one": "运行的内容未能证明 {{refs}} 已满足。",
+      "not-shown_other": "运行的内容未能证明 {{refs}} 已满足。",
+      "checks-fail": "这次改动导致有内容未通过。上次验证中写明了是哪些。",
+      "cannot-run": "检查无法运行：这台电脑上缺少某些东西。上次验证中写明了缺什么。",
+      "not-finished": "检查没有完成。",
+      "changed-meanwhile": "工作内容在检查期间发生了变化。等没有人再写入时，请再次交付。"
+    }
   },
   "delivery": {
     "pullRequest": "拉取请求",
@@ -595,6 +617,7 @@
     "limitSpent": "已用完一项支出上限",
     "specrailsFailed": "Specrails 自身出了故障。与你的操作无关。",
     "unreachable": "无法读取 Spec",
+    "away": "Specrails 没有响应。请再试一次。",
     "openLimit": "更改上限",
     "limitSpentDetail": "{{name}}：已花费 {{spent}}。可提高或取消上限，或等到 {{when}}。",
     "limitSpentDetailNoReset": "{{name}}：已花费 {{spent}}。可提高或取消上限，或等待重置。",
@@ -615,9 +638,11 @@
     "cloudNotReady": "这台电脑上的云端内容还不是最新。请稍后再试。",
     "cloudSlowDown": "短时间内向 Specrails Cloud 发出的请求太多。请稍后再试。",
     "builtElsewhere": "它正在 {{computer}} 上构建。打开它即可在这里继续。",
+    "deliveredElsewhere": "它是从 {{computer}} 交付的。请在那里合并或修改，或打开它在这里继续。",
     "renumbered": "它现在是 Spec #{{number}}：另一台电脑已经用过这个编号。",
     "earlierWorkElsewhere": "Spec #{{number}} 的工作还不在这台电脑上。请合并它的拉取请求，然后再试。",
     "foreignPullRequest": "它的拉取请求不属于此项目的任何仓库，因此没有对它做任何操作。",
+    "notMergeable": "目前的状态无法合并。Spec 中说明了原因。",
     "openPullRequest": "打开拉取请求",
     "missionElsewhere": "任务现在在 {{computer}} 上。打开它即可在这里继续。"
   },
@@ -674,7 +699,7 @@
     "pullRequest": "拉取请求",
     "launchDialog": {
       "title": "构建整个计划",
-      "description": "代理独自依次构建每个 Spec：前一个已交付且检查通过后，下一个才开始。它们共用一个分支，最终合为一个拉取请求。这些规则适用于每个 Spec。",
+      "description": "代理独自依次构建每个 Spec：前一个已交付且检查通过后，下一个才开始。它们共用一个分支；如果仓库有远程仓库，最终合为一个拉取请求。这些规则适用于每个 Spec。",
       "confirm": "构建整个计划",
       "engine": "由谁构建其 Spec",
       "engineHint": "默认是规划该链的任务的代理。适用于每个尚未开始的 Spec。"
@@ -692,7 +717,7 @@
       "action": "加入一条链…",
       "hint": "排在其他 Spec 之后，在同一分支上构建",
       "title": "加入一条链",
-      "description": "一条链中的 Spec 在同一分支上依次构建，最终合为一个拉取请求。",
+      "description": "一条链中的 Spec 在同一分支上依次构建；如果仓库有远程仓库，最终合为一个拉取请求。",
       "existing": "链",
       "newChain": "新建链",
       "name": "链的名称",
@@ -723,6 +748,7 @@
     "merging": "正在合并…",
     "ready": "{{prs}} 可以合并到 {{base}}",
     "readyDetail": "检查已通过,GitHub 允许合并。Specrails 会按检查通过时的状态合并；草稿会先标记为就绪。",
+    "readyDetailHere": "此仓库没有远程仓库，因此就在这台电脑上合并。你尚未提交的内容保持原样。",
     "waiting": "{{prs}} 暂时还不能合并",
     "reason": {
       "checks-pending": "检查仍在进行中。",
@@ -739,11 +765,22 @@
       "in-chain": "它会随所在的链一起合并。",
       "chain-not-done": "该链尚未完成。"
     },
-    "confirmTitle": "将 {{prs}} 合并到 {{base}}?",
+    "reasonHere": {
+      "conflict": "它与 {{base}} 在 {{files}} 中有冲突。",
+      "undelivered": "该分支有交付之后的提交。请让它的代理把这些也一并交付。",
+      "uncommitted": "它也修改的文件里有你尚未提交的更改：{{files}}。请先提交，或先放到一边。",
+      "busy": "该仓库有尚未完成的合并或变基。请先完成它。",
+      "gone": "两个分支中有一个已不存在。如果工作已经并入，请从菜单中关闭这个 Spec。",
+      "unknown": "Git 无法判断它能否无冲突地合并。"
+    },
+    "byHand": "要自己合并：",
+    "confirmTitle": "将 {{prs}} 合并到 {{base}}？",
     "confirmBody": "Specrails 会按检查通过时的状态将 {{prs}} 合并到 {{base}}。此处无法撤销。",
+    "confirmBodyHere": "Specrails 会在这台电脑上将 {{prs}} 按交付时的状态合并到 {{base}}。不会发布任何内容。此处无法撤销。",
     "done": "已将 {{prs}} 合并到 {{base}}。",
     "queued": "GitHub 已接受 {{prs}}：队列允许后即会合并。",
     "withChain": "随所在的链“{{name}}”一起：所有 Spec 共用一个拉取请求。",
+    "withChainHere": "随所在的链“{{name}}”一起：所有 Spec 共用一个分支。",
     "chainNotDone": "待链“{{name}}”的所有 Spec 完成后，会随链一起合并。",
     "resolve": {
       "conflict": "解决冲突",

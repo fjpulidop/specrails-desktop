@@ -28,6 +28,10 @@
     "saving": "A guardar…",
     "error": "Erro"
   },
+  "starting": {
+    "title": "A preparar as suas missões e os seus projetos",
+    "body": "Na primeira vez depois de uma atualização, pode demorar um pouco se tiver muitas missões. Não precisa de fazer nada: o Specrails abre sozinho."
+  },
   "runState": {
     "queued": "À espera de começar",
     "working": "Em execução",

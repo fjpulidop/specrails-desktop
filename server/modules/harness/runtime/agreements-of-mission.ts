@@ -14,7 +14,7 @@ export type Agreeable = Buildable & { title: string }
  * builds. `undo`: what they agreed to last there, whether or not it can still be taken back.
  */
 export function agreementsOf(env: BuildEnv, conversationId: string): { yes: Agreeable[]; undo?: Agreeable } {
-  const tickets = readStore(env.ticketStorePath).tickets, chains = listSpecChains(env.projectHome), all = listSpecRecords(env.projectHome)
+  const tickets = readStore(env.ticketStorePath).tickets, chains = listSpecChains(env.projectHome), all = listSpecRecords(env.projectHome).filter(({ id }) => tickets[String(id)])
   const isOwn = (record: SpecRecord): boolean => record.conversationId === conversationId || tickets[String(record.id)]?.origin_conversation_id === conversationId
   const plans = chains.filter(chain => chain.conversationId === conversationId).map(chain => ({ chain, steps: chain.specs.flatMap(id => all.find(record => record.id === id) ?? []) }))
   const single = all.filter(record => isOwn(record) && !chainOfSpec(chains, record.id))

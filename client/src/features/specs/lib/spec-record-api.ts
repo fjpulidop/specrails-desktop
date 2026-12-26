@@ -5,7 +5,7 @@
 import { getApiBase } from '../../../lib/api'
 import { ApiResponseError, requestJson } from '../../../lib/api-response'
 import type { BringBackPreview, BringBackWay, HistoryView } from './spec-history'
-import type { AgreedNext, CommandElsewhere, CommandTarget, CriterionKind, MergeAnswer, MergeView, NotStartedWhy, RailRow, SpecChain, SpecMode, SpecQuestion, SpecRecord, SpecRuleName, SpecRules, SpecStanding, SpecState, SpecSummary } from './spec-record'
+import type { AgreedNext, CommandElsewhere, CommandTarget, CriterionKind, KeptYes, MergeAnswer, MergeView, NotStartedWhy, RailRow, SpecChain, SpecMode, SpecQuestion, SpecRecord, SpecRuleName, SpecRules, SpecStanding, SpecState, SpecSummary } from './spec-record'
 
 /** A spending limit that is used up, as the server states it (`daily_budget_exceeded`), to word it in the person's language. */
 export interface SpentLimit { scope: 'project' | 'app'; period: 'day' | 'week' | 'month'; limitUsd: number; spentUsd: number; resetsAt: string | null }
@@ -77,16 +77,18 @@ export type IntentItem =
 /** `seen`: the version of the Intent the person had in front (`IntentView.version`). `press`: the name of their press, the same however many times it is sent. `decided`: they were shown what had to be decided before it starts. */
 export interface AgreeInput { then: AgreedNext; seen: string; press: string; decided?: true }
 /** What came of a yes. `kept`: it is read first, and Specrails goes on with it by itself. `notStarted`: it is saved, and its building could not start. */
-interface Agreed { kept?: { then: AgreedNext }; started?: { mode: SpecMode; conversationId?: string }; notStarted?: { mode: SpecMode } & NotStartedWhy }
+interface Agreed { kept?: KeptYes; started?: { mode: SpecMode; conversationId?: string }; notStarted?: { mode: SpecMode } & NotStartedWhy }
 export interface AgreeAnswer extends Agreed { record: SpecRecord; summary: SpecSummary; queued?: true }
 /** What taking a yes back leaves: `keptIn`, the branches or the folders where what had already been written is now. */
 export interface TakenBack { keptIn?: string[] }
 /** Only a yes that waits: one that has gone on already stays as it is. */
 export interface OnlyWaiting { waiting: true }
+/** Why the gate did not let it through: `why`, for the app to say it, and `reason`, as its agent reads it. */
+export interface NotDelivered { why?: string; reason: string; refs?: string[]; findings?: Array<{ id: string }> }
 type DeliverAnswer =
   | { running: true; elapsedMs: number; lastLine?: string }
   | { delivered: true; pullRequests: Array<{ repositoryId: string; branch: string; prUrl?: string; local?: true }>; withOpenFindings?: boolean }
-  | { delivered: false; step: string; reason: string; refs?: string[]; forPerson?: boolean }
+  | ({ delivered: false; step: string; forPerson?: boolean } & NotDelivered)
 type WorkAnswer<T> = { running: true; elapsedMs: number } | ({ running?: false } & T)
 
 const ticket = (id: number): string => `/tickets/${id}`
@@ -94,12 +96,7 @@ const commandsOf = (target: CommandTarget): string => 'chain' in target ? `/spec
 
 export const specApi = {
   /** The Spec a conversation is defining, has saved or is building; null when it has none. */
-  async ofConversation(projectId: string, conversationId: string): Promise<{ id: number; state: SpecState; summary: SpecSummary } | null> {
-    try { return await call(projectId, `/conversations/${encodeURIComponent(conversationId)}/spec`) } catch (error) {
-      if (error instanceof SpecRefusal && error.status === 404) return null
-      throw error
-    }
-  },
+  ofConversation: (projectId: string, conversationId: string) => call<{ id: number; state: SpecState; summary: SpecSummary } | null>(projectId, `/conversations/${encodeURIComponent(conversationId)}/spec`),
   standing: (projectId: string, id: number) => call<SpecStanding>(projectId, `${ticket(id)}/build/state`),
   summaries: async (projectId: string) => (await call<{ records: SpecSummary[] }>(projectId, '/spec-records')).records,
   /** `limitSpent`: a spending limit of the project or the app is used up, so the rails wait (its text). */

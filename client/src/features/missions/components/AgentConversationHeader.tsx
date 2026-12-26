@@ -14,6 +14,8 @@ import { useForkMission } from '../hooks/useForkMission'
 import { useDesktop } from '../../../hooks/useDesktop'
 import { cn } from '../../../lib/utils'
 import type { AgentConversation, AgentMessage } from '../lib/agent-api'
+import { endWords, turnRowOf, workText, type Translate } from '../lib/turn-work'
+import { automaticTurnKey } from './AgentAutomaticTurn'
 
 import { notifyError } from '../../../lib/notify-error'
 import { MissionTabControls, useMissionPaneTabbed } from './MissionTabControls'
@@ -37,7 +39,8 @@ function roleLabel(role: string): string {
 export function formatMissionTranscript(
   active: TranscriptConversation,
   messages: AgentMessage[],
-  project?: TranscriptProject | null,
+  project: TranscriptProject | null | undefined,
+  t: Translate,
   options?: TranscriptOptions,
 ): string {
   const title = active.title?.trim() || 'Untitled mission'
@@ -58,7 +61,11 @@ export function formatMissionTranscript(
 
   messages.forEach((message, index) => {
     if (index > 0) lines.push('')
-    lines.push(`[${message.created_at}] ${roleLabel(message.role)}`, message.content)
+    // As it reads on the screen: the work between two messages in words, and what Specrails says to the agent under its own name.
+    const row = turnRowOf(message)
+    const who = row?.kind === 'turn-work' ? 'assistant' : automaticTurnKey(message) ? 'Specrails' : message.role
+    const text = !row ? message.content : row.kind === 'turn-work' ? workText(row, t) : [endWords(row, t), row.detail].filter(Boolean).join('\n')
+    lines.push(`[${message.created_at}] ${roleLabel(who)}`, text)
   })
 
   return lines.join('\n')
@@ -203,7 +210,7 @@ export function AgentConversationHeader() {
     if (!active) return
     setMenuOpen(false)
     try {
-      await navigator.clipboard.writeText(formatMissionTranscript(active, messages, project))
+      await navigator.clipboard.writeText(formatMissionTranscript(active, messages, project, t))
       setCopied('transcript')
       toast.success(t('header.copyTranscriptSuccess', { defaultValue: 'Transcript copied' }))
       setTimeout(() => setCopied((c) => (c === 'transcript' ? null : c)), 1400)
@@ -216,7 +223,7 @@ export function AgentConversationHeader() {
     if (!active) return
     setMenuOpen(false)
     try {
-      const transcript = formatMissionTranscript(active, messages, project)
+      const transcript = formatMissionTranscript(active, messages, project, t)
       const blob = new Blob([transcript], { type: 'text/plain;charset=utf-8' })
       const objectUrl = URL.createObjectURL(blob)
       const anchor = document.createElement('a')

@@ -81,16 +81,18 @@ const rules: Shape = value => {
 const kind = oneOf('checkable', 'judgement')
 /** A place of the project that was looked at: whoever builds it is sent there, so never out of its repository. */
 const inside = matching(/^(?![~/\\]|[A-Za-z]:)(?!(?:[^]*[\\/])?\.\.(?:[\\/]|$))[^\0]+$/)
+/** A file that had changes no commit had, only compared with those places: `~$prices.xlsx`, left beside an open document, is a name like any other. */
+const file = matching(/^(?![/\\]|[A-Za-z]:)(?!(?:[^]*[\\/])?\.\.(?:[\\/]|$))[^\0]+$/)
 /** The person's own words, and the message they were in. */
 const said = object({ text, at: short }, { messageId: short })
 /** A criterion that a choice would write, and one that a choice wrote. */
 const prepared = object({ text }, { id: short, kind, shown: text })
 const wrote = listOf(object({ id: short, text }, { before: object({ text, kind, accepted: flag, proposedBy: short }, { shown: text, before: text }) }))
+const questions = listOf(object({ question: text }, { answer: text, delegated: flag, changes: text, settledBy: short, wrote, said, options: listOf(object({ text }, { recommended: flag, criteria: listOf(prepared), careful: text })) }))
 /** What every version has always written has to be there: whoever reads a record counts on it. What came later may not be. */
 const record = (id: number): Shape => object({
   schemaVersion: that(value => value === 1), id: that(value => value === id), state: oneOf('intent', 'saved', 'building', 'stopped', 'delivered', 'closed', 'discarded'), title: text,
-  problem: text, outcome: text, constraints: texts, outOfScope: texts,
-  openQuestions: listOf(object({ question: text }, { answer: text, delegated: flag, changes: text, settledBy: short, wrote, said, options: listOf(object({ text }, { recommended: flag, criteria: listOf(prepared), careful: text })) })),
+  problem: text, outcome: text, constraints: texts, outOfScope: texts, openQuestions: questions,
   criteria: listOf(object({ id: short, text, kind, accepted: flag, proposedBy: short }, { retiredBy: short, shown: text, before: text })),
   decisions: listOf(object({ id: short, text, reason: text, at: short, by: short }, {
     criteria: listOf(short), outsideSpec: flag, defining: flag, otherwise: object({ text }, { criteria: listOf(prepared), careful: text }), turned: object({ text, reason: text, at: short }, { wrote, said }),
@@ -104,13 +106,13 @@ const record = (id: number): Shape => object({
   })),
   rules, ruleChanges: listOf(object({ rule: short, at: short })), counters: mapOf(count), createdAt: short, updatedAt: short,
 }, {
-  repositoryIds: listOf(short), readerSeen: object({ body: text, criteria: mapOf(text), fullAt: short }), mode: oneOf('live', 'alone'), savedAt: short,
+  repositoryIds: listOf(short), keptQuestions: questions, readerSeen: object({ body: text, criteria: mapOf(text), fullAt: short }), mode: oneOf('live', 'alone'), savedAt: short,
   autoCheck: object({ state: short, pass: count, maxPasses: count, startedAt: short, changes: listOf(object({ kind: short, text, pass: count }, { criterionId: short, before: text })) }, { endedAt: short, reason: short, detail: text }),
   delivery: object({ commits: listOf(commit), deliveredAt: short }, {
     branch, prUrl: address, prNumber: count, candidateHash: short, withOpenFindings: flag, unreviewedChanges: flag, pullRequests: listOf(object({ repositoryId: short, branch }, { prUrl: address, local: flag })),
   }),
   stop: object({ rule: short, reason: text, at: short }),
-  found: object({ at: short, places: listOf(object({ path: inside, why: text }, { repositoryId: short, symbol: text })) }, { today: text, reuse: texts, commands: texts, discarded: texts, commits: listOf(object({ repositoryId: short, sha: commit }, { uncommitted: listOf(inside) })) }),
+  found: object({ at: short, places: listOf(object({ path: inside, why: text }, { repositoryId: short, symbol: text })) }, { today: text, reuse: texts, commands: texts, discarded: texts, commits: listOf(object({ repositoryId: short, sha: commit }, { uncommitted: listOf(file) })) }),
   reading: object({ state: short, round: count, startedAt: short }, { endedAt: short, detail: text, unlooked: flag, after: object({ criteria: listOf(short) }) }),
   seeing: text, completes: text, careful: texts, small: object({ on: flag, by: short }), pictures: listOf(object({ id: short, name: text })), sketch: object({ hash: short, at: short }, { note: text }),
   wordedAt: short, passed: count, agreed: object({ at: short, via: short, then: short }, { said }), notStarted: object({ mode: short, reason: text, at: short }, { code: short, details: texts }),

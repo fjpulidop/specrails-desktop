@@ -77,8 +77,7 @@ export function createRoutes({ projects, computers, missions, spend, account, no
   }
   function specOfMission(project: DeskProject, mission: string): unknown {
     const env = envOf(project), record = specOfConversation(env, mission)
-    if (!record) throw new Refused(refused(404, 'spec_not_found'))
-    return { id: record.id, state: record.state, summary: summaryOf(env, record) }
+    return record ? { id: record.id, state: record.state, summary: summaryOf(env, record) } : null
   }
   const planOf = (project: DeskProject, mission: string): unknown => { const env = envOf(project), chain = chainOfConversation(env, mission); return { chain: chain ? chainView(env, chain) : null } }
   function recordOf(project: DeskProject, id: number): unknown {

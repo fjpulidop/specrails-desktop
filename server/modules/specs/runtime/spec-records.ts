@@ -9,7 +9,7 @@ import { createHash } from 'crypto'
 import fs from 'fs'
 import path from 'path'
 import { mutateStore, readStore, type Ticket } from './ticket-store'
-import { activeCriteria, boardStatus, effectiveRules, followCardMove, intentFromLegacy, mechanicalProblems, newIntent, openFindings, openMarks, pendingAmendments, unprovenCriteria, type AutoCheck, type BoardStatus, type BuildableRepository, type SpecRecord, type SpecRules, type SpecState } from '../domain/spec-record'
+import { activeCriteria, boardStatus, effectiveRules, followCardMove, intentFromLegacy, mechanicalProblems, newIntent, openFindings, openMarks, pendingAmendments, unprovenCriteria, type AutoCheck, type BoardStatus, type BuildableRepository, type KeptYes, type SpecRecord, type SpecRules, type SpecState } from '../domain/spec-record'
 import { intentView, type IntentView } from '../domain/intent-card'
 import { OwnershipError, refuseElsewhere, type Buildable, type SpecOwnership } from '../domain/spec-ownership'
 import { chainOfSpec, type SpecChain } from '../domain/spec-chain'
@@ -21,6 +21,7 @@ import { listSpecChains, listSpecRecords, readProjectSpecRules, readSpecRecord, 
 export interface SpecModelCall {
   kind: 'reader' | 'reviewer'; specId: number; conversationId?: string; provider: string; model: string | null; startedAt: string; durationMs: number
   tokensIn: number | null; tokensOut: number | null; tokensCacheRead?: number | null; tokensCacheCreate?: number | null; costUsd: number | null; costEstimated: boolean
+  /** How full its context was when it ended, when its provider says it: what its longest request held, which its price may go by. */ context?: { usedTokens: number | null; windowTokens: number | null } | null
   /** It answered in the form it was asked for. A call that did not is still paid for. */ ok: boolean
 }
 export interface SpecRecordsEnv { projectHome: string; ticketStorePath: string; now?: () => string; /** The project's repositories a Spec can be built in (Git ones): a Spec of a project with several names the ones it changes. */ repositories?: () => BuildableRepository[]; /** A Spec ended in another state than it was in: whatever follows a Spec outside its own record (the issue it is linked to, a notice) is told here. Never a reason to fail. */ onStateMoved?: (move: SpecStateMove) => void; /** For whoever keeps the accounts: every model Specrails calls for a Spec is told here. Never a reason to fail. */ noteModelCall?: (call: SpecModelCall) => void; /** Who may work on each Spec, in a project the person's computers share. Absent: it is only on this one. */ ownership?: SpecOwnership }
@@ -89,15 +90,15 @@ export function loadSpec(env: SpecRecordsEnv, id: number): { record: SpecRecord;
   return { record: legacyRecord(ticketOf(env, id), now(env)), persisted: false }
 }
 
-/** The Intent a conversation is defining, if it has one that is not saved yet. The latest wins. */
+/** The Intent a conversation is defining, if it has one that is not saved yet. The latest wins. One whose card they deleted holds nobody, here and below. */
 export function intentOfConversation(env: SpecRecordsEnv, conversationId: string): SpecRecord | undefined {
-  return listSpecRecords(env.projectHome).filter(record => record.conversationId === conversationId && record.state === 'intent').sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]
+  return listSpecRecords(env.projectHome).filter(record => record.conversationId === conversationId && record.state === 'intent').filter(onBoard(env)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]
 }
 
 const latest = (records: SpecRecord[], by: 'updatedAt' | 'createdAt' = 'updatedAt'): SpecRecord | undefined => [...records].sort((a, b) => b[by].localeCompare(a[by]))[0]
 /** The Spec a conversation is building, else the last one it built: with two of them, its turns are about the one at work. */
 export function buildOfConversation(env: SpecRecordsEnv, conversationId: string): SpecRecord | undefined {
-  const own = listSpecRecords(env.projectHome).filter(record => record.conversationId === conversationId && ['building', 'stopped', 'delivered'].includes(record.state))
+  const own = listSpecRecords(env.projectHome).filter(record => record.conversationId === conversationId && ['building', 'stopped', 'delivered'].includes(record.state)).filter(onBoard(env))
   return latest(own.filter(record => record.state === 'building')) ?? latest(own)
 }
 
@@ -113,7 +114,7 @@ export function specOfConversation(env: SpecRecordsEnv, conversationId: string):
   if (intent) return intent
   const tickets = readStore(env.ticketStorePath).tickets, chains = listSpecChains(env.projectHome)
   const cameFromHere = ({ id }: SpecRecord): boolean => tickets[String(id)]?.origin_conversation_id === conversationId && !chainOfSpec(chains, id)
-  return latest(listSpecRecords(env.projectHome).filter(record => ['saved', 'building', 'stopped', 'delivered'].includes(record.state) && (record.conversationId === conversationId || cameFromHere(record))), 'createdAt')
+  return latest(listSpecRecords(env.projectHome).filter(record => tickets[String(record.id)] && ['saved', 'building', 'stopped', 'delivered'].includes(record.state) && (record.conversationId === conversationId || cameFromHere(record))), 'createdAt')
 }
 
 /**
@@ -158,11 +159,12 @@ export function watchSpec(env: SpecRecordsEnv, id: number, changed: Watcher): ()
  * Applies `change` to a card's Spec and writes it. The first change of a card from
  * before criteria keeps its original text beside the record. The card follows: its
  * title, its status when the Spec's state moved, and its text. Refused, whoever asks,
- * while another computer builds the Spec. `by`: who changes it, for its history. `onCard`: what
- * changes in the card itself, as part of the same change.
+ * while another computer builds the Spec, and while its card is not on the board. `by`: who changes
+ * it, for its history. `onCard`: what changes in the card itself, as part of the same change.
  */
 export function changeSpec<T>(by: ChangeAuthor, env: SpecRecordsEnv, id: number, change: (record: SpecRecord, at: string) => SpecRecord | { record: SpecRecord; value: T }, onCard?: (ticket: Ticket) => void): SpecChange & { value?: T } {
   refuseElsewhere(env.ownership, { spec: id })
+  ticketOf(env, id)
   const at = now(env)
   const { record: before, persisted } = loadSpec(env, id)
   const outcome = change(before, at)
@@ -244,6 +246,8 @@ export interface SpecSummary {
   missing?: string[]
   /** An Intent: how its card stands, and which one the person has in front. */
   intent?: IntentView
+  /** An Intent they said yes to before it was read. */
+  kept?: KeptYes
   /** An Intent whose readings are being settled without the person, or how that ended while nothing changed since. */
   autoCheck?: { state: AutoCheck['state']; pass: number; maxPasses: number; reason?: AutoCheck['reason'] }
 }

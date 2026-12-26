@@ -341,6 +341,13 @@ describe('Auto Check of a plan', () => {
     expect(screen.getByTestId('chain-auto-check-status')).toHaveTextContent('1 Intent is left for you: #12.')
   })
 
+  it('says why a step could not be read, and when a yes to all of it is tried again', async () => {
+    const failed = { state: 'failed' as const, round: 1, startedAt: '', detail: 'API Error', why: 'quota' as const }
+    await plan([one(), two({ reading: failed })], { stage: 'failed' }, undefined, { kept: { then: 'alone', why: 'quota', again: new Date(2026, 11, 22, 9, 5).toISOString() } })
+    expect(screen.getByTestId('spec-intent-failed-why')).toHaveTextContent('Nothing you did caused it. The provider’s usage limit is used up. Your yes stays. Next try at 09:05: once it is read, it goes on by itself.')
+    expect(screen.getByTestId('spec-intent-alone')).toHaveTextContent('As soon as it is read')
+  })
+
   it('tries again only the steps that could not be read', async () => {
     const failed = { state: 'failed' as const, round: 1, startedAt: '', detail: 'The model did not answer.' }
     const host = await plan([one(), two({ reading: failed })], { stage: 'failed' })

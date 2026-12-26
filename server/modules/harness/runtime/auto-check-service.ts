@@ -8,9 +8,9 @@
 import { isAppClosing } from '../../../process-admission'
 import { beginAutoCheck, endAutoCheck, finishAutoCheck, mayReadAgain, nextPass, settleMarks } from '../../specs/domain/auto-check'
 import { noteReading } from '../../specs/domain/intent-card'
-import { SpecRecordError, type AutoCheck, type SpecRecord } from '../../specs/domain/spec-record'
+import { SpecRecordError, type AutoCheck, type ReadingFailure, type SpecRecord } from '../../specs/domain/spec-record'
 import { changeSpec, loadSpec, specHash, type SpecChange, type SpecRecordsEnv } from '../../specs/runtime/spec-records'
-import { checkIntent, intentUnread, roomForQuestions, type ReaderDeps } from './intent-service'
+import { checkIntent, intentUnread, roomForQuestions, whyUnread, type ReaderDeps } from './intent-service'
 import { forget, inItsTurn } from './intent-reading'
 import { intentKey, noteUnderWay } from './intent-shown'
 import { SPECRAILS, type ChangeAuthor } from '../../specs/domain/spec-history'
@@ -52,8 +52,8 @@ async function settleAll(env: SpecRecordsEnv, id: number, deps: ReaderDeps, begu
     mine = change.record
     onStep(change)
   }
-  const end = (state: AutoCheck['state'], reason: AutoCheck['reason'], detail?: string): void => {
-    const ended = changeSpec(SPECRAILS, env, id, (record, at) => endAutoCheck(state === 'failed' && record.state === 'intent' ? noteReading(record, 'failed', at, detail) : record, { state, reason, ...(detail ? { detail } : {}) }, at))
+  const end = (state: AutoCheck['state'], reason: AutoCheck['reason'], detail?: string, why?: ReadingFailure): void => {
+    const ended = changeSpec(SPECRAILS, env, id, (record, at) => endAutoCheck(state === 'failed' && record.state === 'intent' ? noteReading(record, 'failed', at, detail, why) : record, { state, reason, ...(detail ? { detail } : {}) }, at))
     noteUnderWay('auto-check', env, id, false)
     onStep(ended)
   }
@@ -80,7 +80,7 @@ async function settleAll(env: SpecRecordsEnv, id: number, deps: ReaderDeps, begu
     if (run.controller.signal.aborted) end('stopped', run.why)
     else if (error instanceof ChangedMeanwhile) end('stopped', 'edited')
     else if (error instanceof SpecRecordError) end('needs-you', 'marks', [error.message, ...(error.details ?? [])].join(' '))
-    else end('failed', 'specrails', error instanceof Error ? error.message : String(error))
+    else end('failed', 'specrails', ...whyUnread(error))
   }
 }
 

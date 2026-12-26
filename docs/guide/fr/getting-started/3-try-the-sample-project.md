@@ -14,7 +14,7 @@ Une petite carte guide montre le vrai Tableau, une étape à la fois. Vous pouve
 
 1. **La Spec.** Chaque Spec dit quoi construire et comment savoir que c'est terminé.
 2. **Le rail.** **Construire la première Spec** la lance sur un rail : un agent la construit seul, prouve chaque critère d'acceptation et la livre. Si continuer l'obligeait à enfreindre une de ses [règles](../building/2-rules-and-limits.md), il s'arrête et dit laquelle.
-3. **La revue.** Rien n'est fusionné tout seul. L'exemple n'a pas de dépôt distant : le changement terminé vous attend sur sa propre branche. Dans un projet qui en a un, il vous attend sous forme de pull request.
+3. **La revue.** Rien n'est fusionné tout seul. L'exemple n'a pas de dépôt distant : le changement terminé vous attend sur sa propre branche, et **Fusionner**, sur sa Spec, l'intègre. Dans un projet qui en a un, il vous attend sous forme de pull request.
 
 Si aucun fournisseur n'est encore installé et connecté, vous obtenez **Voir une exécution enregistrée** à la place : une rediffusion clairement signalée qui n'exécute rien et ne facture rien. Connectez-vous à un fournisseur, puis choisissez **Vérifier à nouveau** pour la construire pour de vrai.
 

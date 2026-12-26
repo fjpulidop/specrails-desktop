@@ -311,6 +311,17 @@ describe('waiting for it', () => {
       next: { tool: 'specrails_projects', args: { action: 'profiles', options: { op: 'orders', order: `order:${ORDER}` } } },
     })])
   })
+  it('hears of one that ends while it looks at how it stands', async () => {
+    const { orders } = cloud.service, { one } = orders
+    cloud.orders = [orderView()]
+    orders.one = (id) => {
+      const asRead = one(id)
+      cloud.orders = [orderView({ state: 'done' })]
+      cloud.announce(h.ctx.eventBus, { orders: { ready: true, from: [], sent: cloud.orders } })
+      return asRead
+    }
+    expect((await wait({ timeoutMs: 1_000 })).data).toMatchObject({ fired: [{ status: 'succeeded' }], timedOut: false })
+  })
   it('answers at once for one that had ended before anybody listened', async () => {
     cloud.orders = [orderView({ state: 'done' })]
     expect((await wait({})).data.fired).toEqual([expect.objectContaining({ status: 'succeeded' })])

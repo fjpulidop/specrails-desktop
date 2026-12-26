@@ -54,7 +54,7 @@ Vale anche dirlo nella conversazione: “vai”, “lascia che si costruisca da 
 
 ## Cosa fa Auto Check
 
-Auto Check è un secondo lettore, che non ha visto la tua conversazione. Legge l’Intent come lo leggerebbe un agente che dovesse costruirlo da solo, e segnala ciò che è vago, ciò che nessun criterio copre e ciò che dovrebbe indovinare. L’agente della tua missione risponde alle domande la cui risposta è già nel progetto e corregge il resto; ciò che sai solo tu diventa una domanda sulla scheda. Auto Check legge due volte al massimo, e la seconda solo ciò che è cambiato. Se non si riesce a leggere l’Intent, la scheda lo dice e offre **Riprova**.
+Auto Check è un secondo lettore, che non ha visto la tua conversazione. Legge l’Intent come lo leggerebbe un agente che dovesse costruirlo da solo, e segnala ciò che è vago, ciò che nessun criterio copre e ciò che dovrebbe indovinare. L’agente della tua missione risponde alle domande la cui risposta è già nel progetto e corregge il resto; ciò che sai solo tu diventa una domanda sulla scheda. Auto Check legge due volte al massimo, e la seconda solo ciò che è cambiato. Se non si riesce a leggere l’Intent, la scheda dice perché e offre **Riprova**. Quando è qualcosa di passeggero, come restare senza connessione, il sì che hai dato resta valido: si riprova da solo e, appena letto, si va avanti.
 
 Ciò che ha risolto si trova in fondo alla scheda, sotto **Auto Check**. Se c’è ancora qualcosa che cambierebbe, scegli **Usalo**, **Lascia che lo risolva l’agente** oppure **Va bene così**. Puoi anche dire di sì con questo in sospeso. Se emerge mentre il tuo sì aspetta la lettura, la scheda te lo mostra prima e chiede di premere una seconda volta.
 

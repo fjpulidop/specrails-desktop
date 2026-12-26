@@ -54,7 +54,7 @@ También vale decirlo en la conversación: «adelante», «déjalo construyéndo
 
 ## Qué hace Auto Check
 
-Auto Check es un segundo lector, que no ha visto tu conversación. Lee el Intent como lo leería un agente que tuviera que construirlo solo, y señala lo que es vago, lo que ningún criterio cubre y lo que tendría que adivinar. El agente de tu misión contesta lo que tu proyecto ya responde y corrige lo demás; lo que solo sabes tú pasa a ser una pregunta de la tarjeta. Lee dos veces como mucho, y la segunda solo lo que ha cambiado. Si no se puede leer, la tarjeta lo dice y ofrece **Reintentar**.
+Auto Check es un segundo lector, que no ha visto tu conversación. Lee el Intent como lo leería un agente que tuviera que construirlo solo, y señala lo que es vago, lo que ningún criterio cubre y lo que tendría que adivinar. El agente de tu misión contesta lo que tu proyecto ya responde y corrige lo demás; lo que solo sabes tú pasa a ser una pregunta de la tarjeta. Lee dos veces como mucho, y la segunda solo lo que ha cambiado. Si no se puede leer, la tarjeta dice por qué y ofrece **Reintentar**. Cuando es algo que se pasa, como quedarse sin conexión, el sí que ya has dado sigue en pie: se vuelve a intentar solo y, en cuanto se lee, sigue adelante.
 
 Lo que ha resuelto está al final de la tarjeta, en **Auto Check**. Si aún cambiaría algo, elige **Usar la sugerencia**, **Que lo resuelva el agente** o **Así está bien**. También puedes decir que sí con eso pendiente. Si sale mientras tu sí espera a la lectura, la tarjeta te lo enseña antes y te pide una segunda pulsación.
 

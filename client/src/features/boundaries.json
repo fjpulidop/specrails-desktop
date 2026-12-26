@@ -164,6 +164,7 @@
       "context/MissionSessionsContext.tsx",
       "context/MissionWindowsContext.tsx",
       "hooks/useAgentLive.ts",
+      "hooks/useCopyFeedback.ts",
       "hooks/useMissionPlaceSync.ts",
       "hooks/useMissionReplyNotifications.ts",
       "hooks/useOpenMission.ts",

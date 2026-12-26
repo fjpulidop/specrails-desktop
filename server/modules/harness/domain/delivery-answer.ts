@@ -5,6 +5,9 @@
 type Finding = { id: string; text: string; file?: string; line?: number }
 type Published = { prUrl?: string; branch?: string; local?: boolean }
 
+/** Why the gate did not let it through. Whoever shows it to the person says it in their language: `reason` is written for its agent. */
+export type NotDelivered = 'amendments' | 'no-proof' | 'not-accepted' | 'asked-since' | 'not-shown' | 'checks-fail' | 'cannot-run' | 'not-finished' | 'changed-meanwhile' | 'findings' | 'no-reviews-left'
+
 /** How a delivery ended, as the build route answers it. */
 export type DeliveryAnswer = {
   /** What the review left open that does not block. */
@@ -23,6 +26,7 @@ export type DeliveryAnswer = {
   delivered: false
   step: string
   reason: string
+  why?: NotDelivered
   refs?: string[]
   /** The proofs that came with the call and were not registered, and why. */
   refused?: Array<{ criterionId: string; detail: string; details?: string[] }>

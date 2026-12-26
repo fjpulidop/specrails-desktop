@@ -72,7 +72,7 @@ export interface ReaderMark {
   dismissedAt?: string
   /** The criterion added or reworded to answer it, or the decision taken, when that is what resolved it. */
   answeredBy?: string
-  /** Who can answer a question: the project itself, only the person, or whoever builds it. */
+  /** Who can answer a question: the project itself, only the person, or whoever builds it. A question without it is of an earlier version, which asked them all to the person. */
   who?: MarkAnswerer
   /** How it was settled without a change. `where` the answer already was: a path, or the conversation. */
   settled?: { by: SpecActor | 'builder'; text: string; where?: string; at: string }
@@ -134,10 +134,15 @@ export interface SpecFound {
 /**
  * The reading of an Intent by someone who was not there. `settling`: the agent that defines it has the marks.
  * `not-looked`: it was written without opening the project, so it was not read; `unlooked` when it was read all the
- * same because the person went on with it. `after`: reworded since the last look.
+ * same because the person went on with it. `after`: reworded since the last look. `why`: it failed for something that
+ * passes, and `detail` is what was said.
  */
-export interface IntentReading { state: 'reading' | 'settling' | 'done' | 'failed' | 'not-looked'; round: number; startedAt: string; endedAt?: string; detail?: string; unlooked?: true; after?: { criteria: string[] } }
+export interface IntentReading { state: 'reading' | 'settling' | 'done' | 'failed' | 'not-looked'; round: number; startedAt: string; endedAt?: string; detail?: string; why?: ReadingFailure; unlooked?: true; after?: { criteria: string[] } }
+/** What reads it had its usage limit used up, could not be reached, was failing or asked for a session. */
+export type ReadingFailure = 'quota' | 'network' | 'provider' | 'signin'
 export type AgreedNext = 'live' | 'alone' | 'save'
+/** A yes given before it was read: it goes on by itself then. `again`: it could not be read, because of `why`, and it is tried again at this hour. */
+export interface KeptYes { then: AgreedNext; why?: ReadingFailure; again?: string }
 export type AgreedVia = 'app' | 'companion' | 'mcp' | 'words'
 
 export type AmendmentChange = 'added' | 'changed' | 'retired'
@@ -225,8 +230,9 @@ interface SpecDelivery { branch?: string; prUrl?: string; prNumber?: number; del
 /**
  * `prClosed`: its pull request was closed without being merged; the work did not go in. `missionElsewhere`, `missionArchived`:
  * nobody can go on in the mission that builds it, because another of the person's computers has it or because it is archived.
+ * `cardDeleted`: its card went to the trash while it was being built.
  */
-export interface SpecStop { rule: SpecRuleName | 'person' | 'prClosed' | 'missionElsewhere' | 'missionArchived'; reason: string; at: string }
+export interface SpecStop { rule: SpecRuleName | 'person' | 'prClosed' | 'missionElsewhere' | 'missionArchived' | 'cardDeleted'; reason: string; at: string }
 
 export interface SpecRecord {
   schemaVersion: typeof SPEC_RECORD_SCHEMA_VERSION
@@ -291,7 +297,7 @@ type SpecRecordErrorCode =
   | 'reason-required' | 'last-criterion' | 'proof-mismatch' | 'not-sufficient' | 'invalid-rule'
   | 'auto-checking' | 'not-mergeable' | 'merge-refused' | 'foreign-pull-request' | 'in-chain' | 'no-repository' | 'not-a-repository' | 'checkout-content'
   | 'unknown-version' | 'nothing-to-bring-back' | 'changed-since' | 'being-built' | 'person-only' | 'to-decide' | 'invalid-sketch'
-  | 'cloud-offline' | 'cloud-not-ready' | 'cloud-slow-down' | 'built-elsewhere' | 'renumbered' | 'earlier-work-elsewhere'
+  | 'cloud-offline' | 'cloud-not-ready' | 'cloud-slow-down' | 'built-elsewhere' | 'delivered-elsewhere' | 'renumbered' | 'earlier-work-elsewhere'
 export class SpecRecordError extends Error {
   constructor(readonly code: SpecRecordErrorCode, message: string, readonly details?: string[]) { super(message); this.name = 'SpecRecordError' }
 }
@@ -661,7 +667,7 @@ export function applyReaderPass(record: SpecRecord, findings: readonly ReaderFin
     const issued = nextId(next, 'M')
     next = { ...next, counters: issued.counters }
     const suggestion = finding.suggestion ? clean(finding.suggestion, SPEC_LIMITS.criterion, 'A suggestion') : ''
-    marks.push({ id: issued.id, about: finding.about, ...(finding.criterionId ? { criterionId: finding.criterionId } : {}), text, ...(suggestion ? { suggestion, asWritten: true as const } : {}), state: 'open', at: now, ...(finding.who ? { who: finding.who } : {}) })
+    marks.push({ id: issued.id, about: finding.about, ...(finding.criterionId ? { criterionId: finding.criterionId } : {}), text, ...(suggestion ? { suggestion, asWritten: true as const } : {}), state: 'open', at: now, ...(finding.about === 'question' ? { who: finding.who ?? 'builder' } : {}) })
   }
   return touch(next, now, { marks, readerSeen: seenByReader(read, hash, now) })
 }
@@ -940,13 +946,15 @@ export type BoardStatus = 'draft' | 'todo' | 'in_progress' | 'on_review' | 'done
 /**
  * A card is moved on the board by hand. A Spec's column follows what happens to it, so
  * only three moves mean something: to cancelled (discard it), to done once it is
- * delivered (close it), and out of cancelled (restore it). Returns the Spec after the
- * move, the same record when the card is already where its Spec says, or refuses.
+ * delivered (close it), and out of cancelled (restore it: back in the column of its work
+ * it is stopped again, as it was when it was discarded, for that is what undoing the move
+ * asks for). Returns the Spec after the move, the same record when the card is already
+ * where its Spec says, or refuses.
  */
 export function followCardMove(record: SpecRecord, status: BoardStatus, now: string): SpecRecord {
   if (status === boardStatus(record.state)) return record
   if (status === 'cancelled') return discardSpec(record, now)
-  if (record.state === 'discarded') return restoreSpec(record, now)
+  if (record.state === 'discarded') return status === 'in_progress' && record.stop ? touch(record, now, { state: 'stopped' }) : restoreSpec(record, now)
   if (status === 'done') {
     if (record.state !== 'delivered') refuse('invalid-state', 'A Spec is closed once it has been delivered.')
     return closeSpec(record, now)

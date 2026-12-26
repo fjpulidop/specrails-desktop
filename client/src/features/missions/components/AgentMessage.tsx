@@ -551,8 +551,8 @@ interface Props {
    *  actions so a click can't queue a duplicate concurrent reply. */
   isStreaming?: boolean
   /** Sends the clicked option label as the user's reply (the same send() the
-   *  composer's submit() calls). */
-  onPickOption?: (option: string) => void
+   *  composer's submit() calls). `messageId`: the message that asks. */
+  onPickOption?: (option: string, messageId: string) => void
   /** Project scope for Spec ref chips: the mission's pinned project.
    *  null/undefined (Home / app-global conversations) ⇒ refs stay plain text. */
   refsProjectId?: string | null
@@ -759,7 +759,7 @@ export function AgentMessage({ role, content, createdAt, streaming, isLast, isLa
             <button
               key={`${i}-${option}`}
               type="button"
-              onClick={() => onPickOption?.(option)}
+              onClick={() => onPickOption?.(option, messageId ?? '')}
               title={i < 9 ? keyboardLabel(`⌥${i + 1}`) : undefined}
               aria-keyshortcuts={i < 9 ? `Alt+${i + 1}` : undefined}
               className="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-surface/70 px-3 py-1 text-xs text-foreground transition-colors hover:border-accent-primary/45 hover:bg-accent-primary/15 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary/50"

@@ -40,7 +40,9 @@ export function useTellRefusal(): (name: string, error: unknown) => void {
       // A failure of Specrails stays long enough to be read: its detail says what to put right.
       notifyError(error.specrailsFailed ? t('errors.specrailsFailed') : t('errors.refused'), { detail: [error.detail, ...error.details].filter(Boolean).join(' '), id: `spec-action:${name}`, duration: error.specrailsFailed ? 20_000 : 10_000 })
     } else {
-      notifyError(t('errors.unreachable'), { detail: error instanceof Error ? error.message : String(error), id: `spec-action:${name}` })
+      // Specrails did not answer. What the browser says of that is in its own words, and in English.
+      console.error(`[specs] ${name}:`, error)
+      notifyError(t('errors.refused'), { detail: t('errors.away'), id: `spec-action:${name}` })
     }
   }, [t, i18n])
 }

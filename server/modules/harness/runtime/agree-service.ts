@@ -4,20 +4,21 @@
  *
  * Everything is checked before anything is written, and what nobody has read is read first. A yes given while it is
  * being read is kept here and goes on by itself when the reading ends, unless it says something else by then than what
- * they had in front, or something of it is theirs to answer. If Specrails closes before that, it goes on on opening.
+ * they had in front, or something of it is theirs to answer. While what reads it is not there (no connection, its usage
+ * limit used up) the yes stays given, and it is tried again. If Specrails closes before that, it goes on on opening.
  */
 import { isAppClosing } from '../../../process-admission'
 import { agree, asAgreed, closeReading, goesWithYes, intentView, lacking, noteNotStarted, unanswered, type IntentView, type NotStartedWhy } from '../../specs/domain/intent-card'
 import type { SpecChain } from '../../specs/domain/spec-chain'
 import { SPECRAILS, type ChangeAuthor } from '../../specs/domain/spec-history'
 import { refuseElsewhere, type Buildable } from '../../specs/domain/spec-ownership'
-import { SpecRecordError, openMarks, refuse, repositoriesToName, type AgreedNext, type AgreedVia, type Said, type SpecMode, type SpecRecord } from '../../specs/domain/spec-record'
+import { SpecRecordError, openMarks, refuse, repositoriesToName, type AgreedNext, type AgreedVia, type KeptYes, type Said, type SpecMode, type SpecRecord } from '../../specs/domain/spec-record'
 import { buildOfConversation, changeSpec, loadSpec, onBoard, refuseRenumbered, specHash, watchSpec, type SpecChange } from '../../specs/runtime/spec-records'
 import { CLOSED, aboutToStart } from './about-to-start'
 import { refuseDuringAutoCheck } from './auto-check-service'
 import type { BuildEnv } from './build-service'
 import { chainRecords, chainStartRefusal, loadChain, planIntent } from './chain-service'
-import { intentUnread } from './intent-service'
+import { intentUnread, whyUnread } from './intent-service'
 import { shownIntent } from './intent-shown'
 import { agreementKey, dropKept, endKept, isKept, keepAgreement, keptAgreement, noteAgreement, notedAgreements, type KeptAgreement } from './kept-agreements'
 import type { CommandToAccept } from './launch-commands'
@@ -83,7 +84,7 @@ export interface AgreeOutcome {
   /** It is saved all the same. */
   notStarted?: { mode: SpecMode } & NotStartedWhy
   /** Not agreed yet: it is as soon as it is read. */
-  kept?: { then: AgreedNext }
+  kept?: KeptYes
   /** What went with their yes. */
   took: Array<{ spec: number; question: string; answer: string }>
   careful: string[]
@@ -326,9 +327,11 @@ function asItStands(env: BuildEnv, item: Buildable, { records, chain }: Pick<Cov
 
 // ── A yes that waits for the reading ────────────────────────────────────────────────────────
 
-interface Kept extends KeptAgreement { author: ChangeAuthor; ask: AgreeAsk; host: AgreeHost; front: Front; /** It is being looked at right now. */ busy: boolean; /** It was put in front of the reader for it. */ asked: boolean }
+interface Kept extends KeptAgreement { author: ChangeAuthor; ask: AgreeAsk; host: AgreeHost; front: Front; /** It is being looked at right now. */ busy: boolean; /** It was put in front of the reader for it. */ asked: boolean; /** The times it could not be read, one after another. */ tries: number }
 /** In case whoever read it ended without a word. */
 const LOOK_AGAIN_MS = 5_000
+/** Each time that it cannot be read for something that passes, how long until it is read again. The last one repeats. */
+const READ_AGAIN_MS = [1, 2, 5, 10, 15, 30].map(minutes => minutes * 60_000)
 
 function keep(author: ChangeAuthor, env: BuildEnv, item: Buildable, ask: AgreeAsk, host: AgreeHost, covered: Covered, front: Front): AgreeOutcome {
   const at = env.now?.() ?? new Date().toISOString()
@@ -344,7 +347,7 @@ function hold(env: BuildEnv, item: Buildable, yes: Pick<Kept, 'at' | 'author' | 
   timer.unref()
   // Its card can be deleted meanwhile, or its plan taken apart: then nobody shows it.
   const moved = (): void => { try { yes.host.moved(item) } catch (error) { console.warn('[harness] a yes that was waiting has nothing to be shown on:', error instanceof Error ? error.message : error) } }
-  const kept: Kept = { ...yes, then: yes.ask.then, stop: () => { clearInterval(timer); for (const stop of watched) stop() }, moved, busy: false, asked: false }
+  const kept: Kept = { ...yes, then: yes.ask.then, stop: () => { clearInterval(timer); for (const stop of watched) stop() }, moved, busy: false, asked: false, tries: 0 }
   keepAgreement(env, item, kept)
   setImmediate(look)
   moved()
@@ -384,6 +387,7 @@ async function goOn(env: BuildEnv, item: Buildable, kept: Kept): Promise<void> {
       const isRead = waits.every(({ why }) => !why), stray = strayed(covered, kept.front, kept.ask, isRead)
       if (stray) throw stray
       if (unread.length) {
+        if (kept.again && Date.now() < Date.parse(kept.again)) return
         if (kept.asked) throw new SpecRecordError('not-sufficient', 'It could not be read.')
         kept.asked = true
         await readAll(unread.map(({ id }) => id), kept.host)
@@ -403,10 +407,23 @@ async function goOn(env: BuildEnv, item: Buildable, kept: Kept): Promise<void> {
   } catch (error) {
     // Taken back while it was being read; or closing cut the reading, and it stays written down for when Specrails opens again.
     if (!goesOn && (!isMine() || isAppClosing())) return
+    if (!goesOn && waitsMore(kept, error)) { kept.moved(); return }
     endKept(env, item, kept)
     kept.moved()
     try { tellAgent(env, item, kept, (what, records) => `They said yes to ${what}, and it is not agreed: ${whyNotAgreed(records, error)}.`) } catch (failed) { console.error('[harness] the agent could not be told that a yes no longer holds:', failed) }
   } finally { kept.busy = false }
+}
+
+/** What reads it is not there now, and it will be: their yes stays given, and it is read again then. */
+function waitsMore(kept: Kept, error: unknown): boolean {
+  const [, why] = whyUnread(error)
+  // A service that fails may have been at work each time, and that is paid.
+  if (!why || (why === 'provider' && kept.tries >= READ_AGAIN_MS.length)) return false
+  kept.why = why
+  kept.again = new Date(Date.now() + READ_AGAIN_MS[Math.min(kept.tries, READ_AGAIN_MS.length - 1)]!).toISOString()
+  kept.tries += 1
+  kept.asked = false
+  return true
 }
 
 /** They said it in the conversation, and may not have the card in front: its agent tells them what came of it. */

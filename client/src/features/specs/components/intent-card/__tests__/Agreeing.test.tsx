@@ -87,6 +87,11 @@ describe('the one gesture', () => {
     beginning('spec-intent-title')
   })
 
+  it('has the limits right before what they are the limits of', async () => {
+    await card(read(), accepts())
+    expect([...screen.getByTestId('spec-intent-gesture').querySelectorAll('button')].map((button) => button.textContent)).toEqual(['Just save it', 'Limits…', 'Leave it to build alone', 'Build it now'])
+  })
+
   it('counts the questions that go with their recommended answer', async () => {
     const host = await card(read({ openQuestions: [separator(), separator({ question: 'What is the file called?' })] }), accepts())
     expect(note()).toHaveTextContent('With the recommended answer to 2 questions')
@@ -171,6 +176,30 @@ describe('pressed while it is being read', () => {
     await waitFor(() => expect(screen.getByTestId('spec-intent-alone')).toHaveTextContent('As soon as it is read'))
     await goesOn(host)
     expect([state(), agreed(host)]).toEqual(['building', [{ then: 'alone', seen: 'v1' }]])
+  })
+
+  it('stays given while what reads it is away: says why and when it is tried again, and goes on then', async () => {
+    const host = await card(beingRead(), accepts())
+    press('spec-intent-alone'); await settled()
+    const at = new Date(2026, 11, 22, 23, 14).toISOString()
+    await becomes(host, { ...intentStanding(intentRecord({ reading: { ...reading, state: 'failed', why: 'network', detail: "API Error: Can't reach the API server" } }), { stage: 'failed' }), kept: { then: 'alone', why: 'network', again: at } })
+    expect(screen.getByTestId('spec-intent-failed-why')).toHaveTextContent(/^Nothing you did caused it\. There is no connection to the provider\. Your yes stays\. Next try at 23:14: once it is read, it goes on by itself\.$/)
+    const alone = screen.getByTestId('spec-intent-alone')
+    expect([alone.getAttribute('aria-pressed'), alone.textContent, note().textContent]).toEqual(['true', 'As soon as it is read', 'Press again if you think better of it'])
+    expect(told).toEqual([])
+    // They can have it tried now.
+    press('spec-intent-check'); await settled()
+    expect(asked(host)).toContain('check')
+    await goesOn(host)
+    expect([state(), agreed(host), told]).toEqual(['building', [{ then: 'alone', seen: 'v1' }], []])
+  })
+
+  it('is over, and they are told, when it could not be read for something that does not pass', async () => {
+    const host = await card(beingRead(), accepts())
+    press('spec-intent-build'); await settled()
+    await becomes(host, { ...intentStanding(intentRecord({ reading: { ...reading, state: 'failed', detail: 'The model did not answer.' } }), { stage: 'failed' }), kept: null })
+    await waitFor(() => expect(screen.getByTestId('spec-intent-build')).toHaveTextContent('Build it now'))
+    expect(told).toEqual([expect.objectContaining({ title: 'An Intent needs you before it goes on' })])
   })
 
   it('is taken back with the same button, and changed for another of the three', async () => {

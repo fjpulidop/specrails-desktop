@@ -5,6 +5,7 @@
  * message. Every write is refused for a mission owned by another window.
  */
 import { useCallback, type Dispatch, type MutableRefObject, type SetStateAction } from 'react'
+import { ApiResponseError } from '../../../../lib/api-response'
 import i18n from '../../../../lib/i18n'
 import { notifyError } from '../../../../lib/notify-error'
 import type { AgentQueuedItem } from '../../lib/live-store'
@@ -122,7 +123,7 @@ export function useAgentSending(core: AgentChatCore, opts: {
     const attachments = opts?.attachmentIds && opts.attachmentIds.length ? { ids: opts.attachmentIds } : undefined
     try {
       const contextRefs = opts?.contextRefs && opts.contextRefs.length ? opts.contextRefs : undefined
-      const res = await sendAgentMessage(conv.id, trimmed, { attachments, queueId, contextRefs, ...(steer && opts?.deliveryMode ? { deliveryMode: opts.deliveryMode } : {}) })
+      const res = await sendAgentMessage(conv.id, trimmed, { attachments, queueId, contextRefs, ...(steer && opts?.deliveryMode ? { deliveryMode: opts.deliveryMode } : {}), ...(opts?.questionId ? { questionId: opts.questionId } : {}) })
       if (res.duplicateOf && res.duplicateOf !== queueId) {
         // The same text was sent moments ago (a double tap, the same option twice):
         // the server kept that message. Drop this send's optimistic bubble or chip.
@@ -184,9 +185,9 @@ export function useAgentSending(core: AgentChatCore, opts: {
       }
       return { accepted: true, conversationId: conv.id }
     } catch (e) {
-      // Another computer went on with it meanwhile: the text did not go, whatever else happened to the queue.
-      const elsewhere = elsewhereOf(e)
-      if (!elsewhere && (consumedQueueIdsRef.current.has(queueId) || queueClearVersion !== (queueClearVersionRef.current.get(conv.id) ?? 0))) return { accepted: true, conversationId: conv.id }
+      // Another computer went on with it meanwhile, or the mission after what it answers: the text did not go, whatever else happened to the queue.
+      const elsewhere = elsewhereOf(e), hasPassed = e instanceof ApiResponseError && e.code === 'QUESTION_PASSED'
+      if (!elsewhere && !hasPassed && (consumedQueueIdsRef.current.has(queueId) || queueClearVersion !== (queueClearVersionRef.current.get(conv.id) ?? 0))) return { accepted: true, conversationId: conv.id }
       // No agent_* WS event will arrive (the POST never spawned a turn) — reset
       // the optimistic state here, mirroring the agent_error handler.
       if (wasBusy) {
@@ -197,12 +198,13 @@ export function useAgentSending(core: AgentChatCore, opts: {
       }
       // What takes the place of the composer says which one: no other notice.
       if (elsewhere) setMissionPlace(conv.id, elsewhere)
+      else if (hasPassed) { notifyError(i18n.t('agent:errors.questionPassed')); requestResync() }
       else notifyError(i18n.t('agent:errors.sendFailed'), { detail: e instanceof Error ? e.message : undefined })
       return { accepted: false, conversationId: conv.id }
     } finally {
       answered()
     }
-  }, [active, materializeDraftConversation, patchLive, liveStore, appendRows, dropRow, reconcileActiveTurns])
+  }, [active, materializeDraftConversation, patchLive, liveStore, appendRows, dropRow, reconcileActiveTurns, requestResync])
 
   const abort = useCallback(async () => {
     if (!active || !editable(active.id)) return

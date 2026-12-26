@@ -14,7 +14,7 @@ Una pequeña tarjeta guía señala el Tablero real paso a paso. Puedes cerrarla;
 
 1. **La Spec.** Cada Spec dice qué construir y cómo saber que está terminada.
 2. **El rail.** **Construir la primera Spec** la lanza en un rail: un agente la construye solo, demuestra cada criterio de aceptación y la entrega. Si seguir supusiera saltarse una de sus [reglas](../building/2-rules-and-limits.md), se detiene y dice cuál.
-3. **La revisión.** Nada se fusiona solo. El ejemplo no tiene remoto, así que el cambio terminado te espera en su propia rama. En un proyecto que sí lo tiene, te espera como pull request.
+3. **La revisión.** Nada se fusiona solo. El ejemplo no tiene remoto, así que el cambio terminado te espera en su propia rama, y **Fusionar**, en su Spec, lo incorpora. En un proyecto que sí lo tiene, te espera como pull request.
 
 Si todavía no hay ningún proveedor instalado con sesión iniciada, verás **Ver una ejecución grabada**: una reproducción claramente señalada que no pone nada en marcha ni cobra nada. Inicia sesión en un proveedor y pulsa **Comprobar de nuevo** para construirla de verdad.
 

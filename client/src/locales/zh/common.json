@@ -28,6 +28,10 @@
     "saving": "保存中…",
     "error": "错误"
   },
+  "starting": {
+    "title": "正在准备你的任务和项目",
+    "body": "更新后第一次打开时，如果任务很多，可能需要一些时间。你无需进行任何操作，Specrails 会自动打开。"
+  },
   "runState": {
     "queued": "等待开始",
     "working": "运行中",

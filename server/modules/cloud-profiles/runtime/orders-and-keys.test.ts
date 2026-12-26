@@ -1,6 +1,7 @@
 /** What is asked between computers while the keys of the profiles change, somebody goes or a phone comes in: it is done once or not at all, and whoever asked knows. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { bindMissionHomes } from '../../agents/runtime/mission-home'
+import { seenNow } from '../domain/asking'
 import type { Json, JsonObject, OrderRequest, OrderView } from '../domain/contract'
 import { another, build, code, settle, state, title, twoComputers, type Atlas } from '../__fixtures__/atlas'
 import type { MemoryProject, TestComputer } from '../__fixtures__/computers'
@@ -170,6 +171,20 @@ describe('a phone', () => {
     mac.clock += 61_000; await mac.cloud.sync()
     expect(() => mac.cloud.orders.accept(mobile.id, true)).toThrow(expect.objectContaining({ code: 'not_compared' }))
     expect([await mobile.ask(idOf(mac), place(), stop).then(() => carry(mac)), mac.host.calls]).toEqual([undefined, []])
+  })
+  it.each([['spec.start', 'spec/15', 15], ['chain.launch', 'chain/K1', 16]] as const)('launches what it has in front also from a page that knows less of a Spec than it says now: %s', async (kind, item, spec) => {
+    const mobile = await letPhoneIn(pc); accept(pc, mobile.id)
+    onPc.edit(spec, ({ record }) => Object.assign(record, {
+      criteria: [{ id: 'C1', text: 'It pays', kind: 'checkable', accepted: true, proposedBy: 'agent', shown: 'A test' }], openQuestions: [{ question: 'Who pays?', answer: 'The shop', options: [{ text: 'The shop' }], settledBy: 'person' }],
+      decisions: [{ id: 'D1', text: 'In cents', reason: 'No rounding', at: '2026-12-01T10:00:00.000Z', by: 'agent', defining: true }], seeing: 'Pay with a card', careful: ['Prices are cents'],
+    }))
+    await settle(pc)
+    const ask = async (): Promise<string> => { const all = await mobile.read(atlas.profile, idOf(pc)); return mobile.ask(idOf(pc), place(), { kind, item, seen: seenOf(seenNow(kind, item, local => all.find(({ name }) => name.endsWith(`/${local}`))?.content, true)!) }) }
+    const late = await ask()
+    onPc.edit(spec, ({ record }) => { record.outcome = 'Another one' }); await carry(pc)
+    expect([await mobile.heard(late), pc.host.calls]).toMatchObject([{ state: 'refused', code: 'changed' }, []])
+    const now = await ask(); await carry(pc)
+    expect([await mobile.heard(now), pc.host.calls.length]).toMatchObject([{ state: 'done' }, 1])
   })
   it('that is removed loses it at once, with what it had asked for', async () => {
     const mobile = await letPhoneIn(pc)

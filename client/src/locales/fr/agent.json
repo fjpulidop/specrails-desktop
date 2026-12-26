@@ -666,6 +666,7 @@
   },
   "errors": {
     "sendFailed": "Impossible d’envoyer le message.",
+    "questionPassed": "La mission a continué depuis cette question. Relisez-la avant de répondre.",
     "stopFailed": "Impossible d’arrêter l’agent.",
     "mcpEnableFailed": "Impossible d’activer MCP.",
     "removeAttachmentFailed": "Impossible de retirer la pièce jointe.",
@@ -1252,10 +1253,18 @@
     "interruptingHint": "Échap à nouveau l’arrête tout de suite."
   },
   "automaticTurn": {
-    "generic": "Tour automatique",
+    "automatic": "Tour automatique",
     "network": "Tour automatique · Reprise après la coupure",
-    "rail": "Tour automatique · Superviseur du rail",
-    "intent": "Tour automatique · Du nouveau sur l'Intent"
+    "continued": "Tour automatique · A continué seul",
+    "session": "Tour automatique · Suite dans une nouvelle session",
+    "workspace": "Tour automatique · L'espace de travail est prêt",
+    "intent": "Tour automatique · Du nouveau sur l'Intent",
+    "agreement": "Tour automatique · À propos de votre accord",
+    "build": "Tour automatique · Début de la construction de la Spec",
+    "delivery": "Tour automatique · Résultat de la livraison",
+    "checks": "Tour automatique · Les checks ont échoué",
+    "merge": "Tour automatique · Pull request à mettre à jour",
+    "rail": "Tour automatique · Superviseur du rail"
   },
   "terminalTabs": {
     "mission": "Mission",

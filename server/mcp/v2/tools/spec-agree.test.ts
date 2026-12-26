@@ -86,6 +86,12 @@ describe('the yes of the person to an Intent', () => {
     expect(done.state.offers.map(({ id }: { id: string }) => id)).toContain('undo')
   })
 
+  it.each([['network', 'it is read again by itself'], ['signin', 'once they have signed in']] as const)('says that the yes stays given when what reads it is away: %s', async (why, said) => {
+    const kept = { then: 'live', why, again: '2026-07-22T10:05:00.000Z' }
+    desktop.on('POST', `${CARD}/record/agree`, spec('intent', { kept, took: [], careful: [], setAside: [] }))
+    expect((await agreed({ op: 'agree', then: 'live' })).done).toMatchObject({ summary: expect.stringContaining(said), data: { kept } })
+  })
+
   it('is refused in the person\'s words, with the code and the reasons for a screen', async () => {
     desktop.on('GET', new RegExp(`^${CARD}/record/agree\\?`), refused('not-sufficient', { details: ['Who may export it?'] }))
     expect((await record({ op: 'agree', then: 'save' })).error).toMatchObject({ code: 'conflict', message: 'Not agreed to yet. This comes first: Who may export it?', backendCode: 'not-sufficient', details: ['Who may export it?'] })

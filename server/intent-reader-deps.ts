@@ -3,10 +3,12 @@
 
 import { projectHomeDir } from './install-config-path'
 import type { RepositoryProject } from './project-repositories'
+import { resolveProjectTicketsPath } from './workspace-resolution'
 import { decidedBefore } from './modules/specs/domain/decided-before'
 import { chainOfSpec } from './modules/specs/domain/spec-chain'
 import type { SpecRecord } from './modules/specs/domain/spec-record'
 import { listSpecChains, listSpecRecords, readSpecRecord } from './modules/specs/runtime/spec-record-store'
+import { onBoard } from './modules/specs/runtime/spec-records'
 import { READER_MARK_LIMIT, type ReaderGiven } from './modules/harness/domain/intent-reader'
 import { missionOf, type ReaderDeps } from './modules/harness/runtime/intent-service'
 import { runPureModel } from './modules/harness/runtime/pure-model'
@@ -21,7 +23,8 @@ const PLAN_MARKS = 12
 
 /** What the agent had when it wrote it, and the reader has to have too: otherwise it marks what is already answered. */
 function givenFor(project: RepositoryProject & { slug: string }, projectHome: string, record: SpecRecord): ReaderGiven {
-  const steps = chainOfSpec(listSpecChains(projectHome), record.id)?.specs ?? [], place = steps.indexOf(record.id)
+  const here = onBoard({ ticketStorePath: resolveProjectTicketsPath(project) })
+  const steps = (chainOfSpec(listSpecChains(projectHome), record.id)?.specs ?? []).filter(id => here({ id })), place = steps.indexOf(record.id)
   const read = (ids: readonly number[]): SpecRecord[] => ids.flatMap(id => readSpecRecord(projectHome, id) ?? [])
   const guide = projectGuide(project, record.repositoryIds, GUIDE_CHARS), decided = decidedBefore(listSpecRecords(projectHome), [record.id, ...steps])
   return {

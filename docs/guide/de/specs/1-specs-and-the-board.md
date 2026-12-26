@@ -38,4 +38,4 @@ Um mehrere Specs gleichzeitig zu bearbeiten, wähle sie mit `x`, Ctrl/Cmd-Klick 
 
 Eine Spec zu löschen oder neu zu labeln passiert sofort, ohne Bestätigung. Einige Sekunden lang erscheint eine Meldung mit **Rückgängig**, und **Cmd/Ctrl+Z** tut dasselbe.
 
-Eine gelöschte Spec oder Mission bleibt 30 Tage unter **Projekteinstellungen ▸ Zuletzt gelöscht**. Dort kannst du sie wiederherstellen oder endgültig löschen. Löschst du eine Spec, die gerade gebaut wird, stoppt ihr Bau. Löschen ist nicht Verwerfen: Eine verworfene Spec bleibt mit ihrer Arbeit auf dem Board.
+Eine gelöschte Spec oder Mission bleibt 30 Tage unter **Projekteinstellungen ▸ Zuletzt gelöscht**. Dort kannst du sie wiederherstellen oder endgültig löschen. Löschst du eine Spec, die gerade gebaut wird, stoppt ihr Bau. Ihre Kette geht ohne sie weiter, und wenn du sie wiederherstellst, ist sie dort wieder an ihrem Platz. Löschen ist nicht Verwerfen: Eine verworfene Spec bleibt mit ihrer Arbeit auf dem Board.

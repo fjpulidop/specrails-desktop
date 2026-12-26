@@ -266,14 +266,14 @@
   "appUpdate": {
     "heading": "Specrails Desktop",
     "installed": "Instalada:",
-    "check": "Verificar atualizações",
+    "check": "Procurar atualizações",
     "checking": "A verificar…",
     "upToDate": "Está na versão mais recente",
     "updateAvailable": "Atualização disponível: {{version}}",
     "autoHint": "Verificação automática ao iniciar e a cada 6 horas.",
     "unavailable": "As atualizações só estão disponíveis na app de desktop.",
     "toastUpToDate": "O Specrails Desktop está atualizado",
-    "toastCheckFailed": "Falha ao verificar atualizações",
+    "toastCheckFailed": "Falha ao procurar atualizações",
     "stableUnavailable": "Ainda nenhuma versão foi promovida ao canal Estável. Mude para Mais recente ou tente novamente mais tarde."
   },
   "projectDialog": {

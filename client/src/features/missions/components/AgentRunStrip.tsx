@@ -66,6 +66,8 @@ interface StripEntry {
   /** The run's mode, when its extension has one: its mark while running. */
   mode: MissionModeBadge | null
   headline: ReactNode
+  /** What the run is about: shown while its panel, which says how it stands, is open. */
+  title: string | null
   /** The headline as text (announcements, switcher titles). */
   headlineText: string
   meta: ReactNode | null
@@ -505,7 +507,7 @@ export function AgentRunStrip({ conversationId, projectId, inline }: AgentRunStr
         data-testid="mission-run-strip-headline"
         className={cn('min-w-0 truncate text-label font-medium', selected.tone === 'failed' ? 'text-destructive' : 'text-foreground')}
       >
-        {selected.headline}
+        {(panelOpen && selected.title) || selected.headline}
       </span>
       {selected.meta && (
         <span className="inline-flex shrink-0 items-center gap-1.5 text-label tabular-nums text-muted-foreground" data-testid="mission-run-strip-meta">
@@ -727,6 +729,7 @@ function stripEntry(run: MissionLiveRun): StripEntry {
     quiet: run.working === false,
     mode: run.mode ?? null,
     headline: run.headline,
+    title: run.title ?? null,
     headlineText: typeof run.headline === 'string' ? run.headline : run.label,
     meta: run.tone === 'launching' && !run.meta ? <MetaSkeleton /> : run.meta ?? null,
     wantsPrimary: run.wantsPrimary ?? (run.tone !== 'running' && run.tone !== 'launching' && run.tone !== 'info'),

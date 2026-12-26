@@ -3,7 +3,7 @@ import { createRailPorts, startRailSupervisor } from './modules/harness/runtime/
 import { cancelJobs, isDelivering } from './modules/harness/runtime/running-jobs'
 import { SpecRecordError } from './modules/specs/domain/spec-record'
 import { startChainMember, type ChainPorts } from './modules/harness/runtime/chain-build'
-import { chainEngineOf, chainView } from './modules/harness/runtime/chain-service'
+import { chainEngineOf, chainNews } from './modules/harness/runtime/chain-service'
 import { setUpCloudProfiles } from './cloud-profiles-setup'
 import { cloudCallback } from './modules/cloud-profiles/adapters/http'
 import { bindProjectOwnership, ownershipOf } from './modules/cloud-profiles/runtime/binding'
@@ -96,6 +96,7 @@ import { registerContinuityRoutes } from './modules/continuity/adapters/http'
 import { registerPowerRoutes } from './modules/power/adapters/http'
 import { startPowerManagement, type PowerManagement } from './power-wiring'
 import { specStateEffects } from './spec-state-effects'
+import { branchStandings } from './spec-branch-merge'
 import { createAgentConversation, getAgentConversation, getAgentMessage, setAgentMessageIntent, updateAgentConversation } from './modules/agents/runtime/agent-store'
 import { createInternalApi } from './internal-api'
 import { refuseWrongCaller } from './caller'
@@ -123,6 +124,7 @@ import { HEADROOM_RELAY_PATH, HeadroomManager } from './headroom-manager'
 import { createGlobalPluginsRouter } from './global-plugins-router'
 import { createTapflowRuntime, tapflowDeviceWindows, type TapflowPlugin } from './modules/tapflow'
 import { startCostBackfill } from './modules/accounting/runtime/cost-backfill'
+import { fillSearchIndex } from './modules/agents/runtime/search-index'
 import { setUsageBillingLookup } from './modules/accounting/runtime/mission-usage'
 import { missionCostRebuildHooks } from './modules/missions/runtime/mission-session-projector'
 import { resolveStartupPath, augmentPathFromLoginShell, warmProjectLoginPath, augmentAuthEnvFromLoginShell, getPathDiagnostic, ensureWindowsBaseEnv } from './path-resolver'
@@ -723,6 +725,8 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   // Cost attribution of Core turns an older Desktop projected: rebuilt from the session journals, in the
   // background (slices of a few ms, lowest priority) after the warm-up (server/modules/accounting).
   void registry.whenWarm().then(() => { startCostBackfill(registry.desktopDb, missionCostRebuildHooks) }).catch(logRejection('cost attribution rebuild'))
+  // What an earlier version left in the missions is put in the search index now, not before answering (server/modules/agents).
+  void registry.whenWarm().then(() => fillSearchIndex(registry.desktopDb)).catch(logRejection('mission search index'))
   // The Specs of a sample project that an older Desktop created could not be built (server/modules/onboarding).
   void registry.whenWarm().then(() => completeSampleProject({ registry, broadcast })).catch(logRejection('sample project'))
 
@@ -1049,10 +1053,11 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     // A spending limit of the project or of the app that is used up holds every rail of the project.
     limitSpent: (projectId) => registry.getContext(projectId)?.dailyBudgetRejection?.()?.detail ?? null,
     readPullRequest: (cwd, prUrl) => readPrLifecycle(defaultExec, cwd, prUrl),
+    readBranches: async (projectId, record) => { const context = registry.getContext(projectId), env = harnessEnv(projectId); return context && env ? branchStandings(context.project, env, record) : ['unknown'] },
     changed: announceSpecChange,
     chainMoved: (projectId, chain) => {
       const env = harnessEnv(projectId)
-      if (env) broadcast({ type: 'spec_chain_updated', projectId, chainId: chain.id, chain: chainView(env, chain), timestamp: new Date().toISOString() })
+      if (env) broadcast({ type: 'spec_chain_updated', projectId, chainId: chain.id, chain: chainNews(env, chain), timestamp: new Date().toISOString() })
     },
     moved: (projectId, record) => {
       const env = harnessEnv(projectId)
@@ -1091,7 +1096,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     changed: announceSpecChange,
     moved: (projectId, chain) => {
       const env = harnessEnv(projectId)
-      if (env) broadcast({ type: 'spec_chain_updated', projectId, chainId: chain.id, chain: chainView(env, chain), timestamp: new Date().toISOString() })
+      if (env) broadcast({ type: 'spec_chain_updated', projectId, chainId: chain.id, chain: chainNews(env, chain), timestamp: new Date().toISOString() })
     },
     now: () => new Date(),
   }

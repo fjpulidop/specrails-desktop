@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { acceptCriteria, applyReaderPass, markDelivered, saveSpec, SpecRecordError } from '../../specs/domain/spec-record'
 import { specRecordDir } from '../../specs/runtime/spec-record-store'
 import { changeSpec, loadSpec } from '../../specs/runtime/spec-records'
+import type { BranchMergeability, BranchMergeOutcome, BranchMergeState } from '../../delivery/runtime/branch-merge/branch-merge'
 import type { PrMergeability, PrMergeOutcome, PrMergeState } from '../../delivery/runtime/pr-merge/pr-merge'
 import { FakeOwnership } from '../__fixtures__/fake-ownership'
 import type { BuildEnv } from './build-service'
@@ -157,6 +158,93 @@ describe('merging a chain', () => {
   })
 })
 
+describe('what stayed on a branch of this computer', () => {
+  /** Git as the test says it stands: one state per branch; bringing in a ready one leaves it merged, unless told to refuse. */
+  function here(states: Record<string, BranchMergeState>, refuse: Record<string, BranchMergeOutcome> = {}): { branches: NonNullable<MergePorts['branches']>; asked: string[] } {
+    const asked: string[] = []
+    return { asked, branches: {
+      read: async ({ repositoryId, branch, base = 'main', commits }) => ({ repositoryId, repository: repositoryId, branch, base, state: states[branch] ?? 'unknown', headSha: commits.at(-1) ?? null, files: states[branch] === 'uncommitted' ? ['app.txt'] : [], command: `git merge ${branch}` } satisfies BranchMergeability),
+      merge: async ({ repositoryId, branch, base, commits }) => { asked.push(`${repositoryId}:${branch}@${commits.join()} into ${base}`); if (refuse[branch]) return refuse[branch]!; states[branch] = 'merged'; return { merged: true } },
+    } }
+  }
+  /** Delivered in a repository with no remote (`app`), and in the ones that have one, with their pull requests. */
+  const stay = (id: number, branch: string, commit: string, ...urls: string[]): void => {
+    writeSpecWorkspace(env.projectHome, id, { createdAt: 'then', repositories: [{ id: 'app', name: 'App', path: path.join(root, 'wt'), baseSha: 'b', branch, baseBranch: 'trunk' }] })
+    changeSpec(PERSON, env, id, (record, at) => markDelivered(record, { branch, pullRequests: [{ repositoryId: 'app', branch, local: true }, ...urls.map((prUrl, index) => ({ repositoryId: `repo-${index}`, branch, prUrl }))], commit }, at))
+  }
+
+  it('goes in with one press where it started from, exactly what was delivered, and the Spec is closed', async () => {
+    const id = spec('No remote'); stay(id, 'feat/1', 'sha-1')
+    const git = here({ 'feat/1': 'ready' }), ports = { ...github({}).ports, branches: git.branches }
+    expect(await specMergeView(env, id, ports)).toMatchObject({ state: 'ready', pullRequests: [], branches: [{ branch: 'feat/1', base: 'trunk', headSha: 'sha-1' }] })
+    const result = await mergeSpec(env, id, ports)
+    expect(git.asked).toEqual(['app:feat/1@sha-1 into trunk'])
+    expect(result).toMatchObject({ merged: ['feat/1'], view: { state: 'merged' } })
+    expect(result.changes.map(change => change.record.id)).toEqual([id])
+    expect(loadSpec(env, id).record.state).toBe('closed')
+  })
+
+  it.each(['conflict', 'undelivered', 'uncommitted', 'busy', 'gone', 'unknown'] as const)('waits when it cannot: %s', async reason => {
+    const id = spec('No remote'); stay(id, 'feat/1', 'sha-1')
+    const git = here({ 'feat/1': reason }), ports = { ...github({}).ports, branches: git.branches }
+    expect(await specMergeView(env, id, ports)).toMatchObject({ state: 'waiting', reason, branches: [{ command: 'git merge feat/1' }] })
+    await expect(mergeSpec(env, id, ports)).rejects.toMatchObject({ code: 'not-mergeable', details: [reason] })
+    expect(git.asked).toEqual([])
+  })
+
+  it('says what Git refused at the last moment, and the Spec stays delivered', async () => {
+    const id = spec('No remote'); stay(id, 'feat/1', 'sha-1')
+    const ports = { ...github({}).ports, branches: here({ 'feat/1': 'ready' }, { 'feat/1': { merged: false, reason: 'uncommitted', detail: 'error: Your local changes would be overwritten' } }).branches }
+    expect(await mergeSpec(env, id, ports)).toMatchObject({ merged: [], changes: [], view: { state: 'waiting', reason: 'uncommitted' }, refused: { url: 'feat/1', reason: 'uncommitted' } })
+    expect(loadSpec(env, id).record.state).toBe('delivered')
+  })
+
+  it('goes in with the pull requests of the other repositories, and only with all of them is the Spec closed', async () => {
+    const id = spec('Both'); stay(id, 'feat/1', 'sha-1', PR(1))
+    const gh = github({ [PR(1)]: 'checks-pending' }), git = here({ 'feat/1': 'ready' }), ports = { ...gh.ports, branches: git.branches }
+    expect(await specMergeView(env, id, ports)).toMatchObject({ state: 'waiting', reason: 'checks-pending' })
+    await expect(mergeSpec(env, id, ports)).rejects.toMatchObject({ details: ['checks-pending'] })
+    // Merged on GitHub alone, what stayed here is still not in.
+    expect(closeMergedBy(env, new Set([PR(1)]))).toEqual([])
+    gh.states[PR(1)] = 'ready'
+    expect(await mergeSpec(env, id, ports)).toMatchObject({ merged: [PR(1), 'feat/1'], view: { state: 'merged' } })
+    expect(loadSpec(env, id).record.state).toBe('closed')
+  })
+
+  it('goes in once for a chain, with what the last of its Specs delivered, and closes all of them', async () => {
+    const first = spec('First'), second = spec('Second')
+    createChain(env, { name: 'M', specs: [first, second] })
+    launchChainByPerson(PERSON, env, 'K1')
+    stay(first, 'feat/1-2', 'sha-1'); finishRail(first)
+    stay(second, 'feat/1-2', 'sha-2'); finishRail(second)
+    const git = here({ 'feat/1-2': 'ready' }), ports = { ...github({}).ports, branches: git.branches }
+    expect(await specMergeView(env, first, ports)).toMatchObject({ state: 'none', reason: 'in-chain' })
+    expect(await chainMergeView(env, 'K1', ports)).toMatchObject({ state: 'ready', chain: 'K1', branches: [{ branch: 'feat/1-2', headSha: 'sha-2' }] })
+    await mergeChain(env, 'K1', ports)
+    expect(git.asked).toEqual(['app:feat/1-2@sha-2 into trunk'])
+    expect([loadSpec(env, first).record.state, loadSpec(env, second).record.state]).toEqual(['closed', 'closed'])
+  })
+
+  it('has its conflicts resolved by its agent on that same branch, which is at it until it delivers again', async () => {
+    const id = spec('Conflicted'); stay(id, 'feat/1', 'sha-1'); changeSpec(PERSON, env, id, record => ({ ...record, conversationId: 'conv-1' }))
+    const said: string[] = [], ports: ResolvePorts = { ...github({}).ports, branches: here({ 'feat/1': 'conflict' }).branches, say: (_conversationId, text) => { said.push(text) } }
+    expect(await specMergeView(env, id, ports)).toMatchObject({ reason: 'conflict', resolver: id })
+    expect(await resolveSpec(env, 'p1', id, ports)).toMatchObject({ resolving: { reason: 'conflict', spec: id } })
+    expect(said).toEqual([expect.stringMatching(/your branch feat\/1 with trunk[^]*with a merge \(never a rebase[^]*call deliver[^]*already said yes/)])
+    expect(await specMergeView(env, id, ports)).toMatchObject({ resolving: { spec: id } })
+    stay(id, 'feat/1', 'sha-2')
+    expect((await specMergeView(env, id, ports)).resolving).toBeUndefined()
+  })
+
+  it('is of the computer that built it: from another one there is nothing to bring in, and it says which one that is', async () => {
+    const id = spec('Theirs'); stay(id, 'feat/1', 'sha-1')
+    const ownership = new FakeOwnership(), ports = { ...github({}).ports, branches: here({ 'feat/1': 'gone' }).branches }
+    ownership.away.set(`#${id}`, 'MacBook'); ownership.delivered.add(`#${id}`); env.ownership = ownership
+    expect(await specMergeView(env, id, ports)).toEqual({ state: 'none', reason: 'no-pull-request', pullRequests: [], elsewhere: 'MacBook' })
+    await expect(mergeSpec(env, id, ports)).rejects.toMatchObject({ code: 'delivered-elsewhere', details: ['MacBook'] })
+  })
+})
+
 describe('closeMergedBy', () => {
   it('closes only the delivered Specs whose every pull request went in', () => {
     const all = spec('All in'), part = spec('Part in'), other = spec('Other')
@@ -250,11 +338,17 @@ describe('in a project the person\'s computers share', () => {
     deliver(id, PR(1))
     env.ownership = ownership
     ownership.onConfirm = () => { ownership.away.set(`#${id}`, 'MacBook') }
-    await expect(mergeSpec(env, id, ports)).rejects.toMatchObject({ code: 'built-elsewhere', details: ['MacBook'] })
+    ownership.delivered.add(`#${id}`)
+    const theirs = { code: 'delivered-elsewhere', message: `Spec #${id} was delivered from MacBook: it is merged or changed there, or here once this computer goes on with it.`, details: ['MacBook'] }
+    await expect(mergeSpec(env, id, ports)).rejects.toMatchObject(theirs)
     expect(asked).toEqual([])
-    // It can still be looked at.
-    expect(await specMergeView(env, id, ports)).toMatchObject({ state: 'ready' })
+    // It can still be looked at, and says where it is merged; asked again, its turn is not.
+    expect(await specMergeView(env, id, ports)).toMatchObject({ state: 'ready', elsewhere: 'MacBook' })
+    ownership.asked = []
+    await expect(mergeSpec(env, id, ports)).rejects.toMatchObject(theirs)
+    expect(ownership.asked).toEqual([])
     ownership.away.clear(); ownership.onConfirm = () => {}; ownership.asked = []
+    expect(await specMergeView(env, id, ports)).not.toHaveProperty('elsewhere')
     expect((await mergeSpec(env, id, ports)).merged).toEqual([PR(1)])
     expect(ownership.asked[0]).toBe(`confirm #${id}`)
   })
@@ -285,8 +379,10 @@ describe('in a project the person\'s computers share', () => {
     env.ownership = ownership
     const said: string[] = [], ports: ResolvePorts = { ...github({ [PR(7)]: 'conflict' }).ports, say: conversationId => { said.push(conversationId) } }
     ownership.away = new Map([['K1', 'MacBook'], [`#${first}`, 'MacBook'], [`#${second}`, 'MacBook']])
-    expect((await chainMergeView(env, 'K1', ports)).resolver).toBeUndefined()
-    await expect(resolveChain(env, 'p1', 'K1', ports)).rejects.toMatchObject({ code: 'built-elsewhere' })
+    ownership.delivered.add('K1')
+    const seen = await chainMergeView(env, 'K1', ports)
+    expect([seen.resolver, seen.elsewhere]).toEqual([undefined, 'MacBook'])
+    await expect(resolveChain(env, 'p1', 'K1', ports)).rejects.toMatchObject({ code: 'delivered-elsewhere', message: expect.stringMatching(/^Chain K1 was delivered from MacBook/) })
     ownership.away.clear()
     expect(await resolveChain(env, 'p1', 'K1', ports)).toMatchObject({ resolving: { spec: second } })
     expect(said).toEqual([`conv-${second}`])

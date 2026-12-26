@@ -22,7 +22,8 @@ export function stopWords(t: SpecT, stop: SpecStop): { headline: string; detail:
 }
 
 /** A supervisor line in the person's words; a spent limit adds its own text ("Today's spend of $20.00 has reached…"). */
-export const logLine = (t: SpecT, line: RailLogLine): string => line.code === 'waiting-limit' && line.detail ? `${t('log.waiting-limit')} ${line.detail}` : t(`log.${line.code}`)
+export const logLine = (t: SpecT, line: RailLogLine): string => line.code === 'waiting-limit' && line.detail ? `${t('log.waiting-limit')} ${line.detail}`
+  : line.code === 'finished' && line.checks === 'none' ? t('log.finished-unchecked') : t(`log.${line.code}`)
 
 export function deliveryGapText(t: SpecT, gap: DeliveryGap, standing: Pick<SpecStanding, 'record' | 'verification' | 'candidateHash'>): string {
   const refs = (gap.refs ?? []).join(', ')

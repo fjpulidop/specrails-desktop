@@ -5,6 +5,9 @@
  * the Specs whose every pull request is then in are closed at once, instead of at the next look of
  * the supervisor. A Spec of a chain is merged with its chain: they share one pull request.
  *
+ * In a repository with no remote there is no pull request: the work stayed committed on its branch, and it goes
+ * into the branch it started from here, on this computer, once Git says that it can (`branch-merge`).
+ *
  * What holds a merge back that its agent can put right (a conflict with the base, failing checks, a
  * branch the repository wants up to date) the person can ask it to: one turn in the Spec's own
  * conversation, the person's press being the yes to deliver again. Until the pull request moves on,
@@ -14,16 +17,22 @@ import { closeSpec, foreignPullRequest, SpecRecordError, type SpecRecord } from 
 import { refuseElsewhere, type Buildable } from '../../specs/domain/spec-ownership'
 import { listSpecRecords } from '../../specs/runtime/spec-record-store'
 import { changeSpec, loadSpec, type SpecChange } from '../../specs/runtime/spec-records'
+import type { BranchMergeability, BranchMergeOutcome, BranchMergeState, DeliveredBranch } from '../../delivery/runtime/branch-merge/branch-merge'
 import type { PrMergeability, PrMergeOutcome, PrMergeState } from '../../delivery/runtime/pr-merge/pr-merge'
 import type { BuildEnv } from './build-service'
 import { chainOf, chainRecords, chainView, loadChain } from './chain-service'
 import { RAIL_TEXTS } from '../domain/supervisor'
 import { deliveredLater, deliveredPullRequests, fresh, LOG_LIMIT, readRailState, workedHere, writeRailState } from './rail-supervisor'
+import { checkoutsInUse } from './spec-workspace'
 import { SPECRAILS } from '../../specs/domain/spec-history'
 
+/** What stayed on a branch of this computer. `base`: where it goes, when what it was built in says so. */
+export type StayedBranch = Pick<DeliveredBranch, 'repositoryId' | 'branch' | 'commits'> & Partial<Pick<DeliveredBranch, 'base'>>
 export interface MergePorts {
   read(prUrl: string): Promise<PrMergeability>
   merge(prUrl: string, headSha: string): Promise<PrMergeOutcome>
+  /** The same for what stayed on a branch, in the repositories of the project that have no remote. */
+  branches?: { read(stayed: StayedBranch): Promise<BranchMergeability>; merge(stayed: StayedBranch): Promise<BranchMergeOutcome> }
   /** Whether a conversation has a turn running: an agent asked to put its pull request right is at it while it does. */
   busy?(conversationId: string): boolean
   /** Whether nobody can be asked in a conversation: another of the person's computers has it, or it was archived or deleted. */
@@ -41,30 +50,42 @@ const RESOLVING_SHOWN_MS = 20 * 60 * 1000
 export type MergeAbsence = 'not-delivered' | 'no-pull-request' | 'in-chain' | 'chain-not-done'
 
 export interface MergeView {
-  /** ready: every open pull request can be merged now. waiting: one cannot yet (`reason`). merged: all are in. none: nothing to merge here (`reason`). */
+  /** ready: every open pull request, and every branch that stayed here, can be merged now. waiting: one cannot yet (`reason`). merged: all are in. none: nothing to merge here (`reason`). */
   state: 'ready' | 'waiting' | 'merged' | 'none'
-  reason?: PrMergeState | MergeAbsence
+  reason?: PrMergeState | BranchMergeState | MergeAbsence
   pullRequests: PrMergeability[]
+  /** What stayed on a branch of this computer, because its repository has no remote. Absent: nothing did. */
+  branches?: BranchMergeability[]
   /** The chain a Spec of a chain is merged with. */
   chain?: string
   /** The Spec whose agent can put right what holds it back (`reason` conflict, checks-failing or behind). */
   resolver?: number
   /** That agent was asked and is at it: the pull request has not moved since. */
   resolving?: { reason: ResolveReason; spec: number }
+  /** The other computer of the person that has it: it can be looked at here, and is merged there or once this one goes on with it. */
+  elsewhere?: string
 }
 
 /** What holds a merge back the most, first: the person reads one reason. */
-const ORDER: PrMergeState[] = ['foreign', 'closed', 'conflict', 'checks-failing', 'checks-pending', 'needs-review', 'behind', 'blocked', 'checking', 'unknown']
+const ORDER: Array<PrMergeState | BranchMergeState> = ['foreign', 'closed', 'gone', 'conflict', 'undelivered', 'uncommitted', 'busy', 'checks-failing', 'checks-pending', 'needs-review', 'behind', 'blocked', 'checking', 'unknown']
+const eachOf = ({ pullRequests, branches = [] }: Pick<MergeView, 'pullRequests' | 'branches'>): Array<PrMergeability | BranchMergeability> => [...pullRequests, ...branches]
 
-export function combineMerge(pullRequests: PrMergeability[]): MergeView {
-  const open = pullRequests.filter(pr => pr.state !== 'merged')
-  if (!open.length) return { state: 'merged', pullRequests }
-  const holding = ORDER.find(state => open.some(pr => pr.state === state))
-  return holding ? { state: 'waiting', reason: holding, pullRequests } : { state: 'ready', pullRequests }
+export function combineMerge(pullRequests: PrMergeability[], branches: BranchMergeability[] = []): MergeView {
+  const what = { pullRequests, ...(branches.length ? { branches } : {}) }, open = eachOf(what).filter(item => item.state !== 'merged')
+  if (!open.length) return { state: 'merged', ...what }
+  const holding = ORDER.find(state => open.some(item => item.state === state))
+  return holding ? { state: 'waiting', reason: holding, ...what } : { state: 'ready', ...what }
 }
 
 const none = (reason: MergeAbsence, extra: Partial<MergeView> = {}): MergeView => ({ state: 'none', reason, pullRequests: [], ...extra })
-const readAll = (urls: string[], ports: MergePorts): Promise<PrMergeability[]> => Promise.all(urls.map(url => ports.read(url)))
+/** What some Specs delivered, or nothing when there is nothing to merge in it. */
+async function readDelivered(env: BuildEnv, records: SpecRecord[], ports: MergePorts): Promise<MergeView | undefined> {
+  const urls = [...new Set(records.flatMap(deliveredPullRequests))]
+  // Several Specs of a chain leave it on one branch: the last one knows how far it goes. One that another computer built is on a branch of that one.
+  const stayed = ports.branches ? [...new Map(records.filter(record => workedHere(env, record)).flatMap(record => stayedBranches(env, record)).map(item => [nameOf(item), item])).values()] : []
+  if (!urls.length && !stayed.length) return undefined
+  return combineMerge(await Promise.all(urls.map(url => ports.read(url))), await Promise.all(stayed.map(item => ports.branches!.read(item))))
+}
 
 /** Whether a Spec's delivery can be merged now, and if not, why. */
 export async function specMergeView(env: BuildEnv, id: number, ports: MergePorts): Promise<MergeView> {
@@ -72,30 +93,30 @@ export async function specMergeView(env: BuildEnv, id: number, ports: MergePorts
   if (record.state !== 'delivered') return none(record.state === 'closed' ? 'no-pull-request' : 'not-delivered')
   const chain = chainOf(env, id)
   if (chain) return none('in-chain', { chain: chain.id })
-  const urls = deliveredPullRequests(record)
-  if (!urls.length) return none('no-pull-request')
-  return withResolver(env, combineMerge(await readAll(urls, ports)), record, ports)
+  const view = await readDelivered(env, [record], ports)
+  return whereItIs(env, { spec: id }, view ? withResolver(env, view, record, ports) : none('no-pull-request'))
 }
 
-/** The pull requests of a chain whose every Spec finished, and whether they can be merged now. */
+/** What a chain whose every Spec finished delivered, and whether it can be merged now. */
 export async function chainMergeView(env: BuildEnv, chainId: string, ports: MergePorts): Promise<MergeView> {
   const chain = loadChain(env, chainId)
   if (chainView(env, chain).standing !== 'done') return none('chain-not-done', { chain: chain.id })
-  const urls = chainUrls(env, chainId)
-  if (!urls.length) return none('no-pull-request', { chain: chain.id })
-  return withResolver(env, { ...combineMerge(await readAll(urls, ports)), chain: chain.id }, lastDelivered(env, chainId), ports)
+  const delivered = chainRecords(env, chain).map(entry => entry.record).filter(record => record.state === 'delivered').sort((a, b) => deliveredLater(a, b) ? 1 : -1)
+  const view = await readDelivered(env, delivered, ports)
+  // The one that delivered last: its agent knows the shared branch as it stands.
+  return whereItIs(env, { chain: chainId }, view ? withResolver(env, { ...view, chain: chain.id }, delivered.at(-1), ports) : none('no-pull-request', { chain: chain.id }))
 }
 
-/** The Spec of a chain that delivered last: its agent knows the shared branch as it stands. */
-function lastDelivered(env: BuildEnv, chainId: string): SpecRecord | undefined {
-  return chainRecords(env, loadChain(env, chainId)).map(entry => entry.record).filter(record => record.state === 'delivered')
-    .reduce<SpecRecord | undefined>((latest, record) => !latest || deliveredLater(record, latest) ? record : latest, undefined)
+/** What another computer delivered is merged there, whether it is a pull request or stayed on a branch of that one. */
+function whereItIs(env: BuildEnv, item: Buildable, view: MergeView): MergeView {
+  const elsewhere = env.ownership?.elsewhere(item)
+  return elsewhere ? { ...view, elsewhere } : view
 }
 
-/** The pull request the reason is about. */
-const heldBy = (view: MergeView): PrMergeability | undefined => view.pullRequests.find(pr => pr.state === view.reason) ?? view.pullRequests.find(pr => pr.state !== 'merged')
+/** What the reason is about: a pull request, or a branch that stayed here. */
+const heldBy = (view: MergeView): PrMergeability | BranchMergeability | undefined => eachOf(view).find(item => item.state === view.reason) ?? eachOf(view).find(item => item.state !== 'merged')
 
-const refuseForeign = (view: MergeView): void => { if (view.reason === 'foreign') throw foreignPullRequest(heldBy(view)!.url) }
+const refuseForeign = (view: MergeView): void => { const pr = view.reason === 'foreign' && view.pullRequests.find(({ state }) => state === 'foreign'); if (pr) throw foreignPullRequest(pr.url) }
 
 /** Who can put right what holds the merge back, and whether it was asked and is at it. */
 function withResolver(env: BuildEnv, view: MergeView, who: SpecRecord | undefined, ports: MergePorts): MergeView {
@@ -106,57 +127,59 @@ function withResolver(env: BuildEnv, view: MergeView, who: SpecRecord | undefine
   return { ...view, resolver: who.id, ...(atIt ? { resolving: { reason: asked!.reason, spec: who.id } } : {}) }
 }
 
-const chainUrls = (env: BuildEnv, chainId: string): string[] =>
-  [...new Set(chainRecords(env, loadChain(env, chainId)).filter(entry => entry.record.state === 'delivered').flatMap(entry => deliveredPullRequests(entry.record)))]
-
 export interface MergeResult {
   view: MergeView
-  /** Pull requests merged by this call. */
+  /** What went in by this call: pull requests, by their address, and branches, by their name. */
   merged: string[]
   /** Taken by GitHub but not merged yet (a merge queue): the supervisor closes their Specs once they are in. */
   queued: string[]
   /** The Specs closed because everything they delivered is in now. */
   changes: SpecChange[]
-  /** The pull request GitHub did not merge, when one was refused: the ones before it stay merged. */
-  refused?: { url: string; reason: PrMergeState | 'moved' | 'failed'; detail?: string }
+  /** The pull request GitHub did not merge, or the branch Git did not, when one was refused: the ones before it stay merged. */
+  refused?: { url: string; reason: PrMergeState | BranchMergeState | 'moved' | 'failed'; detail?: string }
 }
 
-/** Merge a Spec's pull requests, when they can all be merged now. */
+/** Merge what a Spec delivered, when all of it can be merged now. */
 export async function mergeSpec(env: BuildEnv, id: number, ports: MergePorts): Promise<MergeResult> {
   return mergeView(env, { spec: id }, await specMergeView(env, id, ports), ports)
 }
 
-/** Merge the pull requests of a chain whose every Spec finished. */
+/** Merge what a chain whose every Spec finished delivered. */
 export async function mergeChain(env: BuildEnv, chainId: string, ports: MergePorts): Promise<MergeResult> {
   return mergeView(env, { chain: chainId }, await chainMergeView(env, chainId, ports), ports)
 }
 
 async function mergeView(env: BuildEnv, item: Buildable, view: MergeView, ports: MergePorts): Promise<MergeResult> {
+  if (view.elsewhere) refuseElsewhere(env.ownership, item)
   if (view.state === 'none') {
     const why = view.reason === 'in-chain' ? `it is part of chain ${view.chain}, and is merged with it` : String(view.reason)
     throw new SpecRecordError('not-mergeable', `Nothing to merge here: ${why}.`, [String(view.reason)])
   }
   refuseForeign(view)
   if (view.state === 'waiting') throw new SpecRecordError('not-mergeable', `It cannot be merged yet: ${view.reason}.`, [String(view.reason)])
-  const merged: string[] = [], queued: string[] = []
+  const merged: string[] = [], queued: string[] = [], isIn = new Set<string>()
   let refused: MergeResult['refused']
-  for (const pr of view.pullRequests) {
-    if (pr.state === 'merged') continue
+  const parts: Array<{ part: string; called: string; state: string; merge: () => Promise<PrMergeOutcome | BranchMergeOutcome> }> = [
+    ...view.pullRequests.map(({ url, state, headSha }) => ({ part: url, called: url, state, merge: () => ports.merge(url, headSha ?? '') })),
+    ...(view.branches ?? []).map(({ headSha, state, repositoryId, branch, base }) => ({ part: nameOf({ repositoryId, branch }), called: branch, state, merge: () => ports.branches!.merge({ repositoryId, branch, base, commits: headSha ? [headSha] : [] }) })),
+  ]
+  for (const { part, called, state, merge } of parts) {
+    if (state === 'merged') { isIn.add(part); continue }
     // Asked right before each one: another computer may take it while the ones before it are merged.
     try { await env.ownership?.confirm(item) } catch (error) {
       if (!merged.length && !queued.length) throw error
-      refused = { url: pr.url, reason: 'failed', detail: error instanceof Error ? error.message : String(error) }
+      refused = { url: called, reason: 'failed', detail: error instanceof Error ? error.message : String(error) }
       break
     }
-    const outcome: PrMergeOutcome = await ports.merge(pr.url, pr.headSha ?? '').catch((error: Error) => ({ merged: false as const, reason: 'failed' as const, detail: error.message }))
-    if (outcome.merged) { merged.push(pr.url); continue }
-    if (outcome.queued) { queued.push(pr.url); continue }
-    // One after another: the next ones wait for the person, who now knows which one GitHub refused.
-    refused = { url: pr.url, reason: outcome.reason, ...(outcome.detail ? { detail: outcome.detail } : {}) }
+    const outcome = await merge().catch((error: Error) => ({ merged: false as const, queued: undefined, reason: 'failed' as const, detail: error.message }))
+    if (outcome.merged) { merged.push(called); isIn.add(part); continue }
+    if ('queued' in outcome && outcome.queued) { queued.push(called); continue }
+    // One after another: the next ones wait for the person, who now knows which one was refused.
+    refused = { url: called, reason: outcome.reason, ...(outcome.detail ? { detail: outcome.detail } : {}) }
     break
   }
   // What went in stays in, even when a later one was refused: the Specs it completes are closed all the same.
-  const changes = closeMergedBy(env, new Set([...view.pullRequests.filter(pr => pr.state === 'merged').map(pr => pr.url), ...merged]))
+  const changes = closeMergedBy(env, isIn)
   const state: MergeView['state'] = refused || queued.length ? 'waiting' : 'merged'
   const reason: MergeView['reason'] = refused ? (refused.reason === 'moved' || refused.reason === 'failed' ? 'blocked' : refused.reason) : queued.length ? 'checking' : undefined
   const { reason: _before, ...rest } = view
@@ -187,9 +210,9 @@ async function resolveView(env: BuildEnv, projectId: string, item: Buildable, vi
   if (view.resolving) return view
   await env.ownership?.confirm(item)
   const { record } = loadSpec(env, view.resolver)
-  const reason = view.reason as ResolveReason, pr = heldBy(view)!
-  const head = pr.headSha ?? '', base = pr.base ?? 'main'
-  const text = reason === 'conflict' ? RAIL_TEXTS.resolveConflict(pr.url, base) : reason === 'behind' ? RAIL_TEXTS.bringUpToDate(pr.url, base) : RAIL_TEXTS.fixChecks(pr.url, pr.failing.join(', '))
+  const reason = view.reason as ResolveReason, held = heldBy(view)!
+  const head = held.headSha ?? '', base = held.base ?? 'main'
+  const text = 'branch' in held ? RAIL_TEXTS.resolveHere(held.branch, base) : reason === 'conflict' ? RAIL_TEXTS.resolveConflict(held.url, base) : reason === 'behind' ? RAIL_TEXTS.bringUpToDate(held.url, base) : RAIL_TEXTS.fixChecks(held.url, held.failing.join(', '))
   ports.say(record.conversationId!, text, `resolve:${projectId}:${record.id}:${reason}:${head}`)
   const at = (ports.now?.() ?? new Date()).toISOString()
   const state = readRailState(env, record.id) ?? fresh()
@@ -201,14 +224,24 @@ async function resolveView(env: BuildEnv, projectId: string, item: Buildable, vi
   return { ...view, resolving: { reason, spec: record.id } }
 }
 
-/** Close every delivered Spec of the project whose pull requests are all in `inUrls`. */
-export function closeMergedBy(env: BuildEnv, inUrls: ReadonlySet<string>): SpecChange[] {
-  if (!inUrls.size) return []
+/** What a Spec delivered on a branch of this computer, in the repositories that have no remote. */
+export function stayedBranches(env: Pick<BuildEnv, 'projectHome'>, { id, delivery }: Pick<SpecRecord, 'id' | 'delivery'>): StayedBranch[] {
+  const cut = checkoutsInUse(env.projectHome, id)?.repositories ?? []
+  return (delivery?.pullRequests ?? []).flatMap(({ repositoryId, branch, local }) => {
+    const base = cut.find(checkout => checkout.id === repositoryId)?.baseBranch
+    return local ? [{ repositoryId, branch, commits: delivery!.commits, ...(base ? { base } : {}) }] : []
+  })
+}
+const nameOf = ({ repositoryId, branch }: Pick<StayedBranch, 'repositoryId' | 'branch'>): string => `${repositoryId}:${branch}`
+
+/** Close every delivered Spec of the project whose pull requests, by their address, and branches, by `nameOf`, are all in `isIn`. */
+export function closeMergedBy(env: BuildEnv, isIn: ReadonlySet<string>): SpecChange[] {
+  if (!isIn.size) return []
   const changes: SpecChange[] = []
   for (const record of listSpecRecords(env.projectHome) as SpecRecord[]) {
     if (record.state !== 'delivered' || env.ownership?.elsewhere({ spec: record.id })) continue
-    const urls = deliveredPullRequests(record)
-    if (!urls.length || !urls.every(url => inUrls.has(url))) continue
+    const parts = [...deliveredPullRequests(record), ...stayedBranches(env, record).map(nameOf)]
+    if (!parts.length || !parts.every(part => isIn.has(part))) continue
     const change = changeSpec(SPECRAILS, env, record.id, (current, at) => current.state === 'delivered' ? closeSpec(current, at) : current)
     if (change.record.state === 'closed') changes.push(change)
   }

@@ -82,6 +82,7 @@ function CheckDetail({ record, projectId, readOnly }: { record: SpecRecord; proj
   )
   return (
     <div className="flex min-w-0 flex-col gap-2">
+      <Detail>{t('card.check.what')}</Detail>
       <Marks record={record} actions={readOnly ? undefined : actions} />
       {record.autoCheck && record.autoCheck.state !== 'running' && <AutoCheckReport run={record.autoCheck} t={t} />}
       {!record.marks.length && !record.autoCheck && <Detail>{t('card.check.nothingHint')}</Detail>}

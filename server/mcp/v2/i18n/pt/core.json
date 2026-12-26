@@ -146,6 +146,7 @@
   "choice.left.take_over": "Continua aqui; o que {{computer}} não publicou fica lá.",
   "refused.another_computer": "outro computador",
   "refused.built_elsewhere": "{{computer}} está a construí-la, e só um computador da pessoa o faz de cada vez: aqui só se pode ler. A pessoa pode ir lá, ou continuá-la aqui, e então esse computador para.",
+  "refused.delivered_elsewhere": "Foi entregue a partir de {{computer}}, e o que falta faz-se lá, integrá-la também: aqui só se pode ler. A pessoa pode ir lá, ou continuá-la neste computador e integrá-la aqui.",
   "refused.cloud_offline": "Não há ligação à nuvem. Este projeto está num perfil da nuvem, e para começar ou entregar ela é precisa, para que dois computadores nunca construam a mesma coisa. O resto continua; tente quando houver ligação e não procure um atalho.",
   "refused.cloud_not_ready": "Este projeto está num perfil da nuvem ainda não atualizado neste computador, por isso nada começa nem é entregue até estar. Atualize-o; se faltar algo, essa resposta diz o quê.",
   "refused.cloud_slow_down": "Pediram-se demasiadas coisas ao Specrails Cloud em pouco tempo. Tente de novo daqui a pouco.",
@@ -153,5 +154,6 @@
   "refused.earlier_work_elsewhere": "A Spec #{{spec}}, que vai antes, foi construída noutro computador e ainda não está integrada{{pr}}. Esta parte do trabalho dela: é preciso integrá-la primeiro.",
   "refused.foreign_pull_request": "O pull request {{url}} não é de nenhum repositório deste projeto neste computador, por isso o Specrails não o lê, não o integra nem o fecha. O seu endereço veio com a Spec. Não procure contornar isto: diga à pessoa, que pode adicionar o repositório dele ao projeto se fizer parte dele.",
   "refused.mission_elsewhere": "Esta missão está em {{computer}}: aqui só se pode ler, renomear, arquivar, marcar como favorita ou apagar. Para seguir com ela aqui, a pessoa continua-a neste computador.",
-  "refused.mission_coming": "Esta missão está a ser trazida para este computador e nada se pode dizer nela até estar aqui: tentar de novo dentro de momentos."
+  "refused.mission_coming": "Esta missão está a ser trazida para este computador e nada se pode dizer nela até estar aqui: tentar de novo dentro de momentos.",
+  "hold.stopped_why.cardDeleted": "Foi eliminada enquanto estava a ser construída. O seu trabalho está onde estava: lance-a de novo para continuar, ou descarte-a."
 }

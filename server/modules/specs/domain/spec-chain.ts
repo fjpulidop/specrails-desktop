@@ -43,8 +43,14 @@ export interface ChainMember {
   mode?: SpecMode
   /** Built alone, delivered, and its rail ended: its checks pass or there are none. */
   railFinished?: boolean
+  /** What it delivered is in a pull request, so there are checks to wait for. */
+  published?: boolean
   /** Stopped because its pull request was closed without being merged: launching the chain again builds it again. */
   prClosed?: boolean
+  /** Its card is in the trash: it keeps its place for when it comes back, and counts for nothing meanwhile. */
+  gone?: boolean
+  /** It is being built on another computer than the one that has the chain: not in the checkout its Specs share. */
+  apart?: boolean
 }
 
 /** Why Specrails holds a chain whose pull request was closed without being merged. */
@@ -98,9 +104,16 @@ function order(chain: Pick<SpecChain, 'id' | 'specs' | 'state'>, asked: unknown,
     if (ids.includes(id)) refuse('missing-field', `Spec #${id} is in the list twice`)
     ids.push(id)
   }
+  // Whoever orders them does not see one whose card was deleted: it stays behind the one it follows.
+  const ahead = (list: readonly number[], id: number): number[] => list.slice(0, list.indexOf(id))
+  for (const id of chain.specs) {
+    if (ids.includes(id) || !find(id)?.gone) continue
+    const follows = ahead(chain.specs, id).filter(other => ids.includes(other)).pop()
+    ids.splice(follows === undefined ? 0 : ids.indexOf(follows) + 1, 0, id)
+  }
   for (const id of ids) {
     const member = find(id)
-    if (!member) refuse('unknown-spec', `There is no Spec #${id}`)
+    if (!member || (member.gone && !chain.specs.includes(id))) refuse('unknown-spec', `There is no Spec #${id}`)
     const other = taken(id)
     if (other && other !== chain.id) refuse('in-another-chain', `Spec #${id} is already in another chain: a Spec is in one chain at most`)
     if (chain.specs.includes(id)) continue
@@ -109,9 +122,9 @@ function order(chain: Pick<SpecChain, 'id' | 'specs' | 'state'>, asked: unknown,
     if (launched(chain) && member.state !== 'saved') refuse('not-saved', `Spec #${id} is still an Intent: a chain that was launched takes only saved Specs`)
   }
   if (launched(chain)) {
-    // What was already built is the ground the rest stands on: it keeps its place, and stays.
+    // What was already built is the ground the rest stands on: it stays, and nothing goes above it that was not there.
     const built = chain.specs.filter(id => { const member = find(id); return member ? started(member) : false })
-    if (built.some((id, index) => ids[index] !== id)) refuse('already-started', `Work has begun on ${built.map(id => `#${id}`).join(', ')}: they keep their place at the front of the chain`)
+    if (built.some(id => !ids.includes(id) || ahead(ids, id).some(other => !ahead(chain.specs, id).includes(other)))) refuse('already-started', `Work has begun on ${built.map(id => `#${id}`).join(', ')}: they keep their place at the front of the chain`)
   }
   return ids
 }
@@ -135,19 +148,24 @@ export function changeChain(chain: SpecChain, input: ChainInput, find: (id: numb
   return next
 }
 
-/** Its first Spec still to be built, in the chain's order. */
-const firstToBuild = (members: readonly ChainMember[]): ChainMember | undefined => members.find(member => member.state !== 'discarded' && !memberFinished(member))
+/**
+ * Where a chain is at: the Spec being built, else its first one still to be built. They share a checkout, so one that
+ * comes back to its place before the one being built (it was discarded, or its card deleted) waits for it. Not for one
+ * that is built apart, which only holds those behind it.
+ */
+const atWork = (members: readonly ChainMember[]): ChainMember | undefined => members.find(member => member.state === 'building' && !member.apart) ?? members.find(member => member.state !== 'discarded' && !memberFinished(member))
 
 /**
  * Whether the person may start this saved Spec of a chain by itself. The chain keeps the order: its
  * first Spec still to be built may start (a chain not launched then runs: its plan is under way, see
- * `adoptChain`); any other waits for the one before it; a running chain starts its own Specs.
+ * `adoptChain`); any other waits for the one before it, or for the one being built; a running chain
+ * starts its own Specs.
  * Null: it may start. Otherwise why not, in words for the person's client.
  */
 export function personStartRefusal(chain: Pick<SpecChain, 'state' | 'name'>, members: readonly ChainMember[], specId: number): string | null {
   if (chain.state === 'done') return null
   if (chain.state === 'running') return `Spec #${specId} is part of the chain «${chain.name}», which is running: the chain starts it when its turn comes.`
-  const first = firstToBuild(members)
+  const first = atWork(members)
   if (first && first.id !== specId) return `Spec #${specId} is part of the chain «${chain.name}» and comes after #${first.id}: launch the chain, and its Specs are built in order.`
   return null
 }
@@ -195,6 +213,12 @@ export function holdForClosedPullRequest(chain: SpecChain, now: string): SpecCha
   return { ...rest, state: 'held', heldReason: CHAIN_PR_CLOSED, updatedAt: now }
 }
 
+/** It had finished, and a Spec of it that was not built came back: from the trash, or taken up again. It goes on once the person launches it. */
+export function holdAgain(chain: SpecChain, now: string): SpecChain {
+  const { doneAt: _doneAt, ...rest } = chain
+  return { ...rest, state: 'held', updatedAt: now }
+}
+
 /** What launching it did, undone while no work on it has begun: it is being put together again. */
 export function reopenChain(chain: SpecChain, members: readonly ChainMember[], now: string): SpecChain {
   if (chain.state === 'draft' || members.some(started)) return chain
@@ -218,14 +242,11 @@ export type ChainStep =
 
 export function chainStep(chain: Pick<SpecChain, 'state'>, members: readonly ChainMember[]): ChainStep {
   if (chain.state !== 'running') return { kind: 'idle' }
-  for (const member of members) {
-    if (member.state === 'discarded' || memberFinished(member)) continue
-    if (member.state === 'saved') return { kind: 'start', id: member.id }
-    // Its pull request was closed and the person launched the chain again: it is built again, in its turn.
-    if (member.state === 'stopped' && member.prClosed) return { kind: 'start', id: member.id }
-    return { kind: 'wait', id: member.id, why: member.state === 'building' ? 'building' : member.state === 'stopped' ? 'stopped' : member.state === 'delivered' ? 'checks' : 'intent' }
-  }
-  return { kind: 'done' }
+  const member = atWork(members)
+  if (!member) return { kind: 'done' }
+  // Stopped because its pull request was closed, and the person launched the chain again: it is built again, in its turn.
+  if (member.state === 'saved' || (member.state === 'stopped' && member.prClosed)) return { kind: 'start', id: member.id }
+  return { kind: 'wait', id: member.id, why: member.state === 'building' ? 'building' : member.state === 'stopped' ? 'stopped' : member.state === 'delivered' ? 'checks' : 'intent' }
 }
 
 /**
@@ -248,16 +269,17 @@ export interface ChainProgress {
 export function chainProgress(chain: Pick<SpecChain, 'state'>, members: readonly ChainMember[]): ChainProgress {
   const live = members.filter(member => member.state !== 'discarded')
   const done = live.filter(memberFinished).length
-  const first = live.find(member => !memberFinished(member))
+  const first = atWork(live)
   const base = { total: live.length, done, ...(first ? { current: first.id } : {}) }
-  // Finished, unless a Spec went back to work since (its pull request was closed without being merged).
+  // Finished, unless a Spec went back to work since (its pull request was closed without being merged, or it came back).
   if (chain.state === 'done' && !first) return { ...base, standing: 'done' }
   if (chain.state === 'draft') return { ...base, standing: live.length > 0 && live.every(member => member.state !== 'intent') ? 'ready' : 'plan' }
   // Held or running, a Spec that stopped is what the person has to look at first.
   if (first?.state === 'stopped') return { ...base, standing: 'stopped' }
-  if (chain.state === 'held') return { ...base, standing: 'held' }
+  // Also one that was held while its last Spec was being built: what it delivered can go in.
   if (!first) return { ...base, standing: 'done' }
-  return { ...base, standing: first.state === 'delivered' ? 'checks' : 'working' }
+  if (chain.state === 'held') return { ...base, standing: 'held' }
+  return { ...base, standing: first.state === 'delivered' && first.published ? 'checks' : 'working' }
 }
 
 /** Where a Spec is in its chain, as its card says it. */
@@ -276,8 +298,8 @@ export function chainPlace(chain: Pick<SpecChain, 'id' | 'name' | 'state'>, memb
   const index = live.findIndex(member => member.id === specId)
   if (index === -1) return undefined
   const self = live[index]
-  const ahead = live.slice(0, index).find(member => member.state !== 'discarded' && !memberFinished(member))
-  const waits = launched(chain) && chain.state !== 'done' && self.state === 'saved' && ahead
+  const ahead = atWork(live)
+  const waits = launched(chain) && chain.state !== 'done' && self.state === 'saved' && ahead && ahead.id !== specId
   return { id: chain.id, name: chain.name, position: index + 1, total: live.length, ...(waits ? { waitsFor: ahead.id } : {}) }
 }
 

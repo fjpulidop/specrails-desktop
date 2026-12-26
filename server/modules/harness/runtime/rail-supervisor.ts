@@ -83,6 +83,8 @@ export interface RailPorts {
   chainMoved?(projectId: string, chain: SpecChain): void
   /** Where a pull request stands: merged, closed without being merged, open, or not known (a reading that failed). */
   pullRequest(projectId: string, prUrl: string): Promise<'merged' | 'closed' | 'open' | 'unknown'>
+  /** Whether what a Spec delivered on a branch of this computer, where there is no remote, is in the branch it goes into. One answer for each. */
+  branches?(projectId: string, record: SpecRecord): Promise<Array<'merged' | 'open' | 'unknown'>>
   changed(projectId: string, change: SpecChange): void
   /**
    * The supervisor did something on a rail that changes where it stands (it started, waits, was
@@ -268,7 +270,7 @@ export async function superviseRails(ports: RailPorts, onlyWaiting = false): Pro
         const again = decide(false)
         if (again.kind === 'finish') action = again
       }
-      state = { ...state, finished: true, waiting: undefined, log: log(action.why === 'passing' ? 'finished' : action.why === 'budget' ? 'ended-budget' : action.why === 'mission' ? 'ended-mission' : 'ended-failure', undefined, action.why === 'passing' ? undefined : ci?.state) }
+      state = { ...state, finished: true, waiting: undefined, log: log(action.why === 'passing' ? 'finished' : action.why === 'budget' ? 'ended-budget' : action.why === 'mission' ? 'ended-mission' : 'ended-failure', undefined, action.why === 'passing' && ci?.state !== 'none' ? undefined : ci?.state) }
     }
     const said = state.log.at(-1)
     states.set(rail, state)
@@ -285,21 +287,23 @@ export function deliveredPullRequests(record: Pick<SpecRecord, 'delivery'>): str
   return [...new Set([record.delivery?.prUrl, ...(record.delivery?.pullRequests ?? []).map(item => item.prUrl)].filter((url): url is string => !!url))]
 }
 /**
- * A delivered Spec whose pull requests were all merged is closed: its work is in. One whose pull request was
- * closed without being merged stops (`prClosed`): its work did not go in, and the person launches it again or
- * discards it instead of it waiting forever. Every delivered Spec this computer has is looked at, live or on a
- * rail, and far less often than the rails. A reading that fails changes nothing.
+ * A delivered Spec whose pull requests were all merged is closed: its work is in. So is one that stayed on a
+ * branch of this computer, once the person brought it in by hand. One whose pull request was closed without
+ * being merged stops (`prClosed`): its work did not go in, and the person launches it again or discards it
+ * instead of it waiting forever. Every delivered Spec this computer has is looked at, live or on a rail, and
+ * far less often than the rails. A reading that fails changes nothing.
  */
-export async function closeMergedSpecs(ports: Pick<RailPorts, 'projects' | 'pullRequest' | 'changed' | 'chainMoved'>): Promise<Array<{ projectId: string; id: number; state: 'closed' | 'stopped' }>> {
+export async function closeMergedSpecs(ports: Pick<RailPorts, 'projects' | 'pullRequest' | 'branches' | 'changed' | 'chainMoved'>): Promise<Array<{ projectId: string; id: number; state: 'closed' | 'stopped' }>> {
   const settled: Array<{ projectId: string; id: number; state: 'closed' | 'stopped' }> = []
   for (const { projectId, env } of ports.projects()) {
     const looked = lookedAfter(env)
     for (const record of listSpecRecords(env.projectHome)) {
       if (record.state !== 'delivered' || !buildsHere(env, { spec: record.id })) continue
-      const urls = deliveredPullRequests(record)
-      if (!urls.length || !looked(record)) continue
-      const states: string[] = []
+      const urls = deliveredPullRequests(record), stayed = record.delivery?.pullRequests?.some(({ local }) => local)
+      if (!(urls.length || stayed) || !looked(record)) continue
+      const states: string[] = stayed ? await ports.branches?.(projectId, record).catch(() => ['unknown']) ?? ['unknown'] : []
       for (const url of urls) states.push(await ports.pullRequest(projectId, url).catch(() => 'unknown'))
+      if (!states.length) continue
       const next = states.every(state => state === 'merged') ? 'closed' as const : states.includes('closed') && !states.includes('unknown') ? 'stopped' as const : null
       // It may have moved while GitHub was asked, or be another computer's by now: only a Spec that is still delivered, here, changes.
       if (!next || !buildsHere(env, { spec: record.id })) continue

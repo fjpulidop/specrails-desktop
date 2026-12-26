@@ -29,6 +29,11 @@
     "report": "Informar de un problema",
     "dismiss": "Descartar"
   },
+  "stoppedDialog": {
+    "title": "El servidor local se ha detenido",
+    "message": "El servidor local se detuvo de forma inesperada ({{exit}}) y Specrails ha dejado de reiniciarlo para no ocultar un problema. Tus proyectos guardados siguen en el disco.\n\nElige «{{retry}}» para arrancarlo ahora, o sal de Specrails y vuelve a abrirlo. Cuando esté en marcha, {{report}} recoge lo que pasó.\n\nRegistros: {{logs}}",
+    "failed": "El servidor local no ha podido arrancar: {{error}}. Sal de Specrails y vuelve a abrirlo; si no basta, instálalo de nuevo. Tus proyectos guardados siguen en el disco.\n\nRegistros: {{logs}}"
+  },
   "restarting": "El servidor local se detuvo. Reiniciándolo…",
   "responsiveness": {
     "title": "Capacidad de respuesta",

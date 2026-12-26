@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next'
 import i18n from '../../../lib/i18n'
 import { ownershipWords } from '../../cloud-profiles/lib/cloud-words'
 import type { NotStartedWhy } from './spec-record'
+import type { NotDelivered } from './spec-record-api'
 
 /** What a refusal says, in the person's language, when it is one of those the app knows how to put. Null: any other. `said`: the server's own words. */
 export function refusalWords(t: TFunction<never>, code: string, details: readonly string[], said: string): string | null {
@@ -10,6 +11,8 @@ export function refusalWords(t: TFunction<never>, code: string, details: readonl
     case 'closed-before-start': return t('specPanel:errors.closedBeforeStart')
     // How much fits comes only in what the server says.
     case 'too-long': { const most = /(\d+) characters/.exec(said)?.[1]; return most ? t('specPanel:errors.tooLong', { most: Number(most).toLocaleString(i18n.language) }) : null }
+    // Something moved since they looked: the row they pressed is read again, and says what.
+    case 'not-mergeable': return t('specPanel:errors.notMergeable')
     // A Spec that does not say where it is built: which ones; they choose on the Spec.
     case 'no-repository': return details.length ? t('specPanel:errors.noRepository', { count: details.length, specs: details.map((id) => `#${id}`).join(', ') }) : t('specPanel:errors.noGitRepository')
     default: return ownershipWords(t, code, details, said)
@@ -17,3 +20,18 @@ export function refusalWords(t: TFunction<never>, code: string, details: readonl
 }
 /** Why a building could not start: as it came, when the app has no words of its own for it. */
 export const notStartedWords = (t: TFunction<never>, { reason, code = '', details = [] }: NotStartedWhy): string => refusalWords(t, code, details, reason) ?? reason
+
+/** Why the gate did not let a delivery through: as it came, when the app has no words of its own for it. */
+export function notDeliveredWords(t: TFunction<never>, { why, reason, refs = [], findings = [] }: NotDelivered): string {
+  const ids = findings.map(({ id }) => id), about = (named: readonly string[]) => ({ count: named.length, refs: named.join(', ') })
+  switch (why) {
+    case 'amendments': return t('specPanel:gaps.amendment', about(refs))
+    case 'no-proof': return t('specPanel:gaps.proof', about(refs))
+    case 'not-accepted': return t('specPanel:gaps.notAccepted', about(refs))
+    case 'findings': return t('specPanel:gaps.findings', about(ids))
+    case 'no-reviews-left': return t('specPanel:tasks.findings.title', { count: ids.length, ids: ids.join(', ') })
+    case 'asked-since': case 'not-shown': return t(`specPanel:deliver.why.${why}`, about(refs))
+    case 'checks-fail': case 'cannot-run': case 'not-finished': case 'changed-meanwhile': return t(`specPanel:deliver.why.${why}`)
+    default: return reason
+  }
+}

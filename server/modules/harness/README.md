@@ -55,6 +55,10 @@ Specrails' own and not the agent's, and the tools the agent calls to reach them.
   work goes out as a draft with them in sight; with the person present, it is theirs
   to decide. Also `stop` (a rail ends without a delivery, with its reason) and
   `takeBackDelivery`.
+- [runtime/spec-merge.ts](runtime/spec-merge.ts): merging what a Spec, or a chain, delivered,
+  when the person asks: whether each pull request can be merged now, or each branch where the
+  repository has no remote, and what its agent can be asked to put right first. What is merged is
+  what was delivered: a branch that moved on since (`undelivered`) waits for its next delivery.
 - [runtime/left-apart.ts](runtime/left-apart.ts): what the app being built writes in the checkout while the person
   tries it is nobody's work. What changed while the agent did nothing (its actions are in the
   [audit](../audit/README.md)) stays where it is and out of what is verified, reviewed and delivered, and the answer
@@ -80,7 +84,9 @@ Specrails' own and not the agent's, and the tools the agent calls to reach them.
   runs has ended. What such a rail had delivered stays delivered, and when its checks fail
   it is over (`ended-mission`). Launched again, a new mission builds it, with the provider,
   model and effort of the one it had (else its chain's, else the project's provider, which
-  also takes over when that one cannot be used on this computer). `unreachable`
+  also takes over when that one cannot be used on this computer). Deleting the card of what
+  is being built stops it at once, whoever deletes it (`cardDeleted`), and so does discarding
+  its Spec, as when the person stops it. `unreachable`
   ([runtime/rail-ports.ts](runtime/rail-ports.ts)) says of any mission whether somebody can
   be spoken to in it: the same rule decides whether an agent is offered to put a pull
   request right before a merge.
@@ -145,7 +151,10 @@ Specrails' own and not the agent's, and the tools the agent calls to reach them.
   Spec when the one before it has finished, on the branch the chain shares, ending in
   one pull request. A Spec that stopped holds the ones behind it. Once that pull request
   is merged it takes nothing more: what comes after opens another one, from a branch name
-  the chain has not delivered on, whichever computer did.
+  the chain has not delivered on, whichever computer did. A Spec whose card is in the trash
+  keeps its place in the chain and counts for nothing until it comes back; what it had
+  delivered is still on the branch they share. One that comes back to a chain that had
+  finished holds it: nothing starts until the person launches it again.
 - [runtime/checkout-release.ts](runtime/checkout-release.ts): a day after a Spec is
   over, its checkouts are taken off the disk unless another Spec still needs them.
   Uncommitted work goes to a branch of its own first, so nothing is lost.
@@ -236,7 +245,10 @@ One gesture accepts an Intent, saves it and, when they say so, starts its buildi
   that a yes would take with it and writes nothing: the preview of whoever asks before doing it.
 - [runtime/kept-agreements.ts](runtime/kept-agreements.ts): a yes to what nobody has read yet, or is being read, is
   answered at once (`kept`), waits here and goes on by itself when the reading ends, unless by then it says something
-  else or something of it is theirs to answer. No window has to stay open for it, and it is written down: if Specrails
+  else or something of it is theirs to answer. When it could not be read for something that passes (`why` in the reading:
+  no connection, its usage limit used up, its service failing, no session) the yes stays and it is read again (`again`),
+  each time after longer; a service that fails may have been paid each time, and after an hour of it the yes is over.
+  No window has to stay open for it, and it is written down: if Specrails
   closes first, `goOnWithKept` takes it up on opening, in a cloud profile once this computer knows what the others did.
   The standing of a Spec (`build/state`) and the view of a chain say it, and taking it back lets go of it.
 - [runtime/presses.ts](runtime/presses.ts): each press goes with a name of its own (`press`), the same however many
@@ -323,6 +335,9 @@ every question it is asked answers yes at once.
   that fails, or that loses the turn half-way, removes the checkouts it made.
 - What cannot be undone (a push, a merge, closing a pull request) confirms the turn right
   before it, each time. What writes the record is refused by `changeSpec`.
+- What another computer delivered can be looked at here, and `MergeView.elsewhere` says whose
+  it is: it is merged there, or here once this one goes on with it. A change of it is refused
+  with `delivered-elsewhere`; `built-elsewhere` is only of what is not delivered.
 - The address of a pull request comes with the record, so it is asked first whether it is
   of a repository of the project here ([`pr-repository.ts`](../delivery/runtime/pr-repository.ts)).
   One that is not is `foreign`: it is not read, merged, closed or written, the refusal is

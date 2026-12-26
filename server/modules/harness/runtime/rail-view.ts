@@ -9,7 +9,7 @@ import { activeCriteria, unprovenCriteria, type SpecRecord, type SpecStop } from
 import { specRules } from '../../specs/runtime/spec-records'
 import { listSpecRecords } from '../../specs/runtime/spec-record-store'
 import { proofsNotAccepted, type BuildEnv } from './build-service'
-import { lookedAfter, readRailState, type ConversationFacts, type RailLogLine, type RailState } from './rail-supervisor'
+import { deliveredPullRequests, lookedAfter, readRailState, type ConversationFacts, type RailLogLine, type RailState } from './rail-supervisor'
 
 /** Where a rail stands, in the order a person cares: what needs them first, what is over last. */
 export type RailStanding = 'stopped' | 'working' | 'delivering' | 'paused-quota' | 'paused-network' | 'paused-limit' | 'queued' | 'watching-ci' | 'delivered'
@@ -70,17 +70,18 @@ export const onRail = (record: Pick<SpecRecord, 'mode' | 'state'>): boolean => r
  * Where a rail stands. `delivering`: its delivery is running right now. `limitSpent`: a spending limit of
  * the project or the app is used up, so the supervisor gives the rail nothing new until it resets.
  */
-export function railStanding(record: Pick<SpecRecord, 'state'>, rail: Pick<RailState, 'started' | 'finished'> | undefined, usage: Pick<SpecUsage, 'turnLive' | 'held'> | undefined, delivering: boolean, limitSpent = false): RailStanding {
+export function railStanding(record: Pick<SpecRecord, 'state' | 'delivery'>, rail: Pick<RailState, 'started' | 'finished'> | undefined, usage: Pick<SpecUsage, 'turnLive' | 'held'> | undefined, delivering: boolean, limitSpent = false): RailStanding {
   if (record.state === 'stopped') return 'stopped'
   if (delivering) return 'delivering'
   if (usage?.held === 'quota') return 'paused-quota'
   if (usage?.held === 'network') return 'paused-network'
   if (limitSpent && !usage?.turnLive && !rail?.finished) return 'paused-limit'
-  if (record.state === 'delivered') return rail?.finished ? 'delivered' : usage?.turnLive ? 'working' : 'watching-ci'
+  // With no pull request there are no checks to watch: only the supervisor is left to write that it is over.
+  if (record.state === 'delivered') return rail?.finished ? 'delivered' : usage?.turnLive ? 'working' : deliveredPullRequests(record).length ? 'watching-ci' : 'delivered'
   return rail?.started ? 'working' : 'queued'
 }
 /** The same of a rail that another computer has, as that one says. One that is not seen any more neither works nor follows its pull request: it waits for its connection. */
-export function railStandingThere(record: Pick<SpecRecord, 'state'>, rail: Pick<RailState, 'started' | 'finished'> | undefined, { there, gone }: ToldOfSpec): RailStanding {
+export function railStandingThere(record: Pick<SpecRecord, 'state' | 'delivery'>, rail: Pick<RailState, 'started' | 'finished'> | undefined, { there, gone }: ToldOfSpec): RailStanding {
   const standing = railStanding(record, rail, there ? { turnLive: !!there.workingSince, held: there.held ?? 'no' } : undefined, !!there?.delivering, !!there?.limitSpent)
   return gone && (standing === 'working' || standing === 'watching-ci') ? 'paused-network' : standing
 }

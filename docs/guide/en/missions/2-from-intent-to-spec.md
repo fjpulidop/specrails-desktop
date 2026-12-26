@@ -54,7 +54,7 @@ Saying it in the conversation counts too: “go ahead”, “leave it to build a
 
 ## What Auto Check does
 
-Auto Check is a second reader, which has not seen your conversation. It reads the Intent as an agent that had to build it alone would, and marks what is vague, what no criterion covers and what it would have to guess. The agent of your mission answers what your project already answers and corrects the rest; what only you know becomes a question on the card. It reads twice at most, and the second time only what changed. If the Intent cannot be read, the card says so and offers **Try again**.
+Auto Check is a second reader, which has not seen your conversation. It reads the Intent as an agent that had to build it alone would, and marks what is vague, what no criterion covers and what it would have to guess. The agent of your mission answers what your project already answers and corrects the rest; what only you know becomes a question on the card. It reads twice at most, and the second time only what changed. If the Intent cannot be read, the card says why and offers **Try again**. When it is something that passes, such as having no connection, the yes you have given stays: it is tried again by itself, and then it goes ahead.
 
 What it settled is at the end of the card, under **Auto Check**. If it would still change something, choose **Use it**, **Let the agent sort it out** or **It is fine as it is**. You can also say yes with that pending. If something comes up while your yes waits for the reading, the card shows it to you first and asks for a second press.
 

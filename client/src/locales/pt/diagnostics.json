@@ -29,6 +29,11 @@
     "report": "Reportar um problema",
     "dismiss": "Dispensar"
   },
+  "stoppedDialog": {
+    "title": "O servidor local parou",
+    "message": "O servidor local parou inesperadamente ({{exit}}) e o Specrails deixou de o reiniciar para não esconder um problema. Os seus projetos guardados continuam no disco.\n\nEscolha «{{retry}}» para o iniciar agora, ou saia do Specrails e volte a abri-lo. Quando estiver a funcionar, {{report}} reúne o que aconteceu.\n\nRegistos: {{logs}}",
+    "failed": "Não foi possível iniciar o servidor local: {{error}}. Saia do Specrails e volte a abri-lo; se não bastar, instale-o de novo. Os seus projetos guardados continuam no disco.\n\nRegistos: {{logs}}"
+  },
   "restarting": "O servidor local parou. A reiniciar…",
   "responsiveness": {
     "title": "Capacidade de resposta",

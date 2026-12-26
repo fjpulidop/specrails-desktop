@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '../../../../../test-utils'
+import { act, fireEvent, render, screen, waitFor, within } from '../../../../../test-utils'
 
 vi.mock('../../../../../hooks/useSharedWebSocket', () => ({ useSharedWebSocket: () => ({ registerHandler: vi.fn(), unregisterHandler: vi.fn(), connectionStatus: 'connected' }) }))
 const notifyError = vi.fn()
@@ -297,7 +297,7 @@ describe('a Spec that is being built, in the panel', () => {
     specStandingStore.reset()
     // The agent put R11 right since: the delivery opened one more check, so it is delivered again, not "with findings".
     const { calls } = await panel(delivered(), (call) => call.path.endsWith('/build/deliver') ? { body: { delivered: true } } : undefined)
-    expect(screen.getAllByTestId('spec-task-redeliver').at(-1)).toHaveTextContent('There is work since the delivery that is not in the pull request yet.')
+    expect(screen.getAllByTestId('spec-task-redeliver').at(-1)).toHaveTextContent('There is work since the delivery that is not part of it yet.')
     fireEvent.click(screen.getAllByTestId('spec-redeliver').at(-1)!)
     await waitFor(() => expect(calls).toHaveLength(1))
     expect(calls[0]).toMatchObject({ method: 'POST', path: '/tickets/7/build/deliver', body: { byPerson: true } })
@@ -317,6 +317,28 @@ describe('a Spec that is being built, in the panel', () => {
     await waitFor(() => expect(notifyError).toHaveBeenCalledWith('It was not delivered', expect.objectContaining({ detail: 'The pull request could not be opened.' })))
   })
 
+  it('says that it is ready while it waits for their go-ahead, and not that it is being built', async () => {
+    await panel(building({}, { gaps: [] }))
+    expect(screen.getByTestId('spec-panel-state')).toHaveTextContent('Ready to deliver')
+    specStandingStore.reset()
+    await panel(building({}, { gaps: [{ kind: 'review', text: '' }] }))
+    expect(screen.getAllByTestId('spec-panel-state').at(-1)).toHaveTextContent('Being built')
+  })
+
+  it('says that Specrails does not answer, and not what the browser says of it', async () => {
+    await panel(building({}, { gaps: [] }))
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch') }))
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    fireEvent.click(screen.getAllByTestId('spec-deliver').at(-1)!)
+    await waitFor(() => expect(notifyError).toHaveBeenCalledWith('That could not be done', expect.objectContaining({ detail: 'Specrails is not answering. Try again.' })))
+  })
+
+  it('says why it was not delivered in the person’s words, not in the ones its agent reads', async () => {
+    await panel(building({}, { gaps: [] }), (call) => call.path.endsWith('/build/deliver') ? { body: { delivered: false, step: 'verification', why: 'checks-fail', reason: 'The verification does not pass: something fails because of the change.' } } : undefined)
+    fireEvent.click(screen.getAllByTestId('spec-deliver').at(-1)!)
+    await waitFor(() => expect(notifyError).toHaveBeenCalledWith('It was not delivered', expect.objectContaining({ detail: 'Something fails because of this change. The last verification says what.' })))
+  })
+
   it('hands a rail back to the person, and a live build to a rail', async () => {
     const { calls } = await panel(building({ mode: 'alone' }, { standing: 'working', usage: { workedMs: 1000, spentUsd: null, turns: 1, turnLive: true, held: 'no' } }), undefined, 'conv-1')
     expect(screen.getByTestId('spec-panel-state')).toHaveTextContent('Working alone')
@@ -329,7 +351,7 @@ describe('a Spec that is being built, in the panel', () => {
 
 describe('a saved Spec of a chain, in the panel', () => {
   const member = (id: number, state: string, finished = false) => ({ id, title: `Spec ${id}`, state, criteria: { total: 1, proven: 0 }, finished })
-  const chain = (state: string, members: unknown[]) => ({ id: 'K3', name: 'Tetris 3D', state, standing: state === 'running' ? 'working' : 'ready', total: members.length, done: 0, createdAt: '', updatedAt: '', members })
+  const chain = (state: string, members: Array<ReturnType<typeof member>>) => ({ id: 'K3', name: 'Tetris 3D', state, standing: state === 'running' ? 'working' : 'ready', current: members.find(({ finished }) => !finished)?.id, total: members.length, done: 0, createdAt: '', updatedAt: '', members })
   const withChains = (chains: unknown[]) => (call: Call) => call.path.endsWith('/spec-chains') ? { body: { chains } } : undefined
 
   it('offers to build the first one of a chain not launched, saying that the chain then gets going', async () => {
@@ -354,6 +376,14 @@ describe('a saved Spec of a chain, in the panel', () => {
 })
 
 describe('a Spec that stopped or was delivered, in the panel', () => {
+  it.each([
+    ['passed', {}, 'Delivered and its checks pass: the rail is over.'],
+    ['there were none', { checks: 'none' }, 'Delivered, and there are no checks to wait for: the rail is over.'],
+  ])('says of its checks, once the rail is over, what became of them: %s', async (_name, over, words) => {
+    await panel(standingOf(specRecord({ state: 'delivered', mode: 'alone', delivery: { deliveredAt: '', commits: ['c'] } }), { supervisor: { log: [{ at: new Date().toISOString(), code: 'finished', ...over }] } }))
+    expect(screen.getByTestId('spec-supervisor')).toHaveTextContent(words)
+  })
+
   it('names the rule that stopped it and offers to take it up, relaunch it or discard it', async () => {
     const stopped = standingOf(specRecord({ state: 'stopped', mode: 'alone', stop: { rule: 'budget', reason: 'The 240 minutes of work set for this Spec are used up.', at: '' } }), { supervisor: { log: [{ at: new Date().toISOString(), code: 'stopped', detail: 'budget: …' }] } })
     const { calls } = await panel(stopped, undefined, 'conv-1')
@@ -379,7 +409,7 @@ describe('a Spec that stopped or was delivered, in the panel', () => {
   })
 
   it('links a delivery’s pull request and says when the work stayed on a local branch', async () => {
-    await panel(standingOf(specRecord({ state: 'delivered', mode: 'alone', delivery: { deliveredAt: '', commits: ['c'], withOpenFindings: true, pullRequests: [{ repositoryId: 'app', branch: 'spec/7-export', prUrl: 'https://example.test/pr/1' }, { repositoryId: 'docs', branch: 'spec/7-export', local: true }] } }), { standing: 'delivered' }))
+    await panel(standingOf(specRecord({ state: 'closed', mode: 'alone', delivery: { deliveredAt: '', commits: ['c'], withOpenFindings: true, pullRequests: [{ repositoryId: 'app', branch: 'spec/7-export', prUrl: 'https://example.test/pr/1' }, { repositoryId: 'docs', branch: 'spec/7-export', local: true }] } }), { standing: 'delivered' }))
     expect(screen.getByTestId('spec-panel-pr')).toHaveTextContent('Pull request')
     expect(screen.getByTestId('spec-delivery-notes')).toHaveTextContent('This repository has no remote: the work is committed on the branch spec/7-export.')
     expect(screen.getByTestId('spec-delivery-notes')).toHaveTextContent('Delivered with review findings that still block.')
@@ -424,10 +454,25 @@ describe('a Spec that stopped or was delivered, in the panel', () => {
       expect(screen.getByTestId('spec-task-stopped')).toHaveTextContent('Launch it again to open a new one, or discard it.')
     })
 
-    it.each([['missionElsewhere', 'Its mission is on another computer', 'go on with the mission here first'], ['missionArchived', 'Its mission is archived', 'restore the mission and launch the Spec again']] as const)('tells a Spec stopped because nobody can go on in its mission (%s), and what to do about it', async (rule, name, advice) => {
+    it.each([['missionElsewhere', 'Its mission is on another computer', 'go on with the mission here first'], ['missionArchived', 'Its mission is archived', 'restore the mission and launch the Spec again'], ['cardDeleted', 'It was deleted', 'launch it again to go on with it']] as const)('tells a Spec stopped because nobody can go on in its mission, or because it was deleted (%s), and what to do about it', async (rule, name, advice) => {
       await panel(standingOf(specRecord({ state: 'stopped', mode: 'alone', stop: { rule, reason: 'Its mission goes on in Tower.', at: '' } })))
       expect(screen.getByTestId('spec-task-stopped')).toHaveTextContent(`Stopped by: ${name}`)
       expect(screen.getByTestId('spec-task-stopped')).toHaveTextContent(advice)
+    })
+
+    it('offers nothing to merge while another computer has what it delivered, until this one goes on with it', async () => {
+      let isHere = false, reads = 0
+      await panel(delivered(), (call) => {
+        if (call.path !== '/tickets/7/build/merge') return undefined
+        reads++
+        return { body: { merge: { state: 'ready', ...(isHere ? {} : { elsewhere: 'Studio' }), pullRequests: [pr('ready')] } } }
+      })
+      await waitFor(() => expect(reads).toBe(1))
+      await act(async () => { await Promise.resolve() })
+      expect(screen.queryByTestId('spec-merge')).not.toBeInTheDocument()
+      isHere = true
+      act(() => { specStandingStore.apply('p1', 7, standingOf({ ...delivered().record, updatedAt: '2026-12-25T10:00:00.000Z' })) })
+      expect(await screen.findByTestId('spec-merge')).toHaveTextContent('#28 can be merged into main')
     })
 
     it('says why it cannot be merged yet, and keeps the button off', async () => {
@@ -509,6 +554,85 @@ describe('a Spec that stopped or was delivered, in the panel', () => {
       expect(toastSuccess).not.toHaveBeenCalled()
     })
 
+    describe('where there is no remote, and it stayed on a branch of this computer', () => {
+      const BRANCH = 'feat/7-export', COMMAND = `git -C /work/shop merge ${BRANCH}`
+      const branch = (state: string, over: Record<string, unknown> = {}) => ({ repositoryId: 'app', repository: 'shop', branch: BRANCH, base: 'main', state, headSha: 'a'.repeat(40), files: [], command: COMMAND, ...over })
+      const stayed = () => delivered({ delivery: { deliveredAt: '', commits: ['c'], pullRequests: [{ repositoryId: 'app', branch: BRANCH, local: true }] } })
+      const rowOf = async (view: Record<string, unknown>) => {
+        await panel(stayed(), (call) => call.path === '/tickets/7/build/merge' ? { body: { merge: { pullRequests: [], ...view } } } : undefined)
+        return screen.findByTestId('spec-merge')
+      }
+
+      it('names the branch and where it goes, and brings it in with one press that publishes nothing', async () => {
+        const { calls } = await panel(stayed(), (call, now) => {
+          if (call.path !== '/tickets/7/build/merge') return undefined
+          if (call.method === 'GET') return { body: { merge: { state: 'ready', pullRequests: [], branches: [branch('ready')] } } }
+          now.current = standingOf(specRecord({ ...now.current.record, state: 'closed' }))
+          return { body: { merged: [BRANCH], queued: [], closed: [7], merge: { state: 'merged', pullRequests: [], branches: [branch('merged')] } } }
+        })
+        const row = await screen.findByTestId('spec-merge')
+        expect(row).toHaveTextContent(`${BRANCH} can be merged into main`)
+        expect(within(row).getByTestId('spec-merge-detail')).toHaveTextContent('This repository has no remote, so it goes in here, on this computer.')
+        expect(row).not.toHaveTextContent('GitHub')
+        expect(within(row).queryByTestId('spec-merge-command')).not.toBeInTheDocument()
+        // Said once.
+        expect(screen.queryByTestId('spec-delivery-notes')).not.toBeInTheDocument()
+        fireEvent.click(within(row).getByTestId('spec-merge-action'))
+        const confirm = await screen.findByTestId('spec-merge-confirm')
+        expect(confirm).toHaveTextContent('Nothing is published.')
+        fireEvent.click(within(confirm).getByRole('button', { name: 'Merge' }))
+        await waitFor(() => expect(calls).toEqual([{ method: 'POST', path: '/tickets/7/build/merge', body: {} }]))
+        await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith(`${BRANCH} merged into main.`))
+      })
+
+      it('says which files are in conflict, asks its agent to resolve them, and has the command to do it by hand', async () => {
+        const writeText = vi.fn(async () => undefined)
+        vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+        const row = await rowOf({ state: 'waiting', reason: 'conflict', resolver: 7, branches: [branch('conflict', { files: ['a.ts', 'b.ts', 'c.ts', 'd.ts', 'e.ts'] })] })
+        expect(within(row).getByTestId('spec-merge-detail')).toHaveTextContent('It conflicts with main in a.ts, b.ts, c.ts +2.')
+        expect(within(row).getByTestId('spec-merge-action')).toHaveTextContent('Resolve conflicts')
+        expect(within(row).getByTestId('spec-merge-command')).toHaveTextContent(COMMAND)
+        fireEvent.click(within(row).getByRole('button', { name: 'Copy' }))
+        await waitFor(() => expect(writeText).toHaveBeenCalledExactlyOnceWith(COMMAND))
+        expect(await within(row).findByRole('button', { name: 'Copied' })).toBeInTheDocument()
+        vi.unstubAllGlobals()
+      })
+
+      it.each([
+        ['uncommitted', { files: ['app.ts'], command: undefined }, 'You have uncommitted changes in files it changes too: app.ts.'],
+        ['busy', { command: undefined }, 'A merge or a rebase is halfway in that repository.'],
+        ['undelivered', {}, 'The branch has commits made after the delivery.'],
+        ['gone', { command: undefined }, 'One of the two branches is not there any more.'],
+        ['unknown', {}, 'Git could not say whether it goes in without conflicts.'],
+      ] as const)('waits, and says what it waits for: %s', async (state, over, words) => {
+        const row = await rowOf({ state: 'waiting', reason: state, branches: [branch(state, over)] })
+        expect(row).toHaveTextContent(`${BRANCH} cannot be merged yet`)
+        expect(within(row).getByTestId('spec-merge-detail')).toHaveTextContent(words)
+        expect(within(row).getByTestId('spec-merge-action')).toBeDisabled()
+        expect(!!within(row).queryByTestId('spec-merge-command')).toBe(!('command' in over))
+      })
+
+      it('with several repositories, says in which one', async () => {
+        const row = await rowOf({ state: 'waiting', reason: 'busy', branches: [branch('ready'), branch('busy', { repositoryId: 'api', repository: 'billing' })] })
+        expect(row).toHaveTextContent(`${BRANCH} cannot be merged yet`)
+        expect(within(row).getByTestId('spec-merge-detail')).toHaveTextContent('billing: A merge or a rebase is halfway')
+      })
+    })
+
+    it('says in the person’s words that what they pressed can no longer be merged, and reads why', async () => {
+      let state = 'ready'
+      await panel(delivered(), (call) => {
+        if (call.path !== '/tickets/7/build/merge') return undefined
+        if (call.method === 'GET') return { body: { merge: { state: state === 'ready' ? 'ready' : 'waiting', ...(state === 'ready' ? {} : { reason: state }), pullRequests: [pr(state)] } } }
+        state = 'conflict'
+        return { status: 409, body: { error: 'not-mergeable', detail: 'It cannot be merged yet: conflict.', details: ['conflict'] } }
+      })
+      fireEvent.click(within(await screen.findByTestId('spec-merge')).getByTestId('spec-merge-action'))
+      fireEvent.click(within(await screen.findByTestId('spec-merge-confirm')).getByRole('button', { name: 'Merge' }))
+      await waitFor(() => expect(notifyError).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ detail: 'It cannot be merged as it is now. The Spec says why.' })))
+      await waitFor(() => expect(screen.getByTestId('spec-merge-detail')).toHaveTextContent('It conflicts with main.'))
+    })
+
     const chainWith = (over: Record<string, unknown>) => ({ id: 'K1', name: 'Synthwave', state: 'running', standing: 'checks', total: 2, done: 1, createdAt: '', updatedAt: '', members: [{ id: 6, title: 'x', state: 'delivered', criteria: { total: 1, proven: 1 }, finished: true }, { id: 7, title: 'y', state: 'delivered', criteria: { total: 1, proven: 1 }, finished: false }], ...over })
 
     it('on a Spec of a chain, says it is merged with its chain until every Spec of it finished', async () => {
@@ -516,6 +640,18 @@ describe('a Spec that stopped or was delivered, in the panel', () => {
       expect(await screen.findByTestId('spec-merge-with-chain')).toHaveTextContent('It is merged with its chain “Synthwave” once every Spec of it has finished.')
       expect(screen.queryByTestId('spec-merge')).not.toBeInTheDocument()
       expect(calls).toEqual([])
+    })
+
+    it('on a Spec of a finished chain with no remote, brings in the branch that all of them share', async () => {
+      const branch = { repositoryId: 'app', repository: 'shop', branch: 'feat/6-7', base: 'main', state: 'ready', headSha: 'a'.repeat(40), files: [], command: 'git merge feat/6-7' }
+      await panel(delivered({ delivery: { deliveredAt: '', commits: ['c'], pullRequests: [{ repositoryId: 'app', branch: 'feat/6-7', local: true }] } }), (call) => {
+        if (call.path.endsWith('/spec-chains')) return { body: { chains: [chainWith({ state: 'done', standing: 'done', done: 2 })] } }
+        return call.path === '/spec-chains/K1/merge' ? { body: { merge: { state: 'ready', chain: 'K1', pullRequests: [], branches: [branch] } } } : undefined
+      })
+      const row = await screen.findByTestId('spec-merge')
+      expect(within(row).getByTestId('spec-merge-chain')).toHaveTextContent('With its chain “Synthwave”: one branch for all its Specs.')
+      expect(row).toHaveTextContent('feat/6-7 can be merged into main')
+      expect(screen.queryByTestId('spec-merge-with-chain')).not.toBeInTheDocument()
     })
 
     it('on a Spec of a finished chain, merges the chain\'s pull request from there', async () => {

@@ -26,4 +26,4 @@ Passa il puntatore sulla ricevuta per la sua spiegazione. Una risposta successiv
 
 Scrivi **/** all’inizio della casella del messaggio per i comandi: `/model`, `/effort`, `/plan`, `/compact` (o `/fresh`), `/interrupt`, `/steer`, `/queue`, `/cost` e `/help`. Qualsiasi altro testo che inizia con **/** viene inviato all’agente così come l’hai scritto. Scrivi **@** per menzionare un file o una Spec: `@spec:` e `@file:` restringono l’elenco, e basta che le lettere siano in ordine (`@agcomp` trova `AgentComposer.tsx`).
 
-Mentre l’agente lavora, ogni chiamata a uno strumento compare come una riga con la sua durata; selezionala per vedere l’intero input e output. Le modifiche ai file mostrano i cambiamenti in linea.
+Mentre l’agente lavora, quello che scrive compare mentre lo scrive, e quello che fa tra un testo e l’altro sta in una sola riga: che cosa ha letto, eseguito e modificato, e quanto ci ha messo. Aprila per vedere ogni passaggio con il suo input e il suo output. Lì le modifiche ai file mostrano che cosa è cambiato.

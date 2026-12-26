@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type SpecModelCall, changeSpec, loadSpec, type SpecRecordsEnv } from '../../specs/runtime/spec-records'
 import { proposeIntent } from '../../specs/domain/spec-record'
 import { readStore } from '../../specs/runtime/ticket-store'
-import { HarnessFailure, checkIntent, intentUnread, missionOf, presentIntent, roomForQuestions, type ReaderDeps } from './intent-service'
+import { HarnessFailure, checkIntent, intentUnread, missionOf, presentIntent, roomForQuestions, whyUnread, type ReaderDeps } from './intent-service'
 import { createChain } from './chain-service'
 import { sketchOf } from './intent-sketch'
 import type { BuildEnv } from './build-service'
@@ -146,6 +146,22 @@ describe('defining a Spec', () => {
     // Nothing was recorded as read: the next check asks again.
     answers = ['{"marks":[]}']
     expect((await checkIntent(env, record.id, deps())).read).toBe(true)
+  })
+
+  it.each([
+    ['there is no connection', new Error("API Error: Can't reach the API server — check your internet or DNS (ENOTFOUND)"), 'network', 1],
+    ['its usage limit is used up', new Error("You've hit your session limit · resets 3am (Europe/Madrid)"), 'quota', 1],
+    ['it asks for a session', new Error('Failed to authenticate. Run `claude auth login` to sign in again'), 'signin', 1],
+    ['its service fails', new Error('API Error: 529 {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}'), 'provider', 2],
+    ['it does not answer in time', Object.assign(new Error('Intent reader timed out after 120000 ms'), { timedOut: true }), 'provider', 2],
+    ['nobody knows why', new Error('provider exploded'), undefined, 2],
+  ] as const)('says why it was not read when %s, and asks again at once only when that can change something', async (_when, error, why, times) => {
+    const { record } = presentIntent(PERSON, env, { conversationId: 'conv-1' }, INTENT, 'agent')
+    answers = [error, error]
+    const failure = await checkIntent(env, record.id, deps()).catch(caught => caught)
+    expect(failure).toBeInstanceOf(HarnessFailure)
+    expect([whyUnread(failure), asked.length]).toEqual([[`The Intent could not be read: ${error.message}`, why], times])
+    expect(failure.needs).toEqual(why && { of: 'claude', why, said: error.message })
   })
 
   it('tells the accounts of every call the reader made, the ones that did not answer as asked included', async () => {

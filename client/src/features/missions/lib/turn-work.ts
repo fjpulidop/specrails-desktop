@@ -56,7 +56,7 @@ export function turnRowOf(message: AgentMessage): TurnWork | TurnEnd | null {
   return row
 }
 
-type Translate = (key: string, options?: Record<string, unknown>) => string
+export type Translate = (key: string, options?: Record<string, unknown>) => string
 
 const DID: Record<WorkKind, string> = { read: 'read', search: 'search', edit: 'files', run: 'run', web: 'web', agent: 'agent', app: 'app', tool: 'tools' }
 
@@ -99,6 +99,12 @@ export function workWords(work: TurnWork, t: Translate, isRunning = false): Work
     failed: work.failed ? t('toolRow.summary.failed', { count: work.failed }) : null,
     time: elapsedWords(work.startedAt, work.endedAt),
   }
+}
+
+/** The whole line as text: `Read 4 files · edited 2 files +12 −3 · 1 failed · 34s`. */
+export function workText(work: TurnWork, t: Translate): string {
+  const { did, asked, failed, time } = workWords(work, t)
+  return [...did.map(({ text, added, removed }) => [text, added && `+${added}`, removed && `−${removed}`].filter(Boolean).join(' ')), asked, failed, time].filter(Boolean).join(' · ')
 }
 
 /** Why it ended, in the person's language. */

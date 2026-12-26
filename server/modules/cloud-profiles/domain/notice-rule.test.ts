@@ -19,7 +19,7 @@ describe('what a Spec has to tell', () => {
     expect(stopped('personOnly')).toEqual([`waits_you stopped:personOnly:${T1}`])
     for (const rule of ['machine', 'keepTheBar', 'budget', 'noProgress', 'specrailsFailure']) expect(stopped(rule)).toEqual([`stopped stopped:${rule}:${T1}`])
     // The person did it, knows it, or it goes on in another place.
-    for (const rule of ['person', 'prClosed', 'missionElsewhere', 'missionArchived', 'one that comes later']) expect(stopped(rule), rule).toEqual([])
+    for (const rule of ['person', 'prClosed', 'missionElsewhere', 'missionArchived', 'cardDeleted', 'one that comes later']) expect(stopped(rule), rule).toEqual([])
     expect(told(spec({ state: 'building', stop: { rule: 'machine', reason: 'x', at: T1 } }))).toEqual([])
   })
   it('is what waits for a word of the person, by what this computer says of it and not another', () => {

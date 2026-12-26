@@ -43,9 +43,10 @@ up to 4.1 million input tokens and no request passed 90,000. So the sums of a ru
 | Run | How long its requests were |
 | --- | --- |
 | A turn of a Core session | Core says how full the context was when the turn closed; it grew to that from what the session held before (`promptRangeOf`, missions) |
+| A review | The same, in a session of its own: it grew from nothing (`context` of a [`SpecModelCall`](../specs/runtime/spec-records.ts)) |
 | A live Codex session without Core | Each request is in `thread/tokenUsage/updated`: `last` is the request, `total` the whole thread so far |
 | Claude, cut before it said its cost | Each message has its own usage |
-| `codex exec`, Gemini with tools, a review, a sub-agent of another provider | Not known: only sums reach the ledger. The run is priced at the standard rates |
+| `codex exec`, Gemini with tools, a sub-agent of another provider | Not known: only sums reach the ledger. The run is priced at the standard rates |
 
 The figure is exact while the prompts stay on one side of the threshold. The turn that crosses it pays the long price for
 the part of its growth past it, which is an approximation: on recorded turns, scaled so that they cross, it was 6% under

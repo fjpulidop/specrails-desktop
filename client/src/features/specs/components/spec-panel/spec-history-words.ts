@@ -9,7 +9,7 @@ import { isVersionField, type BringBackPreview, type HistoryLine, type SpecVersi
 const OPS = ['baseline', 'outside', 'merged', 'created', 'edited', 'amended', 'saved', 'started', 'stopped', 'delivered', 'reviewed', 'rules', 'closed', 'discarded', 'reopened', 'trashed', 'restored', 'brought_back', 'cleared'] as const
 const WHO = ['person', 'agent', 'specrails', 'jira'] as const
 const WAYS = ['mcp', 'companion', 'order'] as const
-const STOPS: readonly SpecStop['rule'][] = [...SPEC_RULE_NAMES, 'person', 'prClosed', 'missionElsewhere', 'missionArchived']
+const STOPS: readonly SpecStop['rule'][] = [...SPEC_RULE_NAMES, 'person', 'prClosed', 'missionElsewhere', 'missionArchived', 'cardDeleted']
 const REFUSALS = ['unknown-version', 'nothing-to-bring-back', 'changed-since', 'being-built', 'person-only'] as const
 const known = <T extends string>(value: string, all: readonly T[]): value is T => all.includes(value as T)
 

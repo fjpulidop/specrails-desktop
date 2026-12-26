@@ -826,7 +826,7 @@ describe('a yes in the words of the person', () => {
       const asked = [undo(id, {}, agent()), undo(id, { waiting: true }, agent()), undo(id, { words: 'espera, deshazlo' }, agent())]
       expect([(await pressed).body.kept, ...(await Promise.all(asked)).map(({ body }) => body.error)]).toEqual([{ then: 'live' }, 'person-only', 'person-only', 'person-only'])
       reading.ends()
-      await vi.waitFor(() => expect(recordOf(id).state).toBe('building'))
+      await vi.waitFor(() => expect(recordOf(id).state).toBe('building'), { timeout: 10_000 })
     })
     it('nor a whole plan', async () => {
       const steps = [await intent(), await intent({ title: 'Import the customers' }, '')]

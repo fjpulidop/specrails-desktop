@@ -14,6 +14,7 @@
     "queued": "A aguardar para começar",
     "working": "A trabalhar sozinho",
     "delivering": "A entregar",
+    "ready": "Pronta para entregar",
     "paused-quota": "Em pausa: limite de utilização",
     "paused-network": "Em pausa: sem ligação",
     "paused-limit": "Em pausa: limite de gasto",
@@ -88,6 +89,13 @@
       "changed": "Mudou desde que o Auto Check o leu. Primeiro lê-se o que mudou",
       "failed": "O Auto Check não conseguiu lê-lo",
       "failedWhy": "Não foi por nada que tenha feito. {{reason}}",
+      "why": {
+        "quota": "O limite de utilização do fornecedor esgotou-se.",
+        "network": "Não há ligação ao fornecedor.",
+        "provider": "O serviço do fornecedor não está a funcionar.",
+        "signin": "O fornecedor pede-lhe que inicie sessão."
+      },
+      "again": "{{reason}} O seu sim mantém-se. Próxima tentativa: {{time}}. Assim que for lido, continua sozinho.",
       "incomplete": "Ainda não está completo",
       "notLooked": "Escrito sem ver o projeto"
     },
@@ -150,6 +158,7 @@
       "settled_other": "Auto Check: {{count}} coisas resolvidas",
       "nothing": "Auto Check: nada a mudar",
       "nothingHint": "Leu-o todo e não mudaria nada.",
+      "what": "O Auto Check é um segundo leitor, que não viu a sua conversa. Assinala o que é vago ou o que falta, antes de se construir seja o que for.",
       "open_one": "Auto Check: ainda mudaria uma coisa",
       "open_other": "Auto Check: ainda mudaria {{count}} coisas",
       "after": "Reescrito depois da última leitura",
@@ -362,7 +371,8 @@
       "person": "a sua própria decisão",
       "prClosed": "Pull request fechado",
       "missionElsewhere": "A sua missão está noutro computador",
-      "missionArchived": "A sua missão está arquivada"
+      "missionArchived": "A sua missão está arquivada",
+      "cardDeleted": "Foi eliminada"
     },
     "hint": {
       "budget": "O máximo de tempo que o agente pode trabalhar e o máximo que pode gastar nesta Spec. O tempo à espera de um limite de utilização ou da rede não conta.",
@@ -428,7 +438,8 @@
       "specrailsFailure": "O próprio Specrails continuava a falhar. O agente não contorna isso.",
       "prClosed": "O seu pull request foi fechado sem ser integrado, por isso o trabalho não entrou. Lance-a de novo para abrir outro, ou descarte-a.",
       "missionElsewhere": "Outro computador continua a sua missão, por isso ninguém a estava a construir aqui. O seu trabalho está onde estava: continue primeiro a missão aqui, ou lance a Spec de novo e uma nova missão constrói-a.",
-      "missionArchived": "A sua missão foi arquivada ou eliminada, por isso ninguém a estava a construir. O seu trabalho está onde estava: restaure a missão e lance a Spec de novo, ou lance-a simplesmente e uma nova missão constrói-a."
+      "missionArchived": "A sua missão foi arquivada ou eliminada, por isso ninguém a estava a construir. O seu trabalho está onde estava: restaure a missão e lance a Spec de novo, ou lance-a simplesmente e uma nova missão constrói-a.",
+      "cardDeleted": "Foi eliminada enquanto estava a ser construída. O seu trabalho está onde estava: lance-a de novo para continuar, ou descarte-a."
     }
   },
   "stopBuild": {
@@ -450,6 +461,7 @@
     "woken-conflict": "O pull request já não se integra sem conflitos: acordou o agente para o resolver.",
     "stopped": "Parou o trabalho.",
     "finished": "Entregue e os checks passam: o rail terminou.",
+    "finished-unchecked": "Entregue, e não há checks por que esperar: o rail terminou.",
     "ended-budget": "O limite esgotou-se depois da entrega: o rail terminou e a entrega mantém-se.",
     "ended-failure": "O próprio Specrails continuava a falhar depois da entrega: o rail terminou e a entrega mantém-se.",
     "ended-mission": "Os checks do pull request falham, e a sua missão não está aqui ou está arquivada, por isso ninguém os pode corrigir: o rail terminou e a entrega mantém-se.",
@@ -489,15 +501,25 @@
       "discard": "Descartar"
     },
     "redeliver": {
-      "ready": "Há trabalho desde a entrega que ainda não está no pull request.",
-      "detail": "Entregar de novo verifica-o, pede à revisão que veja o que é novo e acrescenta-o ao mesmo pull request.",
+      "ready": "Há trabalho posterior à entrega que ainda não faz parte dela.",
+      "detail": "Entregar de novo verifica-o, pede à revisão que veja o que é novo e acrescenta-o ao que já foi entregue.",
       "action": "Entregar de novo"
     }
   },
   "deliver": {
     "delivering": "A entregar… {{elapsed}}",
     "done": "Entregue.",
-    "notDelivered": "Não foi entregue"
+    "notDelivered": "Não foi entregue",
+    "why": {
+      "asked-since_one": "{{refs}} foi acrescentado ou alterado durante a verificação: ainda é preciso construí-lo e prová-lo.",
+      "asked-since_other": "{{refs}} foram acrescentados ou alterados durante a verificação: ainda é preciso construí-los e prová-los.",
+      "not-shown_one": "O que foi executado não prova que {{refs}} se cumpre.",
+      "not-shown_other": "O que foi executado não prova que {{refs}} se cumprem.",
+      "checks-fail": "Algo falha por causa desta alteração. A última verificação diz o quê.",
+      "cannot-run": "Não foi possível executar as verificações: falta alguma coisa neste computador. A última verificação diz o quê.",
+      "not-finished": "As verificações não terminaram.",
+      "changed-meanwhile": "O trabalho mudou enquanto era verificado. Entregue-a de novo quando ninguém estiver a escrever nele."
+    }
   },
   "delivery": {
     "pullRequest": "Pull request",
@@ -595,6 +617,7 @@
     "limitSpent": "Um limite de gasto foi esgotado",
     "specrailsFailed": "Foi o próprio Specrails que falhou. Não foi por nada que tenha feito.",
     "unreachable": "Não foi possível ler a Spec",
+    "away": "O Specrails não responde. Tente outra vez.",
     "openLimit": "Alterar o limite",
     "limitSpentDetail": "{{name}}: {{spent}} gastos. Aumente-o ou remova-o, ou aguarde até {{when}}.",
     "limitSpentDetailNoReset": "{{name}}: {{spent}} gastos. Aumente-o ou remova-o, ou aguarde que reinicie.",
@@ -615,9 +638,11 @@
     "cloudNotReady": "A nuvem ainda não está em dia neste computador. Tente daqui a um momento.",
     "cloudSlowDown": "Pediram-se demasiadas coisas ao Specrails Cloud em pouco tempo. Tente de novo daqui a pouco.",
     "builtElsewhere": "Está a ser construída em {{computer}}. Abra-a para continuar aqui.",
+    "deliveredElsewhere": "Foi entregue a partir de {{computer}}. Integre-a ou altere-a lá, ou abra-a para continuar aqui.",
     "renumbered": "É agora a Spec #{{number}}: outro computador já tinha usado esse número.",
     "earlierWorkElsewhere": "O trabalho da Spec #{{number}} ainda não está neste computador. Integre o seu pull request e tente outra vez.",
     "foreignPullRequest": "O seu pull request não é de nenhum repositório deste projeto, por isso não foi tocado.",
+    "notMergeable": "Tal como está agora não pode ser integrado. A Spec diz porquê.",
     "openPullRequest": "Abrir o pull request",
     "missionElsewhere": "A missão está agora em {{computer}}. Abra-a para continuar aqui."
   },
@@ -674,7 +699,7 @@
     "pullRequest": "Pull request",
     "launchDialog": {
       "title": "Construir o plano",
-      "description": "O agente constrói cada Spec sozinho, uma após a outra: a seguinte arranca quando a anterior está entregue e as suas verificações passam. Partilham um branch e acabam num só pull request. Estas regras valem para todas as Specs.",
+      "description": "O agente constrói cada Spec sozinho, uma após a outra: a seguinte arranca quando a anterior está entregue e as suas verificações passam. Partilham um branch e, se o repositório tiver remoto, acabam num só pull request. Estas regras valem para todas as Specs.",
       "confirm": "Construir o plano",
       "engine": "Quem constrói as suas Specs",
       "engineHint": "De início, o agente da missão que a planeou. Vale para cada Spec que ainda não começou."
@@ -692,7 +717,7 @@
       "action": "Adicionar a uma cadeia…",
       "hint": "Construí-la depois de outras, no mesmo branch",
       "title": "Adicionar a uma cadeia",
-      "description": "As Specs de uma cadeia constroem-se uma após a outra, num branch, e acabam num só pull request.",
+      "description": "As Specs de uma cadeia constroem-se uma após a outra, num branch, e acabam num só pull request se o repositório tiver remoto.",
       "existing": "Cadeia",
       "newChain": "Nova cadeia",
       "name": "Nome da cadeia",
@@ -723,6 +748,7 @@
     "merging": "A integrar…",
     "ready": "{{prs}} pode ser integrado em {{base}}",
     "readyDetail": "As verificações passam e o GitHub aceita-o. O Specrails integra-o tal como passaram; um rascunho é marcado como pronto antes.",
+    "readyDetailHere": "Este repositório não tem remoto, por isso integra-se aqui, neste computador. O que tiver sem commit fica como está.",
     "waiting": "{{prs}} ainda não pode ser integrado",
     "reason": {
       "checks-pending": "As verificações ainda estão a decorrer.",
@@ -739,11 +765,22 @@
       "in-chain": "É integrado com a sua cadeia.",
       "chain-not-done": "A cadeia ainda não terminou."
     },
+    "reasonHere": {
+      "conflict": "Tem conflitos com {{base}} em {{files}}.",
+      "undelivered": "O branch tem commits posteriores à entrega. Peça ao seu agente que os entregue também.",
+      "uncommitted": "Tem alterações sem commit em ficheiros que também altera: {{files}}. Faça primeiro o commit ou ponha-as de lado.",
+      "busy": "Nesse repositório há um merge ou um rebase a meio. Termine-o primeiro.",
+      "gone": "Um dos dois branches já não existe. Se o trabalho já está integrado, feche a Spec no menu dela.",
+      "unknown": "O Git não conseguiu dizer se entra sem conflitos."
+    },
+    "byHand": "Para o integrar por si:",
     "confirmTitle": "Integrar {{prs}} em {{base}}?",
     "confirmBody": "O Specrails integra {{prs}} em {{base}} tal como as verificações passaram. Não se pode desfazer a partir daqui.",
+    "confirmBodyHere": "O Specrails integra {{prs}} em {{base}} neste computador, tal como foi entregue. Nada é publicado. Não se pode desfazer a partir daqui.",
     "done": "{{prs}} integrado em {{base}}.",
     "queued": "O GitHub aceitou {{prs}}: é integrado assim que a fila o permitir.",
     "withChain": "Com a sua cadeia «{{name}}»: um só pull request para todas as suas Specs.",
+    "withChainHere": "Com a sua cadeia «{{name}}»: um só branch para todas as suas Specs.",
     "chainNotDone": "É integrada com a sua cadeia «{{name}}» quando todas as suas Specs terminarem.",
     "resolve": {
       "conflict": "Resolver conflitos",

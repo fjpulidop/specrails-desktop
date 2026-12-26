@@ -78,7 +78,7 @@ import { useAttentionReturn } from './hooks/useAttentionReturn'
 import { useMissionReplyNotifications } from './features/missions/hooks/useMissionReplyNotifications'
 import { useDesktopUpdateNotifier } from './hooks/useDesktopUpdateNotifier'
 import { useDesktopUpdateRemote } from './hooks/useDesktopUpdateRemote'
-import { useTrayLabels } from './hooks/useTrayLabels'
+import { useHostTexts } from './hooks/useHostTexts'
 import { useSuppressNativeContextMenu } from './hooks/useSuppressNativeContextMenu'
 import { WS_URL } from './lib/ws-url'
 import { hasRightSidebar, isGlobalRoute } from './lib/sidebar-layout'
@@ -409,8 +409,8 @@ function DesktopApp() {
     navigate({ pathname: '/', search: params.toString() }, { replace: true })
   }, [activeProjectId, isLoading, location.hash, location.pathname, location.search, navigate])
 
-  // Push localized system-tray labels to the Rust host (no-op outside Tauri).
-  useTrayLabels()
+  // Give the Rust host the words it says by itself (no-op outside Tauri).
+  useHostTexts()
 
   // Keyboard shortcuts
   const { cheatsheetOpen, setCheatsheetOpen, openCheatsheet } = useCheatsheetState()

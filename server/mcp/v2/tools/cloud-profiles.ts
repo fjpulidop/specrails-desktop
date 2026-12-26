@@ -113,7 +113,7 @@ const NEXT: Record<Exclude<CloudErrorCode, 'mission-elsewhere' | 'more_comes'>, 
   not_found: list('What there is now.'), refused: list('How each profile stands.'), already_shared: list('Which profile each project is in.'),
   profile_exists: list('The profiles there are: the person may mean that one.'), too_many_profiles: list('The profiles there are.'), too_many_phones: list('The phones there are: one that is not used any more is removed (op remove_computer).'), other_repository: list('The repository it expects: notOpened.remote.'),
   opening: [nextCall('Answers each time a project of that one is done.', { op: 'list', waitMs: WAIT_MAX_MS }), nextCall('Leaves what is left of that one, if the person prefers this one now.', { op: 'close_opening' })],
-  not_compared: list('Which computers are compared with this one.'), not_yet: [], notices_off: list('Of each phone, notices.on (it takes them from this computer) and notices.sends (this computer sends them).'), too_many_orders: [], nothing_asked: list('What each computer waits for.'),
+  not_compared: list('Which computers are compared with this one.'), not_yet: [], earlier_version: [], notices_off: list('Of each phone, notices.on (it takes them from this computer) and notices.sends (this computer sends them).'), too_many_orders: [], nothing_asked: list('What each computer waits for.'),
   cannot_choose: list('Its text, to copy before closing it (op resolve, keep in-force).'),
   keys_unsupported: [], keys_busy: list('How each profile stands.'), no_key: list('Which computers there are: letters are compared with one that has the keys (op compare).'), only_key_there: list('What each profile has, before deleting one (op delete).'),
 }

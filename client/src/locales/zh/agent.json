@@ -666,6 +666,7 @@
   },
   "errors": {
     "sendFailed": "无法发送消息。",
+    "questionPassed": "提出该问题之后，任务又有了新的进展。请重新查看后再回答。",
     "stopFailed": "无法停止代理。",
     "mcpEnableFailed": "无法启用 MCP。",
     "removeAttachmentFailed": "无法移除附件。",
@@ -1252,10 +1253,18 @@
     "interruptingHint": "再按 Esc 立即停止。"
   },
   "automaticTurn": {
-    "generic": "自动轮次",
+    "automatic": "自动轮次",
     "network": "自动轮次 · 断线后继续",
-    "rail": "自动轮次 · Rail 的监督者",
-    "intent": "自动轮次 · Intent 有更新"
+    "continued": "自动轮次 · 已自动继续",
+    "session": "自动轮次 · 在新会话中继续",
+    "workspace": "自动轮次 · 工作区已就绪",
+    "intent": "自动轮次 · Intent 有更新",
+    "agreement": "自动轮次 · 关于你同意的内容",
+    "build": "自动轮次 · 开始构建 Spec",
+    "delivery": "自动轮次 · 交付的结果",
+    "checks": "自动轮次 · 检查未通过",
+    "merge": "自动轮次 · 拉取请求需要同步更新",
+    "rail": "自动轮次 · Rail 的监督者"
   },
   "terminalTabs": {
     "mission": "任务",

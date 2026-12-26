@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '../../../../../test-utils'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '../../../../../test-utils'
 
 vi.mock('../../../../../hooks/useSharedWebSocket', () => ({ useSharedWebSocket: () => ({ registerHandler: vi.fn(), unregisterHandler: vi.fn(), connectionStatus: 'connected' }) }))
 const notifyError = vi.fn()
@@ -75,6 +75,11 @@ describe('a chain, as it is shown', () => {
     render(<ChainCard projectId="p1" chain={chainOf({ state: 'held', standing: 'held', heldReason: 'Spec #11 could not be started: no checkout.' })} />)
     expect(screen.getByTestId('chain-note')).toHaveTextContent('Specrails held it: Spec #11 could not be started: no checkout.')
     expect(screen.getByTestId('chain-launch-again')).toBeInTheDocument()
+    // The Spec that held it was deleted, and the other one is finished: nothing of it is left to launch.
+    cleanup()
+    render(<ChainCard projectId="p1" chain={chainOf({ state: 'held', standing: 'done', heldReason: 'Spec #11 could not be started: no checkout.', branch: 'chain/k1', members: [member(12, 'delivered')] })} />)
+    expect(screen.queryByTestId('chain-launch-again')).not.toBeInTheDocument()
+    expect(screen.getByTestId('chain-note')).not.toHaveTextContent('Specrails held it')
   })
 
   it('a chain whose pull request was closed offers to launch it again or give it up, and asks before giving it up', async () => {
@@ -118,6 +123,15 @@ describe('a chain, as it is shown', () => {
     fireEvent.click(within(await screen.findByTestId('spec-merge')).getByTestId('spec-merge-action'))
     fireEvent.click(within(await screen.findByTestId('spec-merge-confirm')).getByRole('button', { name: 'Merge' }))
     await waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: '/spec-chains/K1/merge', body: {} }))
+  })
+
+  it('offers it too where there is no remote: the branch its Specs share', async () => {
+    const done = chainOf({ state: 'done', standing: 'done', done: 2, branch: 'feat/11-12', members: [member(11, 'delivered', { finished: true }), member(12, 'delivered', { finished: true })] })
+    chains = [done]
+    fakeChainServer(() => chains, (call) => call.path === '/spec-chains/K1/merge'
+      ? { body: { merge: { state: 'ready', chain: 'K1', pullRequests: [], branches: [{ repositoryId: 'app', repository: 'shop', branch: 'feat/11-12', base: 'main', state: 'ready', headSha: 'a'.repeat(40), files: [] }] } } } : undefined)
+    render(<ChainCard projectId="p1" chain={done} />)
+    expect(await screen.findByTestId('spec-merge')).toHaveTextContent('feat/11-12 can be merged into main')
   })
 
   it('offers no merge while a Spec of it is still being built or watched', () => {

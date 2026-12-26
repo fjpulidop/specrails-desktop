@@ -111,7 +111,7 @@ export function cloudScene(language: string, now = Date.now()): Scene {
       [17, { role: 'assistant', content: companion.understood }],
     ]),
     begunThere(missionOf(AGAIN), again.title, [
-      [14, automaticRow(`rail-start:${AGAIN}`, RAIL_TEXTS.start)],
+      [14, automaticRow(`rail:atlas:${AGAIN}:start`, RAIL_TEXTS.start)],
       [14, { role: 'system', content: JSON.stringify(planNote(planOf(alone, 0), ago(14))) }],
       [12, { role: 'assistant', content: fill!.says }],
     ]),

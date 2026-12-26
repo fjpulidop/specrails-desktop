@@ -26,4 +26,4 @@ Passe o cursor sobre o recibo para ver a explicação. Uma resposta posterior do
 
 Escreva **/** no início da caixa de mensagem para ver os comandos: `/model`, `/effort`, `/plan`, `/compact` (ou `/fresh`), `/interrupt`, `/steer`, `/queue`, `/cost` e `/help`. Qualquer outro texto que comece com **/** é enviado ao agente tal como o escreveu. Escreva **@** para mencionar um ficheiro ou uma Spec: `@spec:` e `@file:` restringem a lista, e basta que as letras estejam por ordem (`@agcomp` encontra `AgentComposer.tsx`).
 
-Enquanto o agente trabalha, cada chamada a uma ferramenta aparece como uma linha com a sua duração; selecione-a para ver a entrada e a saída completas. As edições de ficheiros mostram as alterações em linha.
+Enquanto o agente trabalha, o que escreve aparece à medida que o escreve, e o que faz entre dois textos ocupa uma única linha: o que leu, executou e editou, e quanto tempo demorou. Abra-a para ver cada passo com a sua entrada e a sua saída. As edições de ficheiros mostram aí as suas alterações.

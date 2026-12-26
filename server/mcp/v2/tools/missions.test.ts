@@ -162,9 +162,7 @@ function fakeWorkspaceSetup(): WorkspaceSetup {
 function stubProjectRoutes(): Router {
   const router = Router()
   router.get('/:projectId/conversations/:conversationId/spec', (req, res) => {
-    const spec = missionSpecs.get(req.params.conversationId)
-    if (!spec) { res.status(404).json({ error: 'This conversation has no Spec.' }); return }
-    res.json(spec)
+    res.json(missionSpecs.get(req.params.conversationId) ?? null)
   })
   router.get('/:projectId/missions/:chatId/resources', (_req, res) => { res.json({ supported: true, totals: { cpu: 1, rss: 10 }, entries: [{}], worktree: { path: '/tmp/wt' } }) })
   router.get('/:projectId/background-processes', (_req, res) => { res.json({ processes: [{ pid: 42, command: 'npm run dev', status: 'running', appUrls: ['http://localhost:5173'] }] }) })
@@ -363,6 +361,16 @@ describe('specrails_missions: send and wait', () => {
     say(id, 'assistant', 'Done: long task')
     const after = await missions({ action: 'get', ref, options: { after: userId } })
     expect(after.envelope.data.messageList).toEqual([expect.objectContaining({ role: 'assistant', text: 'Done: long task' })])
+  })
+
+  it('tells what Specrails wrote by itself from what the person wrote', async () => {
+    const id = mission()
+    say(id, 'user', 'Export the clients')
+    addAgentMessage(h.db, { conversationId: id, role: 'user', content: 'The checks of the pull request you delivered failed.', contextRefs: [{ kind: 'system-briefing', id: 'rail:p1:7:ci:2::', label: 'Specrails', token: '', metadata: { automatic: true } }] as never })
+    queue.set(id, [{ queueId: 'spec-delivery:p1:7:1', text: 'The delivery you asked for ended without a result.', deliveryMode: 'queue', timestamp: 't', contextRefs: [{ kind: 'system-briefing', id: 'spec-delivery:p1:7:1', metadata: { automatic: true } }] }])
+    const read = await missions({ action: 'get', ref: `mission:${id}`, fields: ['messages', 'queue'] })
+    expect(read.envelope.data.messageList.map(({ role, automatic }: Row) => [role, automatic])).toEqual([['user', undefined], ['user', 'checks']])
+    expect(read.envelope.data.queue).toMatchObject([{ automatic: 'delivery' }])
   })
 
   it('queues while busy and reports a failed turn', async () => {
@@ -1051,7 +1059,7 @@ describe('specrails_missions: the Companion\'s conversation screen (options.view
     say(id, 'user', 'Write the spec')
     say(id, 'system', JSON.stringify({ kind: 'mission-healed', action: 'released-input', detail: 'Specrails sent it.', at: '2026-12-12T11:53:00.000Z' }))
     say(id, 'assistant', 'The workspace.\n```workspace-plan\n{"project":{"mode":"create","name":"Checkout"},"repositories":[{"url":"acme/checkout-web","why":"UI"}]}\n```\n')
-    const read = async (base?: string) => (await missions({ action: 'get', ref: `mission:${id}`, project: 'shop-api', options: { ...mobile, cards: 'all', ...(base ? { base } : {}) } })).envelope
+    const read = async (base?: string, more: Row = {}) => (await missions({ action: 'get', ref: `mission:${id}`, project: 'shop-api', options: { ...mobile, cards: 'all', ...(base ? { base } : {}), ...more } })).envelope
     ;(h.ctx.sessionState as Row).companion = true // the phone: whole screens, no model budget
     const first = await read()
     expect(first.ok, JSON.stringify(first)).toBe(true)
@@ -1066,13 +1074,29 @@ describe('specrails_missions: the Companion\'s conversation screen (options.view
     try {
       expect((await read()).data.usage).toMatchObject({ plan: 'Ultra' })
     } finally { setUsageBillingLookup(null) }
+    // As it was at first, so it is the same snapshot.
+    expect((await read()).data.snapshotId).toBe(first.data.snapshotId)
     say(id, 'assistant', 'And one more thing.')
     const second = await read(first.data.snapshotId)
     expect(second.data).toMatchObject({ base: first.data.snapshotId, drop: 0 })
     expect(second.data.messages.map((m: Row) => m.content)).toEqual(['And one more thing.'])
     expect(second.data).not.toHaveProperty('plan')
+    // With nothing new, what it was told of its Spec and of what it spent is not told again; its next steps are, to a phone that does not say that it keeps them.
+    const nothing = await read(second.data.snapshotId)
+    expect(nothing.data).toMatchObject({ base: second.data.snapshotId, messages: [] })
+    for (const part of ['usage', 'spec', 'limitContinueAt', 'cards', 'state']) expect(nothing.data).not.toHaveProperty(part)
+    expect(nothing.state).toEqual(second.state)
+    const keeping = await read(nothing.data.snapshotId, { state: 'changed' })
+    expect(keeping).not.toHaveProperty('state')
+    expect(keeping).not.toHaveProperty('ask')
+    busy.add(id)
+    expect((await read(keeping.data.snapshotId, { state: 'changed' })).state).toMatchObject({ status: 'running' })
+    busy.delete(id)
     // A read the phone lost is answered whole.
-    expect((await read(first.data.snapshotId)).data.messages).toHaveLength(4)
+    const whole = await read(first.data.snapshotId, { state: 'changed' })
+    expect(whole.data.messages).toHaveLength(4)
+    expect(whole.data).toMatchObject({ usage: first.data.usage, spec: null, limitContinueAt: null })
+    expect(whole.state).toEqual(second.state)
     delete (h.ctx.sessionState as Row).companion
   })
 

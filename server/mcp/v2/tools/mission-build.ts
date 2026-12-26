@@ -199,7 +199,7 @@ export function verified(verification: VerifiedAnswer): unknown {
 export function deliveryAnswered(answer: DeliveryAnswer): unknown {
   const { delivered, ...rest } = answer
   // What is not there, or is the same as nothing, is not sent.
-  const data = Object.fromEntries(Object.entries(rest).filter(([key, value]) => key !== 'summary' && key !== 'forPerson' && value !== undefined && value !== false && !(Array.isArray(value) && !value.length)))
+  const data = Object.fromEntries(Object.entries(rest).filter(([key, value]) => key !== 'summary' && key !== 'forPerson' && key !== 'why' && value !== undefined && value !== false && !(Array.isArray(value) && !value.length)))
   return toolResponse({ delivered, ...data }, { summary: deliverySummary(answer) })
 }
 

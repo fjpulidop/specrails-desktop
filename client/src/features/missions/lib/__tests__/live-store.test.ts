@@ -305,7 +305,7 @@ describe('live store', () => {
       store.hearText(M, text('a', 0, LONG))
       expect(live()?.waiting.has('a')).toBe(true)
       expect(store.textOf('a')).toBe('')
-      vi.advanceTimersByTime(200)
+      vi.advanceTimersByTime(400)
       const seen = store.textOf('a')!
       expect(seen.length).toBeGreaterThan(300)
       expect(LONG.startsWith(seen)).toBe(true)
@@ -314,7 +314,7 @@ describe('live store', () => {
       store.end(M, { turnId: 't1' })
       expect(store.textOf('a')).toBe(seen)
       expect(live()).toMatchObject({ isStreaming: false, status: 'writing', since: AT })
-      vi.advanceTimersByTime(500)
+      vi.advanceTimersByTime(700)
       expect(store.textOf('a')).toBeUndefined()
       expect(live()).toBeUndefined()
       expect(vi.getTimerCount()).toBe(0)
@@ -329,7 +329,7 @@ describe('live store', () => {
       expect([...live()!.waiting]).toEqual(['a', 'w', 'end'])
       // The status line does not wait.
       expect(live()?.status).toBe('working')
-      vi.advanceTimersByTime(620)
+      vi.advanceTimersByTime(1_020)
       expect(live()?.waiting.size).toBe(0)
     })
 
@@ -349,7 +349,7 @@ describe('live store', () => {
       store.hearText(M, text('a', LONG.length, ' And more.'))
       expect(live()!.waiting.size).toBe(0)
       expect(store.textOf('a')).toBe(LONG)
-      vi.advanceTimersByTime(1_100)
+      vi.advanceTimersByTime(1_300)
       expect(store.textOf('a')).toBe(`${LONG} And more.`)
     })
 
@@ -454,7 +454,7 @@ describe('live store', () => {
       stop = store.start()
       store.begin(M, AT)
       store.hearText(M, text('a', 0, LONG))
-      vi.advanceTimersByTime(700)
+      vi.advanceTimersByTime(1_100)
       expect(store.textOf('a')).toBe(LONG)
     })
 

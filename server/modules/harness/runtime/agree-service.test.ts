@@ -3,9 +3,10 @@ import os from 'os'
 import path from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { beginAppProcessQuiescence, resetProcessAdmissionForTests } from '../../../process-admission'
-import { defineIntent, undoGesture } from '../../specs/domain/intent-card'
+import { answerQuestion, defineIntent, undoGesture } from '../../specs/domain/intent-card'
 import { AGENT, PERSON, SPECRAILS } from '../../specs/domain/spec-history'
 import { startBuilding, type IntentInput, type Said, type SpecRecord } from '../../specs/domain/spec-record'
+import { writeSpecRecord } from '../../specs/runtime/spec-record-store'
 import { changeSpec, loadSpec } from '../../specs/runtime/spec-records'
 import { mutateStore } from '../../specs/runtime/ticket-store'
 import { agreeByPerson, goOnWithKept, type AgreeAsk, type AgreeHost } from './agree-service'
@@ -59,6 +60,15 @@ describe('a yes that cannot be taken yet', () => {
     await expect(yes({ spec: id }, { said: undefined, seen: summaryOf(env, now(id)).intent!.version, decided: true })).rejects.toMatchObject({ code: 'to-decide', needs: { repositories } })
     await expect(yes({ spec: id })).rejects.toMatchObject({ code: 'not-sufficient', details: [expect.stringMatching(/repositor/i)] })
     expect(now(id).state).toBe('intent')
+  })
+  it('waits for what an earlier version had asked the person, and does not leave it to the agent for them', async () => {
+    const id = await intent(), { reading: _reading, ...old } = now(id)
+    writeSpecRecord(env.projectHome, { ...old, marks: [{ id: 'M1', about: 'question', text: 'Who pays when a card is refused?', state: 'open', at: old.updatedAt }] })
+    expect(summaryOf(env, now(id)).intent).toMatchObject({ stage: 'asks', asks: 1 })
+    await expect(yes({ spec: id })).rejects.toMatchObject({ code: 'not-sufficient', details: [expect.stringContaining('Who pays when a card is refused?')] })
+    expect(now(id)).toMatchObject({ state: 'intent', openQuestions: [{ question: 'Who pays when a card is refused?' }] })
+    rewrite(id, record => answerQuestion(record, 0, { answer: 'The shop.' }, record.updatedAt))
+    expect((await yes({ spec: id })).records).toMatchObject([{ state: 'saved', openQuestions: [{ question: 'Who pays when a card is refused?', answer: 'The shop.' }] }])
   })
   it('says that Specrails closed, when that is what cut its start', async () => {
     const id = await intent()
@@ -146,6 +156,78 @@ describe('a yes in words that waits for the reading', () => {
     rewrite(steps[0]!, record => ({ ...record, reading: reading('done') }))
     await vi.waitFor(() => expect([keptAgreement(env, { chain }), keptAgreement(env, { spec: alone })]).toEqual([null, null]))
     expect([now(steps[0]!).state, now(alone).state, told]).toEqual(['intent', 'intent', []])
+  })
+})
+
+describe('a yes to an Intent that cannot be read now', () => {
+  const GONE = "API Error: Can't reach the API server — check your internet or DNS (ENOTFOUND)", MINUTE = 60_000
+  let reads: number, says: string | null
+  const kept = (id: number) => keptAgreement(env, { spec: id }), after = (ms: number): Promise<unknown> => vi.advanceTimersByTimeAsync(ms)
+  /** What reads it is gone when they say yes. */
+  async function given(how: Partial<AgreeAsk> = {}): Promise<number> {
+    const id = await intent()
+    rewrite(id, record => ({ ...record, readerSeen: undefined }))
+    says = GONE; reads = 0
+    marks = async () => { reads++; if (says) throw new Error(says); return [] }
+    await yes({ spec: id }, { then: 'alone', later: 'always', ...how })
+    await after(10)
+    return id
+  }
+  beforeEach(() => { vi.useFakeTimers({ now: new Date('2026-12-22T10:00:00.000Z') }) })
+  afterEach(() => { vi.useRealTimers() })
+
+  it('stays given, and goes on by itself when it can be read again', async () => {
+    const id = await given()
+    expect(now(id)).toMatchObject({ state: 'intent', reading: { state: 'failed', why: 'network', detail: expect.stringContaining('ENOTFOUND') } })
+    expect(kept(id)).toEqual({ then: 'alone', why: 'network', again: '2026-12-22T10:01:00.000Z' })
+    // Nobody is asked again before its hour, and each time it is a longer one.
+    const first = reads
+    await after(MINUTE - 10_000)
+    expect(reads).toBe(first)
+    await after(20_000)
+    expect(reads).toBeGreaterThan(first)
+    expect(Date.parse(kept(id)!.again!) - Date.now()).toBeGreaterThan(MINUTE)
+    says = null
+    await after(3 * MINUTE)
+    expect(now(id)).toMatchObject({ state: 'building', mode: 'alone', agreed: { then: 'alone', said: SAID } })
+    expect([kept(id), told]).toEqual([null, []])
+  })
+  it('is told with the Spec to whoever shows it, for as long as it waits', async () => {
+    const id = await given()
+    expect(summaryOf(env, now(id)).kept).toEqual({ then: 'alone', why: 'network', again: '2026-12-22T10:01:00.000Z' })
+    dropKept(env, { spec: id })
+    expect(summaryOf(env, now(id)).kept).toBeUndefined()
+  })
+  it('goes on as soon as somebody has it read before that', async () => {
+    const id = await given()
+    says = null
+    await readNow(env, id, deps())
+    await after(10)
+    expect(now(id).state).toBe('building')
+  })
+  it('can still be taken back, and nothing is read for it any more', async () => {
+    const id = await given(), before = reads
+    dropKept(env, { spec: id })
+    await after(10 * MINUTE)
+    expect([kept(id), now(id).state, reads]).toEqual([null, 'intent', before])
+  })
+  it('is over after an hour of a service that fails, which may charge for each time, and its agent is told', async () => {
+    const id = await given()
+    says = 'API Error: 529 {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}'
+    await after(55 * MINUTE)
+    expect([kept(id), told]).toEqual([expect.objectContaining({ then: 'alone' }), []])
+    await after(60 * MINUTE)
+    expect([kept(id), now(id).state]).toEqual([null, 'intent'])
+    expect(told).toEqual([expect.stringContaining('it could not be read')])
+  })
+  it('waits for a usage limit for as long as it takes', async () => {
+    const id = await given()
+    says = "You've hit your session limit · resets 3am (Europe/Madrid)"
+    await after(5 * 60 * MINUTE)
+    expect([kept(id), now(id).reading?.why]).toEqual([expect.objectContaining({ then: 'alone' }), 'quota'])
+    says = null
+    await after(31 * MINUTE)
+    expect(now(id).state).toBe('building')
   })
 })
 
@@ -238,6 +320,9 @@ describe('what somebody can be saying yes to in a mission', () => {
     at(one, '2026-12-22T10:07:00.000Z')
     expect(agreementsOf(env, 'm1')).toEqual({ yes: [{ spec: one, title: 'Export the customers' }], undo: { spec: one, title: 'Export the customers' } })
     expect(agreementsOf(env, 'nobody')).toEqual({ yes: [] })
+    // Nobody means one whose card they deleted.
+    mutateStore(null, env.ticketStorePath, store => { delete store.tickets[String(one)] })
+    expect(agreementsOf(env, 'm1')).toEqual({ yes: [{ chain, title: 'In and out' }], undo: { spec: steps[1], title: 'Print' } })
   })
 })
 

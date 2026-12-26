@@ -211,6 +211,26 @@ describe('specrails_specs(record)', () => {
     expect(api.mock.calls.length).toBe(calls)
   })
 
+  it('where there is no remote, confirms and says that a branch goes in on this computer, and not a pull request', async () => {
+    const branch = { repositoryId: 'app', repository: 'shop', branch: 'feat/7-export', base: 'main', state: 'ready', headSha: 'a'.repeat(40), files: [], command: 'git merge feat/7-export' }
+    const words = ctx({ v2: { t: (key: string, values: Record<string, string>) => `${key} ${JSON.stringify(values)}`, project: () => row } }), merge = { ref: 'spec:proj/7', options: { op: 'merge' } }
+    const preview = (action as unknown as { preview: (c: V2CallContext, args: Record<string, unknown>) => Promise<{ effect?: string; version: string }> }).preview
+    api.mockResolvedValue({ merge: { state: 'ready', pullRequests: [], branches: [branch] } })
+    const read = await action.handler(ctx(), { ref: 'spec:proj/7', options: { op: 'merge_state' } }) as { data: { merge: unknown } }
+    expect(read.data.merge).toMatchObject({ branches: [{ branch: 'feat/7-export', command: 'git merge feat/7-export' }] })
+    const first = await preview(words, merge)
+    expect(first.effect).toBe('specs.confirm.merge_delivery_here {"target":"spec:proj/7","branches":"feat/7-export","base":"main"}')
+    // Delivered again meanwhile, what they said yes to is not what would go in.
+    api.mockResolvedValue({ merge: { state: 'ready', pullRequests: [], branches: [{ ...branch, headSha: 'b'.repeat(40) }] } })
+    expect((await preview(words, merge)).version).not.toBe(first.version)
+    api.mockResolvedValue({ merge: { state: 'merged', pullRequests: [], branches: [branch] }, merged: ['feat/7-export'], queued: [], closed: [7] })
+    expect(await action.handler(words, merge)).toMatchObject({ summary: 'specs.summary.merged_here {"target":"spec:proj/7","branches":"feat/7-export","base":"main","closed":"1"}' })
+    // With a pull request of another repository beside it, it is told as a merge of pull requests, and names both.
+    const both = { state: 'ready', pullRequests: [{ url: 'https://github.com/acme/api/pull/3', state: 'ready', headSha: 'c'.repeat(40), base: 'main' }], branches: [branch] }
+    api.mockResolvedValue({ merge: both })
+    expect((await preview(words, merge)).effect).toContain('"prs":"https://github.com/acme/api/pull/3, feat/7-export"')
+  })
+
   it('says to anyone whether a delivery can be merged, and lets only the person merge it, always confirmed', async () => {
     expect(action.tier({ ref: 'spec:proj/7', options: { op: 'merge_state' } })).toBe('read')
     expect(action.tier({ ref: 'spec:proj/7', options: { op: 'merge' } })).toBe('destructive')
@@ -268,7 +288,7 @@ describe('specrails_specs(record)', () => {
     expect(api).toHaveBeenLastCalledWith(expect.anything(), 'GET', '/projects/p1/conversations/conv%201/spec')
     expect(one.data.records).toEqual([{ id: 7, state: 'building', conversationId: 'conv 1', ref: 'spec:proj/7' }])
     // A mission that has no Spec is an answer, not a failure; anything else still fails.
-    api.mockRejectedValueOnce(new V2ToolError('not_found', 'spec_not_found'))
+    api.mockResolvedValueOnce({})
     expect((await action.handler(ctx(), { options: { op: 'summaries', conversation: 'conv-2' } }) as { data: { records: unknown[] } }).data.records).toEqual([])
     api.mockRejectedValueOnce(new V2ToolError('provider_unavailable', 'down'))
     await expect(action.handler(ctx(), { options: { op: 'summaries', conversation: 'conv-2' } })).rejects.toMatchObject({ code: 'provider_unavailable' })

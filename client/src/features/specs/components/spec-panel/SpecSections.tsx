@@ -345,7 +345,8 @@ export function RulesSection({ standing, action }: { standing: SpecStanding; act
       <ul className="space-y-0.5">
         {SPEC_RULE_NAMES.map((rule) => (
           <li key={rule} data-testid="spec-rule" data-rule={rule} data-changed={changed.has(rule)} className="flex flex-wrap items-baseline gap-x-2 text-body">
-            <span className="text-foreground">{ruleSummary(t, rule, rules)}</span>
+            {/* What nobody chose weighs less than what they agreed to. */}
+            <span className={changed.has(rule) ? 'text-foreground' : 'text-muted-foreground'}>{ruleSummary(t, rule, rules)}</span>
             {changed.has(rule) && <span className="text-caption text-muted-foreground">{t('rules.changedForSpec')}</span>}
           </li>
         ))}

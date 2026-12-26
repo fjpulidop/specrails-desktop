@@ -18,7 +18,7 @@ import type { JiraDeployment } from '../../../jira/types'
 import { commandHashes } from '../../accepted-commands/domain/command-hash'
 import { createProjectCommands } from '../../accepted-commands/runtime/project-commands'
 import type { BuildEnv } from '../../harness/runtime/build-service'
-import { chainView } from '../../harness/runtime/chain-service'
+import { chainNews } from '../../harness/runtime/chain-service'
 import { summaryOf } from '../../harness/runtime/intent-shown'
 import { writeRailState, type RailState } from '../../harness/runtime/rail-supervisor'
 import { checkoutsInUse } from '../../harness/runtime/spec-workspace'
@@ -27,7 +27,7 @@ import type { Buildable } from '../../specs/domain/spec-ownership'
 import { isGoingOn, leavingSaid, whatItDid, type SpecProgress } from '../../specs/domain/spec-progress'
 import type { SpecRecord, SpecState } from '../../specs/domain/spec-record'
 import { canonical, definitionOf, type SpecDefinition } from '../../specs/domain/spec-history'
-import { deleteSpecChain, noteArrival, readSpecChain, reserveSpecChain, reservedSpecChain, specRecordDir, writeAtomic, writeSpecChain, writeSpecRecord } from '../../specs/runtime/spec-record-store'
+import { deleteSpecChain, noteArrival, readSpecChain, readSpecRecord, reserveSpecChain, reservedSpecChain, specRecordDir, writeAtomic, writeSpecChain, writeStoredRecord, type StoredRecord } from '../../specs/runtime/spec-record-store'
 import { tellHistory } from '../../specs/runtime/spec-history-binding'
 import { loadSpec } from '../../specs/runtime/spec-records'
 import { mutateStore, readStore, type Ticket, type TicketStore } from '../../specs/runtime/ticket-store'
@@ -224,9 +224,12 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
       for (const ticketId of gone) send(() => board().tickets[ticketId] ? undefined : { type: 'ticket_deleted', ticketId })
       if (changed) send(() => ({ type: 'ticket_updated', ticket: { id: 0 } }))
       for (const ticketId of specs) send(() => board().tickets[ticketId] ? { type: 'spec_record_updated', ticketId, summary: summaryOf(env, loadSpec(env, ticketId).record) } : undefined)
-      for (const chainId of moved) send(() => { const chain = chainNow(chainId); return { type: 'spec_chain_updated', chainId, chain: chain ? chainView(env, chain) : null } })
+      for (const chainId of moved) send(() => { const chain = chainNow(chainId); return { type: 'spec_chain_updated', chainId, chain: chain ? chainNews(env, chain) : null } })
     })
   }
+
+  /** The chain a card is in is told again as well: it says how each of them stands, and counts only those on the board. */
+  const tellItsChain = (told: ReturnType<typeof nothing>, id: number): void => { for (const chain of chains()) if (chain.specs.includes(id)) told.chains.add(chain.id) }
 
   // ── A Spec ───────────────────────────────────────────────────────────────────────────────
 
@@ -265,7 +268,7 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
     for (const id of cards()) {
       const record = recordOf(id), mission = record ? missionOf(id, record, known(`spec/${id}`)) : null
       if (!record || !mission || mission === missionIn(record) || !isMissionHere(mission)) continue
-      writeSpecRecord(projectHome, { ...record, conversationId: mission } as unknown as SpecRecord)
+      writeStoredRecord(projectHome, { ...record, conversationId: mission } as unknown as StoredRecord)
       fs.rmSync(fileOf(id, MISSION), { force: true })
       tell(told => told.specs.add(id))
     }
@@ -372,7 +375,7 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
   const numberTaken = (id: number): boolean => board().next_id > id
 
   /** What a Spec says here, in the words of this computer. */
-  const saidHere = (id: number): SpecDefinition | undefined => { const card = cardOf(id); return card && definitionOf(card, recordOf(id)) }
+  const saidHere = (id: number): SpecDefinition | undefined => { const card = cardOf(id); return card && definitionOf(card, readSpecRecord(projectHome, id)) }
   /** Its history is told what it says now and where that comes from. Nobody changed it here, unless the person chose it or it comes out of two that were apart. */
   function tellItsHistory(id: number, content: SpecDocument, before: { here: SpecDefinition; travelled: SpecDocument; at: string } | undefined, origin: WriteOrigin | undefined): void {
     const ticket = cardOf(id), here = saidHere(id)
@@ -402,7 +405,7 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
       if (mission && isMissionHere(mission)) own = mission
       const record = { ...arriving(recordBefore, before?.record, content.record), id, ...(own ? { conversationId: own } : {}) }
       if (!sameContent(record, recordBefore)) {
-        writeSpecRecord(projectHome, record as unknown as SpecRecord)
+        writeStoredRecord(projectHome, record as unknown as StoredRecord)
         if ((record as { state?: unknown }).state === 'intent') noteArrival(projectHome, id, new Date().toISOString())
       }
     } else if (recordBefore) { putRecordAside(id); own = null }
@@ -437,6 +440,7 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
     const again = reused.delete(id)
     if (isNews || again) tell(told => { told.board = true; if (content.record || again) told.specs.add(id) })
     else if (content.record) tell(told => told.specs.add(id))
+    if (!!live === !!content.trashedAt) tell(told => tellItsChain(told, id))
   }
 
   /** Gone for good, as when the trash is emptied. Its number stays used, and the work done for it stays where it is. */
@@ -449,7 +453,7 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
     if (trash()[id]) withTrash(ticketStorePath, items => { delete items.items[id] })
     fs.rmSync(path.join(projectHome, 'attachments', String(id)), { recursive: true, force: true })
     if (createdAt !== undefined) tellHistory(ticketStorePath, history => { history.removed(id, createdAt) })
-    if (there) tell(told => told.gone.add(id))
+    if (there) tell(told => { told.gone.add(id); tellItsChain(told, id) })
   }
 
   // ── A chain ──────────────────────────────────────────────────────────────────────────────
@@ -474,7 +478,7 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
       told.board = true
       told.gone.add(Number(from.slice(5)))
       told.specs.add(Number(to.slice(5)))
-      for (const item of chains()) if (item.specs.includes(Number(to.slice(5)))) told.chains.add(item.id)
+      tellItsChain(told, Number(to.slice(5)))
     })
   }
 

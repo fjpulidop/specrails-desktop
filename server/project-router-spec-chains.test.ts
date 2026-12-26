@@ -208,6 +208,21 @@ describe('chains of Specs', () => {
     expect(listed[1]!.members[0]).not.toHaveProperty('stop')
   })
 
+  it('are told again when a card of theirs is deleted or comes back, by itself or with others', async () => {
+    const first = await spec('First'), second = await spec('Second')
+    await request(app).post(`${api}/spec-chains`).send({ name: 'M', specs: [first, second] })
+    const told = async (act: request.Test): Promise<unknown> => {
+      broadcast.mockClear()
+      expect((await act).status).toBe(200)
+      return frames('spec_chain_updated').map(({ projectId, chainId, chain }) => [projectId, chainId, chain?.members.map(({ id }: { id: number }) => id) ?? null])
+    }
+    expect(await told(request(app).delete(`${api}/tickets/${first}`))).toEqual([['proj-1', 'K1', [second]]])
+    expect(await told(request(app).post(`${api}/tickets/bulk`).send({ op: 'trash', ids: [second] }))).toEqual([['proj-1', 'K1', null]])
+    expect((await request(app).get(`${api}/spec-chains`)).body.chains).toEqual([])
+    expect(await told(request(app).post(`${api}/tickets/bulk`).send({ op: 'restore', ids: [second] }))).toEqual([['proj-1', 'K1', [second]]])
+    expect(await told(request(app).post(`${api}/tickets/${first}/restore`))).toEqual([['proj-1', 'K1', [first, second]]])
+  })
+
   it('refuse with the reason: no such chain, no such Spec, a Spec already in a chain, an Intent at launch', async () => {
     const first = await spec('First'), draft = await spec('Draft', false)
     await request(app).post(`${api}/spec-chains`).send({ name: 'A', specs: [first, draft] })

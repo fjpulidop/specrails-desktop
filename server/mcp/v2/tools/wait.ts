@@ -338,9 +338,10 @@ async function untilHandler(ctx: V2CallContext, args: Record<string, unknown>) {
     }, { summary, warnings, untrusted: UNTRUSTED('/data/fired') })
   }
 
+  // Where the journal is before looking: what changes while it looks is heard as well.
+  const { head } = journal.bounds()
   // 1. Current state first: refs that already settled (or need the person) answer at once.
   if (since === null && refs.length && (mode === 'settled' || mode === 'needs_you')) {
-    const head = journal.bounds().head
     const latest = journal.latest(refs)
     const now: JournalEvent[] = []
     for (const ref of refs) {
@@ -357,9 +358,8 @@ async function untilHandler(ctx: V2CallContext, args: Record<string, unknown>) {
   }
 
   // 2. Block on the journal.
-  const afterSeq = since ?? journal.bounds().head
   const outcome = await journal.waitFor({
-    afterSeq, filter, limit, timeoutMs,
+    afterSeq: since ?? head, filter, limit, timeoutMs,
     signal: ctx.signal,
     onProgress: (elapsed: number) => ctx.v2.progress(elapsed, timeoutMs),
     ...(ctx.onMissionInput ? { interrupt: (wake: () => void) => ctx.onMissionInput!(wake) } : {}),

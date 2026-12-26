@@ -53,7 +53,7 @@
     "platformTour": "Tour della piattaforma",
     "platformTourDescription": "Rivedi il tour di Missione e quello della Board.",
     "replayTour": "Rivedi il tour",
-    "infoHeading": "Informazioni",
+    "infoHeading": "Info",
     "infoPort": "Porta",
     "infoProjects": "Progetti",
     "infoDb": "Database",
@@ -750,7 +750,7 @@
     },
     "conflict": {
       "model": "Modello {{yours}}: le sessioni usano il modello scelto in Specrails.",
-      "effort": "Impegno {{yours}}: le sessioni usano l'impegno scelto in Specrails.",
+      "effort": "Sforzo {{yours}}: le sessioni usano lo sforzo scelto in Specrails.",
       "permission_mode": "Modalità permessi {{yours}}: Specrails imposta la propria per superficie (missioni in sola lettura, accesso completo in Intent e nelle copie delle Spec, con il suo hook di sicurezza sopra).",
       "permission_rules": "{{yours}} regole di permesso non vengono portate: una richiesta bloccherebbe una sessione non presidiata.",
       "output_style": "Stile di output {{yours}}: le sessioni usano il prompt di sistema di Specrails.",

@@ -47,6 +47,7 @@ import {
 } from '../lib/agent-composer-drafts'
 import { isBrowserCaptureEnabled } from '../../browser/lib/browser-capture'
 import { AgentComposerAttachmentChip } from './AgentComposerAttachmentChip'
+import { isFromThePerson, isQueuedByThePerson } from './AgentAutomaticTurn'
 import {
   buildPaletteItems,
   discoveredFileItems,
@@ -163,7 +164,7 @@ export function AgentComposer({
   const isStreaming = useIsStreaming()
   const [resourcesOpen, setResourcesOpen] = useState(false)
   const allQueuedMessages = useActiveQueued()
-  const queuedMessages = useMemo(() => allQueuedMessages.filter((item) => item.deliveryMode !== 'steer'), [allQueuedMessages])
+  const queuedMessages = useMemo(() => allQueuedMessages.filter((item) => item.deliveryMode !== 'steer' && isQueuedByThePerson(item)), [allQueuedMessages])
   const paletteId = useId()
   const [dragOver, setDragOver] = useState(false)
   const [specDragOver, setSpecDragOver] = useState(false)
@@ -225,7 +226,7 @@ export function AgentComposer({
   const [scopedTickets, setScopedTickets] = useState<LocalTicket[]>([])
   const inHistory = histIndex !== null
   const history = useMemo(
-    () => messages.filter((m) => m.role === 'user').map((m) => m.content),
+    () => messages.filter(isFromThePerson).map((m) => m.content),
     [messages],
   )
   // ── Queue-edit mode (↑/↓ navigate queued messages, edit in place) ──────────

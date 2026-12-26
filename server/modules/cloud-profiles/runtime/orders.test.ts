@@ -333,6 +333,19 @@ describe('who is listened to', () => {
   })
 })
 
+describe('whom it is asked of', () => {
+  it('is one that says something of itself: a Specrails from before orders would never answer', async () => {
+    server.features = []
+    const { mac, pc } = await pair(false), start = () => code(mac.cloud.orders.send({ to: idOf(pc), projectId: 'atlas', kind: 'spec.start', item: 'spec/15' }))
+    server.features = ['orders']
+    await mac.cloud.sync()
+    expect([mac.cloud.view().orders.ready, await start(), mac.cloud.view().orders.sent, server.data.orders.size]).toEqual([true, 'earlier_version', [], 0])
+    // It is updated, and says from whom it takes them: from nobody yet, and that is an answer.
+    await settle(pc, mac)
+    expect([await start(), server.data.orders.size]).toEqual(['ok', 1])
+  })
+})
+
 describe('what goes wrong', () => {
   it('does not begin in a project that is being left, although it had not heard of it yet', async () => {
     const { pc, mac, onPc, ask, cloudId } = await pair()

@@ -34,7 +34,7 @@ import { useSpecStanding } from '../../hooks/useSpecStanding'
 import { agreementStore, type Agreement, type Started } from '../../lib/agreement-store'
 import type { CardSays } from '../../lib/intent-card'
 import { specApi, type AgreeNeeds } from '../../lib/spec-record-api'
-import { deliveryLinks, openMarks, untouchedQuestions, type SpecStanding } from '../../lib/spec-record'
+import { deliveryLinks, openMarks, personTasks, untouchedQuestions, type SpecStanding } from '../../lib/spec-record'
 import { IN_VIEW } from '../intent-card/card-parts'
 import { SavedFolds } from '../intent-card/CardFolds'
 import { IntentCard } from '../intent-card/IntentCard'
@@ -110,13 +110,15 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
   const untouched = record.state === 'intent' || record.state === 'saved'
   const inConversation = !!conversationId && record.conversationId === conversationId
   const mode = record.mode ?? 'live'
-  const links = deliveryLinks(record.delivery)
+  const links = deliveryLinks(record.delivery), isSomewhere = links.pullRequests.length > 0 || links.localBranches.length > 0
+  // The row that merges it names its branch already.
+  const branchNotes = record.state === 'delivered' && isSomewhere && !elsewhere && (!inChain || inChain.chain.standing === 'done') ? [] : links.localBranches
   // A saved Spec of a chain keeps the chain's order: the chain starts its own Specs once running, and
   // until it is launched only its first one to be built starts by itself (the chain then runs).
   const chainOrder = record.state === 'saved' && inChain && inChain.chain.state !== 'done' ? (() => {
-    const first = inChain.chain.members.find((member) => member.state !== 'discarded' && !member.finished)
-    if (inChain.chain.state === 'running') return { kind: 'startsItself' as const, name: inChain.chain.name }
-    return first && first.id !== record.id ? { kind: 'waitsForFirst' as const, name: inChain.chain.name, id: first.id } : inChain.chain.state === 'draft' ? { kind: 'startsChain' as const, name: inChain.chain.name } : null
+    const { name, state, current } = inChain.chain
+    if (state === 'running') return { kind: 'startsItself' as const, name }
+    return current && current !== record.id ? { kind: 'waitsForFirst' as const, name, id: current } : state === 'draft' ? { kind: 'startsChain' as const, name } : null
   })() : null
   const branches = [...new Set((standing.workspace?.repositories ?? []).map((repository) => repository.branch))]
   // Opening another conversation is offered only where the panel is not already in it.
@@ -178,10 +180,15 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
       {!isIntent && (
         <header tabIndex={-1} className="flex min-w-0 flex-wrap items-start gap-x-2 gap-y-1.5 outline-none">
           <div className="min-w-0 flex-1">
-            {heading && <h2 className="break-words text-title text-foreground" data-testid="spec-panel-title">{record.title || t('untitled')}</h2>}
+            {/* As on the card of its Intent: agreeing to it does not move its name. */}
+            {heading && (
+              <div className="mb-1 flex min-w-0 items-baseline gap-1.5">
+                <span className="num shrink-0 font-mono text-caption text-muted-foreground">#{record.id}</span>
+                <h2 className="min-w-0 break-words text-strong text-foreground" data-testid="spec-panel-title">{record.title || t('untitled')}</h2>
+              </div>
+            )}
             <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-muted-foreground">
-              {heading && <span className="num font-mono">#{record.id}</span>}
-              <StandingPill state={record.state} standing={standing.standing} seen={seen} quiet={standing.standing === 'watching-ci' || (record.state === 'building' && !standing.usage?.turnLive)} data-testid="spec-panel-state" />
+              <StandingPill state={record.state} standing={standing.standing} seen={seen} isReady={!elsewhere && personTasks(standing)[0]?.kind === 'deliver'} quiet={standing.standing === 'watching-ci' || (record.state === 'building' && !standing.usage?.turnLive)} data-testid="spec-panel-state" />
               {(record.state === 'building' || record.state === 'delivered') && record.mode && (
                 <span className="inline-flex items-center gap-1" data-testid="spec-panel-mode">{mode === 'alone' ? <TrainTrack className="h-3 w-3" aria-hidden /> : <UserRound className="h-3 w-3" aria-hidden />}{t(`mode.${mode}`)}</span>
               )}
@@ -199,10 +206,10 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
       {(!elsewhere || left) && <SpecPersonTasks projectId={projectId} standing={standing} conversationId={conversationId} readOnly={left} onChanged={refresh} onRelaunch={() => setLaunch('relaunch')} onStarted={started} />}
       {elsewhere && !left && <SpecOrders projectId={projectId} standing={standing} build={elsewhere} onRelaunch={() => setLaunch('launch')} />}
       {!elsewhere && <OrdersAbout projectId={projectId} item={`spec/${record.id}`} />}
-      {/* Delivered to pull requests of its own: the person merges them here once GitHub lets them in. A Spec of a chain is merged with its chain. */}
-      {record.state === 'delivered' && links.pullRequests.length > 0 && !inChain && !elsewhere && <MergeRow projectId={projectId} target={{ spec: record.id }} refreshKey={record.updatedAt} onMerged={refresh} />}
-      {/* A Spec of a chain: the chain's pull request is merged from any of its Specs once all finished; until then, it says so. */}
-      {record.state === 'delivered' && inChain && !elsewhere && (inChain.chain.standing === 'done' && inChain.chain.prUrl
+      {/* Delivered to pull requests of its own, or on a branch of this computer: the person merges it here once it can go in. A Spec of a chain is merged with its chain. */}
+      {record.state === 'delivered' && isSomewhere && !inChain && !elsewhere && <MergeRow projectId={projectId} target={{ spec: record.id }} refreshKey={record.updatedAt} onMerged={refresh} />}
+      {/* A Spec of a chain: what the chain delivered is merged from any of its Specs once all finished; until then, it says so. */}
+      {record.state === 'delivered' && inChain && !elsewhere && (inChain.chain.standing === 'done'
         ? <MergeRow projectId={projectId} target={{ chain: inChain.chain.id }} chainName={inChain.chain.name} refreshKey={`${record.updatedAt}:${inChain.chain.members.map((member) => member.state).join()}`} onMerged={refresh} />
         : <p className="text-caption text-muted-foreground" data-testid="spec-merge-with-chain">{t('merge.chainNotDone', { name: inChain.chain.name })}</p>)}
 
@@ -212,9 +219,9 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
       ) : (
         <>
           <LeftOut projectId={projectId} record={record} shownIn={conversationId} />
-          {record.delivery && (links.localBranches.length > 0 || record.delivery.withOpenFindings || record.delivery.unreviewedChanges) && (
+          {record.delivery && (branchNotes.length > 0 || record.delivery.withOpenFindings || record.delivery.unreviewedChanges) && (
             <ul className="list-disc space-y-0.5 pl-4 text-body text-foreground" data-testid="spec-delivery-notes">
-              {links.localBranches.map((branch) => <li key={branch}>{t('delivery.local', { branch })}</li>)}
+              {branchNotes.map((branch) => <li key={branch}>{t('delivery.local', { branch })}</li>)}
               {record.delivery.withOpenFindings && <li>{t('delivery.withOpenFindings')}</li>}
               {record.delivery.unreviewedChanges && <li>{t('delivery.unreviewedChanges')}</li>}
             </ul>

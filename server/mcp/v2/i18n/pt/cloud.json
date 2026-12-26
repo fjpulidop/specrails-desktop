@@ -75,6 +75,7 @@
   "error.order_answer": "options.card e options.answer dizem qual destas a pessoa escolhe: a posição da opção, ou dismiss.",
   "error.not_compared": "Primeiro, compare as letras dos dois em Definições > Perfis.",
   "error.not_yet": "A nuvem ainda não leva pedidos entre computadores.",
+  "error.earlier_version": "Esse computador não disse se aceita pedidos, por isso não lhe foi pedido nada. Pode ter uma versão anterior do Specrails: atualize-a lá.",
   "error.notices_off": "Esse telemóvel não aceita agora notificações deste computador, ou estão desativadas aqui, em Definições > Perfis. No telemóvel ativam-se no Companion: Definições > Nuvem > Notificações.",
   "error.no_phone": "Não há nenhum telemóvel na conta. Um telemóvel entra ao iniciar sessão no Companion com a mesma conta, e a pessoa deixa-o entrar neste computador.",
   "error.no_notices": "Esta nuvem ainda não leva notificações aos telemóveis, ou este computador não chegou a ela desde que arrancou.",

@@ -63,6 +63,11 @@ Une fois la Spec livrée, son panneau indique si GitHub accepte maintenant sa pu
 - Ce que son agent peut corriger, le bouton le lui demande, dans la mission propre à la Spec : **Résoudre les conflits** (la branche de base a avancé), **Corriger les vérifications** (une vérification échoue) ou **Mettre à jour** (le dépôt le demande avant la fusion). L'agent intègre la branche de base par une fusion, jamais par un rebase, corrige et livre à nouveau dans la même pull request ; appuyer sur le bouton revient à dire oui à cette livraison. Tant que la pull request n'a pas bougé, la ligne indique que l'agent s'en occupe.
 - Une approbation exigée par le dépôt, ou une autre de ses règles, revient à une personne : la ligne l'indique, sans bouton.
 
+Un dépôt sans dépôt distant n'a pas de pull request : **Fusionner** intègre la branche livrée dans celle dont elle est partie, ici, sur votre ordinateur. Elle est intégrée telle qu'elle a été livrée, et rien n'est publié.
+
+- Ce que vous n'avez pas commité reste tel quel. Si vous avez des changements dans les mêmes fichiers, ou un merge en cours, rien n'est touché et la ligne l'indique.
+- Quand il y a d'abord quelque chose à résoudre, la ligne donne aussi la commande pour la fusionner vous-même. Une branche que vous fusionnez à la main ferme aussi sa Spec, quelques minutes plus tard.
+
 Une pull request fusionnée sur GitHub ferme aussi sa Spec, quelques minutes plus tard. **Retirer la livraison** ferme la pull request ; le travail reste et la Spec attend, arrêtée, d'être reprise.
 
 Une pull request fermée sur GitHub sans être fusionnée arrête ses Specs quelques minutes plus tard (**Pull request fermée**) : relancez-les pour une nouvelle pull request, ou abandonnez-les.

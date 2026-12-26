@@ -31,6 +31,6 @@ Eine Kette behält ihre Reihenfolge. Startest du ihre erste Spec für sich, live
 
 ## Eine Kette mergen
 
-Sobald jede Spec fertig ist, bietet die Karte **Mergen** für den Pull Request an, den sie sich teilen, und ebenso das Panel jeder ihrer Specs: siehe [Mergen](3-verification-review-and-delivery.md#merging). Bis dahin sagt eine gelieferte Spec der Kette, dass sie mit ihrer Kette gemergt wird. Ist der Pull Request gemergt, schließen sich alle ihre Specs.
+Sobald jede Spec fertig ist, bietet die Karte **Mergen** für den Pull Request an, den sie sich teilen, oder für ihren Branch, wenn das Repository kein Remote hat, und ebenso das Panel jeder ihrer Specs: siehe [Mergen](3-verification-review-and-delivery.md#merging). Bis dahin sagt eine gelieferte Spec der Kette, dass sie mit ihrer Kette gemergt wird. Ist er gemergt, schließen sich alle ihre Specs.
 
 Wird der Pull Request der Kette ohne Merge geschlossen, stoppt die Kette (**Gestoppt · Pull Request geschlossen**): **Kette erneut starten** baut ihre Specs der Reihe nach in einem neuen Pull Request neu, und **Kette verwerfen** gibt sie auf und nimmt sie aus den Rails.

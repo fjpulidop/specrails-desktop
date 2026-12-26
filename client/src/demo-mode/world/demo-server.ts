@@ -243,6 +243,7 @@ const routes: Route[] = [
   ['POST', `${chains}/([^/]+)/commands/accept`, ([id], body) => accept(chainWorld.leftOf(id!), body)],
   ['POST', `${ticket}/build/start`, ([id], body) => {
     chainWorld.mayStart(Number(id))
+    intentWorld.starts(Number(id))
     const record = buildWorld.start(Number(id), body.mode === 'alone' ? 'alone' : 'live', typeof body.conversationId === 'string' ? body.conversationId : undefined)
     chainWorld.started(record.id)
     return { record, summary: summarize(record), created: true }
@@ -313,8 +314,8 @@ const routes: Route[] = [
   ['GET', `${ours}/spec-rails`, ([id]) => ({ rails: buildWorld.rails(id!), capacity: RAIL_CAPACITY })],
   ['GET', `${project}/conversations/([^/]+)/plan`, ([id]) => ({ chain: chainWorld.ofConversation(id!) })],
   ['GET', `${project}/conversations/([^/]+)/spec`, ([id]) => {
-    const record = specWorld.ofConversation(id!) ?? missing('spec_not_found')
-    return { id: record.id, state: record.state, summary: summarize(record) }
+    const record = specWorld.ofConversation(id!)
+    return record ? { id: record.id, state: record.state, summary: summarize(record) } : null
   }],
 
   // ── Projects and their repositories ──

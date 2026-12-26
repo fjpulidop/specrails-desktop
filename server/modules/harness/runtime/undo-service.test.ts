@@ -7,7 +7,7 @@ import { AGENT, PERSON, SPECRAILS } from '../../specs/domain/spec-history'
 import { startBuilding, stopBuilding, type SpecMode, type SpecRecord } from '../../specs/domain/spec-record'
 import { changeSpec, loadSpec } from '../../specs/runtime/spec-records'
 import type { BuildEnv } from './build-service'
-import { createChain, launchChainByPerson, loadChain } from './chain-service'
+import { createChain, launchChainByPerson, loadChain, updateChain } from './chain-service'
 import { presentIntent } from './intent-service'
 import { keepAgreement, keptAgreement } from './kept-agreements'
 import { readSpecWorkspace, readTakenBack, writeSpecWorkspace, writeTakenBack, type SpecWorkspace } from './spec-workspace'
@@ -185,10 +185,10 @@ describe('taking back a whole plan', () => {
     launchChainByPerson(PERSON, env, chain)
     rewrite(steps[0]!, (record, at) => startBuilding(record, 'alone', at, 'builder'))
     writeSpecWorkspace(env.projectHome, steps[0]!, { createdAt: '2026-12-22T10:00:00.000Z', repositories: [checkout('one')] })
-    // The first look finds nothing done, and the next one does.
-    ports.leftovers.mockResolvedValueOnce([]).mockResolvedValue(['export.js'])
+    // The first look finds nothing done, and the next one does. Meanwhile they give it another name in another window.
+    ports.leftovers.mockResolvedValueOnce([]).mockImplementation(async () => { updateChain(env, chain, { name: 'Out and in' }); return ['export.js'] })
     await expect(undoPlan(PERSON, env, chain, ports)).rejects.toMatchObject({ code: 'being-built' })
-    expect([loadChain(env, chain).state, steps.map(id => now(id).state)]).toEqual(['running', ['building', 'saved']])
+    expect([loadChain(env, chain).state, loadChain(env, chain).name, steps.map(id => now(id).state)]).toEqual(['running', 'Out and in', ['building', 'saved']])
     ports.leftovers.mockResolvedValue([])
     expect((await undoPlan(PERSON, env, chain, ports)).records.map(({ state }) => state)).toEqual(['intent', 'intent'])
     expect(loadChain(env, chain).state).toBe('draft')

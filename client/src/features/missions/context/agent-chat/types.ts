@@ -19,6 +19,8 @@ export interface AgentSendOptions {
   contextRefs?: AgentContextReference[]
   queueId?: string
   deliveryMode?: 'steer' | 'interrupt'
+  /** The message whose question it answers: it does not go when the mission has gone on since. */
+  questionId?: string
   /** The agent runs a turn of its own: the send waits as a chip (or steers into it), never a new turn bubble. */
   agentBusy?: boolean
 }

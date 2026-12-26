@@ -199,6 +199,18 @@ describe('who builds', () => {
     await settle(mac, pc)
     expect(there.elsewhere({ chain: 'K2' })).toBe(null)
   })
+  it('says that what another one delivered is delivered, and gives it to whoever goes on with it', async () => {
+    const { onMac, onPc, pcProject } = await twoComputers(), here = mac.cloud.ownership('atlas'), there = pc.cloud.ownership(pcProject)
+    await here.claim({ spec: 15 }); build(onMac, 15)
+    await settle(mac, pc)
+    const refused = async (): Promise<unknown> => there.confirm({ spec: 15 }).then(() => 'ok', ({ code: why, message, details }: { code: string; message: string; details: string[] }) => [why, message.split(':')[0], details])
+    expect([there.isDelivered!({ spec: 15 }), await refused()]).toEqual([false, ['built-elsewhere', 'Spec #15 is being built on Mac', ['Mac']]])
+    build(onMac, 15, 'delivered')
+    await settle(mac, pc)
+    expect([there.elsewhere({ spec: 15 }), there.isDelivered!({ spec: 15 }), await refused()]).toEqual(['Mac', true, ['delivered-elsewhere', 'Spec #15 was delivered from Mac', ['Mac']]])
+    await pc.cloud.takeOver(pcProject, { spec: 15 })
+    expect([onPc.spec(15).record.state, there.elsewhere({ spec: 15 }), await refused()]).toEqual(['delivered', null, 'ok'])
+  })
   it('lets the person take over: the other computer stops and what it had not published stays there', async () => {
     const { onMac, onPc, pcProject } = await twoComputers(), here = mac.cloud.ownership('atlas'), there = pc.cloud.ownership(pcProject)
     await here.claim({ spec: 15 }); build(onMac, 15)
@@ -555,7 +567,7 @@ describe('a conflict', () => {
     const [conflict] = pc.cloud.view().conflicts
     // Both delivered it: what is told is the two pull requests, not the state.
     expect(conflict).toMatchObject({ path: ['record', 'delivery'], kept: { prUrl: 'https://example.test/1' }, other: { prUrl: 'https://example.test/2' }, together: { state: 'delivered' }, canChoose: false })
-    expect([await code(pc.cloud.resolve(conflict!.id, 'other')), await code(pc.cloud.resolve(conflict!.id, 'in-force')), pc.cloud.view().conflicts]).toEqual(['built-elsewhere', 'ok', []])
+    expect([await code(pc.cloud.resolve(conflict!.id, 'other')), await code(pc.cloud.resolve(conflict!.id, 'in-force')), pc.cloud.view().conflicts]).toEqual(['delivered-elsewhere', 'ok', []])
   })
   it('is over when what gave way is in force after all', async () => {
     const { onMac, onPc, conflict } = await collided()

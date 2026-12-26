@@ -354,6 +354,11 @@ describe('a saved Spec', () => {
     expect(followCardMove(building, 'cancelled', T1).state).toBe('discarded')
     expect(followCardMove(delivered, 'done', T1).state).toBe('closed')
     expect(followCardMove(discardSpec(building, T1), 'todo', T1).state).toBe('saved')
+    // Back where its work was, as undoing the move leaves it: a Spec that had stopped is stopped again, with why.
+    const stopped = stopBuilding(building, { rule: 'budget', reason: 'Out of time.' }, T1)
+    expect(followCardMove(discardSpec(stopped, T1), 'in_progress', T1)).toEqual(stopped)
+    expect(followCardMove(discardSpec(stopped, T1), 'todo', T1).state).toBe('saved')
+    expect(followCardMove(discardSpec(building, T1), 'in_progress', T1).state).toBe('saved')
     // A Spec is not closed before it is delivered, and its column is not chosen by hand.
     expect(code(() => followCardMove(building, 'done', T1))).toBe('invalid-state')
     expect(code(() => followCardMove(building, 'todo', T1))).toBe('invalid-state')

@@ -12,7 +12,7 @@ Tener la sesión iniciada no garantiza cuota para la siguiente llamada. Si una l
 
 ## Mira cuánto te queda del plan
 
-La barra de estado muestra un anillo pequeño por proveedor que se llena a medida que usas tu suscripción. Haz clic para ver cada ventana de uso y cuándo se reinicia cada una. **Ajustes ▸ Uso de suscripciones** muestra lo mismo con más detalle. Las cifras incluyen lo que usas fuera de Specrails.
+La barra de estado muestra un anillo pequeño por proveedor que se llena a medida que usas tu suscripción. Haz clic para ver cada periodo de uso y cuándo se reinicia. **Ajustes ▸ Uso de suscripciones** muestra lo mismo con más detalle. Las cifras incluyen lo que usas fuera de Specrails.
 
 ## Añade un motor local
 

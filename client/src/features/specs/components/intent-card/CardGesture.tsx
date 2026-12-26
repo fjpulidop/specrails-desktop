@@ -1,14 +1,14 @@
 // The one gesture: accept the Intent and build it, leave it to build alone, or only save it. Always in reach at the
 // foot of the card, with what has to be said before it right above.
 
-import { useId, useRef, useState, type RefObject } from 'react'
+import { Fragment, useId, useRef, useState, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AlertTriangle, Loader2, Play } from 'lucide-react'
 import { Button } from '../../../../components/ui/button'
 import { RunStateGlyph } from '../../../../components/ui/run-state/run-state-glyph'
 import { cn } from '../../../../lib/utils'
 import { PRIMARY_ACTION, RunPrimaryButton } from '../../../missions/components/run-primary'
-import { isWaiting, type Pressed } from '../../lib/agreement-store'
+import { isToBeRead, isWaiting, type Pressed } from '../../lib/agreement-store'
 import type { AgreedNext, IntentStage } from '../../lib/spec-record'
 import { FreshMark, GAP, IN_VIEW, QUIET } from './card-parts'
 import { useFoot } from './use-foot'
@@ -63,7 +63,7 @@ export function CardGesture({ root, primary, others, primaryLabel, careful, reco
   // Whoever holds it, they can still think better of it. Once it is sent, it is on its way.
   const waits = isWaiting(agreement) ? agreement : null, sent = agreement?.state === 'sending' ? agreement : null
   /** Until they finish writing, or until it is read. Otherwise it is about to go. */
-  const held = waits && (waits.state === 'kept' ? isWriting : stage === 'checking' || stage === 'unread') ? waits : null
+  const held = waits && (waits.state === 'kept' ? isWriting : isToBeRead(stage)) ? waits : null
   const offOf = (then: AgreedNext): Off | undefined => off ?? (then === 'save' ? undefined : offToBuild ?? (then === 'live' ? offLive : undefined))
   const why = off ?? offToBuild ?? offLive
 
@@ -86,12 +86,15 @@ export function CardGesture({ root, primary, others, primaryLabel, careful, reco
     'aria-pressed': held ? held.then === then : undefined,
     'aria-describedby': offOf(then) ? whyId : undefined,
   })
-  const markOf = (then: AgreedNext) => (sent ?? waits)?.then !== then ? null : held ? <RunStateGlyph state="working" size="sm" /> : <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
+  const markOf = (then: AgreedNext) => (sent ?? waits)?.then !== then ? null : held ? <RunStateGlyph state={stage === 'failed' ? 'paused' : 'working'} size="sm" /> : <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
   const testIds: Record<AgreedNext, string> = { live: 'spec-intent-build', alone: 'spec-intent-alone', save: 'spec-intent-save' }
 
   const says: Notice | undefined = shown ? { text: t('card.changedSince'), go: () => goTo(shown) }
     : notice ?? (held ? { text: t(held.state === 'kept' ? 'card.agree.whileWriting' : 'card.agree.kept') } : why && { text: why.why })
-  const usual = !says && !sent && !waits && recommended ? t('card.agree.recommended', { count: recommended }) : ''
+  // Whatever else is said of the gesture, what goes with it is said too.
+  const goesWith = !off && !sent && !waits && recommended ? t('card.agree.recommended', { count: recommended }) : ''
+  /** The limits of building it alone, so they stand right before it. */
+  const limits = onLimits && !off && !offToBuild && <button type="button" onClick={onLimits} data-testid="spec-intent-limits" className={QUIET}>{t('card.limits')}</button>
   const list = careful.length > 0 && (
     <ul ref={warnings} className="flex min-w-0 flex-col gap-1" data-testid="spec-intent-careful">
       {careful.map(({ text, fresh, own }) => (
@@ -114,14 +117,18 @@ export function CardGesture({ root, primary, others, primaryLabel, careful, reco
         )}
         <div className="flex min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-1.5">
           <p id={whyId} role="status" className="mr-auto min-w-0 flex-1 basis-48 break-words text-body text-muted-foreground" data-testid="spec-intent-gesture-note">
-            {says?.go ? <button type="button" className={SAYS_WHERE} data-testid="spec-intent-says-where" onClick={says.go}>{says.text}</button> : says?.text ?? usual}
+            {says?.go ? <button type="button" className={SAYS_WHERE} data-testid="spec-intent-says-where" onClick={says.go}>{says.text}</button> : says?.text}
+            {goesWith && <span className="block">{goesWith}</span>}
             {noticed.news > 0 && !off && !waits && !sent && <span className="block"><button type="button" className={SAYS_WHERE} data-testid="spec-intent-news" onClick={() => { const first = noticed.first(); if (first) goTo(first) }}>{t('card.news', { count: noticed.news })}</button></span>}
           </p>
           <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
-            {onLimits && !off && !offToBuild && <button type="button" onClick={onLimits} data-testid="spec-intent-limits" className={QUIET}>{t('card.limits')}</button>}
             {others.map((then) => (
-              <Button key={then} type="button" variant={then === 'save' ? 'ghost' : 'outline'} size="sm" data-testid={testIds[then]} className={cn('gap-1.5', OFF, GIVEN)} onClick={() => press(then)} {...stateOf(then)}>{markOf(then)}{wordsOf(then)}</Button>
+              <Fragment key={then}>
+                {then === 'alone' && limits}
+                <Button type="button" variant={then === 'save' ? 'ghost' : 'outline'} size="sm" data-testid={testIds[then]} className={cn('gap-1.5', OFF, GIVEN)} onClick={() => press(then)} {...stateOf(then)}>{markOf(then)}{wordsOf(then)}</Button>
+              </Fragment>
             ))}
+            {primary === 'alone' && limits}
             <RunPrimaryButton primary={{ id: 'agree', label: primaryLabel ?? t(`card.agree.${primary}`), kind: 'outward' }} data-testid={testIds[primary]} className={cn(held?.then === primary ? GIVEN_PRIMARY : PRIMARY_ACTION, OFF)} onClick={() => press(primary)} {...stateOf(primary)}>
               {markOf(primary) ?? <Play className="h-3.5 w-3.5" aria-hidden />}{wordsOf(primary)}
             </RunPrimaryButton>

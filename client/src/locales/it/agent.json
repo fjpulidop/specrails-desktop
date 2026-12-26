@@ -163,7 +163,7 @@
       "actionHint": "Crea, avvia, ispeziona",
       "fileAttachment": "File allegato",
       "fileAttachmentHint": "Aggiungi doc, immagini, log",
-      "browserCapture": "Cattura browser",
+      "browserCapture": "Cattura dal browser",
       "browserCaptureHint": "Cattura un'area della pagina per questa missione"
     },
     "group": {
@@ -508,8 +508,8 @@
     "tabRenameHint": "Doppio clic per rinominare"
   },
   "runtimeSelector": {
-    "label": "Modello e impegno",
-    "resetEffort": "Ripristina impegno",
+    "label": "Modello e sforzo",
+    "resetEffort": "Ripristina sforzo",
     "back": "Indietro"
   },
   "missionPlaceholders": {
@@ -666,6 +666,7 @@
   },
   "errors": {
     "sendFailed": "Impossibile inviare il messaggio.",
+    "questionPassed": "La missione è andata avanti dopo quella domanda. Rileggila prima di rispondere.",
     "stopFailed": "Impossibile fermare l’agente.",
     "mcpEnableFailed": "Impossibile attivare MCP.",
     "removeAttachmentFailed": "Impossibile rimuovere l’allegato.",
@@ -1199,7 +1200,7 @@
       "group": "Sforzo",
       "unknown": "«{{effort}}» non è un livello qui. Livelli: {{levels}}.",
       "done": "Sforzo: {{effort}}",
-      "unsupported": "Questo modello non ha livelli di impegno."
+      "unsupported": "Questo modello non ha livelli di sforzo."
     },
     "plan": {
       "description": "Mostra il piano della missione",
@@ -1252,10 +1253,18 @@
     "interruptingHint": "Di nuovo Esc lo ferma subito."
   },
   "automaticTurn": {
-    "generic": "Turno automatico",
+    "automatic": "Turno automatico",
     "network": "Turno automatico · Riprende dopo l'interruzione",
-    "rail": "Turno automatico · Supervisore del rail",
-    "intent": "Turno automatico · Novità sull'Intent"
+    "continued": "Turno automatico · Ha continuato da sola",
+    "session": "Turno automatico · Prosegue in una nuova sessione",
+    "workspace": "Turno automatico · Lo spazio di lavoro è pronto",
+    "intent": "Turno automatico · Novità sull'Intent",
+    "agreement": "Turno automatico · A proposito del tuo sì",
+    "build": "Turno automatico · Inizia a costruire la Spec",
+    "delivery": "Turno automatico · Com'è finita la consegna",
+    "checks": "Turno automatico · I controlli sono falliti",
+    "merge": "Turno automatico · La pull request va aggiornata",
+    "rail": "Turno automatico · Supervisore del rail"
   },
   "terminalTabs": {
     "mission": "Missione",

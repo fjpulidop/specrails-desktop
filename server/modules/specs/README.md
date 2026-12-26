@@ -53,7 +53,9 @@ readable `spec.md` written on every change.
   agrees to an Intent they have not seen. Every field is optional: `schemaVersion`
   stays 1, because a profile's other computers may run an older version.
 - [`runtime/spec-record-store.ts`](runtime/spec-record-store.ts) reads and writes
-  records and the project's default rules (`spec-rules.json`).
+  records and the project's default rules (`spec-rules.json`). An earlier version
+  writes the questions of an Intent again without their options: beside them the file
+  has `keptQuestions`, which it leaves alone, and reading puts back what is missing.
 - [`runtime/spec-records.ts`](runtime/spec-records.ts) reads and changes the Spec of
   a card and keeps the card in step (title, text, board status). A card with no
   record is a spec from before criteria: it is read as an Intent to complete, and
@@ -191,7 +193,9 @@ shared with specrails-core, so a `deleted_at` flag inside it would leave deleted
 specs visible to Core and to every direct reader; moving the entry hides it from
 every list, search, API and Core read at once. Restore moves it back under the
 same id (ids are never reused: `next_id` is monotonic) and re-adopts the children
-a deleted epic orphaned when they are still parentless.
+a deleted epic orphaned when they are still parentless. Its record stays in its folder
+meanwhile, and nothing changes it: `changeSpec` refuses a Spec whose card is not on the
+board, and it is no longer the one its mission is about.
 
 - Crash safety: delete writes the trash entry before removing the live spec and
   restore removes the entry after re-inserting, so a crash leaves a spec in both

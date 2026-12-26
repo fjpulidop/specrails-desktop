@@ -376,7 +376,8 @@ language keeps English words or the numbered menus inside `confirm.*` / `choose.
     taken over, than its preview named) is asked again, with nothing of it done: `stale` when there was a yes,
     `confirmation_required` when nothing had been asked. With `ownYes`, `stale` without a token.
   - A token for other arguments or another client returns `confirmation_required` with `reason: mismatch`; a cut or
-    altered token returns it with `reason: malformed` and says to resend the whole token.
+    altered token returns it with `reason: malformed` and says to resend the whole token. In a mission, where the yes
+    is what the person wrote after they were asked, no new token comes with it: it would be later than their answer.
   - `dryRun: true` always returns the preview, plus a token and `resend` when one would be needed.
 - **Token:** `ct1.<exp>.<nonce>.<version>.<hmac>`. The HMAC-SHA256 covers the client key, tool, canonical arguments
   (control fields `confirm`, `dryRun`, `lang`, `view`, `fields`, `cursor` and `limit` excluded, and the control
@@ -446,7 +447,7 @@ tokens.
   record, rails, chains, the inbox, the overview). `projectElsewhere` replaces every other offer: only opening it and
   `take_over`. A chain holds its Specs too, less the finished ones and the ones whose turn is of another computer or of
   this one: taking one of them over takes the chain, which is what is asked for. The routes refuse the changes all the same, and `core/ownership-refusals.ts` words those refusals once,
-  in the registry, for every action (`built-elsewhere`, `cloud-offline`, `cloud-not-ready`, `cloud-slow-down`, `renumbered`,
+  in the registry, for every action (`built-elsewhere`, `delivered-elsewhere`, `cloud-offline`, `cloud-not-ready`, `cloud-slow-down`, `renumbered`,
   `earlier-work-elsewhere`), each with its next call. With `cloud-slow-down` it is the same one again in a moment: op `sync` is
   refused too while the cloud asks to be left alone.
 - **A computer that is not in the account any more** (`Elsewhere.left`, from `CloudView.left`) neither builds nor answers,

@@ -83,6 +83,8 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
   const [discarding, setDiscarding] = useState(false)
   // Its pull request was closed without being merged: launch it again (a new pull request) or give it up.
   const prClosed = chain.heldReason === 'prClosed'
+  // Held while its last Spec was being built, and that one finished: there is nothing left to launch.
+  const isHeld = chain.state === 'held' && chain.standing !== 'done'
   const unsaved = chain.members.filter((member) => member.state === 'intent').length
   const walking = chain.autoCheck?.state === 'running'
   const stopped = chain.standing === 'stopped' ? chain.members.find((member) => member.id === chain.current) : undefined
@@ -126,7 +128,7 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
         {prClosed && (
           <Button type="button" variant="ghost" size="sm" disabled={busy !== null} data-testid="chain-discard" onClick={() => setDiscarding(true)}>{t('chain.prClosed.discard')}</Button>
         )}
-        {chain.state === 'held' && (
+        {isHeld && (
           <Button type="button" size="sm" disabled={busy !== null} data-testid="chain-launch-again" onClick={() => void consent.ask(() => void run('launch-again', () => specApi.launchChain(projectId, chain.id)))}>
             {busy === 'launch-again' ? <Loader2 className="mr-1.5 h-3 w-3 animate-spin" aria-hidden /> : <Play className="mr-1.5 h-3.5 w-3.5" aria-hidden />}{prClosed ? t('chain.prClosed.relaunch') : t('chain.launchAgain')}
           </Button>
@@ -137,19 +139,19 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
       {elsewhere && <BuiltElsewhereNote build={elsewhere} className="px-3 pb-1.5" />}
       {elsewhere && !left && <ChainOrders projectId={projectId} chain={chain} build={elsewhere} className="px-3 pb-1.5" />}
       {!elsewhere && <OrdersAbout projectId={projectId} item={`chain/${chain.id}`} className="px-3 pb-1.5" />}
-      {(chain.state === 'held' || stopped || (chain.state === 'draft' && unsaved > 0) || chain.branch) && (
+      {(isHeld || stopped || (chain.state === 'draft' && unsaved > 0) || chain.branch) && (
         <p className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5 px-3 pb-1.5 text-caption text-muted-foreground" data-testid="chain-note">
           {prClosed ? <span className="min-w-0 text-foreground">{t('chain.prClosed.note')}</span>
-            : chain.heldReason ? <span className="min-w-0 text-foreground">{t('chain.heldBySpecrails', { reason: reasonWords(t, chain.heldReason) })}</span>
+            : isHeld && chain.heldReason ? <span className="min-w-0 text-foreground">{t('chain.heldBySpecrails', { reason: reasonWords(t, chain.heldReason) })}</span>
             : stopped ? <span className="min-w-0 text-foreground">{t('chain.stoppedAt', { id: stopped.id })}</span>
-            : chain.state === 'held' ? <span className="min-w-0">{t('chain.heldHint')}</span>
+            : isHeld ? <span className="min-w-0">{t('chain.heldHint')}</span>
             : chain.state === 'draft' && unsaved > 0 ? <span className="min-w-0">{t('chain.planHint', { count: unsaved })}</span> : null}
           {chain.branch && <span className="inline-flex min-w-0 items-center gap-1 font-mono"><GitBranch className="h-3 w-3 shrink-0" aria-hidden /><span className="truncate">{chain.branch}</span></span>}
         </p>
       )}
       <PlanAutoCheck chain={chain} className="px-3 pb-1.5" />
-      {/* Every Spec finished: the pull request they share is the person's to merge, once GitHub lets it in. */}
-      {chain.standing === 'done' && chain.prUrl && !elsewhere && <MergeRow projectId={projectId} target={{ chain: chain.id }} refreshKey={`${chain.updatedAt}:${chain.members.map((member) => member.state).join()}`} className="mx-3 mb-2" />}
+      {/* Every Spec finished: the pull request they share, or the branch where there is no remote, is the person's to merge once it can go in. */}
+      {chain.standing === 'done' && !elsewhere && chain.members.some((member) => member.state === 'delivered') && <MergeRow projectId={projectId} target={{ chain: chain.id }} refreshKey={`${chain.updatedAt}:${chain.members.map((member) => member.state).join()}`} className="mx-3 mb-2" />}
       {chain.members.length === 0 ? <p className="px-3 pb-2 text-caption text-muted-foreground">{t('chain.empty')}</p> : (
         <ol className="divide-y divide-border/50 border-y border-border/50">
           {chain.members.map((member, index) => {

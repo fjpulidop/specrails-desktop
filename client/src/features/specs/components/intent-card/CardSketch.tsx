@@ -1,7 +1,7 @@
 // The page the agent drew to agree on how it looks. It is somebody else's page: it is shown closed in a frame that runs
 // nothing and reaches nothing, never as part of the app's own document.
 
-import { useEffect, useReducer, useState } from 'react'
+import { useEffect, useReducer, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Maximize2 } from 'lucide-react'
 import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from '../../../../components/ui/dialog'
@@ -29,6 +29,26 @@ function usePage(projectId: string, specId: number, hash: string): { html: strin
     return () => { live = false }
   }, [projectId, specId, name, isRead, isConnected, asked])
   return { html, again }
+}
+
+/** A Tab reaches the page at once. */
+const BY_TAB_MS = 300
+/**
+ * The page in a window of its own. A press on it gives it the keyboard, and Escape would not reach the window any more: the
+ * keyboard comes back, and the wheel goes on scrolling the page. With Tab it stays there: without a mouse, that is how it is scrolled.
+ */
+function LargePage({ html, title }: { html: string; title: string }) {
+  const holder = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    let tabbed = 0
+    const onKeyDown = (event: KeyboardEvent): void => { if (event.key === 'Tab') tabbed = Date.now() }
+    const takeBack = (): void => { if (holder.current?.contains(document.activeElement)) holder.current.closest<HTMLElement>('[role="dialog"]')?.focus({ preventScroll: true }) }
+    const onBlur = (): void => { if (Date.now() - tabbed > BY_TAB_MS) window.setTimeout(takeBack) }
+    window.addEventListener('keydown', onKeyDown, true)
+    window.addEventListener('blur', onBlur)
+    return () => { window.removeEventListener('keydown', onKeyDown, true); window.removeEventListener('blur', onBlur) }
+  }, [])
+  return <div ref={holder} className="h-full"><Page html={html} title={title} className="block h-full w-full" /></div>
 }
 
 /** How it will look, when that is part of what they agree to: it is never folded. */
@@ -59,7 +79,7 @@ export function CardSketch({ projectId, specId, sketch, fresh }: { projectId: st
         <Dialog open={large} onOpenChange={setLarge}>
           <DialogContent size="workspace" data-testid="spec-intent-sketch-large">
             <DialogHeader><DialogTitle>{title}</DialogTitle></DialogHeader>
-            <DialogBody className="p-0"><Page html={html} title={title} className="block h-full w-full" /></DialogBody>
+            <DialogBody className="p-0"><LargePage html={html} title={title} /></DialogBody>
           </DialogContent>
         </Dialog>
       )}

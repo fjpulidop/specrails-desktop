@@ -146,6 +146,7 @@
   "choice.left.take_over": "Continua qui; ciò che {{computer}} non ha pubblicato resta lì.",
   "refused.another_computer": "un altro computer",
   "refused.built_elsewhere": "{{computer}} la sta costruendo, e lo fa un solo computer della persona alla volta: qui si può solo leggere. La persona può andare lì, o continuarla qui, e allora quel computer si ferma.",
+  "refused.delivered_elsewhere": "È stata consegnata da {{computer}}, e quello che resta da fare si fa lì, anche unirla: qui si può solo leggere. La persona può andare lì, o continuarla su questo computer e unirla qui.",
   "refused.cloud_offline": "Il cloud non è raggiungibile. Questo progetto è in un profilo cloud, che serve per avviare o consegnare, così due computer non costruiscono mai la stessa cosa. Il resto continua; riprova quando c’è connessione e non cercare scorciatoie.",
   "refused.cloud_not_ready": "Questo progetto è in un profilo cloud non ancora aggiornato su questo computer: finché non lo è, non si avvia né si consegna nulla. Aggiornalo; se manca qualcosa, la risposta dice cosa.",
   "refused.cloud_slow_down": "Sono state chieste troppe cose a Specrails Cloud in poco tempo. Riprova tra un momento.",
@@ -153,5 +154,6 @@
   "refused.earlier_work_elsewhere": "La Spec #{{spec}}, che viene prima, è stata costruita su un altro computer e non è ancora unita{{pr}}. Questa parte dal suo lavoro: bisogna prima unirla.",
   "refused.foreign_pull_request": "La pull request {{url}} non è di nessun repository di questo progetto su questo computer, quindi Specrails non la legge, non la unisce e non la chiude. Il suo indirizzo è arrivato con la Spec. Non cercare modi per aggirarlo: dillo alla persona, che può aggiungere il suo repository al progetto se ne fa parte.",
   "refused.mission_elsewhere": "Questa missione è su {{computer}}: qui si può solo leggere, rinominare, archiviare, segnare come preferita o eliminare. Per proseguirla qui, la persona la continua su questo computer.",
-  "refused.mission_coming": "Questa missione sta arrivando su questo computer e non ci si può dire nulla finché non è qui: riprovare tra un momento."
+  "refused.mission_coming": "Questa missione sta arrivando su questo computer e non ci si può dire nulla finché non è qui: riprovare tra un momento.",
+  "hold.stopped_why.cardDeleted": "È stata eliminata mentre veniva costruita. Il suo lavoro è dov’era: rilanciala per continuare, oppure scartala."
 }

@@ -6,6 +6,7 @@ import { agree, changeIntentPart } from '../../specs/domain/intent-card'
 import { applyReaderPass, type SpecRecord } from '../../specs/domain/spec-record'
 import { PERSON } from '../../specs/domain/spec-history'
 import { changeSpec } from '../../specs/runtime/spec-records'
+import { softDeleteTicket } from '../../specs/runtime/ticket-trash'
 import type { BuildEnv } from './build-service'
 import { newsForTurn, newsWereRead, noteTold } from './intent-news'
 import { presentPlanStep } from './plan-service'
@@ -47,6 +48,12 @@ describe('the news a turn begins with', () => {
     const first = present(1, 'Export'), second = present(2, 'Import')
     reword(first, 'It is in the menu.'); reword(second, 'It asks for the file.')
     expect(newsForTurn(env, 'conv')).toMatch(/Step 1, Spec 1: They rewrote C1[\s\S]*\nStep 2, Spec 2: They rewrote C1/)
+  })
+  it('say nothing of a step whose card they deleted, and count the others without it', () => {
+    const [first, second, third] = [present(1, 'Export'), present(2, 'Import'), present(3, 'Reports')]
+    for (const id of [first, second, third]) reword(id, 'It is in the menu.')
+    softDeleteTicket(PERSON, env.ticketStorePath, first)
+    expect(newsForTurn(env, 'conv').match(/Step \d, Spec \d/g)).toEqual([`Step 1, Spec ${second}`, `Step 2, Spec ${third}`])
   })
   it('say that they agreed, here or to be built in a conversation of its own', () => {
     const yes = (record: SpecRecord, at: string): SpecRecord => agree(applyReaderPass(record, [], text => text, at), { then: 'save', via: 'screen' }, at)

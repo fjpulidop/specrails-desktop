@@ -82,7 +82,8 @@
     </script>
     <!--
       Inline splash: renders instantly while the JS bundle parses + initAuth()
-      polls the sidecar. Faded out as soon as React mounts (see main.tsx).
+      polls the sidecar, and says what is happening if that takes long. Faded
+      out as soon as React mounts (see main.tsx).
     -->
     <style>
       /* Theme-aware splash. Three CSS variables set at <html> level by the
@@ -192,8 +193,30 @@
         62%    { transform: translateX(0); }
         100%   { transform: translateX(0); }
       }
+      /* What is happening, when the server takes long to answer (client/src/lib/splash.ts). It does not move the mark. */
+      .specrails-splash__words {
+        position: absolute;
+        top: calc(50% + 60px);
+        inset-inline: 0;
+        width: min(420px, calc(100vw - 64px));
+        margin: 0 auto;
+        color: color-mix(in srgb, var(--splash-fg) 76%, var(--splash-bg));
+        font-size: 14px;
+        line-height: 1.5;
+        text-align: center;
+        text-wrap: balance;
+        animation: splash-words 400ms ease-out;
+      }
+      .specrails-splash__words strong {
+        display: block;
+        margin-bottom: 6px;
+        color: var(--splash-fg);
+        font-size: 15px;
+        font-weight: 600;
+      }
+      @keyframes splash-words { from { opacity: 0; } }
       @media (prefers-reduced-motion: reduce) {
-        .specrails-splash__mark .arrow {
+        .specrails-splash__mark .arrow, .specrails-splash__words {
           animation: none;
         }
       }

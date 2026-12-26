@@ -29,10 +29,11 @@ function definedIn(env: SpecRecordsEnv, conversationId: string): Defined[] {
   const chains = listSpecChains(env.projectHome), tickets = readStore(env.ticketStorePath).tickets
   return listSpecRecords(env.projectHome).flatMap(record => {
     const chain = chainOfSpec(chains, record.id), own = record.conversationId === conversationId, planned = chain?.conversationId === conversationId
-    const told = own || planned || tickets[String(record.id)]?.origin_conversation_id === conversationId ? read(env, record.id) : undefined
+    const card = tickets[String(record.id)], told = card && (own || planned || card.origin_conversation_id === conversationId) ? read(env, record.id) : undefined
     if (!told) return []
+    const steps = planned && chain.state === 'draft' ? chain.specs.filter(id => tickets[String(id)]) : []
     const apart = record.state !== 'intent' && !own && (record.state !== 'saved' || (chain !== undefined && chain.state !== 'draft'))
-    return [{ record, told, apart, ...(planned && chain.state === 'draft' && chain.specs.length > 1 ? { step: chain.specs.indexOf(record.id) + 1 } : {}) }]
+    return [{ record, told, apart, ...(steps.length > 1 ? { step: steps.indexOf(record.id) + 1 } : {}) }]
   })
 }
 /** The news for the turn that is about to begin. From here on it knows them. */

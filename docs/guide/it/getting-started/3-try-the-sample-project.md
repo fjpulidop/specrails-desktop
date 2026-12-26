@@ -14,7 +14,7 @@ Una piccola scheda guida indica il Board reale un passo alla volta. Puoi chiuder
 
 1. **La Spec.** Ogni Spec dice cosa costruire e come sapere che è fatto.
 2. **Il rail.** **Costruisci la prima Spec** la lancia su un rail: un agente la costruisce da solo, dimostra ogni criterio di accettazione e la consegna. Se andare avanti significasse infrangere una delle sue [regole](../building/2-rules-and-limits.md), si ferma e dice quale.
-3. **La revisione.** Nulla viene unito da solo. L’esempio non ha un remoto, quindi la modifica finita ti aspetta sul proprio branch. In un progetto che ne ha uno, ti aspetta come pull request.
+3. **La revisione.** Nulla viene unito da solo. L’esempio non ha un remoto, quindi la modifica finita ti aspetta sul proprio branch, e **Unisci**, nella sua Spec, la integra. In un progetto che ne ha uno, ti aspetta come pull request.
 
 Se nessun provider è ancora installato e con accesso effettuato, ottieni invece **Guarda un'esecuzione registrata**: una riproduzione chiaramente indicata come tale, che non esegue nulla e non addebita nulla. Accedi a un provider, poi scegli **Controlla di nuovo** per costruirla davvero.
 

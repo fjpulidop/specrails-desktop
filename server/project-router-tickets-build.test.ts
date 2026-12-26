@@ -32,7 +32,9 @@ import { acceptCriteria, applyReaderPass, saveSpec } from './modules/specs/domai
 import { listSpecChains, readSpecRecord, writeSpecRecord } from './modules/specs/runtime/spec-record-store'
 import { OwnershipError } from './modules/specs/domain/spec-ownership'
 import { createChain } from './modules/harness/runtime/chain-service'
+import { writeSpecWorkspace } from './modules/harness/runtime/spec-workspace'
 import { mergePortsFor, readProjectChecks, readReviewer } from './project-router-tickets-build'
+import { branchStandings } from './spec-branch-merge'
 import { setDetectedProvidersSupplier } from './provider-selection'
 import { setHarnessConversationFacts, setHarnessSessionHost } from './modules/harness/runtime/harness-hosts'
 import { loadSpec, changeSpec } from './modules/specs/runtime/spec-records'
@@ -124,7 +126,8 @@ describe('building a Spec', () => {
     await new Promise(resolve => setTimeout(resolve, 20))
     expect(baselineMock).toHaveBeenCalledTimes(1)
     expect((await request(app).get(`${api}/conversations/conv-1/spec`)).body).toMatchObject({ id, state: 'building' })
-    expect((await request(app).get(`${api}/conversations/nobody/spec`)).status).toBe(404)
+    const none = await request(app).get(`${api}/conversations/nobody/spec`)
+    expect([none.status, none.body]).toEqual([200, null])
     // An Intent is not built.
     const intent = (await request(app).post(`${api}/spec-intents`).send({ conversationId: 'conv-2', title: 'T' })).body.record.id
     expect((await request(app).post(`${api}/tickets/${intent}/build/start`).send({ mode: 'live' })).body.error).toBe('not-saved')
@@ -454,13 +457,40 @@ describe('building a Spec', () => {
           await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'alone', conversationId: 'conv-1' })
           expect(await rails()).toMatchObject([{ id, standing: 'queued' }])
           expect((await remove(id)).status).toBe(200)
-          expect(readSpecRecord(projectHomeDir('proj'), id)).toMatchObject({ state: 'stopped', stop: { rule: 'person' } })
+          expect(readSpecRecord(projectHomeDir('proj'), id)).toMatchObject({ state: 'stopped', stop: { rule: 'cardDeleted', reason: 'Its card was deleted while it was being built.' } })
           expect(abort.mock.calls.splice(0)).toEqual([['conv-1']])
           expect(await rails()).toEqual([])
           await request(app).post(`${api}/tickets/${id}/restore`)
           expect(await rails()).toMatchObject([{ id, standing: 'stopped' }])
           // Nothing is built for it now: deleting it again cuts nobody.
           await remove(id)
+          expect(abort).not.toHaveBeenCalled()
+        }
+      } finally { setAgentChatManager(null) }
+    })
+
+    it('comes first when its Spec is discarded, from its panel or by its card, alone or with others: nobody goes on with it', async () => {
+      const abort = vi.fn(), move = (id: number, status: string) => request(app).patch(`${api}/tickets/${id}`).send({ status })
+      setAgentChatManager({ abort, startAutomaticTurn: vi.fn(async () => 'started'), notifyConversationCreated: vi.fn() } as unknown as AgentChatManager)
+      try {
+        for (const discard of [
+          (id: number) => request(app).post(`${api}/tickets/${id}/record/discard`).send({}),
+          (id: number) => move(id, 'cancelled'),
+          (id: number) => request(app).post(`${api}/tickets/bulk`).send({ op: 'update', ids: [id], patch: { status: 'cancelled' } }),
+        ]) {
+          const id = await savedSpec(), card = async () => (await request(app).get(`${api}/tickets/${id}`)).body.ticket.status
+          await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'alone', conversationId: 'conv-1' })
+          broadcast.mockClear()
+          expect((await discard(id)).status).toBe(200)
+          expect(abort.mock.calls.splice(0)).toEqual([['conv-1']])
+          expect([loadSpec(envNow(), id).record.state, await card()]).toEqual(['discarded', 'cancelled'])
+          // The windows are told that it was discarded, and not that it stopped.
+          expect(broadcast.mock.calls.map(([message]) => message).filter(({ type }) => type === 'spec_record_updated').map(({ summary }) => summary.state)).toEqual(['discarded'])
+          // Taken back, it is stopped with its work where it was: nobody is building it.
+          expect((await move(id, 'in_progress')).status).toBe(200)
+          expect(loadSpec(envNow(), id).record).toMatchObject({ state: 'stopped', stop: { rule: 'person' } })
+          await discard(id)
+          expect(loadSpec(envNow(), id).record.state).toBe('discarded')
           expect(abort).not.toHaveBeenCalled()
         }
       } finally { setAgentChatManager(null) }
@@ -770,6 +800,53 @@ describe('in a project the person\'s computers share', () => {
       expect(first.body.record.conversationId).toBe(second.body.record.conversationId)
       expect([prepareMock.mock.calls.length, conversations(), startAutomaticTurn.mock.calls.length]).toEqual([1, 1, 1])
     } finally { setAgentChatManager(null) }
+  })
+})
+
+describe('a delivery in a repository with no remote', () => {
+  const git = (...args: string[]): string => execFileSync('git', args, { cwd: tmpDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+  const write = (file: string, text: string): void => { fs.writeFileSync(path.join(tmpDir, file), text) }
+  /** Delivered on its branch, cut from `trunk`, which is what the person has open. */
+  const delivered = async (): Promise<number> => {
+    const id = await savedSpec()
+    git('config', 'user.email', 'test@example.test'); git('config', 'user.name', 'Test'); git('config', 'commit.gpgsign', 'false')
+    git('checkout', '-q', '-b', 'trunk'); write('app.txt', 'one\n'); git('add', 'app.txt'); git('commit', '-q', '-m', 'first')
+    git('checkout', '-q', '-b', 'spec/1-export'); write('app.txt', 'two\n'); git('commit', '-q', '-am', 'export')
+    const commit = git('rev-parse', 'HEAD')
+    git('checkout', '-q', 'trunk')
+    writeSpecWorkspace(projectHomeDir('proj'), id, { createdAt: NOW, repositories: [{ id: 'primary-proj-1', name: 'Test', path: path.join(tmpDir, 'wt'), baseSha: git('rev-parse', 'trunk'), branch: 'spec/1-export', baseBranch: 'trunk' }] })
+    writeSpecRecord(projectHomeDir('proj'), markDelivered(readSpecRecord(projectHomeDir('proj'), id)!, { branch: 'spec/1-export', pullRequests: [{ repositoryId: 'primary-proj-1', branch: 'spec/1-export', local: true }], commit }, NOW))
+    return id
+  }
+  const merge = (id: number) => request(app).post(`${api}/tickets/${id}/build/merge`).send({})
+
+  it('goes into the branch it started from when the person asks, on this computer, and the Spec is closed', async () => {
+    const id = await delivered()
+    write('mine.txt', 'not committed\n')
+    expect((await request(app).get(`${api}/tickets/${id}/build/merge`)).body.merge).toMatchObject({ state: 'ready', pullRequests: [], branches: [{ branch: 'spec/1-export', base: 'trunk', state: 'ready', command: `git -C ${fs.realpathSync(tmpDir)} merge spec/1-export` }] })
+    const answer = await merge(id)
+    expect([answer.status, answer.body]).toMatchObject([200, { merged: ['spec/1-export'], closed: [id], merge: { state: 'merged' } }])
+    expect([fs.readFileSync(path.join(tmpDir, 'app.txt'), 'utf8'), git('rev-parse', 'trunk'), git('status', '--porcelain')]).toEqual(['two\n', git('rev-parse', 'spec/1-export'), expect.stringContaining('?? mine.txt')])
+    expect(readSpecRecord(projectHomeDir('proj'), id)!.state).toBe('closed')
+    expect(ghMock.mock.calls.filter(([args]) => args[0] === 'pr')).toEqual([])
+  })
+
+  it('is refused, saying why, while the person has not committed what it would write over', async () => {
+    const id = await delivered()
+    write('app.txt', 'mine\n')
+    expect((await request(app).get(`${api}/tickets/${id}/build/merge`)).body.merge).toMatchObject({ state: 'waiting', reason: 'uncommitted', branches: [{ files: ['app.txt'] }] })
+    expect((await merge(id)).body).toMatchObject({ error: 'not-mergeable', details: ['uncommitted'] })
+    expect([fs.readFileSync(path.join(tmpDir, 'app.txt'), 'utf8'), readSpecRecord(projectHomeDir('proj'), id)!.state]).toEqual(['mine\n', 'delivered'])
+  })
+
+  it('is known to be in once the person merges it by hand', async () => {
+    const id = await delivered(), project = { id: 'proj-1', path: tmpDir }, home = { projectHome: projectHomeDir('proj') }, record = () => readSpecRecord(projectHomeDir('proj'), id)!
+    expect(await branchStandings(project, home, record())).toEqual(['open'])
+    git('merge', '-q', '--no-ff', '-m', 'mine', 'spec/1-export'); git('branch', '-D', 'spec/1-export')
+    expect(await branchStandings(project, home, record())).toEqual(['merged'])
+    // Its repository is of the project no more: nobody can say.
+    const other = { id: 'other', projectId: 'proj-1', name: 'Other', path: tmpDir, isPrimary: true, kind: 'git' as const, integrationBranch: null, addedAt: NOW }
+    expect(await branchStandings({ ...project, repositories: [other] }, home, record())).toEqual(['unknown'])
   })
 })
 

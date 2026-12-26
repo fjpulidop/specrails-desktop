@@ -12,7 +12,7 @@ Specrails fonctionne avec l'IA que vous avez déjà : une CLI de code connectée
 
 ## Voir ce qu'il reste de votre forfait
 
-La barre d'état affiche un petit anneau par fournisseur, qui se remplit à mesure que vous utilisez votre abonnement. Cliquez dessus pour voir chaque fenêtre d'utilisation et le moment où elle se réinitialise. **Paramètres ▸ Utilisation des abonnements** montre la même chose plus en détail. Les chiffres incluent ce que vous utilisez en dehors de Specrails.
+La barre d'état affiche un petit anneau par fournisseur, qui se remplit à mesure que vous utilisez votre abonnement. Cliquez dessus pour voir chaque période d'utilisation et le moment où elle se réinitialise. **Paramètres ▸ Utilisation des abonnements** montre la même chose plus en détail. Les chiffres incluent ce que vous utilisez en dehors de Specrails.
 
 ## Ajouter un moteur local
 

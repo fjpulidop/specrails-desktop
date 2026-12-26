@@ -89,6 +89,13 @@ describe('what the card of an Intent says', () => {
     await waitFor(() => expect(calls).toEqual([{ method: 'POST', path: '/tickets/7/record/check', body: {} }]))
   })
 
+  it.each([
+    ['quota', 'The provider’s usage limit is used up.'], ['network', 'There is no connection to the provider.'], ['provider', 'The provider’s service is not working.'], ['signin', 'The provider asks you to sign in.'],
+  ] as const)('says in their words why it could not be read when that passes (%s)', async (why, words) => {
+    await card(intentStanding(intentRecord({ reading: { state: 'failed', round: 1, startedAt: '', detail: 'API Error', why } }), { stage: 'failed' }))
+    expect(screen.getByTestId('spec-intent-failed-why')).toHaveTextContent(new RegExp(`^Nothing you did caused it\\. ${words.replace('.', '\\.')}$`))
+  })
+
   it('says that nobody looked at the project to write it', async () => {
     await card(intentStanding(intentRecord({ found: undefined }), { looked: false }))
     expect(screen.getByTestId('spec-intent-state')).toHaveTextContent('Nobody looked at the project to write this')
@@ -148,6 +155,23 @@ describe('what the card of an Intent says', () => {
     expect(screen.queryByRole('heading', { name: 'Customers' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'The button beside the search. See it larger' }))
     expect(within(await screen.findByTestId('spec-intent-sketch-large')).getByTitle('The button beside the search')).toHaveAttribute('sandbox', '')
+  })
+
+  it('closes the large sketch with Escape after they press in it, and leaves the keyboard in it when they came with it', async () => {
+    await card(intentStanding(intentRecord({ sketch: { hash: 'h1', at: '', note: 'The button beside the search' } })), (call) => call.path === '/tickets/7/record/sketch' ? { body: { html: '<h1>Customers</h1>', hash: 'h1' } } : undefined)
+    const enlarge = async (): Promise<HTMLElement> => { press(await screen.findByTestId('spec-intent-sketch-open')); return screen.findByTestId('spec-intent-sketch-large') }
+    /** The page has the keyboard: the window it is in does not. */
+    const enter = async (page: HTMLElement): Promise<void> => { page.focus(); expect(page).toHaveFocus(); fireEvent.blur(window); await act(() => new Promise<void>((resolve) => { setTimeout(resolve, 5) })) }
+    const large = await enlarge(), page = within(large).getByTitle('The button beside the search')
+    await enter(page)
+    expect(large).toHaveFocus()
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByTestId('spec-intent-sketch-large')).not.toBeInTheDocument())
+
+    const again = within(await enlarge()).getByTitle('The button beside the search')
+    fireEvent.keyDown(document.activeElement!, { key: 'Tab' })
+    await enter(again)
+    expect(again).toHaveFocus()
   })
 
   it('never folds how it will look: a small change shows its sketch too', async () => {
@@ -417,6 +441,14 @@ describe('what Auto Check would still change', () => {
       { method: 'POST', path: '/tickets/7/record/ask-agent', body: { mark: 'M2' } },
     ]))
     expect(await within(rows[1]!).findByRole('status')).toHaveTextContent('Sent to the agent')
+  })
+
+  it('comes with who Auto Check is, where it is named and where what it said is', async () => {
+    const who = 'Auto Check is a second reader that has not seen your conversation. It marks what is vague or missing before anything is built.'
+    await card(intentStanding(intentRecord({ marks, readerSeen: {} })))
+    expect(screen.getByTestId('spec-intent-state-words')).toHaveAttribute('title', who)
+    fireEvent.click(screen.getByTestId('spec-intent-fold-check'))
+    expect(within(screen.getByTestId('spec-intent-folds')).getByText(who)).toBeInTheDocument()
   })
 
   it('is not shown while it is still being settled: it would be gone before they read it', async () => {

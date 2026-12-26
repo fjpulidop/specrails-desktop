@@ -10,7 +10,7 @@
 import {
   SPEC_LIMITS, acceptCriteria, activeCriteria, changeIntentItem, clean, cleanList, fields, mechanicalProblems, nextId, openMarks, proposeIntent,
   readCareful, readPrepared, readShown, readerScope, refuse, rewordCriterion, saveSpec, seenByReader, touch,
-  type AgreedNext, type AgreedVia, type BuildableRepository, type IntentInput, type IntentReading, type PreparedCriterion, type ReaderMark, type Said, type SpecActor, type SpecDecision, type SpecFound, type SpecMode, type SpecQuestion, type SpecRecord, type WrittenCriterion,
+  type AgreedNext, type AgreedVia, type BuildableRepository, type IntentInput, type IntentReading, type PreparedCriterion, type ReaderMark, type ReadingFailure, type Said, type SpecActor, type SpecDecision, type SpecFound, type SpecMode, type SpecQuestion, type SpecRecord, type WrittenCriterion,
 } from './spec-record'
 
 export const CARD_LIMITS = {
@@ -513,10 +513,10 @@ export function beginReading(record: SpecRecord, round: number, now: string): Sp
  * The reading stands still: the agent has its marks, it failed, it was not made because nobody opened the project, or
  * nobody is at it any more (`done`) and what they had not read is still to be read.
  */
-export function noteReading(record: SpecRecord, state: 'settling' | 'failed' | 'not-looked' | 'done', now: string, detail?: string): SpecRecord {
+export function noteReading(record: SpecRecord, state: 'settling' | 'failed' | 'not-looked' | 'done', now: string, detail?: string, why?: ReadingFailure): SpecRecord {
   requireIntent(record)
   const { round, startedAt, unlooked } = readingOf(record, now)
-  return touch(record, now, { reading: { state, round, startedAt, ...(state === 'settling' ? {} : { endedAt: now }), ...(unlooked ? { unlooked } : {}), ...(detail ? { detail: clean(detail.slice(0, SPEC_LIMITS.reason), SPEC_LIMITS.reason, 'Why it was not read') } : {}) } })
+  return touch(record, now, { reading: { state, round, startedAt, ...(state === 'settling' ? {} : { endedAt: now }), ...(unlooked ? { unlooked } : {}), ...(why ? { why } : {}), ...(detail ? { detail: clean(detail.slice(0, SPEC_LIMITS.reason), SPEC_LIMITS.reason, 'Why it was not read') } : {}) } })
 }
 const readingOf = (record: SpecRecord, now: string): Pick<IntentReading, 'round' | 'startedAt' | 'unlooked'> => record.reading ?? { round: 1, startedAt: now }
 /**
@@ -556,6 +556,42 @@ function place(record: SpecRecord, mark: ReaderMark, as: { delegated?: true }, s
 export function leaveToBuilder(record: SpecRecord, markId: string, now: string): SpecRecord {
   const mark = openMarks(record).find(each => each.id === markId)
   return mark ? place(record, mark, { delegated: true }, { by: 'builder', text: '', at: now }) : record
+}
+// An earlier version of the app may change the same Intent, here or on another computer. It writes its questions again with
+// nothing but what is asked and how it was settled, and leaves alone whatever else it does not know of the record.
+
+const isBare = ({ question: _question, answer: _answer, delegated: _delegated, ...more }: SpecQuestion): boolean => Object.keys(more).length === 0
+/** The questions of an Intent that say more than that. They are kept beside it too, where that version loses nothing. */
+export const questionsToKeep = (record: SpecRecord): SpecQuestion[] => record.state === 'intent' ? record.openQuestions.filter(item => !isBare(item)) : []
+/** What was kept of each question that was written again. */
+function keptOf(questions: readonly SpecQuestion[], kept: readonly SpecQuestion[]): Array<SpecQuestion | undefined> {
+  const left = [...kept]
+  return questions.map(item => { const at = left.findIndex(each => each.question === item.question), [had] = at < 0 ? [] : left.splice(at, 1); return isBare(item) ? had : undefined })
+}
+const isAsSettled = (a: SpecQuestion, b: SpecQuestion): boolean => (a.answer ?? '') === (b.answer ?? '') && Boolean(a.delegated) === Boolean(b.delegated)
+/** The questions with what was kept of each, but for the ones that were settled in another way. */
+export function questionsAsKept(questions: readonly SpecQuestion[], kept: readonly SpecQuestion[]): SpecQuestion[] {
+  const known = keptOf(questions, kept)
+  return questions.map((item, position) => { const had = known[position]; return had && isAsSettled(item, had) ? had : item })
+}
+/** The Intent with what was kept of its questions. What was settled in that version is as if it had been here: an option written out is that option, with the criteria it writes. */
+export function withKeptQuestions(record: SpecRecord, kept: readonly SpecQuestion[]): SpecRecord {
+  if (record.state !== 'intent' || !kept.length) return record
+  const known = keptOf(record.openQuestions, kept)
+  return record.openQuestions.reduce((next, item, position) => {
+    const had = known[position]
+    if (!had || isAsSettled(item, had)) return next
+    try { return settleQuestion(next, position, item.answer ? { answer: item.answer } : item.delegated ? { delegated: true } : { open: true }, 'person') }
+    // There is no room for what that answer writes: it stays as it came.
+    catch { return { ...next, openQuestions: next.openQuestions.map((each, index) => index === position ? item : each) } }
+  }, { ...record, openQuestions: record.openQuestions.map((item, position) => known[position] ?? item) })
+}
+/**
+ * What an earlier version had the reader ask the person is still in front of them: it waited for their answer, and the Intent
+ * was not saved without it.
+ */
+export function withReaderQuestions(record: SpecRecord): SpecRecord {
+  return record.state !== 'intent' ? record : openMarks(record).filter(mark => mark.about === 'question' && !mark.who).reduce((next, mark) => place(next, mark, {}), record)
 }
 
 /**

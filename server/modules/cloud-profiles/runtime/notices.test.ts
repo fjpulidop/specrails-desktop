@@ -383,7 +383,7 @@ describe('each thing is told once', () => {
     await ends(mac, onMac, 15, 'finished', started); await soon()
     expect(said(mac)).toHaveLength(1)
   })
-  it.each(['person', 'prClosed', 'missionElsewhere', 'missionArchived'])('but not that a Spec stopped because of %s, nor a chain that is held', async rule => {
+  it.each(['person', 'prClosed', 'missionElsewhere', 'missionArchived', 'cardDeleted'])('but not that a Spec stopped because of %s, nor a chain that is held', async rule => {
     stop(mac, onMac, 15, rule); moveChain(onMac, 'K1', { state: 'held' }); await soon()
     expect([said(mac), said(pc)]).toEqual([[], []])
   })

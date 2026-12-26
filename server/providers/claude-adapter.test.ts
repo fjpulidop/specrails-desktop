@@ -10,6 +10,7 @@ vi.mock('../util/bounded-exec', async () => {
 })
 
 import { execBounded } from '../util/bounded-exec'
+import { buildProviderEnv } from './runtime'
 import { claudeAdapter, _normaliseClaudeModel, _resolveClaudeSpawnModel, isClaudeNotificationResultFrame } from './claude-adapter'
 import type { AdapterEvent } from './types'
 
@@ -225,6 +226,11 @@ describe('claudeAdapter.buildArgs', () => {
     expect(args.slice(args.indexOf('--tools'), args.indexOf('--tools') + 2))
       .toEqual(['--tools', '__none__'])
     expect(args).not.toContain('--dangerously-skip-permissions')
+  })
+
+  it('asks again fewer times by itself in a question without tools, and as Claude would in any other turn', () => {
+    const retries = (toolPolicy?: 'none' | 'read-only') => buildProviderEnv(claudeAdapter, { prompt: 'x', model: 'sonnet', ...(toolPolicy ? { toolPolicy } : {}) }, {}).CLAUDE_CODE_MAX_RETRIES
+    expect([retries('none'), retries('read-only'), retries()]).toEqual(['6', undefined, undefined])
   })
 
   it('toolPolicy=read-only uses plan mode with only Read, Grep, and Glob', () => {

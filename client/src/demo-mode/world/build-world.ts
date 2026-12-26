@@ -186,9 +186,11 @@ async function hear(id: number, said: string, stage: TurnStage): Promise<void> {
 /** The plan of its agent once it has done some of its steps. */
 export const planOf = ({ steps }: BuildScript, done: number): PlanStep[] => steps.map((step, index) => ({ id: `s${index + 1}`, content: step.content, status: index < done ? 'completed' : index === done ? 'in_progress' : 'pending' }))
 
+/** Its automatic turns are keyed as in the app, which names each one by its key. */
+const turnKey = (name: 'rail' | 'resolve', id: number, about: string): string => `${name}:${projectWorld.homeOf(id)}:${id}:${about}`
 /** On a rail its supervisor makes it go on. */
 function carryOn(id: number, conversationId: string): void {
-  void missionWorld.automatic(conversationId, `rail-continue:${id}:${buildOf(id).log.length}`, RAIL_TEXTS.continue, stage => { note(id, 'continued'); return play(id, stage) })
+  void missionWorld.automatic(conversationId, turnKey('rail', id, `continue:${buildOf(id).log.length}`), RAIL_TEXTS.continue, stage => { note(id, 'continued'); return play(id, stage) })
 }
 /**
  * Its agent does what is left of it, after what it has to say to the person (`first`). With them there, it goes no further than ready.
@@ -360,7 +362,7 @@ export const buildWorld = {
     if (before === 'delivered' || (before === 'building' && !(alone && !missionWorld.busy(conversation)))) return record
     begin(build)
     if (!holder) build.facts.repositories = worktrees(id, sharedOf(id)?.branch ?? build.script?.branch ?? `spec-${id}`)
-    build.turn = { conversation, key: `${alone ? 'rail-start' : 'spec-live-start'}:${id}:${++starts}` }
+    build.turn = { conversation, key: alone ? turnKey('rail', id, `start:${++starts}`) : `spec-live-start:${id}:${++starts}` }
     const { key } = build.turn
     const go = (): void => {
       build.queued = false
@@ -476,7 +478,7 @@ export const buildWorld = {
     const build = buildOf(id), record = specWorld.get(id)!, conflict = build.script?.conflict
     if (build.merge !== 'conflict' || !conflict) throw new DemoRefusal('nothing-to-resolve', 'Nothing holds this merge back that its agent can put right.')
     build.resolving = true
-    void missionWorld.automatic(record.conversationId!, `resolve:${id}`, RAIL_TEXTS.resolveConflict(record.delivery!.prUrl!, 'main'), async stage => {
+    void missionWorld.automatic(record.conversationId!, turnKey('resolve', id, 'conflict'), RAIL_TEXTS.resolveConflict(record.delivery!.prUrl!, 'main'), async stage => {
       try { await putRight(id, stage, conflict); deliver(id) } finally { build.resolving = false; specWorld.touch(id) }
       await stage.say(conflict.ready)
     })

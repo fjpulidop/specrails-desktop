@@ -39,6 +39,7 @@
     "hold.stopped_why.prClosed": "specPanel:stop.why.prClosed",
     "hold.stopped_why.missionElsewhere": "specPanel:stop.why.missionElsewhere",
     "hold.stopped_why.missionArchived": "specPanel:stop.why.missionArchived",
+    "hold.stopped_why.cardDeleted": "specPanel:stop.why.cardDeleted",
     "refused.cloud_slow_down": "specPanel:errors.cloudSlowDown"
   },
   "specs": {
@@ -72,6 +73,7 @@
   "cloud": {
     "error.not_compared": "cloudProfiles:errors.not_compared",
     "error.not_yet": "cloudProfiles:errors.not_yet",
+    "error.earlier_version": "cloudProfiles:errors.earlier_version",
     "error.notices_off": "cloudProfiles:errors.notices_off",
     "effect.finish_on_phone": "cloudProfiles:computers.removeFinish",
     "error.nothing_asked": "cloudProfiles:errors.nothing_asked",

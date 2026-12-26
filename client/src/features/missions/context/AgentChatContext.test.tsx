@@ -466,7 +466,7 @@ describe('AgentChatContext reconnect reconciliation', () => {
     const settled = {
       type: 'agent_steered', conversationId: 'c1', queueId: 'uncertain-input', messageId: 'uncertain-user',
       text: 'Use this contract', attachmentIds: ['contract-file'], contextRefs, deliveryStatus: 'interrupted',
-      timestamp: new Date(Date.now() + 5).toISOString(),
+      timestamp: new Date(Date.now() + 60_000).toISOString(),
     }
     const turn = turnOf('c1')
     await act(async () => {
