@@ -63,6 +63,8 @@ export interface InboxItem {
   projectName: string
   kind: InboxKind
   title: string
+  /** `mission`: it has no title yet. */
+  untitled?: true
   detail: string | null
   at: string
   version: string
@@ -73,7 +75,7 @@ export interface InboxItem {
   conversationId: string | null
   /** The Spec the item is about (`stopped`, `amendment`, `delivery`, `abandoned`; the Spec a `chain` waits on). */
   specId?: number | null
-  stop?: { rule: string; reason: string } | null
+  stop?: { rule: string; reason: string; code?: string } | null
   amendment?: InboxAmendment | null
   delivery?: { waits: 'word' | 'findings'; findings?: string[] } | null
   /** `start`: why it could not start. */
@@ -189,6 +191,7 @@ export function readInboxSnapshot(raw: unknown): InboxSnapshot {
       amendment: kind === 'amendment' ? readAmendment(v.amendment) : null,
       delivery: kind === 'delivery' ? readDelivery(v.delivery) : null,
       limit: kind === 'limit' ? readLimit(v.limit) : null,
+      ...(v.untitled === true ? { untitled: true } : {}),
       ...(chain ? { chain } : {}),
       ...(kind === 'intent' ? { intent: readIntent(v.intent) } : {}),
       ...(kind === 'start' ? { start: readStart(v.start) } : {}),

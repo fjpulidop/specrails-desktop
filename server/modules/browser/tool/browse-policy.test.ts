@@ -11,6 +11,12 @@ describe('parseBrowseArgs', () => {
       { kind: 'press', key: 'Space' }, { kind: 'eval', script: 'window.state' }, { kind: 'sleep', ms: 250 },
     ])
   })
+  it('takes a page as whoever uses it would say it', () => {
+    expect(parseBrowseArgs(['--url', 'x', '--fill', 'Email=a=b@example.com', '--choose', 'Day=Monday', '--tap', 'Book', '--see', 'Booked for Monday', '--gone', 'Nobody yet']).actions).toEqual([
+      { kind: 'fill', name: 'Email', text: 'a=b@example.com' }, { kind: 'choose', name: 'Day', text: 'Monday' }, { kind: 'tap', name: 'Book' }, { kind: 'see', text: 'Booked for Monday' }, { kind: 'gone', text: 'Nobody yet' },
+    ])
+    expect(() => parseBrowseArgs(['--url', 'x', '--choose', 'Day'])).toThrow('--choose expects "<name of the field>=<option>"')
+  })
   it('accepts --start without --url and explicit viewports', () => {
     expect(parseBrowseArgs(['--start', 'npm run dev', '--viewport', '390x844'])).toMatchObject({ url: null, start: 'npm run dev', viewports: [{ width: 390, height: 844 }] })
   })

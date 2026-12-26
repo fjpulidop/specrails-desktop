@@ -20,16 +20,19 @@ export function proofInputs(body: unknown): ProofInput[] | null {
   })
   return read.includes(null) ? null : read as ProofInput[]
 }
-/** `{ decisions: [{ text, reason, criteria?, outsideSpec? }] }`, or one. */
-export const decisionInputs = (body: unknown): DecisionInput[] => rowsOf(body, 'decisions').map(given => ({ text: text(given.text), reason: text(given.reason), ...(Array.isArray(given.criteria) ? { criteria: given.criteria.map(String) } : {}), ...(given.outsideSpec === true ? { outsideSpec: true } : {}) }))
+const replacesOf = ({ replaces }: Row): { replaces?: string[] } => Array.isArray(replaces) && replaces.length ? { replaces: replaces.map(String) } : {}
+/** `{ decisions: [{ text, reason, criteria?, outsideSpec?, replaces?, beforePublishing? }] }`, or one. */
+export const decisionInputs = (body: unknown): DecisionInput[] => rowsOf(body, 'decisions').map(given => ({ text: text(given.text), reason: text(given.reason), ...(Array.isArray(given.criteria) ? { criteria: given.criteria.map(String) } : {}), ...(given.outsideSpec === true ? { outsideSpec: true } : {}), ...replacesOf(given), ...(given.beforePublishing === true ? { beforePublishing: true } : {}) }))
+/** `{ left: [{ id, reason }] }`: the remarks that stay as they are. */
+export const leftInputs = (body: unknown): Array<{ id: string; reason: string }> => { const { left } = rowOf(body); return Array.isArray(left) ? left.map(rowOf).map(given => ({ id: text(given.id), reason: text(given.reason) })) : [] }
 
 const CHANGES: readonly AmendmentChange[] = ['added', 'changed', 'retired']
-/** `{ amendments: [{ change: added | changed | retired, criterionId?, text?, kind?, shown?, reason? }], reason? }`, or one. One without a reason has the shared one. Null when one of them does not say what it does. */
+/** `{ amendments: [{ change: added | changed | retired, criterionId?, text?, kind?, shown?, reason?, replaces? }], reason? }`, or one. One without a reason has the shared one. Null when one of them does not say what it does. */
 export function amendmentInputs(body: unknown): AmendmentInput[] | null {
   const shared = text(rowOf(body).reason)
   const read = rowsOf(body, 'amendments').map((given): AmendmentInput | null => {
     const change = CHANGES.find(item => item === given.change), said = (key: 'criterionId' | 'text' | 'shown'): object => typeof given[key] === 'string' ? { [key]: given[key] } : {}
-    return change ? { change, ...said('criterionId'), ...said('text'), ...(given.kind === 'judgement' || given.kind === 'checkable' ? { kind: given.kind } : {}), ...said('shown'), reason: text(given.reason) || shared } : null
+    return change ? { change, ...said('criterionId'), ...said('text'), ...(given.kind === 'judgement' || given.kind === 'checkable' ? { kind: given.kind } : {}), ...said('shown'), reason: text(given.reason) || shared, ...replacesOf(given) } : null
   })
   return !read.length || read.includes(null) ? null : read as AmendmentInput[]
 }
@@ -40,7 +43,7 @@ export const refusedProofs = (refused: readonly ProofRefusal[]): Array<{ criteri
 
 /** How a delivery ended. `planLeft`: the steps of the agent's plan that it never said it was at. */
 export function deliveryAnswer(outcome: DeliverOutcome, planLeft: readonly string[] = []): DeliveryAnswer {
-  const { remarks, apart } = outcome, left = { ...(remarks?.length ? { remarks } : {}), ...(apart?.length ? { apart } : {}) }
+  const { remarks, apart, toFillIn } = outcome, left = { ...(remarks?.length ? { remarks } : {}), ...(toFillIn?.length ? { toFillIn: toFillIn.map(({ id, text }) => ({ id, text })) } : {}), ...(apart?.length ? { apart } : {}) }
   if (outcome.delivered) return { delivered: true, pullRequests: outcome.pullRequests, summary: outcome.summary, withOpenFindings: outcome.withOpenFindings, unreviewedChanges: outcome.unreviewedChanges, ...left, ...(planLeft.length ? { planLeft: [...planLeft] } : {}) }
   const { step, reason, why, refs, refusals, verification, findings, stillOpen, forPerson } = outcome
   return { delivered: false, step, reason, ...(why ? { why } : {}), ...(refs ? { refs } : {}), ...(refusals?.length ? { refused: refusedProofs(refusals) } : {}), ...(verification ? { verification: verificationForAgent(verification) } : {}), ...(findings ? { findings } : {}), ...(stillOpen ? { stillOpen } : {}), ...left, ...(forPerson ? { forPerson: true } : {}) }

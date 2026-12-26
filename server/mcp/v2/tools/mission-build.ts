@@ -1,6 +1,6 @@
 /**
  * What the agent that builds a Spec sends through `specrails_mission` and reads back: the forms
- * of decide, amend, prove, verify and deliver, read generously, and the words of their answers. One
+ * of decide, amend, prove, review, verify and deliver, read generously, and the words of their answers. One
  * call can carry several of each. Pure: the calls are made in mission-spec.ts.
  */
 import type { AmendmentInput, DecisionInput, ProofInput } from '../../../modules/harness/runtime/build-service'
@@ -14,10 +14,11 @@ export interface Checkout { id: string; name: string; path?: string }
 
 /** How each of these actions is sent: shown whenever a call cannot be read. */
 export const HOW_TO_BUILD = {
-  decide: "specrails_mission({ action: 'decide', input: { text: 'what you decided', reason: 'why', criteria: ['C1'] } }) (criteria and outsideSpec: true are optional; several at once: input: { decisions: [{ text, reason }] })",
-  amend: "specrails_mission({ action: 'amend', input: { change: 'changed', criterion: 'C2', text: 'the new wording', reason: 'why' } }) (change: added | changed | retired; added needs text and no criterion; retired needs no text; words: what the person wrote, copied, when they asked for it; several at once: input: { amendments: [{ change, criterion, text }], reason, words }; spec: its id, when it is not the one you build)",
+  decide: "specrails_mission({ action: 'decide', input: { text: 'what you decided', reason: 'why', criteria: ['C1'] } }) (optional: criteria; outsideSpec: true; replaces: ['D3'], the earlier ones it takes the place of; beforePublishing: true, when something only the person can give stays empty; words: what the person wrote, copied, when they asked for it; several at once: input: { decisions: [{ text, reason }] })",
+  amend: "specrails_mission({ action: 'amend', input: { change: 'changed', criterion: 'C2', text: 'the new wording', reason: 'why' } }) (change: added | changed | retired; added needs text and no criterion; retired needs no text; replaces: ['D3'], the decisions that do not hold with it; words: what the person wrote, copied, when they asked for it; several at once: input: { amendments: [{ change, criterion, text }], reason, words }; spec: its id, when it is not the one you build)",
   prove: "specrails_mission({ action: 'prove', input: { proofs: [{ command: 'the command line that runs the tests', shows: { C1: 'the name of the test that shows it', C2: ['one test', 'another'] } }, { criterion: 'C3', artifact: 'path/to/file', note: 'what it shows' }, { criterion: 'C4', note: 'where the person should look and what should be seen' }] } }) (one alone: input: { criterion: 'C1', command: 'the command line that runs that test' })",
-  deliver: "specrails_mission({ action: 'deliver', input: { proofs: [as in prove], decisions: [{ text: 'what you decided', reason: 'why' }] } }) (both optional: only what you have not sent yet), or input: { confirmed: true, words: 'what the person wrote' } once they said yes",
+  review: "specrails_mission({ action: 'review', input: { proofs: [as in prove], decisions: [{ text: 'what you decided', reason: 'why' }] } }) (all optional: what you know by now, and deliver need not be told again)",
+  deliver: "specrails_mission({ action: 'deliver', input: { proofs: [as in prove], decisions: [{ text: 'what you decided', reason: 'why' }], left: [{ id: 'R2', reason: 'why it stays as it is' }] } }) (all optional: only what you have not sent yet), or input: { confirmed: true, words: 'what the person wrote' } once they said yes",
 } as const
 
 /** How long one of these calls waits for its work: a tool call of an agent's own session takes this long and more. */
@@ -25,6 +26,8 @@ export const WORK_WAIT = { waitMs: 240_000, timeoutMs: 270_000 }
 
 const isRow = (value: unknown): value is Row => !!value && typeof value === 'object' && !Array.isArray(value)
 const str = (value: unknown): string => typeof value === 'string' ? value.trim() : ''
+/** Ids, as a list or in one line. */
+const idsOf = (value: unknown): string[] => (Array.isArray(value) ? value : str(value).split(/[\s,]+/)).map(item => str(item)).filter(Boolean)
 const first = (input: Row, keys: readonly string[]): string => { for (const key of keys) { const value = str(input[key]); if (value) return value } return '' }
 
 // ── A command, however it was written ───────────────────────────────────────────────────────
@@ -137,8 +140,8 @@ export function decisionsOf(input: Row, refuse: Refuse): DecisionInput[] {
     const given: Row = isRow(entry) ? entry : { text: entry }
     const text = first(given, ['text', 'decision', 'what']), reason = first(given, ['reason', 'why'])
     if (!text || !reason) refuse(!text ? 'A decision needs its text.' : 'A decision needs its reason.')
-    const criteria = Array.isArray(given.criteria) ? given.criteria.map(item => String(item)) : str(given.criteria) ? [str(given.criteria)] : undefined
-    return { text, reason, ...(criteria ? { criteria } : {}), ...(given.outsideSpec === true ? { outsideSpec: true } : {}) }
+    const criteria = Array.isArray(given.criteria) ? given.criteria.map(item => String(item)) : str(given.criteria) ? [str(given.criteria)] : undefined, replaces = idsOf(given.replaces)
+    return { text, reason, ...(criteria ? { criteria } : {}), ...(given.outsideSpec === true ? { outsideSpec: true } : {}), ...(replaces.length ? { replaces } : {}), ...(given.beforePublishing === true ? { beforePublishing: true } : {}) }
   })
 }
 
@@ -150,15 +153,21 @@ export function amendmentsOf(input: Row, refuse: Refuse): AmendmentInput[] {
   return entries.map(entry => {
     const given: Row = isRow(entry) ? entry : {}, change = CHANGES.find(item => item === str(given.change).toLowerCase()) ?? refuse('An amendment says what it does: added, changed or retired.')
     const reason = first(given, ['reason', 'why']) || first(input, ['reason', 'why']) || refuse('An amendment needs its reason.')
-    const criterionId = first(given, ['criterion', 'criterionId']), text = str(given.text), shown = str(given.shown), kind = str(given.kind)
-    return { change, ...(criterionId ? { criterionId } : {}), ...(text ? { text } : {}), ...(kind === 'judgement' || kind === 'checkable' ? { kind } : {}), ...(shown ? { shown } : {}), reason }
+    const criterionId = first(given, ['criterion', 'criterionId']), text = str(given.text), shown = str(given.shown), kind = str(given.kind), replaces = idsOf(given.replaces)
+    return { change, ...(criterionId ? { criterionId } : {}), ...(text ? { text } : {}), ...(kind === 'judgement' || kind === 'checkable' ? { kind } : {}), ...(shown ? { shown } : {}), reason, ...(replaces.length ? { replaces } : {}) }
   })
 }
 
-/** What a delivery is asked with: what is still to be registered, and the person's yes when they gave it. */
-export function deliveryOf(input: Row, repositories: readonly Checkout[], refuse: Refuse): { proofs?: ProofInput[]; decisions?: DecisionInput[]; personSaidYes?: true; words?: string } {
-  const proofs = input.proofs === undefined ? [] : proofsOf(input, repositories, refuse), decisions = input.decisions === undefined ? [] : decisionsOf(input, refuse), words = str(input.words)
-  return { ...(proofs.length ? { proofs } : {}), ...(decisions.length ? { decisions } : {}), ...(input.confirmed === true ? { personSaidYes: true as const, ...(words ? { words } : {}) } : {}) }
+/** The remarks of the review that stay as they are, each with why: a list, or the reason under each id. */
+function leftOf({ left }: Row, refuse: Refuse): Array<{ id: string; reason: string }> {
+  const entries = Array.isArray(left) ? left.map(item => isRow(item) ? item : {}) : isRow(left) ? Object.entries(left).map(([id, reason]) => ({ id, reason })) : left === undefined ? [] : refuse('left is a list, each with the id of the remark and why it stays as it is.')
+  return entries.map(entry => { const id = first(entry, ['id', 'finding', 'remark']), reason = first(entry, ['reason', 'why']); return id && reason ? { id, reason } : refuse('What you leave says which remark it is (id) and why (reason).') })
+}
+
+/** What a delivery is asked with: what is still to be registered, the remarks that stay as they are, and the person's yes when they gave it. */
+export function deliveryOf(input: Row, repositories: readonly Checkout[], refuse: Refuse): { proofs?: ProofInput[]; decisions?: DecisionInput[]; left?: Array<{ id: string; reason: string }>; personSaidYes?: true; words?: string } {
+  const left = leftOf(input, refuse), proofs = input.proofs === undefined ? [] : proofsOf(input, repositories, refuse), decisions = input.decisions === undefined ? [] : decisionsOf(input, refuse), words = str(input.words)
+  return { ...(proofs.length ? { proofs } : {}), ...(decisions.length ? { decisions } : {}), ...(left.length ? { left } : {}), ...(input.confirmed === true ? { personSaidYes: true as const, ...(words ? { words } : {}) } : {}) }
 }
 
 // ── What each one answers ───────────────────────────────────────────────────────────────────
@@ -183,6 +192,14 @@ export const refusalText = ({ refused }: Pick<ProvenAnswer, 'refused'>): string 
 export function proven({ proven: ids, refused }: ProvenAnswer): unknown {
   return toolResponse({ proven: ids, ...(refused.length ? { refused } : {}) },
     { summary: `${joined(ids)} ${ids.length === 1 ? 'has its proof' : 'have their proof'}.${refused.length ? ` Not registered: ${refused.map(item => item.detail).join(' ')}` : ''}` })
+}
+
+/** Its full review started, or there is none to start: it goes on either way. */
+export function readingAhead({ reading, refused }: { reading?: boolean; refused?: ProvenAnswer['refused'] }): unknown {
+  const wrong = refused?.length ? ` These proofs cannot stand, so send them again with deliver: ${refused.map(item => item.detail).join(' ')}` : ''
+  return toolResponse({ reading: reading === true, ...(refused?.length ? { refused } : {}) }, { summary: (reading === true
+    ? 'An independent reviewer is reading it. Go on: run it, look at it, put right what fails. What they find comes with deliver, and what you change meanwhile is read then.'
+    : 'No reading starts now: either nothing is written yet, or the work was reviewed already and what changed since is read when you deliver. Go on.') + wrong })
 }
 
 export interface VerifiedAnswer { status: string; deliverable: boolean; reused?: boolean; scoped?: boolean; counts: Record<string, number>; reason?: string }

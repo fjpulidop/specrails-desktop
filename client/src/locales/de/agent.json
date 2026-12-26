@@ -1262,18 +1262,18 @@
     "interruptingHint": "Erneut Esc stoppt ihn sofort."
   },
   "automaticTurn": {
-    "automatic": "Automatischer Zug",
-    "network": "Automatischer Zug · Weiter nach dem Ausfall",
-    "continued": "Automatischer Zug · Selbstständig fortgesetzt",
-    "session": "Automatischer Zug · Weiter in einer neuen Sitzung",
-    "workspace": "Automatischer Zug · Der Arbeitsbereich ist bereit",
-    "intent": "Automatischer Zug · Neues zum Intent",
-    "agreement": "Automatischer Zug · Zu deiner Zustimmung",
-    "build": "Automatischer Zug · Der Bau der Spec beginnt",
-    "delivery": "Automatischer Zug · Ergebnis der Lieferung",
-    "checks": "Automatischer Zug · Checks fehlgeschlagen",
-    "merge": "Automatischer Zug · Pull Request muss aktualisiert werden",
-    "rail": "Automatischer Zug · Aufsicht des Rails"
+    "automatic": "Specrails hat dem Agenten geschrieben",
+    "network": "Specrails · Weiter nach dem Ausfall",
+    "continued": "Specrails · Selbstständig fortgesetzt",
+    "session": "Specrails · Weiter in einer neuen Sitzung",
+    "workspace": "Specrails · Der Arbeitsbereich ist bereit",
+    "intent": "Specrails · Neues zum Intent",
+    "agreement": "Specrails · Zu deiner Zustimmung",
+    "build": "Specrails · Der Bau der Spec beginnt",
+    "delivery": "Specrails · Ergebnis der Lieferung",
+    "checks": "Specrails · Checks fehlgeschlagen",
+    "merge": "Specrails · Pull Request muss aktualisiert werden",
+    "rail": "Specrails · Aufsicht des Rails"
   },
   "terminalTabs": {
     "mission": "Mission",

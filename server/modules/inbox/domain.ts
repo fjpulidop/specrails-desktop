@@ -33,6 +33,8 @@ export interface InboxItem {
   projectName: string
   kind: InboxKind
   title: string
+  /** `mission`: it has no title yet. `title` says so in English, for whoever has no words of its own. */
+  untitled?: true
   /** One short plain-language line (the reason it stopped, what is asked), never a log tail. */
   detail: string | null
   /** When the item started waiting (ISO). */
@@ -50,7 +52,7 @@ export interface InboxItem {
   /** The Spec the item is about (`stopped`, `amendment`, `intent`, `start`, `delivery`, `abandoned`; the Spec that stopped a `chain`; the step of a plan that asks, or its first one). */
   specId?: number
   /** `stopped`: the rule that stopped it (`person` when someone did) and why. */
-  stop?: { rule: string; reason: string }
+  stop?: { rule: string; reason: string; code?: string }
   /** `amendment`: what the agent asks to change. */
   amendment?: InboxAmendment
   /** `intent`: what holds it back. */

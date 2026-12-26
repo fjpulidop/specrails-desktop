@@ -56,7 +56,8 @@
       "findings": "The reviews ran out with findings that block",
       "stopped": "The Spec stopped",
       "abandoned": "Nobody is building it any more: you can continue it here",
-      "redeliver": "Work since the delivery waits to go out"
+      "redeliver": "Work since the delivery waits to go out",
+      "fill-in": "Something only you can give is still empty"
     }
   },
   "intent": {
@@ -357,6 +358,7 @@
     "findings_other": "{{refs}} are review findings that block.",
     "reviewNone": "It has not been reviewed yet.",
     "reviewStale": "The content changed after the last review.",
+    "onlyThere": "Only {{computer}} knows whether this content is verified and reviewed: the work is there.",
     "verificationNone": "The current content has not been verified.",
     "verificationFailed": "The last verification of this content did not pass."
   },
@@ -386,13 +388,28 @@
     "approved": "Approved.",
     "notApproved": "Not approved.",
     "blocking": "Blocks",
+    "withHarm": "Blocks: {{harm}}",
+    "harm": {
+      "money": "somebody would pay or be paid the wrong amount",
+      "twice": "something would happen twice",
+      "lost": "something would be lost",
+      "shown": "somebody would see what is not theirs",
+      "stuck": "somebody would be left with no way out",
+      "invented": "it says something made up about the real world"
+    },
     "note": "Note",
+    "quick": "takes a minute to put right",
+    "left": "Left as it is: {{reason}}",
     "closed_one": "{{count}} finding settled",
     "closed_other": "{{count}} findings settled"
   },
   "decisions": {
     "heading": "Decisions and amendments",
     "outsideSpec": "repair outside the Spec",
+    "replaces": "instead of {{ids}}",
+    "replacedBy": "replaced by {{id}}",
+    "empty": "still empty: you fill it in",
+    "filledIn": "filled in",
     "by": {
       "agent": "the agent",
       "person": "you"
@@ -486,6 +503,12 @@
       "missionElsewhere": "Another computer goes on with its mission, so nobody was building it here. Its work is where it was: go on with the mission here first, or launch the Spec again and a new mission builds it.",
       "missionArchived": "Its mission was archived or deleted, so nobody was building it. Its work is where it was: restore the mission and launch the Spec again, or just launch the Spec again and a new mission builds it.",
       "cardDeleted": "It was deleted while it was being built. Its work is where it was: launch it again to go on with it, or discard it."
+    },
+    "agent": {
+      "signin": "Its agent could not work: your AI provider asks you to sign in. Do it and launch the Spec again; its work is where it was.",
+      "notStarted": "Its agent did not even start: your AI provider’s program does not run on this computer. Check that it is installed and opens, then launch the Spec again.",
+      "silent": "Its agent ended time after time without saying or doing anything. Its work is where it was: launch the Spec again, or take it up live.",
+      "failed": "Its agent failed time after time before doing anything. This is what it said: “{{reason}}”"
     }
   },
   "stopBuild": {
@@ -551,6 +574,10 @@
       "ready": "There is work since the delivery that is not part of it yet.",
       "detail": "Delivering again verifies it, has the reviewer look at what is new and adds it to what was delivered.",
       "action": "Deliver again"
+    },
+    "fillIn": {
+      "action": "It is filled in",
+      "detail": "Only you can give it. Tell its agent what it is, or write it in yourself, before anybody else sees this."
     }
   },
   "deliver": {
@@ -565,7 +592,9 @@
       "checks-fail": "Something fails because of this change. The last verification says what.",
       "cannot-run": "The checks could not run: something is missing on this computer. The last verification says what.",
       "not-finished": "The checks did not finish.",
-      "changed-meanwhile": "The work changed while it was being checked. Deliver it again once nobody is writing in it."
+      "changed-meanwhile": "The work changed while it was being checked. Deliver it again once nobody is writing in it.",
+      "remarks_one": "The review approves. {{refs}} takes a minute to put right: its agent does it before delivering.",
+      "remarks_other": "The review approves. {{refs}} take a minute to put right: its agent does it before delivering."
     }
   },
   "delivery": {
@@ -848,7 +877,8 @@
     "closed": "{{prs}} was closed without being merged",
     "closedDetail": "Its work did not go in. In a few minutes its Specs stop: then launch them again (a new pull request) or discard them.",
     "foreign": "{{prs}} is not from this project",
-    "foreignDetail": "Its address came with the Spec, and the pull request does not belong to any repository of this project. Specrails does not read it, merge it or close it. If it should be here, add its repository to the project."
+    "foreignDetail": "Its address came with the Spec, and the pull request does not belong to any repository of this project. Specrails does not read it, merge it or close it. If it should be here, add its repository to the project.",
+    "toFillIn": "Still empty, for you to fill in before it is published:"
   },
   "repositories": {
     "label": "Repositories",

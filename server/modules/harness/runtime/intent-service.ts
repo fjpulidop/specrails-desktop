@@ -112,7 +112,7 @@ export function presentIntent(author: ChangeAuthor, env: SpecRecordsEnv, target:
   if (wrong && by === 'person') refuse('invalid-sketch', wrong)
   const existing = target.id !== undefined ? loadSpec(env, target.id).record : target.conversationId ? intentOfConversation(env, target.conversationId) : undefined
   if (by === 'agent' && !existing) refuseNothingToCorrect(env, target.conversationId, given)
-  const { input: fitted, left, waits } = by === 'agent' ? fitIntent(existing, given, place) : { input: given, left: [], waits: false }
+  const { input: fitted, left, waits } = by === 'agent' ? fitIntent(existing, given, place, Boolean(existing?.wordedAt && knows.said)) : { input: given, left: [], waits: false }
   const others = askedBeside(env, existing?.id, beside), asks = Math.max(0, CARD_LIMITS.asked - askedOnce([{ openQuestions: others }]).length)
   const named = withRepositories(fitted, env.repositories?.() ?? [], by, left)
   const input = told && existing ? withTheirHand(told, existing, named) : named

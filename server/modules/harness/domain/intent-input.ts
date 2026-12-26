@@ -56,7 +56,8 @@ function mostOptions(options: readonly unknown[]): unknown[] {
   return recommended === undefined || first.includes(recommended) ? first : [...first.slice(0, -1), recommended]
 }
 
-export function fitIntent(record: SpecRecord | undefined, given: DefineInput, place: Place): FittedIntent {
+/** `areTheirWords`: it comes with what the person has written since they have it in front. */
+export function fitIntent(record: SpecRecord | undefined, given: DefineInput, place: Place, areTheirWords = false): FittedIntent {
   const left: string[] = []
   let waits = false
   const leave = (line: string): undefined => { left.push(line); return undefined }
@@ -135,7 +136,7 @@ export function fitIntent(record: SpecRecord | undefined, given: DefineInput, pl
       // It has been in front of them with none marked: what was not known then is theirs to say.
       const waiting = record?.openQuestions.find(each => each.question === question && !each.answer && !each.delegated && each.options?.length && !each.options.some(option => option.recommended))
       const marked = options.find(option => option.recommended === true && waiting?.options!.some(each => each.text === option.text))
-      if (marked) leave(`No answer is marked in ${quoted(question)}: it waits for theirs. If they gave it, send it as its answer, with what they wrote in words.`)
+      if (marked) leave(`No answer is marked in ${quoted(question)}: it waits for theirs. If they gave it, send it as its answer, with words: all they wrote, copied.`)
       const offers = marked ? options.map(({ recommended: _recommended, ...option }) => option) : options
       return [short(marksOf({ ...rest, question, ...(offers.length ? { options: offers } : {}) }), 'changes', SPEC_LIMITS.changes)]
     })
@@ -147,7 +148,8 @@ export function fitIntent(record: SpecRecord | undefined, given: DefineInput, pl
       const existing = item && record?.decisions.find(each => each.defining && (each.id === item.id || each.text === text))
       if (!text) return []
       const { id: _id, otherwise, asked: itsWord, ...rest } = item ?? {}, other = textOf(otherwise), asked = itsWord === true || itsWord === 'true'
-      if (!textOf(item?.reason) && !existing && !asked) { leave(`The decision ${quoted(text)} needs its reason. ${AGAIN}`); return [] }
+      // Only what they asked for in words can do without one.
+      if (!textOf(item?.reason) && !existing && !(asked && areTheirWords)) { leave(`The decision ${quoted(text)} needs its reason. ${AGAIN}`); return [] }
       const another = otherwise === null || otherwise === '' ? { otherwise: null } : other ? { otherwise: short(prepared({ ...(fields(otherwise) ?? {}), text: other }), 'text', CARD_LIMITS.otherwise) } : {}
       return [short(marksOf({ ...rest, text, ...(existing ? { id: existing.id } : {}), ...(asked ? { asked } : {}), ...another }), 'reason', SPEC_LIMITS.reason)]
     })
@@ -230,13 +232,13 @@ export function notTaken(before: SpecRecord | undefined, sent: DefineInput, stor
   }
   for (const { question, answer } of sentItems(sent.openQuestions)) {
     const there = stored.openQuestions.find(item => item.question === question)
-    if (answer !== undefined && there && there.settledBy !== 'person' && there.answer !== answer) lines.push(`The answer to ${quoted(there.question)} was not written: it is the user's to give. If they gave it, send what they wrote, in words.`)
+    if (answer !== undefined && there && there.settledBy !== 'person' && there.answer !== answer) lines.push(`The answer to ${quoted(there.question)} was not written: it is the user's to give. If they gave it, send it with words: all they wrote, copied.`)
   }
   for (const { id, text, asked } of sentItems(sent.decisions)) {
     const mine = decisions.find(item => id === undefined ? item.text === text : item.id === id)
     if (!mine) continue
     if (mine.text !== text && known('decisions', mine.id, mine.text)) lines.push(`${mine.id} stays as the user wants it: ${quoted(mine.text)}. Only newer words of theirs change it, with asked: true.`)
-    else if (asked === true && !isAskedByThem(mine)) lines.push(`${mine.id} is written as yours: asked: true needs what they wrote, in words.`)
+    else if (asked === true && !isAskedByThem(mine)) lines.push(`${mine.id} is written as yours: asked: true goes with words: all they wrote, copied.`)
   }
   const settled = [...sentItems(sent.marks).map(({ id }) => id), ...sentItems(sent.criteria).flatMap(({ answers }) => listOf(answers))]
   const open = openMarks(stored).filter(({ id }) => settled.includes(id)).map(({ id }) => id)

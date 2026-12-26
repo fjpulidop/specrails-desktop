@@ -102,6 +102,15 @@ describe('what waits for the person', () => {
     expect(personTasks(standing({ state: 'saved' }))).toEqual([])
   })
 
+  it('is what only they can give, with the last question and from the delivery on, until it is filled in', () => {
+    const empty = { id: 'D1', text: 'The address of the shop is empty.', reason: 'Nobody gave it.', at: '', by: 'agent' as const, beforePublishing: true as const }, fill = { kind: 'fill-in', decision: empty }
+    // It holds nothing back: while it is being built, whoever builds it goes on.
+    expect(personTasks(standing({ state: 'building', mode: 'live', decisions: [empty] }, [{ kind: 'review', text: '' }]))).toEqual([])
+    expect(personTasks(standing({ state: 'building', mode: 'live', decisions: [empty] }))).toEqual([{ kind: 'deliver' }, fill])
+    expect(personTasks(standing({ state: 'delivered', mode: 'alone', decisions: [empty] }))).toEqual([fill])
+    expect(personTasks(standing({ state: 'delivered', mode: 'alone', decisions: [{ ...empty, filledIn: { at: '' } }, { ...empty, id: 'D2', replacedBy: 'D3' }] }))).toEqual([])
+  })
+
   it('hands the person the findings that still block once no review is left', () => {
     const exhausted = [round('full'), round('check'), round('check')]
     expect(reviewsExhausted({ reviews: exhausted })).toBe(true)
@@ -119,6 +128,8 @@ describe('what waits for the person', () => {
     expect(summaryNeedsPerson({ state: 'stopped', amendments: { applied: 0, pending: 0 } })).toBe(true)
     expect(summaryNeedsPerson({ state: 'building', amendments: { applied: 1, pending: 1 } })).toBe(true)
     expect(summaryNeedsPerson({ state: 'building', amendments: { applied: 3, pending: 0 } })).toBe(false)
+    expect(summaryNeedsPerson({ state: 'delivered', amendments: { applied: 0, pending: 0 }, toFillIn: 1 })).toBe(true)
+    expect(summaryNeedsPerson({ state: 'building', amendments: { applied: 0, pending: 0 }, toFillIn: 1 })).toBe(false)
   })
 })
 

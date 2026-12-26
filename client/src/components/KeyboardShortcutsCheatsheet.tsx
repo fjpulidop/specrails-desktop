@@ -156,7 +156,7 @@ export function KeyboardShortcutsCheatsheet({ open, onOpenChange }: KeyboardShor
               </h3>
               <div className="divide-y divide-border/30">
                 {group.shortcuts.map((s) => (
-                  <ShortcutRow key={s.keys} shortcut={s} />
+                  <ShortcutRow key={`${s.keys} ${s.descriptionKey}`} shortcut={s} />
                 ))}
               </div>
             </div>

@@ -122,7 +122,7 @@ function planRun(t: SpecT, chain: SpecChain, projectId: string, conversationId: 
   }
 }
 
-const TASK_STATE: Record<PersonTask['kind'], RunState> = { amendment: 'needs-input', deliver: 'review', redeliver: 'review', findings: 'blocked', stopped: 'blocked' }
+const TASK_STATE: Record<PersonTask['kind'], RunState> = { amendment: 'needs-input', deliver: 'review', redeliver: 'review', findings: 'blocked', stopped: 'blocked', 'fill-in': 'needs-input' }
 
 /** Its building is being started, and nothing of it is there yet. */
 const startingOf = (summary: SpecSummary): SpecSummary['starting'] => summary.state === 'saved' ? summary.starting : undefined

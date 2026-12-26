@@ -99,4 +99,11 @@ describe('the short form of a Spec', () => {
     expect([summarizeSpec(record).intent?.stage, summarizeSpec(record, undefined, several).intent?.stage]).toEqual(['unread', 'incomplete'])
     expect(summarizeSpec(record, undefined, several).missing).toEqual(expect.arrayContaining([expect.stringMatching(/repositor/)]))
   })
+
+  it('counts the decisions that hold, and what is still empty for the person to give', () => {
+    const decision = { reason: 'R', at: '', by: 'agent' as const }, record = spec(1, 'building', 'm')
+    const summed = summarizeSpec({ ...record, decisions: [{ ...decision, id: 'D1', text: 'Ten a page.', replacedBy: 'D2' }, { ...decision, id: 'D2', text: 'Twenty a page.', replaces: ['D1'] }, { ...decision, id: 'D3', text: 'The phone is missing in the footer.', beforePublishing: true }] })
+    expect([summed.decisions, summed.toFillIn]).toEqual([2, 1])
+    expect(summarizeSpec(record)).not.toHaveProperty('toFillIn')
+  })
 })

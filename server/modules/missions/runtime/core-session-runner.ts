@@ -210,6 +210,8 @@ export function createCoreSessionRunner(context: CoreSessionTurnContext): (hooks
     let lastSeq = 0
     let pendingPrompt: { text: string; resolve: () => void } | undefined
     let releasePrompt: (() => void) | null = null
+    /** Why Core did not start this turn, while its answer to the send, which says it better, is on its way. */
+    let refused: string | null = null
     let stage: CoreTurnStage = 'opening'
     let stageSince = Date.now()
     const setStage = (next: CoreTurnStage) => { if (stage === next || stage === 'settled') return; stage = next; stageSince = Date.now() }
@@ -261,6 +263,9 @@ export function createCoreSessionRunner(context: CoreSessionTurnContext): (hooks
       resolveTurnOpen()
     }
 
+    /** `said`: Core's own words for it, when it had any. */
+    const notStarted = (said = `The agent did not start this turn (${refused}).`) => finish(1, { error: said, errorCode: 'not_started' })
+
     const apply = (envelope: SessionEventEnvelope) => {
       if (envelope.sessionId !== sessionId || envelope.seq <= lastSeq) return
       lastSeq = envelope.seq
@@ -287,8 +292,10 @@ export function createCoreSessionRunner(context: CoreSessionTurnContext): (hooks
             // Core may fold the input into a turn this runner did not see start (e.g. a continuation).
             started(!awaitingCorrection ? event.turnId : undefined)
           }
-          if ((event.state === 'rejected' || event.state === 'interrupted') && !turnId) finish(1, { error: `The agent did not start this turn (${event.reason ?? event.state}).` })
-          else if (event.state === 'completed') settleOrphaned()
+          if ((event.state === 'rejected' || event.state === 'interrupted') && !turnId) {
+            refused = event.reason ?? event.state
+            if (stage !== 'sending') notStarted()
+          } else if (event.state === 'completed') settleOrphaned()
           return
         case 'session.updated':
           // The pending change settled: applied with our prompt, or (Core 5.23) nothing is left to
@@ -536,9 +543,11 @@ export function createCoreSessionRunner(context: CoreSessionTurnContext): (hooks
         },
       })
       // A successful send means Core journaled `input.accepted`.
+      if (refused !== null) notStarted()
       if (!settled) accepted()
       await catchUp()
     } catch (error) {
+      if (refused !== null) notStarted(error instanceof Error ? error.message : String(error))
       finish(1, { error: error instanceof Error ? error.message : String(error), ...(error instanceof SessionDriverMismatchError || error instanceof SessionCwdMismatchError ? { errorCode: error.code } : isSessionRequestError(error) && error.code ? { errorCode: error.code } : {}) })
     }
     return done

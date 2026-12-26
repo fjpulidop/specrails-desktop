@@ -128,6 +128,27 @@ describe('a saved Spec in the panel', () => {
     expect(screen.getAllByTestId('spec-decision').map((item) => item.textContent)).toEqual(['D1The button goes beside the search.Orders has its own there. · the agent', 'D2It goes in the menu.It was: It goes in the header.'])
   })
 
+  it('shows what took the place of what, what was only replaced, and what is still empty for the person to give', async () => {
+    const decision = { at: '', by: 'agent' as const }
+    await panel(standingOf(specRecord({
+      decisions: [
+        { id: 'D1', text: 'A return is offered for thirty days.', reason: 'The other pages say so.', ...decision, replacedBy: 'D2' },
+        { id: 'D2', text: 'A return is offered for fourteen days.', reason: 'You asked for it.', ...decision, by: 'person', replaces: ['D1'], said: { text: 'make it fourteen', at: '' } },
+        { id: 'D3', text: 'The address of the shop is empty in config/shop.json.', reason: 'Nobody gave it.', ...decision, beforePublishing: true },
+        { id: 'D4', text: 'The phone of the shop is empty in config/shop.json.', reason: 'Nobody gave it.', ...decision, beforePublishing: true, filledIn: { at: '' } },
+      ],
+      amendments: [{ id: 'A1', change: 'retired', criterionId: 'C2', before: 'It looks tidy.', reason: 'They will look at it later.', at: '', decidedAt: '', by: 'person', state: 'applied', replaces: ['D9'] }],
+    })))
+    const [thirty, fourteen, address, phone] = screen.getAllByTestId('spec-decision')
+    expect(thirty).toHaveAttribute('data-state', 'replaced')
+    // It says nothing any more but what took its place: two decisions never seem to hold at once.
+    expect(thirty!.textContent).toBe('D1A return is offered for thirty days.replaced by D2')
+    expect(fourteen!.textContent).toBe('D2A return is offered for fourteen days.You asked for it. · you · instead of D1 · You said: “make it fourteen”')
+    expect(address!.textContent).toBe('D3The address of the shop is empty in config/shop.json.Nobody gave it. · the agent · still empty: you fill it in')
+    expect(phone!.textContent).toMatch(/ · filled in$/)
+    expect(screen.getByTestId('spec-amendment')).toHaveTextContent('They will look at it later. · you · instead of D9')
+  })
+
   it('has what was found in the project, and how each mark was settled, one word each', async () => {
     await panel(standingOf(specRecord({ found: { at: '', places: [{ path: 'src/customers/List.tsx', why: 'the list' }] }, marks: [{ id: 'M1', about: 'question', text: 'Which separator?', state: 'resolved', settled: { by: 'agent', text: 'A semicolon.', at: '' }, at: '' }, { id: 'M2', about: 'coverage', text: 'Nothing says who can export.', state: 'resolved', settled: { by: 'builder', text: '', at: '' }, at: '' }] })))
     expect(screen.queryByText('src/customers/List.tsx')).not.toBeInTheDocument()
@@ -359,6 +380,31 @@ describe('a Spec that is being built, in the panel', () => {
     await waitFor(() => expect(notifyError).toHaveBeenCalledWith('It was not delivered', expect.objectContaining({ detail: 'The pull request could not be opened.' })))
   })
 
+  it('says of each finding what somebody would suffer, what takes a minute, and why one was left as it is', async () => {
+    const finding = { about: 'defect', state: 'open' as const, openedIn: 1 }
+    await panel(building({ reviews: [{ round: 1, kind: 'full', at: '', candidateHash: 'h1', approved: false, summary: 's' }], findings: [
+      { id: 'R1', blocking: true, harm: 'twice', text: 'Pressing twice makes two returns.', file: 'web/order.js', line: 7, ...finding }, { id: 'R2', blocking: true, text: 'C1 is not met.', ...finding },
+      { id: 'R3', blocking: false, quick: true, text: 'The message says the old limit.', ...finding }, { id: 'R4', blocking: false, quick: true, left: 'The list is never that long.', text: 'The list does not scroll.', ...finding }, { id: 'R5', blocking: false, text: 'It was already so.', ...finding }] }))
+    const about = screen.getAllByTestId('spec-finding').map((item) => item.textContent)
+    expect(about).toEqual(['Pressing twice makes two returns.Blocks: something would happen twiceweb/order.js:7', 'C1 is not met.Blocks', 'The message says the old limit.Notetakes a minute to put right', 'The list does not scroll.NoteLeft as it is: The list is never that long.', 'It was already so.Note'].map((words, at) => `R${at + 1}${words}`))
+  })
+
+  it('asks for what only the person can give beside the last question, and takes their word that it is there', async () => {
+    const empty = { id: 'D3', text: 'The address of the shop is empty in config/shop.json.', reason: 'Nobody gave it.', at: '', by: 'agent' as const, beforePublishing: true as const }
+    const { calls } = await panel(building({ decisions: [empty] }), (call, state) => {
+      if (!call.path.endsWith('/filled-in')) return undefined
+      state.current = building({ decisions: [{ ...empty, filledIn: { at: '' } }] })
+      return { body: { record: state.current.record } }
+    })
+    // It holds the delivery back in nothing.
+    expect(screen.getByTestId('spec-deliver')).toBeEnabled()
+    const task = screen.getByTestId('spec-task-fill-in')
+    expect(task).toHaveTextContent('The address of the shop is empty in config/shop.json.Only you can give it. Tell its agent what it is, or write it in yourself, before anybody else sees this.')
+    fireEvent.click(within(task).getByTestId('spec-filled-in'))
+    await waitFor(() => expect(calls).toEqual([{ method: 'PUT', path: '/tickets/7/build/decisions/D3/filled-in', body: { filledIn: true } }]))
+    await waitFor(() => expect(screen.queryByTestId('spec-task-fill-in')).not.toBeInTheDocument())
+  })
+
   it('says that it is ready while it waits for their go-ahead, and not that it is being built', async () => {
     await panel(building({}, { gaps: [] }))
     expect(screen.getByTestId('spec-panel-state')).toHaveTextContent('Ready to deliver')
@@ -373,6 +419,12 @@ describe('a Spec that is being built, in the panel', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
     fireEvent.click(screen.getAllByTestId('spec-deliver').at(-1)!)
     await waitFor(() => expect(notifyError).toHaveBeenCalledWith('That could not be done', expect.objectContaining({ detail: 'Specrails is not answering. Try again.' })))
+  })
+
+  it('says that it was the provider, and not Specrails, that could not do its part of a delivery', async () => {
+    await panel(building({}, { gaps: [] }), (call) => call.path.endsWith('/build/deliver') ? { status: 502, body: { error: 'specrails_failure', detail: "The agent's turn ended as failed: usage limit", away: { of: 'claude', why: 'quota' } } } : undefined)
+    fireEvent.click(screen.getAllByTestId('spec-deliver').at(-1)!)
+    await waitFor(() => expect(notifyError).toHaveBeenCalledWith('That could not be done', expect.objectContaining({ detail: 'Nothing you did caused it. The provider’s usage limit is used up.' })))
   })
 
   it('says why it was not delivered in the person’s words, not in the ones its agent reads', async () => {
@@ -524,6 +576,15 @@ describe('a Spec that stopped or was delivered, in the panel', () => {
       expect(within(row).getByTestId('spec-merge-detail')).toHaveTextContent('Its checks are still running.')
       expect(within(row).getByTestId('spec-merge-action')).toBeDisabled()
       expect(calls).toEqual([])
+    })
+
+    it('names what is still empty before it goes in, once, and holds nothing back for it', async () => {
+      await panel(delivered(), (call) => call.method === 'GET' && call.path === '/tickets/7/build/merge' ? { body: { merge: { state: 'ready', pullRequests: [pr('ready')], toFillIn: [{ spec: 7, id: 'D3', text: 'The address of the shop is empty.' }] } } } : undefined)
+      const row = await screen.findByTestId('spec-merge')
+      // The panel asks for it itself, right above.
+      expect(within(row).queryByTestId('spec-merge-fill-in')).not.toBeInTheDocument()
+      fireEvent.click(within(row).getByTestId('spec-merge-action'))
+      expect(within(await screen.findByTestId('spec-merge-confirm')).getByTestId('spec-merge-fill-in')).toHaveTextContent('Still empty, for you to fill in before it is published:The address of the shop is empty.')
     })
 
     it('merges it once GitHub lets it in, after the person confirms, and says so', async () => {

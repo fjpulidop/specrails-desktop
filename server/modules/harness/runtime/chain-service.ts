@@ -6,7 +6,7 @@
  */
 import { SpecChainError, adoptChain, atWork, chainListOrder, personStartRefusal, chainOfSpec, chainPlace, chainProgress, changeChain, holdChain, launchChain, memberFinished, newChain, type ChainInput, type ChainMember, type ChainProgress, type SpecChain } from '../../specs/domain/spec-chain'
 import { SpecRecordError, discardSpec, repositoriesToName, setRule, type AutoCheck, type AutoCheckChange, type KeptYes, type LapsedYes, type SpecMode, type SpecRecord, type SpecStop } from '../../specs/domain/spec-record'
-import { planView, triedAgain, unanswered, type PlanView } from '../../specs/domain/intent-card'
+import { askedOnce, planView, triedAgain, unanswered, type PlanView } from '../../specs/domain/intent-card'
 import { refuseElsewhere } from '../../specs/domain/spec-ownership'
 import { deleteSpecChain, listSpecChains, nextSpecChainId, readSpecChain } from '../../specs/runtime/spec-record-store'
 import { SpecNotFoundError, changeSpec, loadSpec, onBoard, saveChain, specHash, type SpecChange } from '../../specs/runtime/spec-records'
@@ -70,7 +70,7 @@ interface ChainMemberView {
   finished: boolean
   /** The chain was launched and this Spec waits for that one. */
   waitsFor?: number
-  /** The chain was launched and this one is still an Intent: how many things it asks that only they can answer. They may before its turn. */
+  /** The chain was launched and this one is still an Intent: how many things it asks that only they can answer, and no step before it asks. They may before its turn. */
   asks?: number
   /**
    * How its rail stands, while it is on one: says more than its state. A delivered Spec whose pull
@@ -133,6 +133,7 @@ export function chainView(env: BuildEnv, chain: SpecChain, here?: OnBoard): Chai
   const prUrl = every.map(entry => entry.record.delivery?.prUrl).filter(Boolean).at(-1)
   const builtBy = chainEngineOf(env, chain)
   const autoCheck = planAutoCheckOf(env, chain.id)
+  const waiting = chain.state === 'draft' ? [] : entries.flatMap(({ record }) => record.state === 'intent' ? [record] : []), askedUpTo = (step: number): number => askedOnce(waiting.slice(0, step), unanswered).length
   const intent = chain.state === 'draft' ? planIntent(env, entries) : undefined, starting = chain.state === 'draft' ? startingAs(env, { chain: chain.id }) : undefined
   return {
     id: chain.id, name: chain.name, state: chain.state, ...chainProgress(chain, members),
@@ -141,7 +142,7 @@ export function chainView(env: BuildEnv, chain: SpecChain, here?: OnBoard): Chai
     ...(branch ? { branch } : {}), ...(prUrl ? { prUrl } : {}), ...(builtBy ? { builtBy } : {}), ...(autoCheck ? { autoCheck } : {}), ...(intent ? { intent } : {}), ...yesOn(env, { chain: chain.id }), ...(starting ? { starting } : {}),
     members: entries.map(({ record, member }) => {
       const place = chainPlace(chain, members, record.id), told = env.ownership?.told?.(record.id), rail = onRail(record) ? readRailState(env, record.id) : undefined
-      const asks = chain.state !== 'draft' && record.state === 'intent' ? unanswered(record).length : 0
+      const waits = waiting.indexOf(record), asks = waits < 0 ? 0 : askedUpTo(waits + 1) - askedUpTo(waits)
       return {
         id: record.id, title: record.title, state: record.state, ...(record.mode ? { mode: record.mode } : {}), ...(record.conversationId ? { conversationId: record.conversationId } : {}),
         criteria: criteriaProven(env, record, told),

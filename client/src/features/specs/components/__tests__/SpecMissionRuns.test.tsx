@@ -410,6 +410,16 @@ describe('the Spec of a conversation in its run strip', () => {
     await waitFor(() => expect(hook.result.current).toEqual([]))
   })
 
+  it('asks, once it is delivered, for what only the person can give', async () => {
+    const empty = { id: 'D1', text: 'The address of the shop is empty.', reason: 'Nobody gave it.', at: '', by: 'agent' as const, beforePublishing: true as const }
+    const hook = await runsOf(specRecord({ state: 'delivered', mode: 'alone', decisions: [empty] }))
+    await waitFor(() => expect(hook.result.current[0]).toMatchObject({ tone: 'decision', state: 'needs-input', autoOpenToken: 'task:7:fill-in' }))
+    expect(text(hook.result.current[0]!.headline)).toBe('Something only you can give is still empty')
+    current = standingOf(specRecord({ state: 'delivered', mode: 'alone', decisions: [{ ...empty, filledIn: { at: '' } }] }))
+    act(changed)
+    await waitFor(() => expect(hook.result.current[0]!.tone).not.toBe('decision'))
+  })
+
   it('is calm in a mission that another computer has: it runs and waits for the person there', async () => {
     cloudStore.apply({ enabled: true, session: 'in', computers: [{ id: 'tower', name: 'Tower', platform: 'linux', state: 'approved', here: false, lastSeenAt: new Date().toISOString() }] })
     elsewhere = { computerId: 'tower', name: 'Tower', workingSince: '2026-12-23T10:00:00Z' }

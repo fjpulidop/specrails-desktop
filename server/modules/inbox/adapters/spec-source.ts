@@ -84,7 +84,7 @@ function askedBy(handle: SpecInboxHandle, record: SpecRecord, chain: ChainView |
     items.push({
       ...base(handle, record), id: inboxItemId(handle.project.id, 'stopped', String(record.id)), kind: 'stopped',
       detail: oneLine(record.stop.reason, 200), at: record.stop.at, version: `stopped:${record.stop.rule}:${record.stop.at}`,
-      stop: { rule: record.stop.rule, reason: record.stop.reason },
+      stop: { rule: record.stop.rule, reason: record.stop.reason, ...(record.stop.code ? { code: record.stop.code } : {}) },
     })
   }
   for (const amendment of pendingAmendments(record)) {

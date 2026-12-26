@@ -99,6 +99,7 @@ const did: Fields = {
 const questions = listOf(object({ question: text }, { answer: text, delegated: flag, changes: text, settledBy: short, ...did, said, options: listOf(object({ text }, { recommended: flag, ...choice })) }))
 const decision = object({ id: short, text, reason: text, at: short, by: short }, {
   criteria: listOf(short), outsideSpec: flag, defining: flag, said, otherwise: object({ text }, choice), turned: object({ text, reason: text, at: short }, { ...did, said }),
+  replaces: listOf(short), replacedBy: short, beforePublishing: flag, filledIn: object({ at: short }),
 })
 /** What every version has always written has to be there: whoever reads a record counts on it. What came later may not be. */
 const record = (id: number): Shape => object({
@@ -106,9 +107,9 @@ const record = (id: number): Shape => object({
   problem: text, outcome: text, constraints: texts, outOfScope: texts, openQuestions: questions,
   criteria: listOf(criterion),
   decisions: listOf(decision),
-  amendments: listOf(object({ id: short, change: oneOf('added', 'changed', 'retired'), criterionId: short, reason: text, at: short, by: short, state: oneOf('pending', 'applied', 'rejected') }, { before: text, after: text, kind, decidedAt: short, shown: text, said })),
+  amendments: listOf(object({ id: short, change: oneOf('added', 'changed', 'retired'), criterionId: short, reason: text, at: short, by: short, state: oneOf('pending', 'applied', 'rejected') }, { before: text, after: text, kind, decidedAt: short, shown: text, said, replaces: listOf(short) })),
   proofs: listOf(object({ criterionId: short, kind: oneOf('test', 'evidence', 'note'), registeredAt: short }, { command, artifact: text, note: text, passedOn: short, passedAt: short })),
-  findings: listOf(object({ id: short, text, blocking: flag, about: short, state: oneOf('open', 'closed'), openedIn: count }, { ref: short, file: text, line: count, closedIn: count })),
+  findings: listOf(object({ id: short, text, blocking: flag, about: short, state: oneOf('open', 'closed'), openedIn: count }, { ref: short, file: text, line: count, closedIn: count, harm: short, quick: flag, left: text })),
   reviews: listOf(object({ round: count, kind: short, at: short, candidateHash: short, approved: flag, summary: text }, { reviewer: short })),
   marks: listOf(object({ id: short, text, state: oneOf('open', 'dismissed', 'resolved'), at: short, about: short }, {
     criterionId: short, suggestion: text, asWritten: flag, dismissedAt: short, answeredBy: short, who: short, options: texts, settled: object({ by: short, text, at: short }, { where: text }),
@@ -120,7 +121,7 @@ const record = (id: number): Shape => object({
   delivery: object({ commits: listOf(commit), deliveredAt: short }, {
     branch, prUrl: address, prNumber: count, candidateHash: short, withOpenFindings: flag, unreviewedChanges: flag, pullRequests: listOf(object({ repositoryId: short, branch }, { prUrl: address, local: flag })),
   }),
-  stop: object({ rule: short, reason: text, at: short }),
+  stop: object({ rule: short, reason: text, at: short }, { code: short }),
   found: object({ at: short, places: listOf(object({ path: inside, why: text }, { repositoryId: short, symbol: text })) }, { today: text, reuse: texts, commands: texts, discarded: texts, commits: listOf(object({ repositoryId: short, sha: commit }, { uncommitted: listOf(file) })), base: listOf(object({ repositoryId: short, ref: short, behind: count }, { ahead: count })) }),
   reading: object({ state: short, round: count, startedAt: short }, { endedAt: short, detail: text, unlooked: flag, theirs: flag, after: object({ criteria: listOf(short) }) }),
   seeing: text, completes: text, later: texts, careful: texts, small: object({ on: flag, by: short }), pictures: listOf(object({ id: short, name: text })), sketch: object({ hash: short, at: short }, { note: text }),

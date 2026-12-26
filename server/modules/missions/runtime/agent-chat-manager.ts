@@ -3398,6 +3398,7 @@ const MAX_END_DETAIL = 300
 /** The causes that a person can do something about have words of their own in every client; the rest are told with the provider's. */
 function endCodeOf(error: string, code?: string): string {
   if (code === 'policy_unenforceable') return code
+  if (code === 'not_started' || code === 'driver_unavailable') return 'not_started'
   if (/A tool call produced no provider activity before the tool inactivity limit/i.test(error)) return 'tool_inactivity'
   return /No provider activity before the inactivity limit/i.test(error) ? 'provider_inactivity' : 'other'
 }

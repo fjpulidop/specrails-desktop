@@ -23,6 +23,7 @@ Nobody is present, so the agent does not ask: it decides and records why, fixes 
 - A turn that ends without a delivery: it tells the agent to go on.
 - Most of the limit used: it tells the agent to get to a delivery.
 - The same failure again and again: first a warning to change approach, then a stop.
+- The agent cannot work at all (its provider asks you to sign in, or its program does not start): it stops after two or three tries, and the Spec tells you why.
 - The provider's usage limit, a lost connection or a used-up [spending limit](../insights/1-spend-and-limits.md#daily-budget): it waits and resumes. Waiting time does not count.
 - The app restarts: the rail resumes.
 - After the delivery, the pull request's checks fail or it no longer merges cleanly: it wakes the agent to fix them.

@@ -102,7 +102,7 @@ export function projectNotStarted(project: string, item: Pick<InboxItem, 'action
 }
 
 /** A Spec that stopped: build it again alone or with the person, give it more room, or discard it. */
-export function projectStopped(ref: Ref, stop: { rule: string; reason: string }, since: string): Projected {
+export function projectStopped(ref: Ref, stop: { rule: string; reason: string; code?: unknown }, since: string): Projected {
   const offers: OfferDraft[] = [
     { id: 'build.alone', labelKey: 'core.offer.spec.build_alone', call: record(ref, { op: 'start', mode: 'alone' }) },
     { id: 'build.live', labelKey: 'core.offer.spec.build_live', call: record(ref, { op: 'start', mode: 'live' }) },
@@ -111,27 +111,28 @@ export function projectStopped(ref: Ref, stop: { rule: string; reason: string },
     { id: 'discard', labelKey: 'core.offer.spec.discard', call: record(ref, { op: 'discard' }) },
     open(ref),
   ]
-  // A stop the supervisor wrote (a limit, no progress, Specrails failing) is said in the person's language; a reason the
-  // agent or the person wrote is theirs, word for word.
+  // A stop the supervisor wrote (a limit, no progress, Specrails failing) is said in the person's language, and first why its
+  // agent could not work when that was it; a reason the agent or the person wrote is theirs, word for word.
   const worded = ['budget', 'noProgress', 'specrailsFailure', 'prClosed', 'missionElsewhere', 'missionArchived', 'cardDeleted'].includes(stop.rule)
-  return { status: 'needs_you', hold: { kind: 'stopped', code: stop.rule, reasonKey: worded ? `core.hold.stopped_why.${stop.rule}` : 'core.hold.stopped', params: { reason: stop.reason }, since }, offers }
+  const why = ['signin', 'notStarted', 'silent', 'failed'].find(code => code === stop.code) ?? (worded ? stop.rule : null)
+  return { status: 'needs_you', hold: { kind: 'stopped', code: stop.rule, reasonKey: why ? `core.hold.stopped_why.${why}` : 'core.hold.stopped', params: { reason: stop.reason }, since }, offers }
 }
 
 /**
  * What a Spec can do next, from its record's state (spec-record.ts): an Intent is agreed to; a saved Spec is built (alone
- * here: a live build starts from its mission); a stopped one is built again or discarded; a delivered one is closed; a
- * discarded one restored. Every offer is a `record` call, where the harness's rules apply again. A card with no record
+ * here: a live build starts from its mission); a stopped one is built again or discarded; a delivered one is closed, once
+ * what only the person can give is filled in; a discarded one restored. Every offer is a `record` call, where the harness's rules apply again. A card with no record
  * yet reads as an Intent; without a summary it falls back to the board (`ticket`: its card, when it is at hand). One that
  * another computer has (`there`) offers none of it: only taking it over.
  */
 export function projectSpec(ref: Ref, summary: Row, ticket: Row = {}, there: Elsewhere | null = null): DecisionStateInput {
   const state = typeof summary.state === 'string' ? summary.state : null
-  const versionFacts = { u: ticket.updated_at ?? null, s: state, a: asRecord(summary.amendments).pending ?? 0, m: Array.isArray(summary.missing) ? summary.missing.length : 0, ...(asRecord(summary.intent).version ? { i: asRecord(summary.intent).version } : {}), ...(asRecord(summary.autoCheck).state ? { k: asRecord(summary.autoCheck).state } : {}) }
+  const versionFacts = { u: ticket.updated_at ?? null, s: state, a: asRecord(summary.amendments).pending ?? 0, m: Array.isArray(summary.missing) ? summary.missing.length : 0, ...(summary.toFillIn ? { f: summary.toFillIn } : {}), ...(asRecord(summary.intent).version ? { i: asRecord(summary.intent).version } : {}), ...(asRecord(summary.autoCheck).state ? { k: asRecord(summary.autoCheck).state } : {}) }
   if (there) return { ...projectElsewhere(ref, state ? statusFromSpecState(state) : statusFromSpec(String(ticket.status)), there), versionFacts: { ...versionFacts, e: there.id } }
   if (!state) return { status: statusFromSpec(String(ticket.status)), offers: [open(ref)], recommended: 'open', versionFacts }
   const stop = asRecord(summary.stop)
   if (state === 'stopped' && typeof stop.rule === 'string') {
-    const projected = projectStopped(ref, { rule: stop.rule, reason: String(stop.reason ?? '') }, String(stop.at ?? ''))
+    const projected = projectStopped(ref, { rule: stop.rule, reason: String(stop.reason ?? ''), code: stop.code }, String(stop.at ?? ''))
     return { ...projected, versionFacts }
   }
   const offers: OfferDraft[] = []
@@ -155,6 +156,7 @@ export function projectSpec(ref: Ref, summary: Row, ticket: Row = {}, there: Els
       recommended = 'state'
       break
     case 'delivered':
+      if (summary.toFillIn) offers.push({ id: 'filled_in', labelKey: 'specs.offer.filled_in', call: record(ref, { op: 'filled_in' }), needs: ['options.decision'] })
       offers.push({ id: 'close', labelKey: 'specs.offer.close', call: record(ref, { op: 'close' }) })
       break
     case 'discarded':

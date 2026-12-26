@@ -1262,18 +1262,18 @@
     "interruptingHint": "Échap à nouveau l’arrête tout de suite."
   },
   "automaticTurn": {
-    "automatic": "Tour automatique",
-    "network": "Tour automatique · Reprise après la coupure",
-    "continued": "Tour automatique · A continué seul",
-    "session": "Tour automatique · Suite dans une nouvelle session",
-    "workspace": "Tour automatique · L'espace de travail est prêt",
-    "intent": "Tour automatique · Du nouveau sur l'Intent",
-    "agreement": "Tour automatique · À propos de votre accord",
-    "build": "Tour automatique · Début de la construction de la Spec",
-    "delivery": "Tour automatique · Résultat de la livraison",
-    "checks": "Tour automatique · Les checks ont échoué",
-    "merge": "Tour automatique · Pull request à mettre à jour",
-    "rail": "Tour automatique · Superviseur du rail"
+    "automatic": "Specrails a écrit à l’agent",
+    "network": "Specrails · Reprise après la coupure",
+    "continued": "Specrails · A continué seul",
+    "session": "Specrails · Suite dans une nouvelle session",
+    "workspace": "Specrails · L'espace de travail est prêt",
+    "intent": "Specrails · Du nouveau sur l'Intent",
+    "agreement": "Specrails · À propos de votre accord",
+    "build": "Specrails · Début de la construction de la Spec",
+    "delivery": "Specrails · Résultat de la livraison",
+    "checks": "Specrails · Les checks ont échoué",
+    "merge": "Specrails · Pull request à mettre à jour",
+    "rail": "Specrails · Superviseur du rail"
   },
   "terminalTabs": {
     "mission": "Mission",

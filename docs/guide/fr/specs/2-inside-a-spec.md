@@ -5,7 +5,7 @@ Une Spec enregistrée garde ce qui a été convenu et, au fil de sa construction
 ## Ce qu'elle contient
 
 - **Ce qui a été convenu** : titre, résultat attendu, critères et comment chacun se vérifie, vos réponses, ce qui a été décidé en la définissant, problème, contraintes, ce qui est hors périmètre et, avec plusieurs dépôts, où elle est construite. Si vous avez dit oui dans la conversation, vos mots aussi. Voir [de l'Intent à la Spec](../missions/2-from-intent-to-spec.md).
-- **Décisions** : ce que l'agent a tranché et que la Spec ne disait pas, chacune avec sa raison (`D1`, `D2`…).
+- **Décisions** : ce que l'agent a tranché et que la Spec ne disait pas, chacune avec sa raison (`D1`, `D2`…). Quand l'une remplace une décision précédente, celle-ci reste barrée, avec celle qui l'a remplacée.
 - **Amendements** : un critère ajouté, modifié ou retiré, avec sa raison. Ce que vous demandez entre aussitôt, avec vos mots. Ce que l'agent propose en direct attend que vous l'acceptiez ou le refusiez ; seul, il applique l'amendement et l'enregistre.
 - **Preuves** : comment chaque critère est démontré, par un test ou par des éléments probants, ou une note que vous jugerez.
 - **Vérifications et revues** : la dernière exécution des vérifications du projet et chaque constat de revue.

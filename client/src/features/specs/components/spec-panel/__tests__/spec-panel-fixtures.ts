@@ -1,5 +1,5 @@
 import { vi } from 'vitest'
-import type { SpecRecord, SpecRules, SpecStanding, SpecSummary } from '../../../lib/spec-record'
+import { toFillIn, type SpecRecord, type SpecRules, type SpecStanding, type SpecSummary } from '../../../lib/spec-record'
 
 export const RULES: SpecRules = { machine: { strict: true, allow: [] }, keepTheBar: true, budget: { minutes: 240, spendUsd: null }, personOnly: { provided: [] }, noProgress: { warnAt: 3, stopAt: 6 }, specrailsFailure: { retries: 1 } }
 
@@ -10,10 +10,10 @@ export function specRecord(over: Partial<SpecRecord> = {}): SpecRecord {
     createdAt: '2026-12-18T10:00:00.000Z', updatedAt: '2026-12-18T10:00:00.000Z', savedAt: '2026-12-18T10:00:00.000Z', ...over }
 }
 export function summaryOf(record: SpecRecord): SpecSummary {
-  const active = record.criteria.filter((criterion) => !criterion.retiredBy)
+  const active = record.criteria.filter((criterion) => !criterion.retiredBy), empty = toFillIn(record).length
   return { id: record.id, state: record.state, ...(record.mode ? { mode: record.mode } : {}), ...(record.conversationId ? { conversationId: record.conversationId } : {}), title: record.title,
     criteria: { total: active.length, accepted: active.filter((criterion) => criterion.accepted).length, proven: active.filter((criterion) => record.proofs.some((proof) => proof.criterionId === criterion.id)).length, judgement: active.filter((criterion) => criterion.kind === 'judgement').length },
-    decisions: record.decisions.length, amendments: { applied: record.amendments.filter((item) => item.state === 'applied').length, pending: record.amendments.filter((item) => item.state === 'pending').length },
+    decisions: record.decisions.filter((decision) => !decision.replacedBy).length, ...(empty ? { toFillIn: empty } : {}), amendments: { applied: record.amendments.filter((item) => item.state === 'applied').length, pending: record.amendments.filter((item) => item.state === 'pending').length },
     marks: record.marks.filter((mark) => mark.state === 'open').length, findings: { open: record.findings.filter((finding) => finding.state === 'open').length, blocking: record.findings.filter((finding) => finding.state === 'open' && finding.blocking).length },
     ...(record.stop ? { stop: record.stop } : {}) }
 }

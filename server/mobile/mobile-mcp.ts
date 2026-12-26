@@ -62,8 +62,9 @@ export const MOBILE_MCP_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> =
   specrails_projects: new Set(['list', 'get', 'repositories', 'profiles']),
   // A provider's models.
   specrails_providers: new Set(['models']),
-  // The Code explorer (read only) and the app's own tests of a mobile project.
-  specrails_integrations: new Set(['code_tree', 'code_find', 'code_read', 'mobile_tests', 'mobile_tests_status']),
+  // The Code explorer (read only), the app's own tests of a mobile project and the first commit of a
+  // repository that has none, empty: without one nothing can be built in it (noCommits in the state of a Spec).
+  specrails_integrations: new Set(['code_tree', 'code_find', 'code_read', 'mobile_tests', 'mobile_tests_status', 'git_initial_commit']),
   // A project's settings (its Settings screen): read and change them, one
   // project at a time; app-wide settings stay on Desktop (see below).
   specrails_settings: new Set(['get', 'set']),

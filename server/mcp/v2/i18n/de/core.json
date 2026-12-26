@@ -159,5 +159,9 @@
   "refused.foreign_pull_request": "Der Pull Request {{url}} gehört zu keinem Repository dieses Projekts auf diesem Computer, deshalb liest, mergt und schließt Specrails ihn nicht. Die Adresse kam mit der Spec. Such keinen Umweg: Sag es der Person, sie kann sein Repository zum Projekt hinzufügen, falls er dazugehört.",
   "refused.mission_elsewhere": "Diese Mission ist auf {{computer}}: Hier kann man sie nur lesen, umbenennen, archivieren, als Favorit markieren oder löschen. Um hier weiterzumachen, setzt die Person sie auf diesem Computer fort.",
   "refused.mission_coming": "Diese Mission wird gerade auf diesen Computer geholt; bis sie hier ist, kann nichts darin gesagt werden: gleich noch einmal versuchen.",
-  "hold.stopped_why.cardDeleted": "Sie wurde gelöscht, während an ihr gebaut wurde. Der bisherige Stand liegt, wo er war: Starte sie erneut, um weiterzumachen, oder verwirf sie."
+  "hold.stopped_why.cardDeleted": "Sie wurde gelöscht, während an ihr gebaut wurde. Der bisherige Stand liegt, wo er war: Starte sie erneut, um weiterzumachen, oder verwirf sie.",
+  "hold.stopped_why.signin": "Ihr Agent konnte nicht arbeiten: Dein KI-Anbieter verlangt, dass du dich anmeldest. Melde dich an und starte die Spec erneut. Der bisherige Stand liegt, wo er war.",
+  "hold.stopped_why.notStarted": "Ihr Agent kam gar nicht erst in Gang: Das Programm deines KI-Anbieters läuft auf diesem Computer nicht. Prüf, ob es installiert ist und sich öffnen lässt, und starte die Spec dann erneut.",
+  "hold.stopped_why.silent": "Ihr Agent hörte jedes Mal auf, ohne etwas zu sagen oder zu tun. Der bisherige Stand liegt, wo er war: Starte die Spec erneut oder nimm sie live wieder auf.",
+  "hold.stopped_why.failed": "Ihr Agent ist jedes Mal gescheitert, bevor er etwas getan hat. Das hat er gemeldet: „{{reason}}“"
 }

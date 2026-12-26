@@ -68,13 +68,13 @@ function useScale(shown: { readonly current: HTMLElement | null }): number {
   return scale
 }
 /** A page seen through a button that opens it large. What scrolls or is pressed in it is there, not here. */
-function SmallPage({ html, title, onOpen }: { html: string | undefined; title: string; onOpen: () => void }) {
+function SmallPage({ html, title, glance, onOpen }: { html: string | undefined; title: string; glance: boolean; onOpen: () => void }) {
   const { t } = useTranslation('specPanel')
   const shown = useRef<HTMLButtonElement>(null), scale = useScale(shown)
   return (
     <button ref={shown} type="button" disabled={html === undefined} onClick={onOpen} aria-label={`${title}. ${t('card.sketchLarge')}`} data-testid="spec-intent-sketch-open"
       // As large as it can be read, and never so high that what is asked under it is out of sight.
-      className="group relative block aspect-[8/5] w-[min(100%,36rem,64vh)] overflow-hidden rounded-control border border-border transition-colors enabled:hover:border-foreground/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
+      className={cn('group relative block aspect-[8/5] overflow-hidden rounded-control border border-border transition-colors enabled:hover:border-foreground/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50', glance ? 'w-48 max-w-full shrink-0' : 'w-[min(100%,36rem,64vh)]')}>
       {html !== undefined && <>
         <span aria-hidden className="pointer-events-none absolute left-0 top-0 block h-[480px] w-[768px] origin-top-left" style={{ transform: `scale(${scale})` }}><Page html={html} title={title} tabIndex={-1} className="h-full w-full" /></span>
         <span aria-hidden className="absolute bottom-1.5 right-1.5 grid h-6 w-6 place-items-center rounded-control bg-popover text-foreground shadow-1"><Maximize2 className="h-3.5 w-3.5" /></span>
@@ -83,21 +83,21 @@ function SmallPage({ html, title, onOpen }: { html: string | undefined; title: s
   )
 }
 
-/** How it will look, when that is part of what they agree to: it is never folded. */
-export function CardSketch({ projectId, specId, sketch, fresh }: { projectId: string; specId: number; sketch: NonNullable<SpecRecord['sketch']>; fresh?: FreshParts }) {
+/** How it will look, when that is part of what they agree to: it is never folded. `glance`: one of several in a list, where they see that it is there and what it is of, and the list is still a list. */
+export function CardSketch({ projectId, specId, sketch, fresh, glance = false }: { projectId: string; specId: number; sketch: NonNullable<SpecRecord['sketch']>; fresh?: FreshParts; glance?: boolean }) {
   const { t } = useTranslation('specPanel')
   const { html, again } = usePage(projectId, specId, sketch.hash)
   const [large, setLarge] = useState(false)
   const title = sketch.note || t('card.sketch'), is = fresh?.of('sketch') ?? null
   return (
-    <figure className="min-w-0" data-testid="spec-intent-sketch" data-fresh={is ?? undefined} data-own={fresh?.isOwn(['sketch']) || undefined}>
+    <figure className={cn('min-w-0', glance && 'flex flex-wrap items-start gap-x-3 gap-y-1')} data-testid="spec-intent-sketch" data-glance={glance || undefined} data-fresh={is ?? undefined} data-own={fresh?.isOwn(['sketch']) || undefined}>
       {html === null ? (
         <p role="status" className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-body text-muted-foreground" data-testid="spec-intent-sketch-unread">
           <span className="min-w-0 break-words">{t('card.sketchUnread')}</span>
           <button type="button" onClick={again} data-testid="spec-intent-sketch-again" className={cn(QUIET, '-mx-1.5 text-foreground')}>{t('card.retry')}</button>
         </p>
-      ) : <SmallPage html={html} title={title} onOpen={() => { fresh?.see('sketch'); setLarge(true) }} />}
-      <figcaption className="mt-1 max-w-[75ch] break-words text-caption text-muted-foreground">{title}{is && <>{GAP}<FreshMark fresh={is} /></>}</figcaption>
+      ) : <SmallPage html={html} title={title} glance={glance} onOpen={() => { fresh?.see('sketch'); setLarge(true) }} />}
+      <figcaption className={cn('max-w-[75ch] break-words text-caption text-muted-foreground', glance ? 'min-w-0 flex-1 basis-40' : 'mt-1')}>{title}{is && <>{GAP}<FreshMark fresh={is} /></>}</figcaption>
       {typeof html === 'string' && (
         <Dialog open={large} onOpenChange={setLarge}>
           <DialogContent size="workspace" data-testid="spec-intent-sketch-large">

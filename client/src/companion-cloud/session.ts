@@ -54,6 +54,8 @@ export function createSession({ keep, cloud, redirectUri, device, entering, now 
   let computers: Listed[] = [], waitingFor: Array<{ id: string; name: string }> = [], computersAt = -Infinity
   /** What the last list said of this phone, how far its clock was from the one of the server then, and its place among the `turns`. */
   let row: { notices: Listed['notices']; skew: number; asked: number } | null = null, turns = 0
+  /** This page saw it wait to be let in: whoever is letting it in may have the letters of that moment in front. */
+  let hasWaited = false
   const spelled = new Map<string, Promise<string>>()
   const open = new Map<string, OpenProfile>()
 
@@ -72,10 +74,12 @@ export function createSession({ keep, cloud, redirectUri, device, entering, now 
   const isCompared = (id: string): boolean => !!own && believes(own, id)
   /** It may read: the server let it in, and it believes some computer. */
   const isIn = (): boolean => !!own?.entered && own.compared.some(isCompared)
+  /** All that it believes had taken it for a computer: until one gives it the keys of a phone, it is the turn of the person there. */
+  const isAwaited = (): boolean => isIn() && own!.compared.filter(isCompared).every(id => own!.mistaken?.includes(id))
 
   const known = (): KnownComputer[] => own?.entered ? computers.map(({ id, name, platform, seenAt }) => ({ id, name, platform, lastSeenAt: new Date(seenAt).toISOString(), compared: isCompared(id) })) : []
 
-  function forget(): void { own = undefined; askedAt = -Infinity; features = null; computers = []; waitingFor = []; computersAt = -Infinity; row = null; open.clear(); spelled.clear() }
+  function forget(): void { own = undefined; askedAt = -Infinity; features = null; computers = []; waitingFor = []; computersAt = -Infinity; row = null; hasWaited = false; open.clear(); spelled.clear() }
   async function change(changing: (identity: Identity) => Identity): Promise<void> {
     const after = await keep.change(own!.device, changing)
     if (after) own = after
@@ -109,13 +113,14 @@ export function createSession({ keep, cloud, redirectUri, device, entering, now 
     open.clear()
   }
   /**
-   * That computer gave this phone what it gives another computer, so the letters that the person compared there could not be the ones of here. They
-   * are asked for them again, once: with its Specrails updated, that computer asks for them too and gives this phone the keys of a phone.
+   * These took this phone for another computer, so the letters that the person compared there could not be the ones of here. They are asked for
+   * them again, once: with its Specrails updated, a computer asks for them too and gives this phone the keys of a phone.
    */
-  async function wasMistaken(computer: string): Promise<void> {
-    if (own?.mistaken?.includes(computer)) return
-    const others = (list: string[]): string[] => list.filter(id => id !== computer)
-    await change(identity => identity.mistaken?.includes(computer) ? identity : { ...identity, compared: others(identity.compared), approvers: others(identity.approvers), mistaken: [...identity.mistaken ?? [], computer] })
+  async function wereMistaken(some: readonly string[]): Promise<void> {
+    const isKnown = (identity: Identity): boolean => some.every(id => identity.mistaken?.includes(id))
+    if (!own || isKnown(own)) return
+    // In another tab they may have been asked for, and compared, meanwhile.
+    await change(identity => isKnown(identity) ? identity : { ...identity, compared: identity.compared.filter(id => !some.includes(id)), approvers: [], mistaken: [...new Set([...identity.mistaken ?? [], ...some])] })
   }
 
   return {
@@ -123,6 +128,7 @@ export function createSession({ keep, cloud, redirectUri, device, entering, now 
     identity: (): Identity | undefined => own,
     credentials,
     isIn,
+    isAwaited,
     error: (): SignInError | undefined => error,
     forget,
 
@@ -162,6 +168,7 @@ export function createSession({ keep, cloud, redirectUri, device, entering, now 
         const me = await cloud.me(credentials())
         if (!own) return false
         const entered = me.device.state === 'approved'
+        hasWaited ||= !own.entered
         askedAt = entered ? now() : -Infinity
         features = me.features ?? []
         const carries = own.carries || (me.features ?? []).includes('orders')
@@ -209,6 +216,16 @@ export function createSession({ keep, cloud, redirectUri, device, entering, now 
       return wasBelieved
     },
 
+    /**
+     * The profiles that there are, before any was ever opened. A computer that knows phones changes the first keys of all of them, and only then lets
+     * one in. When there is nothing else, an earlier Specrails took this phone for a computer: which one is not known, and none gives it anything.
+     */
+    async letInTo(profiles: readonly ListedProfile[]): Promise<void> {
+      if (!own || own.mistaken || Object.keys(own.versions).length || profiles.some(({ keyVersion, sealedKey }) => keyVersion > 1 || sealedKey)) return
+      // Without profiles nothing is known of it. One that is made later has its first keys for a moment.
+      if (!profiles.length) await change(identity => ({ ...identity, mistaken: [] }))
+      else await wereMistaken([...new Set([...computers.map(({ id }) => id), ...own.compared])])
+    },
     /** What opens a profile with what the server gives now, or null while no computer that is believed has given it. */
     async opens(profile: ListedProfile): Promise<OpenProfile | null> {
       const { id, sealedKey, sealedBy, keyVersion } = profile, held = open.get(id)
@@ -231,7 +248,7 @@ export function createSession({ keep, cloud, redirectUri, device, entering, now 
         return opened
       } catch {
         // Nothing is kept of what is a computer's: that it opens says who sealed it.
-        if (await given('computer').then(() => true, () => false)) await wasMistaken(sealedBy)
+        if (await given('computer').then(() => true, () => false)) await wereMistaken([sealedBy])
         return null
       }
     },
@@ -246,10 +263,10 @@ export function createSession({ keep, cloud, redirectUri, device, entering, now 
     },
 
     async approvers(): Promise<Approver[]> {
-      if (!own || isIn()) return []
+      if (!own || (isIn() && !isAwaited())) return []
       const { approvers, entered } = own, there = entered ? computers : waitingFor
-      // The ones that could let it in show the letters of that moment, also once one of them did. The others, the ones of two that are in.
-      return Promise.all(there.map(async ({ id, name }) => ({ id, name, letters: await letters(approvers.includes(id) ? 'entering' : 'between', id) ?? '', confirmed: isCompared(id) })))
+      // The ones that could let it in show the letters of that moment, also once one of them did. Later, and the others, the ones of two that are in.
+      return Promise.all(there.map(async ({ id, name }) => ({ id, name, letters: await letters(hasWaited && approvers.includes(id) ? 'entering' : 'between', id) ?? '', confirmed: isCompared(id) })))
     },
     async computers(): Promise<KnownComputer[]> {
       return Promise.all(known().map(async computer => {

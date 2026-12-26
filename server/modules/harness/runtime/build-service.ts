@@ -9,7 +9,7 @@
  * - `verify`: Specrails runs the project's checks and the proofs on the content as it is,
  *   and can register in that same run the proofs it is given.
  */
-import { SpecRecordError, activeCriteria, amend, deliveryGaps, markProofsPassed, notAcceptedText, recordDecision, registerProof, undeliveredChanges, type AmendmentChange, type CriterionKind, type DeliveryGap, type ProofCommand, type ProofKind, type SpecAmendment, type SpecDecision, type Said, type SpecRecord, type SpecRules } from '../../specs/domain/spec-record'
+import { NOT_KNOWN_FROM_AFAR, SpecRecordError, activeCriteria, amend, deliveryGaps, fillIn, gapsFromAfar, leaveFindings, markProofsPassed, notAcceptedText, recordDecision, registerProof, replaceDecisions, undeliveredChanges, type AmendmentChange, type CriterionKind, type DeliveryGap, type ProofCommand, type ProofKind, type SpecAmendment, type SpecDecision, type Said, type SpecRecord, type SpecRules } from '../../specs/domain/spec-record'
 import { changeSpec, loadSpec, specRules, type SpecChange, type SpecRecordsEnv, type SpecSummary } from '../../specs/runtime/spec-records'
 import { asStandardCheck, measuredBefore, measuredOf, standingOf, withMeasured, type CheckCommand, type VerificationRequest, type VerificationResult, type VerificationStanding } from '../domain/verification'
 import { commandHash } from '../../accepted-commands/domain/command-hash'
@@ -23,7 +23,7 @@ import { effectiveBase } from './change-measure'
 import { measureFailing } from './unchanged-code'
 import { checkoutsInUse, mergeFlakeHistory, noteLeftByChecks, readFlakeHistory, readStoredVerification, storeVerification, workExclusions, type SpecWorkspace } from './spec-workspace'
 import { specVerificationDir } from '../../specs/runtime/spec-record-store'
-import { AGENT, PERSON } from '../../specs/domain/spec-history'
+import { AGENT, PERSON, type ChangeAuthor } from '../../specs/domain/spec-history'
 
 export interface BuildEnv extends SpecRecordsEnv {
   verification: CoreVerification
@@ -54,6 +54,8 @@ interface SpecState {
   gaps: DeliveryGap[]
   /** Delivered, and the content now is not what went out: there is work to deliver again. */
   undelivered?: true
+  /** What this computer cannot say of it, because its work is on another one. */
+  notKnown?: typeof NOT_KNOWN_FROM_AFAR
 }
 
 function requireWorkspace(env: BuildEnv, id: number): SpecWorkspace {
@@ -87,6 +89,8 @@ function request(env: BuildEnv, id: number, record: SpecRecord, workspace: SpecW
 /** The Spec, the rules in force and what stands between it and a delivery. */
 export async function specState(env: BuildEnv, id: number, options: RunOptions = {}): Promise<SpecState> {
   const { record } = loadSpec(env, id)
+  // A checkout of it that was left here is not what that computer builds, nor what was verified in it.
+  if (record.state !== 'intent' && record.state !== 'saved' && env.ownership?.elsewhere({ spec: id })) return { record, summary: summaryOf(env, record), rules: specRules(env, record).rules, gaps: gapsFromAfar(record), notKnown: NOT_KNOWN_FROM_AFAR }
   const workspace = checkoutsInUse(env.projectHome, id)
   const stored = readStoredVerification(env.projectHome, id)
   let candidateHash: string | undefined
@@ -98,15 +102,18 @@ export async function specState(env: BuildEnv, id: number, options: RunOptions =
     gaps: record.state === 'intent' ? [] : deliveryGaps(record, candidateHash, stored.standing, elsewhere), ...(undeliveredChanges(record, candidateHash) ? { undelivered: true as const } : {}) }
 }
 
-export interface DecisionInput { text: string; reason: string; criteria?: string[]; outsideSpec?: boolean }
-/** Writes what the agent decided. A decision that is already written as it is (the call that carried it was made again) is not written twice. */
-export function decide(env: BuildEnv, id: number, inputs: readonly DecisionInput[]): SpecChange & { decisions: SpecDecision[] } {
-  const change = changeSpec<SpecDecision[]>(AGENT, env, id, (record, at) => {
+export interface DecisionInput { text: string; reason: string; criteria?: string[]; outsideSpec?: boolean; /** The earlier ones it takes the place of. */ replaces?: string[]; /** Something only the person can give stays empty: they fill it in before the work is published. */ beforePublishing?: boolean }
+/**
+ * Writes what the agent decided. `said`: the person asked for it in those words, so it is theirs. A decision that is already written
+ * as it is (the call that carried it was made again) is not written twice, though it may take the place of another now.
+ */
+export function decide(env: BuildEnv, id: number, inputs: readonly DecisionInput[], said?: Said): SpecChange & { decisions: SpecDecision[] } {
+  const change = changeSpec<SpecDecision[]>(said ? PERSON : AGENT, env, id, (record, at) => {
     const decisions: SpecDecision[] = []
     const next = inputs.reduce((current, input) => {
-      const written = current.decisions.find(item => item.by === 'agent' && !item.defining && item.text === input.text.trim() && item.reason === input.reason.trim())
-      if (written) { decisions.push(written); return current }
-      const outcome = recordDecision(current, { ...input, by: 'agent' }, at)
+      const written = current.decisions.find(item => !item.defining && !item.replacedBy && (said ? item.said?.messageId === said.messageId : item.by === 'agent' && item.reason === input.reason.trim()) && item.text === input.text.trim())
+      if (written) { decisions.push(written); return replaceDecisions(current, written.id, input.replaces ?? [], !!said, at) }
+      const outcome = recordDecision(current, { ...input, ...(said ? { by: 'person', said } : { by: 'agent' }) }, at)
       decisions.push(outcome.decision)
       return outcome.record
     }, record)
@@ -115,7 +122,13 @@ export function decide(env: BuildEnv, id: number, inputs: readonly DecisionInput
   return { ...change, decisions: change.value! }
 }
 
-export interface AmendmentInput { change: AmendmentChange; criterionId?: string; text?: string; kind?: CriterionKind; shown?: string; reason: string }
+/** The remarks of the review that the agent leaves as they are, each with why. */
+export const leaveRemarks = (env: BuildEnv, id: number, left: ReadonlyArray<{ id: string; reason: string }>): SpecChange => changeSpec(AGENT, env, id, (record, at) => leaveFindings(record, left, at))
+
+/** The person says that what was left empty for them is filled in, or that it is not after all. */
+export const markFilledIn = (author: ChangeAuthor, env: BuildEnv, id: number, decision: string, isFilled: boolean): SpecChange => changeSpec(author, env, id, (record, at) => fillIn(record, decision, isFilled, at))
+
+export interface AmendmentInput { change: AmendmentChange; criterionId?: string; text?: string; kind?: CriterionKind; shown?: string; reason: string; /** The decisions that do not hold with it. */ replaces?: string[] }
 /**
  * With the person present an amendment waits for their answer; alone it applies at once. Either way it is written with its
  * reason. `said`: they asked for it themselves, so it is theirs and applies at once; the same one twice is one. What one
@@ -172,6 +185,12 @@ export function keepGiven(env: BuildEnv, id: number, record: SpecRecord, proofs:
   const left = (readStoredVerification(env.projectHome, id).given ?? []).filter(({ proof, of }) => reads.get(proof.criterionId) === of && !proofs.some(item => item.criterionId === proof.criterionId))
   if (proofs.length) storeVerification(env.projectHome, id, { given: [...left, ...proofs.map(proof => ({ proof, of: reads.get(proof.criterionId) ?? '' }))] })
   return [...left.map(item => item.proof), ...proofs]
+}
+
+/** The Spec with every proof it was given, these ones too, for whoever has to know how it will be shown before anything runs. */
+export function proofsToRun(env: BuildEnv, id: number, proofs: readonly ProofInput[]): ReturnType<typeof withProofs> {
+  const { record } = loadSpec(env, id)
+  return withProofs(record, keepGiven(env, id, record, proofs))
 }
 
 /** Why what ran for a criterion shows nothing of it. Nothing: it passed. */

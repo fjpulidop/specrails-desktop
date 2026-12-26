@@ -23,6 +23,7 @@ Não está ninguém presente, por isso o agente não pergunta: decide e regista 
 - Um turno que acaba sem entrega: diz ao agente que continue.
 - A maior parte do limite já usada: diz ao agente que avance para uma entrega.
 - A mesma falha uma e outra vez: primeiro um aviso para mudar de abordagem, depois uma paragem.
+- O agente não consegue sequer trabalhar (o fornecedor pede-lhe que inicie sessão, ou o programa dele não arranca): para ao fim de duas ou três tentativas, e a Spec diz-lhe porquê.
 - O limite de utilização do fornecedor, uma ligação perdida ou um [limite de gasto](../insights/1-spend-and-limits.md#daily-budget) esgotado: espera e retoma. O tempo de espera não conta.
 - A app reinicia: o rail retoma.
 - Depois da entrega, as verificações do pull request falham ou ele deixa de integrar sem conflitos: acorda o agente para as corrigir.

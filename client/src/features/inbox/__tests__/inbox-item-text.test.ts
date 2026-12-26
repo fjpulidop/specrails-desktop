@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import i18n, { loadLanguage } from '../../../lib/i18n'
 import { inboxItemText } from '../lib/inbox-item-text'
-import { inboxAttentionText } from '../hooks/useInboxAttention'
+import { inboxAttentionCopy, inboxAttentionText } from '../hooks/useInboxAttention'
 import type { InboxItem } from '../lib/inbox-model'
 
 const mk = (over: Partial<InboxItem> = {}): InboxItem => ({
@@ -25,6 +25,11 @@ describe('one wording per inbox item (row, notification)', () => {
     await loadLanguage('es')
     expect(inboxItemText(spent, i18n.getFixedT('es')).detail).toBe('Se agotó el tiempo o el gasto fijado para esta Spec. Su trabajo sigue donde estaba.')
     expect(inboxItemText(stopped('personOnly', 'Falta la clave de prueba del pago.'), i18n.getFixedT('es')).detail).toBe('Falta la clave de prueba del pago.')
+    // Its agent could not work: why, which is what they can do something about.
+    const cannot = (code: string, reason = 'Its agent could not be started on this computer.'): string | null => inboxItemText(mk({ stop: { rule: 'noProgress', reason, code } }), i18n.getFixedT('es')).detail
+    expect(cannot('signin')).toMatch(/^Su agente no podía trabajar: tu proveedor de IA te pide que inicies sesión\./)
+    expect(cannot('failed', 'The model does not exist.')).toBe('Su agente fallaba una y otra vez antes de hacer nada. Esto es lo que decía: «The model does not exist.»')
+    expect(cannot('one-of-a-later-version')).toBe('El mismo fallo volvía una y otra vez y nada avanzaba.')
     // A rule that this version does not know, and an item that names none.
     expect(text(stopped('laterRule', 'Something new.')).detail).toBe('Something new.')
     expect(text(mk()).detail).toBe('The Spec limit was spent')
@@ -57,6 +62,12 @@ describe('one wording per inbox item (row, notification)', () => {
     expect(inboxAttentionText(lapsed({ why: 'unread' }))).toEqual({ title: 'Your yes did not go ahead', body: 'Alpha · Export the customers · It could not be read. Say yes again to have it read once more' })
     await loadLanguage('es')
     expect(inboxItemText(lapsed({}), i18n.getFixedT('es'))).toMatchObject({ kindLabel: 'Tu sí no ha seguido adelante', detail: 'Ha cambiado desde entonces. Vuelve a leerlo y decide' })
+  })
+
+  it('says in the person\'s language that a mission has no title yet', () => {
+    const mission = mk({ kind: 'mission', action: 'open-mission', title: 'Untitled mission', untitled: true, detail: null })
+    expect(inboxItemText(mission, i18n.getFixedT('es')).title).toBe('Misión sin título')
+    expect([text(mission).title, inboxAttentionCopy(mission).subject, inboxAttentionText(mission).body]).toEqual(['Untitled mission', 'Untitled mission', 'Alpha · Untitled mission'])
   })
 
   it('says who was building it when that computer is not one of the person\'s any more', async () => {

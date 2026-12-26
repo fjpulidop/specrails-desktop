@@ -5,7 +5,7 @@ import { notifyError } from '../../../../lib/notify-error'
 import { openBudgetPanel } from '../../../../lib/app-settings-events'
 import { formatUsd } from '../../../../lib/format-usd'
 import { openExternalUrl } from '../../../../lib/tauri-shell'
-import { refusalWords } from '../../lib/refusal-words'
+import { awayWords, refusalWords } from '../../lib/refusal-words'
 import type { SpecChain, SpecRecord } from '../../lib/spec-record'
 import { SpecRefusal, type AgreeNeeds, type SpentLimit, type TakenBack } from '../../lib/spec-record-api'
 import { openConversation } from './spec-conversation'
@@ -18,7 +18,7 @@ import { isBringBackRefusal } from './spec-history-words'
 export function useTellRefusal(): (name: string, error: unknown) => void {
   const { t, i18n } = useTranslation('specPanel')
   return useCallback((name: string, error: unknown): void => {
-    const known = error instanceof SpecRefusal ? refusalWords(t, error.code, error.details, error.detail) : null
+    const known = error instanceof SpecRefusal ? awayWords(t, error.away) ?? refusalWords(t, error.code, error.details, error.detail) : null
     if (error instanceof SpecRefusal && error.code === 'daily_budget_exceeded') {
       // A spent limit: which one, in the person's words, and the way to raise it (or wait).
       const limit = error.limit
