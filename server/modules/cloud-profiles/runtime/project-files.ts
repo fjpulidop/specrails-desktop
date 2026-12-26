@@ -35,7 +35,7 @@ import { readTrash, trashPathFor, withTrash, type TrashedTicket } from '../../sp
 import type { Json, JsonObject, LocalName, ProjectMeta, SpecDocument } from '../domain/contract'
 import { sameContent } from '../domain/merge'
 import type { DocumentSource, ProjectComputers, ProjectFiles, SharedNames, WriteOrigin } from '../ports'
-import { isObject } from './kept-values'
+import { isObject, without } from './kept-values'
 import { createPortablePaths, eachText, keepingLocal, portableText, type PortablePaths } from './portable'
 import { CONFIGURATION_KINDS, createProjectConfiguration, ifThere, type ConfigurationKind } from './project-configuration'
 import { createProjectRename } from './project-rename'
@@ -83,7 +83,6 @@ const RAIL_STAYS = ['turnsSeen', 'idleTurns', 'lastContent', 'said', 'cut']
 const DOCUMENT_KEYS = ['uid', 'card', 'record', 'mission', 'trashedAt', 'rail', 'texts', 'sketch', 'progress']
 type JiraIssue = { issueId: string; projectId: string; deployment: string }
 
-const without = (value: JsonObject, keys: readonly string[]): JsonObject => Object.fromEntries(Object.entries(value).filter(([key]) => !keys.includes(key)))
 const namesRepository = (key: string): boolean => key === 'repositoryId' || key === 'repositoryIds'
 const isAbsolute = (text: string): boolean => path.posix.isAbsolute(text) || path.win32.isAbsolute(text)
 

@@ -131,7 +131,8 @@ export function defineIntent(record: SpecRecord, input: DefineInput, by: SpecAct
     next = settleMark(next, item.id, { answer: item.answer, where: item.where }, now)
   }
   next = withOwnNumbers(next)
-  if (asked && theirs) next = settleBeyond(next, knows.asks ?? CARD_LIMITS.asked, knows.askedBeside)
+  // What they had in front when they wrote is not settled for them: it is their words, or its agent, that say what becomes of it.
+  if (asked && by === 'agent') next = settleBeyond(next, knows.asks ?? CARD_LIMITS.asked, [...knows.askedBeside ?? [], ...(said ? untouchedQuestions(knows.front?.record ?? record) : [])])
   if (first) return touch(next, now, { wordedAt: now })
   if (by !== 'agent' || wording(next) === wording(record)) return touch(next, now, {})
   const passed = changedInPassing(record, next, knows)
@@ -560,7 +561,8 @@ export function answerAsBeside(record: SpecRecord, given: SpecQuestion, now: str
 /**
  * An agent asks more than may wait for the person at once. The first ones are what changes the work most: of the others
  * the recommended answer is taken, in sight and theirs to change, and one without it is left to whoever builds it. One
- * that waits in another step of the plan too (`beside`) is the same question, and waits here with it.
+ * that waits already (`beside`: in another step of the plan, or here since before they wrote) goes on waiting, and is not
+ * counted again.
  */
 function settleBeyond(record: SpecRecord, most: number, beside: readonly SpecQuestion[] = []): SpecRecord {
   const waits = askedOnce([{ openQuestions: [...beside] }]), own = untouchedQuestions(record).filter(item => !waits.some(each => isSameQuestion(each.question, item.question)))

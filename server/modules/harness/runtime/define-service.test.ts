@@ -100,6 +100,8 @@ describe('an agent presents an Intent', () => {
     expect(waiting(await send(asks('Which columns?')))).toEqual([])
     const theirs: Said = { text: 'All of them, and every list too', at: '2026-12-22T10:00:00.000Z', messageId: '7' }
     expect(waiting(await send(asks('Which lists?'), { said: () => theirs }))).toEqual([expect.stringContaining('"Who can export?", "Which columns?"')])
+    // What it has just asked was not in front of them when they wrote, though the next call follows the same words.
+    expect(waiting(await send({ intent: { keep: true, drop: ['Q1'], criteria: [{ text: 'It has the date.' }] } }, { said: () => theirs }))).toEqual([expect.stringMatching(/not in this call: "Which columns\?"\./)])
   })
   it('counts what changes from what they had in front when they wrote it, and from nothing with what they write next', async () => {
     const lines = (...texts: string[]): Partial<WhatIsPresented> => ({ intent: { keep: true, criteria: texts.map((text, index) => ({ id: `C${index + 1}`, text })) } })

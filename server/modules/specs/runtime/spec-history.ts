@@ -68,7 +68,6 @@ const FOUND: ReadonlySet<string> = new Set(['baseline', 'outside'])
 const hashOf = (definition: SpecDefinition): string => createHash('sha256').update(canonical(definition)).digest('hex')
 /** The mark of a version as every computer reads it. */
 export const toldMark = (definition: SpecDefinition): string => hashOf(readDefinition(definition) ?? definition)
-export const definitionMark = hashOf
 const pack = (value: unknown): Buffer => gzipSync(JSON.stringify(value))
 const unpack = (packed: Buffer): unknown => JSON.parse(gunzipSync(packed, { maxOutputLength: HISTORY_LIMITS.unpacked }).toString('utf8'))
 const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)

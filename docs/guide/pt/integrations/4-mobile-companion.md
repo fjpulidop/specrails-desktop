@@ -20,12 +20,12 @@ O emparelhamento usa dois códigos QR, por isso não escreve nada:
 
 Se uma câmara não funcionar, emparelhe com um código. No Desktop escolha **Emparelhar com um código**: aparece um código de 8 caracteres, válido três minutos e uma só vez. No telemóvel escolha **Emparelhar com um código** e escreva-o. Os dois ecrãs mostram então o mesmo número de 4 algarismos: confirme que coincidem e prima **Emparelhar** no Desktop. Se o número no Desktop não for o que o telemóvel mostra, prima **Recusar**. No Windows, permita o Specrails em redes privadas se a firewall perguntar.
 
-Pode emparelhar um telemóvel com vários Desktops, como um Mac do trabalho e outro de casa. **Definições ▸ Desktops emparelhados**, na app, lista-os, e o título do Início alterna entre eles.
+Pode emparelhar um telemóvel com vários Desktops, como um Mac do trabalho e outro de casa. **Definições ▸ Desktops emparelhados**, na app, lista-os: toque num para mudar para ele.
 
 ## Orientar-se na app
 
-- **O menu.** Toque no botão redondo no canto superior esquerdo ou deslize para a direita no primeiro ecrã. Tem **Precisa de si**, os seus **Projetos**, as missões **Recentes** e **Ver tudo**. Em baixo estão **Definições**, **Procurar** e **Nova missão**.
-- **Procurar.** **Procurar**, no menu, encontra missões (títulos e mensagens), Specs, ficheiros e projetos, agrupados por tipo.
+- **O menu.** Toque no botão redondo no canto superior esquerdo ou deslize para a direita no primeiro ecrã. Tem **Precisa de si**, os seus **Projetos**, as missões **Recentes** e **Ver tudo**. Em baixo estão **Definições**, **Pesquisar** e **Nova missão**.
+- **Pesquisar.** **Pesquisar**, no menu, encontra missões (títulos e mensagens), Specs, ficheiros e projetos, agrupados por tipo.
 - **Para trás e para a frente.** Deslize para a direita para voltar e para a esquerda para avançar, como num navegador. O ecrã para onde vai aparece por baixo enquanto desliza.
 - **Início.** **Em que vamos trabalhar?** Escolha um projeto e, por baixo, um modelo, descreva a missão e envie. Por cima, o cartão **Precisa de si** lista o que está à sua espera.
 

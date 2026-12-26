@@ -194,12 +194,12 @@ export function settledBeyond({ openQuestions: sent }: DefineInput, stored: Spec
 /**
  * The questions they had in front when they wrote what this call follows, that still wait and that it says nothing of:
  * what they wrote may have answered one, or left it without sense. For its agent to look at, since the button waits for
- * them. Not when what the Intent says is left as it was.
+ * them. Not when what the Intent says is left as it was. `front`: the Intent as they had it when they wrote.
  */
-export function notLookedAt(before: SpecRecord | undefined, { outcome, criteria, openQuestions: sent }: DefineInput, stored: SpecRecord): string[] {
-  if (!before || (outcome === undefined && criteria === undefined && sent === undefined)) return []
+export function notLookedAt(front: SpecRecord | undefined, { outcome, criteria, openQuestions: sent }: DefineInput, stored: SpecRecord): string[] {
+  if (!front || (outcome === undefined && criteria === undefined && sent === undefined)) return []
   const named = listOf(sent).map(entry => { const item = fields(entry); return textOf(item ? item.question ?? item : entry) })
-  const waited = untouchedQuestions(before).map(({ question }) => question)
+  const waited = untouchedQuestions(front).map(({ question }) => question)
   const still = untouchedQuestions(stored).flatMap(({ question }) => waited.includes(question) && !named.includes(question) ? [`"${question}"`] : [])
   if (!still.length) return []
   return [`Still waiting for them from before, and not in this call: ${still.join(', ')}. If what they wrote answers one, send that answer, with their words. If it makes no sense any more, name it in drop.`]

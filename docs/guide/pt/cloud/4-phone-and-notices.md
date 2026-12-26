@@ -37,7 +37,7 @@ Na app, vá a **Definições ▸ Nuvem ▸ Notificações** e escolha **Ativar a
 
 Toque numa notificação para ir para a missão, a Spec ou a cadeia de que ela fala. Se o computador que a tem aceitar pedidos deste telemóvel, pode decidir lá; se não, só a pode ler. Se houver mais de três ao mesmo tempo, chegam como uma só, que abre **Precisa de si**.
 
-O que não lhe pede nada também está lá. Em **Novidades**, esse ecrã guarda durante um dia as Specs e as cadeias que os seus agentes terminaram sozinhos, e o que responderam ao que escreveu neste telemóvel, mesmo com as notificações desativadas. Quando nada está à sua espera, o menu chama-lhe **Caixa de entrada**.
+O que não lhe pede nada também está lá. Em **Novidades**, esse ecrã guarda durante um dia as Specs e as cadeias que os seus agentes terminaram sozinhos, e o que responderam ao que escreveu neste telemóvel, mesmo com as notificações desativadas.
 
 Se a app estava aberta em segundo plano, é possível que um iPhone só a traga para a frente, tal como a deixou. Nesse caso, é a própria app que lhe diz o que ainda não viu. Assim que o faz, as notificações saem do ecrã do telemóvel.
 

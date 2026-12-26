@@ -109,6 +109,8 @@ export function buildEnvOf({ project, db }: { project: { id: string; slug: strin
   const projectHome = projectHomeDir(project.slug)
   return { projectHome, ticketStorePath, verification: coreVerification, projectChecks: () => readProjectChecks(project), commands: createProjectCommands({ db, project: () => project, projectHome }), noteModelCall: specModelCallRecorder(desktopDb, project.id), chainEngine: chainEngineFrom(desktopDb, project), filesOf: record => specFiles(projectHome, record, (conversationId, id) => attachmentManager.getAgentFilePath(conversationId, id)), repositories: () => buildableRepositoriesOf(project), leftovers: checkout => checkoutLeftovers(defaultGitRunner, checkout), ownership: ownershipOf(project.id), ...(onStateMoved ? { onStateMoved } : {}) }
 }
+/** The same, for the project a request is about. */
+export const envOfRequest = ({ ctx, ticketPath, registry }: ProjectRoutesDeps, req: Request): BuildEnv => buildEnvOf(ctx(req), ticketPath(req), registry.desktopDb, specStateEffects(ctx(req)))
 
 /** What a Spec's screen shows of the project's repositories: their ids and names, when there are several a Spec can be built in. */
 export function repositoriesToShow(project: Parameters<typeof getProjectRepositories>[0]): { repositories?: Array<{ id: string; name: string }> } {
@@ -241,6 +243,9 @@ export function pullRequestsOf(project: RepositoryProject): (prUrl: string) => P
   return prUrl => isPullRequestOf(getProjectRepositories(project).filter(({ kind }) => kind === 'git').map(({ path }) => path), prUrl)
 }
 
+/** Specrails says something to the agent of a mission: an automatic turn, queued behind the one that runs, and once for each key. */
+export const tellMission = (conversationId: string, text: string, key: string): void => { void getAgentChatManager()?.startAutomaticTurn(conversationId, text, { turnKey: key, label: 'Specrails' }) }
+
 /**
  * Reading, merging and asking an agent to put a delivered pull request of the project right: GitHub through `gh`,
  * the agent through an automatic turn in its own conversation (queued behind a turn that runs). What stayed on a
@@ -252,7 +257,7 @@ export function mergePortsFor(project: RepositoryProject, desktopDb: DbInstance)
     branches: branchMergePorts(project),
     busy: conversationId => getAgentChatManager()?.isBusy(conversationId) ?? false,
     away: conversationId => unreachable(getAgentConversation(desktopDb, conversationId)) !== null,
-    say: (conversationId, text, key) => { void getAgentChatManager()?.startAutomaticTurn(conversationId, text, { turnKey: key, label: 'Specrails' }) },
+    say: tellMission,
   }
 }
 
@@ -320,7 +325,7 @@ export async function startSpecBuild({ context, env, desktopDb, author, announce
   // mission it passes to: the one that was at it has just been stopped.
   const builder = started.change.record.conversationId
   if (mode === 'live' && (started.from.state !== 'building' || started.from.conversationId !== builder) && started.change.record.state === 'building' && builder) {
-    void getAgentChatManager()?.startAutomaticTurn(builder, LIVE_START_TEXT, { turnKey: `${liveStartKey(context.project.id, id)}${started.change.record.updatedAt}`, label: 'Specrails' })
+    tellMission(builder, LIVE_START_TEXT, `${liveStartKey(context.project.id, id)}${started.change.record.updatedAt}`)
   }
   return started
 }
@@ -328,8 +333,8 @@ export async function startSpecBuild({ context, env, desktopDb, author, announce
 export const liveStartKey = (projectId: string, id: number): string => `spec-live-start:${projectId}:${id}:`
 
 export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
-  const { router, ctx, ticketPath, registry } = deps
-  const envOf = (req: Request): BuildEnv => buildEnvOf(ctx(req), ticketPath(req), registry.desktopDb, specStateEffects(ctx(req)))
+  const { router, ctx, registry } = deps
+  const envOf = (req: Request): BuildEnv => envOfRequest(deps, req)
   /** The supervisor counts failures of Specrails itself in a row; anything that works clears the count. */
   const outcome = (req: Request, id: number, failed: boolean): void => { try { noteHarnessOutcome(envOf(req), id, failed) } catch { /* the count is a convenience, never a reason to fail */ } }
   const fail = (res: Response, error: unknown, what: string, about?: { req: Request; id: number }): void => {
@@ -410,7 +415,7 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     const isGoingOn = (): boolean => { try { return ['building', 'delivered'].includes(loadSpec(env, id).record.state) } catch { return false } }
     // Whoever stopped the build has nothing to tell its agent.
     const said = ended.then(deliveryEnded, error => `The delivery you asked for ended without a result: ${error instanceof Error ? error.message : String(error)} Call deliver again once; if it ends the same way, tell the person.`).then(text => isGoingOn() ? text : undefined)
-    tellHowItEnds(jobKey(req, id, 'deliver'), said, { busy: () => manager?.isBusy(mission) ?? false, say: text => { endHeard(jobKey(req, id, 'deliver')); void manager?.startAutomaticTurn(mission, text, { turnKey: `spec-delivery:${projectId}:${id}:${Date.now()}`, label: 'Specrails' }) } })
+    tellHowItEnds(jobKey(req, id, 'deliver'), said, { busy: () => manager?.isBusy(mission) ?? false, say: text => { endHeard(jobKey(req, id, 'deliver')); tellMission(mission, text, `spec-delivery:${projectId}:${id}:${Date.now()}`) } })
   }
 
   // GET /:projectId/conversations/:conversationId/spec: the Spec a conversation is defining, has saved or is building, and where its checkouts are; null when it has none, as most do.

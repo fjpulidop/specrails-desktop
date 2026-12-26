@@ -134,6 +134,15 @@ describe('presenting an Intent', () => {
     expect(untouchedQuestions(reopenIntent(agreed, T2))).toHaveLength(3)
   })
 
+  it('has no more than those wait either of what is asked after their words, and leaves what they had in front as it was', () => {
+    const ask = (...numbers: number[]): DefineInput => ({ keep: true, openQuestions: numbers.map(number => ({ question: `Question ${number}?` })) }), waits = (of: SpecRecord): string => untouchedQuestions(of).map(item => item.question.match(/\d/)![0]).join(' ')
+    const front = defined(ask(1, 2)), knows = { said, front: { said, record: front } }, next = defineIntent(front, ask(3, 4, 5, 6), 'agent', T2, knows)
+    expect(waits(next)).toBe('1 2 3 4 5')
+    expect(next.openQuestions[5]).toEqual({ question: 'Question 6?', delegated: true })
+    // However many calls follow the same words.
+    expect(waits(defineIntent(next, ask(7), 'agent', T2, knows))).toBe('1 2 3 4 5')
+  })
+
   it('refuses what cannot be read', () => {
     expect(code(() => defined({ decisions: [{ text: 'No reason.', reason: '' }] }))).toBe('reason-required')
     expect(code(() => defined({ decisions: [{ id: 'D9', text: 'x', reason: 'y' }] }))).toBe('unknown-decision')

@@ -20,7 +20,7 @@ El emparejamiento usa dos códigos QR, así que no tienes que teclear nada:
 
 Si alguna cámara no funciona, empareja con un código. En Desktop elige **Emparejar con un código**: aparece un código de 8 caracteres, válido tres minutos y una sola vez. En el móvil elige **Emparejar con un código** y escríbelo. Las dos pantallas muestran entonces el mismo número de 4 cifras: comprueba que coinciden y pulsa **Emparejar** en Desktop. Si el número de Desktop no es el que muestra tu móvil, pulsa **Rechazar**. En Windows, permite Specrails en las redes privadas si el cortafuegos lo pregunta.
 
-Puedes emparejar un mismo móvil con varios Desktop, por ejemplo el Mac del trabajo y el de casa. En la app, **Ajustes ▸ Desktops emparejados** los lista, y el título de Inicio cambia entre ellos.
+Puedes emparejar un mismo móvil con varios Desktop, por ejemplo el Mac del trabajo y el de casa. En la app, **Ajustes ▸ Desktops emparejados** los lista: toca uno para cambiar a él.
 
 ## Muévete por la app
 
@@ -104,5 +104,5 @@ Aun sin una red privada, el móvil puede leer tus proyectos y pedir cosas a tus 
 
 - **Avisos con la app abierta.** El móvil te avisa, en cualquier proyecto, cuando un rail entrega, se detiene (con la regla que lo detuvo) o pide enmendar un criterio, y cuando algo te necesita. Con la app cerrada, emparejar el móvil no basta para que llegue ninguno.
 - **Los avisos con la app cerrada** llegan [a través de la nube](../cloud/4-phone-and-notices.md#notices), si entras con tu cuenta en el móvil y los activas.
-- **Mantén Desktop en marcha.** Un móvil emparejado habla con un Desktop en marcha. Si tu ordenador entra en reposo o Desktop se cierra, las actualizaciones en directo se pausan hasta que vuelva. [Mantener el ordenador despierto](../insights/4-background-processes.md) lo evita.
+- **Mantén Desktop en marcha.** Un móvil emparejado habla con un Desktop en marcha. Si tu ordenador entra en reposo o Desktop se cierra, las actualizaciones en vivo se pausan hasta que vuelva. [Mantener el ordenador despierto](../insights/4-background-processes.md) lo evita.
 - **En el móvil no se ejecuta nada.** Los repositorios, las sesiones de los proveedores y el trabajo de los agentes se quedan en tu ordenador.

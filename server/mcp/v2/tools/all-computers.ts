@@ -1,9 +1,8 @@
 import { cloudName } from '../core/cloud'
 import type { V2CallContext } from '../core/registry'
+import { asRecord, type Row } from '../core/text'
 
-type Row = Record<string, unknown>
-const row = (value: unknown): Row => value && typeof value === 'object' && !Array.isArray(value) ? value as Row : {}
-const rows = (value: unknown): Row[] => Array.isArray(value) ? value.map(row) : []
+const rows = (value: unknown): Row[] => Array.isArray(value) ? value.map(asRecord) : []
 const num = (value: unknown): number => typeof value === 'number' && Number.isFinite(value) ? value : 0
 const cents = (value: number): number => Math.round(value * 100) / 100
 
@@ -39,9 +38,9 @@ const sharesOf = (elsewhere: Row, usd: number, runs: number): ComputerShare[] | 
 
 /** `GET /projects/:id/spending`. Specs, missions and surfaces stay of this computer: the others say sums, not what each run was for. */
 export function projectSpending(body: Row): AllComputers {
-  const summary = row(body.summary), elsewhere = row(body.elsewhere)
+  const summary = asRecord(body.summary), elsewhere = asRecord(body.elsewhere)
   if (!body.elsewhere) return { body, byComputer: null }
-  const before = row(elsewhere.prev), added = totalOf(elsewhere)
+  const before = asRecord(elsewhere.prev), added = totalOf(elsewhere)
   const totalCostUsd = num(summary.totalCostUsd) + num(elsewhere.costUsd), prevTotalCostUsd = num(summary.prevTotalCostUsd) + num(before.costUsd)
   const known = num(summary.unpricedRuns) + num(elsewhere.unpricedCount) + num(summary.prevUnpricedRuns) + num(before.unpricedCount) === 0
   return {
@@ -60,7 +59,7 @@ export function projectSpending(body: Row): AllComputers {
 
 /** `GET /analytics`. */
 export function appSpending(body: Row): AllComputers {
-  const kpi = row(body.kpi), elsewhere = row(body.elsewhere), today = row(elsewhere.today)
+  const kpi = asRecord(body.kpi), elsewhere = asRecord(body.elsewhere), today = asRecord(elsewhere.today)
   if (!body.elsewhere) return { body, byComputer: null }
   return {
     byComputer: sharesOf(elsewhere, num(kpi.totalCostUsd), num(kpi.pricedRuns) + num(kpi.unpricedRuns)),

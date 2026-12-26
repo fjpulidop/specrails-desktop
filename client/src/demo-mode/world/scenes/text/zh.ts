@@ -178,7 +178,7 @@ export const zh: SceneTexts = {
   },
   plugins: {
     project: '网上商店',
-    statuses: ['待办', '进行中', '审查中', '完成'],
+    statuses: ['待办', '进行中', '评审中', '完成'],
     fields: { reporter: '报告人', type: '类型', story: '缺陷' },
     epic: '结账',
     issues: [

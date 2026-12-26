@@ -12,7 +12,8 @@
 //               only: on several keyboard layouts Option+[ or Option+] is how
 //               a bracket is typed.
 //   Esc         (strip focused, nothing open) back to where ⌥R came from; from the
-//               composer, closes the run's details before anything else.
+//               composer, or when nothing has the keyboard (the button that was
+//               pressed is gone), closes the run's details before anything else.
 //   ← / →       (on a switcher button) move between the switcher's runs.
 //
 // Matching uses `KeyboardEvent.code` (the physical key), so Option-layer
@@ -116,6 +117,10 @@ function insideForeignDialog(target: EventTarget | null): boolean {
 
 function onKeyDown(event: KeyboardEvent): void {
   if (event.defaultPrevented || event.repeat) return
+  if (event.key === 'Escape' && event.target === document.body) {
+    if (resolveRunStrip([...strips], null)?.closePanel()) event.preventDefault()
+    return
+  }
   const command = runStripCommand(event)
   if (!command) return
   // A modal owns the keyboard; text fields keep their brackets.

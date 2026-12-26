@@ -255,7 +255,7 @@ describe('the inbox and the overview', () => {
     desktop.on('GET', '/inbox', { items: [abandoned(7), abandoned(9, { id: 'p1:abandoned:K1', action: 'open-chain', subjectId: 'K1', title: 'Milestone 1' })], projects: [], generatedAt: AT })
     cloud.view = signedInView({ computers: [], left: [BEA], builds: cloud.view.builds })
     const { envelope } = await call(client, 'specrails_inbox', { action: 'list' })
-    expect(envelope.summary).toContain('2 left by their computer')
+    expect(envelope.summary).toContain('2 nobody is building any more')
     expect(envelope.data.items).toMatchObject([
       { ref: 'inbox:p1:abandoned:7', kind: 'abandoned', status: 'needs_you', subject: 'spec:shop-api/7', why: expect.stringMatching(/^Tower had it and is not in the account any more/), choices: [{ id: 'take_over' }] },
       { ref: 'inbox:p1:abandoned:K1', kind: 'abandoned', status: 'needs_you', subject: 'chain:shop-api/K1', why: expect.stringMatching(/^Tower had the whole chain K1/), choices: [{ id: 'take_over' }] },
@@ -264,10 +264,17 @@ describe('the inbox and the overview', () => {
     // Named by what it is about: the Spec, or the chain.
     for (const [subject, words] of [['spec:shop-api/7', 'Spec #7'], ['chain:shop-api/K1', 'Chain K1']] as const) {
       const { envelope: opened } = await call(client, 'specrails_inbox', { action: 'open', ref: subject })
-      expect(opened).toMatchObject({ summary: expect.stringMatching(/^Left by its computer in Shop API/), state: { status: 'needs_you', offers: [{ id: 'open' }, { id: 'take_over', call: { args: { ref: subject, options: { op: 'take_over' } } } }] } })
+      expect(opened).toMatchObject({ summary: expect.stringMatching(/^Work nobody is building any more in Shop API/), data: { computer: 'Tower' }, state: { status: 'needs_you', offers: [{ id: 'open' }, { id: 'take_over', call: { args: { ref: subject, options: { op: 'take_over' } } } }] } })
       const { envelope: asked } = await call(client, 'specrails_inbox', { action: 'act', ref: subject, offerId: 'take_over' })
       expect(asked.error.preview.effect).toContain(`Continues ${words} on this computer. Tower, which was building it, is not one of the person's computers any more: what it had not delivered will not be here`)
     }
+  })
+
+  it('whoever has words of their own is told that a mission has no title yet', async () => {
+    const untitled = stoppedItem(7, { id: 'p1:mission:m1:network-wait:0', kind: 'mission', action: 'open-mission', subjectId: 'm1:network-wait:0', specId: undefined, stop: undefined, title: 'Untitled mission', untitled: true, card: { id: 'm1:network-wait:0', kind: 'network-wait', provider: 'claude' } })
+    desktop.on('GET', '/inbox', { items: [untitled], projects: [], generatedAt: AT })
+    const { envelope } = await call(client, 'specrails_inbox', { action: 'list', view: 'detail' })
+    expect(envelope.data.items).toMatchObject([{ kind: 'mission', title: 'Untitled mission', untitled: true }])
   })
 
   it('taking over from the inbox asks as the action itself does', async () => {

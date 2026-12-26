@@ -7,7 +7,7 @@ import type { DeliveryAnswer } from '../../../modules/harness/domain/delivery-an
 import type { ProofInput } from '../../../modules/harness/runtime/build-service'
 import { decisionsInForce, toFillIn, type SpecDecision } from '../../../modules/specs/domain/spec-record'
 import { inLine } from '../core/cloud'
-import { HOW_TO_BUILD, WORK_WAIT, amended, amendmentsOf, decided, decisionsOf, deliveryAnswered, deliveryOf, proofsOf, proven, readingAhead, refusalText, stillRunning, verified, type Checkout, type ProvenAnswer, type VerifiedAnswer } from './mission-build'
+import { HOW_TO_BUILD, WORK_WAIT, amended, amendmentsOf, decided, decisionsOf, deliveryAnswered, deliveryOf, first, proofsOf, proven, readingAhead, refusalText, stillRunning, str, verified, type Checkout, type ProvenAnswer, type VerifiedAnswer } from './mission-build'
 import { AGREE_DESCRIPTION, HOW_TO_AGREE, agreeAction, specIdOf } from './mission-agree'
 import { INTENT_DESCRIPTION, intentAction } from './mission-intent'
 
@@ -93,8 +93,6 @@ function badForm(action: string, problem: string, input: Record<string, unknown>
   const sent = Object.keys(input)
   throw new McpToolError('invalid_input', `Rejected: ${problem} Send it like this: ${HOW[action]}. ${sent.length ? `You sent input with: ${sent.join(', ')}.` : 'You sent no input: what the action needs goes inside the field input.'} This is about the form of your call, not a failure of Specrails: correct it and call again.`)
 }
-const str = (value: unknown): string => typeof value === 'string' ? value.trim() : ''
-const first = (input: Record<string, unknown>, keys: readonly string[]): string => { for (const key of keys) { const value = str(input[key]); if (value) return value } return '' }
 
 /** The Spec the calling mission is building, or built last, and its checkouts. `orItsOwn`: the one it is about, also when it is still defined, or built by itself. */
 async function ownSpec(ctx: McpToolContext, base: string, conversationId: string, orItsOwn: boolean): Promise<{ id: number; repositories: Checkout[] }> {
