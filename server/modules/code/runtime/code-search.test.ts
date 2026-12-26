@@ -116,6 +116,17 @@ describe('searching a Git repository', () => {
     expect(found).not.toHaveProperty('regex')
   })
 
+  it('ends a regular expression that has no end, and goes on with everything else meanwhile', async () => {
+    write('a.txt', `${'a'.repeat(5_000)}!\n${'a'.repeat(64)}!\n`)
+    repository()
+    let went = 0
+    const meanwhile = setInterval(() => { went += 1 }, 5)
+    try {
+      for (const query of ['(?:a?){64}a{64}$', '(a+)+$']) expect(await searchCode(root, { query, limit: 5, regex: true }, { maxDurationMs: 400 })).toMatchObject({ matches: [] })
+    } finally { clearInterval(meanwhile) }
+    expect(went).toBeGreaterThan(1)
+  })
+
   it('goes into the repositories inside it, and names their files from the outside', async () => {
     write('web/cart.ts', 'needle\n')
     write('README.md', 'needle\n')

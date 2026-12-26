@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1768 source/build files. Nearby tests are linked where names
+Includes 1772 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -1735,6 +1735,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [browser-network.ts](../../server/modules/browser/runtime/browser-network.ts) · [test](../../server/modules/browser/runtime/browser-network.test.ts)
 - [browser-playwright.ts](../../server/modules/browser/runtime/browser-playwright.ts) · [test](../../server/modules/browser/runtime/browser-playwright.test.ts)
 - [browser-viewport.ts](../../server/modules/browser/runtime/browser-viewport.ts) · [test](../../server/modules/browser/runtime/browser-viewport.test.ts)
+- [page-driver.ts](../../server/modules/browser/runtime/page-driver.ts) · [test](../../server/modules/browser/runtime/page-driver.test.ts)
 - [run-browse-tool.ts](../../server/modules/browser/runtime/run-browse-tool.ts) · [test](../../server/modules/browser/runtime/run-browse-tool.test.ts)
 
 ## server/modules/browser/tool
@@ -1742,6 +1743,8 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [browse-policy.ts](../../server/modules/browser/tool/browse-policy.ts) · [test](../../server/modules/browser/tool/browse-policy.test.ts)
 - [browse-tool-bundle.generated.ts](../../server/modules/browser/tool/browse-tool-bundle.generated.ts)
 - [main.ts](../../server/modules/browser/tool/main.ts)
+- [page-driver.generated.ts](../../server/modules/browser/tool/page-driver.generated.ts)
+- [page.mjs](../../server/modules/browser/tool/page.mjs)
 
 ## server/modules/cloud-profiles
 
@@ -1951,7 +1954,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [intent-sketch.ts](../../server/modules/harness/domain/intent-sketch.ts) · [test](../../server/modules/harness/domain/intent-sketch.test.ts)
 - [reviewer.ts](../../server/modules/harness/domain/reviewer.ts) · [test](../../server/modules/harness/domain/reviewer.test.ts)
 - [supervisor.ts](../../server/modules/harness/domain/supervisor.ts) · [test](../../server/modules/harness/domain/supervisor.test.ts)
-- [verification.ts](../../server/modules/harness/domain/verification.ts)
+- [verification.ts](../../server/modules/harness/domain/verification.ts) · [test](../../server/modules/harness/domain/verification.test.ts)
 
 ## server/modules/harness/runtime
 
@@ -1973,6 +1976,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [deliver-service.ts](../../server/modules/harness/runtime/deliver-service.ts) · [test](../../server/modules/harness/runtime/deliver-service.test.ts)
 - [delivered-branch.ts](../../server/modules/harness/runtime/delivered-branch.ts) · [test](../../server/modules/harness/runtime/delivered-branch.test.ts)
 - [delivery-waiting.ts](../../server/modules/harness/runtime/delivery-waiting.ts)
+- [files-there.ts](../../server/modules/harness/runtime/files-there.ts) · [test](../../server/modules/harness/runtime/files-there.test.ts)
 - [found-since.ts](../../server/modules/harness/runtime/found-since.ts) · [test](../../server/modules/harness/runtime/found-since.test.ts)
 - [harness-failure.ts](../../server/modules/harness/runtime/harness-failure.ts)
 - [harness-hosts.ts](../../server/modules/harness/runtime/harness-hosts.ts)

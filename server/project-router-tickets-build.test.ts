@@ -13,6 +13,9 @@ vi.mock('./modules/delivery/runtime/isolated-worktree', async original => ({ ...
 const deliverMock = vi.fn(), stopMock = vi.fn(), takeBackMock = vi.fn()
 vi.mock('./modules/harness/runtime/deliver-service', () => ({ deliver: (...args: unknown[]) => deliverMock(...args), stop: (...args: unknown[]) => stopMock(...args), takeBackDelivery: (...args: unknown[]) => takeBackMock(...args) }))
 
+const aheadMock = vi.fn()
+vi.mock('./modules/harness/runtime/review-service', async original => ({ ...await original<typeof import('./modules/harness/runtime/review-service')>(), reviewAhead: (...args: unknown[]) => aheadMock(...args) }))
+
 // Git answers for real; what GitHub is asked is only written down.
 const ghMock = vi.fn(async (_args: string[], _cwd: string) => ({ code: 1, stdout: '', stderr: 'offline' }))
 vi.mock('./modules/delivery/runtime/pr-publisher', async original => {
@@ -29,7 +32,7 @@ import type { AgentChatManager } from './modules/missions/runtime/agent-chat-man
 import { initDb } from './db'
 import { initDesktopDb } from './desktop-db'
 import type { ProjectRegistry, ProjectContext } from './project-registry'
-import { acceptCriteria, applyReaderPass, saveSpec } from './modules/specs/domain/spec-record'
+import { acceptCriteria, applyReaderPass, applyReview, markDelivered, registerProof, saveSpec, stopBuilding } from './modules/specs/domain/spec-record'
 import { listSpecChains, readSpecRecord, writeSpecRecord } from './modules/specs/runtime/spec-record-store'
 import { OwnershipError } from './modules/specs/domain/spec-ownership'
 import { createChain } from './modules/harness/runtime/chain-service'
@@ -39,7 +42,6 @@ import { branchStandings } from './spec-branch-merge'
 import { setDetectedProvidersSupplier } from './provider-selection'
 import { setHarnessConversationFacts, setHarnessSessionHost } from './modules/harness/runtime/harness-hosts'
 import { loadSpec, changeSpec } from './modules/specs/runtime/spec-records'
-import { applyReview, markDelivered, registerProof, stopBuilding } from './modules/specs/domain/spec-record'
 import { projectHomeDir } from './install-config-path'
 import { HarnessFailure } from './modules/harness/runtime/harness-failure'
 import { endOfJob, runningJob, specJobs } from './modules/harness/runtime/running-jobs'
@@ -101,7 +103,7 @@ beforeEach(() => {
   previousHome = process.env.SPECRAILS_REGISTRY_HOME
   process.env.SPECRAILS_REGISTRY_HOME = home
   app = createApp()
-  for (const mock of [verifyMock, identifyMock, baselineMock, prepareMock, deliverMock, stopMock, takeBackMock]) mock.mockReset()
+  for (const mock of [verifyMock, identifyMock, baselineMock, prepareMock, deliverMock, stopMock, takeBackMock, aheadMock]) mock.mockReset()
   setHarnessSessionHost({ acquire: vi.fn(), track: vi.fn(), untrack: vi.fn() } as never)
   identifyMock.mockResolvedValue('hash-1')
   baselineMock.mockResolvedValue({ facts: { status: 'green' }, candidateHash: 'hash-1', planHash: 'p', state: { schemaVersion: 1 } })
@@ -354,6 +356,44 @@ describe('building a Spec', () => {
       expect(loadSpec(envNow(), id).record.decisions.map(item => item.id)).toEqual(['D1', 'D2'])
     })
 
+    it('takes a decision with the words of the person as theirs, and only then what they settled themselves is replaced', async () => {
+      const mission = createAgentConversation(desktopDb, { provider: 'claude', model: 'sonnet' }).id, id = await savedSpec()
+      setAgentChatManager({ isBusy: () => true, abort: vi.fn(), startAutomaticTurn: vi.fn() } as unknown as AgentChatManager)
+      try {
+        await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'live', conversationId: mission })
+        // They have had it in front for a while: what they write now is about it.
+        writeSpecRecord(projectHomeDir('proj'), { ...readSpecRecord(projectHomeDir('proj'), id)!, wordedAt: new Date(Date.now() - 60_000).toISOString() })
+        const decide = (body: object) => request(app).post(`${api}/tickets/${id}/build/decisions`).set(callerMark({ kind: 'agent', mission })).send(body)
+        await decide({ text: 'Commas.', reason: 'The standard.' })
+        const theirs = { text: 'Semicolons.', reason: 'They asked for it.', replaces: ['D1'], words: 'better with semicolons' }
+        expect((await decide(theirs)).body).toMatchObject({ error: 'person-only', detail: expect.stringContaining('That is not something they wrote since') })
+        addAgentMessage(desktopDb, { conversationId: mission, role: 'user', content: 'Better with semicolons' })
+        expect((await decide(theirs)).body.decision).toMatchObject({ id: 'D2', by: 'person', replaces: ['D1'], said: { text: 'Better with semicolons' } })
+        expect((await decide({ text: 'Tabs.', reason: 'Shorter.', replaces: ['D2'] })).body.error).toBe('person-only')
+        expect(loadSpec(envNow(), id).record.decisions.map(item => [item.id, item.replacedBy])).toEqual([['D1', 'D2'], ['D2', undefined]])
+      } finally { setAgentChatManager(null) }
+    })
+
+    it('keeps what was left empty until the person, and nobody else, says that it is filled in', async () => {
+      const id = await building(), filledIn = (is: boolean) => request(app).put(`${api}/tickets/${id}/build/decisions/D1/filled-in`)
+      await request(app).post(`${api}/tickets/${id}/build/decisions`).send({ text: 'The phone is empty (config/shop.json).', reason: 'Only they know it.', beforePublishing: true })
+      for (const caller of [{ kind: 'agent', mission: 'conv-1' }, { kind: 'app' }] as const) expect((await filledIn(true).set(callerMark(caller)).send({ filledIn: true })).body.error).toBe('person-only')
+      expect((await filledIn(true).send({ filledIn: true })).body.record.decisions[0]).toMatchObject({ beforePublishing: true, filledIn: { at: expect.any(String) } })
+      expect((await filledIn(false).send({ filledIn: false })).body.record.decisions[0]).not.toHaveProperty('filledIn')
+      expect((await request(app).put(`${api}/tickets/${id}/build/decisions/D7/filled-in`).send({ filledIn: true })).status).toBe(404)
+    })
+
+    it('writes why a remark of the review stays before it delivers', async () => {
+      const id = await building()
+      changeSpec(PERSON, envNow() as never, id, (record, at) => applyReview(record, { kind: 'full', candidateHash: 'h', summary: 's', findings: [{ blocking: false, quick: true, about: 'defect', text: 'The focus is lost.' }] }, at).record)
+      deliverMock.mockResolvedValue({ delivered: false, step: 'verification', reason: 'A check fails.' })
+      const leaving = (left: object[]) => request(app).post(`${api}/tickets/${id}/build/deliver`).send({ left })
+      expect((await leaving([{ id: 'R9', reason: 'x' }])).body.error).toBe('unknown-finding')
+      expect(deliverMock).not.toHaveBeenCalled()
+      expect((await leaving([{ id: 'R1', reason: 'Nothing there takes it.' }])).body.step).toBe('verification')
+      expect(loadSpec(envNow(), id).record.findings[0]).toMatchObject({ left: 'Nothing there takes it.' })
+    })
+
     it('registers the proofs that pass, and says of each of the others why not', async () => {
       const id = await building()
       const answer = await request(app).post(`${api}/tickets/${id}/build/proofs`).send({ proofs: [{ criterionId: 'C1', kind: 'test', command }, { criterionId: 'C2', kind: 'note', note: 'Open the list.' }, { criterionId: 'C9', kind: 'note', note: 'n' }] })
@@ -383,6 +423,34 @@ describe('building a Spec', () => {
         return (await request(app).post(`${api}/tickets/${id}/build/deliver`).send({})).body.later
       }
       expect([await deliveredOf('live'), await deliveredOf('alone')]).toEqual([['Import them too.'], undefined])
+    })
+
+    it('has the work read while its agent tries it, with how each criterion will be shown, and the delivery waits for that reading', async () => {
+      const id = await building()
+      let end: (value: unknown) => void = () => undefined
+      aheadMock.mockImplementationOnce(() => new Promise(resolve => { end = resolve }))
+      deliverMock.mockImplementation(async (...args: unknown[]) => { await (args[4] as { reading?: Promise<unknown> }).reading; return { delivered: false, step: 'review', reason: 'r' } })
+      const ahead = (body: object) => request(app).post(`${api}/tickets/${id}/build/review-ahead`).send(body)
+      const answer = await ahead({ proofs: [{ criterionId: 'C1', kind: 'test', command }, { criterionId: 'C9', kind: 'note', note: 'n' }], decisions: [{ text: 'Semicolons.', reason: 'Their Excel.' }] })
+      expect([answer.status, answer.body.reading, answer.body.refused.map((item: { criterionId: string }) => item.criterionId)]).toEqual([202, true, ['C9']])
+      expect(loadSpec(envNow(), id).record.decisions.map(item => item.text)).toEqual(['Semicolons.'])
+      const [, calledId, , candidate, running] = aheadMock.mock.calls[0]!
+      expect([calledId, candidate.proofs.map((proof: { criterionId: string }) => proof.criterionId), running.map((item: { key?: string }) => item.key)]).toEqual([id, ['C1'], ['C1']])
+      // Nothing is registered before it runs.
+      expect(loadSpec(envNow(), id).record.proofs).toEqual([])
+
+      const delivery = request(app).post(`${api}/tickets/${id}/build/deliver`).send({}).then(response => response.body)
+      await vi.waitFor(() => { expect(deliverMock).toHaveBeenCalledTimes(1) })
+      expect((await ahead({})).body.error).toBe('invalid-state')
+      const { record } = loadSpec(envNow(), id)
+      end({ change: { record, cardChanged: false } })
+      expect(await delivery).toMatchObject({ step: 'review' })
+      expect(broadcast).toHaveBeenCalledWith(expect.objectContaining({ type: 'spec_record_updated', ticketId: id }))
+
+      // None is due: whoever builds it just goes on.
+      aheadMock.mockReturnValueOnce(undefined)
+      expect((await ahead({})).body).toEqual({ reading: false, refused: [] })
+      expect((await ahead({ proofs: [{ criterionId: 'C1', kind: 'sermon' }] })).status).toBe(400)
     })
 
     it('looks for the yes that the agent passes on in what the person wrote in that mission once they were asked', async () => {

@@ -3,17 +3,17 @@ import os from 'os'
 import path from 'path'
 import { execFileSync } from 'child_process'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { SpecRecordError, acceptCriteria, amend, applyReaderPass, saveSpec, startBuilding } from '../../specs/domain/spec-record'
+import { SpecRecordError, acceptCriteria, amend, applyReaderPass, applyReview, saveSpec, startBuilding } from '../../specs/domain/spec-record'
 import { changeSpec, loadSpec } from '../../specs/runtime/spec-records'
 import { presentIntent } from './intent-service'
-import { amendByAgent, decide, measureBaseline, prove, specState, verify, type BuildEnv } from './build-service'
+import { amendByAgent, decide, leaveRemarks, markFilledIn, measureBaseline, prove, specState, verify, type BuildEnv } from './build-service'
 import { coreVerification, type CoreVerification } from './core-verification'
 import { HarnessFailure } from './harness-failure'
 import { readSpecWorkspace, readStoredVerification, writeSpecWorkspace } from './spec-workspace'
 import { verificationForAgent, type CheckCommand, type VerificationRequest, type VerificationResult } from '../domain/verification'
 import { allAccepted, onlyAccepted } from '../../accepted-commands/__fixtures__/all-accepted'
 import { commandHash } from '../../accepted-commands/domain/command-hash'
-import { PERSON } from '../../specs/domain/spec-history'
+import { AGENT, PERSON } from '../../specs/domain/spec-history'
 
 let root: string
 let repo: string
@@ -110,6 +110,29 @@ describe('building a Spec', () => {
     // One that cannot be written leaves none of its call.
     expect(() => decide(e, id, [{ text: 'y', reason: 'z' }, { text: 'x', reason: '' }])).toThrow(SpecRecordError)
     expect(loadSpec(e, id).record.decisions.map(item => item.text)).toEqual([comma.text, name.text])
+  })
+
+  it('writes what takes the place of what, also when the decision was already there, and whose it is', () => {
+    const e = env(), id = building(e, 'live'), said = { text: 'with semicolons', at: '2026-12-18T10:00:00.000Z', messageId: 'm1' }
+    const comma = { text: 'Comma as separator.', reason: 'It is the standard.' }, semicolon = { text: 'Semicolon as separator.', reason: 'They asked for it.' }
+    decide(e, id, [comma, semicolon])
+    // Sent again saying what it replaces: the same decision, and nothing is written twice.
+    expect(decide(e, id, [{ ...semicolon, replaces: ['D1'] }]).decisions.map(item => item.id)).toEqual(['D2'])
+    expect(decide(e, id, [{ ...semicolon, replaces: ['D1'] }]).record.decisions).toMatchObject([{ replacedBy: 'D2' }, { replaces: ['D1'] }])
+    // What the person asked for is theirs: from then on only they change it.
+    expect(decide(e, id, [{ text: 'Tab as separator.', reason: 'They said so.', replaces: ['D2'] }], said).decisions).toMatchObject([{ id: 'D3', by: 'person', said }])
+    expect(decide(e, id, [{ text: 'Tab as separator.', reason: 'They said so.', replaces: ['D2'] }], said).record.decisions).toHaveLength(3)
+    expect(() => decide(e, id, [{ ...comma, replaces: ['D3'] }])).toThrow('D3 is the person\'s own')
+    expect(amendByAgent(e, id, [{ change: 'retired', criterionId: 'C2', reason: 'R', replaces: ['D3'] }], { ...said, messageId: 'm2' }).record.decisions[2]).toMatchObject({ replacedBy: 'A1' })
+  })
+
+  it('keeps why a remark stays as it is, and that what was left empty is filled in', () => {
+    const e = env(), id = building(e)
+    decide(e, id, [{ text: 'The phone is empty.', reason: 'Only they know it.', beforePublishing: true }])
+    changeSpec(AGENT, e, id, (record, at) => applyReview(record, { kind: 'full', candidateHash: 'h', summary: 's', findings: [{ blocking: false, quick: true, about: 'defect', text: 'A typo.' }] }, at).record)
+    expect(leaveRemarks(e, id, [{ id: 'R1', reason: 'It is their name.' }]).record.findings[0]).toMatchObject({ left: 'It is their name.' })
+    expect(markFilledIn(PERSON, e, id, 'D1', true).record.decisions[0]).toHaveProperty('filledIn')
+    expect(markFilledIn(PERSON, e, id, 'D1', false).record.decisions[0]).not.toHaveProperty('filledIn')
   })
 
   it('applies the agent’s amendment when it works alone and leaves it for the person when it does not', () => {

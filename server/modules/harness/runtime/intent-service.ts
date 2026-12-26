@@ -11,7 +11,7 @@ import { refuseElsewhere } from '../../specs/domain/spec-ownership'
 import { listSpecChains } from '../../specs/runtime/spec-record-store'
 import { changeSpec, createIntentCard, intentOfConversation, leftFrom, loadSpec, refuseRenumbered, specHash, type SpecChange, type SpecRecordsEnv } from '../../specs/runtime/spec-records'
 import { READER_SYSTEM_PROMPT, leftToThem, parseReaderAnswer, readerUserPrompt, type ReaderGiven } from '../domain/intent-reader'
-import { fitIntent, notTaken, settledBeyond, type Place } from '../domain/intent-input'
+import { fitIntent, notLookedAt, notTaken, settledBeyond, type Place } from '../domain/intent-input'
 import { closeSketch } from '../domain/intent-sketch'
 import { goesOnElsewhere, withTheirHand, type IntentFacts } from '../domain/intent-news'
 import type { PureModelError, PureModelRunner, PureModelUsage } from './pure-model'
@@ -112,7 +112,7 @@ export function presentIntent(author: ChangeAuthor, env: SpecRecordsEnv, target:
   if (wrong && by === 'person') refuse('invalid-sketch', wrong)
   const existing = target.id !== undefined ? loadSpec(env, target.id).record : target.conversationId ? intentOfConversation(env, target.conversationId) : undefined
   if (by === 'agent' && !existing) refuseNothingToCorrect(env, target.conversationId, given)
-  const { input: fitted, left, waits } = by === 'agent' ? fitIntent(existing, given, place) : { input: given, left: [], waits: false }
+  const { input: fitted, left, waits } = by === 'agent' ? fitIntent(existing, given, place, Boolean(existing?.wordedAt && knows.said)) : { input: given, left: [], waits: false }
   const others = askedBeside(env, existing?.id, beside), asks = Math.max(0, CARD_LIMITS.asked - askedOnce([{ openQuestions: others }]).length)
   const named = withRepositories(fitted, env.repositories?.() ?? [], by, left)
   const input = told && existing ? withTheirHand(told, existing, named) : named
@@ -132,7 +132,7 @@ export function presentIntent(author: ChangeAuthor, env: SpecRecordsEnv, target:
   const { projectHome } = env, card = id
   // Its page goes with the change that says it is there, and not with one that is refused.
   const change = changeSpec(author, env, id, (record, at) => { const defined = define(record, at); if (sketch !== undefined) keepSketchPage(projectHome, card, sketch); return defined }, conversationId && cameFrom ? ticket => { ticket.origin_conversation_id = conversationId } : undefined)
-  if (by === 'agent') left.push(...notAsBuilt, ...(wrong ? [`${wrong} Send it again with keep: true.`] : []), ...notTaken(existing, input, change.record, told), ...settledBeyond(input, change.record, asks < CARD_LIMITS.asked))
+  if (by === 'agent') left.push(...notAsBuilt, ...(wrong ? [`${wrong} Send it again with keep: true.`] : []), ...notTaken(existing, input, change.record, told), ...(knows.said ? notLookedAt(existing, input, change.record) : []), ...settledBeyond(input, change.record, asks < CARD_LIMITS.asked))
   return { ...standingOf(env, change.record, { change }), created: !existing, left, waits, ...(conversationId && cameFrom ? { cameFrom } : {}) }
 }
 

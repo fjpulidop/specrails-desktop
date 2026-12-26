@@ -1,3 +1,4 @@
+import { execFileSync } from 'child_process'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
@@ -10,9 +11,11 @@ import { FakeOwnership } from '../__fixtures__/fake-ownership'
 import type { BuildEnv } from './build-service'
 import { briefAgain, createBuildTurnContext, undoBuildSession } from './build-turns'
 import { presentIntent } from './intent-service'
-import { writeSpecWorkspace } from './spec-workspace'
+import { storeVerification, writeSpecWorkspace } from './spec-workspace'
 import { startBuild, type BuildStartDeps } from './start-build'
 import { allAccepted } from '../../accepted-commands/__fixtures__/all-accepted'
+import { resetBrowseToolForTests } from '../../browser/runtime/run-browse-tool'
+import { runPortLeases } from '../../terminals/runtime/run-port-leases'
 import { PERSON } from '../../specs/domain/spec-history'
 
 let root: string, env: BuildEnv
@@ -87,6 +90,28 @@ describe('a conversation that builds a Spec', () => {
     expect(turns.forConversation('conv-1')!.briefing).toBeUndefined()
   })
 
+  it('is told what this computer knows of the project: its files, what was seen to work, and what opens its pages in a test', () => {
+    const id = spec('conv-1', 'alone'), checkout = path.join(root, 'wt0')
+    changeSpec(PERSON, env, id, record => ({ ...record, found: { places: [], commands: ['npm test', 'npm run lint'] } }))
+    expect(context().forConversation('conv-1')!.briefing).not.toMatch(/seen to work|page\.mjs/)
+    fs.mkdirSync(checkout, { recursive: true })
+    fs.writeFileSync(path.join(checkout, 'package.json'), '{}'); fs.writeFileSync(path.join(checkout, 'index.html'), '<!doctype html><p>Shop</p>')
+    execFileSync('git', ['init', '-q'], { cwd: checkout }); execFileSync('git', ['add', '.'], { cwd: checkout })
+    storeVerification(env.projectHome, id, { baseline: { commands: [{ key: 'k', repositoryId: 'r0', command: 'npm test --silent', cwd: '.', classification: 'green' }] } })
+    const told = context().forConversation('conv-1')!.briefing!
+    expect(told).toContain('(nobody has tried them):\n- npm run lint\n')
+    expect(told).toContain('Commands seen to work here:\n- npm test\n')
+    expect(told).toContain('The files of the project, all 2 of them:\n- at the top: index.html, package.json\n')
+    const [, driver] = /cp "([^"]+page\.mjs)"/.exec(told)!
+    expect(fs.readFileSync(driver!, 'utf8')).toContain('export async function openPage')
+    expect(fs.readdirSync(checkout).sort()).toEqual(['.git', 'index.html', 'package.json'])
+    // The browser of Specrails is told where its shell has it, and nowhere else.
+    expect(told).not.toContain('SPECRAILS_BROWSE')
+    resetBrowseToolForTests('/tools/specrails-browse')
+    const ports = vi.spyOn(runPortLeases, 'env').mockImplementation(where => where === checkout ? { PORT: '4310' } : {} as Record<string, string>)
+    try { expect(context().forConversation('conv-1')!.briefing).toContain('your shell has "$SPECRAILS_BROWSE" (--help)') } finally { resetBrowseToolForTests(); ports.mockRestore() }
+  })
+
   it('gets a new session, told the Spec again, when the old one can no longer serve it', async () => {
     const turns = context()
     const id = spec('conv-1', 'alone')
@@ -122,8 +147,8 @@ describe('a conversation that builds a Spec', () => {
   })
 
   it('carries instructions that are the same on every turn and say what the design promised', () => {
-    for (const phrase of ['The Spec is done when Specrails accepts its delivery', 'Look at spec', 'record it with its reason: decide, or decisions in deliver', 'Leave a proof for every criterion', 'preexisting or flaky is not yours',
-      'Never pass by lowering the bar', 'try once more', 'Never commit in order to deliver', 'You cannot change them']) expect(BUILD_INSTRUCTIONS, phrase).toContain(phrase)
+    for (const phrase of ['The Spec is done when Specrails accepts its delivery', 'Look at spec', 'record with its reason: decide, or decisions in deliver', 'Leave a proof for every criterion', 'preexisting or flaky is not yours',
+      'Never pass by lowering the bar', 'try once more', 'Never commit in order to deliver', 'You cannot change the rules of the Spec']) expect(BUILD_INSTRUCTIONS, phrase).toContain(phrase)
     expect(BUILD_INSTRUCTIONS).not.toMatch(/orchestrat|delegate the|OpenSpec|scribe/i)
     for (const phrase of ['specrails_mission(intent)', 'never how', 'nothing is built until they agree', 'Agreeing is theirs']) expect(DEFINE_INSTRUCTIONS, phrase).toContain(phrase)
   })

@@ -3,7 +3,6 @@
   "errors": {
     "uploadFailed": "上传失败（{{status}}）",
     "deleteFailed": "删除失败（{{status}}）",
-    "bulkDeleteFailed": "批量删除失败（{{status}}）",
     "listFailed": "列表加载失败（{{status}}）",
     "fetchFailed": "获取失败（{{status}}）",
     "removeFailed": "移除附件失败",

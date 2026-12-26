@@ -2,6 +2,7 @@ import { ArrowDownLeft, ExternalLink, LoaderCircle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useAgentChat } from '../context/AgentChatContext'
 import { useMissionWindows } from '../context/MissionWindowsContext'
+import { humanDetail } from '../../../lib/notify-error'
 
 export function MissionWindowAction() {
   const { t } = useTranslation('agent')
@@ -23,7 +24,7 @@ export function MissionWindowError() {
   const { error, clearError } = useMissionWindows()
   if (!error) return null
   return <div role="alert" className="flex items-center gap-3 border-b border-border bg-destructive/10 px-4 py-2 text-sm">
-    <span className="flex-1">{t('window.failed')} {error}</span>
+    <span className="flex-1" title={error}>{t('window.failed')} {humanDetail(error)}</span>
     <button type="button" onClick={clearError} className="rounded px-2 py-1 hover:bg-muted">{t('window.dismiss')}</button>
   </div>
 }

@@ -251,13 +251,15 @@ describe('the Spec of a conversation in its run strip', () => {
     const hook = renderHook(() => { useSpecChainsSync(); return useSpecLiveRuns({ conversationId: 'conv-1', projectId: 'p1', inline: true }) })
     await waitFor(() => expect(hook.result.current[0]?.key).toBe('chain:K1'))
     expect(hook.result.current).toHaveLength(1)
-    expect(hook.result.current[0]).toMatchObject({ label: 'Chain', tone: 'info', state: 'review', meta: 'Ready. Auto Check has read it', autoOpenToken: 'plan:K1:2', wantsPrimary: true, attributes: { 'data-chain-id': 'K1', 'data-chain-standing': 'plan' } })
+    expect(hook.result.current[0]).toMatchObject({ label: 'Chain', tone: 'info', state: 'review', meta: undefined, autoOpenToken: 'plan:K1:2', wantsPrimary: true, attributes: { 'data-chain-id': 'K1', 'data-chain-standing': 'plan' } })
+    const says = (): string => text(hook.result.current[0]!.headline)
+    expect(says()).toBe('Plan of 2 Specs · Ready. Auto Check has read it')
     // What they pressed on the plan, and what stops it, as on an Intent.
     act(() => say({ type: 'spec_chain_updated', projectId: 'p1', chainId: 'K1', chain: plan({ intent: { stage: 'checking', asks: 0, small: false, looked: true, version: 'p2' } }) }))
     act(() => agreementStore.set('p1', 'K1', { state: 'left', press: 'one', then: 'live', seen: new Map(), by: '' }))
     expect(hook.result.current[0]).toMatchObject({ state: 'working', meta: 'Build the plan · As soon as it is read' })
     act(() => agreementStore.set('p1', 'K1', null))
-    expect(hook.result.current[0]).toMatchObject({ meta: 'Auto Check is reading it with fresh eyes' })
+    expect([hook.result.current[0]!.meta, says()]).toEqual([undefined, 'Plan of 2 Specs · Auto Check is reading it with fresh eyes'])
     act(() => say({ type: 'spec_chain_updated', projectId: 'p1', chainId: 'K1', chain: plan({ intent: { stage: 'checking', asks: 0, small: false, looked: true, version: 'p2' }, kept: { then: 'live' } }) }))
     expect(hook.result.current[0]).toMatchObject({ meta: 'Build the plan · As soon as it is read' })
     act(() => say({ type: 'spec_chain_updated', projectId: 'p1', chainId: 'K1', chain: plan({ kept: null, lapsed: { then: 'alone', why: 'changed', at: '2026-12-22T10:01:00.000Z' } }) }))
@@ -266,9 +268,11 @@ describe('the Spec of a conversation in its run strip', () => {
     current = intentStanding(intentRecord({ openQuestions: [archived()] }), { stage: 'asks', asks: 1 })
     act(changed)
     await waitFor(() => expect(hook.result.current[0]).toMatchObject({ state: 'needs-input', autoOpenToken: `plan:K1:2:asks:${archived().question}` }))
+    expect(says()).toBe('Plan of 2 Specs · One question waits for you')
     // Built with them it starts with the first: what a later one asks waits for its turn, and stops nothing.
     act(() => say({ type: 'spec_chain_updated', projectId: 'p1', chainId: 'K1', chain: plan({ intent: { stage: 'asks', asks: 1, small: false, looked: true, version: 'p4', first: { id: 7, stage: 'ready', asks: 0 } } }) }))
-    expect(hook.result.current[0]).toMatchObject({ state: 'review', meta: 'Ready. Auto Check has read it', autoOpenToken: 'plan:K1:2' })
+    expect(hook.result.current[0]).toMatchObject({ state: 'review', autoOpenToken: 'plan:K1:2' })
+    expect(says()).toBe('Plan of 2 Specs · Ready. Auto Check has read it')
     // The agent adds a step: the entry opens again. Every step saved: it can be built.
     chains = [plan({ standing: 'ready', total: 3, members: [member(7, 'saved'), member(8, 'saved'), member(9, 'saved')], intent: undefined })]
     current = standingOf(specRecord({ state: 'saved' }))
@@ -404,6 +408,16 @@ describe('the Spec of a conversation in its run strip', () => {
     current = standingOf(specRecord({ state: 'discarded' }))
     act(changed)
     await waitFor(() => expect(hook.result.current).toEqual([]))
+  })
+
+  it('asks, once it is delivered, for what only the person can give', async () => {
+    const empty = { id: 'D1', text: 'The address of the shop is empty.', reason: 'Nobody gave it.', at: '', by: 'agent' as const, beforePublishing: true as const }
+    const hook = await runsOf(specRecord({ state: 'delivered', mode: 'alone', decisions: [empty] }))
+    await waitFor(() => expect(hook.result.current[0]).toMatchObject({ tone: 'decision', state: 'needs-input', autoOpenToken: 'task:7:fill-in' }))
+    expect(text(hook.result.current[0]!.headline)).toBe('Something only you can give is still empty')
+    current = standingOf(specRecord({ state: 'delivered', mode: 'alone', decisions: [{ ...empty, filledIn: { at: '' } }] }))
+    act(changed)
+    await waitFor(() => expect(hook.result.current[0]!.tone).not.toBe('decision'))
   })
 
   it('is calm in a mission that another computer has: it runs and waits for the person there', async () => {

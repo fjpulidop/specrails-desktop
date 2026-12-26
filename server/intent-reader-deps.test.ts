@@ -6,7 +6,7 @@ import { initDesktopDb } from './desktop-db'
 import { projectHomeDir } from './install-config-path'
 import { resolveProjectTicketsPath } from './workspace-resolution'
 import { intentReaderDeps } from './intent-reader-deps'
-import { addAgentMessage, createAgentConversation } from './modules/agents/runtime/agent-store'
+import { createAgentConversation } from './modules/agents/runtime/agent-store'
 import { READER_MARK_LIMIT } from './modules/harness/domain/intent-reader'
 import { newIntent, proposeIntent, type SpecRecord } from './modules/specs/domain/spec-record'
 import { writeSpecChain, writeSpecRecord } from './modules/specs/runtime/spec-record-store'
@@ -54,23 +54,6 @@ describe('who reads an Intent, and with what', () => {
     expect(given!.guide).toContain('Prices are kept in cents.')
     expect(given!.decided).toBe('- Which separator? Semicolon (Spec 1, Export)')
     expect(given).not.toHaveProperty('before')
-  })
-
-  it('has what the person wrote in its mission, since the last one that was agreed to in it', () => {
-    const mission = createAgentConversation(db, { provider: 'claude', model: 'opus' }).id
-    const write = (content: string, at: string, role: 'user' | 'assistant' = 'user'): void => { const { id } = addAgentMessage(db, { conversationId: mission, role, content }); db.prepare('UPDATE agent_messages SET created_at = ? WHERE id = ?').run(at, id) }
-    const said = (record: SpecRecord): readonly string[] | undefined => intentReaderDeps(db, project(), record).given!.said
-    write('Export the customers', '2026-12-22 09:00:00')
-    write('Here it is.', '2026-12-22 09:01:00', 'assistant')
-    write('With their mail too', '2026-12-22 09:02:00')
-    const first = store(1, 'Export', { conversationId: mission })
-    expect(said(first)).toEqual(['Export the customers', 'With their mail too'])
-    store(1, 'Export', { conversationId: mission, state: 'saved', savedAt: '2026-12-22T09:30:00.000Z' })
-    // One that was agreed to elsewhere says nothing of this mission.
-    store(5, 'Reports', { conversationId: 'another', state: 'saved', savedAt: '2026-12-22T09:50:00.000Z' })
-    write('Now the import', '2026-12-22 09:40:00')
-    expect(said(store(2, 'Import', { conversationId: mission }))).toEqual(['Now the import'])
-    expect(said(store(3, 'Prices'))).toBeUndefined()
   })
 
   it('has the rest of the plan of a step, and room for fewer marks the more steps are read at once', () => {

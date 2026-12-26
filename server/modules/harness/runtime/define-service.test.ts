@@ -56,7 +56,7 @@ describe('an agent presents an Intent', () => {
   it('tells its agent that the answer it marked waits for them, when nobody asked for it, and does not take it marked again', async () => {
     const openQuestions = [{ question: 'Who can export?', options: [{ text: 'Only the owner', recommended: true }, { text: 'Everybody' }] }]
     const marked = (): boolean[] => now(1).openQuestions[0]!.options!.map(option => option.recommended === true)
-    taken = [{ question: 'Q1', for: '', most: false }]
+    taken = [{ question: 'Q1', words: '', project: '', most: false }]
     const first = await send({ intent: { ...INTENT, openQuestions } })
     expect(first.intents[0]).toMatchObject({ next: 'asks', left: [expect.stringContaining('the answer you marked in "Who can export?": none is marked now, and it waits for theirs.')] })
     expect(marked()).toEqual([false, false])
@@ -92,6 +92,14 @@ describe('an agent presents an Intent', () => {
     await send({ intent: { keep: true, criteria: [{ text: 'It has the date.' }] } }, { said: () => ({ ...theirs, messageId: '8' }) })
     expect((await send({ intent: { keep: true, constraints: ['Only for the owner.'] } })).intents[0]).toMatchObject({ said: true, left: [] })
     beyond(await send({ intent: { keep: true, constraints: ['Only for the owner.'], outOfScope: ['Printing it.', 'Sending it.'] } }))
+  })
+  it('tells its agent what still waits from before when it follows what they wrote, and not when the change is its own', async () => {
+    const asks = (question: string): Partial<WhatIsPresented> => ({ intent: { keep: true, openQuestions: [{ question }] } })
+    const waiting = (given: PresentedByAgent): string[] => given.intents[0]!.left!.filter(line => line.startsWith('Still waiting for them from before'))
+    await send({ intent: { ...INTENT, openQuestions: [{ question: 'Who can export?' }] } })
+    expect(waiting(await send(asks('Which columns?')))).toEqual([])
+    const theirs: Said = { text: 'All of them, and every list too', at: '2026-12-22T10:00:00.000Z', messageId: '7' }
+    expect(waiting(await send(asks('Which lists?'), { said: () => theirs }))).toEqual([expect.stringContaining('"Who can export?", "Which columns?"')])
   })
   it('counts what changes from what they had in front when they wrote it, and from nothing with what they write next', async () => {
     const lines = (...texts: string[]): Partial<WhatIsPresented> => ({ intent: { keep: true, criteria: texts.map((text, index) => ({ id: `C${index + 1}`, text })) } })

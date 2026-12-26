@@ -97,6 +97,8 @@ function planRun(t: SpecT, chain: SpecChain, projectId: string, conversationId: 
   // Nobody goes on with it.
   const abandoned = !!there?.left && moves
   const walk = chain.autoCheck?.state === 'running' ? chain.autoCheck : undefined, starting = draft ? chain.starting : undefined
+  // How it stands is said by the card too: beside the title of the open panel there is only what they pressed.
+  const stands = !view || !stage || walk ? '' : stage === 'asks' && asks.count ? t('card.state.asks', { count: asks.count }) : stageWords(t, { ...view, stage }, null)
   const tone: MissionLiveRunTone = waits || abandoned ? 'decision' : there ? 'info' : starting ? 'launching' : moves ? 'running' : chain.standing === 'held' ? 'paused' : 'info'
   return {
     key: planRunKey(chain.id),
@@ -105,9 +107,9 @@ function planRun(t: SpecT, chain: SpecChain, projectId: string, conversationId: 
     tone,
     state: starting ? 'working' : stage ? (walk ? 'working' : STAGE_STATE[stage]) : abandoned ? 'blocked' : there && there.seen !== null && moves ? 'queued' : chainRunState(chain.standing),
     working: chain.standing === 'working' && (!there || there.seen === null),
-    headline: <span data-testid="spec-plan-headline">{starting ? `${chain.name} · ${t('standing.starting')}` : draft ? t('chain.strip.headline', { count: chain.total }) : `${chain.name} · ${abandoned ? t('strip.task.abandoned') : there && moves ? there.mark : t(`chain.standing.${chain.standing}`)}`}</span>,
+    headline: <span data-testid="spec-plan-headline">{starting ? `${chain.name} · ${t('standing.starting')}` : draft ? [t('chain.strip.headline', { count: chain.total }), stands].filter(Boolean).join(' · ') : `${chain.name} · ${abandoned ? t('strip.task.abandoned') : there && moves ? there.mark : t(`chain.standing.${chain.standing}`)}`}</span>,
     meta: starting ? undefined : walk ? t('chain.autoCheck.running', { position: Math.min(walk.done + 1, walk.total), total: walk.total })
-      : view && stage ? pressed(t, pressedOn(agreement, chain.kept), lapsed, stage, true) || (stage === 'asks' && asks.count ? t('card.state.asks', { count: asks.count }) : stageWords(t, { ...view, stage }, null))
+      : view && stage ? pressed(t, pressedOn(agreement, chain.kept), lapsed, stage, true) || undefined
         : draft ? t('chain.strip.ready') : [t('chain.progress', { done: chain.done, total: chain.total }), ...(isUnmerged(chain) ? [t('chain.strip.unmerged')] : [])].join(' · '),
     panel: <PlanPanel projectId={projectId} chain={chain} conversationId={conversationId} />,
     // It opens by itself when the agent adds a step, when something of it stops them or its building could not start, and whenever the chain waits for the person.
@@ -120,7 +122,7 @@ function planRun(t: SpecT, chain: SpecChain, projectId: string, conversationId: 
   }
 }
 
-const TASK_STATE: Record<PersonTask['kind'], RunState> = { amendment: 'needs-input', deliver: 'review', redeliver: 'review', findings: 'blocked', stopped: 'blocked' }
+const TASK_STATE: Record<PersonTask['kind'], RunState> = { amendment: 'needs-input', deliver: 'review', redeliver: 'review', findings: 'blocked', stopped: 'blocked', 'fill-in': 'needs-input' }
 
 /** Its building is being started, and nothing of it is there yet. */
 const startingOf = (summary: SpecSummary): SpecSummary['starting'] => summary.state === 'saved' ? summary.starting : undefined

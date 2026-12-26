@@ -41,6 +41,20 @@ describe('what the agent is told of a delivery', () => {
     expect(next('amendments')).toContain('go on with what does not depend on it')
   })
 
+  it('alone, has what takes a minute put right before it goes out, or left with why', () => {
+    const said = deliverySummary({ delivered: false, step: 'review', why: 'remarks', reason: 'The reviewer approves the work.', remarks: [{ id: 'R2', text: 'The focus is lost' }] })
+    expect(said).toContain('Put these right, with a test when one would have noticed, and call deliver again.')
+    expect(said).toContain('left: [{ id, reason }]')
+  })
+
+  it('has the person told of what only they can give while it is still empty, and asked for it when they are there', () => {
+    const toFillIn = [{ id: 'D2', text: 'The phone of the shop is empty (config/shop.json).' }]
+    expect(deliverySummary({ delivered: true, toFillIn })).toContain('What only they can give is still empty (toFillIn): say it to them, with where it goes.')
+    expect(deliverySummary({ delivered: false, step: 'confirmation', reason: 'It waits.', forPerson: true, toFillIn })).toContain('ask them for what is still empty (toFillIn')
+    expect(deliverySummary({ delivered: true })).not.toContain('empty')
+    expect(deliveryEnded({ delivered: true, toFillIn })).toContain('- D2, still empty: The phone of the shop is empty (config/shop.json).')
+  })
+
   it('told in a turn of its own, carries what the proofs and the review said, a line each', () => {
     const lines = deliveryEnded({ delivered: false, step: 'review', reason: 'One finding blocks.', refused: [{ criterionId: 'C1', detail: 'C1 did not pass.' }], findings: [{ id: 'R1', text: 'It fails with no clients', file: 'src/export.ts', line: 12 }], remarks: [{ id: 'R2', text: 'A shorter name' }] }).split('\n')
     expect(lines[0]).toMatch(/^The delivery you asked for has ended\. Not delivered\. Stopped at review/)

@@ -11,9 +11,10 @@ import type { AgentSessionHost } from './agent-run'
 import type { BuildEnv } from './build-service'
 import { HarnessFailure } from './harness-failure'
 import { presentIntent } from './intent-service'
-import { baseMovedSinceReview, criteriaSinceReview, reviewBeside, reviewSpec, type ReviewDeps } from './review-service'
+import { baseMovedSinceReview, criteriaSinceReview, isUntold, leftByReadAhead, readAheadTold, reviewAhead, reviewBeside, reviewSpec, type ReviewDeps } from './review-service'
 import { storeVerification, writeSpecWorkspace } from './spec-workspace'
 import type { VerificationResult } from '../domain/verification'
+import { PAGE_DRIVER_SOURCE } from '../../browser/tool/page-driver.generated'
 import { allAccepted } from '../../accepted-commands/__fixtures__/all-accepted'
 import { PERSON } from '../../specs/domain/spec-history'
 
@@ -49,6 +50,8 @@ function host(): AgentSessionHost {
     untrack: vi.fn(),
   }
 }
+/** A diff of a given size: alone, with the functions it touches, and with the short files whole. */
+const sized = (plain: number, functions: number, files: number): ReviewDeps['diff'] => (_path, _base, _tree, around) => around ? `${around.toUpperCase()} ${'x'.repeat(around === 'files' ? files : functions)}` : `PLAIN ${'x'.repeat(plain)}`
 const deps = (over: Partial<ReviewDeps> = {}): ReviewDeps => ({ host: host(), scope: 'proj', reviewer: { driver: 'claude', model: 'opus', effort: 'high' }, ...over })
 
 function building(): number {
@@ -86,42 +89,67 @@ describe('reviewing a Spec’s work', () => {
     expect(sent.prompt).toContain('Changed files:\n- src/export.ts (added)\n- src/list.test.ts')
     expect(sent.prompt).toContain('Tests that existed before and were modified or removed:\n- src/list.test.ts')
     const diffFile = path.join(env.projectHome, 'specs', String(id), 'reviews', '1', 'app.diff')
-    expect(sent.prompt).toContain(`The whole diff is below, and in the file ${diffFile}.`)
+    expect(sent.prompt).toContain(`The whole diff is in the file ${diffFile}, and below, with every line of the short files it changes: there is no need to open them.`)
     expect(sent.prompt).toMatch(/<diff repository="app">[\s\S]*\+export const exportCsv = \(\) => 1[\s\S]*<\/diff>/)
     expect(fs.readFileSync(diffFile, 'utf8')).toContain('+export const exportCsv = () => 1')
     // The review left nothing in the checkout.
     expect(git('status', '--porcelain').trim().split('\n').map(line => line.trim()).sort()).toEqual(['?? src/export.ts', 'M src/list.test.ts'])
   })
 
-  it('puts in the message the whole of each function that changed while that is short, only the change when it is not, and the file when the change itself is long', async () => {
-    const body = (last: string): string => `export function total(rows: number[]): number {\n${Array.from({ length: 30 }, (_, line) => `  // step ${line}\n`).join('')}  return ${last}\n}\n`
-    write('src/total.ts', body('0')); git('add', '-A'); git('commit', '-q', '-m', 'total')
+  it('puts in the message the short files that changed whole, each function that changed in a long one, only the change when that is too much, and the file when the change itself is long', async () => {
+    const body = (last: string, before = ''): string => `${before}export function total(rows: number[]): number {\n${Array.from({ length: 30 }, (_, line) => `  // step ${line}\n`).join('')}  return ${last}\n}\n`
+    const others = `export function other(): number {\n${'  // something else\n'.repeat(800)}  return 1\n}\n\n`
+    write('src/total.ts', body('0', 'export const VAT = 21\n\n')); write('src/long.ts', body('0', others)); write('src/it is.ts', 'export const [is] = [1]\n'); git('add', '-A'); git('commit', '-q', '-m', 'total')
     const id = building()
-    write('src/total.ts', body('rows.length'))
+    write('src/total.ts', body('rows.length', 'export const VAT = 21\n\n')); write('src/long.ts', body('rows.length', others)); fs.rmSync(path.join(repo, 'src/it is.ts'))
     const read = async (diff?: ReviewDeps['diff']): Promise<string> => { await reviewSpec(env, id, deps(diff ? { diff } : {}), { full: true }); return prompts.at(-1)!.prompt }
-    // The first line of the function is thirty lines above the one that changed.
-    expect(await read()).toContain('  // step 0')
-    const sized = (plain: number, whole: number): ReviewDeps['diff'] => (_path, _base, _tree, isWhole) => (isWhole ? 'WHOLE ' : 'PLAIN ') + 'x'.repeat(isWhole ? whole : plain)
-    expect(await read(sized(1_000, 2_000))).toContain('<diff repository="app">\nWHOLE')
-    expect(await read(sized(1_000, 90_000))).toContain('<diff repository="app">\nPLAIN')
-    expect(await read(sized(100_000, 100_000))).toContain('<diff repository="app">\nPLAIN')
-    const long = await read(sized(130_000, 0))
+    const sent = await read(), diffOf = (file: string): string => sent.split('diff --git a/').find(part => part.startsWith(`${file} `))!
+    expect(sent).toContain('and below, with every line of the short files it changes: there is no need to open them.')
+    // What is far from the change, and the first line of the function, thirty lines above it.
+    for (const line of [' export const VAT = 21', '   // step 0', '+  return rows.length']) expect(diffOf('src/total.ts')).toContain(line)
+    expect(diffOf('src/long.ts')).toMatch(/ {3}\/\/ step 0\n[\s\S]*\+ {2}return rows\.length/)
+    expect(diffOf('src/long.ts')).not.toContain('something else')
+    expect(sent.split('diff --git').length).toBe(4)
+    expect(sent).toContain('-export const [is] = [1]')
+    expect(await read(sized(1_000, 2_000, 3_000))).toContain('<diff repository="app">\nFILES')
+    const functions = await read(sized(1_000, 2_000, 90_000))
+    expect(functions).toContain('<diff repository="app">\nFUNCTIONS')
+    expect(functions).not.toContain('no need to open them')
+    expect(await read(sized(1_000, 90_000, 90_000))).toContain('<diff repository="app">\nPLAIN')
+    expect(await read(sized(100_000, 100_000, 100_000))).toContain('<diff repository="app">\nPLAIN')
+    const long = await read(sized(130_000, 0, 0))
     expect(long).not.toContain('<diff')
     expect(long).toMatch(/The whole diff is in the file \S+app\.diff: read it\./)
+  })
+
+  it('does not give to read what Specrails itself gave the project to open its pages in a test', async () => {
+    const id = building(), diffOf = (round: number): string => fs.readFileSync(path.join(env.projectHome, 'specs', String(id), 'reviews', String(round), 'app.diff'), 'utf8')
+    write('src/export.ts', 'one\n'); write('test/page.mjs', PAGE_DRIVER_SOURCE)
+    await reviewSpec(env, id, deps())
+    expect(prompts[0]!.prompt).toContain('- test/page.mjs (added): as Specrails gives it, not in the diff')
+    for (const given of [prompts[0]!.prompt, diffOf(1)]) { expect(given).toContain('+one'); expect(given).not.toContain('export async function openPage') }
+    // What its steps do is told in its own words, so nobody has to open it.
+    expect(prompts[0]!.prompt).toMatch(/^test\/page\.mjs: a file that Specrails gives[^\n]*\n\nPage driver: opens a page[\s\S]*await page\.press\('Pay', \{ times: 2 \}\)/m)
+    // Changed, it is part of the work like any other file.
+    write('test/page.mjs', PAGE_DRIVER_SOURCE.replace('LIMIT = 10_000', 'LIMIT = 90_000'))
+    await reviewSpec(env, id, deps(), { full: true })
+    expect(prompts[1]!.prompt).toContain('- test/page.mjs (added)\n')
+    expect(prompts[1]!.prompt).not.toContain('# What opens its pages')
+    expect(diffOf(2)).toContain('LIMIT = 90_000')
   })
 
   it('puts in the message only what the reviewer’s program can be given in one', async () => {
     const id = building(), { capabilities } = getAdapter('kimi'), before = capabilities.messageBytes
     capabilities.messageBytes = 24_000
     onTestFinished(() => { capabilities.messageBytes = before })
-    const sized = (plain: number, whole: number): ReviewDeps['diff'] => (_path, _base, _tree, isWhole) => (isWhole ? 'WHOLE ' : 'PLAIN ') + 'x'.repeat(isWhole ? whole : plain)
     const read = async (driver: string, diff: ReviewDeps['diff']): Promise<string> => { await reviewSpec(env, id, deps({ diff, reviewer: { driver, model: 'some' } }), { full: true }); return prompts.at(-1)!.system + prompts.at(-1)!.prompt }
-    expect(await read('kimi', sized(1_000, 2_000))).toContain('<diff repository="app">\nWHOLE')
-    expect(await read('kimi', sized(1_000, 30_000))).toContain('<diff repository="app">\nPLAIN')
-    const long = await read('kimi', sized(30_000, 30_000))
+    expect(await read('kimi', sized(1_000, 2_000, 2_000))).toContain('<diff repository="app">\nFILES')
+    expect(await read('kimi', sized(1_000, 2_000, 30_000))).toContain('<diff repository="app">\nFUNCTIONS')
+    expect(await read('kimi', sized(1_000, 30_000, 30_000))).toContain('<diff repository="app">\nPLAIN')
+    const long = await read('kimi', sized(30_000, 30_000, 30_000))
     expect(long).toMatch(/The whole diff is in the file \S+app\.diff: read it\./)
     expect(Buffer.byteLength(long)).toBeLessThan(24_000)
-    expect(await read('claude', sized(30_000, 30_000))).toContain('<diff repository="app">\nWHOLE')
+    expect(await read('claude', sized(30_000, 30_000, 30_000))).toContain('<diff repository="app">\nFILES')
   })
 
   it('then only checks: it settles what it found, and a new finding counts only on what changed since', async () => {
@@ -139,6 +167,11 @@ describe('reviewing a Spec’s work', () => {
     expect(sent.system).toContain('This is a check after corrections')
     expect(sent.prompt).toContain('# Findings still open:\n- R1 (blocks): Wrong separator. [src/export.ts]')
     expect(sent.prompt).toContain('Files that changed since the last review:\n- src/export.ts\n- src/extra.ts')
+    // The rest was reviewed already: it is in a file, for when something of this depends on it.
+    const diffFile = path.join(env.projectHome, 'specs', String(id), 'reviews', '2', 'app.diff')
+    expect(sent.prompt).toContain(`What changed since the last review is below, with every line of the short files it changes: there is no need to open them; the whole diff of the work is in the file ${diffFile}`)
+    expect(sent.prompt).toMatch(/<diff repository="app">[\s\S]*-one\n\+two[\s\S]*\+new[\s\S]*<\/diff>/)
+    expect(fs.readFileSync(diffFile, 'utf8')).toMatch(/new file mode[\s\S]*\+two/)
     // A driver whose tools cannot be filtered is confined by its read-only sandbox instead.
     expect(sent.policy).toMatchObject({ permissions: 'read-only', subagents: 'disabled' })
     answers = ['{"summary":"All good.","resolved":["R2"],"findings":[]}']
@@ -160,7 +193,9 @@ describe('reviewing a Spec’s work', () => {
     expect(beside).toBeDefined(); beside!.drop()
     answers = ['{"summary":"s","findings":[{"blocking":true,"about":"criterion","ref":"C1","text":"It is below the list."},{"blocking":true,"about":"defect","text":"I also dislike the list.","file":"src/list.ts"}]}']
     const second = await reviewSpec(env, id, deps())
-    expect(prompts.at(-1)!.prompt).toContain('Criteria added or changed since the last review: nobody has judged them as they are now:\n- C1')
+    expect(prompts.at(-1)!.prompt).toContain('Criteria added or changed since the last review, or shown for the first time: nobody has judged them as they are now:\n- C1')
+    // All the work has to do with a criterion that nobody has judged yet.
+    expect(prompts.at(-1)!.prompt).toMatch(/The whole diff is in the file \S+, and below[\s\S]*\+one/)
     expect([second.dropped, second.change.record.findings.map(finding => finding.text)]).toEqual([1, ['It is below the list.']])
     expect(since()).toEqual([])
   })
@@ -234,6 +269,113 @@ describe('reviewing a Spec’s work', () => {
     const id = building()
     fs.rmSync(path.join(env.projectHome, 'specs', String(id), 'workspace.json'))
     await expect(reviewSpec(env, id, deps())).rejects.toMatchObject({ code: 'not-building' })
+  })
+})
+
+describe('a review that is read while whoever built the work still tries it', () => {
+  const running = [{ key: 'C1', repositoryId: 'app', command: 'npm', args: ['test'] }]
+  const ahead = (id: number, record = loadSpec(env, id).record): ReturnType<typeof reviewAhead> => reviewAhead(env, id, deps(), record, running)
+  const finding = (over: object): object => ({ blocking: false, about: 'defect', text: 'x', file: 'src/export.ts', ...over })
+  const says = (...findings: object[]): string => JSON.stringify({ summary: 's', findings })
+  const left = (id: number): string[] => leftByReadAhead(env, id, loadSpec(env, id).record).map(item => item.id)
+
+  it('is the full one, of the work as it was then, and says to the reviewer that nothing has run yet', async () => {
+    const id = building()
+    write('src/export.ts', 'one\n')
+    answers = [says(finding({ quick: true }))]
+    const read = ahead(id)!
+    // Whoever built it goes on.
+    write('src/list.ts', 'export const list = 2\n')
+    expect((await read).round).toMatchObject({ round: 1, kind: 'full', approved: true })
+    expect(prompts[0]!.prompt).toContain('whoever built it is trying it while you read')
+    expect(prompts[0]!.prompt).toContain('- C1: npm test')
+    expect(prompts[0]!.prompt).not.toContain('+export const list = 2')
+    // What came after it is what the next one checks.
+    answers = [says()]
+    expect((await reviewSpec(env, id, deps())).round).toMatchObject({ round: 2, kind: 'check' })
+    expect(prompts[1]!.prompt).toContain('Files that changed since the last review:\n- src/list.ts')
+    expect(prompts[1]!.prompt).toContain('+export const list = 2')
+    expect(prompts[1]!.prompt).not.toContain('+one')
+  })
+
+  it('does not take the name of a content that moved while it was being named', async () => {
+    const id = building()
+    write('src/export.ts', 'one\n')
+    vi.mocked(env.verification.identify).mockImplementation(async () => { write('src/export.ts', 'two\n'); return 'the name of two' })
+    expect((await ahead(id)!).round.candidateHash).not.toBe('the name of two')
+    vi.mocked(env.verification.identify).mockImplementation(async () => 'the name of this one')
+    const still = building()
+    expect((await ahead(still)!).round.candidateHash).toBe('the name of this one')
+  })
+
+  it('leaves to whoever built the work what is surely still so, until they are told', async () => {
+    const id = building()
+    write('src/export.ts', 'one\n'); write('src/other.ts', 'one\n')
+    answers = [says(finding({ quick: true }), finding({ blocking: true, harm: 'twice', file: 'src/other.ts' }), finding({ text: 'Only to be said.' }), finding({ quick: true, file: undefined }))]
+    await ahead(id)
+    expect(left(id)).toEqual(['R1', 'R2', 'R4'])
+    // They may have put that one right already: the check says it. So may they the one that names no file.
+    write('src/other.ts', 'two\n')
+    expect(left(id)).toEqual(['R1'])
+    readAheadTold(env, id, loadSpec(env, id).record)
+    expect(left(id)).toEqual([])
+    // What it read is still known: nothing else is judged again.
+    expect(criteriaSinceReview(env, id, loadSpec(env, id).record)).toEqual([])
+  })
+
+  it('goes by where in a file it is, when it says it: what changed far from there did not put it right', async () => {
+    const id = building(), file = (at = 0): string => Array.from({ length: 60 }, (_, index) => `line ${index + 1}${index + 1 === at ? ', another' : ''}\n`).join('')
+    write('src/export.ts', file())
+    answers = [says(finding({ quick: true, line: 40 }), finding({ quick: true }))]
+    await ahead(id)
+    write('src/export.ts', file(5))
+    // The one that does not say where may be right already.
+    expect(left(id)).toEqual(['R1'])
+    write('src/export.ts', file(33))
+    expect(left(id)).toEqual([])
+    fs.rmSync(path.join(repo, 'src/export.ts'))
+    expect(left(id)).toEqual([])
+  })
+
+  it('leaves nothing of a round that was not read ahead: its delivery said it', async () => {
+    const id = building()
+    write('src/export.ts', 'one\n')
+    answers = [says(finding({ quick: true }))]
+    await reviewSpec(env, id, deps())
+    expect(left(id)).toEqual([])
+    expect(isUntold(env, id, loadSpec(env, id).record)).toBe(false)
+  })
+
+  it('is known to have been told to nobody until it is, or another one comes', async () => {
+    const [id, other] = [building(), building()]
+    write('src/export.ts', 'one\n')
+    await ahead(id); await ahead(other)
+    expect(isUntold(env, id, loadSpec(env, id).record)).toBe(true)
+    readAheadTold(env, id, loadSpec(env, id).record)
+    write('src/export.ts', 'two\n')
+    await reviewSpec(env, other, deps())
+    for (const spec of [id, other]) expect(isUntold(env, spec, loadSpec(env, spec).record)).toBe(false)
+  })
+
+  it('starts nothing with nothing written, nor when the full review was made', async () => {
+    const id = building()
+    expect(ahead(id)).toBeUndefined()
+    write('src/export.ts', 'one\n')
+    await ahead(id)
+    write('src/export.ts', 'two\n')
+    expect(ahead(id)).toBeUndefined()
+    expect(loadSpec(env, id).record.reviews).toHaveLength(1)
+  })
+
+  it('has a criterion that nothing showed yet judged by the check, with the whole change', async () => {
+    const id = building(), { record } = loadSpec(env, id)
+    write('src/export.ts', 'one\n')
+    await ahead(id, { ...record, proofs: [] })
+    expect(prompts[0]!.prompt).toContain('Proof: not said yet')
+    expect(criteriaSinceReview(env, id, loadSpec(env, id).record)).toEqual(['C1'])
+    await reviewSpec(env, id, deps())
+    expect(prompts[1]!.prompt).toContain('or shown for the first time: nobody has judged them as they are now:\n- C1')
+    expect(prompts[1]!.prompt).toContain('+one')
   })
 })
 

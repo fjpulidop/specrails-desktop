@@ -494,6 +494,7 @@
       "runtime/browser-capture-types.ts",
       "runtime/browser-context-pool.ts",
       "runtime/browser-playwright.ts",
+      "runtime/page-driver.ts",
       "runtime/run-browse-tool.ts"
     ],
     "dependencies": {
@@ -528,6 +529,14 @@
         "playwright"
       ],
       "runtime/browser-viewport.ts": [],
+      "runtime/page-driver.ts": [
+        "../../../util/specrails-home",
+        "../tool/page-driver.generated",
+        "./run-browse-tool",
+        "child_process",
+        "fs",
+        "path"
+      ],
       "runtime/run-browse-tool.ts": [
         "../../../path-resolver",
         "../../../util/specrails-home",
@@ -549,7 +558,8 @@
         "os",
         "path",
         "playwright"
-      ]
+      ],
+      "tool/page-driver.generated.ts": []
     }
   },
   "cloud-profiles": {
@@ -1694,12 +1704,16 @@
         "./unchanged-code"
       ],
       "runtime/build-turns.ts": [
+        "../../browser/runtime/page-driver",
         "../../missions/runtime/flow-turn-context",
         "../../specs/domain/spec-record",
         "../../specs/runtime/spec-record-store",
         "../../specs/runtime/spec-records",
+        "../../terminals/runtime/run-port-leases",
         "../domain/instructions",
+        "../domain/verification",
         "./build-service",
+        "./files-there",
         "./found-since",
         "./plan-settled",
         "./spec-workspace",
@@ -1814,6 +1828,10 @@
         "./build-service",
         "./rail-view",
         "./spec-workspace"
+      ],
+      "runtime/files-there.ts": [
+        "child_process",
+        "path"
       ],
       "runtime/found-since.ts": [
         "../../specs/domain/spec-record",
@@ -2022,6 +2040,7 @@
       "runtime/review-service.ts": [
         "../../../providers",
         "../../agent-sessions",
+        "../../browser/runtime/page-driver",
         "../../specs/domain/spec-history",
         "../../specs/domain/spec-ownership",
         "../../specs/domain/spec-record",

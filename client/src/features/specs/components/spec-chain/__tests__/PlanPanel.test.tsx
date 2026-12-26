@@ -196,14 +196,15 @@ describe('a plan they have not agreed to', () => {
     await waitFor(() => expect(host.calls).toEqual([{ method: 'PUT', path: '/tickets/12/record/intent', body: { outcome: 'A file adds customers.' } }]))
   })
 
-  it('shows how a step will look without opening it', async () => {
+  it('shows how a step will look without opening it: at a glance in the list, and as on its own card once it is open', async () => {
     const drawing: Parameters<typeof planHost>[2] = (call) => call.path === '/tickets/12/record/sketch' ? { body: { html: '<h1>Import</h1>', hash: 'h1' } } : undefined
     await plan([one(), two({ sketch: { hash: 'h1', at: '', note: 'Where the file goes' } })], {}, drawing)
     expect(step(12)).toHaveAttribute('data-open', 'false')
     expect(within(await within(step(12)).findByTestId('spec-intent-sketch')).getByTitle('Where the file goes')).toBeInTheDocument()
     expect(within(step(11)).queryByTestId('spec-intent-sketch')).not.toBeInTheDocument()
+    expect(within(step(12)).getByTestId('spec-intent-sketch')).toHaveAttribute('data-glance', 'true')
     openStep(12)
-    expect(within(step(12)).getAllByTestId('spec-intent-sketch')).toHaveLength(1)
+    expect(within(step(12)).getByTestId('spec-intent-sketch')).not.toHaveAttribute('data-glance')
   })
 
   it('says that something they were writing has lost its place, in which step it is, and takes them there', async () => {

@@ -86,6 +86,11 @@ describe.skipIf(!browsers || process.platform === 'win32')('run browser tool aga
       expect(result.stdout).toContain('=> "Tetris!"')
       const report = JSON.parse(fs.readFileSync(path.join(out, 'report.json'), 'utf8'))
       expect(report.viewports[0]).toMatchObject({ title: 'Board', status: 200, consoleErrors: ['nearly full'] })
+      // As whoever uses it would say it: a command that ends well only when the page does what it says.
+      const one = ['--url', `http://127.0.0.1:${port}/`, '--viewport', '390x844', '--timeout', '3000', '--tap', 'go']
+      expect((await run([...one, '--see', 'tetris!', '--gone', 'Ready'])).code).toBe(1)
+      const unmet = await run([...one, '--see', 'Ready'])
+      expect([unmet.code, unmet.stdout]).toEqual([2, expect.stringContaining('FAILED see "Ready": the page does not show it')])
       const refused = await run(['--url', 'http://127.0.0.1:4200/'])
       expect(refused.code).toBe(2)
       expect(refused.stderr).toMatch(/not one of this run's leased ports/)

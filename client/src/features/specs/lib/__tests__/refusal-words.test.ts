@@ -21,6 +21,8 @@ describe('why a Spec was not delivered', () => {
     ['changed-meanwhile', {}, 'The work changed while it was being checked. Deliver it again once nobody is writing in it.'],
     ['findings', { findings: [{ id: 'R1' }, { id: 'R2' }] }, 'R1, R2 are review findings that block.'],
     ['no-reviews-left', { findings: [{ id: 'R1' }] }, 'The reviews ran out and R1 still blocks.'],
+    ['remarks', { remarks: [{ id: 'R1' }] }, 'The review approves. R1 takes a minute to put right: its agent does it before delivering.'],
+    ['remarks', { remarks: [{ id: 'R1' }, { id: 'R2' }] }, 'The review approves. R1, R2 take a minute to put right: its agent does it before delivering.'],
   ] as const)('is said for the person: %s', (why, about, words) => {
     const answer = { why, ...about } as unknown as Omit<NotDelivered, 'reason'>
     expect(said('en', answer)).toBe(words)

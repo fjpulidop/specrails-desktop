@@ -103,7 +103,7 @@ function Step({ projectId, specId, step, place, planId, root, inFront, places, b
   const asksProblem = !readOnly && (!record.problem.trim() || (fields.has('problem') && cardDrafts.read(projectId, specId, 'problem')?.was === ''))
   // What the plan does not say already: its questions are in the list of all of them.
   const state = alike || view.stage === 'ready' || view.stage === 'asks' ? '' : stageWords(t, view, record)
-  const drawing = record.sketch && <CardSketch projectId={projectId} specId={specId} sketch={record.sketch} fresh={fresh} />
+  const drawing = record.sketch && <CardSketch projectId={projectId} specId={specId} sketch={record.sketch} fresh={fresh} glance={!open} />
   return (
     <ActsProvider value={acts}>
       <li ref={line} className="min-w-0 py-1.5" data-testid="plan-step" data-spec-id={specId} data-stage={view.stage} data-open={open}>

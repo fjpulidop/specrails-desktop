@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { CARD_LIMITS, answerQuestion, changeIntentPart, defineIntent, turnDecision, type DefineInput } from '../../specs/domain/intent-card'
 import { SPEC_LIMITS, applyReaderPass, newIntent, openMarks, type Said, type SpecRecord } from '../../specs/domain/spec-record'
 import { INTENT_FORM } from '../../missions/runtime/agent-operator-prompt'
-import { fitIntent, notTaken, placesIn, settledBeyond, type FittedIntent, type Place } from './intent-input'
+import { fitIntent, notLookedAt, notTaken, placesIn, settledBeyond, type FittedIntent, type Place } from './intent-input'
 import { factsOf } from './intent-news'
 
 const NOW = '2026-12-22T10:00:00.000Z'
@@ -16,7 +16,7 @@ const whole = {
   decisions: [{ text: 'It goes in the menu.', reason: 'The rest is there.', otherwise: { text: 'A button in the list.' } }],
   found: { places: [{ path: 'src/export.ts', why: 'builds the rows' }], today: 'It cannot be exported.' },
 }
-const fit = (over: object, record?: SpecRecord): FittedIntent => fitIntent(record, { ...whole, ...over } as DefineInput, place)
+const fit = (over: object, record?: SpecRecord, areTheirWords = false): FittedIntent => fitIntent(record, { ...whole, ...over } as DefineInput, place, areTheirWords)
 /** What is stored of it: fitting it is only worth something if the domain then takes it. */
 const stored = (over: object, record = newIntent(1, NOW)): SpecRecord => defineIntent(record, fit(over, record).input, 'agent', NOW)
 const texts = (record: SpecRecord): string[] => record.criteria.map(item => item.text)
@@ -77,6 +77,20 @@ describe('what an agent sends of an Intent', () => {
     expect(settledBeyond({}, record, false)).toEqual([])
   })
 
+  it('tells its agent which questions still wait from before, when it follows what they wrote and says nothing of them', () => {
+    const openQuestions = [{ question: 'Which separator?', options: [{ text: 'Comma' }, { text: 'Tab' }] }, { question: 'Who can export?' }, { question: 'With a header?' }]
+    const before = answerQuestion(stored({ openQuestions }), 2, { answer: 'Yes.' }, NOW)
+    const left = (input: DefineInput): string[] => notLookedAt(before, input, defineIntent(before, { keep: true, ...input }, 'agent', NOW))
+    const asksMore: DefineInput = { openQuestions: [{ question: 'Every column?' }] }
+    expect(left(asksMore)).toEqual(['Still waiting for them from before, and not in this call: "Which separator?", "Who can export?". If what they wrote answers one, send that answer, with their words. If it makes no sense any more, name it in drop.'])
+    expect(left({ outcome: 'The list goes out as a file.' })).toHaveLength(1)
+    // The one it asks again, or takes out, it has looked at.
+    expect(left({ openQuestions: [{ question: 'Who can export?' }], drop: ['Which separator?'] })).toEqual([])
+    // Nothing they had in front, or nothing that changes what the Intent says.
+    expect(left({ found: whole.found })).toEqual([])
+    expect(notLookedAt(undefined, asksMore, before)).toEqual([])
+  })
+
   describe('what is the person\'s, and it could not change', () => {
     const LATER = '2026-12-22T11:00:00.000Z', said: Said = { text: 'Take it out.', at: '2026-12-22T12:00:00.000Z' }
     /** What its agent is told once this is stored. */
@@ -111,9 +125,19 @@ describe('what an agent sends of an Intent', () => {
       // What they did since it was last told comes with the news, and not here.
       expect(told(turned, whole, {}, factsOf(stored({})))).toEqual([])
     })
+    it('is not what the same call sends again, though it names it among what goes', () => {
+      const before = stored({})
+      expect(told(before, { keep: true, drop: ['C1', 'C2', 'D1'], criteria: [{ text: before.criteria[1]!.text }] })).toEqual([])
+    })
+    it('takes a question out by its number too, as it does with a criterion', () => {
+      const before = stored({ openQuestions: [{ question: 'Which separator?' }, { question: 'Who can export?' }] }), drop = { keep: true, drop: ['Q2', 'C1'] }
+      expect(told(before, drop)).toEqual([])
+      expect(defineIntent(before, fitIntent(before, drop, place).input, 'agent', LATER).openQuestions.map(item => item.question)).toEqual(['Which separator?'])
+      expect(told(before, { drop: ['Q3'] })).toEqual(['Nothing in it is called "Q3": there was nothing to take out.'])
+    })
     it('says that an answer, and what they are said to ask for, need their words', () => {
       const answers = { keep: true, openQuestions: [{ question: 'Which separator?', answer: 'Tab' }], decisions: [{ id: 'D1', text: 'It goes in the bar.', reason: '', asked: true }] }
-      expect(told(stored({}), answers)).toEqual(['The answer to "Which separator?" was not written: it is the user\'s to give. If they gave it, send what they wrote, in words.', 'D1 is written as yours: asked: true needs what they wrote, in words.'])
+      expect(told(stored({}), answers)).toEqual(['The answer to "Which separator?" was not written: it is the user\'s to give. If they gave it, send it with words: all they wrote, copied.', 'D1 is written as yours: asked: true goes with words: all they wrote, copied.'])
       expect(told(stored({}), answers, { said })).toEqual([])
     })
     it('says that a mark only they can answer is still open', () => {
@@ -132,7 +156,10 @@ describe('what an agent sends of an Intent', () => {
     expect(record.openQuestions[0]!.options![1]).toMatchObject({ drop: ['C1'], outcome: 'A file with tabs.', criteria: [{ text: 'With tabs.' }] })
     expect(record.openQuestions[0]!.options![1]!.seeing!.length).toBeLessThanOrEqual(CARD_LIMITS.seeing)
     expect(record.decisions[0]!.otherwise).toEqual({ text: 'In the bar.', drop: ['C2'] })
-    expect(fit({ decisions: [{ text: 'It is blue.', asked: 'true' }] })).toMatchObject({ input: { decisions: [{ text: 'It is blue.', asked: true }] }, left: [] })
+    const blue = { decisions: [{ text: 'It is blue.', asked: 'true' }] }
+    expect(fit(blue, record, true)).toMatchObject({ input: { decisions: [{ text: 'It is blue.', asked: true }] }, left: [] })
+    // Without their words it is the agent's, as any other.
+    expect(fit(blue, record)).toMatchObject({ input: { decisions: [] }, left: ['The decision "It is blue." needs its reason. Send it again with keep: true.'] })
   })
 
   it('keeps the first options of a question, and the recommended one among them', () => {

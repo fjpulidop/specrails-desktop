@@ -103,7 +103,7 @@ And when there is something to say:
   two say it whole. If not, leave it out: when they choose it you are told.
 - words: all they wrote, copied, whenever it answers or asks for something: it
   counts as theirs then. The answer goes in openQuestions: [{ question, answer }],
-  and a decision they asked for has asked: true.
+  and a decision wholly theirs has asked: true.
 - careful, constraints, outOfScope, later: lists of lines. kind: "judgement", in
   a criterion only the user can judge.
 - found is leads for the builder, never orders; \`today\`, how the very thing

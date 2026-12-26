@@ -3,7 +3,7 @@ import { agree, cardVersion, carefulOf, changeIntentPart, closeReading, defineIn
 import { renderDeliverySummary } from '../../specs/domain/spec-delivery'
 import { definitionOf } from '../../specs/domain/spec-history'
 import { renderSpecMarkdown } from '../../specs/domain/spec-markdown'
-import { DEFAULT_SPEC_RULES, acceptCriteria, amend, applyReaderPass, applyReview, deliveryGaps, dismissMark, effectiveRules, markDelivered, mechanicalProblems, newIntent, proposeIntent, recordDecision, registerProof, saveSpec, setRule, startBuilding, stopBuilding, type SpecRecord } from '../../specs/domain/spec-record'
+import { DEFAULT_SPEC_RULES, acceptCriteria, amend, applyReaderPass, applyReview, deliveryGaps, dismissMark, effectiveRules, fillIn, leaveFindings, markDelivered, mechanicalProblems, newIntent, proposeIntent, recordDecision, registerProof, saveSpec, setRule, startBuilding, stopBuilding, type SpecRecord } from '../../specs/domain/spec-record'
 import { LIMITS, PREFERENCES_NAME, documentName, type Json, type JsonObject, type LocalName } from './contract'
 import { noticesSaid, wrongIn } from './shapes'
 
@@ -43,9 +43,11 @@ function delivered(): JsonObject {
   record = registerProof(record, { criterionId: 'C1', kind: 'test', command: { repositoryId: 'main', command: 'npm', args: ['test', '--', 'export'], cwd: 'packages/app' } }, AT)
   record = registerProof(record, { criterionId: 'C2', kind: 'note', note: 'Open the page' }, AT)
   record = recordDecision(record, { text: 'CSV', reason: 'Everybody opens it', by: 'agent', criteria: ['C1'] }, AT).record
+  record = fillIn(recordDecision(record, { text: 'The phone at the foot is empty', reason: 'Only they know it', by: 'person', said: { text: 'I will write it', at: AT }, replaces: ['D3'], beforePublishing: true }, AT).record, 'D4', true, AT)
   record = amend(record, { change: 'added', text: 'It says when it ends', reason: 'Asked for', by: 'agent' }, 'live', AT).record
-  record = amend(record, { change: 'changed', criterionId: 'C2', text: 'It reads at a glance', shown: 'Look at it', reason: 'Asked for', by: 'person', said: { text: 'At a glance', at: AT } }, 'live', AT).record
-  record = applyReview(record, { kind: 'full', candidateHash: 'tree-1', summary: 'Fine', findings: [{ about: 'criterion', ref: 'C1', text: 'No header', blocking: true, file: 'src/export.ts', line: 3 }] }, AT).record
+  record = amend(record, { change: 'changed', criterionId: 'C2', text: 'It reads at a glance', shown: 'Look at it', reason: 'Asked for', by: 'person', said: { text: 'At a glance', at: AT }, replaces: ['D1'] }, 'live', AT).record
+  record = applyReview(record, { kind: 'full', candidateHash: 'tree-1', summary: 'Fine', findings: [{ about: 'criterion', ref: 'C1', text: 'No header', blocking: true, harm: 'lost', file: 'src/export.ts', line: 3 }, { about: 'defect', text: 'It says nothing', blocking: false, quick: true }] }, AT).record
+  record = leaveFindings(record, [{ id: 'R2', reason: 'The outcome says so' }], AT)
   record = markDelivered(record, { branch: 'spec/7-export', prUrl: PR, prNumber: 7, commit: 'abc1234', pullRequests: [{ repositoryId: 'main', branch: 'spec/7-export', prUrl: PR }] }, AT)
   return {
     uid: 'u-1', mission: 'm-1', texts: { 'delivery.md': '# Export' }, sketch: { html: '<p>Export</p>' }, progress: { [COMPUTER]: { workedMs: 5, spentUsd: null, turns: 2, step: { number: 1, of: 3, text: 'Read' }, asks: { build: 's1', changes: [{ id: 'A1', seen: 's2' }], delivery: { waits: 'findings', findings: ['F1'], seen: 's3' } } } },
@@ -105,6 +107,7 @@ describe('a document that is not what it says it is', () => {
     ['record.mode', 'fast'], ['record.rules', []], ['record.rules.budget', { minutes: -1, spendUsd: null }], ['record.rules.keepTheBar', 'no'],
     ['record.proofs', null], ['record.proofs.0.kind', 'shell'], ['record.proofs.0.command', 'rm -rf /'], ['record.proofs.0.command.command', undefined], ['record.proofs.0.command.command', NUL], ['record.proofs.0.command.args', 'test'], ['record.proofs.0.command.args.0', { toString: 1 }], ['record.proofs.0.command.args.0', NUL], ['record.proofs.0.command.cwd', 5],
     ['record.amendments.0.change', 'emptied'], ['record.amendments.0.state', 'forced'], ['record.findings.0.state', 'gone'], ['record.reviews.0.round', 'one'], ['record.marks', {}], ['record.decisions.0.text', undefined],
+    ['record.decisions.1.replacedBy', ['D4']], ['record.decisions.2.replaces', 'D3'], ['record.decisions.2.said', 'yes'], ['record.decisions.2.beforePublishing', 'yes'], ['record.decisions.2.filledIn', true], ['record.amendments.1.replaces', { 0: 'D2' }], ['record.findings.0.harm', {}], ['record.findings.1.quick', 'yes'], ['record.findings.1.left', ['x']],
     ['record.delivery.commits', undefined], ['record.delivery.commits.0', '--output=/tmp/x'], ['record.delivery.commits.0', 'HEAD'], ['record.delivery.branch', '--upload-pack=x'], ['record.delivery.branch', 'a b'], ['record.delivery.branch', 'a..b'], ['record.delivery.branch', 'x:refs/heads/main'], ['record.delivery.prUrl', 'javascript:alert(1)'], ['record.delivery.prNumber', '7; ls'],
     ['record.openQuestions.0.options', 'Comma'], ['record.openQuestions.0.options.0', 'Comma'], ['record.openQuestions.0.options.0.criteria', { 0: 'x' }], ['record.openQuestions.0.options.0.criteria.0.text', undefined], ['record.openQuestions.0.wrote', 'C1'], ['record.openQuestions.0.wrote.0.id', undefined], ['record.openQuestions.0.wrote.0.before', 'x'], ['record.openQuestions.0.said', 'yes'], ['record.openQuestions.0.said.text', undefined], ['record.openQuestions.0.changes', 5],
     ['record.criteria.0.shown', {}], ['record.criteria.0.before', []], ['record.decisions.0.otherwise', 'No header'], ['record.decisions.0.turned', true], ['record.decisions.0.turned.wrote', {}], ['record.decisions.0.defining', 'yes'], ['record.marks.0.settled', 'by hand'], ['record.marks.0.who', {}], ['record.amendments.1.said', 'yes'],

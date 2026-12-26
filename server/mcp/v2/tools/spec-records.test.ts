@@ -53,6 +53,7 @@ describe('specrails_specs(record)', () => {
     expect(await refused('check')).toBe('specs.error.person_only specs.error.in_their_words specrails_mission(agree)')
     expect(await refused('undo')).toContain('specrails_mission(undo)')
     expect(await refused('edit')).toContain('specrails_mission(intent)')
+    expect([await refused('decide'), await refused('filled_in')]).toEqual(Array(2).fill('specs.error.person_only specs.error.in_their_words specrails_mission(decide)'))
     // A rule is never passed on.
     expect(await refused('rule')).toBe('specs.error.person_only')
     expect(api).not.toHaveBeenCalled()
@@ -70,8 +71,12 @@ describe('specrails_specs(record)', () => {
     expect(await call({ op: 'answer_mark', mark: 'M1', answer: 'best-time' })).toEqual(['POST', '/projects/p1/tickets/7/record/marks/M1/answer', { answer: 'best-time' }])
     expect(await call({ op: 'answer_mark', mark: 'M1', delegated: true })).toEqual(['POST', '/projects/p1/tickets/7/record/marks/M1/answer', { delegated: true }])
     expect(await call({ op: 'repositories', repositories: ['specrails-web'] })).toEqual(['PUT', '/projects/p1/tickets/7/record/repositories', { repositories: ['specrails-web'] }])
-    expect(await call({ op: 'decide', text: 'Comma.', reason: 'Standard.' })).toEqual(['POST', '/projects/p1/tickets/7/record/decisions', { text: 'Comma.', reason: 'Standard.', criteria: undefined }])
-    expect(await call({ op: 'amend', change: 'retired', criterion: 'C2', reason: 'r' })).toEqual(['POST', '/projects/p1/tickets/7/record/amendments', { change: 'retired', criterionId: 'C2', text: undefined, kind: undefined, shown: undefined, reason: 'r' }])
+    expect(await call({ op: 'decide', text: 'Comma.', reason: 'Standard.' })).toEqual(['POST', '/projects/p1/tickets/7/record/decisions', { text: 'Comma.', reason: 'Standard.', criteria: undefined, replaces: undefined, beforePublishing: undefined }])
+    expect((await call({ op: 'decide', text: 'The phone is empty.', reason: 'Nobody gave it.', replaces: ['D2'], beforePublishing: true }))[2]).toMatchObject({ replaces: ['D2'], beforePublishing: true })
+    expect(await call({ op: 'filled_in', decision: 'D3' })).toEqual(['PUT', '/projects/p1/tickets/7/build/decisions/D3/filled-in', { filledIn: true }])
+    expect(await call({ op: 'filled_in', decision: 'D3', filledIn: false })).toEqual(['PUT', '/projects/p1/tickets/7/build/decisions/D3/filled-in', { filledIn: false }])
+    expect(await call({ op: 'amend', change: 'retired', criterion: 'C2', reason: 'r' })).toEqual(['POST', '/projects/p1/tickets/7/record/amendments', { change: 'retired', criterionId: 'C2', text: undefined, kind: undefined, shown: undefined, reason: 'r', replaces: undefined }])
+    expect((await call({ op: 'amend', change: 'retired', criterion: 'C2', reason: 'r', replaces: ['D1'] }))[2]).toMatchObject({ replaces: ['D1'] })
     expect(await call({ op: 'answer', amendment: 'A1', accept: false })).toEqual(['POST', '/projects/p1/tickets/7/record/amendments/A1/decide', { accept: false }])
     expect(await call({ op: 'rule', rule: 'budget', value: { minutes: 60, spendUsd: null } })).toEqual(['PUT', '/projects/p1/tickets/7/record/rules/budget', { value: { minutes: 60, spendUsd: null } }])
     expect(await call({ op: 'rule', rule: 'budget' })).toEqual(['PUT', '/projects/p1/tickets/7/record/rules/budget', {}])
@@ -244,6 +249,10 @@ describe('specrails_specs(record)', () => {
     expect((await preview(words, merge)).version).not.toBe(first.version)
     api.mockResolvedValue({ merge: { state: 'merged', pullRequests: [], branches: [branch] }, merged: ['feat/7-export'], queued: [], closed: [7] })
     expect(await action.handler(words, merge)).toMatchObject({ summary: 'specs.summary.merged_here {"target":"spec:proj/7","branches":"feat/7-export","base":"main","closed":"1"}' })
+    // What only they can give and is still empty is said beside it, to whoever asks and in their confirmation; it holds nothing back.
+    api.mockResolvedValue({ merge: { state: 'ready', pullRequests: [], branches: [branch], toFillIn: [{ spec: 7, id: 'D3', text: 'The address of the shop is empty.' }] } })
+    expect((await preview(words, merge)).effect).toBe(`${first.effect} specs.summary.to_fill_in undefined D3 The address of the shop is empty.`)
+    expect((await action.handler(words, { ref: 'spec:proj/7', options: { op: 'merge_state' } }) as { summary: string }).summary).toMatch(/ specs\.summary\.to_fill_in undefined D3 The address of the shop is empty\.$/)
     // With a pull request of another repository beside it, it is told as a merge of pull requests, and names both.
     const both = { state: 'ready', pullRequests: [{ url: 'https://github.com/acme/api/pull/3', state: 'ready', headSha: 'c'.repeat(40), base: 'main' }], branches: [branch] }
     api.mockResolvedValue({ merge: both })

@@ -7,9 +7,10 @@ import { acceptCriteria, applyReaderPass, saveSpec } from '../../specs/domain/sp
 import { changeSpec, intentOfConversation, loadSpec } from '../../specs/runtime/spec-records'
 import { readStore } from '../../specs/runtime/ticket-store'
 import { restoreTicket, softDeleteTicket } from '../../specs/runtime/ticket-trash'
+import { writeSpecChain } from '../../specs/runtime/spec-record-store'
 import { FakeOwnership } from '../__fixtures__/fake-ownership'
 import type { BuildEnv } from './build-service'
-import { chainOfConversation, chainViews, launchChainByPerson, loadChain } from './chain-service'
+import { chainOfConversation, chainView, chainViews, launchChainByPerson, loadChain } from './chain-service'
 import { draftPlanOf, presentPlanStep, presentSteps } from './plan-service'
 import { allAccepted } from '../../accepted-commands/__fixtures__/all-accepted'
 import { PERSON } from '../../specs/domain/spec-history'
@@ -54,6 +55,16 @@ describe('a plan: one conversation, several Intents in order', () => {
     expect(loadChain(env, 'K1').specs).toHaveLength(3)
     // Its name can change with any step.
     expect(presentPlanStep(PERSON, env, 'conv-1', 1, {}, 'agent', 'Customers').chain).toMatchObject({ name: 'Customers', specs: [first.record.id, second.record.id, third.record.id] })
+  })
+
+  it('says of each step, once it is launched, what it asks them that no step before it does', () => {
+    const asking = (title: string, ...questions: string[]) => ({ ...intent(title), openQuestions: questions.map(question => ({ question })) })
+    for (const [at, step] of [intent('Export'), asking('Import', 'Who may import?'), asking('Merge', 'who may import', 'Which one stays?')].entries()) presentPlanStep(PERSON, env, 'conv-1', at + 1, step, 'agent', 'Customers')
+    const asked = (): Array<number | undefined> => chainView(env, loadChain(env, 'K1')).members.map(({ asks }) => asks)
+    // While it is a plan its card has the questions.
+    expect(asked()).toEqual([undefined, undefined, undefined])
+    writeSpecChain(env.projectHome, { ...loadChain(env, 'K1'), state: 'running' })
+    expect(asked()).toEqual([undefined, 1, 1])
   })
 
   it('takes its name from the first step when none is given, and can be named with step 1 alone', () => {

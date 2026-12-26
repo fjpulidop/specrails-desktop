@@ -9,7 +9,7 @@ import { createHash } from 'crypto'
 import fs from 'fs'
 import path from 'path'
 import { mutateStore, readStore, type Ticket } from './ticket-store'
-import { activeCriteria, boardStatus, effectiveRules, followCardMove, intentFromLegacy, mechanicalProblems, newIntent, openFindings, openMarks, pendingAmendments, unprovenCriteria, type AutoCheck, type BoardStatus, type BuildableRepository, type KeptYes, type LapsedYes, type SpecMode, type SpecRecord, type SpecRules, type SpecState } from '../domain/spec-record'
+import { activeCriteria, boardStatus, decisionsInForce, effectiveRules, followCardMove, intentFromLegacy, mechanicalProblems, newIntent, openFindings, openMarks, pendingAmendments, toFillIn, unprovenCriteria, type AutoCheck, type BoardStatus, type BuildableRepository, type KeptYes, type LapsedYes, type SpecMode, type SpecRecord, type SpecRules, type SpecState } from '../domain/spec-record'
 import { intentView, type IntentView } from '../domain/intent-card'
 import { OwnershipError, refuseElsewhere, type Buildable, type SpecOwnership } from '../domain/spec-ownership'
 import { chainOfSpec, type SpecChain } from '../domain/spec-chain'
@@ -240,7 +240,10 @@ export interface SpecSummary {
   conversationId?: string
   title: string
   criteria: { total: number; accepted: number; proven: number; judgement: number }
+  /** The ones that hold: one that another took the place of does not count. */
   decisions: number
+  /** What was left empty for the person to give before it is published, and is still to be filled in. Absent: nothing. */
+  toFillIn?: number
   amendments: { applied: number; pending: number }
   marks: number
   findings: { open: number; blocking: number }
@@ -263,10 +266,10 @@ export interface SpecSummary {
 }
 /** `notAccepted`: the criteria whose proof does not run on this computer, when that is known. `repositories`: the project's, that an Intent may have to name. */
 export function summarizeSpec(record: SpecRecord, notAccepted?: readonly string[], repositories?: readonly BuildableRepository[]): SpecSummary {
-  const criteria = activeCriteria(record)
+  const criteria = activeCriteria(record), empty = toFillIn(record).length
   return { id: record.id, state: record.state, ...(record.mode ? { mode: record.mode } : {}), ...(record.conversationId ? { conversationId: record.conversationId } : {}), title: record.title,
     criteria: { total: criteria.length, accepted: criteria.filter(criterion => criterion.accepted).length, proven: criteria.length - unprovenCriteria(record, notAccepted).length, judgement: criteria.filter(criterion => criterion.kind === 'judgement').length },
-    decisions: record.decisions.length, amendments: { applied: record.amendments.filter(item => item.state === 'applied').length, pending: pendingAmendments(record).length },
+    decisions: decisionsInForce(record).length, ...(empty ? { toFillIn: empty } : {}), amendments: { applied: record.amendments.filter(item => item.state === 'applied').length, pending: pendingAmendments(record).length },
     marks: openMarks(record).length, findings: { open: openFindings(record).length, blocking: openFindings(record, true).length },
     ...(record.stop ? { stop: record.stop } : {}), ...(record.state === 'saved' && record.notStarted ? { notStarted: { reason: record.notStarted.reason, ...(record.notStarted.code ? { code: record.notStarted.code } : {}) } } : {}), ...(record.delivery ? { delivery: { ...(record.delivery.prUrl ? { prUrl: record.delivery.prUrl } : {}), ...(record.delivery.withOpenFindings ? { withOpenFindings: true } : {}) } } : {}),
     ...(record.state === 'intent' ? { missing: mechanicalProblems(record, repositories), intent: intentView(record, specHash, repositories), ...autoCheckSummary(record) } : {}) }

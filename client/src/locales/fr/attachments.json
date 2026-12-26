@@ -3,7 +3,6 @@
   "errors": {
     "uploadFailed": "Échec de l'envoi ({{status}})",
     "deleteFailed": "Échec de la suppression ({{status}})",
-    "bulkDeleteFailed": "Échec de la suppression groupée ({{status}})",
     "listFailed": "Échec du listage ({{status}})",
     "fetchFailed": "Échec de la récupération ({{status}})",
     "removeFailed": "Échec du retrait de la pièce jointe",

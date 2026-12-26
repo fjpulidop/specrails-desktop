@@ -660,6 +660,7 @@ describe('a whole plan', () => {
     expect([status, body.started, body.asks, body.chain.state, body.chain.standing]).toEqual([200, { mode: 'live', conversationId: mission }, [{ spec: second, question }], 'running', 'working'])
     expect([recordOf(first!), recordOf(second!)]).toMatchObject([{ state: 'building', mode: 'live', conversationId: mission, agreed: { then: 'live' } }, { state: 'intent' }])
     expect(turns).toEqual([{ conversationId: mission, text: LIVE_START_TEXT, key: expect.stringContaining(`:${first}:`) }])
+    expect((await chain()).members.map(({ asks }: { asks?: number }) => asks)).toEqual([undefined, 1])
     // It is delivered, and it is the turn of the one that asks. Their yes to the plan is given: nothing else is asked.
     rewrite(first!, record => ({ ...record, state: 'delivered', delivery: { commits: [], deliveredAt: new Date().toISOString() } }))
     expect(await chain()).toMatchObject({ standing: 'asks', current: second })
@@ -667,6 +668,7 @@ describe('a whole plan', () => {
     await request(app).put(`${api}/tickets/${second}/record/intent/item`).send({ question: 0, answer: 'The owner' }).expect(200)
     await vi.waitFor(() => expect(recordOf(second!)).toMatchObject({ state: 'saved', agreed: { then: 'save', via: 'app' }, openQuestions: [{ answer: 'The owner' }] }), { timeout: 15_000 })
     expect(await chain()).toMatchObject({ standing: 'working', current: second })
+    expect((await chain()).members[1]).not.toHaveProperty('asks')
   }, 20_000)
 
   it('is taken back whole when its first Spec was started with them and nothing is done', async () => {

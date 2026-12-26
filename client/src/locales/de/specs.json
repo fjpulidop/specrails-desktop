@@ -67,8 +67,7 @@
   "labelFilter": {
     "ariaLabel": "Nach Labels filtern",
     "all": "Alle Labels",
-    "empty": "Keine Labels in diesem Projekt.",
-    "clear": "zurücksetzen"
+    "empty": "Keine Labels in diesem Projekt."
   },
   "epicFilter": {
     "all": "Alle Epics",

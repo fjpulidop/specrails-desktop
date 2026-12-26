@@ -3,15 +3,18 @@ import os from 'os'
 import path from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const reviewMock = vi.fn(), besideMock = vi.fn()
-let baseMoved = false, criteriaSince: string[] = []
-vi.mock('./review-service', () => ({ reviewSpec: (...args: unknown[]) => reviewMock(...args), reviewBeside: (...args: unknown[]) => besideMock(...args), baseMovedSinceReview: () => baseMoved, criteriaSinceReview: () => criteriaSince, hasReadLast: () => false }))
+const reviewMock = vi.fn(), besideMock = vi.fn(), told = vi.fn()
+let baseMoved = false, criteriaSince: string[] = [], readAhead: string[] = [], isUntold = false
+vi.mock('./review-service', () => ({ reviewSpec: (...args: unknown[]) => reviewMock(...args), reviewBeside: (...args: unknown[]) => besideMock(...args), baseMovedSinceReview: () => baseMoved, criteriaSinceReview: () => criteriaSince, hasReadLast: () => false,
+  leftByReadAhead: (_env: unknown, _id: number, record: { findings: Array<{ id: string }> }) => record.findings.filter(finding => readAhead.includes(finding.id)), readAheadTold: () => { told(); readAhead = []; isUntold = false }, isUntold: () => isUntold }))
 
 import { acceptCriteria, amend, applyReaderPass, applyReview, nextReview, openFindings, registerProof, saveSpec, startBuilding, undeliveredChanges, type ReviewInput, type SpecMode } from '../../specs/domain/spec-record'
 import { changeSpec, loadSpec } from '../../specs/runtime/spec-records'
 import { readStore } from '../../specs/runtime/ticket-store'
 import { FakeOwnership } from '../__fixtures__/fake-ownership'
-import type { BuildEnv } from './build-service'
+import { decide, markFilledIn, proofsToRun, type BuildEnv } from './build-service'
+import { deliverySummary } from '../domain/delivery-answer'
+import { deliveryAnswer } from './build-input'
 import { deliver, stop, takeBackDelivery, type DeliverDeps } from './deliver-service'
 import { HarnessFailure } from './harness-failure'
 import { presentIntent } from './intent-service'
@@ -49,18 +52,19 @@ function building(mode: SpecMode = 'alone', proofs = true): number {
 }
 
 beforeEach(() => {
-  baseMoved = false; criteriaSince = []
+  baseMoved = false; criteriaSince = []; readAhead = []; isUntold = false
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'deliver-service-'))
   fs.mkdirSync(path.join(root, 'project', '.specrails'), { recursive: true })
   content = 'h1'; failing = false; reviews = []
   env = { projectHome: path.join(root, 'home'), ticketStorePath: path.join(root, 'project', '.specrails', 'local-tickets.json'), projectChecks: () => ({ checks: [command], setup: [] }), commands: allAccepted,
     verification: { identify: vi.fn(async () => content), baseline: vi.fn(), verify: vi.fn(async (_request: VerificationRequest) => ({ result: verification(), state: {} })) } }
-  reviewMock.mockReset(); besideMock.mockReset()
+  reviewMock.mockReset(); besideMock.mockReset(); told.mockReset()
   // The reviewer answers with the next scripted round, on the content as it is.
   reviewMock.mockImplementation(async (reviewEnv: BuildEnv, id: number) => {
     const script = reviews.shift() ?? { findings: [] }
     const { record } = loadSpec(reviewEnv, id)
     const change = changeSpec(PERSON, reviewEnv, id, (current, at) => { const applied = applyReview(current, { kind: record.reviews.length ? 'check' : 'full', candidateHash: content, summary: script.summary ?? 's', findings: script.findings, ...(script.closed ? { closed: script.closed } : {}) }, at); return { record: applied.record, value: applied.round } })
+    isUntold = false
     return { change, round: change.value!, dropped: 0 }
   })
 })
@@ -377,6 +381,15 @@ describe('delivering a Spec', () => {
     expect(loadSpec(env, id).record.proofs.find(proof => proof.criterionId === 'C1')).toMatchObject({ note: 'exports the list', passedOn: 'h2' })
   })
 
+  it('runs what it was told when the work began to be read: it is not said twice', async () => {
+    const id = building('alone', false)
+    proofsToRun(env, id, [{ criterionId: 'C1', kind: 'test', command }, { criterionId: 'C2', kind: 'note', note: 'Open the list.' }])
+    expect(loadSpec(env, id).record.proofs).toEqual([])
+    reviews = [{ findings: [] }]
+    expect(await deliver(PERSON, env, id, deps())).toMatchObject({ delivered: true })
+    expect(loadSpec(env, id).record.proofs.map(proof => proof.criterionId)).toEqual(['C1', 'C2'])
+  })
+
   it('runs the last way it was given, and asks for it again once the criterion reads otherwise', async () => {
     const id = building('alone', false), d = deps(), given = (args: string[]) => ({ proofs: [{ criterionId: 'C1', kind: 'test' as const, command: { ...command, args } }, { criterionId: 'C2', kind: 'note' as const, note: 'Open the list.' }] })
     failing = true
@@ -432,6 +445,79 @@ describe('delivering a Spec', () => {
     expect(drop).toHaveBeenCalledTimes(1)
   })
 
+  describe('when somebody read the work while it was still being tried', () => {
+    const quick = { blocking: false, quick: true, about: 'defect' as const, text: 'A typo.', file: 'src/export.ts' }
+    /** Its round is written, and nobody has been told what it left. */
+    const wasRead = async (id: number, ...findings: Array<typeof blocking | typeof quick>): Promise<void> => { reviews = [{ findings }]; await reviewMock(env, id); reviewMock.mockClear(); readAhead = loadSpec(env, id).record.findings.map(finding => finding.id); isUntold = true }
+
+    it.each(['alone', 'live'] as const)('%s, says at once what they left to put right, and runs and reads nothing on a work that is going to change', async mode => {
+      const id = building(mode)
+      await wasRead(id, quick)
+      expect(await deliver(PERSON, env, id, deps())).toMatchObject({ delivered: false, step: 'review', why: 'remarks', remarks: [{ id: 'R1' }] })
+      expect([told, besideMock, reviewMock, vi.mocked(env.verification.verify)].map(done => done.mock.calls.length)).toEqual([1, 0, 0, 0])
+      // Put right: a check reads what changed, and it goes on.
+      content = 'h2'; reviews = [{ findings: [], closed: ['R1'] }]
+      expect(await deliver(PERSON, env, id, deps())).toMatchObject(mode === 'alone' ? { delivered: true } : { step: 'confirmation' })
+      expect(loadSpec(env, id).record.reviews.map(round => round.kind)).toEqual(['full', 'check'])
+    })
+
+    it('says what blocks as what blocks, with the rest beside it', async () => {
+      const id = building()
+      await wasRead(id, blocking, quick)
+      expect(await deliver(PERSON, env, id, deps())).toMatchObject({ delivered: false, step: 'review', why: 'findings', findings: [{ id: 'R1' }], remarks: [{ id: 'R2' }] })
+    })
+
+    it('says it with what fails, when they end while everything runs: both are put right in the same go', async () => {
+      const id = building(), reading = wasRead(id, blocking, quick)
+      failing = true
+      vi.mocked(env.verification.verify).mockImplementation(async () => { await reading; return { result: verification(), state: {} } })
+      const answer = await deliver(PERSON, env, id, deps(), { reading })
+      expect(answer).toMatchObject({ delivered: false, step: 'verification', why: 'checks-fail', findings: [{ id: 'R1' }], remarks: [{ id: 'R2' }] })
+      expect(deliverySummary(deliveryAnswer(answer))).toContain('put right with it what they left (findings, remarks)')
+      expect(told).toHaveBeenCalledTimes(1)
+    })
+
+    it('says what the check finds still there when it could not be told before, and stops once for what takes a minute', async () => {
+      const id = building()
+      await wasRead(id, quick)
+      // It was about something that changed since: it may have been put right.
+      readAhead = []; content = 'h2'
+      expect(await deliver(PERSON, env, id, deps())).toMatchObject({ delivered: false, step: 'review', why: 'remarks', remarks: [{ id: 'R1' }] })
+      expect(await deliver(PERSON, env, id, deps())).toMatchObject({ delivered: true, remarks: [{ id: 'R1' }] })
+    })
+
+    it('goes out without another look when they left nothing and the work is the one they read', async () => {
+      const id = building()
+      await wasRead(id)
+      expect(await deliver(PERSON, env, id, deps())).toMatchObject({ delivered: true, unreviewedChanges: false })
+      expect(reviewMock).not.toHaveBeenCalled()
+    })
+
+    it('waits for them while they read, and starts no other reading meanwhile', async () => {
+      const id = building(), order: string[] = []
+      let end: () => void = () => undefined
+      const reading = new Promise<void>(resolve => { end = resolve }).then(async () => { order.push('read'); await wasRead(id, quick) })
+      vi.mocked(env.verification.verify).mockImplementation(async () => { order.push('verified'); setTimeout(() => end(), 5); return { result: verification(), state: {} } })
+      expect(await deliver(PERSON, env, id, deps(), { reading })).toMatchObject({ step: 'review', why: 'remarks', remarks: [{ id: 'R1' }] })
+      expect(order).toEqual(['verified', 'read'])
+      expect([besideMock, reviewMock].map(done => done.mock.calls.length)).toEqual([0, 0])
+    })
+
+    it('has it reviewed as ever when their reading failed', async () => {
+      const id = building(), reading = Promise.reject(new Error('no session'))
+      reviews = [{ findings: [] }]
+      expect(await deliver(PERSON, env, id, deps(), { reading })).toMatchObject({ delivered: true })
+      expect(reviewMock).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not stop for it when the person asks for the delivery', async () => {
+      const id = building()
+      await wasRead(id, quick)
+      expect(await deliver(PERSON, env, id, deps(), { byPerson: true })).toMatchObject({ delivered: true, remarks: [{ id: 'R1' }] })
+      expect(told).not.toHaveBeenCalled()
+    })
+  })
+
   it('reviews after the verification when the one read beside it does not count, and cuts it when something fails', async () => {
     const id = building(), drop = vi.fn(), settle = vi.fn(async () => undefined)
     besideMock.mockImplementation(() => ({ settle, drop }))
@@ -464,6 +550,41 @@ describe('delivering a Spec', () => {
     expect(await deliver(PERSON, env, id, deps())).toMatchObject({ delivered: false, step: 'review', findings: [{ id: 'R1', blocking: true }], remarks: [{ id: 'R2', text: 'A typo.' }] })
     // Asked again with nothing changed: the same two.
     expect(await deliver(PERSON, env, id, deps())).toMatchObject({ delivered: false, step: 'review', findings: [{ id: 'R1' }], remarks: [{ id: 'R2' }] })
+  })
+
+  it('alone, stops once for what takes a minute to put right, and goes out with what was left after that', async () => {
+    const id = building(), note = { blocking: false, about: 'defect' as const, text: 'A typo.', file: 'src/export.ts' }, publishing = deps()
+    reviews = [{ findings: [{ ...note, quick: true }, { ...note, text: 'The list could be long one day.' }] }]
+    expect(await deliver(PERSON, env, id, publishing)).toMatchObject({ delivered: false, step: 'review', why: 'remarks', remarks: [expect.objectContaining({ id: 'R1', quick: true })] })
+    expect(publishing.publish).not.toHaveBeenCalled()
+    // Nothing changed: whoever builds it leaves it as it is, and it is not held a second time.
+    expect(await deliver(PERSON, env, id, publishing)).toMatchObject({ delivered: true, remarks: [{ id: 'R1' }, { id: 'R2' }] })
+  })
+
+  it('does not stop for them after a check, when the person asks for it, nor when nothing left takes a minute', async () => {
+    const note = { blocking: false, quick: true, about: 'defect' as const, text: 'A typo.', file: 'src/export.ts' }
+    const checked = building()
+    reviews = [{ findings: [blocking] }, { findings: [note], closed: ['R1'] }]
+    expect(await deliver(PERSON, env, checked, deps())).toMatchObject({ step: 'review', why: 'findings' })
+    content = 'h2'
+    expect(await deliver(PERSON, env, checked, deps())).toMatchObject({ delivered: true, remarks: [{ id: 'R2' }] })
+    reviews = [{ findings: [note] }]; content = 'h1'
+    expect(await deliver(PERSON, env, building(), deps(), { byPerson: true })).toMatchObject({ delivered: true })
+    reviews = [{ findings: [{ ...note, quick: false }] }]
+    expect(await deliver(PERSON, env, building(), deps())).toMatchObject({ delivered: true })
+  })
+
+  it('says what is still to be filled in before anybody sees it: with the question, with the delivery and in its text', async () => {
+    const id = building('live'), empty = { text: 'The phone of the shop is empty (config/shop.json).', reason: 'Only they know it.', beforePublishing: true }
+    decide(env, id, [empty])
+    reviews = [{ findings: [] }]
+    expect(await deliver(PERSON, env, id, deps())).toMatchObject({ step: 'confirmation', toFillIn: [{ id: 'D1' }] })
+    const delivered = await deliver(PERSON, env, id, deps(), { byPerson: true })
+    expect(delivered).toMatchObject({ delivered: true, toFillIn: [{ id: 'D1' }] })
+    expect((delivered as { summary: string }).summary).toContain('### To fill in before it is published\n\n- **D1** The phone of the shop is empty')
+    markFilledIn(PERSON, env, id, 'D1', true); content = 'h2'
+    reviews = [{ findings: [] }]
+    expect(await deliver(PERSON, env, id, deps(), { byPerson: true })).toMatchObject({ delivered: true, toFillIn: [] })
   })
 
   it('hands over what the review left without blocking: with the question, and with the delivery', async () => {

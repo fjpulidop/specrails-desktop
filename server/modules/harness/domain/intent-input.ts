@@ -6,7 +6,7 @@
  *
  * Pure: whether a path is in the project is the host's to know (`Place`).
  */
-import { CARD_LIMITS, type DefineInput } from '../../specs/domain/intent-card'
+import { CARD_LIMITS, untouchedQuestions, type DefineInput } from '../../specs/domain/intent-card'
 import { SPEC_LIMITS, activeCriteria, fields, isAskedByThem, openMarks, refuse, type SpecFound, type SpecRecord } from '../../specs/domain/spec-record'
 import type { IntentFacts } from './intent-news'
 
@@ -56,7 +56,8 @@ function mostOptions(options: readonly unknown[]): unknown[] {
   return recommended === undefined || first.includes(recommended) ? first : [...first.slice(0, -1), recommended]
 }
 
-export function fitIntent(record: SpecRecord | undefined, given: DefineInput, place: Place): FittedIntent {
+/** `areTheirWords`: it comes with what the person has written since they have it in front. */
+export function fitIntent(record: SpecRecord | undefined, given: DefineInput, place: Place, areTheirWords = false): FittedIntent {
   const left: string[] = []
   let waits = false
   const leave = (line: string): undefined => { left.push(line); return undefined }
@@ -135,7 +136,7 @@ export function fitIntent(record: SpecRecord | undefined, given: DefineInput, pl
       // It has been in front of them with none marked: what was not known then is theirs to say.
       const waiting = record?.openQuestions.find(each => each.question === question && !each.answer && !each.delegated && each.options?.length && !each.options.some(option => option.recommended))
       const marked = options.find(option => option.recommended === true && waiting?.options!.some(each => each.text === option.text))
-      if (marked) leave(`No answer is marked in ${quoted(question)}: it waits for theirs. If they gave it, send it as its answer, with what they wrote in words.`)
+      if (marked) leave(`No answer is marked in ${quoted(question)}: it waits for theirs. If they gave it, send it as its answer, with words: all they wrote, copied.`)
       const offers = marked ? options.map(({ recommended: _recommended, ...option }) => option) : options
       return [short(marksOf({ ...rest, question, ...(offers.length ? { options: offers } : {}) }), 'changes', SPEC_LIMITS.changes)]
     })
@@ -147,7 +148,8 @@ export function fitIntent(record: SpecRecord | undefined, given: DefineInput, pl
       const existing = item && record?.decisions.find(each => each.defining && (each.id === item.id || each.text === text))
       if (!text) return []
       const { id: _id, otherwise, asked: itsWord, ...rest } = item ?? {}, other = textOf(otherwise), asked = itsWord === true || itsWord === 'true'
-      if (!textOf(item?.reason) && !existing && !asked) { leave(`The decision ${quoted(text)} needs its reason. ${AGAIN}`); return [] }
+      // Only what they asked for in words can do without one.
+      if (!textOf(item?.reason) && !existing && !(asked && areTheirWords)) { leave(`The decision ${quoted(text)} needs its reason. ${AGAIN}`); return [] }
       const another = otherwise === null || otherwise === '' ? { otherwise: null } : other ? { otherwise: short(prepared({ ...(fields(otherwise) ?? {}), text: other }), 'text', CARD_LIMITS.otherwise) } : {}
       return [short(marksOf({ ...rest, text, ...(existing ? { id: existing.id } : {}), ...(asked ? { asked } : {}), ...another }), 'reason', SPEC_LIMITS.reason)]
     })
@@ -175,6 +177,8 @@ export function fitIntent(record: SpecRecord | undefined, given: DefineInput, pl
       return [{ id, answer: cut(answer, CARD_LIMITS.answer), where: cut(path.path, CARD_LIMITS.path) }]
     })]
   }
+  // Criteria and decisions go by their number, so a question is called by its own too: Q2 is the second one.
+  if (input.drop !== undefined && input.drop !== null) input.drop = listOf(input.drop).map(name => record?.openQuestions[Number(/^Q(\d+)$/.exec(textOf(name))?.[1]) - 1]?.question ?? name)
   return { input: input as DefineInput, left, waits }
 }
 
@@ -188,6 +192,20 @@ export function settledBeyond({ openQuestions: sent }: DefineInput, stored: Spec
 }
 
 /**
+ * The questions they had in front when they wrote what this call follows, that still wait and that it says nothing of:
+ * what they wrote may have answered one, or left it without sense. For its agent to look at, since the button waits for
+ * them. Not when what the Intent says is left as it was.
+ */
+export function notLookedAt(before: SpecRecord | undefined, { outcome, criteria, openQuestions: sent }: DefineInput, stored: SpecRecord): string[] {
+  if (!before || (outcome === undefined && criteria === undefined && sent === undefined)) return []
+  const named = listOf(sent).map(entry => { const item = fields(entry); return textOf(item ? item.question ?? item : entry) })
+  const waited = untouchedQuestions(before).map(({ question }) => question)
+  const still = untouchedQuestions(stored).flatMap(({ question }) => waited.includes(question) && !named.includes(question) ? [`"${question}"`] : [])
+  if (!still.length) return []
+  return [`Still waiting for them from before, and not in this call: ${still.join(', ')}. If what they wrote answers one, send that answer, with their words. If it makes no sense any more, name it in drop.`]
+}
+
+/**
  * What it sent of what is the person's, and is not written: what stands instead and what would change it, for its agent to
  * know. `knew`: what it had been told of the Intent. What they changed since is said with the news.
  */
@@ -198,9 +216,9 @@ export function notTaken(before: SpecRecord | undefined, sent: DefineInput, stor
   const criteria = activeCriteria(stored), decisions = stored.decisions.filter(item => item.defining), lines: string[] = []
   const sentItems = (list: unknown): Item[] => listOf(list).flatMap((entry): Item[] => { const item = fields(entry); return item ? [item] : typeof entry === 'string' ? [{ text: entry }] : [] })
   const isNamed = ({ id, text }: { id: string; text: string }, items: readonly Item[]): boolean => items.some(item => item.id === id || (item.id === undefined && item.text === text))
-  /** Still there though its name was among what goes, or though a whole list came without it. */
-  const stayed = <T extends { id: string; text: string }>(kind: 'criteria' | 'decisions', items: readonly T[], list: unknown): T[] => items.filter(item => dropped.includes(item.id) || dropped.includes(item.text)
-    || (isWhole && list !== undefined && known(kind, item.id, item.text) && before[kind].some(({ id }) => id === item.id) && !isNamed(item, sentItems(list))))
+  /** Still there though its name was among what goes, or though a whole list came without it. What it sends again stays because of it. */
+  const stayed = <T extends { id: string; text: string }>(kind: 'criteria' | 'decisions', items: readonly T[], list: unknown): T[] => items.filter(item => !isNamed(item, sentItems(list)) && (dropped.includes(item.id) || dropped.includes(item.text)
+    || (isWhole && list !== undefined && known(kind, item.id, item.text) && before[kind].some(({ id }) => id === item.id))))
   for (const { id, proposedBy } of stayed('criteria', criteria, sent.criteria)) lines.push(proposedBy === 'person' ? `${id} stays: the user wrote it. Only their words take it out.` : `${id} stays: the user chose it. If it goes, name it in drop.`)
   for (const item of sentItems(sent.criteria)) {
     const mine = criteria.find(({ id }) => id === item.id)
@@ -214,13 +232,13 @@ export function notTaken(before: SpecRecord | undefined, sent: DefineInput, stor
   }
   for (const { question, answer } of sentItems(sent.openQuestions)) {
     const there = stored.openQuestions.find(item => item.question === question)
-    if (answer !== undefined && there && there.settledBy !== 'person' && there.answer !== answer) lines.push(`The answer to ${quoted(there.question)} was not written: it is the user's to give. If they gave it, send what they wrote, in words.`)
+    if (answer !== undefined && there && there.settledBy !== 'person' && there.answer !== answer) lines.push(`The answer to ${quoted(there.question)} was not written: it is the user's to give. If they gave it, send it with words: all they wrote, copied.`)
   }
   for (const { id, text, asked } of sentItems(sent.decisions)) {
     const mine = decisions.find(item => id === undefined ? item.text === text : item.id === id)
     if (!mine) continue
     if (mine.text !== text && known('decisions', mine.id, mine.text)) lines.push(`${mine.id} stays as the user wants it: ${quoted(mine.text)}. Only newer words of theirs change it, with asked: true.`)
-    else if (asked === true && !isAskedByThem(mine)) lines.push(`${mine.id} is written as yours: asked: true needs what they wrote, in words.`)
+    else if (asked === true && !isAskedByThem(mine)) lines.push(`${mine.id} is written as yours: asked: true goes with words: all they wrote, copied.`)
   }
   const settled = [...sentItems(sent.marks).map(({ id }) => id), ...sentItems(sent.criteria).flatMap(({ answers }) => listOf(answers))]
   const open = openMarks(stored).filter(({ id }) => settled.includes(id)).map(({ id }) => id)

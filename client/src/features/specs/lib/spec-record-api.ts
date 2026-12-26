@@ -91,7 +91,7 @@ export interface TakenBack { keptIn?: string[] }
 /** Only a yes that waits: one that has gone on already stays as it is. */
 export interface OnlyWaiting { waiting: true }
 /** Why the gate did not let it through: `why`, for the app to say it, and `reason`, as its agent reads it. */
-export interface NotDelivered { why?: string; reason: string; refs?: string[]; findings?: Array<{ id: string }> }
+export interface NotDelivered { why?: string; reason: string; refs?: string[]; findings?: Array<{ id: string }>; remarks?: Array<{ id: string }> }
 type DeliverAnswer =
   | { running: true; elapsedMs: number; lastLine?: string }
   | { delivered: true; pullRequests: Array<{ repositoryId: string; branch: string; prUrl?: string; local?: true }>; withOpenFindings?: boolean }
@@ -182,6 +182,8 @@ export const specApi = {
   /** The person accepts the ones they were shown, by their hash. */
   acceptCommands: (projectId: string, target: CommandTarget, commands: string[]) => call<{ commands: CommandElsewhere[] }>(projectId, `${commandsOf(target)}/accept`, 'POST', { commands }),
   start: (projectId: string, id: number, mode: SpecMode, conversationId?: string) => call<{ record: SpecRecord; summary: SpecSummary; created: boolean }>(projectId, `${ticket(id)}/build/start`, 'POST', { mode, ...(conversationId ? { conversationId } : {}) }),
+  /** What a decision left empty for the person is filled in, or not yet after all. */
+  fillIn: (projectId: string, id: number, decisionId: string, filledIn: boolean) => call<{ record: SpecRecord }>(projectId, `${ticket(id)}/build/decisions/${encodeURIComponent(decisionId)}/filled-in`, 'PUT', { filledIn }),
   /** The person's own word: it goes out. `acceptOpenFindings`: with review findings that still block. */
   deliver: (projectId: string, id: number, options: { acceptOpenFindings?: boolean; waitMs?: number } = {}) => call<DeliverAnswer>(projectId, `${ticket(id)}/build/deliver`, 'POST', { byPerson: true, ...options }),
   verify: (projectId: string, id: number, waitMs?: number) => call<WorkAnswer<{ verification: unknown }>>(projectId, `${ticket(id)}/build/verify`, 'POST', waitMs === undefined ? {} : { waitMs }),

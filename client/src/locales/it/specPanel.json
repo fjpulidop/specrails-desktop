@@ -56,7 +56,8 @@
       "findings": "Le revisioni sono esaurite con rilievi che bloccano",
       "stopped": "La Spec si è fermata",
       "abandoned": "Non la costruisce più nessuno: puoi continuare qui",
-      "redeliver": "Lavoro dalla consegna in attesa di essere pubblicato"
+      "redeliver": "Lavoro dalla consegna in attesa di essere pubblicato",
+      "fill-in": "Manca qualcosa che puoi dare solo tu"
     }
   },
   "intent": {
@@ -387,13 +388,28 @@
     "approved": "Approvata.",
     "notApproved": "Non approvata.",
     "blocking": "Blocca",
+    "withHarm": "Blocca: {{harm}}",
+    "harm": {
+      "money": "qualcuno pagherebbe o incasserebbe un importo sbagliato",
+      "twice": "qualcosa avverrebbe due volte",
+      "lost": "qualcosa andrebbe perso",
+      "shown": "qualcuno vedrebbe ciò che non è suo",
+      "stuck": "qualcuno resterebbe senza via d’uscita",
+      "invented": "dice qualcosa di inventato sul mondo reale"
+    },
     "note": "Nota",
+    "quick": "si corregge in un minuto",
+    "left": "Lasciato così: {{reason}}",
     "closed_one": "{{count}} rilievo risolto",
     "closed_other": "{{count}} rilievi risolti"
   },
   "decisions": {
     "heading": "Decisioni ed emendamenti",
     "outsideSpec": "correzione fuori dalla Spec",
+    "replaces": "al posto di {{ids}}",
+    "replacedBy": "sostituita da {{id}}",
+    "empty": "ancora vuoto: lo inserisci tu",
+    "filledIn": "inserito",
     "by": {
       "agent": "l’agente",
       "person": "tu"
@@ -558,6 +574,10 @@
       "ready": "C’è lavoro successivo alla consegna che non ne fa ancora parte.",
       "detail": "Consegnare di nuovo lo verifica, fa rivedere ciò che è nuovo e lo aggiunge a quanto già consegnato.",
       "action": "Consegna di nuovo"
+    },
+    "fillIn": {
+      "action": "È già inserito",
+      "detail": "Puoi darlo solo tu. Di’ al suo agente che cos’è, o inseriscilo tu, prima che lo veda qualcun altro."
     }
   },
   "deliver": {
@@ -572,7 +592,9 @@
       "checks-fail": "Qualcosa fallisce per colpa di questa modifica. L’ultima verifica dice che cosa.",
       "cannot-run": "Non è stato possibile eseguire i controlli: manca qualcosa su questo computer. L’ultima verifica dice che cosa.",
       "not-finished": "I controlli non sono arrivati alla fine.",
-      "changed-meanwhile": "Il lavoro è cambiato durante la verifica. Consegnala di nuovo quando nessuno ci sta più scrivendo."
+      "changed-meanwhile": "Il lavoro è cambiato durante la verifica. Consegnala di nuovo quando nessuno ci sta più scrivendo.",
+      "remarks_one": "La revisione approva. {{refs}} si corregge in un minuto: lo fa il suo agente prima di consegnare.",
+      "remarks_other": "La revisione approva. {{refs}} si correggono in un minuto: lo fa il suo agente prima di consegnare."
     }
   },
   "delivery": {
@@ -855,7 +877,8 @@
     "closed": "{{prs}} è stata chiusa senza essere unita",
     "closedDetail": "Il lavoro non è entrato. Tra pochi minuti le sue Spec si fermano: poi puoi rilanciarle (una nuova pull request) o scartarle.",
     "foreign": "{{prs}} non è di questo progetto",
-    "foreignDetail": "L’indirizzo è arrivato con la Spec e la pull request non è di nessun repository di questo progetto. Specrails non la legge, non la unisce e non la chiude. Se dovrebbe essere qui, aggiungi il suo repository al progetto."
+    "foreignDetail": "L’indirizzo è arrivato con la Spec e la pull request non è di nessun repository di questo progetto. Specrails non la legge, non la unisce e non la chiude. Se dovrebbe essere qui, aggiungi il suo repository al progetto.",
+    "toFillIn": "Ancora vuoto, da inserire prima della pubblicazione:"
   },
   "repositories": {
     "label": "Repository",

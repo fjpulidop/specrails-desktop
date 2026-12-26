@@ -33,6 +33,8 @@ export interface InboxItem {
   projectName: string
   kind: InboxKind
   title: string
+  /** `mission`: it has no title yet. `title` says so in English, for whoever has no words of its own. */
+  untitled?: true
   /** One short plain-language line (the reason it stopped, what is asked), never a log tail. */
   detail: string | null
   /** When the item started waiting (ISO). */
