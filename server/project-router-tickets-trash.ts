@@ -14,13 +14,11 @@ import { finalizeTrashedTicket, purgeProjectTrash } from './modules/specs/runtim
 import type { TicketCreatedMessage } from './types'
 import { attachmentManager } from './attachment-manager'
 import { announceChain } from './person-acts-host'
-import { buildEnvOf } from './project-router-tickets-build'
+import { envOfRequest } from './project-router-tickets-build'
 import { announceSpec, refusedElsewhere, requireTicketIdParam, stopFirst } from './project-router-tickets-shared'
 import type { ProjectRoutesDeps } from './project-router-helpers'
-import { specStateEffects } from './spec-state-effects'
 import { changeAuthor } from './caller'
 
-const envOf = ({ ctx, ticketPath, registry }: ProjectRoutesDeps, req: Request): BuildEnv => buildEnvOf(ctx(req), ticketPath(req), registry.desktopDb, specStateEffects(ctx(req)))
 /** The chain of a card that went to the trash, or came back, goes on without its Spec, or counts it again. */
 function tellItsChain(context: ReturnType<ProjectRoutesDeps['ctx']>, env: BuildEnv, id: number): void {
   const chain = chainOf(env, id)
@@ -32,7 +30,7 @@ function tellItsChain(context: ReturnType<ProjectRoutesDeps['ctx']>, env: BuildE
  * a card that is not on the board. Brought back, its Spec is stopped, with its work where it was.
  */
 export function trashTicket(deps: ProjectRoutesDeps, req: Request, id: number): ReturnType<typeof softDeleteTicket> {
-  const context = deps.ctx(req), author = changeAuthor(req), env = envOf(deps, req)
+  const context = deps.ctx(req), author = changeAuthor(req), env = envOfRequest(deps, req)
   const stopped = onBoard(env)({ id }) ? stopFirst(context, env, author, id, CARD_DELETED) : undefined
   if (stopped) announceSpec(context, env, stopped)
   const result = softDeleteTicket(author, env.ticketStorePath, id)
@@ -42,7 +40,7 @@ export function trashTicket(deps: ProjectRoutesDeps, req: Request, id: number): 
 /** It comes back to the board, and to its place in its chain. */
 export function restoreCard(deps: ProjectRoutesDeps, req: Request, id: number): ReturnType<typeof restoreTicket> {
   const result = restoreTicket(changeAuthor(req), deps.ticketPath(req), id)
-  if (result && !result.alreadyLive) tellItsChain(deps.ctx(req), envOf(deps, req), id)
+  if (result && !result.alreadyLive) tellItsChain(deps.ctx(req), envOfRequest(deps, req), id)
   return result
 }
 

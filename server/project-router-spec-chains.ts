@@ -5,7 +5,6 @@
 //
 // Answers: 200/201 done; 404 no such chain or Spec; 409 refused, with the reason.
 
-import { specStateEffects } from './spec-state-effects'
 import type { Request, Response } from 'express'
 import { SpecChainError, type SpecChain } from './modules/specs/domain/spec-chain'
 import { SpecRecordError } from './modules/specs/domain/spec-record'
@@ -16,17 +15,17 @@ import { startPlanAutoCheck, stopPlanAutoCheck } from './modules/harness/runtime
 import { intentReaderDeps } from './intent-reader-deps'
 import { commandsToAccept } from './modules/harness/runtime/launch-commands'
 import { withTurn } from './modules/harness/runtime/start-build'
-import { acceptShownCommands, answerMerge, buildEnvOf, mergePortsFor } from './project-router-tickets-build'
+import { acceptShownCommands, answerMerge, envOfRequest, mergePortsFor } from './project-router-tickets-build'
 import { stopFirst } from './project-router-tickets-shared'
 import { chainMergeView, mergeChain, resolveChain } from './modules/harness/runtime/spec-merge'
 import { DEFAULT_WAIT_MS, chainJobs, startOrJoin } from './modules/harness/runtime/running-jobs'
 import type { LocalTicket, SpecChainUpdatedMessage, SpecRecordUpdatedMessage, TicketUpdatedMessage } from './types'
-import type { ProjectRoutesDeps } from './project-router-helpers'
+import { bodyOf, type ProjectRoutesDeps } from './project-router-helpers'
 import { changeAuthor, onlyPersonHere } from './caller'
 
 export function registerSpecChainRoutes(deps: ProjectRoutesDeps): void {
-  const { router, ctx, ticketPath, registry } = deps
-  const envOf = (req: Request) => buildEnvOf(ctx(req), ticketPath(req), registry.desktopDb, specStateEffects(ctx(req)))
+  const { router, ctx, registry } = deps
+  const envOf = (req: Request) => envOfRequest(deps, req)
   const fail = (res: Response, error: unknown, what: string): void => {
     if (error instanceof SpecNotFoundError) { res.status(404).json({ error: 'spec_not_found' }); return }
     if (error instanceof SpecChainError || error instanceof SpecRecordError) { res.status(error.code.startsWith('unknown') ? 404 : 409).json({ error: error.code, detail: error.message, ...(error.details ? { details: error.details } : {}) }); return }
@@ -51,7 +50,6 @@ export function registerSpecChainRoutes(deps: ProjectRoutesDeps): void {
     broadcast(message)
   }
   const chainId = (req: Request): string => String(req.params.chainId)
-  const body = (req: Request): Record<string, unknown> => req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : {}
 
   // GET /:projectId/spec-chains: every chain of the project, with each of its Specs and how far it is.
   router.get('/:projectId/spec-chains', (req: Request, res: Response) => {
@@ -71,7 +69,7 @@ export function registerSpecChainRoutes(deps: ProjectRoutesDeps): void {
   // POST /:projectId/spec-chains { name, specs: [id…], conversationId?, engine?: { provider, model?, effort? } }
   router.post('/:projectId/spec-chains', (req: Request, res: Response) => {
     try {
-      const input = body(req)
+      const input = bodyOf(req)
       const chain = createChain(envOf(req), { name: input.name, specs: input.specs, engine: input.engine, ...(typeof input.conversationId === 'string' && input.conversationId ? { conversationId: input.conversationId } : {}) })
       announce(req, chain)
       res.status(201).json({ chain: chainView(envOf(req), chain) })
@@ -80,7 +78,7 @@ export function registerSpecChainRoutes(deps: ProjectRoutesDeps): void {
   // PUT /:projectId/spec-chains/:chainId { name?, specs?, engine? }: only what is sent changes. `specs` is the whole order.
   router.put('/:projectId/spec-chains/:chainId', (req: Request, res: Response) => {
     try {
-      const input = body(req)
+      const input = bodyOf(req)
       const chain = updateChain(envOf(req), chainId(req), { ...(input.name !== undefined ? { name: input.name } : {}), ...(input.specs !== undefined ? { specs: input.specs } : {}), ...(input.engine !== undefined ? { engine: input.engine } : {}) })
       announce(req, chain)
       res.json({ chain: chainView(envOf(req), chain) })
@@ -101,7 +99,7 @@ export function registerSpecChainRoutes(deps: ProjectRoutesDeps): void {
     const spent = ctx(req).dailyBudgetRejection?.()
     if (spent) { res.status(409).json(spent); return }
     try {
-      const input = body(req)
+      const input = bodyOf(req)
       const rules = input.rules && typeof input.rules === 'object' && !Array.isArray(input.rules) ? input.rules as Record<string, unknown> : undefined
       const env = envOf(req), id = chainId(req)
       loadChain(env, id)
@@ -136,7 +134,7 @@ export function registerSpecChainRoutes(deps: ProjectRoutesDeps): void {
   router.post('/:projectId/spec-chains/:chainId/merge', async (req: Request, res: Response) => {
     try {
       const env = envOf(req), id = chainId(req), ports = mergePortsFor(ctx(req).project, registry.desktopDb)
-      const wait = body(req).waitMs
+      const wait = bodyOf(req).waitMs
       const answer = await startOrJoin(`${chainJobs(ctx(req).project.id, id)}merge`, () => mergeChain(env, id, ports), typeof wait === 'number' && Number.isFinite(wait) && wait >= 0 ? wait : DEFAULT_WAIT_MS)
       if (answer.running) { res.status(202).json({ running: true, elapsedMs: answer.elapsedMs }); return }
       answerMerge(res, answer.value, change => announceSpec(req, change))

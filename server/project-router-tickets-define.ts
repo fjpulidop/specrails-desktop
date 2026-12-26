@@ -25,9 +25,8 @@ import { loadSpec, type SpecChange, type SpecRecordsEnv } from './modules/specs/
 import { typedOnCard } from './person-words'
 import type { ProjectRoutesDeps } from './project-router-helpers'
 import { getProjectRepositories } from './project-repositories'
-import { buildEnvOf, whyNotBuildable } from './project-router-tickets-build'
+import { envOfRequest, whyNotBuildable } from './project-router-tickets-build'
 import { announceSpec, requireParsedTicketIdParam, specFailure as fail } from './project-router-tickets-shared'
-import { specStateEffects } from './spec-state-effects'
 import type { LocalTicket, SpecChainUpdatedMessage, TicketCreatedMessage } from './types'
 
 /** What it shares with the other routes of a Spec's record. */
@@ -43,7 +42,7 @@ export function readingPortsOf({ ctx, registry }: ProjectRoutesDeps, req: Reques
 }
 
 export function registerDefiningRoutes(deps: ProjectRoutesDeps, { envOf, view }: RecordRoutes): void {
-  const { router, ctx, ticketPath, registry } = deps
+  const { router, ctx, registry } = deps
   const standing = (req: Request, { record, missing, marks, read, usage }: IntentStanding) => ({ ...view(req, record, true), missing, marks, read, ...(usage ? { usage } : {}) })
   /** The person's words that a call of their mission's agent brings, when they wrote them after an Intent was last put in front of them, or on its card, and which Intents are not of that mission. */
   const wordsIn = (req: Request, words: unknown): Pick<PresentedFrom, 'said' | 'isOutside'> => {
@@ -71,7 +70,7 @@ export function registerDefiningRoutes(deps: ProjectRoutesDeps, { envOf, view }:
     const { conversationId: named, by, spec, step, steps, plan, words, check: _check, ...input } = (req.body ?? {}) as Record<string, unknown>
     try {
       const context = ctx(req), { broadcast, ticketWatcher, project } = context, timestamp = (): string => new Date().toISOString()
-      const env = buildEnvOf(context, ticketPath(req), registry.desktopDb, specStateEffects(context)), author = changeAuthor(req), conversationId = typeof named === 'string' && named ? named : undefined
+      const env = envOfRequest(deps, req), author = changeAuthor(req), conversationId = typeof named === 'string' && named ? named : undefined
       const onStored = (change: SpecChange, created: boolean): void => {
         if (created) {
           ticketWatcher.notifyDesktopWrite(change.revision)

@@ -6,13 +6,12 @@
  * while the Spec is the one of the preview, and what is taken out cannot be put back.
  */
 import type { ProjectRow } from '../../../desktop-db'
-import { McpApiError } from '../../tools/types'
 import { cloudOf, elsewhereHold, minute } from '../core/cloud'
 import { personOnly } from '../core/person-only'
 import { shortHash } from '../core/canonical'
 import type { ConfirmClass } from '../core/decision-state'
 import { PreviewOutdated, V2ToolError, result } from '../core/envelope'
-import { api } from '../core/loopback'
+import { api, refusalCode } from '../core/loopback'
 import { formatRef, type Ref } from '../core/refs'
 import type { PreviewInput, V2CallContext } from '../core/registry'
 import { asRecord, type Row } from '../core/text'
@@ -34,7 +33,6 @@ const LINE = ['/computer/name', '/changed', '/ref']
 
 const fieldsOf = (ctx: V2CallContext, value: unknown): string => [...new Set((Array.isArray(value) ? value : []).filter((field) => FIELDS.includes(field)).map((field) => ctx.v2.t(`specs.field.${String(field)}`)))].join(', ')
 const whenOf = (line: unknown): string => (minute(String(asRecord(line).at ?? '')) ?? '').replace('T', ' ').replace('Z', ' UTC')
-const codeOf = (error: unknown): string => error instanceof V2ToolError && error.cause instanceof McpApiError ? String(asRecord(error.cause.data).error ?? '') : ''
 
 /** The mark of what this call showed the person: `ctx.v2` is made for each one. */
 const shownOf = new WeakMap<object, string>()
@@ -53,7 +51,7 @@ export function specHistoryOps(target: Target) {
   const asNew = (args: Row): boolean => optionsOf(args).asNew === true
   /** A refusal of the history, in the words of the app. */
   const inWords = (ctx: V2CallContext, error: unknown): unknown => {
-    const code = codeOf(error)
+    const code = refusalCode(error)
     return error instanceof V2ToolError && REFUSALS.includes(code) ? new V2ToolError(error.code, ctx.v2.t(`specs.refused.version.${code}`)) : error
   }
   const ask = async (ctx: V2CallContext, method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown): Promise<Row> => {
@@ -124,7 +122,7 @@ export function specHistoryOps(target: Target) {
       return result({ ref: made ?? ref, ...(made ? { from: ref } : {}), version, way: body.way, changes: body.changes, jira: body.jira }, { summary: made ? t('specs.summary.version_new', { ref: made, from: ref }) : t('specs.summary.brought_back', { ref }) })
     } catch (error) {
       // It is not what the person said yes to any more: they are asked with what there is now.
-      throw codeOf(error) === 'changed-since' ? new PreviewOutdated() : inWords(ctx, error)
+      throw refusalCode(error) === 'changed-since' ? new PreviewOutdated() : inWords(ctx, error)
     }
   }
   return { preview, handler: (ctx: V2CallContext, args: Row, op: HistoryOp): Promise<unknown> => op === 'history' ? read(ctx, args) : write(ctx, args, op) }

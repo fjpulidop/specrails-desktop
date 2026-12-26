@@ -7,7 +7,6 @@
  * front, names it (`seen`) and finds the same one in the preview.
  */
 import type { ProjectRow } from '../../../desktop-db'
-import { McpApiError } from '../../tools/types'
 import type { McpTier } from '../../mcp-tiers'
 import { shortHash } from '../core/canonical'
 import { personOnly } from '../core/person-only'
@@ -15,7 +14,7 @@ import { commandLines, leftOut, leftWaiting } from '../core/commands-elsewhere'
 import { bindingArgs } from '../core/confirm'
 import type { ConfirmClass } from '../core/decision-state'
 import { PreviewOutdated, V2ToolError, oneLine, result, type ResultMeta, type V2Result } from '../core/envelope'
-import { api } from '../core/loopback'
+import { api, refusalCode } from '../core/loopback'
 import { formatRef, type Ref } from '../core/refs'
 import type { PreviewInput, V2CallContext } from '../core/registry'
 import { asRecord, type Row } from '../core/text'
@@ -45,7 +44,6 @@ const rows = (value: unknown): Row[] => Array.isArray(value) ? value.map(asRecor
 const lines = (value: unknown): string[] => (Array.isArray(value) ? value : []).map((item) => said(item))
 /** The Intent's own words, on one line and whole: they are what the person says yes to. */
 const said = (value: unknown): string => oneLine(neutralize(String(value ?? '')), 2_000)
-const codeOf = (error: unknown): string => error instanceof V2ToolError && error.cause instanceof McpApiError ? String(asRecord(error.cause.data).error ?? '') : ''
 
 /** What this call showed the person: `ctx.v2` is made for each one. `told`: what had to be decided first was in it. */
 const shownOf = new WeakMap<object, { version: string; told: boolean }>()
@@ -74,7 +72,7 @@ export function specAgreeOps(target: Target, views: AgreeViews) {
   const seenBy = (args: Row): string | undefined => { const { seen } = optionsOf(args); return typeof seen === 'string' && seen ? seen : undefined }
   /** A refusal of a yes, in the person's words, with what it is about. */
   const inWords = (ctx: V2CallContext, what: keyof typeof REFUSALS, error: unknown): unknown => {
-    const code = codeOf(error)
+    const code = refusalCode(error)
     if (!(error instanceof V2ToolError) || !REFUSALS[what].includes(code)) return error
     const about = code === 'to-decide' ? [needsIn(ctx, asRecord(error.extra.needs))] : code === 'not-sufficient' ? lines(error.extra.details) : []
     const worded = new V2ToolError(error.code, [ctx.v2.t(`specs.refused.${what}.${code}`), ...about].join(' '), error.extra)
@@ -98,7 +96,7 @@ export function specAgreeOps(target: Target, views: AgreeViews) {
     let body: Row
     try { body = await api(ctx, 'GET', `${path}/agree?${new URLSearchParams({ then, ...(seen ? { seen } : {}) }).toString()}`) } catch (error) {
       // Nothing of it waits for a yes: the call itself says how it stands.
-      if (codeOf(error) === 'not-an-intent') return { refs: [ref], version: `a${shortHash(bindingArgs(args))}`, nothingToAsk: true }
+      if (refusalCode(error) === 'not-an-intent') return { refs: [ref], version: `a${shortHash(bindingArgs(args))}`, nothingToAsk: true }
       throw inWords(ctx, 'agree', error)
     }
     const specs = rows(body.specs), needs = asRecord(body.needs), took = rows(body.took)
@@ -128,7 +126,7 @@ export function specAgreeOps(target: Target, views: AgreeViews) {
     let body: Row
     try { body = await api(ctx, 'POST', `${path}/agree`, { then, ...(seen ? { seen } : {}), ...(typeof options.press === 'string' && options.press ? { press: options.press } : {}), ...(decided ? { decided: true } : {}), ...(options.engine === undefined ? {} : { engine: options.engine }) }, AGREE_WAIT) } catch (error) {
       // It is not what they said yes to any more: they are asked with what there is now.
-      throw codeOf(error) === 'changed-since' && !seenBy(args) ? new PreviewOutdated() : inWords(ctx, 'agree', error)
+      throw refusalCode(error) === 'changed-since' && !seenBy(args) ? new PreviewOutdated() : inWords(ctx, 'agree', error)
     }
     const started = asRecord(body.started), notStarted = asRecord(body.notStarted), kept = asRecord(body.kept)
     // The same press again, once it was taken back or no longer held.
