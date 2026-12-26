@@ -12,6 +12,7 @@
   },
   "standing": {
     "queued": "開始待ち",
+    "starting": "開始中",
     "working": "単独で作業中",
     "delivering": "納品中",
     "ready": "納品の準備完了",

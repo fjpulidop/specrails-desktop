@@ -12,6 +12,7 @@
   },
   "standing": {
     "queued": "Wartet auf den Start",
+    "starting": "Startet",
     "working": "Arbeitet allein",
     "delivering": "Liefert",
     "ready": "Bereit zur Lieferung",

@@ -12,6 +12,7 @@
   },
   "standing": {
     "queued": "等待开始",
+    "starting": "正在开始",
     "working": "独自工作中",
     "delivering": "交付中",
     "ready": "可以交付",

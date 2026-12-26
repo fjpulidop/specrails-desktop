@@ -41,12 +41,12 @@ function MemberFacts({ projectId, rail }: { projectId: string; rail: RailRow }) 
   return <RailFacts rail={rail} lineBelow unseen={useLastSeen(useSpecTurnElsewhere(projectId, rail.id)) !== null} />
 }
 /** How one Spec of the chain stands, and the computer that has it when it is not the one that has the `chain`. */
-function MemberStanding({ projectId, member, chain }: { projectId: string; member: ChainMember; chain: BuildView | null }) {
+function MemberStanding({ projectId, member, chain, isStarting }: { projectId: string; member: ChainMember; chain: BuildView | null; isStarting: boolean }) {
   const elsewhere = useSpecTurnElsewhere(projectId, member.id), seen = useLastSeen(elsewhere)
   return (
     <>
       {/* How its rail stands says more than its state: "Delivered" while its checks are still watched would read as done. */}
-      <StandingPill state={member.state} standing={member.standing} seen={seen} quiet />
+      <StandingPill state={member.state} standing={member.standing} seen={seen} isStarting={isStarting} quiet />
       {elsewhere && elsewhere.computer.id !== chain?.computer.id && <BuiltElsewhereMark build={elsewhere} short />}
     </>
   )
@@ -87,7 +87,7 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
   // Held while its last Spec was being built, and that one finished: there is nothing left to launch.
   const isHeld = chain.state === 'held' && chain.standing !== 'done'
   const unsaved = chain.members.filter((member) => member.state === 'intent').length
-  const walking = chain.autoCheck?.state === 'running'
+  const walking = chain.autoCheck?.state === 'running', isStarting = !!chain.starting
   const stopped = chain.standing === 'stopped' ? current : undefined, asking = chain.standing === 'asks' ? current : undefined
 
   const open = (member: ChainMember): void => {
@@ -98,7 +98,7 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
   return (
     <section data-testid="spec-chain" data-chain-id={chain.id} data-chain-standing={chain.standing} className={cn('flex min-w-0 flex-col', className)}>
       <header tabIndex={-1} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 px-3 py-(--density-row-y) outline-none">
-        <RunStatePill state={unseen ? seen ? 'queued' : 'paused' : chainRunState(prClosed ? 'stopped' : chain.standing)} label={unseen ? seen ? tc('elsewhere.seen', { when: seen }) : t('standing.paused-network') : prClosed ? t('chain.prClosed.standing') : t(`chain.standing.${chain.standing}`)} quiet={chain.standing === 'checks'} data-testid="chain-standing" />
+        <RunStatePill state={isStarting ? 'working' : unseen ? seen ? 'queued' : 'paused' : chainRunState(prClosed ? 'stopped' : chain.standing)} label={isStarting ? t('standing.starting') : unseen ? seen ? tc('elsewhere.seen', { when: seen }) : t('standing.paused-network') : prClosed ? t('chain.prClosed.standing') : t(`chain.standing.${chain.standing}`)} quiet={chain.standing === 'checks'} data-testid="chain-standing" />
         {/* The name keeps room of its own: in a narrow column what follows it wraps under it. */}
         <h3 className="min-w-[7rem] flex-1 truncate text-strong text-foreground" title={chain.name} data-testid="chain-name">{chain.name}</h3>
         {/* A plan has nothing finished to count yet: it says how many Specs it holds. */}
@@ -118,7 +118,7 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
           </Button>
         )}
         {chain.state === 'draft' && (
-          <Button type="button" size="sm" disabled={busy !== null || chain.standing !== 'ready'} data-testid="chain-launch" onClick={() => setLaunching(true)}><Play className="mr-1.5 h-3.5 w-3.5" aria-hidden />{t('chain.launch')}</Button>
+          <Button type="button" size="sm" disabled={busy !== null || chain.standing !== 'ready' || isStarting} data-testid="chain-launch" onClick={() => setLaunching(true)}>{isStarting ? <Loader2 className="mr-1.5 h-3 w-3 animate-spin" aria-hidden /> : <Play className="mr-1.5 h-3.5 w-3.5" aria-hidden />}{t('chain.launch')}</Button>
         )}
         {/* Every Spec finished and Specrails has not closed the chain yet: there is nothing left to hold. */}
         {chain.state === 'running' && chain.standing !== 'done' && (
@@ -171,7 +171,7 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
                     <span className="num shrink-0 font-mono text-caption text-muted-foreground">#{member.id}</span>
                   </span>
                   <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 pl-6 text-caption text-muted-foreground">
-                    <MemberStanding projectId={projectId} member={member} chain={elsewhere} />
+                    <MemberStanding projectId={projectId} member={member} chain={elsewhere} isStarting={isStarting && member.id === chain.current} />
                     {/* On a rail: what it has done, as the rails list said it, so each Spec is said once. */}
                     {rail && member.waitsFor === undefined ? <MemberFacts projectId={projectId} rail={rail} /> : <>
                       {member.criteria.total > 0 && member.state !== 'intent' && member.state !== 'saved' && member.state !== 'discarded' && <span className="num shrink-0">{t('criteria.progress', { proven: member.criteria.proven, total: member.criteria.total })}</span>}

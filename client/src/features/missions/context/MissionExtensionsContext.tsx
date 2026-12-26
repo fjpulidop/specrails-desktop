@@ -102,6 +102,8 @@ export interface MissionLiveRun {
   panel?: ReactNode | null
   /** The panel opens on its own each time this token changes. */
   autoOpenToken?: string | null
+  /** The panel folds on its own each time this becomes another token: what they do with it is done, and it goes on in the conversation behind. */
+  autoFoldToken?: string | null
   /** Offer the card's declared primary on the strip even in a calm tone. */
   wantsPrimary?: boolean
   /** Polite announcement of the run's state (announced when it changes). */

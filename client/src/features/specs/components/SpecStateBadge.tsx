@@ -28,7 +28,8 @@ export function SpecStateBadge({ ticketId, status, className }: { ticketId: numb
   const projectId = getActiveProjectId(), summary = useSpecSummaries(projectId).get(ticketId)
   const seen = useLastSeen(useSpecTurnElsewhere(projectId, ticketId))
   const state = cardSpecState(status, summary)
-  const label = state === 'stopped' && summary?.stop ? t('board.stoppedBy', { rule: t(`rules.name.${summary.stop.rule}`) }) : state === 'building' && summary?.mode === 'alone' ? t('board.onRail') : t(`state.${state}`)
+  const isStarting = state === 'saved' && !!summary?.starting
+  const label = isStarting ? t('standing.starting') : state === 'stopped' && summary?.stop ? t('board.stoppedBy', { rule: t(`rules.name.${summary.stop.rule}`) }) : state === 'building' && summary?.mode === 'alone' ? t('board.onRail') : t(`state.${state}`)
   // It is lit only while the computer that builds it is seen.
-  return <RunStatePill state={state === 'building' && seen !== null ? 'queued' : specRunState(state)} label={<span className="truncate">{label}</span>} title={label} quiet className={cn('min-w-0 max-w-full shrink', className)} data-testid={`spec-state-badge-${ticketId}`} data-spec-state={state} />
+  return <RunStatePill state={isStarting ? 'working' : state === 'building' && seen !== null ? 'queued' : specRunState(state)} label={<span className="truncate">{label}</span>} title={label} quiet className={cn('min-w-0 max-w-full shrink', className)} data-testid={`spec-state-badge-${ticketId}`} data-spec-state={state} />
 }

@@ -12,6 +12,7 @@
   },
   "standing": {
     "queued": "Esperando para empezar",
+    "starting": "Empezando",
     "working": "Trabajando sola",
     "delivering": "Entregando",
     "ready": "Lista para entregar",

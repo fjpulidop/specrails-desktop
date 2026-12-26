@@ -109,7 +109,7 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
   // A Spec joins a chain, and leaves it, before any work on it: afterwards its work is part of the chain's branch.
   const untouched = record.state === 'intent' || record.state === 'saved'
   const inConversation = !!conversationId && record.conversationId === conversationId
-  const mode = record.mode ?? 'live'
+  const mode = record.mode ?? 'live', starting = record.state === 'saved' ? standing.summary.starting : undefined
   const links = deliveryLinks(record.delivery), isSomewhere = links.pullRequests.length > 0 || links.localBranches.length > 0
   // The row that merges it names its branch already.
   const branchNotes = record.state === 'delivered' && isSomewhere && !elsewhere && (!inChain || inChain.chain.standing === 'done') ? [] : links.localBranches
@@ -188,7 +188,7 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
               </div>
             )}
             <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-muted-foreground">
-              <StandingPill state={record.state} standing={standing.standing} seen={seen} isReady={!elsewhere && personTasks(standing)[0]?.kind === 'deliver'} quiet={standing.standing === 'watching-ci' || (record.state === 'building' && !standing.usage?.turnLive)} data-testid="spec-panel-state" />
+              <StandingPill state={record.state} standing={standing.standing} seen={seen} isStarting={!!starting} isReady={!elsewhere && personTasks(standing)[0]?.kind === 'deliver'} quiet={standing.standing === 'watching-ci' || (record.state === 'building' && !standing.usage?.turnLive)} data-testid="spec-panel-state" />
               {(record.state === 'building' || record.state === 'delivered') && record.mode && (
                 <span className="inline-flex items-center gap-1" data-testid="spec-panel-mode">{mode === 'alone' ? <TrainTrack className="h-3 w-3" aria-hidden /> : <UserRound className="h-3 w-3" aria-hidden />}{t(`mode.${mode}`)}</span>
               )}
@@ -253,15 +253,16 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
       )}
       {!elsewhere && record.state === 'saved' && (!chainOrder || chainOrder.kind === 'startsChain') && (
         <footer className={cn('flex flex-wrap items-center justify-end gap-2', leads ? IN_VIEW : 'border-t border-border pt-3')} data-testid="spec-panel-build">
-          <p className="mr-auto min-w-[12rem] flex-1 text-body text-muted-foreground">{chainOrder ? t('chain.startsChain', chainOrder) : t('build.prompt')}</p>
-          <Button type="button" variant="outline" size="sm" disabled={busy !== null} data-testid="spec-build-alone" onClick={() => setLaunch('launch')}><TrainTrack className="mr-1.5 h-3.5 w-3.5" aria-hidden />{t('build.alone')}</Button>
-          {leads ? (
-            <RunPrimaryButton primary={{ id: 'build-live', label: t('build.live'), kind: 'outward' }} disabled={busy !== null} data-testid="spec-build-live" onClick={startLive} className={PRIMARY_ACTION}>
-              {busy === 'live' ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden /> : <Play className="h-3.5 w-3.5" aria-hidden />}{t('build.live')}
+          {/* What they pressed stays there, at work, until it is being built: nothing of it is asked again. */}
+          {!starting && <p className="mr-auto min-w-[12rem] flex-1 text-body text-muted-foreground">{chainOrder ? t('chain.startsChain', chainOrder) : t('build.prompt')}</p>}
+          {starting !== 'live' && <Button type="button" variant="outline" size="sm" disabled={busy !== null || !!starting} data-testid="spec-build-alone" onClick={() => setLaunch('launch')}>{starting ? <Loader2 className="mr-1.5 h-3 w-3 animate-spin" aria-hidden /> : <TrainTrack className="mr-1.5 h-3.5 w-3.5" aria-hidden />}{t('build.alone')}</Button>}
+          {starting === 'alone' ? null : leads ? (
+            <RunPrimaryButton primary={{ id: 'build-live', label: t('build.live'), kind: 'outward' }} disabled={busy !== null || !!starting} data-testid="spec-build-live" onClick={startLive} className={PRIMARY_ACTION}>
+              {busy === 'live' || starting ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden /> : <Play className="h-3.5 w-3.5" aria-hidden />}{t('build.live')}
             </RunPrimaryButton>
           ) : (
-            <Button type="button" variant="outline" size="sm" disabled={busy !== null} data-testid="spec-build-live" onClick={startLive}>
-              {busy === 'live' ? <Loader2 className="mr-1.5 h-3 w-3 animate-spin" aria-hidden /> : <Play className="mr-1.5 h-3.5 w-3.5" aria-hidden />}{t('build.live')}
+            <Button type="button" variant="outline" size="sm" disabled={busy !== null || !!starting} data-testid="spec-build-live" onClick={startLive}>
+              {busy === 'live' || starting ? <Loader2 className="mr-1.5 h-3 w-3 animate-spin" aria-hidden /> : <Play className="mr-1.5 h-3.5 w-3.5" aria-hidden />}{t('build.live')}
             </Button>
           )}
         </footer>
