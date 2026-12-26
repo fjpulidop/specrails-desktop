@@ -303,7 +303,7 @@ describe('a chain another computer builds', () => {
     const answers: Array<(standing: 'working' | 'paused-network') => void> = []
     vi.stubGlobal('fetch', vi.fn((url: RequestInfo | URL) => String(url).endsWith('/spec-chains')
       ? new Promise<Response>((resolve) => { answers.push((standing) => resolve(new Response(JSON.stringify({ chains: [chainOf({ state: 'running', standing: 'working', current: 11, members: [member(11, 'building', { mode: 'alone', standing })] })] })))) })
-      : Promise.resolve(new Response('{}'))))
+      : Promise.resolve(new Response('{"records":[]}'))))
     const unseen = elsewhere({ chain: 'K1' }); unseen.computer.lastSeenAt = null
     cloudStore.apply(building(unseen))
     render(<KeptChain />)
