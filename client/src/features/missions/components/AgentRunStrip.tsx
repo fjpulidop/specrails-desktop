@@ -279,7 +279,9 @@ export function AgentRunStrip({ conversationId, projectId, inline }: AgentRunStr
     for (const entry of entries) {
       if (!entry.autoOpenToken || seenTokens.current.has(entry.autoOpenToken)) continue
       seenTokens.current.add(entry.autoOpenToken)
-      openPanel(entry.key, !isTextEntry(document.activeElement))
+      // It asks again because of what they are doing in it: they go on from where they are.
+      const active = document.activeElement
+      openPanel(entry.key, !isTextEntry(active) && !(openKey === entry.key && panelRef.current?.contains(active)))
       return
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the tokens

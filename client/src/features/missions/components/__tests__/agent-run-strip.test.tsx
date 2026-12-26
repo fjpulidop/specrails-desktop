@@ -282,6 +282,17 @@ describe('strip panel', () => {
       expect(panel()).toHaveAttribute('data-open', 'false')
     }
   })
+
+  it('one that asks again while they answer in it leaves them where they are', async () => {
+    const asks = (token: string) => [run('spec', 'Spec', 'decision', { autoOpenToken: token, panel: <><button>First</button><button>Second</button></> })]
+    await renderPanel(asks('asks:1'))
+    await waitFor(() => expect(panel()).toHaveFocus())
+    const second = within(panel()).getByRole('button', { name: 'Second' })
+    act(() => second.focus())
+    act(() => setRuns(asks('asks:2')))
+    await frames()
+    expect(second).toHaveFocus()
+  })
 })
 
 // ── The primary action the run's panel declares ───────────────────────────────
