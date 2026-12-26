@@ -83,12 +83,12 @@
       "deleted": "Deleted"
     },
     "fallback": {
-      "created": "This file was created while implementing this Spec.",
-      "modified": "This file was modified while implementing this Spec.",
-      "deleted": "This file was deleted while implementing this Spec.",
-      "createdNoSpec": "This file was created by an earlier AI job.",
-      "modifiedNoSpec": "This file was modified by an earlier AI job.",
-      "deletedNoSpec": "This file was deleted by an earlier AI job."
+      "created": "This file was created while building this Spec.",
+      "modified": "This file was modified while building this Spec.",
+      "deleted": "This file was deleted while building this Spec.",
+      "createdNoSpec": "This file was created by earlier AI work.",
+      "modifiedNoSpec": "This file was modified by earlier AI work.",
+      "deletedNoSpec": "This file was deleted by earlier AI work."
     },
     "explain": "Explain this change",
     "explaining": "Explaining…",
@@ -130,8 +130,8 @@
     "folderTouched_one": "{{count}} AI-touched file below this folder",
     "folderTouched_other": "{{count}} AI-touched files below this folder",
     "jobTitle": "Earlier job {{jobId}}",
-    "createdBySpec": "Created while implementing Spec #{{id}}",
-    "modifiedBySpec": "Modified while implementing Spec #{{id}}",
+    "createdBySpec": "Created while building Spec #{{id}}",
+    "modifiedBySpec": "Modified while building Spec #{{id}}",
     "latestTitleCreated": "The latest recorded AI change added this file",
     "latestTitleModified": "The latest recorded AI change modified this file",
     "latestTitleDeleted": "The latest recorded AI change deleted this file",

@@ -17,7 +17,7 @@ Sulla scheda puoi usare **Rinomina**, **Sposta su** o **Sposta giù** per una Sp
 
 - Ogni Spec viene costruita da sola da un nuovo agente che riceve solo quella Spec, nella propria conversazione.
 - La successiva parte quando quella prima è stata consegnata e i suoi controlli passano (o non ne ha). Non aspetta che tu unisca.
-- Tutte condividono lo stesso checkout e lo stesso branch, quindi nulla viene reinstallato tra l’una e l’altra. Tutto ciò che una Spec ha lasciato senza commit viene messo da parte su un branch suo prima che parta la successiva.
+- Tutte condividono la stessa copia e lo stesso branch, quindi nulla viene reinstallato tra l’una e l’altra. Tutto ciò che una Spec ha lasciato senza commit viene messo da parte su un branch suo prima che parta la successiva.
 - Ogni Spec passa il proprio cancello: le sue prove, una verifica di tutto e una revisione di ciò che ha cambiato.
 - Un solo computer costruisce l’intera catena. Per un progetto in un profilo nel cloud, [scegli quale](../cloud/3-ask-another-computer.md#where).
 

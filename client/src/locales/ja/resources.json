@@ -29,11 +29,11 @@
     "untitled": "無題のミッション"
   },
   "ports": {
-    "title": "Spec の作業コピーのポート",
+    "title": "Spec のチェックアウトのポート",
     "unsupported": "このシステムでは待ち受けポートを読み取れません。",
     "spec": "Spec #{{spec}} · {{project}}",
-    "unknownSpec": "Spec の作業コピー",
-    "squatting": "この作業コピーに割り当てられたポートで別のプロセスが待ち受けています",
+    "unknownSpec": "Spec のチェックアウト",
+    "squatting": "このチェックアウトに割り当てられたポートで別のプロセスが待ち受けています",
     "squattingShort": "別のプロセスが使用中",
     "confidence": {
       "cwd": "フォルダー",
@@ -41,9 +41,9 @@
       "none": "—"
     },
     "confidenceHint": {
-      "cwd": "作業フォルダーが Spec の作業コピー内にあります",
-      "command": "コマンドラインが Spec の作業コピーを指しています",
-      "none": "Spec の作業コピーから起動されていません"
+      "cwd": "作業フォルダーが Spec のチェックアウト内にあります",
+      "command": "コマンドラインが Spec のチェックアウトを指しています",
+      "none": "Spec のチェックアウトから起動されていません"
     }
   },
   "slots": {

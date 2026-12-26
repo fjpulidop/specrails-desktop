@@ -18,7 +18,7 @@ import { optionsOf } from './views'
 
 type RefusedCode = OwnershipErrorCode | typeof MISSION_ELSEWHERE | 'foreign-pull-request'
 const KEYS: Record<RefusedCode, string> = {
-  'built-elsewhere': 'core.refused.built_elsewhere', 'cloud-offline': 'core.refused.cloud_offline', 'cloud-not-ready': 'core.refused.cloud_not_ready', 'cloud-slow-down': 'core.refused.cloud_slow_down',
+  'built-elsewhere': 'core.refused.built_elsewhere', 'delivered-elsewhere': 'core.refused.delivered_elsewhere', 'cloud-offline': 'core.refused.cloud_offline', 'cloud-not-ready': 'core.refused.cloud_not_ready', 'cloud-slow-down': 'core.refused.cloud_slow_down',
   renumbered: 'core.refused.renumbered', 'earlier-work-elsewhere': 'core.refused.earlier_work_elsewhere',
   'mission-elsewhere': 'core.refused.mission_elsewhere',
   // The record of a Spec may have been written on another computer, and what it says of its pull request with it.
@@ -34,6 +34,8 @@ function bodyOf(error: unknown): { code: RefusedCode; detail: string; details: s
   return { code: body.error as RefusedCode, detail: text(body.detail, 300), details: (Array.isArray(body.details) ? body.details : []).map((item) => text(item, 200)), coming: body.coming === true }
 }
 export const isOwnershipRefusal = (error: unknown): boolean => bodyOf(error) !== null
+/** What merging it would answer, for whoever would ask for a yes first: nobody says yes to what will not be done. */
+export const deliveredElsewhere = (computer: string): McpApiError => new McpApiError('It was delivered from another computer.', 409, { error: 'delivered-elsewhere' satisfies OwnershipErrorCode, details: [computer] })
 
 /** What the call was about: its Spec, or the chain it names in options. */
 function subject(ctx: V2CallContext, args: Record<string, unknown>): { project: string; ref: string | null } | null {
@@ -59,13 +61,14 @@ export const addressOf = (said: unknown): string => typeof said === 'string' && 
 export async function explainOwnership(ctx: V2CallContext, args: Record<string, unknown>, error: unknown): Promise<unknown> {
   const body = bodyOf(error)
   if (!body) return error
-  const about = subject(ctx, args), [said = '', second = ''] = body.details, left = body.code === 'built-elsewhere' ? await leftWith(ctx, about?.ref) : null
+  const isDelivered = body.code === 'delivered-elsewhere', isTheirs = isDelivered || body.code === 'built-elsewhere'
+  const about = subject(ctx, args), [said = '', second = ''] = body.details, left = isTheirs ? await leftWith(ctx, about?.ref) : null
   // Where the answer puts a number, only a number: it ends in a call that the agent may make.
-  const first = body.code === 'built-elsewhere' || body.code === 'mission-elsewhere' || /^K?\d+$/.test(said) ? said.slice(0, 80) : ''
+  const first = isTheirs || body.code === 'mission-elsewhere' || /^K?\d+$/.test(said) ? said.slice(0, 80) : ''
   const profiles = (options: Record<string, unknown>, why: string, ref?: string): NextCall => ({ tool: 'specrails_projects', args: { action: 'profiles', ...(ref ? { ref } : {}), options }, why })
   const { confirm: _confirm, dryRun: _dryRun, ...same } = args, next: NextCall[] = []
-  if (body.code === 'built-elsewhere') {
-    if (about?.ref) next.push(profiles({ op: 'take_over' }, left ? 'Only if the person wants it here.' : 'Only if the person wants it here: the other computer stops.', about.ref))
+  if (isTheirs) {
+    if (about?.ref) next.push(profiles({ op: 'take_over' }, left ? 'Only if the person wants it here.' : isDelivered ? 'Only if the person wants to go on with it here: then it is merged on this computer.' : 'Only if the person wants it here: the other computer stops.', about.ref))
     next.push(profiles({ op: 'list' }, 'What each computer is building.'))
   } else if (body.code === 'mission-elsewhere') {
     const mission = parseRef(args.ref)

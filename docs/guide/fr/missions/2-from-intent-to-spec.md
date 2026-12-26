@@ -62,7 +62,7 @@ Ce qu'il a réglé se trouve à la fin de la carte, sous **Auto Check**. S'il y 
 
 ## Petits changements
 
-Quand l'agent voit qu'il y a peu à faire, la carte indique **Petit changement** et elle est plus courte, avec le reste sous **Détails**. Il est lu une fois et construit avec moins de cérémonie, mais avec les mêmes garanties : son propre checkout, une preuve pour chaque critère, une revue indépendante et une pull request. **Y regarder de plus près** le traite comme n'importe quel autre.
+Quand l'agent voit qu'il y a peu à faire, la carte indique **Petit changement** et elle est plus courte, avec le reste sous **Détails**. Il est lu une fois et construit avec moins de cérémonie, mais avec les mêmes garanties : sa propre copie, une preuve pour chaque critère, une revue indépendante et une pull request. **Y regarder de plus près** le traite comme n'importe quel autre.
 
 ## Un plan de plusieurs Specs
 

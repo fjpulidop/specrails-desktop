@@ -209,9 +209,9 @@ describe('glossary: a thing has one name, wherever it is told', () => {
 
   /** What several places tell with a key of their own: menus, headings, the palette, Settings. */
   const NAMES = [
-    'Agent environment', 'All-projects analytics', 'Analytics', 'App-wide daily limit', 'Board', 'Constraints', 'Docs', 'Epic', 'Integration branch', 'Integrations',
+    'About', 'Agent environment', 'All-projects analytics', 'Analytics', 'App-wide daily limit', 'Board', 'Browser capture', 'Check for updates', 'Constraints', 'Docs', 'Epic', 'Integration branch', 'Integrations',
     'Labels', 'New Spec', 'Open inbox', 'Open questions', 'Out of scope', 'Outcome', 'Plugins', 'Problem', 'Project rules', 'Project settings', 'Recently deleted',
-    'Replay tour', 'Repositories', 'Restore', 'Retry', 'Settings', 'Spend limits', 'Sub-agents', 'Try again', 'Verification commands',
+    'Replay tour', 'Repositories', 'Restore', 'Retry', 'Settings', 'Spend limits', 'Sub-agents', 'Subscription usage', 'Try again', 'Verification commands',
   ]
   it.each(LANGS.slice(1))('%s: what has one name in English has one name', lang => {
     const translated = texts(lang), named = [...texts('en')]
@@ -241,13 +241,13 @@ describe('glossary: a thing has one name, wherever it is told', () => {
   const SMALL_SPEC = /(?<![@`/])\bspecs?\b(?![:`/])/
   const ANOTHER_NAME: Record<string, RegExp[]> = {
     en: [SMALL_SPEC, /\bcomposer\b/i, /\bintegrat\w+ locally\b/i],
-    es: [SMALL_SPEC, /\bcompositor\b/i, /\btel[eé]fonos?\b/i, /\bsub-agentes?\b/i, /\bintegrar?\w* en local\b/i],
-    fr: [SMALL_SPEC, /\bzone de saisie\b/i, /\bint[ée]gr\w+ (en local|localement)\b/i, /\blimites? de dépenses\b/i],
-    de: [/\bHandys?\b|\bSmartphones?\b/, /\bRepositories\b/, /\bThemes?\b/, /Integrations(zweig|branch)/, /\bPull-Requests?\b(?!-)/, /\bTurns?\b/, /\blokal\w* integrier/i],
-    pt: [SMALL_SPEC, /\bcompositor\b/i, /\btelefones?\b/i, /\bramos?\b/i, /\bbrowsers?\b/i, /\bsub-agentes?\b/i, /\bachados?\b/i, /\blimites? de gastos\b/i, /\bintegrar?\w* localmente\b/i],
-    it: [SMALL_SPEC, /\bcampo di scrittura\b/i, /\bsotto-agent/i, /\bram[oi]\b/i, /\bbacheca\b/i, /\bintegra\w* in locale\b/i],
-    zh: [/回合/, /\brails?\b/, /本地集成/],
-    ja: [/仕様/, /メッセージ欄/, /ローカル(に)?統合/],
+    es: [SMALL_SPEC, /\bcheckouts?\b/i, /\bcompositor\b/i, /\btel[eé]fonos?\b/i, /\bsub-agentes?\b/i, /\bintegrar?\w* en local\b/i],
+    fr: [SMALL_SPEC, /\bcheckouts?\b/i, /\bzone de saisie\b/i, /\bint[ée]gr\w+ (en local|localement)\b/i, /\blimites? de dépenses\b/i],
+    de: [/\bCheckouts?\b/, /\bHandys?\b|\bSmartphones?\b/, /\bRepositories\b/, /\bThemes?\b/, /Integrations(zweig|branch)/, /\bPull-Requests?\b(?!-)/, /\bTurns?\b/, /\blokal\w* integrier/i],
+    pt: [SMALL_SPEC, /\bcheckouts?\b/i, /\bcompositor\b/i, /\btelefones?\b/i, /\bramos?\b/i, /\bbrowsers?\b/i, /\bsub-agentes?\b/i, /\bachados?\b/i, /\blimites? de gastos\b/i, /\bintegrar?\w* localmente\b/i],
+    it: [SMALL_SPEC, /\bcheckouts?\b/i, /\bcampo di scrittura\b/i, /\bsotto-agent/i, /\bram[oi]\b/i, /\bbacheca\b/i, /\bimpegno\b/i, /\bintegra\w* in locale\b/i],
+    zh: [SMALL_SPEC, /检出/, /回合/, /\brails?\b/, /本地集成/],
+    ja: [SMALL_SPEC, /作業コピー/, /仕様/, /メッセージ欄/, /推論(の強[度さ]|レベル)/, /ローカル(に)?統合/],
   }
   it.each(LANGS)('%s: nothing goes back to a name that it had', lang => {
     const inApp = ANOTHER_NAME[lang]!.flatMap(name => offenders(lang, name, () => false))

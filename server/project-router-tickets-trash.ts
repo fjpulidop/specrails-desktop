@@ -5,11 +5,9 @@
 // ticket id, and before the two-segment DELETE routes it would shadow.
 
 import type { Request, Response } from 'express'
-import { getAgentChatManager } from './modules/missions/runtime/agent-chat-registry'
 import type { BuildEnv } from './modules/harness/runtime/build-service'
 import { chainOf } from './modules/harness/runtime/chain-service'
-import { CARD_DELETED, stopByHand } from './modules/harness/runtime/stop-build'
-import { readSpecRecord } from './modules/specs/runtime/spec-record-store'
+import { CARD_DELETED } from './modules/harness/runtime/stop-build'
 import { onBoard } from './modules/specs/runtime/spec-records'
 import { softDeleteTicket, restoreTicket, listTrashedTickets, purgeTrashedTicket, TRASH_RETENTION_DAYS, TRASH_RETENTION_MS } from './modules/specs/runtime/ticket-trash'
 import { finalizeTrashedTicket, purgeProjectTrash } from './modules/specs/runtime/ticket-trash-service'
@@ -17,7 +15,7 @@ import type { TicketCreatedMessage } from './types'
 import { attachmentManager } from './attachment-manager'
 import { announceChain } from './person-acts-host'
 import { buildEnvOf } from './project-router-tickets-build'
-import { announceSpec, refusedElsewhere, requireTicketIdParam } from './project-router-tickets-shared'
+import { announceSpec, refusedElsewhere, requireTicketIdParam, stopFirst } from './project-router-tickets-shared'
 import type { ProjectRoutesDeps } from './project-router-helpers'
 import { specStateEffects } from './spec-state-effects'
 import { changeAuthor } from './caller'
@@ -35,9 +33,8 @@ function tellItsChain(context: ReturnType<ProjectRoutesDeps['ctx']>, env: BuildE
  */
 export function trashTicket(deps: ProjectRoutesDeps, req: Request, id: number): ReturnType<typeof softDeleteTicket> {
   const context = deps.ctx(req), author = changeAuthor(req), env = envOf(deps, req)
-  if (readSpecRecord(env.projectHome, id)?.state === 'building' && onBoard(env)({ id })) {
-    announceSpec(context, env, stopByHand(author, env, context.project.id, id, conversationId => { getAgentChatManager()?.abort(conversationId) }, CARD_DELETED))
-  }
+  const stopped = onBoard(env)({ id }) ? stopFirst(context, env, author, id, CARD_DELETED) : undefined
+  if (stopped) announceSpec(context, env, stopped)
   const result = softDeleteTicket(author, env.ticketStorePath, id)
   if (result && !result.alreadyTrashed) tellItsChain(context, env, id)
   return result

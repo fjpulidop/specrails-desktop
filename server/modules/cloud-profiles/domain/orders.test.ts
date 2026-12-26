@@ -93,6 +93,17 @@ describe('what says that it was seen', () => {
     for (const other of [seenToLaunch({ ...chain, state: 'held' }, [spec, spec], rules), seenToLaunch({ ...chain, specs: [17, 16] }, [spec, spec], rules), seenToLaunch({ ...chain, createdAt: 'd' }, [spec, spec], rules), seenToLaunch(chain, [spec, { ...spec, record: { ...record, rules: {} } }], rules)]) expect(other).not.toBe(now)
     expect(seenToHold(chain)).not.toBe(seenToHold({ ...chain, state: 'running' }))
   })
+  it('is also written as a page of the phone does that was open since before a Spec said all that it says now', () => {
+    const full = { ...spec, record: { ...record, criteria: [{ ...record.criteria[0], shown: 'A test' }], openQuestions: [{ question: 'Who pays?', answer: 'The shop', options: [{ text: 'The shop', recommended: true }], changes: 'The fee', settledBy: 'person' }],
+      decisions: [{ id: 'D1', text: 'In cents', reason: 'No rounding', at: 't', by: 'agent', defining: true }], seeing: 'Pay with a card', completes: 'The receipt', careful: ['Prices are cents'] } }
+    // To the letter: that page is never changed.
+    const told = '{"criteria":[{"id":"C1","kind":"checkable","text":"It pays"}],"labels":["a"],"openQuestions":[{"answer":"The shop","changes":"The fee","options":[{"recommended":true,"text":"The shop"}],"question":"Who pays?","settledBy":"person"}],"outcome":"o","problem":"p","title":"Pay"},{"budget":{"minutes":60,"spendUsd":null}}'
+    expect(seenToStart(full, rules, true)).toBe(`["specrails start",${told},"saved",null,{"budget":{"minutes":240,"spendUsd":null}}]`)
+    expect(seenToLaunch(chain, [full], rules, true)).toBe(`["specrails launch","K1","c","draft",[16,17],[[${told}]],{"budget":{"minutes":240,"spendUsd":null}}]`)
+    expect(seenToStart(full, rules)).not.toBe(seenToStart(full, rules, true))
+    // Of one that says nothing of that, both write the same.
+    expect([seenToStart(spec, rules, true), seenToLaunch(chain, [spec, spec], rules, true)]).toEqual([seenToStart(spec, rules), seenToLaunch(chain, [spec, spec], rules)])
+  })
   it('what was asked: a change, what was verified with what blocks it, and a card', () => {
     expect(seenToAnswer({ id: 'A1', after: 'x' })).not.toBe(seenToAnswer({ id: 'A1', after: 'y' }))
     expect(seenToDeliver('h', ['R2', 'R1'])).toBe(seenToDeliver('h', ['R1', 'R2']))

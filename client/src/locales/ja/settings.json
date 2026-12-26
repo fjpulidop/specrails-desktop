@@ -53,7 +53,7 @@
     "platformTour": "プラットフォームツアー",
     "platformTourDescription": "ミッションとボードのガイドツアーをもう一度見ます。",
     "replayTour": "ツアーをもう一度見る",
-    "infoHeading": "情報",
+    "infoHeading": "概要",
     "infoPort": "ポート",
     "infoProjects": "プロジェクト",
     "infoDb": "データベース",
@@ -71,7 +71,7 @@
   },
   "webhooks": {
     "heading": "アウトバウンド Webhook",
-    "description": "Desktop のイベントを外部ツール（Slack、Zapier、CI/CD）に通知します。シークレットが設定されている場合、リクエストは <code>X-Specrails-Signature</code> で署名されます。",
+    "description": "Spec の状態が変わったときに、チームのチャットや CI などのほかのツールへ知らせます。シークレットがある場合、リクエストは <code>X-Specrails-Signature</code> で署名されます。",
     "disable": "無効化",
     "enable": "有効化",
     "sendTestPing": "テスト ping を送信",
@@ -98,8 +98,8 @@
   },
   "terminal": {
     "title": "ターミナルパネル",
-    "desktopDescription": "プロジェクト別のオーバーライドがない限り、すべてのプロジェクトに適用される Desktop 全体のデフォルトです。",
-    "projectDescription": "ターミナルパネルのプロジェクト別オーバーライド。Desktop のデフォルトを継承するには、フィールドを変更しないでください。",
+    "desktopDescription": "すべてのプロジェクトのデフォルトです。プロジェクトごとの設定で変更できます。",
+    "projectDescription": "このプロジェクトだけのターミナル設定です。変えない項目は Desktop のデフォルトに従います。",
     "fontFamily": "フォントファミリー",
     "fontSize": "フォントサイズ（{{min}}–{{max}}）",
     "renderMode": "レンダリングモード",
@@ -114,7 +114,7 @@
     "unsavedChanges": "未保存の変更",
     "clearOverride": "オーバーライドをクリア",
     "clear": "クリア",
-    "inheritingDefault": "Desktop のデフォルトを継承中",
+    "inheritingDefault": "Desktop のデフォルトに従います",
     "nothingToSave": "保存する変更はありません",
     "saved": "ターミナル設定を保存しました"
   },
@@ -122,7 +122,7 @@
     "heading": "Code セクション",
     "summaryLanguage": "要約の言語",
     "monthlyBudget": "月間上限（USD）",
-    "budgetHelper": "暦月ごとの `surface=file-summary` 支出上限。ユーザーが開始した再生成は上限を超えられます。"
+    "budgetHelper": "コードの説明に AI が 1 か月（暦月）で使える金額です。上限を超えると、説明を書く前に毎回確認します。"
   },
   "appearance": {
     "followSystem": "システムに合わせる",
@@ -251,7 +251,7 @@
   "updateChannel": {
     "heading": "アップデートチャネル",
     "loading": "チャネルを読み込み中…",
-    "scope": "Specrails Desktop と specrails-core フレームワークの両方に適用されます。",
+    "scope": "Specrails Desktop と Specrails Core の両方に適用されます。",
     "saved": "アップデートチャネル：{{channel}}",
     "saveFailed": "アップデートチャネルを変更できませんでした",
     "latest": {
@@ -278,7 +278,7 @@
   },
   "projectDialog": {
     "title": "{{name}} — 設定",
-    "description": "プロジェクト設定：プロンプト、ブランチ、環境、上限、エージェント監査、ルール、ターミナル。",
+    "description": "このプロジェクトのリポジトリ、エージェントの指示、チェック、ブランチ、環境、上限、ルール、ターミナル。",
     "nav": {
       "general": "一般",
       "agentInstructions": "エージェントの指示",
@@ -296,16 +296,16 @@
   },
   "integrationBranch": {
     "title": "統合ブランチ",
-    "description": "並列レールが分岐し、ドラフトのプルリクエストの対象となるブランチです。空欄にするとリポジトリのデフォルトブランチに自動解決されます。",
+    "description": "各 Spec の出発点で、そのプルリクエストの宛先にもなるブランチです。空欄ならリポジトリのデフォルトブランチを使います。",
     "placeholder": "自動（リポジトリのデフォルト）",
-    "resolved": "レールは <mono>{{branch}}</mono> から分岐します",
+    "resolved": "Spec は <mono>{{branch}}</mono> から始まります",
     "save": "ブランチを保存",
     "saved": "統合ブランチを保存しました",
     "saveFailed": "統合ブランチを保存できませんでした"
   },
   "worktreeEnv": {
-    "title": "Worktree 環境",
-    "description": "このプロジェクトが、自身の Spec をそれぞれのチェックアウトで実装するエージェントに渡す環境変数名を選びます。保存されるのは名前だけで、値はエージェントの起動時に読み取られます。デスクトッププロセスにない場合はログインシェルから復元します。",
+    "title": "Spec のチェックアウト内の環境変数",
+    "description": "このプロジェクトの Spec を実装するエージェントに渡す環境変数の名前を書きます。保存されるのは名前だけです。値はエージェントの起動時に読み取られ、Specrails の起動時になかったものはログインシェルから読み取られます。",
     "label": "環境変数",
     "placeholder": "NODE_AUTH_TOKEN",
     "helper": "Enter または追加を押します。カンマやスペース区切りで複数の名前を貼り付けられます。",
@@ -313,8 +313,8 @@
     "empty": "このプロジェクト固有の変数はまだ設定されていません。",
     "remove": "{{name}} を削除",
     "save": "環境を保存",
-    "saved": "Worktree 環境を保存しました",
-    "saveFailed": "Worktree 環境を保存できませんでした",
+    "saved": "環境変数を保存しました",
+    "saveFailed": "環境変数を保存できませんでした",
     "invalidName": "{{name}} は有効な環境変数名ではありません",
     "noValues": "ここには変数名だけを追加してください。KEY=value のシークレットは入力しないでください。",
     "status": {
@@ -438,7 +438,7 @@
     "rerun": "インベントリを再実行",
     "running": "インベントリ実行中…",
     "coreRequired": "インストール済みの Core はルールインベントリに対応していません。実行するには Core を更新してください。",
-    "missing": "インベントリはまだありません。実行すると、プロジェクトのゲートとルールが一覧表示されます。",
+    "missing": "インベントリはまだありません。実行すると、プロジェクトのチェックとルールが一覧表示されます。",
     "invalid": "ルールファイルを読み込めませんでした：{{message}}",
     "inventoryDone": "ルールインベントリを更新しました",
     "inventoryFailed": "ルールインベントリに失敗しました",
@@ -451,8 +451,8 @@
       "unclassified": "未分類"
     },
     "generatedAt": "{{date}} に生成",
-    "gates_other": "ゲート {{count}} 件",
-    "gatesHint": "検証コマンドが未設定の場合、単純なゲートコマンドが「検証コマンド」で最初に提案されます。",
+    "gates_other": "チェック {{count}} 件",
+    "gatesHint": "「検証コマンド」が空のときは、単純なものがそこで最初に提案されます。",
     "enforcedBy": "{{check}} により適用",
     "proposedCheck": "提案されたチェック：{{check}}",
     "createSpec": "Spec を作成",
@@ -464,7 +464,7 @@
       "empty": "文書化されたルールが見つかりませんでした。",
       "unknown": "ルールは分類されていません。"
     },
-    "gates_one": "ゲート {{count}} 件",
+    "gates_one": "チェック {{count}} 件",
     "dropped_one": "形式に合わない {{count}} 件の項目をスキップしました",
     "autoRunning": "セットアップ後のインベントリを実行中です。完了するとこの一覧が更新されます。",
     "lastRun": {
@@ -661,7 +661,7 @@
       "empty": "指示を書くか、「アプリ共通を使う」を選んでください。",
       "count": "{{count}} / {{max}} 文字"
     },
-    "scope": "次のミッションまたは Intent のターンから適用されます。権限、確認、Spec の関門を緩めることはありません。",
+    "scope": "次のミッションまたは Intent のターンから適用されます。権限や確認が緩むことはなく、コードの変更は引き続き Spec を通してのみ行われます。",
     "storage": "リポジトリの外に保存：",
     "updated": "{{when}} に更新",
     "save": "保存",

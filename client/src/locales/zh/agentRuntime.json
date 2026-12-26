@@ -93,7 +93,7 @@
   },
   "verification": {
     "title": "验证命令",
-    "hint": "可选。每次验证都会在 Spec 的检出副本中运行这些命令；由更改导致的失败会阻止交付。列表留空时，Specrails 使用在仓库中找到的检查，否则使用代理提出的检查。",
+    "hint": "可选。每次验证都会在 Spec 的工作副本中运行这些命令；由更改导致的失败会阻止交付。列表留空时，Specrails 使用在仓库中找到的检查，否则使用代理提出的检查。",
     "detect": "检测项目检查",
     "detecting": "检测中…",
     "detected": "已根据此项目已定义的检查填写。",
@@ -112,7 +112,7 @@
   },
   "setup": {
     "title": "环境准备命令",
-    "hint": "Core 在每次验证之前于仓库检出目录中运行的幂等命令（例如 `npx playwright install chromium`）。",
+    "hint": "Core 在每次验证之前于仓库的工作副本中运行的幂等命令（例如 `npx playwright install chromium`）。",
     "add": "添加准备命令",
     "invalidLine": "准备命令为空或引号未闭合：{{line}}",
     "repository": "仓库",
@@ -121,7 +121,7 @@
     "remove": "移除",
     "moveUp": "上移准备命令",
     "moveDown": "下移准备命令",
-    "empty": "没有准备命令。验证将直接在检出目录中运行。"
+    "empty": "没有准备命令。验证将直接在工作副本中运行。"
   },
   "waiting": {
     "title": "来自{{from}}的新命令",

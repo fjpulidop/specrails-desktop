@@ -240,6 +240,21 @@ describe('what arrives', () => {
     expect(arrivalOf(b.projectHome, 2)).toBeUndefined()
   })
 
+  it('an Intent that an earlier version answered is read whole, and is still what that computer wrote until somebody changes it here', () => {
+    const a = computer('ana'), b = computer('bea'), options = [{ text: 'The shop', recommended: true as const, criteria: [{ text: 'The shop pays the fee' }] }, { text: 'The customer' }]
+    a.ticket(1); writeSpecRecord(a.projectHome, record(1, { state: 'intent', openQuestions: [{ question: 'Who pays?', options }, { question: 'Until when?', changes: 'How long the button is there' }] }))
+    b.files.write('spec/1', spec(a, 1) as unknown as Json)
+    expect([spec(b, 1), readSpecRecord(b.projectHome, 1)!.openQuestions]).toEqual([spec(a, 1), readSpecRecord(a.projectHome, 1)!.openQuestions])
+    const theirs = spec(a, 1), there = { ...theirs, record: { ...theirs.record, openQuestions: [{ question: 'Who pays?', answer: 'The shop' }, { question: 'Until when?' }] } } as unknown as SpecDocument
+    b.files.write('spec/1', there as unknown as Json)
+    expect(spec(b, 1)).toEqual(there)
+    const read = readSpecRecord(b.projectHome, 1)!
+    expect(read.openQuestions).toMatchObject([{ options, answer: 'The shop', settledBy: 'person' }, { question: 'Until when?', changes: 'How long the button is there' }])
+    expect(read.criteria.at(-1)).toMatchObject({ text: 'The shop pays the fee' })
+    writeSpecRecord(b.projectHome, { ...read, outcome: 'Written here' })
+    expect(spec(b, 1).record).toMatchObject({ outcome: 'Written here', openQuestions: read.openQuestions, criteria: read.criteria })
+  })
+
   it('leaves what never travels as it was here', () => {
     const a = computer('ana'); workedIn(a)
     const known = a.files.read(none), document = structuredClone(known.get('spec/1')) as unknown as SpecDocument

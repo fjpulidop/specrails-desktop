@@ -1,20 +1,24 @@
 // Helpers shared by the ticket route registrars (project-router-tickets-*.ts):
 // repository-scope validation at every authoring boundary, ticket-id path
-// parameter guards with their historical 400 bodies, and how a Spec that could
-// not be changed, or that changed, is answered and told. Pure HTTP glue — no route
-// is registered here except the repository-scope middleware, which
-// registerTicketsRoutes installs first.
+// parameter guards with their historical 400 bodies, how a Spec that could
+// not be changed, or that changed, is answered and told, and how it follows its card.
+// Pure HTTP glue — no route is registered here except the repository-scope
+// middleware, which registerTicketsRoutes installs first.
 import type { Request, Response, NextFunction } from 'express'
 import { validateTicketRepositoryIds, RepositoryValidationError } from './project-repositories'
 import type { ProjectRoutesDeps } from './project-router-helpers'
 import { ownershipOf } from './modules/cloud-profiles/runtime/binding'
 import { OwnershipError, refuseElsewhere } from './modules/specs/domain/spec-ownership'
-import { SpecRecordError } from './modules/specs/domain/spec-record'
+import { SpecRecordError, type BoardStatus } from './modules/specs/domain/spec-record'
 import { SpecChainError } from './modules/specs/domain/spec-chain'
-import { SpecNotFoundError, type SpecChange } from './modules/specs/runtime/spec-records'
+import { SpecNotFoundError, followCard, type SpecChange, type SpecRecordsEnv } from './modules/specs/runtime/spec-records'
+import { readSpecRecord } from './modules/specs/runtime/spec-record-store'
+import type { ChangeAuthor } from './modules/specs/domain/spec-history'
 import { ToDecideError } from './modules/harness/runtime/agree-service'
 import { summaryOf } from './modules/harness/runtime/intent-shown'
 import { HarnessFailure } from './modules/harness/runtime/harness-failure'
+import { stopByHand, type StopCause } from './modules/harness/runtime/stop-build'
+import { getAgentChatManager } from './modules/missions/runtime/agent-chat-registry'
 import type { ProjectContext } from './project-registry'
 import type { LocalTicket, SpecRecordUpdatedMessage, TicketUpdatedMessage } from './types'
 
@@ -112,4 +116,20 @@ export function announceSpec({ broadcast, ticketWatcher, project }: ProjectConte
     broadcast({ type: 'ticket_updated', ticket: ticket as unknown as LocalTicket, projectId: project.id, timestamp } satisfies TicketUpdatedMessage)
   }
   broadcast({ type: 'spec_record_updated', projectId: project.id, ticketId: record.id, summary: summaryOf(env, record), timestamp } satisfies SpecRecordUpdatedMessage)
+}
+
+/**
+ * A Spec is given up, by its card or in its panel: what is being built for it stops first, as when the person stops it, and
+ * nobody goes on working for it. The stop, for whoever gave it up to tell: it is no news of its own when the Spec is discarded.
+ */
+export function stopFirst({ project }: ProjectContext, env: SpecRecordsEnv, author: ChangeAuthor, id: number, cause?: StopCause): SpecChange | undefined {
+  if (readSpecRecord(env.projectHome, id)?.state !== 'building') return undefined
+  return stopByHand(author, env, project.id, id, conversationId => { getAgentChatManager()?.abort(conversationId) }, cause)
+}
+/** A card moved by hand takes its Spec with it (`cardMoveFollows`). Whoever moved it tells of the card, with whatever else changed in it. */
+export function moveItsSpec(context: ProjectContext, env: SpecRecordsEnv, author: ChangeAuthor, id: number, status: BoardStatus): SpecChange {
+  if (status === 'cancelled') stopFirst(context, env, author, id)
+  const moved = followCard(author, env, id, status)
+  context.broadcast({ type: 'spec_record_updated', projectId: context.project.id, ticketId: id, summary: summaryOf(env, moved.record), timestamp: new Date().toISOString() } satisfies SpecRecordUpdatedMessage)
+  return moved
 }

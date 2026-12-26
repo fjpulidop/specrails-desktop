@@ -26,4 +26,4 @@ Hover over the receipt for its explanation. A later model response does not auto
 
 Type **/** at the start of the message box for commands: `/model`, `/effort`, `/plan`, `/compact` (or `/fresh`), `/interrupt`, `/steer`, `/queue`, `/cost` and `/help`. Any other text that starts with **/** is sent to the agent as you typed it. Type **@** to mention a file or a Spec: `@spec:` and `@file:` narrow the list, and the letters only need to be in order (`@agcomp` finds `AgentComposer.tsx`).
 
-While the agent works, each tool call appears as a row with its duration; select it to see the whole input and output. File edits show their changes inline.
+While the agent works, what it writes appears as it writes it, and what it does between two texts is one line: what it read, ran and edited, and how long it took. Open the line to see each step with its input and output. File edits show their changes there.

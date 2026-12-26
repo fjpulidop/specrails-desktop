@@ -250,7 +250,7 @@
       "deactivated": "desativado",
       "not-installed": "não instalado",
       "orphan": "órfão",
-      "degraded": "degradado"
+      "degraded": "não funciona"
     },
     "diagnostics": {
       "title": "Diagnóstico do Headroom",

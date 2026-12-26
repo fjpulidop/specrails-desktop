@@ -42,4 +42,4 @@ La limite de la Spec ne vaut que pour cette Spec. Les [limites de dépense](../i
 
 ## Les garde-fous qui ne changent jamais
 
-Certaines choses ne sont pas des règles mais la façon dont Specrails est fait, en direct ou seul : pendant la définition, l'agent ne peut rien modifier ; il ne construit que dans son propre checkout ; il ne peut pas enregistrer une Spec, modifier ses règles, marquer un critère comme rempli sans une preuve qui passe, ni approuver sa propre revue ; et seul Specrails commite, pousse et ouvre la pull request. Voir aussi la [politique de sécurité des agents](6-agent-safety-policy.md).
+Certaines choses ne sont pas des règles mais la façon dont Specrails est fait, en direct ou seul : pendant la définition, l'agent ne peut rien modifier ; il ne construit que dans sa propre copie ; il ne peut pas enregistrer une Spec, modifier ses règles, marquer un critère comme rempli sans une preuve qui passe, ni approuver sa propre revue ; et seul Specrails commite, pousse et ouvre la pull request. Voir aussi la [politique de sécurité des agents](6-agent-safety-policy.md).

@@ -35,7 +35,7 @@
       "webhooks": "Webhooks",
       "about": "Sobre",
       "effects": "Efeitos",
-      "subscriptionUsage": "Utilização de subscrições",
+      "subscriptionUsage": "Uso das subscrições",
       "notifications": "Notificações",
       "storage": "Armazenamento",
       "profiles": "Perfis"
@@ -71,7 +71,7 @@
   },
   "webhooks": {
     "heading": "Webhooks de saída",
-    "description": "Notifique ferramentas externas (Slack, Zapier, CI/CD) sobre eventos do Desktop. Os pedidos são assinados via <code>X-Specrails-Signature</code> quando há um segredo definido.",
+    "description": "Avise outras ferramentas, como o chat da sua equipa ou a sua CI, quando uma Spec muda de estado. Os pedidos são assinados com <code>X-Specrails-Signature</code> quando há um segredo.",
     "disable": "Desativar",
     "enable": "Ativar",
     "sendTestPing": "Enviar ping de teste",
@@ -98,8 +98,8 @@
   },
   "terminal": {
     "title": "Painel de terminal",
-    "desktopDescription": "Predefinições do Desktop aplicadas a todos os projetos, salvo override por projeto.",
-    "projectDescription": "Overrides por projeto para o painel de terminal. Deixe um campo inalterado para herdar a predefinição do Desktop.",
+    "desktopDescription": "As predefinições para todos os projetos. Cada projeto pode alterá-las nas suas definições.",
+    "projectDescription": "Altera o terminal só neste projeto. O que deixar como está segue a predefinição do Desktop.",
     "fontFamily": "Tipo de letra",
     "fontSize": "Tamanho da letra ({{min}}–{{max}})",
     "renderMode": "Modo de renderização",
@@ -114,7 +114,7 @@
     "unsavedChanges": "Alterações não guardadas",
     "clearOverride": "Limpar override",
     "clear": "Limpar",
-    "inheritingDefault": "A herdar a predefinição do Desktop",
+    "inheritingDefault": "Segue a predefinição do Desktop",
     "nothingToSave": "Nada para guardar",
     "saved": "Definições do terminal guardadas"
   },
@@ -122,7 +122,7 @@
     "heading": "Secção de código",
     "summaryLanguage": "Idioma dos resumos",
     "monthlyBudget": "Limite mensal (USD)",
-    "budgetHelper": "Limite de gasto em `surface=file-summary` por mês de calendário. As regenerações que pedir podem ultrapassá-lo."
+    "budgetHelper": "O que a IA pode gastar a explicar o seu código num mês de calendário. Passado o limite, cada explicação pergunta-lhe antes de ser escrita."
   },
   "appearance": {
     "followSystem": "Seguir o sistema",
@@ -251,7 +251,7 @@
   "updateChannel": {
     "heading": "Canal de atualização",
     "loading": "A carregar canal…",
-    "scope": "Aplica-se ao Specrails Desktop e ao framework specrails-core.",
+    "scope": "Aplica-se ao Specrails Desktop e ao Specrails Core.",
     "saved": "Canal de atualização: {{channel}}",
     "saveFailed": "Não foi possível alterar o canal de atualização",
     "latest": {
@@ -266,19 +266,19 @@
   "appUpdate": {
     "heading": "Specrails Desktop",
     "installed": "Instalada:",
-    "check": "Verificar atualizações",
+    "check": "Procurar atualizações",
     "checking": "A verificar…",
     "upToDate": "Está na versão mais recente",
     "updateAvailable": "Atualização disponível: {{version}}",
     "autoHint": "Verificação automática ao iniciar e a cada 6 horas.",
     "unavailable": "As atualizações só estão disponíveis na app de desktop.",
     "toastUpToDate": "O Specrails Desktop está atualizado",
-    "toastCheckFailed": "Falha ao verificar atualizações",
+    "toastCheckFailed": "Falha ao procurar atualizações",
     "stableUnavailable": "Ainda nenhuma versão foi promovida ao canal Estável. Mude para Mais recente ou tente novamente mais tarde."
   },
   "projectDialog": {
     "title": "{{name}} — Definições",
-    "description": "Configuração do projeto: prompts, branch, ambiente, limites, auditoria de agentes, regras e terminal.",
+    "description": "Os repositórios deste projeto, as instruções do agente, as verificações, o branch, o ambiente, os limites, as regras e o terminal.",
     "nav": {
       "general": "Geral",
       "agentInstructions": "Instruções do agente",
@@ -296,16 +296,16 @@
   },
   "integrationBranch": {
     "title": "Branch de integração",
-    "description": "O branch a partir do qual os rails paralelos derivam e para o qual apontam os seus pull requests em rascunho. Deixe vazio para resolver automaticamente para o branch predefinido do repositório.",
+    "description": "O branch de que parte cada Spec e para onde vai o seu pull request. Deixe vazio para usar o branch predefinido do repositório.",
     "placeholder": "automático (branch predefinido)",
-    "resolved": "Os rails derivam de <mono>{{branch}}</mono>",
+    "resolved": "As Specs partem de <mono>{{branch}}</mono>",
     "save": "Guardar branch",
     "saved": "Branch de integração guardado",
     "saveFailed": "Não foi possível guardar o branch de integração"
   },
   "worktreeEnv": {
-    "title": "Ambiente dos worktrees",
-    "description": "Escolha os nomes de variáveis de ambiente que este projeto passa aos agentes que constroem as suas Specs, nas respetivas cópias. Só os nomes são guardados; os valores são lidos quando um agente arranca, recuperados da shell de login se faltarem ao processo do desktop.",
+    "title": "Variáveis de ambiente nas cópias das Specs",
+    "description": "Indique os nomes das variáveis de ambiente que recebem os agentes que constroem as Specs deste projeto. Só os nomes são guardados. Os valores são lidos quando um agente arranca, da sua shell de login se o Specrails não foi iniciado com eles.",
     "label": "Variável de ambiente",
     "placeholder": "NODE_AUTH_TOKEN",
     "helper": "Prima Enter ou Adicionar. Pode colar vários nomes separados por vírgulas ou espaços.",
@@ -313,8 +313,8 @@
     "empty": "Ainda não há variáveis específicas para este projeto.",
     "remove": "Remover {{name}}",
     "save": "Guardar ambiente",
-    "saved": "Ambiente dos worktrees guardado",
-    "saveFailed": "Não foi possível guardar o ambiente dos worktrees",
+    "saved": "Variáveis de ambiente guardadas",
+    "saveFailed": "Não foi possível guardar as variáveis de ambiente",
     "invalidName": "{{name}} não é um nome válido de variável de ambiente",
     "noValues": "Adicione apenas nomes de variáveis, não segredos KEY=value.",
     "status": {
@@ -438,7 +438,7 @@
     "rerun": "Refazer inventário",
     "running": "A inventariar…",
     "coreRequired": "O Core instalado não suporta o inventário de regras. Atualize o Core para executá-lo.",
-    "missing": "Ainda não há inventário. Execute-o para listar os gates e as regras do projeto.",
+    "missing": "Ainda não há inventário. Execute-o para listar as verificações e as regras do projeto.",
     "invalid": "Não foi possível ler o ficheiro de regras: {{message}}",
     "inventoryDone": "Inventário de regras atualizado",
     "inventoryFailed": "O inventário de regras falhou",
@@ -451,9 +451,9 @@
       "unclassified": "Não classificada"
     },
     "generatedAt": "Gerado {{date}}",
-    "gates_one": "{{count}} gate",
-    "gates_other": "{{count}} gates",
-    "gatesHint": "Os comandos de gate simples são oferecidos primeiro em Comandos de verificação quando nenhum está configurado.",
+    "gates_one": "{{count}} verificação",
+    "gates_other": "{{count}} verificações",
+    "gatesHint": "Quando Comandos de verificação está vazio, as mais simples são aí propostas primeiro.",
     "enforcedBy": "Aplicada por {{check}}",
     "proposedCheck": "Verificação proposta: {{check}}",
     "createSpec": "Criar Spec",
@@ -661,7 +661,7 @@
       "empty": "Escreva as instruções ou escolha «Usar as gerais».",
       "count": "{{count}} / {{max}} caracteres"
     },
-    "scope": "Aplicam-se a partir do próximo turno de missão ou de Intent. Nunca relaxam permissões, confirmações nem a etapa de Spec.",
+    "scope": "Aplicam-se a partir do próximo turno de missão ou de Intent. Nunca relaxam permissões nem confirmações, e o código continua a mudar só com uma Spec.",
     "storage": "Guardadas fora dos repositórios, em",
     "updated": "atualizadas {{when}}",
     "save": "Guardar",

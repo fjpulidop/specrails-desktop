@@ -65,7 +65,7 @@
     "archived": "アーカイブ"
   },
   "history": {
-    "hint": "プロンプト履歴を表示中 — 入力で編集、↑↓ で移動"
+    "hint": "以前のメッセージを表示中 — 入力で編集、↑↓ で移動"
   },
   "queue": {
     "send": "メッセージをキューに追加",
@@ -142,7 +142,7 @@
         "hint": "@ ファイル、Spec、プロジェクト · @spec: @file: で絞り込み"
       },
       "trace": {
-        "title": "トレース",
+        "title": "Spec",
         "hint": "# 番号で Spec を指定"
       },
       "action": {
@@ -157,7 +157,7 @@
     "plus": {
       "reference": "参照",
       "referenceHint": "プロジェクト、Spec、ミッション",
-      "trace": "トレース",
+      "trace": "Spec",
       "traceHint": "番号で Spec を指定",
       "action": "アクション",
       "actionHint": "作成、起動、確認",
@@ -165,6 +165,118 @@
       "fileAttachmentHint": "ドキュメント、画像、ログを追加",
       "browserCapture": "ブラウザキャプチャ",
       "browserCaptureHint": "ページの領域をキャプチャしてこのミッションに追加"
+    },
+    "group": {
+      "project": "このミッションのプロジェクト",
+      "mission": "このミッション",
+      "added": "メッセージに追加済み",
+      "underWay": "進行中",
+      "specs": "Spec",
+      "files": "ファイル",
+      "openProject": "開いているプロジェクト",
+      "projects": "プロジェクト",
+      "create": "作成",
+      "refine": "修正",
+      "review": "確認",
+      "navigate": "検索して開く",
+      "integrate": "接続",
+      "configure": "設定"
+    },
+    "mayCost": "費用がかかる場合があります",
+    "actions": {
+      "createSpec": {
+        "title": "Spec を作成",
+        "subtitle": "これを Spec にします"
+      },
+      "updateSpec": {
+        "title": "Spec を更新",
+        "subtitle": "選んだ Spec を変更します"
+      },
+      "status": {
+        "title": "状況を表示",
+        "subtitle": "プロジェクトの現状をまとめます"
+      },
+      "diagnose": {
+        "title": "診断",
+        "subtitle": "Git、セットアップ、Jira、失敗した内容を調べます"
+      },
+      "compare": {
+        "title": "比較",
+        "subtitle": "選んだ Spec、変更、費用を比べます"
+      },
+      "summarize": {
+        "title": "要約",
+        "subtitle": "選んだ内容を短くまとめます"
+      },
+      "saveAsSpec": {
+        "title": "Spec として保存",
+        "subtitle": "選んだ内容を Spec として残します"
+      },
+      "generateReport": {
+        "title": "レポートを作成",
+        "subtitle": "選んだ内容から文書を作ります"
+      },
+      "showSpend": {
+        "title": "支出を表示",
+        "subtitle": "費用と上限を確認します"
+      },
+      "search": {
+        "title": "このプロジェクトを検索",
+        "subtitle": "Spec、ファイル、ミッションを探します"
+      },
+      "searchAll": {
+        "title": "すべてのプロジェクトを検索",
+        "subtitle": "各プロジェクトの中を探します"
+      },
+      "open": {
+        "title": "開く",
+        "subtitle": "選んだものを Specrails で開きます"
+      },
+      "showDiff": {
+        "title": "変更を表示",
+        "subtitle": "選んだ作業で何が変わったかを確認します"
+      },
+      "filesTouched": {
+        "title": "変更されたファイルを表示",
+        "subtitle": "選んだ作業がどのファイルに触れたかを確認します"
+      },
+      "connectJira": {
+        "title": "Jira を接続",
+        "subtitle": "プロジェクトを Jira ボードにつなぎます"
+      },
+      "syncJira": {
+        "title": "Jira を同期",
+        "subtitle": "Spec を Jira に合わせて最新にします"
+      },
+      "installPlugin": {
+        "title": "プラグインをインストール",
+        "subtitle": "変更内容を確認してからインストールします"
+      },
+      "setLimit": {
+        "title": "上限を設定",
+        "subtitle": "支出上限を変更します"
+      }
+    },
+    "noMatch": {
+      "search": {
+        "title": "すべてのプロジェクトを検索",
+        "subtitle": "各プロジェクトで「{{query}}」を探します",
+        "text": "すべてのプロジェクトで「{{query}}」を探してください"
+      },
+      "create": {
+        "title": "「{{query}}」を作成",
+        "subtitle": "Spec にします",
+        "text": "Spec を作成してください：{{query}}"
+      },
+      "archived": {
+        "title": "クローズ済みも含める",
+        "subtitle": "クローズ済みと破棄済みの Spec で「{{query}}」を探します",
+        "text": "クローズ済みと破棄済みの Spec でも「{{query}}」を探してください"
+      },
+      "ask": {
+        "title": "「{{query}}」についてエージェントに聞く",
+        "subtitle": "書いたまま残し、エージェントに任せます"
+      }
     }
   },
   "mission": {
@@ -396,8 +508,8 @@
     "tabRenameHint": "ダブルクリックで名前を変更"
   },
   "runtimeSelector": {
-    "label": "モデルと推論の強度",
-    "resetEffort": "推論の強度をリセット",
+    "label": "モデルと思考の深さ",
+    "resetEffort": "思考の深さをリセット",
     "back": "戻る"
   },
   "missionPlaceholders": {
@@ -561,7 +673,7 @@
     "sendFailedHint": "テキストは入力欄に戻りました。Enter で再試行できます。",
     "providerSwitchFailed": "プロバイダーを切り替えられませんでした。以前のプロバイダーが引き続き有効です。",
     "modelSwitchFailed": "モデルを切り替えられませんでした。以前のモデルが引き続き有効です。",
-    "effortSwitchFailed": "推論レベルを切り替えられませんでした。以前の設定が引き続き有効です。"
+    "effortSwitchFailed": "思考の深さを切り替えられませんでした。以前の設定が引き続き有効です。"
   },
   "composer": {
     "ariaLabel": "エージェントへのメッセージ",
@@ -597,7 +709,7 @@
     "plan": "問題から始める",
     "planSpec": "この問題を解決したい："
   },
-  "emptyLegend": "↑ で前回のプロンプトを呼び出し",
+  "emptyLegend": "↑ で前回のメッセージを呼び出し",
   "missionHome": {
     "greeting": "{{project}} で次に出荷するものは何ですか？",
     "greetingNoProject": "次に出荷するものは何ですか？",
@@ -617,7 +729,7 @@
     "processes": "プロセス",
     "agentSession": "エージェントセッション",
     "notRunning": "停止中",
-    "worktree": "ワークツリーのディスク",
+    "worktree": "チェックアウトのディスク使用量",
     "notScanned": "未スキャン",
     "scanning": "スキャン中…",
     "scanFailed": "スキャンに失敗しました",

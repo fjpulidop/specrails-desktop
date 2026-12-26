@@ -49,6 +49,46 @@ describe('auth', () => {
       vi.useRealTimers()
     })
 
+    it('waits for a server that takes minutes to answer, as with a large home that a new version opens', async () => {
+      vi.useFakeTimers()
+      const ready = Date.now() + 3 * 60_000
+      ;(global.fetch as ReturnType<typeof vi.fn>).mockImplementation(async () => {
+        if (Date.now() < ready) throw new TypeError('Failed to fetch')
+        return { ok: true, json: async () => ({ token: 'late-token' }) }
+      })
+
+      const { initAuth, getDesktopToken } = await import('../auth')
+      let isUp: boolean | undefined
+      void initAuth().then((value) => { isUp = value })
+      await vi.advanceTimersByTimeAsync(2 * 60_000)
+      expect([isUp, getDesktopToken()]).toEqual([undefined, null])
+      await vi.advanceTimersByTimeAsync(61_000)
+      expect([isUp, getDesktopToken()]).toEqual([true, 'late-token'])
+    })
+
+    it('does not wait for long for one that answers without a token', async () => {
+      vi.useFakeTimers()
+      ;(global.fetch as ReturnType<typeof vi.fn>).mockResolvedValue({ ok: false, status: 403, json: async () => ({ error: 'loopback only' }) })
+
+      const { initAuth } = await import('../auth')
+      const waiting = initAuth()
+      await vi.advanceTimersByTimeAsync(7_000)
+      expect(await waiting).toBe(false)
+      expect(global.fetch).toHaveBeenCalledTimes(20)
+    })
+
+    it('stops waiting when the desktop app says that the server does not start', async () => {
+      vi.useFakeTimers()
+      ;(global.fetch as ReturnType<typeof vi.fn>).mockRejectedValue(new TypeError('Failed to fetch'))
+
+      const { initAuth } = await import('../auth')
+      const gaveUp = new AbortController(), waiting = initAuth(gaveUp.signal)
+      await vi.advanceTimersByTimeAsync(20_000)
+      gaveUp.abort()
+      await vi.advanceTimersByTimeAsync(400)
+      expect(await waiting).toBe(false)
+    })
+
     it('retries a malformed token response instead of finishing unauthenticated', async () => {
       vi.useFakeTimers()
       ;(global.fetch as ReturnType<typeof vi.fn>)

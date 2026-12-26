@@ -88,11 +88,11 @@ const said = object({ text, at: short }, { messageId: short })
 /** A criterion that a choice would write, and one that a choice wrote. */
 const prepared = object({ text }, { id: short, kind, shown: text })
 const wrote = listOf(object({ id: short, text }, { before: object({ text, kind, accepted: flag, proposedBy: short }, { shown: text, before: text }) }))
+const questions = listOf(object({ question: text }, { answer: text, delegated: flag, changes: text, settledBy: short, wrote, said, options: listOf(object({ text }, { recommended: flag, criteria: listOf(prepared), careful: text })) }))
 /** What every version has always written has to be there: whoever reads a record counts on it. What came later may not be. */
 const record = (id: number): Shape => object({
   schemaVersion: that(value => value === 1), id: that(value => value === id), state: oneOf('intent', 'saved', 'building', 'stopped', 'delivered', 'closed', 'discarded'), title: text,
-  problem: text, outcome: text, constraints: texts, outOfScope: texts,
-  openQuestions: listOf(object({ question: text }, { answer: text, delegated: flag, changes: text, settledBy: short, wrote, said, options: listOf(object({ text }, { recommended: flag, criteria: listOf(prepared), careful: text })) })),
+  problem: text, outcome: text, constraints: texts, outOfScope: texts, openQuestions: questions,
   criteria: listOf(object({ id: short, text, kind, accepted: flag, proposedBy: short }, { retiredBy: short, shown: text, before: text })),
   decisions: listOf(object({ id: short, text, reason: text, at: short, by: short }, {
     criteria: listOf(short), outsideSpec: flag, defining: flag, otherwise: object({ text }, { criteria: listOf(prepared), careful: text }), turned: object({ text, reason: text, at: short }, { wrote, said }),
@@ -107,7 +107,7 @@ const record = (id: number): Shape => object({
   })),
   rules, ruleChanges: listOf(object({ rule: short, at: short })), counters: mapOf(count), createdAt: short, updatedAt: short,
 }, {
-  repositoryIds: listOf(short), readerSeen: object({ body: text, criteria: mapOf(text), fullAt: short }), mode: oneOf('live', 'alone'), savedAt: short,
+  repositoryIds: listOf(short), keptQuestions: questions, readerSeen: object({ body: text, criteria: mapOf(text), fullAt: short }), mode: oneOf('live', 'alone'), savedAt: short,
   autoCheck: object({ state: short, pass: count, maxPasses: count, startedAt: short, changes: listOf(object({ kind: short, text, pass: count }, { criterionId: short, before: text })) }, { endedAt: short, reason: short, detail: text }),
   delivery: object({ commits: listOf(commit), deliveredAt: short }, {
     branch, prUrl: address, prNumber: count, candidateHash: short, withOpenFindings: flag, unreviewedChanges: flag, pullRequests: listOf(object({ repositoryId: short, branch }, { prUrl: address, local: flag })),

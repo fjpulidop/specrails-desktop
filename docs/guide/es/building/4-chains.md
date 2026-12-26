@@ -17,7 +17,7 @@ En la tarjeta puedes **Renombrar** la cadena, **Subir** o **Bajar** una Spec, **
 
 - Cada Spec la construye sola un agente nuevo que recibe solo esa Spec, en su propia conversación.
 - La siguiente empieza cuando la anterior está entregada y pasan sus comprobaciones (o no tiene ninguna). No espera a que la fusiones.
-- Todas comparten el mismo checkout y la misma rama, así que no se reinstala nada entre una y otra. Lo que una Spec dejó sin confirmar se aparta en una rama propia antes de que empiece la siguiente.
+- Todas comparten la misma copia y la misma rama, así que no se reinstala nada entre una y otra. Lo que una Spec dejó sin confirmar se aparta en una rama propia antes de que empiece la siguiente.
 - Cada Spec pasa su propia puerta: sus pruebas, una verificación de todo y una revisión de lo que cambió.
 - Un solo ordenador construye toda la cadena. En un proyecto de un perfil en la nube, [eliges cuál](../cloud/3-ask-another-computer.md#where).
 

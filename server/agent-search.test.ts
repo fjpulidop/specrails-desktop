@@ -1,7 +1,10 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import express from 'express'
 import request from 'supertest'
-import { initDesktopDb, rebuildAgentSearchIndex } from './desktop-db'
+import fs from 'fs'
+import os from 'os'
+import path from 'path'
+import { initDesktopDb } from './desktop-db'
 import type { DbInstance } from './db'
 import {
   addAgentMessage,
@@ -10,10 +13,12 @@ import {
   deleteAgentMessagesByIds,
   foldSearchText,
   searchAgentConversations,
+  searchMissions,
   updateAgentConversation,
   updateAgentMessageContent,
   MISSION_SEARCH_MAX_LIMIT,
 } from './modules/agents/runtime/agent-store'
+import { fillSearchIndex, renewSearchIndex, searchIndexLeft } from './modules/agents/runtime/search-index'
 import { createAgentChatRouter } from './modules/missions/runtime/agent-chat-router'
 import type { AgentChatManager } from './modules/missions/runtime/agent-chat-manager'
 
@@ -71,13 +76,14 @@ describe('mission search index', () => {
     expect(searchAgentConversations(db, 'ephemeral')).toEqual([])
   })
 
-  it('leaves out what the app writes in a mission, which no search gives back', () => {
+  it('leaves out what the app writes in a mission, which no search gives back', async () => {
     const c = conversation('Some mission')
     addAgentMessage(db, { conversationId: c.id, role: 'user', content: 'read the notes' })
     const work = addAgentMessage(db, { conversationId: c.id, role: 'system', content: '{"kind":"turn-work","calls":1}' })
     updateAgentMessageContent(db, work.id, '{"kind":"turn-work","calls":2}')
     expect(ftsRows()).toBe(1)
-    rebuildAgentSearchIndex(db)
+    renewSearchIndex(db)
+    await fillSearchIndex(db, 0)
     expect(ftsRows()).toBe(1)
     deleteAgentMessagesByIds(db, [work.id])
     expect(ftsRows()).toBe(1)
@@ -109,13 +115,106 @@ describe('mission search index', () => {
     expect(ftsRows()).toBe(12_000)
   })
 
-  it('rebuildAgentSearchIndex re-derives the index from agent_messages', () => {
-    const c = conversation('Rebuilt')
-    addAgentMessage(db, { conversationId: c.id, role: 'user', content: 'needle in the haystack' })
-    db.exec('DELETE FROM agent_messages_fts')
-    expect(searchAgentConversations(db, 'haystack')).toEqual([])
-    rebuildAgentSearchIndex(db)
-    expect(searchAgentConversations(db, 'haystack').map((h) => h.conversation.id)).toEqual([c.id])
+})
+
+describe('the missions of an earlier version', () => {
+  const say = (conversationId: string, content: string) => addAgentMessage(db, { conversationId, role: 'user', content })
+  const found = async (query: string) => (await searchMissions(db, query)).map((h) => h.conversation.id)
+  const foundOf = (...queries: string[]) => Promise.all(queries.map(found))
+  const theOneBefore = () => (db.prepare("SELECT name FROM sqlite_master WHERE name LIKE 'agent_messages_fts_before%'").all() as { name: string }[]).map((table) => table.name)
+  /** It is seen after each of its steps. */
+  const until = async (isSo: () => boolean) => { while (!isSo()) await new Promise((resolve) => { setImmediate(resolve) }) }
+  let dir: string, memory: DbInstance
+  /** One that can be closed and opened again. */
+  const onDisk = () => { memory = db; db = initDesktopDb(path.join(dir, 'desktop.sqlite')) }
+  const openAgain = () => { db.close(); db = initDesktopDb(path.join(dir, 'desktop.sqlite')) }
+  beforeEach(() => { vi.spyOn(console, 'log').mockImplementation(() => undefined); dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sr-search-index-')); memory = db })
+  afterEach(() => {
+    vi.restoreAllMocks()
+    if (db !== memory) { db.close(); db = memory }
+    fs.rmSync(dir, { recursive: true, force: true })
+  })
+
+  it('are all found before they are in the index, each of them once and by what it says now', async () => {
+    const one = conversation('One'), other = conversation('Other')
+    const first = say(one.id, 'the receipt of the shop'), gone = say(other.id, 'the receipt that nobody wants')
+    say(one.id, 'a receipt with its date')
+    say(other.id, 'the hours of the shop')
+    renewSearchIndex(db)
+    expect([ftsRows(), searchIndexLeft(db)]).toEqual([0, 4])
+    expect(await foundOf('receipt', 'hours')).toEqual([[one.id, other.id], [other.id]])
+
+    updateAgentMessageContent(db, first.id, 'the invoice of the shop')
+    deleteAgentMessagesByIds(db, [gone.id])
+    say(one.id, 'one more receipt')
+    const meanwhile = await foundOf('receipt', 'invoice', 'hours', 'nobody')
+    expect(meanwhile).toEqual([[one.id], [one.id], [other.id], []])
+
+    await fillSearchIndex(db, 0)
+    expect([ftsRows(), searchIndexLeft(db)]).toEqual([4, null])
+    expect(await foundOf('receipt', 'invoice', 'hours', 'nobody')).toEqual(meanwhile)
+  })
+
+  it('are searched a few at a time while they are not in the index, and no more once nobody waits', async () => {
+    const old = conversation('Old'), long = conversation('Long')
+    say(old.id, 'the hours of the shop')
+    db.transaction(() => { for (let at = 0; at < 2_000; at++) say(long.id, `${at} the table is kept until the shop closes`) })()
+    renewSearchIndex(db)
+    let turns = 0, isOver = false
+    const count = () => { turns++; if (!isOver) setImmediate(count) }
+    setImmediate(count)
+    expect(await foundOf('hours', 'table')).toEqual([[old.id], [long.id]])
+    isOver = true
+    expect(turns).toBeGreaterThan(3)
+
+    const nobody = new AbortController(), asked = searchMissions(db, 'hours', 20, nobody.signal)
+    nobody.abort()
+    expect(await asked).toEqual([])
+  })
+
+  it('go on into the index from where it was when the app closed, the newest first', async () => {
+    onDisk()
+    const c = conversation('Long')
+    for (let at = 1; at <= 200; at++) say(c.id, `${at} ${'the table is kept until the shop closes '.repeat(20)}`)
+    renewSearchIndex(db)
+    void fillSearchIndex(db, 0)
+    await until(() => ftsRows() > 0)
+    const inIt = ftsRows()
+    expect([inIt < 200, searchIndexLeft(db)]).toEqual([true, 200 - inIt])
+    expect(db.prepare('SELECT MAX(rowid) AS last FROM agent_messages_fts').get()).toEqual({ last: 200 })
+    openAgain()
+    expect(searchIndexLeft(db)).toBe(200 - inIt)
+    await fillSearchIndex(db, 0)
+    expect([ftsRows(), searchIndexLeft(db)]).toEqual([200, null])
+  })
+
+  it('are in the way of nobody: the index of before is put aside, and goes a little at a time', async () => {
+    onDisk()
+    const c = conversation('Many')
+    db.transaction(() => { for (let at = 0; at < 700; at++) say(c.id, `${at} the table is kept until the shop closes`) })()
+    renewSearchIndex(db)
+    const left = () => (db.prepare('SELECT count(*) AS c FROM agent_messages_fts_before_content').get() as { c: number }).c
+    expect(left()).toBe(700)
+    void fillSearchIndex(db, 0)
+    await until(() => left() < 700)
+    const then = left()
+    expect(then).toBeGreaterThan(0)
+    openAgain()
+    expect([left(), await found('shop')]).toEqual([then, [c.id]])
+    await fillSearchIndex(db, 0)
+    expect([theOneBefore(), ftsRows(), await found('shop')]).toEqual([[], 700, [c.id]])
+  })
+
+  it('do not keep the app from opening when the index of before is damaged', async () => {
+    const c = conversation('Fine')
+    say(c.id, 'the hours of the shop')
+    db.unsafeMode(true)
+    db.exec('DROP TABLE agent_messages_fts_docsize')
+    db.unsafeMode(false)
+    renewSearchIndex(db)
+    expect([theOneBefore(), await found('hours')]).toEqual([[], [c.id]])
+    await fillSearchIndex(db, 0)
+    expect([ftsRows(), await found('hours')]).toEqual([1, [c.id]])
   })
 })
 

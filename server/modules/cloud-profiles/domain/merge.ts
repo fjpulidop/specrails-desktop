@@ -6,7 +6,8 @@
  * A `Rule` says how one place of a document is merged. The rules of each kind of document are made
  * of a few general ones: a value, the fields of an object, the elements of a list, the members of a set.
  */
-import { boardStatus, type CriterionKind, type SpecState } from '../../specs/domain/spec-record'
+import { questionsAsKept } from '../../specs/domain/intent-card'
+import { boardStatus, type CriterionKind, type SpecQuestion, type SpecState } from '../../specs/domain/spec-record'
 import type { DocumentKind, Json, JsonObject, LocalName, MergeConflict, MergeResult } from './contract'
 
 type Value = Json | undefined
@@ -93,7 +94,7 @@ const anything: Rule = (walk, path, place) => fields({})(walk, path, place)
 /** What tells one element of a list from the others, and names it in the path of a conflict. */
 const IDENTITY: Record<string, readonly string[]> = {
   criteria: ['id'], decisions: ['id'], amendments: ['id'], findings: ['id'], marks: ['id'], proofs: ['criterionId'], reviews: ['round'],
-  ruleChanges: ['at', 'rule'], openQuestions: ['question'], comments: ['id'], addenda: ['id'], repositories: ['id'], messages: ['id'], pictures: ['id'],
+  ruleChanges: ['at', 'rule'], openQuestions: ['question'], keptQuestions: ['question'], comments: ['id'], addenda: ['id'], repositories: ['id'], messages: ['id'], pictures: ['id'],
 }
 function byName(list: Value, listName: string): Map<string, Json> {
   const found = new Map<string, Json>()
@@ -247,7 +248,7 @@ const HOW_AGREED = ['agreed', 'notStarted'] as const
 export const SPEC_LIFECYCLE = ['state', 'delivery', 'stop', 'mode', 'autoCheck', 'savedAt', ...HOW_AGREED] as const
 /** What an Intent defines, and saving fixes. An Intent has no other decisions than the ones taken while defining it. */
 const SPEC_TEXT = [
-  'title', 'problem', 'outcome', 'criteria', 'constraints', 'outOfScope', 'openQuestions', 'marks', 'readerSeen', 'repositoryIds', 'decisions',
+  'title', 'problem', 'outcome', 'criteria', 'constraints', 'outOfScope', 'openQuestions', 'keptQuestions', 'marks', 'readerSeen', 'repositoryIds', 'decisions',
   'found', 'seeing', 'sketch', 'pictures', 'completes', 'small', 'careful', 'wordedAt', 'passed', 'reading',
 ] as const
 /** The part of it that the card's description shows. */
@@ -297,6 +298,8 @@ const RECORD: Record<string, Rule> = {
   ...Object.fromEntries(['decisions', 'amendments', 'findings', 'marks', 'reviews', 'ruleChanges', 'openQuestions'].map(list => [list, elements(list, whole)])),
   proofs: elements('proofs', proof),
   constraints: members, outOfScope: members, rules: specRules,
+  // What is told of a question is told of the question itself.
+  keptQuestions: quiet(elements('keptQuestions', whole)),
   // Only fingerprints of what a reader read: one that is not of the present text makes it be read again.
   readerSeen: quiet(anything),
   careful: members, small, found: newest('at'), sketch: newest('at'), reading: newest('endedAt', 'startedAt'), pictures: quiet(elements('pictures', whole)),
@@ -320,7 +323,14 @@ function lastRetired(place: Place): [string, Side] | undefined {
   return last && [last.id, last.has]
 }
 
-const record: Rule = unlessOneSided((walk, path, place) => {
+/** An earlier version writes every question again when one changes, with less in them: the others are not its change. */
+const asAsked = (record: Value): Value => {
+  const asked = own(record, 'openQuestions'), kept = own(record, 'keptQuestions')
+  return isObject(record) && Array.isArray(asked) && Array.isArray(kept) ? { ...record, openQuestions: questionsAsKept(asked as unknown as SpecQuestion[], kept as unknown as SpecQuestion[]) as unknown as Json[] } : record
+}
+
+const record: Rule = unlessOneSided((walk, path, written) => {
+  const place = each(written, asAsked)
   if (!isObject(place.mine) || !isObject(place.theirs)) return value(walk, path, place)
   const state = inside(place, 'state')
   const facing = (one: (state: Value) => boolean, other: (state: Value) => boolean): Side | undefined =>

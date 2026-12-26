@@ -26,4 +26,4 @@ Halte die Maus über die Bestätigung, um ihre Erklärung zu sehen. Eine später
 
 Tippe **/** am Anfang des Nachrichtenfelds für Befehle: `/model`, `/effort`, `/plan`, `/compact` (oder `/fresh`), `/interrupt`, `/steer`, `/queue`, `/cost` und `/help`. Jeder andere Text, der mit **/** beginnt, geht unverändert an den Agenten. Tippe **@**, um eine Datei oder eine Spec zu erwähnen: `@spec:` und `@file:` grenzen die Liste ein, und die Buchstaben müssen nur in der richtigen Reihenfolge stehen (`@agcomp` findet `AgentComposer.tsx`).
 
-Während der Agent arbeitet, erscheint jeder Tool-Aufruf als Zeile mit seiner Dauer; wähle sie aus, um die ganze Eingabe und Ausgabe zu sehen. Dateiänderungen zeigen ihre Änderungen direkt an.
+Während der Agent arbeitet, siehst du, was er schreibt, während er es schreibt. Was er zwischen zwei Texten tut, steht in einer einzigen Zeile: was er gelesen, ausgeführt und bearbeitet hat und wie lange es gedauert hat. Öffne sie, um jeden Schritt mit seiner Ein- und Ausgabe zu sehen. Bei bearbeiteten Dateien stehen dort auch die Änderungen.

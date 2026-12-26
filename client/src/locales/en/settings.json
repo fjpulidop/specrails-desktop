@@ -71,7 +71,7 @@
   },
   "webhooks": {
     "heading": "Outbound webhooks",
-    "description": "Notify external tools (Slack, Zapier, CI/CD) on Desktop events. Requests are signed via <code>X-Specrails-Signature</code> when a secret is set.",
+    "description": "Tell external tools, such as your team's chat or your CI, when a Spec changes state. Requests are signed with <code>X-Specrails-Signature</code> when there is a secret.",
     "disable": "Disable",
     "enable": "Enable",
     "sendTestPing": "Send test ping",
@@ -98,8 +98,8 @@
   },
   "terminal": {
     "title": "Terminal panel",
-    "desktopDescription": "App-wide defaults applied to every project unless a per-project override is set.",
-    "projectDescription": "Per-project overrides for the terminal panel. Leave a field unchanged to inherit the Desktop default.",
+    "desktopDescription": "The defaults for every project. Each project can change them in its own settings.",
+    "projectDescription": "Changes the terminal for this project only. What you leave as it is follows Desktop's default.",
     "fontFamily": "Font family",
     "fontSize": "Font size ({{min}}–{{max}})",
     "renderMode": "Render mode",
@@ -114,7 +114,7 @@
     "unsavedChanges": "Unsaved changes",
     "clearOverride": "Clear override",
     "clear": "Clear",
-    "inheritingDefault": "Inheriting Desktop default",
+    "inheritingDefault": "Follows Desktop's default",
     "nothingToSave": "Nothing to save",
     "saved": "Terminal settings saved"
   },
@@ -122,7 +122,7 @@
     "heading": "Code section",
     "summaryLanguage": "Summary language",
     "monthlyBudget": "Monthly limit (USD)",
-    "budgetHelper": "Limit on `surface=file-summary` spend per calendar month. User-initiated regenerations can override."
+    "budgetHelper": "What explaining your code with AI may spend in a calendar month. Past it, an explanation asks you before it is written."
   },
   "appearance": {
     "followSystem": "Match the system",
@@ -251,7 +251,7 @@
   "updateChannel": {
     "heading": "Update channel",
     "loading": "Loading channel…",
-    "scope": "Applies to Specrails Desktop and the specrails-core framework.",
+    "scope": "Applies to Specrails Desktop and Specrails Core.",
     "saved": "Update channel set to {{channel}}",
     "saveFailed": "Could not change the update channel",
     "latest": {
@@ -278,7 +278,7 @@
   },
   "projectDialog": {
     "title": "{{name}} — Settings",
-    "description": "Project-level configuration: prompts, branch, environment, limits, agent audit, rules and terminal.",
+    "description": "This project's repositories, agent instructions, checks, branch, environment, limits, rules and terminal.",
     "nav": {
       "general": "General",
       "agentInstructions": "Agent instructions",
@@ -296,16 +296,16 @@
   },
   "integrationBranch": {
     "title": "Integration branch",
-    "description": "The branch parallel rails branch from and target their draft PRs at. Leave empty to auto-resolve to the repository's default branch.",
+    "description": "The branch each Spec starts from and its pull request goes to. Leave it empty to use the repository's default branch.",
     "placeholder": "auto (repository default)",
-    "resolved": "Rails branch off <mono>{{branch}}</mono>",
+    "resolved": "Specs start from <mono>{{branch}}</mono>",
     "save": "Save branch",
     "saved": "Integration branch saved",
     "saveFailed": "Could not save the integration branch"
   },
   "worktreeEnv": {
-    "title": "Worktree environment",
-    "description": "Choose environment variable names this project passes to the agents that build its Specs, in their own checkouts. Only names are saved; values are read when an agent starts, with login-shell recovery when the desktop process is missing them.",
+    "title": "Environment variables in Spec checkouts",
+    "description": "Name the environment variables that the agents building this project's Specs receive. Only names are saved. The values are read when an agent starts, from your login shell if Specrails was not started with them.",
     "label": "Environment variable",
     "placeholder": "NODE_AUTH_TOKEN",
     "helper": "Press Enter or Add. You can paste several names separated by commas or spaces.",
@@ -313,8 +313,8 @@
     "empty": "No project-specific variables configured yet.",
     "remove": "Remove {{name}}",
     "save": "Save environment",
-    "saved": "Worktree environment saved",
-    "saveFailed": "Could not save the worktree environment",
+    "saved": "Environment variables saved",
+    "saveFailed": "Could not save the environment variables",
     "invalidName": "{{name}} is not a valid environment variable name",
     "noValues": "Add only variable names here, not KEY=value secrets.",
     "status": {
@@ -438,7 +438,7 @@
     "rerun": "Re-run inventory",
     "running": "Running inventory…",
     "coreRequired": "The installed Core does not support the rules inventory. Update Core to run it.",
-    "missing": "No inventory yet. Run it to list the project's gates and rules.",
+    "missing": "No inventory yet. Run it to list the project's checks and rules.",
     "invalid": "The rules file could not be read: {{message}}",
     "inventoryDone": "Rules inventory updated",
     "inventoryFailed": "The rules inventory failed",
@@ -451,9 +451,9 @@
       "unclassified": "Unclassified"
     },
     "generatedAt": "Generated {{date}}",
-    "gates_one": "{{count}} gate",
-    "gates_other": "{{count}} gates",
-    "gatesHint": "Plain gate commands are offered first in Verification commands when none are configured.",
+    "gates_one": "{{count}} check",
+    "gates_other": "{{count}} checks",
+    "gatesHint": "When Verification commands is empty, the simple ones are suggested there first.",
     "enforcedBy": "Enforced by {{check}}",
     "proposedCheck": "Proposed check: {{check}}",
     "createSpec": "Create Spec",
@@ -661,7 +661,7 @@
       "empty": "Write the instructions, or choose Use app-wide.",
       "count": "{{count}} / {{max}} characters"
     },
-    "scope": "Applied from the next mission or Intent turn. They never relax permissions, confirmations or the Spec gate.",
+    "scope": "Applied from the next mission or Intent turn. They never relax permissions or confirmations, and code still changes only through a Spec.",
     "storage": "Stored outside the repositories, in",
     "updated": "updated {{when}}",
     "save": "Save",

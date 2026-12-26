@@ -4,7 +4,7 @@ O projeto de exemplo deixa-o ver uma Spec tornar-se uma alteração entregue ant
 
 ## Criá-lo
 
-Enquanto não tiver projetos, **Experimente num projeto de exemplo** aparece em dois sítios: no ecrã de boas-vindas do Quadro e no cartão **Os seus projetos e missões** da visita guiada. Escolha-o. Antes de acontecer o que quer que seja, a janela diz o que cria (um pequeno jogo no seu próprio repositório Git, com três Specs), onde (por omissão em `~/Specrails Samples/tic-tac-toe`; pode escolher outra pasta, e uma pasta existente nunca é substituída) e quanto custaria, aproximadamente, construir uma. Só aparece um valor em dinheiro quando o seu fornecedor cobra por utilização; num plano de subscrição diz que não há custo extra, e um motor local não tem custo de API.
+Enquanto não tiver projetos, **Experimente num projeto de exemplo** aparece em dois sítios: no ecrã de boas-vindas do Quadro e no cartão **Os seus projetos e missões** da visita guiada. Escolha-o. Antes de acontecer o que quer que seja, a janela diz o que cria (um pequeno jogo no seu próprio repositório Git, com três Specs), onde (por omissão em `~/Specrails Samples/tic-tac-toe`; pode escolher outra pasta, e uma pasta existente nunca é substituída) e quanto custaria, aproximadamente, construir uma: uma estimativa em dólares para o caso de o seu fornecedor cobrar por utilização, nenhum custo extra se vir que tem um plano de subscrição e nenhum custo de API com um motor local.
 
 Criar o exemplo não executa nada nem custa nada. Escolha **Criar projeto de exemplo** e chega ao Quadro.
 

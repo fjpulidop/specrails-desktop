@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '../../../../../test-utils'
+import { act, fireEvent, render, screen, waitFor, within } from '../../../../../test-utils'
 
 vi.mock('../../../../../hooks/useSharedWebSocket', () => ({ useSharedWebSocket: () => ({ registerHandler: vi.fn(), unregisterHandler: vi.fn(), connectionStatus: 'connected' }) }))
 const notifyError = vi.fn()
@@ -460,6 +460,21 @@ describe('a Spec that stopped or was delivered, in the panel', () => {
       expect(screen.getByTestId('spec-task-stopped')).toHaveTextContent(advice)
     })
 
+    it('offers nothing to merge while another computer has what it delivered, until this one goes on with it', async () => {
+      let isHere = false, reads = 0
+      await panel(delivered(), (call) => {
+        if (call.path !== '/tickets/7/build/merge') return undefined
+        reads++
+        return { body: { merge: { state: 'ready', ...(isHere ? {} : { elsewhere: 'Studio' }), pullRequests: [pr('ready')] } } }
+      })
+      await waitFor(() => expect(reads).toBe(1))
+      await act(async () => { await Promise.resolve() })
+      expect(screen.queryByTestId('spec-merge')).not.toBeInTheDocument()
+      isHere = true
+      act(() => { specStandingStore.apply('p1', 7, standingOf({ ...delivered().record, updatedAt: '2026-12-25T10:00:00.000Z' })) })
+      expect(await screen.findByTestId('spec-merge')).toHaveTextContent('#28 can be merged into main')
+    })
+
     it('says why it cannot be merged yet, and keeps the button off', async () => {
       const { calls } = await panel(delivered(), (call) => call.method === 'GET' && call.path === '/tickets/7/build/merge' ? { body: { merge: { state: 'waiting', reason: 'checks-pending', pullRequests: [pr('checks-pending')] } } } : undefined)
       const row = await screen.findByTestId('spec-merge')
@@ -634,7 +649,7 @@ describe('a Spec that stopped or was delivered, in the panel', () => {
         return call.path === '/spec-chains/K1/merge' ? { body: { merge: { state: 'ready', chain: 'K1', pullRequests: [], branches: [branch] } } } : undefined
       })
       const row = await screen.findByTestId('spec-merge')
-      expect(within(row).getByTestId('spec-merge-chain')).toHaveTextContent('With its chain «Synthwave»: one branch for all its Specs.')
+      expect(within(row).getByTestId('spec-merge-chain')).toHaveTextContent('With its chain “Synthwave”: one branch for all its Specs.')
       expect(row).toHaveTextContent('feat/6-7 can be merged into main')
       expect(screen.queryByTestId('spec-merge-with-chain')).not.toBeInTheDocument()
     })

@@ -134,14 +134,14 @@ describe('SettingsPage', () => {
     })
   })
 
-  it('shows Worktree environment section after load', async () => {
+  it('shows the environment variables of the Specs after load', async () => {
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
       json: async () => mockConfig,
     })
     render(<SettingsPage />)
     await waitFor(() => {
-      expect(screen.getByText('Worktree environment')).toBeInTheDocument()
+      expect(screen.getByText('Environment variables in Spec checkouts')).toBeInTheDocument()
     })
   })
 

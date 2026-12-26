@@ -71,7 +71,7 @@
   },
   "webhooks": {
     "heading": "出站 Webhook",
-    "description": "在 Desktop 事件发生时通知外部工具（Slack、Zapier、CI/CD）。设置密钥后，请求会通过 <code>X-Specrails-Signature</code> 进行签名。",
+    "description": "当 Spec 的状态改变时，通知其他工具，例如你团队的聊天或 CI。设置了密钥时，请求会用 <code>X-Specrails-Signature</code> 签名。",
     "disable": "禁用",
     "enable": "启用",
     "sendTestPing": "发送测试 ping",
@@ -98,8 +98,8 @@
   },
   "terminal": {
     "title": "终端面板",
-    "desktopDescription": "Desktop 全局默认值，应用于所有项目，除非设置了项目级覆盖。",
-    "projectDescription": "终端面板的项目级覆盖。保持字段不变即继承 Desktop 默认值。",
+    "desktopDescription": "所有项目的默认值。每个项目都可以在自己的设置中更改。",
+    "projectDescription": "仅为此项目更改终端。未改动的选项沿用 Desktop 的默认值。",
     "fontFamily": "字体",
     "fontSize": "字号（{{min}}–{{max}}）",
     "renderMode": "渲染模式",
@@ -114,7 +114,7 @@
     "unsavedChanges": "有未保存的更改",
     "clearOverride": "清除覆盖",
     "clear": "清除",
-    "inheritingDefault": "正在继承 Desktop 默认值",
+    "inheritingDefault": "沿用 Desktop 的默认值",
     "nothingToSave": "没有可保存的内容",
     "saved": "终端设置已保存"
   },
@@ -122,7 +122,7 @@
     "heading": "代码板块",
     "summaryLanguage": "摘要语言",
     "monthlyBudget": "每月上限（USD）",
-    "budgetHelper": "每个自然月 `surface=file-summary` 支出的上限。用户手动发起的重新生成可超出此限制。"
+    "budgetHelper": "AI 在一个自然月内为讲解你的代码最多可以花费的金额。超过之后，每次生成讲解前都会先问你。"
   },
   "appearance": {
     "followSystem": "跟随系统",
@@ -251,7 +251,7 @@
   "updateChannel": {
     "heading": "更新通道",
     "loading": "正在加载通道…",
-    "scope": "同时适用于 Specrails Desktop 和 specrails-core 框架。",
+    "scope": "同时适用于 Specrails Desktop 和 Specrails Core。",
     "saved": "更新通道：{{channel}}",
     "saveFailed": "无法更改更新通道",
     "latest": {
@@ -278,7 +278,7 @@
   },
   "projectDialog": {
     "title": "{{name}} — 设置",
-    "description": "项目级配置：提示词、分支、环境、上限、代理审计、规则和终端。",
+    "description": "此项目的仓库、代理指令、检查、分支、环境、上限、规则和终端。",
     "nav": {
       "general": "常规",
       "agentInstructions": "代理指令",
@@ -296,16 +296,16 @@
   },
   "integrationBranch": {
     "title": "集成分支",
-    "description": "并行 Rail 从此分支创建，其草稿拉取请求也以此为目标。留空则自动解析为仓库的默认分支。",
+    "description": "每个 Spec 都从这个分支开始，它的拉取请求也以此为目标。留空则使用仓库的默认分支。",
     "placeholder": "自动（仓库默认分支）",
-    "resolved": "Rail 从 <mono>{{branch}}</mono> 创建分支",
+    "resolved": "Spec 从 <mono>{{branch}}</mono> 开始",
     "save": "保存分支",
     "saved": "集成分支已保存",
     "saveFailed": "无法保存集成分支"
   },
   "worktreeEnv": {
-    "title": "Worktree 环境",
-    "description": "选择此项目传给构建其 Spec 的代理（在各自检出副本中）的环境变量名称。只保存名称；值在代理启动时读取，若桌面进程缺少则从登录 shell 恢复。",
+    "title": "Spec 工作副本中的环境变量",
+    "description": "填写构建此项目 Spec 的代理会收到的环境变量名称。只保存名称。变量的值在代理启动时读取；如果 Specrails 启动时没有这些变量，则从你的登录 shell 读取。",
     "label": "环境变量",
     "placeholder": "NODE_AUTH_TOKEN",
     "helper": "按 Enter 或添加。可以粘贴多个用逗号或空格分隔的名称。",
@@ -313,8 +313,8 @@
     "empty": "尚未为此项目配置专用变量。",
     "remove": "移除 {{name}}",
     "save": "保存环境",
-    "saved": "Worktree 环境已保存",
-    "saveFailed": "无法保存 Worktree 环境",
+    "saved": "环境变量已保存",
+    "saveFailed": "无法保存环境变量",
     "invalidName": "{{name}} 不是有效的环境变量名",
     "noValues": "这里只添加变量名，不要添加 KEY=value 形式的密钥。",
     "status": {
@@ -438,7 +438,7 @@
     "rerun": "重新盘点",
     "running": "正在盘点…",
     "coreRequired": "已安装的 Core 不支持规则盘点。请更新 Core 后再运行。",
-    "missing": "尚无盘点结果。运行它以列出项目的关卡和规则。",
+    "missing": "尚无盘点结果。运行它以列出项目的检查和规则。",
     "invalid": "无法读取规则文件：{{message}}",
     "inventoryDone": "规则盘点已更新",
     "inventoryFailed": "规则盘点失败",
@@ -451,8 +451,8 @@
       "unclassified": "未分类"
     },
     "generatedAt": "生成于 {{date}}",
-    "gates_other": "{{count}} 个关卡",
-    "gatesHint": "未配置验证命令时，简单的关卡命令会在“验证命令”中优先提供。",
+    "gates_other": "{{count}} 项检查",
+    "gatesHint": "“验证命令”为空时，会先在那里建议其中简单的检查。",
     "enforcedBy": "由 {{check}} 强制执行",
     "proposedCheck": "建议的检查：{{check}}",
     "createSpec": "创建 Spec",
@@ -464,14 +464,14 @@
       "empty": "未找到书面规则。",
       "unknown": "规则尚未分类。"
     },
-    "gates_one": "{{count}} 个关卡",
+    "gates_one": "{{count}} 项检查",
     "dropped_one": "{{count}} 个条目不符合格式，已跳过",
-    "autoRunning": "正在设置后运行清单。完成后此列表会更新。",
+    "autoRunning": "正在设置后运行盘点。完成后此列表会更新。",
     "lastRun": {
-      "setupFailed": "设置后的自动清单失败（{{date}}）。",
-      "manualFailed": "上次清单运行失败（{{date}}）。",
-      "retryHint": "修复上面显示的原因，然后重新运行清单。",
-      "setupDone": "已在设置后自动生成清单。"
+      "setupFailed": "设置后的自动盘点失败（{{date}}）。",
+      "manualFailed": "上次盘点失败（{{date}}）。",
+      "retryHint": "修复上面显示的原因，然后重新盘点。",
+      "setupDone": "已在设置后自动盘点。"
     }
   },
   "budgetMoved": "上限在 分析 ▸ 支出上限 中编辑。",
@@ -575,12 +575,12 @@
     "saveFailed": "无法保存通知设置"
   },
   "envFiles": {
-    "title": "Spec 检出副本中的环境文件",
-    "description": "将此项目被 git 忽略的 .env 文件（.env、.env.local、.env.test 及其他 .env.<name>）从每个仓库复制到每个 Spec 的检出副本中，以便需要它们的测试可以运行。默认关闭。",
-    "label": "将此项目的 .env 文件复制到 Spec 检出副本中",
+    "title": "Spec 工作副本中的环境文件",
+    "description": "将此项目被 git 忽略的 .env 文件（.env、.env.local、.env.test 及其他 .env.<name>）从每个仓库复制到每个 Spec 的工作副本中，以便需要它们的测试可以运行。默认关闭。",
+    "label": "将此项目的 .env 文件复制到 Spec 工作副本中",
     "consequence": "构建此项目 Spec 的代理可以读取这些文件。它们永远不会被提交，也不会在评审中显示。",
-    "enabled": "Spec 检出副本现在会获得此项目的 .env 文件",
-    "disabled": "Spec 检出副本不再获得此项目的 .env 文件",
+    "enabled": "Spec 工作副本现在会获得此项目的 .env 文件",
+    "disabled": "Spec 工作副本不再获得此项目的 .env 文件",
     "saveFailed": "无法保存环境文件设置"
   },
   "executionSlots": {
@@ -661,7 +661,7 @@
       "empty": "请编写指令，或选择“使用应用级指令”。",
       "count": "{{count}} / {{max}} 个字符"
     },
-    "scope": "从任务或 Intent 的下一轮开始生效。绝不会放宽权限、确认或 Spec 关卡。",
+    "scope": "从任务或 Intent 的下一轮开始生效。绝不会放宽权限或确认，代码仍然只能通过 Spec 更改。",
     "storage": "保存在仓库之外：",
     "updated": "更新于 {{when}}",
     "save": "保存",
@@ -751,7 +751,7 @@
     "conflict": {
       "model": "模型 {{yours}}：会话使用在 Specrails 中选择的模型。",
       "effort": "推理强度 {{yours}}：会话使用在 Specrails 中选择的强度。",
-      "permission_mode": "权限模式 {{yours}}：Specrails 按界面设置自己的模式（任务只读，在 Intent 和 Spec 检出副本中完全访问，并叠加其安全 hook）。",
+      "permission_mode": "权限模式 {{yours}}：Specrails 按界面设置自己的模式（任务只读，在 Intent 和 Spec 工作副本中完全访问，并叠加其安全 hook）。",
       "permission_rules": "{{yours}} 条权限规则未带入：一次询问会卡住无人值守的会话。",
       "output_style": "输出风格 {{yours}}：会话使用 Specrails 自己的系统提示。",
       "approval_policy": "审批策略 {{yours}}：会话以 never 运行，由 Specrails 自己的检查决定。",

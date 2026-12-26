@@ -52,7 +52,7 @@
   "choice.check": "Auto Check signale ce qui est flou ou manque (travail d’IA).",
   "choice.auto_check": "Règle toutes les lectures pour vous et l’enregistre (travail d’IA).",
   "choice.stop_auto_check": "Il s’arrête ; ce qui est déjà réglé reste.",
-  "choice.state": "Montre la copie, la dernière vérification et ce qui manque pour livrer.",
+  "choice.state": "Montre sa copie, la dernière vérification et ce qui manque pour livrer ; ne change rien.",
   "choice.close": "La Spec livrée est terminée.",
   "choice.restore": "La Spec écartée revient telle quelle.",
   "refused.reader_marks_one": "Non enregistrée : Auto Check a laissé {{count}} remarque. Utilisez sa suggestion, indiquez que c’est bien ainsi, ou modifiez l’Intent.",

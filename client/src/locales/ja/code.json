@@ -86,9 +86,9 @@
       "created": "このファイルはこの Spec の実装中に作成されました。",
       "modified": "このファイルはこの Spec の実装中に変更されました。",
       "deleted": "このファイルはこの Spec の実装中に削除されました。",
-      "createdNoSpec": "このファイルは以前の AI ジョブによって作成されました。",
-      "modifiedNoSpec": "このファイルは以前の AI ジョブによって変更されました。",
-      "deletedNoSpec": "このファイルは以前の AI ジョブによって削除されました。"
+      "createdNoSpec": "このファイルは以前の AI の作業で作成されました。",
+      "modifiedNoSpec": "このファイルは以前の AI の作業で変更されました。",
+      "deletedNoSpec": "このファイルは以前の AI の作業で削除されました。"
     },
     "explain": "この変更を説明",
     "explaining": "説明を生成中…",

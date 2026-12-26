@@ -266,7 +266,7 @@
           "keywords": "ブランチ, 統合, main, ベースブランチ, git, マージ先, branch"
         },
         "worktreeEnv": {
-          "label": "Worktree 環境",
+          "label": "Spec のチェックアウト内の環境変数",
           "keywords": "worktree, 環境, env, 変数, .env, 依存関係, インストール"
         },
         "agentEnv": {
@@ -355,7 +355,7 @@
       "toggleLeftSidebar": "左サイドバーの表示を切り替え",
       "toggleTerminal": "ターミナルパネルの表示を切り替え",
       "toggleAgent": "エージェントチャットの切り替え",
-      "navigateProjectPage": "プロジェクトページへ移動（ボード/分析/設定）",
+      "navigateProjectPage": "プロジェクトのページへ移動：ボード、分析、コード、連携、設定",
       "switchProject": "位置でプロジェクトを切り替え",
       "paletteJumpBackIn": "⌘K パレットを開いているときに「再開する」の行を開く",
       "goDashboard": "ボードへ移動",

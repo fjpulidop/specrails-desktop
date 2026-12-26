@@ -18,8 +18,8 @@
     "liveRefusal": "Warte, bis diese Mission ihre Arbeit beendet hat, bevor du sie archivierst.",
     "failed": "Mission konnte nicht archiviert werden",
     "restoreFailed": "Mission konnte nicht wiederhergestellt werden",
-    "rowAction": "Archivieren „{{title}}“",
-    "rowRestore": "Wiederherstellen „{{title}}“",
+    "rowAction": "„{{title}}“ archivieren",
+    "rowRestore": "„{{title}}“ wiederherstellen",
     "readOnly": "Stelle diese archivierte Mission wieder her, um Nachrichten zu senden."
   },
   "title": "Missionszentrale",
@@ -65,7 +65,7 @@
     "archived": "Archiviert"
   },
   "history": {
-    "hint": "Verlauf durchsuchen — tippen zum Bearbeiten, ↑↓ zum Navigieren"
+    "hint": "Deine früheren Nachrichten — tippen zum Bearbeiten, ↑↓ zum Blättern"
   },
   "queue": {
     "send": "Nachricht einreihen",
@@ -142,7 +142,7 @@
         "hint": "@ Dateien, Specs, Projekte · @spec: @file: grenzen ein"
       },
       "trace": {
-        "title": "Trace",
+        "title": "Spec",
         "hint": "# eine Spec über ihre Nummer"
       },
       "action": {
@@ -157,7 +157,7 @@
     "plus": {
       "reference": "Referenz",
       "referenceHint": "Projekte, Specs, Missionen",
-      "trace": "Trace",
+      "trace": "Spec",
       "traceHint": "Eine Spec über ihre Nummer",
       "action": "Aktion",
       "actionHint": "Erstellen, starten, prüfen",
@@ -165,6 +165,118 @@
       "fileAttachmentHint": "Docs, Bilder, Logs hinzufügen",
       "browserCapture": "Browser-Aufnahme",
       "browserCaptureHint": "Einen Seitenbereich für diese Mission erfassen"
+    },
+    "group": {
+      "project": "Das Projekt dieser Mission",
+      "mission": "Diese Mission",
+      "added": "Schon in der Nachricht",
+      "underWay": "In Arbeit",
+      "specs": "Specs",
+      "files": "Dateien",
+      "openProject": "Das offene Projekt",
+      "projects": "Projekte",
+      "create": "Erstellen",
+      "refine": "Überarbeiten",
+      "review": "Ansehen",
+      "navigate": "Suchen und öffnen",
+      "integrate": "Verbinden",
+      "configure": "Einrichten"
+    },
+    "mayCost": "Kann kosten",
+    "actions": {
+      "createSpec": {
+        "title": "Eine Spec erstellen",
+        "subtitle": "Macht daraus eine Spec"
+      },
+      "updateSpec": {
+        "title": "Eine Spec aktualisieren",
+        "subtitle": "Ändert die gewählte Spec"
+      },
+      "status": {
+        "title": "Status anzeigen",
+        "subtitle": "Fasst zusammen, wo das Projekt steht"
+      },
+      "diagnose": {
+        "title": "Diagnostizieren",
+        "subtitle": "Sieht sich Git, die Einrichtung, Jira und Fehlschläge an"
+      },
+      "compare": {
+        "title": "Vergleichen",
+        "subtitle": "Vergleicht die gewählten Specs, Änderungen oder Kosten"
+      },
+      "summarize": {
+        "title": "Zusammenfassen",
+        "subtitle": "Kürzt, was du gewählt hast"
+      },
+      "saveAsSpec": {
+        "title": "Als Spec speichern",
+        "subtitle": "Behält als Spec, was du gewählt hast"
+      },
+      "generateReport": {
+        "title": "Einen Bericht schreiben",
+        "subtitle": "Macht ein Dokument aus dem, was du gewählt hast"
+      },
+      "showSpend": {
+        "title": "Ausgaben anzeigen",
+        "subtitle": "Zeigt die Kosten und die Limits"
+      },
+      "search": {
+        "title": "In diesem Projekt suchen",
+        "subtitle": "Findet Specs, Dateien oder Missionen"
+      },
+      "searchAll": {
+        "title": "In allen Projekten suchen",
+        "subtitle": "Sieht in jedem Projekt nach"
+      },
+      "open": {
+        "title": "Öffnen",
+        "subtitle": "Öffnet in Specrails, was du gewählt hast"
+      },
+      "showDiff": {
+        "title": "Änderungen anzeigen",
+        "subtitle": "Zeigt, was die gewählte Arbeit geändert hat"
+      },
+      "filesTouched": {
+        "title": "Berührte Dateien anzeigen",
+        "subtitle": "Zeigt, welche Dateien die gewählte Arbeit berührt hat"
+      },
+      "connectJira": {
+        "title": "Jira verbinden",
+        "subtitle": "Verbindet das Projekt mit einem Jira-Board"
+      },
+      "syncJira": {
+        "title": "Jira synchronisieren",
+        "subtitle": "Bringt die Specs auf den Stand von Jira"
+      },
+      "installPlugin": {
+        "title": "Ein Plugin installieren",
+        "subtitle": "Zeigt, was es ändert, und installiert es dann"
+      },
+      "setLimit": {
+        "title": "Ein Limit setzen",
+        "subtitle": "Ändert die Ausgabenlimits"
+      }
+    },
+    "noMatch": {
+      "search": {
+        "title": "In allen Projekten suchen",
+        "subtitle": "Sucht „{{query}}“ in jedem Projekt",
+        "text": "Suche „{{query}}“ in allen meinen Projekten"
+      },
+      "create": {
+        "title": "„{{query}}“ erstellen",
+        "subtitle": "Macht daraus eine Spec",
+        "text": "Erstelle eine Spec: {{query}}"
+      },
+      "archived": {
+        "title": "Geschlossene einbeziehen",
+        "subtitle": "Sucht „{{query}}“ in geschlossenen und verworfenen Specs",
+        "text": "Suche „{{query}}“ auch in geschlossenen und verworfenen Specs"
+      },
+      "ask": {
+        "title": "Den Agenten nach „{{query}}“ fragen",
+        "subtitle": "Bleibt, wie du es geschrieben hast; der Agent klärt es"
+      }
     }
   },
   "mission": {
@@ -597,7 +709,7 @@
     "plan": "Mit einem Problem beginnen",
     "planSpec": "Ich möchte dieses Problem lösen: "
   },
-  "emptyLegend": "↑ holt deinen letzten Prompt zurück",
+  "emptyLegend": "↑ holt deine letzte Nachricht zurück",
   "missionHome": {
     "greeting": "Was soll als Nächstes in {{project}} ausgeliefert werden?",
     "greetingNoProject": "Was soll als Nächstes ausgeliefert werden?",
@@ -617,7 +729,7 @@
     "processes": "Prozesse",
     "agentSession": "Agent-Sitzung",
     "notRunning": "beendet",
-    "worktree": "Worktree-Speicher",
+    "worktree": "Speicherplatz der Arbeitskopie",
     "notScanned": "Nicht gescannt",
     "scanning": "Wird gescannt…",
     "scanFailed": "Scan fehlgeschlagen",

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useReducedMotion } from '../../../../hooks/useReducedMotion'
+import { decorationFrames } from './decoration-frames'
 
 /**
  * Code Rain decoration. Renders a viewport-sized `<canvas>` that paints
@@ -16,9 +17,10 @@ import { useReducedMotion } from '../../../../hooks/useReducedMotion'
  *  - `pointer-events: none` — never captures clicks.
  *  - Respects `prefers-reduced-motion`: when set, the component renders
  *    nothing at all (no canvas, no animation loop).
- *  - Pauses the animation loop while the document is hidden.
- *  - The current pointer position keeps a stable reveal spot — the rain
- *    keeps falling there for as long as the cursor stays inside the window.
+ *  - The current pointer position keeps a stable reveal spot, and the rain
+ *    falls there while somebody is at the window (`decorationFrames`): once
+ *    nobody touches it, it slows down and hangs where it is. With no pointer
+ *    in the window there is nothing to draw, and no frame is asked for.
  *  - Cursor echoes fade over `ECHO_TTL_MS` — only the trail behind a
  *    moving pointer dissipates; the stationary spot does not.
  */
@@ -58,7 +60,8 @@ function randomGlyph(): string {
 
 function makeColumn(rowCount: number): Column {
   return {
-    head: -Math.random() * Math.max(rowCount, 12),
+    // Anywhere on its way down: the first touch finds the rain already falling.
+    head: Math.random() * (rowCount + TAIL_LENGTH),
     speed: FALL_SPEED_MIN + Math.random() * (FALL_SPEED_MAX - FALL_SPEED_MIN),
     glyphs: Array.from({ length: TAIL_LENGTH }, () => randomGlyph()),
     nextSwapAt: 0,
@@ -87,9 +90,6 @@ export function CodeRainEffect() {
     // the timestamped trail left behind by motion; only echoes age out.
     let current: { x: number; y: number } | null = null
     let echoes: { x: number; y: number; t: number }[] = []
-    let rafId = 0
-    let lastTime = 0
-    let visible = !document.hidden
 
     function resize() {
       const dpr = window.devicePixelRatio || 1
@@ -114,6 +114,8 @@ export function CodeRainEffect() {
       } else if (columns.length > colCount) {
         columns = columns.slice(0, colCount)
       }
+      // A canvas of another size is empty.
+      frames.wake()
     }
 
     function onPointerMove(e: PointerEvent) {
@@ -132,22 +134,11 @@ export function CodeRainEffect() {
       // Pointer left the viewport — let the trail fade naturally and stop
       // the persistent reveal at the last known location.
       current = null
+      frames.wake()
     }
 
-    function onVisibility() {
-      visible = !document.hidden
-      if (visible) {
-        lastTime = 0
-        rafId = requestAnimationFrame(tick)
-      } else {
-        cancelAnimationFrame(rafId)
-      }
-    }
-
-    function tick(time: number) {
-      if (!visible) return
-      const dt = lastTime === 0 ? 1 : Math.min(2.5, (time - lastTime) / 16.67)
-      lastTime = time
+    const frames = decorationFrames((seconds, time) => {
+      const dt = seconds * 60
       const now = performance.now()
       // Drop expired echoes before the inner loop reads them.
       while (echoes.length > 0 && now - echoes[0]!.t > ECHO_TTL_MS) echoes.shift()
@@ -228,22 +219,19 @@ export function CodeRainEffect() {
           ctx.fillText(col.glyphs[gi]!, ci * COL_WIDTH, glyphY)
         }
       }
-      rafId = requestAnimationFrame(tick)
-    }
+      return hasReveal
+    })
 
     resize()
     window.addEventListener('resize', resize)
     window.addEventListener('pointermove', onPointerMove)
     document.addEventListener('mouseleave', onPointerLeaveWindow)
-    document.addEventListener('visibilitychange', onVisibility)
-    rafId = requestAnimationFrame(tick)
 
     return () => {
-      cancelAnimationFrame(rafId)
+      frames.stop()
       window.removeEventListener('resize', resize)
       window.removeEventListener('pointermove', onPointerMove)
       document.removeEventListener('mouseleave', onPointerLeaveWindow)
-      document.removeEventListener('visibilitychange', onVisibility)
     }
   }, [reduced])
 

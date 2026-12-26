@@ -55,17 +55,41 @@ describe('BladeTrail', () => {
     vi.restoreAllMocks()
   })
 
-  it('mounts and unmounts without throwing', () => {
+  it('asks for frames only while there is a trail to draw', () => {
+    const ctx = mockCanvasContext()
+    let now = 1_000
+    let asked: FrameRequestCallback | null = null
+    vi.spyOn(performance, 'now').mockImplementation(() => now)
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => { asked = cb; return 1 })
+    const next = () => { const frame = asked; asked = null; now += 50; frame?.(now) }
+
+    render(<BladeTrail />)
+    expect(asked).toBeNull()
+
+    window.dispatchEvent(new PointerEvent('pointermove', { clientX: 10, clientY: 10 }))
+    window.dispatchEvent(new PointerEvent('pointermove', { clientX: 20, clientY: 30 }))
+    next()
+    expect(ctx.stroke).toHaveBeenCalled()
+    for (let i = 0; i < 4; i++) next()
+
+    // The last frame wiped what was left of it.
+    expect(asked).toBeNull()
+    expect(ctx.clearRect).toHaveBeenCalledTimes(5)
+
+    window.dispatchEvent(new PointerEvent('pointermove', { clientX: 40, clientY: 40 }))
+    expect(asked).not.toBeNull()
+  })
+
+  it('leaves nothing behind when it goes away', () => {
     mockCanvasContext()
     const rafSpy = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(1)
     vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {})
 
-    expect(() => {
-      const { unmount } = render(<BladeTrail />)
-      unmount()
-    }).not.toThrow()
+    const { unmount } = render(<BladeTrail />)
+    unmount()
+    window.dispatchEvent(new PointerEvent('pointermove', { clientX: 10, clientY: 10 }))
 
-    expect(rafSpy).toHaveBeenCalled()
+    expect(rafSpy).not.toHaveBeenCalled()
   })
 
   it('does not start an animation frame loop when prefers-reduced-motion is set', () => {
@@ -94,17 +118,18 @@ describe('BladeTrail', () => {
     expect(canvas?.getAttribute('aria-hidden')).not.toBeNull()
   })
 
-  it('cancels the animation frame loop when the document becomes hidden', () => {
+  it('cancels the frame it had asked for when the document becomes hidden', () => {
     mockCanvasContext()
     vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(42)
     const cancelSpy = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {})
 
     render(<BladeTrail />)
+    window.dispatchEvent(new PointerEvent('pointermove', { clientX: 10, clientY: 10 }))
 
     Object.defineProperty(document, 'hidden', { configurable: true, get: () => true })
     document.dispatchEvent(new Event('visibilitychange'))
 
-    expect(cancelSpy).toHaveBeenCalled()
+    expect(cancelSpy).toHaveBeenCalledWith(42)
 
     Object.defineProperty(document, 'hidden', { configurable: true, get: () => false })
   })

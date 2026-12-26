@@ -21,7 +21,7 @@ Pulsa **Instalar** en la tarjeta. Luego abre **Gestionar** y actívalo para Code
 
 ## Tapflow
 
-Tapflow transmite el iOS Simulator y los emuladores de Android dentro de Specrails. Con él activado, un agente que construye una Spec puede ejecutar la app que construye y sus propias pruebas en un dispositivo. **Instalar** ejecuta la configuración de Tapflow, que puede pedirte la contraseña e instalar el SDK de Android. Después, **Activar Tapflow** mientras pruebas y **Desactivar Tapflow** al terminar; los dispositivos se inician cuando hacen falta. Necesita macOS en Apple Silicon.
+Tapflow transmite el iOS Simulator y los emuladores de Android dentro de Specrails. Con él activado, un agente que construye una Spec puede ejecutar la app que construye y sus propios tests en un dispositivo. **Instalar** ejecuta la configuración de Tapflow, que puede pedirte la contraseña e instalar el SDK de Android. Después, **Activar Tapflow** mientras pruebas y **Desactivar Tapflow** al terminar; los dispositivos se inician cuando hacen falta. Necesita macOS en Apple Silicon.
 
 ## Serena
 
@@ -31,7 +31,7 @@ Tapflow transmite el iOS Simulator y los emuladores de Android dentro de Specrai
 
 Los agentes pueden usarlo en el siguiente turno de la misión. Si está instalado pero no funciona, el agente sigue sin él.
 
-La línea **Estado** indica cómo está Serena en ese proyecto: *instalado*, *desactivado* (instalado, pero apagado), *degradado* (instalado, pero sin funcionar), *huérfano* (restos de una instalación interrumpida) o *no instalado*. Para apagarlo o desinstalarlo, díselo al agente en una misión de ese proyecto.
+La línea **Estado** indica cómo está Serena en ese proyecto: *instalado*, *desactivado* (instalado, pero apagado), *no funciona* o *no instalado*. Para apagarlo o desinstalarlo, díselo al agente en una misión de ese proyecto.
 
 ## Jira
 

@@ -24,7 +24,7 @@
     "epic": "エピック",
     "epicWithCount": "エピック · {{count}}",
     "raw": "Raw",
-    "rawTitle": "Raw Spec — 取り込み時に AI 生成なし",
+    "rawTitle": "書かれたまま保存（AI なし）",
     "openParentEpicTitle": "親エピック #{{id}} を開く · {{title}}"
   },
   "card": {

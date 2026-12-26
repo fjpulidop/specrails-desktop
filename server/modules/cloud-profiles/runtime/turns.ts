@@ -10,7 +10,7 @@
  * The server says who has a turn, and it could say anything. So a turn is this computer's only if this computer asked for it,
  * which is written down before asking (`asked`): one that is handed out by itself starts nothing here, and is given back.
  */
-import { OwnershipError, type Buildable, type ToldOfSpec } from '../../specs/domain/spec-ownership'
+import { OwnershipError, refuseElsewhere, type Buildable, type ToldOfSpec } from '../../specs/domain/spec-ownership'
 import { totalProgress, whatItDid } from '../../specs/domain/spec-progress'
 import type { ProfileCipher } from '../domain/encryption'
 import { documentName, parseDocumentName, type CloudNotice, type LocalName } from '../domain/contract'
@@ -329,6 +329,10 @@ export function createTurns(deps: TurnsDeps) {
   const ownership = {
     builds(projectId: string, item: Buildable): boolean { const turn = turnOf(projectId, item); return !turn || (!!turn.id && holders.isHere(turn.project.profileId, turn.id)) },
     elsewhere(projectId: string, item: Buildable): string | null { const holder = whoElseHas(projectId, item); return holder ? nameOf(holder) : null },
+    isDelivered(projectId: string, item: Buildable): boolean {
+      const turn = turnOf(projectId, item), content = turn && reading(turn.project, source => contentOf(source, turn.project, turn.local), () => null)
+      return 'spec' in item ? content?.record?.state === 'delivered' : content?.state === 'done'
+    },
     abandoned(projectId: string, item: Buildable): boolean { const holder = whoElseHas(projectId, item); return !!holder && deps.hasLeft(holder) },
     told(projectId: string, spec: number): ToldOfSpec {
       const turn = turnOf(projectId, { spec })
@@ -392,8 +396,8 @@ export function createTurns(deps: TurnsDeps) {
       const asked = async (): Promise<boolean> => {
         const turn = turnOf(projectId, item)
         if (!turn) return true
-        const { project: { profileId }, id, claim } = turn, holder = id && elsewhere(profileId, id)
-        if (holder) throw new OwnershipError('built-elsewhere', `${nameOf(holder)} is building it now.`, [nameOf(holder)])
+        const { project: { profileId }, id, claim } = turn
+        refuseElsewhere({ elsewhere: one => ownership.elsewhere(projectId, one), isDelivered: one => ownership.isDelivered(projectId, one) }, item)
         if (!id || !claim || !isFirm(profileId, id)) return false
         const now = await api.claim(profileId, id) ?? { id, device: null, epoch: 0 }
         if (now.device === claim.deviceId && now.epoch === claim.epoch) return true

@@ -204,8 +204,8 @@
         "body": "The same project, as a list of Specs. A Spec says what to build and how to know it is done. Filter them by status at the top."
       },
       "newSpec": {
-        "title": "Add a Spec",
-        "body": "Describe an idea and let the AI write the Spec, or write it yourself."
+        "title": "Start a Spec by talking",
+        "body": "It opens a mission in this project. Say what you want: the agent writes it down with you, and once you agree, it is a Spec on this Board."
       },
       "rail": {
         "title": "Rails do the work",

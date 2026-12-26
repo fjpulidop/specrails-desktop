@@ -7,7 +7,7 @@ Tu código y los registros propios de Specrails viven en sitios distintos. Git p
 | Qué | Dónde | ¿En Git? |
 | --- | --- | --- |
 | Tu código | Las carpetas que añadiste | Sí |
-| El trabajo de una Spec | Su rama, y su checkout mientras se construye | Sí, una vez entregado |
+| El trabajo de una Spec | Su rama, y su copia de trabajo mientras se construye | Sí, una vez entregado |
 | Tus Specs: cada una con sus criterios, decisiones, pruebas y revisiones | `~/.specrails/projects/<project>/specs` | No |
 | Misiones y ajustes de la app | `~/.specrails` | No |
 | Una copia de los proyectos de un [perfil en la nube](../cloud/1-profiles.md) | Specrails Cloud, cifrada | No |
@@ -35,7 +35,7 @@ Si el proyecto está en un perfil en la nube, la nube conserva sus Specs y sus m
 
 ## Espacio en disco
 
-Los checkouts de una Spec se quitan del disco solos un día después de que se cierre o se descarte, sin perder nada. Consulta [checkouts y puertos](../building/5-checkouts-and-ports.md).
+Las copias de trabajo de una Spec se quitan del disco solas un día después de que se cierre o se descarte, sin perder nada. Consulta [copias de trabajo y puertos](../building/5-checkouts-and-ports.md).
 
 ## Encuentra un ajuste
 

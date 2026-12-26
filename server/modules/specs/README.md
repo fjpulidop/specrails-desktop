@@ -57,7 +57,9 @@ readable `spec.md` written on every change.
   agrees to an Intent they have not seen. Every field is optional: `schemaVersion`
   stays 1, because a profile's other computers may run an older version.
 - [`runtime/spec-record-store.ts`](runtime/spec-record-store.ts) reads and writes
-  records and the project's default rules (`spec-rules.json`).
+  records and the project's default rules (`spec-rules.json`). An earlier version
+  writes the questions of an Intent again without their options: beside them the file
+  has `keptQuestions`, which it leaves alone, and reading puts back what is missing.
 - [`runtime/spec-records.ts`](runtime/spec-records.ts) reads and changes the Spec of
   a card and keeps the card in step (title, text, board status). A card with no
   record is a spec from before criteria: it is read as an Intent to complete, and

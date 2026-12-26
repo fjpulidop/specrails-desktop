@@ -266,7 +266,7 @@
           "keywords": "branch, integration, main, basis-branch, git, merge-ziel"
         },
         "worktreeEnv": {
-          "label": "Worktree-Umgebung",
+          "label": "Umgebungsvariablen in Spec-Arbeitskopien",
           "keywords": "worktree, umgebung, env, variablen, .env, abhängigkeiten, installieren"
         },
         "agentEnv": {
@@ -355,7 +355,7 @@
       "toggleLeftSidebar": "Linke Seitenleiste umschalten",
       "toggleTerminal": "Terminal-Panel umschalten",
       "toggleAgent": "Agent-Chat umschalten",
-      "navigateProjectPage": "Zu Projektseite navigieren (Board/Analysen/Einstellungen)",
+      "navigateProjectPage": "Zu einer Seite des Projekts: Board, Analysen, Code, Integrationen, Einstellungen",
       "switchProject": "Projekt nach Position wechseln",
       "paletteJumpBackIn": "Eine Zeile aus „Weitermachen“ öffnen, während die ⌘K-Palette offen ist",
       "goDashboard": "Zum Board",

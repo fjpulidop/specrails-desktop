@@ -266,7 +266,7 @@
           "keywords": "rama, integración, main, rama base, git, destino del merge, branch"
         },
         "worktreeEnv": {
-          "label": "Entorno de worktrees",
+          "label": "Variables de entorno en las copias de las Specs",
           "keywords": "worktree, entorno, env, variables, .env, dependencias, instalar"
         },
         "agentEnv": {
@@ -275,7 +275,7 @@
         },
         "executionSlots": {
           "label": "Plazas de ejecución",
-          "keywords": "plazas de ejecución, pesado, compilaciones, pruebas, cola, turnos, sr-slot, capacidad"
+          "keywords": "plazas de ejecución, pesado, compilaciones, tests, pruebas, cola, turnos, sr-slot, capacidad"
         },
         "projectBudget": {
           "label": "Límite diario del proyecto",
@@ -355,7 +355,7 @@
       "toggleLeftSidebar": "Mostrar/ocultar barra lateral izquierda",
       "toggleTerminal": "Mostrar/ocultar panel del terminal",
       "toggleAgent": "Mostrar/ocultar chat del agente",
-      "navigateProjectPage": "Ir a una página del proyecto (Tablero/Analíticas/Ajustes)",
+      "navigateProjectPage": "Ir a una página del proyecto: Tablero, Analíticas, Código, Integraciones, Ajustes",
       "switchProject": "Cambiar de proyecto por posición",
       "paletteJumpBackIn": "Abrir una fila de «Volver a» con la paleta ⌘K abierta",
       "goDashboard": "Ir al tablero",

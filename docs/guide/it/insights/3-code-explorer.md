@@ -6,7 +6,7 @@
 
 Il lato sinistro ha tre viste:
 
-- **File**: l’albero dei file. **Toccati dall'AI** mostra solo i file che Specrails ha cambiato; **Tutti i file** mostra tutto.
+- **File**: l’albero dei file. **Toccati dall'IA** mostra solo i file che Specrails ha cambiato; **Tutti i file** mostra tutto.
 - **Cerca**: trova file per nome (**Nomi dei file**) o per testo al loro interno (**Contenuto**), in un repository o in tutti.
 - **Attività**: le modifiche fatte da ogni Spec, raggruppate per repository. Include il lavoro non ancora unito.
 

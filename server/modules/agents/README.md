@@ -6,8 +6,12 @@ The store of agent conversations (missions) in the desktop database
 
 ## Reviewed public entry points
 
-- [runtime/agent-store.ts](runtime/agent-store.ts): conversations, messages, card decisions, favorites, archive and trash, and full-text search (`searchAgentConversations`).
+- [runtime/agent-store.ts](runtime/agent-store.ts): conversations, messages, card decisions, favorites, archive and trash, and full-text search (`searchMissions`).
 - [runtime/conversation-context-usage.ts](runtime/conversation-context-usage.ts): the provider session's "context used" snapshot.
+- [runtime/search-index.ts](runtime/search-index.ts): the full-text index behind that search, kept in step by triggers. When a migration
+  makes it anew, what takes long is done a little at a time once the app answers (`fillSearchIndex`, started by `server/index.ts`): the
+  index of before goes, and the messages that are there are put in this one, from the newest back. Until then the search
+  reads the ones that are left one by one, and what else the app does goes on in between.
 
 The [boundary manifest](../boundaries.json) records dependencies for every
 production file and subpaths consumed outside this capability. The architecture
