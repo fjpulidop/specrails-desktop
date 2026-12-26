@@ -19,6 +19,12 @@ describe('toast chrome', () => {
     expect(SPECRAILS_TOAST_CLASS_NAMES.actionButton).toContain('shrink-0')
   })
 
+  it('blurs what is behind it in every engine: the build adds the prefixed line, and keeps only that one when both are written', () => {
+    const glass = fs.readFileSync(path.join(__dirname, '..', '..', 'globals.css'), 'utf8').match(/@utility glass-card \{[^}]*\}/)![0]
+    expect(glass).toContain('  backdrop-filter: blur(')
+    expect(glass).not.toContain('-webkit-')
+  })
+
   it('shows the text of the first notice of a pile, and only the edge of those behind', async () => {
     const rules = fs.readFileSync(path.join(__dirname, '..', '..', 'globals.css'), 'utf8').match(/^\[data-sonner-toast\][^{]*\{[^}]*\}/gm)!
     render(<><style>{rules.join('\n')}</style><Toaster toastOptions={{ unstyled: true, classNames: SPECRAILS_TOAST_CLASS_NAMES }} /></>)

@@ -719,8 +719,8 @@ select {
 @utility glass-card {
   background: color-mix(in srgb, var(--color-surface) var(--glass-card-opacity, 30%), transparent);
   border-radius: 0.5rem;
+  /* The build adds the prefixed one. With both written here it keeps only that one. */
   backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
 }
 
 /* ── Density (BB4) ─────────────────────────────────────────────────────────
