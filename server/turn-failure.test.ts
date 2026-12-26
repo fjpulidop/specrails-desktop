@@ -1,6 +1,6 @@
 // Those of the engines are the words that their installed programs hold.
 import { describe, expect, it } from 'vitest'
-import { passingFailure, turnFailed } from './turn-failure'
+import { passingFailure } from './turn-failure'
 
 describe('why a turn failed', () => {
   it.each([
@@ -49,11 +49,5 @@ describe('why a turn failed', () => {
 
   it('is what Core types of its engine, when it does', () => {
     expect(passingFailure({ error: 'Could not start codex', code: 'driver_unavailable', failure: { kind: 'signed_out' } })).toBe('signin')
-  })
-
-  it('is kept with what was said, in one line of 200 characters', () => {
-    expect(turnFailed({ error: '  Login expired\n\n · Please run /login  ' })).toEqual({ why: 'signin', said: 'Login expired · Please run /login' })
-    expect(turnFailed({ error: 'x'.repeat(500) }, 'engine')).toEqual({ why: 'engine', said: 'x'.repeat(200) })
-    expect(turnFailed({})).toEqual({ why: null, said: '' })
   })
 })

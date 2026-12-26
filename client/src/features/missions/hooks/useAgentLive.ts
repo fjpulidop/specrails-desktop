@@ -23,7 +23,7 @@ import { useCallback, useContext, useRef, useSyncExternalStore } from 'react'
 import { useAgentChat } from '../context/AgentChatContext'
 import { LiveStoreContext } from '../context/LiveStoreContext'
 import type { AgentAttachment } from '../lib/agent-api'
-import { EMPTY_LIVE, type AgentConvLive, type AgentQueuedItem, type LiveMap, type LiveStore } from '../lib/live-store'
+import { EMPTY_LIVE, NO_CALLS, type AgentConvLive, type AgentQueuedItem, type LiveMap, type LiveStore } from '../lib/live-store'
 import type { ToolCallView } from '../lib/tool-activity'
 
 const noopSubscribe = () => () => {}
@@ -97,7 +97,6 @@ export function usePiecePictures(id: string): readonly AgentAttachment[] | undef
   return useSyncExternalStore(useCallback((listener) => store?.subscribePiece(id, listener) ?? noopSubscribe(), [store, id]), () => store?.picturesOf(id))
 }
 
-const NO_CALLS: readonly ToolCallView[] = []
 /** The calls of a group that this window has seen. */
 export function usePieceCalls(id: string): readonly ToolCallView[] {
   const store = useLiveStore()

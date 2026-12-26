@@ -7,11 +7,6 @@ import { isProviderNetworkFailure, parseTurnFailure, providerOutageOf } from './
 
 /** `quota`: its usage limit. `network`: no way to it. `provider`: it fails or says nothing. `signin`: it asks for a session. `engine`: nothing opens here. */
 export type PassingFailure = 'quota' | 'network' | 'provider' | 'signin' | 'engine'
-/** How a turn failed, as it is kept with it: why, when it passes, and what was said, in one line. */
-export interface TurnFailed { why: PassingFailure | null; said: string }
-/** What was said, as it is kept and shown. */
-export const inOneLine = (said: string): string => said.replace(/\s+/g, ' ').trim().slice(0, 200)
-export const turnFailed = (failed: { error?: string | null; failure?: unknown; code?: string | null }, why: PassingFailure | null = passingFailure(failed)): TurnFailed => ({ why, said: inOneLine(failed.error ?? '') })
 
 // The words of Core's PROVIDER_AUTH_TEXT, which it only uses for its own runs.
 const SIGNED_OUT = /\bFailed to authenticate\b|\bPlease run \/login\b|\bInvalid API key\b|\bauthentication_error\b|\bOAuth token (?:has )?(?:been )?(?:expired|revoked)\b|\bNot logged in\b|\bcodex login\b|\b(?:access token|authentication session) could not be refreshed\b/i

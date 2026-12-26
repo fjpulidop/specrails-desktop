@@ -149,7 +149,7 @@ const RECENT_ROWS = 400
 const FRAME_FALLBACK_MS = 250
 /** With no more text for this long, a word that waits for its end is seen as it is. */
 const PAUSE_MS = 500
-const NO_CALLS: readonly ToolCallView[] = []
+export const NO_CALLS: readonly ToolCallView[] = []
 
 interface GrowingText {
   text: string
