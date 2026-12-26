@@ -599,6 +599,19 @@ describe('mission input delivery', () => {
       expect(listNetworkWaits(db)).toEqual([])
     })
 
+    it('counts as a message that waits only what the person wrote, not what Specrails has to tell the agent', async () => {
+      const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+      host.failWith = { text: UNREACHABLE, failure: network }
+      await manager.sendMessage(conversation.id, 'build the importer', { queueId: 'q-build' })
+      await waitFor(() => manager.networkWait(conversation.id) !== null)
+      await manager.startAutomaticTurn(conversation.id, 'The checks of the pull request failed.', { turnKey: 'rail:shop:7:ci:1', label: 'The checks failed' })
+      await waitFor(() => manager.pendingMessages(conversation.id).length === 1)
+      expect(manager.networkWait(conversation.id)!.queued).toBe(0)
+      await manager.sendMessage(conversation.id, 'Are you there?', { queueId: 'q-hello' })
+      expect(manager.pendingMessages(conversation.id)).toHaveLength(2)
+      expect(manager.networkWait(conversation.id)!.queued).toBe(1)
+    })
+
     it('when only the turn is stopped, the one that waits does not come back, and what was written after it goes on', async () => {
       const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
       manager.setNetworkProbe(async () => 'down')

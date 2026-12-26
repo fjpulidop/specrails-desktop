@@ -38,7 +38,8 @@
     "loadFailed": "添付ファイルを読み込めませんでした",
     "loadError": "添付ファイルを読み込めませんでした：{{error}}",
     "remove": "{{name}} を削除",
-    "elsewhere": "{{name}}：このファイルは、添付したコンピューターにあります"
+    "elsewhere": "{{name}}：このファイルは、添付したコンピューターにあります",
+    "notHere": "{{name}}：この画像はここにありません"
   },
   "maximize": "最大化",
   "restore": "復元",
@@ -49,6 +50,7 @@
   "emptyHint": "このプロジェクトについて何でも質問できます。エージェントは読み取り、Spec の計画、レールの開始ができます。",
   "thinking": "考え中…",
   "turnStatus": {
+    "sending": "送信中…",
     "writing": "回答中…",
     "working": "作業中…",
     "stillThinking": "まだ考え中…",
@@ -703,6 +705,7 @@
     "newMessages_one": "新しいメッセージ {{count}} 件",
     "newMessages_other": "新しいメッセージ {{count}} 件",
     "toEnd": "最後へ移動",
+    "wideTable": "横に長い表、左右にスクロールできます",
     "emptyElsewhere": "そちらからのメッセージはまだ届いていません。"
   },
   "message": {

@@ -38,7 +38,8 @@
     "loadFailed": "Impossibile caricare l'allegato",
     "loadError": "Impossibile caricare l'allegato: {{error}}",
     "remove": "Rimuovi {{name}}",
-    "elsewhere": "{{name}}: questo file è sul computer in cui è stato allegato"
+    "elsewhere": "{{name}}: questo file è sul computer in cui è stato allegato",
+    "notHere": "{{name}}: questa immagine non è qui"
   },
   "maximize": "Massimizza",
   "restore": "Ripristina",
@@ -49,6 +50,7 @@
   "emptyHint": "Chiedi qualsiasi cosa su questo progetto: l’agente può leggere, pianificare Spec e avviare rail.",
   "thinking": "Sto pensando…",
   "turnStatus": {
+    "sending": "Invio…",
     "writing": "Sto scrivendo…",
     "working": "Sto lavorando…",
     "stillThinking": "Sto ancora pensando…",
@@ -703,6 +705,7 @@
     "newMessages_one": "{{count}} nuovo messaggio",
     "newMessages_other": "{{count}} nuovi messaggi",
     "toEnd": "Vai alla fine",
+    "wideTable": "Tabella larga, scorre in orizzontale",
     "emptyElsewhere": "Da lì non è ancora arrivato nessun messaggio."
   },
   "message": {

@@ -9,7 +9,6 @@ const ONLY_MARKS = /^[\s>]*(?:[-+*]|\d{1,3}[.)]?)?\s*(?:\[[ xX]?\]?)?[\s#>*+\-_=
 const DELIMITER_ROW = /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$/
 const STARTS_ITEM = /^\s*(?:[-+*]\s|\d{1,9}[.)]\s|#{1,6}\s|>)/
 const LABEL_MAX = 200
-const ADDRESS_MAX = 2_000
 
 export function paintable(text: string): string {
   const lines = text.split('\n')
@@ -69,6 +68,8 @@ const isWord = (character: string | undefined): boolean => character !== undefin
 function closeMarks(text: string, start: number): string {
   const open: string[] = []
   const innermost = (): string | undefined => open[open.length - 1]
+  /** The link that is being written, at the end. */
+  let words = ''
   let end = text.length
   let i = start
   while (i < end) {
@@ -108,22 +109,21 @@ function closeMarks(text: string, start: number): string {
         end = i
         break
       }
-      if (text[labelEnd + 1] !== '(') {
+      const address = labelEnd + 2
+      const close = text[labelEnd + 1] === '(' ? addressEnd(text, address) : null
+      if (close === null) {
         i = label + 1
         continue
       }
-      const address = text.slice(labelEnd + 2).search(/[)\n]/)
-      if (address < 0 && end - labelEnd <= ADDRESS_MAX) {
-        end = i
-        break
-      }
-      if (address < 0 || text[labelEnd + 2 + address] !== ')') {
-        i = label + 1
+      if (close >= 0) {
+        // A whole link is painted as it is; what is open around it stays open.
+        i = close + 1
         continue
       }
-      // A whole link is painted as it is; what is open around it stays open.
-      i = labelEnd + 2 + address + 1
-      continue
+      // Until its address is whole it is a link without one, which is drawn as plain words. A picture waits.
+      if (character === '[' && showsItsWords(text.slice(address))) words = `${text.slice(i, labelEnd + 1)}()`
+      end = i
+      break
     }
     if (character === '*' || character === '_' || character === '~') {
       let size = runOf(text, i)
@@ -151,7 +151,7 @@ function closeMarks(text: string, start: number): string {
     }
     i++
   }
-  const written = text.slice(0, end)
+  const written = text.slice(0, end) + words
   if (!open.length) return written
   // What was opened and has nothing in it yet is not painted; a mark is not closed after a space.
   let body = written.trimEnd()
@@ -179,6 +179,34 @@ function closing(text: string, from: number, size: number): number {
   }
   return -1
 }
+
+/** Where the address of a link that begins at `at` is closed; -1 while it is not, null if what is there is not one. */
+function addressEnd(text: string, at: number): number | null {
+  let depth = 0
+  let quote = ''
+  for (let i = at; i < text.length; i++) {
+    const character = text[i]!
+    if (character === '\n') return null
+    if (character === '\\') i++
+    else if (quote) quote = character === quote ? '' : quote
+    else if (i === at && character === '<') quote = '>'
+    else if (i > at && isSpace(text[i - 1])) {
+      // After the address only its title can come.
+      if (character === '"' || character === "'") quote = character
+      else if (character === '(') quote = ')'
+      else if (character === ')') return i
+      else if (!isSpace(character)) return null
+    } else if (character === '(') depth++
+    else if (character === ')' && depth-- === 0) return i
+  }
+  return -1
+}
+
+/**
+ * There is enough of an address to know that it is one, and that the link is seen with the words it is written with. One
+ * to a pull request is not (`agent-refs.ts`): a site waits until its host is known, and to its end if it is one of code.
+ */
+const showsItsWords = (address: string): boolean => /[/.#:]/.test(address) && !/^https?:\/{0,2}[^/]*(?:$|git)/i.test(address)
 
 function closingBracket(text: string, at: number): number {
   let depth = 0

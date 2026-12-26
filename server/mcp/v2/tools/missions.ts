@@ -216,6 +216,12 @@ function planReminderView(read: MissionRead): Row | null {
   return { ...settings, changed: Object.keys(overrides) }
 }
 
+/** The names of the files of a message (pictures too), also of the ones that are only on the computer where it was written. */
+function fileNames({ attachments, remote_files: remote }: Row): string[] {
+  const names = [...rows(attachments).map(({ filename }) => filename), ...(Array.isArray(remote) ? remote as unknown[] : [])]
+  return names.flatMap((name) => typeof name === 'string' && name ? neutralize(clip(name, 160)) : []).slice(0, 20)
+}
+
 /** The mission's route body as this tool reads it. */
 function missionRead(body: Row): MissionRead {
   return {
@@ -225,6 +231,7 @@ function missionRead(body: Row): MissionRead {
       intents: Array.isArray(message.intents) ? message.intents as MessageLike['intents'] : [], created_at: String(message.created_at ?? ''),
       ...(typeof message.core_turn_id === 'string' ? { core_turn_id: message.core_turn_id } : {}),
       ...(Array.isArray(message.attachment_ids) && message.attachment_ids.length ? { attachments: message.attachment_ids.length } : {}),
+      ...(fileNames(message).length ? { files: fileNames(message) } : {}),
     })),
     pending: rows(body.pendingMessages),
     live: record(body.live),
@@ -380,7 +387,7 @@ function messageView(t: Translate, message: MessageLike & { attachments?: number
   }
   // A long message is cut here; `message` (options.message=<id>) reads it whole.
   const truncated = message.content.length > MESSAGE_CHARS
-  return { id: message.id, role: message.role, ...(message.automatic ? { automatic: message.automatic } : {}), at: minute(message.created_at), text: neutralize(clip(message.content, MESSAGE_CHARS)), ...(truncated ? { truncated: true, chars: message.content.length } : {}), ...(message.attachments ? { attachments: message.attachments } : {}) }
+  return { id: message.id, role: message.role, ...(message.automatic ? { automatic: message.automatic } : {}), at: minute(message.created_at), text: neutralize(clip(message.content, MESSAGE_CHARS)), ...(truncated ? { truncated: true, chars: message.content.length } : {}), ...(message.attachments ? { attachments: message.attachments } : {}), ...(message.files ? { files: message.files } : {}) }
 }
 
 /** The Specs a mission names: the one it defines or builds, and the ones its cards point at. */
@@ -918,7 +925,7 @@ async function getMission(ctx: V2CallContext, args: Row): Promise<unknown> {
     const paged = pageMessages(ctx.v2.t, args, id, read.messages, ctx.v2.view === 'detail' ? MESSAGES_BUDGET_DETAIL : MESSAGES_BUDGET_SUMMARY)
     data.messageList = paged.items
     page = paged.page
-    marks.push('/data/messageList/*/text')
+    marks.push('/data/messageList/*/text', '/data/messageList/*/files')
   }
   if (sections.includes('queue')) { data.queue = read.pending.map((item) => ({ queueId: item.queueId, automatic: automaticTurnOf({ role: 'user', context_refs: item.contextRefs }), text: neutralize(clip(String(item.text ?? ''), 600)), mode: item.deliveryMode, ...(item.surface ? { surface: item.surface } : {}), at: minute(item.timestamp) })); marks.push('/data/queue/*/text') }
   if (sections.includes('cards')) { data.cards = cards.slice(-20).map((card) => ({ ...brief(card), at: minute(card.at), data: card.data })); marks.push('/data/cards/*/data') }
@@ -1088,7 +1095,7 @@ export const missionsTool = defineTool({
     },
     message: {
       ...read, maxTokens: 12_000,
-      doc: 'One message of the mission whole (options.message=<id> from get messages, where long ones are truncated; default the last reply), up to 40 000 characters. The id of the last thing a turn said gives all of its reply; the id of a turn-work row gives its calls: tool, input, output.',
+      doc: 'One message of the mission whole (options.message=<id> from get messages, where long ones are truncated; default the last reply), up to 40 000 characters; files: the names of its files and pictures. The id of the last thing a turn said gives all of its reply; the id of a turn-work row gives its calls: tool, input, output.',
       handler: async (ctx, args) => {
         const { id, ref } = missionId(ctx, args)
         const read = await readMission(ctx, id)
@@ -1098,8 +1105,11 @@ export const missionsTool = defineTool({
         if (!message) throw new V2ToolError('not_found', ctx.v2.t('missions.error.no_messages', { mission: ref }))
         if (message.role === 'system' && message.content.startsWith('{"kind":"turn-work"')) return workOf(ctx, { id, ref, message })
         const text = clip(message.content, FULL_MESSAGE_CHARS)
-        return result({ mission: ref, id: message.id, role: message.role, at: minute(message.created_at), text: neutralize(text), chars: message.content.length, ...(message.content.length > FULL_MESSAGE_CHARS ? { truncated: true } : {}) }, {
-          summary: ctx.v2.t('missions.summary.message', { mission: ref, chars: message.content.length }), refs: { mission: ref }, untrusted: untrusted('/data/text'),
+        // A whole reply has the files of everything that its turn said.
+        const said = read.messages.includes(message) ? [message] : read.messages.filter(({ core_turn_id }) => core_turn_id === message.core_turn_id)
+        const files = said.flatMap((one) => one.files ?? [])
+        return result({ mission: ref, id: message.id, role: message.role, at: minute(message.created_at), text: neutralize(text), chars: message.content.length, ...(message.content.length > FULL_MESSAGE_CHARS ? { truncated: true } : {}), ...(files.length ? { files } : {}) }, {
+          summary: ctx.v2.t('missions.summary.message', { mission: ref, chars: message.content.length }), refs: { mission: ref }, untrusted: untrusted('/data/text', '/data/files'),
         })
       },
     },

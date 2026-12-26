@@ -38,7 +38,8 @@
     "loadFailed": "Anhang konnte nicht geladen werden",
     "loadError": "Anhang konnte nicht geladen werden: {{error}}",
     "remove": "{{name}} entfernen",
-    "elsewhere": "{{name}}: Diese Datei ist auf dem Computer, auf dem sie angehängt wurde"
+    "elsewhere": "{{name}}: Diese Datei ist auf dem Computer, auf dem sie angehängt wurde",
+    "notHere": "{{name}}: Dieses Bild ist hier nicht vorhanden"
   },
   "maximize": "Maximieren",
   "restore": "Wiederherstellen",
@@ -49,6 +50,7 @@
   "emptyHint": "Frag alles zu diesem Projekt – der Agent kann lesen, Specs planen und Rails starten.",
   "thinking": "Denkt nach…",
   "turnStatus": {
+    "sending": "Wird gesendet…",
     "writing": "Schreibt…",
     "working": "Arbeitet…",
     "stillThinking": "Denkt immer noch nach…",
@@ -703,6 +705,7 @@
     "newMessages_one": "{{count}} neue Nachricht",
     "newMessages_other": "{{count}} neue Nachrichten",
     "toEnd": "Zum Ende",
+    "wideTable": "Breite Tabelle, seitlich scrollbar",
     "emptyElsewhere": "Von dort sind noch keine Nachrichten angekommen."
   },
   "message": {

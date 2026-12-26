@@ -32,6 +32,8 @@ interface MissionCoreSessionsDeps {
   port: number
   broadcast: (message: Record<string, unknown>) => void
   adapterFor: (providerId: string) => ProviderAdapter
+  /** The folders whose files a mission can show. */
+  folders?: MissionSessionProjectorDeps['folders']
   availability: () => Promise<CoreSessionsAvailability>
   /** Project key Core uses for the session scope (the project slug). */
   projectKey: (projectId: string) => string | null
@@ -910,6 +912,7 @@ export class MissionCoreSessions {
       db: this.deps.db,
       broadcast,
       adapterFor: this.deps.adapterFor,
+      ...(this.deps.folders ? { folders: this.deps.folders } : {}),
       onProcessEnded: (id) => this.releaseCapability(id),
       ...(this.deps.agentAudit ? { agentAudit: this.deps.agentAudit } : {}),
       ...(this.deps.onPolicyDenial ? { onPolicyDenial: this.deps.onPolicyDenial } : {}),

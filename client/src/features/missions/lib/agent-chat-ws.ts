@@ -27,6 +27,8 @@ export interface WsAgentMsg {
   /** `agent_stream`: more of what `messageId` says, from `offset` on. */
   delta?: string
   offset?: number
+  /** `agent_stream`, when the text shows one more picture: the files of the ones that it shows by then. */
+  attachments?: AgentMessage['attachments']
   /** When that piece began. */
   startedAt?: string
   /** `agent_message`: the row of a piece, or of a group of calls that was written again. */

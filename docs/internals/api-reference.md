@@ -558,12 +558,15 @@ plus a few broadcast directly):
 | Companion | `mobile.device_paired`, `mobile.device_revoked`, `mobile.device_updated`, `mobile.gateway_state`, `mobile.pair_code` |
 | MCP | `mcp.state`, `mcp.activity` |
 
+A row of a mission that has files, in an event or in `GET /conversations/:id`, says in `attachments` what each one is (`filename`,
+`mimeType`, `size`). One with `writtenAs` is a picture that the text of the row shows by its path, as the text says it.
+
 What the agent of a mission says and does along a turn, with the id of each piece, which is that of the row it becomes
 ([what a turn says and does](../../server/modules/missions/README.md#what-a-turn-says-and-does)):
 
 | Type | Says |
 |---|---|
-| `agent_stream` | `messageId`, `offset`, `delta`: these words go there in that message. A window that lacks what goes before reads the mission again |
+| `agent_stream` | `messageId`, `offset`, `delta`: these words go there in that message. A window that lacks what goes before reads the mission again. `attachments`, when the text shows one more picture by its path: the files of all that it shows by then; one that is not among them is not there |
 | `agent_tool`, `agent_tool_result` | A call began or ended: `workId`, `do` (its kind) and `work` (the group as it is now). Without `workId` the call is still being written |
 | `agent_message` | A row, whole: something said, the work of a group, or how the turn ended. One with the same id takes its place |
 | `agent_message_withdrawn` | What was growing in `messageId` was the error of the provider, not of the agent: it goes, and no row comes for it |

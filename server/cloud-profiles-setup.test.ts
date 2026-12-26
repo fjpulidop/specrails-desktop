@@ -205,8 +205,9 @@ describe('switched on', () => {
     const here = app(), { pc, pcProject } = await shared(here), db = here.registry.desktopDb
     const { id } = createAgentConversation(db, { pinnedProjectId: 'shop', title: 'Checkout' }), { id: alone } = createAgentConversation(db, { title: 'Of no project' })
     // Its folder is of the home of whoever runs this, not of the test: nothing is read there.
-    vi.spyOn(attachmentManager, 'getAgentMeta').mockImplementation((mission, file) => mission === id && file === 'file-1' ? { filename: 'cart.txt' } as ReturnType<typeof attachmentManager.getAgentMeta> : null)
-    addAgentMessage(db, { conversationId: id, role: 'user', content: 'It is slow', attachmentIds: ['file-1'] }); addAgentMessage(db, { conversationId: alone, role: 'user', content: 'Private' })
+    vi.spyOn(attachmentManager, 'getAgentMeta').mockImplementation((mission, file) => mission !== id ? null : { 'file-1': { filename: 'cart.txt' }, 'file-2': { filename: 'cart.png', writtenAs: 'docs/cart.png' } }[file] as ReturnType<typeof attachmentManager.getAgentMeta> ?? null)
+    // The text already says which picture the second one is.
+    addAgentMessage(db, { conversationId: id, role: 'user', content: 'It is slow', attachmentIds: ['file-1', 'file-2'] }); addAgentMessage(db, { conversationId: alone, role: 'user', content: 'Private' })
     working.set(id, '2026-12-23T10:00:00.000Z')
     await here.cloud.sync(); await pc.cloud.sync()
     expect([pc.missions.row(id), pc.missions.said(id), pc.missions.row(alone)]).toMatchObject([{ title: 'Checkout', pinned_project_id: pcProject, home_working_since: '2026-12-23T10:00:00.000Z' }, ['It is slow'], undefined])

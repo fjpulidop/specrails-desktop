@@ -31,7 +31,7 @@ import { readProjectAgentInstructions } from '../../agent-instructions/adapters/
 import { OPENING_NOTE, appLanguageNote, buildOperatorSystemPrompt, instructionsBlock, normalizeAppLanguage, providerLoadsOperatorCore } from './agent-operator-prompt'
 import { missionReadOnlyGap, missionSpawnPolicy } from './mission-tool-policy'
 import { followProcessTurn } from './process-turn'
-import { imageImporter, keepOpenPiece, saidInTurn } from './turn-transcript'
+import { imageImporter, isShownInText, keepOpenPiece, saidInTurn } from './turn-transcript'
 import { prepareAgentMcp, removeAgentCapabilityFile, type AgentMcpServerSpec } from '../../../agent-mcp-config'
 import { buildCodexPluginArgs, resolveCodexPluginMcpServers } from '../../../plugins/codex-spawn'
 import { resolveProjectExecution } from '../../../workspace-resolution'
@@ -108,6 +108,8 @@ import { buildLateMessagesBlock, buildMovedMissionSeed, buildSeedCatchUpBlock, b
 import { conversationSessionState, coreTurnInvocationId, getMissionCoreSession, missionCoreSessionId, missionSessionKey, getSessionContextUsage, getSessionCursor, listActiveSessionCursors, listRecentSubagents, listSessionCursors, listSubagents, setSessionContextUsage, settleCoreTurn, settleOrphanedSessionCursors } from './agent-session-store'
 import { observeQuotaLine } from '../../provider-quota/runtime/stream-observer'
 import { liveTurnEnded, liveTurnOf, liveTurnView, onBackgroundTurnEnded, openTextOf } from './mission-live'
+import { missionFileRoots } from './mission-file-search'
+import { getProjectRepositories } from '../../../project-repositories'
 import { MISSION_NETWORK_WAIT_KIND, NETWORK_BLIND_RETRY_MS, NETWORK_WAIT_WINDOW_MS, listNetworkWaits, networkResumeNote, networkWaitMode, networkWaitView, nextProbeDelay, openNetworkWait, probeProviderApi, writeNetworkWait, type NetworkWaitState, type NetworkWaitView, type ProbeResult } from './mission-network-wait'
 import { createUsagePush, type UsagePush } from './mission-usage-push'
 import { forgetMissionPlan, isTodoTool, missionPlanNote, onPlanActivity, parseMissionPlanRow, planFromTodoCall, publishMissionPlan, type MissionPlanRow } from './mission-plan'
@@ -748,6 +750,13 @@ export class AgentChatManager {
     const turn = this._flowTurn(conversationId)
     if (!turn) return null
     return turn.worktrees?.length ? turn.worktrees.map((tree) => ({ name: tree.name, path: tree.path })) : [{ name: path.basename(turn.cwd), path: turn.cwd }]
+  }
+
+  /** The folders whose files a mission can show: the worktrees of the Spec that it builds, while there is one, else the repositories of its project. */
+  folders(conversationId: string): string[] {
+    const projectId = getAgentConversation(this._db, conversationId)?.pinned_project_id
+    const project = projectId ? getProject(this._db, projectId) : undefined
+    return missionFileRoots(this.intentWorktrees(conversationId), project ? getProjectRepositories(project) : []).map((root) => root.path)
   }
 
   /** Conversation deleted: close its Core session (reads the row before it is dropped). */
@@ -1534,7 +1543,8 @@ export class AgentChatManager {
     const inheritedAttachmentIds = conversation.forkSource && !conversation.session_id
       ? listAgentMessages(this._db, conversationId)
         .filter(message => message.source_message_id && message.delivery_status !== 'cancelled' && message.delivery_status !== 'interrupted')
-        .flatMap(message => message.attachment_ids)
+        // A picture that a text shows by its path is a file of the project: the agent can look at it there.
+        .flatMap(message => message.attachment_ids.filter(id => !isShownInText(conversationId, id)))
       : []
     const resolvedAttachmentIds = [...new Set([...attachmentIds, ...inheritedAttachmentIds])]
     let userWithAttachments = userText
@@ -1828,7 +1838,7 @@ export class AgentChatManager {
         let streamed = ''
         let checkpointed = false
         // The turns that run in Core are written by the projection of their session.
-        const transcript = coreContext ? null : followProcessTurn({ db: this._db, send: (message) => this._broadcast(message as unknown as WsMessage), importImage: imageImporter(conversationId) }, conversationId, invocationId)
+        const transcript = coreContext ? null : followProcessTurn({ db: this._db, send: (message) => this._broadcast(message as unknown as WsMessage), importImage: imageImporter(conversationId), folders: () => this.folders(conversationId) }, conversationId, invocationId)
         let capturedSessionId: string | null = useResume ? conversation.session_id ?? null : null
         let capturedError: string | null = null
 
@@ -3389,7 +3399,7 @@ export class AgentChatManager {
   /** The mission's network wait as the route, the MCP state and the card show it (null: not waiting). */
   networkWait(conversationId: string): NetworkWaitView | null {
     const state = this._networkWaits.get(conversationId)
-    return state ? networkWaitView(state, this._queue.get(conversationId)?.length ?? 0) : null
+    return state ? networkWaitView(state, this._queue.get(conversationId)?.filter(({ text, options }) => !isAppAuthored(text, options.contextRefs)).length ?? 0) : null
   }
 
   /**

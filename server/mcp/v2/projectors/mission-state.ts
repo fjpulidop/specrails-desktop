@@ -70,6 +70,8 @@ export interface MessageLike {
   content: string
   intents?: Array<{ kind: string; proposalIndex: number; status: string; config?: Row }>
   created_at: string
+  /** The names of its files, pictures too. */
+  files?: string[]
 }
 
 const cardId = (messageId: string, kind: CardKind, index: number) => `${messageId}:${kind}:${index}`

@@ -10,7 +10,7 @@ vi.mock('../../lib/agent-api', async (importOriginal) => {
   }
 })
 
-import { AgentAttachmentChips } from '../AgentMessage'
+import { AgentAttachmentChips } from '../AgentAttachments'
 
 const IMAGE = { id: 'a1', filename: 'shot.png', mimeType: 'image/png', size: 2048 }
 const ZIP = { id: 'a2', filename: 'logs.zip', mimeType: 'application/zip', size: 4096 }

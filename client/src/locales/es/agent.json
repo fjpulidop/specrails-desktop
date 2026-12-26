@@ -38,7 +38,8 @@
     "loadFailed": "No se pudo cargar el adjunto",
     "loadError": "No se pudo cargar el adjunto: {{error}}",
     "remove": "Quitar {{name}}",
-    "elsewhere": "{{name}}: este archivo está en el ordenador donde se adjuntó"
+    "elsewhere": "{{name}}: este archivo está en el ordenador donde se adjuntó",
+    "notHere": "{{name}}: esta imagen no está aquí"
   },
   "maximize": "Maximizar",
   "restore": "Restaurar",
@@ -49,6 +50,7 @@
   "emptyHint": "Pregunta lo que quieras sobre este proyecto: el agente puede leer, planificar Specs y lanzar rails.",
   "thinking": "Pensando…",
   "turnStatus": {
+    "sending": "Enviando…",
     "writing": "Escribiendo…",
     "working": "Trabajando…",
     "stillThinking": "Sigue pensando…",
@@ -703,6 +705,7 @@
     "newMessages_one": "{{count}} mensaje nuevo",
     "newMessages_other": "{{count}} mensajes nuevos",
     "toEnd": "Ir al final",
+    "wideTable": "Tabla ancha, se desplaza en horizontal",
     "emptyElsewhere": "Aún no ha llegado ningún mensaje de allí."
   },
   "message": {

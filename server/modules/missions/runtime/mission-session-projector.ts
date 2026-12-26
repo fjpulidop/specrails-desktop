@@ -26,7 +26,9 @@ export interface MissionSessionProjectorDeps {
   /** Agent actions audit of the mission's project (null when it has none loaded). */
   agentAudit?: (projectId: string) => Pick<AgentAuditRecorder, 'record'> | null
   /** Copy a generated image into the conversation's attachments; its id, or null when unusable. */
-  importGeneratedImage?: (conversationId: string, path: string) => string | null
+  importGeneratedImage?: (conversationId: string, path: string, writtenAs?: string) => string | null
+  /** The folders whose files a mission can show (`TranscriptPort.folders`). */
+  folders?: (conversationId: string) => readonly string[]
   /** A tool call the in-turn policy hook denied (after commit): the mission shows it as a system row. */
   onPolicyDenial?: (conversationId: string, denial: ProjectedPolicyDenial) => void
   /**
@@ -190,7 +192,7 @@ export class MissionSessionProjector implements ProjectionSink {
   private readonly tag: Record<string, unknown>
   private readonly missionSession: boolean
 
-  private readonly importImage: TranscriptPort['importImage']
+  private readonly pictures: Pick<TranscriptPort, 'importImage' | 'folders'>
   private readonly calls = new Map<string, { name: string; input: unknown }>()
   /** What each turn cost and who spent it (accounting; the journal rebuild runs the same). */
   private readonly cost: SessionCostProjection
@@ -202,7 +204,7 @@ export class MissionSessionProjector implements ProjectionSink {
     this.surface = projection.surface ?? 'agent-chat'
     this.missionSession = this.coreSessionId === conversationId || projection.mission === true
     this.tag = this.missionSession ? {} : { coreSessionId: this.coreSessionId }
-    this.importImage = imageImporter(conversationId, deps.importGeneratedImage)
+    this.pictures = { importImage: imageImporter(conversationId, deps.importGeneratedImage), ...(deps.folders ? { folders: () => deps.folders!(conversationId) } : {}) }
     this.cost = new SessionCostProjection(sqliteCostLedger(deps.db, this.sessionRef()), (label, write) => attributeSafely(deps.db, label, write))
   }
 
@@ -300,7 +302,7 @@ export class MissionSessionProjector implements ProjectionSink {
             break
           case 'turn.piece':
             if (!isTranscribed || (op.change.change !== 'grew' && !getAgentConversation(this.deps.db, conversationId))) break
-            transcribe({ db: this.deps.db, send: (message) => { outbox.push(message) }, importImage: this.importImage },
+            transcribe({ db: this.deps.db, send: (message) => { outbox.push(message) }, ...this.pictures },
               { conversationId, turnId: op.turnId, origin: op.origin, coreSessionId: this.coreSessionId }, op.change, call)
             break
           case 'turn.closed': {

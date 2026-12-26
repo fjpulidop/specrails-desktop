@@ -922,6 +922,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     port,
     broadcast: (message) => broadcast(message as unknown as WsMessage),
     adapterFor: getAdapter,
+    folders: (conversationId) => agentChatManager.folders(conversationId),
     availability: () => coreSessionsAvailability(),
     projectKey: (projectId) => registry.getProjectRow(projectId)?.slug ?? null,
     revokeCapability: revokeAgentCapability,

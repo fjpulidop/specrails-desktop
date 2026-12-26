@@ -7,6 +7,7 @@ import type { AttentionPrefs } from './modules/inbox/attention-prefs'
 import type { DisclosureBroadcast } from './modules/disclosure'
 import type { CloudMessage } from './modules/cloud-profiles/domain/contract'
 import type { MissionUsage } from './modules/accounting/runtime/mission-usage'
+import type { Attachment } from './modules/specs/runtime/ticket-store'
 export type { ProjectRow }
 
 export type AnalyticsPeriod = '7d' | '30d' | '90d' | 'all' | 'custom'
@@ -461,6 +462,8 @@ interface AgentStreamMessage extends AgentTurnPart {
   startedAt: string
   offset: number
   delta: string
+  /** When the text shows one more picture by its path: the files of all that it shows up to here. One that is not among them is not there. */
+  attachments?: Attachment[]
   timestamp: string
 }
 

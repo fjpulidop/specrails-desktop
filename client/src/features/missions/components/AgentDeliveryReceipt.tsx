@@ -10,6 +10,8 @@ export function AgentDeliveryReceipt({ receipt, status }: {
   const { t } = useTranslation('agent')
   const state = status === 'interrupted' || status === 'cancelled' ? status
     : receipt ?? (status === 'delivered' ? 'received' : 'sent')
+  // It has its place and nothing in it: if it takes long, the status line says so.
+  if (state === 'sending') return <span className="h-3.5 w-3.5" data-testid="agent-delivery-receipt" data-receipt={state} aria-hidden="true" />
   const label = t(`receipt.${state}`)
   const Icon = state === 'interrupted' ? TriangleAlert : state === 'cancelled' ? CircleX
     : state === 'sent' ? Check : CheckCheck

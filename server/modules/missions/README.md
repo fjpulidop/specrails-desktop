@@ -234,6 +234,12 @@ Core ([the projector](runtime/mission-session-projector.ts)) and for those that 
   command, a path or an output. Moving the plan and waiting for a sub-agent are not calls that count. One that was cut with its
   turn did not fail, though Claude tells it as an error, with words that are for the agent and nobody is shown; the lines that
   it was going to change are not counted.
+- **A picture that a text shows by the path of a file** (`![…](docs/page.png)`) is copied to the attachments of its message
+  as soon as its words are whole, by the same door and with the same limits as the ones that an agent makes
+  (`importAgentGeneratedImage`), with what the text says of it (`writtenAs`), by which each window finds it there: those same
+  words tell it, and its row afterwards. Only the files of the mission's folders are looked at: the worktrees of the Spec that
+  it builds, else the repositories of its project ([written-pictures.ts](runtime/written-pictures.ts)). Of any other, a window
+  says the name.
 - **What it cost** is a row of `agent_invocations` for each turn of Core, of its own id, written in the transaction that reads
   its end: also of one that the next message cut, and of one that nobody followed.
 - **How it ended**, when it did not end by itself, is a row `{"kind":"turn-end", …}` with a code (`stopped` by the person;
@@ -254,7 +260,8 @@ agent (a seed, a summary, a side question), one for each turn, so that the same 
 that the person stopped before anything was said of it has a line after it that says so, or the agent would take it for one that
 waits. Rows older than this have neither turn nor milliseconds and are read as they are.
 
-`mission-turn-pieces.test.ts`, `turn-transcript.test.ts`, `turn-rows.test.ts` and `turn-pieces.test.ts` cover these paths.
+`mission-turn-pieces.test.ts`, `turn-transcript.test.ts`, `turn-pictures.test.ts`, `turn-rows.test.ts` and `turn-pieces.test.ts`
+cover these paths.
 
 ### Why a turn failed
 
