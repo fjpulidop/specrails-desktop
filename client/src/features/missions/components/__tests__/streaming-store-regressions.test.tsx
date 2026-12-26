@@ -1,7 +1,7 @@
 /**
  * Regressions introduced (and fixed) around the live streaming store:
  * a turn that a stale prefetch brings back, a message that flickers as it ends,
- * interactive cards in old rows during a turn, content-visibility vs a restored
+ * interactive cards in old rows during a turn, the height of old rows and a restored
  * scroll, and optimistic rows surviving a background revalidation.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -279,22 +279,29 @@ describe('interactive cards in older rows during a turn', () => {
   })
 })
 
-describe('scroll position on revisit', () => {
-  it('lays rows out fully when a mission reopens mid-history (no content-visibility estimates)', async () => {
-    state.transcripts.set('c1', longTranscript('c1', 40))
-    saveMissionScroll('c1', { top: 500, atBottom: false })
+describe('the rows of a conversation', () => {
+  // A row whose height is a guess until it is near moves what is read when its turn comes: WebKit does not make up for it.
+  it.each([['at its end', { top: 0, atBottom: true }], ['where it was left', { top: 500, atBottom: false }]])('have their own height from the start when it opens %s', async (_, scroll) => {
+    state.transcripts.set('c1', longTranscript('c1', 120))
+    saveMissionScroll('c1', scroll)
     await boot(<AgentConversationView variant="inline" />)
     await chatApi!.selectConversation('c1')
-    await until(() => document.body.textContent?.includes('message 39') === true)
-    expect(document.querySelectorAll('[class*="content-visibility"]')).toHaveLength(0)
+    await until(() => document.body.textContent?.includes('message 119') === true)
+    await until(() => document.querySelectorAll('[data-mission-message]').length === 120)
+    expect(document.querySelectorAll('[data-testid="mission-virtual-transcript"], [class*="content-visibility"], [style*="content-visibility"]')).toHaveLength(0)
   })
-  it('keeps content-visibility for a mission that opens at the bottom', async () => {
-    state.transcripts.set('c1', longTranscript('c1', 40))
+  it('come a few at a time above the newest ones', async () => {
+    state.transcripts.set('c1', longTranscript('c1', 120))
     saveMissionScroll('c1', { top: 0, atBottom: true })
     await boot(<AgentConversationView variant="inline" />)
+    const seen: number[] = []
+    const watching = new MutationObserver(() => { seen.push(document.querySelectorAll('[data-mission-message]').length) })
+    watching.observe(document.body, { childList: true, subtree: true })
     await chatApi!.selectConversation('c1')
-    await until(() => document.body.textContent?.includes('message 39') === true)
-    await until(() => document.querySelectorAll('[class*="content-visibility"]').length > 0)
+    await until(() => document.querySelectorAll('[data-mission-message]').length === 120)
+    watching.disconnect()
+    const steps = [...new Set(seen)].filter((count) => count > 0)
+    expect(steps).toEqual([24, 72, 120])
   })
 })
 

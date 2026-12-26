@@ -22,7 +22,7 @@ import { useNewSinceAway } from '../hooks/useNewSinceAway'
 import { getAvailableProviders, listAgentAttachments, type AgentAttachment, type AgentMessage as AgentMessageRow, type AgentSubagent } from '../lib/agent-api'
 import { writeComposerDraft } from '../lib/agent-composer-drafts'
 import type { AgentRefTarget } from '../lib/agent-refs'
-import { growRows, openRows, type DrawnRows } from '../lib/drawn-rows'
+import { growRows, moreRows, openRows, type DrawnRows } from '../lib/drawn-rows'
 import { EMPTY_LIVE } from '../lib/live-store'
 import { placeSubagents } from '../lib/mission-sessions'
 import { readMissionRows, saveMissionRows } from '../lib/mission-view-state'
@@ -49,8 +49,6 @@ import { TurnEndLine, TurnWorkLine } from './TurnLines'
 
 const NO_ROWS: AgentMessageRow[] = []
 const ALL_ROWS: DrawnRows = { from: 0, isVirtual: false }
-/** Older rows skip layout and paint until scrolled near (content-visibility). */
-const RECENT_ROWS_FULL_RENDER = 12
 /** Pieces of a turn are closer together than two turns, and the work closest to the words that it goes with. */
 const GAP: Record<TranscriptItem['gap'], string | undefined> = { none: undefined, work: 'pt-1', piece: 'pt-3', turn: 'pt-5' }
 
@@ -119,16 +117,17 @@ export function MissionTranscript({ inline, elsewhere, answersWhileBusy, onPickO
 
   const { scrollRef, contentRef, follow, isFollowing, isAway, leftAt } = useFollowEnd(id, items.length > 0)
   const [known, setKnown] = useState<DrawnRows | null>(null)
-  const drawn = known ?? (items.length > 0 ? openRows(items.length, leftAt === null ? null : (id && readMissionRows(id)) || ALL_ROWS) : null)
+  const lengthOf = (index: number): number => items[index]?.row.content.length ?? 0
+  const drawn = known ?? (items.length > 0 ? openRows(items.length, leftAt === null ? null : (id && readMissionRows(id)) || ALL_ROWS, lengthOf) : null)
   if (drawn !== known) setKnown(drawn)
   const { from, isVirtual } = drawn ?? ALL_ROWS
   const older = useMemo(() => items.slice(0, isVirtual ? from : 0), [items, isVirtual, from])
-  const isPartial = !isVirtual && from > 0
+  const more = !isVirtual && from > 0 ? moreRows({ from, isVirtual }, lengthOf).from : null
   useEffect(() => {
-    if (!isPartial) return
-    const frame = requestAnimationFrame(() => startTransition(() => setKnown(ALL_ROWS)))
+    if (more === null) return
+    const frame = requestAnimationFrame(() => startTransition(() => setKnown({ from: more, isVirtual: false })))
     return () => cancelAnimationFrame(frame)
-  }, [isPartial])
+  }, [more])
   useEffect(() => {
     if (drawn) setKnown(growRows(drawn, items.length, isFollowing))
   }, [drawn, items.length, isFollowing])
@@ -287,7 +286,7 @@ export function MissionTranscript({ inline, elsewhere, answersWhileBusy, onPickO
     const continuation = isSaid && begins && (row.turn_origin === 'subagent' || row.turn_origin === 'system') ? row.turn_origin : null
     const Message = isSaid ? SaidPiece : MemoAgentMessage
     return (
-      <div className={cn('space-y-1', !isVirtual && leftAt === null && index < items.length - RECENT_ROWS_FULL_RENDER && '[content-visibility:auto] [contain-intrinsic-size:auto_120px]')}>
+      <div className="space-y-1">
         {continuation && <AgentTurnOriginLabel origin={continuation} />}
         <Message
           role={row.role}

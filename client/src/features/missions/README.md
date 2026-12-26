@@ -171,10 +171,13 @@ A word that arrives draws again only the message it is of.
 - **One commit for each frame**, of the open message and nothing else. Aggregates keep their identity while unchanged, so lists never
   re-render for a text. No React state per token in a WS handler: even a bailed-out `setState` is an urgent update that can starve
   the mission being opened. The text of a mission out of view is kept and wakes nobody.
-- **Opening.** Rows come in an interruptible render, the newest first, so a long history never blocks the switch
-  ([`drawn-rows.ts`](lib/drawn-rows.ts)). From 250 rows the older ones are in a virtual list
+- **Opening.** Rows come in an interruptible render, the newest first and then the ones before them a few at a time, so that a long
+  history never blocks the switch and no frame of it is long ([`drawn-rows.ts`](lib/drawn-rows.ts)). Every row that is drawn has its own
+  height from then on (no `content-visibility`): one that is a guess until it is near moves what is read when its turn comes, and WebKit,
+  which the app for Mac draws with, does not make up for it. From 250 rows the older ones are in a virtual list
   ([`MissionVirtualTranscript`](components/MissionVirtualTranscript.tsx), `@tanstack/react-virtual`), and the last ones, which grow and are
-  read most, always outside it: a mission opens at its end, whatever its length. Find-in-page and selection only see mounted rows.
+  read most, always outside it: a mission opens at its end, whatever its length. Find-in-page, selection and screen readers only have the
+  rows that are drawn, which is why that list does not begin earlier: opening costs the same with 60, 210 or 250.
 - **Revisits are instant.** The provider keeps a stale-while-revalidate snapshot of recent missions and exposes
   `prefetchConversation(id)` for sidebar hover and focus.
 - **Invariants** (guarded by [`streaming-store-regressions.test.tsx`](components/__tests__/streaming-store-regressions.test.tsx)): a read that
