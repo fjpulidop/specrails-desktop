@@ -13,7 +13,7 @@ import type { AttentionCopy, AttentionCopyKind } from '../../../lib/attention/at
 import { isMissionOnScreen } from '../../../lib/attention/mission-screen'
 import { isMainFocused } from '../../../lib/attention/window-focus'
 import { INBOX_PARAM, SPEC_PARAM } from '../../../lib/places'
-import { inboxItemText } from '../lib/inbox-item-text'
+import { inboxItemText, inboxItemTitle } from '../lib/inbox-item-text'
 import { attentionCategoryOf, inboxItemKey, inboxSpecId, planAnnouncements, readAnnounced, writeAnnounced, type InboxItem } from '../lib/inbox-model'
 
 /** The notification of an item: its kind as the title, then project · item · why, worded exactly like the inbox row. */
@@ -33,7 +33,7 @@ export function inboxAttentionCopy(item: InboxItem): AttentionCopy {
     : item.kind === 'limit' ? 'paused'
     : 'generic'
   // A reached limit is about the project's spending, not one Spec.
-  return { kind, project: item.projectName, subject: item.kind === 'limit' ? null : item.title }
+  return { kind, project: item.projectName, subject: item.kind === 'limit' ? null : inboxItemTitle(item, i18n.t.bind(i18n)) }
 }
 
 /**

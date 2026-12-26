@@ -138,8 +138,7 @@
       "settings": {
         "label": "Settings",
         "placeholder": "Search settings…",
-        "prompt": "Type to search settings.",
-        "commandsFallback": "Commands matching “/{{query}}”"
+        "prompt": "Type to search settings."
       },
       "files": {
         "label": "Files",

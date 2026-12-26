@@ -3,7 +3,6 @@
   "errors": {
     "uploadFailed": "Falha no upload ({{status}})",
     "deleteFailed": "Falha ao eliminar ({{status}})",
-    "bulkDeleteFailed": "Falha na eliminação em massa ({{status}})",
     "listFailed": "Falha ao listar ({{status}})",
     "fetchFailed": "Falha ao obter ({{status}})",
     "removeFailed": "Falha ao remover o anexo",

@@ -56,6 +56,13 @@ describe('KeyboardShortcutsCheatsheet', () => {
     expect(screen.getByText('Previous / next item in the work strip (outside text fields)')).toBeInTheDocument()
   })
 
+  it('gives each row a place of its own, also when two shortcuts have the same keys', () => {
+    const complained = vi.spyOn(console, 'error').mockImplementation(() => {})
+    render(<KeyboardShortcutsCheatsheet open={true} onOpenChange={() => {}} />)
+    expect(complained).not.toHaveBeenCalled()
+    complained.mockRestore()
+  })
+
   it('headings stay neutral (the lamp colour is for state) and keys use the shared Kbd chip', () => {
     render(<KeyboardShortcutsCheatsheet open={true} onOpenChange={vi.fn()} />)
     const heading = screen.getAllByRole('heading', { level: 3 })[0]
