@@ -91,6 +91,31 @@ describe('searching a Git repository', () => {
     expect(await search('refund\\(\\)|\\bcart')).toMatchObject({ anyOf: ['refund()', '\\bcart'], total: 1 })
   })
 
+  it('takes a regular expression when it is asked for, and says so', async () => {
+    write('src/limits.ts', '/* más */ const LIMIT_WARNING_PERCENT = 80\nconst LIMIT_CRITICAL_PERCENT = 90\nconst LIMIT_PERCENT = 100\n')
+    write('src/view.ts', 'type Kind = "small" | "large"\nclass CartPill {}\n')
+    repository()
+    const both = await search('LIMIT_(WARNING|CRITICAL)_PERCENT\\s*=', { regex: true })
+    expect(at(both)).toEqual(['src/limits.ts:1', 'src/limits.ts:2'])
+    expect(both).toMatchObject({ regex: true, total: 2, files: 1, matches: [{ column: 17, snippet: '/* más */ const LIMIT_WARNING_PERCENT = 80' }, { column: 7 }] })
+    expect(both.anyOf).toBeUndefined()
+    expect(at(await search('"small" \\| "large"|class .*Pill', { regex: true }))).toEqual(['src/view.ts:1', 'src/view.ts:2'])
+    expect(at(await search('class cart', { regex: true }))).toEqual(['src/view.ts:2'])
+    expect(await search('class cart', { regex: true, caseSensitive: true })).toMatchObject({ regex: true, matches: [], total: 0, truncated: false })
+    // As a text, nobody wrote it, nor any part of it.
+    expect(await search('LIMIT_(WARNING|CRITICAL)_PERCENT')).toMatchObject({ matches: [], total: 0 })
+    write('src/limits.ts', '\n')
+    expect(at(await search('^const LIMIT_\\w+', { regex: true, at: 'HEAD' }))).toEqual(['src/limits.ts:2', 'src/limits.ts:3'])
+  })
+
+  it('looks for the text of one that is no regular expression, and does not say that it was', async () => {
+    write('a.ts', 'total(cart\n')
+    repository()
+    const found = await search('total(cart', { regex: true })
+    expect(at(found)).toEqual(['a.ts:1'])
+    expect(found).not.toHaveProperty('regex')
+  })
+
   it('goes into the repositories inside it, and names their files from the outside', async () => {
     write('web/cart.ts', 'needle\n')
     write('README.md', 'needle\n')
@@ -137,6 +162,9 @@ describe('searching a folder without Git', () => {
     write('b.txt', 'one\n')
     expect(at(await search('one'))).toEqual(['a.txt:1', 'b.txt:1'])
     expect(await search('two|three')).toMatchObject({ anyOf: ['two', 'three'], total: 1, truncated: false })
+    const pattern = await search('two|three', { regex: true })
+    expect(pattern).toMatchObject({ anyOf: ['two', 'three'], total: 1 })
+    expect(pattern).not.toHaveProperty('regex')
     vi.stubEnv('SPECRAILS_CODE_SEARCH_MAX_FILES', '1')
     expect(await search('missing')).toMatchObject({ matches: [], total: null, truncated: true, truncationReasons: ['file-limit'] })
   })

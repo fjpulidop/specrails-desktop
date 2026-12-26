@@ -724,11 +724,11 @@ export function createCodeExplorerRouter(deps: CodeExplorerDeps): Router {
     // The person types, and each letter is another search: the one nobody waits for any more ends.
     const gone = new AbortController()
     res.on('close', () => gone.abort())
-    const caseSensitive = req.query.caseSensitive === 'true' || req.query.caseSensitive === '1'
+    const caseSensitive = req.query.caseSensitive === 'true' || req.query.caseSensitive === '1', regex = req.query.regex === 'true'
     const prefix = rawPath ? normalizeRel(rawPath).replace(/^\.\//, '') : ''
     const place = await lookedAt(req, res)
     if (!place) return
-    const found = await searchCode(deps.projectPath, { query, caseSensitive, limit: Math.min(parsePositiveInt(req.query.limit) ?? 30, 100), ...(prefix ? { path: prefix } : {}), ...(place.commit ? { at: place.commit.sha } : {}) }, { signal: gone.signal, listEntries: async () => (await getAllEntriesCached(prefix)).scan })
+    const found = await searchCode(deps.projectPath, { query, caseSensitive, ...(regex ? { regex } : {}), limit: Math.min(parsePositiveInt(req.query.limit) ?? 30, 100), ...(prefix ? { path: prefix } : {}), ...(place.commit ? { at: place.commit.sha } : {}) }, { signal: gone.signal, listEntries: async () => (await getAllEntriesCached(prefix)).scan })
     if (gone.signal.aborted) return
     if ('refused' in found) {
       if (found.refused === 'path-excluded') res.status(403).json({ error: 'path is gitignored' })

@@ -208,18 +208,18 @@ const CUT_BY: ReadonlyArray<[RegExp, string]> = [[/time-limit|cancelled/, 'time'
 const LIKE_A_REGEX = /\.[*+]|\\[bBdDsSwW.()[\]{}]|^\^|\$$|\[[^\]]*\]|\(\?/
 
 /** What a search found, in a line that says first when it did not look at everything, and why. */
-function searchSummary(ctx: V2CallContext, query: string, out: Row, count: number): string {
+function searchSummary(ctx: V2CallContext, query: string, regex: boolean, out: Row, count: number): string {
   const say = (key: string, params: Record<string, string | number> = {}) => ctx.v2.t(`integrations.${key}`, params)
   const parts = asArray(out.anyOf).map(String), shown = neutralize(parts.length ? parts.join(', ') : query)
   const reasons = asArray(out.truncationReasons).map(String).filter((reason) => reason !== 'match-limit')
   const total = typeof out.total === 'number' ? out.total : undefined
-  const first = parts.length ? [say('summary.code_search_any', { query: neutralize(query) })] : []
+  const first = [...(regex && out.regex !== true ? [say('summary.code_search_not_regex')] : []), ...(parts.length ? [say('summary.code_search_any', { query: neutralize(query) })] : [])]
   if (reasons.length || (out.truncated === true && total === undefined)) {
     const why = reasons.length ? CUT_BY.find(([pattern]) => reasons.some((reason) => pattern.test(reason)))?.[1] ?? 'files' : 'size'
     return [say('summary.code_search_cut', { why: say(`search.${why}`), count, query: shown }), ...first].join(' ')
   }
   if (total !== undefined && total > count) return [...first, say('summary.code_search_more', { count, total, files: Number(out.files ?? 0), query: shown })].join(' ')
-  if (!count) return [say('summary.code_search_none', { query: shown }), ...(LIKE_A_REGEX.test(query) ? [say('summary.code_search_literal')] : [])].join(' ')
+  if (!count) return [...first, say('summary.code_search_none', { query: shown }), ...(!regex && LIKE_A_REGEX.test(query) ? [say('summary.code_search_literal')] : [])].join(' ')
   return [...first, say('summary.code_search', { count, query: shown })].join(' ')
 }
 
@@ -719,19 +719,19 @@ export const integrationsTool = defineTool({
     },
     code_search: {
       tier: 'read', required: ['query'],
-      doc: 'Literal source search (not regex; `a|b` finds lines with either) over every file Git does not ignore, except names that begin with a dot, lock files and build folders. path narrows to a folder or a file; options.caseSensitive. options.at "build": in what a build starts from, which the folder may be behind. Searches every repository when repository is omitted. The summary says when it was cut, and why.',
+      doc: 'Source search, of a text as it is written (`a|b` finds lines with either) or, with options.regex: true, of a regular expression, over every file Git does not ignore, except names that begin with a dot, lock files and build folders. path narrows to a folder or a file; options.caseSensitive. options.at "build": in what a build starts from, which the folder may be behind. Searches every repository when repository is omitted. The summary says when it was cut, and why.',
       handler: async (ctx, args) => {
         const scope = codeScope(ctx, args)
-        const query = String(args.query)
+        const query = String(args.query), regex = optionsOf(args).regex === true
         const limit = Math.min(typeof args.limit === 'number' ? args.limit : 30, 100)
-        const params = { q: query, limit, path: str(args.path), caseSensitive: optionsOf(args).caseSensitive === true ? 'true' : undefined, at: lookedAt(args) }
+        const params = { q: query, limit, path: str(args.path), regex: regex ? 'true' : undefined, caseSensitive: optionsOf(args).caseSensitive === true ? 'true' : undefined, at: lookedAt(args) }
         const out = asRecord(scope.multi && !scope.repositoryId
           ? await apiCall(ctx, 'GET', `${scope.base}/code/discover${qs({ kind: 'search', ...params })}`)
           : await apiCall(ctx, 'GET', `${scope.base}/code/search${qs(params)}`))
         const found = asArray(out.matches ?? out.results ?? out.items).map((line) => ofScope(asRecord(line), scope))
         const items = ctx.v2.view === 'detail' ? found : found.map((line) => pick(line, [...scope.whose, 'path', 'lineNumber', 'snippet']))
         return result({ items, truncated: out.truncated === true, ...pick(out, ['at', 'total', 'files', 'anyOf']), ...(out.truncated === true ? pick(out, ['truncationReasons', 'repositories']) : {}) }, {
-          summary: searchSummary(ctx, query, out, items.length),
+          summary: searchSummary(ctx, query, regex, out, items.length),
           untrusted: untrusted('/data/items/*/snippet'),
         })
       },
