@@ -219,7 +219,7 @@ describe('AgentChatManager cost accounting (HIGH-3)', () => {
       // The typed report (streamed in the turn) names the exact reset; the prose is only a fallback.
       expect(row).toMatchObject({ kind: 'usage-limit', provider: 'claude', resumeAt })
       expect(broadcastsOfType(broadcast, 'agent_system_row').some((m) => m.kind === 'usage-limit')).toBe(true)
-      expect(broadcastsOfType(broadcast, 'agent_error').at(-1)).toMatchObject({ code: 'provider_limit', provider: 'claude' })
+      expect(broadcastsOfType(broadcast, 'agent_error').at(-1)).toMatchObject({ code: 'limit', provider: 'claude', card: true })
       expect(store.view('claude')).toMatchObject({ level: 'rejected', rejectedUntil: resumeAt })
       // Offered, never automatic: nothing is scheduled until the person asks.
       expect(mgr.limitContinueAt(conv.id)).toBeNull()

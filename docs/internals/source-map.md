@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1752 source/build files. Nearby tests are linked where names
+Includes 1754 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -1515,6 +1515,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [spec-events.ts](../../server/mcp/v2/core/spec-events.ts)
 - [status-map.ts](../../server/mcp/v2/core/status-map.ts) · [test](../../server/mcp/v2/core/status-map.test.ts)
 - [text.ts](../../server/mcp/v2/core/text.ts)
+- [turn-end.ts](../../server/mcp/v2/core/turn-end.ts)
 - [untrusted.ts](../../server/mcp/v2/core/untrusted.ts)
 - [views.ts](../../server/mcp/v2/core/views.ts) · [test](../../server/mcp/v2/core/views.test.ts)
 
@@ -2028,6 +2029,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [claude-transcript-reader.ts](../../server/modules/missions/runtime/claude-transcript-reader.ts)
 - [codex-rollout-reader.ts](../../server/modules/missions/runtime/codex-rollout-reader.ts)
 - [core-session-runner.ts](../../server/modules/missions/runtime/core-session-runner.ts) · [test](../../server/modules/missions/runtime/core-session-runner.test.ts)
+- [failed-turn.ts](../../server/modules/missions/runtime/failed-turn.ts) · [test](../../server/modules/missions/runtime/failed-turn.test.ts)
 - [flow-turn-context.ts](../../server/modules/missions/runtime/flow-turn-context.ts) · [test](../../server/modules/missions/runtime/flow-turn-context.test.ts)
 - [mission-connectors-discovery.ts](../../server/modules/missions/runtime/mission-connectors-discovery.ts) · [test](../../server/modules/missions/runtime/mission-connectors-discovery.test.ts)
 - [mission-connectors.ts](../../server/modules/missions/runtime/mission-connectors.ts) · [test](../../server/modules/missions/runtime/mission-connectors.test.ts)

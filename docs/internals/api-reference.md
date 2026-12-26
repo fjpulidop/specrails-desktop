@@ -534,7 +534,7 @@ plus a few broadcast directly):
 | App | `desktop.attention_prefs`, `desktop.interface`, `desktop.cloud` (the whole cloud profiles view), `desktop.settings_changed` and `project.settings_changed` (settings that arrived from another computer), `providers.detected_changed`, `provider_quota.updated`, `subscription_usage.updated`, `core_update.progress`, `slots.state`, `inbox.changed` |
 | Specs | `ticket_created`, `ticket_updated`, `ticket_deleted`, `spec_record_updated`, `spec_chain_updated` |
 | Spending | `spending.invalidated` |
-| Missions | `agent_stream`, `agent_message`, `agent_done`, `agent_error`, `agent_tool`, `agent_tool_result`, `agent_title`, `agent_live`, `agent_favorite`, `agent_message_updated`, `agent_context_usage`, `agent_usage`, `agent_limit_continue`, `agent_network_wait`, `agent_plan_reminder`, `agent_conversation_created`, `agent_conversation_changed` (another computer continued it, or this one did), `agent_queued`, `agent_dequeued`, `agent_queue_cleared`, `agent_queue_edited`, `agent_queue_removed`, `agent_steered`, `agent_input_started`, `agent_input_receipt`, `agent_system_row`, `agent_session_renewal`, `agent_session_notice`, `agent_subagent`, `agent_resident_state`, `agent_sessions_host` |
+| Missions | `agent_stream`, `agent_message`, `agent_message_withdrawn`, `agent_done`, `agent_error`, `agent_tool`, `agent_tool_result`, `agent_title`, `agent_live`, `agent_favorite`, `agent_message_updated`, `agent_context_usage`, `agent_usage`, `agent_limit_continue`, `agent_network_wait`, `agent_plan_reminder`, `agent_conversation_created`, `agent_conversation_changed` (another computer continued it, or this one did), `agent_queued`, `agent_dequeued`, `agent_queue_cleared`, `agent_queue_edited`, `agent_queue_removed`, `agent_steered`, `agent_input_started`, `agent_input_receipt`, `agent_system_row`, `agent_session_renewal`, `agent_session_notice`, `agent_subagent`, `agent_resident_state`, `agent_sessions_host` |
 | Project | `project.agent_instructions_changed`, `background_process.started`, `background_process.exited`, `background_process.updated` |
 | Code explorer | `file.summary_updated`, `file.summary_failed`, `file.summary_skipped`, `file.story_updated` |
 | Plugins | `plugin.installed`, `plugin.uninstalled`, `plugin.health_changed`, `plugin.install_progress`, `plugin.prereq_install_progress`, `plugin.prereq_installed`, `plugin.headroom_progress`, `plugin.tapflow_status` |
@@ -550,6 +550,10 @@ What the agent of a mission says and does along a turn, with the id of each piec
 | `agent_stream` | `messageId`, `offset`, `delta`: these words go there in that message. A window that lacks what goes before reads the mission again |
 | `agent_tool`, `agent_tool_result` | A call began or ended: `workId`, `do` (its kind) and `work` (the group as it is now). Without `workId` the call is still being written |
 | `agent_message` | A row, whole: something said, the work of a group, or how the turn ended. One with the same id takes its place |
+| `agent_message_withdrawn` | What was growing in `messageId` was the error of the provider, not of the agent: it goes, and no row comes for it |
 
 Each has `turnId` and `origin` (`user`, `subagent`, `system`). They come in the order of what they tell: words, the row that closes
 them, the call. `GET /conversations/:id` gives the rows and, in `live`, what is open: `turn` (null when none runs) and `streamingText`.
+
+`agent_error` has `error` (what the provider said last), `code` ([why](../../server/modules/missions/README.md#why-a-turn-failed)) and
+`provider`; `stored` when a row of the conversation tells it, and `card` when a card does.

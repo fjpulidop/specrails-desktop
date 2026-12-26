@@ -1,6 +1,7 @@
 // What a turn leaves in its mission, from Core's journal to the messages and the windows: through the real mission
 // manager, its Core sessions and the app's database. Only Core's own process is simulated.
 import { EventEmitter } from 'events'
+import os from 'os'
 import { Readable } from 'stream'
 import express from 'express'
 import request from 'supertest'
@@ -8,11 +9,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('child_process', () => ({ spawn: vi.fn(), execSync: vi.fn(), execFileSync: vi.fn(), execFile: vi.fn() }))
 vi.mock('tree-kill', () => ({ default: vi.fn() }))
+vi.mock('../../../binary-probe', async (original) => ({ ...await original<object>(), binaryOnPathAsync: vi.fn(async () => true) }))
 vi.mock('./agent-cwd-manager', () => ({ ensureAgentCwd: () => '/tmp/agent-cwd-test', ensureAgentConversationCwd: (id: string) => `/tmp/agent-cwd-test/conversations/${id}` }))
 vi.mock('../../../agent-mcp-config', () => ({ prepareAgentMcp: vi.fn(() => ({ extraArgs: [], env: {} })), prepareAgentMcpSpec: vi.fn(() => []), removeAgentCapabilityFile: vi.fn() }))
 vi.mock('../../../attachment-manager', () => ({ attachmentManager: { getClaudeArgsAgent: vi.fn(async () => ({ textBlocks: [], imagePaths: [] })), deleteAllAgent: vi.fn(async () => {}), importAgentGeneratedImage: vi.fn((_id: string, path: string) => ({ id: `att:${path}` })) }, USER_ATTACHMENT_SYSTEM_NOTE: '' }))
 
 import { spawn as mockSpawn } from 'child_process'
+import { binaryOnPathAsync } from '../../../binary-probe'
 import type { DbInstance } from '../../../db'
 import { initDesktopDb } from '../../../desktop-db'
 import { _resetAgentCapabilitiesForTest, revokeAgentCapability } from '../../../mcp/agent-capability'
@@ -21,6 +24,8 @@ import { getAdapter } from '../../../providers/registry'
 import { SessionRequestError, type InitializeResult, type SessionEvent, type SessionEventEnvelope, type SessionHostClient } from '../../agent-sessions'
 import { SessionHostRegistry } from '../../agent-sessions/runtime/session-host-registry'
 import { createAgentConversation, listAgentMessages } from '../../agents/runtime/agent-store'
+import { bindQuotaStore } from '../../provider-quota/runtime/quota-reports'
+import { createQuotaStore, realTimers } from '../../provider-quota/runtime/quota-store'
 import { AgentChatManager } from './agent-chat-manager'
 import { createAgentChatRouter } from './agent-chat-router'
 import { getSessionCursor } from './agent-session-store'
@@ -418,11 +423,82 @@ describe('the messages of a turn', () => {
       expect(heard('agent_system_row').map(({ kind }) => kind)).toEqual(['turn-end'])
     })
 
-    it('failed for the network: its own card says it, and there is no other row', async () => {
-      manager.setNetworkProbe(async () => 'down')
-      await ask('Write the guide', (turn) => ends(turn, 'Connection error.', 'failed', { error: 'Connection error.', failure: { kind: 'provider_unavailable', network: true } }))
-      expect(rows().map(([kind]) => kind)).not.toContain('turn-end')
-      expect(heard('agent_error')).toEqual([expect.not.objectContaining({ stored: true })])
+    describe('failed, with what the provider said last', () => {
+      const OVERLOADED = 'API Error: 529 Overloaded. This is a server-side issue, usually temporary — try again in a moment.'
+      const LOST = 'API Error: Connection refused — a firewall or proxy may be blocking it (ECONNREFUSED)'
+      const told = () => JSON.parse(listAgentMessages(db, mission).at(-1)!.content) as Record<string, unknown>
+
+      it('as Core types it, in the conversation and to whoever is looking', async () => {
+        await ask('Write the guide', (turn) => [says(turn, 'I begin'), ...ends(turn, 'I begin', 'failed', { error: 'Provider process exited (code 1)', failure: { kind: 'signed_out', said: 'Not logged in · Please run /login' } })])
+        expect(rows()).toEqual([['user', 'Write the guide'], ['assistant', 'I begin'], ['turn-end', 'failed signed_out']])
+        expect(told()).toMatchObject({ provider: 'claude', detail: 'Not logged in · Please run /login' })
+        expect(heard('agent_error')).toEqual([expect.objectContaining({ code: 'signed_out', provider: 'claude', error: 'Not logged in · Please run /login', stored: true })])
+      })
+
+      it('and never as said by the agent, when Core gives it so too', async () => {
+        await ask('Write the guide', (turn) => [says(turn, OVERLOADED), ...ends(turn, OVERLOADED, 'failed', { error: OVERLOADED, failure: { kind: 'provider_unavailable', network: false } })])
+        expect(rows()).toEqual([['user', 'Write the guide'], ['turn-end', 'failed service_down']])
+        expect(told().detail).toBe(OVERLOADED)
+        expect(heard('agent_message_withdrawn')).toEqual([expect.objectContaining({ conversationId: mission, turnId: 't1', messageId: heard('agent_stream')[0]!.messageId })])
+        // Right after something that the agent did say, which stays.
+        await ask('Go on', (turn) => [says(turn, 'I begin with the hours.'), says(turn, `\n\n${OVERLOADED}`), ...ends(turn, OVERLOADED, 'failed', { error: OVERLOADED })])
+        expect(rows().slice(2)).toEqual([['user', 'Go on'], ['assistant', 'I begin with the hours.'], ['turn-end', 'failed service_down']])
+      })
+
+      it('for the network: its own card says it, and nothing else does', async () => {
+        manager.setNetworkProbe(async () => 'down')
+        await ask('Write the guide', (turn) => [says(turn, LOST), ...ends(turn, LOST, 'failed', { error: LOST, failure: { kind: 'provider_unavailable', network: true } })])
+        expect(rows()).toEqual([['user', 'Write the guide'], ['mission-network-wait', 'lost undefined']])
+        expect(told().reason).toBe(LOST)
+        expect(heard('agent_error')).toEqual([expect.objectContaining({ code: 'no_network', provider: 'claude', error: LOST, card: true })])
+      })
+
+      describe('while the limit of the provider is known to be used up', () => {
+        const store = () => createQuotaStore({ timers: realTimers })
+        let quota: ReturnType<typeof store>
+        beforeEach(() => { quota = store(); bindQuotaStore(quota) })
+        afterEach(() => { bindQuotaStore(null); quota.dispose() })
+
+        it('for that limit: its own card says it, also in words that only Core knows', async () => {
+          const said = "API Error: Request rejected (429) · This request would exceed your organization's rate limit of 50 requests per minute."
+          await ask('Write the guide', (turn) => [says(turn, said), ...ends(turn, said, 'failed', { error: said, failure: { kind: 'limit' } })])
+          expect(rows()).toEqual([['user', 'Write the guide'], ['usage-limit', 'undefined undefined']])
+          expect(told()).toMatchObject({ provider: 'claude', message: said })
+          expect(heard('agent_error')).toEqual([expect.objectContaining({ code: 'limit', provider: 'claude', card: true })])
+          expect(quota.view('claude')?.level).toBe('rejected')
+        })
+
+        it('for something else that Core knows: it is not taken for the limit', async () => {
+          await ask('Write the guide', (turn) => ends(turn, '', 'failed', { error: "You've hit your session limit", failure: { kind: 'limit' } }))
+          await ask('And now?', (turn) => ends(turn, '', 'failed', { error: 'Login expired', failure: { kind: 'signed_out' } }))
+          expect(rows().slice(2)).toEqual([['user', 'And now?'], ['turn-end', 'failed signed_out']])
+        })
+      })
+
+      it.each([
+        ['there: it does not start', true, undefined, 'not_started', undefined],
+        ['not there', false, undefined, 'not_installed', undefined],
+        ['there, and says why it does not start', false, { kind: 'not_started', said: "error: unknown option '--made-up'" }, 'not_started', "error: unknown option '--made-up'"],
+      ] as const)('before the turn could begin, with the program of the provider %s', async (_how, isThere, failure, code, detail) => {
+        vi.mocked(binaryOnPathAsync).mockResolvedValue(isThere)
+        core.starts = false
+        const turn = manager.sendMessage(mission, 'Write the guide')
+        await waitFor(() => core.requests.some(({ method }) => method === 'session.send'))
+        const { inputId } = core.requests.find(({ method }) => method === 'session.send')!.params.input as { inputId: string }
+        core.emit(mission, [{ type: 'input.state', inputId, state: 'interrupted', reason: 'crashed', ...(failure ? { failure } : {}) }])
+        await turn
+        await waitFor(() => !manager.isBusy(mission))
+        expect(rows()).toEqual([['user', 'Write the guide'], ['turn-end', `failed ${code}`]])
+        expect(told()).toMatchObject({ provider: 'claude' })
+        expect(told().detail).toBe(detail)
+      })
+
+      it('without its secrets, nor where the home of the person is', async () => {
+        const error = `Incorrect API key provided: sk-ant-api03-abcdefghijklmnopqrstuvwxyz012345, read from ${os.homedir()}/.made-up/auth.json`
+        await ask('Write the guide', (turn) => ends(turn, '', 'failed', { error }))
+        const clean = 'Incorrect API key provided: ***, read from ~/.made-up/auth.json'
+        expect([told().detail, heard('agent_error')[0]!.error]).toEqual([clean, clean])
+      })
     })
 
     it('without a word: that there was no answer', async () => {
@@ -438,11 +514,14 @@ describe('the messages of a turn', () => {
       core.emit(mission, [{ type: 'turn.started', turnId: 'own-2', origin: 'subagent', inputIds: [] }, says('own-2', 'They pass.'), ...ends('own-2')])
       await waitFor(() => heard('agent_turn_done').length === 2)
       expect(rows().slice(4)).toEqual([['assistant', 'They pass.']])
-      expect(spent()).toHaveLength(3)
+      core.emit(mission, [{ type: 'turn.started', turnId: 'own-4', origin: 'subagent', inputIds: [] }, ...ends('own-4', '', 'failed', { error: 'Login expired', failure: { kind: 'signed_out' } })])
+      await waitFor(() => rows().at(-1)![0] === 'turn-end')
+      expect(rows().slice(5)).toEqual([['turn-end', 'failed signed_out']])
+      expect(spent()).toHaveLength(4)
       // Core ends by itself one that has worked for too long with nobody there: the person has not stopped it.
       const error = 'Stopped at the background time limit after the grace period'
       core.emit(mission, [{ type: 'turn.started', turnId: 'own-3', origin: 'subagent', inputIds: [] }, says('own-3', 'I go on'), { type: 'turn.completed', turnId: 'own-3', status: 'stopped', text: '', usage, error }])
-      await waitFor(() => rows().at(-1)![0] === 'turn-end')
+      await waitFor(() => rows().length === 8)
       expect(rows().at(-1)).toEqual(['turn-end', 'stopped other'])
       expect(JSON.parse(listAgentMessages(db, mission).at(-1)!.content).detail).toBe(error)
     })

@@ -105,14 +105,18 @@ nothing holding the mission is drained; steers waiting while the agent runs a
 turn of its own are delivered. Each heal leaves one quiet `mission-healed` row;
 the mission route and MCP v2 expose `supervisor.hold` / `lastHeal`.
 
+**Why a turn failed.** Core types it in `turn.completed.failure`, which the projection's `turn.closed` and the runner's
+result carry: since 5.25 an outage (`{kind: 'provider_unavailable', network}`), and since 6.1 also `signed_out`, `limit`,
+`refused`, `not_installed`, `not_started` and `exited`, each with `said`, what the program wrote last. Since 6.1 it comes
+too in `input.state` for an input that no turn took, and in the error of `session.send`. An older Core's failure is read by
+the words of the CLI with the same rules ([provider-outage.ts](../../server/provider-outage.ts),
+[turn-failure.ts](../../server/turn-failure.ts)). What the person is told is
+[why a turn failed](../../server/modules/missions/README.md#why-a-turn-failed).
+
 **A provider that cannot be reached** ([mission-network-wait.ts](../../server/modules/missions/runtime/mission-network-wait.ts)):
-Core 5.25 types a failed turn whose provider CLI could not reach its API
-(`turn.completed.failure` `{kind: 'provider_unavailable', network: true}`, carried by the
-projection's `turn.closed` and the runner's result); an older Core's turn is read by the
-CLI's words with the same rule ([provider-outage.ts](../../server/provider-outage.ts)). The
-mission waits for the network instead of ending the turn, holds queued input, and continues
-with an automatic note when the provider answers within 30 minutes; after that only the person continues it. Claude Code's own request retries appear in the journal as `provider.diagnostic`
-`provider.retrying`.
+after a turn that failed for the network the mission waits for it, holds queued input, and continues
+with an automatic note when the provider answers within 30 minutes; after that only the person continues it. Claude Code's
+own request retries appear in the journal as `provider.diagnostic` `provider.retrying`.
 
 MCP: each turn mints a capability and rewrites the conversation's capability
 file; the bridge re-reads it per request, so a resident provider always presents

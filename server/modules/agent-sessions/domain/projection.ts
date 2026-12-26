@@ -1,4 +1,4 @@
-import { KNOWN_EVENT_TYPES, OPTIONAL_EVENT_TYPES, type ContextUsage, type LimitRetirement, type SessionEventEnvelope, type SessionPhase, type SessionUpdateOutcome, type SubagentPhase, type TokenCounts, type ToolActivity, type TurnOrigin, type TurnStatus, type Usage } from './protocol'
+import { KNOWN_EVENT_TYPES, OPTIONAL_EVENT_TYPES, type ContextUsage, type LimitRetirement, type SessionEventEnvelope, type SessionPhase, type SessionUpdateOutcome, type SubagentPhase, type TokenCounts, type ToolActivity, type TurnFailure, type TurnOrigin, type TurnStatus, type Usage } from './protocol'
 import { boundary, callEnded, callStarted, ended, newTurn, pictured, said, thought, type PieceChange, type TurnPieces } from './turn-pieces'
 import { callOutcome, workKindOf } from './turn-work'
 
@@ -47,7 +47,7 @@ export type ProjectionOp =
    * `heardAt`: the last sign of it before its end, which can come much later (a host that starts again closes what the one before left);
    * `isCutByInput`: a message interrupted it, whose turn goes next.
    */
-  | { kind: 'turn.closed'; turnId: string; origin: TurnOrigin; status: TurnStatus; text: string; error: string | null; failure: { kind: 'provider_unavailable'; network: boolean } | null; usage: Usage; context: ContextUsage | null; driver: string | null; startedAt: string; heardAt: string; at: string; isCutByInput: boolean }
+  | { kind: 'turn.closed'; turnId: string; origin: TurnOrigin; status: TurnStatus; text: string; error: string | null; failure: TurnFailure | null; usage: Usage; context: ContextUsage | null; driver: string | null; startedAt: string; heardAt: string; at: string; isCutByInput: boolean }
   | { kind: 'input.state'; inputId: string; state: 'accepted' | 'queued' | 'started' | 'completed' | 'rejected' | 'interrupted'; turnId: string | null; reason: string | null }
   /** `launched`: the first `subagent.started` of this sub-agent (not a restart, not a later change). */
   | { kind: 'subagent.upsert'; subagent: SubagentView; launched?: true }
@@ -238,8 +238,8 @@ export function reduceEnvelope(state: ProjectionState, envelope: SessionEventEnv
       const open = next.openTurn
       const heardAt = open?.pieces.at ?? event.at
       movePieces(next, event.turnId, ops, (pieces) => ended(pieces, {
-        // The text of a turn that failed can be the error itself: that is not something the agent said.
-        text: event.error && event.text.trim() === event.error.trim() ? '' : event.text,
+        text: event.text,
+        error: event.error,
         isCompleted: event.status === 'completed',
         at: event.status === 'interrupted' && Object.values(event.usage).every((value) => !value) ? heardAt : event.at,
       }))

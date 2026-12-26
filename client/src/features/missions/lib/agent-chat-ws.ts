@@ -1,36 +1,24 @@
 /**
  * The mission chat's WebSocket `agent_*` frame shape, the window-wide counter
- * of queue ids, and how a turn failure reads for the person: known Core
- * failures localized, others keep the server's own text.
+ * of queue ids, and how a turn that failed is told outside its own row.
  */
 import i18n from '../../../lib/i18n'
 import type { AgentContextReference, AgentDeliveryReceipt, AgentMessage } from './agent-api'
-import type { TurnWork, WorkKind } from './turn-work'
+import { endWords, type TurnEnd, type TurnWork, type WorkKind } from './turn-work'
 
-/**
- * Known Core turn failures, matched on Core's own (English) wording, read in
- * the person's language. Order matters: the tool variant contains the plain one.
- */
-const KNOWN_TURN_ERRORS: ReadonlyArray<readonly [string, string]> = [
-  ['A tool call produced no provider activity before the tool inactivity limit', 'agent:turnErrors.toolInactivity'],
-  ['No provider activity before the inactivity limit', 'agent:turnErrors.providerInactivity'],
-]
+type Failure = Pick<WsAgentMsg, 'error' | 'code' | 'provider'>
 
-/** A Core failure the user can act on reads in their language; others keep the server text. */
-/** Toast form of a turn failure: always a localized headline; the server's own text stays secondary. */
-export function describeAgentErrorToast(msg: Pick<WsAgentMsg, 'error' | 'code' | 'provider'>): { title: string; detail?: string } {
-  const explained = msg.code === 'policy_unenforceable' || (!!msg.error && KNOWN_TURN_ERRORS.some(([text]) => msg.error!.includes(text)))
-  return explained ? { title: describeAgentError(msg) } : { title: i18n.t('agent:turnErrors.generic'), detail: msg.error || undefined }
+/** Toast form of a turn failure: why, in the person's language; the words of its provider only when nothing more is known. */
+export function describeAgentErrorToast({ error, code = 'other', provider }: Failure): { title: string; detail?: string } {
+  const t = i18n.getFixedT(null, 'agent') as unknown as Parameters<typeof endWords>[1]
+  const title = endWords({ code, provider }, t)
+  return error && title === t('turnErrors.generic') ? { title, detail: error } : { title }
 }
 
-export function describeAgentError(msg: Pick<WsAgentMsg, 'error' | 'code' | 'provider'>): string {
-  if (msg.code === 'policy_unenforceable') {
-    const provider = msg.provider ? msg.provider.charAt(0).toUpperCase() + msg.provider.slice(1) : ''
-    return i18n.t('agent:subagents.policyUnenforceable', { provider })
-  }
-  const known = msg.error ? KNOWN_TURN_ERRORS.find(([text]) => msg.error!.includes(text)) : undefined
-  if (known) return i18n.t(known[1])
-  return msg.error || i18n.t('agent:turnErrors.generic')
+/** The row that says it, for one that the server could not write in the conversation. */
+export function rowOfFailure(conversationId: string, { error, code = 'other', provider }: Failure, at: string): AgentMessage {
+  const end: TurnEnd = { kind: 'turn-end', turnId: '', status: 'failed', code, ...(provider ? { provider } : {}), ...(error ? { detail: error } : {}) }
+  return { id: `err-${Date.now()}`, conversation_id: conversationId, role: 'system', content: JSON.stringify(end), created_at: at }
 }
 
 export interface WsAgentMsg {
@@ -47,15 +35,16 @@ export interface WsAgentMsg {
   workId?: string
   work?: TurnWork
   do?: WorkKind | 'plan'
-  /** `agent_error`: the conversation says it in a row of its own. */
+  /** `agent_error`: the conversation says it in a row of its own, or in a card (a usage limit, a wait for the network). */
   stored?: boolean
+  card?: boolean
   /** `agent_live`: a turn of the person's runs, or it is over. */
   live?: boolean
   fullText?: string
   /** Core session turn a user turn settled (agent_done). */
   coreTurnId?: string
+  /** `agent_error`: what the provider said last. `code`: why, as a `turn-end` row says it. */
   error?: string
-  /** Known failure the client explains in the user's language. */
   code?: string
   provider?: string
   tool?: string

@@ -32,7 +32,7 @@ export interface TurnEnd {
   status: 'stopped' | 'interrupted' | 'failed'
   code: string
   provider?: string
-  /** The provider's own words. */
+  /** What the provider said last, without secrets or the path of the home. */
   detail?: string
   startedAt?: string
   endedAt?: string
@@ -108,7 +108,8 @@ export function workText(work: TurnWork, t: Translate): string {
 }
 
 /** Why it ended, in the person's language. */
-export function endWords({ code, provider }: TurnEnd, t: Translate): string {
+export function endWords({ code, provider: id }: Pick<TurnEnd, 'code' | 'provider'>, t: Translate): string {
+  const provider = providerLabel(id)
   switch (code) {
     case 'stopped': return t('turnEnd.stopped')
     case 'budget': return t('turnEnd.budget')
@@ -117,11 +118,18 @@ export function endWords({ code, provider }: TurnEnd, t: Translate): string {
     case 'other_mission': return t('turnEnd.otherMission')
     case 'closed': return t('turnEnd.closed')
     case 'stop_unconfirmed': return t('turnEnd.stopUnconfirmed')
-    case 'not_started': return t('turnEnd.notStarted', { provider: providerLabel(provider) })
+    case 'not_installed': return t('turnEnd.notInstalled', { provider })
+    case 'not_started': return t('turnEnd.notStarted', { provider })
+    case 'exited': return t('turnEnd.exited', { provider })
+    case 'no_network': return t('networkWait.title', { provider })
+    case 'service_down': return t('turnEnd.serviceDown', { provider })
+    case 'signed_out': return t('turnEnd.signedOut', { provider })
+    case 'limit': return t('providerQuota:mission.title', { provider })
+    case 'refused': return t('turnEnd.refused', { provider })
     case 'no_answer': return t('turnEnd.noAnswer')
     case 'provider_inactivity': return t('turnErrors.providerInactivity')
     case 'tool_inactivity': return t('turnErrors.toolInactivity')
-    case 'policy_unenforceable': return t('subagents.policyUnenforceable', { provider: providerLabel(provider) })
+    case 'policy_unenforceable': return t('subagents.policyUnenforceable', { provider })
     default: return t('turnErrors.generic')
   }
 }

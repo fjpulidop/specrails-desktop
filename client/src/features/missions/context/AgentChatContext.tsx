@@ -36,7 +36,6 @@ import { useConversationActions } from './agent-chat/useConversationActions'
 
 export type { AgentVisibility, AgentChatContextValue } from './agent-chat/types'
 export type { AgentQueuedItem, AgentConvLive } from '../lib/live-store'
-export { describeAgentError, describeAgentErrorToast } from '../lib/agent-chat-ws'
 export { retainOptimisticRows, placeOptimisticRows } from '../lib/agent-chat-transcript'
 
 const AgentChatContext = createContext<AgentChatContextValue | null>(null)

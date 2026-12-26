@@ -29,7 +29,9 @@ describe('classifyMessage', () => {
     expect(classifyMessage(end('stopped', 'stopped'))[0]).toMatchObject({ refKind: 'mission', refId: 'm1', kind: 'mission.turn', status: 'cancelled', settled: true, attention: null, data: { code: 'stopped' } })
     expect(classifyMessage(end('failed', 'other'))[0]).toMatchObject({ status: 'failed', settled: true, attention: 'failed', detail: 'Overloaded', data: { code: 'other' } })
     expect(classifyMessage({ type: 'agent_error', conversationId: 'm1', error: 'Overloaded', stored: true, timestamp: 't' })).toEqual([])
-    expect(classifyMessage({ type: 'agent_error', conversationId: 'm1', error: 'Overloaded', timestamp: 't' })[0]).toMatchObject({ status: 'failed', settled: true })
+    // A card of the mission tells it, or nothing does.
+    expect(classifyMessage({ type: 'agent_error', conversationId: 'm1', error: 'Overloaded', timestamp: 't' })[0]).toMatchObject({ status: 'failed', settled: true, data: null })
+    expect(classifyMessage({ type: 'agent_error', conversationId: 'm1', error: 'Limit reached', code: 'limit', provider: 'claude', card: true, timestamp: 't' })[0]).toMatchObject({ status: 'failed', data: { code: 'limit', provider: 'claude' } })
     expect(classifyMessage({ ...end('stopped', 'stopped'), kind: 'policy-denied' })).toEqual([])
   })
 

@@ -38,6 +38,8 @@ export type PieceChange =
   | { change: 'worked'; piece: WorkPiece; call: TurnCall; work: TurnWork; closed: boolean }
   | { change: 'closed'; piece: SaidPiece; endedAt: string }
   | { change: 'closed'; piece: WorkPiece; endedAt: string; work: TurnWork }
+  /** It was not the agent who said it: whoever has shown it takes it away. */
+  | { change: 'withdrawn'; piece: SaidPiece }
 
 type Step = [TurnPieces, PieceChange[]]
 
@@ -167,10 +169,26 @@ function missing(turn: TurnPieces, whole: string, isCompleted: boolean): string 
   return after(all, whole) ?? after(open, whole) ?? (open || turn.said.includes(whole) ? '' : whole)
 }
 
-export function ended(turn: TurnPieces, { text, isCompleted, at }: { text: string; isCompleted: boolean; at: string }): Step {
+/**
+ * What the agent had said, without the provider's own error, which the Cores of before contract 6.1 and the turns outside
+ * Core also give as the last thing it said. The same text when there is none in it.
+ */
+export function withoutError(text: string, error: string | null | undefined): string {
+  const said = text.trimEnd(), last = error?.trim()
+  return last && (said.trimStart() === last || said.endsWith(`\n\n${last}`)) ? said.slice(0, -last.length).trimEnd() : text
+}
+
+/** `error`: why it failed. */
+export function ended(turn: TurnPieces, { text, error, isCompleted, at }: { text: string; error?: string | null; isCompleted: boolean; at: string }): Step {
   const changes: PieceChange[] = []
   const move = ([next, more]: Step): void => { turn = next; changes.push(...more) }
-  const rest = missing(turn, text.trim(), isCompleted)
+  if (turn.open?.kind === 'said') {
+    const { open } = turn
+    const own = withoutError(open.text, error)
+    if (!own.trim()) changes.push({ change: 'withdrawn', piece: open })
+    turn = { ...turn, open: own.trim() ? { ...open, text: own } : null }
+  }
+  const rest = missing(turn, withoutError(text, error).trim(), isCompleted)
   if (rest && turn.open?.kind === 'said') turn = { ...turn, open: { ...turn.open, text: turn.open.text.trimEnd() } }
   move(said(turn, { delta: rest, at }))
   // Nothing goes on running in a turn that is over, and that a call has no end does not say that it failed.

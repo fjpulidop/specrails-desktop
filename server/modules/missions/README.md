@@ -186,9 +186,8 @@ Core ([the projector](runtime/mission-session-projector.ts)) and for those that 
   its end: also of one that the next message cut, and of one that nobody followed.
 - **How it ended**, when it did not end by itself, is a row `{"kind":"turn-end", …}` with a code (`stopped` by the person;
   `budget` or `specrails_failure`, a rule of a rail; `other_computer` or `other_mission`, which went on with it; `closed`,
-  `stop_unconfirmed`, `provider_inactivity`, `not_started`, …) and the provider's own words. A usage limit and a wait for the network have their
-  cards instead. When the app starts, a turn that was cut keeps all that it had said, read from the journal, and says so;
-  a read of its mission waits for that, four seconds at most.
+  `stop_unconfirmed`, or [why it failed](#why-a-turn-failed)). When the app starts, a turn that was cut keeps all that it
+  had said, read from the journal, and says so; a read of its mission waits for that, four seconds at most.
 - **The windows** hear `agent_stream` (which message, from where in it, what), `agent_tool` and `agent_tool_result` (with the
   group as it is by then) and `agent_message` (a row, new or written again), in the order of the
   [API reference](../../../docs/internals/api-reference.md). A phone hears the same in fewer and smaller frames, without inputs or
@@ -202,6 +201,30 @@ Whoever counts or reads what an agent said counts turns, not rows: `saidInTurn` 
 agent (a seed, a summary, a side question), one for each turn, so that the same turns take the same room as always. Rows older than this have neither turn nor milliseconds and are read as they are.
 
 `mission-turn-pieces.test.ts`, `turn-transcript.test.ts`, `turn-rows.test.ts` and `turn-pieces.test.ts` cover these paths.
+
+### Why a turn failed
+
+[failed-turn.ts](runtime/failed-turn.ts) says it, for every provider and every engine, in two parts:
+
+- **A code**, which each client puts in the person's language: `not_installed` (its program is not there), `not_started`,
+  `exited` (it ended in the middle), `no_network`, `service_down`, `signed_out`, `limit`, `refused`, `provider_inactivity`,
+  `tool_inactivity`, `policy_unenforceable`, `no_answer`, or `other`. Core types it since contract 6.1
+  (`turn.completed.failure`, `input.state.failure`); of an older one it is read from the words of the program
+  ([turn-failure.ts](../../turn-failure.ts)).
+- **What the provider said last** (`detail`): one line, 300 characters at most, without secrets or the path of the home.
+  The window and the phone keep it folded under the reason. It is absent when nobody said more than the code does.
+
+The row, `agent_error` and MCP say the same code. A usage limit (`limit`) and a wait for the network (`no_network`) have
+their cards, with the same words folded in them, and no row: their `agent_error` carries `card`, and that of the others
+`stored`. One with neither could not be written in the conversation, and only the window that hears it tells it.
+
+It is never something that the agent said. Older engines give the error as the last words of the turn: they are taken off
+(`withoutError`), and if a window had begun to write them, `agent_message_withdrawn` takes them away.
+
+A new code goes in `failed-turn.ts`, in `turnEnd` of the eight `client/src/locales/*/agent.json` and `endWords`
+([turn-work.ts](../../../client/src/features/missions/lib/turn-work.ts)), and in `end` of the eight
+`server/mcp/v2/i18n/*/missions.json` and [turn-end.ts](../../mcp/v2/core/turn-end.ts). Whoever does not know it says that
+the turn failed, with the detail.
 
 ## Input delivery
 

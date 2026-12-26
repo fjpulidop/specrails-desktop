@@ -104,6 +104,7 @@ import * as agentApi from '../lib/agent-api'
 import { AgentChatProvider, useAgentChat } from './AgentChatContext'
 import { MissionTranscript } from '../components/MissionTranscript'
 import { NoProviderNotice } from '../components/NoProviderNotice'
+import { describeAgentErrorToast } from '../lib/agent-chat-ws'
 import { useLiveTurn } from '../hooks/__tests__/live-turn'
 import { turnEvents } from '../lib/__tests__/turn-events'
 
@@ -913,15 +914,39 @@ describe('opening a mission whose agent is at work', () => {
   })
 })
 
-describe('describeAgentError (known Core turn failures)', () => {
-  it('reads the inactivity limits in the person\'s language and keeps unknown server text', async () => {
-    const { describeAgentError } = await import('./AgentChatContext')
-    expect(describeAgentError({ error: 'Core session turn failed: No provider activity before the inactivity limit' }))
-      .toBe('The provider stopped responding for too long, so the turn ended. Send your message again to continue.')
-    expect(describeAgentError({ error: 'A tool call produced no provider activity before the tool inactivity limit' }))
-      .toBe('A tool ran too long without any provider activity, so the turn ended. Send your message again to continue, or ask the agent to split the step.')
-    expect(describeAgentError({ error: 'quota exceeded' })).toBe('quota exceeded')
-    expect(describeAgentError({})).toBe('The agent turn failed.')
+describe('a turn that fails', () => {
+  const open = async () => {
+    render(<AgentChatProvider><Harness /></AgentChatProvider>)
+    await act(async () => { fireEvent.click(screen.getByText('select-c1')) })
+  }
+  const shown = () => screen.getByTestId('message-text').textContent
+  const failure = (more: Record<string, unknown>) => ({ type: 'agent_error', conversationId: 'c1', error: 'Not logged in · Please run /login', code: 'signed_out', provider: 'claude', timestamp: new Date(Date.now() + 1_000).toISOString(), ...more })
+
+  it('leaves nothing of what was being written when it was the error of the provider, and says no more than its row or its card', async () => {
+    await open()
+    const turn = turnOf('c1')
+    act(() => { turn.say('API Error: 529 Overloaded.') })
+    expect(screen.getByTestId('stream-text').textContent).toBe('API Error: 529 Overloaded.')
+    act(() => { turn.withdraw() })
+    expect(screen.getByTestId('stream-text').textContent).toBe('')
+    act(() => { wsHandler!(failure({ stored: true })) })
+    act(() => { wsHandler!(failure({ code: 'limit', card: true })) })
+    expect(shown()).toBe('')
+    expect(screen.getByTestId('streaming')).toHaveTextContent('false')
+  })
+
+  it('that left no row is told here as its row would, and never by the agent', async () => {
+    await open()
+    act(() => { wsHandler!(failure({})) })
+    expect(JSON.parse(shown()!)).toEqual({ kind: 'turn-end', turnId: '', status: 'failed', code: 'signed_out', provider: 'claude', detail: 'Not logged in · Please run /login' })
+    expect(screen.queryByText(/⚠️/)).toBeNull()
+  })
+
+  it('is told in a notice by its reason, and by the words of the provider only when nothing more is known', () => {
+    expect(describeAgentErrorToast(failure({}))).toEqual({ title: 'Claude asks you to sign in' })
+    expect(describeAgentErrorToast({ error: 'It broke', code: 'other', provider: 'claude' })).toEqual({ title: 'The agent turn failed.', detail: 'It broke' })
+    expect(describeAgentErrorToast({ error: 'It broke' })).toEqual({ title: 'The agent turn failed.', detail: 'It broke' })
+    expect(describeAgentErrorToast({})).toEqual({ title: 'The agent turn failed.' })
   })
 })
 

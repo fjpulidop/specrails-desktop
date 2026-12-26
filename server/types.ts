@@ -435,7 +435,7 @@ export type WsMessage =
   | MobileDeviceRevokedMessage | MobileDeviceUpdatedMessage | MobileGatewayStateMessage | MobilePairCodeMessage
   | JiraSyncedMessage | JiraSyncErrorMessage | JiraAuthExpiredMessage
   | JiraOutboxChangedMessage | JiraDegradedMessage
-  | AgentStreamMessage | AgentMessageMessage | AgentDoneMessage | AgentErrorMessage | AgentToolMessage | AgentToolResultMessage
+  | AgentStreamMessage | AgentMessageMessage | AgentMessageWithdrawnMessage | AgentDoneMessage | AgentErrorMessage | AgentToolMessage | AgentToolResultMessage
   | AgentSessionRenewalMessage
   | AgentTitleMessage | AgentFavoriteMessage | AgentLiveMessage | AgentMessageUpdatedMessage | AgentContextUsageMessage | AgentUsageMessage | AgentLimitContinueMessage | AgentNetworkWaitMessage | AgentPlanReminderMessage
   | { type: 'agent_conversation_created'; conversationId: string; timestamp: string }
@@ -469,6 +469,14 @@ interface AgentMessageMessage {
   type: 'agent_message'
   conversationId: string
   message: AgentMessage
+  timestamp: string
+}
+
+/** What was growing was not of the agent (the error of its provider): it goes, and no row comes for it. */
+interface AgentMessageWithdrawnMessage extends AgentTurnPart {
+  type: 'agent_message_withdrawn'
+  conversationId: string
+  messageId: string
   timestamp: string
 }
 
@@ -621,9 +629,15 @@ interface AgentDoneMessage {
 interface AgentErrorMessage {
   type: 'agent_error'
   conversationId: string
+  /** The words of its provider, clean, in one line. */
   error: string
+  /** Why, as a `turn-end` row says it. */
+  code?: string
+  provider?: string
   /** The conversation has a row that tells it (`turn-end`). */
   stored?: true
+  /** The conversation has a card that tells it: a usage limit, or a wait for the network. */
+  card?: true
   timestamp: string
 }
 

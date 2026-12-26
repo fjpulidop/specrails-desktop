@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { SessionRequestError, type SessionEvent, type SessionEventEnvelope, type SessionHostClient } from '../../agent-sessions'
+import { SessionRequestError, type SessionEvent, type SessionEventEnvelope, type SessionHostClient, type TurnFailure } from '../../agent-sessions'
 import type { LiveInputSink, LiveSessionHooks } from '../../../providers/live-session-types'
 import type { AdapterEvent } from '../../../providers/types'
 import { CORE_CONTEXT_USAGE_EVENT, createCoreSessionRunner, sessionPolicyFor, type TurnHandle } from './core-session-runner'
@@ -458,6 +458,60 @@ describe('CoreSessionTurnRunner', () => {
     const refused = new FakeCore()
     refused.request = async () => { throw new SessionRequestError('Driver "claude" cannot disable sub-agents', { code: 'policy_unenforceable', retryable: false }) }
     expect(await createCoreSessionRunner(context(refused))(hooks().value)).toMatchObject({ code: 1, events: [expect.objectContaining({ message: expect.stringContaining('cannot disable') })] })
+  })
+
+  describe('says why a turn failed', () => {
+    const run = (core: FakeCore) => createCoreSessionRunner(context(core))(hooks().value)
+    const lost = (event: { reason: string; failure?: TurnFailure }) => {
+      const core = new FakeCore()
+      core.onInput = (inputId) => [{ type: 'input.state', inputId, state: 'interrupted', ...event }]
+      return run(core)
+    }
+
+    it('as Core types it: the turn that failed, and the message that no turn took', async () => {
+      const failure: TurnFailure = { kind: 'signed_out', said: 'Not logged in · Please run /login' }
+      const core = new FakeCore()
+      core.onInput = (inputId) => [{ type: 'turn.started', turnId: 't1', origin: 'user', inputIds: [inputId] }, { type: 'turn.completed', turnId: 't1', status: 'failed', text: '', error: 'Provider process exited (code 1)', failure, usage }]
+      expect(await run(core)).toMatchObject({ code: 1, failure })
+      expect(await lost({ reason: 'crashed', failure })).toMatchObject({ code: 1, failure })
+      // Core of before contract 6.1: its program did not get to begin a turn, and no more is known.
+      expect(await lost({ reason: 'crashed' })).toMatchObject({ code: 1, failure: { kind: 'not_started' } })
+      expect(await lost({ reason: 'queue_full' })).not.toHaveProperty('failure')
+    })
+
+    it.each([[undefined], [{ kind: 'not_installed' } as TurnFailure]])('of a program that could not be given the message, what answers the send says it: %j', async (failure) => {
+      const core = new FakeCore()
+      const request = core.request.bind(core)
+      core.request = async <T>(method: string, params: Record<string, unknown> = {}): Promise<T> => {
+        if (method !== 'session.send') return request<T>(method, params)
+        const { inputId } = params.input as { inputId: string }
+        core.push([{ type: 'input.accepted', inputId, delivery: 'queue', text: '' }, { type: 'input.state', inputId, state: 'interrupted', reason: 'delivery_failed' }])
+        await tick()
+        throw new SessionRequestError('Could not start codex: spawn codex ENOENT', { code: 'driver_unavailable', retryable: true, detail: failure ? { failure } : undefined })
+      }
+      const result = await run(core)
+      expect(result).toMatchObject({ code: 1, errorCode: 'driver_unavailable', events: [{ kind: 'error', message: 'Could not start codex: spawn codex ENOENT' }] })
+      expect(result.failure).toEqual(failure)
+    })
+
+    it('and settles all the same when the send is answered as if it had got there', async () => {
+      const core = new FakeCore()
+      const request = core.request.bind(core)
+      core.onInput = () => []
+      core.request = async <T>(method: string, params: Record<string, unknown> = {}): Promise<T> => {
+        const answer = await request<T>(method, params)
+        if (method === 'session.send') core.push([{ type: 'input.state', inputId: (params.input as { inputId: string }).inputId, state: 'interrupted', reason: 'delivery_failed' }])
+        return answer
+      }
+      expect(await run(core)).toMatchObject({ code: 1, failure: { kind: 'not_started' }, events: [{ kind: 'error', message: 'The agent did not start this turn (delivery_failed).' }] })
+    })
+
+    it('and never as something that the agent said, also when Core gives it so', async () => {
+      const error = 'API Error: 529 Overloaded.'
+      const core = new FakeCore()
+      core.onInput = (inputId) => [{ type: 'turn.started', turnId: 't1', origin: 'user', inputIds: [inputId] }, { type: 'turn.completed', turnId: 't1', status: 'failed', text: error, error, usage }]
+      expect((await run(core)).events).toEqual([expect.objectContaining({ kind: 'error', message: error })])
+    })
   })
 
   it('Intent: an interrupt cuts the turn and follows the correction, whose usage it reports', async () => {

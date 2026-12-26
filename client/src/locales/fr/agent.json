@@ -624,7 +624,12 @@
     "closed": "Specrails a été fermé pendant la réponse",
     "notStarted": "{{provider}} n’a pas pu démarrer",
     "noAnswer": "Terminé sans réponse",
-    "stopUnconfirmed": "Pas de réponse à la demande d’arrêt : il a pu continuer"
+    "stopUnconfirmed": "Pas de réponse à la demande d’arrêt : il a pu continuer",
+    "notInstalled": "{{provider}} n’est pas installé",
+    "exited": "{{provider}} s’est fermé avant d’avoir fini",
+    "signedOut": "{{provider}} vous demande de vous connecter à votre compte",
+    "serviceDown": "Le service de {{provider}} a échoué. Réessayez dans un moment.",
+    "refused": "{{provider}} a refusé de répondre à cela"
   },
   "runStrip": {
     "decision": {

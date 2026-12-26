@@ -84,6 +84,23 @@ describe('live store', () => {
       expect(live()?.turn).toMatchObject({ id: 't2', piece: { id: 'c' } })
     })
 
+    it('takes away at once a text that was not of the agent, and hears no more of it', () => {
+      store.begin(M, AT)
+      store.hearText(M, text('a', 0, 'API Error: 529 Overloaded.'))
+      store.withdraw(M, 'a')
+      expect(store.textOf('a')).toBeUndefined()
+      expect(live()).toMatchObject({ isStreaming: true, turn: { id: 't1', piece: null } })
+      store.hearText(M, text('a', 26, ' Try again.'))
+      expect(live()?.turn?.piece).toBeNull()
+      // Heard before the text itself, which came by another way.
+      store.withdraw(M, 'b')
+      store.hearText(M, text('b', 0, 'API Error: 529 Overloaded.'))
+      expect(live()?.turn?.piece).toBeNull()
+      store.end(M, { turnId: 't1' })
+      expect(live()).toBeUndefined()
+      expect(missed).not.toHaveBeenCalled()
+    })
+
     it('leaves on the screen a piece whose row did not come, when the turn goes on, ends or is another one', () => {
       store.begin(M, AT)
       store.hearText(M, text('a', 0, 'Half a thought'))

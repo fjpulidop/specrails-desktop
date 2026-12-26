@@ -4,7 +4,7 @@ import type { PromptRange, ProviderAdapter } from '../../../providers/types'
 import { attributeSafely, sqliteCostLedger } from '../../accounting/runtime/mission-cost'
 import { SessionCostProjection } from '../../accounting/runtime/session-cost'
 import { finaliseNormalisedResult } from '../../accounting/runtime/result-event'
-import type { ProjectionOp, ProjectionSink, ProjectionSnapshot, SessionPhase, ToolActivity, TurnOrigin, TurnStatus, Usage } from '../../agent-sessions'
+import type { ProjectionOp, ProjectionSink, ProjectionSnapshot, SessionPhase, ToolActivity, TurnFailure, TurnOrigin, TurnStatus, Usage } from '../../agent-sessions'
 import { getAgentConversation } from '../../agents/runtime/agent-store'
 import { recordPolicyDenial, recordToolCall, type AgentAuditRecorder } from '../../audit'
 import { parsePolicyDenial, type PolicyDenial } from '../../agent-policy'
@@ -65,8 +65,8 @@ export interface ProjectedTurnEnd {
   isRecovered: boolean
   status: TurnStatus
   error: string | null
-  /** Core's typed cause (contract 5.25): the provider's service or network failed. */
-  failure: { kind: 'provider_unavailable'; network: boolean } | null
+  /** Why it failed, as Core types it. */
+  failure: TurnFailure | null
   /** What the person wrote next interrupted it. */
   isCutByInput: boolean
   startedAt: string

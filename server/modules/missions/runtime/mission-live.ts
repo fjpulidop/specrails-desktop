@@ -55,7 +55,7 @@ export function liveTurnMoved(conversationId: string, turnId: string, id: string
   const turn = find(conversationId, turnId)
   if (!turn) return
   turn.isRetrying = false
-  if (change.change === 'closed') { if (turn.piece?.id === id) turn.piece = null; return }
+  if (change.change === 'closed' || change.change === 'withdrawn') { if (turn.piece?.id === id) turn.piece = null; return }
   if (change.change === 'grew') { turn.piece = { kind: 'said', id, startedAt: change.piece.startedAt, grewAt: new Date().toISOString(), text: change.piece.text }; return }
   const { call } = change
   const previews = inputs.get(turnId) ?? new Map<string, string>()

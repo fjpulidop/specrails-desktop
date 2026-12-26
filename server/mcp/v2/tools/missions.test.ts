@@ -432,6 +432,31 @@ describe('specrails_missions: send and wait', () => {
       expect(half.summary).toContain('did not finish its turn')
     })
 
+    it('that a card of the mission tells, as a limit that is used up, is told to who sent it', async () => {
+      replyMode = 'silent'
+      const id = mission()
+      later(() => h.ctx.eventBus.publish({ type: 'agent_error', conversationId: id, error: "You've hit your session limit", code: 'limit', provider: 'claude', card: true, timestamp: 'now' } as never))
+      const { envelope } = await missions({ action: 'send', ref: `mission:${id}`, message: 'Write the guide', options: { waitMs: 3_000 } })
+      expect(envelope.data).toMatchObject({ status: 'failed', code: 'limit', error: "You've hit your session limit" })
+      expect(envelope.summary).toBe(`mission:${id} did not finish its turn: Claude usage limit reached.`)
+    })
+
+    it('is there for whoever reads the mission afterwards: why, and what the provider said last', async () => {
+      const id = mission(), ref = `mission:${id}`
+      say(id, 'user', 'Write the guide')
+      const detail = 'Not logged in · Please run /login'
+      say(id, 'system', JSON.stringify({ kind: 'turn-end', v: 1, turnId: 't1', status: 'failed', code: 'signed_out', provider: 'claude', detail, startedAt: 'a', endedAt: 'b' }))
+      const { envelope } = await missions({ action: 'get', ref, fields: ['messages'] })
+      expect(envelope.data.lastTurn).toEqual({ status: 'failed', code: 'signed_out', reason: 'Claude asks you to sign in', text: detail })
+      expect(envelope.data.messageList.at(-1)).toMatchObject({ card: 'turn-end', status: 'failed', code: 'signed_out', reason: 'Claude asks you to sign in', text: detail })
+      expectUntrusted(envelope, '/data/lastTurn/text')
+      expect((await missions({ action: 'get', ref, lang: 'es' })).envelope.data.lastTurn.reason).toBe('Claude te pide que inicies sesión')
+      // What came after it is what there is now.
+      await missions({ action: 'get', ref, lang: 'en' })
+      say(id, 'user', 'And now?')
+      expect((await missions({ action: 'get', ref })).envelope.data.lastTurn).toBeUndefined()
+    })
+
     it('wakes who waits for the mission, which says why', async () => {
       const id = mission(), ref = `mission:${id}`
       eventJournalFor(h.db, h.ctx.eventBus)

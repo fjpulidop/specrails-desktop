@@ -624,7 +624,12 @@
     "closed": "回复过程中 Specrails 已关闭",
     "notStarted": "无法启动 {{provider}}",
     "noAnswer": "已结束，没有回复",
-    "stopUnconfirmed": "要求停止时没有回应，它可能还在继续"
+    "stopUnconfirmed": "要求停止时没有回应，它可能还在继续",
+    "notInstalled": "未安装 {{provider}}",
+    "exited": "{{provider}} 没有完成就退出了",
+    "signedOut": "{{provider}} 要求你登录",
+    "serviceDown": "{{provider}} 的服务出了故障。请稍后再试。",
+    "refused": "{{provider}} 拒绝回应这条消息"
   },
   "runStrip": {
     "decision": {

@@ -155,6 +155,9 @@ export function classifyMessage(message: unknown): JournalDraft[] {
   }
 }
 
+/** Why a turn of a mission did not end by itself, by its code and its provider. */
+const whyOf = ({ code, provider }: Record<string, unknown>): JournalData | null => boundData({ code: clip(code, 40) ?? undefined, provider: clip(provider, 40) ?? undefined })
+
 function classify(type: string, msg: Record<string, unknown>, base: Base): JournalDraft[] {
   switch (type) {
     case 'ticket_created':
@@ -218,13 +221,13 @@ function classify(type: string, msg: Record<string, unknown>, base: Base): Journ
       const failed = msg.status === 'failed'
       return [draft({ ...base, projectId: null }, {
         refKind: 'mission', refId: id, kind: 'mission.turn', status: failed ? 'failed' : 'cancelled', settled: true, detail: clip(msg.detail),
-        ...(failed ? { attention: 'failed' as const } : {}), data: boundData({ code: clip(msg.code, 40) ?? undefined, provider: clip(msg.provider, 40) ?? undefined }),
+        ...(failed ? { attention: 'failed' as const } : {}), data: whyOf(msg),
       })]
     }
     case 'agent_error': {
       const id = str(msg.conversationId)
       // Its row in the conversation has told it already.
-      return id && !msg.stored ? [draft({ ...base, projectId: null }, { refKind: 'mission', refId: id, kind: 'mission.turn', status: 'failed', settled: true, attention: 'failed', detail: clip(msg.error) })] : []
+      return id && !msg.stored ? [draft({ ...base, projectId: null }, { refKind: 'mission', refId: id, kind: 'mission.turn', status: 'failed', settled: true, attention: 'failed', detail: clip(msg.error), data: whyOf(msg) })] : []
     }
     case 'agent_network_wait': {
       // A mission waiting for its provider's network: it continues by itself, or (manual, paused) the person decides.

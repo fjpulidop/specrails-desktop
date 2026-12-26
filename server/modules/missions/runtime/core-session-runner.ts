@@ -4,11 +4,13 @@ import { safeProviderSessionId } from '../../../providers/session-id'
 import {
   isSessionRequestError,
   sessionEnvOf,
+  withoutError,
   type McpServerSpec,
   type SessionEvent,
   type SessionEventEnvelope,
   type SessionHostClient,
   type SessionPolicyInput,
+  type TurnFailure,
   type Usage,
 } from '../../agent-sessions'
 import type { InvocationResult } from '../../execution/runtime/spawn-lifecycle'
@@ -167,8 +169,8 @@ export interface CoreInvocationResult extends InvocationResult {
   coreTurnStartedAt?: string
   /** The last turn of this input that Core said was over, whose `usage` this is. None: Core has not said it, and it is counted when it does. */
   closedTurnId?: string
-  /** Core's typed cause of a failed turn (contract 5.25): the provider's service or network failed. */
-  failure?: { kind: 'provider_unavailable'; network: boolean }
+  /** Why it failed, as Core types it. */
+  failure?: TurnFailure
 }
 
 function toNormalised(usage: Usage | undefined, prompts: PromptRange | null): NormalisedResult | undefined {
@@ -214,7 +216,7 @@ export function createCoreSessionRunner(context: CoreSessionTurnContext): (hooks
     // Core started this turn's input: from here on, a session that leaves the
     // `turn` phase (or closes) without completing our turn means it is over.
     let inputStarted = false
-    let sendStarted = false
+    let sendStarted = false, isSendAnswered = false
     let closedTurnId: string | null = null
     let graceTimer: ReturnType<typeof setTimeout> | null = null
     let settled = false
@@ -249,7 +251,7 @@ export function createCoreSessionRunner(context: CoreSessionTurnContext): (hooks
     const unsubscribers: Array<() => void> = []
     let resolveDone!: (value: CoreInvocationResult) => void
     const done = new Promise<CoreInvocationResult>((resolve) => { resolveDone = resolve })
-    const finish = (code: number | null, extra: { error?: string; errorCode?: string; usage?: Usage; failure?: { kind: 'provider_unavailable'; network: boolean } } = {}) => {
+    const finish = (code: number | null, extra: { error?: string; errorCode?: string; usage?: Usage; failure?: TurnFailure } = {}) => {
       if (settled) return
       settled = true
       stage = 'settled'
@@ -272,7 +274,9 @@ export function createCoreSessionRunner(context: CoreSessionTurnContext): (hooks
       resolveDone({ code, timedOut: false, spawnFailed: false, events, lastResultEvent: null, sessionId: providerRef ?? opts?.sessionId ?? null, stderrTail: '', child: null, ...(usage ? { usage } : {}), ...(turnId ? { coreTurnId: turnId } : {}), ...(turnStartedAt ? { coreTurnStartedAt: turnStartedAt } : {}), ...(closedTurnId ? { closedTurnId } : {}), ...(extra.errorCode ? { errorCode: extra.errorCode } : {}), ...(extra.failure ? { failure: extra.failure } : {}) })
     }
     /** No turn takes what was sent: the person stopped it, or it could not be. */
-    const endUnread = (error: string) => stopped.size > 0 ? finish(null) : finish(1, { error })
+    const endUnread = (error: string, failure?: TurnFailure) => stopped.size > 0 ? finish(null) : finish(1, { error, ...(failure ? { failure } : {}) })
+    /** That the provider could not be given it, heard before the answer to the send, which says why. */
+    let undelivered = (): void => {}
     /** Core journaled the input: it can no longer be lost (receipt `received`). */
     const accepted = () => {
       if (stage === 'sending') setStage('accepted')
@@ -355,8 +359,14 @@ export function createCoreSessionRunner(context: CoreSessionTurnContext): (hooks
             // Core may fold the input into a turn this runner did not see start (e.g. a continuation).
             started(!awaitingCorrection ? event.turnId : undefined)
           }
-          if ((event.state === 'rejected' || event.state === 'interrupted') && !turnId && !awaitingCorrection) endUnread(`The agent did not start this turn (${event.reason ?? event.state}).`)
-          else if (event.state === 'completed') settleOrphaned()
+          if ((event.state === 'rejected' || event.state === 'interrupted') && !turnId && !awaitingCorrection) {
+            const { state, reason, failure } = event
+            // Core of before contract 6.1 says no more of a program that ended before it had a turn.
+            const isEnded = reason === 'crashed' || reason === 'delivery_failed'
+            const end = (): void => endUnread(`The agent did not start this turn (${reason ?? state}).`, failure ?? (isEnded ? { kind: 'not_started' } : undefined))
+            if (reason === 'delivery_failed' && !isSendAnswered) undelivered = end
+            else end()
+          } else if (event.state === 'completed') settleOrphaned()
           return
         case 'session.updated':
           // The pending change settled: applied with our prompt, or (Core 5.23) nothing is left to
@@ -416,7 +426,8 @@ export function createCoreSessionRunner(context: CoreSessionTurnContext): (hooks
             return
           }
           // Core's text is authoritative; emit whatever live deltas missed (e.g. after a lag).
-          if (event.text.startsWith(streamed) && event.text.length > streamed.length) emit({ kind: 'text-delta', text: event.text.slice(streamed.length) })
+          const said = withoutError(event.text, event.error)
+          if (said.startsWith(streamed) && said.length > streamed.length) emit({ kind: 'text-delta', text: said.slice(streamed.length) })
           if (event.status === 'completed') finish(0, { usage: event.usage })
           else if (event.status === 'stopped') finish(null, { usage: event.usage })
           else finish(1, { usage: event.usage, error: event.error ?? `The agent turn ${event.status}.`, ...(event.failure ? { failure: event.failure } : {}) })
@@ -608,11 +619,16 @@ export function createCoreSessionRunner(context: CoreSessionTurnContext): (hooks
           ...(opts?.imagePaths?.length ? { attachments: opts.imagePaths.map((path) => ({ kind: 'image', path })) } : {}),
         },
       })
+      isSendAnswered = true
       // A successful send means Core journaled `input.accepted`.
       if (!settled) accepted()
+      undelivered()
       await catchUp()
     } catch (error) {
-      finish(1, { error: error instanceof Error ? error.message : String(error), ...(error instanceof SessionDriverMismatchError || error instanceof SessionCwdMismatchError ? { errorCode: error.code } : isSessionRequestError(error) && error.code ? { errorCode: error.code } : {}) })
+      const answer = isSessionRequestError(error) ? error : null
+      const errorCode = answer?.code || (error instanceof SessionDriverMismatchError || error instanceof SessionCwdMismatchError ? error.code : undefined)
+      const failure = answer?.detail?.failure as TurnFailure | undefined
+      finish(1, { error: error instanceof Error ? error.message : String(error), ...(errorCode ? { errorCode } : {}), ...(failure ? { failure } : {}) })
     }
     return done
   }

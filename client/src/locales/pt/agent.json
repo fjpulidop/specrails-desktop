@@ -624,7 +624,12 @@
     "closed": "O Specrails foi fechado enquanto o agente respondia",
     "notStarted": "Não foi possível iniciar {{provider}}",
     "noAnswer": "Terminou sem resposta",
-    "stopUnconfirmed": "Não respondeu ao pedido para parar e pode ter continuado"
+    "stopUnconfirmed": "Não respondeu ao pedido para parar e pode ter continuado",
+    "notInstalled": "{{provider}} não está instalado",
+    "exited": "{{provider}} fechou-se antes de terminar",
+    "signedOut": "{{provider}} pede-lhe que inicie sessão",
+    "serviceDown": "O serviço de {{provider}} falhou. Tente de novo daqui a pouco.",
+    "refused": "{{provider}} recusou-se a responder a isto"
   },
   "runStrip": {
     "decision": {

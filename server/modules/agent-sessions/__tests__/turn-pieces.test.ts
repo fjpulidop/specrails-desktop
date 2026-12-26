@@ -154,6 +154,10 @@ describe('the pieces of a turn in the projection', () => {
     }
     return { state, ops }
   }
+  const failing = (error: string, text: string, heard: Array<Omit<SessionEvent, 'at'>>): PieceChange[] => piecesOf(project(journal([
+    { type: 'turn.started', turnId: 't1', origin: 'user', inputIds: ['u1'] }, ...heard,
+    { type: 'turn.completed', turnId: 't1', status: 'failed', text, error, usage },
+  ])).ops)
   const piecesOf = (ops: ProjectionOp[]): PieceChange[] => ops.flatMap((op) => op.kind === 'turn.piece' ? [op.change] : [])
   const events = journal([
     { type: 'turn.started', turnId: 't1', origin: 'user', inputIds: ['u1'] },
@@ -190,12 +194,36 @@ describe('the pieces of a turn in the projection', () => {
   })
 
   it('a turn that failed says why, not as something the agent said', () => {
-    const failed = (text: string, error: string) => rowsOf(piecesOf(project(journal([
-      { type: 'turn.started', turnId: 't1', origin: 'user', inputIds: ['u1'] },
-      { type: 'turn.completed', turnId: 't1', status: 'failed', text, error, usage },
-    ])).ops))
-    expect(failed('API Error: 529', 'API Error: 529')).toEqual([])
-    expect(failed('Half an answer', 'API Error: 529')).toEqual(['Half an answer'])
+    expect(failing('API Error: 529', 'API Error: 529', [])).toEqual([])
+    expect(rowsOf(failing('API Error: 529', 'Half an answer', []))).toEqual(['Half an answer'])
+  })
+
+  it('what an older Core streams of the error is taken away again', () => {
+    const error = 'API Error: Connection refused (ECONNREFUSED)'
+    const alone = failing(error, error, [{ type: 'turn.output', turnId: 't1', channel: 'text', delta: error }])
+    expect(alone.map(({ change }) => change)).toEqual(['grew', 'withdrawn'])
+    expect(alone[1]!.piece).toEqual(expect.objectContaining({ index: 0, text: error }))
+    // After something that it did.
+    const after = failing(error, error, [
+      { type: 'turn.output', turnId: 't1', channel: 'text', delta: 'I will read the notes.' },
+      { type: 'turn.tool', turnId: 't1', toolUseId: 'a', name: 'Read', phase: 'started', input: { file_path: '/notes.md' } },
+      { type: 'turn.tool', turnId: 't1', toolUseId: 'a', name: 'Read', phase: 'completed', output: '24 hours' },
+      { type: 'turn.output', turnId: 't1', channel: 'text', delta: `\n\n${error}` },
+    ])
+    expect(rowsOf(after)).toEqual(['I will read the notes.', '[read 1]'])
+    expect(after.at(-1)!.change).toBe('withdrawn')
+  })
+
+  it('what the agent had said right before the error of an older Core stays, without it', () => {
+    const error = 'API Error: 529 Overloaded.'
+    expect(rowsOf(failing(error, error, [
+      { type: 'turn.output', turnId: 't1', channel: 'text', delta: 'The notes say 24' },
+      { type: 'turn.output', turnId: 't1', channel: 'text', delta: `\n\n${error}` },
+    ]))).toEqual(['The notes say 24'])
+  })
+
+  it('an answer that ends with the same words as the error is of the agent', () => {
+    expect(rowsOf(failing('failed', 'The test failed', [{ type: 'turn.output', turnId: 't1', channel: 'text', delta: 'The test failed' }]))).toEqual(['The test failed'])
   })
 
   it('what comes of another turn does not touch the one that is open', () => {

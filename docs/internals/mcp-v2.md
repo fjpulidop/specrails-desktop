@@ -429,9 +429,12 @@ Each thing that an agent says along a turn is a message of its own, with the wor
 - `lastReply` (also what a wait and `send` give back) is all that the last finished turn said, under the id of its last message,
   where its cards are. While a turn runs, `live` is the end of what it has said so far, and its messages are not the last reply yet.
 - With `fields: ["messages"]` they come one by one. A `turn-work` row says what was done (`read 4, run 3, 1 failed`) and a `turn-end` row
-  how the turn ended (`status`, `code`, the provider's words). Neither counts in `messages`, which is how many things were said.
+  how the turn ended: `status`, `code`, `reason` (why, in the language of the call) and `text`, what the provider said last. Neither
+  counts in `messages`, which is how many things were said. `lastTurn` is that row when it is the last thing that there is.
 - `send`, `create` and `specrails_wait` are told when a turn ends without its answer, also when it had said nothing: `status`
   `stopped` or `failed` with its `code`, and why in the language of the call ([turn-end.ts](../../server/mcp/v2/core/turn-end.ts)).
+  The codes are those of [why a turn failed](../../server/modules/missions/README.md#why-a-turn-failed), also for a usage limit and
+  a wait for the network, which the mission then gives as its `hold`.
 - `abort` waits until the turn has ended (25 s, `options.waitMs`) and says how: `stopped`, `over` (it had ended before),
   `stopping` (asked, not ended yet), `unconfirmed` (it did not answer) or `idle`. What waited in the queue is dropped, as with
   the button of the app, unless `options.keepQueue`. A phone does not wait: it follows the mission.
