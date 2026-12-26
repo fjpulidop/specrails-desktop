@@ -8,6 +8,7 @@
  */
 import type { DbInstance } from './db'
 import { attachmentManager } from './attachment-manager'
+import { deletedForGood } from './modules/specs/runtime/ticket-trash'
 import { startProjectTrashPurge } from './modules/specs/runtime/ticket-trash-service'
 import type { ProjectContext } from './project-registry'
 import { startMissionResourceRecording } from './project-router-mission-resources'
@@ -39,5 +40,5 @@ export function attachProjectServices(ctx: ProjectContext, deps: {
     deleteAttachments: (ticketKey) => attachmentManager.deleteAll(project.slug, ticketKey),
   })
   // Checkouts of Specs over for a day: their work set aside on a branch, then taken off the disk. And those of a start that was taken back, if Specrails closed before they could go.
-  ctx.checkoutRelease = startCheckoutRelease(projectHome, checkoutReleasePorts(project), () => clearAllTakenBack(projectHome, takenBackPorts(project)))
+  ctx.checkoutRelease = startCheckoutRelease(projectHome, { ...checkoutReleasePorts(project), deletedForGood: () => deletedForGood(ticketStorePath()) }, () => clearAllTakenBack(projectHome, takenBackPorts(project)))
 }

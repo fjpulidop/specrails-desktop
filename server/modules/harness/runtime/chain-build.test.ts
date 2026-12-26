@@ -536,6 +536,29 @@ describe('in a project the person\'s computers share', () => {
     expect(start).not.toHaveBeenCalled()
   })
 
+  it('builds its Specs in their order while another computer builds one of them by itself, and waits for that one in its turn', async () => {
+    const [first, second, third] = ['First', 'Second', 'Third'].map(title => spec(title)) as [number, number, number]
+    createChain(env, { name: 'M', specs: [first, second, third] }); launchChainByPerson(PERSON, env, 'K1')
+    const build = (id: number): unknown => changeSpec(PERSON, env, id, (record, at) => ({ ...record, state: 'building' as const, mode: 'alone' as const, conversationId: 'c', updatedAt: at }))
+    build(second); ownership.away.set(`#${second}`, 'MacBook')
+    const start = vi.fn(), steps = async () => (await superviseChains(ports(start))).map(item => item.step)
+    expect(await steps()).toEqual([{ kind: 'start', id: first }])
+    changeSpec(PERSON, env, first, (record, at) => ({ ...record, state: 'closed' as const, updatedAt: at }))
+    expect(await steps()).toEqual([{ kind: 'wait', id: second, why: 'building' }])
+  })
+
+  it('shows a chain of another computer at its own Spec, and not at the one that is built here by itself', () => {
+    const [first, second] = ['First', 'Second'].map(title => spec(title)) as [number, number]
+    createChain(env, { name: 'M', specs: [first, second] }); launchChainByPerson(PERSON, env, 'K1')
+    changeSpec(PERSON, env, second, (record, at) => ({ ...record, state: 'building' as const, mode: 'alone' as const, conversationId: 'c', updatedAt: at }))
+    writeSpecWorkspace(env.projectHome, second, { createdAt: NOW, repositories: [{ id: 'app', name: 'App', path: path.join(root, 'wt', 'own'), baseSha: 'a', branch: 'feat/second' }] })
+    const at = (): number | undefined => chainView(env, loadChain(env, 'K1')).current
+    // Its checkout is the one the chain shares, when this computer builds the chain too.
+    expect(at()).toBe(second)
+    ownership.away = new Map([['K1', 'MacBook'], [`#${first}`, 'MacBook']])
+    expect(at()).toBe(first)
+  })
+
   it.each(['cloud-offline', 'cloud-not-ready', 'cloud-slow-down'] as const)('tries again at the next pass when the cloud cannot be asked (%s), and holds it for any other refusal', async why => {
     const first = spec('First')
     createChain(env, { name: 'M', specs: [first] })

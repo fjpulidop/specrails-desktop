@@ -205,6 +205,18 @@ export function purgeTrashedTicket(storePath: string, ticketId: number): Trashed
   })
 }
 
+/**
+ * Whether a card was deleted for good: it is not on the board, nor in the trash to come back from. For whoever goes
+ * through what a card leaves behind: both are read once, and while they cannot be, no card was.
+ */
+export function deletedForGood(storePath: string): (ticketId: number) => boolean {
+  if (!fs.existsSync(storePath)) return () => false
+  try {
+    const live = readStore(storePath).tickets, trashed = readTrash(trashPathFor(storePath)).items
+    return ticketId => !live[String(ticketId)] && !trashed[String(ticketId)]
+  } catch { return () => false }
+}
+
 /** Remove every entry older than the retention window. Idempotent. */
 export function purgeExpiredTickets(storePath: string, now: Date = new Date(), retentionMs: number = TRASH_RETENTION_MS): TrashedTicket[] {
   const cutoff = now.getTime() - retentionMs
