@@ -11,33 +11,33 @@ const open = (): void => {}
 afterEach(async () => { await setLanguage('en') })
 
 describe('attention copy: one item', () => {
-  const item = (kind: AttentionCopyKind): AttentionCopy => ({ kind, project: 'Generala Dorada', subject: '#6 Scoreboard' })
+  const item = (kind: AttentionCopyKind): AttentionCopy => ({ kind, project: 'Golden Dice', subject: '#6 Scoreboard' })
 
   it.each([
-    ['question', 'Generala Dorada · #6 Scoreboard is waiting for your answer', 'Answer'],
-    ['approval', 'Generala Dorada · #6 Scoreboard needs your approval', 'Review'],
-    ['review', 'Generala Dorada · #6 Scoreboard is ready for review', 'Review'],
-    ['stopped', 'Generala Dorada · #6 Scoreboard has stopped', 'View'],
-    ['stuck', 'Generala Dorada · #6 Scoreboard has stopped moving', 'View'],
-    ['paused', 'Generala Dorada · #6 Scoreboard is paused by a limit', 'View'],
-    ['pausedByYou', 'Generala Dorada · #6 Scoreboard is paused (by you)', 'View'],
-    ['held', 'Generala Dorada · #6 Scoreboard is paused', 'View'],
-    ['done', 'Generala Dorada · #6 Scoreboard has finished', 'View'],
-    ['generic', 'Generala Dorada · #6 Scoreboard needs your attention', 'View'],
+    ['question', 'Golden Dice · #6 Scoreboard is waiting for your answer', 'Answer'],
+    ['approval', 'Golden Dice · #6 Scoreboard needs your approval', 'Review'],
+    ['review', 'Golden Dice · #6 Scoreboard is ready for review', 'Review'],
+    ['stopped', 'Golden Dice · #6 Scoreboard has stopped', 'View'],
+    ['stuck', 'Golden Dice · #6 Scoreboard has stopped moving', 'View'],
+    ['paused', 'Golden Dice · #6 Scoreboard is paused by a limit', 'View'],
+    ['pausedByYou', 'Golden Dice · #6 Scoreboard is paused (by you)', 'View'],
+    ['held', 'Golden Dice · #6 Scoreboard is paused', 'View'],
+    ['done', 'Golden Dice · #6 Scoreboard has finished', 'View'],
+    ['generic', 'Golden Dice · #6 Scoreboard needs your attention', 'View'],
   ] as const)('%s → its sentence and action (EN)', (kind, message, action) => {
     expect(attentionReturnCopy([{ copy: item(kind), open }], t, 'en')).toEqual({ message, action, open })
   })
 
   it('speaks Spanish with the same mapping', async () => {
     await setLanguage('es')
-    expect(attentionReturnCopy([{ copy: item('question'), open }], t, 'es')).toMatchObject({ message: 'Generala Dorada · #6 Scoreboard espera tu respuesta', action: 'Responder' })
-    expect(attentionReturnCopy([{ copy: item('approval'), open }], t, 'es')).toMatchObject({ message: 'Generala Dorada · #6 Scoreboard necesita tu aprobación', action: 'Revisar' })
-    expect(attentionReturnCopy([{ copy: { kind: 'review', project: 'Tetrisex', subject: '#12' }, open }], t, 'es')).toMatchObject({ message: 'Tetrisex · #12 está listo para revisar', action: 'Revisar' })
-    expect(attentionReturnCopy([{ copy: item('stopped'), open }], t, 'es')).toMatchObject({ message: 'Generala Dorada · #6 Scoreboard se ha parado', action: 'Ver' })
-    expect(attentionReturnCopy([{ copy: item('generic'), open }], t, 'es')).toMatchObject({ message: 'Generala Dorada · #6 Scoreboard requiere tu atención', action: 'Ver' })
+    expect(attentionReturnCopy([{ copy: item('question'), open }], t, 'es')).toMatchObject({ message: 'Golden Dice · #6 Scoreboard espera tu respuesta', action: 'Responder' })
+    expect(attentionReturnCopy([{ copy: item('approval'), open }], t, 'es')).toMatchObject({ message: 'Golden Dice · #6 Scoreboard necesita tu aprobación', action: 'Revisar' })
+    expect(attentionReturnCopy([{ copy: { kind: 'review', project: 'Booking app', subject: '#12' }, open }], t, 'es')).toMatchObject({ message: 'Booking app · #12 está listo para revisar', action: 'Revisar' })
+    expect(attentionReturnCopy([{ copy: item('stopped'), open }], t, 'es')).toMatchObject({ message: 'Golden Dice · #6 Scoreboard se ha parado', action: 'Ver' })
+    expect(attentionReturnCopy([{ copy: item('generic'), open }], t, 'es')).toMatchObject({ message: 'Golden Dice · #6 Scoreboard requiere tu atención', action: 'Ver' })
     // The person's own Pause is never "paused by a limit".
-    expect(attentionReturnCopy([{ copy: item('pausedByYou'), open }], t, 'es')).toMatchObject({ message: 'Generala Dorada · #6 Scoreboard está en pausa (pausada por ti)', action: 'Ver' })
-    expect(attentionReturnCopy([{ copy: item('paused'), open }], t, 'es')).toMatchObject({ message: 'Generala Dorada · #6 Scoreboard está en pausa por un límite', action: 'Ver' })
+    expect(attentionReturnCopy([{ copy: item('pausedByYou'), open }], t, 'es')).toMatchObject({ message: 'Golden Dice · #6 Scoreboard está en pausa (pausada por ti)', action: 'Ver' })
+    expect(attentionReturnCopy([{ copy: item('paused'), open }], t, 'es')).toMatchObject({ message: 'Golden Dice · #6 Scoreboard está en pausa por un límite', action: 'Ver' })
   })
 
   it('a mission reply keeps its own sentence and opens the mission', () => {
@@ -52,7 +52,7 @@ describe('attention copy: one item', () => {
   })
 
   it('an item without a place of its own offers the inbox', () => {
-    expect(attentionReturnCopy([{ copy: item('question') }], t, 'en')).toEqual({ message: 'Generala Dorada · #6 Scoreboard is waiting for your answer', action: 'Open inbox' })
+    expect(attentionReturnCopy([{ copy: item('question') }], t, 'en')).toEqual({ message: 'Golden Dice · #6 Scoreboard is waiting for your answer', action: 'Open inbox' })
   })
 
   it('subject: project first, a long title clipped, a repeated project not doubled', () => {

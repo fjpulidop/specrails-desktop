@@ -64,7 +64,7 @@ const browsers = installedBrowsers()
 describe.skipIf(!browsers || process.platform === 'win32')('run browser tool against a page on a leased port', () => {
   it('screenshots both viewports, runs actions, reports console errors and refuses other local ports', async () => {
     const home = tempHome(), site = fs.mkdtempSync(path.join(os.tmpdir(), 'browse-site-')); homes.push(site)
-    fs.writeFileSync(path.join(site, 'index.html'), '<!doctype html><title>Board</title><h1 id="t">Ready</h1><button id="go" onclick="t.textContent=\'Tetris!\'">go</button><script>console.error("nearly full")</script>')
+    fs.writeFileSync(path.join(site, 'index.html'), '<!doctype html><title>Board</title><h1 id="t">Ready</h1><button id="go" onclick="t.textContent=\'Sent!\'">go</button><script>console.error("nearly full")</script>')
     const server = http.createServer((req, res) => { res.setHeader('content-type', 'text/html'); res.end(fs.readFileSync(path.join(site, 'index.html'))) })
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
     const port = (server.address() as { port: number }).port
@@ -83,12 +83,12 @@ describe.skipIf(!browsers || process.platform === 'win32')('run browser tool aga
       expect(result.code).toBe(1) // loaded fine, but the page logged an error
       for (const name of ['1440x900.png', '390x844.png', '1440x900.txt', 'report.json']) expect(fs.existsSync(path.join(out, name)), name).toBe(true)
       expect(fs.readFileSync(path.join(out, '1440x900.png')).subarray(1, 4).toString()).toBe('PNG')
-      expect(result.stdout).toContain('=> "Tetris!"')
+      expect(result.stdout).toContain('=> "Sent!"')
       const report = JSON.parse(fs.readFileSync(path.join(out, 'report.json'), 'utf8'))
       expect(report.viewports[0]).toMatchObject({ title: 'Board', status: 200, consoleErrors: ['nearly full'] })
       // As whoever uses it would say it: a command that ends well only when the page does what it says.
       const one = ['--url', `http://127.0.0.1:${port}/`, '--viewport', '390x844', '--timeout', '3000', '--tap', 'go']
-      expect((await run([...one, '--see', 'tetris!', '--gone', 'Ready'])).code).toBe(1)
+      expect((await run([...one, '--see', 'sent!', '--gone', 'Ready'])).code).toBe(1)
       const unmet = await run([...one, '--see', 'Ready'])
       expect([unmet.code, unmet.stdout]).toEqual([2, expect.stringContaining('FAILED see "Ready": the page does not show it')])
       const refused = await run(['--url', 'http://127.0.0.1:4200/'])
