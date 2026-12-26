@@ -3,7 +3,6 @@
   "errors": {
     "uploadFailed": "Upload failed ({{status}})",
     "deleteFailed": "Delete failed ({{status}})",
-    "bulkDeleteFailed": "Bulk delete failed ({{status}})",
     "listFailed": "List failed ({{status}})",
     "fetchFailed": "Fetch failed ({{status}})",
     "removeFailed": "Failed to remove attachment",

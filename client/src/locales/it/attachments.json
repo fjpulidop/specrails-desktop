@@ -3,7 +3,6 @@
   "errors": {
     "uploadFailed": "Caricamento non riuscito ({{status}})",
     "deleteFailed": "Eliminazione non riuscita ({{status}})",
-    "bulkDeleteFailed": "Eliminazione multipla non riuscita ({{status}})",
     "listFailed": "Recupero dell'elenco non riuscito ({{status}})",
     "fetchFailed": "Recupero non riuscito ({{status}})",
     "removeFailed": "Impossibile rimuovere l'allegato",
