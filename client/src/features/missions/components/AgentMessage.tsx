@@ -24,7 +24,7 @@ import { useCopyFeedback } from '../hooks/useCopyFeedback'
 import { useTerminals } from '../../terminals/context/TerminalsContext'
 import { useMissionCommandTarget } from '../context/MissionCommandContext'
 import { commandTerminalName, runnableCommand } from '../lib/run-command'
-import type { AgentMessageIntent } from '../lib/agent-api'
+import type { AgentMessage as AgentMessageRow, AgentMessageIntent } from '../lib/agent-api'
 import { parseAgentRefHref, remarkAgentRefs, type AgentRefTarget } from '../lib/agent-refs'
 import type { AgentAttachment, AgentContextReference } from '../lib/agent-api'
 import { MessageSentFrom } from '../../cloud-profiles/components/MissionElsewhere'
@@ -368,7 +368,7 @@ interface Props {
   /** Another computer has the mission: its cards are read here and decided there. */
   elsewhere?: boolean
   deliveryStatus?: 'delivered' | 'interrupted' | 'cancelled'
-  deliveryReceipt?: 'sent' | 'received' | 'read'
+  deliveryReceipt?: AgentMessageRow['delivery_receipt']
   /** Conversation id needed to fetch the attachment blob for preview/download. */
   conversationId?: string
   /** Local (OpenAI-compatible) engines only: re-tag ```json protocol blocks. CLI providers stay strict. */

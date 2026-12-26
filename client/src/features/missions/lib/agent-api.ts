@@ -52,7 +52,8 @@ export interface AgentContextUsage {
   compacted?: boolean
 }
 
-export type AgentDeliveryReceipt = 'sent' | 'received' | 'read'
+/** `sending`: this window has sent it, and nobody has said yet that it got there. */
+export type AgentDeliveryReceipt = 'sending' | 'sent' | 'received' | 'read'
 
 export interface AgentMessage {
   source_message_id?: string

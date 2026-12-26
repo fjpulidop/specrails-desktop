@@ -392,6 +392,18 @@ describe('AgentChatContext reconnect reconciliation', () => {
     expect(JSON.parse(screen.getByTestId('pending-inputs').textContent!)).toEqual([pending])
   })
 
+  it('marks a message as sent once it got there, not before', async () => {
+    let finish!: (result: agentApi.AgentSendResponse) => void
+    vi.mocked(agentApi.sendAgentMessage).mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    render(<AgentChatProvider><Harness /></AgentChatProvider>)
+    await act(async () => { fireEvent.click(screen.getByText('open')) })
+    await act(async () => { fireEvent.click(screen.getByText('send')) })
+    const marks = () => (JSON.parse(screen.getByTestId('transcript-data').textContent!) as agentApi.AgentMessage[]).map((row) => row.delivery_receipt)
+    expect(marks()).toEqual(['sending'])
+    await act(async () => { finish({ queued: false }) })
+    expect(marks()).toEqual(['sent'])
+  })
+
   it.each([false, true])('removed idle retries undo only their own optimistic busy state (new output=%s)', async (newOutput) => {
     let finish!: (result: agentApi.AgentSendResponse) => void
     vi.mocked(agentApi.sendAgentMessage).mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))

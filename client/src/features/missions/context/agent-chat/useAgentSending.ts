@@ -100,7 +100,7 @@ export function useAgentSending(core: AgentChatCore, opts: {
       attachment_ids: opts?.attachmentIds ?? [],
       attachments: opts?.attachments,
       context_refs: opts?.contextRefs ?? [],
-      delivery_receipt: 'sent' as const,
+      delivery_receipt: 'sending' as const,
       created_at: nowIso,
     }
     // Busy sends wait for the next turn unless the user explicitly picks Steer.
@@ -182,7 +182,10 @@ export function useAgentSending(core: AgentChatCore, opts: {
         // turn (no agent_dequeued will ever come for it), promote it now.
         patchLive(conv.id, (p) => ({ ...p, queued: p.queued.filter((q) => q.queueId !== queueId) }))
         liveStore.begin(conv.id, nowIso)
-        if (activeIdRef.current === conv.id) setMessages((m) => [...m, userBubble])
+        if (activeIdRef.current === conv.id) setMessages((m) => [...m, { ...userBubble, delivery_receipt: 'sent' }])
+      } else if (!queued) {
+        // It got there, and its row is still to come.
+        setMessages((m) => m.map((row) => (row.id === userBubble.id ? { ...row, delivery_receipt: 'sent' } : row)))
       }
       return { accepted: true, conversationId: conv.id }
     } catch (e) {

@@ -6,7 +6,7 @@
 import { parseTimestampMs } from '../../../lib/relative-time'
 import type { getAgentConversation, AgentDeliveryReceipt, AgentMessage } from './agent-api'
 
-const receiptRank = { sent: 0, received: 1, read: 2 }
+const receiptRank = { sending: 0, sent: 1, received: 2, read: 3 }
 export function latestReceipt(a?: AgentDeliveryReceipt, b?: AgentDeliveryReceipt): AgentDeliveryReceipt | undefined {
   return !a ? b : !b || receiptRank[a] >= receiptRank[b] ? a : b
 }
