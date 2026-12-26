@@ -601,6 +601,7 @@
     "pullRequest": "Pull request",
     "pullRequestN": "Pull request {{number}}",
     "local": "Ce dépôt n’a pas de dépôt distant : le travail est commité sur la branche {{branch}}.",
+    "localIn": "Pas de dépôt distant dans {{repositories}} : le travail est commité sur la branche {{branch}}.",
     "withOpenFindings": "Livrée avec des constats de revue qui bloquent encore.",
     "unreviewedChanges": "Des modifications ont été faites après la dernière revue."
   },

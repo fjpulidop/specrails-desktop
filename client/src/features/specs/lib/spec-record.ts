@@ -480,7 +480,7 @@ export function limitUsed(usage: Pick<SpecUsage, 'workedMs' | 'spentUsd'> | unde
 export function deliveryLinks(delivery: SpecDelivery | undefined): { pullRequests: string[]; localBranches: string[] } {
   if (!delivery) return { pullRequests: [], localBranches: [] }
   const pullRequests = [...new Set([delivery.prUrl, ...(delivery.pullRequests ?? []).map((item) => item.prUrl)].filter((url): url is string => !!url))]
-  return { pullRequests, localBranches: (delivery.pullRequests ?? []).filter((item) => item.local).map((item) => item.branch) }
+  return { pullRequests, localBranches: [...new Set((delivery.pullRequests ?? []).filter((item) => item.local).map((item) => item.branch))] }
 }
 
 /** Whether a pull request Specrails opened can be merged now, as GitHub says. */

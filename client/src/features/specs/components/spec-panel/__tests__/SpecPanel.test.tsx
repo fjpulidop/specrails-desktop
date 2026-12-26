@@ -511,6 +511,15 @@ describe('a Spec that stopped or was delivered, in the panel', () => {
     expect(screen.getByTestId('spec-panel-open-conversation')).toBeInTheDocument()
   })
 
+  it('says once which repositories of a Spec have no remote, when their branches have the same name', async () => {
+    const parts = [{ repositoryId: 'app', branch: 'spec/7-export', local: true as const }, { repositoryId: 'docs', branch: 'spec/7-export', local: true as const }]
+    await panel(standingOf(specRecord({ state: 'closed', mode: 'alone', delivery: { deliveredAt: '', commits: ['c'], pullRequests: parts } }), {
+      workspace: { repositories: [{ id: 'app', name: 'shop', path: '/w/shop', branch: 'spec/7-export' }, { id: 'docs', name: 'manual', path: '/w/manual', branch: 'spec/7-export' }] },
+    }))
+    const notes = within(screen.getByTestId('spec-delivery-notes')).getAllByRole('listitem')
+    expect(notes.map((note) => note.textContent)).toEqual(['No remote in shop, manual: the work is committed on the branch spec/7-export.'])
+  })
+
   it('leaves the surface it is shown in for the conversation, and only when the person asks for it', async () => {
     const onLeave = vi.fn()
     const now = standingOf(specRecord({ state: 'delivered', mode: 'alone', conversationId: 'conv-9' }))

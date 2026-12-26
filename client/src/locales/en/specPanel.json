@@ -601,6 +601,7 @@
     "pullRequest": "Pull request",
     "pullRequestN": "Pull request {{number}}",
     "local": "This repository has no remote: the work is committed on the branch {{branch}}.",
+    "localIn": "No remote in {{repositories}}: the work is committed on the branch {{branch}}.",
     "withOpenFindings": "Delivered with review findings that still block.",
     "unreviewedChanges": "Some changes were made after the last review."
   },
