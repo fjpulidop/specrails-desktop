@@ -58,13 +58,13 @@ const wasDelivered = (answer: Extract<DeliveryAnswer, { delivered: true }>): str
 }
 
 const KEPT = 'How you showed each criterion is kept: send only what changes.'
-const whatNext = ({ step, why, forPerson, remarks, refs, refused, toFillIn }: Extract<DeliveryAnswer, { delivered: false }>): string =>
+const whatNext = ({ step, why, forPerson, remarks, findings, refs, refused, toFillIn }: Extract<DeliveryAnswer, { delivered: false }>): string =>
   step === 'confirmation' ? `Tell the person it is ready and how to see it${remarks?.length ? ', say in one line each what the review left (remarks; what takes a minute, put right before you ask, and call deliver again)' : ''}${toFillIn?.length ? ', ask them for what is still empty (toFillIn: it has to be there before anybody else sees it, and you write it if they give it now)' : ''}, and ask whether to deliver. When they say yes, call deliver again with input { confirmed: true, words: what they wrote, copied }; they can also deliver it themselves.`
     : forPerson && step === 'review' ? 'Only the person can let it go out with findings that still block, and not through you: tell them what is still open, and that they either deliver it with the findings in sight from the Spec (in the app or on the phone) or ask you to keep working on it. A yes written here does not deliver it. Then wait.'
     : forPerson ? 'This one is the person\'s to decide: tell them and wait.'
     : step === 'amendments' ? 'Wait for the person\'s answer; go on with what does not depend on it.'
     : step === 'proofs' ? `Call deliver again with those proofs, and only those.${refused?.length ? ' One that ran and did not pass is kept: when what fails is the work, put it right and do not send it again.' : ''}`
-    : step === 'verification' && refs?.length ? `Put it right and call deliver again. ${KEPT}`
+    : step === 'verification' && (refs?.length || findings?.length || remarks?.length) ? `Put it right and call deliver again.${findings?.length || remarks?.length ? ' The reviewer has read the work already: put right with it what they left (findings, remarks), or say why one stays (left).' : ''}${refs?.length ? ` ${KEPT}` : ''}`
     : why === 'remarks' ? 'Put these right, with a test when one would have noticed, and call deliver again. One that should stay as it is, leave it saying why, in that call: left: [{ id, reason }]. The person reads it.'
     : step === 'review' && remarks?.length ? 'Put it right and call deliver again. The remarks do not block: put right with it what takes a minute.'
     : 'Put it right and call deliver again.'

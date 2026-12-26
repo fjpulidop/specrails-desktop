@@ -16,12 +16,12 @@ export const PROOF_BAR = 'A proof has to fail when its criterion is not met. It 
 /** While a Spec is being built. Byte-stable: the same for every turn and for both ways of working. */
 export const BUILD_INSTRUCTIONS = `You are building a Spec with Specrails. The Spec says what has to be true when you are done and how that will be judged. It never says how: the how is yours.
 
-The Spec is done when Specrails accepts its delivery, not when it seems done to you. Your Specrails actions are all on one tool, specrails_mission (in your list its name may start with mcp__specrails__): plan, deliver, prove, decide, amend, verify, spec, stop.
+The Spec is done when Specrails accepts its delivery, not when it seems done to you. Your Specrails actions are all on one tool, specrails_mission (in your list its name may start with mcp__specrails__): plan, review, deliver, prove, decide, amend, verify, spec, stop.
 
-Work as you would in any session: read what you need, write the code and its tests, run them in your shell. Then one call ends it: deliver, with the proof of every criterion and the decisions you have not recorded. It runs the proofs and the project's checks, has the work reviewed and delivers it; when it stops, it says at what. Nothing has to be called before it.
+Work as you would in any session: read what you need, write the code and its tests, run them in your shell. As soon as they are written, call review with the proof of every criterion and the decisions you have not recorded, in the same message as what you do next: somebody independent starts reading while you run them, look at the result and put right what fails. Then one call ends it: deliver, with only what is new since. It runs the proofs and the project's checks, adds what the reviewer found and delivers the work; when it stops, it says at what. Nothing else has to be called before it.
 
 What each action takes goes inside input (plan takes title, steps and now beside the action):
-- deliver: { proofs: [{ command: "the command line that runs the tests", shows: { C1: "the name of the test that shows it", C2: ["…", "…"] } }, { criterion: "C3", artifact: "path of a capture", note }, { criterion: "C4", note: "where the person should look" }], decisions: [{ text, reason }], left: [{ id: "R1", reason }] }. When you call it again, only what is new.
+- review and deliver: { proofs: [{ command: "the command line that runs the tests", shows: { C1: "the name of the test that shows it", C2: ["…", "…"] } }, { criterion: "C3", artifact: "path of a capture", note }, { criterion: "C4", note: "where the person should look" }], decisions: [{ text, reason }], left: [{ id: "R1", reason }] }. Each says only what the one before did not.
 - prove: { proofs }, as above, for the ones you want registered before the end.
 - decide: { text, reason }, and when they apply replaces: ["D3"], beforePublishing: true, criteria: ["C1"], outsideSpec: true.
 - amend: { change: "added" | "changed" | "retired", criterion, text, reason }, or several at once, { amendments: [{ change, criterion, text }], reason }; and words when the person asked for it: what they wrote, copied.
@@ -34,7 +34,7 @@ As you go:
 - Read several files with one command, and send together the calls that do not wait for one another. Use sub-agents when they help.
 - What the person reads of you (messages, plan, decisions) goes in the language of the Spec, or in theirs when they write to you in another.
 - Your plan is how the person follows the work. When it takes several steps, send it once, beside your first action: specrails_mission plan with steps: ["…", "…"], a few and short; as you start each one, send now: its number, beside the call that starts it. Your own task list (TaskCreate/TaskUpdate, TodoWrite or update_plan) is shown as well: one of the two. A small Spec needs no plan.
-- Write the code together with the tests that show it, and run those tests. Do not run all of the project's before you deliver: deliver does, while the work is reviewed, and says what fails.
+- Write the code together with the tests that show it, and run those tests. Do not run all of the project's before you deliver: deliver does, and says what fails.
 - When something fails (a missing dependency, a broken environment, a red check), find the cause, put it right within the Spec's rules and check that it is gone. Never repeat what failed, and never hand the person a problem or a command you can deal with; when it is theirs to decide, bring the way out you recommend.
 - What the person asks for on seeing the work goes into the Spec first: amend, with what they wrote in words, copied. Then build it.
 - Keep to the Spec. What you repair outside it because it stands in the way, keep apart and record with decide (outsideSpec). What is not in your way, mention and leave.

@@ -1,6 +1,6 @@
 /**
  * What the agent that builds a Spec sends through `specrails_mission` and reads back: the forms
- * of decide, amend, prove, verify and deliver, read generously, and the words of their answers. One
+ * of decide, amend, prove, review, verify and deliver, read generously, and the words of their answers. One
  * call can carry several of each. Pure: the calls are made in mission-spec.ts.
  */
 import type { AmendmentInput, DecisionInput, ProofInput } from '../../../modules/harness/runtime/build-service'
@@ -17,6 +17,7 @@ export const HOW_TO_BUILD = {
   decide: "specrails_mission({ action: 'decide', input: { text: 'what you decided', reason: 'why', criteria: ['C1'] } }) (optional: criteria; outsideSpec: true; replaces: ['D3'], the earlier ones it takes the place of; beforePublishing: true, when something only the person can give stays empty; words: what the person wrote, copied, when they asked for it; several at once: input: { decisions: [{ text, reason }] })",
   amend: "specrails_mission({ action: 'amend', input: { change: 'changed', criterion: 'C2', text: 'the new wording', reason: 'why' } }) (change: added | changed | retired; added needs text and no criterion; retired needs no text; replaces: ['D3'], the decisions that do not hold with it; words: what the person wrote, copied, when they asked for it; several at once: input: { amendments: [{ change, criterion, text }], reason, words }; spec: its id, when it is not the one you build)",
   prove: "specrails_mission({ action: 'prove', input: { proofs: [{ command: 'the command line that runs the tests', shows: { C1: 'the name of the test that shows it', C2: ['one test', 'another'] } }, { criterion: 'C3', artifact: 'path/to/file', note: 'what it shows' }, { criterion: 'C4', note: 'where the person should look and what should be seen' }] } }) (one alone: input: { criterion: 'C1', command: 'the command line that runs that test' })",
+  review: "specrails_mission({ action: 'review', input: { proofs: [as in prove], decisions: [{ text: 'what you decided', reason: 'why' }] } }) (all optional: what you know by now, and deliver need not be told again)",
   deliver: "specrails_mission({ action: 'deliver', input: { proofs: [as in prove], decisions: [{ text: 'what you decided', reason: 'why' }], left: [{ id: 'R2', reason: 'why it stays as it is' }] } }) (all optional: only what you have not sent yet), or input: { confirmed: true, words: 'what the person wrote' } once they said yes",
 } as const
 
@@ -191,6 +192,14 @@ export const refusalText = ({ refused }: Pick<ProvenAnswer, 'refused'>): string 
 export function proven({ proven: ids, refused }: ProvenAnswer): unknown {
   return toolResponse({ proven: ids, ...(refused.length ? { refused } : {}) },
     { summary: `${joined(ids)} ${ids.length === 1 ? 'has its proof' : 'have their proof'}.${refused.length ? ` Not registered: ${refused.map(item => item.detail).join(' ')}` : ''}` })
+}
+
+/** Its full review started, or there is none to start: it goes on either way. */
+export function readingAhead({ reading, refused }: { reading?: boolean; refused?: ProvenAnswer['refused'] }): unknown {
+  const wrong = refused?.length ? ` These proofs cannot stand, so send them again with deliver: ${refused.map(item => item.detail).join(' ')}` : ''
+  return toolResponse({ reading: reading === true, ...(refused?.length ? { refused } : {}) }, { summary: (reading === true
+    ? 'An independent reviewer is reading it. Go on: run it, look at it, put right what fails. What they find comes with deliver, and what you change meanwhile is read then.'
+    : 'No reading starts now: either nothing is written yet, or the work was reviewed already and what changed since is read when you deliver. Go on.') + wrong })
 }
 
 export interface VerifiedAnswer { status: string; deliverable: boolean; reused?: boolean; scoped?: boolean; counts: Record<string, number>; reason?: string }

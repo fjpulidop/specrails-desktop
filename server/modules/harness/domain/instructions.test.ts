@@ -8,8 +8,9 @@ const NOW = '2026-12-18T10:00:00.000Z'
 
 describe('what the agent building a Spec is told', () => {
   it('has one call that ends the work, and nothing it must do before it', () => {
-    expect(BUILD_INSTRUCTIONS).toContain('Then one call ends it: deliver, with the proof of every criterion')
-    expect(BUILD_INSTRUCTIONS).toContain('Nothing has to be called before it.')
+    expect(BUILD_INSTRUCTIONS).toContain('As soon as they are written, call review with the proof of every criterion')
+    expect(BUILD_INSTRUCTIONS).toContain('Then one call ends it: deliver, with only what is new since.')
+    expect(BUILD_INSTRUCTIONS).toContain('Nothing else has to be called before it.')
     // The shape of every action that takes something is here: the agent never reads the tool's long description.
     for (const action of ['- deliver: {', '- prove: {', '- decide: {', '- amend: {', '- verify: ', ' stop: {']) expect(BUILD_INSTRUCTIONS, action).toContain(action)
   })
@@ -43,7 +44,7 @@ describe('what the agent building a Spec is told', () => {
   })
 
   it('leaves to the delivery what the delivery does: a build does not run everything twice', () => {
-    expect(BUILD_INSTRUCTIONS).toContain(`Do not run all of the project's before you deliver: deliver does, while the work is reviewed`)
+    expect(BUILD_INSTRUCTIONS).toContain(`Do not run all of the project's before you deliver: deliver does, and says what fails.`)
     expect(BUILD_INSTRUCTIONS).toContain('What a test by the person\'s path already shows needs no other one of the piece underneath')
   })
 

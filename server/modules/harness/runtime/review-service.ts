@@ -5,20 +5,21 @@
  * session takes them up instead of starting again.
  *
  * It can be read beside the verification of that same content (`reviewBeside`): then
- * nothing is written until the verification says that everything passed.
+ * nothing is written until the verification says that everything passed. The full one can
+ * be read before that, while whoever built the work tries it (`reviewAhead`).
  */
 import { execFileSync } from 'child_process'
 import { randomUUID } from 'crypto'
 import fs from 'fs'
 import path from 'path'
-import { SpecRecordError, activeCriteria, applyReview, nextReview, openFindings, type ReviewRound, type SpecRecord } from '../../specs/domain/spec-record'
+import { SpecRecordError, activeCriteria, applyReview, nextReview, openFindings, type ReviewFinding, type ReviewRound, type SpecRecord } from '../../specs/domain/spec-record'
 import { getAdapter, hasAdapter } from '../../../providers'
 import { refuseElsewhere } from '../../specs/domain/spec-ownership'
 import { changeSpec, loadSpec, specRules, type SpecChange } from '../../specs/runtime/spec-records'
 import { specRecordDir } from '../../specs/runtime/spec-record-store'
 import type { DriverDescriptor, ProjectionOp } from '../../agent-sessions'
 import { isPageDriver, PAGE_DRIVER_SAYS } from '../../browser/runtime/page-driver'
-import { parseReview, reviewSystemPrompt, reviewUserPrompt, type ReviewMaterial } from '../domain/reviewer'
+import { parseReview, reviewSystemPrompt, reviewUserPrompt, sameFile, type ReviewMaterial } from '../domain/reviewer'
 import { failedBefore, isSpotless, type CheckCommand, type VerificationResult } from '../domain/verification'
 import { readOnlyPolicy, runAgentOnce, type AgentRunSpent, type AgentSessionHost } from './agent-run'
 import { coreWorkspace, type BuildEnv } from './build-service'
@@ -48,8 +49,9 @@ interface ReviewOutcome { change: SpecChange; round: ReviewRound; /** New findin
 /**
  * `bases`: the commit each repository's work was measured from (see effectiveBase); a round without them used the checkout's
  * start. `criteria`: what the Spec asked for as its reviewer read it; a round without them is from before they were kept.
+ * `untold`: it was read while the work was still being tried, and whoever built it has not been told what it left.
  */
-interface RoundFile { round: number; trees: Record<string, string>; bases?: Record<string, string>; criteria?: Record<string, string> }
+interface RoundFile { round: number; trees: Record<string, string>; bases?: Record<string, string>; criteria?: Record<string, string>; untold?: true }
 const roundsDir = (env: BuildEnv, id: number): string => path.join(specRecordDir(env.projectHome, id), 'reviews')
 function readRound(env: BuildEnv, id: number, round: number): RoundFile | undefined {
   try { return JSON.parse(fs.readFileSync(path.join(roundsDir(env, id), String(round), 'round.json'), 'utf8')) as RoundFile } catch { return undefined }
@@ -66,8 +68,9 @@ export function baseMovedSinceReview(env: BuildEnv, id: number, reviews: number 
   return workspace.repositories.some(repository => (last.bases?.[repository.id] ?? repository.baseSha) !== effectiveBase(repository))
 }
 
-const asRead = (record: SpecRecord): Record<string, string> => Object.fromEntries(activeCriteria(record).map(criterion => [criterion.id, criterion.text]))
-/** The criteria that the last review did not read as they are now, added or changed since: it says nothing of them, whatever the content. */
+/** A criterion that nothing showed yet was not judged, whatever was said of the rest. */
+const asRead = (record: SpecRecord): Record<string, string> => Object.fromEntries(activeCriteria(record).filter(criterion => record.proofs.some(proof => proof.criterionId === criterion.id)).map(criterion => [criterion.id, criterion.text]))
+/** The criteria that the last review did not read as they are now, added, changed or shown for the first time since: it says nothing of them, whatever the content. */
 export function criteriaSinceReview(env: BuildEnv, id: number, record: SpecRecord): string[] {
   const read = readRound(env, id, record.reviews.length)?.criteria
   return read ? activeCriteria(record).filter(criterion => read[criterion.id] !== criterion.text).map(criterion => criterion.id) : []
@@ -92,8 +95,8 @@ interface PreparedReview {
   material: ReviewMaterial
 }
 
-/** `beside`: the commands that run on this same content while it is read; `record` then carries the proofs among them. */
-function prepareReview(env: BuildEnv, id: number, workspace: SpecWorkspace, deps: ReviewDeps, options: { full?: boolean; record?: SpecRecord; beside?: CheckCommand[] } = {}): PreparedReview {
+/** `beside`: the commands that run on this same content while it is read; `record` then carries the proofs among them. `isAhead`: they will run, before the work goes out. */
+function prepareReview(env: BuildEnv, id: number, workspace: SpecWorkspace, deps: ReviewDeps, options: { full?: boolean; record?: SpecRecord; beside?: CheckCommand[]; isAhead?: boolean } = {}): PreparedReview {
   const record = options.record ?? loadSpec(env, id).record
   const planned = options.full ? 'full' : nextReview(record)
   const next = planned === 'exhausted' && baseMovedSinceReview(env, id, record.reviews.length) ? 'check' : planned
@@ -137,7 +140,7 @@ function prepareReview(env: BuildEnv, id: number, workspace: SpecWorkspace, deps
       diff: isSince ? diff(repository.path, earlier, measured.tree, false, shown.at(-1)!.paths) : text, ...(isSince ? { isSince } : {}) })
   }
   const last = options.beside ? undefined : readStoredVerification(env.projectHome, id).last
-  const material: ReviewMaterial = { record, rules: specRules(env, record).rules, kind: next, repositories, touchedTests, ...(pageDrivers.length ? { pageDriver: { files: pageDrivers, says: PAGE_DRIVER_SAYS } } : {}), plan: settledInPlan(env, id), files: env.filesOf?.(record) ?? [], ...(last ? { verification: last } : {}), ...(options.beside ? { running: options.beside } : {}),
+  const material: ReviewMaterial = { record, rules: specRules(env, record).rules, kind: next, repositories, touchedTests, ...(pageDrivers.length ? { pageDriver: { files: pageDrivers, says: PAGE_DRIVER_SAYS } } : {}), plan: settledInPlan(env, id), files: env.filesOf?.(record) ?? [], ...(last ? { verification: last } : {}), ...(options.beside ? { running: options.beside } : {}), ...(options.isAhead ? { isAhead: true as const } : {}),
     ...(next === 'check' ? { openFindings: openFindings(record), changedSinceLastReview: [...new Set(changedSince)], changedCriteria } : {}) }
   // The change goes in the message itself while it fits there: opening a file for it takes the reviewer a call or more.
   const size = (texts: string[]): number => texts.reduce((total, text) => total + text.length, 0), plain = repositories.map(repository => repository.diff!)
@@ -185,9 +188,9 @@ async function readReview(env: BuildEnv, id: number, deps: ReviewDeps, { kind, r
 }
 
 /** Writes in the Spec what the reviewer said of `candidateHash`: the round is used, and its findings are open. */
-function writeReview(env: BuildEnv, id: number, deps: ReviewDeps, { kind, round, directory, trees, bases, material }: PreparedReview, { parsed, usage }: ReviewAnswer, candidateHash: string): ReviewOutcome {
+function writeReview(env: BuildEnv, id: number, deps: ReviewDeps, { kind, round, directory, trees, bases, material }: PreparedReview, { parsed, usage }: ReviewAnswer, candidateHash: string, untold?: true): ReviewOutcome {
   const change = changeSpec<ReviewRound>(SPECRAILS, env, id, (current, at) => { const applied = applyReview(current, { kind, candidateHash, summary: parsed.summary, findings: parsed.findings, closed: parsed.closed, reviewer: `${deps.reviewer.driver}/${deps.reviewer.model}` }, at); return { record: applied.record, value: applied.round } })
-  fs.writeFileSync(path.join(directory, 'round.json'), JSON.stringify({ round, trees, bases, criteria: asRead(material.record) } satisfies RoundFile, null, 2) + '\n', { mode: 0o600 })
+  fs.writeFileSync(path.join(directory, 'round.json'), JSON.stringify({ round, trees, bases, criteria: asRead(material.record), ...(untold ? { untold } : {}) } satisfies RoundFile, null, 2) + '\n', { mode: 0o600 })
   env.ownership?.publish()
   return { change, round: change.value!, dropped: parsed.dropped, usage }
 }
@@ -205,6 +208,42 @@ export async function reviewSpec(env: BuildEnv, id: number, deps: ReviewDeps, op
   const prepared = prepareReview(env, id, workspace, deps, options)
   const candidateHash = await env.verification.identify(coreWorkspace(env, id, workspace, prepared.directory))
   return writeReview(env, id, deps, prepared, await readReview(env, id, deps, prepared, options.signal), candidateHash)
+}
+
+/** The content of the checkouts now, a tree for each. */
+const treesNow = (env: BuildEnv, id: number, workspace: SpecWorkspace): Record<string, string> => Object.fromEntries((checkoutsInUse(env.projectHome, id) ?? workspace).repositories.map(repository => [repository.id, snapshotTree(repository.path, workExclusions(repository))]))
+const isSameWork = (read: Record<string, string>, now: Record<string, string>): boolean => Object.entries(read).every(([repository, tree]) => now[repository] === tree)
+
+/**
+ * Reads the whole work as it is now, while whoever built it goes on: runs it, looks at it, puts right what fails. `candidate` is the
+ * Spec with the proofs it came with and `running` what the delivery will run. Its round is written when it ends, and the delivery tells
+ * what it left (`leftByReadAhead`); what changed since is read by the check that follows. Nothing is started when the full review is
+ * not the one that comes next, or when nothing was written yet.
+ */
+export function reviewAhead(env: BuildEnv, id: number, deps: ReviewDeps, candidate: SpecRecord, running: CheckCommand[], signal?: AbortSignal): Promise<ReviewOutcome> | undefined {
+  refuseElsewhere(env.ownership, { spec: id })
+  const workspace = checkoutsInUse(env.projectHome, id)
+  if (!workspace || nextReview(candidate) !== 'full' || !workspace.repositories.some(repository => measureChange(repository.path, effectiveBase(repository), workExclusions(repository)).files.length)) return undefined
+  const prepared = prepareReview(env, id, workspace, deps, { record: candidate, beside: running, isAhead: true })
+  // Work that moved before it had its name is not the work that was read: then it goes by its trees, which name nothing else.
+  const named = env.verification.identify(coreWorkspace(env, id, workspace, prepared.directory)).then(name => isSameWork(prepared.trees, treesNow(env, id, workspace)) ? name : undefined).catch(() => undefined)
+  return readReview(env, id, deps, prepared, signal).then(async answer => writeReview(env, id, deps, prepared, answer, await named ?? Object.values(prepared.trees).join('+'), true))
+}
+
+/**
+ * What the review that was read ahead left to put right, and nobody has told whoever built the work. Only what is surely still so: a
+ * finding about a file that changed since may be put right already, and the check that follows says it.
+ */
+export function leftByReadAhead(env: BuildEnv, id: number, record: SpecRecord): ReviewFinding[] {
+  const round = record.reviews.length, read = round ? readRound(env, id, round) : undefined, workspace = read?.untold && checkoutsInUse(env.projectHome, id)
+  if (!read || !workspace) return []
+  const now = treesNow(env, id, workspace), changed = workspace.repositories.flatMap(({ id: repository, path: checkout }) => read.trees[repository] ? changesBetween(checkout, read.trees[repository], now[repository]).map(file => file.path) : [])
+  return openFindings(record).filter(({ openedIn, blocking, quick, left, file }) => openedIn === round && (blocking || quick) && !left && (file ? !changed.some(path => sameFile(path, file)) : isSameWork(read.trees, now)))
+}
+/** They were told. */
+export function readAheadTold(env: BuildEnv, id: number, record: SpecRecord): void {
+  const { untold, ...read } = readRound(env, id, record.reviews.length) ?? { round: 0, trees: {} }
+  if (untold) fs.writeFileSync(path.join(roundsDir(env, id), String(read.round), 'round.json'), JSON.stringify(read, null, 2) + '\n', { mode: 0o600 })
 }
 
 /** The review that comes next, being read while its content is verified. */
@@ -229,8 +268,7 @@ export function reviewBeside(env: BuildEnv, id: number, deps: ReviewDeps, candid
   const moved = baseMovedSinceReview(env, id, rounds)
   if (nextReview(candidate) === 'exhausted' && !moved) return undefined
   const prepared = prepareReview(env, id, workspace, deps, { record: candidate, beside: running }), last = rounds ? readRound(env, id, rounds) : undefined
-  const isRead = (trees: Record<string, string>): boolean => Object.entries(prepared.trees).every(([repository, tree]) => trees[repository] === tree)
-  if (last && !moved && isRead(last.trees) && !criteriaSinceReview(env, id, candidate).length) return undefined
+  if (last && !moved && isSameWork(prepared.trees, last.trees) && !criteriaSinceReview(env, id, candidate).length) return undefined
   const cut = new AbortController(), stop = (): void => cut.abort(signal!.reason)
   if (signal?.aborted) return undefined
   signal?.addEventListener('abort', stop, { once: true })
@@ -243,8 +281,7 @@ export function reviewBeside(env: BuildEnv, id: number, deps: ReviewDeps, candid
       if (!isSpotless(verification)) { drop(); return undefined }
       const answer = await reading
       whenRead?.()
-      const now = Object.fromEntries((checkoutsInUse(env.projectHome, id) ?? workspace).repositories.map(repository => [repository.id, snapshotTree(repository.path, workExclusions(repository))]))
-      return isRead(now) ? writeReview(env, id, deps, prepared, answer, verification.candidateHash) : undefined
+      return isSameWork(prepared.trees, treesNow(env, id, workspace)) ? writeReview(env, id, deps, prepared, answer, verification.candidateHash) : undefined
     },
     drop,
   }

@@ -11,7 +11,7 @@ import type { AgentSessionHost } from './agent-run'
 import type { BuildEnv } from './build-service'
 import { HarnessFailure } from './harness-failure'
 import { presentIntent } from './intent-service'
-import { baseMovedSinceReview, criteriaSinceReview, reviewBeside, reviewSpec, type ReviewDeps } from './review-service'
+import { baseMovedSinceReview, criteriaSinceReview, leftByReadAhead, readAheadTold, reviewAhead, reviewBeside, reviewSpec, type ReviewDeps } from './review-service'
 import { storeVerification, writeSpecWorkspace } from './spec-workspace'
 import type { VerificationResult } from '../domain/verification'
 import { PAGE_DRIVER_SOURCE } from '../../browser/tool/page-driver.generated'
@@ -182,7 +182,7 @@ describe('reviewing a Spec’s work', () => {
     expect(beside).toBeDefined(); beside!.drop()
     answers = ['{"summary":"s","findings":[{"blocking":true,"about":"criterion","ref":"C1","text":"It is below the list."},{"blocking":true,"about":"defect","text":"I also dislike the list.","file":"src/list.ts"}]}']
     const second = await reviewSpec(env, id, deps())
-    expect(prompts.at(-1)!.prompt).toContain('Criteria added or changed since the last review: nobody has judged them as they are now:\n- C1')
+    expect(prompts.at(-1)!.prompt).toContain('Criteria added or changed since the last review, or shown for the first time: nobody has judged them as they are now:\n- C1')
     // All the work has to do with a criterion that nobody has judged yet.
     expect(prompts.at(-1)!.prompt).toMatch(/The whole diff is below[\s\S]*\+one/)
     expect([second.dropped, second.change.record.findings.map(finding => finding.text)]).toEqual([1, ['It is below the list.']])
@@ -258,6 +258,87 @@ describe('reviewing a Spec’s work', () => {
     const id = building()
     fs.rmSync(path.join(env.projectHome, 'specs', String(id), 'workspace.json'))
     await expect(reviewSpec(env, id, deps())).rejects.toMatchObject({ code: 'not-building' })
+  })
+})
+
+describe('a review that is read while whoever built the work still tries it', () => {
+  const running = [{ key: 'C1', repositoryId: 'app', command: 'npm', args: ['test'] }]
+  const ahead = (id: number, record = loadSpec(env, id).record): ReturnType<typeof reviewAhead> => reviewAhead(env, id, deps(), record, running)
+  const finding = (over: object): object => ({ blocking: false, about: 'defect', text: 'x', file: 'src/export.ts', ...over })
+  const says = (...findings: object[]): string => JSON.stringify({ summary: 's', findings })
+  const left = (id: number): string[] => leftByReadAhead(env, id, loadSpec(env, id).record).map(item => item.id)
+
+  it('is the full one, of the work as it was then, and says to the reviewer that nothing has run yet', async () => {
+    const id = building()
+    write('src/export.ts', 'one\n')
+    answers = [says(finding({ quick: true }))]
+    const read = ahead(id)!
+    // Whoever built it goes on.
+    write('src/list.ts', 'export const list = 2\n')
+    expect((await read).round).toMatchObject({ round: 1, kind: 'full', approved: true })
+    expect(prompts[0]!.prompt).toContain('whoever built it is trying it while you read')
+    expect(prompts[0]!.prompt).toContain('- C1: npm test')
+    expect(prompts[0]!.prompt).not.toContain('+export const list = 2')
+    // What came after it is what the next one checks.
+    answers = [says()]
+    expect((await reviewSpec(env, id, deps())).round).toMatchObject({ round: 2, kind: 'check' })
+    expect(prompts[1]!.prompt).toContain('Files that changed since the last review:\n- src/list.ts')
+    expect(prompts[1]!.prompt).toContain('+export const list = 2')
+    expect(prompts[1]!.prompt).not.toContain('+one')
+  })
+
+  it('does not take the name of a content that moved while it was being named', async () => {
+    const id = building()
+    write('src/export.ts', 'one\n')
+    vi.mocked(env.verification.identify).mockImplementation(async () => { write('src/export.ts', 'two\n'); return 'the name of two' })
+    expect((await ahead(id)!).round.candidateHash).not.toBe('the name of two')
+    vi.mocked(env.verification.identify).mockImplementation(async () => 'the name of this one')
+    const still = building()
+    expect((await ahead(still)!).round.candidateHash).toBe('the name of this one')
+  })
+
+  it('leaves to whoever built the work what is surely still so, until they are told', async () => {
+    const id = building()
+    write('src/export.ts', 'one\n'); write('src/other.ts', 'one\n')
+    answers = [says(finding({ quick: true }), finding({ blocking: true, harm: 'twice', file: 'src/other.ts' }), finding({ text: 'Only to be said.' }), finding({ quick: true, file: undefined }))]
+    await ahead(id)
+    expect(left(id)).toEqual(['R1', 'R2', 'R4'])
+    // They may have put that one right already: the check says it. So may they the one that names no file.
+    write('src/other.ts', 'two\n')
+    expect(left(id)).toEqual(['R1'])
+    readAheadTold(env, id, loadSpec(env, id).record)
+    expect(left(id)).toEqual([])
+    // What it read is still known: nothing else is judged again.
+    expect(criteriaSinceReview(env, id, loadSpec(env, id).record)).toEqual([])
+  })
+
+  it('leaves nothing of a round that was not read ahead: its delivery said it', async () => {
+    const id = building()
+    write('src/export.ts', 'one\n')
+    answers = [says(finding({ quick: true }))]
+    await reviewSpec(env, id, deps())
+    expect(left(id)).toEqual([])
+  })
+
+  it('starts nothing with nothing written, nor when the full review was made', async () => {
+    const id = building()
+    expect(ahead(id)).toBeUndefined()
+    write('src/export.ts', 'one\n')
+    await ahead(id)
+    write('src/export.ts', 'two\n')
+    expect(ahead(id)).toBeUndefined()
+    expect(loadSpec(env, id).record.reviews).toHaveLength(1)
+  })
+
+  it('has a criterion that nothing showed yet judged by the check, with the whole change', async () => {
+    const id = building(), { record } = loadSpec(env, id)
+    write('src/export.ts', 'one\n')
+    await ahead(id, { ...record, proofs: [] })
+    expect(prompts[0]!.prompt).toContain('Proof: not said yet')
+    expect(criteriaSinceReview(env, id, loadSpec(env, id).record)).toEqual(['C1'])
+    await reviewSpec(env, id, deps())
+    expect(prompts[1]!.prompt).toContain('or shown for the first time: nobody has judged them as they are now:\n- C1')
+    expect(prompts[1]!.prompt).toContain('+one')
   })
 })
 

@@ -12,7 +12,7 @@ import { SpecRecordError, type SpecMode } from './modules/specs/domain/spec-reco
 import { shownIntent, summaryOf } from './modules/harness/runtime/intent-shown'
 import { SpecNotFoundError, buildOfConversation, specOfConversation, type SpecSummary } from './modules/specs/runtime/spec-records'
 import { readSpecRecord } from './modules/specs/runtime/spec-record-store'
-import { amendByAgent, decide, leaveRemarks, markFilledIn, prove, specState, verify, type BuildEnv } from './modules/harness/runtime/build-service'
+import { amendByAgent, decide, leaveRemarks, markFilledIn, proofsToRun, prove, specState, verifiedCommands, verify, type BuildEnv } from './modules/harness/runtime/build-service'
 import { amendmentInputs, decisionInputs, deliveryAnswer, leftInputs, proofInputs, refusedProofs } from './modules/harness/runtime/build-input'
 import { deliveryAnswered, tellHowItEnds } from './modules/harness/runtime/unheard-delivery'
 import { deliveryEnded, type DeliveryAnswer } from './modules/harness/domain/delivery-answer'
@@ -29,7 +29,7 @@ import { bringDeliveredBranch } from './modules/harness/runtime/delivered-branch
 import { sharedDelivery, storeDeliverySummary, takeBackInChain } from './modules/harness/runtime/chain-build'
 import { adoptChainOf, chainEngineOf, chainOf, chainStartRefusal, chainView } from './modules/harness/runtime/chain-service'
 import { deliver, stop, takeBackDelivery, type DeliverDeps } from './modules/harness/runtime/deliver-service'
-import { reviewSpec, type ReviewDeps, type ReviewerChoice } from './modules/harness/runtime/review-service'
+import { reviewAhead, reviewSpec, type ReviewDeps, type ReviewerChoice } from './modules/harness/runtime/review-service'
 import { getHarnessConversationFacts, getHarnessSessionHost } from './modules/harness/runtime/harness-hosts'
 import { checkoutsInUse, readStoredVerification, workExclusions } from './modules/harness/runtime/spec-workspace'
 import { onRail, railRows, railStanding, railStandingThere, specUsage } from './modules/harness/runtime/rail-view'
@@ -521,6 +521,25 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     } catch (error) { fail(res, error, 'verify', { req, id }) }
   })
 
+  // POST /:projectId/tickets/:id/build/review-ahead { proofs?, decisions?, left? }: the work is written, and whoever built it is about to try it. Its full review
+  // starts meanwhile, with how each criterion will be shown. Answers at once { reading } (false: it is not the full review that comes next, or nothing is written yet) and the proofs that cannot stand.
+  router.post('/:projectId/tickets/:id/build/review-ahead', async (req: Request, res: Response) => {
+    const id = requireParsedTicketIdParam(req, res)
+    if (id === null) return
+    const body = (req.body ?? {}) as { proofs?: unknown; decisions?: unknown }, proofs = Array.isArray(body.proofs) ? proofInputs(body) : []
+    if (!proofs) { res.status(400).json({ error: 'kind must be test, evidence or note' }); return }
+    try {
+      const env = envOf(req), dependencies = reviewDeps(req, id)
+      if (delivering(req, id)) throw new SpecRecordError('invalid-state', 'It is being delivered already, and reviewed with it.')
+      if (Array.isArray(body.decisions) && body.decisions.length) announce(req, decide(env, id, decisionInputs(body)))
+      const left = leftInputs(body)
+      if (left.length) announce(req, leaveRemarks(env, id, left))
+      const { candidate, own, refused } = proofsToRun(env, id, proofs)
+      const answer = await startOrJoin(jobKey(req, id, 'review'), async job => { const reviewed = await reviewAhead(env, id, dependencies, candidate, verifiedCommands(env, candidate, own), job.signal); if (reviewed) announce(req, reviewed.change); return reviewed }, 0)
+      res.status(202).json({ reading: answer.running || !!answer.value, refused: refusedProofs(refused) })
+    } catch (error) { fail(res, error, 'review ahead') }
+  })
+
   // POST /:projectId/tickets/:id/build/deliver { proofs?, decisions?, left?, byPerson?, personSaidYes?, words?, acceptOpenFindings?, acceptFindings?, waitMs? }: the gate. Starts a delivery, joins the one running, or tells whoever was waiting for it how it ended.
   // `proofs` and `decisions` are what the agent has not registered yet, and `left` the remarks of the review that it leaves, with why. `byPerson`, `acceptOpenFindings` and `acceptFindings` (the ids of the ones they saw) are the person's own word; the
   // agent's tool never sends any. `personSaidYes` is the agent's: with the person present, its first request stops once everything passes, it asks, and passes their yes on with
@@ -541,8 +560,9 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
       // Whoever shows the Spec is told how it ended, also when nobody is waiting for the answer any more.
       const answer = await startOrJoin(key, async job => {
         try {
+          const reading = runningJob(jobKey(req, id, 'review'))?.promise
           const delivery = await deliver(author, env, id, dependencies, {
-            onProgress: job.progress, signal: job.signal, ...(proofs.length ? { proofs } : {}), ...(body.acceptOpenFindings === true ? { acceptOpenFindings: true } : {}), ...(Array.isArray(body.acceptFindings) ? { acceptFindings: body.acceptFindings.map(String) } : {}),
+            onProgress: job.progress, signal: job.signal, ...(reading ? { reading } : {}), ...(proofs.length ? { proofs } : {}), ...(body.acceptOpenFindings === true ? { acceptOpenFindings: true } : {}), ...(Array.isArray(body.acceptFindings) ? { acceptFindings: body.acceptFindings.map(String) } : {}),
             ...(body.byPerson === true ? { byPerson: true } : {}), ...(body.personSaidYes === true ? { personSaidYes: true, words: text(body.words) } : {}),
           })
           outcome(req, id, false)

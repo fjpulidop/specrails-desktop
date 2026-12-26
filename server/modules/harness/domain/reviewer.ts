@@ -35,6 +35,8 @@ export interface ReviewMaterial {
   verification?: Pick<VerificationResult, 'status' | 'checks' | 'counts'>
   /** What is being run on this same content while it is read: the review counts only if all of it passes. */
   running?: readonly CheckCommand[]
+  /** It is read before that runs: whoever built the work is still trying it. */
+  isAhead?: true
   /** Check rounds: the findings still open, and the files that changed since the last review. */
   openFindings?: ReviewFinding[]
   changedSinceLastReview?: string[]
@@ -74,7 +76,7 @@ Two: the Spec is not met: a criterion that fails, a proof that does not show its
 
 Judge from what you have been given here, and open another file only when a finding depends on it. Every finding names what it is about and, when it is in the code, the file and line. Its text says what is wrong and, when you can tell, what would put it right. No more than ${REVIEW_FINDING_LIMIT} findings, the ones that block first. Write the summary and every finding in the language the specification is written in: the person reads them beside it.`
   const full = `\n\nThis is the full review. Read the whole change against the whole specification.`
-  const check = `\n\nThis is a check after corrections, not a new review. For each finding listed as still open, decide whether it is now resolved: it is when what it says is wrong no longer is, even if you would now ask for more. One that is still open stays as it is, without writing it again: the summary says what it still lacks. You may open a new finding only about a file that changed since the last review, or about a criterion that was added or changed since (its ref says which); everything else was already reviewed and stands. So does what a test already let through then: if you see it only now, it is a note.`
+  const check = `\n\nThis is a check after corrections, not a new review. For each finding listed as still open, decide whether it is now resolved: it is when what it says is wrong no longer is, even if you would now ask for more. One that is still open stays as it is, without writing it again: the summary says what it still lacks. You may open a new finding only about a file that changed since the last review, or about a criterion that was added, changed or shown for the first time since (its ref says which); everything else was already reviewed and stands. So does what a test already let through then: if you see it only now, it is a note.`
   const answer = `\n\nAnswer with JSON only ("harm" and "quick" only on a finding that is one):
 {"summary":"two or three sentences","resolved":["R1"],"findings":[{"blocking":true,"harm":"${HARMS.join('|')}","about":"criterion|constraint|out-of-scope|proof|amendment|defect","ref":"C2","text":"what is wrong","file":"path/in/the/repository","line":12},{"blocking":false,"quick":true,"about":"defect","text":"what is wrong"}]}`
   return common + (kind === 'full' ? full : check) + answer
@@ -94,14 +96,14 @@ export function reviewUserPrompt(material: ReviewMaterial): string {
   const before = ({ replaces }: Pick<SpecDecision, 'replaces'>): string => replaces?.length ? ` It took the place of ${replaces.map(id => `${id} (${record.decisions.find(item => item.id === id)?.text ?? ''})`).join(' and ')}.` : ''
   const criteria = activeCriteria(record).map(criterion => {
     const proof = record.proofs.find(item => item.criterionId === criterion.id)
-    const shown = !proof ? 'no proof' : proof.kind === 'note' ? `a note for the person: ${proof.note}` : `${proof.kind}${proof.note ? ` "${proof.note}"` : ''}${proof.command ? ` \`${[proof.command.command, ...proof.command.args].join(' ')}\` (${proof.command.repositoryId})` : ''}${proof.artifact ? ` ${proof.artifact}` : ''}`
+    const shown = !proof ? material.isAhead ? 'not said yet: judge whether a test in the change shows it' : 'no proof' : proof.kind === 'note' ? `a note for the person: ${proof.note}` : `${proof.kind}${proof.note ? ` "${proof.note}"` : ''}${proof.command ? ` \`${[proof.command.command, ...proof.command.args].join(' ')}\` (${proof.command.repositoryId})` : ''}${proof.artifact ? ` ${proof.artifact}` : ''}`
     return `${criterion.id}${criterion.kind === 'judgement' ? ' (for the person to judge)' : ''}: ${criterion.text}${criterion.shown ? `\n  Shown by: ${criterion.shown}` : ''}\n  Proof: ${shown}`
   })
   const amendments = record.amendments.filter(item => item.state === 'applied').map(item => `${item.id} by the ${item.by}: ${item.change === 'added' ? `added ${item.criterionId}: "${item.after}"` : item.change === 'changed' ? `changed ${item.criterionId} from "${item.before}" to "${item.after}"` : `retired ${item.criterionId}: "${item.before}"`}. Reason: ${item.reason}${item.said ? ` The person wrote: "${item.said.text}"` : ''}${before(item)}`)
   const answered = record.openQuestions.filter(item => item.answer).map(item => `${item.question} ${item.answer}`), inProject = answeredByProject(record)
   const holds = decisionsInForce(record), defining = holds.filter(item => item.defining), building = holds.filter(item => !item.defining)
   const running = material.running && [...material.running.map(command => `${command.key ? `${command.key}: ` : ''}${[command.command, ...command.args].join(' ').slice(0, 200)}`), 'the standard check of each repository the project sets none for']
-  const verification = running ? list('The machine is running all of this on this same content while you read. Your review counts only if every one of them passes, so judge as if they had', running) : material.verification
+  const verification = running ? list(material.isAhead ? 'The work has just been written, and whoever built it is trying it while you read. The machine runs all of this before it goes out, and it goes out only if every one of them passes: judge as if they had' : 'The machine is running all of this on this same content while you read. Your review counts only if every one of them passes, so judge as if they had', running) : material.verification
     ? `Verification: ${material.verification.status}.\n` + material.verification.checks.map(check => `- ${check.kind === 'proof' ? check.key + ': ' : ''}${[check.command, ...check.args].join(' ').slice(0, 200)}: ${check.class}${check.detail ? ` (${check.detail})` : ''}`).join('\n')
     : 'Verification: not available.'
   const parts = [
@@ -124,7 +126,7 @@ export function reviewUserPrompt(material: ReviewMaterial): string {
   if (material.kind === 'check') {
     parts.push(list('# Findings still open', (material.openFindings ?? []).map(finding => `${finding.id}${finding.blocking ? ' (blocks)' : ''}${finding.ref ? ` about ${finding.ref}` : ''}: ${finding.text}${finding.file ? ` [${finding.file}${finding.line ? ':' + finding.line : ''}]` : ''}${finding.left ? ` Left as it is by whoever built it: ${finding.left}` : ''}`)))
     parts.push(list('Files that changed since the last review', material.changedSinceLastReview ?? []))
-    if (material.changedCriteria?.length) parts.push(list('Criteria added or changed since the last review: nobody has judged them as they are now', material.changedCriteria))
+    if (material.changedCriteria?.length) parts.push(list('Criteria added or changed since the last review, or shown for the first time: nobody has judged them as they are now', material.changedCriteria))
   }
   return parts.join('\n\n')
 }
@@ -134,7 +136,7 @@ function jsonIn(text: string): unknown {
   if (start === -1 || end <= start) return undefined
   try { return JSON.parse(text.slice(start, end + 1)) } catch { return undefined }
 }
-const sameFile = (left: string, right: string): boolean => left === right || left.endsWith('/' + right) || right.endsWith('/' + left)
+export const sameFile = (left: string, right: string): boolean => left === right || left.endsWith('/' + right) || right.endsWith('/' + left)
 
 type ParsedReview = Pick<ReviewInput, 'summary' | 'findings' | 'closed'> & { /** New findings of a check round that were not about what changed: left out. */ dropped: number }
 /**

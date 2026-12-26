@@ -183,6 +183,12 @@ export function keepGiven(env: BuildEnv, id: number, record: SpecRecord, proofs:
   return [...left.map(item => item.proof), ...proofs]
 }
 
+/** The Spec with every proof it was given, these ones too, for whoever has to know how it will be shown before anything runs. */
+export function proofsToRun(env: BuildEnv, id: number, proofs: readonly ProofInput[]): ReturnType<typeof withProofs> {
+  const { record } = loadSpec(env, id)
+  return withProofs(record, keepGiven(env, id, record, proofs))
+}
+
 /** Why what ran for a criterion shows nothing of it. Nothing: it passed. */
 function refusalOf(criterionId: string, result: VerificationResult): SpecRecordError | undefined {
   const check = result.checks.find(item => item.kind === 'proof' && item.key === criterionId)

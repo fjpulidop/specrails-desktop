@@ -7,7 +7,7 @@ import type { DeliveryAnswer } from '../../../modules/harness/domain/delivery-an
 import type { ProofInput } from '../../../modules/harness/runtime/build-service'
 import { decisionsInForce, toFillIn, type SpecDecision } from '../../../modules/specs/domain/spec-record'
 import { inLine } from '../core/cloud'
-import { HOW_TO_BUILD, WORK_WAIT, amended, amendmentsOf, decided, decisionsOf, deliveryAnswered, deliveryOf, proofsOf, proven, refusalText, stillRunning, verified, type Checkout, type ProvenAnswer, type VerifiedAnswer } from './mission-build'
+import { HOW_TO_BUILD, WORK_WAIT, amended, amendmentsOf, decided, decisionsOf, deliveryAnswered, deliveryOf, proofsOf, proven, readingAhead, refusalText, stillRunning, verified, type Checkout, type ProvenAnswer, type VerifiedAnswer } from './mission-build'
 import { AGREE_DESCRIPTION, HOW_TO_AGREE, agreeAction, specIdOf } from './mission-agree'
 import { INTENT_DESCRIPTION, intentAction } from './mission-intent'
 
@@ -27,19 +27,20 @@ import { INTENT_DESCRIPTION, intentAction } from './mission-intent'
  * send it, with what was received.
  */
 
-export const SPEC_ACTIONS = ['intent', 'agree', 'undo', 'spec', 'decide', 'amend', 'prove', 'verify', 'deliver', 'stop'] as const
+export const SPEC_ACTIONS = ['intent', 'agree', 'undo', 'spec', 'decide', 'amend', 'prove', 'review', 'verify', 'deliver', 'stop'] as const
 
 /**
  * One field carries what an action needs: the catalog every turn resends stays small,
  * and the domain validates every value (server/modules/specs/domain/spec-record.ts).
  */
 export const SPEC_FIELDS = {
-  input: z.record(z.string(), z.unknown()).optional().describe('intent, agree, undo, deliver, prove, decide, amend, verify, stop: what the action needs'),
+  input: z.record(z.string(), z.unknown()).optional().describe('intent, agree, undo, deliver, review, prove, decide, amend, verify, stop: what the action needs'),
 }
 
 export const SPEC_DESCRIPTION = INTENT_DESCRIPTION + AGREE_DESCRIPTION
   + 'Building a Spec: it comes whole in the first turn of its build; spec shows it again, with what stands between it and a delivery. '
   + 'deliver ends the work in one call (input: {proofs: [{command, shows: {C1: the name of the test that shows it}}, {criterion, artifact, note?}, {criterion, note}], decisions: [{text, reason, criteria?, outsideSpec?, replaces?, beforePublishing?}], left: [{id, reason}]}, with only what you have not sent yet). Specrails writes the decisions, runs every proof and the project\'s checks once on the content as it is, has an independent reviewer read that same content against the Spec, and then commits, pushes and opens the pull request itself. A proof that does not pass is not registered: it is kept and runs again with the next deliver, so it is sent again only to change it. It stops at the first thing that is missing and tells you exactly what: put it right and call it again. With the person present it stops before publishing: once they say yes, input: {confirmed: true, words: what they wrote} publishes what they were shown. What the review left without blocking comes in the answer; alone, it stops once at what takes a minute: put it right, or say in left why it stays. The Spec is done when deliver says so, not before. You never commit to deliver, push or open a pull request yourself. '
+  + 'review (input: {proofs, decisions}, as in deliver, which then takes only what is new) has an independent reviewer start reading the work as it is, while you run it, look at it and put right what fails: once, as soon as the code and its tests are written. What they find comes with deliver. '
   + 'prove (input: {proofs}, or one alone: {criterion, command? | artifact?, note?}) registers proofs before the end. The command is a line, a list or {command, args, cwd?}, with repository beside it when the Spec works in several; it runs first, and one that does not pass is refused. A criterion for the person to judge takes a note saying where to look. '
   + 'decide (input: {text, reason, criteria?, outsideSpec?, replaces?, beforePublishing?, words?}, or {decisions: [...]}) records what you settled and the Spec did not say; outsideSpec true marks a repair outside what the Spec asked for, done because it stood in the way; replaces names the earlier decisions it takes the place of (the person\'s own only with their words); beforePublishing true says that something only the person can give (an address, a price, a legal text) stays empty until they fill it in. '
   + 'amend (input: {change: added | changed | retired, criterion?, text?, kind?, shown?, reason, replaces?, words?}, or several at once in amendments) changes the criteria: with the person present it waits for their answer, and applies at once when words is all they wrote asking for it, copied; alone it applies at once. '
@@ -173,6 +174,11 @@ export async function specAction(ctx: McpToolContext, args: Record<string, unkno
       const answer = body as unknown as ProvenAnswer
       if (!answer.proven.length) throw new McpToolError('conflict', `Rejected: ${refusalText(answer)}`)
       return proven(answer)
+    }
+    case 'review': {
+      const { proofs, decisions, left } = deliveryOf(input, repositories, refuse)
+      admitProofs(proofs ?? [], repositories)
+      return readingAhead(await ask(ctx, 'POST', `${build}/review-ahead`, { ...(proofs ? { proofs } : {}), ...(decisions ? { decisions } : {}), ...(left ? { left } : {}) }) as Parameters<typeof readingAhead>[0])
     }
     case 'verify': {
       const only = Array.isArray(input.only) ? input.only.map(item => String(item)) : str(input.only) ? [str(input.only)] : undefined

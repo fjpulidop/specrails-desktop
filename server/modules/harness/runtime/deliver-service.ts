@@ -26,7 +26,7 @@ import { coreWorkspace, keepGiven, proofsNotAccepted, prove, verifiedCommands, v
 import { HarnessFailure } from './harness-failure'
 import { isSameContent, leaveApart, seeContent, type BuilderActs, type ContentSeen } from './left-apart'
 import { readRailState } from './rail-supervisor'
-import { baseMovedSinceReview, criteriaSinceReview, hasReadLast, reviewBeside, reviewSpec, type ReviewDeps } from './review-service'
+import { baseMovedSinceReview, criteriaSinceReview, hasReadLast, leftByReadAhead, readAheadTold, reviewBeside, reviewSpec, type ReviewDeps } from './review-service'
 import { checkoutsInUse, readStoredVerification, storeVerification, type SpecWorkspace } from './spec-workspace'
 import type { ChangeAuthor } from '../../specs/domain/spec-history'
 
@@ -72,6 +72,7 @@ export type DeliverOutcome = { /** Written in the checkouts by nobody who builds
   | { delivered: true; change: SpecChange; pullRequests: Array<{ repositoryId: string; branch: string; prUrl?: string; local?: true }>; summary: string; withOpenFindings: boolean; unreviewedChanges: boolean; /** What the review left open that does not block. */ remarks: ReviewFinding[] }
   | { delivered: false; step: DeliverStep; reason: string; why?: NotDelivered; refs?: string[]; /** The proofs it was given that were not registered. */ refusals?: ProofRefusal[]; verification?: VerificationResult; findings?: ReviewFinding[]; /** What the reviewer said when something it had already asked for is still open: the finding stays as it was written. */ stillOpen?: string; /** What the review left open that does not block. */ remarks?: ReviewFinding[]; /** The person is present and it is theirs to decide. */ forPerson?: true })
 
+const LEFT_QUICK = 'The reviewer approves the work, and left what takes a minute to put right.'
 const CHANGED_MEANWHILE = 'The work changed while it was being checked, so what would go out is not what was checked: nothing may write in the checkout meanwhile.'
 const refused = (step: DeliverStep, reason: string, extra: Partial<Extract<DeliverOutcome, { delivered: false }>> = {}): DeliverOutcome => ({ delivered: false, step, reason, ...extra })
 
@@ -95,6 +96,8 @@ export interface DeliverOptions extends RunOptions {
   personSaidYes?: boolean
   /** What they wrote, copied. */
   words?: string
+  /** A review that is being read already: it is waited for, and no other one starts beside it. */
+  reading?: Promise<unknown>
 }
 /**
  * Asks for the delivery. `byPerson` says the person asked for it themselves: with them
@@ -151,8 +154,10 @@ async function goThrough(author: ChangeAuthor, env: BuildEnv, id: number, deps: 
     return refs.length ? refused('proofs', `${names(refs, 'was', 'were')} added or changed while this was being checked: build what ${refs.length === 1 ? 'it asks' : 'they ask'} for now, and show it.`, { why: 'asked-since', refs }) : undefined
   }
 
+  /** What somebody who read the work while it was being tried left to put right. It is said once, and before anybody looks at the work again. */
+  const readAhead = (): ReviewFinding[] => options.byPerson ? [] : leftByReadAhead(env, id, loadSpec(env, id).record)
   // The review reads the content while the machine runs everything on it, unless something says that it would not count.
-  const beside = ((): ReturnType<typeof reviewBeside> => { try { return reviewBeside(env, id, deps.review, candidate, verifiedCommands(env, candidate, own), options.signal) } catch { return undefined /* the review that follows the verification says why */ } })()
+  const beside = options.reading || readAhead().length ? undefined : ((): ReturnType<typeof reviewBeside> => { try { return reviewBeside(env, id, deps.review, candidate, verifiedCommands(env, candidate, own), options.signal) } catch { return undefined /* the review that follows the verification says why */ } })()
   options.onProgress?.(beside ? 'Verifying the content as it is, while an independent reviewer reads it.' : 'Verifying the content as it is.')
   const content = (): Promise<string> => env.verification.identify(coreWorkspace(env, id, workspace), options)
   let verification: VerificationResult, checked: ContentSeen | undefined, withOpenFindings = false, unreviewedChanges = false, isReviewed = true
@@ -168,14 +173,21 @@ async function goThrough(author: ChangeAuthor, env: BuildEnv, id: number, deps: 
     verification = run.result
     record = loadSpec(env, id).record
     if (!verification.deliverable) {
-      const refs = unprovenCriteria(record)
-      return refused('verification', verification.status === 'failed' ? 'The verification does not pass: something fails because of the change.' : verification.status === 'environment' ? 'The verification could not run: something is missing on this machine.' : verification.reason ?? 'The verification did not complete.', { why: verification.status === 'failed' ? 'checks-fail' : verification.status === 'environment' ? 'cannot-run' : 'not-finished', verification, ...(refs.length ? { refs } : {}) })
+      const refs = unprovenCriteria(record), left = readAhead(), blocks = left.filter(finding => finding.blocking)
+      if (left.length) readAheadTold(env, id, record)
+      return refused('verification', verification.status === 'failed' ? 'The verification does not pass: something fails because of the change.' : verification.status === 'environment' ? 'The verification could not run: something is missing on this machine.' : verification.reason ?? 'The verification did not complete.', { why: verification.status === 'failed' ? 'checks-fail' : verification.status === 'environment' ? 'cannot-run' : 'not-finished', verification, ...(refs.length ? { refs } : {}), ...(blocks.length ? { findings: blocks } : {}), ...(left.length > blocks.length ? { remarks: left.filter(finding => !finding.blocking) } : {}) })
     }
     const more = askedSince()
     if (more) return more
     // A run that lets the work through may still show nothing of a criterion.
     const active = activeCriteria(record).map(criterion => criterion.id), refusals = run.refused.filter(item => active.includes(item.criterionId)), unshown = [...new Set([...unprovenCriteria(record), ...refusals.map(item => item.criterionId)])]
     if (unshown.length) return refused('proofs', `${names(unshown, 'is', 'are')} not shown to be met by what ran.`, { why: 'not-shown', refs: unshown, refusals })
+    if (options.reading) {
+      options.onProgress?.('An independent reviewer is reading the work against the Spec.')
+      // One that could not be read is made again, by the review that comes next.
+      await options.reading.catch(() => undefined)
+      record = loadSpec(env, id).record
+    }
     const seen = seeContent(workspace)
     if (await content() === verification.candidateHash) checked = seen
 
@@ -191,6 +203,11 @@ async function goThrough(author: ChangeAuthor, env: BuildEnv, id: number, deps: 
     /** The person lets out what blocks now. */
     const isLetOut = (): boolean => options.acceptFindings ? blocking().every(({ id: finding }) => options.acceptFindings!.includes(finding)) : options.acceptOpenFindings === true
     const isPersons = mode === 'live' || options.acceptFindings !== undefined
+    const left = readAhead()
+    if (left.length) {
+      readAheadTold(env, id, record)
+      return blocking().length ? blocked('The reviewer, who read the work while it was being tried, left findings that block.') : refused('review', LEFT_QUICK, { why: 'remarks', remarks: left })
+    }
     // A review made before the branch took its base in read other work: this content was not reviewed.
     const moved = baseMovedSinceReview(env, id, record.reviews.length)
     if (last && (last.candidateHash === verification.candidateHash || (checked && hasReadLast(env, id, record, checked.trees))) && !moved && !criteriaSinceReview(env, id, record).length) {
@@ -215,7 +232,7 @@ async function goThrough(author: ChangeAuthor, env: BuildEnv, id: number, deps: 
       } else if (mode === 'alone' && !options.byPerson && reviewed.round.kind === 'full') {
         // With the person there it stops before publishing anyway. Alone it stops here, once: the same content asked for again goes out.
         const quick = remarksOf(reviewed.change.record).filter(finding => finding.quick)
-        if (quick.length) return refused('review', 'The reviewer approves the work, and left what takes a minute to put right.', { why: 'remarks', remarks: quick })
+        if (quick.length) return refused('review', LEFT_QUICK, { why: 'remarks', remarks: quick })
       }
     }
   } finally { beside?.drop() }

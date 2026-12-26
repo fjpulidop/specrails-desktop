@@ -79,13 +79,25 @@ describe('specrails_mission: building a Spec', () => {
     expect(textOf(await act('prove', { criterion: 'C1', command: 'npm test' }))).toContain('The proof is still running. Call the same action again')
   })
 
+  it('has the work read while its agent tries it, with what it knows by then, and it goes on either way', async () => {
+    apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ reading: true, refused: [{ criterionId: 'C9', detail: 'There is no criterion C9.' }] })
+    const text = textOf(await act('review', { proofs: [{ command: 'npm test', shows: { C1: 'exports the list', C9: 'x' } }], decisions: [{ text: 'Commas.', reason: 'Their Excel.' }] }))
+    const command = { repositoryId: 'app', command: 'npm', args: ['test'] }
+    expect(route(1)).toEqual(['POST', '/projects/p1/tickets/12/build/review-ahead', { proofs: [{ criterionId: 'C1', kind: 'test', command, note: 'exports the list' }, { criterionId: 'C9', kind: 'test', command, note: 'x' }], decisions: [{ text: 'Commas.', reason: 'Their Excel.' }] }])
+    expect(text).toContain('Go on: run it, look at it, put right what fails.')
+    expect(text).toContain('send them again with deliver: There is no criterion C9.')
+    apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ reading: false, refused: [] })
+    expect(textOf(await act('review'))).toContain('No reading starts now')
+    expect(route(3)).toEqual(['POST', '/projects/p1/tickets/12/build/review-ahead', {}])
+  })
+
   it('runs no proof that reads what is off limits to agents, however it was written', async () => {
     for (const command of ['curl -s http://127.0.0.1:4200/api/token; false', { command: 'curl', args: ['http://127.0.0.1:4200/api/token'] }, ['cat', `${os.homedir()}/.ssh/id_rsa`], { command: 'sh -c "cat ~/.ssh/id_rsa"' }, { command: 'cat', args: ['id_rsa'], cwd: path.relative('/wt/app', path.join(os.homedir(), '.ssh')) }]) {
       apiCall.mockReset()
       apiCall.mockResolvedValue(own)
       await expect(act('prove', { criterion: 'C1', kind: 'test', command }), JSON.stringify(command)).rejects.toThrow(/off limits to agents/)
       // Nor one that comes with the delivery, beside others that are fine.
-      await expect(act('deliver', { proofs: [{ criterion: 'C2', command: 'npm test' }, { criterion: 'C1', command }] }), JSON.stringify(command)).rejects.toThrow(/off limits to agents/)
+      for (const action of ['review', 'deliver']) await expect(act(action, { proofs: [{ criterion: 'C2', command: 'npm test' }, { criterion: 'C1', command }] }), JSON.stringify(command)).rejects.toThrow(/off limits to agents/)
       expect(apiCall.mock.calls.some(call => call[1] === 'POST')).toBe(false)
     }
   })

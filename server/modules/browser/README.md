@@ -60,6 +60,8 @@ again a copy that has not been changed. It goes in the app as
 [tool/page-driver.generated.ts](tool/page-driver.generated.ts), which
 `npm run build:browse-tool` writes too.
 
-The tool never relaxes `isNavigableUrl` of the app's own browser panel. Run
+## Checks
+
+Neither tool relaxes `isNavigableUrl` of the app's own browser panel. Run
 `npx vitest run server/modules/browser` (the integration test uses an already installed
 Playwright Chromium and skips otherwise).

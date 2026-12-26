@@ -12,6 +12,9 @@ vi.mock('./modules/delivery/runtime/isolated-worktree', async original => ({ ...
 const deliverMock = vi.fn(), stopMock = vi.fn(), takeBackMock = vi.fn()
 vi.mock('./modules/harness/runtime/deliver-service', () => ({ deliver: (...args: unknown[]) => deliverMock(...args), stop: (...args: unknown[]) => stopMock(...args), takeBackDelivery: (...args: unknown[]) => takeBackMock(...args) }))
 
+const aheadMock = vi.fn()
+vi.mock('./modules/harness/runtime/review-service', async original => ({ ...await original<typeof import('./modules/harness/runtime/review-service')>(), reviewAhead: (...args: unknown[]) => aheadMock(...args) }))
+
 // Git answers for real; what GitHub is asked is only written down.
 const ghMock = vi.fn(async (_args: string[], _cwd: string) => ({ code: 1, stdout: '', stderr: 'offline' }))
 vi.mock('./modules/delivery/runtime/pr-publisher', async original => {
@@ -93,7 +96,7 @@ beforeEach(() => {
   previousHome = process.env.SPECRAILS_REGISTRY_HOME
   process.env.SPECRAILS_REGISTRY_HOME = home
   app = createApp()
-  for (const mock of [verifyMock, identifyMock, baselineMock, prepareMock, deliverMock, stopMock, takeBackMock]) mock.mockReset()
+  for (const mock of [verifyMock, identifyMock, baselineMock, prepareMock, deliverMock, stopMock, takeBackMock, aheadMock]) mock.mockReset()
   setHarnessSessionHost({ acquire: vi.fn(), track: vi.fn(), untrack: vi.fn() } as never)
   identifyMock.mockResolvedValue('hash-1')
   baselineMock.mockResolvedValue({ facts: { status: 'green' }, candidateHash: 'hash-1', planHash: 'p', state: { schemaVersion: 1 } })
@@ -378,6 +381,34 @@ describe('building a Spec', () => {
       expect(loadSpec(envNow(), id).record.decisions.map(item => item.text)).toEqual(['Semicolons.'])
       expect((await request(app).post(`${api}/tickets/${id}/build/deliver`).send({ proofs: [{ criterionId: 'C1', kind: 'sermon' }] })).status).toBe(400)
       expect(deliverMock).toHaveBeenCalledTimes(1)
+    })
+
+    it('has the work read while its agent tries it, with how each criterion will be shown, and the delivery waits for that reading', async () => {
+      const id = await building()
+      let end: (value: unknown) => void = () => undefined
+      aheadMock.mockImplementationOnce(() => new Promise(resolve => { end = resolve }))
+      deliverMock.mockImplementation(async (...args: unknown[]) => { await (args[4] as { reading?: Promise<unknown> }).reading; return { delivered: false, step: 'review', reason: 'r' } })
+      const ahead = (body: object) => request(app).post(`${api}/tickets/${id}/build/review-ahead`).send(body)
+      const answer = await ahead({ proofs: [{ criterionId: 'C1', kind: 'test', command }, { criterionId: 'C9', kind: 'note', note: 'n' }], decisions: [{ text: 'Semicolons.', reason: 'Their Excel.' }] })
+      expect([answer.status, answer.body.reading, answer.body.refused.map((item: { criterionId: string }) => item.criterionId)]).toEqual([202, true, ['C9']])
+      expect(loadSpec(envNow(), id).record.decisions.map(item => item.text)).toEqual(['Semicolons.'])
+      const [, calledId, , candidate, running] = aheadMock.mock.calls[0]!
+      expect([calledId, candidate.proofs.map((proof: { criterionId: string }) => proof.criterionId), running.map((item: { key?: string }) => item.key)]).toEqual([id, ['C1'], ['C1']])
+      // Nothing is registered before it runs.
+      expect(loadSpec(envNow(), id).record.proofs).toEqual([])
+
+      const delivery = request(app).post(`${api}/tickets/${id}/build/deliver`).send({}).then(response => response.body)
+      await vi.waitFor(() => { expect(deliverMock).toHaveBeenCalledTimes(1) })
+      expect((await ahead({})).body.error).toBe('invalid-state')
+      const { record } = loadSpec(envNow(), id)
+      end({ change: { record, cardChanged: false } })
+      expect(await delivery).toMatchObject({ step: 'review' })
+      expect(broadcast).toHaveBeenCalledWith(expect.objectContaining({ type: 'spec_record_updated', ticketId: id }))
+
+      // None is due: whoever builds it just goes on.
+      aheadMock.mockReturnValueOnce(undefined)
+      expect((await ahead({})).body).toEqual({ reading: false, refused: [] })
+      expect((await ahead({ proofs: [{ criterionId: 'C1', kind: 'sermon' }] })).status).toBe(400)
     })
 
     it('looks for the yes that the agent passes on in what the person wrote in that mission once they were asked', async () => {
