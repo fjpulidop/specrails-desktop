@@ -428,6 +428,8 @@ describe('what the person decides on the card', () => {
       expect(said_(taken)).toMatchObject({ outcome: 'It is mine.', seeing: 'As I say.' })
       expect(texts(taken)).toEqual(expect.arrayContaining([`C2: ${line}`, expect.stringContaining('One more of')]))
     }
+    // Written back as it was before that answer, it is what they say too.
+    expect(asAgreed(defineIntent(flat, { outcome: flat.outcome }, 'person', T1)).outcome).toBe(flat.outcome)
     // What its agent sends with it knows what they said, and what the agent words by itself is not theirs.
     const sent = defineIntent(flat, { keep: true, outcome: 'It is mine.', openQuestions: [{ question: BOARD, options: [{ text: 'Flat', outcome: 'It is mine, flat.', recommended: true }, { text: 'Well' }] }] }, 'agent', T1, { said })
     expect(asAgreed(sent).outcome).toBe('It is mine, flat.')

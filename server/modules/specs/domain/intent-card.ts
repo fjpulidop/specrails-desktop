@@ -83,7 +83,9 @@ export function defineIntent(record: SpecRecord, input: DefineInput, by: SpecAct
   next = by === 'agent' ? withChoicesReworded(record, next) : next
   // Theirs: by their own hand, or in the words that come with the call.
   const isSaid = !first && (by === 'person' || said !== undefined)
-  if (isSaid) next = withTheirWordsFirst(record, next, asked)
+  // On the card they have the outcome that agreeing leaves in front: written back as it was, it is still what they say.
+  const typed = by === 'person' && input.outcome !== undefined && next.outcome !== asAgreed(record).outcome ? ['outcome'] : []
+  if (isSaid) next = withTheirWordsFirst(record, next, asked, typed)
   if (asked && theirs) {
     next = { ...next, openQuestions: next.openQuestions.map(item => {
       const known = record.openQuestions.find(each => each.question === item.question)
@@ -216,9 +218,10 @@ function withChoicesReworded(before: SpecRecord, after: SpecRecord): SpecRecord 
 /**
  * What the person says now of the outcome, of how they will see it or of a criterion is newer than what each choice had
  * prepared to say of it: no choice says it any more, whoever takes it. The ones that are `sent` with their words know them.
+ * `typed`: what they have written themselves, whether or not it says something else now.
  */
-function withTheirWordsFirst(before: SpecRecord, after: SpecRecord, sent: readonly unknown[] = []): SpecRecord {
-  return quietOn(after, saidOtherwise(before, after), ({ question }) => sent.some(entry => nameOf(entry) === question && fields(entry)?.options !== undefined))
+function withTheirWordsFirst(before: SpecRecord, after: SpecRecord, sent: readonly unknown[] = [], typed: readonly string[] = []): SpecRecord {
+  return quietOn(after, new Set([...saidOtherwise(before, after), ...typed]), ({ question }) => sent.some(entry => nameOf(entry) === question && fields(entry)?.options !== undefined))
 }
 /** The outcome, how it will be seen and the criteria that say something else in `after`. */
 function saidOtherwise(before: SpecRecord, after: SpecRecord): Set<string> {
