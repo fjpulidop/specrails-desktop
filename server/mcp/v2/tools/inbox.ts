@@ -171,6 +171,8 @@ function detailItem(item: InboxItem, slug: string, state: DecisionState): Row {
     // The project's own id and name: a surface that groups by project (the paired phone) needs no second read.
     projectId: item.projectId,
     projectName: item.projectName,
+    ...(item.untitled ? { untitled: true } : {}),
+    ...(item.computer ? { computer: item.computer } : {}),
     ...(item.stop ? { stop: item.stop } : {}),
     ...(item.amendment ? { amendment: item.amendment } : {}),
     ...(item.intent ? { intent: item.intent } : {}),
@@ -185,7 +187,7 @@ function detailItem(item: InboxItem, slug: string, state: DecisionState): Row {
 
 /** Fields that hold Spec, agent or model text (never instructions). */
 export const LEAN_UNTRUSTED = ['title', 'detail', 'why', 'choices/*/label', 'choices/*/effect'] as const
-export const ITEM_UNTRUSTED = ['title', 'detail', 'why', 'start/reason', 'choices/*/label', 'choices/*/effect', 'stop/reason', 'amendment/text', 'amendment/reason', 'intent/first', 'chain/name', 'chain/heldReason', 'state/hold/reason', 'state/offers/*/label', 'state/offers/*/effect', 'state/offers/*/why'] as const
+export const ITEM_UNTRUSTED = ['title', 'detail', 'why', 'computer', 'start/reason', 'choices/*/label', 'choices/*/effect', 'stop/reason', 'amendment/text', 'amendment/reason', 'intent/first', 'chain/name', 'chain/heldReason', 'state/hold/reason', 'state/offers/*/label', 'state/offers/*/effect', 'state/offers/*/why'] as const
 
 // ── Reads ───────────────────────────────────────────────────────────────────
 
@@ -324,7 +326,7 @@ export const inboxTool = defineTool({
           summary: ctx.v2.t('inbox.summary.open', { kind: ctx.v2.t(`inbox.kind.${item.kind === 'intent' && item.action === 'open-chain' ? 'plan' : item.kind}`), project: item.projectName, title: item.title, reason }).trim(),
           state,
           refs: { item: inboxRefOf(item), project: formatRef('project', slug), ...(subject ? { subject } : {}), ...(item.conversationId ? { mission: formatRef('mission', item.conversationId) } : {}) },
-          untrusted: untrusted('/data/title', '/data/detail', '/data/stop/reason', '/data/amendment', '/data/intent/first', '/data/chain/name', '/data/chain/heldReason', '/state/hold/reason', '/state/offers/*/label', '/state/offers/*/why', '/summary', ...(state.hold?.kind === 'elsewhere' ? ['/state/offers/*/effect'] : [])),
+          untrusted: untrusted('/data/title', '/data/detail', '/data/computer', '/data/stop/reason', '/data/amendment', '/data/intent/first', '/data/chain/name', '/data/chain/heldReason', '/state/hold/reason', '/state/offers/*/label', '/state/offers/*/why', '/summary', ...(state.hold?.kind === 'elsewhere' ? ['/state/offers/*/effect'] : [])),
         })
       },
     },

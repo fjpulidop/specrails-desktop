@@ -1052,7 +1052,7 @@
     "avgContext": "Contexto por pedido",
     "tokens": "{{tokens}} tokens",
     "compactions": "Compactações",
-    "compactionsDetected": "{{count}} (detectadas)",
+    "compactionsDetected": "{{count}} (detetadas)",
     "perStep": "Custo por passo concluído",
     "perStepValue_one": "{{usd}} · {{count}} passo",
     "perStepValue_other": "{{usd}} · {{count}} passos",

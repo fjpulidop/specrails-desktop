@@ -123,8 +123,8 @@ describe('the messages of a turn', () => {
     return card ? [card.kind, card.kind === 'turn-work' ? card.did.map((did: { do: string; n: number }) => `${did.do} ${did.n}`).join(', ') : `${card.status} ${card.code}`] : [role, content]
   })
   const heard = (type: string) => told.filter((message) => message.type === type)
-  /** The person writes once they have read it, never in the same thousandth of a second: what was said stays before it. */
-  const isRead = async (): Promise<void> => { await waitFor(() => heard('agent_stream').length === 1); await new Promise((resolve) => setTimeout(resolve, 5)) }
+  /** What is written next is not of the same millisecond, which has no order. */
+  const later = () => new Promise((resolve) => setTimeout(resolve, 20))
   const spent = () => db.prepare('SELECT id, status, tokens_in FROM agent_invocations WHERE conversation_id = ? ORDER BY rowid').all(mission) as Array<{ id: string; status: string; tokens_in: number }>
   const ask = async (text: string, script: FakeCore['script']): Promise<void> => { core.script = script; await manager.sendMessage(mission, text); await waitFor(() => !manager.isBusy(mission)) }
 
@@ -176,7 +176,8 @@ describe('the messages of a turn', () => {
   it('of a message sent in the middle: what the agent was saying is not cut, and what it says once it has read it is another thing', async () => {
     core.script = (turn) => [says(turn, 'I will use ')]
     const turn = manager.sendMessage(mission, 'Pick a colour')
-    await isRead()
+    await waitFor(() => heard('agent_stream').length === 1)
+    await later()
     await manager.sendMessage(mission, 'Not red', { deliveryMode: 'steer', queueId: 'q-2' })
     await waitFor(() => heard('agent_steered').length === 1)
     const steer = (core.requests.filter(({ method }) => method === 'session.send').at(-1)!.params.input as { inputId: string }).inputId
@@ -299,7 +300,8 @@ describe('the messages of a turn', () => {
     it('cut by the next message of the person: each turn is counted with what it cost, once, and nothing says that it was stopped', async () => {
       core.script = (turn) => turn === 't1' ? [says(turn, 'I will use red.')] : [says(turn, 'Blue, then.'), ...ends(turn)]
       const turn = manager.sendMessage(mission, 'Pick a colour')
-      await isRead()
+      await waitFor(() => heard('agent_stream').length === 1)
+      await later()
       await manager.sendMessage(mission, 'Not red', { deliveryMode: 'steer', interrupt: true, queueId: 'q-2' })
       await turn
       await waitFor(() => !manager.isBusy(mission))
@@ -316,7 +318,7 @@ describe('the messages of a turn', () => {
       core.script = (turn) => [says(turn, 'I will use '), ...(turn === 't1' ? [says(turn, 'red.')] : [])]
       const turn = manager.sendMessage(mission, 'Pick a colour')
       await waitFor(() => heard('agent_stream').length === 2)
-      await new Promise((resolve) => setTimeout(resolve, 20))
+      await later()
       await manager.sendMessage(mission, 'Not red', { deliveryMode: 'steer', interrupt: true, queueId: 'q-2' })
       await waitFor(() => heard('agent_stream').length === 3)
       manager.abort(mission)
@@ -432,7 +434,8 @@ describe('the messages of a turn', () => {
     ])('of a turn that the next message had cut, what it cost is counted, and only the next one says that Specrails was closed: %s', async (_when, isHeard) => {
       core.script = (turn) => turn === 't1' ? [says(turn, 'I will use red.')] : [says(turn, 'Blue, ')]
       void manager.sendMessage(mission, 'Pick a colour')
-      await isRead()
+      await waitFor(() => heard('agent_stream').length === 1)
+      await later()
       if (isHeard) {
         void manager.sendMessage(mission, 'Not red', { deliveryMode: 'steer', interrupt: true, queueId: 'q-2' })
         await waitFor(() => heard('agent_stream').length === 2)
@@ -489,7 +492,8 @@ describe('the messages of a turn', () => {
     it('what an older version counted in one, a turn and the one that the next message had cut, is not counted again', async () => {
       core.script = (turn) => turn === 't1' ? [says(turn, 'I will use red.')] : [says(turn, 'Blue, then.'), ...ends(turn)]
       const turn = manager.sendMessage(mission, 'Pick a colour')
-      await isRead()
+      await waitFor(() => heard('agent_stream').length === 1)
+      await later()
       await manager.sendMessage(mission, 'Not red', { deliveryMode: 'steer', interrupt: true, queueId: 'q-2' })
       await turn
       await waitFor(() => !manager.isBusy(mission))
