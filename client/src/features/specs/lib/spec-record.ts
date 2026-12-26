@@ -331,6 +331,8 @@ export interface ChainMember {
   finished: boolean
   /** The chain was launched and this Spec waits for that one. */
   waitsFor?: number
+  /** The chain was launched and this one is still an Intent: how many things it asks that only they can answer. They may before its turn. */
+  asks?: number
   /** How its rail stands, while it is on one: a delivered Spec still watching its checks is not done. */
   standing?: RailStanding
   /** How its last Auto Check went, until it is built. */

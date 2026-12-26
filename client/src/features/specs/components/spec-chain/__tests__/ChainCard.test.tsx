@@ -75,6 +75,11 @@ describe('a chain, as it is shown', () => {
     expect(onOpenSpec).toHaveBeenCalledWith(12)
   })
 
+  it('says which of the later ones ask something, that they may answer before its turn', () => {
+    card(chainOf({ state: 'running', standing: 'working', current: 11, members: [member(11, 'building'), member(12, 'intent', { asks: 1 }), member(13, 'intent')] }))
+    expect(screen.getAllByTestId('chain-member').map((row) => within(row).queryByTestId('chain-member-line')?.textContent ?? null)).toEqual([null, 'One question waits for you', null])
+  })
+
   it('names what waits for the person: a Spec that stopped, or why Specrails held it', () => {
     const { unmount } = render(<ChainCard projectId="p1" chain={chainOf({ state: 'running', standing: 'stopped', current: 12, members: [member(11, 'closed', { finished: true }), member(12, 'stopped', { stop: { rule: 'budget', reason: 'r', at: '' } }), member(13, 'saved', { waitsFor: 12 })] })} />)
     expect(screen.getByTestId('chain-note')).toHaveTextContent('#12 stopped. The Specs behind it wait until it goes on.')
