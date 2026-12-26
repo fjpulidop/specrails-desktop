@@ -17,6 +17,8 @@
 //   409 `stale` when a spec changed since the caller read it. Specs another computer of the
 //   person is building refuse the whole call with 409 `built-elsewhere`, named; `reorder` leaves
 //   those where they are instead, so the rest of the board can still be put in order.
+//   The agent of a mission closes, discards, deletes and merges only when the person has just asked
+//   for it, as with one card alone: `words` is what they wrote (`person-words.ts`).
 
 import type { Request, Response } from 'express'
 import { readStore, mutateStore, isValidStatus, isValidPriority, priorityProblem, type Ticket, type TicketStatus } from './modules/specs/runtime/ticket-store'
@@ -26,7 +28,9 @@ import { attachmentManager } from './attachment-manager'
 import type { LocalTicket, TicketCreatedMessage, TicketDeletedMessage, TicketUpdatedMessage } from './types'
 import type { ProjectRoutesDeps } from './project-router-helpers'
 import { restoreCard, trashTicket } from './project-router-tickets-trash'
-import { moveItsSpec } from './project-router-tickets-shared'
+import { ENDS, moveItsSpec } from './project-router-tickets-shared'
+import { onlyIfTheyAsk } from './person-words'
+import { readSpecRecord } from './modules/specs/runtime/spec-record-store'
 import { specStateEffects } from './spec-state-effects'
 import { projectHomeDir } from './install-config-path'
 import { SpecRecordError } from './modules/specs/domain/spec-record'
@@ -147,6 +151,8 @@ export function registerTicketBulkRoutes(deps: ProjectRoutesDeps): void {
     ctx(req).broadcast(msg)
   }
 
+  const specEnvOf = (req: Request): SpecRecordsEnv => ({ projectHome: projectHomeDir(ctx(req).project.slug), ticketStorePath: ticketPath(req), onStateMoved: specStateEffects(ctx(req)), ownership: ownershipOf(ctx(req).project.id) })
+  const refuseUnasked = (req: Request, what: string, ids: readonly number[]) => onlyIfTheyAsk(deps.registry.desktopDb, specEnvOf(req), req, (req.body as { words?: unknown }).words, `${what} ${ids.map((id) => `#${id}`).join(', ')}`)
   const elsewhere = (req: Request, id: number) => ownershipOf(ctx(req).project.id).elsewhere({ spec: id })
   const refuseElsewhereIn = (req: Request, ids: readonly number[]) => {
     const held = ids.flatMap((id) => { const computer = elsewhere(req, id); return computer ? [{ id, computer }] : [] })
@@ -160,7 +166,7 @@ export function registerTicketBulkRoutes(deps: ProjectRoutesDeps): void {
     const previous: Record<string, Record<string, unknown>> = {}
     const jira: Array<{ id: number; changes: { priority?: string | null; labels?: string[] } }> = []
     // As when a card is moved alone: the move means something for its Spec, which then moves the card, or it is refused.
-    const specEnv: SpecRecordsEnv = { projectHome: projectHomeDir(ctx(req).project.slug), ticketStorePath: filePath, onStateMoved: specStateEffects(ctx(req)), ownership: ownershipOf(ctx(req).project.id) }
+    const specEnv = specEnvOf(req)
     const follows = new Set<number>(), refused = new Map<number, string>()
     for (const { id, patch } of items) {
       if (patch.status === undefined) continue
@@ -286,6 +292,9 @@ export function registerTicketBulkRoutes(deps: ProjectRoutesDeps): void {
     checkExpected(before, [targetId, ...ids], expected)
     const missing = [targetId, ...ids].filter((id) => !before.tickets[String(id)])
     if (missing.length) throw new BulkInputError('not_found', `specs not found: ${missing.join(', ')}`, 404, { missing })
+    // Only the text of a card is folded into another: what a Spec has of its own (its criteria, its answers) would be lost.
+    const specs = [targetId, ...ids].filter((id) => readSpecRecord(specEnvOf(req).projectHome, id))
+    if (specs.length) throw new BulkInputError('has-criteria', `${specs.map((id) => `#${id}`).join(', ')} ${specs.length === 1 ? 'is a Spec with criteria of its own' : 'are Specs with criteria of their own'}, which a merge would lose: change the Intent of the one that stays, and delete the other.`, 409, { specs })
     const busy = [targetId, ...ids].filter((id) => before.tickets[String(id)].status === 'in_progress')
     if (busy.length) throw new BulkInputError('spec_in_progress', `a running spec cannot be merged: ${busy.join(', ')}`, 409, { busy })
     const merged = new Set(ids)
@@ -357,17 +366,23 @@ export function registerTicketBulkRoutes(deps: ProjectRoutesDeps): void {
             items = parseIds(body.ids).map((id) => ({ id, patch }))
           }
           refuseElsewhereIn(req, items.map((item) => item.id))
+          for (const [status, what] of Object.entries(ENDS)) {
+            const ending = items.filter((item) => item.patch.status === status).map((item) => item.id)
+            if (ending.length) refuseUnasked(req, what, ending)
+          }
           const out = applyUpdate(req, items, body.expected)
           res.json({ op, changed: out.changed, skipped: out.skipped, previous: out.previous, tickets: out.tickets, revision: out.revision })
           return
         }
-        case 'trash': { res.json({ op, ...applyTrash(req, selection(), body.expected), restorable: true }); return }
+        case 'trash': { const ids = selection(); refuseUnasked(req, 'delete', ids); res.json({ op, ...applyTrash(req, ids, body.expected), restorable: true }); return }
         case 'restore': { res.json({ op, ...applyRestore(req, selection()) }); return }
         case 'purge': { res.json({ op, ...await applyPurge(req, selection()) }); return }
         case 'merge': {
           if (!Number.isInteger(body.targetId) || (body.targetId as number) <= 0) throw new BulkInputError('invalid_ids', 'targetId must be a spec id')
           refuseElsewhereIn(req, [body.targetId as number])
-          const out = applyMerge(req, body.targetId as number, selection(), body.expected)
+          const ids = selection()
+          refuseUnasked(req, `merge into #${body.targetId as number}, and delete`, ids)
+          const out = applyMerge(req, body.targetId as number, ids, body.expected)
           res.json({ op, ...out })
           return
         }
@@ -375,6 +390,7 @@ export function registerTicketBulkRoutes(deps: ProjectRoutesDeps): void {
       }
     } catch (err) {
       if (err instanceof BulkInputError) { res.status(err.status).json({ error: err.code, detail: err.message, ...err.extra }); return }
+      if (err instanceof SpecRecordError) { res.status(409).json({ error: err.code, detail: err.message }); return }
       console.error('[tickets-bulk] bulk operation failed:', err)
       res.status(500).json({ error: 'Failed to apply the bulk operation' })
     }

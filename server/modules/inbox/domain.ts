@@ -88,6 +88,8 @@ export interface InboxIntent {
   first?: { question: number; asked: string; options?: string[] }
   /** Of a plan that asks something: how the Spec it starts with stands. When that one asks nothing, building it with them can begin. */
   starts?: string
+  /** They had said yes, it waited to be read, and it holds no more: what they asked for (`then`), and why (`LapsedYes`). `code`: for whoever tells the reason in the person's language. */
+  lapsed?: { then: 'live' | 'alone' | 'save'; why: string; at: string; reason?: string; code?: string; details?: string[] }
 }
 
 /** A chain of Specs that waits for the person. */

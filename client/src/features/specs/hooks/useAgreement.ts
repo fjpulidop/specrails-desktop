@@ -11,7 +11,7 @@ import { cardSays, planSays, type CardSays } from '../lib/intent-card'
 import { movedSpecs } from '../lib/moved-specs'
 import { notStartedWords } from '../lib/refusal-words'
 import { specChainsStore } from '../lib/spec-chains-store'
-import type { AgreedNext, NotStartedWhy, SpecState } from '../lib/spec-record'
+import type { AgreedNext, LapsedYes, NotStartedWhy, SpecState } from '../lib/spec-record'
 import { SpecRefusal, specApi, type AgreeAnswer, type AgreeInput } from '../lib/spec-record-api'
 import { specStandingStore } from '../lib/spec-standing-store'
 import { isSpecChainUpdated } from './useSpecChains'
@@ -27,6 +27,8 @@ interface Subject {
   now: () => Agreeable | null
   /** The yes that Specrails holds of it, wherever they gave it. */
   held: () => { then: AgreedNext } | null
+  /** One that Specrails held and that did not go ahead. */
+  lapsed: () => LapsedYes | null
   /** Something they changed in it could not be written, and waits for them. */
   isUnwritten: () => boolean
   /** Where it went on, once there is nothing left to agree to. Null: it is still on its way there. */
@@ -47,6 +49,7 @@ function intentOf(projectId: string, id: number): Subject {
     },
     now: () => { const now = standing(), view = now?.summary.intent; return now?.record.state === 'intent' && view ? { view, says: cardSays(now.record), walks: now.record.autoCheck?.state === 'running' } : null },
     held: () => standing()?.kept ?? null,
+    lapsed: () => standing()?.lapsed ?? null,
     isUnwritten: () => cardDrafts.hasFailed(projectId, id),
     went: (then) => {
       const record = standing()?.record
@@ -55,7 +58,7 @@ function intentOf(projectId: string, id: number): Subject {
     },
     about: () => standing()?.record ?? null,
     agree: (input) => specApi.agree(projectId, id, input),
-    takeBack: async () => specStandingStore.apply(projectId, id, { ...await specApi.undoAgree(projectId, id, { waiting: true }), kept: null }),
+    takeBack: async () => specStandingStore.apply(projectId, id, { ...await specApi.undoAgree(projectId, id, { waiting: true }), kept: null, lapsed: null }),
   }
 }
 function planOf(projectId: string, id: string): Subject {
@@ -72,6 +75,7 @@ function planOf(projectId: string, id: string): Subject {
       return now?.intent && intents.length ? { view: now.intent, says: planSays(steps(), cardSays(...intents.flatMap((member) => recordOf(member.id) ?? []))), walks: now.autoCheck?.state === 'running' } : null
     },
     held: () => chain()?.kept ?? null,
+    lapsed: () => chain()?.lapsed ?? null,
     isUnwritten: () => steps().some((step) => cardDrafts.hasFailed(projectId, step)),
     went: (then) => {
       const now = chain(), records = steps().map(recordOf), notStarted = records.find((record) => record?.state === 'saved' && record.notStarted)?.notStarted
@@ -224,8 +228,8 @@ export function useKeptAgreements(): void {
   const { registerHandler, unregisterHandler, connectionStatus } = useSharedWebSocket()
   const isConnected = useRef(true)
   isConnected.current = connectionStatus === 'connected'
-  const stopped = useCallback((projectId: string, id: AgreedId): void => {
-    const about = subjectOf(projectId, id).about(), conversationId = about?.conversationId, why = agreementStore.read(projectId, id)?.state === 'changed' ? 'changed' : 'needsYou'
+  const stopped = useCallback((projectId: string, id: AgreedId, lapsed?: LapsedYes): void => {
+    const about = subjectOf(projectId, id).about(), conversationId = about?.conversationId, why = (lapsed?.why ?? agreementStore.read(projectId, id)?.state) === 'changed' ? 'changed' : 'needsYou'
     if (!about || !conversationId) return
     const subject = about.title || `#${id}`, key = typeof id === 'number' ? `spec:${projectId}:${id}` : `chain:${projectId}:${id}`
     void appAttention.dispatch({
@@ -268,6 +272,9 @@ export function useKeptAgreements(): void {
       if (where) { settle(projectId, id, null); wentOn(projectId, id, where) }
       return
     }
+    // Specrails says why it did not go ahead: the card tells it from there.
+    const lapsed = subject.lapsed()
+    if (lapsed) { settle(projectId, id, null); stopped(projectId, id, lapsed); return }
     const next = whatNow(left, now)
     if (next === 'changed' || next === 'marks' || next === 'ask' || now.view.stage === 'failed') {
       settle(projectId, id, next === 'changed' ? changedMeanwhile(left.seen, now) : next === 'marks' ? { state: 'marks', at: Date.now() } : null)

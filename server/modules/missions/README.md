@@ -26,6 +26,7 @@ undeclared changes. Prefer a focused file over a barrel.
 - [runtime/mission-plan.ts](runtime/mission-plan.ts): the plan and its sub-agent overlay
 - [runtime/mobile-view.ts](runtime/mobile-view.ts): the mission as the phone renders it
 - [runtime/person-messages.ts](runtime/person-messages.ts): which messages the person wrote, and whether they wrote the words an agent copies
+- [domain/person-yes.ts](domain/person-yes.ts), with its words in [domain/person-yes-words.ts](domain/person-yes-words.ts): whether what they wrote is a yes, or only a question (below)
 - [runtime/project-guide.ts](runtime/project-guide.ts), [runtime/turn-news.ts](runtime/turn-news.ts): what the agent already knows (below)
 - [runtime/session-renewal.ts](runtime/session-renewal.ts)
 
@@ -41,6 +42,11 @@ how an Intent is defined and the form it is sent in (`INTENT_FORM`, which the
 help of `specrails_mission` repeats), and a topic index rendered from [the MCP guide](../../mcp/guide.ts) registry, so
 every entry resolves. Detail belongs in a topic, read on demand with
 `specrails_system(help, topic)`.
+
+What has to be done first in a turn is said again right before the person's message
+(`OPENING_NOTE`): a line of what it will look at, before any tool. In the core alone
+one turn in eight went straight to its tools, and nobody read a word for half a
+minute. A build turn and what Specrails writes on its own carry none.
 
 Providers with a system-prompt argument (Claude through Core, local engines)
 get the core as the system prompt; the `CLAUDE.md` in the app-owned cwd carries
@@ -166,6 +172,33 @@ answer was in front of them. The record keeps the words copied; the whole messag
 (`wholeMessage`) stays in the conversation. What each action asks of them (which
 missions, from when, and that one message counts once) is in
 [`server/person-words.ts`](../../person-words.ts), for every route that takes `words`.
+
+## A yes in their own words
+
+The agent of a mission saves, starts, undoes, amends and delivers with what the
+person wrote, copied as they wrote it: [person-words.ts](../../person-words.ts)
+looks for it in the mission. [domain/person-yes.ts](domain/person-yes.ts) then
+says whether that message is a yes. It looks at the words and nothing else, in
+the languages of the app and a little of others: no model is asked.
+
+- `yes`: it goes through. Nothing else has to be pressed.
+- `look`: there is a yes with something beside it that these words do not tell
+  ("yes, and take the time out"), or the agent copied a part of a long message.
+  The agent is answered with the whole message, once, and believed when it calls
+  again: it can read what no list of words says.
+- `question`, `wait`, `more`, `only-save`, `unclear`: it is not one. The agent is
+  told why and what to do about it, and the person says it again or presses it.
+
+It errs on the side of asking, and more so with what leaves the computer: to
+deliver, a yes with a change in it is not one. `onlyAsks` keeps a question from
+undoing or changing anything. A way of saying it that is missing goes in its line
+of [person-yes-words.ts](domain/person-yes-words.ts), with a message of its own
+in the tests.
+
+What has no name in those words (to throw a Spec away, to close it, to erase
+something for good) goes through `readOrder`: a yes, or an order that the agent
+reads whole once more, and never a question nor a "no". It counts only in the
+last thing they wrote.
 
 ## What a turn says and does
 

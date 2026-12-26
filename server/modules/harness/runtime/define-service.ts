@@ -20,6 +20,7 @@ import { noteTold, toldOf } from './intent-news'
 import { CALL_WAITS_MS, afterTheirHand, readPresented, type ReadingPorts } from './intent-reading'
 import { missionOf, presentIntent, type PresentFacts, type Presented } from './intent-service'
 import { intentKey } from './intent-shown'
+import { forgetLapsed } from './kept-agreements'
 import { answerInAllSteps } from './plan-questions'
 import { isBeingPlanned, presentSteps, takePlanUp } from './plan-service'
 
@@ -56,7 +57,7 @@ export interface PresentedByAgent {
 }
 
 const GOES_ON_HERE = 'It goes on in this mission from now on, and its card with it. A yes they gave before does not cover it: they look at it here.'
-const NOT_THEIR_WORDS = 'Those words are not something they wrote since the Intent was put in front of them: the change is yours, and their yes is still theirs to give.'
+const NOT_THEIR_WORDS = 'Those words are not something they wrote since the Intent was put in front of them, or they only ask: the change is yours, and their yes is still theirs to give.'
 const MORE_THAN_THEY_SAID = 'You changed more than they said: a yes they gave with those words does not cover it. They look at it and say yes, here or on the card.'
 
 /** Of each Intent, the last words of the person that its agent follows, and how they had it when they wrote them. The latest ones: it is asked for within a turn. */
@@ -107,8 +108,9 @@ export async function presentByAgent(author: ChangeAuthor, env: BuildEnv, given:
     ports.onStored(change, false)
     if (!steps.some(step => step.record.id === change.record.id)) afterTheirHand(env, change.before, change.record, ports)
   }
-  // An Auto Check of it stops where it is.
+  // An Auto Check of it stops where it is. Of a yes that held no more there is nothing to tell once they have gone on talking about it.
   await Promise.all([...before.keys()].map(id => stopAutoCheck(env, id, 'edited')))
+  forgetLapsed(env, [...before].flatMap(([id, { said }]) => said ? [id] : []))
 
   const code = hasCode(from.repositories), stored = new Map(steps.map(({ record: { id } }) => [id, loadSpec(env, id).record]))
   const intents = await Promise.all(steps.map(async ({ record: { id }, created, left, waits, step, cameFrom }): Promise<AnsweredIntent> => {
@@ -122,7 +124,7 @@ export async function presentByAgent(author: ChangeAuthor, env: BuildEnv, given:
     const meanwhile = [known?.told ? newsOf(known.told, known.record) : '', newsOf(factsOf(record), after)].filter(Boolean).join(' ')
     noteTold(env, after)
     return {
-      id, ...(chain && step ? { step } : {}), created, next, marks, missing, hasWritten, asked, meanwhile, numbers: numbersOf(known?.record, record), ...(detail ? { detail } : {}), ...(isCovered ? { said: true as const } : {}),
+      id, ...(chain && step ? { step } : {}), created, ...(after.sketch ? { drawn: true as const } : {}), next, marks, missing, hasWritten, asked, meanwhile, numbers: numbersOf(known?.record, record), ...(detail ? { detail } : {}), ...(isCovered ? { said: true as const } : {}),
       left: [...left, ...noLongerMarked(record, after), ...(known?.said === null ? [NOT_THEIR_WORDS] : []), ...(cameFrom ? [GOES_ON_HERE] : known?.said !== null && wentBeyond ? [MORE_THAN_THEY_SAID] : []), ...(after.state === 'intent' ? strandedChoices(after) : [])],
     }
   }))

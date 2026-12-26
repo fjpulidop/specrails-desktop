@@ -242,6 +242,17 @@
     "youSaid": "Hai detto: «{{words}}»",
     "notStarted": "Salvataggio riuscito, ma la costruzione non è partita: {{reason}}",
     "noPlace": "Tutti i rail sono occupati ({{running}} di {{most}}). Partirà quando se ne libera uno",
+    "lapsed": {
+      "strip": "«{{action}}» non ha avuto seguito",
+      "changed": "«{{action}}» non ha avuto seguito: nel frattempo è cambiato. Rileggilo prima di proseguire",
+      "marks_one": "«{{action}}» non ha avuto seguito: Auto Check cambierebbe ancora una cosa. Premi di nuovo per proseguire così com’è",
+      "marks_other": "«{{action}}» non ha avuto seguito: Auto Check cambierebbe ancora {{count}} cose. Premi di nuovo per proseguire così com’è",
+      "asks": "«{{action}}» non ha avuto seguito: ha una domanda per te. Rispondi e premi di nuovo",
+      "unread": "«{{action}}» non ha avuto seguito: non è stato possibile leggerlo. Premi di nuovo per farlo rileggere",
+      "decide": "«{{action}}» non ha avuto seguito: c’è qualcosa da decidere prima che parta. Premi di nuovo e lo vedrai",
+      "building": "«{{action}}» non ha avuto seguito: questa missione sta costruendo un’altra Spec. Prima consegna quella, oppure lascia che questo si costruisca da solo",
+      "refused": "«{{action}}» non ha avuto seguito: {{reason}}"
+    },
     "step": {
       "name": "Passo {{step}}",
       "waits": "Gli ultimi criteri si scrivono più avanti: {{text}}",

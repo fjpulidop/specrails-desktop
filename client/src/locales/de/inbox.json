@@ -20,6 +20,7 @@
     "amendment": "Änderung eines Kriteriums angefragt",
     "intentWord": "Ein Intent wartet auf dein Wort",
     "planWord": "Ein Plan wartet auf dein Wort",
+    "intentLapsed": "Mit deinem Ja ging es nicht weiter",
     "start": "Konnte nicht starten",
     "intentAsks_one": "Eine Frage wartet auf dich",
     "intentAsks_other": "{{count}} Fragen warten auf dich",
@@ -42,6 +43,13 @@
   "working": "Läuft …",
   "rowLabel": "{{action}}: {{title}}",
   "abandoned": "{{computer}} hat daran gebaut und ist keiner deiner Computer mehr. Du kannst hier weitermachen.",
+  "lapsed": {
+    "changed": "Er hat sich seitdem geändert. Lies ihn noch einmal und entscheide dann",
+    "marks": "Auto Check würde noch etwas ändern",
+    "unread": "Er konnte nicht gelesen werden. Sag noch einmal Ja, damit er erneut gelesen wird",
+    "decide": "Vor dem Start ist noch etwas zu entscheiden",
+    "building": "Seine Mission baut gerade eine andere Spec"
+  },
   "snooze": {
     "hour": "1 Stunde zurückstellen",
     "tomorrow": "Bis morgen zurückstellen"

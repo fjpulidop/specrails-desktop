@@ -242,6 +242,17 @@
     "youSaid": "Vous avez dit : « {{words}} »",
     "notStarted": "C’est enregistré, mais la construction n’a pas pu démarrer : {{reason}}",
     "noPlace": "Tous les rails sont occupés ({{running}} sur {{most}}). La construction démarrera dès qu’un rail se libérera",
+    "lapsed": {
+      "strip": "« {{action}} » est resté sans suite",
+      "changed": "« {{action}} » est resté sans suite : il a changé depuis. Relisez-le avant de continuer",
+      "marks_one": "« {{action}} » est resté sans suite : Auto Check changerait encore un point. Appuyez de nouveau pour continuer tel quel",
+      "marks_other": "« {{action}} » est resté sans suite : Auto Check changerait encore {{count}} points. Appuyez de nouveau pour continuer tel quel",
+      "asks": "« {{action}} » est resté sans suite : il a une question pour vous. Répondez-y, puis appuyez de nouveau",
+      "unread": "« {{action}} » est resté sans suite : il n’a pas pu être lu. Appuyez de nouveau pour le faire relire",
+      "decide": "« {{action}} » est resté sans suite : il y a quelque chose à décider avant le démarrage. Appuyez de nouveau pour le voir",
+      "building": "« {{action}} » est resté sans suite : cette mission construit une autre Spec. Livrez-la d’abord, ou laissez celui-ci se construire seul",
+      "refused": "« {{action}} » est resté sans suite : {{reason}}"
+    },
     "step": {
       "name": "Étape {{step}}",
       "waits": "Ses derniers critères s’écrivent plus tard : {{text}}",

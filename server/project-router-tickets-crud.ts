@@ -12,21 +12,25 @@ import { normalizeSpecTitle, specDescriptionError } from './modules/specs/runtim
 import { ticketList } from './modules/specs/runtime/ticket-list'
 import { readStore, mutateStore, isValidStatus, isValidPriority, validatePriorityForStatus, priorityProblem, clampShortSummary, normalizeRegressionOfMetadata, type Ticket } from './modules/specs/runtime/ticket-store'
 import type { TicketCreatedMessage, TicketUpdatedMessage, TicketDeletedMessage, LocalTicket } from './types'
-import { SpecRecordError } from './modules/specs/domain/spec-record'
+import { SpecRecordError, refuse, type BoardStatus } from './modules/specs/domain/spec-record'
 import { cardMoveFollows, type SpecRecordsEnv } from './modules/specs/runtime/spec-records'
 import { projectHomeDir } from './install-config-path'
 import { formatDescriptionWithCriteria } from './project-router-helpers'
-import { createRepositoryScope, moveItsSpec, refusedElsewhere, requireTicketIdParam } from './project-router-tickets-shared'
+import { ENDS, createRepositoryScope, moveItsSpec, refusedElsewhere, requireTicketIdParam } from './project-router-tickets-shared'
 import { trashTicket } from './project-router-tickets-trash'
 import { ownershipOf } from './modules/cloud-profiles/runtime/binding'
 import type { ProjectRoutesDeps } from './project-router-helpers'
-import { changeAuthor } from './caller'
+import { callerOf, changeAuthor } from './caller'
+import { onlyIfTheyAsk } from './person-words'
+import { readSpecRecord } from './modules/specs/runtime/spec-record-store'
 
 /** The client's Undo window (8 s) plus margin: outbound Jira writes of undoable edits wait this long. */
 const UNDO_WINDOW_HOLD_MS = 10_000
+/** What a card shows of its Spec, for one that has a record. */
+const OF_ITS_SPEC = ['title', 'description', 'acceptanceCriteria', 'short_summary', 'nonGoals', 'intent', 'repositoryIds']
 
 export function registerTicketCrudRoutes(deps: ProjectRoutesDeps): void {
-  const { router, ctx, ticketPath } = deps
+  const { router, ctx, ticketPath, registry } = deps
   const repositoryScope = createRepositoryScope(ctx)
 
   // GET /:projectId/tickets — List all tickets with optional filters
@@ -178,11 +182,18 @@ export function registerTicketCrudRoutes(deps: ProjectRoutesDeps): void {
       // the Spec (discard, close, restore), and then the Spec moves the card, or it is refused.
       const specEnv: SpecRecordsEnv = { projectHome: projectHomeDir(ctx(req).project.slug), ticketStorePath: filePath, onStateMoved: specStateEffects(ctx(req)), ownership: ownershipOf(ctx(req).project.id) }
       let specFollows = false
-      if (status !== undefined) {
-        try { specFollows = cardMoveFollows(specEnv, Number(ticketId), status) } catch (error) {
-          if (error instanceof SpecRecordError) { res.status(409).json({ error: error.code, detail: error.message }); return }
-          throw error
+      try {
+        if (OF_ITS_SPEC.some(field => req.body?.[field] !== undefined) && callerOf(req).kind === 'agent' && readSpecRecord(specEnv.projectHome, Number(ticketId))) {
+          refuse('person-only', 'What a Spec says is not changed on its card, where the person would not see it: specrails_mission(intent) while it is an Intent, specrails_mission(amend) once it is being built.')
         }
+        if (status !== undefined) {
+          specFollows = cardMoveFollows(specEnv, Number(ticketId), status)
+          const ends = ENDS[status as BoardStatus]
+          if (ends) onlyIfTheyAsk(registry.desktopDb, specEnv, req, req.body?.words, `${ends} #${ticketId}`)
+        }
+      } catch (error) {
+        if (error instanceof SpecRecordError) { res.status(409).json({ error: error.code, detail: error.message }); return }
+        throw error
       }
       let updated: Ticket | undefined
       let validationError: string | null = null
@@ -280,6 +291,7 @@ export function registerTicketCrudRoutes(deps: ProjectRoutesDeps): void {
     const ticketId = requireTicketIdParam(req, res)
     if (ticketId === null || refusedElsewhere(ctx(req).project.id, ticketId, res)) return
     try {
+      onlyIfTheyAsk(registry.desktopDb, { projectHome: projectHomeDir(ctx(req).project.slug), ticketStorePath: ticketPath(req) }, req, req.body?.words, `delete #${ticketId}`)
       const result = trashTicket(deps, req, Number(ticketId))
       if (!result) {
         res.status(404).json({ error: 'Ticket not found' }); return
@@ -300,6 +312,7 @@ export function registerTicketCrudRoutes(deps: ProjectRoutesDeps): void {
       broadcast(msg)
       res.json({ ok: true, revision: result.revision, restorable: true })
     } catch (err) {
+      if (err instanceof SpecRecordError) { res.status(409).json({ error: err.code, detail: err.message }); return }
       console.error('[project-router] ticket delete error:', err)
       res.status(500).json({ error: 'Failed to delete ticket' })
     }

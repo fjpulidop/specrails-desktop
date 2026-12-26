@@ -15,12 +15,14 @@ import { readNow, saveIntent, type ReadingPorts } from './modules/harness/runtim
 import { missionOf, presentIntent, standingOf, type IntentStanding, type Presented } from './modules/harness/runtime/intent-service'
 import { sketchOf } from './modules/harness/runtime/intent-sketch'
 import { presentPlanStep } from './modules/harness/runtime/plan-service'
-import { answersFrom, personSaid } from './modules/missions/runtime/person-messages'
+import { onlyAsks } from './modules/missions/domain/person-yes'
+import { answersFrom, personSaid, wholeMessage } from './modules/missions/runtime/person-messages'
 import type { DefineInput } from './modules/specs/domain/intent-card'
 import type { SpecChain } from './modules/specs/domain/spec-chain'
 import type { Said, SpecRecord } from './modules/specs/domain/spec-record'
 import { arrivalOf } from './modules/specs/runtime/spec-record-store'
 import { loadSpec, type SpecChange, type SpecRecordsEnv } from './modules/specs/runtime/spec-records'
+import { typedOnCard } from './person-words'
 import type { ProjectRoutesDeps } from './project-router-helpers'
 import { getProjectRepositories } from './project-repositories'
 import { buildEnvOf } from './project-router-tickets-build'
@@ -43,14 +45,16 @@ export function readingPortsOf({ ctx, registry }: ProjectRoutesDeps, req: Reques
 export function registerDefiningRoutes(deps: ProjectRoutesDeps, { envOf, view }: RecordRoutes): void {
   const { router, ctx, ticketPath, registry } = deps
   const standing = (req: Request, { record, missing, marks, read, usage }: IntentStanding) => ({ ...view(req, record, true), missing, marks, read, ...(usage ? { usage } : {}) })
-  /** The person's words that a call of their mission's agent brings, when they wrote them after an Intent was last put in front of them, and which Intents are not of that mission. */
+  /** The person's words that a call of their mission's agent brings, when they wrote them after an Intent was last put in front of them, or on its card, and which Intents are not of that mission. */
   const wordsIn = (req: Request, words: unknown): Pick<PresentedFrom, 'said' | 'isOutside'> => {
     const caller = callerOf(req), mission = caller.kind === 'agent' ? caller.mission : null, env = envOf(req)
     const isOutside = (record: SpecRecord): boolean => !mission || (missionOf(env, record) ?? mission) !== mission
     if (typeof words !== 'string' || !words.trim() || !mission) return { isOutside }
     return { isOutside, said: (record): Said | null => {
       const arrived = arrivalOf(env.projectHome, record.id), since = Math.max(answersFrom(record.wordedAt!), arrived ? Date.parse(arrived) : 0)
-      return personSaid(registry.desktopDb, mission, since, words)
+      const said = personSaid(registry.desktopDb, mission, since, words)
+      // A question asks for no change: what is written after it is the agent's own.
+      return said ? onlyAsks(wholeMessage(registry.desktopDb, said)) ? null : said : typedOnCard(env, record, words)
     } }
   }
   const picturesOf = (conversationId: string | undefined): NonNullable<SpecRecord['pictures']> => conversationId === undefined ? [] : [...new Set(listAgentMessages(registry.desktopDb, conversationId).flatMap(message => message.role === 'user' ? message.attachment_ids : []))].flatMap(id => {

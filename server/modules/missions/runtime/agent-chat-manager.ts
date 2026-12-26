@@ -28,7 +28,7 @@ import { recordAgentInvocation, type AgentInvocationStatus, type AgentInvocation
 import { ensureAgentConversationCwd, ensureAgentCwd, ensureAgentProjectCwd } from './agent-cwd-manager'
 import { resolveAgentInstructions } from '../../agent-instructions'
 import { readProjectAgentInstructions } from '../../agent-instructions/adapters/file-store'
-import { appLanguageNote, buildOperatorSystemPrompt, instructionsBlock, normalizeAppLanguage, providerLoadsOperatorCore } from './agent-operator-prompt'
+import { OPENING_NOTE, appLanguageNote, buildOperatorSystemPrompt, instructionsBlock, normalizeAppLanguage, providerLoadsOperatorCore } from './agent-operator-prompt'
 import { missionReadOnlyGap, missionSpawnPolicy } from './mission-tool-policy'
 import { followProcessTurn } from './process-turn'
 import { imageImporter, keepOpenPiece, saidInTurn } from './turn-transcript'
@@ -1647,7 +1647,9 @@ export class AgentChatManager {
     const telemetry = flowTurn ? this._intentTelemetry(conversation, flowTurn) : null
     // The snapshot this turn carries: in full, or a pointer to the one the provider session already holds.
     let snapshotTurn: { session: string | null; core: boolean; unchanged: boolean; usedTokens: number | null } = { session: null, core: false, unchanged: false, usedTokens: null }
-    const promptFor = (snapshot: string, goesOn: boolean): string => [contextPrefix, snapshot, flowBriefing(goesOn), openPlan, telemetry, userWithAttachments].filter(Boolean).join('\n\n')
+    // What Specrails writes on its own asks for work, and nobody is waiting for a first word.
+    const opening = flowTurn || isAutomaticTurn(options) ? '' : OPENING_NOTE
+    const promptFor = (snapshot: string, goesOn: boolean): string => [contextPrefix, snapshot, flowBriefing(goesOn), openPlan, telemetry, opening, userWithAttachments].filter(Boolean).join('\n\n')
     // The person's instructions ride after the core (mission) and after the Intent persona; read per
     // turn so an edit applies next turn. A pinned project's own instructions replace the app-wide ones.
     const instructions = this._agentInstructions(conversation.pinned_project_id)

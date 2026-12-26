@@ -15,6 +15,7 @@ import { agreementStore, isWaiting, newPress, pressedOn } from '../../lib/agreem
 import { cardDrafts, fieldOf } from '../../lib/card-drafts'
 import { firstBuild } from '../../lib/first-build'
 import { asAgreed, cardParts, firstUnanswered, ofQuestion, planSays, seenNow, stopsAll, unanswered, withRecommended, type AskedQuestion, type CardSays } from '../../lib/intent-card'
+import { lapsedWords } from '../../lib/lapsed-yes'
 import { specApi, type AgreeNeeds } from '../../lib/spec-record-api'
 import { carefulOf, intentGaps, isAskedByThem, openMarks, type AgreedNext, type PlanView, type SpecChain, type SpecRecord } from '../../lib/spec-record'
 import { Fold, FreshMark, Part } from '../intent-card/card-parts'
@@ -24,6 +25,7 @@ import { isBeingWritten, NOT_SAVED, UNKNOWN } from '../intent-card/IntentCard'
 import { whereToWrite } from '../intent-card/missing'
 import { freshOf, isLeftBy, useFreshOrder, useInFront, type Fresh } from '../intent-card/use-fresh-parts'
 import { useGoTo, useKeepFocus, useSeek, whereItChanged } from '../intent-card/use-go-to'
+import { useLapsed } from '../intent-card/use-lapsed'
 import { useQuestionPlaces } from '../intent-card/use-question-places'
 import { useCommandConsent } from '../spec-panel/CommandsElsewhere'
 import { useSpecAction, useTellNeeds } from '../spec-panel/spec-actions'
@@ -113,10 +115,12 @@ export function PlanCard({ projectId, chain, onOpenSpec }: { projectId: string; 
   askConsent.current = consent.ask
   const stands = useRef({ marked: [] as number[], ids: [] as number[] })
   stands.current = { marked: records.filter((record) => openMarks(record).length > 0).map(({ id }) => id), ids: records.map(({ id }) => id) }
+  const { lapsed, stopped } = useLapsed(agreement, chain), isAllHere = known.length === intents.length, isMarked = marksLeft > 0
   useEffect(() => {
-    if (agreement?.state === 'changed') goTo(whereItChanged(agreement))
-    if (agreement?.state === 'marks') show(stands.current.marked, '[data-testid="spec-intent-fold-check"]')
-  }, [agreement, goTo, show])
+    if (!isAllHere) return
+    if (stopped?.state === 'changed') goTo(whereItChanged(stopped))
+    if (stopped?.state === 'marks' && isMarked) show(stands.current.marked, '[data-testid="spec-intent-fold-check"]')
+  }, [stopped, isAllHere, isMarked, goTo, show])
   useEffect(() => {
     if (agreement?.state !== 'decide' || !agreementStore.isFor(by, agreement.by, inFront)) return
     // The card where they pressed is gone: this one takes it, and nobody else asks.
@@ -167,7 +171,8 @@ export function PlanCard({ projectId, chain, onOpenSpec }: { projectId: string; 
     : own[0]?.gaps[0] ? { why: own[0].gaps.map((gap) => t('history.withFields', { what: t('card.step.name', { step: own[0]!.step }), fields: t(`intent.gap.${gap}`) })).join(' '), go: () => show([own[0]!.id], `[data-spec-id="${own[0]!.id}"] ${whereToWrite(own[0]!.gaps[0]!)}`) }
     : own[0] ? { why: t('card.off.asks', { count: own[0].asks }), go: () => goTo(`[data-step="${own[0]!.id}"] [data-testid="spec-intent-question"][data-position="${own[0]!.first}"] :is(button, textarea)`) } : undefined
   const unplaced = records.find(({ id }) => draftsOf(id).unplaced.length > 0)
-  const notice: Notice | undefined = agreement?.state === 'changed' ? { text: changedWords(t, agreement), go: () => goTo(whereItChanged(agreement)) }
+  const notice: Notice | undefined = lapsed ? { text: lapsedWords(t, lapsed, marksLeft, true), go: stopped?.state === 'marks' ? () => show(stands.current.marked, '[data-testid="spec-intent-fold-check"]') : stopped ? () => goTo(whereItChanged(stopped)) : lapsed.why === 'asks' ? off?.go ?? whatElse?.go : undefined }
+    : agreement?.state === 'changed' ? { text: changedWords(t, agreement), go: () => goTo(whereItChanged(agreement)) }
     : unplaced ? { text: t('card.unplaced.where'), go: () => goTo(`[data-spec-id="${unplaced.id}"] [data-testid="spec-intent-unplaced"]`) }
     : records.some(({ id }) => draftsOf(id).stale) ? { text: t('card.changedSince') }
     : agreement?.state === 'unwritten' && !isUnsaved ? { text: t('card.notWritten') }
@@ -215,7 +220,7 @@ export function PlanCard({ projectId, chain, onOpenSpec }: { projectId: string; 
         {chain.members.map((member, index) => { const place = placeOf(member.id); return member.state === 'intent' ? (
           <PlanStep key={member.id} projectId={projectId} specId={member.id} step={index + 1} place={place} planId={chain.id} title={member.title || t('untitled')} root={root} inFront={inFront}
             places={placesOf(member.id)} begins={member.id === starts} asked={asked} open={open.has(member.id)} onToggle={() => toggle(member.id)}
-            first={firstOf(member.id)} showMarks={agreement?.state === 'marks' && stands.current.marked.includes(member.id)} alike={alike} readOnly={readOnly}
+            first={firstOf(member.id)} showMarks={stopped?.state === 'marks' && stands.current.marked.includes(member.id)} alike={alike} readOnly={readOnly}
             actions={changes.ofMember(index)} busy={busy !== null} steps={steps} />
         ) : (
           <li key={member.id} className="flex min-w-0 items-start py-1.5" data-testid="plan-step" data-spec-id={member.id} data-spec-state={member.state}>

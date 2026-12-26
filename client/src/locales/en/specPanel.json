@@ -242,6 +242,17 @@
     "youSaid": "You said: “{{words}}”",
     "notStarted": "It is saved, but it could not start: {{reason}}",
     "noPlace": "Every rail is busy ({{running}} of {{most}}). It will start when one is free",
+    "lapsed": {
+      "strip": "“{{action}}” did not go ahead",
+      "changed": "“{{action}}” did not go ahead: it has changed since. Read it again before you go on",
+      "marks_one": "“{{action}}” did not go ahead: Auto Check would still change one thing. Press again to go on with it as it is",
+      "marks_other": "“{{action}}” did not go ahead: Auto Check would still change {{count}} things. Press again to go on with it as it is",
+      "asks": "“{{action}}” did not go ahead: it has a question for you. Answer it and press again",
+      "unread": "“{{action}}” did not go ahead: it could not be read. Press again to have it read once more",
+      "decide": "“{{action}}” did not go ahead: there is something to decide before it can start. Press again and you will see it",
+      "building": "“{{action}}” did not go ahead: this mission is building another Spec. Deliver that one first, or leave this one to build alone",
+      "refused": "“{{action}}” did not go ahead: {{reason}}"
+    },
     "step": {
       "name": "Step {{step}}",
       "waits": "Its last criteria are written later: {{text}}",

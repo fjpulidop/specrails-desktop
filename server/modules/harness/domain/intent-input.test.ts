@@ -53,7 +53,7 @@ describe('what an agent sends of an Intent', () => {
     expect(stored({ later: [...Array.from({ length: CARD_LIMITS.later }, (_, index) => `Step ${index}`), 'One more'] }).later).toHaveLength(CARD_LIMITS.later)
     expect(stored({ later: long(900) }).later![0]!.length).toBeLessThanOrEqual(CARD_LIMITS.laterLine)
     // More than a list holds is work for several Specs.
-    expect(fit({ criteria: Array.from({ length: SPEC_LIMITS.criteria + 1 }, (_, index) => ({ text: `Case ${index}.` })) }).left).toEqual([expect.stringContaining('Work this big is a plan of several steps.')])
+    expect(fit({ criteria: Array.from({ length: SPEC_LIMITS.criteria + 1 }, (_, index) => ({ text: `Case ${index}.` })) }).left).toEqual([expect.stringContaining('this one is the first of them, and `later` says the rest')])
   })
 
   it('takes a path the way the project has it, and does not believe one that is not there', () => {

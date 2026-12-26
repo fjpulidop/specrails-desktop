@@ -46,6 +46,14 @@ export function projectElsewhere(ref: Ref, status: CanonicalStatus, there: Elsew
   }
 }
 
+/** The refusals of a yes that have words of their own. */
+const REFUSED = ['no-repository', 'being-built', 'auto-checking', 'to-decide']
+interface Lapsed { why: string; at: string; reason?: string; code?: string }
+/** Their yes waited to be read and did not go ahead: why, and what they can do. */
+function holdLapsed({ why, reason, code, at }: Lapsed, asks = false): HoldDraft {
+  return { kind: asks ? 'question' : 'intent', code: 'lapsed', reasonKey: why === 'refused' && code && REFUSED.includes(code) ? `specs.refused.agree.${code}` : `inbox.hold.lapsed_${why}`, params: { reason: reason ?? '' }, since: at }
+}
+
 /**
  * An Intent, as its card stands (`summary.intent`): the person says yes to it, with its building or without. What only
  * they can answer goes first, and while Auto Check settles it nothing else can be done. What another place offers of the
@@ -62,21 +70,22 @@ export function projectIntent(ref: Ref, summary: Record<string, unknown>, asked?
 }
 
 /** The same of a plan that is still to be agreed to: one yes for all its Specs. Built with them it starts with its first one (`first`), so what the others ask can wait. */
-export function projectPlan(project: string, chain: { id: string; intent?: { stage?: string; first?: { stage?: string } } }, isChecking: boolean): Pick<Projected, 'offers' | 'recommended'> {
+export function projectPlan(project: string, chain: { id: string; intent?: { stage?: string; first?: { stage?: string } }; lapsed?: Lapsed | null }, isChecking: boolean): Pick<Projected, 'hold' | 'offers' | 'recommended'> {
   const offer = (id: string, options: Record<string, unknown>): OfferDraft => ({ id, labelKey: `specs.offer.${id.replace('.', '_')}`, call: { tool: SPECS, args: { action: 'record', project, options: { ...options, chain: chain.id } } } })
   if (isChecking) return { offers: [offer('stop_auto_check', { op: 'stop_auto_check_chain' })] }
   const autoCheck = offer('auto_check', { op: 'auto_check_chain' }), agree = (then: string): OfferDraft => offer(`agree.${then}`, { op: 'agree_chain', then }), { stage, first } = chain.intent ?? {}
-  if (stage === 'incomplete' || (stage === 'asks' && (!first || first.stage === 'asks' || first.stage === 'incomplete'))) return { offers: [autoCheck] }
-  return { offers: [agree('live'), ...(stage === 'asks' ? [] : [agree('alone'), agree('save')]), autoCheck], recommended: 'agree.live' }
+  const hold = chain.lapsed ? { hold: holdLapsed(chain.lapsed, stage === 'asks') } : {}
+  if (stage === 'incomplete' || (stage === 'asks' && (!first || first.stage === 'asks' || first.stage === 'incomplete'))) return { ...hold, offers: [autoCheck] }
+  return { ...hold, offers: [agree('live'), ...(stage === 'asks' ? [] : [agree('alone'), agree('save')]), autoCheck], recommended: 'agree.live' }
 }
 
 /** An Intent, or a plan of them, that waits for the person: their yes, or first what only they can answer, that `step` asks. */
 export function projectWaitingIntent(project: string, item: Pick<InboxItem, 'action' | 'subjectId' | 'at'> & { intent: NonNullable<InboxItem['intent']> }, step: Ref): Projected {
-  const { stage, asks, first, starts } = item.intent, isPlan = item.action === 'open-chain', intent = { stage, ...(starts ? { first: { stage: starts } } : {}) }
+  const { stage, asks, first, starts, lapsed } = item.intent, isPlan = item.action === 'open-chain', intent = { stage, ...(starts ? { first: { stage: starts } } : {}) }
   const own = projectIntent(step, { intent }, first && { question: first.question, asked: first.asked }), plan = isPlan ? projectPlan(project, { id: item.subjectId, intent }, false) : null
   return {
     status: 'needs_you',
-    hold: asks ? { kind: 'question', reasonKey: `inbox.hold.intent_question${asks === 1 ? '' : 's'}`, params: { count: asks }, since: item.at } : { kind: 'intent', reasonKey: `inbox.hold.${stage === 'failed' ? 'intent_failed' : isPlan ? 'plan_ready' : 'intent_ready'}`, since: item.at },
+    hold: lapsed ? holdLapsed(lapsed, asks > 0) : asks ? { kind: 'question', reasonKey: `inbox.hold.intent_question${asks === 1 ? '' : 's'}`, params: { count: asks }, since: item.at } : { kind: 'intent', reasonKey: `inbox.hold.${stage === 'failed' ? 'intent_failed' : isPlan ? 'plan_ready' : 'intent_ready'}`, since: item.at },
     offers: [...(plan ? [...own.offers.filter(offer => offer.id === 'answer'), ...plan.offers] : own.offers), open(step)],
     recommended: asks ? own.recommended : plan?.recommended ?? own.recommended,
   }
@@ -126,15 +135,18 @@ export function projectSpec(ref: Ref, summary: Row, ticket: Row = {}, there: Els
     return { ...projected, versionFacts }
   }
   const offers: OfferDraft[] = []
-  let recommended: string | null = null
+  let recommended: string | null = null, hold: HoldDraft | undefined
   switch (state) {
     case 'intent': {
-      const intent = projectIntent(ref, summary)
+      const intent = projectIntent(ref, summary), lapsed = asRecord(summary.lapsed)
+      if (typeof lapsed.why === 'string') hold = holdLapsed(lapsed as unknown as Lapsed, asRecord(summary.intent).stage === 'asks')
       offers.push(...intent.offers)
       recommended = intent.recommended ?? null
       break
     }
     case 'saved':
+      // Its building is being started already.
+      if (summary.starting) break
       offers.push({ id: 'build.alone', labelKey: 'core.offer.spec.build_alone', call: record(ref, { op: 'start', mode: 'alone' }) })
       offers.push({ id: 'discard', labelKey: 'core.offer.spec.discard', call: record(ref, { op: 'discard' }) })
       break
@@ -152,7 +164,7 @@ export function projectSpec(ref: Ref, summary: Row, ticket: Row = {}, there: Els
   // What they agreed to can still be taken back.
   if (summary.undoable === true) offers.push({ id: 'undo', labelKey: 'specs.offer.undo', call: record(ref, { op: 'undo' }) })
   offers.push(open(ref))
-  return { status: statusFromSpecState(state), offers, recommended: recommended ?? 'open', versionFacts }
+  return { status: statusFromSpecState(state === 'saved' && summary.starting ? 'building' : state), ...(hold ? { hold } : {}), offers, recommended: recommended ?? 'open', versionFacts: hold ? { ...versionFacts, l: hold.since } : versionFacts }
 }
 
 /** An amendment that waits: the person accepts it or says no. */
