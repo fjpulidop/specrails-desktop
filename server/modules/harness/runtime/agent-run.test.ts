@@ -57,6 +57,15 @@ describe('one agent, one task, one answer', () => {
     await expect(runAgentOnce(down.host, request())).rejects.toThrow(/session host is not available/)
   })
 
+  it('says what was not there when that passes, and nothing when nobody knows it', async () => {
+    const needs = (op: ProjectionOp) => runAgentOnce(fakeHost([op]).host, request()).then(() => 'answered', (error: HarnessFailure) => error.needs)
+    const spent = "You've hit your usage limit · resets 3pm"
+    expect(await needs(closedOp({ status: 'failed', error: spent }))).toEqual({ of: 'claude', why: 'quota', said: spent })
+    expect(await needs(closedOp({ status: 'failed', error: 'No answer', failure: { kind: 'provider_unavailable', network: true } }))).toMatchObject({ why: 'network' })
+    expect(await needs({ kind: 'session.closed', reason: 'host_restart' } as ProjectionOp)).toMatchObject({ why: 'provider' })
+    expect(await needs(closedOp({ status: 'failed', error: 'The model does not exist' }))).toBeUndefined()
+  })
+
   it('stops waiting at its limit, and when it is cancelled', async () => {
     const silent = fakeHost([])
     await expect(runAgentOnce(silent.host, request({ timeoutMs: 20 }))).rejects.toThrow(/did not answer/)

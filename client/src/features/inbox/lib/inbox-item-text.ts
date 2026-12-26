@@ -32,8 +32,10 @@ function kindLabelOf(item: InboxItem, t: Translate): string {
   }
 }
 
+export const inboxItemTitle = (item: InboxItem, t: Translate): string => item.untitled ? String(t('agent:untitled')) : item.title
+
 export function inboxItemText(item: InboxItem, t: Translate): InboxItemText {
-  const kindLabel = kindLabelOf(item, t)
+  const kindLabel = kindLabelOf(item, t), title = inboxItemTitle(item, t)
   const limit = item.limit
   if (limit) {
     return {
@@ -42,10 +44,10 @@ export function inboxItemText(item: InboxItem, t: Translate): InboxItemText {
       detail: String(t('inbox:cap.detail', { spent: formatUsd(limit.spentUsd), budget: formatUsd(limit.limitUsd) })),
     }
   }
-  if (item.kind === 'abandoned' && item.computer) return { title: item.title, kindLabel, detail: String(t('inbox:abandoned', { computer: item.computer })) }
-  if (item.start) return { title: item.title, kindLabel, detail: notStartedWords(t as TFunction<never>, item.start) }
-  if (item.stop) return { title: item.title, kindLabel, detail: stopReason(t as TFunction<never>, item.stop) }
+  if (item.kind === 'abandoned' && item.computer) return { title, kindLabel, detail: String(t('inbox:abandoned', { computer: item.computer })) }
+  if (item.start) return { title, kindLabel, detail: notStartedWords(t as TFunction<never>, item.start) }
+  if (item.stop) return { title, kindLabel, detail: stopReason(t as TFunction<never>, item.stop) }
   const chain = item.chain
   const progress = chain && chain.total > 0 ? String(t('inbox:chain.specs', { done: Math.min(chain.done, chain.total), total: chain.total })) : null
-  return { title: item.title, kindLabel, detail: item.detail ? reasonWords(t as TFunction<never>, item.detail) : progress }
+  return { title, kindLabel, detail: item.detail ? reasonWords(t as TFunction<never>, item.detail) : progress }
 }

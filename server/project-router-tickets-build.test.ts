@@ -43,6 +43,7 @@ import { setHarnessConversationFacts, setHarnessSessionHost } from './modules/ha
 import { loadSpec, changeSpec } from './modules/specs/runtime/spec-records'
 import { markDelivered, stopBuilding } from './modules/specs/domain/spec-record'
 import { projectHomeDir } from './install-config-path'
+import { HarnessFailure } from './modules/harness/runtime/harness-failure'
 import { endOfJob, runningJob, specJobs } from './modules/harness/runtime/running-jobs'
 import { callerMark } from './caller'
 import { bindProjectOwnership } from './modules/cloud-profiles/runtime/binding'
@@ -257,8 +258,12 @@ describe('building a Spec', () => {
     verifyMock.mockRejectedValueOnce(new Error('spawn node ENOENT'))
     const failed = await request(app).post(`${api}/tickets/${id}/build/verify`).send({})
     expect(failed.status).toBe(502)
-    expect(failed.body).toMatchObject({ error: 'specrails_failure' })
+    expect(failed.body).toEqual({ error: 'specrails_failure', detail: 'spawn node ENOENT' })
     expect((await request(app).post(`${api}/tickets/999/build/verify`).send({})).status).toBe(404)
+    // Neither did it fail when what it needed was not there: whoever shows it says so in their own words.
+    deliverMock.mockRejectedValueOnce(new HarnessFailure("The agent's turn ended as failed: usage limit", undefined, { of: 'claude', why: 'quota', said: 'usage limit' }))
+    const away = await request(app).post(`${api}/tickets/${id}/build/deliver`).send({})
+    expect([away.status, away.body]).toEqual([502, { error: 'specrails_failure', detail: "The agent's turn ended as failed: usage limit", away: { of: 'claude', why: 'quota' } }])
   })
 
   it('reads the project’s own checks from its settings, and none when there are no settings', () => {

@@ -93,10 +93,18 @@ export function refusedElsewhere(projectId: string, ticketId: string, res: Respo
   }
 }
 
+/**
+ * A failure of Specrails itself, as every route of a Spec answers it. `away`: neither did Specrails fail, but what it needed (`of`:
+ * an engine, or git) was not there, and `why`. The same can be done later, and the window says so in the person's words.
+ */
+export function answerHarnessFailure(res: Response, { message, needs }: HarnessFailure): void {
+  res.status(502).json({ error: 'specrails_failure', detail: message, ...(needs ? { away: { of: needs.of, why: needs.why } } : {}) })
+}
+
 /** Why a Spec could not be read or changed, as every route of its record answers it. */
 export function specFailure(res: Response, error: unknown, what: string): void {
   if (error instanceof SpecNotFoundError) { res.status(404).json({ error: 'spec_not_found' }); return }
-  if (error instanceof HarnessFailure) { res.status(502).json({ error: 'specrails_failure', detail: error.message }); return }
+  if (error instanceof HarnessFailure) { answerHarnessFailure(res, error); return }
   if (error instanceof SpecRecordError || error instanceof SpecChainError) {
     // `needs`: what the person has to decide first, for whoever shows it to ask them.
     res.status(error.code.startsWith('unknown') ? 404 : 409).json({ error: error.code, detail: error.message, ...(error.details ? { details: error.details } : {}), ...(error instanceof ToDecideError ? { needs: error.needs } : {}) })

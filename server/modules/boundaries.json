@@ -1606,6 +1606,7 @@
         "./spec-workspace"
       ],
       "runtime/agent-run.ts": [
+        "../../../turn-failure",
         "../../agent-sessions",
         "./harness-failure",
         "crypto"

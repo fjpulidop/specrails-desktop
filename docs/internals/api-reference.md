@@ -350,7 +350,9 @@ builds (through `specrails_mission`), except `build/start`, which is the
 person's. `agree` and `undo` also take `{ words }` instead of `seen`: what the
 person wrote in the mission whose agent makes the call, copied. They are looked
 for there (`server/person-words.ts`), and without them it is `403 person-only`. Answers: `200` done; `404`/`409` refused with a reason
-(`{ error, detail }`); `502 specrails_failure` when Specrails itself failed.
+(`{ error, detail }`); `502 specrails_failure` when Specrails itself failed, with
+`away: { of, why }` when neither did it: what it needed (`of`: an engine, or git) was
+not there, and the same can be done later.
 
 | Method | Path | What |
 |---|---|---|

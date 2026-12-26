@@ -379,6 +379,12 @@ describe('a Spec that is being built, in the panel', () => {
     await waitFor(() => expect(notifyError).toHaveBeenCalledWith('That could not be done', expect.objectContaining({ detail: 'Specrails is not answering. Try again.' })))
   })
 
+  it('says that it was the provider, and not Specrails, that could not do its part of a delivery', async () => {
+    await panel(building({}, { gaps: [] }), (call) => call.path.endsWith('/build/deliver') ? { status: 502, body: { error: 'specrails_failure', detail: "The agent's turn ended as failed: usage limit", away: { of: 'claude', why: 'quota' } } } : undefined)
+    fireEvent.click(screen.getAllByTestId('spec-deliver').at(-1)!)
+    await waitFor(() => expect(notifyError).toHaveBeenCalledWith('That could not be done', expect.objectContaining({ detail: 'Nothing you did caused it. The provider’s usage limit is used up.' })))
+  })
+
   it('says why it was not delivered in the person’s words, not in the ones its agent reads', async () => {
     await panel(building({}, { gaps: [] }), (call) => call.path.endsWith('/build/deliver') ? { body: { delivered: false, step: 'verification', why: 'checks-fail', reason: 'The verification does not pass: something fails because of the change.' } } : undefined)
     fireEvent.click(screen.getAllByTestId('spec-deliver').at(-1)!)
