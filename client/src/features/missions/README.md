@@ -160,7 +160,10 @@ first word the id of the row that it becomes, so it is one element from then on:
   pure): working, writing or thinking, what is true now and not the last tool, with the time of the turn. It is there from the moment
   a message is sent until the last word is out.
 - **Following the end** ([`follow-end.ts`](lib/follow-end.ts), [`useFollowEnd`](hooks/useFollowEnd.ts)): the end stays in view, in the same
-  frame, until any gesture upwards; whoever is reading above is not moved, and a button says how many messages are new.
+  frame, until the person goes up, with whatever they do it and however little: the wheel, the keys, the bar, the focus, a search. Whoever
+  is reading above is not moved, and a button says how many messages are new. A text that comes whole and does not fit is read from its
+  beginning: it is followed only until its first line is at the top, and there it lets go ([`followed.ts`](lib/followed.ts), pure; its
+  cases are in [`followed-cases.json`](lib/__tests__/followed-cases.json), which Companion follows too).
 - **Screen readers** hear one region ([`MissionAnnouncements`](components/MissionAnnouncements.tsx)): that the agent works, each thing said
   once it is whole, and how the turn ended. The transcript is a `role="log"` that is not live.
 

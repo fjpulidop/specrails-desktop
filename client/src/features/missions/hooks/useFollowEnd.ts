@@ -1,12 +1,16 @@
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createFollowEnd, type FollowEnd } from '../lib/follow-end'
 import { readMissionScroll, saveMissionScroll } from '../lib/mission-view-state'
+import type { TranscriptItem } from '../lib/transcript-list'
+import { useLiveStore } from './useAgentLive'
 
 /**
  * The scroll of a conversation: it opens where it was left, or at its end, which it follows while it grows. Where it is
- * left is kept as it moves. `isDrawn`: what there is to scroll is there.
+ * left is kept as it moves. `items`: what is drawn of it, each in a child of the content that has its key.
  */
-export function useFollowEnd(conversationId: string | undefined, isDrawn: boolean) {
+export function useFollowEnd(conversationId: string | undefined, items: readonly TranscriptItem[]) {
+  const store = useLiveStore()
+  const isDrawn = items.length > 0
   const scrollRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
   // Read once: it moves as soon as there is something to scroll.
@@ -34,8 +38,21 @@ export function useFollowEnd(conversationId: string | undefined, isDrawn: boolea
       scroller.removeEventListener('scroll', save)
     }
   }, [follow, isDrawn, leftAt, conversationId])
-  // Something may go and something as tall come in its place: no height changes, but the browser may have made the scroll
-  // fit what there was in between.
+  useLayoutEffect(() => (store && conversationId ? store.subscribeId(conversationId, follow.look) : undefined), [store, conversationId, follow])
+  const newest = useRef<string | null>(null)
+  useLayoutEffect(() => {
+    const known = newest.current
+    newest.current = items[items.length - 1]?.key ?? null
+    const last = known === null || known === newest.current ? -1 : items.findIndex(({ key }) => key === known)
+    if (last < 0) return
+    const drawn = new Map([...contentRef.current?.children ?? []].map((element) => [(element as HTMLElement).dataset.row, element as HTMLElement]))
+    follow.arrived(items.slice(last + 1).flatMap(({ key, row }) => {
+      const element = drawn.get(key)
+      const text = row.role === 'assistant' ? () => ({ isWhole: store?.cameWhole(row.id) ?? true, isComing: store?.textOf(row.id) !== undefined }) : undefined
+      return element ? [{ element, text }] : []
+    }))
+  }, [items, follow, store])
+  // Before it is painted, whatever has changed, and once what has come is known.
   useLayoutEffect(() => { follow.settle() })
 
   return { scrollRef, contentRef, follow, isFollowing, isAway, leftAt }

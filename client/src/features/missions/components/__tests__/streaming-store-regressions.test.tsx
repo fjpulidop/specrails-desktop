@@ -4,7 +4,7 @@
  * interactive cards in old rows during a turn, the height of old rows and a restored
  * scroll, and optimistic rows surviving a background revalidation.
  */
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useEffect, type ReactNode } from 'react'
 import { render, cleanup, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -302,6 +302,70 @@ describe('the rows of a conversation', () => {
     watching.disconnect()
     const steps = [...new Set(seen)].filter((count) => count > 0)
     expect(steps).toEqual([24, 72, 120])
+  })
+})
+
+describe('a long answer', () => {
+  /** A window of 500 px, and each row as tall as the characters that are seen of it. */
+  function layOut() {
+    const log = document.querySelector<HTMLElement>('[role="log"]')!
+    const rows = () => [...log.querySelectorAll<HTMLElement>('[data-row]')]
+    const heightOf = (one: HTMLElement) => one.textContent!.length
+    const heightTo = (one: HTMLElement | null) => rows().slice(0, one ? rows().indexOf(one) : undefined).reduce((sum, other) => sum + heightOf(other), 0)
+    let top = 0
+    Object.defineProperties(log, {
+      clientHeight: { value: 500 },
+      scrollHeight: { get: () => Math.max(500, heightTo(null)) },
+      scrollTop: { get: () => Math.min(top, Math.max(0, heightTo(null) - 500)), set: (to: number) => { top = Math.max(0, Math.min(to, heightTo(null) - 500)) } },
+    })
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return new DOMRect(0, this.dataset.row ? heightTo(this) - log.scrollTop : 0, 800, 0)
+    })
+    const rowOf = (messageId: string) => log.querySelector<HTMLElement>(`[data-row="${messageId}"]`)!
+    return { log, topOf: (messageId: string) => heightTo(rowOf(messageId)), rest: () => log.scrollHeight - log.clientHeight - log.scrollTop }
+  }
+  const button = () => document.querySelector('[data-testid="agent-jump-to-latest"]')
+  const ANSWER = 'word '.repeat(200).trim()
+  async function open() {
+    state.transcripts.set('c1', longTranscript('c1', 40))
+    saveMissionScroll('c1', { top: 0, atBottom: true })
+    await boot(<AgentConversationView variant="inline" />)
+    await chatApi!.selectConversation('c1')
+    await until(() => document.querySelectorAll('[data-row]').length === 40)
+    return { ...layOut(), turn: turnEvents(wsHandler, 'c1') }
+  }
+  afterEach(() => { vi.restoreAllMocks() })
+
+  it('that comes whole leaves one at its first line, with the way to its end', async () => {
+    const { log, topOf, turn } = await open()
+    turn.say('First, the notes.', 'turn-1:1')
+    turn.close('turn-1:1')
+    turn.call('t1', 'Read', { kind: 'read' })
+    turn.result('t1', 'x', { kind: 'read' })
+    turn.closeWork()
+    turn.say(ANSWER, 'turn-1:2')
+    turn.close('turn-1:2')
+    turn.done()
+    await until(() => button() !== null)
+    expect(log.scrollTop).toBe(topOf('turn-1:2'))
+    await until(() => document.querySelector('[data-row="turn-1:2"]')!.textContent!.includes(ANSWER))
+    await tick(100)
+    expect(log.scrollTop).toBe(topOf('turn-1:2'))
+    expect(button()).toHaveAccessibleName('Go to the end')
+  })
+
+  it('that comes bit by bit is followed to its end', async () => {
+    const { rest, turn } = await open()
+    for (let at = 0; at < ANSWER.length; at += 40) {
+      turn.say(ANSWER.slice(at, at + 40))
+      await tick(45)
+    }
+    turn.close()
+    turn.done()
+    await until(() => document.querySelector('[data-row="turn-1:1"]')!.textContent!.includes(ANSWER))
+    await tick(100)
+    expect(rest()).toBe(0)
+    expect(button()).toBeNull()
   })
 })
 

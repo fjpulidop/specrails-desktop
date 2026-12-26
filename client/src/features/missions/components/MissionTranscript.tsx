@@ -115,7 +115,7 @@ export function MissionTranscript({ inline, elsewhere, answersWhileBusy, onPickO
     [isOpening, id, rows, turn, background, waiting, isStreaming, startedAt],
   )
 
-  const { scrollRef, contentRef, follow, isFollowing, isAway, leftAt } = useFollowEnd(id, items.length > 0)
+  const { scrollRef, contentRef, follow, isFollowing, isAway, leftAt } = useFollowEnd(id, items)
   const [known, setKnown] = useState<DrawnRows | null>(null)
   const lengthOf = (index: number): number => items[index]?.row.content.length ?? 0
   const drawn = known ?? (items.length > 0 ? openRows(items.length, leftAt === null ? null : (id && readMissionRows(id)) || ALL_ROWS, lengthOf) : null)
@@ -328,7 +328,7 @@ export function MissionTranscript({ inline, elsewhere, answersWhileBusy, onPickO
     const selectionId = isOpen || row.id.startsWith('local-') || row.id.startsWith('err-') ? undefined : row.id
     // The card stands in the place of a line that has nothing else to tell.
     return (
-      <div key={key} data-mission-message={selectionId} className={GAP[content === null && gap === 'work' ? 'piece' : gap]}>
+      <div key={key} data-row={key} data-mission-message={selectionId} className={GAP[content === null && gap === 'work' ? 'piece' : gap]}>
         {isNewHere && <NewSinceAwayDivider />}
         {row.source_message_id && row.role !== 'user' && !turnRowOf(row)
           ? <fieldset disabled className="min-w-0" aria-label={t('selection.inherited')}>{content}</fieldset>
@@ -357,7 +357,8 @@ export function MissionTranscript({ inline, elsewhere, answersWhileBusy, onPickO
           // What is news is said apart, whole (MissionAnnouncements): here text grows and rows mount while scrolling.
           aria-live="off"
           tabIndex={0}
-          className="min-h-0 flex-1 overflow-y-auto px-4 py-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-primary/50"
+          // While the end is followed, the browser holds nothing else in its place.
+          className={cn('min-h-0 flex-1 overflow-y-auto px-4 py-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-primary/50', isFollowing && '[overflow-anchor:none]')}
         >
           {committed.length === 0 && items.length === 0 && !isStreaming && (
             <div className="flex h-full flex-col items-center justify-center text-center text-muted-foreground">

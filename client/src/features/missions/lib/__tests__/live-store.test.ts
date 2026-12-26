@@ -67,6 +67,24 @@ describe('live store', () => {
       expect(store.textOf('a')).toBe('One two three four five six')
     })
 
+    it('knows which text came whole, while it is written and once it has its row', () => {
+      store.begin(M, AT)
+      // Whole: nothing of it was told before its row, or all of it came faster than it is written out.
+      store.hearRow(M, said('a', LONG))
+      store.hearText(M, text('b', 0, LONG))
+      expect(['a', 'b'].map(store.cameWhole)).toEqual([true, true])
+      store.hearRow(M, said('b', LONG))
+      store.hearText(M, text('c', 0, 'Bit by '))
+      vi.advanceTimersByTime(400)
+      store.hearText(M, text('c', 7, 'bit'))
+      expect(['b', 'c'].map(store.cameWhole)).toEqual([true, false])
+      store.hearRow(M, said('c', 'Bit by bit'))
+      expect(store.cameWhole('c')).toBe(false)
+      // Known from its middle on: nobody knows how it had come.
+      store.adopt(M, { live: running({ streamingText: LONG, turn: { id: 't1', origin: 'user', startedAt: AT, piece: { kind: 'said', id: 'd', startedAt: AT } } }) }, store.mark())
+      expect(store.cameWhole('d')).toBe(false)
+    })
+
     it('changes nothing for what comes late of a piece that has its row, or of a turn that is over', () => {
       store.begin(M, AT)
       store.hearText(M, text('a', 0, 'Hello'))

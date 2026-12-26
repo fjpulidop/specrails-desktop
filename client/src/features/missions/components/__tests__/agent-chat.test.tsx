@@ -1,5 +1,5 @@
 import { SPEC_DRAG_TYPE } from '../../lib/agent-spec-drag'
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, onTestFinished, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { StrictMode } from 'react'
@@ -1818,6 +1818,9 @@ describe('Mission conversation accessibility and navigation', () => {
     Object.defineProperty(log, 'clientHeight', { configurable: true, value: 200 })
     const top = { value: 0 }
     Object.defineProperty(log, 'scrollTop', { configurable: true, get: () => top.value, set: (value: number) => { top.value = Math.max(0, Math.min(800, value)) } })
+    // What comes is a line or two at its end.
+    const placed = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) { return { top: this === log ? 0 : 950 - top.value } as DOMRect })
+    onTestFinished(() => placed.mockRestore())
     // It opens at its end.
     act(() => { log.scrollTop = 800; fireEvent.scroll(log) })
     return { log, goUp: () => { fireEvent.wheel(log, { deltaY: -40 }); log.scrollTop = 300; fireEvent.scroll(log) } }

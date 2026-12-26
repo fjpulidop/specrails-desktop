@@ -16,6 +16,7 @@
  */
 import { parseTimestampMs } from '../../../lib/relative-time'
 import type { AgentLive, AgentLiveTurn, AgentMessage, AgentPendingMessage } from './agent-api'
+import { cameWhole } from './followed'
 import { statusAt, type MissionStatus, type TurnNews } from './mission-status'
 import { createTextFlow, type TextFlow } from './text-flow'
 import type { ToolCallView } from './tool-activity'
@@ -125,6 +126,8 @@ export interface LiveStore {
   showAll(id: string): void
   /** What is seen of a text that is open or coming out; undefined when it is out: its row has it. */
   textOf(pieceId: string): string | undefined
+  /** It came faster than it is written out, or all at once. */
+  cameWhole(pieceId: string): boolean
   /** The calls of a group that this window has seen; not all of them when it was opened in the middle. */
   callsOf(pieceId: string): readonly ToolCallView[]
 }
@@ -139,7 +142,13 @@ const RECENT_ROWS = 400
 const FRAME_FALLBACK_MS = 250
 const NO_CALLS: readonly ToolCallView[] = []
 
-interface GrowingText { text: string; ahead: Array<{ offset: number; text: string }> }
+interface GrowingText {
+  text: string
+  ahead: Array<{ offset: number; text: string }>
+  /** When its first words came, and its last ones. Of one that is known from its middle on, the first ones came long ago. */
+  since: number
+  last: number
+}
 
 /** Adds what is missing. What comes beyond a hole waits for what goes before it. */
 function add(growing: GrowingText, offset: number, delta: string): void {
@@ -191,6 +200,8 @@ export function createLiveStore({ isMotionReduced = () => false }: { isMotionRed
   const texts = new Map<string, GrowingText>()
   const calls = new Map<string, readonly ToolCallView[]>()
   const closed = new Set<string>()
+  /** Texts that came bit by bit and are closed. */
+  const flowed = new Set<string>()
   const over = new Set<string>()
   const watched = new Map<string, number>()
   const flows = new Map<string, TextFlow>()
@@ -294,8 +305,10 @@ export function createLiveStore({ isMotionReduced = () => false }: { isMotionRed
     const isNew = isHeard && !closed.has(row.id)
     const lane = LANES.find((one) => live[one]?.piece?.id === row.id)
     if (row.role === 'assistant') {
-      const wasWritten = texts.delete(row.id)
-      if (flow && (flow.seen(row.id) !== undefined || (isNew && !wasWritten && !isMotionReduced()))) flow.closed(row.id, row.content, time())
+      const written = texts.get(row.id)
+      texts.delete(row.id)
+      if (written && !cameWhole(row.content.length, written.last - written.since)) remember(flowed, row.id)
+      if (flow && (flow.seen(row.id) !== undefined || (isNew && !written && !isMotionReduced()))) flow.closed(row.id, row.content, time())
       else tell(pieceListeners.get(row.id))
     } else if (isNew && !lane) flow?.came(row.id, time())
     remember(closed, row.id)
@@ -344,7 +357,7 @@ export function createLiveStore({ isMotionReduced = () => false }: { isMotionRed
     let isNew = false
     let open: LivePiece | null = null
     if (piece?.kind === 'said') {
-      const growing = texts.get(piece.id) ?? { text: '', ahead: [] }
+      const growing = texts.get(piece.id) ?? { text: '', ahead: [], since: -Infinity, last: time() }
       const length = growing.text.length
       add(growing, 0, given!.text)
       isNew = growing.text.length > length
@@ -469,16 +482,18 @@ export function createLiveStore({ isMotionReduced = () => false }: { isMotionRed
       const lane = laneOf(id, piece)
       if (!lane || closed.has(piece.id)) return
       touch(id, lane)
-      freshNews(id).saidAt = time()
-      const growing = texts.get(piece.id) ?? { text: '', ahead: [] }
+      const now = time()
+      freshNews(id).saidAt = now
+      const growing = texts.get(piece.id) ?? { text: '', ahead: [], since: now, last: now }
       texts.set(piece.id, growing)
       const before = growing.text.length
       add(growing, piece.offset, piece.delta)
+      growing.last = now
       // A text begins to be a piece with its first word.
       const live = run(id, lane, piece, growing.text ? { kind: 'said', id: piece.id, startedAt: piece.startedAt } : undefined)
       if (growing.text.length > before) {
         const flow = flowOf(id)
-        if (flow) flow.grew(piece.id, growing.text, before, time(), isMotionReduced())
+        if (flow) flow.grew(piece.id, growing.text, before, now, isMotionReduced())
         else tell(pieceListeners.get(piece.id))
       }
       const known = map.get(id)
@@ -599,6 +614,10 @@ export function createLiveStore({ isMotionReduced = () => false }: { isMotionRed
         if (seen !== undefined) return seen
       }
       return texts.get(pieceId)?.text
+    },
+    cameWhole(pieceId) {
+      const growing = texts.get(pieceId)
+      return growing ? cameWhole(growing.text.length, growing.last - growing.since) : !flowed.has(pieceId)
     },
     callsOf: (pieceId) => calls.get(pieceId) ?? NO_CALLS,
   }
