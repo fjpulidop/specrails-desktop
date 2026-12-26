@@ -67,7 +67,7 @@ vi.mock('../../lib/agent-api', async (orig) => ({
 import { AgentConversationHeader, formatMissionTranscript, safeTranscriptFilename } from '../AgentConversationHeader'
 import { toast } from 'sonner'
 import { branchAgentConversation, getAgentConversation } from '../../lib/agent-api'
-import i18n from '../../../../lib/i18n'
+import i18n, { loadLanguage } from '../../../../lib/i18n'
 import type { AgentMessage } from '../../lib/agent-api'
 import type { Translate } from '../../lib/turn-work'
 import enAgent from '../../../../locales/en/agent.json'
@@ -139,9 +139,9 @@ describe('AgentConversationHeader', () => {
     expect(transcript).toContain('Project: outrun')
     expect(transcript).toContain('Project path: /Users/javi/repos/outrun')
     expect(transcript).toContain('Exported at: 2026-07-07T10:02:00.000Z')
-    expect(transcript).toContain('[2026-07-07T10:00:00.000Z] User')
+    expect(transcript).toContain('[2026-07-07T10:00:00.000Z] You')
     expect(transcript).toContain('Hello agent\nCan you help?')
-    expect(transcript).toContain('[2026-07-07T10:01:00.000Z] Assistant')
+    expect(transcript).toContain('[2026-07-07T10:01:00.000Z] Agent')
     expect(transcript.indexOf('Hello agent')).toBeLessThan(transcript.indexOf('Yes, I can.'))
   })
 
@@ -156,10 +156,24 @@ describe('AgentConversationHeader', () => {
     ], null, t, { exportedAt: at })
     expect(transcript.split('Messages:\n')[1]!.split('\n\n')).toEqual([
       `[${at}] Specrails\nThe checks of the pull request failed.`,
-      `[${at}] Assistant\nRead 4 files · edited 1 file +12 −3 · 1 failed · 34s`,
-      `[${at}] Assistant\nIt was the rounding.`,
-      `[${at}] System\n${t('turnEnd.budget')}\nUsed $5 of $5.`,
+      `[${at}] Agent\nRead 4 files · edited 1 file +12 −3 · 1 failed · 34s`,
+      `[${at}] Agent\nIt was the rounding.`,
+      `[${at}] Specrails\n${t('turnEnd.budget')}\nUsed $5 of $5.`,
     ])
+  })
+
+  it('copies the conversation in the language of the app', async () => {
+    await loadLanguage('es')
+    const transcript = formatMissionTranscript(
+      { id: 'conv-1', title: null }, messages, { name: 'outrun', path: '/repos/outrun' },
+      i18n.getFixedT('es', 'agent') as unknown as Translate, { exportedAt: '2026-07-07T10:02:00.000Z' },
+    )
+    expect(transcript).toBe([
+      'Misión: Misión sin título', 'ID de la misión: conv-1', 'Proyecto: outrun', 'Ruta del proyecto: /repos/outrun',
+      'Exportada el: 2026-07-07T10:02:00.000Z', '', 'Mensajes:',
+      '[2026-07-07T10:00:00.000Z] Tú', 'Hello agent', 'Can you help?', '',
+      '[2026-07-07T10:01:00.000Z] Agente', 'Yes, I can.',
+    ].join('\n'))
   })
 
   it('puts the terminal button first among the header controls (C12)', () => {
@@ -269,7 +283,7 @@ describe('AgentConversationHeader', () => {
       expect(writeText).toHaveBeenCalledWith(expect.stringContaining('Mission: Greeting And Friendly Introduction'))
     })
     expect(writeText).toHaveBeenCalledWith(expect.stringContaining('Hello agent\nCan you help?'))
-    expect(writeText).toHaveBeenCalledWith(expect.stringContaining('[2026-07-07T10:01:00.000Z] Assistant'))
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining('[2026-07-07T10:01:00.000Z] Agent'))
   })
 
   it('Copy transcript shows a localized failure toast when clipboard write fails', async () => {

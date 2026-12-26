@@ -378,6 +378,15 @@
     "exportTranscript": "トランスクリプトをエクスポート（.txt）",
     "exportTranscriptSuccess": "トランスクリプトのエクスポートを開始しました",
     "exportTranscriptFailed": "トランスクリプトをエクスポートできませんでした",
+    "transcript": {
+      "mission": "ミッション",
+      "id": "ミッション ID",
+      "project": "プロジェクト",
+      "path": "プロジェクトパス",
+      "exported": "エクスポート日時",
+      "messages": "メッセージ",
+      "none": "メッセージはありません。"
+    },
     "delete": "ミッションを削除",
     "deleteFailed": "ミッションを削除できませんでした",
     "fork": "Fork を作成"

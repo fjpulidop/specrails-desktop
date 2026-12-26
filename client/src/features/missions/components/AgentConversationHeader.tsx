@@ -31,11 +31,6 @@ type TranscriptOptions = {
 
 type TranscriptConversation = Pick<AgentConversation, 'id' | 'title'>
 
-function roleLabel(role: string): string {
-  if (!role) return 'Unknown'
-  return role.charAt(0).toUpperCase() + role.slice(1)
-}
-
 export function formatMissionTranscript(
   active: TranscriptConversation,
   messages: AgentMessage[],
@@ -43,29 +38,30 @@ export function formatMissionTranscript(
   t: Translate,
   options?: TranscriptOptions,
 ): string {
-  const title = active.title?.trim() || 'Untitled mission'
-  const exportedAt = options?.exportedAt ?? new Date().toISOString()
+  const labelled = (key: string, value = '') => t('common:labelled', { label: t(`header.transcript.${key}`), value }).trim()
   const lines = [
-    `Mission: ${title}`,
-    `Mission ID: ${active.id}`,
+    labelled('mission', active.title?.trim() || t('header.untitled')),
+    labelled('id', active.id),
   ]
 
-  if (project?.name) lines.push(`Project: ${project.name}`)
-  if (project?.path) lines.push(`Project path: ${project.path}`)
-  lines.push(`Exported at: ${exportedAt}`, '', 'Messages:')
+  if (project?.name) lines.push(labelled('project', project.name))
+  if (project?.path) lines.push(labelled('path', project.path))
+  lines.push(labelled('exported', options?.exportedAt ?? new Date().toISOString()), '', labelled('messages'))
 
   if (messages.length === 0) {
-    lines.push('No messages loaded.')
+    lines.push(t('header.transcript.none'))
     return lines.join('\n')
   }
 
   messages.forEach((message, index) => {
     if (index > 0) lines.push('')
-    // As it reads on the screen: the work between two messages in words, and what Specrails says to the agent under its own name.
+    // As it reads on the screen: the work between two messages in words, and what Specrails says under its own name.
     const row = turnRowOf(message)
-    const who = row?.kind === 'turn-work' ? 'assistant' : automaticTurnKey(message) ? 'Specrails' : message.role
+    const isAgent = message.role === 'assistant' || row?.kind === 'turn-work'
+    const isPerson = message.role === 'user' && !automaticTurnKey(message)
+    const who = isAgent ? t('message.agent') : isPerson ? t('message.you') : 'Specrails'
     const text = !row ? message.content : row.kind === 'turn-work' ? workText(row, t) : [endWords(row, t), row.detail].filter(Boolean).join('\n')
-    lines.push(`[${message.created_at}] ${roleLabel(who)}`, text)
+    lines.push(`[${message.created_at}] ${who}`, text)
   })
 
   return lines.join('\n')
