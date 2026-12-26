@@ -1262,18 +1262,18 @@
     "interruptingHint": "もう一度 Esc ですぐに止めます。"
   },
   "automaticTurn": {
-    "automatic": "自動ターン",
-    "network": "自動ターン · 切断後に再開",
-    "continued": "自動ターン · 自動で続行しました",
-    "session": "自動ターン · 新しいセッションで続行",
-    "workspace": "自動ターン · ワークスペースの準備完了",
-    "intent": "自動ターン · Intent の更新",
-    "agreement": "自動ターン · 承認した内容について",
-    "build": "自動ターン · Spec の実装を開始",
-    "delivery": "自動ターン · 納品の結果",
-    "checks": "自動ターン · チェックが失敗",
-    "merge": "自動ターン · プルリクエストの更新が必要",
-    "rail": "自動ターン · レールのスーパーバイザー"
+    "automatic": "Specrails からエージェントへの連絡",
+    "network": "Specrails · 切断後に再開",
+    "continued": "Specrails · 自動で続行しました",
+    "session": "Specrails · 新しいセッションで続行",
+    "workspace": "Specrails · ワークスペースの準備完了",
+    "intent": "Specrails · Intent の更新",
+    "agreement": "Specrails · 承認した内容について",
+    "build": "Specrails · Spec の実装を開始",
+    "delivery": "Specrails · 納品の結果",
+    "checks": "Specrails · チェックが失敗",
+    "merge": "Specrails · プルリクエストの更新が必要",
+    "rail": "Specrails · レールのスーパーバイザー"
   },
   "terminalTabs": {
     "mission": "ミッション",
