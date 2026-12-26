@@ -22,11 +22,17 @@ interface ParsedAgentOptions {
   options: string[] | null
 }
 
+/** What is written in a block, given what comes after its fence and its name: without the ``` that closes it, if it is there. */
+export function withoutFenceEnd(tail: string): string {
+  const written = tail.trim()
+  return written.endsWith('```') ? written.slice(0, -3).trimEnd() : written
+}
+
 /** Parse + validate one candidate tail; null when it is not a valid block. */
 function parseOptionsTail(rawTail: string): string[] | null {
   // The JSON array may sit on the fence line itself or on following lines,
   // optionally closed by ``` and trailing whitespace.
-  const tail = rawTail.replace(/^[^\S\n]*\n?/, '').replace(/\s*(?:```)?\s*$/, '')
+  const tail = withoutFenceEnd(rawTail)
   let parsed: unknown
   try {
     parsed = JSON.parse(tail)
@@ -59,7 +65,7 @@ export function extractAgentOptions(content: string, isGrowing = false): ParsedA
     if (idx === 0 || content[idx - 1] !== '`') {
       const tail = content.slice(idx + OPTIONS_FENCE.length)
       const options = parseOptionsTail(tail)
-      if (options || (isGrowing && !tail.includes('```'))) return { body: content.slice(0, idx).replace(/\s+$/, ''), options }
+      if (options || (isGrowing && !tail.includes('```'))) return { body: content.slice(0, idx).trimEnd(), options }
     }
     idx = content.indexOf(OPTIONS_FENCE, idx + 1)
   }

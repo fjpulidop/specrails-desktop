@@ -63,4 +63,15 @@ describe('markdown that is still being written', () => {
     }
     expect(wrong).toEqual([])
   })
+
+  it('takes no longer because of how many spaces there are in it', () => {
+    const some = ' '.repeat(2_000)
+    const many = ' '.repeat(40_000)
+    const slow = [`${some}x`, `> ${some}x`, `- ${many}x`, `\`${many}x`, `| a |\n${many}x\nx`, `| a |\n-${many}x\nx`].filter((text) => {
+      const began = performance.now()
+      paintable(text)
+      return performance.now() - began > 500
+    })
+    expect(slow.map((text) => JSON.stringify(text.replace(/ {9,}/, ' … ')))).toEqual([])
+  })
 })

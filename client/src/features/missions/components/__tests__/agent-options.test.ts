@@ -23,4 +23,10 @@ describe('the choices that the agent offers', () => {
     const quoted = 'Write it like this:\n\n````options\n["a"'
     expect(extractAgentOptions(quoted, true)).toEqual({ body: quoted, options: null })
   })
+
+  it('are read as fast however many spaces there are among them', () => {
+    const began = performance.now()
+    expect(extractAgentOptions(`Which one?\n\n\`\`\`options\n["CSV",${' '.repeat(2_000)}"PDF"]\n\`\`\` \n`)).toEqual({ body: 'Which one?', options: ['CSV', 'PDF'] })
+    expect(performance.now() - began).toBeLessThan(500)
+  })
 })

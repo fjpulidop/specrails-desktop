@@ -3,10 +3,11 @@
  * that is open is closed. What is painted never has to be taken back when the rest arrives. It is given the last chunk of
  * the text (`splitStreamedMarkdown`); the ones before it are finished. A text that has ended is painted as it is. Pure.
  */
+// It runs each time that a little more of the text is out: no space may be read by two parts of the same expression.
 const FENCE = /^ {0,3}(`{3,}|~{3,})/
 /** A line that says nothing yet: a list, a heading, a quote, a rule, the underline that makes a title of the line above. */
-const ONLY_MARKS = /^[\s>]*(?:[-+*]|\d{1,3}[.)]?)?\s*(?:\[[ xX]?\]?)?[\s#>*+\-_=~`|:]*$/
-const DELIMITER_ROW = /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$/
+const ONLY_MARKS = /^[\s>]*(?![\s>])(?:[-+*]|\d{1,3}[.)]?)?(?:\s*\[[ xX]?\]?)?[\s#>*+\-_=~`|:]*$/
+const DELIMITER_ROW = /^\s*(?:\|\s*)?:?-+:?\s*(?:\|\s*:?-+:?\s*)*(?:\|\s*)?$/
 const STARTS_ITEM = /^\s*(?:[-+*]\s|\d{1,9}[.)]\s|#{1,6}\s|>)/
 const LABEL_MAX = 200
 
@@ -87,9 +88,10 @@ function closeMarks(text: string, start: number): string {
         continue
       }
       // Nothing written in it yet, or its end half written.
-      const inside = text.slice(i + size).replace(/[`\s]+$/, '')
-      if (inside) {
-        end = i + size + inside.length
+      let inside = text.length
+      while (inside > i + size && (text[inside - 1] === '`' || isSpace(text[inside - 1]))) inside--
+      if (inside > i + size) {
+        end = inside
         open.push('`'.repeat(size))
       } else end = i
       break
