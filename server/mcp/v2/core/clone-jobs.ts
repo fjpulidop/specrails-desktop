@@ -137,12 +137,12 @@ export function settleInterruptedClones(ctx: Pick<McpToolContext, 'desktopDb' | 
   if (!refs.length) return new Map()
   let latest = journal.latest(refs)
   const orphans = ids.filter((id) => {
-    const row = latest.get(refKey('clone', id))
+    const row = latest.get(refKey({ kind: 'clone', id }))
     return row && !row.settled && !running.has(id)
   })
   if (!orphans.length) return latest
   for (const id of orphans) {
-    const path = latest.get(refKey('clone', id))?.data?.path
+    const path = latest.get(refKey({ kind: 'clone', id }))?.data?.path
     journal.ingest({
       type: 'repository.clone_failed', cloneId: id, code: INTERRUPTED_CLONE, ...(path ? { path } : {}),
       error: `Interrupted: Specrails restarted while this clone ran.${path ? ` ${path} may hold a partial clone; remove it before cloning there again.` : ''}`,

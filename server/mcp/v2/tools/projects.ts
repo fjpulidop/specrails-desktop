@@ -148,7 +148,7 @@ function cloneView(ctx: V2CallContext, id: string, row: JournalEvent) {
 }
 
 function cloneRow(ctx: V2CallContext, id: string): JournalEvent {
-  const row = settleInterruptedClones(ctx, [id]).get(refKey('clone', id))
+  const row = settleInterruptedClones(ctx, [id]).get(refKey({ kind: 'clone', id }))
   if (!row) throw new V2ToolError('not_found', ctx.v2.t('projects.error.clone_unknown', { ref: cloneRef(id) }))
   return row
 }

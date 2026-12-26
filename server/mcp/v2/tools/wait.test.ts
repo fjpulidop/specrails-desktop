@@ -83,6 +83,22 @@ describe('specrails_wait(until)', () => {
     expect(next.envelope.data.pending).toBeUndefined()
   })
 
+  it('follows the Spec of the project that is named, and not the one with its number in another', async () => {
+    const { client, publish } = await setup()
+    publish(spec(1, 'delivered')); publish(spec(1, 'building', {}, 'p2')); publish(chain('K1', 'done')); publish(chain('K1', 'working', {}, 'p2'))
+    await tick()
+    const { envelope: still } = await wait(client, { action: 'until', refs: [specRef(1, WEB), `chain:${WEB}/K1`], timeoutMs: 1_000 })
+    expect(still.data).toMatchObject({ fired: [], timedOut: true, pending: [specRef(1, WEB), `chain:${WEB}/K1`] })
+    publish(spec(1, 'delivered', {}, 'p2'))
+    await tick()
+    const { envelope: both } = await wait(client, { action: 'until', refs: [specRef(1), specRef(1, WEB)] })
+    expect(both.data.fired.map((item: { ref: string }) => item.ref).sort()).toEqual([specRef(1), specRef(1, WEB)])
+    // One that waits for the person in each of the two is told of in both.
+    publish(stopped(2)); publish(stopped(2, 'The provider asks to sign in.', 'p2'))
+    const { envelope: needed } = await wait(client, { action: 'until', since: both.data.cursor })
+    expect(needed.data.fired.map((item: { ref: string }) => item.ref).sort()).toEqual([specRef(2), specRef(2, WEB)])
+  })
+
   it('says why a Spec stopped, and why a plan is held, as the window says it', async () => {
     const { client, publish } = await setup(), reason = async (message: unknown, ref: string) => { publish(message); await tick(); return (await wait(client, { action: 'until', refs: [ref], lang: 'es' })).envelope.data.fired[0].reason }
     expect(await reason(stopped(21, '6 turns in a row ended without anything changing.'), specRef(21))).toBe('El mismo fallo volvía una y otra vez y nada avanzaba.')

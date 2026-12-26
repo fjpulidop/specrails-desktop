@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { ProjectRow } from '../../../desktop-db'
-import { JOURNAL_REF_KINDS, eventJournalFor, refKey, type EventJournal, type JournalEvent, type JournalFilter, type JournalRefKind } from '../../../modules/events-journal'
+import { JOURNAL_REF_KINDS, eventJournalFor, journalRefOf, refKey, type EventJournal, type JournalEvent, type JournalFilter, type JournalRef, type JournalRefKind } from '../../../modules/events-journal'
 import type { McpToolContext } from '../../tools/types'
 import { decodeCursor, encodeCursor } from '../core/cursor'
 import { V2ToolError, result } from '../core/envelope'
@@ -56,6 +56,7 @@ type WaitFor = (typeof WAIT_FORS)[number]
 // ── Refs ─────────────────────────────────────────────────────────────────────
 
 interface WatchedRef { kind: JournalRefKind; id: string; project: ProjectRow | null; ref: string }
+const journalRef = ({ kind, id, project }: WatchedRef): JournalRef => ({ kind, id, projectId: project?.id })
 
 /** What a wait can follow: a Spec, a chain, a mission, a repository clone and what was asked of another computer. */
 const WATCHED_KINDS: ReadonlySet<string> = new Set(['spec', 'chain', 'mission', 'clone', 'order'].filter((kind) => (JOURNAL_REF_KINDS as readonly string[]).includes(kind)))
@@ -79,7 +80,7 @@ function resolveRefs(ctx: V2CallContext, raw: unknown): WatchedRef[] {
     } else {
       watched = { kind, id: parsed.id, project: null, ref: formatRef(kind as RefKind, parsed.id) }
     }
-    const key = refKey(watched.kind, watched.id)
+    const key = refKey(journalRef(watched))
     if (!seen.has(key)) { seen.add(key); out.push(watched) }
   }
   return out
@@ -187,7 +188,7 @@ function collapse(events: readonly JournalEvent[], slugs: Map<string, string>, t
   const byRef = new Map<string, { item: FiredItem; from: string | null }>()
   let lastSeq: number | null = null
   for (const event of events) {
-    const key = refKey(event.refKind, event.refId)
+    const key = refKey(journalRefOf(event))
     const previous = byRef.get(key)
     const from = previous ? previous.from : event.prevStatus
     const candidate = new Map(byRef)
@@ -242,7 +243,7 @@ function slugMap(ctx: V2CallContext): Map<string, string> {
 }
 
 function filterFor(mode: WaitFor, refs: readonly WatchedRef[], projectId: string | undefined): JournalFilter {
-  const base = { ...(refs.length ? { refs: refs.map((r) => ({ kind: r.kind, id: r.id })) } : {}), ...(projectId ? { projectId } : {}) }
+  const base = { ...(refs.length ? { refs: refs.map(journalRef) } : {}), ...(projectId ? { projectId } : {}) }
   switch (mode) {
     case 'settled': return { ...base, match: 'settled' }
     case 'needs_you': return { ...base, match: 'attention' }
@@ -307,10 +308,10 @@ async function untilHandler(ctx: V2CallContext, args: Record<string, unknown>) {
 
   const pendingOf = (fired: readonly FiredItem[]) => {
     if (mode !== 'settled' || !refs.length) return undefined
-    const latest = journal.latest(refs)
+    const latest = journal.latest(refs.map(journalRef))
     const done = new Set(fired.filter((item) => item.next).map((item) => item.ref))
     const waiting = refs.filter((ref) => {
-      const last = latest.get(refKey(ref.kind, ref.id))
+      const last = latest.get(refKey(journalRef(ref)))
       return !done.has(ref.ref) && !(last && isSettledLike(last))
     }).map((ref) => ref.ref)
     return waiting.length ? waiting : undefined
@@ -346,11 +347,11 @@ async function untilHandler(ctx: V2CallContext, args: Record<string, unknown>) {
   const { head } = journal.bounds()
   // 1. Current state first: refs that already settled (or need the person) answer at once.
   if (since === null && refs.length && (mode === 'settled' || mode === 'needs_you')) {
-    const latest = journal.latest(refs)
+    const latest = journal.latest(refs.map(journalRef))
     const now: JournalEvent[] = []
     for (const ref of refs) {
       // A Spec's own state wins over its card's status (the card says nothing of a stop).
-      const recorded = latest.get(refKey(ref.kind, ref.id))
+      const recorded = latest.get(refKey(journalRef(ref)))
       const event = (recorded && recorded.kind !== 'spec.status' && ref.kind !== 'order' ? recorded : await currentState(ctx, ref)) ?? recorded
       if (!event) continue
       if (mode === 'settled' ? isSettledLike(event) : event.attention !== null) now.push(event)
