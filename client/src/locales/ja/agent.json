@@ -546,7 +546,6 @@
     "19": "新しいミッションの準備ができました。始めましょうか？"
   },
   "subagents": {
-    "title": "エージェント",
     "working_one": "{{count}} 件作業中",
     "working_other": "{{count}} 件作業中",
     "done_one": "{{count}} 件完了",
@@ -586,7 +585,7 @@
     "toolUses_other": "ツール呼び出し {{count}} 回",
     "stop": "停止",
     "stopOne": "{{name}} を停止",
-    "stopAll": "すべてのエージェントを停止",
+    "stopAll": "すべて停止",
     "stopFailed": "エージェントを停止できませんでした",
     "relaunch": "もう一度開始",
     "relaunchHint": "この作業の再実行をエージェントに依頼するメッセージを下書き",
@@ -599,7 +598,10 @@
     "result": "結果",
     "count_one": "エージェント {{count}} 件",
     "count_other": "エージェント {{count}} 件",
-    "finishedIn": "{{elapsed}} で完了",
+    "commands_one": "バックグラウンドのコマンド {{count}} 件",
+    "commands_other": "バックグラウンドのコマンド {{count}} 件",
+    "finishedIn_one": "{{elapsed}} で完了",
+    "finishedIn_other": "{{elapsed}} で完了",
     "delegatedHint": "Specrails が {{provider}}（{{model}}）で起動しました。コストは別に集計されます。"
   },
   "sessionNotice": {

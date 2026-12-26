@@ -240,11 +240,18 @@ function mapSubagent(row: Record<string, unknown>): SubagentRow {
   }
 }
 
+/**
+ * Core tells a command of the agent's own shell as it tells an agent. It is a step of its turn, and the line of that turn has
+ * it: among the agents there are only the ones left running, in the background or when their turn was over.
+ */
+const AMONG_AGENTS = `(agent_type IS NOT 'shell' OR kind = 'background' OR (phase = 'running' AND EXISTS (SELECT 1 FROM agent_session_cursors AS own
+  WHERE own.conversation_id = agent_subagents.conversation_id AND own.core_session_id = agent_subagents.core_session_id AND own.resident_phase = 'background')))`
+
 /** Sub-agents of a conversation: all its Core sessions, or only `coreSessionId`'s. */
 export function listSubagents(db: DbInstance, conversationId: string, coreSessionId?: string): SubagentRow[] {
   const rows = coreSessionId === undefined
-    ? db.prepare('SELECT * FROM agent_subagents WHERE conversation_id = ? ORDER BY started_at, rowid').all(conversationId)
-    : db.prepare('SELECT * FROM agent_subagents WHERE conversation_id = ? AND core_session_id = ? ORDER BY started_at, rowid').all(conversationId, coreSessionId)
+    ? db.prepare(`SELECT * FROM agent_subagents WHERE conversation_id = ? AND ${AMONG_AGENTS} ORDER BY started_at, rowid`).all(conversationId)
+    : db.prepare(`SELECT * FROM agent_subagents WHERE conversation_id = ? AND core_session_id = ? AND ${AMONG_AGENTS} ORDER BY started_at, rowid`).all(conversationId, coreSessionId)
   return (rows as Record<string, unknown>[]).map(mapSubagent)
 }
 
@@ -258,10 +265,10 @@ const RECENT_FINISHED_SUBAGENTS = 50
  * `listSubagents` (GET …/subagents).
  */
 export function listRecentSubagents(db: DbInstance, conversationId: string, recentFinished: number = RECENT_FINISHED_SUBAGENTS): { subagents: SubagentRow[]; total: number } {
-  const rows = db.prepare(`SELECT * FROM agent_subagents WHERE conversation_id = ? AND (phase = 'running' OR rowid IN (
-      SELECT rowid FROM agent_subagents WHERE conversation_id = ? ORDER BY started_at DESC, rowid DESC LIMIT ?
+  const rows = db.prepare(`SELECT * FROM agent_subagents WHERE conversation_id = ? AND ${AMONG_AGENTS} AND (phase = 'running' OR rowid IN (
+      SELECT rowid FROM agent_subagents WHERE conversation_id = ? AND ${AMONG_AGENTS} ORDER BY started_at DESC, rowid DESC LIMIT ?
     )) ORDER BY started_at, rowid`).all(conversationId, conversationId, recentFinished) as Record<string, unknown>[]
-  const total = Number((db.prepare('SELECT COUNT(*) AS n FROM agent_subagents WHERE conversation_id = ?').get(conversationId) as { n: number }).n)
+  const total = Number((db.prepare(`SELECT COUNT(*) AS n FROM agent_subagents WHERE conversation_id = ? AND ${AMONG_AGENTS}`).get(conversationId) as { n: number }).n)
   return { subagents: rows.map(mapSubagent), total }
 }
 

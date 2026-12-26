@@ -197,6 +197,16 @@ export function isInterruptedSubagent(node: AgentSubagent): boolean {
   return node.phase === 'interrupted' || node.phase === 'stopped' || node.phase === 'killed'
 }
 
+/** A command of the agent's own shell: its engine tells it as it tells an agent. */
+export function isShellCommand(node: AgentSubagent): boolean {
+  return node.agentType === 'shell'
+}
+
+/** A command is a step of its turn, and the line of that turn has it, unless it was left running: in the background, or when its turn was over. */
+function isStepOfItsTurn(node: AgentSubagent, phase: MissionSessionView['residentPhase']): boolean {
+  return isShellCommand(node) && node.kind === 'foreground' && !(isLiveSubagent(node) && phase === 'background')
+}
+
 interface SubagentPlacement {
   /** The agents launched from each thing of the conversation, by its key. */
   under: ReadonlyMap<string, AgentSubagent[]>
@@ -217,7 +227,7 @@ export function placeSubagents(
   items: ReadonlyArray<{ key: string; row: { created_at: string; core_turn_id?: string } }>,
   runningTurns: ReadonlySet<string>,
 ): SubagentPlacement {
-  const nodes = Object.values(view?.subagents ?? {}).sort((a, b) => a.startedAt.localeCompare(b.startedAt))
+  const nodes = view ? Object.values(view.subagents).filter((node) => !isStepOfItsTurn(node, view.residentPhase)).sort((a, b) => a.startedAt.localeCompare(b.startedAt)) : []
   if (!nodes.length) return NOWHERE
   const byTurn = new Map<string, number[]>()
   for (const [index, { row }] of items.entries()) if (row.core_turn_id) byTurn.set(row.core_turn_id, [...(byTurn.get(row.core_turn_id) ?? []), index])
@@ -240,7 +250,7 @@ export function placeSubagents(
   const atEnd: AgentSubagent[][] = []
   const launchedFrom = new Set<string>()
   for (const [place, group] of groups) {
-    if (place !== null && group.some(({ agentType }) => agentType !== 'shell')) launchedFrom.add(place)
+    if (place !== null && !group.every(isShellCommand)) launchedFrom.add(place)
     const isAtWork = group.some((node) => isLiveSubagent(node) && !!node.launchedInTurnId && runningTurns.has(node.launchedInTurnId))
     if (place === null || isAtWork) atEnd.push(group)
     else under.set(place, group)

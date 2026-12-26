@@ -173,10 +173,18 @@ describe('AgentSubagentsCard', () => {
       subagents={[node(), node({ subagentId: 'sa-2', description: 'Second' })]} />)
     fireEvent.click(screen.getByRole('button', { name: 'Stop Second' }))
     expect(onStop).toHaveBeenLastCalledWith(['sa-2'])
-    fireEvent.click(screen.getByRole('button', { name: 'Stop all agents' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Stop all' }))
     expect(onStop).toHaveBeenLastCalledWith(undefined)
-    fireEvent.click(screen.getByRole('button', { name: 'Stop all agents' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Stop all' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not stop agents')
+  })
+
+  it('tells a command left in the background as what it is', () => {
+    const shell = (subagentId: string, more: Partial<AgentSubagent> = {}) => node({ subagentId, agentType: 'shell', description: 'npm test', ...more })
+    const { rerender } = render(<AgentSubagentsCard conversationId="c1" liveEvents={{}} subagents={[shell('one')]} />)
+    expect(screen.getByRole('region', { name: '1 command in the background' })).toHaveTextContent('1 working')
+    rerender(<AgentSubagentsCard conversationId="c1" liveEvents={{}} subagents={[shell('one'), shell('two'), node({ subagentId: 'agent' })]} />)
+    expect(screen.getByTestId('agent-subagents-summary')).toHaveTextContent('1 agent · 2 commands in the background')
   })
 
   it('offers relaunch for interrupted agents only', () => {

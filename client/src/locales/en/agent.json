@@ -546,7 +546,6 @@
     "19": "Ready for a new mission. Shall we begin?"
   },
   "subagents": {
-    "title": "Agents",
     "working_one": "{{count}} working",
     "working_other": "{{count}} working",
     "done_one": "{{count}} done",
@@ -586,7 +585,7 @@
     "toolUses_other": "{{count}} tool calls",
     "stop": "Stop",
     "stopOne": "Stop {{name}}",
-    "stopAll": "Stop all agents",
+    "stopAll": "Stop all",
     "stopFailed": "Could not stop agents",
     "relaunch": "Relaunch",
     "relaunchHint": "Draft a message asking the agent to relaunch this work",
@@ -599,7 +598,10 @@
     "result": "Result",
     "count_one": "{{count}} agent",
     "count_other": "{{count}} agents",
-    "finishedIn": "done in {{elapsed}}",
+    "commands_one": "{{count}} command in the background",
+    "commands_other": "{{count}} commands in the background",
+    "finishedIn_one": "done in {{elapsed}}",
+    "finishedIn_other": "done in {{elapsed}}",
     "delegatedHint": "Launched by Specrails on {{provider}} ({{model}}); its cost is counted separately."
   },
   "sessionNotice": {
