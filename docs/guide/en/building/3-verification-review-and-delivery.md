@@ -34,11 +34,11 @@ The project's checks are the commands in **Project settings ▸ Verification com
 
 ## Review
 
-Another agent, which cannot change anything, reads the Spec with its amendments and decisions, the diff and the proof of each criterion. It can start as soon as the work and its tests are written, while whoever built it still tries it; what changes after that is read too, and nothing is delivered unless that same content passes its checks. It uses the model the project chooses for reviews; by default, the provider and model of the conversation that builds the Spec.
+Another agent, which cannot change anything, reads the Spec with its amendments and decisions, the diff and the proof of each criterion. It can start as soon as the work and its tests are written, while whoever built it is still trying it out; what changes after that is read too, and nothing is delivered unless that same content passes its checks. It uses the model the project chooses for reviews; by default, the provider and model of the conversation that builds the Spec.
 
-It answers with findings (`R1`, `R2`…), each tied to a criterion, a constraint, something nobody asked for or a defect, and each marked **Blocks** or **Note**. Two things block: a Spec that is not met, and what whoever uses the result would suffer, even if no criterion mentions it: a wrong amount, an order made twice, something lost or shown to somebody else, no way out, something made up about the real world. It also checks that each proof really shows its criterion, that no amendment lowers what was asked, and what the change touched outside the Spec, such as existing tests it changed or removed.
+It answers with findings (`R1`, `R2`…), each tied to a criterion, a constraint, something nobody asked for or a defect, and each marked **Blocks** or **Note**. Two things block: a Spec that is not met, and anything that would hurt whoever uses the result, even if no criterion mentions it (a wrong amount, an order made twice, something lost or shown to somebody else, a dead end, something made up about the real world). It also checks that each proof really shows its criterion, that no amendment lowers what was asked, and what the change touched outside the Spec, such as existing tests it changed or removed.
 
-There is one full review, then up to two review rounds that look only at what changed and at the earlier findings. A note never blocks. The agent puts right the ones that take a minute before it delivers, also when it builds alone; the rest go into the pull request, with the reason when it left one as it was. If the reviews run out and a finding still blocks:
+There is one full review, then up to two review rounds that look only at what changed and at the earlier findings. A note never blocks. Before it delivers, the agent puts right the ones that take a minute, also when it builds alone; the rest go into the pull request, with the reason when it left one as it was. If the reviews run out and a finding still blocks:
 
 - **Live**, you choose: **Deliver with the findings in sight**, or go on working with the agent.
 - **Alone**, the rail delivers the draft with the findings listed at the top.
@@ -47,7 +47,7 @@ There is one full review, then up to two review rounds that look only at what ch
 
 Delivering commits only the work (none of Specrails' own files), pushes the Spec's branch and opens a draft pull request in each repository. Specrails writes the description from the Spec: each criterion with its proof, decisions, amendments, repairs outside the Spec, what was already failing, what passed only on a second try and what is left for you to look at.
 
-- The agent makes up nothing that people will read about the real world. An address, a phone, a price or a legal text that nobody gave stays empty; the pull request says it at the top, and **Merge** beside its button. Tell the agent what it is, or write it in yourself and press **It is filled in**.
+- The agent makes up nothing that people will read about the real world. An address, a phone number, a price or a legal text that nobody gave stays empty; the pull request says so at the top, and so does the line beside the **Merge** button. Tell the agent what it is, or write it in yourself and press **It is filled in**.
 - A repository with no remote is delivered on its local branch, and the Spec says which.
 - Delivering again after more work adds commits to the same pull request. History is never rewritten.
 - When you have seen it and want something else, say so in the conversation. It goes into the Spec first, as a criterion in your words, and is then built, shown to be met and delivered to the same pull request.

@@ -41,4 +41,4 @@ Chaque Spec a aussi sa propre limite de temps et de dépense, fixée au lancemen
 
 ## Vérifier les limites de votre fournisseur
 
-Les limites de votre fournisseur sont distinctes, et tout ce que vous utilisez sur ce compte compte, y compris en dehors de Specrails. La barre d'état et **Paramètres ▸ Utilisation des abonnements** montrent chaque période d'utilisation et le moment où elle se réinitialise. Une Spec construite seule qui en atteint une se met en pause et reprend à la réinitialisation. Voir [fournisseurs d'IA](../integrations/1-ai-providers.md).
+Les limites de votre fournisseur sont distinctes, et tout ce que vous utilisez avec ce compte y est décompté, même en dehors de Specrails. La barre d'état et **Paramètres ▸ Utilisation des abonnements** montrent chaque période d'utilisation et le moment où elle se réinitialise. Une Spec construite seule qui en atteint une se met en pause et reprend à la réinitialisation. Voir [fournisseurs d'IA](../integrations/1-ai-providers.md).

@@ -20,7 +20,7 @@ Sag, was du willst. Der Agent sieht sich dein Projekt an und schreibt deinen Wun
 | **Das mache ich, wenn du nichts sagst** | Was der Agent für dich entschieden hat, warum, und wie es auch anders geht |
 | **So wirst du es sehen** | Was du als Erstes tust, um es laufen zu sehen |
 | **Achtung** | Über den Knöpfen: was sich nicht rückgängig machen lässt oder was andere bemerken werden |
-| **Was danach kommt** | Was du dir gewünscht hast und dieser Intent für später lässt |
+| **Was danach kommt** | Was du dir gewünscht hast und was dieser Intent auf später verschiebt |
 | Am Ende, eingeklappt | **Problem**, **Was ich weglasse**, **Was einzuhalten ist**, **Was ich gefunden habe** und was **Auto Check** gesagt hat |
 
 Ein Intent sagt, was und warum, nie wie. Ist dir ein Teil des Wie wichtig, sag es: Es steht dann unter **Was einzuhalten ist**. Ändert sich der Aufbau eines Bildschirms, fügt der Agent von sich aus eine Skizze hinzu. Bei mehreren Repositorys sagt die Karte auch, welche die Arbeit ändert.
@@ -57,7 +57,7 @@ Es im Gespräch zu sagen, zählt auch: „leg los“, „lass es bauen“. Die S
 
 ## Was Auto Check macht
 
-Auto Check ist ein zweiter Leser. Er kennt, was du geschrieben hast, aber nicht, was dir der Agent geantwortet hat. Er liest den Intent so, wie ihn ein Agent lesen würde, der ihn allein bauen müsste, und markiert, was vage ist, was kein Kriterium abdeckt und was er raten müsste. Der Agent deiner Mission beantwortet, was dein Projekt schon beantwortet, und korrigiert den Rest; was nur du weißt, wird zu einer Frage auf der Karte. Auto Check liest höchstens zweimal, beim zweiten Mal nur, was sich geändert hat. Lässt sich der Intent nicht lesen, sagt die Karte, warum, und bietet **Erneut versuchen** an. Ist es etwas Vorübergehendes, etwa keine Verbindung, gilt dein Ja weiter: Es wird von selbst erneut versucht, und dann geht es weiter.
+Auto Check ist ein zweiter Leser. Er weiß, was du geschrieben hast, aber nicht, was dir der Agent geantwortet hat. Er liest den Intent so, wie ihn ein Agent lesen würde, der ihn allein bauen müsste, und markiert, was vage ist, was kein Kriterium abdeckt und was er raten müsste. Der Agent deiner Mission beantwortet, was dein Projekt schon beantwortet, und korrigiert den Rest; was nur du weißt, wird zu einer Frage auf der Karte. Auto Check liest höchstens zweimal, beim zweiten Mal nur, was sich geändert hat. Lässt sich der Intent nicht lesen, sagt die Karte, warum, und bietet **Erneut versuchen** an. Ist es etwas Vorübergehendes, etwa keine Verbindung, bleibt dein Ja bestehen: Es wird von selbst erneut versucht, und dann geht es weiter.
 
 Was geklärt wurde, steht am Ende der Karte unter **Auto Check**. Würde er noch etwas ändern, wähle **Übernehmen**, **Den Agenten klären lassen** oder **Passt so**. Du kannst auch Ja sagen, solange das offen ist. Fällt so etwas erst auf, während dein Ja auf das Lesen wartet, zeigt es dir die Karte zuerst und bittet um einen zweiten Klick.
 

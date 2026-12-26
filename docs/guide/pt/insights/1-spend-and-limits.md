@@ -41,4 +41,4 @@ A **Projeção para o fim do mês** e **E se: calcular com outro modelo** são e
 
 ## Verificar os limites do seu fornecedor
 
-Os limites do seu fornecedor são independentes, e conta tudo o que usa nessa conta, também fora do Specrails. A barra de estado e **Definições ▸ Uso das subscrições** mostram cada período de utilização e quando reinicia. Uma Spec construída sozinha que atinja um deles fica em pausa e retoma quando reinicia. Veja [fornecedores de IA](../integrations/1-ai-providers.md).
+Os limites do seu fornecedor são independentes e incluem tudo o que usa com essa conta, também fora do Specrails. A barra de estado e **Definições ▸ Uso das subscrições** mostram cada período de utilização e quando reinicia. Uma Spec construída sozinha que atinja um deles fica em pausa e retoma quando reinicia. Veja [fornecedores de IA](../integrations/1-ai-providers.md).
