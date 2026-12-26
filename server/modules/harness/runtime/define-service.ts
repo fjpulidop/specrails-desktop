@@ -16,7 +16,7 @@ import { factsOf, newsOf, type IntentFacts } from '../domain/intent-news'
 import { stopAutoCheck } from './auto-check-service'
 import type { BuildEnv } from './build-service'
 import { commitsSeen, hasCode, notAsBuilt, placeIn, startsOf, type LookedAtRepository } from './intent-host'
-import { noteTold, toldOf } from './intent-news'
+import { leavesUnsaid, noteTold, toldOf } from './intent-news'
 import { CALL_WAITS_MS, afterTheirHand, readPresented, type ReadingPorts } from './intent-reading'
 import { missionOf, presentIntent, type PresentFacts, type Presented } from './intent-service'
 import { intentKey } from './intent-shown'
@@ -133,14 +133,12 @@ export async function presentByAgent(author: ChangeAuthor, env: BuildEnv, given:
     const meanwhile = [known?.told ? newsOf(known.told, known.record) : '', newsOf(factsOf(record), after)].filter(Boolean).join(' ')
     noteTold(env, after)
     return {
-      id, ...(chain && step ? { step } : {}), created, ...(leavesMore(after, known?.record) ? { leavesMore: true as const } : {}), ...(after.sketch ? { drawn: true as const } : {}), next, marks, missing, hasWritten, asked, meanwhile, numbers: numbersOf(known?.record, record), ...(detail ? { detail } : {}), ...(isCovered ? { said: true as const } : {}),
+      id, ...(chain && step ? { step } : {}), created, ...(leavesUnsaid(env, after) ? { leavesMore: true as const } : {}), ...(after.sketch ? { drawn: true as const } : {}), next, marks, missing, hasWritten, asked, meanwhile, numbers: numbersOf(known?.record, record), ...(detail ? { detail } : {}), ...(isCovered ? { said: true as const } : {}),
       left: [...left, ...noLongerMarked(record, after), ...(known?.said === null ? [NOT_THEIR_WORDS] : []), ...(cameFrom ? [GOES_ON_HERE] : known?.said !== null && wentBeyond ? [MORE_THAN_THEY_SAID] : []), ...(after.state === 'intent' ? strandedChoices(after) : [])],
     }
   }))
   return { records: steps.map(({ record }) => loadSpec(env, record.id).record), intents, refused, ...(chain ? { chain } : {}), ...(rest && lines?.left.length ? { rest: { id: rest.own.id, left: lines.left } } : untold ? { rest: { ...untold, isUntold: true as const } } : {}) }
 }
-/** Something comes after it that they have not been told of. */
-const leavesMore = ({ state, later }: SpecRecord, before: SpecRecord | undefined): boolean => state === 'intent' && Boolean(later?.some(line => !before?.later?.includes(line)))
 
 function one(author: ChangeAuthor, env: BuildEnv, { conversationId, intent }: WhatIsPresented, spec: number | undefined, knows: (existing: SpecRecord | undefined, index: number) => PresentFacts): { steps: Array<Presented & { step?: number }> } {
   const existing = spec !== undefined ? loadSpec(env, spec).record : conversationId ? intentOfConversation(env, conversationId) : undefined

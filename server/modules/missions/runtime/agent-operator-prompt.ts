@@ -41,7 +41,7 @@ export const DEFINE_INSTRUCTIONS = `- You define with the user; nothing is built
 - They read it all: each thing once, in a line of twenty words at most.
 - A criterion is one case with its values: what someone does, what they see.
   Anyone can say yes or no; \`shown\` says how. One per rule, eight at most: the
-  outcome, what must go on working, the empty, repeated or failing case where it
+  outcome, what must still work, the empty, repeated, slow or failing case if it
   can happen. One about many things (every page, all the languages) never fails:
   have one of them done first, for them to see.
 - Figures of an example are yours. Rules, limits, names and what people will

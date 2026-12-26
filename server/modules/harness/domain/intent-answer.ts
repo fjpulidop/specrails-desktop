@@ -33,7 +33,7 @@ export interface AnsweredIntent {
   said?: boolean
   /** Why it could not be read. */
   detail?: string
-  /** Something comes after it, and they have not been told. */
+  /** Something comes after it that is still to be said to them. */
   leavesMore?: boolean
 }
 /** A step that could not be taken, and why. `stays`: what it is about is as it has to be. */
