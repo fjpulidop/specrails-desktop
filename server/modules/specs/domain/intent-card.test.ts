@@ -417,6 +417,23 @@ describe('what the person decides on the card', () => {
     expect(said_(inWords)).toMatchObject({ outcome: 'A well.', seeing: 'The well, from above.', decisions: ['D2'] })
   })
 
+  it('takes over nothing that they have said since it was prepared, with the recommended answer or with another', () => {
+    const line = 'A full row, or a full layer, goes.', lines = (text: string) => ({ text, outcome: `${text}.`, seeing: `The ${text}.`, criteria: [{ id: 'C2', text: `${text}.` }, { text: `One more of ${text}.` }] })
+    const flat = game({ openQuestions: [{ question: BOARD, options: [{ ...lines('Flat'), recommended: true }, lines('Well')] }] })
+    expect(said_(asAgreed(flat))).toMatchObject({ outcome: 'Flat.', seeing: 'The Flat.' })
+    // On the card, or in words to its agent.
+    const byHand = changeIntentPart(defineIntent(flat, { outcome: 'It is mine.', seeing: 'As I say.' }, 'person', T1), { criterion: 'C2', text: line }, T1)
+    const inWords = defineIntent(flat, { keep: true, outcome: 'It is mine.', seeing: 'As I say.', criteria: [{ id: 'C2', text: line }] }, 'agent', T1, { said })
+    for (const theirs of [byHand, inWords]) for (const taken of [asAgreed(theirs), answerQuestion(theirs, 0, { option: 0 }, T2), answerQuestion(theirs, 0, { option: 1 }, T2)]) {
+      expect(said_(taken)).toMatchObject({ outcome: 'It is mine.', seeing: 'As I say.' })
+      expect(texts(taken)).toEqual(expect.arrayContaining([`C2: ${line}`, expect.stringContaining('One more of')]))
+    }
+    // What its agent sends with it knows what they said, and what the agent words by itself is not theirs.
+    const sent = defineIntent(flat, { keep: true, outcome: 'It is mine.', openQuestions: [{ question: BOARD, options: [{ text: 'Flat', outcome: 'It is mine, flat.', recommended: true }, { text: 'Well' }] }] }, 'agent', T1, { said })
+    expect(asAgreed(sent).outcome).toBe('It is mine, flat.')
+    expect(asAgreed(defineIntent(flat, { keep: true, outcome: 'Worded better.' }, 'agent', T1)).outcome).toBe('Flat.')
+  })
+
   it('leaves the criterion as it was when two choices reworded it, in whatever order they are taken back', () => {
     const rewords = (text: string) => ({ text, recommended: true as const, criteria: [{ id: 'C1', text: `C1 with ${text}.` }] })
     const two = defined({ openQuestions: [{ question: 'First?', options: [rewords('one'), { text: 'None' }] }, { question: 'Second?', options: [rewords('two'), { text: 'None' }] }] })
