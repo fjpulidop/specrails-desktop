@@ -1,6 +1,6 @@
 import React from 'react'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent } from '../../../../test-utils'
+import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest'
+import { act, render, screen, fireEvent } from '../../../../test-utils'
 import type { LocalTicket } from '../../../../types'
 
 // Control the active project id so a project switch can be simulated.
@@ -65,6 +65,28 @@ describe('SpecsBoard search', () => {
   beforeEach(() => {
     localStorage.clear()
     h.activeId = 'proj-A'
+  })
+  afterEach(() => { vi.unstubAllGlobals() })
+
+  it('goes under the buttons where a row has no room for all of them, with what was typed', () => {
+    const measures = new Map<Element, (width: number) => void>()
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(private readonly tell: ResizeObserverCallback) {}
+      observe(node: Element) { measures.set(node, (width) => this.tell([{ contentRect: { width } } as ResizeObserverEntry], this as unknown as ResizeObserver)) }
+      unobserve() {}
+      disconnect() {}
+    })
+    renderBoard()
+    const row = screen.getByTestId('specs-new-spec').parentElement!, order = () => [...row.querySelectorAll('[data-testid="specs-search-input"], [data-testid="specs-new-spec"]')].map((each) => each.getAttribute('data-testid'))
+    type('paddle')
+    act(() => measures.get(row)!(360))
+    expect(order()).toEqual(['specs-search-input', 'specs-new-spec'])
+    act(() => measures.get(row)!(268))
+    expect(order()).toEqual(['specs-new-spec', 'specs-search-input'])
+    expect(row).toHaveClass('flex-wrap')
+    expect(search()).toHaveValue('paddle')
+    fireEvent.keyDown(document.body, { key: '/' })
+    expect(search()).toHaveFocus()
   })
 
   it('narrows the board and the status counts as you type', () => {

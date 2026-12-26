@@ -174,7 +174,7 @@ The Specs half of Board mode composes its header from
   [`SpecFiltersPopover`](components/SpecFiltersPopover.tsx) (labels, epic, sprint and
   Jira-status sections built from the `Spec*FilterOptions` lists),
   [`SpecsDisplayControls`](components/SpecsDisplayControls.tsx) (sort + view) and New spec
-  (it starts a mission).
+  (it starts a mission). In the narrowest window the search has a line of its own under them.
 - Row 2: [`SpecStatusFilter`](components/SpecStatusFilter.tsx), a radiogroup that
   collapses `full → compact → menu` by measured width and never scrolls.
 - Row 3 (only while narrowed): [`SpecActiveFilters`](components/SpecActiveFilters.tsx).

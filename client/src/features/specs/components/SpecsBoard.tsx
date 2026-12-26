@@ -418,6 +418,9 @@ export function SpecsBoard({
   const compactControls = !wordsFit || (row1W !== null && row1W < 560)
   const iconOnlyNew = row1W !== null && row1W < 420
   const hideTitleIcon = row1W !== null && row1W < 400
+  // The narrowest window leaves less than the icons take: the search goes under them, and nothing is out of sight.
+  const searchBelow = row1W !== null && row1W < 348
+  const searchField = <SpecSearchField ref={searchRef} value={search} onChange={setSearch} className={searchBelow ? 'w-full flex-none' : undefined} />
 
   const narrowed = filterCount > 0 || q !== ''
   const { isOver, setNodeRef } = useDroppable({ id: 'specs' })
@@ -723,11 +726,11 @@ export function SpecsBoard({
           splitter. Row 1: title, search, Filters, display, New spec. Row 2:
           the status selector. Row 3 (only while narrowed): active chips. */}
       <BoardToolbar data-testid="specs-toolbar">
-        <BoardToolbarRow size="primary" ref={row1Ref}>
+        <BoardToolbarRow size="primary" ref={row1Ref} className={searchBelow ? 'h-auto min-h-12 flex-wrap py-2' : undefined}>
           <BoardToolbarTitle id="specs-board-title" icon={FileText} hideIconBelow={hideTitleIcon}>
             {t('board.title')}
           </BoardToolbarTitle>
-          <SpecSearchField ref={searchRef} value={search} onChange={setSearch} />
+          {!searchBelow && searchField}
           <BoardToolbarSpacer />
           <SpecFiltersPopover
             ref={filtersPopoverRef}
@@ -781,6 +784,7 @@ export function SpecsBoard({
             <Plus className="w-3.5 h-3.5" aria-hidden />
             {!iconOnlyNew && t('toolbar.newSpec')}
           </Button>
+          {searchBelow && searchField}
         </BoardToolbarRow>
         <BoardToolbarRow size="secondary">
           <SpecStatusFilter
