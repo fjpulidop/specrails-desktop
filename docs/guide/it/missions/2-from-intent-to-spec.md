@@ -5,7 +5,7 @@ Di’ cosa vuoi. L’agente guarda il tuo progetto e mette per iscritto la tua r
 ## Cosa succede
 
 1. **Dici cosa vuoi**, con parole tue, in una missione.
-2. **L’agente guarda il tuo progetto.** Mentre definisce cosa costruire, si limita a leggere: non può modificare nulla.
+2. **L’agente guarda il tuo progetto.** Mentre definisce cosa costruire, si limita a leggere: non può modificare nulla. Se la tua cartella è indietro rispetto al [branch di integrazione](../building/5-checkouts-and-ports.md) da cui parte la costruzione, guarda ciò che c’è in quel branch, e la scheda te lo dice.
 3. **Presenta l’Intent** su una scheda. Una riga sopra la casella del messaggio lo mostra, e il pannello si apre da solo la prima volta; **Esc** lo chiude.
 4. **Auto Check lo legge** con occhi nuovi, e l’agente risolve ciò che emerge.
 5. **Dici di sì.** Non serve aspettare la lettura: premi, e si va avanti appena l’Intent è stato letto. Se emerge qualcosa a cui solo tu puoi rispondere, tutto si ferma e la scheda te lo dice.
@@ -23,13 +23,13 @@ Di’ cosa vuoi. L’agente guarda il tuo progetto e mette per iscritto la tua r
 | **Cosa viene dopo** | Ciò che hai chiesto e che questo Intent lascia per più avanti |
 | In fondo, ripiegato | **Problema**, **Cosa lascio fuori**, **Cosa va rispettato**, **Cosa ho trovato** nel progetto e cosa ha detto **Auto Check** |
 
-Un Intent dice cosa e perché, mai come. Se una parte del come ti sta a cuore, dilla: va in **Cosa va rispettato**. Quando bisogna mettersi d’accordo sull’aspetto di qualcosa, l’agente può aggiungere uno schizzo. Con più repository, la scheda dice anche quali modifica il lavoro.
+Un Intent dice cosa e perché, mai come. Se una parte del come ti sta a cuore, dilla: va in **Cosa va rispettato**. Quando una schermata cambia forma, l’agente aggiunge uno schizzo senza che tu lo chieda. Con più repository, la scheda dice anche quali modifica il lavoro.
 
 ## Rispondi a ciò che spetta a te
 
 Ogni domanda arriva con le risposte adatte al tuo progetto, e con un esempio in cifre quando serve. Scegline una, scrivi la tua in **Qualcos’altro…** oppure scegli **Lascia decidere all’agente**. Ciò che la tua risposta aggiunge o toglie si legge subito sotto la domanda. Se cambia qualcosa che non era pronto, l’agente lo scrive e tutto viene riletto; se intanto dici di sì, il tuo sì aspetta.
 
-**Consigliata** è la risposta che sceglierebbe l’agente. Se non tocchi la domanda, con il tuo sì accetti quella, e la scheda lo dice accanto ai pulsanti. Una domanda senza risposta consigliata ti aspetta: finché non rispondi, non si salva né si costruisce nulla.
+Una risposta è **Consigliata** solo quando la chiedono le tue stesse parole o il tuo progetto, o quando quasi chiunque la sceglierebbe. Se non tocchi la domanda, con il tuo sì accetti quella, e la scheda lo dice accanto ai pulsanti. Quando ogni risposta ti darebbe qualcosa di diverso, nessuna è consigliata e la domanda ti aspetta: finché non rispondi, non si salva né si costruisce nulla.
 
 ## Cambia ciò che non ti piace
 
@@ -57,7 +57,7 @@ Vale anche dirlo nella conversazione: “vai”, “lascia che si costruisca da 
 
 ## Cosa fa Auto Check
 
-Auto Check è un secondo lettore, che non ha visto la tua conversazione. Legge l’Intent come lo leggerebbe un agente che dovesse costruirlo da solo, e segnala ciò che è vago, ciò che nessun criterio copre e ciò che dovrebbe indovinare. L’agente della tua missione risponde alle domande la cui risposta è già nel progetto e corregge il resto; ciò che sai solo tu diventa una domanda sulla scheda. Auto Check legge due volte al massimo, e la seconda solo ciò che è cambiato. Se non si riesce a leggere l’Intent, la scheda dice perché e offre **Riprova**. Quando è qualcosa di passeggero, come restare senza connessione, il sì che hai dato resta valido: si riprova da solo e, appena letto, si va avanti.
+Auto Check è un secondo lettore. Conosce ciò che hai scritto tu, ma non ciò che ti ha risposto l’agente. Legge l’Intent come lo leggerebbe un agente che dovesse costruirlo da solo, e segnala ciò che è vago, ciò che nessun criterio copre e ciò che dovrebbe indovinare. L’agente della tua missione risponde alle domande la cui risposta è già nel progetto e corregge il resto; ciò che sai solo tu diventa una domanda sulla scheda. Auto Check legge due volte al massimo, e la seconda solo ciò che è cambiato. Se non si riesce a leggere l’Intent, la scheda dice perché e offre **Riprova**. Quando è qualcosa di passeggero, come restare senza connessione, il sì che hai dato resta valido: si riprova da solo e, appena letto, si va avanti.
 
 Ciò che ha risolto si trova in fondo alla scheda, sotto **Auto Check**. Se c’è ancora qualcosa che cambierebbe, scegli **Usalo**, **Lascia che lo risolva l’agente** oppure **Va bene così**. Puoi anche dire di sì con questo in sospeso. Se emerge mentre il tuo sì aspetta la lettura, la scheda te lo mostra prima e chiede di premere una seconda volta.
 
@@ -69,7 +69,7 @@ Quando l’agente vede che il lavoro è poco, la scheda dice **Piccola modifica*
 
 ## Un piano di più Spec
 
-Per qualcosa di più grande, l’agente presenta più Intent in ordine: un piano. Una sola scheda mostra i suoi passi, ognuno con ciò che potrai fare quando sarà finito, e ciò che devi decidere per iniziare. Ciò che chiedono i passi successivi e ciò che ha deciso l’agente occupano una riga ciascuno, che si apre. Apri un passo per leggerlo per intero o per cambiarlo. Ciò che chiedono più passi viene chiesto una volta sola.
+Per qualcosa di più grande, l’agente definisce la prima parte, una che puoi usare appena è finita, e lascia il resto in **Cosa viene dopo**. Se gli chiedi tutto, presenta più Intent in ordine: un piano. Una sola scheda mostra i suoi passi, ognuno con ciò che potrai fare quando sarà finito, e ciò che devi decidere per iniziare. Ciò che chiedono i passi successivi e ciò che ha deciso l’agente occupano una riga ciascuno, che si apre. Apri un passo per leggerlo per intero o per cambiarlo. Ciò che chiedono più passi viene chiesto una volta sola.
 
 **Costruisci il piano** lo accetta e comincia dal primo passo, qui con te; gli altri seguono da soli, uno dopo l’altro, come una [catena](../building/4-chains.md). Quello che ha ancora bisogno di una tua risposta la aspetta quando arriva il suo turno. **Lascia che si costruisca da solo** li costruisce tutti senza di te, e **Salva e basta** li lascia salvati.
 

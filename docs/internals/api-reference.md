@@ -477,10 +477,14 @@ A rail stops when a limit is reached; the inbox shows it as `limit`.
 | GET `/file/story`; POST `/file/story/explain` | | How a file was built, Spec by Spec |
 | GET | `/provenance`, `/diff` | Recorded changes and their diff |
 
-`at=build` on `/code/discover`, `/find`, `/search` and `GET /file` looks at the commit a build of each
+`regex=true` on `/code/discover` and `/search` takes the query as a regular expression; the answer says
+`regex: true` when it was read as one.
+
+`at=build` on `/code/discover`, `/find`, `/search`, `/tree` and `GET /file` looks at the commit a build of each
 repository starts from instead of the folder, which may be behind it. The answer says which one
 (`at: { ref, sha }`; in `/code/discover`, one per repository). `/file` then answers one page, as with
-`startLine`. 409 `no_build_base` when the repository has no commit a build could start from.
+`startLine`, and `/tree` lists every file only (400 `invalid_tree_scope`). 409 `no_build_base` when the
+repository has no commit a build could start from.
 
 ### Terminals, browser, processes, resources
 

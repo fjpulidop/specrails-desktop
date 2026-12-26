@@ -137,7 +137,7 @@ describe('what an agent is told of it', () => {
   it('is nothing when the folder is what a build starts from', () => { expect(buildBaseNote([])).toBe('') })
   it('is how to look at it, how far each folder is, and which files are not the same', () => {
     const note = buildBaseNote([gap(), gap({ name: 'web', ref: 'main', behind: 0, ahead: 2, files: [] }), gap({ name: 'api', behind: 1, ahead: 1 })])
-    expect(note).toContain('options.at: "build"')
+    expect(note).toContain('(code_read, code_search, code_find, code_tree), `options.at: "build"` and, as `repository`, the name it has here; leave `project` out, it is this one.')
     expect(note).toContain('- shop: origin/main is 12 commits ahead of the folder. Not the same: web/list.js, web/new.js (new), api/old.js (gone).')
     expect(note).toContain('- web: a build starts from main, and the folder has 2 commits of its own that a build will not have. No file is different.')
     expect(note).toContain('- api: origin/main is 1 commit ahead of the folder, and the folder has 1 commit of its own that a build will not have.')

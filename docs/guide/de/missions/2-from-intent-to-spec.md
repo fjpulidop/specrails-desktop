@@ -5,7 +5,7 @@ Sag, was du willst. Der Agent sieht sich dein Projekt an und schreibt deinen Wun
 ## Was passiert
 
 1. **Du sagst, was du willst**, mit deinen Worten, in einer Mission.
-2. **Der Agent sieht sich dein Projekt an.** Solange er den Intent festlegt, liest er nur: Er kann nichts ändern.
+2. **Der Agent sieht sich dein Projekt an.** Solange er den Intent festlegt, liest er nur: Er kann nichts ändern. Liegt dein Ordner hinter dem [Integrations-Branch](../building/5-checkouts-and-ports.md), von dem aus gebaut wird, sieht er sich an, was in diesem Branch ist, und die Karte sagt es dir.
 3. **Er legt den Intent vor**, auf einer Karte. Eine Zeile über dem Nachrichtenfeld zeigt ihn, und das Panel öffnet sich beim ersten Mal von selbst; **Esc** schließt es.
 4. **Auto Check liest ihn** mit frischem Blick, und der Agent klärt, was dabei auffällt.
 5. **Du sagst Ja.** Auf das Lesen musst du nicht warten: Drück den Knopf, und es geht weiter, sobald der Intent gelesen ist. Fällt etwas auf, das nur du beantworten kannst, geht es nicht weiter, und die Karte sagt es dir.
@@ -23,13 +23,13 @@ Sag, was du willst. Der Agent sieht sich dein Projekt an und schreibt deinen Wun
 | **Was danach kommt** | Was du dir gewünscht hast und dieser Intent für später lässt |
 | Am Ende, eingeklappt | **Problem**, **Was ich weglasse**, **Was einzuhalten ist**, **Was ich gefunden habe** und was **Auto Check** gesagt hat |
 
-Ein Intent sagt, was und warum, nie wie. Ist dir ein Teil des Wie wichtig, sag es: Es steht dann unter **Was einzuhalten ist**. Muss vereinbart werden, wie etwas aussieht, kann der Agent eine Skizze hinzufügen. Bei mehreren Repositorys sagt die Karte auch, welche die Arbeit ändert.
+Ein Intent sagt, was und warum, nie wie. Ist dir ein Teil des Wie wichtig, sag es: Es steht dann unter **Was einzuhalten ist**. Ändert sich der Aufbau eines Bildschirms, fügt der Agent von sich aus eine Skizze hinzu. Bei mehreren Repositorys sagt die Karte auch, welche die Arbeit ändert.
 
 ## Beantworte, was bei dir liegt
 
 Jede Frage bringt die Antworten mit, die zu deinem Projekt passen, und ein Beispiel mit Zahlen, wenn es hilft. Wähle eine, schreib deine eigene unter **Etwas anderes…** oder wähle **Den Agenten entscheiden lassen**. Was deine Antwort hinzufügt oder wegnimmt, steht direkt unter der Frage. Ändert sie etwas, das nicht vorbereitet war, schreibt der Agent es hinein, und es wird noch einmal gelesen; sagst du inzwischen Ja, wartet dein Ja darauf.
 
-**Empfohlen** ist die Antwort, die der Agent wählen würde. Lässt du die Frage stehen, gilt mit deinem Ja diese Antwort, und die Karte sagt es neben den Knöpfen. Eine Frage ohne empfohlene Antwort wartet auf dich: Bis du sie beantwortest, wird nichts gespeichert oder gebaut.
+**Empfohlen** ist eine Antwort nur, wenn deine eigenen Worte oder dein Projekt sie verlangen oder wenn fast jeder sie wählen würde. Lässt du die Frage stehen, gilt mit deinem Ja diese Antwort, und die Karte sagt es neben den Knöpfen. Ergäbe jede Antwort etwas anderes, ist keine empfohlen, und die Frage wartet auf dich: Bis du sie beantwortest, wird nichts gespeichert oder gebaut.
 
 ## Ändere, was dir nicht gefällt
 
@@ -57,7 +57,7 @@ Es im Gespräch zu sagen, zählt auch: „leg los“, „lass es bauen“. Die S
 
 ## Was Auto Check macht
 
-Auto Check ist ein zweiter Leser, der dein Gespräch nicht gesehen hat. Er liest den Intent so, wie ihn ein Agent lesen würde, der ihn allein bauen müsste, und markiert, was vage ist, was kein Kriterium abdeckt und was er raten müsste. Der Agent deiner Mission beantwortet, was dein Projekt schon beantwortet, und korrigiert den Rest; was nur du weißt, wird zu einer Frage auf der Karte. Auto Check liest höchstens zweimal, beim zweiten Mal nur, was sich geändert hat. Lässt sich der Intent nicht lesen, sagt die Karte, warum, und bietet **Erneut versuchen** an. Ist es etwas Vorübergehendes, etwa keine Verbindung, gilt dein Ja weiter: Es wird von selbst erneut versucht, und dann geht es weiter.
+Auto Check ist ein zweiter Leser. Er kennt, was du geschrieben hast, aber nicht, was dir der Agent geantwortet hat. Er liest den Intent so, wie ihn ein Agent lesen würde, der ihn allein bauen müsste, und markiert, was vage ist, was kein Kriterium abdeckt und was er raten müsste. Der Agent deiner Mission beantwortet, was dein Projekt schon beantwortet, und korrigiert den Rest; was nur du weißt, wird zu einer Frage auf der Karte. Auto Check liest höchstens zweimal, beim zweiten Mal nur, was sich geändert hat. Lässt sich der Intent nicht lesen, sagt die Karte, warum, und bietet **Erneut versuchen** an. Ist es etwas Vorübergehendes, etwa keine Verbindung, gilt dein Ja weiter: Es wird von selbst erneut versucht, und dann geht es weiter.
 
 Was geklärt wurde, steht am Ende der Karte unter **Auto Check**. Würde er noch etwas ändern, wähle **Übernehmen**, **Den Agenten klären lassen** oder **Passt so**. Du kannst auch Ja sagen, solange das offen ist. Fällt so etwas erst auf, während dein Ja auf das Lesen wartet, zeigt es dir die Karte zuerst und bittet um einen zweiten Klick.
 
@@ -69,7 +69,7 @@ Sieht der Agent, dass wenig zu tun ist, steht auf der Karte **Kleine Änderung**
 
 ## Ein Plan aus mehreren Specs
 
-Für etwas Größeres legt der Agent mehrere Intents in einer Reihenfolge vor: einen Plan. Eine einzige Karte zeigt seine Schritte, jeden mit dem, was du danach tun kannst, und was du entscheiden musst, damit es losgeht. Was spätere Schritte fragen und was der Agent entschieden hat, steht in je einer Zeile, die du öffnen kannst. Öffne einen Schritt, um ihn ganz zu lesen oder zu ändern. Was mehrere Schritte fragen, wird nur einmal gefragt.
+Bei etwas Größerem definiert der Agent den ersten Teil, den du nutzen kannst, sobald er fertig ist, und führt den Rest unter **Was danach kommt** auf. Willst du gleich das Ganze, legt er mehrere Intents in einer Reihenfolge vor: einen Plan. Eine einzige Karte zeigt seine Schritte, jeden mit dem, was du danach tun kannst, und was du entscheiden musst, damit es losgeht. Was spätere Schritte fragen und was der Agent entschieden hat, steht in je einer Zeile, die du öffnen kannst. Öffne einen Schritt, um ihn ganz zu lesen oder zu ändern. Was mehrere Schritte fragen, wird nur einmal gefragt.
 
 **Den Plan bauen** nimmt ihn an und beginnt mit dem ersten Schritt, hier mit dir; die anderen folgen von selbst, einer nach dem anderen, als [Kette](../building/4-chains.md). Einer, der noch eine Antwort von dir braucht, wartet darauf, wenn er an der Reihe ist. **Allein bauen lassen** baut alle ohne dich, und **Nur speichern** speichert sie, ohne sie zu bauen.
 
