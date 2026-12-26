@@ -88,7 +88,7 @@ describe('a conversation that builds a Spec', () => {
     expect(turns.forConversation('conv-1')!.briefing).toBeUndefined()
   })
 
-  it('is told what this computer knows of the project: what was seen to work, and what opens its pages in a test', () => {
+  it('is told what this computer knows of the project: its files, what was seen to work, and what opens its pages in a test', () => {
     const id = spec('conv-1', 'alone'), checkout = path.join(root, 'wt0')
     changeSpec(PERSON, env, id, record => ({ ...record, found: { places: [], commands: ['npm test', 'npm run lint'] } }))
     expect(context().forConversation('conv-1')!.briefing).not.toMatch(/seen to work|page\.mjs/)
@@ -99,6 +99,7 @@ describe('a conversation that builds a Spec', () => {
     const told = context().forConversation('conv-1')!.briefing!
     expect(told).toContain('(nobody has tried them):\n- npm run lint\n')
     expect(told).toContain('Commands seen to work here:\n- npm test\n')
+    expect(told).toContain('The files of the project, all 2 of them:\n- at the top: index.html, package.json\n')
     const [, driver] = /cp "([^"]+page\.mjs)"/.exec(told)!
     expect(fs.readFileSync(driver!, 'utf8')).toContain('export async function openPage')
     expect(fs.readdirSync(checkout).sort()).toEqual(['.git', 'index.html', 'package.json'])

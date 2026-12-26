@@ -18,6 +18,7 @@ import { BUILD_INSTRUCTIONS, GOES_ON_TEXT, criteriaNews, modeInstructions, specB
 import type { BuildEnv } from './build-service'
 import { pageDriverFor } from '../../browser/runtime/page-driver'
 import { seenToWork } from '../domain/verification'
+import { filesThere } from './files-there'
 import { foundSince } from './found-since'
 import { settledInPlan } from './plan-settled'
 import { checkoutsInUse, readStoredVerification, type SpecWorkspace } from './spec-workspace'
@@ -112,7 +113,9 @@ function briefingFacts(env: BuildEnv, record: SpecRecord, workspace: SpecWorkspa
   const place = record.found && told(() => foundSince(record.found, workspace)), plan = told(() => settledInPlan(env, record.id)), files = told(() => env.filesOf?.(record))
   const worked = told(() => seenToWork(readStoredVerification(env.projectHome, record.id), record.found?.commands))
   const page = told(() => workspace.repositories.map(repository => pageDriverFor(repository.path)).find(Boolean))
-  return { ...(place ? { place } : {}), ...(plan?.length ? { plan } : {}), ...(files?.length ? { files } : {}), ...(worked?.length ? { worked } : {}), ...(page ? { page } : {}) }
+  const several = workspace.repositories.length > 1, places = record.found?.places ?? []
+  const there = workspace.repositories.flatMap(repository => { const files = told(() => filesThere(repository.path, places.filter(place => !several || place.repositoryId === repository.id).map(place => place.path))); return files ? [{ ...files, folders: files.folders.map(folder => `${several ? `${repository.name}, ` : ''}${folder}`) }] : [] })
+  return { ...(there.length ? { there: { folders: there.flatMap(item => item.folders), count: there.reduce((total, item) => total + item.count, 0), isAll: there.every(item => item.isAll) } } : {}), ...(place ? { place } : {}), ...(plan?.length ? { plan } : {}), ...(files?.length ? { files } : {}), ...(worked?.length ? { worked } : {}), ...(page ? { page } : {}) }
 }
 
 export function createBuildTurnContext(deps: BuildTurnDeps): IntentTurnContext {

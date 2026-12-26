@@ -154,10 +154,25 @@ async function goThrough(author: ChangeAuthor, env: BuildEnv, id: number, deps: 
     return refs.length ? refused('proofs', `${names(refs, 'was', 'were')} added or changed while this was being checked: build what ${refs.length === 1 ? 'it asks' : 'they ask'} for now, and show it.`, { why: 'asked-since', refs }) : undefined
   }
 
+  const blocking = (): ReviewFinding[] => openFindings(loadSpec(env, id).record, true)
+  /** Something blocks. What the review left beside it goes too: whoever puts the first right has the second at hand. */
+  const blocked = (reason: string, forPerson = false): DeliverOutcome => {
+    const { record: now } = loadSpec(env, id), findings = blocking(), read = now.reviews.at(-1)
+    return refused('review', reason, { why: forPerson ? 'no-reviews-left' : 'findings', findings, ...(read && findings.some(finding => finding.openedIn < read.round) ? { stillOpen: read.summary } : {}), remarks: remarksOf(now), ...(forPerson ? { forPerson: true as const } : {}) })
+  }
   /** What somebody who read the work while it was being tried left to put right. It is said once, and before anybody looks at the work again. */
   const readAhead = (): ReviewFinding[] => options.byPerson ? [] : leftByReadAhead(env, id, loadSpec(env, id).record)
+  const toldAhead = (): DeliverOutcome | undefined => {
+    const left = readAhead()
+    if (!left.length) return undefined
+    readAheadTold(env, id, loadSpec(env, id).record)
+    return blocking().length ? blocked('The reviewer, who read the work while it was being tried, left findings that block.') : refused('review', LEFT_QUICK, { why: 'remarks', remarks: left })
+  }
+  // They have ended: what is here is about to change, so nothing runs on it.
+  const ahead = options.reading ? undefined : toldAhead()
+  if (ahead) return ahead
   // The review reads the content while the machine runs everything on it, unless something says that it would not count.
-  const beside = options.reading || readAhead().length ? undefined : ((): ReturnType<typeof reviewBeside> => { try { return reviewBeside(env, id, deps.review, candidate, verifiedCommands(env, candidate, own), options.signal) } catch { return undefined /* the review that follows the verification says why */ } })()
+  const beside = options.reading ? undefined : ((): ReturnType<typeof reviewBeside> => { try { return reviewBeside(env, id, deps.review, candidate, verifiedCommands(env, candidate, own), options.signal) } catch { return undefined /* the review that follows the verification says why */ } })()
   options.onProgress?.(beside ? 'Verifying the content as it is, while an independent reviewer reads it.' : 'Verifying the content as it is.')
   const content = (): Promise<string> => env.verification.identify(coreWorkspace(env, id, workspace), options)
   let verification: VerificationResult, checked: ContentSeen | undefined, withOpenFindings = false, unreviewedChanges = false, isReviewed = true
@@ -193,21 +208,12 @@ async function goThrough(author: ChangeAuthor, env: BuildEnv, id: number, deps: 
 
     // The review, on exactly the content that was just verified.
     const last = record.reviews[record.reviews.length - 1]
-    const blocking = (): ReviewFinding[] => openFindings(loadSpec(env, id).record, true)
-    /** Something blocks. What the review left beside it goes too: whoever puts the first right has the second at hand. */
-    const blocked = (reason: string, forPerson = false): DeliverOutcome => {
-      const { record: now } = loadSpec(env, id), findings = blocking(), read = now.reviews.at(-1)
-      return refused('review', reason, { why: forPerson ? 'no-reviews-left' : 'findings', findings, ...(read && findings.some(finding => finding.openedIn < read.round) ? { stillOpen: read.summary } : {}), remarks: remarksOf(now), ...(forPerson ? { forPerson: true as const } : {}) })
-    }
     const USED_UP = 'The reviews are used up and findings that block are still open. It is the person\'s to decide whether this goes out as it is.'
     /** The person lets out what blocks now. */
     const isLetOut = (): boolean => options.acceptFindings ? blocking().every(({ id: finding }) => options.acceptFindings!.includes(finding)) : options.acceptOpenFindings === true
     const isPersons = mode === 'live' || options.acceptFindings !== undefined
-    const left = readAhead()
-    if (left.length) {
-      readAheadTold(env, id, record)
-      return blocking().length ? blocked('The reviewer, who read the work while it was being tried, left findings that block.') : refused('review', LEFT_QUICK, { why: 'remarks', remarks: left })
-    }
+    const read = toldAhead()
+    if (read) return read
     // A review made before the branch took its base in read other work: this content was not reviewed.
     const moved = baseMovedSinceReview(env, id, record.reviews.length)
     if (last && (last.candidateHash === verification.candidateHash || (checked && hasReadLast(env, id, record, checked.trees))) && !moved && !criteriaSinceReview(env, id, record).length) {

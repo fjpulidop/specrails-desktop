@@ -8,11 +8,12 @@ const NOW = '2026-12-18T10:00:00.000Z'
 
 describe('what the agent building a Spec is told', () => {
   it('has one call that ends the work, and nothing it must do before it', () => {
-    expect(BUILD_INSTRUCTIONS).toContain('As soon as they are written, call review with the proof of every criterion')
+    // Whoever reads it starts then, and not once it all passes: what they find comes while it is still being put right.
+    expect(BUILD_INSTRUCTIONS).toMatch(/In the same message as the command that runs those tests for the first time, without waiting to see how they end, call review with the proof of every criterion/)
     expect(BUILD_INSTRUCTIONS).toContain('Then one call ends it: deliver, with only what is new since.')
     expect(BUILD_INSTRUCTIONS).toContain('Nothing else has to be called before it.')
     // The shape of every action that takes something is here: the agent never reads the tool's long description.
-    for (const action of ['- deliver: {', '- prove: {', '- decide: {', '- amend: {', '- verify: ', ' stop: {']) expect(BUILD_INSTRUCTIONS, action).toContain(action)
+    for (const action of ['- review and deliver: {', '- prove: {', '- decide: {', '- amend: {', '- verify: ', ' stop: {']) expect(BUILD_INSTRUCTIONS, action).toContain(action)
   })
 
   it('shows its plan where the person follows it, without writing it more than once', () => {
@@ -45,7 +46,7 @@ describe('what the agent building a Spec is told', () => {
 
   it('leaves to the delivery what the delivery does: a build does not run everything twice', () => {
     expect(BUILD_INSTRUCTIONS).toContain(`Do not run all of the project's before you deliver: deliver does, and says what fails.`)
-    expect(BUILD_INSTRUCTIONS).toContain('What a test by the person\'s path already shows needs no other one of the piece underneath')
+    expect(BUILD_INSTRUCTIONS).toContain('Show each case once: by the person\'s path, and by the piece underneath only what that path does not reach')
   })
 
   it('goes through the work as whoever will use it, and puts right what they would suffer', () => {
@@ -130,6 +131,14 @@ describe('the Spec as its builder first reads it', () => {
     expect(specBriefing(spec(), DEFAULT_SPEC_RULES, { page: { has: 'test/page.mjs' } })).toContain('The tests of this project open its pages with test/page.mjs. It runs the page')
     for (const does of ["press('Add', { in: 'Iron pan' })", 'times: 2 presses twice', "enter('Email')", 'page.see(', "appears('Ready')"]) expect(ready, does).toContain(does)
     expect(specBriefing(spec(), DEFAULT_SPEC_RULES)).not.toContain('page.mjs')
+  })
+
+  it('says which files there are, all of them while they are few: whoever starts reads what they need at once', () => {
+    const there = { folders: ['at the top: package.json', 'src: cart.js, money.js'], count: 3, isAll: true }
+    expect(specBriefing(spec(), DEFAULT_SPEC_RULES, { there })).toContain('The files of the project, all 3 of them:\n- at the top: package.json\n- src: cart.js, money.js')
+    expect(specBriefing(spec(), DEFAULT_SPEC_RULES, { there: { ...there, count: 4000, isAll: false } })).toContain('Of the 4000 files of the project, the ones at its top and beside what was found:\n- at the top')
+    // Whoever defined it here has seen them.
+    expect(specBriefing(spec(), DEFAULT_SPEC_RULES, { there, goesOn: true })).not.toContain('files of the project')
   })
 
   it('leaves out every heading it has nothing under', () => {

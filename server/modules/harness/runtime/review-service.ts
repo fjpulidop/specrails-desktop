@@ -30,9 +30,13 @@ import { checkoutsInUse, readStoredVerification, workExclusions, type SpecWorksp
 import { SPECRAILS } from '../../specs/domain/spec-history'
 
 const DIFF_FILE_LIMIT = 2 * 1024 * 1024
-/** Up to here the change itself goes in the reviewer's first message, with the whole of each function it touches while that is not much longer; past it, it opens the file. */
+/** Up to here the change itself goes in the reviewer's first message, with what is around it while that is not much longer; past it, it opens the file. */
 const DIFF_IN_MESSAGE = 120_000
-const WHOLE_FUNCTIONS = 60_000
+const AROUND_IN_MESSAGE = 60_000
+/** A changed file that is not longer goes whole: whoever judges the change opens it. */
+const SHORT_FILE = 12_000
+/** What goes with the lines that changed: the whole of each function they are in, and of the files that are short. */
+type Around = 'functions' | 'files'
 
 export interface ReviewerChoice { driver: string; model: string; effort?: string }
 export interface ReviewDeps {
@@ -41,8 +45,8 @@ export interface ReviewDeps {
   scope: string
   reviewer: ReviewerChoice
   onOps?: (ops: ProjectionOp[]) => void
-  /** Injectable for tests: the diff of a checkout against a commit, as text. `whole`: with the functions it touches in full. `paths`: only of these. */
-  diff?: (repoPath: string, baseSha: string, tree: string, whole?: boolean, paths?: readonly string[]) => string
+  /** Injectable for tests: the diff of a checkout against a commit, as text. `paths`: only of these. */
+  diff?: (repoPath: string, baseSha: string, tree: string, around?: Around, paths?: readonly string[]) => string
 }
 interface ReviewOutcome { change: SpecChange; round: ReviewRound; /** New findings of a check round that were left out: not about what changed. */ dropped: number; usage?: unknown }
 
@@ -79,8 +83,15 @@ export function criteriaSinceReview(env: BuildEnv, id: number, record: SpecRecor
 /** Whether the last review read the content these trees are of, whatever it was called then. */
 export const hasReadLast = (env: BuildEnv, id: number, record: Pick<SpecRecord, 'reviews'>, trees: Record<string, string>): boolean => { const read = readRound(env, id, record.reviews.length)?.trees; return !!read && Object.entries(trees).every(([repository, tree]) => read[repository] === tree) }
 
-function defaultDiff(repoPath: string, baseSha: string, tree: string, whole = false, paths: readonly string[] = []): string {
-  return execFileSync('git', ['-c', 'core.quotepath=false', 'diff', '--no-color', ...(whole ? ['--function-context'] : []), baseSha, tree, '--', ...paths], { cwd: repoPath, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] })
+function defaultDiff(repoPath: string, baseSha: string, tree: string, around?: Around, paths: readonly string[] = []): string {
+  const git = (...args: string[]): string => execFileSync('git', ['-c', 'core.quotepath=false', ...args], { cwd: repoPath, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] })
+  const diff = (given: readonly string[], of: readonly string[]): string => git('diff', '--no-color', ...given, baseSha, tree, '--', ...of)
+  if (around !== 'files') return diff(around ? ['--function-context'] : [], paths)
+  // One that is new is whole in its diff already.
+  const changed = git('diff', '--name-only', '-z', '--diff-filter=M', baseSha, tree, '--', ...paths).split('\0').filter(Boolean)
+  const sizes = new Map(changed.length ? git('ls-tree', '-l', '-z', tree, '--', ...changed).split('\0').filter(Boolean).map(line => { const [facts, file] = line.split('\t'); return [file!, Number(facts!.split(/ +/)[3])] }) : [])
+  const short = changed.filter(file => sizes.get(file)! <= SHORT_FILE)
+  return (short.length ? diff(['--unified=1000000'], short.map(file => `:(literal)${file}`)) : '') + diff(['--function-context'], [...paths, ...short.map(file => `:(exclude,literal)${file}`)])
 }
 
 /** A review ready to be read: the work as it is now, measured, and what the reviewer is given. */
@@ -133,21 +144,23 @@ function prepareReview(env: BuildEnv, id: number, workspace: SpecWorkspace, deps
     changedSince.push(...since.map(file => prefix + file))
     const isSince = !!earlier && isAboutWhatChanged && since.length > 0
     shown.push(isSince ? { from: earlier, paths: fromBase.size ? since.map(file => `:(literal)${file}`) : paths } : { from: base, paths })
-    const text = diff(repository.path, base, measured.tree, false, paths)
+    const text = diff(repository.path, base, measured.tree, undefined, paths)
     const diffFile = path.join(directory, `${repository.id}.diff`)
     fs.writeFileSync(diffFile, text.length > DIFF_FILE_LIMIT ? text.slice(0, DIFF_FILE_LIMIT) + '\n[The diff is longer than this file shows: read the changed files in the checkout for the rest.]\n' : text, { mode: 0o600 })
     repositories.push({ id: repository.id, name: repository.name, path: repository.path, baseSha: base, changedFiles: measured.files.map(file => given.includes(nameOf(file)) ? `${file}: as Specrails gives it, not in the diff` : file), ...(measured.truncated ? { truncated: true } : {}), diffFile,
-      diff: isSince ? diff(repository.path, earlier, measured.tree, false, shown.at(-1)!.paths) : text, ...(isSince ? { isSince } : {}) })
+      diff: isSince ? diff(repository.path, earlier, measured.tree, undefined, shown.at(-1)!.paths) : text, ...(isSince ? { isSince } : {}) })
   }
   const last = options.beside ? undefined : readStoredVerification(env.projectHome, id).last
   const material: ReviewMaterial = { record, rules: specRules(env, record).rules, kind: next, repositories, touchedTests, ...(pageDrivers.length ? { pageDriver: { files: pageDrivers, says: PAGE_DRIVER_SAYS } } : {}), plan: settledInPlan(env, id), files: env.filesOf?.(record) ?? [], ...(last ? { verification: last } : {}), ...(options.beside ? { running: options.beside } : {}), ...(options.isAhead ? { isAhead: true as const } : {}),
     ...(next === 'check' ? { openFindings: openFindings(record), changedSinceLastReview: [...new Set(changedSince)], changedCriteria } : {}) }
   // The change goes in the message itself while it fits there: opening a file for it takes the reviewer a call or more.
   const size = (texts: string[]): number => texts.reduce((total, text) => total + text.length, 0), plain = repositories.map(repository => repository.diff!)
-  const whole = size(plain) <= WHOLE_FUNCTIONS ? repositories.map((repository, index) => diff(repository.path, shown[index]!.from, trees[repository.id]!, true, shown[index]!.paths)) : []
   const most = hasAdapter(deps.reviewer.driver) ? getAdapter(deps.reviewer.driver).capabilities.messageBytes : undefined
-  const isInMessage = [...(whole.length && size(whole) <= WHOLE_FUNCTIONS ? [whole] : []), ...(size(plain) <= DIFF_IN_MESSAGE ? [plain] : [])].some(texts => {
-    repositories.forEach((repository, index) => { repository.diff = texts[index]! })
+  const isInMessage = (['files', 'functions', undefined] as const).some(around => {
+    if (size(plain) > (around ? AROUND_IN_MESSAGE : DIFF_IN_MESSAGE)) return false
+    const texts = around ? repositories.map((repository, index) => diff(repository.path, shown[index]!.from, trees[repository.id]!, around, shown[index]!.paths)) : plain
+    if (around && size(texts) > AROUND_IN_MESSAGE) return false
+    repositories.forEach((repository, index) => { repository.diff = texts[index]!; repository.isWhole = around === 'files' })
     return !most || Buffer.byteLength(JSON.stringify(`${reviewSystemPrompt(next)}\n\n${reviewUserPrompt(material)}`)) <= most
   })
   if (!isInMessage) for (const repository of repositories) delete repository.diff

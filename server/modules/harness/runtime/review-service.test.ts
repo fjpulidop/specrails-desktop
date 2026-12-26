@@ -50,6 +50,8 @@ function host(): AgentSessionHost {
     untrack: vi.fn(),
   }
 }
+/** A diff of a given size: alone, with the functions it touches, and with the short files whole. */
+const sized = (plain: number, functions: number, files: number): ReviewDeps['diff'] => (_path, _base, _tree, around) => around ? `${around.toUpperCase()} ${'x'.repeat(around === 'files' ? files : functions)}` : `PLAIN ${'x'.repeat(plain)}`
 const deps = (over: Partial<ReviewDeps> = {}): ReviewDeps => ({ host: host(), scope: 'proj', reviewer: { driver: 'claude', model: 'opus', effort: 'high' }, ...over })
 
 function building(): number {
@@ -87,26 +89,35 @@ describe('reviewing a Spec’s work', () => {
     expect(sent.prompt).toContain('Changed files:\n- src/export.ts (added)\n- src/list.test.ts')
     expect(sent.prompt).toContain('Tests that existed before and were modified or removed:\n- src/list.test.ts')
     const diffFile = path.join(env.projectHome, 'specs', String(id), 'reviews', '1', 'app.diff')
-    expect(sent.prompt).toContain(`The whole diff is below, and in the file ${diffFile}.`)
+    expect(sent.prompt).toContain(`The whole diff is in the file ${diffFile}, and below, with every line of the short files it changes: there is no need to open them.`)
     expect(sent.prompt).toMatch(/<diff repository="app">[\s\S]*\+export const exportCsv = \(\) => 1[\s\S]*<\/diff>/)
     expect(fs.readFileSync(diffFile, 'utf8')).toContain('+export const exportCsv = () => 1')
     // The review left nothing in the checkout.
     expect(git('status', '--porcelain').trim().split('\n').map(line => line.trim()).sort()).toEqual(['?? src/export.ts', 'M src/list.test.ts'])
   })
 
-  it('puts in the message the whole of each function that changed while that is short, only the change when it is not, and the file when the change itself is long', async () => {
-    const body = (last: string): string => `export function total(rows: number[]): number {\n${Array.from({ length: 30 }, (_, line) => `  // step ${line}\n`).join('')}  return ${last}\n}\n`
-    write('src/total.ts', body('0')); git('add', '-A'); git('commit', '-q', '-m', 'total')
+  it('puts in the message the short files that changed whole, each function that changed in a long one, only the change when that is too much, and the file when the change itself is long', async () => {
+    const body = (last: string, before = ''): string => `${before}export function total(rows: number[]): number {\n${Array.from({ length: 30 }, (_, line) => `  // step ${line}\n`).join('')}  return ${last}\n}\n`
+    const others = `export function other(): number {\n${'  // something else\n'.repeat(800)}  return 1\n}\n\n`
+    write('src/total.ts', body('0', 'export const VAT = 21\n\n')); write('src/long.ts', body('0', others)); write('src/it is.ts', 'export const [is] = [1]\n'); git('add', '-A'); git('commit', '-q', '-m', 'total')
     const id = building()
-    write('src/total.ts', body('rows.length'))
+    write('src/total.ts', body('rows.length', 'export const VAT = 21\n\n')); write('src/long.ts', body('rows.length', others)); fs.rmSync(path.join(repo, 'src/it is.ts'))
     const read = async (diff?: ReviewDeps['diff']): Promise<string> => { await reviewSpec(env, id, deps(diff ? { diff } : {}), { full: true }); return prompts.at(-1)!.prompt }
-    // The first line of the function is thirty lines above the one that changed.
-    expect(await read()).toContain('  // step 0')
-    const sized = (plain: number, whole: number): ReviewDeps['diff'] => (_path, _base, _tree, isWhole) => (isWhole ? 'WHOLE ' : 'PLAIN ') + 'x'.repeat(isWhole ? whole : plain)
-    expect(await read(sized(1_000, 2_000))).toContain('<diff repository="app">\nWHOLE')
-    expect(await read(sized(1_000, 90_000))).toContain('<diff repository="app">\nPLAIN')
-    expect(await read(sized(100_000, 100_000))).toContain('<diff repository="app">\nPLAIN')
-    const long = await read(sized(130_000, 0))
+    const sent = await read(), diffOf = (file: string): string => sent.split('diff --git a/').find(part => part.startsWith(`${file} `))!
+    expect(sent).toContain('and below, with every line of the short files it changes: there is no need to open them.')
+    // What is far from the change, and the first line of the function, thirty lines above it.
+    for (const line of [' export const VAT = 21', '   // step 0', '+  return rows.length']) expect(diffOf('src/total.ts')).toContain(line)
+    expect(diffOf('src/long.ts')).toMatch(/ {3}\/\/ step 0\n[\s\S]*\+ {2}return rows\.length/)
+    expect(diffOf('src/long.ts')).not.toContain('something else')
+    expect(sent.split('diff --git').length).toBe(4)
+    expect(sent).toContain('-export const [is] = [1]')
+    expect(await read(sized(1_000, 2_000, 3_000))).toContain('<diff repository="app">\nFILES')
+    const functions = await read(sized(1_000, 2_000, 90_000))
+    expect(functions).toContain('<diff repository="app">\nFUNCTIONS')
+    expect(functions).not.toContain('no need to open them')
+    expect(await read(sized(1_000, 90_000, 90_000))).toContain('<diff repository="app">\nPLAIN')
+    expect(await read(sized(100_000, 100_000, 100_000))).toContain('<diff repository="app">\nPLAIN')
+    const long = await read(sized(130_000, 0, 0))
     expect(long).not.toContain('<diff')
     expect(long).toMatch(/The whole diff is in the file \S+app\.diff: read it\./)
   })
@@ -131,14 +142,14 @@ describe('reviewing a Spec’s work', () => {
     const id = building(), { capabilities } = getAdapter('kimi'), before = capabilities.messageBytes
     capabilities.messageBytes = 24_000
     onTestFinished(() => { capabilities.messageBytes = before })
-    const sized = (plain: number, whole: number): ReviewDeps['diff'] => (_path, _base, _tree, isWhole) => (isWhole ? 'WHOLE ' : 'PLAIN ') + 'x'.repeat(isWhole ? whole : plain)
     const read = async (driver: string, diff: ReviewDeps['diff']): Promise<string> => { await reviewSpec(env, id, deps({ diff, reviewer: { driver, model: 'some' } }), { full: true }); return prompts.at(-1)!.system + prompts.at(-1)!.prompt }
-    expect(await read('kimi', sized(1_000, 2_000))).toContain('<diff repository="app">\nWHOLE')
-    expect(await read('kimi', sized(1_000, 30_000))).toContain('<diff repository="app">\nPLAIN')
-    const long = await read('kimi', sized(30_000, 30_000))
+    expect(await read('kimi', sized(1_000, 2_000, 2_000))).toContain('<diff repository="app">\nFILES')
+    expect(await read('kimi', sized(1_000, 2_000, 30_000))).toContain('<diff repository="app">\nFUNCTIONS')
+    expect(await read('kimi', sized(1_000, 30_000, 30_000))).toContain('<diff repository="app">\nPLAIN')
+    const long = await read('kimi', sized(30_000, 30_000, 30_000))
     expect(long).toMatch(/The whole diff is in the file \S+app\.diff: read it\./)
     expect(Buffer.byteLength(long)).toBeLessThan(24_000)
-    expect(await read('claude', sized(30_000, 30_000))).toContain('<diff repository="app">\nWHOLE')
+    expect(await read('claude', sized(30_000, 30_000, 30_000))).toContain('<diff repository="app">\nFILES')
   })
 
   it('then only checks: it settles what it found, and a new finding counts only on what changed since', async () => {
@@ -158,7 +169,7 @@ describe('reviewing a Spec’s work', () => {
     expect(sent.prompt).toContain('Files that changed since the last review:\n- src/export.ts\n- src/extra.ts')
     // The rest was reviewed already: it is in a file, for when something of this depends on it.
     const diffFile = path.join(env.projectHome, 'specs', String(id), 'reviews', '2', 'app.diff')
-    expect(sent.prompt).toContain(`What changed since the last review is below; the whole diff of the work is in the file ${diffFile}`)
+    expect(sent.prompt).toContain(`What changed since the last review is below, with every line of the short files it changes: there is no need to open them; the whole diff of the work is in the file ${diffFile}`)
     expect(sent.prompt).toMatch(/<diff repository="app">[\s\S]*-one\n\+two[\s\S]*\+new[\s\S]*<\/diff>/)
     expect(fs.readFileSync(diffFile, 'utf8')).toMatch(/new file mode[\s\S]*\+two/)
     // A driver whose tools cannot be filtered is confined by its read-only sandbox instead.
@@ -184,7 +195,7 @@ describe('reviewing a Spec’s work', () => {
     const second = await reviewSpec(env, id, deps())
     expect(prompts.at(-1)!.prompt).toContain('Criteria added or changed since the last review, or shown for the first time: nobody has judged them as they are now:\n- C1')
     // All the work has to do with a criterion that nobody has judged yet.
-    expect(prompts.at(-1)!.prompt).toMatch(/The whole diff is below[\s\S]*\+one/)
+    expect(prompts.at(-1)!.prompt).toMatch(/The whole diff is in the file \S+, and below[\s\S]*\+one/)
     expect([second.dropped, second.change.record.findings.map(finding => finding.text)]).toEqual([1, ['It is below the list.']])
     expect(since()).toEqual([])
   })

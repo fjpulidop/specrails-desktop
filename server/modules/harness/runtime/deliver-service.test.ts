@@ -449,11 +449,11 @@ describe('delivering a Spec', () => {
     /** Its round is written, and nobody has been told what it left. */
     const wasRead = async (id: number, ...findings: Array<typeof blocking | typeof quick>): Promise<void> => { reviews = [{ findings }]; await reviewMock(env, id); reviewMock.mockClear(); readAhead = loadSpec(env, id).record.findings.map(finding => finding.id) }
 
-    it.each(['alone', 'live'] as const)('%s, says first what they left to put right, once, and has nothing else read', async mode => {
+    it.each(['alone', 'live'] as const)('%s, says at once what they left to put right, and runs and reads nothing on a work that is going to change', async mode => {
       const id = building(mode)
       await wasRead(id, quick)
       expect(await deliver(PERSON, env, id, deps())).toMatchObject({ delivered: false, step: 'review', why: 'remarks', remarks: [{ id: 'R1' }] })
-      expect([told, besideMock, reviewMock].map(done => done.mock.calls.length)).toEqual([1, 0, 0])
+      expect([told, besideMock, reviewMock, vi.mocked(env.verification.verify)].map(done => done.mock.calls.length)).toEqual([1, 0, 0, 0])
       // Put right: a check reads what changed, and it goes on.
       content = 'h2'; reviews = [{ findings: [], closed: ['R1'] }]
       expect(await deliver(PERSON, env, id, deps())).toMatchObject(mode === 'alone' ? { delivered: true } : { step: 'confirmation' })
@@ -466,11 +466,11 @@ describe('delivering a Spec', () => {
       expect(await deliver(PERSON, env, id, deps())).toMatchObject({ delivered: false, step: 'review', why: 'findings', findings: [{ id: 'R1' }], remarks: [{ id: 'R2' }] })
     })
 
-    it('says it with what fails, so that both are put right in the same go', async () => {
-      const id = building()
-      await wasRead(id, blocking, quick)
+    it('says it with what fails, when they end while everything runs: both are put right in the same go', async () => {
+      const id = building(), reading = wasRead(id, blocking, quick)
       failing = true
-      const answer = await deliver(PERSON, env, id, deps())
+      vi.mocked(env.verification.verify).mockImplementation(async () => { await reading; return { result: verification(), state: {} } })
+      const answer = await deliver(PERSON, env, id, deps(), { reading })
       expect(answer).toMatchObject({ delivered: false, step: 'verification', why: 'checks-fail', findings: [{ id: 'R1' }], remarks: [{ id: 'R2' }] })
       expect(deliverySummary(deliveryAnswer(answer))).toContain('put right with it what they left (findings, remarks)')
       expect(told).toHaveBeenCalledTimes(1)

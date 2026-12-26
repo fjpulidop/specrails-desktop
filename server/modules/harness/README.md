@@ -40,8 +40,10 @@ Specrails' own and not the agent's, and the tools the agent calls to reach them.
   read-only sandbox otherwise; never sub-agents or connectors.
 - [runtime/review-service.ts](runtime/review-service.ts): runs the review that comes
   next and writes its findings into the Spec. The diff is handed over as a file in
-  the Spec's folder, and in the reviewer's first message while it is short, so the
-  reviewer needs no shell. An answer that is not the JSON asked for is asked for once
+  the Spec's folder, and in the reviewer's first message while it is short, with every line
+  of the short files it changes and the whole of each function it touches in the long ones: what
+  is wrong is often right beside the change. So the reviewer needs no shell and opens little
+  else. An answer that is not the JSON asked for is asked for once
   more, and then it is Specrails that failed. `reviewBeside` reads while the machine verifies
   that same content: nothing of it is written until the verification says that everything
   passed, and it is dropped when something did not or the content changed. `reviewAhead` reads before that, while
@@ -290,8 +292,9 @@ machine runs for each criterion, an independent review, a pull request), and the
 in turns of the agent. What keeps it so:
 
 - **Nothing is asked for twice.** The first turn carries the Spec, its rules, what was found while
-  defining (and which of it changed since), what was settled, and the files that go with it. The
-  baseline is measured while the agent starts working.
+  defining (and which of it changed since), what was settled, the files that go with it, and which files the
+  project has ([files-there.ts](runtime/files-there.ts): all of them while they are few, else the ones at its top and
+  beside what was found). The baseline is measured while the agent starts working.
 - **The one that defined goes on**, live, when it is the same provider and its session is not too full
   (`GOES_ON_TOKENS` in [mission-core-sessions.ts](../missions/runtime/mission-core-sessions.ts)): Core opens
   the build's session from the conversation's own (`providerSessionRef`), in the checkout and with the
@@ -305,10 +308,11 @@ in turns of the agent. What keeps it so:
   do not are kept: called again, it is sent only what changes.
 - **The review reads while the machine verifies**, on the same content. Not when something says that
   it would not count: a check that failed on the base, or on the last run.
-- **It can start before that.** `review` starts the full review as soon as the code and its tests are written, with
-  the proofs and the decisions known by then, while whoever built the work runs it, looks at it and puts right what
-  fails. The delivery waits for it and says what it left, once and only what is surely still so (`leftByReadAhead`: a
-  finding about a file that changed since may be put right already). Content that did not change goes out with no other
+- **It can start before that.** `review` starts the full review as soon as the code and its tests are written, beside
+  their first run, with the proofs and the decisions known by then, while whoever built the work looks at it and puts
+  right what fails. The delivery waits for it and says what it left, once and only what is surely still so
+  (`leftByReadAhead`: a finding about a file that changed since may be put right already); when it had ended by then, at
+  once, before anything is run on content that is going to change. Content that did not change goes out with no other
   review; what changed is read by a check, with the whole of any criterion that nothing showed when it was read.
 - **What is needed to try a page is there.** `page.mjs` ([browser](../browser/README.md)) opens the pages of a project in its own
   tests, as whoever visits them does, and one line of `$SPECRAILS_BROWSE` presses, writes and says what is seen. Nobody writes a

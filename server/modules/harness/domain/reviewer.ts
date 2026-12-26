@@ -23,7 +23,7 @@ export interface ReviewMaterial {
   rules: SpecRules
   kind: 'full' | 'check'
   /** One entry per repository: where it is, the commit the work started from and what changed since. */
-  repositories: Array<{ id: string; name: string; path: string; baseSha: string; changedFiles: string[]; truncated?: boolean; /** The whole diff, in a file the reviewer can read whatever tools it has. */ diffFile?: string; /** The diff itself, when it fits in the message. */ diff?: string; /** Check rounds: what the message has is only what changed since the last review. */ isSince?: boolean }>
+  repositories: Array<{ id: string; name: string; path: string; baseSha: string; changedFiles: string[]; truncated?: boolean; /** The whole diff, in a file the reviewer can read whatever tools it has. */ diffFile?: string; /** The diff itself, when it fits in the message. */ diff?: string; /** It has every line of the short files that changed. */ isWhole?: boolean; /** Check rounds: what the message has is only what changed since the last review. */ isSince?: boolean }>
   /** What opens the pages in its tests, as this app gave it: left out of the diff, and told in its own words. */
   pageDriver?: { files: readonly string[]; says: string }
   /** Tests that existed before the work and that it modified or removed. */
@@ -48,7 +48,7 @@ export interface ReviewMaterial {
 const HARM_SAYS: Record<Harm, string> = {
   money: 'they pay or are paid an amount that is not the one, or not the one they were shown',
   twice: 'what should happen once (an order, a return, a mail) happens again when they press twice, press Enter, go back, reload or try again',
-  lost: 'what they had, or what they wrote, is gone',
+  lost: 'what they had, or something that took them a while to write, is gone (a field or two to fill in again is a note)',
   shown: 'somebody sees or changes what is not theirs',
   stuck: 'they cannot go on, or get out, where the outcome says that they can',
   invented: 'they will read something of the real world (an address, a phone, a price, a legal text) that nobody gave and the project did not have, also when a decision says that it is only an example: they will take it for the real one',
@@ -82,11 +82,11 @@ Judge from what you have been given here, and open another file only when a find
   return common + (kind === 'full' ? full : check) + answer
 }
 
-const AT_HAND = 'The checkout is there for whatever else you need to look at.'
+const AT_HAND = 'The checkout is there for whatever else you need to look at.', WHOLE = ', with every line of the short files it changes: there is no need to open them'
 /** Where the reviewer has the change: in the message when it fits, else in a file, else in the checkout. */
-function changeOf({ diff, diffFile, baseSha, isSince }: ReviewMaterial['repositories'][number]): string {
-  if (diff !== undefined && isSince) return `What changed since the last review is below${diffFile ? `; the whole diff of the work is in the file ${diffFile}, for when a finding depends on it` : ''}. ${AT_HAND}`
-  if (diff !== undefined) return `The whole diff is below${diffFile ? `, and in the file ${diffFile}` : ''}. ${AT_HAND}`
+function changeOf({ diff, diffFile, baseSha, isSince, isWhole }: ReviewMaterial['repositories'][number]): string {
+  if (diff !== undefined && isSince) return `What changed since the last review is below${isWhole ? WHOLE : ''}${diffFile ? `; the whole diff of the work is in the file ${diffFile}, for when a finding depends on it` : ''}. ${AT_HAND}`
+  if (diff !== undefined) return `The whole diff is ${diffFile ? `in the file ${diffFile}, and ` : ''}below${isWhole ? WHOLE : ''}. ${AT_HAND}`
   return diffFile ? `The whole diff is in the file ${diffFile}: read it. ${AT_HAND}` : `Run \`git diff ${baseSha}\` there to see it.`
 }
 function list(title: string, items: readonly string[], empty = 'none'): string { return items.length ? `${title}:\n${items.map(item => `- ${item}`).join('\n')}` : `${title}: ${empty}` }

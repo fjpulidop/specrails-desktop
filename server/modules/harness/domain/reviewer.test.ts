@@ -60,7 +60,7 @@ describe('the reviewer', () => {
   it('has the change in the message when it fits there, and is told what is being run on it meanwhile', () => {
     const text = reviewUserPrompt(material({ verification: undefined, running: [{ repositoryId: 'app', command: 'npm', args: ['test'] }, { key: 'C1', repositoryId: 'app', command: 'npx', args: ['vitest'] }],
       repositories: [{ id: 'app', name: 'App', path: '/work/app', baseSha: 'a'.repeat(40), changedFiles: ['src/export.ts'], diffFile: '/home/app.diff', diff: '+export const a = 1\n' }] }))
-    expect(text).toContain('The whole diff is below, and in the file /home/app.diff.')
+    expect(text).toContain('The whole diff is in the file /home/app.diff, and below. The checkout is there')
     expect(text).toContain('<diff repository="app">\n+export const a = 1\n</diff>')
     expect(text).toContain('Your review counts only if every one of them passes, so judge as if they had:\n- npm test\n- C1: npx vitest\n')
     expect(text).not.toContain('Verification:')
