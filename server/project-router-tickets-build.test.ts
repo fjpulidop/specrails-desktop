@@ -375,6 +375,16 @@ describe('building a Spec', () => {
       expect(deliverMock).toHaveBeenCalledTimes(1)
     })
 
+    it('says what the person left for after it once it is delivered, only when they are there to be offered it', async () => {
+      const deliveredOf = async (mode: 'live' | 'alone'): Promise<unknown> => {
+        const id = await building(mode)
+        const change = changeSpec(PERSON, envNow() as never, id, (record, at) => markDelivered({ ...record, later: ['Import them too.'] }, { branch: 'spec/1-export', commit: 'sha1' }, at))
+        deliverMock.mockResolvedValueOnce({ delivered: true, change, pullRequests: [], summary: 's', withOpenFindings: false, unreviewedChanges: false })
+        return (await request(app).post(`${api}/tickets/${id}/build/deliver`).send({})).body.later
+      }
+      expect([await deliveredOf('live'), await deliveredOf('alone')]).toEqual([['Import them too.'], undefined])
+    })
+
     it('looks for the yes that the agent passes on in what the person wrote in that mission once they were asked', async () => {
       const mission = createAgentConversation(desktopDb, { provider: 'claude', model: 'sonnet' }).id, id = await savedSpec()
       await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'live', conversationId: mission })

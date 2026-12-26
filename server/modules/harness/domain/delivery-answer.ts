@@ -22,6 +22,8 @@ export type DeliveryAnswer = {
   unreviewedChanges?: boolean
   /** Steps of the agent's plan that it never said it was at. */
   planLeft?: string[]
+  /** What the person left for after this Spec, in order. */
+  later?: string[]
 } | {
   delivered: false
   step: string
@@ -39,7 +41,7 @@ export type DeliveryAnswer = {
 })
 
 const wasDelivered = (answer: Extract<DeliveryAnswer, { delivered: true }>): string => {
-  const { pullRequests = [], remarks = [], planLeft = [] } = answer
+  const { pullRequests = [], remarks = [], planLeft = [], later = [] } = answer
   const urls = pullRequests.map(item => item.prUrl).filter(Boolean), local = pullRequests.filter(item => item.local).map(item => item.branch)
   // Pushed, but no pull request was opened (the remote does not take them, or its command line tool is missing).
   const pushedOnly = pullRequests.filter(item => !item.prUrl && !item.local).map(item => item.branch)
@@ -51,6 +53,7 @@ const wasDelivered = (answer: Extract<DeliveryAnswer, { delivered: true }>): str
     remarks.length ? 'The review left remarks that do not block: say each to the person in one line.' : '',
     planLeft.length ? `You never said you were at these steps of your plan: ${planLeft.map(step => `"${step}"`).join(', ')}. Say whether they are done.` : '',
     'If its checks fail later you will be told.',
+    later.length ? `What the person left for after it: ${later.map((part, at) => `${at + 1}. ${part}`).join(' ')} Offer to define the first one now${later.length > 1 ? ', with the rest written again in its later' : ''}.` : '',
   ].filter(Boolean).join(' ')
 }
 
