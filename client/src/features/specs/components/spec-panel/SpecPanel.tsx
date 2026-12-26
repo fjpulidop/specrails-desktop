@@ -94,7 +94,7 @@ export function SpecPanel({ projectId, specId, conversationId = null, heading = 
 function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, onLeave, turnRunning, undo, leads, className }: Pick<SpecPanelProps, 'projectId' | 'onLeave' | 'className'> & Required<Pick<SpecPanelProps, 'conversationId' | 'heading' | 'turnRunning' | 'undo' | 'leads'>> & { standing: SpecStanding; refresh: () => Promise<void> }) {
   const { t } = useTranslation('specPanel')
   const { record } = standing
-  const { busy, run } = useSpecAction(refresh), takeBack = useUndo(run)
+  const { busy, run } = useSpecAction(refresh), takeBack = useUndo(run, conversationId)
   const [launch, setLaunch] = useState<'launch' | 'relaunch' | 'rules' | null>(null)
   const [confirm, setConfirm] = useState<'discard' | 'stop' | 'take-back' | null>(null)
   const [reason, setReason] = useState('')

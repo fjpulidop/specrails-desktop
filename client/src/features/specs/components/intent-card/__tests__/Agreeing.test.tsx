@@ -707,6 +707,15 @@ describe('once they have agreed', () => {
     fireEvent.click(await screen.findByTestId('spec-undo-agree'))
     await waitFor(() => expect(state()).toBe('intent'))
     expect(host.calls).toEqual([{ method: 'POST', path: '/tickets/7/record/undo', body: {} }])
+    expect(opened).toEqual([])
+  })
+
+  it('takes them to the mission where it is again, when the conversation that built it is put away', async () => {
+    intentHost(saved({ state: 'building', mode: 'alone', conversationId: 'conv-build' }, { undoable: true }), (call, host) => { if (call.path === '/tickets/7/record/undo') host.now = read() })
+    render(<SpecPanel projectId="p1" specId={7} conversationId="conv-build" />)
+    fireEvent.click(await screen.findByTestId('spec-undo-agree'))
+    await waitFor(() => expect(state()).toBe('intent'))
+    expect(opened).toEqual(['conv-1'])
   })
 
   it('says it is late once the agent has begun, and what they can do', async () => {
