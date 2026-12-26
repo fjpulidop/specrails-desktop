@@ -63,6 +63,8 @@ export interface InboxItem {
   projectName: string
   kind: InboxKind
   title: string
+  /** `mission`: it has no title yet. */
+  untitled?: true
   detail: string | null
   at: string
   version: string
@@ -184,6 +186,7 @@ export function readInboxSnapshot(raw: unknown): InboxSnapshot {
       amendment: kind === 'amendment' ? readAmendment(v.amendment) : null,
       delivery: kind === 'delivery' ? readDelivery(v.delivery) : null,
       limit: kind === 'limit' ? readLimit(v.limit) : null,
+      ...(v.untitled === true ? { untitled: true } : {}),
       ...(chain ? { chain } : {}),
       ...(kind === 'intent' ? { intent: { asks: int(obj(v.intent)?.asks) ?? 0 } } : {}),
       ...(kind === 'start' ? { start: readStart(v.start) } : {}),

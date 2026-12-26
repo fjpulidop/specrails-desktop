@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import i18n, { loadLanguage } from '../../../lib/i18n'
 import { inboxItemText } from '../lib/inbox-item-text'
-import { inboxAttentionText } from '../hooks/useInboxAttention'
+import { inboxAttentionCopy, inboxAttentionText } from '../hooks/useInboxAttention'
 import type { InboxItem } from '../lib/inbox-model'
 
 const mk = (over: Partial<InboxItem> = {}): InboxItem => ({
@@ -44,6 +44,12 @@ describe('one wording per inbox item (row, notification)', () => {
     expect(inboxAttentionText(intent({ intent: { asks: 1 } }))).toEqual({ title: 'One question waits for you', body: 'Alpha · Export the customers' })
     await loadLanguage('es')
     expect(inboxItemText(intent(), i18n.getFixedT('es')).kindLabel).toBe('Un Intent espera tu visto bueno')
+  })
+
+  it('says in the person\'s language that a mission has no title yet', () => {
+    const mission = mk({ kind: 'mission', action: 'open-mission', title: 'Untitled mission', untitled: true, detail: null })
+    expect(inboxItemText(mission, i18n.getFixedT('es')).title).toBe('Misión sin título')
+    expect([text(mission).title, inboxAttentionCopy(mission).subject, inboxAttentionText(mission).body]).toEqual(['Untitled mission', 'Untitled mission', 'Alpha · Untitled mission'])
   })
 
   it('says who was building it when that computer is not one of the person\'s any more', async () => {

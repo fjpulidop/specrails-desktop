@@ -31,12 +31,13 @@ const record = (value: unknown): Row => value && typeof value === 'object' && !A
 type CardProject = MissionCardHandle['project']
 
 function item(project: CardProject, row: { conversation_id: string; title: string | null }, card: InboxMissionCard, detail: string | null, at: string, version: string): InboxItem {
+  const title = oneLine(row.title, 80)
   return {
     id: inboxItemId(project.id, 'mission', card.id),
     projectId: project.id,
     projectName: project.name,
     kind: 'mission',
-    title: oneLine(row.title, 80) ?? 'Mission',
+    ...(title ? { title } : { title: 'Untitled mission', untitled: true }),
     detail,
     at,
     version,
