@@ -493,6 +493,11 @@ export function lastSaidId(db: DbInstance, conversationId: string): string | und
   return db.prepare("SELECT id FROM agent_messages WHERE conversation_id = ? AND role <> 'system' ORDER BY created_at DESC, rowid DESC LIMIT 1").pluck().get(conversationId) as string | undefined
 }
 
+/** The last things the agent of a conversation said, the newest first. */
+export function lastSaidByAgent(db: DbInstance, conversationId: string, limit: number): string[] {
+  return db.prepare("SELECT content FROM agent_messages WHERE conversation_id = ? AND role = 'assistant' ORDER BY created_at DESC, rowid DESC LIMIT ?").pluck().all(conversationId, limit) as string[]
+}
+
 /**
  * Every `system`-role message in a conversation whose content satisfies
  * `predicate` (oldest first). The store stays payload-agnostic — callers own

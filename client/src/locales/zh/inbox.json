@@ -28,6 +28,7 @@
     "deliveryFindings": "评审发现仍在阻止它",
     "chainStopped": "链在等待一个已停止的 Spec",
     "chainHeld": "链已暂缓",
+    "finished": "计划已完成",
     "abandoned": "已没有电脑在构建"
   },
   "actions": {
@@ -102,7 +103,8 @@
   "attempt": "第 {{number}} 次尝试",
   "chain": {
     "progress": "已完成 {{done}}/{{total}} 条 Rail",
-    "specs": "已完成 {{done}}/{{total}} 个 Spec"
+    "specs": "已完成 {{done}}/{{total}} 个 Spec",
+    "unmerged": "尚未合并"
   },
   "missionCard": {
     "networkWait": "连接已断开 · 等你处理"

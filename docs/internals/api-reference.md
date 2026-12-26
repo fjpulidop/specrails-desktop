@@ -179,7 +179,7 @@ saved with the old `job.*` names are read as their `spec.*` equivalents.
 
 | Method | Path | What |
 |---|---|---|
-| GET | `/inbox` | What waits for the person across projects. Kinds: `stopped`, `amendment`, `intent` (its card, or a plan's, waits for their word), `start` (they agreed to have it built and it could not start), `delivery`, `chain`, `abandoned` (nobody builds it any more: its computer left the account), `limit`, `jira`, `mission` |
+| GET | `/inbox` | What waits for the person across projects. Kinds: `stopped`, `amendment`, `intent` (its card, or a plan's, waits for their word), `start` (they agreed to have it built and it could not start), `delivery`, `chain`, `finished` (a plan that ended with something it delivered still to be merged, once for all of it), `abandoned` (nobody builds it any more: its computer left the account), `limit`, `jira`, `mission` |
 | GET | `/execution-slots` | Core execution slots: classes, holders, queue |
 | POST | `/execution-slots/release` | `{ mode: 'stale' }` or `{ mode: 'force', class, slot, pid }`, with `confirmed: true` |
 | GET | `/continuity/resume-offers` | Mission turns a previous server process left interrupted |
@@ -393,7 +393,7 @@ for there (`server/person-words.ts`), and without them it is `403 person-only`. 
 | GET | `/spec-rules` | The project's default rules |
 | PUT | `/spec-rules/:rule` | Change a default rule |
 | POST | `/tickets/:id/build/start` | Start building: `{ mode: 'live' \| 'alone', conversationId? }`. In a new mission when the one asked for, or the Spec's own, is on another computer, archived or deleted: with the same provider, model and effort when that provider can be used here. The answer's `record.conversationId` is the mission that builds it; the session of another one that built it before is closed |
-| GET | `/tickets/:id/build/state` | What stands between the Spec and a delivery. `undoable: true` while what the person said last can be taken back; `kept`: `{ then, why?, again? }` when a yes of theirs waits for the reading, else `null`. `why` (`network`, `quota`, `provider`, `signin`): what reads the Intent is away, and `again` when it is tried next, by itself |
+| GET | `/tickets/:id/build/state` | What stands between the Spec and a delivery. `undoable: true` while what the person said last can be taken back; `kept`: `{ then, why?, again? }` when a yes of theirs waits for the reading, else `null`. `why` (`network`, `quota`, `provider`, `signin`): what reads the Intent is away, and `again` when it is tried next, by itself. `seeAt`: `{ local, network }`, only while it waits for their word to be delivered: the addresses that the apps of its mission announce, or else the last ones its agent wrote that answer |
 | POST | `/tickets/:id/build/decisions` | The agent records what it decided: `{ decisions: [{ text, reason, criteria?, outsideSpec? }] }`, or one. Answers `{ decisions }` (`{ decision }` for one); one that is written already is not written twice |
 | POST | `/tickets/:id/build/amendments` | The agent asks to amend a criterion, or several at once (`amendments`: all of them or none). With `words`, what the person wrote asking for it, copied: it is theirs, and it applies at once |
 | POST | `/tickets/:id/build/proofs` | Prove criteria: `{ proofs: [{ criterionId, kind, command?, artifact?, note? }] }`, or one. The proofs run first, a command once however many criteria it shows. Answers `{ proven, refused: [{ criterionId, error, detail, details? }] }`: each stands by itself. One sent alone answers 409 when it does not pass |
@@ -477,10 +477,14 @@ A rail stops when a limit is reached; the inbox shows it as `limit`.
 | GET `/file/story`; POST `/file/story/explain` | | How a file was built, Spec by Spec |
 | GET | `/provenance`, `/diff` | Recorded changes and their diff |
 
-`at=build` on `/code/discover`, `/find`, `/search` and `GET /file` looks at the commit a build of each
+`regex=true` on `/code/discover` and `/search` takes the query as a regular expression; the answer says
+`regex: true` when it was read as one.
+
+`at=build` on `/code/discover`, `/find`, `/search`, `/tree` and `GET /file` looks at the commit a build of each
 repository starts from instead of the folder, which may be behind it. The answer says which one
 (`at: { ref, sha }`; in `/code/discover`, one per repository). `/file` then answers one page, as with
-`startLine`. 409 `no_build_base` when the repository has no commit a build could start from.
+`startLine`, and `/tree` lists every file only (400 `invalid_tree_scope`). 409 `no_build_base` when the
+repository has no commit a build could start from.
 
 ### Terminals, browser, processes, resources
 

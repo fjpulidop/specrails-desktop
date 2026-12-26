@@ -32,6 +32,8 @@ Una catena mantiene il suo ordine. Avviare singolarmente la sua prima Spec, dal 
 
 ## Unirla
 
+La missione in cui il piano è stato definito dice come procede e quando è finito: sopra la casella del messaggio, con ciò che resta da unire. Compare anche in [Da gestire](../getting-started/7-the-inbox.md), una volta.
+
 Quando tutte le Spec sono finite, la scheda offre **Unisci** per la pull request che condividono, o per il loro branch se il repository non ha un remoto, e lo stesso fa il pannello di ciascuna delle sue Spec: vedi [l’unione](3-verification-review-and-delivery.md#merging). Fino ad allora, una Spec della catena già consegnata dice che viene unita con la sua catena. A unione fatta, tutte le sue Spec si chiudono.
 
 Se la pull request della catena viene chiusa senza essere unita, la catena si ferma (**Fermata · Pull request chiusa**): **Rilancia la catena** ricostruisce le sue Spec, in ordine, in una nuova pull request, e **Scarta la catena** la abbandona e la toglie dai rail.

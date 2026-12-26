@@ -12,6 +12,7 @@ interface ProjectCodeDiscoveryInput {
   query: string
   limit?: number
   path?: string
+  regex?: boolean
   caseSensitive?: boolean
   /** Looks at what a build of each repository starts from. One that has no such commit is looked at in its folder. */
   at?: (repositoryId: string) => CodeAt | undefined
@@ -42,16 +43,16 @@ export async function discoverProjectCode(project: RepositoryProject, input: Pro
 const identityOf = (repository: ProjectRepository): { repositoryId: string; repositoryName: string } => ({ repositoryId: repository.id, repositoryName: repository.name })
 
 /** Every repository is searched at the same time. When there is more than fits, each has its share of the answer: the first one never hides the rest. */
-async function searchIn(repositories: readonly ProjectRepository[], input: { query: string; limit: number; path: string; caseSensitive?: boolean; at?: ProjectCodeDiscoveryInput['at'] }) {
+async function searchIn(repositories: readonly ProjectRepository[], input: { query: string; limit: number; path: string; regex?: boolean; caseSensitive?: boolean; at?: ProjectCodeDiscoveryInput['at'] }) {
   const started = Date.now()
   const looked = await Promise.all(repositories.slice(0, MAX_REPOSITORIES).map(async repository => {
     const identity = identityOf(repository), commit = input.at?.(repository.id), scanned = commit ? { ...identity, at: commit } : identity
-    const unavailable = { identity, scan: { ...scanned, status: 'unavailable' }, reasons: ['repository-unavailable'], matches: [], total: null, files: 0, anyOf: undefined }
+    const unavailable = { identity, scan: { ...scanned, status: 'unavailable' }, reasons: ['repository-unavailable'], matches: [], total: null, files: 0, anyOf: undefined, regex: undefined }
     try {
       if (!fs.statSync(repository.path).isDirectory() || (input.path && !resolveSafePath(repository.path, input.path))) return unavailable
-      const found = await searchCode(repository.path, { query: input.query, limit: input.limit, ...(input.path ? { path: input.path } : {}), caseSensitive: input.caseSensitive === true, ...(commit ? { at: commit.sha } : {}) }, { maxDurationMs: MAX_SEARCH_MS })
+      const found = await searchCode(repository.path, { query: input.query, limit: input.limit, ...(input.path ? { path: input.path } : {}), caseSensitive: input.caseSensitive === true, ...(input.regex ? { regex: true } : {}), ...(commit ? { at: commit.sha } : {}) }, { maxDurationMs: MAX_SEARCH_MS })
       if ('refused' in found) return found.refused === 'unavailable' ? unavailable : { ...unavailable, scan: { ...scanned, status: found.refused }, reasons: [], total: 0 }
-      return { identity, scan: { ...scanned, status: found.truncated && found.total === null ? 'partial' : 'ok', ...(found.total === null ? {} : { lines: found.total }) }, reasons: found.truncationReasons, matches: found.matches, total: found.total, files: found.files, anyOf: found.anyOf }
+      return { identity, scan: { ...scanned, status: found.truncated && found.total === null ? 'partial' : 'ok', ...(found.total === null ? {} : { lines: found.total }) }, reasons: found.truncationReasons, matches: found.matches, total: found.total, files: found.files, anyOf: found.anyOf, regex: found.regex === true }
     } catch { return unavailable }
   }))
   // Lines that say it as it was written count before the ones that only have a part of it.
@@ -69,7 +70,8 @@ async function searchIn(repositories: readonly ProjectRepository[], input: { que
   if (matches.length < (total ?? holding.reduce((sum, entry) => sum + entry.matches.length, 0))) reasons.add('match-limit')
   if (repositories.length > MAX_REPOSITORIES) reasons.add('repository-limit')
   const anyOf = literal ? undefined : holding.find(entry => entry.anyOf)?.anyOf
-  return { matches, total, files: holding.reduce((sum, entry) => sum + entry.files, 0), ...(anyOf ? { anyOf } : {}), truncated: reasons.size > 0, truncationReasons: [...reasons], repositories: looked.map(entry => entry.scan),
+  const searched = looked.filter(entry => entry.regex !== undefined), regex = searched.length > 0 && searched.every(entry => entry.regex)
+  return { matches, total, files: holding.reduce((sum, entry) => sum + entry.files, 0), ...(anyOf ? { anyOf } : {}), ...(regex ? { regex } : {}), truncated: reasons.size > 0, truncationReasons: [...reasons], repositories: looked.map(entry => entry.scan),
     scan: { durationMs: Date.now() - started, maxDurationMs: MAX_SEARCH_MS, maxRepositories: MAX_REPOSITORIES, unscannedRepositories: Math.max(0, repositories.length - MAX_REPOSITORIES) } }
 }
 

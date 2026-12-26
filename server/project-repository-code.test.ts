@@ -254,6 +254,11 @@ describe('repository code routes', () => {
     expect((await get('code/discover?kind=find&q=more.ts&at=build')).body.matches).toHaveLength(2)
     expect((await get('code/discover?kind=find&q=more.ts')).body.matches).toHaveLength(0)
     expect((await get('code/discover?kind=find&q=more.ts&at=main')).status).toBe(400)
+    const pattern = (await get(`code/discover?kind=search&q=${encodeURIComponent('needle$|^export const [a-z]+ =')}&regex=true&at=build`)).body
+    expect(pattern).toMatchObject({ regex: true, total: pattern.matches.length })
+    expect(new Set(pattern.matches.map((match: { repositoryId: string }) => match.repositoryId))).toEqual(new Set(repositories.map(({ id }) => id)))
+    expect((await get('code/discover?kind=search&q=needle&at=build')).body).not.toHaveProperty('regex')
+    expect((await get(`repositories/api/code/search?q=${encodeURIComponent('n[e]{2}dle$')}&regex=true&at=build`)).body).toMatchObject({ regex: true, total: 2, matches: [{ path: 'src/index.ts' }, { path: 'src/more.ts' }] })
     expect(await seenBy('m3')).toEqual([[], []])
   })
 })

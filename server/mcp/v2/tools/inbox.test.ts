@@ -340,6 +340,7 @@ describe('inbox projection against the domain', () => {
       item({ id: 'p1:intent:9', kind: 'intent', intent: { stage: 'ready', asks: 0, lapsed: { then: 'live', why: 'marks', at: '2026-11-21T10:00:00.000Z', details: ['M1: For whom is it?'] } } }),
       item({ id: 'p1:intent:K8', kind: 'intent', action: 'open-chain', subjectId: 'K8', intent: { stage: 'asks', asks: 1, first: { question: 0, asked: 'Who may import?' }, lapsed: { then: 'alone', why: 'asks', at: '2026-11-21T10:00:00.000Z' } } }),
       item({ id: 'p1:intent:10', kind: 'intent', intent: { stage: 'ready', asks: 0, lapsed: { then: 'live', why: 'refused', reason: 'It is no Git repository.', code: 'no-repository', at: '2026-11-21T10:00:00.000Z' } } }),
+      item({ id: 'p1:finished:K9', kind: 'finished', action: 'open-chain', subjectId: 'K9', chain: { id: 'K9', name: 'Checkout', standing: 'done', done: 2, total: 2 } }),
     ]
     for (const entry of items) expect(() => buildDecisionState(inboxStateInput(entry, 'shop', t), env)).not.toThrow()
     const state = (index: number, lang = 'en') => buildDecisionState(inboxStateInput(items[index]!, 'shop', translator(lang)), { ...env, translate: translator(lang) })
@@ -368,6 +369,9 @@ describe('inbox projection against the domain', () => {
     expect(state(16, 'es')).toMatchObject({ recommended: 'agree.live', hold: { kind: 'intent', code: 'lapsed', reason: 'Tu sí no ha seguido adelante: Auto Check aún cambiaría algo. Dilo otra vez para seguir tal como está.' } })
     expect(state(17)).toMatchObject({ recommended: 'answer', hold: { kind: 'question', code: 'lapsed', reason: 'Your yes did not go ahead: it has a question only you can answer.' } })
     expect(state(18).hold?.reason).toBe('To build it, this project needs a Git repository. It can be saved all the same.')
+    // A plan that ended says so, and that what it delivered is not merged: merging it is confirmed first.
+    expect(state(19, 'es')).toMatchObject({ status: 'delivered', appState: 'done', recommended: 'merge_state', hold: { kind: 'merge', reason: 'El plan está terminado, 2 de 2. Lo que ha entregado aún no está fusionado.' } })
+    expect(state(19).offers.map((offer) => [offer.id, offer.tier, offer.irreversible ?? false, offer.call.args.options])).toEqual([['merge_state', 'read', false, { op: 'merge_state', chain: 'K9' }], ['merge', 'destructive', true, { op: 'merge', chain: 'K9' }]])
   })
 
   it('opening an item leads to its Spec, its chain or its mission', () => {

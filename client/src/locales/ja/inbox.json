@@ -28,6 +28,7 @@
     "deliveryFindings": "レビューの指摘がまだ妨げています",
     "chainStopped": "停止した Spec を待つチェーン",
     "chainHeld": "保留中のチェーン",
+    "finished": "プランが完了しました",
     "abandoned": "どのコンピューターも実装していません"
   },
   "actions": {
@@ -102,7 +103,8 @@
   "attempt": "試行 {{number}}",
   "chain": {
     "progress": "レール {{total}} 件中 {{done}} 件完了",
-    "specs": "{{total}} 件中 {{done}} 件の Spec が完了"
+    "specs": "{{total}} 件中 {{done}} 件の Spec が完了",
+    "unmerged": "未マージ"
   },
   "missionCard": {
     "networkWait": "接続が切れました · 対応が必要"

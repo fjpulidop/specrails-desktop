@@ -254,6 +254,18 @@ async function missionSpec(ctx: V2CallContext, row: ProjectRow | null, id: strin
 }
 const whatSpec = ({ ref, state, mission }: MissionSpec): Pick<MissionSpec, 'ref' | 'state' | 'mission'> => ({ ref, state, ...(mission ? { mission } : {}) })
 
+/**
+ * The plan of several Specs a mission defined, how far it is and, finished, that it is (`GET /conversations/:id/plan`); null when it has none.
+ * Its Specs are read with specrails_specs(record, op chains, options.conversation).
+ */
+async function missionChain(ctx: V2CallContext, row: ProjectRow | null, id: string): Promise<Row | null> {
+  if (!row) return null
+  try {
+    const chain = record(record(await apiCall(ctx, 'GET', `/projects/${enc(row.id)}/conversations/${enc(id)}/plan`)).chain)
+    return str(chain.id) ? { ref: formatRef('chain', String(chain.id), row.slug), name: excerpt(chain.name, 80), standing: chain.standing, done: chain.done, total: chain.total } : null
+  } catch { return null }
+}
+
 /** The computer that has it, when it is not this one: its name, since when its agent works there while that computer is being seen, or that it is on its way here. */
 function elsewhereOf(ctx: V2CallContext, conversation: Row): NonNullable<MissionFacts['elsewhere']> | null {
   const there = record(conversation.elsewhere)
@@ -843,7 +855,7 @@ async function getMission(ctx: V2CallContext, args: Row): Promise<unknown> {
   const cards = projectCards(read.messages, { busy })
   const sections = resolveFields(args, MISSION_SECTIONS)
   // The Spec this mission defines, has saved or builds (project-scoped; only for a pinned mission).
-  const spec = await missionSpec(ctx, row, id)
+  const [spec, chain] = await Promise.all([missionSpec(ctx, row, id), missionChain(ctx, row, id)])
   const state = missionState(ctx, id, read, cards, spec)
   const live = new Set(busy ? [id] : [])
   const agentTurn = agentTurnOf(read)
@@ -863,13 +875,14 @@ async function getMission(ctx: V2CallContext, args: Row): Promise<unknown> {
     ...(lastReply ? { lastReply: { id: lastReply.id, at: minute(lastReply.created_at), text: neutralize(clip(lastReply.content, sections.includes('messages') ? 600 : 800)) } } : {}),
     ...(pendingCards.length ? { pendingCards: pendingCards.map(brief) } : {}),
     ...(spec ? { spec: whatSpec(spec) } : {}),
+    ...(chain ? { chain } : {}),
     ...(read.limitContinueAt ? { limitContinueAt: read.limitContinueAt } : {}),
     ...(supervisor ? { supervisor } : {}),
     ...(planReminder ? { planReminder } : {}),
     ...(openPlan ? { plan: openPlan } : {}),
     ...(conversation.forkSource ? { forkedFrom: missionRef(String(record(conversation.forkSource).conversationId)) } : {}),
   }
-  const marks = ['/data/title', '/data/lastReply/text', '/data/live', ...(conversation.elsewhere ? ELSEWHERE_MARKS : []), ...(openPlan ? PLAN_MARKS : [])]
+  const marks = ['/data/title', '/data/lastReply/text', '/data/live', ...(chain ? ['/data/chain/name'] : []), ...(conversation.elsewhere ? ELSEWHERE_MARKS : []), ...(openPlan ? PLAN_MARKS : [])]
   let page
   if (sections.includes('messages') || str(optionsOf(args).after)) {
     const paged = pageMessages(args, id, read.messages, ctx.v2.view === 'detail' ? MESSAGES_BUDGET_DETAIL : MESSAGES_BUDGET_SUMMARY)
@@ -1060,7 +1073,7 @@ export const missionsTool = defineTool({
         })
       },
     },
-    get: { ...read, doc: 'One mission: state (hold elsewhere: another computer has it, offer continue_here), last reply, pending cards, the open plan (steps not done: effective status, the agent\'s own when it differs, helpers per step, source, stale; supervisor.plan: a held or last reminder to update it). fields: messages (newest first; automatic: Specrails wrote it, not the person, and about what; cursor pages older; options.after=<messageId> reads what followed), queue, cards, subagents, attachments, spec (the Spec it defines or builds: specrails_specs(record) reads and changes it), links (specs), resources, processes (dev servers and preview app URLs), plan (every step). options.view:"mobile" (Companion): the conversation screen as the phone renders it (last 200 messages whole, receipts, queue, live reply, plan, sub-agents; options.cards:"all" adds every card and the next steps; options.base=<snapshotId> sends only what changed, and options.state:"changed" the state only when it did).', handler: getMission },
+    get: { ...read, doc: 'One mission: state (hold elsewhere: another computer has it, offer continue_here), last reply, pending cards, the open plan (steps not done: effective status, the agent\'s own when it differs, helpers per step, source, stale; supervisor.plan: a held or last reminder to update it), chain: the plan of Specs it defined (standing, done of total). fields: messages (newest first; automatic: Specrails wrote it, not the person, and about what; cursor pages older; options.after=<messageId> reads what followed), queue, cards, subagents, attachments, spec (the Spec it defines or builds: specrails_specs(record) reads and changes it), links (specs), resources, processes (dev servers and preview app URLs), plan (every step). options.view:"mobile" (Companion): the conversation screen as the phone renders it (last 200 messages whole, receipts, queue, live reply, plan, sub-agents; options.cards:"all" adds every card and the next steps; options.base=<snapshotId> sends only what changed, and options.state:"changed" the state only when it did).', handler: getMission },
     create: {
       // With the person's message it starts working in the same call (a turn: the send's tier and confirmation).
       tier: (args) => str(args.message) ? 'ai-spawn' : 'write',

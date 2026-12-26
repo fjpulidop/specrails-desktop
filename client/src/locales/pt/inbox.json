@@ -28,6 +28,7 @@
     "deliveryFindings": "Constatações da revisão ainda o bloqueiam",
     "chainStopped": "Cadeia à espera de uma Spec parada",
     "chainHeld": "Cadeia retida",
+    "finished": "Plano concluído",
     "abandoned": "Já ninguém a constrói"
   },
   "actions": {
@@ -102,7 +103,8 @@
   "attempt": "tentativa {{number}}",
   "chain": {
     "progress": "Rail {{done}} de {{total}} concluído",
-    "specs": "{{done}} de {{total}} Specs feitos"
+    "specs": "{{done}} de {{total}} Specs feitas",
+    "unmerged": "ainda por integrar"
   },
   "missionCard": {
     "networkWait": "Ligação perdida · à sua espera"

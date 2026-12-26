@@ -98,6 +98,7 @@ export function createProjectRouter(registry: ProjectRegistry): Router {
         ...(req.query.limit === undefined ? {} : { limit: Number(req.query.limit) }),
         ...(req.query.path === undefined ? {} : { path: String(req.query.path) }),
         caseSensitive: req.query.caseSensitive === 'true',
+        ...(req.query.regex === 'true' ? { regex: true } : {}),
         ...(at === undefined ? {} : { at: atBuild }),
       })
       if (found.kind === 'search') for (const { repositoryId, sha } of bases) noteSeen(req, repositoryId, sha, (found.matches as Array<{ repositoryId: string; path: string }>).filter(match => match.repositoryId === repositoryId).map(match => match.path))

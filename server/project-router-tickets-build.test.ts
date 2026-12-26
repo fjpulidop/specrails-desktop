@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import fs from 'fs'
+import net from 'net'
 import os from 'os'
 import path from 'path'
 import express from 'express'
@@ -32,13 +33,13 @@ import { acceptCriteria, applyReaderPass, saveSpec } from './modules/specs/domai
 import { listSpecChains, readSpecRecord, writeSpecRecord } from './modules/specs/runtime/spec-record-store'
 import { OwnershipError } from './modules/specs/domain/spec-ownership'
 import { createChain } from './modules/harness/runtime/chain-service'
-import { writeSpecWorkspace } from './modules/harness/runtime/spec-workspace'
+import { storeVerification, writeSpecWorkspace } from './modules/harness/runtime/spec-workspace'
 import { mergePortsFor, readProjectChecks, readReviewer } from './project-router-tickets-build'
 import { branchStandings } from './spec-branch-merge'
 import { setDetectedProvidersSupplier } from './provider-selection'
 import { setHarnessConversationFacts, setHarnessSessionHost } from './modules/harness/runtime/harness-hosts'
 import { loadSpec, changeSpec } from './modules/specs/runtime/spec-records'
-import { markDelivered, stopBuilding } from './modules/specs/domain/spec-record'
+import { applyReview, markDelivered, registerProof, stopBuilding } from './modules/specs/domain/spec-record'
 import { projectHomeDir } from './install-config-path'
 import { endOfJob, runningJob, specJobs } from './modules/harness/runtime/running-jobs'
 import { callerMark } from './caller'
@@ -374,6 +375,25 @@ describe('building a Spec', () => {
       // Theirs, and no yes.
       addAgentMessage(desktopDb, { conversationId: mission, role: 'user', content: 'Which files did you touch?' })
       expect(whyNotTheirs('Which files did you touch?', asked(60_000))).toBe('They ask something, and a question is not a yes. Answer it, and ask them whether to deliver it.')
+    })
+
+    it('says where it can be seen while it waits for their word, and not before', async () => {
+      const shop = net.createServer().listen(0, '127.0.0.1')
+      await new Promise(resolve => shop.once('listening', resolve))
+      const { port } = shop.address() as net.AddressInfo
+      try {
+        const mission = createAgentConversation(desktopDb, { provider: 'claude', model: 'sonnet' }).id, id = await savedSpec()
+        const seeAt = async (): Promise<unknown> => (await request(app).get(`${api}/tickets/${id}/build/state`)).body.seeAt
+        await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'live', conversationId: mission })
+        addAgentMessage(desktopDb, { conversationId: mission, role: 'assistant', content: `The export is ready: http://localhost:${port}/orders. Shall I deliver it?` })
+        expect(await seeAt()).toBeUndefined()
+        changeSpec(PERSON, envNow(), id, (record, at) => applyReview(registerProof(registerProof(record, { criterionId: 'C1', kind: 'test', command: { repositoryId: 'app', command: 'npm', args: ['test'] } }, at), { criterionId: 'C2', kind: 'note', note: 'Seen.' }, at), { kind: 'full', candidateHash: 'hash-1', summary: 'Fine.', findings: [] }, at).record)
+        storeVerification(projectHomeDir('proj'), id, { standing: { candidateHash: 'hash-1', deliverable: true, status: 'passed' } as never })
+        expect(await seeAt()).toEqual({ local: [`http://localhost:${port}/orders`], network: [] })
+        // Delivered: the question is answered.
+        changeSpec(PERSON, envNow(), id, (record, at) => markDelivered(record, { branch: 'spec/1-export', prUrls: [], deliveredAt: at, candidateHash: 'hash-1' } as never, at))
+        expect(await seeAt()).toBeUndefined()
+      } finally { shop.close() }
     })
 
     it('waits less than the agent does: past that, the agent would take the call for lost', async () => {

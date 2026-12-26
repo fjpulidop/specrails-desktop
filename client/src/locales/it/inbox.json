@@ -28,6 +28,7 @@
     "deliveryFindings": "Rilievi della revisione lo bloccano ancora",
     "chainStopped": "Catena in attesa di una Spec fermata",
     "chainHeld": "Catena trattenuta",
+    "finished": "Piano completato",
     "abandoned": "Non la costruisce più nessuno"
   },
   "actions": {
@@ -102,7 +103,8 @@
   "attempt": "tentativo {{number}}",
   "chain": {
     "progress": "Rail {{done}} di {{total}} completato",
-    "specs": "{{done}} di {{total}} Spec completati"
+    "specs": "{{done}} di {{total}} Spec completate",
+    "unmerged": "ancora da unire"
   },
   "missionCard": {
     "networkWait": "Connessione persa · ti aspetta"

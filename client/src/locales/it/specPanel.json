@@ -529,6 +529,7 @@
       "detail": "Ogni criterio ha la sua prova, i controlli passano e la revisione approva. Consegnare fa il commit del lavoro e, se il repository ha un remoto, apre una pull request in bozza.",
       "action": "Consegna"
     },
+    "seeAt": "Puoi vederla su",
     "findings": {
       "title_one": "Le revisioni sono esaurite e {{ids}} blocca ancora.",
       "title_other": "Le revisioni sono esaurite e {{ids}} bloccano ancora.",

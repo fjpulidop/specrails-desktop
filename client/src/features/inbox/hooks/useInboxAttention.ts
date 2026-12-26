@@ -31,6 +31,7 @@ export function inboxAttentionCopy(item: InboxItem): AttentionCopy {
     : item.kind === 'stopped' ? 'stopped'
     : item.kind === 'chain' ? (item.chain?.standing === 'held' ? 'held' : 'stopped')
     : item.kind === 'limit' ? 'paused'
+    : item.kind === 'finished' ? 'done'
     : 'generic'
   // A reached limit is about the project's spending, not one Spec.
   return { kind, project: item.projectName, subject: item.kind === 'limit' ? null : item.title }

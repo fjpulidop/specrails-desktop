@@ -5,7 +5,7 @@ Dites ce que vous voulez. L'agent regarde votre projet, puis met votre demande p
 ## Ce qui se passe
 
 1. **Vous dites ce que vous voulez**, avec vos mots, dans une mission.
-2. **L'agent regarde votre projet.** Tant qu'il définit ce qu'il faut construire, il ne fait que lire : il ne peut rien modifier.
+2. **L'agent regarde votre projet.** Tant qu'il définit ce qu'il faut construire, il ne fait que lire : il ne peut rien modifier. Si votre dossier est en retard sur la [branche d'intégration](../building/5-checkouts-and-ports.md) d'où part la construction, il regarde ce que contient cette branche, et la carte vous le dit.
 3. **Il présente l'Intent** sur une carte. Une ligne au-dessus de la zone de message l'affiche, et le panneau s'ouvre de lui-même la première fois ; **Échap** le ferme.
 4. **Auto Check le lit** d'un œil neuf, et l'agent règle ce qui en ressort.
 5. **Vous dites oui.** Inutile d'attendre la fin de la lecture : appuyez, et la suite s'enchaîne dès que l'Intent est lu. S'il en ressort quelque chose que vous seul pouvez trancher, tout s'arrête et la carte vous le dit.
@@ -23,13 +23,13 @@ Dites ce que vous voulez. L'agent regarde votre projet, puis met votre demande p
 | **Ce qui vient après** | Ce que vous avez demandé et que cet Intent laisse pour plus tard |
 | À la fin, replié | **Problème**, **Ce que je laisse de côté**, **Ce qu'il faut respecter**, **Ce que j'ai trouvé** dans le projet et ce qu'a dit **Auto Check** |
 
-Un Intent dit quoi et pourquoi, jamais comment. Si une partie du comment compte pour vous, dites-la : elle va dans **Ce qu'il faut respecter**. Quand il faut se mettre d'accord sur l'aspect de quelque chose, l'agent peut ajouter un croquis. Avec plusieurs dépôts, la carte indique aussi ceux que le travail modifie.
+Un Intent dit quoi et pourquoi, jamais comment. Si une partie du comment compte pour vous, dites-la : elle va dans **Ce qu'il faut respecter**. Quand un écran change de forme, l'agent ajoute un croquis sans que vous ayez à le demander. Avec plusieurs dépôts, la carte indique aussi ceux que le travail modifie.
 
 ## Répondre à ce qu'il vous revient de décider
 
 Chaque question vient avec les réponses qui conviennent à votre projet, et avec un exemple chiffré quand c'est utile. Choisissez-en une, écrivez la vôtre dans **Autre chose…**, ou choisissez **Laisser l'agent décider**. Ce que votre réponse ajoute ou retire se lit juste sous la question. Si elle change quelque chose qui n'était pas préparé, l'agent l'écrit et le tout est relu ; si vous dites oui entre-temps, votre oui attend cette lecture.
 
-**Recommandée** est la réponse que l'agent choisirait. Si vous ne touchez pas à la question, votre oui retient celle-là, et la carte le dit à côté des boutons. Une question sans réponse recommandée vous attend : tant que vous n'y avez pas répondu, rien n'est enregistré ni construit.
+Une réponse n'est **Recommandée** que si vos propres mots ou votre projet la demandent, ou si presque tout le monde la choisirait. Si vous ne touchez pas à la question, votre oui retient celle-là, et la carte le dit à côté des boutons. Quand chaque réponse vous donnerait quelque chose de différent, aucune n'est recommandée et la question vous attend : tant que vous n'y avez pas répondu, rien n'est enregistré ni construit.
 
 ## Changer ce qui ne vous convient pas
 
@@ -57,7 +57,7 @@ Le dire dans la conversation compte aussi : « vas-y », « laisse-le se constru
 
 ## Ce que fait Auto Check
 
-Auto Check est un second lecteur, qui n'a pas vu votre conversation. Il lit l'Intent comme le ferait un agent qui devrait le construire seul, et signale ce qui est vague, ce qu'aucun critère ne couvre et ce qu'il devrait deviner. L'agent de votre mission répond aux questions dont la réponse est déjà dans votre projet et corrige le reste ; ce que vous seul savez devient une question sur la carte. Auto Check lit deux fois au plus, et la seconde fois seulement ce qui a changé. Si l'Intent ne peut pas être lu, la carte dit pourquoi et propose **Réessayer**. Quand la cause est passagère, comme une connexion perdue, l'accord que vous avez donné reste valable : la lecture est relancée toute seule, puis la suite se fait.
+Auto Check est un second lecteur. Il connaît ce que vous avez écrit, mais pas ce que l'agent vous a répondu. Il lit l'Intent comme le ferait un agent qui devrait le construire seul, et signale ce qui est vague, ce qu'aucun critère ne couvre et ce qu'il devrait deviner. L'agent de votre mission répond aux questions dont la réponse est déjà dans votre projet et corrige le reste ; ce que vous seul savez devient une question sur la carte. Auto Check lit deux fois au plus, et la seconde fois seulement ce qui a changé. Si l'Intent ne peut pas être lu, la carte dit pourquoi et propose **Réessayer**. Quand la cause est passagère, comme une connexion perdue, l'accord que vous avez donné reste valable : la lecture est relancée toute seule, puis la suite se fait.
 
 Ce qu'il a réglé se trouve à la fin de la carte, sous **Auto Check**. S'il y a encore quelque chose qu'il changerait, choisissez **L'utiliser**, **Laisser l'agent s'en charger** ou **C'est bien ainsi**. Vous pouvez aussi dire oui avec cela en suspens. Si cela apparaît pendant que votre oui attend la lecture, la carte vous le montre d'abord et demande un second appui.
 
@@ -69,7 +69,7 @@ Quand l'agent voit qu'il y a peu à faire, la carte indique **Petit changement**
 
 ## Un plan de plusieurs Specs
 
-Pour quelque chose de plus gros, l'agent présente plusieurs Intents dans l'ordre : un plan. Une seule carte montre ses étapes, chacune avec ce que vous pourrez faire quand elle sera terminée, et ce que vous devez décider pour commencer. Ce que demandent les étapes suivantes et ce que l'agent a décidé tiennent chacun sur une ligne, qui s'ouvre. Ouvrez une étape pour la lire en entier ou la modifier. Ce que plusieurs étapes demandent n'est demandé qu'une fois.
+Pour quelque chose de plus gros, l'agent définit la première partie, que vous pourrez utiliser dès qu'elle sera terminée, et range le reste dans **Ce qui vient après**. Demandez-lui l'ensemble, et il présente plusieurs Intents dans l'ordre : un plan. Une seule carte montre ses étapes, chacune avec ce que vous pourrez faire quand elle sera terminée, et ce que vous devez décider pour commencer. Ce que demandent les étapes suivantes et ce que l'agent a décidé tiennent chacun sur une ligne, qui s'ouvre. Ouvrez une étape pour la lire en entier ou la modifier. Ce que plusieurs étapes demandent n'est demandé qu'une fois.
 
 **Construire le plan** l'accepte et commence par la première étape, ici avec vous ; les autres suivent seules, l'une après l'autre, comme une [chaîne](../building/4-chains.md). Celle qui a encore besoin d'une réponse de votre part l'attend quand vient son tour. **Le laisser se construire seul** les construit toutes sans vous, et **Enregistrer seulement** les laisse enregistrées.
 

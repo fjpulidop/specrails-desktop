@@ -8,7 +8,7 @@
 import fs from 'fs'
 import path from 'path'
 import type { Request, Response } from 'express'
-import { SpecRecordError, type SpecMode } from './modules/specs/domain/spec-record'
+import { SpecRecordError, type SpecMode, type SpecRecord } from './modules/specs/domain/spec-record'
 import { aboutToStart } from './modules/harness/runtime/about-to-start'
 import { shownIntent, summaryOf } from './modules/harness/runtime/intent-shown'
 import { SpecNotFoundError, buildOfConversation, specOfConversation, type SpecSummary } from './modules/specs/runtime/spec-records'
@@ -52,7 +52,10 @@ import { PROVIDER_DEFAULT_MODEL } from './modules/specs/runtime/spec-models'
 import { verificationForAgent, type CheckCommand } from './modules/harness/domain/verification'
 import { LIVE_START_TEXT } from './modules/harness/domain/instructions'
 import { isolatedRepositoryTarget, prepareIsolatedWorktree } from './modules/delivery/runtime/isolated-worktree'
-import { createAgentConversation, getAgentConversation } from './modules/agents/runtime/agent-store'
+import { createAgentConversation, getAgentConversation, lastSaidByAgent } from './modules/agents/runtime/agent-store'
+import { whereToSee, type AppUrls } from './modules/terminals/runtime/app-urls'
+import { deliveryWaiting } from './modules/harness/runtime/delivery-waiting'
+import { listBackgroundProcesses } from './transient-children'
 import { getAgentChatManager } from './modules/missions/runtime/agent-chat-registry'
 import { endMissionPlan } from './modules/missions/runtime/mission-plan'
 import { answersFrom, personSaid, personWroteSince } from './modules/missions/runtime/person-messages'
@@ -340,6 +343,13 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
   }
   const jobKey = (req: Request, id: number, kind: string): string => `${specJobs(ctx(req).project.id, id)}${kind}`
   const delivering = (req: Request, id: number): boolean => runningJob(jobKey(req, id, 'deliver')) !== undefined
+  /** Where they can see it, while it waits for their word: beside the question of delivering it goes the way to look at it. */
+  const toSee = async (req: Request, env: BuildEnv, record: SpecRecord): Promise<{ seeAt?: AppUrls }> => {
+    const mission = record.conversationId
+    if (!mission || !deliveryWaiting(env, getHarnessConversationFacts(), record, delivering(req, record.id))) return {}
+    const seeAt = await whereToSee(listBackgroundProcesses({ projectId: ctx(req).project.id, chatId: mission }), lastSaidByAgent(registry.desktopDb, mission, 5))
+    return seeAt ? { seeAt } : {}
+  }
   const reviewDeps = (req: Request, id: number): ReviewDeps => {
     const host = getHarnessSessionHost()
     if (!host) throw new HarnessFailure('Agent sessions are not available, so the work cannot be reviewed.')
@@ -438,6 +448,7 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
       res.json({ ...state, supervisor: railLog(env, id), ...(usage ? { usage } : {}), ...(last ? { lastVerification: { ...verificationForAgent(last), at: last.completedAt, candidateHash: last.candidateHash } } : {}),
         ...(onRail(state.record) ? { standing: told?.there !== undefined ? railStandingThere(state.record, readRailState(env, id), told) : railStanding(state.record, readRailState(env, id), usage, delivering(req, id), !!limitSpent(req)) } : {}),
         delivering: told?.there !== undefined ? !!told.there?.delivering : delivering(req, id),
+        ...(told?.there === undefined ? await toSee(req, env, state.record) : {}),
         // An Intent: whether saving it will first put something in front of the fresh reader.
         ...(state.record.state === 'intent' ? { unread: intentUnread(state.record) } : {}), ...repositoriesToShow(ctx(req).project),
         // Whether the person can still take back their last gesture on it, and what stands of a yes that waited for it to be read:

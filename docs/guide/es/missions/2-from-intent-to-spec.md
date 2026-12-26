@@ -5,7 +5,7 @@ Di lo que quieres. El agente mira tu proyecto y lo pone por escrito como un **In
 ## Qué ocurre
 
 1. **Dices lo que quieres**, con tus palabras, en una misión.
-2. **El agente mira tu proyecto.** Mientras define, solo lee: no puede cambiar nada.
+2. **El agente mira tu proyecto.** Mientras define, solo lee: no puede cambiar nada. Si tu carpeta va por detrás de la [rama de integración](../building/5-checkouts-and-ports.md) de la que se parte para construir, mira lo que hay en esa rama, y la tarjeta te lo dice.
 3. **Presenta el Intent** en una tarjeta. Una fila sobre el cuadro de mensaje lo muestra, y el panel se abre solo la primera vez; **Esc** lo cierra.
 4. **Auto Check lo lee** con ojos nuevos, y el agente resuelve lo que sale.
 5. **Dices que sí.** No hace falta esperar a la lectura: pulsa, y sigue adelante en cuanto esté leído. Si sale algo que solo tú puedes responder, se para y te lo dice.
@@ -23,13 +23,13 @@ Di lo que quieres. El agente mira tu proyecto y lo pone por escrito como un **In
 | **Lo que viene después** | Lo que has pedido y este Intent deja para más adelante |
 | Al final, plegado | **Problema**, **Lo que dejo fuera**, **Lo que hay que respetar**, **Lo que he encontrado** en el proyecto y lo que dijo **Auto Check** |
 
-Un Intent dice qué y por qué, nunca cómo. Si una parte del cómo te importa, dila: va en **Lo que hay que respetar**. Cuando hace falta poneros de acuerdo en el aspecto de algo, el agente puede añadir un boceto. Con varios repositorios, la tarjeta dice también cuáles cambia el trabajo.
+Un Intent dice qué y por qué, nunca cómo. Si una parte del cómo te importa, dila: va en **Lo que hay que respetar**. Cuando cambia la forma de una pantalla, el agente añade un boceto sin que se lo pidas. Con varios repositorios, la tarjeta dice también cuáles cambia el trabajo.
 
 ## Responde lo que te toca
 
 Cada pregunta trae las respuestas que encajan en tu proyecto, y un ejemplo con cifras cuando ayuda. Elige una, escribe la tuya en **Otra cosa…** o elige **Que lo decida el agente**. Lo que tu respuesta añade o quita se lee justo debajo de la pregunta. Si cambia algo que no estaba preparado, el agente lo escribe y se vuelve a leer; si mientras tanto das el sí, espera a eso.
 
-**Recomendada** es la respuesta que elegiría el agente. Si no tocas la pregunta, tu sí se queda con esa, y la tarjeta lo dice junto a los botones. Una pregunta sin respuesta recomendada te espera: hasta que la respondas, no se guarda ni se construye nada.
+Una respuesta es **Recomendada** solo cuando la piden tus propias palabras o tu proyecto, o cuando casi cualquiera la elegiría. Si no tocas la pregunta, tu sí se queda con esa, y la tarjeta lo dice junto a los botones. Cuando cada respuesta te daría algo distinto, no hay ninguna recomendada y la pregunta te espera: hasta que la respondas, no se guarda ni se construye nada.
 
 ## Cambia lo que no te guste
 
@@ -57,7 +57,7 @@ También vale decirlo en la conversación: «adelante», «déjalo construyéndo
 
 ## Qué hace Auto Check
 
-Auto Check es un segundo lector, que no ha visto tu conversación. Lee el Intent como lo leería un agente que tuviera que construirlo solo, y señala lo que es vago, lo que ningún criterio cubre y lo que tendría que adivinar. El agente de tu misión contesta lo que tu proyecto ya responde y corrige lo demás; lo que solo sabes tú pasa a ser una pregunta de la tarjeta. Lee dos veces como mucho, y la segunda solo lo que ha cambiado. Si no se puede leer, la tarjeta dice por qué y ofrece **Reintentar**. Cuando es algo que se pasa, como quedarse sin conexión, el sí que ya has dado sigue en pie: se vuelve a intentar solo y, en cuanto se lee, sigue adelante.
+Auto Check es un segundo lector. Conoce lo que has escrito tú, pero no lo que te ha contestado el agente. Lee el Intent como lo leería un agente que tuviera que construirlo solo, y señala lo que es vago, lo que ningún criterio cubre y lo que tendría que adivinar. El agente de tu misión contesta lo que tu proyecto ya responde y corrige lo demás; lo que solo sabes tú pasa a ser una pregunta de la tarjeta. Lee dos veces como mucho, y la segunda solo lo que ha cambiado. Si no se puede leer, la tarjeta dice por qué y ofrece **Reintentar**. Cuando es algo que se pasa, como quedarse sin conexión, el sí que ya has dado sigue en pie: se vuelve a intentar solo y, en cuanto se lee, sigue adelante.
 
 Lo que ha resuelto está al final de la tarjeta, en **Auto Check**. Si aún cambiaría algo, elige **Usar la sugerencia**, **Que lo resuelva el agente** o **Así está bien**. También puedes decir que sí con eso pendiente. Si sale mientras tu sí espera a la lectura, la tarjeta te lo enseña antes y te pide una segunda pulsación.
 
@@ -69,7 +69,7 @@ Cuando el agente ve que hay poco que hacer, la tarjeta dice **Cambio pequeño** 
 
 ## Un plan de varias Specs
 
-Para algo más grande, el agente presenta varios Intents en orden: un plan. Una sola tarjeta muestra sus pasos, cada uno con lo que podrás hacer cuando esté terminado, y lo que tienes que decidir para empezar. Lo que preguntan los pasos siguientes y lo que ha decidido el agente ocupan una línea cada uno, que se abre. Abre un paso para leerlo entero o para cambiarlo. Lo que preguntan varios pasos se pregunta una sola vez.
+Para algo más grande, el agente define la primera parte, una que puedas usar en cuanto esté terminada, y deja el resto en **Lo que viene después**. Si le pides todo, presenta varios Intents en orden: un plan. Una sola tarjeta muestra sus pasos, cada uno con lo que podrás hacer cuando esté terminado, y lo que tienes que decidir para empezar. Lo que preguntan los pasos siguientes y lo que ha decidido el agente ocupan una línea cada uno, que se abre. Abre un paso para leerlo entero o para cambiarlo. Lo que preguntan varios pasos se pregunta una sola vez.
 
 **Construir el plan** lo acepta y empieza por el primer paso, aquí contigo; los demás siguen solos, uno detrás de otro, como una [cadena](../building/4-chains.md). El que aún necesite una respuesta tuya la espera cuando le toca. **Que se construya solo** los construye todos sin ti, y **Solo guardar** los deja guardados.
 

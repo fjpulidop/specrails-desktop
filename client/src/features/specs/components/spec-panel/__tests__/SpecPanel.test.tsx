@@ -9,6 +9,9 @@ vi.mock('../../../../missions/lib/agent-api', () => ({ createAgentConversation: 
 const toastSuccess = vi.fn()
 vi.mock('sonner', () => ({ toast: { success: (...args: unknown[]) => toastSuccess(...args) } }))
 
+const openExternalUrl = vi.fn(async () => true)
+vi.mock('../../../../../lib/tauri-shell', async (original) => ({ ...await original<typeof import('../../../../../lib/tauri-shell')>(), openExternalUrl: (...args: unknown[]) => openExternalUrl(...args as []) }))
+
 import { OPEN_MISSION_EVENT } from '../../../../../lib/mission-events'
 import { specChainsStore } from '../../../lib/spec-chains-store'
 import { specStandingStore } from '../../../lib/spec-standing-store'
@@ -261,6 +264,22 @@ describe('a Spec that is being built, in the panel', () => {
     expect(calls.map((call) => [call.path, call.body])).toEqual([['/tickets/7/build/deliver', { byPerson: true }], ['/tickets/7/build/deliver', { byPerson: true }]])
     await waitFor(() => expect(screen.getByTestId('spec-panel-pr')).toBeInTheDocument())
     expect(screen.queryByTestId('spec-person-tasks')).not.toBeInTheDocument()
+  })
+
+  it('gives the way to see it beside the question of delivering it, from this computer or else from its network', async () => {
+    const { now } = await panel(building({}, { seeAt: { local: ['http://localhost:4180/', 'http://localhost:4181/admin'], network: ['http://192.168.1.20:4180/'] } }))
+    const task = screen.getByTestId('spec-task-deliver')
+    expect(within(task).getByTestId('spec-see-at')).toHaveTextContent('You can see it at')
+    expect(within(within(task).getByTestId('spec-see-at')).getAllByRole('button').map((link) => link.textContent)).toEqual(['http://localhost:4180/', 'http://localhost:4181/admin'])
+    fireEvent.click(within(task).getByRole('button', { name: 'http://localhost:4181/admin' }))
+    expect(openExternalUrl).toHaveBeenCalledWith('http://localhost:4181/admin')
+    now.current = building({}, { seeAt: { local: [], network: ['http://192.168.1.20:4180/'] } })
+    await act(() => specStandingStore.refresh('p1', 7))
+    expect(within(screen.getByTestId('spec-see-at')).getAllByRole('button').map((link) => link.textContent)).toEqual(['http://192.168.1.20:4180/'])
+    now.current = building()
+    await act(() => specStandingStore.refresh('p1', 7))
+    expect(screen.getByTestId('spec-task-deliver')).toBeInTheDocument()
+    expect(screen.queryByTestId('spec-see-at')).not.toBeInTheDocument()
   })
 
   it('lets the person answer an amendment the agent asked for', async () => {

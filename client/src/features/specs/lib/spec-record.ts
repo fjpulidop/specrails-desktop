@@ -205,6 +205,8 @@ export interface SpecStanding {
   had?: SpecRecord
   /** Delivered, and the content now is not what went out: there is work to deliver again. */
   undelivered?: boolean
+  /** While it waits for their word: where what was built can be seen, from this computer and from its network. */
+  seeAt?: { local: string[]; network: string[] }
 }
 
 export interface RailRow extends SpecWork {
