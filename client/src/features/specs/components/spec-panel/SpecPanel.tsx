@@ -113,9 +113,9 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
   const links = deliveryLinks(record.delivery), isSomewhere = links.pullRequests.length > 0 || links.localBranches.length > 0
   // The row that merges it names its branch already.
   const branchNotes = record.state === 'delivered' && isSomewhere && !elsewhere && (!inChain || inChain.chain.standing === 'done') ? [] : links.localBranches
-  // A saved Spec of a chain keeps the chain's order: the chain starts its own Specs once running, and
+  // A Spec of a chain keeps the chain's order: the chain starts its own Specs once running, and
   // until it is launched only its first one to be built starts by itself (the chain then runs).
-  const chainOrder = record.state === 'saved' && inChain && inChain.chain.state !== 'done' ? (() => {
+  const chainOrder = (record.state === 'saved' || record.state === 'intent') && inChain && inChain.chain.state !== 'done' ? (() => {
     const { name, state, current } = inChain.chain
     if (state === 'running') return { kind: 'startsItself' as const, name }
     return current && current !== record.id ? { kind: 'waitsForFirst' as const, name, id: current } : state === 'draft' ? { kind: 'startsChain' as const, name } : null
@@ -141,9 +141,9 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
       started(await startInConversation(projectId, record, 'live', conversationId))
     }))
   }
-  // Left to itself: only while something is left of it, and the line of its state does not offer it already.
+  // Left to itself: only while something is left of it.
   const stage = standing.summary.intent?.stage
-  const canCheck = record.state === 'intent' && record.autoCheck?.state !== 'running' && (stage === 'ready' || stage === 'asks') && (openMarks(record).length > 0 || untouchedQuestions(record).length > 0)
+  const canCheck = record.state === 'intent' && record.autoCheck?.state !== 'running' && (stage === 'unread' || ((stage === 'ready' || stage === 'asks') && (openMarks(record).length > 0 || untouchedQuestions(record).length > 0)))
   const more: OverflowActionItem[] = elsewhere ? [] : [
     ...(canCheck ? [{ id: 'auto-check', label: t('card.check.run'), hint: t('autoCheck.explain'), icon: <WandSparkles className="h-3.5 w-3.5" aria-hidden />, onSelect: () => void run('auto-check', () => specApi.autoCheck(projectId, record.id)), testId: 'spec-action-auto-check' }] : []),
     ...(record.state === 'building' || record.state === 'saved' || record.state === 'stopped' ? [{ id: 'rules', label: t('actions.rules'), hint: t('actions.rulesHint'), icon: <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden />, onSelect: () => setLaunch('rules'), testId: 'spec-action-rules' }] : []),
@@ -214,7 +214,7 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
         : <p className="text-caption text-muted-foreground" data-testid="spec-merge-with-chain">{t('merge.chainNotDone', { name: inChain.chain.name })}</p>)}
 
       {isIntent ? (
-        <IntentCard projectId={projectId} standing={standing} heading={heading} marks={(inChain || elsewhere) && <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-muted-foreground">{marks}</p>} aside={aside} turnRunning={turnRunning} readOnly={!!elsewhere}
+        <IntentCard projectId={projectId} standing={standing} heading={heading} marks={(inChain || elsewhere) && <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-muted-foreground">{marks}</p>} aside={aside} turnRunning={turnRunning} readOnly={!!elsewhere} inTurn={chainOrder && chainOrder.kind !== 'startsChain' ? t(`chain.${chainOrder.kind}`, chainOrder) : undefined}
           onChanged={refresh} onDecide={decide} onLimits={(seen, by) => { setAgreeing({ seen, by }); setLaunch('launch') }}>{history}</IntentCard>
       ) : (
         <>

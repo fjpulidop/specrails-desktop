@@ -1,5 +1,5 @@
-// A step of a plan that is still an Intent: what it does and how much will be true when it is done, and the rest of it
-// once it is open. What it asks, and what it decided, go to the lists of the whole plan.
+// A step of a plan that is still an Intent: what it is called and what will be true when it is done, and all of it once
+// it is open. What it asks, and what it decided, go to the lists of the whole plan while those are open.
 
 import { useEffect, useId, useLayoutEffect, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
@@ -16,14 +16,14 @@ import { CardCriteria } from '../intent-card/CardCriteria'
 import { CardDecisions } from '../intent-card/CardDecisions'
 import { CardFolds } from '../intent-card/CardFolds'
 import { CardQuestions } from '../intent-card/CardQuestions'
-import { CardCompletes, CardSeeing } from '../intent-card/CardSeeing'
+import { CardCompletes, CardLater, CardSeeing } from '../intent-card/CardSeeing'
 import { CardSketch } from '../intent-card/CardSketch'
 import { stageWords } from '../intent-card/CardState'
 import { EditableText } from '../intent-card/EditableText'
 import { UNKNOWN } from '../intent-card/IntentCard'
-import { Unplaced } from '../intent-card/Unplaced'
+import { Unplaced, useUnplaced } from '../intent-card/Unplaced'
 import { freshest, useFreshParts, type Fresh, type FreshParts } from '../intent-card/use-fresh-parts'
-import { useOpened } from '../intent-card/use-go-to'
+import { useGoTo, useOpened } from '../intent-card/use-go-to'
 import { ActsProvider, useIntentActs, type IntentActs } from '../intent-card/use-intent-acts'
 import type { QuestionPlaces } from '../intent-card/use-question-places'
 import { SpecHistory } from '../spec-panel/SpecHistory'
@@ -46,8 +46,10 @@ interface PlanStepProps {
   /** The card of the plan, and whether the person can see it. */
   root: RefObject<HTMLElement | null>
   inFront: boolean
-  /** The ids of the elements where what it asks, and what it decided, are shown. */
-  places: { questions: string; decisions: string }
+  /** The ids of the elements where what it asks, and what it decided, are shown. Without one, it is in the step itself, once it is open. */
+  places: { questions?: string; decisions?: string }
+  /** The plan starts with it: what it asks is in a list of its own, that does not have to say of which step. */
+  begins: boolean
   /** Which of the two each question goes to. */
   asked: (record: SpecRecord) => QuestionPlaces
   open: boolean
@@ -73,7 +75,7 @@ export function PlanStep(props: PlanStepProps) {
     : <li className="px-1 py-2 text-strong text-muted-foreground" data-testid="plan-step" data-spec-id={props.specId}><span className="num inline-block w-6 text-center text-caption font-normal">{props.step}</span> {props.title}</li>
 }
 
-function Step({ projectId, specId, step, place, planId, root, inFront, places, asked, open: opened, onToggle, first, showMarks, alike, readOnly, actions, busy, steps, standing, refresh }: PlanStepProps & { standing: SpecStanding; refresh: () => void }) {
+function Step({ projectId, specId, step, place, planId, root, inFront, places, begins, asked, open: opened, onToggle, first, showMarks, alike, readOnly, actions, busy, steps, standing, refresh }: PlanStepProps & { standing: SpecStanding; refresh: () => void }) {
   const { t } = useTranslation('specPanel')
   const { record } = standing
   const view = standing.summary.intent ?? UNKNOWN
@@ -88,12 +90,13 @@ function Step({ projectId, specId, step, place, planId, root, inFront, places, a
     all.set(specId, { settle: acts.settle, seeAll: fresh.seeAll })
     return () => { all.delete(specId) }
   }, [steps, specId, acts.settle, fresh.seeAll])
-  const [slots, setSlots] = useState<{ questions: HTMLElement; decisions: HTMLElement } | null>(null)
+  useUnplaced(acts.drafts.unplaced, useGoTo(root), `[data-spec-id="${specId}"]`)
+  const [slots, setSlots] = useState<{ questions: HTMLElement | null; decisions: HTMLElement | null }>({ questions: null, decisions: null })
   useLayoutEffect(() => {
-    const questions = document.getElementById(places.questions), decisions = document.getElementById(places.decisions)
-    setSlots(questions && decisions ? { questions, decisions } : null)
+    const at = (id: string | undefined): HTMLElement | null => id === undefined ? null : document.getElementById(id)
+    setSlots({ questions: at(places.questions), decisions: at(places.decisions) })
   }, [places.questions, places.decisions])
-  const criteria = asAgreed(record).length, { theirs, aside } = asked(record)
+  const { outcome } = asAgreed(record), { theirs, aside } = asked(record), asksHere = places.questions === undefined
   // On its name: its place, and what is new inside while it is closed. What the plan has below says it there, and its drawing is always in sight.
   const inside = open ? [] : cardParts(record).map(([part]) => part).filter((part) => !/^((question|answer|decision|careful):|sketch$)/.test(part)), is = place ?? freshest(fresh, inside)
   /** Why it is worth doing is missing, and it is asked for in its place: also while they write it, whoever writes it first. */
@@ -112,8 +115,8 @@ function Step({ projectId, specId, step, place, planId, root, inFront, places, a
             {!open && (
               <span className="min-w-0 flex-1 break-words px-1">
                 <span className="block text-strong text-foreground">{record.title || t('untitled')} <FreshMark fresh={is} /></span>
-                {record.outcome && <span className="block max-w-[90ch] text-body text-foreground">{record.outcome}</span>}
-                <span className="mt-0.5 block text-caption text-muted-foreground">{[state, criteria ? t('card.step.criteria', { count: criteria }) : '', record.completes ? t('card.step.waits', { text: record.completes }) : ''].filter(Boolean).join(' · ')}</span>
+                {outcome && <span className="block max-w-[90ch] text-body text-foreground">{outcome}</span>}
+                {state && <span className="mt-0.5 block text-caption text-muted-foreground">{state}</span>}
               </span>
             )}
           </button>
@@ -122,30 +125,32 @@ function Step({ projectId, specId, step, place, planId, root, inFront, places, a
               {readOnly ? <p className="break-words px-1 text-strong text-foreground">{record.title || t('untitled')}</p>
                 : <EditableText field="title" value={record.title} label={t('fields.title')} placeholder={t('intent.placeholder.title')} multiline={false} className="-ml-px -mt-px px-1 py-0 text-strong" testId="spec-intent-title" />}
               <div className="px-1"><Since part="title" fresh={fresh} said={(text) => t('card.renamed', { text })} /></div>
-              {readOnly ? record.outcome && <p className="max-w-[90ch] break-words px-1 text-body text-foreground">{record.outcome}</p>
-                : <EditableText field="outcome" value={record.outcome} label={t('fields.outcome')} placeholder={t('intent.placeholder.outcome')} className="-ml-px -mt-px max-w-[90ch] px-1 py-0" testId="spec-intent-outcome" />}
+              {readOnly ? outcome && <p className="max-w-[90ch] break-words px-1 text-body text-foreground">{outcome}</p>
+                : <EditableText field="outcome" value={outcome} label={t('fields.outcome')} placeholder={t('intent.placeholder.outcome')} className="-ml-px -mt-px max-w-[90ch] px-1 py-0" testId="spec-intent-outcome" />}
               <div className="px-1"><Since part="outcome" fresh={fresh} /></div>
             </div>
           )}
           <span className="flex shrink-0 items-center gap-1 pl-1">{open && <FreshMark fresh={place} />}<span className="num font-mono text-caption text-muted-foreground">#{specId}</span>{!readOnly && <OverflowActions label={t('chain.memberActions', { id: specId })} items={actions} disabled={busy} testId={`chain-member-more-${specId}`} />}</span>
         </div>
         {acts.drafts.unplaced.length > 0 && <div className="mt-2 pl-11"><Unplaced record={record} /></div>}
-        {!open && drawing && <div className="mt-2 pb-1.5 pl-11">{drawing}</div>}
+        {drawing && <div className="mt-2 pb-1.5 pl-11">{drawing}</div>}
         {open && (
           <div id={detail} className="mt-2 flex min-w-0 flex-col gap-3 pb-1.5 pl-11">
             {asksProblem && <EditableText field="problem" value={record.problem} label={t('fields.problem')} placeholder={t('intent.placeholder.problem')} className="max-w-[90ch] border-dashed border-border" testId="spec-intent-problem" />}
-            <CardCriteria record={record} fresh={fresh} readOnly={readOnly} />
+            {asksHere && <CardQuestions questions={theirs} record={record} fresh={fresh} first={first} readOnly={readOnly} />}
+            <CardCriteria record={record} fresh={fresh} answered={asksHere ? theirs : undefined} readOnly={readOnly} />
             <CardCompletes record={record} fresh={fresh} />
+            <CardLater record={record} fresh={fresh} />
+            {places.decisions === undefined && <CardDecisions record={record} aside={aside} fresh={fresh} readOnly={readOnly} />}
             <CardSeeing record={record} fresh={fresh} />
-            {drawing}
             <SpecRepositories projectId={projectId} record={record} readOnly={readOnly} card={{ acts, fresh }} />
             <CardFolds projectId={projectId} record={record} fresh={fresh} checking={view.stage === 'checking' || record.autoCheck?.state === 'running'} showMarks={showMarks} asksProblem={asksProblem} readOnly={readOnly}>
               <SpecHistory key={`${projectId}:${specId}`} projectId={projectId} specId={specId} readOnly={readOnly} onChanged={refresh} />
             </CardFolds>
           </div>
         )}
-        {slots && createPortal(<CardQuestions questions={theirs} fresh={fresh} first={first} step={step} readOnly={readOnly} heading={false} />, slots.questions)}
-        {slots && createPortal(<CardDecisions record={record} aside={aside} fresh={fresh} step={step} readOnly={readOnly} heading={false} />, slots.decisions)}
+        {slots.questions && createPortal(<CardQuestions questions={theirs} fresh={fresh} first={first} step={begins ? undefined : step} readOnly={readOnly} heading={false} />, slots.questions)}
+        {slots.decisions && createPortal(<CardDecisions record={record} aside={aside} fresh={fresh} step={step} readOnly={readOnly} heading={false} />, slots.decisions)}
       </li>
     </ActsProvider>
   )

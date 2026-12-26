@@ -3,7 +3,7 @@
 // yes. No React here.
 
 import { agreementStore, type AgreedId } from './agreement-store'
-import { ownAnswer, type TheirChange } from './intent-card'
+import { asAgreed, ownAnswer, type TheirChange } from './intent-card'
 import { activeCriteria, type SpecRecord } from './spec-record'
 
 /** The field where a criterion is added. Each one on its way has a field of its own, so that this one is free for the next. */
@@ -26,11 +26,12 @@ export const goesWithOthers = (field: string): boolean => ['answer', 'instead'].
 /** One line for each thing of a list, however they mark them. */
 const listed = (text: string): string[] => text.split('\n').map((line) => line.trim().replace(/^[-*•]\s*/, '')).filter(Boolean)
 
-/** What the Spec says in a field now. */
+/** What the card says in a field now. */
 export function valueOf(field: string, record: SpecRecord): string {
   const [kind, about] = partsOf(field), criterion = () => record.criteria.find(({ id }) => id === about)
   switch (kind) {
-    case 'title': case 'problem': case 'outcome': return record[kind]
+    case 'title': case 'problem': return record[kind]
+    case 'outcome': return asAgreed(record).outcome
     case 'outOfScope': case 'constraints': return record[kind].join('\n')
     case 'criterion': return criterion()?.text ?? ''
     case 'shown': return criterion()?.shown ?? ''

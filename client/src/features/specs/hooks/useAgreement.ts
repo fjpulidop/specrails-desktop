@@ -74,13 +74,14 @@ function planOf(projectId: string, id: string): Subject {
     held: () => chain()?.kept ?? null,
     isUnwritten: () => steps().some((step) => cardDrafts.hasFailed(projectId, step)),
     went: (then) => {
-      const now = chain(), notStarted = steps().map(recordOf).find((record) => record?.state === 'saved' && record.notStarted)?.notStarted
-      if (now && now.state !== 'draft') return { started: { mode: 'alone' } }
+      const now = chain(), records = steps().map(recordOf), notStarted = records.find((record) => record?.state === 'saved' && record.notStarted)?.notStarted
+      // Built with them, it is its first step that has started, in its conversation.
+      const live = records.find((record) => record?.mode === 'live' && HAS_STARTED.includes(record.state))
+      if (now && now.state !== 'draft') return { started: live ? { mode: 'live', conversationId: live.conversationId } : { mode: 'alone' } }
       return !now || then === 'save' ? {} : notStarted ? { notStarted } : null
     },
     about: () => { const now = chain(); return now ? { title: now.name, conversationId: now.conversationId, updatedAt: now.updatedAt } : null },
-    // A plan is never built live: with them, each of its Specs would be waiting for the one before.
-    agree: ({ then, ...input }) => specApi.agreeChain(projectId, id, { ...input, then: then === 'save' ? 'save' : 'alone' }),
+    agree: (input) => specApi.agreeChain(projectId, id, input),
     takeBack: async () => specChainsStore.apply(projectId, id, (await specApi.undoPlan(projectId, id, { waiting: true })).chain),
   }
 }
