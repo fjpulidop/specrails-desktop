@@ -129,9 +129,15 @@ describe('a chain, as it is shown', () => {
     const done = chainOf({ state: 'done', standing: 'done', done: 2, branch: 'feat/11-12', members: [member(11, 'delivered', { finished: true }), member(12, 'delivered', { finished: true })] })
     chains = [done]
     fakeChainServer(() => chains, (call) => call.path === '/spec-chains/K1/merge'
-      ? { body: { merge: { state: 'ready', chain: 'K1', pullRequests: [], branches: [{ repositoryId: 'app', repository: 'shop', branch: 'feat/11-12', base: 'main', state: 'ready', headSha: 'a'.repeat(40), files: [] }] } } } : undefined)
+      ? { body: { merge: { state: 'ready', chain: 'K1', pullRequests: [], branches: [{ repositoryId: 'app', repository: 'shop', branch: 'feat/11-12', base: 'main', state: 'ready', headSha: 'a'.repeat(40), files: [] }],
+        toFillIn: [{ spec: 12, id: 'D3', text: 'The address of the shop is empty.' }] } } } : undefined)
     render(<ChainCard projectId="p1" chain={done} />)
-    expect(await screen.findByTestId('spec-merge')).toHaveTextContent('feat/11-12 can be merged into main')
+    const row = await screen.findByTestId('spec-merge')
+    expect(row).toHaveTextContent('feat/11-12 can be merged into main')
+    // What any of its Specs still has empty goes in with it: it is named here and in the question, and holds nothing back.
+    expect(within(row).getByTestId('spec-merge-fill-in')).toHaveTextContent('The address of the shop is empty.')
+    fireEvent.click(within(row).getByTestId('spec-merge-action'))
+    expect(within(await screen.findByTestId('spec-merge-confirm')).getByTestId('spec-merge-fill-in')).toHaveTextContent('The address of the shop is empty.')
   })
 
   it('offers no merge while a Spec of it is still being built or watched', () => {

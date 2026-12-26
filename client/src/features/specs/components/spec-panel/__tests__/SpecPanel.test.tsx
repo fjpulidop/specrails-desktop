@@ -530,11 +530,13 @@ describe('a Spec that stopped or was delivered, in the panel', () => {
       expect(calls).toEqual([])
     })
 
-    it('names what is still empty in what goes in, and holds nothing back for it', async () => {
+    it('names what is still empty before it goes in, once, and holds nothing back for it', async () => {
       await panel(delivered(), (call) => call.method === 'GET' && call.path === '/tickets/7/build/merge' ? { body: { merge: { state: 'ready', pullRequests: [pr('ready')], toFillIn: [{ spec: 7, id: 'D3', text: 'The address of the shop is empty.' }] } } } : undefined)
       const row = await screen.findByTestId('spec-merge')
-      expect(within(row).getByTestId('spec-merge-fill-in')).toHaveTextContent('Still empty, for you to fill in before it is published:The address of the shop is empty.')
-      expect(within(row).getByTestId('spec-merge-action')).toBeEnabled()
+      // The panel asks for it itself, right above.
+      expect(within(row).queryByTestId('spec-merge-fill-in')).not.toBeInTheDocument()
+      fireEvent.click(within(row).getByTestId('spec-merge-action'))
+      expect(within(await screen.findByTestId('spec-merge-confirm')).getByTestId('spec-merge-fill-in')).toHaveTextContent('Still empty, for you to fill in before it is published:The address of the shop is empty.')
     })
 
     it('merges it once GitHub lets it in, after the person confirms, and says so', async () => {

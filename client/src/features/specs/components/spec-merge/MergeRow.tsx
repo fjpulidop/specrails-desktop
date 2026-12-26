@@ -115,6 +115,13 @@ export function MergeRow({ projectId, target, refreshKey, onMerged, chainName, c
     : held ? `${here.length > 1 ? `${held.repository}: ` : ''}${t(`merge.reasonHere.${held.state}`, { base: held.base, files: fileNames(held.files) })}`
     : t(`merge.reason.${view.reason ?? 'unknown'}`, { base })
 
+  const empty = !!view.toFillIn?.length && (
+    <div className="break-words" data-testid="spec-merge-fill-in">
+      <p>{t('merge.toFillIn')}</p>
+      <ul className="list-disc space-y-0.5 pl-4 text-foreground">{view.toFillIn.map(({ spec, id, text }) => <li key={`${spec}:${id}`}>{text}</li>)}</ul>
+    </div>
+  )
+
   return (
     <div data-testid="spec-merge" data-merge-state={resolving ? 'resolving' : view.state} data-merge-reason={view.reason ?? ''}
       className={cn('flex flex-wrap items-start gap-x-3 gap-y-2 rounded-card border border-border bg-muted/40 px-3 py-2.5', className)}>
@@ -122,11 +129,11 @@ export function MergeRow({ projectId, target, refreshKey, onMerged, chainName, c
       <div className="min-w-[12rem] flex-1 text-body text-foreground">
         {chainName && <p className="mb-0.5 text-caption text-muted-foreground" data-testid="spec-merge-chain">{t(open.length ? 'merge.withChain' : 'merge.withChainHere', { name: chainName })}</p>}
         <p className="font-medium">{ready ? t('merge.ready', { prs: names, base }) : closed ? t('merge.closed', { prs: names }) : foreign ? t('merge.foreign', { prs: names }) : t('merge.waiting', { prs: names })}</p>
-        <p className="mt-0.5 break-words text-muted-foreground" data-testid="spec-merge-detail">{detail}</p>
-        {!!view.toFillIn?.length && <div className="mt-1.5 break-words" data-testid="spec-merge-fill-in">
-          <p className="text-muted-foreground">{t('merge.toFillIn')}</p>
-          <ul className="list-disc space-y-0.5 pl-4">{view.toFillIn.map(({ spec, id, text }) => <li key={`${spec}:${id}`}>{text}</li>)}</ul>
-        </div>}
+        <div className="text-muted-foreground">
+          <p className="mt-0.5 break-words" data-testid="spec-merge-detail">{detail}</p>
+          {/* What a Spec has empty is asked of the person right above this row; what the others of its chain have, only here. */}
+          {'chain' in target && empty && <div className="mt-1.5">{empty}</div>}
+        </div>
         {resolving ? <p className="mt-0.5 text-muted-foreground" data-testid="spec-merge-resolving">{t('merge.resolvingDetail')}</p> : held?.command && <CommandToCopy command={held.command} />}
       </div>
       {closed || foreign ? null : resolving ? (
@@ -143,7 +150,7 @@ export function MergeRow({ projectId, target, refreshKey, onMerged, chainName, c
         </RunPrimaryButton>
       )}
       <ConfirmDialog open={confirming} onOpenChange={(next) => { if (!next) setConfirming(false) }} tone="default" title={t('merge.confirmTitle', { prs: names, base })} description={t(open.length ? 'merge.confirmBody' : 'merge.confirmBodyHere', { prs: names, base })}
-        confirmLabel={t('merge.action')} onConfirm={() => { setConfirming(false); merge() }} testId="spec-merge-confirm" />
+        confirmLabel={t('merge.action')} onConfirm={() => { setConfirming(false); merge() }} testId="spec-merge-confirm">{empty && <div className="text-body text-muted-foreground">{empty}</div>}</ConfirmDialog>
     </div>
   )
 }
