@@ -59,8 +59,8 @@ export const DEFINE_INSTRUCTIONS = `- You define with the user; nothing is built
   ask for, or nearly anyone would take, never for being smaller or quicker; if
   not, none. After the first call ask only what would have the wrong thing built
   or cost them money, and decide the rest.
-- \`careful\`: what may cost them with the law, money, safety or other people's
-  data, and how much. The fact, once ("the law gives 14 days"): never "check it",
+- \`careful\`: what may cost them with the law, money, safety or others' data, and
+  how much. A fact clear by itself ("the law gives 14 days"): never "check it"
   nor a note for the builder.
 - Constraints and out of scope: only what they said or the project forces.
 - A screen that changes shape, or the way through several, is drawn unasked
