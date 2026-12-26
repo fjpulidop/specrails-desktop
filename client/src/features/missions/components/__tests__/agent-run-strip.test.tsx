@@ -249,6 +249,38 @@ describe('strip panel', () => {
     await waitFor(() => expect(panel()).toHaveAttribute('data-open', 'true'))
   })
 
+  it('says which each of them is, also when its words are not plain text', async () => {
+    await renderPanel([run('a', 'Intent #7', 'info', { headline: <span>Ready</span>, title: '#7 Export the customers' }), run('b', 'Intent #20', 'info', { headline: <span>Ready</span> })])
+    await screen.findByTestId('mission-run-strip')
+    expect(screen.getAllByTestId('mission-run-strip-switch').map((each) => each.getAttribute('aria-label')).sort()).toEqual(['Intent #20: Intent #20', 'Intent #7: #7 Export the customers'])
+  })
+
+  it('of several that ask to be seen at once it opens the one it shows, and none of the others afterwards', async () => {
+    const chain = (over: Partial<MissionLiveRun> = {}) => run('chain', 'Chain', 'info', { autoOpenToken: 'plan', panel: <p>The plan</p>, ...over }), spec = run('spec', 'Spec', 'info', { autoOpenToken: 'intent', panel: <p>The Intent</p> })
+    await renderPanel([chain(), spec])
+    await waitFor(() => expect(screen.getByTestId('mission-run-strip')).toHaveAttribute('data-run-key', 'spec'))
+    expect(panel()).toHaveAttribute('data-open', 'true')
+    fireEvent.keyDown(panel(), { key: 'Escape' })
+    // Another one of them changes: what had asked before is not put in front of them now.
+    act(() => setRuns([chain({ autoOpenToken: null }), spec]))
+    expect(panel()).toHaveAttribute('data-open', 'false')
+    act(() => setRuns([chain({ tone: 'decision', autoOpenToken: 'stopped' }), spec]))
+    await waitFor(() => expect(screen.getByTestId('mission-run-strip')).toHaveAttribute('data-run-key', 'chain'))
+    expect(panel()).toHaveAttribute('data-open', 'true')
+  })
+
+  it('leaves them in the panel they are in when another run asks to be seen, and marks that one beside it', async () => {
+    const spec = run('spec', 'Spec', 'info', { panel: <button>Answer</button> }), chain = (over: Partial<MissionLiveRun> = {}) => run('chain', 'Chain', 'info', { panel: <p>The plan</p>, ...over })
+    await renderPanel([chain(), spec])
+    await screen.findByTestId('mission-run-strip')
+    await openPanel()
+    act(() => within(panel()).getByRole('button', { name: 'Answer' }).focus())
+    act(() => setRuns([chain({ tone: 'decision', autoOpenToken: 'stopped' }), spec]))
+    expect(screen.getByTestId('mission-run-strip')).toHaveAttribute('data-run-key', 'spec')
+    expect(within(panel()).getByRole('button', { name: 'Answer' })).toHaveFocus()
+    expect(screen.getByTestId('mission-run-strip-needs-you')).toBeInTheDocument()
+  })
+
   it('folds by itself, once, when what they did in it goes on in the conversation behind', async () => {
     await renderPanel([run('spec', 'Spec', 'info')])
     await screen.findByTestId('mission-run-strip')
