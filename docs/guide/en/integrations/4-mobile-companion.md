@@ -20,7 +20,7 @@ Pairing uses two QR codes, so you never type anything:
 
 If a camera does not work, pair with a code instead. On Desktop choose **Pair with a code instead**: an 8-character code appears, valid for three minutes and only once. On the phone choose **Pair with a code** and type it. Both screens then show the same 4-digit number: check that they match and press **Pair** on Desktop. If the number on Desktop is not the one your phone shows, press **Decline**. On Windows, allow Specrails on private networks if the firewall asks.
 
-You can pair one phone with several Desktops, such as a work Mac and a home Mac. **Settings ▸ Paired Desktops** in the app lists them, and the title on Home switches between them.
+You can pair one phone with several Desktops, such as a work Mac and a home Mac. **Settings ▸ Paired Desktops** in the app lists them: tap one to switch to it.
 
 ## Find your way around
 

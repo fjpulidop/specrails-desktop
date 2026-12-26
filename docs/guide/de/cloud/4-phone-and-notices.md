@@ -37,7 +37,7 @@ Geh in der App zu **Einstellungen ▸ Cloud ▸ Benachrichtigungen** und wähle 
 
 Tippe auf eine Benachrichtigung, um zu der Mission, der Spec oder der Kette zu kommen, um die es geht. Nimmt der Computer, der sie hat, Aufträge von diesem Telefon an, kannst du dort entscheiden; wenn nicht, kannst du sie nur lesen. Sind es mehr als drei auf einmal, kommen sie als eine, die **Braucht dich** öffnet.
 
-Was nichts von dir verlangt, steht auch dort. Unter **Neuigkeiten** zeigt dieser Bildschirm einen Tag lang die Specs und Ketten, die deine Agenten allein zu Ende gebracht haben, und ihre Antworten auf das, was du von diesem Telefon aus geschrieben hast, auch bei ausgeschalteten Benachrichtigungen. Wenn nichts auf dich wartet, heißt er im Menü **Posteingang**.
+Was nichts von dir verlangt, steht auch dort. Unter **Neuigkeiten** zeigt dieser Bildschirm einen Tag lang die Specs und Ketten, die deine Agenten allein zu Ende gebracht haben, und ihre Antworten auf das, was du von diesem Telefon aus geschrieben hast, auch bei ausgeschalteten Benachrichtigungen.
 
 War die App im Hintergrund offen, holt ein iPhone sie vielleicht nur nach vorn, so wie du sie verlassen hast. Dann sagt dir die App selbst, was du noch nicht gesehen hast. Sobald sie das getan hat, verschwinden die Benachrichtigungen vom Bildschirm des Telefons.
 
