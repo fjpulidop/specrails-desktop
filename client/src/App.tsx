@@ -85,7 +85,7 @@ import { hasRightSidebar, isGlobalRoute } from './lib/sidebar-layout'
 import { TerminalsProvider, useTerminals, useProjectTerminals } from './features/terminals/context/TerminalsContext'
 import { BottomPanel } from './features/terminals/components/terminal/BottomPanel'
 import { StatusBar } from './components/StatusBar'
-import { terminalLivesInMission } from './lib/terminal-placement'
+import { missionInFocus, terminalLivesInMission } from './lib/terminal-placement'
 import { toggleMissionTerminal } from './features/missions/lib/mission-terminal-actions'
 import { TerminalPanelStatusToggle } from './components/TerminalPanelStatusToggle'
 import { useUiMode } from './context/UiModeContext'
@@ -98,6 +98,7 @@ import { KeptAgreements } from './features/specs/components/intent-card/KeptAgre
 import { SPEC_MISSION_EXTENSIONS } from './features/specs/components/SpecMissionRuns'
 import { useSpecNotifications } from './features/specs/hooks/useSpecNotifications'
 import { AgentChatProvider, useAgentChat } from './features/missions/context/AgentChatContext'
+import { useMissionSplitViews } from './features/missions/context/MissionSplitViewsContext'
 import { BackgroundProcessesProvider } from './features/background/context/BackgroundProcessesContext'
 import { TicketDetailModalProvider } from './features/specs/context/TicketDetailModalContext'
 import { WebViewModalProvider } from './features/browser/context/WebViewModalContext'
@@ -262,6 +263,7 @@ function DesktopApp() {
   const location = useLocation()
   const terminals = useTerminals()
   const agentChat = useAgentChat()
+  const { focusedId: missionColumn } = useMissionSplitViews()
   const inbox = useInbox()
   const { uiMode, setUiMode } = useUiMode()
 
@@ -436,7 +438,7 @@ function DesktopApp() {
     },
     onToggleTerminalPanel: FEATURE_TERMINAL_PANEL ? () => {
       // Inside a mission the shortcut goes to its terminal tab, and back.
-      const mission = agentChat.active
+      const mission = missionInFocus(missionColumn, agentChat.active, agentChat.conversations)
       if (mission && terminalLivesInMission({ uiMode, onGlobalRoute: isGlobalRoute(location.pathname, uiMode), hasActiveMission: true })) {
         if (mission.pinned_project_id) void toggleMissionTerminal(terminals, mission.id, mission.pinned_project_id)
         return

@@ -162,6 +162,7 @@
       "context/AgentWorkspaceContext.tsx",
       "context/MissionExtensionsContext.tsx",
       "context/MissionSessionsContext.tsx",
+      "context/MissionSplitViewsContext.tsx",
       "context/MissionWindowsContext.tsx",
       "hooks/useAgentLive.ts",
       "hooks/useCopyFeedback.ts",

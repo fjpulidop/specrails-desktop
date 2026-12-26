@@ -31,6 +31,7 @@ load every UI component. Changes to this surface require updating the boundary m
 - [context/AgentWorkspaceContext.tsx](context/AgentWorkspaceContext.tsx)
 - [context/MissionExtensionsContext.tsx](context/MissionExtensionsContext.tsx)
 - [context/MissionSessionsContext.tsx](context/MissionSessionsContext.tsx)
+- [context/MissionSplitViewsContext.tsx](context/MissionSplitViewsContext.tsx)
 - [context/MissionWindowsContext.tsx](context/MissionWindowsContext.tsx)
 - [hooks/useAgentLive.ts](hooks/useAgentLive.ts)
 - [hooks/useCopyFeedback.ts](hooks/useCopyFeedback.ts)
