@@ -14,6 +14,8 @@ import { RecoveringHttpTransport, authenticatedFetch } from '../../mcp-bridge/sr
 import { connectBridge } from '../../mcp-bridge/src/bridge'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { registerAgentSteering, notifyAgentSteering } from '../modules/missions/runtime/agent-steering'
+import { setAgentChatManager } from '../modules/missions/runtime/agent-chat-registry'
+import type { AgentChatManager } from '../modules/missions/runtime/agent-chat-manager'
 
 // A minimal ProjectRegistry stub: the MCP core only needs desktopDb + the
 // project lookup methods. No real projects are required for these tests.
@@ -144,6 +146,28 @@ describe('McpServerManager (embedded MCP server)', () => {
     expect(externalNames).not.toContain('specrails_mission')
     expect(external.getInstructions()).toBe(V2_INSTRUCTIONS)
     await external.close()
+  })
+
+  it('offers the orders for sub-agents to the missions whose sub-agents Specrails launches, and to no other', async () => {
+    const delegateSubagent = vi.fn(async () => ({ subagentId: 'child-1' }))
+    setAgentChatManager({ delegatesSubagents: (id: string) => id === 'delegated', delegateSubagent } as unknown as AgentChatManager)
+    try {
+      const seen: Record<string, { tool: string; help: string; started: boolean }> = {}
+      for (const conversationId of ['delegated', 'native']) {
+        const client = new Client({ name: 'in-app', version: '1' })
+        await client.connect(new StreamableHTTPClientTransport(url, { requestInit: { headers: { [AGENT_CAPABILITY_HEADER]: mintAgentCapability({ conversationId, mode: 'live' }) } } }))
+        const help = await client.callTool({ name: 'specrails_system', arguments: { action: 'help', options: { describe: 'specrails_mission' } } })
+        const start = await client.callTool({ name: 'specrails_mission', arguments: { action: 'subagent_start', description: 'Review', instructions: 'Review api.ts' } })
+        seen[conversationId] = { tool: JSON.stringify((await client.listTools()).tools.find((tool) => tool.name === 'specrails_mission')), help: JSON.stringify(help), started: start.isError !== true }
+        await client.close()
+      }
+      for (const text of [seen.delegated!.tool, seen.delegated!.help]) expect(text).toContain('subagent_start')
+      for (const text of [seen.native!.tool, seen.native!.help]) { expect(text).toContain('acknowledge_updates'); expect(text).not.toContain('subagent') }
+      expect([seen.delegated!.started, seen.native!.started]).toEqual([true, false])
+      expect(delegateSubagent.mock.calls.map(([conversationId]: unknown[]) => conversationId)).toEqual(['delegated'])
+    } finally {
+      setAgentChatManager(null)
+    }
   })
 
   it('binds sessions to their owning turn and closes them when that capability is revoked', async () => {

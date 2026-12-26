@@ -8,6 +8,7 @@ import type { WsMessage } from '../types'
 import { getMobileEventBus, type MobileEventBus } from '../mobile/mobile-event-bus'
 import { isMcpEnabled, MCP_ENABLED_KEY } from './mcp-tiers'
 import { AGENT_CAPABILITY_HEADER } from '../modules/missions/runtime/agent-tier'
+import { getAgentChatManager } from '../modules/missions/runtime/agent-chat-registry'
 import { setDesktopSetting } from '../desktop-db'
 import type { McpToolContext } from './tools/types'
 import { registerResources, registerResourceSubscriptions } from './resources'
@@ -171,7 +172,7 @@ export class McpServerManager {
    * plus its own `specrails_mission`, with the in-app protocol instructions;
    * an external session gets the catalog and the external instructions.
    */
-  private buildServer(options: { inApp?: boolean; protocolVersion?: string } = {}): { server: McpServer; dispose: () => void } {
+  private buildServer(options: { inApp?: boolean; delegates?: boolean; protocolVersion?: string } = {}): { server: McpServer; dispose: () => void } {
     const inApp = options.inApp === true
     const server = new McpServer(
       { name: 'specrails-desktop', version: this._version },
@@ -192,7 +193,7 @@ export class McpServerManager {
     const context = { ...this._ctx, sessionState }
     // One subscription set per session, shared by the app's events and the journal.
     const subscriptions = registerResourceSubscriptions(server, context)
-    const surface = registerV2Surface(server, context, { inApp, textMode: textModeFor(options.protocolVersion), resources: subscriptions })
+    const surface = registerV2Surface(server, context, { inApp, delegates: options.delegates, textMode: textModeFor(options.protocolVersion), resources: subscriptions })
     registerResources(server, context, surface.call)
     registerV2Prompts(server)
     registerV2GuideResources(server)
@@ -248,7 +249,11 @@ export class McpServerManager {
           }
           // A verified in-app agent capability: the session is a Specrails turn.
           const protocolVersion = (req.body as { params?: { protocolVersion?: unknown } }).params?.protocolVersion
-          const { server, dispose } = this.buildServer({ inApp: capability !== null && capability !== undefined, protocolVersion: typeof protocolVersion === 'string' ? protocolVersion : undefined })
+          const { server, dispose } = this.buildServer({
+            inApp: capability !== null && capability !== undefined,
+            delegates: capability ? getAgentChatManager()?.delegatesSubagents(capability.conversationId) : false,
+            protocolVersion: typeof protocolVersion === 'string' ? protocolVersion : undefined,
+          })
           const transport = new StreamableHTTPServerTransport({
             sessionIdGenerator: () => randomUUID(),
             onsessioninitialized: (sid: string) => {

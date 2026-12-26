@@ -52,7 +52,8 @@ A turn that carries a verified server-minted capability (a mission agent, `ctx.f
 `buildServer({ inApp: true })`. Settings ▸ MCP's on/off switch gates external clients only.
 
 - **Catalog.** The 11 tools and the first-party `specrails_mission` (`v2/tools/mission.ts`: `plan`,
-  `acknowledge_updates`, `acknowledge_inputs`, `subagent_*`, and the agent's own Spec through `v2/tools/mission-spec.ts`,
+  `acknowledge_updates`, `acknowledge_inputs`, `subagent_*` only in a mission whose sub-agents Specrails launches
+  ([who launches them](agent-sessions.md#sub-agent-runtime-who-launches-them)), and the agent's own Spec through `v2/tools/mission-spec.ts`,
   `mission-intent.ts` and `mission-agree.ts`: `intent`, `agree`, `undo`, `spec`, `decide`, `amend`, `prove`, `verify`,
   `deliver`, `stop`), all with `alwaysLoad` except
   `DEFERRED_IN_APP_V2_TOOLS` (`specrails_providers`), which keeps Claude Code tool search on. The instructions are
@@ -539,7 +540,7 @@ tokens.
   - the whole catalog ≤ 4,300 tokens (Codex shape; it measures 3,923);
   - each tool ≤ 650 (the largest, `specrails_missions`, measures 590);
   - the four always-loaded tools ≤ 1,400 (Claude shape);
-  - the in-app catalog plus instructions ≤ 5,100 (it measures 4,673);
+  - the in-app catalog plus instructions ≤ 5,100 (it measures 4,537; 4,770 where Specrails launches the sub-agents);
   - each output schema ≤ 50, the instructions ≤ 600, field descriptions ≤ 8 words, no ±2^53 integer bounds;
   - the `approxTokens` estimate never more than 10% under the real count.
 

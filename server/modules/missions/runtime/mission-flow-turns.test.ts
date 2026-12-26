@@ -1095,6 +1095,27 @@ describe('Intent turns in missions', () => {
       expect(String(open.systemPrompt)).not.toContain('subagent_start')
     })
 
+    it.each([['launches them', { provider: 'codex', model: 'gpt-5' }, true], ['does not launch them', null, false]])('says before each turn is given whether Specrails %s, the same in all the turns of a mission and of its build', async (_name, choice, delegates) => {
+      allowSubagents = true
+      runtimeChoice = choice
+      host.initialize = {
+        ...host.initialize,
+        capabilities: { ...host.initialize.capabilities, delegation: 1 },
+        drivers: [...host.initialize.drivers, { ...host.initialize.drivers[0]!, id: 'codex', displayName: 'Codex' }],
+      }
+      const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' }), said: Array<[string, boolean]> = [], request = host.request.bind(host)
+      host.request = async <T>(method: string, params: Record<string, unknown> = {}) => {
+        if (method === 'session.send') said.push([String(params.sessionId), manager.delegatesSubagents(conversation.id)])
+        return request<T>(method, params)
+      }
+      for (const [turn, text] of ['hello', 'and more', 'build', 'go on'].entries()) {
+        if (turn === 2) flow = flowTurn()
+        await manager.sendMessage(conversation.id, text)
+        await waitFor(() => doneCount() === turn + 1)
+      }
+      expect(said).toEqual([[conversation.id, delegates], [conversation.id, delegates], ['flow:f1', delegates], ['flow:f1', delegates]])
+    })
+
     it('policy on (delegated) delegates in the Intent session; Core gives children its cwd', async () => {
       allowSubagents = true
       runtimeChoice = { provider: 'codex', model: 'gpt-5' }

@@ -917,6 +917,11 @@ export class AgentChatManager {
     return this._coreSessions.stopSubagents(conversation, subagentIds)
   }
 
+  /** Specrails launches the sub-agents of this mission; in any other its agent has its own tool for them, or they are off. */
+  delegatesSubagents(conversationId: string): boolean {
+    return this._coreSessions?.delegates(conversationId) ?? false
+  }
+
   /** Delegated runtime: launch a sub-agent on the mission's configured provider. */
   async delegateSubagent(conversationId: string, params: { description: string; prompt: string; agentType?: string; contextTurns?: number }): Promise<{ subagentId: string }> {
     const conversation = getAgentConversation(this._db, conversationId)

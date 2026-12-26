@@ -5,27 +5,46 @@ import { donePlanSteps, ownMissionPlan, planOfAction, publishMissionPlan } from 
 import { toolResponse, type EnvelopeMeta } from '../../tools/envelope'
 import { SPEC_ACTIONS, SPEC_DESCRIPTION, SPEC_FIELDS, specAction } from './mission-spec'
 
-export function missionTools(): McpToolSpec[] {
+/** What only a mission whose sub-agents Specrails launches can do; the agent of any other has a tool of its own for them. */
+const SUBAGENTS = {
+  actions: ['subagent_start', 'subagent_wait', 'subagent_list', 'subagent_stop'] as const,
+  description: 'Specrails launches your sub-agents: subagent_start (description, instructions, optional contextTurns) delegates a task to a sub-agent on the configured provider; subagent_wait returns finished results (results you never wait for arrive later as a message); subagent_list shows them; subagent_stop stops them.',
+  brief: 'Your sub-agents, that Specrails launches: subagent_start (ai-spawn), subagent_wait, subagent_list, subagent_stop. ',
+  fields: {
+    description: z.string().min(1).max(200).optional().describe('subagent_start: a short name for the task, shown to the user'),
+    instructions: z.string().min(1).max(64 * 1024).optional().describe('subagent_start: the complete, self-contained task for the sub-agent'),
+    agentType: z.string().min(1).max(100).optional().describe('subagent_start: optional label for the kind of work (e.g. "review")'),
+    contextTurns: z.number().int().min(0).max(10).optional().describe('subagent_start: how many recent turns of this conversation to hand over'),
+    subagentIds: z.array(z.string().min(1).max(200)).max(50).optional().describe('subagent_wait / subagent_stop: limit to these sub-agents (default: all of this mission)'),
+    timeoutSeconds: z.number().int().min(0).max(300).optional().describe('subagent_wait: how long to wait (default 60, max 300); call again to keep waiting'),
+  },
+  briefFields: {
+    description: 'subagent_start: task name shown to the user',
+    instructions: 'subagent_start: the self-contained task',
+    agentType: 'subagent_start: kind of work',
+    contextTurns: 'subagent_start: recent turns to hand over',
+    subagentIds: 'subagent_wait/stop: these sub-agents (default all)',
+    timeoutSeconds: 'subagent_wait: default 60, max 300',
+  },
+}
+
+/** `delegates`: Specrails launches the sub-agents of this mission. Anywhere else what is for them is refused, so it is not offered. */
+export function missionTools({ delegates = false }: { delegates?: boolean } = {}): McpToolSpec[] {
   return [{
     name: 'specrails_mission',
     title: 'Your mission',
     description: 'First-party mission only. plan shows your plan in your mission: its steps once, short (steps: ["...", "..."]), and then only where you are (now: 3, the ones before it are done; one past the last, all are), beside another call. For several at once, or one that is blocked, send the steps with their status ([{content, status: pending | in_progress | completed | blocked}]). Prefix each helper\'s description with its step marker ([step N] or [<id>]). ' +
       'Acknowledge authenticated user updates received during the current running turn. For MCP mission_user_updates, read every block, replan, and acknowledge_updates with the exact latest revision in a separate call before invoking other tools. For native user messages carrying queueId, acknowledge_inputs with those inputIds after reading them (idempotent; the turn\'s own input is marked read automatically); this records a read receipt and does not release the MCP revision gate. Does not execute, retry or undo any action and cannot change permissions, provider or project pin. ' +
       SPEC_DESCRIPTION +
-      'When the mission says Specrails launches its sub-agents: subagent_start (description, instructions, optional contextTurns) delegates a task to a sub-agent on the configured provider; subagent_wait returns finished results (results you never wait for arrive later as a message); subagent_list shows them; subagent_stop stops them. These actions are refused in missions whose agent launches its own sub-agents.',
+      (delegates ? SUBAGENTS.description : ''),
     brief: {
-      description: 'First-party mission only. While you build: plan(steps) once, then plan(now), where you are in it. acknowledge_updates(revision): after reading mission_user_updates, alone, first. acknowledge_inputs(inputIds): read receipt for queueId messages. subagent_start (ai-spawn) / subagent_wait / subagent_list / subagent_stop: when Specrails launches its sub-agents. Your Spec, all with input: intent (define it: its fields are in your instructions), agree and undo (their yes, with their words), spec (what is left), deliver (ends the work: its proofs and decisions in one call), prove, decide, amend, verify, stop.',
+      description: 'First-party mission only. While you build: plan(steps) once, then plan(now), where you are in it. acknowledge_updates(revision): after reading mission_user_updates, alone, first. acknowledge_inputs(inputIds): read receipt for queueId messages. ' + (delegates ? SUBAGENTS.brief : '') + 'Your Spec, all with input: intent (define it: its fields are in your instructions), agree and undo (their yes, with their words), spec (what is left), deliver (ends the work: its proofs and decisions in one call), prove, decide, amend, verify, stop.',
       fields: {
         steps: 'plan: its steps, once',
         now: 'the step of your plan you are at: with plan, or beside any other action',
-        description: 'subagent_start: task name shown to the user',
-        instructions: 'subagent_start: the self-contained task',
-        agentType: 'subagent_start: kind of work',
         input: 'intent: as in your instructions. The others: specrails_system(help, options.describe:"specrails_mission")',
         title: 'plan: name',
-        contextTurns: 'subagent_start: recent turns to hand over',
-        subagentIds: 'subagent_wait/stop: these sub-agents (default all)',
-        timeoutSeconds: 'subagent_wait: default 60, max 300',
+        ...(delegates ? SUBAGENTS.briefFields : {}),
         revision: 'acknowledge_updates: exact latest delivered revision; never guess',
         inputIds: 'acknowledge_inputs: queueId values you have read',
       },
@@ -39,7 +58,7 @@ export function missionTools(): McpToolSpec[] {
     // person's to say needs the words they wrote, which its route looks for.
     tier: (args) => args.action === 'subagent_start' ? 'ai-spawn' : 'read',
     inputSchema: {
-      action: z.enum(['plan', 'acknowledge_updates', 'acknowledge_inputs', 'subagent_start', 'subagent_wait', 'subagent_list', 'subagent_stop', ...SPEC_ACTIONS]),
+      action: z.enum(['plan', 'acknowledge_updates', 'acknowledge_inputs', ...(delegates ? SUBAGENTS.actions : []), ...SPEC_ACTIONS]),
       title: z.string().max(200).optional().describe('plan: a short name for the plan'),
       steps: z.array(z.union([z.string().min(1).max(400), z.object({
         id: z.string().min(1).max(64).regex(/^[\p{L}\p{N}][\p{L}\p{N}_.:-]*$/u).optional(),
@@ -47,12 +66,7 @@ export function missionTools(): McpToolSpec[] {
         status: z.enum(['pending', 'in_progress', 'completed', 'blocked']).optional(),
       })])).max(40).optional().describe('plan: every step, in order'),
       now: z.number().int().min(1).max(41).optional().describe('the step of your plan you are at, with plan or beside any other action; the ones before it are done, and one past the last says that all are'),
-      description: z.string().min(1).max(200).optional().describe('subagent_start: a short name for the task, shown to the user'),
-      instructions: z.string().min(1).max(64 * 1024).optional().describe('subagent_start: the complete, self-contained task for the sub-agent'),
-      agentType: z.string().min(1).max(100).optional().describe('subagent_start: optional label for the kind of work (e.g. "review")'),
-      contextTurns: z.number().int().min(0).max(10).optional().describe('subagent_start: how many recent turns of this conversation to hand over'),
-      subagentIds: z.array(z.string().min(1).max(200)).max(50).optional().describe('subagent_wait / subagent_stop: limit to these sub-agents (default: all of this mission)'),
-      timeoutSeconds: z.number().int().min(0).max(300).optional().describe('subagent_wait: how long to wait (default 60, max 300); call again to keep waiting'),
+      ...(delegates ? SUBAGENTS.fields : {}),
       revision: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional().describe('Required for acknowledge_updates: exact latest revision delivered in mission_user_updates. Never guess; an older acknowledgement cannot release newer messages.'),
       inputIds: z.array(z.string().min(1).max(200)).min(1).max(50).optional().describe('Required for acknowledge_inputs: exact queueId values of native user messages you have read in this invocation.'),
       ...SPEC_FIELDS,

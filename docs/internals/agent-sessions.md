@@ -347,7 +347,11 @@ mission agent launches sub-agents through the Specrails MCP: `specrails_mission`
 actions `subagent_start`, `subagent_wait`, `subagent_list` and `subagent_stop`
 call `AgentChatManager.delegateSubagent` / `waitSubagents` / `stopSubagents`,
 which map to Core's `session.delegate`, `session.waitSubagents` and
-`session.stopSubagents`. `MissionCoreSessions` adds a short system prompt
+`session.stopSubagents`. In a native session these actions would be refused, so
+that session's tool does not have them: the MCP server asks
+`AgentChatManager.delegatesSubagents` when the provider's program connects, and
+the answer is the same in every turn until the setting changes.
+`MissionCoreSessions` adds a short system prompt
 addendum that tells the agent how to delegate. Each delegated sub-agent is a
 Core child session (its own process, no shared prompt cache), mirrored into the
 mission's tree with `delegated: { driver, model }`; results nobody waited for
