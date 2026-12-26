@@ -206,6 +206,8 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
             </p>
             <SpecProgressLine standing={standing} there={elsewhere} seen={seen} />
             <Agreed record={record} solved={record.notStarted?.code === 'repository_has_no_commits' && !standing.noCommits} />
+            {/* Its plan says it where there is one already. */}
+            {!inChain && standing.summary.rest?.state === 'writing' && <p role="status" className="mt-0.5 text-caption text-muted-foreground" data-testid="spec-rest">{t('card.restWriting')}</p>}
           </div>
           {aside}
         </header>

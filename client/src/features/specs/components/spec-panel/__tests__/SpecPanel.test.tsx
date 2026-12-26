@@ -70,6 +70,12 @@ describe('a saved Spec in the panel', () => {
     expect(calls).toEqual([])
   })
 
+  it('says that what comes after it is still being written, also once it is saved', async () => {
+    const saved = standingOf(specRecord())
+    await panel({ ...saved, summary: { ...saved.summary, rest: { state: 'writing' } } })
+    expect(screen.getByTestId('spec-rest')).toHaveTextContent('The next steps are being written.')
+  })
+
   it('and on a rail too', async () => {
     const started = standingOf(specRecord())
     await panel({ ...started, summary: { ...started.summary, starting: 'alone' } })

@@ -142,6 +142,13 @@
     "decidedLater": "Das entscheide ich beim Bauen",
     "seeing": "So wirst du es sehen: {{how}}",
     "later": "Was danach kommt",
+    "defineLater": "Auch das definieren",
+    "laterAsked": "Definiere auch das:",
+    "laterWriting": "Wird gerade geschrieben, als die nächsten Schritte des Plans. Was schon da ist, kannst du inzwischen annehmen.",
+    "laterNotWritten": "Das konnte nicht geschrieben werden.",
+    "laterStopped": "Das wurde nicht geschrieben: Der Agent wurde gestoppt.",
+    "laterUnfinished": "Es ist nicht alles geschrieben. Was der Agent dazu sagt, steht in der Unterhaltung.",
+    "restWriting": "Die nächsten Schritte werden gerade geschrieben.",
     "base": {
       "behind_one": "Dein Ordner liegt {{count}} Commit hinter {{ref}}. Definiert und gebaut wird auf dem, was jetzt in {{ref}} ist.",
       "behind_other": "Dein Ordner liegt {{count}} Commits hinter {{ref}}. Definiert und gebaut wird auf dem, was jetzt in {{ref}} ist.",

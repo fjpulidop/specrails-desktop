@@ -82,8 +82,8 @@ export const ofCriterion = (id: string): [words: string, shown: string, kind: st
 /** An answer the agent will choose is not the same as none. */
 const answerSaid = (question: SpecQuestion): string => question.delegated ? '\n' : standingAnswer(question) ?? ''
 /**
- * Everything agreeing to it settles, part by part: what a press compares, and what is said afterwards to be new or to say
- * something else. What was left to whoever builds it is not part of it: agreeing means the same with or without it.
+ * Everything it says to them, part by part: what a press compares (`cardSays`), and what is said afterwards to be new or to
+ * say something else. What was left to whoever builds it is not part of it: agreeing means the same with or without it.
  */
 export function cardParts(record: SpecRecord): CardPart[] {
   const { outcome, seeing, criteria, decisions } = asAgreed(record)
@@ -100,13 +100,15 @@ export function cardParts(record: SpecRecord): CardPart[] {
   ]
 }
 
-/** What the card says, part by part. Each part is named with its Spec, so that a plan says what all its steps say. */
+/** What agreeing to a card settles, part by part. Each part is named with its Spec, so that a plan says what all its steps say. */
 export type CardSays = ReadonlyMap<string, string>
 const MARK = 'mark:'
 const inSpec = (id: number, part: string): string => `${id}/${part}`
 const isMark = (part: string): boolean => part.slice(part.indexOf('/') + 1).startsWith(MARK)
+/** Agreeing takes nothing of what comes after it: those lines may become steps of a plan meanwhile, and the yes is the same. */
+const isSettled = ([part]: CardPart): boolean => part !== 'later'
 export const cardSays = (...records: readonly SpecRecord[]): CardSays =>
-  new Map(records.flatMap((record) => [...cardParts(record), ...openMarks(record).map((mark): CardPart => [`${MARK}${mark.id}`, mark.text])].map(([part, text]) => [inSpec(record.id, part), text] as const)))
+  new Map(records.flatMap((record) => [...cardParts(record).filter(isSettled), ...openMarks(record).map((mark): CardPart => [`${MARK}${mark.id}`, mark.text])].map(([part, text]) => [inSpec(record.id, part), text] as const)))
 /** What the person has in front when they press the gesture. While it is being read no card shows what is marked, so that is not. */
 export const seenNow = (...cards: ReadonlyArray<Pick<SpecStanding, 'record' | 'summary'>>): CardSays =>
   new Map(cards.flatMap(({ record, summary }) => [...cardSays(record)].filter(([part]) => summary.intent?.stage !== 'checking' || !isMark(part))))

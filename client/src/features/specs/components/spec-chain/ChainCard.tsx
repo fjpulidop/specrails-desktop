@@ -18,6 +18,7 @@ import { useHasLeft, useLastSeen } from '../../../cloud-profiles/hooks/useLastSe
 import { reasonWords } from '../../../cloud-profiles/lib/cloud-words'
 import type { BuildView } from '../../../cloud-profiles/lib/types'
 import { useChainBuiltElsewhere, useSpecTurnElsewhere } from '../../hooks/useBuiltElsewhere'
+import { useSpecSummaries } from '../../hooks/useSpecSummaries'
 import { specApi } from '../../lib/spec-record-api'
 import { chainRunState, type ChainMember, type RailRow, type SpecChain } from '../../lib/spec-record'
 import { UndoButton } from '../spec-panel/Agreed'
@@ -88,6 +89,7 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
   const isHeld = chain.state === 'held' && chain.standing !== 'done'
   const unsaved = chain.members.filter((member) => member.state === 'intent').length
   const walking = chain.autoCheck?.state === 'running', isStarting = !!chain.starting
+  const summaries = useSpecSummaries(projectId), isGrowing = chain.members.some(({ id }) => summaries.get(id)?.rest?.state === 'writing')
   const stopped = chain.standing === 'stopped' ? current : undefined, asking = chain.standing === 'asks' ? current : undefined
 
   const open = (member: ChainMember): void => {
@@ -190,6 +192,7 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
           })}
         </ol>
       )}
+      {isGrowing && <p role="status" className="px-3 py-1.5 text-caption text-muted-foreground" data-testid="chain-rest">{t('card.restWriting')}</p>}
 
       {consent.dialog}
       <ChainLaunchDialog open={launching} onOpenChange={setLaunching} projectId={projectId} chain={chain} />

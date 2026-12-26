@@ -130,6 +130,11 @@ export interface SpecRecord {
   savedAt?: string
 }
 
+/**
+ * What comes after an Intent, defined too when the person asks for it: its agent writes those lines as the steps that follow
+ * it. `writing`: also of one that is saved, or being built. `failed`: it was not written, for `why`; they can ask again.
+ */
+export interface RestOfPlan { state: 'offered' | 'writing' | 'failed'; why?: ReadingFailure | 'stopped' | 'unfinished' }
 export interface SpecSummary {
   id: number
   state: SpecState
@@ -150,6 +155,8 @@ export interface SpecSummary {
   missing?: string[]
   /** Only while it is an Intent. */
   intent?: IntentView
+  /** What comes after an Intent, defined too. Absent: nothing comes after it, or nobody can be asked for it here. */
+  rest?: RestOfPlan
 }
 /** The mission a Spec goes on in, when it is not this one: it was defined here, and another one took it up or builds it. */
 export const goesOnIn = ({ conversationId }: Pick<SpecSummary, 'conversationId'>, here: string | null): string | undefined => conversationId && conversationId !== here ? conversationId : undefined

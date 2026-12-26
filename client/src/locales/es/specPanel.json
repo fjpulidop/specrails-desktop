@@ -142,6 +142,13 @@
     "decidedLater": "Lo decidiré al construir",
     "seeing": "Cómo lo verás: {{how}}",
     "later": "Lo que viene después",
+    "defineLater": "Definir también esto",
+    "laterAsked": "Define también esto:",
+    "laterWriting": "Se está escribiendo, como los siguientes pasos del plan. Mientras, puedes aceptar lo que ya hay.",
+    "laterNotWritten": "No se ha podido escribir.",
+    "laterStopped": "No se ha escrito: se detuvo a su agente.",
+    "laterUnfinished": "No está todo escrito. Lo que dice su agente está en la conversación.",
+    "restWriting": "Se están escribiendo los siguientes pasos.",
     "base": {
       "behind_one": "Tu carpeta va {{count}} commit por detrás de {{ref}}. Esto se ha definido, y se construirá, sobre lo que hay ahora en {{ref}}.",
       "behind_other": "Tu carpeta va {{count}} commits por detrás de {{ref}}. Esto se ha definido, y se construirá, sobre lo que hay ahora en {{ref}}.",

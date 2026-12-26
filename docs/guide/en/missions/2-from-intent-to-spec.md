@@ -69,7 +69,7 @@ When the agent sees that there is little to do, the card says **Small change** a
 
 ## A plan of several Specs
 
-For something bigger, the agent defines the first part, one you can use as soon as it is done, and lists the rest under **What comes after it**. Ask for the whole of it, and it presents several Intents in order: a plan. One card shows its steps, each with what you will be able to do when it is done, and what you have to decide to begin. What later steps ask, and what the agent decided, is one line each, and opens. Open a step to read it whole or to change it. What several steps ask is asked once.
+For something bigger, the agent defines the first part, one you can use as soon as it is done, and lists everything else you named under **What comes after it**. **Define this too**, under that list, has it write the rest, and you have a plan: several Intents in order, beginning with the one in front of you, just as you left it. You can agree to that one without waiting for the others. One card shows the steps of a plan, each with what you will be able to do when it is done, and what you have to decide to begin. What later steps ask, and what the agent decided, is one line each, and opens. Open a step to read it whole or to change it. What several steps ask is asked once.
 
 **Build the plan** accepts it and begins with the first step, here with you; the others follow on their own, one after another, as a [chain](../building/4-chains.md). One that still needs an answer of yours waits for it when its turn comes. **Leave it to build alone** builds them all without you, and **Just save it** leaves them saved.
 
