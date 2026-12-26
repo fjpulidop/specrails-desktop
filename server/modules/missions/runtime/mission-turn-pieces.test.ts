@@ -287,6 +287,20 @@ describe('the messages of a turn', () => {
       expect(heard('agent_queue_cleared')).toEqual([expect.objectContaining({ messages: [expect.objectContaining({ content: 'With the opening hours', delivery_status: 'cancelled' })] })])
     })
 
+    it('stopped before Core begins it, and something else written while it stops: that is answered, in a turn of its own', async () => {
+      core.starts = false
+      const turn = manager.sendMessage(mission, 'Write the guide')
+      await waitFor(() => core.requests.some(({ method }) => method === 'session.send'))
+      manager.abort(mission)
+      const next = manager.sendMessage(mission, 'Only the opening hours', { deliveryMode: 'steer', queueId: 'q-2' })
+      core.begin()
+      core.starts = true
+      core.script = (id) => [says(id, 'From nine to six.'), ...ends(id)]
+      await Promise.all([turn, next])
+      await waitFor(() => !manager.isBusy(mission))
+      expect(rows()).toEqual([['user', 'Write the guide'], ['turn-end', 'stopped stopped'], ['user', 'Only the opening hours'], ['assistant', 'From nine to six.']])
+    })
+
     it.each([
       ['after', 'the next one goes on in that session, and does not say it again', true],
       ['before', 'the next one says it', false],
