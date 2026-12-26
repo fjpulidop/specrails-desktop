@@ -41,4 +41,4 @@ Ogni Spec ha anche un proprio limite di tempo e di spesa, fissato quando la lanc
 
 ## Controllare i limiti del tuo provider
 
-I limiti del tuo provider sono separati, e conta tutto ciò che usi su quell’account, anche fuori da Specrails. La barra di stato e **Impostazioni ▸ Utilizzo abbonamenti** mostrano ogni finestra di utilizzo e quando si azzera. Una Spec costruita da sola che ne raggiunge uno si mette in pausa e riprende quando si azzera. Vedi [provider di IA](../integrations/1-ai-providers.md).
+I limiti del tuo provider sono separati, e conta tutto ciò che usi su quell’account, anche fuori da Specrails. La barra di stato e **Impostazioni ▸ Utilizzo abbonamenti** mostrano ogni periodo di utilizzo e quando si azzera. Una Spec costruita da sola che ne raggiunge uno si mette in pausa e riprende quando si azzera. Vedi [provider di IA](../integrations/1-ai-providers.md).

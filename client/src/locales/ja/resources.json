@@ -62,7 +62,7 @@
     "cleanUp": "片付ける",
     "cleanUpHint": "終了したプロセスが残したものを削除します"
   },
-  "cpuShareHint": "Mac 全体に対する割合（{{cores}} コア）：100 % はすべてのコアが使用中です。",
+  "cpuShareHint": "Mac 全体に対する割合（{{cores}} コア）：100% はすべてのコアが使用中です。",
   "memoryNotice": {
     "swapped": "スワップ {{size}}",
     "inRamHint": "RAM 上のメモリ。シミュレーターが圧縮またはスワップアウトしたメモリは別に表示します。",

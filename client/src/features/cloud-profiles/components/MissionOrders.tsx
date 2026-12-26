@@ -96,7 +96,7 @@ export function MissionOrders({ missionId, projectId, place, lastSaid, children 
             </button>
           </div>
         )}
-        {why && <p className="order-last basis-full pl-1 text-caption text-muted-foreground" data-testid="mission-orders-why">{why === 'notAccepting' ? t('orders.there.howToAllow', { computer }) : `${computer}: ${t(`orders.where.${why}`)}`}</p>}
+        {why && <p className="order-last basis-full pl-1 text-caption text-muted-foreground" data-testid="mission-orders-why">{why === 'notAccepting' ? t('orders.there.howToAllow', { computer }) : t('common:labelled', { label: computer, value: t(`orders.where.${why}`) })}</p>}
       </div>
     </section>
   )

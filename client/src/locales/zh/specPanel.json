@@ -796,7 +796,7 @@
       "unknown": "Git 无法判断它能否无冲突地合并。"
     },
     "byHand": "要自己合并：",
-    "confirmTitle": "将 {{prs}} 合并到 {{base}}?",
+    "confirmTitle": "将 {{prs}} 合并到 {{base}}？",
     "confirmBody": "Specrails 会按检查通过时的状态将 {{prs}} 合并到 {{base}}。此处无法撤销。",
     "confirmBodyHere": "Specrails 会在这台电脑上将 {{prs}} 按交付时的状态合并到 {{base}}。不会发布任何内容。此处无法撤销。",
     "done": "已将 {{prs}} 合并到 {{base}}。",
