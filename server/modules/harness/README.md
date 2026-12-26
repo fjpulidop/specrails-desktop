@@ -194,7 +194,12 @@ agent settles the marks before the person has to look at any of it.
   it was really seen. The folder is never moved.
 - [runtime/define-service.ts](runtime/define-service.ts): an agent presents or corrects an
   Intent, or the steps of a plan, and is answered once with all of it
-  ([domain/intent-answer.ts](domain/intent-answer.ts) has the words).
+  ([domain/intent-answer.ts](domain/intent-answer.ts) has the words). The first time, that
+  answer also asks for the drawing of a screen whose shape changes, when none came: the card
+  is up already, and nobody waits for it.
+- **One Intent is what fits in one build and can be opened and tried.** What comes after it
+  goes in `later`, a line each: no numbers of steps nor cards to read. A chain is planned
+  only when the person asks for the whole of it.
 - [runtime/intent-reading.ts](runtime/intent-reading.ts): the cycle. What is presented is
   read at once, the steps of a plan at the same time, and the same call answers with the
   marks. What settles them is read once more, except in a small change; then the reading is
@@ -214,13 +219,21 @@ agent settles the marks before the person has to look at any of it.
   more than that, a question or warning they have not seen, or a change by anybody who is
   not the agent they write to, they have to say yes again.
 - [domain/intent-reader.ts](domain/intent-reader.ts): what the reader is told and how its
-  answer is read. Pure. It marks and never rewrites. It has what the builder will have: what
-  was found, the project's guides and what is already decided, so it does not ask it again. A
+  answer is read. Pure. It marks and never rewrites. It has what the builder will have (what
+  was found, the project's guides, what is already decided), so it does not ask it again, and
+  what the person wrote, in their words, so it can tell what they asked for and is not here. A
   suggestion with a figure that is in none of that is dropped. The second look is only at how
   the first was settled, and says little. It does not open the repository: tried on recorded
   Intents, it found no more there and took twice as long.
-- [runtime/intent-service.ts](runtime/intent-service.ts): one reading. A failure of
-  Specrails itself (`HarnessFailure`) is retried once and never looks like a refusal.
+- **What a yes would take without them noticing.** The same reading says which recommended
+  answers nobody asked for and not nearly everybody would take: they lose their mark
+  (`leftToThem`) and the button waits for the person. And it says with which of the other ways
+  all the rest still holds (`whole`): choosing one of those needs no agent. A drawing that
+  comes alone is not read again.
+- [runtime/intent-service.ts](runtime/intent-service.ts): one reading, at low effort and with
+  nothing left in the provider's cache, because nobody reads the same text twice: on recorded
+  Intents it finds the same for a fifth less. A failure of Specrails itself
+  (`HarnessFailure`) is retried once and never looks like a refusal.
 - [domain/intent-sketch.ts](domain/intent-sketch.ts): the page an agent draws when seeing it
   says more than words. It is kept as `sketch.html` beside the record
   ([runtime/intent-sketch.ts](runtime/intent-sketch.ts)) with a policy first in its head
