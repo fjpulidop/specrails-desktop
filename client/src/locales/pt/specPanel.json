@@ -529,6 +529,7 @@
       "detail": "Cada critério tem a sua prova, as verificações passam e a revisão aprova. Entregar faz o commit do trabalho e, se o repositório tiver remoto, abre um pull request em rascunho.",
       "action": "Entregar"
     },
+    "seeAt": "Pode vê-la em",
     "findings": {
       "title_one": "As revisões esgotaram-se e {{ids}} continua a bloquear.",
       "title_other": "As revisões esgotaram-se e {{ids}} continuam a bloquear.",

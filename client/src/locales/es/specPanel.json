@@ -529,6 +529,7 @@
       "detail": "Cada criterio tiene su prueba, las comprobaciones pasan y la revisión aprueba. Entregar hace el commit y, si el repositorio tiene remoto, abre una pull request en borrador.",
       "action": "Entregar"
     },
+    "seeAt": "Puedes verla en",
     "findings": {
       "title_one": "Las revisiones se agotaron y {{ids}} sigue bloqueando.",
       "title_other": "Las revisiones se agotaron y {{ids}} siguen bloqueando.",

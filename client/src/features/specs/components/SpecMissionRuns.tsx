@@ -29,7 +29,7 @@
 //                 and so is what it left half built: nobody goes on with it.
 // The panel is the Spec panel itself: person and agent look at the same record.
 
-import { useEffect, useMemo, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FileCheck2, Link2 } from 'lucide-react'
 import { formatElapsed } from '../../../lib/format-duration'
@@ -145,7 +145,7 @@ export function useSpecLiveRuns({ conversationId, projectId }: MissionConversati
   const { t } = useTranslation('specPanel')
   const { spec: own } = useConversationSpec(projectId, conversationId)
   const gone = useMovedSpec(own ? null : projectId, conversationId)
-  const { standing } = useSpecStanding(own || gone !== null ? projectId : null, own?.id ?? gone)
+  const { standing, refresh } = useSpecStanding(own || gone !== null ? projectId : null, own?.id ?? gone)
   const spec = useMemo(() => own ?? (gone !== null && standing?.record.id === gone ? { id: gone, state: standing.record.state, summary: standing.summary } : null), [own, gone, standing])
   const agreement = useAgreementOf(projectId ?? '', own?.id ?? 0)
   // Another computer builds it: nothing of it waits for the person in this conversation.
@@ -161,6 +161,9 @@ export function useSpecLiveRuns({ conversationId, projectId }: MissionConversati
   const hasLeft = useHasLeft()
   const { active } = useAgentChat()
   const streaming = useIsStreaming() && active?.id === conversationId
+  // What there is only once its agent has ended, as where to see what it built, is read then.
+  const wasStreaming = useRef(streaming)
+  useEffect(() => { if (wasStreaming.current && !streaming) void refresh(); wasStreaming.current = streaming }, [streaming, refresh])
   // Another computer has the mission: it is only read here.
   const place = active?.id === conversationId ? active?.elsewhere : undefined
   return useMemo((): readonly MissionLiveRun[] => {

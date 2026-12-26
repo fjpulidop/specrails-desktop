@@ -529,6 +529,7 @@
       "detail": "Every criterion is shown, the checks pass and the review approves. Delivering commits the work and, if the repository has a remote, opens a draft pull request.",
       "action": "Deliver"
     },
+    "seeAt": "You can see it at",
     "findings": {
       "title_one": "The reviews ran out and {{ids}} still blocks.",
       "title_other": "The reviews ran out and {{ids}} still block.",

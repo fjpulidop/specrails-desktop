@@ -105,6 +105,18 @@ describe('the Spec of a conversation in its run strip', () => {
     expect(result.current).toBe(before)
   })
 
+  it('is read again when its agent ends its turn: only then is it known where to see what it built', async () => {
+    streaming = true
+    const { rerender } = await runsOf(specRecord({ state: 'building', mode: 'live' }))
+    const reads = (): number => vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith('/build/state')).length
+    await waitFor(() => expect(reads()).toBe(1))
+    rerender()
+    expect(reads()).toBe(1)
+    streaming = false
+    rerender()
+    await waitFor(() => expect(reads()).toBe(2))
+  })
+
   it('goes on saying what they pressed while the card is folded, and opens it when it could not go on', async () => {
     const { result } = await runsOf(null)
     intent(intentRecord({ reading: { state: 'reading', round: 1, startedAt: '' } }), { stage: 'checking' })
