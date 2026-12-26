@@ -405,7 +405,7 @@
     "desc": {
       "available": "Hay una nueva versión de Specrails lista para instalar.",
       "fetching": "Descargando {{size}}…",
-      "progress": "{{percent}}% · {{downloaded}} de {{total}}",
+      "progress": "{{percent}} % · {{downloaded}} de {{total}}",
       "installing": "Verificando la firma y terminando…",
       "ready": "Reinicia para abrir la versión {{version}}.",
       "errorFallback": "No se pudo completar la actualización. Inténtalo de nuevo.",

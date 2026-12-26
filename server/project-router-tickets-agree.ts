@@ -10,7 +10,7 @@ import { chainOf, chainView, loadChain } from './modules/harness/runtime/chain-s
 import type { BuildEnv } from './modules/harness/runtime/build-service'
 import { askAgent } from './modules/harness/runtime/intent-reading'
 import { shownIntent, summaryOf } from './modules/harness/runtime/intent-shown'
-import { dropKept, keptAgreement, noteAgreement } from './modules/harness/runtime/kept-agreements'
+import { dropKept, forgetLapsed, noteAgreement, yesOn } from './modules/harness/runtime/kept-agreements'
 import { isUndoable, undoAgreement, undoPlan } from './modules/harness/runtime/undo-service'
 import { PERSON } from './modules/specs/domain/spec-history'
 import type { Buildable } from './modules/specs/domain/spec-ownership'
@@ -40,7 +40,7 @@ export function registerTicketAgreeRoutes({ router, ctx, ticketPath, registry }:
   const wordsIn = (req: Request, { env }: ActingFor, missions: Parameters<typeof theirWords>[4], about: WordsAbout, act: WordsFor): TheirWords | undefined => callerOf(req).kind === 'agent' ? theirWords(registry.desktopDb, env, req, bodyOf(req).words, missions, about, act) : undefined
   const view = async ({ context, env }: ActingFor, id: number) => {
     const { record: stored, persisted } = loadSpec(env, id), record = shownIntent(env, stored)
-    return { record, persisted, summary: summaryOf(env, record), ...specRules(env, record), ...repositoriesToShow(context.project), ...(await isUndoable(env, record, checkoutLooks(context.agentAudit)) ? { undoable: true } : {}), kept: keptAgreement(env, { spec: id }) }
+    return { record, persisted, summary: summaryOf(env, record), ...specRules(env, record), ...repositoriesToShow(context.project), ...(await isUndoable(env, record, checkoutLooks(context.agentAudit)) ? { undoable: true } : {}), ...yesOn(env, { spec: id }) }
   }
 
   /** `missionsOfIt`: the ones it belongs to, for the words that an agent brings. */
@@ -70,8 +70,10 @@ export function registerTicketAgreeRoutes({ router, ctx, ticketPath, registry }:
   /** They go on writing, or think better of it, before it is read. */
   const onlyWaiting = (req: Request, env: BuildEnv, item: Buildable): boolean => {
     if (callerOf(req).kind === 'agent' || bodyOf(req).waiting !== true) return false
+    if (dropKept(env, item)) return true
+    forgetLapsed(env, 'spec' in item ? [item.spec] : loadChain(env, item.chain).specs)
     // One that Specrails closed on and has not taken up yet waits too.
-    if (!dropKept(env, item)) noteAgreement(env.projectHome, item, null)
+    noteAgreement(env.projectHome, item, null)
     return true
   }
   const told = ({ outcome: { started, queued, notStarted, kept, asks, took, careful, setAside }, words }: Awaited<ReturnType<typeof agreeing>>) => ({

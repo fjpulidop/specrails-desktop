@@ -49,7 +49,7 @@
   },
   "hero": {
     "spending": "Gasto",
-    "vsPrev": "{{pct}}% vs anterior",
+    "vsPrev": "{{pct}} % vs anterior",
     "usageUnavailableTooltip": "El proveedor completó estas invocaciones pero no expuso telemetría de tokens.",
     "costUnavailable": "coste no disponible",
     "costUnavailableTooltip": "El proveedor completó estas invocaciones pero no expuso telemetría suficiente para determinar su coste.",

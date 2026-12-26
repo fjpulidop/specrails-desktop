@@ -5,6 +5,7 @@ import { render } from '../../../../test-utils'
 vi.mock('highlight.js/styles/atom-one-dark.css', () => ({}))
 
 import DocsDialog from '../DocsDialog'
+import { DocView } from '../DocView'
 import { DOC_ANCHOR_PREFIX, findDocAnchor, parseHeadingAnchor } from '../../lib/docs-links'
 
 const INDEX = {
@@ -48,7 +49,18 @@ describe('heading anchors', () => {
     expect(findDocAnchor(document.body, { anchor: 'a' })?.textContent).toBe('First')
     expect(findDocAnchor(document.body, { anchor: 'gone', heading: 'Second heading' })?.textContent).toBe('Second heading')
     expect(findDocAnchor(document.body, { anchor: 'gone' })).toBeNull()
+    document.body.innerHTML = '<div><h2>Et si ça échoue\u00a0?</h2></div>'
+    expect(findDocAnchor(document.body, { heading: 'Et si ça échoue ?' })).not.toBeNull()
   })
+})
+
+it('keeps the marks of French beside their word, and leaves code as it is', async () => {
+  ;(global.fetch as ReturnType<typeof vi.fn>).mockResolvedValue({ ok: true, status: 200, json: async () => ({
+    title: 'Page', category: 'pipeline', slug: 'page', content: '# Page\n\nChoisissez **Réessayer** : « oui » ou « non » ? Tapez `clé : valeur`.\n',
+  }) })
+  render(<DocView category="pipeline" slug="page" lang="fr" onNotFound={vi.fn()} onNavigate={vi.fn()} scrollContainerRef={{ current: null }} />)
+  expect((await screen.findByText('Réessayer')).closest('p')!.textContent)
+    .toBe('Choisissez Réessayer\u00a0: «\u00a0oui\u00a0» ou «\u00a0non\u00a0»\u00a0? Tapez clé : valeur.')
 })
 
 describe('DocsDialog opened at a target', () => {

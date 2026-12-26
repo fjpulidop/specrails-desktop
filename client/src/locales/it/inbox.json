@@ -20,6 +20,7 @@
     "amendment": "Richiesta modifica di un criterio",
     "intentWord": "Un Intent attende il tuo via libera",
     "planWord": "Un piano attende il tuo via libera",
+    "intentLapsed": "Il tuo sì non ha avuto seguito",
     "start": "Non è riuscita a partire",
     "intentAsks_one": "Una domanda ti aspetta",
     "intentAsks_other": "{{count}} domande ti aspettano",
@@ -42,6 +43,13 @@
   "working": "In corso…",
   "rowLabel": "{{action}}: {{title}}",
   "abandoned": "La stava costruendo {{computer}}, che non è più uno dei tuoi computer. Puoi continuare qui.",
+  "lapsed": {
+    "changed": "Nel frattempo è cambiato. Rileggilo e poi decidi",
+    "marks": "Auto Check cambierebbe ancora qualcosa",
+    "unread": "Non è stato possibile leggerlo. Di’ di nuovo sì per farlo rileggere",
+    "decide": "C’è qualcosa da decidere prima che parta",
+    "building": "La sua missione sta costruendo un’altra Spec"
+  },
   "snooze": {
     "hour": "Posticipa di 1 ora",
     "tomorrow": "Posticipa a domani"

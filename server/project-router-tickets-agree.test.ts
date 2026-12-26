@@ -341,7 +341,8 @@ describe('a yes to what nobody has read', () => {
   const reword = (id: number, text: string) => request(app).put(`${api}/tickets/${id}/record/intent/item`).send({ criterion: 'C1', text }).expect(200)
 
   const OUTSIDE: MarkedCaller = { kind: 'mcp' }
-  const kept = async (id: number): Promise<unknown> => (await request(app).get(`${api}/tickets/${id}/build/state`)).body.kept
+  const state = async (id: number) => (await request(app).get(`${api}/tickets/${id}/build/state`)).body
+  const kept = async (id: number): Promise<unknown> => (await state(id)).kept
 
   it('has it read first, and what the reader marks is shown before it counts', async () => {
     const id = await intent()
@@ -384,7 +385,34 @@ describe('a yes to what nobody has read', () => {
     expect((await agree(id, 'save')).body.kept).toEqual({ then: 'save' })
     await vi.waitFor(async () => expect(await kept(id)).toBeNull())
     expect(recordOf(id)).toMatchObject({ state: 'intent', marks: [expect.objectContaining({ text: 'Which search?' })] })
-    expect((await agree(id, 'save')).body).toMatchObject({ record: { state: 'saved' }, setAside: ['Which search?'] })
+    // Whoever shows it says so, and knows how they had it.
+    const lapsed = { then: 'save', why: 'marks', at: expect.any(String) }
+    expect(await state(id)).toMatchObject({ lapsed, summary: { lapsed }, had: { id, marks: [], criteria: [expect.objectContaining({ text: 'There is an Export button beside the search.' }), expect.anything()] } })
+    expect(broadcast.mock.calls.map(([message]) => message).filter(({ type }) => type === 'spec_record_updated').at(-1)).toMatchObject({ ticketId: id, summary: { lapsed } })
+    const { body } = await agree(id, 'save')
+    expect(body).toMatchObject({ record: { state: 'saved' }, setAside: ['Which search?'], lapsed: null })
+    expect((await state(id)).had).toBeUndefined()
+  })
+
+  it('that holds no more has nothing to tell once they take it back, change something or send something to its agent', async () => {
+    const phone = { kind: 'phone', device: 'phone-1' } as const, id = await intent()
+    const lapses = async (): Promise<void> => {
+      const reading = beingRead(id)
+      await agree(id, 'live', {}, phone)
+      reading.ends(record => ({ ...record, outcome: `${record.outcome} And sent.` }))
+      await vi.waitFor(async () => expect((await state(id)).lapsed).toMatchObject({ why: 'changed' }))
+    }
+    await lapses()
+    expect((await undo(id, { waiting: true }, phone)).body).toMatchObject({ kept: null, lapsed: null, record: { state: 'intent' } })
+    await lapses()
+    await reword(id, 'There is an Export button beside the search.')
+    expect((await state(id)).lapsed).toBeNull()
+    await vi.waitFor(async () => expect((await state(id)).summary.intent.stage).toBe('ready'), { timeout: 10_000 })
+    await lapses()
+    tieDefining({ db: desktopDb, missions: getAgentChatManager()!, envFor: () => null })
+    await request(app).post(`${api}/tickets/${id}/record/ask-agent`).send({ text: 'And with a date' }).expect(200)
+    expect((await state(id)).lapsed).toBeNull()
+    bindTurnNews(null)
   })
 
   it('waits here while somebody is reading it, and goes on by itself', async () => {
@@ -625,21 +653,21 @@ describe('a whole plan', () => {
     for (const id of steps) expect(recordOf(id)).toMatchObject({ agreed: { then: 'alone', via: 'app' } })
   })
 
-  it('is built with them from its first Spec, and a later one that asks them something waits for its turn', async () => {
+  it('is built with them from its first Spec, and a later one that asks them something is saved once they answer', async () => {
     const question = 'Who may import?', { steps: [first, second], seen } = await plan({ openQuestions: [{ question }] }), chain = async () => (await request(app).get(`${api}/spec-chains/K1`)).body.chain
     expect((await chain()).intent).toMatchObject({ stage: 'asks', asks: 1, first: { id: first, stage: 'ready', asks: 0 } })
     const { status, body } = await post('/spec-chains/K1/agree', { then: 'live', seen: await seen() })
     expect([status, body.started, body.asks, body.chain.state, body.chain.standing]).toEqual([200, { mode: 'live', conversationId: mission }, [{ spec: second, question }], 'running', 'working'])
     expect([recordOf(first!), recordOf(second!)]).toMatchObject([{ state: 'building', mode: 'live', conversationId: mission, agreed: { then: 'live' } }, { state: 'intent' }])
     expect(turns).toEqual([{ conversationId: mission, text: LIVE_START_TEXT, key: expect.stringContaining(`:${first}:`) }])
-    // It is delivered, and it is the turn of the one that they have not agreed to.
+    // It is delivered, and it is the turn of the one that asks. Their yes to the plan is given: nothing else is asked.
     rewrite(first!, record => ({ ...record, state: 'delivered', delivery: { commits: [], deliveredAt: new Date().toISOString() } }))
     expect(await chain()).toMatchObject({ standing: 'asks', current: second })
+    expect((await request(app).get(`${api}/tickets/${second}/build/state`)).body).toMatchObject({ kept: { then: 'save', asks: true }, summary: { kept: { asks: true } } })
     await request(app).put(`${api}/tickets/${second}/record/intent/item`).send({ question: 0, answer: 'The owner' }).expect(200)
-    await post(`/tickets/${second}/record/check`)
-    expect((await agree(second!, 'save')).body.record.state).toBe('saved')
+    await vi.waitFor(() => expect(recordOf(second!)).toMatchObject({ state: 'saved', agreed: { then: 'save', via: 'app' }, openQuestions: [{ answer: 'The owner' }] }), { timeout: 15_000 })
     expect(await chain()).toMatchObject({ standing: 'working', current: second })
-  })
+  }, 20_000)
 
   it('is taken back whole when its first Spec was started with them and nothing is done', async () => {
     const { steps, seen } = await plan()
@@ -990,6 +1018,19 @@ describe('a yes in the words of the person', () => {
       expect((await call('amend', { change: 'retired', criterion: 'C1', reason: 'It is there already.' })).summary).toContain('waits for the person')
       expect(recordOf(id).amendments.map(({ by, state }) => [by, state])).toEqual([['person', 'applied'], ['agent', 'pending']])
       await expect(call('amend', { change: 'retired', criterion: 'C2', reason: 'They said so.', words: 'quita el total' })).rejects.toThrow('That is not something they wrote since the Intent last changed.')
+    })
+
+    it('tells the agent what their yes waits for: what they had just decided, to write in, or their answer to a later step', async () => {
+      const id = await intent()
+      write('vale, hazlo')
+      beingRead(id, 'settling')
+      rewrite(id, record => ({ ...record, reading: { ...record.reading!, theirs: true as const } }))
+      expect((await call('agree', { words: 'vale, hazlo', then: 'save' })).summary).toContain(`What they decided on the card of Spec ${id} is not written in it yet, and their yes waits for that. Write it in now`)
+      rewrite(id, record => ({ ...record, state: 'discarded' }))
+      const steps = [await intent(), await intent({ title: 'Import the customers', openQuestions: ['Who may import?'] }, '')]
+      writeSpecChain(projectHomeDir('proj'), { ...newChain('K1', { name: 'Customers in and out', specs: steps }, each => ({ id: each, title: String(each), state: 'intent' }), () => undefined, new Date().toISOString()), conversationId: mission })
+      write('adelante')
+      expect((await call('agree', { words: 'adelante', then: 'live' })).summary).toContain(`Before their turn, these still need an answer of theirs: Spec ${steps[1]}, "Who may import?". Tell them. Their yes covers these too: once answered, each is saved and built in its turn.`)
     })
 
     it('takes back the last thing they agreed to, wherever it is built, and never with what they said before', async () => {

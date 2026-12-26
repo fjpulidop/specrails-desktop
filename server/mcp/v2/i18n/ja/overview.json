@@ -4,7 +4,7 @@
   "summary.needs_you": "あなたの対応待ち {{count}} 件",
   "summary.spend": "、今日の支出 {{usd}} USD",
   "summary.top": "最も緊急：{{project}} の「{{title}}」。",
-  "summary.project": "{{name}}: Spec {{specs}} 件（{{columns}}）、レール上 {{rails}} 件、作業中 {{working}} 件{{stopped}}{{chains}}。",
+  "summary.project": "{{name}}：Spec {{specs}} 件（{{columns}}）、レール上 {{rails}} 件、作業中 {{working}} 件{{stopped}}{{chains}}。",
   "summary.context": "{{name}} の概要：Spec {{specs}} 件、レール上 {{rails}} 件、ブランチ {{branch}}{{dirty}}。",
   "summary.context_dirty": "（コミットされていない変更あり）",
   "next.act": "{{label}} — {{title}}",

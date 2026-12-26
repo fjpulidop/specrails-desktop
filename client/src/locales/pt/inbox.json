@@ -20,6 +20,7 @@
     "amendment": "Pedida alteração de um critério",
     "intentWord": "Um Intent aguarda a sua palavra",
     "planWord": "Um plano aguarda a sua palavra",
+    "intentLapsed": "O seu sim não teve seguimento",
     "start": "Não conseguiu começar",
     "intentAsks_one": "Uma pergunta espera por si",
     "intentAsks_other": "{{count}} perguntas esperam por si",
@@ -42,6 +43,13 @@
   "working": "A processar…",
   "rowLabel": "{{action}}: {{title}}",
   "abandoned": "{{computer}} estava a construí-la e já não é um dos seus computadores. Pode continuar aqui.",
+  "lapsed": {
+    "changed": "Mudou desde então. Leia-o de novo e decida",
+    "marks": "O Auto Check ainda mudaria algo",
+    "unread": "Não foi possível lê-lo. Diga que sim outra vez para que seja lido de novo",
+    "decide": "Há algo a decidir antes de começar",
+    "building": "A sua missão está a construir outra Spec"
+  },
   "snooze": {
     "hour": "Adiar 1 hora",
     "tomorrow": "Adiar até amanhã"

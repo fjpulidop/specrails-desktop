@@ -9,6 +9,7 @@ import { useSpecSummaries } from '../../hooks/useSpecSummaries'
 import { agreementStore, isWaiting, newPress, pressedOn, type Agreement } from '../../lib/agreement-store'
 import { ADD, cardDrafts, fieldOf, isAdded } from '../../lib/card-drafts'
 import { firstUnanswered, isBlank, ofQuestion, seenNow, unanswered, withRecommended, type CardSays } from '../../lib/intent-card'
+import { lapsedWords } from '../../lib/lapsed-yes'
 import { carefulOf, definingDecisions, intentGaps, openMarks, type AgreedNext, type IntentGap, type IntentView, type SpecStanding } from '../../lib/spec-record'
 import { SpecRepositories, useBuildableRepositories, useNeedsGit } from '../spec-panel/SpecRepositories'
 import { Fold, Since } from './card-parts'
@@ -24,6 +25,7 @@ import { EditableText } from './EditableText'
 import { whereToWrite } from './missing'
 import { Unplaced } from './Unplaced'
 import { freshest, useFreshParts, useInFront } from './use-fresh-parts'
+import { useLapsed } from './use-lapsed'
 import { useGoTo, useKeepFocus, useOpened, whereItChanged } from './use-go-to'
 import { ActsProvider, useIntentActs } from './use-intent-acts'
 import { useQuestionPlaces } from './use-question-places'
@@ -63,7 +65,7 @@ export function IntentCard({ projectId, standing, heading = true, marks, aside, 
   useEffect(() => inFront ? agreementStore.show(projectId, record.id) : undefined, [inFront, projectId, record.id])
   useEffect(() => agreementStore.open(by), [by])
   useKeepFocus(root)
-  const fresh = useFreshParts(`${projectId}:${record.id}`, record, inFront)
+  const fresh = useFreshParts(`${projectId}:${record.id}`, record, inFront, standing.had)
   const acts = useIntentActs(projectId, record, root, record.id, { changed: onChanged, wrote: fresh.wrote }), { fields, answering, stale } = acts.drafts
   const agreement = useAgreementOf(projectId, record.id), pressed = pressedOn(agreement, standing.kept), isWriting = useIsChanging(projectId, record.id), takeBack = useTakeBack()
   const gaps = intentGaps(record, useBuildableRepositories(projectId).length).filter((gap) => !isBeingWritten(gap, fields))
@@ -95,7 +97,7 @@ export function IntentCard({ projectId, standing, heading = true, marks, aside, 
   const [seek, setSeek] = useState<string | null>(null)
   useEffect(() => { if (seek) { goTo(seek); setSeek(null) } }, [seek, goTo])
   // What stopped the press is put in front: what changed, or what the reading left.
-  const stopped = agreement?.state === 'changed' || agreement?.state === 'marks' ? agreement : null, stands = stopped?.state === 'marks'
+  const { lapsed, stopped } = useLapsed(agreement, standing), stands = stopped?.state === 'marks'
   const show = useRef<() => void>(() => undefined)
   show.current = () => {
     if (!stopped) return
@@ -136,7 +138,8 @@ export function IntentCard({ projectId, standing, heading = true, marks, aside, 
     : gaps[0] ? { why: gaps.map((gap) => t(`intent.gap.${gap}`)).join(' '), go: () => goTo(whereToWrite(gaps[0]!)) }
     : first !== null || (view.stage === 'asks' && !answering.size) ? { why: t('card.off.asks', { count: asks }), go: goToQuestion } : undefined
   const marksLeft = openMarks(record).length
-  const notice: Notice | undefined = stopped?.state === 'changed' ? { text: changedWords(t, stopped), go: () => show.current() }
+  const notice: Notice | undefined = lapsed ? { text: lapsedWords(t, lapsed, marksLeft), go: stopped ? () => show.current() : lapsed.why === 'asks' && first !== null ? goToQuestion : undefined }
+    : stopped?.state === 'changed' ? { text: changedWords(t, stopped), go: () => show.current() }
     : stale ? { text: t('card.changedSince') }
     : agreement?.state === 'unwritten' && !isUnsaved ? { text: t('card.notWritten') }
     : stands && !off && marksLeft ? { text: t('card.marksLeft', { count: marksLeft }), go: () => show.current() } : undefined

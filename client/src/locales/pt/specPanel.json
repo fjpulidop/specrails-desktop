@@ -219,6 +219,17 @@
     "youSaid": "Disse: «{{words}}»",
     "notStarted": "Está guardada, mas não conseguiu começar: {{reason}}",
     "noPlace": "Todos os rails estão ocupados ({{running}} de {{most}}). Começa quando um ficar livre",
+    "lapsed": {
+      "strip": "«{{action}}» não teve seguimento",
+      "changed": "«{{action}}» não teve seguimento: mudou desde então. Leia-o de novo antes de continuar",
+      "marks_one": "«{{action}}» não teve seguimento: o Auto Check ainda mudaria uma coisa. Prima de novo para continuar tal como está",
+      "marks_other": "«{{action}}» não teve seguimento: o Auto Check ainda mudaria {{count}} coisas. Prima de novo para continuar tal como está",
+      "asks": "«{{action}}» não teve seguimento: tem uma pergunta para si. Responda-lhe e prima de novo",
+      "unread": "«{{action}}» não teve seguimento: não foi possível lê-lo. Prima de novo para que seja lido outra vez",
+      "decide": "«{{action}}» não teve seguimento: há algo a decidir antes de começar. Prima de novo e verá o que é",
+      "building": "«{{action}}» não teve seguimento: esta missão está a construir outra Spec. Entregue-a primeiro, ou deixe que este se construa sozinho",
+      "refused": "«{{action}}» não teve seguimento: {{reason}}"
+    },
     "step": {
       "name": "Passo {{step}}",
       "criteria_one": "{{count}} critério",

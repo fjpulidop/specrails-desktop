@@ -20,6 +20,7 @@
     "amendment": "请求修改一条标准",
     "intentWord": "有一个 Intent 等待你的确认",
     "planWord": "有一个计划等待你的确认",
+    "intentLapsed": "你的同意没有继续执行",
     "start": "未能启动",
     "intentAsks_one": "有 1 个问题等你回答",
     "intentAsks_other": "有 {{count}} 个问题等你回答",
@@ -42,6 +43,13 @@
   "working": "处理中…",
   "rowLabel": "{{action}}：{{title}}",
   "abandoned": "之前构建它的 {{computer}} 已不再是你的电脑。你可以在这里继续。",
+  "lapsed": {
+    "changed": "之后内容有改动。请再看一遍，然后决定",
+    "marks": "自动检查还想改动一些地方",
+    "unread": "没能读取。再次同意，就会重新读取",
+    "decide": "开始之前还有事情要决定",
+    "building": "它的任务正在构建另一个 Spec"
+  },
   "snooze": {
     "hour": "1 小时后提醒",
     "tomorrow": "明天再提醒"

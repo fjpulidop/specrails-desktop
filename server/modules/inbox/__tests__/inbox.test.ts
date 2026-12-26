@@ -8,13 +8,13 @@ import { enqueueOutbox, markOutboxDead } from '../../../jira/jira-db'
 import { acceptCriteria, amend, applyReaderPass, applyReview, markDelivered, registerProof, saveSpec, startBuilding, stopBuilding, undoDelivery, type SpecMode } from '../../specs/domain/spec-record'
 import { beginReading, changeIntentPart, closeReading, noteNotStarted, noteReading } from '../../specs/domain/intent-card'
 import { changeSpec, specHash } from '../../specs/runtime/spec-records'
-import { writeSpecChain } from '../../specs/runtime/spec-record-store'
+import { readSpecRecord, writeSpecChain } from '../../specs/runtime/spec-record-store'
 import { purgeTrashedTicket, restoreTicket, softDeleteTicket } from '../../specs/runtime/ticket-trash'
 import { storeVerification } from '../../harness/runtime/spec-workspace'
 import { specJobs, startOrJoin } from '../../harness/runtime/running-jobs'
 import { presentIntent } from '../../harness/runtime/intent-service'
 import { noteUnderWay } from '../../harness/runtime/intent-shown'
-import { dropKept, keepAgreement } from '../../harness/runtime/kept-agreements'
+import { dropKept, forgetLapsed, keepAgreement, noteLapsed } from '../../harness/runtime/kept-agreements'
 import type { BuildEnv } from '../../harness/runtime/build-service'
 import type { ConversationFactsReader } from '../../harness/runtime/rail-view'
 import { collectInbox } from '../application'
@@ -271,6 +271,25 @@ describe('inbox projection: Intents', () => {
     expect([asked({ spec: id }, 'network'), asked({ spec: id }, 'signin'), specItems().length]).toEqual([[], [String(id)], 1])
     plan([id])
     expect([asked({ chain: 'K1' }, 'network'), asked({ chain: 'K1' }, 'signin'), specItems().length]).toEqual([[], ['K1'], 1])
+  })
+
+  it('comes back, saying why, when a yes that waited to be read did not go ahead', () => {
+    const id = intent('conv-1'), [before] = specItems(), lapsed = { then: 'live' as const, why: 'changed' as const, at: iso(0) }
+    noteLapsed(env, { item: { spec: id }, lapsed, had: [readSpecRecord(env.projectHome, id)!] })
+    const [item] = specItems()
+    expect(item).toMatchObject({ id: before!.id, intent: { stage: 'ready', lapsed } })
+    expect(item!.version).not.toBe(before!.version)
+    forgetLapsed(env, [id])
+    expect(specItems()).toEqual([before])
+  })
+
+  it('raises the step of a plan they agreed to that asks them something, and not once they have answered', () => {
+    const id = intent('conv-1', [{ question: 'Who may import?' }])
+    keepAgreement(env, { spec: id }, { then: 'save', at: iso(0), asks: true, stop: () => undefined, moved: () => undefined })
+    expect(specItems()).toMatchObject([{ subjectId: String(id), detail: 'Who may import?' }])
+    changeSpec(PERSON, env, id, (record, at) => changeIntentPart(record, { question: 0, answer: 'The owner' }, at))
+    expect(specItems()).toEqual([])
+    dropKept(env, { spec: id })
   })
 
   it('says nothing of one whose mission was put away or goes on in another computer, as the mission itself', () => {

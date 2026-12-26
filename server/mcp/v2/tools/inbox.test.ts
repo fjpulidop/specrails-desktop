@@ -337,6 +337,9 @@ describe('inbox projection against the domain', () => {
       item({ id: 'p1:start:K5', kind: 'start', action: 'open-chain', subjectId: 'K5', start: { mode: 'alone', reason: 'Specrails closed before it started.', code: 'closed-before-start' } }),
       item({ id: 'p1:start:K6', kind: 'start', action: 'open-chain', subjectId: 'K6', start: { mode: 'live', reason: 'git worktree add failed' } }),
       item({ id: 'p1:intent:K7', kind: 'intent', action: 'open-chain', subjectId: 'K7', intent: { stage: 'asks', asks: 1, first: { question: 0, asked: 'Who may import?' }, starts: 'ready' } }),
+      item({ id: 'p1:intent:9', kind: 'intent', intent: { stage: 'ready', asks: 0, lapsed: { then: 'live', why: 'marks', at: '2026-11-21T10:00:00.000Z', details: ['M1: For whom is it?'] } } }),
+      item({ id: 'p1:intent:K8', kind: 'intent', action: 'open-chain', subjectId: 'K8', intent: { stage: 'asks', asks: 1, first: { question: 0, asked: 'Who may import?' }, lapsed: { then: 'alone', why: 'asks', at: '2026-11-21T10:00:00.000Z' } } }),
+      item({ id: 'p1:intent:10', kind: 'intent', intent: { stage: 'ready', asks: 0, lapsed: { then: 'live', why: 'refused', reason: 'It is no Git repository.', code: 'no-repository', at: '2026-11-21T10:00:00.000Z' } } }),
     ]
     for (const entry of items) expect(() => buildDecisionState(inboxStateInput(entry, 'shop', t), env)).not.toThrow()
     const state = (index: number, lang = 'en') => buildDecisionState(inboxStateInput(items[index]!, 'shop', translator(lang)), { ...env, translate: translator(lang) })
@@ -361,6 +364,10 @@ describe('inbox projection against the domain', () => {
     expect(state(14)).toMatchObject({ offers: [{ id: 'build.live', call: { args: { ref: 'spec:shop/7', options: { op: 'start', mode: 'live' } } } }, { id: 'chain.launch' }, { id: 'open' }] })
     // The one it starts with asks nothing: with them there, it can begin.
     expect(state(15).offers.map((offer) => offer.id)).toEqual(['answer', 'agree.live', 'auto_check', 'open'])
+    // A yes that waited and did not go ahead says why, and is there to be given again.
+    expect(state(16, 'es')).toMatchObject({ recommended: 'agree.live', hold: { kind: 'intent', code: 'lapsed', reason: 'Tu sí no ha seguido adelante: Auto Check aún cambiaría algo. Dilo otra vez para seguir tal como está.' } })
+    expect(state(17)).toMatchObject({ recommended: 'answer', hold: { kind: 'question', code: 'lapsed', reason: 'Your yes did not go ahead: it has a question only you can answer.' } })
+    expect(state(18).hold?.reason).toBe('To build it, this project needs a Git repository. It can be saved all the same.')
   })
 
   it('opening an item leads to its Spec, its chain or its mission', () => {

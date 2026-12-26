@@ -567,7 +567,7 @@ describe('a conflict', () => {
     const [conflict] = pc.cloud.view().conflicts
     // Both delivered it: what is told is the two pull requests, not the state.
     expect(conflict).toMatchObject({ path: ['record', 'delivery'], kept: { prUrl: 'https://example.test/1' }, other: { prUrl: 'https://example.test/2' }, together: { state: 'delivered' }, canChoose: false })
-    expect([await code(pc.cloud.resolve(conflict!.id, 'other')), await code(pc.cloud.resolve(conflict!.id, 'in-force')), pc.cloud.view().conflicts]).toEqual(['built-elsewhere', 'ok', []])
+    expect([await code(pc.cloud.resolve(conflict!.id, 'other')), await code(pc.cloud.resolve(conflict!.id, 'in-force')), pc.cloud.view().conflicts]).toEqual(['delivered-elsewhere', 'ok', []])
   })
   it('is over when what gave way is in force after all', async () => {
     const { onMac, onPc, conflict } = await collided()

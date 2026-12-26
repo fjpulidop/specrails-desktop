@@ -1,6 +1,6 @@
 {
   "family": {
-    "subSpecsHeader": "サブ Spec ({{count}})",
+    "subSpecsHeader": "サブ Spec（{{count}}）",
     "emptySubSpecs": "サブ Spec がありません。再 SMASH で再生成してください。",
     "familyHeader_one": "ファミリー（サブ Spec {{count}} 件）",
     "familyHeader_other": "ファミリー（サブ Spec {{count}} 件）",

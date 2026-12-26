@@ -165,8 +165,15 @@ export interface IntentReading { state: 'reading' | 'settling' | 'done' | 'faile
 /** What reads it had its usage limit used up, could not be reached, was failing or asked for a session. */
 export type ReadingFailure = 'quota' | 'network' | 'provider' | 'signin'
 export type AgreedNext = 'live' | 'alone' | 'save'
-/** A yes given before it was read: it goes on by itself then. `again`: it could not be read, because of `why`, and it is tried again at this hour. */
-export interface KeptYes { then: AgreedNext; why?: ReadingFailure; again?: string }
+/** A yes given before it was read: it goes on by itself then. `again`: it could not be read, because of `why`, and it is tried again at this hour. `asks`: they gave it to a whole plan, and it goes on once they answer what this step of it asks. */
+export interface KeptYes { then: AgreedNext; why?: ReadingFailure; again?: string; asks?: true }
+/**
+ * A yes that waited and holds no more: nothing was done. They are told until they give it again or change something of it.
+ * `changed`: it says something else than when they gave it. `marks`: the reader would still change something. `asks`:
+ * something of it is theirs to say first. `unread`: it could not be read. `refused`: it could not be done, for `reason`
+ * (`code` and `details`: which refusal it was, for whoever words it).
+ */
+export interface LapsedYes { then: AgreedNext; at: string; why: 'changed' | 'marks' | 'asks' | 'unread' | 'refused'; reason?: string; code?: string; details?: string[] }
 export type AgreedVia = 'app' | 'companion' | 'mcp' | 'words'
 
 export type AmendmentChange = 'added' | 'changed' | 'retired'

@@ -24,12 +24,19 @@ type Translate = TFunction | ((key: string, options?: Record<string, unknown>) =
 function kindLabelOf(item: InboxItem, t: Translate): string {
   switch (item.kind) {
     case 'delivery': return String(t(item.delivery?.waits === 'findings' ? 'inbox:kinds.deliveryFindings' : 'inbox:kinds.deliveryWord'))
-    case 'intent': return String(item.intent?.asks ? t('inbox:kinds.intentAsks', { count: item.intent.asks }) : t(item.action === 'open-chain' ? 'inbox:kinds.planWord' : 'inbox:kinds.intentWord'))
+    case 'intent': return String(item.intent?.lapsed ? t('inbox:kinds.intentLapsed') : item.intent?.asks ? t('inbox:kinds.intentAsks', { count: item.intent.asks }) : t(item.action === 'open-chain' ? 'inbox:kinds.planWord' : 'inbox:kinds.intentWord'))
     case 'chain': return String(t(item.chain?.standing === 'held' ? 'inbox:kinds.chainHeld' : 'inbox:kinds.chainStopped'))
     case 'limit': return String(t('inbox:kinds.capReached'))
     case 'mission': return String(t('inbox:missionCard.networkWait'))
     default: return String(t(`inbox:kinds.${item.kind}`))
   }
+}
+
+/** Why a yes that waited did not go ahead. Of a question that came up, the question itself. */
+function lapsedDetail({ detail, intent }: InboxItem, t: Translate): string | null {
+  const { why, ...said } = intent!.lapsed!
+  const is = why !== 'refused' ? why : said.code === 'to-decide' ? 'decide' : said.code === 'being-built' ? 'building' : why
+  return is === 'asks' ? detail : is === 'refused' ? notStartedWords(t as TFunction<never>, said) : String(t(`inbox:lapsed.${is}`))
 }
 
 export function inboxItemText(item: InboxItem, t: Translate): InboxItemText {
@@ -43,6 +50,7 @@ export function inboxItemText(item: InboxItem, t: Translate): InboxItemText {
     }
   }
   if (item.kind === 'abandoned' && item.computer) return { title: item.title, kindLabel, detail: String(t('inbox:abandoned', { computer: item.computer })) }
+  if (item.intent?.lapsed) return { title: item.title, kindLabel, detail: lapsedDetail(item, t) }
   if (item.start) return { title: item.title, kindLabel, detail: notStartedWords(t as TFunction<never>, item.start) }
   const chain = item.chain
   const progress = chain && chain.total > 0 ? String(t('inbox:chain.specs', { done: Math.min(chain.done, chain.total), total: chain.total })) : null

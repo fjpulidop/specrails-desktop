@@ -613,7 +613,7 @@
     "instructions": {
       "label": "あなたの指示",
       "hint": "ミッションの各ターンで組み込みルールの後に追加されます。確認や権限を上書きすることはありません。独自の指示を持つプロジェクト（プロジェクト設定 ▸ エージェントの指示）は、代わりにそちらを使います。",
-      "placeholder": "例：リポジトリを提案する前に、ナレッジベースの MCP (kb) で関係するサービスを検索してください。",
+      "placeholder": "例：リポジトリを提案する前に、ナレッジベースの MCP（kb）で関係するサービスを検索してください。",
       "count": "{{count}} / {{max}} 文字"
     },
     "publicRepos": {
@@ -751,7 +751,7 @@
     "conflict": {
       "model": "モデル {{yours}}：セッションは Specrails で選んだモデルを使います。",
       "effort": "思考の深さ {{yours}}：セッションは Specrails で選んだ深さを使います。",
-      "permission_mode": "権限モード {{yours}}: Specrails は画面ごとに独自のモードを設定します（ミッションは読み取り専用、Intent と Spec のチェックアウト内はフルアクセス、その上に安全フック）。",
+      "permission_mode": "権限モード {{yours}}：Specrails は画面ごとに独自のモードを設定します（ミッションは読み取り専用、Intent と Spec のチェックアウト内はフルアクセス、その上に安全フック）。",
       "permission_rules": "権限ルール {{yours}} 件は引き継がれません：確認が入ると無人のセッションが止まるためです。",
       "output_style": "出力スタイル {{yours}}：セッションは Specrails 独自のシステムプロンプトを使います。",
       "approval_policy": "承認ポリシー {{yours}}：セッションは never で動き、Specrails のチェックが判断します。",

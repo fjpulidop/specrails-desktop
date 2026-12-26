@@ -78,8 +78,8 @@ export interface InboxItem {
   delivery?: { waits: 'word' | 'findings'; findings?: string[] } | null
   /** `start`: why it could not start. */
   start?: { reason: string; code?: string; details?: string[] } | null
-  /** `asks`: how many questions only the person can answer it waits for. None: it is ready for them to agree to. */
-  intent?: { asks: number } | null
+  /** `asks`: how many questions only the person can answer it waits for. None: it is ready for them to agree to. `lapsed`: they had said yes, and it did not go ahead. */
+  intent?: { asks: number; lapsed?: { why: string; reason: string; code?: string; details?: string[] } } | null
   chain?: InboxChain | null
   /** `abandoned`: the computer that was building it. */
   computer?: string | null
@@ -111,6 +111,11 @@ function readStop(raw: unknown): InboxItem['stop'] {
 function readStart(raw: unknown): NonNullable<InboxItem['start']> {
   const s = obj(raw), details = Array.isArray(s?.details) ? s.details.map(String) : []
   return { reason: text(s?.reason) ?? '', ...(text(s?.code) ? { code: s!.code as string } : {}), ...(details.length ? { details } : {}) }
+}
+
+function readIntent(raw: unknown): NonNullable<InboxItem['intent']> {
+  const v = obj(raw), why = text(obj(v?.lapsed)?.why)
+  return { asks: int(v?.asks) ?? 0, ...(why ? { lapsed: { why, ...readStart(v!.lapsed) } } : {}) }
 }
 
 function readAmendment(raw: unknown): InboxAmendment | null {
@@ -185,7 +190,7 @@ export function readInboxSnapshot(raw: unknown): InboxSnapshot {
       delivery: kind === 'delivery' ? readDelivery(v.delivery) : null,
       limit: kind === 'limit' ? readLimit(v.limit) : null,
       ...(chain ? { chain } : {}),
-      ...(kind === 'intent' ? { intent: { asks: int(obj(v.intent)?.asks) ?? 0 } } : {}),
+      ...(kind === 'intent' ? { intent: readIntent(v.intent) } : {}),
       ...(kind === 'start' ? { start: readStart(v.start) } : {}),
       ...(kind === 'abandoned' ? { computer: text(v.computer) } : {}),
       ...(card ? { card } : {}),

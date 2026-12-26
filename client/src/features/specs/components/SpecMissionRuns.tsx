@@ -41,8 +41,9 @@ import { useConversationSpec, useMovedSpec, useSpecStanding } from '../hooks/use
 import { useStandingsOf } from '../hooks/useStandingsOf'
 import { isToBeRead, isWaiting, pressedOn, type Agreement, type Pressed } from '../lib/agreement-store'
 import { firstUnanswered, unanswered } from '../lib/intent-card'
+import { agreeLabel, lapsedInShort, lapsedOn } from '../lib/lapsed-yes'
 import { specSummariesStore } from '../lib/spec-summaries-store'
-import { abandonedNeedsPerson, abandonedTasks, chainNeedsPerson, chainRunState, personTasks, specRunState, summaryNeedsPerson, type IntentStage, type PersonTask, type SpecChain, type SpecRecord, type SpecStanding, type SpecState, type SpecSummary } from '../lib/spec-record'
+import { abandonedNeedsPerson, abandonedTasks, chainNeedsPerson, chainRunState, personTasks, specRunState, summaryNeedsPerson, type IntentStage, type LapsedYes, type PersonTask, type SpecChain, type SpecRecord, type SpecStanding, type SpecState, type SpecSummary } from '../lib/spec-record'
 import { changedWords, stageWords, STAGE_STATE } from './intent-card/CardState'
 import { PlanPanel } from './spec-chain/PlanPanel'
 import { SpecPanel } from './spec-panel/SpecPanel'
@@ -54,14 +55,16 @@ const planRunKey = (chainId: string): string => `chain:${chainId}`
 /** What the entry of a mission that another computer has does not do here: run, wait for the person, open by itself. */
 const CALM = { tone: 'info', working: false, autoOpenToken: null, wantsPrimary: false } as const satisfies Partial<MissionLiveRun>
 
-/** What they pressed on the card, when it has not happened yet, or what came of it. `plan`: on the card of several. */
-function pressed(t: SpecT, agreement: Pressed | null, stage: IntentStage | undefined, plan = false): string {
+/** What they pressed on the card, when it has not happened yet, or what came of it. `plan`: on the card of several. `lapsed`: a yes that waited and did not go ahead. */
+function pressed(t: SpecT, agreement: Pressed | null, lapsed: LapsedYes | null, stage: IntentStage | undefined, plan = false): string {
+  if (lapsed) return lapsedInShort(t, lapsed, plan)
   if (!isWaiting(agreement) && agreement?.state !== 'sending') return agreement?.state === 'changed' ? changedWords(t, agreement) : agreement?.state === 'unwritten' ? t('card.notWritten') : ''
-  const what = t(plan && agreement.then !== 'save' ? 'card.agree.plan' : `card.agree.${agreement.then}`)
+  const what = agreeLabel(t, agreement.then, plan)
   return isWaiting(agreement) && isToBeRead(stage) ? `${what} · ${t('card.agree.whenRead')}` : what
 }
 /** What stops an Intent or a plan, or what they pressed on it: the card says it, so it is put in front of them again. `question`: the one that everything waits for, null until it is known which. Null: that has to be known first. */
-function stoppedAt(agreement: Agreement | null, stage: IntentStage | undefined, question: string | null): string | null {
+function stoppedAt(agreement: Agreement | null, lapsed: LapsedYes | null, stage: IntentStage | undefined, question: string | null): string | null {
+  if (lapsed) return `:lapsed:${lapsed.at}`
   if (agreement?.state === 'changed' || agreement?.state === 'marks' || agreement?.state === 'unwritten') return `:${agreement.state}:${agreement.at}`
   return stage !== 'asks' ? '' : question === null ? null : `:asks:${question}`
 }
@@ -75,7 +78,7 @@ const stoppedBy = (records: Iterable<SpecRecord>): string | null => { for (const
  * whether it is not in the account any more (`left`). `asksThere`: what the chain waits for is decided on another computer.
  */
 function planRun(t: SpecT, chain: SpecChain, projectId: string, conversationId: string, agreement: Agreement | null, asks: { count: number; first: string | null }, there: { mark: string; seen: string | null; left: boolean } | null, asksThere: boolean): MissionLiveRun {
-  const draft = chain.state === 'draft', view = draft ? chain.intent : undefined, stop = stoppedAt(agreement, view?.stage, asks.first)
+  const draft = chain.state === 'draft', view = draft ? chain.intent : undefined, lapsed = draft ? lapsedOn(agreement, chain) : null, stop = stoppedAt(agreement, lapsed, view?.stage, asks.first)
   const waits = !asksThere && chainNeedsPerson(chain), moves = chain.standing === 'working' || chain.standing === 'checks'
   // Nobody goes on with it.
   const abandoned = !!there?.left && moves
@@ -90,7 +93,7 @@ function planRun(t: SpecT, chain: SpecChain, projectId: string, conversationId: 
     working: chain.standing === 'working' && (!there || there.seen === null),
     headline: <span data-testid="spec-plan-headline">{draft ? t('chain.strip.headline', { count: chain.total }) : `${chain.name} · ${abandoned ? t('strip.task.abandoned') : there && moves ? there.mark : t(`chain.standing.${chain.standing}`)}`}</span>,
     meta: walk ? t('chain.autoCheck.running', { position: Math.min(walk.done + 1, walk.total), total: walk.total })
-      : view ? pressed(t, pressedOn(agreement, chain.kept), view.stage, true) || (view.stage === 'asks' && asks.count ? t('card.state.asks', { count: asks.count }) : stageWords(t, view, null))
+      : view ? pressed(t, pressedOn(agreement, chain.kept), lapsed, view.stage, true) || (view.stage === 'asks' && asks.count ? t('card.state.asks', { count: asks.count }) : stageWords(t, view, null))
         : draft ? t('chain.strip.ready') : t('chain.progress', { done: chain.done, total: chain.total }),
     panel: <PlanPanel projectId={projectId} chain={chain} conversationId={conversationId} />,
     // It opens by itself when the agent adds a step, when something of it stops them, and whenever the chain waits for the person.
@@ -112,7 +115,7 @@ function headline(t: SpecT, summary: SpecSummary, standing: SpecStanding | null,
 }
 
 function meta(t: SpecT, summary: SpecSummary, standing: SpecStanding | null, agreement: Agreement | null): string {
-  if (summary.state === 'intent') return pressed(t, pressedOn(agreement, standing?.kept), summary.intent?.stage)
+  if (summary.state === 'intent') return pressed(t, pressedOn(agreement, standing?.kept), lapsedOn(agreement, standing ?? {}), summary.intent?.stage)
   const parts = [summary.state === 'saved' ? '' : t('criteria.progress', { proven: summary.criteria.proven, total: summary.criteria.total }), standing?.usage && summary.state === 'building' ? formatElapsed((standing.usage.total ?? standing.usage).workedMs) : '']
   return parts.filter(Boolean).join(' · ')
 }
@@ -165,7 +168,7 @@ export function useSpecLiveRuns({ conversationId, projectId }: MissionConversati
     const state: RunState = tasks[0] ? TASK_STATE[tasks[0].kind] : abandoned ? 'blocked'
       : seen !== null && (building || watching) ? 'queued' : place && !built ? specRunState(summary.state) : summary.state === 'intent' && summary.intent && summary.criteria.total > 0 ? STAGE_STATE[summary.intent.stage] : specRunState(summary.state, left ? undefined : known?.standing)
     const working = (building || watching) && seen === null && ((streaming && !built && !away) || known?.usage?.turnLive === true || known?.delivering === true)
-    const stop = stoppedAt(agreement, summary.intent?.stage, known && stoppedBy([known.record]))
+    const stop = stoppedAt(agreement, summary.state === 'intent' ? lapsedOn(agreement, known ?? {}) : null, summary.intent?.stage, known && stoppedBy([known.record]))
     const run: MissionLiveRun = {
       key: specRunKey(spec.id),
       label: summary.state === 'intent' ? t('strip.labelIntent') : t('strip.label'),

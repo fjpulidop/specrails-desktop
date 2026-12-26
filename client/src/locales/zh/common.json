@@ -102,6 +102,7 @@
     }
   },
   "estimated": "估算",
+  "labelled": "{{label}}：{{value}}",
   "help": {
     "learnMore": "了解更多",
     "learnMoreAbout": "了解更多：{{topic}}",
