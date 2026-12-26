@@ -10,7 +10,7 @@ import { checkoutWorkersArgs, defaultGitRunner, initializeWorktreeSubmodules, re
 import { linkNodeModulesIntoWorktree } from '../../../worktree-node-modules'
 import { specRecordDir } from '../../specs/runtime/spec-record-store'
 import { runPortLeases } from '../../terminals/runtime/run-port-leases'
-import { commandLine, measuredBefore, withMeasured, type CheckCommand, type VerificationResult } from '../domain/verification'
+import { nameInCore, measuredBefore, withMeasured, type CheckCommand, type VerificationResult } from '../domain/verification'
 import type { BuildEnv, RunOptions } from './build-service'
 import { effectiveBase } from './change-measure'
 import { checkoutExclusions, readStoredVerification, storeVerification, type SpecWorkspace } from './spec-workspace'
@@ -45,7 +45,7 @@ async function inUnchangedCopy<T>(checkout: Checkout, copy: string, work: () => 
 }
 
 /** How a check is told from the others of a Spec. */
-const nameOf = (check: Pick<CheckCommand, 'repositoryId' | 'command' | 'args' | 'cwd'>): string => [check.repositoryId, check.cwd ?? '.', commandLine(check)].join('\n')
+const nameOf = (check: Pick<CheckCommand, 'repositoryId' | 'command' | 'args' | 'cwd'>): string => [check.repositoryId, check.cwd ?? '.', nameInCore(check)].join('\n')
 
 /**
  * Measures there the checks of `result` that fail and of which nothing is known (`checks`: as they were asked for). True
@@ -60,7 +60,7 @@ export async function measureFailing(env: BuildEnv, id: number, workspace: SpecW
   for (const checkout of workspace.repositories) {
     const own = failing.filter(({ repositoryId }) => repositoryId === checkout.id), setup = env.projectChecks().setup.filter(({ repositoryId }) => repositoryId === checkout.id)
     if (!own.length) continue
-    options.onProgress?.(`Nothing is known of ${own.map(check => `\`${commandLine(check)}\``).join(', ')} on the code this work started from: running ${own.length === 1 ? 'it' : 'them'} there, in a copy of its own, to tell a failure that was already there.`)
+    options.onProgress?.(`Nothing is known of ${own.map(check => `\`${nameInCore(check)}\``).join(', ')} on the code this work started from: running ${own.length === 1 ? 'it' : 'them'} there, in a copy of its own, to tell a failure that was already there.`)
     const folder = path.join(specRecordDir(env.projectHome, id), 'unchanged'), copy = path.join(folder, checkout.id), exclude = checkoutExclusions(checkout)
     const facts = await inUnchangedCopy(checkout, copy, async () => (await env.verification.baseline({
       workspace: { id: `spec-${id}-unchanged`, stateRoot: path.join(folder, 'state'), repositories: [{ id: checkout.id, name: checkout.name, path: copy, baseSha: effectiveBase(checkout), ...(exclude.length ? { exclude } : {}) }] }, checks: own, ...(setup.length ? { setup } : {}),

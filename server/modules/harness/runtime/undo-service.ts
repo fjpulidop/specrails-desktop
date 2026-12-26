@@ -3,8 +3,8 @@
  * nothing is left of starting it. It is for the moments after their yes. Once there is work it is stopped, amended or
  * discarded instead, so that nothing of it is lost by a hurried press.
  */
-import fs from 'fs'
 import path from 'path'
+import { canonicalPath } from '../../../repo-lock'
 import { ALREADY_WORKED, isUntouched, undoGesture } from '../../specs/domain/intent-card'
 import { holdChain, reopenChain, type SpecChain } from '../../specs/domain/spec-chain'
 import type { ChangeAuthor } from '../../specs/domain/spec-history'
@@ -15,6 +15,7 @@ import { oneAct } from './agree-service'
 import type { BuildEnv } from './build-service'
 import { undoBuildSession, type LeftBuildSession } from './build-turns'
 import { chainOf, chainRecords, everyStep, loadChain } from './chain-service'
+import { messageOf } from './harness-failure'
 import { dropKept, keptAgreement } from './kept-agreements'
 import { forgetRailState } from './rail-supervisor'
 import { cancelJobs, specJobs } from './running-jobs'
@@ -42,11 +43,10 @@ export interface UndoPorts extends TakenBackPorts {
   chainMoved: (chain: SpecChain) => void
 }
 
-const now = (env: BuildEnv): string => env.now?.() ?? new Date().toISOString(), messageOf = (error: unknown): string => error instanceof Error ? error.message : String(error)
+const now = (env: BuildEnv): string => env.now?.() ?? new Date().toISOString()
 const alreadyWorked = (): SpecRecordError => new SpecRecordError('being-built', ALREADY_WORKED)
 
 type Looks = Pick<UndoPorts, 'commits' | 'leftovers' | 'did'>
-const real = (folder: string): string => { try { return fs.realpathSync.native(folder) } catch { return folder } }
 const isInside = (folder: string, file: string): boolean => { const from = path.relative(folder, path.resolve(folder, file)); return !!from && from !== '..' && !from.startsWith(`..${path.sep}`) && !path.isAbsolute(from) }
 /**
  * Something was done in its checkouts since they were cut, or nobody can tell. A commit is work wherever it is now, and so
@@ -59,7 +59,7 @@ async function hasWork(env: BuildEnv, record: SpecRecord, ports: Looks): Promise
   try {
     const did = ports.did(record, workspace.createdAt)
     for (const checkout of workspace.repositories) {
-      if (did.some(({ what, wrote }) => wrote && (isInside(checkout.path, what) || isInside(real(checkout.path), what)))) return true
+      if (did.some(({ what, wrote }) => wrote && (isInside(checkout.path, what) || isInside(canonicalPath(checkout.path), what)))) return true
       const [{ made }, left] = await Promise.all([ports.commits(checkout, workspace.createdAt), ports.leftovers(checkout)])
       if (made || left.some(file => !isLeftByChecks(checkout, file) || did.some(({ what }) => what.includes(path.posix.basename(file))))) return true
     }

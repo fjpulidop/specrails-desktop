@@ -1849,6 +1849,7 @@
       "runtime/intent-host.ts": [
         "../../../build-base",
         "../../../project-repositories",
+        "../../../repo-lock",
         "../../../worktree-manager",
         "../../code/runtime/code-explorer-router",
         "../../specs/domain/spec-record",
@@ -1874,6 +1875,7 @@
         "../../specs/domain/spec-record",
         "../../specs/runtime/spec-records",
         "../domain/intent-answer",
+        "./harness-failure",
         "./harness-hosts",
         "./intent-service",
         "./intent-shown",
@@ -2111,6 +2113,7 @@
       "runtime/taken-back.ts": [
         "../../specs/domain/spec-record",
         "../../specs/runtime/spec-record-store",
+        "./harness-failure",
         "./spec-workspace",
         "path"
       ],
@@ -2128,6 +2131,7 @@
         "path"
       ],
       "runtime/undo-service.ts": [
+        "../../../repo-lock",
         "../../specs/domain/intent-card",
         "../../specs/domain/spec-chain",
         "../../specs/domain/spec-history",
@@ -2138,13 +2142,13 @@
         "./build-service",
         "./build-turns",
         "./chain-service",
+        "./harness-failure",
         "./kept-agreements",
         "./rail-supervisor",
         "./running-jobs",
         "./spec-workspace",
         "./start-build",
         "./taken-back",
-        "fs",
         "path"
       ],
       "runtime/unheard-delivery.ts": []
