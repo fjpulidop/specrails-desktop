@@ -333,6 +333,7 @@ its title and star, archive, unarchive, branch, trash and restore.
 | GET | `/active-turns` | Turns in flight (reconnect snapshot) |
 | POST | `/conversations/:id/messages/:messageId/workspace-plan/preview` / `apply` | Workspace setup plan of a message |
 | GET | `/session-hosts` | Core session hosts per scope (project or `global`) |
+| POST | `/session-hosts` | Start the host of `projectId` (null: of the missions with no project) while a message to its agent is being written. Answers `202` at once |
 | POST | `/session-hosts/:scope/retry` | Start a degraded host again |
 
 ## Project routes (`/api/projects/:projectId`)

@@ -848,6 +848,16 @@ export class MissionCoreSessions {
   }
 
   /**
+   * Somebody is writing to the agent of this project: its host starts now, and the first message since the app was opened
+   * does not wait for it. A host that cannot start is told by its scope, and by the turn that needs it.
+   */
+  async startHostAhead(projectId: string | null): Promise<void> {
+    try {
+      if ((await this.deps.availability()).enabled) await this.deps.registry.acquire(this.scopeOf({ pinned_project_id: projectId }))
+    } catch { /* told where it matters */ }
+  }
+
+  /**
    * Rebuild a mission's derived session rows (sub-agents, their output, resident
    * state, cursor) by replaying Core's journal from the start. Turns already
    * recorded as messages/invocations are recognized, not duplicated. The replay

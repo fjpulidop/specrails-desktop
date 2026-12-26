@@ -837,3 +837,42 @@ describe('missions on Core agent sessions', () => {
     })
   })
 })
+
+describe('the session host of a project that somebody is writing to', () => {
+  const clock = { now: () => Date.now(), after: (ms: number, callback: () => void) => { const timer = setTimeout(callback, ms); return { cancel: () => clearTimeout(timer) } } }
+  const project = { pinned_project_id: 'p1' }
+  const sessionsWith = (launch: (scope: string) => Promise<SessionHostClient>, enabled = true) => {
+    const registry = new SessionHostRegistry({ launcher: { launch }, clock })
+    return {
+      registry,
+      sessions: new MissionCoreSessions({
+        db: initDesktopDb(':memory:'), registry, port: 4200, broadcast: () => {}, adapterFor: getAdapter,
+        availability: async () => ({ enabled, flag: 'auto', reason: 'test' }), projectKey: (id) => (id === 'p1' ? 'reservas' : null), revokeCapability: revokeAgentCapability,
+      }),
+    }
+  }
+
+  it('is the one that its first message finds open', async () => {
+    const launch = vi.fn(async (_scope: string) => new FakeCoreHost())
+    const { registry, sessions } = sessionsWith(launch)
+    await sessions.startHostAhead('p1')
+    expect(launch.mock.calls.map(([scope]) => scope)).toEqual(['reservas'])
+    expect(registry.status('reservas')).toBe('ready')
+    await sessions.startHostAhead('p1')
+    await registry.acquire(sessions.scopeOf(project))
+    expect(launch).toHaveBeenCalledTimes(1)
+    await sessions.startHostAhead(null)
+    expect(launch.mock.calls.map(([scope]) => scope)).toEqual(['reservas', 'global'])
+    await registry.stopAll()
+  })
+
+  it('is not opened when the missions do not run in Core, and one that cannot open breaks nothing', async () => {
+    const launch = vi.fn(async (_scope: string): Promise<SessionHostClient> => { throw new SessionRequestError('Another session host owns this scope', { code: 'journal_locked', retryable: false }) })
+    await sessionsWith(launch, false).sessions.startHostAhead('p1')
+    expect(launch).not.toHaveBeenCalled()
+    const { registry, sessions } = sessionsWith(launch)
+    await sessions.startHostAhead('p1')
+    expect(registry.hosts()).toEqual([expect.objectContaining({ scope: 'reservas', status: 'degraded', code: 'journal_locked' })])
+    await registry.stopAll()
+  })
+})

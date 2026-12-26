@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { SendHorizontal, History, Square, X, Check, Pencil, ListTree, Activity, Zap, Paperclip } from 'lucide-react'
 import { useAgentChat } from '../context/AgentChatContext'
 import { useActiveQueued, useIsStreaming } from '../hooks/useAgentLive'
+import { useSessionHostAhead } from '../hooks/useSessionHostAhead'
 import { useAgentWorkspace } from '../context/AgentWorkspaceContext'
 import { useBackgroundProcesses } from '../../background/context/BackgroundProcessesContext'
 import { useDesktop } from '../../../hooks/useDesktop'
@@ -262,6 +263,7 @@ export function AgentComposer({
   // EMPTY compose screen) — never the app's active project.
   const gitProjectId = active ? active.pinned_project_id : draftPinnedProjectId
   const pinnedProjectId = gitProjectId
+  useSessionHostAhead(pinnedProjectId, input !== '' && !blocked)
   // The mission extension's mode (a Spec being built): a busy send reaches the running turn at
   // its next tool boundary (steer, nothing is cut); Interrupt stays available as a secondary
   // action. The git strip shows the Spec's branch.

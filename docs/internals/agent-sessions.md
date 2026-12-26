@@ -23,8 +23,10 @@ it relies on the driver capabilities Core declares in `initialize`.
 ## Scopes and hosts
 
 A scope is a project slug, or `global` for missions without a pinned project.
-Desktop starts `specrails-core runtime host --stdio --scope <scope>` lazily on
-the first session of that scope ([`CoreHostLauncher`](../../server/modules/agent-sessions/adapters/host-process.ts))
+Desktop starts `specrails-core runtime host --stdio --scope <scope>` lazily, on
+the first session of that scope or as soon as the person begins to write in one
+of its missions, so that their first message does not wait for it
+([`CoreHostLauncher`](../../server/modules/agent-sessions/adapters/host-process.ts)),
 and supervises it in the [`SessionHostRegistry`](../../server/modules/agent-sessions/runtime/session-host-registry.ts):
 
 - pings with a timeout; unexpected exits restart with capped backoff;
@@ -124,6 +126,22 @@ the current turn's capability. The capability outlives the turn while
 background work may still call Specrails tools, until the next turn rotates it
 or Core retires the process. Structured MCP specs include the Specrails bridge,
 external servers and app-installed plugin servers.
+
+### How long a turn takes to begin
+
+From sending the message to its first word, on a laptop with other work to do (median of real turns):
+
+| Piece | Whose | First message of a mission | The next ones |
+|---|---|---|---|
+| The message is taken, its context written and Core told (`session.open` or `session.update`, then `session.send`) | Desktop and Core | 0.04 s | 0.1 s |
+| The session host, in a project that has none open | Core | 0.25 to 0.9 s, while the person writes | None |
+| The provider's program loads until it says that the turn has begun | The provider | 0.7 s, and several seconds when the computer is very busy | 0.05 s: it stays open |
+| Its service says the first word | The provider | Claude 0.7 s, Codex 2.7 s | 0.6 s |
+
+The program starts the MCP bridge itself, while it loads (0.2 s): with Specrails' tools and without them the first word comes
+at the same time. The hooks that the person has in `SessionStart` and `UserPromptSubmit` count whole, the second kind in every
+message. So Specrails can only shorten its own part and the host, which starts as soon as something is written in the composer
+(`POST /api/agent/session-hosts`): the rest is the program of the provider and its service.
 
 ## Projection
 

@@ -389,6 +389,7 @@ const routes: Route[] = [
   ['POST', '/api/agent/conversations', (_params, body) => ({ conversation: missionWorld.open(null, {
     projectId: typeof body.pinnedProjectId === 'string' ? body.pinnedProjectId : null, ...(body.opening ? { opening: String((body.opening as Body).text ?? '') } : {}),
   }) })],
+  ['POST', '/api/agent/session-hosts', () => ({})],
   ['GET', '/api/agent/active-turns', () => ({ snapshotVersion: 1, capturedAt: new Date().toISOString(), turns: missionWorld.activeTurns().map(conversationId => ({ conversationId, ...missionWorld.live(conversationId) })), sessions: [] })],
   ['GET', '/api/agent/favorites', () => ({ conversationIds: missionWorld.list().filter(item => item.favorite).map(item => item.id) })],
   ['GET', '/api/agent/conversations/trash', (_params, _body, query) => ({
