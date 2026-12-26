@@ -34,6 +34,20 @@
     "message": "El servidor local se detuvo de forma inesperada ({{exit}}) y Specrails ha dejado de reiniciarlo para no ocultar un problema. Tus proyectos guardados siguen en el disco.\n\nElige «{{retry}}» para arrancarlo ahora, o sal de Specrails y vuelve a abrirlo. Cuando esté en marcha, {{report}} recoge lo que pasó.\n\nRegistros: {{logs}}",
     "failed": "El servidor local no ha podido arrancar: {{error}}. Sal de Specrails y vuelve a abrirlo; si no basta, instálalo de nuevo. Tus proyectos guardados siguen en el disco.\n\nRegistros: {{logs}}"
   },
+  "startDialog": {
+    "portTaken": {
+      "title": "El puerto {{port}} está en uso",
+      "message": "Otro programa usa el puerto {{port}}, que es el que necesita Specrails. Ciérralo y vuelve a abrir Specrails.",
+      "development": "Otro programa usa el puerto {{port}}, que es el que necesita Specrails. Ciérralo, o arranca la versión de desarrollo con un puerto libre en SPECRAILS_DEV_SERVER_PORT."
+    },
+    "notStarted": {
+      "title": "El servidor local no ha podido arrancar"
+    },
+    "restartDelayed": {
+      "title": "Specrails aún no se ha reiniciado",
+      "message": "El servidor local todavía no ha dejado libre el puerto {{port}}. Espera un momento y vuelve a reiniciar."
+    }
+  },
   "restarting": "El servidor local se detuvo. Reiniciándolo…",
   "responsiveness": {
     "title": "Capacidad de respuesta",

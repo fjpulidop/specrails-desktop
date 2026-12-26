@@ -6,7 +6,7 @@ import remarkGfm from 'remark-gfm'
 import rehypeHighlight from 'rehype-highlight'
 import { RefreshCw } from 'lucide-react'
 import { cn } from '../../../lib/utils'
-import { keepMarks } from '../../../lib/marks'
+import { shownMarks } from '../../../lib/marks'
 import { API_ORIGIN } from '../../../lib/origin'
 import { Button } from '../../../components/ui/button'
 import { DOC_ANCHOR_PREFIX, findDocAnchor, parseHeadingAnchor, resolveDocHref } from '../lib/docs-links'
@@ -45,6 +45,13 @@ export function docsUrl(path = ''): string {
   return `${API_ORIGIN}/api/docs${path}`
 }
 
+/** The pages there are, with their titles as they are shown. */
+export async function fetchDocsIndex(lang: string): Promise<DocsIndex> {
+  const res = await fetch(docsUrl(`?lang=${encodeURIComponent(lang)}`))
+  const { categories } = await res.json() as DocsIndex
+  return { categories: categories.map((category) => ({ ...category, docs: category.docs.map((doc) => ({ ...doc, title: shownMarks(lang, doc.title) })) })) }
+}
+
 /** Where to land in a page: an explicit anchor or heading text; `nonce` re-fires the same target. */
 export interface DocScrollRequest {
   category: string
@@ -80,10 +87,10 @@ const HEADINGS = { h1: headingComponent('h1'), h2: headingComponent('h2'), h3: h
 
 interface TextNode { type: string; value?: string; children?: TextNode[] }
 
-/** `keepMarks` in what a page says, and never in its code or its addresses. */
-function remarkKeepMarks(lang: string) {
+/** The marks of what a page says, and never of its code or its addresses. */
+function remarkShownMarks(lang: string) {
   const inText = (node: TextNode) => {
-    if (node.type === 'text' && node.value) node.value = keepMarks(lang, node.value)
+    if (node.type === 'text' && node.value) node.value = shownMarks(lang, node.value)
     node.children?.forEach(inText)
   }
   return inText
@@ -105,7 +112,7 @@ const MemoMarkdown = memo(function MemoMarkdown({
 }) {
   return (
     <ReactMarkdown
-      remarkPlugins={[remarkGfm, [remarkKeepMarks, lang]]}
+      remarkPlugins={[remarkGfm, [remarkShownMarks, lang]]}
       rehypePlugins={[rehypeHighlight]}
       components={{
         ...HEADINGS,

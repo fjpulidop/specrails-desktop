@@ -27,7 +27,7 @@ Un Intent dice qué y por qué, nunca cómo. Si una parte del cómo te importa, 
 
 ## Responde lo que te toca
 
-Cada pregunta trae las respuestas que encajan en tu proyecto, y un ejemplo con cifras cuando ayuda. Elige una, escribe la tuya en **Otra cosa…** o elige **Que lo decida el agente**. Lo que tu respuesta añade o quita se lee justo debajo de la pregunta. Si cambia algo que no estaba preparado, el agente lo escribe y se vuelve a leer; si mientras tanto das el sí, espera a eso.
+Cada pregunta trae las respuestas que encajan en tu proyecto, y un ejemplo con cifras cuando ayuda. Elige una, escribe la tuya en **Otra cosa…** o elige **Que lo decida el agente**. Lo que tu respuesta añade o quita se lee justo debajo de la pregunta. Si cambia algo que no estaba preparado, el agente lo escribe y se vuelve a leer; si das el sí mientras tanto, espera a esa lectura.
 
 Una respuesta es **Recomendada** solo cuando la piden tus propias palabras o tu proyecto, o cuando casi cualquiera la elegiría. Si no tocas la pregunta, tu sí se queda con esa, y la tarjeta lo dice junto a los botones. Cuando cada respuesta te daría algo distinto, no hay ninguna recomendada y la pregunta te espera: hasta que la respondas, no se guarda ni se construye nada.
 
@@ -69,7 +69,7 @@ Cuando el agente ve que hay poco que hacer, la tarjeta dice **Cambio pequeño** 
 
 ## Un plan de varias Specs
 
-Para algo más grande, el agente define la primera parte, una que puedas usar en cuanto esté terminada, y deja todo lo demás que has nombrado en **Lo que viene después**. Con **Definir también esto**, debajo de esa lista, escribe el resto y tienes un plan: varios Intents en orden, que empieza por el que tienes delante, tal como lo dejaste. Ese lo puedes aceptar sin esperar a los demás. Una sola tarjeta muestra los pasos del plan, cada uno con lo que podrás hacer cuando esté terminado, y lo que tienes que decidir para empezar. Lo que preguntan los pasos siguientes y lo que ha decidido el agente ocupan una línea cada uno, que se abre. Abre un paso para leerlo entero o para cambiarlo. Lo que preguntan varios pasos se pregunta una sola vez.
+Para algo más grande, el agente define la primera parte, una que puedas usar en cuanto esté terminada, y apunta en **Lo que viene después** todo lo demás que has nombrado. Con **Definir también esto**, debajo de esa lista, el agente escribe el resto y tienes un plan: varios Intents en orden, empezando por el que tienes delante, tal como lo dejaste. Ese lo puedes aceptar sin esperar a los demás. Una sola tarjeta muestra los pasos del plan, cada uno con lo que podrás hacer cuando esté terminado, y lo que tienes que decidir para empezar. Lo que preguntan los pasos siguientes y lo que ha decidido el agente ocupan una línea cada uno, que se abre. Abre un paso para leerlo entero o para cambiarlo. Lo que preguntan varios pasos se pregunta una sola vez.
 
 **Construir el plan** lo acepta y empieza por el primer paso, aquí contigo; los demás siguen solos, uno detrás de otro, como una [cadena](../building/4-chains.md). El que aún necesite una respuesta tuya la espera cuando le toca. **Que se construya solo** los construye todos sin ti, y **Solo guardar** los deja guardados.
 

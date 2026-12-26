@@ -177,7 +177,7 @@ describe('JiraConnectWizard', () => {
     api.discoverStatuses.mockRejectedValueOnce(new Error('Permission denied')).mockResolvedValue({ statuses: STATUSES })
     render(<JiraConnectWizard onConnected={vi.fn()} />)
     await goToMappingStep()
-    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load Jira statuses")
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn’t load Jira statuses")
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
     const user = userEvent.setup()

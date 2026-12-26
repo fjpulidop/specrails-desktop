@@ -420,6 +420,13 @@ describe('docs-router', () => {
       expect(empty.body.results).toEqual([])
     })
 
+    it('takes both apostrophes as the same', async () => {
+      writeDoc(guideRoot, 'fr', 'building', '1-rails.md', "# Rails\n\n## Quand un rail s'arrête\n\n## L’ordre des Specs\n")
+      const found = async (q: string) => (await request(buildApp()).get('/docs/search').query({ q, lang: 'fr' })).body.results.map((result: { heading: string }) => result.heading)
+      expect([await found("s'arrête"), await found('s’arrête')]).toEqual([["Quand un rail s'arrête"], ["Quand un rail s'arrête"]])
+      expect(await found("l'ordre")).toEqual(['L’ordre des Specs'])
+    })
+
     it('searches the requested language and falls back to English per page', async () => {
       const es = await request(buildApp()).get('/docs/search').query({ q: 'previsión', lang: 'es' })
       expect(es.body.results).toHaveLength(1)

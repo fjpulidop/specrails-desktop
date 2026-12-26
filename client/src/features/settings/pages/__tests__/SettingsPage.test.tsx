@@ -270,7 +270,7 @@ describe('SettingsPage', () => {
     const { toast } = await import('sonner')
     render(<SettingsPage />)
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(
-      "Couldn't load the project configuration",
+      "Couldn’t load the project configuration",
       expect.objectContaining({ action: expect.objectContaining({ label: 'Retry' }) }),
     ))
   })

@@ -23,7 +23,7 @@ No hay nadie delante, así que el agente no pregunta: decide y deja registrado p
 - Un turno que acaba sin entrega: le dice al agente que siga.
 - Casi todo el límite gastado: le dice al agente que vaya a la entrega.
 - El mismo fallo una y otra vez: primero un aviso para que cambie de enfoque, después una parada.
-- El agente no puede ni trabajar (el proveedor te pide que inicies sesión, o su programa no arranca): para tras dos o tres intentos, y la Spec te dice por qué.
+- El agente no puede ni trabajar (el proveedor te pide que inicies sesión, o su programa no arranca): se para tras dos o tres intentos, y la Spec te dice por qué.
 - El límite de uso del proveedor, una conexión perdida o un [límite de gasto](../insights/1-spend-and-limits.md#daily-budget) agotado: espera y continúa. El tiempo de espera no cuenta.
 - La app se reinicia: el rail continúa.
 - Después de la entrega, las comprobaciones de la pull request fallan o ya no se fusiona limpiamente: despierta al agente para que lo arregle.

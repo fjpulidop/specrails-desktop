@@ -173,7 +173,7 @@ describe('mission conversation with Core sub-agents', () => {
   it('explains a sub-agent policy the provider cannot enforce in the user language', async () => {
     await mount([])
     emit({ type: 'agent_error', conversationId: 'c1', error: 'raw Core text', code: 'policy_unenforceable', provider: 'codex' })
-    expect(await within(screen.getByRole('log')).findByText(/Codex can't turn sub-agents off/)).toBeInTheDocument()
+    expect(await within(screen.getByRole('log')).findByText(/Codex can’t turn sub-agents off/)).toBeInTheDocument()
     expect(screen.getByText('raw Core text')).not.toBeVisible()
   })
 

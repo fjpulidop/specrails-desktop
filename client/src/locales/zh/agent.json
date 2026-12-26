@@ -546,7 +546,6 @@
     "19": "新任务已准备就绪。开始吧？"
   },
   "subagents": {
-    "title": "代理",
     "working_one": "{{count}} 个工作中",
     "working_other": "{{count}} 个工作中",
     "done_one": "{{count}} 个已完成",
@@ -586,7 +585,7 @@
     "toolUses_other": "{{count}} 次工具调用",
     "stop": "停止",
     "stopOne": "停止 {{name}}",
-    "stopAll": "停止所有代理",
+    "stopAll": "全部停止",
     "stopFailed": "无法停止代理",
     "relaunch": "重新启动",
     "relaunchHint": "起草一条消息，请代理重新启动这项工作",
@@ -599,7 +598,10 @@
     "result": "结果",
     "count_one": "{{count}} 个代理",
     "count_other": "{{count}} 个代理",
-    "finishedIn": "{{elapsed}} 内完成",
+    "commands_one": "{{count}} 条后台命令",
+    "commands_other": "{{count}} 条后台命令",
+    "finishedIn_one": "{{elapsed}} 内完成",
+    "finishedIn_other": "{{elapsed}} 内完成",
     "delegatedHint": "由 Specrails 在 {{provider}}（{{model}}）上启动；其费用单独计算。"
   },
   "sessionNotice": {

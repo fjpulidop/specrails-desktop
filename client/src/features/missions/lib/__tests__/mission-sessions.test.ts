@@ -180,9 +180,16 @@ describe('placeSubagents', () => {
   })
 
   it('says what launched the agents that have a card, wherever it is; a command in the background is not one', () => {
-    const view = viewOf(agent(6, 't1', 'sh', { agentType: 'shell' }), agent(12, 't1', 'a', { phase: 'running' }))
+    const view = viewOf(agent(6, 't1', 'sh', { agentType: 'shell', kind: 'background' }), agent(12, 't1', 'a', { phase: 'running' }))
     expect([...placeSubagents(view, items, new Set(['t1'])).launchedFrom]).toEqual(['work'])
     expect([...placeSubagents(view, items, new Set()).launchedFrom]).toEqual(['work'])
+  })
+
+  it('leaves the commands of a turn to its line, and draws the ones left running', () => {
+    const shell = (id: string, more: Partial<AgentSubagent>) => agent(12, 't1', id, { agentType: 'shell', kind: 'foreground', ...more })
+    const view = viewOf(shell('done', {}), shell('left', { phase: 'running' }), shell('behind', { kind: 'background' }))!
+    const drawn = (residentPhase: 'turn' | 'background' | 'idle') => ids(placeSubagents({ ...view, residentPhase }, items, new Set()).under)
+    expect([drawn('turn'), drawn('background'), drawn('idle')]).toEqual([[['work', ['behind']]], [['work', ['left', 'behind']]], [['work', ['behind']]]])
   })
 
   it('has nowhere to put none', () => {

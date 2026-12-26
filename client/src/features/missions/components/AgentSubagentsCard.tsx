@@ -10,7 +10,7 @@ import { Bot, ChevronRight, RotateCcw, Square, Terminal } from 'lucide-react'
 import { cn } from '../../../lib/utils'
 import { formatElapsed } from '../../../lib/format-duration'
 import { getMissionSubagentEvents, type AgentSubagent, type AgentSubagentEvent } from '../lib/agent-api'
-import { isInterruptedSubagent, isLiveSubagent } from '../lib/mission-sessions'
+import { isInterruptedSubagent, isLiveSubagent, isShellCommand } from '../lib/mission-sessions'
 import { resultPreview } from '../lib/subagent-result'
 import { rehypePictures } from '../lib/written-pictures'
 import { providerLabel } from '../../providers/lib/provider-capabilities'
@@ -115,7 +115,7 @@ function SubagentRow({ conversationId, node, liveEvents, depth, onStop, onRelaun
   const [open, setOpen] = useState(false)
   const elapsed = useElapsed(node)
   const live = isLiveSubagent(node)
-  const shell = node.agentType === 'shell'
+  const shell = isShellCommand(node)
   const phaseLabel = t(`subagents.phase.${node.phase}`)
   const reason = node.reason ? t(`subagents.reason.${node.reason}`, { defaultValue: node.reason }) : null
   const tokens = subagentWorkTokens(node)
@@ -301,6 +301,9 @@ export function AgentSubagentsCard({ conversationId, subagents, liveEvents, onSt
   const working = subagents.filter(isLiveSubagent).length
   const now = useNow(1000, working > 0)
   if (subagents.length === 0) return null
+  const commands = subagents.filter(isShellCommand).length, agents = subagents.length - commands
+  const label = [agents > 0 && t('subagents.count', { count: agents }), commands > 0 && t('subagents.commands', { count: commands })].filter(Boolean).join(' · ')
+  const Kind = agents > 0 ? Bot : Terminal
   const done = subagents.filter((node) => node.phase === 'idle').length
   const ended = subagents.length - working - done
   // Open by itself while a small launch works; a large one stays a summary line until opened.
@@ -309,7 +312,7 @@ export function AgentSubagentsCard({ conversationId, subagents, liveEvents, onSt
   const tokens = working === 0 ? subagents.reduce((sum, node) => sum + (nodeTokens(node) ?? 0), 0) : 0
   const status = working > 0
     ? [t('subagents.working', { count: working }), done > 0 && t('subagents.done', { count: done }), ended > 0 && t('subagents.ended', { count: ended })].filter(Boolean).join(' · ')
-    : [t('subagents.finishedIn', { elapsed }), ended > 0 && t('subagents.ended', { count: ended }), tokens > 0 && t('subagents.tokens', { tokens: formatTokens(tokens) })].filter(Boolean).join(' · ')
+    : [t('subagents.finishedIn', { count: subagents.length, elapsed }), ended > 0 && t('subagents.ended', { count: ended }), tokens > 0 && t('subagents.tokens', { tokens: formatTokens(tokens) })].filter(Boolean).join(' · ')
   const stop = async (ids?: string[]) => {
     setStopError(false)
     try { await onStop?.(ids) } catch { setStopError(true) }
@@ -322,7 +325,7 @@ export function AgentSubagentsCard({ conversationId, subagents, liveEvents, onSt
       transition={{ duration: 0.2, ease: 'easeOut' }}
       data-testid="agent-subagents-card"
       data-open={open}
-      aria-label={t('subagents.title')}
+      aria-label={label}
       className="my-0.5"
     >
       <div className="flex items-center gap-1.5">
@@ -336,8 +339,8 @@ export function AgentSubagentsCard({ conversationId, subagents, liveEvents, onSt
             working > 0 ? 'border-accent-info/40 bg-accent-info/[0.07] text-foreground' : 'border-border/50 bg-surface/60 text-muted-foreground hover:border-border hover:text-foreground',
           )}
         >
-          {working > 0 ? <RunStateDot state="working" /> : <Bot className="h-3 w-3 shrink-0 text-muted-foreground" aria-hidden />}
-          <span className="shrink-0 font-medium">{t('subagents.count', { count: subagents.length })}</span>
+          {working > 0 ? <RunStateDot state="working" /> : <Kind className="h-3 w-3 shrink-0 text-muted-foreground" aria-hidden />}
+          <span className="shrink-0 font-medium">{label}</span>
           {/* No second live region inside the role=log transcript; the strip announces. */}
           <span className="min-w-0 truncate text-muted-foreground">{status}</span>
           {working > 0 && <span className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">{elapsed}</span>}

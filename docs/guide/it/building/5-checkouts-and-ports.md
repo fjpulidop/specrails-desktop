@@ -6,6 +6,8 @@ Una Spec viene costruita nella propria copia di lavoro: un worktree Git per ogni
 
 Ogni copia parte dal branch di integrazione del repository (**Impostazioni del progetto ▸ Branch**, oppure quello di ogni repository in **Generale**). Costruire di nuovo la Spec, o rilanciarla, prosegue nelle stesse copie. Una [catena](4-chains.md) usa una sola copia e un solo branch per tutte le sue Spec.
 
+In un repository dove nessuno ha ancora fatto un commit non c’è da dove partire. La scheda lo dice prima che tu prema, con un pulsante che fa il primo. Se nella sua cartella ci sono già dei file, quel commit li lascia fuori: se all’agente servono, fai tu il commit con quelli.
+
 Specrails non lascia nessuno dei suoi file nella copia, e solo Specrails fa commit e push da lì.
 
 ## Porte {#ports}

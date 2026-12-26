@@ -120,7 +120,7 @@ const WAYS: Record<'here' | 'alone' | 'save' | 'none', string[]> = {
     'Quero fazer contigo agora, para ir vendo.', 'aqui comigo', 'Preferisco costruirlo ora con te, così capisco.', 'qui con me', '咱们现在一起做吧', '就在这儿做，我看着', '一緒に作りましょう', 'ここで作ってください。見ながら確認したいです。',
   ],
   alone: [
-    'on its own', 'Leave it building on its own please.', "I'd rather you did it alone", 'solo', 'Mejor constrúyela tú solo', 'Déjalo construyendo y luego lo miro.', 'Encárgate tú y me avisas cuando esté.', 'tout seul', 'Laisse-le se construire, je reviens plus tard.', 'alleine', 'Lass es einfach laufen.', 'sozinho', 'Deixa construindo que depois eu vejo.',
+    'on its own', 'Leave it building on its own please.', "I'd rather you did it alone", 'solo', 'Mejor constrúyela tú solo', 'Déjalo construyendo y luego lo miro.', 'Encárgate tú y me avisas cuando esté.', 'tout seul', 'Laisse-le se construire, je reviens plus tard.', 'alleine', 'Lass es einfach laufen.', 'sozinho', 'Deixa construindo que depois eu vejo.', 'Deixe-o construir sozinho, eu vejo depois.',
     "I've got to go and unload a delivery, so you crack on without me. I'll have a look when the boxes are in.", 'My knees are killing me after standing all day. Can you just get on with it by yourself? I trust you.',
     'Sie dürfen das gern selbstständig fertigstellen. Ich habe bis 18 Uhr durchgehend Kundschaft.', "C'era una coda assurda in posta. Comunque arrangiati pure, quando è pronto lo guardo.",
     'da solo', 'Pensaci tu, grazie.', 'vai avanti da solo poi guardo', '交给你了，做好了我再看。', '自动生成吧，我晚点来看。', '一人で作っておいて', '作っといて、あとで見ます',

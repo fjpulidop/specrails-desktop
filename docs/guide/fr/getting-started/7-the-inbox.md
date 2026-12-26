@@ -12,7 +12,7 @@ Le bouton **À traiter** de la barre de titre (**Cmd+Shift+I**, **Ctrl+Alt+I** s
 | **Modification d'un critère demandée** | L'agent demande d'ajouter, de modifier ou de retirer un critère. Acceptez ou refusez |
 | **Prêt : attend votre accord** | Une Spec construite en direct a passé toutes les vérifications et attend votre feu vert pour être livrée |
 | **Des constats de revue bloquent encore** | Les revues sont épuisées et des constats bloquent toujours. Livrez avec les constats sous les yeux, ou continuez à travailler |
-| **Plan terminé** | Toutes les Specs d'un [plan](../building/4-chains.md) sont construites, et ce qu'elles ont livré n'est pas encore fusionné. Vous êtes prévenu une seule fois, pour tout le plan. Ouvrez-le pour voir ce qui a été construit et le fusionner |
+| **Plan terminé** | Toutes les Specs d'un [plan](../building/4-chains.md) sont construites, et ce qu'elles ont livré n'est pas encore fusionné. Vous recevez une seule notification, pour tout le plan. Ouvrez-le pour voir ce qui a été construit et le fusionner |
 | **Chaîne en attente d'une Spec arrêtée**, **Chaîne retenue** | Une [chaîne](../building/4-chains.md) ne peut pas continuer tant que vous n'agissez pas |
 | **Plus personne ne la construit** | L'ordinateur qui construisait une Spec ou une chaîne n'est plus l'un des vôtres. Vous pouvez [la continuer sur celui-ci](../cloud/2-several-computers.md#continue-here) |
 | **Travail en pause** | Une limite de dépense est épuisée : les rails attendent qu'elle se réinitialise ou que vous la releviez. Voir [les limites de dépense](../insights/1-spend-and-limits.md#daily-budget) |

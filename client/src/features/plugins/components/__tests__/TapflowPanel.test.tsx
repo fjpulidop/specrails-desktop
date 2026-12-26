@@ -65,7 +65,7 @@ describe('TapflowPanel', () => {
     fireEvent.click(await screen.findByRole('button', { name: /^Install$/ }))
     await waitFor(() => expect(calls).toContain('POST /api/global-plugins/tapflow/install'))
     expect(await screen.findByTestId('tapflow-installer-terminal')).toBeInTheDocument()
-    expect(screen.getByText(/Tapflow's setup runs here/)).toBeInTheDocument()
+    expect(screen.getByText(/Tapflow’s setup runs here/)).toBeInTheDocument()
   })
 
   it('switches a managed install on, and shows a refusal from the server', async () => {

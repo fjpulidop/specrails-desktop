@@ -55,6 +55,13 @@ setting `stopping`, so a relaunch in flight is either finished (and then
 stopped) or refused; on Windows the identity check tracks the creation time of
 the current generation.
 
+What the host says before there is any window (the port is taken, the server could
+not start), or when a restart is delayed, is in the language the app was last in:
+the window gives it with `set_host_language`, and the host keeps it in its own
+configuration folder (`app_config_dir`, file `language`). The first time it is in
+the system's. Its words are the window's (`startDialog` in the `diagnostics`
+namespace), compiled into the host (`src-tauri/src/host_words.rs`).
+
 ## Host files
 
 All in the host log folder (`~/Library/Logs/Specrails`, `Specrails Staging` for dev

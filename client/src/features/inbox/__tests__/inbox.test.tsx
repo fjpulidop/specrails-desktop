@@ -207,7 +207,7 @@ describe('Inbox panel', () => {
     fetchMock.mockImplementation(async () => ({ ok: false, status: 500, json: async () => ({}) }))
     await act(async () => { window.dispatchEvent(new Event('focus')) })
     const stale = await screen.findByTestId('inbox-stale')
-    expect(stale).toHaveTextContent("Couldn't refresh — showing the last list.")
+    expect(stale).toHaveTextContent("Couldn’t refresh — showing the last list.")
     expect(screen.getAllByTestId('inbox-row').length).toBe(4)
     fetchMock.mockImplementation(async () => ({ ok: true, status: 200, json: async () => ({ items, projects: [], generatedAt: '' }) }))
     fireEvent.click(within(stale).getByText('Try again'))

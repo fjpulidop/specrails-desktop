@@ -34,7 +34,7 @@ describe('[spec:mobile-app-tests/test-results] app tests card', () => {
 
   it('says why a run did not run (the agent runs the tests again: the card offers no rerun)', () => {
     render(<AgentMobileTestsCard row={parseMobileTestsRow(row({ state: 'error', suites: [], detail: 'No test suite to run.' }))!} />)
-    expect(screen.getByText("The app's tests could not run")).toBeInTheDocument()
+    expect(screen.getByText("The app’s tests could not run")).toBeInTheDocument()
     expect(screen.getByText('No test suite to run.')).toBeInTheDocument()
     expect(screen.queryByTestId('agent-mobile-tests-rerun')).toBeNull()
   })

@@ -256,6 +256,20 @@ describe('searchAgentConversations', () => {
     expect(searchAgentConversations(db, 'configuración').map((h) => h.conversation.id)).toEqual([bodied.id])
   })
 
+  it('takes both apostrophes as the same in titles and content, also in a short query', () => {
+    const titled = conversation('Ce que fait l’agent')
+    const curly = conversation('Un'), straight = conversation('Deux')
+    addAgentMessage(db, { conversationId: curly.id, role: 'assistant', content: 'Voici l’écran d’accueil' })
+    addAgentMessage(db, { conversationId: straight.id, role: 'user', content: "change l'écran d'accueil" })
+    const found = (query: string) => searchAgentConversations(db, query).map((h) => h.conversation.id).sort()
+
+    expect([found("l'agent"), found('l’agent')]).toEqual([[titled.id], [titled.id]])
+    expect([found("l'écran d'accueil"), found('l’écran d’accueil')]).toEqual([[curly.id, straight.id].sort(), [curly.id, straight.id].sort()])
+    expect(found("d'")).toEqual([curly.id, straight.id].sort())
+    const { text, ranges } = searchAgentConversations(db, "l'écran").find((h) => h.conversation.id === curly.id)!.snippet!
+    expect(text.slice(...ranges[0])).toBe('l’écran')
+  })
+
   it('never matches system rows (PR-decision envelopes)', () => {
     const c = conversation('Ship it')
     addAgentMessage(db, {

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getApiBase } from '../../lib/api'
+import { shownMarks } from '../../lib/marks'
 import { API_ORIGIN } from '../../lib/origin'
 import type { TicketStatus } from '../../types'
 import type { Snippet } from './snippet'
@@ -48,8 +49,8 @@ async function fetchScoped(scope: RemoteScope, query: string, lang: string, sign
   }
   const data = await getJson(`${API_ORIGIN}/api/docs/search?lang=${encodeURIComponent(lang)}&q=${q}`, signal)
   return (Array.isArray(data.results) ? data.results : []).slice(0, limit).map((r: Record<string, unknown>) => ({
-    kind: 'doc' as const, category: String(r.category), categoryName: String(r.categoryName ?? r.category), slug: String(r.slug), title: String(r.title ?? ''),
-    heading: typeof r.heading === 'string' ? r.heading : null, anchor: typeof r.anchor === 'string' ? r.anchor : null,
+    kind: 'doc' as const, category: String(r.category), categoryName: String(r.categoryName ?? r.category), slug: String(r.slug), title: shownMarks(lang, String(r.title ?? '')),
+    heading: typeof r.heading === 'string' ? shownMarks(lang, r.heading) : null, anchor: typeof r.anchor === 'string' ? r.anchor : null,
   }))
 }
 

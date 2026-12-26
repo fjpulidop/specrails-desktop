@@ -3,6 +3,7 @@ import { useTranslation, Trans } from 'react-i18next'
 import { BookOpen, Search } from 'lucide-react'
 import { SHORTCUTS, type Shortcut } from '../hooks/useKeyboardShortcuts'
 import { isMacKeyboard, keyboardLabel } from '../lib/keyboard-label'
+import { shownMarks, typedMarks } from '../lib/marks'
 import { API_ORIGIN } from '../lib/origin'
 import { openDocs } from '../lib/docs-events'
 import { Input } from './ui/input'
@@ -49,15 +50,13 @@ function filterShortcutGroups<T extends { label: string; shortcuts: Shortcut[] }
   query: string,
   describe: (shortcut: Shortcut) => string,
 ): T[] {
-  const q = query.trim().toLocaleLowerCase()
+  const q = typedMarks(query.trim()).toLocaleLowerCase()
   if (!q) return groups
+  const holds = (text: string) => typedMarks(text).toLocaleLowerCase().includes(q)
   return groups
     .map((group) => ({
       ...group,
-      shortcuts: group.shortcuts.filter((shortcut) =>
-        group.label.toLocaleLowerCase().includes(q)
-        || describe(shortcut).toLocaleLowerCase().includes(q)
-        || keyboardLabel(shortcut.keys).toLocaleLowerCase().includes(q)),
+      shortcuts: group.shortcuts.filter((shortcut) => holds(group.label) || holds(describe(shortcut)) || holds(keyboardLabel(shortcut.keys))),
     }))
     .filter((group) => group.shortcuts.length > 0)
 }
@@ -75,7 +74,10 @@ function useGuideSearch(query: string, lang: string): { matches: GuideMatch[]; s
     const timer = setTimeout(() => {
       fetch(`${API_ORIGIN}/api/docs/search?lang=${encodeURIComponent(lang)}&q=${encodeURIComponent(trimmed)}`, { signal: controller.signal })
         .then((res) => (res.ok ? res.json() : { results: [] }))
-        .then((data: { results?: GuideMatch[] }) => setState({ query: trimmed, matches: Array.isArray(data.results) ? data.results : [] }))
+        .then(({ results }: { results?: GuideMatch[] }) => setState({
+          query: trimmed,
+          matches: (Array.isArray(results) ? results : []).map((match) => ({ ...match, title: shownMarks(lang, match.title), heading: match.heading && shownMarks(lang, match.heading) })),
+        }))
         .catch(() => { if (!controller.signal.aborted) setState({ query: trimmed, matches: [] }) })
     }, GUIDE_SEARCH_DEBOUNCE_MS)
     return () => { clearTimeout(timer); controller.abort() }

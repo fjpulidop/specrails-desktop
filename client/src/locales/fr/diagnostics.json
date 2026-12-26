@@ -34,6 +34,20 @@
     "message": "Le serveur local s’est arrêté de façon inattendue ({{exit}}) et Specrails a cessé de le redémarrer pour ne pas masquer un problème. Vos projets enregistrés restent sur le disque.\n\nChoisissez « {{retry}} » pour le démarrer maintenant, ou quittez et rouvrez Specrails. Une fois le serveur en marche, {{report}} rassemble ce qui s’est passé.\n\nJournaux : {{logs}}",
     "failed": "Le serveur local n’a pas pu démarrer : {{error}}. Quittez et rouvrez Specrails ; si cela ne suffit pas, réinstallez-le. Vos projets enregistrés restent sur le disque.\n\nJournaux : {{logs}}"
   },
+  "startDialog": {
+    "portTaken": {
+      "title": "Le port {{port}} est déjà utilisé",
+      "message": "Un autre programme utilise le port {{port}}, dont Specrails a besoin. Fermez-le, puis rouvrez Specrails.",
+      "development": "Un autre programme utilise le port {{port}}, dont Specrails a besoin. Fermez-le, ou lancez la version de développement avec un port libre dans SPECRAILS_DEV_SERVER_PORT."
+    },
+    "notStarted": {
+      "title": "Le serveur local n’a pas pu démarrer"
+    },
+    "restartDelayed": {
+      "title": "Specrails n’a pas encore redémarré",
+      "message": "Le serveur local n’a pas encore libéré le port {{port}}. Attendez un instant, puis redémarrez à nouveau."
+    }
+  },
   "restarting": "Le serveur local s’est arrêté. Redémarrage…",
   "responsiveness": {
     "title": "Réactivité",

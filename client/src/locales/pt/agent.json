@@ -546,7 +546,6 @@
     "19": "Tudo pronto para uma nova missão. Começamos?"
   },
   "subagents": {
-    "title": "Agentes",
     "working_one": "{{count}} a trabalhar",
     "working_other": "{{count}} a trabalhar",
     "done_one": "{{count}} concluído",
@@ -586,7 +585,7 @@
     "toolUses_other": "{{count}} chamadas de ferramentas",
     "stop": "Parar",
     "stopOne": "Parar {{name}}",
-    "stopAll": "Parar todos os agentes",
+    "stopAll": "Parar tudo",
     "stopFailed": "Não foi possível parar os agentes",
     "relaunch": "Relançar",
     "relaunchHint": "Escrever uma mensagem a pedir ao agente para relançar este trabalho",
@@ -599,7 +598,10 @@
     "result": "Resultado",
     "count_one": "{{count}} agente",
     "count_other": "{{count}} agentes",
-    "finishedIn": "concluídos em {{elapsed}}",
+    "commands_one": "{{count}} comando em segundo plano",
+    "commands_other": "{{count}} comandos em segundo plano",
+    "finishedIn_one": "concluído em {{elapsed}}",
+    "finishedIn_other": "concluídos em {{elapsed}}",
     "delegatedHint": "Iniciado pelo Specrails em {{provider}} ({{model}}); o seu custo é contabilizado à parte."
   },
   "sessionNotice": {

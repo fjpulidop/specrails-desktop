@@ -185,7 +185,7 @@ describe('JiraConnectedCard — discard status picker', () => {
     api.listStatuses.mockRejectedValueOnce(new Error('Unauthorized')).mockResolvedValue({ statuses: STATUSES })
     render(<JiraConnectedCard state={makeState(null, { todo: 'To Do' })} onChanged={vi.fn()} />)
 
-    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load Jira statuses")
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn’t load Jira statuses")
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
     const todo = screen.getByTestId('jira-statusmap-todo')
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())

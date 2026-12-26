@@ -1,3 +1,5 @@
+import { typedMarks } from '../../lib/marks'
+
 /**
  * Highlighting for ⌘K result rows (CD6). Rows never carry HTML: the server
  * sends plain text plus `[start, end)` ranges (the mission/job/spec snippet
@@ -52,13 +54,13 @@ export function highlightParts(text: string, ranges: readonly HighlightRange[] |
   return parts
 }
 
-/** Lowercase without diacritics, with a map from folded offsets back to `text`. */
+/** Lowercase, without diacritics and with the marks of the keyboard, with a map from folded offsets back to `text`. */
 function foldWithMap(text: string): { folded: string; map: number[] } {
   let folded = ''
   const map: number[] = []
   let offset = 0
   for (const ch of text) {
-    const piece = ch.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+    const piece = typedMarks(ch).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
     for (let i = 0; i < piece.length; i++) map.push(offset)
     folded += piece
     offset += ch.length

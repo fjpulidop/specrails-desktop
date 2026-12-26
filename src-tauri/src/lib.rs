@@ -5,6 +5,7 @@ mod desktop_status;
 mod invoke_guard;
 mod backend_health;
 mod host_profile;
+mod host_words;
 mod mission_windows;
 mod device_windows;
 mod plugin_windows;
@@ -372,6 +373,17 @@ fn set_server_stopped_texts(sidecar: tauri::State<'_, SidecarState>, texts: side
     Ok(())
 }
 
+/// Keep the language of the app, for what the host says by itself before there is any window the next time.
+#[tauri::command]
+fn set_host_language(app: tauri::AppHandle, language: String) -> Result<(), String> {
+    let folder = app.path().app_config_dir().map_err(|e| e.to_string())?;
+    host_words::keep_language(&folder, &language).map_err(|e| e.to_string())
+}
+
+fn own_words(app: &tauri::AppHandle) -> host_words::HostWords {
+    host_words::HostWords::now(app.path().app_config_dir().ok().as_deref())
+}
+
 /// Show, unminimize, and focus the main window. Used by the tray "Open" menu
 /// item, the tray-icon left click, and the single-instance relaunch callback.
 /// `unminimize` runs before `set_focus` so a hidden-then-minimized window is
@@ -412,9 +424,10 @@ fn restart_app(app: tauri::AppHandle, sidecar: tauri::State<'_, SidecarState>) {
         // previously turned a delayed shutdown into a broken update relaunch.
         if !wait_for_port_available(server_port(), Duration::from_secs(8)) {
             stopping.store(false, Ordering::SeqCst);
+            let words = own_words(&app);
             app.dialog()
-                .message(format!("The local server has not released port {} yet. Specrails has not restarted. Wait a moment and try Restart again.", server_port()))
-                .title("Specrails — Restart delayed")
+                .message(words.say("/startDialog/restartDelayed/message", &[("port", &server_port().to_string())]))
+                .title(words.say("/startDialog/restartDelayed/title", &[]))
                 .blocking_show();
             return;
         }
@@ -958,6 +971,7 @@ pub fn run() {
             restart_app,
             set_tray_labels,
             set_server_stopped_texts,
+            set_host_language,
             app_updates::check_app_update,
             desktop_actions::desktop_reveal_path,
             desktop_actions::desktop_save_text,
@@ -1016,15 +1030,12 @@ pub fn run() {
             // or two; retry for a grace window instead of an immediate fatal
             // failure that would force the user to restart a second time.
             if !wait_for_port_available(server_port(), Duration::from_secs(10)) {
-                let message = if host_profile::current().dev {
-                    format!("Port {} is already in use by another process. Close it, or start the development build with SPECRAILS_DEV_SERVER_PORT set to a free port.", server_port())
-                } else {
-                    format!("Port {} is already in use by another process. Close it and reopen Specrails.", server_port())
-                };
+                let (words, port) = (own_words(&app_handle), server_port().to_string());
+                let message = if host_profile::current().dev { "/startDialog/portTaken/development" } else { "/startDialog/portTaken/message" };
                 app_handle
                     .dialog()
-                    .message(message)
-                    .title("Specrails — Port Conflict")
+                    .message(words.say(message, &[("port", &port)]))
+                    .title(words.say("/startDialog/portTaken/title", &[("port", &port)]))
                     .blocking_show();
                 std::process::exit(1);
             }
@@ -1095,9 +1106,10 @@ pub fn run() {
             if let Err(error) = launch_sidecar(&app_handle, &state) {
                 if !matches!(error, LaunchError::Stopping) {
                     desktop_log(&format!("[sidecar] first launch failed: {error}"));
+                    let words = own_words(&app_handle);
                     app_handle.dialog()
-                        .message(error.to_string())
-                        .title("Specrails — Startup Error")
+                        .message(words.say("/stoppedDialog/failed", &[("logs", &host_log_dir().display().to_string()), ("error", error.cause())]))
+                        .title(words.say("/startDialog/notStarted/title", &[]))
                         .blocking_show();
                 }
                 return Err(Box::new(error));

@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1789 source/build files. Nearby tests are linked where names
+Includes 1791 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -975,6 +975,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [PlanPanel.tsx](../../client/src/features/specs/components/spec-chain/PlanPanel.tsx) · [test](../../client/src/features/specs/components/spec-chain/__tests__/PlanPanel.test.tsx)
 - [PlanStep.tsx](../../client/src/features/specs/components/spec-chain/PlanStep.tsx)
 - [chain-changes.tsx](../../client/src/features/specs/components/spec-chain/chain-changes.tsx)
+- [use-chain-cannot-build.ts](../../client/src/features/specs/components/spec-chain/use-chain-cannot-build.ts)
 
 ## client/src/features/specs/components/spec-merge
 
@@ -1158,7 +1159,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [keyboard-label.ts](../../client/src/lib/keyboard-label.ts) · [test](../../client/src/lib/__tests__/keyboard-label.test.ts)
 - [layers.ts](../../client/src/lib/layers.ts)
 - [mac-overlay.ts](../../client/src/lib/mac-overlay.ts)
-- [marks.ts](../../client/src/lib/marks.ts)
+- [marks.ts](../../client/src/lib/marks.ts) · [test](../../client/src/lib/__tests__/marks.test.ts)
 - [mission-events.ts](../../client/src/lib/mission-events.ts)
 - [modal-geometry.ts](../../client/src/lib/modal-geometry.ts) · [test](../../client/src/lib/__tests__/modal-geometry.test.ts)
 - [modal-safe-area.ts](../../client/src/lib/modal-safe-area.ts) · [test](../../client/src/lib/__tests__/modal-safe-area.test.ts)
@@ -2425,6 +2426,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [desktop_status.rs](../../src-tauri/src/desktop_status.rs)
 - [device_windows.rs](../../src-tauri/src/device_windows.rs)
 - [host_profile.rs](../../src-tauri/src/host_profile.rs)
+- [host_words.rs](../../src-tauri/src/host_words.rs)
 - [invoke_guard.rs](../../src-tauri/src/invoke_guard.rs)
 - [lib.rs](../../src-tauri/src/lib.rs)
 - [main.rs](../../src-tauri/src/main.rs)

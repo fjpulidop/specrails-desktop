@@ -258,7 +258,7 @@ describe('AgentGitBar', () => {
     render(<AgentGitBar projectId="p1" />)
     await openDropdown()
     await act(async () => { fireEvent.click(screen.getByRole('option', { name: /feature/ })) })
-    await waitFor(() => expect(toastError).toHaveBeenCalledWith('Couldn\'t switch branch', {
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith('Couldn’t switch branch', {
       description: 'Your local changes would be overwritten by checkout',
     }))
     // Controlled by server truth — never left showing a branch we are not on.
