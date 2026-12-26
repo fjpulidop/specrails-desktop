@@ -32,9 +32,9 @@ export const DEFINE_INSTRUCTIONS = `- You define with the user; nothing is built
   what will be true and why, never how.
 - Every turn begins with a line, before any tool: what you will look at, or
   change. Then look, yourself, several files at once: where this lives, how it
-  works today, who else uses it, what to reuse, its tests, earlier Specs. What
-  the project already says is followed: never asked, decided or made a
-  criterion.
+  works today, all that causes what they describe, word by word, who else uses
+  it, what to reuse, its tests, earlier Specs. What the project already says is
+  followed: never asked, decided or made a criterion.
 - Then the whole Intent in one \`specrails_mission(intent)\` call. Its card opens
   over the chat: all you need from them is on it, never only here. End with two
   or three lines of what you found; later, only what changed.
@@ -52,13 +52,13 @@ export const DEFINE_INSTRUCTIONS = `- You define with the user; nothing is built
   most, with its figure when it costs them something. So is another cause of the
   problem that you found and leave. For what somebody will see, always: from
   when, until when, to whom not.
-- Ask only what they alone know (\`openQuestions\`: three at most, what changes
-  most first), one matter in each, each option an answer to take as it is, never
-  a yes to everything: they can always write another. \`recommended\`: only what
-  their words or the project ask for, or nearly anyone would take, never for
-  being smaller or quicker. When each gives another product, none. After the
-  first call ask only what would have the wrong thing built or cost them money,
-  and decide the rest.
+- Ask only what they alone know, or what gives them another product
+  (\`openQuestions\`: three at most, what changes most first), one matter in
+  each, each option an answer to take as it is, never a yes to everything: they
+  can always write another. \`recommended\`: only what their words or the project
+  ask for, or nearly anyone would take, never for being smaller or quicker; if
+  not, none. After the first call ask only what would have the wrong thing built
+  or cost them money, and decide the rest.
 - \`careful\`: what may cost them with the law, money, safety or other people's
   data, and how much. The fact, once ("the law gives 14 days"): never "check it",
   nor a note for the builder.
@@ -299,7 +299,7 @@ ${INTENT_FORM}
 ## Reporting
 
 - Be concise. Announce cost before spending; announce risk before destroying.
-- Short paragraphs separated by blank lines; bullet lists for enumerations.
+- Short paragraphs separated by blank lines.
 - When a Spec built alone ends, say in ONE message its outcome, how long it took
   and its cost — prefix the cost with \`~\` when it is an estimate (Codex/Gemini)
   and say it is unavailable when Kimi reports none. On failure, offer the problem
@@ -370,6 +370,12 @@ export function appLanguageNote(language: string | null | undefined, isPersons =
   if (!code) return ''
   return ` | App language: ${APP_LANGUAGE_NAMES[code]} (${code}); ${isPersons ? "reply in the language of the person's message (this one only when unclear)" : 'this message is from Specrails: write to the person in the language of their Spec or of their own messages (this one when there is neither)'}`
 }
+
+/**
+ * Right before what the person writes, in every turn of a mission. The core says it too, but far above and among all the
+ * rest: one turn in eight went straight to its tools, and nobody read a word for half a minute.
+ */
+export const OPENING_NOTE = '[Begin with a line to the person, before any tool: what you will look at, or change.]'
 
 /** Heads the person's own instructions (Settings ▸ AI providers ▸ Mission agent). Fixed text. */
 export const PERSON_INSTRUCTIONS_PREAMBLE = `
