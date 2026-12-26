@@ -34,6 +34,20 @@
     "message": "O servidor local parou inesperadamente ({{exit}}) e o Specrails deixou de o reiniciar para não esconder um problema. Os seus projetos guardados continuam no disco.\n\nEscolha «{{retry}}» para o iniciar agora, ou saia do Specrails e volte a abri-lo. Quando estiver a funcionar, {{report}} reúne o que aconteceu.\n\nRegistos: {{logs}}",
     "failed": "Não foi possível iniciar o servidor local: {{error}}. Saia do Specrails e volte a abri-lo; se não bastar, instale-o de novo. Os seus projetos guardados continuam no disco.\n\nRegistos: {{logs}}"
   },
+  "startDialog": {
+    "portTaken": {
+      "title": "A porta {{port}} está ocupada",
+      "message": "Outro programa está a usar a porta {{port}}, de que o Specrails precisa. Feche-o e volte a abrir o Specrails.",
+      "development": "Outro programa está a usar a porta {{port}}, de que o Specrails precisa. Feche-o ou inicie a versão de desenvolvimento com uma porta livre em SPECRAILS_DEV_SERVER_PORT."
+    },
+    "notStarted": {
+      "title": "Não foi possível iniciar o servidor local"
+    },
+    "restartDelayed": {
+      "title": "O Specrails ainda não reiniciou",
+      "message": "O servidor local ainda não libertou a porta {{port}}. Aguarde um momento e volte a reiniciar."
+    }
+  },
   "restarting": "O servidor local parou. A reiniciar…",
   "responsiveness": {
     "title": "Capacidade de resposta",

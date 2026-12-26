@@ -27,7 +27,7 @@ describe('useHostTexts', () => {
     expect(invokeMock).not.toHaveBeenCalled()
   })
 
-  it('gives the tray and the dialog of a stopped server their words when running under Tauri', async () => {
+  it('gives the tray and the dialog of a stopped server their words, and the language to keep, when running under Tauri', async () => {
     ;(window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {}
     renderHook(() => useHostTexts())
     await waitFor(() => expect(invokeMock).toHaveBeenCalledWith('set_tray_labels', {
@@ -35,14 +35,20 @@ describe('useHostTexts', () => {
       exit: 'Exit',
     }))
     expect(invokeMock).toHaveBeenCalledWith('set_server_stopped_texts', { texts: expect.objectContaining({ title: 'The local server stopped', retry: 'Try again', close: 'Close' }) })
+    expect(invokeMock).toHaveBeenCalledWith('set_host_language', { language: 'en' })
   })
 
-  it('gives one though the host does not know the other (older host without the command)', async () => {
+  it('gives each though the host does not know another (older host without the command)', async () => {
     ;(window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {}
     invokeMock.mockRejectedValue(new Error('command not found'))
     expect(() => renderHook(() => useHostTexts())).not.toThrow()
-    await waitFor(() => expect(invokeMock).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(invokeMock).toHaveBeenCalledTimes(3))
   })
+})
+
+it('has in the host the words of every language of the app', () => {
+  const host = fs.readFileSync(path.resolve(__dirname, '../../../../src-tauri/src/host_words.rs'), 'utf8')
+  expect([...host.matchAll(/\("(\w+)", include_str!\("[^"]*\/locales\/(\w+)\/diagnostics\.json"\)\)/g)].map(([, id, folder]) => [id, folder])).toEqual(LANGUAGE_IDS.map((id) => [id, id]))
 })
 
 describe('the dialog of a local server that stays stopped', () => {

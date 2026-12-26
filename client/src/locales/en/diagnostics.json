@@ -34,6 +34,20 @@
     "message": "The local server stopped unexpectedly ({{exit}}), and Specrails has stopped restarting it so that it does not hide a problem. Your saved projects stay on disk.\n\nChoose “{{retry}}” to start it now, or quit and reopen Specrails. Once it is running, {{report}} collects what happened.\n\nLogs: {{logs}}",
     "failed": "The local server could not start: {{error}}. Quit and reopen Specrails, and install it again if that does not help. Your saved projects stay on disk.\n\nLogs: {{logs}}"
   },
+  "startDialog": {
+    "portTaken": {
+      "title": "Port {{port}} is in use",
+      "message": "Another program is using port {{port}}, which Specrails needs. Close it and open Specrails again.",
+      "development": "Another program is using port {{port}}, which Specrails needs. Close it, or start the development build with a free port in SPECRAILS_DEV_SERVER_PORT."
+    },
+    "notStarted": {
+      "title": "The local server could not start"
+    },
+    "restartDelayed": {
+      "title": "Specrails has not restarted yet",
+      "message": "The local server has not released port {{port}} yet. Wait a moment and restart again."
+    }
+  },
   "restarting": "The local server stopped. Restarting it…",
   "responsiveness": {
     "title": "Responsiveness",

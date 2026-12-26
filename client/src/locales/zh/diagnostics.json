@@ -34,6 +34,20 @@
     "message": "本地服务器意外停止（{{exit}}），Specrails 已不再重启它，以免掩盖问题。你已保存的项目仍在磁盘上。\n\n选择“{{retry}}”立即启动它，或者退出并重新打开 Specrails。等它运行后，可以在 {{report}} 中收集发生的情况。\n\n日志：{{logs}}",
     "failed": "本地服务器无法启动：{{error}}。请退出并重新打开 Specrails；如果仍然不行，请重新安装。你已保存的项目仍在磁盘上。\n\n日志：{{logs}}"
   },
+  "startDialog": {
+    "portTaken": {
+      "title": "端口 {{port}} 已被占用",
+      "message": "另一个程序正在使用 Specrails 需要的端口 {{port}}。请关闭该程序，然后重新打开 Specrails。",
+      "development": "另一个程序正在使用 Specrails 需要的端口 {{port}}。请关闭该程序，或在 SPECRAILS_DEV_SERVER_PORT 中设置一个空闲端口后启动开发版本。"
+    },
+    "notStarted": {
+      "title": "本地服务器无法启动"
+    },
+    "restartDelayed": {
+      "title": "Specrails 尚未重启",
+      "message": "本地服务器尚未释放端口 {{port}}。请稍等片刻，然后再次重启。"
+    }
+  },
   "restarting": "本地服务器已停止，正在重启…",
   "responsiveness": {
     "title": "响应性",
