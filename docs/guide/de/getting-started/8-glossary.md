@@ -5,11 +5,12 @@ Du kommst von Claude Code oder Codex? Specrails behält deine Arbeitsweise bei, 
 | Specrails | In deiner CLI | Was Specrails ergänzt |
 | --- | --- | --- |
 | Mission | Dein Chat | Pro Projekt gespeichert, mit ihrem Verlauf und den Specs, die sie festgelegt hat |
-| Intent | Was du dem Agenten sagst, bevor er anfängt | Aufgeschrieben als Problem, Ergebnis und Akzeptanzkriterien und geprüft, bevor er gespeichert wird |
+| Intent | Was du dem Agenten sagst, bevor er anfängt | Auf einer Karte aufgeschrieben, mit dem, was stimmt, wenn es fertig ist, und vor dem Bauen mit frischem Blick gelesen |
 | Spec | Der Prompt, den du einfügen würdest | Gespeichert, mit Kriterien, die vor der Lieferung jeweils einen Nachweis brauchen |
 | Rail | Eine Session, die du laufen lässt | Der Agent baut eine Spec allein, innerhalb ihrer Regeln, bis sie geliefert ist |
 | Kette | Mehrere Sessions nacheinander | Specs, in Reihenfolge auf einem Branch gebaut, die in einem Pull Request enden |
 | Board | Deine Aufgabenliste | Jede Spec mit ihrem Zustand und die Rails, die sie bauen |
+| [Cloud-Profil](../cloud/1-profiles.md) | Was du von Hand auf deinen anderen Computer kopierst | Dieselben Projekte, Specs und Missionen auf allen deinen Computern und auf deinem Telefon |
 
 ## Mission {#mission}
 
@@ -17,7 +18,7 @@ Eine Mission ist dein Chat: ein Gespräch mit einem Agenten, an ein Projekt gebu
 
 ## Intent {#intent}
 
-Ein Intent ist das, was du willst, aufgeschrieben, bevor etwas gebaut wird: das Problem, das Ergebnis und die Akzeptanzkriterien, dazu Rahmenbedingungen und was nicht zum Umfang gehört. Der Agent schreibt ihn aus eurem Gespräch; du nimmst jedes Kriterium an und beantwortest seine offenen Fragen. Ein unvoreingenommener Leser prüft, ob ihn jemand bauen kann, der das Gespräch nie gesehen hat. Gespeichert wird er zu einer Spec. Siehe [vom Intent zur Spec](../missions/2-from-intent-to-spec.md).
+Ein Intent ist das, was du willst, aufgeschrieben, bevor etwas gebaut wird: was stimmt, wenn es fertig ist, wie jeder Punkt geprüft wird und was für dich entschieden wurde. Der Agent schreibt ihn, nachdem er sich dein Projekt angesehen hat; du beantwortest, was nur du entscheiden kannst, und sagst einmal Ja. Auto Check liest ihn vorher, damit ihn auch jemand bauen könnte, der das Gespräch nie gesehen hat. Mit deinem Ja wird er zu einer Spec. Siehe [vom Intent zur Spec](../missions/2-from-intent-to-spec.md).
 
 ## Spec {#spec}
 
@@ -25,11 +26,11 @@ Eine Spec ist ein gespeicherter Intent: was gebaut werden soll und warum, nie wi
 
 ## Rail {#rail}
 
-Ein Rail ist eine Spec, die allein gebaut wird: derselbe Agent und dasselbe Gespräch, ohne dass jemand dabei ist. Eine Aufsicht hält den Agenten in Gang und an die Regeln der Spec: ein Limit für Zeit und Ausgaben, die Checks des Projekts und ein paar weitere. Du kannst mehrere Rails über Nacht arbeiten lassen und dir morgens ansehen, was sie geliefert haben, in der App oder auf dem Handy. Schreib in sein Gespräch, und es geht live weiter, mit dir. Siehe [live oder allein](../building/1-live-or-alone.md).
+Ein Rail ist eine Spec, die allein gebaut wird: derselbe Agent und dasselbe Gespräch, ohne dass jemand dabei ist. Eine Aufsicht hält den Agenten in Gang und an die Regeln der Spec: ein Limit für Zeit und Ausgaben, die Checks des Projekts und ein paar weitere. Du kannst mehrere Rails über Nacht arbeiten lassen und dir morgens ansehen, was sie geliefert haben, in der App oder auf dem Telefon. Schreib in sein Gespräch, und es geht live weiter, mit dir. Siehe [live oder allein](../building/1-live-or-alone.md).
 
 ## Kette {#chain}
 
-Eine Kette sind mehrere gespeicherte Specs, die nacheinander auf einem Branch gebaut werden und in einem Pull Request enden. Die nächste beginnt, wenn die vorherige geliefert ist und ihre Checks bestehen. Siehe [Ketten](../building/4-chains.md).
+Eine Kette sind mehrere gespeicherte Specs, die nacheinander auf einem Branch gebaut werden und in einem Pull Request enden. Die nächste beginnt, wenn die vorherige geliefert ist und ihre Checks bestanden sind. Siehe [Ketten](../building/4-chains.md).
 
 ## Board {#board}
 

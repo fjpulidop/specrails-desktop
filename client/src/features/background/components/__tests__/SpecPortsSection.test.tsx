@@ -26,7 +26,7 @@ describe('SpecPortsSection', () => {
     expect(within(rows[0]).getByText(':30100')).toBeTruthy()
     expect(rows[0].textContent).toContain('Spec #7 · Web app')
     expect(rows[0].textContent).toContain('folder')
-    expect(within(rows[1]).getByLabelText("Another process is listening inside this checkout's assigned ports")).toBeTruthy()
+    expect(within(rows[1]).getByLabelText("Another process is listening inside this checkout’s assigned ports")).toBeTruthy()
     expect(rows[1].textContent).toContain('taken by another process')
     // A checkout no Spec names any more still shows its port.
     expect(rows[2].textContent).toContain('Spec checkout')
@@ -36,6 +36,6 @@ describe('SpecPortsSection', () => {
     const { container } = render(<SpecPortsSection snapshot={snapshot({ ports: [] })} />)
     expect(container.innerHTML).toBe('')
     render(<SpecPortsSection snapshot={snapshot({ ports: [], supported: false })} />)
-    expect(screen.getByText("Listening ports can't be read on this system.")).toBeTruthy()
+    expect(screen.getByText("Listening ports can’t be read on this system.")).toBeTruthy()
   })
 })

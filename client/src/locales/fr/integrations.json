@@ -95,7 +95,7 @@
         "description": "Optimise les lancements Codex et Claude via Headroom AI."
       },
       "jira": {
-        "description": "Synchronise les specs du projet avec un tableau Jira, le mapping des statuts et les commentaires de fin."
+        "description": "Synchronise les Specs du projet avec un tableau Jira, le mapping des statuts et les commentaires de fin."
       },
       "serena": {
         "description": "Navigation sémantique locale au projet via Serena MCP."
@@ -250,7 +250,7 @@
       "deactivated": "désactivé",
       "not-installed": "non installé",
       "orphan": "orphelin",
-      "degraded": "dégradé"
+      "degraded": "ne fonctionne pas"
     },
     "diagnostics": {
       "title": "Diagnostics Headroom",

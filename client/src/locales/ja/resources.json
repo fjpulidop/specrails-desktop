@@ -1,5 +1,5 @@
 {
-  "openWithSummary": "アプリのリソース: 実行中のプロセス {{count}} 個。詳細を表示",
+  "openWithSummary": "アプリのリソース：実行中のプロセス {{count}} 個。詳細を表示",
   "title": "アプリのリソース",
   "subtitle": "Specrails が起動したすべてのもの",
   "cpu": "CPU",
@@ -8,7 +8,7 @@
   "memoryByCategory": "ソース別メモリ",
   "source": "ソース",
   "loading": "計測中…",
-  "error": "リソースを読み取れませんでした: {{error}}",
+  "error": "リソースを読み取れませんでした：{{error}}",
   "unsupported": "このシステムではリソース使用量を取得できません。",
   "empty": "実行中のものはありません",
   "toggleCategory": "{{category}} を表示/非表示",
@@ -29,11 +29,11 @@
     "untitled": "無題のミッション"
   },
   "ports": {
-    "title": "Spec の作業コピーのポート",
+    "title": "Spec のチェックアウトのポート",
     "unsupported": "このシステムでは待ち受けポートを読み取れません。",
     "spec": "Spec #{{spec}} · {{project}}",
-    "unknownSpec": "Spec の作業コピー",
-    "squatting": "この作業コピーに割り当てられたポートで別のプロセスが待ち受けています",
+    "unknownSpec": "Spec のチェックアウト",
+    "squatting": "このチェックアウトに割り当てられたポートで別のプロセスが待ち受けています",
     "squattingShort": "別のプロセスが使用中",
     "confidence": {
       "cwd": "フォルダー",
@@ -41,9 +41,9 @@
       "none": "—"
     },
     "confidenceHint": {
-      "cwd": "作業フォルダーが Spec の作業コピー内にあります",
-      "command": "コマンドラインが Spec の作業コピーを指しています",
-      "none": "Spec の作業コピーから起動されていません"
+      "cwd": "作業フォルダーが Spec のチェックアウト内にあります",
+      "command": "コマンドラインが Spec のチェックアウトを指しています",
+      "none": "Spec のチェックアウトから起動されていません"
     }
   },
   "slots": {
@@ -55,18 +55,18 @@
     "pending": "取得中",
     "stale": "プロセス終了済み",
     "release": "解放",
-    "releaseConfirm": "{{name}} のスロット {{slot}} を解放しますか?そのコマンドは実行を続け、列の次が開始します。",
+    "releaseConfirm": "{{name}} のスロット {{slot}} を解放しますか？そのコマンドは実行を続け、列の次が開始します。",
     "releaseYes": "解放する",
     "releaseNo": "そのまま",
     "releaseFailed": "スロットを解放できませんでした",
     "cleanUp": "片付ける",
     "cleanUpHint": "終了したプロセスが残したものを削除します"
   },
-  "cpuShareHint": "Mac 全体に対する割合（{{cores}} コア）：100 % はすべてのコアが使用中です。",
+  "cpuShareHint": "Mac 全体に対する割合（{{cores}} コア）：100% はすべてのコアが使用中です。",
   "memoryNotice": {
     "swapped": "スワップ {{size}}",
     "inRamHint": "RAM 上のメモリ。シミュレーターが圧縮またはスワップアウトしたメモリは別に表示します。",
-    "runaway": "このデバイス内の {{process}} が {{size}}(うちスワップ {{swapped}})を使用しています。シミュレーターのメモリリークの可能性が高いです。デバイスを停止すると解放されます。",
+    "runaway": "このデバイス内の {{process}} が {{size}}（うちスワップ {{swapped}}）を使用しています。シミュレーターのメモリリークの可能性が高いです。デバイスを停止すると解放されます。",
     "shutDown": "停止",
     "shutDownLabel": "{{device}} を停止",
     "done": "{{device}} を停止しています。次にアプリをテストするときに再び起動します。",
@@ -74,9 +74,9 @@
   },
   "devices": {
     "title": "実行中のデバイス",
-    "description": "Tapflow が実行しているシミュレーターとエミュレーター(起動元を問わず)。",
-    "shutDownList_one": "実行中のデバイス {{count}} 台: 停止",
-    "shutDownList_other": "実行中のデバイス {{count}} 台: 停止",
+    "description": "Tapflow が実行しているシミュレーターとエミュレーター（起動元を問わず）。",
+    "shutDownList_one": "実行中のデバイス {{count}} 台：停止",
+    "shutDownList_other": "実行中のデバイス {{count}} 台：停止",
     "failed": "できませんでした。もう一度お試しください。"
   }
 }

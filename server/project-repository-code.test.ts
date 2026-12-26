@@ -6,6 +6,8 @@ import { execFileSync } from 'node:child_process'
 import express from 'express'
 import request from 'supertest'
 import { EventEmitter } from 'node:events'
+import { projectBases } from './build-base'
+import { callerMark } from './caller'
 import { initDb, type DbInstance } from './db'
 import { migrateRepositoryProvenance } from './project-repository-provenance'
 import { getProvenanceDiff, listProvenanceByPath } from './modules/code/runtime/file-provenance'
@@ -66,11 +68,18 @@ describe('repository code discovery', () => {
     expect(missing.repositories).toContainEqual(expect.objectContaining({ repositoryId: 'api', status: 'unavailable' }))
   })
 
-  it('enforces a shared scan budget and keeps oversize or incomplete results explicit', async () => {
-    const many = await discoverProjectCode(project, { kind: 'search', query: 'needle', limit: 1 })
-    expect(many.matches).toHaveLength(1)
-    expect(many.scan.unscannedRepositories).toBe(1)
-    expect(many.truncationReasons).toContain('unscanned-repositories')
+  it('looks in every repository, and shares what fits in the answer between those that have something', async () => {
+    write(repositories[0].path, 'src/more.ts', 'needle\nneedle\nneedle\n')
+    const some = await discoverProjectCode(project, { kind: 'search', query: 'needle', limit: 2 })
+    expect(some.matches.map(match => match.repositoryId)).toEqual(['app', 'api'])
+    expect(some.truncationReasons).toContain('match-limit')
+    execFileSync('git', ['init', '-q'], { cwd: repositories[0].path })
+    execFileSync('git', ['init', '-q'], { cwd: repositories[1].path })
+    expect(await discoverProjectCode(project, { kind: 'search', query: 'needle', limit: 3 })).toMatchObject({ total: 5, files: 3, truncated: true, repositories: [{ repositoryId: 'app', status: 'ok', lines: 4 }, { repositoryId: 'api', status: 'ok', lines: 1 }] })
+    expect((await discoverProjectCode(project, { kind: 'search', query: 'needle' })).matches).toHaveLength(5)
+  })
+
+  it('refuses a path outside the project or a limit that is not one', async () => {
     await expect(discoverProjectCode(project, { kind: 'search', query: 'needle', path: '../api' })).rejects.toThrow('invalid_discovery_path')
     await expect(discoverProjectCode(project, { kind: 'find', query: 'x', limit: 0 })).rejects.toThrow('invalid_discovery_limit')
   })
@@ -221,5 +230,35 @@ describe('repository code routes', () => {
     expect(checkout.status).toBe(200)
     expect(checkout.body).toMatchObject({ repositoryId: 'api', branch: 'feature' })
     expect((await request(app).get('/projects/p/git')).body.branch).toBe('app-main')
+  })
+  it('shows what a build of each repository starts from, and keeps what each agent has looked at there', async () => {
+    const git = (cwd: string, ...args: string[]): string => execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...args], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+    for (const repository of repositories) {
+      git(repository.path, 'init', '-q', '-b', 'main'); git(repository.path, 'add', '.'); git(repository.path, 'commit', '-qm', 'fixture'); git(repository.path, 'checkout', '-qb', 'mine')
+      git(repository.path, 'checkout', '-q', 'main'); write(repository.path, 'src/index.ts', `export const newest = '${repository.id}'; // needle\n`); write(repository.path, 'src/more.ts', 'needle\n'); git(repository.path, 'add', '.'); git(repository.path, 'commit', '-qm', 'go on'); git(repository.path, 'checkout', '-q', 'mine')
+      repository.kind = 'git'; repository.integrationBranch = 'main'
+    }
+    const context = { project: { ...project, slug: 'p', provider: 'claude', providers: ['claude'] }, db, desktopDb: db, broadcast: vi.fn(), fileSummaryManager: { enqueue: vi.fn(), attachWatcher: vi.fn(), detachWatcher: vi.fn() }, getTicketSpec: vi.fn() } as unknown as ProjectContext
+    const registry = { getContext: () => context, getProjectRow: () => context.project, touchProject: vi.fn() } as unknown as ProjectRegistry
+    const app = express().use('/projects', createProjectRouter(registry)), get = (route: string, by?: string) => { const call = request(app).get(`/projects/p/${route}`); return by ? call.set(callerMark({ kind: 'agent', mission: by })) : call }
+    const seenBy = async (by: string) => (await projectBases(context).gaps({ by })).map(gap => [...gap.seen])
+    const newest = repositories.map(repository => git(repository.path, 'rev-parse', 'main'))
+
+    const found = (await get('code/discover?kind=search&q=needle&at=build', 'm1')).body
+    expect(found.repositories).toMatchObject([{ repositoryId: 'app', at: { ref: 'main', sha: newest[0] }, lines: 2 }, { repositoryId: 'api', at: { ref: 'main', sha: newest[1] }, lines: 2 }])
+    expect(await seenBy('m1')).toEqual([['src/index.ts', 'src/more.ts'], ['src/index.ts', 'src/more.ts']])
+    expect((await get('repositories/api/code/file?path=src/index.ts&at=build', 'm2')).body).toMatchObject({ at: { ref: 'main', sha: newest[1] }, content: "export const newest = 'api'; // needle\n" })
+    expect(await seenBy('m2')).toEqual([[], ['src/index.ts']])
+    // The person's own window looks where it is asked to, and nothing is kept of it.
+    expect((await get('code/file?path=src/more.ts&at=build')).body.content).toBe('needle\n')
+    expect((await get('code/discover?kind=find&q=more.ts&at=build')).body.matches).toHaveLength(2)
+    expect((await get('code/discover?kind=find&q=more.ts')).body.matches).toHaveLength(0)
+    expect((await get('code/discover?kind=find&q=more.ts&at=main')).status).toBe(400)
+    const pattern = (await get(`code/discover?kind=search&q=${encodeURIComponent('needle$|^export const [a-z]+ =')}&regex=true&at=build`)).body
+    expect(pattern).toMatchObject({ regex: true, total: pattern.matches.length })
+    expect(new Set(pattern.matches.map((match: { repositoryId: string }) => match.repositoryId))).toEqual(new Set(repositories.map(({ id }) => id)))
+    expect((await get('code/discover?kind=search&q=needle&at=build')).body).not.toHaveProperty('regex')
+    expect((await get(`repositories/api/code/search?q=${encodeURIComponent('n[e]{2}dle$')}&regex=true&at=build`)).body).toMatchObject({ regex: true, total: 2, matches: [{ path: 'src/index.ts' }, { path: 'src/more.ts' }] })
+    expect(await seenBy('m3')).toEqual([[], []])
   })
 })

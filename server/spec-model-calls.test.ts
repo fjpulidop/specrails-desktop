@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { initDesktopDb } from './desktop-db'
+import { estimateCostUsd } from './modules/accounting/runtime/pricing'
 import { specModelCallRecorder } from './spec-model-calls'
 
 const call = { specId: 7, provider: 'codex', model: 'm-1', startedAt: '2026-12-19T10:00:00.000Z', durationMs: 12_400, tokensIn: 1000, tokensOut: 50, tokensCacheRead: 800, costUsd: 0.02, costEstimated: true }
@@ -32,5 +33,17 @@ describe('the accounts of the models Specrails calls for a Spec', () => {
     expect(totals.turns).toBe(1)
     expect(totals.worked).toBe(300000)
     expect(totals.spent).toBeCloseTo(0.92)
+  })
+
+  it('prices a review by how long its requests were, and at the standard rates when nobody says it', () => {
+    const db = initDesktopDb(':memory:'), note = specModelCallRecorder(db, 'p1'), model = 'gpt-6.2-sol'
+    const used = { tokens_in: 900_000, tokens_out: 4_000, tokens_cache_read: 600_000 }, reviewed = { ...call, kind: 'reviewer' as const, conversationId: 'conv-1', model, tokensIn: used.tokens_in, tokensOut: used.tokens_out, tokensCacheRead: used.tokens_cache_read, costUsd: null, costEstimated: false, ok: true }
+    for (const usedTokens of [undefined, null, 60_000, 400_000]) note({ ...reviewed, ...(usedTokens === undefined ? {} : { context: { usedTokens, windowTokens: 1_050_000 } }) })
+    const costs = (db.prepare('SELECT total_cost_usd AS cost FROM agent_invocations ORDER BY rowid').all() as Array<{ cost: number }>).map(({ cost }) => cost)
+    // All its requests together are far past where the long price begins, and that says nothing of how long any was.
+    const standard = estimateCostUsd('codex', model, used)!
+    expect(costs.slice(0, 3)).toEqual([standard, standard, standard])
+    expect(costs[3]).toBeCloseTo(estimateCostUsd('codex', model, { ...used, prompt_range: { first: 0, largest: 400_000 } })!, 10)
+    expect(costs[3]).toBeGreaterThan(standard)
   })
 })

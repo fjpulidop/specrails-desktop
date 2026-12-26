@@ -2,10 +2,11 @@
 
 import { formatDistanceToNow } from 'date-fns'
 import type { TFunction } from 'i18next'
-import { getDateFnsLocale } from '../../../lib/i18n'
+import i18n, { getDateFnsLocale } from '../../../lib/i18n'
 import { humanDetail } from '../../../lib/notify-error'
 import { toDate } from '../../../lib/relative-time'
-import type { Buildable, CloudNotice, ConflictView, Json, ProfileView, SyncProblem } from './types'
+import { orderWords } from './order-words'
+import type { Buildable, CloudErrorCode, CloudNotice, CloudProjectView, ComesWithMission, ConflictView, Json, Named, NoticesView, OpeningView, ProfileView, SyncProblem } from './types'
 
 type T = TFunction<'cloudProfiles'>
 
@@ -19,10 +20,12 @@ export function syncWords(t: T, { sync: { state, pending } }: ProfileView): stri
 /** What is wrong, with the name of the project (and the number of the Spec or the chain) it is about when it is of one. `projects`: the names it may have. */
 export function problemWords(t: T, { code, detail = '' }: SyncProblem, projects: readonly string[]): string {
   const project = [...projects].sort((a, b) => b.length - a.length).find((name) => name && (detail === name || detail.startsWith(`${name} `) || detail.startsWith(`${name}:`)))
-  if (!project || code === 'format' || code === 'no_key') return t(`problem.${code}`)
+  if (!project || code === 'format' || code === 'no_key' || code === 'waiting_key' || code === 'waiting_seal' || code === 'older_cloud') return t(`problem.${code}`)
   return t(`problem.named.${code}`, { name: `${project}${/^ (?:#\d+|K\d+)/.exec(detail.slice(project.length))?.[0] ?? ''}` })
 }
 export const profileName = (t: T, profile: ProfileView): string => profile.name ?? t('profiles.locked')
+/** Empty when there is nobody. */
+export const namesWords = (all: readonly Named[] = []): string => all.map(({ name }) => name).join(', ')
 
 /** "5 minutes ago", in the app's language. */
 export function sinceWords(at: string): string {
@@ -30,10 +33,49 @@ export function sinceWords(at: string): string {
   return date ? formatDistanceToNow(date, { addSuffix: true, locale: getDateFnsLocale() }) : ''
 }
 
+/** How the last notice to a phone went. Taken is that it left from here: nobody knows whether the phone showed it. */
+export function lastNoticeWords(t: T, { at, how, test }: NonNullable<NoticesView['last']>): string {
+  const went = how === 'taken' ? (test ? 'tested' : 'taken') : how === 'gone' || how === 'refused' ? 'not_taken' : how
+  return t(`phones.notices.last.${went}`, { when: sinceWords(at) })
+}
+
+/** A computer that has said nothing for this long may be closed (`GONE_AFTER_MS` of the server): it is worth telling, and why somebody would go on here. */
+const GONE_AFTER_MS = 10 * 60_000
+/** Since when a computer has said nothing, when it is that long. */
+export const goneSince = (lastSeenAt: string | null | undefined, now = Date.now()): string | null => (lastSeenAt && now - Date.parse(lastSeenAt) > GONE_AFTER_MS ? lastSeenAt : null)
+
+const MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 24 * HOUR
+/** "3 min", in the app's language. Empty in the first minute. */
+export function elapsedWords(since: string, now: number): string {
+  const ms = now - (toDate(since)?.getTime() ?? now)
+  if (ms < MINUTE) return ''
+  const [unit, size] = ms < HOUR ? ['minute', MINUTE] as const : ms < DAY ? ['hour', HOUR] as const : ['day', DAY] as const
+  return new Intl.NumberFormat(i18n.language, { style: 'unit', unit, unitDisplay: 'short' }).format(Math.floor(ms / size))
+}
+
+/** Another computer that has a mission. `name` is empty when it is not in the account any more, or nobody is signed in. */
+export interface MissionPlace { computerId: string; name: string; /** Its agent is working there since. */ workingSince?: string; /** It is on its way to this computer. */ coming?: true }
+/** "On Tower", "Working on Tower", "Working on Tower for 3 min". `time`: `elapsedWords`. */
+export function missionPlaceWords(t: T, { name, workingSince, coming }: MissionPlace, time = ''): string {
+  if (coming) return t('mission.coming')
+  const computer = name || t('mission.other')
+  return !workingSince ? t('mission.on', { computer }) : time ? t('mission.workingFor', { computer, time }) : t('mission.working', { computer })
+}
+
+/** What comes with a mission that is continued here: the Spec by its name, and its chain when it comes whole. `computer`: the one that stops building it, if any does. */
+export function comesWords(t: T, { spec, title, chain }: ComesWithMission, computer: string | null): string {
+  const what = { spec: namedWords(t, { spec }, title), chain: chain && namedWords(t, { chain: chain.id }, chain.name) }
+  if (computer === null) return t(chain ? 'mission.comesChain' : 'mission.comesSpec', what)
+  return t(chain ? 'mission.confirmChain' : 'mission.confirmSpec', { ...what, computer })
+}
+/** Why the whole chain is asked about, to who named only one of its Specs; null when that is all that comes. */
+export const wholeChainWords = (t: T, { spec, title, chain }: ComesWithMission): string | null => chain ? t('elsewhere.confirmWhole', { spec: namedWords(t, { spec }, title), chain: namedWords(t, { chain: chain.id }, chain.name) }) : null
+/** "Spec #7 “Export”", with the marks of the person’s language. */
+export const namedWords = (t: T, item: Buildable, title: string): string => title ? t('item.titled', { name: buildableWords(t, item), title }) : buildableWords(t, item)
 export const buildableWords = (t: T, item: Buildable): string => 'spec' in item ? t('item.spec', { key: item.spec }) : t('item.chain', { key: item.chain })
 
-/** What a clash is about: "Spec #12 «title»". */
-export function aboutWords(t: T, { about }: ConflictView): string {
+/** What a clash is about: "Spec #12 “title”". */
+export function aboutWords(t: T, { about }: Pick<ConflictView, 'about'>): string {
   const name = about.kind === 'spec' || about.kind === 'chain' ? t(`item.${about.kind}`, { key: about.key ?? '' }) : t(`item.${about.kind}`)
   return about.title ? t('item.titled', { name, title: about.title }) : name
 }
@@ -42,6 +84,7 @@ export function aboutWords(t: T, { about }: ConflictView): string {
 const FIELDS: ReadonlySet<string> = new Set([
   'title', 'problem', 'outcome', 'criteria', 'text', 'constraints', 'outOfScope', 'repositoryIds', 'openQuestions', 'decisions', 'rules', 'state', 'status',
   'priority', 'labels', 'description', 'name', 'specs', 'instructions', 'language', 'theme', 'position', 'delivery', 'stop', 'mode', 'autoCheck', 'heldReason', 'retiredBy',
+  'shown', 'seeing', 'completes', 'later', 'careful',
 ])
 /** What is stored for a setting, by the setting of the app it belongs to: it is named as in Settings. */
 const SETTINGS: ReadonlyMap<string, string> = new Map(Object.entries({
@@ -72,6 +115,8 @@ export function placeWords(t: T, { about: { kind }, path }: ConflictView): strin
 /** A value with parts, one per line, without the signs of the file it is stored in. */
 const partsOf = (value: Json): string => typeof value !== 'object' ? String(value) : value === null ? '' : Array.isArray(value) ? value.map(partsOf).join(', ') : Object.entries(value).map(([name, part]) => `${name}: ${partsOf(part)}`).join('\n')
 
+const labelled = (t: T, name: string, value: string): string => t('common:labelled', { label: t(`field.${name}`), value })
+
 type Parts = { [key: string]: Json }
 const partOf = (value: Json, name: string): Json => value !== null && typeof value === 'object' && !Array.isArray(value) ? value[name] ?? null : null
 const CHAIN_STANDING: ReadonlyMap<Json, string> = new Map([['draft', 'plan'], ['running', 'working'], ['held', 'held'], ['done', 'done']])
@@ -80,8 +125,8 @@ function standingWords(t: T, kind: string, name: string, value: Json): string {
   if (value === null) return ''
   if (name === 'state') return kind === 'chain' ? t(`specPanel:chain.standing.${CHAIN_STANDING.get(value) ?? 'plan'}`) : t(`specPanel:state.${String(value)}`, { defaultValue: String(value) })
   if (name === 'mode') return t(`specPanel:mode.${String(value)}`, { defaultValue: '' })
-  if (name === 'heldReason') return String(value)
-  if (name === 'stop') return t(`specPanel:stop.why.${String(partOf(value, 'rule'))}`, { defaultValue: String(partOf(value, 'reason') ?? '') })
+  if (name === 'heldReason') return reasonWords(t, String(value))
+  if (name === 'stop') return t(`specPanel:stop.why.${String(partOf(value, 'rule'))}`, { defaultValue: reasonWords(t, String(partOf(value, 'reason') ?? '')) })
   if (name !== 'delivery') return ''
   const requests = partOf(value, 'pullRequests'), all = [value, ...(Array.isArray(requests) ? requests : [])]
   return [...new Set(all.map((one) => partOf(one, 'prUrl') ?? partOf(one, 'branch')).filter(Boolean))].join('\n')
@@ -108,7 +153,7 @@ function documentWords(t: T, kind: string, value: Json): string {
   const field = (from: Json, name: string): string[] => {
     const said = partOf(from, name)
     const text = Array.isArray(said) ? said.map((item) => { const id = partOf(item, 'id'), words = partOf(item, 'text'); return words === null ? partsOf(item) : `${id === null ? '' : `${String(id)}. `}${String(words)}` }).join('\n') : said === null ? '' : partsOf(said)
-    return text ? [`${t(`field.${name}`)}:${text.includes('\n') ? '\n' : ' '}${text}`] : []
+    return text ? [text.includes('\n') ? `${labelled(t, name, '').trimEnd()}\n${text}` : labelled(t, name, text)] : []
   }
   if (kind === 'chain') return [...field(value, 'name'), ...field(value, 'specs')].join('\n')
   if (kind !== 'spec') return partsOf(value)
@@ -118,10 +163,29 @@ function documentWords(t: T, kind: string, value: Json): string {
 
 /** The side that gave way, in full: what is copied, and what is shown when nothing else can be done with it. */
 export function otherInFull(t: T, { about: { kind }, path, other, together }: ConflictView): string {
-  if (together) return Object.entries(together as Parts).flatMap(([name, value]) => { const words = standingWords(t, kind, name, value); return words ? [`${t(`field.${name}`)}: ${words}`] : [] }).join('\n') || valueWords(t, other, path, kind)
+  if (together) return Object.entries(together as Parts).flatMap(([name, value]) => { const words = standingWords(t, kind, name, value); return words ? [labelled(t, name, words)] : [] }).join('\n') || valueWords(t, other, path, kind)
   return path.length || other === null ? valueWords(t, other, path, kind) : documentWords(t, kind, other)
 }
 
+/** Why something was not done, where it is shown and not in a notification. */
+export function refusalWords(t: T, code: CloudErrorCode | 'unreachable', detail = ''): string {
+  // Behind these two comes a code of the cloud's server, which says nothing to a person.
+  return [t(`errors.${code}`, { defaultValue: '' }), code === 'server' || code === 'refused' ? undefined : humanDetail(detail)].filter(Boolean).join(' ')
+}
+/** Why a project is for the person: one that this computer already has may be it, or the app cannot bring its repository. */
+export const byHandWords = (t: T, project: CloudProjectView | undefined, candidates: readonly string[] = []): string => candidates.length ? t('openAll.candidates', { projects: candidates.join(', '), count: candidates.length }) : project?.remote ? t('openAll.notGithub', { remote: project.remote }) : t('openAll.noRemote')
+/** How the opening of a whole profile goes, in one line. */
+export function openingWords(t: T, { running, items }: OpeningView, profile: string): string {
+  const done = items.filter(({ state }) => state === 'opened').length, left = items.length - done
+  return running ? t('openAll.line.running', { profile, done, total: items.length }) : left ? t('openAll.line.left', { profile, count: left }) : t('openAll.line.done', { profile })
+}
+
+/** How many things a notice names one by one: how many more there are, it says. */
+const NAMED = 5
+function itemsWords(t: T, items: ReadonlyArray<ConflictView['about']>): string {
+  const names = items.slice(0, NAMED).map((about) => aboutWords(t, { about })).join(', '), more = items.length - NAMED
+  return more > 0 ? t('notices.andMore', { names, more }) : names
+}
 /** Something that happened by itself, in one or two sentences. */
 export function noticeWords(t: T, notice: CloudNotice): string {
   switch (notice.code) {
@@ -130,11 +194,15 @@ export function noticeWords(t: T, notice: CloudNotice): string {
     case 'removed': return notice.computer ? t('notices.removedBy', { computer: notice.computer }) : t('notices.removed')
     case 'not_cloned': return t('notices.notCloned', { names: notice.names.join(', ') })
     case 'unchained': return t('notices.unchained', { spec: notice.spec, chain: notice.chain })
-    case 'not_opened': {
-      // Behind these two comes a code of the cloud's server, which says nothing to a person.
-      const detail = notice.why === 'server' || notice.why === 'refused' ? undefined : humanDetail(notice.detail)
-      return [t('notices.notOpened', { name: notice.name }), t(`errors.${notice.why}`, { defaultValue: '' }), detail].filter(Boolean).join(' ')
+    case 'not_opened': return `${t('notices.notOpened', { name: notice.name })} ${refusalWords(t, notice.why, notice.detail)}`.trimEnd()
+    case 'missions_out': return t(notice.why === 'full' ? 'notices.missionsFull' : 'notices.missionTooLarge', { name: notice.name })
+    case 'travels_more': return t('notices.travelsMore')
+    case 'order': return t('notices.order', { computer: notice.computer || t(notice.phone ? 'phones.one' : 'mission.other'), what: orderWords(t, { kind: notice.kind, item: notice.about, title: notice.title }) })
+    case 'unusable': {
+      const items = itemsWords(t, notice.items)
+      return notice.computer ? t('notices.unusableBy', { computer: notice.computer, items }) : t('notices.unusable', { items })
     }
+    case 'unopened': return notice.items.length ? t('notices.unopened', { profile: notice.name, items: itemsWords(t, notice.items) }) : t('notices.unopenedNew', { profile: notice.name, count: notice.count })
     case 'settings': {
       const names = notice.kind === 'settings' || notice.kind === 'preferences' ? [...new Set(notice.names.map((name) => settingWords(t, name.startsWith('terminal.') ? 'terminal' : name)).filter(Boolean))] : []
       return names.length ? t('notices.settingsNamed', { item: t(`item.${notice.kind}`), names: names.join(', ') }) : t('notices.settings', { item: t(`item.${notice.kind}`) })
@@ -146,13 +214,32 @@ export function noticeWords(t: T, notice: CloudNotice): string {
 const OWNERSHIP: ReadonlyMap<string, { key: string; needs?: string }> = new Map(Object.entries({
   'cloud-offline': { key: 'cloudOffline' },
   'cloud-not-ready': { key: 'cloudNotReady' },
+  'cloud-slow-down': { key: 'cloudSlowDown' },
   'built-elsewhere': { key: 'builtElsewhere', needs: 'computer' },
+  'delivered-elsewhere': { key: 'deliveredElsewhere', needs: 'computer' },
   renumbered: { key: 'renumbered', needs: 'number' },
   'earlier-work-elsewhere': { key: 'earlierWorkElsewhere', needs: 'number' },
+  'mission-elsewhere': { key: 'missionElsewhere', needs: 'computer' },
+  'foreign-pull-request': { key: 'foreignPullRequest' },
 }))
 /** One of them in plain words, or null for any other. `said`: the server's own, when it does not say who or which. */
 export function ownershipWords(t: TFunction<never>, code: string, [first = '']: readonly string[], said: string): string | null {
   const words = OWNERSHIP.get(code)
   if (!words) return null
   return words.needs && !first ? said : t(`specPanel:errors.${words.key}`, words.needs ? { [words.needs]: first } : {})
+}
+
+/** What the server writes when this computer goes on with what another one was building (`takenReason`, in `ownership-handover.ts`). */
+const TAKEN = /^Taken over from (.+)\. (?:Its work so far is in (?:the branch )?(.+)\.|What it had not delivered stays on that computer\.)$/
+/** What it writes when a project goes on only on this computer, and what somebody else was building in it waits (`left-alone.ts`). */
+const LEFT = /^(?:(.+) was building it|It was not being built here) when this project went on only on this computer\. (?:Start|Launch) it to build it here\.$/
+/** What it writes when the person stops a build (`stop-build.ts`). */
+const STOPPED = 'The person stopped the build.'
+/** Why a Spec or a chain waits, in the app's language when it is one of those. Anything else is as somebody wrote it. */
+export function reasonWords(t: TFunction<never>, reason: string): string {
+  if (reason === STOPPED) return t('specPanel:stopBuild.reason')
+  const left = LEFT.exec(reason)
+  if (left) return left[1] ? t('cloudProfiles:elsewhere.leftThere', { computer: left[1] }) : t('cloudProfiles:elsewhere.leftAlone')
+  const [, computer, place] = TAKEN.exec(reason) ?? []
+  return !computer ? reason : place ? t('cloudProfiles:elsewhere.takenWork', { computer, place }) : t('cloudProfiles:elsewhere.taken', { computer })
 }

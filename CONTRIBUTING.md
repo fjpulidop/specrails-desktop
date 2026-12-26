@@ -25,6 +25,8 @@ cd client && npm install && cd ..
 
 > **Note:** This repo has two separate `node_modules` trees — one at the root (server + CLI) and one inside `client/` (Vite + React). Both installs are required. If you see `sh: tsc: command not found` during `npm run build`, one of them is missing.
 
+The browser that a mission opens comes only with the installed app. From the sources, run `npx playwright install chromium` once.
+
 ### Git hooks
 
 Enable the repo's git hooks so a secret scan runs before every commit (it mirrors the gitleaks gate CI enforces) plus a commit-message helper:
@@ -61,7 +63,7 @@ npm run dev:server   # Server only with tsx watch
 npm run dev:client   # Vite dev client only
 ```
 
-The client (port 4201) proxies all `/api` and `/hooks` requests to the server (port 4200). Access the dashboard at `http://localhost:4201` in development.
+The client (port 4201) proxies all `/api` and `/hooks` requests to the server (port 4200). Access the dashboard at `http://localhost:4201` in development. The server answers only the app's own pages, and a server run from its sources counts this client as one: with other ports, give both processes the same `SPECRAILS_DEV_CLIENT_PORT`.
 
 `npm run dev:desktop` starts the desktop shell as **Specrails Staging**, with its own
 identifier, DEV icon and ports (server 4300, client 4301; override them with
@@ -143,7 +145,8 @@ Tip: `npm run ci` runs all of these in one shot.
 - **API calls in client:** always use `getApiBase()` from `lib/api.ts`, never hardcode `/api/...`
 - **State per project:** never use module-level caches that could bleed between projects — use `useProjectCache` or per-project Maps in refs
 - **WS handlers:** always filter `msg.projectId` against active project via ref, not stale closure
-- **User guide:** a visible behaviour change updates `docs/guide/en/` and the same page in the other seven locales (same headings and `{#anchor}`s); the client `src/lib/__tests__/help-topics.test.ts` checks that in-app help anchors resolve in every locale, and that links between pages work. It is the only user guide: specrails.dev imports it (in specrails-web, `npm run docs:sync -- --desktop-source <this checkout>`), so keep it short, name files in links (`../<section>/<n>-<page>.md`) and never rename a page
+- **User guide:** a visible behaviour change updates `docs/guide/en/` and the same page in the other seven locales (same headings and `{#anchor}`s); the client `src/lib/__tests__/help-topics.test.ts` checks that in-app help anchors resolve in every locale, that links between pages work and that every locale has the same pages, headings and links. What a page outside `cloud/` says of cloud profiles goes in a line of its own (a paragraph, an item, a row) that links to that section: while the feature is off the app shows neither, so the rest of the page has to be true without them. It is the only user guide: specrails.dev imports it (in specrails-web, `npm run docs:sync -- --desktop-source <this checkout>`), so keep it short, name files in links (`../<section>/<n>-<page>.md`) and never rename a page
+- **Texts:** each thing has one name in each language, the same in the app and in the guide (`client/src/lib/__tests__/glossary.test.ts` keeps them). Type a plain space before the marks that French sets apart (`: ; ? !`, `« »`) and before the `%` of the languages that write one: `client/src/lib/marks.ts` shows one where a line cannot break
 
 ## API changes and deprecations
 

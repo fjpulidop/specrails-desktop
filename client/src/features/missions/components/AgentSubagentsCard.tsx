@@ -10,8 +10,9 @@ import { Bot, ChevronRight, RotateCcw, Square, Terminal } from 'lucide-react'
 import { cn } from '../../../lib/utils'
 import { formatElapsed } from '../../../lib/format-duration'
 import { getMissionSubagentEvents, type AgentSubagent, type AgentSubagentEvent } from '../lib/agent-api'
-import { isInterruptedSubagent, isLiveSubagent } from '../lib/mission-sessions'
+import { isInterruptedSubagent, isLiveSubagent, isShellCommand } from '../lib/mission-sessions'
 import { resultPreview } from '../lib/subagent-result'
+import { rehypePictures } from '../lib/written-pictures'
 import { providerLabel } from '../../providers/lib/provider-capabilities'
 import { formatUsd } from '../../analytics/lib/format'
 import { RunStateDot } from '../../../components/ui/run-state/run-state-dot'
@@ -20,6 +21,7 @@ import { subagentRunState } from '../lib/mission-run-state'
 import { useNow } from '../../../hooks/useNow'
 import { useMissionCost } from '../lib/mission-cost'
 import { pairSubagentToolEvents } from '../lib/tool-activity'
+import { WrittenPicture } from './AgentAttachments'
 import { AgentToolCallRow } from './AgentToolCalls'
 import { subagentWorkTokens } from '../lib/mission-usage'
 
@@ -105,15 +107,15 @@ function SubagentRow({ conversationId, node, liveEvents, depth, onStop, onRelaun
   node: AgentSubagent
   liveEvents: AgentSubagentEvent[]
   depth: number
-  onStop: (node: AgentSubagent) => void
-  onRelaunch: (node: AgentSubagent) => void
+  onStop?: (node: AgentSubagent) => void
+  onRelaunch?: (node: AgentSubagent) => void
 }) {
   const { t } = useTranslation('agent')
   const reduced = useReducedMotion()
   const [open, setOpen] = useState(false)
   const elapsed = useElapsed(node)
   const live = isLiveSubagent(node)
-  const shell = node.agentType === 'shell'
+  const shell = isShellCommand(node)
   const phaseLabel = t(`subagents.phase.${node.phase}`)
   const reason = node.reason ? t(`subagents.reason.${node.reason}`, { defaultValue: node.reason }) : null
   const tokens = subagentWorkTokens(node)
@@ -146,13 +148,13 @@ function SubagentRow({ conversationId, node, liveEvents, depth, onStop, onRelaun
           ) : node.agentType && !shell && <span className="hidden shrink-0 rounded-full border border-border/50 px-1.5 py-0.5 text-caption text-muted-foreground sm:inline">{node.agentType}</span>}
           <span className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground" aria-label={t('subagents.elapsedAria', { elapsed })}>{elapsed}</span>
         </button>
-        {live && (
+        {live && onStop && (
           <button type="button" onClick={() => onStop(node)} aria-label={t('subagents.stopOne', { name: node.description })} title={t('subagents.stop')}
             className="shrink-0 rounded p-1 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive">
             <Square className="h-3 w-3" aria-hidden />
           </button>
         )}
-        {isInterruptedSubagent(node) && !shell && (
+        {isInterruptedSubagent(node) && !shell && onRelaunch && (
           <button type="button" onClick={() => onRelaunch(node)} title={t('subagents.relaunchHint')}
             className="inline-flex shrink-0 items-center gap-1 rounded-md border border-border/50 px-1.5 py-0.5 text-caption text-muted-foreground transition-colors hover:border-accent-primary/50 hover:text-accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary">
             <RotateCcw className="h-3 w-3" aria-hidden />{t('subagents.relaunch')}
@@ -198,7 +200,7 @@ const RESULT_MARKDOWN_COMPONENTS = {
   a: ({ href, children }: { href?: string; children?: ReactNode }) => (
     <a href={href} target="_blank" rel="noreferrer" className="text-accent-primary underline decoration-accent-primary/40 underline-offset-2 hover:decoration-accent-primary">{children}</a>
   ),
-  img: () => null,
+  img: WrittenPicture,
   code: ({ className, children }: { className?: string; children?: ReactNode }) => className
     ? <code className={className}>{children}</code>
     : <code className="rounded border border-border/50 bg-background-deep/60 px-1 py-px font-mono text-[0.9em] text-accent-info">{children}</code>,
@@ -213,7 +215,7 @@ function SubagentResultMarkdown({ text }: { text: string }) {
       'prose-strong:text-foreground prose-ul:my-1 prose-ol:my-1 prose-li:my-0.5 prose-li:marker:text-accent-primary',
       'prose-pre:my-1.5 prose-pre:rounded-md prose-pre:border prose-pre:border-border/50 prose-pre:bg-background-deep/60 prose-pre:text-xs',
     )}>
-      <ReactMarkdown remarkPlugins={[remarkGfm]} skipHtml components={RESULT_MARKDOWN_COMPONENTS}>{text}</ReactMarkdown>
+      <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypePictures]} skipHtml components={RESULT_MARKDOWN_COMPONENTS}>{text}</ReactMarkdown>
     </div>
   )
 }
@@ -268,10 +270,9 @@ export const SUBAGENTS_AUTO_OPEN_MAX = 5
  */
 const chosenByGroup = new Map<string, boolean>()
 
-/** One launch's identity: the turn that launched it, else its first agent. */
-function groupKey(conversationId: string, subagents: readonly AgentSubagent[]): string {
-  const first = subagents[0]
-  return `${conversationId}\u0000${first?.launchedInTurnId ?? first?.subagentId ?? ''}`
+/** One launch's identity: its first agent (a turn can launch agents more than once). */
+export function launchKey(conversationId: string, subagents: readonly AgentSubagent[]): string {
+  return `${conversationId}\u0000${subagents[0]?.subagentId ?? ''}`
 }
 
 /** Test seam: forget every remembered choice. */
@@ -283,13 +284,14 @@ export function AgentSubagentsCard({ conversationId, subagents, liveEvents, onSt
   conversationId: string
   subagents: AgentSubagent[]
   liveEvents: Record<string, AgentSubagentEvent[]>
-  onStop: (subagentIds?: string[]) => Promise<void> | void
-  onRelaunch: (node: AgentSubagent) => void
+  /** Without them the card only tells: another computer has the mission. */
+  onStop?: (subagentIds?: string[]) => Promise<void> | void
+  onRelaunch?: (node: AgentSubagent) => void
 }) {
   const { t } = useTranslation('agent')
   const reduced = useReducedMotion()
   const [stopError, setStopError] = useState(false)
-  const key = groupKey(conversationId, subagents)
+  const key = launchKey(conversationId, subagents)
   const [chosenState, setChosenState] = useState<{ key: string; open: boolean } | null>(null)
   const chosen = chosenState?.key === key ? chosenState.open : chosenByGroup.get(key) ?? null
   const setChosen = (value: boolean) => {
@@ -299,6 +301,9 @@ export function AgentSubagentsCard({ conversationId, subagents, liveEvents, onSt
   const working = subagents.filter(isLiveSubagent).length
   const now = useNow(1000, working > 0)
   if (subagents.length === 0) return null
+  const commands = subagents.filter(isShellCommand).length, agents = subagents.length - commands
+  const label = [agents > 0 && t('subagents.count', { count: agents }), commands > 0 && t('subagents.commands', { count: commands })].filter(Boolean).join(' · ')
+  const Kind = agents > 0 ? Bot : Terminal
   const done = subagents.filter((node) => node.phase === 'idle').length
   const ended = subagents.length - working - done
   // Open by itself while a small launch works; a large one stays a summary line until opened.
@@ -307,10 +312,10 @@ export function AgentSubagentsCard({ conversationId, subagents, liveEvents, onSt
   const tokens = working === 0 ? subagents.reduce((sum, node) => sum + (nodeTokens(node) ?? 0), 0) : 0
   const status = working > 0
     ? [t('subagents.working', { count: working }), done > 0 && t('subagents.done', { count: done }), ended > 0 && t('subagents.ended', { count: ended })].filter(Boolean).join(' · ')
-    : [t('subagents.finishedIn', { elapsed }), ended > 0 && t('subagents.ended', { count: ended }), tokens > 0 && t('subagents.tokens', { tokens: formatTokens(tokens) })].filter(Boolean).join(' · ')
+    : [t('subagents.finishedIn', { count: subagents.length, elapsed }), ended > 0 && t('subagents.ended', { count: ended }), tokens > 0 && t('subagents.tokens', { tokens: formatTokens(tokens) })].filter(Boolean).join(' · ')
   const stop = async (ids?: string[]) => {
     setStopError(false)
-    try { await onStop(ids) } catch { setStopError(true) }
+    try { await onStop?.(ids) } catch { setStopError(true) }
   }
 
   return (
@@ -320,7 +325,7 @@ export function AgentSubagentsCard({ conversationId, subagents, liveEvents, onSt
       transition={{ duration: 0.2, ease: 'easeOut' }}
       data-testid="agent-subagents-card"
       data-open={open}
-      aria-label={t('subagents.title')}
+      aria-label={label}
       className="my-0.5"
     >
       <div className="flex items-center gap-1.5">
@@ -334,14 +339,14 @@ export function AgentSubagentsCard({ conversationId, subagents, liveEvents, onSt
             working > 0 ? 'border-accent-info/40 bg-accent-info/[0.07] text-foreground' : 'border-border/50 bg-surface/60 text-muted-foreground hover:border-border hover:text-foreground',
           )}
         >
-          {working > 0 ? <RunStateDot state="working" /> : <Bot className="h-3 w-3 shrink-0 text-muted-foreground" aria-hidden />}
-          <span className="shrink-0 font-medium">{t('subagents.count', { count: subagents.length })}</span>
+          {working > 0 ? <RunStateDot state="working" /> : <Kind className="h-3 w-3 shrink-0 text-muted-foreground" aria-hidden />}
+          <span className="shrink-0 font-medium">{label}</span>
           {/* No second live region inside the role=log transcript; the strip announces. */}
           <span className="min-w-0 truncate text-muted-foreground">{status}</span>
           {working > 0 && <span className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">{elapsed}</span>}
           <ChevronRight className={cn('h-3 w-3 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none', open && 'rotate-90')} aria-hidden />
         </button>
-        {working > 1 && (
+        {working > 1 && onStop && (
           <button type="button" onClick={() => void stop()} className="shrink-0 rounded-full px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive">
             {t('subagents.stopAll')}
           </button>
@@ -360,7 +365,7 @@ export function AgentSubagentsCard({ conversationId, subagents, liveEvents, onSt
           >
             {ordered(subagents).map(({ node, depth }) => (
               <SubagentRow key={node.subagentId} conversationId={conversationId} node={node} liveEvents={liveEvents[node.subagentId] ?? []} depth={depth}
-                onStop={(item) => void stop([item.subagentId])} onRelaunch={onRelaunch} />
+                onStop={onStop && ((item) => void stop([item.subagentId]))} onRelaunch={onRelaunch} />
             ))}
           </motion.ul>
         )}

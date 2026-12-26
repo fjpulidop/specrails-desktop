@@ -8,7 +8,7 @@ import { API_ORIGIN } from '../../../lib/origin'
 import { ExternalMcpServersCard } from './ExternalMcpServersCard'
 import { SettingsCard } from './SettingsCard'
 import { McpConnectCard } from './McpConnectCard'
-import { McpPreferencesCard, type McpPreferences } from './McpPreferencesCard'
+import { McpPreferencesCard } from './McpPreferencesCard'
 
 import { notifyError } from '../../../lib/notify-error'
 interface McpStatus {
@@ -18,9 +18,8 @@ interface McpStatus {
   toolCount: number
   tiers: { write: boolean; aiSpawn: boolean; destructive: boolean }
   tokenHint: string
-  /** "Ask before spending" (USD) and the v2 surface flag; absent on older servers. */
+  /** "Ask before spending" (USD); absent on older servers. */
   confirmAboveUsd?: number
-  v2?: McpPreferences['v2']
 }
 
 interface McpConfig {
@@ -282,15 +281,8 @@ export function McpSettingsSection() {
             ))}
           </div>
 
-          {status.confirmAboveUsd !== undefined && status.v2 && (
-            <McpPreferencesCard
-              value={{ confirmAboveUsd: status.confirmAboveUsd, v2: status.v2 }}
-              onChange={(next) => {
-                setStatus((prev) => (prev ? { ...prev, ...next } : prev))
-                // The v2 switch changes the advertised tool count.
-                void loadStatus()
-              }}
-            />
+          {status.confirmAboveUsd !== undefined && (
+            <McpPreferencesCard confirmAboveUsd={status.confirmAboveUsd} onChange={(confirmAboveUsd) => setStatus((prev) => (prev ? { ...prev, confirmAboveUsd } : prev))} />
           )}
 
           {/* Client config (no token) */}

@@ -18,7 +18,7 @@ import { createProjectSettingsService } from '../../project-settings'
 import { createSqliteProjectSettingsRepository } from '../../project-settings/adapters/sqlite'
 import { newIntent, type SpecRecord } from '../../specs/domain/spec-record'
 import type { SpecChain } from '../../specs/domain/spec-chain'
-import { listSpecRecords, nextSpecChainId, readProjectSpecRuleOverrides, readSpecChain, readSpecRecord, specRecordDir, writeProjectSpecRule, writeSpecChain, writeSpecRecord } from '../../specs/runtime/spec-record-store'
+import { arrivalOf, listSpecRecords, nextSpecChainId, readProjectSpecRuleOverrides, readSpecChain, readSpecRecord, specRecordDir, writeProjectSpecRule, writeSpecChain, writeSpecRecord } from '../../specs/runtime/spec-record-store'
 import { mutateStore, readStore, resolveTicketStoragePath, type Ticket } from '../../specs/runtime/ticket-store'
 import { listTrashedTickets, readTrash, softDeleteTicket, trashPathFor } from '../../specs/runtime/ticket-trash'
 import { patchProjectOverride } from '../../terminals/runtime/terminal-settings'
@@ -27,8 +27,10 @@ import type { ProjectFiles } from '../ports'
 import { letIn, testComputer } from '../__fixtures__/computers'
 import { AT, chain, disk, putIn, record, workspaceOf, type Disk as Computer } from '../__fixtures__/disk'
 import { startFakeCloud } from '../__fixtures__/fake-cloud'
+import { PERSON } from '../../specs/domain/spec-history'
 
 const LATER = '2026-12-22T12:00:00.000Z'
+const PAGE = `<!doctype html>\n<html lang="en"><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:"><style>p{margin:0/*…*/}</style></head><body><p>Delete account</p></body></html>`
 const none = (): undefined => undefined
 const ticks = (): Promise<void> => new Promise(done => setImmediate(() => setImmediate(done)))
 const realHome = process.env.SPECRAILS_REGISTRY_HOME
@@ -53,19 +55,20 @@ function workedIn(on: Computer): void {
   writeSpecRecord(on.projectHome, record(1, {
     state: 'delivered', mode: 'alone', repositoryIds: [shop.id, api.id],
     proofs: [{ criterionId: 'C1', kind: 'test', command: { repositoryId: shop.id, command: 'npm', args: ['test', '--', `${checkout}/src/cart.test.ts`], cwd: `${shop.path}/web` }, artifact: path.join(specRecordDir(on.projectHome, 1), 'evidence', 'shot.png'), registeredAt: AT }],
-    delivery: { deliveredAt: AT, commits: ['c1'], prUrl: 'https://github.com/acme/shop/pull/7', pullRequests: [{ repositoryId: shop.id, branch: 'spec/1', prUrl: 'https://github.com/acme/shop/pull/7' }, { repositoryId: api.id, branch: 'spec/1', local: true }] },
+    delivery: { deliveredAt: AT, commits: ['c0de1'], prUrl: 'https://github.com/acme/shop/pull/7', pullRequests: [{ repositoryId: shop.id, branch: 'spec/1', prUrl: 'https://github.com/acme/shop/pull/7' }, { repositoryId: api.id, branch: 'spec/1', local: true }] },
   }))
-  writeRailState({ projectHome: on.projectHome } as BuildEnv, 1, { started: true, turnsSeen: 12, idleTurns: 1, told: { minutes: 30 }, harnessFailures: 0, finished: true, lastContent: 'tree-1', log: [{ at: AT, text: `Checks passed in ${checkout}` }] } as unknown as Parameters<typeof writeRailState>[2])
+  writeRailState({ projectHome: on.projectHome } as BuildEnv, 1, { started: true, turnsSeen: 12, idleTurns: 1, told: { minutes: 30 }, harnessFailures: 0, finished: true, lastContent: 'tree-1', log: [{ at: AT, code: 'stopped', detail: `Checks failed in ${checkout}` }] } as unknown as Parameters<typeof writeRailState>[2])
   writeText(path.join(specRecordDir(on.projectHome, 1), 'delivery.md'), `Done in ${checkout}\n`)
-  on.ticket(2, { prerequisites: [1], parent_epic_id: 1 }); writeSpecRecord(on.projectHome, record(2))
+  on.ticket(2, { prerequisites: [1], parent_epic_id: 1 }); writeSpecRecord(on.projectHome, record(2, { sketch: { hash: 'h-1', at: AT, note: 'Rough' }, found: { at: AT, places: [{ repositoryId: shop.id, path: 'src/cart.ts', why: 'adds it up' }], today: `See ${shop.path}/src/cart.ts` } }))
+  writeText(path.join(specRecordDir(on.projectHome, 2), 'sketch.html'), PAGE)
   writeText(path.join(specRecordDir(on.projectHome, 2), 'legacy-description.md'), 'As it was\n')
   on.ticket(3); on.ticket(4, { source: 'mcp' })
-  softDeleteTicket(on.tickets, 4, new Date(AT))
+  softDeleteTicket(PERSON, on.tickets, 4, new Date(AT))
   writeSpecChain(on.projectHome, chain('K1', [1, 2], { conversationId: 'mission-9', heldReason: `No room in ${on.home}/x`, state: 'held' }))
   settingsOf(on).updateSettings({ integrationBranch: 'develop', worktreeEnvPassthrough: ['STRIPE_KEY'], agentEnvMode: 'minimal', executionSlots: [{ name: 'build', capacity: 2, scope: 'machine' }] })
   writeProjectCap(on.db, 'day', 12.5)
   patchProjectOverride(on.db, { fontSize: 15, fontFamily: 'Mine', copyOnSelect: true })
-  on.repositories = on.repositories.map(repository => repository.id === shop.id ? { ...repository, integrationBranch: 'develop', pushAfterLocalMerge: true, workspacePaths: [path.join(repository.path, 'packages', 'web')] } : repository)
+  on.repositories = on.repositories.map(repository => repository.id === shop.id ? { ...repository, integrationBranch: 'develop', workspacePaths: [path.join(repository.path, 'packages', 'web')] } : repository)
   process.env.SPECRAILS_REGISTRY_HOME = on.home
   saveProjectChecks(on.project, {
     verification: [{ key: 'unit', repositoryId: shop.id, command: 'npm', args: ['test'], cwd: 'web', env: { TEST_DATABASE: 'very-secret-value' } }, { key: 'api', repositoryId: api.id, command: 'make', args: ['check'] }],
@@ -75,8 +78,8 @@ function workedIn(on: Computer): void {
   writeText(path.join(on.projectHome, 'agent-instructions.md'), 'Speak plainly.\n')
 }
 const plain = (documents: Map<LocalName, Json>): Record<string, Json> => Object.fromEntries([...documents].sort(([a], [b]) => a.localeCompare(b)))
-/** As the sync engine does it: what the project is first, then the rest. */
-function carry(from: Map<LocalName, Json>, to: Computer): void { for (const [local, content] of from) to.files.write(local, structuredClone(content)) }
+/** As when the person opens the project there: what it runs is accepted, and what the project is comes first, then the rest. */
+function carry(from: Map<LocalName, Json>, to: Computer): void { to.files.acceptCommands(from); for (const [local, content] of from) to.files.write(local, structuredClone(content)) }
 const spec = (on: Computer, id: number): SpecDocument => on.files.readOne(`spec/${id}`, none) as unknown as SpecDocument
 /** The person writes a card, which takes the next number. */
 function newCard(on: Computer, title = 'By the person'): number {
@@ -111,7 +114,9 @@ describe('what leaves', () => {
 
   it('has nothing that is private or of this computer', () => {
     const a = computer('ana'); workedIn(a)
-    const all = JSON.stringify(plain(a.files.read(none)))
+    // Which mission a Spec has is said on purpose, and only there.
+    expect([spec(a, 1).mission, spec(a, 2).mission, spec(a, 4).mission]).toEqual(['mission-1', 'mission-2', undefined])
+    const all = JSON.stringify(plain(a.files.read(none))).replace(/"mission":"mission-\d",?/g, '')
     for (const secret of [scratch, fs.realpathSync(scratch), 'mission-', 'very-secret-value', 'run-1', 'att-1', 'repo-ana', 'turnsSeen', 'tree-1', 'Mine', 'executionSlots']) expect(all, secret).not.toContain(secret)
     expect(all).not.toMatch(/"\/|[\s(]\/\w/)
     expect(JSON.parse(all)['spec/1'].record.proofs[0]).toMatchObject({ artifact: 'evidence/shot.png', command: { args: ['test', '--', '../src/cart.test.ts'], cwd: 'web' } })
@@ -182,7 +187,7 @@ describe('what arrives', () => {
     expect(readSpecWorkspace(b.projectHome, 1)).toBeUndefined()
     expect(listTrashedTickets(b.tickets)).toMatchObject([{ ticket: { id: 4 }, deleted_at: AT }])
     expect(readStore(b.tickets).next_id).toBe(5)
-    expect(shop).toMatchObject({ integrationBranch: 'develop', pushAfterLocalMerge: true, workspacePaths: [path.join(shop!.path, 'packages', 'web')] })
+    expect(shop).toMatchObject({ integrationBranch: 'develop', workspacePaths: [path.join(shop!.path, 'packages', 'web')] })
     expect(loadProjectChecks(b.project)).toEqual({ verification: [{ key: 'unit', repositoryId: shop!.id, command: 'npm', args: ['test'], cwd: 'web' }, { key: 'api', repositoryId: api!.id, command: 'make', args: ['check'] }], setup: [{ repositoryId: shop!.id, command: 'npm', args: ['ci'] }] })
     expect(settingsOf(b).getSettings()).toMatchObject({ integrationBranch: 'develop', worktreeEnvPassthrough: ['STRIPE_KEY'], agentEnvMode: 'minimal' })
     expect(readProjectSpecRuleOverrides(b.projectHome)).toEqual({ budget: { minutes: 60, spendUsd: 5 } })
@@ -190,6 +195,64 @@ describe('what arrives', () => {
     const revision = b.files.revision(), print = b.files.fingerprint()
     carry(documents, b)
     expect([b.files.revision(), b.files.fingerprint()]).toEqual([revision, print])
+  })
+
+  it('brings the page that shows how it would look, and takes it away with what says that there is one', () => {
+    const a = computer('ana'), b = computer('bea'); workedIn(a)
+    const document = spec(a, 2), file = path.join(specRecordDir(b.projectHome, 2), 'sketch.html'), { sketch: _said, ...record } = document.record!
+    expect(document.sketch).toEqual({ html: PAGE })
+    b.files.write('spec/2', document as unknown as Json)
+    expect(fs.readFileSync(file, 'utf8')).toBe(PAGE)
+    // One that an older Specrails left out is the one that is here, while it is about the same.
+    const { sketch: _page, ...older } = document
+    b.files.write('spec/2', { ...older, card: { ...older.card, title: 'x' } } as unknown as Json)
+    expect(spec(b, 2)).toMatchObject({ card: { title: 'x' }, sketch: { html: PAGE } })
+    b.files.write('spec/2', { ...older, record: { ...document.record, sketch: { hash: 'h-2', at: LATER } } } as unknown as Json)
+    expect([fs.existsSync(file), spec(b, 2).sketch]).toEqual([false, undefined])
+    b.files.write('spec/2', document as unknown as Json)
+    b.files.write('spec/2', { ...document, record } as unknown as Json)
+    expect([fs.existsSync(file), spec(b, 2).sketch]).toEqual([false, undefined])
+  })
+
+  it.each([
+    ['with nothing that closes it', '<html><head></head><body><p>Delete</p></body></html>'], ['closed too late', PAGE.replace('<meta', '<script>1</script><meta')], ['that runs something before', PAGE.replace('<html lang="en">', '<html onclick="1">')],
+    ['closed with other words', PAGE.replace("default-src 'none'", "default-src 'none'; script-src 'unsafe-inline'")],
+  ])('a page %s is not kept here, and is still the one of the others', (_which, html) => {
+    const a = computer('ana'), b = computer('bea'); workedIn(a)
+    const document = { ...spec(a, 2), sketch: { html } }
+    b.files.write('spec/2', spec(a, 2) as unknown as Json)
+    b.files.write('spec/2', document as unknown as Json)
+    expect(fs.existsSync(path.join(specRecordDir(b.projectHome, 2), 'sketch.html'))).toBe(false)
+    expect(b.files.readOne('spec/2', () => document as unknown as Json)).toEqual(document)
+  })
+
+  it('an Intent that another computer writes says when it got here, and what is written here does not', () => {
+    const a = computer('ana'), b = computer('bea'); workedIn(a)
+    const document = spec(a, 2), began = new Date().toISOString(), write = (state: string): void => b.files.write('spec/2', { ...document, record: { ...document.record, state } } as unknown as Json)
+    write('intent')
+    const arrived = arrivalOf(b.projectHome, 2)!
+    expect(arrived >= began && arrived <= new Date().toISOString()).toBe(true)
+    writeSpecRecord(b.projectHome, { ...readSpecRecord(b.projectHome, 2)!, outcome: 'Written here' })
+    b.files.read(none)
+    expect([arrivalOf(b.projectHome, 2), arrivalOf(a.projectHome, 2)]).toEqual([arrived, undefined])
+    fs.rmSync(path.join(specRecordDir(b.projectHome, 2), 'arrived.json'))
+    write('saved')
+    expect(arrivalOf(b.projectHome, 2)).toBeUndefined()
+  })
+
+  it('an Intent that an earlier version answered is read whole, and is still what that computer wrote until somebody changes it here', () => {
+    const a = computer('ana'), b = computer('bea'), options = [{ text: 'The shop', recommended: true as const, criteria: [{ text: 'The shop pays the fee' }] }, { text: 'The customer' }]
+    a.ticket(1); writeSpecRecord(a.projectHome, record(1, { state: 'intent', openQuestions: [{ question: 'Who pays?', options }, { question: 'Until when?', changes: 'How long the button is there' }] }))
+    b.files.write('spec/1', spec(a, 1) as unknown as Json)
+    expect([spec(b, 1), readSpecRecord(b.projectHome, 1)!.openQuestions]).toEqual([spec(a, 1), readSpecRecord(a.projectHome, 1)!.openQuestions])
+    const theirs = spec(a, 1), there = { ...theirs, record: { ...theirs.record, openQuestions: [{ question: 'Who pays?', answer: 'The shop' }, { question: 'Until when?' }] } } as unknown as SpecDocument
+    b.files.write('spec/1', there as unknown as Json)
+    expect(spec(b, 1)).toEqual(there)
+    const read = readSpecRecord(b.projectHome, 1)!
+    expect(read.openQuestions).toMatchObject([{ options, answer: 'The shop', settledBy: 'person' }, { question: 'Until when?', changes: 'How long the button is there' }])
+    expect(read.criteria.at(-1)).toMatchObject({ text: 'The shop pays the fee' })
+    writeSpecRecord(b.projectHome, { ...read, outcome: 'Written here' })
+    expect(spec(b, 1).record).toMatchObject({ outcome: 'Written here', openQuestions: read.openQuestions, criteria: read.criteria })
   })
 
   it('leaves what never travels as it was here', () => {
@@ -209,10 +272,47 @@ describe('what arrives', () => {
 
     const settings = structuredClone(known.get('settings')) as { checks: { verification: JsonObject[] }; terminal: JsonObject }
     settings.checks.verification[0]!.args = ['run', 'test:all']; settings.terminal.fontSize = 18
+    a.files.acceptCommands(new Map([['settings', settings as unknown as Json]]))
     a.files.write('settings', settings as unknown as Json)
     expect(loadProjectChecks(a.project).verification[0]).toMatchObject({ args: ['run', 'test:all'], env: { TEST_DATABASE: 'very-secret-value' } })
     expect(a.files.readOne('settings', none)).toEqual(settings)
     expect(a.changed.at(-1)).toEqual(['terminal', 'checks'])
+  })
+
+  it('links a Spec with its mission when that one is here, and says which it is meanwhile', () => {
+    const a = computer('ana'); workedIn(a)
+    const isHere = (id: string): void => { a.desktopDb.prepare("INSERT INTO agent_conversations (id, provider) VALUES (?, 'claude')").run(id) }
+    const linked = (id: number): string | undefined => readSpecRecord(a.projectHome, id)!.conversationId
+    const arrives = (id: number, mission?: string): JsonObject => { const { mission: _before, ...rest } = spec(a, id); const next = { ...rest, ...(mission ? { mission } : {}) } as unknown as JsonObject; a.files.write(`spec/${id}`, structuredClone(next)); return next }
+    // It is not here yet: the one this computer had is still its own, and the document says what came.
+    const first = arrives(1, 'mission-far'), print = a.files.fingerprint()
+    expect([linked(1), spec(a, 1).mission]).toEqual(['mission-1', 'mission-far'])
+    a.restart()
+    expect([a.files.readOne('spec/1', none), a.files.fingerprint()]).toEqual([first, print])
+    a.said.length = 0
+    isHere('mission-far')
+    expect(plain(a.files.read(none))['spec/1']).toEqual(first)
+    expect([linked(1), spec(a, 1).mission, linked(2)]).toEqual(['mission-far', 'mission-far', 'mission-2'])
+    // One that is already here is linked at once; one that nobody has any more leaves what was here.
+    isHere('mission-near')
+    arrives(2, 'mission-near')
+    expect(linked(2)).toBe('mission-near')
+    expect([arrives(2), spec(a, 2).mission, linked(2)]).toEqual([expect.anything(), undefined, 'mission-near'])
+    // Built here in another one: that is what the others are told, whatever was expected.
+    arrives(1, 'mission-later')
+    writeSpecRecord(a.projectHome, { ...readSpecRecord(a.projectHome, 1)!, conversationId: 'mission-new' })
+    isHere('mission-later')
+    a.files.read(none)
+    expect([linked(1), spec(a, 1).mission]).toEqual(['mission-new', 'mission-new'])
+  })
+
+  it('goes on saying the mission of a Spec that this computer knows nothing of', () => {
+    const a = computer('ana'), b = computer('bea'); workedIn(a)
+    const document = spec(a, 2), known = (): Json => document as unknown as Json
+    b.files.write('spec/2', document as unknown as Json)
+    expect([readSpecRecord(b.projectHome, 2)!.conversationId, spec(b, 2).mission]).toEqual([undefined, 'mission-2'])
+    fs.rmSync(path.join(specRecordDir(b.projectHome, 2), 'mission.json'))
+    expect((b.files.readOne('spec/2', known) as unknown as SpecDocument).mission).toBe('mission-2')
   })
 
   it('is read as it came, whatever the others changed', () => {
@@ -242,14 +342,18 @@ describe('what arrives', () => {
     expect(readSpecRecord(a.projectHome, 1)!.conversationId).toBe('mission-1')
   })
 
-  it('goes to the trash and comes back', () => {
+  it('goes to the trash and comes back', async () => {
     const a = computer('ana'); workedIn(a)
     const document = spec(a, 2)
     a.files.write('spec/2', { ...document, trashedAt: LATER } as unknown as Json)
+    await ticks()
     expect(readStore(a.tickets).tickets[2]).toBeUndefined()
     expect(listTrashedTickets(a.tickets).find(entry => entry.ticket.id === 2)?.deleted_at).toBe(LATER)
     expect(spec(a, 2)).toEqual({ ...document, trashedAt: LATER })
     a.files.write('spec/2', document as unknown as Json)
+    // Its chain is told each time: it counts only those on the board.
+    await ticks()
+    expect(a.said.filter(({ type }) => type === 'spec_chain_updated').map(({ chain }) => (chain as { members: Array<{ id: number }> }).members.map(({ id }) => id))).toEqual([[1], [1, 2]])
     // In the file too: what is old there is deleted for good, whether or not the board has it.
     expect(Object.keys(readTrash(trashPathFor(a.tickets)).items)).toEqual(['4'])
     expect(spec(a, 2)).toEqual(document)
@@ -278,7 +382,7 @@ describe('what arrives', () => {
     expect(spec(a, 3).card.title).toBe('By another')
     meanwhile(() => a.ticket(3, { title: 'Again' }), () => expect(() => a.files.write('spec/3', null)).toThrow('#3 was changed'))
     expect(spec(a, 3).card.title).toBe('Again')
-    meanwhile(() => mutateStore(a.tickets, store => { delete store.tickets[3] }), () => expect(() => a.files.write('spec/3', document)).toThrow('#3 was changed'))
+    meanwhile(() => mutateStore(null, a.tickets, store => { delete store.tickets[3] }), () => expect(() => a.files.write('spec/3', document)).toThrow('#3 was changed'))
     expect(a.files.readOne('spec/3', none)).toBeUndefined()
   })
 
@@ -353,7 +457,7 @@ describe('repositories', () => {
     expect(plain(b.files.read(known))).toEqual(plain(documents))
     expect(loadProjectChecks(b.project).verification.map(check => check.key)).toEqual(['unit'])
     const api = path.join(b.home, 'code', 'api'); fs.mkdirSync(api)
-    b.repositories.push({ ...b.repositories[0]!, id: 'repo-bea-2', name: 'api', path: api, isPrimary: false, integrationBranch: null, pushAfterLocalMerge: false, workspacePaths: undefined }); b.remotes[api] = null
+    b.repositories.push({ ...b.repositories[0]!, id: 'repo-bea-2', name: 'api', path: api, isPrimary: false, integrationBranch: null, workspacePaths: undefined }); b.remotes[api] = null
     expect(plain(b.files.read(known))).toEqual(plain(documents))
     expect(readStore(b.tickets).tickets[1]!.repositoryIds).toEqual(['repo-bea-1', 'repo-bea-2'])
     expect(readSpecRecord(b.projectHome, 1)!.delivery!.pullRequests!.map(item => item.repositoryId)).toEqual(['repo-bea-1', 'repo-bea-2'])
@@ -365,19 +469,19 @@ describe('repositories', () => {
 
   it('one that is taken out of the project here is as it was for the others, and it is the same when it is added again', () => {
     const a = computer('ana'); workedIn(a)
-    a.repositories = a.repositories.map(repository => repository.isPrimary ? repository : { ...repository, integrationBranch: 'next', pushAfterLocalMerge: true })
+    a.repositories = a.repositories.map(repository => repository.isPrimary ? repository : { ...repository, integrationBranch: 'next' })
     const documents = a.files.read(none), known = (local: LocalName): Json | undefined => documents.get(local), api = a.repositories.pop()!
     expect(plain(a.files.read(known))).toEqual(plain(documents))
     a.restart()
     expect(plain(a.files.read(known))).toEqual(plain(documents))
-    a.repositories.push({ ...api, id: 'repo-ana-9', integrationBranch: null, pushAfterLocalMerge: false })
+    a.repositories.push({ ...api, id: 'repo-ana-9', integrationBranch: null })
     expect(plain(a.files.read(known))).toEqual(plain(documents))
     a.restart()
     expect(plain(a.files.read(known))).toEqual(plain(documents))
     expect(readStore(a.tickets).tickets[1]!.repositoryIds).toEqual(['repo-ana-1', 'repo-ana-9'])
     expect(readSpecRecord(a.projectHome, 1)!.repositoryIds).toEqual(['repo-ana-1', 'repo-ana-9'])
     expect(loadProjectChecks(a.project).verification[1]!.repositoryId).toBe('repo-ana-9')
-    expect(a.repositories[1]).toMatchObject({ integrationBranch: 'next', pushAfterLocalMerge: true })
+    expect(a.repositories[1]).toMatchObject({ integrationBranch: 'next' })
   })
 
   it('adds the ones only this computer has, once, and gives one id to the one both added', () => {
@@ -405,10 +509,11 @@ describe('what this computer cannot accept', () => {
     const shop = b.pairs[0]!.sharedId
     const settings = {
       settings: { subagentRuntime: { provider: 'from-the-future', model: 'x' }, agentEnvMode: 'minimal', agentAuditRetentionDays: -4, newer: { a: [1] } }, budgets: { day: 3, year: 9 }, terminal: { fontSize: 14, glow: true }, later: 'x',
-      repositories: { [shop]: { integrationBranch: 'not a branch', pushAfterLocalMerge: true, mirror: 'y' }, unknown: { integrationBranch: 'main' } },
+      repositories: { [shop]: { integrationBranch: 'not a branch', mirror: 'y' }, unknown: { integrationBranch: 'main' } },
       checks: { verification: [{ key: 'one', repositoryId: shop, command: 'npm', args: ['test'], env: ['TEST_DATABASE'] }, { key: 'odd', repositoryId: shop, command: 'npm', args: 'no' }, { key: 'two', repositoryId: shop, command: 'npm', args: ['run', 'lint'] }] },
     }
     const rules = { budget: { minutes: 30, spendUsd: null }, keepTheBar: 'sometimes', quiet: true }
+    b.files.acceptCommands(new Map([['settings', settings]]))
     b.files.write('settings', settings); b.files.write('rules', rules)
     expect(b.files.readOne('settings', none)).toEqual(settings)
     expect(b.files.readOne('rules', none)).toEqual(rules)
@@ -416,6 +521,14 @@ describe('what this computer cannot accept', () => {
     expect(loadProjectChecks(b.project).verification.map(check => check.key)).toEqual(['one', 'two'])
     b.restart()
     expect(b.files.readOne('settings', none)).toEqual(settings)
+    // The value of a variable is only on the other computer, until the person gives it one here or takes the command away.
+    expect(b.files.unset()).toEqual(['TEST_DATABASE'])
+    const checks = loadProjectChecks(b.project), [one, ...others] = checks.verification
+    saveProjectChecks(b.project, { ...checks, verification: [{ ...one!, env: { TEST_DATABASE: 'postgres://here' } }, ...others] })
+    expect(b.files.unset()).toEqual([])
+    saveProjectChecks(b.project, { ...checks, verification: [] })
+    expect(b.files.unset()).toEqual([])
+    saveProjectChecks(b.project, checks)
     // Once the person decides here, theirs is what counts, and the rest is still kept.
     settingsOf(b).updateSettings({ agentAuditRetentionDays: 60 })
     expect(b.files.readOne('settings', none)).toEqual({ ...settings, settings: { ...settings.settings, agentAuditRetentionDays: 60 } })
@@ -426,7 +539,7 @@ describe('renaming', () => {
   const REFS = JSON.stringify([{ kind: 'spec', id: '2', label: 'Spec 2', token: '@Spec 2', scope: { projectId: 'project-ana' }, metadata: { ticketId: 2 } }, { kind: 'trace', id: '2', token: '#2', scope: { projectId: 'project-ana' } }, { kind: 'spec', id: '2', token: '@Other', scope: { projectId: 'another' } }])
   function named(a: Computer): void {
     workedIn(a)
-    a.ticket(3, { prerequisites: [2], parent_epic_id: 2, description: 'After #2' }); a.ticket(5, { prerequisites: [2] }); softDeleteTicket(a.tickets, 5, new Date(AT))
+    a.ticket(3, { prerequisites: [2], parent_epic_id: 2, description: 'After #2' }); a.ticket(5, { prerequisites: [2] }); softDeleteTicket(PERSON, a.tickets, 5, new Date(AT))
     writeText(path.join(a.projectHome, 'attachments', '2', 'x.png'), 'png')
     insertLinkWithId(a.db, { localId: 2, jiraIssueId: '900', jiraKey: 'SHOP-9', jiraProjectId: '1', deployment: 'cloud' })
     enqueueMany(a.db, [
@@ -441,6 +554,8 @@ describe('renaming', () => {
     a.desktopDb.prepare('INSERT INTO desktop_settings (key, value) VALUES (?, ?)').run(SAMPLE_SETTING_KEY, JSON.stringify({ projectId: 'project-ana', specIds: [2, 3] }))
     a.desktopDb.prepare("INSERT INTO agent_conversations (id) VALUES ('m')").run()
     a.desktopDb.prepare("INSERT INTO agent_messages (id, conversation_id, role, content, context_refs) VALUES ('m1', 'm', 'user', 'Look at #2', ?)").run(REFS)
+    // Said on another computer: there it is the number of the cloud, which is another Spec.
+    a.desktopDb.prepare("INSERT INTO agent_messages (id, conversation_id, role, content, context_refs, remote_files) VALUES ('m2', 'm', 'user', 'And at #2', ?, '[]')").run(REFS)
     a.desktopDb.prepare("INSERT INTO agent_inputs (id, conversation_id, queue_id, text, options_json, enqueue_payload) VALUES ('q1', 'm', 'q', 'x', ?, 'as sent')").run(JSON.stringify({ contextRefs: JSON.parse(REFS), tier: 1 }))
   }
   function everythingMoved(a: Computer): void {
@@ -464,7 +579,8 @@ describe('renaming', () => {
     expect(a.desktopDb.prepare('SELECT ref_id FROM events_journal ORDER BY seq').pluck().all()).toEqual(['30', '2', 'K1'])
     expect(JSON.parse(a.desktopDb.prepare('SELECT value FROM desktop_settings WHERE key = ?').pluck().get(SAMPLE_SETTING_KEY) as string).specIds).toEqual([30, 3])
     const refs = [{ kind: 'spec', id: '30', token: '@Spec 2', metadata: { ticketId: 30 } }, { kind: 'trace', id: '30', token: '#30' }, { id: '2', token: '@Other' }]
-    expect(JSON.parse(a.desktopDb.prepare('SELECT context_refs FROM agent_messages').pluck().get() as string)).toMatchObject(refs)
+    const named = a.desktopDb.prepare('SELECT context_refs FROM agent_messages ORDER BY id').pluck().all() as string[]
+    expect([JSON.parse(named[0]!), named[1]]).toMatchObject([refs, REFS])
     const waiting = a.desktopDb.prepare('SELECT options_json AS options, enqueue_payload AS sent FROM agent_inputs').get() as { options: string; sent: string }
     expect(JSON.parse(waiting.options)).toMatchObject({ contextRefs: refs, tier: 1 })
     expect(waiting.sent).toBe('as sent')
@@ -644,8 +760,8 @@ describe('through the whole engine', () => {
     expect(readSpecChain(a.projectHome, 'K2')).toMatchObject({ name: 'Of Bea', specs: [ofBea.id] })
     expect(bea.cloud.view().profiles[0]!.sync).toMatchObject({ state: 'synced', pending: 0 })
 
-    a.ticket(3, { title: 'Edited by Ana' }); mutateStore(b.tickets, store => { store.tickets[3]!.description = 'Edited by Bea'; store.tickets[3]!.repositoryIds = ['repo-bea-2'] })
-    softDeleteTicket(b.tickets, 6, new Date(LATER)); writeProjectCap(b.db, 'week', 80)
+    a.ticket(3, { title: 'Edited by Ana' }); mutateStore(null, b.tickets, store => { store.tickets[3]!.description = 'Edited by Bea'; store.tickets[3]!.repositoryIds = ['repo-bea-2'] })
+    softDeleteTicket(PERSON, b.tickets, 6, new Date(LATER)); writeProjectCap(b.db, 'week', 80)
     await settle()
     same()
     expect(readStore(a.tickets).tickets[3]).toMatchObject({ title: 'Edited by Ana', description: 'Edited by Bea', repositoryIds: ['repo-ana-2'] })
@@ -710,10 +826,83 @@ describe('the fingerprint', () => {
     const a = computer('ana'); workedIn(a)
     const seen = new Set([a.files.fingerprint()])
     const changes: Array<() => void> = [
-      () => a.ticket(3, { title: 'Other' }), () => { softDeleteTicket(a.tickets, 3) }, () => { writeSpecRecord(a.projectHome, record(2, { outcome: 'Faster' })) }, () => { writeSpecChain(a.projectHome, chain('K1', [1, 2], { state: 'running' })) },
-      () => { writeText(path.join(specRecordDir(a.projectHome, 1), 'delivery.md'), 'Again\n') }, () => { settingsOf(a).updateSettings({ allowSubagents: false }) }, () => { writeProjectCap(a.db, 'week', 40) }, () => { patchProjectOverride(a.db, { fontSize: 20 }) },
+      () => a.ticket(3, { title: 'Other' }), () => { softDeleteTicket(PERSON, a.tickets, 3) }, () => { writeSpecRecord(a.projectHome, record(2, { outcome: 'Faster' })) }, () => { writeSpecChain(a.projectHome, chain('K1', [1, 2], { state: 'running' })) },
+      () => { writeText(path.join(specRecordDir(a.projectHome, 1), 'delivery.md'), 'Again\n') }, () => { writeText(path.join(specRecordDir(a.projectHome, 2), 'sketch.html'), PAGE.replace('Delete', 'Close')) }, () => { settingsOf(a).updateSettings({ allowSubagents: false }) }, () => { writeProjectCap(a.db, 'week', 40) }, () => { patchProjectOverride(a.db, { fontSize: 20 }) },
       () => { writeProjectSpecRule(a.projectHome, 'keepTheBar', false) }, () => { a.repositories = a.repositories.map(repository => ({ ...repository, integrationBranch: 'next' })) }, () => { insertLinkWithId(a.db, { localId: 2, jiraIssueId: '1', jiraKey: 'S-1', jiraProjectId: '1', deployment: 'cloud' }) },
     ]
     for (const [at, change] of changes.entries()) { change(); const print = a.files.fingerprint(); expect(seen.has(print), String(at)).toBe(false); expect(a.files.fingerprint()).toBe(print); seen.add(print) }
+  })
+})
+
+describe('how a Spec goes on each computer', () => {
+  const now = { workedMs: 60_000, spentUsd: 1, turns: 1, workingSince: LATER }, theirs = { workedMs: 5, spentUsd: null, turns: 2, workingSince: AT }
+  const partsOf = (on: Computer, known?: unknown): SpecDocument['progress'] => (on.files.readOne('spec/1', () => known as Json) as unknown as SpecDocument).progress
+  function building(name: string): Computer { const on = computer(name); on.ticket(1); writeSpecRecord(on.projectHome, record(1, { state: 'building', mode: 'alone' })); on.progress = () => now; return on }
+
+  it('is told by the one that builds it, without the folders of this computer, and is asked for with the fingerprint', () => {
+    const a = building('ana')
+    expect(partsOf(a)).toBeUndefined()
+    const checkout = workspaceOf(a, 1), before = a.files.fingerprint()
+    expect([partsOf(a), a.files.fingerprint()]).toEqual([{ ana: now }, before])
+    a.progress = () => ({ ...now, step: { number: 1, of: 2, text: `Read ${checkout}/src/cart.ts` } })
+    expect(a.files.fingerprint()).not.toBe(before)
+    const said = partsOf(a)!.ana!.step!
+    expect([said.number, said.text.includes(a.home), said.text.endsWith('src/cart.ts')]).toEqual([1, false, true])
+  })
+  it('keeps what the others said, and what this one said when it is no longer its own', () => {
+    const a = building('ana'), known = { progress: { bea: theirs, ana: { ...now, turns: 0 } } }
+    workspaceOf(a, 1)
+    expect(partsOf(a, known)).toEqual({ bea: theirs, ana: now })
+    workspaceOf(a, 1, { left: true })
+    expect(partsOf(a, known)).toEqual(known.progress)
+  })
+  it('is told again by the one that has the turn back, before it starts it, and that is seen in the fingerprint', () => {
+    const a = building('ana'), known = { progress: { bea: theirs, ana: { ...now, turns: 0 } } }, computers = a.who()
+    let turn = false
+    a.who = () => ({ ...computers, hasTurn: spec => turn && spec === 1 })
+    workspaceOf(a, 1, { left: true })
+    const lost = a.files.fingerprint()
+    expect(partsOf(a, known)).toEqual(known.progress)
+    turn = true
+    const back = a.files.fingerprint()
+    expect([partsOf(a, known), back === lost, a.files.fingerprint() === back]).toEqual([{ bea: theirs, ana: now }, false, true])
+  })
+  it('is only what it did once nothing is known of its conversation, or while this computer is leaving', () => {
+    const a = building('ana'), did = { workedMs: 60_000, spentUsd: 1, turns: 1 }, known = { progress: { bea: theirs, ana: now } }, computers = a.who()
+    workspaceOf(a, 1); const before = a.files.fingerprint()
+    a.progress = () => null
+    const unknown = a.files.fingerprint()
+    expect([partsOf(a, known), partsOf(a), unknown === before, a.files.fingerprint() === unknown]).toEqual([{ bea: theirs, ana: did }, undefined, false, true])
+    a.progress = () => now; a.who = () => ({ ...computers, isLeaving: () => true })
+    // Its rail is not over: the others see that it waits for this computer.
+    expect(partsOf(a, known)).toEqual({ bea: theirs, ana: { ...did, held: 'network' } })
+  })
+  it('says what can be decided from another computer only when the cloud takes it there', () => {
+    const a = building('ana'), asks = { build: 's1' }, computers = a.who()
+    workspaceOf(a, 1); a.progress = () => ({ ...now, asks })
+    const before = a.files.fingerprint()
+    expect(partsOf(a)).toEqual({ ana: now })
+    a.who = () => ({ ...computers, carriesOrders: () => true })
+    expect([partsOf(a), a.files.fingerprint() === before]).toEqual([{ ana: { ...now, asks } }, false])
+    // Whoever leaves answers for nothing any more.
+    a.who = () => ({ ...computers, carriesOrders: () => true, isLeaving: () => true })
+    expect(partsOf(a)!.ana).not.toHaveProperty('asks')
+  })
+  it('has one part of this computer, whoever it was before signing in again', () => {
+    const a = building('ana'); workspaceOf(a, 1)
+    a.who = () => ({ here: () => 'ana-2', isHere: id => id.startsWith('ana'), nameOf: id => id })
+    expect(partsOf(a, { progress: { ana: theirs, bea: theirs } })).toEqual({ bea: theirs, 'ana-2': now })
+    // Nobody is signed in: there is nobody to tell it as.
+    a.who = () => ({ here: () => null, isHere: () => false, nameOf: id => id })
+    expect(partsOf(a, { progress: { bea: theirs } })).toEqual({ bea: theirs })
+  })
+  it('is read again as it was written, and the windows read that Spec again, not the board', async () => {
+    const a = computer('ana'); a.ticket(1); writeSpecRecord(a.projectHome, record(1, { state: 'building', mode: 'alone' }))
+    const before = a.files.readOne('spec/1', none) as unknown as SpecDocument, content = { ...before, uid: 'u', progress: { bea: theirs } } as unknown as Json
+    a.said.length = 0; a.files.write('spec/1', content); await ticks()
+    expect([a.files.readOne('spec/1', () => content), a.said.map(({ type, ticketId }) => [type, ticketId])]).toEqual([content, [['spec_record_updated', 1]]])
+    a.said.length = 0
+    a.files.write('spec/1', { ...(content as JsonObject), card: { ...(before.card as JsonObject), title: 'Other' } }); await ticks()
+    expect(a.said.map(({ type }) => type)).toEqual(['ticket_updated', 'spec_record_updated'])
   })
 })

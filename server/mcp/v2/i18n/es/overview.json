@@ -3,9 +3,9 @@
   "summary.app": "{{headline}}{{spend}}.",
   "summary.needs_you": "{{count}} esperándote",
   "summary.spend": "; {{usd}} USD gastados hoy",
-  "summary.top": " Lo más urgente: “{{title}}” en {{project}}.",
-  "summary.project": "{{name}}: {{specs}} specs ({{columns}}); {{rails}} en rail, {{working}} trabajando{{stopped}}{{chains}}.",
-  "summary.context": "Resumen de {{name}}: {{specs}} specs, {{rails}} en rail, rama {{branch}}{{dirty}}.",
+  "summary.top": " Lo más urgente: «{{title}}» en {{project}}.",
+  "summary.project": "{{name}}: {{specs}} Specs ({{columns}}); {{rails}} en rail, {{working}} trabajando{{stopped}}{{chains}}.",
+  "summary.context": "Resumen de {{name}}: {{specs}} Specs, {{rails}} en rail, rama {{branch}}{{dirty}}.",
   "summary.context_dirty": " (cambios sin confirmar)",
   "next.act": "{{label}} — {{title}}",
   "next.wait": "Espera a que el trabajo en curso termine",
@@ -13,7 +13,7 @@
   "next.inbox": "Mira todo lo que te espera",
   "summary.building": "{{count}} en construcción",
   "summary.delivered": "{{count}} entregadas",
-  "summary.project_stopped": ", {{count}} detenidas",
+  "summary.project_stopped": ", {{count}} paradas",
   "summary.project_chains": "; {{count}} cadenas",
   "next.cloud": "Decidir lo que espera en los perfiles de la nube"
 }

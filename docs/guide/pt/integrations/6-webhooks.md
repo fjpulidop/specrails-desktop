@@ -13,4 +13,4 @@ Um webhook envia uma mensagem a outra ferramenta, como um chat de equipa ou a su
 
 ## O que transporta
 
-Cada mensagem indica o evento e a Spec: o seu número e título, o estado que deixou e aquele a que chegou, se é construída em direto ou sozinha, a regra que a parou e a sua pull request depois de entregue. Nunca transporta o texto da Spec, o seu código nem as suas conversas. Os pedidos saem do seu computador, por isso o endereço tem de ser acessível a partir dele.
+Cada mensagem indica o evento e a Spec: o seu número e título, o estado que deixou e aquele a que chegou, se é construída em direto ou sozinha, a regra que a parou e o seu pull request depois de entregue. Nunca transporta o texto da Spec, o seu código nem as suas conversas. Os pedidos saem do seu computador, por isso o endereço tem de ser acessível a partir dele.

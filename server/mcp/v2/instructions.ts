@@ -8,7 +8,7 @@
 export const V2_INSTRUCTIONS = [
   'Specrails runs AI software work on the person\'s machine: projects → Specs → a build, live or alone on a rail → a delivery (a draft pull request). Missions are agent conversations.',
   '',
-  'Flow (as in the app): a mission (specrails_missions create, message = the goal) defines an Intent with the person; the person saves it as a Spec (specrails_specs record, op save) and starts its build, live in that mission or alone on a rail with its rules (op start). Delivery passes a gate: proofs, host verification, an independent review. Several Specs in order are a chain (op chains, launch_chain). What needs the person: specrails_overview(app) or specrails_inbox(list); a request naming the project and the thing goes straight to it. Prompts: (start-my-day, review-waiting, why-stopped, build-alone, launch-chain, spend).',
+  'Flow (as in the app): a mission (specrails_missions create, message = the goal) defines an Intent with the person; they agree to it (specrails_specs record, op agree), which saves it as a Spec and starts its build, live in that mission or alone on a rail with its rules. Delivery passes a gate: proofs, host verification, an independent review. Several Specs in order are a chain (op chains, launch_chain). What needs the person: specrails_overview(app) or specrails_inbox(list); a request naming the project and the thing goes straight to it. Prompts: (start-my-day, review-waiting, why-stopped, build-alone, launch-chain, spend).',
   '',
   'Rules:',
   '- Refs: name things by ref (spec:<project>/<n>, chain:<project>/K1, mission:<id>): no list first. Read the summary; ask view:"detail" or fields only when needed.',

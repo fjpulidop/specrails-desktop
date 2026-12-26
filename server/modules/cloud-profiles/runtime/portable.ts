@@ -35,12 +35,18 @@ export type PortablePaths = (text: string, from?: string) => string
 /** Takes the folders of this computer out of a text. `roots`: what the paths inside are told from. `home`: the person's folder. */
 export function createPortablePaths(roots: readonly string[], home: string): PortablePaths {
   const pattern = (folder: string): string => folder.split(/[\\/]+/).map(escaped).join('[\\\\/]+')
-  const inside = [...new Set(roots.flatMap(waysOf))].sort((a, b) => b.length - a.length).map(pattern), person = waysOf(home).map(pattern)
+  const folders = [...new Set(roots.flatMap(waysOf))].sort((a, b) => b.length - a.length), homes = waysOf(home)
+  const inside = folders.map(pattern), person = homes.map(pattern)
   if (!inside.length && !person.length) return text => text
+  const flags = process.platform === 'win32' ? 'gi' : 'g'
+  // What follows a folder of Windows is told with `/`, which every system reads. After one of the others, `\\` is part of a name.
+  const ofWindows = [...folders, ...homes].filter(folder => !folder.startsWith('/')).map(pattern)
+  const written = ofWindows.length ? new RegExp(`(?<![\\w.-])(?:${ofWindows.join('|')})[\\\\/][^\\s'"\`<>|:;,=]*`, flags) : null
+  const slashed = (text: string): string => written ? text.replace(written, place => place.replace(/\\+/g, '/')) : text
   // Not in the middle of a longer path, and not the beginning of a longer name (`app` in `app-two`).
-  const places = new RegExp(`(?<![\\w.-])(?:(${inside.join('|') || '(?!)'})|(?:${person.join('|') || '(?!)'}))(?:([\\\\/]+)|(?![\\w-]|\\.\\w))`, process.platform === 'win32' ? 'gi' : 'g')
-  return (text, from = '') => !/[\\/]/.test(text) ? text : text.replace(places, (whole: string, root: string | undefined, slash: string | undefined, at: number) => {
-    const next = text[at + whole.length]
+  const places = new RegExp(`(?<![\\w.-])(?:(${inside.join('|') || '(?!)'})|(?:${person.join('|') || '(?!)'}))(?:([\\\\/]+)|(?![\\w-]|\\.\\w))`, flags)
+  return (text, from = '') => !/[\\/]/.test(text) ? text : slashed(text).replace(places, (whole: string, root: string | undefined, slash: string | undefined, at: number, all: string) => {
+    const next = all[at + whole.length]
     if (root === undefined) return slash ? '~/' : '~'
     if (from) return slash ? `${from}/` : from
     return slash && next !== undefined && !/[\s'"`)\],;]/.test(next) ? '' : slash ? './' : '.'
@@ -49,10 +55,11 @@ export function createPortablePaths(roots: readonly string[], home: string): Por
 
 /** One text of a command or of anything else, `key` and `from` as `eachText` gives them. */
 export function portableText(portable: PortablePaths, text: string, key: string, from: string): string {
-  const said = portable(text, from)
-  // A folder is named with `/` by everybody. A program without one is looked for among those of the system.
-  if (key === 'cwd') return said.split(path.sep).join('/')
-  return key === 'command' && said !== text && !/[\\/]/.test(said) ? `./${said}` : said
+  const left = portable(text, from), ours = left !== text
+  // The whole text is one path, and everybody names those with `/`: also when there are spaces in it.
+  const said = key === 'cwd' || key === 'artifact' || (key === 'command' && ours) ? left.split(path.sep).join('/') : left
+  // A program without one is looked for among those of the system.
+  return key === 'command' && ours && !said.includes('/') ? `./${said}` : said
 }
 
 /** What tells one element of a list from the others when their content is not the same. */

@@ -36,6 +36,9 @@ describe('searchSpecs', () => {
   it('ignores case and diacritics but keeps ranges on the original text', () => {
     const [hit] = searchSpecs([spec(1, { title: 'Revisión de la API' })], 'revision de')
     expect(hit.snippet!.text.slice(...hit.snippet!.ranges[0])).toBe('Revisión de')
+    // An agent writes the curly apostrophe; who searches types the one of the keyboard.
+    const [curly] = searchSpecs([spec(1, { title: 'Repenser l’accueil' })], "l'accueil")
+    expect(curly.snippet!.text.slice(...curly.snippet!.ranges[0])).toBe('l’accueil')
   })
 
   it('matches a bare number or #number as a spec id', () => {

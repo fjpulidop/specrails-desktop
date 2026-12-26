@@ -1,37 +1,22 @@
 import { getDetectionSnapshot, type DetectionSnapshot } from '../../../provider-detection'
-import { getAdapter, hasAdapter, listAdapters } from '../../../providers'
+import { listAdapters } from '../../../providers'
 import { isLocalAdapter } from '../../../providers/local-adapter'
-import { resolvePriceEntry } from '../../accounting/runtime/pricing'
 import { getModelsForProvider } from '../../specs/runtime/spec-models'
 import type { PresetProviderCandidate } from '../domain'
 
 /**
- * The machine's providers as the preset chooser sees them: usable/auth state
- * from the app-level detection snapshot, models and their rate-card price from
- * the provider catalog. Local engines carry their discovered models and no price.
+ * The machine's providers as the preset chooser sees them: usable/auth state from the app-level
+ * detection snapshot, and the model each one starts with (a local engine, the first it has).
  */
 function presetCandidates(snapshot: DetectionSnapshot): PresetProviderCandidate[] {
-  const candidates: PresetProviderCandidate[] = []
-  for (const adapter of listAdapters()) {
+  return listAdapters().flatMap((adapter) => {
     const row = snapshot.providers[adapter.id]
-    if (!row || !hasAdapter(adapter.id)) continue
+    if (!row) return []
     const local = isLocalAdapter(adapter)
-    const models = local
-      ? (row.models ?? []).map((value) => ({ value, priceUsdPer1M: null }))
-      : getModelsForProvider(adapter.id).map(({ value }) => {
-          const price = resolvePriceEntry(adapter.id, value)
-          return { value, priceUsdPer1M: price ? price.inputPer1M + price.outputPer1M : null }
-        })
-    candidates.push({
-      id: adapter.id,
-      local,
-      usable: row.usable === true,
-      authState: row.authState,
-      defaultModel: getAdapter(adapter.id).defaultModel(),
-      models,
-    })
-  }
-  return candidates
+    const value = (local ? row.models?.[0] : undefined) ?? adapter.defaultModel()
+    const label = getModelsForProvider(adapter.id).find((model) => model.value === value)?.label ?? value
+    return [{ id: adapter.id, local, usable: row.usable === true, authState: row.authState, model: { value, label } }]
+  })
 }
 
 export async function loadPresetCandidates(refresh = false): Promise<PresetProviderCandidate[]> {

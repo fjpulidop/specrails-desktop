@@ -4,7 +4,7 @@ Uma Spec é o acordo para uma alteração: o problema, o resultado e os critéri
 
 ## De onde vem uma Spec
 
-Cada Spec nasce de uma conversa. **Nova spec** no Quadro (**⌘↵**) abre uma missão nova no projeto; o agente define consigo o [Intent](../missions/2-from-intent-to-spec.md) e você guarda-o. Um Intent que ainda está a ser definido já aparece no Quadro.
+Cada Spec nasce de uma conversa. **Nova Spec** no Quadro (**⌘↵**) abre uma missão nova no projeto; o agente escreve o [Intent](../missions/2-from-intent-to-spec.md), e o seu sim guarda-o. Um Intent que espera pelo seu sim já aparece no Quadro.
 
 ## O seu estado
 
@@ -12,7 +12,7 @@ Cada cartão mostra o estado da sua Spec:
 
 | Estado | O que significa |
 | --- | --- |
-| **Intent** | Ainda está a ser definida |
+| **Intent** | Espera pelo seu sim |
 | **Guardada** | Pronta para construir |
 | **Em construção** | Um agente constrói-a, consigo ou **Num rail** |
 | **Parada** | Construída sozinha, parou; o cartão diz que regra a parou |
@@ -38,4 +38,4 @@ Para agir sobre várias Specs de uma vez, selecione-as com `x`, Ctrl/Cmd+clique 
 
 Apagar ou mudar a etiqueta de uma Spec acontece de imediato, sem confirmação. Aparece uma mensagem **Desfazer** durante alguns segundos, e **Cmd/Ctrl+Z** faz o mesmo.
 
-Uma Spec ou missão apagada fica em **Definições do projeto ▸ Eliminados recentemente** durante 30 dias. Aí pode restaurá-la ou apagá-la de vez. Apagar não é descartar: uma Spec descartada continua no Quadro, com o seu trabalho.
+Uma Spec ou missão apagada fica em **Definições do projeto ▸ Eliminados recentemente** durante 30 dias. Aí pode restaurá-la ou apagá-la de vez. Se apagar uma Spec que está em construção, a construção para. A sua cadeia continua sem ela e volta a tê-la no seu lugar se a restaurar. Apagar não é descartar: uma Spec descartada continua no Quadro, com o seu trabalho.

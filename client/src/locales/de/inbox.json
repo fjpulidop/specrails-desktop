@@ -6,7 +6,7 @@
   "loading": "Projekte werden geprüft …",
   "empty": {
     "title": "Nichts offen",
-    "description": "Hier erscheinen aus allen Projekten Specs, die stoppen oder auf dein Wort warten, wartende Ketten und erreichte Limits."
+    "description": "Hier erscheinen aus allen Projekten Intents und Specs, die auf dein Wort warten, Specs, die stoppen, wartende Ketten und erreichte Limits."
   },
   "error": {
     "title": "Die Liste „Offen“ konnte nicht geladen werden",
@@ -18,21 +18,39 @@
     "capReached": "Arbeit pausiert",
     "stopped": "Spec gestoppt",
     "amendment": "Änderung eines Kriteriums angefragt",
+    "intentWord": "Ein Intent wartet auf dein Wort",
+    "planWord": "Ein Plan wartet auf dein Wort",
+    "intentLapsed": "Mit deinem Ja ging es nicht weiter",
+    "start": "Konnte nicht starten",
+    "intentAsks_one": "Eine Frage wartet auf dich",
+    "intentAsks_other": "{{count}} Fragen warten auf dich",
     "deliveryWord": "Bereit: wartet auf dein Wort",
     "deliveryFindings": "Review-Befunde blockieren noch",
-    "chainStopped": "Kette wartet auf einen gestoppten Spec",
-    "chainHeld": "Kette angehalten"
+    "chainStopped": "Kette wartet auf eine gestoppte Spec",
+    "chainHeld": "Kette angehalten",
+    "finished": "Plan fertig",
+    "abandoned": "Niemand baut mehr daran"
   },
   "actions": {
     "open": "Öffnen",
-    "retry": "Wiederholen",
+    "retry": "Erneut versuchen",
     "raiseCap": "Limit erhöhen",
     "openMission": "Mission öffnen",
+    "openIntent": "Intent öffnen",
+    "openPlan": "Plan öffnen",
     "openSpec": "Spec öffnen",
     "openChain": "Kette öffnen"
   },
   "working": "Läuft …",
   "rowLabel": "{{action}}: {{title}}",
+  "abandoned": "{{computer}} hat daran gebaut und ist keiner deiner Computer mehr. Du kannst hier weitermachen.",
+  "lapsed": {
+    "changed": "Er hat sich seitdem geändert. Lies ihn noch einmal und entscheide dann",
+    "marks": "Auto Check würde noch etwas ändern",
+    "unread": "Er konnte nicht gelesen werden. Sag noch einmal Ja, damit er erneut gelesen wird",
+    "decide": "Vor dem Start ist noch etwas zu entscheiden",
+    "building": "Seine Mission baut gerade eine andere Spec"
+  },
   "snooze": {
     "hour": "1 Stunde zurückstellen",
     "tomorrow": "Bis morgen zurückstellen"
@@ -67,9 +85,9 @@
         "month": "Monatslimit des Projekts erreicht"
       },
       "desktop": {
-        "day": "Globales Tageslimit erreicht",
-        "week": "Globales Wochenlimit erreicht",
-        "month": "Globales Monatslimit erreicht"
+        "day": "App-weites Tageslimit erreicht",
+        "week": "App-weites Wochenlimit erreicht",
+        "month": "App-weites Monatslimit erreicht"
       }
     },
     "detail": "{{spent}} von {{budget}} ausgegeben"
@@ -85,7 +103,8 @@
   "attempt": "Versuch {{number}}",
   "chain": {
     "progress": "Rail {{done}} von {{total}} fertig",
-    "specs": "{{done}} von {{total}} Specs erledigt"
+    "specs": "{{done}} von {{total}} Specs erledigt",
+    "unmerged": "noch nicht gemergt"
   },
   "missionCard": {
     "networkWait": "Verbindung verloren · wartet auf dich"

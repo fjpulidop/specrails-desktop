@@ -9,9 +9,12 @@ import { useCloud } from '../hooks/useCloud'
 import { useCloudAction } from '../hooks/useCloudAction'
 import { useProjectFollowsProfile } from '../hooks/useShownProjects'
 import { useSignIn } from '../hooks/useSignIn'
+import { openPrivacyNotice } from '../lib/account'
 import { cloudApi } from '../lib/cloud-api'
-import { profileName, syncWords } from '../lib/cloud-words'
+import { openingWords, profileName, syncWords } from '../lib/cloud-words'
+import { openingDialog } from '../lib/opening-dialog'
 import { conflictsOfProfile, needsAttention, shownProfile, waitingComputers } from '../lib/profile-projects'
+import { ProfileOpeningHost } from './ProfileOpening'
 
 const NameDialog = lazy(() => import('./NameDialog').then((module) => ({ default: module.NameDialog })))
 
@@ -70,6 +73,7 @@ export function ProfileMenu() {
     if (await run('create', async () => cloudApi.setActive((await cloudApi.createProfile(value)).id))) setNaming(false)
   }
   const waiting = waitingComputers(cloud)[0]
+  const { opening } = cloud, whole = opening && cloud.profiles.find(({ id }) => id === opening.profileId)
   const toSettle = waiting ? t('menu.computerWaiting', { computer: waiting.name }) : cloud.conflicts.length ? t('menu.conflicts', { count: cloud.conflicts.length }) : undefined
 
   return (
@@ -105,11 +109,15 @@ export function ProfileMenu() {
           {cloud.session === 'out' && (signIn.waiting
             ? <Action icon={LogIn} label={t('account.waitingBrowser')} hint={t('account.openAgain')} onSelect={signIn.signIn} disabled={signIn.busy} testId="profile-sign-in-waiting" />
             : <Action icon={LogIn} label={t('account.signIn')} hint={cloud.signInError ? t(`account.failed.${cloud.signInError}`) : t('menu.signInHint')} onSelect={signIn.signIn} disabled={signIn.busy} testId="profile-sign-in" />)}
+          {cloud.session === 'out' && <DropdownMenuItem onSelect={() => void openPrivacyNotice(t)} className="shrink-0 pl-[1.875rem] text-caption text-muted-foreground" data-testid="profile-privacy">{t('account.privacy')}</DropdownMenuItem>}
           {cloud.session === 'waiting' && <Action label={t('entry.title')} hint={t('menu.waitingHint')} onSelect={() => openAppSettings('profiles')} testId="profile-waiting" />}
+          {/* The way back to it also with the sidebar folded. */}
+          {opening && whole && <Action label={openingWords(t, opening, profileName(t, whole))} onSelect={() => openingDialog.show(whole.id)} testId="profile-opening" />}
           {cloud.session === 'in' && <Action label={t('menu.new')} onSelect={() => setNaming(true)} disabled={busy !== null} testId="profile-new" />}
-          {cloud.session === 'in' && <Action label={t('menu.manage')} hint={toSettle} onSelect={() => openAppSettings('profiles')} testId="profile-manage" />}
+          {(cloud.session === 'in' || cloud.conflicts.length > 0) && <Action label={t('menu.manage')} hint={toSettle} onSelect={() => openAppSettings('profiles')} testId="profile-manage" />}
         </DropdownMenuContent>
       </DropdownMenu>
+      <ProfileOpeningHost />
       {naming && (
         <Suspense fallback={null}>
           <NameDialog open onOpenChange={setNaming} title={t('profiles.new.title')} description={t('profiles.new.body')} label={t('profiles.new.label')} confirmLabel={t('profiles.new.confirm')} busy={busy === 'create'} onSubmit={(value) => void create(value)} />

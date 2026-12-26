@@ -4,15 +4,18 @@ import { MissionPaneLayoutMenu } from './MissionPaneLayoutMenu'
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { motion, AnimatePresence } from 'motion/react'
-import { MoreVertical, Pencil, Copy, Check, ChevronRight, Trash2, Heart, Download, X, SlidersHorizontal, SquareTerminal } from 'lucide-react'
+import { MoreVertical, Pencil, Copy, Check, ChevronRight, GitFork, Trash2, Heart, Download, X, SlidersHorizontal, SquareTerminal } from 'lucide-react'
 import { useMissionTerminalActions } from './MissionTerminalTabs'
 import { MissionPlanReminderPanel } from './MissionPlanReminderPanel'
 import { toast } from 'sonner'
 import { useAgentChat } from '../context/AgentChatContext'
 import { useStreamingConversationIds } from '../hooks/useAgentLive'
+import { useForkMission } from '../hooks/useForkMission'
 import { useDesktop } from '../../../hooks/useDesktop'
 import { cn } from '../../../lib/utils'
 import type { AgentConversation, AgentMessage } from '../lib/agent-api'
+import { endWords, turnRowOf, workText, type Translate } from '../lib/turn-work'
+import { automaticTurnKey } from './AgentAutomaticTurn'
 
 import { notifyError } from '../../../lib/notify-error'
 import { MissionTabControls, useMissionPaneTabbed } from './MissionTabControls'
@@ -28,36 +31,37 @@ type TranscriptOptions = {
 
 type TranscriptConversation = Pick<AgentConversation, 'id' | 'title'>
 
-function roleLabel(role: string): string {
-  if (!role) return 'Unknown'
-  return role.charAt(0).toUpperCase() + role.slice(1)
-}
-
 export function formatMissionTranscript(
   active: TranscriptConversation,
   messages: AgentMessage[],
-  project?: TranscriptProject | null,
+  project: TranscriptProject | null | undefined,
+  t: Translate,
   options?: TranscriptOptions,
 ): string {
-  const title = active.title?.trim() || 'Untitled mission'
-  const exportedAt = options?.exportedAt ?? new Date().toISOString()
+  const labelled = (key: string, value = '') => t('common:labelled', { label: t(`header.transcript.${key}`), value }).trim()
   const lines = [
-    `Mission: ${title}`,
-    `Mission ID: ${active.id}`,
+    labelled('mission', active.title?.trim() || t('header.untitled')),
+    labelled('id', active.id),
   ]
 
-  if (project?.name) lines.push(`Project: ${project.name}`)
-  if (project?.path) lines.push(`Project path: ${project.path}`)
-  lines.push(`Exported at: ${exportedAt}`, '', 'Messages:')
+  if (project?.name) lines.push(labelled('project', project.name))
+  if (project?.path) lines.push(labelled('path', project.path))
+  lines.push(labelled('exported', options?.exportedAt ?? new Date().toISOString()), '', labelled('messages'))
 
   if (messages.length === 0) {
-    lines.push('No messages loaded.')
+    lines.push(t('header.transcript.none'))
     return lines.join('\n')
   }
 
   messages.forEach((message, index) => {
     if (index > 0) lines.push('')
-    lines.push(`[${message.created_at}] ${roleLabel(message.role)}`, message.content)
+    // As it reads on the screen: the work between two messages in words, and what Specrails says under its own name.
+    const row = turnRowOf(message)
+    const isAgent = message.role === 'assistant' || row?.kind === 'turn-work'
+    const isPerson = message.role === 'user' && !automaticTurnKey(message)
+    const who = isAgent ? t('message.agent') : isPerson ? t('message.you') : 'Specrails'
+    const text = !row ? message.content : row.kind === 'turn-work' ? workText(row, t) : [endWords(row, t), row.detail].filter(Boolean).join('\n')
+    lines.push(`[${message.created_at}] ${who}`, text)
   })
 
   return lines.join('\n')
@@ -87,6 +91,7 @@ export function AgentConversationHeader() {
   const { t } = useTranslation('agent')
   const { active, messages, renameConversation, deleteConversation, startNewConversation, favoriteConversationIds, toggleFavoriteConversation, draftPinnedProjectId, materializeDraftConversation } = useAgentChat()
   const streamingConversationIds = useStreamingConversationIds()
+  const fork = useForkMission()
   const { projects } = useDesktop()
   const [menuOpen, setMenuOpen] = useState(false)
   const [editing, setEditing] = useState(false)
@@ -134,12 +139,17 @@ export function AgentConversationHeader() {
   const menuTriggerRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   const focusableMenuItems = () => Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled])') ?? [])
+  const wasMenuOpen = useRef(false)
   useEffect(() => {
+    const hasClosed = wasMenuOpen.current && !menuOpen
+    wasMenuOpen.current = menuOpen
     if (menuOpen) {
       // AnimatePresence mounts the menu on the next frame.
       const id = requestAnimationFrame(() => focusableMenuItems()[0]?.focus())
       return () => cancelAnimationFrame(id)
     }
+    // Not on mounting: a page that opens has nobody's focus to give back.
+    if (!hasClosed) return
     if (document.activeElement === document.body || menuRef.current?.contains(document.activeElement)) menuTriggerRef.current?.focus()
   }, [menuOpen])
   const onMenuKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -196,7 +206,7 @@ export function AgentConversationHeader() {
     if (!active) return
     setMenuOpen(false)
     try {
-      await navigator.clipboard.writeText(formatMissionTranscript(active, messages, project))
+      await navigator.clipboard.writeText(formatMissionTranscript(active, messages, project, t))
       setCopied('transcript')
       toast.success(t('header.copyTranscriptSuccess', { defaultValue: 'Transcript copied' }))
       setTimeout(() => setCopied((c) => (c === 'transcript' ? null : c)), 1400)
@@ -209,7 +219,7 @@ export function AgentConversationHeader() {
     if (!active) return
     setMenuOpen(false)
     try {
-      const transcript = formatMissionTranscript(active, messages, project)
+      const transcript = formatMissionTranscript(active, messages, project, t)
       const blob = new Blob([transcript], { type: 'text/plain;charset=utf-8' })
       const objectUrl = URL.createObjectURL(blob)
       const anchor = document.createElement('a')
@@ -353,7 +363,7 @@ export function AgentConversationHeader() {
               // the "+ New Mission" screen, cancel drops back to the menu.
               <div className="p-2" data-testid="agent-conv-delete-confirm">
                 <p className="px-1 pb-2.5 text-xs leading-relaxed text-muted-foreground">
-                  {t('header.deleteConfirm')}
+                  {t('mission.deleteLiveConfirm')}
                 </p>
                 <div className="flex gap-1.5">
                   <button
@@ -409,12 +419,25 @@ export function AgentConversationHeader() {
               data-testid="agent-conv-delete"
               // Idle missions delete at once (Undo restores them); a mission with a
               // turn in flight still asks first, because stopping that turn can't be undone.
-              onClick={() => { if (active && streamingConversationIds.has(active.id)) setConfirmingDelete(true); else void doDelete() }}
+              onClick={() => { if (active && !active.elsewhere && streamingConversationIds.has(active.id)) setConfirmingDelete(true); else void doDelete() }}
               className="group/del flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm text-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
             >
               <Trash2 className="h-3.5 w-3.5 shrink-0 text-muted-foreground group-hover/del:text-destructive" />
               {t('header.delete')}
             </button>
+
+            {active.elsewhere && (
+              <button
+                type="button"
+                role="menuitem"
+                data-testid="agent-conv-fork"
+                onClick={() => { setMenuOpen(false); void fork(active.id) }}
+                className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm text-foreground transition-colors hover:bg-surface/80"
+              >
+                <GitFork className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                {t('header.fork')}
+              </button>
+            )}
 
             <div className="my-1 h-px bg-border/50" />
 
@@ -442,8 +465,8 @@ export function AgentConversationHeader() {
               <Download className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
               <span className="min-w-0 flex-1 truncate text-left">{t('header.exportTranscript', { defaultValue: 'Export transcript (.txt)' })}</span>
             </button>
-            {/* Power users only: nothing here is needed for the defaults to work. */}
-            <button
+            {/* Power users only: nothing here is needed for the defaults to work. The computer that has the mission sets it. */}
+            {!active.elsewhere && <button
               type="button"
               role="menuitem"
               data-testid="agent-conv-advanced"
@@ -453,7 +476,7 @@ export function AgentConversationHeader() {
               <SlidersHorizontal className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
               <span className="min-w-0 flex-1 truncate text-left">{t('autonomy.menu')}</span>
               <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-            </button>
+            </button>}
             </>}
 
             {menuItems.map((item) =>

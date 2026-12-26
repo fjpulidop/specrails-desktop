@@ -1,9 +1,11 @@
 import { randomUUID } from 'crypto'
 import type { DbInstance } from '../../../db'
+import { missionElsewhere, type MissionElsewhere } from './mission-home'
 import { parseContextUsageSnapshot, type ContextUsageSnapshot } from './conversation-context-usage'
+import { searchIndexLeft } from './search-index'
 import {
   FALLBACK_SCAN_ROWS, MARK_END, MARK_START, TRIGRAM_MIN_CHARS,
-  foldSearchText, ftsPhrase, parseMarkedSnippet, windowMarked, type SearchSnippet,
+  foldSearchText, ftsPhrase, parseMarkedSnippet, typedMarks, windowMarked, type SearchSnippet,
 } from '../../../util/search-snippet'
 
 export { foldSearchText }
@@ -45,6 +47,8 @@ export interface AgentConversation {
   origin?: 'mcp'
   /** The MCP client's name (e.g. "claude-code") when `origin` is `mcp`. */
   origin_client?: string
+  /** Another computer of the person has it (migration 54): here it can only be read until it is continued here. */
+  elsewhere?: MissionElsewhere
   created_at: string
   updated_at: string
 }
@@ -62,6 +66,8 @@ export interface AgentMessage {
   content: string
   /** Attachment ids carried by this (user) turn; [] for text-only turns. */
   attachment_ids: string[]
+  /** The names of the files it had on the computer it was written on (migration 54). They are only there. */
+  remote_files?: string[]
   /** Structured refs selected in the composer; [] when the turn has none. */
   context_refs: AgentMessageContextRef[]
   /** Decisions the user took on cards inside this message, one per proposal
@@ -73,6 +79,8 @@ export interface AgentMessage {
   turn_origin?: 'user' | 'subagent' | 'system'
   /** `mcp`: the person wrote it from an external MCP client (migration 42). */
   surface?: 'mcp'
+  /** The id of the other computer, or of the phone, where the person wrote it: it came as an order. */
+  by_order?: string
   created_at: string
 }
 
@@ -132,6 +140,8 @@ interface AgentMessageRaw {
   core_turn_id?: string | null
   turn_origin?: string | null
   surface?: string | null
+  by_order?: string | null
+  remote_files?: string | null
   created_at: string
 }
 
@@ -157,7 +167,8 @@ function isContextRef(value: unknown): value is AgentMessageContextRef {
 }
 
 function mapMessage(row: AgentMessageRaw): AgentMessage {
-  const ids = parseJsonArray(row.attachment_ids, (x): x is string => typeof x === 'string')
+  const isText = (x: unknown): x is string => typeof x === 'string'
+  const ids = parseJsonArray(row.attachment_ids, isText), remoteFiles = parseJsonArray(row.remote_files, isText)
   return {
     ...(row.source_message_id ? { source_message_id: row.source_message_id } : {}),
     ...(row.source_delivery_status ? { delivery_status: row.source_delivery_status } : {}),
@@ -166,11 +177,13 @@ function mapMessage(row: AgentMessageRaw): AgentMessage {
     role: row.role,
     content: row.content,
     attachment_ids: ids,
+    ...(remoteFiles.length ? { remote_files: remoteFiles } : {}),
     context_refs: parseJsonArray(row.context_refs, isContextRef),
     intents: parseIntents(row.intent),
     ...(row.core_turn_id ? { core_turn_id: row.core_turn_id } : {}),
     ...(row.turn_origin === 'user' || row.turn_origin === 'subagent' || row.turn_origin === 'system' ? { turn_origin: row.turn_origin } : {}),
     ...(row.surface === 'mcp' ? { surface: 'mcp' as const } : {}),
+    ...(row.by_order ? { by_order: row.by_order } : {}),
     created_at: row.created_at,
   }
 }
@@ -239,15 +252,20 @@ interface AgentConversationRaw {
   origin_client?: string | null
   /** Written by an older version (helper roles of a mission); the column stays and is not read. */
   role_routing?: string | null
+  /** For whoever keeps a copy of it (migration 60). */
+  changes?: number
+  home_computer?: string | null
+  home_working_since?: string | null
   created_at: string
   updated_at: string
 }
 
 function mapConversation(row: AgentConversationRaw | undefined): AgentConversation | undefined {
   if (!row) return undefined
-  const { archived_at, favorited_at, fork_source, context_usage, origin, origin_client, role_routing: _unread, tier_level: _level, ...fields } = row
+  const { archived_at, favorited_at, fork_source, context_usage, origin, origin_client, role_routing: _unread, tier_level: _level, changes: _changes, home_computer, home_working_since, ...fields } = row
+  const elsewhere = missionElsewhere({ home_computer, home_working_since })
   const contextUsage = parseContextUsageSnapshot(context_usage)
-  return { ...fields, ...(fork_source ? { forkSource: JSON.parse(fork_source) as AgentForkSource } : {}), archivedAt: archived_at, favorite: favorited_at != null, ...(contextUsage ? { contextUsage } : {}), ...(origin === 'mcp' ? { origin: 'mcp' as const, ...(origin_client ? { origin_client } : {}) } : {}) }
+  return { ...fields, ...(fork_source ? { forkSource: JSON.parse(fork_source) as AgentForkSource } : {}), archivedAt: archived_at, favorite: favorited_at != null, ...(contextUsage ? { contextUsage } : {}), ...(origin === 'mcp' ? { origin: 'mcp' as const, ...(origin_client ? { origin_client } : {}) } : {}), ...(elsewhere ? { elsewhere } : {}) }
 }
 
 /**
@@ -260,16 +278,22 @@ export function setAgentConversationContextUsage(db: DbInstance, id: string, sna
   return db.prepare('UPDATE agent_conversations SET context_usage = ? WHERE id = ? AND context_usage IS NOT ?').run(value, id, value).changes > 0
 }
 
+/** Forget the provider session: the next turn starts a new one. Unlike {@link updateAgentConversation}, it is not activity of the mission. */
+export function clearAgentConversationSession(db: DbInstance, id: string): void {
+  db.prepare('UPDATE agent_conversations SET session_id = NULL WHERE id = ? AND session_id IS NOT NULL').run(id)
+}
+
 /**
  * An MCP client's log mission for a project ("MCP · <client>", Home for none) that is still in use
  * (not archived or deleted), newest first: a reconnecting client keeps logging there instead of
- * opening another one. A log mission the person renamed is theirs and is not reused.
+ * opening another one. A log mission the person renamed is theirs and is not reused, and one that
+ * another computer has can only be read here.
  */
 export function findMcpLogMission(db: DbInstance, client: string, title: string, projectId: string | null): AgentConversation | undefined {
-  return mapConversation(db.prepare(
+  return (db.prepare(
     `SELECT * FROM agent_conversations WHERE origin = 'mcp' AND origin_client = ? AND title = ? AND pinned_project_id IS ?
-       AND deleted_at IS NULL AND archived_at IS NULL ORDER BY updated_at DESC LIMIT 1`,
-  ).get(client, title, projectId) as AgentConversationRaw | undefined)
+       AND deleted_at IS NULL AND archived_at IS NULL ORDER BY updated_at DESC`,
+  ).all(client, title, projectId) as AgentConversationRaw[]).map((row) => mapConversation(row)!).find((mission) => !mission.elsewhere)
 }
 
 export function createAgentConversation(
@@ -300,13 +324,14 @@ export function getAgentConversation(db: DbInstance, id: string): AgentConversat
   )
 }
 
+/** The newest first. `limit`: of the ones of this computer, and as many of the ones another one has, so that what is done there never pushes out what is done here. */
 export function listAgentConversations(db: DbInstance, opts: { archiveScope?: ArchiveScope; limit?: number } | number = {}): AgentConversation[] {
   const { archiveScope = 'active', limit = 100 } = typeof opts === 'number' ? { limit: opts } : opts
   const archivePredicate = archiveScope === 'all' ? '' : archiveScope === 'archived' ? ' AND archived_at IS NOT NULL' : ' AND archived_at IS NULL'
   return (
     db
-      .prepare(`SELECT * FROM agent_conversations WHERE deleted_at IS NULL${archivePredicate} ORDER BY updated_at DESC LIMIT ?`)
-      .all(limit) as AgentConversationRaw[]
+      .prepare(['IS NULL', 'IS NOT NULL'].map((home) => `SELECT * FROM (SELECT * FROM agent_conversations WHERE home_computer ${home} AND deleted_at IS NULL${archivePredicate} ORDER BY updated_at DESC LIMIT ?)`).join(' UNION ALL ') + ' ORDER BY updated_at DESC')
+      .all(limit, limit) as AgentConversationRaw[]
   ).map((r) => mapConversation(r)!)
 }
 
@@ -402,9 +427,18 @@ export function markAgentMessageSurface(db: DbInstance, messageId: string, surfa
   db.prepare('UPDATE agent_messages SET surface = ? WHERE id = ?').run(surface, messageId)
 }
 
+/** The clock of the database, with milliseconds: two rows of the same second keep their order. */
+const ROW_NOW = "strftime('%Y-%m-%d %H:%M:%f', 'now')"
+/** A time as the rows keep it; now, when it is not one. */
+const rowTime = (iso: string): string => new Date(Date.parse(iso) || Date.now()).toISOString().slice(0, 23).replace('T', ' ')
+
 export function addAgentMessage(
   db: DbInstance,
   input: {
+    /** The one it always has, for a row that can be written more than once: the next times change its content, the files it is given, and nothing else. */
+    id?: string
+    /** When it began and ended (ISO), for a row that is written after the fact. */
+    span?: { startedAt: string; endedAt: string }
     conversationId: string
     role: AgentMessageRole
     content: string
@@ -414,29 +448,35 @@ export function addAgentMessage(
     turnOrigin?: 'user' | 'subagent' | 'system'
     /** The Core session turn this message settles (anchors its sub-agents). */
     coreTurnId?: string
+    /** The other computer, or the phone, where the person wrote it. */
+    byOrder?: string
   },
 ): AgentMessage {
-  const id = randomUUID()
+  const id = input.id ?? randomUUID()
   const attachmentIds = input.attachmentIds && input.attachmentIds.length ? JSON.stringify(input.attachmentIds) : null
   const contextRefs = input.contextRefs && input.contextRefs.length ? JSON.stringify(input.contextRefs) : null
-  db.prepare(
-    'INSERT INTO agent_messages (id, conversation_id, role, content, attachment_ids, context_refs, turn_origin, core_turn_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-  ).run(id, input.conversationId, input.role, input.content, attachmentIds, contextRefs, input.turnOrigin ?? null, input.coreTurnId ?? null)
-  // Touch the parent so the list stays ordered by latest activity.
-  db.prepare("UPDATE agent_conversations SET updated_at = datetime('now') WHERE id = ?").run(input.conversationId)
+  db.prepare(`INSERT INTO agent_messages (id, conversation_id, role, content, attachment_ids, context_refs, turn_origin, core_turn_id, by_order, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, ${ROW_NOW})) ON CONFLICT(id) DO UPDATE SET content = excluded.content, attachment_ids = COALESCE(excluded.attachment_ids, attachment_ids)`)
+    .run(id, input.conversationId, input.role, input.content, attachmentIds, contextRefs, input.turnOrigin ?? null, input.coreTurnId ?? null, input.byOrder ?? null, input.span ? rowTime(input.span.startedAt) : null)
+  // Touch the parent so the list stays ordered by latest activity: what is written after the fact does not move it up.
+  if (input.span) {
+    const activeAt = rowTime(input.span.endedAt).slice(0, 19)
+    db.prepare('UPDATE agent_conversations SET updated_at = ? WHERE id = ? AND updated_at < ?').run(activeAt, input.conversationId, activeAt)
+  } else db.prepare("UPDATE agent_conversations SET updated_at = datetime('now') WHERE id = ?").run(input.conversationId)
   return mapMessage(db.prepare('SELECT * FROM agent_messages WHERE id = ?').get(id) as AgentMessageRaw)
 }
 
 /** Caller owns the snapshot transaction and attachment rollback. Never copy input
- * admission rows or Core turn/session IDs: inherited history cannot replay work. */
+ * admission rows or Core session IDs: inherited history cannot replay work. The
+ * turn of a message is copied to tell which of them are one answer. */
 export function copyAgentHistory(db: DbInstance, targetId: string, messages: readonly AgentMessage[]): void {
   const insert = db.prepare(`INSERT INTO agent_messages
-    (id, conversation_id, role, content, attachment_ids, context_refs, intent, created_at, source_message_id, source_delivery_status)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    (id, conversation_id, role, content, attachment_ids, context_refs, intent, created_at, source_message_id, source_delivery_status, remote_files, by_order, turn_origin, core_turn_id)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
   for (const message of messages) {
     insert.run(randomUUID(), targetId, message.role, message.content,
       JSON.stringify(message.attachment_ids), JSON.stringify(message.context_refs),
-      JSON.stringify(message.intents), message.created_at, message.id, message.delivery_status ?? null)
+      JSON.stringify(message.intents), message.created_at, message.id, message.delivery_status ?? null, message.remote_files ? JSON.stringify(message.remote_files) : null, message.by_order ?? null, message.turn_origin ?? null, message.core_turn_id ?? null)
   }
 }
 
@@ -446,6 +486,16 @@ export function listAgentMessages(db: DbInstance, conversationId: string): Agent
       .prepare('SELECT * FROM agent_messages WHERE conversation_id = ? ORDER BY created_at ASC, rowid ASC')
       .all(conversationId) as AgentMessageRaw[]
   ).map(mapMessage)
+}
+
+/** The last thing said in a conversation, by the person or by the agent. */
+export function lastSaidId(db: DbInstance, conversationId: string): string | undefined {
+  return db.prepare("SELECT id FROM agent_messages WHERE conversation_id = ? AND role <> 'system' ORDER BY created_at DESC, rowid DESC LIMIT 1").pluck().get(conversationId) as string | undefined
+}
+
+/** The last things the agent of a conversation said, the newest first. */
+export function lastSaidByAgent(db: DbInstance, conversationId: string, limit: number): string[] {
+  return db.prepare("SELECT content FROM agent_messages WHERE conversation_id = ? AND role = 'assistant' ORDER BY created_at DESC, rowid DESC LIMIT ?").pluck().all(conversationId, limit) as string[]
 }
 
 /**
@@ -535,8 +585,18 @@ function contentHitsFts(db: DbInstance, query: string, limit: number): ContentHi
     .all(MARK_START, MARK_END, ftsPhrase(query), limit) as ContentHitRow[]
 }
 
+/** Any one character stands for an apostrophe, so that either finds the other. */
+const likeQuery = (query: string): string => `%${typedMarks(query).replace(/[\\%_]/g, (c) => `\\${c}`).replace(/'/g, '_')}%`
+
+function markedHit(row: { conversation_id: string; message_id: string; content: string }, query: string): ContentHitRow {
+  const needle = typedMarks(query).toLowerCase(), at = typedMarks(row.content).toLowerCase().indexOf(needle)
+  const marked = at < 0
+    ? row.content
+    : row.content.slice(0, at) + MARK_START + row.content.slice(at, at + needle.length) + MARK_END + row.content.slice(at + needle.length)
+  return { conversation_id: row.conversation_id, message_id: row.message_id, marked }
+}
+
 function contentHitsSubstring(db: DbInstance, query: string, limit: number): ContentHitRow[] {
-  const escaped = query.replace(/[\\%_]/g, (c) => `\\${c}`)
   const rows = db
     .prepare(
       `SELECT conversation_id, id AS message_id, content
@@ -545,21 +605,42 @@ function contentHitsSubstring(db: DbInstance, query: string, limit: number): Con
        ORDER BY created_at DESC, rowid DESC
        LIMIT ?`,
     )
-    .all(`%${escaped}%`, FALLBACK_SCAN_ROWS) as Array<{ conversation_id: string; message_id: string; content: string }>
+    .all(likeQuery(query), FALLBACK_SCAN_ROWS) as Array<{ conversation_id: string; message_id: string; content: string }>
   const seen = new Set<string>()
   const hits: ContentHitRow[] = []
-  const needle = query.toLowerCase()
   for (const row of rows) {
     if (seen.has(row.conversation_id)) continue
     seen.add(row.conversation_id)
-    const at = row.content.toLowerCase().indexOf(needle)
-    const marked = at < 0
-      ? row.content
-      : row.content.slice(0, at) + MARK_START + row.content.slice(at, at + needle.length) + MARK_END + row.content.slice(at + needle.length)
-    hits.push({ conversation_id: row.conversation_id, message_id: row.message_id, marked })
+    hits.push(markedHit(row, query))
     if (hits.length >= limit) break
   }
   return hits
+}
+
+/** How many of the messages that are not in the index are read at a time: a few milliseconds of work. */
+const LEFT_AT_A_TIME = 500
+
+/** What is said in the messages that are not in the index yet, from the newest back, a few at a time. */
+async function contentHitsLeft(db: DbInstance, query: string, limit: number, signal?: AbortSignal): Promise<ContentHitRow[]> {
+  const hits = new Map<string, ContentHitRow>()
+  let from = searchIndexLeft(db)
+  while (from !== null && hits.size < limit) {
+    const rows = db
+      .prepare(
+        `SELECT rowid AS at, conversation_id, id AS message_id,
+                CASE WHEN role IN ('user', 'assistant') AND content LIKE ? ESCAPE '\\' THEN content END AS content
+         FROM agent_messages WHERE rowid <= ? ORDER BY rowid DESC LIMIT ?`,
+      )
+      .all(likeQuery(query), from, LEFT_AT_A_TIME) as Array<{ at: number; conversation_id: string; message_id: string; content: string | null }>
+    for (const { content, ...row } of rows) if (content !== null && !hits.has(row.conversation_id)) hits.set(row.conversation_id, markedHit({ ...row, content }, query))
+    if (rows.length < LEFT_AT_A_TIME) break
+    await new Promise<void>((resolve) => { setImmediate(resolve) })
+    if (signal?.aborted || !db.open) break
+    // The ones that went into the index meanwhile are found there.
+    const left = searchIndexLeft(db)
+    from = left === null ? null : Math.min(left, rows[rows.length - 1].at - 1)
+  }
+  return [...hits.values()]
 }
 
 /**
@@ -567,8 +648,9 @@ function contentHitsSubstring(db: DbInstance, query: string, limit: number): Con
  * Returns at most `limit` conversations, one row each: title matches first
  * (newest first), then content matches by relevance. `system` rows (the
  * app-authored PR-decision envelopes) never match. An empty query yields [].
+ * `left`: what was found out of the index, which goes after what is in it.
  */
-export function searchAgentConversations(db: DbInstance, rawQuery: string, limit = MISSION_SEARCH_DEFAULT_LIMIT): MissionSearchHit[] {
+export function searchAgentConversations(db: DbInstance, rawQuery: string, limit = MISSION_SEARCH_DEFAULT_LIMIT, left: ContentHitRow[] = []): MissionSearchHit[] {
   const query = rawQuery.trim()
   if (!query) return []
   const cap = Math.max(1, Math.min(MISSION_SEARCH_MAX_LIMIT, Math.floor(limit)))
@@ -582,9 +664,10 @@ export function searchAgentConversations(db: DbInstance, rawQuery: string, limit
   const titleHits = conversations.filter((c) => c.title && foldSearchText(c.title).includes(folded))
 
   const contentRows = [...query].length >= TRIGRAM_MIN_CHARS
-    ? contentHitsFts(db, query, cap + titleHits.length)
+    ? [...contentHitsFts(db, query, cap + titleHits.length), ...left]
     : contentHitsSubstring(db, query, cap + titleHits.length)
-  const contentById = new Map(contentRows.map((r) => [r.conversation_id, r]))
+  const contentById = new Map<string, ContentHitRow>()
+  for (const row of contentRows) if (!contentById.has(row.conversation_id)) contentById.set(row.conversation_id, row)
 
   const results: MissionSearchHit[] = []
   for (const conversation of titleHits) {
@@ -598,7 +681,7 @@ export function searchAgentConversations(db: DbInstance, rawQuery: string, limit
     if (results.length >= cap) return results
   }
   const titleIds = new Set(titleHits.map((c) => c.id))
-  for (const row of contentRows) {
+  for (const row of contentById.values()) {
     if (titleIds.has(row.conversation_id)) continue
     const conversation = byId.get(row.conversation_id)
     if (!conversation) continue
@@ -606,4 +689,15 @@ export function searchAgentConversations(db: DbInstance, rawQuery: string, limit
     if (results.length >= cap) break
   }
   return results
+}
+
+/**
+ * The same search, complete while the index is being made again too (`fillSearchIndex`): the messages that are not in it yet are read
+ * one by one, which with a lot of them takes seconds, and the app goes on in between. `signal`: nobody waits for it any more.
+ */
+export async function searchMissions(db: DbInstance, rawQuery: string, limit = MISSION_SEARCH_DEFAULT_LIMIT, signal?: AbortSignal): Promise<MissionSearchHit[]> {
+  const query = rawQuery.trim()
+  // One that is too short for the index reads all of them anyway. Of the rest, no answer needs more: the missions found by their title may be there too.
+  const left = [...query].length >= TRIGRAM_MIN_CHARS ? await contentHitsLeft(db, query, 2 * MISSION_SEARCH_MAX_LIMIT, signal) : []
+  return signal?.aborted ? [] : searchAgentConversations(db, query, limit, left)
 }

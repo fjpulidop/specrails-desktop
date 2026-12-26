@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, act, waitFor } from '../../../../test-utils'
 import { getPaletteSurface, resetPaletteSurfaces } from '../../../../lib/palette-bridge'
 
-// Every Spec is born from a conversation: "New spec" starts a mission in the board's project.
+// Every Spec is born from a conversation: "New Spec" starts a mission in the board's project.
 
 const h = vi.hoisted(() => ({ activeId: 'proj-A' as string | null }))
 vi.mock('../../../../hooks/useDesktop', () => ({

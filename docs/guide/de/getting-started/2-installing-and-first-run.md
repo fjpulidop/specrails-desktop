@@ -23,6 +23,8 @@ Installiere mindestens einen unterstützten Anbieter mit seiner eigenen CLI und 
 
 Es gibt kein Konto anzulegen. Specrails öffnet sich in Mission, und eine kurze Tour zeigt dir mit kleinen Karten alles. Auf der ersten Karte wählst du die Sprache und ein helles oder dunkles Aussehen; **Tour überspringen** beendet sie jederzeit.
 
+Sind deine Projekte auf einem anderen Computer schon in einem Cloud-Profil, [füge diesen hinzu](../cloud/1-profiles.md#second-computer).
+
 Wenn du von Claude Code oder Codex kommst, fängt es genauso an: ein Chat mit deinem Repository. Board, Specs und Rails erscheinen, sobald sie nützlich werden, jeweils mit einem einzeiligen Hinweis, wenn du ihnen zum ersten Mal begegnest. Siehe das [Glossar](8-glossary.md), oder wähle **Alles anzeigen** unten in der Seitenleiste, um sie alle sofort zu sehen.
 
 Meldet die Einrichtung eine fehlende Laufzeitumgebung oder ein ausstehendes Update, behebe das in Desktop, bevor du etwas baust. **Einstellungen ▸ Updates ▸ Specrails Core** zeigt die verwendete Core-Version und bietet nach einem unterbrochenen Update **Update abschließen** an; versuche nicht, Core von Hand zu installieren. Bewahre die gemeldete Fehlermeldung auf: Eine leere Ansicht beweist nicht, dass deine Projekte gelöscht wurden.

@@ -6,7 +6,7 @@ Startet ein Agent etwas, das weiterläuft, etwa den Server deiner App, behält S
 
 Klicke in einer Mission neben dem Nachrichtenfeld auf **Prozesse**. Die Liste zeigt, was gerade läuft und was vorher lief. Klicke auf einen Prozess, um seine Logs zu sehen; du kannst sie durchsuchen, die Ansicht anhalten und das Angezeigte kopieren oder herunterladen.
 
-Stellt der Prozess deine App bereit, enthält **App-Adressen** den Link für diesen Computer und, wenn der Agent sie freigegeben hat, den für **Dein Netzwerk**, damit du sie auf dem Smartphone öffnen kannst.
+Stellt der Prozess deine App bereit, enthält **App-Adressen** den Link für diesen Computer und, wenn der Agent sie freigegeben hat, den für **Dein Netzwerk**, damit du sie auf dem Telefon öffnen kannst.
 
 Die Arbeitskopie jeder Spec hat ihren eigenen Portbereich, sodass zwei gleichzeitig gebaute Specs jeweils ihre App starten können, ohne sich in die Quere zu kommen. Siehe [Arbeitskopien und Ports](../building/5-checkouts-and-ports.md#ports).
 

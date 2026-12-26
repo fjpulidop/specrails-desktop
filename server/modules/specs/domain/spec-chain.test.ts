@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CHAIN_LIMITS, SpecChainError, chainListOrder, chainOfSpec, chainPlace, chainProgress, chainStep, changeChain, finishChain, holdChain, holdForClosedPullRequest, launchChain, mayTakeBackInChain, memberFinished, newChain, type ChainMember, type SpecChain } from './spec-chain'
+import { CHAIN_LIMITS, SpecChainError, adoptChain, chainListOrder, chainOfSpec, chainPlace, chainProgress, chainStep, changeChain, finishChain, holdAgain, holdChain, holdForClosedPullRequest, holdForStart, launchChain, mayTakeBackInChain, memberFinished, newChain, personStartRefusal, reopenChain, type ChainMember, type SpecChain } from './spec-chain'
 
 const T0 = '2026-12-19T10:00:00.000Z', T1 = '2026-12-19T11:00:00.000Z'
 const member = (id: number, state: ChainMember['state'], over: Partial<ChainMember> = {}): ChainMember => ({ id, title: `Spec ${id}`, state, ...over })
@@ -11,6 +11,13 @@ const make = (members: ChainMember[], specs: number[] = members.map(item => item
 }
 
 describe('a chain of Specs', () => {
+  it('is a plan again when its launch is taken back, and stays as it is once one of its Specs has begun', () => {
+    const members = [member(1, 'saved'), member(2, 'saved')], draft = make(members), launched = launchChain(draft, members, T0)
+    expect(reopenChain(launched, members, T1)).toEqual({ ...draft, updatedAt: T1 })
+    expect(reopenChain(draft, members, T1)).toBe(draft)
+    expect(reopenChain(launched, [member(1, 'building'), member(2, 'saved')], T1)).toBe(launched)
+  })
+
   it('whose pull request was closed is held, says it stopped instead of done, and builds its stopped Specs again once launched again', () => {
     const members = [member(1, 'stopped', { prClosed: true }), member(2, 'stopped', { prClosed: true })]
     const done = finishChain(launchChain(make([member(1, 'saved'), member(2, 'saved')]), [member(1, 'saved'), member(2, 'saved')], T0), T0)
@@ -108,7 +115,11 @@ describe('a chain of Specs', () => {
     expect(chainProgress(draft, [])).toEqual({ standing: 'plan', total: 0, done: 0 })
     expect(chainProgress(running, [member(1, 'closed'), member(2, 'building', { mode: 'alone' }), member(3, 'saved'), member(4, 'discarded')])).toEqual({ standing: 'working', total: 3, done: 1, current: 2 })
     expect(chainProgress(running, [member(1, 'closed'), member(2, 'saved')])).toEqual({ standing: 'working', total: 2, done: 1, current: 2 })
-    expect(chainProgress(running, [member(1, 'delivered', { mode: 'alone' }), member(2, 'saved')])).toEqual({ standing: 'checks', total: 2, done: 0, current: 1 })
+    // Nobody works on it: it is the turn of one that they have not agreed to.
+    expect(chainProgress(running, [member(1, 'delivered'), member(2, 'intent'), member(3, 'saved')])).toEqual({ standing: 'asks', total: 3, done: 1, current: 2 })
+    expect(chainProgress(running, [member(1, 'delivered', { mode: 'alone', published: true }), member(2, 'saved')])).toEqual({ standing: 'checks', total: 2, done: 0, current: 1 })
+    // With no pull request there are no checks to wait for: the next one is about to start.
+    expect(chainProgress(running, [member(1, 'delivered', { mode: 'alone' }), member(2, 'saved')])).toEqual({ standing: 'working', total: 2, done: 0, current: 1 })
     expect(chainProgress(running, [member(1, 'stopped', { mode: 'alone' }), member(2, 'saved')])).toEqual({ standing: 'stopped', total: 2, done: 0, current: 1 })
     // Held with a Spec stopped: the stop is what the person has to look at.
     expect(chainProgress({ state: 'held' }, [member(1, 'stopped'), member(2, 'saved')]).standing).toBe('stopped')
@@ -148,6 +159,75 @@ describe('a chain of Specs', () => {
     expect(changeChain(make(members.slice(2)), { specs: [5, 3] }, find, taken, T1).specs).toEqual([5, 3])
   })
 
+  it('of a mission may begin with a Spec that is under way, and takes more Intents while it is built', () => {
+    const members = [member(1, 'building'), member(2, 'intent'), member(3, 'intent'), member(4, 'delivered')], { find, taken } = world(members)
+    const plan = newChain('K1', { name: 'Customers', specs: [1, 2], conversationId: 'conv' }, find, taken, T0)
+    expect(plan.specs).toEqual([1, 2])
+    const running = adoptChain(plan, members.slice(0, 2), T0)!
+    expect(changeChain(running, { specs: [1, 2, 3] }, find, taken, T1)).toMatchObject({ state: 'running', specs: [1, 2, 3] })
+    // Only what it begins with: work with a branch of its own goes nowhere else, and one put together by hand takes none.
+    expect(code(() => newChain('K1', { name: 'Customers', specs: [2, 1], conversationId: 'conv' }, find, taken, T0))).toBe('invalid-state')
+    expect(code(() => changeChain(running, { specs: [1, 2, 4] }, find, taken, T1))).toBe('invalid-state')
+    expect(code(() => newChain('K1', { name: 'Customers', specs: [1, 2] }, find, taken, T0))).toBe('invalid-state')
+  })
+
+  it('orders what is left to build also when one that was never built stands before what has begun', () => {
+    const members = [member(1, 'closed'), member(2, 'discarded'), member(3, 'building', { mode: 'alone' }), member(4, 'saved'), member(5, 'saved')]
+    const { find, taken } = world(members), before = members.map(({ id }) => member(id, 'saved')), chain = launchChain(make(before), before, T0)
+    expect(changeChain(chain, { specs: [1, 2, 3, 5, 4] }, find, taken, T1).specs).toEqual([1, 2, 3, 5, 4])
+    expect(changeChain(chain, { specs: [1, 3, 2, 4, 5] }, find, taken, T1).specs).toEqual([1, 3, 2, 4, 5])
+    expect(code(() => changeChain(chain, { specs: [1, 2, 4, 3, 5] }, find, taken, T1))).toBe('already-started')
+  })
+
+  it('keeps the place of a Spec whose card was deleted for when it comes back, and takes none that is not on the board', () => {
+    const members = [member(1, 'saved'), member(2, 'saved', { gone: true }), member(3, 'saved', { gone: true }), member(4, 'saved'), member(5, 'saved'), member(6, 'saved', { gone: true })]
+    const { find, taken } = world(members), chain = make(members.map(({ id }) => member(id, 'saved')), [1, 2, 3, 4, 5])
+    // Whoever orders them sends only those that are shown.
+    expect(changeChain(chain, { specs: [5, 4, 1] }, find, taken, T1).specs).toEqual([5, 4, 1, 2, 3])
+    // The one they follow is taken out: they follow whatever was before it.
+    expect(changeChain(chain, { specs: [4, 5] }, find, taken, T1).specs).toEqual([2, 3, 4, 5])
+    expect(code(() => changeChain(chain, { specs: [1, 4, 5, 6] }, find, taken, T1))).toBe('unknown-spec')
+  })
+
+  it('builds one at a time, though one that was not there comes back before the one being built', () => {
+    const running = { id: 'K1', name: 'Shop', state: 'running' as const }, building = member(2, 'building', { mode: 'alone' }), back = member(1, 'saved'), behind = member(3, 'saved')
+    expect(chainStep(running, [back, building, behind])).toEqual({ kind: 'wait', id: 2, why: 'building' })
+    expect(chainProgress(running, [back, building, behind])).toEqual({ standing: 'working', total: 3, done: 0, current: 2 })
+    expect([back, behind].map(({ id }) => chainPlace(running, [back, building, behind], id)?.waitsFor)).toEqual([2, 2])
+    expect(personStartRefusal({ ...running, state: 'held' }, [back, building, behind], 1)).toContain('comes after #2')
+    // The checkout is still that one's while its checks are watched, and while it is stopped with its work in it.
+    const checked = member(2, 'delivered', { mode: 'alone', published: true }), stopped = member(2, 'stopped', { mode: 'alone' })
+    expect([checked, stopped].map(at => chainStep(running, [back, at, behind]))).toEqual([{ kind: 'wait', id: 2, why: 'checks' }, { kind: 'wait', id: 2, why: 'stopped' }])
+    expect([checked, stopped].map(at => chainProgress(running, [back, at, behind]).standing)).toEqual(['checks', 'stopped'])
+    // It is its turn once that one has finished, before the ones behind.
+    const finished = member(2, 'delivered', { mode: 'alone', railFinished: true })
+    expect(chainStep(running, [back, finished, behind])).toEqual({ kind: 'start', id: 1 })
+    expect(chainPlace(running, [back, finished, behind], 3)?.waitsFor).toBe(1)
+    // One whose pull request was closed takes its turn again, as if nothing had begun.
+    expect(chainStep(running, [back, member(2, 'stopped', { prClosed: true }), behind])).toEqual({ kind: 'start', id: 1 })
+  })
+
+  it('does not wait, before its turn, for one that another computer builds by itself', () => {
+    const running = { id: 'K1', name: 'Shop', state: 'running' as const }, apart = member(3, 'building', { mode: 'alone', apart: true }), members = [member(1, 'saved'), apart, member(2, 'saved')]
+    expect(chainStep(running, members)).toEqual({ kind: 'start', id: 1 })
+    expect(chainProgress(running, members)).toEqual({ standing: 'working', total: 3, done: 0, current: 1 })
+    expect([1, 2].map(id => chainPlace(running, members, id)?.waitsFor)).toEqual([undefined, 1])
+    expect(personStartRefusal({ ...running, state: 'held' }, members, 1)).toBeNull()
+    // In its turn, it is waited for like any other.
+    expect(chainStep(running, [member(1, 'closed'), ...members.slice(1)])).toEqual({ kind: 'wait', id: 3, why: 'building' })
+  })
+
+  it('that had finished is held when one that was not built comes back, and done again once that one is', () => {
+    const done = finishChain(launchChain(make([member(1, 'saved')]), [member(1, 'saved')], T0), T0), members = [member(1, 'closed'), member(2, 'saved')]
+    const held = holdAgain(done, T1)
+    expect(held).toMatchObject({ state: 'held', updatedAt: T1 })
+    expect([held.doneAt, held.heldReason]).toEqual([undefined, undefined])
+    expect(chainProgress(held, members)).toEqual({ standing: 'held', total: 2, done: 1, current: 2 })
+    expect(chainStep(launchChain(held, members, T1), members)).toEqual({ kind: 'start', id: 2 })
+    // Also when they built it by itself, without launching the chain again: nothing is left to hold.
+    expect(chainProgress(held, [member(1, 'closed'), member(2, 'delivered', { mode: 'live' })])).toEqual({ standing: 'done', total: 2, done: 2 })
+  })
+
   it('is held and launched again, and a hold of Specrails says why', () => {
     const members = [member(1, 'saved')]
     const running = launchChain(make(members), members, T0)
@@ -159,6 +239,15 @@ describe('a chain of Specs', () => {
     expect(again.heldReason).toBeUndefined()
     expect(holdChain(running, T1).heldReason).toBeUndefined()
     expect(finishChain(running, T1)).toMatchObject({ state: 'done', doneAt: T1 })
+  })
+
+  it('held because one of its Specs could not start, says which one and what refused it until it goes on', () => {
+    const members = [member(1, 'saved'), member(2, 'saved')], running = launchChain(make(members), members, T0)
+    const held = holdForStart(running, T1, { spec: 2, reason: 'This repository has no commits yet.', code: 'repository_has_no_commits', details: [] })
+    expect(held).toMatchObject({ state: 'held', heldReason: 'Spec #2 could not be started: This repository has no commits yet.', heldStart: { spec: 2, reason: 'This repository has no commits yet.', code: 'repository_has_no_commits' }, updatedAt: T1 })
+    expect(held.heldStart).not.toHaveProperty('details')
+    expect(holdForStart(running, T1, { spec: 1, reason: 'x'.repeat(5000), details: ['#1'] }).heldStart).toEqual({ spec: 1, reason: 'x'.repeat(1000), details: ['#1'] })
+    for (const after of [launchChain(held, members, T1), holdForClosedPullRequest(held, T1), reopenChain(held, members, T1)]) expect(after).not.toHaveProperty('heldStart')
   })
 
   it('is listed with what waits for the person first, what finished last, and the newest change first within each', () => {

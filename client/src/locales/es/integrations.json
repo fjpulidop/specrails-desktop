@@ -95,7 +95,7 @@
         "description": "Optimiza los lanzamientos de Codex y Claude con Headroom AI."
       },
       "jira": {
-        "description": "Sincroniza specs del proyecto con un tablero de Jira, mapeo de estados y comentarios de finalización."
+        "description": "Sincroniza Specs del proyecto con un tablero de Jira, mapeo de estados y comentarios de finalización."
       },
       "serena": {
         "description": "Navegación semántica de código local al proyecto mediante Serena MCP."
@@ -250,7 +250,7 @@
       "deactivated": "desactivado",
       "not-installed": "no instalado",
       "orphan": "huérfano",
-      "degraded": "degradado"
+      "degraded": "no funciona"
     },
     "diagnostics": {
       "title": "Diagnóstico de Headroom",
@@ -282,7 +282,7 @@
       "installerDone": "Configuración terminada. Activa Tapflow cuando quieras probar.",
       "installerFailed": "La configuración terminó con el código {{code}}. Puedes volver a pulsar Instalar.",
       "phase": {
-        "unsupported": "No disponible en este equipo",
+        "unsupported": "No disponible en este ordenador",
         "not-installed": "No instalado",
         "installing": "Instalando…",
         "installed": "Instalado · desactivado",

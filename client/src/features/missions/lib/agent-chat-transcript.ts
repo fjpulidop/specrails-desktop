@@ -3,34 +3,52 @@
  * merging WS/HTTP rows, keeping optimistic rows across a revalidation, and the
  * small revisit cache of conversation snapshots.
  */
+import { parseTimestampMs } from '../../../lib/relative-time'
 import type { getAgentConversation, AgentDeliveryReceipt, AgentMessage } from './agent-api'
 
-const receiptRank = { sent: 0, received: 1, read: 2 }
+const receiptRank = { sending: 0, sent: 1, received: 2, read: 3 }
 export function latestReceipt(a?: AgentDeliveryReceipt, b?: AgentDeliveryReceipt): AgentDeliveryReceipt | undefined {
   return !a ? b : !b || receiptRank[a] >= receiptRank[b] ? a : b
 }
 
+/**
+ * What is known of each row stays, with what comes about it on top; a new row goes where its
+ * time says, and a message that has its row leaves the bubble that it had on its way.
+ */
 export function mergeTranscriptRows(current: AgentMessage[], incoming: AgentMessage[]): AgentMessage[] {
-  const rows = [...current]
-  for (const [incomingIndex, message] of incoming.entries()) {
+  const saved = new Set(incoming.map((row) => row.queue_id && `local-u-${row.queue_id}`))
+  const rows = current.filter((row) => !saved.has(row.id))
+  for (const message of incoming) {
     const index = rows.findIndex((row) => row.id === message.id)
     if (index >= 0) {
       const receipt = latestReceipt(rows[index].delivery_receipt, message.delivery_receipt)
-      rows[index] = { ...message, ...(receipt ? { delivery_receipt: receipt } : {}) }
+      rows[index] = { ...rows[index], ...message, ...(receipt ? { delivery_receipt: receipt } : {}) }
+      continue
     }
-    else {
-      // HTTP can acknowledge a user row before WS delivers the preceding
-      // assistant segment. Insert that segment before its already-known user.
-      const nextIds = new Set(incoming.slice(incomingIndex + 1).map((row) => row.id))
-      const nextIndex = rows.findIndex((row) => nextIds.has(row.id))
-      if (nextIndex >= 0) rows.splice(nextIndex, 0, message)
-      else rows.push(message)
-    }
+    const at = parseTimestampMs(message.created_at)
+    let place = rows.length
+    while (place > 0 && parseTimestampMs(rows[place - 1].created_at) > at) place--
+    rows.splice(place, 0, message)
   }
   return rows
 }
 
+/** Rows heard of each mission, with the moment they came at (`LiveStore.mark`). */
+export type HeardRows = Map<string, Array<{ at: number; row: AgentMessage }>>
+const MAX_HEARD = 500
+
+export function hearRows(heard: HeardRows, id: string, rows: readonly AgentMessage[], at: number): void {
+  heard.set(id, [...(heard.get(id) ?? []), ...rows.map((row) => ({ at, row }))].slice(-MAX_HEARD))
+}
+
+/** What an answer that was asked for at `asked` can be missing. */
+export function rowsHeardSince(heard: HeardRows, id: string, asked: number): AgentMessage[] {
+  return (heard.get(id) ?? []).filter(({ at }) => at > asked).map(({ row }) => row)
+}
+
 export type ConversationSnapshot = Awaited<ReturnType<typeof getAgentConversation>>
+/** `asked`: when it was asked for; what was heard after it goes on top (`rowsHeardSince`). */
+export type CachedConversation = ConversationSnapshot & { asked: number }
 
 /**
  * Optimistic rows the server has not echoed yet (`local-u-<queueId>` user bubbles, `err-`
@@ -83,18 +101,31 @@ export function withIntents(messages: AgentMessage[], messageId: string, intents
     : messages
 }
 
+/**
+ * What was read again, with every row that says the same being the same object as before, and
+ * the same list when nothing differs: only what really changed is drawn again.
+ */
+export function keepingRows<Row extends { id: string }>(current: Row[], next: Row[]): Row[] {
+  const before = new Map(current.map((row) => [row.id, row]))
+  const rows = next.map((row) => {
+    const held = before.get(row.id)
+    return held && (held === row || JSON.stringify(held) === JSON.stringify(row)) ? held : row
+  })
+  return rows.length === current.length && rows.every((row, index) => row === current[index]) ? current : rows
+}
+
 /** A renamed mission must also read renamed when it is repainted from the revisit cache. */
-export function patchCachedTitle(cache: Map<string, ConversationSnapshot>, id: string, title: string | null): void {
+export function patchCachedTitle(cache: Map<string, CachedConversation>, id: string, title: string | null): void {
   const cached = cache.get(id)
   if (cached) cache.set(id, { ...cached, conversation: { ...cached.conversation, title } })
 }
 
-/** A snapshot read in flight, stamped with the WS event version it started at. */
-export interface InflightSnapshot { promise: Promise<ConversationSnapshot>; versionAtStart: number; archiveVersion: number }
+/** A read in flight, with the moment it was asked at, and with what had arrived from other computers. */
+export interface InflightSnapshot { promise: Promise<ConversationSnapshot>; asked: number; archiveVersion: number; changeVersion: number }
 
 /** Revisit cache size: a transcript is the heavy part, a dozen missions is plenty. */
 const CONVERSATION_CACHE_LIMIT = 12
-export function cacheConversation(cache: Map<string, ConversationSnapshot>, id: string, snapshot: ConversationSnapshot): void {
+export function cacheConversation(cache: Map<string, CachedConversation>, id: string, snapshot: CachedConversation): void {
   cache.delete(id) // re-insert as most recent
   cache.set(id, snapshot)
   while (cache.size > CONVERSATION_CACHE_LIMIT) cache.delete(cache.keys().next().value as string)

@@ -51,6 +51,14 @@ export interface WorkspaceApplied {
   specId: number | null
 }
 
+/** What the agent that proposed the workspace is told once it stands: the person already sees it on the card. */
+export function workspaceReadyNote({ projectId, projectName, created, repositories, specId }: WorkspaceApplied): string {
+  const names = repositories.map((repository) => `${repository.name} (repositoryId ${repository.repositoryId}, ${repository.path})`).join('; ')
+  return `The person approved the workspace you proposed and it is ready: project "${projectName}" (projectId ${projectId}) ${created ? 'was created with' : 'now also has'} ${names}.`
+    + (specId ? ` Spec #${specId} works in them too.` : '')
+    + ' This mission works in that project from now on. Go on with what the person asked for.'
+}
+
 function pathKey(value: string): string {
   return value.replace(/[\\/]+$/, '')
 }

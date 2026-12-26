@@ -96,7 +96,7 @@ describe('ConstructionStory', () => {
     global.fetch = mockStoryFetch([entry({ kind: 'modified' })]) as never
     render(wrap(<ConstructionStory relPath="src/a.ts" height={200} onOpenTicket={vi.fn()} />))
     await waitFor(() => expect(screen.getByTestId('story-fallback')).toBeInTheDocument())
-    expect(screen.getByTestId('story-fallback')).toHaveTextContent('This file was modified while implementing this spec.')
+    expect(screen.getByTestId('story-fallback')).toHaveTextContent('This file was modified while building this Spec.')
     expect(screen.getByTestId('story-explain')).toBeInTheDocument()
   })
 
@@ -127,8 +127,8 @@ describe('ConstructionStory', () => {
     global.fetch = mockStoryFetch([entry({ ticketId: null, ticket: null, kind: 'deleted' })]) as never
     render(wrap(<ConstructionStory relPath="src/a.ts" height={200} onOpenTicket={vi.fn()} />))
     await waitFor(() => expect(screen.getByTestId('story-fallback')).toBeInTheDocument())
-    expect(screen.getByTestId('story-fallback')).toHaveTextContent('This file was deleted by an earlier AI job.')
-    expect(screen.getByText('AI change without a spec')).toBeInTheDocument()
+    expect(screen.getByTestId('story-fallback')).toHaveTextContent('This file was deleted by earlier AI work.')
+    expect(screen.getByText('AI change without a Spec')).toBeInTheDocument()
   })
 
   it('explain flow: POSTs, then refetches and shows the generated paragraph', async () => {

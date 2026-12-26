@@ -94,7 +94,20 @@ jobs:
           server/host-control.test.ts server/util/win-spawn.test.ts
           server/util/windows-provider-shell.test.ts server/util/cli-prompt-windows.test.ts
           server/modules/terminals/runtime/background-windows-bootstrap.test.ts server/background-windows-job-control.test.ts
+          server/modules/terminals/runtime/shared-terminal.test.ts
           server/mobile/mobile-redact.test.ts server/provider-detection.test.ts
+      # Files, folders, the machine's own id and the days of its clock are the parts that change here.
+      # SQLite takes the local day from the system, not from TZ: the zone is one that is not UTC and changes its hour.
+      - name: Cloud profiles on this system's files and clock
+        if: ${{ !cancelled() && steps.root-dependencies.outcome == 'success' && steps.client-dependencies.outcome == 'success' }}
+        shell: pwsh
+        run: |
+          tzutil /s "Romance Standard Time"
+          node -p "new Date('2026-12-31T23:30:00Z').toString()"
+          node node_modules/vitest/vitest.mjs run --maxWorkers=2 --retry=1 server/modules/cloud-profiles server/cloud-profiles-setup.test.ts server/modules/accounting/runtime/spend-sums.test.ts server/modules/accounting/runtime/spent-elsewhere.test.ts
+          $result = $LASTEXITCODE
+          tzutil /s "UTC"
+          exit $result
       - id: production-build
         if: ${{ !cancelled() && steps.root-dependencies.outcome == 'success' && steps.client-dependencies.outcome == 'success' }}
         run: npm run build

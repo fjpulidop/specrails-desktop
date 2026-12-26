@@ -1,6 +1,8 @@
 import { Router } from 'express'
 import fs from 'fs'
 import path from 'path'
+import { isCloudProfilesEnabled } from './feature-flags'
+import { typedMarks } from './util/search-snippet'
 import { resolveSpecrailsHome } from './util/specrails-home'
 
 // ─── User-guide docs ────────────────────────────────────────────────────────
@@ -102,6 +104,7 @@ const CATEGORY_LABELS: Record<string, Record<string, string>> = {
     missions: 'Missions',
     specs: 'Specs',
     building: 'Building',
+    cloud: 'Cloud',
     insights: 'Files and processes',
     integrations: 'Integrations',
     settings: 'Settings',
@@ -111,6 +114,7 @@ const CATEGORY_LABELS: Record<string, Record<string, string>> = {
     missions: 'Misiones',
     specs: 'Specs',
     building: 'Construir',
+    cloud: 'En la nube',
     insights: 'Archivos y procesos',
     integrations: 'Integraciones',
     settings: 'Ajustes',
@@ -120,15 +124,17 @@ const CATEGORY_LABELS: Record<string, Record<string, string>> = {
     missions: 'Missions',
     specs: 'Specs',
     building: 'Construire',
+    cloud: 'Dans le cloud',
     insights: 'Fichiers et processus',
     integrations: 'Intégrations',
-    settings: 'Réglages',
+    settings: 'Paramètres',
   },
   de: {
     'getting-started': 'Erste Schritte',
     missions: 'Missionen',
     specs: 'Specs',
     building: 'Bauen',
+    cloud: 'Cloud',
     insights: 'Dateien und Prozesse',
     integrations: 'Integrationen',
     settings: 'Einstellungen',
@@ -138,6 +144,7 @@ const CATEGORY_LABELS: Record<string, Record<string, string>> = {
     missions: 'Missões',
     specs: 'Specs',
     building: 'Construir',
+    cloud: 'Na nuvem',
     insights: 'Ficheiros e processos',
     integrations: 'Integrações',
     settings: 'Definições',
@@ -147,6 +154,7 @@ const CATEGORY_LABELS: Record<string, Record<string, string>> = {
     missions: 'Missioni',
     specs: 'Spec',
     building: 'Costruire',
+    cloud: 'Nel cloud',
     insights: 'File e processi',
     integrations: 'Integrazioni',
     settings: 'Impostazioni',
@@ -154,8 +162,9 @@ const CATEGORY_LABELS: Record<string, Record<string, string>> = {
   zh: {
     'getting-started': '入门',
     missions: '任务',
-    specs: '规格',
+    specs: 'Spec',
     building: '构建',
+    cloud: '云端',
     insights: '文件与进程',
     integrations: '集成',
     settings: '设置',
@@ -163,8 +172,9 @@ const CATEGORY_LABELS: Record<string, Record<string, string>> = {
   ja: {
     'getting-started': 'はじめに',
     missions: 'ミッション',
-    specs: 'スペック',
-    building: '構築',
+    specs: 'Spec',
+    building: '実装',
+    cloud: 'クラウド',
     insights: 'ファイルとプロセス',
     integrations: '連携',
     settings: '設定',
@@ -179,10 +189,30 @@ const CATEGORY_ORDER = [
   'missions',
   'specs',
   'building',
+  'cloud',
   'insights',
   'integrations',
   'settings',
 ]
+
+// ─── The cloud, while it is switched off ────────────────────────────────────
+
+/**
+ * The section on cloud profiles exists only with the feature (`isCloudProfilesEnabled`). What the other pages say of it is
+ * always in lines of its own (a paragraph, an item, a row) that link to that section: without the feature they go too, so
+ * the guide never speaks of something that is not in the app. The site, which imports the same files, shows it all.
+ */
+const CLOUD_CATEGORY = 'cloud'
+const CLOUD_LINK = `](../${CLOUD_CATEGORY}/`
+
+function isServed(category: string): boolean {
+  return category !== CLOUD_CATEGORY || isCloudProfilesEnabled()
+}
+
+function readPage(filePath: string): string {
+  const content = fs.readFileSync(filePath, 'utf-8')
+  return isCloudProfilesEnabled() ? content : content.split('\n').filter((line) => !line.includes(CLOUD_LINK)).join('\n')
+}
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -291,7 +321,7 @@ function buildCategories(guideRoot: string, lang: string): DocCategory[] {
   const localizedDir = langDir(guideRoot, lang)
 
   const categories: DocCategory[] = []
-  for (const cat of listCategories(enDir)) {
+  for (const cat of listCategories(enDir).filter(isServed)) {
     const enCatDir = path.join(enDir, cat)
     const localizedCatDir = path.join(localizedDir, cat)
 
@@ -314,7 +344,7 @@ function buildCategories(guideRoot: string, lang: string): DocCategory[] {
       const readPath = fs.existsSync(localizedPath) ? localizedPath : enPath
       let title = slugToTitle(meta.slug)
       try {
-        title = extractTitle(fs.readFileSync(readPath, 'utf-8'), meta.slug)
+        title = extractTitle(readPage(readPath), meta.slug)
       } catch {
         /* fall back to slug-derived title */
       }
@@ -347,8 +377,8 @@ function isSafeSegment(seg: string): boolean {
 
 /**
  * Resolve the on-disk file for a (lang, category, slug). Tries the localized
- * file first, then English. Returns null when neither exists or a path-safety
- * check fails. The slug in the URL is the *bare* slug (no order prefix); we map
+ * file first, then English. Returns null when neither exists, its section is not
+ * served or a path-safety check fails. The slug in the URL is the *bare* slug (no order prefix); we map
  * it to the `<order>-<slug>.md` file by scanning the English category dir
  * (English is canonical for the set of slugs).
  */
@@ -358,7 +388,7 @@ function resolveDocFile(
   category: string,
   slug: string
 ): { filePath: string } | null {
-  if (!isSafeSegment(category) || !isSafeSegment(slug)) return null
+  if (!isSafeSegment(category) || !isSafeSegment(slug) || !isServed(category)) return null
 
   const enCatDir = path.join(langDir(guideRoot, DEFAULT_LANG), category)
   let files: string[]
@@ -403,7 +433,8 @@ export function createDocsRouter(): Router {
   // not translated falls back to English, like the index.
   router.get('/search', (req, res) => {
     const lang = normalizeLang(req.query.lang)
-    const query = typeof req.query.q === 'string' ? req.query.q.trim().toLocaleLowerCase(lang) : ''
+    const folded = (text: string): string => typedMarks(text).toLocaleLowerCase(lang)
+    const query = typeof req.query.q === 'string' ? folded(req.query.q.trim()) : ''
     const guideRoot = resolveGuideRoot()
     if (!query || query.length > 80 || !guideRoot) {
       res.json({ results: [] })
@@ -416,12 +447,12 @@ export function createDocsRouter(): Router {
         if (!resolved) continue
         let content = ''
         try {
-          content = fs.readFileSync(resolved.filePath, 'utf-8')
+          content = readPage(resolved.filePath)
         } catch {
           continue
         }
-        const titleHit = doc.title.toLocaleLowerCase(lang).includes(query)
-        const headings = extractHeadings(content).filter((h) => h.level > 1 && h.text.toLocaleLowerCase(lang).includes(query))
+        const titleHit = folded(doc.title).includes(query)
+        const headings = extractHeadings(content).filter((h) => h.level > 1 && folded(h.text).includes(query))
         if (titleHit) {
           results.push({ category: cat.slug, categoryName: cat.name, slug: doc.slug, title: doc.title, heading: null, anchor: null, rank: 0 })
         }
@@ -461,7 +492,7 @@ export function createDocsRouter(): Router {
 
     let content: string
     try {
-      content = fs.readFileSync(resolved.filePath, 'utf-8')
+      content = readPage(resolved.filePath)
     } catch {
       res.status(500).json({ error: 'Failed to read document' })
       return

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { pairedName, pairedPhone, quotedName } from '../core/cloud'
 import { defineTool, type PreviewInput, type V2CallContext } from '../core/registry'
 import { F, WRITE_FIELDS, optionsOf } from '../core/views'
 import { V2ToolError, result, type ResultMeta } from '../core/envelope'
@@ -163,19 +164,28 @@ function repositoriesOf(ctx: V2CallContext, row: ProjectRow) {
   return getProjectRepositories(project as Parameters<typeof getProjectRepositories>[0])
 }
 
-interface CodeScope { row: ProjectRow; base: string; repositoryId?: string; multi: boolean }
+interface CodeScope {
+  row: ProjectRow; base: string; repositoryId?: string; multi: boolean
+  /** What says which repository a line found is of: nothing when there is no doubt, its name when no other has it. */
+  whose: readonly string[]
+}
 
+/** The repository a call names: by its id, its ref or, when no other of the project has it, its name. */
 function codeScope(ctx: V2CallContext, args: Row): CodeScope {
   const row = ctx.v2.project(args)
-  const raw = args.repository
-  const parsed = parseRef(raw)
-  const repositoryId = parsed?.kind === 'repository' ? parsed.id : str(raw)
+  const parsed = parseRef(args.repository)
+  const asked = parsed?.kind === 'repository' ? parsed.id : str(args.repository)
   const members = repositoriesOf(ctx, row)
-  if (repositoryId && !members.some((m) => m.id === repositoryId)) {
-    throw new V2ToolError('invalid_input', `Unknown repository "${repositoryId}".`, { choices: members.map((m) => ({ ref: formatRef('repository', m.id, row.slug), name: m.name })) })
+  const known = asked === undefined ? [] : members.filter((m) => m.id === asked)
+  const named = asked === undefined || known.length ? known : members.filter((m) => m.name.toLowerCase() === asked.toLowerCase())
+  if (asked !== undefined && named.length !== 1) {
+    const choices = (named.length ? named : members).map((m) => ({ ref: formatRef('repository', m.id, row.slug), name: m.name }))
+    throw named.length ? new V2ToolError('ambiguous', `Several repositories are named "${asked}": pass the ref of one.`, { choices }) : new V2ToolError('invalid_input', `Unknown repository "${asked}".`, { choices })
   }
+  const repositoryId = named[0]?.id
   const base = `/projects/${enc(row.id)}${repositoryId ? `/repositories/${enc(repositoryId)}` : ''}`
-  return { row, base, ...(repositoryId ? { repositoryId } : {}), multi: members.length > 1 }
+  const names = new Set(members.map((m) => m.name.toLowerCase())), multi = members.length > 1
+  return { row, base, ...(repositoryId ? { repositoryId } : {}), multi, whose: repositoryId || !multi ? [] : names.size === members.length ? ['repositoryName'] : ['repositoryId', 'repositoryName'] }
 }
 
 /** File reads in a multi-repository project need a repository; list the choices. */
@@ -186,6 +196,33 @@ function requireRepository(ctx: V2CallContext, scope: CodeScope): void {
   }
 }
 
+/** A file as it is listed, without what is already known of it: the repository, when it is the one that was asked for. */
+function ofScope(entry: Row, scope: CodeScope): Row {
+  if (!scope.repositoryId) return entry
+  const { repositoryId: _repositoryId, repositoryName: _repositoryName, ...rest } = entry
+  return rest
+}
+
+/** Why a search did not look at everything, by the kind of reason; the rest are files that could not be read. */
+const CUT_BY: ReadonlyArray<[RegExp, string]> = [[/time-limit|cancelled/, 'time'], [/(entry|file|byte|output|repository)-limit/, 'size'], [/repository-unavailable/, 'repository']]
+const LIKE_A_REGEX = /\.[*+]|\\[bBdDsSwW.()[\]{}]|^\^|\$$|\[[^\]]*\]|\(\?/
+
+/** What a search found, in a line that says first when it did not look at everything, and why. */
+function searchSummary(ctx: V2CallContext, query: string, regex: boolean, out: Row, count: number): string {
+  const say = (key: string, params: Record<string, string | number> = {}) => ctx.v2.t(`integrations.${key}`, params)
+  const parts = asArray(out.anyOf).map(String), shown = neutralize(parts.length ? parts.join(', ') : query)
+  const reasons = asArray(out.truncationReasons).map(String).filter((reason) => reason !== 'match-limit')
+  const total = typeof out.total === 'number' ? out.total : undefined
+  const first = [...(regex && out.regex !== true ? [say('summary.code_search_not_regex')] : []), ...(parts.length ? [say('summary.code_search_any', { query: neutralize(query) })] : [])]
+  if (reasons.length || (out.truncated === true && total === undefined)) {
+    const why = reasons.length ? CUT_BY.find(([pattern]) => reasons.some((reason) => pattern.test(reason)))?.[1] ?? 'files' : 'size'
+    return [say('summary.code_search_cut', { why: say(`search.${why}`), count, query: shown }), ...first].join(' ')
+  }
+  if (total !== undefined && total > count) return [...first, say('summary.code_search_more', { count, total, files: Number(out.files ?? 0), query: shown })].join(' ')
+  if (!count) return [...first, say('summary.code_search_none', { query: shown }), ...(!regex && LIKE_A_REGEX.test(query) ? [say('summary.code_search_literal')] : [])].join(' ')
+  return [...first, say('summary.code_search', { count, query: shown })].join(' ')
+}
+
 const qs = (entries: Record<string, unknown>): string => {
   const params = new URLSearchParams()
   for (const [key, value] of Object.entries(entries)) if (value !== undefined && value !== null && value !== '') params.set(key, String(value))
@@ -193,14 +230,21 @@ const qs = (entries: Record<string, unknown>): string => {
   return text ? `?${text}` : ''
 }
 
-async function withFindHint<T>(path: string, run: () => Promise<T>): Promise<T> {
+/** Where the code is looked at: the folder as it is, or `build`, what a build starts from, which the folder may be behind. */
+function lookedAt(args: Row): 'build' | undefined {
+  const { at } = optionsOf(args)
+  if (at === undefined || at === null || at === 'build') return at ?? undefined
+  throw new V2ToolError('invalid_input', 'options.at can only be "build": the code as a build will have it. Leave it out to look at the folder.')
+}
+
+async function withFindHint<T>(path: string, run: () => Promise<T>, at?: 'build'): Promise<T> {
   try {
     return await run()
   } catch (err) {
     if (err instanceof McpApiError && err.status === 404) {
       const name = path.replace(/\\/g, '/').replace(/\/+$/, '').split('/').pop() || path
-      throw new V2ToolError('not_found', `No file ${path} at the project root. Paths are project-relative; locate it first.`, {
-        next: [{ tool: 'specrails_integrations', args: { action: 'code_find', query: name }, why: 'Find the project-relative path.' }],
+      throw new V2ToolError('not_found', `No file ${path} ${at ? 'in what a build starts from' : 'at the project root'}. Paths are project-relative; locate it first.`, {
+        next: [{ tool: 'specrails_integrations', args: { action: 'code_find', query: name, ...(at ? { options: { at } } : {}) }, why: 'Find the project-relative path.' }],
       })
     }
     throw err
@@ -271,7 +315,8 @@ async function webhookPreview(ctx: V2CallContext, args: Row): Promise<PreviewInp
 
 // ── Mobile gateway (app-global, /api/mobile) ────────────────────────────────
 
-const MOBILE_MUTATING: Record<string, { tier: 'write' | 'destructive'; confirm: 'irreversible' | 'risky' | null }> = {
+/** `person`: never an agent of the app. `own`: only their own yes, in a dialog of the client: no token stands for it (`V2ActionDef.ownYes`). */
+const MOBILE_MUTATING: Record<string, { tier: 'write' | 'destructive'; confirm: 'irreversible' | 'risky' | null; person?: true; own?: true }> = {
   enable: { tier: 'write', confirm: 'risky' },
   disable: { tier: 'write', confirm: null },
   revoke: { tier: 'destructive', confirm: 'irreversible' },
@@ -279,10 +324,20 @@ const MOBILE_MUTATING: Record<string, { tier: 'write' | 'destructive'; confirm: 
   rotate: { tier: 'destructive', confirm: 'irreversible' },
   // Which projects a paired device reaches (narrowing or widening it); the phone follows at once.
   scope: { tier: 'write', confirm: 'risky' },
-  // Pairing with a short code: show it, then confirm the phone that typed it (it gets this Desktop's missions).
-  pair: { tier: 'write', confirm: null },
-  pair_approve: { tier: 'write', confirm: 'risky' },
+  // Pairing with a short code: show it, then confirm the phone that typed it (it gets this Desktop's missions). Whoever writes to
+  // a mission may do it from a phone that is lost: its agent would let in another one, which stays when that one is removed.
+  pair: { tier: 'write', confirm: null, person: true },
+  pair_approve: { tier: 'write', confirm: 'risky', person: true, own: true },
   pair_cancel: { tier: 'write', confirm: null },
+}
+
+/** Which op this is, and whether it may run at all. */
+function mobileOp(ctx: V2CallContext, args: Row): string {
+  const op = opOf(args, 'status')
+  if (op === 'status') return op
+  if (!Object.hasOwn(MOBILE_MUTATING, op)) throw new V2ToolError('invalid_input', 'options.op: status, enable, disable, revoke, rotate, scope, pair, pair_approve or pair_cancel.')
+  if (MOBILE_MUTATING[op].person && ctx.firstPartyAgent === true) throw new V2ToolError('unauthorized', ctx.v2.t('integrations.error.mobile_person'))
+  return op
 }
 
 async function mobileFacts(ctx: V2CallContext): Promise<{ status: Row; devices: unknown[]; pairing: Row }> {
@@ -291,11 +346,13 @@ async function mobileFacts(ctx: V2CallContext): Promise<{ status: Row; devices: 
     apiCall(ctx, 'GET', '/mobile/devices').catch(() => ({ devices: [] })),
     apiCall(ctx, 'GET', '/mobile/pair-code').catch(() => ({ status: 'idle' })),
   ])
-  return { status: asRecord(status), devices: asArray(asRecord(devices).devices ?? devices), pairing: asRecord(pairing) }
+  // The code on the person's screen is theirs to type: an agent of the app only sees how the pairing stands.
+  const shown = ctx.firstPartyAgent === true ? { ...asRecord(pairing), code: null } : asRecord(pairing)
+  return { status: asRecord(status), devices: asArray(asRecord(devices).devices ?? devices), pairing: shown }
 }
 
 async function mobilePreview(ctx: V2CallContext, args: Row): Promise<PreviewInput> {
-  const op = opOf(args, 'status')
+  const op = mobileOp(ctx, args)
   const { status, devices, pairing } = await mobileFacts(ctx)
   const id = str(args.id) ?? ''
   const device = asRecord(devices.map(asRecord).find((d) => String(d.id) === id))
@@ -303,14 +360,14 @@ async function mobilePreview(ctx: V2CallContext, args: Row): Promise<PreviewInpu
     const asking = asRecord(pairing.device)
     if (pairing.status !== 'confirm') throw new V2ToolError('conflict', 'No phone is waiting to be confirmed. options.op:pair shows a code for it to type.')
     return {
-      effect: ctx.v2.t('integrations.confirm.mobile_pair_approve', { device: neutralize(String(asking.name ?? '')).slice(0, 80), check: String(asking.check ?? '') }),
+      effect: ctx.v2.t('integrations.confirm.mobile_pair_approve', { device: quotedName(str(asking.name) ?? '', '?'), check: String(asking.check ?? '') }),
       // Another phone, or another number, is another decision.
       version: shortHash({ pair: asking.name, check: asking.check }),
     }
   }
   return {
     effect: op === 'scope' ? `${neutralize(String(device.name ?? id)).slice(0, 80)}: ${Array.isArray(optionsOf(args).projects) && (optionsOf(args).projects as unknown[]).length ? (optionsOf(args).projects as unknown[]).map(String).join(', ') : 'every project'}.`
-      : op === 'revoke' ? ctx.v2.t('integrations.confirm.mobile_revoke', { device: neutralize(String(device.name ?? id)).slice(0, 80) })
+      : op === 'revoke' ? ctx.v2.t('integrations.confirm.mobile_revoke', { device: pairedName(ctx, pairedPhone({ ...device, id })) })
       : op === 'rotate' ? ctx.v2.t('integrations.confirm.mobile_rotate', { devices: devices.length })
         : ctx.v2.t('integrations.confirm.mobile_enable'),
     version: shortHash({ enabled: status.enabled === true, devices: devices.map((d) => asRecord(d).id) }),
@@ -338,7 +395,7 @@ export const integrationsTool = defineTool({
   owner: 'WP10',
   fields: {
     ...WRITE_FIELDS,
-    repository: z.string().describe('Repository id (multi-repo projects)'),
+    repository: z.string().describe('Repository name or id (multi-repo projects)'),
     query: z.string(),
     path: z.string(),
     id: z.string().describe('Plugin, webhook, device or Jira outbox id'),
@@ -629,17 +686,18 @@ export const integrationsTool = defineTool({
     // ── Code Explorer (read; summary regeneration is costly) ──
     code_tree: {
       tier: 'read',
-      doc: 'The file tree, every file by default. options: filter (all|touched-by-ai: files earlier AI runs touched, history), dir (one folder\'s own children, folders first; "." the root), withProvenance, ticketId, jobId. Pages with cursor.',
+      doc: 'The file tree, every file by default. path: one folder\'s own children, folders first ("." the root). options: filter (all|touched-by-ai: files earlier AI runs touched, history), at "build" (what a build starts from, which the folder may be behind), withProvenance, ticketId, jobId. Pages with cursor.',
       handler: async (ctx, args) => {
         const scope = codeScope(ctx, args)
         const options = optionsOf(args)
+        const dir = typeof options.dir === 'string' ? options.dir || '.' : str(args.path)
         const out = asRecord(await apiCall(ctx, 'GET', `${scope.base}/code/tree${qs({
-          filter: options.dir !== undefined ? 'all' : str(options.filter), dir: typeof options.dir === 'string' ? options.dir || '.' : undefined, withProvenance: options.withProvenance === true ? '1' : undefined, cursor: str(args.cursor),
+          filter: dir !== undefined ? 'all' : str(options.filter), dir, at: lookedAt(args), withProvenance: options.withProvenance === true ? '1' : undefined, cursor: str(args.cursor),
           limit: typeof args.limit === 'number' ? args.limit : 100, ticketId: num(options.ticketId), jobId: str(options.jobId),
         })}`))
-        const entries = asArray(out.entries).map(asRecord).map((entry) => options.withProvenance === true ? entry : { path: entry.path, kind: entry.kind, ...(entry.repositoryId ? { repositoryId: entry.repositoryId } : {}) })
+        const entries = asArray(out.entries).map((entry) => ofScope(asRecord(entry), scope)).map((entry) => options.withProvenance === true ? entry : { path: entry.path, kind: entry.kind, ...(entry.repositoryId ? { repositoryId: entry.repositoryId } : {}) })
         const cursor = str(out.nextCursor) ?? null
-        return result({ items: entries, ...(typeof out.dir === 'string' ? { dir: out.dir, total: out.total } : {}) }, {
+        return result({ items: entries, ...pick(out, ['at']), ...(typeof out.dir === 'string' ? { dir: out.dir, total: out.total } : {}) }, {
           summary: ctx.v2.t('integrations.summary.code_tree', { count: entries.length, more: cursor ? '+' : '' }),
           page: { cursor, truncated: Boolean(cursor) },
         })
@@ -647,51 +705,52 @@ export const integrationsTool = defineTool({
     },
     code_find: {
       tier: 'read', required: ['query'],
-      doc: 'Locates files by name, path suffix or fragment (ranked project-relative paths). Searches every repository when repository is omitted.',
+      doc: 'Locates files by name, path suffix or fragment (ranked project-relative paths). Searches every repository when repository is omitted. options.at "build": in what a build starts from, which the folder may be behind.',
       handler: async (ctx, args) => {
         const scope = codeScope(ctx, args)
         const query = String(args.query).trim()
         const limit = Math.min(typeof args.limit === 'number' ? args.limit : 20, 50)
         const out = asRecord(scope.multi && !scope.repositoryId
-          ? await apiCall(ctx, 'GET', `${scope.base}/code/discover${qs({ kind: 'find', q: query, limit })}`)
-          : await apiCall(ctx, 'GET', `${scope.base}/code/find${qs({ q: query, limit })}`))
-        const items = asArray(out.matches ?? out.items ?? out.results)
-        return result({ items, truncated: out.truncated === true }, { summary: ctx.v2.t('integrations.summary.code_find', { count: items.length, query: neutralize(query) }) })
+          ? await apiCall(ctx, 'GET', `${scope.base}/code/discover${qs({ kind: 'find', q: query, limit, at: lookedAt(args) })}`)
+          : await apiCall(ctx, 'GET', `${scope.base}/code/find${qs({ q: query, limit, at: lookedAt(args) })}`))
+        const items = asArray(out.matches ?? out.items ?? out.results).map((item) => ofScope(asRecord(item), scope))
+        return result({ items, truncated: out.truncated === true, ...pick(out, ['at']) }, { summary: ctx.v2.t('integrations.summary.code_find', { count: items.length, query: neutralize(query) }) })
       },
     },
     code_search: {
       tier: 'read', required: ['query'],
-      doc: 'Literal source search (not regex). path narrows to a folder; options.caseSensitive. Searches every repository when repository is omitted.',
+      doc: 'Source search, of a text as it is written (`a|b` finds lines with either) or, with options.regex: true, of a regular expression, over every file Git does not ignore, except names that begin with a dot, lock files and build folders. path narrows to a folder or a file; options.caseSensitive. options.at "build": in what a build starts from, which the folder may be behind. Searches every repository when repository is omitted. The summary says when it was cut, and why.',
       handler: async (ctx, args) => {
         const scope = codeScope(ctx, args)
-        const query = String(args.query)
+        const query = String(args.query), regex = optionsOf(args).regex === true
         const limit = Math.min(typeof args.limit === 'number' ? args.limit : 30, 100)
-        const params = { q: query, limit, path: str(args.path), caseSensitive: optionsOf(args).caseSensitive === true ? 'true' : undefined }
+        const params = { q: query, limit, path: str(args.path), regex: regex ? 'true' : undefined, caseSensitive: optionsOf(args).caseSensitive === true ? 'true' : undefined, at: lookedAt(args) }
         const out = asRecord(scope.multi && !scope.repositoryId
           ? await apiCall(ctx, 'GET', `${scope.base}/code/discover${qs({ kind: 'search', ...params })}`)
           : await apiCall(ctx, 'GET', `${scope.base}/code/search${qs(params)}`))
-        const items = asArray(out.matches ?? out.results ?? out.items)
-        return result({ items, truncated: out.truncated === true, ...pick(out, ['scanned', 'budget']) }, {
-          summary: ctx.v2.t('integrations.summary.code_search', { count: items.length, query: neutralize(query) }),
-          untrusted: untrusted('/data/items/*/text', '/data/items/*/line', '/data/items/*/preview'),
+        const found = asArray(out.matches ?? out.results ?? out.items).map((line) => ofScope(asRecord(line), scope))
+        const items = ctx.v2.view === 'detail' ? found : found.map((line) => pick(line, [...scope.whose, 'path', 'lineNumber', 'snippet']))
+        return result({ items, truncated: out.truncated === true, ...pick(out, ['at', 'total', 'files', 'anyOf']), ...(out.truncated === true ? pick(out, ['truncationReasons', 'repositories']) : {}) }, {
+          summary: searchSummary(ctx, query, regex, out, items.length),
+          untrusted: untrusted('/data/items/*/snippet'),
         })
       },
     },
     code_read: {
       tier: 'read', required: ['path'], maxTokens: 4000,
-      doc: 'A bounded page of a file with its content hash. options: startLine (default 1), endLine (default start+199, ≤ 500 lines), startColumn (resume a split line), expectedHash (refuse a changed file). Next page: nextLine.',
+      doc: 'A bounded page of a file with its content hash. options: startLine (default 1), endLine (default start+199, ≤ 500 lines), startColumn (resume a split line), expectedHash (refuse a changed file), at "build" (as a build will have it: what it starts from, which the folder may be behind). Next page: nextLine.',
       handler: async (ctx, args) => {
         const scope = codeScope(ctx, args)
         requireRepository(ctx, scope)
         const path = String(args.path)
-        const options = optionsOf(args)
+        const options = optionsOf(args), at = lookedAt(args)
         const start = num(options.startLine) ?? 1
         const end = num(options.endLine) ?? start + 199
         if (end < start) throw new V2ToolError('invalid_input', 'options.endLine must be ≥ startLine.')
-        const out = asRecord(await withFindHint(path, () => apiCall(ctx, 'GET', `${scope.base}/code/file${qs({ path, startLine: start, endLine: end, startColumn: num(options.startColumn), expectedHash: str(options.expectedHash) })}`)))
+        const out = asRecord(await withFindHint(path, () => apiCall(ctx, 'GET', `${scope.base}/code/file${qs({ path, startLine: start, endLine: end, startColumn: num(options.startColumn), expectedHash: str(options.expectedHash), at })}`), at))
         const total = out.totalLines ?? out.lineCount ?? '?'
         // fileHash: what options.expectedHash takes back; startColumn: where a page that resumes a split line starts.
-        const data = pick(out, ['path', 'content', 'startLine', 'startColumn', 'endLine', 'totalLines', 'nextLine', 'nextColumn', 'fileHash', 'truncated', 'language', 'repositoryId'])
+        const data = ofScope(pick(out, ['path', 'at', 'content', 'startLine', 'startColumn', 'endLine', 'totalLines', 'nextLine', 'nextColumn', 'fileHash', 'truncated', 'language', 'repositoryId']), scope)
         if (ctx.v2.view === 'detail') Object.assign(data, pick(out, ['summary', 'provenance']))
         return result(data, {
           summary: ctx.v2.t('integrations.summary.code_read', { path, start: Number(out.startLine ?? start), end: Number(out.endLine ?? end), total: String(total) }),
@@ -825,10 +884,10 @@ export const integrationsTool = defineTool({
     },
     git_initial_commit: {
       tier: 'write',
-      doc: 'Creates an empty first commit in the primary repository when it has none (repository_has_no_commits), so runs can branch from it.',
+      doc: 'Creates an empty first commit in the primary repository, or in repository, when it has none (repository_has_no_commits; noCommits in the state of a Spec), so a build can branch from it. The files in the folder stay out of it, and of what is built until somebody commits them.',
       handler: async (ctx, args) => {
-        const row = ctx.v2.project(args)
-        const out = asRecord(await apiCall(ctx, 'POST', `/projects/${enc(row.id)}/git/initial-commit`, {}))
+        const { row, base } = codeScope(ctx, args)
+        const out = asRecord(await apiCall(ctx, 'POST', `${base}/git/initial-commit`, {}))
         return result(out, { summary: ctx.v2.t('integrations.summary.git_initial_commit', { project: row.name, sha: String(out.sha ?? '').slice(0, 8) }) })
       },
     },
@@ -861,12 +920,12 @@ export const integrationsTool = defineTool({
     mobile: {
       tier: (args) => MOBILE_MUTATING[opOf(args, 'status')]?.tier ?? 'read',
       confirm: (args) => MOBILE_MUTATING[opOf(args, 'status')]?.confirm ?? null,
-      doc: 'Mobile gateway status and paired devices (each with allowedProjects: null = every project). options.op: status (default) | enable (opens a LAN listener; confirmed) | disable | revoke (id = device; it must pair again) | rotate (new certificate; every device must pair again) | scope (id = device, options.projects: project refs, or null/[] for every project; missions and decisions from the phone need every project). Pairing: pair shows a short code (data.pairing.code) the person types in Companion; pairing.status "confirm" then names the phone and a 4-digit check its screen shows too: pair_approve only once the person says the numbers match; pair_cancel declines.',
+      doc: 'Mobile gateway status and paired devices (each with allowedProjects: null = every project). options.op: status (default) | enable (opens a LAN listener; confirmed) | disable | revoke (id = device; it must pair again; one that is also in the cloud account is removed there apart, specrails_projects profiles op remove_computer) | rotate (new certificate; every device must pair again) | scope (id = device, options.projects: project refs, or null/[] for every project; missions and decisions from the phone need every project). Pairing: pair shows a short code (data.pairing.code) the person types in Companion; pairing.status "confirm" then names the phone and a 4-digit check its screen shows too: pair_approve asks the person in a dialog of the client (without one they do it in Settings > Mobile); pair_cancel declines. A mission agent cannot pair.',
+      ownYes: (ctx, args) => MOBILE_MUTATING[opOf(args, 'status')]?.own ? ctx.v2.t('integrations.where.mobile') : null,
       preview: mobilePreview,
       handler: async (ctx, args) => {
-        const op = opOf(args, 'status')
+        const op = mobileOp(ctx, args)
         if (op !== 'status') {
-          if (!MOBILE_MUTATING[op]) throw new V2ToolError('invalid_input', 'options.op: status, enable, disable, revoke, rotate, scope, pair, pair_approve or pair_cancel.')
           const id = str(args.id)
           if ((op === 'revoke' || op === 'scope') && !id) throw new V2ToolError('invalid_input', `options.op:${op} needs id (the device).`)
           if (op === 'scope') {

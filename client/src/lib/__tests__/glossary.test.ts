@@ -1,7 +1,7 @@
 /**
  * Glossary guard (reaudit-8 #1). One name per object, per locale:
- *   Spanish: Tablero (not Dashboard/Panel), Trabajos (not Jobs), spec (not ticket), ejecución (not run).
- *   English: "spec" (never "ticket") for the unit of work; Jira issues keep "ticket" (the jira namespace).
+ *   Spanish: Tablero (not Dashboard/Panel), Trabajos (not Jobs), Spec (not ticket), ejecución (not run).
+ *   English: "Spec" (never "ticket") for the unit of work; Jira issues keep "ticket" (the jira namespace).
  * The guard scans every translated value, ignoring `{{placeholders}}`, markup tags and the search-alias
  * lists (`*Keywords`, `verbs`), which intentionally carry the old terms so muscle memory keeps matching.
  * Exceptions live in the explicit allowlists below, each with the reason.
@@ -38,8 +38,20 @@ function offenders(lang: string, re: RegExp, allow: (row: { id: string; ns: stri
   return values(lang).filter((r) => !allow(r) && re.test(r.text)).map((r) => `${r.id} => ${r.text.slice(0, 90)}`)
 }
 
-/** Jira issues are genuinely "tickets" in every language: the whole jira namespace and the Jira-key sort mode. */
-const JIRA_TICKET = (r: { id: string; ns: string }) => r.ns === 'jira' || r.id === 'specs:sortControl.modes.jiraKey'
+const GUIDE = path.resolve(__dirname, '../../../../docs/guide')
+function pages(lang: string, dir = path.join(GUIDE, lang), out: string[] = []): string[] {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name)
+    if (entry.isDirectory()) pages(lang, full, out)
+    else if (entry.name.endsWith('.md')) out.push(full)
+  }
+  return out
+}
+/** Prose only: code spans, heading anchors, link targets, URLs, tags and Jira tickets are exempt. */
+const prose = (line: string) => line.replace(/`[^`\n]*`|\{#[^}]*\}|\]\([^)]*\)|https?:\/\/\S+|<[^>\n]+>|\{\{[^}]*\}\}|\b[Tt]icket(s)? (de )?Jira|\bJira[- ](ticket|issue)s?/g, '')
+
+/** Jira issues are genuinely "tickets" in every language: the whole jira namespace, the Jira-key sort mode and what a Spec's history says of its Jira ticket. */
+const JIRA_TICKET = (r: { id: string; ns: string }) => r.ns === 'jira' || r.id === 'specs:sortControl.modes.jiraKey' || r.id === 'specPanel:history.jira'
 
 describe('glossary: Spanish', () => {
   it('uses Tablero / Trabajos / spec / ejecución, never Dashboard, job, ticket or run', () => {
@@ -105,9 +117,9 @@ describe('glossary: one word per concept (reaudit-9 #9)', () => {
 })
 
 describe('glossary: the product as it is now (Specs, live or alone)', () => {
-  /** Records from before Specs (earlier jobs and loops) still show as history: these keys name them on purpose. */
+  /** Records from before Specs (earlier jobs and loops) still show as history: these keys name them on purpose, and only who has them reads them. */
   const HISTORY = new Set([
-    'analytics:surfaces.job', 'analytics:surfaces.loop', 'analytics:categories.implementation.why', 'analytics:desktop.homeAndBlueprintHint',
+    'analytics:surfaces.job', 'analytics:surfaces.loop',
     'code:toolbar.jobContext', 'code:provenancePanel.jobTitle', 'code:story.fallback.createdNoSpec', 'code:story.fallback.modifiedNoSpec',
     'code:story.fallback.deletedNoSpec', 'code:history.unknownJob', 'code:history.filterByJob', 'code:tree.jobFiles', 'code:tree.jobTitle',
     'code:ticketFiles.jobTitle',
@@ -132,6 +144,16 @@ describe('glossary: the product as it is now (Specs, live or alone)', () => {
     })
   }
 
+  /** What each language could also call a rail. */
+  const ANOTHER_RAIL: Record<string, RegExp> = {
+    es: /\braíl/i, de: /\bschienen?\b/i, pt: /\btrilhos?\b/i, it: /\bbinari\b|\bun binario\b/i, zh: /轨道/, ja: /(?<![a-z])rails?(?![a-z])/i,
+  }
+  for (const [lang, re] of Object.entries(ANOTHER_RAIL)) {
+    it(`${lang}: a rail has one name, the one on its button`, () => {
+      expect(offenders(lang, re, () => false)).toEqual([])
+    })
+  }
+
   it('Spanish, French, Portuguese and Italian make the Spec feminine', () => {
     const masculine: Record<string, RegExp> = {
       es: /\b(el|un|del|al|este|ese|los|unos) specs?\b|\bspecs? (detenidos?|guardados?|entregados?|parados?)\b/i,
@@ -140,6 +162,11 @@ describe('glossary: the product as it is now (Specs, live or alone)', () => {
       it: /\b(il|lo|uno|del|dello|allo|al|gli|degli) spec\b|\bspec (fermato|salvato|consegnato)\b/i,
     }
     for (const [lang, re] of Object.entries(masculine)) expect(offenders(lang, re, () => false), lang).toEqual([])
+  })
+
+  it('a Spec that stopped has one word wherever it is told: Spanish "parada", Italian "fermata"', () => {
+    expect(offenders('es', /\bspecs? detenidas?\b/i, () => false)).toEqual([])
+    expect(offenders('it', /\bspec interrott[ae]\b/i, () => false)).toEqual([])
   })
 
   it('German makes the Spec feminine', () => {
@@ -175,19 +202,62 @@ describe('glossary: other locales keep the spec noun where they translated it', 
   }
 })
 
-describe('glossary: guide pages', () => {
-  const GUIDE = path.resolve(__dirname, '../../../../docs/guide')
-  function pages(lang: string, dir = path.join(GUIDE, lang), out: string[] = []): string[] {
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      const full = path.join(dir, entry.name)
-      if (entry.isDirectory()) pages(lang, full, out)
-      else if (entry.name.endsWith('.md')) out.push(full)
-    }
-    return out
-  }
-  /** Prose only: code spans, heading anchors, link targets, URLs, tags and Jira tickets are exempt. */
-  const prose = (line: string) => line.replace(/`[^`\n]*`|\{#[^}]*\}|\]\([^)]*\)|https?:\/\/\S+|<[^>\n]+>|\{\{[^}]*\}\}|\b[Tt]icket(s)? (de )?Jira|\bJira[- ](ticket|issue)s?/g, '')
+describe('glossary: a thing has one name, wherever it is told', () => {
+  const LANGS = ['en', 'es', 'fr', 'de', 'pt', 'it', 'zh', 'ja']
+  /** Every text by its key; which of the two apostrophes it was written with says nothing of the name. */
+  const texts = (lang: string) => new Map(values(lang).map(({ id, text }) => [id, text.replace(/’/g, "'")]))
 
+  /** What several places tell with a key of their own: menus, headings, the palette, Settings. */
+  const NAMES = [
+    'About', 'Agent environment', 'All-projects analytics', 'Analytics', 'App-wide daily limit', 'Board', 'Browser capture', 'Check for updates', 'Constraints', 'Docs', 'Epic', 'Integration branch', 'Integrations',
+    'Labels', 'New Spec', 'Open inbox', 'Out of scope', 'Outcome', 'Plugins', 'Problem', 'Project rules', 'Project settings', 'Recently deleted',
+    'Replay tour', 'Repositories', 'Restore', 'Retry', 'Settings', 'Spend limits', 'Sub-agents', 'Subscription usage', 'Try again', 'Verification commands',
+  ]
+  it.each(LANGS.slice(1))('%s: what has one name in English has one name', lang => {
+    const translated = texts(lang), named = [...texts('en')]
+    for (const name of NAMES) {
+      const keys = named.filter(([, text]) => text === name).map(([key]) => key)
+      expect(keys.length, `"${name}" is told in one place only`).toBeGreaterThan(1)
+      expect(new Set(keys.map(key => translated.get(key))).size, `${name}: ${keys.map(key => `${key} "${translated.get(key)}"`).join(', ')}`).toBe(1)
+    }
+  })
+
+  /** An entry of the palette, and the heading of Settings that it opens. */
+  const OPENS = {
+    agentAudit: 'agentAudit.title', agentEnv: 'agentEnv.title', budgetAlerts: 'desktop.dailyBudgetLabel', density: 'accessibility.density.title', envFiles: 'envFiles.title',
+    executionSlots: 'executionSlots.title', integrationBranch: 'integrationBranch.title', interfaceLevel: 'interfaceLevel.title', language: 'language.title',
+    missionAgent: 'missionAgent.title', missionConnectors: 'missionConnectors.title', mobileCompanion: 'mobile.heading', projectRules: 'rules.title',
+    recentlyDeleted: 'projectDialog.nav.recentlyDeleted', reduceMotion: 'accessibility.motion.title', registeredProjects: 'desktop.registeredProjects',
+    sessionRenewal: 'sessionRenewal.title', updateChannel: 'updateChannel.heading', verificationCommands: 'projectDialog.nav.agentRuntime', webhooks: 'webhooks.heading',
+    worktreeEnv: 'worktreeEnv.title',
+  }
+  it.each(LANGS)('%s: the palette calls a setting as its own heading does', lang => {
+    const said = texts(lang)
+    expect(Object.fromEntries(Object.keys(OPENS).map(entry => [entry, said.get(`commands:palette.settings.entries.${entry}.label`)])))
+      .toEqual(Object.fromEntries(Object.entries(OPENS).map(([entry, heading]) => [entry, said.get(`settings:${heading}`)])))
+  })
+
+  /** Another name for something that has one already, in the app or in the guide. A Spec has a capital, but in what one types (`@spec:`). */
+  const SMALL_SPEC = /(?<![@`/])\bspecs?\b(?![:`/])/
+  const ANOTHER_NAME: Record<string, RegExp[]> = {
+    en: [SMALL_SPEC, /\bcomposer\b/i, /\bintegrat\w+ locally\b/i],
+    es: [SMALL_SPEC, /\bcheckouts?\b/i, /\bcompositor\b/i, /\btel[eé]fonos?\b/i, /\bsub-agentes?\b/i, /\bintegrar?\w* en local\b/i],
+    fr: [SMALL_SPEC, /\bcheckouts?\b/i, /\bzone de saisie\b/i, /\bint[ée]gr\w+ (en local|localement)\b/i, /\blimites? de dépenses\b/i],
+    de: [/\bCheckouts?\b/, /\bHandys?\b|\bSmartphones?\b/, /\bRepositories\b/, /\bThemes?\b/, /Integrations(zweig|branch)/, /\bPull-Requests?\b(?!-)/, /\bTurns?\b/, /\blokal\w* integrier/i],
+    pt: [SMALL_SPEC, /\bcheckouts?\b/i, /\bcompositor\b/i, /\btelefones?\b/i, /\bramos?\b/i, /\bbrowsers?\b/i, /\bsub-agentes?\b/i, /\bachados?\b/i, /\blimites? de gastos\b/i, /\bintegrar?\w* localmente\b/i],
+    it: [SMALL_SPEC, /\bcheckouts?\b/i, /\bcampo di scrittura\b/i, /\bsotto-agent/i, /\bram[oi]\b/i, /\bbacheca\b/i, /\bimpegno\b/i, /\bintegra\w* in locale\b/i],
+    zh: [SMALL_SPEC, /检出/, /回合/, /\brails?\b/, /本地集成/],
+    ja: [SMALL_SPEC, /作業コピー/, /仕様/, /メッセージ欄/, /推論(の強[度さ]|レベル)/, /ローカル(に)?統合/],
+  }
+  it.each(LANGS)('%s: nothing goes back to a name that it had', lang => {
+    const inApp = ANOTHER_NAME[lang]!.flatMap(name => offenders(lang, name, () => false))
+    const inGuide = pages(lang).flatMap(file => fs.readFileSync(file, 'utf8').split('\n').flatMap((line, i) =>
+      ANOTHER_NAME[lang]!.flatMap(name => { const found = name.exec(prose(line)); return found ? [`${path.relative(GUIDE, file)}:${i + 1} ${found[0]}`] : [] })))
+    expect([...inApp, ...inGuide]).toEqual([])
+  })
+})
+
+describe('glossary: guide pages', () => {
   it('the Spanish pages say Tablero / Trabajos / spec / ejecución', () => {
     const bad: string[] = []
     for (const file of pages('es')) {

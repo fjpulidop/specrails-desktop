@@ -7,16 +7,16 @@ import { asRecord, clip } from '../core/text'
 import { V2ToolError, result, type ResultMeta } from '../core/envelope'
 import { decodeCursor, encodeCursor, pageOf } from '../core/cursor'
 import { formatRef, parseRef, type Ref } from '../core/refs'
-import { statusFromSpec, statusFromSpecState } from '../core/status-map'
 import { specStatusWord } from '../core/lang'
 import { untrusted, neutralize } from '../core/untrusted'
 import { approxTokens } from '../core/size-guard'
 import { shortHash } from '../core/canonical'
-import type { DecisionStateInput, OfferDraft } from '../core/decision-state'
-import { projectElsewhere, projectStopped } from '../core/decision-sources'
+import type { DecisionStateInput } from '../core/decision-state'
+import { projectSpec } from '../core/decision-sources'
 import { cloudOf, cloudPointers, elsewhereHold, profileField, type CloudProject, type Elsewhere } from '../core/cloud'
-import { apiCall } from '../../tools/types'
-import { loadOrGenerateToken } from '../../../auth'
+import { apiCall, mcpCaller } from '../../tools/types'
+import { refusedFile } from '../../../modules/agent-policy'
+import { internalHeaders } from '../../../internal-api'
 import type { ProjectRow } from '../../../desktop-db'
 import { specRecordActions } from './spec-records'
 
@@ -185,57 +185,10 @@ function fitting(items: readonly unknown[], budget: number): number {
 
 // ── Decision state (the Spec's own state) ────────────────────────────────────
 
-/**
- * What a Spec can do next, from its record's state (spec-record.ts): an Intent
- * is checked by a fresh reader and saved; a saved Spec is built (alone here: a
- * live build starts from its mission); a stopped one is built again or
- * discarded; a delivered one is closed; a discarded one restored. Every offer
- * is a `record` call, where the harness's rules apply again. A card with no
- * record yet reads as an Intent; without a summary it falls back to the board.
- * One that another computer has (`there`) offers none of it: only taking it over.
- */
+/** What a Spec can do next (`projectSpec`), with what its card adds. */
 export function projectSpecState(row: ProjectRow, ticket: Row, spec: { summary: Row; persisted: boolean } | null, there: Elsewhere | null = null): DecisionStateInput {
-  const ref = specRef(row, ticket.id as number)
-  const summary = spec?.summary ?? {}
-  const state = typeof summary.state === 'string' ? summary.state : null
-  const record = (op?: string, extra: Row = {}): OfferDraft['call'] => ({ tool: 'specrails_specs', args: { action: 'record', ref, ...(op ? { options: { op, ...extra } } : {}) } })
-  const open: OfferDraft = { id: 'open', labelKey: 'core.offer.spec.open', call: record() }
-  const versionFacts = { u: ticket.updated_at ?? null, s: state, a: asRecord(summary.amendments).pending ?? 0, m: asArray(summary.missing).length, ...(asRecord(summary.autoCheck).state ? { k: asRecord(summary.autoCheck).state } : {}) }
-  if (there) return { ...projectElsewhere(ref, state ? statusFromSpecState(state) : statusFromSpec(String(ticket.status)), there), versionFacts: { ...versionFacts, e: there.id } }
-  if (!state) return { status: statusFromSpec(String(ticket.status)), offers: [open], recommended: 'open', versionFacts }
-  const stop = asRecord(summary.stop)
-  if (state === 'stopped' && typeof stop.rule === 'string') {
-    const projected = projectStopped(ref, { rule: stop.rule, reason: textOf(stop.reason) }, textOf(stop.at))
-    return { ...projected, versionFacts }
-  }
-  const offers: OfferDraft[] = []
-  let recommended: string | null = null
-  switch (state) {
-    case 'intent':
-      if (asRecord(summary.autoCheck).state === 'running') { offers.push({ id: 'stop_auto_check', labelKey: 'specs.offer.stop_auto_check', call: record('stop_auto_check') }); break }
-      offers.push({ id: 'check', labelKey: 'specs.offer.check', call: record('check') })
-      if (!asArray(summary.missing).length) { offers.push({ id: 'save', labelKey: 'specs.offer.save', call: record('save') }); recommended = 'save' } else recommended = 'check'
-      offers.push({ id: 'auto_check', labelKey: 'specs.offer.auto_check', call: record('auto_check') })
-      break
-    case 'saved':
-      offers.push({ id: 'build.alone', labelKey: 'core.offer.spec.build_alone', call: record('start', { mode: 'alone' }) })
-      offers.push({ id: 'discard', labelKey: 'core.offer.spec.discard', call: record('discard') })
-      break
-    case 'building':
-      offers.push({ id: 'state', labelKey: 'specs.offer.state', call: record('state') })
-      recommended = 'state'
-      break
-    case 'delivered':
-      offers.push({ id: 'close', labelKey: 'specs.offer.close', call: record('close') })
-      break
-    case 'discarded':
-      offers.push({ id: 'restore', labelKey: 'specs.offer.restore', call: record('restore') })
-      break
-  }
-  offers.push(open)
-  return { status: statusFromSpecState(state), offers, recommended: recommended ?? 'open', versionFacts }
+  return projectSpec(specRef(row, ticket.id as number), spec?.summary ?? {}, ticket, there)
 }
-
 // ── List / search / get ─────────────────────────────────────────────────────
 
 function statusFilter(value: unknown): string | undefined {
@@ -394,8 +347,10 @@ function routePatch(patch: Row): Row {
   return out
 }
 
-async function bulk(ctx: V2CallContext, row: ProjectRow, body: Row): Promise<Row> {
-  return asRecord(await apiCall(ctx, 'POST', `${base(row)}/tickets/bulk`, body))
+/** What the person wrote, when it is the agent of their mission who brings it. */
+const inTheirWords = (args: Row): Row => { const { words } = optionsOf(args); return words === undefined ? {} : { words } }
+async function bulk(ctx: V2CallContext, row: ProjectRow, body: Row, args: Row = {}): Promise<Row> {
+  return asRecord(await apiCall(ctx, 'POST', `${base(row)}/tickets/bulk`, { ...body, ...inTheirWords(args) }))
 }
 
 async function updateSpec(ctx: V2CallContext, args: Row): Promise<unknown> {
@@ -409,7 +364,7 @@ async function updateSpec(ctx: V2CallContext, args: Row): Promise<unknown> {
   if (!Object.keys(body).length && !Object.keys(bulkPatch).length) throw new V2ToolError('invalid_input', 'patch changes nothing.')
   const before = await readTicket(ctx, row, id)
   let ticket = before
-  if (Object.keys(body).length) ticket = asRecord(asRecord(await apiCall(ctx, 'PATCH', `${base(row)}/tickets/${id}`, body)).ticket)
+  if (Object.keys(body).length) ticket = asRecord(asRecord(await apiCall(ctx, 'PATCH', `${base(row)}/tickets/${id}`, { ...body, ...inTheirWords(args) })).ticket)
   if (Object.keys(bulkPatch).length) {
     const out = await bulk(ctx, row, { op: 'update', ids: [id], patch: bulkPatch })
     const changed = asArray(out.tickets).map(asRecord)[0]
@@ -471,7 +426,7 @@ async function bulkUpdate(ctx: V2CallContext, args: Row): Promise<unknown> {
     case 'items': {
       // An undo of an earlier bulk edit: a patch per spec, keyed by ref.
       const list = (items as unknown[]).map(asRecord).map((item) => ({ id: specIdOf(ctx.v2.target({ ...args, ref: item.ref }, 'spec').id), patch: asRecord(item.patch) }))
-      const out = await bulk(ctx, row, { op: 'update', items: list })
+      const out = await bulk(ctx, row, { op: 'update', items: list }, args)
       return result({ changed: refList(out), skipped: skipped(out) }, { summary: say('specs.summary.bulk.update', out) })
     }
     case 'update': {
@@ -481,7 +436,7 @@ async function bulkUpdate(ctx: V2CallContext, args: Row): Promise<unknown> {
         bulkPatch[key] = value
       }
       if (!Object.keys(bulkPatch).length) throw new V2ToolError('invalid_input', 'patch changes nothing.')
-      const out = await bulk(ctx, row, { op: 'update', ids, patch: bulkPatch })
+      const out = await bulk(ctx, row, { op: 'update', ids, patch: bulkPatch }, args)
       const previous = asRecord(out.previous)
       const undoItems = Object.entries(previous).map(([id, prev]) => ({ ref: specRef(row, Number(id)), patch: prev }))
       return result({
@@ -490,7 +445,7 @@ async function bulkUpdate(ctx: V2CallContext, args: Row): Promise<unknown> {
       }, { summary: say('specs.summary.bulk.update', out) })
     }
     case 'trash': {
-      const out = await bulk(ctx, row, { op: 'trash', ids })
+      const out = await bulk(ctx, row, { op: 'trash', ids }, args)
       const changed = refList(out)
       return result({ changed, skipped: skipped(out), ...(changed.length ? { undo: { tool: 'specrails_specs', args: { action: 'bulk_update', refs: changed, patch: { restore: true } } } } : {}) },
         { summary: say('specs.summary.bulk.trash', out) })
@@ -501,7 +456,7 @@ async function bulkUpdate(ctx: V2CallContext, args: Row): Promise<unknown> {
     }
     case 'merge': {
       const targetId = specIdOf(ctx.v2.target({ ...args, ref: patch.mergeInto }, 'spec').id)
-      const out = await bulk(ctx, row, { op: 'merge', targetId, ids })
+      const out = await bulk(ctx, row, { op: 'merge', targetId, ids }, args)
       const target = asRecord(out.target)
       return result({ target: listItem(row, target, true), merged: ids.map((id) => specRef(row, id)), skipped: skipped(out),
         undo: { tool: 'specrails_specs', args: { action: 'bulk_update', refs: ids.map((id) => specRef(row, id)), patch: { restore: true } } } },
@@ -601,6 +556,8 @@ async function attachFile(ctx: V2CallContext, args: Row): Promise<unknown> {
     name = path.basename(file)
   } else {
     const resolved = path.resolve(file.replace(/^~(?=$|\/)/, process.env.HOME ?? '~'))
+    const refused = ctx.firstPartyAgent === true ? refusedFile(resolved) : null
+    if (refused) throw new V2ToolError('unauthorized', refused)
     const stat = await fs.promises.stat(resolved).catch(() => null)
     if (!stat?.isFile()) throw new V2ToolError('not_found', ctx.v2.t('specs.error.file_missing', { file }))
     if (stat.size > ATTACH_MAX_BYTES) throw new V2ToolError('invalid_input', ctx.v2.t('specs.error.file_too_large', { max: 5 }))
@@ -613,7 +570,7 @@ async function attachFile(ctx: V2CallContext, args: Row): Promise<unknown> {
   form.append('file', new Blob([new Uint8Array(buffer)], { type }), name)
   const timeout = AbortSignal.timeout(60_000)
   const res = await fetch(`http://127.0.0.1:${ctx.desktopPort}/api${base(row)}/tickets/${id}/attachments`, {
-    method: 'POST', headers: { Authorization: `Bearer ${loadOrGenerateToken()}` }, body: form, signal: ctx.signal ? AbortSignal.any([ctx.signal, timeout]) : timeout,
+    method: 'POST', headers: internalHeaders(mcpCaller(ctx)), body: form, signal: ctx.signal ? AbortSignal.any([ctx.signal, timeout]) : timeout,
   })
   const body = asRecord(await res.json().catch(() => ({})))
   if (!res.ok) throw new V2ToolError(res.status === 404 ? 'not_found' : 'invalid_input', `Upload refused (${res.status}): ${textOf(body.error) || 'unknown error'}`)
@@ -660,12 +617,12 @@ export const specsTool = defineTool({
     search: { tier: 'read', required: ['query'], handler: searchSpecs, doc: 'Ranked text search over title, summary, body, labels, comments (≤ 30). With filter it narrows list instead.' },
     create: {
       tier: 'write', oneOf: ['title', 'body'],
-      doc: 'A card from text (title, body; options.labels, priority, repositoryIds). It reads as an Intent until its fields are complete: shape it with record (op edit, item), let a fresh reader check it (op check), then save it (op save). An Intent is usually defined in a mission instead.',
+      doc: 'A card from text (title, body; options.labels, priority, repositoryIds). It reads as an Intent until its fields are complete: shape it with record (op edit, item), have Auto Check read it (op check), then save it (op save). An Intent is usually defined in a mission instead.',
       handler: createSpec,
     },
     update: {
       tier: 'write', required: ['ref', 'patch'], handler: updateSpec,
-      doc: 'patch: title, body, status, priority, labels, addLabels, removeLabels, assignee, prerequisites, criteria, summary, intent, nonGoals, repositoryIds, metadata. Returns an undo call. The Spec\'s own Intent and criteria change through record.',
+      doc: 'patch: title, body, status, priority, labels, addLabels, removeLabels, assignee, prerequisites, criteria, summary, intent, nonGoals, repositoryIds, metadata. Returns an undo call. The Spec\'s own Intent and criteria change through record. The agent of a mission closes one (status done or cancelled) only when the person asks for it, with options.words (all they just wrote).',
     },
     bulk_update: {
       tier: 'write',
@@ -673,15 +630,15 @@ export const specsTool = defineTool({
       confirm: (args) => asRecord(args.patch).mergeInto !== undefined ? 'irreversible'
         : asRecord(args.patch).trash === true && Array.isArray(args.refs) && args.refs.length > BULK_TRASH_CONFIRM_ABOVE ? 'risky' : null,
       required: ['refs', 'patch'],
-      doc: 'One operation on up to 200 specs. patch: status, priority, labels, addLabels, removeLabels, assignee; or {trash: true} (restorable; over 20 specs confirmed), {restore: true}, {mergeInto: ref} (folds bodies into the target, trashes the rest; confirmed), {reorder: true} (execution order = refs order). Returns skipped specs with reasons and an undo call.',
+      doc: 'One operation on up to 200 specs. patch: status, priority, labels, addLabels, removeLabels, assignee; or {trash: true} (restorable; over 20 specs confirmed), {restore: true}, {mergeInto: ref} (folds bodies into the target, trashes the rest; confirmed), {reorder: true} (execution order = refs order). Returns skipped specs with reasons and an undo call. The agent of a mission closes, trashes or merges only when the person asks for it, with options.words (all they just wrote).',
       preview: (ctx, args) => bulkPreview(ctx, args),
       handler: bulkUpdate,
     },
     delete: {
-      tier: 'write', required: ['ref'], doc: 'Moves to trash (restore undoes it).',
+      tier: 'write', required: ['ref'], doc: 'Moves to trash (restore undoes it). A build under way stops first. The agent of a mission: only when the person asks for it, with options.words (all they just wrote).',
       handler: async (ctx, args) => {
         const { row, id, ref } = specTarget(ctx, args)
-        await apiCall(ctx, 'DELETE', `${base(row)}/tickets/${id}`)
+        await apiCall(ctx, 'DELETE', `${base(row)}/tickets/${id}`, inTheirWords(args))
         return result({ ref, trashed: true, undo: { tool: 'specrails_specs', args: { action: 'restore', ref } } }, writeSummary(ctx, 'specs.summary.deleted', { ref }, { refs: { spec: ref } }))
       },
     },

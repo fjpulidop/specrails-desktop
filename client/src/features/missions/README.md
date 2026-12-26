@@ -24,22 +24,28 @@ load every UI component. Changes to this surface require updating the boundary m
 - [components/MissionWindowBindings.tsx](components/MissionWindowBindings.tsx)
 - [components/MissionWindowSurface.tsx](components/MissionWindowSurface.tsx)
 - [components/NewMissionButton.tsx](components/NewMissionButton.tsx)
+- [components/agent-options.ts](components/agent-options.ts)
 - [components/run-primary.tsx](components/run-primary.tsx)
 - [components/useAgentProviderCatalog.ts](components/useAgentProviderCatalog.ts)
 - [context/AgentChatContext.tsx](context/AgentChatContext.tsx)
 - [context/AgentWorkspaceContext.tsx](context/AgentWorkspaceContext.tsx)
 - [context/MissionExtensionsContext.tsx](context/MissionExtensionsContext.tsx)
 - [context/MissionSessionsContext.tsx](context/MissionSessionsContext.tsx)
+- [context/MissionSplitViewsContext.tsx](context/MissionSplitViewsContext.tsx)
 - [context/MissionWindowsContext.tsx](context/MissionWindowsContext.tsx)
 - [hooks/useAgentLive.ts](hooks/useAgentLive.ts)
+- [hooks/useCopyFeedback.ts](hooks/useCopyFeedback.ts)
 - [hooks/useMissionPlaceSync.ts](hooks/useMissionPlaceSync.ts)
 - [hooks/useMissionReplyNotifications.ts](hooks/useMissionReplyNotifications.ts)
 - [hooks/useOpenMission.ts](hooks/useOpenMission.ts)
 - [lib/agent-api.ts](lib/agent-api.ts)
+- [lib/mission-elsewhere.ts](lib/mission-elsewhere.ts)
+- [lib/mission-input.ts](lib/mission-input.ts)
 - [lib/mission-run-state.ts](lib/mission-run-state.ts)
 - [lib/mission-search.ts](lib/mission-search.ts)
 - [lib/mission-terminal-actions.ts](lib/mission-terminal-actions.ts)
 - [lib/mission-windows.ts](lib/mission-windows.ts)
+- [lib/turn-work.ts](lib/turn-work.ts)
 - [lib/workspace-mission.ts](lib/workspace-mission.ts)
 - [lib/workspace-plan.ts](lib/workspace-plan.ts)
 
@@ -83,49 +89,114 @@ Selecting a mission ([`useOpenMission`](hooks/useOpenMission.ts)) moves the
 active project to the mission's pinned project when it is registered and
 differs ([`resolve-mission-project-switch.ts`](lib/resolve-mission-project-switch.ts)).
 
-## Live turn state and rendering performance
+### Missions of shared projects
 
-A streamed token must never re-render anything but the text it extends.
+A mission of a project in a cloud profile is on every computer of the person, and one of them has
+it (`AgentConversation.elsewhere` says which, when it is not this one). There it is written; here it
+is read, renamed, archived, marked as favourite, deleted and forked.
 
-- **Live turn state is not React state.** Streamed text, tool chips and queued
-  inputs live per conversation in [`live-store.ts`](lib/live-store.ts) (provided
-  through [`LiveStoreContext`](context/LiveStoreContext.ts)). Read it through
-  [`useAgentLive.ts`](hooks/useAgentLive.ts): `useActiveLive()`,
-  `useIsStreaming()`, `useActiveQueued()`, `useStreamingConversationIds()`,
-  `useQueuedCounts()`, `useIsConversationStreaming(id)`. The flat
-  `isStreaming` / `streamingText` / `queuedMessages` fields on `useAgentChat()`
-  exist only for test mocks.
-- **Frame batching.** `appendStream` buffers tokens: the open mission folds them
-  in once per animation frame, missions out of view every 500 ms. Any state
-  transition folds the buffer first, so order is never inverted. Aggregates keep
-  their identity while unchanged, so lists never re-render per token.
-- **Three layers** ([`AgentConversationView`](components/AgentConversationView.tsx)):
-  memoised settled rows, the `LiveTail` (the only part that re-renders per frame)
-  and the composer/run strip. Long missions mount windowed (newest rows first,
-  the rest backfilled in a transition); a long streamed answer renders as
-  settled markdown chunks plus the live tail
-  ([`stream-markdown-blocks.ts`](lib/stream-markdown-blocks.ts)).
-- **Revisits are instant.** The provider keeps a stale-while-revalidate snapshot
-  of recent missions and exposes `prefetchConversation(id)` for sidebar hover and
-  focus.
-- **No React state per token in a WS handler**: even a bailed-out `setState` is
-  an urgent update that can starve the mission being opened.
-- **Invariants** (guarded by
-  [`streaming-store-regressions.test.tsx`](components/__tests__/streaming-store-regressions.test.tsx)):
-  a snapshot read never writes live state if any WS event arrived since it
-  started; the `LiveTail` lingers until the turn's final row has painted;
-  interactive cards in settled rows read `useIsConversationStreaming`; a
-  revalidation keeps optimistic rows the server has not echoed
-  (`retainOptimisticRows`).
-- **Very long missions are virtualised.** Past `VIRTUALIZE_AFTER_ROWS` rows the
-  transcript renders through
-  [`MissionVirtualTranscript`](components/MissionVirtualTranscript.tsx)
-  (`@tanstack/react-virtual`) and the log gets `aria-live="off"`. Find-in-page
-  and text selection only see mounted rows.
-- **Measure** with
-  [`perf-streaming-concurrency.test.tsx`](components/__tests__/perf-streaming-concurrency.test.tsx)
-  and [`transcript-virtualization.perf.test.tsx`](components/__tests__/transcript-virtualization.perf.test.tsx);
-  their bounds are regression tests (`PERF_OUT=file.json` dumps the numbers).
+- **What arrives is not a reply.** `agent_conversation_changed` means that something of the mission
+  came from another computer or that it changed hands:
+  [`useSharedMissions`](context/agent-chat/useSharedMissions.ts) forgets what was kept of it and
+  reads it again, with the resync of the open mission and one read of the list for a burst. It never
+  marks unread or notifies. Rows that say the same stay the same objects (`keepingRows`), so nothing
+  of them is drawn again and the person stays where they were reading; a read that had left before
+  the change is repeated (`changeVersionsRef`).
+- **One seam for a mission that changes hands**: `setMissionPlace(id, elsewhere | null)`, after
+  "Continue here" and after any write refused with `409 mission-elsewhere`
+  ([`mission-elsewhere.ts`](lib/mission-elsewhere.ts)). The refusal is not told as a failure: the
+  box that takes the place of the composer says who has it. A message that was refused goes back to
+  the draft, also when the same change of hands emptied the queue. What was being written there for its agent goes on in
+  the composer once the mission is here (`useWrittenHere`), when the composer shows its draft and this window has the mission:
+  otherwise it would be written over, and it waits.
+- **What can be asked from here** is asked in that box, when that computer accepts it: a message for its agent, the answers to its questions and to
+  interrupt it ([`MissionOrders`](../cloud-profiles/components/MissionOrders.tsx)). It is not written in the transcript here: it comes back
+  with the rest. Where it is done, the message says where it was written (`by_order`).
+- **Nothing of it runs or waits here**: it has the mark of its computer in the lists instead of the
+  lamp and the attention dot (which it keeps when that computer is not in the account any more: nobody answers there),
+  "Active" leaves it out, and its Spec is a calm entry of the run strip (a decision once that computer left, if it waits for one).
+  In the transcript nothing that needs its session is offered (answers, going on after a limit or an
+  outage, sub-agents, a workspace plan, what is queued).
+- **Files stay where they were attached**: `remote_files` are their names, shown as chips that open
+  nothing.
+
+## The conversation while its agent works
+
+Everything that an agent says along a turn is a message of its own, with one line for the work between them
+([what a turn says and does](../../../../server/modules/missions/README.md#what-a-turn-says-and-does)). What is open has from its
+first word the id of the row that it becomes, so it is one element from then on: nothing is swapped when it ends.
+
+- **One list** ([`transcriptItems`](lib/transcript-list.ts), pure): the rows and what is open, in the order of their time, each with
+  its place in its turn. [`MissionTranscript`](components/MissionTranscript.tsx) draws it; the pieces of a turn are closer together
+  than two turns, a line of work closest to the words above it, and the time and the actions of an answer go once, under the last
+  thing said, when the turn is over.
+- **What is going on is not React state.** The open pieces, what the status line says and the messages that wait live by
+  conversation in [`live-store.ts`](lib/live-store.ts) (provided through [`LiveStoreContext`](context/LiveStoreContext.ts)). Read it
+  through [`useAgentLive.ts`](hooks/useAgentLive.ts), which says what each hook is woken by: `useActiveLive()`, `usePieceText(id)`,
+  `usePieceCalls(id)`, `useIsStreaming()`, `useActiveQueued()`, `useStreamingConversationIds()`, `useQueuedCounts()`,
+  `useIsConversationStreaming(id)`. The flat `isStreaming` / `streamingText` / `queuedMessages` fields on `useAgentChat()` exist only
+  for test mocks.
+- **By id and by offset.** A text that grows says where each part goes: what is held is ignored, and when something is missing the
+  mission is read again. A piece with its row is closed, and an ended turn is over: what comes late changes nothing. An answer to a
+  read is right up to when it was asked for, and never takes away what was heard since.
+- **The rhythm** ([`reveal.ts`](lib/reveal.ts), pure; its cases are in [`written-text-cases.json`](lib/__tests__/written-text-cases.json), which Companion follows
+  too): what arrives comes out word by word over 200 ms, and an answer that comes whole at a thousand characters a second, in one second at
+  most. It is counted in time and not in frames.
+  The end changes nothing: what is left goes on coming out. [`text-flow.ts`](lib/text-flow.ts) keeps the order, one thing after
+  another. Whole at once: what was there when the mission was opened, a window that nobody sees, less motion.
+- **Markdown that is being written** ([`live-markdown.ts`](lib/live-markdown.ts), pure): a mark whose meaning is not known yet is held
+  back and one that is open is closed, so nothing painted is taken back. The words of a link are read while its address comes, and then
+  they are the link. Only the last chunk is parsed again ([`stream-markdown-blocks.ts`](lib/stream-markdown-blocks.ts)); a long list has
+  several.
+- **The line of work** ([`TurnLines`](components/TurnLines.tsx), words in [`turn-work.ts`](lib/turn-work.ts)): `Read 4 files · ran 3
+  commands · 1 failed · 34s`, with colour only for what failed, and while a call runs, what it is
+  ([`tool-label.ts`](lib/tool-label.ts)). Sub-agents are told by their card ([`placeSubagents`](lib/mission-sessions.ts)), so the line
+  that launched them tells only what was done beside them, and is not drawn when that is nothing. It opens its calls
+  ([`AgentToolCalls`](components/AgentToolCalls.tsx), model in [`tool-activity.ts`](lib/tool-activity.ts)): name, short arguments,
+  duration, input, output, and the diff of an edit. The ones that this window has not seen are read from Core's journal; where it is
+  not, the line is plain text.
+- **What Specrails says to the agent** is not a message of the person: a quiet line
+  ([`AgentAutomaticTurn`](components/AgentAutomaticTurn.tsx)) says what it is about ("Specrails · The checks failed") and opens its
+  text, also while it waits. What each is about comes from its key
+  ([`automatic-turns.ts`](../../../../server/modules/missions/runtime/automatic-turns.ts)), and its words are `automaticTurn.*` in `agent.json`.
+- **The status line** ([`MissionStatusLine`](components/MissionStatusLine.tsx), decided in [`mission-status.ts`](lib/mission-status.ts),
+  pure): working, writing or thinking, what is true now and not the last tool, with the time of the turn. It is there from the moment
+  a message is sent until the last word is out. Each word stays long enough to be read: what comes and goes before that is not said,
+  except that it is stopping and that there is no connection, which are said at once. A message that takes two seconds to reach the
+  server is said to be on its way. Its cases are in [`status-word-cases.json`](lib/__tests__/status-word-cases.json), for Companion too.
+- **Following the end** ([`follow-end.ts`](lib/follow-end.ts), [`useFollowEnd`](hooks/useFollowEnd.ts)): the end stays in view, in the same
+  frame, until the person goes up, with whatever they do it and however little: the wheel, the keys, the bar, the focus, a search. Whoever
+  is reading above is not moved, and a button says how many messages are new. A text that comes whole and does not fit is read from its
+  beginning: it is followed only until its first line is at the top, and there it lets go ([`followed.ts`](lib/followed.ts), pure; its
+  cases are in [`followed-cases.json`](lib/__tests__/followed-cases.json), which Companion follows too).
+- **Screen readers** hear one region ([`MissionAnnouncements`](components/MissionAnnouncements.tsx)): that the agent works, each thing said
+  once it is whole, and how the turn ended. The transcript is a `role="log"` that is not live.
+
+### What it may cost
+
+A word that arrives draws again only the message it is of.
+
+- **One commit for each frame**, of the open message and nothing else. Aggregates keep their identity while unchanged, so lists never
+  re-render for a text. No React state per token in a WS handler: even a bailed-out `setState` is an urgent update that can starve
+  the mission being opened. The text of a mission out of view is kept and wakes nobody.
+- **Opening.** Rows come in an interruptible render, the newest first and then the ones before them a few at a time, so that a long
+  history never blocks the switch and no frame of it is long ([`drawn-rows.ts`](lib/drawn-rows.ts)). Every row that is drawn has its own
+  height from then on (no `content-visibility`): one that is a guess until it is near moves what is read when its turn comes, and WebKit,
+  which the app for Mac draws with, does not make up for it. From 250 rows the older ones are in a virtual list
+  ([`MissionVirtualTranscript`](components/MissionVirtualTranscript.tsx), `@tanstack/react-virtual`), and the last ones, which grow and are
+  read most, always outside it: a mission opens at its end, whatever its length. Find-in-page, selection and screen readers only have the
+  rows that are drawn, which is why that list does not begin earlier: opening costs the same with 60, 210 or 250.
+- **Revisits are instant.** The provider keeps a stale-while-revalidate snapshot of recent missions and exposes
+  `prefetchConversation(id)` for sidebar hover and focus.
+- **Invariants** (guarded by [`streaming-store-regressions.test.tsx`](components/__tests__/streaming-store-regressions.test.tsx)): a read that
+  comes late revives nothing; interactive cards in settled rows read `useIsConversationStreaming`; a revalidation keeps optimistic
+  rows the server has not echoed (`retainOptimisticRows`).
+- **Measure** with [`perf-streaming-concurrency.test.tsx`](components/__tests__/perf-streaming-concurrency.test.tsx) and
+  [`transcript-virtualization.perf.test.tsx`](components/__tests__/transcript-virtualization.perf.test.tsx); their bounds are regression
+  tests (`PERF_OUT=file.json` dumps the numbers).
+
+### Notices and place
+
 - **Reply notifications.** [`useMissionReplyNotifications`](hooks/useMissionReplyNotifications.ts)
   announces "<mission> replied" through the app's attention pipeline unless the
   person is watching that mission; it reads the screen through refs at event time.
@@ -153,6 +224,9 @@ Spec and its plan.
   the strip reports it while mounted (`reportRunAttention`).
 - Shortcuts are conversation-scoped ([`run-strip-keys.ts`](components/run-strip-keys.ts)):
   ⌥R jumps to the strip, ⌥[ / ⌥] switch runs outside text fields.
+- A card that opens by itself leaves the keyboard to whoever is writing; **Esc** in the
+  composer closes it before it interrupts the turn, and so it does when nothing has the keyboard, as after a
+  button that is gone. One whose run goes on in the conversation behind (`autoFoldToken`) folds by itself, once.
 
 Things that happened in the mission are one event line each
 ([`AgentRunEventLine`](components/AgentRunEventLine.tsx)). A run of the app's own
@@ -161,16 +235,36 @@ tests (`mobile-tests` row) renders as
 
 ## Conversation and composer
 
-- The transcript is a `role="log"` (never `aria-live` while streaming); a
-  separate polite status says only the turn boundaries. Messages are
-  `article`s named by author.
+- Messages are `article`s named by author. Each thing that the agent said can be
+  copied by itself (its button comes with the pointer or the focus); the time and
+  the other actions are under the last one.
+- What the agent asks is answered under the last thing said, when it works no more, not even on its own, or at any moment in a
+  mode that steers. The reply names its question (`questionId`): one that comes late does not go, and the window says so and reads
+  the mission again. What they have decided since by another way than the conversation (`answeredAt` of its mode) is asked no more.
+- Pictures are seen as pictures ([`AgentAttachments`](components/AgentAttachments.tsx)): small in the message of the person who
+  attached them, and where the agent says them when it shows one by the path of a file
+  ([`written-pictures.ts`](lib/written-pictures.ts)). Each has its place from the start, with one height, and pressing it opens it
+  whole. One that its message does not have says its name, and one of the internet is a link with its words: the page asks nobody for
+  what a text says. The cases are in [`written-picture-cases.json`](lib/__tests__/written-picture-cases.json), for Companion too.
+- A block with one command has Run ([`RunCommandButton`](components/AgentMessage.tsx)). All the commands of a mission run in one
+  terminal, the one that the terminal button and Cmd+J open, so that what one leaves (a variable, a folder) is there for the
+  next ([`mission-command-runs.ts`](lib/mission-command-runs.ts)). A box under the block shows what it writes
+  ([`MissionCommandOutput`](components/MissionCommandOutput.tsx)): Stop is Ctrl-C and, pressed again, by force; Run while it goes
+  on starts it again; "Open in terminal" makes a tab of that same terminal, also when the command has ended. How a shell takes
+  them is in the [terminals module](../../../../server/modules/terminals/README.md).
+- A table that is wider than the conversation moves sideways in its own frame, which takes the focus then, so that the arrows
+  move it too ([`WrittenTable`](components/WrittenTable.tsx)).
 - The composer editor has a stable accessible name (`composer.ariaLabel`); the
   placeholder is visual only. A turn the agent runs on its own
   (`backgroundTurn`) makes the composer busy like a Desktop turn.
-- While a Spec is built in the conversation, a busy send steers into the
-  running turn at its next tool boundary; the Zap button beside Send is the
-  explicit Interrupt. A repeat the server reports (`duplicateOf`) leaves no
-  second bubble.
+- The composer is in the same place in every mission: the row of Git under it is there before what it says is known. What
+  goes away with the focus on it (Stop, the button to the end) gives it to the composer ([`useFocusToComposer`](hooks/useFocusToComposer.ts)).
+- In a mission of a project a busy send steers into the running turn at its next
+  tool boundary (`takesWhatIsAdded` in [`mission-input.ts`](lib/mission-input.ts), the
+  same rule as the server); `/queue` leaves it for the next turn, as in a mission
+  without a project. While a Spec is built in the conversation, the Zap button
+  beside Send is the explicit Interrupt. A repeat the server reports
+  (`duplicateOf`) leaves no second bubble.
 - Quiet rows never mark the mission unread: delivery heals (`mission-healed`)
   render as [`AgentMissionHealthLine`](components/AgentMissionHealthLine.tsx);
   a `session-handoff` row as
@@ -189,7 +283,7 @@ tests (`mobile-tests` row) renders as
 Chords live in [`composer-keys.ts`](lib/composer-keys.ts): Enter sends, ⇧↵ adds
 a line, ⌘↵ sends with a menu open, Esc interrupts with a short Undo
 (`INTERRUPT_GRACE_MS`; a second Esc stops at once), ↑ at the start edits the
-last queued message, ⌘K focuses the pane's composer (`focusShortcut`).
+last queued message, ⌘K focuses the pane's composer (`focusShortcut`), or the field that writes to the computer that has the mission.
 
 Slash commands ([`slash-commands.ts`](lib/slash-commands.ts)) run an existing
 capability instead of becoming a message; each has an MCP v2 twin:
@@ -217,17 +311,6 @@ the checkout of the Spec being built, else the project's repositories). Dragging
 a row from the Specs pane onto the composer inserts the same reference
 ([`agent-spec-drag.ts`](lib/agent-spec-drag.ts)); the pane hides referenced
 Specs until their chips are removed or the draft is sent.
-
-### Tool activity
-
-The turn in flight shows its tool calls as compact rows
-([`AgentToolCalls`](components/AgentToolCalls.tsx), model in
-[`tool-activity.ts`](lib/tool-activity.ts)): status, name, short arguments,
-duration and the result's first line; file edits show an inline diff built from
-`agent_tool.detail` (the server's bounded, parseable input). When the turn
-settles, its calls are anchored to the reply in the live store (`anchorTools`)
-behind one summary line. Anchors are this session's only: tool calls are not
-persisted per message.
 
 ### Usage and Start fresh
 
@@ -284,7 +367,8 @@ tree ([`mission-split-tree.ts`](lib/mission-split-tree.ts)), owned per window by
 - **Selection.** [`MissionSelectionMenu`](components/MissionSelectionMenu.tsx)
   offers, for selected transcript text, Ask about this, a new mission (from
   scratch or forked through that message, `branchAgentConversation`) and Add to
-  mission. A fork shows inherited cards disabled; they never join its run strip.
+  mission. The menus of a mission that another computer has fork it whole
+  ([`useForkMission`](hooks/useForkMission.ts)). A fork shows inherited cards disabled; they never join its run strip.
 - **Ask about this** ([`MissionAskDialog`](components/MissionAskDialog.tsx)) is a
   side conversation through `askAboutSelection`. Nothing is persisted; the
   mission's conversation and provider session are untouched.

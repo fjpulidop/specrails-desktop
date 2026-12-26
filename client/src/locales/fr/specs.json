@@ -2,25 +2,17 @@
   "board": {
     "title": "Specs",
     "dropHere": "Déposer ici",
-    "emptyNoSpecs": "Aucune spec pour l'instant",
-    "emptyNoLabelMatch": "Aucune spec ne correspond aux labels actifs",
-    "emptyNoActiveSpecs": "Aucune spec active",
-    "emptyHint": "Cliquez sur « Nouvelle spec » pour commencer",
-    "dropToMarkDone": "Déposez pour marquer comme terminée",
-    "emptyNoDoneLabelMatch": "Aucune spec terminée ne correspond aux labels actifs",
-    "emptyNoCompleted": "Aucune spec terminée pour l'instant",
-    "emptyNoStatusMatch": "Aucune spec ne correspond au statut sélectionné",
-    "doneHeading": "Terminées · {{count}}",
+    "emptyNoSpecs": "Aucune Spec pour l'instant",
+    "emptyNoLabelMatch": "Aucune Spec ne correspond aux étiquettes actives",
+    "emptyNoActiveSpecs": "Aucune Spec active",
+    "emptyHint": "Cliquez sur « Nouvelle Spec » pour commencer",
+    "dropToMarkDone": "Déposez pour la fermer",
+    "emptyNoDoneLabelMatch": "Aucune Spec fermée ne correspond aux étiquettes actives",
+    "emptyNoCompleted": "Aucune Spec fermée pour l'instant",
+    "emptyNoStatusMatch": "Aucune Spec ne correspond au statut sélectionné",
+    "doneHeading": "Fermées · {{count}}",
     "clearFilters": "Effacer les filtres",
-    "emptyNoSearchMatch": "Aucune spec ne correspond à « {{query}} »"
-  },
-  "status": {
-    "todo": "À faire",
-    "inProgress": "En cours",
-    "onReview": "En révision",
-    "onReviewHint": "Implémentée — une PR en brouillon attend votre décision de revue",
-    "done": "Terminé",
-    "cancelled": "Annulé"
+    "emptyNoSearchMatch": "Aucune Spec ne correspond à « {{query}} »"
   },
   "priority": {
     "critical": "critique",
@@ -32,19 +24,19 @@
     "epic": "Epic",
     "epicWithCount": "Epic · {{count}}",
     "raw": "Raw",
-    "rawTitle": "Spec Raw — aucune génération IA à la création",
+    "rawTitle": "Enregistrée telle quelle, sans IA",
     "openParentEpicTitle": "Ouvrir l'Epic parent #{{id}} · {{title}}"
   },
   "card": {
-    "deleteSpec": "Supprimer la spec #{{id}}",
+    "deleteSpec": "Supprimer la Spec #{{id}}",
     "dependsOn": "Dépend de {{count}}"
   },
   "errors": {
-    "loadFailed": "Échec du chargement des specs"
+    "loadFailed": "Échec du chargement des Specs"
   },
   "statusFilter": {
     "ariaLabel": "Filtrer par statut",
-    "all": "Tous",
+    "all": "Toutes",
     "active": "Actives",
     "more": "Plus",
     "moreSelected": "Statut : {{status}}. Choisir un autre statut"
@@ -68,19 +60,18 @@
     }
   },
   "viewTier": {
-    "ariaLabel": "Vue des specs",
+    "ariaLabel": "Vue des Specs",
     "listView": "Vue liste",
     "postitView": "Vue post-it"
   },
   "labelFilter": {
-    "ariaLabel": "Filtrer par labels",
+    "ariaLabel": "Filtrer par étiquette",
     "all": "Toutes les étiquettes",
-    "empty": "Aucun label dans ce projet.",
-    "clear": "effacer"
+    "empty": "Aucune étiquette dans ce projet."
   },
   "epicFilter": {
-    "all": "Toutes les épopées",
-    "ariaLabel": "Filtrer par épopée"
+    "all": "Tous les epics",
+    "ariaLabel": "Filtrer par epic"
   },
   "sprintFilter": {
     "current": "Actuel",
@@ -88,12 +79,12 @@
     "ariaLabel": "Filtrer par sprint"
   },
   "toolbar": {
-    "newSpec": "Nouvelle spec",
-    "newSpecTooltip": "Nouvelle spec (⌘↵)"
+    "newSpec": "Nouvelle Spec",
+    "newSpecTooltip": "Nouvelle Spec (⌘↵)"
   },
   "search": {
-    "placeholder": "Rechercher des specs",
-    "ariaLabel": "Rechercher des specs par titre, numéro, étiquette ou clé Jira",
+    "placeholder": "Rechercher des Specs",
+    "ariaLabel": "Rechercher des Specs par titre, numéro, étiquette ou clé Jira",
     "clear": "Effacer la recherche"
   },
   "filters": {
@@ -130,43 +121,43 @@
     "view": "Affichage"
   },
   "bulk": {
-    "toolbarLabel_one": "Actions groupées, {{count}} spec sélectionnée",
-    "toolbarLabel_other": "Actions groupées, {{count}} specs sélectionnées",
+    "toolbarLabel_one": "Actions groupées, {{count}} Spec sélectionnée",
+    "toolbarLabel_other": "Actions groupées, {{count}} Specs sélectionnées",
     "count_one": "{{count}} sélectionnée",
     "count_other": "{{count}} sélectionnées",
     "listLabel": "Specs, sélection multiple",
-    "selectSpec": "Sélectionner la spec n° {{id}}",
+    "selectSpec": "Sélectionner la Spec n° {{id}}",
     "moveTo": "Déplacer vers",
-    "label": "Libellé",
+    "label": "Étiquette",
     "priority": "Priorité",
     "delete": "Supprimer",
     "clear": "Effacer",
     "clearTitle": "Effacer la sélection (Échap)",
-    "statusLocal_one": "Statut · {{count}} spec",
-    "statusLocal_other": "Statut · {{count}} specs",
-    "statusJira_one": "Statut Jira · {{count}} spec",
-    "statusJira_other": "Statut Jira · {{count}} specs",
+    "statusLocal_one": "Statut · {{count}} Spec",
+    "statusLocal_other": "Statut · {{count}} Specs",
+    "statusJira_one": "Statut Jira · {{count}} Spec",
+    "statusJira_other": "Statut Jira · {{count}} Specs",
     "loadingStatuses": "Chargement des statuts Jira…",
     "statusesFailed": "Impossible de charger les statuts Jira",
     "noStatuses": "Aucun statut disponible",
-    "labelAdd": "Ajouter un libellé",
-    "labelRemove": "Retirer un libellé",
-    "noLabels": "Aucun libellé dans ce projet pour l’instant",
+    "labelAdd": "Ajouter une étiquette",
+    "labelRemove": "Retirer une étiquette",
+    "noLabels": "Aucune étiquette dans ce projet pour l’instant",
     "result": {
-      "moved_one": "{{count}} spec déplacée",
-      "moved_other": "{{count}} specs déplacées",
-      "labeled_one": "Libellés mis à jour sur {{count}} spec",
-      "labeled_other": "Libellés mis à jour sur {{count}} specs",
-      "prioritized_one": "Priorité modifiée sur {{count}} spec",
-      "prioritized_other": "Priorité modifiée sur {{count}} specs",
-      "railed_one": "{{count}} spec ajoutée au rail",
-      "railed_other": "{{count}} specs ajoutées au rail",
-      "deleted_one": "{{count}} spec supprimée",
-      "deleted_other": "{{count}} specs supprimées"
+      "moved_one": "{{count}} Spec déplacée",
+      "moved_other": "{{count}} Specs déplacées",
+      "labeled_one": "Étiquettes mises à jour sur {{count}} Spec",
+      "labeled_other": "Étiquettes mises à jour sur {{count}} Specs",
+      "prioritized_one": "Priorité modifiée sur {{count}} Spec",
+      "prioritized_other": "Priorité modifiée sur {{count}} Specs",
+      "railed_one": "{{count}} Spec ajoutée au rail",
+      "railed_other": "{{count}} Specs ajoutées au rail",
+      "deleted_one": "{{count}} Spec supprimée",
+      "deleted_other": "{{count}} Specs supprimées"
     },
     "partial": "{{ok}} sur {{total}} faites · {{failed}} en échec",
-    "failedAll_one": "Impossible de mettre à jour {{count}} spec",
-    "failedAll_other": "Impossible de mettre à jour {{count}} specs",
+    "failedAll_one": "Impossible de mettre à jour {{count}} Spec",
+    "failedAll_other": "Impossible de mettre à jour {{count}} Specs",
     "more": "Plus"
   },
   "views": {
@@ -199,8 +190,8 @@
     "openInProject": "Ouvrir dans {{project}}"
   },
   "movePicker": {
-    "titleOne": "Déplacer la spec #{{id}}",
-    "titleMany": "Déplacer {{count}} specs",
+    "titleOne": "Déplacer la Spec #{{id}}",
+    "titleMany": "Déplacer {{count}} Specs",
     "description": "Choisissez un statut. Équivaut à y glisser la carte.",
     "statusHeading": "Statut",
     "jiraLoading": "Chargement des statuts Jira…",
@@ -209,7 +200,6 @@
     "hintNavigate": "naviguer",
     "hintChoose": "choisir",
     "hintClose": "fermer",
-    "current": "Actuel",
     "descriptionOne": "« {{title}} ». Choisissez un statut."
   }
 }

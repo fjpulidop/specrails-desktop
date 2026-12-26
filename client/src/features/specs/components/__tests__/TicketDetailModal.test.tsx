@@ -153,7 +153,7 @@ describe('TicketDetailModal', () => {
       const panel = screen.getByTestId('spec-panel-stub')
       expect(panel).toHaveAttribute('data-spec-id', '1')
       expect(panel).toHaveAttribute('data-heading', 'false')
-      expect(screen.getAllByTestId('spec-state-badge-1').length).toBeGreaterThan(0)
+      expect(screen.getAllByTestId('spec-state-badge-1')).toHaveLength(1)
       expect(screen.queryByTestId('ticket-status-select')).toBeNull()
       // What the old flow offered from here is gone: refine, addenda, the old lanes.
       expect(screen.queryByTestId('continue-editing')).toBeNull()
@@ -267,8 +267,12 @@ describe('TicketDetailModal', () => {
 
     it('renders ticket ID in header', () => {
       render(<TicketDetailModal {...makeDefaultProps({ ticket: makeTicket({ id: 42 }) })} />)
-      // Visible header id (the sr-only dialog description repeats it).
       expect(screen.getByText('#42')).toBeDefined()
+    })
+
+    it('says aloud where its Spec stands with the words that are on screen', () => {
+      render(<TicketDetailModal {...makeDefaultProps({ ticket: makeTicket({ id: 42, status: 'done' }) })} />)
+      expect(screen.getByRole('dialog')).toHaveAccessibleDescription(/^#42\s?Closed$/)
     })
 
     it('does not render the On review badge for a todo spec', () => {
@@ -359,6 +363,15 @@ describe('TicketDetailModal', () => {
   })
 
   describe('priority select', () => {
+    it('says nothing of the priority of a card that has none, and lets the person give it any', async () => {
+      const onSave = vi.fn(async () => true)
+      render(<TicketDetailModal {...makeDefaultProps({ ticket: makeTicket({ priority: null }), onSave })} />)
+      expect(screen.getByTestId('ticket-priority-select')).toHaveTextContent('—')
+      pickPriority(/^medium$/i)
+      fireEvent.click(await screen.findByRole('button', { name: /save/i }))
+      await waitFor(() => expect(onSave).toHaveBeenCalledWith(1, { priority: 'medium' }))
+    })
+
     it('shows Save button when priority is changed', async () => {
       render(<TicketDetailModal {...makeDefaultProps()} />)
       pickPriority(/^high$/i)
@@ -405,10 +418,10 @@ describe('TicketDetailModal', () => {
   })
 
   describe('description editing', () => {
-    it('enters description edit mode when "Add a description..." is clicked', async () => {
+    it('enters description edit mode when "Add a description…" is clicked', async () => {
       render(<TicketDetailModal {...makeDefaultProps({ ticket: makeTicket({ description: '' }) })} />)
 
-      const addDescBtn = screen.getByText('Add a description...')
+      const addDescBtn = screen.getByText('Add a description…')
       fireEvent.click(addDescBtn)
 
       await waitFor(() => {
@@ -419,7 +432,7 @@ describe('TicketDetailModal', () => {
     it('exits description editing when Done editing is clicked', async () => {
       render(<TicketDetailModal {...makeDefaultProps({ ticket: makeTicket({ description: '' }) })} />)
 
-      fireEvent.click(screen.getByText('Add a description...'))
+      fireEvent.click(screen.getByText('Add a description…'))
       await waitFor(() => screen.getByPlaceholderText(/Markdown description/i))
 
       const textarea = screen.getByPlaceholderText(/Markdown description/i)

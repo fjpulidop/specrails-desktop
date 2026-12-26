@@ -28,15 +28,15 @@
     "saving": "保存中…",
     "error": "错误"
   },
-  "status": {
-    "draft": "草稿",
-    "onReview": "评审中"
+  "starting": {
+    "title": "正在准备你的任务和项目",
+    "body": "更新后第一次打开时，如果任务很多，可能需要一些时间。你无需进行任何操作，Specrails 会自动打开。"
   },
   "runState": {
     "queued": "等待开始",
     "working": "运行中",
     "needs-input": "需要回复",
-    "review": "待审阅",
+    "review": "待评审",
     "paused": "已暂停",
     "blocked": "受阻",
     "failed": "失败",
@@ -69,7 +69,7 @@
   "repositories": {
     "title": "仓库和文件夹",
     "additional": "附加文件夹",
-    "sharedBacklog": "一个项目，共享一个待办列表。每个 spec 可以选择一个或多个仓库。",
+    "sharedBacklog": "项目的所有 Spec 共用一个看板，每个 Spec 可以更改其中一个或多个仓库。",
     "folderNumber": "文件夹 {{number}}",
     "removeFolder": "移除文件夹",
     "addFolder": "添加文件夹",
@@ -77,19 +77,16 @@
     "contextOnly": "仅供上下文使用",
     "unavailable": "不可用",
     "detach": "解除关联",
-    "detachHint": "解除关联仅移除关联关系，文件仍保留在磁盘上。必须先移除 spec 和未完成交付对该仓库的引用。",
+    "detachHint": "解除关联会把文件夹移出项目，其文件仍保留在磁盘上。只要还有 Spec 在使用它，就无法解除。",
     "name": "名称",
     "path": "文件夹路径",
     "browse": "选择文件夹",
     "integrationBranch": "集成分支",
     "branchDefault": "使用仓库默认分支",
-    "pushAfterLocalMerge": "本地集成后推送",
-    "pushAfterLocalMergeHint": "“本地集成”也会把集成分支推送到 origin，让新任务和其他协作者从它开始。从不强制推送：推送被拒绝时，交付上会显示警告。",
-    "pushesToOrigin": "推送到 origin",
     "invalidSelection": "所选仓库已取消注册。请更新选择后再保存。",
     "select": "仓库",
-    "workspacePath": "代码工作目录",
-    "workspaceHint": "可选。每行一个目录，可为绝对路径或相对于此仓库的路径。留空则使用仓库文件夹。在此构建的 Spec 会验证列出的每个代码工作区。",
+    "workspacePath": "代码所在的文件夹",
+    "workspaceHint": "可选。每行一个文件夹，可为绝对路径或相对于此仓库的路径；留空表示仓库自身的文件夹。在这里构建的 Spec 会在每个文件夹中验证。",
     "advanced": "多仓库设置",
     "clone": {
       "title": "从 GitHub 克隆",
@@ -105,6 +102,7 @@
     }
   },
   "estimated": "估算",
+  "labelled": "{{label}}：{{value}}",
   "help": {
     "learnMore": "了解更多",
     "learnMoreAbout": "了解更多：{{topic}}",
@@ -114,19 +112,20 @@
       "integratedTerminal": "集成终端",
       "aiProviders": "AI 提供商",
       "mcpServer": "MCP 服务器",
-      "mobileCompanion": "手机伴侣应用",
+      "mobileCompanion": "移动伴侣",
+      "cloudProfiles": "云端配置档",
       "existingProjects": "项目的检查与规则",
       "updates": "更新",
       "dailyBudget": "支出上限",
       "recentlyDeleted": "最近删除的项目",
       "inbox": "“待处理”列表",
-      "specsBoard": "Spec 与仪表板",
+      "specsBoard": "Spec 与看板",
       "accessibility": "无障碍与个性化",
       "attention": "通知",
       "serverRecovery": "如果本地服务器停止运行",
       "glossaryMission": "任务",
       "glossarySpec": "Spec",
-      "glossaryRail": "轨道",
+      "glossaryRail": "Rail",
       "interfaceLevel": "什么时候出现什么"
     }
   },

@@ -4,9 +4,12 @@
  * that answer and words the cost statement the person sees BEFORE anything runs.
  */
 
+/** The agent that builds the first Spec. */
 export interface SamplePreset {
   provider: string
   model: string
+  /** The model's name as it is shown everywhere else. */
+  label: string
   local: boolean
 }
 
@@ -33,7 +36,8 @@ export interface SampleStatus {
   launch: SampleLaunch
 }
 
-const FALLBACK_ESTIMATE: SampleEstimate = { minutes: [5, 12], usd: [0.5, 2] }
+/** What each of the sample's Specs took with Claude Sonnet, and room for slower or dearer models. */
+const FALLBACK_ESTIMATE: SampleEstimate = { minutes: [1, 5], usd: [0.2, 1] }
 
 function pair(value: unknown, fallback: [number, number]): [number, number] {
   if (Array.isArray(value) && value.length === 2 && value.every((n) => typeof n === 'number' && Number.isFinite(n) && n >= 0)) return [value[0], value[1]]
@@ -44,7 +48,7 @@ function preset(value: unknown): SamplePreset | null {
   if (typeof value !== 'object' || value === null) return null
   const v = value as Record<string, unknown>
   if (typeof v.provider !== 'string' || typeof v.model !== 'string') return null
-  return { provider: v.provider, model: v.model, local: v.local === true }
+  return { provider: v.provider, model: v.model, label: typeof v.label === 'string' ? v.label : v.model, local: v.local === true }
 }
 
 /** Tolerant reader: an unreadable answer is "not ready", never a crash. */

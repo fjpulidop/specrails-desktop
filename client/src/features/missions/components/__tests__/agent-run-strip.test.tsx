@@ -63,6 +63,7 @@ import * as agentApi from '../../lib/agent-api'
 import type { AgentMessage as ApiAgentMessage } from '../../lib/agent-api'
 import { AgentChatProvider, useAgentChat } from '../../context/AgentChatContext'
 import { AgentConversationView } from '../AgentConversationView'
+import { turnEvents } from '../../lib/__tests__/turn-events'
 import { MissionExtensionsProvider, type MissionExtensions, type MissionLiveRun } from '../../context/MissionExtensionsContext'
 import { RunPrimaryButton } from '../run-primary'
 
@@ -184,6 +185,47 @@ describe('strip panel', () => {
     expect(document.activeElement).toBe(toggle)
   })
 
+  it('says what the run is about while its panel, which says how it stands, is open', async () => {
+    await renderPanel([run('spec', 'Spec', 'info', { headline: 'Ready. Auto Check has read it', title: '#7 Export the customers' })])
+    const headline = await screen.findByTestId('mission-run-strip-headline')
+    expect(headline).toHaveTextContent('Ready. Auto Check has read it')
+    await openPanel()
+    expect(headline).toHaveTextContent('#7 Export the customers')
+    expect(headline).not.toHaveTextContent('Ready')
+    fireEvent.keyDown(panel(), { key: 'Escape' })
+    expect(headline).toHaveTextContent('Ready. Auto Check has read it')
+  })
+
+  it('takes the room there is above the strip, and gives it back when the composer under it grows', async () => {
+    // What holds the strip and not the composer is as tall as the strip, which starts at `top`; the column they are in starts at 100.
+    let top = 700
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const isAsTall = this.contains(strip()) && !this.contains(screen.getByRole('textbox'))
+      return new DOMRect(0, isAsTall ? top : 100, 800, isAsTall ? 40 : 640)
+    })
+    const watched: Array<[Element, ResizeObserverCallback]> = []
+    vi.stubGlobal('ResizeObserver', class {
+      tell: ResizeObserverCallback
+      constructor(tell: ResizeObserverCallback) { this.tell = tell }
+      observe(part: Element): void { watched.push([part, this.tell]) }
+      unobserve(): void {}
+      disconnect(): void {}
+    })
+    await renderPanel([run('spec', 'Spec', 'decision')], [
+      { id: 'a1', conversation_id: 'c1', role: 'assistant', content: 'hello there', created_at: '' },
+    ])
+    await screen.findByTestId('mission-run-strip')
+    await openPanel()
+    expect(panel()).toHaveStyle({ maxHeight: '588px' })
+    // The column is as tall as it was: only the conversation, which gives the composer its room, is told that it changed.
+    top = 660
+    const said = screen.getByText('hello there')
+    act(() => { for (const [part, tell] of watched) if (part.contains(said) && !part.contains(strip())) tell([], {} as ResizeObserver) })
+    expect(panel()).toHaveStyle({ maxHeight: '548px' })
+    vi.unstubAllGlobals()
+    rect.mockRestore()
+  })
+
   it('a click in the conversation closes the panel', async () => {
     await renderPanel([run('spec', 'Spec', 'decision')], [
       { id: 'a1', conversation_id: 'c1', role: 'assistant', content: 'hello there', created_at: '' },
@@ -205,6 +247,110 @@ describe('strip panel', () => {
     expect(panel()).toHaveAttribute('data-open', 'false')
     act(() => setRuns([run('spec', 'Spec', 'decision', { autoOpenToken: 'review-2' })]))
     await waitFor(() => expect(panel()).toHaveAttribute('data-open', 'true'))
+  })
+
+  it('says which each of them is, also when its words are not plain text', async () => {
+    await renderPanel([run('a', 'Intent #7', 'info', { headline: <span>Ready</span>, title: '#7 Export the customers' }), run('b', 'Intent #20', 'info', { headline: <span>Ready</span> })])
+    await screen.findByTestId('mission-run-strip')
+    expect(screen.getAllByTestId('mission-run-strip-switch').map((each) => each.getAttribute('aria-label')).sort()).toEqual(['Intent #20: Intent #20', 'Intent #7: #7 Export the customers'])
+  })
+
+  it('of several that ask to be seen at once it opens the one it shows, and none of the others afterwards', async () => {
+    const chain = (over: Partial<MissionLiveRun> = {}) => run('chain', 'Chain', 'info', { autoOpenToken: 'plan', panel: <p>The plan</p>, ...over }), spec = run('spec', 'Spec', 'info', { autoOpenToken: 'intent', panel: <p>The Intent</p> })
+    await renderPanel([chain(), spec])
+    await waitFor(() => expect(screen.getByTestId('mission-run-strip')).toHaveAttribute('data-run-key', 'spec'))
+    expect(panel()).toHaveAttribute('data-open', 'true')
+    fireEvent.keyDown(panel(), { key: 'Escape' })
+    // Another one of them changes: what had asked before is not put in front of them now.
+    act(() => setRuns([chain({ autoOpenToken: null }), spec]))
+    expect(panel()).toHaveAttribute('data-open', 'false')
+    act(() => setRuns([chain({ tone: 'decision', autoOpenToken: 'stopped' }), spec]))
+    await waitFor(() => expect(screen.getByTestId('mission-run-strip')).toHaveAttribute('data-run-key', 'chain'))
+    expect(panel()).toHaveAttribute('data-open', 'true')
+  })
+
+  it('leaves them in the panel they are in when another run asks to be seen, and marks that one beside it', async () => {
+    const spec = run('spec', 'Spec', 'info', { panel: <button>Answer</button> }), chain = (over: Partial<MissionLiveRun> = {}) => run('chain', 'Chain', 'info', { panel: <p>The plan</p>, ...over })
+    await renderPanel([chain(), spec])
+    await screen.findByTestId('mission-run-strip')
+    await openPanel()
+    act(() => within(panel()).getByRole('button', { name: 'Answer' }).focus())
+    act(() => setRuns([chain({ tone: 'decision', autoOpenToken: 'stopped' }), spec]))
+    expect(screen.getByTestId('mission-run-strip')).toHaveAttribute('data-run-key', 'spec')
+    expect(within(panel()).getByRole('button', { name: 'Answer' })).toHaveFocus()
+    expect(screen.getByTestId('mission-run-strip-needs-you')).toBeInTheDocument()
+  })
+
+  it('folds by itself, once, when what they did in it goes on in the conversation behind', async () => {
+    await renderPanel([run('spec', 'Spec', 'info')])
+    await screen.findByTestId('mission-run-strip')
+    await openPanel()
+    const pressed = panel().querySelector('button') ?? panel()
+    act(() => (pressed as HTMLElement).focus())
+    act(() => setRuns([run('spec', 'Spec', 'launching', { autoFoldToken: 'live:7' })]))
+    expect(panel()).toHaveAttribute('data-open', 'false')
+    // Its card stays at hand, on the strip.
+    await waitFor(() => expect(screen.getByTestId('mission-run-strip-toggle')).toHaveFocus())
+    // Whoever opens it again keeps it open: it is the same thing that goes on.
+    await openPanel()
+    act(() => setRuns([run('spec', 'Spec', 'running', { autoFoldToken: 'live:7' })]))
+    expect(panel()).toHaveAttribute('data-open', 'true')
+  })
+
+  it('and leaves it as it was when that was going on already, or when something asks to be seen at that moment', async () => {
+    await renderPanel([run('spec', 'Spec', 'running', { autoFoldToken: 'live:7' })])
+    await screen.findByTestId('mission-run-strip')
+    await openPanel()
+    act(() => setRuns([run('spec', 'Spec', 'running', { autoFoldToken: 'live:7', headline: 'Step 2' })]))
+    expect(panel()).toHaveAttribute('data-open', 'true')
+    act(() => setRuns([run('spec', 'Spec', 'running')]))
+    act(() => setRuns([run('spec', 'Spec', 'decision', { autoFoldToken: 'live:8', autoOpenToken: 'asks' })]))
+    await waitFor(() => expect(panel()).toHaveAttribute('data-open', 'true'))
+  })
+
+  it('one that opens by itself leaves the keyboard to whoever is writing, and Esc there closes only it', async () => {
+    await renderPanel([run('spec', 'Spec', 'info')])
+    await screen.findByTestId('mission-run-strip')
+    const box = within(screen.getByTestId('agent-composer-dock')).getByRole('textbox')
+    act(() => box.focus())
+    act(() => setRuns([run('spec', 'Spec', 'decision', { autoOpenToken: 'review-1' })]))
+    await waitFor(() => expect(panel()).toHaveAttribute('data-open', 'true'))
+    await act(async () => { await new Promise(requestAnimationFrame) })
+    expect(box).toHaveFocus()
+    fireEvent.keyDown(box, { key: 'Escape' })
+    expect(panel()).toHaveAttribute('data-open', 'false')
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(box).toHaveFocus()
+  })
+
+  const frames = () => act(async () => { await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame) })
+  it('and it leaves it to them every time, also after they had opened it and closed it themselves', async () => {
+    await renderPanel([run('spec', 'Spec', 'info')])
+    await screen.findByTestId('mission-run-strip')
+    await openPanel(); await frames()
+    await act(async () => { fireEvent.click(screen.getByTestId('mission-run-strip-toggle')) })
+    expect(panel()).toHaveAttribute('data-open', 'false')
+    const box = within(screen.getByTestId('agent-composer-dock')).getByRole('textbox')
+    act(() => box.focus())
+    for (const token of ['review-1', 'review-1:asks']) {
+      act(() => setRuns([run('spec', 'Spec', 'decision', { autoOpenToken: token })]))
+      await waitFor(() => expect(panel()).toHaveAttribute('data-open', 'true'))
+      await frames()
+      expect(box).toHaveFocus()
+      fireEvent.keyDown(box, { key: 'Escape' })
+      expect(panel()).toHaveAttribute('data-open', 'false')
+    }
+  })
+
+  it('one that asks again while they answer in it leaves them where they are', async () => {
+    const asks = (token: string) => [run('spec', 'Spec', 'decision', { autoOpenToken: token, panel: <><button>First</button><button>Second</button></> })]
+    await renderPanel(asks('asks:1'))
+    await waitFor(() => expect(panel()).toHaveFocus())
+    const second = within(panel()).getByRole('button', { name: 'Second' })
+    act(() => second.focus())
+    act(() => setRuns(asks('asks:2')))
+    await frames()
+    expect(second).toHaveFocus()
   })
 })
 
@@ -297,6 +443,26 @@ describe('several live runs', () => {
     expect(panel()).toHaveAttribute('data-open', 'true')
   })
 
+  it('a press does what it was made on, also where a button does not take the focus: nothing changes under the pointer', async () => {
+    const built = vi.fn()
+    await renderPanel([run('chain', 'Chain', 'running'), run('spec', 'Spec', 'info', {
+      autoOpenToken: 'intent-1', wantsPrimary: true,
+      panel: <RunPrimaryButton primary={{ id: 'build', label: 'Build', kind: 'local' }} onClick={built}>Build it</RunPrimaryButton>,
+    })])
+    await screen.findByTestId('mission-run-strip')
+    await waitFor(() => expect(panel()).toHaveFocus())
+    fireEvent.keyDown(panel(), { key: 'Escape' })
+    expect(panel()).toHaveAttribute('data-open', 'false')
+    expect(shownKey()).toBe('spec')
+    // In the window of a Mac the press gives the focus to what is around the button and takes it, or to nobody.
+    const button = screen.getByTestId('mission-run-strip-primary'), around = button.parentElement!.closest<HTMLElement>('[tabindex]')
+    act(() => { if (around) around.focus(); else (document.activeElement as HTMLElement).blur() })
+    expect(shownKey()).toBe('spec')
+    expect(button).toBeInTheDocument()
+    fireEvent.click(button)
+    expect(built).toHaveBeenCalledTimes(1)
+  })
+
   it('an idle strip (nothing picked, closed, focus elsewhere) follows the most urgent run on its own', async () => {
     await renderPanel([run('spec', 'Spec', 'running')])
     await screen.findByTestId('mission-run-strip')
@@ -375,11 +541,12 @@ describe('thinking halo on the composer dock', () => {
     const inputBox = within(dockCard).getByTestId('agent-composer-box')
     expect(inputBox).toHaveClass('rounded-panel')
     expect(dockCard.querySelector('[data-testid="agent-thinking-halo"]')?.parentElement).toBe(inputBox)
-    await act(async () => { wsHandler!({ type: 'agent_stream', conversationId: 'c1', delta: 'Thinking' }) })
+    const turn = turnEvents(wsHandler!, 'c1')
+    await act(async () => { turn.say('Thinking done') })
     expect(within(dockCard).getByTestId('agent-thinking-halo')).toHaveAttribute('data-active', 'true')
     expect(within(dockCard).getByTestId('builder-halo')).toHaveStyle({ inset: '-1px' })
     expect(within(dockCard).getByTestId('builder-halo').firstElementChild).toHaveAttribute('style', expect.stringContaining('var(--radius-panel)'))
-    await act(async () => { wsHandler!({ type: 'agent_done', conversationId: 'c1', fullText: 'Thinking done' }) })
+    await act(async () => { turn.close(); turn.done() })
     expect(within(dockCard).getByTestId('agent-thinking-halo')).toHaveAttribute('data-active', 'false')
     await act(async () => { setEffectsPrefs({ agentThinkingHalo: false }) })
     expect(within(dockCard).queryByTestId('agent-thinking-halo')).toBeNull()

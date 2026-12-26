@@ -17,7 +17,7 @@ As mesmas regras valem em direto, exceto que, em direto, não há limite de temp
 
 ## Alterá-las para uma Spec
 
-Qualquer regra pode ser alterada para uma Spec: na janela **Lançar num rail**, com **Relançar com mais margem…**, ou com **Alterar as regras**. Alguns exemplos:
+Qualquer regra pode ser alterada para uma Spec: antes de ir para um rail (**Limites…** no Intent, **Deixá-lo construir sozinho…** numa Spec guardada), com **Relançar com mais margem…**, ou com **Alterar as regras**. Alguns exemplos:
 
 - **Limite**: mais, menos, ou nenhum.
 - **A máquina**: **Permitido só para esta Spec**, uma linha por cada instalação ou acesso de que precisa. Permita algo concreto em vez de relaxar a regra toda: o computador é seu e ninguém está a ver.
@@ -32,14 +32,14 @@ Cada alteração fica escrita na Spec, marcada como **alterada para esta Spec**,
 
 Cada Spec nova começa com as regras do projeto. Altere-as em **Definições do projeto ▸ Regras ▸ Regras de um rail**, ou marque **Usar também estas regras nas próximas Specs deste projeto** quando lançar uma. **Voltar às do Specrails** repõe as predefinições.
 
-## Limites de gastos
+## Limites de gasto
 
-O limite da Spec é só para essa Spec. Os [limites de gastos](../insights/1-spend-and-limits.md#daily-budget) diários, semanais e mensais, do projeto e da app inteira, aplicam-se por cima dele. Enquanto um estiver esgotado:
+O limite da Spec é só para essa Spec. Os [limites de gasto](../insights/1-spend-and-limits.md#daily-budget) diários, semanais e mensais, do projeto e da app inteira, aplicam-se por cima dele. Enquanto um estiver esgotado:
 
-- Os rails aguardam (**A aguardar que um limite de gastos seja reposto ou aumentado**) e continuam sozinhos quando é reposto ou quando o aumenta.
+- Os rails aguardam (**A aguardar que um limite de gasto seja reposto ou aumentado**) e continuam sozinhos quando é reposto ou quando o aumenta.
 - Lançar uma Spec sozinha é recusado.
 - A construção em direto continua: você está presente.
 
 ## As proteções que nunca mudam
 
-Algumas coisas não são regras, mas a forma como o Specrails é feito, em direto ou sozinho: enquanto define, o agente não pode alterar nada; só constrói no seu próprio checkout; não pode guardar uma Spec, alterar as suas regras, dar um critério por cumprido sem uma prova que passe, nem aprovar a sua própria revisão; e só o Specrails faz commits, faz push e abre o pull request. Veja também a [política de segurança dos agentes](6-agent-safety-policy.md).
+Algumas coisas não são regras, mas a forma como o Specrails é feito, em direto ou sozinho: enquanto define, o agente não pode alterar nada; só constrói na sua própria cópia; não pode guardar uma Spec, alterar as suas regras, dar um critério por cumprido sem uma prova que passe, nem aprovar a sua própria revisão; e só o Specrails faz commits, faz push e abre o pull request. Veja também a [política de segurança dos agentes](6-agent-safety-policy.md).

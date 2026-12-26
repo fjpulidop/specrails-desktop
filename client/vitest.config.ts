@@ -1,17 +1,28 @@
 import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
-import { serverInThePage } from './vite.demo-server'
+import { CLOUD_PAGE, DEMO_PAGE, serverInThePage } from './vite.server-in-page'
 
 export default defineConfig({
-  plugins: [serverInThePage(), react()],
+  plugins: [react()],
   define: {
     __WS_URL__: JSON.stringify('ws://localhost:4200'),
   },
   test: {
-    include: ['src/**/*.test.tsx', 'src/**/*.test.ts'],
-    environment: 'jsdom',
-    globals: true,
-    setupFiles: ['src/test-setup.ts'],
+    // Two of the app's pages run server modules, each with its own answers in the place of the disk and the
+    // databases: the same module is not the same one in both, so their tests do not share a project.
+    projects: [
+      {
+        extends: true,
+        plugins: [serverInThePage(DEMO_PAGE)],
+        test: { name: 'app', include: ['src/**/*.test.tsx', 'src/**/*.test.ts'], exclude: ['src/companion-cloud/**', 'src/server-in-page/**'], environment: 'jsdom', globals: true, setupFiles: ['src/test-setup.ts'] },
+      },
+      // No window: what is of the browser here is what Node has too, or comes with the test.
+      {
+        extends: true,
+        plugins: [serverInThePage(CLOUD_PAGE)],
+        test: { name: 'companion-cloud', include: ['src/companion-cloud/**/*.test.ts', 'src/server-in-page/**/*.test.ts'], environment: './vitest.page-environment.ts' },
+      },
+    ],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'lcov', 'html'],

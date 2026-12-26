@@ -1,7 +1,7 @@
 {
   "entry": {
     "try": "Am Beispielprojekt ausprobieren",
-    "cost": "Zuschauen ist kostenlos. Eine Spec auszuführen kostet etwa {{usd}} (≈ Schätzung).",
+    "cost": "Zuschauen ist kostenlos. Eine Spec zu bauen kostet etwa {{usd}} (≈ Schätzung).",
     "local": "Zuschauen ist kostenlos. Läuft auf deiner lokalen Engine, ohne API-Kosten.",
     "recordedOnly": "Noch ist kein KI-Anbieter bereit – du kannst stattdessen einen aufgezeichneten Lauf ansehen."
   },
@@ -11,13 +11,13 @@
     "gets": {
       "repo": "Ein kleines Web-Spiel ({{name}}) in einem eigenen Git-Repository",
       "specs": "Drei fertige Specs auf deinem Board",
-      "nothingRuns": "Nichts läuft, bis du auf Ausführen drückst"
+      "nothingRuns": "Nichts wird gebaut, bis du es sagst"
     },
     "folder": "Ordner",
     "folderHint": "Wird hier in deinem Home-Ordner angelegt. Ein vorhandener Ordner wird nie überschrieben.",
     "choose": "Ordner wählen",
     "chooseTitle": "Wähle, wo das Beispiel angelegt wird",
-    "runLater": "Wenn du später eine Spec ausführst",
+    "runLater": "Wenn du später eine Spec baust",
     "localAlso": "Deine lokale Engine ({{engine}}) steht ebenfalls bereit, ohne API-Kosten.",
     "noProvider": "Noch ist kein KI-Anbieter bereit. Du kannst das Beispiel trotzdem anlegen und einen aufgezeichneten Lauf ansehen.",
     "notSignedIn": "Dein KI-Anbieter ist installiert, aber nicht angemeldet. Du kannst das Beispiel trotzdem anlegen und einen aufgezeichneten Lauf ansehen.",
@@ -35,7 +35,7 @@
     "plan": "Nutzt dein Abo, keine Zusatzkosten · {{time}} (Schätzung)",
     "metered": "≈ {{usd}} · {{time}} (Schätzung)",
     "unknown": "≈ {{usd}} bei nutzungsabhängiger Abrechnung · {{time}} (Schätzung)",
-    "using": "{{model}} bei {{provider}}"
+    "using": "Mit {{model}}"
   },
   "guide": {
     "label": "Anleitung zum Beispielprojekt",
@@ -59,7 +59,7 @@
     },
     "review": {
       "title": "Das Review",
-      "body": "Nichts wird von allein gemergt. Wenn die Rail ausliefert, wartet der Pull Request der Spec auf dich: Du entscheidest, was damit geschieht."
+      "body": "Nichts wird von allein gemergt. Das Beispiel hat kein Remote, deshalb wartet die fertige Änderung auf ihrem eigenen Branch auf dich. In einem Projekt mit Remote wartet sie als Pull Request."
     }
   },
   "run": {
@@ -69,9 +69,11 @@
     "recheck": "Erneut prüfen",
     "recordingNote": "Das ist eine Aufzeichnung: Nichts läuft und nichts wird berechnet.",
     "started": "Gestartet. Dauert etwa {{low}}–{{high}} Min.; verfolge es in der Rail.",
-    "cta": "Erste Spec ausführen",
+    "delivered": "Geliefert: Jedes Kriterium hat seinen Nachweis. Öffne die Spec, um ihn zu sehen.",
+    "stopped": "Sie wurde vor dem Ende gestoppt. Öffne die Spec, um den Grund zu sehen und weiterzumachen.",
+    "cta": "Erste Spec bauen",
     "launching": "Startet…",
-    "overBudget": "Das heutige Limit ist bereits erreicht. Erhöhe es unter Analytics ▸ Ausgabenlimits und versuche es erneut.",
+    "overBudget": "Das heutige Limit ist bereits erreicht. Erhöhe es unter Analysen ▸ Ausgabenlimits und versuche es erneut.",
     "failed": "Die Spec konnte nicht gestartet werden. Versuche es erneut.",
     "failedDetail": "Die Spec konnte nicht gestartet werden: {{detail}}"
   },
@@ -101,19 +103,18 @@
     "logLabel": "Protokoll des aufgezeichneten Laufs",
     "lines": {
       "setup": "Arbeitskopie auf eigenem Branch bereit",
-      "specPhase": "Der Agent liest die Spec und plant die Änderung",
-      "specDone": "Plan für „Neustart-Button hinzufügen“ steht",
+      "specPhase": "Der Agent liest die Spec und das Projekt",
       "implementPhase": "Änderung wird gebaut",
-      "implementDone": "Build erfolgreich · 4 Dateien geändert",
+      "implementDone": "Änderung geschrieben · 4 Dateien geändert",
       "testPhase": "Jedes Akzeptanzkriterium wird nachgewiesen",
-      "testDone": "5 Tests bestanden",
+      "testDone": "3 von 3 Kriterien belegt · {{tests}} Tests bestanden",
       "reviewPhase": "Unabhängiges Review der Änderung",
-      "shipped": "Geliefert · der Pull Request wartet auf dein Review"
+      "shipped": "Geliefert · die Änderung wartet auf ihrem eigenen Branch"
     },
     "delivery": {
-      "title": "Pull Request (aufgezeichnet)",
+      "title": "Die Lieferung (aufgezeichnet)",
       "summary": "{{tests}} Tests bestanden · jedes Akzeptanzkriterium belegt. Die Änderung wartet auf deine Entscheidung.",
-      "decision": "Im Ernstfall wartet der Pull Request der Spec hier auf dich: Du entscheidest, was mit ihm passiert. Nichts wird ohne dich gemergt."
+      "decision": "Das Beispiel hat kein Remote, deshalb wartet seine Änderung auf ihrem eigenen Branch. In einem Projekt mit Remote wartet sie als Pull Request: Du entscheidest, was damit passiert. Nichts wird ohne dich gemergt."
     },
     "replay": "Wiederholen",
     "close": "Schließen"
@@ -139,7 +140,7 @@
     "mission": {
       "welcome": {
         "title": "Willkommen bei Specrails",
-        "body": "Sag einem Agenten, was du bauen willst, einige dich mit ihm und prüfe das Ergebnis, bevor etwas übernommen wird. Diese kurze Tour zeigt dir, wo alles ist."
+        "body": "Sag einem Agenten, was du bauen willst, einige dich mit ihm und prüfe das Ergebnis, bevor etwas gemergt wird. Diese kurze Tour zeigt dir, wo alles ist."
       },
       "beyond": {
         "title": "Was Specrails deiner CLI hinzufügt",
@@ -154,12 +155,12 @@
             "body": "Rails bauen und prüfen weiter, während du schläfst, innerhalb der Limits, die du setzt."
           },
           "phone": {
-            "title": "Auf dem Handy",
+            "title": "Auf dem Telefon",
             "body": "Verfolge die Arbeit und beantworte Fragen in Companion."
           },
           "delivery": {
             "title": "Geliefert als PR",
-            "body": "Die Arbeit endet in einem geprüften Pull Request oder einem lokalen Merge, nie in einem überraschenden Push."
+            "body": "Die Arbeit endet in einem geprüften Pull Request oder, wenn das Projekt kein Remote hat, in einem Commit auf dem eigenen Branch. Nichts wird ohne dich gemergt."
           }
         }
       },
@@ -186,7 +187,7 @@
       },
       "topbar": {
         "title": "Alles Weitere hier oben",
-        "body": "Von links nach rechts: was gerade läuft, Kosten, dein Handy mit Companion, Hilfe, Einstellungen und hell oder dunkel. Der Posteingang sammelt, was deine Entscheidung braucht."
+        "body": "Von links nach rechts: was gerade läuft, Kosten, dein Telefon mit Companion, Hilfe, Einstellungen und hell oder dunkel. Unter „Offen“ steht, was deine Entscheidung braucht."
       },
       "footer": {
         "title": "Behalte es im Blick",
@@ -203,8 +204,8 @@
         "body": "Dasselbe Projekt als Liste von Specs. Eine Spec sagt, was gebaut wird und woran man erkennt, dass es fertig ist. Oben filterst du nach Status."
       },
       "newSpec": {
-        "title": "Spec hinzufügen",
-        "body": "Beschreib eine Idee und lass die KI die Spec schreiben, oder schreib sie selbst."
+        "title": "Eine Spec beginnt mit einem Gespräch",
+        "body": "Eine Mission öffnet sich in diesem Projekt. Sag, was du willst: Der Agent schreibt es mit dir auf, und sobald du zustimmst, steht es als Spec auf diesem Board."
       },
       "rail": {
         "title": "Rails erledigen die Arbeit",
@@ -212,11 +213,11 @@
       },
       "review": {
         "title": "Du hast das letzte Wort",
-        "body": "Wenn eine Rail liefert, wartet der Pull Request der Spec auf dich. Wenn eine stoppt, sagt der Posteingang, warum und was du tun kannst."
+        "body": "Wenn eine Rail liefert, wartet der Pull Request der Spec auf dich. Wenn eine stoppt, steht unter „Offen“, warum und was du tun kannst."
       },
       "pages": {
         "title": "Der Rest des Projekts",
-        "body": "Analytics, Code und die Einstellungen dieses Projekts."
+        "body": "Analysen, Code und die Einstellungen dieses Projekts."
       },
       "chat": {
         "title": "Der Agent ist auch hier",

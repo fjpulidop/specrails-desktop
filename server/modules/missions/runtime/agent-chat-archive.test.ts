@@ -4,6 +4,7 @@ import request from 'supertest'
 import { initDesktopDb } from '../../../desktop-db'
 import type { DbInstance } from '../../../db'
 import { addAgentMessage, createAgentConversation, getAgentConversation } from '../../agents/runtime/agent-store'
+import { bindMissionHomes, setMissionHome } from '../../agents/runtime/mission-home'
 import type { AgentChatManager } from './agent-chat-manager'
 import { createAgentChatRouter } from './agent-chat-router'
 import { killBackgroundProcessesForChat, listBackgroundProcesses, purgeBackgroundProcessHistory } from '../../../transient-children'
@@ -29,7 +30,7 @@ describe('mission archive HTTP', () => {
     app.use(express.json())
     app.use('/api/agent', createAgentChatRouter({ desktopDb: db, manager: manager as unknown as AgentChatManager }))
   })
-  afterEach(() => { db.close() })
+  afterEach(() => { bindMissionHomes(null); db.close() })
 
   it('archives, lists scopes, reads history and restores with the first archive stamp', async () => {
     const c = createAgentConversation(db, { pinnedProjectId: 'project' })
@@ -132,6 +133,26 @@ describe('mission archive HTTP', () => {
     expect(manager.closeCoreSession).not.toHaveBeenCalled()
     expect(killBackgroundProcessesForChat).not.toHaveBeenCalled()
     expect(purgeBackgroundProcessHistory).not.toHaveBeenCalled()
+  })
+
+  it('refuses it too while another computer is at work in it, and only then', async () => {
+    const c = createAgentConversation(db), archive = () => request(app).post(`/api/agent/conversations/${c.id}/archive`)
+    const isLive = vi.fn((id: string) => id === c.id)
+    bindMissionHomes({ isHere: () => false, nameOf: () => 'Tower', isLive })
+    setMissionHome(db, c.id, 'tower')
+    const refused = await archive()
+    expect(refused.status).toBe(409)
+    // The same words as for what is live here: whoever shows it needs to know nothing else.
+    expect(refused.body).toEqual({ error: 'This mission is live. Wait for its work to finish before archiving.', code: 'MISSION_LIVE' })
+    expect(getAgentConversation(db, c.id)!.archivedAt).toBeNull()
+    isLive.mockReturnValue(false)
+    expect((await archive()).body.conversation.archivedAt).toEqual(expect.any(String))
+    // What is archived already stays so, and with profiles switched off nobody is asked.
+    isLive.mockReturnValue(true)
+    expect((await archive()).status).toBe(200)
+    await request(app).post(`/api/agent/conversations/${c.id}/unarchive`)
+    bindMissionHomes('all-here')
+    expect((await archive()).status).toBe(200)
   })
 
   it('allows idle resident sessions without running work', async () => {

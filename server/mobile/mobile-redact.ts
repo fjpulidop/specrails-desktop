@@ -1,3 +1,4 @@
+import fs from 'fs'
 import os from 'os'
 
 // Information-minimisation for everything the gateway hands a phone. Three rules:
@@ -13,7 +14,9 @@ import os from 'os'
 //      placeholder, so a path NOT under $HOME (`/Volumes/Work`, `/tmp/x`, a second
 //      drive letter) or one carried by an un-keyed field (job command, error
 //      message, ticket text) can't leak the local filesystem layout either. The
-//      key allow-list (rule 1) stays as defence-in-depth.
+//      key allow-list (rule 1) stays as defence-in-depth. An address of the
+//      project (`/photos/pan-24.jpg`, `/api/orders`) is written the same way and
+//      is no folder of a computer: it is told by where it starts, and arrives whole.
 //
 // Applied to EVERY proxied REST JSON body and EVERY outbound WS payload.
 
@@ -34,7 +37,25 @@ const ABS_PATH_PLACEHOLDER = '[path]'
 //     paths are already collapsed by stripHome and never reach here.
 // The leading boundary keeps embedded `://` URLs and mid-word slashes intact.
 const ABS_PATH_RE =
-  /(^|[\s"'`(=:,])([A-Za-z]:[\\/][^\s"'`)]*|\\\\[^\s"'`)]+|\/[^\s"'`)/]+\/[^\s"'`)]*)/g
+  /(^|[\s"'`(=:,]|file:\/\/)([A-Za-z]:[\\/][^\s"'`)]*|\\\\[^\s"'`)]+|\/[^\s"'`)/]+\/[^\s"'`)]*)/g
+
+/** The top folders of a computer, whichever wrote the text. The rest of this one's are read from it. */
+const TOP_FOLDERS = ['Users', 'home', 'root', 'Volumes', 'private', 'tmp', 'var', 'etc', 'opt', 'usr', 'bin', 'sbin', 'srv', 'mnt', 'proc', 'sys', 'dev', 'boot', 'Applications', 'Library', 'System', 'cores', 'nix', 'snap', 'Windows', 'ProgramData', 'Program']
+let topFolders: ReadonlySet<string> | null = null
+function isTopFolder(name: string): boolean {
+  if (!topFolders) {
+    let here: string[] = []
+    try { here = fs.readdirSync('/') } catch { /* it cannot be read: the known ones are left */ }
+    topFolders = new Set([...TOP_FOLDERS, ...here])
+  }
+  return topFolders.has(name)
+}
+/** `/Users/ana/app`, and `/c/Users/ana/app` as some shells of Windows write it; not `/photos/pan-24.jpg`. */
+function isOfTheComputer(token: string): boolean {
+  if (!token.startsWith('/')) return true
+  const [first, second] = token.slice(1).split('/')
+  return isTopFolder(first) || (/^[A-Za-z]$/.test(first) && isTopFolder(second))
+}
 
 // Quotes bound the complete path, including a final filename with spaces.
 // Without quotes, spaces are reliable only inside components followed by a
@@ -88,14 +109,15 @@ export function stripHome(s: string): string {
 
 /** Replace absolute-path tokens (POSIX `/…`, Windows `X:\…`, UNC `\\…`) with a
  *  placeholder. Runs AFTER stripHome so `~`-rooted paths are already collapsed and
- *  are not touched here. URLs (`http://…`) and bare `/` are preserved. */
+ *  are not touched here. URLs (`http://…`), addresses of the project (`/api/orders`)
+ *  and bare `/` are preserved. */
 export function scrubAbsolutePaths(s: string): string {
   // Keep the matched leading delimiter, replace the path token with the
   // placeholder. URLs (`://`) are excluded by the path-branch char classes.
   return s
     .replace(QUOTED_WINDOWS_PATH_RE, (_match, quote: string) => `${quote}${ABS_PATH_PLACEHOLDER}${quote}`)
     .replace(WINDOWS_COMPONENT_PATH_RE, (_match, lead: string) => `${lead}${ABS_PATH_PLACEHOLDER}`)
-    .replace(ABS_PATH_RE, (_match, lead: string) => `${lead}${ABS_PATH_PLACEHOLDER}`)
+    .replace(ABS_PATH_RE, (match, lead: string, token: string) => isOfTheComputer(token) ? `${lead}${ABS_PATH_PLACEHOLDER}` : match)
 }
 
 function scrubString(s: string): string {
@@ -134,4 +156,12 @@ function _redact(value: unknown, options: RedactOptions): unknown {
     return out
   }
   return value
+}
+
+const JSON_POINTER_RE = /^(\/[A-Za-z0-9_~-]*)+$/
+/** The answer of an MCP tool as a phone reads it. `untrusted` holds JSON pointers into it (`/data/items/0/title`), not file paths. */
+export function forPhone(envelope: Record<string, unknown>): Record<string, unknown> {
+  const out = redact(envelope, { keepRelativePaths: true })
+  if (Array.isArray(envelope.untrusted)) out.untrusted = envelope.untrusted.filter((p): p is string => typeof p === 'string' && JSON_POINTER_RE.test(p))
+  return out
 }

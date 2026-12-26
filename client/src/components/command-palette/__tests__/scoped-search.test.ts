@@ -67,6 +67,9 @@ describe('highlight sanitization', () => {
     expect(text.slice(...range)).toBe('Revisión')
     expect(rangesForQuery(text, 'zzz')).toEqual([])
     expect(rangesForQuery(text, '   ')).toEqual([])
+    // The apostrophe of the keyboard finds the curly one.
+    const [marked] = rangesForQuery('Ce que fait l’agent ici', "l'agent")
+    expect('Ce que fait l’agent ici'.slice(...marked)).toBe('l’agent')
   })
 })
 

@@ -7,7 +7,7 @@ import { createAgentAuditRecorder, createAgentAuditService } from '../../audit'
 import { createSqliteAgentActionStore } from '../../audit/adapters/sqlite'
 import { writeClaudeConnectorDenyFile } from '../../missions/runtime/mission-connectors-discovery'
 import { parsePolicyDenial } from '../domain/denial'
-import { hasAnyPolicyHook, mergePolicyHook, policyHookCommand, stripPolicyHook } from '../domain/settings'
+import { hasAnyPolicyHook, limitShell, mergePolicyHook, policyHookCommand, stripPolicyHook } from '../domain/settings'
 import { parseDenialReport } from '../domain/report'
 import { ensurePolicyHookScript, installPolicyHookIn, refreshPolicyHookIn, updateClaudeLocalSettings } from '../adapters/install'
 import { drainDenialSpool, DENIAL_SPOOL_GRACE_MS, DENIAL_SPOOL_MAX_AGE_MS } from '../adapters/spool'
@@ -20,7 +20,7 @@ afterEach(() => { fs.rmSync(tmp, { recursive: true, force: true }); vi.unstubAll
 
 const settingsFile = (dir: string) => path.join(dir, '.claude', 'settings.local.json')
 const read = (dir: string) => JSON.parse(fs.readFileSync(settingsFile(dir), 'utf8'))
-const COMMAND = policyHookCommand({ node: '/opt/node', script: "/h/.specrails/agent-policy/specrails-policy-hook-x.cjs", specrailsHome: '/h', platform: 'darwin' })
+const COMMAND = policyHookCommand({ node: '/opt/node', script: "/h/.specrails/agent-policy/specrails-policy-hook-x.cjs", specrailsHome: '/h', appPorts: [4200], platform: 'darwin' })
 
 describe('settings merge', () => {
   it('adds our hook and keeps every other key and hook', () => {
@@ -37,8 +37,19 @@ describe('settings merge', () => {
     expect(stripPolicyHook(mergePolicyHook({}, COMMAND))).toEqual({})
   })
 
+  it('limits how long a command holds the turn, unless the settings already say', () => {
+    const limited = limitShell({ env: { LANG: 'C' } })
+    expect(limited).toEqual({ env: { LANG: 'C', BASH_DEFAULT_TIMEOUT_MS: '60000', BASH_MAX_TIMEOUT_MS: '90000' } })
+    expect(stripPolicyHook(limited)).toEqual({ env: { LANG: 'C' } })
+    expect(stripPolicyHook(limitShell(mergePolicyHook({}, COMMAND)))).toEqual({})
+    for (const theirs of [{ env: { BASH_DEFAULT_TIMEOUT_MS: '300000' } }, { env: { BASH_MAX_TIMEOUT_MS: '1200000' } }]) {
+      expect(limitShell(theirs)).toEqual(theirs)
+      expect(stripPolicyHook(theirs)).toEqual(theirs)
+    }
+  })
+
   it('quotes paths for the shell', () => {
-    expect(policyHookCommand({ node: 'node', script: "/a b/it's.cjs", specrailsHome: '/h', platform: 'darwin' })).toBe(`'node' '/a b/it'\\''s.cjs' --specrails-home '/h'`)
+    expect(policyHookCommand({ node: 'node', script: "/a b/it's.cjs", specrailsHome: '/h', appPorts: [4200], platform: 'darwin' })).toBe(`'node' '/a b/it'\\''s.cjs' --specrails-home '/h' --app-ports '4200'`)
   })
 })
 
@@ -61,6 +72,13 @@ describe('local settings file in the mission cwd', () => {
     vi.stubEnv('SPECRAILS_AGENT_POLICY_HOOK', 'false')
     expect(installPolicyHookIn(tmp, tmp)).toBe(false)
     expect(fs.existsSync(settingsFile(tmp))).toBe(false)
+  })
+
+  it('tells the hook where this app answers, its development client included', () => {
+    vi.stubEnv('SPECRAILS_DEV_SERVER_PORT', '4310')
+    vi.stubEnv('SPECRAILS_DEV_CLIENT_PORT', '4311')
+    installPolicyHookIn(tmp, tmp)
+    expect(JSON.stringify(read(tmp))).toContain("--app-ports '4310,4311'")
   })
 
   it('writes the script once per version and points the hook at it', () => {
@@ -86,7 +104,7 @@ describe('local settings file in the mission cwd', () => {
 describe('the hook a checkout already carries, after an update', () => {
   const checkout = () => path.join(tmp, 'checkout')
   const write = (body: unknown) => { fs.mkdirSync(path.join(checkout(), '.claude'), { recursive: true }); fs.writeFileSync(settingsFile(checkout()), JSON.stringify(body)) }
-  const OLD = policyHookCommand({ node: '/opt/node', script: '/h/.specrails/agent-policy/specrails-policy-hook-old.cjs', specrailsHome: '/h', platform: 'darwin' })
+  const OLD = policyHookCommand({ node: '/opt/node', script: '/h/.specrails/agent-policy/specrails-policy-hook-old.cjs', specrailsHome: '/h', appPorts: [4200], platform: 'darwin' })
   const OWN = { matcher: 'Bash', hooks: [{ type: 'command', command: '/x/rewrite.sh' }] }
 
   it('points it at the current script, keeping everything else', () => {
@@ -101,6 +119,20 @@ describe('the hook a checkout already carries, after an update', () => {
     const before = fs.statSync(settingsFile(checkout())).mtimeMs
     expect(refreshPolicyHookIn(checkout(), tmp)).toBe(true)
     expect(fs.statSync(settingsFile(checkout())).mtimeMs).toBe(before)
+  })
+
+  it('gives the shell its limit there, and leaves it to a project or a person that say theirs', () => {
+    for (const name of ['BASH_DEFAULT_TIMEOUT_MS', 'BASH_MAX_TIMEOUT_MS']) vi.stubEnv(name, undefined)
+    write(mergePolicyHook({}, OLD))
+    refreshPolicyHookIn(checkout(), tmp)
+    expect(read(checkout()).env).toEqual({ BASH_DEFAULT_TIMEOUT_MS: '60000', BASH_MAX_TIMEOUT_MS: '90000' })
+    fs.writeFileSync(path.join(checkout(), '.claude', 'settings.json'), JSON.stringify({ env: { BASH_DEFAULT_TIMEOUT_MS: '600000' } }))
+    refreshPolicyHookIn(checkout(), tmp)
+    expect(read(checkout()).env).toBeUndefined()
+    fs.rmSync(path.join(checkout(), '.claude', 'settings.json'))
+    vi.stubEnv('BASH_DEFAULT_TIMEOUT_MS', '90000')
+    refreshPolicyHookIn(checkout(), tmp)
+    expect(read(checkout()).env).toBeUndefined()
   })
 
   it('leaves a checkout alone when the hook is not ours to keep there', () => {

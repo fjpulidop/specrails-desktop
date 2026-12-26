@@ -16,11 +16,13 @@ export async function addMissionTerminal(terminals: Terminals, conversationId: s
   return !!session
 }
 
-/** Shows the mission's terminal tabs, creating terminal "1" when there is none. */
+/** Shows the mission's terminal tabs. When there is none, the terminal where the commands of its replies run, as they left it. */
 export async function openMissionTerminal(terminals: Terminals, conversationId: string, projectId: string): Promise<void> {
   const { tabs, active } = getMissionTerminalTabs(conversationId)
-  if (tabs.length === 0) await addMissionTerminal(terminals, conversationId, projectId)
-  else if (active === null) activateMissionTerminalTab(conversationId, tabs[tabs.length - 1].sessionId)
+  if (tabs.length === 0) {
+    const session = await terminals.create(projectId, { conversationId, shared: true })
+    if (session) addMissionTerminalTab(conversationId, session.id)
+  } else if (active === null) activateMissionTerminalTab(conversationId, tabs[tabs.length - 1].sessionId)
 }
 
 /** The keyboard shortcut: from a terminal tab back to the mission, otherwise to the terminal. */

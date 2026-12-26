@@ -4,20 +4,17 @@
  * Nothing it answers is written for the demo. A request (`rpc`) goes through the gateway's own routers,
  * which run the MCP v2 tools, which ask the app's API, which the demo's world answers; what changes
  * reaches the phone through the gateway's own fan-out. Only what the server reads from the disk or
- * from its databases is answered by `stand-ins/` (the list is `client/vite.demo-server.ts`).
+ * from its databases is answered by `stand-ins/` (the list is `client/vite.server-in-page.ts`).
  */
-import './node-globals'
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
-import type { ProjectRegistry } from '../../../../server/project-registry'
+import '../../server-in-page/node-globals'
 import { getMobileEventBus } from '../../../../server/mobile/mobile-event-bus'
 import { createMobileMcpRouter } from '../../../../server/mobile/mobile-mcp'
 import { createMobileMissionsRouter } from '../../../../server/mobile/mobile-missions'
 import { MobileWsBridge } from '../../../../server/mobile/mobile-ws'
-import { phoneSession } from '../../../../server/mcp/phone-session'
-import type { McpToolContext } from '../../../../server/mcp/tools/types'
-import { createCatalog, registerV2Tool, type V2Callback, type V2ToolDef } from '../../../../server/mcp/v2/core/registry'
+import type { V2ToolDef } from '../../../../server/mcp/v2/core/registry'
 import { inboxTool } from '../../../../server/mcp/v2/tools/inbox'
 import { insightsTool } from '../../../../server/mcp/v2/tools/insights'
+import { integrationsTool } from '../../../../server/mcp/v2/tools/integrations'
 import { missionsTool } from '../../../../server/mcp/v2/tools/missions'
 import { overviewTool } from '../../../../server/mcp/v2/tools/overview'
 import { projectsTool } from '../../../../server/mcp/v2/tools/projects'
@@ -25,41 +22,32 @@ import { providersTool } from '../../../../server/mcp/v2/tools/providers'
 import { settingsTool } from '../../../../server/mcp/v2/tools/settings'
 import { specsTool } from '../../../../server/mcp/v2/tools/specs'
 import { systemTool } from '../../../../server/mcp/v2/tools/system'
+import { liveTurnEnded, liveTurnMoved, liveTurnOf, liveTurnStarted } from '../../../../server/modules/missions/runtime/mission-live'
 import type { WsMessage } from '../../../../server/types'
+import type { PageRouter } from '../../server-in-page/stand-ins/express'
+import { toolsInThePage } from '../../server-in-page/tools'
 import { onBroadcast } from '../world/live'
 import { missionWorld } from '../world/mission-world'
 import type { OpenCompanionDoor } from './protocol'
-import { demoDb, forgetSettings, getProject, listProjects } from './stand-ins/databases'
-import type { PageRouter } from './stand-ins/express'
+import { demoDb, forgetSettings, listProjects } from './stand-ins/databases'
 
-const TOOLS: readonly V2ToolDef[] = [overviewTool, inboxTool, projectsTool, specsTool, missionsTool, insightsTool, settingsTool, providersTool, systemTool]
+const TOOLS: readonly V2ToolDef[] = [overviewTool, inboxTool, projectsTool, specsTool, missionsTool, insightsTool, settingsTool, providersTool, integrationsTool, systemTool]
 const PHONE = 'demo-phone'
 
-/** The MCP tools as `McpServerManager.callForDevice` runs them for a phone. */
-function toolsForPhone() {
-  const context = {
-    registry: {
-      listProjects, getProjectRow: (id: string) => getProject(undefined, id),
-      getContext: (id: string) => { const project = getProject(undefined, id); return project && { project } },
-      listContexts: () => listProjects().map(project => ({ project })),
-    } as unknown as ProjectRegistry,
-    desktopDb: demoDb, broadcast: () => undefined, eventBus: getMobileEventBus(), desktopPort: 4200,
-    sessionState: phoneSession(PHONE),
-  } as unknown as McpToolContext
-  const catalog = createCatalog(TOOLS), callbacks = new Map<string, V2Callback>()
-  const call = (tool: string, args: Record<string, unknown>) => {
-    const callback = callbacks.get(tool)
-    if (!callback) throw new Error(`Unknown tool ${tool}`)
-    return callback(args)
-  }
-  const nowhere = { registerTool: () => undefined } as unknown as McpServer
-  for (const tool of TOOLS) callbacks.set(tool.name, registerV2Tool(nowhere, context, tool, { catalog, textMode: 'structured', dispatch: ({ tool: name, args }) => call(name, args) }))
-  return call
+/** The gateway reads which turns run, and what is being written, in the server's own record of them. Here the news of them fill it. */
+function keepLive(message: WsMessage): void {
+  if (message.type === 'agent_done') liveTurnEnded(message.conversationId, 'person')
+  if (message.type !== 'agent_stream' && message.type !== 'agent_tool' && message.type !== 'agent_tool_result') return
+  const { conversationId, turnId, origin, timestamp } = message
+  if (liveTurnOf(conversationId, 'person')?.turnId !== turnId) liveTurnStarted(conversationId, 'person', { turnId, origin, startedAt: timestamp })
+  if (message.type !== 'agent_stream') return
+  const { messageId, startedAt, offset, delta } = message
+  liveTurnMoved(conversationId, turnId, messageId, { change: 'grew', offset, delta, piece: { kind: 'said', index: 0, messageId: null, startedAt, text: missionWorld.live(conversationId).streamingText } })
 }
 
 export const openCompanionDoor: OpenCompanionDoor = send => {
   forgetSettings()
-  const call = toolsForPhone(), bus = getMobileEventBus()
+  const { call } = toolsInThePage({ tools: TOOLS, phone: PHONE, db: demoDb, projects: listProjects }), bus = getMobileEventBus()
   const routers = [createMobileMcpRouter({ db: demoDb, call: () => (_device, tool, args) => call(tool, args) }), createMobileMissionsRouter({ db: demoDb })] as unknown as PageRouter[]
   const bridge = new MobileWsBridge({ missionProjectFor: id => missionWorld.get(id)?.pinned_project_id ?? null })
   const heard = new Map<string, (data?: string) => void>()
@@ -68,7 +56,10 @@ export const openCompanionDoor: OpenCompanionDoor = send => {
     readyState: 1, send: text => send(JSON.parse(text)), on: (event, listener) => { heard.set(event, listener) },
     ping: () => heard.get('pong')?.(), terminate: () => undefined, close: () => undefined,
   }, PHONE)
-  const deaf = onBroadcast(message => bus.publish(message as unknown as WsMessage))
+  const deaf = onBroadcast(message => {
+    keepLive(message as unknown as WsMessage)
+    bus.publish(message as unknown as WsMessage)
+  })
 
   async function answer({ id, method = 'GET', path = '', body = {} }: { id?: unknown; method?: string; path?: string; body?: unknown }): Promise<void> {
     const route = path.replace(/^\/v1/, '').split('?')[0]!

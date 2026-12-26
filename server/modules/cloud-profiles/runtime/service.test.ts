@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { JsonObject } from '../domain/contract'
+import { GONE_AFTER_MS, type JsonObject } from '../domain/contract'
 import * as atlas from '../__fixtures__/atlas'
-import { build, chain, code, differences, settle, spec, title } from '../__fixtures__/atlas'
+import { build, chain, code, differences, roundOver, settle, spec, title } from '../__fixtures__/atlas'
 import { startFakeCloud, type FakeCloud } from '../__fixtures__/fake-cloud'
 import { letIn, MemoryProject, testComputer, type TestComputer } from '../__fixtures__/computers'
 
@@ -199,6 +199,18 @@ describe('who builds', () => {
     await settle(mac, pc)
     expect(there.elsewhere({ chain: 'K2' })).toBe(null)
   })
+  it('says that what another one delivered is delivered, and gives it to whoever goes on with it', async () => {
+    const { onMac, onPc, pcProject } = await twoComputers(), here = mac.cloud.ownership('atlas'), there = pc.cloud.ownership(pcProject)
+    await here.claim({ spec: 15 }); build(onMac, 15)
+    await settle(mac, pc)
+    const refused = async (): Promise<unknown> => there.confirm({ spec: 15 }).then(() => 'ok', ({ code: why, message, details }: { code: string; message: string; details: string[] }) => [why, message.split(':')[0], details])
+    expect([there.isDelivered!({ spec: 15 }), await refused()]).toEqual([false, ['built-elsewhere', 'Spec #15 is being built on Mac', ['Mac']]])
+    build(onMac, 15, 'delivered')
+    await settle(mac, pc)
+    expect([there.elsewhere({ spec: 15 }), there.isDelivered!({ spec: 15 }), await refused()]).toEqual(['Mac', true, ['delivered-elsewhere', 'Spec #15 was delivered from Mac', ['Mac']]])
+    await pc.cloud.takeOver(pcProject, { spec: 15 })
+    expect([onPc.spec(15).record.state, there.elsewhere({ spec: 15 }), await refused()]).toEqual(['delivered', null, 'ok'])
+  })
   it('lets the person take over: the other computer stops and what it had not published stays there', async () => {
     const { onMac, onPc, pcProject } = await twoComputers(), here = mac.cloud.ownership('atlas'), there = pc.cloud.ownership(pcProject)
     await here.claim({ spec: 15 }); build(onMac, 15)
@@ -253,8 +265,8 @@ describe('who builds', () => {
 })
 
 describe('when something fails', () => {
-  it('ends the same whichever request loses its answer or does not arrive', async () => {
-    for (const when of ['before', 'after'] as const) {
+  it('ends the same whichever request loses its answer, does not arrive or is asked for too soon', async () => {
+    for (const when of ['before', 'after', 'slow'] as const) {
       for (let step = 0; step < 14; step++) {
         server = startFakeCloud()
         const { onMac, onPc } = await twoComputers()
@@ -265,8 +277,9 @@ describe('when something fails', () => {
         server.fetch = real
         const count = server.requests.length
         const stop = vi.spyOn(server.requests, 'push').mockImplementation((...names: string[]) => { if (left-- === 0) server.failNext(when, { times: 1 }); return Array.prototype.push.apply(server.requests, names) })
-        await mac.cloud.sync(); pc.restart(); await pc.cloud.sync(); mac.restart()
+        await mac.cloud.sync().catch(() => undefined); pc.restart(); await pc.cloud.sync().catch(() => undefined)
         stop.mockRestore()
+        if (when === 'slow') { mac.clock += 31_000; pc.clock += 31_000 } else mac.restart()
         await settle(mac, pc)
         sameProjects(onMac, onPc)
         expect([when, step, server.requests.length > count, [18, 19].map(number => title(onMac, number)).sort(), title(onMac, 16), onMac.spec(16).record.problem]).toEqual([when, step, true, ['New on the Mac', 'New on the PC'], 'From the Mac', 'From the PC'])
@@ -306,7 +319,7 @@ describe('when something fails', () => {
   })
   it('reads and does not write a profile of a newer Specrails', async () => {
     const { onMac, onPc, profile } = await twoComputers()
-    server.data.profiles.get(profile)!.format = 2
+    server.data.profiles.get(profile)!.format = 3
     onPc.edit(16, document => { document.record.title = 'From an older one' })
     await settle(pc)
     expect(pc.cloud.view().profiles[0]!.sync).toMatchObject({ state: 'attention', problem: { code: 'format' } })
@@ -414,7 +427,7 @@ describe('putting a project in the cloud', () => {
     mac.addProject('beta')
     server.offline = true
     expect(await code(mac.cloud.share('beta', profile))).toMatch(/cannot be reached/)
-    server.offline = false; server.data.profiles.get(profile)!.format = 2; mac.projects.get('atlas')!.edit(15, document => { document.record.title = 'Not published' })
+    server.offline = false; server.data.profiles.get(profile)!.format = 3; mac.projects.get('atlas')!.edit(15, document => { document.record.title = 'Not published' })
     await expect(mac.cloud.share('beta', profile)).rejects.toMatchObject({ code: 'refused', detail: 'format' })
     expect(mac.cloud.view().projects.map(project => project.projectId)).toEqual(['atlas'])
   })
@@ -431,6 +444,24 @@ describe('putting a project in the cloud', () => {
     expect([sync(pc).problem, await code(pc.cloud.open(id, { destination: '/PC/beta' }))]).toEqual([{ code: 'local', detail: 'atlas: its board went back to an earlier copy' }, 'ok'])
     await pc.cloud.leave(id); pc.addProject('beta')
     expect([sync(pc).problem?.code, await pc.cloud.share('beta', profile), onPc.documents.size]).toEqual(['local', id, 0])
+  })
+  it('is never put together with another project of the same repository', async () => {
+    const { profile } = await twoComputers(), remote = 'github.com/acme/all', named = (computer: TestComputer): Array<[string, string | null]> => computer.cloud.view().projects.filter(({ name }) => name !== 'atlas').map(({ name, projectId }) => [name, projectId])
+    mac.addProject('ops', remote).set('spec/1', spec(1, 'Of ops')); await mac.cloud.share('ops', profile)
+    await settle(mac, pc)
+    const web = pc.addProject('web', remote); web.set('spec/1', spec(1, 'Of the web'))
+    await pc.cloud.share('web', profile); await settle(pc, mac)
+    expect([named(pc).sort(), [...web.documents.keys()], title(web, 1)]).toEqual([[['ops', null], ['web', 'web']], ['spec/1'], 'Of the web'])
+    // The same one, by its name, whatever else there is of that repository.
+    pc.addProject('ops', remote).set('spec/2', spec(2, 'Of the ops of the PC')); await pc.cloud.share('ops', profile); await settle(pc, mac)
+    expect([named(pc).sort(), title(mac.projects.get('ops')!, 2), title(pc.projects.get('ops')!, 1)]).toEqual([[['ops', 'ops'], ['web', 'web']], 'Of the ops of the PC', 'Of ops'])
+  })
+  it('is two when two computers put two projects of a repository there at the same moment', async () => {
+    const { profile } = await twoComputers(), remote = 'github.com/acme/all'
+    mac.addProject('ops', remote); pc.addProject('web', remote)
+    const [ops, web] = await Promise.all([mac.cloud.share('ops', profile), pc.cloud.share('web', profile)])
+    await settle(mac, pc)
+    expect([ops === web, mac.cloud.view().projects.map(({ name }) => name).sort()]).toEqual([false, ['atlas', 'ops', 'web']])
   })
   it('is one project when two computers do it at the same moment, and another one after taking it out', async () => {
     const { profile } = await twoComputers(), one = spec(1, 'One')
@@ -536,7 +567,7 @@ describe('a conflict', () => {
     const [conflict] = pc.cloud.view().conflicts
     // Both delivered it: what is told is the two pull requests, not the state.
     expect(conflict).toMatchObject({ path: ['record', 'delivery'], kept: { prUrl: 'https://example.test/1' }, other: { prUrl: 'https://example.test/2' }, together: { state: 'delivered' }, canChoose: false })
-    expect([await code(pc.cloud.resolve(conflict!.id, 'other')), await code(pc.cloud.resolve(conflict!.id, 'in-force')), pc.cloud.view().conflicts]).toEqual(['built-elsewhere', 'ok', []])
+    expect([await code(pc.cloud.resolve(conflict!.id, 'other')), await code(pc.cloud.resolve(conflict!.id, 'in-force')), pc.cloud.view().conflicts]).toEqual(['delivered-elsewhere', 'ok', []])
   })
   it('is over when what gave way is in force after all', async () => {
     const { onMac, onPc, conflict } = await collided()
@@ -633,6 +664,21 @@ describe('what is shown', () => {
     push.mockRestore(); await mac.cloud.sync()
     expect(mac.shown.at(-1)?.profiles.map(({ name }) => name)).toEqual(['Personal', 'Told late'])
   })
+  it('says that another computer is still there often enough for nobody to take it for gone, and no more', async () => {
+    await twoComputers()
+    const seen = (): number => Date.parse(mac.shown.at(-1)!.computers.find(({ name }) => name === 'PC')!.lastSeenAt!)
+    await settle(pc, mac); mac.shown.length = 0
+    let longest = 0
+    for (let minute = 0; minute < 30; minute++) {
+      server.pass(60_000); mac.clock += 60_000; pc.clock += 60_000
+      await pc.cloud.sync(); await mac.cloud.sync()
+      if (mac.shown.length) longest = Math.max(longest, Date.now() + mac.clock - seen())
+    }
+    expect(longest).toBeGreaterThan(0)
+    expect(longest).toBeLessThan(GONE_AFTER_MS)
+    expect(mac.shown.length).toBeGreaterThanOrEqual(5)
+    expect(mac.shown.length).toBeLessThanOrEqual(7)
+  })
   it('is never of another person\'s account', async () => {
     const { onMac } = await twoComputers()
     onMac.edit(15, document => { document.record.problem = 'Of the first account' })
@@ -665,8 +711,6 @@ describe('what is shown', () => {
 })
 
 describe('by itself', () => {
-  /** A round sets the timer of the next one when it ends, however long it took: the letters of a pair, for one, are slow to spell. */
-  const roundOver = async (): Promise<void> => { while (!vi.getTimerCount()) await new Promise(resolve => setImmediate(resolve)) }
   /** What it asks for in so many seconds. They only go by between rounds, and each a little late, as they do. */
   async function requestsIn(computer: TestComputer, seconds: number): Promise<number> {
     server.requests.length = 0
@@ -687,7 +731,7 @@ describe('by itself', () => {
   it('asks for little: also with a profile it cannot open, or one it can only read', async () => {
     const { profile } = await twoComputers(), second = await mac.cloud.createProfile('Work')
     server.data.profiles.get(second)!.envelopes.delete([...server.data.devices.values()].find(({ name }) => name === 'PC')!.id)
-    server.data.profiles.get(profile)!.format = 2; pc.projects.get('PC-atlas')!.edit(15, document => { document.record.title = 'Not published' })
+    server.data.profiles.get(profile)!.format = 3; pc.projects.get('PC-atlas')!.edit(15, document => { document.record.title = 'Not published' })
     await started(pc)
     // A light one every ten seconds, and a whole look every minute.
     expect(await requestsIn(pc, 120)).toBeLessThanOrEqual(12 + 2 * 8)
@@ -706,6 +750,267 @@ describe('by itself', () => {
     // Everything every three seconds; then a light one every ten, and everything every minute.
     expect([often, await requestsIn(mac, 60)]).toEqual([20 * 4, 6 + 3])
     await mac.cloud.stop()
+  })
+  it('does not make who opens a window wait for the round of when nobody looked', async () => {
+    const { onMac, onPc } = await twoComputers()
+    pc.watched = false
+    await started(pc)
+    onMac.edit(15, document => { document.record.title = 'While nobody looked' })
+    await mac.cloud.sync()
+    await requestsIn(pc, 15)
+    expect(onPc.spec(15)?.record.title).toBe('Fifteen')
+    pc.watched = true; pc.cloud.looked()
+    await requestsIn(pc, 1)
+    expect(onPc.spec(15)?.record.title).toBe('While nobody looked')
+    // Many windows, or one that comes and goes, ask for nothing more.
+    const usual = await requestsIn(pc, 60)
+    for (let times = 0; times < 5; times++) pc.cloud.looked()
+    expect(await requestsIn(pc, 60)).toBeLessThanOrEqual(usual)
+    await pc.cloud.stop()
+  })
+  describe('with a server that fails', () => {
+    const FIVE_MINUTES = 300
+    /** An agent that is working: something of its Spec changes every four seconds. */
+    async function requestsWhileWorking(computer: TestComputer, seconds: number): Promise<number> {
+      let asked = 0
+      for (let second = 0; second < seconds; second += 4) {
+        onMac.edit(15, document => { document.record.title = `Step ${second}` }); computer.cloud.ownership('atlas').publish()
+        asked += await requestsIn(computer, 4)
+      }
+      return asked
+    }
+    let onMac: MemoryProject, onPc: MemoryProject
+    const sync = (computer: TestComputer): string => { const { state, pending } = computer.cloud.view().profiles[0]!.sync; return `${state} ${pending}` }
+    beforeEach(async () => { ({ onMac, onPc } = await twoComputers()); await started(mac) })
+    afterEach(async () => { vi.mocked(Math.random).mockRestore?.(); await mac.cloud.stop() })
+
+    it.each([
+      // Usually, 45 in five minutes, and 315 with an agent working.
+      ['everything', /./, 12, 12], ['which profiles there are', /profiles$/, 35, 35], ['which computers there are', /devices$/, 40, 40],
+      ['what is in a profile', /changes/, 45, 45 + 45 + 15], ['what is written', /^POST .*changes/, 45, 45 + 45 + 45],
+    ].flatMap(row => [[0, ...row], [0.999, ...row]] as Array<[number, string, RegExp, number, number]>))('asks for less, never for more (%s), while it fails with %s, and gets in step by itself after', async (chance, _, path, looking, working) => {
+      vi.spyOn(Math, 'random').mockReturnValue(chance)
+      server.failNext('broken', { times: 10_000, path })
+      expect(await requestsIn(mac, FIVE_MINUTES)).toBeLessThanOrEqual(looking)
+      expect(await requestsWhileWorking(mac, FIVE_MINUTES)).toBeLessThanOrEqual(working)
+      server.mend()
+      await requestsIn(mac, 75)
+      expect(sync(mac)).toBe('synced 0')
+      expect(await requestsIn(mac, 60)).toBe(6 + 3)
+      await pc.cloud.sync()
+      expect(title(onPc, 15)).toBe('Step 296')
+    })
+    it('asks again when it was going to after a failure on its own, and not for everything', async () => {
+      // The ones before, that were attended after, do not count.
+      for (let time = 0; time < 3; time++) {
+        server.failNext('broken', { path: /profiles$/ })
+        expect(await requestsIn(mac, 10)).toBe(1)
+        expect(sync(mac)).toBe('offline 0')
+        await requestsIn(mac, 10)
+        expect(server.requests[0]).toBe('GET /v1/profiles')
+        expect(sync(mac)).toBe('synced 0')
+        await requestsIn(mac, 40)
+      }
+    })
+    it('goes on counting what changes here while it is left alone', async () => {
+      server.offline = true
+      await requestsIn(mac, 60)
+      vi.spyOn(Math, 'random').mockReturnValue(0.99); mac.cloud.looked(); await requestsIn(mac, 1)
+      onMac.edit(15, document => { document.record.title = 'Meanwhile' }); mac.cloud.ownership('atlas').publish()
+      expect(await requestsIn(mac, 10)).toBe(0)
+      expect(sync(mac)).toBe('offline 1')
+    })
+    it('does not make anybody who asks for something wait', async () => {
+      vi.spyOn(Math, 'random').mockReturnValue(0.99)
+      const asks: Array<() => unknown> = [() => mac.cloud.sync(), () => mac.cloud.looked(), () => mac.cloud.renameProfile(server.data.profiles.keys().next().value!, 'Mine')]
+      for (const ask of asks) {
+        server.offline = true
+        await requestsIn(mac, 150)
+        server.offline = false
+        // Left alone, until somebody comes.
+        expect(sync(mac)).toBe('offline 0')
+        await ask(); await requestsIn(mac, 1)
+        expect(sync(mac)).toBe('synced 0')
+      }
+    })
+    it('is not left alone for a network that this computer does not have', async () => {
+      server.offline = 'no network'
+      expect(await requestsIn(mac, FIVE_MINUTES)).toBe(30)
+      server.offline = false
+      await requestsIn(mac, 10)
+      expect(sync(mac)).toBe('synced 0')
+    })
+    it('asks again for who asked while a round was failing', async () => {
+      vi.spyOn(Math, 'random').mockReturnValue(0.99)
+      server.offline = true
+      await requestsIn(mac, 150)
+      let fail = (): void => undefined
+      const failing = new Promise<void>(resolve => { fail = resolve })
+      const asking = new Promise<void>(asks => { mac.before = () => { asks(); return failing } }), first = mac.cloud.sync()
+      await asking
+      const second = mac.cloud.sync()
+      fail(); await first
+      server.offline = false
+      await second
+      expect(sync(mac)).toBe('synced 0')
+      mac.before = null
+    })
+    it('attends to who opens a window while a round is failing, or while only a profile is left alone', async () => {
+      vi.spyOn(Math, 'random').mockReturnValue(0.99)
+      server.offline = true
+      await requestsIn(mac, 150)
+      let fail = (): void => undefined
+      const failing = new Promise<void>(resolve => { fail = resolve })
+      const asking = new Promise<void>(asks => { mac.before = () => { asks(); return failing } })
+      for (let second = 0; second < 90; second++) { mac.clock += 1; await vi.advanceTimersByTimeAsync(1000) }
+      await asking
+      mac.cloud.looked()
+      // It comes back while that one waits for an answer that it will not have.
+      mac.before = null; server.offline = false; server.failNext('before')
+      fail(); await roundOver()
+      expect(sync(mac)).toBe('synced 0')
+
+      server.failNext('broken', { times: 10_000, path: /changes/ })
+      await requestsWhileWorking(mac, 152)
+      server.mend()
+      expect(sync(mac)).toMatch(/^attention/)
+      mac.cloud.looked()
+      await requestsIn(mac, 1)
+      expect(sync(mac)).toBe('synced 0')
+    })
+    it('says that a profile is in step when what the person does brings it there, and forgets that it failed', async () => {
+      vi.spyOn(Math, 'random').mockReturnValue(0.99)
+      const profile = server.data.profiles.keys().next().value!
+      server.failNext('before', { times: 10_000, path: /changes/ })
+      await requestsWhileWorking(mac, 200)
+      server.mend()
+      expect(sync(mac)).toBe('offline 1')
+      mac.addProject('shop').set('spec/1', spec(1, 'One')); await mac.cloud.share('shop', profile)
+      await requestsIn(mac, 11)
+      expect(sync(mac)).toBe('synced 0')
+      await requestsIn(mac, 600)
+      // One failure, long after.
+      server.failNext('broken', { path: /changes/ })
+      onMac.edit(15, document => { document.record.title = 'Long after' }); mac.cloud.ownership('atlas').publish()
+      await requestsIn(mac, 1)
+      expect(sync(mac)).toMatch(/^attention/)
+      await requestsIn(mac, 11)
+      expect(sync(mac)).toBe('synced 0')
+    })
+    it.each([
+      ['signing out', 'a long failure', 15], ['signing out', 'a failure on its own', 3], ['leaving a project', 'a long failure', 15], ['leaving a project', 'a failure on its own', 3],
+    ])('publishes what is here before %s, after %s', async (action, failure, seconds) => {
+      vi.spyOn(Math, 'random').mockReturnValue(0.99)
+      if (failure === 'a long failure') { server.offline = true; await requestsIn(mac, 150); server.offline = false }
+      else { server.failNext('broken', { path: /profiles$/ }); await requestsIn(mac, 10) }
+      onMac.edit(15, document => { document.record.title = 'The last one' })
+      await requestsIn(mac, seconds)
+      expect(sync(mac)).toMatch(/^offline/)
+      if (action === 'signing out') await mac.cloud.signOut(false); else await mac.cloud.leave(mac.cloud.view().projects[0]!.id)
+      await pc.cloud.sync()
+      expect(title(onPc, 15)).toBe('The last one')
+    })
+    it.each([
+      ['does not answer when it is asked which profiles there are', 'before', /profiles$/], ['fails when it is asked which profiles there are', 'broken', /profiles$/], ['fails with what is in a profile', 'broken', /changes/],
+    ] as const)('publishes what has just changed here before signing out, although the server %s, once', async (_, how, path) => {
+      onMac.edit(15, document => { document.record.title = 'The last one' })
+      server.failNext(how, { path })
+      await mac.cloud.signOut(false)
+      expect(mac.cloud.view().session).toBe('out')
+      await pc.cloud.sync()
+      expect(title(onPc, 15)).toBe('The last one')
+    })
+    it('asks for nothing when a window is opened while Specrails closes', async () => {
+      server.offline = true
+      await requestsIn(mac, 60)
+      let fail = (): void => undefined
+      const failing = new Promise<void>(resolve => { fail = resolve })
+      const asking = new Promise<void>(asks => { mac.before = () => { asks(); return failing } })
+      for (let second = 0; second < 90; second++) { mac.clock += 1; await vi.advanceTimersByTimeAsync(1000) }
+      await asking
+      const stopped = mac.cloud.stop()
+      await vi.advanceTimersByTimeAsync(5_000); await stopped
+      let more = 0
+      mac.before = () => { more++ }
+      mac.cloud.looked()
+      // The one that was waiting has no answer either.
+      fail(); await vi.advanceTimersByTimeAsync(120_000)
+      expect(more).toBe(0)
+    })
+    it('does not hold what failed with the account of somebody against the one of another person', async () => {
+      server.failNext('broken', { times: 10_000, path: /changes/ })
+      await requestsWhileWorking(mac, 60)
+      await mac.cloud.signOut(true)
+      server.mend(); server.invited.add('eva')
+      await mac.signIn('eva'); await requestsIn(mac, 60)
+      const asked = await requestsIn(mac, 60)
+      server.requests.length = 0
+      for (let second = 0; second < 60; second++) { if (second % 5 === 0) mac.cloud.looked(); mac.clock += 1; await vi.advanceTimersByTimeAsync(1000); await roundOver() }
+      expect(server.requests.length).toBe(asked)
+    })
+    it('takes what is here before signing out, as soon as it can', async () => {
+      vi.spyOn(Math, 'random').mockReturnValue(0.99)
+      server.failNext('broken', { times: 10_000, path: /changes/ })
+      await requestsWhileWorking(mac, 120)
+      server.mend()
+      onMac.edit(15, document => { document.record.title = 'The last one' })
+      await mac.cloud.signOut(false)
+      await pc.cloud.sync()
+      expect(title(onPc, 15)).toBe('The last one')
+    })
+    it('leaves alone only the profile that it fails with', async () => {
+      const second = await mac.cloud.createProfile('Work'), first = [...server.data.profiles.keys()].find(id => id !== second)!
+      const other = mac.addProject('shop'); other.set('spec/1', spec(1, 'One')); await mac.cloud.share('shop', second)
+      await requestsIn(mac, 20)
+      server.failNext('broken', { times: 10_000, path: new RegExp(`${first}/changes`) })
+      await requestsWhileWorking(mac, 120)
+      other.edit(1, document => { document.record.title = 'Of the other' }); mac.cloud.ownership('shop').publish()
+      await requestsIn(mac, 2)
+      expect(mac.cloud.view().profiles.map(({ name, sync: { pending } }) => [name, pending])).toEqual([['Personal', 1], ['Work', 0]])
+    })
+  })
+  describe('with a server that asks to be left alone', () => {
+    const sync = (computer: TestComputer) => computer.cloud.view().profiles[0]!.sync, MINUTE = 60
+    let onMac: MemoryProject, onPc: MemoryProject
+    beforeEach(async () => { ({ onMac, onPc } = await twoComputers()); await started(mac); await requestsIn(mac, 60) })
+    afterEach(async () => { await mac.cloud.stop() })
+
+    it.each([['which profiles there are', /profiles$/], ['who it is', /me$/], ['who has no keys', /missing$/], ['what is in a profile', /GET .*changes/], ['what is written', /POST .*changes/]])('asks for nothing until then, says nothing of it and gets in step by itself (%s)', async (_, path) => {
+      const told = vi.mocked(console.error).mock.calls.length
+      onPc.edit(16, document => { document.record.title = 'From the PC' }); await pc.cloud.sync(); server.requests.length = 0
+      server.failNext('slow', { path, retryInMs: 5 * MINUTE * 1000 })
+      const refused = (): boolean => path.test(server.requests.at(-1) ?? '')
+      for (let second = 0; second < 70 && !refused(); second++) { onMac.edit(15, document => { document.record.title = `Step ${second}` }); mac.cloud.ownership('atlas').publish(); await requestsIn(mac, 1) }
+      expect(refused()).toBe(true)
+      onMac.edit(15, document => { document.record.title = 'The last one' }); mac.cloud.ownership('atlas').publish()
+      expect(await requestsIn(mac, 4 * MINUTE + 50)).toBe(0)
+      expect([mac.cloud.view().session, sync(mac)]).toEqual(['in', { state: 'syncing', pending: 1, at: expect.any(String) }])
+      expect(vi.mocked(console.error).mock.calls).toHaveLength(told)
+      server.mend(); await requestsIn(mac, 75); await pc.cloud.sync()
+      expect([sync(mac).state, title(onPc, 15), title(onMac, 16)]).toEqual(['synced', 'The last one', 'From the PC'])
+      expect(await requestsIn(mac, 60)).toBe(6 + 3)
+    })
+    it('tells the person when it is they who ask, and asks no sooner for that', async () => {
+      server.failNext('slow', { retryInMs: 2 * MINUTE * 1000 })
+      const refused = { name: 'CloudRefusal', code: 'slow_down' }
+      await expect(mac.cloud.sync()).rejects.toMatchObject(refused)
+      server.requests.length = 0
+      for (const work of [mac.cloud.sync(), mac.cloud.createProfile('Work'), mac.cloud.renameComputer(mac.session.deviceId()!, 'Other'), mac.cloud.signOut(false)]) await expect(work).rejects.toMatchObject(refused)
+      expect(await code(mac.cloud.ownership('atlas').claim({ spec: 15 }))).toBe('cloud-slow-down')
+      mac.cloud.looked()
+      expect([server.requests, await requestsIn(mac, MINUTE), mac.cloud.view().session]).toEqual([[], 0, 'in'])
+      await requestsIn(mac, 75)
+      expect([await code(mac.cloud.ownership('atlas').claim({ spec: 15 })), await code(mac.cloud.createProfile('Work')), await code(mac.cloud.sync())]).toEqual(['ok', 'ok', 'ok'])
+    })
+    it('goes on in an hour, although it says a year', async () => {
+      server.failNext('slow', { retryInMs: 365 * 24 * 3_600_000 })
+      await requestsIn(mac, 15)
+      mac.clock += 3_500
+      expect(await requestsIn(mac, 60)).toBe(0)
+      mac.clock += 3_600_000
+      await requestsIn(mac, 75)
+      expect(sync(mac).state).toBe('synced')
+    })
   })
   it('stops when it is told to, and waits for what it was doing', async () => {
     const { onMac, onPc } = await twoComputers(), failures: unknown[] = [], note = (error: unknown): void => { failures.push(error) }
@@ -803,7 +1108,10 @@ describe('what the person is told of this computer', () => {
   it('says that it is out when the person signed out before, and not that something put it out', async () => {
     const { profile, pcProject } = await twoComputers(), here = mac.cloud.ownership('atlas')
     await here.claim({ spec: 15 }); build(mac.projects.get('atlas')!, 15); await settle(mac, pc)
-    expect(await Promise.all([code(pc.cloud.signOut(false)), code(pc.cloud.takeOver(pcProject, { spec: 15 })), code(pc.cloud.deleteProfile(profile))])).toEqual(['ok', 'signed_out', 'signed_out'])
+    const [out, taken, deleted] = await Promise.all([code(pc.cloud.signOut(false)), code(pc.cloud.takeOver(pcProject, { spec: 15 })), code(pc.cloud.deleteProfile(profile))])
+    expect([out, taken]).toEqual(['ok', 'signed_out'])
+    // On a slow computer it sees first that the other one is building in the profile.
+    expect(['signed_out', 'built-elsewhere']).toContain(deleted)
     expect([pc.cloud.view().session, pc.cloud.view().signInError]).toEqual(['out', undefined])
   })
   it('takes for removed a project that went with its profile', async () => {

@@ -1,4 +1,6 @@
 import type { MissionUsage } from './mission-usage'
+import type { ToolCallView } from './tool-activity'
+import type { TurnWork, WorkKind } from './turn-work'
 import { API_ORIGIN } from '../../../lib/origin'
 import { ApiResponseError, readApiJson as json, requestJson } from '../../../lib/api-response'
 import i18n, { getActiveLanguage } from '../../../lib/i18n'
@@ -29,9 +31,13 @@ export interface AgentConversation {
   origin?: 'mcp'
   /** The MCP client's name when `origin` is `mcp`. */
   origin_client?: string
+  /** Another computer of the person has it: here it can only be read until it is continued here. */
+  elsewhere?: MissionElsewhere
   created_at: string
   updated_at: string
 }
+/** `name` is empty when that computer is not in the account any more. */
+export interface MissionElsewhere { computerId: string; name: string; /** Its agent is working there since. */ workingSince?: string; /** This computer asked for it, and the cloud has not taken note yet: the computer named is this one. */ coming?: true }
 
 /** Server `ContextUsageSnapshot` (server/modules/missions/runtime/mission-context-usage.ts). */
 export interface AgentContextUsage {
@@ -46,7 +52,8 @@ export interface AgentContextUsage {
   compacted?: boolean
 }
 
-export type AgentDeliveryReceipt = 'sent' | 'received' | 'read'
+/** `sending`: this window has sent it, and nobody has said yet that it got there. */
+export type AgentDeliveryReceipt = 'sending' | 'sent' | 'received' | 'read'
 
 export interface AgentMessage {
   source_message_id?: string
@@ -56,6 +63,10 @@ export interface AgentMessage {
   role: 'user' | 'assistant' | 'system'
   content: string
   attachment_ids?: string[]
+  /** What each of them is. Absent in a message that has just come from another window or a phone. */
+  attachments?: AgentAttachment[]
+  /** The names of the files it had on the computer it was written on. They are only there. */
+  remote_files?: string[]
   context_refs?: AgentContextReference[]
   delivery_status?: 'delivered' | 'interrupted' | 'cancelled'
   delivery_receipt?: AgentDeliveryReceipt
@@ -69,6 +80,8 @@ export interface AgentMessage {
   turn_origin?: 'user' | 'subagent' | 'system'
   /** `mcp`: the person wrote it from an external MCP client (Claude Code, Codex…). */
   surface?: 'mcp'
+  /** The person wrote it on another of their computers, or on a phone: which one. */
+  by_order?: string
   /** Client-only, on `err-` notes: the row that preceded it, so a revalidation puts it back in place. */
   client_after_id?: string | null
   created_at: string
@@ -95,18 +108,46 @@ export interface AgentPendingMessage {
   text: string
   contextRefs?: AgentContextReference[]
   attachmentIds?: string[]
+  /** What each of them is, in one that this window has just sent. */
+  attachments?: AgentAttachment[]
   deliveryMode?: 'queue' | 'steer'
   /** A steer the person sent with Interrupt (Intent): it cuts the running turn. */
   interrupt?: boolean
+  /** `mcp`: an assistant outside the app worded it. */
+  surface?: 'mcp' | null
   deliveryReceipt?: AgentDeliveryReceipt
   timestamp?: string
+}
+
+/** A turn that runs, and what of it is open: one thing it is saying, the calls it is making, or nothing yet. */
+export interface AgentLiveTurn {
+  id: string
+  origin: 'user' | 'subagent' | 'system'
+  startedAt: string
+  /** The provider does not answer and its process tries again. */
+  isRetrying?: boolean
+  /** The text of a `said` one travels beside the turn; `attachments`: the pictures that it shows. `now`: the newest of the calls that run. */
+  piece:
+    | { kind: 'said'; id: string; startedAt: string; attachments?: AgentAttachment[] }
+    | { kind: 'work'; id: string; startedAt: string; work: TurnWork; now: { toolId: string; tool: string; do?: WorkKind; input?: string; startedAt: string } | null }
+    | null
+}
+
+/** What the agent of a mission is doing now, as the server has it. */
+export interface AgentLive {
+  isStreaming: boolean
+  streamingText: string
+  startedAt?: string
+  turn?: AgentLiveTurn | null
+  /** A turn that the agent runs on its own. */
+  background?: { turnId: string; startedAt: string; text: string; turn: AgentLiveTurn | null } | null
 }
 
 export interface AgentConversationSnapshot {
   conversation: AgentConversation
   messages: AgentMessage[]
   pendingMessages?: AgentPendingMessage[]
-  live?: { streamingText: string; isStreaming: boolean; startedAt?: string }
+  live?: AgentLive
 }
 
 export interface AgentSendResponse {
@@ -140,6 +181,8 @@ export interface AgentAttachment {
   mimeType: string
   size: number
   addedAt: string
+  /** A picture that the text of its message shows by the path of a file: the path, as the text says it. */
+  writtenAs?: string
 }
 
 export interface AgentContextReference {
@@ -226,7 +269,7 @@ export async function searchMissions(q: string, limit = 20, signal?: AbortSignal
 interface AgentActiveTurnsSnapshot {
   snapshotVersion: number
   capturedAt: string
-  turns: Array<{ conversationId: string; startedAt: string; pendingMessages?: AgentPendingMessage[]; streamingText?: string }>
+  turns: Array<{ conversationId: string; startedAt: string; pendingMessages?: AgentPendingMessage[]; streamingText?: string; turn?: AgentLiveTurn | null }>
   /** Missions whose Core agent session still has background work. */
   sessions?: Array<AgentSessionState & { conversationId: string }>
 }
@@ -334,6 +377,11 @@ export async function retryAgentSessionHost(scope: string): Promise<{ host: { sc
   return requestJson(`${base}/session-hosts/${encodeURIComponent(scope)}/retry`, { method: 'POST' })
 }
 
+/** Has the session host of a project open before the message that is being written needs it. */
+export async function startAgentSessionHost(projectId: string | null): Promise<void> {
+  await requestJson(`${base}/session-hosts`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId }) })
+}
+
 export async function getAgentActiveTurns(): Promise<AgentActiveTurnsSnapshot> {
   return requestJson(`${base}/active-turns`)
 }
@@ -343,6 +391,8 @@ export async function createAgentConversation(input: {
   model?: string | null
   pinnedProjectId?: string | null
   reasoningEffort?: string | null
+  /** Without one, it is named after the first thing written in it. */
+  title?: string
   /** The agent's first message, written by the app (Add project ▸ Talk it through in a mission). */
   opening?: { kind: 'workspace'; text: string }
 }): Promise<AgentConversation> {
@@ -495,9 +545,11 @@ export async function sendAgentMessage(
     attachments?: { ids: string[] }
     queueId?: string
     contextRefs?: AgentContextReference[]
-    /** A busy send: `steer` reaches the running turn at its next tool boundary;
-     *  `interrupt` (Intent only, the person's explicit choice) cuts it. */
-    deliveryMode?: 'steer' | 'interrupt'
+    /** A busy send: `steer` reaches the running turn at its next tool boundary, `queue` waits for the next one;
+     *  `interrupt` (while a Spec is built, the person's explicit choice) cuts it. Without it the server decides. */
+    deliveryMode?: 'queue' | 'steer' | 'interrupt'
+    /** The message whose question it answers: refused (`QUESTION_PASSED`) when it is not the last thing said any more. */
+    questionId?: string
   } = {},
 ): Promise<AgentSendResponse> {
   let body: (Partial<AgentSendResponse> & { accepted: boolean }) | null
@@ -573,15 +625,16 @@ export async function deleteAgentAttachment(conversationId: string, attachmentId
   await requestJson(`${base}/conversations/${conversationId}/attachments/${attachmentId}`, { method: 'DELETE' })
 }
 
-export async function abortAgentTurn(id: string): Promise<void> {
-  await requestJson(`${base}/conversations/${id}/abort`, { method: 'POST' })
+/** The calls of a group of a turn (a `turn-work` row, or the one that is open), whole. */
+export async function getWorkCalls(id: string, workId: string): Promise<ToolCallView[]> {
+  return (await requestJson<{ calls: ToolCallView[] }>(`${base}/conversations/${id}/work/${encodeURIComponent(workId)}`)).calls
 }
 
-/**
- * Edit a still-queued message in place (composer ↑/↓ queue navigation).
- * `'conflict'` = the queue already dispatched it (server 409) — the caller
- * keeps the user's text as a draft. Other failures throw.
- */
+/** `aborted: false`: nothing was running. */
+export async function abortAgentTurn(id: string): Promise<{ aborted?: boolean }> {
+  return requestJson<{ aborted?: boolean }>(`${base}/conversations/${id}/abort`, { method: 'POST' })
+}
+
 /** A queue edit the server refused with 409 lost a race with the turn that took it. */
 async function conflictOrSaved(request: Promise<unknown>): Promise<'saved' | 'conflict'> {
   try {
@@ -593,6 +646,11 @@ async function conflictOrSaved(request: Promise<unknown>): Promise<'saved' | 'co
   }
 }
 
+/**
+ * Edit a still-queued message in place (composer ↑/↓ queue navigation).
+ * `'conflict'` = the queue already dispatched it (server 409) — the caller
+ * keeps the user's text as a draft. Other failures throw.
+ */
 export async function editQueuedAgentMessage(
   conversationId: string,
   queueId: string,

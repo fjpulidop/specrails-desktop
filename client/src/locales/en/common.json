@@ -28,9 +28,9 @@
     "saving": "Saving…",
     "error": "Error"
   },
-  "status": {
-    "draft": "Draft",
-    "onReview": "On review"
+  "starting": {
+    "title": "Getting your missions and projects ready",
+    "body": "The first time after an update this can take a while if you have many missions. You do not have to do anything: Specrails opens by itself."
   },
   "runState": {
     "queued": "Waiting to start",
@@ -67,9 +67,9 @@
     }
   },
   "repositories": {
-    "title": "Project workspaces and context folders",
+    "title": "Repositories and folders",
     "additional": "Additional folders",
-    "sharedBacklog": "A project has one shared backlog and one or more code workspaces. A workspace may be the project folder or a folder inside a repository.",
+    "sharedBacklog": "All the project's Specs share one Board, and each can change one or more of its repositories.",
     "folderNumber": "Folder {{number}}",
     "removeFolder": "Remove folder",
     "addFolder": "Add folder",
@@ -77,19 +77,16 @@
     "contextOnly": "Context only",
     "unavailable": "Unavailable",
     "detach": "Detach",
-    "detachHint": "Detaching removes the association only. Files stay on disk. Specs and unfinished deliveries must release their references first.",
+    "detachHint": "Detaching takes the folder out of the project; its files stay on disk. It can't be done while a Spec uses it.",
     "name": "Name",
     "path": "Folder path",
     "browse": "Choose folder",
     "integrationBranch": "Integration branch",
     "branchDefault": "Use repository default",
-    "pushAfterLocalMerge": "Push after integrating locally",
-    "pushAfterLocalMergeHint": "“Integrate locally” also pushes the integration branch to origin, so new missions and collaborators start from it. Never forced: a rejected push leaves a warning on the delivery.",
-    "pushesToOrigin": "Pushes to origin",
     "invalidSelection": "A selected repository is no longer registered. Update the selection before saving.",
     "select": "Repository",
-    "workspacePath": "Code workspace path",
-    "workspaceHint": "Optional. One directory per line, absolute or relative to this repository. Empty uses the repository folder. Specs built here verify each listed code workspace.",
+    "workspacePath": "Folders with the code",
+    "workspaceHint": "Optional. One folder per line, absolute or relative to this repository; empty means the repository's own folder. A Spec built here is verified in each of them.",
     "advanced": "Multi-repository setup",
     "clone": {
       "title": "Clone from GitHub",
@@ -105,6 +102,7 @@
     }
   },
   "estimated": "estimated",
+  "labelled": "{{label}}: {{value}}",
   "help": {
     "learnMore": "Learn more",
     "learnMoreAbout": "Learn more about {{topic}}",
@@ -115,6 +113,7 @@
       "aiProviders": "AI providers",
       "mcpServer": "the MCP server",
       "mobileCompanion": "the mobile companion",
+      "cloudProfiles": "cloud profiles",
       "existingProjects": "your project's checks and rules",
       "updates": "updates",
       "dailyBudget": "spending limits",
@@ -125,7 +124,7 @@
       "attention": "Notifications",
       "serverRecovery": "If the local server stops",
       "glossaryMission": "missions",
-      "glossarySpec": "specs",
+      "glossarySpec": "Specs",
       "glossaryRail": "rails",
       "interfaceLevel": "what appears when"
     }

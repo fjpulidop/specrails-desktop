@@ -2,12 +2,14 @@
  * The mission chat context contract: what `useAgentChat()` returns, and the
  * safe no-op value used when a component renders outside the provider.
  */
-import type { AgentConvLive, AgentLiveTool, AgentQueuedItem } from '../../lib/live-store'
+import type { AgentConvLive, AgentQueuedItem } from '../../lib/live-store'
 import type {
+  AgentAttachment,
   ArchiveScope,
   AgentConversation,
   AgentContextReference,
   AgentMessage,
+  MissionElsewhere,
 } from '../../lib/agent-api'
 import type { MissionAttentionKind } from '../../components/mission-run-strip'
 
@@ -15,9 +17,14 @@ export type AgentVisibility = 'hidden' | 'open' | 'minimized'
 
 export interface AgentSendOptions {
   attachmentIds?: string[]
+  /** What each of them is: the pictures have their place in the message from the first moment. */
+  attachments?: AgentAttachment[]
   contextRefs?: AgentContextReference[]
   queueId?: string
-  deliveryMode?: 'steer' | 'interrupt'
+  /** While its agent works. Without it, a mission of a project steers and any other queues. */
+  deliveryMode?: 'queue' | 'steer' | 'interrupt'
+  /** The message whose question it answers: it does not go when the mission has gone on since. */
+  questionId?: string
   /** The agent runs a turn of its own: the send waits as a chip (or steers into it), never a new turn bubble. */
   agentBusy?: boolean
 }
@@ -33,18 +40,12 @@ export interface AgentChatContextValue {
   conversations: AgentConversation[]
   active: AgentConversation | null
   messages: AgentMessage[]
-  /** LIVE TURN STATE is not part of this context (a token must not re-render every
+  /** LIVE TURN STATE is not part of this context (a word must not re-render every
    *  consumer): read it through hooks/useAgentLive.ts. The fields below exist only
    *  so isolated tests can mock `useAgentChat()` with a flat shape; the real
    *  provider leaves them undefined. */
-  /** @deprecated read `useActiveLive()` */
-  streamingText?: string
   /** @deprecated read `useIsStreaming()` */
   isStreaming?: boolean
-  /** @deprecated read `useActiveLive().liveTools` */
-  liveTools?: AgentLiveTool[]
-  /** @deprecated read `useActiveLive().turnTools` */
-  turnTools?: AgentLiveTool[]
   /** @deprecated read `useActiveQueued()` */
   queuedMessages?: AgentQueuedItem[]
   /** @deprecated read `useStreamingConversationIds()` */
@@ -121,13 +122,16 @@ export interface AgentChatContextValue {
   /** A run of the strip whose extension has no app-wide source waits for the
    *  person or not: it feeds the sidebar attention dot (keyed by the strip entry). */
   reportRunAttention?: (conversationId: string, runKey: string, needsPerson: boolean | MissionAttentionKind) => void
+  /** This window knows who has a mission before it reads it again: it was continued here (`null`), or a
+   *  write was refused because another computer has it. */
+  setMissionPlace?: (conversationId: string, elsewhere: MissionElsewhere | null) => void
 }
 
 export const NOOP_AGENT_CHAT: AgentChatContextValue = {
   visibility: 'hidden',
   open: () => {}, openOn: () => {}, close: () => {}, minimize: () => {}, toggle: () => {},
   archiveScope: 'active', setArchiveScope: () => {}, conversationsLoading: false, conversationsError: null,
-  conversations: [], active: null, messages: [], streamingText: '', isStreaming: false, liveTools: [], turnTools: [],
+  conversations: [], active: null, messages: [], isStreaming: false,
   queuedMessages: [], streamingConversationIds: new Set<string>(),
   unreadConversationIds: new Set<string>(),
   attentionConversationIds: new Set<string>(),

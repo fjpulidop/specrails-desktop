@@ -1,26 +1,31 @@
 import { createBuildTurnContext } from './modules/harness/runtime/build-turns'
 import { createRailPorts, startRailSupervisor } from './modules/harness/runtime/rail-ports'
-import { runningJob } from './modules/harness/runtime/running-jobs'
+import { cancelJobs, isDelivering } from './modules/harness/runtime/running-jobs'
+import { SpecRecordError, type SpecRecord } from './modules/specs/domain/spec-record'
 import { startChainMember, type ChainPorts } from './modules/harness/runtime/chain-build'
-import { chainEngineOf, chainView } from './modules/harness/runtime/chain-service'
+import { chainEngineOf, chainNews } from './modules/harness/runtime/chain-service'
 import { setUpCloudProfiles } from './cloud-profiles-setup'
 import { cloudCallback } from './modules/cloud-profiles/adapters/http'
 import { bindProjectOwnership, ownershipOf } from './modules/cloud-profiles/runtime/binding'
 import type { CloudProfiles } from './modules/cloud-profiles/runtime/service'
+import { SHORTEST_REST_MS, missionDeletedForGood } from './modules/cloud-profiles/runtime/mission-files'
 import { chainBranchName, freeBranchName, headOf, setAsideUncommitted } from './spec-chain-host'
+import { missionBuildBase } from './build-base'
+import { tieDefining } from './defining-host'
 import { defaultGitRunner } from './worktree-manager'
-import { coreVerification } from './modules/harness/runtime/core-verification'
 import type { BuildEnv } from './modules/harness/runtime/build-service'
-import { buildableRepositoriesOf, buildStartDeps, chainEngineFrom, readProjectChecks } from './project-router-tickets-build'
-import { summarizeSpec, type SpecChange } from './modules/specs/runtime/spec-records'
-import { specModelCallRecorder } from './spec-model-calls'
-import { projectHomeDir } from './install-config-path'
+import { goOnWithWhatTheySaid } from './person-acts-host'
+import { buildEnvOf, buildStartDeps, buildingTitle, pullRequestsOf } from './project-router-tickets-build'
+import { decidedIn, type SpecChange } from './modules/specs/runtime/spec-records'
+import { summaryOf } from './modules/harness/runtime/intent-shown'
 import { resolveProjectTicketsPath } from './workspace-resolution'
 import { quotaResumeAt } from './modules/provider-quota/runtime/quota-reports'
 import { readPrCiStatus, readPrLifecycle } from './modules/delivery/runtime/pr-ci/pr-ci-status'
 import { defaultExec } from './modules/delivery/runtime/pr-publisher'
 import { closePreparedCheckouts } from './modules/delivery/runtime/worktree-preparation-pool'
 import { setHarnessConversationFacts, setHarnessSessionHost } from './modules/harness/runtime/harness-hosts'
+import { withDelivery } from './modules/harness/runtime/delivery-waiting'
+import { buildOfConversation } from './modules/specs/runtime/spec-records'
 import { personJoined } from './modules/harness/runtime/start-build'
 import { installAppWorktreeProcessReaper } from './worktree-process-reaper'
 import { configureCoreChildRegistry, reapOrphanedCoreChildren } from './util/core-child-process'
@@ -38,15 +43,16 @@ import http from 'http'
 import path from 'path'
 import fs from 'fs'
 import express from 'express'
-import type { Request, Response, NextFunction } from 'express'
 import { WebSocketServer, WebSocket } from 'ws'
 import type { WsMessage } from './types'
 import { ProjectRegistry } from './project-registry'
+import { railCapacity } from './rail-places'
 import { createDesktopRouter } from './desktop-router'
-import { API_VERSION, API_VERSION_HEADER, apiVersionHeader } from './api-version'
+import { completeSampleProject } from './desktop-router-projects'
+import { API_VERSION, apiVersionHeader } from './api-version'
 import { refreshDetection, getDetectedIdsSync } from './provider-detection'
 import { installProcessFaultHandlers } from './process-fault-handlers'
-import { setDetectedProvidersSupplier } from './provider-selection'
+import { isProviderUsable, setDetectedProvidersSupplier } from './provider-selection'
 import { getDesktopSetting, getGlobalAllowSubagents, getGlobalSubagentRuntime, getSessionRenewal, setProjectProvidersMirror } from './desktop-db'
 import { resolveSessionRenewal } from './shared/session-renewal-settings'
 import { SessionRenewalCoordinator } from './modules/missions/runtime/session-renewal'
@@ -76,10 +82,14 @@ import { MobileGateway, createMobileAdminRouter, getMobileEventBus } from './mob
 import { McpServerManager, requireMcpAuth, createMcpAdminRouter, getMcpToken } from './mcp'
 import { AgentChatManager } from './modules/missions/runtime/agent-chat-manager'
 import { MissionCoreSessions } from './modules/missions/runtime/mission-core-sessions'
+import { onBackgroundTurnEnded } from './modules/missions/runtime/mission-live'
+import { currentPlanStep, onPlanChanged } from './modules/missions/runtime/mission-plan'
+import { lastTurnFailure } from './modules/missions/runtime/last-turn-failure'
+import { onPieceStored } from './modules/missions/runtime/turn-transcript'
 import { MissionConnectors } from './modules/missions/runtime/mission-connectors-discovery'
 import { projectConnectorAllowList } from './modules/missions/runtime/mission-connectors'
 import { agentCwdPath } from './modules/missions/runtime/agent-cwd-manager'
-import { createDenialIngest, ensurePolicyHookScript, markInteractiveRunDirectory, startDenialSpool } from './modules/agent-policy'
+import { appPorts, createDenialIngest, ensurePolicyHookScript, markInteractiveRunDirectory, startDenialSpool } from './modules/agent-policy'
 import { UserEnvironmentCarrier, UserEnvironmentDetector, createUserEnvironmentRouter, readUserEnvironmentSetting, writeUserEnvironmentSetting } from './modules/user-environment'
 import { resolveProjectExecution } from './workspace-resolution'
 import { ensureBrowseTool } from './modules/browser/runtime/run-browse-tool'
@@ -90,11 +100,13 @@ import { registerContinuityRoutes } from './modules/continuity/adapters/http'
 import { registerPowerRoutes } from './modules/power/adapters/http'
 import { startPowerManagement, type PowerManagement } from './power-wiring'
 import { specStateEffects } from './spec-state-effects'
-import { createAgentConversation, getAgentConversation, getAgentMessage, setAgentMessageIntent } from './modules/agents/runtime/agent-store'
+import { branchStandings } from './spec-branch-merge'
+import { createAgentConversation, getAgentConversation, getAgentMessage, setAgentMessageIntent, updateAgentConversation } from './modules/agents/runtime/agent-store'
 import { createInternalApi } from './internal-api'
+import { refuseWrongCaller } from './caller'
 import { promoteAgentProtocolFences } from './modules/missions/runtime/agent-fence-promotion'
 import { agentRepositoryAccess } from './modules/repository-access/adapters/runtime'
-import { createWorkspaceSetup, extractWorkspacePlanBlocks } from './modules/workspace-setup'
+import { createWorkspaceSetup, extractWorkspacePlanBlocks, workspaceReadyNote } from './modules/workspace-setup'
 import { createAppWorkspacePort } from './modules/workspace-setup/adapters/app'
 import { createWorkspacePlanRouter } from './modules/workspace-setup/adapters/http'
 import { SessionHostRegistry } from './modules/agent-sessions/runtime/session-host-registry'
@@ -106,6 +118,8 @@ import { providerEnvAllowlist } from './providers/runtime'
 import { projectAgentSourceEnv } from './project-env'
 import { revokeAgentCapability } from './mcp/agent-capability'
 import { createAgentChatRouter, isAgentChatEnabled } from './modules/missions/runtime/agent-chat-router'
+import { bindMissionHomes } from './modules/agents/runtime/mission-home'
+import { missionElsewhereGate } from './modules/missions/runtime/mission-elsewhere-gate'
 import { setAgentChatManager } from './modules/missions/runtime/agent-chat-registry'
 import type { BrowserWsClient } from './modules/browser/runtime/browser-capture-manager'
 import type { BrowserInputEvent } from './modules/browser/runtime/browser-capture-types'
@@ -114,12 +128,14 @@ import { HEADROOM_RELAY_PATH, HeadroomManager } from './headroom-manager'
 import { createGlobalPluginsRouter } from './global-plugins-router'
 import { createTapflowRuntime, tapflowDeviceWindows, type TapflowPlugin } from './modules/tapflow'
 import { startCostBackfill } from './modules/accounting/runtime/cost-backfill'
+import { fillSearchIndex } from './modules/agents/runtime/search-index'
 import { setUsageBillingLookup } from './modules/accounting/runtime/mission-usage'
 import { missionCostRebuildHooks } from './modules/missions/runtime/mission-session-projector'
 import { resolveStartupPath, augmentPathFromLoginShell, warmProjectLoginPath, augmentAuthEnvFromLoginShell, getPathDiagnostic, ensureWindowsBaseEnv } from './path-resolver'
 import { getSetupPrerequisitesStatus } from './setup-prerequisites'
 import { observeSyncWork, timedSync } from './util/sync-timing'
 import { resolveServerPort } from './dev-ports'
+import { appOrigins, developmentClientPort, isAppOrigin, neverFramed, onlyAppOrigins, withFramesOfItsOwn } from './local-origins'
 import { apiNotFound } from './api-not-found'
 import { beginAppProcessQuiescence } from './process-admission'
 import { consumeHostControlToken, createHostControlRouter } from './host-control'
@@ -134,6 +150,7 @@ import { resolveSpecrailsHome } from './util/specrails-home'
 import { configureSharedRuntimePackageCache, scheduleSharedRuntimePackageCollection } from './modules/agent-runtime/runtime/agent-runtime-package-schedule'
 import { acquireDataHomeLock, DataHomeInUseError } from './data-home-lock'
 import { logRejection } from './util/log-rejection'
+import { paced } from './util/paced'
 import { checkCoreCompat } from './core-compat'
 import { createLogRing, captureProcessOutput } from './modules/diagnostics/runtime/log-ring'
 import { createEventLoopProbe, operationTiming } from './modules/diagnostics/runtime/event-loop-probe'
@@ -265,43 +282,10 @@ app.use(hostValidationMiddleware)
 // Names the request when its synchronous handler time causes an event-loop stall.
 app.use(operationTiming(eventLoopProbe))
 
-// ─── CORS — allow only localhost origins (CRIT-02) ────────────────────────────
-
-// Tauri's desktop WebView exposes two different origin formats:
-//   - macOS / Linux: tauri://localhost
-//   - Windows WebView2: http://tauri.localhost (virtual-host mapping on the
-//     custom scheme; shows up as a regular http origin from the fetch layer)
-const ALLOWED_ORIGIN_PATTERN = /^(https?:\/\/(localhost|127\.0\.0\.1|tauri\.localhost)(:\d+)?|tauri:\/\/localhost)$/
-
-function isAllowedBrowserOrigin(origin: string | undefined): boolean {
-  return origin === undefined || ALLOWED_ORIGIN_PATTERN.test(origin)
-}
-
-function corsMiddleware(req: Request, res: Response, next: NextFunction): void {
-  const origin = req.headers['origin']
-  if (origin) {
-    if (ALLOWED_ORIGIN_PATTERN.test(origin)) {
-      res.setHeader('Access-Control-Allow-Origin', origin)
-      res.setHeader('Vary', 'Origin')
-      res.setHeader('Access-Control-Expose-Headers', API_VERSION_HEADER)
-    } else {
-      // Non-localhost origin — reject with 403
-      res.status(403).json({ error: 'Forbidden: cross-origin requests not allowed' })
-      return
-    }
-  }
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS')
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Desktop-Token')
-  res.setHeader('Access-Control-Max-Age', '600')
-
-  if (req.method === 'OPTIONS') {
-    res.sendStatus(204)
-    return
-  }
-  next()
-}
-
-app.use(corsMiddleware)
+// Only the app's own pages: the token is handed to whoever asks from one (server/local-origins.ts).
+const pagesOfTheApp = appOrigins(port, developmentClientPort(process.env, __filename.endsWith('.ts')))
+app.use(neverFramed)
+app.use(onlyAppOrigins(pagesOfTheApp))
 // Every /api response (desktop, project-scoped, auth failures, 404s) carries the
 // API contract version. Mounted before any /api router so nothing bypasses it.
 app.use('/api', apiVersionHeader)
@@ -406,14 +390,9 @@ function rejectUpgrade(socket: { write: (s: string) => void; destroy: () => void
   socket.destroy()
 }
 
-function authorizeUpgrade(request: http.IncomingMessage): 'ok' | 'forbidden' | 'unauthorized' {
-  const origin = request.headers.origin
-  if (!isAllowedBrowserOrigin(origin)) return 'forbidden'
-
+function hasToken(request: http.IncomingMessage): boolean {
   const provided = tokenFromUpgradeRequest(request)
-  if (!provided || !safeEqual(provided, loadOrGenerateToken())) return 'unauthorized'
-
-  return 'ok'
+  return !!provided && safeEqual(provided, loadOrGenerateToken())
 }
 
 function broadcast(msg: WsMessage): void {
@@ -460,6 +439,7 @@ let _tapflowPlugin: TapflowPlugin | null = null
 let _cloudProfiles: CloudProfiles | null = null
 
 server.on('upgrade', (request, socket, head) => {
+  if (!isAppOrigin(pagesOfTheApp, request.headers.origin)) return rejectUpgrade(socket, 403, 'Forbidden')
   const urlStr = request.url ?? '/'
   const pathOnly = urlStr.split('?')[0]
   if (pathOnly === HEADROOM_RELAY_PATH || pathOnly.startsWith(`${HEADROOM_RELAY_PATH}/`)) {
@@ -470,9 +450,7 @@ server.on('upgrade', (request, socket, head) => {
     void _headroomManager.handleRelayUpgrade(request, socket, head).catch(() => socket.destroy())
     return
   }
-  const auth = authorizeUpgrade(request)
-  if (auth === 'forbidden') return rejectUpgrade(socket, 403, 'Forbidden')
-  if (auth === 'unauthorized') return rejectUpgrade(socket, 401, 'Unauthorized')
+  if (!hasToken(request)) return rejectUpgrade(socket, 401, 'Unauthorized')
 
   // Terminal PTY WebSocket endpoint: /ws/terminal/:id?projectId=...
   const termMatch = pathOnly.match(TERMINAL_WS_RE)
@@ -642,6 +620,7 @@ app.get('/tapflow-window/:ticket', requireLoopback, (req, res) => { void tapflow
 app.get('/api/cloud/callback', requireLoopback, (req, res) => { void cloudCallback(() => _cloudProfiles, () => (_registry && getDesktopSetting(_registry.desktopDb, 'ui_language')) ?? 'en')(req, res) })
 
 app.use('/api', requireAuth)
+app.use('/api', refuseWrongCaller)
 
 /** Env values of the projects whose `worktreeEnvFiles` setting is on (bounded reads, never cached). */
 function optedInEnvFileValues(): string[] {
@@ -750,6 +729,10 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   // Cost attribution of Core turns an older Desktop projected: rebuilt from the session journals, in the
   // background (slices of a few ms, lowest priority) after the warm-up (server/modules/accounting).
   void registry.whenWarm().then(() => { startCostBackfill(registry.desktopDb, missionCostRebuildHooks) }).catch(logRejection('cost attribution rebuild'))
+  // What an earlier version left in the missions is put in the search index now, not before answering (server/modules/agents).
+  void registry.whenWarm().then(() => fillSearchIndex(registry.desktopDb)).catch(logRejection('mission search index'))
+  // The Specs of a sample project that an older Desktop created could not be built (server/modules/onboarding).
+  void registry.whenWarm().then(() => completeSampleProject({ registry, broadcast })).catch(logRejection('sample project'))
 
   // ─── App-level provider detection (global-core-zero-friction) ───────────────
   // Providers are a machine property: one detection snapshot feeds
@@ -797,7 +780,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   }
 
   // ─── Embedded MCP server (the /api/mcp transport mounted above) ─────────────
-  const mcpManager = new McpServerManager({ registry, broadcast, desktopPort: port, version: PKG_VERSION })
+  const mcpManager = new McpServerManager({ registry, broadcast, desktopPort: port, version: PKG_VERSION, computerName: () => mobileGateway.status().desktopName })
   _mcpManager = mcpManager
   // The paired phone decides through the same MCP v2 surface (server/mobile/mobile-mcp.ts).
   mobileGateway.setMcpCall((deviceId, tool, args) => mcpManager.callForDevice(deviceId, tool, args))
@@ -941,6 +924,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     port,
     broadcast: (message) => broadcast(message as unknown as WsMessage),
     adapterFor: getAdapter,
+    folders: (conversationId) => agentChatManager.folders(conversationId),
     availability: () => coreSessionsAvailability(),
     projectKey: (projectId) => registry.getProjectRow(projectId)?.slug ?? null,
     revokeCapability: revokeAgentCapability,
@@ -963,6 +947,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   })
   agentChatManager.setCoreSessions(missionCoreSessions)
   agentChatManager.setSlotTurnContext((projectId) => slotsService.turnContext(projectId))
+  agentChatManager.setBuildBase(async (projectId) => { const context = registry.getContext(projectId); return context ? missionBuildBase(context) : '' })
   agentChatManager.setAgentAudit((projectId) => registry.getContext(projectId)?.agentAudit?.recorder ?? null)
   // Restart continuity: turns the previous process left in flight become
   // resume offers (never replayed without the person); every new mission turn
@@ -971,19 +956,35 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     store: createFileContinuityStore(),
     mission: (conversationId) => {
       const conversation = getAgentConversation(registry.desktopDb, conversationId)
-      if (!conversation || conversation.deleted_at) return null
+      // One that another computer goes on with is not resumed here.
+      if (!conversation || conversation.deleted_at || conversation.elsewhere) return null
       return { exists: true, archived: !!conversation.archivedAt, provider: conversation.provider, sessionId: conversation.session_id, turnActive: agentChatManager.isBusy(conversationId) }
     },
   })
   const interruptedTurns = _continuity.recoverAtStartup()
   if (interruptedTurns > 0) console.log(`[continuity] ${interruptedTurns} mission turn(s) were interrupted by the last stop; offering to resume them`)
   const continuity = _continuity
+  // In a cloud profile the other computers see how a build goes here: when a turn starts or ends, or its plan moves,
+  // they are told now and not at the next round, every few seconds at most.
+  const publish = (projectId: string): void => ownershipOf(projectId).publish()
+  // What an agent has finished saying goes with its whole mission, which has to have rested by then.
+  const tellOthers = paced(publish, 4_000), tellWhatWasSaid = paced(publish, SHORTEST_REST_MS + 1_000)
+  const missionMoved = (conversationId: string, tell = tellOthers): void => {
+    const projectId = isCloudProfilesEnabled() ? getAgentConversation(registry.desktopDb, conversationId)?.pinned_project_id : null
+    if (projectId) tell(projectId)
+  }
+  onPieceStored((conversationId) => missionMoved(conversationId, tellWhatWasSaid))
+  onPlanChanged(missionMoved)
+  onBackgroundTurnEnded(missionMoved)
   agentChatManager.setTurnLifecycleObserver({
     started: (conversationId) => {
+      missionMoved(conversationId)
       const conversation = getAgentConversation(registry.desktopDb, conversationId)
       continuity.turnStarted(conversationId, { provider: conversation?.provider ?? null, sessionId: conversation?.session_id ?? null })
+      announceDelivery(conversationId, true)
     },
-    settled: (conversationId, state) => continuity.turnSettled(conversationId, state),
+    settled: (conversationId, state) => { missionMoved(conversationId); defining.ended(conversationId, state === 'terminal'); continuity.turnSettled(conversationId, state); announceDelivery(conversationId, false) },
+    takenBack: (conversationId) => defining.takenBack(conversationId),
   })
   // In-turn agent policy: write the hook script now (worktrees and the mission
   // cwd reference it), then drain the hook's denial spool into the audit for
@@ -991,8 +992,8 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   ensurePolicyHookScript()
   // Run browser tool ($SPECRAILS_BROWSE): install now with Playwright's own Chromium, then again
   // with the app's bundled Chromium once it is extracted (desktop mode only).
-  ensureBrowseTool()
-  void resolveBundledChromiumExecutable().then((chromium) => { if (chromium) ensureBrowseTool({ chromium }) }).catch(() => undefined)
+  ensureBrowseTool({ appPorts: appPorts() })
+  void resolveBundledChromiumExecutable().then((chromium) => { if (chromium) ensureBrowseTool({ chromium, appPorts: appPorts() }) }).catch(() => undefined)
   _policyDenialSpool = startDenialSpool({
     ingest: createDenialIngest({
       missionCwd: agentCwdPath,
@@ -1007,8 +1008,26 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   const harnessEnv = (projectId: string): BuildEnv | null => {
     const context = registry.getContext(projectId)
     if (!context) return null
-    return { projectHome: projectHomeDir(context.project.slug), ticketStorePath: resolveProjectTicketsPath({ slug: context.project.slug, path: context.project.path }), verification: coreVerification, projectChecks: () => readProjectChecks(context.project), noteModelCall: specModelCallRecorder(registry.desktopDb, context.project.id), chainEngine: chainEngineFrom(registry.desktopDb, context.project as { provider?: string }), repositories: () => buildableRepositoriesOf(context.project), onStateMoved: specStateEffects(context), ownership: ownershipOf(context.project.id) }
+    return buildEnvOf(context, resolveProjectTicketsPath({ slug: context.project.slug, path: context.project.path }), registry.desktopDb, specStateEffects(context))
   }
+  // An Intent is read around the turns of its mission, and its agent hears of it in them.
+  const announceStanding = (projectId: string, record: SpecRecord): void => {
+    const env = harnessEnv(projectId)
+    if (env) broadcast({ type: 'spec_record_updated', projectId, ticketId: record.id, summary: summaryOf(env, record), timestamp: new Date().toISOString() } as unknown as WsMessage)
+  }
+  // That the delivery of a build waits for the person is no change of its Spec: who follows it is told when a turn of
+  // its agent begins, and when one is over and only their word is missing. After the turn has let go of its mission.
+  const announceDelivery = (conversationId: string, began: boolean): void => {
+    setImmediate(() => { try {
+      const projectId = getAgentConversation(registry.desktopDb, conversationId)?.pinned_project_id, env = projectId ? harnessEnv(projectId) : null
+      const record = env && buildOfConversation(env, conversationId)
+      if (!projectId || !record || record.mode === 'alone') return
+      const summary = withDelivery(env, projectId, record, summaryOf(env, record))
+      if (began ? record.state === 'building' : summary.waits) broadcast({ type: 'spec_record_updated', projectId, ticketId: record.id, summary, timestamp: new Date().toISOString() } as unknown as WsMessage)
+    } catch (error) { console.warn(`[spec-state] what the delivery of the build in ${conversationId} waits for was not told:`, error instanceof Error ? error.message : error) } })
+  }
+  const defining = tieDefining({ db: registry.desktopDb, missions: agentChatManager, envFor: harnessEnv, moved: announceStanding })
+  onBackgroundTurnEnded((conversationId) => defining.ended(conversationId, true))
   const flowTurnContext = createBuildTurnContext({
     conversationProject: (conversationId) => getAgentConversation(registry.desktopDb, conversationId)?.pinned_project_id ?? null,
     envFor: harnessEnv,
@@ -1022,6 +1041,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
         markInteractiveRunDirectory(dir, true)
       }
     },
+    tellNow: (conversationId, text) => agentChatManager.tellNow(conversationId, text),
   })
   agentChatManager.setFlowTurnContext(flowTurnContext)
   // The supervisor of the rails: Specs being built with nobody present. It keeps their agents
@@ -1029,38 +1049,42 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   // Turns and time worked are the agent's own; the spend also counts what Specrails called for the Spec (its reviewer).
   const railTotals = registry.desktopDb.prepare("SELECT COALESCE(SUM(CASE WHEN surface IN ('agent-chat', 'flow') THEN 1 ELSE 0 END), 0) AS turns, COALESCE(SUM(CASE WHEN surface IN ('agent-chat', 'flow') THEN duration_ms ELSE 0 END), 0) AS worked, SUM(total_cost_usd) AS spent FROM agent_invocations WHERE conversation_id = ? AND started_at >= ? AND finished_at IS NOT NULL")
   const announceSpecChange = (projectId: string, change: SpecChange): void => {
-    if (!registry.getContext(projectId)) return
+    const env = registry.getContext(projectId) && harnessEnv(projectId)
+    if (!env) return
     const timestamp = new Date().toISOString()
     if (change.cardChanged) broadcast({ type: 'ticket_updated', ticket: change.ticket, projectId, timestamp } as unknown as WsMessage)
-    broadcast({ type: 'spec_record_updated', projectId, ticketId: change.record.id, summary: summarizeSpec(change.record), timestamp } as unknown as WsMessage)
+    broadcast({ type: 'spec_record_updated', projectId, ticketId: change.record.id, summary: summaryOf(env, change.record), timestamp } as unknown as WsMessage)
   }
   const railPorts = createRailPorts({
     projects: () => registry.listContexts().flatMap((context) => { const env = harnessEnv(context.project.id); return env ? [{ projectId: context.project.id, path: context.project.path, env }] : [] }),
-    conversationProvider: (conversationId) => getAgentConversation(registry.desktopDb, conversationId)?.provider ?? null,
+    mission: (conversationId) => getAgentConversation(registry.desktopDb, conversationId) ?? null,
     totals: (conversationId, since) => {
       const row = railTotals.get(conversationId, since) as { turns: number; worked: number; spent: number | null }
       return { turns: row.turns, workedMs: row.worked, spentUsd: row.spent }
     },
+    lastFailure: (conversationId, since) => lastTurnFailure(registry.desktopDb, conversationId, since),
     busy: (conversationId) => agentChatManager.isBusy(conversationId),
+    // The one that runs now: what another one worked before the person cut it is in the totals already.
+    turnStartedAt: (conversationId) => { const { startedAt, turn, background } = agentChatManager.conversationLive(conversationId); return turn?.startedAt ?? startedAt ?? background?.startedAt },
+    planStep: currentPlanStep,
     networkWaiting: (conversationId) => agentChatManager.networkWait(conversationId) !== null,
     quotaResumeAt,
     startTurn: (conversationId, text, key) => { void agentChatManager.startAutomaticTurn(conversationId, text, { turnKey: key, label: 'Specrails' }).catch(logRejection('rail supervisor turn')) },
-    abort: (conversationId) => { agentChatManager.abort(conversationId) },
+    abort: (conversationId, by) => { agentChatManager.abort(conversationId, { by }) },
+    isOurs: async (projectId, prUrl) => { const context = registry.getContext(projectId); return !!context && pullRequestsOf(context.project)(prUrl) },
     readCi: async (cwd, prUrl) => { const status = await readPrCiStatus(defaultExec, cwd, prUrl); return { state: status.state, failing: status.failing, headSha: status.headSha } },
-    capacity: () => { const value = Number(getDesktopSetting(registry.desktopDb, 'harness_rail_capacity')); return Number.isInteger(value) && value > 0 ? value : 2 },
+    capacity: () => railCapacity(registry.desktopDb),
     // A spending limit of the project or of the app that is used up holds every rail of the project.
     limitSpent: (projectId) => registry.getContext(projectId)?.dailyBudgetRejection?.()?.detail ?? null,
     readPullRequest: (cwd, prUrl) => readPrLifecycle(defaultExec, cwd, prUrl),
+    readBranches: async (projectId, record) => { const context = registry.getContext(projectId), env = harnessEnv(projectId); return context && env ? branchStandings(context.project, env, record) : ['unknown'] },
     changed: announceSpecChange,
     chainMoved: (projectId, chain) => {
       const env = harnessEnv(projectId)
-      if (env) broadcast({ type: 'spec_chain_updated', projectId, chainId: chain.id, chain: chainView(env, chain), timestamp: new Date().toISOString() })
+      if (env) broadcast({ type: 'spec_chain_updated', projectId, chainId: chain.id, chain: chainNews(env, chain), timestamp: new Date().toISOString() })
     },
-    moved: (projectId, record) => {
-      if (registry.getContext(projectId)) broadcast({ type: 'spec_record_updated', projectId, ticketId: record.id, summary: summarizeSpec(record), timestamp: new Date().toISOString() } as unknown as WsMessage)
-    },
-    // The same key the delivery route runs its work under (project-router-tickets-build.ts).
-    delivering: (projectId, id) => runningJob(`${projectId}:${id}:deliver`) !== undefined,
+    moved: announceStanding,
+    delivering: isDelivering,
   })
   // What a Spec has worked and spent is read the same way by whoever shows it.
   setHarnessConversationFacts(railPorts.conversation)
@@ -1071,16 +1095,18 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     start: async (projectId, env, chain, record) => {
       const context = registry.getContext(projectId)
       if (!context) throw new Error('The project is not loaded.')
-      // Who builds it: the agent the person chose, else the one of the mission that planned the chain, else the project's.
-      const engine = chainEngineOf(env, chain)
+      // Who builds it: the agent the person chose, else the one of the mission that planned the chain, else the project's. The
+      // project's too when that agent is not on this computer: it may have been chosen on another one.
+      const wanted = chainEngineOf(env, chain), engine = wanted && isProviderUsable(wanted.provider) ? wanted : undefined
       const provider = engine?.provider ?? (context.project as { provider?: string }).provider ?? 'claude'
       const started = await startChainMember(env, chain, record, {
         ...buildStartDeps(context, record.id, provider),
+        projectId,
         head: (checkoutPath) => headOf(defaultGitRunner, checkoutPath),
         setAside: (checkout, label) => setAsideUncommitted(defaultGitRunner, checkout, label),
         branchFor: (named, used) => freeBranchName(defaultGitRunner, context.project.path, chainBranchName(named), used),
-        openConversation: (spec, engine) => {
-          const conversation = createAgentConversation(registry.desktopDb, { provider, model: engine?.model ?? null, reasoningEffort: engine?.effort ?? null, pinnedProjectId: projectId, title: spec.title.slice(0, 200) || null })
+        openConversation: (spec) => {
+          const conversation = createAgentConversation(registry.desktopDb, { provider, model: engine?.model ?? null, reasoningEffort: engine?.effort ?? null, pinnedProjectId: projectId, title: buildingTitle(spec) })
           agentChatManager.notifyConversationCreated(conversation.id)
           return conversation.id
         },
@@ -1091,17 +1117,20 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     changed: announceSpecChange,
     moved: (projectId, chain) => {
       const env = harnessEnv(projectId)
-      if (env) broadcast({ type: 'spec_chain_updated', projectId, chainId: chain.id, chain: chainView(env, chain), timestamp: new Date().toISOString() })
+      if (env) broadcast({ type: 'spec_chain_updated', projectId, chainId: chain.id, chain: chainNews(env, chain), timestamp: new Date().toISOString() })
     },
     now: () => new Date(),
   }
   // Cloud profiles: who may build each Spec is known before the supervisor's first pass.
+  let whoHasEach: Promise<unknown> = registry.whenWarm()
   if (isCloudProfilesEnabled()) {
-    const cloudProfiles = _cloudProfiles = setUpCloudProfiles({ registry, port, broadcast, watched: () => clients.size > 0, envOf: harnessEnv, handover: railPorts, announce: announceSpecChange })
+    const cloudProfiles = _cloudProfiles = setUpCloudProfiles({ registry, port, broadcast, watched: () => clients.size > 0, envOf: harnessEnv, handover: railPorts, missions: { lost: (id) => agentChatManager.missionLost(id), taken: (id) => agentChatManager.missionTaken(id), late: (id, messages) => agentChatManager.missionCaughtUp(id, messages) }, rails: railPorts, announce: announceSpecChange, working: conversationId => { const { startedAt, background } = agentChatManager.conversationLive(conversationId); return startedAt ?? background?.startedAt ?? null } })
     bindProjectOwnership(cloudProfiles.ownership)
     registry.onProjectRemoved(({ id }) => cloudProfiles.projectGone(id))
-    void registry.whenWarm().then(() => cloudProfiles.start()).catch(logRejection('cloud profiles start'))
-  }
+    const inStep = registry.whenWarm().then(() => cloudProfiles.start()).catch(logRejection('cloud profiles start'))
+    whoHasEach = inStep
+    agentChatManager.holdRestoredWaits(cloudProfiles.isShared, inStep)
+  } else bindMissionHomes('all-here')
   startRailSupervisor(railPorts, undefined, undefined, undefined, chainPorts)
   // Automatic session renewal at plan-step boundaries: an Intent session past its context
   // threshold continues in a fresh session (same worktree and branch) from a handoff. Plain
@@ -1123,15 +1152,21 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   // post PR-decision cards (safe-pr-review-flow). Left null when agent chat is
   // disabled — the rails callers are null-safe and simply skip the card.
   setAgentChatManager(isAgentChatEnabled() ? agentChatManager : null)
+  void whoHasEach.then(() => goOnWithWhatTheySaid(registry, harnessEnv)).catch(logRejection('agreements that were waiting'))
   // Before the agent router: `/api/agent/session-hosts` is not a conversation route.
-  app.use('/api/agent/session-hosts', createSessionHostsRouter(sessionHosts))
+  app.use('/api/agent/session-hosts', createSessionHostsRouter({
+    hosts: () => sessionHosts.hosts(),
+    retry: (scope) => sessionHosts.retry(scope),
+    startAhead: (projectId) => missionCoreSessions.startHostAhead(projectId),
+  }))
   // Workspace plans (mission-workspace-plan): the person approves the agent's plan on its card and the
   // server sets the workspace up through the app's own routes (clone, projects, memberships, spec scope).
+  app.use('/api/agent/conversations/:id/messages/:messageId/workspace-plan', missionElsewhereGate(registry.desktopDb))
   app.use('/api/agent', createWorkspacePlanRouter({
     setup: createWorkspaceSetup(createAppWorkspacePort({
       desktopDb: registry.desktopDb,
       listProjects: () => registry.listProjects(),
-      api: createInternalApi({ port }),
+      api: createInternalApi({ port, caller: { kind: 'app' } }),
       access: agentRepositoryAccess(registry.desktopDb),
     })),
     message: (conversationId, messageId) => {
@@ -1142,6 +1177,12 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     recordAccepted: (messageId, proposalIndex, config) => setAgentMessageIntent(registry.desktopDb, messageId, {
       kind: 'workspace-plan', proposalIndex, status: 'accepted', at: new Date().toISOString(), config,
     }).ok,
+    goOn: (conversationId, turnKey, applied) => {
+      updateAgentConversation(registry.desktopDb, conversationId, { pinned_project_id: applied.projectId })
+      const queued = agentChatManager.isBusy(conversationId)
+      void agentChatManager.startAutomaticTurn(conversationId, workspaceReadyNote(applied), { turnKey, label: 'Specrails' }).catch(logRejection('workspace plan turn'))
+      return { queueId: turnKey, queued }
+    },
   }))
   app.use('/api/agent', createAgentChatRouter({
     manager: agentChatManager, desktopDb: registry.desktopDb,
@@ -1152,7 +1193,14 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
       const change = projectId && env ? personJoined(env, conversationId) : undefined
       if (projectId && change) announceSpecChange(projectId, change)
     },
+    // They agreed on the card, or delivered from another screen: what its agent had asked is answered.
+    answeredAt: (conversationId) => {
+      const projectId = getAgentConversation(registry.desktopDb, conversationId)?.pinned_project_id, env = projectId ? harnessEnv(projectId) : null
+      return env ? decidedIn(env, conversationId) : undefined
+    },
+    onStopped: (id) => getTerminalManager().endMission(id),
     onPermanentlyDeleted: (id) => {
+      missionDeletedForGood(registry.desktopDb, id)
       for (const context of registry.listContexts()) {
         try { deleteMissionResourceHistory(context, id) } catch (error) {
           console.error(`[mission-resources] cleanup failed for project ${context.project.id}; will retry on open:`, error)
@@ -1226,6 +1274,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     const state: WsConnState = { subscribedProjectId: null }
     clients.set(ws, state)
     applyWsRateLimiting(ws)
+    _cloudProfiles?.looked()
 
     // H-09: honor an optional `{ type: 'subscribe', projectId }` control frame so
     // a connection can scope itself to one project's events. Anything else on the
@@ -1268,7 +1317,7 @@ app.use(['/api', '/hooks'], apiNotFound)
 
 const clientDist = path.resolve(__dirname, '../../client/dist')
 if (fs.existsSync(clientDist)) {
-  app.use(express.static(clientDist))
+  app.use(withFramesOfItsOwn, express.static(clientDist))
   app.get(/^(?!\/api|\/hooks).*/, (_req, res) => {
     res.sendFile(path.join(clientDist, 'index.html'))
   })
@@ -1348,6 +1397,9 @@ async function shutdown(exitCode = 0): Promise<void> {
     Promise.resolve().then(() => _mobileGateway?.stop()),
     Promise.resolve().then(() => _mcpManager?.stop()),
     Promise.resolve().then(() => _agentChatManager?.shutdown()),
+    // What is being verified or delivered: its commands would go on by themselves in checkouts the next start takes up.
+    // After the missions, so that no agent is told of it.
+    Promise.resolve().then(() => cancelJobs('', new SpecRecordError('invalid-state', 'Specrails is closing.'))),
     // Core session hosts record running work as interrupted and release their journals.
     Promise.resolve().then(() => _sessionHosts?.stopAll()),
     // Prepared run checkouts nobody claimed: a later start would only sweep them

@@ -3,10 +3,10 @@
 // of them, and what was read stays while it is read again. No React here.
 
 import { specApi } from './spec-record-api'
-import type { SpecStanding } from './spec-record'
+import type { SpecStanding, SpecState } from './spec-record'
 
 interface StandingCell { standing: SpecStanding | null; error: unknown; loading: boolean }
-interface Entry extends StandingCell { listeners: Set<() => void>; flight: Promise<void> | null; again: boolean; readAt: number; snapshot: StandingCell }
+interface Entry extends StandingCell { listeners: Set<() => void>; flight: Promise<void> | null; again: boolean; /** What is being read may be from before what was shown since. */ isBehind: boolean; readAt: number; snapshot: StandingCell }
 
 const EMPTY: StandingCell = Object.freeze({ standing: null, error: null, loading: false })
 const entries = new Map<string, Entry>()
@@ -14,7 +14,7 @@ const keyOf = (projectId: string, specId: number): string => `${projectId}:${spe
 
 function entry(key: string): Entry {
   let found = entries.get(key)
-  if (!found) { found = { standing: null, error: null, loading: false, listeners: new Set(), flight: null, again: false, readAt: 0, snapshot: EMPTY }; entries.set(key, found) }
+  if (!found) { found = { standing: null, error: null, loading: false, listeners: new Set(), flight: null, again: false, isBehind: false, readAt: 0, snapshot: EMPTY }; entries.set(key, found) }
   return found
 }
 function publish(target: Entry, patch: Partial<StandingCell>): void {
@@ -44,14 +44,31 @@ export const specStandingStore = {
     const run = (async () => {
       for (;;) {
         target.again = false
-        try { publish(target, { standing: await specApi.standing(projectId, specId), error: null, loading: false }) }
+        target.isBehind = false
+        try {
+          const standing = await specApi.standing(projectId, specId)
+          if (!target.isBehind) publish(target, { standing, error: null, loading: false })
+        }
         catch (error) { publish(target, { error, loading: false }) }
         target.readAt = Date.now()
-        if (!target.again) return
+        // It ends here, and not a moment later: whoever asks from now on has it read again.
+        if (!target.again) { target.flight = null; return }
       }
-    })().finally(() => { target.flight = null })
+    })()
     target.flight = run
     return run
+  },
+  /** News of a change: how it stood before is not said any more, however long it takes to read it again. */
+  moved(projectId: string, specId: number, state: SpecState): void {
+    const target = entry(keyOf(projectId, specId))
+    if (target.standing && (target.standing.now ?? target.standing.record.state) !== state) publish(target, { standing: { ...target.standing, now: state } })
+  },
+  /** What something they did answered: it is on the screen at once, and a read that left before it does not take it away. */
+  apply(projectId: string, specId: number, { record, summary, ...rest }: Pick<SpecStanding, 'record' | 'summary'> & Partial<Pick<SpecStanding, 'kept' | 'lapsed'>>): void {
+    const target = entry(keyOf(projectId, specId))
+    if (!target.standing) return
+    if (target.flight) { target.again = true; target.isBehind = true }
+    publish(target, { standing: { ...target.standing, now: undefined, record, summary, ...('kept' in rest ? { kept: rest.kept } : {}), ...('lapsed' in rest ? { lapsed: rest.lapsed } : {}) } })
   },
   /** Tests start from nothing. */
   reset(): void { entries.clear() },

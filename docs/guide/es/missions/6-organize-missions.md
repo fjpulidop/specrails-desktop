@@ -6,10 +6,11 @@ Hablar con el agente es la forma principal de trabajar con Specrails. Esta pági
 
 - **En Misión** (donde empiezas), la misión es el chat. Ocupa la ventana, y la barra lateral izquierda enumera tus proyectos y misiones.
 - **En el Tablero**, el agente espera en una burbuja flotante. Haz clic en ella, o pulsa **Cmd+Shift+A** (**Ctrl+Shift+A** en Windows y Linux), para hablar mientras miras el tablero.
+- **En otro de tus ordenadores**, si el proyecto está en un perfil en la nube, puedes leer las misiones que están en este y [seguirlas allí](../cloud/2-several-computers.md#continue-here). Solo un ordenador a la vez escribe en una misión.
 
 ## Mira qué consume una misión
 
-**Consumo**, junto al cuadro de mensaje, muestra los tokens y el coste de la misión, por agente: el agente principal y sus sub-agentes. Te avisa cuando la conversación ocupa la mayor parte de la ventana del agente. Cuando está casi llena, `/compact` (o **Empezar de cero con un resumen**) inicia una sesión nueva que solo conoce un resumen de la misión. Tu historial se conserva.
+**Consumo**, junto al cuadro de mensaje, muestra los tokens y el coste de la misión, por agente: el agente principal y sus subagentes. Te avisa cuando la conversación ocupa la mayor parte de la ventana del agente. Cuando está casi llena, `/compact` (o **Empezar de cero con un resumen**) inicia una sesión nueva que solo conoce un resumen de la misión. Tu historial se conserva.
 
 ## Trabaja en varias misiones a la vez
 
@@ -21,14 +22,14 @@ Hablar con el agente es la forma principal de trabajar con Specrails. Esta pági
 
 - **Renombrar:** haz doble clic en el nombre en la barra lateral.
 - **Filtrar:** el icono junto a **Proyectos** muestra las misiones **Todas**, **Activas** (trabajando ahora mismo) o **Archivadas**.
-- **Favoritas:** **Añadir a favoritas** mantiene una misión arriba del todo. Tu teléfono muestra [las mismas favoritas](../integrations/4-mobile-companion.md).
-- **Archivar** deja una misión terminada en solo lectura hasta que la recuperas con **Restaurar**. Las misiones eliminadas se quedan en **Eliminados recientemente** durante 30 días.
+- **Favoritas:** **Añadir a favoritas** mantiene una misión arriba del todo. Tu móvil muestra [las mismas favoritas](../integrations/4-mobile-companion.md).
+- **Archivar** deja una misión terminada en solo lectura hasta que la recuperas con **Restaurar**. Las misiones eliminadas de un proyecto se quedan 30 días en **Eliminados recientemente**, dentro del proyecto.
 
 Selecciona texto en una misión para volver a usarlo: **Preguntar sobre esto** (una pregunta aparte que no se guarda), **Añadir a la misión** o **Empezar una misión aparte**.
 
-## Sub-agentes {#sub-agents}
+## Subagentes {#sub-agents}
 
-Algunos proveedores reparten una tarea entre sub-agentes que trabajan en paralelo. Están activados por defecto, y cada uno suma al coste. Desactívalos en **Ajustes del proyecto ▸ Sub-agentes**, o elige ahí, en **Ejecutar sub-agentes con**, otro proveedor y otro modelo para ellos.
+Algunos proveedores reparten una tarea entre subagentes que trabajan en paralelo. Están activados por defecto, y cada uno suma al coste. Desactívalos en **Ajustes del proyecto ▸ Subagentes**, o elige ahí, en **Ejecutar subagentes con**, otro proveedor y otro modelo para ellos.
 
 ## Conectores
 

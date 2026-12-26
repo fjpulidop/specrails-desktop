@@ -100,7 +100,8 @@ bar (`lib/modal-safe-area.ts`).
 - **Confirms** use `ConfirmDialog` (`components/ui/confirm-dialog.tsx`). It
   takes `tone` (`destructive` by default, `default` for non-destructive
   confirms such as merge or recover), `layer`, `busy`, `confirmDisabled`,
-  `secondaryAction` and test ids. Initial focus goes to the confirm button.
+  `secondaryAction` and test ids. Initial focus goes to the confirm button, and
+  comes back to it after an action that leaves the dialog open.
 
 ## Copy
 

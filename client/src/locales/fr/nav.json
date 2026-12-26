@@ -37,7 +37,7 @@
     "darkMode": "Passer en mode sombre",
     "themeFailed": "Impossible de changer le thème",
     "docs": "Docs",
-    "analytics": "Analytics de tous les projets",
+    "analytics": "Statistiques de tous les projets",
     "companion": "Companion",
     "settings": "Paramètres",
     "plugins": "Plugins",
@@ -46,7 +46,7 @@
     "sectionTools": "Espace de travail",
     "sectionProjects": "Projets",
     "showEverything": "Tout afficher",
-    "showEverythingHint": "Afficher dès maintenant le Board, les specs, les rails et Intent, même avant de les utiliser",
+    "showEverythingHint": "Afficher dès maintenant le Board, les Specs, les rails et Intent, même avant de les utiliser",
     "showEverythingDone": "Tout est affiché. Paramètres ▸ Apparence ▸ Interface rétablit la vue adaptative.",
     "showEverythingFailed": "Impossible de tout afficher. Réessayez."
   },
@@ -55,8 +55,8 @@
   },
   "rightSidebar": {
     "projectTitle": "Projet",
-    "dashboard": "Tableau de bord",
-    "analytics": "Analytics",
+    "dashboard": "Tableau",
+    "analytics": "Statistiques",
     "code": "Code",
     "settings": "Paramètres du projet",
     "landmark": "Navigation du projet"
@@ -100,12 +100,12 @@
   "skipToContent": "Aller au contenu principal",
   "places": {
     "routes": {
-      "dashboard": "Tableau de bord",
-      "analytics": "Analytique",
+      "dashboard": "Tableau",
+      "analytics": "Statistiques",
       "code": "Code",
       "integrations": "Intégrations",
       "settings": "Paramètres du projet",
-      "docs": "Documentation",
+      "docs": "Docs",
       "plugins": "Plugins"
     },
     "spec": "Spec #{{id}}",
@@ -115,12 +115,12 @@
     "inbox": "À traiter",
     "overlays": {
       "plugins": "Plugins",
-      "docs": "Documentation",
-      "analytics": "Analytique de tous les projets"
+      "docs": "Docs",
+      "analytics": "Statistiques de tous les projets"
     },
     "inProject": "{{place}} — {{project}}",
     "skipped": {
-      "spec": "Cette spec n'existe plus, elle a été ignorée.",
+      "spec": "Cette Spec n'existe plus, elle a été ignorée.",
       "mission": "Cette mission n'existe plus, elle a été ignorée."
     }
   },

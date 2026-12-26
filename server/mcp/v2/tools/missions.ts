@@ -10,17 +10,23 @@ import { waitMsOf as boundedWaitMs } from '../core/bus'
 import { V2ToolError, isV2Result, oneLine, result } from '../core/envelope'
 import { decodeCursor, encodeCursor, pageOf } from '../core/cursor'
 import { formatRef, type Ref } from '../core/refs'
+import type { Translate } from '../core/lang'
+import { turnEndWords } from '../core/turn-end'
 import { neutralize, untrusted } from '../core/untrusted'
 import { shortHash } from '../core/canonical'
 import { approxTokens } from '../core/size-guard'
 import { choicesFromState, type ChoicePoint } from '../core/choices'
 import type { DecisionState } from '../core/decision-state'
-import { apiCall } from '../../tools/types'
-import { loadOrGenerateToken } from '../../../auth'
+import { apiCall, McpApiError, mcpCaller } from '../../tools/types'
+import { internalHeaders } from '../../../internal-api'
 import type { ProjectRow } from '../../../desktop-db'
 import type { WsMessage } from '../../../types'
-import { MOBILE_MISSION_LIST_MAX, missionSnapshot, mobileAttachmentView, mobileMissionList, snapshotSince, type SentSnapshot } from '../../../modules/missions/runtime/mobile-view'
+import { refusedFile } from '../../../modules/agent-policy'
+import { MISSION_ELSEWHERE } from '../../../modules/agents/runtime/mission-home'
+import { MOBILE_MISSION_LIST_MAX, automaticTurnOf, missionSnapshot, mobileAttachmentView, mobileMissionList, snapshotSince, type SentSnapshot } from '../../../modules/missions/runtime/mobile-view'
 import { parseMissionPlanRow } from '../../../modules/missions/runtime/mission-plan'
+import { asTurns, TELLS_THE_PERSON } from '../../../modules/missions/runtime/turn-rows'
+import { compareUrgency, inboxStateInput, readInbox } from './inbox'
 import { openLimit, parseCardId, projectCards, projectMissionState, replyFor, type MessageLike, type MissionCard, type MissionDeliveryHoldFacts, type MissionFacts } from '../projectors/mission-state'
 
 /**
@@ -43,7 +49,7 @@ const record = asRecord
 const rows = (value: unknown): Row[] => Array.isArray(value) ? value.map(record) : []
 const str = (value: unknown): string | null => typeof value === 'string' && value.trim() ? value.trim() : null
 const excerpt = (value: unknown, max = 200) => neutralize(oneLine(typeof value === 'string' ? value : '', max))
-const minute = (iso: unknown) => typeof iso === 'string' ? iso.replace(/:\d\d(\.\d+)?Z$/, 'Z') : iso
+const minute = (iso: unknown) => typeof iso === 'string' ? iso.replace(/:\d\d(\.\d+)?Z$/, 'Z').replace(/\.\d+$/, '') : iso
 const enc = encodeURIComponent
 
 const MISSION_SECTIONS = ['messages', 'queue', 'cards', 'subagents', 'attachments', 'spec', 'links', 'resources', 'processes', 'plan'] as const
@@ -54,7 +60,10 @@ const FULL_MESSAGE_CHARS = 40_000
 const REPLY_CHARS = 16_000
 /** Room for a whole reply in the conversational actions (send, create with a goal, a card reply). */
 const CONVERSE_TOKENS = 6_000
-const DEFAULT_MESSAGES = 10
+const DEFAULT_MESSAGES = 20
+/** Of each call of a piece of work, when `message` opens it. */
+const CALL_INPUT_CHARS = 1_000
+const CALL_OUTPUT_CHARS = 2_000
 const MESSAGES_BUDGET_SUMMARY = 800
 const MESSAGES_BUDGET_DETAIL = 5_000
 // A turn often takes 20–45 s: waiting the full window settles most of them in one call.
@@ -96,8 +105,12 @@ function projectOfPin(ctx: V2CallContext, pin: unknown): ProjectRow | null {
   return ctx.v2.projects().find((row) => row.id === pin) ?? null
 }
 
+type MissionMessage = MessageLike & { core_turn_id?: string; automatic?: string }
+
 interface MissionRead {
-  conversation: Row; messages: MessageLike[]; pending: Row[]; live: Row; session: Row | null; limitContinueAt: string | null
+  conversation: Row; messages: MissionMessage[]; pending: Row[]; live: Row; session: Row | null; limitContinueAt: string | null
+  /** When the person last decided, by another way than writing here, what its agent may have asked them. */
+  answeredAt: string | null
   /** The delivery supervisor's view (what holds the input, the last heal); absent on an older server. */
   supervisor: Row | null
   /** The plan reminder settings (defaults unless the mission changed them); absent on an older server. */
@@ -204,19 +217,28 @@ function planReminderView(read: MissionRead): Row | null {
   return { ...settings, changed: Object.keys(overrides) }
 }
 
+/** The names of the files of a message (pictures too), also of the ones that are only on the computer where it was written. */
+function fileNames({ attachments, remote_files: remote }: Row): string[] {
+  const names = [...rows(attachments).map(({ filename }) => filename), ...(Array.isArray(remote) ? remote as unknown[] : [])]
+  return names.flatMap((name) => typeof name === 'string' && name ? neutralize(clip(name, 160)) : []).slice(0, 20)
+}
+
 /** The mission's route body as this tool reads it. */
 function missionRead(body: Row): MissionRead {
   return {
     conversation: record(body.conversation),
     messages: rows(body.messages).map((message) => ({
-      id: String(message.id), role: String(message.role), content: typeof message.content === 'string' ? message.content : '',
+      automatic: automaticTurnOf(message), id: String(message.id), role: String(message.role), content: typeof message.content === 'string' ? message.content : '',
       intents: Array.isArray(message.intents) ? message.intents as MessageLike['intents'] : [], created_at: String(message.created_at ?? ''),
+      ...(typeof message.core_turn_id === 'string' ? { core_turn_id: message.core_turn_id } : {}),
       ...(Array.isArray(message.attachment_ids) && message.attachment_ids.length ? { attachments: message.attachment_ids.length } : {}),
-    })) as MessageLike[],
+      ...(fileNames(message).length ? { files: fileNames(message) } : {}),
+    })),
     pending: rows(body.pendingMessages),
     live: record(body.live),
     session: body.session ? record(body.session) : null,
     limitContinueAt: str(body.limitContinueAt),
+    answeredAt: str(body.answeredAt),
     supervisor: body.supervisor ? record(body.supervisor) : null,
     planReminder: body.planReminder ? record(body.planReminder) : null,
   }
@@ -229,23 +251,58 @@ async function readMission(ctx: V2CallContext, id: string): Promise<MissionRead>
   return missionRead(record(await apiCall(ctx, 'GET', `${AGENT}/${enc(id)}${RECENT_SUBAGENTS}`)))
 }
 
-/** The Spec a mission defines, has saved or builds (`GET /conversations/:id/spec`); null when it has none. */
-interface MissionSpec { ref: Ref; id: number; state: string; summary: Row }
+/**
+ * The Spec a mission defines, has saved or builds (`GET /conversations/:id/spec`); null when it has none.
+ * `mission`: the one it goes on in, when that is another: it was defined here, and that one took it up or builds it. `chain`: the plan it is a step of, when all of it went there.
+ */
+interface MissionSpec { ref: Ref; id: number; state: string; mission?: Ref; chain?: Ref; summary: Row }
 
 async function missionSpec(ctx: V2CallContext, row: ProjectRow | null, id: string): Promise<MissionSpec | null> {
   if (!row) return null
   try {
     const body = record(await apiCall(ctx, 'GET', `/projects/${enc(row.id)}/conversations/${enc(id)}/spec`))
-    const specId = Number(body.id)
-    return Number.isSafeInteger(specId) ? { ref: formatRef('spec', specId, row.slug), id: specId, state: String(body.state ?? ''), summary: record(body.summary) } : null
+    const specId = Number(body.id), summary = record(body.summary), goesOnIn = str(summary.conversationId), plan = str(record(body.plan).id)
+    return Number.isSafeInteger(specId) ? { ref: formatRef('spec', specId, row.slug), id: specId, state: String(body.state ?? ''), ...(goesOnIn && goesOnIn !== id ? { mission: missionRef(goesOnIn) } : {}), ...(plan ? { chain: formatRef('chain', plan, row.slug) } : {}), summary } : null
+  } catch { return null }
+}
+/** What that Spec, or the plan the mission defined, waits for from the person: the most pressing thing the inbox has of this mission. The phone has its card there. */
+async function specWaits(ctx: V2CallContext, row: ProjectRow | null, id: string, read: MissionRead, spec: MissionSpec | null): Promise<MissionFacts['waits']> {
+  if (!row || !spec || read.live.isStreaming === true || read.conversation.elsewhere || ctx.sessionState?.companion === true) return null
+  try {
+    const [first] = (await readInbox(ctx)).items.filter((item) => item.projectId === row.id && item.conversationId === id && item.kind !== 'mission').sort(compareUrgency)
+    return first ? inboxStateInput(first, row.slug, ctx.v2.t) : null
+  } catch { return null }
+}
+const whatSpec = ({ ref, state, mission, chain }: MissionSpec): Pick<MissionSpec, 'ref' | 'state' | 'mission' | 'chain'> => ({ ref, state, ...(mission ? { mission } : {}), ...(chain ? { chain } : {}) })
+
+/**
+ * The plan of several Specs a mission defined, how far it is and, finished, that it is (`GET /conversations/:id/plan`); null when it has none.
+ * Its Specs are read with specrails_specs(record, op chains, options.conversation).
+ */
+async function missionChain(ctx: V2CallContext, row: ProjectRow | null, id: string): Promise<Row | null> {
+  if (!row) return null
+  try {
+    const chain = record(record(await apiCall(ctx, 'GET', `/projects/${enc(row.id)}/conversations/${enc(id)}/plan`)).chain)
+    return str(chain.id) ? { ref: formatRef('chain', String(chain.id), row.slug), name: excerpt(chain.name, 80), standing: chain.standing, done: chain.done, total: chain.total } : null
   } catch { return null }
 }
 
-function missionState(ctx: V2CallContext, id: string, read: MissionRead, cards: MissionCard[], spec?: MissionSpec | null): DecisionState {
+/** The computer that has it, when it is not this one: its name, since when its agent works there while that computer is being seen, or that it is on its way here. */
+function elsewhereOf(ctx: V2CallContext, conversation: Row): NonNullable<MissionFacts['elsewhere']> | null {
+  const there = record(conversation.elsewhere)
+  if (typeof there.computerId !== 'string') return null
+  return { computer: excerpt(there.name, 80) || ctx.v2.t('core.refused.another_computer'), workingSince: there.gone === true ? null : str(minute(there.workingSince)), coming: there.coming === true }
+}
+const ELSEWHERE_MARKS = ['/data/elsewhere/computer', '/state/hold/reason', '/state/offers/*/effect'] as const
+const elsewhereField = (there: ReturnType<typeof elsewhereOf>): Row => there ? { elsewhere: { computer: there.computer, ...(there.workingSince ? { workingSince: there.workingSince } : {}), ...(there.coming ? { coming: true } : {}) } } : {}
+/** What waits for the person in it. In one that another computer has it is decided there. */
+const pendingOf = (read: MissionRead, cards: readonly MissionCard[]): MissionCard[] => read.conversation.elsewhere ? [] : cards.filter((card) => card.pending)
+
+function missionState(ctx: V2CallContext, id: string, read: MissionRead, cards: MissionCard[], spec?: MissionSpec | null, waits?: MissionFacts['waits']): DecisionState {
   return ctx.v2.state(projectMissionState({
     ref: missionRef(id), conversationId: id, updatedAt: String(read.conversation.updated_at ?? ''), archived: Boolean(read.conversation.archivedAt),
     busy: read.live.isStreaming === true, agentTurn: agentTurnOf(read), deliveryHold: deliveryHoldOf(read), networkWait: networkWaitOf(read), queued: read.pending.length, cards, limitContinueAt: read.limitContinueAt,
-    limit: openLimit(read.messages), spec: spec ? { ref: spec.ref, state: spec.state } : null,
+    limit: openLimit(read.messages), spec: spec ? whatSpec(spec) : null, waits, elsewhere: elsewhereOf(ctx, read.conversation), inProject: !!read.conversation.pinned_project_id,
   }))
 }
 
@@ -282,6 +339,7 @@ function missionItem(ctx: V2CallContext, conversation: Row, live: { running: Set
     ...(conversation.archivedAt ? { archived: true } : {}),
     ...(conversation.favorite === true ? { favorite: true } : {}),
     ...(typeof usage.percent === 'number' ? { contextPct: usage.percent } : {}),
+    ...elsewhereField(elsewhereOf(ctx, conversation)),
     updated: minute(conversation.updated_at),
   }
 }
@@ -294,17 +352,51 @@ async function liveSets(ctx: V2CallContext): Promise<{ running: Set<string>; bac
   }
 }
 
+/**
+ * What the agent last answered: all that its turn said, under the id of the last of it, where its cards are. A turn that
+ * runs has not answered yet: what it has said so far is what `live` tells.
+ */
+function lastReplyOf({ messages, live }: MissionRead): MissionMessage | null {
+  const running = [live.turn, record(live.background).turn].map((turn) => record(turn).id)
+  const answers = asTurns(messages).filter(({ role, core_turn_id }) => role === 'assistant' && !(core_turn_id && running.includes(core_turn_id)))
+  return answers[answers.length - 1] ?? null
+}
+
+/** The messages that say something: neither what a turn did nor how it ended. */
+const saidCount = ({ messages }: MissionRead): number => messages.filter(({ role, content }) => role !== 'system' || !TELLS_THE_PERSON.test(content)).length
+
+/** `read 4, run 3, edit 2 (+12 -3), 1 failed`. */
+function workWords(work: Row): string {
+  const did = rows(work.did).map(({ do: kind, n, added, removed }) => `${kind} ${n}${added || removed ? ` (+${added ?? 0} -${removed ?? 0})` : ''}`)
+  return [...did, ...(work.failed ? [`${work.failed} failed`] : []), ...(work.asked ? [`${work.asked} waited for permission`] : []), ...(work.running ? [`${work.running} without an end`] : [])].join(', ')
+}
+
 const brief = (card: MissionCard): Row => ({ id: card.id, kind: card.kind, ...(card.decisions ? { decisions: card.decisions } : {}), ...(card.decided ? { decided: card.decided } : {}) })
 
-function messageView(message: MessageLike & { attachments?: number }): Row {
+/** How a turn that did not end by itself ended: why, in the language of the call, and what the provider said last. */
+const endView = (t: Translate, end: Row): Row => ({ status: end.status, code: end.code, reason: turnEndWords(t, end), ...(end.detail ? { text: excerpt(end.detail, 300) } : {}) })
+
+const cardIn = (message: MessageLike): Row => { try { return record(JSON.parse(message.content)) } catch { return {} } }
+
+/** The last thing that there is in a mission, when it is that its turn did not end by itself. */
+function lastEndOf(t: Translate, { messages }: MissionRead): Row | null {
+  const last = messages[messages.length - 1]
+  const card = last?.role === 'system' ? cardIn(last) : {}
+  return card.kind === 'turn-end' ? endView(t, card) : null
+}
+
+function messageView(t: Translate, message: MessageLike & { attachments?: number; automatic?: string }): Row {
   if (message.role === 'system') {
-    let kind = 'system'
-    try { kind = String(record(JSON.parse(message.content)).kind ?? 'system') } catch { /* plain system row */ }
-    return { id: message.id, role: 'system', card: kind, at: minute(message.created_at) }
+    const card = cardIn(message)
+    return {
+      id: message.id, role: 'system', card: String(card.kind ?? 'system'), at: minute(message.created_at),
+      ...(card.kind === 'turn-work' ? { did: workWords(card) } : {}),
+      ...(card.kind === 'turn-end' ? endView(t, card) : {}),
+    }
   }
   // A long message is cut here; `message` (options.message=<id>) reads it whole.
   const truncated = message.content.length > MESSAGE_CHARS
-  return { id: message.id, role: message.role, at: minute(message.created_at), text: neutralize(clip(message.content, MESSAGE_CHARS)), ...(truncated ? { truncated: true, chars: message.content.length } : {}), ...(message.attachments ? { attachments: message.attachments } : {}) }
+  return { id: message.id, role: message.role, ...(message.automatic ? { automatic: message.automatic } : {}), at: minute(message.created_at), text: neutralize(clip(message.content, MESSAGE_CHARS)), ...(truncated ? { truncated: true, chars: message.content.length } : {}), ...(message.attachments ? { attachments: message.attachments } : {}), ...(message.files ? { files: message.files } : {}) }
 }
 
 /** The Specs a mission names: the one it defines or builds, and the ones its cards point at. */
@@ -323,7 +415,7 @@ function linksOf(cards: readonly MissionCard[], slug: string | null, specId?: nu
  * `options.after`, every message after that one (oldest first) — the
  * continuation of a `send` that returned before the reply.
  */
-function pageMessages(args: Row, id: string, messages: readonly MessageLike[], budgetTokens?: number): { items: Row[]; page: { cursor: string | null; total: number; truncated: boolean } } {
+function pageMessages(t: Translate, args: Row, id: string, messages: readonly MessageLike[], budgetTokens?: number): { items: Row[]; page: { cursor: string | null; total: number; truncated: boolean } } {
   const key = `m:${id}`
   const limit = typeof args.limit === 'number' ? Math.min(Math.max(1, args.limit), 100) : DEFAULT_MESSAGES
   const after = str(optionsOf(args).after)
@@ -332,7 +424,7 @@ function pageMessages(args: Row, id: string, messages: readonly MessageLike[], b
     if (index < 0) throw new V2ToolError('not_found', `No message ${after} in this mission.`)
     const tail = messages.slice(index + 1)
     const { items, page } = pageOf(tail, { cursor: args.cursor, limit, key: `${key}:a:${after}`, defaultLimit: DEFAULT_MESSAGES })
-    return { items: items.map(messageView), page }
+    return { items: items.map((message) => messageView(t, message)), page }
   }
   const state = decodeCursor(args.cursor, key)
   const fromEnd = state?.offset ?? 0
@@ -342,7 +434,7 @@ function pageMessages(args: Row, id: string, messages: readonly MessageLike[], b
   const views: Row[] = []
   let used = 0
   for (let i = end - 1; i >= Math.max(0, end - limit); i--) {
-    const view = messageView(messages[i])
+    const view = messageView(t, messages[i])
     used += approxTokens(JSON.stringify(view)) + 1
     if (used > budget && views.length) break
     views.unshift(view)
@@ -357,13 +449,17 @@ function pageMessages(args: Row, id: string, messages: readonly MessageLike[], b
 
 // ── Waiting for a reply ─────────────────────────────────────────────────────
 
-interface Settled { status: 'replied' | 'failed' | 'pending'; messageId?: string; text?: string; error?: string }
+/** `end`: the row that says how a turn that did not end by itself ended. It may have said something before. */
+interface Settled { status: 'replied' | 'stopped' | 'failed' | 'pending'; messageId?: string; text?: string; error?: string; end?: { code?: unknown; provider?: unknown; detail?: unknown } }
 
 function waitMsOf(args: Row): number {
   const raw = optionsOf(args).waitMs
   if (typeof raw !== 'number' || !Number.isFinite(raw)) return WAIT_DEFAULT_MS
   return Math.min(Math.max(0, Math.floor(raw)), WAIT_MAX_MS)
 }
+
+/** What says that a turn began, answered or failed. */
+const TURN_EVENTS = { done: ['agent_done', 'agent_turn_done'], failed: ['agent_error'], started: ['agent_input_started', 'agent_dequeued'] }
 
 /**
  * Starts a turn and waits (bounded) for its settling event. The listener is
@@ -376,6 +472,9 @@ async function sendAndWait(ctx: V2CallContext, conversationId: string, start: ()
   let started = false
   let resolve: ((settled: Settled) => void) | null = null
   const settledPromise = new Promise<Settled>((done) => { resolve = done })
+  // What a turn said and how it ended come one right after the other: both are of what it settled as.
+  let settled: Settled | null = null
+  const settle = (as: Settled) => { settled = Object.assign(settled ?? {}, as); resolve?.(settled) }
   const early: WsMessage[] = []
   const handle = (msg: WsMessage) => {
     const m = msg as unknown as Row
@@ -383,14 +482,16 @@ async function sendAndWait(ctx: V2CallContext, conversationId: string, start: ()
     if (response === null) { early.push(msg); return }
     if (!started && (options.started ?? []).includes(String(m.type)) && m.queueId === options.queueId) { started = true; return }
     if (!started) return
-    if (options.done.includes(String(m.type)) && typeof m.fullText === 'string') resolve?.({ status: 'replied', ...(typeof m.messageId === 'string' ? { messageId: m.messageId } : {}), text: m.fullText })
-    else if (options.failed.includes(String(m.type))) resolve?.({ status: 'failed', error: String(m.error ?? 'failed') })
+    if (options.done.includes(String(m.type)) && typeof m.fullText === 'string') settle({ status: 'replied', ...(typeof m.messageId === 'string' ? { messageId: m.messageId } : {}), text: m.fullText })
+    else if (m.type === 'agent_system_row' && m.kind === 'turn-end') settle({ status: m.status === 'failed' ? 'failed' : 'stopped', end: { code: m.code, provider: m.provider, detail: m.detail } })
+    // Without a row of its own, a card of the mission tells it, or nothing does.
+    else if (options.failed.includes(String(m.type))) settle({ status: 'failed', error: String(m.error ?? ''), ...(m.stored ? {} : { end: { code: m.code, provider: m.provider } }) })
   }
   const unsubscribe = options.waitMs > 0 && ctx.eventBus?.onMessage ? ctx.eventBus.onMessage(handle) : null
   try {
     response = await start()
-    // The same text within seconds is the message already admitted: follow that one.
-    if (typeof response.duplicateOf === 'string') options.queueId = response.duplicateOf
+    // The input the server admitted: the same text within seconds is the message already there, and a turn of the app's own has its own.
+    options.queueId = str(response.duplicateOf) ?? str(response.queueId) ?? options.queueId
     started = response.queued !== true
     for (const msg of early.splice(0)) handle(msg)
     if (!unsubscribe || options.waitsFor?.() === false) return { response, settled: { status: 'pending' } }
@@ -402,6 +503,12 @@ async function sendAndWait(ctx: V2CallContext, conversationId: string, start: ()
     unsubscribe?.()
   }
 }
+
+/** By then a stop is over, or whoever follows the turn has given up on it and says so. */
+const STOP_WAIT_MS = 25_000
+/** `idle`: nothing was running. The others are of the route. */
+const STOP_SUMMARY = { stopped: 'missions.summary.aborted', over: 'missions.summary.abort_over', stopping: 'missions.summary.abort_asked', unconfirmed: 'missions.summary.abort_unconfirmed', idle: 'missions.summary.idle' }
+const isStopStatus = (status: unknown): status is keyof typeof STOP_SUMMARY => typeof status === 'string' && status in STOP_SUMMARY
 
 // ── Cost forecast ───────────────────────────────────────────────────────────
 
@@ -453,6 +560,8 @@ async function readUpload(ctx: V2CallContext, args: Row): Promise<{ buffer: Buff
     if (buffer.length > ATTACH_INLINE_MAX) throw new V2ToolError('invalid_input', ctx.v2.t('missions.error.file_too_large', { max: 5 }))
   } else {
     const resolved = path.resolve(file.replace(/^~(?=$|\/)/, process.env.HOME ?? '~'))
+    const refused = ctx.firstPartyAgent === true ? refusedFile(resolved) : null
+    if (refused) throw new V2ToolError('unauthorized', refused)
     const stat = await fs.promises.stat(resolved).catch(() => null)
     if (!stat?.isFile()) throw new V2ToolError('not_found', ctx.v2.t('missions.error.file_missing', { file }))
     if (stat.size > ATTACH_PATH_MAX) throw new V2ToolError('invalid_input', ctx.v2.t('missions.error.file_too_large', { max: 25 }))
@@ -468,18 +577,21 @@ async function upload(ctx: V2CallContext, id: string, file: { buffer: Buffer; na
   form.append('file', new Blob([new Uint8Array(file.buffer)], { type: file.type }), file.name)
   const timeout = AbortSignal.timeout(60_000)
   const res = await fetch(`http://127.0.0.1:${ctx.desktopPort}/api${AGENT}/${enc(id)}/attachments`, {
-    method: 'POST', headers: { Authorization: `Bearer ${loadOrGenerateToken()}` }, body: form, signal: ctx.signal ? AbortSignal.any([ctx.signal, timeout]) : timeout,
+    method: 'POST', headers: internalHeaders(mcpCaller(ctx)), body: form, signal: ctx.signal ? AbortSignal.any([ctx.signal, timeout]) : timeout,
   })
   const body = record(await res.json().catch(() => ({})))
+  if (body.code === MISSION_ELSEWHERE) throw new McpApiError(MISSION_ELSEWHERE, res.status, body)
   if (!res.ok) throw new V2ToolError(res.status === 404 ? 'not_found' : 'invalid_input', `Upload refused (${res.status}): ${str(body.error) ?? 'unknown error'}`)
   return record(body.attachment)
 }
 
 const attachmentView = (a: Row): Row => ({ attachmentId: a.id, name: a.filename ?? a.name, type: a.mimeType ?? a.mimetype, size: a.size })
 
-/** The tail of the running turn's streamed text (what the app shows live), or null. */
-function liveTail(live: Row): string | null {
-  const text = typeof live.streamingText === 'string' ? live.streamingText.trim() : ''
+/** The tail of what the running turn has said so far, or null. */
+function liveTail({ messages, live }: MissionRead): string | null {
+  const running = record(live.turn).id
+  const said = running ? messages.filter(({ role, core_turn_id }) => role === 'assistant' && core_turn_id === running).map(({ content }) => content) : []
+  const text = [...said, typeof live.streamingText === 'string' ? live.streamingText : ''].map((part) => part.trim()).filter(Boolean).join('\n\n')
   return text ? neutralize(text.length > LIVE_CHARS ? `…${text.slice(-LIVE_CHARS)}` : text) : null
 }
 
@@ -488,7 +600,7 @@ function liveTail(live: Row): string | null {
 async function cardOf(ctx: V2CallContext, args: Row): Promise<{ id: string; ref: Ref; read: MissionRead; cards: MissionCard[]; card: MissionCard; row: ProjectRow | null }> {
   const { id, ref } = missionId(ctx, args)
   const read = await readMission(ctx, id)
-  const cards = projectCards(read.messages, { busy: read.live.isStreaming === true })
+  const cards = projectCards(read.messages, { busy: read.live.isStreaming === true, answeredAt: read.answeredAt })
   const wanted = parseCardId(args.cardId)
   const card = wanted ? cards.find((item) => item.id === args.cardId) : undefined
   if (!card) throw new V2ToolError('not_found', ctx.v2.t('missions.error.card_unknown', { card: String(args.cardId) }), { next: [{ tool: 'specrails_missions', args: { action: 'get', ref, fields: ['cards'] }, why: 'The mission cards and their ids.' }] })
@@ -522,7 +634,7 @@ async function workspacePreview(ctx: V2CallContext, id: string, card: MissionCar
   return record(record(await apiCall(ctx, 'POST', `${workspacePlanPath(id, card)}/preview`, { proposalIndex: Number(card.id.split(':').pop()), ...workspaceChoices(args) })).preview)
 }
 
-/** Approve: clone/create what is missing, create or extend the project, pin the mission, tell the agent (a turn). */
+/** Approve: the app clones/creates what is missing, creates or extends the project, moves the mission to it and tells its agent, whose turn this waits for. */
 async function decideWorkspacePlan(ctx: V2CallContext, args: Row, id: string, ref: Ref, card: MissionCard): Promise<unknown> {
   const decision = String(args.decision)
   if (decision === 'dismiss') {
@@ -530,18 +642,18 @@ async function decideWorkspacePlan(ctx: V2CallContext, args: Row, id: string, re
     return result({ mission: ref, card: card.id, decision }, { summary: ctx.v2.t('missions.summary.card_dismissed', { card: card.id, mission: ref }), refs: { mission: ref } })
   }
   if (decision !== 'approve') throw new V2ToolError('invalid_input', ctx.v2.t('missions.error.card_decided', { card: card.id, decisions: 'approve, dismiss' }))
-  // Clones can take minutes: the app route holds the request until every clone and registration settled.
-  const applied = record(record(await apiCall(ctx, 'POST', `${workspacePlanPath(id, card)}/apply`, { proposalIndex: Number(card.id.split(':').pop()), ...workspaceChoices(args) }, { timeoutMs: 20 * 60_000 })).applied)
-  const projectId = String(applied.projectId)
-  await apiCall(ctx, 'PATCH', `${AGENT}/${enc(id)}`, { pinnedProjectId: projectId })
+  let done: Row = {}
+  const { settled } = await sendAndWait(ctx, id, async () => {
+    // Clones can take minutes: the app route holds the request until every clone and registration settled.
+    done = record(await apiCall(ctx, 'POST', `${workspacePlanPath(id, card)}/apply`, { proposalIndex: Number(card.id.split(':').pop()), ...workspaceChoices(args) }, { timeoutMs: 20 * 60_000 }))
+    // Counted from the start of its own turn: what the agent was still saying meanwhile answers something else.
+    return { ...record(done.turn), queued: true }
+  }, { waitMs: waitMsOf(args), queueId: null, ...TURN_EVENTS, waitsFor: () => done.turn !== null })
+  const applied = record(done.applied), projectId = String(applied.projectId)
   const repositories = (Array.isArray(applied.repositories) ? applied.repositories : []).map(record)
-  const list = repositories.map((repository) => ctx.v2.t('missions.reply.workspace_repository', { name: String(repository.name), id: String(repository.repositoryId), path: String(repository.path) })).join('; ')
-  const vars = { project: String(applied.projectName), projectId, repositories: list }
-  const reply = `${ctx.v2.t(applied.created === true ? 'missions.reply.workspace_created' : 'missions.reply.workspace_extended', vars)}${typeof applied.specId === 'number' ? ` ${ctx.v2.t('missions.reply.workspace_spec', { id: applied.specId })}` : ''}`
   const row = ctx.registry.getProjectRow(projectId)
   const projectRefValue = row ? formatRef('project', row.slug) : null
-  // The agent continues from the person's reply, exactly as after the card in the app.
-  const sent = await sendMessage(ctx, { ref, message: reply, options: optionsOf(args) }, { skipSelf: true })
+  const turn = record(done.turn), sent = await turnResult(ctx, id, ref, { accepted: true, ...turn }, settled, { queueId: str(turn.queueId) ?? undefined })
   if (!isV2Result(sent)) return sent
   return result({ ...(sent.data as Row), workspace: { project: projectRefValue, projectId, created: applied.created === true, repositories: repositories.map((repository) => ({ name: repository.name, repositoryId: repository.repositoryId, path: repository.path, action: repository.action })) } }, {
     ...sent,
@@ -567,7 +679,7 @@ async function decideCard(ctx: V2CallContext, args: Row): Promise<unknown> {
 async function cardPoint(ctx: V2CallContext, args: Row): Promise<ChoicePoint | null> {
   const { id, ref } = missionId(ctx, args)
   const read = await readMission(ctx, id)
-  const cards = projectCards(read.messages, { busy: read.live.isStreaming === true })
+  const cards = projectCards(read.messages, { busy: read.live.isStreaming === true, answeredAt: read.answeredAt })
   const card = cards.find((item) => item.id === args.cardId && item.pending)
   if (!card) return null
   const state = missionState(ctx, id, read, cards)
@@ -623,8 +735,9 @@ async function sendMessage(ctx: V2CallContext, rawArgs: Row, flags: { skipSelf?:
   if (deliveryMode !== undefined && !['queue', 'steer', 'interrupt'].includes(String(deliveryMode))) throw new V2ToolError('invalid_input', 'options.deliveryMode must be queue, steer or interrupt.')
   const queueId = str(options.queueId) ?? `mcp-${randomUUID()}`
   const attachmentIds = Array.isArray(options.attachmentIds) ? options.attachmentIds.filter((x): x is string => typeof x === 'string') : []
+  const questionId = str(options.questionId)
   const { response, settled } = await sendAndWait(ctx, id, async () => record(await apiCall(ctx, 'POST', `${AGENT}/${enc(id)}/send`, {
-    text, queueId, ...(deliveryMode ? { deliveryMode } : {}), ...(attachmentIds.length ? { attachments: { ids: attachmentIds } } : {}),
+    text, queueId, ...(deliveryMode ? { deliveryMode } : {}), ...(attachmentIds.length ? { attachments: { ids: attachmentIds } } : {}), ...(questionId ? { questionId } : {}),
     // The person writes from their own client: the turn tells the agent, so it names MCP actions, never app buttons.
     // The Companion is the app on a phone (external: false): it shows the same cards, so no MCP surface.
     ...(ctx.firstPartyAgent || ctx.sessionState.external !== true ? {} : { surface: 'mcp' }),
@@ -632,7 +745,9 @@ async function sendMessage(ctx: V2CallContext, rawArgs: Row, flags: { skipSelf?:
     ...(ctx.firstPartyAgent ? { byAgent: true } : {}),
     // The session language (or the app's): the mission writes its cards in it.
     language: ctx.v2.lang,
-  })), { waitMs: waitMsOf(args), queueId, done: ['agent_done', 'agent_turn_done'], failed: ['agent_error'], started: ['agent_input_started', 'agent_dequeued'] })
+  })), { waitMs: waitMsOf(args), queueId, ...TURN_EVENTS }).catch((error: unknown) => {
+    throw error instanceof McpApiError && record(error.data).code === 'QUESTION_PASSED' ? new V2ToolError('conflict', ctx.v2.t('missions.error.question_passed')) : error
+  })
   return turnResult(ctx, id, ref, response, settled, { queueId: str(response.duplicateOf) ?? queueId })
 }
 
@@ -645,11 +760,12 @@ async function turnResult(ctx: V2CallContext, id: string, ref: Ref, response: Ro
   const sent = record(response.message)
   const after = str(sent.id)
   const data: Row = {
-    ref, ...(queueId ? { queueId } : {}), accepted: response.accepted === true, queued: response.queued === true,
+    ref, ...(queueId ? { queueId } : {}), accepted: response.accepted === true, queued: response.queued === true, ...(response.queued === true && response.deliveryMode ? { deliveryMode: response.deliveryMode } : {}),
     ...(response.duplicate ? { duplicate: true } : {}),
-    status: settled.status === 'replied' ? 'replied' : settled.status === 'failed' ? 'failed' : response.queued ? 'queued' : 'running',
+    status: settled.status !== 'pending' ? settled.status : response.queued ? 'queued' : 'running',
+    ...(settled.end ? { code: settled.end.code } : {}),
     ...(settled.text !== undefined ? { reply: { ...(settled.messageId ? { messageId: settled.messageId } : {}), text: neutralize(clip(settled.text, REPLY_CHARS)) } } : {}),
-    ...(settled.error ? { error: excerpt(settled.error, 400) } : {}),
+    ...(settled.error || settled.end?.detail ? { error: excerpt(settled.end?.detail ?? settled.error, 400) } : {}),
     ...(after ? { after } : {}),
   }
   // The reply arrives a moment before the turn settles: wait for that (bounded), so the fresh
@@ -662,17 +778,18 @@ async function turnResult(ctx: V2CallContext, id: string, ref: Ref, response: Ro
       read = await readMission(ctx, id).catch(() => null)
     }
     if (read) {
-      const cards = projectCards(read.messages, { busy: read.live.isStreaming === true })
+      const cards = projectCards(read.messages, { busy: read.live.isStreaming === true, answeredAt: read.answeredAt })
       const pending = cards.filter((card) => card.pending)
       if (pending.length) data.pendingCards = pending.map(brief)
       const row = projectOfPin(ctx, read.conversation.pinned_project_id)
-      state = missionState(ctx, id, read, cards, await missionSpec(ctx, row, id))
+      const spec = await missionSpec(ctx, row, id)
+      state = missionState(ctx, id, read, cards, spec, await specWaits(ctx, row, id, read, spec))
     }
   }
   const summary = settled.status === 'replied'
     ? ctx.v2.t(extra.keys?.replied ?? 'missions.summary.replied', { mission: ref, reply: excerpt(settled.text, 200), ...extra.vars })
-    : settled.status === 'failed' ? ctx.v2.t('missions.summary.turn_failed', { mission: ref, error: excerpt(settled.error, 160) })
-      : ctx.v2.t(response.queued ? (response.heldForNetwork ? 'missions.summary.queued_network' : 'missions.summary.queued') : extra.keys?.working ?? 'missions.summary.working', { mission: ref, ...extra.vars })
+    : settled.end ? ctx.v2.t('missions.summary.turn_ended', { mission: ref, reason: turnEndWords(ctx.v2.t, settled.end) })
+      : ctx.v2.t(response.queued ? (response.heldForNetwork ? 'missions.summary.queued_network' : response.deliveryMode === 'steer' ? 'missions.summary.steered' : 'missions.summary.queued') : extra.keys?.working ?? 'missions.summary.working', { mission: ref, ...extra.vars })
   return result(data, { summary, refs: { mission: ref }, ...(state ? { state } : {}), untrusted: untrusted('/data/reply/text', '/data/error') })
 }
 
@@ -683,9 +800,9 @@ async function turnResult(ctx: V2CallContext, id: string, ref: Ref, response: Ro
 export async function missionTurnDigest(ctx: V2CallContext, conversationId: string): Promise<Row | null> {
   const read = await readMission(ctx, conversationId).catch(() => null)
   if (!read || read.live.isStreaming === true) return null
-  const last = [...read.messages].reverse().find((message) => message.role === 'assistant')
+  const last = lastReplyOf(read)
   if (!last) return null
-  const pending = projectCards(read.messages, { busy: false }).filter((card) => card.pending)
+  const pending = pendingOf(read, projectCards(read.messages, { busy: false, answeredAt: read.answeredAt }))
   return { reply: { messageId: last.id, at: minute(last.created_at), text: neutralize(clip(last.content, REPLY_CHARS)) }, ...(pending.length ? { pendingCards: pending.map(brief) } : {}) }
 }
 
@@ -697,7 +814,7 @@ const sentSnapshots = new WeakMap<object, Map<string, SentSnapshot>>()
 const SENT_SNAPSHOTS_MAX = 8
 
 /** The cards a phone decides on, newest last: what it needs to draw the decision where it belongs. */
-const mobileCards = (cards: readonly MissionCard[]): Row[] => cards.filter((card) => card.kind !== 'options' && card.pending).slice(-40)
+const mobileCards = (read: MissionRead, cards: readonly MissionCard[]): Row[] => pendingOf(read, cards).filter((card) => card.kind !== 'options').slice(-40)
   .map((card) => ({ ...brief(card), messageId: card.messageId, pending: card.pending, data: card.data }))
 
 /**
@@ -709,7 +826,9 @@ const mobileCards = (cards: readonly MissionCard[]): Row[] => cards.filter((card
  * `options.cards: "all"` adds what the screen decides from (the cards that
  * wait, with their facts) and the mission's state and next steps, so one call
  * draws the whole screen. `options.base` is the `snapshotId` of the read the
- * phone already has: only what changed since is sent.
+ * phone already has: only what changed since is sent. The state too, to a phone
+ * that says that it keeps the one it had (`options.state: "changed"`): one from
+ * before would take that there are no next steps.
  */
 async function mobileMission(ctx: V2CallContext, args: Row): Promise<unknown> {
   const { id, ref } = missionId(ctx, args)
@@ -723,22 +842,24 @@ async function mobileMission(ctx: V2CallContext, args: Row): Promise<unknown> {
   let state: DecisionState | undefined
   if (rich) {
     const read = missionRead(body)
-    const cards = projectCards(read.messages, { busy: read.live.isStreaming === true })
+    const cards = projectCards(read.messages, { busy: read.live.isStreaming === true, answeredAt: read.answeredAt })
     // The Spec this mission defines or builds: its state and what it still misses (the screen's Spec pill).
     const spec = await missionSpec(ctx, projectOfPin(ctx, read.conversation.pinned_project_id), id)
     state = missionState(ctx, id, read, cards, spec)
     // The header's usage pill: the figure, who did the work and the main agent's memory (the sheet reads `usage`).
     let usage: Row | null = null
     try { usage = phoneUsage(usageView(record(await apiCall(ctx, 'GET', `${AGENT}/${enc(id)}/usage?limit=0`)))) } catch { usage = null }
-    view = { ...view, cards: mobileCards(cards), spec: spec ? { ref: spec.ref, id: spec.id, state: spec.state, summary: spec.summary } : null, limitContinueAt: read.limitContinueAt, ...(usage ? { usage } : {}) }
+    view = { ...view, cards: mobileCards(read, cards), spec: spec ? { ref: spec.ref, id: spec.id, state: spec.state, summary: spec.summary } : null, limitContinueAt: read.limitContinueAt, ...(usage ? { usage } : {}) }
     const session = ctx.sessionState as object
     const sent = sentSnapshots.get(session) ?? new Map<string, SentSnapshot>()
     sentSnapshots.set(session, sent)
-    const since = snapshotSince(view, sent.get(id), options.base)
+    const since = snapshotSince({ ...view, state }, sent.get(id), options.base)
     sent.delete(id)
     sent.set(id, since.sent)
     while (sent.size > SENT_SNAPSHOTS_MAX) sent.delete(sent.keys().next().value as string)
-    view = since.view
+    const { state: news, ...changed } = since.view
+    view = changed
+    if (options.state === 'changed') state = news as DecisionState | undefined
   }
   return result(view, {
     // The snapshot holds its own budget (480 KB of text, 200 messages), as the phone's screen always had:
@@ -746,7 +867,27 @@ async function mobileMission(ctx: V2CallContext, args: Row): Promise<unknown> {
     ...(ctx.sessionState.companion === true ? { bounded: true as const } : {}),
     refs: { mission: ref },
     ...(state ? { state } : {}),
-    untrusted: untrusted('/data/conversation/title', '/data/messages/*/content', '/data/messages/*/card', '/data/pendingMessages/*/text', '/data/live/streamingText', '/data/live/background/text', '/data/cards/*/data', '/data/plan/title', '/data/plan/steps/*/content', '/data/subagents/*/description'),
+    untrusted: untrusted('/data/conversation/title', ...(record(body.conversation).elsewhere ? ['/data/conversation/elsewhere/name', '/state/hold/reason', '/state/offers/*/effect'] : []), '/data/messages/*/content', '/data/messages/*/card', '/data/pendingMessages/*/text', '/data/live/streamingText', '/data/live/background/text', '/data/cards/*/data', '/data/plan/title', '/data/plan/steps/*/content', '/data/subagents/*/description'),
+  })
+}
+
+/** A `turn-work` row opened: its calls, as many as fit, read again from the agent's own journal. */
+async function workOf(ctx: V2CallContext, { id, ref, message }: { id: string; ref: Ref; message: MissionMessage }): Promise<unknown> {
+  const all = rows(record(await apiCall(ctx, 'GET', `${AGENT}/${enc(id)}/work/${enc(message.id)}`)).calls)
+  const calls: Row[] = []
+  let room = FULL_MESSAGE_CHARS
+  for (const call of all) {
+    const view: Row = {
+      tool: call.tool, at: minute(call.at), ...(call.isError ? { failed: true } : {}),
+      ...(call.input ? { input: neutralize(clip(String(call.detail ?? call.input), CALL_INPUT_CHARS)) } : {}),
+      ...(call.output ? { output: neutralize(clip(String(call.output), CALL_OUTPUT_CHARS)) } : {}),
+    }
+    room -= JSON.stringify(view).length
+    if (room < 0) break
+    calls.push(view)
+  }
+  return result({ mission: ref, ...messageView(ctx.v2.t, message), calls, ...(calls.length < all.length ? { truncated: true, total: all.length } : {}) }, {
+    summary: ctx.v2.t('missions.summary.message', { mission: ref, chars: FULL_MESSAGE_CHARS - Math.max(0, room) }), refs: { mission: ref }, untrusted: untrusted('/data/calls/*/input', '/data/calls/*/output'),
   })
 }
 
@@ -757,46 +898,49 @@ async function getMission(ctx: V2CallContext, args: Row): Promise<unknown> {
   const conversation = read.conversation
   const row = projectOfPin(ctx, conversation.pinned_project_id)
   const busy = read.live.isStreaming === true
-  const cards = projectCards(read.messages, { busy })
+  const cards = projectCards(read.messages, { busy, answeredAt: read.answeredAt })
   const sections = resolveFields(args, MISSION_SECTIONS)
   // The Spec this mission defines, has saved or builds (project-scoped; only for a pinned mission).
-  const spec = await missionSpec(ctx, row, id)
-  const state = missionState(ctx, id, read, cards, spec)
+  const [spec, chain] = await Promise.all([missionSpec(ctx, row, id), missionChain(ctx, row, id)])
+  const state = missionState(ctx, id, read, cards, spec, await specWaits(ctx, row, id, read, spec))
   const live = new Set(busy ? [id] : [])
   const agentTurn = agentTurnOf(read)
   const supervisor = supervisorView(read)
   const planReminder = planReminderView(read)
   const openPlan = sections.includes('plan') ? null : openPlanOf(read)
-  const pendingCards = cards.filter((card) => card.pending)
-  const lastReply = [...read.messages].reverse().find((message) => message.role === 'assistant')
+  const pendingCards = pendingOf(read, cards)
+  const lastReply = lastReplyOf(read), lastTurn = busy || agentTurn ? null : lastEndOf(ctx.v2.t, read)
+  const tail = busy ? liveTail(read) : null
   const data: Row = {
     ...missionItem(ctx, conversation, { running: live, background: new Set(agentTurn ? [id] : []) }),
     ...(agentTurn ? { agentTurn: true } : {}),
     ...(busy && read.live.startedAt ? { turnStarted: read.live.startedAt } : {}),
-    ...(busy && liveTail(read.live) ? { live: liveTail(read.live) } : {}),
+    ...(tail ? { live: tail } : {}),
     ...(read.pending.length ? { queued: read.pending.length } : {}),
-    messages: read.messages.length,
+    messages: saidCount(read),
     ...(lastReply ? { lastReply: { id: lastReply.id, at: minute(lastReply.created_at), text: neutralize(clip(lastReply.content, sections.includes('messages') ? 600 : 800)) } } : {}),
+    ...(lastTurn ? { lastTurn } : {}),
     ...(pendingCards.length ? { pendingCards: pendingCards.map(brief) } : {}),
-    ...(spec ? { spec: { ref: spec.ref, state: spec.state } } : {}),
+    ...(spec ? { spec: whatSpec(spec) } : {}),
+    ...(chain ? { chain } : {}),
     ...(read.limitContinueAt ? { limitContinueAt: read.limitContinueAt } : {}),
     ...(supervisor ? { supervisor } : {}),
     ...(planReminder ? { planReminder } : {}),
     ...(openPlan ? { plan: openPlan } : {}),
     ...(conversation.forkSource ? { forkedFrom: missionRef(String(record(conversation.forkSource).conversationId)) } : {}),
   }
-  const marks = ['/data/title', '/data/lastReply/text', '/data/live', ...(openPlan ? PLAN_MARKS : [])]
+  const marks = ['/data/title', '/data/lastReply/text', '/data/lastTurn/text', '/data/live', ...(chain ? ['/data/chain/name'] : []), ...(conversation.elsewhere ? ELSEWHERE_MARKS : []), ...(openPlan ? PLAN_MARKS : [])]
   let page
   if (sections.includes('messages') || str(optionsOf(args).after)) {
-    const paged = pageMessages(args, id, read.messages, ctx.v2.view === 'detail' ? MESSAGES_BUDGET_DETAIL : MESSAGES_BUDGET_SUMMARY)
+    const paged = pageMessages(ctx.v2.t, args, id, read.messages, ctx.v2.view === 'detail' ? MESSAGES_BUDGET_DETAIL : MESSAGES_BUDGET_SUMMARY)
     data.messageList = paged.items
     page = paged.page
-    marks.push('/data/messageList/*/text')
+    marks.push('/data/messageList/*/text', '/data/messageList/*/files')
   }
-  if (sections.includes('queue')) { data.queue = read.pending.map((item) => ({ queueId: item.queueId, text: neutralize(clip(String(item.text ?? ''), 600)), mode: item.deliveryMode, at: minute(item.timestamp) })); marks.push('/data/queue/*/text') }
+  if (sections.includes('queue')) { data.queue = read.pending.map((item) => ({ queueId: item.queueId, automatic: automaticTurnOf({ role: 'user', context_refs: item.contextRefs }), text: neutralize(clip(String(item.text ?? ''), 600)), mode: item.deliveryMode, ...(item.surface ? { surface: item.surface } : {}), at: minute(item.timestamp) })); marks.push('/data/queue/*/text') }
   if (sections.includes('cards')) { data.cards = cards.slice(-20).map((card) => ({ ...brief(card), at: minute(card.at), data: card.data })); marks.push('/data/cards/*/data') }
   if (sections.includes('links')) data.links = linksOf(cards, row?.slug ?? null, spec?.id)
-  if (sections.includes('spec') && spec) { data.spec = { ref: spec.ref, state: spec.state, ...spec.summary }; marks.push('/data/spec/title', '/data/spec/stop/reason', '/data/spec/missing') }
+  if (sections.includes('spec') && spec) { data.spec = { ...spec.summary, ...whatSpec(spec) }; marks.push('/data/spec/title', '/data/spec/stop/reason', '/data/spec/missing') }
   if (sections.includes('subagents')) {
     const subs = rows(record(read.session).subagents)
     data.subagents = subs.slice(-25).map(subagentView)
@@ -824,7 +968,7 @@ async function getMission(ctx: V2CallContext, args: Row): Promise<unknown> {
     marks.push(...PLAN_MARKS)
   }
   const summary = ctx.v2.t(busy || agentTurn ? 'missions.summary.get_running' : 'missions.summary.get', {
-    title: excerpt(conversation.title, 80) || ref, status: state.label, count: read.messages.length, cards: pendingCards.length,
+    title: excerpt(conversation.title, 80) || ref, status: state.label, count: saidCount(read), cards: pendingCards.length,
   })
   return result(data, { summary, refs: { mission: ref, ...(row ? { project: formatRef('project', row.slug) } : {}), ...(spec ? { spec: spec.ref } : {}) }, state, ...(page ? { page } : {}), untrusted: untrusted(...marks) })
 }
@@ -860,7 +1004,7 @@ async function listMissions(ctx: V2CallContext, args: Row): Promise<unknown> {
   const { items: shown, page } = pageOf(items, { cursor: args.cursor, limit: args.limit, key: shortHash({ scope, projectSel: projectSel ?? null, f: filter }) })
   return result({ items: shown }, {
     summary: items.length ? ctx.v2.t('missions.summary.list', { count: items.length, running }) : ctx.v2.t('missions.summary.list_empty'),
-    page, untrusted: untrusted('/data/items/*/title'),
+    page, untrusted: untrusted('/data/items/*/title', '/data/items/*/elsewhere/computer'),
   })
 }
 
@@ -943,7 +1087,7 @@ export const missionsTool = defineTool({
     filter: F.filter.describe('list: project, archived, pinned'),
   },
   actions: {
-    list: { tier: 'read', doc: 'Missions, running first. filter.project (or "home"), filter.archived (true | "all"), filter.active, filter.pinned, filter.favorite. options.view:"mobile" (Companion): one project\'s active missions, newest first, with contextUsage and isStreaming.', handler: listMissions },
+    list: { tier: 'read', doc: 'Missions, running first. filter.project (or "home"), filter.archived (true | "all"), filter.active, filter.pinned, filter.favorite. elsewhere: another computer of the person has it (its name, workingSince), here it is only read. options.view:"mobile" (Companion): one project\'s active missions, newest first, with contextUsage and isStreaming.', handler: listMissions },
     search: {
       tier: 'read', required: ['query'], doc: 'Full-text search over titles and messages.',
       handler: async (ctx, args) => {
@@ -954,27 +1098,32 @@ export const missionsTool = defineTool({
           const snippet = record(hit.snippet)
           // Its project, as every listing names it (a client opens the mission in it).
           const row = projectOfPin(ctx, conversation.pinned_project_id)
-          return { ref: missionRef(String(conversation.id)), title: conversation.title ?? null, ...(row ? { project: row.slug } : {}), match: hit.match, ...(hit.messageId ? { messageId: hit.messageId } : {}), ...(snippet.text ? { snippet: excerpt(snippet.text, 240) } : {}) }
+          return { ref: missionRef(String(conversation.id)), title: conversation.title ?? null, ...(row ? { project: row.slug } : {}), ...elsewhereField(elsewhereOf(ctx, conversation)), match: hit.match, ...(hit.messageId ? { messageId: hit.messageId } : {}), ...(snippet.text ? { snippet: excerpt(snippet.text, 240) } : {}) }
         })
-        return result({ items }, { summary: ctx.v2.t('missions.summary.search', { count: items.length, query: excerpt(args.query, 60) }), untrusted: untrusted('/data/items/*/title', '/data/items/*/snippet') })
+        return result({ items }, { summary: ctx.v2.t('missions.summary.search', { count: items.length, query: excerpt(args.query, 60) }), untrusted: untrusted('/data/items/*/title', '/data/items/*/snippet', '/data/items/*/elsewhere/computer') })
       },
     },
     message: {
       ...read, maxTokens: 12_000,
-      doc: 'One message of the mission whole (options.message=<id> from get messages, where long ones are truncated; default the last reply), up to 40 000 characters.',
+      doc: 'One message of the mission whole (options.message=<id> from get messages, where long ones are truncated; default the last reply), up to 40 000 characters; files: the names of its files and pictures. The id of the last thing a turn said gives all of its reply; the id of a turn-work row gives its calls: tool, input, output.',
       handler: async (ctx, args) => {
         const { id, ref } = missionId(ctx, args)
         const read = await readMission(ctx, id)
         const wanted = str(optionsOf(args).message)
-        const message = wanted ? read.messages.find((item) => item.id === wanted) : [...read.messages].reverse().find((item) => item.role === 'assistant')
+        // The id of the last thing a turn said is the one of its reply, as `lastReply` gives it.
+        const message = wanted ? [...asTurns(read.messages), ...read.messages].find((item) => item.id === wanted) : lastReplyOf(read)
         if (!message) throw new V2ToolError('not_found', ctx.v2.t('missions.error.no_messages', { mission: ref }))
+        if (message.role === 'system' && message.content.startsWith('{"kind":"turn-work"')) return workOf(ctx, { id, ref, message })
         const text = clip(message.content, FULL_MESSAGE_CHARS)
-        return result({ mission: ref, id: message.id, role: message.role, at: minute(message.created_at), text: neutralize(text), chars: message.content.length, ...(message.content.length > FULL_MESSAGE_CHARS ? { truncated: true } : {}) }, {
-          summary: ctx.v2.t('missions.summary.message', { mission: ref, chars: message.content.length }), refs: { mission: ref }, untrusted: untrusted('/data/text'),
+        // A whole reply has the files of everything that its turn said.
+        const said = read.messages.includes(message) ? [message] : read.messages.filter(({ core_turn_id }) => core_turn_id === message.core_turn_id)
+        const files = said.flatMap((one) => one.files ?? [])
+        return result({ mission: ref, id: message.id, role: message.role, at: minute(message.created_at), text: neutralize(text), chars: message.content.length, ...(message.content.length > FULL_MESSAGE_CHARS ? { truncated: true } : {}), ...(files.length ? { files } : {}) }, {
+          summary: ctx.v2.t('missions.summary.message', { mission: ref, chars: message.content.length }), refs: { mission: ref }, untrusted: untrusted('/data/text', '/data/files'),
         })
       },
     },
-    get: { ...read, doc: 'One mission: state, last reply, pending cards, the open plan (steps not done: effective status, the agent\'s own when it differs, helpers per step, source, stale; supervisor.plan: a held or last reminder to update it). fields: messages (newest first; cursor pages older; options.after=<messageId> reads what followed), queue, cards, subagents, attachments, spec (the Spec it defines or builds: specrails_specs(record) reads and changes it), links (specs), resources, processes (dev servers and preview app URLs), plan (every step). options.view:"mobile" (Companion): the conversation screen as the phone renders it (last 200 messages whole, receipts, queue, live reply, plan, sub-agents; options.cards:"all" adds every card and the next steps; options.base=<snapshotId> sends only what changed).', handler: getMission },
+    get: { ...read, doc: 'One mission: state (needs_you or ready_for_review with the moves of its Spec or plan, when that waits for the person; hold elsewhere: another computer has it, offer continue_here), last reply, pending cards, the open plan (steps not done: effective status, the agent\'s own when it differs, helpers per step, source, stale; supervisor.plan: a held or last reminder to update it), chain: the plan of Specs it defined (standing, done of total). fields: messages (newest first; automatic: Specrails wrote it, not the person, and about what; cursor pages older; options.after=<messageId> reads what followed), queue, cards, subagents, attachments, spec (the Spec it defines or builds: specrails_specs(record) reads and changes it), links (specs), resources, processes (dev servers and preview app URLs), plan (every step). options.view:"mobile" (Companion): the conversation screen as the phone renders it (last 200 messages whole, receipts, queue, live reply, plan, sub-agents; options.cards:"all" adds every card and the next steps; options.base=<snapshotId> sends only what changed, and options.state:"changed" the state only when it did).', handler: getMission },
     create: {
       // With the person's message it starts working in the same call (a turn: the send's tier and confirmation).
       tier: (args) => str(args.message) ? 'ai-spawn' : 'write',
@@ -1013,7 +1162,7 @@ export const missionsTool = defineTool({
     },
     send: {
       ...converse, required: ['ref', 'message'],
-      doc: 'Sends the person\'s message and waits up to options.waitMs (default and max 45000) for the reply. Busy mission: queued; options.deliveryMode steer reaches the running turn at its next tool step. options.attachmentIds, options.queueId (idempotent retry; the same text within 10 s is the same message: duplicate). Not replied yet: specrails_wait(until, refs:[ref]) wakes with the reply.',
+      doc: 'Sends the person\'s message and waits up to options.waitMs (default and max 45000) for the reply. Busy mission: it reaches the running turn at its next step (options.deliveryMode queue leaves it for the next turn); without a project it is queued (steer reaches the running turn). options.attachmentIds, options.queueId (idempotent retry; the same text within 10 s is the same message: duplicate), options.questionId (the id of the message it answers: refused when something else has been said since). Not replied yet: specrails_wait(until, refs:[ref]) wakes with the reply.',
       preview: (ctx, args) => spendPreview(ctx, args, 'missions.preview.send'),
       handler: (ctx, args) => sendMessage(ctx, args),
     },
@@ -1029,11 +1178,11 @@ export const missionsTool = defineTool({
         let selection = str(options.selection) ?? str(args.selection)
         let through = str(options.throughMessageId) ?? str(args.throughMessageId)
         if (!selection || !through) {
-          const { messages } = await readMission(ctx, id)
+          const read = await readMission(ctx, id), { messages } = read
           if (!messages.length) throw new V2ToolError('conflict', ctx.v2.t('missions.error.no_messages'))
-          const last = [...messages].reverse().find((message) => message.role === 'assistant' && message.content.trim())
+          const last = lastReplyOf(read)
           through ??= messages[messages.length - 1].id
-          selection ??= clip((last?.content ?? messages[messages.length - 1].content).trim() || String(args.message), SELECTION_CHARS - 20)
+          selection ??= clip((last ?? messages[messages.length - 1]).content.trim() || String(args.message), SELECTION_CHARS - 20)
         }
         const body = record(await apiCall(ctx, 'POST', `${AGENT}/${enc(id)}/side-questions`, { selection, throughMessageId: through, question: String(args.message) }))
         const answer = str(body.answer) ?? str(body.text) ?? ''
@@ -1041,12 +1190,16 @@ export const missionsTool = defineTool({
       },
     },
     abort: {
-      ...write, doc: 'Stops the running turn (queued messages stay).',
+      ...write, doc: 'Stops the running turn and waits up to options.waitMs (default 25000, max 45000) for it to end; the messages that wait are dropped, or go on with options.keepQueue. data.status: stopped, over (it had ended before), stopping (asked, not ended yet: specrails_wait), unconfirmed (it did not answer) or idle.',
       handler: async (ctx, args) => {
         const { id, ref } = missionId(ctx, args)
         refuseSelf(ctx, id)
-        const res = record(await apiCall(ctx, 'POST', `${AGENT}/${enc(id)}/abort`))
-        return result({ ref, aborted: res.aborted === true }, { summary: ctx.v2.t(res.aborted ? 'missions.summary.aborted' : 'missions.summary.idle', { mission: ref }), refs: { mission: ref } })
+        const options = optionsOf(args)
+        // A phone follows the mission, and shows its end when it comes.
+        const waitMs = boundedWaitMs(options, ctx.sessionState.companion === true ? 0 : STOP_WAIT_MS, WAIT_MAX_MS)
+        const said = record(await apiCall(ctx, 'POST', `${AGENT}/${enc(id)}/abort`, { keepQueue: options.keepQueue === true, waitMs }))
+        const status = said.aborted !== true ? 'idle' : isStopStatus(said.status) ? said.status : 'stopping'
+        return result({ ref, aborted: status !== 'idle', status }, { summary: ctx.v2.t(STOP_SUMMARY[status], { mission: ref }), refs: { mission: ref } })
       },
     },
     network_wait: {
@@ -1185,7 +1338,7 @@ export const missionsTool = defineTool({
       },
     },
     queue_edit: {
-      tier: 'write', required: ['ref', 'options.queueId', 'message'], doc: 'Edits a queued message (refused once dispatched).',
+      tier: 'write', required: ['ref', 'options.queueId', 'message'], doc: 'Edits a queued message (refused once dispatched; what the person wrote, only they).',
       handler: async (ctx, args) => {
         const { id, ref } = missionId(ctx, args)
         await apiCall(ctx, 'PATCH', `${AGENT}/${enc(id)}/queue/${enc(String(optionsOf(args).queueId))}`, { text: String(args.message) })
@@ -1201,7 +1354,7 @@ export const missionsTool = defineTool({
       },
     },
     queue_remove: {
-      tier: 'write', required: ['ref', 'options.queueId'], doc: 'Drops a queued message.',
+      tier: 'write', required: ['ref', 'options.queueId'], doc: 'Drops a queued message (what the person wrote, only they).',
       handler: async (ctx, args) => {
         const { id, ref } = missionId(ctx, args)
         await apiCall(ctx, 'DELETE', `${AGENT}/${enc(id)}/queue/${enc(String(optionsOf(args).queueId))}`)
@@ -1327,7 +1480,7 @@ export const missionsTool = defineTool({
         const readValue = await readMission(ctx, id)
         const limit = openLimit(readValue.messages)
         const at = 'at' in optionsOf(args) ? optionsOf(args).at : limit?.resumeAt ?? null
-        return { effect: ctx.v2.t(at ? 'missions.preview.limit_continue' : 'missions.preview.limit_cancel', { at: String(at ?? '') }), refs: [ref], version: missionState(ctx, id, readValue, projectCards(readValue.messages, { busy: readValue.live.isStreaming === true, provider: String(readValue.conversation.provider ?? 'claude') })).version, ...(at ? { cost: { forecastUsd: missionForecast(ctx, id), runs: 1 } } : {}) }
+        return { effect: ctx.v2.t(at ? 'missions.preview.limit_continue' : 'missions.preview.limit_cancel', { at: String(at ?? '') }), refs: [ref], version: missionState(ctx, id, readValue, projectCards(readValue.messages, { busy: readValue.live.isStreaming === true, answeredAt: readValue.answeredAt, provider: String(readValue.conversation.provider ?? 'claude') })).version, ...(at ? { cost: { forecastUsd: missionForecast(ctx, id), runs: 1 } } : {}) }
       },
       handler: async (ctx, args) => {
         const { id, ref } = missionId(ctx, args)

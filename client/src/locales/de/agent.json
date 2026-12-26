@@ -18,8 +18,8 @@
     "liveRefusal": "Warte, bis diese Mission ihre Arbeit beendet hat, bevor du sie archivierst.",
     "failed": "Mission konnte nicht archiviert werden",
     "restoreFailed": "Mission konnte nicht wiederhergestellt werden",
-    "rowAction": "Archivieren \"{{title}}\"",
-    "rowRestore": "Wiederherstellen \"{{title}}\"",
+    "rowAction": "„{{title}}“ archivieren",
+    "rowRestore": "„{{title}}“ wiederherstellen",
     "readOnly": "Stelle diese archivierte Mission wieder her, um Nachrichten zu senden."
   },
   "title": "Missionszentrale",
@@ -34,10 +34,12 @@
     "downloadTitle": "Datei herunterladen?",
     "downloadPrompt": "Diese Datei kann hier nicht in der Vorschau angezeigt werden. Möchtest du sie herunterladen?",
     "download": "Herunterladen",
-    "cancelDownload": "Jetzt nicht",
+    "cancelDownload": "Nicht jetzt",
     "loadFailed": "Anhang konnte nicht geladen werden",
     "loadError": "Anhang konnte nicht geladen werden: {{error}}",
-    "remove": "{{name}} entfernen"
+    "remove": "{{name}} entfernen",
+    "elsewhere": "{{name}}: Diese Datei ist auf dem Computer, auf dem sie angehängt wurde",
+    "notHere": "{{name}}: Dieses Bild ist hier nicht vorhanden"
   },
   "maximize": "Maximieren",
   "restore": "Wiederherstellen",
@@ -47,6 +49,15 @@
   "emptyTitle": "Wie lautet die Mission?",
   "emptyHint": "Frag alles zu diesem Projekt – der Agent kann lesen, Specs planen und Rails starten.",
   "thinking": "Denkt nach…",
+  "turnStatus": {
+    "sending": "Wird gesendet…",
+    "writing": "Schreibt…",
+    "working": "Arbeitet…",
+    "stillThinking": "Denkt immer noch nach…",
+    "stillWorking": "Arbeitet immer noch…",
+    "retrying": "Keine Verbindung. Neuer Versuch…",
+    "stopping": "Wird gestoppt…"
+  },
   "connecting": "Verbinden…",
   "model": {
     "label": "Modell",
@@ -56,11 +67,11 @@
     "archived": "Archiviert"
   },
   "history": {
-    "hint": "Verlauf durchsuchen — tippen zum Bearbeiten, ↑↓ zum Navigieren"
+    "hint": "Deine früheren Nachrichten — tippen zum Bearbeiten, ↑↓ zum Blättern"
   },
   "queue": {
     "send": "Nachricht einreihen",
-    "sendHint": "Für den nächsten Durchlauf vormerken. Mit „Steuern“ an einer wartenden Nachricht sendest du sie, ohne das Modell zu unterbrechen.",
+    "sendHint": "Für den nächsten Zug einreihen. Mit „Steuern“ an einer wartenden Nachricht sendest du sie, ohne das Modell zu unterbrechen.",
     "placeholder": "Nachricht zur Warteschlange hinzufügen…",
     "steer": "Steuern",
     "steerHint": "Senden, ohne das Modell zu unterbrechen",
@@ -123,17 +134,17 @@
   "palette": {
     "remove": "{{label}} entfernen",
     "addContextAction": "Kontext oder Aktion hinzufügen",
-    "filtering": "Filtere \"{{query}}\"",
+    "filtering": "Filtere „{{query}}“",
     "keyboard": "↑↓ Enter Esc",
     "noMatches": "Keine Treffer",
-    "noMatchesFor": "Keine Treffer für \"{{query}}\"",
+    "noMatchesFor": "Keine Treffer für „{{query}}“",
     "mode": {
       "reference": {
         "title": "Referenz",
         "hint": "@ Dateien, Specs, Projekte · @spec: @file: grenzen ein"
       },
       "trace": {
-        "title": "Trace",
+        "title": "Spec",
         "hint": "# eine Spec über ihre Nummer"
       },
       "action": {
@@ -148,7 +159,7 @@
     "plus": {
       "reference": "Referenz",
       "referenceHint": "Projekte, Specs, Missionen",
-      "trace": "Trace",
+      "trace": "Spec",
       "traceHint": "Eine Spec über ihre Nummer",
       "action": "Aktion",
       "actionHint": "Erstellen, starten, prüfen",
@@ -156,6 +167,118 @@
       "fileAttachmentHint": "Docs, Bilder, Logs hinzufügen",
       "browserCapture": "Browser-Aufnahme",
       "browserCaptureHint": "Einen Seitenbereich für diese Mission erfassen"
+    },
+    "group": {
+      "project": "Das Projekt dieser Mission",
+      "mission": "Diese Mission",
+      "added": "Schon in der Nachricht",
+      "underWay": "In Arbeit",
+      "specs": "Specs",
+      "files": "Dateien",
+      "openProject": "Das offene Projekt",
+      "projects": "Projekte",
+      "create": "Erstellen",
+      "refine": "Überarbeiten",
+      "review": "Ansehen",
+      "navigate": "Suchen und öffnen",
+      "integrate": "Verbinden",
+      "configure": "Einrichten"
+    },
+    "mayCost": "Kann kosten",
+    "actions": {
+      "createSpec": {
+        "title": "Eine Spec erstellen",
+        "subtitle": "Macht daraus eine Spec"
+      },
+      "updateSpec": {
+        "title": "Eine Spec aktualisieren",
+        "subtitle": "Ändert die gewählte Spec"
+      },
+      "status": {
+        "title": "Status anzeigen",
+        "subtitle": "Fasst zusammen, wo das Projekt steht"
+      },
+      "diagnose": {
+        "title": "Diagnostizieren",
+        "subtitle": "Sieht sich Git, die Einrichtung, Jira und Fehlschläge an"
+      },
+      "compare": {
+        "title": "Vergleichen",
+        "subtitle": "Vergleicht die gewählten Specs, Änderungen oder Kosten"
+      },
+      "summarize": {
+        "title": "Zusammenfassen",
+        "subtitle": "Kürzt, was du gewählt hast"
+      },
+      "saveAsSpec": {
+        "title": "Als Spec speichern",
+        "subtitle": "Behält als Spec, was du gewählt hast"
+      },
+      "generateReport": {
+        "title": "Einen Bericht schreiben",
+        "subtitle": "Macht ein Dokument aus dem, was du gewählt hast"
+      },
+      "showSpend": {
+        "title": "Ausgaben anzeigen",
+        "subtitle": "Zeigt die Kosten und die Limits"
+      },
+      "search": {
+        "title": "In diesem Projekt suchen",
+        "subtitle": "Findet Specs, Dateien oder Missionen"
+      },
+      "searchAll": {
+        "title": "In allen Projekten suchen",
+        "subtitle": "Sieht in jedem Projekt nach"
+      },
+      "open": {
+        "title": "Öffnen",
+        "subtitle": "Öffnet in Specrails, was du gewählt hast"
+      },
+      "showDiff": {
+        "title": "Änderungen anzeigen",
+        "subtitle": "Zeigt, was die gewählte Arbeit geändert hat"
+      },
+      "filesTouched": {
+        "title": "Berührte Dateien anzeigen",
+        "subtitle": "Zeigt, welche Dateien die gewählte Arbeit berührt hat"
+      },
+      "connectJira": {
+        "title": "Jira verbinden",
+        "subtitle": "Verbindet das Projekt mit einem Jira-Board"
+      },
+      "syncJira": {
+        "title": "Jira synchronisieren",
+        "subtitle": "Bringt die Specs auf den Stand von Jira"
+      },
+      "installPlugin": {
+        "title": "Ein Plugin installieren",
+        "subtitle": "Zeigt, was es ändert, und installiert es dann"
+      },
+      "setLimit": {
+        "title": "Ein Limit setzen",
+        "subtitle": "Ändert die Ausgabenlimits"
+      }
+    },
+    "noMatch": {
+      "search": {
+        "title": "In allen Projekten suchen",
+        "subtitle": "Sucht „{{query}}“ in jedem Projekt",
+        "text": "Suche „{{query}}“ in allen meinen Projekten"
+      },
+      "create": {
+        "title": "„{{query}}“ erstellen",
+        "subtitle": "Macht daraus eine Spec",
+        "text": "Erstelle eine Spec: {{query}}"
+      },
+      "archived": {
+        "title": "Geschlossene einbeziehen",
+        "subtitle": "Sucht „{{query}}“ in geschlossenen und verworfenen Specs",
+        "text": "Suche „{{query}}“ auch in geschlossenen und verworfenen Specs"
+      },
+      "ask": {
+        "title": "Den Agenten nach „{{query}}“ fragen",
+        "subtitle": "Bleibt, wie du es geschrieben hast; der Agent klärt es"
+      }
     }
   },
   "mission": {
@@ -166,7 +289,7 @@
     "noMatches": "Keine Mission gefunden",
     "working": "Agent arbeitet",
     "queuedBadge": "{{n}} in Warteschlange",
-    "delete": "Mission \"{{title}}\" löschen",
+    "delete": "Mission „{{title}}“ löschen",
     "deleteConfirm": "Löschen?",
     "deleteLiveConfirm": "Der Agent arbeitet. Trotzdem löschen?",
     "confirmDelete": "Löschen bestätigen",
@@ -175,7 +298,7 @@
   },
   "noProvider": {
     "title": "Kein KI-Anbieter installiert",
-    "body": "Der Agent braucht einen KI-Anbieter (Claude, Codex, Gemini oder eine lokale Engine). Installiere oder verbinde einen und öffne den Agenten erneut.",
+    "body": "Der Agent braucht einen KI-Anbieter (Claude, Codex, Gemini oder eine lokale Engine). Installiere oder verbinde einen und komm in dieses Fenster zurück.",
     "placeholder": "Verbinde einen KI-Anbieter, um den Agenten zu nutzen…"
   },
   "degraded": {
@@ -187,7 +310,7 @@
   "search": "Suchen",
   "home": "Nicht zugeordnete Missionen",
   "favoriteMissions": "Lieblingsmissionen",
-  "untitled": "Unbenannte Mission",
+  "untitled": "Mission ohne Titel",
   "workspace": {
     "title": "Im Workspace",
     "terminal": "Terminal",
@@ -203,14 +326,14 @@
     "rails": "Rails",
     "closeRails": "Rails schließen",
     "resizeRails": "Rails-Bereich anpassen",
-    "analytics": "Analytics",
-    "closeAnalytics": "Analytics schließen",
-    "resizeAnalytics": "Analytics-Bereich anpassen",
+    "analytics": "Analysen",
+    "closeAnalytics": "Analysen schließen",
+    "resizeAnalytics": "Bereich der Analysen anpassen",
     "specs": "Specs",
     "closeSpecs": "Specs schließen",
     "resizeSpecs": "Specs-Bereich anpassen",
     "noSpecs": "Noch keine Specs — bitte den Agenten, eine zu erstellen",
-    "specsClosed": "Abgeschlossen",
+    "specsClosed": "Geschlossen",
     "openSpecMission": "Mission von Spec #{{id}} öffnen"
   },
   "deleteConversation": "„{{title}}“ löschen",
@@ -237,7 +360,7 @@
     "lookupFailed": "Referenz konnte nicht geprüft werden. Bitte erneut versuchen"
   },
   "header": {
-    "untitled": "Unbenannte Mission",
+    "untitled": "Mission ohne Titel",
     "menu": "Missionsmenü",
     "rename": "Umbenennen",
     "renamePlaceholder": "Name der Mission",
@@ -257,22 +380,21 @@
     "exportTranscript": "Transkript exportieren (.txt)",
     "exportTranscriptSuccess": "Transkriptexport gestartet",
     "exportTranscriptFailed": "Transkript konnte nicht exportiert werden",
+    "transcript": {
+      "mission": "Mission",
+      "id": "Missions-ID",
+      "project": "Projekt",
+      "path": "Projektpfad",
+      "exported": "Exportiert am",
+      "messages": "Nachrichten",
+      "none": "Keine Nachrichten."
+    },
     "delete": "Mission löschen",
-    "deleteConfirm": "Diese Mission löschen? Kann nicht rückgängig gemacht werden.",
-    "deleteFailed": "Mission konnte nicht gelöscht werden"
+    "deleteFailed": "Mission konnte nicht gelöscht werden",
+    "fork": "Fork erstellen"
   },
   "emptyTitleCodeRain": "Was sollen wir als Nächstes bauen?",
   "activity": {
-    "title": "Aktivitätsprotokoll",
-    "live": "Live",
-    "empty": "Noch keine Tool-Aktivität in diesem Zug.",
-    "output": "Ausgabe",
-    "error": "Fehler",
-    "copyAll": "Gesamtes Protokoll kopieren",
-    "copyEntry": "Eintrag kopieren",
-    "copySuccess": "Protokoll in die Zwischenablage kopiert",
-    "copyFailed": "Protokoll konnte nicht kopiert werden",
-    "openLog": "Aktivitätsprotokoll anzeigen",
     "tool": {
       "terminal": "Terminal",
       "reading": "Liest",
@@ -280,12 +402,10 @@
       "editing": "Bearbeitet",
       "web": "Web",
       "agent": "Agent",
-      "agentNamed": "Agent · {{description}}",
       "mcp": "MCP · {{name}}",
       "mcpTool": "MCP-Werkzeug",
       "specs": "Specs",
       "rails": "Rails",
-      "git": "Git",
       "working": "Arbeitet"
     }
   },
@@ -354,7 +474,7 @@
       "network": "Dein Netzwerk",
       "open": "{{url}} im Browser öffnen",
       "copy": "{{url}} kopieren",
-      "localOnly": "Nur von diesem Computer erreichbar. Um sie vom Handy im selben WLAN zu öffnen, bitte den Agenten, sie im lokalen Netzwerk freigegeben neu zu starten."
+      "localOnly": "Nur von diesem Computer erreichbar. Um sie vom Telefon im selben WLAN zu öffnen, bitte den Agenten, sie im lokalen Netzwerk freigegeben neu zu starten."
     }
   },
   "window": {
@@ -426,7 +546,6 @@
     "19": "Bereit für eine neue Mission. Fangen wir an?"
   },
   "subagents": {
-    "title": "Agenten",
     "working_one": "{{count}} arbeitet",
     "working_other": "{{count}} arbeiten",
     "done_one": "{{count}} fertig",
@@ -466,23 +585,24 @@
     "toolUses_other": "{{count}} Tool-Aufrufe",
     "stop": "Stoppen",
     "stopOne": "{{name}} stoppen",
-    "stopAll": "Alle Agenten stoppen",
+    "stopAll": "Alles stoppen",
     "stopFailed": "Agenten konnten nicht gestoppt werden",
-    "relaunch": "Neu starten",
+    "relaunch": "Erneut starten",
     "relaunchHint": "Nachricht entwerfen, die den Agenten bittet, diese Arbeit neu zu starten",
-    "relaunchDraft": "Bitte starte den Hintergrund-Agenten neu für: {{description}}",
+    "relaunchDraft": "Bitte starte den Hintergrund-Agenten erneut für: {{description}}",
     "continuation": "Nach Hintergrund-Agenten fortgesetzt",
     "continuationSystem": "Nach Hintergrundarbeit fortgesetzt",
-    "backgroundTurn": "Agent prüft die Hintergrundergebnisse…",
     "deferred": "Die Einstellungsänderung wird übernommen, sobald die Hintergrund-Agenten fertig sind.",
     "applyNow": "Agenten stoppen und jetzt übernehmen",
     "policyUnenforceable": "{{provider}} kann Sub-Agenten nicht deaktivieren. Aktiviere „Sub-Agenten erlauben“ in den Projekteinstellungen oder nutze für diese Mission einen anderen Anbieter.",
     "result": "Ergebnis",
     "count_one": "{{count}} Agent",
     "count_other": "{{count}} Agenten",
-    "finishedIn": "fertig in {{elapsed}}",
-    "delegatedHint": "Von Specrails auf {{provider}} ({{model}}) gestartet; seine Kosten werden separat gezählt.",
-    "answeringYou": "Antwortet auf deine Nachricht"
+    "commands_one": "{{count}} Befehl im Hintergrund",
+    "commands_other": "{{count}} Befehle im Hintergrund",
+    "finishedIn_one": "fertig in {{elapsed}}",
+    "finishedIn_other": "fertig in {{elapsed}}",
+    "delegatedHint": "Von Specrails auf {{provider}} ({{model}}) gestartet; seine Kosten werden separat gezählt."
   },
   "sessionNotice": {
     "host_degraded": "Core-Sitzungen sind für dieses Projekt nach wiederholten Fehlern nicht verfügbar, daher lief dieser Zug über den klassischen Transport (keine Sub-Agenten im Hintergrund). Versuche es erneut, sobald die Ursache behoben ist.",
@@ -507,6 +627,22 @@
     "providerInactivity": "Der Anbieter hat zu lange nicht reagiert, daher wurde der Zug beendet. Sende deine Nachricht erneut, um fortzufahren.",
     "toolInactivity": "Ein Tool lief zu lange ohne Aktivität des Anbieters, daher wurde der Zug beendet. Sende deine Nachricht erneut oder bitte den Agenten, den Schritt aufzuteilen.",
     "generic": "Der Zug des Agenten ist fehlgeschlagen."
+  },
+  "turnEnd": {
+    "stopped": "Von dir gestoppt",
+    "budget": "Die für diese Spec festgelegte Zeit oder die Ausgaben waren aufgebraucht",
+    "specrailsFailure": "Specrails selbst hat immer wieder versagt",
+    "otherComputer": "Ein anderer Computer hat weitergemacht",
+    "otherMission": "Eine andere Mission hat weitergemacht",
+    "closed": "Specrails wurde während der Antwort geschlossen",
+    "notStarted": "{{provider}} konnte nicht gestartet werden",
+    "noAnswer": "Ohne Antwort beendet",
+    "stopUnconfirmed": "Keine Antwort auf den Stopp: Er hat womöglich weitergearbeitet",
+    "notInstalled": "{{provider}} ist nicht installiert",
+    "exited": "{{provider}} hat sich vorzeitig beendet",
+    "signedOut": "{{provider}} verlangt, dass du dich anmeldest",
+    "serviceDown": "Der Dienst von {{provider}} ist ausgefallen. Versuche es später noch einmal.",
+    "refused": "{{provider}} hat die Antwort darauf abgelehnt"
   },
   "runStrip": {
     "decision": {
@@ -549,6 +685,7 @@
   },
   "errors": {
     "sendFailed": "Die Nachricht konnte nicht gesendet werden.",
+    "questionPassed": "Die Mission ist seit dieser Frage weitergegangen. Lies sie noch einmal, bevor du antwortest.",
     "stopFailed": "Der Agent konnte nicht gestoppt werden.",
     "mcpEnableFailed": "MCP konnte nicht aktiviert werden.",
     "removeAttachmentFailed": "Der Anhang konnte nicht entfernt werden.",
@@ -567,7 +704,11 @@
     "ariaLabel": "Missionsunterhaltung",
     "agentWorking": "Der Agent arbeitet…",
     "agentReplied": "Der Agent hat geantwortet",
-    "newMessages": "Neue Nachrichten"
+    "newMessages_one": "{{count}} neue Nachricht",
+    "newMessages_other": "{{count}} neue Nachrichten",
+    "toEnd": "Zum Ende",
+    "wideTable": "Breite Tabelle, seitlich scrollbar",
+    "emptyElsewhere": "Von dort sind noch keine Nachrichten angekommen."
   },
   "message": {
     "you": "Du",
@@ -588,7 +729,7 @@
     "plan": "Mit einem Problem beginnen",
     "planSpec": "Ich möchte dieses Problem lösen: "
   },
-  "emptyLegend": "↑ holt deinen letzten Prompt zurück",
+  "emptyLegend": "↑ holt deine letzte Nachricht zurück",
   "missionHome": {
     "greeting": "Was soll als Nächstes in {{project}} ausgeliefert werden?",
     "greetingNoProject": "Was soll als Nächstes ausgeliefert werden?",
@@ -608,7 +749,7 @@
     "processes": "Prozesse",
     "agentSession": "Agent-Sitzung",
     "notRunning": "beendet",
-    "worktree": "Worktree-Speicher",
+    "worktree": "Speicherplatz der Arbeitskopie",
     "notScanned": "Nicht gescannt",
     "scanning": "Wird gescannt…",
     "scanFailed": "Scan fehlgeschlagen",
@@ -628,7 +769,7 @@
     "lastActive": "Letzte Aktivität während der Ausführung",
     "history": "Verlauf",
     "peakValue": "Spitze {{value}}",
-    "historyHint": "Ein Punkt alle 3 s, solange die Mission gearbeitet hat. Fahren Sie über eine Linie, um Uhrzeit und Wert zu sehen.",
+    "historyHint": "Ein Punkt alle 3 s, solange die Mission gearbeitet hat. Fahre über eine Linie, um Uhrzeit und Wert zu sehen.",
     "cpuShareHint": "Vom ganzen Mac ({{cores}} Kerne): 100 % heißt alle Kerne ausgelastet."
   },
   "contextUsage": {
@@ -671,7 +812,7 @@
     "showFewer": "Weniger zeigen",
     "promptOnly": "Claude schlüsselt die Ausgabe einzelner Sub-Agenten nicht auf; sie zählt unter „Nicht aufgeschlüsselt“.",
     "coverage": {
-      "legacy-turns": "Turns aus der Zeit vor dieser Ansicht haben keine Summe pro Agent.",
+      "legacy-turns": "Züge aus der Zeit vor dieser Ansicht haben keine Summe pro Agent.",
       "unreported-subagents": "Einige Sub-Agenten haben keinen Verbrauch gemeldet.",
       "ledger-only": "Die Tokens des Haupt-Agenten stammen aus dem Ledger des Anbieters."
     },
@@ -689,7 +830,7 @@
     "cancel": "Abbrechen",
     "running": "Zusammenfassung wird geschrieben…",
     "retry": "Erneut versuchen",
-    "blockedBusy": "Verfügbar, sobald der aktuelle Durchlauf endet.",
+    "blockedBusy": "Verfügbar, sobald der laufende Zug endet.",
     "blockedMode": "In diesem Modus nicht verfügbar: Er nutzt eine eigene Sitzung.",
     "marker": "Sitzung erneuert · Zusammenfassung",
     "markerDetail": "Was die neue Sitzung weiß",
@@ -698,7 +839,7 @@
     "basedOn": "Basiert auf der gesamten Unterhaltung",
     "basedOnPartial": "Basiert auf den letzten {{included}} von {{total}} Nachrichten",
     "errors": {
-      "MISSION_BUSY": "Warte, bis der aktuelle Durchlauf endet, und versuche es erneut.",
+      "MISSION_BUSY": "Warte, bis der laufende Zug endet, und versuche es erneut.",
       "MISSION_IN_INTENT": "Diese Mission baut eine Spec, die eine eigene Sitzung nutzt: Warte, bis der Bau endet, um neu zu beginnen.",
       "MISSION_ARCHIVED": "Stelle diese archivierte Mission wieder her, bevor du eine neue Sitzung startest.",
       "NOTHING_TO_SUMMARIZE": "Es gibt noch keine Unterhaltung zum Zusammenfassen.",
@@ -778,14 +919,16 @@
     "failed": "Mit Code {{code}} beendet",
     "stopped": "Angehalten",
     "stop": "Befehl anhalten",
+    "stopping": "Wird angehalten…",
+    "force": "Anhalten erzwingen",
     "open": "Im Terminal öffnen",
     "output": "Ausgabe von {{command}}"
   },
   "appTests": {
     "title": "App-Tests",
     "running": "Die Tests der App laufen…",
-    "passed_one": "App-Tests: {{count}} Test besteht",
-    "passed_other": "App-Tests: alle {{count}} bestehen",
+    "passed_one": "App-Tests: {{count}} Test bestanden",
+    "passed_other": "App-Tests: alle {{count}} bestanden",
     "failed_one": "App-Tests: {{count}} von {{total}} schlägt fehl",
     "failed_other": "App-Tests: {{count}} von {{total}} schlagen fehl",
     "error": "Die Tests der App konnten nicht laufen",
@@ -834,24 +977,24 @@
     },
     "cloning": "Wird geklont… {{percent}} %",
     "blocked": {
-      "destination_exists": "Dieser Ordner existiert bereits und ist kein Klon dieses Repositorys. Wählen Sie einen anderen Ordner.",
+      "destination_exists": "Dieser Ordner existiert bereits und ist kein Klon dieses Repositorys. Wähle einen anderen Ordner.",
       "folder_missing": "Dieser Ordner existiert auf diesem Computer nicht.",
       "invalid_destination": "Das Ziel muss ein absoluter Ordnerpfad sein.",
       "invalid_repository": "Kein GitHub-Repository, das diese Karte klonen kann.",
       "public_repository_blocked": "Öffentliches Repository eines anderen Eigentümers: nur erlaubt mit Einstellungen ▸ KI-Anbieter ▸ Missions-Agent ▸ Öffentliche GitHub-Repositorys.",
-      "repository_access_unknown": "Es ließ sich nicht feststellen, ob dieses Repository öffentlich ist. Melden Sie sich bei der GitHub-CLI an (gh auth login) oder fügen Sie es selbst über Projekt hinzufügen hinzu."
+      "repository_access_unknown": "Es ließ sich nicht feststellen, ob dieses Repository öffentlich ist. Melde dich bei der GitHub-CLI an (gh auth login) oder füge es selbst über Projekt hinzufügen hinzu."
     },
     "errors": {
-      "clone_failed": "{{name}} konnte nicht geklont werden. Prüfen Sie Repository, Netzwerk und Git-Zugangsdaten dieses Computers und versuchen Sie es erneut. Fertige Klone werden wiederverwendet.",
-      "clone_destination_exists": "{{name}}: Der Zielordner existiert bereits. Wählen Sie einen anderen Ordner.",
+      "clone_failed": "{{name}} konnte nicht geklont werden. Prüfe Repository, Netzwerk und Git-Zugangsdaten dieses Computers und versuche es erneut. Fertige Klone werden wiederverwendet.",
+      "clone_destination_exists": "{{name}}: Der Zielordner existiert bereits. Wähle einen anderen Ordner.",
       "project_not_found": "Das Projekt, das dieser Plan erweitert, existiert nicht mehr.",
       "nothing_to_do": "Alle ausgewählten Repositorys sind bereits in diesem Projekt.",
-      "nothing_selected": "Wählen Sie mindestens ein Repository.",
-      "invalid_plan": "Der Plan des Agenten ist ungültig; bitten Sie ihn um einen neuen.",
+      "nothing_selected": "Wähle mindestens ein Repository.",
+      "invalid_plan": "Der Plan des Agenten ist ungültig; bitte ihn um einen neuen.",
       "already_decided": "Über diesen Plan wurde bereits entschieden.",
       "public_repository_blocked": "{{name}} ist ein öffentliches Repository eines anderen Eigentümers.",
       "repository_access_unknown": "Es ließ sich nicht feststellen, ob {{name}} öffentlich ist.",
-      "repository_create_failed": "{{name}} konnte nicht erstellt werden. Prüfen Sie, ob Sie in seinen Ordner schreiben dürfen, und versuchen Sie es erneut."
+      "repository_create_failed": "{{name}} konnte nicht erstellt werden. Prüfe, ob du in seinen Ordner schreiben darfst, und versuche es erneut."
     },
     "applying": "Arbeitsbereich wird eingerichtet…",
     "waitForReply": "Warte auf die Antwort des Agenten…",
@@ -861,12 +1004,9 @@
     "dismissed": "Arbeitsbereichsplan verworfen.",
     "readyCreated": "Arbeitsbereich bereit: Projekt „{{project}}“ mit {{repositories}} erstellt.",
     "readyExtended": "Arbeitsbereich bereit: {{repositories}} zu „{{project}}“ hinzugefügt.",
-    "replyCreated": "Arbeitsbereich bereit: Projekt „{{project}}“ (projectId {{projectId}}) mit {{repositories}} erstellt. Die Mission ist daran gebunden; mach weiter.",
-    "replyExtended": "Arbeitsbereich bereit: zum Projekt „{{project}}“ (projectId {{projectId}}) hinzugefügt: {{repositories}}. Mach weiter.",
-    "replyRepository": "{{name}} (repositoryId {{id}}, {{path}})",
-    "replySpec": "Zur Spec #{{id}} hinzugefügt.",
     "creating": "Repository wird erstellt…",
-    "newRepository": "Neues Repository"
+    "newRepository": "Neues Repository",
+    "elsewhere": "Über diesen Plan wird auf dem Computer entschieden, der die Mission hat."
   },
   "workspaceMission": {
     "opening": "Welches Ziel willst du erreichen? Was ist deine Mission für heute? Erzähl mir die Idee, dann suche ich die passenden Repositorys und lege dir ein Projekt an. Und wenn du lieber ein ganz neues Projekt willst, sag es einfach: Ich erstelle es und füge es für dich zu Specrails hinzu.",
@@ -907,12 +1047,12 @@
     "label": "Neu, seit du weg warst"
   },
   "costDetails": {
-    "own": "Eigene Turns des Agenten",
+    "own": "Eigene Züge des Agenten",
     "subagents": "Sub-Agenten",
     "estimatedHint": "≈ Geschätzte Aufteilung: Der Anbieter rechnet den Agenten und seine Sub-Agenten zusammen ab; der Anteil jedes Sub-Agenten wird aus seinen Tokens geschätzt. Zusammen ergeben sie die abgerechneten Kosten.",
-    "notSplit": "Nicht aufgeteilt (frühere Turns)",
+    "notSplit": "Nicht aufgeteilt (frühere Züge)",
     "estimating": "Aufteilung wird geschätzt…",
-    "partial": "Teilweise aufgeteilt: Für einige frühere Turns gibt es keinen Sitzungsverlauf zum Aufteilen.",
+    "partial": "Teilweise aufgeteilt: Für einige frühere Züge gibt es keinen Sitzungsverlauf zum Aufteilen.",
     "bySubagent": "Nach Sub-Agent",
     "byPlanStep": "Nach Planschritt (darin gestartete Sub-Agenten)",
     "noStep": "Kein Planschritt",
@@ -1027,10 +1167,22 @@
     "earlier_one": "{{count}} früherer Tool-Aufruf",
     "earlier_other": "{{count}} frühere Tool-Aufrufe",
     "summary": {
-      "tools_one": "{{count}} Tool verwendet",
-      "tools_other": "{{count}} Tools verwendet",
+      "read_one": "{{count}} Datei gelesen",
+      "read_other": "{{count}} Dateien gelesen",
+      "search_one": "{{count}}-mal gesucht",
+      "search_other": "{{count}}-mal gesucht",
       "files_one": "{{count}} Datei bearbeitet",
       "files_other": "{{count}} Dateien bearbeitet",
+      "run_one": "{{count}} Befehl ausgeführt",
+      "run_other": "{{count}} Befehle ausgeführt",
+      "web_one": "{{count}}-mal im Web nachgesehen",
+      "web_other": "{{count}}-mal im Web nachgesehen",
+      "agent_one": "{{count}} Sub-Agent eingesetzt",
+      "agent_other": "{{count}} Sub-Agenten eingesetzt",
+      "app_one": "{{count}} Schritt in Specrails",
+      "app_other": "{{count}} Schritte in Specrails",
+      "tools_one": "{{count}} Tool verwendet",
+      "tools_other": "{{count}} Tools verwendet",
       "asked_one": "{{count}} bat um deine Zustimmung",
       "asked_other": "{{count}} baten um deine Zustimmung",
       "failed_one": "{{count}} fehlgeschlagen",
@@ -1103,7 +1255,7 @@
     },
     "help": {
       "description": "Befehle, Tastenkürzel und Erwähnungen",
-      "title": "Hilfe zum Eingabefeld",
+      "title": "Hilfe zum Nachrichtenfeld",
       "commands": "Befehle",
       "keys": "Tasten",
       "mentions": "Erwähnungen",
@@ -1117,15 +1269,24 @@
     "newLine": "Neue Zeile",
     "interrupt": "Laufenden Zug unterbrechen (kurz rückgängig machbar; erneut Esc: sofort)",
     "editQueued": "Letzte Nachricht in der Warteschlange bearbeiten (sonst: frühere Nachrichten)",
-    "focusComposer": "Zum Eingabefeld (erneut: Befehlspalette)",
+    "focusComposer": "Zum Nachrichtenfeld (erneut: Befehlspalette)",
     "pickReply": "Vorgeschlagene Antwort wählen",
     "interrupting": "Zug wird unterbrochen…",
     "interruptingHint": "Erneut Esc stoppt ihn sofort."
   },
   "automaticTurn": {
-    "generic": "Automatischer Zug",
-    "network": "Automatischer Zug · Weiter nach dem Ausfall",
-    "rail": "Automatischer Zug · Aufsicht des Rails"
+    "automatic": "Specrails hat dem Agenten geschrieben",
+    "network": "Specrails · Weiter nach dem Ausfall",
+    "continued": "Specrails · Selbstständig fortgesetzt",
+    "session": "Specrails · Weiter in einer neuen Sitzung",
+    "workspace": "Specrails · Der Arbeitsbereich ist bereit",
+    "intent": "Specrails · Neues zum Intent",
+    "agreement": "Specrails · Zu deiner Zustimmung",
+    "build": "Specrails · Der Bau der Spec beginnt",
+    "delivery": "Specrails · Ergebnis der Lieferung",
+    "checks": "Specrails · Checks fehlgeschlagen",
+    "merge": "Specrails · Pull Request muss aktualisiert werden",
+    "rail": "Specrails · Aufsicht des Rails"
   },
   "terminalTabs": {
     "mission": "Mission",

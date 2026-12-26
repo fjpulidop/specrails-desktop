@@ -18,18 +18,19 @@ Uma boa regra: comece pela Missão. Vá para o Quadro para ver em que ponto est�
 
 Escolha **Nova missão**, escolha o projeto, o modelo de IA e o esforço, e escreva o que quer. Veja [a sua primeira missão](../missions/1-first-mission.md).
 
-O **painel lateral** à direita abre o trabalho sem sair da conversa: **Rails**, **Specs**, **Analítica**, **Browser**, **Terminal** e **Ficheiros**. Começa oculto; mostre-o com o botão na extremidade direita da barra de título.
+O **painel lateral** à direita abre o trabalho sem sair da conversa: **Rails**, **Specs**, **Estatísticas**, **Navegador**, **Terminal** e **Ficheiros**. Começa oculto; mostre-o com o botão na extremidade direita da barra de título.
 
 ## Quadro
 
-O Quadro mostra as [Specs](../specs/1-specs-and-the-board.md) do projeto, cada cartão com o estado da sua Spec. Ao lado, os [rails](../building/1-live-or-alone.md#rails-list) listam as Specs que o agente está a construir sozinho, com as [cadeias](../building/4-chains.md) por cima. **Nova spec** abre uma missão nova: cada Spec nasce de uma conversa.
+O Quadro mostra as [Specs](../specs/1-specs-and-the-board.md) do projeto, cada cartão com o estado da sua Spec. Ao lado, os [rails](../building/1-live-or-alone.md#rails-list) listam as Specs que o agente está a construir sozinho, com as [cadeias](../building/4-chains.md) por cima. **Nova Spec** abre uma missão nova: cada Spec nasce de uma conversa.
 
-A barra lateral direita tem as páginas do projeto: **Dashboard**, **Análises**, **Código** e **Definições do projeto**.
+A barra lateral direita tem as páginas do projeto: **Quadro**, **Estatísticas**, **Código** e **Definições do projeto**.
 
 ## O que os dois modos partilham
 
 - **Barra lateral esquerda**: o seletor de modo, **Plugins** e os seus projetos com as respetivas missões. Cada barra lateral está visível ou oculta. Use os botões nas extremidades da barra de título; arraste o limite de uma barra lateral para a redimensionar.
-- **Barra de título**: **Análises de todos os projetos**, **Companion**, **Docs**, **Definições** e as [Pendências](7-the-inbox.md). Com um tema Graphite, um sol ou uma lua alterna entre claro e escuro.
+- **Barra de título**: **Estatísticas de todos os projetos**, **Companion**, **Docs**, **Definições** e as [Pendências](7-the-inbox.md). Com um tema Graphite, um sol ou uma lua alterna entre claro e escuro.
+- **Perfis**, à esquerda da barra de título, escolhe que projetos vê: os que só estão neste computador ou os de um [perfil na nuvem](../cloud/1-profiles.md).
 - Os botões **Anterior** e **Avançar** na barra de título levam-no de volta aos sítios por onde passou. Clique com o botão direito num deles para ver uma lista.
 
 Na app nativa, as Definições abrem numa janela própria, e uma [missão](../missions/5-mission-windows.md) também pode abrir.
@@ -55,7 +56,7 @@ A barra em baixo fica vazia enquanto não houver nada a dizer:
 
 - **Ligação** mostra **A religar…** ou **Sem ligação** só quando a app perde o servidor local.
 - **Atualizar** aparece quando há uma versão nova pronta. Veja as [atualizações](../settings/5-updates.md).
-- **Uso do plano** mostra o fornecedor mais perto do limite da subscrição: âmbar a partir de 80 %, vermelho a partir de 90 %. Clique para ver os detalhes.
+- **Uso do plano** mostra o fornecedor mais perto do limite da subscrição: âmbar a partir de 80%, vermelho a partir de 90%. Clique para ver os detalhes.
 - **Recursos da app** aparece enquanto há trabalho a correr: CPU, memória e processos. Na app nativa, **Manter o computador ativo** também está aqui.
 - O **botão do terminal** abre o [terminal do projeto](../insights/2-the-integrated-terminal.md).
 
@@ -77,7 +78,7 @@ Numa missão:
 
 | Teclas | O que faz |
 | --- | --- |
-| **↑** | Editar uma mensagem em fila, a partir de um compositor vazio |
+| **↑** | Editar uma mensagem em fila, com a caixa de mensagem vazia |
 | **/**, **@** | Comandos, menções |
 | **Esc** | Interromper o turno do agente |
 | **Option+Cmd+[**, **Option+Cmd+]** | Mudar entre painéis divididos |

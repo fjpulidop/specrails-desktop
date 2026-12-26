@@ -6,19 +6,19 @@ Specrails funziona con l’IA che hai già: una CLI di programmazione con access
 
 1. Installa la CLI seguendo le sue istruzioni ufficiali e accedi con l’account che vuoi usare.
 2. Apri **Impostazioni ▸ Provider di IA**. Specrails trova le CLI su questo computer e mostra se ognuna ha l’accesso effettuato.
-3. Scegli il provider, il modello e l’effort in ogni missione. La Spec che definisce viene costruita con gli stessi.
+3. Scegli il provider, il modello e lo sforzo in ogni missione. La Spec che definisce viene costruita con gli stessi.
 
 Avere effettuato l’accesso non garantisce la quota per la chiamata successiva. Se una chiamata fallisce per l’accesso o per una versione vecchia, sistema il problema prima di costruire qualsiasi cosa.
 
 ## Vedere quanto resta del tuo piano
 
-La barra di stato mostra un piccolo anello per provider che si riempie man mano che usi l’abbonamento. Cliccaci per vedere ogni finestra di utilizzo e quando si azzera. **Impostazioni ▸ Utilizzo abbonamenti** mostra lo stesso con più dettagli. I valori includono ciò che usi fuori da Specrails.
+La barra di stato mostra un piccolo anello per provider che si riempie man mano che usi l’abbonamento. Cliccaci per vedere ogni periodo di utilizzo e quando si azzera. **Impostazioni ▸ Utilizzo abbonamenti** mostra lo stesso con più dettagli. I valori includono ciò che usi fuori da Specrails.
 
 ## Aggiungere un motore locale
 
 Un motore locale è qualsiasi server con un endpoint compatibile con OpenAI.
 
-1. In **Impostazioni ▸ Provider di IA**, scegli **Mostra connessioni dei fornitori** e poi **Aggiungi motore locale**.
+1. In **Impostazioni ▸ Provider di IA**, scegli **Aggiungi motore locale**.
 2. Inserisci un id e l’**URL base dell’API**, per esempio `http://127.0.0.1:11434/v1`.
 3. Se il server richiede una chiave, inserisci il **nome** della variabile d’ambiente che la contiene. Specrails non conserva mai la chiave.
 4. Premi **Prova connessione**. Elenca i modelli offerti dal server.
@@ -39,4 +39,6 @@ Se l’app dice che la variabile non è impostata, è perché un’app aperta da
 
 Specrails tiene i propri registri sul tuo computer. Il provider che scegli riceve i messaggi, i file e i riferimenti di cui una richiesta ha bisogno. Un motore locale li riceve sul tuo server.
 
-I provider differiscono in ciò che supportano, per esempio l’effort di ragionamento o l’indirizzamento di una risposta in corso. Vedi [connettori e sotto-agenti nelle missioni](../missions/6-organize-missions.md).
+I progetti che metti in un profilo nel cloud vanno anche a Specrails Cloud, cifrati. Vedi [cosa va e cosa no](../cloud/1-profiles.md#what-travels).
+
+I provider differiscono in ciò che supportano, per esempio lo sforzo di ragionamento o l’indirizzamento di una risposta in corso. Vedi [connettori e sub-agenti nelle missioni](../missions/6-organize-missions.md).

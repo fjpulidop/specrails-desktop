@@ -5,19 +5,11 @@
     "medium": "中",
     "low": "低"
   },
-  "ticketStatus": {
-    "todo": "待办",
-    "inProgress": "进行中",
-    "done": "完成",
-    "cancelled": "已取消",
-    "draft": "草稿",
-    "onReview": "审核中"
-  },
   "source": {
     "manual": "手动创建",
     "productBacklog": "来自产品 backlog",
-    "proposeSpec": "来自 spec 提案",
-    "getBacklogSpecs": "来自 backlog spec",
+    "proposeSpec": "来自 Spec 提案",
+    "getBacklogSpecs": "来自 backlog Spec",
     "freePrompt": "来自 Raw prompt",
     "mission": "来自任务",
     "mcp": "来自 MCP 客户端",
@@ -46,7 +38,7 @@
       "deleteFailed": "删除 Spec 失败"
     },
     "compare": "对比",
-    "compareTooltip": "与另一个 spec 对比",
+    "compareTooltip": "与另一个 Spec 对比",
     "doneEditing": "完成编辑",
     "addDescription": "添加描述…",
     "prerequisites": "前置条件",
@@ -69,63 +61,18 @@
   },
   "comparePicker": {
     "title": "选择对比对象…",
-    "count": "（{{n}} 个 spec）",
-    "searchPlaceholder": "搜索 spec…",
-    "noMatches": "没有匹配的 spec",
-    "empty": "没有其他可对比的 spec"
-  },
-  "spendingLine": {
-    "ariaLabel": "在分析页查看此 Spec 的支出",
-    "turns_one": "{{count}} 轮代理交互",
-    "turns_other": "{{count}} 轮代理交互",
-    "turnsAtLeast_one": "{{count}}+ 轮代理交互",
-    "turnsAtLeast_other": "{{count}}+ 轮代理交互",
-    "active": "活跃 {{duration}}",
-    "breakdownItem": "{{n}} {{label}}",
-    "estimatedTooltip": "根据本地价格表估算 — 此提供商不原生报告成本。",
-    "costUnavailableTooltip": "此 Spec 的所有调用均未提供成本遥测数据。",
-    "costPartiallyUnavailableTooltip": "仅显示已知成本小计；部分调用未提供成本遥测数据。",
-    "turnsUnavailableTooltip": "此 Spec 的轮次遥测数据不可用。",
-    "turnsPartiallyUnavailableTooltip": "仅显示已知轮次小计；部分调用未提供轮次遥测数据。"
+    "count": "（{{n}} 个 Spec）",
+    "searchPlaceholder": "搜索 Spec…",
+    "noMatches": "没有匹配的 Spec",
+    "empty": "没有其他可对比的 Spec"
   },
   "toasts": {
     "newTicket": "新 Spec：{{title}}",
-    "newTicketsAdded_one": "已从产品发现新增 {{count}} 个 Spec",
-    "newTicketsAdded_other": "已从产品发现新增 {{count}} 个 Spec"
+    "newTicketsAdded_one": "已新增 {{count}} 个 Spec",
+    "newTicketsAdded_other": "已新增 {{count}} 个 Spec"
   },
   "intent": {
-    "title": "Intent",
-    "add": "添加 Intent:问题、期望结果以及如何判断成功",
-    "addShort": "添加 Intent",
-    "editorHint": "描述问题,而不是解决方案。代理会据此推导如何实现。",
-    "save": "保存 Intent",
-    "problem": "问题",
-    "outcome": "期望结果",
-    "hypothesis": "假设(可选)",
-    "successSignals": "如何判断",
-    "affects": "影响谁和什么",
-    "constraints": "约束",
-    "openQuestions": "待解决的问题",
-    "questionsAnswered_one": "问题 · 已回答 {{count}} 个",
-    "questionsAnswered_other": "问题 · 已回答 {{count}} 个",
-    "onePerLine": "每行一项",
-    "required": "必填",
-    "problemPlaceholder": "现在哪里出了问题、影响谁、何时出现",
-    "outcomePlaceholder": "解决后什么会成立",
-    "hypothesisPlaceholder": "我们相信……会带来……;当……时就能确认",
-    "successSignalsPlaceholder": "表明结果已实现的可观察信号",
-    "affectsPlaceholder": "人员、团队、界面或系统",
-    "constraintsPlaceholder": "任何解决方案都必须遵守的限制",
-    "questionPlaceholder": "目前还没人知道的事",
-    "answerPlaceholder": "答案(未解决时留空)",
-    "questionLabel": "待解决的问题 {{n}}",
-    "answerLabel": "答案",
-    "answerAria": "待解决的问题 {{n}} 的答案",
-    "removeQuestion": "移除待解决的问题 {{n}}",
-    "addQuestion": "添加待解决的问题",
-    "unanswered": "待解决",
-    "openCount_one": "{{count}} 个待解决的问题",
-    "openCount_other": "{{count}} 个待解决的问题"
+    "title": "Intent"
   },
   "split": {
     "label": "比较 Spec",

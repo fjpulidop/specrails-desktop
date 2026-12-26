@@ -1,0 +1,72 @@
+import type { SampleSpecTexts } from '../domain'
+
+export const it: SampleSpecTexts = {
+  'restart-button': {
+    title: 'Aggiungere un pulsante per ricominciare',
+    summary: 'Permette di iniziare una nuova partita senza ricaricare la pagina.',
+    problem: 'Per giocare ancora, o per lasciare una partita a metà, bisogna ricaricare la pagina.',
+    outcome: 'Un pulsante “Restart” sotto la griglia inizia un’altra partita in qualsiasi momento, senza ricaricare la pagina.',
+    criteria: [
+      { text: 'Dopo tre mosse, premendo “Restart” le nove caselle tornano vuote e la riga sopra la griglia dice “Player X to move”.', shown: 'Un test della pagina che fa tre mosse, preme “Restart” e legge le caselle e la riga.' },
+      { text: 'Dopo una vittoria di X, premere “Restart” inizia un’altra partita: la casella premuta subito dopo mostra una X.', shown: 'Un test della pagina che vince con la riga in alto, preme “Restart” e poi una casella.' },
+      { text: 'Premere “Restart” prima della prima mossa non cambia nulla.', shown: 'Un test della pagina che preme “Restart” appena si apre.' },
+    ],
+    constraints: [],
+    outOfScope: ['Contare le vittorie: è la Spec “Tenere il punteggio tra le partite”.'],
+    decision: { text: '“Restart” non chiede conferma.', reason: 'Una partita dura al massimo nove mosse: c’è poco da perdere.', otherwise: 'Chiede conferma quando c’è una partita a metà.' },
+    places: [
+      'La pagina: il pulsante va sotto la griglia.',
+      'Ridisegna la griglia dopo ogni mossa.',
+      'Dice a chi tocca guardando solo la griglia: se è vuota, a X.',
+      'Apre la pagina dentro un test, preme i suoi pulsanti e legge quello che mostra.',
+    ],
+    today: 'La griglia viene creata una sola volta, al caricamento della pagina. Quando qualcuno ha vinto, premere una casella non fa nulla.',
+    seeing: 'Apri index.html nel browser: il pulsante è sotto la griglia.',
+  },
+  'winning-line': {
+    title: 'Evidenziare la linea vincente',
+    summary: 'Mostra quali tre caselle hanno dato la vittoria.',
+    problem: 'Quando qualcuno vince, la pagina dice chi, ma non con quali caselle.',
+    outcome: 'Le caselle della vittoria risaltano sulla griglia appena qualcuno vince.',
+    criteria: [
+      { text: 'Quando X vince con la riga in alto, risaltano le sue tre caselle e le altre sei no.', shown: 'Un test della pagina che gioca quella partita e guarda come è segnata ogni casella.' },
+      { text: 'Quando l’ultima mossa completa due linee insieme, risaltano le cinque caselle di entrambe.', shown: 'Un test della pagina in cui X chiude la riga in alto e la colonna di sinistra con la stessa mossa.' },
+      { text: 'Finché nessuno ha vinto, e in caso di pareggio, non risalta nessuna casella.', shown: 'Un test della pagina con una partita a metà e con un pareggio.' },
+      { text: 'Le caselle che risaltano si distinguono a colpo d’occhio.', shown: 'Vinci una partita sulla pagina e guarda la griglia.' },
+    ],
+    constraints: ['Quali caselle danno la vittoria si calcola in logic.js, con le altre regole, e non nella pagina.'],
+    outOfScope: ['Animare le caselle o riprodurre un suono.'],
+    decision: { text: 'Le caselle della vittoria hanno un altro sfondo e un bordo più spesso.', reason: 'Se cambiasse solo il colore, alcune persone non lo noterebbero.', otherwise: 'Cambia solo il loro sfondo.' },
+    places: [
+      'Scorre le linee per dire chi ha vinto. Non dice con quale.',
+      'Ridisegna le nove caselle dopo ogni mossa.',
+      'L’aspetto di una casella.',
+      'Apre la pagina dentro un test, preme i suoi pulsanti e legge quello che mostra.',
+    ],
+    today: 'Quando qualcuno vince, cambia solo la riga di testo sopra la griglia.',
+    seeing: 'Apri index.html nel browser e vinci una partita: con X, tutta la riga in alto.',
+  },
+  scoreboard: {
+    title: 'Tenere il punteggio tra le partite',
+    summary: 'Conta le vittorie di X, quelle di O e i pareggi.',
+    problem: 'Dopo qualche partita, nessuno ricorda più quante ne ha vinte ciascuno.',
+    outcome: 'Sopra la griglia, la pagina conta le partite vinte da X, quelle vinte da O e i pareggi, e li conserva quando viene riaperta.',
+    criteria: [
+      { text: 'La prima volta che si apre la pagina, il punteggio dice “X 0 · O 0 · Draws 0”.', shown: 'Un test della pagina senza nulla di salvato.' },
+      { text: 'Dopo due partite vinte da X e un pareggio dice “X 2 · O 0 · Draws 1”, e lo dice ancora quando si riapre la pagina.', shown: 'Un test della pagina che gioca le tre partite, riaprendola per ognuna e ancora una volta alla fine.' },
+      { text: 'Una partita conta una volta sola: premere altre caselle dopo la fine non cambia il punteggio.', shown: 'Un test della pagina che continua a premere caselle dopo una vittoria.' },
+      { text: 'Se il browser non lascia salvare nulla alla pagina, si gioca come prima e il punteggio riparte ogni volta da zero.', shown: 'Un test della pagina senza un posto dove salvare.' },
+    ],
+    constraints: ['Quello che una partita aggiunge al punteggio si calcola in logic.js, con le altre regole, e non nella pagina.'],
+    outOfScope: ['Nomi per i giocatori.', 'Un pulsante che azzera il punteggio.'],
+    decision: { text: 'Il punteggio si salva nel browser, su questo computer.', reason: 'Il gioco non ha un server, e oggi si inizia un’altra partita ricaricando la pagina.', otherwise: 'Il punteggio riparte da zero ogni volta che si apre la pagina.' },
+    places: [
+      'La pagina: il punteggio va sopra la griglia.',
+      'Disegna la griglia e la riga sopra dopo ogni mossa.',
+      'Insieme a winner, dice che una partita è finita e come.',
+      'Apre la pagina dentro un test. Non ha ancora dove salvare.',
+    ],
+    today: 'Ogni volta che si apre la pagina inizia una partita, e della precedente non resta nulla.',
+    seeing: 'Apri index.html nel browser: il punteggio è sopra la griglia.',
+  },
+}

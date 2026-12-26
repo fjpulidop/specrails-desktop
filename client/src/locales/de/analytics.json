@@ -31,7 +31,7 @@
   "runs_one": "{{count}} Aufruf",
   "runs_other": "{{count}} Aufrufe",
   "page": {
-    "title": "Analytics",
+    "title": "Analysen",
     "subtitle": "Wohin die Ausgaben fließen: Kosten, Tokens und Aktivität nach Modell, Spec und Engine.",
     "all": "Alle",
     "engine": "Engine",
@@ -55,7 +55,7 @@
     "costUnavailableTooltip": "Der Anbieter hat diese Aufrufe abgeschlossen, aber nicht genügend Telemetrie zur Kostenermittlung bereitgestellt.",
     "trackingStarted": "Tracking gestartet am {{date}}",
     "trackingStartedFallback": "Tracking beginnt mit dem ersten Aufruf",
-    "emptyState": "Noch keine Aufrufe für diesen Filterzeitraum.",
+    "emptyState": "Noch keine Aufrufe in diesem Zeitraum.",
     "segmentTitle": "{{label}}: {{value}}",
     "apiEquivalent": "Schätzung als API-Äquivalent",
     "statInvocations": "Aufrufe",
@@ -66,6 +66,18 @@
     "withoutCost_other": "{{count}} von {{total}} Aufrufen ohne Kostendaten.",
     "withoutUsage_one": "{{count}} von {{total}} Aufrufen ohne Token-Nutzung.",
     "withoutUsage_other": "{{count}} von {{total}} Aufrufen ohne Token-Nutzung."
+  },
+  "computers": {
+    "title": "Nach Computer",
+    "label": "Welche Computer",
+    "all": "Alle Computer",
+    "here": "Dieser Computer",
+    "another": "Ein anderer Computer",
+    "others": "Andere Computer",
+    "hereBefore": "Dieser Computer, früher",
+    "hereBeforeHint": "Ausgaben auf diesem Computer, bevor Specrails oder das Projekt hier neu eingerichtet wurde. Die Details gibt es hier nicht mehr, nur noch die Kosten.",
+    "leftOut": "Das sind nur die Ausgaben dieses Computers. Deine anderen Computer haben in diesem Projekt auch etwas ausgegeben, aber wie viel davon zu diesen Filtern passt, ist nicht bekannt.",
+    "onlyHere": "Ab hier nur dieser Computer: Deine anderen Computer teilen mit, was sie ausgegeben haben, nicht die einzelnen Aufrufe."
   },
   "providerCard": {
     "title": "Nach Provider",
@@ -94,9 +106,9 @@
     "costPartiallyUnavailableTooltip": "Nur bekannte Zwischensumme; einige Aufrufe dieses Modells haben keine Kostendaten."
   },
   "scatter": {
-    "title": "Kosten vs. Turns",
+    "title": "Kosten vs. Züge",
     "empty": "Keine Aufrufe zum Darstellen.",
-    "turnsLabel": "Turns",
+    "turnsLabel": "Züge",
     "costLabel": "Kosten",
     "truncated": "Zeige {{shown}} von {{total}} — der teuerste Punkt bleibt erhalten, frühere Punkte werden ausgeblendet",
     "costUnavailable": "Aufrufe wurden erfasst, aber es sind keine Kostendaten zum Darstellen verfügbar.",
@@ -125,7 +137,7 @@
     "empty": "Keine Aufrufe entsprechen den aktuellen Filtern.",
     "colTicket": "Spec",
     "colCost": "Kosten",
-    "colTurns": "Turns",
+    "colTurns": "Züge",
     "colTokens": "Tokens",
     "colModel": "Modell",
     "colStatus": "Status",
@@ -160,8 +172,8 @@
     "failed": "Export fehlgeschlagen"
   },
   "desktop": {
-    "title": "Desktop-Analytics",
-    "refreshAria": "Analytics aktualisieren",
+    "title": "Desktop-Analysen",
+    "refreshAria": "Analysen aktualisieren",
     "failedToLoad": "Desktop-Analysen konnten nicht geladen werden. Versuche zu aktualisieren.",
     "totalCost": "Gesamtkosten",
     "costToday": "{{value}} heute",
@@ -180,9 +192,9 @@
     "costPartiallyUnavailable_one": "Bekannte Kosten-Zwischensumme; Aufrufe ohne Kosten: {{count}}.",
     "costPartiallyUnavailable_other": "Bekannte Kosten-Zwischensumme; Aufrufe ohne Kosten: {{count}}.",
     "homeAndBlueprint": "Ohne Projekt",
-    "homeAndBlueprintHint": "Agenten-Züge ohne geladenes Projekt: Missionen ohne Projekt sowie frühere Blueprint- und Builder-Chats.",
-    "agentTurns_one": "{{count}} Agenten-Turn",
-    "agentTurns_other": "{{count}} Agenten-Turns"
+    "homeAndBlueprintHint": "Züge des Agenten ohne geladenes Projekt, etwa die aus Missionen ohne Projekt.",
+    "agentTurns_one": "{{count}} Zug des Agenten",
+    "agentTurns_other": "{{count}} Züge des Agenten"
   },
   "windowLabels": {
     "7d": "Letzte 7 Tage",
@@ -194,7 +206,7 @@
   "categories": {
     "implementation": {
       "label": "Umsetzung",
-      "why": "Specs bauen, dazu frühere Jobs und Loops"
+      "why": "Specs bauen"
     },
     "missions": {
       "label": "Missionen",
@@ -224,7 +236,7 @@
     "costUnavailable": "Kosten nicht verfügbar",
     "surfaceFilter": "Nur {{surface}} anzeigen",
     "topConversations": "Teuerste Unterhaltungen",
-    "untitled": "Unbenannte Mission",
+    "untitled": "Mission ohne Titel",
     "turns_one": "{{count}} Runde",
     "turns_other": "{{count}} Runden",
     "noActivity": "Keine Aktivität: {{categories}}"
@@ -249,18 +261,18 @@
         "month": "Monatslimit des Projekts (USD)"
       },
       "desktop": {
-        "day": "Globales Tageslimit (USD)",
-        "week": "Globales Wochenlimit (USD)",
-        "month": "Globales Monatslimit (USD)"
+        "day": "App-weites Tageslimit (USD)",
+        "week": "App-weites Wochenlimit (USD)",
+        "month": "App-weites Monatslimit (USD)"
       }
     },
     "noCap": "Kein Limit",
     "spentOf": "{{spent}} von {{cap}}",
     "spentNoCap": "{{spent}} · kein Limit",
-    "turns": "Turns: {{n}}",
+    "turns": "Züge: {{n}}",
     "reached": "Erreicht",
     "nearing": "Fast erreicht",
-    "planNote": "Abrechnung über ein Abo: keine Dollarkosten pro Nutzung, deshalb werden Turns und Limits angezeigt",
+    "planNote": "Abrechnung über ein Abo: keine Dollarkosten pro Nutzung, deshalb werden Züge und Limits angezeigt",
     "estimatedPart": "davon etwa {{amount}} anhand der Preisliste der App berechnet, nicht gemeldet",
     "resets": "wird {{time}} zurückgesetzt",
     "saved": "Ausgabenlimits gespeichert",
@@ -298,6 +310,7 @@
     },
     "capsMetered": "Dollar-Limits (nutzungsbasierte Anbieter)",
     "planLimits": "Plan-Limits",
-    "turnsUnit": "Turns"
+    "turnsUnit": "Züge",
+    "onlyHere": "Für diese Limits zählt nur, was dieser Computer ausgibt. Die Ausgaben deiner anderen Computer zählen nicht mit."
   }
 }

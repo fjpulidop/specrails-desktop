@@ -5,19 +5,11 @@
     "medium": "Média",
     "low": "Baixa"
   },
-  "ticketStatus": {
-    "todo": "Por fazer",
-    "inProgress": "Em curso",
-    "done": "Concluído",
-    "cancelled": "Cancelado",
-    "draft": "Rascunho",
-    "onReview": "Em revisão"
-  },
   "source": {
     "manual": "Criado manualmente",
     "productBacklog": "Do product backlog",
-    "proposeSpec": "De proposta de spec",
-    "getBacklogSpecs": "De specs do backlog",
+    "proposeSpec": "De proposta de Spec",
+    "getBacklogSpecs": "De Specs do backlog",
     "freePrompt": "De prompt Raw",
     "mission": "De uma missão",
     "mcp": "De um cliente MCP",
@@ -29,7 +21,7 @@
     "status": "Estado",
     "priority": "Prioridade",
     "labels": "Etiquetas",
-    "markdownPlaceholder": "Descrição em Markdown...",
+    "markdownPlaceholder": "Descrição em Markdown…",
     "supportsMarkdown": "Suporta Markdown",
     "removeLabel": "Remover a etiqueta {{label}}"
   },
@@ -42,16 +34,16 @@
     "moreActions": "Mais ações",
     "toast": {
       "updated": "Spec atualizada",
-      "updateFailed": "Falha ao atualizar a spec",
-      "deleteFailed": "Falha ao eliminar a spec"
+      "updateFailed": "Falha ao atualizar a Spec",
+      "deleteFailed": "Falha ao eliminar a Spec"
     },
     "compare": "Comparar",
-    "compareTooltip": "Comparar com outra spec",
+    "compareTooltip": "Comparar com outra Spec",
     "doneEditing": "Terminar edição",
-    "addDescription": "Adicionar uma descrição...",
+    "addDescription": "Adicionar uma descrição…",
     "prerequisites": "Pré-requisitos",
     "addLabel": "Adicionar etiqueta",
-    "addLabelPlaceholder": "Adicionar etiqueta...",
+    "addLabelPlaceholder": "Adicionar etiqueta…",
     "effort": "Esforço",
     "assignee": "Responsável"
   },
@@ -60,8 +52,8 @@
     "populated": "{{n}}/5 preenchidas"
   },
   "contextMenu": {
-    "ariaLabel": "Ações da spec",
-    "deleteTicket": "Eliminar spec",
+    "ariaLabel": "Ações da Spec",
+    "deleteTicket": "Eliminar Spec",
     "changeStatus": "Alterar estado",
     "statusOptions": "Opções de estado",
     "setPriority": "Definir prioridade",
@@ -69,66 +61,21 @@
   },
   "comparePicker": {
     "title": "Comparar com…",
-    "count": "({{n}} specs)",
-    "searchPlaceholder": "Pesquisar specs…",
-    "noMatches": "Nenhuma spec corresponde",
-    "empty": "Não há outras specs para comparar"
-  },
-  "spendingLine": {
-    "ariaLabel": "Ver os gastos da spec em Analytics",
-    "turns_one": "{{count}} turno do agente",
-    "turns_other": "{{count}} turnos do agente",
-    "turnsAtLeast_one": "{{count}}+ turno do agente",
-    "turnsAtLeast_other": "{{count}}+ turnos do agente",
-    "active": "{{duration}} ativo",
-    "breakdownItem": "{{n}} {{label}}",
-    "estimatedTooltip": "Estimado a partir da tabela de preços local — este fornecedor não reporta o custo nativamente.",
-    "costUnavailableTooltip": "Nenhuma invocação desta spec forneceu telemetria de custo.",
-    "costPartiallyUnavailableTooltip": "Apenas o subtotal conhecido de custo; algumas invocações não forneceram telemetria de custo.",
-    "turnsUnavailableTooltip": "A telemetria de turnos está indisponível para esta spec.",
-    "turnsPartiallyUnavailableTooltip": "Apenas o subtotal conhecido de turnos; algumas invocações não forneceram telemetria de turnos."
+    "count": "({{n}} Specs)",
+    "searchPlaceholder": "Pesquisar Specs…",
+    "noMatches": "Nenhuma Spec corresponde",
+    "empty": "Não há outras Specs para comparar"
   },
   "toasts": {
-    "newTicket": "Nova spec: {{title}}",
-    "newTicketsAdded_one": "{{count}} nova spec adicionada a partir da descoberta de produto",
-    "newTicketsAdded_other": "{{count}} novas specs adicionadas a partir da descoberta de produto"
+    "newTicket": "Nova Spec: {{title}}",
+    "newTicketsAdded_one": "{{count}} nova Spec adicionada",
+    "newTicketsAdded_other": "{{count}} novas Specs adicionadas"
   },
   "intent": {
-    "title": "Intent",
-    "add": "Adicione o intent: o problema, o resultado e como saberá",
-    "addShort": "Adicionar intent",
-    "editorHint": "Descreva o problema, não a solução. Os agentes derivam o como a partir disto.",
-    "save": "Guardar intent",
-    "problem": "Problema",
-    "outcome": "Resultado pretendido",
-    "hypothesis": "Hipótese (opcional)",
-    "successSignals": "Como saberemos",
-    "affects": "Quem e o que é afetado",
-    "constraints": "Restrições",
-    "openQuestions": "Perguntas em aberto",
-    "questionsAnswered_one": "Perguntas · {{count}} respondida",
-    "questionsAnswered_other": "Perguntas · {{count}} respondidas",
-    "onePerLine": "Um por linha",
-    "required": "Obrigatório",
-    "problemPlaceholder": "O que falha hoje, para quem e quando incomoda",
-    "outcomePlaceholder": "O que será verdade quando estiver resolvido",
-    "hypothesisPlaceholder": "Acreditamos que … produzirá …; saberemos quando …",
-    "successSignalsPlaceholder": "Sinais observáveis de que o resultado aconteceu",
-    "affectsPlaceholder": "Pessoas, equipas, ecrãs ou sistemas",
-    "constraintsPlaceholder": "Limites que qualquer solução deve respeitar",
-    "questionPlaceholder": "O que ninguém sabe ainda",
-    "answerPlaceholder": "Resposta (vazia enquanto estiver em aberto)",
-    "questionLabel": "Pergunta em aberto {{n}}",
-    "answerLabel": "Resposta",
-    "answerAria": "Resposta à pergunta em aberto {{n}}",
-    "removeQuestion": "Remover pergunta em aberto {{n}}",
-    "addQuestion": "Adicionar pergunta em aberto",
-    "unanswered": "Em aberto",
-    "openCount_one": "{{count}} pergunta em aberto",
-    "openCount_other": "{{count}} perguntas em aberto"
+    "title": "Intent"
   },
   "split": {
-    "label": "Comparar specs",
+    "label": "Comparar Specs",
     "resize": "Redimensionar painéis"
   }
 }

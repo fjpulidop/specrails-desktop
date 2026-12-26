@@ -1,11 +1,13 @@
 import { LoadError } from '../../../components/ui/load-error'
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
 import { BudgetCard } from '../components/BudgetCard'
+import { ComputersFilter, SpendByComputer } from '../components/SpendByComputer'
+import { appWithElsewhere, type ComputersShown } from '../lib/elsewhere'
 import { useTranslation } from 'react-i18next'
 import { RefreshCw, TrendingUp } from 'lucide-react'
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid, BarChart, Bar } from 'recharts'
-import { format, parseISO } from 'date-fns'
-import { getDateFnsLocale } from '../../../lib/i18n'
+import { parseISO } from 'date-fns'
+import { shortDay } from '../../../lib/relative-time'
 import type { DesktopAnalyticsResponse, AnalyticsPeriod } from '../../../types'
 import { PeriodSelector } from '../components/PeriodSelector'
 import { useActiveTheme } from '../../settings/context/ThemeContext'
@@ -163,7 +165,7 @@ function DesktopCostTimeline({ data }: { data: EstimatedTimelinePoint[] }) {
             <XAxis
               dataKey="date"
               ticks={ticks}
-              tickFormatter={(d: string) => { try { return format(parseISO(d), 'd MMM', { locale: getDateFnsLocale() }) } catch { return d } }}
+              tickFormatter={(d: string) => { try { return shortDay(parseISO(d)) } catch { return d } }}
               tick={{ fontSize: 12, fill: 'var(--color-muted-foreground)' }}
               axisLine={false}
               tickLine={false}
@@ -393,7 +395,10 @@ export default function DesktopAnalyticsPage({ inDialog = false }: { inDialog?: 
   const [period, setPeriod] = useState<AnalyticsPeriod>('7d')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
-  const [data, setData] = useState<DesktopAnalyticsResponse | null>(null)
+  const [own, setData] = useState<DesktopAnalyticsResponse | null>(null)
+  // What this computer spent, or with what the person's other ones did. `own` is always only of this one.
+  const [computers, setComputers] = useState<ComputersShown>('all')
+  const data = useMemo(() => own && computers === 'all' ? appWithElsewhere(own) : own, [own, computers])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -445,6 +450,7 @@ export default function DesktopAnalyticsPage({ inDialog = false }: { inDialog?: 
 
   const headerActions = (
     <>
+      {own?.elsewhere && <ComputersFilter value={computers} onChange={setComputers} />}
       <PeriodSelector
         period={period}
         from={from}
@@ -489,6 +495,10 @@ export default function DesktopAnalyticsPage({ inDialog = false }: { inDialog?: 
         {data && (
           <div className="space-y-3">
             <DesktopKpiCards kpi={data.kpi} />
+            {/* They may have spent something today and nothing in the period shown. */}
+            {own?.elsewhere && own.elsewhere.computers.length > 0 && computers === 'all' && (
+              <SpendByComputer here={{ costUsd: own.kpi.totalCostUsd, estimatedCostUsd: own.kpi.estimatedCostUsd ?? 0, count: (own.kpi.pricedRuns ?? 0) + (own.kpi.unpricedRuns ?? 0), unpricedCount: own.kpi.unpricedRuns ?? 0 }} elsewhere={own.elsewhere} />
+            )}
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <DesktopCostTimeline data={data.costTimeline} />

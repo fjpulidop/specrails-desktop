@@ -3,8 +3,8 @@
 ## Start with the smallest useful context
 
 Specrails Desktop is a local Tauri application with a React UI and a Node server.
-A mission (conversation) defines an Intent, the person saves it as a Spec with
-acceptance criteria, and one agent builds it, live or alone on a rail under a
+A mission (conversation) defines an Intent, the person agrees to it and it is a Spec
+with acceptance criteria, and one agent builds it, live or alone on a rail under a
 supervisor. Core verifies the work on the host; Desktop reviews it and delivers a
 pull request. Keep changes scoped to the feature and preserve project isolation
 and recovery semantics.
@@ -81,8 +81,10 @@ and recovery semantics.
   while refreshing; include `activeProjectId` in effects and filter WS messages
   using the current project ref, not a stale closure.
 - A Spec's criteria change only through recorded amendments; identifiers are never
-  reused. A mission agent reads a Spec and never changes it. Specrails writes nothing
-  of its own inside a Spec's checkout.
+  reused. What only the person decides (agreeing to an Intent, taking it back, amending)
+  a mission agent passes on with the words they wrote, and the host looks for those words
+  ([person-words.ts](server/person-words.ts)). Specrails writes nothing of its own inside a
+  Spec's checkout.
 - Every state move of a Spec, from the screen, its agent, the supervisor or MCP,
   goes through the same effects (Jira, webhooks, processes). The supervisor keeps
   its state in the Spec's folder so a restart loses nothing.

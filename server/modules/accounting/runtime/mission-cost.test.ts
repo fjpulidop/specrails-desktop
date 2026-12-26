@@ -13,7 +13,7 @@ import { costBreakdown, missionCost } from './mission-cost'
 import { FLOW, REPORTED, fixture, type Ev } from './__fixtures__/dunes-session'
 import { estimateCostUsd } from './pricing'
 
-const ceiling = (i: number, o: number, cr: number, cw: number) => estimateCostUsd('claude', 'claude-opus-5-5', { tokens_in: i, tokens_out: o, tokens_cache_read: cr, tokens_cache_create: cw }, { cacheWrites: 'longest-ttl' })!
+const ceiling = (i: number, o: number, cr: number, cw: number) => estimateCostUsd('claude', 'claude-opus-5-5', { tokens_in: i, tokens_out: o, tokens_cache_read: cr, tokens_cache_create: cw }, { ceiling: true })!
 
 describe('Core turn cost attribution (fixture shaped like mission ce702085)', () => {
   let db: DbInstance
@@ -38,11 +38,6 @@ describe('Core turn cost attribution (fixture shaped like mission ce702085)', ()
     conversationId = createAgentConversation(db, { provider: 'claude', model: 'opus' }).id
     ensureSessionCursor(db, conversationId, FLOW, 'zorrito')
     feed(fixture)
-    // The user turns' ledger rows, as the mission manager records them (random ids, reported cost).
-    for (const [turn, cost] of [['tA', REPORTED.tA], ['tB', REPORTED.tB], ['tE', REPORTED.tE]] as const) {
-      const finished = (db.prepare('SELECT completed_at FROM agent_turn_costs WHERE turn_id = ?').get(turn) as { completed_at: string }).completed_at
-      recordAgentInvocation(db, { id: `manager-${turn}`, conversation_id: conversationId, provider: 'claude', surface: 'flow', status: 'success', started_at: finished, finished_at: new Date(Date.parse(finished) + 900).toISOString(), total_cost_usd: cost, model: 'claude-opus-5-5' })
-    }
   })
 
   it('splits each reported turn cost into its own share and its sub-agents\' shares, reconciling to the micro-dollar', () => {
@@ -99,7 +94,7 @@ describe('Core turn cost attribution (fixture shaped like mission ce702085)', ()
     expect(view.breakdown.planSteps.map((entry) => entry.step).sort()).toEqual(['Dunes playable', 'The anthill'])
 
     const tB = view.breakdown.turns.find((turn) => turn.turnId === 'tB')!
-    expect(tB).toMatchObject({ origin: 'user', status: 'interrupted', estimated: true, invocationId: 'manager-tB' })
+    expect(tB).toMatchObject({ origin: 'user', status: 'interrupted', estimated: true, invocationId: expect.stringMatching(/^core-turn:.*:tB$/) })
     expect(tB.ownUsd! + tB.subagentsUsd).toBeCloseTo(REPORTED.tB, 6)
     expect(view.breakdown.turns.find((turn) => turn.turnId === 'tC')!.invocationId).toMatch(/^core-turn:.*:tC$/)
     expect(view.breakdown.turns.find((turn) => turn.turnId === 'tD')).toMatchObject({ reportedUsd: null, ownUsd: null, subagentsUsd: 0 })
@@ -129,14 +124,21 @@ describe('Core turn cost attribution (fixture shaped like mission ce702085)', ()
   })
 
   it('measures the efficiency metrics of the scope', () => {
-    const stamp = (iso: string) => iso.replace('T', ' ').replace(/\.\d+Z$/, '')
-    const insert = db.prepare("INSERT INTO agent_messages (id, conversation_id, role, content, created_at, turn_origin) VALUES (?, ?, ?, ?, ?, ?)")
-    insert.run('m1', conversationId, 'user', 'Sigue con las dunas', stamp('2026-12-11T21:00:00.000Z'), null)
-    insert.run('m2', conversationId, 'assistant', 'Hecho', stamp('2026-12-11T21:01:40.000Z'), 'user')
-    insert.run('m3', conversationId, 'user', 'Y el hormiguero', stamp('2026-12-11T21:02:00.000Z'), null)
-    insert.run('m4', conversationId, 'assistant', 'Sub-agent done', stamp('2026-12-11T21:03:00.000Z'), 'subagent')
-    insert.run('m5', conversationId, 'assistant', 'Hecho también', stamp('2026-12-11T21:12:00.000Z'), 'user')
-    insert.run('m6', conversationId, 'system', JSON.stringify({ kind: 'mission-plan', title: 'Las dunas', steps: [{ content: 'Dunes playable', status: 'completed' }, { content: 'The anthill', status: 'in_progress' }] }), stamp('2026-12-11T21:00:05.000Z'), null)
+    const completed = (turn: string) => Date.parse((db.prepare('SELECT completed_at FROM agent_turn_costs WHERE turn_id = ?').get(turn) as { completed_at: string }).completed_at)
+    db.prepare('DELETE FROM agent_messages WHERE conversation_id = ?').run(conversationId)
+    const insert = db.prepare("INSERT INTO agent_messages (id, conversation_id, role, content, created_at, turn_origin, core_turn_id) VALUES (?, ?, ?, ?, ?, ?, ?)")
+    const row = (id: string, role: string, content: string, atMs: number, origin: string | null = null, turn: string | null = null) =>
+      insert.run(id, conversationId, role, content, new Date(atMs).toISOString().replace('T', ' ').replace('Z', ''), origin, turn)
+    // Dated when the agent began to say it: the reply that the person waits for is there at the end of its turn.
+    row('m1', 'user', 'Sigue con las dunas', completed('tA') - 100_000)
+    row('m2', 'assistant', 'Miro cómo están', completed('tA') - 95_000, 'user', 'tA')
+    row('m3', 'user', 'Y el hormiguero', completed('tE') - 200_000)
+    row('m4', 'assistant', 'Sub-agent done', completed('tE') - 190_000, 'subagent', 'tC')
+    row('m5', 'assistant', 'Empiezo por el suelo', completed('tE') - 185_000, 'user', 'tE')
+    // A reply of before, one message for the whole turn, dated at its end and without the turn that wrote it.
+    row('m6', 'user', 'Y ahora el puente', completed('tE') + 10_000)
+    row('m7', 'assistant', 'Hecho también', completed('tE') + 310_000, 'user')
+    row('m8', 'system', JSON.stringify({ kind: 'mission-plan', title: 'Las dunas', steps: [{ content: 'Dunes playable', status: 'completed' }, { content: 'The anthill', status: 'in_progress' }] }), completed('tA') - 90_000)
 
     const { metrics } = costBreakdown(db, { conversationId, flowId: 'f-dunes' }, 156.12)
     // Requests: A 2 (plan round + answer), B 4, C 1, E 1; D reported no usage → main-thread context over them.
@@ -147,7 +149,7 @@ describe('Core turn cost attribution (fixture shaped like mission ce702085)', ()
     expect(metrics.compactions).toEqual({ count: 1, reported: 0, detected: 1, estimated: true })
     expect(metrics.completedPlanSteps).toBe(1)
     expect(metrics.costPerCompletedStepUsd).toBeCloseTo(156.12, 9)
-    expect(metrics.replyLatency).toEqual({ samples: 2, medianMs: 350_000, p90Ms: 550_000 })
+    expect(metrics.replyLatency).toEqual({ samples: 3, medianMs: 200_000, p90Ms: 280_000 })
     // Scoped to another Intent: none of these turns.
     expect(costBreakdown(db, { conversationId, flowId: 'other' }, 0).breakdown.attributed.turns).toBe(0)
   })

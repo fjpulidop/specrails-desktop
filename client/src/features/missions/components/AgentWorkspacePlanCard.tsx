@@ -3,8 +3,8 @@
 // asks the server what approving would do with each repository (reuse it,
 // clone it where, or why it is blocked), lets the person untick repositories,
 // edit clone destinations and the new project's name, then sets it all up in
-// one approval. Afterwards it pins the mission to the project and tells the
-// agent what was set up, so the conversation simply continues.
+// one approval. Afterwards the server moves the mission to the project and tells
+// the agent what was set up, so the conversation simply continues.
 // The decision persists on the message (kind `workspace-plan`).
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
@@ -18,7 +18,7 @@ import { useSharedWebSocket } from '../../../hooks/useSharedWebSocket'
 import { intentFor, recordLocalIntent, useLocalIntents } from '../lib/message-intents'
 import type { MissionFenceCardProps } from '../context/MissionExtensionsContext'
 import { useAgentChat } from '../context/AgentChatContext'
-import { patchAgentConversation, patchAgentMessageIntent, type AgentMessageIntent } from '../lib/agent-api'
+import { patchAgentMessageIntent, type AgentMessageIntent } from '../lib/agent-api'
 import {
   applyWorkspacePlan,
   looksLikeWorkspacePlan,
@@ -33,7 +33,7 @@ import {
 
 type Phase = 'loading' | 'ready' | 'applying'
 
-export function AgentWorkspacePlanCard({ payload, index, messageId, conversationId, projectId, intents, isStreaming, onSend }: MissionFenceCardProps) {
+export function AgentWorkspacePlanCard({ payload, index, messageId, conversationId, projectId, intents, isStreaming, elsewhere }: MissionFenceCardProps) {
   const { t } = useTranslation('agent')
   const local = useLocalIntents()
   const decided = messageId ? intentFor(local, messageId, intents, index, 'workspace-plan') : null
@@ -41,8 +41,9 @@ export function AgentWorkspacePlanCard({ payload, index, messageId, conversation
     return <p className="my-1 rounded-lg border border-border/60 bg-surface/40 px-3 py-2 text-xs text-muted-foreground" data-testid="workspace-plan-unreadable">{t('workspacePlan.unreadable')}</p>
   }
   if (decided) return <WorkspacePlanStub intent={decided} />
+  if (elsewhere) return <p className="my-1 text-xs text-muted-foreground" data-testid="workspace-plan-elsewhere">{t('workspacePlan.elsewhere')}</p>
   if (!messageId || !conversationId) return null
-  return <WorkspacePlanBody messageId={messageId} conversationId={conversationId} projectId={projectId} index={index} isStreaming={isStreaming} onSend={onSend} />
+  return <WorkspacePlanBody messageId={messageId} conversationId={conversationId} projectId={projectId} index={index} isStreaming={isStreaming} />
 }
 
 function WorkspacePlanStub({ intent }: { intent: AgentMessageIntent }) {
@@ -66,10 +67,9 @@ interface BodyProps {
   projectId: string | null
   index: number
   isStreaming: boolean
-  onSend?: (text: string) => void
 }
 
-function WorkspacePlanBody({ messageId, conversationId, projectId, index, isStreaming, onSend }: BodyProps) {
+function WorkspacePlanBody({ messageId, conversationId, projectId, index, isStreaming }: BodyProps) {
   const { t } = useTranslation('agent')
   const ids = useId()
   const { active, setPinnedProject } = useAgentChat()
@@ -158,14 +158,8 @@ function WorkspacePlanBody({ messageId, conversationId, projectId, index, isStre
       kind: 'workspace-plan', proposalIndex: index, status: 'accepted', at: new Date().toISOString(),
       config: { projectId: applied.projectId, projectName: applied.projectName, created: applied.created, specId: applied.specId, repositories: applied.repositories },
     })
-    // The mission now works in this project (an explicit pin: the person approved it).
-    if (projectId !== applied.projectId) {
-      if (active?.id === conversationId) await setPinnedProject(applied.projectId)
-      else await patchAgentConversation(conversationId, { pinnedProjectId: applied.projectId }).catch(() => null)
-    }
-    const repositories = applied.repositories.map((repository) => t('workspacePlan.replyRepository', { name: repository.name, id: repository.repositoryId, path: repository.path })).join('; ')
-    onSend?.(t(applied.created ? 'workspacePlan.replyCreated' : 'workspacePlan.replyExtended', { project: applied.projectName, projectId: applied.projectId, repositories })
-      + (applied.specId ? ` ${t('workspacePlan.replySpec', { id: applied.specId })}` : ''))
+    // The mission works in this project now: the window goes with it.
+    if (projectId !== applied.projectId && active?.id === conversationId) await setPinnedProject(applied.projectId)
   }
 
   async function dismiss() {

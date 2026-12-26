@@ -83,7 +83,7 @@ describe('native mission input and durable transcript integration', () => {
     updateAgentConversation(db, id, { title: 'Native input integration' })
     return id
   }
-  const transcript = (id: string) => listAgentMessages(db, id).map(m => [m.role, m.content])
+  const transcript = (id: string) => listAgentMessages(db, id).map(m => m.role === 'system' ? ['work', JSON.parse(m.content).did] : [m.role, m.content])
   const updates = () => broadcast.mock.calls.map(([m]) => m).filter(m => m.type === 'agent_steered')
   const started = async (count = 1) => vi.waitFor(() => expect(runs).toHaveLength(count))
 
@@ -235,7 +235,7 @@ describe('native mission input and durable transcript integration', () => {
     // Receipt and response in the same tick must preserve transcript order.
     accept()
     runs[0].emit({ kind: 'text-delta', text: 'Backend included.' })
-    expect(transcript(id)).toEqual([['user', 'implement the spec'], ['assistant', 'Starting work.'], ['user', 'also update the backend']])
+    expect(transcript(id)).toEqual([['user', 'implement the spec'], ['assistant', 'Starting work.'], ['work', [{ do: 'run', n: 1 }]], ['user', 'also update the backend']])
     expect(manager.conversationLive(id).streamingText).toBe('Backend included.')
     expect(manager.isBusy(id)).toBe(true)
     runs[0].finish()

@@ -3,11 +3,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { _resetAgentCapabilitiesForTest, mintAgentCapability } from '../../agent-capability'
 import { AGENT_CAPABILITY_HEADER } from '../../../modules/missions/runtime/agent-tier'
 import { AUTOMATIC_TURN_REF_KIND, LIMIT_CONTINUE_PROMPT } from '../../../modules/missions/runtime/person-messages'
-import { createAgentConversation } from '../../../modules/agents/runtime/agent-store'
+import { addAgentMessage, createAgentConversation } from '../../../modules/agents/runtime/agent-store'
 import { createHarness, type Harness } from '../__fixtures__/harness'
 import { V2_TOOLS } from '../tools'
 import { ConfirmationLedger } from './confirm'
-import { createCatalog, defineTool, v2ToolCallback, PERSON_YES_MISSING, PERSON_YES_REQUIRED, type V2Callback } from './registry'
+import { createCatalog, defineTool, v2ToolCallback, PERSON_YES_MISCOPIED, PERSON_YES_MISSING, PERSON_YES_REQUIRED, type V2Callback } from './registry'
 import { WRITE_FIELDS } from './views'
 
 // The in-app agent's permissions (design "live or alone", Dec 18): read, write and ai-spawn run in both
@@ -155,6 +155,9 @@ describe('in-app agent: live or alone', () => {
     message({ at: later, input: { at: T0 - 5_000 } })
     message({ at: later, input: { at: later, status: 'cancelled' } })
     message({ at: later, input: { at: later, status: 'interrupted' } })
+    // The person, but in front of another computer of theirs, or of their phone: nobody showed them there what is asked here.
+    addAgentMessage(h.db, { conversationId: conversation, role: 'user', content: 'Yes, erase it.', byOrder: 'pc' })
+    h.db.prepare('UPDATE agent_messages SET created_at = ? WHERE by_order IS NOT NULL').run(at(later))
     // The person, but in another conversation.
     const other = createAgentConversation(h.db).id
     message({ at: later }, other)
@@ -165,6 +168,22 @@ describe('in-app agent: live or alone', () => {
     expect((await invoke({ action: 'erase', confirm: token })).envelope.error.reason).toBe('person_not_answered')
     message({ at: later, content: 'Yes, erase it.', input: { at: later } })
     expect((await invoke({ action: 'erase', confirm: token })).envelope.data).toEqual({ erased: true })
+  })
+
+  it('live: what they answered is read: a question and a no are not a yes, and what is not understood is read whole once', async () => {
+    const token = (await invoke({ action: 'erase' })).envelope.error.confirmToken, again = () => invoke({ action: 'erase', confirm: token })
+    message({ at: T0 + 10_000, content: 'Which files did you change?' })
+    expect((await again()).envelope.error).toMatchObject({ code: 'confirmation_required', reason: 'not_a_yes', message: expect.stringMatching(/^They ask something, and a question is not a yes\. Answer it, and ask them whether to do it\. All they wrote: "Which files/) })
+    message({ at: T0 + 20_000, content: 'No, not yet' })
+    expect((await again()).envelope.error.message).toMatch(/^There is a no in what they wrote/)
+    // An assistant outside the app writes for them, and is not them.
+    message({ at: T0 + 30_000, content: 'Yes, erase it.' })
+    h.db.prepare("UPDATE agent_messages SET surface = 'mcp' WHERE content = 'Yes, erase it.'").run()
+    expect((await again()).envelope.error.message).toMatch(/^There is a no in what they wrote/)
+    message({ at: T0 + 40_000, content: 'Throw the thing out' })
+    expect((await again()).envelope.error.message).toMatch(/^Read all they wrote\./)
+    expect(ran.erase).toBe(0)
+    expect((await again()).envelope.data).toEqual({ erased: true })
   })
 
   it('live: a token from another conversation, another call or a changed state is refused', async () => {
@@ -184,6 +203,18 @@ describe('in-app agent: live or alone', () => {
     expect((await invoke({ action: 'erase', confirm: token })).envelope.error).toMatchObject({ code: 'stale', reason: 'expired' })
     expect((await invoke({ action: 'erase', confirm: 'ct1.garbage' })).envelope.error.reason).toBe('malformed')
     expect(ran.erase).toBe(0)
+  })
+
+  it('live: a token copied badly is asked for again, whole, and the yes the person has given counts', async () => {
+    const token = (await invoke({ action: 'erase' })).envelope.error.confirmToken as string
+    message({ at: T0 + 20_000, input: { at: T0 + 20_000 } })
+    clock.now += 30_000
+    const cut = await invoke({ action: 'erase', confirm: token.slice(0, -10) + token.slice(-7) })
+    expect(cut.envelope.error).toMatchObject({ code: 'confirmation_required', message: PERSON_YES_MISCOPIED, reason: 'malformed' })
+    // A new one would be later than their answer.
+    expect(cut.envelope.error).not.toHaveProperty('confirmToken')
+    expect(ran.erase).toBe(0)
+    expect((await invoke({ action: 'erase', confirm: token })).envelope.data).toEqual({ erased: true })
   })
 
   it('keeps an action\'s own exception as it is, live and alone', async () => {

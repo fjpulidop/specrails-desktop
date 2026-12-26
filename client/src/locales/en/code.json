@@ -75,20 +75,20 @@
     "loadFailed": "Could not load the story.",
     "empty": "No AI interventions recorded for this file yet.",
     "spec": "Spec #{{ticketId}}",
-    "unknownSpec": "AI change without a spec",
-    "openSpec": "Open spec #{{ticketId}}",
+    "unknownSpec": "AI change without a Spec",
+    "openSpec": "Open Spec #{{ticketId}}",
     "kindLabel": {
       "created": "Created",
       "modified": "Modified",
       "deleted": "Deleted"
     },
     "fallback": {
-      "created": "This file was created while implementing this spec.",
-      "modified": "This file was modified while implementing this spec.",
-      "deleted": "This file was deleted while implementing this spec.",
-      "createdNoSpec": "This file was created by an earlier AI job.",
-      "modifiedNoSpec": "This file was modified by an earlier AI job.",
-      "deletedNoSpec": "This file was deleted by an earlier AI job."
+      "created": "This file was created while building this Spec.",
+      "modified": "This file was modified while building this Spec.",
+      "deleted": "This file was deleted while building this Spec.",
+      "createdNoSpec": "This file was created by earlier AI work.",
+      "modifiedNoSpec": "This file was modified by earlier AI work.",
+      "deletedNoSpec": "This file was deleted by earlier AI work."
     },
     "explain": "Explain this change",
     "explaining": "Explaining…",
@@ -109,9 +109,9 @@
     "unknownJob": "unknown earlier job",
     "filterByJob": "Filter Code by earlier job {{jobId}}",
     "diff": "Diff",
-    "openSpec": "Open spec #{{ticketId}}",
-    "specChip": "spec #{{ticketId}}",
-    "loadingDiff": "Loading diff...",
+    "openSpec": "Open Spec #{{ticketId}}",
+    "specChip": "Spec #{{ticketId}}",
+    "loadingDiff": "Loading diff…",
     "diffUnavailable": "Diff unavailable for this earlier change: it was recorded before Specrails stored patches."
   },
   "tree": {
@@ -130,8 +130,8 @@
     "folderTouched_one": "{{count}} AI-touched file below this folder",
     "folderTouched_other": "{{count}} AI-touched files below this folder",
     "jobTitle": "Earlier job {{jobId}}",
-    "createdBySpec": "Created while implementing spec #{{id}}",
-    "modifiedBySpec": "Modified while implementing spec #{{id}}",
+    "createdBySpec": "Created while building Spec #{{id}}",
+    "modifiedBySpec": "Modified while building Spec #{{id}}",
     "latestTitleCreated": "The latest recorded AI change added this file",
     "latestTitleModified": "The latest recorded AI change modified this file",
     "latestTitleDeleted": "The latest recorded AI change deleted this file",
@@ -142,7 +142,7 @@
     "loadFailed": "Failed to load the code viewer."
   },
   "ticketFiles": {
-    "title": "Files touched by this spec",
+    "title": "Files touched by this Spec",
     "jobTitle": "Earlier job {{jobId}}",
     "loading": "Loading recorded files…",
     "loadFailed": "Could not load recorded files.",

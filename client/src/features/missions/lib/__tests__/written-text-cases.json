@@ -1,0 +1,799 @@
+{
+ "paintable": [
+  {
+   "text": "Hello",
+   "painted": "Hello"
+  },
+  {
+   "text": "Hello **",
+   "painted": "Hello "
+  },
+  {
+   "text": "Hello **bo",
+   "painted": "Hello **bo**"
+  },
+  {
+   "text": "Hello **bold** and",
+   "painted": "Hello **bold** and"
+  },
+  {
+   "text": "Hello **bold*",
+   "painted": "Hello **bold**"
+  },
+  {
+   "text": "Hello **bold *both",
+   "painted": "Hello **bold *both***"
+  },
+  {
+   "text": "Hello *it",
+   "painted": "Hello *it*"
+  },
+  {
+   "text": "Hello *it ",
+   "painted": "Hello *it* "
+  },
+  {
+   "text": "Hello __st",
+   "painted": "Hello __st__"
+  },
+  {
+   "text": "Hello ~~ol",
+   "painted": "Hello ~~ol~~"
+  },
+  {
+   "text": "Hello ~",
+   "painted": "Hello "
+  },
+  {
+   "text": "2 * 3 = 6",
+   "painted": "2 * 3 = 6"
+  },
+  {
+   "text": "snake_case_na",
+   "painted": "snake_case_na"
+  },
+  {
+   "text": "a \\*star",
+   "painted": "a \\*star"
+  },
+  {
+   "text": "a \\",
+   "painted": "a "
+  },
+  {
+   "text": "Run `",
+   "painted": "Run "
+  },
+  {
+   "text": "Run `npm te",
+   "painted": "Run `npm te`"
+  },
+  {
+   "text": "Run `npm test`",
+   "painted": "Run `npm test`"
+  },
+  {
+   "text": "Run ``a ` ",
+   "painted": "Run ``a``"
+  },
+  {
+   "text": "**Run `npm te",
+   "painted": "**Run `npm te`**"
+  },
+  {
+   "text": "See [the gu",
+   "painted": "See "
+  },
+  {
+   "text": "See [the guide]",
+   "painted": "See "
+  },
+  {
+   "text": "See [the guide](",
+   "painted": "See "
+  },
+  {
+   "text": "See [the guide](/repo/docs/gu",
+   "painted": "See [the guide]()"
+  },
+  {
+   "text": "See [the guide](docs/guide.md",
+   "painted": "See [the guide]()"
+  },
+  {
+   "text": "See [the guide](https://exa",
+   "painted": "See "
+  },
+  {
+   "text": "See [the guide](https://example.com/do",
+   "painted": "See [the guide]()"
+  },
+  {
+   "text": "See [the guide](https://example.com/docs \"How it w",
+   "painted": "See [the guide]()"
+  },
+  {
+   "text": "See [the change](https://github.com/acme/app/pu",
+   "painted": "See "
+  },
+  {
+   "text": "See [`guide.md`](docs/gu",
+   "painted": "See [`guide.md`]()"
+  },
+  {
+   "text": "- [1. Start](#1-st",
+   "painted": "- [1. Start]()"
+  },
+  {
+   "text": "**See [the guide](docs/gu",
+   "painted": "**See [the guide]()**"
+  },
+  {
+   "text": "See [the guide](https://example.com)",
+   "painted": "See [the guide](https://example.com)"
+  },
+  {
+   "text": "See [Go](https://example.com/Go_(gam",
+   "painted": "See [Go]()"
+  },
+  {
+   "text": "See [Go](https://example.com/Go_(game)",
+   "painted": "See [Go]()"
+  },
+  {
+   "text": "See [Go](https://example.com/Go_(game))",
+   "painted": "See [Go](https://example.com/Go_(game))"
+  },
+  {
+   "text": "See item[2](the",
+   "painted": "See item"
+  },
+  {
+   "text": "See item[2](the second o",
+   "painted": "See item[2](the second o"
+  },
+  {
+   "text": "See [1, 2] and",
+   "painted": "See [1, 2] and"
+  },
+  {
+   "text": "See ![pic](https://exa",
+   "painted": "See "
+  },
+  {
+   "text": "**See [the gu",
+   "painted": "**See** "
+  },
+  {
+   "text": "#",
+   "painted": ""
+  },
+  {
+   "text": "## ",
+   "painted": ""
+  },
+  {
+   "text": "## Tit",
+   "painted": "## Tit"
+  },
+  {
+   "text": "Done.\n-",
+   "painted": "Done.\n"
+  },
+  {
+   "text": "Done.\n---",
+   "painted": "Done.\n"
+  },
+  {
+   "text": "Done.\n- o",
+   "painted": "Done.\n- o"
+  },
+  {
+   "text": "- [ ",
+   "painted": ""
+  },
+  {
+   "text": "- [ ] on",
+   "painted": "- [ ] on"
+  },
+  {
+   "text": "1",
+   "painted": ""
+  },
+  {
+   "text": "1.",
+   "painted": ""
+  },
+  {
+   "text": "1. o",
+   "painted": "1. o"
+  },
+  {
+   "text": "In 2026",
+   "painted": "In 2026"
+  },
+  {
+   "text": ">",
+   "painted": ""
+  },
+  {
+   "text": "> quo",
+   "painted": "> quo"
+  },
+  {
+   "text": "Look:\n\n| Step | Ti",
+   "painted": "Look:\n\n"
+  },
+  {
+   "text": "Look:\n\n| Step | Time |\n",
+   "painted": "Look:\n\n"
+  },
+  {
+   "text": "Look:\n\n| Step | Time |\n| --",
+   "painted": "Look:\n\n"
+  },
+  {
+   "text": "Look:\n\n| Step | Time |\n| --- | --- |\n",
+   "painted": "Look:\n\n| Step | Time |\n| --- | --- |\n"
+  },
+  {
+   "text": "Look:\n\n| Step | Time |\n| --- | --- |\n| Read | 4",
+   "painted": "Look:\n\n| Step | Time |\n| --- | --- |\n"
+  },
+  {
+   "text": "Look:\n\n| Step | Time |\n| --- | --- |\n| Read | 4 s |\n",
+   "painted": "Look:\n\n| Step | Time |\n| --- | --- |\n| Read | 4 s |\n"
+  },
+  {
+   "text": "| not a table\nnext li",
+   "painted": ""
+  },
+  {
+   "text": "Code:\n\n``",
+   "painted": "Code:\n\n"
+  },
+  {
+   "text": "Code:\n\n```t",
+   "painted": "Code:\n\n"
+  },
+  {
+   "text": "Code:\n\n```ts\n",
+   "painted": "Code:\n\n```ts\n"
+  },
+  {
+   "text": "Code:\n\n```ts\nconst a = `x",
+   "painted": "Code:\n\n```ts\nconst a = `x"
+  },
+  {
+   "text": "Code:\n\n```ts\nconst a = 1\n``",
+   "painted": "Code:\n\n```ts\nconst a = 1\n"
+  },
+  {
+   "text": "Code:\n\n```ts\nconst a = 1\n```",
+   "painted": "Code:\n\n```ts\nconst a = 1\n"
+  },
+  {
+   "text": "Code:\n\n```ts\nconst a = 1\n```\nThen **no",
+   "painted": "Code:\n\n```ts\nconst a = 1\n```\nThen **no**"
+  },
+  {
+   "text": "One\n\nTwo **thr",
+   "painted": "One\n\nTwo **thr**"
+  },
+  {
+   "text": "最後に、**注",
+   "painted": "最後に、**注**"
+  },
+  {
+   "text": "最後に、**注文**の",
+   "painted": "最後に、**注文**の"
+  },
+  {
+   "text": "支払いは`pay",
+   "painted": "支払いは`pay`"
+  }
+ ],
+ "visibleEnd": [
+  {
+   "text": "One two three",
+   "position": 5,
+   "from": 0,
+   "end": 4
+  },
+  {
+   "text": "One two three",
+   "position": 7,
+   "from": 0,
+   "end": 7
+  },
+  {
+   "text": "One two three",
+   "position": 13,
+   "from": 0,
+   "end": 13
+  },
+  {
+   "text": "One two three",
+   "position": 2,
+   "from": 0,
+   "end": 0
+  },
+  {
+   "text": "One two three",
+   "position": 5,
+   "from": 4,
+   "end": 4
+  },
+  {
+   "text": "Open https://example.com/a/very/long/address now",
+   "position": 20,
+   "from": 5,
+   "end": 5
+  },
+  {
+   "text": "Open https://example.com/a/very/long/address now",
+   "position": 36,
+   "from": 5,
+   "end": 36
+  },
+  {
+   "text": "最後に、注文の画面",
+   "position": 4,
+   "from": 0,
+   "end": 4
+  },
+  {
+   "text": "ok 👩‍💻 done",
+   "position": 5,
+   "from": 0,
+   "end": 3
+  },
+  {
+   "text": "ok 👍🏽 done",
+   "position": 5,
+   "from": 0,
+   "end": 3
+  },
+  {
+   "text": "cafés abiertos",
+   "position": 5,
+   "from": 0,
+   "end": 0
+  }
+ ],
+ "windowMs": [
+  {
+   "waiting": 0,
+   "ms": 200
+  },
+  {
+   "waiting": 100,
+   "ms": 200
+  },
+  {
+   "waiting": 560,
+   "ms": 560
+  },
+  {
+   "waiting": 1000,
+   "ms": 1000
+  },
+  {
+   "waiting": 1680,
+   "ms": 1000
+  },
+  {
+   "waiting": 5000,
+   "ms": 1000
+  }
+ ],
+ "timeline": [
+  {
+   "name": "a flow, 20 every 50 ms",
+   "arrivals": [
+    [
+     0,
+     20
+    ],
+    [
+     50,
+     40
+    ],
+    [
+     100,
+     60
+    ],
+    [
+     150,
+     80
+    ],
+    [
+     200,
+     100
+    ],
+    [
+     250,
+     120
+    ],
+    [
+     300,
+     140
+    ],
+    [
+     350,
+     160
+    ],
+    [
+     400,
+     180
+    ],
+    [
+     450,
+     200
+    ],
+    [
+     500,
+     220
+    ],
+    [
+     550,
+     240
+    ],
+    [
+     600,
+     260
+    ],
+    [
+     650,
+     280
+    ],
+    [
+     700,
+     300
+    ],
+    [
+     750,
+     320
+    ],
+    [
+     800,
+     340
+    ],
+    [
+     850,
+     360
+    ],
+    [
+     900,
+     380
+    ],
+    [
+     950,
+     400
+    ]
+   ],
+   "positionAt": [
+    [
+     0,
+     0
+    ],
+    [
+     100,
+     14
+    ],
+    [
+     200,
+     39
+    ],
+    [
+     300,
+     71
+    ],
+    [
+     400,
+     106
+    ],
+    [
+     500,
+     143
+    ],
+    [
+     600,
+     182
+    ],
+    [
+     700,
+     221
+    ],
+    [
+     800,
+     261
+    ],
+    [
+     900,
+     300
+    ],
+    [
+     1000,
+     340
+    ],
+    [
+     1100,
+     380
+    ],
+    [
+     1200,
+     400
+    ]
+   ]
+  },
+  {
+   "name": "an answer of 900 given whole",
+   "arrivals": [
+    [
+     0,
+     900
+    ]
+   ],
+   "positionAt": [
+    [
+     0,
+     0
+    ],
+    [
+     100,
+     100
+    ],
+    [
+     200,
+     200
+    ],
+    [
+     300,
+     300
+    ],
+    [
+     400,
+     400
+    ],
+    [
+     500,
+     500
+    ],
+    [
+     600,
+     600
+    ],
+    [
+     700,
+     700
+    ],
+    [
+     800,
+     800
+    ],
+    [
+     900,
+     900
+    ],
+    [
+     1000,
+     900
+    ],
+    [
+     1100,
+     900
+    ],
+    [
+     1200,
+     900
+    ]
+   ]
+  },
+  {
+   "name": "a lump of 2,000",
+   "arrivals": [
+    [
+     0,
+     2000
+    ]
+   ],
+   "positionAt": [
+    [
+     0,
+     0
+    ],
+    [
+     100,
+     200
+    ],
+    [
+     200,
+     400
+    ],
+    [
+     300,
+     600
+    ],
+    [
+     400,
+     800
+    ],
+    [
+     500,
+     1000
+    ],
+    [
+     600,
+     1200
+    ],
+    [
+     700,
+     1400
+    ],
+    [
+     800,
+     1600
+    ],
+    [
+     900,
+     1800
+    ],
+    [
+     1000,
+     2000
+    ],
+    [
+     1100,
+     2000
+    ],
+    [
+     1200,
+     2000
+    ]
+   ]
+  },
+  {
+   "name": "three words",
+   "arrivals": [
+    [
+     0,
+     12
+    ]
+   ],
+   "positionAt": [
+    [
+     0,
+     0
+    ],
+    [
+     100,
+     6
+    ],
+    [
+     200,
+     12
+    ],
+    [
+     300,
+     12
+    ],
+    [
+     400,
+     12
+    ],
+    [
+     500,
+     12
+    ],
+    [
+     600,
+     12
+    ],
+    [
+     700,
+     12
+    ],
+    [
+     800,
+     12
+    ],
+    [
+     900,
+     12
+    ],
+    [
+     1000,
+     12
+    ],
+    [
+     1100,
+     12
+    ],
+    [
+     1200,
+     12
+    ]
+   ]
+  },
+  {
+   "name": "a lump and then a flow",
+   "arrivals": [
+    [
+     0,
+     1000
+    ],
+    [
+     50,
+     1020
+    ],
+    [
+     100,
+     1040
+    ],
+    [
+     150,
+     1060
+    ],
+    [
+     200,
+     1080
+    ]
+   ],
+   "positionAt": [
+    [
+     0,
+     0
+    ],
+    [
+     100,
+     100
+    ],
+    [
+     200,
+     200
+    ],
+    [
+     300,
+     300
+    ],
+    [
+     400,
+     400
+    ],
+    [
+     500,
+     500
+    ],
+    [
+     600,
+     600
+    ],
+    [
+     700,
+     700
+    ],
+    [
+     800,
+     800
+    ],
+    [
+     900,
+     900
+    ],
+    [
+     1000,
+     1000
+    ],
+    [
+     1100,
+     1080
+    ],
+    [
+     1200,
+     1080
+    ]
+   ]
+  }
+ ]
+}

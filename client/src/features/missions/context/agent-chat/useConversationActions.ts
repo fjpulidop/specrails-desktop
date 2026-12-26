@@ -46,7 +46,7 @@ export function useConversationActions(core: AgentChatCore, opts: {
   setFavoriteConversationIds: Dispatch<SetStateAction<ReadonlySet<string>>>
 }) {
   const {
-    windowsRef, secondaryWindow, editable, active, setActive, setMessages, metadataVersion, activeIdRef, activeRef,
+    windowsRef, secondaryWindow, editable, active, setActive, openMission, metadataVersion, activeIdRef,
     patchLive, archiveVersionsRef, conversationCacheRef, inflightConversationRef, viewVersionRef,
     conversationLoadEpochRef,
   } = core
@@ -60,8 +60,7 @@ export function useConversationActions(core: AgentChatCore, opts: {
   const startNewConversation = useCallback((projectId?: string | null) => {
     if (secondaryWindow || fixedConversationId) return
     markUserPlaceIntent()
-    setActive(null)
-    setMessages([])
+    openMission(null)
     setDraftPinnedProjectId(projectId ?? null)
     draftProviderChosenRef.current = false
     setDraftProvider(preferredProvider(usableProvidersRef.current))
@@ -77,8 +76,7 @@ export function useConversationActions(core: AgentChatCore, opts: {
     const pinnedProjectId = projectId !== undefined ? projectId : (active?.pinned_project_id ?? null)
     const created = await createAgentConversation({ pinnedProjectId })
     setConversations((c) => [created, ...c.filter((row) => row.id !== created.id)])
-    setActive(created)
-    setMessages([])
+    openMission(created)
   }, [active, secondaryWindow, fixedConversationId])
 
   const selectConversation = useCallback(async (id: string, options?: { windowRestore?: boolean; signal?: AbortSignal; placeRestore?: boolean }) => {
@@ -139,10 +137,7 @@ export function useConversationActions(core: AgentChatCore, opts: {
         }
       }
       if (activeIdRef.current === id) {
-        activeRef.current = null
-        activeIdRef.current = null
-        setActive(null)
-        setMessages([])
+        openMission(null)
         if (neighbor) {
           try {
             await selectConversation(neighbor.id)
@@ -175,7 +170,8 @@ export function useConversationActions(core: AgentChatCore, opts: {
     pushUndo({
       projectId: deleted?.pinned_project_id ?? activeProjectId,
       label: i18n.t('undo:missionDeleted', { title: deleted?.title?.trim() || i18n.t('undo:missionUntitled') }),
-      recoverableDays: TRASH_RETENTION_DAYS,
+      // Recently deleted is a list of a project: a mission without one is in none.
+      recoverableDays: deleted?.pinned_project_id ? TRASH_RETENTION_DAYS : undefined,
       undo: async () => {
         applyArchiveConversation(await restoreAgentConversation(id))
         await refreshConversations()
@@ -191,10 +187,7 @@ export function useConversationActions(core: AgentChatCore, opts: {
       return next
     })
     patchLive(id, () => null)
-    if (activeIdRef.current === id) {
-      setActive(null)
-      setMessages([])
-    }
+    if (activeIdRef.current === id) openMission(null)
   }, [patchLive, pushUndo, activeProjectId, active, refreshConversations, applyArchiveConversation])
 
   /** Rename a conversation. Optimistic: the title updates locally immediately and

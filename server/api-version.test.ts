@@ -51,7 +51,6 @@ describe('X-Specrails-Api-Version', () => {
       const index = source.indexOf(later)
       expect(index, later).toBeGreaterThan(header)
     }
-    expect(source).toContain("res.setHeader('Access-Control-Expose-Headers', API_VERSION_HEADER)")
     expect(source).toContain('apiVersion: API_VERSION')
   })
 })

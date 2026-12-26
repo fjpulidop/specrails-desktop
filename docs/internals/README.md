@@ -23,6 +23,7 @@ Start with [the modular architecture decision](modular-architecture.md), [the ar
 | [agent-sessions.md](agent-sessions.md) | Core resident agent sessions in Desktop: one host per scope, the runner, projection, rebuild, sub-agents |
 | [core-runtime-updates.md](core-runtime-updates.md) | How Desktop finds, checks and updates Core |
 | [mission-read-only-policy.md](mission-read-only-policy.md) | Read-only mission agents per provider, and what changes while a Spec is being built |
+| [cloud-profiles-security.md](cloud-profiles-security.md) | Cloud profiles: who trusts whom, what holds it and what it does not defend against |
 | [agent-policy-and-continuity.md](agent-policy-and-continuity.md) | The in-turn Claude `PreToolUse` policy hook and continuity across restarts |
 | [user-environment.md](user-environment.md) | The person's own Claude Code and Codex setup in Specrails sessions |
 | [agent-actions-audit.md](agent-actions-audit.md) | The per-project log of what agents read, wrote, ran and called |

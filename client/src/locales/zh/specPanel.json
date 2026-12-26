@@ -12,8 +12,10 @@
   },
   "standing": {
     "queued": "等待开始",
+    "starting": "正在开始",
     "working": "独自工作中",
     "delivering": "交付中",
+    "ready": "可以交付",
     "paused-quota": "已暂停：用量上限",
     "paused-network": "已暂停：无连接",
     "paused-limit": "已暂停：支出上限",
@@ -38,93 +40,252 @@
     "criteria": "标准",
     "constraints": "约束",
     "outOfScope": "不在范围内",
-    "questions": "待解决的问题"
+    "careful": "需要注意",
+    "found": "在项目中找到的"
   },
   "strip": {
     "label": "Spec",
     "labelIntent": "Intent",
     "branchLabel": "Spec 分支",
     "intentEmpty": "正在定义 Intent",
-    "intent_one": "含 {{count}} 条标准的 Intent",
-    "intent_other": "含 {{count}} 条标准的 Intent",
-    "intentPending_one": "保存前还差 {{count}} 项",
-    "intentPending_other": "保存前还差 {{count}} 项",
-    "intentReady": "可以保存",
+    "wentOn": "在另一个任务中继续",
     "building": "正在与你一起构建",
     "task": {
       "amendment": "代理请求修订一条标准",
       "deliver": "可以交付：等待你同意",
       "findings": "评审次数已用完，仍有阻塞性发现",
       "stopped": "Spec 已停止",
-      "redeliver": "交付后的工作等待发布"
+      "abandoned": "已没有电脑在构建：你可以在这里继续",
+      "redeliver": "交付后的工作等待再次交付",
+      "fill-in": "还有只能由你提供的内容未填写"
     }
   },
   "intent": {
-    "heading": "Intent",
-    "criteriaHint": "每一条都应是任何人看了都能回答“是”或“否”的事。",
     "criterionLabel": "标准 {{id}}",
     "kindLabel": "谁能判定 {{id}} 已满足",
-    "accept": "接受",
-    "accepted": "已接受",
-    "acceptAll_one": "接受待处理的 {{count}} 条",
-    "acceptAll_other": "接受待处理的 {{count}} 条",
-    "wordedByAgent": "由代理撰写",
     "addCriterion": "添加一条标准",
     "removeCriterion": "移除 {{id}}",
-    "onePerLine": "每行一项",
-    "questionsHint": "逐一回答，或交给代理。",
-    "answerLabel": "回答：{{question}}",
-    "delegate": "交给代理",
     "delegated": "已交给代理：它会做出决定并记录原因。",
-    "readerHeading": "新读者标出的内容",
-    "gapsHeading": "保存前还需处理",
-    "readyUnread": "什么都不缺。保存时会先交给一位没看过这段对话的新读者阅读。",
-    "readyChanged": "什么都不缺。保存时会先让新读者阅读上次阅读之后的改动。",
-    "readyRead": "什么都不缺，并且已有新读者读过。",
-    "check": "让新读者检查",
-    "checking": "阅读中…",
-    "save": "保存为 Spec",
-    "saving": "保存中…",
     "placeholder": {
       "title": "用一行为它命名",
       "problem": "为什么值得做",
       "outcome": "完成后什么会成立",
-      "criterion": "完成后可以观察到的事",
-      "answer": "你的回答",
-      "constraints": "必须遵守的：技术、兼容性、风格",
-      "outOfScope": "不能碰的东西"
-    },
-    "mark": {
-      "label": "读者的标记",
-      "suggestion": "建议：",
-      "useSuggestion": "采用建议",
-      "addAsCriterion": "添加为标准",
-      "dismiss": "这样就好",
-      "answerPlaceholder": "你的回答…",
-      "delegate": "交给代理"
+      "criterion": "完成后可以观察到的事"
     },
     "gap": {
       "title": "没有标题。",
       "problem": "没有说明它解决什么问题。",
       "outcome": "没有说明完成后什么会成立。",
       "criteria": "至少需要一条标准。",
-      "acceptance_one": "{{ids}} 由代理撰写，等待你接受。",
-      "acceptance_other": "{{ids}} 由代理撰写，等待你接受。",
-      "questions_one": "{{count}} 个待解决的问题既未回答，也未交给代理。",
-      "questions_other": "{{count}} 个待解决的问题既未回答，也未交给代理。",
-      "marks_one": "{{count}} 条读者的标记既未解决，也未忽略。",
-      "marks_other": "{{count}} 条读者的标记既未解决，也未忽略。",
       "repositories": "没有说明其工作会修改哪些仓库。"
     }
   },
+  "card": {
+    "state": {
+      "looking": "代理正在查看项目",
+      "reading": "自动检查正在以全新的眼光阅读",
+      "settling": "自动检查：代理正在处理发现的问题",
+      "writingIn": "代理正在写入你的选择带来的改动",
+      "ready": "已就绪。自动检查已读过",
+      "asks_one": "有 1 个问题等你回答",
+      "asks_other": "有 {{count}} 个问题等你回答",
+      "unread": "自动检查还没有读过，会先读一遍",
+      "changed": "自动检查读过之后又有改动，会先读改动的部分",
+      "failed": "自动检查没能读取",
+      "failedWhy": "这与你的操作无关。{{reason}}",
+      "why": {
+        "quota": "提供商的用量上限已用完。",
+        "network": "无法连接到提供商。",
+        "provider": "提供商的服务出现故障。",
+        "signin": "提供商要求你登录。"
+      },
+      "again": "{{reason}}你的同意仍然有效。下次重试：{{time}}。读完后会自动继续。",
+      "incomplete": "还不完整",
+      "notLooked": "撰写时没有查看项目"
+    },
+    "retry": "重试",
+    "notSaved": "这里尚未保存",
+    "saysNow": "现在写的是：{{text}}",
+    "small": {
+      "name": "小改动",
+      "full": "按普通改动处理",
+      "back": "按小改动处理"
+    },
+    "questions": "由你决定",
+    "recommended": "推荐",
+    "other": "其他…",
+    "youDecide": "让代理决定",
+    "answerFirst": "先回答这个",
+    "answerTo": "你对以下问题的回答：{{question}}",
+    "yourAnswer": "你的回答",
+    "criteria": "完成之后",
+    "shown": "如何确认：{{how}}",
+    "shownLabel": "如何确认：",
+    "shownOf": "如何确认 {{id}}",
+    "shownPlaceholder": "你会做什么，会看到什么",
+    "before": "之前写的是：{{text}}",
+    "renamed": "之前的名称：{{text}}",
+    "fromRecommended": "来自推荐的回答",
+    "takesOut": "这样会去掉：{{text}}",
+    "takesOutMany_one": "这样会去掉 {{count}} 项",
+    "takesOutMany_other": "这样会去掉 {{count}} 项",
+    "decisions": "你不说的话，我会这样做",
+    "mine_one": "我做的 {{count}} 个决定",
+    "mine_other": "我做的 {{count}} 个决定",
+    "why": "原因",
+    "instead": "改为：{{text}}",
+    "insteadOf": "你想把这一条改成什么：{{text}}",
+    "whatInstead": "你想改成什么",
+    "asYouAsked": "按你的要求",
+    "turned": "原来是：{{text}}",
+    "back": "恢复原样",
+    "decidedLater": "我在构建时决定",
+    "seeing": "如何看到效果：{{how}}",
+    "later": "之后要做的事",
+    "defineLater": "把这些也定义好",
+    "laterAsked": "把这些也定义好：",
+    "laterWriting": "正在写成计划的后续步骤。这期间你可以先接受已有的内容。",
+    "laterNotWritten": "没能写完。",
+    "laterStopped": "没有写：它的代理被停止了。",
+    "laterUnfinished": "还没有全部写完。代理的说明在对话里。",
+    "restWriting": "正在写后续步骤。",
+    "base": {
+      "behind_one": "你的文件夹比 {{ref}} 落后 {{count}} 个提交。这里按 {{ref}} 现在的内容定义，构建也从那里开始。",
+      "behind_other": "你的文件夹比 {{ref}} 落后 {{count}} 个提交。这里按 {{ref}} 现在的内容定义，构建也从那里开始。",
+      "ahead_one": "你的文件夹有 {{count}} 个提交不在 {{ref}} 中：构建不会包含它。",
+      "ahead_other": "你的文件夹有 {{count}} 个提交不在 {{ref}} 中：构建不会包含它们。"
+    },
+    "sketch": "草图",
+    "sketchLarge": "放大查看",
+    "sketchUnread": "有一张展示效果的草图，但没能显示出来",
+    "careful": "注意：{{text}}",
+    "carefulAbove_one": "上方有 1 处需要注意",
+    "carefulAbove_other": "上方有 {{count}} 处需要注意",
+    "fresh": {
+      "new": "新增",
+      "changed": "已改动"
+    },
+    "details": "详情",
+    "outOfScope": "这次不做的",
+    "constraints": "必须遵守的",
+    "found": "我找到的",
+    "foundParts": {
+      "places": "要改动的位置",
+      "today": "现在是怎样运作的",
+      "reuse": "已经有、可以直接用的",
+      "commands": "如何检查",
+      "discarded": "看过后排除的"
+    },
+    "check": {
+      "settled_one": "自动检查：已处理 1 项",
+      "settled_other": "自动检查：已处理 {{count}} 项",
+      "nothing": "自动检查：无需改动",
+      "nothingHint": "它通读了全文，没有想改的地方。",
+      "what": "自动检查是第二位读者。它知道你写了什么，但没有看过代理的回复。它会在开始构建之前，标出含糊或缺少的地方。",
+      "open_one": "自动检查：还有 1 处想改",
+      "open_other": "自动检查：还有 {{count}} 处想改",
+      "after": "在最后一次阅读之后改写",
+      "run": "运行自动检查并保存",
+      "about": "关于：{{text}}",
+      "suggests": "它建议：{{text}}",
+      "with": "处理方式：{{text}}",
+      "reworded": "已通过修改 Intent 处理",
+      "left": "你选择保持原样",
+      "toBuilder": "代理会在构建时决定，并说明原因"
+    },
+    "useIt": "采用",
+    "fine": "这样就好",
+    "sortItOut": "让代理处理",
+    "sent": "已发给代理",
+    "unplaced": {
+      "title": "你写了这些，但所针对的内容已经不在了",
+      "late": "你写了这些，但它不在 Spec 里",
+      "where": "你写的内容在上方：它所针对的部分已经不在了",
+      "send": "发给代理",
+      "message": "放进你的消息",
+      "drop": "丢弃"
+    },
+    "agree": {
+      "live": "立即构建",
+      "alone": "让它独自构建",
+      "save": "仅保存",
+      "plan": "构建整个计划",
+      "inTurn": "轮到它时构建",
+      "whenRead": "读完就执行",
+      "whenAnswered": "回答完就执行",
+      "whileWriting": "等你写完就开始。改变主意就再按一次",
+      "kept": "改变主意就再按一次",
+      "given": "你已经同意了：回答这个就会继续。改变主意就再按一次",
+      "recommended_one": "采用 1 个推荐的回答",
+      "recommended_other": "采用 {{count}} 个推荐的回答"
+    },
+    "ways": {
+      "live": "和你一起：遇到要决定的事，代理会问你，你说可以才交付。",
+      "alone": "放到 Rail 上：遇到要决定的事由代理决定，写下原因，并自行交付。",
+      "plan": "从第 {{step}} 步开始，在这里和你一起。后面的步骤自行进行。"
+    },
+    "off": {
+      "autoCheck": "自动检查正在处理，结束后会保存",
+      "notSaved": "你写的内容还有没保存的",
+      "asks_one": "还有 1 个问题等你回答",
+      "asks_other": "还有 {{count}} 个问题等你回答",
+      "needsGit": "要构建它，这个项目需要一个 Git 仓库。请在项目设置中添加",
+      "noCommits": "{{names}} 中还没有任何提交，而构建要从一次提交开始。",
+      "leftOut": "空提交不包含文件夹里的文件：如果代理需要它们，请自行提交。",
+      "commit": "创建首个提交",
+      "commitEmpty": "创建空提交",
+      "building": "这个任务正在构建 #{{id}}：先交付它，或让这个独自构建"
+    },
+    "limits": "上限…",
+    "marksLeft_one": "自动检查还有 1 处想改。再按一次即按现状继续",
+    "marksLeft_other": "自动检查还有 {{count}} 处想改。再按一次即按现状继续",
+    "changedSince": "它刚刚有改动。继续之前请再读一遍",
+    "news_one": "有 1 处新增或改动不在视野内",
+    "news_other": "有 {{count}} 处新增或改动不在视野内",
+    "notWritten": "你上次的改动没有保存。继续之前请先看一下",
+    "takenOut": "有内容被移除了。继续之前请再读一遍",
+    "notice": {
+      "changed": "一个 Intent 在阅读期间有改动",
+      "needsYou": "一个 Intent 需要你处理后才能继续"
+    },
+    "undo": "撤销",
+    "undoLate": "已经在构建了。请停止构建，或在对话中提出改动。",
+    "undoKept": "开始构建时已经写入了一些内容",
+    "undoKeptIn": "保存在 {{places}}。",
+    "youSaid": "你说过：“{{words}}”",
+    "notStarted": "已保存，但未能启动：{{reason}}",
+    "noPlace": "所有 Rail 都在忙（{{running}}/{{most}}）。有空闲时就会启动",
+    "lapsed": {
+      "strip": "“{{action}}”没有继续执行",
+      "changed": "“{{action}}”没有继续执行：之后内容有改动。继续之前请再读一遍",
+      "marks_one": "“{{action}}”没有继续执行：自动检查还有 1 处想改。再按一次即按现状继续",
+      "marks_other": "“{{action}}”没有继续执行：自动检查还有 {{count}} 处想改。再按一次即按现状继续",
+      "asks": "“{{action}}”没有继续执行：有一个问题要问你。回答后再按一次",
+      "unread": "“{{action}}”没有继续执行：没能读取。再按一次会重新读取",
+      "decide": "“{{action}}”没有继续执行：开始之前还有事情要决定。再按一次就能看到",
+      "building": "“{{action}}”没有继续执行：这个任务正在构建另一个 Spec。请先交付那个，或让这个独自构建",
+      "refused": "“{{action}}”没有继续执行：{{reason}}"
+    },
+    "step": {
+      "name": "第 {{step}} 步",
+      "waits": "最后几条标准稍后再写：{{text}}",
+      "later_one": "后面的步骤有 {{count}} 个问题",
+      "later_other": "后面的步骤有 {{count}} 个问题",
+      "laterWait_one": "可以稍后再答",
+      "laterWait_other": "可以稍后再答",
+      "laterGo_one": "采用推荐的回答",
+      "laterGo_other": "采用推荐的回答",
+      "laterFirst_one": "独自构建时也会采用这个回答。再按一次即可继续",
+      "laterFirst_other": "独自构建时也会采用这些回答。再按一次即可继续"
+    },
+    "wentOn": "这个 Intent 在另一个任务中继续：请在那里阅读、修改并同意它。",
+    "planWentOn": "这个计划在另一个任务中继续，所有步骤都在那里。"
+  },
   "autoCheck": {
-    "name": "自动检查",
-    "explain": "接受标准，把问题交给代理，采用读者的建议，并反复阅读直到可以保存，然后保存。",
+    "explain": "它会采用推荐的回答，处理读者标出的问题，然后保存为 Spec。如果还剩下只有你能回答的问题，它会停下来问你。",
     "running": "自动检查 · 第 {{pass}} 轮，共 {{max}} 轮",
     "stop": "停止",
     "before": "之前",
-    "hint_one": "新读者正在阅读。目前已处理 {{count}} 项。编辑 Intent 会使其停止。",
-    "hint_other": "新读者正在阅读。目前已处理 {{count}} 项。编辑 Intent 会使其停止。",
     "passes_one": "自动检查 · {{count}} 轮",
     "passes_other": "自动检查 · {{count}} 轮",
     "end": {
@@ -159,6 +320,10 @@
       "verified": "已在当前内容上验证",
       "judgement": "由你判断",
       "retired": "已由 {{amendment}} 撤回"
+    },
+    "since": {
+      "added": "在你同意之后由代理添加",
+      "changed": "在你同意之后由代理改写"
     }
   },
   "amend": {
@@ -192,12 +357,16 @@
     "none": "没有：每条标准都已有证明、已验证并已评审。",
     "proof_one": "{{refs}} 尚无证明。",
     "proof_other": "{{refs}} 尚无证明。",
+    "notAccepted_one": "{{refs}} 的证明要运行一条在别处编写、尚未在这台电脑上接受的命令。",
+    "notAccepted_other": "{{refs}} 的证明要运行在别处编写、尚未在这台电脑上接受的命令。",
+    "seeCommands": "查看命令",
     "amendment_one": "{{refs}} 等待你的答复。",
     "amendment_other": "{{refs}} 等待你的答复。",
     "findings_one": "{{refs}} 是阻塞性的评审发现。",
     "findings_other": "{{refs}} 是阻塞性的评审发现。",
     "reviewNone": "尚未评审。",
     "reviewStale": "上次评审之后内容有变化。",
+    "onlyThere": "只有 {{computer}} 知道这份内容是否已验证和评审：工作在那台电脑上。",
     "verificationNone": "当前内容尚未验证。",
     "verificationFailed": "这份内容的上次验证未通过。"
   },
@@ -227,16 +396,36 @@
     "approved": "已批准。",
     "notApproved": "未批准。",
     "blocking": "阻塞",
+    "withHarm": "阻塞：{{harm}}",
+    "harm": {
+      "money": "有人会付错或收错金额",
+      "twice": "同一件事会发生两次",
+      "lost": "会丢失内容",
+      "shown": "有人会看到不属于自己的内容",
+      "stuck": "有人会卡住，无法继续",
+      "invented": "包含编造的现实信息"
+    },
     "note": "备注",
+    "quick": "很快就能修好",
+    "left": "保持原样：{{reason}}",
     "closed_one": "{{count}} 项发现已解决",
     "closed_other": "{{count}} 项发现已解决"
   },
   "decisions": {
     "heading": "决定与修订",
     "outsideSpec": "Spec 之外的修复",
+    "replaces": "取代 {{ids}}",
+    "replacedBy": "已被 {{id}} 取代",
+    "empty": "仍为空：由你填写",
+    "filledIn": "已填写",
     "by": {
       "agent": "代理",
       "person": "你"
+    },
+    "answer": {
+      "person": "你的回答",
+      "recommended": "推荐的回答",
+      "delegated": "交给代理"
     }
   },
   "rules": {
@@ -251,14 +440,17 @@
       "noProgress": "没有进展",
       "specrailsFailure": "Specrails 故障",
       "person": "你自己的决定",
-      "prClosed": "拉取请求已关闭"
+      "prClosed": "拉取请求已关闭",
+      "missionElsewhere": "它的任务在另一台电脑上",
+      "missionArchived": "它的任务已归档",
+      "cardDeleted": "它被删除了"
     },
     "hint": {
       "budget": "代理在这个 Spec 上最多可以工作多久、花费多少。等待用量上限或网络的时间不计入。",
       "budgetProject": "代理在每个 Spec 上最多可以工作多久、花费多少。等待用量上限或网络的时间不计入。",
       "machine": "严格：不用 sudo，不改系统配置，不盲目下载，不碰凭据。只为当前用户安装工具。",
       "keepTheBar": "绝不靠删除或停用测试、降低阈值来过关。测试本身有错就改正，并说明。",
-      "personOnly": "密钥、账号、付款、他人的权限。它会停下来说明需要什么，除非你已在这里交给它。",
+      "personOnly": "密钥、账户、付款、他人的权限。它会停下来说明需要什么，除非你已在这里交给它。",
       "noProgress": "同一个失败反复出现：先提醒它换个思路，然后停止。",
       "specrailsFailure": "Specrails 自身出故障时会重试，然后停止。绝不绕过。"
     },
@@ -280,6 +472,7 @@
       "time": "时间",
       "spend": "花费",
       "of": "{{used}} / {{limit}}",
+      "total": "你的所有电脑合计",
       "unknown": "未报告"
     },
     "summary": {
@@ -314,8 +507,24 @@
       "budget": "为此 Spec 设定的时间或花费已用完。它的工作保持原样。",
       "noProgress": "同一个失败反复出现，毫无进展。",
       "specrailsFailure": "Specrails 自身持续出故障。代理不会绕过它。",
-      "prClosed": "它的拉取请求在未合并的情况下被关闭，所以工作没有并入。重新启动以打开新的拉取请求，或将其丢弃。"
+      "prClosed": "它的拉取请求在未合并的情况下被关闭，所以工作没有并入。重新启动以打开新的拉取请求，或将其丢弃。",
+      "missionElsewhere": "另一台电脑正在继续它的任务，所以这里没有人在构建它。它的工作还在原处：先在这里继续该任务，或重新启动它，由新的任务来构建。",
+      "missionArchived": "它的任务已被归档或删除，所以没有人在构建它。它的工作还在原处：恢复该任务并重新启动它，或直接重新启动它，由新的任务来构建。",
+      "cardDeleted": "它在构建过程中被删除。它的工作还在原处：重新启动以继续，或将其丢弃。"
+    },
+    "agent": {
+      "signin": "它的代理无法工作：你的 AI 提供商要求你登录。登录后重新启动它即可；它的工作还在原处。",
+      "notStarted": "它的代理根本没能启动：你的 AI 提供商的程序在这台电脑上无法运行。请检查是否已安装并能打开，然后重新启动它。",
+      "silent": "它的代理每次都没说什么也没做什么就结束了。它的工作还在原处：重新启动它，或实时接手。",
+      "failed": "它的代理每次还没做任何事就失败了。它给出的信息是：“{{reason}}”"
     }
+  },
+  "stopBuild": {
+    "action": "停止构建…",
+    "title": "停止构建？",
+    "body": "它的代理会被中断。已完成的工作会保留，你以后可以从那里继续。",
+    "confirm": "停止",
+    "reason": "是你停止了它。"
   },
   "log": {
     "heading": "监督者做了什么",
@@ -329,8 +538,10 @@
     "woken-conflict": "拉取请求已无法干净合并：它唤醒代理来解决。",
     "stopped": "它停止了工作。",
     "finished": "已交付且检查通过：这条 Rail 结束了。",
+    "finished-unchecked": "已交付，没有需要等待的检查：这条 Rail 结束了。",
     "ended-budget": "交付后上限用完：这条 Rail 结束，交付保留。",
     "ended-failure": "交付后 Specrails 自身持续出故障：这条 Rail 结束，交付保留。",
+    "ended-mission": "拉取请求的检查失败，而它的任务不在这里或已归档，没有人能修复：这条 Rail 结束，交付保留。",
     "waiting-quota": "正在等待提供商的用量上限重置。",
     "waiting-network": "正在等待连接恢复。",
     "waiting-limit": "正在等待支出上限重置或提高。",
@@ -350,9 +561,10 @@
     },
     "deliver": {
       "ready": "全部通过。要交付吗？",
-      "detail": "每条标准都已有证明，检查通过，评审也已批准。交付会提交这份工作，并开启一个草稿拉取请求。",
+      "detail": "每条标准都已有证明，检查通过，评审也已批准。交付会提交这份工作；如果仓库有远程仓库，还会开启一个草稿拉取请求。",
       "action": "交付"
     },
+    "seeAt": "可在此查看：",
     "findings": {
       "title_one": "评审次数已用完，{{ids}} 仍在阻塞。",
       "title_other": "评审次数已用完，{{ids}} 仍在阻塞。",
@@ -367,33 +579,50 @@
       "discard": "丢弃"
     },
     "redeliver": {
-      "ready": "交付之后有尚未进入拉取请求的工作。",
-      "detail": "再次交付会验证它，让评审查看新增内容，并把它加入同一个拉取请求。",
+      "ready": "交付之后有尚未包含在交付中的工作。",
+      "detail": "再次交付会验证它，让评审查看新增内容，并把它加入已交付的内容。",
       "action": "再次交付"
+    },
+    "fillIn": {
+      "action": "已填写",
+      "detail": "只有你能提供。在其他人看到之前，请告诉它的代理，或自己填写。"
     }
   },
   "deliver": {
     "delivering": "交付中… {{elapsed}}",
     "done": "已交付。",
-    "notDelivered": "未交付"
+    "notDelivered": "未交付",
+    "why": {
+      "asked-since_one": "{{refs}} 在检查期间被新增或修改，还需要构建并证明。",
+      "asked-since_other": "{{refs}} 在检查期间被新增或修改，还需要构建并证明。",
+      "not-shown_one": "运行的内容未能证明 {{refs}} 已满足。",
+      "not-shown_other": "运行的内容未能证明 {{refs}} 已满足。",
+      "checks-fail": "这次改动导致有内容未通过。上次验证中写明了是哪些。",
+      "cannot-run": "检查无法运行：这台电脑上缺少某些东西。上次验证中写明了缺什么。",
+      "not-finished": "检查没有完成。",
+      "changed-meanwhile": "工作内容在检查期间发生了变化。等没有人再写入时，请再次交付。",
+      "remarks_one": "评审已批准。{{refs}} 很快就能修好，代理会在交付前处理。",
+      "remarks_other": "评审已批准。{{refs}} 很快就能修好，代理会在交付前处理。"
+    }
   },
   "delivery": {
     "pullRequest": "拉取请求",
     "pullRequestN": "拉取请求 {{number}}",
     "local": "此仓库没有远程仓库：工作已提交到分支 {{branch}}。",
+    "localIn": "{{repositories}} 没有远程仓库：工作已提交到分支 {{branch}}。",
     "withOpenFindings": "交付时仍有阻塞性的评审发现。",
     "unreviewedChanges": "上次评审之后又做了一些更改。"
   },
   "build": {
     "prompt": "已保存。与代理一起构建，或让代理独自构建。",
-    "live": "实时构建",
-    "alone": "在 Rail 上启动…"
+    "live": "立即构建",
+    "alone": "让它独自构建…"
   },
   "launch": {
     "moreRules": "更多规则",
     "forProject": "此项目之后的 Spec 也使用这些规则",
     "title": {
-      "launch": "在 Rail 上启动",
+      "launch": "让它在 Rail 上独自构建",
       "relaunch": "放宽后重新启动",
       "rules": "此 Spec 的规则"
     },
@@ -408,20 +637,35 @@
       "rules": "保存规则"
     }
   },
+  "commands": {
+    "heading": "在别处编写的命令",
+    "launchAccepts": "在这里构建会在这台电脑上运行这些命令。启动即表示接受。",
+    "ask": "在这里构建会在这台电脑上运行这些命令。接受前请先阅读。不接受时，将运行上次接受的检查，本应由这些命令证明的内容仍未得到证明。",
+    "review": "它们来自你的另一台电脑或手机，在你接受之前不会在这里运行。",
+    "accept": "接受",
+    "acceptAndBuild": "接受并构建",
+    "buildWithout": "不接受，直接构建",
+    "proof": "#{{spec}} 中 {{criterion}} 的证明",
+    "verification": "验证命令",
+    "setup": "环境准备命令",
+    "phone": "在手机上编写",
+    "anotherComputer": "另一台电脑"
+  },
   "actions": {
     "more": "更多操作",
     "openConversation": "打开它的对话",
+    "openMission": "打开任务",
     "rules": "更改它的规则",
     "rulesHint": "此 Spec 在 Rail 上的上限和其他规则。",
     "close": "关闭它",
     "closeHint": "它的工作已集成：之后不会再有任何变化。",
     "takeBack": "撤回交付",
-    "takeBackHint": "关闭它的拉取请求。工作保留，Spec 停止并等待。",
+    "takeBackHint": "关闭它的拉取请求（如果有）。工作保留，Spec 停止并等待。",
     "restore": "恢复"
   },
   "takeBack": {
     "confirmTitle": "撤回交付？",
-    "confirmBody": "它的拉取请求会被关闭。工作保持原样，Spec 停止并等待你重新接手。",
+    "confirmBody": "它的拉取请求（如果有）会被关闭。工作保持原样，Spec 停止并等待你重新接手。",
     "reason": "原因",
     "reasonPlaceholder": "为什么撤回"
   },
@@ -432,16 +676,17 @@
     "confirmBody": "它会从正在进行的工作列表中移除。它的工作保持原样，你可以恢复它。"
   },
   "rails": {
-    "title": "Rails",
+    "title": "Rail",
     "subtitle": "由代理独自构建的 Spec。",
     "notStarted": "尚未开始",
+    "step": "第 {{number}} 步，共 {{of}} 步：{{text}}",
     "summary_one": "{{count}} 条 Rail · {{working}} 条在工作，共 {{capacity}} 个名额",
     "summary_other": "{{count}} 条 Rail · {{working}} 条在工作，共 {{capacity}} 个名额",
     "empty": {
       "title": "还没有 Rail",
       "description": "已保存的 Spec 在 Rail 上启动后会显示在这里，代理独自构建期间可以看到它已工作的时间和花费。"
     },
-    "limitSpent": "轨道正在等待：{{detail}}"
+    "limitSpent": "Rail 正在等待：{{detail}}"
   },
   "board": {
     "stoppedBy": "已停止：{{rule}}",
@@ -454,11 +699,11 @@
   },
   "errors": {
     "refused": "无法完成此操作",
+    "tooLong": "太长了：最多 {{most}} 个字符",
     "limitSpent": "已用完一项支出上限",
     "specrailsFailed": "Specrails 自身出了故障。与你的操作无关。",
     "unreachable": "无法读取 Spec",
-    "readerMarks_one": "未保存：新读者留下了 {{count}} 条标记。采用建议、标记为没问题，或修改 Intent。",
-    "readerMarks_other": "未保存：新读者留下了 {{count}} 条标记。采用建议、标记为没问题，或修改 Intent。",
+    "away": "Specrails 没有响应。请再试一次。",
     "openLimit": "更改上限",
     "limitSpentDetail": "{{name}}：已花费 {{spent}}。可提高或取消上限，或等到 {{when}}。",
     "limitSpentDetailNoReset": "{{name}}：已花费 {{spent}}。可提高或取消上限，或等待重置。",
@@ -473,20 +718,29 @@
     "noRepository_one": "{{specs}} 没有说明在哪些仓库中构建。请在该 Spec 中选择。",
     "noRepository_other": "{{specs}} 没有说明在哪些仓库中构建。请在每个 Spec 中选择。",
     "noGitRepository": "此项目没有可用于构建的 Git 仓库。",
+    "noCommits": "此项目的仓库还没有任何提交。请先提交一次，再重新构建。",
+    "noGitIdentity": "这台电脑上的 Git 还不知道你是谁。请在其中设置你的姓名和邮箱（user.name 和 user.email），然后重试。",
+    "closedBeforeStart": "Specrails 在它开始之前就关闭了。",
     "cloudOffline": "没有与云端的连接，而这个项目需要它才能开始。请在恢复后再试。",
     "cloudNotReady": "这台电脑上的云端内容还不是最新。请稍后再试。",
+    "cloudSlowDown": "短时间内向 Specrails Cloud 发出的请求太多。请稍后再试。",
     "builtElsewhere": "它正在 {{computer}} 上构建。打开它即可在这里继续。",
+    "deliveredElsewhere": "它是从 {{computer}} 交付的。请在那里合并或修改，或打开它在这里继续。",
     "renumbered": "它现在是 Spec #{{number}}：另一台电脑已经用过这个编号。",
     "earlierWorkElsewhere": "Spec #{{number}} 的工作还不在这台电脑上。请合并它的拉取请求，然后再试。",
-    "openPullRequest": "打开拉取请求"
+    "foreignPullRequest": "它的拉取请求不属于此项目的任何仓库，因此没有对它做任何操作。",
+    "notMergeable": "目前的状态无法合并。Spec 中说明了原因。",
+    "openPullRequest": "打开拉取请求",
+    "missionElsewhere": "任务现在在 {{computer}} 上。打开它即可在这里继续。"
   },
   "chain": {
     "label": "链",
     "heading": "链",
     "standing": {
       "plan": "计划",
-      "ready": "可以启动",
+      "ready": "已保存",
       "working": "进行中",
+      "asks": "需要你回答",
       "checks": "等待检查通过",
       "stopped": "有 Spec 已停止",
       "held": "已暂停",
@@ -498,14 +752,15 @@
     "place": "{{name}} · {{position}}/{{total}}",
     "waitsFor": "等待 #{{id}}",
     "heldBySpecrails": "Specrails 已将其暂停：{{reason}}",
+    "startFailed": "#{{id}} 未能启动。{{reason}}",
     "heldHint": "重新启动之前不会开始新的 Spec。已在进行的 Spec 会继续。",
     "stoppedAt": "#{{id}} 已停止。后面的 Spec 会等到它继续。",
+    "asksAt": "轮到 #{{id}} 了，构建之前还需要你确认。打开它，链就从那里继续。",
     "planHint_one": "还有 {{count}} 个 Intent 未保存。",
     "planHint_other": "还有 {{count}} 个 Intent 未保存。",
-    "nextIntent": "下一个 Intent：#{{id}} {{title}}",
     "autoCheck": {
       "start": "自动检查全部 {{count}} 个",
-      "explain": "依次处理计划中的每个 Intent 并逐个保存：接受标准，把问题留给代理，采用阅读者的建议。不会启动计划。",
+      "explain": "依次处理计划中的每个 Intent：采用推荐的回答，处理读者标出的问题，并逐个保存。需要你亲自回答的会留给你。它不会启动计划。",
       "running": "自动检查 · 第 {{position}} 个 Spec，共 {{total}} 个",
       "pass": "第 {{pass}} 轮，共 {{max}} 轮",
       "needsYou": "需要你处理",
@@ -518,7 +773,7 @@
       "left_other": "还有 {{count}} 个 Intent 需要你处理：{{specs}}。"
     },
     "empty": "这条链还没有 Spec。",
-    "launch": "启动…",
+    "launch": "构建整个计划…",
     "launchAgain": "再次启动",
     "hold": "暂停",
     "more": "这条链的更多操作",
@@ -531,11 +786,11 @@
     "moveDown": "下移",
     "takeOut": "移出这条链",
     "open": "打开 #{{id}}",
-    "pullRequest": "Pull request",
+    "pullRequest": "拉取请求",
     "launchDialog": {
-      "title": "启动这条链",
-      "description": "代理独自依次构建每个 Spec：前一个已交付且检查通过后，下一个才开始。它们共用一个分支，最终合为一个 pull request。这些规则适用于每个 Spec。",
-      "confirm": "启动",
+      "title": "构建整个计划",
+      "description": "代理独自依次构建每个 Spec：前一个已交付且检查通过后，下一个才开始。它们共用一个分支；如果仓库有远程仓库，最终合为一个拉取请求。这些规则适用于每个 Spec。",
+      "confirm": "构建整个计划",
       "engine": "由谁构建其 Spec",
       "engineHint": "默认是规划该链的任务的代理。适用于每个尚未开始的 Spec。"
     },
@@ -552,7 +807,7 @@
       "action": "加入一条链…",
       "hint": "排在其他 Spec 之后，在同一分支上构建",
       "title": "加入一条链",
-      "description": "一条链中的 Spec 在同一分支上依次构建，最终合为一个 pull request。",
+      "description": "一条链中的 Spec 在同一分支上依次构建；如果仓库有远程仓库，最终合为一个拉取请求。",
       "existing": "链",
       "newChain": "新建链",
       "name": "链的名称",
@@ -564,27 +819,27 @@
     "strip": {
       "headline_one": "{{count}} 个 Spec 的计划",
       "headline_other": "{{count}} 个 Spec 的计划",
-      "unsaved_one": "{{count}} 个未保存",
-      "unsaved_other": "{{count}} 个未保存",
-      "ready": "可以启动"
+      "ready": "已保存",
+      "unmerged": "尚未合并"
     },
-    "startsItself": "链「{{name}}」会在轮到它时启动它。",
-    "waitsForFirst": "它在链「{{name}}」中排在 #{{id}} 之后:启动该链,其 Spec 会按顺序构建。",
-    "startsChain": "它是链「{{name}}」的第一个:构建它会让链开始运行,后续 Spec 在同一分支上继续。",
+    "startsItself": "链“{{name}}”会在轮到它时启动它。",
+    "waitsForFirst": "它在链“{{name}}”中排在 #{{id}} 之后：这条链的 Spec 会按顺序构建。",
+    "startsChain": "它是链“{{name}}”的第一个：构建它会让链开始运行，后续 Spec 在同一分支上继续。",
     "prClosed": {
       "standing": "已停止 · 拉取请求已关闭",
       "note": "它的拉取请求在未合并的情况下被关闭。重新启动以在新的拉取请求中重建它的 Spec，或将其丢弃。",
       "relaunch": "重新启动链",
       "discard": "丢弃链",
-      "discardTitle": "丢弃链「{{name}}」？",
-      "discardBody": "它尚未关闭的 Spec 会被丢弃，并从 rail 中移除。工作仍保留在它的分支上，每个 Spec 都可以恢复。"
+      "discardTitle": "丢弃链“{{name}}”？",
+      "discardBody": "它尚未关闭的 Spec 会被丢弃，并从 Rail 中移除。工作仍保留在它的分支上，每个 Spec 都可以恢复。"
     }
   },
   "merge": {
     "action": "合并",
     "merging": "正在合并…",
     "ready": "{{prs}} 可以合并到 {{base}}",
-    "readyDetail": "检查已通过,GitHub 允许合并。Specrails 会按检查通过时的状态合并;草稿会先标记为就绪。",
+    "readyDetail": "检查已通过,GitHub 允许合并。Specrails 会按检查通过时的状态合并；草稿会先标记为就绪。",
+    "readyDetailHere": "此仓库没有远程仓库，因此就在这台电脑上合并。你尚未提交的内容保持原样。",
     "waiting": "{{prs}} 暂时还不能合并",
     "reason": {
       "checks-pending": "检查仍在进行中。",
@@ -595,18 +850,29 @@
       "blocked": "仓库的规则暂时不允许合并。",
       "checking": "GitHub 仍在判断是否可以合并。",
       "closed": "该拉取请求已关闭。",
-      "unknown": "无法访问 GitHub,稍后会再次读取。",
+      "unknown": "无法访问 GitHub，稍后会再次读取。",
       "not-delivered": "尚未交付。",
       "no-pull-request": "没有拉取请求。",
       "in-chain": "它会随所在的链一起合并。",
       "chain-not-done": "该链尚未完成。"
     },
-    "confirmTitle": "将 {{prs}} 合并到 {{base}}?",
+    "reasonHere": {
+      "conflict": "它与 {{base}} 在 {{files}} 中有冲突。",
+      "undelivered": "该分支有交付之后的提交。请让它的代理把这些也一并交付。",
+      "uncommitted": "它也修改的文件里有你尚未提交的更改：{{files}}。请先提交，或先放到一边。",
+      "busy": "该仓库有尚未完成的合并或变基。请先完成它。",
+      "gone": "两个分支中有一个已不存在。如果工作已经并入，请从菜单中关闭这个 Spec。",
+      "unknown": "Git 无法判断它能否无冲突地合并。"
+    },
+    "byHand": "要自己合并：",
+    "confirmTitle": "将 {{prs}} 合并到 {{base}}？",
     "confirmBody": "Specrails 会按检查通过时的状态将 {{prs}} 合并到 {{base}}。此处无法撤销。",
+    "confirmBodyHere": "Specrails 会在这台电脑上将 {{prs}} 按交付时的状态合并到 {{base}}。不会发布任何内容。此处无法撤销。",
     "done": "已将 {{prs}} 合并到 {{base}}。",
-    "queued": "GitHub 已接受 {{prs}}:队列允许后即会合并。",
-    "withChain": "随所在的链「{{name}}」一起:所有 Spec 共用一个拉取请求。",
-    "chainNotDone": "待链「{{name}}」的所有 Spec 完成后,会随链一起合并。",
+    "queued": "GitHub 已接受 {{prs}}：队列允许后即会合并。",
+    "withChain": "随所在的链“{{name}}”一起：所有 Spec 共用一个拉取请求。",
+    "withChainHere": "随所在的链“{{name}}”一起：所有 Spec 共用一个分支。",
+    "chainNotDone": "待链“{{name}}”的所有 Spec 完成后，会随链一起合并。",
     "resolve": {
       "conflict": "解决冲突",
       "checks-failing": "修复检查",
@@ -618,13 +884,98 @@
       "behind": "正在同步更新…"
     },
     "resolvingDetail": "其代理正在其任务中处理。重新交付且检查通过后即可合并。",
-    "resolveAsked": "已请其代理处理:可在其任务中跟进。",
+    "resolveAsked": "已请其代理处理：可在其任务中跟进。",
     "closed": "{{prs}} 在未合并的情况下被关闭",
-    "closedDetail": "工作没有并入。几分钟后它的 Spec 会停止：之后你可以重新启动（新的拉取请求）或丢弃它们。"
+    "closedDetail": "工作没有并入。几分钟后它的 Spec 会停止：之后你可以重新启动（新的拉取请求）或丢弃它们。",
+    "foreign": "{{prs}} 不属于此项目",
+    "foreignDetail": "它的地址随 Spec 一起到来，不属于此项目的任何仓库。Specrails 不会读取、合并或关闭它。如果它本该在这里，请把它的仓库添加到项目。",
+    "toFillIn": "以下内容仍为空，请在发布前填写："
   },
   "repositories": {
     "label": "仓库",
     "hint": "其工作会修改的仓库：由代理识别，由你修正。",
     "none": "尚未选择：在说明是哪些仓库之前无法构建。"
+  },
+  "history": {
+    "heading": "历史记录",
+    "empty": "自历史记录开始以来没有任何更改。",
+    "failed": "无法读取历史记录。",
+    "unexplained": "Spec 目前的内容不是来自其中任何一次更改：它是在 Specrails 之外、由旧版本，或在历史记录尚未到达这里的电脑上更改的。",
+    "older_one": "更早的 {{count}} 次更改已不再保留。",
+    "older_other": "更早的 {{count}} 次更改已不再保留。",
+    "more": "更早的更改",
+    "current": "当前内容",
+    "forgotten": "其内容已被清除",
+    "here": "在这台电脑上",
+    "withFields": "{{what}}：{{fields}}",
+    "op": {
+      "baseline": "历史记录开始时的内容",
+      "outside": "在 Specrails 之外或由旧版本更改",
+      "merged": "合并了两台电脑的更改",
+      "created": "已创建",
+      "edited": "已编辑",
+      "amended": "标准已更改",
+      "saved": "已保存为 Spec",
+      "started": "开始构建",
+      "stopped": "已停止",
+      "delivered": "已交付",
+      "reviewed": "已评审",
+      "rules": "规则已更改",
+      "closed": "已关闭",
+      "discarded": "已丢弃",
+      "reopened": "已恢复",
+      "trashed": "已删除",
+      "restored": "已找回",
+      "brought_back": "已回到较早的版本",
+      "cleared": "历史记录已清空"
+    },
+    "who": {
+      "person": "你",
+      "agent": "代理",
+      "specrails": "Specrails",
+      "jira": "Jira"
+    },
+    "via": {
+      "mcp": "通过 MCP",
+      "companion": "从你的手机",
+      "order": "来自另一台电脑的请求"
+    },
+    "look": "查看此版本",
+    "title": "{{when}} 的版本",
+    "then": "当时的内容",
+    "now": "现在的内容",
+    "same": "与现在的内容相同。",
+    "nothing": "无",
+    "way": {
+      "intent": "整个 Intent 会作为你的更改回到这个版本。",
+      "card": "Spec 会作为你的更改回到这个版本。",
+      "amendments": "只有标准会恢复，每一条都作为你的更改。已完成的工作及其证明保持不变。",
+      "new": "用这个版本创建一个新的 Intent，当前 Spec 保持不变。"
+    },
+    "stays": "不会恢复的内容：{{fields}}。",
+    "jira": "它的 Jira 工单也会更改：{{fields}}。",
+    "bringBack": "恢复此版本",
+    "makeNew": "创建新的 Intent",
+    "newInstead": "改为用它创建新的 Intent",
+    "made": "已用该版本创建 Intent #{{id}}。",
+    "done": "Spec 已回到该版本。",
+    "forget": {
+      "action": "清除此版本的内容",
+      "title": "清除它当时的内容？",
+      "body": "此版本的内容会被删除，内容相同的其他版本也一样。曾有过更改这件事会保留，Spec 本身也保持不变。你的其他电脑在连接时也会删除它，但无法触及它们已下载且不再更新的副本，或他人制作的副本。如果那是密码，请更换它。此操作无法撤销。"
+    },
+    "clear": {
+      "action": "清空历史记录",
+      "title": "清空全部历史记录？",
+      "body": "此 Spec 的所有更改和所有较早版本都会被删除。Spec 本身保持不变。你的其他电脑在连接时也会删除它们，但无法触及它们已下载且不再更新的副本，或他人制作的副本。此操作无法撤销。"
+    },
+    "refused": {
+      "unknown-version": "它当时的内容没有保留在这台电脑上。",
+      "nothing-to-bring-back": "Spec 的内容已经是这样了。",
+      "no-criteria-then": "那个版本没有标准，而已保存的 Spec 只能恢复标准。请用它创建新的 Intent。",
+      "changed-since": "你打开这里之后，Spec 又被更改了。请重新查看后再恢复。",
+      "being-built": "它正在构建中，代理不会得知这次更改。请先停止构建。",
+      "person-only": "只有你能在自己的电脑上执行此操作。"
+    }
   }
 }

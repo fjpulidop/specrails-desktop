@@ -16,7 +16,7 @@
     "flow": "Intent Spec",
     "failureAnalysis": "失敗分析",
     "mission": "ミッション",
-    "intent": "Spec の構築"
+    "intent": "Spec の実装"
   },
   "periods": {
     "d7": "7日",
@@ -31,7 +31,7 @@
   "runs_one": "{{count}} 回の呼び出し",
   "runs_other": "{{count}} 回の呼び出し",
   "page": {
-    "title": "アナリティクス",
+    "title": "分析",
     "subtitle": "支出の内訳：モデル・ Spec ・エンジン別のコスト、トークン、アクティビティ。",
     "all": "すべて",
     "engine": "エンジン",
@@ -41,7 +41,7 @@
     "localEngine": "ローカル",
     "moreBreakdowns": "その他の内訳",
     "categoryFilterAria": "カテゴリで絞り込む",
-    "surfaceChip": "サーフェス: {{surface}}",
+    "surfaceChip": "サーフェス：{{surface}}",
     "clearSurfaceFilter": "サーフェスの絞り込みを解除",
     "ticketChipLabel": "Spec #{{id}}",
     "allEngines": "すべてのエンジン",
@@ -53,10 +53,10 @@
     "usageUnavailableTooltip": "プロバイダーはこれらの呼び出しを完了しましたが、トークンのテレメトリを提供しませんでした。",
     "costUnavailable": "コスト利用不可",
     "costUnavailableTooltip": "プロバイダーはこれらの呼び出しを完了しましたが、コストを特定するための十分なテレメトリを提供しませんでした。",
-    "trackingStarted": "トラッキング開始: {{date}}",
+    "trackingStarted": "トラッキング開始：{{date}}",
     "trackingStartedFallback": "最初の呼び出しからトラッキングを開始",
-    "emptyState": "このフィルター期間の呼び出しはまだありません。",
-    "segmentTitle": "{{label}}: {{value}}",
+    "emptyState": "この期間の呼び出しはまだありません。",
+    "segmentTitle": "{{label}}：{{value}}",
     "apiEquivalent": "API 換算の推定値",
     "statInvocations": "呼び出し",
     "statTokens": "トークン",
@@ -67,11 +67,23 @@
     "withoutUsage_one": "{{total}} 件中 {{count}} 件の呼び出しにトークン使用量がありません。",
     "withoutUsage_other": "{{total}} 件中 {{count}} 件の呼び出しにトークン使用量がありません。"
   },
+  "computers": {
+    "title": "コンピューター別",
+    "label": "対象のコンピューター",
+    "all": "すべてのコンピューター",
+    "here": "このコンピューター",
+    "another": "別のコンピューター",
+    "others": "ほかのコンピューター",
+    "hereBefore": "このコンピューター（以前）",
+    "hereBeforeHint": "Specrails またはプロジェクトをこのコンピューターで設定し直す前の支出です。詳細はもうここになく、費用だけが残っています。",
+    "leftOut": "これはこのコンピューターの支出だけです。ほかのコンピューターもこのプロジェクトで支出していますが、このフィルターに当てはまる金額はわかりません。",
+    "onlyHere": "ここから先はこのコンピューターだけの内容です。ほかのコンピューターが共有するのは支出額だけで、個々の呼び出しは共有しません。"
+  },
   "providerCard": {
     "title": "プロバイダー別",
     "description": "<tilde>~</tilde> = ローカル料金表からの推定値。",
     "noCost": "この期間に記録されたコストはまだありません。",
-    "segmentTitle": "{{label}}: {{value}} ({{count}})",
+    "segmentTitle": "{{label}}：{{value}}（{{count}}）",
     "costUnavailable": "コスト利用不可",
     "costUnavailableTooltip": "このプロバイダーは実行されましたが、コストを特定するための十分なテレメトリを提供しませんでした。",
     "costPartiallyUnavailable": "· {{count}} 件は利用不可",
@@ -109,9 +121,9 @@
     "unattributed": "未割り当て",
     "deletedTicket": "削除済み Spec #{{id}}",
     "costUnavailable": "コスト利用不可",
-    "costUnavailableTooltip": "この spec の呼び出しはいずれもコストのテレメトリを公開していません。",
+    "costUnavailableTooltip": "この Spec の呼び出しはいずれもコストのテレメトリを公開していません。",
     "costPartiallyUnavailable": "{{count}} 件は利用不可",
-    "costPartiallyUnavailableTooltip": "判明している小計のみです。この spec の一部の呼び出しはコストが不明です。"
+    "costPartiallyUnavailableTooltip": "判明している小計のみです。この Spec の一部の呼び出しはコストが不明です。"
   },
   "table": {
     "title": "すべての呼び出し",
@@ -160,8 +172,8 @@
     "failed": "エクスポートに失敗しました"
   },
   "desktop": {
-    "title": "Desktop アナリティクス",
-    "refreshAria": "アナリティクスを更新",
+    "title": "Desktop の分析",
+    "refreshAria": "分析を更新",
     "failedToLoad": "Desktop の分析を読み込めませんでした。更新してください。",
     "totalCost": "合計コスト",
     "costToday": "本日 {{value}}",
@@ -180,7 +192,7 @@
     "costPartiallyUnavailable_one": "既知のコスト小計；{{count}} 件の呼び出しは利用不可。",
     "costPartiallyUnavailable_other": "既知のコスト小計；{{count}} 件の呼び出しは利用不可。",
     "homeAndBlueprint": "プロジェクトなし",
-    "homeAndBlueprintHint": "読み込まれたプロジェクトに固定されていないエージェントのターン：プロジェクトなしのミッションと、以前の Blueprint / Builder のチャット。",
+    "homeAndBlueprintHint": "読み込まれたプロジェクトに固定されていないエージェントのターン（プロジェクトなしのミッションのターンなど）。",
     "agentTurns_one": "エージェントのターン {{count}} 件",
     "agentTurns_other": "エージェントのターン {{count}} 件"
   },
@@ -194,7 +206,7 @@
   "categories": {
     "implementation": {
       "label": "実装",
-      "why": "Spec の実装と、以前のジョブと Loops"
+      "why": "Spec の実装"
     },
     "missions": {
       "label": "ミッション",
@@ -227,7 +239,7 @@
     "untitled": "無題のミッション",
     "turns_one": "{{count}} ターン",
     "turns_other": "{{count}} ターン",
-    "noActivity": "アクティビティなし: {{categories}}"
+    "noActivity": "アクティビティなし：{{categories}}"
   },
   "budget": {
     "title": "支出上限",
@@ -257,10 +269,10 @@
     "noCap": "上限なし",
     "spentOf": "{{spent}} / {{cap}}",
     "spentNoCap": "{{spent}} · 上限なし",
-    "turns": "ターン数: {{n}}",
+    "turns": "ターン数：{{n}}",
     "reached": "到達",
     "nearing": "上限間近",
-    "planNote": "プラン課金: 利用ごとのドル費用はないため、ターン数と利用枠を表示しています",
+    "planNote": "プラン課金：利用ごとのドル費用はないため、ターン数と利用枠を表示しています",
     "estimatedPart": "うち約 {{amount}} はプロバイダーの報告ではなく、アプリの料金表から算出",
     "resets": "{{time}} にリセット",
     "saved": "支出上限を保存しました",
@@ -274,7 +286,7 @@
       "planNone": "プラン課金では利用ごとのドル費用がないため、月末の金額は予測しません。"
     },
     "whatIf": {
-      "title": "もしも: 別のモデルで計算",
+      "title": "もしも：別のモデルで計算",
       "description": "記録された過去 {{days}} 日のトークン使用量を、アプリの料金表を使って別のモデルで再計算します。請求額ではなく見積もりです。",
       "from": "現在の実行モデル",
       "to": "代わりに",
@@ -283,13 +295,13 @@
       "noPricing": "{{model}} の料金がありません",
       "empty": "この期間に記録されたモデルの使用はありません。",
       "planNote": "この作業はプランで実行されるため、比較できる利用ごとのドル費用はありません。代わりにトークンを表示します。",
-      "tokens": "トークン: 入力 {{input}} · 出力 {{output}}",
+      "tokens": "トークン：入力 {{input}} · 出力 {{output}}",
       "compare": "現在 約 {{current}} → 代わりに 約 {{whatIf}}",
       "saves": "約 {{amount}} 少ない",
       "costs": "約 {{amount}} 多い",
       "same": "ほぼ同じ",
       "skipped": "トークン使用量または価格のない {{n}} 回の呼び出しは除外されています。",
-      "recorded": "これらの呼び出しの記録済みコスト: {{amount}}。",
+      "recorded": "これらの呼び出しの記録済みコスト：{{amount}}。",
       "roleNote": "使用量はモデルごとに記録されます。作業に使ったモデルを選んでください。"
     },
     "windowLabel": {
@@ -298,6 +310,7 @@
     },
     "capsMetered": "ドル上限（従量課金のプロバイダー）",
     "planLimits": "プランの上限",
-    "turnsUnit": "ターン"
+    "turnsUnit": "ターン",
+    "onlyHere": "この上限に数えられるのは、このコンピューターの支出だけです。ほかのコンピューターの支出は含まれません。"
   }
 }

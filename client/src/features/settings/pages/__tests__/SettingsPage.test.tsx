@@ -134,14 +134,14 @@ describe('SettingsPage', () => {
     })
   })
 
-  it('shows Worktree environment section after load', async () => {
+  it('shows the environment variables of the Specs after load', async () => {
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
       json: async () => mockConfig,
     })
     render(<SettingsPage />)
     await waitFor(() => {
-      expect(screen.getByText('Worktree environment')).toBeInTheDocument()
+      expect(screen.getByText('Environment variables in Spec checkouts')).toBeInTheDocument()
     })
   })
 
@@ -159,10 +159,11 @@ describe('SettingsPage', () => {
   it('shows the daily limit as a read-only summary with a link to Analytics ▸ Spend limits, not a second editor', async () => {
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
-      json: async () => ({ ...mockConfig, dailyBudgetUsd: 5 }),
+      json: async () => ({ ...mockConfig, dailyBudgetUsd: 5, onlyThisComputer: true }),
     })
     render(<SettingsPage />)
     expect(await screen.findByTestId('project-daily-budget-summary')).toHaveTextContent('Currently $5.00 a day')
+    expect(screen.getByTestId('project-budget-only-here')).toHaveTextContent('Only what this computer spends counts towards these limits.')
     expect(screen.queryByPlaceholderText(/e\.g\. 5\.00/i)).toBeNull()
     expect(screen.getByText('Limits are edited in Analytics ▸ Spend limits.')).toBeInTheDocument()
     const opened = vi.fn()
@@ -269,7 +270,7 @@ describe('SettingsPage', () => {
     const { toast } = await import('sonner')
     render(<SettingsPage />)
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(
-      "Couldn't load the project configuration",
+      "Couldn’t load the project configuration",
       expect.objectContaining({ action: expect.objectContaining({ label: 'Retry' }) }),
     ))
   })

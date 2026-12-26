@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { v2Catalog } from './v2'
 import { missionTools } from './v2/tools/mission'
+import { buildOperatorSystemPrompt } from '../modules/missions/runtime/agent-operator-prompt'
 import { GUIDE_TOPICS, findGuideTopic, guideTopicIndexLines, normalizeGuideTopicId } from './guide'
 
 const catalogActions = new Map<string, Set<string>>([
@@ -44,11 +45,18 @@ describe('operator guide topics', () => {
 
   it('names only calls an in-app agent is served', () => {
     for (const entry of GUIDE_TOPICS) expect(unknownCalls(entry.body()), entry.id).toEqual([])
+    // Nor does what every turn carries.
+    expect(unknownCalls(buildOperatorSystemPrompt())).toEqual([])
+  })
+
+  it('has the form of a whole plan in the topic that the core sends to', () => {
+    const body = findGuideTopic('chains')!.body().replace(/\s+/g, ' ')
+    for (const phrase of ['only when the person asks for the whole plan', '`later` says the rest', 'takes `plan`, its name, and `steps`: an Intent each, in order, four to a call', '`step: 2` corrects one', 'something they can open and try', 'asked in each of them in the same words', '(`completes`)']) expect(body, phrase).toContain(phrase)
   })
 
   it('describes the new flow and none of the retired ones', () => {
     const all = GUIDE_TOPICS.map((entry) => entry.body()).join('\n')
-    for (const phrase of ["specrails_mission(action:'intent'", 'input.step', 'input.plan', 'check: true', 'judgement', 'deliver', 'independent review', 'keep the bar', 'No progress', 'chains', 'workspace-plan', 'acknowledge_updates']) {
+    for (const phrase of ['specrails_mission(intent)', '`steps`', 'Auto Check', '`agree` and `undo`', '`words`', 'deliver', 'independent review', 'keep the bar', 'No progress', 'chains', 'workspace-plan', 'acknowledge_updates']) {
       expect(all.toLowerCase()).toContain(phrase.toLowerCase())
     }
     expect(all).not.toMatch(/specrails_(runs|rails|blueprint|deliveries|jobs|guide)\b/)

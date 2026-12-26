@@ -1,7 +1,10 @@
+import net from 'node:net'
 import os from 'node:os'
 import { getBackgroundProcessLogs, type BackgroundProcess, type BackgroundProcessLogSnapshot } from '../../../transient-children'
 import { appUrlsFromLines, isPrivateIPv4, type AppUrls } from '../domain/app-urls'
 import { noteAdvertisedUrl } from './listening-ports'
+
+export type { AppUrls } from '../domain/app-urls'
 
 /** Statuses whose announced URLs are still served. */
 const LIVE_STATUSES = new Set<BackgroundProcess['status']>(['starting', 'running'])
@@ -73,3 +76,43 @@ export function createAppUrlResolver(deps: AppUrlDeps = defaultDeps): (process: 
 
 /** Shared resolver for routes, events and the mission MCP tools. */
 export const withAppUrls = createAppUrlResolver()
+
+/** How long an address that somebody wrote has to answer before it is left out. */
+const ANSWERS_WITHIN_MS = 400
+
+/** Whether something listens at an address now. Nothing is asked of it. */
+const isAnswering = (url: string): Promise<boolean> => new Promise((resolve) => {
+  const { hostname, port } = new URL(url)
+  const socket = net.connect({ host: hostname.replace(/^\[|\]$/g, ''), port: Number(port), autoSelectFamily: true })
+  const done = (answers: boolean): void => { socket.destroy(); resolve(answers) }
+  socket.setTimeout(ANSWERS_WITHIN_MS, () => done(false))
+  socket.once('connect', () => done(true)).once('error', () => done(false))
+})
+
+/**
+ * Where something that was built can be seen: what its running apps announce, the newest first, or else the addresses in the last thing
+ * that was `said` with one (the newest first), as long as they answer. Absent when there is none.
+ */
+export async function whereToSee(processes: readonly BackgroundProcess[], said: readonly string[], resolve = withAppUrls, answers = isAnswering): Promise<AppUrls | undefined> {
+  // What Specrails runs and reports itself, its checks, is not somewhere to look at.
+  const running = processes.filter((process) => !process.observed).sort((a, b) => a.startedAt - b.startedAt).map((process) => resolve(process).appUrls)
+  const announced = appUrlsFromLines(running.flatMap((urls) => urls ? [...urls.local].reverse().concat([...urls.network].reverse()) : []), [])
+  if (announced.local.length || announced.network.length) return announced
+  const written = said.map((text) => appUrlsFromLines(text.split('\n'), [])).find((urls) => urls.local.length || urls.network.length)
+  if (!written) return undefined
+  const live = async (urls: readonly string[]): Promise<string[]> => (await Promise.all(urls.map(async (url) => await answers(url) ? [url] : []))).flat()
+  const [local, network] = await Promise.all([live(written.local), live(written.network)])
+  return local.length || network.length ? { local, network } : undefined
+}
+
+/** How long whoever starts a process waits for it to say something: most servers have announced their address by then. */
+const FIRST_WORD_MS = 4_000, LOOK_EVERY_MS = 100
+
+/** A process that has just been started, once its output says where it answers or it has ended; after `waitMs`, as it is. */
+export async function onceItSpeaks(started: BackgroundProcess, waitMs = FIRST_WORD_MS): Promise<{ process: BackgroundProcess; ended: boolean; lines: BackgroundProcessLogSnapshot['lines'] }> {
+  for (const until = Date.now() + waitMs; ; await new Promise((resolve) => setTimeout(resolve, LOOK_EVERY_MS))) {
+    const logs = getBackgroundProcessLogs(started.pid, { projectId: started.projectId, processId: started.processId, limit: 30 })
+    const process = withAppUrls(logs?.process ?? started), ended = !LIVE_STATUSES.has(process.status)
+    if (process.appUrls || ended || Date.now() >= until) return { process, ended, lines: logs?.lines ?? [] }
+  }
+}

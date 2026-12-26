@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { EventEmitter } from 'node:events'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { PassThrough, Writable } from 'node:stream'
 import type { ChildProcess } from 'node:child_process'
 import { runCodexLiveSession } from './codex-live-session'
@@ -7,6 +9,7 @@ import { getAdapter } from './index'
 import type { AdapterEvent } from './types'
 import { LiveInputDeliveryError, type LiveInputSink, type LiveSessionHooks } from './live-session-types'
 import { appendCodexHeadroomRelayOverride, transformCodexArgsForWindows } from '../util/cli-prompt'
+import { estimateCostUsd } from '../modules/accounting/runtime/pricing'
 import { finaliseInvocationResult } from '../modules/accounting/runtime/result-event'
 
 type Frame = { id?: number | string; method?: string; params?: Record<string, any>; result?: any; error?: any }
@@ -268,7 +271,25 @@ describe('native Codex app-server live session', () => {
     test.child.notify('thread/tokenUsage/updated', { tokenUsage: tokenUsage(1150, 240, 50, 20) })
     test.child.complete()
     const result = await test.done
-    expect(getAdapter('codex').extractResult(result.events)).toMatchObject({ tokens_in: 150, tokens_out: 40, tokens_cache_read: 15, num_turns: 1 })
+    expect(getAdapter('codex').extractResult(result.events)).toMatchObject({ tokens_in: 150, tokens_out: 40, tokens_cache_read: 15, prompt_range: { first: 100, largest: 100 }, num_turns: 1 })
+  })
+
+  it('costs a turn what its requests cost, however much they add up to', async () => {
+    // A recorded turn of ten requests, in a thread that had made 58 before it.
+    const frames = readFileSync(join(__dirname, '__fixtures__/codex/0.177.4/turn-usage.jsonl'), 'utf8').trim().split('\n').map(line => JSON.parse(line) as Frame)
+    const model = 'gpt-6.2-sol'
+    const test = launch(undefined, { action: 'chat-resume', buildOpts: { prompt: 'continue', model, sessionId: 'thread-1' } })
+    await test.ready
+    test.child.send(...frames)
+    test.child.complete()
+    const { result, estimated } = finaliseInvocationResult(getAdapter('codex'), (await test.done).events, { fallbackModel: model })
+    expect(result).toMatchObject({ tokens_in: 593_131, tokens_cache_read: 583_068, tokens_out: 2_945, prompt_range: { first: 53_226, largest: 62_912 } })
+    const each = frames.map(frame => frame.params!.tokenUsage.last).reduce((sum, last) => sum + estimateCostUsd('codex', model, {
+      tokens_in: last.inputTokens, tokens_cache_read: last.cachedInputTokens, tokens_out: last.outputTokens, prompt_range: { first: last.inputTokens, largest: last.inputTokens },
+    })!, 0)
+    expect(result.total_cost_usd).toBeCloseTo(each, 9)
+    expect(result.total_cost_usd).toBeCloseTo(0.107883, 6)
+    expect(estimated).toBe(true)
   })
 
   it.each(['stop', 'disconnect', 'unexpected-zero-exit', 'timeout'] as const)('preserves observed partial usage after %s without a terminal notification', async (ending) => {

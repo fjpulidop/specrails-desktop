@@ -200,6 +200,7 @@ export default function SettingsDialog({ open, onClose, onOpenOnboarding, initia
   const [desktopSettings, setDesktopSettings] = useState<DesktopSettings | null>(null)
   // Read-only here: every limit is edited in Analytics (the single editor).
   const [desktopDailyBudget, setDesktopDailyBudget] = useState('')
+  const [budgetOnlyHere, setBudgetOnlyHere] = useState(false)
 
   // Destructive-action confirmations
   const [pendingRemoveProject, setPendingRemoveProject] = useState<DesktopProject | null>(null)
@@ -244,7 +245,8 @@ export default function SettingsDialog({ open, onClose, onOpenOnboarding, initia
   const loadBudget = useCallback(() => {
     fetch('/api/budget')
       .then((r) => r.json())
-      .then((data: { desktopDailyBudgetUsd?: number | null }) => {
+      .then((data: { desktopDailyBudgetUsd?: number | null; onlyThisComputer?: true }) => {
+        setBudgetOnlyHere(data.onlyThisComputer === true)
         setDesktopDailyBudget(amountValue(data.desktopDailyBudgetUsd))
       })
       .catch(() => {})
@@ -256,7 +258,7 @@ export default function SettingsDialog({ open, onClose, onOpenOnboarding, initia
   async function handleRemoveProject(id: string) {
     try {
       await removeProject(id)
-      toast.success(t('desktop.projectRemoved'))
+      toast.success(t('desktop.projectRemoved'), { id: `project-removed-${id}` })
     } catch (err) {
       notifyError(t('desktop.projectRemoveFailed'), { detail: (err as Error).message, retry: () => void handleRemoveProject(id) })
     }
@@ -356,7 +358,7 @@ export default function SettingsDialog({ open, onClose, onOpenOnboarding, initia
         <DialogBody className="flex gap-5 overflow-hidden py-3 pr-2">
           {/* Left section nav, grouped Personal · Agents · System. It scrolls, which clips anything drawn
               outside its items: their focus ring is inset (an outer ring lost its left edge). */}
-          <nav aria-label={t('desktop.navLabel')} className="w-40 shrink-0 overflow-y-auto border-r border-border pr-2">
+          <nav aria-label={t('desktop.navLabel')} className="w-44 shrink-0 overflow-y-auto border-r border-border pr-2">
             {SETTINGS_GROUPS.map((group, groupIndex) => (
               <div key={group.id} role="group" aria-labelledby={`settings-nav-group-${group.id}`} className="space-y-0.5">
                 {/* More space above a group label than below it (mt-4 / mb-1). */}
@@ -385,7 +387,7 @@ export default function SettingsDialog({ open, onClose, onOpenOnboarding, initia
                       )}
                     >
                       <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden />
-                      <span className="truncate">{t(s.labelKey)}</span>
+                      <span className="min-w-0">{t(s.labelKey)}</span>
                     </button>
                   )
                 })}
@@ -495,6 +497,7 @@ export default function SettingsDialog({ open, onClose, onOpenOnboarding, initia
                       {t('openBudget')}
                     </Button>
                   </div>
+                  {budgetOnlyHere && <p className="text-caption text-muted-foreground" data-testid="settings-budget-only-here">{t('analytics:budget.onlyHere')}</p>}
                   <p className="text-caption text-muted-foreground">{t('budgetMoved')}</p>
                 </div>
               </SettingsCard>

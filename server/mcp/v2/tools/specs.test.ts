@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-vi.mock('../../../auth', () => ({ loadOrGenerateToken: () => 'specs-v2-test-token' }))
+vi.mock('../../../auth', async original => ({ ...await original<typeof import('../../../auth')>(), loadOrGenerateToken: () => 'specs-v2-test-token' }))
 
 import fs from 'fs'
 import os from 'os'
@@ -8,6 +8,9 @@ import type { AddressInfo } from 'net'
 import type { Server } from 'http'
 import express from 'express'
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { createSpecHistory } from '../../../modules/specs/runtime/spec-history'
+import { bindSpecHistory } from '../../../modules/specs/runtime/spec-history-binding'
+import { resolveTicketStoragePath } from '../../../modules/specs/runtime/ticket-store'
 import { createProjectRouter } from '../../../project-router'
 import { initDb, type DbInstance } from '../../../db'
 import { initDesktopDb } from '../../../desktop-db'
@@ -139,7 +142,7 @@ describe('specrails_specs list and search', () => {
     expect(labelled.envelope.data.items.map((i: { ref: string }) => i.ref).sort()).toEqual([ids[1], ids[3], ids[5]].map(ref).sort())
     const active = await specs({ action: 'list', filter: { status: ['active'] } })
     expect(active.envelope.data.items).toHaveLength(5)
-    expect(active.envelope.summary).toMatch(/5 specs/)
+    expect(active.envelope.summary).toMatch(/5 Specs/)
     const bad = await specs({ action: 'list', filter: { status: 'nope' } })
     expect(bad.envelope.error.code).toBe('invalid_input')
     expect(bad.envelope.error.next).toBeUndefined()
@@ -253,6 +256,39 @@ describe('specrails_specs create and update', () => {
   })
 })
 
+describe('the history of a Spec, over the app\'s own routes', () => {
+  let unbind: () => void
+  beforeEach(() => {
+    const ticketStorePath = () => resolveTicketStoragePath(tmpDir)
+    unbind = bindSpecHistory(ticketStorePath, createSpecHistory({ db: projectDb, projectHome: path.join(tmpDir, 'home'), ticketStorePath }))
+  })
+  afterEach(() => unbind())
+  const record = (id: number, options: Record<string, unknown>, more: Record<string, unknown> = {}) => specs({ action: 'record', ref: ref(id), options, ...more })
+  const agreed = async (id: number, options: Record<string, unknown>) => {
+    const { envelope } = await record(id, options)
+    expect(envelope.error?.code, JSON.stringify(envelope)).toBe('confirmation_required')
+    return (await record(id, options, { confirm: envelope.error.confirmToken })).envelope
+  }
+
+  it('says that a change came through MCP, brings a version back and forgets one', async () => {
+    const [id] = await seed(1)
+    await specs({ action: 'update', ref: ref(id), patch: { title: 'Renamed' } })
+    const { changes } = (await record(id, { op: 'history' })).envelope.data
+    expect(changes).toMatchObject([{ op: 'edited', actor: 'person', via: 'mcp', changed: ['title'], current: true }, { op: 'created', actor: 'person', via: 'app', kept: true }])
+    const before = changes[1].id as string
+    expect((await record(id, { op: 'history', version: before })).envelope.data).toMatchObject({ version: { title: 'Spec 0' }, now: { title: 'Renamed' }, bringBack: { changes: ['title'] } })
+    expect(await agreed(id, { op: 'bring_back', version: before })).toMatchObject({ ok: true, data: { ref: ref(id), changes: ['title'] } })
+    expect((await specs({ action: 'get', ref: ref(id) })).envelope.data.title).toBe('Spec 0')
+    expect((await record(id, { op: 'history' })).envelope.data.changes[0]).toMatchObject({ op: 'brought_back', actor: 'person', via: 'mcp' })
+    // There is nothing to go back to in how it is now.
+    expect((await record(id, { op: 'bring_back', version: before })).envelope.error.code).toBe('conflict')
+    expect(await agreed(id, { op: 'forget_version', version: changes[0].id })).toMatchObject({ ok: true, data: { forgotten: true } })
+    expect((await record(id, { op: 'bring_back', version: changes[0].id })).envelope.error.code).toBe('not_found')
+    expect(await agreed(id, { op: 'clear_history' })).toMatchObject({ ok: true, data: { cleared: true } })
+    expect((await record(id, { op: 'history' })).envelope.data.changes).toMatchObject([{ op: 'cleared' }])
+  })
+})
+
 describe('specrails_specs bulk_update', () => {
   it('edits a selection, reports skips and undoes per spec', async () => {
     const ids = await seed(3, (i) => ({ priority: i === 0 ? 'high' : 'low' }))
@@ -285,7 +321,7 @@ describe('specrails_specs bulk_update', () => {
     const args = { action: 'bulk_update', refs: [ref(ids[1]), ref(ids[2])], patch: { mergeInto: ref(ids[0]) } }
     const first = await specs(args)
     expect(first.envelope.error.code).toBe('confirmation_required')
-    expect(first.envelope.error.preview.effect).toMatch(/Folds 2 specs/)
+    expect(first.envelope.error.preview.effect).toMatch(/Folds 2 Specs/)
     await new Promise((resolve) => setTimeout(resolve, 5))
     await specs({ action: 'update', ref: ref(ids[2]), patch: { title: 'Changed meanwhile' } })
     const stale = await specs({ ...args, confirm: first.envelope.error.confirmToken })
@@ -305,7 +341,7 @@ describe('specrails_specs bulk_update', () => {
     const listed = await specs({ action: 'list', view: 'detail', options: { sort: 'id' } })
     expect(listed.envelope.data.items.map((i: { order: number }) => i.order)).toEqual([2, 3, 1])
     const dry = await specs({ action: 'bulk_update', refs: ids.map(ref), patch: { status: 'done' }, dryRun: true })
-    expect(dry.envelope.data).toMatchObject({ wouldExecute: false, preview: { effect: expect.stringMatching(/3 specs/) } })
+    expect(dry.envelope.data).toMatchObject({ wouldExecute: false, preview: { effect: expect.stringMatching(/3 Specs/) } })
     expect(dry.envelope.data.confirmToken).toBeUndefined()
     const mixed = await specs({ action: 'bulk_update', refs: ids.map(ref), patch: { trash: true, status: 'done' } })
     expect(mixed.envelope.error.code).toBe('invalid_input')
@@ -337,6 +373,24 @@ describe('specrails_specs trash, purge, attachments', () => {
     expect((await specs({ action: 'trash' })).envelope.data.items).toHaveLength(0)
   })
 
+  it('copies nothing that is off limits to agents out of its place for one of them', async () => {
+    const [id] = await seed(1)
+    const link = path.join(tmpDir, 'plain'), home = path.join(tmpDir, 'home')
+    fs.mkdirSync(path.join(home, '.ssh'), { recursive: true })
+    fs.writeFileSync(path.join(home, '.ssh', 'id_rsa'), 'KEY')
+    fs.symlinkSync(path.join(home, '.ssh'), link)
+    vi.stubEnv('HOME', home)
+    Object.assign(h.ctx, { firstPartyAgent: true, originConversationId: 'm1', requestProjectId: 'p1', agentMode: 'live' })
+    try {
+      for (const file of ['~/.ssh/id_rsa', '~/.specrails/../.ssh/id_rsa', path.join(link, 'id_rsa')]) {
+        expect((await specs({ action: 'attach', ref: ref(id), options: { file } })).envelope.error, file).toMatchObject({ code: 'unauthorized', message: expect.stringContaining('off limits to agents') })
+      }
+      const file = path.join(tmpDir, 'own.txt')
+      fs.writeFileSync(file, 'Mine')
+      expect((await specs({ action: 'attach', ref: ref(id), options: { file } })).envelope.ok).toBe(true)
+    } finally { vi.unstubAllEnvs(); Object.assign(h.ctx, { firstPartyAgent: undefined, originConversationId: undefined, requestProjectId: undefined, agentMode: undefined }) }
+  })
+
   it('attaches a local file and detaches it with confirmation', async () => {
     const [id] = await seed(1)
     const file = path.join(tmpDir, 'notes.txt')
@@ -366,12 +420,16 @@ describe('spec domain projections', () => {
     expect(offers({ state: 'intent', missing: ['outcome'] })).toEqual(['check', 'auto_check', 'open'])
     expect(offers({ state: 'intent', missing: [], autoCheck: { state: 'running' } })).toEqual(['stop_auto_check', 'open'])
     expect(projectSpecState(row, ticket(), spec({ state: 'intent', missing: ['outcome'] })).recommended).toBe('check')
-    expect(offers({ state: 'intent', missing: [] })).toEqual(['check', 'save', 'auto_check', 'open'])
-    expect(projectSpecState(row, ticket(), spec({ state: 'intent', missing: [] })).recommended).toBe('save')
     expect(offers({ state: 'saved' })).toEqual(['build.alone', 'discard', 'open'])
+    // While its building is being started, there is nothing to start again.
+    expect(offers({ state: 'saved', starting: 'live' })).toEqual(['open'])
+    expect(projectSpecState(row, ticket(), spec({ state: 'saved', starting: 'live' })).status).toBe('running')
     expect(offers({ state: 'building' })).toEqual(['state', 'open'])
     expect(offers({ state: 'stopped', stop: { rule: 'budget', reason: 'Out of time.', at: '2026-12-19T10:00:00Z' } })).toEqual(['build.alone', 'build.live', 'limit.raise', 'discard', 'open'])
     expect(offers({ state: 'delivered' })).toEqual(['close', 'open'])
+    // What only the person can give comes first, and says which of them it needs to know.
+    expect(offers({ state: 'delivered', toFillIn: 1 })).toEqual(['filled_in', 'close', 'open'])
+    expect(projectSpecState(row, ticket(), spec({ state: 'delivered', toFillIn: 1 })).offers[0]).toMatchObject({ call: { args: { ref: 'spec:shop-api/7', options: { op: 'filled_in' } } }, needs: ['options.decision'] })
     expect(offers({ state: 'discarded' })).toEqual(['restore', 'open'])
     expect(offers({ state: 'closed' })).toEqual(['open'])
     const stopped = projectSpecState(row, ticket(), spec({ state: 'stopped', stop: { rule: 'noProgress', reason: 'No progress.', at: '2026-12-19T10:00:00Z' } }))
@@ -382,9 +440,26 @@ describe('spec domain projections', () => {
     expect(unread.status).toBe('running')
     expect(unread.offers.map((o) => o.id)).toEqual(['open'])
     for (const state of ['intent', 'saved', 'building', 'stopped', 'delivered', 'closed', 'discarded']) {
-      const input = projectSpecState(row, ticket(), spec({ state, missing: [], stop: { rule: 'budget', reason: 'r', at: 'a' } }))
+      const input = projectSpecState(row, ticket(), spec({ state, missing: [], toFillIn: 1, stop: { rule: 'budget', reason: 'r', at: 'a' } }))
       for (const offer of input.offers) expect(v2Catalog().policyFor(offer.call.tool, String(offer.call.args.action), offer.call.args), `${state}:${offer.id}`).not.toBeNull()
     }
+  })
+
+  it('offers the yes of the person to an Intent as its card stands, and what only they can answer before it', () => {
+    const intent = (stage: string) => projectSpecState(row, ticket(), spec({ state: 'intent', missing: [], intent: { stage, version: `v-${stage}` } })), ids = (stage: string) => intent(stage).offers.map(({ id }) => id)
+    expect([ids('ready'), intent('ready').recommended]).toEqual([['agree.live', 'agree.alone', 'agree.save', 'auto_check', 'open'], 'agree.live'])
+    expect(intent('ready').offers[1]!.call.args).toEqual({ action: 'record', ref: 'spec:shop-api/7', options: { op: 'agree', then: 'alone' } })
+    for (const stage of ['unread', 'failed']) expect([ids(stage), intent(stage).recommended]).toEqual([['agree.live', 'agree.alone', 'agree.save', 'check', 'auto_check', 'open'], 'agree.live'])
+    expect([ids('asks'), intent('asks').recommended]).toEqual([['answer', 'auto_check', 'open'], 'answer'])
+    expect(ids('incomplete')).toEqual(['check', 'auto_check', 'open'])
+    // And what comes after it, while there is somebody to write it and nobody does yet.
+    const more = (rest: object, over: object = {}) => projectSpecState(row, ticket(), spec({ state: 'intent', missing: [], intent: { stage: 'ready', version: 'v' }, rest, ...over })).offers
+    for (const state of ['offered', 'failed']) expect(more({ state }).find(({ id }) => id === 'define_later')!.call.args).toEqual({ action: 'record', ref: 'spec:shop-api/7', options: { op: 'define_later' } })
+    for (const offers of [more({ state: 'writing' }), more({ state: 'offered' }, { autoCheck: { state: 'running' } })]) expect(offers.map(({ id }) => id)).not.toContain('define_later')
+    // What was offered of the one they saw does not hold for another one.
+    expect(JSON.stringify(intent('ready').versionFacts)).not.toBe(JSON.stringify(intent('asks').versionFacts))
+    expect(offers({ state: 'building', undoable: true })).toEqual(['state', 'undo', 'open'])
+    for (const { call } of intent('unread').offers) expect(v2Catalog().policyFor(call.tool, String(call.args.action), call.args)).not.toBeNull()
   })
 
   it('changes the version with the card and the Spec', () => {

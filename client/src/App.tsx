@@ -56,7 +56,7 @@ const DocsPage = lazy(() => import('./features/docs/pages/DocsPage'))
 const DocsDialog = lazy(() => import('./features/docs/components/DocsDialog'))
 const ReportProblemDialog = lazy(() => import('./features/diagnostics/components/ReportProblemDialog'))
 import { ProjectLayout } from './components/ProjectLayout'
-import { ProjectErrorBoundary } from './features/projects/components/ProjectErrorBoundary'
+import { ErrorBoundary } from './components/ErrorBoundary'
 import { WelcomeScreen } from './components/WelcomeScreen'
 import { ProfileEmptyScreen } from './features/cloud-profiles/components/ProfileEmptyScreen'
 import { useShownProjects } from './features/cloud-profiles/hooks/useShownProjects'
@@ -78,14 +78,14 @@ import { useAttentionReturn } from './hooks/useAttentionReturn'
 import { useMissionReplyNotifications } from './features/missions/hooks/useMissionReplyNotifications'
 import { useDesktopUpdateNotifier } from './hooks/useDesktopUpdateNotifier'
 import { useDesktopUpdateRemote } from './hooks/useDesktopUpdateRemote'
-import { useTrayLabels } from './hooks/useTrayLabels'
+import { useHostTexts } from './hooks/useHostTexts'
 import { useSuppressNativeContextMenu } from './hooks/useSuppressNativeContextMenu'
 import { WS_URL } from './lib/ws-url'
 import { hasRightSidebar, isGlobalRoute } from './lib/sidebar-layout'
 import { TerminalsProvider, useTerminals, useProjectTerminals } from './features/terminals/context/TerminalsContext'
 import { BottomPanel } from './features/terminals/components/terminal/BottomPanel'
 import { StatusBar } from './components/StatusBar'
-import { terminalLivesInMission } from './lib/terminal-placement'
+import { missionInFocus, terminalLivesInMission } from './lib/terminal-placement'
 import { toggleMissionTerminal } from './features/missions/lib/mission-terminal-actions'
 import { TerminalPanelStatusToggle } from './components/TerminalPanelStatusToggle'
 import { useUiMode } from './context/UiModeContext'
@@ -94,9 +94,11 @@ import { AgentWorkspaceSidebar } from './features/missions/components/AgentWorks
 import { AgentModeSurface } from './features/missions/components/AgentModeSurface'
 import { AgentBrowserCaptureHost } from './features/missions/components/AgentBrowserCaptureHost'
 import { MissionExtensionsProvider } from './features/missions/context/MissionExtensionsContext'
+import { KeptAgreements } from './features/specs/components/intent-card/KeptAgreements'
 import { SPEC_MISSION_EXTENSIONS } from './features/specs/components/SpecMissionRuns'
 import { useSpecNotifications } from './features/specs/hooks/useSpecNotifications'
 import { AgentChatProvider, useAgentChat } from './features/missions/context/AgentChatContext'
+import { useMissionSplitViews } from './features/missions/context/MissionSplitViewsContext'
 import { BackgroundProcessesProvider } from './features/background/context/BackgroundProcessesContext'
 import { TicketDetailModalProvider } from './features/specs/context/TicketDetailModalContext'
 import { WebViewModalProvider } from './features/browser/context/WebViewModalContext'
@@ -261,6 +263,7 @@ function DesktopApp() {
   const location = useLocation()
   const terminals = useTerminals()
   const agentChat = useAgentChat()
+  const { focusedId: missionColumn } = useMissionSplitViews()
   const inbox = useInbox()
   const { uiMode, setUiMode } = useUiMode()
 
@@ -269,6 +272,7 @@ function DesktopApp() {
   const [settingsSettingId, setSettingsSettingId] = useState<string | undefined>()
   const [settingsOpen, setSettingsOpen] = useState(false)
   const settingsMounted = useMountOnOpen(settingsOpen)
+  const closeSettings = () => { setSettingsOpen(false); setSettingsSettingId(undefined) }
   const [reportOpen, setReportOpen] = useState(false)
   const reportMounted = useMountOnOpen(reportOpen)
   // Pages inside features open a specific
@@ -407,8 +411,8 @@ function DesktopApp() {
     navigate({ pathname: '/', search: params.toString() }, { replace: true })
   }, [activeProjectId, isLoading, location.hash, location.pathname, location.search, navigate])
 
-  // Push localized system-tray labels to the Rust host (no-op outside Tauri).
-  useTrayLabels()
+  // Give the Rust host the words it says by itself (no-op outside Tauri).
+  useHostTexts()
 
   // Keyboard shortcuts
   const { cheatsheetOpen, setCheatsheetOpen, openCheatsheet } = useCheatsheetState()
@@ -434,7 +438,7 @@ function DesktopApp() {
     },
     onToggleTerminalPanel: FEATURE_TERMINAL_PANEL ? () => {
       // Inside a mission the shortcut goes to its terminal tab, and back.
-      const mission = agentChat.active
+      const mission = missionInFocus(missionColumn, agentChat.active, agentChat.conversations)
       if (mission && terminalLivesInMission({ uiMode, onGlobalRoute: isGlobalRoute(location.pathname, uiMode), hasActiveMission: true })) {
         if (mission.pinned_project_id) void toggleMissionTerminal(terminals, mission.id, mission.pinned_project_id)
         return
@@ -589,6 +593,7 @@ function DesktopApp() {
           data-area={uiMode === 'agent' && !onGlobalRoute ? 'missions' : location.pathname === '/' ? 'specs' : location.pathname.startsWith('/code') ? 'files' : location.pathname.split('/')[1]}
           className="area-surface surface-center flex-1 overflow-hidden focus:outline-none"
         >
+          <ErrorBoundary place={[uiMode, activeProjectId, location.pathname, location.search].join(' ')} projectName={uiMode === 'kanban' && !onGlobalRoute ? activeProject?.name : undefined}>
           {uiMode === 'agent' && !onGlobalRoute ? (
             // Agent Mode replaces the routed dashboard; Docs still falls through
             // to <Routes>; Plugins opens a modal with an optional window action.
@@ -606,11 +611,7 @@ function DesktopApp() {
                 {projects.length === 0 ? (
                   <Route path="*" element={<ProfileEmptyScreen otherwise={<WelcomeScreen onAddProject={() => setAddDialogOpen(true)} />} />} />
                 ) : activeProject ? (
-                  <Route element={
-                    <ProjectErrorBoundary key={activeProject.id} projectName={activeProject.name}>
-                      <ProjectLayout />
-                    </ProjectErrorBoundary>
-                  }>
+                  <Route element={<ProjectLayout key={activeProject.id} />}>
                     <Route path="/" element={<DashboardPage />} />
                     <Route path="/analytics" element={<AnalyticsPage />} />
                     <Route path="/code" element={FEATURE_CODE_EXPLORER ? <CodePage /> : <Navigate to="/" replace />} />
@@ -623,6 +624,7 @@ function DesktopApp() {
               </Routes>
             </Suspense>
           )}
+          </ErrorBoundary>
         </main>
 
         {/* Hoisted terminal panel — single instance shared by both modes; the
@@ -669,16 +671,16 @@ function DesktopApp() {
         id="app-settings"
         open={settingsOpen}
         params={{ section: settingsSection, settingId: settingsSettingId, onboarding: '1' }}
-        onClose={() => { setSettingsOpen(false); setSettingsSettingId(undefined) }}
+        onClose={closeSettings}
         onResult={(result) => {
           // Shell requests ("Open budget") arrive through useSurfaceShellRequests.
           if (isAppSettingsSurfaceResult(result)) replayTour()
         }}
       >
         {settingsMounted && (
-          <Suspense fallback={null}>
-            <SettingsDialog initialSection={settingsSection} initialSettingId={settingsSettingId} open={settingsOpen} onClose={() => { setSettingsOpen(false); setSettingsSettingId(undefined) }} onOpenOnboarding={() => { setSettingsOpen(false); replayTour() }} />
-          </Suspense>
+          <ErrorBoundary dialog={{ open: settingsOpen, onClose: closeSettings }}><Suspense fallback={null}>
+            <SettingsDialog initialSection={settingsSection} initialSettingId={settingsSettingId} open={settingsOpen} onClose={closeSettings} onOpenOnboarding={() => { setSettingsOpen(false); replayTour() }} />
+          </Suspense></ErrorBoundary>
         )}
       </Surface>
 
@@ -695,18 +697,19 @@ function DesktopApp() {
             dispatchTerminalSettingsUpdated({ mode: 'project', projectId: activeProject.id })
           }}
         >
-          <Suspense fallback={null}>
+          <ErrorBoundary dialog={{ open: true, onClose: closeProjectSettings }}><Suspense fallback={null}>
             <ProjectSettingsDialog target={projectSettings} onClose={closeProjectSettings} />
-          </Suspense>
+          </Suspense></ErrorBoundary>
         </Surface>
       )}
 
       {reportMounted && (
-        <Suspense fallback={null}>
+        <ErrorBoundary dialog={{ open: reportOpen, onClose: () => setReportOpen(false) }}><Suspense fallback={null}>
           <ReportProblemDialog open={reportOpen} onOpenChange={setReportOpen} />
-        </Suspense>
+        </Suspense></ErrorBoundary>
       )}
 
+      <ErrorBoundary dialog={{ open: analyticsOpen, onClose: () => setAnalyticsOpen(false) }}>
       <Dialog open={analyticsOpen} onOpenChange={setAnalyticsOpen}>
         <DialogContent size="workspace" data-testid="analytics-modal">
           {/* The analytics page renders the standard header itself, so its
@@ -726,8 +729,9 @@ function DesktopApp() {
           </Suspense>
         </DialogContent>
       </Dialog>
+      </ErrorBoundary>
 
-
+      <ErrorBoundary dialog={{ open: pluginsOpen && !pluginsInWindow, onClose: closePlugins }}>
       <Dialog open={pluginsOpen && !pluginsInWindow} onOpenChange={(open) => { if (!open) closePlugins() }}>
         <DialogContent size="fullscreen" data-testid="plugins-modal">
           <PluginsDialogHeader />
@@ -736,10 +740,11 @@ function DesktopApp() {
           </DialogBody>
         </DialogContent>
       </Dialog>
+      </ErrorBoundary>
 
-      <Suspense fallback={null}>
+      <ErrorBoundary dialog={{ open: docsOpen, onClose: closeDocs }}><Suspense fallback={null}>
         <DocsDialog open={docsOpen} onClose={closeDocs} target={docsTarget} />
-      </Suspense>
+      </Suspense></ErrorBoundary>
 
       <CommandPalette
         onOpenSettings={() => { setSettingsSection('appearance'); setSettingsOpen(true) }}
@@ -973,6 +978,7 @@ function AppRoutes() {
                             <MissionWindowError />
                             {secondary ? <MissionWindowSurface /> : <InterfaceLevelProvider><DesktopApp /></InterfaceLevelProvider>}
                             {!secondary && <MissionOpenRequests />}
+                            <KeptAgreements />
                             <AgentBrowserCaptureHost />
                             <LiveAnnouncer />
                             <ThemedToaster />
@@ -1004,7 +1010,8 @@ export default function App() {
   const { motion } = useA11yPrefs()
   return (
     <MotionConfig reducedMotion={motion === 'reduce' ? 'always' : motion === 'full' ? 'never' : 'user'}>
-      <AppRoutes />
+      {/* The last one: whatever fails outside the places that have their own, in any window. */}
+      <div className="h-screen"><ErrorBoundary><AppRoutes /></ErrorBoundary></div>
     </MotionConfig>
   )
 }

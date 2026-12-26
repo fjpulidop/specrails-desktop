@@ -29,6 +29,25 @@
     "report": "Segnala un problema",
     "dismiss": "Ignora"
   },
+  "stoppedDialog": {
+    "title": "Il server locale si è arrestato",
+    "message": "Il server locale si è arrestato in modo imprevisto ({{exit}}) e Specrails ha smesso di riavviarlo per non nascondere un problema. I tuoi progetti salvati restano sul disco.\n\nScegli «{{retry}}» per avviarlo subito, oppure esci da Specrails e riaprilo. Quando sarà in funzione, {{report}} raccoglie ciò che è successo.\n\nLog: {{logs}}",
+    "failed": "Impossibile avviare il server locale: {{error}}. Esci da Specrails e riaprilo; se non basta, installalo di nuovo. I tuoi progetti salvati restano sul disco.\n\nLog: {{logs}}"
+  },
+  "startDialog": {
+    "portTaken": {
+      "title": "La porta {{port}} è occupata",
+      "message": "Un altro programma usa la porta {{port}}, che serve a Specrails. Chiudilo e riapri Specrails.",
+      "development": "Un altro programma usa la porta {{port}}, che serve a Specrails. Chiudilo, oppure avvia la versione di sviluppo con una porta libera in SPECRAILS_DEV_SERVER_PORT."
+    },
+    "notStarted": {
+      "title": "Impossibile avviare il server locale"
+    },
+    "restartDelayed": {
+      "title": "Specrails non è ancora stato riavviato",
+      "message": "Il server locale non ha ancora liberato la porta {{port}}. Aspetta un momento e riavvia di nuovo."
+    }
+  },
   "restarting": "Il server locale si è arrestato. Riavvio in corso…",
   "responsiveness": {
     "title": "Reattività",

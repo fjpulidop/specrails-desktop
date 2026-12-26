@@ -24,11 +24,14 @@ const IDENTICAL_OK: Record<string, readonly string[]> = {
   'inbox.kinds.jira': ['fr', 'de', 'it'],
   // The product's word and a number.
   'cloud.word.spec': ['es', 'fr', 'de', 'pt', 'it', 'zh', 'ja'],
-  'inbox.summary.open': ['it'], 'insights.category.code': ['fr'], 'insights.category.missions': ['fr'], 'insights.category.specs': ['es', 'fr', 'pt'],
+  'inbox.summary.open': ['it'], 'insights.category.code': ['fr'], 'insights.category.missions': ['fr'], 'insights.category.specs': ['es', 'fr', 'de', 'pt'],
   'insights.category.support': ['fr'], 'insights.usage.available': ['es', 'de', 'pt', 'it'], 'insights.where.project': ['de', 'it'],
   'integrations.summary.webhooks_list': ['es', 'fr', 'pt'], 'integrations.word.ok': ['es', 'fr', 'de', 'pt', 'it'],
   'system.summary.updates': ['es', 'de', 'pt', 'it'],
   'integrations.summary.git_gh': ['es', 'de', 'pt', 'it'], 'integrations.summary.git_pr': ['es', 'de', 'pt', 'it'],
+  // As the app names them (sources.json).
+  'core.specStatus.draft': ['es', 'fr', 'de', 'pt', 'it', 'zh', 'ja'],
+  'specs.field.intent': ['es', 'fr', 'de', 'pt', 'it', 'zh', 'ja'], 'specs.field.description': ['fr'], 'specs.field.problem': ['de'], 'specs.field.labels': ['de'], 'specs.field.repositories': ['de'],
   // A machine reference the agent reads back (name, ids, path): no words to translate.
   'missions.reply.workspace_repository': ['es', 'fr', 'de', 'pt', 'it', 'zh', 'ja'],
 }

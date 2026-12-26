@@ -1,0 +1,28 @@
+{
+  "paths": [
+    { "of": "a path inside the project", "address": "docs/sign-in.png", "path": "docs/sign-in.png" },
+    { "of": "a space, as an address has it", "address": "docs/sign%20in.png", "path": "docs/sign in.png" },
+    { "of": "a percent sign that is only that", "address": "docs/100%.png", "path": "docs/100%.png" },
+    { "of": "the same, as whoever reads markdown gives it", "address": "docs/100%25.png", "path": "docs/100%.png" },
+    { "of": "letters of any language", "address": "docs/dise%C3%B1o.png", "path": "docs/diseño.png" },
+    { "of": "a whole path", "address": "/home/ana/shop/docs/a.png", "path": "/home/ana/shop/docs/a.png" },
+    { "of": "a whole path of Windows", "address": "C:%5Cshop%5Ca.png", "path": "C:\\shop\\a.png" },
+    { "of": "the address of a file", "address": "file:///home/ana/shop/a%20b.png", "path": "/home/ana/shop/a b.png" },
+    { "of": "the address of a file of Windows", "address": "file:///C:/shop/a.png", "path": "C:/shop/a.png" },
+    { "of": "the internet", "address": "https://example.com/a.png", "path": null },
+    { "of": "the internet, without saying how", "address": "//example.com/a.png", "path": null },
+    { "of": "the picture itself", "address": "data:image/png;base64,iVBORw0KGgo=", "path": null }
+  ],
+  "texts": [
+    { "of": "a picture among words", "text": "The page is like this:\n\n![Sign in](docs/sign-in.png)\n\nWith its two buttons.", "shows": ["docs/sign-in.png"] },
+    { "of": "several, in their order, each once", "text": "![Before](a.png) ![After](b.png) and again ![Before](a.png)", "shows": ["a.png", "b.png"] },
+    { "of": "a title, brackets in its words and parentheses in its path", "text": "![the [new] page](docs/page(1).png \"As it is now\")", "shows": ["docs/page(1).png"] },
+    { "of": "a path with spaces, in angle brackets", "text": "![Sign in](<docs/sign in.png>)", "shows": ["docs/sign in.png"] },
+    { "of": "marks that are written as they are", "text": "![Sign in](docs/sign\\_in\\(1\\).png)", "shows": ["docs/sign_in(1).png"] },
+    { "of": "a picture that opens something", "text": "[![Sign in](docs/sign-in.png)](https://example.com/sign-in)", "shows": ["docs/sign-in.png"] },
+    { "of": "a picture in a list and in a table", "text": "- One: ![one](a.png)\n\n| What | How |\n| --- | --- |\n| Two | ![two](b.png) |\n", "shows": ["a.png", "b.png"] },
+    { "of": "a path that is written as code", "text": "Write `![Sign in](docs/sign-in.png)` in it:\n\n```md\n![Sign in](docs/sign-in.png)\n```\n\n![Done](done.png)", "shows": ["done.png"] },
+    { "of": "a link to a picture", "text": "[Sign in](docs/sign-in.png), or \\![not one](a.png)", "shows": [] },
+    { "of": "one of the internet", "text": "![Logo](https://example.com/logo.png)", "shows": [] }
+  ]
+}

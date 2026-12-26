@@ -4,9 +4,10 @@ import { act, render, screen, fireEvent, waitFor } from '@testing-library/react'
 const renameConversation = vi.fn(async () => {})
 const materializeDraftConversation = vi.fn(async () => ({ id: 'created', title: null, pinned_project_id: 'p1' }))
 const deleteConversation = vi.fn(async () => {})
+const refreshConversations = vi.fn(async () => {})
 const startNewConversation = vi.fn()
 const toggleFavoriteConversation = vi.fn()
-let active: { id: string; title: string | null; pinned_project_id: string | null } | null = {
+let active: { id: string; title: string | null; pinned_project_id: string | null; elsewhere?: { computerId: string; name: string } } | null = {
   id: 'conv-1', title: 'Greeting And Friendly Introduction', pinned_project_id: 'p1',
 }
 let messages = [
@@ -39,8 +40,14 @@ vi.mock('../../context/AgentChatContext', () => ({
     streamingConversationIds,
     draftPinnedProjectId: 'p1',
     materializeDraftConversation,
+    refreshConversations,
   }),
 }))
+const openPane = vi.fn()
+vi.mock('../../context/MissionSplitViewsContext', async (original) => {
+  const actual = await original<typeof import('../../context/MissionSplitViewsContext')>()
+  return { ...actual, useMissionSplitViews: () => ({ ...actual.useMissionSplitViews(), open: openPane }) }
+})
 vi.mock('../../../../hooks/useDesktop', () => ({
   useDesktop: () => ({ projects: [{ id: 'p1', slug: 'outrun', name: 'outrun', path: '/Users/javi/repos/outrun' }] }),
 }))
@@ -50,6 +57,7 @@ vi.mock('../../../../hooks/useSharedWebSocket', () => ({
 }))
 vi.mock('../../lib/agent-api', async (orig) => ({
   ...(await orig<typeof import('../../lib/agent-api')>()),
+  getAgentConversation: vi.fn(), branchAgentConversation: vi.fn(),
   getMissionPlanReminder: vi.fn(async () => ({
     settings: { planNudge: true, planStaleMinutes: 10 },
     overrides: {}, defaults: { planNudge: true, planStaleMinutes: 10 },
@@ -58,6 +66,10 @@ vi.mock('../../lib/agent-api', async (orig) => ({
 
 import { AgentConversationHeader, formatMissionTranscript, safeTranscriptFilename } from '../AgentConversationHeader'
 import { toast } from 'sonner'
+import { branchAgentConversation, getAgentConversation } from '../../lib/agent-api'
+import i18n, { loadLanguage } from '../../../../lib/i18n'
+import type { AgentMessage } from '../../lib/agent-api'
+import type { Translate } from '../../lib/turn-work'
 import enAgent from '../../../../locales/en/agent.json'
 import esAgent from '../../../../locales/es/agent.json'
 import frAgent from '../../../../locales/fr/agent.json'
@@ -70,6 +82,7 @@ import jaAgent from '../../../../locales/ja/agent.json'
 const writeText = vi.fn(async () => {})
 const createObjectURL = vi.fn(() => 'blob:transcript')
 const revokeObjectURL = vi.fn()
+const t = i18n.getFixedT('en', 'agent') as unknown as Translate
 const localeFiles = { en: enAgent, es: esAgent, fr: frAgent, de: deAgent, pt: ptAgent, it: itAgent, zh: zhAgent, ja: jaAgent }
 const transcriptLocaleKeys = [
   'copyTranscript',
@@ -117,6 +130,7 @@ describe('AgentConversationHeader', () => {
       { id: 'conv-1', title: 'Greeting And Friendly Introduction' },
       messages,
       { name: 'outrun', path: '/Users/javi/repos/outrun' },
+      t,
       { exportedAt: '2026-07-07T10:02:00.000Z' },
     )
 
@@ -125,10 +139,41 @@ describe('AgentConversationHeader', () => {
     expect(transcript).toContain('Project: outrun')
     expect(transcript).toContain('Project path: /Users/javi/repos/outrun')
     expect(transcript).toContain('Exported at: 2026-07-07T10:02:00.000Z')
-    expect(transcript).toContain('[2026-07-07T10:00:00.000Z] User')
+    expect(transcript).toContain('[2026-07-07T10:00:00.000Z] You')
     expect(transcript).toContain('Hello agent\nCan you help?')
-    expect(transcript).toContain('[2026-07-07T10:01:00.000Z] Assistant')
+    expect(transcript).toContain('[2026-07-07T10:01:00.000Z] Agent')
     expect(transcript.indexOf('Hello agent')).toBeLessThan(transcript.indexOf('Yes, I can.'))
+  })
+
+  it('copies the conversation as it reads: the work in words, how a turn ended, and what Specrails said under its own name', () => {
+    const at = '2026-07-07T10:02:00.000Z'
+    const row = (role: AgentMessage['role'], content: string, more: Partial<AgentMessage> = {}): AgentMessage => ({ id: content, conversation_id: 'conv-1', role, content, created_at: at, ...more })
+    const transcript = formatMissionTranscript({ id: 'conv-1', title: 'Discounts' }, [
+      row('user', 'The checks of the pull request failed.', { context_refs: [{ kind: 'system-briefing', id: 'rail:p1:7:ci:2::' } as never] }),
+      row('system', JSON.stringify({ kind: 'turn-work', turnId: 't1', startedAt: at, endedAt: '2026-07-07T10:02:34.000Z', calls: 5, running: 0, failed: 1, asked: 0, did: [{ do: 'read', n: 4 }, { do: 'edit', n: 1, added: 12, removed: 3 }] })),
+      row('assistant', 'It was the rounding.'),
+      row('system', JSON.stringify({ kind: 'turn-end', turnId: 't1', status: 'failed', code: 'budget', detail: 'Used $5 of $5.' })),
+    ], null, t, { exportedAt: at })
+    expect(transcript.split('Messages:\n')[1]!.split('\n\n')).toEqual([
+      `[${at}] Specrails\nThe checks of the pull request failed.`,
+      `[${at}] Agent\nRead 4 files · edited 1 file +12 −3 · 1 failed · 34s`,
+      `[${at}] Agent\nIt was the rounding.`,
+      `[${at}] Specrails\n${t('turnEnd.budget')}\nUsed $5 of $5.`,
+    ])
+  })
+
+  it('copies the conversation in the language of the app', async () => {
+    await loadLanguage('es')
+    const transcript = formatMissionTranscript(
+      { id: 'conv-1', title: null }, messages, { name: 'outrun', path: '/repos/outrun' },
+      i18n.getFixedT('es', 'agent') as unknown as Translate, { exportedAt: '2026-07-07T10:02:00.000Z' },
+    )
+    expect(transcript).toBe([
+      'Misión: Misión sin título', 'ID de la misión: conv-1', 'Proyecto: outrun', 'Ruta del proyecto: /repos/outrun',
+      'Exportada el: 2026-07-07T10:02:00.000Z', '', 'Mensajes:',
+      '[2026-07-07T10:00:00.000Z] Tú', 'Hello agent', 'Can you help?', '',
+      '[2026-07-07T10:01:00.000Z] Agente', 'Yes, I can.',
+    ].join('\n'))
   })
 
   it('puts the terminal button first among the header controls (C12)', () => {
@@ -161,6 +206,15 @@ describe('AgentConversationHeader', () => {
     await act(async () => { fireEvent.keyDown(input, { key: 'Enter' }) })
     expect(materializeDraftConversation).toHaveBeenCalledOnce()
     expect(renameConversation).toHaveBeenCalledWith('created', 'Ship the CLI')
+  })
+
+  it('gives the focus back to ⋮ when its menu closes, and takes it from nobody when it is mounted', async () => {
+    render(<AgentConversationHeader />)
+    const trigger = screen.getByTestId('agent-conv-menu-trigger')
+    expect(document.body).toHaveFocus()
+    fireEvent.click(trigger)
+    fireEvent.click(trigger)
+    await waitFor(() => expect(trigger).toHaveFocus())
   })
 
   it('opens the ⋮ menu with Rename + copy items', () => {
@@ -229,7 +283,7 @@ describe('AgentConversationHeader', () => {
       expect(writeText).toHaveBeenCalledWith(expect.stringContaining('Mission: Greeting And Friendly Introduction'))
     })
     expect(writeText).toHaveBeenCalledWith(expect.stringContaining('Hello agent\nCan you help?'))
-    expect(writeText).toHaveBeenCalledWith(expect.stringContaining('[2026-07-07T10:01:00.000Z] Assistant'))
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining('[2026-07-07T10:01:00.000Z] Agent'))
   })
 
   it('Copy transcript shows a localized failure toast when clipboard write fails', async () => {
@@ -309,7 +363,7 @@ describe('AgentConversationHeader — delete mission', () => {
     fireEvent.click(screen.getByTestId('agent-conv-menu-trigger'))
     fireEvent.click(screen.getByTestId('agent-conv-delete'))
     expect(deleteConversation).not.toHaveBeenCalled()
-    expect(screen.getByTestId('agent-conv-delete-confirm')).toBeInTheDocument()
+    expect(screen.getByTestId('agent-conv-delete-confirm')).toHaveTextContent('The agent is working. Delete anyway?')
     fireEvent.click(screen.getByTestId('agent-conv-delete-confirm-btn'))
     await waitFor(() => expect(deleteConversation).toHaveBeenCalledWith('conv-1'))
   })
@@ -323,5 +377,48 @@ describe('AgentConversationHeader — delete mission', () => {
     expect(screen.queryByTestId('agent-conv-delete-confirm')).toBeNull()
     expect(screen.getByTestId('agent-conv-rename')).toBeInTheDocument() // back to the menu
     expect(deleteConversation).not.toHaveBeenCalled()
+  })
+
+  describe('of a mission that another computer has', () => {
+    const open = (rows: Array<{ id: string }>) => {
+      active = { ...active!, elsewhere: { computerId: 'tower', name: 'Tower' } }
+      vi.mocked(getAgentConversation).mockResolvedValue({ conversation: active, messages: rows } as unknown as Awaited<ReturnType<typeof getAgentConversation>>)
+      vi.mocked(branchAgentConversation).mockResolvedValue({ id: 'fork' } as Awaited<ReturnType<typeof branchAgentConversation>>)
+      render(<AgentConversationHeader />)
+      fireEvent.click(screen.getByTestId('agent-conv-menu-trigger'))
+    }
+
+    it('forks it up to its last saved message and opens the fork, ready to write in', async () => {
+      open([{ id: 'saved-1' }, { id: 'saved-2' }])
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Create a fork' }))
+      await waitFor(() => expect(openPane).toHaveBeenCalledWith('fork', { focusComposer: true }))
+      expect(branchAgentConversation).toHaveBeenCalledWith('conv-1', 'saved-2', 'fork')
+      expect(refreshConversations).toHaveBeenCalled()
+    })
+
+    it('says so when nothing of it has arrived yet, or the fork could not be made', async () => {
+      open([])
+      fireEvent.click(screen.getByTestId('agent-conv-fork'))
+      await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1))
+      expect(branchAgentConversation).not.toHaveBeenCalled()
+      vi.mocked(getAgentConversation).mockRejectedValue(new Error('no'))
+      fireEvent.click(screen.getByTestId('agent-conv-menu-trigger'))
+      fireEvent.click(await screen.findByTestId('agent-conv-fork'))
+      await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(2))
+      expect(openPane).not.toHaveBeenCalled()
+    })
+
+    it('keeps rename, favourite and delete, and leaves its settings to that computer', () => {
+      open([])
+      for (const id of ['rename', 'favorite', 'delete', 'copy-transcript']) expect(screen.getByTestId(`agent-conv-${id}`)).toBeInTheDocument()
+      expect(screen.queryByTestId('agent-conv-advanced')).toBeNull()
+    })
+  })
+
+  it('offers no fork in the menu of a mission that is here', () => {
+    render(<AgentConversationHeader />)
+    fireEvent.click(screen.getByTestId('agent-conv-menu-trigger'))
+    expect(screen.queryByTestId('agent-conv-fork')).toBeNull()
+    expect(screen.getByTestId('agent-conv-advanced')).toBeInTheDocument()
   })
 })

@@ -39,7 +39,7 @@ vi.mock('../../../agent-mcp-config', () => ({
   removeAgentCapabilityFile: agentMcpMocks.removeCapabilityFile,
 }))
 vi.mock('../../../attachment-manager', () => ({
-  attachmentManager: { getClaudeArgsAgent: vi.fn(async () => ({ textBlocks: [], imagePaths: [] })) },
+  attachmentManager: { getClaudeArgsAgent: vi.fn(async () => ({ textBlocks: [], imagePaths: [] })), getAgentMeta: vi.fn(() => null) },
   USER_ATTACHMENT_SYSTEM_NOTE: 'note',
 }))
 
@@ -48,6 +48,7 @@ import treeKill from 'tree-kill'
 import { attachmentManager } from '../../../attachment-manager'
 import { AgentChatManager, sanitizeAgentTitle } from './agent-chat-manager'
 import { MissionCoreSessions } from './mission-core-sessions'
+import { bindTurnNews } from './turn-news'
 import { bindQuotaStore } from '../../provider-quota/runtime/quota-reports'
 import { createQuotaStore, realTimers } from '../../provider-quota/runtime/quota-store'
 import type { SessionHostRegistry } from '../../agent-sessions/runtime/session-host-registry'
@@ -183,9 +184,12 @@ describe('AgentChatManager cost accounting (HIGH-3)', () => {
     const source = createAgentConversation(db)
     const historical = addAgentMessage(db, { conversationId: source.id, role: 'user', content: 'Earlier requirement', attachmentIds: ['old-file'] })
     const interrupted = addAgentMessage(db, { conversationId: source.id, role: 'user', content: 'Unfinished', attachmentIds: ['undelivered-file'] })
+    // A picture that the agent showed by its path is in the project: it is not sent to it again.
+    const shown = addAgentMessage(db, { conversationId: source.id, role: 'assistant', content: '![Now](docs/now.png)', attachmentIds: ['shown-file'] })
+    vi.mocked(attachmentManager.getAgentMeta).mockImplementation((_id, file) => file === 'shown-file' ? { writtenAs: 'docs/now.png' } as ReturnType<typeof attachmentManager.getAgentMeta> : null)
     const fork = createAgentConversation(db, { forkSource: { conversationId: source.id, messageId: historical.id, title: 'Original' } })
     updateAgentConversation(db, fork.id, { title: 'Fork' })
-    copyAgentHistory(db, fork.id, [historical, { ...interrupted, delivery_status: 'interrupted' }])
+    copyAgentHistory(db, fork.id, [historical, { ...interrupted, delivery_status: 'interrupted' }, shown])
     vi.mocked(attachmentManager.getClaudeArgsAgent).mockResolvedValueOnce({ textBlocks: ['copied file contents'], imagePaths: [] })
     primeTurn([assistantLine('Understood'), resultLine({ session_id: 'fork-native-session' })])
     await mgr.sendMessage(fork.id, 'Selected text')
@@ -218,7 +222,7 @@ describe('AgentChatManager cost accounting (HIGH-3)', () => {
       // The typed report (streamed in the turn) names the exact reset; the prose is only a fallback.
       expect(row).toMatchObject({ kind: 'usage-limit', provider: 'claude', resumeAt })
       expect(broadcastsOfType(broadcast, 'agent_system_row').some((m) => m.kind === 'usage-limit')).toBe(true)
-      expect(broadcastsOfType(broadcast, 'agent_error').at(-1)).toMatchObject({ code: 'provider_limit', provider: 'claude' })
+      expect(broadcastsOfType(broadcast, 'agent_error').at(-1)).toMatchObject({ code: 'limit', provider: 'claude', card: true })
       expect(store.view('claude')).toMatchObject({ level: 'rejected', rejectedUntil: resumeAt })
       // Offered, never automatic: nothing is scheduled until the person asks.
       expect(mgr.limitContinueAt(conv.id)).toBeNull()
@@ -293,7 +297,7 @@ describe('AgentChatManager cost accounting (HIGH-3)', () => {
     expect(agentMcpMocks.removeCapabilityFile).toHaveBeenCalledWith(conv.id, expect.any(String))
   })
 
-  it('keeps what the agent says before and after a tool call as two paragraphs, live and saved', async () => {
+  it('keeps what the agent says before and after a tool call as two messages with the work between them, live and saved', async () => {
     const conv = createAgentConversation(db, { provider: 'claude' })
     primeTurn([
       assistantLine('Checking it.'),
@@ -302,9 +306,10 @@ describe('AgentChatManager cost accounting (HIGH-3)', () => {
       resultLine({ session_id: 'sess-1' }),
     ])
     await mgr.sendMessage(conv.id, 'hi')
-    const said = 'Checking it.\n\n**Cause:** a missing dependency.'
-    expect(broadcastsOfType(broadcast, 'agent_stream').map((message) => message.delta).join('')).toBe(said)
-    expect(listAgentMessages(db, conv.id).find((message) => message.role === 'assistant')?.content).toBe(said)
+    const rows = listAgentMessages(db, conv.id).slice(1)
+    expect(rows.map(({ role, content }) => role === 'assistant' ? content : JSON.parse(content))).toEqual(['Checking it.', expect.objectContaining({ kind: 'turn-work', calls: 1, did: [{ do: 'read', n: 1 }] }), '**Cause:** a missing dependency.'])
+    expect(broadcastsOfType(broadcast, 'agent_stream').map((message) => [message.messageId, message.delta])).toEqual([[rows[0]!.id, 'Checking it.'], [rows[2]!.id, '**Cause:** a missing dependency.']])
+    expect(broadcastsOfType(broadcast, 'agent_done')[0]).toMatchObject({ messageId: rows[2]!.id, fullText: 'Checking it.\n\n**Cause:** a missing dependency.' })
   })
 
   it('records a success row with native cost (estimated=0) and broadcasts spending.invalidated for a pinned project', async () => {
@@ -480,6 +485,27 @@ describe('AgentChatManager cost accounting (HIGH-3)', () => {
     const env = vi.mocked(mockSpawn).mock.calls[0][2]?.env as NodeJS.ProcessEnv
     expect(env).not.toHaveProperty('KIMI_MODEL_THINKING_EFFORT')
     expect(rows()[0].model).toBe(alias)
+  })
+})
+
+describe('AgentChatManager what happened out of the agent\'s sight', () => {
+  afterEach(() => bindTurnNews(null))
+  it('goes once in the turn that begins, before what the person says', async () => {
+    const db = initDesktopDb(':memory:'), mgr = new AgentChatManager(vi.fn(), db, 4200)
+    const mission = createAgentConversation(db, { provider: 'claude' })
+    updateAgentConversation(db, mission.id, { title: 'Existing title' })
+    const news = [`On the card since your last turn: They took out C2.`, '']
+    bindTurnNews(conversationId => conversationId === mission.id ? news.shift()! : 'Of another mission.')
+    const prompts: string[] = []
+    for (const text of ['And the date too', 'Thanks']) {
+      primeTurn([assistantLine('ok'), resultLine({ session_id: 's' })])
+      await mgr.sendMessage(mission.id, text)
+      const args = vi.mocked(mockSpawn).mock.lastCall![1] as string[]
+      prompts.push(args[args.indexOf('-p') + 1])
+    }
+    expect(prompts[0]).toMatch(/They took out C2\.\n\n[\s\S]*And the date too/)
+    expect(prompts[1]).not.toMatch(/They took out|Of another/)
+    db.close()
   })
 })
 
@@ -805,6 +831,24 @@ describe('AgentChatManager AI title', () => {
     expect(getAgentConversation(db, conv.id)?.title).toBeTruthy()
     expect(mockSpawn).toHaveBeenCalledTimes(1)
     expect(rows()).toHaveLength(1)
+  })
+
+  it('takes the title from what the person wrote, not from what Specrails says to the agent in between', async () => {
+    const conv = createAgentConversation(db, { provider: 'kimi', model: 'k3', pinnedProjectId: null })
+    const title = () => getAgentConversation(db, conv.id)?.title
+    const answered = () => primeTurn([
+      JSON.stringify({ role: 'assistant', content: 'Done.' }),
+      JSON.stringify({ role: 'meta', type: 'session.resume_hint', session_id: 'kimi-title-session' }),
+    ])
+    answered()
+    await mgr.sendMessage(conv.id, 'add a code for the new year')
+    answered()
+    await mgr.startAutomaticTurn(conv.id, 'The person started the build of this Spec.', { turnKey: 'spec-live-start:p1:7:1', label: 'Specrails' })
+    await waitFor(() => mockSpawn.mock.calls.length === 2 && !mgr.isBusy(conv.id))
+    expect(title()).toBe('add a code for the new year')
+    answered()
+    await mgr.sendMessage(conv.id, 'five per cent')
+    expect(title()).toBe('add a code for the new year — five per cent')
   })
 
   it('never clobbers a manually-renamed conversation (no title spawn fires)', async () => {

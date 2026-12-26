@@ -20,10 +20,12 @@ import {
   claimDrainable,
   markOutboxDead,
   markOutboxDone,
+  enqueueOutbox,
+  markOutboxRetry,
 } from './jira-db'
 import { readBacklogConfig } from './jira-backlog-config'
 import type { FetchImpl } from './jira-client'
-import { JiraSyncManager, backoffMs, type JiraSyncManagerOpts } from './jira-sync-manager'
+import { JiraSyncManager, backoffMs, pendingCreateIssueId, type JiraSyncManagerOpts } from './jira-sync-manager'
 
 // ─── Fake fetch router ────────────────────────────────────────────────────────
 //
@@ -154,7 +156,7 @@ function seedConnection(over: Partial<Parameters<typeof upsertConnection>[1]> = 
 /** Seed a Jira link + a local ticket in the store for a given local id. */
 function seedLinkedTicket(localId: number, jiraIssueId: string, status: Ticket['status'] = 'todo') {
   insertLinkWithId(db, { localId, jiraIssueId, jiraKey: `${JIRA_KEY}-${localId}`, jiraProjectId: JIRA_PROJECT_ID, deployment: 'cloud' })
-  mutateStore(resolveTicketStoragePath(projectPath), (store) => {
+  mutateStore(null, resolveTicketStoragePath(projectPath), (store) => {
     store.tickets[String(localId)] = {
       id: localId,
       title: `Ticket ${localId}`,
@@ -933,6 +935,33 @@ describe('onSpecMoved()', () => {
     expect(readStore(resolveTicketStoragePath(projectPath)).tickets['7'].status).toBe('todo')
     expect(typesOf()).toContain('jira.outbox_changed')
     expect(typesOf()).not.toContain('ticket_updated')
+  })
+
+  it('leaves the issue as if the person had not said yes when they take it back', () => {
+    seedConnection()
+    seedLinkedTicket(7, '70007', 'todo')
+    const { fetchImpl } = makeFakeFetch()
+    const mgr = makeManager(fetchImpl)
+    mgr.onSpecMoved(7, 'building', 'spec:7:t1')
+    mgr.onSpecMoved(7, 'intent', 'spec:7:t2', { from: 'building' })
+    mgr.onSpecMoved(7, 'intent', 'spec:7:t3', { from: 'saved' })
+    expect(ops().map(({ key }) => key)).toEqual(['spec:7:t1:7:transition:in_progress', 'spec:7:t2:7:transition:todo'])
+    // One it was about to become is not created, and agreeing again asks for it as the first time.
+    enqueueOutbox(db, { jiraIssueId: pendingCreateIssueId(5), opType: 'create', idempotencyKey: 'spec:5:promote', payload: { localTicketId: 5 } })
+    mgr.onSpecMoved(5, 'intent', 'spec:5:t2', { from: 'saved' })
+    expect(ops().filter(({ type }) => type === 'create')).toEqual([])
+    mgr.onSpecMoved(5, 'saved', 'spec:5:t3', { from: 'intent' })
+    expect(ops().filter(({ type }) => type === 'create')).toHaveLength(1)
+  })
+
+  it('does not forget an issue that may already be there', () => {
+    seedConnection()
+    const { fetchImpl } = makeFakeFetch()
+    const mgr = makeManager(fetchImpl)
+    const id = enqueueOutbox(db, { jiraIssueId: pendingCreateIssueId(5), opType: 'create', idempotencyKey: 'spec:5:promote', payload: { localTicketId: 5 } })
+    markOutboxRetry(db, id, '2999-01-01T00:00:00.000Z', 'no answer')
+    mgr.onSpecMoved(5, 'intent', 'spec:5:t2', { from: 'saved' })
+    expect(ops().map(({ key }) => key)).toEqual(['spec:5:promote'])
   })
 
   it('the same move told twice enqueues once, and a closed Spec without a pull request says so', () => {

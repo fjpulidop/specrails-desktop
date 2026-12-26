@@ -1,13 +1,13 @@
 {
   "addProject": {
     "title": "プロジェクトを追加",
-    "description": "ローカルフォルダーを追加するか、GitHubリポジトリをクローンしてSpecrailsで管理します。",
+    "description": "ローカルフォルダーを追加するか、GitHub リポジトリをクローンして Specrails で管理します。",
     "noProviderDetected": "AI CLI が見つかりません。まず Claude Code、Codex CLI のいずれかをインストールしてください。",
     "pathLabel": "プロジェクトパス",
     "pathPlaceholder": "/Users/me/my-project",
     "pathHint": "プロジェクトルートへの絶対パス",
-    "browseForFolder": "フォルダを参照",
-    "selectProjectFolder": "プロジェクトフォルダを選択",
+    "browseForFolder": "フォルダーを参照",
+    "selectProjectFolder": "プロジェクトフォルダーを選択",
     "nameLabel": "表示名",
     "optional": "（任意）",
     "namePlaceholder": "マイプロジェクト",
@@ -20,16 +20,13 @@
       "pathRequired": "プロジェクトパスは必須です",
       "addFailed": "プロジェクトの追加に失敗しました"
     },
-    "toasts": {
-      "registered": "プロジェクト「{{name}}」を登録しました"
-    },
     "chooser": {
       "description": "既存のリポジトリを取り込むか、アイデアから新しいプロジェクトを作りましょう。",
       "existingTitle": "既存プロジェクト",
-      "existingDescription": "ローカルリポジトリを使うか、GitHubからクローンします。",
+      "existingDescription": "ローカルリポジトリを使うか、GitHub からクローンします。",
       "newTitle": "新規プロジェクト",
       "missionTitle": "ミッションで相談する",
-      "missionDescription": "達成したいことをエージェントに伝えてください。合うリポジトリを探して (または新しく作成して) プロジェクトを用意します。"
+      "missionDescription": "達成したいことをエージェントに伝えてください。合うリポジトリを探して（または新しく作成して）プロジェクトを用意します。"
     },
     "newProject": {
       "chooserDescription": "空のリポジトリから始めて、作りたいものをエージェントに伝えます。",
@@ -84,13 +81,13 @@
       "installNodeGit": "Homebrew で Node.js と Git をインストール"
     },
     "win32": {
-      "intro": "Winget は Windows 11 および最近の Windows 10 に同梱されています。PowerShell またはターミナルを開いて実行してください:",
+      "intro": "Winget は Windows 11 および最近の Windows 10 に同梱されています。PowerShell またはターミナルを開いて実行してください：",
       "installNode": "Node.js LTS をインストール",
       "installGit": "Git をインストール",
       "note": "インストール後、Windows が PATH を更新するように Specrails を再起動してください。"
     },
     "linux": {
-      "intro": "ディストリビューションのパッケージマネージャーを使用してください:",
+      "intro": "ディストリビューションのパッケージマネージャーを使用してください：",
       "debian": "Debian / Ubuntu",
       "fedora": "Fedora / RHEL"
     },
@@ -121,7 +118,7 @@
     "addFirstProject": "最初のプロジェクトを追加",
     "jiraHint": "各プロジェクトを専用の Jira ボードに接続 — Spec は双方向で同期され続けます。",
     "mcpHint": "安全なローカル MCP サーバー経由で外部の AI ツールを Specrails に接続します。既定でオン、設定 → MCP で管理します。",
-    "agentChatHint": "チャットで Specrails を操作 — 内蔵エージェントがローカル MCP を通じて specs・rails・分析をあなたの代わりに処理します。バブルから、または ⌘⇧A で開けます。",
+    "agentChatHint": "チャットで Specrails を操作 — 内蔵エージェントがローカル MCP を通じて Spec・レール・分析をあなたの代わりに処理します。バブルから、または ⌘⇧A で開けます。",
     "localEnginesHint": "ローカルモデルしかない場合は、設定 → AI プロバイダー で OpenAI 互換のエンドポイントを追加してください。レール、チャット、ミッションなどすべての画面が既定でそれを使います。"
   }
 }

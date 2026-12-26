@@ -20,13 +20,14 @@ import { appState, type AppRunState, type CanonicalStatus } from './status-map'
  * - `amendment`: the agent asked to change a criterion and waits for the answer;
  * - `delivery`: everything passes and publishing waits for the person's word (`code: findings` when review findings are still open);
  * - `chain`: a chain was held (`code: person` or `specrails`) or one of its Specs stopped (`code: stopped`);
+ * - `merge`: everything of a plan is built, and what it delivered is not merged yet;
  * - `limit`: a spend limit of the project or the app is reached;
  * - `quota` / `network`: the provider's usage limit or its network; `capacity`: every place is taken;
  * - `question`: a mission asks the person (its reply chips or a card wait for an answer);
  * - `input`: what the person sent a mission waits behind the running turn (`code` says why);
  * - `elsewhere`: another of the person's computers has it (`code: chain` when it has the whole chain): here it can only be read.
  */
-type HoldKind = 'stopped' | 'amendment' | 'delivery' | 'chain' | 'limit' | 'quota' | 'capacity' | 'network' | 'question' | 'input' | 'elsewhere'
+type HoldKind = 'stopped' | 'amendment' | 'intent' | 'start' | 'delivery' | 'chain' | 'merge' | 'limit' | 'quota' | 'capacity' | 'network' | 'question' | 'input' | 'elsewhere'
 
 /** How a confirmable action is classified (§6 of the design). Null: no confirmation. */
 /**

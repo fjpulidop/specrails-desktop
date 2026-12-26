@@ -7,7 +7,7 @@
       "git-push-delete": "Eliminazione di un branch remoto",
       "git-reset-hard": "git reset --hard fuori dal branch della Spec",
       "git-branch-delete": "Eliminazione di un branch",
-      "gh-pr-merge": "Merge di una pull request",
+      "gh-pr-merge": "Unione di una pull request",
       "rm-outside-run": "Eliminazione fuori dalla copia della Spec",
       "secret-access": "Accesso alle credenziali",
       "policy-tamper": "Modifica dei file della policy",

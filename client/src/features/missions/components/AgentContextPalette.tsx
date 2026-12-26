@@ -33,9 +33,22 @@ function modeGlyph(mode: AgentPaletteMode): string {
 const COMPOSER_POPOVER_MIN_SPACE = 240
 const POPOVER_GAP = 8
 const POPOVER_MARGIN = 16
-const POPOVER_MIN_HEIGHT = 160
+/** What is left of the list in a window where nothing more fits: it scrolls, and its header stays in sight. */
+const POPOVER_MIN_HEIGHT = 96
 
 type ComposerPopoverPlacement = 'above' | 'below'
+
+/** The part of the window that shows what is around `element`: whatever scrolls or hides its contents cuts the rest off (a mission, under its title bar). */
+function shownAround(element: HTMLElement): { top: number; bottom: number } {
+  let top = 0, bottom = window.innerHeight
+  for (let node = element.parentElement; node; node = node.parentElement) {
+    if (['', 'visible'].includes(getComputedStyle(node).overflowY)) continue
+    const rect = node.getBoundingClientRect()
+    top = Math.max(top, rect.top)
+    bottom = Math.min(bottom, rect.bottom)
+  }
+  return { top, bottom }
+}
 
 /**
  * Measures the room around a composer popover's anchor so the popover never
@@ -57,9 +70,9 @@ function useComposerPopoverPlacement(
       if (!element) return
       const rect = element.getBoundingClientRect()
       const header = headerRef?.current?.offsetHeight ?? 0
-      const placement: ComposerPopoverPlacement = rect.top < COMPOSER_POPOVER_MIN_SPACE ? 'below' : 'above'
-      const room = placement === 'above' ? rect.top : window.innerHeight - rect.bottom
-      const maxHeight = Math.max(POPOVER_MIN_HEIGHT, Math.floor(room - POPOVER_GAP - header - POPOVER_MARGIN))
+      const shown = shownAround(element), above = rect.top - shown.top, below = shown.bottom - rect.bottom
+      const placement: ComposerPopoverPlacement = above < COMPOSER_POPOVER_MIN_SPACE && below > above ? 'below' : 'above'
+      const maxHeight = Math.max(POPOVER_MIN_HEIGHT, Math.floor((placement === 'above' ? above : below) - POPOVER_GAP - header - POPOVER_MARGIN))
       setState((previous) => previous.placement === placement && previous.maxHeight === maxHeight ? previous : { placement, maxHeight })
     }
     measure()
@@ -165,7 +178,7 @@ export function AgentContextPalette({
                       <span className="truncate text-sm font-medium">{item.title}</span>
                       {item.risk && (
                         <span className="shrink-0 rounded-sm border border-border/60 px-1 py-0.5 text-caption text-muted-foreground">
-                          {item.risk}
+                          {t('palette.mayCost')}
                         </span>
                       )}
                     </span>

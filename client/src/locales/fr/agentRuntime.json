@@ -26,7 +26,7 @@
     "customModel": "Alias personnalisé…",
     "discoveredModels": "Modèles découverts",
     "noModels": "Aucun modèle découvert pour l'instant : testez la connexion.",
-    "rates": "Tarifs (USD par 1M de jetons, facultatif)",
+    "rates": "Tarifs (USD par 1M de tokens, facultatif)",
     "ratesHint": "Les coûts sont affichés comme des estimations ; laissez les deux vides et le coût reste inconnu.",
     "inputRate": "Entrée par 1M",
     "outputRate": "Sortie par 1M",
@@ -83,7 +83,8 @@
     "collapse": "Masquer les paramètres",
     "overflow": "Plus d'actions",
     "addLocalHero": "Ajouter un moteur local",
-    "emptyLocalPitch": "Aucun moteur local pour l’instant. Pointez l’app vers un endpoint compatible OpenAI pour faire tourner l’agent sur votre propre matériel : le coût reste sous votre contrôle et rien ne quitte votre réseau."
+    "emptyLocalPitch": "Aucun moteur local pour l’instant. Pointez l’app vers un endpoint compatible OpenAI pour faire tourner l’agent sur votre propre matériel : le coût reste sous votre contrôle et ce que lit l’agent ne va qu’à votre moteur.",
+    "emptyLocalPitchCloud": "Les missions d’un projet placé dans un profil cloud vont aussi dans Specrails Cloud, chiffrées."
   },
   "cliNames": {
     "claude": "Claude",
@@ -93,11 +94,11 @@
   },
   "verification": {
     "title": "Commandes de vérification",
-    "hint": "Facultatif. Chaque vérification les exécute dans la copie de la Spec ; un échec causé par le changement retient la livraison. Laissez la liste vide et Specrails utilise les contrôles qu’il trouve dans le dépôt, sinon ceux que l’agent propose.",
+    "hint": "Facultatif. Chaque vérification les exécute dans la copie de la Spec ; un échec causé par le changement retient la livraison. Laissez la liste vide et Specrails utilise les vérifications qu’il trouve dans le dépôt, sinon celles que l’agent propose.",
     "detect": "Détecter les vérifications du projet",
     "detecting": "Détection…",
     "detected": "Rempli avec les vérifications que ce projet définit déjà.",
-    "nothingDetected": "Aucune commande de test, de vérification de types ou de build trouvée. Ce n’est pas grave : l’agent propose des contrôles quand c’est possible.",
+    "nothingDetected": "Aucune commande de test, de vérification de types ou de build trouvée. Ce n’est pas grave : l’agent propose des vérifications quand c’est possible.",
     "detectFailed": "Impossible d’inspecter les dépôts du projet.",
     "repository": "Dépôt",
     "command": "Commande",
@@ -105,14 +106,14 @@
     "remove": "Retirer",
     "add": "Ajouter une commande",
     "invalidLine": "Commande de vérification vide ou guillemet non fermé : {{line}}",
-    "label": "Libellé du contrôle (facultatif)",
+    "label": "Libellé de la vérification (facultatif)",
     "moveUp": "Monter",
     "moveDown": "Descendre",
     "projectHint": "Les vérifications qui valident une Spec dans chaque dépôt, et les commandes de préparation lancées avant."
   },
   "setup": {
     "title": "Commandes de préparation",
-    "hint": "Commandes idempotentes que Core exécute avant chaque vérification, dans le checkout du dépôt (par exemple `npx playwright install chromium`).",
+    "hint": "Commandes idempotentes que Core exécute avant chaque vérification, dans la copie du dépôt (par exemple `npx playwright install chromium`).",
     "add": "Ajouter une commande de préparation",
     "invalidLine": "La commande de préparation est vide ou contient un guillemet non fermé : {{line}}",
     "repository": "Dépôt",
@@ -121,7 +122,18 @@
     "remove": "Retirer",
     "moveUp": "Monter la commande de préparation",
     "moveDown": "Descendre la commande de préparation",
-    "empty": "Aucune commande de préparation. La vérification s'exécute directement dans le checkout."
+    "empty": "Aucune commande de préparation. La vérification s'exécute directement dans la copie."
+  },
+  "waiting": {
+    "title": "Nouvelles commandes venues de : {{from}}",
+    "body": "Ce sont celles ci-dessous, et elles ne s’exécutent pas sur cet ordinateur tant que vous ne les acceptez pas. Lisez-les d’abord : tout ce qui est ici s’exécute avec vos droits.",
+    "inUse": "D’ici là, celles-ci s’exécutent ici",
+    "inUseNone": "D’ici là, aucune commande du projet ne s’exécute ici.",
+    "accept": "Accepter les nouvelles",
+    "keep": "Garder celles qui s’exécutent ici",
+    "changed": "Elles ont changé pendant votre lecture. Voici celles qui attendent maintenant.",
+    "phone": "un téléphone",
+    "anotherComputer": "un autre ordinateur"
   },
   "unsavedChanges": "Modifications non enregistrées"
 }

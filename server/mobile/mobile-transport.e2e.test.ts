@@ -5,6 +5,11 @@ import { RTCPeerConnection, type RTCDataChannel } from 'werift'
 import { ChunkReassembler } from './mobile-datachannel'
 import { MobileWebrtcGateway } from './mobile-webrtc-peer'
 import { MobileWsBridge } from './mobile-ws'
+import { initDesktopDb } from '../desktop-db'
+import { createAgentConversation } from '../modules/agents/runtime/agent-store'
+import { liveTurnEnded } from '../modules/missions/runtime/mission-live'
+import { followProcessTurn } from '../modules/missions/runtime/process-turn'
+import type { AdapterEvent } from '../providers/types'
 import type { WsMessage } from '../types'
 
 // The whole transport on real WebRTC peers over the loopback: Desktop's
@@ -115,17 +120,23 @@ describe('phone transport, on real peers', () => {
 
   it('streams a reply\'s words in order', async () => {
     const { gateway, bridge } = desktop()
+    const db = initDesktopDb(':memory:'), mission = createAgentConversation(db, { provider: 'claude', model: 'm' }).id
+    cleanup.push(() => { liveTurnEnded(mission, 'person'); db.close() })
     const phone = await connect(gateway)
     phone.send({ type: 'subscribe', projects: ['p1'], topics: ['missions'] })
-    phone.send({ type: 'watch_missions', conversationIds: ['c1'] })
+    phone.send({ type: 'watch_missions', conversationIds: [mission] })
     await new Promise((resolve) => setTimeout(resolve, 100))
     const words = Array.from({ length: 400 }, (_, i) => `w${i} `)
-    for (const delta of words) bridge.dispatch({ type: 'agent_stream', conversationId: 'c1', delta } as unknown as WsMessage)
-    bridge.dispatch({ type: 'agent_done', conversationId: 'c1' } as unknown as WsMessage)
-    await until(() => phone.frames.some((f) => f.frame.event === 'agent_done'))
-    const said = phone.frames.filter((f) => f.frame.event === 'agent_stream').map((f) => f.frame.delta).join('')
-    expect(said).toBe(words.join(''))
-    expect(phone.frames.filter((f) => f.frame.event === 'agent_stream').length).toBeLessThan(10)
+    const turn = followProcessTurn({ db, send: (message) => bridge.dispatch(message as unknown as WsMessage), importImage: () => null }, mission, 't1')
+    for (const text of words) turn.hear({ kind: 'text-delta', text } as AdapterEvent)
+    await until(() => phone.frames.some((f) => f.frame.event === 'agent_stream'))
+    turn.hear({ kind: 'text-delta', text: 'the end' } as AdapterEvent)
+    turn.end(true)
+    await until(() => phone.frames.some((f) => f.frame.event === 'agent_message'))
+    const said = phone.frames.filter((f) => f.frame.event === 'agent_stream').map((f) => f.frame)
+    expect(said.map(({ delta }) => delta).join('')).toBe(`${words.join('')}the end`)
+    expect(said.map(({ offset }) => offset)).toEqual(said.map((_, i) => said.slice(0, i).reduce((sum, { delta }) => sum + String(delta).length, 0)))
+    expect(said.length).toBeLessThan(10)
   }, 30_000)
 
   it('retires the connection the same running app replaces, and no other', async () => {

@@ -3,7 +3,7 @@
   "explainer": {
     "what": "Ein MCP-Server (Model Context Protocol) lässt andere KI-Tools wie Claude Desktop, Cursor oder jeden MCP-Client direkt mit Specrails sprechen. Sie können deine Projekte durchsuchen, Specs lesen und, wenn du es erlaubst, Arbeit starten. Alles läuft über eine einzige sichere lokale Verbindung.",
     "how": "Standardmäßig eingeschaltet. Verbinde unten Claude Code oder Codex oder kopiere die Client-Konfiguration in ein anderes KI-Tool. Specrails lauscht nur auf deinem eigenen Rechner; nichts ist aus dem Internet erreichbar.",
-    "grants": "Alle Berechtigungsstufen sind standardmäßig aktiv. Deaktivieren Sie eine Stufe, um einzuschränken, was Clients tun dürfen – eine Fähigkeit nach der anderen."
+    "grants": "Alle Berechtigungsstufen sind standardmäßig aktiv. Deaktiviere eine Stufe, um einzuschränken, was Clients tun dürfen – eine Fähigkeit nach der anderen."
   },
   "enable": {
     "on": "MCP-Server an",
@@ -39,12 +39,12 @@
   },
   "token": {
     "heading": "Zugriffstoken",
-    "description": "Ihr Client authentifiziert sich mit diesem Token. Behandeln Sie es wie ein Passwort.",
+    "description": "Dein Client authentifiziert sich mit diesem Token. Behandle es wie ein Passwort.",
     "hint": "Token endet auf {{hint}}",
     "copyToken": "Token kopieren",
     "tokenCopied": "Token kopiert",
     "regenerate": "Neu generieren",
-    "regenerateConfirm": "Zugriffstoken neu generieren? Jeder Client, der das alte Token verwendet, funktioniert nicht mehr, bis Sie seine Konfiguration aktualisieren.",
+    "regenerateConfirm": "Zugriffstoken neu generieren? Jeder Client, der das alte Token verwendet, funktioniert nicht mehr, bis du seine Konfiguration aktualisierst.",
     "regenerated": "Zugriffstoken neu generiert",
     "regenerateFailed": "Token konnte nicht neu generiert werden",
     "regenerateConfirmTitle": "Zugriffstoken neu generieren?"
@@ -56,7 +56,7 @@
   "external": {
     "heading": "Externe MCP-Server",
     "description": "Stelle deine eigenen MCP-Server dem Missions-Agenten zur Verfügung. Entdeckte Einträge stammen aus den Konfigurationen deiner KI-Provider und werden live aufgelöst; hake einen Provider an, um einen Server für dessen Missionen zu aktivieren.",
-    "warning": "Missions-Turns laufen ohne Tool-Freigabe-Abfragen, und externe Tools liegen außerhalb der Specrails-Berechtigungsstufen. Aktiviere nur Server, denen du vertraust.",
+    "warning": "Missionszüge laufen ohne Tool-Freigabe-Abfragen, und externe Tools liegen außerhalb der Specrails-Berechtigungsstufen. Aktiviere nur Server, denen du vertraust.",
     "sourceDiscovered": "aus {{provider}}",
     "sourceCustom": "benutzerdefiniert",
     "orphan": "nicht in der Quellkonfiguration gefunden",
@@ -105,7 +105,7 @@
       "not_connected": "Nicht verbunden",
       "conflict": "Name belegt"
     },
-    "notInstalled": "Auf diesem Rechner nicht gefunden",
+    "notInstalled": "Auf diesem Computer nicht gefunden",
     "connect": "{{client}} verbinden",
     "connecting": "Verbinde…",
     "update": "Aktualisieren",
@@ -132,9 +132,6 @@
     "threshold": "Vor dem Ausgeben fragen",
     "thresholdHelp": "Eine verbundene KI fragt zuerst, wenn Arbeit, die sie startet, mehr kosten könnte oder mehr als eine Rail startet. PRs, Merges und Löschungen fragen immer.",
     "thresholdInvalid": "Gib einen Betrag von 0 bis {{max}} ein",
-    "v2": "Vereinfachte MCP-Tools",
-    "v2Help": "15 Tools mit fertigen nächsten Schritten, Warten ohne Abfragen und Antworten in deiner Sprache. Standardmäßig an; schalte sie aus, um Clients den bisherigen Tool-Satz zu geben. Gilt für neue Client-Sitzungen.",
-    "v2Forced": "Durch SPECRAILS_MCP_V2 in der Umgebung festgelegt.",
     "saveFailed": "Die MCP-Einstellung konnte nicht gespeichert werden"
   }
 }

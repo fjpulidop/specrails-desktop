@@ -68,3 +68,15 @@ export function absoluteTime(iso: string): string {
   if (!d) return ''
   return format(d, 'PPpp', { locale: getDateFnsLocale() })
 }
+
+const CLOCK = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' } as const
+
+/** A day without its year, with its hour when asked, in the order of the interface language: `Dec 5`, `5 dic`, `12月5日`. */
+export function shortDay(day: Date, { withTime = false } = {}): string {
+  return new Intl.DateTimeFormat(i18n.language, { month: 'short', day: 'numeric', ...(withTime ? CLOCK : {}) }).format(day)
+}
+
+/** An hour of these days: `23:14`. */
+export function shortTime(at: string | number): string {
+  return new Intl.DateTimeFormat(i18n.language, CLOCK).format(new Date(at))
+}

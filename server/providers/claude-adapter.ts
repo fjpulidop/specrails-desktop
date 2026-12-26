@@ -158,6 +158,8 @@ function commonFlagsFor(opts: SpawnOptions): string[] {
   ]
 }
 
+const TITLE_SYSTEM_PROMPT = 'You name conversations. You answer with the name alone.'
+
 function buildClaudeArgs(action: SpawnAction, opts: SpawnOptions): string[] {
   const args: string[] = []
   const model = resolveSpawnModel(opts.model)
@@ -236,11 +238,19 @@ function buildClaudeArgs(action: SpawnAction, opts: SpawnOptions): string[] {
       // model whose limit is used up while the conversation's model still works.
       args.push('--model', model)
       args.push(...commonFlags)
+      // What Claude carries by default is many times what a title needs, and is paid for with each one.
+      args.push('--system-prompt', opts.systemPrompt ?? TITLE_SYSTEM_PROMPT)
       args.push('-p', opts.prompt)
       return args
     }
   }
 }
+
+/** How often Claude asks again by itself when there is no answer. Its own ten take three minutes to say that there is
+ *  no connection; a question without tools is one that somebody waits for, and with six it is said in half a minute. */
+const QUESTION_RETRIES = '6'
+/** Nor is it kept to be read again: nobody goes on from it, and what is kept for an hour is paid at twice its price. */
+const buildClaudeEnv = (opts: SpawnOptions): Record<string, string> => opts.toolPolicy === 'none' ? { CLAUDE_CODE_MAX_RETRIES: QUESTION_RETRIES, DISABLE_PROMPT_CACHING: '1' } : {}
 
 /** Per-API-call usage block carried on claude `assistant` stream events
  *  (`message.usage`). Anthropic semantics: `input_tokens` EXCLUDES the cache
@@ -464,17 +474,23 @@ function extractClaudeResult(events: readonly AdapterEvent[]): NormalisedResult 
     let tokensOut = 0
     let cacheRead = 0
     let cacheCreate = 0
+    const prompts: number[] = []
     for (const u of perMessage.values()) {
-      tokensIn += readNumber(u.input_tokens)
+      const fresh = readNumber(u.input_tokens)
+      const read = readNumber(u.cache_read_input_tokens)
+      const written = readNumber(u.cache_creation_input_tokens)
+      tokensIn += fresh
       tokensOut += readNumber(u.output_tokens)
-      cacheRead += readNumber(u.cache_read_input_tokens)
-      cacheCreate += readNumber(u.cache_creation_input_tokens)
+      cacheRead += read
+      cacheCreate += written
+      prompts.push(fresh + read + written)
     }
     return {
       tokens_in: tokensIn,
       tokens_out: tokensOut,
       tokens_cache_read: cacheRead,
       tokens_cache_create: cacheCreate,
+      prompt_range: { first: prompts[0], largest: Math.max(...prompts) },
       model,
       session_id: sessionId,
     }
@@ -549,6 +565,7 @@ export const claudeAdapter = {
   modelCatalog: () => CLAUDE_MODELS,
   defaultModel: () => 'sonnet',
   buildArgs: buildClaudeArgs,
+  buildEnv: buildClaudeEnv,
   parseStreamLine: parseClaudeStreamLine,
   extractResult: extractClaudeResult,
   buildRepoAccessArgs: (paths: readonly string[]) =>

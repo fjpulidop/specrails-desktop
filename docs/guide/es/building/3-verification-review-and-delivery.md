@@ -34,11 +34,11 @@ Las comprobaciones del proyecto son los comandos de **Ajustes del proyecto ▸ C
 
 ## Revisión
 
-La revisión solo se hace sobre contenido que pasa sus comprobaciones. Otro agente, que no puede cambiar nada, lee la Spec con sus enmiendas y decisiones, el diff, la verificación y la prueba de cada criterio. Usa el modelo que el proyecto elige para las revisiones; por defecto, el proveedor y el modelo de la conversación que construye la Spec.
+Otro agente, que no puede cambiar nada, lee la Spec con sus enmiendas y decisiones, el diff y la prueba de cada criterio. Puede empezar en cuanto el trabajo y sus tests están escritos, mientras quien lo construyó todavía lo está probando; lo que cambie después también se lee, y no se entrega nada si ese mismo contenido no pasa sus comprobaciones. Usa el modelo que el proyecto elige para las revisiones; por defecto, el proveedor y el modelo de la conversación que construye la Spec.
 
-Responde con hallazgos (`R1`, `R2`…), cada uno ligado a un criterio, a una restricción, a algo que nadie pidió o a un defecto, y cada uno marcado como **Bloquea** o **Nota**. También comprueba que cada prueba demuestra de verdad su criterio, que ninguna enmienda rebaja lo que se pidió, y qué tocó el cambio fuera de la Spec, como tests existentes que cambió o quitó.
+Responde con hallazgos (`R1`, `R2`…), cada uno ligado a un criterio, a una restricción, a algo que nadie pidió o a un defecto, y cada uno marcado como **Bloquea** o **Nota**. Bloquean dos cosas: que la Spec no se cumpla, y lo que perjudicaría a quien use el resultado, aunque ningún criterio lo mencione (un importe equivocado, un pedido hecho dos veces, algo que se pierde o que ve quien no debe, un callejón sin salida, algo inventado sobre el mundo real). También comprueba que cada prueba demuestra de verdad su criterio, que ninguna enmienda rebaja lo que se pidió, y qué tocó el cambio fuera de la Spec, como tests existentes que cambió o quitó.
 
-Hay una revisión completa y después hasta dos rondas de revisión que miran solo lo que cambió y los hallazgos anteriores. Las notas nunca frenan la entrega; van a la pull request. Si las revisiones se agotan y un hallazgo sigue bloqueando:
+Hay una revisión completa y después hasta dos rondas de revisión que miran solo lo que cambió y los hallazgos anteriores. Una nota nunca bloquea. El agente arregla antes de entregar las que se resuelven en un minuto, también cuando construye solo; las demás van a la pull request, con el motivo si dejó alguna como estaba. Si las revisiones se agotan y un hallazgo sigue bloqueando:
 
 - **En vivo**, eliges tú: **Entregar con los hallazgos a la vista**, o seguir trabajando con el agente.
 - **Sola**, el rail entrega el borrador con los hallazgos listados al principio.
@@ -47,9 +47,11 @@ Hay una revisión completa y después hasta dos rondas de revisión que miran so
 
 Entregar hace commit solo del trabajo (ninguno de los archivos propios de Specrails), sube la rama de la Spec y abre una pull request en borrador en cada repositorio. Specrails escribe la descripción a partir de la Spec: cada criterio con su prueba, las decisiones, las enmiendas, los arreglos ajenos a la Spec, lo que ya fallaba, lo que solo pasó al segundo intento y lo que queda para que lo mires tú.
 
+- El agente no inventa nada del mundo real que alguien vaya a leer. Una dirección, un número de contacto, un precio o un texto legal que nadie ha dado se queda vacío; la pull request lo dice al principio, y también se lee junto al botón **Fusionar**. Dile al agente qué es, o escríbelo tú y pulsa **Ya está puesto**.
 - Un repositorio sin remoto se entrega en su rama local, y la Spec dice en cuál.
 - Volver a entregar después de más trabajo añade commits a la misma pull request. El historial nunca se reescribe.
-- Si se trabaja después de una entrega en vivo, la Spec muestra **Entregar de nuevo**. Cada entrega abre una ronda más de review que mira lo corregido, así un hallazgo arreglado se cierra en vez de salir como abierto.
+- Cuando lo hayas visto y quieras otra cosa, dilo en la conversación. Entra primero en la Spec, como un criterio con tus palabras, y después se construye, se comprueba y se entrega en la misma pull request.
+- Si se trabaja después de una entrega en vivo, la Spec muestra **Entregar de nuevo**. Cada entrega abre una ronda más de revisión que mira lo corregido, así un hallazgo arreglado se cierra en vez de salir como abierto.
 - Después de una entrega construida sola, el rail vigila las comprobaciones de la pull request y las arregla, o un conflicto con la rama base, dentro del mismo límite. Cuando las comprobaciones pasan, el rail termina.
 
 ## Fusionar {#merging}
@@ -62,6 +64,11 @@ Una vez entregada, el panel de la Spec dice si GitHub deja entrar ya su pull req
 - Lo que su agente puede arreglar, el botón se lo pide, en la propia misión de la Spec: **Resolver conflictos** (la rama base ha avanzado), **Arreglar comprobaciones** (falla una comprobación) o **Poner al día** (el repositorio lo pide antes de fusionar). El agente trae la rama base con una fusión, nunca con un rebase, lo arregla y vuelve a entregar a la misma pull request; pulsar el botón es tu sí a esa entrega. Hasta que la pull request cambie, la fila dice que el agente está en ello.
 - Una aprobación que pide el repositorio, u otra de sus reglas, le toca a una persona: la fila lo dice, sin botón.
 
+Un repositorio sin remoto no tiene pull request: **Fusionar** mete la rama entregada en la rama de la que salió, aquí, en tu ordenador. Entra tal como se entregó, y no se publica nada.
+
+- Lo que tengas sin commit se queda como está. Si tienes cambios en los mismos archivos, o un merge a medias, no se toca nada y la fila lo dice.
+- Cuando antes hay algo que resolver, la fila tiene también el comando para fusionarla tú. Una rama que fusionas a mano también cierra su Spec, unos minutos después.
+
 Una pull request fusionada en GitHub también cierra su Spec, unos minutos después. **Retirar la entrega** cierra la pull request; el trabajo se queda y la Spec espera, parada, a que la retomen.
 
-Una pull request cerrada en GitHub sin fusionar para sus Specs unos minutos después (**Pull request cerrada**): relánzalas para abrir otra pull request, o descártalas.
+Una pull request cerrada en GitHub sin fusionar deja paradas sus Specs unos minutos después (**Pull request cerrada**): relánzalas para abrir otra pull request, o descártalas.

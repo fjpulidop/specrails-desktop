@@ -1,0 +1,72 @@
+import type { SampleSpecTexts } from '../domain'
+
+export const fr: SampleSpecTexts = {
+  'restart-button': {
+    title: 'Ajouter un bouton pour recommencer',
+    summary: 'Permet de lancer une nouvelle partie sans recharger la page.',
+    problem: 'Pour rejouer, ou pour abandonner une partie en cours, il faut recharger la page.',
+    outcome: 'Un bouton « Restart » sous le plateau lance une nouvelle partie à tout moment, sans recharger la page.',
+    criteria: [
+      { text: 'Après trois coups joués, appuyer sur « Restart » vide les neuf cases, et la ligne au-dessus du plateau indique « Player X to move ».', shown: 'Un test de la page qui joue trois coups, appuie sur « Restart » et lit les cases et la ligne.' },
+      { text: 'Après une victoire de X, appuyer sur « Restart » lance une autre partie : la case jouée ensuite affiche un X.', shown: 'Un test de la page qui gagne avec la ligne du haut, appuie sur « Restart », puis sur une case.' },
+      { text: 'Appuyer sur « Restart » avant le premier coup ne change rien.', shown: 'Un test de la page qui appuie sur « Restart » dès l’ouverture.' },
+    ],
+    constraints: [],
+    outOfScope: ['Compter les victoires : c’est la Spec « Garder le score entre les parties ».'],
+    decision: { text: '« Restart » ne demande pas de confirmation.', reason: 'Une partie compte neuf coups au plus : il y a peu à perdre.', otherwise: 'Une confirmation est demandée quand une partie est en cours.' },
+    places: [
+      'La page : le bouton va sous le plateau.',
+      'Redessine le plateau après chaque coup.',
+      'Dit à qui de jouer d’après le seul plateau : s’il est vide, à X.',
+      'Ouvre la page dans un test, appuie sur ses boutons et lit ce qu’elle affiche.',
+    ],
+    today: 'Le plateau est créé une seule fois, au chargement de la page. Une fois la partie gagnée, appuyer sur une case ne fait rien.',
+    seeing: 'Ouvrez index.html dans votre navigateur : le bouton est sous le plateau.',
+  },
+  'winning-line': {
+    title: 'Mettre en évidence la ligne gagnante',
+    summary: 'Montre les trois cases qui ont donné la victoire.',
+    problem: 'Quand quelqu’un gagne, la page dit qui, mais pas avec quelles cases.',
+    outcome: 'Les cases de la victoire ressortent sur le plateau dès que quelqu’un gagne.',
+    criteria: [
+      { text: 'Quand X gagne avec la ligne du haut, ses trois cases ressortent, et pas les six autres.', shown: 'Un test de la page qui joue cette partie et regarde comment chaque case est marquée.' },
+      { text: 'Quand le dernier coup complète deux lignes à la fois, les cinq cases des deux lignes ressortent.', shown: 'Un test de la page où X complète la ligne du haut et la colonne de gauche du même coup.' },
+      { text: 'Tant que personne n’a gagné, et en cas d’égalité, aucune case ne ressort.', shown: 'Un test de la page avec une partie en cours et avec une égalité.' },
+      { text: 'Les cases qui ressortent se distinguent au premier coup d’œil.', shown: 'Gagnez une partie sur la page et regardez le plateau.' },
+    ],
+    constraints: ['Les cases de la victoire sont déterminées dans logic.js, avec les autres règles, et non dans la page.'],
+    outOfScope: ['Animer les cases ou jouer un son.'],
+    decision: { text: 'Les cases de la victoire prennent un autre fond et une bordure plus épaisse.', reason: 'Avec un simple changement de couleur, certaines personnes ne le verraient pas.', otherwise: 'Seul leur fond change.' },
+    places: [
+      'Parcourt les lignes pour dire qui a gagné. Ne dit pas avec laquelle.',
+      'Redessine les neuf cases après chaque coup.',
+      'L’apparence d’une case.',
+      'Ouvre la page dans un test, appuie sur ses boutons et lit ce qu’elle affiche.',
+    ],
+    today: 'Quand quelqu’un gagne, seule la ligne de texte au-dessus du plateau change.',
+    seeing: 'Ouvrez index.html dans votre navigateur et gagnez une partie : avec X, toute la ligne du haut.',
+  },
+  scoreboard: {
+    title: 'Garder le score entre les parties',
+    summary: 'Compte les victoires de X, celles de O et les égalités.',
+    problem: 'Au bout de quelques parties, plus personne ne sait combien chacun en a gagné.',
+    outcome: 'Au-dessus du plateau, la page compte les parties gagnées par X, celles gagnées par O et les égalités, et les retrouve quand on la rouvre.',
+    criteria: [
+      { text: 'À la première ouverture de la page, le score indique « X 0 · O 0 · Draws 0 ».', shown: 'Un test de la page sans rien d’enregistré.' },
+      { text: 'Après deux parties gagnées par X et une égalité, il indique « X 2 · O 0 · Draws 1 », et l’indique encore quand on rouvre la page.', shown: 'Un test de la page qui joue les trois parties, en la rouvrant pour chacune et une fois de plus à la fin.' },
+      { text: 'Une partie ne compte qu’une fois : appuyer sur d’autres cases après la fin ne change pas le score.', shown: 'Un test de la page qui continue d’appuyer sur des cases après une victoire.' },
+      { text: 'Si le navigateur ne laisse pas la page enregistrer quoi que ce soit, on joue comme avant et le score repart de zéro à chaque fois.', shown: 'Un test de la page sans endroit où enregistrer.' },
+    ],
+    constraints: ['Ce qu’une partie ajoute au score est calculé dans logic.js, avec les autres règles, et non dans la page.'],
+    outOfScope: ['Des noms pour les joueurs.', 'Un bouton qui remet le score à zéro.'],
+    decision: { text: 'Le score est enregistré dans le navigateur, sur cet ordinateur.', reason: 'Le jeu n’a pas de serveur, et aujourd’hui on lance une autre partie en rechargeant la page.', otherwise: 'Le score repart de zéro à chaque ouverture de la page.' },
+    places: [
+      'La page : le score va au-dessus du plateau.',
+      'Dessine le plateau et la ligne au-dessus après chaque coup.',
+      'Avec winner, dit qu’une partie est terminée et comment.',
+      'Ouvre la page dans un test. Elle n’a pas encore d’endroit où enregistrer.',
+    ],
+    today: 'Chaque ouverture de la page lance une partie, et il ne reste rien de la précédente.',
+    seeing: 'Ouvrez index.html dans votre navigateur : le score est au-dessus du plateau.',
+  },
+}

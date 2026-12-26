@@ -5,8 +5,8 @@
  * quotes, expands only `~` / `$HOME` (everything else that would expand is
  * marked `dynamic`), records redirect targets, follows `cd` for the following
  * commands, and surfaces nested scripts (`$(…)`, backticks, `bash -c '…'`,
- * `eval …`) so the rules can read them too. Heredoc bodies are data and are
- * skipped. Pure; never throws for any input (unbalanced quotes simply end the
+ * `eval …`) so the rules can read them too. Heredoc bodies are data: they are
+ * kept apart, with the command that reads them. Pure; never throws for any input (unbalanced quotes simply end the
  * word at the end of the text).
  */
 
@@ -28,23 +28,43 @@ export interface SimpleCommand {
   cwd: string | null
   /** Reads its operands from stdin (`xargs`): targets are unknowable. */
   viaXargs: boolean
+  /** The assignments before it, as `NAME=value`. */
+  assignments: string[]
+  /** The heredoc bodies and here-strings it reads. */
+  input: string[]
+  /** What `echo` or `printf` writes into the pipe it reads. */
+  piped: string[]
+  /** Its operands and redirect targets, with the variables that this script gave a plain value. */
+  resolved: ShellWord[]
+  /** Those of its words that were read as commands of their own (`sh -c …`). */
+  opened: string[]
+  /** Who reads what it writes: the next one of its pipeline, and the one that has it in a `$(…)`. */
+  pipedTo: SimpleCommand | null
+  into: SimpleCommand | null
 }
 
 interface ShellContext {
-  cwd: string
+  cwd: string | null
   home: string
+  /** The variables with a plain value where the script starts. */
+  known?: ReadonlyMap<string, string>
 }
 
 const SEPARATORS = new Set([';', '&', '&&', '||', '|', '|&', '\n', '(', ')'])
 const WRAPPERS = new Set(['sudo', 'doas', 'command', 'builtin', 'exec', 'nohup', 'time', 'nice', 'env', 'timeout', 'stdbuf', 'caffeinate'])
 const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'fish'])
+/** `$SPECRAILS_BROWSE`, by its variable or by its name. */
+const BROWSE_TOOL = /^(?:\$\{?SPECRAILS_BROWSE\}?|specrails-browse(?:\.cmd)?)$/
+const DECLARES = new Set(['export', 'local', 'declare', 'typeset', 'readonly'])
 const MAX_NESTING = 4
+const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/
 
 /** `inner`: the nested scripts (`$(…)`, backticks) this word contains, in order. */
 interface Token { kind: 'word'; word: ShellWord; raw: string; inner: string[] }
 interface OpToken { kind: 'op'; op: string }
 interface RedirToken { kind: 'redir'; op: string }
-type AnyToken = Token | OpToken | RedirToken
+interface HeredocToken { kind: 'heredoc'; body: string }
+type AnyToken = Token | OpToken | RedirToken | HeredocToken
 
 function isSpace(ch: string): boolean {
   return ch === ' ' || ch === '\t' || ch === '\r'
@@ -83,16 +103,17 @@ function lex(text: string, home: string): Lexed {
   const tokens: AnyToken[] = []
   const nested: string[] = []
   let i = 0
-  let pendingHeredocs: Array<{ delim: string; strip: boolean }> = []
+  let pendingHeredocs: Array<{ delim: string; strip: boolean; token: HeredocToken }> = []
 
   const skipHeredocs = () => {
-    // Called right after a newline: skip each pending heredoc body.
+    // Called right after a newline: each pending heredoc body goes to the command that opened it.
     for (const doc of pendingHeredocs) {
       while (i < text.length) {
         const end = text.indexOf('\n', i)
         const line = text.slice(i, end === -1 ? text.length : end)
         i = end === -1 ? text.length : end + 1
         if ((doc.strip ? line.replace(/^\t+/, '') : line) === doc.delim) break
+        doc.token.body += `${line}\n`
       }
     }
     pendingHeredocs = []
@@ -132,7 +153,11 @@ function lex(text: string, home: string): Lexed {
         if (c !== "'" && c !== '"' && c !== '\\') delim += c
         i++
       }
-      if (delim) pendingHeredocs.push({ delim, strip })
+      if (delim) {
+        const token: HeredocToken = { kind: 'heredoc', body: '' }
+        tokens.push(token)
+        pendingHeredocs.push({ delim, strip, token })
+      }
       continue
     }
     if (two === '&>' || two === '>>' || two === '>|' || two === '>&' || two === '<&' || two === '<>') {
@@ -263,7 +288,7 @@ function normalise(words: ShellWord[]): { words: ShellWord[]; viaXargs: boolean 
   let viaXargs = false
   for (let guard = 0; guard < 16 && rest.length > 0; guard++) {
     const head = rest[0]!.text
-    if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(head)) { rest = rest.slice(1); continue }
+    if (ASSIGNMENT.test(head)) { rest = rest.slice(1); continue }
     const base = head.split('/').pop() ?? head
     if (base === 'xargs') {
       viaXargs = true
@@ -304,6 +329,18 @@ function normalise(words: ShellWord[]): { words: ShellWord[]; viaXargs: boolean 
   return { words: rest, viaXargs }
 }
 
+/** Longer than any path: it is not worth following, and one made of others could grow without end. */
+const MAX_KNOWN = 1024
+/** The word with what is known of its variables; it is as it was when something of it is not. */
+function withKnown(word: ShellWord, known: ReadonlyMap<string, string>, cwd: string | null): ShellWord {
+  if (!word.dynamic || word.text.length > MAX_KNOWN) return word
+  const text = word.text.replace(/\$\{(\w+)\}|\$(\w+)/g, (whole, braced?: string, plain?: string) => {
+    const name = braced ?? plain ?? ''
+    return known.get(name) ?? (name === 'PWD' && cwd !== null ? cwd : whole)
+  })
+  return text === word.text || /[$`]/.test(text) ? word : { text, dynamic: false, globAt: text.search(/[*?[]/) }
+}
+
 /**
  * Read a script into simple commands, recursively including nested scripts.
  * `cd` (and `pushd`) with a resolvable target changes the cwd of the commands
@@ -316,19 +353,52 @@ export function readScript(script: string, ctx: ShellContext, depth = 0): Simple
   let cwd: string | null = ctx.cwd
   let words: ShellWord[] = []
   let redirects: ShellWord[] = []
+  let input: string[] = []
   let pendingRedirect = false
+  let hereString = false
+  const known = new Map(ctx.known)
+  // The one whose output goes into a pipe, until the one that reads it comes.
+  let writer: SimpleCommand | null = null
+  // Which of the nested scripts are in the words of this command, to tell them whose they are.
+  let read = 0
+  let own: number[] = []
+  const owners = new Map<number, SimpleCommand>()
 
-  const flush = () => {
-    if (words.length === 0 && redirects.length === 0) return
-    const norm = normalise(words.filter((w) => w.text !== '{' && w.text !== '}' && w.text !== '!'))
-    const command: SimpleCommand = { words: norm.words, redirects, cwd, viaXargs: norm.viaXargs }
-    commands.push(command)
+  const flush = (op?: string) => {
+    if (words.length === 0 && redirects.length === 0 && input.length === 0) return
+    const isFind = (w: ShellWord): boolean => /(?:^|\/)find$/.test(w.text)
+    // `find … ! -name x`: that one is a word of its own, not what comes before a command.
+    const norm = normalise(words.filter((w, at) => w.text !== '{' && w.text !== '}' && (w.text !== '!' || words.slice(0, at).some(isFind))))
+    const first = words.findIndex((w) => !ASSIGNMENT.test(w.text))
+    const given = words.slice(0, first === -1 ? words.length : first)
     const head = norm.words[0]?.text
+    const said = writer && (writer.words[0]?.text === 'echo' || writer.words[0]?.text === 'printf') ? [writer.words.slice(1).map((w) => w.text).join(' ')] : []
+    const command: SimpleCommand = {
+      words: norm.words, redirects, cwd, viaXargs: norm.viaXargs, assignments: given.map((w) => withKnown(w, known, cwd).text), input, piped: said,
+      resolved: [...norm.words.slice(1), ...redirects].map((w) => withKnown(w, known, cwd)), opened: [], pipedTo: null, into: null,
+    }
+    commands.push(command)
+    if (writer) writer.pipedTo = command
+    writer = op === '|' || op === '|&' ? command : null
+    for (const index of own) owners.set(index, command)
+    own = []
+    // `F=…` alone, or exported, stays for the ones after it; so does not knowing it any more.
+    for (const word of !head ? given : DECLARES.has(head) ? norm.words.slice(1).filter((w) => ASSIGNMENT.test(w.text)) : []) {
+      const [name = ''] = word.text.split('=', 1), value = withKnown({ ...word, text: word.text.slice(name.length + 1) }, known, cwd)
+      if (value.dynamic || value.text.length > MAX_KNOWN) known.delete(name)
+      else known.set(name, value.text.replace(/^~(?=\/|$)/, ctx.home))
+    }
+    if (head === 'for' && norm.words[1]) known.delete(norm.words[1].text)
     if (head === 'cd' || head === 'pushd') {
-      const target = norm.words.find((w, idx) => idx > 0 && !w.text.startsWith('-'))
+      const found = norm.words.find((w, idx) => idx > 0 && !w.text.startsWith('-')), target = found && withKnown(found, known, cwd)
       if (!target) cwd = ctx.home
       else if (target.dynamic || target.globAt !== -1 || cwd === null) cwd = null
       else cwd = joinPath(cwd, target.text)
+    }
+    const open = (inner: string, texts: string[]) => {
+      const nestedCommands = readNested(inner, cwd, { ...ctx, known }, depth)
+      if (nestedCommands.length) command.opened.push(...texts)
+      commands.push(...nestedCommands)
     }
     // Nested scripts handed to a shell or eval.
     if (head && (SHELLS.has(head) || head === 'eval')) {
@@ -338,21 +408,27 @@ export function readScript(script: string, ctx: ShellContext, depth = 0): Simple
         const flagIndex = norm.words.findIndex((w, idx) => idx > 0 && /^-[a-zA-Z]*c[a-zA-Z]*$/.test(w.text))
         if (flagIndex !== -1 && norm.words[flagIndex + 1]) inner = norm.words[flagIndex + 1]!.text
       }
-      if (inner) commands.push(...readNested(inner, cwd, ctx, depth))
+      if (inner) open(inner, head === 'eval' ? norm.words.slice(1).map((w) => w.text) : [inner])
     }
+    // The run's browser tool starts the project's app with a line of its own.
+    if (head && BROWSE_TOOL.test(head)) for (const [at, word] of norm.words.entries()) if (norm.words[at - 1]?.text === '--start') open(word.text, [word.text])
     words = []
     redirects = []
+    input = []
   }
 
   for (const token of tokens) {
     if (token.kind === 'op') {
       pendingRedirect = false
-      if (SEPARATORS.has(token.op)) flush()
+      if (SEPARATORS.has(token.op)) flush(token.op)
       continue
     }
-    if (token.kind === 'redir') { pendingRedirect = true; continue }
+    if (token.kind === 'heredoc') { input.push(token.body); continue }
+    if (token.kind === 'redir') { pendingRedirect = true; hereString = token.op === '<<<'; continue }
+    for (let n = 0; n < token.inner.length; n++) own.push(read++)
     if (pendingRedirect) {
       pendingRedirect = false
+      if (hereString) { hereString = false; input.push(token.word.text); continue }
       // `>&1`, `<&-`: a descriptor, not a path.
       if (!/^\d+$|^-$/.test(token.word.text)) redirects.push(token.word)
       continue
@@ -360,7 +436,12 @@ export function readScript(script: string, ctx: ShellContext, depth = 0): Simple
     words.push(token.word)
   }
   flush()
-  for (const inner of nested) commands.push(...readNested(inner, ctx.cwd, ctx, depth))
+  for (const [index, inner] of nested.entries()) {
+    const owner = owners.get(index) ?? null
+    const nestedCommands = readNested(inner, owner ? owner.cwd : cwd, { ...ctx, known }, depth)
+    for (const command of nestedCommands) command.into ??= owner
+    commands.push(...nestedCommands)
+  }
   return commands
 }
 
@@ -394,6 +475,7 @@ export function readCommandWords(script: string, home: string): CommandWords[] {
       if (SEPARATORS.has(token.op)) flush()
       continue
     }
+    if (token.kind === 'heredoc') continue
     if (token.kind === 'redir') { pendingRedirect = true; continue }
     current.inner.push(...token.inner)
     if (pendingRedirect) { pendingRedirect = false; continue }
@@ -405,6 +487,5 @@ export function readCommandWords(script: string, home: string): CommandWords[] {
 
 /** A nested script runs where its parent was; an unknown parent cwd stays unknown. */
 function readNested(inner: string, cwd: string | null, ctx: ShellContext, depth: number): SimpleCommand[] {
-  const nested = readScript(inner, { cwd: cwd ?? ctx.cwd, home: ctx.home }, depth + 1)
-  return cwd === null ? nested.map((command) => ({ ...command, cwd: null })) : nested
+  return readScript(inner, { ...ctx, cwd }, depth + 1)
 }

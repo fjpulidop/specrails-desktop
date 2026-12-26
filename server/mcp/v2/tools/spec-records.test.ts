@@ -12,7 +12,7 @@ import type { ProjectRow } from '../../../desktop-db'
 
 const row = { id: 'p1', slug: 'proj', name: 'Proj' } as unknown as ProjectRow
 const action = specRecordActions(() => ({ row, id: 7, ref: 'spec:proj/7' as never })).record
-const ctx = (over: Record<string, unknown> = {}) => ({ v2: { t: (key: string) => key, project: () => row }, ...over }) as unknown as V2CallContext
+const ctx = ({ v2, ...over }: Record<string, unknown> = {}) => ({ v2: { t: (key: string) => key, project: () => row, state: (input: object) => input, ...(v2 as object | undefined) }, ...over }) as unknown as V2CallContext
 const body = { record: { id: 7, state: 'intent' }, persisted: true, summary: { criteria: { total: 2 } }, rules: { keepTheBar: true }, changed: [] }
 
 beforeEach(() => { api.mockReset(); api.mockResolvedValue(body) })
@@ -38,8 +38,30 @@ describe('specrails_specs(record)', () => {
     expect(api).toHaveBeenLastCalledWith(expect.anything(), 'GET', '/projects/p1/spec-rules')
   })
 
+  it('tells the agent of a mission how what they ask for there gets into a Spec that another conversation builds', async () => {
+    const read = async (state: string, over: Record<string, unknown>) => { api.mockResolvedValue({ ...body, record: { id: 7, state, conversationId: 'builder' } }); return (await action.handler(ctx(over), { ref: 'spec:proj/7' }) as { data: Record<string, unknown> }).data.next }
+    const mission = { firstPartyAgent: true, originConversationId: 'm1' }
+    expect(await read('delivered', mission)).toMatch(/^mission:builder builds it\. .*specrails_mission\(amend\), with spec 7 and all they wrote in words/)
+    expect(await read('building', mission)).toBeDefined()
+    // Not to who builds it, nor of what nobody builds, nor to an assistant outside, who has no words of theirs to copy.
+    expect([await read('delivered', { ...mission, originConversationId: 'builder' }), await read('saved', mission), await read('delivered', {})]).toEqual([undefined, undefined, undefined])
+  })
+
+  it('leaves what is the person’s to them, and tells the agent of their mission how it passes on what they said', async () => {
+    const agent = ctx({ firstPartyAgent: true, originConversationId: 'm1', v2: { t: (key: string, values: Record<string, unknown> = {}) => [key, ...Object.values(values)].join(' ') } })
+    const refused = async (op: string) => (await action.handler(agent, { ref: 'spec:proj/7', options: { op, chain: 'K1' } }).then(() => { throw new Error('it went through') }, (error: V2ToolError) => error)).message
+    expect(await refused('check')).toBe('specs.error.person_only specs.error.in_their_words specrails_mission(agree)')
+    expect(await refused('undo')).toContain('specrails_mission(undo)')
+    expect(await refused('edit')).toContain('specrails_mission(intent)')
+    expect([await refused('decide'), await refused('filled_in')]).toEqual(Array(2).fill('specs.error.person_only specs.error.in_their_words specrails_mission(decide)'))
+    // A rule is never passed on.
+    expect(await refused('rule')).toBe('specs.error.person_only')
+    expect(api).not.toHaveBeenCalled()
+  })
+
   it('sends each change to its route', async () => {
-    const call = async (options: Record<string, unknown>, extra: Record<string, unknown> = {}) => { await action.handler(ctx(), { ref: 'spec:proj/7', options, ...extra }); return api.mock.calls[api.mock.calls.length - 1]!.slice(1) }
+    // A launch asks afterwards what it goes on without.
+    const call = async (options: Record<string, unknown>, extra: Record<string, unknown> = {}) => { await action.handler(ctx(), { ref: 'spec:proj/7', options, ...extra }); return api.mock.calls.filter(([, , path]) => !String(path).endsWith('/commands')).at(-1)!.slice(1) }
     expect(await call({ op: 'edit' }, { patch: { title: 'T' } })).toEqual(['PUT', '/projects/p1/tickets/7/record/intent', { title: 'T' }])
     // Inside options too, as every other op takes its input; and an edit with nothing in it is refused, never "updated".
     expect(await call({ op: 'edit', patch: { openQuestions: [{ question: 'Q?', delegated: true }] } })).toEqual(['PUT', '/projects/p1/tickets/7/record/intent', { openQuestions: [{ question: 'Q?', delegated: true }] }])
@@ -49,8 +71,12 @@ describe('specrails_specs(record)', () => {
     expect(await call({ op: 'answer_mark', mark: 'M1', answer: 'best-time' })).toEqual(['POST', '/projects/p1/tickets/7/record/marks/M1/answer', { answer: 'best-time' }])
     expect(await call({ op: 'answer_mark', mark: 'M1', delegated: true })).toEqual(['POST', '/projects/p1/tickets/7/record/marks/M1/answer', { delegated: true }])
     expect(await call({ op: 'repositories', repositories: ['specrails-web'] })).toEqual(['PUT', '/projects/p1/tickets/7/record/repositories', { repositories: ['specrails-web'] }])
-    expect(await call({ op: 'decide', text: 'Comma.', reason: 'Standard.' })).toEqual(['POST', '/projects/p1/tickets/7/record/decisions', { text: 'Comma.', reason: 'Standard.', criteria: undefined }])
-    expect(await call({ op: 'amend', change: 'retired', criterion: 'C2', reason: 'r' })).toEqual(['POST', '/projects/p1/tickets/7/record/amendments', { change: 'retired', criterionId: 'C2', text: undefined, kind: undefined, reason: 'r' }])
+    expect(await call({ op: 'decide', text: 'Comma.', reason: 'Standard.' })).toEqual(['POST', '/projects/p1/tickets/7/record/decisions', { text: 'Comma.', reason: 'Standard.', criteria: undefined, replaces: undefined, beforePublishing: undefined }])
+    expect((await call({ op: 'decide', text: 'The phone is empty.', reason: 'Nobody gave it.', replaces: ['D2'], beforePublishing: true }))[2]).toMatchObject({ replaces: ['D2'], beforePublishing: true })
+    expect(await call({ op: 'filled_in', decision: 'D3' })).toEqual(['PUT', '/projects/p1/tickets/7/build/decisions/D3/filled-in', { filledIn: true }])
+    expect(await call({ op: 'filled_in', decision: 'D3', filledIn: false })).toEqual(['PUT', '/projects/p1/tickets/7/build/decisions/D3/filled-in', { filledIn: false }])
+    expect(await call({ op: 'amend', change: 'retired', criterion: 'C2', reason: 'r' })).toEqual(['POST', '/projects/p1/tickets/7/record/amendments', { change: 'retired', criterionId: 'C2', text: undefined, kind: undefined, shown: undefined, reason: 'r', replaces: undefined }])
+    expect((await call({ op: 'amend', change: 'retired', criterion: 'C2', reason: 'r', replaces: ['D1'] }))[2]).toMatchObject({ replaces: ['D1'] })
     expect(await call({ op: 'answer', amendment: 'A1', accept: false })).toEqual(['POST', '/projects/p1/tickets/7/record/amendments/A1/decide', { accept: false }])
     expect(await call({ op: 'rule', rule: 'budget', value: { minutes: 60, spendUsd: null } })).toEqual(['PUT', '/projects/p1/tickets/7/record/rules/budget', { value: { minutes: 60, spendUsd: null } }])
     expect(await call({ op: 'rule', rule: 'budget' })).toEqual(['PUT', '/projects/p1/tickets/7/record/rules/budget', {}])
@@ -64,12 +90,77 @@ describe('specrails_specs(record)', () => {
     expect(await call({ op: 'deliver', accept: true })).toEqual(['POST', '/projects/p1/tickets/7/build/deliver', { byPerson: true, acceptOpenFindings: true, waitMs: undefined }])
     expect(await call({ op: 'review' })).toEqual(['POST', '/projects/p1/tickets/7/build/review', { waitMs: undefined }])
     expect(await call({ op: 'take_back', reason: 'Wrong branch.' })).toEqual(['POST', '/projects/p1/tickets/7/build/take-back', { reason: 'Wrong branch.' }])
+    expect(await call({ op: 'stop' })).toEqual(['POST', '/projects/p1/tickets/7/build/stop-by-person', {}])
     expect(await call({ op: 'state' })).toEqual(['GET', '/projects/p1/tickets/7/build/state', undefined])
     expect(await call({ op: 'discard' })).toEqual(['POST', '/projects/p1/tickets/7/record/discard', {}])
     expect(await call({ op: 'restore' })).toEqual(['POST', '/projects/p1/tickets/7/record/restore', {}])
     expect(await call({ op: 'close' })).toEqual(['POST', '/projects/p1/tickets/7/record/close', {}])
     await action.handler(ctx(), { options: { op: 'rule', rule: 'noProgress', value: null } })
     expect(api).toHaveBeenLastCalledWith(expect.anything(), 'PUT', '/projects/p1/spec-rules/noProgress', { value: null })
+  })
+
+  it('tells an assistant how a Spec that is being built stands with what its card says, and the phone with the whole of it', async () => {
+    const criterion = { id: 'C1', text: 'It is dark', kind: 'checkable', accepted: true, proposedBy: 'person' }
+    const record = { id: 7, state: 'building', criteria: [criterion], decisions: [], openQuestions: [], marks: [{ id: 'M1', state: 'dismissed' }], createdAt: '2026-12-19T10:00:00Z' }
+    api.mockResolvedValue({ ...body, record, elapsedMs: 1 })
+    const read = async (over: Record<string, unknown>) => await action.handler(ctx(over), { ref: 'spec:proj/7', options: { op: 'state' } }) as { data: { record: Record<string, unknown> }; capTokens?: number }
+    const brief = await read({ v2: { view: 'summary' } })
+    expect(brief.data).toMatchObject({ elapsedMs: 1, record: { state: 'building', criteria: [{ id: 'C1', text: 'It is dark' }] } })
+    for (const key of ['marks', 'createdAt']) expect(brief.data.record).not.toHaveProperty(key)
+    // A Spec with all its criteria is longer than what an answer may be by default.
+    expect(brief.capTokens).toBeGreaterThan(1_500)
+    for (const over of [{ v2: { view: 'detail' } }, { v2: { view: 'summary' }, sessionState: { companion: true } }]) expect((await read(over)).data.record).toEqual(record)
+  })
+
+  it('says what became of the Spec, and of a delivery whether it went out', async () => {
+    const after = async (options: Record<string, unknown>, answered: Record<string, unknown>) => {
+      api.mockImplementation(async (_ctx, _method, path: string) => path.endsWith('/commands') ? { commands: [] } : answered)
+      const done = await action.handler(ctx(), { ref: 'spec:proj/7', options }) as { summary: string }
+      return done.summary
+    }
+    const now = (state: string) => ({ ...body, record: { ...body.record, state } })
+    expect(await after({ op: 'deliver' }, { delivered: true, pullRequests: [] })).toBe('specs.summary.now.delivered')
+    expect(await after({ op: 'deliver' }, { running: true, elapsedMs: 40_000 })).toBe('specs.summary.delivering')
+    expect(await after({ op: 'deliver' }, { delivered: false, step: 'verification', reason: 'npm test failed.' })).toBe('specs.summary.not_delivered')
+    for (const [op, state] of [['save', 'saved'], ['start', 'building'], ['stop', 'stopped'], ['take_back', 'stopped'], ['close', 'closed'], ['discard', 'discarded']]) expect(await after({ op }, now(state!))).toBe(`specs.summary.now.${state}`)
+    // An Intent that is taken up again is not anywhere else, and an edit only changes it.
+    expect(await after({ op: 'restore' }, now('intent'))).toBe('specs.summary.record_changed')
+    expect(await after({ op: 'dismiss', mark: 'M1' }, now('saved'))).toBe('specs.summary.record_changed')
+  })
+
+  it('shows what a launch would run that was written elsewhere, and accepts what the person was shown', async () => {
+    const waits = [{ hash: 'h1', kind: 'proof', spec: 7, criterionId: 'C1', repositoryId: 'r', command: 'npm', args: ['run', 'e2e'], cwd: 'web' }, { hash: 'h2', kind: 'verification', repositoryId: 'r', command: 'make', args: ['check'], env: ['DB'], from: { computer: 'Studio' } }]
+    api.mockImplementation(async (_ctx, _method, path: string) => path.endsWith('/commands') ? { commands: waits } : path.endsWith('/accept') ? { commands: [waits[1]] } : body)
+    expect([action.tier({ options: { op: 'commands' } }), action.tier({ options: { op: 'accept_commands' } }), action.confirm({ options: { op: 'commands' } }), action.confirm({ options: { op: 'accept_commands' } })]).toEqual(['read', 'write', null, 'risky'])
+    const listed = await action.handler(ctx({ firstPartyAgent: true }), { ref: 'spec:proj/7', options: { op: 'commands' } })
+    expect(listed).toMatchObject({ data: { commands: waits }, untrusted: ['/data/commands'] })
+    // A launch goes on, and says what it goes on without.
+    expect(await action.handler(ctx(), { ref: 'spec:proj/7', options: { op: 'start', mode: 'alone' } })).toMatchObject({ data: { notAccepted: waits }, warnings: ['specs.summary.launched_without'] })
+    expect(api).toHaveBeenCalledWith(expect.anything(), 'POST', '/projects/p1/tickets/7/build/start', { mode: 'alone', conversationId: undefined })
+    expect(await action.handler(ctx(), { options: { op: 'launch_chain', chain: 'K1' } })).toMatchObject({ data: { notAccepted: waits } })
+    // It is launched all the same when that cannot be known.
+    api.mockImplementation(async (_ctx, _method, path: string) => { if (path.endsWith('/commands')) throw new Error('no answer'); return body })
+    expect(await action.handler(ctx(), { ref: 'spec:proj/7', options: { op: 'start', mode: 'alone' } })).toMatchObject({ data: { ref: 'spec:proj/7' } })
+    api.mockImplementation(async (_ctx, _method, path: string) => path.endsWith('/commands') ? { commands: waits } : path.endsWith('/accept') ? { commands: [waits[1]] } : body)
+
+    const args = { ref: 'spec:proj/7', options: { op: 'accept_commands', commands: ['h1'] } }, words = { t: (key: string, values: Record<string, string> = {}) => `${key} ${values.commands ?? ''}`, project: () => row }
+    expect((await action.preview(ctx({ v2: words }), args)).effect).toBe('specs.confirm.accept_commands cd web && npm run e2e')
+    expect(await action.handler(ctx(), args)).toMatchObject({ data: { commands: [waits[1]] } })
+    expect(api).toHaveBeenLastCalledWith(expect.anything(), 'POST', '/projects/p1/tickets/7/build/commands/accept', { commands: ['h1'] })
+    await action.handler(ctx(), { options: { op: 'accept_commands', chain: 'K1', commands: ['h1', 'h2'] } })
+    expect(api).toHaveBeenLastCalledWith(expect.anything(), 'POST', '/projects/p1/spec-chains/K1/commands/accept', { commands: ['h1', 'h2'] })
+    // The yes is to the commands as they were read, and to nothing in general.
+    await expect(action.preview(ctx(), { ...args, options: { op: 'accept_commands', commands: ['h1', 'h3'] } })).rejects.toMatchObject({ code: 'stale' })
+    await expect(action.handler(ctx(), { ...args, options: { op: 'accept_commands' } })).rejects.toMatchObject({ code: 'invalid_input' })
+  })
+
+  it('never lets a phone or the agent of a mission accept them', async () => {
+    const args = { ref: 'spec:proj/7', options: { op: 'accept_commands', commands: ['h1'] } }
+    for (const caller of [ctx({ sessionState: { companion: true } }), ctx({ firstPartyAgent: true })]) {
+      await expect(action.preview(caller, args)).rejects.toMatchObject({ code: 'unauthorized' })
+      await expect(action.handler(caller, args)).rejects.toMatchObject({ code: 'unauthorized' })
+    }
+    expect(api).not.toHaveBeenCalled()
   })
 
   it('lists the rails of the project for anyone who asks, each with the ref of its Spec', async () => {
@@ -123,6 +214,9 @@ describe('specrails_specs(record)', () => {
       expect(api).toHaveBeenLastCalledWith(expect.anything(), 'GET', '/projects/p1/spec-chains')
       expect(listed.data.chains[0].members).toEqual([{ id: 7, state: 'closed', ref: 'spec:proj/7' }, { id: 9, state: 'saved', waitsFor: 7, ref: 'spec:proj/9' }])
     }
+    // One that ended and is not merged says so, with the way to merge it.
+    api.mockResolvedValue({ chains: [{ ...chain, standing: 'done', done: 2, doneAt: '2026-12-26T10:00:00.000Z', members: [{ id: 7, state: 'closed' }, { id: 9, state: 'delivered' }] }] })
+    expect(((await action.handler(ctx(), { options: { op: 'chains' } })) as { data: { chains: Array<{ state: Record<string, unknown> }> } }).data.chains[0]!.state).toMatchObject({ status: 'delivered', hold: { kind: 'merge' }, offers: [{ id: 'merge' }, { id: 'merge_state' }] })
     // The plan of one mission; a mission with none answers an empty list.
     api.mockResolvedValue({ chain })
     expect(((await action.handler(ctx(), { options: { op: 'chains', conversation: 'conv 1' } })) as { data: { chains: unknown[] } }).data.chains).toHaveLength(1)
@@ -136,7 +230,7 @@ describe('specrails_specs(record)', () => {
     await action.handler(ctx(), { options: { op: 'chain', chain: 'K1', specs: [9, 7] } })
     expect(api).toHaveBeenLastCalledWith(expect.anything(), 'PUT', '/projects/p1/spec-chains/K1', { specs: [9, 7] })
     await action.handler(ctx(), { options: { op: 'launch_chain', chain: 'K1', rules: { budget: { minutes: 20, spendUsd: null } } } })
-    expect(api).toHaveBeenLastCalledWith(expect.anything(), 'POST', '/projects/p1/spec-chains/K1/launch', { rules: { budget: { minutes: 20, spendUsd: null } } })
+    expect(api).toHaveBeenCalledWith(expect.anything(), 'POST', '/projects/p1/spec-chains/K1/launch', { rules: { budget: { minutes: 20, spendUsd: null } } })
     expect(action.tier({ options: { op: 'auto_check_chain' } })).toBe('ai-spawn')
     for (const [op, path] of [['auto_check_chain', 'auto-check'], ['stop_auto_check_chain', 'auto-check/stop']]) {
       await action.handler(ctx(), { options: { op, chain: 'K1' } })
@@ -152,6 +246,35 @@ describe('specrails_specs(record)', () => {
     await expect(action.handler(ctx(), { options: { op: 'launch_chain' } })).rejects.toMatchObject({ code: 'invalid_input' })
     await expect(action.handler(ctx(), { options: { op: 'chain', name: 'x', specs: '7,9' } })).rejects.toMatchObject({ code: 'invalid_input' })
     expect(api.mock.calls.length).toBe(calls)
+  })
+
+  it('where there is no remote, confirms and says that a branch goes in on this computer, and not a pull request', async () => {
+    const branch = { repositoryId: 'app', repository: 'shop', branch: 'feat/7-export', base: 'main', state: 'ready', headSha: 'a'.repeat(40), files: [], command: 'git merge feat/7-export' }
+    const words = ctx({ v2: { t: (key: string, values: Record<string, string>) => `${key} ${JSON.stringify(values)}`, project: () => row } }), merge = { ref: 'spec:proj/7', options: { op: 'merge' } }
+    const preview = (action as unknown as { preview: (c: V2CallContext, args: Record<string, unknown>) => Promise<{ effect?: string; version: string }> }).preview
+    api.mockResolvedValue({ merge: { state: 'ready', pullRequests: [], branches: [branch] } })
+    const read = await action.handler(ctx(), { ref: 'spec:proj/7', options: { op: 'merge_state' } }) as { data: { merge: unknown } }
+    expect(read.data.merge).toMatchObject({ branches: [{ branch: 'feat/7-export', command: 'git merge feat/7-export' }] })
+    const first = await preview(words, merge)
+    expect(first.effect).toBe('specs.confirm.merge_delivery_here {"target":"spec:proj/7","branches":"feat/7-export","base":"main"}')
+    // Delivered again meanwhile, what they said yes to is not what would go in.
+    api.mockResolvedValue({ merge: { state: 'ready', pullRequests: [], branches: [{ ...branch, headSha: 'b'.repeat(40) }] } })
+    expect((await preview(words, merge)).version).not.toBe(first.version)
+    api.mockResolvedValue({ merge: { state: 'merged', pullRequests: [], branches: [branch] }, merged: ['feat/7-export'], queued: [], closed: [7] })
+    expect(await action.handler(words, merge)).toMatchObject({ summary: 'specs.summary.merged_here {"target":"spec:proj/7","branches":"feat/7-export","base":"main","closed":"1"}' })
+    // What only they can give and is still empty is said beside it, to whoever asks and in their confirmation; it holds nothing back.
+    api.mockResolvedValue({ merge: { state: 'ready', pullRequests: [], branches: [branch], toFillIn: [{ spec: 7, id: 'D3', text: 'The address of the shop is empty.' }] } })
+    expect((await preview(words, merge)).effect).toBe(`${first.effect} specs.summary.to_fill_in undefined D3 The address of the shop is empty.`)
+    expect((await action.handler(words, { ref: 'spec:proj/7', options: { op: 'merge_state' } }) as { summary: string }).summary).toMatch(/ specs\.summary\.to_fill_in undefined D3 The address of the shop is empty\.$/)
+    // What would not go in is said at once, and nobody is asked for a yes to it.
+    for (const [state, reason, told] of [['waiting', 'conflict', 'specs.merge.because'], ['none', 'not-delivered', 'specs.merge.reason.not-delivered']]) {
+      api.mockResolvedValue({ merge: { state, reason, pullRequests: [], branches: state === 'none' ? [] : [{ ...branch, state: 'conflict' }] } })
+      await expect(preview(words, merge)).rejects.toMatchObject({ code: 'conflict', message: expect.stringContaining(told!), extra: { backendCode: 'not-mergeable' } })
+    }
+    // With a pull request of another repository beside it, it is told as a merge of pull requests, and names both.
+    const both = { state: 'ready', pullRequests: [{ url: 'https://github.com/acme/api/pull/3', state: 'ready', headSha: 'c'.repeat(40), base: 'main' }], branches: [branch] }
+    api.mockResolvedValue({ merge: both })
+    expect((await preview(words, merge)).effect).toContain('"prs":"https://github.com/acme/api/pull/3, feat/7-export"')
   })
 
   it('says to anyone whether a delivery can be merged, and lets only the person merge it, always confirmed', async () => {
@@ -210,8 +333,15 @@ describe('specrails_specs(record)', () => {
     const one = await action.handler(ctx(), { options: { op: 'summaries', conversation: 'conv 1' } }) as { data: { records: unknown[] } }
     expect(api).toHaveBeenLastCalledWith(expect.anything(), 'GET', '/projects/p1/conversations/conv%201/spec')
     expect(one.data.records).toEqual([{ id: 7, state: 'building', conversationId: 'conv 1', ref: 'spec:proj/7' }])
+    // The plan that went to another mission with it is one of its own, by its name.
+    api.mockResolvedValueOnce({ id: 7, state: 'intent', plan: { id: 'K1', name: 'Customers', conversationId: 'conv-9' }, summary: { id: 7, state: 'intent', conversationId: 'conv-9' } })
+    const went = await action.handler(ctx(), { options: { op: 'summaries', conversation: 'conv 1' } }) as { data: { records: unknown[] } }
+    expect(went.data.records).toEqual([{ id: 7, state: 'intent', conversationId: 'conv-9', plan: { id: 'K1', name: 'Customers', conversationId: 'conv-9' }, ref: 'spec:proj/7' }])
+    // The other Intents that it is defining are in it too, after that one.
+    api.mockResolvedValueOnce({ id: 7, state: 'intent', summary: { id: 7, state: 'intent' }, beside: [{ id: 9, state: 'intent' }] })
+    expect((await action.handler(ctx(), { options: { op: 'summaries', conversation: 'conv 1' } }) as { data: { records: unknown[] } }).data.records).toEqual([{ id: 7, state: 'intent', ref: 'spec:proj/7' }, { id: 9, state: 'intent', ref: 'spec:proj/9' }])
     // A mission that has no Spec is an answer, not a failure; anything else still fails.
-    api.mockRejectedValueOnce(new V2ToolError('not_found', 'spec_not_found'))
+    api.mockResolvedValueOnce({})
     expect((await action.handler(ctx(), { options: { op: 'summaries', conversation: 'conv-2' } }) as { data: { records: unknown[] } }).data.records).toEqual([])
     api.mockRejectedValueOnce(new V2ToolError('provider_unavailable', 'down'))
     await expect(action.handler(ctx(), { options: { op: 'summaries', conversation: 'conv-2' } })).rejects.toMatchObject({ code: 'provider_unavailable' })
@@ -232,7 +362,7 @@ describe('specrails_specs(record)', () => {
     }
     await expect(action.handler(agent, { options: { op: 'rule', rule: 'budget' } })).rejects.toMatchObject({ code: 'unauthorized' })
     expect(api).not.toHaveBeenCalled()
-    for (const op of ['start', 'verify', 'deliver', 'review', 'take_back']) await expect(action.handler(agent, { ref: 'spec:proj/7', options: { op } })).rejects.toMatchObject({ code: 'unauthorized' })
+    for (const op of ['start', 'verify', 'deliver', 'review', 'stop', 'take_back']) await expect(action.handler(agent, { ref: 'spec:proj/7', options: { op } })).rejects.toMatchObject({ code: 'unauthorized' })
     expect(api).not.toHaveBeenCalled()
     await action.handler(agent, { ref: 'spec:proj/7' })
     await action.handler(agent, { ref: 'spec:proj/7', options: { op: 'state' } })

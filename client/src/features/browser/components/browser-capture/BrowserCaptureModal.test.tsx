@@ -6,7 +6,7 @@ import type { CaptureResult } from '../../lib/browser-capture'
 
 const session = vi.hoisted(() => ({
   canvasRef: { current: null as HTMLCanvasElement | null },
-  viewport: { width: 1000, height: 800 }, status: 'ready', errorMsg: null,
+  viewport: { width: 1000, height: 800 }, status: 'ready', errorMsg: null as string | null, retry: vi.fn(),
   url: 'https://example.test', title: 'Example', popup: null as { count: number; active: boolean; url: string | null } | null,
   popupError: null as string | null,
   hoverRect: { x: 10, y: 10, width: 100, height: 100 }, hoverSelector: 'button', hoverPath: null,
@@ -30,6 +30,8 @@ beforeEach(() => {
   session.captureBreakpoints.mockResolvedValue(result)
   session.popup = null
   session.popupError = null
+  session.status = 'ready'
+  session.errorMsg = null
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ x: 0, y: 0, left: 0, top: 0, width: 1000, height: 800 } as DOMRect)
 })
 
@@ -85,6 +87,21 @@ describe('BrowserCaptureModal capture destination', () => {
     expect(screen.getByTestId('browser-select-toggle')).toBeDisabled()
     fireEvent.click(screen.getByRole('button', { name: 'Back to page' }))
     expect(session.setPopupView).toHaveBeenCalledWith('root')
+  })
+
+  it('says what to do when its browser cannot be used, and opens it again from there', async () => {
+    session.status = 'error'
+    session.errorMsg = 'The browser did not start.'
+    render(<BrowserCaptureModal {...props()} />)
+    expect(screen.getByText('Try again. If it keeps happening, close Specrails and open it again.')).toBeInTheDocument()
+    // With the keyboard: its keys are the button's while there is no page to send them to.
+    const retry = screen.getByRole('button', { name: 'Retry' })
+    retry.focus()
+    await userEvent.keyboard('{Enter}')
+    expect(session.retry).toHaveBeenCalledTimes(1)
+    expect(session.forwardInput).not.toHaveBeenCalled()
+    // The button goes away with the error: the focus waits where the page will be.
+    expect(retry.closest('[tabindex="0"]')).toHaveFocus()
   })
 
   it('keeps the annotation editor when the destination rejects and only closes after a successful retry', async () => {

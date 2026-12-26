@@ -11,11 +11,14 @@ import { formatElapsed } from '../../../../lib/format-duration'
 import { localizedRelativeTime } from '../../../../lib/relative-time'
 import { cn } from '../../../../lib/utils'
 import { CostValue } from '../../../analytics/components/CostValue'
+import type { BuildView } from '../../../cloud-profiles/lib/types'
+import { useWorkedMs } from '../../hooks/useWorkedMs'
 import { specApi } from '../../lib/spec-record-api'
 import {
-  SPEC_RULE_NAMES, activeCriteria, criterionStanding, limitUsed, proofCommandLine, proofOf, verificationIsCurrent,
+  SPEC_RULE_NAMES, activeCriteria, carefulOf, criterionStanding, limitUsed, proofCommandLine, proofOf, sinceAgreed, verificationIsCurrent,
   type CheckClass, type CriterionKind, type CriterionStanding, type SpecCriterion, type SpecRecord, type SpecStanding, type VerificationCheck,
 } from '../../lib/spec-record'
+import { CardSketch } from '../intent-card/CardSketch'
 import { deliveryGapText, limitWords, logLine, ruleSummary, type SpecT } from './spec-words'
 import { useSpecAction } from './spec-actions'
 
@@ -84,17 +87,20 @@ export function CriteriaSection({ projectId, standing, editable, onChanged }: { 
   const active = activeCriteria(record)
   const retired = record.criteria.filter((criterion) => criterion.retiredBy)
   const built = record.state !== 'saved'
+  const notAccepted = standing.gaps.flatMap((gap) => gap.notAccepted ? gap.refs ?? [] : [])
   const row = (criterion: SpecCriterion): ReactNode => {
-    const where = criterionStanding(record, criterion, standing.candidateHash)
+    const where = criterionStanding(record, criterion, standing.candidateHash, notAccepted)
     const look = STANDING_LOOK[where]
     const Icon = look.icon
-    const proof = proofOf(record, criterion.id)
+    const proof = proofOf(record, criterion.id), since = criterion.retiredBy ? null : sinceAgreed(record, criterion.id)
     return (
       <li key={criterion.id} data-testid="spec-criterion" data-criterion-id={criterion.id} data-standing={where} className="py-1.5">
         <div className="flex items-start gap-2">
           <span className="mt-0.5 w-7 shrink-0 font-mono text-caption text-muted-foreground">{criterion.id}</span>
           <div className="min-w-0 flex-1">
             <p className={cn('break-words text-body', criterion.retiredBy ? 'text-muted-foreground line-through' : 'text-foreground')}>{criterion.text}</p>
+            {criterion.shown && !criterion.retiredBy && <p className="mt-0.5 break-words text-caption text-muted-foreground">{t('card.shown', { how: criterion.shown })}</p>}
+            {since && <p className="mt-0.5 text-caption text-foreground" data-testid="spec-criterion-since">{t(`criteria.since.${since}`)}</p>}
             {/* A criterion says how it stands only once somebody is building it. */}
             {(built || where === 'judgement' || where === 'retired') && (
               <p className={cn('mt-0.5 inline-flex items-center gap-1 text-caption', look.tone)}>
@@ -125,9 +131,22 @@ export function CriteriaSection({ projectId, standing, editable, onChanged }: { 
   )
 }
 
-/** Problem, outcome, constraints and what is out of scope: what was asked, as it was saved. */
-export function SpecTextSection({ record }: { record: SpecRecord }) {
+/** What it does and how the person will see it, said as its card said it. */
+export function SpecOutcomeSection({ record }: { record: SpecRecord }) {
   const { t } = useTranslation('specPanel')
+  if (!record.outcome && !record.seeing) return null
+  return (
+    <div data-testid="spec-outcome" className="flex min-w-0 flex-col gap-1.5">
+      {record.outcome && <p className="max-w-[75ch] whitespace-pre-wrap break-words text-title font-normal text-foreground">{record.outcome}</p>}
+      {record.seeing && <p className="max-w-[110ch] break-words text-body text-foreground">{t('card.seeing', { how: record.seeing })}</p>}
+    </div>
+  )
+}
+
+/** The rest of what was agreed, as it was saved: how it looks, what to be careful with, and why and how far. */
+export function SpecTextSection({ projectId, record }: { projectId: string; record: SpecRecord }) {
+  const { t } = useTranslation('specPanel')
+  const careful = carefulOf(record)
   const block = (label: string, body: ReactNode): ReactNode => (
     <div className="min-w-0">
       <dt className="text-label text-muted-foreground">{label}</dt>
@@ -136,23 +155,33 @@ export function SpecTextSection({ record }: { record: SpecRecord }) {
   )
   const list = (items: string[]): ReactNode => <ul className="list-disc space-y-0.5 pl-4">{items.map((item) => <li key={item}>{item}</li>)}</ul>
   return (
-    <dl data-testid="spec-text" className="grid min-w-0 gap-3">
-      {record.problem && block(t('fields.problem'), <span className="whitespace-pre-wrap">{record.problem}</span>)}
-      {record.outcome && block(t('fields.outcome'), <span className="whitespace-pre-wrap">{record.outcome}</span>)}
-      {record.constraints.length > 0 && block(t('fields.constraints'), list(record.constraints))}
-      {record.outOfScope.length > 0 && block(t('fields.outOfScope'), list(record.outOfScope))}
-    </dl>
+    <>
+      {record.sketch && <CardSketch projectId={projectId} specId={record.id} sketch={record.sketch} />}
+      <dl data-testid="spec-text" className="grid min-w-0 gap-3 empty:hidden">
+        {careful.length > 0 && block(t('fields.careful'), <ul className="space-y-0.5">{careful.map((item) => <li key={item} className="first-letter:uppercase">{item}</li>)}</ul>)}
+        {record.problem && block(t('fields.problem'), <span className="whitespace-pre-wrap">{record.problem}</span>)}
+        {record.constraints.length > 0 && block(t('fields.constraints'), list(record.constraints))}
+        {record.outOfScope.length > 0 && block(t('fields.outOfScope'), list(record.outOfScope))}
+      </dl>
+    </>
   )
 }
 
-export function DeliveryGapsSection({ standing }: { standing: SpecStanding }) {
+/**
+ * `there`: another computer builds it. What is left is what its record tells, and what only that one knows; once it asks
+ * whether to deliver it, that question says it all. `onCommands`: shows the commands that hold a proof back, to accept them.
+ */
+export function DeliveryGapsSection({ standing, there, onCommands }: { standing: SpecStanding; there?: BuildView | null; onCommands?: () => void }) {
   const { t } = useTranslation('specPanel')
-  if (standing.record.state !== 'building') return null
+  if (standing.record.state !== 'building' || there?.progress?.asks?.delivery) return null
   return (
     <Section title={t('gaps.heading')} testId="spec-gaps">
       {standing.gaps.length === 0
         ? <p className="inline-flex items-center gap-1.5 text-body text-foreground"><CheckCircle2 className="h-3.5 w-3.5 text-accent-success" aria-hidden />{t('gaps.none')}</p>
-        : <ul className="list-disc space-y-0.5 pl-4 text-body text-foreground">{standing.gaps.map((gap) => <li key={gap.kind}>{deliveryGapText(t, gap, standing)}</li>)}</ul>}
+        : <ul className="list-disc space-y-0.5 pl-4 text-body text-foreground">{standing.gaps.map((gap) => (
+          <li key={`${gap.kind}${gap.notAccepted ? ':not-accepted' : ''}`}>{deliveryGapText(t, gap, standing, there?.computer.name)}
+            {gap.notAccepted && onCommands && <> <button type="button" data-testid="spec-gap-commands" onClick={onCommands} className="rounded-control text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">{t('gaps.seeCommands')}</button></>}
+          </li>))}</ul>}
     </Section>
   )
 }
@@ -176,7 +205,7 @@ function CheckRow({ check, t }: { check: VerificationCheck; t: SpecT }) {
 export function VerificationSection({ standing }: { standing: SpecStanding }) {
   const { t } = useTranslation('specPanel')
   const last = standing.lastVerification
-  if (!standing.workspace && !last) return null
+  if (standing.notKnown?.includes('lastVerification') || (!standing.workspace && !last)) return null
   const current = verificationIsCurrent(standing)
   const groups = FAILING.map((kind) => ({ kind, checks: (last?.checks ?? []).filter((check) => check.class === kind) })).filter((group) => group.checks.length)
   const passed = (last?.checks ?? []).filter((check) => check.class === 'passed').length
@@ -222,10 +251,12 @@ export function ReviewSection({ record }: { record: SpecRecord }) {
               <div className="min-w-0 flex-1">
                 <p className="break-words text-body text-foreground">{finding.text}</p>
                 <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-caption text-muted-foreground">
-                  <span className={finding.blocking ? 'font-medium text-destructive' : undefined}>{finding.blocking ? t('review.blocking') : t('review.note')}</span>
+                  <span className={finding.blocking ? 'font-medium text-destructive' : undefined}>{finding.harm ? t('review.withHarm', { harm: t(`review.harm.${finding.harm}`) }) : finding.blocking ? t('review.blocking') : t('review.note')}</span>
+                  {finding.quick && !finding.left && <span>{t('review.quick')}</span>}
                   {finding.ref && <span>{finding.ref}</span>}
                   {finding.file && <span className="break-all font-mono">{finding.file}{finding.line ? `:${finding.line}` : ''}</span>}
                 </p>
+                {finding.left && <p className="mt-0.5 break-words text-caption text-muted-foreground">{t('review.left', { reason: finding.left })}</p>}
               </div>
             </li>
           ))}
@@ -241,31 +272,37 @@ export function ReviewSection({ record }: { record: SpecRecord }) {
   )
 }
 
+/** One thing that was decided or changed: what, and under it why, by whom and with which words. */
+function Decided({ id, text, about, said, struck = false, ...data }: { id?: string; text: ReactNode; about: ReadonlyArray<string | false | undefined>; said?: string; struck?: boolean; 'data-testid': string; 'data-state'?: string }) {
+  const { t } = useTranslation('specPanel')
+  return (
+    <li className="flex items-start gap-2 py-1.5" {...data}>
+      <span className="mt-0.5 w-7 shrink-0 font-mono text-caption text-muted-foreground">{id}</span>
+      <div className="min-w-0 flex-1">
+        <p className={cn('break-words text-body', struck ? 'text-muted-foreground line-through' : 'text-foreground')}>{text}</p>
+        <p className="mt-0.5 break-words text-caption text-muted-foreground">{[...about, said && t('card.youSaid', { words: said })].filter(Boolean).join(' · ')}</p>
+      </div>
+    </li>
+  )
+}
+
+/** What the person answered, what was decided for them or since, and how the criteria changed after they agreed. */
 export function DecisionsSection({ record }: { record: SpecRecord }) {
   const { t } = useTranslation('specPanel')
   const settled = record.amendments.filter((item) => item.state !== 'pending')
-  if (!record.decisions.length && !settled.length) return null
+  const instead = (ids: string[] | undefined): string | false => !!ids?.length && t('decisions.replaces', { ids: ids.join(', ') })
+  const answered = record.openQuestions.filter((item) => item.answer || item.delegated)
+  if (!record.decisions.length && !settled.length && !answered.length) return null
   return (
     <Section title={t('decisions.heading')} testId="spec-decisions">
       <ul className="divide-y divide-border/50">
-        {settled.map((item) => (
-          <li key={item.id} data-testid="spec-amendment" data-state={item.state} className="flex items-start gap-2 py-1.5">
-            <span className="mt-0.5 w-7 shrink-0 font-mono text-caption text-muted-foreground">{item.id}</span>
-            <div className="min-w-0 flex-1">
-              <p className={cn('break-words text-body', item.state === 'rejected' ? 'text-muted-foreground line-through' : 'text-foreground')}>{t(`amend.did.${item.change}`, { id: item.criterionId, before: item.before ?? '', after: item.after ?? '' })}</p>
-              <p className="mt-0.5 break-words text-caption text-muted-foreground">{item.reason} · {t(`decisions.by.${item.by}`)}{item.state === 'rejected' ? ` · ${t('amend.rejected')}` : ''}</p>
-            </div>
-          </li>
-        ))}
-        {record.decisions.map((decision) => (
-          <li key={decision.id} data-testid="spec-decision" className="flex items-start gap-2 py-1.5">
-            <span className="mt-0.5 w-7 shrink-0 font-mono text-caption text-muted-foreground">{decision.id}</span>
-            <div className="min-w-0 flex-1">
-              <p className="break-words text-body text-foreground">{decision.text}</p>
-              <p className="mt-0.5 break-words text-caption text-muted-foreground">{decision.reason} · {t(`decisions.by.${decision.by}`)}{decision.outsideSpec ? ` · ${t('decisions.outsideSpec')}` : ''}</p>
-            </div>
-          </li>
-        ))}
+        {answered.map((item) => <Decided key={item.question} data-testid="spec-answer" text={<><span className="text-muted-foreground">{item.question}</span> {item.answer}</>} said={item.said?.text}
+          about={[t(`decisions.answer.${item.delegated ? 'delegated' : item.settledBy === 'recommended' ? 'recommended' : 'person'}`)]} />)}
+        {settled.map((item) => <Decided key={item.id} id={item.id} data-testid="spec-amendment" data-state={item.state} struck={item.state === 'rejected'} said={item.said?.text}
+          text={t(`amend.did.${item.change}`, { id: item.criterionId, before: item.before ?? '', after: item.after ?? '' })} about={[item.reason, t(`decisions.by.${item.by}`), instead(item.replaces), item.state === 'rejected' && t('amend.rejected')]} />)}
+        {record.decisions.map((decision) => <Decided key={decision.id} id={decision.id} data-testid="spec-decision" data-state={decision.replacedBy && 'replaced'} struck={!!decision.replacedBy} text={decision.text} said={decision.said?.text ?? decision.turned?.said?.text}
+          about={decision.replacedBy ? [t('decisions.replacedBy', { id: decision.replacedBy })] : [...(decision.turned ? [t('card.turned', { text: decision.turned.text })] : [decision.reason, t(`decisions.by.${decision.by}`), decision.outsideSpec && t('decisions.outsideSpec')]),
+            instead(decision.replaces), decision.beforePublishing && t(decision.filledIn ? 'decisions.filledIn' : 'decisions.empty')]} />)}
       </ul>
     </Section>
   )
@@ -285,7 +322,8 @@ function Meter({ value, label }: { value: number; label: string }) {
 export function RulesSection({ standing, action }: { standing: SpecStanding; action?: ReactNode }) {
   const { t } = useTranslation('specPanel')
   const { rules, usage, record } = standing
-  const used = limitUsed(usage, rules.budget)
+  const workedMs = useWorkedMs(usage?.workedMs ?? 0, !!usage?.workingSince), worked = formatElapsed(workedMs)
+  const used = limitUsed(usage && { ...usage, workedMs }, rules.budget)
   const limit = limitWords(t, rules.budget)
   const changed = new Set(Object.keys(record.rules))
   return (
@@ -293,7 +331,7 @@ export function RulesSection({ standing, action }: { standing: SpecStanding; act
       {usage && standing.workspace && (
         <div className="mb-2 grid gap-x-4 gap-y-2 @md/spec:grid-cols-2" data-testid="spec-usage">
           <div className="min-w-0">
-            <p className="flex items-baseline justify-between gap-2 text-body text-foreground"><span>{t('rules.usage.time')}</span><span className="num">{rules.budget.minutes === null ? formatElapsed(usage.workedMs) : t('rules.usage.of', { used: formatElapsed(usage.workedMs), limit: limit.time })}</span></p>
+            <p className="flex items-baseline justify-between gap-2 text-body text-foreground"><span>{t('rules.usage.time')}</span><span className="num">{rules.budget.minutes === null ? worked : t('rules.usage.of', { used: worked, limit: limit.time })}</span></p>
             {used.time !== null && <Meter value={used.time} label={t('rules.usage.time')} />}
           </div>
           <div className="min-w-0">
@@ -302,12 +340,21 @@ export function RulesSection({ standing, action }: { standing: SpecStanding; act
             </p>
             {used.spend !== null && <Meter value={used.spend} label={t('rules.usage.spend')} />}
           </div>
+          {/* The limits count what is done on the computer that has it. */}
+          {usage.total && (
+            <p className="flex min-w-0 flex-wrap items-baseline gap-x-3 text-caption text-muted-foreground @md/spec:col-span-2" data-testid="spec-usage-total">
+              <span className="min-w-0 flex-1">{t('rules.usage.total')}</span>
+              <span className="num shrink-0">{formatElapsed(usage.total.workedMs + workedMs - usage.workedMs)}</span>
+              {usage.total.spentUsd !== null && <CostValue usd={usage.total.spentUsd} className="shrink-0" />}
+            </p>
+          )}
         </div>
       )}
       <ul className="space-y-0.5">
         {SPEC_RULE_NAMES.map((rule) => (
           <li key={rule} data-testid="spec-rule" data-rule={rule} data-changed={changed.has(rule)} className="flex flex-wrap items-baseline gap-x-2 text-body">
-            <span className="text-foreground">{ruleSummary(t, rule, rules)}</span>
+            {/* What nobody chose weighs less than what they agreed to. */}
+            <span className={changed.has(rule) ? 'text-foreground' : 'text-muted-foreground'}>{ruleSummary(t, rule, rules)}</span>
             {changed.has(rule) && <span className="text-caption text-muted-foreground">{t('rules.changedForSpec')}</span>}
           </li>
         ))}

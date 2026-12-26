@@ -5,14 +5,6 @@
     "medium": "中",
     "low": "低"
   },
-  "ticketStatus": {
-    "todo": "未着手",
-    "inProgress": "進行中",
-    "done": "完了",
-    "cancelled": "キャンセル",
-    "draft": "下書き",
-    "onReview": "レビュー中"
-  },
   "source": {
     "manual": "手動で作成",
     "productBacklog": "プロダクトバックログから",
@@ -29,7 +21,7 @@
     "status": "ステータス",
     "priority": "優先度",
     "labels": "ラベル",
-    "markdownPlaceholder": "Markdown で説明...",
+    "markdownPlaceholder": "Markdown で説明…",
     "supportsMarkdown": "Markdown 対応",
     "removeLabel": "ラベル {{label}} を削除"
   },
@@ -48,11 +40,11 @@
     "compare": "比較",
     "compareTooltip": "別の Spec と比較",
     "doneEditing": "編集を終了",
-    "addDescription": "説明を追加...",
+    "addDescription": "説明を追加…",
     "prerequisites": "前提条件",
     "addLabel": "ラベルを追加",
-    "addLabelPlaceholder": "ラベルを追加...",
-    "effort": "工数",
+    "addLabelPlaceholder": "ラベルを追加…",
+    "effort": "思考の深さ",
     "assignee": "担当者"
   },
   "contractLayer": {
@@ -69,63 +61,18 @@
   },
   "comparePicker": {
     "title": "比較対象を選択…",
-    "count": "(Spec {{n}} 件)",
+    "count": "（Spec {{n}} 件）",
     "searchPlaceholder": "Spec を検索…",
     "noMatches": "一致する Spec はありません",
     "empty": "比較できる他の Spec はありません"
   },
-  "spendingLine": {
-    "ariaLabel": "アナリティクスで Spec の支出を表示",
-    "turns_one": "エージェント {{count}} ターン",
-    "turns_other": "エージェント {{count}} ターン",
-    "turnsAtLeast_one": "エージェント {{count}}+ ターン",
-    "turnsAtLeast_other": "エージェント {{count}}+ ターン",
-    "active": "アクティブ {{duration}}",
-    "breakdownItem": "{{n}} {{label}}",
-    "estimatedTooltip": "ローカルの料金表からの推定値 — このプロバイダーはコストをネイティブに報告しません。",
-    "costUnavailableTooltip": "この Spec の呼び出しではコストのテレメトリが提供されませんでした。",
-    "costPartiallyUnavailableTooltip": "既知のコスト小計のみです。一部の呼び出しではコストのテレメトリが提供されませんでした。",
-    "turnsUnavailableTooltip": "この Spec ではターンのテレメトリを利用できません。",
-    "turnsPartiallyUnavailableTooltip": "既知のターン小計のみです。一部の呼び出しではターンのテレメトリが提供されませんでした。"
-  },
   "toasts": {
     "newTicket": "新しい Spec: {{title}}",
-    "newTicketsAdded_one": "プロダクトディスカバリーから {{count}} 件の新しい Spec を追加しました",
-    "newTicketsAdded_other": "プロダクトディスカバリーから {{count}} 件の新しい Spec を追加しました"
+    "newTicketsAdded_one": "新しい Spec が {{count}} 件追加されました",
+    "newTicketsAdded_other": "新しい Spec が {{count}} 件追加されました"
   },
   "intent": {
-    "title": "Intent",
-    "add": "Intent を追加: 課題、目指す結果、達成の確かめ方",
-    "addShort": "Intent を追加",
-    "editorHint": "解決策ではなく課題を書いてください。どう作るかはエージェントがここから導きます。",
-    "save": "Intent を保存",
-    "problem": "課題",
-    "outcome": "目指す結果",
-    "hypothesis": "仮説(任意)",
-    "successSignals": "達成の確かめ方",
-    "affects": "影響を受ける人と対象",
-    "constraints": "制約",
-    "openQuestions": "未解決の問い",
-    "questionsAnswered_one": "問い · {{count}} 件回答済み",
-    "questionsAnswered_other": "問い · {{count}} 件回答済み",
-    "onePerLine": "1 行に 1 つ",
-    "required": "必須",
-    "problemPlaceholder": "今何が問題で、誰がいつ困っているか",
-    "outcomePlaceholder": "解決したときに成り立っていること",
-    "hypothesisPlaceholder": "… によって … が実現すると考える。… になれば確かめられる",
-    "successSignalsPlaceholder": "結果が実現したことを示す観測可能なシグナル",
-    "affectsPlaceholder": "人、チーム、画面、システム",
-    "constraintsPlaceholder": "どの解決策も守るべき制約",
-    "questionPlaceholder": "まだ誰にも分からないこと",
-    "answerPlaceholder": "回答(未解決の間は空欄)",
-    "questionLabel": "未解決の問い {{n}}",
-    "answerLabel": "回答",
-    "answerAria": "未解決の問い {{n}} への回答",
-    "removeQuestion": "未解決の問い {{n}} を削除",
-    "addQuestion": "未解決の問いを追加",
-    "unanswered": "未解決",
-    "openCount_one": "未解決の問い {{count}} 件",
-    "openCount_other": "未解決の問い {{count}} 件"
+    "title": "Intent"
   },
   "split": {
     "label": "Spec を比較",

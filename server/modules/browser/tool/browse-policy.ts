@@ -18,6 +18,10 @@ export type BrowseAction =
   | { kind: 'click'; selector: string }
   | { kind: 'type'; selector: string; text: string }
   | { kind: 'press'; key: string }
+  /** As whoever uses the page would say it: the name of a button or a field, the text it shows. */
+  | { kind: 'tap'; name: string }
+  | { kind: 'fill' | 'choose'; name: string; text: string }
+  | { kind: 'see' | 'gone'; text: string }
   | { kind: 'eval'; script: string }
   | { kind: 'sleep'; ms: number }
 
@@ -73,12 +77,15 @@ export function parseBrowseArgs(argv: readonly string[]): BrowseOptions {
       case '--full-page': options.fullPage = true; break
       case '--wait': options.actions.push({ kind: 'wait', selector: value() }); break
       case '--click': options.actions.push({ kind: 'click', selector: value() }); break
-      case '--type': {
-        const raw = value(), at = raw.indexOf('=')
-        if (at <= 0) throw new BrowseUsageError('--type expects "<selector>=<text>"')
-        options.actions.push({ kind: 'type', selector: raw.slice(0, at), text: raw.slice(at + 1) })
+      case '--type': case '--fill': case '--choose': {
+        const raw = value(), at = raw.indexOf('='), text = raw.slice(at + 1)
+        if (at <= 0) throw new BrowseUsageError(flag === '--type' ? '--type expects "<selector>=<text>"' : `${flag} expects "<name of the field>=<${flag === '--fill' ? 'text' : 'option'}>"`)
+        options.actions.push(flag === '--type' ? { kind: 'type', selector: raw.slice(0, at), text } : { kind: flag === '--fill' ? 'fill' : 'choose', name: raw.slice(0, at), text })
         break
       }
+      case '--tap': options.actions.push({ kind: 'tap', name: value() }); break
+      case '--see': options.actions.push({ kind: 'see', text: value() }); break
+      case '--gone': options.actions.push({ kind: 'gone', text: value() }); break
       case '--press': options.actions.push({ kind: 'press', key: value() }); break
       case '--eval': options.actions.push({ kind: 'eval', script: value() }); break
       case '--sleep': options.actions.push({ kind: 'sleep', ms: millis(value(), flag, 60_000) }); break
@@ -93,7 +100,10 @@ export function parseBrowseArgs(argv: readonly string[]): BrowseOptions {
   return options
 }
 
-/** The run's own ports: PORT and the leased block (inclusive). Empty outside a run. */
+/**
+ * The run's own ports: PORT and the leased block (inclusive). Empty outside a run. The app's are never among them, whatever
+ * PORT says: its page has the token, and `--eval` runs in the page.
+ */
 export function leasedPorts(env: Record<string, string | undefined>): Set<number> {
   const ports = new Set<number>()
   const valid = (value: number) => Number.isInteger(value) && value >= 1 && value <= 65535
@@ -103,6 +113,7 @@ export function leasedPorts(env: Record<string, string | undefined>): Set<number
     const value = Number(env[key])
     if (valid(value)) ports.add(value)
   }
+  for (const port of (env.SPECRAILS_BROWSE_APP_PORTS ?? '').split(',')) ports.delete(Number(port))
   return ports
 }
 
@@ -185,11 +196,18 @@ Options
   --click <selector>     click an element
   --type "<sel>=<text>"  type into an element
   --press <key>          press a key (for example ArrowLeft, Space, Enter)
+  --tap "<name>"         press the button, link, tab or box with that name
+  --fill "<name>=<text>"      write in the field with that label
+  --choose "<name>=<option>"  choose an option of the list with that label
+  --see "<text>"         wait until the page shows a text; --gone "<text>": until it does not
   --eval "<js>"          evaluate an expression in the page; its JSON result is reported
   --sleep <ms>           wait (animations, timers)
   --full-page            capture the full scrollable page
   --out <dir>            output folder (default: a new temporary folder)
   --timeout <ms>         per-step timeout (default 30000)
+
+A step that cannot be done ends it with code 2 and says which: with --tap, --fill, --choose, --see
+and --gone, a command shows that something works. The steps run once for each viewport: give one.
 
 For every viewport it writes a PNG screenshot and a text summary, plus report.json with the
 console errors, page errors and failed requests. Read the PNG files to see the page.

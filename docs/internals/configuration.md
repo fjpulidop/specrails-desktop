@@ -17,8 +17,14 @@ stores no provider credentials.
 - Every `/api/*` route needs it (`Authorization: Bearer` or `X-Desktop-Token`),
   except `/api/health`, `/api/token` and `/api/docs`. A WebSocket sends it as
   the `desktop-token.<token>` subprotocol.
-- Only `localhost`, `127.0.0.1`, `tauri.localhost` and `tauri://localhost`
-  origins are accepted.
+- Only the app's own pages may ask, over HTTP and WebSocket
+  ([local-origins.ts](../../server/local-origins.ts)): `localhost` and
+  `127.0.0.1` on the port of the server, the windows of the desktop shell
+  (`tauri://localhost`, `tauri.localhost`) and the development client on
+  `SPECRAILS_DEV_CLIENT_PORT` (`4201` when the server runs from its sources, none
+  in the built app). Any other page gets `403`, also one of this computer on
+  another port. Whoever sends no `Origin` (the CLI, an MCP client) is not a page.
+- No page can show the server inside a frame.
 - MCP clients use a separate scoped token, `~/.specrails/mcp.token`.
 
 To rotate the app token: stop the app, delete `desktop.token`, start again.
@@ -211,7 +217,7 @@ All are on unless set as shown.
 
 | Variable | Effect |
 |---|---|
-| `SPECRAILS_CLOUD_PROFILES=true` | Turns on cloud profiles (off by default; `false` keeps them off whatever `SPECRAILS_CLOUD_URL` says) |
+| `SPECRAILS_CLOUD_PROFILES=true` | Turns on cloud profiles, and what the in-app guide says of them (off by default; `false` keeps them off whatever `SPECRAILS_CLOUD_URL` says) |
 | `SPECRAILS_CLOUD_URL` | Another Specrails Cloud server, for development. Setting it also turns cloud profiles on |
 | `SPECRAILS_CODEX_BETA=0` | Turns off the Codex provider (legacy name `SPECRAILS_HUB_CODEX_BETA`) |
 | `SPECRAILS_GEMINI_BETA=0` | Turns off the Gemini provider |

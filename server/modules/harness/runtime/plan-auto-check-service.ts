@@ -6,6 +6,7 @@
  * on. The person stopping it, here or in a Spec, ends the walk; so does a failure of Specrails,
  * which the next Intent would meet too. It never launches the chain.
  */
+import { isAppClosing } from '../../../process-admission'
 import { SpecChainError, type SpecChain } from '../../specs/domain/spec-chain'
 import { refuseElsewhere } from '../../specs/domain/spec-ownership'
 import { SpecRecordError, type SpecRecord } from '../../specs/domain/spec-record'
@@ -15,6 +16,7 @@ import type { BuildEnv } from './build-service'
 import { chainRecords, loadChain } from './chain-service'
 import type { ReaderDeps } from './intent-service'
 import { notePlanAutoCheck, planAutoCheckOf } from './plan-auto-check-runs'
+import { SPECRAILS } from '../../specs/domain/spec-history'
 
 interface Walk { stopped: boolean; current?: number; done: Promise<void> }
 const walks = new Map<string, Walk>()
@@ -60,7 +62,8 @@ async function walkPlan(env: BuildEnv, chainId: string, ports: PlanAutoCheckPort
     notePlanAutoCheck(env, chainId, { ...run, current: id, done: seen.size - 1, total: seen.size - 1 + waiting.length })
     ports.onMove(chain)
     try {
-      await startAutoCheck(env, id, ports.readerOf(loadSpec(env, id).record), ports.onStep).done
+      await startAutoCheck(SPECRAILS, env, id, ports.readerOf(loadSpec(env, id).record), ports.onStep).done
+      if (isAppClosing()) return
       const ended = loadSpec(env, id).record.autoCheck
       if (ended?.state === 'stopped' && ended.reason === 'person') walk.stopped = true
       else if (ended?.state === 'failed') { settle(env, chainId, ports, 'failed'); return }

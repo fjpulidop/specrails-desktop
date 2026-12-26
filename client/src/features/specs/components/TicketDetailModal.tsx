@@ -25,7 +25,7 @@ import { useSpecSummaries } from '../hooks/useSpecSummaries'
 import { useTicketDetailModal } from '../context/TicketDetailModalContext'
 import { useJiraConnection } from '../../integrations/hooks/useJiraConnection'
 import { jiraApi } from '../../integrations/lib/jira-api'
-import { STATUS_LABEL_KEY, moveJiraSpecToStatus } from '../lib/ticket-status-moves'
+import { moveJiraSpecToStatus } from '../lib/ticket-status-moves'
 import { DiscardSpecDialog } from '../../integrations/components/jira/DiscardSpecDialog'
 import { JiraSpecDetailsPanel } from '../../integrations/components/jira/JiraSpecDetailsPanel'
 import { useWebViewModal } from '../../browser/context/WebViewModalContext'
@@ -130,8 +130,9 @@ export function TicketDetailModal({
   // The title is the Spec's own: this dialog shows it, the Spec panel is where an Intent's is corrected.
   const title = ticket.title
   // Only what the person touched is kept: the rest follows the card, which another computer may change while it is
-  // open. What is put back as the card has it counts as untouched.
-  const cardPriority = ticket.priority ?? 'medium'
+  // open. What is put back as the card has it counts as untouched. A Spec that comes from an Intent has no priority
+  // until somebody gives it one.
+  const cardPriority = ticket.priority ?? null
   const cardLabels = useMemo(() => ticket.labels ?? [], [ticket.labels])
   const [draft, setDraft] = useState<{ description?: string; priority?: TicketPriority }>({})
   /** The labels added (true) and taken off (false). */
@@ -257,7 +258,7 @@ export function TicketDetailModal({
   const handleSave = useCallback(async () => {
     const changes: Partial<Pick<LocalTicket, 'title' | 'description' | 'priority' | 'labels' | 'repositoryIds' | 'nonGoals'>> & { intent?: SpecIntent | null } = {}
     if (description !== ticket.description) changes.description = description
-    if (priority !== cardPriority) changes.priority = priority
+    if (priority && priority !== cardPriority) changes.priority = priority
     if (JSON.stringify(labels) !== JSON.stringify(cardLabels)) changes.labels = labels
 
     if (Object.keys(changes).length === 0) {
@@ -418,10 +419,15 @@ export function TicketDetailModal({
       : { transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)' }),
     ...panelStyle,
   }
-  const statusLabel = t(STATUS_LABEL_KEY[ticket.status], { ns: 'tickets' })
   const titleHeading = (
     // No `id` key when standalone: Radix's Title (asChild) supplies the id.
     <h2 {...(embedded ? { id: titleId } : {})} className="text-headline text-foreground line-clamp-2 break-words">{title || t('untitled')}</h2>
+  )
+  const standing = (
+    <div className="flex items-center gap-2 mt-1.5">
+      <span className="text-xs text-foreground font-mono">#{ticket.id}</span>
+      <SpecStateBadge ticketId={ticket.id} status={ticket.status} />
+    </div>
   )
   const panelContent = (
     <>
@@ -445,10 +451,7 @@ export function TicketDetailModal({
           <div className="flex-1 min-w-0">
             {/* The title is the Spec's: it is corrected in the Spec itself while it is an Intent. */}
             {embedded ? titleHeading : <DialogPrimitive.Title asChild>{titleHeading}</DialogPrimitive.Title>}
-            <div className="flex items-center gap-2 mt-1.5">
-              <span className="text-xs text-foreground font-mono">#{ticket.id}</span>
-              <SpecStateBadge ticketId={ticket.id} status={ticket.status} />
-            </div>
+            {embedded ? standing : <DialogPrimitive.Description asChild>{standing}</DialogPrimitive.Description>}
           </div>
 
           {canDrag && hasComparable && (
@@ -486,7 +489,7 @@ export function TicketDetailModal({
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto min-h-0">
+        <div className="flex-1 scroll-pb-[var(--foot,8rem)] scroll-pt-3 overflow-y-auto min-h-0">
           <div className="flex flex-col sm:flex-row h-full">
             {/* Main content */}
             <div className="flex-1 min-w-0 px-5 py-4 space-y-4 flex flex-col">
@@ -619,15 +622,13 @@ export function TicketDetailModal({
                   </button>
                 </div>
               )}
-              {/* Status selector — manual transitions from the detail view.
-                  Jira-backed specs offer the board's REAL workflow statuses
-                  (transition rides the outbox); local specs offer the manual
-                  targets (never INTO on_review/draft — pipeline-owned). */}
-              <div>
-                <span className="text-label text-muted-foreground block mb-1.5">
-                  {t('fields.status')}
-                </span>
-                {isJiraBacked ? (
+              {/* A Jira spec moves through the board's REAL workflow statuses (the transition
+                  rides the outbox). Any other only follows its state, which the heading says. */}
+              {isJiraBacked && (
+                <div>
+                  <span className="text-label text-muted-foreground block mb-1.5">
+                    {t('fields.status')}
+                  </span>
                   <Select
                     value={jiraStatusValue || undefined}
                     disabled={readOnly || statusMoving || jiraStatuses === null}
@@ -649,23 +650,21 @@ export function TicketDetailModal({
                       ))}
                     </SelectContent>
                   </Select>
-                ) : (
-                  <SpecStateBadge ticketId={ticket.id} status={ticket.status} />
-                )}
-              </div>
+                </div>
+              )}
 
               {/* Priority selector */}
               <div>
                 <span className="text-label text-muted-foreground block mb-1.5">
                   {t('fields.priority')}
                 </span>
-                <Select value={priority} disabled={readOnly} onValueChange={(v) => setPriority(v as TicketPriority)}>
+                <Select value={priority ?? ''} disabled={readOnly} onValueChange={(v) => setPriority(v as TicketPriority)}>
                   <SelectTrigger
                     className="h-7 w-full text-xs"
                     aria-label={t('fields.priority')}
                     data-testid="ticket-priority-select"
                   >
-                    <SelectValue />
+                    <SelectValue placeholder="—" />
                   </SelectTrigger>
                   <SelectContent>
                     {PRIORITY_OPTIONS.map((opt) => (
@@ -907,7 +906,6 @@ export function TicketDetailModal({
             }}
             onCloseAutoFocus={handleCloseAutoFocus}
           >
-            <DialogPrimitive.Description className="sr-only">#{ticket.id} · {statusLabel}</DialogPrimitive.Description>
             <DialogLayerProvider layer="entity">
               {panelContent}
               {dialogs}

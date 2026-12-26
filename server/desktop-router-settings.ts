@@ -20,6 +20,8 @@ import { DESKTOP_CAP_KEYS, readDesktopCaps } from './modules/execution/adapters/
 import { readSpendOverview } from './modules/execution/runtime/budget-overview'
 import { isUpdateChannel } from './update-channel'
 import { getDesktopTodayStats } from './modules/accounting/runtime/desktop-analytics'
+import { limitsReach, spentElsewhereOn } from './modules/accounting/runtime/spent-elsewhere'
+import { localDayOf } from './util/local-day'
 import {
   ExternalMcpValidationError,
   applyExternalMcpPatch,
@@ -239,6 +241,8 @@ function registerGeneralSettingsRoutes(router: Router, registry: ProjectRegistry
 function registerBudgetRoutes(router: Router, registry: ProjectRegistry): void {
   // ─── Budget routes ────────────────────────────────────────────────────────────
 
+  const projectIds = (): string[] => registry.listContexts().map(({ project }) => project.id)
+
   // GET /api/budget — get app-level budget status
   router.get('/budget', (_req, res) => {
     const desktopDailyBudgetRaw = getDesktopSetting(registry.desktopDb, 'desktop_daily_budget_usd')
@@ -257,6 +261,9 @@ function registerBudgetRoutes(router: Router, registry: ProjectRegistry): void {
       pricedRuns,
       unpricedRuns,
       budgetUtilizationPct,
+      // Beside it, never in it: the limits are held against what this computer spends.
+      ...limitsReach(projectIds()),
+      ...spentElsewhereOn(projectIds(), localDayOf(new Date()), true),
     })
   })
 
@@ -297,6 +304,7 @@ function registerBudgetRoutes(router: Router, registry: ProjectRegistry): void {
         ...readSpendOverview(registry.listContexts().map((c) => ({ db: c.db, projectId: c.project.id })), at, { db: registry.desktopDb }),
         config: readDesktopCaps((key) => getDesktopSetting(registry.desktopDb, key)),
         caps: registry.desktopCapStatuses(at),
+        ...limitsReach(projectIds()),
       })
     } catch (err) {
       console.error('[desktop-router] budget caps error:', err)

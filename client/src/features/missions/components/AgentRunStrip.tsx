@@ -18,7 +18,8 @@
 //
 // Clicking the strip opens the run's full card as a panel anchored ABOVE the
 // strip, over the conversation (not a modal: Esc or a click in the
-// conversation closes it, focus returns to the strip). The cards stay mounted
+// conversation closes it, focus returns to the strip). One that opens by
+// itself leaves the keyboard to whoever is writing. The cards stay mounted
 // while hidden: they declare the run's primary action the strip offers.
 // State changes are announced politely.
 //
@@ -65,6 +66,8 @@ interface StripEntry {
   /** The run's mode, when its extension has one: its mark while running. */
   mode: MissionModeBadge | null
   headline: ReactNode
+  /** What the run is about: shown while its panel, which says how it stands, is open. */
+  title: string | null
   /** The headline as text (announcements, switcher titles). */
   headlineText: string
   meta: ReactNode | null
@@ -72,6 +75,7 @@ interface StripEntry {
   wantsPrimary: boolean
   panel: ReactNode | null
   autoOpenToken: string | null
+  autoFoldToken: string | null
   attributes: Readonly<Record<string, string>>
   announcement: string | null
 }
@@ -245,37 +249,56 @@ export function AgentRunStrip({ conversationId, projectId, inline }: AgentRunStr
   const panelsRef = useRef<HTMLDivElement | null>(null)
   const stripRef = useRef<HTMLDivElement | null>(null)
   const panelOpen = open && !!selected?.panel
-  const [focusPanel, setFocusPanel] = useState(0)
+  /** The panel takes the focus as soon as it shows: once for each time that it is asked for. */
+  const [takesFocus, setTakesFocus] = useState(false)
   const [pendingOutward, setPendingOutward] = useState<string | null>(null)
 
   const openPanel = useCallback((key: string, focus = true) => {
     setOpenKey(key)
-    if (focus) setFocusPanel((n) => n + 1)
+    setTakesFocus(focus)
   }, [])
   const closePanel = useCallback((restoreFocus: boolean) => {
     setOpenKey(null)
+    setTakesFocus(false)
     if (restoreFocus) toggleRef.current?.focus()
   }, [])
 
-  // Focus moves into the panel when the person opened it.
+  // Focus moves into the panel, unless it opened by itself while they were writing.
   useEffect(() => {
-    if (!focusPanel || !panelOpen) return
+    if (!takesFocus || !panelOpen) return
     const frame = requestAnimationFrame(() => {
+      setTakesFocus(false)
       try { panelRef.current?.focus({ preventScroll: true }) } catch { panelRef.current?.focus() }
     })
     return () => cancelAnimationFrame(frame)
-  }, [focusPanel, panelOpen])
+  }, [takesFocus, panelOpen])
 
-  // Auto-open (a run whose panel asks to be seen): once per token.
+  // Auto-fold (what goes on now is in the conversation it covers), each time a run it was shown for has another token. Before
+  // auto-open: what asks to be seen at that moment stays in front.
+  const foldTokens = useRef(new Map<string, string | null>())
+  const foldSignature = entries.map((entry) => `${entry.key}=${entry.autoFoldToken ?? ''}`).join('|')
+  useEffect(() => {
+    const before = foldTokens.current
+    foldTokens.current = new Map(entries.map((entry) => [entry.key, entry.autoFoldToken]))
+    const shown = entries.find((entry) => entry.key === openKey)
+    if (!shown?.autoFoldToken || !before.has(shown.key) || before.get(shown.key) === shown.autoFoldToken) return
+    // What they pressed goes away with it, and the focus with it: it stays on the strip, right below.
+    const focused = document.activeElement
+    closePanel(!focused || focused === document.body || !!panelRef.current?.contains(focused))
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the tokens
+  }, [foldSignature])
+
+  // Auto-open (a run whose panel asks to be seen): once per token. Of several at once, the one the strip shows.
   const seenTokens = useRef(new Set<string>())
   const tokenSignature = entries.map((entry) => entry.autoOpenToken ?? '').join('|')
   useEffect(() => {
-    for (const entry of entries) {
-      if (!entry.autoOpenToken || seenTokens.current.has(entry.autoOpenToken)) continue
-      seenTokens.current.add(entry.autoOpenToken)
-      openPanel(entry.key)
-      return
-    }
+    const asking = entries.filter(({ autoOpenToken }) => autoOpenToken && !seenTokens.current.has(autoOpenToken)), entry = pickStripRun(asking, null)
+    for (const { autoOpenToken } of asking) seenTokens.current.add(autoOpenToken!)
+    if (!entry) return
+    // It asks again because of what they are doing in it: they go on from where they are. In the panel of another one they stay there: it is beside it.
+    const active = document.activeElement, isInside = !!panelRef.current?.contains(active)
+    if (isInside && openKey !== null && openKey !== entry.key) return
+    openPanel(entry.key, !isTextEntry(active) && !isInside)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the tokens
   }, [tokenSignature])
 
@@ -299,16 +322,22 @@ export function AgentRunStrip({ conversationId, projectId, inline }: AgentRunStr
   useLayoutEffect(() => {
     if (!panelOpen) return
     const strip = stripRef.current
-    const bounds = strip?.parentElement
-    if (!strip || !bounds) return
+    if (!strip) return
+    // What is around it may be no taller than the strip itself: the room is that of the first one that starts above it.
+    const top = strip.getBoundingClientRect().top
+    let bounds = strip.parentElement
+    while (bounds?.parentElement && bounds.getBoundingClientRect().top >= top) bounds = bounds.parentElement
+    if (!bounds) return
+    const around = bounds
     const measure = (): void => {
-      const space = strip.getBoundingClientRect().top - bounds.getBoundingClientRect().top - 12
+      const space = strip.getBoundingClientRect().top - around.getBoundingClientRect().top - 12
       setMaxHeight(space > 120 ? space : 420)
     }
     measure()
     window.addEventListener('resize', measure)
     const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null
-    observer?.observe(bounds)
+    // The strip also moves with its neighbours, inside something that stays as tall: a composer that grows takes the room of the conversation.
+    for (const part of [around, ...around.children]) observer?.observe(part)
     return () => {
       window.removeEventListener('resize', measure)
       observer?.disconnect()
@@ -323,7 +352,7 @@ export function AgentRunStrip({ conversationId, projectId, inline }: AgentRunStr
       setPendingOutward(null)
       const action = primaryOf(key)
       if (action) action.focus()
-      else setFocusPanel((n) => n + 1)
+      else setTakesFocus(true)
     })
     return () => cancelAnimationFrame(frame)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- primaryOf reads the live registry
@@ -399,7 +428,12 @@ export function AgentRunStrip({ conversationId, projectId, inline }: AgentRunStr
     togglePanel: () => {
       const key = live.current.selectedKey
       if (!key) return
-      if (live.current.panelOpen) { setOpenKey(null); toggleRef.current?.focus() } else { setOpenKey(key); setFocusPanel((n) => n + 1) }
+      if (live.current.panelOpen) { setOpenKey(null); toggleRef.current?.focus() } else { setOpenKey(key); setTakesFocus(true) }
+    },
+    closePanel: () => {
+      if (!live.current.panelOpen) return false
+      setOpenKey(null)
+      return true
     },
     cycle: (direction) => {
       const list = entriesRef.current
@@ -490,7 +524,7 @@ export function AgentRunStrip({ conversationId, projectId, inline }: AgentRunStr
         data-testid="mission-run-strip-headline"
         className={cn('min-w-0 truncate text-label font-medium', selected.tone === 'failed' ? 'text-destructive' : 'text-foreground')}
       >
-        {selected.headline}
+        {(panelOpen && selected.title) || selected.headline}
       </span>
       {selected.meta && (
         <span className="inline-flex shrink-0 items-center gap-1.5 text-label tabular-nums text-muted-foreground" data-testid="mission-run-strip-meta">
@@ -544,9 +578,10 @@ export function AgentRunStrip({ conversationId, projectId, inline }: AgentRunStr
           data-open={panelOpen ? 'true' : 'false'}
           style={{ maxHeight }}
           className={cn(
-            'absolute inset-x-0 bottom-full z-20 mb-2 overflow-y-auto overscroll-contain rounded-xl border border-border bg-popover p-3 text-xs has-[[data-flash=true]]:ring-2 has-[[data-flash=true]]:ring-accent-primary/50 shadow-[0_-12px_32px_-10px_rgb(0_0_0/0.55),0_14px_36px_-14px_rgb(0_0_0/0.5)] outline-none focus-visible:ring-2 focus-visible:ring-ring',
-            'origin-bottom transition-[opacity,transform,visibility] duration-200 ease-out motion-reduce:transition-none',
-            panelOpen ? 'visible translate-y-0 opacity-100' : 'pointer-events-none invisible translate-y-1 opacity-0',
+            'absolute inset-x-0 bottom-full z-20 mb-2 scroll-pb-[var(--foot,8rem)] scroll-pt-3 overflow-y-auto overscroll-contain rounded-xl border border-border bg-popover p-3 text-xs has-[[data-flash=true]]:ring-2 has-[[data-flash=true]]:ring-accent-primary/50 shadow-2 outline-none',
+            'origin-bottom duration-200 ease-out motion-reduce:transition-none',
+            // Visible from the first frame when it opens, or the focus could not go in; hidden only once it has faded.
+            panelOpen ? 'visible translate-y-0 opacity-100 transition-[opacity,transform]' : 'pointer-events-none invisible translate-y-1 opacity-0 transition-[opacity,transform,visibility]',
           )}
         >
           <div ref={panelsRef}>
@@ -563,9 +598,12 @@ export function AgentRunStrip({ conversationId, projectId, inline }: AgentRunStr
           initial={reduced ? false : { opacity: 0.4, y: 2 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.18, ease: 'easeOut' }}
+          // A press never gives a button the focus in WebKit, but whatever around it takes it. With nothing here that does, the
+          // strip was let go between the press and its end: another run came in front, and the press was lost.
+          tabIndex={-1}
           data-testid="mission-run-strip-bar"
           className={cn(
-            'flex min-h-10 flex-wrap items-center gap-x-1.5 gap-y-1 rounded-xl border bg-card px-1.5 py-1 shadow-[0_6px_18px_-12px_rgb(0_0_0/0.45)]',
+            'flex min-h-10 flex-wrap items-center gap-x-1.5 gap-y-1 rounded-xl border bg-card px-1.5 py-1 shadow-1 outline-none',
             // A run waiting for the person outlines the bar in its state's tone.
             selected.tone === 'decision' ? runStateLook(selected.state).border : 'border-border/60',
           )}
@@ -711,11 +749,13 @@ function stripEntry(run: MissionLiveRun): StripEntry {
     quiet: run.working === false,
     mode: run.mode ?? null,
     headline: run.headline,
-    headlineText: typeof run.headline === 'string' ? run.headline : run.label,
+    title: run.title ?? null,
+    headlineText: typeof run.headline === 'string' ? run.headline : run.title ?? run.label,
     meta: run.tone === 'launching' && !run.meta ? <MetaSkeleton /> : run.meta ?? null,
     wantsPrimary: run.wantsPrimary ?? (run.tone !== 'running' && run.tone !== 'launching' && run.tone !== 'info'),
     panel: run.panel ?? null,
     autoOpenToken: run.autoOpenToken ?? null,
+    autoFoldToken: run.autoFoldToken ?? null,
     attributes: run.attributes ?? {},
     announcement: run.announcement ?? null,
   }

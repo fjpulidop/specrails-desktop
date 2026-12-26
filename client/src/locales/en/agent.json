@@ -18,8 +18,8 @@
     "liveRefusal": "Wait for this mission to finish its work before archiving.",
     "failed": "Couldn’t archive the mission",
     "restoreFailed": "Couldn’t restore the mission",
-    "rowAction": "Archive \"{{title}}\"",
-    "rowRestore": "Restore \"{{title}}\"",
+    "rowAction": "Archive “{{title}}”",
+    "rowRestore": "Restore “{{title}}”",
     "readOnly": "Restore this archived mission to send messages."
   },
   "title": "Mission Control",
@@ -37,7 +37,9 @@
     "cancelDownload": "Not now",
     "loadFailed": "Could not load attachment",
     "loadError": "Could not load attachment: {{error}}",
-    "remove": "Remove {{name}}"
+    "remove": "Remove {{name}}",
+    "elsewhere": "{{name}}: this file is on the computer it was attached on",
+    "notHere": "{{name}}: this picture is not here"
   },
   "maximize": "Maximize",
   "restore": "Restore",
@@ -45,8 +47,17 @@
   "close": "Close",
   "newConversation": "New mission",
   "emptyTitle": "What's the mission?",
-  "emptyHint": "Ask anything about this project — the agent can read, plan specs and launch rails.",
+  "emptyHint": "Ask anything about this project — the agent can read, plan Specs and launch rails.",
   "thinking": "Thinking…",
+  "turnStatus": {
+    "sending": "Sending…",
+    "writing": "Writing…",
+    "working": "Working…",
+    "stillThinking": "Still thinking…",
+    "stillWorking": "Still working…",
+    "retrying": "Connection lost. Trying again…",
+    "stopping": "Stopping…"
+  },
   "connecting": "Connecting…",
   "model": {
     "label": "Model",
@@ -56,7 +67,7 @@
     "archived": "Archived"
   },
   "history": {
-    "hint": "Browsing prompt history — type to edit, ↑↓ to navigate"
+    "hint": "Your earlier messages — type to edit, ↑↓ to move between them"
   },
   "queue": {
     "send": "Queue message",
@@ -123,18 +134,18 @@
   "palette": {
     "remove": "Remove {{label}}",
     "addContextAction": "Add context or action",
-    "filtering": "Filtering \"{{query}}\"",
+    "filtering": "Filtering “{{query}}”",
     "keyboard": "↑↓ Enter Esc",
     "noMatches": "No matches",
-    "noMatchesFor": "No matches for \"{{query}}\"",
+    "noMatchesFor": "No matches for “{{query}}”",
     "mode": {
       "reference": {
         "title": "Reference",
-        "hint": "@ files, specs, projects · @spec: @file: narrow it"
+        "hint": "@ files, Specs, projects · @spec: @file: narrow it"
       },
       "trace": {
-        "title": "Trace",
-        "hint": "# a spec by its number"
+        "title": "Spec",
+        "hint": "# a Spec by its number"
       },
       "action": {
         "title": "Action",
@@ -147,15 +158,127 @@
     },
     "plus": {
       "reference": "Reference",
-      "referenceHint": "Projects, specs, missions",
-      "trace": "Trace",
-      "traceHint": "A spec by its number",
+      "referenceHint": "Projects, Specs, missions",
+      "trace": "Spec",
+      "traceHint": "A Spec by its number",
       "action": "Action",
       "actionHint": "Create, launch, inspect",
       "fileAttachment": "File attachment",
       "fileAttachmentHint": "Add docs, images, logs",
       "browserCapture": "Browser capture",
       "browserCaptureHint": "Capture a page region into this mission"
+    },
+    "group": {
+      "project": "This mission's project",
+      "mission": "This mission",
+      "added": "Already in the message",
+      "underWay": "Under way",
+      "specs": "Specs",
+      "files": "Files",
+      "openProject": "The open project",
+      "projects": "Projects",
+      "create": "Create",
+      "refine": "Refine",
+      "review": "Review",
+      "navigate": "Find and open",
+      "integrate": "Connect",
+      "configure": "Set up"
+    },
+    "mayCost": "May cost",
+    "actions": {
+      "createSpec": {
+        "title": "Create a Spec",
+        "subtitle": "Turn this into a Spec"
+      },
+      "updateSpec": {
+        "title": "Update a Spec",
+        "subtitle": "Change the Spec you chose"
+      },
+      "status": {
+        "title": "Show status",
+        "subtitle": "Sum up where the project stands"
+      },
+      "diagnose": {
+        "title": "Diagnose",
+        "subtitle": "Look into Git, the setup, Jira and what failed"
+      },
+      "compare": {
+        "title": "Compare",
+        "subtitle": "Compare the Specs, changes or costs you chose"
+      },
+      "summarize": {
+        "title": "Summarize",
+        "subtitle": "Shorten what you chose"
+      },
+      "saveAsSpec": {
+        "title": "Save as a Spec",
+        "subtitle": "Keep what you chose as a Spec"
+      },
+      "generateReport": {
+        "title": "Write a report",
+        "subtitle": "Make a document from what you chose"
+      },
+      "showSpend": {
+        "title": "Show spend",
+        "subtitle": "See the cost and the limits"
+      },
+      "search": {
+        "title": "Search this project",
+        "subtitle": "Find Specs, files or missions"
+      },
+      "searchAll": {
+        "title": "Search all projects",
+        "subtitle": "Look in every project"
+      },
+      "open": {
+        "title": "Open",
+        "subtitle": "Open what you chose in Specrails"
+      },
+      "showDiff": {
+        "title": "Show changes",
+        "subtitle": "See what the work you chose changed"
+      },
+      "filesTouched": {
+        "title": "Show files touched",
+        "subtitle": "See which files the work you chose touched"
+      },
+      "connectJira": {
+        "title": "Connect Jira",
+        "subtitle": "Tie the project to a Jira board"
+      },
+      "syncJira": {
+        "title": "Sync Jira",
+        "subtitle": "Bring the Specs up to date with Jira"
+      },
+      "installPlugin": {
+        "title": "Install a plugin",
+        "subtitle": "See what it changes, then install it"
+      },
+      "setLimit": {
+        "title": "Set a limit",
+        "subtitle": "Change the spending limits"
+      }
+    },
+    "noMatch": {
+      "search": {
+        "title": "Search all projects",
+        "subtitle": "Look for “{{query}}” in every project",
+        "text": "Look for “{{query}}” in all my projects"
+      },
+      "create": {
+        "title": "Create “{{query}}”",
+        "subtitle": "Turn it into a Spec",
+        "text": "Create a Spec: {{query}}"
+      },
+      "archived": {
+        "title": "Include closed ones",
+        "subtitle": "Look for “{{query}}” in closed and discarded Specs",
+        "text": "Look for “{{query}}” in closed and discarded Specs too"
+      },
+      "ask": {
+        "title": "Ask the agent about “{{query}}”",
+        "subtitle": "Leave it as you wrote it; the agent works it out"
+      }
     }
   },
   "mission": {
@@ -166,7 +289,7 @@
     "noMatches": "No missions match",
     "working": "Agent working",
     "queuedBadge": "{{n}} queued",
-    "delete": "Delete mission \"{{title}}\"",
+    "delete": "Delete mission “{{title}}”",
     "deleteConfirm": "Delete?",
     "deleteLiveConfirm": "The agent is working. Delete anyway?",
     "confirmDelete": "Confirm delete",
@@ -175,7 +298,7 @@
   },
   "noProvider": {
     "title": "No AI provider installed",
-    "body": "The agent needs an AI provider (Claude, Codex, Gemini or a local engine). Install or connect one, then reopen the agent.",
+    "body": "The agent needs an AI provider (Claude, Codex, Gemini or a local engine). Install or connect one and come back to this window.",
     "placeholder": "Connect an AI provider to use the agent…"
   },
   "degraded": {
@@ -207,16 +330,16 @@
     "closeAnalytics": "Close analytics",
     "resizeAnalytics": "Resize analytics pane",
     "specs": "Specs",
-    "closeSpecs": "Close specs",
-    "resizeSpecs": "Resize specs pane",
-    "noSpecs": "No specs yet — ask the agent to create one",
+    "closeSpecs": "Close Specs",
+    "resizeSpecs": "Resize Specs pane",
+    "noSpecs": "No Specs yet — ask the agent to create one",
     "specsClosed": "Closed",
     "openSpecMission": "Open the mission of Spec #{{id}}"
   },
-  "deleteConversation": "Delete \"{{title}}\"",
-  "confirmDeleteConversation": "Confirm delete \"{{title}}\"",
-  "addFavoriteConversation": "Add \"{{title}}\" to favorites",
-  "removeFavoriteConversation": "Remove \"{{title}}\" from favorites",
+  "deleteConversation": "Delete “{{title}}”",
+  "confirmDeleteConversation": "Confirm deleting “{{title}}”",
+  "addFavoriteConversation": "Add “{{title}}” to favorites",
+  "removeFavoriteConversation": "Remove “{{title}}” from favorites",
   "confirmShort": "Delete?",
   "imagesUnsupported": "This provider can't read images yet. Attach text files instead",
   "effort": {
@@ -230,7 +353,7 @@
     "ultra": "Ultra"
   },
   "refs": {
-    "openTicket": "Open spec #{{id}}",
+    "openTicket": "Open Spec #{{id}}",
     "openPullRequest": "Open PR #{{id}}",
     "ticketNotFound": "Spec #{{id}} not found. It may have been deleted",
     "pullRequestNotFound": "PR #{{id}} could not be found in this project",
@@ -257,22 +380,21 @@
     "exportTranscript": "Export transcript (.txt)",
     "exportTranscriptSuccess": "Transcript export started",
     "exportTranscriptFailed": "Could not export transcript",
+    "transcript": {
+      "mission": "Mission",
+      "id": "Mission ID",
+      "project": "Project",
+      "path": "Project path",
+      "exported": "Exported at",
+      "messages": "Messages",
+      "none": "No messages."
+    },
     "delete": "Delete mission",
-    "deleteConfirm": "Delete this mission? This cannot be undone.",
-    "deleteFailed": "Could not delete the mission"
+    "deleteFailed": "Could not delete the mission",
+    "fork": "Create a fork"
   },
   "emptyTitleCodeRain": "What should we build next?",
   "activity": {
-    "title": "Activity log",
-    "live": "Live",
-    "empty": "No tool activity in this turn yet.",
-    "output": "Output",
-    "error": "Error",
-    "copyAll": "Copy full log",
-    "copyEntry": "Copy entry",
-    "copySuccess": "Log copied to clipboard",
-    "copyFailed": "Could not copy the log",
-    "openLog": "View activity log",
     "tool": {
       "terminal": "Terminal",
       "reading": "Reading",
@@ -280,12 +402,10 @@
       "editing": "Editing",
       "web": "Web",
       "agent": "Agent",
-      "agentNamed": "Agent · {{description}}",
       "mcp": "MCP · {{name}}",
       "mcpTool": "MCP tool",
       "specs": "Specs",
       "rails": "Rails",
-      "git": "Git",
       "working": "Working"
     }
   },
@@ -426,7 +546,6 @@
     "19": "Ready for a new mission. Shall we begin?"
   },
   "subagents": {
-    "title": "Agents",
     "working_one": "{{count}} working",
     "working_other": "{{count}} working",
     "done_one": "{{count}} done",
@@ -466,23 +585,24 @@
     "toolUses_other": "{{count}} tool calls",
     "stop": "Stop",
     "stopOne": "Stop {{name}}",
-    "stopAll": "Stop all agents",
+    "stopAll": "Stop all",
     "stopFailed": "Could not stop agents",
     "relaunch": "Relaunch",
     "relaunchHint": "Draft a message asking the agent to relaunch this work",
     "relaunchDraft": "Please relaunch the background agent for: {{description}}",
     "continuation": "Continued after background agents",
     "continuationSystem": "Continued after background work",
-    "backgroundTurn": "Agent is reviewing background results…",
     "deferred": "Settings change will apply when background agents finish.",
     "applyNow": "Stop agents and apply now",
     "policyUnenforceable": "{{provider}} can't turn sub-agents off. Enable “Allow sub-agents” in this project's settings, or use another provider for this mission.",
     "result": "Result",
     "count_one": "{{count}} agent",
     "count_other": "{{count}} agents",
-    "finishedIn": "done in {{elapsed}}",
-    "delegatedHint": "Launched by Specrails on {{provider}} ({{model}}); its cost is counted separately.",
-    "answeringYou": "Answering your message"
+    "commands_one": "{{count}} command in the background",
+    "commands_other": "{{count}} commands in the background",
+    "finishedIn_one": "done in {{elapsed}}",
+    "finishedIn_other": "done in {{elapsed}}",
+    "delegatedHint": "Launched by Specrails on {{provider}} ({{model}}); its cost is counted separately."
   },
   "sessionNotice": {
     "host_degraded": "Core sessions are unavailable for this project after repeated failures, so this turn ran on the classic transport (no background sub-agents). Retry once the cause is fixed.",
@@ -507,6 +627,22 @@
     "providerInactivity": "The provider stopped responding for too long, so the turn ended. Send your message again to continue.",
     "toolInactivity": "A tool ran too long without any provider activity, so the turn ended. Send your message again to continue, or ask the agent to split the step.",
     "generic": "The agent turn failed."
+  },
+  "turnEnd": {
+    "stopped": "You stopped it",
+    "budget": "The time or the spend set for this Spec was used up",
+    "specrailsFailure": "Specrails itself kept failing",
+    "otherComputer": "Another computer went on with it",
+    "otherMission": "Another mission went on with it",
+    "closed": "Specrails was closed while the agent was answering",
+    "notStarted": "{{provider}} could not be started",
+    "noAnswer": "It ended without an answer",
+    "stopUnconfirmed": "It did not answer when asked to stop, and may have gone on",
+    "notInstalled": "{{provider}} is not installed",
+    "exited": "{{provider}} closed before it finished",
+    "signedOut": "{{provider}} asks you to sign in",
+    "serviceDown": "{{provider}}’s service failed. Try again in a while.",
+    "refused": "{{provider}} declined to answer this"
   },
   "runStrip": {
     "decision": {
@@ -549,6 +685,7 @@
   },
   "errors": {
     "sendFailed": "The message could not be sent.",
+    "questionPassed": "The mission has gone on since that question. Read it again before you answer.",
     "stopFailed": "The agent could not be stopped.",
     "mcpEnableFailed": "MCP could not be enabled.",
     "removeAttachmentFailed": "The attachment could not be removed.",
@@ -560,14 +697,18 @@
   "composer": {
     "ariaLabel": "Message to the agent",
     "dropFiles": "Drop files to attach",
-    "dropSpec": "Drop to reference this spec",
+    "dropSpec": "Drop to reference this Spec",
     "uploading": "Uploading…"
   },
   "conversation": {
     "ariaLabel": "Mission conversation",
     "agentWorking": "Agent is working…",
     "agentReplied": "Agent replied",
-    "newMessages": "New messages"
+    "newMessages_one": "{{count}} new message",
+    "newMessages_other": "{{count}} new messages",
+    "toEnd": "Go to the end",
+    "wideTable": "Wide table, scrolls sideways",
+    "emptyElsewhere": "No messages have arrived from there yet."
   },
   "message": {
     "you": "You",
@@ -583,12 +724,12 @@
   "undo": "Undo",
   "imagesUnsupportedCount": "This provider can't read images yet — {{count}} images were not attached",
   "starter": {
-    "reference": "Reference a spec",
+    "reference": "Reference a Spec",
     "action": "Run an action",
     "plan": "Start from a problem",
     "planSpec": "I want to solve this problem: "
   },
-  "emptyLegend": "↑ recalls your last prompt",
+  "emptyLegend": "↑ brings back your last message",
   "missionHome": {
     "greeting": "What should ship next in {{project}}?",
     "greetingNoProject": "What should ship next?",
@@ -608,7 +749,7 @@
     "processes": "Processes",
     "agentSession": "Agent session",
     "notRunning": "not running",
-    "worktree": "Worktree disk",
+    "worktree": "Disk space of its checkout",
     "notScanned": "Not scanned",
     "scanning": "Scanning…",
     "scanFailed": "Scan failed",
@@ -629,7 +770,7 @@
     "history": "History",
     "peakValue": "Peak {{value}}",
     "historyHint": "One point every 3 s while the mission worked. Hover a line to see the time and value.",
-    "cpuShareHint": "Of the whole Mac ({{cores}} cores): 100 % is every core busy."
+    "cpuShareHint": "Of the whole Mac ({{cores}} cores): 100% is every core busy."
   },
   "contextUsage": {
     "tokens": "{{used}} / {{window}}",
@@ -778,6 +919,8 @@
     "failed": "Finished with code {{code}}",
     "stopped": "Stopped",
     "stop": "Stop the command",
+    "stopping": "Stopping…",
+    "force": "Stop by force",
     "open": "Open in terminal",
     "output": "Output of {{command}}"
   },
@@ -821,7 +964,7 @@
     "unreadable": "This workspace plan could not be read.",
     "newProject": "New project",
     "extendProject": "Add to project “{{project}}”",
-    "forSpec": "for spec #{{id}}",
+    "forSpec": "for Spec #{{id}}",
     "repositories": "Repositories",
     "destination": "Clone destination for {{name}}",
     "action": {
@@ -861,12 +1004,9 @@
     "dismissed": "Workspace plan dismissed.",
     "readyCreated": "Workspace ready: created project “{{project}}” with {{repositories}}.",
     "readyExtended": "Workspace ready: added {{repositories}} to “{{project}}”.",
-    "replyCreated": "Workspace ready: created project “{{project}}” (projectId {{projectId}}) with {{repositories}}. The mission is pinned to it; continue.",
-    "replyExtended": "Workspace ready: added to project “{{project}}” (projectId {{projectId}}): {{repositories}}. Continue.",
-    "replyRepository": "{{name}} (repositoryId {{id}}, {{path}})",
-    "replySpec": "Added to spec #{{id}}.",
     "creating": "Creating the repository…",
-    "newRepository": "New repository"
+    "newRepository": "New repository",
+    "elsewhere": "This plan is decided on the computer that has the mission."
   },
   "workspaceMission": {
     "opening": "What do you want to achieve? What's your mission for today? Tell me the idea and I'll find the repositories that fit it and create a project for you. And if you'd rather start a brand-new project, just ask: I'll create it and add it to Specrails for you.",
@@ -1027,10 +1167,22 @@
     "earlier_one": "{{count}} earlier tool call",
     "earlier_other": "{{count}} earlier tool calls",
     "summary": {
-      "tools_one": "Used {{count}} tool",
-      "tools_other": "Used {{count}} tools",
+      "read_one": "read {{count}} file",
+      "read_other": "read {{count}} files",
+      "search_one": "searched {{count}} time",
+      "search_other": "searched {{count}} times",
       "files_one": "edited {{count}} file",
       "files_other": "edited {{count}} files",
+      "run_one": "ran {{count}} command",
+      "run_other": "ran {{count}} commands",
+      "web_one": "checked the web {{count}} time",
+      "web_other": "checked the web {{count}} times",
+      "agent_one": "used {{count}} sub-agent",
+      "agent_other": "used {{count}} sub-agents",
+      "app_one": "{{count}} step in Specrails",
+      "app_other": "{{count}} steps in Specrails",
+      "tools_one": "used {{count}} tool",
+      "tools_other": "used {{count}} tools",
       "asked_one": "{{count}} asked for your OK",
       "asked_other": "{{count}} asked for your OK",
       "failed_one": "{{count}} failed",
@@ -1103,11 +1255,11 @@
     },
     "help": {
       "description": "Commands, shortcuts and mentions",
-      "title": "Composer help",
+      "title": "Help for the message box",
       "commands": "Commands",
       "keys": "Keys",
       "mentions": "Mentions",
-      "mentionsBody": "@ a file, spec or project (@spec:, @file: narrow it; letters in order match, e.g. @agcomp). # a spec by its number.",
+      "mentionsBody": "@ a file, Spec or project (@spec:, @file: narrow it; letters in order match, e.g. @agcomp). # a Spec by its number.",
       "passthrough": "Any other text starting with / is sent to the agent as you typed it."
     }
   },
@@ -1117,15 +1269,24 @@
     "newLine": "New line",
     "interrupt": "Interrupt the running turn (Undo for a moment; Esc again: now)",
     "editQueued": "Edit the last queued message (else: previous messages)",
-    "focusComposer": "Focus the composer (again: command palette)",
+    "focusComposer": "Go to the message box (again: command palette)",
     "pickReply": "Pick a suggested reply",
     "interrupting": "Interrupting the turn…",
     "interruptingHint": "Esc again stops it now."
   },
   "automaticTurn": {
-    "generic": "Automatic turn",
-    "network": "Automatic turn · Resumes after the outage",
-    "rail": "Automatic turn · The rail's supervisor"
+    "automatic": "Specrails wrote to the agent",
+    "network": "Specrails · Resumes after the outage",
+    "continued": "Specrails · Continued on its own",
+    "session": "Specrails · Goes on in a fresh session",
+    "workspace": "Specrails · The workspace is ready",
+    "intent": "Specrails · News on the Intent",
+    "agreement": "Specrails · About what you agreed to",
+    "build": "Specrails · Starts building the Spec",
+    "delivery": "Specrails · How the delivery ended",
+    "checks": "Specrails · The checks failed",
+    "merge": "Specrails · The pull request needs updating",
+    "rail": "Specrails · The rail's supervisor"
   },
   "terminalTabs": {
     "mission": "Mission",

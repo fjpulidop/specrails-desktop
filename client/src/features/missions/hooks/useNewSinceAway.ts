@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
+import type { AgentMessage } from '../lib/agent-api'
+import { isFromThePerson } from '../components/AgentAutomaticTurn'
 
-interface Row { id: string; role: string; content: string; conversation_id?: string }
+interface Row extends Pick<AgentMessage, 'context_refs'> { id: string; role: string; content: string; conversation_id?: string }
 
 /** The last message the person saw in each mission (while the window was in front and the mission open). */
 const lastSeen = new Map<string, string>()
@@ -23,7 +25,7 @@ function latestId(rows: readonly Row[]): string | null {
  * The first row the person has not seen: the agent's reply or an app card that
  * arrived after `seen`. The person's own messages never start the new part.
  */
-export function firstNewRow(rows: readonly Row[], seen: string, shows: (row: Row) => boolean): string | null {
+export function firstNewRow<T extends Row>(rows: readonly T[], seen: string, shows: (row: T) => boolean): string | null {
   const index = rows.findIndex((row) => row.id === seen)
   if (index < 0) return null
   for (let i = index + 1; i < rows.length; i++) {
@@ -40,7 +42,7 @@ export function firstNewRow(rows: readonly Row[], seen: string, shows: (row: Row
  * The line stays put while they read, and moves only when they come back to
  * something newer; writing in the mission clears it.
  */
-export function useNewSinceAway(conversationId: string | null | undefined, rows: readonly Row[], shows: (row: Row) => boolean): string | null {
+export function useNewSinceAway<T extends Row>(conversationId: string | null | undefined, rows: readonly T[], shows: (row: T) => boolean): string | null {
   const [marker, setMarker] = useState<string | null>(() => (conversationId ? markers.get(conversationId) ?? null : null))
   const latest = useRef(rows)
   latest.current = rows
@@ -87,7 +89,7 @@ export function useNewSinceAway(conversationId: string | null | undefined, rows:
     const marked = markers.get(conversationId)
     if (marked) {
       const at = rows.findIndex((row) => row.id === marked)
-      if (at >= 0 && rows.slice(at + 1).some((row) => row.role === 'user')) {
+      if (at >= 0 && rows.slice(at + 1).some(isFromThePerson)) {
         markers.delete(conversationId)
         setMarker(null)
       }

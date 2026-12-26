@@ -1,13 +1,13 @@
 {
   "title": "Motor de agentes",
-  "loading": "A carregar configurações…",
-  "loadFailed": "Não foi possível carregar as configurações. Tente novamente antes de alterar.",
+  "loading": "A carregar definições…",
+  "loadFailed": "Não foi possível carregar as definições. Tente novamente antes de alterar.",
   "retry": "Tentar novamente",
-  "unavailable": "Esta instalação do Core não inclui o motor de agentes. Atualize o Core antes de ativar; pode preparar as configurações enquanto está desativado.",
-  "save": "Guardar configurações",
+  "unavailable": "Esta instalação do Core não inclui o motor de agentes. Atualize o Core antes de ativar; pode preparar as definições enquanto está desativado.",
+  "save": "Guardar definições",
   "saving": "A guardar…",
-  "saved": "Configurações guardadas",
-  "saveFailed": "Não foi possível guardar as configurações.",
+  "saved": "Definições guardadas",
+  "saveFailed": "Não foi possível guardar as definições.",
   "providers": {
     "id": "ID do fornecedor",
     "command": "CLI de programação",
@@ -83,7 +83,8 @@
     "collapse": "Ocultar definições",
     "overflow": "Mais ações",
     "addLocalHero": "Adicionar motor local",
-    "emptyLocalPitch": "Ainda não há motores locais. Aponte a app para um endpoint compatível com OpenAI para executar o agente no seu próprio hardware: o custo fica sob o seu controlo e nada sai da sua rede."
+    "emptyLocalPitch": "Ainda não há motores locais. Aponte a app para um endpoint compatível com OpenAI para executar o agente no seu próprio hardware: o custo fica sob o seu controlo e o que o agente lê só vai para o seu motor.",
+    "emptyLocalPitchCloud": "As missões de um projeto que esteja num perfil na nuvem também vão para o Specrails Cloud, cifradas."
   },
   "cliNames": {
     "claude": "Claude",
@@ -112,7 +113,7 @@
   },
   "setup": {
     "title": "Comandos de preparação",
-    "hint": "Comandos idempotentes que o Core executa antes de cada verificação, no checkout do repositório (por exemplo `npx playwright install chromium`).",
+    "hint": "Comandos idempotentes que o Core executa antes de cada verificação, na cópia do repositório (por exemplo `npx playwright install chromium`).",
     "add": "Adicionar comando de preparação",
     "invalidLine": "O comando de preparação está vazio ou tem uma aspa não fechada: {{line}}",
     "repository": "Repositório",
@@ -121,7 +122,18 @@
     "remove": "Remover",
     "moveUp": "Mover comando de preparação para cima",
     "moveDown": "Mover comando de preparação para baixo",
-    "empty": "Sem comandos de preparação. A verificação é executada diretamente no checkout."
+    "empty": "Sem comandos de preparação. A verificação é executada diretamente na cópia."
+  },
+  "waiting": {
+    "title": "Novos comandos de {{from}}",
+    "body": "São os de baixo, e não são executados neste computador até os aceitar. Leia-os primeiro: o que estiver aqui é executado com as suas permissões.",
+    "inUse": "Até lá, aqui são executados estes",
+    "inUseNone": "Até lá, aqui não é executado nenhum comando do projeto.",
+    "accept": "Aceitar os novos",
+    "keep": "Manter os que são executados aqui",
+    "changed": "Mudaram enquanto os lia. Estes são os que esperam agora.",
+    "phone": "um telemóvel",
+    "anotherComputer": "outro computador"
   },
   "unsavedChanges": "Alterações não guardadas"
 }

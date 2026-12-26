@@ -19,6 +19,8 @@ import { SegmentedControl } from '../../../components/ui/segmented-control'
 import { SpendingHero } from '../components/SpendingHero'
 import { ProviderBreakdownCard } from '../components/ProviderBreakdownCard'
 import { SpendingTimeline } from '../components/SpendingTimeline'
+import { ComputersFilter, SpendByComputer } from '../components/SpendByComputer'
+import { withElsewhere, type ComputersShown } from '../lib/elsewhere'
 import { SpendBreakdownCard } from '../components/SpendBreakdownCard'
 import { ModelBreakdown } from '../components/ModelBreakdown'
 import { CostScatter } from '../components/CostScatter'
@@ -125,7 +127,10 @@ export default function AnalyticsPage() {
     modelKeys: initialModelKeys,
     tzOffsetMinutes,
   })
-  const [data, setData] = useState<SpendingResponse | null>(null)
+  const [own, setData] = useState<SpendingResponse | null>(null)
+  // What this computer spent, or with what the person's other ones did. `own` is always only of this one.
+  const [computers, setComputers] = useState<ComputersShown>(searchParams.get('computers') === 'here' ? 'here' : 'all')
+  const data = useMemo(() => own && computers === 'all' ? withElsewhere(own) : own, [own, computers])
   // The engines worth a chip: the project's configured ones plus any that ran in
   // the period (a rail can run on another engine), minus those the registry
   // reports unavailable. Installed-but-unused CLIs get no chip.
@@ -166,14 +171,14 @@ export default function AnalyticsPage() {
   // which window is open over the page (`?overlay=`), and that one must stay.
   useEffect(() => {
     const aligned = filters.modelKeys && filters.modelKeys.length === filters.model?.length ? filters.modelKeys.map((k) => k.provider).join(',') : ''
-    const own: Record<string, string> = {
+    const written: Record<string, string> = {
       period: filters.period, surface: filters.surface?.join(',') ?? '', category: filters.category?.join(',') ?? '', provider: filters.provider?.join(',') ?? '',
-      ticketId: filters.ticketId ? String(filters.ticketId) : '', model: filters.model?.join(',') ?? '', modelProvider: aligned, [BUDGET_PANEL_PARAM]: landOnBudget ? 'budget' : '',
+      ticketId: filters.ticketId ? String(filters.ticketId) : '', model: filters.model?.join(',') ?? '', modelProvider: aligned, computers: computers === 'here' ? computers : '', [BUDGET_PANEL_PARAM]: landOnBudget ? 'budget' : '',
     }
     const next = new URLSearchParams(searchParams)
-    for (const [key, value] of Object.entries(own)) { if (value) next.set(key, value); else next.delete(key) }
+    for (const [key, value] of Object.entries(written)) { if (value) next.set(key, value); else next.delete(key) }
     if (next.toString() !== searchParams.toString()) setSearchParams(next, { replace: true })
-  }, [filters.period, filters.surface, filters.category, filters.provider, filters.ticketId, filters.model, filters.modelKeys, landOnBudget, searchParams, setSearchParams])
+  }, [filters.period, filters.surface, filters.category, filters.provider, filters.ticketId, filters.model, filters.modelKeys, computers, landOnBudget, searchParams, setSearchParams])
 
   const fetchSpending = useCallback(async () => {
     if (!activeProjectId) return
@@ -434,6 +439,7 @@ export default function AnalyticsPage() {
             </div>
           </TooltipProvider>
           <div className="ml-auto flex flex-wrap items-center gap-2">
+            {own?.elsewhere && <ComputersFilter value={computers} onChange={setComputers} />}
             {/* Engine: only when at least two engines did work in the period. */}
             {showEngines && (
               <Select
@@ -485,7 +491,12 @@ export default function AnalyticsPage() {
       )}
 
       {/* How much */}
-      <SpendingHero data={data} loading={loading} period={filters.period} />
+      <SpendingHero
+        data={data} loading={loading} period={filters.period}
+        computers={own?.elsewhere && own.elsewhere.computers.length > 0 && computers === 'all'
+          ? <SpendByComputer here={{ costUsd: own.summary.totalCostUsd, estimatedCostUsd: own.summary.totalEstimatedCostUsd ?? 0, count: own.summary.totalRuns, unpricedCount: own.summary.unpricedRuns ?? 0 }} elsewhere={own.elsewhere} />
+          : own?.elsewhereLeftOut ? <p className="text-caption text-muted-foreground" data-testid="computers-left-out">{t('computers.leftOut')}</p> : undefined}
+      />
       {/* On what and why */}
       <SpendBreakdownCard data={data} loading={loading} activeSurfaces={surfaceFilter} onSelectSurface={toggleSurface} />
 
@@ -504,7 +515,9 @@ export default function AnalyticsPage() {
       </div>
 
       {/* Limits: plan meters or dollar caps, projection and what-if. `?panel=budget` (inbox, forecast) lands here. */}
-      {activeProjectId && <div ref={budgetAnchor}><BudgetCard projectId={activeProjectId} onReady={onBudgetReady} refreshKey={data?.summary?.totalCostUsd ?? null} configuredProviders={installedProviders} /></div>}
+      {activeProjectId && <div ref={budgetAnchor}><BudgetCard projectId={activeProjectId} onReady={onBudgetReady} refreshKey={own?.summary?.totalCostUsd ?? null} configuredProviders={installedProviders} /></div>}
+
+      {own?.elsewhere?.computers.some(({ here }) => !here) && computers === 'all' && <p className="text-caption text-muted-foreground" data-testid="computers-only-here">{t('computers.onlyHere')}</p>}
 
       {/* Which specs */}
       <TopTicketsCrossSurface

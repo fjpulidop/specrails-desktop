@@ -10,11 +10,12 @@
 import fs from 'fs'
 import path from 'path'
 import { randomUUID } from 'crypto'
-import { DEFAULT_SPEC_RULES, SPEC_RECORD_SCHEMA_VERSION, SPEC_RULE_NAMES, effectiveRules, validateRule, type SpecRecord, type SpecRuleOverrides, type SpecRules } from '../domain/spec-record'
+import { DEFAULT_SPEC_RULES, SPEC_RECORD_SCHEMA_VERSION, SPEC_RULE_NAMES, effectiveRules, validateRule, type SpecQuestion, type SpecRecord, type SpecRuleOverrides, type SpecRules } from '../domain/spec-record'
+import { questionsToKeep, withKeptQuestions, withReaderQuestions } from '../domain/intent-card'
 import { renderSpecMarkdown } from '../domain/spec-markdown'
 import type { SpecChain } from '../domain/spec-chain'
 
-const RECORD_FILE = 'spec.json', DOCUMENT_FILE = 'spec.md', RULES_FILE = 'spec-rules.json'
+const RECORD_FILE = 'spec.json', DOCUMENT_FILE = 'spec.md', ARRIVAL_FILE = 'arrived.json', RULES_FILE = 'spec-rules.json'
 
 function specRecordsRoot(projectHome: string): string { return path.join(projectHome, 'specs') }
 export function specRecordDir(projectHome: string, id: number): string {
@@ -63,22 +64,38 @@ export function writeProjectSpecRule(projectHome: string, rule: string, value: u
   return readProjectSpecRules(projectHome)
 }
 
-function isRecord(value: unknown): value is SpecRecord {
+function isRecord(value: unknown): value is StoredRecord {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false
-  const record = value as Partial<SpecRecord>
+  const record = value as Partial<StoredRecord>
   return record.schemaVersion === SPEC_RECORD_SCHEMA_VERSION && Number.isSafeInteger(record.id) && typeof record.state === 'string' && Array.isArray(record.criteria) && Array.isArray(record.decisions)
     && Array.isArray(record.amendments) && Array.isArray(record.proofs) && Array.isArray(record.findings) && Array.isArray(record.reviews) && Array.isArray(record.marks) && !!record.counters && typeof record.counters === 'object'
 }
 
+/** A record as it is written, and as it travels between computers. `keptQuestions`: what an earlier version would not write again of its questions. */
+export type StoredRecord = SpecRecord & { keptQuestions?: SpecQuestion[] }
+/** What a record says, whichever version wrote it last. */
+const asWritten = ({ keptQuestions, ...record }: StoredRecord): SpecRecord => withReaderQuestions(withKeptQuestions(record, Array.isArray(keptQuestions) ? keptQuestions : []))
+
 export function readSpecRecord(projectHome: string, id: number): SpecRecord | undefined {
   const value = readJson(path.join(specRecordDir(projectHome, id), RECORD_FILE))
-  return isRecord(value) && value.id === id ? value : undefined
+  return isRecord(value) && value.id === id ? asWritten(value) : undefined
 }
 export function writeSpecRecord(projectHome: string, record: SpecRecord): SpecRecord {
+  const keptQuestions = questionsToKeep(record)
+  writeStoredRecord(projectHome, { ...record, ...(keptQuestions.length ? { keptQuestions } : {}) })
+  return record
+}
+/** The same as another computer has it, to the letter. */
+export function writeStoredRecord(projectHome: string, record: StoredRecord): void {
   const directory = specRecordDir(projectHome, record.id)
   writeAtomic(path.join(directory, RECORD_FILE), JSON.stringify(record, null, 2) + '\n')
-  writeAtomic(path.join(directory, DOCUMENT_FILE), renderSpecMarkdown(record, readProjectSpecRules(projectHome)))
-  return record
+  writeAtomic(path.join(directory, DOCUMENT_FILE), renderSpecMarkdown(asWritten(record), readProjectSpecRules(projectHome)))
+}
+/** Another computer wrote this Spec's record here: what the person had said on this one before then was not about what it says now. */
+export function noteArrival(projectHome: string, id: number, at: string): void { writeAtomic(path.join(specRecordDir(projectHome, id), ARRIVAL_FILE), JSON.stringify({ at }) + '\n') }
+export function arrivalOf(projectHome: string, id: number): string | undefined {
+  const value = readJson(path.join(specRecordDir(projectHome, id), ARRIVAL_FILE)) as { at?: unknown } | null | undefined
+  return typeof value?.at === 'string' ? value.at : undefined
 }
 export function listSpecRecords(projectHome: string): SpecRecord[] {
   let entries: string[]

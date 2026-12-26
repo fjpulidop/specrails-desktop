@@ -37,7 +37,9 @@ describe('settleOrphanedSessionCursors', () => {
     setResidentState(db, second, 'idle', false, 3)
 
     expect(listActiveSessionCursors(db).map((row) => row.conversationId).sort()).toEqual([first, second].sort())
-    expect(settleOrphanedSessionCursors(db)).toBe(2)
+    const settled = settleOrphanedSessionCursors(db)
+    expect(settled).toHaveLength(2)
+    expect(settled).toEqual(expect.arrayContaining([{ conversationId: first, coreSessionId: flow }, { conversationId: second, coreSessionId: second }]))
 
     expect(getSessionCursor(db, first, flow)).toMatchObject({ residentPhase: 'idle', processAlive: false, liveSubagents: 0, lastSeq: 115 })
     expect(getSessionCursor(db, second)).toMatchObject({ residentPhase: 'idle', processAlive: false, liveSubagents: 0 })
@@ -52,9 +54,9 @@ describe('settleOrphanedSessionCursors', () => {
     ensureSessionCursor(db, other, other, 'global')
     setResidentState(db, id, 'idle', true, 0)
 
-    expect(settleOrphanedSessionCursors(db)).toBe(1)
+    expect(settleOrphanedSessionCursors(db)).toEqual([{ conversationId: id, coreSessionId: id }])
     expect(getSessionCursor(db, id)?.processAlive).toBe(false)
-    expect(settleOrphanedSessionCursors(db)).toBe(0)
+    expect(settleOrphanedSessionCursors(db)).toEqual([])
   })
 })
 
@@ -79,22 +81,31 @@ describe('projection snapshots', () => {
   })
 })
 
-describe('listRecentSubagents', () => {
-  let db: DbInstance
-  beforeEach(() => { db = initDesktopDb(':memory:') })
+describe('the sub-agents of a conversation', () => {
+  let db: DbInstance, id: string
+  beforeEach(() => { db = initDesktopDb(':memory:'); id = createAgentConversation(db).id; ensureSessionCursor(db, id, id, 'global') })
   afterEach(() => { db.close() })
+  const has = (i: number, more: Partial<Parameters<typeof upsertSubagent>[2]> = {}): void => upsertSubagent(db, id, {
+    subagentId: `a${i}`, parentId: null, kind: 'background', agentType: null, description: `task ${i}`, phase: 'idle', reason: null, restarts: 0,
+    startedAt: new Date(Date.UTC(2026, 9, 7, 10, 0, i)).toISOString(), endedAt: null, usage: null, toolUses: null,
+    durationMs: null, resultSummary: null, launchedInTurnId: null, delegated: null, ...more,
+  })
 
-  it('lists every running sub-agent and the newest finished ones, oldest first, with the total', () => {
-    const id = createAgentConversation(db).id
-    ensureSessionCursor(db, id, id, 'global')
-    for (let i = 0; i < 120; i++) {
-      upsertSubagent(db, id, {
-        subagentId: `a${i}`, parentId: null, kind: 'background', agentType: null, description: `task ${i}`,
-        phase: i === 3 || i === 118 ? 'running' : 'idle', reason: null, restarts: 0,
-        startedAt: new Date(Date.UTC(2026, 9, 7, 10, 0, i)).toISOString(), endedAt: null, usage: null, toolUses: null,
-        durationMs: null, resultSummary: null, launchedInTurnId: null, delegated: null,
-      })
-    }
+  it('leave out the commands of the agent that are steps of a turn, and keep the ones left running', () => {
+    has(0)
+    has(1, { agentType: 'shell', kind: 'foreground' })
+    has(2, { agentType: 'shell', kind: 'foreground', phase: 'running' })
+    has(3, { agentType: 'shell' })
+    const told = (): string[][] => [listSubagents(db, id), listSubagents(db, id, id), listRecentSubagents(db, id, 2).subagents].map((list) => list.map((node) => node.subagentId))
+    setResidentState(db, id, 'turn', true, 1)
+    expect(told()).toEqual([['a0', 'a3'], ['a0', 'a3'], ['a0', 'a3']])
+    expect(listRecentSubagents(db, id).total).toBe(2)
+    setResidentState(db, id, 'background', true, 1)
+    expect(told()[0]).toEqual(['a0', 'a2', 'a3'])
+  })
+
+  it('that are recent are every running one and the newest finished, oldest first, with the total', () => {
+    for (let i = 0; i < 120; i++) has(i, i === 3 || i === 118 ? { phase: 'running' } : {})
     const { subagents, total } = listRecentSubagents(db, id, 10)
     expect(total).toBe(120)
     expect(subagents.map((node) => node.subagentId)).toEqual(['a3', ...Array.from({ length: 10 }, (_, k) => `a${110 + k}`)])

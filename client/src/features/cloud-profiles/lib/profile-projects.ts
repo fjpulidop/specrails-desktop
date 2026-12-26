@@ -1,6 +1,6 @@
 // Which projects the chosen profile shows. Pure. `local` is a project in no profile.
 
-import type { Buildable, BuildView, CloudProjectView, CloudView, ComputerView } from './types'
+import type { Buildable, BuildView, CloudProjectView, CloudView, ComputerView, ProfileView } from './types'
 
 /** What is shown now: `all`, `local` or a profile. Everything while the feature is off, or when the chosen profile is gone. */
 export function shownProfile(cloud: CloudView): string {
@@ -19,6 +19,8 @@ export function shownProjects<Project extends { id: string }>(projects: Project[
 export function unopenedProjects(projects: ReadonlyArray<{ id: string }>, shown: string, inCloud: InCloud): CloudProjectView[] {
   return inCloud.filter((project) => (shown === 'all' || project.profileId === shown) && !projects.some(({ id }) => id === project.projectId))
 }
+/** The profiles worth opening whole: with two or more of these projects, which are not on this computer. A single one is opened by itself. */
+export const profilesToOpen = (profiles: readonly ProfileView[], unopened: InCloud): ProfileView[] => profiles.filter(({ id, name }) => name !== null && unopened.filter((project) => project.profileId === id).length > 1)
 /** The repository to clone when the app can do it by itself: only from GitHub (`server/util/github-url.ts`). Of another server the person clones it, and opens its folder. */
 export const remoteToClone = ({ remote }: CloudProjectView): string | null => remote?.startsWith('github.com/') ? remote : null
 /** Every project once the person moves one of the shown ones: those they do not see keep their place. */
@@ -47,7 +49,11 @@ export function specBuiltElsewhere(cloud: Builds, projectId: string | null, spec
 
 /** Clashes to settle in the projects of a profile, or of the ones in none (`local`). */
 export const conflictsOfProfile = (cloud: CloudView, profileId: string): number => cloud.conflicts.filter(({ projectId }) => projectId !== null && profileOfProject(cloud.projects, projectId) === profileId).length
-/** Other computers that wait for the person to let them in from here. */
+/** Computers that are in and whose letters were not compared here: keys do not pass between them and this one. */
+export const comparableComputers = (cloud: CloudView): ComputerView[] => cloud.computers.filter(({ compare, compared, phone }) => compare && !compared && !phone)
+/** There is a phone that may be taking notices from a computer that goes: one compared here that shows none is of a cloud that never carried them. */
+export const phoneMayHear = (cloud: CloudView): boolean => cloud.computers.some(({ phone, state, compared, notices }) => phone && state === 'approved' && (notices || !compared))
+/** Other computers, and phones, that wait for the person to let them in from here. */
 export const waitingComputers = (cloud: CloudView): ComputerView[] => cloud.session === 'in' ? cloud.computers.filter((computer) => computer.state === 'pending' && !computer.here) : []
 /** Something only the person can solve. */
 export function needsAttention(cloud: CloudView): boolean {

@@ -5,6 +5,7 @@ mod desktop_status;
 mod invoke_guard;
 mod backend_health;
 mod host_profile;
+mod host_words;
 mod mission_windows;
 mod device_windows;
 mod plugin_windows;
@@ -261,6 +262,8 @@ struct SidecarState {
     breaker: Arc<Mutex<sidecar_supervisor::RestartBreaker>>,
     /// Held across "check stopping, spawn, record PID" so quit never misses a relaunch.
     spawn_lock: Arc<Mutex<()>>,
+    /// What the dialog of a stopped server says, in the language of the app.
+    stopped_texts: Arc<Mutex<sidecar_supervisor::StoppedTexts>>,
 }
 
 impl SidecarState {
@@ -270,6 +273,7 @@ impl SidecarState {
             stopping: Arc::new(AtomicBool::new(false)),
             breaker: Arc::new(Mutex::new(sidecar_supervisor::RestartBreaker::default())),
             spawn_lock: Arc::new(Mutex::new(())),
+            stopped_texts: Arc::default(),
         }
     }
 
@@ -362,6 +366,24 @@ fn set_tray_labels(
     Ok(())
 }
 
+/// Keep what the dialog of a stopped server says in the language of the app. Invoked together with `set_tray_labels`: once the server is gone it is late to ask.
+#[tauri::command]
+fn set_server_stopped_texts(sidecar: tauri::State<'_, SidecarState>, texts: sidecar_supervisor::StoppedTexts) -> Result<(), String> {
+    *sidecar.stopped_texts.lock().map_err(|e| e.to_string())? = texts;
+    Ok(())
+}
+
+/// Keep the language of the app, for what the host says by itself before there is any window the next time.
+#[tauri::command]
+fn set_host_language(app: tauri::AppHandle, language: String) -> Result<(), String> {
+    let folder = app.path().app_config_dir().map_err(|e| e.to_string())?;
+    host_words::keep_language(&folder, &language).map_err(|e| e.to_string())
+}
+
+fn own_words(app: &tauri::AppHandle) -> host_words::HostWords {
+    host_words::HostWords::now(app.path().app_config_dir().ok().as_deref())
+}
+
 /// Show, unminimize, and focus the main window. Used by the tray "Open" menu
 /// item, the tray-icon left click, and the single-instance relaunch callback.
 /// `unminimize` runs before `set_focus` so a hidden-then-minimized window is
@@ -402,9 +424,10 @@ fn restart_app(app: tauri::AppHandle, sidecar: tauri::State<'_, SidecarState>) {
         // previously turned a delayed shutdown into a broken update relaunch.
         if !wait_for_port_available(server_port(), Duration::from_secs(8)) {
             stopping.store(false, Ordering::SeqCst);
+            let words = own_words(&app);
             app.dialog()
-                .message(format!("The local server has not released port {} yet. Specrails has not restarted. Wait a moment and try Restart again.", server_port()))
-                .title("Specrails — Restart delayed")
+                .message(words.say("/startDialog/restartDelayed/message", &[("port", &server_port().to_string())]))
+                .title(words.say("/startDialog/restartDelayed/title", &[]))
                 .blocking_show();
             return;
         }
@@ -468,6 +491,16 @@ impl std::fmt::Display for LaunchError {
 }
 
 impl std::error::Error for LaunchError {}
+
+impl LaunchError {
+    /// Why, without the sentence around it, which the dialog says in the language of the app.
+    fn cause(&self) -> &str {
+        match self {
+            LaunchError::NotFound(error) | LaunchError::Spawn(error) => error,
+            LaunchError::Stopping => "",
+        }
+    }
+}
 
 /// The sidecar command with its arguments and environment. Rebuilt for every
 /// launch so a relaunch gets exactly the contract of the first start: same
@@ -835,9 +868,9 @@ fn recover_from_exit(app: &tauri::AppHandle, state: &SidecarState, facts: sideca
     };
     desktop_log(&format!("[sidecar] pid {} stopped unexpectedly ({exit}) after {uptime_ms} ms; decision: {decision:?}", marker.pid));
     match decision {
-        RestartDecision::GiveUp { recent } => {
+        RestartDecision::GiveUp { .. } => {
             save(&marker);
-            report_server_stopped(app, state, &exit, recent);
+            report_server_stopped(app, state, &marker);
         }
         RestartDecision::Restart { attempt, delay } => {
             // Written before the relaunch so the new server can explain it.
@@ -864,7 +897,7 @@ fn recover_from_exit(app: &tauri::AppHandle, state: &SidecarState, facts: sideca
                 desktop_log(&format!("[sidecar] relaunch failed: {failure}"));
                 marker.mark_stopped();
                 save(&marker);
-                report_server_stopped(app, state, &exit, attempt);
+                report_server_stopped(app, state, &marker);
             }
         }
     }
@@ -872,19 +905,20 @@ fn recover_from_exit(app: &tauri::AppHandle, state: &SidecarState, facts: sideca
 
 /// The breaker tripped (or a relaunch failed): tell every window and show the
 /// native dialog with a fresh "Try again".
-fn report_server_stopped(app: &tauri::AppHandle, state: &SidecarState, exit: &str, recent: usize) {
+fn report_server_stopped(app: &tauri::AppHandle, state: &SidecarState, marker: &sidecar_supervisor::CrashMarker) {
     use tauri_plugin_dialog::MessageDialogButtons;
     if state.stopping.load(Ordering::SeqCst) {
         return;
     }
-    let detail = sidecar_supervisor::give_up_message(recent, exit, &host_log_dir());
+    let texts = state.stopped_texts.lock().map(|texts| texts.clone()).unwrap_or_default();
+    let detail = texts.message(marker.exit_code, marker.signal, &host_log_dir());
     let _ = app.emit("specrails:backend-unavailable", &detail);
     let retry_app = app.clone();
     let retry_state = state.clone();
     app.dialog()
         .message(detail)
-        .title("Specrails — Server stopped")
-        .buttons(MessageDialogButtons::OkCancelCustom("Try again".into(), "Close".into()))
+        .title(&texts.title)
+        .buttons(MessageDialogButtons::OkCancelCustom(texts.retry.clone(), texts.close.clone()))
         .show(move |try_again| {
             if !try_again || retry_state.stopping.load(Ordering::SeqCst) {
                 return;
@@ -904,9 +938,9 @@ fn report_server_stopped(app: &tauri::AppHandle, state: &SidecarState, exit: &st
                     Ok(()) | Err(LaunchError::Stopping) => {}
                     Err(error) => {
                         desktop_log(&format!("[sidecar] manual relaunch failed: {error}"));
-                        let message = format!("{error} Quit and reopen Specrails. Diagnostics: {}", host_log_dir().display());
+                        let message = texts.failed(error.cause(), &host_log_dir());
                         let _ = retry_app.emit("specrails:backend-unavailable", &message);
-                        retry_app.dialog().message(message).title("Specrails — Server stopped").show(|_| {});
+                        retry_app.dialog().message(message).title(&texts.title).show(|_| {});
                     }
                 }
             });
@@ -936,6 +970,8 @@ pub fn run() {
         .invoke_handler(|invoke| invoke_guard::dispatch(invoke, tauri::generate_handler![
             restart_app,
             set_tray_labels,
+            set_server_stopped_texts,
+            set_host_language,
             app_updates::check_app_update,
             desktop_actions::desktop_reveal_path,
             desktop_actions::desktop_save_text,
@@ -994,15 +1030,12 @@ pub fn run() {
             // or two; retry for a grace window instead of an immediate fatal
             // failure that would force the user to restart a second time.
             if !wait_for_port_available(server_port(), Duration::from_secs(10)) {
-                let message = if host_profile::current().dev {
-                    format!("Port {} is already in use by another process. Close it, or start the development build with SPECRAILS_DEV_SERVER_PORT set to a free port.", server_port())
-                } else {
-                    format!("Port {} is already in use by another process. Close it and reopen Specrails.", server_port())
-                };
+                let (words, port) = (own_words(&app_handle), server_port().to_string());
+                let message = if host_profile::current().dev { "/startDialog/portTaken/development" } else { "/startDialog/portTaken/message" };
                 app_handle
                     .dialog()
-                    .message(message)
-                    .title("Specrails — Port Conflict")
+                    .message(words.say(message, &[("port", &port)]))
+                    .title(words.say("/startDialog/portTaken/title", &[("port", &port)]))
                     .blocking_show();
                 std::process::exit(1);
             }
@@ -1073,9 +1106,10 @@ pub fn run() {
             if let Err(error) = launch_sidecar(&app_handle, &state) {
                 if !matches!(error, LaunchError::Stopping) {
                     desktop_log(&format!("[sidecar] first launch failed: {error}"));
+                    let words = own_words(&app_handle);
                     app_handle.dialog()
-                        .message(error.to_string())
-                        .title("Specrails — Startup Error")
+                        .message(words.say("/stoppedDialog/failed", &[("logs", &host_log_dir().display().to_string()), ("error", error.cause())]))
+                        .title(words.say("/startDialog/notStarted/title", &[]))
                         .blocking_show();
                 }
                 return Err(Box::new(error));

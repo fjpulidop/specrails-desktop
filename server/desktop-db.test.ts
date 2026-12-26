@@ -23,7 +23,10 @@ import {
   setProjectProvidersMirror,
 } from './desktop-db'
 import type { DbInstance } from './db'
-import { CLOUD_SCHEMA } from './modules/cloud-profiles/runtime/store'
+import { fillSearchIndex } from './modules/agents/runtime/search-index'
+import { addAskedToClaims, CLOUD_ASIDE_SCHEMA, CLOUD_SCHEMA, createCloudStore } from './modules/cloud-profiles/runtime/store'
+import { createNoticeLedger, NOTICES_SCHEMA } from './modules/cloud-profiles/runtime/notice-ledger'
+import { createOrderLedger, ORDERS_SCHEMA } from './modules/cloud-profiles/runtime/order-ledger'
 
 function makeDb(): DbInstance {
   return initDesktopDb(':memory:')
@@ -65,10 +68,10 @@ describe('desktop-db', () => {
       expect(names).toContain('idx_projects_path')
     })
 
-    it('applies migrations 1 through 53 and records them', () => {
+    it('applies every migration and records them', () => {
       const versions = db.prepare('SELECT version FROM schema_migrations ORDER BY version').all() as { version: number }[]
-      expect(versions).toHaveLength(53)
-      expect(versions.map((v) => v.version)).toEqual(Array.from({ length: 53 }, (_, i) => i + 1))
+      expect(versions).toHaveLength(61)
+      expect(versions.map((v) => v.version)).toEqual(Array.from({ length: 61 }, (_, i) => i + 1))
       // 50: each Core session's context after its last turn (automatic session renewal).
       expect((db.prepare('PRAGMA table_info(agent_session_cursors)').all() as { name: string }[]).map((c) => c.name)).toContain('context_json')
       const columns = db.prepare('PRAGMA table_info(agent_messages)').all() as { name: string }[]
@@ -83,6 +86,54 @@ describe('desktop-db', () => {
     it('migration 40 adds a nullable context_usage snapshot to missions', () => {
       db.prepare("INSERT INTO agent_conversations (id, provider) VALUES ('ctx', 'claude')").run()
       expect(db.prepare("SELECT context_usage FROM agent_conversations WHERE id = 'ctx'").get()).toEqual({ context_usage: null })
+    })
+
+    it('migration 60 counts what is written in a mission, and in no other', () => {
+      db.exec("INSERT INTO agent_conversations (id, provider) VALUES ('one', 'claude'), ('other', 'claude')")
+      const changes = (): number[] => db.prepare('SELECT changes FROM agent_conversations ORDER BY id').pluck().all() as number[], isCounted: boolean[] = []
+      for (const sql of [
+        "INSERT INTO agent_messages (id, conversation_id, role, content) VALUES ('m', 'one', 'user', 'Hello')",
+        "INSERT INTO agent_messages (id, conversation_id, role, content) VALUES ('m', 'one', 'user', 'Again') ON CONFLICT (id) DO UPDATE SET content = excluded.content",
+        "INSERT INTO agent_inputs (id, conversation_id, queue_id, message_id, text, enqueue_payload, status) VALUES ('i', 'one', 'i', 'm', '', '{}', 'pending')",
+        "UPDATE agent_inputs SET status = 'interrupted'",
+        "INSERT INTO agent_invocations (id, conversation_id, status, started_at) VALUES ('v', 'one', 'running', '2026-12-25')",
+        "UPDATE agent_invocations SET finished_at = '2026-12-25'",
+        "DELETE FROM agent_messages WHERE id = 'm'",
+      ]) { const [before] = changes(); db.exec(sql); isCounted.push(changes()[0]! > before!) }
+      // A turn that is not over says nothing yet.
+      expect([isCounted, changes()[1]]).toEqual([[true, true, true, true, false, true, true], 0])
+      // What hangs from a mission goes with it.
+      db.exec("INSERT INTO agent_messages (id, conversation_id, role, content) VALUES ('n', 'one', 'user', 'Hello'); DELETE FROM agent_conversations WHERE id = 'one'")
+      expect(changes()).toEqual([0])
+    })
+
+    it('migration 61 numbers the search index as its messages, and takes out of it what the app writes, once the app is open', async () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sr-desktop-v61-')), file = path.join(dir, 'desktop.sqlite')
+      let connection: DbInstance | undefined
+      try {
+        connection = initDesktopDb(file)
+        // As an earlier version left it: each row with the next number, whoever wrote it.
+        connection.exec(`DROP TRIGGER agent_messages_fts_ai; DROP TRIGGER agent_messages_fts_ad; DROP TRIGGER agent_messages_fts_au;
+          INSERT INTO agent_conversations (id, provider) VALUES ('one', 'claude');
+          INSERT INTO agent_messages (id, conversation_id, role, content) VALUES ('gone', 'one', 'user', 'Never mind'), ('work', 'one', 'system', '{"kind":"turn-work"}'), ('said', 'one', 'assistant', 'The notes are ready');
+          DELETE FROM agent_messages WHERE id = 'gone';
+          INSERT INTO agent_messages_fts (conversation_id, message_id, role, content) SELECT conversation_id, id, role, content FROM agent_messages;
+          CREATE TRIGGER agent_messages_fts_ad AFTER DELETE ON agent_messages BEGIN DELETE FROM agent_messages_fts WHERE message_id = old.id; END;
+          DELETE FROM schema_migrations WHERE version = 61`)
+        connection.close()
+        connection = initDesktopDb(file)
+        const index = (): unknown[] => connection!.prepare('SELECT f.message_id AS id, f.rowid = m.rowid AS isIts FROM agent_messages_fts f LEFT JOIN agent_messages m ON m.id = f.message_id').all()
+        // Opening does not wait for what there is to read.
+        expect(index()).toEqual([])
+        await fillSearchIndex(connection, 0)
+        expect(index()).toEqual([{ id: 'said', isIts: 1 }])
+        expect(connection.prepare("SELECT name FROM sqlite_master WHERE name LIKE 'agent_messages_fts_before%'").all()).toEqual([])
+        connection.exec("DELETE FROM agent_conversations WHERE id = 'one'")
+        expect(index()).toEqual([])
+      } finally {
+        connection?.close()
+        fs.rmSync(dir, { recursive: true, force: true })
+      }
     })
 
     it('migration 43 lets several projects share a path, keeping every repository and webhook', () => {
@@ -204,7 +255,7 @@ describe('desktop-db', () => {
       // Re-init on same DB (in-memory so we just call again)
       const db2 = makeDb()
       const versions = db2.prepare('SELECT version FROM schema_migrations').all() as { version: number }[]
-      expect(versions).toHaveLength(53)
+      expect(versions).toHaveLength(61)
     })
   })
 
@@ -716,7 +767,7 @@ it('upgrades a version-29 library without converting or fabricating backups for 
     connection.close()
     connection = initDesktopDb(file)
     expect(connection.prepare("SELECT graph,status,graph_legacy,graph_legacy_saved_at FROM loops WHERE id='original'").get()).toEqual({ graph: original, status: 'published', graph_legacy: null, graph_legacy_saved_at: null })
-    expect(connection.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 53 })
+    expect(connection.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 61 })
   } finally { if (connection.open) connection.close(); fs.rmSync(root, { recursive: true, force: true }) }
 })
 
@@ -735,7 +786,7 @@ it('migration 31 adds built-in columns, backfills published snapshots and enforc
       { id: 'draft', builtin_id: null, builtin_default_hash: null, published_graph: null },
       { id: 'pub', builtin_id: null, builtin_default_hash: null, published_graph: graph },
     ])
-    expect(connection.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 53 })
+    expect(connection.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 61 })
     connection.prepare("INSERT INTO loops(id,name,status,graph,builtin_id) VALUES('factory:implement','Implement','published',?,'factory:implement')").run(graph)
     expect(() => connection.prepare("INSERT INTO loops(id,name,status,graph,builtin_id) VALUES('other','Other','published',?,'factory:implement')").run(graph)).toThrow(/UNIQUE/)
     // Replaying the guarded migration on a migrated database is a no-op.
@@ -836,6 +887,10 @@ it('migration 53 makes the tables of the cloud as their module says, and keeps w
   try {
     const made = (db: Pick<DbInstance, 'prepare'>) => db.prepare("SELECT type, name, sql FROM sqlite_master WHERE name LIKE 'cloud%' ORDER BY name").all()
     alone.exec(CLOUD_SCHEMA)
+    addAskedToClaims(alone)
+    alone.exec(ORDERS_SCHEMA)
+    alone.exec(CLOUD_ASIDE_SCHEMA)
+    alone.exec(NOTICES_SCHEMA)
     expect(made(connection).length).toBeGreaterThan(0)
     expect(made(connection)).toEqual(made(alone))
     connection.prepare("INSERT INTO cloud_profiles (id, position, format, seq, tag) VALUES ('p1', 0, 1, 7, 'aa')").run()
@@ -845,4 +900,122 @@ it('migration 53 makes the tables of the cloud as their module says, and keeps w
     expect(connection.prepare('SELECT version FROM schema_migrations WHERE version = 53').get()).toEqual({ version: 53 })
     expect(connection.prepare('SELECT id, seq, tag FROM cloud_profiles').all()).toEqual([{ id: 'p1', seq: 7, tag: 'aa' }])
   } finally { alone.close(); if (connection.open) connection.close(); fs.rmSync(root, { recursive: true, force: true }) }
+})
+
+it('migration 55 leaves unanswered who asked for the turns known until then, and counts the chains of the cloud that nobody had', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cloud-asked-migration-'))
+  const file = path.join(root, 'desktop.sqlite')
+  let connection = initDesktopDb(file)
+  try {
+    // As the version before left it: no column, and a turn known of one of its two chains.
+    connection.exec('ALTER TABLE cloud_claims DROP COLUMN asked; DELETE FROM schema_migrations WHERE version = 55')
+    connection.prepare("INSERT INTO cloud_profiles (id, position, format) VALUES ('p1', 0, 1)").run()
+    const document = connection.prepare("INSERT INTO cloud_documents (profile_id, name, record_id, rev, changed_at, content) VALUES ('p1', ?, ?, 1, 1, '{}')")
+    for (const [name, id] of [['project/c1/chain/K1', 'k1'], ['project/c1/chain/K2', 'k2'], ['project/c1/spec/3', 's3']]) document.run(name, id)
+    connection.prepare("INSERT INTO cloud_claims (profile_id, id, device_id, epoch) VALUES ('p1', 'k1', 'laptop', 4)").run()
+    connection.close()
+    connection = initDesktopDb(file)
+    const known = () => createCloudStore(connection).allClaims('p1').map(({ id, deviceId, epoch, asked }) => ({ id, deviceId, epoch, asked }))
+    expect(known()).toEqual([{ id: 'k1', deviceId: 'laptop', epoch: 4, asked: null }, { id: 'k2', deviceId: null, epoch: 0, asked: null }])
+    // Replaying it changes nothing of what was written since.
+    createCloudStore(connection).noteAsked('p1', 'k1', true)
+    connection.exec('DELETE FROM schema_migrations WHERE version = 55')
+    connection.close()
+    connection = initDesktopDb(file)
+    expect(known().map(({ id, asked }) => [id, asked])).toEqual([['k1', true], ['k2', null]])
+  } finally { if (connection.open) connection.close(); fs.rmSync(root, { recursive: true, force: true }) }
+})
+
+it('migration 56 accepts orders from nobody, and replaying it keeps what was written since', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cloud-orders-migration-'))
+  const file = path.join(root, 'desktop.sqlite')
+  let connection = initDesktopDb(file)
+  try {
+    // As the version before left it.
+    connection.exec('DROP TABLE cloud_orders; DROP TABLE cloud_order_senders; DELETE FROM schema_migrations WHERE version = 56')
+    connection.close()
+    connection = initDesktopDb(file)
+    expect(createOrderLedger(connection).senders()).toEqual([])
+    createOrderLedger(connection).accept('laptop', 7)
+    connection.exec('DELETE FROM schema_migrations WHERE version = 56')
+    connection.close()
+    connection = initDesktopDb(file)
+    expect(createOrderLedger(connection).acceptedSince('laptop')).toBe(7)
+  } finally { if (connection.open) connection.close(); fs.rmSync(root, { recursive: true, force: true }) }
+})
+
+it('migration 57 adds where a cloud profile keeps what does not open, and keeps it on replay', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cloud-aside-migration-'))
+  const file = path.join(root, 'desktop.sqlite')
+  let connection = initDesktopDb(file)
+  try {
+    connection.exec('DROP TABLE cloud_aside; DELETE FROM schema_migrations WHERE version = 57')
+    connection.prepare("INSERT INTO cloud_profiles (id, position, format, seq, tag) VALUES ('p1', 0, 1, 7, 'aa')").run()
+    connection.close()
+    connection = initDesktopDb(file)
+    const aside = { recordId: 'r1', rev: 3, changedAt: 9, why: 'unopened' as const }
+    createCloudStore(connection).saveAside('p1', aside)
+    connection.exec('DELETE FROM schema_migrations WHERE version = 57')
+    connection.close()
+    connection = initDesktopDb(file)
+    expect(createCloudStore(connection).asides('p1')).toEqual([aside])
+    expect(createCloudStore(connection).profile('p1')).toMatchObject({ seq: 7, tag: 'aa' })
+    // It goes with its profile.
+    createCloudStore(connection).forgetProfile('p1')
+    expect(createCloudStore(connection).asides('p1')).toEqual([])
+  } finally { if (connection.open) connection.close(); fs.rmSync(root, { recursive: true, force: true }) }
+})
+
+const WITHOUT_NOTICES = 'DROP TABLE cloud_notice_queue; DROP TABLE cloud_notice_phones; DROP TABLE cloud_notice_facts; DROP TABLE cloud_notice_looks'
+it('migration 58 adds what the phones were told, which goes with its document, and keeps it on replay', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cloud-notices-migration-'))
+  const file = path.join(root, 'desktop.sqlite'), name = 'project/shop/spec/15'
+  let connection = initDesktopDb(file)
+  try {
+    // As 57 left it, with a Spec that the cloud has.
+    connection.exec(`${WITHOUT_NOTICES}; DELETE FROM schema_migrations WHERE version = 58`)
+    connection.prepare("INSERT INTO cloud_profiles (id, position, format, seq, tag) VALUES ('p1', 0, 1, 7, 'aa')").run()
+    createCloudStore(connection).saveDocument('p1', { name, recordId: 'r1', rev: 3, changedAt: 9, content: { uid: 'u' }, applied: true, owed: false, fresh: false, writes: { mac: 4 } })
+    connection.close()
+    connection = initDesktopDb(file)
+    let ledger = createNoticeLedger(connection)
+    expect([ledger.phones(), ledger.waitedFor()]).toEqual([[], []])
+    const [found] = ledger.changed('p1', ['mac'])
+    expect(found).toEqual({ name, recordId: 'r1', rev: 3, changedAt: 9, mark: 4, before: null })
+    ledger.look('p1', found!); ledger.note('p1', name, 'ready:1', 5); ledger.setOn('phone', 5)
+    ledger.queue({ phone: 'phone', profile: 'p1', name, fact: 'ready:1', kind: 'ready', until: 50, nextAt: 5 })
+    connection.exec('DELETE FROM schema_migrations WHERE version = 58')
+    connection.close()
+    connection = initDesktopDb(file)
+    ledger = createNoticeLedger(connection)
+    expect([ledger.changed('p1', ['mac']), [...ledger.facts('p1', name)], ledger.phone('phone').onSince, ledger.waiting('phone').length]).toEqual([[], ['ready:1'], 5, 1])
+    // A profile takes with it what was known of what it had. What a phone wants is not of a profile.
+    createCloudStore(connection).forgetProfile('p1')
+    expect([ledger.facts('p1', name).size, ledger.waitedFor(), ledger.phone('phone').onSince]).toEqual([0, [], 5])
+  } finally { if (connection.open) connection.close(); fs.rmSync(root, { recursive: true, force: true }) }
+})
+
+it('from version 55, what the cloud was known to have is there, nobody may order anything, and the messages keep what they said', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cloud-from-55-'))
+  const file = path.join(root, 'desktop.sqlite')
+  let connection = initDesktopDb(file)
+  try {
+    // As 55 left it, with a profile, one of its Specs, whoever builds it and a mission.
+    connection.exec(`${WITHOUT_NOTICES}; DROP TABLE cloud_orders; DROP TABLE cloud_order_senders; DROP TABLE cloud_aside; ALTER TABLE agent_messages DROP COLUMN by_order; DELETE FROM schema_migrations WHERE version > 55`)
+    const before = createCloudStore(connection)
+    before.saveProfile({ id: 'p1', position: 0, format: 1 })
+    connection.prepare("UPDATE cloud_profiles SET seq = 7, tag = 'aa' WHERE id = 'p1'").run()
+    before.saveClaim('p1', { id: 'c1', deviceId: 'mac', epoch: 3 }, true)
+    connection.prepare("INSERT INTO agent_conversations (id, provider, model) VALUES ('m1', 'claude', 'opus')").run()
+    connection.prepare("INSERT INTO agent_messages (id, conversation_id, role, content) VALUES ('said', 'm1', 'user', 'Go on')").run()
+    const kept = { profile: before.profile('p1'), claims: before.claims('p1') }
+    connection.close()
+
+    connection = initDesktopDb(file)
+    expect(connection.prepare('SELECT version FROM schema_migrations WHERE version > 54 ORDER BY version').all()).toEqual([{ version: 55 }, { version: 56 }, { version: 57 }, { version: 58 }, { version: 59 }, { version: 60 }, { version: 61 }])
+    const store = createCloudStore(connection), ledger = createOrderLedger(connection)
+    expect({ profile: store.profile('p1'), claims: store.claims('p1') }).toEqual(kept)
+    expect([store.asides('p1'), ledger.senders(), ledger.page(undefined, 10)]).toEqual([[], [], []])
+    expect(connection.prepare('SELECT content, by_order FROM agent_messages').all()).toEqual([{ content: 'Go on', by_order: null }])
+  } finally { if (connection.open) connection.close(); fs.rmSync(root, { recursive: true, force: true }) }
 })

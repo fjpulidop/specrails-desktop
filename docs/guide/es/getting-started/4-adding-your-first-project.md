@@ -12,6 +12,8 @@ Pulsa **Añadir proyecto** en la barra lateral. Specrails te pregunta cómo quie
 | **Proyecto nuevo** | Solo tienes una idea |
 | **Hablarlo en una misión** | No tienes claro qué repositorios necesitas. Cuéntale tu objetivo al agente: encuentra los repositorios que encajan, o crea uno, y configura el proyecto contigo |
 
+Un proyecto que ya está en un perfil en la nube no se vuelve a añadir: [ábrelo desde su perfil](../cloud/2-several-computers.md#open-projects), y sus Specs y sus misiones vienen con él.
+
 ## Añade un proyecto existente
 
 1. En **Ruta del proyecto**, elige la carpeta con tu código. Para traerlo de GitHub, pulsa **Clonar desde GitHub** e indica el repositorio y una carpeta nueva para él. La clonación usa las credenciales de Git de tu ordenador.
@@ -21,7 +23,7 @@ Pulsa **Añadir proyecto** en la barra lateral. Specrails te pregunta cómo quie
 
 Specrails comprueba primero las herramientas necesarias. Si falta algo esencial, el botón queda desactivado y **Más información** te explica cómo instalarlo.
 
-El proyecto aparece enseguida en la barra lateral, y las misiones funcionan desde el primer momento. Si falla la preparación del proyecto, su fila dice **Fallo al preparar el workspace — clic para reintentar**.
+El proyecto aparece enseguida en la barra lateral, y las misiones funcionan desde el primer momento.
 
 Añadir un proyecto no cambia tu repositorio. Specrails guarda sus propios archivos fuera de él; consulta [dónde viven tus datos](../settings/4-where-your-data-lives.md).
 
@@ -31,7 +33,7 @@ Pulsa **Proyecto nuevo**, ponle un **Nombre**, elige **Dónde crearlo** y, si qu
 
 ## Cámbialo más tarde
 
-Abre **Ajustes del proyecto ▸ General ▸ Workspaces y carpetas de contexto del proyecto** para añadir, editar o desvincular carpetas y elegir la rama de integración de cada repositorio. Una carpeta sin Git es **Solo contexto**: los agentes pueden leerla, pero ninguna Spec puede cambiarla.
+Abre **Ajustes del proyecto ▸ General ▸ Repositorios y carpetas** para añadir, editar o desvincular carpetas y elegir la rama de integración de cada repositorio. Una carpeta sin Git es **Solo contexto**: los agentes pueden leerla, pero ninguna Spec puede cambiarla.
 
 ## Varios proyectos sobre un mismo repositorio
 

@@ -235,6 +235,12 @@ describe('codexAdapter.buildArgs', () => {
     }
   })
 
+  it('leaves no session in the person\'s Codex history for one question, and keeps the ones that go on', () => {
+    const keeps = (action: 'spec-gen' | 'auto-title' | 'chat-turn' | 'chat-resume' | 'rail-job') =>
+      !codexAdapter.buildArgs(action, { prompt: 'p', model: 'gpt-5.4-mini', sessionId: '0199a213-81c0-7800-8aa1-bbab2a035a53' }).includes('--ephemeral')
+    expect((['spec-gen', 'auto-title', 'chat-turn', 'chat-resume', 'rail-job'] as const).filter(keeps)).toEqual(['chat-turn', 'chat-resume', 'rail-job'])
+  })
+
   it('extraArgs append after the model flag', () => {
     const args = codexAdapter.buildArgs('chat-turn', {
       prompt: 'p',
@@ -391,14 +397,15 @@ describe('codexAdapter.parseStreamLine — fixture-based', () => {
 })
 
 describe('codexAdapter.extractResult — from fixture', () => {
-  it('captures usage tokens from say-bye fixture and folds reasoning into output', () => {
+  it('captures usage tokens from say-bye fixture, where output already holds the reasoning', () => {
     // Fixture usage: input_tokens=11923, cached_input_tokens=2432,
-    //                output_tokens=45, reasoning_output_tokens=42
+    //                output_tokens=45, reasoning_output_tokens=42 (three tokens of answer)
     const events = parseFixture('say-bye.jsonl')
     const result = codexAdapter.extractResult(events)
     expect(result.tokens_in).toBe(11923)
     expect(result.tokens_cache_read).toBe(2432)
-    expect(result.tokens_out).toBe(45 + 42) // reasoning folded into output for billing
+    expect(result.tokens_out).toBe(45)
+    expect(result.prompt_range).toBeUndefined() // `codex exec` does not say how long each request was
     expect(result.tokens_cache_create).toBeUndefined()
     expect(result.total_cost_usd).toBeUndefined() // codex does not report cost
     expect(result.num_turns).toBe(1)
@@ -413,7 +420,7 @@ describe('codexAdapter.extractResult — from fixture', () => {
     const result = codexAdapter.extractResult(events)
     expect(result.tokens_in).toBe(13669)
     expect(result.tokens_cache_read).toBe(7552)
-    expect(result.tokens_out).toBe(5 + 0)
+    expect(result.tokens_out).toBe(5)
     expect(result.session_id).toBe('019e37be-c94e-7d72-ad5f-d99c8e6a8828')
   })
 

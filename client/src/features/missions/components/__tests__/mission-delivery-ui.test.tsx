@@ -2,8 +2,8 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 
 // Input delivery as the person sees it: a turn the agent runs on its own makes
-// the mission busy (Stop, queue), Intent steers by default, a repeated message
-// is one message, and the quiet delivery/autonomy lines. Harness mirrors
+// the mission busy (Stop, queue), a mission of a project steers by default, a repeated
+// message is one message, and the quiet delivery/autonomy lines. Harness mirrors
 // flow-extension-seam (same mocks).
 
 vi.mock('../../../../hooks/useSharedWebSocket', () => ({
@@ -52,7 +52,7 @@ vi.mock('../../context/MissionSessionsContext', async (orig) => {
     ...actual,
     useMissionSession: (id: string | null | undefined) => {
       const view = actual.useMissionSession(id)
-      return id === 'c1' && agentTurn ? { ...(view ?? emptySession()), backgroundTurn: { turnId: 'cli-1', origin: 'subagent', triggeredBy: [], text: 'Checking the suite…' } } : view
+      return id === 'c1' && agentTurn ? { ...(view ?? emptySession()), backgroundTurn: { turnId: 'cli-1', origin: 'subagent', triggeredBy: [] } } : view
     },
   }
 })
@@ -90,8 +90,10 @@ function renderPanel(extensions?: MissionExtensions) {
   return render(extensions ? <MissionExtensionsProvider value={extensions}>{tree}</MissionExtensionsProvider> : tree)
 }
 
-async function openMission(extensions?: MissionExtensions) {
-  vi.mocked(agentApi.listAgentConversations).mockResolvedValue([conversation('c1')] as never)
+async function openMission(extensions?: MissionExtensions, pinned_project_id: string | null = null) {
+  const mission = { ...conversation('c1'), pinned_project_id }
+  vi.mocked(agentApi.listAgentConversations).mockResolvedValue([mission] as never)
+  vi.mocked(agentApi.getAgentConversation).mockResolvedValue({ conversation: mission, messages: [] } as never)
   renderPanel(extensions)
   await waitFor(() => expect(chat).not.toBeNull())
   await act(async () => { chat!.open() })
@@ -134,6 +136,35 @@ describe('a turn the agent runs on its own', () => {
     await waitFor(() => expect(agentApi.sendAgentMessage).toHaveBeenCalledTimes(1))
     expect(vi.mocked(agentApi.sendAgentMessage).mock.calls[0][2]).toMatchObject({ deliveryMode: 'steer' })
     expect(screen.getByTestId('agent-composer-interrupt')).toBeInTheDocument()
+  })
+})
+
+describe('what is added while the agent works in a mission of a project', () => {
+  const sent = () => vi.mocked(agentApi.sendAgentMessage).mock.calls.at(-1)![2]
+
+  it('reaches the turn that runs, at its next step, and nothing has to be chosen', async () => {
+    agentTurn = true
+    vi.mocked(agentApi.sendAgentMessage).mockResolvedValue({ queued: true, deliveryMode: 'steer' })
+    const box = await openMission(undefined, 'p1')
+    expect(box).toHaveAttribute('data-placeholder', 'Add to what the agent is doing — it reads it at its next step')
+    // What is being defined is not cut: that is of a build.
+    expect(screen.queryByTestId('agent-composer-interrupt')).toBeNull()
+    inputEditor(box, 'And the names in capitals')
+    await act(async () => { fireEvent.click(screen.getByTestId('agent-composer-steer')) })
+    await waitFor(() => expect(agentApi.sendAgentMessage).toHaveBeenCalledTimes(1))
+    expect(sent()).toMatchObject({ deliveryMode: 'steer' })
+    await waitFor(() => expect(queued.map((item) => item.deliveryMode)).toEqual(['steer']))
+  })
+
+  it('waits for the next turn when they say so', async () => {
+    agentTurn = true
+    vi.mocked(agentApi.sendAgentMessage).mockResolvedValue({ queued: true, deliveryMode: 'queue' })
+    const box = await openMission(undefined, 'p1')
+    inputEditor(box, '/queue then tell me what it costs')
+    await act(async () => { fireEvent.keyDown(box, { key: 'Enter', ctrlKey: true }) })
+    await waitFor(() => expect(agentApi.sendAgentMessage).toHaveBeenCalledTimes(1))
+    expect(sent()).toMatchObject({ deliveryMode: 'queue' })
+    await waitFor(() => expect(queued.map((item) => item.deliveryMode)).toEqual(['queue']))
   })
 })
 

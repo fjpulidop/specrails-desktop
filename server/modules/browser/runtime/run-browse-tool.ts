@@ -45,21 +45,23 @@ interface BrowseLauncherInput {
   playwrightDir: string
   browsersDir: string
   chromium: string | null
+  /** Where the app answers: the tool never opens it. */
+  appPorts: readonly number[]
 }
 
 /** The launcher text: the tool's own environment is set here, never exported to the run. */
 export function renderBrowseLauncher(input: BrowseLauncherInput, platform: NodeJS.Platform = process.platform): string {
   if (platform === 'win32') {
     return ['@echo off', 'rem Specrails run browser tool launcher (generated; do not edit).',
-      `set "SPECRAILS_BROWSE_PLAYWRIGHT=${input.playwrightDir}"`, `set "SPECRAILS_BROWSE_CHROMIUM=${input.chromium ?? ''}"`, `set "PLAYWRIGHT_BROWSERS_PATH=${input.browsersDir}"`,
+      `set "SPECRAILS_BROWSE_PLAYWRIGHT=${input.playwrightDir}"`, `set "SPECRAILS_BROWSE_CHROMIUM=${input.chromium ?? ''}"`, `set "PLAYWRIGHT_BROWSERS_PATH=${input.browsersDir}"`, `set "SPECRAILS_BROWSE_APP_PORTS=${input.appPorts.join(',')}"`,
       `"${input.node}" "${input.script}" %*`, ''].join('\r\n')
   }
   return ['#!/bin/sh', '# Specrails run browser tool launcher (generated; do not edit).',
-    `SPECRAILS_BROWSE_PLAYWRIGHT=${shQuote(input.playwrightDir)} SPECRAILS_BROWSE_CHROMIUM=${shQuote(input.chromium ?? '')} PLAYWRIGHT_BROWSERS_PATH=${shQuote(input.browsersDir)} \\`,
+    `SPECRAILS_BROWSE_PLAYWRIGHT=${shQuote(input.playwrightDir)} SPECRAILS_BROWSE_CHROMIUM=${shQuote(input.chromium ?? '')} PLAYWRIGHT_BROWSERS_PATH=${shQuote(input.browsersDir)} SPECRAILS_BROWSE_APP_PORTS=${shQuote(input.appPorts.join(','))} \\`,
     `  exec ${shQuote(input.node)} ${shQuote(input.script)} "$@"`, ''].join('\n')
 }
 
-function writeIfChanged(file: string, body: string, mode: number): void {
+export function writeIfChanged(file: string, body: string, mode: number): void {
   let current: string | null = null
   try { current = fs.readFileSync(file, 'utf8') } catch { /* absent */ }
   if (current === body) { try { fs.chmodSync(file, mode) } catch { /* best-effort */ } return }
@@ -79,6 +81,7 @@ interface EnsureBrowseToolOptions {
   browsersDir?: string
   node?: string
   platform?: NodeJS.Platform
+  appPorts?: readonly number[]
 }
 
 /** Write the script and launcher when missing or stale. Returns the launcher path, or null when unavailable. */
@@ -99,7 +102,7 @@ export function ensureBrowseTool(options: EnsureBrowseToolOptions = {}): string 
     const launcher = path.join(dir, platform === 'win32' ? `${BROWSE_TOOL_NAME}.cmd` : BROWSE_TOOL_NAME)
     // The packaged server is not a Node binary: the bundled Node runs the script there.
     const node = options.node ?? resolveBundledNodeExe() ?? (path.basename(process.execPath).toLowerCase().startsWith('node') ? process.execPath : 'node')
-    writeIfChanged(launcher, renderBrowseLauncher({ node, script, playwrightDir, browsersDir: options.browsersDir ?? browseBrowsersDir(home), chromium: options.chromium ?? null }, platform), 0o700)
+    writeIfChanged(launcher, renderBrowseLauncher({ node, script, playwrightDir, browsersDir: options.browsersDir ?? browseBrowsersDir(home), chromium: options.chromium ?? null, appPorts: options.appPorts ?? [] }, platform), 0o700)
     for (const name of fs.readdirSync(dir)) {
       if (name.startsWith(`${BROWSE_TOOL_NAME}-`) && name.endsWith('.cjs') && path.join(dir, name) !== script) {
         try { fs.unlinkSync(path.join(dir, name)) } catch { /* in use: removed next start */ }
@@ -114,10 +117,10 @@ export function ensureBrowseTool(options: EnsureBrowseToolOptions = {}): string 
   }
 }
 
-/** Env a run process receives: the launcher, when installed. Empty otherwise. */
 /** Where a run's browser captures land: inside its checkout, never committed (see PR_NEVER_STAGE_PATHS). */
 const BROWSE_EVIDENCE_DIR = '.specrails/browser-evidence'
 
+/** Env a run process receives: the launcher, when installed. Empty otherwise. */
 export function runBrowseToolEnv(worktreePath?: string | null): Record<string, string> {
   if (!installedLauncher) return {}
   return { SPECRAILS_BROWSE: installedLauncher, ...(worktreePath ? { SPECRAILS_BROWSE_EVIDENCE: path.join(worktreePath, BROWSE_EVIDENCE_DIR) } : {}) }

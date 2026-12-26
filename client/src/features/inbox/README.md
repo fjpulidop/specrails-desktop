@@ -1,8 +1,8 @@
 # inbox
 
 The "needs you" inbox: one panel, across every project, of what waits for the person (a stopped
-Spec, an amendment, a delivery, a waiting chain, a reached limit, a failed Jira write, a mission
-waiting for its network), plus its notifications, unseen state and Dock badge. The model is
+Spec, an amendment, a delivery, an Intent to agree to, a waiting chain, what a computer that left the account was building,
+a reached limit, a failed Jira write, a mission waiting for its network), plus its notifications, unseen state and Dock badge. The model is
 [`lib/inbox-model.ts`](lib/inbox-model.ts), the wording [`lib/inbox-item-text.ts`](lib/inbox-item-text.ts),
 the shared state [`context/InboxContext.tsx`](context/InboxContext.tsx).
 
@@ -21,7 +21,9 @@ load every UI component. Changes to this surface require updating the boundary m
 
 ## Feature dependencies
 
+- [cloud-profiles](../cloud-profiles/README.md)
 - [integrations](../integrations/README.md)
+- [specs](../specs/README.md)
 
 Dependencies record existing collaboration; they do not claim every feature is
 independent or that this is a hexagonal frontend. Pure models should not gain
@@ -37,12 +39,16 @@ project**, grouped by project, newest first.
 - **Projection, not a store.** Items come from `GET /api/inbox`
   ([server module](../../../../server/modules/inbox/README.md)), which reads each registered
   project's own state. The client keeps no cross-project cache: the list is refetched
-  on open, on app focus, every 60 s while visible and (debounced) on the WS events that
+  on open, on app focus, every 60 s while visible, at once when a computer leaves the account
+  (`useComputersLeft` of [cloud-profiles](../cloud-profiles/README.md)) and (debounced) on the WS events that
   change attention (`spec_record_updated`, `spec_chain_updated`, `jira.outbox_changed`,
   `spending.invalidated`, `agent_network_wait`, any project).
 - **Sources** (`server/modules/inbox/domain.ts`): a Spec that `stopped` (a rule or the person stopped it), an
   `amendment` the agent asked for, a `delivery` that waits for the person's word (or that review findings still block),
-  a `chain` that waits (on a stopped Spec, or held by Specrails), a spend `limit` that is reached (daily, weekly or
+  an `intent` (or a plan of several) nobody is with that is ready to agree to, or that asks them something: its row opens its card, and
+  never agrees to it from the list, where nobody has read it, a `chain` that waits (on a stopped Spec, or held by Specrails), a plan that `finished` and is not merged yet (told once:
+  the last of its Specs gives no notice of its own, `isLastOfPlan` of [specs](../specs/README.md)), a Spec or a chain `abandoned` by the computer that
+  was building it (it is not in the account any more; it is continued where the item leads), a spend `limit` that is reached (daily, weekly or
   monthly), a `jira` write that exhausted its retries, and a `mission` that stopped waiting for its provider's network.
 - **Primary action**: *Open Spec* (`open-spec`) opens the Spec panel (`?spec=<id>`, over the Spec's mission in Mission
   mode, over the board in Board mode) after switching project when needed; *Open chain* (`open-chain`) and *Open mission*
@@ -72,8 +78,8 @@ project**, grouped by project, newest first.
   The first snapshot after startup is recorded silently, so a restart never announces old news (what arrived
   while the app was closed shows through the unseen dot and the Dock badge instead). Snoozed / done items
   are recorded, not announced. Title: the kind (*Spec stopped*, *Ready: waits for your word*…); body: project ·
-  item · plain cause. Categories: `question` (amendment, mission card), `review` (delivery), `failed` (stopped,
-  chain, Jira), `budget` (limit reached). A provider-limit alert opens the inbox (`lib/inbox-events.ts`).
+  item · plain cause. Categories: `question` (amendment, an Intent that asks something, mission card), `review` (delivery, an Intent that is ready), `failed` (stopped,
+  chain, abandoned, Jira), `budget` (limit reached). A provider-limit alert opens the inbox (`lib/inbox-events.ts`).
 - **Back from away.** A native notification in the desktop app cannot be clicked through, so when the main
   window regains focus one toast sums up what was announced meanwhile (*3 things need you*): **Open** for a
   single item (the row's primary open handler; a Retry item opens the inbox instead), **Open inbox**

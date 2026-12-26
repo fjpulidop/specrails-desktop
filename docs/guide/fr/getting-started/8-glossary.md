@@ -5,11 +5,12 @@ Vous venez de Claude Code ou de Codex ? Specrails garde votre façon de travaill
 | Specrails | Dans votre CLI | Ce que Specrails ajoute |
 | --- | --- | --- |
 | Mission | Votre chat | Gardée par projet, avec son historique et les Specs qu'elle a définies |
-| Intent | Ce que vous dites à l'agent avant qu'il commence | Mis par écrit sous forme de problème, de résultat attendu et de critères d'acceptation, et vérifié avant d'être enregistré |
+| Intent | Ce que vous dites à l'agent avant qu'il commence | Mis par écrit sur une carte, avec ce qui sera vrai quand ce sera terminé, et lu d'un œil neuf avant d'être construit |
 | Spec | Le prompt que vous colleriez | Enregistrée, avec des critères qui demandent chacun une preuve avant la livraison |
 | Rail | Une session que vous laissez tourner | L'agent construit une Spec seul, dans le respect de ses règles, jusqu'à la livrer |
 | Chaîne | Plusieurs sessions l'une après l'autre | Des Specs construites dans l'ordre sur une seule branche, qui se terminent par une seule pull request |
 | Tableau | Votre liste de tâches | Chaque Spec avec son état, et les rails qui les construisent |
+| [Profil dans le cloud](../cloud/1-profiles.md) | Ce que vous copiez à la main sur votre autre ordinateur | Les mêmes projets, Specs et missions sur tous vos ordinateurs, et sur votre téléphone |
 
 ## Mission {#mission}
 
@@ -17,7 +18,7 @@ Une mission est votre chat : une conversation avec un agent, rattachée à un pr
 
 ## Intent {#intent}
 
-Un Intent est ce que vous voulez, mis par écrit avant que quoi que ce soit ne soit construit : le problème, le résultat attendu et les critères d'acceptation, plus les contraintes et ce qui est hors périmètre. L'agent l'écrit à partir de votre conversation ; vous acceptez chaque critère et répondez à ses questions ouvertes. Un lecteur neuf vérifie qu'il peut être construit par quelqu'un qui n'a jamais vu la conversation. Une fois enregistré, il devient une Spec. Voir [de l'Intent à la Spec](../missions/2-from-intent-to-spec.md).
+Un Intent est ce que vous voulez, mis par écrit avant que quoi que ce soit ne soit construit : ce qui sera vrai quand ce sera terminé, comment chaque chose se vérifie et ce qui a été décidé pour vous. L'agent l'écrit après avoir regardé votre projet ; vous répondez à ce que vous seul pouvez décider et vous dites oui une seule fois. Auto Check le lit d'abord, pour s'assurer que quelqu'un qui n'a jamais vu la conversation pourrait le construire. Avec votre oui, il devient une Spec. Voir [de l'Intent à la Spec](../missions/2-from-intent-to-spec.md).
 
 ## Spec {#spec}
 
@@ -43,6 +44,6 @@ Une nouvelle installation commence comme un chat : une mission avec votre dépô
 - **Les rails** : dès qu'une Spec est construite seule sur un rail.
 - **Le Tableau** : avec l'un ou l'autre.
 
-Ouvrir l'un d'eux une fois le garde visible. Pour tout voir tout de suite, choisissez **Tout afficher** en bas de la barre latérale, ou **Paramètres ▸ Apparence ▸ Interface ▸ Tout afficher**. Une installation déjà utilisée garde l'interface complète. Les clients MCP peuvent modifier le même réglage avec `specrails_settings` (section `interface`).
+Ouvrir l'un d'eux une fois le garde visible. Pour tout voir tout de suite, choisissez **Tout afficher** en bas de la barre latérale, ou **Paramètres ▸ Apparence ▸ Interface ▸ Tout afficher**. Une installation déjà utilisée garde l'interface complète. Les clients MCP peuvent modifier le même paramètre avec `specrails_settings` (section `interface`).
 
-Les notes « Vous venez de Claude Code ou de Codex ? » s'affichent une fois chacune, la première fois que vous rencontrez une notion. **Réafficher les conseils**, dans les mêmes réglages, les fait revenir.
+Les notes « Vous venez de Claude Code ou de Codex ? » s'affichent une fois chacune, la première fois que vous rencontrez une notion. **Réafficher les conseils**, dans les mêmes paramètres, les fait revenir.

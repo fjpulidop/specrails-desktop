@@ -111,6 +111,21 @@ describe('specrails_overview(app)', () => {
     expect(item.choices.map((choice: { id: string }) => choice.id)).toContain(next.offerId)
   })
 
+  it('says what was spent today on all the computers, and how much of it here', async () => {
+    route(/^\/budget$/, { costToday: 1.5, elsewhereToday: { costUsd: 4.25, estimatedCostUsd: 0, count: 2, unpricedCount: 0, tokens: 0 } })
+    const { envelope } = await call(client, 'specrails_overview', { action: 'app' })
+    expect(envelope.data.spend).toEqual({ todayUsd: 5.75, todayHereUsd: 1.5 })
+    expect(envelope.summary).toContain('5.75 USD spent today')
+  })
+
+  it('what this same computer spent before the project was added again is spent here', async () => {
+    const spent = (costUsd: number, count: number) => ({ costUsd, estimatedCostUsd: 0, count, unpricedCount: 0, tokens: 0 })
+    const spend = async (elsewhereToday: object) => { route(/^\/budget$/, { costToday: 1.5, elsewhereToday }); return (await call(client, 'specrails_overview', { action: 'app' })).envelope.data.spend }
+    expect(await spend({ ...spent(4.25, 2), hereBefore: spent(3, 1) })).toEqual({ todayUsd: 5.75, todayHereUsd: 4.5 })
+    // Nobody else spent anything: there is nothing to tell apart.
+    expect(await spend({ ...spent(3, 1), hereBefore: spent(3, 1) })).toEqual({ todayUsd: 4.5 })
+  })
+
   it('is idle when nothing happens, and points at the projects', async () => {
     const { envelope } = await overview({ action: 'app', lang: 'en' })
     expect(envelope.data).toMatchObject({ mood: 'idle', needsYou: [], building: [], delivered: [], next: [{ call: { tool: 'specrails_projects', args: { action: 'list' } } }] })
@@ -174,19 +189,22 @@ describe('specrails_overview(project)', () => {
       rails: [
         { ref: 'spec:shop-api/4', standing: 'working', status: 'running', proven: '1/3' },
         { ref: 'spec:shop-api/5', standing: 'delivered', status: 'delivered' },
-        { ref: 'spec:shop-api/6', standing: 'stopped', status: 'needs_you', stopped: { rule: 'budget', reason: 'Out of time.' } },
+        { ref: 'spec:shop-api/6', standing: 'stopped', status: 'needs_you', stopped: { rule: 'budget', reason: expect.stringMatching(/^The time or the spend set for this Spec is used up/) } },
       ],
       capacity: 2,
-      chains: [{ ref: 'chain:shop-api/K1', name: 'Checkout', standing: 'held', status: 'needs_you', progress: '1/3', current: 'spec:shop-api/4', heldReason: 'The checks of #4 failed.' }],
+      chains: [{ ref: 'chain:shop-api/K1', name: 'Checkout', standing: 'held', status: 'needs_you', progress: '1/3', current: 'spec:shop-api/4', heldReason: 'Specrails held the chain: The checks of #4 failed.' }],
     })
     expect(envelope.untrusted).toEqual(expect.arrayContaining(['/data/rails/*/title', '/data/chains/*/name', '/data/chains/*/heldReason']))
-    expect(envelope.summary).toBe('Shop API: 4 specs (todo 3, in progress 1); 3 on rails, 1 at work, 1 stopped; 1 chains.')
+    expect(envelope.summary).toBe('Shop API: 4 Specs (saved 3, being built 1); 3 on rails, 1 at work, 1 stopped; 1 chains.')
   })
 
   it('words the spec columns of the summary in the call\'s language', async () => {
     const { envelope } = await overview({ action: 'project', project: 'shop', lang: 'es' })
-    expect(envelope.summary).toMatch(/\(por hacer 3, en curso 1\)/)
-    expect(envelope.summary).not.toMatch(/todo|in progress/)
+    expect(envelope.summary).toMatch(/\(guardada 3, en construcción 1\)/)
+    expect(envelope.summary).not.toMatch(/saved|being built/)
+    // And why one stopped, or a plan is held, as the app says it.
+    expect(envelope.data.rails[2].stopped).toEqual({ rule: 'budget', reason: expect.stringMatching(/^Se agotó el tiempo/) })
+    expect(envelope.data.chains[0].heldReason).toBe('Specrails retuvo la cadena: The checks of #4 failed.')
   })
 
   it('detail adds the newest specs per column and each chain\'s Specs', async () => {
@@ -225,7 +243,7 @@ describe('specrails_overview(context)', () => {
       rails: [{ ref: 'spec:shop-api/4', standing: 'working' }], chains: [], git: { branch: 'main', dirty: true, worktrees: 0 },
     })
     expect(envelope.data.unavailable).toBeUndefined()
-    expect(envelope.summary).toBe('Shop API briefing: 1 specs, 1 on rails, branch main (uncommitted changes).')
+    expect(envelope.summary).toBe('Shop API briefing: 1 Specs, 1 on rails, branch main (uncommitted changes).')
     route(/^\/projects\/p1\/git$/, () => ({ status: 500, body: { error: 'boom' } }))
     expect((await overview({ action: 'context', project: 'shop-api' })).envelope.data.unavailable).toEqual(['git'])
   })

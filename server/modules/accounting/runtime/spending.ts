@@ -4,8 +4,8 @@ import {
   SPEND_CATEGORIES, buildCategoryBreakdown, categoryForSurface, isSpendCategory, surfacesForCategories,
   type CategoryBreakdownEntry, type SpendCategory, type SurfaceSpendAggregate,
 } from './spend-categories'
-
-type Period = '7d' | '30d' | '90d' | 'all' | 'custom'
+import { resolveRange, type Period } from './spend-periods'
+import { dayAt, projectSpentElsewhere, wholeDays, type ElsewhereSpending } from './spent-elsewhere'
 
 interface SpendingFilters {
   period?: Period
@@ -175,6 +175,11 @@ interface SpendingResponse {
   rangeTo: string
   /** Top mission conversations (agent ledger), present when the ledger was readable. */
   agentMissions?: AgentMissionSpending
+  /** What the person's other computers spent in this project in the same period, whole days. Everything else in here is of
+   *  this computer. Absent when nobody else spent anything; with `computers` empty, they only did in the period before. */
+  elsewhere?: ElsewhereSpending
+  /** Somebody else did, and it cannot be told with these filters (surface, status, ticket, minimum cost). */
+  elsewhereLeftOut?: true
 }
 
 interface InvocationsResponse {
@@ -229,78 +234,6 @@ function effectiveSurfaces(filters: SpendingFilters): SpendSurface[] | undefined
     surfaces = surfaces ? surfaces.filter((s) => fromCategory.includes(s)) : fromCategory
   }
   return surfaces
-}
-
-interface ResolvedRange {
-  from: string
-  to: string
-  prevFrom: string
-  prevTo: string
-}
-
-/**
- * A `<input type="date">` custom bound is a bare `YYYY-MM-DD` local calendar
- * day, but `started_at` is a full UTC ISO instant (HIGH-7). Comparing
- * `'2026-07-02T09:15:00.000Z' <= '2026-07-02'` is FALSE, so every row started
- * on the range's end date was silently dropped. Normalise a bare date to the
- * UTC instant of the user's local day boundary; a full ISO instant (with a
- * 'T') is a precise instant and is kept verbatim.
- *
- * `edge='start'` → local-day 00:00:00.000 (inclusive lower bound).
- * `edge='end'`   → local-day 23:59:59.999 (inclusive upper bound, so the whole
- * final day is included under buildWhere's `started_at <= ?`).
- */
-function normalizeCustomBound(raw: string, edge: 'start' | 'end', tzOffsetMinutes: number): string {
-  if (raw.includes('T')) return raw // precise instant — keep verbatim
-  const dayStartUtc = Date.parse(`${raw}T00:00:00Z`)
-  if (Number.isNaN(dayStartUtc)) return raw
-  // Shift the UTC-parsed day boundary back to the user's local wall clock: a
-  // user at +120min asking for 2026-07-02 means [2026-07-01T22:00Z, 2026-07-02T22:00Z).
-  const localStartUtc = dayStartUtc - tzOffsetMinutes * 60_000
-  if (edge === 'start') return new Date(localStartUtc).toISOString()
-  return new Date(localStartUtc + 86_400_000 - 1).toISOString()
-}
-
-function resolveRange(filters: SpendingFilters, now: Date = new Date()): ResolvedRange {
-  const period = filters.period ?? '30d'
-  const tzOffset = filters.tzOffsetMinutes ?? 0
-  // Only take the custom branch when BOTH dates parse — otherwise
-  // `new Date(NaN).toISOString()` throws a RangeError (surfaced as a 500).
-  // Unparseable custom dates fall through to the default 30d range below.
-  const customFromMs = filters.from ? new Date(filters.from).getTime() : NaN
-  const customToMs = filters.to ? new Date(filters.to).getTime() : NaN
-  if (period === 'custom' && !Number.isNaN(customFromMs) && !Number.isNaN(customToMs)) {
-    // HIGH-7: extend a bare-date 'to' to the end of its (local) day so rows
-    // started on the final day are not dropped; 'from' anchors to day start.
-    const fromBound = normalizeCustomBound(filters.from as string, 'start', tzOffset)
-    const toBound = normalizeCustomBound(filters.to as string, 'end', tzOffset)
-    const fromMs = new Date(fromBound).getTime()
-    const span = new Date(toBound).getTime() - fromMs
-    return {
-      from: fromBound,
-      to: toBound,
-      prevFrom: new Date(fromMs - span).toISOString(),
-      prevTo: fromBound,
-    }
-  }
-  if (period === 'all') {
-    return {
-      from: '1970-01-01T00:00:00Z',
-      to: now.toISOString(),
-      prevFrom: '1970-01-01T00:00:00Z',
-      prevTo: '1970-01-01T00:00:00Z',
-    }
-  }
-  const days = period === '7d' ? 7 : period === '90d' ? 90 : 30
-  const toMs = now.getTime()
-  const fromMs = toMs - days * 86_400_000
-  const prevFromMs = fromMs - days * 86_400_000
-  return {
-    from: new Date(fromMs).toISOString(),
-    to: new Date(toMs).toISOString(),
-    prevFrom: new Date(prevFromMs).toISOString(),
-    prevTo: new Date(fromMs).toISOString(),
-  }
 }
 
 function buildWhere(
@@ -716,7 +649,7 @@ export function getSpending(
     const entry = dayMap.get(day)
     if (!entry) continue
     entry.missionCostUsd += row.total_cost_usd ?? 0
-    entry.byCategory.missions += row.total_cost_usd ?? 0
+    entry.byCategory[categoryForSurface(row.surface)] += row.total_cost_usd ?? 0
     entry.totalCostUsd += row.total_cost_usd ?? 0
     if (row.total_cost_usd == null) entry.unpricedCount = (entry.unpricedCount ?? 0) + 1
   }
@@ -1015,6 +948,7 @@ export function getSpending(
     rangeFrom: range.from,
     rangeTo: range.to,
     ...(agentMissions ? { agentMissions } : {}),
+    ...projectSpentElsewhere(projectId, filters, wholeDays(range.from, range.to, tzOffset), wholeDays(range.prevFrom, range.prevTo, tzOffset), dayAt(Date.now(), tzOffset)),
   }
 }
 

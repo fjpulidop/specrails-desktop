@@ -2,7 +2,7 @@ import { beforeEach, describe, it, expect, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 
 import { AgentSubagentsCard, SUBAGENTS_AUTO_OPEN_MAX, _resetSubagentChoicesForTest } from '../AgentSubagentsCard'
-import { AgentBackgroundTurn, AgentDeferredChangeNotice, AgentSessionNotices, AgentTurnOriginLabel } from '../AgentSessionIndicators'
+import { AgentDeferredChangeNotice, AgentSessionNotices, AgentTurnOriginLabel } from '../AgentSessionIndicators'
 import type { AgentSubagent } from '../../lib/agent-api'
 
 const node = (over: Partial<AgentSubagent> = {}): AgentSubagent => ({
@@ -51,8 +51,17 @@ describe('AgentSubagentsCard', () => {
     fireEvent.click(screen.getByTestId('agent-subagents-summary'))
     expect(urls.filter((url) => url.endsWith('/cost'))).toEqual([])
     fireEvent.click(screen.getByRole('button', { name: 'Show activity of Bears as puppets' }))
-    await waitFor(() => expect(screen.getByTestId('agent-subagent-meta')).toHaveTextContent("254k tokens · 225 tool calls · ≈ $7.50 of the agent's cost"))
+    await waitFor(() => expect(screen.getByTestId('agent-subagent-meta')).toHaveTextContent("254k tokens · 225 tool calls · ≈ $7.50 of the agent’s cost"))
     expect(urls.filter((url) => url.endsWith('/api/agent/conversations/c1/cost'))).toHaveLength(1)
+  })
+
+  it('only tells of the ones of a mission that another computer has: nothing to stop or to launch again', () => {
+    render(<AgentSubagentsCard conversationId="c1" liveEvents={{}} subagents={[
+      node(), node({ subagentId: 'second', description: 'Write tests' }), node({ subagentId: 'gone', description: 'Lint', phase: 'interrupted', reason: 'restart', endedAt: new Date().toISOString() }),
+    ]} />)
+    expect(screen.getByText('Scan the repo')).toBeInTheDocument()
+    expect(screen.getByText('Lint')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /stop|again|relaunch/i })).toBeNull()
   })
 
   it('renders nothing without sub-agents', () => {
@@ -164,10 +173,18 @@ describe('AgentSubagentsCard', () => {
       subagents={[node(), node({ subagentId: 'sa-2', description: 'Second' })]} />)
     fireEvent.click(screen.getByRole('button', { name: 'Stop Second' }))
     expect(onStop).toHaveBeenLastCalledWith(['sa-2'])
-    fireEvent.click(screen.getByRole('button', { name: 'Stop all agents' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Stop all' }))
     expect(onStop).toHaveBeenLastCalledWith(undefined)
-    fireEvent.click(screen.getByRole('button', { name: 'Stop all agents' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Stop all' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not stop agents')
+  })
+
+  it('tells a command left in the background as what it is', () => {
+    const shell = (subagentId: string, more: Partial<AgentSubagent> = {}) => node({ subagentId, agentType: 'shell', description: 'npm test', ...more })
+    const { rerender } = render(<AgentSubagentsCard conversationId="c1" liveEvents={{}} subagents={[shell('one')]} />)
+    expect(screen.getByRole('region', { name: '1 command in the background' })).toHaveTextContent('1 working')
+    rerender(<AgentSubagentsCard conversationId="c1" liveEvents={{}} subagents={[shell('one'), shell('two'), node({ subagentId: 'agent' })]} />)
+    expect(screen.getByTestId('agent-subagents-summary')).toHaveTextContent('1 agent · 2 commands in the background')
   })
 
   it('offers relaunch for interrupted agents only', () => {
@@ -239,34 +256,16 @@ describe('sub-agent results', () => {
 })
 
 describe('session indicators', () => {
-  it('background turn shows a placeholder, then the streamed text', () => {
-    const { rerender } = render(<AgentBackgroundTurn turn={{ turnId: 'bg', origin: 'subagent', triggeredBy: [], text: '' }} />)
-    expect(screen.getByText('Agent is reviewing background results…')).toBeInTheDocument()
-    expect(screen.getByTestId('agent-turn-origin')).toHaveTextContent('Continued after background agents')
-    rerender(<AgentBackgroundTurn turn={{ turnId: 'bg', origin: 'system', triggeredBy: [], text: 'All three agents finished.' }} />)
-    expect(screen.getByText('All three agents finished.')).toBeInTheDocument()
-    expect(screen.getByTestId('agent-turn-origin')).toHaveTextContent('Continued after background work')
-  })
-
   it('origin label and deferred notice', async () => {
-    render(<AgentTurnOriginLabel origin="subagent" />)
+    const { rerender } = render(<AgentTurnOriginLabel origin="subagent" />)
+    expect(screen.getByTestId('agent-turn-origin')).toHaveTextContent('Continued after background agents')
+    rerender(<AgentTurnOriginLabel origin="system" />)
+    expect(screen.getByTestId('agent-turn-origin')).toHaveTextContent('Continued after background work')
     const onApplyNow = vi.fn().mockResolvedValue(undefined)
     render(<AgentDeferredChangeNotice onApplyNow={onApplyNow} />)
     expect(screen.getByTestId('agent-deferred-change')).toHaveTextContent('Settings change will apply when background agents finish.')
     fireEvent.click(screen.getByRole('button', { name: 'Stop agents and apply now' }))
     await waitFor(() => expect(onApplyNow).toHaveBeenCalledTimes(1))
-  })
-})
-
-describe('AgentActivityChip with sub-agents', () => {
-  it('names the launched sub-agent on agent-spawn tools only', async () => {
-    const { AgentActivityChip } = await import('../AgentActivityChip')
-    const { rerender } = render(<AgentActivityChip tool="Agent" agentDescription="Scan the repo" />)
-    expect(screen.getByText('Agent · Scan the repo')).toBeInTheDocument()
-    rerender(<AgentActivityChip tool="spawnAgent" agentDescription={null} />)
-    expect(await screen.findByText('Agent')).toBeInTheDocument()
-    rerender(<AgentActivityChip tool="Read" agentDescription="Scan the repo" />)
-    expect(await screen.findByText('Reading')).toBeInTheDocument()
   })
 })
 

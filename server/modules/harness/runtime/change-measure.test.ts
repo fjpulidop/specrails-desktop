@@ -3,7 +3,7 @@ import fs from 'fs'
 import os from 'os'
 import path from 'path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { changesBetween, effectiveBase, isTestPath, measureChange, snapshotTree } from './change-measure'
+import { changesBetween, effectiveBase, isTestPath, linesChanged, measureChange, snapshotTree } from './change-measure'
 
 let repo: string
 let base: string
@@ -49,6 +49,17 @@ describe('measuring what the work changed', () => {
     expect(changesBetween(repo, first)).toEqual([])
     write('src/export.ts', 'two\n'); write('src/export.test.ts', '// test\n'); fs.rmSync(path.join(repo, 'src/list.ts'))
     expect(changesBetween(repo, first)).toEqual([{ path: 'src/export.test.ts', status: 'added' }, { path: 'src/export.ts', status: 'modified' }, { path: 'src/list.ts', status: 'deleted' }])
+  })
+
+  it('says where a file moved, in the lines it had before', () => {
+    const file = (...changed: Array<[number, string]>): string => Array.from({ length: 30 }, (_, index) => changed.find(([line]) => line === index + 1)?.[1] ?? `line ${index + 1}\n`).join('')
+    write('src/export.ts', file())
+    const first = snapshotTree(repo)
+    expect(linesChanged(repo, first, first, 'src/export.ts')).toEqual([])
+    // One line is another, two are gone, and something was put in after the twentieth.
+    write('src/export.ts', file([4, 'other\n'], [10, ''], [11, ''], [20, 'line 20\nnew\nnew too\n']))
+    expect(linesChanged(repo, first, snapshotTree(repo), 'src/export.ts')).toEqual([[4, 4], [10, 11], [20, 20]])
+    expect(linesChanged(repo, first, snapshotTree(repo), 'src/list.ts')).toEqual([])
   })
 
   it('recognises tests across the usual conventions', () => {

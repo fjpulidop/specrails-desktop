@@ -68,7 +68,7 @@
     "contextWindowHint": "与服务器的上下文大小保持一致（n_ctx / num_ctx）。用于在窗口填满前压缩旧的工具结果。默认 32768。",
     "maxOutput": "每轮输出预算（token）",
     "maxOutputHint": "单个工具轮次的 max_tokens；被截断的轮次会以两倍预算重试一次。它计入上下文窗口，因此始终受剩余空间限制——若模型会私下思考（thinking 会消耗该预算），请调高。默认 8192。",
-    "reasoningEffortRailHint": "关闭时，此引擎在 rail 标题栏中不会显示推理强度选择器。",
+    "reasoningEffortRailHint": "关闭时，此引擎在 Rail 标题栏中不会显示推理强度选择器。",
     "presetTitle": "快速设置",
     "presetSmallModel": "小模型推荐",
     "presetSmallModelApplied": "已应用小模型预设",
@@ -83,7 +83,8 @@
     "collapse": "隐藏设置",
     "overflow": "更多操作",
     "addLocalHero": "添加本地引擎",
-    "emptyLocalPitch": "还没有本地引擎。将应用指向一个 OpenAI 兼容端点，即可在你自己的硬件上运行代理——成本由你掌控，数据不出你的网络。"
+    "emptyLocalPitch": "还没有本地引擎。将应用指向一个 OpenAI 兼容端点，即可在你自己的硬件上运行代理：成本由你掌控，代理读取的内容只会发送给你的引擎。",
+    "emptyLocalPitchCloud": "如果项目在云端配置档中，它的任务也会加密后存入 Specrails Cloud。"
   },
   "cliNames": {
     "claude": "Claude",
@@ -93,7 +94,7 @@
   },
   "verification": {
     "title": "验证命令",
-    "hint": "可选。每次验证都会在 Spec 的检出副本中运行这些命令；由更改导致的失败会阻止交付。列表留空时，Specrails 使用在仓库中找到的检查，否则使用代理提出的检查。",
+    "hint": "可选。每次验证都会在 Spec 的工作副本中运行这些命令；由更改导致的失败会阻止交付。列表留空时，Specrails 使用在仓库中找到的检查，否则使用代理提出的检查。",
     "detect": "检测项目检查",
     "detecting": "检测中…",
     "detected": "已根据此项目已定义的检查填写。",
@@ -112,7 +113,7 @@
   },
   "setup": {
     "title": "环境准备命令",
-    "hint": "Core 在每次验证之前于仓库检出目录中运行的幂等命令（例如 `npx playwright install chromium`）。",
+    "hint": "Core 在每次验证之前于仓库的工作副本中运行的幂等命令（例如 `npx playwright install chromium`）。",
     "add": "添加准备命令",
     "invalidLine": "准备命令为空或引号未闭合：{{line}}",
     "repository": "仓库",
@@ -121,7 +122,18 @@
     "remove": "移除",
     "moveUp": "上移准备命令",
     "moveDown": "下移准备命令",
-    "empty": "没有准备命令。验证将直接在检出目录中运行。"
+    "empty": "没有准备命令。验证将直接在工作副本中运行。"
+  },
+  "waiting": {
+    "title": "来自{{from}}的新命令",
+    "body": "就是下面这些。在你接受之前，它们不会在这台电脑上运行。请先阅读：这里的内容会以你的权限运行。",
+    "inUse": "在此之前，这里运行的是",
+    "inUseNone": "在此之前，这里不运行该项目的任何命令。",
+    "accept": "接受新命令",
+    "keep": "保留这里正在用的",
+    "changed": "你阅读期间内容有变化。现在等待接受的是这些。",
+    "phone": "手机",
+    "anotherComputer": "另一台电脑"
   },
   "unsavedChanges": "未保存的更改"
 }

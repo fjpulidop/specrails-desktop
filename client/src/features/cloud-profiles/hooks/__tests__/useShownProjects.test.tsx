@@ -62,8 +62,20 @@ describe('the open project and the chosen profile', () => {
     expect(desktop.value.setActiveProjectId).toHaveBeenLastCalledWith('blog')
   })
   it('leaves Home alone', () => {
-    const view = follow(cloud({ active: 'local' }), null)
+    const view = follow(cloud({ active: 'local' }), 'blog')
+    view.open(null)
     view.choose(cloud({ active: 'work' }))
+    expect(desktop.value.setActiveProjectId).not.toHaveBeenCalled()
+  })
+  it('a start with none open opens one of the profile, or says that there is none before the app looks for one', () => {
+    follow(cloud({ active: 'work' }), null)
+    expect(desktop.value.setActiveProjectId.mock.calls).toEqual([['shop']])
+    desktop.value.setActiveProjectId.mockClear()
+    follow(cloud({ active: 'empty' }), null)
+    expect(desktop.value.setActiveProjectId.mock.calls).toEqual([[null]])
+  })
+  it('with all of them shown, a start is of the app', () => {
+    follow(cloud({ active: 'all' }), null)
     expect(desktop.value.setActiveProjectId).not.toHaveBeenCalled()
   })
   it('the profile follows a project opened from somewhere else, or moved to one', async () => {

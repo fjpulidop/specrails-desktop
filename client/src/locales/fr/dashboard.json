@@ -1,10 +1,10 @@
 {
   "toasts": {
-    "onReviewCannotMoveToRail": "Cette spec attend une revue de PR — résolvez d'abord la décision de la PR"
+    "cardFollowsSpec": "Cette carte suit sa Spec : elle ne peut pas être déplacée ici."
   },
   "rail": {},
   "errors": {
-    "deleteFailed": "Impossible de supprimer la spec"
+    "deleteFailed": "Impossible de supprimer la Spec"
   },
   "board": {
     "pageTitle": "{{project}} : tableau",

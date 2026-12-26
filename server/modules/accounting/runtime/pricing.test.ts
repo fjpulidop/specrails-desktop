@@ -4,6 +4,9 @@ import { PRICING, estimateCostUsd, resolvePriceEntry } from './pricing'
 // behind-adapter test cases below.
 import '../../../providers'
 
+/** A run of a single request with this prompt (cached tokens included). */
+const oneRequest = (prompt: number) => ({ prompt_range: { first: prompt, largest: prompt } })
+
 describe('pricing.PRICING — table sanity', () => {
   it('has at least one codex entry', () => {
     const codexKeys = Object.keys(PRICING).filter((k) => k.startsWith('codex:'))
@@ -146,14 +149,14 @@ describe('estimateCostUsd', () => {
     // Cached input is a subset of tokens_in: Astra 100k of 200k cached at $1.00.
     expect(estimateCostUsd('codex', 'gpt-6-astra', { tokens_in: 200_000, tokens_cache_read: 100_000 })).toBeCloseTo(1.0 + 0.1, 6)
     expect(estimateCostUsd('codex', 'gpt-6.3-astra', { tokens_in: 200_000, tokens_cache_read: 200_000 })).toBeCloseTo(0.08, 6)
-    expect(estimateCostUsd('codex', 'gpt-6.3-astra', { tokens_in: 300_000, tokens_out: 100_000 })).toBeCloseTo(4.8 + 6, 6)
+    expect(estimateCostUsd('codex', 'gpt-6.3-astra', { tokens_in: 300_000, tokens_out: 100_000, ...oneRequest(300_000) })).toBeCloseTo(4.8 + 6, 6)
     expect(estimateCostUsd('codex', 'gpt-6-sol', { tokens_in: 200_000, tokens_cache_read: 200_000 })).toBeCloseTo(0.04, 6)
   })
 
   it('re-rates the whole Codex request above the 272K long-context threshold', () => {
-    expect(estimateCostUsd('codex', 'gpt-6.1-sol', { tokens_in: 272_000, tokens_out: 100_000 })).toBeCloseTo(0.544 + 1.0, 6)
-    expect(estimateCostUsd('codex', 'gpt-6.1-sol', { tokens_in: 272_001, tokens_out: 100_000 })).toBeCloseTo(272_001 * 4 / 1e6 + 1.5, 6)
-    expect(estimateCostUsd('codex', 'gpt-6-luna', { tokens_in: 300_000, tokens_cache_read: 100_000, tokens_out: 100_000 })).toBeCloseTo(0.04 + 0.002 + 0.075, 6)
+    expect(estimateCostUsd('codex', 'gpt-6.1-sol', { tokens_in: 272_000, tokens_out: 100_000, ...oneRequest(272_000) })).toBeCloseTo(0.544 + 1.0, 6)
+    expect(estimateCostUsd('codex', 'gpt-6.1-sol', { tokens_in: 272_001, tokens_out: 100_000, ...oneRequest(272_001) })).toBeCloseTo(272_001 * 4 / 1e6 + 1.5, 6)
+    expect(estimateCostUsd('codex', 'gpt-6-luna', { tokens_in: 300_000, tokens_cache_read: 100_000, tokens_out: 100_000, ...oneRequest(300_000) })).toBeCloseTo(0.04 + 0.002 + 0.075, 6)
   })
 
   it('returns null when model is null', () => {
@@ -182,26 +185,60 @@ describe('estimateCostUsd', () => {
     const tokens_cache_read = 500_000 // subset of tokens_in under default semantics
     for (const [key, entry] of Object.entries(PRICING)) {
       const [providerId, model] = key.split(':')
-      const cost = estimateCostUsd(providerId!, model!, { tokens_in, tokens_out, tokens_cache_read })
       // Mirror estimateCostUsd's own branching so the property holds across the
-      // three semantics now in the table: default OpenAI/Google (input includes
-      // cache reads), claude (input billed as-is, inputIncludesCacheReads:false),
-      // and Gemini Pro long-context (whole-request re-rate above the threshold).
-      const rates =
-        entry.longContext && tokens_in > entry.longContext.thresholdTokens
-          ? entry.longContext
-          : entry
+      // semantics in the table: default OpenAI/Google (input includes cache
+      // reads), claude (input billed as-is, inputIncludesCacheReads:false), and
+      // the long-context tier of the entries that have one (a single request).
       const freshInput =
         entry.inputIncludesCacheReads === false
           ? tokens_in
           : Math.max(0, tokens_in - tokens_cache_read)
-      const expected =
-        (freshInput * rates.inputPer1M +
-          tokens_out * rates.outputPer1M +
-          tokens_cache_read * rates.cacheReadPer1M) /
-        1_000_000
-      expect(cost, key).toBeCloseTo(expected, 6)
+      for (const rates of entry.longContext ? [entry, entry.longContext] : [entry]) {
+        const cost = estimateCostUsd(providerId!, model!, { tokens_in, tokens_out, tokens_cache_read, ...(rates === entry ? {} : oneRequest(tokens_in)) })
+        const expected =
+          (freshInput * rates.inputPer1M +
+            tokens_out * rates.outputPer1M +
+            tokens_cache_read * rates.cacheReadPer1M) /
+          1_000_000
+        expect(cost, key).toBeCloseTo(expected, 6)
+      }
     }
+  })
+})
+
+describe('estimateCostUsd — a run of many requests', () => {
+  // Recorded Codex turns (gpt-6.2-sol, codex-cli 0.177.4): what their requests add up to, and the first and the largest prompt.
+  const recorded = [
+    { turn: 'a build, 60 requests', tokens_in: 4_087_850, tokens_cache_read: 4_008_752, tokens_out: 31_265, prompt_range: { first: 16_615, largest: 89_855 }, usd: 0.871721 },
+    { turn: 'a correction in a thread that was open, 10 requests', tokens_in: 593_131, tokens_cache_read: 583_068, tokens_out: 2_945, prompt_range: { first: 53_226, largest: 62_912 }, usd: 0.107883 },
+    { turn: 'a review, 10 requests', tokens_in: 497_321, tokens_cache_read: 448_583, tokens_out: 5_042, prompt_range: { first: 31_435, largest: 59_975 }, usd: 0.192754 },
+  ]
+
+  it.each(recorded)('prices $turn at the standard rates: together they pass 272K, none of them does', (run) => {
+    // Fresh input at $2, cached at $0.10 and output at $10 per 1M.
+    expect(estimateCostUsd('codex', 'gpt-6.2-sol', run)).toBeCloseTo(run.usd, 6)
+  })
+
+  it('never takes the sums for the size of a request when that is not known', () => {
+    const usage = { tokens_in: 4_087_850, tokens_cache_read: 4_008_752, tokens_out: 31_265 }
+    expect(estimateCostUsd('codex', 'gpt-6.2-sol', usage)).toBeCloseTo(0.871721, 6)
+    expect(estimateCostUsd('gemini', 'gemini-2.5-pro', { tokens_in: 900_000 })).toBeCloseTo(900_000 * 1.25 / 1e6, 6)
+    expect(estimateCostUsd('claude', 'haiku', { tokens_in: 10, tokens_cache_read: 900_000 })).toBeCloseTo(0.000001 + 0.009, 6)
+  })
+
+  it('prices the whole run at the long tier when it started past the threshold', () => {
+    const usage = { tokens_in: 3_000_000, tokens_cache_read: 2_900_000, tokens_out: 10_000 }
+    expect(estimateCostUsd('codex', 'gpt-6.2-sol', { ...usage, prompt_range: { first: 280_000, largest: 320_000 } })).toBeCloseTo(0.4 + 0.58 + 0.15, 6)
+  })
+
+  it('charges the run that crosses the threshold for the part of its growth past it, with no jump at the line', () => {
+    const usage = { tokens_in: 3_000_000, tokens_cache_read: 2_900_000, tokens_out: 10_000 }
+    const upTo = (largest: number) => estimateCostUsd('codex', 'gpt-6.2-sol', { ...usage, prompt_range: { first: 172_000, largest } })!
+    const standard = 0.2 + 0.29 + 0.1, long = 0.4 + 0.58 + 0.15
+    expect(upTo(272_000)).toBeCloseTo(standard, 6)
+    expect(upTo(272_001)).toBeCloseTo(standard, 4)
+    expect(upTo(372_000)).toBeCloseTo((standard + long) / 2, 6)
+    expect(upTo(472_000)).toBeCloseTo(standard + (long - standard) * 2 / 3, 6)
   })
 })
 
@@ -272,13 +309,13 @@ describe('estimateCostUsd — claude cache-write tier + Anthropic usage semantic
     expect(estimateCostUsd('claude', 'fable', { tokens_cache_create: 1_000_000 })).toBeCloseTo(10, 6)
   })
 
-  it('bills Haiku 5.5 at the >100K-prompt tier, counting cached prompt tokens toward the threshold', () => {
+  it('bills a Haiku 5.5 request at the >100K-prompt tier, cache writes included', () => {
     // 100K prompt exactly: base tier 0.10 / 0.50.
-    expect(estimateCostUsd('claude', 'haiku', { tokens_in: 100_000, tokens_out: 100_000 })).toBeCloseTo(0.01 + 0.05, 6)
+    expect(estimateCostUsd('claude', 'haiku', { tokens_in: 100_000, tokens_out: 100_000, ...oneRequest(100_000) })).toBeCloseTo(0.01 + 0.05, 6)
     // tokens_in alone is small, but input + cache read + cache write = 110K > 100K
     // => whole request at 0.50 in / 2.50 out / 0.05 read / 0.625 write.
     const cost = estimateCostUsd('claude', 'claude-haiku-5-5', {
-      tokens_in: 10_000, tokens_out: 10_000, tokens_cache_read: 90_000, tokens_cache_create: 10_000,
+      tokens_in: 10_000, tokens_out: 10_000, tokens_cache_read: 90_000, tokens_cache_create: 10_000, ...oneRequest(110_000),
     })
     expect(cost).toBeCloseTo(0.005 + 0.025 + 0.0045 + 0.00625, 6)
   })
@@ -286,13 +323,13 @@ describe('estimateCostUsd — claude cache-write tier + Anthropic usage semantic
 
 describe('estimateCostUsd — Gemini Pro long-context threshold tier (LOW-5)', () => {
   it('uses base rates at/below the 200k threshold', () => {
-    const cost = estimateCostUsd('gemini', 'gemini-3.1-pro-preview', { tokens_in: 200_000 })
+    const cost = estimateCostUsd('gemini', 'gemini-3.1-pro-preview', { tokens_in: 200_000, ...oneRequest(200_000) })
     // base input 2.00 → 200k * 2.00 / 1M = 0.40
     expect(cost).toBeCloseTo(0.4, 6)
   })
 
   it('re-rates the WHOLE request at long-context rates above the threshold', () => {
-    const cost = estimateCostUsd('gemini', 'gemini-3.1-pro-preview', { tokens_in: 200_001 })
+    const cost = estimateCostUsd('gemini', 'gemini-3.1-pro-preview', { tokens_in: 200_001, ...oneRequest(200_001) })
     // 200_001 > 200k → longContext input 4.00 over the ENTIRE prompt (not just the excess)
     expect(cost).toBeCloseTo((200_001 * 4.0) / 1_000_000, 6)
   })
@@ -302,6 +339,7 @@ describe('estimateCostUsd — Gemini Pro long-context threshold tier (LOW-5)', (
       tokens_in: 500_000,
       tokens_out: 100_000,
       tokens_cache_read: 100_000,
+      ...oneRequest(500_000),
     })
     // >200k → longContext: input 4.00 / output 18.00 / cache_read 0.40
     // fresh input = 500k - 100k = 400k (default gemini semantics)
@@ -310,7 +348,7 @@ describe('estimateCostUsd — Gemini Pro long-context threshold tier (LOW-5)', (
   })
 
   it('flat (non-long-context) gemini models never switch tiers', () => {
-    const cost = estimateCostUsd('gemini', 'gemini-3.5-flash', { tokens_in: 5_000_000 })
+    const cost = estimateCostUsd('gemini', 'gemini-3.5-flash', { tokens_in: 5_000_000, ...oneRequest(5_000_000) })
     // no longContext entry → base input 1.50 regardless of size
     expect(cost).toBeCloseTo((5_000_000 * 1.5) / 1_000_000, 6)
   })
@@ -325,15 +363,21 @@ describe('Opus 5.6 and 5.5 pricing', () => {
   })
 })
 
-describe('estimateCostUsd — longest-TTL cache-write ceiling (cost attribution)', () => {
+describe('estimateCostUsd — ceiling (cost attribution)', () => {
   const turn = { tokens_in: 12, tokens_out: 1588, tokens_cache_read: 732633, tokens_cache_create: 185202 }
   it('prices Anthropic cache writes at the 1-hour tier (2x input), matching a Core turn Claude Code reported', () => {
     // Reported by the claude CLI for this Opus 5.5 turn: $1.6599506.
-    expect(estimateCostUsd('claude', 'claude-opus-5-5', turn, { cacheWrites: 'longest-ttl' })).toBeCloseTo(1.6599506, 7)
+    expect(estimateCostUsd('claude', 'claude-opus-5-5', turn, { ceiling: true })).toBeCloseTo(1.6599506, 7)
     expect(estimateCostUsd('claude', 'claude-opus-5-5', turn)).toBeCloseTo(1.1043446, 7)
   })
   it('leaves providers without a cache-write tier unchanged', () => {
     const usage = { tokens_in: 1000, tokens_out: 100, tokens_cache_read: 400, tokens_cache_create: 50 }
-    expect(estimateCostUsd('codex', 'gpt-6.1-sol', usage, { cacheWrites: 'longest-ttl' })).toBe(estimateCostUsd('codex', 'gpt-6.1-sol', usage))
+    expect(estimateCostUsd('codex', 'gpt-6.1-sol', usage, { ceiling: true })).toBe(estimateCostUsd('codex', 'gpt-6.1-sol', usage))
+  })
+  it('takes the long-context tier when the sums pass its threshold, cached tokens included: some request may have', () => {
+    const usage = { tokens_in: 10_000, tokens_out: 10_000, tokens_cache_read: 90_000, tokens_cache_create: 10_000 }
+    // 110K in all: 0.50 in / 2.50 out / 0.05 read, and writes at twice the input rate.
+    expect(estimateCostUsd('claude', 'haiku', usage, { ceiling: true })).toBeCloseTo(0.005 + 0.025 + 0.0045 + 0.01, 6)
+    expect(estimateCostUsd('claude', 'haiku', { ...usage, tokens_cache_read: 80_000 }, { ceiling: true })).toBeCloseTo(0.001 + 0.005 + 0.0008 + 0.002, 6)
   })
 })

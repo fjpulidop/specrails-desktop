@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import userEvent from '@testing-library/user-event'
-import { render, screen, waitFor, within } from '../../../../../test-utils'
+import { act, render, screen, waitFor, within } from '../../../../../test-utils'
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 const flags = vi.hoisted(() => ({ enabled: true }))
@@ -10,6 +10,7 @@ vi.mock('../../../../../lib/feature-flags', async (importOriginal) => ({
 }))
 
 import { toast } from 'sonner'
+import { cloudStore } from '../../../../cloud-profiles/lib/cloud-store'
 import { ProviderConnectionsCard } from '../ProviderConnectionsCard'
 import { formatContextWindow } from '../LocalEngineCard'
 import { modelsForProvider, resetDynamicModelCatalogs } from '../../../../providers/lib/provider-models'
@@ -240,6 +241,11 @@ describe('ProviderConnectionsCard', () => {
     render(<ProviderConnectionsCard />)
     const empty = await screen.findByTestId('local-empty')
     expect(empty).toHaveTextContent(/No local engine yet/)
+    // Of the cloud only where there is one.
+    expect(empty).not.toHaveTextContent('Cloud')
+    act(() => { cloudStore.apply({ enabled: true }) })
+    expect(empty).toHaveTextContent('goes only to your engine. The missions of a project in a cloud profile also go to Specrails Cloud, encrypted.')
+    act(() => { cloudStore.apply({ enabled: false }) })
     await user.click(within(empty).getByRole('button', { name: 'Add local engine' }))
     expect(screen.queryByTestId('local-empty')).toBeNull()
     expect(screen.getByTestId('connection-row-local')).toHaveAttribute('data-expanded', 'true')

@@ -10,6 +10,7 @@ import { openBudgetPanel } from '../../../lib/app-settings-events'
 import { OPEN_INBOX_EVENT } from '../../../lib/inbox-events'
 import { requestOpenMission } from '../../../lib/mission-events'
 import { INBOX_PARAM, PLACE_PUSH_STATE } from '../../../lib/places'
+import { useComputersLeft } from '../../cloud-profiles/hooks/useLastSeen'
 import { fetchInbox, retryInboxJira } from '../lib/inbox-api'
 import {
   doneDismissal, groupByProject, inboxItemKey, inboxTarget, isDismissed, isUnseen, markSeen, markUnseen, nextSnoozeExpiry, readDismissals,
@@ -21,8 +22,8 @@ import { useAttentionPrefs } from '../../../hooks/useAttentionPrefs'
 import { createDockBadge, type DockBadge } from '../../../lib/attention/dock-badge'
 import { notifyError } from '../../../lib/notify-error'
 
-/** WS events that can change what needs the person (a Spec, a chain, the Jira outbox, the spending, a mission card); any of them nudges a refetch. */
-const NUDGE_TYPES = new Set(['spec_record_updated', 'spec_chain_updated', 'jira.outbox_changed', 'spending.invalidated', 'agent_network_wait'])
+/** WS events that can change what needs the person (a Spec, its card in the trash or back from it, a chain, a project that is gone, the Jira outbox, the spending, a mission card); any of them nudges a refetch. */
+const NUDGE_TYPES = new Set(['spec_record_updated', 'ticket_deleted', 'ticket_created', 'spec_chain_updated', 'desktop.project_removed', 'jira.outbox_changed', 'spending.invalidated', 'agent_network_wait'])
 const NUDGE_DEBOUNCE_MS = 400
 const POLL_MS = 60_000
 
@@ -122,7 +123,9 @@ export function InboxProvider({ children, dockBadge: injectedBadge }: { children
     }
   }, [])
 
-  useEffect(() => { void refresh() }, [refresh])
+  // Also when a computer leaves the account: what it was asking is asked here from then on.
+  const left = useComputersLeft()
+  useEffect(() => { void refresh() }, [refresh, left])
   useEffect(() => { if (isOpen) void refresh() }, [isOpen, refresh])
 
   // Refresh on the events that change attention (any project: the inbox is app-wide), debounced.

@@ -47,10 +47,20 @@ webview keeps working without a reload:
 When the breaker refuses, or a relaunch fails (port still busy, spawn error),
 the marker is rewritten with `outcome: "stopped"`, `specrails:backend-unavailable`
 is emitted and a native dialog explains it with **Try again** (resets the
-breaker and launches) and **Close**. Quit/restart take the `spawn_lock` after
+breaker and launches) and **Close**. It speaks the language of the app: the
+window gives its words with `set_server_stopped_texts` when it opens and when
+the language changes (`client/src/hooks/useHostTexts.tsx`), and until then they
+are English. Quit/restart take the `spawn_lock` after
 setting `stopping`, so a relaunch in flight is either finished (and then
 stopped) or refused; on Windows the identity check tracks the creation time of
 the current generation.
+
+What the host says before there is any window (the port is taken, the server could
+not start), or when a restart is delayed, is in the language the app was last in:
+the window gives it with `set_host_language`, and the host keeps it in its own
+configuration folder (`app_config_dir`, file `language`). The first time it is in
+the system's. Its words are the window's (`startDialog` in the `diagnostics`
+namespace), compiled into the host (`src-tauri/src/host_words.rs`).
 
 ## Host files
 

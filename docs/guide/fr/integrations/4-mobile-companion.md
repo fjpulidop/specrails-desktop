@@ -2,6 +2,8 @@
 
 Specrails Companion est l'app pour téléphone et tablette de votre Specrails Desktop. Depuis elle, vous suivez et orientez des missions, définissez et enregistrez des Specs, les construisez en direct ou les lancez sur un rail, répondez à ce qui vous attend et surveillez votre dépense. C'est une télécommande pour votre propre Desktop : le travail tourne toujours sur votre ordinateur.
 
+Cette page explique comment l'appairer avec un ordinateur. Vous pouvez aussi [vous connecter par le cloud](../cloud/4-phone-and-notices.md) : il n'y a rien à appairer, l'app lit vos projets même quand tous les ordinateurs sont éteints, et elle vous dit ce qui vous attend même fermée.
+
 ## Avant de commencer
 
 - **Utilisez le dernier Specrails Desktop.** L'app a besoin d'un Desktop récent. Avec une version plus ancienne, elle affiche **Mettez à jour Specrails Desktop** : mettez Desktop à jour (**Paramètres ▸ Mises à jour**), puis vérifiez à nouveau.
@@ -16,9 +18,9 @@ L'appairage se fait avec deux QR codes, sans rien taper :
 2. Dans l'app sur votre téléphone, choisissez **Connecter à Desktop** et scannez-le. Le téléphone affiche alors son propre QR code.
 3. Sur Desktop, appuyez sur **Scanner le code du téléphone** et présentez le téléphone à la caméra de votre ordinateur. Desktop affiche **✓ Appairé**.
 
-Si une caméra ne fonctionne pas, appairez avec un code. Sur Desktop, choisissez **Appairer avec un code** : un code de 8 caractères apparaît, valable trois minutes et une seule fois. Sur le téléphone, choisissez **Associer avec un code** et saisissez-le. Les deux écrans affichent alors le même nombre à 4 chiffres : vérifiez qu'ils correspondent et appuyez sur **Appairer** sur Desktop. Si le nombre affiché sur Desktop n'est pas celui de votre téléphone, appuyez sur **Refuser**. Sous Windows, autorisez Specrails sur les réseaux privés si le pare-feu le demande.
+Si une caméra ne fonctionne pas, appairez avec un code. Sur Desktop, choisissez **Appairer avec un code** : un code de 8 caractères apparaît, valable trois minutes et une seule fois. Sur le téléphone, choisissez **Appairer avec un code** et saisissez-le. Les deux écrans affichent alors le même nombre à 4 chiffres : vérifiez qu'ils correspondent et appuyez sur **Appairer** sur Desktop. Si le nombre affiché sur Desktop n'est pas celui de votre téléphone, appuyez sur **Refuser**. Sous Windows, autorisez Specrails sur les réseaux privés si le pare-feu le demande.
 
-Vous pouvez appairer un même téléphone avec plusieurs Desktop, par exemple le Mac du bureau et celui de la maison. Dans l'app, **Paramètres ▸ Desktops appairés** les liste, et le titre de l'accueil passe de l'un à l'autre.
+Vous pouvez appairer un même téléphone avec plusieurs Desktop, par exemple le Mac du bureau et celui de la maison. Dans l'app, **Paramètres ▸ Desktops appairés** les liste : touchez l'un d'eux pour y passer.
 
 ## Se repérer dans l'app
 
@@ -33,7 +35,7 @@ Vous pouvez appairer un même téléphone avec plusieurs Desktop, par exemple le
 
 Dans une mission, vous pouvez :
 
-- voir la réponse pendant que l'agent l'écrit, et ce qu'il fait pendant ce temps : au-dessus de la zone de message, la première pastille est la Spec de la mission (où elle en est et ce qu'il reste), et d'autres ouvrent son plan et ses agents ;
+- voir la réponse pendant que l'agent l'écrit, et ce qu'il fait pendant ce temps : au-dessus de la zone de message, le premier bouton est la Spec de la mission (où elle en est et ce qu'il reste), et d'autres ouvrent son plan et ses agents ;
 - envoyer un message pendant qu'il travaille : il attend sous **En file pour le prochain tour**, où vous pouvez le modifier, **Orienter maintenant** ou le retirer. Sans connexion, il part tout seul dès qu'elle revient ;
 - joindre une photo ou un fichier avec **+** ;
 - voir les apps lancées par l'agent, avec l'adresse pour les ouvrir sur votre réseau.
@@ -42,10 +44,10 @@ Sous chaque réponse de l'agent, vous avez **Copier** et **Dériver d'ici**. Une
 
 ### Une Spec
 
-L'écran de la Spec s'ouvre depuis la pastille du chat, depuis le tableau ou depuis les rails. Il fait ce que fait le panneau Spec sur Desktop :
+L'écran de la Spec s'ouvre depuis son bouton dans le chat, depuis le tableau ou depuis les rails. Il fait ce que fait le panneau Spec sur Desktop :
 
-- **Tant que c'est un Intent** : le corriger, accepter ses critères, répondre à ses questions ou les déléguer, le vérifier avec un lecteur neuf et l'enregistrer comme Spec. Un texte qui contient un chemin de votre ordinateur ne peut pas être modifié sur le téléphone : changez-le sur Desktop.
-- **Enregistrée** : la construire en direct, ou la lancer sur un rail avec sa limite.
+- **Tant que c'est un Intent** : le lire, répondre à ce qu'il vous revient de décider, changer ce que vous voulez et dire oui une seule fois : **Construire maintenant**, **Le laisser se construire seul** ou **Enregistrer seulement**. Un texte qui contient un chemin de votre ordinateur ne peut pas être modifié sur le téléphone : changez-le sur Desktop.
+- **Enregistrée** : la construire maintenant, ou la laisser se construire seule avec sa limite.
 - **En construction** : chaque critère avec sa preuve, ce qu'il reste avant la livraison, la dernière vérification, la revue, les décisions, les règles et ce qu'a fait le superviseur. Chaque chose qui vous attend est une carte avec sa décision.
 - **Livrée** : si GitHub accepte maintenant sa pull request, dans une ligne fixée en bas de l'écran pendant que la Spec défile, avec **Fusionner** ; quand son agent peut corriger ce qui bloque, **Résoudre les conflits**, **Corriger les vérifications** ou **Mettre à jour**. Voir [la fusion](../building/3-verification-review-and-delivery.md#merging).
 
@@ -53,7 +55,7 @@ Les règles de **La machine** et de **Ce que seule une personne possède** s'aff
 
 ### Tableau, rails et chaînes
 
-La barre du bas d'une mission bascule entre le chat, **Tableau** et **Analytics**. Sur **Tableau**, chaque carte montre l'état de sa Spec. **Rails** liste les Specs que l'agent construit seul, avec le temps et la dépense face à leur limite. Les chaînes s'affichent au-dessus : lancez-en une en choisissant qui construit ses Specs et une limite pour toutes, **Mettre en pause**, **Relancer** et, une fois terminée, **Fusionner**. Ordonner, renommer et dissoudre une chaîne se fait sur Desktop.
+La barre du bas d'une mission bascule entre le chat, **Tableau** et **Statistiques**. Sur **Tableau**, chaque carte montre l'état de sa Spec. **Rails** liste les Specs que l'agent construit seul, avec le temps et la dépense face à leur limite. Les chaînes s'affichent au-dessus : lancez-en une en choisissant qui construit ses Specs et une limite pour toutes, **Mettre en pause**, **Relancer** et, une fois terminée, **Fusionner**. Ordonner, renommer et dissoudre une chaîne se fait sur Desktop.
 
 ### Votre décision est attendue
 
@@ -63,7 +65,7 @@ La barre du bas d'une mission bascule entre le chat, **Tableau** et **Analytics*
 
 Le menu **…** d'un projet ouvre ses paramètres, **Code** (les fichiers du projet) et **Corbeille**. **Corbeille** garde les missions et les Specs supprimées ; **Restaurer** en récupère une. La suppression définitive se fait sur Desktop.
 
-**Analytics** montre la dépense d'IA, sa tendance et les tokens, sur 7, 30 ou 90 jours et par fournisseur.
+**Statistiques** montre la dépense d'IA, sa tendance et les tokens, sur 7, 30 ou 90 jours et par fournisseur.
 
 ### Tablettes
 
@@ -71,23 +73,25 @@ Sur un grand écran, les missions affichent la liste à côté de la conversatio
 
 ### Clair ou sombre
 
-**Paramètres ▸ Apparence ▸ Thème** dans l'app propose **Système**, **Clair** et **Sombre**.
+**Paramètres ▸ Apparence ▸ Thème** dans l'app propose **Auto**, **Clair** et **Sombre**.
 
 ## Permissions
 
 Le téléphone suit les mêmes règles que le [serveur MCP](5-mcp-server.md) de Desktop. **Paramètres ▸ MCP** sur Desktop décide de ce qu'il peut faire : faire des modifications, dépenser de l'argent en travail d'IA, ou faire des actions irréversibles. Une action désactivée le signale sur le téléphone.
 
-Une action qui coûte de l'argent affiche d'abord son coût. Une action irréversible montre exactement ce qu'elle fera et attend votre **Oui**.
+Quand vous lancez une Spec sur un rail, ou une chaîne, vous voyez d'abord sa limite de temps et d'argent. Écrire à un agent coûte aussi, sans confirmation. Une action irréversible montre exactement ce qu'elle fera et attend votre **Oui**.
 
 Dans **Paramètres ▸ Mobile** sur Desktop, vous pouvez limiter un appareil appairé à certains projets. Cet appareil garde les Specs, les rails et ce qui vous attend pour ces projets. Les missions ont besoin d'accéder à tous les projets.
 
 ## Loin de votre Wi-Fi
 
-Le téléphone parle directement à votre ordinateur, par une connexion chiffrée. Vos missions, vos Specs et votre code ne passent jamais par un de nos serveurs.
+Un téléphone appairé parle directement à votre ordinateur, par une connexion chiffrée. Ainsi, vos missions, vos Specs et votre code ne passent jamais par un de nos serveurs.
 
-Seule la reconnexion en utilise un : quand l'app se rouvre, le téléphone et Desktop se retrouvent grâce à une petite boîte aux lettres sur specrails.dev. Elle transporte les informations de connexion (adresses réseau et identifiants d'appareil), qui expirent au bout de 60 secondes, et rien sur vos projets.
+Seuls l'appairage avec un code et la reconnexion en utilisent un : le téléphone et Desktop se retrouvent grâce à une petite boîte aux lettres sur specrails.dev. Elle transporte les informations de connexion (adresses réseau et identifiants d'appareil), qui expirent au bout de 60 secondes, et rien sur vos projets.
 
 Sur le même Wi-Fi, ça marche tout seul. Hors de chez vous, mettez les deux appareils sur le même réseau privé, par exemple avec **Tailscale** : installez-le sur l'ordinateur et sur le téléphone, et connectez-vous au même compte.
+
+Sans réseau privé, le téléphone peut quand même lire vos projets et demander des choses à vos ordinateurs [par le cloud](../cloud/4-phone-and-notices.md).
 
 ## En cas de problème
 
@@ -98,6 +102,7 @@ Sur le même Wi-Fi, ça marche tout seul. Hors de chez vous, mettez les deux app
 
 ## À garder à l'esprit
 
-- **Notifications locales uniquement.** Quand l'app est ouverte, le téléphone vous prévient, dans n'importe quel projet, quand un rail livre, s'arrête (avec la règle qui l'a arrêté) ou demande à amender un critère, et quand quelque chose vous attend. Fermée, elle ne reçoit rien.
-- **Gardez Desktop ouvert.** L'app parle à un Desktop en marche. Si votre ordinateur se met en veille ou si Desktop se ferme, les mises à jour en direct s'interrompent jusqu'à son retour. [Garder l'ordinateur éveillé](../insights/4-background-processes.md) l'évite.
+- **Des notifications tant que l'app est ouverte.** Le téléphone vous prévient, dans n'importe quel projet, quand un rail livre, s'arrête (avec la règle qui l'a arrêté) ou demande à amender un critère, et quand quelque chose vous attend. Une fois l'app fermée, l'appairage à lui seul n'en apporte aucune.
+- **Les notifications quand l'app est fermée** arrivent [par le cloud](../cloud/4-phone-and-notices.md#notices), si vous vous connectez sur le téléphone et les activez.
+- **Gardez Desktop ouvert.** Un téléphone appairé parle à un Desktop en marche. Si votre ordinateur se met en veille ou si Desktop se ferme, les mises à jour en direct s'interrompent jusqu'à son retour. [Garder l'ordinateur éveillé](../insights/4-background-processes.md) l'évite.
 - **Rien ne s'exécute sur le téléphone.** Les dépôts, les sessions des fournisseurs et le travail des agents restent sur votre ordinateur.

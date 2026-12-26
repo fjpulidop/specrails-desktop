@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { initDb, type DbInstance } from '../../../db'
 import { initDesktopDb } from '../../../desktop-db'
 import { enqueueOutbox, markOutboxDead } from '../../../jira/jira-db'
+import { setMissionHome } from '../../agents/runtime/mission-home'
 import { createProjectInboxSource } from '../adapters/project-source'
 import { collectInbox } from '../application'
 
@@ -38,10 +39,17 @@ describe('inbox: missions waiting on the network', () => {
     const items = source().collect()
     expect(items).toEqual([expect.objectContaining({
       id: 'p1:mission:network:conv-net:1:network-wait:0', kind: 'mission', action: 'open-mission', conversationId: 'conv-net', title: 'Overnight importer',
-      detail: "API Error: Can't reach the API server — check your internet or DNS (ENOTFOUND)", at: iso(-600_000), version: 'network-wait:network:conv-net:1:1',
+      // The provider's own error stays in the mission: a row is read in the language of the person.
+      detail: null, at: iso(-600_000), version: 'network-wait:network:conv-net:1:1',
       card: { id: 'network:conv-net:1:network-wait:0', kind: 'network-wait', provider: 'claude' },
     })])
     expect(JSON.stringify(items)).not.toContain('private message')
+  })
+
+  it('says of one that has no title yet that it has none, for each surface to say it in the person\'s language', () => {
+    conversation('conv-new', 'p1', { title: '' })
+    wait('conv-new', 'manual')
+    expect(source().collect()).toEqual([expect.objectContaining({ title: 'Untitled mission', untitled: true })])
   })
 
   it('a retry moves the version, so a dismissed item comes back', () => {
@@ -53,9 +61,12 @@ describe('inbox: missions waiting on the network', () => {
     expect(source().collect()[0]!.version).not.toBe(first)
   })
 
-  it('drops archived missions, other projects\' missions and unreadable waits', () => {
+  it('drops archived missions, those that another computer has, other projects\' missions and unreadable waits', () => {
     conversation('archived', 'p1', { archived: true })
     wait('archived', 'manual')
+    conversation('on-tower', 'p1')
+    wait('on-tower', 'manual')
+    setMissionHome(desktop, 'on-tower', 'tower')
     conversation('elsewhere', 'p2')
     wait('elsewhere', 'manual')
     conversation('unreadable', 'p1')

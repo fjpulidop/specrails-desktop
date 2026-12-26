@@ -1,3 +1,5 @@
+import { typedMarks } from '../../../lib/marks'
+
 /**
  * Resolve a relative markdown link (as written inside an in-app guide page) to
  * the { category, slug } it targets, so a click can navigate WITHIN the docs
@@ -57,9 +59,11 @@ export function findDocAnchor(
     if (byAnchor) return byAnchor
   }
   if (target.heading) {
-    const wanted = target.heading.trim()
+    // What the page shows has marks of its own.
+    const plain = (text: string | null) => typedMarks(text ?? '').replace(/\s+/g, ' ').trim()
+    const wanted = plain(target.heading)
     for (const heading of Array.from(container.querySelectorAll<HTMLElement>('h1, h2, h3, h4'))) {
-      if (heading.textContent?.trim() === wanted) return heading
+      if (plain(heading.textContent) === wanted) return heading
     }
   }
   return null

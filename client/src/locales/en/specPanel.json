@@ -12,8 +12,10 @@
   },
   "standing": {
     "queued": "Waiting to start",
+    "starting": "Starting",
     "working": "Working alone",
     "delivering": "Delivering",
+    "ready": "Ready to deliver",
     "paused-quota": "Paused: usage limit",
     "paused-network": "Paused: no connection",
     "paused-limit": "Paused: spending limit",
@@ -38,93 +40,252 @@
     "criteria": "Criteria",
     "constraints": "Constraints",
     "outOfScope": "Out of scope",
-    "questions": "Open questions"
+    "careful": "What to be careful with",
+    "found": "What was found in the project"
   },
   "strip": {
     "label": "Spec",
     "labelIntent": "Intent",
     "branchLabel": "Spec branch",
     "intentEmpty": "Defining the Intent",
-    "intent_one": "Intent with {{count}} criterion",
-    "intent_other": "Intent with {{count}} criteria",
-    "intentPending_one": "{{count}} thing left before saving",
-    "intentPending_other": "{{count}} things left before saving",
-    "intentReady": "Ready to save",
+    "wentOn": "Goes on in another mission",
     "building": "Building it with you",
     "task": {
       "amendment": "The agent asks to amend a criterion",
       "deliver": "Ready to deliver: it waits for your go-ahead",
       "findings": "The reviews ran out with findings that block",
       "stopped": "The Spec stopped",
-      "redeliver": "Work since the delivery waits to go out"
+      "abandoned": "Nobody is building it any more: you can continue it here",
+      "redeliver": "Work since the delivery waits to go out",
+      "fill-in": "Something only you can give is still empty"
     }
   },
   "intent": {
-    "heading": "Intent",
-    "criteriaHint": "Each one, something anyone can look at and answer yes or no.",
     "criterionLabel": "Criterion {{id}}",
     "kindLabel": "Who can tell that {{id}} is met",
-    "accept": "Accept",
-    "accepted": "Accepted",
-    "acceptAll_one": "Accept the {{count}} pending",
-    "acceptAll_other": "Accept the {{count}} pending",
-    "wordedByAgent": "Worded by the agent",
     "addCriterion": "Add a criterion",
     "removeCriterion": "Remove {{id}}",
-    "onePerLine": "One per line",
-    "questionsHint": "Answer each one, or leave it to the agent.",
-    "answerLabel": "Answer to: {{question}}",
-    "delegate": "You decide",
     "delegated": "Left to the agent: it will decide and record why.",
-    "readerHeading": "What a fresh reader marked",
-    "gapsHeading": "Before it can be saved",
-    "readyUnread": "Nothing is missing. Saving it first shows it to a fresh reader, who has not seen this conversation.",
-    "readyChanged": "Nothing is missing. Saving it first shows a fresh reader what changed since it was read.",
-    "readyRead": "Nothing is missing and a fresh reader has read it.",
-    "check": "Check with a fresh reader",
-    "checking": "Reading…",
-    "save": "Save as Spec",
-    "saving": "Saving…",
     "placeholder": {
       "title": "One line that names it",
       "problem": "Why this is worth doing",
       "outcome": "What will be true when it is done",
-      "criterion": "Something that can be observed when it is done",
-      "answer": "Your answer",
-      "constraints": "What has to be respected: technique, compatibility, style",
-      "outOfScope": "What is not to be touched"
-    },
-    "mark": {
-      "label": "Reader's mark",
-      "suggestion": "Suggested:",
-      "useSuggestion": "Use the suggestion",
-      "addAsCriterion": "Add as a criterion",
-      "dismiss": "It is fine as it is",
-      "answerPlaceholder": "Your answer…",
-      "delegate": "Leave it to the agent"
+      "criterion": "Something that can be observed when it is done"
     },
     "gap": {
       "title": "It has no title.",
       "problem": "It does not say what problem it solves.",
       "outcome": "It does not say what will be true when it is done.",
       "criteria": "It needs at least one criterion.",
-      "acceptance_one": "{{ids}} is worded by the agent and waits for you to accept it.",
-      "acceptance_other": "{{ids}} are worded by the agent and wait for you to accept them.",
-      "questions_one": "{{count}} open question is neither answered nor left to the agent.",
-      "questions_other": "{{count}} open questions are neither answered nor left to the agent.",
-      "marks_one": "{{count}} mark of the reader is neither settled nor dismissed.",
-      "marks_other": "{{count}} marks of the reader are neither settled nor dismissed.",
       "repositories": "It does not say which repositories its work changes."
     }
   },
+  "card": {
+    "state": {
+      "looking": "Looking at the project",
+      "reading": "Auto Check is reading it with fresh eyes",
+      "settling": "Auto Check: the agent is settling what came up",
+      "writingIn": "The agent is writing in what your choice changes",
+      "ready": "Ready. Auto Check has read it",
+      "asks_one": "One question waits for you",
+      "asks_other": "{{count}} questions wait for you",
+      "unread": "Auto Check has not read it yet. That is done first",
+      "changed": "It has changed since Auto Check read it. What changed is read first",
+      "failed": "Auto Check could not read it",
+      "failedWhy": "Nothing you did caused it. {{reason}}",
+      "why": {
+        "quota": "The provider’s usage limit is used up.",
+        "network": "There is no connection to the provider.",
+        "provider": "The provider’s service is not working.",
+        "signin": "The provider asks you to sign in."
+      },
+      "again": "{{reason}} Your yes stays. Next try at {{time}}: once it is read, it goes on by itself.",
+      "incomplete": "It is not complete yet",
+      "notLooked": "Nobody looked at the project to write this"
+    },
+    "retry": "Try again",
+    "notSaved": "This is not saved",
+    "saysNow": "It says now: {{text}}",
+    "small": {
+      "name": "Small change",
+      "full": "Take a closer look",
+      "back": "Treat it as a small change"
+    },
+    "questions": "Yours to decide",
+    "recommended": "Recommended",
+    "other": "Something else…",
+    "youDecide": "Let the agent decide",
+    "answerFirst": "Answer this first",
+    "answerTo": "Your answer to: {{question}}",
+    "yourAnswer": "Your answer",
+    "criteria": "When it is done",
+    "shown": "How it is shown: {{how}}",
+    "shownLabel": "How it is shown:",
+    "shownOf": "How {{id}} is shown",
+    "shownPlaceholder": "What you will do, and what you will see",
+    "before": "It used to say: {{text}}",
+    "renamed": "It used to be called: {{text}}",
+    "fromRecommended": "From the recommended answer",
+    "takesOut": "This takes out: {{text}}",
+    "takesOutMany_one": "This takes out {{count}} thing",
+    "takesOutMany_other": "This takes out {{count}} things",
+    "decisions": "What I will do if you say nothing",
+    "mine_one": "{{count}} decision of mine",
+    "mine_other": "{{count}} decisions of mine",
+    "why": "Why",
+    "instead": "Instead: {{text}}",
+    "insteadOf": "What you want instead of: {{text}}",
+    "whatInstead": "What you want instead",
+    "asYouAsked": "As you asked",
+    "turned": "It was: {{text}}",
+    "back": "Leave it as it was",
+    "decidedLater": "I will decide it as I build",
+    "seeing": "How you will see it: {{how}}",
+    "later": "What comes after it",
+    "defineLater": "Define this too",
+    "laterAsked": "Define this too:",
+    "laterWriting": "Being written, as the next steps of the plan. What is here can be agreed to meanwhile.",
+    "laterNotWritten": "It could not be written.",
+    "laterStopped": "It was not written: its agent was stopped.",
+    "laterUnfinished": "Not all of it is written. What its agent says is in the conversation.",
+    "restWriting": "The next steps are being written.",
+    "base": {
+      "behind_one": "Your folder is {{count}} commit behind {{ref}}. This is defined, and will be built, on what {{ref}} has now.",
+      "behind_other": "Your folder is {{count}} commits behind {{ref}}. This is defined, and will be built, on what {{ref}} has now.",
+      "ahead_one": "Your folder has {{count}} commit that is not in {{ref}}: a build starts without it.",
+      "ahead_other": "Your folder has {{count}} commits that are not in {{ref}}: a build starts without them."
+    },
+    "sketch": "A sketch",
+    "sketchLarge": "See it larger",
+    "sketchUnread": "There is a sketch of how it will look, and it could not be shown",
+    "careful": "Careful: {{text}}",
+    "carefulAbove_one": "One thing to be careful with, right above",
+    "carefulAbove_other": "{{count}} things to be careful with, right above",
+    "fresh": {
+      "new": "New",
+      "changed": "Changed"
+    },
+    "details": "Details",
+    "outOfScope": "What I leave out",
+    "constraints": "What has to be respected",
+    "found": "What I found",
+    "foundParts": {
+      "places": "Where the work is",
+      "today": "How it works today",
+      "reuse": "Already there to use",
+      "commands": "How it is checked",
+      "discarded": "Looked at and ruled out"
+    },
+    "check": {
+      "settled_one": "Auto Check: one thing settled",
+      "settled_other": "Auto Check: {{count}} things settled",
+      "nothing": "Auto Check: nothing to change",
+      "nothingHint": "It read the whole Intent and would change nothing.",
+      "what": "Auto Check is a second reader. It knows what you wrote, but not what the agent answered. It marks what is vague or missing before anything is built.",
+      "open_one": "Auto Check: one thing it would still change",
+      "open_other": "Auto Check: {{count}} things it would still change",
+      "after": "Reworded after the last reading",
+      "run": "Run Auto Check and save it",
+      "about": "About: {{text}}",
+      "suggests": "It suggests: {{text}}",
+      "with": "Settled with: {{text}}",
+      "reworded": "Settled by changing the Intent",
+      "left": "You left it as it is",
+      "toBuilder": "The agent decides it as it builds, and says why"
+    },
+    "useIt": "Use it",
+    "fine": "It is fine as it is",
+    "sortItOut": "Let the agent sort it out",
+    "sent": "Sent to the agent",
+    "unplaced": {
+      "title": "You wrote this, and what it was about has gone",
+      "late": "You wrote this, and it is not part of the Spec",
+      "where": "What you were writing is above: what it was about has gone",
+      "send": "Send it to the agent",
+      "message": "Put it in your message",
+      "drop": "Throw it away"
+    },
+    "agree": {
+      "live": "Build it now",
+      "alone": "Leave it to build alone",
+      "save": "Just save it",
+      "plan": "Build the plan",
+      "inTurn": "Build it in its turn",
+      "whenRead": "As soon as it is read",
+      "whenAnswered": "As soon as you answer",
+      "whileWriting": "It waits for you to finish writing. Press again if you think better of it",
+      "kept": "Press again if you think better of it",
+      "given": "You have said yes already: answer this and it goes on. Press again if you think better of it",
+      "recommended_one": "With one recommended answer",
+      "recommended_other": "With {{count}} recommended answers"
+    },
+    "ways": {
+      "live": "With you: the agent asks you whatever comes up, and delivers when you say so.",
+      "alone": "On a rail: the agent decides whatever comes up, writes down why, and delivers on its own.",
+      "plan": "It starts with step {{step}}, here with you. The others follow on their own."
+    },
+    "off": {
+      "autoCheck": "Auto Check is on it, and saves it when it ends",
+      "notSaved": "Something you wrote is not saved",
+      "asks_one": "It waits for your answer to one question",
+      "asks_other": "It waits for your answer to {{count}} questions",
+      "needsGit": "To build it, this project needs a Git repository. Add one in the project’s settings",
+      "noCommits": "There is no commit yet in {{names}}, and a build starts from one.",
+      "leftOut": "An empty one leaves out the files in its folder: if the agent needs them, commit them yourself.",
+      "commit": "Make the first commit",
+      "commitEmpty": "Make an empty one",
+      "building": "This mission is building #{{id}}: deliver it first, or let this one build alone"
+    },
+    "limits": "Limits…",
+    "marksLeft_one": "Auto Check would still change one thing. Press again to go on with it as it is",
+    "marksLeft_other": "Auto Check would still change {{count}} things. Press again to go on with it as it is",
+    "changedSince": "It has just changed. Read it again before you go on",
+    "news_one": "One thing is new or has changed where you cannot see it",
+    "news_other": "{{count}} things are new or have changed where you cannot see them",
+    "notWritten": "Your last change was not saved. Look at it before you go on",
+    "takenOut": "Something was taken out of it. Read it again before you go on",
+    "notice": {
+      "changed": "An Intent changed while it was being read",
+      "needsYou": "An Intent needs you before it goes on"
+    },
+    "undo": "Undo",
+    "undoLate": "It is already being built. Stop the build, or ask for the change in the conversation.",
+    "undoKept": "Something had already been written while it was starting",
+    "undoKeptIn": "It is kept in {{places}}.",
+    "youSaid": "You said: “{{words}}”",
+    "notStarted": "It is saved, but it could not start: {{reason}}",
+    "noPlace": "Every rail is busy ({{running}} of {{most}}). It will start when one is free",
+    "lapsed": {
+      "strip": "“{{action}}” did not go ahead",
+      "changed": "“{{action}}” did not go ahead: it has changed since. Read it again before you go on",
+      "marks_one": "“{{action}}” did not go ahead: Auto Check would still change one thing. Press again to go on with it as it is",
+      "marks_other": "“{{action}}” did not go ahead: Auto Check would still change {{count}} things. Press again to go on with it as it is",
+      "asks": "“{{action}}” did not go ahead: it has a question for you. Answer it and press again",
+      "unread": "“{{action}}” did not go ahead: it could not be read. Press again to have it read once more",
+      "decide": "“{{action}}” did not go ahead: there is something to decide before it can start. Press again and you will see it",
+      "building": "“{{action}}” did not go ahead: this mission is building another Spec. Deliver that one first, or leave this one to build alone",
+      "refused": "“{{action}}” did not go ahead: {{reason}}"
+    },
+    "step": {
+      "name": "Step {{step}}",
+      "waits": "Its last criteria are written later: {{text}}",
+      "later_one": "{{count}} question about a later step",
+      "later_other": "{{count}} questions about later steps",
+      "laterWait_one": "it can wait",
+      "laterWait_other": "they can wait",
+      "laterGo_one": "it goes with the recommended answer",
+      "laterGo_other": "they go with the recommended answer",
+      "laterFirst_one": "Left alone, it goes with that answer too. Press again to go on",
+      "laterFirst_other": "Left alone, it goes with those answers too. Press again to go on"
+    },
+    "wentOn": "This Intent goes on in another mission: read it, change it and agree to it there.",
+    "planWentOn": "This plan goes on in another mission, with all its steps."
+  },
   "autoCheck": {
-    "name": "Auto Check",
-    "explain": "Accepts the criteria, leaves the questions to the agent, takes the reader’s suggestions and reads again until it can be saved. Then it saves it.",
+    "explain": "It takes the recommended answers, settles what the reader marks and saves the Spec. If something only you can answer is left, it stops and asks you.",
     "running": "Auto Check · pass {{pass}} of {{max}}",
     "stop": "Stop",
     "before": "Before",
-    "hint_one": "A fresh reader is reading it. {{count}} thing settled so far. Editing the Intent stops it.",
-    "hint_other": "A fresh reader is reading it. {{count}} things settled so far. Editing the Intent stops it.",
     "passes_one": "Auto Check · {{count}} pass",
     "passes_other": "Auto Check · {{count}} passes",
     "end": {
@@ -159,6 +320,10 @@
       "verified": "Verified on the current content",
       "judgement": "For you to judge",
       "retired": "Retired by {{amendment}}"
+    },
+    "since": {
+      "added": "The agent added it after you agreed",
+      "changed": "The agent reworded it after you agreed"
     }
   },
   "amend": {
@@ -192,12 +357,16 @@
     "none": "Nothing: every criterion is shown, verified and reviewed.",
     "proof_one": "{{refs}} has no proof yet.",
     "proof_other": "{{refs}} have no proof yet.",
+    "notAccepted_one": "The proof of {{refs}} runs a command written elsewhere that has not been accepted on this computer.",
+    "notAccepted_other": "The proofs of {{refs}} run commands written elsewhere that have not been accepted on this computer.",
+    "seeCommands": "See the commands",
     "amendment_one": "{{refs}} waits for your answer.",
     "amendment_other": "{{refs}} wait for your answer.",
     "findings_one": "{{refs}} is a review finding that blocks.",
     "findings_other": "{{refs}} are review findings that block.",
     "reviewNone": "It has not been reviewed yet.",
     "reviewStale": "The content changed after the last review.",
+    "onlyThere": "Only {{computer}} knows whether this content is verified and reviewed: the work is there.",
     "verificationNone": "The current content has not been verified.",
     "verificationFailed": "The last verification of this content did not pass."
   },
@@ -227,16 +396,36 @@
     "approved": "Approved.",
     "notApproved": "Not approved.",
     "blocking": "Blocks",
+    "withHarm": "Blocks: {{harm}}",
+    "harm": {
+      "money": "somebody would pay or be paid the wrong amount",
+      "twice": "something would happen twice",
+      "lost": "something would be lost",
+      "shown": "somebody would see what is not theirs",
+      "stuck": "somebody would be left with no way out",
+      "invented": "it says something made up about the real world"
+    },
     "note": "Note",
+    "quick": "takes a minute to put right",
+    "left": "Left as it is: {{reason}}",
     "closed_one": "{{count}} finding settled",
     "closed_other": "{{count}} findings settled"
   },
   "decisions": {
     "heading": "Decisions and amendments",
     "outsideSpec": "repair outside the Spec",
+    "replaces": "instead of {{ids}}",
+    "replacedBy": "replaced by {{id}}",
+    "empty": "still empty: you fill it in",
+    "filledIn": "filled in",
     "by": {
       "agent": "the agent",
       "person": "you"
+    },
+    "answer": {
+      "person": "You answered",
+      "recommended": "The recommended answer",
+      "delegated": "Left to the agent"
     }
   },
   "rules": {
@@ -251,7 +440,10 @@
       "noProgress": "No progress",
       "specrailsFailure": "Failure of Specrails",
       "person": "your own decision",
-      "prClosed": "Pull request closed"
+      "prClosed": "Pull request closed",
+      "missionElsewhere": "Its mission is on another computer",
+      "missionArchived": "Its mission is archived",
+      "cardDeleted": "It was deleted"
     },
     "hint": {
       "budget": "The most time the agent may work and the most it may spend on this Spec. Time waiting for a usage limit or the network does not count.",
@@ -280,6 +472,7 @@
       "time": "Time",
       "spend": "Spend",
       "of": "{{used}} of {{limit}}",
+      "total": "On all your computers",
       "unknown": "Not reported"
     },
     "summary": {
@@ -314,8 +507,24 @@
       "budget": "The time or the spend set for this Spec is used up. Its work is where it was.",
       "noProgress": "The same failure kept coming back and nothing moved.",
       "specrailsFailure": "Specrails itself kept failing. The agent does not work around that.",
-      "prClosed": "Its pull request was closed without being merged, so the work did not go in. Launch it again to open a new one, or discard it."
+      "prClosed": "Its pull request was closed without being merged, so the work did not go in. Launch it again to open a new one, or discard it.",
+      "missionElsewhere": "Another computer goes on with its mission, so nobody was building it here. Its work is where it was: go on with the mission here first, or launch the Spec again and a new mission builds it.",
+      "missionArchived": "Its mission was archived or deleted, so nobody was building it. Its work is where it was: restore the mission and launch the Spec again, or just launch the Spec again and a new mission builds it.",
+      "cardDeleted": "It was deleted while it was being built. Its work is where it was: launch it again to go on with it, or discard it."
+    },
+    "agent": {
+      "signin": "Its agent could not work: your AI provider asks you to sign in. Do it and launch the Spec again; its work is where it was.",
+      "notStarted": "Its agent did not even start: your AI provider’s program does not run on this computer. Check that it is installed and opens, then launch the Spec again.",
+      "silent": "Its agent ended time after time without saying or doing anything. Its work is where it was: launch the Spec again, or take it up live.",
+      "failed": "Its agent failed time after time before doing anything. This is what it said: “{{reason}}”"
     }
+  },
+  "stopBuild": {
+    "action": "Stop building…",
+    "title": "Stop building it?",
+    "body": "Its agent is interrupted. What it did stays, and you can go on from it later.",
+    "confirm": "Stop",
+    "reason": "You stopped it."
   },
   "log": {
     "heading": "What the supervisor did",
@@ -329,8 +538,10 @@
     "woken-conflict": "The pull request no longer merges cleanly: it woke the agent to resolve it.",
     "stopped": "It stopped the work.",
     "finished": "Delivered and its checks pass: the rail is over.",
+    "finished-unchecked": "Delivered, and there are no checks to wait for: the rail is over.",
     "ended-budget": "Its limit ran out after the delivery: the rail is over and the delivery stands.",
     "ended-failure": "Specrails itself kept failing after the delivery: the rail is over and the delivery stands.",
+    "ended-mission": "The checks of the pull request fail, and its mission is not here or is archived, so nobody can put them right: the rail is over and the delivery stands.",
     "waiting-quota": "Waiting for the provider's usage limit to reset.",
     "waiting-network": "Waiting for the connection to come back.",
     "waiting-limit": "Waiting for a spending limit to reset or be raised.",
@@ -350,9 +561,10 @@
     },
     "deliver": {
       "ready": "Everything passes. Deliver it?",
-      "detail": "Every criterion is shown, the checks pass and the review approves. Delivering commits the work and opens a draft pull request.",
+      "detail": "Every criterion is shown, the checks pass and the review approves. Delivering commits the work and, if the repository has a remote, opens a draft pull request.",
       "action": "Deliver"
     },
+    "seeAt": "You can see it at",
     "findings": {
       "title_one": "The reviews ran out and {{ids}} still blocks.",
       "title_other": "The reviews ran out and {{ids}} still block.",
@@ -367,33 +579,50 @@
       "discard": "Discard"
     },
     "redeliver": {
-      "ready": "There is work since the delivery that is not in the pull request yet.",
-      "detail": "Delivering again verifies it, has the reviewer look at what is new and adds it to the same pull request.",
+      "ready": "There is work since the delivery that is not part of it yet.",
+      "detail": "Delivering again verifies it, has the reviewer look at what is new and adds it to what was delivered.",
       "action": "Deliver again"
+    },
+    "fillIn": {
+      "action": "It is filled in",
+      "detail": "Only you can give it. Tell its agent what it is, or write it in yourself, before anybody else sees this."
     }
   },
   "deliver": {
     "delivering": "Delivering… {{elapsed}}",
     "done": "Delivered.",
-    "notDelivered": "It was not delivered"
+    "notDelivered": "It was not delivered",
+    "why": {
+      "asked-since_one": "{{refs}} was added or changed while it was being checked: it still has to be built and shown.",
+      "asked-since_other": "{{refs}} were added or changed while it was being checked: they still have to be built and shown.",
+      "not-shown_one": "What ran does not show that {{refs}} is met.",
+      "not-shown_other": "What ran does not show that {{refs}} are met.",
+      "checks-fail": "Something fails because of this change. The last verification says what.",
+      "cannot-run": "The checks could not run: something is missing on this computer. The last verification says what.",
+      "not-finished": "The checks did not finish.",
+      "changed-meanwhile": "The work changed while it was being checked. Deliver it again once nobody is writing in it.",
+      "remarks_one": "The review approves. {{refs}} takes a minute to put right: its agent does it before delivering.",
+      "remarks_other": "The review approves. {{refs}} take a minute to put right: its agent does it before delivering."
+    }
   },
   "delivery": {
     "pullRequest": "Pull request",
     "pullRequestN": "Pull request {{number}}",
     "local": "This repository has no remote: the work is committed on the branch {{branch}}.",
+    "localIn": "No remote in {{repositories}}: the work is committed on the branch {{branch}}.",
     "withOpenFindings": "Delivered with review findings that still block.",
     "unreviewedChanges": "Some changes were made after the last review."
   },
   "build": {
     "prompt": "Saved. Build it with the agent, or let the agent build it alone.",
-    "live": "Build it live",
-    "alone": "Launch on a rail…"
+    "live": "Build it now",
+    "alone": "Leave it to build alone…"
   },
   "launch": {
     "moreRules": "More rules",
     "forProject": "Also use these rules for the next Specs of this project",
     "title": {
-      "launch": "Launch on a rail",
+      "launch": "Leave it to build alone, on a rail",
       "relaunch": "Relaunch with more margin",
       "rules": "The rules of this Spec"
     },
@@ -408,20 +637,35 @@
       "rules": "Save the rules"
     }
   },
+  "commands": {
+    "heading": "Commands written elsewhere",
+    "launchAccepts": "Building it here runs these on this computer. Launching accepts them.",
+    "ask": "Building it here would run these on this computer. Read them before accepting. Without them, the last accepted checks run, and what these would have proved stays unproven.",
+    "review": "They came from another of your computers or a phone, and do not run here until you accept them.",
+    "accept": "Accept them",
+    "acceptAndBuild": "Accept and build",
+    "buildWithout": "Build without them",
+    "proof": "Proof of {{criterion}} in #{{spec}}",
+    "verification": "Verification command",
+    "setup": "Setup command",
+    "phone": "written on a phone",
+    "anotherComputer": "another computer"
+  },
   "actions": {
     "more": "More actions",
     "openConversation": "Open its conversation",
+    "openMission": "Open mission",
     "rules": "Change its rules",
     "rulesHint": "The limit and the other rules of a rail, for this Spec.",
     "close": "Close it",
     "closeHint": "Its work is in: nothing more will happen to it.",
     "takeBack": "Take the delivery back",
-    "takeBackHint": "Closes its pull request. The work stays and the Spec waits, stopped.",
+    "takeBackHint": "Closes its pull request, if it has one. The work stays and the Spec waits, stopped.",
     "restore": "Restore"
   },
   "takeBack": {
     "confirmTitle": "Take the delivery back?",
-    "confirmBody": "Its pull request is closed. The work stays where it is and the Spec waits, stopped, to be taken up again.",
+    "confirmBody": "Its pull request, if it has one, is closed. The work stays where it is and the Spec waits, stopped, to be taken up again.",
     "reason": "Why",
     "reasonPlaceholder": "Why it is taken back"
   },
@@ -435,6 +679,7 @@
     "title": "Rails",
     "subtitle": "Specs the agent builds alone.",
     "notStarted": "Not started yet",
+    "step": "Step {{number}} of {{of}}: {{text}}",
     "summary_one": "{{count}} rail · {{working}} working of {{capacity}} places",
     "summary_other": "{{count}} rails · {{working}} working of {{capacity}} places",
     "empty": {
@@ -454,11 +699,11 @@
   },
   "errors": {
     "refused": "That could not be done",
+    "tooLong": "It is too long: {{most}} characters at most",
     "limitSpent": "A spending limit is used up",
     "specrailsFailed": "Specrails itself failed. Nothing you did caused it.",
     "unreachable": "The Spec could not be read",
-    "readerMarks_one": "Not saved: the fresh reader left {{count}} mark. Use its suggestion, mark it as fine, or change the Intent.",
-    "readerMarks_other": "Not saved: the fresh reader left {{count}} marks. Use their suggestions, mark them as fine, or change the Intent.",
+    "away": "Specrails is not answering. Try again.",
     "openLimit": "Change the limit",
     "limitSpentDetail": "{{name}}: {{spent}} spent. Raise or clear it, or wait until {{when}}.",
     "limitSpentDetailNoReset": "{{name}}: {{spent}} spent. Raise or clear it, or wait for it to reset.",
@@ -473,20 +718,29 @@
     "noRepository_one": "{{specs}} does not say which repositories it is built in. Choose them on the Spec.",
     "noRepository_other": "{{specs}} do not say which repositories they are built in. Choose them on each Spec.",
     "noGitRepository": "This project has no Git repository to build in.",
+    "noCommits": "This project’s repository has no commits yet. Make the first one, and build it again.",
+    "noGitIdentity": "Git does not know yet who you are on this computer. Set your name and email in it (user.name and user.email), and try again.",
+    "closedBeforeStart": "Specrails closed before it started.",
     "cloudOffline": "There is no connection with the cloud, and this project needs it to start. Try again when it is back.",
     "cloudNotReady": "The cloud is not up to date on this computer yet. Try again in a moment.",
+    "cloudSlowDown": "Too much has been asked of Specrails Cloud in a short time. Try again in a moment.",
     "builtElsewhere": "It is being built on {{computer}}. Open it to continue here.",
+    "deliveredElsewhere": "It was delivered from {{computer}}. Merge it or change it there, or open it to continue here.",
     "renumbered": "It is now Spec #{{number}}: another computer had already used that number.",
     "earlierWorkElsewhere": "The work of Spec #{{number}} is not on this computer yet. Merge its pull request and try again.",
-    "openPullRequest": "Open the pull request"
+    "foreignPullRequest": "Its pull request does not belong to any repository of this project, so nothing was done to it.",
+    "notMergeable": "It cannot be merged as it is now. The Spec says why.",
+    "openPullRequest": "Open the pull request",
+    "missionElsewhere": "The mission is on {{computer}} now. Open it to continue here."
   },
   "chain": {
     "label": "Chain",
     "heading": "Chains",
     "standing": {
       "plan": "Plan",
-      "ready": "Ready to launch",
+      "ready": "Saved",
       "working": "Working",
+      "asks": "Needs your answer",
       "checks": "Waiting for its checks",
       "stopped": "A Spec stopped",
       "held": "Held",
@@ -498,14 +752,15 @@
     "place": "{{name}} · {{position}}/{{total}}",
     "waitsFor": "Waits for #{{id}}",
     "heldBySpecrails": "Specrails held it: {{reason}}",
+    "startFailed": "#{{id}} could not start. {{reason}}",
     "heldHint": "Nothing new starts until it is launched again. A Spec already at work goes on.",
     "stoppedAt": "#{{id}} stopped. The Specs behind it wait until it goes on.",
+    "asksAt": "It is the turn of #{{id}}, and it needs something from you before it is built. Open it: the chain goes on from there.",
     "planHint_one": "{{count}} Intent is not saved yet.",
     "planHint_other": "{{count}} Intents are not saved yet.",
-    "nextIntent": "Next Intent: #{{id}} {{title}}",
     "autoCheck": {
       "start": "Auto Check all {{count}}",
-      "explain": "Goes through every Intent of the plan, one after another, and saves each one: criteria accepted, questions left to the agent, the reader's suggestions taken. It does not launch the plan.",
+      "explain": "Goes through every Intent of the plan, one after another: it takes the recommended answers, settles what the reader marks and saves each one. It leaves you the ones with something only you can answer, and it does not launch the plan.",
       "running": "Auto Check · Spec {{position}} of {{total}}",
       "pass": "pass {{pass}} of {{max}}",
       "needsYou": "Needs you",
@@ -518,7 +773,7 @@
       "left_other": "{{count}} Intents are left for you: {{specs}}."
     },
     "empty": "No Spec in this chain yet.",
-    "launch": "Launch…",
+    "launch": "Build the plan…",
     "launchAgain": "Launch again",
     "hold": "Hold",
     "more": "More actions for this chain",
@@ -533,9 +788,9 @@
     "open": "Open #{{id}}",
     "pullRequest": "Pull request",
     "launchDialog": {
-      "title": "Launch the chain",
-      "description": "The agent builds each Spec alone, one after another: the next one starts when the one before it is delivered and its checks pass. They share one branch and end in one pull request. These rules go for every Spec.",
-      "confirm": "Launch",
+      "title": "Build the plan",
+      "description": "The agent builds each Spec alone, one after another: the next one starts when the one before it is delivered and its checks pass. They share one branch and, if the repository has a remote, end in one pull request. These rules go for every Spec.",
+      "confirm": "Build the plan",
       "engine": "Who builds its Specs",
       "engineHint": "To begin with, the agent of the mission that planned it. It goes for every Spec that has not started."
     },
@@ -552,7 +807,7 @@
       "action": "Add to a chain…",
       "hint": "Build it after others, on the same branch",
       "title": "Add to a chain",
-      "description": "The Specs of a chain are built one after another, on one branch, and end in one pull request.",
+      "description": "The Specs of a chain are built one after another, on one branch, and end in one pull request if the repository has a remote.",
       "existing": "Chain",
       "newChain": "New chain",
       "name": "Name of the chain",
@@ -564,19 +819,18 @@
     "strip": {
       "headline_one": "Plan of {{count}} Spec",
       "headline_other": "Plan of {{count}} Specs",
-      "unsaved_one": "{{count}} not saved yet",
-      "unsaved_other": "{{count}} not saved yet",
-      "ready": "Ready to launch"
+      "ready": "Saved",
+      "unmerged": "not merged yet"
     },
-    "startsItself": "The chain «{{name}}» starts it when its turn comes.",
-    "waitsForFirst": "It comes after #{{id}} in its chain «{{name}}»: launch the chain, and its Specs are built in order.",
-    "startsChain": "It is the first of its chain «{{name}}»: building it gets the chain going, and the next Specs follow on the same branch.",
+    "startsItself": "The chain “{{name}}” starts it when its turn comes.",
+    "waitsForFirst": "It comes after #{{id}} in its chain “{{name}}”: its Specs are built in order.",
+    "startsChain": "It is the first of its chain “{{name}}”: building it gets the chain going, and the next Specs follow on the same branch.",
     "prClosed": {
       "standing": "Stopped · Pull request closed",
       "note": "Its pull request was closed without being merged. Launch it again to build its Specs again on a new one, or discard it.",
       "relaunch": "Launch the chain again",
       "discard": "Discard the chain",
-      "discardTitle": "Discard the chain «{{name}}»?",
+      "discardTitle": "Discard the chain “{{name}}”?",
       "discardBody": "Its Specs that are not closed are discarded and it leaves the rails. Their work stays on its branch, and each Spec can be restored."
     }
   },
@@ -585,6 +839,7 @@
     "merging": "Merging…",
     "ready": "{{prs}} can be merged into {{base}}",
     "readyDetail": "Its checks pass and GitHub lets it in. Specrails merges it exactly as they passed; a draft is marked ready first.",
+    "readyDetailHere": "This repository has no remote, so it goes in here, on this computer. What you have not committed stays as it is.",
     "waiting": "{{prs}} cannot be merged yet",
     "reason": {
       "checks-pending": "Its checks are still running.",
@@ -601,12 +856,23 @@
       "in-chain": "It is merged with its chain.",
       "chain-not-done": "The chain has not finished yet."
     },
+    "reasonHere": {
+      "conflict": "It conflicts with {{base}} in {{files}}.",
+      "undelivered": "The branch has commits made after the delivery. Ask its agent to deliver them too.",
+      "uncommitted": "You have uncommitted changes in files it changes too: {{files}}. Commit them or put them aside first.",
+      "busy": "A merge or a rebase is halfway in that repository. Finish it first.",
+      "gone": "One of the two branches is not there any more. If the work is already in, close the Spec from its menu.",
+      "unknown": "Git could not say whether it goes in without conflicts."
+    },
+    "byHand": "To merge it yourself:",
     "confirmTitle": "Merge {{prs}} into {{base}}?",
     "confirmBody": "Specrails merges {{prs}} into {{base}} exactly as its checks passed. It cannot be undone from here.",
+    "confirmBodyHere": "Specrails merges {{prs}} into {{base}} on this computer, exactly as it was delivered. Nothing is published. It cannot be undone from here.",
     "done": "{{prs}} merged into {{base}}.",
     "queued": "GitHub took {{prs}}: it is merged as soon as its queue allows.",
-    "withChain": "With its chain «{{name}}»: one pull request for all its Specs.",
-    "chainNotDone": "It is merged with its chain «{{name}}» once every Spec of it has finished.",
+    "withChain": "With its chain “{{name}}”: one pull request for all its Specs.",
+    "withChainHere": "With its chain “{{name}}”: one branch for all its Specs.",
+    "chainNotDone": "It is merged with its chain “{{name}}” once every Spec of it has finished.",
     "resolve": {
       "conflict": "Resolve conflicts",
       "checks-failing": "Fix the checks",
@@ -620,11 +886,96 @@
     "resolvingDetail": "Its agent is at it, in its mission. Once it delivers again and the checks pass, it can be merged.",
     "resolveAsked": "Asked its agent: you can follow it in its mission.",
     "closed": "{{prs}} was closed without being merged",
-    "closedDetail": "Its work did not go in. In a few minutes its Specs stop: then launch them again (a new pull request) or discard them."
+    "closedDetail": "Its work did not go in. In a few minutes its Specs stop: then launch them again (a new pull request) or discard them.",
+    "foreign": "{{prs}} is not from this project",
+    "foreignDetail": "Its address came with the Spec, and the pull request does not belong to any repository of this project. Specrails does not read it, merge it or close it. If it should be here, add its repository to the project.",
+    "toFillIn": "Still empty, for you to fill in before it is published:"
   },
   "repositories": {
     "label": "Repositories",
     "hint": "Those its work changes: the agent finds them, you correct them.",
     "none": "Not chosen yet: it cannot be built until it says which ones."
+  },
+  "history": {
+    "heading": "History",
+    "empty": "Nothing has changed since its history began.",
+    "failed": "The history could not be read.",
+    "unexplained": "None of these changes explains how the Spec is now: it was changed outside Specrails, by an older version, or on a computer whose history has not arrived here.",
+    "older_one": "{{count}} older change is not kept any more.",
+    "older_other": "{{count}} older changes are not kept any more.",
+    "more": "Earlier changes",
+    "current": "As it is now",
+    "forgotten": "What it said was forgotten",
+    "here": "on this computer",
+    "withFields": "{{what}}: {{fields}}",
+    "op": {
+      "baseline": "How it was when its history began",
+      "outside": "Changed outside Specrails or by an older version",
+      "merged": "Changes from two computers, put together",
+      "created": "Created",
+      "edited": "Edited",
+      "amended": "Criteria changed",
+      "saved": "Saved as a Spec",
+      "started": "Build started",
+      "stopped": "Stopped",
+      "delivered": "Delivered",
+      "reviewed": "Reviewed",
+      "rules": "Rules changed",
+      "closed": "Closed",
+      "discarded": "Discarded",
+      "reopened": "Restored",
+      "trashed": "Deleted",
+      "restored": "Recovered",
+      "brought_back": "Back to an earlier version",
+      "cleared": "History cleared"
+    },
+    "who": {
+      "person": "You",
+      "agent": "The agent",
+      "specrails": "Specrails",
+      "jira": "Jira"
+    },
+    "via": {
+      "mcp": "through MCP",
+      "companion": "from your phone",
+      "order": "asked from another computer"
+    },
+    "look": "See this version",
+    "title": "Version of {{when}}",
+    "then": "It said",
+    "now": "It says now",
+    "same": "It says the same as now.",
+    "nothing": "Nothing",
+    "way": {
+      "intent": "The whole Intent goes back to this version, as a change of yours.",
+      "card": "The Spec goes back to this version, as a change of yours.",
+      "amendments": "Only the criteria go back, each one as a change of yours. The work done and its proofs stay as they are.",
+      "new": "This version becomes a new Intent, and this Spec stays as it is."
+    },
+    "stays": "What does not go back: {{fields}}.",
+    "jira": "Its Jira issue changes too: {{fields}}.",
+    "bringBack": "Bring it back",
+    "makeNew": "Make a new Intent",
+    "newInstead": "Make a new Intent with it instead",
+    "made": "Intent #{{id}} was made with that version.",
+    "done": "The Spec is back to that version.",
+    "forget": {
+      "action": "Forget this version",
+      "title": "Forget what it said?",
+      "body": "What this version said is erased, including where another version said the same. The record that something changed stays, and the Spec stays as it is. Your other computers erase it when they connect, but this cannot reach copies they have already downloaded and never update, or that somebody made. If it was a password, change it. This cannot be undone."
+    },
+    "clear": {
+      "action": "Clear the history",
+      "title": "Clear the whole history?",
+      "body": "Every change and every earlier version of this Spec is erased. The Spec stays as it is. Your other computers erase them when they connect, but this cannot reach copies they have already downloaded and never update, or that somebody made. This cannot be undone."
+    },
+    "refused": {
+      "unknown-version": "What it said then is not kept on this computer.",
+      "nothing-to-bring-back": "The Spec already says that.",
+      "no-criteria-then": "That version had no criteria, and only the criteria of a saved Spec can go back. Make a new Intent with it.",
+      "changed-since": "The Spec has changed since you opened this. Look at it again before bringing anything back.",
+      "being-built": "It is being built, and the agent would not find out about the change. Stop the build first.",
+      "person-only": "Only you can do this, at your computer."
+    }
   }
 }

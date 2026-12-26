@@ -21,7 +21,7 @@
     "remove": "{{name}} を削除",
     "confirmRemove": "{{name}} の削除を確認",
     "confirmShort": "削除しますか？",
-    "added": "プロジェクトを追加しました: {{name}}",
+    "added": "プロジェクトを追加しました：{{name}}",
     "removed": "プロジェクトを削除しました",
     "expand": "{{name}} を展開",
     "collapse": "{{name}} を折りたたむ",
@@ -46,7 +46,7 @@
     "sectionTools": "ワークスペース",
     "sectionProjects": "プロジェクト",
     "showEverything": "すべて表示",
-    "showEverythingHint": "まだ使っていなくても、ボード、spec、レール、Intent を今すぐ表示",
+    "showEverythingHint": "まだ使っていなくても、ボード、Spec、レール、Intent を今すぐ表示",
     "showEverythingDone": "すべて表示しました。設定 ▸ 外観 ▸ インターフェース で、使い方に合わせた表示に戻せます。",
     "showEverythingFailed": "すべてを表示できませんでした。もう一度お試しください。"
   },
@@ -55,7 +55,7 @@
   },
   "rightSidebar": {
     "projectTitle": "プロジェクト",
-    "dashboard": "ダッシュボード",
+    "dashboard": "ボード",
     "analytics": "分析",
     "code": "コード",
     "settings": "プロジェクト設定",
@@ -68,7 +68,7 @@
     "connectionRestored": "接続が回復しました"
   },
   "titleBar": {
-    "searchShortcut": "検索 ({{shortcut}})",
+    "searchShortcut": "検索（{{shortcut}}）",
     "searchPlaceholder": "検索…",
     "minimizeWindow": "ウィンドウを最小化",
     "maximizeWindow": "ウィンドウを最大化",
@@ -100,7 +100,7 @@
   "skipToContent": "メインコンテンツへスキップ",
   "places": {
     "routes": {
-      "dashboard": "ダッシュボード",
+      "dashboard": "ボード",
       "analytics": "分析",
       "code": "コード",
       "integrations": "連携",
@@ -126,7 +126,7 @@
   },
   "missionFilter": {
     "label": "ミッションを絞り込む",
-    "labelActive": "ミッションを絞り込む（表示中: {{filter}}）",
+    "labelActive": "ミッションを絞り込む（表示中：{{filter}}）",
     "all": "すべて",
     "active": "実行中",
     "archived": "アーカイブ済み",

@@ -275,6 +275,8 @@ describe('geminiAdapter.extractResult — fixture-based', () => {
     expect(result.tokens_cache_create).toBeUndefined()
     expect(result.num_turns).toBe(1)
     expect(result.duration_ms).toBe(850)
+    // No tool call: the run is one request.
+    expect(result.prompt_range).toEqual({ first: 120, largest: 120 })
     // Cost is never native — estimated downstream via pricing.ts.
     expect(result.total_cost_usd).toBeUndefined()
   })
@@ -286,6 +288,8 @@ describe('geminiAdapter.extractResult — fixture-based', () => {
     expect(result.tokens_in).toBe(500)
     expect(result.tokens_cache_read).toBe(0)
     expect(events.some((e) => e.kind === 'tool-use')).toBe(true)
+    // Several requests: the stats add them up and do not say how long each was.
+    expect(result.prompt_range).toBeUndefined()
   })
 
   it('returns only the session id when no result event arrived', () => {

@@ -97,7 +97,7 @@ describe('CommandPalette actions (QW1)', () => {
     const actions = await screen.findByTestId('palette-group-actions')
     const groups = Array.from(document.querySelectorAll('[cmdk-group]')).map((g) => g.getAttribute('data-testid'))
     expect(groups[0]).toBe('palette-group-actions')
-    expect(actions).toHaveTextContent('New spec')
+    expect(actions).toHaveTextContent('New Spec')
     await user.click(screen.getByTestId('palette-action-a-spec.new'))
     expect(openNewSpec).toHaveBeenCalledTimes(1)
     await waitFor(() => expect(screen.queryByPlaceholderText(/search/i)).not.toBeInTheDocument())
@@ -250,7 +250,7 @@ describe('CommandPalette actions (QW1)', () => {
       const group = await screen.findByTestId('palette-group-recent-actions')
       expect(group).toHaveTextContent('Hide left sidebar')
       expect(group).toHaveTextContent('Go back')
-      expect(group).not.toHaveTextContent('New spec') // not available here
+      expect(group).not.toHaveTextContent('New Spec') // not available here
       await user.click(screen.getByTestId('palette-action-r-history.back'))
       expect(mockPlaceBack).toHaveBeenCalled()
     })

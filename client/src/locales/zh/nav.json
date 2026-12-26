@@ -46,7 +46,7 @@
     "sectionTools": "工作区",
     "sectionProjects": "项目",
     "showEverything": "显示全部",
-    "showEverythingHint": "现在就显示看板、spec、Rail 和 Intent，即使还没用过",
+    "showEverythingHint": "现在就显示看板、Spec、Rail 和 Intent，即使还没用过",
     "showEverythingDone": "已显示全部。设置 ▸ 外观 ▸ 界面 可以恢复自适应视图。",
     "showEverythingFailed": "无法显示全部，请重试。"
   },
@@ -55,7 +55,7 @@
   },
   "rightSidebar": {
     "projectTitle": "项目",
-    "dashboard": "仪表盘",
+    "dashboard": "看板",
     "analytics": "分析",
     "code": "代码",
     "settings": "项目设置",
@@ -68,7 +68,7 @@
     "connectionRestored": "连接已恢复"
   },
   "titleBar": {
-    "searchShortcut": "搜索 ({{shortcut}})",
+    "searchShortcut": "搜索（{{shortcut}}）",
     "searchPlaceholder": "搜索…",
     "minimizeWindow": "最小化窗口",
     "maximizeWindow": "最大化窗口",
@@ -100,7 +100,7 @@
   "skipToContent": "跳到主要内容",
   "places": {
     "routes": {
-      "dashboard": "仪表板",
+      "dashboard": "看板",
       "analytics": "分析",
       "code": "代码",
       "integrations": "集成",
@@ -116,7 +116,7 @@
     "overlays": {
       "plugins": "插件",
       "docs": "文档",
-      "analytics": "所有项目的分析"
+      "analytics": "所有项目分析"
     },
     "inProject": "{{place}} — {{project}}",
     "skipped": {

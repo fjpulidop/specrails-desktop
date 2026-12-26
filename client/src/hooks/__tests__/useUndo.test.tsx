@@ -146,6 +146,23 @@ describe('useUndo / UndoProvider', () => {
     expect(undoP1).not.toHaveBeenCalled()
   })
 
+  it('offers it without an active project too, until one becomes active', async () => {
+    mockActiveProjectId = null
+    const { rerender } = render(<Wrapper />)
+    const [first, second] = [vi.fn(async () => {}), vi.fn(async () => {})]
+    act(() => { expect(api.pushUndo({ projectId: null, label: 'Deleted “A”', undo: first })).toBe(true) })
+    expect(lastToast().label).toBe('Deleted “A”')
+    await act(async () => { pressUndoKey() })
+    expect(first).toHaveBeenCalledTimes(1)
+
+    act(() => { api.pushUndo({ projectId: null, label: 'Deleted “B”', undo: second }) })
+    mockActiveProjectId = 'p1'
+    rerender(<Wrapper />)
+    expect(toastFn.dismiss).toHaveBeenCalledWith(lastToast().options.id)
+    await act(async () => { pressUndoKey() })
+    expect(second).not.toHaveBeenCalled()
+  })
+
   it('an entry pushed for another project than the active one is not reachable by ⌘Z', async () => {
     render(<Wrapper />)
     const other = vi.fn(async () => {})
@@ -158,10 +175,10 @@ describe('useUndo / UndoProvider', () => {
     render(<Wrapper />)
     act(() => { api.pushUndo({ label: 'x', undo: async () => { throw new Error('boom') } }) })
     await act(async () => { lastToast().options.action.onClick() })
-    expect(toastFn.error).toHaveBeenLastCalledWith("Couldn't undo that", expect.anything())
+    expect(toastFn.error).toHaveBeenLastCalledWith("Couldn’t undo that", expect.anything())
     act(() => { api.pushUndo({ label: 'y', undo: () => { throw new UndoBlockedError('That rail is running') } }) })
     await act(async () => { lastToast().options.action.onClick() })
-    expect(toastFn.error).toHaveBeenLastCalledWith("Couldn't undo that", expect.objectContaining({ description: 'That rail is running' }))
+    expect(toastFn.error).toHaveBeenLastCalledWith("Couldn’t undo that", expect.objectContaining({ description: 'That rail is running' }))
   })
 
   it('is a harmless no-op without a provider', () => {

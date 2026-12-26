@@ -97,7 +97,7 @@ describe('JiraConnectWizard — discard status step', () => {
     await driveToStep3(apiBase)
 
     // Leave the discard select untouched (default empty option).
-    expect(screen.getByTestId('jira-discard-status-select')).toHaveTextContent('None — delete normally')
+    expect(screen.getByTestId('jira-discard-status-select')).toHaveTextContent('None: back to the backlog')
 
     fireEvent.click(screen.getByRole('button', { name: /^next$/i }))
     fireEvent.click(screen.getByRole('button', { name: /^connect$/i }))

@@ -1,8 +1,8 @@
 /**
  * The mission chat provider (`useAgentChat()`): conversations, the active
  * mission and its transcript, sending and the queue, attention/unread marks
- * and the compose draft. Live turn state (tokens, tool chips) lives in the
- * external live store, never in this context. The provider composes focused
+ * and the compose draft. Live turn state (what is being said and done) lives in
+ * the external live store, never in this context. The provider composes focused
  * hooks from `./agent-chat/`; the value keeps one memoized object so consumers
  * re-render only when a field changes.
  */
@@ -27,6 +27,7 @@ import { useComposeDraft } from './agent-chat/useComposeDraft'
 import { useMissionAttention } from './agent-chat/useMissionAttention'
 import { useAgentWsEvents } from './agent-chat/useAgentWsEvents'
 import { useConversationLoader } from './agent-chat/useConversationLoader'
+import { useSharedMissions } from './agent-chat/useSharedMissions'
 import { useAgentChatResync } from './agent-chat/useAgentChatResync'
 import { useChatPanelVisibility } from './agent-chat/useChatPanelVisibility'
 import { useAgentSending } from './agent-chat/useAgentSending'
@@ -34,8 +35,7 @@ import { useConversationSettings } from './agent-chat/useConversationSettings'
 import { useConversationActions } from './agent-chat/useConversationActions'
 
 export type { AgentVisibility, AgentChatContextValue } from './agent-chat/types'
-export type { AgentLiveTool, AgentQueuedItem, AgentConvLive } from '../lib/live-store'
-export { describeAgentError, describeAgentErrorToast } from '../lib/agent-chat-ws'
+export type { AgentQueuedItem, AgentConvLive } from '../lib/live-store'
 export { retainOptimisticRows, placeOptimisticRows } from '../lib/agent-chat-transcript'
 
 const AgentChatContext = createContext<AgentChatContextValue | null>(null)
@@ -61,9 +61,10 @@ export function AgentChatProvider({ children, fixedConversationId }: { children:
   const { reportRunAttention, attentionKinds, attentionConversationIds } = useMissionAttention(conversations)
 
   // ── Live events, loading and resync of the open mission ──
-  const { projectRecoveryRevision } = useAgentWsEvents(core, { handlerId, fixedConversationId, refreshConversations, setConversations, markUnread })
-  const { prefetchConversation, loadConversation, resyncActiveConversation, reconcileActiveTurns } = useConversationLoader(core, { fixedConversationId, clearUnread, setConversations })
-  useAgentChatResync({ connectionStatus, projectRecoveryRevision, refreshConversations, refreshMcp, refreshProviders, resyncActiveConversation, reconcileActiveTurns })
+  const { prefetchConversation, loadConversation, resyncActiveConversation, requestResync, reconcileActiveTurns } = useConversationLoader(core, { fixedConversationId, clearUnread, setConversations })
+  const { conversationChanged, setMissionPlace } = useSharedMissions(core, { setConversations, refreshConversations, requestResync })
+  const { projectRecoveryRevision } = useAgentWsEvents(core, { handlerId, fixedConversationId, refreshConversations, setConversations, markUnread, conversationChanged })
+  useAgentChatResync({ liveStore, connectionStatus, projectRecoveryRevision, refreshConversations, refreshMcp, refreshProviders, resyncActiveConversation, reconcileActiveTurns })
 
   // ── Surfaces and actions ──
   const { visibility, setVisibility, open, openOn, close, minimize, toggle } = useChatPanelVisibility(core, {
@@ -71,10 +72,10 @@ export function AgentChatProvider({ children, fixedConversationId }: { children:
     setConversations, loadConversation, refreshConversations, refreshMcp, refreshProviders,
   })
   const { materializeDraftConversation, send, abort, editQueuedMessage, steerQueuedMessage, removeQueuedMessage, wasQueueConsumed } = useAgentSending(core, {
-    setConversations, draftPinRef: draft.draftPinRef, draftConvRef: draft.draftConvRef, reconcileActiveTurns, resyncActiveConversation,
+    setConversations, draftPinRef: draft.draftPinRef, draftConvRef: draft.draftConvRef, reconcileActiveTurns, resyncActiveConversation, requestResync, setMissionPlace,
   })
   const { setProvider, setModel, setEffort, setPinnedProject, beginMissionSelection, pendingSelectionRef } = useConversationSettings(core, {
-    fixedConversationId, uiMode, activeProjectId, setActiveProjectId, setConversations, draft,
+    fixedConversationId, uiMode, activeProjectId, setActiveProjectId, setConversations, draft, setMissionPlace,
   })
   const {
     startNewConversation, newConversation, selectConversation,
@@ -96,7 +97,7 @@ export function AgentChatProvider({ children, fixedConversationId }: { children:
     newConversation, startNewConversation, materializeDraftConversation, draftPinnedProjectId,
     draftProvider, draftModel, draftEffort, setEffort,
     selectConversation, prefetchConversation, beginMissionSelection, archiveConversation, unarchiveConversation, deleteConversation, renameConversation, toggleFavoriteConversation, refreshConversations,
-    reportRunAttention,
+    reportRunAttention, setMissionPlace,
   }), [
     visibility, open, openOn, close, minimize, toggle,
     conversations, active, messages, archiveScope, setArchiveScope, conversationsLoading, conversationsError, unreadConversationIds, attentionConversationIds, attentionKinds, favoriteConversationIds,
@@ -106,7 +107,7 @@ export function AgentChatProvider({ children, fixedConversationId }: { children:
     newConversation, startNewConversation, materializeDraftConversation, draftPinnedProjectId,
     draftProvider, draftModel, draftEffort, setEffort,
     selectConversation, prefetchConversation, beginMissionSelection, archiveConversation, unarchiveConversation, deleteConversation, renameConversation, toggleFavoriteConversation, refreshConversations,
-    reportRunAttention,
+    reportRunAttention, setMissionPlace,
   ])
 
   // The split layout drops panes of archived or deleted missions; only the main window keeps it across reloads.

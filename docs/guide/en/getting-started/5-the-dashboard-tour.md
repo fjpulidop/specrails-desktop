@@ -22,14 +22,15 @@ The **side panel** on the right opens the work without leaving the conversation:
 
 ## Board
 
-The Board shows the project's [Specs](../specs/1-specs-and-the-board.md), each card with the state of its Spec. Beside them, the [rails](../building/1-live-or-alone.md#rails-list) list the Specs the agent is building alone, with [chains](../building/4-chains.md) above them. **New spec** opens a new mission: every Spec is born from a conversation.
+The Board shows the project's [Specs](../specs/1-specs-and-the-board.md), each card with the state of its Spec. Beside them, the [rails](../building/1-live-or-alone.md#rails-list) list the Specs the agent is building alone, with [chains](../building/4-chains.md) above them. **New Spec** opens a new mission: every Spec is born from a conversation.
 
-The right sidebar has the project's pages: **Dashboard**, **Analytics**, **Code** and **Project settings**.
+The right sidebar has the project's pages: **Board**, **Analytics**, **Code** and **Project settings**.
 
 ## What both modes share
 
 - **Left sidebar**: the mode switch, **Plugins**, and your projects with their missions. Each sidebar is either shown or hidden. Use the buttons at the ends of the title bar; drag a sidebar's edge to resize it.
 - **Title bar**: **All-projects analytics**, **Companion**, **Docs**, **Settings** and the [inbox](7-the-inbox.md). With a Graphite theme, a sun or moon switches light and dark.
+- **Profiles**, at the left of the title bar, chooses which projects you see: the ones that are only on this computer, or the ones of a [cloud profile](../cloud/1-profiles.md).
 - **Back** and **Forward** buttons in the title bar return to places you visited. Right-click one for a list.
 
 In the native app, Settings opens as a window of its own, and so can a [mission](../missions/5-mission-windows.md).
@@ -55,7 +56,7 @@ The bar at the bottom stays empty while there is nothing to say:
 
 - **Connection** reads **Reconnecting…** or **Offline** only when the app loses its local server.
 - **Update** appears when a new version is ready. See [updates](../settings/5-updates.md).
-- **Plan usage** shows the provider closest to its subscription limit: amber from 80 %, red from 90 %. Click it for details.
+- **Plan usage** shows the provider closest to its subscription limit: amber from 80%, red from 90%. Click it for details.
 - **App resources** appears while work runs: CPU, memory and processes. In the native app, **Keep computer awake** is here too.
 - The **terminal toggle** opens the [project terminal](../insights/2-the-integrated-terminal.md).
 
@@ -77,7 +78,7 @@ In a mission:
 
 | Keys | What it does |
 | --- | --- |
-| **↑** | Edit a queued message, from an empty composer |
+| **↑** | Edit a queued message, from an empty message box |
 | **/**, **@** | Commands, mentions |
 | **Esc** | Interrupt the agent's turn |
 | **Option+Cmd+[**, **Option+Cmd+]** | Move between split panes |

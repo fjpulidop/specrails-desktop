@@ -1,0 +1,63 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { writtenPath } from './written-path'
+import { pictureFile, writtenPictures } from './written-pictures'
+
+/** The same ones that the window follows, so that both find the same pictures in the same text. */
+const cases = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../../client/src/features/missions/lib/__tests__/written-picture-cases.json'), 'utf8')) as {
+  paths: Array<{ of: string; address: string; path: string | null }>
+  texts: Array<{ of: string; text: string; shows: string[] }>
+}
+
+describe('the pictures that a text shows', () => {
+  it.each(cases.paths)('$of', ({ address, path: said }) => { expect(writtenPath(address)).toBe(said) })
+  it.each(cases.texts)('$of', ({ text, shows }) => { expect(writtenPictures(text)).toEqual(shows) })
+
+  it('are 20 at most', () => {
+    expect(writtenPictures(Array.from({ length: 30 }, (_, i) => `![${i}](${i}.png)`).join('\n'))).toHaveLength(20)
+  })
+
+  it('are looked for in a moment, whatever the text is', () => {
+    const long = ['![a', '![', '![](', '![](a(b)', '![a [b] ', '`', '``` ', '![a](<b ', '![a](b "c ', '![]( \t'].map((piece) => piece.repeat(20_000))
+    const from = performance.now()
+    for (const text of long) writtenPictures(text)
+    expect(performance.now() - from).toBeLessThan(5_000)
+  })
+})
+
+describe('the file that a path says', () => {
+  let home: string, shop: string, web: string
+  const write = (file: string): string => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, 'x'); return file }
+  beforeEach(() => {
+    home = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'written-pictures-')))
+    shop = path.join(home, 'shop'); web = path.join(home, 'web')
+    write(path.join(shop, 'docs', 'a.png')); write(path.join(web, 'docs', 'b.png')); write(path.join(home, 'outside.png'))
+  })
+  afterEach(() => { fs.rmSync(home, { recursive: true, force: true }) })
+
+  it('is found in the folders of the mission, by its whole path or from any of them', () => {
+    expect(pictureFile('docs/a.png', [shop, web])).toBe(path.join(shop, 'docs', 'a.png'))
+    expect(pictureFile('./docs/b.png', [shop, web])).toBe(path.join(web, 'docs', 'b.png'))
+    expect(pictureFile(path.join(web, 'docs', 'b.png'), [shop, web])).toBe(path.join(web, 'docs', 'b.png'))
+    // From the folder that holds the repositories.
+    expect(pictureFile('web/docs/b.png', [shop, web])).toBe(path.join(web, 'docs', 'b.png'))
+  })
+
+  it('is not one that is somewhere else, whichever way it is said', () => {
+    const outside = path.join(home, 'outside.png')
+    fs.symlinkSync(outside, path.join(shop, 'link.png'))
+    fs.symlinkSync(home, path.join(shop, 'up'))
+    for (const written of [outside, '../outside.png', 'docs/../../outside.png', 'outside.png', 'link.png', 'up/outside.png', 'docs/gone.png', path.join(home, 'shop-2', 'a.png')]) expect(pictureFile(written, [shop, web])).toBeNull()
+    expect(pictureFile('docs/a.png', [])).toBeNull()
+  })
+
+  it.skipIf(process.platform === 'win32')('is found when the folder is reached by a link', () => {
+    const link = path.join(home, 'work')
+    fs.symlinkSync(shop, link)
+    // The agent says where it is by either of the two.
+    expect(pictureFile(path.join(link, 'docs', 'a.png'), [link])).toBe(path.join(link, 'docs', 'a.png'))
+    expect(pictureFile(path.join(shop, 'docs', 'a.png'), [link])).toBe(path.join(shop, 'docs', 'a.png'))
+  })
+})

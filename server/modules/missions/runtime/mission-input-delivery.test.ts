@@ -46,7 +46,7 @@ import { getAgentInput } from './agent-input-store'
 import { BUILD_INSTRUCTIONS as FLOW_SYSTEM_PROMPT } from '../../harness/domain/instructions'
 import { FLOW_SESSION_BOUNDARY, type IntentTurn } from './flow-turn-context'
 import { MissionCoreSessions } from './mission-core-sessions'
-import { backgroundTurnOf } from './mission-live'
+import { liveTurnOf } from './mission-live'
 import { STUCK_AFTER_MS } from './mission-supervisor'
 import { setAgentChatManager } from './agent-chat-registry'
 
@@ -66,6 +66,10 @@ class FakeCoreHost implements SessionHostClient {
   deferUpdates = false
   /** Queued inputs are journaled but never started (Core holds them). */
   holdInputs = false
+  /** The turn that runs reads what is steered into it (else it has no pause left to do it). */
+  readsSteers = true
+  /** What a stop finds, as Core answers it. */
+  stopFinds: unknown = { turnId: null }
   /** Every turn fails with these words (the provider CLI's last sentence) and, from a 5.25 Core, its typed failure. */
   failWith: { text: string; failure?: { kind: 'provider_unavailable'; network: boolean } } | null = null
   turn = 0
@@ -100,7 +104,9 @@ class FakeCoreHost implements SessionHostClient {
         const input = params.input as { inputId: string; text: string; delivery: 'queue' | 'steer' | 'interrupt' }
         this.emit(sessionId, [{ type: 'input.accepted', inputId: input.inputId, delivery: input.delivery, text: input.text }])
         const open = this.snapshot(sessionId).openTurn
-        if (input.delivery === 'steer' && open) {
+        if (input.delivery === 'steer' && open && !this.readsSteers) {
+          // It waits for a turn of its own.
+        } else if (input.delivery === 'steer' && open) {
           // Claude `priority: next`: consumed inside the running turn at its next tool boundary.
           setImmediate(() => this.emit(sessionId, [{ type: 'input.state', inputId: input.inputId, state: 'started', turnId: open.turnId }]))
         } else if (!this.holdInputs && this.failWith) {
@@ -128,6 +134,8 @@ class FakeCoreHost implements SessionHostClient {
         }
         return { inputId: input.inputId, state: 'accepted' } as T
       }
+      case 'session.interrupt':
+        return this.stopFinds as T
       default:
         return {} as T
     }
@@ -158,7 +166,7 @@ class FakeCoreHost implements SessionHostClient {
     const journal = this.journals.get(sessionId) ?? []
     this.journals.set(sessionId, journal)
     for (const body of bodies) {
-      const envelope = { sessionId, seq: journal.length + 1, event: { ...body, at: '2026-12-12T11:51:27.000Z' } as SessionEvent }
+      const envelope = { sessionId, seq: journal.length + 1, event: { ...body, at: new Date().toISOString() } as SessionEvent }
       journal.push(envelope)
       for (const listener of this.events) listener(envelope)
     }
@@ -258,7 +266,7 @@ describe('mission input delivery', () => {
     await firstTurn(conversation.id)
     // 11:51:27 the CLI starts its own turn from a task notification; a background sub-agent keeps running.
     host.agentTurn(conversation.id)
-    await waitFor(() => backgroundTurnOf(conversation.id) !== null)
+    await waitFor(() => liveTurnOf(conversation.id, 'background') !== null)
     host.deferUpdates = true
     // 11:52:59 the person writes. It is queued behind the agent's turn: never a parallel Desktop turn.
     await manager.sendMessage(conversation.id, 'me recibes?', { queueId: 'q-hello' })
@@ -298,11 +306,12 @@ describe('mission input delivery', () => {
     const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
     await firstTurn(conversation.id)
     host.agentTurn(conversation.id)
-    await waitFor(() => backgroundTurnOf(conversation.id) !== null)
-    await manager.sendMessage(conversation.id, 'Hola?', { queueId: 'q-steer', deliveryMode: 'steer' })
+    await waitFor(() => liveTurnOf(conversation.id, 'background') !== null)
+    await manager.sendMessage(conversation.id, 'Hola?', { queueId: 'q-steer', deliveryMode: 'steer', byOrder: 'pc' })
     await waitFor(() => sends('steer').length === 1)
     expect(sends('steer')[0]!.params).toMatchObject({ sessionId: conversation.id, input: { text: expect.stringContaining('Hola?') } })
     await waitFor(() => broadcasts.some((message) => message.type === 'agent_steered' && message.queueId === 'q-steer'))
+    expect(broadcasts.find((message) => message.type === 'agent_steered' && message.queueId === 'q-steer')).toMatchObject({ byOrder: 'pc' })
     expect(manager.pendingMessages(conversation.id)).toEqual([])
     // Core reports the input consumed inside the agent's turn.
     const inputId = (sends('steer')[0]!.params.input as { inputId: string }).inputId
@@ -318,7 +327,7 @@ describe('mission input delivery', () => {
     const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
     await firstTurn(conversation.id)
     host.agentTurn(conversation.id)
-    await waitFor(() => backgroundTurnOf(conversation.id) !== null)
+    await waitFor(() => liveTurnOf(conversation.id, 'background') !== null)
     await manager.sendMessage(conversation.id, 'Hola?', { queueId: 'q-late', deliveryMode: 'steer' })
     await waitFor(() => sends('steer').length === 1)
     const inputId = (sends('steer')[0]!.params.input as { inputId: string }).inputId
@@ -336,18 +345,108 @@ describe('mission input delivery', () => {
     const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
     await firstTurn(conversation.id)
     host.agentTurn(conversation.id)
-    await waitFor(() => backgroundTurnOf(conversation.id) !== null)
+    await waitFor(() => liveTurnOf(conversation.id, 'background') !== null)
     await manager.sendMessage(conversation.id, 'later', { queueId: 'q-later' })
     expect(manager.abort(conversation.id)).toBe(true)
     await waitFor(() => host.requests.some((request) => request.method === 'session.interrupt'))
     expect(manager.pendingMessages(conversation.id)).toEqual([])
   })
 
+  it('goes on with what waits behind the turn when only the turn is stopped', async () => {
+    const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+    await firstTurn(conversation.id)
+    host.agentTurn(conversation.id)
+    await waitFor(() => liveTurnOf(conversation.id, 'background') !== null)
+    await manager.sendMessage(conversation.id, 'later', { queueId: 'q-later', byOrder: 'pc' })
+    expect(manager.pendingMessages(conversation.id)).toEqual([expect.objectContaining({ queueId: 'q-later' })])
+    expect(manager.abort(conversation.id, { keepQueue: true })).toBe(true)
+    await waitFor(() => host.requests.some((request) => request.method === 'session.interrupt'))
+    expect(getAgentInput(db, conversation.id, 'q-later')?.status).not.toBe('cancelled')
+  })
+
+  describe('Stop, with something in the turn that it had not read', () => {
+    const stops = () => host.requests.filter((request) => request.method === 'session.interrupt')
+    const ends = (conversationId: string) => findAgentSystemMessages(db, conversationId, (content) => content.includes('"turn-end"')).map((row) => { const { status, code, turnId } = JSON.parse(row.content) as Record<string, string>; return `${turnId} ${status} ${code}` })
+    const inputOf = (send: { params: Record<string, unknown> } | undefined) => (send!.params.input as { inputId: string }).inputId
+    /** The agent works on its own, and `put` leaves something in its turn; the person stops it. */
+    async function stopped(put: (conversationId: string) => Promise<unknown>, options?: { keepQueue?: boolean }) {
+      const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+      await firstTurn(conversation.id)
+      host.agentTurn(conversation.id)
+      await waitFor(() => liveTurnOf(conversation.id, 'background') !== null)
+      host.readsSteers = false
+      await put(conversation.id)
+      await waitFor(() => sends('steer').length === 1)
+      expect(manager.abort(conversation.id, options)).toBe(true)
+      await waitFor(() => stops().length === 1)
+      return { id: conversation.id, inputId: inputOf(sends('steer')[0]) }
+    }
+    /** The turn that ran ends stopped, and what it had not read begins one of its own. */
+    const beginsNext = (id: string, inputId: string) => host.emit(id, [
+      { type: 'turn.completed', turnId: 'cli-1', status: 'stopped', text: '', usage },
+      { type: 'input.state', inputId, state: 'started', turnId: 'u-9' },
+      { type: 'turn.started', turnId: 'u-9', origin: 'user', inputIds: [inputId] },
+    ] as Body[])
+    const write = (conversationId: string) => manager.sendMessage(conversationId, 'and the folders', { queueId: 'q-steer', deliveryMode: 'steer' })
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 20))
+
+    it('that gets no turn of its own: it is stopped as it begins, and the conversation says once that it was stopped', async () => {
+      const { id, inputId } = await stopped(write)
+      beginsNext(id, inputId)
+      await waitFor(() => stops().length === 2)
+      host.emit(id, [{ type: 'turn.completed', turnId: 'u-9', status: 'stopped', text: '', usage }])
+      await waitFor(() => !manager.isBusy(id))
+      expect(ends(id)).toEqual(['cli-1 stopped stopped'])
+      await settle()
+      expect(stops()).toHaveLength(2)
+    })
+
+    it('that Core stops by itself is not asked for again', async () => {
+      host.stopFinds = null
+      const request = host.request.bind(host)
+      vi.spyOn(host, 'request').mockImplementation(async (method, params) => method === 'session.interrupt' ? (host.requests.push({ method, params: params ?? {} }), { turnId: 'cli-1', inputIds: [inputOf(sends('steer')[0])] }) as never : request(method, params))
+      const { id, inputId } = await stopped(write)
+      beginsNext(id, inputId)
+      host.emit(id, [{ type: 'turn.completed', turnId: 'u-9', status: 'stopped', text: '', usage }])
+      await waitFor(() => !manager.isBusy(id))
+      await settle()
+      expect(stops()).toHaveLength(1)
+      expect(ends(id)).toEqual(['cli-1 stopped stopped'])
+    })
+
+    it('goes on when it is the person\'s and only the turn was to be stopped', async () => {
+      const { id, inputId } = await stopped(write, { keepQueue: true })
+      beginsNext(id, inputId)
+      host.emit(id, [{ type: 'turn.output', turnId: 'u-9', channel: 'text', delta: 'Four folders.' }, { type: 'turn.completed', turnId: 'u-9', status: 'completed', text: 'Four folders.', usage }] as Body[])
+      await waitFor(() => broadcasts.some((message) => message.type === 'agent_turn_done' && message.turnId === 'u-9'))
+      expect(stops()).toHaveLength(1)
+    })
+
+    it.each([[false], [true]])('begins nothing when it is a note of Specrails, whatever goes on (%s)', async (keepQueue) => {
+      const { id, inputId } = await stopped((conversationId) => manager.tellNow(conversationId, 'The plan is old.'), { keepQueue })
+      beginsNext(id, inputId)
+      await waitFor(() => stops().length === 2)
+    })
+  })
+
+  it("stops the agent's own turn in the session where it runs, and not in the one that its messages go to now", async () => {
+    const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+    await firstTurn(conversation.id)
+    flow = { projectId: 'p1', flowId: 'f1', coreSessionId: 'flow:f1', cwd: '/tmp/agent-cwd-test/build', systemPromptAddendum: FLOW_SESSION_BOUNDARY, briefing: null } as unknown as IntentTurn
+    await manager.sendMessage(conversation.id, 'build it')
+    await waitFor(() => done().length === 2 && !manager.isBusy(conversation.id))
+    host.agentTurn(conversation.id)
+    await waitFor(() => liveTurnOf(conversation.id, 'background') !== null)
+    expect(manager.abort(conversation.id)).toBe(true)
+    await waitFor(() => host.requests.some((request) => request.method === 'session.interrupt'))
+    expect(host.requests.filter((request) => request.method === 'session.interrupt').map((request) => request.params.sessionId)).toEqual([conversation.id])
+  })
+
   it('makes identical text within seconds idempotent: the existing queueId, never a second input', async () => {
     const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
     await firstTurn(conversation.id)
     host.agentTurn(conversation.id)
-    await waitFor(() => backgroundTurnOf(conversation.id) !== null)
+    await waitFor(() => liveTurnOf(conversation.id, 'background') !== null)
     await manager.sendMessage(conversation.id, 'Option B', { queueId: 'q-b1' })
     expect(manager.recentDuplicate(conversation.id, 'Option B', { queueId: 'q-b2' })).toBe('q-b1')
     await manager.sendMessage(conversation.id, 'Option B', { queueId: 'q-b2' })
@@ -498,6 +597,33 @@ describe('mission input delivery', () => {
       expect(manager.networkWait(conversation.id)).toBeNull()
       expect(rows(conversation.id, 'resumed')).toHaveLength(1)
       expect(listNetworkWaits(db)).toEqual([])
+    })
+
+    it('counts as a message that waits only what the person wrote, not what Specrails has to tell the agent', async () => {
+      const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+      host.failWith = { text: UNREACHABLE, failure: network }
+      await manager.sendMessage(conversation.id, 'build the importer', { queueId: 'q-build' })
+      await waitFor(() => manager.networkWait(conversation.id) !== null)
+      await manager.startAutomaticTurn(conversation.id, 'The checks of the pull request failed.', { turnKey: 'rail:shop:7:ci:1', label: 'The checks failed' })
+      await waitFor(() => manager.pendingMessages(conversation.id).length === 1)
+      expect(manager.networkWait(conversation.id)!.queued).toBe(0)
+      await manager.sendMessage(conversation.id, 'Are you there?', { queueId: 'q-hello' })
+      expect(manager.pendingMessages(conversation.id)).toHaveLength(2)
+      expect(manager.networkWait(conversation.id)!.queued).toBe(1)
+    })
+
+    it('when only the turn is stopped, the one that waits does not come back, and what was written after it goes on', async () => {
+      const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+      manager.setNetworkProbe(async () => 'down')
+      host.failWith = { text: UNREACHABLE, failure: network }
+      await manager.sendMessage(conversation.id, 'count the files', { queueId: 'q-first' })
+      await waitFor(() => manager.networkWait(conversation.id) !== null)
+      await manager.sendMessage(conversation.id, 'and the folders', { queueId: 'q-second' })
+      host.failWith = null
+      manager.abort(conversation.id, { keepQueue: true })
+      expect(manager.networkWait(conversation.id)).toBeNull()
+      await waitFor(() => getAgentInput(db, conversation.id, 'q-second')?.status !== 'pending' && !manager.isBusy(conversation.id))
+      expect(getAgentInput(db, conversation.id, 'q-second')?.status).toBe('delivered')
     })
 
     it('every mission retries once when the network is back; a second loss is the person\'s', async () => {

@@ -6,6 +6,8 @@
 // unclosed block is cut so raw JSON never flashes in the bubble; a settled
 // unclosed block whose tail is valid JSON is accepted.
 
+import { withoutFenceEnd } from './agent-options'
+
 interface ExtensionFenceBlock {
   tag: string
   /** 0-based order among blocks with the same tag. */
@@ -48,8 +50,7 @@ export function extractExtensionFences(content: string, tags: readonly string[],
   const open = new RegExp('```(' + alternation + ')(?![a-z0-9-])').exec(body)
   if (open) {
     const tag = open[1]
-    const tail = body.slice(open.index + open[0].length).replace(/^[^\S\n]*\n?/, '').replace(/\s*(?:```)?\s*$/, '')
-    const payload = parse(tail)
+    const payload = parse(withoutFenceEnd(body.slice(open.index + open[0].length)))
     if (payload !== null && !streaming) {
       push(tag, payload)
       body = body.slice(0, open.index)

@@ -1,4 +1,4 @@
-import { JOURNAL_RETENTION, classifyMessage, refKey, signatureOf, type JournalDraft, type JournalEvent, type RetentionPolicy } from './domain'
+import { JOURNAL_RETENTION, classifyMessage, isAbout, refKey, journalRefOf, signatureOf, type JournalDraft, type JournalEvent, type JournalRef, type RetentionPolicy } from './domain'
 import type { AppendRow, JournalFilter, JournalStore } from './ports'
 
 /**
@@ -60,7 +60,7 @@ export interface EventJournal {
   flush(): JournalEvent[]
   read(afterSeq: number, filter: JournalFilter, limit: number): { events: JournalEvent[]; cursorSeq: number; more: boolean }
   tail(filter: JournalFilter, limit: number): JournalEvent[]
-  latest(refs: ReadonlyArray<{ kind: string; id: string }>): Map<string, JournalEvent>
+  latest(refs: ReadonlyArray<JournalRef>): Map<string, JournalEvent>
   bounds(): { head: number; oldest: number }
   epoch(): string
   waitFor(request: WaitRequest): Promise<WaitOutcome>
@@ -75,7 +75,7 @@ export interface EventJournal {
 /** In-memory twin of `filterSql` (adapters/sqlite.ts). */
 export function matchesFilter(filter: JournalFilter, event: JournalEvent): boolean {
   if (filter.projectId && event.projectId !== filter.projectId) return false
-  const refOk = !filter.refs?.length || filter.refs.some((ref) => ref.kind === event.refKind && ref.id === event.refId)
+  const refOk = !filter.refs?.length || filter.refs.some((ref) => isAbout(ref, event))
   const matchOk = filter.match === 'settled' ? event.settled || event.attention !== null
     : filter.match === 'attention' ? event.attention !== null
       : true
@@ -105,10 +105,10 @@ export function createEventJournal(deps: EventJournalDeps): EventJournal {
   }
 
   const lastOf = (draft: JournalDraft): Known | null => {
-    const key = refKey(draft.refKind, draft.refId)
+    const ref = journalRefOf(draft), key = refKey(ref)
     const cached = known.get(key)
     if (cached) return cached
-    const row = store.latest([{ kind: draft.refKind, id: draft.refId }]).get(key)
+    const row = store.latest([ref]).get(key)
     if (!row) return null
     const value = { sig: signatureOf(row), status: row.status, settled: row.settled, hold: row.hold ?? null }
     remember(key, value)
@@ -127,7 +127,7 @@ export function createEventJournal(deps: EventJournalDeps): EventJournal {
       const last = lastOf(draft)
       const sig = signatureOf(draft)
       if (last && last.sig === sig) continue
-      remember(refKey(draft.refKind, draft.refId), { sig, status: draft.status, settled: draft.settled, hold: draft.hold })
+      remember(refKey(journalRefOf(draft)), { sig, status: draft.status, settled: draft.settled, hold: draft.hold })
       // Same status, new content: the spec was edited (title, body, priority, labels).
       const kind = draft.kind === 'spec.status' && last && last.status === draft.status ? 'spec.updated' : draft.kind
       pending.push({ ...draft, kind, at: new Date(now()).toISOString(), prevStatus: last?.status ?? null })

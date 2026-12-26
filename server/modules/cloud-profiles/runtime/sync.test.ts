@@ -61,6 +61,16 @@ describe('a turn for each thing', () => {
     await here().claim({ spec: 15 }); mac.restart(); await settle(mac, pc)
     expect(onServer()).toEqual([])
   })
+  it('a start that is taken back before any round saw it under way gives its turn back, of a Spec and of a chain', async () => {
+    await here().claim({ spec: 15 }); build(atlas.onMac, 15)
+    const spec = await here().claim({ spec: 15 })
+    build(atlas.onMac, 15, 'saved'); spec.abandon(); await settle(mac, pc)
+    expect([there().elsewhere({ spec: 15 }), onServer()]).toEqual([null, []])
+    await here().claim({ chain: 'K1' }); moveChain(atlas.onMac, 'K1', { state: 'running' })
+    const plan = await here().claim({ chain: 'K1' })
+    moveChain(atlas.onMac, 'K1', { state: 'draft' }); plan.abandon(); await settle(mac, pc)
+    expect([there().elsewhere({ chain: 'K1' }), onServer()]).toEqual([null, []])
+  })
   it('a turn that is being given back is not counted on until there is an answer', async () => {
     const { abandon } = await here().claim({ spec: 15 })
     abandon()
@@ -108,8 +118,30 @@ describe('a turn for each thing', () => {
     // The server forgets who had them, and the Mac is not there to say it.
     mac.cloud.stop(); goBackTo(copy); await settle(pc)
     expect([there().builds({ spec: 15 }), there().builds({ spec: 16 }), there().elsewhere({ spec: 16 })]).toEqual([true, false, null])
-    await pc.cloud.takeOver(atlas.pcProject, { spec: 16 })
+    // Its chain is of nobody either, and comes with it.
+    await expect(pc.cloud.takeOver(atlas.pcProject, { spec: 16 })).rejects.toMatchObject({ code: 'more_comes', details: [], comes: [{ spec: 16, chain: { id: 'K1' } }] })
+    await pc.cloud.takeOver(atlas.pcProject, { chain: 'K1' })
     expect([state(atlas.onPc, 15), state(atlas.onPc, 16), there().builds({ spec: 16 })]).toEqual(['delivered', 'stopped', true])
+  })
+})
+
+describe('with a server that asks to be left alone', () => {
+  const REST = 30_000
+  it.each([
+    ['starting', 'what there is', /GET .*changes/, () => here().claim({ spec: 16 })], ['starting', 'its turn', /acquire/, () => here().claim({ spec: 16 })],
+    ['delivering', 'its turn', /GET .*claims/, () => here().confirm({ spec: 15 })],
+    ['taking over', 'what there is', /GET .*changes/, () => pc.cloud.takeOver(atlas.pcProject, { spec: 15 })], ['taking over', 'its turn', /takeover/, () => pc.cloud.takeOver(atlas.pcProject, { spec: 15 })],
+  ])('%s is to be tried again in a moment, when it is asked for %s, and then it is done', async (what, _, path, work) => {
+    const asks = what === 'taking over' ? pc : mac
+    await here().claim({ spec: 15 }); build(atlas.onMac, 15); await settle(mac, pc)
+    server.failNext('slow', { path, retryInMs: REST })
+    await expect(work()).rejects.toMatchObject({ name: 'OwnershipError', code: 'cloud-slow-down', message: 'Too much has been asked of Specrails Cloud in a short time. Try again in a moment.' })
+    // The same while it lasts, without asking the server.
+    server.requests.length = 0; asks.clock += REST - 5_000
+    expect([await code(work()), server.requests, onServer(), pc.took]).toEqual(['cloud-slow-down', [], ['Mac'], []])
+    asks.clock += 10_000
+    expect(await code(work())).toBe('ok')
+    if (what === 'taking over') expect([onServer(), pc.took]).toEqual([['PC'], [{ projectId: atlas.pcProject, item: { spec: 15 }, computer: 'Mac' }]])
   })
 })
 
@@ -125,12 +157,23 @@ describe('taking over, and losing a turn', () => {
     expect(differences(onMac, onPc)).toEqual([])
     expect([state(onPc, 15), there().builds({ spec: 15 }), here().builds({ spec: 15 }), mac.lost.length, onMac.checkouts.size]).toEqual(when === 'after' ? ['stopped', true, false, 1, 0] : ['building', false, true, 0, 1])
   })
-  it('takes the whole chain with one of its Specs, and nothing else of that computer', async () => {
-    await launched()
-    await here().claim({ spec: 15 }); build(atlas.onMac, 15); await settle(mac, pc)
-    await pc.cloud.takeOver(atlas.pcProject, { spec: 16 }); await settle(mac, pc)
-    expect([there().builds({ chain: 'K1' }), there().builds({ spec: 16 }), there().builds({ spec: 17 }), here().builds({ spec: 15 })]).toEqual([true, true, true, true])
-    expect([pc.took.map(({ item }) => item), mac.lost.map(({ item }) => item), (atlas.onMac.documents.get('chain/K1') as JsonObject).state, state(atlas.onMac, 16)]).toEqual([[{ chain: 'K1' }], [{ chain: 'K1' }], 'held', 'stopped'])
+  it.each(['launched', 'a draft'])('takes nothing with one Spec of a chain that is under way there, %s: the whole chain has to be asked for', async how => {
+    const { onMac, onPc, pcProject } = atlas, comes = [{ spec: 16, title: 'Sixteen', chain: { id: 'K1', name: 'First steps' } }]
+    if (how === 'launched') await launched(); else { await here().claim({ spec: 16 }); build(onMac, 16) }
+    await here().claim({ spec: 15 }); build(onMac, 15)
+    // Of the draft, the PC has heard nothing yet.
+    await mac.cloud.sync()
+    if (how === 'a draft') expect([there().elsewhere({ spec: 16 }), there().elsewhere({ chain: 'K1' })]).toEqual([null, null])
+    await expect(pc.cloud.takeOver(pcProject, { spec: 16 })).rejects.toMatchObject({ code: 'more_comes', details: ['Mac'], comes })
+    await settle(mac, pc)
+    expect([mac.lost, pc.took, here().builds({ chain: 'K1' }), here().builds({ spec: 16 }), there().elsewhere({ chain: 'K1' }), state(onMac, 16)]).toEqual([[], [], true, true, 'Mac', 'building'])
+    // Told of the chain, all of it comes, and nothing else of that computer.
+    await pc.cloud.takeOver(pcProject, { chain: 'K1' }); await settle(mac, pc)
+    expect([there().builds({ chain: 'K1' }), there().builds({ spec: 16 }), here().builds({ spec: 15 })]).toEqual([true, true, true])
+    expect([pc.took.map(({ item }) => item)[0], mac.lost.map(({ item }) => item)[0], state(onMac, 16), state(onPc, 16)]).toEqual([{ chain: 'K1' }, { chain: 'K1' }, 'stopped', 'stopped'])
+    if (how === 'launched') expect([there().builds({ spec: 17 }), (onMac.documents.get('chain/K1') as JsonObject).state]).toEqual([true, 'held'])
+    // What is here already is not asked about: there is nothing to take.
+    expect(await code(pc.cloud.takeOver(pcProject, { spec: 16 }))).toBe('ok')
   })
   it('is finished for each Spec of a chain, also when the chain goes away before', async () => {
     await launched()

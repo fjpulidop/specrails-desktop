@@ -6,7 +6,7 @@
   "loading": "Vérification de vos projets…",
   "empty": {
     "title": "Rien en attente",
-    "description": "Les Specs qui s'arrêtent ou attendent votre accord, les chaînes en attente et les limites atteintes de tous les projets apparaissent ici."
+    "description": "Les Intents et les Specs qui attendent votre accord, les Specs qui s'arrêtent, les chaînes en attente et les limites atteintes de tous les projets apparaissent ici."
   },
   "error": {
     "title": "Impossible de charger la liste À traiter",
@@ -18,21 +18,39 @@
     "capReached": "Travail en pause",
     "stopped": "Spec arrêtée",
     "amendment": "Modification d'un critère demandée",
+    "intentWord": "Un Intent attend votre accord",
+    "planWord": "Un plan attend votre accord",
+    "intentLapsed": "Votre accord est resté sans suite",
+    "start": "Démarrage impossible",
+    "intentAsks_one": "Une question vous attend",
+    "intentAsks_other": "{{count}} questions vous attendent",
     "deliveryWord": "Prêt : attend votre accord",
-    "deliveryFindings": "Des remarques de revue bloquent encore",
+    "deliveryFindings": "Des constats de revue bloquent encore",
     "chainStopped": "Chaîne en attente d’une Spec arrêtée",
-    "chainHeld": "Chaîne retenue"
+    "chainHeld": "Chaîne retenue",
+    "finished": "Plan terminé",
+    "abandoned": "Plus personne ne la construit"
   },
   "actions": {
     "open": "Ouvrir",
     "retry": "Réessayer",
-    "raiseCap": "Relever le plafond",
+    "raiseCap": "Relever la limite",
     "openMission": "Ouvrir la mission",
+    "openIntent": "Ouvrir l'Intent",
+    "openPlan": "Ouvrir le plan",
     "openSpec": "Ouvrir la Spec",
     "openChain": "Ouvrir la chaîne"
   },
   "working": "En cours…",
   "rowLabel": "{{action}} : {{title}}",
+  "abandoned": "{{computer}} la construisait et n’est plus l’un de vos ordinateurs. Vous pouvez continuer ici.",
+  "lapsed": {
+    "changed": "Il a changé depuis. Relisez-le, puis décidez",
+    "marks": "Auto Check y changerait encore quelque chose",
+    "unread": "Il n’a pas pu être lu. Acceptez de nouveau pour le faire relire",
+    "decide": "Il y a quelque chose à décider avant le démarrage",
+    "building": "Sa mission construit une autre Spec"
+  },
   "snooze": {
     "hour": "Reporter d'1 heure",
     "tomorrow": "Reporter à demain"
@@ -62,14 +80,14 @@
   "cap": {
     "title": {
       "project": {
-        "day": "Plafond quotidien du projet atteint",
-        "week": "Plafond hebdomadaire du projet atteint",
-        "month": "Plafond mensuel du projet atteint"
+        "day": "Limite quotidienne du projet atteinte",
+        "week": "Limite hebdomadaire du projet atteinte",
+        "month": "Limite mensuelle du projet atteinte"
       },
       "desktop": {
-        "day": "Plafond quotidien global atteint",
-        "week": "Plafond hebdomadaire global atteint",
-        "month": "Plafond mensuel global atteint"
+        "day": "Limite quotidienne de l’app atteinte",
+        "week": "Limite hebdomadaire de l’app atteinte",
+        "month": "Limite mensuelle de l’app atteinte"
       }
     },
     "detail": "{{spent}} dépensés sur {{budget}}"
@@ -85,7 +103,8 @@
   "attempt": "tentative {{number}}",
   "chain": {
     "progress": "Rail {{done}} sur {{total}} terminé",
-    "specs": "{{done}} Specs faits sur {{total}}"
+    "specs": "{{done}} Specs faites sur {{total}}",
+    "unmerged": "pas encore fusionnées"
   },
   "missionCard": {
     "networkWait": "Connexion perdue · vous attend"

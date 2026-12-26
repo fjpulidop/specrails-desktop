@@ -284,6 +284,35 @@ describe('missions on Core agent sessions', () => {
     expect(getAgentConversation(db, conversation.id)?.contextUsage).toMatchObject({ provider: 'claude', usedTokens: 33698, windowTokens: 475000, percent: 7 })
   })
 
+  it('prices a Codex turn by how long its requests were, never by what they add up to', async () => {
+    host.initialize.drivers.push({ ...host.initialize.drivers[0]!, id: 'codex', displayName: 'Codex' })
+    const conversation = createAgentConversation(db, { provider: 'codex', model: 'gpt-6.2-sol' })
+    // Core gives the sums of each turn and how full it left the context, and no cost: Codex reports none.
+    const turns = [
+      // Recorded: a build of 58 requests and the correction after it, of ten. No request passed 63K.
+      { inputTokens: 2_636_144, cacheReadTokens: 2_594_300, outputTokens: 9_456, usedTokens: 53_001, usd: 0.437678 },
+      { inputTokens: 593_131, cacheReadTokens: 583_068, outputTokens: 2_945, usedTokens: 63_007, usd: 0.107883 },
+      // Of the 236,993 tokens the context grows here, 28,000 are past 272K: that part of 1M pays $4 and the rest $2.
+      { inputTokens: 1_000_000, cacheReadTokens: 0, outputTokens: 0, usedTokens: 300_000, usd: 2.236294 },
+      // Every request is past it.
+      { inputTokens: 1_000_000, cacheReadTokens: 0, outputTokens: 0, usedTokens: 310_000, usd: 4 },
+    ]
+    for (const [index, { usedTokens, usd: _usd, ...tokens }] of turns.entries()) {
+      host.script = (inputId, turnId) => [
+        { type: 'input.state', inputId, state: 'started' },
+        { type: 'session.phase', phase: 'turn' },
+        { type: 'turn.started', turnId, origin: 'user', inputIds: [inputId] },
+        { type: 'turn.completed', turnId, status: 'completed', text: 'ok', usage: { ...tokens, cacheWriteTokens: null, totalTokens: null, costUsd: null, costEstimated: false, model: null }, context: { usedTokens, windowTokens: 475_000, model: null } } as SessionEvent,
+        { type: 'session.phase', phase: 'idle' },
+      ]
+      await manager.sendMessage(conversation.id, `turn ${index}`)
+      await waitFor(() => doneCount() === index + 1)
+    }
+    const recorded = db.prepare('SELECT total_cost_usd AS usd, total_cost_usd_estimated AS estimated FROM agent_invocations WHERE conversation_id = ? AND total_cost_usd IS NOT NULL ORDER BY rowid').all(conversation.id) as Array<{ usd: number; estimated: number }>
+    expect(recorded.map((row) => Number(row.usd.toFixed(6)))).toEqual(turns.map((turn) => turn.usd))
+    expect(recorded.every((row) => row.estimated === 1)).toBe(true)
+  })
+
   it('keeps the turn capability when Core restarts the provider for a config change', async () => {
     const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
     mcp.spec.mockClear()
@@ -335,19 +364,51 @@ describe('missions on Core agent sessions', () => {
     expect(manager.isStreaming(conversation.id)).toBe(false)
   })
 
+  it('lets the program of a stopped turn connect, for the next ones, and does nothing more for that turn', async () => {
+    const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+    mcp.spec.mockClear()
+    mcp.remove.mockClear()
+    host.script = (inputId, turnId) => [
+      { type: 'input.state', inputId, state: 'started' },
+      { type: 'session.phase', phase: 'turn' },
+      { type: 'turn.started', turnId, origin: 'user', inputIds: [inputId] },
+    ]
+    const turn = manager.sendMessage(conversation.id, 'long task')
+    await waitFor(() => manager.isStreaming(conversation.id))
+    manager.abort(conversation.id)
+    const stopped = capabilityOf(0)
+    const connects = () => verifyAgentCapability(stopped, { stopped: true }) !== null
+    expect([verifyAgentCapability(stopped), connects()]).toEqual([null, true])
+    host.emit(conversation.id, [{ type: 'turn.completed', turnId: 't1', status: 'stopped', text: '', usage: usage(0.005) }, { type: 'session.phase', phase: 'idle' }])
+    await turn
+    expect(connects()).toBe(true)
+    expect(mcp.remove).not.toHaveBeenCalledWith(conversation.id)
+    // The next turn's takes its place.
+    host.script = (inputId, turnId) => [
+      { type: 'input.state', inputId, state: 'started' },
+      { type: 'session.phase', phase: 'turn' },
+      { type: 'turn.started', turnId, origin: 'user', inputIds: [inputId] },
+      { type: 'turn.completed', turnId, status: 'completed', text: 'done', usage: usage(0.01) },
+      { type: 'session.phase', phase: 'idle' },
+    ]
+    await manager.sendMessage(conversation.id, 'go on')
+    await waitFor(() => doneCount() === 1)
+    expect([connects(), verifyAgentCapability(capabilityOf(1)) !== null]).toEqual([false, true])
+  })
+
   it('marks the turn input read on the server once the Core turn streams output, with no receipt instruction', async () => {
     const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
     host.script = (inputId, turnId) => [
       { type: 'input.state', inputId, state: 'started' },
       { type: 'session.phase', phase: 'turn' },
       { type: 'turn.started', turnId, origin: 'user', inputIds: [inputId] },
+      { type: 'turn.output', turnId, channel: 'text', delta: 'Hola' },
     ]
     const turn = manager.sendMessage(conversation.id, 'Hola', { queueId: 'q-core' })
-    await waitFor(() => getAgentInput(db, conversation.id, 'q-core')?.receipt === 'received')
+    await waitFor(() => getAgentInput(db, conversation.id, 'q-core')?.receipt === 'read')
+    expect(doneCount()).toBe(0)
     const send = host.requests.find((request) => request.method === 'session.send')!
     expect((send.params.input as { text: string }).text).not.toContain('acknowledge_inputs')
-    host.emit(conversation.id, [{ type: 'turn.output', turnId: 't1', channel: 'text', delta: 'Hola' }])
-    expect(getAgentInput(db, conversation.id, 'q-core')?.receipt).toBe('read')
     host.emit(conversation.id, [{ type: 'turn.completed', turnId: 't1', status: 'completed', text: 'Hola', usage: usage(0.001) }, { type: 'session.phase', phase: 'idle' }])
     await turn
     expect(broadcasts.filter((message) => message.type === 'agent_input_receipt').map((message) => message.receipt)).toEqual(['received', 'read'])
@@ -806,5 +867,69 @@ describe('missions on Core agent sessions', () => {
       expect(subagentMessage).toBeDefined()
       expect(subagentMessage).not.toHaveProperty('coreSessionId')
     })
+  })
+
+  it.each([
+    ['claude', 'No conversation found with session ID: 5b2f0a1c-0000-4000-8000-000000000000'],
+    ['codex', 'no rollout found for thread id 5b2f0a1c-0000-4000-8000-000000000000'],
+  ])('goes on in a new session, with all that was said, when %s no longer has the one it had', async (provider, said) => {
+    host.initialize.drivers.push({ ...host.initialize.drivers[0]!, id: 'codex', displayName: 'Codex' })
+    const conversation = createAgentConversation(db, { provider })
+    await manager.sendMessage(conversation.id, 'the courts open at nine')
+    await waitFor(() => doneCount() === 1)
+    const answers = host.script
+    host.script = (inputId) => {
+      host.script = answers
+      return [{ type: 'input.state', inputId, state: 'interrupted', reason: 'crashed', failure: { kind: 'not_started', said } }]
+    }
+    await manager.sendMessage(conversation.id, 'when do they open?')
+    await waitFor(() => doneCount() === 2)
+
+    const sends = host.requests.filter((request) => request.method === 'session.send').map((request) => ({ session: request.params.sessionId, text: String((request.params.input as { text: string }).text) }))
+    expect(sends.map(({ session }) => session)).toEqual([conversation.id, conversation.id, `${conversation.id}:g1`])
+    expect(sends[2]!.text).toContain('the courts open at nine')
+    expect(sends[2]!.text).toContain('when do they open?')
+    // The person sees an answer, and nothing of a failure.
+    expect(broadcasts.some((message) => message.type === 'agent_error')).toBe(false)
+    expect(listAgentMessages(db, conversation.id).filter(({ role }) => role === 'system')).toEqual([])
+  })
+})
+
+describe('the session host of a project that somebody is writing to', () => {
+  const clock = { now: () => Date.now(), after: (ms: number, callback: () => void) => { const timer = setTimeout(callback, ms); return { cancel: () => clearTimeout(timer) } } }
+  const project = { pinned_project_id: 'p1' }
+  const sessionsWith = (launch: (scope: string) => Promise<SessionHostClient>, enabled = true) => {
+    const registry = new SessionHostRegistry({ launcher: { launch }, clock })
+    return {
+      registry,
+      sessions: new MissionCoreSessions({
+        db: initDesktopDb(':memory:'), registry, port: 4200, broadcast: () => {}, adapterFor: getAdapter,
+        availability: async () => ({ enabled, flag: 'auto', reason: 'test' }), projectKey: (id) => (id === 'p1' ? 'reservas' : null), revokeCapability: revokeAgentCapability,
+      }),
+    }
+  }
+
+  it('is the one that its first message finds open', async () => {
+    const launch = vi.fn(async (_scope: string) => new FakeCoreHost())
+    const { registry, sessions } = sessionsWith(launch)
+    await sessions.startHostAhead('p1')
+    expect(launch.mock.calls.map(([scope]) => scope)).toEqual(['reservas'])
+    expect(registry.status('reservas')).toBe('ready')
+    await sessions.startHostAhead('p1')
+    await registry.acquire(sessions.scopeOf(project))
+    expect(launch).toHaveBeenCalledTimes(1)
+    await sessions.startHostAhead(null)
+    expect(launch.mock.calls.map(([scope]) => scope)).toEqual(['reservas', 'global'])
+    await registry.stopAll()
+  })
+
+  it('is not opened when the missions do not run in Core, and one that cannot open breaks nothing', async () => {
+    const launch = vi.fn(async (_scope: string): Promise<SessionHostClient> => { throw new SessionRequestError('Another session host owns this scope', { code: 'journal_locked', retryable: false }) })
+    await sessionsWith(launch, false).sessions.startHostAhead('p1')
+    expect(launch).not.toHaveBeenCalled()
+    const { registry, sessions } = sessionsWith(launch)
+    await sessions.startHostAhead('p1')
+    expect(registry.hosts()).toEqual([expect.objectContaining({ scope: 'reservas', status: 'degraded', code: 'journal_locked' })])
+    await registry.stopAll()
   })
 })

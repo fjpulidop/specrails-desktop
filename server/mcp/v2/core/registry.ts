@@ -5,22 +5,24 @@ import { z, type ZodRawShape } from 'zod'
 import type { ProjectRow } from '../../../desktop-db'
 import type { WsMessage } from '../../../types'
 import { TIER_VALUE_KEY, tierRefusalMessage, type McpTier } from '../../mcp-tiers'
-import { verifyAgentCapability } from '../../agent-capability'
+import { agentCallSignal, verifyAgentCapability } from '../../agent-capability'
 import { AGENT_CAPABILITY_HEADER } from '../../../modules/missions/runtime/agent-tier'
 import { acknowledgeAgentInputsRead, acknowledgeAgentSteering, onAgentSteering, runWithAgentSteering } from '../../../modules/missions/runtime/agent-steering'
-import { personWroteSince } from '../../../modules/missions/runtime/person-messages'
+import { getAgentConversation } from '../../../modules/agents/runtime/agent-store'
+import { whyNotAskedFor } from '../../../person-words'
 import { actionEnum } from '../../tools/actions'
-import { ALONE_DESTRUCTIVE_REFUSAL, ALWAYS_LOAD_META_KEY, getActiveProject, needsPersonYes, recordMissionMcpAction, toolTierAllowed, type McpToolContext, type ToolHandlerExtra } from '../../tools/types'
+import { ALONE_DESTRUCTIVE_REFUSAL, ALWAYS_LOAD_META_KEY, getActiveProject, needsPersonYes, recordMissionMcpAction, toolTierAllowed, type McpToolContext, type McpToolSpec, type ToolHandlerExtra } from '../../tools/types'
 import { shortHash } from './canonical'
 import { askPerson, bindingArgs, carriesSecret, confirmationLedger, conversationConfirmationKey, readConfirmInClient, readConfirmThreshold, type ConfirmationLedger, type Preview, type VerifyFailure } from './confirm'
 import { askChoice, askOf, compactChoices, hasDecision, menuOtherOf, readChoicesInClient, withField, type ChoicePoint } from './choices'
 import { buildDecisionState, confirmNeeded, type ActionPolicy, type ConfirmClass, type DecisionState, type DecisionStateInput, type PolicyLookup } from './decision-state'
-import { V2ToolError, V2_OUTPUT_SCHEMA, failure, isV2Result, success, toCallToolResult, type TextMode, type V2Envelope } from './envelope'
+import { PreviewOutdated, V2ToolError, V2_OUTPUT_SCHEMA, failure, isV2Result, success, toCallToolResult, type TextMode, type V2Envelope } from './envelope'
 import { resolveNamedRef } from './named-refs'
 import { explainOwnership } from './ownership-refusals'
 import { freeTextOf, hasMessage, resolveLang, translator, type Lang, type Translate } from './lang'
 import { requireProjectRow, resolveTarget, type RefKind, type Target } from './refs'
 import { guardSize, viewCap } from './size-guard'
+import { spoken, spokenAnswer, type Known } from './spoken'
 import { present } from './text'
 import { resolveView, type View } from './views'
 
@@ -40,6 +42,8 @@ type ConfirmSpec = ConfirmClass | null | ((args: Record<string, unknown>) => Con
 export interface PreviewInput {
   /** Localized sentence; default: "<label> will run." plus the class sentence. */
   effect?: string
+  /** `effect` says all that the yes means: no sentence of its class after it. */
+  whole?: true
   refs?: string[]
   /** The entity's `DecisionState.version` (or a hash of what the action depends on). */
   version: string
@@ -47,6 +51,8 @@ export interface PreviewInput {
   cost?: { forecastUsd: [number, number] | null; runs: number; /** `similar`: measured on the closest kind of run (launchForecast fallback). */ basis?: 'similar' }
   /** Said to the person in the client's own dialog, never in an answer (as `ChoicePoint.forPerson`). */
   forPerson?: string
+  /** As things stand the call takes nothing from anybody: it runs without asking, though its action may ask. */
+  nothingToAsk?: true
 }
 
 export interface V2ActionDef {
@@ -197,6 +203,10 @@ export interface V2SessionState extends JournalSessionState {
   responseCapTokens?: number
   /** The paired phone (the Companion app, first-party remote control): it renders whole screens (a bounded mission view, longer logs). */
   companion?: boolean
+  /** Which paired phone it is: the app's own routes are told so. */
+  device?: string
+  /** What the phone calls this computer: the words it shows say its name where the ones read here say "this computer". */
+  computer?: () => string
 }
 
 /** What a handler receives: the tool context plus the helpers of this call. */
@@ -223,6 +233,8 @@ export interface V2CallContext extends McpToolContext {
     confirmedInClient?: boolean
     /** The catalog this call was registered with (help, describe, validate). */
     catalog: V2Catalog
+    /** The mission agent's own tool, which the catalog does not have. */
+    own: readonly OwnTool[]
     /**
      * Runs another catalog call (an offer's `call`) through its registered
      * callback: the target's own tier, required fields, confirmation protocol
@@ -247,8 +259,12 @@ function envelopeOfResult(reply: CallToolResult): V2Envelope {
   return reply.structuredContent as unknown as V2Envelope
 }
 
+/** A tool that only some sessions have, as far as help tells of it. */
+export type OwnTool = Pick<McpToolSpec, 'name' | 'description' | 'inputSchema'>
+
 export interface RegisterOptions {
   catalog: V2Catalog
+  own?: readonly OwnTool[]
   textMode?: TextMode
   ledger?: ConfirmationLedger
   /** Resolves `ctx.v2.dispatch` (registerV2Surface: every registered v2 callback). */
@@ -272,7 +288,7 @@ function emitActivity(ctx: McpToolContext, tool: string, action: string, tier: M
 /**
  * A destructive action of a live in-app turn (design: live or alone). The agent asks the person in its
  * reply and ends the turn; the resend runs only with a token bound to this exact call in this conversation
- * and a message the person wrote after the token was issued (person-messages.ts).
+ * and a yes the person wrote after the token was issued (person-words.ts).
  */
 export const PERSON_YES_REQUIRED =
   'This is a destructive action on Specrails: it runs only after the person agrees. Ask the person in your reply, in plain words, ' +
@@ -282,6 +298,10 @@ export const PERSON_YES_MISSING =
   'Refused: the person has not written in this conversation since this confirmation was asked, so there is no yes yet ' +
   '(automatic turns and other agents do not count). End your turn asking them what preview.effect says; resend with the same ' +
   'confirm token only after they agree.'
+/** Said without a new token: it would be later than their yes, and they would be asked again for what they have already answered. */
+export const PERSON_YES_MISCOPIED =
+  'The confirm token is incomplete or altered. Resend this exact call with the whole confirmToken you were given when you asked the person, copied ' +
+  'exactly (five dot-separated parts, including the last one): do not ask them again. If you do not have it any more, send the call without confirm.'
 
 const STALE_REASON: Record<VerifyFailure, { code: 'stale' | 'confirmation_required'; key: string }> = {
   stale: { code: 'stale', key: 'core.confirm.stale' },
@@ -317,12 +337,17 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
     const label = `${def.name}(${action})`
     const session = (ctx.sessionState ?? { activeProjectId: null }) as V2SessionState
     const lang = resolveLang({ explicit: args.lang, session, db: ctx.desktopDb, text: freeTextOf(args) })
-    const t = translator(lang)
+    const t = translator(lang, session.computer?.())
     // An external session that never named a language gets the default (the app's). Say so once, in its first
     // reply: a model talking to the person in Spanish learns to pass lang there, not after the dialogs went out
     // in English (Haiku often skipped it, the instructions alone were not enough).
     const langHint = session.external === true && !session.lang && !session.langHinted ? t('core.lang_hint', { lang }) : null
     if (langHint) session.langHinted = true
+    const rows = () => { try { return ctx.registry.listProjects?.() ?? [] } catch { return [] } }
+    const known: Known = { t, mission: id => { try { return getAgentConversation(ctx.desktopDb, id)?.title ?? null } catch { return null } } }
+    /** The same where nothing else says which project it is about: the person's own dialog in their client, or a mission of none. */
+    const knownAnywhere: Known = { ...known, project: slug => rows().find(row => row.slug === slug)?.name ?? slug }
+    const askThem = (extra: unknown, preview: Preview, forPerson?: string) => askPerson(extra, t, { effect: spoken(preview.effect, knownAnywhere) }, forPerson)
     const reply = (envelope: V2Envelope) => {
       if (langHint) (envelope as V2Envelope & { lang?: string; langHint?: string }).langHint = langHint
       // An external client's decision that waits on the person: the menu, ready to show (in-app agents answer through cards).
@@ -336,7 +361,7 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
           : ['confirmation_required', 'stale'].includes(envelope.error.code) || envelope.error.state?.offers?.length ? menuOtherOf(lang, t, { state: { offers: [true] } }) : undefined
         if (other) envelope.menuOther = other
       }
-      return toCallToolResult(envelope, textMode)
+      return toCallToolResult(session.companion === true ? spokenAnswer(envelope, known) : envelope, textMode)
     }
     const fail = (err: unknown) => reply(failure(err, label))
 
@@ -344,6 +369,7 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
     const suppliedCapability = extra?.requestInfo?.headers?.[AGENT_CAPABILITY_HEADER]
     const capability = verifyAgentCapability(suppliedCapability)
     if (suppliedCapability !== undefined && !capability) return fail(new V2ToolError('unauthorized', 'Agent capability expired or was revoked. Start a new mission turn to reconnect.'))
+    const signal = agentCallSignal(suppliedCapability, extra?.signal)
 
     const spec = def.actions[action]
     if (!spec) return fail(new V2ToolError('invalid_input', t('core.error.unknown_action', { action, actions: Object.keys(def.actions).join(', ') })))
@@ -353,9 +379,8 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
       ...ctx,
       sessionState: session,
       ...(capability ? { requestProjectId: capability.projectId, originConversationId: capability.conversationId, firstPartyAgent: true, agentMode: capability.mode } : {}),
-      signal: extra?.signal,
+      signal,
     } as V2CallContext
-    const rows = () => { try { return ctx.registry.listProjects?.() ?? [] } catch { return [] } }
     const scope = (a: Record<string, unknown>) => ({ project: a.project, pinnedProjectId: callCtx.requestProjectId ?? null, sessionProjectId: session.activeProjectId })
     const confirmAboveUsd = readConfirmThreshold(ctx.desktopDb)
     // Read once per tier per call: a list marks many offers.
@@ -371,6 +396,7 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
       target: (a, defaultKind, kinds) => resolveTarget(rows(), { ...scope(a), ref: a.ref, defaultKind, kinds, label }, t),
       state: (input) => buildDecisionState(input, { translate: t, policyFor: options.catalog.policyFor, confirmAboveUsd, tierAllowed }),
       catalog: options.catalog,
+      own: options.own ?? [],
       dispatch: async (call) => {
         if (!options.dispatch) throw new V2ToolError('internal', `${label}: no dispatcher registered for ${call.tool}.`)
         return envelopeOfResult(await options.dispatch(call, extra))
@@ -454,12 +480,13 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
         const conversationId = callCtx.originConversationId ?? ''
         const sessionKey = personYes ? conversationConfirmationKey(conversationId) : session.sessionKey ?? 'default'
         const binding = (version: string) => ({ session: sessionKey, tool: def.name, args, version })
-        let forPerson: string | undefined
+        let forPerson: string | undefined, nothingToAsk = false
         const buildPreview = async (): Promise<Preview> => {
           const input: PreviewInput = spec.preview ? await spec.preview(callCtx, args) : { version: `a${shortHash(bindingArgs(args))}`, refs: typeof args.ref === 'string' ? [args.ref] : [] }
           forPerson = input.forPerson
+          nothingToAsk = input.nothingToAsk === true
           const sentences = [input.effect ?? t('core.confirm.effect.default', { label })]
-          if (confirmClass) sentences.push(t(`core.confirm.class.${confirmClass}`))
+          if (confirmClass && !input.whole) sentences.push(t(`core.confirm.class.${confirmClass}`))
           if (input.cost) {
             sentences.push(input.cost.forecastUsd ? t(input.cost.basis === 'similar' ? 'core.confirm.cost_similar' : 'core.confirm.cost', { low: input.cost.forecastUsd[0].toFixed(2), high: input.cost.forecastUsd[1].toFixed(2) }) : t('core.confirm.cost_unknown'))
             if (input.cost.runs > 1) sentences.push(t('core.confirm.runs', { count: input.cost.runs }))
@@ -477,11 +504,19 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
         // The exact call that confirms: the same arguments (no dryRun) plus the token.
         // Never echoed when the arguments carry a write-only value (a secret stays out of the transcript).
         const resend = (confirmToken: string) => carriesSecret(args) ? undefined : { tool: def.name, args: { ...Object.fromEntries(Object.entries(args).filter(([key]) => key !== 'dryRun' && key !== 'confirm')), confirm: confirmToken } }
+        const outdated = (now: Preview): CallToolResult => {
+          const fresh = ledger.issue(binding(now.version))
+          return reply(failure(new V2ToolError('stale', t('core.confirm.stale'), { preview: now, confirmToken: fresh, resend: resend(fresh), reason: 'stale' }), label, `${label}: ${now.effect}`))
+        }
+        // Of what only the person's own dialog can confirm, a token is never given: the same call asks them again.
+        const ownOutdated = (now: Preview): CallToolResult => reply(failure(new V2ToolError('stale', t('core.confirm.own_stale'), { preview: now, reason: 'stale' }), label, `${label}: ${now.effect}`))
+        const required = (preview: Preview, confirmToken: string, declined = false): CallToolResult =>
+          reply(failure(new V2ToolError('confirmation_required', t(declined ? 'core.confirm.declined' : 'core.confirm.required'), { preview, confirmToken, resend: resend(confirmToken), ...(declined ? { reason: 'declined' } : {}) }), label, `${label}: ${preview.effect}`))
         const costOf = (preview: Preview) => ({ highUsd: preview.cost ? preview.cost.forecastUsd?.[1] ?? null : undefined, runs: preview.cost?.runs })
 
         if (args.dryRun === true) {
           const preview = await buildPreview()
-          const needed = personYes || (confirmClass !== null && !firstParty && confirmNeeded(confirmClass, costOf(preview), confirmAboveUsd))
+          const needed = personYes || (confirmClass !== null && !firstParty && !nothingToAsk && confirmNeeded(confirmClass, costOf(preview), confirmAboveUsd))
           const confirmToken = needed && own === null ? ledger.issue(binding(preview.version)) : null
           // A client that can ask in its own dialog needs no separate preview turn: say so (the yes then costs no model turn).
           const dialog = needed && asks
@@ -498,14 +533,14 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
           const verdict = ledger.verify(args.confirm, binding(preview.version))
           if (!verdict.ok) {
             const { code, key } = STALE_REASON[verdict.reason]
+            if (verdict.reason === 'malformed') return reply(failure(new V2ToolError(code, PERSON_YES_MISCOPIED, { preview, reason: verdict.reason }), label, `${label}: ${preview.effect}`))
             const fresh = ledger.issue(binding(preview.version))
             return reply(failure(new V2ToolError(code, `${t(key)} ${PERSON_YES_REQUIRED}`, { preview, confirmToken: fresh, resend: resend(fresh), reason: verdict.reason }), label, `${label}: ${preview.effect}`))
           }
           const issuedAt = ledger.issuedAt(args.confirm)
           // The token stays valid (unconsumed): the same resend works once the person answered.
-          if (issuedAt === null || !conversationId || !personWroteSince(ctx.desktopDb, conversationId, issuedAt)) {
-            return reply(failure(new V2ToolError('confirmation_required', PERSON_YES_MISSING, { preview, reason: 'person_not_answered' }), label, `${label}: ${preview.effect}`))
-          }
+          const no = issuedAt === null || !conversationId ? { why: '', silent: true } : whyNotAskedFor(ctx.desktopDb, conversationId, 'do it', issuedAt)
+          if (no) return reply(failure(new V2ToolError('confirmation_required', no.silent ? PERSON_YES_MISSING : no.why, { preview, reason: no.silent ? 'person_not_answered' : 'not_a_yes' }), label, `${label}: ${preview.effect}`))
           ledger.consume(args.confirm as string)
           callCtx.personConfirmed = true
         }
@@ -514,30 +549,24 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
         let confirmedInClient = false
         if (confirmClass && !firstParty) {
           const preview = await buildPreview()
-          const needed = confirmNeeded(confirmClass, costOf(preview), confirmAboveUsd)
+          const needed = !nothingToAsk && confirmNeeded(confirmClass, costOf(preview), confirmAboveUsd)
           if (needed && own !== null) {
-            const asked = asks ? await askPerson(extra, t, preview, forPerson) : null
+            const asked = asks ? await askThem(extra, preview, forPerson) : null
             if (asked !== 'accept') return reply(failure(new V2ToolError('unauthorized', t('core.confirm.own_yes', { where: own }), { preview, reason: asked === 'decline' ? 'declined' : 'not_asked' }), label, `${label}: ${preview.effect}`))
             const now = await buildPreview()
-            if (now.version !== preview.version) return reply(failure(new V2ToolError('stale', t('core.confirm.own_stale'), { preview: now, reason: 'stale' }), label, `${label}: ${now.effect}`))
+            if (now.version !== preview.version) return ownOutdated(now)
             confirmedInClient = true
           } else if (needed) {
             const confirmToken = ledger.issue(binding(preview.version))
             if (args.confirm === undefined || args.confirm === null || args.confirm === '') {
               // A client that can ask the person inside this call (MCP elicitation) gets the yes without another model turn.
-              const asked = asks ? await askPerson(extra, t, preview, forPerson) : null
+              const asked = asks ? await askThem(extra, preview, forPerson) : null
               if (asked === 'accept') {
                 // The dialog may stay open for minutes: the yes holds only for the state the person saw.
                 const now = await buildPreview()
-                if (now.version !== preview.version) {
-                  const fresh = ledger.issue(binding(now.version))
-                  return reply(failure(new V2ToolError('stale', t('core.confirm.stale'), { preview: now, confirmToken: fresh, resend: resend(fresh), reason: 'stale' }), label, `${label}: ${now.effect}`))
-                }
+                if (now.version !== preview.version) return outdated(now)
                 confirmedInClient = true
-              } else {
-                const declined = asked === 'decline'
-                return reply(failure(new V2ToolError('confirmation_required', t(declined ? 'core.confirm.declined' : 'core.confirm.required'), { preview, confirmToken, resend: resend(confirmToken), ...(declined ? { reason: 'declined' } : {}) }), label, `${label}: ${preview.effect}`))
-              }
+              } else return required(preview, confirmToken, asked === 'decline')
             } else {
               const verdict = ledger.verify(args.confirm, binding(preview.version))
               if (!verdict.ok) {
@@ -571,13 +600,17 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
           value = await spec.handler(callCtx, args)
         } catch (err) {
           stopBeat()
-          if (journal) recordJournalAction(callCtx, journal, { tool: def.name, action, tier, args, error: { code: err instanceof V2ToolError ? err.code : 'internal', message: err instanceof Error ? err.message : String(err) } })
-          throw err
+          if (journal) recordJournalAction(callCtx, journal, { tool: def.name, action, tier, args, error: { code: err instanceof V2ToolError ? err.code : 'internal', message: err instanceof Error ? err.message : String(err) } }, journal.projectId ? known : knownAnywhere)
+          if (!(err instanceof PreviewOutdated)) throw err
+          // Without a yes to void, because there was nothing to ask, it is asked for the first time.
+          const now = await buildPreview()
+          if (own !== null) return ownOutdated(now)
+          return confirmedInClient || present(args.confirm) ? outdated(now) : required(now, ledger.issue(binding(now.version)))
         }
         stopBeat()
         if (journaled) {
           journal ??= journalCreated(callCtx, value)
-          if (journal) handle = recordJournalAction(callCtx, journal, { tool: def.name, action, tier, args, value })
+          if (journal) handle = recordJournalAction(callCtx, journal, { tool: def.name, action, tier, args, value }, journal.projectId ? known : knownAnywhere)
           if (handle && late) handle.amend(late)
         }
         if (tier !== 'read') emitActivity(callCtx, def.name, action, tier, def.title)
@@ -586,9 +619,9 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
         const base = isV2Result(value) ? value.pageBase : undefined
         // A screen the handler bounded itself (the Companion's mission) is not measured again.
         if (isV2Result(value) && value.bounded === true) return reply(envelope)
-        return reply(guardSize(envelope, { capTokens: callCtx.sessionState.responseCapTokens ?? spec.maxTokens ?? viewCap(callCtx.v2.view), ...(base ? { baseOffset: base.offset, basePath: base.path, cursorKey: base.key } : {}) }))
+        return reply(guardSize(envelope, { capTokens: callCtx.sessionState.responseCapTokens ?? (isV2Result(value) ? value.capTokens : undefined) ?? spec.maxTokens ?? viewCap(callCtx.v2.view), ...(base ? { baseOffset: base.offset, basePath: base.path, cursorKey: base.key } : {}) }))
       } catch (err) {
-        return fail(explainOwnership(callCtx, args, err))
+        return fail(await explainOwnership(callCtx, args, err))
       }
     }
 
@@ -596,7 +629,7 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
       callCtx.acknowledgeAgentUpdates = (revision) => acknowledgeAgentSteering(ctx.desktopDb, suppliedCapability, revision)
       callCtx.acknowledgeAgentInputsRead = (inputIds) => acknowledgeAgentInputsRead(ctx.desktopDb, suppliedCapability, inputIds)
       callCtx.onMissionInput = (listener) => onAgentSteering(ctx.desktopDb, suppliedCapability, listener)
-      return runWithAgentSteering(ctx.desktopDb, suppliedCapability, extra?.signal, operation, { acknowledgement: false })
+      return runWithAgentSteering(ctx.desktopDb, suppliedCapability, signal, operation, { acknowledgement: false })
     }
     callCtx.acknowledgeAgentUpdates = undefined
     callCtx.acknowledgeAgentInputsRead = undefined

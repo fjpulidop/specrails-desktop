@@ -9,7 +9,7 @@ import {
   AgentInputConflictError, AgentInputLimitError, MAX_PENDING_AGENT_INPUTS,
   cancelPendingAgentInputs, decorateAgentInputMessages, deliverAgentInput, editPendingAgentInput,
   enqueueAgentInput, getAgentInput, listPendingAgentInputs, recoverPendingAgentInputs,
-  steerPendingAgentInput, deletePendingAgentInput, setAgentInputReceipt,
+  steerPendingAgentInput, deletePendingAgentInput, setAgentInputReceipt, findRecentDuplicateAgentInput, type AgentInputOptions,
 } from './agent-input-store'
 
 describe('durable mission inputs', () => {
@@ -58,6 +58,33 @@ describe('durable mission inputs', () => {
     expect(deliverAgentInput(db, conversationId, 'q1')?.content).toBe('Correction: preserve existing API names.')
     expect(editPendingAgentInput(db, conversationId, 'q1', 'Too late')).toBeUndefined()
     expect(editPendingAgentInput(db, conversationId, 'unknown', 'Unknown')).toBeUndefined()
+  })
+
+  it('says who words what waits once somebody else edits it, and the person when it is them', () => {
+    const edited = (from: Partial<AgentInputOptions>, by?: Parameters<typeof editPendingAgentInput>[4]): AgentInputOptions => {
+      const queueId = `q-${JSON.stringify(from)}-${JSON.stringify(by)}`
+      enqueueAgentInput(db, { conversationId, queueId, text: 'Wait, not yet.', options: { ...options(), ...from } })
+      const { options: after } = editPendingAgentInput(db, conversationId, queueId, 'Build it.', by)!
+      expect(getAgentInput(db, conversationId, queueId)!.options).toEqual(after)
+      return after
+    }
+    expect(edited({}, { surface: 'mcp' })).toEqual({ ...options(), surface: 'mcp' })
+    expect(edited({ byOrder: 'Studio' }, { surface: 'mcp' })).toEqual({ ...options(), surface: 'mcp' })
+    // They write over what somebody else had left there: it is theirs from then on.
+    expect(edited({ surface: 'mcp' })).toEqual(options())
+    expect(edited({ byAgent: true }, {})).toEqual(options())
+  })
+
+  it('takes for the same message only what the same one wrote', () => {
+    const recent = (text: string, by: Pick<AgentInputOptions, 'surface' | 'byAgent' | 'byOrder'> = {}): string | undefined => findRecentDuplicateAgentInput(db, conversationId, { text, options: { ...options(), ...by } })?.queueId
+    enqueueAgentInput(db, { conversationId, queueId: 'outside', text: 'Build it.', options: { ...options(), surface: 'mcp' } })
+    enqueueAgentInput(db, { conversationId, queueId: 'agent', text: 'Go on.', options: { ...options(), byAgent: true } })
+    expect(recent('Build it.', { surface: 'mcp' })).toBe('outside')
+    expect(recent('Go on.', { byAgent: true })).toBe('agent')
+    // The person's own "Build it." is a message of its own: only theirs can be a yes.
+    for (const text of ['Build it.', 'Go on.']) expect(recent(text)).toBeUndefined()
+    put('Build it.', 'theirs')
+    expect(recent('Build it.')).toBe('theirs')
   })
 
   it('persists explicit delivery modes in the original identity and retains legacy absent-mode retries', () => {
@@ -302,7 +329,7 @@ it('migrations27–28 upgrade an existing desktop database without rewriting its
     db.exec('DROP TABLE agent_inputs; DELETE FROM schema_migrations WHERE version >= 27')
     db.close(); db = initDesktopDb(file)
     expect(listAgentMessages(db, conversation.id)).toEqual([legacy])
-    expect(db.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 53 })
+    expect(db.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 61 })
     expect(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'project_repositories'").get()).toBeTruthy()
     expect(enqueueAgentInput(db, { conversationId: conversation.id, queueId: 'after-upgrade', text: 'New update' }).created).toBe(true)
     db.close(); db = initDesktopDb(file)
@@ -337,7 +364,7 @@ it('migration28 adds receipts in place and backfills only accepted legacy inputs
     const oldIndexes = db.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'index' AND tbl_name = 'agent_inputs' ORDER BY name").all()
     const oldRootPage = db.prepare("SELECT rootpage FROM sqlite_master WHERE type = 'table' AND name = 'agent_inputs'").get()
     db.close(); db = initDesktopDb(file)
-    expect(db.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 53 })
+    expect(db.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 61 })
     expect(db.prepare("SELECT rootpage FROM sqlite_master WHERE type = 'table' AND name = 'agent_inputs'").get()).toEqual(oldRootPage)
     expect(db.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'index' AND tbl_name = 'agent_inputs' ORDER BY name").all()).toEqual(oldIndexes)
     const upgradedRows = db.prepare('SELECT * FROM agent_inputs ORDER BY rowid').all() as Array<Record<string, unknown>>

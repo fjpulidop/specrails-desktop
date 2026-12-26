@@ -33,7 +33,7 @@
     },
     "select": {
       "active": "Click an element or drag…",
-      "start": "Select to create spec",
+      "start": "Select to create Spec",
       "hint": "Click a highlighted element to capture it, or drag a custom rectangle. Use the breadcrumb (or ↑/↓) to refine. Press Esc to cancel."
     },
     "closeBrowser": "Close browser",
@@ -45,7 +45,7 @@
     },
     "error": {
       "unavailable": "The browser is unavailable.",
-      "devHint": "In dev, run <cmd>npx playwright install chromium</cmd> once. In the desktop app, Chromium is bundled."
+      "help": "Try again. If it keeps happening, close Specrails and open it again."
     },
     "breadcrumb": {
       "hint": "↑ parent · ↓ child"
@@ -72,14 +72,14 @@
     "capturedAlt": "Captured selection",
     "discardConfirm": "Discard annotations?",
     "reselect": "Reselect",
-    "createSpec": "Create spec",
+    "createSpec": "Create Spec",
     "skipContinue": "Skip & continue"
   },
   "session": {
     "connectionError": "Connection error",
-    "lostConnection": "Lost connection to the browser. Close and reopen “From a website”.",
+    "lostConnection": "The connection to the browser was lost.",
     "tooManySessions": "Too many open browser sessions. Close one and retry.",
-    "launchFailed": "The browser failed to launch on the server.",
+    "launchFailed": "The browser did not start.",
     "openFailed": "Could not open the browser."
   },
   "popup": {

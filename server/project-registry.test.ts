@@ -99,7 +99,7 @@ describe('ProjectRegistry', () => {
 
     it('blocks secondary removal and relocation while any spec references it; getTicketSpec retains scope', () => {
       const { context, repository } = makeMembershipProject()
-      mutateRepositoryTickets(ticketsPath(context), (store) => { store.tickets['1'] = { id: 1, title: 'Cross repo', repositoryIds: [repository.id], status: 'done', metadata: {} } as any })
+      mutateRepositoryTickets(null, ticketsPath(context), (store) => { store.tickets['1'] = { id: 1, title: 'Cross repo', repositoryIds: [repository.id], status: 'done', metadata: {} } as any })
       expect(context.getTicketSpec(1)?.repositoryIds).toEqual([repository.id])
       expect(() => registry.removeRepository(context.project.id, repository.id)).toThrow('referenced')
       expect(() => registry.updateRepository(context.project.id, repository.id, { path: path.join(registryHome, 'new') })).toThrow('referenced')
@@ -132,14 +132,14 @@ describe('ProjectRegistry', () => {
       fs.mkdirSync(path.join(repository.path, 'web'), { recursive: true })
       specInRepository(context, 8, 'building', repository.id, repository.path)
       // No workspace: the form sends both fields empty.
-      const form = { name: 'API', integrationBranch: 'staging', workspacePath: null, workspacePaths: null, pushAfterLocalMerge: true }
-      expect(registry.updateRepository(context.project.id, repository.id, form)).toMatchObject({ name: 'API', integrationBranch: 'staging', pushAfterLocalMerge: true })
+      const form = { name: 'API', integrationBranch: 'staging', workspacePath: null, workspacePaths: null }
+      expect(registry.updateRepository(context.project.id, repository.id, form)).toMatchObject({ name: 'API', integrationBranch: 'staging' })
       expect(() => registry.updateRepository(context.project.id, repository.id, { ...form, workspacePaths: ['pkg'] })).toThrow('being built or delivered')
       // A stored workspace resent relative or absolute is no change either.
       specInRepository(context, 8, 'closed', repository.id, repository.path)
       registry.updateRepository(context.project.id, repository.id, { workspacePaths: ['pkg'] })
       specInRepository(context, 9, 'building', repository.id, repository.path)
-      expect(registry.updateRepository(context.project.id, repository.id, { ...form, workspacePaths: ['pkg'], pushAfterLocalMerge: false }).pushAfterLocalMerge).toBe(false)
+      expect(registry.updateRepository(context.project.id, repository.id, { ...form, name: 'Backend', workspacePaths: ['pkg'] }).name).toBe('Backend')
       expect(registry.updateRepository(context.project.id, repository.id, { ...form, workspacePaths: [path.join(repository.path, 'pkg')] }).workspacePaths).toEqual([fs.realpathSync(path.join(repository.path, 'pkg'))])
       expect(() => registry.updateRepository(context.project.id, repository.id, { ...form, workspacePaths: ['pkg', 'web'] })).toThrow('being built or delivered')
     })

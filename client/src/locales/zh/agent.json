@@ -18,8 +18,8 @@
     "liveRefusal": "请等待此任务完成工作后再归档。",
     "failed": "无法归档任务",
     "restoreFailed": "无法恢复任务",
-    "rowAction": "归档 \"{{title}}\"",
-    "rowRestore": "恢复 \"{{title}}\"",
+    "rowAction": "归档“{{title}}”",
+    "rowRestore": "恢复“{{title}}”",
     "readOnly": "恢复此已归档任务后即可发送消息。"
   },
   "title": "任务中心",
@@ -37,16 +37,27 @@
     "cancelDownload": "暂不",
     "loadFailed": "无法加载附件",
     "loadError": "无法加载附件：{{error}}",
-    "remove": "移除 {{name}}"
+    "remove": "移除 {{name}}",
+    "elsewhere": "{{name}}：此文件在添加它的那台电脑上",
+    "notHere": "{{name}}：这张图片不在这里"
   },
   "maximize": "最大化",
-  "restore": "还原",
+  "restore": "恢复",
   "minimize": "最小化",
   "close": "关闭",
-  "newConversation": "新任务",
+  "newConversation": "新建任务",
   "emptyTitle": "这次的任务是什么？",
-  "emptyHint": "可以询问关于此项目的任何问题——代理可以读取内容、规划 Spec 并启动 rail。",
+  "emptyHint": "可以询问关于此项目的任何问题——代理可以读取内容、规划 Spec 并启动 Rail。",
   "thinking": "思考中…",
+  "turnStatus": {
+    "sending": "正在发送…",
+    "writing": "回复中…",
+    "working": "处理中…",
+    "stillThinking": "仍在思考…",
+    "stillWorking": "仍在处理…",
+    "retrying": "连接中断，正在重试…",
+    "stopping": "正在停止…"
+  },
   "connecting": "连接中…",
   "model": {
     "label": "模型",
@@ -56,7 +67,7 @@
     "archived": "已归档"
   },
   "history": {
-    "hint": "浏览提示历史 — 输入以编辑，↑↓ 导航"
+    "hint": "你之前的消息 — 输入即可编辑，↑↓ 切换"
   },
   "queue": {
     "send": "将消息加入队列",
@@ -123,18 +134,18 @@
   "palette": {
     "remove": "移除 {{label}}",
     "addContextAction": "添加上下文或操作",
-    "filtering": "筛选 \"{{query}}\"",
+    "filtering": "筛选“{{query}}”",
     "keyboard": "↑↓ Enter Esc",
     "noMatches": "无匹配结果",
-    "noMatchesFor": "没有 \"{{query}}\" 的匹配结果",
+    "noMatchesFor": "没有“{{query}}”的匹配结果",
     "mode": {
       "reference": {
         "title": "引用",
-        "hint": "@ 文件、spec、项目 · @spec: @file: 缩小范围"
+        "hint": "@ 文件、Spec、项目 · @spec: @file: 缩小范围"
       },
       "trace": {
-        "title": "追踪",
-        "hint": "# 按编号引用 spec"
+        "title": "Spec",
+        "hint": "# 按编号引用 Spec"
       },
       "action": {
         "title": "操作",
@@ -148,25 +159,137 @@
     "plus": {
       "reference": "引用",
       "referenceHint": "项目、Spec、任务",
-      "trace": "追踪",
-      "traceHint": "按编号引用 spec",
+      "trace": "Spec",
+      "traceHint": "按编号引用 Spec",
       "action": "操作",
       "actionHint": "创建、启动、检查",
       "fileAttachment": "文件附件",
       "fileAttachmentHint": "添加文档、图片、日志",
       "browserCapture": "浏览器捕获",
       "browserCaptureHint": "捕获页面区域并添加到此任务"
+    },
+    "group": {
+      "project": "此任务的项目",
+      "mission": "此任务",
+      "added": "已在消息中",
+      "underWay": "进行中",
+      "specs": "Spec",
+      "files": "文件",
+      "openProject": "打开的项目",
+      "projects": "项目",
+      "create": "创建",
+      "refine": "修改",
+      "review": "查看",
+      "navigate": "查找与打开",
+      "integrate": "连接",
+      "configure": "设置"
+    },
+    "mayCost": "可能产生费用",
+    "actions": {
+      "createSpec": {
+        "title": "创建 Spec",
+        "subtitle": "把这些内容变成一个 Spec"
+      },
+      "updateSpec": {
+        "title": "更新 Spec",
+        "subtitle": "修改你选中的 Spec"
+      },
+      "status": {
+        "title": "显示状态",
+        "subtitle": "概述项目的进展"
+      },
+      "diagnose": {
+        "title": "诊断",
+        "subtitle": "检查 Git、配置、Jira 和失败的内容"
+      },
+      "compare": {
+        "title": "比较",
+        "subtitle": "比较你选中的 Spec、更改或费用"
+      },
+      "summarize": {
+        "title": "总结",
+        "subtitle": "精简你选中的内容"
+      },
+      "saveAsSpec": {
+        "title": "另存为 Spec",
+        "subtitle": "把你选中的内容保存为 Spec"
+      },
+      "generateReport": {
+        "title": "撰写报告",
+        "subtitle": "用你选中的内容生成一份文档"
+      },
+      "showSpend": {
+        "title": "显示花费",
+        "subtitle": "查看费用和上限"
+      },
+      "search": {
+        "title": "在此项目中搜索",
+        "subtitle": "查找 Spec、文件或任务"
+      },
+      "searchAll": {
+        "title": "在所有项目中搜索",
+        "subtitle": "在每个项目中查找"
+      },
+      "open": {
+        "title": "打开",
+        "subtitle": "在 Specrails 中打开你选中的内容"
+      },
+      "showDiff": {
+        "title": "显示更改",
+        "subtitle": "查看你选中的工作改了什么"
+      },
+      "filesTouched": {
+        "title": "显示涉及的文件",
+        "subtitle": "查看你选中的工作涉及哪些文件"
+      },
+      "connectJira": {
+        "title": "连接 Jira",
+        "subtitle": "把项目与 Jira 看板关联起来"
+      },
+      "syncJira": {
+        "title": "同步 Jira",
+        "subtitle": "让 Spec 与 Jira 保持一致"
+      },
+      "installPlugin": {
+        "title": "安装插件",
+        "subtitle": "先看它会改动什么，再安装"
+      },
+      "setLimit": {
+        "title": "设置上限",
+        "subtitle": "更改支出上限"
+      }
+    },
+    "noMatch": {
+      "search": {
+        "title": "在所有项目中搜索",
+        "subtitle": "在每个项目中查找“{{query}}”",
+        "text": "在我的所有项目中查找“{{query}}”"
+      },
+      "create": {
+        "title": "创建“{{query}}”",
+        "subtitle": "把它变成一个 Spec",
+        "text": "创建一个 Spec：{{query}}"
+      },
+      "archived": {
+        "title": "包括已关闭的",
+        "subtitle": "在已关闭和已丢弃的 Spec 中查找“{{query}}”",
+        "text": "也在已关闭和已丢弃的 Spec 中查找“{{query}}”"
+      },
+      "ask": {
+        "title": "向代理询问“{{query}}”",
+        "subtitle": "保留你的原文，由代理来处理"
+      }
     }
   },
   "mission": {
     "label": "切换任务",
     "untitled": "新任务",
-    "new": "新任务",
+    "new": "新建任务",
     "searchPlaceholder": "搜索任务…",
     "noMatches": "没有匹配的任务",
     "working": "代理正在工作",
     "queuedBadge": "{{n}} 条排队",
-    "delete": "删除任务 \"{{title}}\"",
+    "delete": "删除任务“{{title}}”",
     "deleteConfirm": "删除？",
     "deleteLiveConfirm": "代理正在工作。仍要删除吗？",
     "confirmDelete": "确认删除",
@@ -175,7 +298,7 @@
   },
   "noProvider": {
     "title": "未安装 AI 提供商",
-    "body": "代理需要一个 AI 提供商（Claude、Codex、Gemini 或本地引擎）。安装或连接一个后，重新打开代理。",
+    "body": "代理需要一个 AI 提供商（Claude、Codex、Gemini 或本地引擎）。安装或连接一个后，回到此窗口即可。",
     "placeholder": "连接一个 AI 提供商以使用代理…"
   },
   "degraded": {
@@ -183,7 +306,7 @@
     "enable": "启用 Specrails MCP",
     "enabling": "正在启用…"
   },
-  "newAgent": "新任务",
+  "newAgent": "新建任务",
   "search": "搜索",
   "home": "未分配的任务",
   "favoriteMissions": "收藏任务",
@@ -200,9 +323,9 @@
     "browserSelectStart": "选择以添加到任务",
     "browserCaptured": "已添加捕获",
     "uploadFailed": "上传失败",
-    "rails": "Rails",
-    "closeRails": "关闭 Rails",
-    "resizeRails": "调整 Rails 面板大小",
+    "rails": "Rail",
+    "closeRails": "关闭 Rail",
+    "resizeRails": "调整 Rail 面板大小",
     "analytics": "分析",
     "closeAnalytics": "关闭分析",
     "resizeAnalytics": "调整分析面板大小",
@@ -210,13 +333,13 @@
     "closeSpecs": "关闭 Spec",
     "resizeSpecs": "调整 Spec 面板大小",
     "noSpecs": "还没有 Spec——让代理创建一个吧",
-    "specsClosed": "已关闭",
+    "specsClosed": "已结束",
     "openSpecMission": "打开 Spec #{{id}} 的任务"
   },
-  "deleteConversation": "删除「{{title}}」",
-  "confirmDeleteConversation": "确认删除「{{title}}」",
-  "addFavoriteConversation": "将「{{title}}」添加到收藏",
-  "removeFavoriteConversation": "从收藏中移除「{{title}}」",
+  "deleteConversation": "删除“{{title}}”",
+  "confirmDeleteConversation": "确认删除“{{title}}”",
+  "addFavoriteConversation": "将“{{title}}”添加到收藏",
+  "removeFavoriteConversation": "从收藏中移除“{{title}}”",
   "confirmShort": "删除？",
   "imagesUnsupported": "该提供商暂不支持读取图片。请改为附加文本文件",
   "effort": {
@@ -254,25 +377,24 @@
     "copyTranscript": "复制转录",
     "copyTranscriptSuccess": "转录已复制",
     "copyTranscriptFailed": "无法复制转录",
-    "exportTranscript": "导出转录 (.txt)",
+    "exportTranscript": "导出转录（.txt）",
     "exportTranscriptSuccess": "转录导出已开始",
     "exportTranscriptFailed": "无法导出转录",
+    "transcript": {
+      "mission": "任务",
+      "id": "任务 ID",
+      "project": "项目",
+      "path": "项目路径",
+      "exported": "导出时间",
+      "messages": "消息",
+      "none": "没有消息。"
+    },
     "delete": "删除任务",
-    "deleteConfirm": "删除此任务？此操作无法撤销。",
-    "deleteFailed": "无法删除任务"
+    "deleteFailed": "无法删除任务",
+    "fork": "创建 Fork"
   },
   "emptyTitleCodeRain": "接下来要构建什么？",
   "activity": {
-    "title": "活动日志",
-    "live": "实时",
-    "empty": "本回合尚无工具活动。",
-    "output": "输出",
-    "error": "错误",
-    "copyAll": "复制完整日志",
-    "copyEntry": "复制条目",
-    "copySuccess": "日志已复制到剪贴板",
-    "copyFailed": "无法复制日志",
-    "openLog": "查看活动日志",
     "tool": {
       "terminal": "终端",
       "reading": "正在读取",
@@ -280,12 +402,10 @@
       "editing": "正在编辑",
       "web": "网页",
       "agent": "代理",
-      "agentNamed": "代理 · {{description}}",
       "mcp": "MCP · {{name}}",
       "mcpTool": "MCP 工具",
       "specs": "Spec",
-      "rails": "Rails",
-      "git": "Git",
+      "rails": "Rail",
       "working": "处理中"
     }
   },
@@ -426,7 +546,6 @@
     "19": "新任务已准备就绪。开始吧？"
   },
   "subagents": {
-    "title": "代理",
     "working_one": "{{count}} 个工作中",
     "working_other": "{{count}} 个工作中",
     "done_one": "{{count}} 个已完成",
@@ -466,23 +585,24 @@
     "toolUses_other": "{{count}} 次工具调用",
     "stop": "停止",
     "stopOne": "停止 {{name}}",
-    "stopAll": "停止所有代理",
+    "stopAll": "全部停止",
     "stopFailed": "无法停止代理",
     "relaunch": "重新启动",
     "relaunchHint": "起草一条消息，请代理重新启动这项工作",
     "relaunchDraft": "请为以下任务重新启动后台代理：{{description}}",
     "continuation": "在后台代理完成后继续",
     "continuationSystem": "在后台工作完成后继续",
-    "backgroundTurn": "代理正在查看后台结果…",
     "deferred": "设置更改将在后台代理完成后应用。",
     "applyNow": "停止代理并立即应用",
     "policyUnenforceable": "{{provider}} 无法关闭子代理。请在项目设置中启用“允许子代理”，或为此任务改用其他提供商。",
     "result": "结果",
     "count_one": "{{count}} 个代理",
     "count_other": "{{count}} 个代理",
-    "finishedIn": "{{elapsed}} 内完成",
-    "delegatedHint": "由 Specrails 在 {{provider}}（{{model}}）上启动；其费用单独计算。",
-    "answeringYou": "正在回复你的消息"
+    "commands_one": "{{count}} 条后台命令",
+    "commands_other": "{{count}} 条后台命令",
+    "finishedIn_one": "{{elapsed}} 内完成",
+    "finishedIn_other": "{{elapsed}} 内完成",
+    "delegatedHint": "由 Specrails 在 {{provider}}（{{model}}）上启动；其费用单独计算。"
   },
   "sessionNotice": {
     "host_degraded": "由于多次失败，此项目的 Core 会话不可用，因此本轮使用了经典方式运行（没有后台子代理）。解决原因后请重试。",
@@ -508,6 +628,22 @@
     "toolInactivity": "某个工具运行过久且提供商没有任何活动，本轮已结束。请重新发送消息以继续，或让代理拆分该步骤。",
     "generic": "代理本轮执行失败。"
   },
+  "turnEnd": {
+    "stopped": "已由你停止",
+    "budget": "为此 Spec 设定的时间或花费已用完",
+    "specrailsFailure": "Specrails 自身持续出故障",
+    "otherComputer": "已由另一台电脑接着进行",
+    "otherMission": "已由另一个任务接着进行",
+    "closed": "回复过程中 Specrails 已关闭",
+    "notStarted": "无法启动 {{provider}}",
+    "noAnswer": "已结束，没有回复",
+    "stopUnconfirmed": "要求停止时没有回应，它可能还在继续",
+    "notInstalled": "未安装 {{provider}}",
+    "exited": "{{provider}} 没有完成就退出了",
+    "signedOut": "{{provider}} 要求你登录",
+    "serviceDown": "{{provider}} 的服务出了故障。请稍后再试。",
+    "refused": "{{provider}} 拒绝回应这条消息"
+  },
   "runStrip": {
     "decision": {
       "generic": "等待你的决定"
@@ -523,10 +659,10 @@
     "panelLabel": "{{run}} 详情",
     "showDetails": "显示详情",
     "withShortcut": "{{label}}（{{keys}}）",
-    "cycleHint": "切换:{{keys}}",
+    "cycleHint": "切换：{{keys}}",
     "hideDetails": "隐藏详情",
     "switcher": "此任务的工作",
-    "more": "更多({{count}})",
+    "more": "更多（{{count}}）",
     "announce": {
       "shown": "正在显示 {{run}}：{{state}}",
       "needsYou": "{{run}} 需要你处理"
@@ -549,6 +685,7 @@
   },
   "errors": {
     "sendFailed": "无法发送消息。",
+    "questionPassed": "提出该问题之后，任务又有了新的进展。请重新查看后再回答。",
     "stopFailed": "无法停止代理。",
     "mcpEnableFailed": "无法启用 MCP。",
     "removeAttachmentFailed": "无法移除附件。",
@@ -567,7 +704,11 @@
     "ariaLabel": "任务对话",
     "agentWorking": "代理正在工作…",
     "agentReplied": "代理已回复",
-    "newMessages": "新消息"
+    "newMessages_one": "{{count}} 条新消息",
+    "newMessages_other": "{{count}} 条新消息",
+    "toEnd": "前往末尾",
+    "wideTable": "较宽的表格，可左右滚动",
+    "emptyElsewhere": "还没有收到那边的消息。"
   },
   "message": {
     "you": "你",
@@ -579,7 +720,7 @@
   "copied": "已复制",
   "copyCode": "复制代码",
   "composerReplyPlaceholder": "回复，或输入 @ 引用…",
-  "sendHint": "发送 (Enter) · 换行 (Shift+Enter)",
+  "sendHint": "发送（Enter） · 换行（Shift+Enter）",
   "undo": "撤销",
   "imagesUnsupportedCount": "该提供商暂不支持读取图片，{{count}} 张图片未添加",
   "starter": {
@@ -588,10 +729,10 @@
     "plan": "从一个问题开始",
     "planSpec": "我想解决这个问题："
   },
-  "emptyLegend": "↑ 调出上一条提示",
+  "emptyLegend": "↑ 调出上一条消息",
   "missionHome": {
-    "greeting": "{{project}} 接下来要交付什么?",
-    "greetingNoProject": "接下来要交付什么?",
+    "greeting": "{{project}} 接下来要交付什么？",
+    "greetingNoProject": "接下来要交付什么？",
     "statusTodo_one": "{{count}} 项待办",
     "statusTodo_other": "{{count}} 项待办"
   },
@@ -608,7 +749,7 @@
     "processes": "进程",
     "agentSession": "代理会话",
     "notRunning": "已停止",
-    "worktree": "工作树磁盘",
+    "worktree": "工作副本占用的磁盘空间",
     "notScanned": "未扫描",
     "scanning": "正在扫描…",
     "scanFailed": "扫描失败",
@@ -629,7 +770,7 @@
     "history": "历史",
     "peakValue": "峰值 {{value}}",
     "historyHint": "任务工作期间每 3 秒一个点。将鼠标悬停在线条上可查看时间和数值。",
-    "cpuShareHint": "占整台 Mac 的比例（{{cores}} 核）：100 % 表示所有核心都在忙。"
+    "cpuShareHint": "占整台 Mac 的比例（{{cores}} 核）：100% 表示所有核心都在忙。"
   },
   "contextUsage": {
     "tokens": "{{used}} / {{window}}",
@@ -644,15 +785,15 @@
   },
   "usage": {
     "title": "用量",
-    "description": "按代理显示此任务的 token 与成本:主代理、其子代理及其 Intent。",
-    "open": "用量:{{value}}",
-    "openWarning": "用量:{{value}}。当前工作代理的对话已占其窗口的 {{percent}}%",
+    "description": "按代理显示此任务的 token 与成本：主代理、其子代理及其 Intent。",
+    "open": "用量：{{value}}",
+    "openWarning": "用量：{{value}}。当前工作代理的对话已占其窗口的 {{percent}}%",
     "processed": "已处理 {{tokens}} 个 token",
     "cached": "+{{tokens}} 从缓存读取",
     "cost": "成本 {{usd}}",
-    "costEstimated": "成本 ≈ {{usd}}(部分按费率估算)",
-    "planValue": "按标价计 {{usd}},已包含在你的套餐中",
-    "planValueNamed": "按标价计 {{usd}},已包含在你的 {{plan}} 套餐中",
+    "costEstimated": "成本 ≈ {{usd}}（部分按费率估算）",
+    "planValue": "按标价计 {{usd}}，已包含在你的套餐中",
+    "planValueNamed": "按标价计 {{usd}}，已包含在你的 {{plan}} 套餐中",
     "kinds": "输入 {{input}} · 缓存写入 {{cacheWrite}} · 输出 {{output}} · 缓存读取 {{cacheRead}}",
     "agentsTitle": "按代理",
     "agentsHint": "每个代理在整个任务中的新增工作量。从缓存重新读取的部分不计入。",
@@ -664,20 +805,20 @@
       "others_other": "另外 {{count}} 个子代理",
       "unitemized": "未细分"
     },
-    "unitemizedHint": "由提供商为所有代理合并报告,未说明属于哪个:子代理的输出、未流式传输的回答以及它自己的辅助调用(标题、摘要)。",
+    "unitemizedHint": "由提供商为所有代理合并报告，未说明属于哪个：子代理的输出、未流式传输的回答以及它自己的辅助调用（标题、摘要）。",
     "running": "运行中",
     "delegatedTo": "在 {{provider}} 上",
     "showAll": "显示全部 {{count}} 个子代理",
     "showFewer": "收起",
-    "promptOnly": "Claude 不会细分每个子代理的输出;它计入“未细分”。",
+    "promptOnly": "Claude 不会细分每个子代理的输出；它计入“未细分”。",
     "coverage": {
       "legacy-turns": "此视图之前的轮次没有按代理的合计。",
       "unreported-subagents": "部分子代理未报告用量。",
       "ledger-only": "主代理的 token 来自提供商的账本。"
     },
     "memoryTitle": "当前对话大小",
-    "memoryTitleOf": "{{agent}}:当前对话大小",
-    "memoryHint": "对话此刻占其窗口的比例。每次回复都会重新读取它,几乎全部来自缓存,因此不计入上方的合计。",
+    "memoryTitleOf": "{{agent}}：当前对话大小",
+    "memoryHint": "对话此刻占其窗口的比例。每次回复都会重新读取它，几乎全部来自缓存，因此不计入上方的合计。",
     "agentMemory": "内存已用 {{percent}}%",
     "empty": "暂无用量。"
   },
@@ -732,7 +873,7 @@
     "viaMcp": "通过 MCP",
     "action": "{{client}} · {{call}}",
     "actionFailed": "{{client}} · {{call}} 失败",
-    "missionBadgeTitle": "由 {{client}} 通过 MCP 创建:其操作记录在此"
+    "missionBadgeTitle": "由 {{client}} 通过 MCP 创建：其操作记录在此"
   },
   "missionPlan": {
     "button": "计划",
@@ -771,13 +912,15 @@
   },
   "runCommand": {
     "copy": "复制输出",
-    "run": "在终端中运行:{{command}}",
+    "run": "在终端中运行：{{command}}",
     "started": "正在终端中运行",
     "running": "运行中…",
     "done": "已完成",
     "failed": "以代码 {{code}} 结束",
     "stopped": "已停止",
     "stop": "停止命令",
+    "stopping": "正在停止…",
+    "force": "强制停止",
     "open": "在终端中打开",
     "output": "{{command}} 的输出"
   },
@@ -839,7 +982,7 @@
       "invalid_destination": "目标必须是绝对文件夹路径。",
       "invalid_repository": "这不是此卡片可以克隆的 GitHub 仓库。",
       "public_repository_blocked": "其他所有者的公开仓库：仅在 设置 ▸ AI 提供商 ▸ 任务代理 ▸ 公开 GitHub 仓库 开启时允许。",
-      "repository_access_unknown": "无法判断此仓库是否公开。请登录 GitHub CLI (gh auth login)，或从“添加项目”自行添加。"
+      "repository_access_unknown": "无法判断此仓库是否公开。请登录 GitHub CLI（gh auth login），或从“添加项目”自行添加。"
     },
     "errors": {
       "clone_failed": "无法克隆 {{name}}。请检查仓库、网络和这台电脑的 Git 凭据后重试。已完成的克隆会被重复使用。",
@@ -861,12 +1004,9 @@
     "dismissed": "已忽略工作区计划。",
     "readyCreated": "工作区就绪：已用 {{repositories}} 创建项目“{{project}}”。",
     "readyExtended": "工作区就绪：已将 {{repositories}} 添加到“{{project}}”。",
-    "replyCreated": "工作区就绪：已用 {{repositories}} 创建项目“{{project}}”(projectId {{projectId}})。任务已固定到该项目；请继续。",
-    "replyExtended": "工作区就绪：已添加到项目“{{project}}”(projectId {{projectId}})：{{repositories}}。请继续。",
-    "replyRepository": "{{name}} (repositoryId {{id}}, {{path}})",
-    "replySpec": "已添加到 Spec #{{id}}。",
     "creating": "正在创建仓库…",
-    "newRepository": "新仓库"
+    "newRepository": "新仓库",
+    "elsewhere": "这个计划在拥有该任务的电脑上决定。"
   },
   "workspaceMission": {
     "opening": "你想实现什么目标？今天的任务是什么？告诉我你的想法，我会找到合适的仓库并为你创建项目。如果你想要一个全新的项目，也尽管说：我会创建它并替你添加到 Specrails。",
@@ -907,12 +1047,12 @@
     "label": "你离开后的新消息"
   },
   "costDetails": {
-    "own": "代理自身的回合",
+    "own": "代理自身的轮次",
     "subagents": "子代理",
     "estimatedHint": "≈ 估算分摊：提供商将代理与其子代理合并计费；每个子代理的份额按其使用的 token 估算。两者合计等于计费成本。",
-    "notSplit": "未分摊（较早的回合）",
+    "notSplit": "未分摊（较早的轮次）",
     "estimating": "正在估算分摊…",
-    "partial": "部分分摊：部分较早的回合没有可供分摊的会话记录。",
+    "partial": "部分分摊：部分较早的轮次没有可供分摊的会话记录。",
     "bySubagent": "按子代理",
     "byPlanStep": "按计划步骤（该步骤中启动的子代理）",
     "noStep": "无计划步骤",
@@ -1023,14 +1163,26 @@
     "noOutput": "无输出",
     "waitingOutput": "正在等待结果…",
     "noOutputReported": "该提供商没有报告这次调用的结果。",
-    "inputClipped": "此处较长的值已缩短;代理收到的是完整内容。",
+    "inputClipped": "此处较长的值已缩短；代理收到的是完整内容。",
     "earlier_one": "更早的 {{count}} 次工具调用",
     "earlier_other": "更早的 {{count}} 次工具调用",
     "summary": {
-      "tools_one": "使用了 {{count}} 次工具",
-      "tools_other": "使用了 {{count}} 次工具",
+      "read_one": "读取了 {{count}} 个文件",
+      "read_other": "读取了 {{count}} 个文件",
+      "search_one": "搜索了 {{count}} 次",
+      "search_other": "搜索了 {{count}} 次",
       "files_one": "编辑了 {{count}} 个文件",
       "files_other": "编辑了 {{count}} 个文件",
+      "run_one": "运行了 {{count}} 条命令",
+      "run_other": "运行了 {{count}} 条命令",
+      "web_one": "查阅了 {{count}} 次网页",
+      "web_other": "查阅了 {{count}} 次网页",
+      "agent_one": "使用了 {{count}} 个子代理",
+      "agent_other": "使用了 {{count}} 个子代理",
+      "app_one": "在 Specrails 中执行了 {{count}} 步",
+      "app_other": "在 Specrails 中执行了 {{count}} 步",
+      "tools_one": "使用了 {{count}} 次工具",
+      "tools_other": "使用了 {{count}} 次工具",
       "asked_one": "{{count}} 次请求你的许可",
       "asked_other": "{{count}} 次请求你的许可",
       "failed_one": "{{count}} 次失败",
@@ -1040,12 +1192,12 @@
       "label": "{{path}} 的更改",
       "newContent": "新内容",
       "deleted": "已删除",
-      "added": "新增:",
-      "removed": "移除:",
+      "added": "新增：",
+      "removed": "移除：",
       "showMore_one": "再显示 {{count}} 行",
       "showMore_other": "再显示 {{count}} 行",
       "showLess": "收起",
-      "partial": "仅为部分更改(较长的值已缩短)。"
+      "partial": "仅为部分更改（较长的值已缩短）。"
     }
   },
   "slash": {
@@ -1053,24 +1205,24 @@
     "current": "当前",
     "close": "关闭",
     "panelHint": "按 Esc 关闭",
-    "needsMission": "请先发送一条消息:此命令作用于已开始的任务。",
+    "needsMission": "请先发送一条消息：此命令作用于已开始的任务。",
     "arg": {
       "model": "<模型>",
       "effort": "<级别>",
       "message": "<消息>"
     },
     "model": {
-      "description": "切换任务的模型(不带名称:打开选择器)",
+      "description": "切换任务的模型（不带名称：打开选择器）",
       "group": "模型",
       "unknown": "该提供商没有名为“{{model}}”的模型。",
-      "done": "模型:{{model}}"
+      "done": "模型：{{model}}"
     },
     "effort": {
-      "description": "设置代理的思考强度(不带级别:打开选择器)",
-      "group": "思考强度",
-      "unknown": "“{{effort}}”不是这里可用的级别。可用级别:{{levels}}。",
-      "done": "思考强度:{{effort}}",
-      "unsupported": "该模型没有思考强度级别。"
+      "description": "设置代理的推理强度（不带级别：打开选择器）",
+      "group": "推理强度",
+      "unknown": "“{{effort}}”不是这里可用的级别。可用级别：{{levels}}。",
+      "done": "推理强度：{{effort}}",
+      "unsupported": "该模型没有推理强度级别。"
     },
     "plan": {
       "description": "查看任务计划",
@@ -1079,27 +1231,27 @@
     "compact": {
       "description": "根据本会话的摘要开始一个新会话",
       "running": "正在为新会话撰写摘要…",
-      "done": "新会话已就绪:下一条消息将开始它。",
+      "done": "新会话已就绪：下一条消息将开始它。",
       "failed": "无法开始新会话"
     },
     "interrupt": {
-      "description": "停止正在运行的回合(带消息:中断并告诉它)",
+      "description": "停止正在进行的轮次（带消息：中断并告诉它）",
       "idle": "当前没有正在运行的内容。"
     },
     "steer": {
-      "description": "现在告诉正在运行的回合;它会在下一步读取"
+      "description": "现在告诉正在进行的轮次；它会在下一步读取"
     },
     "queue": {
-      "description": "在当前回合结束后发送"
+      "description": "在当前轮次结束后发送"
     },
     "cost": {
       "description": "该任务的花费以及由谁花费",
       "title": "任务费用",
       "loading": "正在加载费用…",
-      "turns_one": "{{count}} 个计费回合",
-      "turns_other": "{{count}} 个计费回合",
-      "unpriced_one": "{{count}} 个回合尚未报告价格。",
-      "unpriced_other": "{{count}} 个回合尚未报告价格。"
+      "turns_one": "{{count}} 个计费轮次",
+      "turns_other": "{{count}} 个计费轮次",
+      "unpriced_one": "{{count}} 个轮次尚未报告价格。",
+      "unpriced_other": "{{count}} 个轮次尚未报告价格。"
     },
     "help": {
       "description": "命令、快捷键和提及",
@@ -1107,25 +1259,34 @@
       "commands": "命令",
       "keys": "按键",
       "mentions": "提及",
-      "mentionsBody": "@ 一个文件、spec 或项目(@spec:、@file: 可缩小范围;按顺序输入字母即可匹配,例如 @agcomp)。# 按编号引用 spec。",
+      "mentionsBody": "@ 一个文件、Spec 或项目（@spec:、@file: 可缩小范围；按顺序输入字母即可匹配，例如 @agcomp）。# 按编号引用 Spec。",
       "passthrough": "其他以 / 开头的文本会按原样发送给代理。"
     }
   },
   "keys": {
     "send": "发送",
-    "sendChord": "发送(即使菜单已打开)",
+    "sendChord": "发送（即使菜单已打开）",
     "newLine": "换行",
-    "interrupt": "中断正在运行的回合(短时间内可撤销;再按 Esc:立即)",
-    "editQueued": "编辑最后一条排队消息(否则:之前的消息)",
-    "focusComposer": "聚焦输入框(再按:命令面板)",
+    "interrupt": "中断正在进行的轮次（短时间内可撤销；再按 Esc：立即）",
+    "editQueued": "编辑最后一条排队消息（否则：之前的消息）",
+    "focusComposer": "聚焦输入框（再按：命令面板）",
     "pickReply": "选择建议回复",
-    "interrupting": "正在中断回合…",
+    "interrupting": "正在中断本轮…",
     "interruptingHint": "再按 Esc 立即停止。"
   },
   "automaticTurn": {
-    "generic": "自动轮次",
-    "network": "自动轮次 · 断线后继续",
-    "rail": "自动轮次 · Rail 的监督者"
+    "automatic": "Specrails 给代理发了消息",
+    "network": "Specrails · 断线后继续",
+    "continued": "Specrails · 已自动继续",
+    "session": "Specrails · 在新会话中继续",
+    "workspace": "Specrails · 工作区已就绪",
+    "intent": "Specrails · Intent 有更新",
+    "agreement": "Specrails · 关于你同意的内容",
+    "build": "Specrails · 开始构建 Spec",
+    "delivery": "Specrails · 交付的结果",
+    "checks": "Specrails · 检查未通过",
+    "merge": "Specrails · 拉取请求需要同步更新",
+    "rail": "Specrails · Rail 的监督者"
   },
   "terminalTabs": {
     "mission": "任务",

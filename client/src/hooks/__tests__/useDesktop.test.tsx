@@ -14,7 +14,7 @@ vi.mock('../../lib/api', () => ({
   getApiBase: () => '/api',
 }))
 
-// ─── Mock sonner toast (BUG-CLIENT-04) ──────────────────────────────────────────
+// ─── Mock sonner toast ─────────────────────────────────────────────────────────
 
 const mockToastSuccess = vi.fn()
 vi.mock('sonner', () => ({
@@ -221,6 +221,7 @@ describe('useDesktop', () => {
 
     expect(result.current.projects).toHaveLength(0)
     expect(result.current.activeProjectId).toBeNull()
+    expect(mockToastSuccess).toHaveBeenLastCalledWith('Project removed', { id: 'project-removed-to-remove' })
   })
 
   it('setActiveProjectId: calls setApiContext', async () => {
@@ -238,7 +239,7 @@ describe('useDesktop', () => {
     expect(result.current.activeProjectId).toBe('proj-2')
   })
 
-  it('WS desktop.project_added (from a peer): shows toast (BUG-CLIENT-04 not suppressed)', async () => {
+  it('WS desktop.project_added from somewhere else: tells it and goes to it', async () => {
     ;(global.fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
       ok: true,
       json: () => Promise.resolve({ projects: [] }),
@@ -263,43 +264,38 @@ describe('useDesktop', () => {
     expect(mockToastSuccess).toHaveBeenCalledTimes(1)
   })
 
-  it('self-initiated addProject: echoed broadcast does NOT re-toast or re-activate (BUG-CLIENT-04)', async () => {
-    const newProject = makeProject({ id: 'self-proj', name: 'Self Project' })
-    ;(global.fetch as ReturnType<typeof vi.fn>)
-      .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve({ projects: [] }) })
-      .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve({ project: newProject, has_specrails: true }) })
-
+  it('WS desktop.project_added, quiet: it is in the list, and nobody is told nor taken to it', async () => {
+    ;(global.fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ ok: true, json: () => Promise.resolve({ projects: [] }) })
     const { result } = renderHook(() => useDesktop(), { wrapper: makeWrapper() })
     await waitFor(() => expect(result.current.isLoading).toBe(false))
+    await waitFor(() => MockWebSocket.instances.length > 0)
+    const ws = MockWebSocket.instances[0]
+    await act(async () => { ws.onopen?.() })
+    act(() => { ws.simulateMessage({ type: 'desktop.project_added', project: makeProject({ id: 'one-of-many' }), quiet: true }) })
+    expect(result.current.projects.map(({ id }) => id)).toEqual(['one-of-many'])
+    expect(result.current.activeProjectId).toBeNull()
+    expect(mockToastSuccess).not.toHaveBeenCalled()
+  })
 
+  it('whoever adds a project here is told once: the message of the server comes first, and names the notice', async () => {
+    const mine = makeProject({ id: 'mine', name: 'Mine' })
+    ;(global.fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ ok: true, json: () => Promise.resolve({ projects: [] }) })
+    const { result } = renderHook(() => useDesktop(), { wrapper: makeWrapper() })
+    await waitFor(() => expect(result.current.isLoading).toBe(false))
     await waitFor(() => MockWebSocket.instances.length > 0)
     const ws = MockWebSocket.instances[0]
     await act(async () => { ws.onopen?.() })
 
-    // Local add — appends + activates, no toast (toast is for the broadcast path).
-    await act(async () => { await result.current.addProject('/path/to/self') })
-    expect(result.current.activeProjectId).toBe('self-proj')
-    expect(mockToastSuccess).not.toHaveBeenCalled()
-
-    mockSetApiContext.mockClear()
-
-    // Server echoes the broadcast back to the initiator — must be suppressed.
-    act(() => {
-      ws.simulateMessage({ type: 'desktop.project_added', project: newProject })
+    ;(global.fetch as ReturnType<typeof vi.fn>).mockImplementationOnce(async () => {
+      ws.simulateMessage({ type: 'desktop.project_added', project: mine })
+      return { ok: true, json: () => Promise.resolve({ project: mine, has_specrails: true }) }
     })
+    await act(async () => { await result.current.addProject('/path/to/mine') })
 
-    expect(result.current.projects).toHaveLength(1)
-    expect(result.current.activeProjectId).toBe('self-proj')
-    expect(mockToastSuccess).not.toHaveBeenCalled()
-    // No redundant re-activation (setApiContext not called again for the echo).
-    expect(mockSetApiContext).not.toHaveBeenCalled()
-
-    // A SECOND identical broadcast (e.g. a genuinely new peer event reusing the
-    // id later) is no longer suppressed — the just-added flag is consumed once.
-    act(() => {
-      ws.simulateMessage({ type: 'desktop.project_added', project: newProject })
-    })
-    expect(mockToastSuccess).toHaveBeenCalledTimes(1)
+    expect(result.current.projects.map(({ id }) => id)).toEqual(['mine'])
+    expect(result.current.activeProjectId).toBe('mine')
+    // Who tells the answer (a dialog, the sample) says it with the same id, so it takes the place of this one.
+    expect(mockToastSuccess.mock.calls).toEqual([['Project added: Mine', { id: 'project-added-mine' }]])
   })
 
   it('WS desktop.projects: malformed frame (non-array) is ignored, not thrown (BUG-CLIENT-01)', async () => {

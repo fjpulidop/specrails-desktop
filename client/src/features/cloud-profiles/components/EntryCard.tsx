@@ -9,8 +9,8 @@ import { useCloudAction } from '../hooks/useCloudAction'
 import { cloudApi } from '../lib/cloud-api'
 import { Letters } from './Letters'
 
-/** Signed in on a new computer: another one lets it in, once both show the same letters, or the recovery code does. */
-export function EntryCard() {
+/** Signed in on a new computer: another one lets it in, once both show the same letters, or the recovery code does (`onEntered`). */
+export function EntryCard({ onEntered }: { onEntered: () => void }) {
   const { t } = useTranslation('cloudProfiles')
   const id = useId()
   const { approvers, recovery } = useCloud()
@@ -39,7 +39,7 @@ export function EntryCard() {
       <p className="text-body text-muted-foreground">{t('entry.meanwhile')}</p>
       {!recovery.exists && <p className="text-caption text-muted-foreground" data-testid="entry-no-code">{t('entry.noCode')}</p>}
       {recovery.exists && (
-        <form className="space-y-1.5 border-t border-border pt-3" onSubmit={(event) => { event.preventDefault(); if (code.trim()) void run('recovery', () => cloudApi.useRecoveryCode(code.trim())) }}>
+        <form className="space-y-1.5 border-t border-border pt-3" onSubmit={(event) => { event.preventDefault(); if (code.trim()) void run('recovery', () => cloudApi.useRecoveryCode(code.trim())).then((done) => { if (done) onEntered() }) }}>
           <label htmlFor={id} className="text-label text-foreground">{t('entry.recovery')}</label>
           <p className="text-caption text-muted-foreground">{t('entry.recoveryHint')}</p>
           <div className="flex gap-2">

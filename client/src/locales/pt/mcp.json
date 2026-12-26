@@ -1,7 +1,7 @@
 {
   "heading": "Servidor MCP",
   "explainer": {
-    "what": "Um servidor MCP (Model Context Protocol) permite que outras ferramentas de IA, como o Claude Desktop, o Cursor ou qualquer cliente MCP, comuniquem diretamente com o Specrails. Podem explorar os seus projetos, ler specs e, se o permitir, iniciar trabalho. Tudo passa por uma única ligação local segura.",
+    "what": "Um servidor MCP (Model Context Protocol) permite que outras ferramentas de IA, como o Claude Desktop, o Cursor ou qualquer cliente MCP, comuniquem diretamente com o Specrails. Podem explorar os seus projetos, ler Specs e, se o permitir, iniciar trabalho. Tudo passa por uma única ligação local segura.",
     "how": "Vem ativado por predefinição. Ligue o Claude Code ou o Codex abaixo, ou copie a configuração do cliente para outra ferramenta de IA. O Specrails só escuta na sua própria máquina; nada fica exposto à internet.",
     "grants": "Todos os níveis de permissão estão ativos por predefinição. Desmarque um nível para restringir o que os clientes podem fazer, uma capacidade de cada vez."
   },
@@ -21,13 +21,13 @@
   "tiers": {
     "heading": "Níveis de permissão",
     "read": "Leitura",
-    "readHelp": "Explorar projetos, especificações e análises. Sempre permitido.",
+    "readHelp": "Explorar projetos, Specs e estatísticas. Sempre permitido.",
     "write": "Escrita",
-    "writeHelp": "Criar e editar specs.",
+    "writeHelp": "Criar e editar Specs.",
     "aiSpawn": "Iniciar IA",
     "aiSpawnHelp": "Construir Specs com as suas CLIs de IA, em direto ou num rail.",
     "destructive": "Destrutivo",
-    "destructiveHelp": "Eliminar specs e outros dados do projeto.",
+    "destructiveHelp": "Eliminar Specs e outros dados do projeto.",
     "updateFailed": "Não foi possível atualizar as permissões"
   },
   "config": {
@@ -65,7 +65,7 @@
     "addCustom": "Adicionar personalizado",
     "remove": "Remover servidor",
     "edit": "Editar servidor",
-    "updateFailed": "Não foi possível guardar as configurações de MCP externos",
+    "updateFailed": "Não foi possível guardar as definições de MCP externos",
     "form": {
       "name": "Nome (p. ex. jira-tools)",
       "command": "Comando (p. ex. npx)",
@@ -124,17 +124,14 @@
     "disconnected": "{{client}} já não carrega o Specrails",
     "failed": "Não foi possível ligar {{client}}",
     "verifyFailed": "{{client}} foi guardado, mas a verificação da ligação falhou",
-    "replaceTitle": "Substituir o servidor \"specrails\" existente?",
-    "replaceBody": "{{client}} já tem um servidor chamado \"specrails\" em {{path}} que não é desta app. Substituir? É feita uma cópia de segurança do ficheiro antes.",
+    "replaceTitle": "Substituir o servidor «specrails» existente?",
+    "replaceBody": "{{client}} já tem um servidor chamado «specrails» em {{path}} que não é desta app. Substituir? É feita uma cópia de segurança do ficheiro antes.",
     "replace": "Substituir"
   },
   "preferences": {
     "threshold": "Perguntar antes de gastar",
-    "thresholdHelp": "Uma IA ligada pergunta-lhe primeiro quando o trabalho que inicia pode custar mais do que isto, ou inicia mais de um rail. PRs, merges e eliminações perguntam sempre.",
+    "thresholdHelp": "Uma IA ligada pergunta-lhe primeiro quando o trabalho que inicia pode custar mais do que isto, ou inicia mais de um rail. Os pull requests, as integrações e as eliminações perguntam sempre.",
     "thresholdInvalid": "Introduza um valor de 0 a {{max}}",
-    "v2": "Ferramentas MCP simplificadas",
-    "v2Help": "15 ferramentas com os próximos passos prontos, espera sem consultas repetidas e respostas no seu idioma. Ativadas por predefinição; desative para dar aos clientes o conjunto de ferramentas anterior. Aplica-se a novas sessões do cliente.",
-    "v2Forced": "Definido por SPECRAILS_MCP_V2 no ambiente.",
     "saveFailed": "Não foi possível guardar a configuração do MCP"
   }
 }

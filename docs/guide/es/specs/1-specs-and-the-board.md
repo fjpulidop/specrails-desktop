@@ -4,7 +4,7 @@ Una Spec es el acuerdo de un cambio: el problema, el resultado y los criterios d
 
 ## De dónde sale una Spec
 
-Toda Spec nace de una conversación. **Nueva spec** en el Tablero (**⌘↵**) abre una misión nueva en el proyecto; el agente define contigo el [Intent](../missions/2-from-intent-to-spec.md) y tú lo guardas. Un Intent que todavía se está definiendo ya aparece en el Tablero.
+Toda Spec nace de una conversación. **Nueva Spec** en el Tablero (**⌘↵**) abre una misión nueva en el proyecto; el agente escribe el [Intent](../missions/2-from-intent-to-spec.md), y tu sí lo guarda. Un Intent que espera tu sí ya aparece en el Tablero.
 
 ## Su estado
 
@@ -12,7 +12,7 @@ Cada tarjeta muestra el estado de su Spec:
 
 | Estado | Qué significa |
 | --- | --- |
-| **Intent** | Todavía se está definiendo |
+| **Intent** | Espera tu sí |
 | **Guardada** | Lista para construir |
 | **En construcción** | Un agente la construye, contigo o **En un rail** |
 | **Parada** | Construida sola, se ha parado; la tarjeta dice qué regla la paró |
@@ -32,10 +32,10 @@ Haz clic en una tarjeta para leer la Spec como un documento: el problema, el res
 
 Busca por título, número, etiqueta o clave de Jira, acota la lista con **Filtros** (etiquetas, épica, sprint, estado de Jira) y guarda la disposición con **Vistas**.
 
-Para actuar sobre varias Specs a la vez, selecciónalas con `x`, Ctrl/Cmd-clic o Shift-clic. Una barra te deja etiquetarlas, priorizarlas o borrarlas.
+Para actuar sobre varias Specs a la vez, selecciónalas con `x`, Ctrl/Cmd-clic o Shift-clic. Una barra te deja etiquetarlas, priorizarlas o eliminarlas.
 
 ## Eliminados recientemente {#recently-deleted}
 
-Borrar o reetiquetar una Spec ocurre al instante, sin confirmación. Durante unos segundos aparece un mensaje **Deshacer**, y **Cmd/Ctrl+Z** hace lo mismo.
+Eliminar o reetiquetar una Spec ocurre al instante, sin confirmación. Durante unos segundos aparece un mensaje **Deshacer**, y **Cmd/Ctrl+Z** hace lo mismo.
 
-Una Spec o misión borrada se queda en **Ajustes del proyecto ▸ Eliminado recientemente** durante 30 días. Ahí puedes restaurarla o borrarla para siempre. Borrar no es descartar: una Spec descartada sigue en el Tablero, con su trabajo.
+Una Spec o misión eliminada se queda en **Ajustes del proyecto ▸ Eliminados recientemente** durante 30 días. Ahí puedes restaurarla o eliminarla para siempre. Si eliminas una Spec que se está construyendo, su construcción se para. Su cadena sigue sin ella, y vuelve a tenerla en su sitio si la restauras. Eliminar no es descartar: una Spec descartada sigue en el Tablero, con su trabajo.

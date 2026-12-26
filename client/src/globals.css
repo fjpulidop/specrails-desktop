@@ -719,8 +719,8 @@ select {
 @utility glass-card {
   background: color-mix(in srgb, var(--color-surface) var(--glass-card-opacity, 30%), transparent);
   border-radius: 0.5rem;
+  /* The build adds the prefixed one. With both written here it keeps only that one. */
   backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
 }
 
 /* ── Density (BB4) ─────────────────────────────────────────────────────────
@@ -947,6 +947,12 @@ select {
    clickable over it (`lib/toasts-over-modals.ts`). */
 [data-sonner-toast] {
   pointer-events: auto !important;
+}
+
+/* Of the ones piled behind the first only the edge shows: Sonner hides their
+   content only in its own style, and these cards let through what is under them. */
+[data-sonner-toast][data-expanded='false'][data-front='false'] > * {
+  opacity: 0;
 }
 
 [data-sonner-toast][data-styled='true'] {

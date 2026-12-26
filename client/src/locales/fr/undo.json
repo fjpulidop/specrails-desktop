@@ -6,11 +6,11 @@
   "specDeleted": "« {{title}} » supprimée",
   "missionDeleted": "Mission « {{title}} » supprimée",
   "missionUntitled": "Mission sans titre",
-  "statusMoved": "#{{id}} déplacé vers {{status}}",
+  "statusMoved": "#{{id}} déplacée vers {{status}}",
   "labelsUpdated": "Étiquettes mises à jour sur #{{id}}",
   "recent": {
     "title": "Supprimés récemment",
-    "description": "Les specs et missions que vous supprimez restent ici {{days}} jours, puis sont supprimées définitivement.",
+    "description": "Les Specs et missions que vous supprimez restent ici {{days}} jours, puis sont supprimées définitivement.",
     "specs": "Specs",
     "missions": "Missions",
     "untitled": "Mission sans titre",
@@ -19,7 +19,7 @@
     "restore": "Restaurer",
     "deleteForever": "Supprimer définitivement",
     "emptyTitle": "Rien de supprimé récemment",
-    "emptyBody": "Les specs et missions que vous supprimez apparaissent ici pendant {{days}} jours pour que vous puissiez les récupérer.",
+    "emptyBody": "Les Specs et missions que vous supprimez apparaissent ici pendant {{days}} jours pour que vous puissiez les récupérer.",
     "confirmTitle": "Supprimer définitivement ?",
     "confirmSpec": "« {{title}} » et ses pièces jointes seront supprimées définitivement. Cette action est irréversible.",
     "confirmMission": "La mission « {{title}} », ses messages et ses pièces jointes seront supprimés définitivement. Cette action est irréversible.",
@@ -31,12 +31,12 @@
     "retry": "Réessayer"
   },
   "hintRecoverable": "ou appuyez sur {{keys}} · conservé {{days}} jours dans Supprimés récemment",
-  "bulkDeleted_one": "{{count}} spec supprimée",
-  "bulkDeleted_other": "{{count}} specs supprimées",
-  "bulkStatusMoved_one": "{{count}} spec déplacée vers {{status}}",
-  "bulkStatusMoved_other": "{{count}} specs déplacées vers {{status}}",
-  "bulkPriorityChanged_one": "Priorité modifiée sur {{count}} spec",
-  "bulkPriorityChanged_other": "Priorité modifiée sur {{count}} specs",
-  "bulkLabelsUpdated_one": "Libellés mis à jour sur {{count}} spec",
-  "bulkLabelsUpdated_other": "Libellés mis à jour sur {{count}} specs"
+  "bulkDeleted_one": "{{count}} Spec supprimée",
+  "bulkDeleted_other": "{{count}} Specs supprimées",
+  "bulkStatusMoved_one": "{{count}} Spec déplacée vers {{status}}",
+  "bulkStatusMoved_other": "{{count}} Specs déplacées vers {{status}}",
+  "bulkPriorityChanged_one": "Priorité modifiée sur {{count}} Spec",
+  "bulkPriorityChanged_other": "Priorité modifiée sur {{count}} Specs",
+  "bulkLabelsUpdated_one": "Étiquettes mises à jour sur {{count}} Spec",
+  "bulkLabelsUpdated_other": "Étiquettes mises à jour sur {{count}} Specs"
 }

@@ -6,7 +6,7 @@
 //
 //   - useConversationMode: a hook returning the mode of a conversation
 //     (surface data-attributes, the branch the git strip shows, whether a busy
-//     send reaches the running turn instead of queueing).
+//     send can cut the running turn, since when what it asked is answered).
 //   - useLiveRuns: the extension's live runs for a conversation (its Spec, its
 //     plan). Missions renders them in the ONE run strip above the composer.
 //   - useRunAttention: which conversations have an extension run waiting for
@@ -40,8 +40,8 @@ export interface MissionFenceCardProps {
   isLatest: boolean
   /** A turn is in flight in this conversation. */
   isStreaming: boolean
-  /** Sends a user reply (the composer's send). */
-  onSend?: (text: string) => void
+  /** Another computer has the mission: what is not decided yet is decided there. */
+  elsewhere?: boolean
 }
 
 /** A mode marker an extension shows on a run: icon + text, never color alone. */
@@ -63,6 +63,9 @@ export interface MissionConversationMode {
   /** While a turn runs, a send reaches it at its next step (steer) instead of
    *  queueing, and the composer offers Interrupt as a secondary, explicit cut. */
   interruptWhileBusy?: boolean
+  /** When the person last decided something of it by another way than the conversation (a card, another screen), in ms;
+   *  `Infinity` while that is being done. The replies suggested before it are offered no more. */
+  answeredAt?: number
 }
 
 export interface MissionConversationSlotProps {
@@ -92,6 +95,8 @@ export interface MissionLiveRun {
   working?: boolean
   /** Plain words, inside the expand toggle. */
   headline: ReactNode
+  /** What the run is about. While its panel is open, and says how it stands, the strip shows this instead of the headline. */
+  title?: string
   /** Short non-interactive data after the headline (inside the toggle). */
   meta?: ReactNode
   // The run's primary action is DECLARED by its panel's content
@@ -100,6 +105,8 @@ export interface MissionLiveRun {
   panel?: ReactNode | null
   /** The panel opens on its own each time this token changes. */
   autoOpenToken?: string | null
+  /** The panel folds on its own each time this becomes another token: what they do with it is done, and it goes on in the conversation behind. */
+  autoFoldToken?: string | null
   /** Offer the card's declared primary on the strip even in a calm tone. */
   wantsPrimary?: boolean
   /** Polite announcement of the run's state (announced when it changes). */

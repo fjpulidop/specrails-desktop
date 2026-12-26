@@ -16,13 +16,13 @@ Un proyecto se sincroniza con un proyecto de Jira; proyectos distintos pueden us
 | Empieza a construirse, en vivo o sola | Pasa a en curso |
 | Se entrega | Pasa a tu estado de revisión, con un comentario que enlaza la pull request |
 | Se cierra | Pasa a hecho, con la pull request |
-| Se descarta | Pasa al estado elegido para los descartes en los ajustes de la conexión, o vuelve al backlog |
+| Se descarta | Pasa al estado elegido en **Al descartar, mover el ticket de Jira a**, o vuelve al backlog |
 | Se guarda de nuevo (restaurada, o retirada su entrega) | Vuelve al backlog |
 
-Un Intent que todavía se está definiendo nunca se envía a Jira, y una Spec detenida se queda en curso. Specrails también consulta Jira periódicamente para ver los cambios hechos en el tablero, así que aparecen dentro del intervalo de consulta y no al instante.
+Un Intent que todavía se está definiendo nunca se envía a Jira, y una Spec parada se queda en curso. Specrails también consulta Jira periódicamente para ver los cambios hechos en el tablero, así que aparecen dentro del intervalo de consulta y no al instante.
 
 Para gestionar la conexión, abre **Plugins**, pulsa **Gestionar** en la tarjeta de Jira y elige el proyecto. Ahí encuentras **Sincronizar ahora**, el interruptor **Sincronización activada**, la lista **Actualizaciones pendientes de Jira** con **Reintentar**, y **Desconectar**. Desconectar detiene la sincronización y conserva las Specs en tu Tablero.
 
 ## Cuando falla una actualización
 
-Specrails reintenta cada actualización, y una que sigue fallando aparece en [Pendientes](../getting-started/7-the-inbox.md) como **Falló la sincronización con Jira** en lugar de perderse. Comprueba que Jira permite ese cambio de estado y pulsa **Reintentar**. Si dice **Jira desconectado**, tu token caducó: pulsa **Reconectar**.
+Specrails reintenta cada actualización, y una que sigue fallando aparece en [Pendientes](../getting-started/7-the-inbox.md) como **Falló la sincronización con Jira** en lugar de perderse. Comprueba que Jira permite ese cambio de estado y pulsa **Reintentar**. Si las actualizaciones se quedan en **Actualizaciones pendientes de Jira**, puede que tu token haya caducado: pulsa **Desconectar** y vuelve a conectar el proyecto con un token nuevo.

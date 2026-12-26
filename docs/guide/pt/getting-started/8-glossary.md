@@ -5,11 +5,12 @@ Vem do Claude Code ou do Codex? O Specrails mantém a sua forma de trabalhar, um
 | Specrails | No seu CLI | O que o Specrails acrescenta |
 | --- | --- | --- |
 | Missão | O seu chat | Guardada por projeto, com o histórico e as Specs que definiu |
-| Intent | O que diz ao agente antes de ele começar | Escrito como um problema, um resultado e critérios de aceitação, e verificado antes de ser guardado |
+| Intent | O que diz ao agente antes de ele começar | Escrito num cartão, com o que será verdade quando estiver pronto, e lido com olhos novos antes de ser construído |
 | Spec | O prompt que colaria | Guardada, com critérios que precisam, cada um, de uma prova antes da entrega |
 | Rail | Uma sessão que deixa a correr | O agente constrói uma Spec sozinho, dentro das suas regras, até a entregar |
-| Cadeia | Várias sessões, umas a seguir às outras | Specs construídas por ordem num só ramo, que acabam num só pull request |
+| Cadeia | Várias sessões, umas a seguir às outras | Specs construídas por ordem num só branch, que acabam num só pull request |
 | Quadro | A sua lista de issues | Todas as Specs com o seu estado, e os rails que as constroem |
+| [Perfil na nuvem](../cloud/1-profiles.md) | O que copia à mão para o seu outro computador | Os mesmos projetos, Specs e missões em todos os seus computadores, e no seu telemóvel |
 
 ## Missão {#mission}
 
@@ -17,7 +18,7 @@ Uma missão é o seu chat: uma conversa com um agente, fixada a um projeto, como
 
 ## Intent {#intent}
 
-Um Intent é o que quer, escrito antes de se construir o que quer que seja: o problema, o resultado e os critérios de aceitação, mais as restrições e o que fica fora do âmbito. O agente escreve-o a partir da sua conversa; aceita cada critério e responde às perguntas em aberto. Um leitor novo verifica que pode ser construído por alguém que nunca viu a conversa. Depois de guardado, torna-se uma Spec. Veja [do Intent à Spec](../missions/2-from-intent-to-spec.md).
+Um Intent é aquilo que você quer, escrito antes de se construir seja o que for: o que será verdade quando estiver pronto, como se comprova cada coisa e o que foi decidido em seu lugar. O agente escreve-o depois de ver o seu projeto; você responde ao que só a si cabe decidir e diz que sim uma só vez. O Auto Check lê-o antes, para garantir que o poderia construir alguém que nunca viu a conversa. Com o seu sim torna-se uma Spec. Veja [do Intent à Spec](../missions/2-from-intent-to-spec.md).
 
 ## Spec {#spec}
 
@@ -29,7 +30,7 @@ Um rail é uma Spec a ser construída sozinha: o mesmo agente e a mesma conversa
 
 ## Cadeia {#chain}
 
-Uma cadeia são várias Specs guardadas construídas umas a seguir às outras, num só ramo, que acabam num só pull request. A seguinte começa quando a anterior está entregue e as suas verificações passam. Veja [as cadeias](../building/4-chains.md).
+Uma cadeia são várias Specs guardadas construídas umas a seguir às outras, num só branch, que acabam num só pull request. A seguinte começa quando a anterior está entregue e as suas verificações passam. Veja [as cadeias](../building/4-chains.md).
 
 ## Quadro {#board}
 

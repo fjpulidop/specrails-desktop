@@ -188,7 +188,7 @@ export const PALETTE_ACTIONS: readonly PaletteAction[] = [
   },
   {
     id: 'spec.move', labelKey: 'palette.actions.moveSpec', group: 'board', icon: MoveRight,
-    keywords: ['move', 'status', 'todo', 'done', 'cancel', 'transition'],
+    keywords: ['move', 'status', 'close', 'done', 'discard', 'cancel', 'restore', 'transition'],
     resolveLabel: (ctx) => ctx.focusedSpecId !== null ? ctx.t('palette.actions.moveSpecN', { id: ctx.focusedSpecId }) : ctx.t('palette.actions.moveSpec'),
     when: (ctx) => !!ctx.surfaces.board && (ctx.focusedSpecId !== null || (ctx.surfaces.board.specs().length > 0)),
     page: (ctx) => {
@@ -227,7 +227,7 @@ export const PALETTE_ACTIONS: readonly PaletteAction[] = [
   },
   {
     id: 'selection.move', labelKey: 'palette.actions.moveSelected', group: 'board', icon: MoveRight,
-    keywords: ['move', 'status', 'selected', 'bulk', 'todo', 'done', 'jira'],
+    keywords: ['move', 'status', 'selected', 'bulk', 'close', 'done', 'discard', 'jira'],
     resolveLabel: (ctx) => ctx.t('palette.actions.moveSelectedN', { count: selectionCount(ctx) }),
     when: (ctx) => selectionCount(ctx) > 0,
     page: (ctx) => ({

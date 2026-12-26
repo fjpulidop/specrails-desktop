@@ -1,27 +1,42 @@
 /**
  * The cloud server over HTTPS: one method per request, and two ways to fail (`ports.ts`). It decides nothing and repeats
  * nothing: whoever asks knows what can be sent twice. An answer goes in only if it is what the server says it answers:
- * part of it is written down next to the keys, or used as the name of something.
+ * part of it is written down next to the keys, or used as the name of something. When the server asks to be left alone
+ * (`slow_down`), nothing is sent to it until then, whoever asks: they are told the same, from here.
  */
 import { z } from 'zod'
-import { CloudRefusal, CloudUnreachable, type CloudApi } from '../ports'
+import { CloudRefusal, CloudUnreachable, isToWait, type CloudApi } from '../ports'
+import { createRests, restAsked, type Rests } from './rests'
 
 /** Writing and reading pages of changes move megabytes: they are given three times as long. */
 const TIMEOUT_MS = 20_000, SLOW_TIMES = 3
 
 const Id = z.guid(), Key = z.base64().min(1), Name = z.string(), Count = z.int().min(0), Time = Count.max(8.64e15), Tag = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/)
+/** The first version of the server says nothing of these: all of its profiles have their first key, and nothing but computers signs in to it. */
+const KeyId = z.string().regex(/^[0-9a-f]{32}$/).nullable().default(null), Kind = z.enum(['computer', 'phone']).default('computer')
 const Account = z.object({ id: Id, name: Name }), Device = z.object({ id: Id, state: z.enum(['pending', 'approved']) }), Claim = z.object({ id: z.string(), device: Id.nullable(), epoch: Count })
+const OrderState = z.enum(['waiting', 'taken', 'answered', 'cancelled'])
+/** In the row of a phone, in base64: the server takes no box over 4 KB, nor a pass over 1 KB. One that is not well made is as if nothing was said of them: the list goes in all the same. */
+const Notices = z.object({ body: Key.max(5464), pass: z.object({ from: Time, body: Key.max(1368) }).nullable() }).nullable().optional().catch(undefined)
 const Answers = {
   token: z.object({ token: z.string().min(1), account: Account, device: Device }),
-  me: z.object({ account: Account, device: Device, recovery: z.object({ publicKey: Key }).nullable(), approvers: z.array(z.object({ id: Id, name: Name, publicKey: Key })).optional() }),
-  devices: z.object({ devices: z.array(z.object({ id: Id, name: Name, platform: z.string(), publicKey: Key, state: z.enum(['pending', 'approved', 'revoked']), createdAt: Time, seenAt: Time })) }),
+  me: z.object({ account: Account, device: Device, recovery: z.object({ publicKey: Key }).nullable(), approvers: z.array(z.object({ id: Id, name: Name, publicKey: Key })).optional(), features: z.array(z.string()).optional() }),
+  devices: z.object({ devices: z.array(z.object({ id: Id, name: Name, platform: z.string(), kind: Kind, publicKey: Key, state: z.enum(['pending', 'approved', 'revoked']), createdAt: Time, seenAt: Time, notices: Notices })) }),
   removed: z.object({ recovery: z.boolean() }),
-  missing: z.object({ missing: z.array(z.object({ profileId: Id, keyVersion: Count, recipientId: Id, kind: z.enum(['device', 'recovery']), publicKey: Key })) }),
-  recovery: z.object({ sealedKey: Key, envelopes: z.array(z.object({ profileId: Id, keyVersion: Count, sealedKey: Key })) }),
-  profiles: z.object({ profiles: z.array(z.object({ id: Id, sealedName: Key, format: Count, keyVersion: Count, seq: Count, tag: Tag, role: z.string(), sealedKey: Key.nullable(), sealedBy: Id.nullable() })) }),
+  missing: z.object({ missing: z.array(z.object({ profileId: Id, keyVersion: Count, keyId: KeyId, recipientId: Id, kind: z.enum(['device', 'recovery']), publicKey: Key })) }),
+  recovery: z.object({ sealedKey: Key, envelopes: z.array(z.object({ profileId: Id, keyVersion: Count, keyId: KeyId, sealedKey: Key })) }),
+  keys: z.object({ keyVersion: Count, keyId: KeyId, keyring: Key.nullable(), envelopes: z.array(z.object({ sealedKey: Key, sealedBy: Id })) }),
+  toReseal: z.object({ keyVersion: Count, keyId: KeyId, records: z.array(z.object({ id: z.string(), rev: Count, keyVersion: Count, body: z.string() })), after: z.string().nullable(), more: z.boolean() }),
+  resealed: z.object({ left: Count }),
+  profiles: z.object({ mail: Tag.nullable().optional(), profiles: z.array(z.object({ id: Id, sealedName: Key, format: Count, keyVersion: Count, keyId: KeyId, seq: Count, tag: Tag, role: z.string(), sealedKey: Key.nullable(), sealedBy: Id.nullable() })) }),
   created: z.object({ id: Id }),
-  changes: z.object({ seq: Count, tag: Tag.nullable(), past: z.object({ since: Count, tag: Tag }).optional(), more: z.boolean(), format: Count, records: z.array(z.object({ id: z.string(), rev: Count, seq: Count, body: z.string(), claim: z.string().nullable(), device: Id, changedAt: Time })), claims: z.array(Claim) })
+  changes: z.object({ seq: Count, tag: Tag.nullable(), past: z.object({ since: Count, tag: Tag }).optional(), more: z.boolean(), format: Count, keyId: KeyId, records: z.array(z.object({ id: z.string(), rev: Count, seq: Count, keyVersion: Count, body: z.string(), claim: z.string().nullable(), device: Id, changedAt: Time })), claims: z.array(Claim) })
     .refine(page => page.more || page.tag !== null),
+  sent: z.object({ state: OrderState }), taken: z.object({ taken: z.boolean() }), cancelled: z.object({ cancelled: z.boolean() }),
+  orders: z.object({
+    waiting: z.array(z.object({ id: Tag, from: Id, body: Key.nullable(), expiresAt: Time })), since: Count, more: z.boolean(),
+    sent: z.array(z.object({ id: Tag, to: Id, state: OrderState, reply: Key.nullable(), expiresAt: Time })),
+  }),
   written: z.object({ seq: Count, records: z.array(z.object({ id: z.string(), rev: Count })), changedAt: Time }),
 }
 
@@ -30,16 +45,20 @@ export interface CloudApiOptions {
   token: () => string | null
   fetch?: typeof fetch
   timeoutMs?: number
+  /** Until when each server is left alone. Whoever asks the same one with several tokens shares it. */
+  rests?: Rests
 }
 interface Request { body?: unknown; slow?: boolean; anonymous?: boolean }
 
-export function createCloudApi({ server, token, fetch: send = globalThis.fetch, timeoutMs = TIMEOUT_MS }: CloudApiOptions): CloudApi {
+export function createCloudApi({ server, token, fetch: send = globalThis.fetch, timeoutMs = TIMEOUT_MS, rests = createRests(Date.now) }: CloudApiOptions): CloudApi {
   async function exchange(method: string, path: string, { body, slow, anonymous }: Request): Promise<{ status: number; answer: unknown }> {
     const bearer = anonymous ? null : token()
     if (!anonymous && !bearer) throw new CloudRefusal(401, 'signed_out')
-    let status: number, text: string
+    const there = server(), left = rests.left(there)
+    if (left) throw new CloudRefusal(429, 'slow_down', { retryInMs: left })
+    let status: number, text: string, retryAfter: string | null
     try {
-      const answer = await send(`${server().replace(/\/+$/, '')}/v1${path}`, {
+      const answer = await send(`${there.replace(/\/+$/, '')}/v1${path}`, {
         method,
         // The token is for this server only: it is never carried to wherever a redirect points.
         redirect: 'manual',
@@ -48,6 +67,7 @@ export function createCloudApi({ server, token, fetch: send = globalThis.fetch, 
         ...(body !== undefined && { body: JSON.stringify(body) }),
       })
       status = answer.status
+      retryAfter = answer.headers.get('retry-after')
       text = await answer.text()
     } catch (error) {
       // Only its name: the message of a malformed header quotes the header, and the token with it.
@@ -59,7 +79,11 @@ export function createCloudApi({ server, token, fetch: send = globalThis.fetch, 
     try { answer = JSON.parse(text) } catch { throw new CloudUnreachable(`HTTP ${status}, not JSON`) }
     const { error, ...details } = (answer !== null && typeof answer === 'object' ? answer : {}) as Record<string, unknown>
     // Its words are single ones: a sentence is a proxy on the way.
-    if (status >= 400 && typeof error === 'string' && /^[a-z_]{1,40}$/.test(error)) throw new CloudRefusal(status, error, details)
+    if (status >= 400 && typeof error === 'string' && /^[a-z_]{1,40}$/.test(error)) {
+      const refusal = new CloudRefusal(status, error, details)
+      if (isToWait(refusal)) rests.leave(there, restAsked(details, retryAfter))
+      throw refusal
+    }
     return { status, answer }
   }
   const notOurs = (status: number): CloudUnreachable => new CloudUnreachable(`HTTP ${status}, not an answer of Specrails Cloud`)
@@ -76,6 +100,7 @@ export function createCloudApi({ server, token, fetch: send = globalThis.fetch, 
   const device = (id: string): string => `/devices/${encodeURIComponent(id)}`
   const profile = (id: string): string => `/profiles/${encodeURIComponent(id)}`
   const claim = (profileId: string, id: string): string => `${profile(profileId)}/claims/${encodeURIComponent(id)}`
+  const order = (id: string): string => `/orders/${encodeURIComponent(id)}`
 
   return {
     token: input => ask(Answers.token, 'POST', '/auth/token', { body: input, anonymous: true }),
@@ -84,14 +109,19 @@ export function createCloudApi({ server, token, fetch: send = globalThis.fetch, 
     renameDevice: (id, name) => tell('PATCH', device(id), { name }),
     approveDevice: id => tell('POST', `${device(id)}/approve`),
     removeDevice: id => ask(Answers.removed, 'DELETE', device(id)),
-    missingEnvelopes: async () => (await ask(Answers.missing, 'GET', '/envelopes/missing')).missing,
+    missingEnvelopes: async mine => (await ask(Answers.missing, 'GET', `/envelopes/missing${mine ? '?mine=1' : ''}`)).missing,
     putEnvelopes: envelopes => tell('PUT', '/envelopes', { envelopes }),
     putRecovery: input => tell('PUT', '/recovery', input),
     useRecovery: proof => ask(Answers.recovery, 'POST', '/recovery/use', { body: { proof } }),
-    profiles: async () => (await ask(Answers.profiles, 'GET', '/profiles')).profiles,
+    profiles: async heard => { const { mail, profiles } = await ask(Answers.profiles, 'GET', '/profiles'); heard?.(mail); return profiles },
     createProfile: async input => { await ask(Answers.created, 'POST', '/profiles', { body: input }) },
     updateProfile: (id, input) => tell('PATCH', profile(id), input),
     deleteProfile: id => tell('DELETE', profile(id)),
+    deleteAccount: () => tell('DELETE', '/account'),
+    profileKeys: id => ask(Answers.keys, 'GET', `${profile(id)}/keys`),
+    changeKeys: input => ask(Answers.removed, 'POST', '/keys', { body: input, slow: true }),
+    toReseal: (profileId, after) => ask(Answers.toReseal, 'GET', `${profile(profileId)}/reseal${after ? `?after=${encodeURIComponent(after)}` : ''}`, { slow: true }),
+    reseal: (profileId, input) => ask(Answers.resealed, 'POST', `${profile(profileId)}/reseal`, { body: input, slow: true }),
     changes: (profileId, since, tag, past) => ask(Answers.changes, 'GET', `${profile(profileId)}/changes?since=${since}${past ? `&past=${past.since}&tag=${encodeURIComponent(past.tag)}` : tag ? `&tag=${encodeURIComponent(tag)}` : ''}`, { slow: true }),
     write: (profileId, batch) => ask(Answers.written, 'POST', `${profile(profileId)}/changes`, { body: batch, slow: true }),
     async claim(profileId, id) {
@@ -101,5 +131,10 @@ export function createCloudApi({ server, token, fetch: send = globalThis.fetch, 
     acquire: (profileId, id) => ask(Claim, 'POST', `${claim(profileId, id)}/acquire`),
     takeover: (profileId, id, epoch, past) => ask(Claim, 'POST', `${claim(profileId, id)}/takeover`, { body: { epoch, past } }),
     release: (profileId, id, epoch, past) => ask(Claim, 'POST', `${claim(profileId, id)}/release`, { body: { epoch, past } }),
+    sendOrder: input => ask(Answers.sent, 'POST', '/orders', { body: input }),
+    orders: (since, after) => ask(Answers.orders, 'GET', `/orders?since=${since}${after === undefined ? '' : `&after=${after}`}`, { slow: true }),
+    takeOrder: async id => (await ask(Answers.taken, 'POST', `${order(id)}/take`)).taken,
+    answerOrder: (id, body, final) => tell('PUT', `${order(id)}/reply`, { body, final }),
+    cancelOrder: async id => (await ask(Answers.cancelled, 'DELETE', order(id))).cancelled,
   }
 }

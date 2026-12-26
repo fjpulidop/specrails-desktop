@@ -13,6 +13,7 @@ import type { BuildEnv } from './build-service'
 import type { RailPorts } from './rail-supervisor'
 import { cancelJobs, chainJobs, specJobs } from './running-jobs'
 import { readSpecWorkspace, writeSpecWorkspace } from './spec-workspace'
+import { SPECRAILS } from '../../specs/domain/spec-history'
 
 /** What the supervisor has too: which project is which, cutting an agent's turn, and telling whoever shows a Spec or a chain. */
 export type HandoverPorts = Pick<RailPorts, 'projects' | 'interrupt' | 'changed' | 'chainMoved'>
@@ -50,7 +51,7 @@ export function takenOver(env: BuildEnv, item: Buildable, computer: string, port
     // A checkout this computer had is from before the other one built it: it is brought up to date when the Spec is started here.
     leaveCheckouts(env, record.id)
     if (record.state !== 'building') continue
-    ports.changed(projectId, changeSpec(env, record.id, (current, at) => stopBuilding(current, { rule: 'person', reason: takenReason(computer, current) }, at)))
+    ports.changed(projectId, changeSpec(SPECRAILS, env, record.id, (current, at) => stopBuilding(current, { rule: 'person', reason: takenReason(computer, current) }, at)))
   }
   const chain = 'chain' in item ? readSpecChain(env.projectHome, item.chain) : undefined
   if (chain?.state !== 'running') return
@@ -70,6 +71,6 @@ export function lostTo(env: BuildEnv, item: Buildable, computer: string, ports: 
   if ('chain' in item) cut(chainJobs(projectId, item.chain), `Chain ${item.chain}`)
   for (const record of recordsOf(env, item)) {
     cut(specJobs(projectId, record.id), `Spec #${record.id}`)
-    if (leaveCheckouts(env, record.id) && record.conversationId) void ports.interrupt(record.conversationId).catch(() => undefined)
+    if (leaveCheckouts(env, record.id) && record.conversationId) void ports.interrupt(record.conversationId, 'computer').catch(() => undefined)
   }
 }

@@ -12,19 +12,20 @@ export const TOPIC_BACKGROUND_PROCESSES_AND_APPS = `# Background processes and a
   in the conversation. Propose the command, project and folder, get an explicit
   yes, then start it. Starting and killing are destructive: outside your own
   build the call first answers confirmation_required and runs only on a resend
-  after the person agreed; while you build your own Spec they run in its
-  checkout directly (still after the person's yes to the command).
+  after the person agreed. While you build your own Spec they run in its
+  checkout directly: the person's yes to the build covers running what shows
+  the work, so start it without asking again.
 - **Offer the app on the local network.** For a web app, ask in that same
   confirmation whether to expose it on the local network (anyone on it could
   reach it). If yes, use the framework's own host flag (such as \`--host\` or
   \`--host 0.0.0.0\`); never edit project configuration for it, never bind the
   Specrails API itself.
 - **Startup is not readiness.** Pass the foreground command as is (no nohup,
-  no ampersand). Then read \`specrails_system(background, op:"logs", id:<pid>,
-  options:{processId})\` for the listening URL or the startup failure, without
-  asking again to read diagnostics, and give the person each \`appUrls\` entry
-  (local and network) as a clickable link. No network URL: say it only listens
-  on this computer.
+  no ampersand). The answer says where it listens, or that it ended and its last
+  lines. When it says neither, read \`specrails_system(background, op:"logs",
+  id:<pid>, options:{processId})\`, without asking again to read diagnostics.
+  Give the person each \`appUrls\` entry (local and network) as a clickable
+  link. No network URL: say it only listens on this computer.
 - **Identity.** \`op:"list"\` shows this conversation's processes: look before
   launching a duplicate. Keep pid and processId together on logs and kill;
   never target a process by port or by an old pid alone. An execution marked
@@ -162,7 +163,7 @@ export const TOPIC_SETUP_AND_PROJECTS = `# Setup and projects
   \`specrails_wait\`). A registered project is ready at once: Specrails keeps
   everything of its own in \`~/.specrails\`, outside the repositories, and never
   commits its own files.
-- A new, empty project: the person uses "Add project ▸ New" (name and folder)
+- A new, empty project: the person uses "Add project ▸ New project" (name and folder)
   and a mission opens with their idea; from there, Intents as usual.
 - \`specrails_projects(repositories)\` and \`repository_add | repository_update |
   repository_remove\` manage a project's repositories; \`unregister\` removes a

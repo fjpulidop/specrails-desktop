@@ -4,7 +4,9 @@ Pode preparar a mensagem seguinte enquanto um agente trabalha, ou orientá-lo de
 
 ## Pôr em fila ou orientar
 
-Enviar durante um turno põe a mensagem em fila para o turno seguinte. As mensagens pendentes oferecem **Orientar**, eliminar e **Editar**. Com o compositor vazio, **↑**/**↓** também percorre a fila, para poder editar no próprio sítio uma mensagem em fila; eliminar uma mostra **Anular** durante alguns segundos. Quando a entrega já está em curso, estas ações ficam desativadas para não alterar uma mensagem que o agente pode já ter recebido.
+Numa missão de um projeto, o que escreve enquanto o agente trabalha junta-se ao que ele está a fazer: lê a sua mensagem no próximo passo, sem parar. Para deixar uma mensagem para o turno seguinte, comece-a com `/queue`. Numa missão sem projeto, o que envia enquanto o agente trabalha espera pelo turno seguinte.
+
+As mensagens em espera oferecem **Orientar**, eliminar e **Editar**. Com a caixa de mensagem vazia, **↑**/**↓** também percorre a fila, para poder editar no próprio sítio uma mensagem em fila; eliminar uma mostra **Desfazer** durante alguns segundos. Quando a entrega já está em curso, estas ações ficam desativadas para não alterar uma mensagem que o agente pode já ter recebido.
 
 Com o Claude e o Codex, o agente recebe uma mensagem orientada enquanto trabalha. Os outros motores recebem-na no próximo ponto seguro ou no início do turno seguinte. Orientar não desfaz o que o agente já fez.
 
@@ -22,8 +24,10 @@ Passe o cursor sobre o recibo para ver a explicação. Uma resposta posterior do
 
 ## Teclado e comandos
 
-**Esc** interrompe o turno em curso: um aviso oferece **Desfazer** por um instante, e um segundo **Esc** para-o de imediato. **⌘↵** (Ctrl+Enter no Windows e no Linux) envia mesmo com um menu aberto, e **⌘K** (Ctrl+K) devolve o cursor ao compositor.
+**Esc** interrompe o turno em curso: um aviso oferece **Desfazer** por um instante, e um segundo **Esc** para-o de imediato. **⌘↵** (Ctrl+Enter no Windows e no Linux) envia mesmo com um menu aberto, e **⌘K** (Ctrl+K) devolve o cursor à caixa de mensagem.
 
-Escreva **/** no início do compositor para ver os comandos: `/model`, `/effort`, `/plan`, `/compact` (ou `/fresh`), `/interrupt`, `/steer`, `/queue`, `/cost` e `/help`. Qualquer outro texto que comece com **/** é enviado ao agente tal como o escreveu. Escreva **@** para mencionar um ficheiro ou uma Spec: `@spec:` e `@file:` restringem a lista, e basta que as letras estejam por ordem (`@agcomp` encontra `AgentComposer.tsx`).
+Escreva **/** no início da caixa de mensagem para ver os comandos: `/model`, `/effort`, `/plan`, `/compact` (ou `/fresh`), `/interrupt`, `/steer`, `/queue`, `/cost` e `/help`. Qualquer outro texto que comece com **/** é enviado ao agente tal como o escreveu. Escreva **@** para mencionar um ficheiro ou uma Spec: `@spec:` e `@file:` restringem a lista, e basta que as letras estejam por ordem (`@agcomp` encontra `AgentComposer.tsx`).
 
-Enquanto o agente trabalha, cada chamada a uma ferramenta aparece como uma linha com a sua duração; selecione-a para ver a entrada e a saída completas. As edições de ficheiros mostram as alterações em linha.
+Enquanto o agente trabalha, o que escreve aparece à medida que o escreve, e o que faz entre dois textos ocupa uma única linha: o que leu, executou e editou, e quanto tempo demorou. Abra-a para ver cada passo com a sua entrada e a sua saída. As edições de ficheiros mostram aí as suas alterações.
+
+Uma resposta longa que chega de uma só vez fica na primeira linha, para a poder ler desde o início; **Ir para o fim** leva ao final. Se subir, a conversa fica onde a deixou. As imagens aparecem na conversa: as que anexa, na sua mensagem, e as que o agente mostra dos ficheiros do seu projeto, na resposta dele. Clique numa imagem para a ver inteira.

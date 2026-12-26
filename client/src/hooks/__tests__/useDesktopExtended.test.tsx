@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderHook, act, waitFor } from '@testing-library/react'
 import React from 'react'
 import { DesktopProvider, useDesktop } from '../useDesktop'
@@ -310,6 +310,60 @@ describe('useDesktop - error paths', () => {
 
     // active project stays 'existing' since it's still in the list
     expect(result.current.activeProjectId).toBe('existing')
+  })
+
+  describe('where the person is', () => {
+    const SAVED = 'specrails-desktop:activeProjectId'
+    const both = () => [makeProject({ id: 'p1' }), makeProject({ id: 'p2' })]
+    const answers = () => { (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValue({ ok: true, json: async () => ({ projects: both() }) }) }
+    const says = (...ids: string[]) => act(() => { MockWebSocket.instances[0].simulateMessage({ type: 'desktop.projects', projects: ids.map((id) => makeProject({ id })) }) })
+    const start = async (first: 'answer' | 'message') => {
+      answers()
+      const { result } = renderHook(() => useDesktop(), { wrapper: makeWrapper() })
+      if (first === 'message') says('p1', 'p2')
+      await waitFor(() => expect(result.current.isLoading).toBe(false))
+      if (first === 'answer') says('p1', 'p2')
+      return result
+    }
+    beforeEach(() => { localStorage.clear() })
+    afterEach(() => { localStorage.clear() })
+
+    it.each(['answer', 'message'] as const)('a start shows the project that was active (first the %s)', async (first) => {
+      localStorage.setItem(SAVED, 'p2')
+      expect((await start(first)).current.activeProjectId).toBe('p2')
+    })
+    it.each(['answer', 'message'] as const)('with none saved, a start shows the first project (first the %s)', async (first) => {
+      expect((await start(first)).current.activeProjectId).toBe('p1')
+    })
+    it.each(['answer', 'message'] as const)('Home stays Home when the connection comes back, or a repository changes (first the %s)', async (first) => {
+      localStorage.setItem(SAVED, 'p2')
+      const result = await start(first)
+      act(() => { result.current.setActiveProjectId(null) })
+      says('p1', 'p2')
+      expect(result.current.activeProjectId).toBeNull()
+      await act(async () => { window.dispatchEvent(new Event('focus')) })
+      expect(result.current.activeProjectId).toBeNull()
+      expect(localStorage.getItem(SAVED)).toBeNull()
+    })
+    it('an active project that is not there any more gives way to the first one', async () => {
+      localStorage.setItem(SAVED, 'p2')
+      const result = await start('answer')
+      says('p1', 'p3')
+      expect(result.current.activeProjectId).toBe('p1')
+    })
+    it('Home stays Home also in a window that was loaded on the place of a project', async () => {
+      window.history.replaceState(null, '', '/?p=p2')
+      vi.resetModules()
+      try {
+        const desktop = await import('../useDesktop'), socket = await import('../useSharedWebSocket')
+        answers()
+        const { result } = renderHook(() => desktop.useDesktop(), { wrapper: ({ children }: { children: React.ReactNode }) => React.createElement(socket.SharedWebSocketProvider, { url: 'ws://localhost:4200' }, React.createElement(desktop.DesktopProvider, null, children)) })
+        await waitFor(() => expect(result.current.activeProjectId).toBe('p2'))
+        act(() => { result.current.setActiveProjectId(null) })
+        await act(async () => { window.dispatchEvent(new Event('focus')) })
+        expect(result.current.activeProjectId).toBeNull()
+      } finally { window.history.replaceState(null, '', '/'); vi.resetModules() }
+    })
   })
 
   describe('isSwitchingProject', () => {

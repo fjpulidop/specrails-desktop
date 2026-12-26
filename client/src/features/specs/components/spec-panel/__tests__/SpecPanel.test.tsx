@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '../../../../../test-utils'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '../../../../../test-utils'
 
 vi.mock('../../../../../hooks/useSharedWebSocket', () => ({ useSharedWebSocket: () => ({ registerHandler: vi.fn(), unregisterHandler: vi.fn(), connectionStatus: 'connected' }) }))
 const notifyError = vi.fn()
@@ -9,10 +9,14 @@ vi.mock('../../../../missions/lib/agent-api', () => ({ createAgentConversation: 
 const toastSuccess = vi.fn()
 vi.mock('sonner', () => ({ toast: { success: (...args: unknown[]) => toastSuccess(...args) } }))
 
+const openExternalUrl = vi.fn(async () => true)
+vi.mock('../../../../../lib/tauri-shell', async (original) => ({ ...await original<typeof import('../../../../../lib/tauri-shell')>(), openExternalUrl: (...args: unknown[]) => openExternalUrl(...args as []) }))
+
 import { OPEN_MISSION_EVENT } from '../../../../../lib/mission-events'
 import { specChainsStore } from '../../../lib/spec-chains-store'
 import { specStandingStore } from '../../../lib/spec-standing-store'
 import type { SpecRecord, SpecStanding } from '../../../lib/spec-record'
+import { bestRunPrimary, RunPrimaryScope, type RunPrimaryAction } from '../../../../missions/components/run-primary'
 import { SpecPanel } from '../SpecPanel'
 import { fakeServer, specRecord, standingOf, type Call } from './spec-panel-fixtures'
 
@@ -34,154 +38,12 @@ async function panel(initial: SpecStanding, answer?: (call: Call, now: { current
   await screen.findByTestId('spec-panel')
   return { ...server, now }
 }
-const intent = (over: Partial<SpecRecord> = {}): SpecRecord => specRecord({ state: 'intent', savedAt: undefined, criteria: [{ id: 'C1', text: 'The export is fast.', kind: 'checkable', accepted: false, proposedBy: 'agent' }, { id: 'C2', text: 'It looks tidy.', kind: 'judgement', accepted: true, proposedBy: 'person' }], ...over })
-
-describe('an Intent in the panel', () => {
-  it('says whether saving will first show a fresh reader all of it, what changed, or nothing', async () => {
-    const settled = intent({ criteria: [{ id: 'C1', text: 'The export is fast.', kind: 'checkable', accepted: true, proposedBy: 'person' }] })
-    const view = await panel(standingOf(settled, { unread: true }))
-    expect(screen.getByTestId('spec-intent-ready')).toHaveTextContent('Saving it first shows it to a fresh reader, who has not seen this conversation.')
-    // Before Save as Spec the reader has not read it: the check is not offered yet.
-    expect(screen.queryByTestId('spec-intent-check')).not.toBeInTheDocument()
-    view.now.current = standingOf({ ...settled, readerSeen: { body: 'h', criteria: {} } }, { unread: true })
-    fireEvent.click(screen.getByTestId('spec-intent-save'))
-    await screen.findByTestId('spec-intent-check')
-    await waitFor(() => expect(screen.getByTestId('spec-intent-ready')).toHaveTextContent('Saving it first shows a fresh reader what changed since it was read.'))
-    view.now.current = standingOf({ ...settled, readerSeen: { body: 'h', criteria: {} } }, { unread: false })
-    fireEvent.click(screen.getByTestId('spec-intent-check'))
-    await waitFor(() => expect(screen.getByTestId('spec-intent-ready')).toHaveTextContent('Nothing is missing and a fresh reader has read it.'))
-  })
-
-  it('shows what is missing and keeps Save off until nothing is', async () => {
-    await panel(standingOf(intent({ openQuestions: [{ question: 'Comma or semicolon?' }] })))
-    expect(screen.getByTestId('spec-panel')).toHaveAttribute('data-spec-state', 'intent')
-    const gaps = within(screen.getByTestId('spec-intent-gaps')).getAllByRole('listitem').map((item) => item.textContent)
-    expect(gaps).toEqual(['C1 is worded by the agent and waits for you to accept it.', '1 open question is neither answered nor left to the agent.'])
-    expect(screen.getByTestId('spec-intent-save')).toBeDisabled()
-    expect(screen.getByText('Worded by the agent')).toBeInTheDocument()
-  })
-
-  it('accepts a criterion, leaves a question to the agent and saves, each through its own call', async () => {
-    const { calls, now } = await panel(standingOf(intent({ openQuestions: [{ question: 'Comma or semicolon?' }] })), (call, state) => {
-      if (call.path.endsWith('/record/accept')) state.current = standingOf(intent({ openQuestions: [{ question: 'Comma or semicolon?' }], criteria: state.current.record.criteria.map((criterion) => ({ ...criterion, accepted: true })) }))
-      if (call.path.endsWith('/record/intent')) state.current = standingOf({ ...state.current.record, openQuestions: [{ question: 'Comma or semicolon?', delegated: true }], readerSeen: {} })
-      if (call.path.endsWith('/record/save')) state.current = standingOf({ ...state.current.record, state: 'saved' })
-      return undefined
-    })
-    fireEvent.click(screen.getByTestId('spec-intent-accept'))
-    await waitFor(() => expect(screen.queryByTestId('spec-intent-accept')).not.toBeInTheDocument())
-    fireEvent.click(screen.getByTestId('spec-intent-delegate'))
-    await waitFor(() => expect(screen.getByTestId('spec-intent-ready')).toHaveTextContent('a fresh reader has read it'))
-    fireEvent.click(screen.getByTestId('spec-intent-save'))
-    await waitFor(() => expect(screen.getByTestId('spec-panel')).toHaveAttribute('data-spec-state', 'saved'))
-    expect(calls).toEqual([
-      { method: 'POST', path: '/tickets/7/record/accept', body: { ids: ['C1'] } },
-      { method: 'PUT', path: '/tickets/7/record/intent', body: { openQuestions: [{ question: 'Comma or semicolon?', delegated: true }] } },
-      { method: 'POST', path: '/tickets/7/record/save', body: {} },
-    ])
-    expect(now.current.record.state).toBe('saved')
-    expect(screen.getByTestId('spec-panel-build')).toBeInTheDocument()
-  })
-
-  it('puts a reader’s mark beside what it is about, and settles it by using its suggestion or saying it is fine', async () => {
-    const marked = intent({ criteria: [{ id: 'C1', text: 'The export is fast.', kind: 'checkable', accepted: true, proposedBy: 'agent' }],
-      marks: [{ id: 'M1', about: 'criterion', criterionId: 'C1', text: '“Fast” sets no time.', suggestion: 'The download starts within 2 s for 10,000 rows.', state: 'open', at: '' }, { id: 'M2', about: 'coverage', text: 'Nothing says the file downloads.', suggestion: 'Pressing Export downloads the CSV.', state: 'open', at: '' }, { id: 'M3', about: 'question', text: 'All pages or the visible one?', state: 'open', at: '' }] })
-    const { calls } = await panel(standingOf(marked))
-    const criterion = screen.getByTestId('spec-intent-criterion')
-    expect(within(criterion).getByTestId('spec-mark')).toHaveTextContent('“Fast” sets no time.')
-    expect(within(screen.getByTestId('spec-intent-loose-marks')).getAllByTestId('spec-mark')).toHaveLength(2)
-    expect(screen.getByTestId('spec-intent-save')).toBeDisabled()
-    fireEvent.click(within(criterion).getByTestId('spec-mark-apply'))
-    await waitFor(() => expect(calls).toHaveLength(1))
-    expect(calls[0]).toEqual({ method: 'PUT', path: '/tickets/7/record/intent', body: { criteria: [{ id: 'C1', text: 'The download starts within 2 s for 10,000 rows.', kind: 'checkable' }] } })
-    // A coverage mark asks for a criterion that is missing: adding it answers the mark.
-    await waitFor(() => expect(screen.getAllByTestId('spec-mark-apply')[1]).not.toBeDisabled())
-    fireEvent.click(screen.getAllByTestId('spec-mark-apply')[1]!)
-    await waitFor(() => expect(calls).toHaveLength(3))
-    expect(calls[1]!.body).toEqual({ criteria: [{ id: 'C1', text: 'The export is fast.', kind: 'checkable' }, { text: 'Pressing Export downloads the CSV.' }] })
-    expect(calls[2]).toEqual({ method: 'POST', path: '/tickets/7/record/marks/M2/dismiss', body: {} })
-    await waitFor(() => expect(screen.getAllByTestId('spec-mark-dismiss')[2]).not.toBeDisabled())
-    fireEvent.click(screen.getAllByTestId('spec-mark-dismiss')[2]!)
-    await waitFor(() => expect(calls).toHaveLength(4))
-    expect(calls[3]!.path).toBe('/tickets/7/record/marks/M3/dismiss')
-  })
-
-  it('lets the person answer a question the reader asked, or leave it to the agent', async () => {
-    const marked = intent({ criteria: [{ id: 'C1', text: 'The export is fast.', kind: 'checkable', accepted: true, proposedBy: 'person' }],
-      marks: [{ id: 'M1', about: 'question', text: 'Comma or semicolon?', state: 'open', at: '' }, { id: 'M2', about: 'question', text: 'Which columns?', state: 'open', at: '' }] })
-    const { calls } = await panel(standingOf(marked))
-    const answers = screen.getAllByTestId('spec-mark-answer')
-    expect(answers).toHaveLength(2)
-    expect(screen.getAllByTestId('spec-mark-delegate')[0]).toHaveTextContent('Leave it to the agent')
-    fireEvent.focus(answers[0]!)
-    fireEvent.change(answers[0]!, { target: { value: 'Comma.' } })
-    fireEvent.blur(answers[0]!)
-    await waitFor(() => expect(calls).toHaveLength(1))
-    expect(calls[0]).toEqual({ method: 'POST', path: '/tickets/7/record/marks/M1/answer', body: { answer: 'Comma.' } })
-    await waitFor(() => expect(screen.getAllByTestId('spec-mark-delegate')[1]).not.toBeDisabled())
-    fireEvent.click(screen.getAllByTestId('spec-mark-delegate')[1]!)
-    await waitFor(() => expect(calls).toHaveLength(2))
-    expect(calls[1]).toEqual({ method: 'POST', path: '/tickets/7/record/marks/M2/answer', body: { delegated: true } })
-    // A mark about a criterion is not a question: it has no answer of its own.
-    expect(screen.getAllByTestId('spec-mark')).toHaveLength(2)
-  })
-
-  it('starts Auto Check with criteria and questions pending, shows the pass it is on, and can stop it', async () => {
-    const pending = intent({ openQuestions: [{ question: 'Comma or semicolon?' }] })
-    const running = { state: 'running' as const, pass: 2, maxPasses: 4, startedAt: '', changes: [{ kind: 'accepted' as const, pass: 0, criterionId: 'C1', text: 'x' }] }
-    const { calls } = await panel(standingOf(pending), (call, state) => {
-      if (call.path.endsWith('/record/auto-check')) state.current = standingOf({ ...pending, autoCheck: running })
-      if (call.path.endsWith('/auto-check/stop')) state.current = standingOf({ ...pending, autoCheck: { ...running, state: 'stopped', reason: 'person' } })
-      return undefined
-    })
-    fireEvent.click(screen.getByTestId('spec-auto-check'))
-    expect(await screen.findByTestId('spec-auto-check-running')).toHaveTextContent('Auto Check · pass 2 of 4')
-    expect(screen.queryByTestId('spec-intent-save')).not.toBeInTheDocument()
-    await waitFor(() => expect(screen.getByTestId('spec-auto-check-stop')).not.toBeDisabled())
-    fireEvent.click(screen.getByTestId('spec-auto-check-stop'))
-    const report = await screen.findByTestId('spec-auto-check-report')
-    expect(report).toHaveTextContent('Auto Check · 2 passes')
-    expect(report).toHaveTextContent('You stopped it.')
-    expect(calls.map((call) => call.path)).toEqual(['/tickets/7/record/auto-check', '/tickets/7/record/auto-check/stop'])
-  })
-
-  it('does not offer Auto Check while something only the person can write is missing', async () => {
-    await panel(standingOf(intent({ outcome: '' })))
-    expect(screen.getByTestId('spec-auto-check')).toBeDisabled()
-  })
-
-  it('lists, once saved, what Auto Check settled without the person', async () => {
-    await panel(standingOf(specRecord({ autoCheck: { state: 'saved', pass: 3, maxPasses: 4, startedAt: '', endedAt: '', changes: [{ kind: 'reworded', pass: 1, criterionId: 'C1', text: 'Within 2 s.', before: 'Fast.' }, { kind: 'delegated', pass: 1, text: 'Which files?' }] } })))
-    const report = screen.getByTestId('spec-auto-check-report')
-    expect(report).toHaveTextContent('Auto Check · 3 passes')
-    expect(report).toHaveTextContent('1 criterion reworded · 1 question left to the agent')
-    expect(within(report).getByText('Fast.').tagName).toBe('DEL')
-  })
-
-  it('tells a refusal with its reason, and a failure of Specrails as such', async () => {
-    let status = 409
-    await panel(standingOf(intent({ criteria: [{ id: 'C1', text: 'x', kind: 'checkable', accepted: true, proposedBy: 'person' }], readerSeen: { body: 'h', criteria: {} } })), (call) => call.path.endsWith('/record/check')
-      ? { status, body: status === 409 ? { error: 'not-an-intent', detail: 'This Spec is already saved.' } : { error: 'specrails_failure', detail: 'The Intent could not be read.' } } : undefined)
-    fireEvent.click(screen.getByTestId('spec-intent-check'))
-    await waitFor(() => expect(notifyError).toHaveBeenCalledTimes(1))
-    expect(notifyError.mock.calls[0]).toEqual(['That could not be done', expect.objectContaining({ detail: 'This Spec is already saved.' })])
-    status = 502
-    await waitFor(() => expect(screen.getByTestId('spec-intent-check')).not.toBeDisabled())
-    fireEvent.click(screen.getByTestId('spec-intent-check'))
-    await waitFor(() => expect(notifyError).toHaveBeenCalledTimes(2))
-    expect(notifyError.mock.calls[1]![0]).toBe('Specrails itself failed. Nothing you did caused it.')
-    expect(notifyError.mock.calls[1]![1]).toMatchObject({ detail: 'The Intent could not be read.' })
-  })
-
-  it('says why a save was refused when the fresh reader left marks, without dumping them (the card shows them)', async () => {
-    await panel(standingOf(intent({ criteria: [{ id: 'C1', text: 'x', kind: 'checkable', accepted: true, proposedBy: 'person' }] })), (call) => call.path.endsWith('/record/save')
-      ? { status: 409, body: { error: 'not-sufficient', detail: 'The reader left marks that are neither resolved nor dismissed.', details: ['M1: one', 'M2: two'] } } : undefined)
-    fireEvent.click(screen.getByTestId('spec-intent-save'))
-    await waitFor(() => expect(notifyError).toHaveBeenCalledTimes(1))
-    expect(notifyError.mock.calls[0]![0]).toBe('Not saved: the fresh reader left 2 marks. Use their suggestions, mark them as fine, or change the Intent.')
-    expect(notifyError.mock.calls[0]![1]).not.toHaveProperty('detail')
-  })
-})
+/** Confirms the launch dialog, once it has read what would run here. */
+const launch = async (): Promise<void> => {
+  const confirm = within(await screen.findByTestId('spec-launch-dialog')).getByTestId('spec-launch-confirm')
+  await waitFor(() => expect(confirm).toBeEnabled())
+  fireEvent.click(confirm)
+}
 
 describe('a saved Spec in the panel', () => {
   it('is built live in the conversation that defined it, which opens when the panel is not already in it', async () => {
@@ -194,14 +56,133 @@ describe('a saved Spec in the panel', () => {
     expect(createAgentConversation).not.toHaveBeenCalled()
   })
 
-  it('gets a conversation of its own when it never had one', async () => {
+  // Its checkout takes seconds to be ready: until then nothing asks again for what they have just asked for.
+  it('says that it is being started, with what they pressed at work and nothing else to press', async () => {
+    const saved = specRecord(), started = standingOf(saved)
+    const { calls } = await panel({ ...started, summary: { ...started.summary, starting: 'live' } })
+    expect(screen.getByTestId('spec-panel-state')).toHaveTextContent('Starting')
+    expect(screen.getByTestId('spec-panel-state')).toHaveAttribute('data-run-state', 'working')
+    const live = screen.getByTestId('spec-build-live')
+    expect(live).toBeDisabled()
+    expect(live.querySelector('.animate-spin')).not.toBeNull()
+    expect(screen.queryByTestId('spec-build-alone')).not.toBeInTheDocument()
+    expect(screen.getByTestId('spec-panel-build')).toHaveTextContent(/^Build it now$/)
+    fireEvent.click(live)
+    expect(calls).toEqual([])
+  })
+
+  it('says at once that it stopped, and nothing of how it went before, while the rest is read again', async () => {
+    const building = specRecord({ state: 'building', mode: 'alone' }), { now } = await panel(standingOf(building, { standing: 'working', usage: { workedMs: 60_000, spentUsd: null, turns: 1, turnLive: true, held: 'no', step: { at: 1, of: 3, text: 'Write the test' } } }))
+    expect(screen.getByTestId('spec-panel-state')).toHaveTextContent('Working alone')
+    act(() => specStandingStore.moved('p1', 7, 'stopped'))
+    expect(screen.getByTestId('spec-panel-state')).toHaveTextContent(/^Stopped$/)
+    for (const gone of ['spec-panel-progress', 'spec-panel-mode-switch']) expect(screen.queryByTestId(gone)).not.toBeInTheDocument()
+    now.current = standingOf(specRecord({ state: 'stopped', mode: 'alone', stop: { rule: 'person', reason: 'Not now.', at: '2026-12-18T10:00:00.000Z' } }), { standing: 'stopped' })
+    await act(() => specStandingStore.refresh('p1', 7))
+    expect(screen.getByTestId('spec-panel-state')).toHaveTextContent(/^Stopped$/)
+    expect(specStandingStore.read('p1', 7).standing).not.toHaveProperty('now')
+  })
+
+  it('says that what comes after it is still being written, also once it is saved', async () => {
+    const saved = standingOf(specRecord())
+    await panel({ ...saved, summary: { ...saved.summary, rest: { state: 'writing' } } })
+    expect(screen.getByTestId('spec-rest')).toHaveTextContent('The next steps are being written.')
+  })
+
+  it('and on a rail too', async () => {
+    const started = standingOf(specRecord())
+    await panel({ ...started, summary: { ...started.summary, starting: 'alone' } })
+    expect(screen.getByTestId('spec-panel-state')).toHaveTextContent('Starting')
+    expect(screen.getByTestId('spec-build-alone')).toBeDisabled()
+    expect(screen.queryByTestId('spec-build-live')).not.toBeInTheDocument()
+  })
+
+  it('gets a conversation of its own, with its name, when it never had one', async () => {
     createAgentConversation.mockResolvedValue({ id: 'conv-new' })
     const { calls } = await panel(standingOf(specRecord({ conversationId: undefined })))
     fireEvent.click(screen.getByTestId('spec-build-live'))
     await waitFor(() => expect(calls).toHaveLength(1))
-    expect(createAgentConversation).toHaveBeenCalledWith({ pinnedProjectId: 'p1' })
+    expect(createAgentConversation).toHaveBeenCalledWith({ pinnedProjectId: 'p1', title: specRecord().title })
     expect(calls[0]!.body).toEqual({ mode: 'live', conversationId: 'conv-new' })
     await waitFor(() => expect(opened).toEqual(['conv-new']))
+  })
+
+  // A mission that was archived or that another computer has cannot build it: the server gives it a new one, and says which.
+  it.each([
+    ['built live', specRecord(), 'spec-build-live', false],
+    ['launched on a rail', specRecord(), 'spec-build-alone', true],
+    ['gone on with after a stop', specRecord({ state: 'stopped', mode: 'alone', stop: { rule: 'missionArchived', reason: 'Its mission was archived, so nobody goes on building it.', at: '' } }), 'spec-stopped-resume', false],
+  ])('opens the conversation that the server says builds it when it is %s, and not the one it asked for', async (_how, record, button, dialog) => {
+    const { calls } = await panel(standingOf(record), (call, now) => {
+      if (call.path !== '/tickets/7/build/start') return undefined
+      now.current = standingOf({ ...record, state: 'building', stop: undefined, conversationId: 'conv-2' })
+      return { body: { record: now.current.record, summary: now.current.summary, created: false } }
+    })
+    fireEvent.click(screen.getByTestId(button))
+    if (dialog) await launch()
+    await waitFor(() => expect(opened).toEqual(['conv-2']))
+    expect(calls.at(-1)!.body).toMatchObject({ conversationId: 'conv-1' })
+  })
+
+  it('reads in the order of its card: what it does, what will be true, what was decided, and then why and how far', async () => {
+    await panel(standingOf(specRecord({
+      seeing: 'Open Customers, press Export and open the file.', careful: ['they asked to be forgotten.'], outOfScope: ['The orders.'],
+      criteria: [{ id: 'C1', text: 'There is an Export button.', kind: 'checkable', accepted: true, proposedBy: 'agent', shown: 'Open Customers: it is beside the search.' }],
+      decisions: [{ id: 'D1', text: 'It goes in the bar.', reason: '', at: '', by: 'agent' }],
+    })))
+    const parts = ['spec-outcome', 'spec-criteria', 'spec-decisions', 'spec-text'].map((id) => screen.getByTestId(id))
+    expect([...parts].sort((a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1)).toEqual(parts)
+    expect(parts[0]).toHaveTextContent('How you will see it: Open Customers, press Export and open the file.')
+    expect(within(parts[1]!).getByTestId('spec-criterion')).toHaveTextContent('How it is shown: Open Customers: it is beside the search.')
+    expect(within(parts[3]!).getAllByRole('term').map((item) => item.textContent)).toEqual(['What to be careful with', 'Problem', 'Constraints', 'Out of scope'])
+  })
+
+  it('keeps what they answered, what went as recommended, what was left to the agent and what they turned over', async () => {
+    const decision = { reason: 'Orders has its own there.', at: '', by: 'agent' as const, defining: true as const }
+    await panel(standingOf(specRecord({
+      openQuestions: [{ question: 'Who can export?', answer: 'Only the owner', settledBy: 'person', said: { text: 'only me, please', at: '' } }, { question: 'What separates the columns?', answer: 'Semicolon', settledBy: 'recommended' }, { question: 'Where does the code go?', delegated: true }],
+      decisions: [{ id: 'D1', text: 'The button goes beside the search.', ...decision }, { id: 'D2', text: 'It goes in the menu.', ...decision, by: 'person', turned: { text: 'It goes in the header.', reason: '', at: '' } }],
+    })))
+    expect(screen.getAllByTestId('spec-answer').map((item) => item.textContent)).toEqual(['Who can export? Only the ownerYou answered · You said: “only me, please”', 'What separates the columns? SemicolonThe recommended answer', 'Where does the code go? Left to the agent'])
+    expect(screen.getAllByTestId('spec-decision').map((item) => item.textContent)).toEqual(['D1The button goes beside the search.Orders has its own there. · the agent', 'D2It goes in the menu.It was: It goes in the header.'])
+  })
+
+  it('shows what took the place of what, what was only replaced, and what is still empty for the person to give', async () => {
+    const decision = { at: '', by: 'agent' as const }
+    await panel(standingOf(specRecord({
+      decisions: [
+        { id: 'D1', text: 'A return is offered for thirty days.', reason: 'The other pages say so.', ...decision, replacedBy: 'D2' },
+        { id: 'D2', text: 'A return is offered for fourteen days.', reason: 'You asked for it.', ...decision, by: 'person', replaces: ['D1'], said: { text: 'make it fourteen', at: '' } },
+        { id: 'D3', text: 'The address of the shop is empty in config/shop.json.', reason: 'Nobody gave it.', ...decision, beforePublishing: true },
+        { id: 'D4', text: 'The phone of the shop is empty in config/shop.json.', reason: 'Nobody gave it.', ...decision, beforePublishing: true, filledIn: { at: '' } },
+      ],
+      amendments: [{ id: 'A1', change: 'retired', criterionId: 'C2', before: 'It looks tidy.', reason: 'They will look at it later.', at: '', decidedAt: '', by: 'person', state: 'applied', replaces: ['D9'] }],
+    })))
+    const [thirty, fourteen, address, phone] = screen.getAllByTestId('spec-decision')
+    expect(thirty).toHaveAttribute('data-state', 'replaced')
+    // It says nothing any more but what took its place: two decisions never seem to hold at once.
+    expect(thirty!.textContent).toBe('D1A return is offered for thirty days.replaced by D2')
+    expect(fourteen!.textContent).toBe('D2A return is offered for fourteen days.You asked for it. · you · instead of D1 · You said: “make it fourteen”')
+    expect(address!.textContent).toBe('D3The address of the shop is empty in config/shop.json.Nobody gave it. · the agent · still empty: you fill it in')
+    expect(phone!.textContent).toMatch(/ · filled in$/)
+    expect(screen.getByTestId('spec-amendment')).toHaveTextContent('They will look at it later. · you · instead of D9')
+  })
+
+  it('has what was found in the project, and how each mark was settled, one word each', async () => {
+    await panel(standingOf(specRecord({ found: { at: '', places: [{ path: 'src/customers/List.tsx', why: 'the list' }] }, marks: [{ id: 'M1', about: 'question', text: 'Which separator?', state: 'resolved', settled: { by: 'agent', text: 'A semicolon.', at: '' }, at: '' }, { id: 'M2', about: 'coverage', text: 'Nothing says who can export.', state: 'resolved', settled: { by: 'builder', text: '', at: '' }, at: '' }] })))
+    expect(screen.queryByText('src/customers/List.tsx')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'What was found in the project' }))
+    expect(screen.getByText('src/customers/List.tsx')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Auto Check: 2 things settled' }))
+    expect(screen.getAllByTestId('spec-mark').map((item) => item.textContent)).toEqual(['Which separator?A semicolon.', 'Nothing says who can export.The agent decides it as it builds, and says why'])
+  })
+
+  it('lists what Auto Check settled without the person', async () => {
+    await panel(standingOf(specRecord({ autoCheck: { state: 'saved', pass: 2, maxPasses: 2, startedAt: '', endedAt: '', changes: [{ kind: 'reworded', pass: 1, criterionId: 'C1', text: 'Within 2 s.', before: 'Fast.' }, { kind: 'delegated', pass: 1, text: 'Which files?' }] } })))
+    const report = screen.getByTestId('spec-auto-check-report')
+    expect(report).toHaveTextContent('Auto Check · 2 passes')
+    expect(report).toHaveTextContent('1 criterion reworded · 1 question left to the agent')
+    expect(within(report).getByText('Fast.').tagName).toBe('DEL')
   })
 
   it('is launched on a rail with the rules the person sets, and only what they changed is written', async () => {
@@ -212,7 +193,7 @@ describe('a saved Spec in the panel', () => {
     fireEvent.change(minutes, { target: { value: '' } })
     expect(within(dialog).getByTestId('spec-launch-confirm')).toBeDisabled()
     fireEvent.change(minutes, { target: { value: '30' } })
-    fireEvent.click(within(dialog).getByTestId('spec-launch-confirm'))
+    await launch()
     await waitFor(() => expect(calls).toHaveLength(2))
     expect(calls).toEqual([
       { method: 'PUT', path: '/tickets/7/record/rules/budget', body: { value: { minutes: 30, spendUsd: null } } },
@@ -262,7 +243,7 @@ describe('a saved Spec in the panel', () => {
     await waitFor(() => expect(within(dialog).getByTestId('spec-launch-for-project')).not.toBeDisabled())
     fireEvent.change(within(dialog).getByTestId('spec-rule-minutes'), { target: { value: '90' } })
     fireEvent.click(within(dialog).getByTestId('spec-launch-for-project'))
-    fireEvent.click(within(dialog).getByTestId('spec-launch-confirm'))
+    await launch()
     await waitFor(() => expect(calls).toHaveLength(2))
     // The project gets the rule; this Spec stops carrying its own and follows the project's.
     expect(calls).toEqual([
@@ -316,6 +297,8 @@ describe('a Spec that is being built, in the panel', () => {
       return { body: { delivered: true, pullRequests: [{ repositoryId: 'app', branch: 'spec/7-export', prUrl: 'https://example.test/pr/1' }] } }
     })
     expect(screen.getByTestId('spec-task-deliver')).toHaveTextContent('Everything passes. Deliver it?')
+    // They may be reading further down when it comes.
+    expect(screen.getByTestId('spec-person-tasks').parentElement).toHaveAttribute('data-sticky', 'true')
     fireEvent.click(screen.getByTestId('spec-deliver'))
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Delivered.'))
     expect(calls.map((call) => [call.path, call.body])).toEqual([['/tickets/7/build/deliver', { byPerson: true }], ['/tickets/7/build/deliver', { byPerson: true }]])
@@ -323,15 +306,64 @@ describe('a Spec that is being built, in the panel', () => {
     expect(screen.queryByTestId('spec-person-tasks')).not.toBeInTheDocument()
   })
 
+  it('gives the way to see it beside the question of delivering it, from this computer or else from its network', async () => {
+    const { now } = await panel(building({}, { seeAt: { local: ['http://localhost:4180/', 'http://localhost:4181/admin'], network: ['http://192.168.1.20:4180/'] } }))
+    const task = screen.getByTestId('spec-task-deliver')
+    expect(within(task).getByTestId('spec-see-at')).toHaveTextContent('You can see it at')
+    expect(within(within(task).getByTestId('spec-see-at')).getAllByRole('button').map((link) => link.textContent)).toEqual(['http://localhost:4180/', 'http://localhost:4181/admin'])
+    fireEvent.click(within(task).getByRole('button', { name: 'http://localhost:4181/admin' }))
+    expect(openExternalUrl).toHaveBeenCalledWith('http://localhost:4181/admin')
+    now.current = building({}, { seeAt: { local: [], network: ['http://192.168.1.20:4180/'] } })
+    await act(() => specStandingStore.refresh('p1', 7))
+    expect(within(screen.getByTestId('spec-see-at')).getAllByRole('button').map((link) => link.textContent)).toEqual(['http://192.168.1.20:4180/'])
+    now.current = building()
+    await act(() => specStandingStore.refresh('p1', 7))
+    expect(screen.getByTestId('spec-task-deliver')).toBeInTheDocument()
+    expect(screen.queryByTestId('spec-see-at')).not.toBeInTheDocument()
+  })
+
   it('lets the person answer an amendment the agent asked for', async () => {
-    const pending = { id: 'A1', change: 'changed' as const, criterionId: 'C1', before: 'There is an Export button.', after: 'There is an Export menu.', reason: 'The toolbar has no room.', at: '', by: 'agent' as const, state: 'pending' as const }
+    const pending = { id: 'A1', change: 'changed' as const, criterionId: 'C1', before: 'There is an Export button.', after: 'There is an Export menu.', shown: 'Open Customers and press the menu.', reason: 'The toolbar has no room.', at: '', by: 'agent' as const, state: 'pending' as const }
     const { calls } = await panel(building({ amendments: [pending] }, { gaps: [{ kind: 'amendment', text: '', refs: ['A1'] }] }))
     const task = screen.getByTestId('spec-task-amendment')
     expect(task).toHaveTextContent('The agent asks to change C1')
+    expect(task).toHaveTextContent('How it is shown: Open Customers and press the menu.')
     expect(task).toHaveTextContent('The toolbar has no room.')
+    // As long as what it asks is, it would cover the criteria that it is about.
+    expect(screen.getByTestId('spec-person-tasks').parentElement).toHaveAttribute('data-sticky', 'false')
     fireEvent.click(within(task).getByTestId('spec-amendment-reject'))
     await waitFor(() => expect(calls).toHaveLength(1))
     expect(calls[0]).toEqual({ method: 'POST', path: '/tickets/7/record/amendments/A1/decide', body: { accept: false } })
+  })
+
+  it('tells what they asked for since, with their words, from what the agent changed by itself', async () => {
+    const at = '2026-12-20T10:00:00.000Z'
+    await panel(building({
+      mode: 'alone', criteria: [...specRecord().criteria, { id: 'C3', text: 'The file has a header.', kind: 'checkable', accepted: true, proposedBy: 'agent' }, { id: 'C4', text: 'Archived customers are out.', kind: 'checkable', accepted: true, proposedBy: 'person' }],
+      amendments: [
+        { id: 'A1', change: 'changed', criterionId: 'C1', before: 'x', after: 'There is an Export button.', reason: 'The word was wrong.', at, decidedAt: at, by: 'agent', state: 'applied' },
+        { id: 'A2', change: 'added', criterionId: 'C3', after: 'The file has a header.', reason: 'Step 1 says which columns.', at, decidedAt: at, by: 'agent', state: 'applied' },
+        { id: 'A3', change: 'added', criterionId: 'C4', after: 'Archived customers are out.', reason: 'The person asked for it.', at, decidedAt: at, by: 'person', state: 'applied', said: { text: 'leave out the archived ones', at } },
+      ],
+    }))
+    expect(screen.getAllByTestId('spec-criterion').map((item) => within(item).queryByTestId('spec-criterion-since')?.textContent ?? null)).toEqual(['The agent reworded it after you agreed', null, 'The agent added it after you agreed', null])
+    expect(screen.getAllByTestId('spec-amendment')[2]).toHaveTextContent('Added C4: Archived customers are out.The person asked for it. · you · You said: “leave out the archived ones”')
+  })
+
+  it('does not offer again what they have just pressed while the Spec is read again', async () => {
+    await panel(building(), (call, state) => {
+      if (!call.path.endsWith('/build/deliver')) return undefined
+      state.current = standingOf(specRecord({ state: 'delivered', mode: 'live' }))
+      return { body: { delivered: true } }
+    })
+    let isRead = (): void => undefined
+    const server = fetch, held = new Promise<void>((resolve) => { isRead = resolve })
+    vi.stubGlobal('fetch', async (...asked: Parameters<typeof fetch>) => { if (String(asked[0]).endsWith('/build/state')) await held; return server(...asked) })
+    fireEvent.click(screen.getByTestId('spec-deliver'))
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Delivered.'))
+    expect(screen.getByTestId('spec-deliver')).toBeDisabled()
+    isRead()
+    await waitFor(() => expect(screen.queryByTestId('spec-person-tasks')).not.toBeInTheDocument())
   })
 
   it('delivers again, to the same pull request, what was put right after a live delivery', async () => {
@@ -347,10 +379,28 @@ describe('a Spec that is being built, in the panel', () => {
     specStandingStore.reset()
     // The agent put R11 right since: the delivery opened one more check, so it is delivered again, not "with findings".
     const { calls } = await panel(delivered(), (call) => call.path.endsWith('/build/deliver') ? { body: { delivered: true } } : undefined)
-    expect(screen.getAllByTestId('spec-task-redeliver').at(-1)).toHaveTextContent('There is work since the delivery that is not in the pull request yet.')
+    expect(screen.getAllByTestId('spec-task-redeliver').at(-1)).toHaveTextContent('There is work since the delivery that is not part of it yet.')
     fireEvent.click(screen.getAllByTestId('spec-redeliver').at(-1)!)
     await waitFor(() => expect(calls).toHaveLength(1))
     expect(calls[0]).toMatchObject({ method: 'POST', path: '/tickets/7/build/deliver', body: { byPerson: true } })
+  })
+
+  it('gives the strip the delivery of what is not out yet, and not the merge of what is, whichever came first', async () => {
+    const declared = new Map<symbol, RunPrimaryAction>(), chosen = () => bestRunPrimary(declared.values())?.id
+    let undelivered = false
+    const delivered = () => standingOf(specRecord({ state: 'delivered', mode: 'live', delivery: { deliveredAt: '2026-12-20T18:52:00.000Z', commits: ['c'], candidateHash: 'h1', prUrl: 'https://example.test/pr/39' } }), { gaps: [], ...(undelivered ? { undelivered: true } : {}) })
+    fakeServer(delivered, (call) => call.path === '/tickets/7/build/merge' ? { body: { merge: { state: 'ready', pullRequests: [{ url: 'https://example.test/pr/39', number: 39, state: 'ready' }] } } } : undefined)
+    render(<RunPrimaryScope registry={{ set: (owner, action) => { declared.set(owner, action) }, remove: (owner) => { declared.delete(owner) } }}><SpecPanel projectId="p1" specId={7} conversationId={null} /></RunPrimaryScope>)
+    await screen.findByTestId('spec-merge')
+    await waitFor(() => expect(chosen()).toBe('merge'))
+    undelivered = true
+    await act(() => specStandingStore.refresh('p1', 7))
+    expect(screen.getByTestId('spec-redeliver')).toBeInTheDocument()
+    expect(screen.getByTestId('spec-merge')).toBeInTheDocument()
+    expect(chosen()).toBe('redeliver')
+    undelivered = false
+    await act(() => specStandingStore.refresh('p1', 7))
+    expect(chosen()).toBe('merge')
   })
 
   it('asks before it goes out with findings that still block', async () => {
@@ -367,6 +417,59 @@ describe('a Spec that is being built, in the panel', () => {
     await waitFor(() => expect(notifyError).toHaveBeenCalledWith('It was not delivered', expect.objectContaining({ detail: 'The pull request could not be opened.' })))
   })
 
+  it('says of each finding what somebody would suffer, what takes a minute, and why one was left as it is', async () => {
+    const finding = { about: 'defect', state: 'open' as const, openedIn: 1 }
+    await panel(building({ reviews: [{ round: 1, kind: 'full', at: '', candidateHash: 'h1', approved: false, summary: 's' }], findings: [
+      { id: 'R1', blocking: true, harm: 'twice', text: 'Pressing twice makes two returns.', file: 'web/order.js', line: 7, ...finding }, { id: 'R2', blocking: true, text: 'C1 is not met.', ...finding },
+      { id: 'R3', blocking: false, quick: true, text: 'The message says the old limit.', ...finding }, { id: 'R4', blocking: false, quick: true, left: 'The list is never that long.', text: 'The list does not scroll.', ...finding }, { id: 'R5', blocking: false, text: 'It was already so.', ...finding }] }))
+    const about = screen.getAllByTestId('spec-finding').map((item) => item.textContent)
+    expect(about).toEqual(['Pressing twice makes two returns.Blocks: something would happen twiceweb/order.js:7', 'C1 is not met.Blocks', 'The message says the old limit.Notetakes a minute to put right', 'The list does not scroll.NoteLeft as it is: The list is never that long.', 'It was already so.Note'].map((words, at) => `R${at + 1}${words}`))
+  })
+
+  it('asks for what only the person can give beside the last question, and takes their word that it is there', async () => {
+    const empty = { id: 'D3', text: 'The address of the shop is empty in config/shop.json.', reason: 'Nobody gave it.', at: '', by: 'agent' as const, beforePublishing: true as const }
+    const { calls } = await panel(building({ decisions: [empty] }), (call, state) => {
+      if (!call.path.endsWith('/filled-in')) return undefined
+      state.current = building({ decisions: [{ ...empty, filledIn: { at: '' } }] })
+      return { body: { record: state.current.record } }
+    })
+    // It holds the delivery back in nothing.
+    expect(screen.getByTestId('spec-deliver')).toBeEnabled()
+    const task = screen.getByTestId('spec-task-fill-in')
+    expect(task).toHaveTextContent('The address of the shop is empty in config/shop.json.Only you can give it. Tell its agent what it is, or write it in yourself, before anybody else sees this.')
+    fireEvent.click(within(task).getByTestId('spec-filled-in'))
+    await waitFor(() => expect(calls).toEqual([{ method: 'PUT', path: '/tickets/7/build/decisions/D3/filled-in', body: { filledIn: true } }]))
+    await waitFor(() => expect(screen.queryByTestId('spec-task-fill-in')).not.toBeInTheDocument())
+  })
+
+  it('says that it is ready while it waits for their go-ahead, and not that it is being built', async () => {
+    await panel(building({}, { gaps: [] }))
+    expect(screen.getByTestId('spec-panel-state')).toHaveTextContent('Ready to deliver')
+    specStandingStore.reset()
+    await panel(building({}, { gaps: [{ kind: 'review', text: '' }] }))
+    expect(screen.getAllByTestId('spec-panel-state').at(-1)).toHaveTextContent('Being built')
+  })
+
+  it('says that Specrails does not answer, and not what the browser says of it', async () => {
+    await panel(building({}, { gaps: [] }))
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch') }))
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    fireEvent.click(screen.getAllByTestId('spec-deliver').at(-1)!)
+    await waitFor(() => expect(notifyError).toHaveBeenCalledWith('That could not be done', expect.objectContaining({ detail: 'Specrails is not answering. Try again.' })))
+  })
+
+  it('says that it was the provider, and not Specrails, that could not do its part of a delivery', async () => {
+    await panel(building({}, { gaps: [] }), (call) => call.path.endsWith('/build/deliver') ? { status: 502, body: { error: 'specrails_failure', detail: "The agent's turn ended as failed: usage limit", away: { of: 'claude', why: 'quota' } } } : undefined)
+    fireEvent.click(screen.getAllByTestId('spec-deliver').at(-1)!)
+    await waitFor(() => expect(notifyError).toHaveBeenCalledWith('That could not be done', expect.objectContaining({ detail: 'Nothing you did caused it. The provider’s usage limit is used up.' })))
+  })
+
+  it('says why it was not delivered in the person’s words, not in the ones its agent reads', async () => {
+    await panel(building({}, { gaps: [] }), (call) => call.path.endsWith('/build/deliver') ? { body: { delivered: false, step: 'verification', why: 'checks-fail', reason: 'The verification does not pass: something fails because of the change.' } } : undefined)
+    fireEvent.click(screen.getAllByTestId('spec-deliver').at(-1)!)
+    await waitFor(() => expect(notifyError).toHaveBeenCalledWith('It was not delivered', expect.objectContaining({ detail: 'Something fails because of this change. The last verification says what.' })))
+  })
+
   it('hands a rail back to the person, and a live build to a rail', async () => {
     const { calls } = await panel(building({ mode: 'alone' }, { standing: 'working', usage: { workedMs: 1000, spentUsd: null, turns: 1, turnLive: true, held: 'no' } }), undefined, 'conv-1')
     expect(screen.getByTestId('spec-panel-state')).toHaveTextContent('Working alone')
@@ -379,18 +482,18 @@ describe('a Spec that is being built, in the panel', () => {
 
 describe('a saved Spec of a chain, in the panel', () => {
   const member = (id: number, state: string, finished = false) => ({ id, title: `Spec ${id}`, state, criteria: { total: 1, proven: 0 }, finished })
-  const chain = (state: string, members: unknown[]) => ({ id: 'K3', name: 'Tetris 3D', state, standing: state === 'running' ? 'working' : 'ready', total: members.length, done: 0, createdAt: '', updatedAt: '', members })
+  const chain = (state: string, members: Array<ReturnType<typeof member>>) => ({ id: 'K3', name: 'Shop website', state, standing: state === 'running' ? 'working' : 'ready', current: members.find(({ finished }) => !finished)?.id, total: members.length, done: 0, createdAt: '', updatedAt: '', members })
   const withChains = (chains: unknown[]) => (call: Call) => call.path.endsWith('/spec-chains') ? { body: { chains } } : undefined
 
   it('offers to build the first one of a chain not launched, saying that the chain then gets going', async () => {
     await panel(standingOf(specRecord({ state: 'saved' })), withChains([chain('draft', [member(7, 'saved'), member(8, 'saved')])]))
-    await waitFor(() => expect(screen.getByTestId('spec-panel-build')).toHaveTextContent('It is the first of its chain «Tetris 3D»: building it gets the chain going'))
+    await waitFor(() => expect(screen.getByTestId('spec-panel-build')).toHaveTextContent('It is the first of its chain “Shop website”: building it gets the chain going'))
     expect(screen.getByTestId('spec-build-alone')).toBeInTheDocument()
   })
 
   it('offers no start to a later one: it says which it comes after, or that the running chain starts it', async () => {
     const { calls } = await panel(standingOf(specRecord({ state: 'saved' })), withChains([chain('draft', [member(6, 'saved'), member(7, 'saved')])]))
-    expect(await screen.findByTestId('spec-panel-chain-order')).toHaveTextContent('It comes after #6 in its chain «Tetris 3D»: launch the chain, and its Specs are built in order.')
+    expect(await screen.findByTestId('spec-panel-chain-order')).toHaveTextContent('It comes after #6 in its chain “Shop website”: its Specs are built in order.')
     expect(screen.queryByTestId('spec-build-alone')).not.toBeInTheDocument()
     expect(screen.queryByTestId('spec-build-live')).not.toBeInTheDocument()
     expect(calls).toEqual([])
@@ -398,12 +501,20 @@ describe('a saved Spec of a chain, in the panel', () => {
 
   it('leaves a saved Spec of a running chain to the chain', async () => {
     await panel(standingOf(specRecord({ state: 'saved' })), withChains([chain('running', [member(6, 'building'), member(7, 'saved')])]))
-    expect(await screen.findByTestId('spec-panel-chain-order')).toHaveTextContent('The chain «Tetris 3D» starts it when its turn comes.')
+    expect(await screen.findByTestId('spec-panel-chain-order')).toHaveTextContent('The chain “Shop website” starts it when its turn comes.')
     expect(screen.queryByTestId('spec-build-alone')).not.toBeInTheDocument()
   })
 })
 
 describe('a Spec that stopped or was delivered, in the panel', () => {
+  it.each([
+    ['passed', {}, 'Delivered and its checks pass: the rail is over.'],
+    ['there were none', { checks: 'none' }, 'Delivered, and there are no checks to wait for: the rail is over.'],
+  ])('says of its checks, once the rail is over, what became of them: %s', async (_name, over, words) => {
+    await panel(standingOf(specRecord({ state: 'delivered', mode: 'alone', delivery: { deliveredAt: '', commits: ['c'] } }), { supervisor: { log: [{ at: new Date().toISOString(), code: 'finished', ...over }] } }))
+    expect(screen.getByTestId('spec-supervisor')).toHaveTextContent(words)
+  })
+
   it('names the rule that stopped it and offers to take it up, relaunch it or discard it', async () => {
     const stopped = standingOf(specRecord({ state: 'stopped', mode: 'alone', stop: { rule: 'budget', reason: 'The 240 minutes of work set for this Spec are used up.', at: '' } }), { supervisor: { log: [{ at: new Date().toISOString(), code: 'stopped', detail: 'budget: …' }] } })
     const { calls } = await panel(stopped, undefined, 'conv-1')
@@ -422,6 +533,16 @@ describe('a Spec that stopped or was delivered, in the panel', () => {
     expect(calls[0]).toEqual({ method: 'POST', path: '/tickets/7/record/discard', body: {} })
   })
 
+  it('launches it again as it was when the only thing missing was an agent that could work', async () => {
+    await panel(standingOf(specRecord({ state: 'stopped', mode: 'alone', stop: { rule: 'noProgress', code: 'signin', reason: 'Its agent has no session.', at: '' } })))
+    const task = screen.getByTestId('spec-task-stopped')
+    // What its reason says to do is the button in front, and it speaks of no margin.
+    expect(within(task).getAllByRole('button').map((button) => button.textContent)).toEqual(['Discard', 'Take it up live', 'Relaunch…'])
+    fireEvent.click(within(task).getByTestId('spec-stopped-relaunch'))
+    expect(await screen.findByTestId('spec-launch-dialog')).not.toHaveTextContent('margin')
+    expect(screen.getByTestId('spec-launch-confirm')).toHaveTextContent('Launch')
+  })
+
   it('shows the words the agent wrote when it stopped for something only a person has', async () => {
     await panel(standingOf(specRecord({ state: 'stopped', mode: 'alone', stop: { rule: 'personOnly', reason: 'Necesito la clave de la API de pagos.', at: '' } })))
     expect(screen.getByTestId('spec-task-stopped')).toHaveTextContent('Stopped by: What only a person has')
@@ -429,12 +550,21 @@ describe('a Spec that stopped or was delivered, in the panel', () => {
   })
 
   it('links a delivery’s pull request and says when the work stayed on a local branch', async () => {
-    await panel(standingOf(specRecord({ state: 'delivered', mode: 'alone', delivery: { deliveredAt: '', commits: ['c'], withOpenFindings: true, pullRequests: [{ repositoryId: 'app', branch: 'spec/7-export', prUrl: 'https://example.test/pr/1' }, { repositoryId: 'docs', branch: 'spec/7-export', local: true }] } }), { standing: 'delivered' }))
+    await panel(standingOf(specRecord({ state: 'closed', mode: 'alone', delivery: { deliveredAt: '', commits: ['c'], withOpenFindings: true, pullRequests: [{ repositoryId: 'app', branch: 'spec/7-export', prUrl: 'https://example.test/pr/1' }, { repositoryId: 'docs', branch: 'spec/7-export', local: true }] } }), { standing: 'delivered' }))
     expect(screen.getByTestId('spec-panel-pr')).toHaveTextContent('Pull request')
     expect(screen.getByTestId('spec-delivery-notes')).toHaveTextContent('This repository has no remote: the work is committed on the branch spec/7-export.')
     expect(screen.getByTestId('spec-delivery-notes')).toHaveTextContent('Delivered with review findings that still block.')
     expect(screen.queryByTestId('spec-panel-mode-switch')).not.toBeInTheDocument()
     expect(screen.getByTestId('spec-panel-open-conversation')).toBeInTheDocument()
+  })
+
+  it('says once which repositories of a Spec have no remote, when their branches have the same name', async () => {
+    const parts = [{ repositoryId: 'app', branch: 'spec/7-export', local: true as const }, { repositoryId: 'docs', branch: 'spec/7-export', local: true as const }]
+    await panel(standingOf(specRecord({ state: 'closed', mode: 'alone', delivery: { deliveredAt: '', commits: ['c'], pullRequests: parts } }), {
+      workspace: { repositories: [{ id: 'app', name: 'shop', path: '/w/shop', branch: 'spec/7-export' }, { id: 'docs', name: 'manual', path: '/w/manual', branch: 'spec/7-export' }] },
+    }))
+    const notes = within(screen.getByTestId('spec-delivery-notes')).getAllByRole('listitem')
+    expect(notes.map((note) => note.textContent)).toEqual(['No remote in shop, manual: the work is committed on the branch spec/7-export.'])
   })
 
   it('leaves the surface it is shown in for the conversation, and only when the person asks for it', async () => {
@@ -452,6 +582,14 @@ describe('a Spec that stopped or was delivered, in the panel', () => {
     const pr = (state: string) => ({ url: URL_, number: 28, state, draft: true, headSha: 'a'.repeat(40), base: 'main' })
     const delivered = (over: Partial<SpecRecord> = {}) => standingOf(specRecord({ state: 'delivered', mode: 'alone', delivery: { deliveredAt: '', commits: ['c'], prUrl: URL_, pullRequests: [{ repositoryId: 'app', branch: 'spec/7-export', prUrl: URL_ }] }, ...over }))
 
+    it('says a pull request of no repository of the project is not touched from here, and offers nothing to do with it', async () => {
+      await panel(delivered(), (call) => call.method === 'GET' && call.path === '/tickets/7/build/merge' ? { body: { merge: { state: 'waiting', reason: 'foreign', pullRequests: [{ ...pr('unknown'), state: 'foreign', base: null }] } } } : undefined)
+      const row = await screen.findByTestId('spec-merge')
+      expect(row).toHaveTextContent('#28 is not from this project')
+      expect(within(row).getByTestId('spec-merge-detail')).toHaveTextContent('Specrails does not read it, merge it or close it.')
+      expect(within(row).queryByTestId('spec-merge-action')).not.toBeInTheDocument()
+    })
+
     it('says a pull request closed without being merged is final, and offers nothing to merge', async () => {
       await panel(delivered(), (call) => call.method === 'GET' && call.path === '/tickets/7/build/merge' ? { body: { merge: { state: 'waiting', reason: 'closed', pullRequests: [pr('closed')] } } } : undefined)
       const row = await screen.findByTestId('spec-merge')
@@ -466,6 +604,27 @@ describe('a Spec that stopped or was delivered, in the panel', () => {
       expect(screen.getByTestId('spec-task-stopped')).toHaveTextContent('Launch it again to open a new one, or discard it.')
     })
 
+    it.each([['missionElsewhere', 'Its mission is on another computer', 'go on with the mission here first'], ['missionArchived', 'Its mission is archived', 'restore the mission and launch the Spec again'], ['cardDeleted', 'It was deleted', 'launch it again to go on with it']] as const)('tells a Spec stopped because nobody can go on in its mission, or because it was deleted (%s), and what to do about it', async (rule, name, advice) => {
+      await panel(standingOf(specRecord({ state: 'stopped', mode: 'alone', stop: { rule, reason: 'Its mission goes on in Tower.', at: '' } })))
+      expect(screen.getByTestId('spec-task-stopped')).toHaveTextContent(`Stopped by: ${name}`)
+      expect(screen.getByTestId('spec-task-stopped')).toHaveTextContent(advice)
+    })
+
+    it('offers nothing to merge while another computer has what it delivered, until this one goes on with it', async () => {
+      let isHere = false, reads = 0
+      await panel(delivered(), (call) => {
+        if (call.path !== '/tickets/7/build/merge') return undefined
+        reads++
+        return { body: { merge: { state: 'ready', ...(isHere ? {} : { elsewhere: 'Studio' }), pullRequests: [pr('ready')] } } }
+      })
+      await waitFor(() => expect(reads).toBe(1))
+      await act(async () => { await Promise.resolve() })
+      expect(screen.queryByTestId('spec-merge')).not.toBeInTheDocument()
+      isHere = true
+      act(() => { specStandingStore.apply('p1', 7, standingOf({ ...delivered().record, updatedAt: '2026-12-25T10:00:00.000Z' })) })
+      expect(await screen.findByTestId('spec-merge')).toHaveTextContent('#28 can be merged into main')
+    })
+
     it('says why it cannot be merged yet, and keeps the button off', async () => {
       const { calls } = await panel(delivered(), (call) => call.method === 'GET' && call.path === '/tickets/7/build/merge' ? { body: { merge: { state: 'waiting', reason: 'checks-pending', pullRequests: [pr('checks-pending')] } } } : undefined)
       const row = await screen.findByTestId('spec-merge')
@@ -473,6 +632,15 @@ describe('a Spec that stopped or was delivered, in the panel', () => {
       expect(within(row).getByTestId('spec-merge-detail')).toHaveTextContent('Its checks are still running.')
       expect(within(row).getByTestId('spec-merge-action')).toBeDisabled()
       expect(calls).toEqual([])
+    })
+
+    it('names what is still empty before it goes in, once, and holds nothing back for it', async () => {
+      await panel(delivered(), (call) => call.method === 'GET' && call.path === '/tickets/7/build/merge' ? { body: { merge: { state: 'ready', pullRequests: [pr('ready')], toFillIn: [{ spec: 7, id: 'D3', text: 'The address of the shop is empty.' }] } } } : undefined)
+      const row = await screen.findByTestId('spec-merge')
+      // The panel asks for it itself, right above.
+      expect(within(row).queryByTestId('spec-merge-fill-in')).not.toBeInTheDocument()
+      fireEvent.click(within(row).getByTestId('spec-merge-action'))
+      expect(within(await screen.findByTestId('spec-merge-confirm')).getByTestId('spec-merge-fill-in')).toHaveTextContent('Still empty, for you to fill in before it is published:The address of the shop is empty.')
     })
 
     it('merges it once GitHub lets it in, after the person confirms, and says so', async () => {
@@ -517,12 +685,10 @@ describe('a Spec that stopped or was delivered, in the panel', () => {
 
     it('names what its agent will do for failing checks and a branch behind, and offers nothing for what the repository asks', async () => {
       for (const [reason, label] of [['checks-failing', 'Fix the checks'], ['behind', 'Bring up to date']] as const) {
-        const { unmount } = render(<div />)
-        unmount()
+        cleanup()
         specStandingStore.reset()
         await panel(delivered(), (call) => call.path === '/tickets/7/build/merge' ? { body: { merge: { state: 'waiting', reason, resolver: 7, pullRequests: [pr(reason)] } } } : undefined)
-        const rows = await screen.findAllByTestId('spec-merge')
-        expect(within(rows[rows.length - 1]!).getByTestId('spec-merge-action')).toHaveTextContent(label)
+        expect(within(await screen.findByTestId('spec-merge')).getByTestId('spec-merge-action')).toHaveTextContent(label)
       }
     })
 
@@ -545,13 +711,104 @@ describe('a Spec that stopped or was delivered, in the panel', () => {
       expect(toastSuccess).not.toHaveBeenCalled()
     })
 
+    describe('where there is no remote, and it stayed on a branch of this computer', () => {
+      const BRANCH = 'feat/7-export', COMMAND = `git -C /work/shop merge ${BRANCH}`
+      const branch = (state: string, over: Record<string, unknown> = {}) => ({ repositoryId: 'app', repository: 'shop', branch: BRANCH, base: 'main', state, headSha: 'a'.repeat(40), files: [], command: COMMAND, ...over })
+      const stayed = () => delivered({ delivery: { deliveredAt: '', commits: ['c'], pullRequests: [{ repositoryId: 'app', branch: BRANCH, local: true }] } })
+      const rowOf = async (view: Record<string, unknown>) => {
+        await panel(stayed(), (call) => call.path === '/tickets/7/build/merge' ? { body: { merge: { pullRequests: [], ...view } } } : undefined)
+        return screen.findByTestId('spec-merge')
+      }
+
+      it('names the branch and where it goes, and brings it in with one press that publishes nothing', async () => {
+        const { calls } = await panel(stayed(), (call, now) => {
+          if (call.path !== '/tickets/7/build/merge') return undefined
+          if (call.method === 'GET') return { body: { merge: { state: 'ready', pullRequests: [], branches: [branch('ready')] } } }
+          now.current = standingOf(specRecord({ ...now.current.record, state: 'closed' }))
+          return { body: { merged: [BRANCH], queued: [], closed: [7], merge: { state: 'merged', pullRequests: [], branches: [branch('merged')] } } }
+        })
+        const row = await screen.findByTestId('spec-merge')
+        expect(row).toHaveTextContent(`${BRANCH} can be merged into main`)
+        expect(within(row).getByTestId('spec-merge-detail')).toHaveTextContent('This repository has no remote, so it goes in here, on this computer.')
+        expect(row).not.toHaveTextContent('GitHub')
+        expect(within(row).queryByTestId('spec-merge-command')).not.toBeInTheDocument()
+        // Said once.
+        expect(screen.queryByTestId('spec-delivery-notes')).not.toBeInTheDocument()
+        fireEvent.click(within(row).getByTestId('spec-merge-action'))
+        const confirm = await screen.findByTestId('spec-merge-confirm')
+        expect(confirm).toHaveTextContent('Nothing is published.')
+        fireEvent.click(within(confirm).getByRole('button', { name: 'Merge' }))
+        await waitFor(() => expect(calls).toEqual([{ method: 'POST', path: '/tickets/7/build/merge', body: {} }]))
+        await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith(`${BRANCH} merged into main.`))
+      })
+
+      it('says which files are in conflict, asks its agent to resolve them, and has the command to do it by hand', async () => {
+        const writeText = vi.fn(async () => undefined)
+        vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+        const row = await rowOf({ state: 'waiting', reason: 'conflict', resolver: 7, branches: [branch('conflict', { files: ['a.ts', 'b.ts', 'c.ts', 'd.ts', 'e.ts'] })] })
+        expect(within(row).getByTestId('spec-merge-detail')).toHaveTextContent('It conflicts with main in a.ts, b.ts, c.ts +2.')
+        expect(within(row).getByTestId('spec-merge-action')).toHaveTextContent('Resolve conflicts')
+        expect(within(row).getByTestId('spec-merge-command')).toHaveTextContent(COMMAND)
+        fireEvent.click(within(row).getByRole('button', { name: 'Copy' }))
+        await waitFor(() => expect(writeText).toHaveBeenCalledExactlyOnceWith(COMMAND))
+        expect(await within(row).findByRole('button', { name: 'Copied' })).toBeInTheDocument()
+        vi.unstubAllGlobals()
+      })
+
+      it.each([
+        ['uncommitted', { files: ['app.ts'], command: undefined }, 'You have uncommitted changes in files it changes too: app.ts.'],
+        ['busy', { command: undefined }, 'A merge or a rebase is halfway in that repository.'],
+        ['undelivered', {}, 'The branch has commits made after the delivery.'],
+        ['gone', { command: undefined }, 'One of the two branches is not there any more.'],
+        ['unknown', {}, 'Git could not say whether it goes in without conflicts.'],
+      ] as const)('waits, and says what it waits for: %s', async (state, over, words) => {
+        const row = await rowOf({ state: 'waiting', reason: state, branches: [branch(state, over)] })
+        expect(row).toHaveTextContent(`${BRANCH} cannot be merged yet`)
+        expect(within(row).getByTestId('spec-merge-detail')).toHaveTextContent(words)
+        expect(within(row).getByTestId('spec-merge-action')).toBeDisabled()
+        expect(!!within(row).queryByTestId('spec-merge-command')).toBe(!('command' in over))
+      })
+
+      it('with several repositories, says in which one', async () => {
+        const row = await rowOf({ state: 'waiting', reason: 'busy', branches: [branch('ready'), branch('busy', { repositoryId: 'api', repository: 'billing' })] })
+        expect(row).toHaveTextContent(`${BRANCH} cannot be merged yet`)
+        expect(within(row).getByTestId('spec-merge-detail')).toHaveTextContent('billing: A merge or a rebase is halfway')
+      })
+    })
+
+    it('says in the person’s words that what they pressed can no longer be merged, and reads why', async () => {
+      let state = 'ready'
+      await panel(delivered(), (call) => {
+        if (call.path !== '/tickets/7/build/merge') return undefined
+        if (call.method === 'GET') return { body: { merge: { state: state === 'ready' ? 'ready' : 'waiting', ...(state === 'ready' ? {} : { reason: state }), pullRequests: [pr(state)] } } }
+        state = 'conflict'
+        return { status: 409, body: { error: 'not-mergeable', detail: 'It cannot be merged yet: conflict.', details: ['conflict'] } }
+      })
+      fireEvent.click(within(await screen.findByTestId('spec-merge')).getByTestId('spec-merge-action'))
+      fireEvent.click(within(await screen.findByTestId('spec-merge-confirm')).getByRole('button', { name: 'Merge' }))
+      await waitFor(() => expect(notifyError).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ detail: 'It cannot be merged as it is now. The Spec says why.' })))
+      await waitFor(() => expect(screen.getByTestId('spec-merge-detail')).toHaveTextContent('It conflicts with main.'))
+    })
+
     const chainWith = (over: Record<string, unknown>) => ({ id: 'K1', name: 'Synthwave', state: 'running', standing: 'checks', total: 2, done: 1, createdAt: '', updatedAt: '', members: [{ id: 6, title: 'x', state: 'delivered', criteria: { total: 1, proven: 1 }, finished: true }, { id: 7, title: 'y', state: 'delivered', criteria: { total: 1, proven: 1 }, finished: false }], ...over })
 
     it('on a Spec of a chain, says it is merged with its chain until every Spec of it finished', async () => {
       const { calls } = await panel(delivered(), (call) => call.path.endsWith('/spec-chains') ? { body: { chains: [chainWith({})] } } : undefined)
-      expect(await screen.findByTestId('spec-merge-with-chain')).toHaveTextContent('It is merged with its chain «Synthwave» once every Spec of it has finished.')
+      expect(await screen.findByTestId('spec-merge-with-chain')).toHaveTextContent('It is merged with its chain “Synthwave” once every Spec of it has finished.')
       expect(screen.queryByTestId('spec-merge')).not.toBeInTheDocument()
       expect(calls).toEqual([])
+    })
+
+    it('on a Spec of a finished chain with no remote, brings in the branch that all of them share', async () => {
+      const branch = { repositoryId: 'app', repository: 'shop', branch: 'feat/6-7', base: 'main', state: 'ready', headSha: 'a'.repeat(40), files: [], command: 'git merge feat/6-7' }
+      await panel(delivered({ delivery: { deliveredAt: '', commits: ['c'], pullRequests: [{ repositoryId: 'app', branch: 'feat/6-7', local: true }] } }), (call) => {
+        if (call.path.endsWith('/spec-chains')) return { body: { chains: [chainWith({ state: 'done', standing: 'done', done: 2 })] } }
+        return call.path === '/spec-chains/K1/merge' ? { body: { merge: { state: 'ready', chain: 'K1', pullRequests: [], branches: [branch] } } } : undefined
+      })
+      const row = await screen.findByTestId('spec-merge')
+      expect(within(row).getByTestId('spec-merge-chain')).toHaveTextContent('With its chain “Synthwave”: one branch for all its Specs.')
+      expect(row).toHaveTextContent('feat/6-7 can be merged into main')
+      expect(screen.queryByTestId('spec-merge-with-chain')).not.toBeInTheDocument()
     })
 
     it('on a Spec of a finished chain, merges the chain\'s pull request from there', async () => {
@@ -561,12 +818,20 @@ describe('a Spec that stopped or was delivered, in the panel', () => {
         return undefined
       })
       const row = await screen.findByTestId('spec-merge')
-      expect(within(row).getByTestId('spec-merge-chain')).toHaveTextContent('With its chain «Synthwave»: one pull request for all its Specs.')
+      expect(within(row).getByTestId('spec-merge-chain')).toHaveTextContent('With its chain “Synthwave”: one pull request for all its Specs.')
       expect(row).toHaveTextContent('#28 can be merged into main')
       fireEvent.click(within(row).getByTestId('spec-merge-action'))
       fireEvent.click(within(await screen.findByTestId('spec-merge-confirm')).getByRole('button', { name: 'Merge' }))
       await waitFor(() => expect(calls).toEqual([{ method: 'POST', path: '/spec-chains/K1/merge', body: {} }]))
     })
+  })
+
+  it.each(['intent', 'saved', 'building', 'closed', 'discarded'] as const)('has the history of a Spec that is %s at its end, closed', async (state) => {
+    await panel(standingOf(specRecord({ state })))
+    const history = screen.getByTestId('spec-history')
+    expect(within(history).getByRole('button', { name: 'History' })).toHaveAttribute('aria-expanded', 'false')
+    const criteria = screen.queryByTestId('spec-criteria') ?? screen.getByTestId('spec-intent-criteria')
+    expect(criteria.compareDocumentPosition(history) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('restores a discarded Spec', async () => {

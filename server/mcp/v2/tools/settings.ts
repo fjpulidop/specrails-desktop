@@ -9,6 +9,7 @@ import { shortHash } from '../core/canonical'
 import { CONFIRM_ABOVE_USD_KEY, CONFIRM_IN_CLIENT_KEY, readConfirmInClient, readConfirmThreshold } from '../core/confirm'
 import { CHOICES_IN_CLIENT_KEY, readChoicesInClient } from '../core/choices'
 import { CONCEPT_HINTS, DISCLOSURE_CONCEPTS } from '../../../modules/disclosure'
+import { checkFolders, refusedEntry } from '../../../modules/agent-policy'
 import { ATTENTION_CATEGORIES, defaultAttentionPrefs } from '../../../modules/inbox/attention-prefs'
 import { TERMINAL_DEFAULTS, TERMINAL_SETTINGS_KEYS } from '../../../modules/terminals/runtime/terminal-settings'
 import { AGENT_INSTRUCTIONS_MAX, AgentInstructionsValidationError, normalizeAgentInstructions } from '../../../modules/agent-instructions'
@@ -19,6 +20,7 @@ import { V2ToolError, relay, result } from '../core/envelope'
 import { formatRef } from '../core/refs'
 import { defineTool, type PreviewInput, type V2CallContext } from '../core/registry'
 import { untrusted } from '../core/untrusted'
+import { acceptingHere, commandLines, writtenBy } from '../core/commands-elsewhere'
 import { F, optionsOf } from '../core/views'
 
 const APP_SECTIONS = ['app', 'appearance', 'interface', 'language', 'notifications', 'code', 'terminal', 'mobile', 'webhooks', 'external_mcp', 'mcp', 'connectors', 'user_environment'] as const
@@ -83,6 +85,8 @@ interface SectionDef {
   /** Numeric keys (dot paths into values) whose increase lets more money be spent. */
   caps?: readonly string[]
   destructive?(values: Values): boolean
+  /** What the confirmation says of this change when its values alone do not tell it. It throws when it cannot be done, and is asked again before doing it. */
+  effect?(io: IO, values: Values, current: SectionRead): string | null
   /** JSON pointers below `/data` of model/person-authored text. */
   untrusted?: readonly string[]
 }
@@ -151,20 +155,33 @@ function projectSettingsSection(keys: Record<string, Check>, extra: Partial<Sect
 
 // ── Project checks (verification and setup commands) ────────────────────────
 
+/** A command that an agent of the app leaves written runs later as the person, where no hook reads it: what is off limits to it is not taken. */
+function notOffLimits(ctx: V2CallContext, entry: unknown, folders?: readonly string[]): void {
+  const refused = ctx.firstPartyAgent === true ? refusedEntry(entry, folders) : null
+  if (refused) throw new V2ToolError('unauthorized', refused)
+}
+
 interface ChecksRead { config: Values | null; info: Values }
 
 async function readChecks(io: IO): Promise<ChecksRead> {
   const body = await get(io.ctx, `${io.base}/agent-runtime/config`)
   const config = body.config && typeof body.config === 'object' ? body.config as Values : null
-  return { config, info: { configured: body.configured === true, runtimeAvailable: body.runtimeAvailable === true } }
+  // Written on another computer or a phone and not accepted here: `inUse` are the ones that run meanwhile.
+  return { config, info: { configured: body.configured === true, runtimeAvailable: body.runtimeAvailable === true, ...(body.waiting ? { waiting: body.waiting } : {}) } }
 }
 
-/** Saves the checks: the route reads only `verification` and `setup`, and only they change. */
+/** Saves the lists that are given, and the other one stays as it is. What a phone writes waits to be accepted on this computer. */
 async function writeChecks(io: IO, values: Values): Promise<void> {
-  const { config } = await readChecks(io)
-  const merged = { verification: Array.isArray(config?.verification) ? config.verification : [], setup: Array.isArray(config?.setup) ? config.setup : [], ...values }
-  await send(io.ctx, 'PUT', `${io.base}/agent-runtime/config`, merged)
+  if (io.ctx.firstPartyAgent && io.project) {
+    const listed = (lists: Values): Values[] => ['setup', 'verification'].flatMap((list) => Array.isArray(lists[list]) ? (lists[list] as unknown[]).map(rec) : [])
+    // The ones that were there already are the person's.
+    const same = (check: Values): string => JSON.stringify([check.command, check.args ?? [], check.cwd ?? null, check.env ?? {}])
+    const before = new Set(listed(rec((await readChecks(io)).config)).map(same)), folders = checkFolders(io.project)
+    for (const check of listed(values)) if (!before.has(same(check))) notOffLimits(io.ctx, check, folders)
+  }
+  await send(io.ctx, 'PUT', `${io.base}/agent-runtime/config`, { ...values, only: Object.keys(values) })
 }
+const linesOf = (checks: unknown, from?: unknown): string => commandLines(['setup', 'verification'].flatMap((list) => { const items = rec(checks)[list]; return Array.isArray(items) ? items.map(rec) : [] }), from)
 
 // ── Verification commands (the window's one-line editor) ────────────────────
 
@@ -438,6 +455,7 @@ const SECTIONS: Record<Exclude<SectionId, DelegatedSection>, SectionDef> = {
       const body = await get(ctx, '/external-mcp')
       const servers = { ...rec(rec(body.settings).servers) }
       for (const [id, entry] of Object.entries(rec(values.servers))) {
+        notOffLimits(ctx, rec(entry).transport)
         if (entry === null) delete servers[id]
         else servers[id] = { ...rec(servers[id]), ...rec(entry) }
       }
@@ -576,7 +594,7 @@ const SECTIONS: Record<Exclude<SectionId, DelegatedSection>, SectionDef> = {
   },
   verification: {
     scope: 'project',
-    keys: async (io) => ({ verification: hostCommands(io.project), setup: hostCommands(io.project), useSuggestions: bool }),
+    keys: async (io) => ({ verification: hostCommands(io.project), setup: hostCommands(io.project), useSuggestions: bool, accept: text(100) }),
     async read(io) {
       const { config, info } = await readChecks(io)
       const values = { verification: Array.isArray(config?.verification) ? config.verification as unknown[] : [], setup: Array.isArray(config?.setup) ? config.setup as unknown[] : [] }
@@ -584,7 +602,12 @@ const SECTIONS: Record<Exclude<SectionId, DelegatedSection>, SectionDef> = {
       return { values, source: { verification: values.verification.length ? 'project' : 'default', setup: values.setup.length ? 'project' : 'default' }, info, detail }
     },
     async write(io, values) {
-      const { useSuggestions, ...rest } = values
+      const { useSuggestions, accept, ...rest } = values
+      if (accept !== undefined) {
+        if (Object.keys(values).length > 1) throw new CheckError('sent on its own')
+        await send(io.ctx, 'POST', `${io.base}/agent-runtime/config/accept`, { id: accept })
+        return
+      }
       if (useSuggestions === true) {
         const { suggestions } = await get(io.ctx, `${io.base}/agent-runtime/verification-suggestions`)
         rest.verification = (Array.isArray(suggestions) ? suggestions as Values[] : []).map(({ reason: _reason, ...command }) => command)
@@ -593,6 +616,15 @@ const SECTIONS: Record<Exclude<SectionId, DelegatedSection>, SectionDef> = {
     },
     // These commands run on this machine at every verification (and setup before it).
     risks: () => ['commands_run'],
+    // The person says yes to commands that were written elsewhere, in front of the computer that runs them.
+    effect({ ctx }, values, current) {
+      if (values.accept === undefined) return null
+      acceptingHere(ctx)
+      const waiting = rec(current.info?.waiting)
+      if (waiting.id !== values.accept) throw new V2ToolError('stale', ctx.v2.t('settings.error.checks_changed'))
+      return ctx.v2.t('settings.effect.accept_checks', { from: writtenBy(ctx, waiting.from), commands: linesOf(current.values, waiting.from), inUse: linesOf(waiting.inUse) })
+    },
+    untrusted: ['/data/values/verification', '/data/values/setup', '/data/waiting'],
   },
   /** Per repository, the environment setup and checks its pinned interpreter calls for; `apply` adds one repository's plan to the project's checks. */
   environment_plan: {
@@ -649,12 +681,14 @@ const APP_BUDGET_FIELD: Record<string, string> = { dailyBudgetUsd: 'desktopDaily
 
 async function readBudget({ ctx, base }: IO): Promise<SectionRead> {
   const app = await get(ctx, '/budget')
+  /** In a shared project the other computers spend too, and only what this one spends counts. */
+  const only = (budget: Values): Values => budget.onlyThisComputer === true ? { onlyThisComputer: true } : {}
   const appCaps: Values = { dailyBudgetUsd: num(app.desktopDailyBudgetUsd), weeklyBudgetUsd: num(app.desktopWeeklyBudgetUsd), monthlyBudgetUsd: num(app.desktopMonthlyBudgetUsd) }
   if (!base) {
     const values: Values = { ...appCaps, confirmAboveUsd: readConfirmThreshold(ctx.desktopDb) }
     const source: Record<string, Source> = Object.fromEntries(Object.entries(values).map(([key, value]) => [key, value === null ? 'default' : 'app']))
     source.confirmAboveUsd = stored(ctx, CONFIRM_ABOVE_USD_KEY) ? 'app' : 'default'
-    return { values, source, info: { spentTodayUsd: num(app.costToday), dailyUsedPct: num(app.budgetUtilizationPct), unpricedRunsToday: num(app.unpricedRuns) ?? 0 } }
+    return { values, source, info: { spentTodayUsd: num(app.costToday), dailyUsedPct: num(app.budgetUtilizationPct), unpricedRunsToday: num(app.unpricedRuns) ?? 0, ...only(app) } }
   }
   const project = await get(ctx, `${base}/budget`)
   const values: Values = { dailyBudgetUsd: num(project.dailyBudgetUsd), weeklyBudgetUsd: num(project.weeklyBudgetUsd), monthlyBudgetUsd: num(project.monthlyBudgetUsd) }
@@ -665,7 +699,7 @@ async function readBudget({ ctx, base }: IO): Promise<SectionRead> {
     const usd = own === null ? wide : wide === null ? own : Math.min(own, wide)
     return [key, { usd, from: usd === null ? 'none' : usd === own ? 'project' : 'app' }]
   }))
-  return { values, source, info: { effective, spentTodayUsd: num(project.costToday), dailyUsedPct: num(project.budgetUtilizationPct) } }
+  return { values, source, info: { effective, spentTodayUsd: num(project.costToday), dailyUsedPct: num(project.budgetUtilizationPct), ...only(project) } }
 }
 
 /** Names and states only, rebuilt field by field (values never reach a client). */
@@ -795,6 +829,7 @@ async function applySet(ctx: V2CallContext, args: Values) {
   const io = ioFor(ctx, args, def)
   const values = await checkedValues(ctx, id, def, io, args.values)
   const current = await def.read(io)
+  def.effect?.(io, values, current)
   try { await def.write!(io, values, current) } catch (err) {
     if (err instanceof CheckError) throw new V2ToolError('invalid_input', ctx.v2.t('settings.error.invalid_value', { key: Object.keys(values).join(', '), expected: err.message }))
     throw err
@@ -803,6 +838,7 @@ async function applySet(ctx: V2CallContext, args: Values) {
   const changed = Object.keys(values).filter((key) => key in after.values)
   return result(envelopeOf(ctx, id, def, io, after, changed.length ? changed : Object.keys(after.values).slice(0, 10)), {
     summary: ctx.v2.t('settings.summary.set', { section: id, scope: io.project?.name ?? ctx.v2.t('settings.scope.app'), keys: Object.keys(values).join(', ') }),
+    ...(after.info?.waiting ? { warnings: [ctx.v2.t('settings.summary.checks_wait', { from: writtenBy(ctx, rec(after.info.waiting).from) })] } : {}),
     refs: refsOf(io.project),
     ...(def.untrusted?.length ? { untrusted: untrusted(...def.untrusted) } : {}),
   })
@@ -814,7 +850,8 @@ async function setPreview(ctx: V2CallContext, args: Values): Promise<PreviewInpu
   const values = await checkedValues(ctx, id, def, io, args.values)
   const current = await def.read(io)
   const changes = Object.entries(values).map(([key, value]) => `${key}: ${showValue(key, at(current.values, key))} → ${showValue(key, value)}`).join('; ')
-  const sentences = [ctx.v2.t('settings.effect.change', { section: id, project: io.project?.name ?? ctx.v2.t('settings.scope.app'), changes })]
+  const effect = def.effect?.(io, values, current)
+  const sentences = [effect ?? ctx.v2.t('settings.effect.change', { section: id, project: io.project?.name ?? ctx.v2.t('settings.scope.app'), changes })]
   for (const code of [...riskCodes(def, values), ...(def.external?.(values) ?? [])]) sentences.push(ctx.v2.t(`settings.risk.${code}`))
   if (def.destructive?.(values)) sentences.push(ctx.v2.t('settings.risk.delete'))
   const increase = (def.caps ?? []).some((path) => at(values, path) !== undefined) ? capIncrease(def, current.values, values) : undefined
@@ -906,7 +943,7 @@ export const settingsTool = defineTool({
       tier: tierFor,
       confirm: confirmFor,
       required: ['section', 'values'],
-      doc: 'Writes only the given keys; unknown keys fail, window-only keys say why. Lowering safety or adding verification commands always confirms; raising a cap confirms above "Ask before spending"; an outside address confirms as external.',
+      doc: 'Writes only the given keys; unknown keys fail, window-only keys say why. Lowering safety or adding verification commands always confirms; raising a cap confirms above "Ask before spending"; an outside address confirms as external. verification: checks from another computer or a phone wait (data.waiting; inUse are the ones that run) until the person accepts them with values.accept = waiting.id.',
       preview: setPreview,
       handler: (ctx, args) => applySet(ctx, args),
     },

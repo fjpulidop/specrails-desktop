@@ -4,15 +4,15 @@ Eine Spec ist die Vereinbarung für eine Änderung: das Problem, das Ergebnis un
 
 ## Woher eine Spec kommt
 
-Jede Spec entsteht aus einem Gespräch. **Neue Spec** auf dem Board (**⌘↵**) öffnet eine neue Mission im Projekt; der Agent legt den [Intent](../missions/2-from-intent-to-spec.md) mit dir fest, und du speicherst ihn. Ein Intent, der noch festgelegt wird, erscheint schon auf dem Board.
+Jede Spec entsteht aus einem Gespräch. **Neue Spec** auf dem Board (**⌘↵**) öffnet eine neue Mission im Projekt; der Agent schreibt den [Intent](../missions/2-from-intent-to-spec.md), und dein Ja speichert ihn. Ein Intent, der auf dein Ja wartet, erscheint schon auf dem Board.
 
-## Ihr Zustand
+## Der Zustand einer Spec
 
 Jede Karte zeigt den Zustand ihrer Spec:
 
 | Zustand | Was er bedeutet |
 | --- | --- |
-| **Intent** | Wird noch festgelegt |
+| **Intent** | Wartet auf dein Ja |
 | **Gespeichert** | Bereit zum Bauen |
 | **Wird gebaut** | Ein Agent baut sie, mit dir oder **Auf einem Rail** |
 | **Gestoppt** | Allein gebaut, hat sie gestoppt; die Karte sagt, welche Regel sie gestoppt hat |
@@ -38,4 +38,4 @@ Um mehrere Specs gleichzeitig zu bearbeiten, wähle sie mit `x`, Ctrl/Cmd-Klick 
 
 Eine Spec zu löschen oder neu zu labeln passiert sofort, ohne Bestätigung. Einige Sekunden lang erscheint eine Meldung mit **Rückgängig**, und **Cmd/Ctrl+Z** tut dasselbe.
 
-Eine gelöschte Spec oder Mission bleibt 30 Tage unter **Projekteinstellungen ▸ Zuletzt gelöscht**. Dort kannst du sie wiederherstellen oder endgültig löschen. Löschen ist nicht Verwerfen: Eine verworfene Spec bleibt mit ihrer Arbeit auf dem Board.
+Eine gelöschte Spec oder Mission bleibt 30 Tage unter **Projekteinstellungen ▸ Zuletzt gelöscht**. Dort kannst du sie wiederherstellen oder endgültig löschen. Löschst du eine Spec, die gerade gebaut wird, stoppt ihr Bau. Ihre Kette geht ohne sie weiter, und wenn du sie wiederherstellst, ist sie dort wieder an ihrem Platz. Löschen ist nicht Verwerfen: Eine verworfene Spec bleibt mit ihrer Arbeit auf dem Board.

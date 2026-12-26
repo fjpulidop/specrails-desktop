@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { v2Catalog } from '../index'
 import { translator } from './lang'
 import { buildDecisionState, stateVersion, type DecisionEnv, type OfferDraft } from './decision-state'
+import { projectSpec, projectStopped } from './decision-sources'
 
 const env = (lang: 'en' | 'es' = 'en', confirmAboveUsd = 0.5): DecisionEnv => ({ translate: translator(lang), policyFor: v2Catalog().policyFor, confirmAboveUsd })
 const build: OfferDraft = { id: 'build.alone', labelKey: 'core.offer.spec.build_alone', call: { tool: 'specrails_specs', args: { action: 'record', ref: 'spec:shop/1', options: { op: 'start', mode: 'alone' } } } }
@@ -12,12 +13,35 @@ describe('buildDecisionState', () => {
   it('localizes status, hold and labels and fills tier and confirmation facts from the catalog', () => {
     const state = buildDecisionState({ status: 'needs_you', hold: { kind: 'stopped', code: 'noProgress', reasonKey: 'core.hold.stopped', params: { reason: 'sin avances' }, since: '2026-11-21T10:00:00Z' }, offers: [build, purge], recommended: 'build.alone' }, env('es'))
     expect(state).toMatchObject({ status: 'needs_you', appState: 'needs-input', recommended: 'build.alone', hold: { kind: 'stopped', code: 'noProgress', since: '2026-11-21T10:00:00Z' } })
-    expect(state.offers[0]).toMatchObject({ id: 'build.alone', tier: 'ai-spawn', label: 'Construirla sola', effect: 'Un agente la construye solo en un raíl, dentro de sus reglas (trabajo de IA).' })
+    expect(state.offers[0]).toMatchObject({ id: 'build.alone', tier: 'ai-spawn', label: 'Construirla sola', effect: 'Un agente la construye solo en un rail, dentro de sus reglas (trabajo de IA).' })
     // Lean offers: a false flag is left out.
     expect(state.offers[0]).not.toHaveProperty('irreversible')
     expect(state.offers[0]).not.toHaveProperty('external')
     expect(state.offers[1]).toMatchObject({ id: 'purge', tier: 'destructive', irreversible: true, needsConfirm: true })
     expect(state.hold?.reason).toBe('Parada: sin avances')
+  })
+
+  it('says in the language of the person why nobody goes on with a Spec whose mission is on another computer or archived, or that was deleted, and what to do', () => {
+    const hold = (rule: string, lang: 'en' | 'es'): unknown => buildDecisionState(projectStopped('spec:shop/1', { rule, reason: 'Its mission goes on in Tower, so nobody builds it here.' }, ''), env(lang)).hold
+    expect(hold('missionElsewhere', 'es')).toMatchObject({ kind: 'stopped', code: 'missionElsewhere', reason: expect.stringMatching(/^Otro ordenador sigue con su misión.*lanza de nuevo la Spec/) })
+    expect(hold('missionArchived', 'en')).toMatchObject({ kind: 'stopped', code: 'missionArchived', reason: expect.stringMatching(/^Its mission was archived or deleted.*restore the mission/) })
+    expect(hold('cardDeleted', 'es')).toMatchObject({ kind: 'stopped', code: 'cardDeleted', reason: expect.stringMatching(/^Se eliminó mientras se construía.*lánzala de nuevo/) })
+  })
+
+  it('offers to deliver a Spec that only waits for the person\'s word, and asks before it goes out with findings open', () => {
+    const state = (summary: object) => buildDecisionState(projectSpec('spec:shop/1', { state: 'building', ...summary }), env('es'))
+    expect(state({})).toMatchObject({ status: 'running', recommended: 'state' })
+    for (const move of ['building', 'delivered']) expect(state({ state: move, waits: 'word' })).toMatchObject({ status: 'ready_for_review', recommended: 'deliver', hold: { kind: 'delivery', reason: expect.stringContaining('visto bueno') } })
+    const open = state({ waits: 'findings' })
+    expect(open).toMatchObject({ status: 'ready_for_review', offers: [{ id: 'deliver.with_findings' }, { id: 'open' }] })
+    expect(open.recommended ?? null).toBeNull()
+  })
+
+  it('says why the agent of a stopped Spec could not work, which is what they can put right', () => {
+    const hold = (code: string, reason: string): unknown => buildDecisionState(projectSpec('spec:shop/1', { state: 'stopped', stop: { rule: 'noProgress', reason, code, at: '' } }), env('es')).hold
+    expect(hold('signin', 'The provider of its agent asks the person to sign in.')).toMatchObject({ kind: 'stopped', code: 'noProgress', reason: expect.stringMatching(/^Su agente no podía trabajar: tu proveedor de IA te pide que inicies sesión/) })
+    expect(hold('failed', 'The model does not exist.')).toMatchObject({ reason: expect.stringContaining('«The model does not exist.»') })
+    expect(hold('one-of-a-later-version', 'x')).toMatchObject({ reason: 'El mismo fallo volvía una y otra vez y nada avanzaba.' })
   })
 
   it('decides needsConfirm for costly offers from their cost hint and the threshold', () => {

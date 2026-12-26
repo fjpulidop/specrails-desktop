@@ -2,15 +2,17 @@
 #
 # The default rule set stays in force. The only exceptions are tests whose job
 # is to prove that secrets are redacted or filtered: they must contain
-# realistic, FAKE credentials. Keep this list limited to such tests; never
-# allowlist source files.
+# realistic, FAKE credentials; and the vectors of the cloud's encryption, whose
+# keys were made for them and open nothing else. Keep this list limited to
+# those; never allowlist source files.
 [extend]
 useDefault = true
 
 [allowlist]
-description = "Fake credentials used only by redaction and environment-filtering tests"
+description = "Fake credentials and keys used only by tests"
 paths = [
   '''^server/modules/audit/__tests__/domain\.test\.ts$''',
+  '''^server/modules/cloud-profiles/domain/__fixtures__/encryption-vectors\.json$''',
   '''^server/modules/diagnostics/adapters/redaction\.test\.ts$''',
   '''^server/modules/execution/__tests__/agent-env\.test\.ts$''',
   '''^server/modules/specs/runtime/spec-timeline\.test\.ts$''',

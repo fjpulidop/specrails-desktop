@@ -34,25 +34,25 @@ export function providerOutageOf(message: string | null | undefined): ProviderOu
   return { network: PROVIDER_NETWORK.test(message) }
 }
 
-/** Core's typed turn failure (contract 5.25, `turn.completed.failure`). */
-interface TurnFailure {
-  kind: 'provider_unavailable'
+/** Core's typed turn failure: an outage since contract 5.25, more kinds since 6.1 (`agent-sessions/domain/protocol.ts`). */
+interface TypedFailure {
+  kind: string
   network: boolean
 }
 
 /** Read Core's typed failure, tolerating anything a Core may add. */
-export function parseTurnFailure(value: unknown): TurnFailure | null {
+export function parseTurnFailure(value: unknown): TypedFailure | null {
   if (!value || typeof value !== 'object') return null
-  const failure = value as Record<string, unknown>
-  return failure.kind === 'provider_unavailable' ? { kind: 'provider_unavailable', network: failure.network === true } : null
+  const { kind, network } = value as Record<string, unknown>
+  return typeof kind === 'string' && kind ? { kind, network: network === true } : null
 }
 
 /**
  * Whether a failed mission turn ended because its provider could not be reached:
- * Core's typed failure when it sends one (5.25), else the same rule on the error.
+ * Core's typed failure when it sends one, else the same rule on the error.
  */
 export function isProviderNetworkFailure(failure: unknown, error: string | null | undefined): boolean {
   const typed = parseTurnFailure(failure)
-  if (typed) return typed.network
+  if (typed) return typed.kind === 'provider_unavailable' && typed.network
   return providerOutageOf(error)?.network === true
 }

@@ -57,7 +57,7 @@ function stripAttribution(m: Mission): void {
     UPDATE agent_subagents SET metered_tokens = 0, metered_calls = 0, settled_tokens = 0, settled_calls = 0, meter_seq = NULL, plan_title = NULL, plan_step = NULL;`)
 }
 
-/** The user turns' ledger rows, as the mission manager records them (random ids, reported cost). */
+/** The user turns' ledger rows, as an older version recorded them (random ids, reported cost). */
 function recordUserTurns(m: Mission): void {
   const at = (seq: number) => stamped(fixture[seq - 1]!, seq).at
   const closing = (turnId: string) => fixture.findIndex((event) => event.type === 'turn.completed' && event.turnId === turnId) + 1
@@ -132,6 +132,7 @@ describe('cost attribution rebuild from the Core journal', () => {
 
   it('reconciles with the provider-billed ledger and flags what it rebuilt', () => {
     const old = mission()
+    old.db.prepare('UPDATE agent_session_cursors SET transcript_seq = ?').run(fixture.length)
     project(old, fixture)
     stripAttribution(old)
     recordUserTurns(old)

@@ -4,7 +4,7 @@ A Spec is the agreement for a change: the problem, the outcome and the acceptanc
 
 ## Where a Spec comes from
 
-Every Spec is born from a conversation. **New spec** on the Board (**⌘↵**) opens a new mission in the project; the agent defines the [Intent](../missions/2-from-intent-to-spec.md) with you and you save it. An Intent still being defined already shows on the Board.
+Every Spec is born from a conversation. **New Spec** on the Board (**⌘↵**) opens a new mission in the project; the agent writes the [Intent](../missions/2-from-intent-to-spec.md), and your yes saves it. An Intent that waits for your yes already shows on the Board.
 
 ## Its state
 
@@ -12,7 +12,7 @@ Each card shows the state of its Spec:
 
 | State | What it means |
 | --- | --- |
-| **Intent** | Still being defined |
+| **Intent** | Waits for your yes |
 | **Saved** | Ready to build |
 | **Being built** | An agent builds it, with you or **On a rail** |
 | **Stopped** | Built alone, it stopped; the card says which rule stopped it |
@@ -38,4 +38,4 @@ To act on several Specs at once, select them with `x`, Ctrl/Cmd-click or Shift-c
 
 Deleting or relabelling a Spec happens at once, with no confirmation. An **Undo** message appears for a few seconds, and **Cmd/Ctrl+Z** does the same.
 
-A deleted Spec or mission stays in **Project settings ▸ Recently deleted** for 30 days. There you can restore it or delete it for good. Deleting is not discarding: a discarded Spec stays on the Board, with its work.
+A deleted Spec or mission stays in **Project settings ▸ Recently deleted** for 30 days. There you can restore it or delete it for good. Deleting a Spec that is being built stops its build. Its chain goes on without it, and has it back in its place if you restore it. Deleting is not discarding: a discarded Spec stays on the Board, with its work.

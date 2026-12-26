@@ -25,4 +25,4 @@ To manage the connection, open **Plugins**, choose **Manage** on the Jira card a
 
 ## When an update fails
 
-Specrails retries each update, and one that keeps failing appears in your [inbox](../getting-started/7-the-inbox.md) as **Jira sync failed** instead of being lost. Check that Jira allows that status change, then press **Retry**. If it says **Jira disconnected**, your token expired: press **Reconnect**.
+Specrails retries each update, and one that keeps failing appears in your [inbox](../getting-started/7-the-inbox.md) as **Jira sync failed** instead of being lost. Check that Jira allows that status change, then press **Retry**. If updates stay under **Pending Jira updates**, your token may have expired: press **Disconnect** and connect the project again with a new token.

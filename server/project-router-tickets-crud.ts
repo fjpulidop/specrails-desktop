@@ -4,86 +4,39 @@
 // the ticket_created / ticket_updated / ticket_deleted WebSocket contract.
 
 import { specStateEffects } from './spec-state-effects'
-import { PageCursorError, pageOf, parsePageQuery } from './util/page-cursor'
+import { PageCursorError } from './util/page-cursor'
 import type { Request, Response } from 'express'
 import { validateNonGoals } from './modules/specs/domain/non-goals'
 import { validateSpecIntent } from './modules/specs/domain/intent'
-import { softDeleteTicket } from './modules/specs/runtime/ticket-trash'
 import { normalizeSpecTitle, specDescriptionError } from './modules/specs/runtime/spec-title'
-import { readStore, mutateStore, filterTickets, isValidStatus, isValidPriority, validatePriorityForStatus, clampShortSummary, normalizeRegressionOfMetadata, type Ticket } from './modules/specs/runtime/ticket-store'
-import type { TicketCreatedMessage, TicketUpdatedMessage, TicketDeletedMessage, LocalTicket, SpecRecordUpdatedMessage } from './types'
-import { SpecRecordError } from './modules/specs/domain/spec-record'
-import { cardMoveFollows, followCard, summarizeSpec, type SpecRecordsEnv } from './modules/specs/runtime/spec-records'
+import { ticketList } from './modules/specs/runtime/ticket-list'
+import { readStore, mutateStore, isValidStatus, isValidPriority, validatePriorityForStatus, priorityProblem, clampShortSummary, normalizeRegressionOfMetadata, type Ticket } from './modules/specs/runtime/ticket-store'
+import type { TicketCreatedMessage, TicketUpdatedMessage, TicketDeletedMessage, LocalTicket } from './types'
+import { SpecRecordError, refuse, type BoardStatus } from './modules/specs/domain/spec-record'
+import { cardMoveFollows, type SpecRecordsEnv } from './modules/specs/runtime/spec-records'
 import { projectHomeDir } from './install-config-path'
 import { formatDescriptionWithCriteria } from './project-router-helpers'
-import { createRepositoryScope, refusedElsewhere, requireTicketIdParam } from './project-router-tickets-shared'
+import { ENDS, createRepositoryScope, moveItsSpec, refusedElsewhere, requireTicketIdParam } from './project-router-tickets-shared'
+import { trashTicket } from './project-router-tickets-trash'
 import { ownershipOf } from './modules/cloud-profiles/runtime/binding'
 import type { ProjectRoutesDeps } from './project-router-helpers'
+import { callerOf, changeAuthor } from './caller'
+import { onlyIfTheyAsk } from './person-words'
+import { readSpecRecord } from './modules/specs/runtime/spec-record-store'
 
 /** The client's Undo window (8 s) plus margin: outbound Jira writes of undoable edits wait this long. */
 const UNDO_WINDOW_HOLD_MS = 10_000
-
-const PRIORITY_RANK: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3 }
-const newestFirst = (a: Ticket, b: Ticket) => (b.updated_at || '').localeCompare(a.updated_at || '')
-
-/** List order: `updated` (default, newest first), `priority` (critical first), `id` (ascending), `created` (newest first). */
-function ticketOrder(sort: string | undefined): (a: Ticket, b: Ticket) => number {
-  switch (sort) {
-    case 'priority': return (a, b) => (PRIORITY_RANK[a.priority ?? ''] ?? 4) - (PRIORITY_RANK[b.priority ?? ''] ?? 4) || newestFirst(a, b)
-    case 'id': return (a, b) => a.id - b.id
-    case 'created': return (a, b) => (b.created_at || '').localeCompare(a.created_at || '') || b.id - a.id
-    default: return newestFirst
-  }
-}
+/** What a card shows of its Spec, for one that has a record. */
+const OF_ITS_SPEC = ['title', 'description', 'acceptanceCriteria', 'short_summary', 'nonGoals', 'intent', 'repositoryIds']
 
 export function registerTicketCrudRoutes(deps: ProjectRoutesDeps): void {
-  const { router, ctx, ticketPath } = deps
+  const { router, ctx, ticketPath, registry } = deps
   const repositoryScope = createRepositoryScope(ctx)
 
   // GET /:projectId/tickets — List all tickets with optional filters
   router.get('/:projectId/tickets', (req: Request, res: Response) => {
     try {
-      const filePath = ticketPath(req)
-      const store = readStore(filePath)
-      const allTickets = Object.values(store.tickets)
-      const text = (key: string) => typeof req.query[key] === 'string' ? req.query[key] as string : undefined
-      const filtered = filterTickets(allTickets, {
-        status: text('status'),
-        label: text('label'),
-        q: text('q'),
-        priority: text('priority'),
-        labelsAll: text('labelsAll'),
-        since: text('since'),
-        epic: text('epic'),
-        ids: text('ids'),
-      })
-      // Sort by updated_at descending (default), or by priority / id / creation on request.
-      filtered.sort(ticketOrder(text('sort')))
-      // Optional board view: per-status counts and the newest items of each.
-      if (req.query.groupBy === 'status') {
-        const requested = Number.parseInt(String(req.query.perGroup ?? '5'), 10)
-        const perGroup = Math.min(Math.max(Number.isFinite(requested) ? requested : 5, 0), 50)
-        const groups = new Map<string, { status: string; count: number; tickets: typeof filtered }>()
-        for (const ticket of filtered) {
-          const status = String(ticket.status ?? 'unknown')
-          const group = groups.get(status) ?? { status, count: 0, tickets: [] }
-          group.count += 1
-          if (group.tickets.length < perGroup) group.tickets.push(ticket)
-          groups.set(status, group)
-        }
-        res.json({ groups: [...groups.values()], revision: store.revision, total: allTickets.length, matched: filtered.length, perGroup })
-        return
-      }
-      // Optional paging (limit + cursor/offset); without limit the full list is returned as before.
-      const page = parsePageQuery(req.query as Record<string, unknown>, { max: 200, revision: store.revision })
-      if (page) {
-        const statusCounts: Record<string, number> = {}
-        for (const ticket of filtered) statusCounts[String(ticket.status ?? 'unknown')] = (statusCounts[String(ticket.status ?? 'unknown')] ?? 0) + 1
-        const { items, ...paging } = pageOf(filtered, page, store.revision)
-        res.json({ tickets: items, revision: store.revision, total: allTickets.length, matched: filtered.length, statusCounts, ...paging })
-        return
-      }
-      res.json({ tickets: filtered, revision: store.revision, total: allTickets.length })
+      res.json(ticketList(readStore(ticketPath(req)), req.query as Record<string, unknown>))
     } catch (err) {
       if (err instanceof PageCursorError) { res.status(err.status).json({ error: err.code, message: err.message }); return }
       console.error('[project-router] ticket list error:', err)
@@ -145,7 +98,7 @@ export function registerTicketCrudRoutes(deps: ProjectRoutesDeps): void {
       const filePath = ticketPath(req)
       const now = new Date().toISOString()
       let created: Ticket | undefined
-      const store = mutateStore(filePath, (s) => {
+      const store = mutateStore(changeAuthor(req), filePath, (s) => {
         const id = s.next_id++
         const ticket: Ticket = {
           ...repositoryScope(req, res),
@@ -229,20 +182,25 @@ export function registerTicketCrudRoutes(deps: ProjectRoutesDeps): void {
       // the Spec (discard, close, restore), and then the Spec moves the card, or it is refused.
       const specEnv: SpecRecordsEnv = { projectHome: projectHomeDir(ctx(req).project.slug), ticketStorePath: filePath, onStateMoved: specStateEffects(ctx(req)), ownership: ownershipOf(ctx(req).project.id) }
       let specFollows = false
-      if (status !== undefined) {
-        try { specFollows = cardMoveFollows(specEnv, Number(ticketId), status) } catch (error) {
-          if (error instanceof SpecRecordError) { res.status(409).json({ error: error.code, detail: error.message }); return }
-          throw error
+      try {
+        if (OF_ITS_SPEC.some(field => req.body?.[field] !== undefined) && callerOf(req).kind === 'agent' && readSpecRecord(specEnv.projectHome, Number(ticketId))) {
+          refuse('person-only', 'What a Spec says is not changed on its card, where the person would not see it: specrails_mission(intent) while it is an Intent, specrails_mission(amend) once it is being built.')
         }
+        if (status !== undefined) {
+          specFollows = cardMoveFollows(specEnv, Number(ticketId), status)
+          const ends = ENDS[status as BoardStatus]
+          if (ends) onlyIfTheyAsk(registry.desktopDb, specEnv, req, req.body?.words, `${ends} #${ticketId}`)
+        }
+      } catch (error) {
+        if (error instanceof SpecRecordError) { res.status(409).json({ error: error.code, detail: error.message }); return }
+        throw error
       }
       let updated: Ticket | undefined
       let validationError: string | null = null
-      let store = mutateStore(filePath, (s) => {
+      let store = mutateStore(changeAuthor(req), filePath, (s) => {
         const ticket = s.tickets[ticketId]
         if (!ticket) return
-        const nextStatus = (status ?? ticket.status) as import('./modules/specs/runtime/ticket-store').TicketStatus
-        const nextPriority = priority === undefined ? ticket.priority : (priority === null ? null : priority)
-        const err = validatePriorityForStatus(nextStatus, nextPriority as never)
+        const err = priorityProblem(ticket, { status, priority }, specFollows)
         if (err) { validationError = err; return }
         Object.assign(ticket, repositoryScope(req, res))
         if (patchTitle?.ok) ticket.title = patchTitle.title
@@ -264,7 +222,7 @@ export function registerTicketCrudRoutes(deps: ProjectRoutesDeps): void {
           if (patchIntent.intent) ticket.intent = patchIntent.intent
           else delete ticket.intent
         }
-        if (priority !== undefined) ticket.priority = nextPriority as Ticket['priority']
+        if (priority !== undefined) ticket.priority = priority
         if (labels !== undefined && Array.isArray(labels)) ticket.labels = labels.filter((l: unknown) => typeof l === 'string')
         if (assignee !== undefined) ticket.assignee = typeof assignee === 'string' ? assignee : null
         if (prerequisites !== undefined && Array.isArray(prerequisites)) ticket.prerequisites = prerequisites.filter((p: unknown) => typeof p === 'number')
@@ -291,11 +249,9 @@ export function registerTicketCrudRoutes(deps: ProjectRoutesDeps): void {
       }
       const { broadcast, ticketWatcher, jiraSyncManager } = ctx(req)
       if (specFollows) {
-        const followed = followCard(specEnv, Number(ticketId), status)
-        updated = followed.ticket
-        store = { ...store, revision: followed.revision }
-        const record: SpecRecordUpdatedMessage = { type: 'spec_record_updated', projectId: ctx(req).project.id, ticketId: followed.record.id, summary: summarizeSpec(followed.record), timestamp: new Date().toISOString() }
-        broadcast(record)
+        const moved = moveItsSpec(ctx(req), specEnv, changeAuthor(req), Number(ticketId), status)
+        updated = moved.ticket
+        store = { ...store, revision: moved.revision }
       }
       ticketWatcher.notifyDesktopWrite(store.revision)
       const msg: TicketUpdatedMessage = { type: 'ticket_updated', ticket: updated as unknown as LocalTicket, projectId: ctx(req).project.id, timestamp: new Date().toISOString() }
@@ -335,7 +291,8 @@ export function registerTicketCrudRoutes(deps: ProjectRoutesDeps): void {
     const ticketId = requireTicketIdParam(req, res)
     if (ticketId === null || refusedElsewhere(ctx(req).project.id, ticketId, res)) return
     try {
-      const result = softDeleteTicket(ticketPath(req), Number(ticketId))
+      onlyIfTheyAsk(registry.desktopDb, { projectHome: projectHomeDir(ctx(req).project.slug), ticketStorePath: ticketPath(req) }, req, req.body?.words, `delete #${ticketId}`)
+      const result = trashTicket(deps, req, Number(ticketId))
       if (!result) {
         res.status(404).json({ error: 'Ticket not found' }); return
       }
@@ -355,6 +312,7 @@ export function registerTicketCrudRoutes(deps: ProjectRoutesDeps): void {
       broadcast(msg)
       res.json({ ok: true, revision: result.revision, restorable: true })
     } catch (err) {
+      if (err instanceof SpecRecordError) { res.status(409).json({ error: err.code, detail: err.message }); return }
       console.error('[project-router] ticket delete error:', err)
       res.status(500).json({ error: 'Failed to delete ticket' })
     }

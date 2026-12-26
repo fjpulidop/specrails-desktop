@@ -1,19 +1,30 @@
 /** Specs that already exist when a scene opens, brought to where they stand by the rules of a Spec themselves. */
 import type { LocalTicket } from '../../types'
+import { beginReading, closeReading } from '../../../../server/modules/specs/domain/intent-card'
 import {
-  acceptCriteria, activeCriteria, applyReaderPass, applyReview, closeSpec, markDelivered, markProofsPassed, newIntent, proposeIntent, registerProof, saveSpec, setRepositories, startBuilding, stopBuilding,
+  acceptCriteria, activeCriteria, applyReview, closeSpec, markDelivered, markProofsPassed, newIntent, proposeIntent, registerProof, saveSpec, setRepositories, startBuilding, stopBuilding,
   type SpecRecord, type SpecStop,
 } from '../../../../server/modules/specs/domain/spec-record'
 import { DEMO_REPOSITORY } from './project'
-import type { BuildScript } from './scene'
-import { demoHash } from './spec-world'
+import type { BuildScript, Scene } from './scene'
+import { demoHash, readBy } from './spec-world'
 
-export interface SeedIntent { title: string; problem: string; outcome: string; criteria: Array<{ text: string; kind?: 'judgement' }>; constraints?: string[]; outOfScope?: string[] }
+export interface SeedIntent {
+  title: string; problem: string; outcome: string; criteria: Array<{ text: string; kind?: 'judgement' }>; constraints?: string[]; outOfScope?: string[]
+  /** What the person decided in the conversation. */
+  openQuestions?: Array<{ question: string; answer: string }>
+}
 
 /** Defined, read and saved: ready to be built. */
 export function savedSpec(id: number, intent: SeedIntent, at: string, conversationId?: string): SpecRecord {
   const defined = proposeIntent(setRepositories(newIntent(id, at, conversationId ? { conversationId } : {}), [DEMO_REPOSITORY.id], at), { ...intent }, 'person', at)
-  return saveSpec(applyReaderPass(acceptCriteria(defined, undefined, at), [], demoHash, at), at)
+  return saveSpec(readBy(acceptCriteria(defined, undefined, at), [], at), at)
+}
+
+/** Presented and read, with what the reading asked already settled: it waits for the person's yes. */
+export function alreadyRead(presented: SpecRecord, { reader, settles }: Pick<Scene, 'reader' | 'settles'>, at: string): SpecRecord {
+  const read = readBy(beginReading(presented, 1, at), reader(presented), at)
+  return closeReading(settles?.(read, at) ?? read, demoHash, at)
 }
 
 type SeedProof = NonNullable<BuildScript['steps'][number]['proofs']>[number]
@@ -26,9 +37,8 @@ export function builtSpec(saved: SpecRecord, build: { mode: 'live' | 'alone'; re
 }
 
 /** Built alone and delivered: its pull request is open. */
-export function deliveredSpec(saved: SpecRecord, delivery: { branch: string; prUrl: string; review: string }, conversationId: string, at: string): SpecRecord {
-  const hash = demoHash(`${saved.id}:past`), reviewed = builtSpec(saved, { mode: 'alone', review: delivery.review }, conversationId, at)
-  const { branch, prUrl } = delivery
+export function deliveredSpec(saved: SpecRecord, delivery: { branch: string; prUrl: string; review: string; proofs?: SeedProof[] }, conversationId: string, at: string): SpecRecord {
+  const { branch, prUrl, ...build } = delivery, hash = demoHash(`${saved.id}:past`), reviewed = builtSpec(saved, { mode: 'alone', ...build }, conversationId, at)
   return markDelivered(reviewed, { branch, prUrl, prNumber: Number(prUrl.split('/').pop()), commit: demoHash(`${saved.id}:commit`).slice(1, 8), candidateHash: hash, pullRequests: [{ repositoryId: DEMO_REPOSITORY.id, branch, prUrl }] }, at)
 }
 export const closedSpec = (delivered: SpecRecord, at: string): SpecRecord => closeSpec(delivered, at)

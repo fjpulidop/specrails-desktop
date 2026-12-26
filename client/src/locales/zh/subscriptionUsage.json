@@ -20,7 +20,7 @@
   "dataDetails": "数据详情",
   "observed": "上次成功更新：{{time}}",
   "source": "来源：{{source}}",
-  "accountWide": "包括 Specrails 之外的活动。每个时间窗口都有独立上限。",
+  "accountWide": "包括 Specrails 之外的活动。每个周期都有独立上限。",
   "details": "查看详情",
   "refreshing": "正在刷新用量…",
   "ready": "用量已更新",
@@ -30,7 +30,7 @@
     "session": "5 小时",
     "weekly": "7 天",
     "monthly": "30 天",
-    "window": "时间窗口"
+    "window": "周期"
   },
   "issues": {
     "cli-missing": "未检测到 CLI",
@@ -57,8 +57,8 @@
     "monthly": "本月消费",
     "amounts": "已消费 {{used}}，总额度 {{limit}}",
     "consumed": "已消费 {{used}}",
-    "unlimited": "无月度限额",
-    "limitUnknown": "月度限额不可用",
+    "unlimited": "无月度上限",
+    "limitUnknown": "月度上限不可用",
     "resets": "{{time}} 重置",
     "progress": "Claude 月度消费"
   },
@@ -68,6 +68,7 @@
   },
   "today": {
     "title": "今日花费",
-    "estimated": "包含未报告价格的提供商的估算值"
+    "estimated": "包含未报告价格的提供商的估算值",
+    "split": "这台电脑 {{here}}，其他电脑 {{others}}"
   }
 }

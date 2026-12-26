@@ -187,7 +187,7 @@ interface ClosedTurn {
   apiCalls: number | null
   startedAt: string
   completedAt: string
-  /** Ledger row of the turn when its id is known (background turns). */
+  /** Ledger row of the turn when its id is known (an older version gave the ones of the person random ids). */
   invocationId: string | null
 }
 
@@ -207,7 +207,7 @@ export function recordTurnCostIn(ledger: CostLedger, turn: ClosedTurn): void {
     ...(usage.cacheReadTokens !== null ? { tokens_cache_read: usage.cacheReadTokens } : {}),
     ...(usage.cacheWriteTokens !== null ? { tokens_cache_create: usage.cacheWriteTokens } : {}),
   }
-  const ownCeilingUsd = turn.provider ? estimateCostUsd(turn.provider, model, tokens, { cacheWrites: 'longest-ttl' }) : null
+  const ownCeilingUsd = turn.provider ? estimateCostUsd(turn.provider, model, tokens, { ceiling: true }) : null
   const attribution = attributeTurnCost({ reportedCostUsd: usage.costUsd, costEstimated: usage.costEstimated, ownCeilingUsd, windows })
   const carved = attribution.shares.reduce((sum, share) => sum + share.micros, 0)
   ledger.insertTurn({
@@ -375,8 +375,9 @@ function sessionClause(scope: CostScope, column = 'core_session_id'): { sql: str
 /** SQLite `datetime('now')` stamps (agent_messages) compare with ISO bounds only once normalised. */
 function messageWindow(scope: CostScope): { sql: string; args: string[] } {
   const parts: string[] = [], args: string[] = []
-  if (scope.from) { parts.push('created_at >= datetime(?)'); args.push(scope.from) }
-  if (scope.to) { parts.push('created_at <= datetime(?)'); args.push(scope.to) }
+  // Whole seconds on both sides: the newer rows have milliseconds.
+  if (scope.from) { parts.push('substr(created_at, 1, 19) >= datetime(?)'); args.push(scope.from) }
+  if (scope.to) { parts.push('substr(created_at, 1, 19) <= datetime(?)'); args.push(scope.to) }
   return { sql: parts.length ? ` AND ${parts.join(' AND ')}` : '', args }
 }
 
@@ -394,7 +395,7 @@ interface LedgerRow { id: string; total_cost_usd: number | null; finished_at: st
 
 const turnKey = (row: Pick<TurnRow, 'turn_id' | 'core_session_id'>): string => `${row.core_session_id}\u0000${row.turn_id}`
 
-/** Ledger rows of user turns carry random ids: pair each turn with the row reporting the same cost nearest in time. */
+/** Ledger rows of the user turns of an older version carry random ids: pair each turn with the row reporting the same cost nearest in time. */
 function linkInvocations(turns: TurnRow[], ledger: LedgerRow[]): Map<string, string> {
   const links = new Map<string, string>()
   const taken = new Set(turns.map((turn) => turn.invocation_id).filter((id): id is string => !!id))
@@ -430,9 +431,11 @@ function completedPlanSteps(db: DbInstance, scope: CostScope): number {
 
 function latency(db: DbInstance, scope: CostScope): CostMetrics['replyLatency'] {
   const window = messageWindow(scope)
-  const rows = db.prepare(`SELECT role, turn_origin AS origin, created_at FROM agent_messages WHERE conversation_id = ? AND role IN ('user', 'assistant')${window.sql} ORDER BY created_at, rowid`)
-    .all(scope.conversationId, ...window.args) as Array<{ role: string; origin: string | null; created_at: string }>
-  const samples = replyLatencies(rows.map((row) => ({ role: row.role, origin: row.origin, atMs: sqliteMs(row.created_at) }))).sort((a, b) => a - b)
+  // A message of the agent has the time at which it began to say it: the reply is there when its turn ends.
+  const rows = db.prepare(`SELECT role, turn_origin AS origin, COALESCE((SELECT t.completed_at FROM agent_turn_costs t WHERE t.conversation_id = agent_messages.conversation_id AND t.turn_id = agent_messages.core_turn_id), created_at) AS at
+    FROM agent_messages WHERE conversation_id = ? AND role IN ('user', 'assistant')${window.sql} ORDER BY created_at, rowid`)
+    .all(scope.conversationId, ...window.args) as Array<{ role: string; origin: string | null; at: string }>
+  const samples = replyLatencies(rows.map((row) => ({ role: row.role, origin: row.origin, atMs: sqliteMs(row.at) }))).sort((a, b) => a - b)
   return { samples: samples.length, medianMs: quantile(samples, 0.5), p90Ms: quantile(samples, 0.9) }
 }
 
