@@ -1,30 +1,48 @@
 // What the card of an Intent says, worked out from its record. Pure: no React, no network.
 
-import { activeCriteria, carefulOf, chosenOption, definingDecisions, openMarks, untouchedQuestions, type SpecCriterion, type SpecQuestion, type SpecRecord, type SpecStanding } from './spec-record'
+import { activeCriteria, carefulOf, chosenOption, definingDecisions, isAskedByThem, openMarks, untouchedQuestions, type ChoiceDid, type QuestionOption, type SpecCriterion, type SpecDecision, type SpecQuestion, type SpecRecord, type SpecStanding } from './spec-record'
 import type { IntentItem, IntentPatch } from './spec-record-api'
 
 /** `recommended`: it is not written yet. The recommended answer to that question writes it, when they choose it or agree without touching it. */
 export interface CardCriterion extends SpecCriterion { recommended?: string }
 
-/**
- * The criteria as agreeing leaves them: the ones there are, with what the recommended answers nobody has touched would
- * reword or add. The person agrees to this list, so it is the one they are shown.
- */
-export function asAgreed(record: Pick<SpecRecord, 'criteria' | 'openQuestions'>): CardCriterion[] {
-  let list: CardCriterion[] = activeCriteria(record)
-  for (const question of untouchedQuestions(record)) {
-    const option = question.options?.find((item) => item.recommended)
-    for (const [position, item] of (option?.criteria ?? []).entries()) {
-      const existing = item.id ? list.find((criterion) => criterion.id === item.id) : undefined
-      if ((item.id && !existing) || list.some((criterion) => criterion.text === item.text)) continue
-      const written = { text: item.text, ...(item.shown ? { shown: item.shown } : {}), recommended: question.question }
-      list = existing
-        ? list.map((criterion) => criterion.id === existing.id ? { ...criterion, ...written, kind: item.kind ?? criterion.kind, before: criterion.text } : criterion)
-        : [...list, { id: `${question.question}#${position}`, kind: item.kind ?? 'checkable', accepted: false, proposedBy: 'agent', ...written }]
-    }
+/** What an Intent says once it is agreed to. */
+export interface Agreed { outcome: string; seeing: string; criteria: CardCriterion[]; decisions: SpecDecision[] }
+type AgreedTo = Pick<SpecRecord, 'criteria' | 'openQuestions' | 'decisions' | 'outcome' | 'seeing'>
+/** The same with one answer more: what it takes out, says otherwise, rewords and adds. What the person asked for never goes with it. */
+function withAnswer(agreed: Agreed, question: string, option: QuestionOption): Agreed {
+  const goes = ({ id }: { id: string }): boolean => option.drop?.includes(id) ?? false
+  let criteria = agreed.criteria.filter((criterion) => !goes(criterion))
+  for (const [position, item] of (option.criteria ?? []).entries()) {
+    const existing = item.id ? criteria.find((criterion) => criterion.id === item.id) : undefined
+    if ((item.id && !existing) || criteria.some((criterion) => criterion.text === item.text)) continue
+    const written = { text: item.text, ...(item.shown ? { shown: item.shown } : {}), recommended: question }
+    criteria = existing
+      ? criteria.map((criterion) => criterion.id === existing.id ? { ...criterion, ...written, kind: item.kind ?? criterion.kind, before: criterion.text } : criterion)
+      : [...criteria, { id: `${question}#${position}`, kind: item.kind ?? 'checkable', accepted: false, proposedBy: 'agent', ...written }]
   }
-  return list
+  return { outcome: option.outcome ?? agreed.outcome, seeing: option.seeing ?? agreed.seeing, criteria, decisions: agreed.decisions.filter((decision) => !goes(decision) || isAskedByThem(decision)) }
 }
+const recommendedOf = (question: SpecQuestion): QuestionOption | undefined => question.options?.find((option) => option.recommended)
+/**
+ * The Intent as agreeing leaves it: what it says, with all that the recommended answers nobody has touched change in it.
+ * The person agrees to this, so it is what they are shown.
+ */
+export function asAgreed(record: AgreedTo): Agreed {
+  const now: Agreed = { outcome: record.outcome, seeing: record.seeing ?? '', criteria: activeCriteria(record), decisions: definingDecisions(record) }
+  return untouchedQuestions(record).reduce((agreed, question) => { const option = recommendedOf(question); return option ? withAnswer(agreed, question.question, option) : agreed }, now)
+}
+/** The question whose standing answer makes a criterion say what it says, where there is one: it is shown there, so that whoever answers sees what comes of it. */
+export const answeredIn = (record: Pick<SpecRecord, 'openQuestions'>, { id, text, recommended }: CardCriterion): string | undefined =>
+  recommended ?? record.openQuestions.filter((question) => question.wrote?.some((written) => written.id === id && written.text === text)).pop()?.question
+/** What went with the answer that stands, or would go by agreeing to the recommended one, in words. */
+export function takenOut(record: AgreedTo, question: SpecQuestion): string[] {
+  if (question.answer !== undefined || question.delegated) return goneWith(question)
+  const drop = recommendedOf(question)?.drop ?? []
+  return [...activeCriteria(record), ...definingDecisions(record).filter((decision) => !isAskedByThem(decision))].filter(({ id }) => drop.includes(id)).map(({ text }) => text)
+}
+/** What went with a choice of theirs, in words. */
+export const goneWith = ({ took }: ChoiceDid): string[] => [...took?.criteria ?? [], ...took?.decisions ?? []].map(({ was }) => was.text)
 
 /** A question, and its position in the Intent: what names it to the server. */
 export interface AskedQuestion { question: SpecQuestion; position: number }
@@ -35,7 +53,7 @@ export const isAside = (question: SpecQuestion): boolean => isBuilders(question)
 /** What agreeing settles of what was asked: everything but what is left to whoever builds it. */
 const settledByAgreeing = (record: Pick<SpecRecord, 'openQuestions'>): SpecQuestion[] => record.openQuestions.filter((question) => !isBuilders(question))
 
-const isRecommended = (question: SpecQuestion): boolean => question.options?.some((option) => option.recommended) ?? false
+const isRecommended = (question: SpecQuestion): boolean => recommendedOf(question) !== undefined
 /** How many go with their recommended answer when the person agrees without touching them. */
 export const withRecommended = (record: Pick<SpecRecord, 'openQuestions'>): number => untouchedQuestions(record).filter(isRecommended).length
 /** Nothing goes on until it is answered: nobody recommends an answer to it. */
@@ -65,15 +83,16 @@ const answerSaid = (question: SpecQuestion): string => question.delegated ? '\n'
  * something else. What was left to whoever builds it is not part of it: agreeing means the same with or without it.
  */
 export function cardParts(record: SpecRecord): CardPart[] {
+  const { outcome, seeing, criteria, decisions } = asAgreed(record)
   const single: CardPart[] = [
-    ['title', record.title.trim()], ['outcome', record.outcome.trim()], ['completes', record.completes ?? ''], ['later', (record.later ?? []).join('\n')], ['seeing', record.seeing ?? ''], ['sketch', record.sketch?.hash ?? ''], ['repositories', (record.repositoryIds ?? []).join('\n')],
+    ['title', record.title.trim()], ['outcome', outcome.trim()], ['completes', record.completes ?? ''], ['later', (record.later ?? []).join('\n')], ['seeing', seeing], ['sketch', record.sketch?.hash ?? ''], ['repositories', (record.repositoryIds ?? []).join('\n')],
     ['problem', record.problem.trim()], ['outOfScope', record.outOfScope.join('\n')], ['constraints', record.constraints.join('\n')],
   ]
   return [
     ...single.filter(([, text]) => text),
     ...settledByAgreeing(record).flatMap((question): CardPart[] => { const [asked, answer] = ofQuestion(question.question); return [[asked, [question.changes, ...(question.options ?? []).map((option) => option.text)].filter(Boolean).join('\n')], [answer, answerSaid(question)]] }),
-    ...asAgreed(record).flatMap((criterion): CardPart[] => { const [words, shown, kind] = ofCriterion(criterion.id); return [[words, criterion.text], [shown, criterion.shown ?? ''], [kind, criterion.kind]] }),
-    ...definingDecisions(record).map((decision): CardPart => [`decision:${decision.id}`, decision.text]),
+    ...criteria.flatMap((criterion): CardPart[] => { const [words, shown, kind] = ofCriterion(criterion.id); return [[words, criterion.text], [shown, criterion.shown ?? ''], [kind, criterion.kind]] }),
+    ...decisions.map((decision): CardPart => [`decision:${decision.id}`, decision.text]),
     ...carefulOf(record).map((text): CardPart => [`careful:${text}`, text]),
   ]
 }
@@ -107,7 +126,7 @@ export type TheirChange = IntentItem | IntentPatch | { repositories: string[] }
 /** The parts that say what they have just done. What an answer, or a decision turned over, leaves of the criteria is not one: they have not read it. */
 export function saidBy(item: TheirChange, before: SpecRecord, after: SpecRecord): Set<string> {
   if ('criterion' in item) return new Set(ofCriterion(item.criterion))
-  if ('text' in item) return new Set(asAgreed(after).filter((criterion) => criterion.text === item.text).flatMap(({ id }) => ofCriterion(id)))
+  if ('text' in item) return new Set(asAgreed(after).criteria.filter((criterion) => criterion.text === item.text).flatMap(({ id }) => ofCriterion(id)))
   if (!('question' in item) && !('decision' in item)) return new Set(Object.keys(item))
   const parts = new Set(['question' in item ? ofQuestion(item.asked)[1] : `decision:${item.decision}`])
   for (const record of [before, after]) {
@@ -116,21 +135,30 @@ export function saidBy(item: TheirChange, before: SpecRecord, after: SpecRecord)
   }
   return parts
 }
-/** What a change of theirs writes, by part: what they said, and the criteria that an answer, or a decision turned over, writes or leaves as they were. */
+/** What a change of theirs writes, by part: what they said, and all that an answer, or a decision turned over, writes, takes out, says otherwise or leaves as it was. */
 function writtenBy(item: TheirChange, before: SpecRecord, after: SpecRecord): Set<string> {
   const parts = saidBy(item, before, after), words = new Map<string, Set<string | undefined>>()
+  const says = (part: string, ...texts: Array<string | undefined>): void => { words.set(part, new Set([...(words.get(part) ?? []), ...texts])) }
   for (const record of [before, after]) {
     const question = 'question' in item ? record.openQuestions.find((asked) => asked.question === item.asked) : undefined
-    const decision = 'decision' in item ? record.decisions.find((each) => each.id === item.decision) : undefined
-    const wrote = [...(question?.wrote ?? decision?.turned?.wrote ?? []).map((written) => ({ id: written.id, text: written.text, before: written.before?.text })), ...asAgreed(record).filter((criterion) => question && criterion.recommended === question.question)]
-    for (const written of wrote) words.set(written.id, new Set([...(words.get(written.id) ?? []), written.text, ...(record === before ? [written.before] : [])]))
+    const { wrote = [], took }: ChoiceDid = question ?? ('decision' in item ? record.decisions.find((each) => each.id === item.decision)?.turned : undefined) ?? {}
+    for (const { id, text, before: had } of wrote) says(`criterion:${id}`, text, ...(record === before ? [had?.text] : []))
+    for (const { was } of took?.criteria ?? []) says(`criterion:${was.id}`, was.text)
+    for (const { was } of took?.decisions ?? []) says(`decision:${was.id}`, was.text)
+    for (const line of ['outcome', 'seeing'] as const) if (took?.[line]) says(line, took[line].was, took[line].is)
+    // Nobody had touched it: what its recommended answer would have changed was in front of them.
+    const option = question && untouchedQuestions(record).includes(question) ? recommendedOf(question) : undefined
+    if (!question || !option) continue
+    for (const criterion of asAgreed(record).criteria) if (criterion.recommended === question.question) says(`criterion:${criterion.id}`, criterion.text, ...(record === before ? [criterion.before] : []))
+    for (const { id, text } of [...activeCriteria(record), ...definingDecisions(record)]) if (option.drop?.includes(id)) says(`${id.startsWith('D') ? 'decision' : 'criterion'}:${id}`, text)
+    for (const line of ['outcome', 'seeing'] as const) if (option[line]) says(line, option[line], record[line])
   }
-  // A criterion that says something else by now was written by somebody else.
-  const now = new Map(asAgreed(after).map((criterion) => [criterion.id, criterion.text]))
-  for (const [id, own] of words) if (!now.has(id) || own.has(now.get(id))) for (const part of ofCriterion(id)) parts.add(part)
+  // What says something else by now was written by somebody else.
+  const now = new Map(cardParts(after))
+  for (const [part, own] of words) if (!now.has(part) || own.has(now.get(part))) for (const each of part.startsWith('criterion:') ? ofCriterion(part.slice('criterion:'.length)) : [part]) parts.add(each)
   return parts
 }
-/** What a change of theirs leaves on the card beside what they said: the criteria that an answer, or a decision turned over, writes. They have not read it, and nobody else changed it. */
+/** What a change of theirs leaves on the card beside what they said: all that an answer, or a decision turned over, changes. They have not read it, and nobody else changed it. */
 export const leftBy = (item: TheirChange, before: SpecRecord, after: SpecRecord): Set<string> => { const said = saidBy(item, before, after); return new Set([...writtenBy(item, before, after)].filter((part) => !said.has(part))) }
 /** What the person had in front, with what a change of theirs has just written, and nothing that somebody else wrote meanwhile. */
 export function withTheirs(seen: CardSays, item: TheirChange, before: SpecRecord, after: SpecRecord): CardSays {

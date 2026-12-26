@@ -1,7 +1,7 @@
 // The page the agent drew to agree on how it looks. It is somebody else's page: it is shown closed in a frame that runs
 // nothing and reaches nothing, never as part of the app's own document.
 
-import { useEffect, useReducer, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Maximize2 } from 'lucide-react'
 import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from '../../../../components/ui/dialog'
@@ -51,6 +51,38 @@ function LargePage({ html, title }: { html: string; title: string }) {
   return <div ref={holder} className="h-full"><Page html={html} title={title} className="block h-full w-full" /></div>
 }
 
+/** The page is drawn as wide as this, and shown on the card in whatever room there is. */
+const PAGE_WIDTH = 768, SHOWN_AT = 0.75
+/** How much smaller than drawn it is shown. */
+function useScale(shown: { readonly current: HTMLElement | null }): number {
+  const [scale, setScale] = useState(SHOWN_AT)
+  useLayoutEffect(() => {
+    const node = shown.current
+    if (!node || typeof ResizeObserver === 'undefined') return
+    const measure = (): void => { if (node.clientWidth) setScale(node.clientWidth / PAGE_WIDTH) }
+    const observer = new ResizeObserver(measure)
+    observer.observe(node)
+    measure()
+    return () => observer.disconnect()
+  }, [shown])
+  return scale
+}
+/** A page seen through a button that opens it large. What scrolls or is pressed in it is there, not here. */
+function SmallPage({ html, title, onOpen }: { html: string | undefined; title: string; onOpen: () => void }) {
+  const { t } = useTranslation('specPanel')
+  const shown = useRef<HTMLButtonElement>(null), scale = useScale(shown)
+  return (
+    <button ref={shown} type="button" disabled={html === undefined} onClick={onOpen} aria-label={`${title}. ${t('card.sketchLarge')}`} data-testid="spec-intent-sketch-open"
+      // As large as it can be read, and never so high that what is asked under it is out of sight.
+      className="group relative block aspect-[8/5] w-[min(100%,36rem,64vh)] overflow-hidden rounded-control border border-border transition-colors enabled:hover:border-foreground/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
+      {html !== undefined && <>
+        <span aria-hidden className="pointer-events-none absolute left-0 top-0 block h-[480px] w-[768px] origin-top-left" style={{ transform: `scale(${scale})` }}><Page html={html} title={title} tabIndex={-1} className="h-full w-full" /></span>
+        <span aria-hidden className="absolute bottom-1.5 right-1.5 grid h-6 w-6 place-items-center rounded-control bg-popover text-foreground shadow-1"><Maximize2 className="h-3.5 w-3.5" /></span>
+      </>}
+    </button>
+  )
+}
+
 /** How it will look, when that is part of what they agree to: it is never folded. */
 export function CardSketch({ projectId, specId, sketch, fresh }: { projectId: string; specId: number; sketch: NonNullable<SpecRecord['sketch']>; fresh?: FreshParts }) {
   const { t } = useTranslation('specPanel')
@@ -64,16 +96,7 @@ export function CardSketch({ projectId, specId, sketch, fresh }: { projectId: st
           <span className="min-w-0 break-words">{t('card.sketchUnread')}</span>
           <button type="button" onClick={again} data-testid="spec-intent-sketch-again" className={cn(QUIET, '-mx-1.5 text-foreground')}>{t('card.retry')}</button>
         </p>
-      ) : (
-        /* Drawn at a third of its size: what is inside is read large, not here. */
-        <button type="button" disabled={html === undefined} onClick={() => { fresh?.see('sketch'); setLarge(true) }} aria-label={`${title}. ${t('card.sketchLarge')}`} data-testid="spec-intent-sketch-open"
-          className="group relative block h-[160px] w-[256px] max-w-full overflow-hidden rounded-control border border-border transition-colors enabled:hover:border-foreground/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
-          {html !== undefined && <>
-            <span aria-hidden className="pointer-events-none absolute left-0 top-0 block h-[480px] w-[768px] origin-top-left scale-[0.3334]"><Page html={html} title={title} tabIndex={-1} className="h-full w-full" /></span>
-            <span aria-hidden className="absolute bottom-1.5 right-1.5 grid h-6 w-6 place-items-center rounded-control bg-popover text-foreground shadow-1"><Maximize2 className="h-3.5 w-3.5" /></span>
-          </>}
-        </button>
-      )}
+      ) : <SmallPage html={html} title={title} onOpen={() => { fresh?.see('sketch'); setLarge(true) }} />}
       <figcaption className="mt-1 max-w-[75ch] break-words text-caption text-muted-foreground">{title}{is && <>{GAP}<FreshMark fresh={is} /></>}</figcaption>
       {typeof html === 'string' && (
         <Dialog open={large} onOpenChange={setLarge}>

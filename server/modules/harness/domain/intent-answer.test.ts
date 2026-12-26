@@ -9,16 +9,28 @@ const said = (intent: Partial<AnsweredIntent>): string => intentAnswer([{ id: 12
 
 describe('what an agent is answered when it presents an Intent', () => {
   it('is how it stands and the one thing that is next', () => {
-    expect(said({ created: true, numbers: 'Its criteria are C1–C3, in the order you sent them.' })).toBe('Spec 12: the user has its card. Its criteria are C1–C3, in the order you sent them.\nRead and ready. Your next message is the last of this turn: say in it what you found, in two or three lines, and announce nothing. The card is open over it, so what you would still ask the user goes on the card first, with keep: true.')
+    expect(said({ created: true, drawn: true, numbers: 'Its criteria are C1–C3, in the order you sent them.' })).toBe('Spec 12: the user has its card. Its criteria are C1–C3, in the order you sent them.\nRead and ready. Your next message is the last of this turn: say in it what you found, in two or three lines, and announce nothing. The card is open over it, so what you would still ask the user goes on the card first, with keep: true.')
     expect(said({ next: 'asks' })).toBe('Spec 12: corrected.\nRead. The user has its questions in front. Your next message is the last of this turn: say in it what you found, in two or three lines, and announce nothing. Do not ask them again.')
     expect(said({ next: 'not-looked' })).toContain('open the project, then send found')
     expect(said({ next: 'failed', detail: 'The limit is used up.' })).toContain('It is stored, but it could not be read (The limit is used up.).')
     expect(said({ next: 'incomplete', missing: ['It has no title.'] })).toBe('Spec 12: corrected.\nMissing: It has no title.\nSend what is missing with keep: true.')
   })
+  it('asks for the drawing nobody asked for once its card is up, and only then', () => {
+    const DRAW = 'If it changes the shape of a screen, or the way through several, send its sketch now, with keep: true and saying nothing before it.'
+    for (const next of ['done', 'asks', 'late', 'failed'] as const) {
+      expect(said({ created: true, next })).toContain(`${DRAW} Then your next message is the last of this turn`)
+      for (const other of [{ created: true, drawn: true }, {}]) expect(said({ ...other, next })).not.toContain('sketch')
+    }
+    // With something to settle it goes in that call, and a yes they gave does not wait for it.
+    expect(said({ created: true, next: 'settle', marks: [mark] })).not.toContain(DRAW)
+    expect(said({ created: true, said: true })).toContain(`tell them what you decided since. If not, if it changes the shape of a screen`)
+  })
   it('gives the marks with what each is about, and how they are settled', () => {
     const text = said({ next: 'settle', marks: [mark, { id: 'M2', about: 'coverage', text: 'Nobody in the list.', suggestion: 'With nobody, it has the header.' }, { id: 'M3', about: 'question', text: 'Who may export?', who: 'person' }] })
     expect(text).toContain('- M1 (C2): Which rows? Instead: "It has a row for each customer."\n- M2 (missing): Nobody in the list. Add: "With nobody, it has the header."\n- M3 (a question, only the user can answer it): Who may export?')
     expect(text).toMatch(/Settle all of it in one more call, saying nothing of it: it is not for the user\. .*answers: \["M1"\]/)
+    // The answers that the reader sees to one that is theirs come with it.
+    expect(said({ next: 'settle', marks: [{ id: 'M4', about: 'question', text: 'Who may export?', who: 'person', options: ['Only the owner', 'Everybody'] }] })).toContain('- M4 (a question, only the user can answer it): Who may export? Answers to give them: "Only the owner" / "Everybody".')
   })
   it('says what they did on the card meanwhile, what was left out, and that their words were their yes only if they were', () => {
     expect(said({ meanwhile: 'They took out C2.', left: ['There is no mark M9.'] })).toContain('On the card meanwhile: They took out C2. That stays as they have it.\nThere is no mark M9.')

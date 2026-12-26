@@ -190,8 +190,8 @@ export interface MissionFacts {
   networkWait?: { mode: 'auto' | 'retry_once' | 'manual'; paused: boolean; since: string; deadline: string; nextProbeAt: string | null; provider: string; queued: number } | null
   /** It is of a project: what is added while it works reaches the turn that runs (agent-chat-router.ts, `takesWhatIsAdded`). */
   inProject?: boolean
-  /** The Spec the mission defines or builds (`specrails_specs(record)` reads it), when it has one. */
-  spec?: { ref: Ref; state: string } | null
+  /** The Spec the mission defines or builds (`specrails_specs(record)` reads it), when it has one. `mission`: the other one it goes on in. */
+  spec?: { ref: Ref; state: string; mission?: Ref } | null
   /** Another of the person's computers has it (agents/runtime/mission-home.ts): here it is only read, until it is continued here. */
   elsewhere?: { computer: string; workingSince: string | null; coming: boolean } | null
 }

@@ -238,17 +238,21 @@ async function readMission(ctx: V2CallContext, id: string): Promise<MissionRead>
   return missionRead(record(await apiCall(ctx, 'GET', `${AGENT}/${enc(id)}${RECENT_SUBAGENTS}`)))
 }
 
-/** The Spec a mission defines, has saved or builds (`GET /conversations/:id/spec`); null when it has none. */
-interface MissionSpec { ref: Ref; id: number; state: string; summary: Row }
+/**
+ * The Spec a mission defines, has saved or builds (`GET /conversations/:id/spec`); null when it has none.
+ * `mission`: the one it goes on in, when that is another: it was defined here, and that one took it up or builds it.
+ */
+interface MissionSpec { ref: Ref; id: number; state: string; mission?: Ref; summary: Row }
 
 async function missionSpec(ctx: V2CallContext, row: ProjectRow | null, id: string): Promise<MissionSpec | null> {
   if (!row) return null
   try {
     const body = record(await apiCall(ctx, 'GET', `/projects/${enc(row.id)}/conversations/${enc(id)}/spec`))
-    const specId = Number(body.id)
-    return Number.isSafeInteger(specId) ? { ref: formatRef('spec', specId, row.slug), id: specId, state: String(body.state ?? ''), summary: record(body.summary) } : null
+    const specId = Number(body.id), summary = record(body.summary), goesOnIn = str(summary.conversationId)
+    return Number.isSafeInteger(specId) ? { ref: formatRef('spec', specId, row.slug), id: specId, state: String(body.state ?? ''), ...(goesOnIn && goesOnIn !== id ? { mission: missionRef(goesOnIn) } : {}), summary } : null
   } catch { return null }
 }
+const whatSpec = ({ ref, state, mission }: MissionSpec): Pick<MissionSpec, 'ref' | 'state' | 'mission'> => ({ ref, state, ...(mission ? { mission } : {}) })
 
 /** The computer that has it, when it is not this one: its name, since when its agent works there while that computer is being seen, or that it is on its way here. */
 function elsewhereOf(ctx: V2CallContext, conversation: Row): NonNullable<MissionFacts['elsewhere']> | null {
@@ -265,7 +269,7 @@ function missionState(ctx: V2CallContext, id: string, read: MissionRead, cards: 
   return ctx.v2.state(projectMissionState({
     ref: missionRef(id), conversationId: id, updatedAt: String(read.conversation.updated_at ?? ''), archived: Boolean(read.conversation.archivedAt),
     busy: read.live.isStreaming === true, agentTurn: agentTurnOf(read), deliveryHold: deliveryHoldOf(read), networkWait: networkWaitOf(read), queued: read.pending.length, cards, limitContinueAt: read.limitContinueAt,
-    limit: openLimit(read.messages), spec: spec ? { ref: spec.ref, state: spec.state } : null, elsewhere: elsewhereOf(ctx, read.conversation), inProject: !!read.conversation.pinned_project_id,
+    limit: openLimit(read.messages), spec: spec ? whatSpec(spec) : null, elsewhere: elsewhereOf(ctx, read.conversation), inProject: !!read.conversation.pinned_project_id,
   }))
 }
 
@@ -858,7 +862,7 @@ async function getMission(ctx: V2CallContext, args: Row): Promise<unknown> {
     messages: saidCount(read),
     ...(lastReply ? { lastReply: { id: lastReply.id, at: minute(lastReply.created_at), text: neutralize(clip(lastReply.content, sections.includes('messages') ? 600 : 800)) } } : {}),
     ...(pendingCards.length ? { pendingCards: pendingCards.map(brief) } : {}),
-    ...(spec ? { spec: { ref: spec.ref, state: spec.state } } : {}),
+    ...(spec ? { spec: whatSpec(spec) } : {}),
     ...(read.limitContinueAt ? { limitContinueAt: read.limitContinueAt } : {}),
     ...(supervisor ? { supervisor } : {}),
     ...(planReminder ? { planReminder } : {}),
@@ -876,7 +880,7 @@ async function getMission(ctx: V2CallContext, args: Row): Promise<unknown> {
   if (sections.includes('queue')) { data.queue = read.pending.map((item) => ({ queueId: item.queueId, automatic: automaticTurnOf({ role: 'user', context_refs: item.contextRefs }), text: neutralize(clip(String(item.text ?? ''), 600)), mode: item.deliveryMode, ...(item.surface ? { surface: item.surface } : {}), at: minute(item.timestamp) })); marks.push('/data/queue/*/text') }
   if (sections.includes('cards')) { data.cards = cards.slice(-20).map((card) => ({ ...brief(card), at: minute(card.at), data: card.data })); marks.push('/data/cards/*/data') }
   if (sections.includes('links')) data.links = linksOf(cards, row?.slug ?? null, spec?.id)
-  if (sections.includes('spec') && spec) { data.spec = { ref: spec.ref, state: spec.state, ...spec.summary }; marks.push('/data/spec/title', '/data/spec/stop/reason', '/data/spec/missing') }
+  if (sections.includes('spec') && spec) { data.spec = { ...spec.summary, ...whatSpec(spec) }; marks.push('/data/spec/title', '/data/spec/stop/reason', '/data/spec/missing') }
   if (sections.includes('subagents')) {
     const subs = rows(record(read.session).subagents)
     data.subagents = subs.slice(-25).map(subagentView)

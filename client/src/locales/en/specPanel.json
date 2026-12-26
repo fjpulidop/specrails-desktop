@@ -48,6 +48,7 @@
     "labelIntent": "Intent",
     "branchLabel": "Spec branch",
     "intentEmpty": "Defining the Intent",
+    "wentOn": "Goes on in another mission",
     "building": "Building it with you",
     "task": {
       "amendment": "The agent asks to amend a criterion",
@@ -83,6 +84,7 @@
       "looking": "Looking at the project",
       "reading": "Auto Check is reading it with fresh eyes",
       "settling": "Auto Check: the agent is settling what came up",
+      "writingIn": "The agent is writing in what your choice changes",
       "ready": "Ready. Auto Check has read it",
       "asks_one": "One question waits for you",
       "asks_other": "{{count}} questions wait for you",
@@ -123,7 +125,12 @@
     "before": "It used to say: {{text}}",
     "renamed": "It used to be called: {{text}}",
     "fromRecommended": "From the recommended answer",
+    "takesOut": "This takes out: {{text}}",
+    "takesOutMany_one": "This takes out {{count}} thing",
+    "takesOutMany_other": "This takes out {{count}} things",
     "decisions": "What I will do if you say nothing",
+    "mine_one": "{{count}} decision of mine",
+    "mine_other": "{{count}} decisions of mine",
     "why": "Why",
     "instead": "Instead: {{text}}",
     "insteadOf": "What you want instead of: {{text}}",
@@ -133,6 +140,13 @@
     "back": "Leave it as it was",
     "decidedLater": "I will decide it as I build",
     "seeing": "How you will see it: {{how}}",
+    "later": "What comes after it",
+    "base": {
+      "behind_one": "Your folder is {{count}} commit behind {{ref}}. This is defined, and will be built, on what {{ref}} has now.",
+      "behind_other": "Your folder is {{count}} commits behind {{ref}}. This is defined, and will be built, on what {{ref}} has now.",
+      "ahead_one": "Your folder has {{count}} commit that is not in {{ref}}: a build starts without it.",
+      "ahead_other": "Your folder has {{count}} commits that are not in {{ref}}: a build starts without them."
+    },
     "sketch": "A sketch",
     "sketchLarge": "See it larger",
     "sketchUnread": "There is a sketch of how it will look, and it could not be shown",
@@ -178,6 +192,7 @@
     "unplaced": {
       "title": "You wrote this, and what it was about has gone",
       "late": "You wrote this, and it is not part of the Spec",
+      "where": "What you were writing is above: what it was about has gone",
       "send": "Send it to the agent",
       "message": "Put it in your message",
       "drop": "Throw it away"
@@ -187,11 +202,19 @@
       "alone": "Leave it to build alone",
       "save": "Just save it",
       "plan": "Build the plan",
+      "inTurn": "Build it in its turn",
       "whenRead": "As soon as it is read",
+      "whenAnswered": "As soon as you answer",
       "whileWriting": "It waits for you to finish writing. Press again if you think better of it",
       "kept": "Press again if you think better of it",
-      "recommended_one": "With the recommended answer to one question",
-      "recommended_other": "With the recommended answer to {{count}} questions"
+      "given": "You have said yes already: answer this and it goes on. Press again if you think better of it",
+      "recommended_one": "With one recommended answer",
+      "recommended_other": "With {{count}} recommended answers"
+    },
+    "ways": {
+      "live": "With you: the agent asks you whatever comes up, and delivers when you say so.",
+      "alone": "On a rail: the agent decides whatever comes up, writes down why, and delivers on its own.",
+      "plan": "It starts with step {{step}}, here with you. The others follow on their own."
     },
     "off": {
       "autoCheck": "Auto Check is on it, and saves it when it ends",
@@ -233,10 +256,17 @@
     },
     "step": {
       "name": "Step {{step}}",
-      "criteria_one": "{{count}} criterion",
-      "criteria_other": "{{count}} criteria",
-      "waits": "Its last criteria are written later: {{text}}"
-    }
+      "waits": "Its last criteria are written later: {{text}}",
+      "later_one": "{{count}} question about a later step",
+      "later_other": "{{count}} questions about later steps",
+      "laterWait_one": "it can wait",
+      "laterWait_other": "they can wait",
+      "laterGo_one": "it goes with the recommended answer",
+      "laterGo_other": "they go with the recommended answer",
+      "laterFirst_one": "Left alone, it goes with that answer too. Press again to go on",
+      "laterFirst_other": "Left alone, it goes with those answers too. Press again to go on"
+    },
+    "wentOn": "This Intent goes on in another mission: read it, change it and agree to it there."
   },
   "autoCheck": {
     "explain": "It takes the recommended answers, settles what the reader marks and saves the Spec. If something only you can answer is left, it stops and asks you.",

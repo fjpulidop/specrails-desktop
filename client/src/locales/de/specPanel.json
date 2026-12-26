@@ -48,6 +48,7 @@
     "labelIntent": "Intent",
     "branchLabel": "Spec-Branch",
     "intentEmpty": "Intent wird definiert",
+    "wentOn": "Geht in einer anderen Mission weiter",
     "building": "Wird mit dir gebaut",
     "task": {
       "amendment": "Der Agent möchte die Kriterien ändern",
@@ -83,6 +84,7 @@
       "looking": "Der Agent sieht sich das Projekt an",
       "reading": "Auto Check liest ihn mit frischem Blick",
       "settling": "Auto Check: Der Agent klärt, was aufgefallen ist",
+      "writingIn": "Der Agent schreibt ein, was sich mit deiner Wahl ändert",
       "ready": "Bereit. Auto Check hat ihn gelesen",
       "asks_one": "Eine Frage wartet auf dich",
       "asks_other": "{{count}} Fragen warten auf dich",
@@ -123,7 +125,12 @@
     "before": "Vorher stand da: {{text}}",
     "renamed": "Vorher hieß er: {{text}}",
     "fromRecommended": "Aus der empfohlenen Antwort",
+    "takesOut": "Damit fällt weg: {{text}}",
+    "takesOutMany_one": "Damit fällt {{count}} Sache weg",
+    "takesOutMany_other": "Damit fallen {{count}} Dinge weg",
     "decisions": "Das mache ich, wenn du nichts sagst",
+    "mine_one": "{{count}} Entscheidung von mir",
+    "mine_other": "{{count}} Entscheidungen von mir",
     "why": "Warum",
     "instead": "Stattdessen: {{text}}",
     "insteadOf": "Was du willst statt: {{text}}",
@@ -133,6 +140,13 @@
     "back": "So lassen, wie es war",
     "decidedLater": "Das entscheide ich beim Bauen",
     "seeing": "So wirst du es sehen: {{how}}",
+    "later": "Was danach kommt",
+    "base": {
+      "behind_one": "Dein Ordner liegt {{count}} Commit hinter {{ref}}. Definiert und gebaut wird auf dem, was jetzt in {{ref}} ist.",
+      "behind_other": "Dein Ordner liegt {{count}} Commits hinter {{ref}}. Definiert und gebaut wird auf dem, was jetzt in {{ref}} ist.",
+      "ahead_one": "Dein Ordner hat {{count}} Commit, der nicht in {{ref}} ist: Gebaut wird ohne ihn.",
+      "ahead_other": "Dein Ordner hat {{count}} Commits, die nicht in {{ref}} sind: Gebaut wird ohne sie."
+    },
     "sketch": "Eine Skizze",
     "sketchLarge": "Groß ansehen",
     "sketchUnread": "Es gibt eine Skizze, wie es aussehen wird, sie ließ sich aber nicht anzeigen",
@@ -178,6 +192,7 @@
     "unplaced": {
       "title": "Das hast du geschrieben, aber worum es ging, gibt es nicht mehr",
       "late": "Das hast du geschrieben, es gehört aber nicht zur Spec",
+      "where": "Was du geschrieben hast, steht weiter oben: Worum es ging, gibt es nicht mehr",
       "send": "An den Agenten schicken",
       "message": "In deine Nachricht übernehmen",
       "drop": "Verwerfen"
@@ -187,11 +202,19 @@
       "alone": "Allein bauen lassen",
       "save": "Nur speichern",
       "plan": "Den Plan bauen",
+      "inTurn": "Bauen, wenn er an der Reihe ist",
       "whenRead": "Sobald er gelesen ist",
+      "whenAnswered": "Sobald du geantwortet hast",
       "whileWriting": "Es wartet, bis du fertig geschrieben hast. Drück noch einmal, wenn du es dir anders überlegst",
       "kept": "Drück noch einmal, wenn du es dir anders überlegst",
-      "recommended_one": "Mit der empfohlenen Antwort auf eine Frage",
-      "recommended_other": "Mit der empfohlenen Antwort auf {{count}} Fragen"
+      "given": "Du hast schon Ja gesagt: Beantworte das, und es geht weiter. Drück noch einmal, wenn du es dir anders überlegst",
+      "recommended_one": "Mit einer empfohlenen Antwort",
+      "recommended_other": "Mit {{count}} empfohlenen Antworten"
+    },
+    "ways": {
+      "live": "Mit dir: Der Agent fragt dich, was sich unterwegs ergibt, und liefert, wenn du es sagst.",
+      "alone": "Auf einem Rail: Der Agent entscheidet unterwegs selbst, schreibt auf, warum, und liefert von allein.",
+      "plan": "Es beginnt mit Schritt {{step}}, hier mit dir. Die anderen folgen von allein."
     },
     "off": {
       "autoCheck": "Auto Check ist dran: Am Ende speichert er ihn",
@@ -233,10 +256,17 @@
     },
     "step": {
       "name": "Schritt {{step}}",
-      "criteria_one": "{{count}} Kriterium",
-      "criteria_other": "{{count}} Kriterien",
-      "waits": "Die letzten Kriterien werden später geschrieben: {{text}}"
-    }
+      "waits": "Die letzten Kriterien werden später geschrieben: {{text}}",
+      "later_one": "{{count}} Frage zu einem späteren Schritt",
+      "later_other": "{{count}} Fragen zu späteren Schritten",
+      "laterWait_one": "sie kann warten",
+      "laterWait_other": "sie können warten",
+      "laterGo_one": "sie geht mit der empfohlenen Antwort",
+      "laterGo_other": "sie gehen mit der empfohlenen Antwort",
+      "laterFirst_one": "Allein gebaut, gilt auch diese Antwort. Drück noch einmal, um weiterzumachen",
+      "laterFirst_other": "Allein gebaut, gelten auch diese Antworten. Drück noch einmal, um weiterzumachen"
+    },
+    "wentOn": "Dieser Intent geht in einer anderen Mission weiter: Dort liest du ihn, änderst ihn und stimmst zu."
   },
   "autoCheck": {
     "explain": "Er übernimmt die empfohlenen Antworten, klärt, was der Leser anmerkt, und speichert den Intent. Bleibt etwas, das nur du beantworten kannst, hält er an und fragt dich.",

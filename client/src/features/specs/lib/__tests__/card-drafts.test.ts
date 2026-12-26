@@ -23,6 +23,11 @@ describe('what a field says, and the change that writes it', () => {
     expect([valueOf(field, record), changeOf(field, 'New', record)]).toEqual([says, change])
   })
 
+  it('is the outcome they have in front, that the recommended answer changes: what it said before is something else', () => {
+    const changed = intentRecord({ openQuestions: [archived({ options: [{ text: 'Only what is in the list', recommended: true, outcome: 'It has what you see.' }, { text: 'All of them' }] })] })
+    expect(valueOf('outcome', changed)).toBe('It has what you see.')
+  })
+
   it('has no change once what it is about is not there, or it is not an Intent', () => {
     const fields = [fieldOf.criterion('C9'), fieldOf.shown('C9'), fieldOf.instead('D9'), fieldOf.answer('Where from?')]
     expect(fields.map((field) => changeOf(field, 'New', record))).toEqual([null, null, null, null])

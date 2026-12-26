@@ -48,6 +48,7 @@
     "labelIntent": "Intent",
     "branchLabel": "Branch da Spec",
     "intentEmpty": "A definir o Intent",
+    "wentOn": "Continua noutra missão",
     "building": "A construí-la consigo",
     "task": {
       "amendment": "O agente pede para emendar um critério",
@@ -83,6 +84,7 @@
       "looking": "O agente está a ver o projeto",
       "reading": "O Auto Check está a lê-lo com olhos novos",
       "settling": "Auto Check: o agente está a resolver o que surgiu",
+      "writingIn": "O agente está a escrever o que muda com a sua escolha",
       "ready": "Pronto. O Auto Check já o leu",
       "asks_one": "Uma pergunta espera por si",
       "asks_other": "{{count}} perguntas esperam por si",
@@ -123,7 +125,12 @@
     "before": "Antes dizia: {{text}}",
     "renamed": "Antes chamava-se: {{text}}",
     "fromRecommended": "Pela resposta recomendada",
+    "takesOut": "Com isto sai: {{text}}",
+    "takesOutMany_one": "Com isto sai {{count}} coisa",
+    "takesOutMany_other": "Com isto saem {{count}} coisas",
     "decisions": "O que farei se não disser nada",
+    "mine_one": "{{count}} decisão minha",
+    "mine_other": "{{count}} decisões minhas",
     "why": "Porquê",
     "instead": "Em vez disso: {{text}}",
     "insteadOf": "O que quer em vez de: {{text}}",
@@ -133,6 +140,13 @@
     "back": "Deixar como estava",
     "decidedLater": "Decido-o ao construir",
     "seeing": "Como o vai ver: {{how}}",
+    "later": "O que vem depois",
+    "base": {
+      "behind_one": "A sua pasta está {{count}} commit atrás de {{ref}}. Isto foi definido, e será construído, sobre o que {{ref}} tem agora.",
+      "behind_other": "A sua pasta está {{count}} commits atrás de {{ref}}. Isto foi definido, e será construído, sobre o que {{ref}} tem agora.",
+      "ahead_one": "A sua pasta tem {{count}} commit que não está em {{ref}}: a construção parte sem ele.",
+      "ahead_other": "A sua pasta tem {{count}} commits que não estão em {{ref}}: a construção parte sem eles."
+    },
     "sketch": "Um esboço",
     "sketchLarge": "Ver em grande",
     "sketchUnread": "Há um esboço de como vai ficar, mas não foi possível mostrá-lo",
@@ -178,6 +192,7 @@
     "unplaced": {
       "title": "Escreveu isto, mas aquilo de que falava já não existe",
       "late": "Escreveu isto, e não faz parte da Spec",
+      "where": "O que escrevia está mais acima: aquilo de que falava já não existe",
       "send": "Enviar ao agente",
       "message": "Pôr na sua mensagem",
       "drop": "Descartar"
@@ -187,11 +202,19 @@
       "alone": "Que se construa sozinho",
       "save": "Só guardar",
       "plan": "Construir o plano",
+      "inTurn": "Construir quando chegar a sua vez",
       "whenRead": "Assim que for lido",
+      "whenAnswered": "Assim que responder",
       "whileWriting": "Espera que acabe de escrever. Prima de novo se mudar de ideias",
       "kept": "Prima de novo se mudar de ideias",
-      "recommended_one": "Com a resposta recomendada a uma pergunta",
-      "recommended_other": "Com a resposta recomendada a {{count}} perguntas"
+      "given": "Já disse que sim: responda a isto e continua. Prima de novo se mudar de ideias",
+      "recommended_one": "Com uma resposta recomendada",
+      "recommended_other": "Com {{count}} respostas recomendadas"
+    },
+    "ways": {
+      "live": "Consigo: o agente pergunta-lhe o que surgir e entrega quando o disser.",
+      "alone": "Num rail: o agente decide o que surgir, deixa escrito porquê e entrega sozinho.",
+      "plan": "Começa pelo passo {{step}}, aqui consigo. Os outros seguem sozinhos."
     },
     "off": {
       "autoCheck": "O Auto Check está a tratar dele: guarda-o quando terminar",
@@ -233,10 +256,17 @@
     },
     "step": {
       "name": "Passo {{step}}",
-      "criteria_one": "{{count}} critério",
-      "criteria_other": "{{count}} critérios",
-      "waits": "Os últimos critérios escrevem-se mais tarde: {{text}}"
-    }
+      "waits": "Os últimos critérios escrevem-se mais tarde: {{text}}",
+      "later_one": "{{count}} pergunta sobre um passo seguinte",
+      "later_other": "{{count}} perguntas sobre passos seguintes",
+      "laterWait_one": "pode esperar",
+      "laterWait_other": "podem esperar",
+      "laterGo_one": "vai com a resposta recomendada",
+      "laterGo_other": "vão com a resposta recomendada",
+      "laterFirst_one": "Construído sozinho, vai também com essa resposta. Prima de novo para continuar",
+      "laterFirst_other": "Construído sozinho, vai também com essas respostas. Prima de novo para continuar"
+    },
+    "wentOn": "Este Intent continua noutra missão: leia-o, altere-o e dê o seu sim lá."
   },
   "autoCheck": {
     "explain": "Usa as respostas recomendadas, resolve o que o leitor assinala e guarda o Intent. Se ficar algo que só a si cabe decidir, detém-se e pergunta-lhe.",

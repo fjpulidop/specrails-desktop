@@ -11,12 +11,14 @@ import { cloudStore } from '../../../../cloud-profiles/lib/cloud-store'
 import { useSpecChains, useSpecChainsSync } from '../../../hooks/useSpecChains'
 import { agreementStore } from '../../../lib/agreement-store'
 import { specStandingStore } from '../../../lib/spec-standing-store'
-import type { IntentView, ReaderMark, SpecRecord } from '../../../lib/spec-record'
+import { specSummariesStore } from '../../../lib/spec-summaries-store'
+import { intentGaps, type AgreedNext, type PlanView, type ReaderMark, type SpecRecord } from '../../../lib/spec-record'
+import { unanswered } from '../../../lib/intent-card'
 import { begin, end, leave, note, person, press, reading, settled, typeIn, wait } from '../../intent-card/__tests__/card-harness'
 import { fakeSocket } from '../../intent-card/__tests__/fake-socket'
 import { archived, intentRecord, intentStanding, separator } from '../../intent-card/__tests__/intent-fixtures'
 import { KeptAgreements } from '../../intent-card/KeptAgreements'
-import { specRecord, standingOf } from '../../spec-panel/__tests__/spec-panel-fixtures'
+import { specRecord, standingOf, summaryOf } from '../../spec-panel/__tests__/spec-panel-fixtures'
 import { PlanPanel } from '../PlanPanel'
 import { planHost, type PlanHost } from './chain-fixtures'
 
@@ -41,16 +43,18 @@ function Window() {
   const [chain] = useSpecChains('p1')
   return <><KeptAgreements />{chain && <PlanPanel projectId="p1" chain={chain} conversationId="conv-1" />}</>
 }
-async function plan(records: SpecRecord[], view: Partial<IntentView> = {}, answer?: Parameters<typeof planHost>[2], over?: Parameters<typeof planHost>[3]): Promise<PlanHost> {
-  const host = planHost(records.map((record) => record.state === 'intent' ? intentStanding(record, view.stage ? { stage: view.stage } : {}) : standingOf(record)), view, answer, over)
+/** How each step stands in a plan that stands like this: one that asks nothing, or lacks nothing, does not wait for it. */
+const stepOf = (record: SpecRecord, stage: PlanView['stage'] = 'ready') => intentStanding(record, { stage: (stage === 'asks' && !unanswered(record)) || (stage === 'incomplete' && !intentGaps(record, 1).length) ? 'ready' : stage })
+async function plan(records: SpecRecord[], view: Partial<PlanView> = {}, answer?: Parameters<typeof planHost>[2], over?: Parameters<typeof planHost>[3]): Promise<PlanHost> {
+  const host = planHost(records.map((record) => record.state === 'intent' ? stepOf(record, view.stage) : standingOf(record)), view, answer, over)
   render(<Window />)
   await waitFor(() => expect(screen.getAllByTestId('plan-step').filter((step) => step.hasAttribute('data-stage') || step.hasAttribute('data-spec-state'))).toHaveLength(records.length))
   return host
 }
 /** The host says that the plan, and every step of it, changed. */
-async function becomes(host: PlanHost, records: SpecRecord[], view: Partial<IntentView>): Promise<void> {
+async function becomes(host: PlanHost, records: SpecRecord[], view: Partial<PlanView>): Promise<void> {
   host.view = { ...host.view, ...view }
-  host.specs = records.map((record) => intentStanding(record, { stage: host.view.stage }))
+  host.specs = records.map((record) => stepOf(record, host.view.stage))
   for (const { record, summary } of host.specs) fakeSocket.send({ type: 'spec_record_updated', projectId: 'p1', ticketId: record.id, summary })
   fakeSocket.send({ type: 'spec_chain_updated', projectId: 'p1', chainId: 'K1', chain: host.chain() })
   await settled()
@@ -69,38 +73,94 @@ const moveUp = async (id: number): Promise<void> => { press(`chain-member-more-$
 const accepts: NonNullable<Parameters<typeof planHost>[2]> = (call, host) => {
   if (call.path === '/spec-chains/K1/undo' && (call.body as { waiting?: true }).waiting) { host.over = { ...host.over, kept: null }; return { body: { chain: host.chain() } } }
   if (call.path !== '/spec-chains/K1/agree') return undefined
-  const { then } = call.body as { then: 'alone' | 'save' }
+  const { then } = call.body as { then: AgreedNext }
   if (['checking', 'unread'].includes(host.view.stage)) { host.over = { ...host.over, kept: { then } }; return { body: { chain: host.chain(), kept: { then } } } }
   agree(host, then)
   return { body: { chain: host.chain() } }
 }
-function agree(host: PlanHost, then: 'alone' | 'save'): void {
-  const goes = then === 'alone'
-  host.specs = host.specs.map(({ record }, index) => standingOf(goes && index === 0 ? { ...record, state: 'building', mode: 'alone', conversationId: 'conv-9' } : { ...record, state: 'saved' }))
+/** Built with them, only its first step starts, in their conversation; a later one that asks something nobody can answer for them stays as it is. */
+function agree(host: PlanHost, then: AgreedNext): void {
+  const goes = then !== 'save'
+  host.specs = host.specs.map((standing, index) => {
+    const { record } = standing
+    if (goes && index === 0) return standingOf({ ...record, state: 'building', mode: then, conversationId: then === 'live' ? 'conv-1' : 'conv-9' })
+    return then === 'live' && unanswered(record) ? standing : standingOf({ ...record, state: 'saved' })
+  })
   host.over = goes ? { state: 'running', standing: 'working', current: host.specs[0]!.record.id } : {}
 }
 /** It has been read and says the same: the host goes on with the yes it kept. */
 async function goesOn(host: PlanHost): Promise<void> {
   const kept = host.over.kept
   expect(kept).toBeTruthy()
-  agree(host, kept!.then as 'alone' | 'save')
+  agree(host, kept!.then)
   for (const { record, summary } of host.specs) fakeSocket.send({ type: 'spec_record_updated', projectId: 'p1', ticketId: record.id, summary })
   fakeSocket.send({ type: 'spec_chain_updated', projectId: 'p1', chainId: 'K1', chain: host.chain() })
   await settled()
 }
 
+/** The ones in front of them, in order. */
+const questions = (): Array<string | undefined> => screen.queryAllByTestId('spec-intent-question').map((item) => words(item.querySelector('p')))
+/** How much there is to read before they press, buttons included, as a person counts it: the numbers in the margins are not words. */
+function wordsInFront(): number {
+  const read: string[] = [], card = screen.getByTestId('spec-plan-card')
+  const walk = document.createTreeWalker(card, NodeFilter.SHOW_TEXT)
+  while (walk.nextNode()) if (!walk.currentNode.parentElement!.closest('.num')) read.push(walk.currentNode.textContent!)
+  return [...read, ...[...card.querySelectorAll('textarea')].map((field) => field.value)].join(' ').split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length
+}
+
 describe('a plan they have not agreed to', () => {
-  it('is its steps in order, what each does, and one list of what only they can decide', async () => {
+  it('is its steps in order, what will be true after each, and what has to be decided to begin; the rest is told and waits', async () => {
     await plan([one({ openQuestions: [separator()] }), two({ openQuestions: [archived()], completes: 'which columns the file has, once step 1 is built' })], { stage: 'asks' })
     expect(screen.getByTestId('chain-name')).toHaveTextContent('Customers')
-    expect(screen.getByTestId('spec-intent-state-words')).toHaveTextContent('One question waits for you')
-    expect(screen.getAllByTestId('plan-step').map((item) => within(item).getByTestId('plan-step-toggle').textContent)).toEqual([
-      // With the recommended answer, one criterion more.
-      `1Export the customers ${one().outcome}5 criteria`,
-      '2Import the customers A file fills the list.1 criterion · Its last criteria are written later: which columns the file has, once step 1 is built',
-    ])
-    expect(screen.getAllByTestId('spec-intent-question').map((item) => words(item.querySelector('p')))).toEqual(['What separates the columns? Step 1', 'Do the archived customers go in the file? Step 2 Answer this first'])
+    // What the second one asks waits for its turn: it can begin.
+    expect(screen.getByTestId('spec-intent-state-words')).toHaveTextContent('Ready. Auto Check has read it')
+    expect(screen.getAllByTestId('plan-step').map((item) => within(item).getByTestId('plan-step-toggle').textContent)).toEqual([`1Export the customers ${one().outcome}`, '2Import the customers A file fills the list.'])
+    expect(questions()).toEqual(['What separates the columns?'])
+    expect([screen.getByTestId('plan-later-open').textContent, screen.getByTestId('plan-decisions-open').textContent]).toEqual(['1 question about a later step · it can wait', '2 decisions of mine'])
+    expect(screen.queryByTestId('spec-intent-decision')).not.toBeInTheDocument()
+    press('plan-later-open')
+    expect(questions()).toEqual(['What separates the columns?', 'Do the archived customers go in the file? Step 2'])
+    press('plan-decisions-open')
     expect(screen.getAllByTestId('spec-intent-decision').map(words)).toEqual(['The button goes at the top, beside the search. Step 1', 'The file is named with the day: customers-2026-12-18.csv. Step 1'])
+    press('plan-later-open'); press('plan-decisions-open')
+    expect([questions().length, screen.queryAllByTestId('spec-intent-decision').length]).toEqual([1, 0])
+  })
+
+  it('counts the questions of the step it begins with as the ones that wait for them', async () => {
+    await plan([one({ openQuestions: [archived(), separator()] }), two({ openQuestions: [archived({ question: 'Who can import?' })] })], { stage: 'asks', asks: 3 })
+    expect(screen.getByTestId('spec-intent-state-words')).toHaveTextContent('One question waits for you')
+    expect(questions()).toEqual(['Do the archived customers go in the file? Answer this first', 'What separates the columns?'])
+  })
+
+  it.each([
+    ['all of them have a recommended answer', [separator(), separator({ question: 'With which name?' })], '2 questions about later steps · they go with the recommended answer'],
+    ['only some have one', [separator(), archived()], '2 questions about later steps'],
+    ['one was left to the agent', [{ question: 'Where does the code go?', delegated: true }], null],
+  ])('says of what a later step asks what happens to it if they do not look: %s', async (_when, openQuestions, says) => {
+    await plan([one(), two({ openQuestions })])
+    expect(screen.queryByTestId('plan-later-open')?.textContent ?? null).toBe(says)
+  })
+
+  it('keeps what they are typing about a later step in sight', async () => {
+    await plan([one(), two({ openQuestions: [archived({ options: undefined })] })], { stage: 'asks' })
+    press('plan-later-open')
+    typeIn('spec-intent-answer', 'Only the owner')
+    press('plan-later-open')
+    expect(screen.getByTestId('spec-intent-answer')).toHaveValue('Only the owner')
+  })
+
+  it('is short to read however long the plan is: seven steps, three questions, fifteen decisions and forty-five criteria', async () => {
+    const criterion = (id: number) => ({ id: `C${id}`, text: 'With two cars side by side at the end, the first one to cross the line is the one that wins the race.', kind: 'checkable' as const, accepted: false, proposedBy: 'agent' as const })
+    const decision = (id: number) => ({ id: `D${id}`, text: 'The times are kept in the browser and not in a server.', reason: 'Nobody has to sign in.', at: '', by: 'agent' as const, defining: true as const })
+    const question = (text: string) => ({ question: text, changes: 'It decides how long the first one takes, and what there is to see when it is done.', options: [{ text: 'With the keyboard, and on the phone with two buttons', recommended: true as const }, { text: 'Only with the keyboard' }, { text: 'Tilting the phone' }] })
+    const steps = Array.from({ length: 7 }, (_, index) => intentRecord({
+      id: 11 + index, title: 'The car on the track', outcome: 'You open it and drive one car around a whole lap, against the clock.', found: undefined,
+      criteria: Array.from({ length: index < 3 ? 7 : 6 }, (__, at) => criterion(at + 1)), decisions: Array.from({ length: index < 1 ? 3 : 2 }, (__, at) => decision(at + 1)),
+      openQuestions: index ? [] : [question('How is it driven?'), question('What does the first track look like?'), question('How many laps does a race have?')],
+    }))
+    await plan(steps)
+    expect([screen.getAllByTestId('plan-step').length, questions().length, screen.getByTestId('plan-decisions-open').textContent]).toEqual([7, 3, '15 decisions of mine'])
+    expect(wordsInFront()).toBeLessThanOrEqual(325)
   })
 
   it('opens a step to read the rest of it and to correct it there', async () => {
@@ -109,6 +169,11 @@ describe('a plan they have not agreed to', () => {
     openStep(12)
     expect(within(step(12)).getByTestId('spec-intent-criterion')).toHaveTextContent('Repeated customers are not added twice.')
     expect(within(step(12)).getByTestId('spec-intent-seeing')).toHaveTextContent('Choose a file and see the list.')
+    // The decisions are in the step too while the list of all of them is closed.
+    openStep(11)
+    expect(within(step(11)).getAllByTestId('spec-intent-decision')).toHaveLength(2)
+    press('plan-decisions-open')
+    expect([within(step(11)).queryAllByTestId('spec-intent-decision').length, screen.getAllByTestId('spec-intent-decision').length]).toEqual([0, 2])
     leave(typeIn(within(step(12)).getByTestId<HTMLTextAreaElement>('spec-intent-outcome'), 'A file adds customers.'))
     await waitFor(() => expect(host.calls).toEqual([{ method: 'PUT', path: '/tickets/12/record/intent', body: { outcome: 'A file adds customers.' } }]))
   })
@@ -123,8 +188,21 @@ describe('a plan they have not agreed to', () => {
     expect(within(step(12)).getAllByTestId('spec-intent-sketch')).toHaveLength(1)
   })
 
+  it('says that something they were writing has lost its place, in which step it is, and takes them there', async () => {
+    const theirs = [archived({ question: 'Who can import?', options: undefined })]
+    const host = await plan([one(), two({ openQuestions: theirs })], { stage: 'asks' })
+    press('plan-later-open')
+    typeIn('spec-intent-answer', 'Only the owner')
+    await becomes(host, [one(), two()], { stage: 'ready', version: 'p2' })
+    const kept = within(step(12)).getByTestId('spec-intent-unplaced')
+    expect(kept).toHaveTextContent('Who can import?Only the owner')
+    await waitFor(() => expect(kept).toHaveFocus())
+    expect(note()).toHaveTextContent('What you were writing is above: what it was about has gone')
+  })
+
   it('answers a question in the step it belongs to', async () => {
     const host = await plan([one(), two({ openQuestions: [archived()] })], { stage: 'asks' })
+    press('plan-later-open')
     fireEvent.click(screen.getAllByTestId('spec-intent-option')[1]!)
     await waitFor(() => expect(host.calls).toEqual([{ method: 'PUT', path: '/tickets/12/record/intent/item', body: { question: 0, asked: 'Do the archived customers go in the file?', option: 1, chosen: 'All of them' } }]))
   })
@@ -145,7 +223,7 @@ describe('a plan they have not agreed to', () => {
     fireEvent.click(within(step(10)).getByRole('button', { name: 'Open #10' }))
     expect(await screen.findByTestId('spec-panel')).toHaveAttribute('data-spec-id', '10')
     // The rest of the plan is still agreed to with its own gesture.
-    expect(screen.getByTestId('spec-intent-alone')).toBeInTheDocument()
+    expect(screen.getByTestId('spec-intent-build')).toBeInTheDocument()
   })
 
   it('is only read while another computer has it', async () => {
@@ -158,9 +236,21 @@ describe('a plan they have not agreed to', () => {
 })
 
 describe('the one gesture of a plan', () => {
-  it('accepts all its steps and builds them alone, in order; the first one is what they see next', async () => {
+  it('accepts it and begins with its first step, with them; the others follow, and one that asks something waits for its turn', async () => {
+    const host = await plan([one({ openQuestions: [separator()] }), two({ openQuestions: [archived()] })], { stage: 'asks' }, accepts), build = screen.getByTestId('spec-intent-build')
+    expect(build).toHaveTextContent('Build the plan')
+    expect(build).not.toHaveAttribute('aria-disabled')
+    expect(words(note())).toBe('It starts with step 1, here with you. The others follow on their own.With one recommended answer')
+    press('spec-intent-build')
+    await waitFor(() => expect(screen.getByTestId('spec-panel')).toHaveAttribute('data-spec-id', '11'))
+    expect(agreed(host)).toEqual([{ then: 'live', seen: 'p1' }])
+    expect(screen.queryByTestId('spec-plan-card')).not.toBeInTheDocument()
+    expect(screen.getAllByTestId('chain-member').map((row) => row.getAttribute('data-spec-state'))).toEqual(['building', 'intent'])
+  })
+
+  it('leaves all of it to build alone, in order; the first one is what they see next', async () => {
     const host = await plan([one(), two()], {}, accepts)
-    expect(screen.getByTestId('spec-intent-alone')).toHaveTextContent('Build the plan')
+    expect(screen.getByTestId('spec-intent-alone')).toHaveTextContent('Leave it to build alone')
     press('spec-intent-alone')
     await waitFor(() => expect(screen.getByTestId('spec-panel')).toHaveAttribute('data-spec-id', '11'))
     expect(agreed(host)).toEqual([{ then: 'alone', seen: 'p1' }])
@@ -175,21 +265,98 @@ describe('the one gesture of a plan', () => {
     expect(agreed(host)).toEqual([{ then: 'save', seen: 'p1' }])
   })
 
-  it('waits for the answer nobody can recommend, whichever step asks it, and takes them to it', async () => {
-    const host = await plan([one({ openQuestions: [separator()] }), two({ openQuestions: [archived()] })], { stage: 'asks' }, accepts)
-    expect(screen.getByTestId('spec-intent-alone')).toHaveAccessibleDescription('It waits for your answer to one question')
-    press('spec-intent-alone'); await settled()
+  it('waits for the answer nobody can recommend in its first step, and takes them to it', async () => {
+    const host = await plan([one({ openQuestions: [separator(), archived()] }), two()], { stage: 'asks' }, accepts)
+    expect(screen.getByTestId('spec-intent-build')).toHaveAccessibleDescription('It waits for your answer to one question')
+    press('spec-intent-build'); await settled()
     expect(agreed(host)).toEqual([])
     expect(within(screen.getAllByTestId('spec-intent-question')[1]!).getAllByTestId('spec-intent-option')[0]).toHaveFocus()
   })
 
-  it('says which step does not say enough, and opens it there', async () => {
-    const host = await plan([one(), two({ outcome: '' })], { stage: 'incomplete' }, accepts)
-    expect(note()).toHaveTextContent('Step 2: It does not say what will be true when it is done.')
+  it.each(['spec-intent-alone', 'spec-intent-save', 'spec-intent-limits'])('asks for what a later step needs before all of it goes at once, and only then (%s)', async (button) => {
+    const host = await plan([one(), two({ openQuestions: [archived()] })], { stage: 'asks' }, accepts)
+    expect(questions()).toEqual([])
+    press(button); await settled()
+    expect([agreed(host), screen.queryByTestId('chain-launch-dialog')]).toEqual([[], null])
+    expect(questions()).toEqual(['Do the archived customers go in the file? Step 2 Answer this first'])
+    expect(note()).toHaveTextContent('It waits for your answer to one question')
+    expect(screen.getAllByTestId('spec-intent-option')[0]).toHaveFocus()
+    // It still begins with them.
+    press('spec-intent-build')
+    await waitFor(() => expect(agreed(host)).toEqual([{ then: 'live', seen: 'p1' }]))
+  })
+
+  it('is left alone with the recommended answers of its later steps once they have had them in front', async () => {
+    const steps = [one(), two({ openQuestions: [separator()] })], host = await plan(steps, {}, accepts)
     press('spec-intent-alone'); await settled()
+    expect(agreed(host)).toEqual([])
+    expect(questions()).toEqual(['What separates the columns? Step 2'])
+    expect(note()).toHaveTextContent('Left alone, it goes with that answer too. Press again to go on')
+    press('spec-intent-alone')
+    await waitFor(() => expect(agreed(host)).toEqual([{ then: 'alone', seen: 'p1' }]))
+  })
+
+  it('does not stop for them when they had opened them before', async () => {
+    const host = await plan([one(), two({ openQuestions: [separator()] })], {}, accepts)
+    press('plan-later-open'); press('plan-later-open')
+    press('spec-intent-alone')
+    await waitFor(() => expect(agreed(host)).toEqual([{ then: 'alone', seen: 'p1' }]))
+  })
+
+  it('only saves them without stopping at the recommended answers of its later steps', async () => {
+    const host = await plan([one(), two({ openQuestions: [separator()] })], {}, accepts)
+    press('spec-intent-save')
+    await waitFor(() => expect(agreed(host)).toEqual([{ then: 'save', seen: 'p1' }]))
+  })
+
+  it('says which step does not say enough, and opens it there: the first holds everything, a later one only what goes at once', async () => {
+    const host = await plan([one(), two({ outcome: '' })], { stage: 'incomplete' }, accepts)
+    expect(screen.getByTestId('spec-intent-build')).not.toHaveAttribute('aria-disabled')
+    press('spec-intent-alone'); await settled()
+    expect(note()).toHaveTextContent('Step 2: It does not say what will be true when it is done.')
     expect(agreed(host)).toEqual([])
     expect(step(12)).toHaveAttribute('data-open', 'true')
     expect(within(step(12)).getByTestId('spec-intent-outcome')).toHaveFocus()
+    await becomes(host, [one({ outcome: '' }), two()], {})
+    expect(screen.getByTestId('spec-intent-build')).toHaveAttribute('aria-disabled', 'true')
+    expect(note()).toHaveTextContent('Step 1: It does not say what will be true when it is done.')
+  })
+
+  it('says to whoever has never built anything how its two ways differ, and to anybody else only how it begins', async () => {
+    await plan([one(), two()], {}, accepts)
+    expect(screen.queryByTestId('spec-intent-ways')).not.toBeInTheDocument()
+    act(() => { specSummariesStore.apply('p1', summaryOf(one())) })
+    expect(within(screen.getByTestId('spec-intent-ways')).getAllByRole('listitem').map(words)).toEqual([
+      'Build the plan It starts with step 1, here with you. The others follow on their own.',
+      'Leave it to build alone On a rail: the agent decides whatever comes up, writes down why, and delivers on its own.',
+    ])
+    expect(note()).toHaveTextContent(/^$/)
+    act(() => { specSummariesStore.apply('p1', summaryOf(specRecord({ id: 3, state: 'closed', mode: 'alone' }))) })
+    expect(screen.queryByTestId('spec-intent-ways')).not.toBeInTheDocument()
+  })
+
+  it('does not begin with them in the mission that is building another: it can go alone', async () => {
+    const host = await plan([one(), two()], {}, accepts)
+    act(() => { specSummariesStore.apply('p1', summaryOf(specRecord({ id: 5, state: 'building', mode: 'live' }))) })
+    expect(note()).toHaveTextContent('This mission is building #5: deliver it first, or let this one build alone')
+    press('spec-intent-build'); await settled()
+    expect(agreed(host)).toEqual([])
+    press('spec-intent-alone')
+    await waitFor(() => expect(agreed(host)).toEqual([{ then: 'alone', seen: 'p1' }]))
+  })
+
+  it('asks about commands written elsewhere before it begins with them, and begins with what they said', async () => {
+    const commands = [{ hash: 'c1', kind: 'proof' as const, spec: 11, criterionId: 'C1', line: 'npm test -- export', from: { computer: 'Studio' } }]
+    const host = await plan([one(), two()], {}, (call, host) => {
+      if (call.method === 'GET' && call.path === '/spec-chains/K1/commands') return { body: { commands } }
+      if (call.path === '/spec-chains/K1/agree' && !(call.body as { decided?: true }).decided) return { status: 409, body: { error: 'to-decide', detail: '', needs: { commands } } }
+      return accepts(call, host)
+    })
+    press('spec-intent-build')
+    const dialog = await screen.findByTestId('commands-dialog')
+    expect(within(dialog).getByText('npm test -- export')).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByTestId('commands-without'))
+    await waitFor(() => expect(agreed(host)).toEqual([{ then: 'live', seen: 'p1' }, { then: 'live', seen: 'p1', decided: true }]))
   })
 
   it('waits in Specrails while any step is being read, and is done when all of them have been', async () => {
@@ -206,7 +373,7 @@ describe('the one gesture of a plan', () => {
     const host = await plan([one({ reading }), two({ reading })], { stage: 'checking' }, accepts, { kept: { then: 'alone' } })
     expect(screen.getByTestId('spec-intent-alone')).toHaveTextContent('As soon as it is read')
     press('spec-intent-alone')
-    await waitFor(() => expect(screen.getByTestId('spec-intent-alone')).toHaveTextContent('Build the plan'))
+    await waitFor(() => expect(screen.getByTestId('spec-intent-alone')).toHaveTextContent('Leave it to build alone'))
     expect([takenBack(host), agreed(host)]).toEqual([[{ waiting: true }], []])
   })
 
@@ -342,7 +509,9 @@ describe('Auto Check of a plan', () => {
       if (call.path === '/spec-chains/K1/auto-check') { host.over = { autoCheck: { state: 'running', startedAt: '', total: 2, done: 0, current: 11, left: [] } }; return { body: { chain: host.chain() } } }
       return undefined
     })
-    press('chain-auto-check')
+    // One gesture at its foot, and this with the rest that can be done.
+    press('chain-more')
+    fireEvent.click(await screen.findByTestId('chain-auto-check'))
     await waitFor(() => expect(host.calls).toEqual([{ method: 'POST', path: '/spec-chains/K1/auto-check', body: {} }]))
     await becomes(host, [one(), two()], {})
     expect(screen.getByTestId('spec-intent-state-words')).toHaveTextContent('Auto Check · Spec 1 of 2')
@@ -369,7 +538,7 @@ describe('Auto Check of a plan', () => {
     const host = await plan([one(), two({ reading: failed })], { stage: 'failed' })
     host.specs = [intentStanding(one()), intentStanding(two({ reading: failed }), { stage: 'failed' })]
     await act(async () => { await Promise.all([11, 12].map((id) => specStandingStore.refresh('p1', id))) })
-    expect(screen.getByTestId('spec-intent-state')).toHaveTextContent('The model did not answer.')
+    expect(screen.getByTestId('spec-intent-failed-why')).toHaveTextContent(/^Nothing you did caused it\.$/)
     press('chain-check')
     await waitFor(() => expect(host.calls).toEqual([{ method: 'POST', path: '/tickets/12/record/check', body: {} }]))
   })
@@ -399,6 +568,7 @@ describe('what they do to a plan while something else happens to it', () => {
       host.view = { ...host.view, stage: 'ready', asks: 0, version: 'p2' }
       return { status: 409, body: { error: 'changed-since', detail: '' } }
     })
+    press('plan-later-open')
     press(screen.getAllByTestId('spec-intent-option')[0]!)
     await waitFor(() => expect(note()).toHaveTextContent('It has just changed. Read it again before you go on'))
   })

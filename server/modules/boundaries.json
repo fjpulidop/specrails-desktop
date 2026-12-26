@@ -1605,6 +1605,7 @@
         "../../specs/domain/spec-record",
         "../../specs/runtime/spec-record-store",
         "../../specs/runtime/spec-records",
+        "./kept-agreements",
         "./spec-workspace"
       ],
       "runtime/agent-run.ts": [
@@ -1730,6 +1731,7 @@
         "../../specs/domain/spec-record",
         "../../specs/runtime/spec-record-store",
         "../../specs/runtime/spec-records",
+        "./about-to-start",
         "./build-service",
         "./intent-shown",
         "./kept-agreements",
@@ -1879,6 +1881,7 @@
       "runtime/intent-shown.ts": [
         "../../specs/domain/spec-record",
         "../../specs/runtime/spec-records",
+        "./about-to-start",
         "./kept-agreements"
       ],
       "runtime/intent-sketch.ts": [

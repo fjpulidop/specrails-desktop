@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1761 source/build files. Nearby tests are linked where names
+Includes 1764 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -942,6 +942,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [IntentCard.tsx](../../client/src/features/specs/components/intent-card/IntentCard.tsx) · [test](../../client/src/features/specs/components/intent-card/__tests__/IntentCard.test.tsx)
 - [KeptAgreements.tsx](../../client/src/features/specs/components/intent-card/KeptAgreements.tsx)
 - [Unplaced.tsx](../../client/src/features/specs/components/intent-card/Unplaced.tsx)
+- [WentOn.tsx](../../client/src/features/specs/components/intent-card/WentOn.tsx)
 - [card-parts.tsx](../../client/src/features/specs/components/intent-card/card-parts.tsx)
 - [missing.ts](../../client/src/features/specs/components/intent-card/missing.ts)
 - [use-foot.ts](../../client/src/features/specs/components/intent-card/use-foot.ts)
@@ -1002,6 +1003,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [useAgreement.ts](../../client/src/features/specs/hooks/useAgreement.ts)
 - [useBuiltElsewhere.ts](../../client/src/features/specs/hooks/useBuiltElsewhere.ts)
+- [useFirstBuild.ts](../../client/src/features/specs/hooks/useFirstBuild.ts)
 - [useSpecChains.ts](../../client/src/features/specs/hooks/useSpecChains.ts)
 - [useSpecHistory.ts](../../client/src/features/specs/hooks/useSpecHistory.ts)
 - [useSpecNotifications.ts](../../client/src/features/specs/hooks/useSpecNotifications.ts) · [test](../../client/src/features/specs/hooks/__tests__/useSpecNotifications.test.ts)
@@ -1018,6 +1020,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [bulk-actions.ts](../../client/src/features/specs/lib/bulk-actions.ts)
 - [bulk-report.ts](../../client/src/features/specs/lib/bulk-report.ts) · [test](../../client/src/features/specs/lib/__tests__/bulk-report.test.ts)
 - [card-drafts.ts](../../client/src/features/specs/lib/card-drafts.ts) · [test](../../client/src/features/specs/lib/__tests__/card-drafts.test.ts)
+- [first-build.ts](../../client/src/features/specs/lib/first-build.ts)
 - [intent-card.ts](../../client/src/features/specs/lib/intent-card.ts) · [test](../../client/src/features/specs/lib/__tests__/intent-card.test.ts)
 - [lapsed-yes.ts](../../client/src/features/specs/lib/lapsed-yes.ts)
 - [moved-specs.ts](../../client/src/features/specs/lib/moved-specs.ts)

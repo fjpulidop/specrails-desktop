@@ -7,8 +7,9 @@ import { Check } from 'lucide-react'
 import { cn } from '../../../../lib/utils'
 import { fieldOf } from '../../lib/card-drafts'
 import { ofQuestion, ownAnswer, type AskedQuestion } from '../../lib/intent-card'
-import { chosenOption, type SpecQuestion } from '../../lib/spec-record'
+import { chosenOption, type SpecQuestion, type SpecRecord } from '../../lib/spec-record'
 import { Detail, FreshMark, GAP, Part, StepMark } from './card-parts'
+import { ComesOfIt } from './CardCriteria'
 import { EditableText } from './EditableText'
 import { freshest, type FreshParts } from './use-fresh-parts'
 import { useActs } from './use-intent-acts'
@@ -80,7 +81,7 @@ export function Choices({ question, position, fresh }: AskedQuestion & { fresh: 
   )
 }
 
-function Question({ question, position, step, fresh, first, readOnly }: AskedQuestion & { step?: number; fresh: FreshParts; /** Nothing goes on until this one is answered. */ first: boolean; readOnly: boolean }) {
+function Question({ question, position, record, step, fresh, first, readOnly }: AskedQuestion & { record?: SpecRecord; step?: number; fresh: FreshParts; /** Nothing goes on until this one is answered. */ first: boolean; readOnly: boolean }) {
   const { t } = useTranslation('specPanel')
   const parts = ofQuestion(question.question), [, answer] = parts, is = freshest(fresh, parts)
   /** The answer that stood, when another one stands now. */
@@ -97,17 +98,18 @@ function Question({ question, position, step, fresh, first, readOnly }: AskedQue
       {readOnly
         ? <p className="mt-0.5 break-words text-body text-foreground">{question.answer ?? (question.delegated ? t('card.youDecide') : (question.options ?? []).map((option) => option.text).join(' · '))}</p>
         : <div className="mt-1.5 flex min-w-0 flex-col gap-1.5"><Choices question={question} position={position} fresh={fresh} /></div>}
+      {record && <div className="mt-1 empty:hidden"><ComesOfIt question={question} record={record} fresh={fresh} readOnly={readOnly} /></div>}
     </li>
   )
 }
 
-/** `step`: which one of a plan it is, where the questions of all its steps are one list. That list has a heading of its own. */
-export function CardQuestions({ questions, fresh, first, step, readOnly = false, heading = true }: { questions: readonly AskedQuestion[]; fresh: FreshParts; /** The one everything waits for, by its position. */ first: number | null; step?: number; readOnly?: boolean; heading?: boolean }) {
+/** `record`: the Intent, where what each answer makes of it is shown under it. `step`: which one of a plan it is, where the questions of all its steps are one list. That list has a heading of its own. */
+export function CardQuestions({ questions, record, fresh, first, step, readOnly = false, heading = true }: { questions: readonly AskedQuestion[]; record?: SpecRecord; fresh: FreshParts; /** The one everything waits for, by its position. */ first: number | null; step?: number; readOnly?: boolean; heading?: boolean }) {
   const { t } = useTranslation('specPanel')
   if (!questions.length) return null
   return (
     <Part title={t('card.questions')} bare={!heading}>
-      <ul className="flex min-w-0 flex-col gap-3.5" data-testid="spec-intent-questions">{questions.map(({ question, position }) => <Question key={question.question} question={question} position={position} step={step} fresh={fresh} first={first === position} readOnly={readOnly} />)}</ul>
+      <ul className="flex min-w-0 flex-col gap-3.5" data-testid="spec-intent-questions">{questions.map(({ question, position }) => <Question key={question.question} question={question} position={position} record={record} step={step} fresh={fresh} first={first === position} readOnly={readOnly} />)}</ul>
     </Part>
   )
 }
