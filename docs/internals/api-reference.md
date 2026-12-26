@@ -568,3 +568,5 @@ What the agent of a mission says and does along a turn, with the id of each piec
 
 Each has `turnId` and `origin` (`user`, `subagent`, `system`). They come in the order of what they tell: words, the row that closes
 them, the call. `GET /conversations/:id` gives the rows and, in `live`, what is open: `turn` (null when none runs) and `streamingText`.
+`answeredAt` comes when the person decided something of its Spec by another way than the conversation (a yes on the card, a delivery
+approved elsewhere): a question that the agent wrote before then is not asked any more.
