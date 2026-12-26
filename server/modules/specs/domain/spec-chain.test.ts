@@ -181,10 +181,25 @@ describe('a chain of Specs', () => {
     expect(chainProgress(running, [back, building, behind])).toEqual({ standing: 'working', total: 3, done: 0, current: 2 })
     expect([back, behind].map(({ id }) => chainPlace(running, [back, building, behind], id)?.waitsFor)).toEqual([2, 2])
     expect(personStartRefusal({ ...running, state: 'held' }, [back, building, behind], 1)).toContain('comes after #2')
+    // The checkout is still that one's while its checks are watched, and while it is stopped with its work in it.
+    const checked = member(2, 'delivered', { mode: 'alone', published: true }), stopped = member(2, 'stopped', { mode: 'alone' })
+    expect([checked, stopped].map(at => chainStep(running, [back, at, behind]))).toEqual([{ kind: 'wait', id: 2, why: 'checks' }, { kind: 'wait', id: 2, why: 'stopped' }])
+    expect([checked, stopped].map(at => chainProgress(running, [back, at, behind]).standing)).toEqual(['checks', 'stopped'])
     // It is its turn once that one has finished, before the ones behind.
     const finished = member(2, 'delivered', { mode: 'alone', railFinished: true })
     expect(chainStep(running, [back, finished, behind])).toEqual({ kind: 'start', id: 1 })
     expect(chainPlace(running, [back, finished, behind], 3)?.waitsFor).toBe(1)
+    // One whose pull request was closed takes its turn again, as if nothing had begun.
+    expect(chainStep(running, [back, member(2, 'stopped', { prClosed: true }), behind])).toEqual({ kind: 'start', id: 1 })
+  })
+
+  it('does not wait, before its turn, for one that another computer builds by itself', () => {
+    const running = { id: 'K1', name: 'Shop', state: 'running' as const }, apart = member(3, 'building', { mode: 'alone', apart: true }), members = [member(1, 'saved'), apart, member(2, 'saved')]
+    expect(chainStep(running, members)).toEqual({ kind: 'start', id: 1 })
+    expect(chainProgress(running, members)).toEqual({ standing: 'working', total: 3, done: 0, current: 1 })
+    expect(chainPlace(running, members, 2)?.waitsFor).toBe(1)
+    // In its turn, it is waited for like any other.
+    expect(chainStep(running, [member(1, 'closed'), ...members.slice(1)])).toEqual({ kind: 'wait', id: 3, why: 'building' })
   })
 
   it('that had finished is held when one that was not built comes back, and done again once that one is', () => {

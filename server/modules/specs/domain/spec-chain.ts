@@ -49,6 +49,8 @@ export interface ChainMember {
   prClosed?: boolean
   /** Its card is in the trash: it keeps its place for when it comes back, and counts for nothing meanwhile. */
   gone?: boolean
+  /** Another computer than the one that builds the chain worked on it, by itself: it is not in the checkout that the chain shares. */
+  apart?: boolean
 }
 
 /** Why Specrails holds a chain whose pull request was closed without being merged. */
@@ -147,15 +149,20 @@ export function changeChain(chain: SpecChain, input: ChainInput, find: (id: numb
 }
 
 /**
- * Where a chain is at: the Spec being built, else its first one still to be built. They share a checkout, so one that
- * comes back to its place before the one being built (it was discarded, or its card deleted) waits for it.
+ * Where a chain is at: the Spec whose work has begun and is not over, else its first one still to be built. They share
+ * a checkout, so one that comes back to its place before that one (it was discarded, or its card deleted) waits for it.
  */
-const atWork = (members: readonly ChainMember[]): ChainMember | undefined => members.find(member => member.state === 'building') ?? members.find(member => member.state !== 'discarded' && !memberFinished(member))
+function atWork(members: readonly ChainMember[]): ChainMember | undefined {
+  const left = members.filter(member => member.state !== 'discarded' && !memberFinished(member))
+  // One whose pull request was closed is built again in its turn, as if nothing had begun.
+  const begun = left.filter(member => started(member) && !member.prClosed && !member.apart)
+  return begun.find(member => member.state === 'building') ?? begun[0] ?? left[0]
+}
 
 /**
  * Whether the person may start this saved Spec of a chain by itself. The chain keeps the order: its
  * first Spec still to be built may start (a chain not launched then runs: its plan is under way, see
- * `adoptChain`); any other waits for the one before it, or for the one being built; a running chain
+ * `adoptChain`); any other waits for the one before it, or for the one the chain is at; a running chain
  * starts its own Specs.
  * Null: it may start. Otherwise why not, in words for the person's client.
  */
