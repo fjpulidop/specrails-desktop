@@ -242,7 +242,10 @@ agent (a seed, a summary, a side question), one for each turn, so that the same 
   Core, when Core journals the input); the server records `read` for the turn's
   own input at its first model output, or when it settles cleanly.
 - **Steering.** A send while busy is queued or steered into the running turn at
-  its next tool boundary; only an explicit Interrupt cuts the turn. The same
+  its next tool boundary; only an explicit Interrupt cuts the turn. Without a
+  `deliveryMode` the route decides for everybody (`takesWhatIsAdded`): in a mission
+  of a project it is steered, since what they add is about what is being defined or
+  built with them, and in one without a project it is queued. The same
   text, attachments and references within 10 s are one message when the same one
   wrote them (`recentDuplicate`; the send route answers `duplicate: true`). What waits
   can be the person's yes: an agent neither changes nor takes out what it did not write,

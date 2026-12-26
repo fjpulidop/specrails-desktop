@@ -310,7 +310,7 @@ its title and star, archive, unarchive, branch, trash and restore.
 | GET | `/conversations/trash` | Missions in the trash |
 | POST | `/conversations/:id/archive` / `unarchive` | Archive; `409 MISSION_LIVE` while something is at work in it, here or on the computer that has it (as far as that one is seen) |
 | POST | `/conversations/:id/branch` | New mission from this one (`empty` or `fork`) |
-| POST | `/conversations/:id/send` | Send a message (starts a turn or queues it) |
+| POST | `/conversations/:id/send` | Send a message. It starts a turn; while one runs it reaches it (`deliveryMode: "steer"`) or waits for the next (`"queue"`). Without a `deliveryMode` it reaches it in a mission of a project and waits in one without; the answer says which |
 | PATCH/DELETE | `/conversations/:id/queue/:queueId` | Edit or remove a queued message |
 | POST | `/conversations/:id/queue/:queueId/steer` | Send a queued message into the running turn |
 | POST | `/conversations/:id/abort` | Stop the turn |

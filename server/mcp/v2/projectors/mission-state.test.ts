@@ -4,7 +4,7 @@ import { projectCards, projectMissionState, type MissionFacts } from './mission-
 describe('mission delivery state', () => {
   const facts = (patch: Partial<MissionFacts> = {}): MissionFacts => ({
     ref: 'mission:c1' as MissionFacts['ref'], conversationId: 'c1', updatedAt: '2026-12-12T11:52:59.000Z', archived: false, busy: false,
-    queued: 0, cards: [], limitContinueAt: null, limit: null, projectSlug: null, ...patch,
+    queued: 0, cards: [], limitContinueAt: null, limit: null, ...patch,
   })
 
   it('the agent\'s own turn is work in flight: running, Stop offered, input queued', () => {
