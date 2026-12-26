@@ -598,9 +598,12 @@ export function AgentRunStrip({ conversationId, projectId, inline }: AgentRunStr
           initial={reduced ? false : { opacity: 0.4, y: 2 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.18, ease: 'easeOut' }}
+          // A press never gives a button the focus in WebKit, but whatever around it takes it. With nothing here that does, the
+          // strip was let go between the press and its end: another run came in front, and the press was lost.
+          tabIndex={-1}
           data-testid="mission-run-strip-bar"
           className={cn(
-            'flex min-h-10 flex-wrap items-center gap-x-1.5 gap-y-1 rounded-xl border bg-card px-1.5 py-1 shadow-1',
+            'flex min-h-10 flex-wrap items-center gap-x-1.5 gap-y-1 rounded-xl border bg-card px-1.5 py-1 shadow-1 outline-none',
             // A run waiting for the person outlines the bar in its state's tone.
             selected.tone === 'decision' ? runStateLook(selected.state).border : 'border-border/60',
           )}

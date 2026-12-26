@@ -443,6 +443,26 @@ describe('several live runs', () => {
     expect(panel()).toHaveAttribute('data-open', 'true')
   })
 
+  it('a press does what it was made on, also where a button does not take the focus: nothing changes under the pointer', async () => {
+    const built = vi.fn()
+    await renderPanel([run('chain', 'Chain', 'running'), run('spec', 'Spec', 'info', {
+      autoOpenToken: 'intent-1', wantsPrimary: true,
+      panel: <RunPrimaryButton primary={{ id: 'build', label: 'Build', kind: 'local' }} onClick={built}>Build it</RunPrimaryButton>,
+    })])
+    await screen.findByTestId('mission-run-strip')
+    await waitFor(() => expect(panel()).toHaveFocus())
+    fireEvent.keyDown(panel(), { key: 'Escape' })
+    expect(panel()).toHaveAttribute('data-open', 'false')
+    expect(shownKey()).toBe('spec')
+    // In the window of a Mac the press gives the focus to what is around the button and takes it, or to nobody.
+    const button = screen.getByTestId('mission-run-strip-primary'), around = button.parentElement!.closest<HTMLElement>('[tabindex]')
+    act(() => { if (around) around.focus(); else (document.activeElement as HTMLElement).blur() })
+    expect(shownKey()).toBe('spec')
+    expect(button).toBeInTheDocument()
+    fireEvent.click(button)
+    expect(built).toHaveBeenCalledTimes(1)
+  })
+
   it('an idle strip (nothing picked, closed, focus elsewhere) follows the most urgent run on its own', async () => {
     await renderPanel([run('spec', 'Spec', 'running')])
     await screen.findByTestId('mission-run-strip')
