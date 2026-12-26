@@ -439,7 +439,7 @@ describe('the messages of a turn', () => {
         await ask('Write the guide', (turn) => [says(turn, OVERLOADED), ...ends(turn, OVERLOADED, 'failed', { error: OVERLOADED, failure: { kind: 'provider_unavailable', network: false } })])
         expect(rows()).toEqual([['user', 'Write the guide'], ['turn-end', 'failed service_down']])
         expect(told().detail).toBe(OVERLOADED)
-        expect(heard('agent_message_withdrawn')).toEqual([expect.objectContaining({ conversationId: mission, turnId: 't1', messageId: heard('agent_stream')[0]!.messageId })])
+        expect(heard('agent_message_withdrawn')).toEqual([expect.objectContaining({ conversationId: mission, turnId: 't1', origin: 'user', messageId: heard('agent_stream')[0]!.messageId })])
         // Right after something that the agent did say, which stays.
         await ask('Go on', (turn) => [says(turn, 'I begin with the hours.'), says(turn, `\n\n${OVERLOADED}`), ...ends(turn, OVERLOADED, 'failed', { error: OVERLOADED })])
         expect(rows().slice(2)).toEqual([['user', 'Go on'], ['assistant', 'I begin with the hours.'], ['turn-end', 'failed service_down']])

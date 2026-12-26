@@ -119,7 +119,7 @@ export function transcribe(port: TranscriptPort, turn: TranscribedTurn, change: 
     return null
   }
   if (change.change === 'withdrawn') {
-    port.send({ type: 'agent_message_withdrawn', conversationId, turnId, messageId: id, timestamp: new Date().toISOString() })
+    port.send({ type: 'agent_message_withdrawn', conversationId, turnId, origin, messageId: id, timestamp: new Date().toISOString() })
     return null
   }
   let stored: AgentMessage | null = null
