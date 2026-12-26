@@ -14,7 +14,7 @@ Vale num só sentido. Se quiser que cada um possa pedir ao outro, ative-o nos do
 
 ## Escolher onde construir {#where}
 
-**Que se construa sozinha…**, numa Spec, e **Construir o plano…**, numa cadeia, têm uma lista chamada **Onde**: **Este computador** e os outros. Escolha outro, e o Specrails pergunta a esse computador o que tem. Vê o que falta lá, que agentes e modelos pode usar e quantas Specs já tem em rails. Depois escolha **Lançar em** esse computador.
+**Deixá-lo construir sozinho…**, numa Spec, e **Construir o plano…**, numa cadeia, têm uma lista chamada **Onde**: **Este computador** e os outros. Escolha outro, e o Specrails pergunta a esse computador o que tem. Vê o que falta lá, que agentes e modelos pode usar e quantas Specs já tem em rails. Depois escolha **Lançar em** esse computador.
 
 Lá, uma Spec é sempre construída [sozinha, num rail](../building/1-live-or-alone.md), com as suas regras. Pode acompanhá-la a partir daqui.
 
