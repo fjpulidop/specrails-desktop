@@ -38,7 +38,7 @@ export function missionTools({ delegates = false }: { delegates?: boolean } = {}
       SPEC_DESCRIPTION +
       (delegates ? SUBAGENTS.description : ''),
     brief: {
-      description: 'First-party mission only. While you build: plan(steps) once, then plan(now), where you are in it. acknowledge_updates(revision): after reading mission_user_updates, alone, first. acknowledge_inputs(inputIds): read receipt for queueId messages. ' + (delegates ? SUBAGENTS.brief : '') + 'Your Spec, all with input: intent (define it: its fields are in your instructions), agree and undo (their yes, with their words), spec (what is left), deliver (ends the work: its proofs and decisions in one call), prove, decide, amend, verify, stop.',
+      description: 'First-party mission only. While you build: plan(steps) once, then plan(now), where you are in it. acknowledge_updates(revision): after reading mission_user_updates, alone, first. acknowledge_inputs(inputIds): read receipt for queueId messages. ' + (delegates ? SUBAGENTS.brief : '') + 'Your Spec, all with input: intent (define it: its fields are in your instructions), agree and undo (their yes, with their words), spec (what is left), review (somebody reads the work while you try it: its proofs and decisions), deliver (ends the work: what is new of those), prove, decide, amend, verify, stop.',
       fields: {
         steps: 'plan: its steps, once',
         now: 'the step of your plan you are at: with plan, or beside any other action',
@@ -53,7 +53,7 @@ export function missionTools({ delegates = false }: { delegates?: boolean } = {}
     // Delegation is gated by the project's "Allow sub-agents" / "Run sub-agents with" settings, like native sub-agents.
     // Starting a sub-agent spawns a paid provider run, so it needs the AI-spawn tier;
     // acknowledging, waiting, listing and stopping its own sub-agents stay read.
-    // The harness actions (intent, agree, undo, spec, decide, amend, prove, verify, deliver, stop) act only on the
+    // The harness actions (intent, agree, undo, spec, decide, amend, prove, review, verify, deliver, stop) act only on the
     // mission's own Spec and carry their own rules: what each refuses does not depend on live or alone, and what is the
     // person's to say needs the words they wrote, which its route looks for.
     tier: (args) => args.action === 'subagent_start' ? 'ai-spawn' : 'read',

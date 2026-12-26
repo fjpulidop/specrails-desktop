@@ -23,6 +23,7 @@ Personne n'est présent, donc l'agent ne demande pas : il décide et note pourqu
 - Un tour qui se termine sans livraison : il dit à l'agent de continuer.
 - La plus grande partie de la limite utilisée : il dit à l'agent d'aller vers une livraison.
 - Le même échec encore et encore : d'abord un avertissement pour changer d'approche, puis un arrêt.
+- L'agent ne peut pas travailler du tout (son fournisseur vous demande de vous connecter, ou son programme ne démarre pas) : il s'arrête après deux ou trois essais, et la Spec vous dit pourquoi.
 - La limite d'utilisation du fournisseur, une connexion perdue ou une [limite de dépense](../insights/1-spend-and-limits.md#daily-budget) épuisée : il attend et reprend. Le temps d'attente ne compte pas.
 - L'application redémarre : le rail reprend.
 - Après la livraison, les vérifications de la pull request échouent ou elle ne fusionne plus proprement : il réveille l'agent pour les corriger.

@@ -4,7 +4,9 @@ Pode preparar a mensagem seguinte enquanto um agente trabalha, ou orientá-lo de
 
 ## Pôr em fila ou orientar
 
-Enviar durante um turno põe a mensagem em fila para o turno seguinte. As mensagens pendentes oferecem **Orientar**, eliminar e **Editar**. Com a caixa de mensagem vazia, **↑**/**↓** também percorre a fila, para poder editar no próprio sítio uma mensagem em fila; eliminar uma mostra **Desfazer** durante alguns segundos. Quando a entrega já está em curso, estas ações ficam desativadas para não alterar uma mensagem que o agente pode já ter recebido.
+Numa missão de um projeto, o que escreve enquanto o agente trabalha junta-se ao que ele está a fazer: lê a sua mensagem no próximo passo, sem parar. Para deixar uma mensagem para o turno seguinte, comece-a com `/queue`. Numa missão sem projeto, o que envia enquanto o agente trabalha espera pelo turno seguinte.
+
+As mensagens em espera oferecem **Orientar**, eliminar e **Editar**. Com a caixa de mensagem vazia, **↑**/**↓** também percorre a fila, para poder editar no próprio sítio uma mensagem em fila; eliminar uma mostra **Desfazer** durante alguns segundos. Quando a entrega já está em curso, estas ações ficam desativadas para não alterar uma mensagem que o agente pode já ter recebido.
 
 Com o Claude e o Codex, o agente recebe uma mensagem orientada enquanto trabalha. Os outros motores recebem-na no próximo ponto seguro ou no início do turno seguinte. Orientar não desfaz o que o agente já fez.
 

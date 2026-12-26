@@ -28,6 +28,8 @@ export interface RailPortDeps {
   mission: (conversationId: string) => (MissionHere & { provider: string }) | null
   /** Finished turns of a conversation since a moment: how many, how long, how much. */
   totals: (conversationId: string, since: string) => ConversationTotals
+  /** How the last finished turn of a conversation failed since a moment, when it did. */
+  lastFailure?: (conversationId: string, since: string) => ConversationFacts['failure'] | null
   busy: (conversationId: string) => boolean
   /** When the turn that is running started. Without it, its time counts from when it was first seen running. */
   turnStartedAt?: (conversationId: string) => string | undefined
@@ -81,10 +83,10 @@ export function createRailPorts(deps: RailPortDeps): RailPorts {
       const held = resumeAt && Date.parse(resumeAt) > now().getTime() ? 'quota' as const : deps.networkWaiting(conversationId) ? 'network' as const : 'no' as const
       const turnLive = deps.busy(conversationId), step = deps.planStep?.(conversationId, since)
       if (!turnLive) seenLive.delete(conversationId)
-      const start = turnLive ? startOf(conversationId, since) : undefined
+      const start = turnLive ? startOf(conversationId, since) : undefined, failure = deps.lastFailure?.(conversationId, since)
       return {
         turnLive, held, workedMs: totals.workedMs + (start === undefined ? 0 : Math.max(0, now().getTime() - start)), spentUsd: totals.spentUsd, turnsEnded: totals.turns,
-        endedMs: totals.workedMs, ...(start === undefined ? {} : { workingSince: new Date(start).toISOString() }), ...(step ? { step } : {}),
+        endedMs: totals.workedMs, ...(start === undefined ? {} : { workingSince: new Date(start).toISOString() }), ...(step ? { step } : {}), ...(failure ? { failure } : {}),
       }
     },
     unattended(conversationId) {

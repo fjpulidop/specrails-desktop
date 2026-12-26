@@ -27,7 +27,7 @@ In the app, go to **Settings ▸ Cloud ▸ Notices** and choose **Turn on notice
 
 | Notice | When it comes |
 | --- | --- |
-| **An agent is waiting for you** | It asks you to choose, wants to change a criterion, has work ready and waits for your go-ahead, or needs something only you can do |
+| **An agent is waiting for you** | It asks you to choose, asks you something before the next Spec of a plan, wants to change a criterion, has work ready and waits for your go-ahead, or needs something only you can do |
 | **Your agent has answered** | The agent you wrote to from this phone has finished its answer |
 | **A Spec has stopped** | A rule or a failure stopped it. Not when you stop it yourself |
 | **A Spec is ready**, **A chain is ready** | It was built alone, it is delivered and its checks pass, or it has none. A chain tells you once, at the end |

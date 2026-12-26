@@ -27,7 +27,7 @@ Geh in der App zu **Einstellungen ▸ Cloud ▸ Benachrichtigungen** und wähle 
 
 | Benachrichtigung | Wann sie kommt |
 | --- | --- |
-| **Ein Agent wartet auf dich** | Du sollst etwas auswählen, er möchte ein Kriterium ändern, seine Arbeit wartet auf deine Freigabe, oder er braucht etwas, das nur du tun kannst |
+| **Ein Agent wartet auf dich** | Du sollst etwas auswählen, er fragt dich etwas vor der nächsten Spec eines Plans, er möchte ein Kriterium ändern, seine Arbeit wartet auf deine Freigabe, oder er braucht etwas, das nur du tun kannst |
 | **Dein Agent hat dir geantwortet** | Der Agent, dem du von diesem Telefon aus geschrieben hast, ist mit seiner Antwort fertig |
 | **Eine Spec wurde gestoppt** | Eine Regel oder ein Fehler hat sie gestoppt. Nicht, wenn du sie selbst stoppst |
 | **Eine Spec ist bereit**, **Eine Kette ist bereit** | Sie wurde allein gebaut, sie ist geliefert, und ihre Prüfungen sind bestanden, oder sie hat keine. Eine Kette meldet sich nur einmal, am Ende |

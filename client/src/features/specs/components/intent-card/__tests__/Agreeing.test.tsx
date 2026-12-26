@@ -33,6 +33,7 @@ beforeEach(() => {
 afterEach(() => { end(); window.removeEventListener(OPEN_MISSION_EVENT, hearOpen) })
 
 const repository = (id: string, name: string, kind = 'git'): object => ({ id, projectId: 'p1', name, path: `/shop/${name}`, isPrimary: id === 'r1', kind, integrationBranch: null, addedAt: '' })
+const withoutCommits = (hasFiles: boolean) => ({ ...read(), noCommits: [{ id: 'r1', name: 'web', hasFiles }] })
 const shop = (...repositories: object[]): object => ({ id: 'p1', name: 'Shop', slug: 'shop', path: '/shop', added_at: '', repositories })
 
 describe('the one gesture', () => {
@@ -94,7 +95,7 @@ describe('the one gesture', () => {
 
   it('counts the questions that go with their recommended answer', async () => {
     const host = await card(read({ openQuestions: [separator(), separator({ question: 'What is the file called?' })] }), accepts())
-    expect(note()).toHaveTextContent('With the recommended answer to 2 questions')
+    expect(note()).toHaveTextContent('With 2 recommended answers')
     press('spec-intent-build')
     await waitFor(() => expect(agreed(host)).toHaveLength(1))
   })
@@ -140,6 +141,43 @@ describe('the one gesture', () => {
     await waitFor(() => expect(agreed(host)).toEqual([{ then: 'save', seen: 'v2' }]))
   })
 
+  it('says before they press that nobody has committed yet, and makes the first commit there', async () => {
+    projects = [shop(repository('r1', 'web'))]
+    const fix = () => screen.getByTestId('spec-cannot-build-fix')
+    const host = await card(withoutCommits(false), (call, host) => {
+      if (!call.path.endsWith('/git/initial-commit')) return accepts()(call, host)
+      host.now = read()
+      return { status: 201, body: { sha: 'a'.repeat(40) } }
+    })
+    expect(note()).toHaveTextContent('There is no commit yet in web, and a build starts from one.')
+    press('spec-intent-build'); press('spec-intent-alone')
+    await settled()
+    expect(agreed(host)).toEqual([])
+    expect(fix()).toHaveTextContent('Make the first commit')
+    fireEvent.click(fix())
+    await waitFor(() => expect(screen.getByTestId('spec-intent-build')).not.toHaveAttribute('aria-disabled'))
+    expect(host.calls.map(({ method, path }) => `${method} ${path}`)).toEqual(['POST /repositories/r1/git/initial-commit'])
+    expect(screen.queryByTestId('spec-cannot-build-fix')).not.toBeInTheDocument()
+    press('spec-intent-build')
+    await waitFor(() => expect(agreed(host)).toEqual([{ then: 'live', seen: 'v2' }]))
+  })
+
+  it('says what a first commit made from here leaves out, and why it could not be made', async () => {
+    projects = [shop(repository('r1', 'web'))]
+    await card(withoutCommits(true), (call) => call.path.endsWith('/git/initial-commit') ? { status: 409, body: { error: 'git_identity_missing', detail: 'Git has no author identity.' } } : undefined)
+    expect(note()).toHaveTextContent('An empty one leaves out the files in its folder: if the agent needs them, commit them yourself. Make an empty one')
+    fireEvent.click(screen.getByTestId('spec-cannot-build-fix'))
+    await waitFor(() => expect(notifyError).toHaveBeenCalledWith('That could not be done', expect.objectContaining({ detail: 'Git does not know yet who you are on this computer. Set your name and email in it (user.name and user.email), and try again.' })))
+  })
+
+  it('looks again when they come back: they may have committed somewhere else', async () => {
+    projects = [shop(repository('r1', 'web'))]
+    const host = await card(withoutCommits(false), accepts())
+    host.now = read()
+    act(() => { window.dispatchEvent(new Event('focus')) })
+    await waitFor(() => expect(screen.queryByTestId('spec-cannot-build-fix')).not.toBeInTheDocument())
+  })
+
   it('does not build a second one with them in the mission that is building another: it can go alone', async () => {
     const host = await card(read(), (call, host) => call.path === '/spec-records' ? undefined : accepts('conv-9')(call, host))
     act(() => { specSummariesStore.apply('p1', summaryOf(specRecord({ id: 5, state: 'building', mode: 'live' }))) })
@@ -149,6 +187,76 @@ describe('the one gesture', () => {
     expect(agreed(host)).toEqual([])
     press('spec-intent-alone')
     await waitFor(() => expect(agreed(host)).toEqual([{ then: 'alone', seen: 'v2' }]))
+  })
+})
+
+describe('a step of a chain, on its card', () => {
+  const member = (id: number, state: string) => ({ id, title: `Spec ${id}`, state, criteria: { total: 1, proven: 0 }, finished: false })
+  const inChain = (state: 'draft' | 'running', ...members: Array<ReturnType<typeof member>>): Answers => (call, host) => call.path === '/spec-chains'
+    ? { body: { chains: [{ id: 'K3', name: 'Customers', state, standing: state === 'running' ? 'asks' : 'plan', current: members[0]!.id, total: members.length, done: 0, createdAt: '', updatedAt: '', members }] } } : accepts()(call, host)
+  const others = (): string[] => ['spec-intent-build', 'spec-intent-alone', 'spec-intent-limits'].filter((id) => screen.queryByTestId(id))
+
+  it.each([
+    ['of one that runs', inChain('running', member(7, 'intent')), 'The chain “Customers” starts it when its turn comes.'],
+    ['of a plan with another one before it', inChain('draft', member(6, 'saved'), member(7, 'intent')), 'It comes after #6 in its chain “Customers”: its Specs are built in order.'],
+  ])('%s is agreed to for its turn, and there is nothing else to press', async (_which, answer, says) => {
+    const host = await card(read(), answer)
+    await waitFor(() => expect(screen.getByTestId('spec-intent-save')).toHaveTextContent('Build it in its turn'))
+    expect([others(), note().textContent]).toEqual([[], says])
+    press('spec-intent-save')
+    await waitFor(() => expect(agreed(host)).toEqual([{ then: 'save', seen: 'v2' }]))
+  })
+
+  it('keeps every way of the gesture when it is the one the plan starts with', async () => {
+    await card(read(), inChain('draft', member(7, 'intent'), member(8, 'intent')))
+    await screen.findByText('Customers')
+    expect(others()).toHaveLength(3)
+    expect(screen.getByTestId('spec-intent-save')).toHaveTextContent('Just save it')
+  })
+
+  it('says that the yes they gave to the whole plan waits for this answer, and lets go of it with the same press', async () => {
+    const asks = intentStanding(intentRecord({ openQuestions: [archived()] }), { stage: 'asks', version: 'v2' })
+    const host = await card({ ...asks, kept: { then: 'save', asks: true } }, inChain('running', member(7, 'intent')))
+    await waitFor(() => expect(screen.getByTestId('spec-intent-save')).toHaveTextContent('As soon as you answer'))
+    expect(screen.getByTestId('spec-intent-save')).toHaveAttribute('aria-pressed', 'true')
+    expect(note()).toHaveTextContent('You have said yes already: answer this and it goes on. Press again if you think better of it')
+    press(within(note()).getByRole('button'))
+    await waitFor(() => expect(screen.getAllByTestId('spec-intent-option')[0]).toHaveFocus())
+    press('spec-intent-save')
+    await waitFor(() => expect(takenBack(host)).toEqual([{ waiting: true }]))
+    await waitFor(() => expect(note()).toHaveTextContent('It waits for your answer to one question'))
+  })
+})
+
+describe('the difference between building it with them and leaving it alone', () => {
+  const ways = (): string[] => screen.queryByTestId('spec-intent-ways') ? within(screen.getByTestId('spec-intent-ways')).getAllByRole('listitem').map((item) => item.textContent!.replace(/\s+/g, ' ')) : []
+
+  it('is told beside the gesture to whoever has never built anything: who answers, and what happens at the end', async () => {
+    await card(read(), accepts())
+    await waitFor(() => expect(ways()).toEqual([
+      'Build it now With you: the agent asks you whatever comes up, and delivers when you say so.',
+      'Leave it to build alone On a rail: the agent decides whatever comes up, writes down why, and delivers on its own.',
+    ]))
+  })
+
+  it('goes on being told after they only save one, and not once they have built one', async () => {
+    const host = await card(read(), accepts())
+    await waitFor(() => expect(ways()).toHaveLength(2))
+    press('spec-intent-save')
+    await waitFor(() => expect(state()).toBe('saved'))
+    await becomes(host, read())
+    expect(ways()).toHaveLength(2)
+    press('spec-intent-build')
+    await waitFor(() => expect(state()).toBe('building'))
+    await becomes(host, read())
+    expect(ways()).toEqual([])
+  })
+
+  it('is not told where a Spec of the project has been built', async () => {
+    await card(read(), accepts())
+    await waitFor(() => expect(ways()).toHaveLength(2))
+    act(() => { specSummariesStore.apply('p1', summaryOf(specRecord({ id: 5, state: 'closed', mode: 'alone' }))) })
+    expect(ways()).toEqual([])
   })
 })
 
@@ -616,7 +724,25 @@ describe('once they have agreed', () => {
   it('says why it could not start in their words, when the app has them', async () => {
     intentHost(saved({ notStarted: { mode: 'live', reason: 'It has no commits.', code: 'repository_has_no_commits', at: '' } }))
     render(<SpecPanel projectId="p1" specId={7} conversationId="conv-1" />)
+    // It has one by now: that stands in the way no more.
+    await screen.findByTestId('spec-panel-build')
+    expect(screen.queryByTestId('spec-not-started')).not.toBeInTheDocument()
+  })
+
+  it('has the first commit beside the buttons that build it, once it is saved, and why it did not start', async () => {
+    projects = [shop(repository('r1', 'web'))]
+    intentHost(saved({ notStarted: { mode: 'live', reason: 'It has no commits.', code: 'repository_has_no_commits', at: '' } }, { noCommits: [{ id: 'r1', name: 'web', hasFiles: false }] }), (call, host) => {
+      if (!call.path.endsWith('/git/initial-commit')) return undefined
+      host.now = saved({ notStarted: { mode: 'live', reason: 'It has no commits.', code: 'repository_has_no_commits', at: '' } })
+      return { status: 201, body: { sha: 'a'.repeat(40) } }
+    })
+    render(<SpecPanel projectId="p1" specId={7} conversationId="conv-1" />)
     expect(await screen.findByTestId('spec-not-started')).toHaveTextContent('could not start: This project’s repository has no commits yet. Make the first one, and build it again.')
+    expect(screen.getByTestId('spec-build-note')).toHaveTextContent('There is no commit yet in web, and a build starts from one.')
+    expect([screen.getByTestId('spec-build-live'), screen.getByTestId('spec-build-alone')].map((button) => (button as HTMLButtonElement).disabled)).toEqual([true, true])
+    fireEvent.click(screen.getByTestId('spec-cannot-build-fix'))
+    await waitFor(() => expect(screen.getByTestId('spec-build-live')).toBeEnabled())
+    expect(screen.queryByTestId('spec-not-started')).not.toBeInTheDocument()
   })
 
   it('says where it is, when something had been written while it was starting', async () => {
@@ -637,6 +763,15 @@ describe('once they have agreed', () => {
     fireEvent.click(await screen.findByTestId('spec-undo-agree'))
     await waitFor(() => expect(state()).toBe('intent'))
     expect(host.calls).toEqual([{ method: 'POST', path: '/tickets/7/record/undo', body: {} }])
+    expect(opened).toEqual([])
+  })
+
+  it('takes them to the mission where it is again, when the conversation that built it is put away', async () => {
+    intentHost(saved({ state: 'building', mode: 'alone', conversationId: 'conv-build' }, { undoable: true }), (call, host) => { if (call.path === '/tickets/7/record/undo') host.now = read() })
+    render(<SpecPanel projectId="p1" specId={7} conversationId="conv-build" />)
+    fireEvent.click(await screen.findByTestId('spec-undo-agree'))
+    await waitFor(() => expect(state()).toBe('intent'))
+    expect(opened).toEqual(['conv-1'])
   })
 
   it('says it is late once the agent has begun, and what they can do', async () => {

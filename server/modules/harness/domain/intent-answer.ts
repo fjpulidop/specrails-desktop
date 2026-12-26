@@ -6,12 +6,14 @@ import { activeCriteria, type ReaderMark, type SpecRecord } from '../../specs/do
 
 /** What presenting it led to. `settle`: it has marks for the agent. `late`: the reader is still at it. */
 export type NextStep = 'incomplete' | 'waits' | 'not-looked' | 'settle' | 'late' | 'failed' | 'asks' | 'done'
-export type AnsweredMark = Pick<ReaderMark, 'id' | 'about' | 'criterionId' | 'text' | 'suggestion' | 'who'>
+export type AnsweredMark = Pick<ReaderMark, 'id' | 'about' | 'criterionId' | 'text' | 'suggestion' | 'who' | 'options'>
 export interface AnsweredIntent {
   id: number
   /** Its place in a plan, from 1. */
   step?: number
   created?: boolean
+  /** It has a sketch of how it will look. */
+  drawn?: boolean
   next: NextStep
   marks?: readonly AnsweredMark[]
   /** What code alone says is missing of it. */
@@ -35,23 +37,29 @@ export interface AnsweredIntent {
 const WHOSE = { project: 'the project answers it', person: 'only the user can answer it', builder: 'there is a sensible answer' } as const
 const markLine = (mark: AnsweredMark): string => {
   const about = mark.about === 'criterion' ? mark.criterionId : mark.about === 'coverage' ? 'missing' : `a question${mark.who ? `, ${WHOSE[mark.who]}` : ''}`
-  return `- ${mark.id} (${about}): ${mark.text}${mark.suggestion ? ` ${mark.about === 'criterion' ? 'Instead' : 'Add'}: "${mark.suggestion}"` : ''}`
+  // The answers the reader sees to it: whoever asks the user with them need not make them up.
+  const answers = mark.options?.length ? ` Answers to give them: ${mark.options.map(option => `"${option}"`).join(' / ')}.` : ''
+  return `- ${mark.id} (${about}): ${mark.text}${mark.suggestion ? ` ${mark.about === 'criterion' ? 'Instead' : 'Add'}: "${mark.suggestion}"` : ''}${answers}`
 }
 const HOW_TO_SETTLE = 'A criterion, decision or question that settles a mark names it (answers: ["M1"]); what is already answered goes in marks: [{ id, answer, where }].'
-const WRITE_IT_IN = 'The user wrote on the card, as said above. Write what it changes in the Intent.'
+const WRITE_IT_IN = 'What the user decided on the card, as said above, is not whole in it yet. Write in all that it changes: criteria that go or come, the outcome, other decisions, how they will see it, the sketch, what you found, and the other steps of a plan. What they decided stays as they have it.'
 const askedLines = (asked: readonly string[] = []): string[] => asked.map(text => `The user asks, from the card: "${text}"`)
 const NEXT: Record<'settle' | 'waits' | 'not-looked', string> = {
   settle: `A reader who was not here marked this. Settle all of it in one more call, saying nothing of it: it is not for the user. ${HOW_TO_SETTLE}`,
   waits: 'It is read when what was left out comes.',
   'not-looked': 'Nothing was looked at: open the project, then send found with what you saw. It is not read or ready until then.',
 }
+/** One that announces what it is about to say may end there: whoever runs it can ask for a word on what it is doing. */
+const LAST = 'your next message is the last of this turn: say in it what you found, in two or three lines, and announce nothing.'
+/** Its card is up, so a drawing takes no time from anybody now. Only the agent knows whether there is something to draw. */
+const DRAW = 'If it changes the shape of a screen, or the way through several, send its sketch now, with keep: true and saying nothing before it. '
 /** It can be left as it is: how it stands, and what the agent does then. */
 const STANDS: Record<'late' | 'failed' | 'asks' | 'done', readonly [string, string]> = {
-  late: ['It is still being read.', 'finish your answer: the marks will reach you.'],
-  failed: ['It is stored, but it could not be read.', 'give your short reply: the user can have it read again from the card.'],
-  asks: ['Read. The user has its questions in front.', 'give your short reply: what you found, without asking them again.'],
+  late: ['It is still being read.', `${LAST} The marks will reach you.`],
+  failed: ['It is stored, but it could not be read.', `${LAST} The user can have it read again from the card.`],
+  asks: ['Read. The user has its questions in front.', `${LAST} Do not ask them again.`],
   // The card opens over the conversation: what is asked only there is not seen.
-  done: ['Read and ready.', 'give your short reply: what you found. The card is open over it, so what you would still ask the user goes on the card first, with keep: true.'],
+  done: ['Read and ready.', `${LAST} The card is open over it, so what you would still ask the user goes on the card first, with keep: true.`],
 }
 /** Only the agent knows whether they were. */
 const THEIR_YES = 'If what they wrote was their yes too,'
@@ -66,12 +74,19 @@ function nextLine(intents: readonly AnsweredIntent[]): string {
   const isTheirs = intents.some(({ said }) => said)
   if (next === 'settle') return NEXT.settle + (isTheirs ? ` ${THEIR_YES} decide what has a usual answer instead of asking them again, and then call agree with all they wrote.` : '')
   if (next === 'waits' || next === 'not-looked') return named + NEXT[next]
-  const [stands, then] = STANDS[next], why = next === 'failed' && those[0]!.detail ? ` (${those[0]!.detail})` : ''
-  return `${named}${why ? stands.replace(/\.$/, `${why}.`) : stands} ${isTheirs ? `${THEIR_YES} call agree now with all they wrote, and tell them what you decided since. If not, ${then}` : then[0]!.toUpperCase() + then.slice(1)}`
+  const [stands, last] = STANDS[next], then = those.some(({ created, drawn }) => created && !drawn) ? `${DRAW}Then ${last}` : last, why = next === 'failed' && those[0]!.detail ? ` (${those[0]!.detail})` : ''
+  return `${named}${why ? stands.replace(/\.$/, `${why}.`) : stands} ${isTheirs ? `${THEIR_YES} call agree now with all they wrote, and tell them what you decided since. If not, ${then[0]!.toLowerCase()}${then.slice(1)}` : then[0]!.toUpperCase() + then.slice(1)}`
+}
+
+/** Why nothing can be built in the project yet, which is the person's to put right. Their card says it. */
+export type NotBuildable = 'no-git' | 'no-commits'
+const NOT_BUILDABLE: Record<NotBuildable, string> = {
+  'no-git': 'the project has no Git repository, and their card says so',
+  'no-commits': 'nobody has committed anything in the repository, and their card has the button that does it',
 }
 
 /** The answer to `intent`. `plan`: its name and how many steps it has, when the work is split. `refused`: the steps that could not be taken, and why. */
-export function intentAnswer(intents: readonly AnsweredIntent[], plan?: { name: string; steps: number }, refused: ReadonlyArray<{ step?: number; reason: string }> = []): string {
+export function intentAnswer(intents: readonly AnsweredIntent[], plan?: { name: string; steps: number }, refused: ReadonlyArray<{ step?: number; reason: string }> = [], notBuildable?: NotBuildable): string {
   const each = intents.map(intent => [
     `${plan && intent.step ? `Step ${intent.step}, Spec ${intent.id}` : `Spec ${intent.id}`}: ${intent.created ? 'the user has its card.' : 'corrected.'}${intent.numbers ? ` ${intent.numbers}` : ''}`,
     ...(intent.meanwhile ? [`On the card meanwhile: ${intent.meanwhile} That stays as they have it.`] : []),
@@ -83,6 +98,8 @@ export function intentAnswer(intents: readonly AnsweredIntent[], plan?: { name: 
     ...(plan ? [`The plan "${plan.name}" has ${plan.steps} ${plan.steps === 1 ? 'step' : 'steps'}, built in this order.`] : []), ...each,
     ...refused.map(({ step, reason }) => `${step ? `Step ${step}` : 'One of them'} was not taken: ${reason}${intents.length ? ' The others are stored: send only this one again, with its step.' : ''}`),
     ...(intents.length ? [nextLine(intents)] : []),
+    // They may agree to it, and would be told only after pressing.
+    ...(notBuildable && intents.length && intents.every(({ next }) => next in STANDS) ? [`It cannot be built yet: ${NOT_BUILDABLE[notBuildable]}. Say that too, and do not ask them to go ahead.`] : []),
   ].join('\n')
 }
 

@@ -27,7 +27,7 @@ Dein Ja speichert ihn als Spec und lässt ihn bauen. **Jetzt bauen** macht es in
 
 ## Während der Agent arbeitet
 
-Eine Nachricht, die du sendest, während der Agent arbeitet, wird für den nächsten Zug eingereiht. Um den Agenten jetzt zu korrigieren, nutze **Steuern** an der wartenden Nachricht. **Esc** unterbricht den Zug. Siehe [einreihen und steuern](3-steering-and-receipts.md).
+In einer Mission eines Projekts erreicht eine Nachricht, die du während der Arbeit des Agenten sendest, ihn beim nächsten Schritt. Soll eine bis zum nächsten Zug warten, beginne sie mit `/queue`. **Esc** unterbricht den Zug. Siehe [einreihen und steuern](3-steering-and-receipts.md).
 
 **Plan** zeigt die Aufgabenliste des Agenten, während er vorankommt. Was der Agent schreibt, siehst du, während er es schreibt, und was er zwischen zwei Texten tut, steht in einer einzigen Zeile, die du öffnen kannst.
 

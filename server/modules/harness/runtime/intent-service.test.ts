@@ -5,12 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type SpecModelCall, changeSpec, loadSpec, type SpecRecordsEnv } from '../../specs/runtime/spec-records'
 import { proposeIntent } from '../../specs/domain/spec-record'
 import { readStore } from '../../specs/runtime/ticket-store'
-import { HarnessFailure, checkIntent, intentUnread, missionOf, presentIntent, roomForQuestions, whyUnread, type ReaderDeps } from './intent-service'
+import { HarnessFailure, checkIntent, intentUnread, missionOf, presentIntent, whyUnread, type ReaderDeps } from './intent-service'
 import { createChain } from './chain-service'
 import { sketchOf } from './intent-sketch'
 import type { BuildEnv } from './build-service'
 import type { PureModelRequest, PureModelResult } from './pure-model'
 import { PERSON } from '../../specs/domain/spec-history'
+import { roomForQuestions } from './plan-questions'
 
 let root: string
 let env: SpecRecordsEnv
@@ -40,6 +41,13 @@ describe('defining a Spec', () => {
     expect(second).toMatchObject({ created: false, record: { id: first.record.id, constraints: ['No new dependency.'] } })
     // Another conversation defines its own.
     expect(presentIntent(PERSON, env, { conversationId: 'conv-2' }, INTENT, 'agent').record.id).not.toBe(first.record.id)
+  })
+
+  it('is written also when a decision comes as theirs before they have it in front, without the reason it needs then', () => {
+    const asked = { decisions: [{ text: 'It can be turned off.', asked: true }] }, said = { text: 'And let me turn it off.', at: '2026-12-22T10:00:00.000Z' }
+    const first = presentIntent(PERSON, env, { conversationId: 'conv-1' }, { ...INTENT, ...asked }, 'agent', { said })
+    expect(first).toMatchObject({ created: true, waits: false, left: ['The decision "It can be turned off." needs its reason. Send it again with keep: true.'], record: { criteria: [{ id: 'C1' }, { id: 'C2' }], decisions: [] } })
+    expect(presentIntent(PERSON, env, { conversationId: 'conv-1' }, { keep: true, ...asked }, 'agent', { said })).toMatchObject({ left: [], record: { decisions: [{ by: 'person', said }] } })
   })
 
   it('names the repositories its work changes in a project with several, by name', () => {
@@ -97,7 +105,7 @@ describe('defining a Spec', () => {
     const asks = (title: string, count: number) => presentIntent(PERSON, env, title === 'One' ? { conversationId: 'conv-1' } : {}, { ...INTENT, title, openQuestions: Array.from({ length: count }, (_, index) => ({ question: `${title} ${index}?` })) }, 'agent').record
     const one = asks('One', 2), two = asks('Two', 0)
     createChain(env as BuildEnv, { name: 'Plan', specs: [one.id, two.id], conversationId: 'conv-1' })
-    expect([roomForQuestions(env, one.id), roomForQuestions(env, two.id), roomForQuestions(env, undefined, [one.id])]).toEqual([3, 1, 1])
+    expect([roomForQuestions(env, one.id), roomForQuestions(env, two.id)]).toEqual([3, 1])
     expect([missionOf(env, one), missionOf(env, two)]).toEqual(['conv-1', 'conv-1'])
     // Only what is left for the step waits for them, and its agent is told what became of the rest.
     const more = presentIntent(PERSON, env, { id: two.id }, { openQuestions: [{ question: 'First?' }, { question: 'Second?' }] }, 'agent')
@@ -118,7 +126,7 @@ describe('defining a Spec', () => {
     answers = ['{"marks":[{"about":"criterion","criterion":"C2","text":"\\"works well\\" cannot be observed.","suggestion":"With more customers than fit in a page, all of them are in the file."}]}']
     const first = await checkIntent(env, record.id, deps())
     expect(first).toMatchObject({ read: true, usage, marks: [{ id: 'M1', criterionId: 'C2', state: 'open' }] })
-    expect(asked[0]).toMatchObject({ label: 'Intent reader', provider: 'claude', model: 'sonnet' })
+    expect(asked[0]).toMatchObject({ label: 'Intent reader', provider: 'claude', model: 'sonnet', effort: 'low' })
     expect(asked[0]!.userPrompt).not.toContain('read before')
     expect((await checkIntent(env, record.id, deps())).read).toBe(false)
     expect(asked).toHaveLength(1)
@@ -131,6 +139,16 @@ describe('defining a Spec', () => {
     const second = await checkIntent(env, record.id, deps())
     expect(second).toMatchObject({ read: true, marks: [] })
     expect(asked[1]!.userPrompt).toMatch(/Judge only the criteria C2\./)
+  })
+
+  it('leaves to the person the recommended answer that was only a guess', async () => {
+    const asks = [{ question: 'Who can export?', options: [{ text: 'Only the owner', recommended: true }, { text: 'Everybody' }] }, { question: 'Which separator?', options: [{ text: 'Semicolon', recommended: true }, { text: 'Comma' }] }]
+    const { record } = presentIntent(PERSON, env, { conversationId: 'conv-1' }, { ...INTENT, openQuestions: asks }, 'agent')
+    answers = [JSON.stringify({ marks: [], taken: [{ question: 'Q1', words: '', project: '', most: false }, { question: 'Q2', words: 'we open it with Excel in Spanish', project: '', most: false }] })]
+    const read = await checkIntent(env, record.id, deps())
+    expect(read.record.openQuestions.map(item => item.options!.map(option => option.recommended === true))).toEqual([[false, false], [true, false]])
+    // It was read with what stayed: nothing is left to read because of it.
+    expect(intentUnread(read.record)).toBe(false)
   })
 
   it('tries the reader once more, and then says it is Specrails that failed', async () => {

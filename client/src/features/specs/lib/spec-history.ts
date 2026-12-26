@@ -18,6 +18,7 @@ export interface SpecVersion {
   decisions?: Array<{ text: string; reason?: string }>
   seeing?: string
   completes?: string
+  later?: string[]
   careful?: string[]
   repositories?: string[]
   priority?: string
@@ -28,7 +29,7 @@ export interface SpecVersion {
 }
 export type SpecVersionField = keyof SpecVersion
 /** In the order a person reads them. */
-const FIELDS: readonly SpecVersionField[] = ['title', 'description', 'problem', 'outcome', 'criteria', 'constraints', 'outOfScope', 'openQuestions', 'decisions', 'seeing', 'completes', 'careful', 'repositories', 'priority', 'labels', 'assignee', 'nonGoals', 'intent']
+const FIELDS: readonly SpecVersionField[] = ['title', 'description', 'problem', 'outcome', 'criteria', 'constraints', 'outOfScope', 'openQuestions', 'decisions', 'seeing', 'completes', 'later', 'careful', 'repositories', 'priority', 'labels', 'assignee', 'nonGoals', 'intent']
 export const isVersionField = (field: string): field is SpecVersionField => FIELDS.includes(field as SpecVersionField)
 
 export interface HistoryLine {

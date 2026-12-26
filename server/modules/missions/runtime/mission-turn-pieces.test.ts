@@ -29,6 +29,7 @@ import { createQuotaStore, realTimers } from '../../provider-quota/runtime/quota
 import { AgentChatManager } from './agent-chat-manager'
 import { createAgentChatRouter } from './agent-chat-router'
 import { getSessionCursor } from './agent-session-store'
+import { lastTurnFailure } from './last-turn-failure'
 import { MissionCoreSessions } from './mission-core-sessions'
 
 const usage = { inputTokens: 100, outputTokens: 10, cacheReadTokens: null, cacheWriteTokens: null, totalTokens: null, costUsd: 0.02, costEstimated: false, model: 'haiku' }
@@ -140,6 +141,7 @@ describe('the messages of a turn', () => {
   const ask = async (text: string, script: FakeCore['script']): Promise<void> => { core.script = script; await manager.sendMessage(mission, text); await waitFor(() => !manager.isBusy(mission)) }
 
   beforeEach(() => {
+    vi.mocked(binaryOnPathAsync).mockResolvedValue(true)
     _resetAgentCapabilitiesForTest()
     vi.stubEnv('SPECRAILS_MISSION_SUPERVISOR_MS', '0')
     vi.spyOn(console, 'log').mockImplementation(() => {}); vi.spyOn(console, 'warn').mockImplementation(() => {})
@@ -269,6 +271,20 @@ describe('the messages of a turn', () => {
       expect(rows()).toEqual([['user', 'Write the guide'], ['turn-end', 'stopped stopped']])
       expect(heard('agent_error')).toEqual([])
       expect(spent()).toEqual([expect.objectContaining({ id: `core-turn:${mission}:t1`, status: 'aborted' })])
+    })
+
+    it('stopped before Core begins it, with something added to it meanwhile: that is not said to the agent either', async () => {
+      core.starts = false
+      const turn = manager.sendMessage(mission, 'Write the guide')
+      await waitFor(() => core.requests.some(({ method }) => method === 'session.send'))
+      await manager.sendMessage(mission, 'With the opening hours', { deliveryMode: 'steer', queueId: 'q-2' })
+      manager.abort(mission)
+      core.begin()
+      await turn
+      await waitFor(() => !manager.isBusy(mission))
+      expect(core.requests.filter(({ method }) => method === 'session.send')).toHaveLength(1)
+      expect(rows()).toEqual([['user', 'Write the guide'], ['user', 'With the opening hours'], ['turn-end', 'stopped stopped']])
+      expect(heard('agent_queue_cleared')).toEqual([expect.objectContaining({ messages: [expect.objectContaining({ content: 'With the opening hours', delivery_status: 'cancelled' })] })])
     })
 
     it.each([
@@ -520,6 +536,45 @@ describe('the messages of a turn', () => {
         const clean = 'Incorrect API key provided: ***, read from ~/.made-up/auth.json'
         expect([told().detail, heard('agent_error')[0]!.error]).toEqual([clean, clean])
       })
+    })
+
+    it('never begun: that its program could not be started, and not a word of Core', async () => {
+      const send = core.request.bind(core)
+      core.request = (async (method: string, params: Record<string, unknown> = {}) => {
+        if (method !== 'session.send') return send(method, params)
+        // As Core tells it when the provider's process has gone.
+        core.emit(mission, [{ type: 'input.state', inputId: (params.input as { inputId: string }).inputId, state: 'interrupted', reason: 'delivery_failed' }])
+        throw new SessionRequestError('Could not deliver input: Claude input is closed', { code: 'internal', retryable: false })
+      }) as typeof core.request
+      await ask('Write the guide', () => [])
+      expect(rows()).toEqual([['user', 'Write the guide'], ['turn-end', 'failed not_started']])
+      expect(JSON.parse(listAgentMessages(db, mission).at(-1)!.content)).not.toHaveProperty('detail')
+      expect(JSON.stringify([rows(), heard('agent_error')])).not.toContain('delivery_failed')
+      expect(lastTurnFailure(db, mission, '')).toEqual({ code: 'notStarted', said: '' })
+    })
+
+    it.each([
+      ['its provider asks for a session', { error: 'Invalid API key · Please run /login' }, { code: 'signin', said: 'Invalid API key · Please run /login' }],
+      ['the same, in words that only Core knows', { error: 'Session needed', failure: { kind: 'signed_out' } }, { code: 'signin', said: 'Session needed' }],
+      ['its program is not here', { error: 'Provider process exited (code 127)', failure: { kind: 'not_installed' } }, { code: 'notStarted', said: '' }],
+      ['its program ends in the middle', { error: 'Provider process exited (code 1)', failure: { kind: 'exited', said: 'Out of memory' } }, { code: 'failed', said: 'Out of memory' }],
+      ['it says anything else', { error: 'The model does not exist' }, { code: 'failed', said: 'The model does not exist' }],
+      ['nothing was said', { error: 'No provider activity before the inactivity limit (600 s)' }, { code: 'silent', said: '' }],
+      ['a tool of its work took too long', { error: 'A tool call produced no provider activity before the tool inactivity limit (1800 s)' }, null],
+      ['it is the network, which is waited for', { error: 'Connection error.', failure: { kind: 'provider_unavailable', network: true } }, null],
+    ])('is known by why to whoever has to go on without the person: %s', async (_what, extra, failure) => {
+      manager.setNetworkProbe(async () => 'down')
+      await ask('Write the guide', (turn) => ends(turn, '', 'failed', extra))
+      expect(lastTurnFailure(db, mission, '')).toEqual(failure)
+      // What came before the moment that is asked about is not of it.
+      expect(lastTurnFailure(db, mission, '9999')).toBeNull()
+    })
+
+    it('is forgotten with the next one that ends well', async () => {
+      await ask('Write the guide', (turn) => ends(turn, '', 'failed', { error: 'The model does not exist' }))
+      expect(lastTurnFailure(db, mission, '')).not.toBeNull()
+      await ask('And now?', (turn) => [says(turn, 'Written.'), ...ends(turn)])
+      expect(lastTurnFailure(db, mission, '')).toBeNull()
     })
 
     it('without a word: that there was no answer', async () => {

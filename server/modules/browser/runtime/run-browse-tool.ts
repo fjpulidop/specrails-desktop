@@ -61,7 +61,7 @@ export function renderBrowseLauncher(input: BrowseLauncherInput, platform: NodeJ
     `  exec ${shQuote(input.node)} ${shQuote(input.script)} "$@"`, ''].join('\n')
 }
 
-function writeIfChanged(file: string, body: string, mode: number): void {
+export function writeIfChanged(file: string, body: string, mode: number): void {
   let current: string | null = null
   try { current = fs.readFileSync(file, 'utf8') } catch { /* absent */ }
   if (current === body) { try { fs.chmodSync(file, mode) } catch { /* best-effort */ } return }
@@ -117,10 +117,10 @@ export function ensureBrowseTool(options: EnsureBrowseToolOptions = {}): string 
   }
 }
 
-/** Env a run process receives: the launcher, when installed. Empty otherwise. */
 /** Where a run's browser captures land: inside its checkout, never committed (see PR_NEVER_STAGE_PATHS). */
 const BROWSE_EVIDENCE_DIR = '.specrails/browser-evidence'
 
+/** Env a run process receives: the launcher, when installed. Empty otherwise. */
 export function runBrowseToolEnv(worktreePath?: string | null): Record<string, string> {
   if (!installedLauncher) return {}
   return { SPECRAILS_BROWSE: installedLauncher, ...(worktreePath ? { SPECRAILS_BROWSE_EVIDENCE: path.join(worktreePath, BROWSE_EVIDENCE_DIR) } : {}) }

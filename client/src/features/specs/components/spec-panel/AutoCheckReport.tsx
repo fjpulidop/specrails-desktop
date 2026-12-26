@@ -16,7 +16,7 @@ export function AutoCheckReport({ run, t }: { run: AutoCheck; t: SpecT }) {
       <h4 id={headingId} className="flex items-center gap-1.5 text-body font-medium text-foreground">
         <WandSparkles className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />{t('autoCheck.passes', { count: run.pass })}
       </h4>
-      <p className="mt-0.5 break-words text-body text-muted-foreground">{t(run.state === 'saved' ? 'autoCheck.end.saved' : `autoCheck.end.${run.reason ?? 'marks'}`, { count: run.maxPasses })}{run.state === 'failed' && run.detail ? ` ${run.detail}` : ''}</p>
+      <p title={run.state === 'failed' ? run.detail : undefined} className="mt-0.5 break-words text-body text-muted-foreground">{t(run.state === 'saved' ? 'autoCheck.end.saved' : `autoCheck.end.${run.reason ?? 'marks'}`, { count: run.maxPasses })}</p>
       {groups.length > 0 && (
         <details className="mt-1">
           <summary className="cursor-pointer rounded-control text-body text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">

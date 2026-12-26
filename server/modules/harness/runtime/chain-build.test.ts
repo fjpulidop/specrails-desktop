@@ -11,6 +11,7 @@ import { changeSpec, loadSpec, saveChain, specRules } from '../../specs/runtime/
 import { restoreTicket, softDeleteTicket } from '../../specs/runtime/ticket-trash'
 import { FakeOwnership } from '../__fixtures__/fake-ownership'
 import type { BuildEnv } from './build-service'
+import { dropKept, endKept, keepAgreement } from './kept-agreements'
 import { sharedDelivery, startChainMember, storeDeliverySummary, superviseChains, takeBackInChain, type ChainPorts, type ChainStartDeps } from './chain-build'
 import { adoptChainOf, chainNews, chainOf, chainOfConversation, chainStartRefusal, chainView, chainViews, createChain, discardChain, dissolveChain, holdChainByPerson, launchChainByPerson, loadChain, updateChain } from './chain-service'
 import { presentIntent } from './intent-service'
@@ -354,6 +355,34 @@ describe('the supervisor, running over the chains', () => {
     expect(chainView(env, loadChain(env, 'K1'))).toMatchObject({ standing: 'done', done: 2, total: 2 })
     // A finished chain is left alone.
     expect(await superviseChains(p)).toEqual([])
+  })
+
+  it('notes once since when it waits for them, when its turn comes to an Intent that only they can move on', async () => {
+    const first = spec('First'), later = spec('Second', 'intent')
+    changeSpec(PERSON, env, later, record => ({ ...record, openQuestions: [{ question: 'How many at once?' }] }))
+    createChain(env, { name: 'Web', specs: [first, later] })
+    // As when a whole plan is agreed to live: what a later step asks is answered when its turn comes.
+    writeSpecChain(env.projectHome, { ...loadChain(env, 'K1'), state: 'running', launchedAt: NOW })
+    const p = ports(), asking = () => loadChain(env, 'K1').asking
+    await superviseChains(p)
+    expect([started, asking()]).toEqual([[first], undefined])
+    deliverSpec(first); finishRail(first)
+    expect((await superviseChains(p)).map(item => item.step)).toEqual([{ kind: 'wait', id: later, why: 'intent' }])
+    const since = asking()!, told = moved.length
+    expect(since).toEqual({ spec: later, at: expect.any(String) })
+    await superviseChains(p); await superviseChains(p)
+    expect([asking(), moved.length]).toEqual([since, told])
+    // A yes of theirs stands, and it goes on by itself once it is read: nobody has to do anything.
+    const kept = { then: 'save' as const, at: NOW, stop: () => {}, moved: () => {} }
+    keepAgreement(env, { spec: later }, kept)
+    await superviseChains(p)
+    expect(asking()).toBeUndefined()
+    // That yes waits for the answer to what it asks: it is theirs again.
+    endKept(env, { spec: later }, kept)
+    keepAgreement(env, { spec: later }, { ...kept, asks: true })
+    await superviseChains(p)
+    expect(asking()).toMatchObject({ spec: later })
+    dropKept(env, { spec: later })
   })
 
   it('never skips a Spec that stopped: the ones behind it wait until it goes on', async () => {

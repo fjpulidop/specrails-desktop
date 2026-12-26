@@ -5,7 +5,7 @@ Una Spec salvata conserva ciò che è stato concordato e, man mano che viene cos
 ## Cosa contiene
 
 - **Ciò che è stato concordato**: titolo, risultato, criteri e come si verifica ciascuno, le tue risposte, ciò che si è deciso nel definirla, problema, vincoli, ciò che è fuori ambito e, con più repository, dove viene costruita. Se hai detto di sì nella conversazione, anche le tue parole. Vedi [dall’Intent alla Spec](../missions/2-from-intent-to-spec.md).
-- **Decisioni**: ciò che l’agente ha stabilito e che la Spec non diceva, ognuna con il suo motivo (`D1`, `D2`…).
+- **Decisioni**: ciò che l’agente ha stabilito e che la Spec non diceva, ognuna con il suo motivo (`D1`, `D2`…). Quando una prende il posto di una precedente, quella precedente resta barrata, insieme a quella che l’ha sostituita.
 - **Emendamenti**: un criterio aggiunto, modificato o ritirato, con il suo motivo. Ciò che chiedi tu entra subito, con le tue parole. Ciò che l’agente propone dal vivo aspetta che tu lo accetti o lo rifiuti; da solo, applica l’emendamento e lo registra.
 - **Prove**: come viene dimostrato ogni criterio, un test o una prova, oppure una nota perché tu lo giudichi.
 - **Verifiche e revisioni**: l’ultima esecuzione dei controlli del progetto e ogni rilievo della revisione.

@@ -23,6 +23,7 @@ Niemand ist dabei, also fragt der Agent nicht: Er entscheidet und hält fest, wa
 - Ein Zug endet ohne Lieferung: Sie sagt dem Agenten, er soll weitermachen.
 - Der größte Teil des Limits ist verbraucht: Sie sagt dem Agenten, er soll zu einer Lieferung kommen.
 - Derselbe Fehler immer wieder: zuerst eine Warnung, den Ansatz zu ändern, dann ein Stopp.
+- Der Agent kann gar nicht arbeiten (sein Anbieter verlangt eine Anmeldung, oder sein Programm startet nicht): Nach zwei oder drei Versuchen stoppt sie, und die Spec sagt dir, warum.
 - Das Nutzungslimit des Anbieters, eine verlorene Verbindung oder ein aufgebrauchtes [Ausgabenlimit](../insights/1-spend-and-limits.md#daily-budget): Sie wartet und setzt fort. Wartezeit zählt nicht.
 - Die App startet neu: Das Rail setzt fort.
 - Nach der Lieferung schlagen die Checks des Pull Requests fehl, oder er lässt sich nicht mehr sauber mergen: Sie weckt den Agenten, um das zu beheben.

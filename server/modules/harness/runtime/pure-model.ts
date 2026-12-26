@@ -5,8 +5,8 @@
 import { createInterface } from 'readline'
 import treeKill from 'tree-kill'
 import { getAdapter } from '../../../providers'
-import { buildProviderEnv, parseStreamEvents, pureOutputToolPolicy } from '../../../providers/runtime'
-import type { AdapterEvent, SpawnOptions } from '../../../providers/types'
+import { buildProviderEnv, parseStreamEvents, pureOutputToolPolicy, reasoningEffortsForModel } from '../../../providers/runtime'
+import type { AdapterEvent, ReasoningEffort, SpawnOptions } from '../../../providers/types'
 import { spawnAiCli } from '../../../util/cli-prompt'
 import { trackTransientChild } from '../../../transient-children'
 import { resolveProjectExecution } from '../../../workspace-resolution'
@@ -23,6 +23,8 @@ export interface PureModelRequest {
   project: { slug: string; path: string }
   provider: string
   model: string
+  /** How much it thinks before it answers. Absent, or one that this model does not take: what is usual for it. */
+  effort?: ReasoningEffort
   systemPrompt: string
   userPrompt: string
   signal?: AbortSignal
@@ -65,6 +67,7 @@ export const runPureModel: PureModelRunner = (request) => {
     model: request.model,
     maxTurns: 1,
     toolPolicy,
+    ...(request.effort && reasoningEffortsForModel(adapter, request.model).includes(request.effort) ? { reasoning_effort: request.effort } : {}),
   }
   const args = adapter.buildArgs('spec-gen', options)
   // Same cwd/env contract as spec generation (relocated ⇒ workspace).

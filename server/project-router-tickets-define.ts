@@ -3,9 +3,11 @@
 
 import type { Request, Response } from 'express'
 import { attachmentManager } from './attachment-manager'
+import { projectBases, whoLooks } from './build-base'
 import { callerOf, changeAuthor } from './caller'
 import { intentReaderDeps } from './intent-reader-deps'
 import { listAgentMessages } from './modules/agents/runtime/agent-store'
+import { cardNamed } from './modules/harness/domain/intent-input'
 import { chainView } from './modules/harness/runtime/chain-service'
 import { presentByAgent, type DefiningPorts, type PresentedFrom } from './modules/harness/runtime/define-service'
 import { refuseDuringAutoCheck, startAutoCheck, stopAutoCheck } from './modules/harness/runtime/auto-check-service'
@@ -13,15 +15,17 @@ import { readNow, saveIntent, type ReadingPorts } from './modules/harness/runtim
 import { missionOf, presentIntent, standingOf, type IntentStanding, type Presented } from './modules/harness/runtime/intent-service'
 import { sketchOf } from './modules/harness/runtime/intent-sketch'
 import { presentPlanStep } from './modules/harness/runtime/plan-service'
-import { answersFrom, personSaid } from './modules/missions/runtime/person-messages'
+import { onlyAsks } from './modules/missions/domain/person-yes'
+import { answersFrom, personSaid, wholeMessage } from './modules/missions/runtime/person-messages'
 import type { DefineInput } from './modules/specs/domain/intent-card'
 import type { SpecChain } from './modules/specs/domain/spec-chain'
 import type { Said, SpecRecord } from './modules/specs/domain/spec-record'
 import { arrivalOf } from './modules/specs/runtime/spec-record-store'
 import { loadSpec, type SpecChange, type SpecRecordsEnv } from './modules/specs/runtime/spec-records'
+import { typedOnCard } from './person-words'
 import type { ProjectRoutesDeps } from './project-router-helpers'
 import { getProjectRepositories } from './project-repositories'
-import { buildEnvOf } from './project-router-tickets-build'
+import { buildEnvOf, whyNotBuildable } from './project-router-tickets-build'
 import { announceSpec, requireParsedTicketIdParam, specFailure as fail } from './project-router-tickets-shared'
 import { specStateEffects } from './spec-state-effects'
 import type { LocalTicket, SpecChainUpdatedMessage, TicketCreatedMessage } from './types'
@@ -41,14 +45,16 @@ export function readingPortsOf({ ctx, registry }: ProjectRoutesDeps, req: Reques
 export function registerDefiningRoutes(deps: ProjectRoutesDeps, { envOf, view }: RecordRoutes): void {
   const { router, ctx, ticketPath, registry } = deps
   const standing = (req: Request, { record, missing, marks, read, usage }: IntentStanding) => ({ ...view(req, record, true), missing, marks, read, ...(usage ? { usage } : {}) })
-  /** The person's words that a call of their mission's agent brings, when they wrote them after an Intent was last put in front of them, and which Intents are not of that mission. */
+  /** The person's words that a call of their mission's agent brings, when they wrote them after an Intent was last put in front of them, or on its card, and which Intents are not of that mission. */
   const wordsIn = (req: Request, words: unknown): Pick<PresentedFrom, 'said' | 'isOutside'> => {
     const caller = callerOf(req), mission = caller.kind === 'agent' ? caller.mission : null, env = envOf(req)
     const isOutside = (record: SpecRecord): boolean => !mission || (missionOf(env, record) ?? mission) !== mission
     if (typeof words !== 'string' || !words.trim() || !mission) return { isOutside }
     return { isOutside, said: (record): Said | null => {
       const arrived = arrivalOf(env.projectHome, record.id), since = Math.max(answersFrom(record.wordedAt!), arrived ? Date.parse(arrived) : 0)
-      return personSaid(registry.desktopDb, mission, since, words)
+      const said = personSaid(registry.desktopDb, mission, since, words)
+      // A question asks for no change: what is written after it is the agent's own.
+      return said ? onlyAsks(wholeMessage(registry.desktopDb, said)) ? null : said : typedOnCard(env, record, words)
     } }
   }
   const picturesOf = (conversationId: string | undefined): NonNullable<SpecRecord['pictures']> => conversationId === undefined ? [] : [...new Set(listAgentMessages(registry.desktopDb, conversationId).flatMap(message => message.role === 'user' ? message.attachment_ids : []))].flatMap(id => {
@@ -74,17 +80,17 @@ export function registerDefiningRoutes(deps: ProjectRoutesDeps, { envOf, view }:
         announceSpec(context, env, { ...change, cardChanged: !created && change.cardChanged })
       }
       const onPlan = (chain: SpecChain): void => { broadcast({ type: 'spec_chain_updated', projectId: project.id, chainId: chain.id, chain: chainView(env, chain), timestamp: timestamp() } satisfies SpecChainUpdatedMessage) }
-      const target = { ...(conversationId ? { conversationId } : {}), ...(Number.isSafeInteger(spec) ? { spec: spec as number } : {}) }
 
       if (by === 'agent') {
         const ports: DefiningPorts = { ...readingPortsOf(deps, req, env), onStored, onPlan }
-        const { records, intents, refused, chain } = await presentByAgent(author, env, { ...target, intent: input as DefineInput, ...(step === undefined ? {} : { step }), ...(steps === undefined ? {} : { steps }), ...(plan === undefined ? {} : { plan }) }, { repositories: getProjectRepositories(project), pictures: picturesOf(conversationId), ...wordsIn(req, words) }, ports)
+        const { records, intents, refused, chain } = await presentByAgent(author, env, { ...(conversationId ? { conversationId } : {}), spec, intent: input as DefineInput, ...(step === undefined ? {} : { step }), ...(steps === undefined ? {} : { steps }), ...(plan === undefined ? {} : { plan }) }, { repositories: getProjectRepositories(project), gaps: () => projectBases(context).gaps({ by: whoLooks(req) }), pictures: picturesOf(conversationId), ...wordsIn(req, words) }, ports)
         if (!records.length) { res.status(409).json({ error: 'missing-field', detail: refused.map(({ reason }) => reason).join(' ') || 'There is no step in it.' }); return }
-        res.status(intents[0]!.created ? 201 : 200).json({ ...standing(req, standingOf(env, records[0]!)), created: intents[0]!.created, intents, refused, ...(chain ? { plan: chainView(env, chain) } : {}) })
+        const notBuildable = await whyNotBuildable(project, records[0]!)
+        res.status(intents[0]!.created ? 201 : 200).json({ ...standing(req, standingOf(env, records[0]!)), created: intents[0]!.created, intents, refused, ...(chain ? { plan: chainView(env, chain) } : {}), ...(notBuildable ? { notBuildable } : {}) })
         return
       }
       if ((step !== undefined || plan !== undefined) && !conversationId) { res.status(409).json({ error: 'missing-field', detail: 'A plan belongs to a conversation: step and plan need conversationId.' }); return }
-      const presented: Presented & { chain?: SpecChain; chainChanged?: boolean } = step !== undefined || plan !== undefined ? presentPlanStep(author, env, conversationId!, step ?? 1, input as DefineInput, 'person', plan) : presentIntent(author, env, { ...(conversationId ? { conversationId } : {}), ...(target.spec === undefined ? {} : { id: target.spec }) }, input as DefineInput, 'person')
+      const presented: Presented & { chain?: SpecChain; chainChanged?: boolean } = step !== undefined || plan !== undefined ? presentPlanStep(author, env, conversationId!, step ?? 1, input as DefineInput, 'person', plan) : presentIntent(author, env, { ...(conversationId ? { conversationId } : {}), id: cardNamed(spec) }, input as DefineInput, 'person')
       const change = presented.change!, { chain } = presented
       if (!presented.created) void stopAutoCheck(env, change.record.id, 'edited')
       onStored(change, presented.created)

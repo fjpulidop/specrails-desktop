@@ -10,9 +10,10 @@ import { beginAutoCheck, endAutoCheck, finishAutoCheck, mayReadAgain, nextPass, 
 import { noteReading } from '../../specs/domain/intent-card'
 import { SpecRecordError, type AutoCheck, type ReadingFailure, type SpecRecord } from '../../specs/domain/spec-record'
 import { changeSpec, loadSpec, specHash, type SpecChange, type SpecRecordsEnv } from '../../specs/runtime/spec-records'
-import { checkIntent, intentUnread, roomForQuestions, whyUnread, type ReaderDeps } from './intent-service'
+import { checkIntent, intentUnread, whyUnread, type ReaderDeps } from './intent-service'
 import { forget, inItsTurn } from './intent-reading'
 import { intentKey, noteUnderWay } from './intent-shown'
+import { roomForQuestions } from './plan-questions'
 import { SPECRAILS, type ChangeAuthor } from '../../specs/domain/spec-history'
 
 type StopReason = 'person' | 'edited'

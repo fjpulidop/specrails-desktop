@@ -38,6 +38,8 @@
   "hold.network": "In attesa della rete del provider.",
   "hold.chain": "La catena attende.",
   "offer.chain.launch": "Avvia la catena",
+  "offer.chain.merge": "Unisci il piano",
+  "offer.chain.merge_state": "Vedi se si può unire",
   "confirm.required": "Serve il sì della persona. Mostrale preview.effect e chiedi; con un sì, esegui la chiamata di resend senza modifiche. Mostralo come menu: 1. Sì, procedi · 2. No · 3. Altro — scrivilo.",
   "confirm.dry_run": "Simulazione, non è stato eseguito nulla: {{label}} farebbe: {{effect}}",
   "confirm.stale": "Lo stato è cambiato dall'anteprima, quindi la conferma non vale più. Mostra la nuova anteprima e chiedi di nuovo.",
@@ -78,6 +80,8 @@
   "confirm.own_yes": "Lo permette solo il sì della persona stessa in una finestra di questo client, e non è arrivato: ha detto di no o l’ha chiusa, oppure questo client non ne mostra. Non è stato fatto nulla, e un sì nella chat non basta. Può farlo lei in Specrails: {{where}}. Non ripetere la chiamata se non te lo chiede.",
   "confirm.own_stale": "Ciò che la persona ha accettato è cambiato mentre la finestra era aperta, quindi non è stato fatto nulla. Ripeti la stessa chiamata: le verrà chiesto dello stato attuale.",
   "choice.chain.launch": "Le sue Spec vengono costruite una dopo l’altra su un branch (lavoro IA).",
+  "choice.chain.merge": "Ciò che ha consegnato entra nel branch da cui è partito. Da qui non si può annullare.",
+  "choice.chain.merge_state": "Legge la sua pull request o il suo branch; non cambia nulla.",
   "choose.ask": "{{question}} Scegline una (la prima è consigliata) o scrivi la tua.",
   "choose.field": "La tua scelta",
   "choose.other": "Altro — scrivilo",
@@ -155,5 +159,9 @@
   "refused.foreign_pull_request": "La pull request {{url}} non è di nessun repository di questo progetto su questo computer, quindi Specrails non la legge, non la unisce e non la chiude. Il suo indirizzo è arrivato con la Spec. Non cercare modi per aggirarlo: dillo alla persona, che può aggiungere il suo repository al progetto se ne fa parte.",
   "refused.mission_elsewhere": "Questa missione è su {{computer}}: qui si può solo leggere, rinominare, archiviare, segnare come preferita o eliminare. Per proseguirla qui, la persona la continua su questo computer.",
   "refused.mission_coming": "Questa missione sta arrivando su questo computer e non ci si può dire nulla finché non è qui: riprovare tra un momento.",
-  "hold.stopped_why.cardDeleted": "È stata eliminata mentre veniva costruita. Il suo lavoro è dov’era: rilanciala per continuare, oppure scartala."
+  "hold.stopped_why.cardDeleted": "È stata eliminata mentre veniva costruita. Il suo lavoro è dov’era: rilanciala per continuare, oppure scartala.",
+  "hold.stopped_why.signin": "Il suo agente non poteva lavorare: il tuo provider di IA ti chiede di accedere. Accedi e rilancia la Spec; il suo lavoro è dov’era.",
+  "hold.stopped_why.notStarted": "Il suo agente non partiva nemmeno: il programma del tuo provider di IA non funziona su questo computer. Controlla che sia installato e che si apra, poi rilancia la Spec.",
+  "hold.stopped_why.silent": "Il suo agente finiva ogni volta senza dire né fare nulla. Il suo lavoro è dov’era: rilancia la Spec o riprendila dal vivo.",
+  "hold.stopped_why.failed": "Il suo agente falliva ogni volta prima di fare qualcosa. Ecco che cosa diceva: «{{reason}}»"
 }

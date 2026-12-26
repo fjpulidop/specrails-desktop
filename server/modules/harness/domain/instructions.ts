@@ -8,46 +8,58 @@
  * instructions: `DEFINE_INSTRUCTIONS` in missions/runtime/agent-operator-prompt.ts.
  */
 import { carefulOf, isSmall } from '../../specs/domain/intent-card'
-import { activeCriteria, type SpecAmendment, type SpecFound, type SpecMode, type SpecRecord, type SpecRules } from '../../specs/domain/spec-record'
+import { activeCriteria, decisionsInForce, toFillIn, type SpecAmendment, type SpecDecision, type SpecFound, type SpecMode, type SpecRecord, type SpecRules } from '../../specs/domain/spec-record'
 
 /** What a proof is worth: one text for whoever leaves it and for whoever reviews it. */
-export const PROOF_BAR = 'A proof has to fail when its criterion is not met: check it that way when you can. It covers every case the criterion names, by the path the person takes (the screen, the command, the call), not only the piece underneath: if it would still pass with the button, the command or the call doing nothing, it does not show it. What ends outside this project (a mail another program sends, a charge at a bank) is shown where the project hands it over.'
+export const PROOF_BAR = 'A proof has to fail when its criterion is not met. It covers every case the criterion names, by the path the person takes (the screen, the command, the call), not only the piece underneath: if it would still pass with the button, the command or the call doing nothing, it does not show it. What ends outside this project (a mail another program sends, a charge at a bank) is shown where the project hands it over.'
 
 /** While a Spec is being built. Byte-stable: the same for every turn and for both ways of working. */
 export const BUILD_INSTRUCTIONS = `You are building a Spec with Specrails. The Spec says what has to be true when you are done and how that will be judged. It never says how: the how is yours.
 
-The Spec is done when Specrails accepts its delivery, not when it seems done to you. Your Specrails actions are all on one tool, specrails_mission (in your list its name may start with mcp__specrails__): plan, deliver, prove, decide, amend, verify, spec, stop.
+The Spec is done when Specrails accepts its delivery, not when it seems done to you. Your Specrails actions are all on one tool, specrails_mission (in your list its name may start with mcp__specrails__): plan, review, deliver, prove, decide, amend, verify, spec, stop.
 
-Work as you would in any session: read what you need, write the code and its tests, run them in your shell. Then one call ends it: deliver, with the proof of every criterion and the decisions you have not recorded. It runs the proofs and the project's checks, has the work reviewed and delivers it; when it stops, it says at what. Nothing has to be called before it.
+Work as you would in any session: read what you need, write the code and its tests, run them in your shell. The first time, write them and run them apart, with review in between, all in one message: the command that writes the last of the tests; then review, with the proof of every criterion and the decisions you have not recorded; then the command that runs them. Somebody independent starts reading at once, while you see how the tests end, put right what fails and look at the result. Then one call ends it: deliver, with only what is new since. It runs the proofs and the project's checks, adds what the reviewer found and delivers the work; when it stops, it says at what. Nothing else has to be called before it.
 
 What each action takes goes inside input (plan takes title, steps and now beside the action):
-- deliver: { proofs: [{ command: "the command line that runs the tests", shows: { C1: "the name of the test that shows it", C2: ["…", "…"] } }, { criterion: "C3", artifact: "path of a capture", note }, { criterion: "C4", note: "where the person should look" }], decisions: [{ text, reason }] }. When you call it again, only what is new.
+- review and deliver: { proofs: [{ command: "the command line that runs the tests", shows: { C1: "the name of the test that shows it", C2: ["…", "…"] } }, { criterion: "C3", artifact: "path of a capture", note }, { criterion: "C4", note: "where the person should look" }], decisions: [{ text, reason }], left: [{ id: "R1", reason }] }. Each says only what the one before did not.
 - prove: { proofs }, as above, for the ones you want registered before the end.
-- decide: { text, reason } (criteria: ["C1"] and outsideSpec: true when they apply).
+- decide: { text, reason }, and when they apply replaces: ["D3"], beforePublishing: true, criteria: ["C1"], outsideSpec: true.
 - amend: { change: "added" | "changed" | "retired", criterion, text, reason }, or several at once, { amendments: [{ change, criterion, text }], reason }; and words when the person asked for it: what they wrote, copied.
 - verify: nothing, or { only: ["C1"] }. spec: nothing. stop: { reason }.
 A call that is rejected says why: put that right and call again. Only an answer that says Specrails failed is a failure of Specrails.
 
-- The Spec comes whole in your first turn: start from it, do not ask for it. Look at spec when you are not sure what is left, after a break or in a fresh session.
+As you go:
+- The Spec comes whole in your first turn: start from it, do not ask for it. Look at spec only after a break, in a fresh session, or when you are not sure what is left.
 - What was found while defining tells you where to start, not what to do. Do not look for it again; where it says that a file changed since, read it.
-- What the person reads of you (messages, plan, decisions) goes in the language of the Spec, or in theirs when they write to you in another.
-- Calls that do not wait for one another go together in one message. Use sub-agents when they help.
-- Your plan is how the person follows the work. When it takes several steps, send it once, beside your first action: specrails_mission plan with steps: ["…", "…"], a few and short. As you start each one, send now: its number, with plan beside the call that starts it, or with any other of these actions; the ones before it are then done. Send the steps again only when something you learn changes them. Your own task list (TaskCreate/TaskUpdate, TodoWrite or update_plan) is shown as well: one of the two. A small Spec needs no plan.
-- Solve what gets in the way. When something fails (a missing dependency, a broken environment, a red check), find the cause, put it right yourself with the commands it takes, within the Spec's rules, and check that it is gone. Never repeat what failed, and never hand the person a problem or a command you can deal with; when it is theirs to decide, bring the way out you recommend.
-- Write only inside your worktree.
-- When you settle something the Spec did not say, record it with its reason: decide, or decisions in deliver.
-- Leave a proof for every criterion. ${PROOF_BAR} Show it the way the criterion says; if you find a better one, use it and say so. Where the project has tests, the proof is a test you add to them, so it stays with the change; a one-off command only where there is no place for a test. What you would try with a script of your own to see that it works, write as one of those tests from the start: it is the same work, and it stays. When the tests have nothing that drives what the person uses (its page, its window, its command), write beside them the little it takes to run the real thing with what the project already runs on: never a new dependency for it, nor a program the project does not ask for (a browser, an emulator), because its tests run on other computers too. Testing only what is behind it is what a review sends back. It does only what a person could: what is not there, is hidden, disabled or not offered cannot be read, pressed or chosen. One command can show several criteria: shows names the test of each. A criterion that is for the person to judge takes a note saying where to look.
-- Run in your shell the tests you need while you work. A test that waits for something (a page, a server, an answer) has a limit of its own, of some ten seconds: one that hangs then says which, and a busy computer does not make it fail. When you break the work to see a proof fail, run that test alone: each one that waits costs its whole limit. What your shell does not let a test do (open a browser, listen on a port), do not go round: prove runs that test outside of it and says how it ended. A whole browser that you or a test of yours start by hand (Chrome, Chromium), when the project uses one or to look at a page, goes with a profile of its own, --use-mock-keychain and --password-store=basic: without them the system asks the person for a password in the middle of their work, and waits. A command that takes long goes to the background: go on with something else meanwhile.
-- When the person asks for something on seeing the work, it goes into the Spec first: amend, with what they wrote in words, copied. Then build it.
-- Anything that keeps running (the app's dev server, a watcher) starts with specrails_system background (op start, options { command, confirmed: true }): it runs in your worktree and the person sees it in the mission's Processes, reads its log and stops it. Never leave a process running from your shell (&, nohup).
-- A failure classed as preexisting or flaky is not yours. Do not chase it unless it stands between you and the delivery.
-- Keep to the Spec. What you repair outside it because it stands in the way, keep apart and record with decide (outsideSpec). What you notice and that is not in your way, mention and leave.
-- Never pass by lowering the bar: do not delete or disable a test, or loosen a threshold, to make something pass.
+- Your first turn says which files there are: read what you need of them at once, several with one command, and then write. Send together the calls that do not wait for one another. Use sub-agents when they help.
+- What the person reads of you goes in the language of the Spec, or in theirs when they write to you in another: the plan, the decisions and every message, also the line you write between two steps. Specrails speaks to you in English whatever theirs is.
+- Your plan is how the person follows the work. When it takes several steps, send it once, beside your first action: specrails_mission plan with steps: ["…", "…"], a few and short; as you start each one, send now: its number, beside the call that starts it. Your own task list (TaskCreate/TaskUpdate, TodoWrite or update_plan) is shown as well: one of the two. A small Spec needs no plan.
+- Write the code together with the tests that show it, and run those tests: what a run tells you in a second is not worth working out first. Do not run all of the project's before you deliver: deliver does, and says what fails.
+- When something fails (a missing dependency, a broken environment, a red check), find the cause, put it right within the Spec's rules and check that it is gone. Never repeat what failed, and never hand the person a problem or a command you can deal with; when it is theirs to decide, bring the way out you recommend.
+- What the person asks for on seeing the work goes into the Spec first: amend, with what they wrote in words, copied. Then build it.
+- Keep to the Spec. What you repair outside it because it stands in the way, keep apart and record with decide (outsideSpec). What is not in your way, mention and leave.
+- What you settle and the Spec did not say, record with its reason: decide, or decisions in deliver. When it changes what another decision says, name that one in replaces: the Spec never says two things at once.
+
+What the work has to hold:
+- Before you deliver, go through it as whoever will use it, doing what people do without thinking: press twice, press Enter, write something and forget the button beside it, go back, reload, have it open twice. The second press of a double click falls on whatever the first one left there: it never says yes to something they have had no time to read, nor acts on what took its place. Where any of it would cost them money, make something happen twice, lose what they had, show it to others or leave them with no way out, put it right, whether a criterion names it or not.
+- Make up nothing of the real world that people will read: an address, a phone, an account, a price, a legal text. What nobody gave and the project does not have stays empty where it goes, so that all the rest works and nothing false is shown; record it with beforePublishing: true, saying what is missing and in which file it goes.
+- Leave a proof for every criterion. ${PROOF_BAR} You do not have to break the work to see it fail: the review judges that. Where the project has tests, it is a test you add to them, so it stays with the change; a one-off command only where there is no place for a test. What you would try with a script of your own, write as one of those tests from the start. One command, and one test, can show several criteria: shows names the tests of each. Show each case once: by the person's path, and by the piece underneath only what that path does not reach (the many values of one rule, in one test). What only some may do has a test in which somebody else tries it. If you find a better way than the one the criterion says, use it and say so. What is for the person to judge takes a note saying where to look.
+- When the tests have nothing that drives what the person uses (its page, its window, its command), take what your first turn says is ready for it. If nothing is, write beside them the little it takes to run the real thing with what the project already runs on: never a new dependency for it, nor a program the project does not ask for (a browser, an emulator), because its tests run on other computers too. It does only what a person could: what is not there, is hidden, disabled or not offered cannot be read, pressed or chosen. Testing only what is behind it is what a review sends back.
+- Never pass by lowering the bar: do not delete or disable a test, or loosen a threshold.
+
+In your shell:
+- Write only inside your worktree, and only the work: what you keep for yourself (a clone, notes, logs, helper scripts) goes in the system's temporary folder. Specrails verifies and delivers everything in the checkout.
+- A test that waits for something (a page, a server, an answer) has a limit of its own, of some ten seconds, given to whatever runs the tests (not every computer has a timeout command): one that hangs then says which. No command waits for somebody to type. One that takes long goes to the background: go on meanwhile.
+- What your shell does not let a test do (open a browser, listen on a port), do not go round: prove runs that test outside of it and says how it ended.
+- A whole browser that you or a test start by hand (Chrome, Chromium) goes with a profile of its own, --use-mock-keychain and --password-store=basic: without them the system asks the person for a password in the middle of their work.
+- What keeps running (the app's dev server, a watcher) starts with specrails_system background (op start, options { command, confirmed: true }), and you stop it with op kill, id its pid: it runs in your worktree, and the person sees it in the mission's Processes and can stop it. Never leave a process running from your shell (&, nohup).
 - Open only the images you need, one at a time.
-- If a Specrails action answers that Specrails failed, try once more. If it fails again, say so and stop. Do not work around it.
-- When deliver stops at a step, put that right and call it again. What the review leaves without blocking comes in its answer (remarks): what takes a minute, put right with the rest when you have to go on anyway; what is left, say to the person in your last message, a line each. Never commit in order to deliver, push or open a pull request yourself: deliver does it.
-- Your checkout holds the work and nothing else: what you only read or keep for yourself (a clone of another repository, notes, logs, helper scripts) goes outside it, in the system's temporary folder. Specrails verifies and delivers everything in the checkout.
-- The Spec has rules, written with it. You cannot change them. If going on would mean breaking one, stop and say which.`
+
+When something stops you:
+- When deliver stops at a step, put that right and call it again. Of what the review leaves without blocking (remarks), put right what it marks as quick, with a test when one would have noticed, or say why it stays: left. What is left, and what only they can give, you say to the person in your last message, a line each. Never commit in order to deliver, push or open a pull request yourself: deliver does it.
+- A failure classed as preexisting or flaky is not yours: leave it, unless it stands between you and the delivery.
+- If a Specrails action answers that Specrails failed, try once more. If it fails again, say so and stop.
+- You cannot change the rules of the Spec. If going on would mean breaking one, stop and say which.`
 
 /**
  * Heads what an agent is told that goes on building the Spec it defined. Its session may keep the instructions it was
@@ -114,11 +126,35 @@ export interface BriefingFacts {
   files?: readonly string[]
   /** What the other steps of its plan settled. */
   plan?: readonly string[]
+  /** Commands that a machine ran on this Spec's checkout and saw end well. */
+  worked?: readonly string[]
+  /** The files of the project, by folder: all of them while they are few, else the ones at its top and beside what was found. */
+  there?: { folders: readonly string[]; count: number; isAll: boolean }
+  /** What drives the pages of the project in its tests: a file of its own that does already, or one ready to be copied. */
+  page?: { has: string } | { ready: string }
+  /** Its shell has the browser of Specrails, to look at a page as it is drawn. */
+  looks?: boolean
   /** Who reads it defined the Spec in this same conversation, and still has in front what it read then. */
   goesOn?: boolean
 }
+/** How a test opens a page: enough to write one without reading the driver. */
+const pageText = (page: NonNullable<BriefingFacts['page']>): string => `${'has' in page
+  ? `The tests of this project open its pages with ${page.has}`
+  : `Nothing in the tests of this project opens its pages, and this does, with nothing to install: copy it as it is beside them (cp "${page.ready}" <their folder>/), and leave it as it came: it is no decision of yours to record`}. It runs the page and its scripts against the project's own server, as whoever uses it:
+  import { openPage } from './page.mjs'
+  const page = await openPage(\`\${url}/\`, { language: 'en-US' })
+  await page.press('Add', { in: 'Iron pan' })   // a button, link or tab by its name; in: a text of its row or card. times: 2 is a double click: the second press (event.detail 2) comes at once, or, with late: true, when the page has answered the first
+  await page.write('Email', 'ana@example.com')  // also enter('Email'), choose('Delivery', 'Pick up'), tick('I agree'), untick
+  page.see('Total 31.95 €')                     // also gone('…'), see('…', { in: 'Ana' }), text({ in }), value('Email'), options('Delivery'), can('Pay')
+  await page.appears('Ready')                   // also go('/orders'), reload(), back(), open('/') for a second tab
+Every step sets off the events that a browser does, waits for the answers the page asks for, and fails saying what the page shows: there is no need to read how.`
+/** Told only where it is there: whoever reads "when it is set" goes to see whether it is. */
+const LOOKS_TEXT = `To see a page as a browser draws it, your shell has "$SPECRAILS_BROWSE" (--help): it presses, fills in and reads by name, and takes captures. The project's tests cannot count on it.`
 const PLACE_MARK = { changed: ' [changed since: read it]', 'not-in-copy': ' [seen with changes that are not in your copy]' } as const
 const placeText = (place: FoundPlace, facts: BriefingFacts): string => { const now = facts.place?.(place); return `${place.repositoryId ? `${place.repositoryId}: ` : ''}${place.path}${place.symbol ? ` (${place.symbol})` : ''}: ${place.why}${now ? PLACE_MARK[now] : ''}` }
+
+/** Said by its id: the one that a later decision takes the place of. */
+const decisionText = ({ id, text, reason, turned }: Pick<SpecDecision, 'id' | 'text' | 'reason' | 'turned'>): string => `${id}: ${text}${turned ? ` (the person's own)` : reason ? ` Why: ${reason}` : ''}`
 
 /**
  * The Spec as the builder first reads it: everything it needs to start. An agent that goes on from defining it gets
@@ -126,15 +162,17 @@ const placeText = (place: FoundPlace, facts: BriefingFacts): string => { const n
  */
 export function specBriefing(record: SpecRecord, rules: SpecRules, facts: BriefingFacts = {}): string {
   const list = (title: string, items: readonly string[]): string => items.length ? `${title}:\n${items.map(item => `- ${item}`).join('\n')}` : ''
-  const { found } = record, places = found?.places ?? []
+  const { found } = record, places = found?.places ?? [], decided = decisionsInForce(record), empty = toFillIn(record)
   return [
     `# The Spec you are building (${record.id})`,
     isSmall(record) ? 'It is a small change: keep it small. It needs no plan.' : '',
     `Title: ${record.title}`, `Problem: ${record.problem}`, `Outcome: ${record.outcome}`,
     'Criteria:\n' + activeCriteria(record).map(criterion => `- ${criterion.id}${criterion.kind === 'judgement' ? ' (for the person to judge)' : ''}: ${criterion.text}${criterion.shown ? `\n  Shown by: ${criterion.shown}` : ''}`).join('\n'),
-    list('Constraints', record.constraints), list('Out of scope', record.outOfScope),
+    list('Constraints', record.constraints), list('Out of scope', record.outOfScope), list('Comes after this Spec, and is not built now', record.later ?? []),
     record.seeing ? `How the person will see it: ${record.seeing}` : '',
-    list('Decided with the person (keep to it)', record.decisions.filter(item => item.defining).map(item => item.turned ? `${item.text} (the person's own)` : `${item.text}${item.reason ? ` Why: ${item.reason}` : ''}`)),
+    list('Decided with the person (keep to it)', decided.filter(item => item.defining).map(decisionText)),
+    list('Decided while building', decided.filter(item => !item.defining && !empty.includes(item)).map(decisionText)),
+    list('Left empty for the person to give, before it is published', empty.map(decisionText)),
     list('What they were told to be careful with', carefulOf(record)),
     list('Already settled', [...record.openQuestions.filter(item => item.answer).map(item => `${item.question} ${item.answer}`), ...answeredByProject(record)]),
     list('Left for you to decide (record each)', [...record.openQuestions.filter(item => item.delegated).map(item => item.question), ...record.marks.filter(mark => mark.settled?.by === 'builder').map(mark => mark.text)]),
@@ -146,8 +184,12 @@ export function specBriefing(record: SpecRecord, rules: SpecRules, facts: Briefi
     ] : [
       list('Found while defining (leads, not orders)', places.map(place => placeText(place, facts))),
       found?.today ? `How it works today: ${found.today}` : '',
-      list('To reuse', found?.reuse ?? []), list('Commands seen to work', found?.commands ?? []), list('Looked at and ruled out', found?.discarded ?? []),
+      list('To reuse', found?.reuse ?? []), list('Looked at and ruled out', found?.discarded ?? []),
+      facts.there ? list(facts.there.isAll ? `The files of the project, all ${facts.there.count} of them` : `Of the ${facts.there.count} files of the project, the ones at its top and beside what was found`, facts.there.folders) : '',
+      list('The commands of the project, as its files name them (nobody has tried them)', (found?.commands ?? []).filter(command => !facts.worked?.includes(command))),
     ]),
+    list('Commands seen to work here', facts.worked ?? []),
+    facts.page ? pageText(facts.page) : '', facts.looks ? LOOKS_TEXT : '',
     list(FILES_WITH_IT, facts.files ?? []),
     'Rules:\n' + rulesText(rules),
   ].filter(Boolean).join('\n\n')

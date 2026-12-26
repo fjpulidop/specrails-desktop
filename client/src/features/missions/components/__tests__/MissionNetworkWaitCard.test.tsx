@@ -86,6 +86,6 @@ describe('MissionNetworkWaitCard', () => {
   })
   it('names the turn it continues with as resuming after the outage (true whoever continued it)', () => {
     render(<AgentAutomaticTurn content="[Specrails] Your turn stopped…" contextRefs={[{ kind: 'failure-briefing', id: 'network:c1:1:resume:1', label: 'Continued after the connection came back', token: '', metadata: { automatic: true } } as never]} />)
-    expect(screen.getByText('Automatic turn · Resumes after the outage')).toBeTruthy()
+    expect(screen.getByText('Specrails · Resumes after the outage')).toBeTruthy()
   })
 })

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { SpecRecordError } from '../../specs/domain/spec-record'
-import { decisionInputs, deliveryAnswer, proofInputs, refusedProofs } from './build-input'
+import { amendmentInputs, decisionInputs, deliveryAnswer, leftInputs, proofInputs, refusedProofs } from './build-input'
 import type { DeliverOutcome } from './deliver-service'
 
 describe('what the routes of a build take in', () => {
@@ -16,6 +16,14 @@ describe('what the routes of a build take in', () => {
   it('reads one decision or several', () => {
     expect(decisionInputs({ text: 'Semicolons', reason: 'Their Excel', criteria: ['C1', 2], outsideSpec: 'yes' })).toEqual([{ text: 'Semicolons', reason: 'Their Excel', criteria: ['C1', '2'] }])
     expect(decisionInputs({ decisions: [{ text: 'A', reason: 'B', outsideSpec: true }, { text: 'C' }] })).toEqual([{ text: 'A', reason: 'B', outsideSpec: true }, { text: 'C', reason: '' }])
+    expect(decisionInputs({ text: 'A', reason: 'B', replaces: ['D3'], beforePublishing: true })).toEqual([{ text: 'A', reason: 'B', replaces: ['D3'], beforePublishing: true }])
+    expect(decisionInputs({ text: 'A', reason: 'B', replaces: 'D3', beforePublishing: 'yes' })).toEqual([{ text: 'A', reason: 'B' }])
+  })
+
+  it('reads what an amendment undoes, and the remarks that stay as they are', () => {
+    expect(amendmentInputs({ change: 'retired', criterionId: 'C2', reason: 'R', replaces: ['D1'] })).toEqual([{ change: 'retired', criterionId: 'C2', reason: 'R', replaces: ['D1'] }])
+    expect(leftInputs({ left: [{ id: 'R2', reason: 'It is asked like that.' }, 'R3'] })).toEqual([{ id: 'R2', reason: 'It is asked like that.' }, { id: '', reason: '' }])
+    for (const none of [undefined, {}, { left: 'R2' }]) expect(leftInputs(none)).toEqual([])
   })
 })
 
@@ -30,6 +38,8 @@ describe('what they give back', () => {
     const delivered = { delivered: true, change: {}, pullRequests: [{ repositoryId: 'app', branch: 'spec/1' }], summary: 's', withOpenFindings: false, unreviewedChanges: false } as unknown as DeliverOutcome
     expect(deliveryAnswer(delivered)).toEqual({ delivered: true, pullRequests: [{ repositoryId: 'app', branch: 'spec/1' }], summary: 's', withOpenFindings: false, unreviewedChanges: false })
     expect(deliveryAnswer({ ...delivered, remarks } as DeliverOutcome, ['Write the guide'])).toMatchObject({ remarks, planLeft: ['Write the guide'] })
+    expect(deliveryAnswer(delivered, [], ['Pay by card'])).toMatchObject({ later: ['Pay by card'] })
+    expect(deliveryAnswer({ ...delivered, toFillIn: [{ id: 'D2', text: 'The phone is empty.', reason: 'Only they know it.', at: 'x', by: 'agent' }] } as DeliverOutcome)).toMatchObject({ toFillIn: [{ id: 'D2', text: 'The phone is empty.' }] })
     // The record of the change never travels in the answer.
     expect(deliveryAnswer(delivered)).not.toHaveProperty('change')
     const stopped = deliveryAnswer({ delivered: false, step: 'proofs', reason: 'C1 has no proof.', refs: ['C1'], refusals: [{ criterionId: 'C1', error: new SpecRecordError('proof-failed', 'C1 did not pass.') }], forPerson: true } as unknown as DeliverOutcome)

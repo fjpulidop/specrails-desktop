@@ -162,15 +162,16 @@ export async function cutEach<Repository extends { id: string; name: string; isP
   return { repositories, undo: () => undo(made, deps) }
 }
 
+/** Which of a project's repositories a Spec is built in: those it names; else the only one there is; else the primary one. */
+export function repositoriesToBuildIn<R extends { id: string; isPrimary: boolean }>({ repositoryIds }: Pick<SpecRecord, 'repositoryIds'>, all: readonly R[]): R[] {
+  if (repositoryIds?.length) return repositoryIds.flatMap(id => all.filter(repository => repository.id === id))
+  return all.length === 1 ? [...all] : all.filter(({ isPrimary }) => isPrimary)
+}
 /** Cuts the checkouts of a Spec that has none on this computer. `named`: their branch, when it is not the Spec's own. */
 export async function cutCheckouts(record: SpecRecord, deps: BuildStartDeps, named?: string): Promise<CutCheckouts> {
-  const all = deps.repositories()
-  const wanted = record.repositoryIds?.length ? record.repositoryIds.map(repositoryId => {
-    const found = all.find(repository => repository.id === repositoryId)
-    if (!found) throw new SpecRecordError('invalid-state', `The Spec names a repository this project does not have: ${repositoryId}.`)
-    return found
-  // Named by the Spec; else the only one the project can build in; else its primary one when that is a Git repository.
-  }) : all.length === 1 ? all : all.filter(repository => repository.isPrimary)
+  const all = deps.repositories(), gone = record.repositoryIds?.find(id => !all.some(repository => repository.id === id))
+  if (gone !== undefined) throw new SpecRecordError('invalid-state', `The Spec names a repository this project does not have: ${gone}.`)
+  const wanted = repositoriesToBuildIn(record, all)
   if (!wanted.length) {
     throw new SpecRecordError('no-repository', all.length
       ? `Spec #${record.id} does not say which repositories it is built in: ${all.map(repository => repository.name).join(', ')}.`

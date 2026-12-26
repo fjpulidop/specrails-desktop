@@ -93,7 +93,9 @@ import { useAvailableProviders } from '../../providers/hooks/useAvailableProvide
 import { isPublicProvider, reasoningEffortsForProvider, defaultReasoningEffortForProvider } from '../../providers/lib/provider-capabilities'
 
 import { notifyError } from '../../../lib/notify-error'
+import { takesWhatIsAdded } from '../lib/mission-input'
 import { isUnstartedMission } from '../lib/mission-unstarted'
+import type { AgentSendOptions } from '../context/agent-chat/types'
 
 // The resource charts (recharts) load when the popover first opens.
 const MissionResourcesPanel = lazy(() => import('../../background/components/MissionResourcesPanel').then(m => ({ default: m.MissionResourcesPanel })))
@@ -264,15 +266,15 @@ export function AgentComposer({
   const gitProjectId = active ? active.pinned_project_id : draftPinnedProjectId
   const pinnedProjectId = gitProjectId
   useSessionHostAhead(pinnedProjectId, input !== '' && !blocked)
-  // The mission extension's mode (a Spec being built): a busy send reaches the running turn at
-  // its next tool boundary (steer, nothing is cut); Interrupt stays available as a secondary
-  // action. The git strip shows the Spec's branch.
+  // The mission extension's mode (a Spec being built): Interrupt is available as a secondary
+  // action of a busy send, and the git strip shows the Spec's branch.
   const conversationMode = useMissionConversationMode(active?.id ?? null, active?.pinned_project_id ?? null)
   // A turn the agent runs on its own (after a sub-agent finished): the mission is working too.
   const agentSession = useMissionSession(active?.id ?? null)
   const agentTurn = !isStreaming && !!agentSession?.backgroundTurn
   const busy = isStreaming || agentTurn
-  const steering = busy && !!conversationMode?.interruptWhileBusy
+  // A busy send reaches the running turn at its next tool boundary (steer, nothing is cut).
+  const canInterrupt = busy && !!conversationMode?.interruptWhileBusy, steering = canInterrupt || (busy && takesWhatIsAdded(active))
 
   // A single provider-tagged request owns models, effort tiers and image
   // capability. Tagging prevents one render of stale options after a switch.
@@ -812,15 +814,15 @@ export function AgentComposer({
     // A known slash command runs here; anything else starting with `/` is sent as typed.
     const slash = parseSlashCommand(input)
     if (slash && !isMessageCommand(slash)) { await runSlashCommand(slash); return }
-    if (slash?.command.id === 'interrupt' && busy && !steering) {
-      // Where a send does not steer, an interrupt is a stop; the message then opens the next turn.
+    if (slash?.command.id === 'interrupt' && busy && !canInterrupt) {
+      // Where a send cannot cut the turn, an interrupt is a stop; the message then opens the next turn.
       cancelInterrupt()
       await abort()
     }
     const textForTurn = (slash ? slash.args : input.trim()) || contextChips.map((chip) => chip.token).join(' ')
     // `/steer` and `/queue` pick the delivery of a busy send; `/interrupt` cuts the running turn.
-    const deliveryMode: 'steer' | 'interrupt' | undefined = slash
-      ? (slash.command.id === 'steer' && busy ? 'steer' : slash.command.id === 'interrupt' && busy && steering ? 'interrupt' : undefined)
+    const deliveryMode: AgentSendOptions['deliveryMode'] = slash
+      ? (slash.command.id === 'queue' ? 'queue' : slash.command.id === 'steer' && busy ? 'steer' : slash.command.id === 'interrupt' && canInterrupt ? 'interrupt' : undefined)
       : steering ? (mode === 'interrupt' ? 'interrupt' : 'steer') : undefined
     const opts = {
       ...(attached.length ? { attachmentIds: attached.map((a) => a.id) } : {}),
@@ -1309,7 +1311,7 @@ export function AgentComposer({
         )}
 
           <div className="ml-auto flex min-w-0 max-w-[60%] items-center gap-1">
-            {active && <AgentUsagePill conversationId={active.id} usage={active.usage} contextUsage={active.contextUsage} busy={isStreaming} modeBlocked={!!conversationMode} />}
+            {active && <AgentUsagePill conversationId={active.id} usage={active.usage} contextUsage={active.contextUsage} busy={isStreaming} modeBlocked={!!conversationMode?.interruptWhileBusy} />}
             <AgentRuntimeSelector provider={provider} providers={selectableProviders.map(value => ({ value, label: providerOptionLabel(value) }))}
               models={models} model={effectiveModel} efforts={efforts} effort={effort}
               defaultEffort={defaultReasoningEffortForProvider(provider, effectiveModel) ?? ''}
@@ -1338,7 +1340,7 @@ export function AgentComposer({
         ) : steering ? (
           <>
             {/* Secondary: cut the running step now (the person's explicit choice). */}
-            <button
+            {canInterrupt && <button
               type="button"
               onClick={() => void submit('interrupt')}
               disabled={blocked || !hasDraft || submitting}
@@ -1348,7 +1350,7 @@ export function AgentComposer({
               className="inline-flex h-7 w-7 items-center justify-center shrink-0 rounded-full border border-border/60 p-1 text-muted-foreground transition-colors hover:border-accent-highlight/60 hover:text-accent-highlight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-highlight/50 disabled:cursor-not-allowed disabled:opacity-40"
             >
               <Zap className="h-3.5 w-3.5" />
-            </button>
+            </button>}
             {/* Primary: the message reaches the running turn at its next step; nothing is cut. */}
             <button
               type="button"

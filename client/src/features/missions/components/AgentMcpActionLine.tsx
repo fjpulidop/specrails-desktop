@@ -40,6 +40,12 @@ export function parseMcpActionRow(content: string): McpActionRow | null {
   }
 }
 
+/** What it was about, as the person calls it: `#12` of `spec:shop/12`. */
+function calledBy(target: string | null): string | null {
+  const [, spec, chain] = /^(?:spec:[^/]+\/(\d+)|chain:[^/]+\/(K\d+))$/.exec(target ?? '') ?? []
+  return spec ? `#${spec}` : chain ?? target
+}
+
 /** `specrails_runs` + `launch` → `runs.launch`: the call as the person would recognize it. */
 export function mcpCallName(row: Pick<McpActionRow, 'tool' | 'action'>): string {
   return `${row.tool.replace(/^specrails_/, '')}.${row.action}`
@@ -48,9 +54,9 @@ export function mcpCallName(row: Pick<McpActionRow, 'tool' | 'action'>): string 
 export function AgentMcpActionLine({ row }: { row: McpActionRow }) {
   const { t } = useTranslation('agent')
   const call = mcpCallName(row)
-  const detail = row.ok ? row.summary ?? row.target : row.error?.message || row.error?.code
+  const about = calledBy(row.target), detail = row.ok ? row.summary ?? about : row.error?.message || row.error?.code
   return (
-    <div title={[row.summary, row.target, row.error?.message].filter(Boolean).join('\n') || undefined}>
+    <div title={[row.summary, about, row.error?.message].filter(Boolean).join('\n') || undefined}>
       <AgentRunEventLine
         icon={Plug}
         tone={row.ok ? 'neutral' : 'failed'}

@@ -7,7 +7,7 @@ import { oneLine, relay, result, V2ToolError, type V2Envelope } from '../core/en
 import { formatRef, type Ref } from '../core/refs'
 import { pageOf } from '../core/cursor'
 import { neutralize, untrusted } from '../core/untrusted'
-import { projectAmendment, projectChain, projectDelivery, projectElsewhere, projectNotStarted, projectStopped, projectWaitingIntent, type Projected } from '../core/decision-sources'
+import { projectAmendment, projectChain, projectDelivery, projectElsewhere, projectFinished, projectNotStarted, projectStopped, projectWaitingIntent, type Projected } from '../core/decision-sources'
 import { cloudOf, type Elsewhere } from '../core/cloud'
 import type { DecisionState, DecisionStateInput, OfferCall, OfferDraft } from '../core/decision-state'
 import { choicesFromState, freeTextOf, oneClick, type ChoicePoint } from '../core/choices'
@@ -20,7 +20,7 @@ import { applyInboxDismissals, dismissInboxItem, restoreInboxItem } from '../../
  * decision-ready items. The read-model is the app's own inbox (`GET /api/inbox`,
  * the same projection the desktop inbox shows): a Spec that stopped, an
  * amendment that waits for an answer, an Intent that waits for the person's yes
- * or their answer, a delivery that waits for their word, a chain that waits, what a computer that left the account was building, a
+ * or their answer, a delivery that waits for their word, a chain that waits, a plan that ended and is not merged, what a computer that left the account was building, a
  * spend limit that is reached, a write to Jira that failed, a mission that stopped
  * waiting for the network. Every item carries a `DecisionState` whose offers come from the domain projectors
  * (core/decision-sources.ts) and run through `act`. Snooze / Done are
@@ -36,10 +36,10 @@ const INTEGRATIONS = 'specrails_integrations'
 const MISSIONS = 'specrails_missions'
 
 /** What waits hardest on the person first: an agent that waits for an answer, then a decision, then what is stopped. */
-const URGENCY: Record<InboxKind, number> = { amendment: 0, delivery: 1, intent: 2, start: 3, stopped: 4, chain: 5, abandoned: 6, mission: 7, limit: 8, jira: 9 }
+const URGENCY: Record<InboxKind, number> = { amendment: 0, delivery: 1, intent: 2, start: 3, stopped: 4, chain: 5, abandoned: 6, mission: 7, limit: 8, jira: 9, finished: 10 }
 
 export function compareUrgency(a: InboxItem, b: InboxItem): number {
-  const rank = (URGENCY[a.kind] ?? 10) - (URGENCY[b.kind] ?? 10)
+  const rank = (URGENCY[a.kind] ?? 11) - (URGENCY[b.kind] ?? 11)
   if (rank) return rank
   const at = Date.parse(b.at) - Date.parse(a.at)
   if (Number.isFinite(at) && at) return at
@@ -96,6 +96,7 @@ export function inboxStateInput(item: InboxItem, slug: string, translate: (key: 
   else if (item.kind === 'start' && item.start) projected = projectNotStarted(slug, { ...item, start: item.start })
   else if (item.kind === 'delivery' && item.delivery && subject) projected = projectDelivery(subject, item.delivery.waits, item.at)
   else if (item.kind === 'chain' && item.chain) projected = projectChain(slug, item.chain, item.specId !== undefined ? formatRef('spec', item.specId, slug) : null, item.at)
+  else if (item.kind === 'finished' && item.chain) projected = projectFinished(slug, item.chain, item.at)
   else if (item.kind === 'mission' && item.card && subject) projected = { ...missionProjection(subject), hold: { kind: 'network', since: item.at } }
   else if (item.kind === 'limit' && item.limit) {
     const scope = item.limit.scope === 'desktop' ? 'app' : 'project'
@@ -147,9 +148,9 @@ export function leanItem(item: InboxItem, slug: string, state: DecisionState): R
     project: slug,
     title: item.title,
     ...(item.detail ? { detail: item.detail } : {}),
-    // A stopped Spec says the rule; an Intent, what could not start, a chain, a limit or what another computer has says why it waits.
+    // A stopped Spec says the rule, and what to put right when its agent could not work; an Intent, what could not start, a chain, a limit or what another computer has says why it waits.
     ...(item.stop ? { rule: item.stop.rule } : {}),
-    ...(state.hold && (item.kind === 'intent' || item.kind === 'start' || item.kind === 'chain' || item.kind === 'limit' || state.hold.kind === 'elsewhere') ? { why: state.hold.reason } : {}),
+    ...(state.hold && (item.stop?.code || item.kind === 'intent' || item.kind === 'start' || item.kind === 'chain' || item.kind === 'finished' || item.kind === 'limit' || state.hold.kind === 'elsewhere') ? { why: state.hold.reason } : {}),
     // Second precision is enough to order and age an item.
     at: typeof item.at === 'string' ? item.at.replace(/\.\d{3}Z$/, 'Z') : item.at,
     ...(subject ? { subject } : {}),
@@ -273,7 +274,7 @@ export const inboxTool = defineTool({
   actions: {
     list: {
       tier: 'read',
-      doc: 'filter: { project (or a list), kind: stopped|amendment|intent|start|delivery|chain|abandoned|limit|jira|mission (or a list) }; options.includeDismissed lists snoozed/done items too. Default limit 8 (detail 25). Lean items list write offers; open or detail has the full state.',
+      doc: 'filter: { project (or a list), kind: stopped|amendment|intent|start|delivery|chain|finished|abandoned|limit|jira|mission (or a list) }; options.includeDismissed lists snoozed/done items too. Default limit 8 (detail 25). Lean items list write offers; open or detail has the full state.',
       handler: async (ctx, args) => {
         const filter = record(args.filter)
         const options = optionsOf(args)

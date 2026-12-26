@@ -4,7 +4,7 @@
  *
  * Pure: from the records, as they are kept.
  */
-import type { SpecRecord } from './spec-record'
+import { decisionsInForce, type SpecRecord } from './spec-record'
 
 /** The most it may take of what somebody reads. */
 export const DECIDED_BEFORE_LIMIT = 1_500
@@ -14,7 +14,7 @@ const LINE_LIMIT = 300
 /** Only what is theirs: a recommended answer that nobody touched was the agent's. */
 const decidedIn = (record: SpecRecord): string[] => [
   ...record.openQuestions.flatMap(item => item.answer && item.settledBy !== 'recommended' ? [`${item.question} ${item.answer}`] : []),
-  ...record.decisions.flatMap(item => item.by === 'person' || item.turned ? [item.text] : []),
+  ...decisionsInForce(record).flatMap(item => item.by === 'person' || item.turned ? [item.text] : []),
 ]
 const plain = (line: string): string => line.toLowerCase().replace(/\s+/g, ' ')
 

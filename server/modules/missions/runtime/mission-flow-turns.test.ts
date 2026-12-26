@@ -58,6 +58,7 @@ import { setAgentChatManager } from './agent-chat-registry'
 import { publishMissionPlan } from './mission-plan'
 import { SessionRenewalCoordinator } from './session-renewal'
 import { SESSION_RENEWAL_DEFAULTS } from '../../../shared/session-renewal-settings'
+import { OPENING_NOTE } from './agent-operator-prompt'
 import { FLOW_SESSION_BOUNDARY, type IntentTurn } from './flow-turn-context'
 import { MissionCoreSessions } from './mission-core-sessions'
 
@@ -257,6 +258,43 @@ describe('Intent turns in missions', () => {
     expect(sent().at(-1)).toContain(" | App language: Spanish (es); reply in the language of the person's message (this one only when unclear)")
     // The build session opens with the port's persona, unchanged: the language rides the turn note.
     expect(String(opens().at(-1)!.params.systemPrompt)).toBe(FLOW_SYSTEM_PROMPT)
+  })
+
+  it('tells who defines what of the folder is not what a build starts from, once, and never who builds, which has its own copy', async () => {
+    const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku', pinnedProjectId: 'shop' }), asked: string[] = []
+    let known: () => Promise<string> = async () => '### What a build starts from\n\n- shop: origin/main is 3 commits ahead of the folder.'
+    manager.setBuildBase(projectId => { asked.push(projectId); return known() })
+    const say = async (text: string): Promise<string> => {
+      const done = doneCount()
+      await manager.sendMessage(conversation.id, text)
+      await waitFor(() => doneCount() === done + 1)
+      return String((host.requests.filter((request) => request.method === 'session.send').at(-1)!.params.input as { text: string }).text)
+    }
+    const first = await say('hide what is out of stock')
+    expect(first).toContain('origin/main is 3 commits ahead of the folder.')
+    expect(first.indexOf('origin/main')).toBeLessThan(first.indexOf('hide what is out of stock'))
+    // One that cannot be told never stops a message.
+    known = async () => { throw new Error('no telling') }
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    expect(await say('and in the cart')).not.toContain('What a build starts from')
+    flow = flowTurn()
+    expect(await say('build it')).not.toContain('What a build starts from')
+    expect(asked).toEqual(['shop', 'shop'])
+  })
+
+  it('asks for a first word right before what the person writes, and neither of who builds nor of what Specrails says on its own', async () => {
+    const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+    const last = () => String((host.requests.filter((request) => request.method === 'session.send').at(-1)!.params.input as { text: string }).text)
+    await manager.sendMessage(conversation.id, 'hide what is out of stock')
+    await waitFor(() => doneCount() === 1)
+    expect(last().endsWith(`${OPENING_NOTE}\n\nhide what is out of stock`)).toBe(true)
+    await manager.startAutomaticTurn(conversation.id, 'They chose another way.', { turnKey: 'intent:1', label: 'Specrails' })
+    await waitFor(() => doneCount() === 2)
+    expect(last()).not.toContain(OPENING_NOTE)
+    flow = flowTurn()
+    await manager.sendMessage(conversation.id, 'build it')
+    await waitFor(() => doneCount() === 3)
+    expect(last()).not.toContain(OPENING_NOTE)
   })
 
   it('what Specrails says on its own, always in English, does not decide the language of the answer', async () => {

@@ -96,6 +96,30 @@ describe('send', () => {
     expect(send).toHaveBeenCalledWith(conversation.id, 'stop that', expect.objectContaining({ deliveryMode: 'steer', interrupt: true }))
   })
 
+  it('takes what the person adds while the agent works to the running turn in a mission of a project, unless they leave it for the next one', async () => {
+    const project = createAgentConversation(db, { provider: 'claude', model: 'haiku', pinnedProjectId: 'p1' }), free = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+    const send = vi.spyOn(manager, 'sendMessage').mockResolvedValue(), busy = vi.spyOn(manager, 'isBusy').mockReturnValue(true)
+    let n = 0
+    const say = (id: string, body: object = {}, mark: Record<string, string> = {}) => request(app()).post(`/api/agent/conversations/${id}/send`).set(mark).send({ text: `And the prices ${++n}`, ...body })
+    const delivery = () => (send.mock.calls.at(-1)![2] as { deliveryMode?: string }).deliveryMode
+    expect((await say(project.id)).body).toMatchObject({ queued: true, deliveryMode: 'steer' })
+    expect(delivery()).toBe('steer')
+    // From a phone or another computer of theirs too.
+    await say(project.id, {}, callerMark({ kind: 'order', device: 'pc' }))
+    expect(delivery()).toBe('steer')
+    await say(project.id, { deliveryMode: 'queue' })
+    expect(delivery()).toBe('queue')
+    // The agent of another mission is not them, and a mission without a project defines nothing.
+    await say(project.id, { byAgent: true })
+    expect(delivery()).toBeUndefined()
+    await say(free.id)
+    expect(delivery()).toBeUndefined()
+    // Nothing runs: it opens a turn.
+    busy.mockReturnValue(false)
+    await say(project.id)
+    expect(delivery()).toBeUndefined()
+  })
+
   it('keeps who sent what came from another computer: nobody is here for it, and it is no yes to what is asked here', async () => {
     const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' }), present = vi.fn(), send = vi.spyOn(manager, 'sendMessage').mockResolvedValue()
     const say = (body: object, mark: Record<string, string> = {}) => request(app(present)).post(`/api/agent/conversations/${conversation.id}/send`).set(mark).send(body)

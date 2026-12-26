@@ -22,6 +22,8 @@ import { workExclusions, writeSpecWorkspace } from './spec-workspace'
 let root: string, repo: string, env: BuildEnv, reads: number, whileRead: (() => void) | undefined
 /** What the audit says that the agent did, and when its turns ended. */
 let acts: Array<{ at: string; what: string }>, turns: string[]
+/** When the agent had last told them something, by the time they wrote their yes; and what the reviewer finds next. */
+let told: string | undefined, finds: string[]
 const DATA = 'data/orders.json', proof = { repositoryId: 'app', command: 'npm', args: ['test'] }
 const git = (...args: string[]): string => execFileSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { encoding: 'utf8' }).trim()
 const write = (file: string, content: string): void => { fs.mkdirSync(path.dirname(path.join(repo, file)), { recursive: true }); fs.writeFileSync(path.join(repo, file), content) }
@@ -49,7 +51,7 @@ function reviewer(): DeliverDeps['review'] {
     await later()
     whileRead?.(); whileRead = undefined
     await later()
-    const ops = [{ kind: 'turn.closed', turnId: 't', origin: 'user', status: 'completed', text: '{"summary":"Fine.","findings":[]}', error: null, failure: null, usage: {}, context: null } as unknown as ProjectionOp]
+    const ops = [{ kind: 'turn.closed', turnId: 't', origin: 'user', status: 'completed', text: JSON.stringify({ summary: 'Fine.', findings: finds.splice(0).map(text => ({ text, blocking: false, file: 'src/orders.js' })) }), error: null, failure: null, usage: {}, context: null } as unknown as ProjectionOp]
     sink.apply('s', 1, ops); listener('s', ops, {} as never)
   }
   return { scope: 'proj', reviewer: { driver: 'claude', model: 'opus' }, host: {
@@ -59,7 +61,7 @@ function reviewer(): DeliverDeps['review'] {
   } as never }
 }
 const agent: BuilderActs = { did: since => acts.length ? acts.filter(act => act.at >= since) : undefined, turnsEnded: since => turns.filter(end => end > since) }
-const asks = (id: number, options: DeliverOptions = {}): Promise<DeliverOutcome> => deliver(AGENT, env, id, { review: reviewer(), agent, theyWrote: () => true,
+const asks = (id: number, options: DeliverOptions = {}): Promise<DeliverOutcome> => deliver(AGENT, env, id, { review: reviewer(), agent, theirYes: () => ({ told }),
   commit: (checkout, message) => commitWorktreeAndVerify(defaultGitRunner, checkout.path, message, workExclusions(checkout)), head: async () => git('rev-parse', 'HEAD'), hasRemote: async () => false,
   publish: async () => ({ state: 'local-only' }), push: async () => ({ state: 'pushed' }) }, options)
 const yes: DeliverOptions = { personSaidYes: true, words: 'yes' }
@@ -82,7 +84,7 @@ beforeEach(() => {
   fs.mkdirSync(path.join(root, 'project', '.specrails'), { recursive: true })
   env = { projectHome: path.join(root, 'home'), ticketStorePath: path.join(root, 'project', '.specrails', 'local-tickets.json'), projectChecks: () => ({ checks: [], setup: [] }), commands: allAccepted,
     verification: { identify: vi.fn(async workspace => identify(workspace)), baseline: vi.fn(), verify: vi.fn(async (request: VerificationRequest) => ({ result: passed(request), state: {} })) } }
-  acts = []; turns = []; reads = 0; whileRead = undefined
+  acts = []; turns = []; reads = 0; whileRead = undefined; told = undefined; finds = []
 })
 afterEach(() => { fs.rmSync(root, { recursive: true, force: true }) })
 
@@ -131,6 +133,45 @@ describe('what is written in the checkout while the agent does nothing', () => {
     // Nothing it ever did is known: nothing can be told apart from it.
     acts = []; await endsItsTurn(); write('data/other.json', '[]'); await later()
     expect(await asks(id, yes)).toMatchObject({ delivered: false, step: 'confirmation' })
+  })
+})
+
+describe('what a yes in words is given to', () => {
+  const NOT_IT = 'not the one they were asked about', edits = async (file: string, content?: string): Promise<void> => { did(file); await later(); if (content === undefined) fs.rmSync(path.join(repo, file)); else write(file, content); await later() }
+  const tells = async (): Promise<void> => { told = new Date().toISOString(); await endsItsTurn() }
+
+  it('is the work they had in front: also what they asked for since, once its agent had told them', async () => {
+    const id = built('live')
+    await asks(id); await tells()
+    // They ask for something else, it is done and told, and they say yes.
+    await edits('src/orders.js', 'export const order = 2\n'); await edits('src/app.js'); await tells()
+    expect(await asks(id, yes)).toMatchObject({ delivered: true })
+    expect([reads, wentOut()]).toEqual([2, ['src/app.js', 'src/orders.js']])
+  })
+
+  it('is not what was changed after the last thing they were told, whatever was done to it', async () => {
+    const id = built('live')
+    await edits('src/more.js', 'export const more = 1\n')
+    await asks(id); await tells()
+    await edits('src/orders.js', 'export const order = 2\n')
+    expect(await asks(id, yes)).toMatchObject({ delivered: false, step: 'confirmation', reason: expect.stringContaining(NOT_IT) })
+    await tells(); await edits('src/more.js')
+    expect(await asks(id, yes)).toMatchObject({ delivered: false, step: 'confirmation', reason: expect.stringContaining(NOT_IT) })
+    // Nobody can tell when they were last told anything.
+    await edits('src/orders.js', 'export const order = 3\n'); told = undefined
+    expect(await asks(id, yes)).toMatchObject({ delivered: false, step: 'confirmation', reason: expect.stringContaining(NOT_IT) })
+  })
+
+  it('waits when the review of what changed left something that they have not been told', async () => {
+    const id = built('live')
+    finds = ['The button has no name for a screen reader.']
+    expect(await asks(id)).toMatchObject({ delivered: false, step: 'confirmation', remarks: [expect.objectContaining({ id: 'R1' })] })
+    await tells(); await edits('src/orders.js', 'export const order = 2\n'); await tells()
+    finds = ['The new date is not checked.']
+    expect(await asks(id, yes)).toMatchObject({ delivered: false, step: 'confirmation', reason: expect.stringContaining('they have not been told'), remarks: expect.arrayContaining([expect.objectContaining({ id: 'R2' })]) })
+    // Told of it, they say yes to that same work.
+    await tells()
+    expect(await asks(id, yes)).toMatchObject({ delivered: true })
   })
 })
 

@@ -233,6 +233,11 @@ describe('claudeAdapter.buildArgs', () => {
     expect([retries('none'), retries('read-only'), retries()]).toEqual(['6', undefined, undefined])
   })
 
+  it('keeps nothing to be read again of a question without tools, and what it always keeps of any other turn', () => {
+    const kept = (toolPolicy?: 'none' | 'read-only') => buildProviderEnv(claudeAdapter, { prompt: 'x', model: 'sonnet', ...(toolPolicy ? { toolPolicy } : {}) }, {}).DISABLE_PROMPT_CACHING
+    expect([kept('none'), kept('read-only'), kept()]).toEqual(['1', undefined, undefined])
+  })
+
   it('toolPolicy=read-only uses plan mode with only Read, Grep, and Glob', () => {
     const args = claudeAdapter.buildArgs('spec-gen', {
       prompt: 'ground this text',
@@ -368,6 +373,12 @@ describe('claudeAdapter.buildArgs', () => {
     expect(args.slice(args.indexOf('--tools'), args.indexOf('--tools') + 2))
       .toEqual(['--tools', '__none__'])
     expect(args).not.toContain('--dangerously-skip-permissions')
+  })
+
+  it('auto-title carries a line of instructions, not all that Claude has by default', () => {
+    const systemPrompt = (over: { systemPrompt?: string } = {}) => { const args = claudeAdapter.buildArgs('auto-title', { prompt: 'x', model: 'sonnet', ...over }); return args[args.indexOf('--system-prompt') + 1] }
+    expect(systemPrompt()).toMatch(/^.{20,100}$/)
+    expect(systemPrompt({ systemPrompt: 'Mine.' })).toBe('Mine.')
   })
 
   it('auto-title runs on the model it is recorded under, never on Claude\'s own default', () => {

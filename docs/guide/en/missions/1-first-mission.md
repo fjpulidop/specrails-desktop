@@ -27,7 +27,7 @@ Your yes saves it as a Spec and has it built. **Build it now** does so in this s
 
 ## While the agent works
 
-Sending a message while the agent works queues it for the next turn. To correct the agent now, use **Steer** on the waiting message. **Esc** interrupts the turn. See [queue and steer](3-steering-and-receipts.md).
+In a mission of a project, a message you send while the agent works reaches it at its next step. To leave one for the next turn, start it with `/queue`. **Esc** interrupts the turn. See [queue and steer](3-steering-and-receipts.md).
 
 **Plan** shows the agent's task list as it advances. What the agent writes appears as it writes it, and what it does between two texts is one line you can open.
 

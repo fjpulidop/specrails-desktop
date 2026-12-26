@@ -13,6 +13,7 @@ import { READER_MARK_LIMIT, type ReaderGiven } from './modules/harness/domain/in
 import { missionOf, type ReaderDeps } from './modules/harness/runtime/intent-service'
 import { runPureModel } from './modules/harness/runtime/pure-model'
 import { getAgentConversation } from './modules/agents/runtime/agent-store'
+import { whatWasWritten } from './modules/missions/runtime/person-messages'
 import { projectGuide } from './modules/missions/runtime/project-guide'
 import { PROVIDER_DEFAULT_MODEL } from './modules/specs/runtime/spec-models'
 
@@ -22,20 +23,24 @@ const GUIDE_CHARS = 12_000
 const PLAN_MARKS = 12
 
 /** What the agent had when it wrote it, and the reader has to have too: otherwise it marks what is already answered. */
-function givenFor(project: RepositoryProject & { slug: string }, projectHome: string, record: SpecRecord): ReaderGiven {
-  const here = onBoard({ ticketStorePath: resolveProjectTicketsPath(project) })
-  const steps = (chainOfSpec(listSpecChains(projectHome), record.id)?.specs ?? []).filter(id => here({ id })), place = steps.indexOf(record.id)
+function givenFor(desktopDb: MissionDb, project: RepositoryProject & { slug: string }, projectHome: string, record: SpecRecord, mission: string | undefined): ReaderGiven {
+  const here = onBoard({ ticketStorePath: resolveProjectTicketsPath(project) }), chains = listSpecChains(projectHome), records = listSpecRecords(projectHome)
+  const steps = (chainOfSpec(chains, record.id)?.specs ?? []).filter(id => here({ id })), place = steps.indexOf(record.id), own = [record.id, ...steps]
   const read = (ids: readonly number[]): SpecRecord[] => ids.flatMap(id => readSpecRecord(projectHome, id) ?? [])
-  const guide = projectGuide(project, record.repositoryIds, GUIDE_CHARS), decided = decidedBefore(listSpecRecords(projectHome), [record.id, ...steps])
+  const guide = projectGuide(project, record.repositoryIds, GUIDE_CHARS), decided = decidedBefore(records, own)
+  // A mission may have defined others before: what was written until the last of them was agreed to is about those.
+  const agreed = records.flatMap(other => other.savedAt && other.savedAt < record.createdAt && !own.includes(other.id) && (other.conversationId ?? chainOfSpec(chains, other.id)?.conversationId) === mission ? [other.savedAt] : [])
+  const said = mission ? whatWasWritten(desktopDb, mission, agreed.sort().at(-1)) : []
   return {
-    ...(guide ? { guide } : {}), ...(decided ? { decided } : {}),
+    ...(guide ? { guide } : {}), ...(decided ? { decided } : {}), ...(said.length ? { said } : {}),
     ...(steps.length > 1 ? { before: read(steps.slice(0, place)), beside: read(steps.slice(place + 1)), most: Math.min(READER_MARK_LIMIT, Math.max(1, Math.floor(PLAN_MARKS / steps.length))) } : {}),
   }
 }
 
-export function intentReaderDeps(desktopDb: Parameters<typeof getAgentConversation>[0], project: RepositoryProject & { slug: string; provider?: string }, record: SpecRecord): ReaderDeps {
+type MissionDb = Parameters<typeof getAgentConversation>[0]
+export function intentReaderDeps(desktopDb: MissionDb, project: RepositoryProject & { slug: string; provider?: string }, record: SpecRecord): ReaderDeps {
   const projectHome = projectHomeDir(project.slug), mission = missionOf({ projectHome }, record)
   const conversation = mission ? getAgentConversation(desktopDb, mission) : undefined
   const provider = conversation?.provider ?? project.provider ?? 'claude'
-  return { runModel: runPureModel, projectId: project.id, project: { slug: project.slug, path: project.path }, provider, model: conversation?.model ?? PROVIDER_DEFAULT_MODEL[provider] ?? 'sonnet', given: givenFor(project, projectHome, record) }
+  return { runModel: runPureModel, projectId: project.id, project: { slug: project.slug, path: project.path }, provider, model: conversation?.model ?? PROVIDER_DEFAULT_MODEL[provider] ?? 'sonnet', given: givenFor(desktopDb, project, projectHome, record, mission) }
 }

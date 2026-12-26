@@ -8,6 +8,7 @@ import type { Away, NotDelivered } from './spec-record-api'
 export function refusalWords(t: TFunction<never>, code: string, details: readonly string[], said: string): string | null {
   switch (code) {
     case 'repository_has_no_commits': return t('specPanel:errors.noCommits')
+    case 'git_identity_missing': return t('specPanel:errors.noGitIdentity')
     case 'closed-before-start': return t('specPanel:errors.closedBeforeStart')
     // How much fits comes only in what the server says.
     case 'too-long': { const most = /(\d+) characters/.exec(said)?.[1]; return most ? t('specPanel:errors.tooLong', { most: Number(most).toLocaleString(i18n.language) }) : null }
@@ -26,14 +27,18 @@ export const awayWords = (t: TFunction<never>, away: Away | undefined): string |
 export const notStartedWords = (t: TFunction<never>, { reason, code = '', details = [] }: NotStartedWhy): string => refusalWords(t, code, details, reason) ?? reason
 
 const WORDED_STOPS = ['budget', 'noProgress', 'specrailsFailure', 'prClosed', 'missionElsewhere', 'missionArchived', 'cardDeleted'] as const
-/** Why a Spec stopped. Specrails' own reasons are worded here; the agent (it needs something only a person has) and the person write theirs. */
-export function stopReason(t: TFunction<never>, { rule, reason }: { rule: string; reason: string }): string {
-  const worded = WORDED_STOPS.find((one) => one === rule)
-  return worded ? t(`specPanel:stop.why.${worded}`) : reasonWords(t, reason)
+const AGENT_CANNOT = ['signin', 'notStarted', 'silent', 'failed'] as const
+/**
+ * Why a Spec stopped. Specrails' own reasons are worded here, and first why its agent could not work when that was it (`code`);
+ * the agent (it needs something only a person has) and the person write theirs.
+ */
+export function stopReason(t: TFunction<never>, { rule, reason, code }: { rule: string; reason: string; code?: string }): string {
+  const cannot = AGENT_CANNOT.find((one) => one === code), worded = WORDED_STOPS.find((one) => one === rule)
+  return cannot ? t(`specPanel:stop.agent.${cannot}`, { reason }) : worded ? t(`specPanel:stop.why.${worded}`) : reasonWords(t, reason)
 }
 
 /** Why the gate did not let a delivery through: as it came, when the app has no words of its own for it. */
-export function notDeliveredWords(t: TFunction<never>, { why, reason, refs = [], findings = [] }: NotDelivered): string {
+export function notDeliveredWords(t: TFunction<never>, { why, reason, refs = [], findings = [], remarks = [] }: NotDelivered): string {
   const ids = findings.map(({ id }) => id), about = (named: readonly string[]) => ({ count: named.length, refs: named.join(', ') })
   switch (why) {
     case 'amendments': return t('specPanel:gaps.amendment', about(refs))
@@ -41,6 +46,7 @@ export function notDeliveredWords(t: TFunction<never>, { why, reason, refs = [],
     case 'not-accepted': return t('specPanel:gaps.notAccepted', about(refs))
     case 'findings': return t('specPanel:gaps.findings', about(ids))
     case 'no-reviews-left': return t('specPanel:tasks.findings.title', { count: ids.length, ids: ids.join(', ') })
+    case 'remarks': return t('specPanel:deliver.why.remarks', about(remarks.map(({ id }) => id)))
     case 'asked-since': case 'not-shown': return t(`specPanel:deliver.why.${why}`, about(refs))
     case 'checks-fail': case 'cannot-run': case 'not-finished': case 'changed-meanwhile': return t(`specPanel:deliver.why.${why}`)
     default: return reason

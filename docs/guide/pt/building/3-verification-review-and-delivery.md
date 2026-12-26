@@ -34,11 +34,11 @@ As verificações do projeto são os comandos em **Definições do projeto ▸ C
 
 ## Revisão
 
-A revisão só acontece sobre conteúdo que passa nas suas verificações. Outro agente, que não pode alterar nada, lê a Spec com as suas emendas e decisões, o diff, a verificação e a prova de cada critério. Usa o modelo que o projeto escolhe para as revisões; por omissão, o fornecedor e o modelo da conversa que constrói a Spec.
+Outro agente, que não pode alterar nada, lê a Spec com as suas emendas e decisões, o diff e a prova de cada critério. Pode começar assim que o trabalho e os seus testes estiverem escritos, enquanto quem o construiu ainda o experimenta; o que mudar depois também é lido, e nada é entregue se esse mesmo conteúdo não passar nas suas verificações. Usa o modelo que o projeto escolhe para as revisões; por omissão, o fornecedor e o modelo da conversa que constrói a Spec.
 
-Responde com constatações (`R1`, `R2`…), cada uma ligada a um critério, a uma restrição, a algo que ninguém pediu ou a um defeito, e cada uma marcada como **Bloqueia** ou **Nota**. Também verifica que cada prova demonstra mesmo o seu critério, que nenhuma emenda baixa o que foi pedido, e o que a alteração tocou fora da Spec, como testes existentes que alterou ou removeu.
+Responde com constatações (`R1`, `R2`…), cada uma ligada a um critério, a uma restrição, a algo que ninguém pediu ou a um defeito, e cada uma marcada como **Bloqueia** ou **Nota**. Bloqueiam duas coisas: uma Spec que não se cumpre e aquilo que prejudicaria quem usa o resultado, mesmo que nenhum critério o mencione: um valor errado, uma encomenda feita duas vezes, algo que se perde ou que é visto por quem não deve, ficar sem saída, algo inventado sobre o mundo real. Também verifica que cada prova demonstra mesmo o seu critério, que nenhuma emenda baixa o que foi pedido, e o que a alteração tocou fora da Spec, como testes existentes que alterou ou removeu.
 
-Há uma revisão completa e depois até duas rondas de revisão que olham só para o que mudou e para as constatações anteriores. As notas nunca travam a entrega; vão para o pull request. Se as revisões se esgotarem e uma constatação ainda bloquear:
+Há uma revisão completa e depois até duas rondas de revisão que olham só para o que mudou e para as constatações anteriores. Uma nota nunca bloqueia. O agente corrige antes de entregar as que se resolvem num minuto, mesmo quando constrói sozinho; as outras vão para o pull request, com o motivo se deixou alguma como estava. Se as revisões se esgotarem e uma constatação ainda bloquear:
 
 - **Em direto**, escolhe você: **Entregar com as constatações à vista**, ou continuar a trabalhar com o agente.
 - **Sozinho**, o rail entrega o rascunho com as constatações listadas no topo.
@@ -47,6 +47,7 @@ Há uma revisão completa e depois até duas rondas de revisão que olham só pa
 
 Entregar faz commit só do trabalho (nenhum dos ficheiros próprios do Specrails), faz push do branch da Spec e abre um pull request em rascunho em cada repositório. O Specrails escreve a descrição a partir da Spec: cada critério com a sua prova, decisões, emendas, reparações fora da Spec, o que já falhava, o que só passou à segunda tentativa e o que fica para você ver.
 
+- O agente não inventa nada do mundo real que alguém vá ler. Uma morada, um número de contacto, um preço ou um texto legal que ninguém deu fica vazio; o pull request di-lo no início, e **Integrar** ao lado do seu botão. Diga ao agente o que é, ou escreva-o diretamente e carregue em **Já está preenchido**.
 - Um repositório sem remoto é entregue no seu branch local, e a Spec diz qual.
 - Entregar de novo depois de mais trabalho acrescenta commits ao mesmo pull request. O histórico nunca é reescrito.
 - Quando o tiver visto e quiser outra coisa, diga-o na conversa. Entra primeiro na Spec, como um critério com as suas palavras, e depois é construído, comprovado e entregue no mesmo pull request.

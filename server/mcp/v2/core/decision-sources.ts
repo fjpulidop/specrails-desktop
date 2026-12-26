@@ -46,6 +46,14 @@ export function projectElsewhere(ref: Ref, status: CanonicalStatus, there: Elsew
   }
 }
 
+/** The refusals of a yes that have words of their own. */
+const REFUSED = ['no-repository', 'being-built', 'auto-checking', 'to-decide']
+interface Lapsed { why: string; at: string; reason?: string; code?: string }
+/** Their yes waited to be read and did not go ahead: why, and what they can do. */
+function holdLapsed({ why, reason, code, at }: Lapsed, asks = false): HoldDraft {
+  return { kind: asks ? 'question' : 'intent', code: 'lapsed', reasonKey: why === 'refused' && code && REFUSED.includes(code) ? `specs.refused.agree.${code}` : `inbox.hold.lapsed_${why}`, params: { reason: reason ?? '' }, since: at }
+}
+
 /**
  * An Intent, as its card stands (`summary.intent`): the person says yes to it, with its building or without. What only
  * they can answer goes first, and while Auto Check settles it nothing else can be done. What another place offers of the
@@ -61,37 +69,40 @@ export function projectIntent(ref: Ref, summary: Record<string, unknown>, asked?
   return { offers: [...(['live', 'alone', 'save'] as const).map(then => offer(`agree.${then}`, { op: 'agree', then })), ...(stage === 'ready' || stage === 'checking' ? [] : [check]), autoCheck], recommended: 'agree.live' }
 }
 
-/** The same of a plan that is still to be agreed to: one yes for all its Specs, that are built alone one after another. */
-export function projectPlan(project: string, chain: { id: string; intent?: { stage?: string } }, isChecking: boolean): Pick<Projected, 'offers' | 'recommended'> {
+/** The same of a plan that is still to be agreed to: one yes for all its Specs. Built with them it starts with its first one (`first`), so what the others ask can wait. */
+export function projectPlan(project: string, chain: { id: string; intent?: { stage?: string; first?: { stage?: string } }; lapsed?: Lapsed | null }, isChecking: boolean): Pick<Projected, 'hold' | 'offers' | 'recommended'> {
   const offer = (id: string, options: Record<string, unknown>): OfferDraft => ({ id, labelKey: `specs.offer.${id.replace('.', '_')}`, call: { tool: SPECS, args: { action: 'record', project, options: { ...options, chain: chain.id } } } })
   if (isChecking) return { offers: [offer('stop_auto_check', { op: 'stop_auto_check_chain' })] }
-  const autoCheck = offer('auto_check', { op: 'auto_check_chain' })
-  if (chain.intent?.stage === 'asks' || chain.intent?.stage === 'incomplete') return { offers: [autoCheck] }
-  return { offers: [offer('agree.alone', { op: 'agree_chain', then: 'alone' }), offer('agree.save', { op: 'agree_chain', then: 'save' }), autoCheck], recommended: 'agree.alone' }
+  const autoCheck = offer('auto_check', { op: 'auto_check_chain' }), agree = (then: string): OfferDraft => offer(`agree.${then}`, { op: 'agree_chain', then }), { stage, first } = chain.intent ?? {}
+  const hold = chain.lapsed ? { hold: holdLapsed(chain.lapsed, stage === 'asks') } : {}
+  if (stage === 'incomplete' || (stage === 'asks' && (!first || first.stage === 'asks' || first.stage === 'incomplete'))) return { ...hold, offers: [autoCheck] }
+  return { ...hold, offers: [agree('live'), ...(stage === 'asks' ? [] : [agree('alone'), agree('save')]), autoCheck], recommended: 'agree.live' }
 }
 
 /** An Intent, or a plan of them, that waits for the person: their yes, or first what only they can answer, that `step` asks. */
 export function projectWaitingIntent(project: string, item: Pick<InboxItem, 'action' | 'subjectId' | 'at'> & { intent: NonNullable<InboxItem['intent']> }, step: Ref): Projected {
-  const { stage, asks, first } = item.intent, isPlan = item.action === 'open-chain', intent = { stage }
+  const { stage, asks, first, starts, lapsed } = item.intent, isPlan = item.action === 'open-chain', intent = { stage, ...(starts ? { first: { stage: starts } } : {}) }
   const own = projectIntent(step, { intent }, first && { question: first.question, asked: first.asked }), plan = isPlan ? projectPlan(project, { id: item.subjectId, intent }, false) : null
   return {
     status: 'needs_you',
-    hold: asks ? { kind: 'question', reasonKey: `inbox.hold.intent_question${asks === 1 ? '' : 's'}`, params: { count: asks }, since: item.at } : { kind: 'intent', reasonKey: `inbox.hold.${stage === 'failed' ? 'intent_failed' : isPlan ? 'plan_ready' : 'intent_ready'}`, since: item.at },
+    hold: lapsed ? holdLapsed(lapsed, asks > 0) : asks ? { kind: 'question', reasonKey: `inbox.hold.intent_question${asks === 1 ? '' : 's'}`, params: { count: asks }, since: item.at } : { kind: 'intent', reasonKey: `inbox.hold.${stage === 'failed' ? 'intent_failed' : isPlan ? 'plan_ready' : 'intent_ready'}`, since: item.at },
     offers: [...(plan ? [...own.offers.filter(offer => offer.id === 'answer'), ...plan.offers] : own.offers), open(step)],
-    recommended: plan?.recommended ?? own.recommended,
+    recommended: asks ? own.recommended : plan?.recommended ?? own.recommended,
   }
 }
 
 /** What they agreed to and could not start: saved, it is started again, or given up. */
 export function projectNotStarted(project: string, item: Pick<InboxItem, 'action' | 'subjectId' | 'specId' | 'at'> & { start: NonNullable<InboxItem['start']> }): Projected {
   const spec = item.specId === undefined ? null : formatRef('spec', item.specId, project), hold = { kind: 'start', ...(item.start.code ? { code: item.start.code } : {}), reasonKey: item.start.code === 'closed-before-start' ? 'inbox.hold.not_started_closed' : 'inbox.hold.not_started', params: { reason: item.start.reason }, since: item.at } as const
-  if (item.action === 'open-chain' || !spec) return { status: 'needs_you', hold, offers: [{ id: 'chain.launch', labelKey: 'core.offer.chain.launch', call: { tool: SPECS, args: { action: 'record', project, options: { op: 'launch_chain', chain: item.subjectId } } } }, ...(spec ? [open(spec)] : [])] }
+  const live = (ref: Ref): OfferDraft => ({ id: 'build.live', labelKey: 'core.offer.spec.build_live', call: record(ref, { op: 'start', mode: 'live' }) })
+  // A plan that they were to build here starts with its first Spec.
+  if (item.action === 'open-chain' || !spec) return { status: 'needs_you', hold, offers: [...(spec && item.start.mode === 'live' ? [live(spec)] : []), { id: 'chain.launch', labelKey: 'core.offer.chain.launch', call: { tool: SPECS, args: { action: 'record', project, options: { op: 'launch_chain', chain: item.subjectId } } } }, ...(spec ? [open(spec)] : [])] }
   const { offers } = projectSpec(spec, { state: 'saved' })
-  return { status: 'needs_you', hold, offers: offers.flatMap(each => each.id === 'build.alone' ? [{ id: 'build.live', labelKey: 'core.offer.spec.build_live', call: record(spec, { op: 'start', mode: 'live' }) }, each] : [each]), recommended: `build.${item.start.mode}` }
+  return { status: 'needs_you', hold, offers: offers.flatMap(each => each.id === 'build.alone' ? [live(spec), each] : [each]), recommended: `build.${item.start.mode}` }
 }
 
 /** A Spec that stopped: build it again alone or with the person, give it more room, or discard it. */
-export function projectStopped(ref: Ref, stop: { rule: string; reason: string }, since: string): Projected {
+export function projectStopped(ref: Ref, stop: { rule: string; reason: string; code?: unknown }, since: string): Projected {
   const offers: OfferDraft[] = [
     { id: 'build.alone', labelKey: 'core.offer.spec.build_alone', call: record(ref, { op: 'start', mode: 'alone' }) },
     { id: 'build.live', labelKey: 'core.offer.spec.build_live', call: record(ref, { op: 'start', mode: 'live' }) },
@@ -100,39 +111,43 @@ export function projectStopped(ref: Ref, stop: { rule: string; reason: string },
     { id: 'discard', labelKey: 'core.offer.spec.discard', call: record(ref, { op: 'discard' }) },
     open(ref),
   ]
-  // A stop the supervisor wrote (a limit, no progress, Specrails failing) is said in the person's language; a reason the
-  // agent or the person wrote is theirs, word for word.
+  // A stop the supervisor wrote (a limit, no progress, Specrails failing) is said in the person's language, and first why its
+  // agent could not work when that was it; a reason the agent or the person wrote is theirs, word for word.
   const worded = ['budget', 'noProgress', 'specrailsFailure', 'prClosed', 'missionElsewhere', 'missionArchived', 'cardDeleted'].includes(stop.rule)
-  return { status: 'needs_you', hold: { kind: 'stopped', code: stop.rule, reasonKey: worded ? `core.hold.stopped_why.${stop.rule}` : 'core.hold.stopped', params: { reason: stop.reason }, since }, offers }
+  const why = ['signin', 'notStarted', 'silent', 'failed'].find(code => code === stop.code) ?? (worded ? stop.rule : null)
+  return { status: 'needs_you', hold: { kind: 'stopped', code: stop.rule, reasonKey: why ? `core.hold.stopped_why.${why}` : 'core.hold.stopped', params: { reason: stop.reason }, since }, offers }
 }
 
 /**
  * What a Spec can do next, from its record's state (spec-record.ts): an Intent is agreed to; a saved Spec is built (alone
- * here: a live build starts from its mission); a stopped one is built again or discarded; a delivered one is closed; a
- * discarded one restored. Every offer is a `record` call, where the harness's rules apply again. A card with no record
+ * here: a live build starts from its mission); a stopped one is built again or discarded; a delivered one is closed, once
+ * what only the person can give is filled in; a discarded one restored. Every offer is a `record` call, where the harness's rules apply again. A card with no record
  * yet reads as an Intent; without a summary it falls back to the board (`ticket`: its card, when it is at hand). One that
  * another computer has (`there`) offers none of it: only taking it over.
  */
 export function projectSpec(ref: Ref, summary: Row, ticket: Row = {}, there: Elsewhere | null = null): DecisionStateInput {
   const state = typeof summary.state === 'string' ? summary.state : null
-  const versionFacts = { u: ticket.updated_at ?? null, s: state, a: asRecord(summary.amendments).pending ?? 0, m: Array.isArray(summary.missing) ? summary.missing.length : 0, ...(asRecord(summary.intent).version ? { i: asRecord(summary.intent).version } : {}), ...(asRecord(summary.autoCheck).state ? { k: asRecord(summary.autoCheck).state } : {}) }
+  const versionFacts = { u: ticket.updated_at ?? null, s: state, a: asRecord(summary.amendments).pending ?? 0, m: Array.isArray(summary.missing) ? summary.missing.length : 0, ...(summary.toFillIn ? { f: summary.toFillIn } : {}), ...(asRecord(summary.intent).version ? { i: asRecord(summary.intent).version } : {}), ...(asRecord(summary.autoCheck).state ? { k: asRecord(summary.autoCheck).state } : {}) }
   if (there) return { ...projectElsewhere(ref, state ? statusFromSpecState(state) : statusFromSpec(String(ticket.status)), there), versionFacts: { ...versionFacts, e: there.id } }
   if (!state) return { status: statusFromSpec(String(ticket.status)), offers: [open(ref)], recommended: 'open', versionFacts }
   const stop = asRecord(summary.stop)
   if (state === 'stopped' && typeof stop.rule === 'string') {
-    const projected = projectStopped(ref, { rule: stop.rule, reason: String(stop.reason ?? '') }, String(stop.at ?? ''))
+    const projected = projectStopped(ref, { rule: stop.rule, reason: String(stop.reason ?? ''), code: stop.code }, String(stop.at ?? ''))
     return { ...projected, versionFacts }
   }
   const offers: OfferDraft[] = []
-  let recommended: string | null = null
+  let recommended: string | null = null, hold: HoldDraft | undefined
   switch (state) {
     case 'intent': {
-      const intent = projectIntent(ref, summary)
+      const intent = projectIntent(ref, summary), lapsed = asRecord(summary.lapsed)
+      if (typeof lapsed.why === 'string') hold = holdLapsed(lapsed as unknown as Lapsed, asRecord(summary.intent).stage === 'asks')
       offers.push(...intent.offers)
       recommended = intent.recommended ?? null
       break
     }
     case 'saved':
+      // Its building is being started already.
+      if (summary.starting) break
       offers.push({ id: 'build.alone', labelKey: 'core.offer.spec.build_alone', call: record(ref, { op: 'start', mode: 'alone' }) })
       offers.push({ id: 'discard', labelKey: 'core.offer.spec.discard', call: record(ref, { op: 'discard' }) })
       break
@@ -141,6 +156,7 @@ export function projectSpec(ref: Ref, summary: Row, ticket: Row = {}, there: Els
       recommended = 'state'
       break
     case 'delivered':
+      if (summary.toFillIn) offers.push({ id: 'filled_in', labelKey: 'specs.offer.filled_in', call: record(ref, { op: 'filled_in' }), needs: ['options.decision'] })
       offers.push({ id: 'close', labelKey: 'specs.offer.close', call: record(ref, { op: 'close' }) })
       break
     case 'discarded':
@@ -150,7 +166,7 @@ export function projectSpec(ref: Ref, summary: Row, ticket: Row = {}, there: Els
   // What they agreed to can still be taken back.
   if (summary.undoable === true) offers.push({ id: 'undo', labelKey: 'specs.offer.undo', call: record(ref, { op: 'undo' }) })
   offers.push(open(ref))
-  return { status: statusFromSpecState(state), offers, recommended: recommended ?? 'open', versionFacts }
+  return { status: statusFromSpecState(state === 'saved' && summary.starting ? 'building' : state), ...(hold ? { hold } : {}), offers, recommended: recommended ?? 'open', versionFacts: hold ? { ...versionFacts, l: hold.since } : versionFacts }
 }
 
 /** An amendment that waits: the person accepts it or says no. */
@@ -194,4 +210,10 @@ export function projectChain(project: string, chain: NonNullable<InboxItem['chai
     hold: { kind: 'chain', code: 'stopped', reasonKey: 'core.hold.chain.stopped', params: { spec: chain.current ?? '' }, since },
     offers: specRef ? [open(specRef)] : [],
   }
+}
+
+/** A plan whose Specs are all built: what it delivered waits to be merged. */
+export function projectFinished(project: string, chain: { id: string; done: number; total: number }, since: string): Projected {
+  const offer = (op: 'merge_state' | 'merge'): OfferDraft => ({ id: op, labelKey: `core.offer.chain.${op}`, call: { tool: SPECS, args: { action: 'record', project, options: { op, chain: chain.id } } } })
+  return { status: 'delivered', hold: { kind: 'merge', reasonKey: 'inbox.hold.finished', params: { done: chain.done, total: chain.total }, since }, offers: [offer('merge'), offer('merge_state')], recommended: 'merge_state' }
 }

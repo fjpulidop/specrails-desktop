@@ -9,7 +9,8 @@ import { changeSpec } from '../../specs/runtime/spec-records'
 import { softDeleteTicket } from '../../specs/runtime/ticket-trash'
 import type { BuildEnv } from './build-service'
 import { newsForTurn, newsWereRead, noteTold } from './intent-news'
-import { presentPlanStep } from './plan-service'
+import { presentIntent } from './intent-service'
+import { presentPlanStep, takePlanUp } from './plan-service'
 
 let root: string, env: BuildEnv
 const change = (id: number, apply: (record: SpecRecord, at: string) => SpecRecord): void => { changeSpec(PERSON, env, id, apply) }
@@ -54,6 +55,23 @@ describe('the news a turn begins with', () => {
     for (const id of [first, second, third]) reword(id, 'It is in the menu.')
     softDeleteTicket(PERSON, env.ticketStorePath, first)
     expect(newsForTurn(env, 'conv').match(/Step \d, Spec \d/g)).toEqual([`Step 1, Spec ${second}`, `Step 2, Spec ${third}`])
+  })
+  it('say once to the agent of a mission that its Intent goes on in another one, and nothing more of it', () => {
+    const first = present(1, 'Export'), second = present(2, 'Import')
+    const { record: taken } = presentIntent(PERSON, env, { conversationId: 'another', id: first }, { outcome: 'O, in one go' }, 'agent')
+    for (const record of [taken, ...takePlanUp(PERSON, env, first, 'another', 'conv').changes.map(({ record }) => record)]) noteTold(env, record)
+    const said = `Specs ${second} "Import" and ${first} "Export" go on in another mission, with their cards: to go on with them here, name one in spec.`
+    expect(newsForTurn(env, 'conv').split(' ').sort()).toEqual(said.split(' ').sort())
+    // A turn that did not get to its end may have told it nothing.
+    newsWereRead(env, 'conv', false)
+    expect(newsForTurn(env, 'conv')).toContain('go on in another mission')
+    newsWereRead(env, 'conv', true)
+    reword(first, 'It is in the menu.')
+    expect(newsForTurn(env, 'conv')).toBe('')
+    expect(newsForTurn(env, 'another')).toContain('They rewrote C1')
+    // And there again if it comes back and goes away once more.
+    presentIntent(PERSON, env, { conversationId: 'conv', id: first }, { outcome: 'O' }, 'agent')
+    expect(newsForTurn(env, 'another')).toContain(`Spec ${first} "Export" goes on in another mission, with its card: to go on with it here, name it in spec.`)
   })
   it('say that they agreed, here or to be built in a conversation of its own', () => {
     const yes = (record: SpecRecord, at: string): SpecRecord => agree(applyReaderPass(record, [], text => text, at), { then: 'save', via: 'screen' }, at)

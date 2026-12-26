@@ -4,7 +4,9 @@ You can prepare the next message while an agent is working, or steer it right aw
 
 ## Queue or steer
 
-Send during a turn queues the message for the next turn. Pending messages offer **Steer**, deletion and **Edit**. With the message box empty, **↑**/**↓** also walks the queue so you can edit a queued message in place; deleting one shows **Undo** for a few seconds. Once delivery is in progress, those actions are disabled to avoid changing an input the agent may already have received.
+In a mission of a project, what you write while the agent works goes into what it is doing: it reads your message at its next step, without stopping. To leave a message for the next turn, start it with `/queue`. In a mission without a project, whatever you send while the agent works waits for the next turn.
+
+Messages that wait offer **Steer**, deletion and **Edit**. With the message box empty, **↑**/**↓** also walks the queue so you can edit a queued message in place; deleting one shows **Undo** for a few seconds. Once delivery is in progress, those actions are disabled to avoid changing an input the agent may already have received.
 
 With Claude and Codex, the agent receives a steered message while it works. Other engines receive it at the next safe point, or at the start of the next turn. Steering does not undo what the agent has already done.
 

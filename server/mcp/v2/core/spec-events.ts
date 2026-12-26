@@ -12,7 +12,8 @@ import type { JournalDraft } from '../../../modules/events-journal'
  *   without the person. An Intent that was read waits for them too: for an
  *   answer (`question`, held by `asks`), for their yes (`approval`, by `ready`),
  *   or because it could not be read (`failed`). Not when their yes is given and it
- *   goes on by itself once it is read.
+ *   goes on by itself once it is read; when it did not go on after all, it is held
+ *   by `lapsed_` and why.
  * - `chain.standing`: where a chain stands. Stopped, or held by Specrails with
  *   its reason, waits for the person; done and held are settled.
  */
@@ -35,19 +36,21 @@ export function specJournalDrafts(message: unknown): JournalDraft[] {
     if (!summary || typeof id !== 'number' || !state) return []
     const stop = row(summary.stop)
     const stage = text(row(summary.intent)?.stage), checked = text(row(summary.autoCheck)?.state)
-    // One they said yes to before it was read goes on by itself. Only a session is theirs to open.
-    const kept = row(summary.kept), goesOn = !!kept && kept.why !== 'signin'
+    // One they said yes to before it was read goes on by itself. Only a session is theirs to open, and an answer to give.
+    const kept = row(summary.kept), goesOn = !!kept && kept.why !== 'signin' && !(kept.asks && stage === 'asks')
     // Auto Check that ended without saving, with nothing changed since, leaves the rest to the person as well.
     const waits = state !== 'intent' || goesOn ? null : stage === 'asks' || stage === 'ready' || stage === 'failed' ? stage : checked === 'needs-you' ? 'asks' : checked === 'failed' ? checked : null
+    // Their yes waited to be read and did not go ahead: they say it again, or not.
+    const lapsed = state === 'intent' && !kept && stage !== 'checking' ? row(summary.lapsed) : null
     // They agreed to have it built, and nobody builds it.
     const failed = state === 'saved' ? row(summary.notStarted) : null
     const pending = Number(row(summary.amendments)?.pending ?? 0) > 0
     return [{
       projectId, refKind: 'spec', refId: String(id), kind: 'spec.state', status: state,
-      hold: state === 'stopped' && typeof stop?.rule === 'string' ? stop.rule : failed ? 'start' : waits,
-      attention: state === 'stopped' || failed ? 'blocked' : pending || waits === 'asks' ? 'question' : waits === 'ready' ? 'approval' : waits,
+      hold: state === 'stopped' && typeof stop?.rule === 'string' ? stop.rule : failed ? 'start' : lapsed ? `lapsed_${String(lapsed.why)}` : waits,
+      attention: state === 'stopped' || failed ? 'blocked' : pending || waits === 'asks' ? 'question' : waits === 'ready' || (lapsed && !waits) ? 'approval' : waits,
       settled: SETTLED_SPEC.has(state),
-      title: text(summary.title, 120), detail: state === 'stopped' ? text(stop?.reason) : text(failed?.reason),
+      title: text(summary.title, 120), detail: state === 'stopped' ? text(stop?.reason) : text((failed ?? lapsed)?.reason),
       data: typeof row(summary.delivery)?.prUrl === 'string' ? { prUrl: row(summary.delivery)!.prUrl as string } : null,
       source: 'spec_record_updated',
     }]
@@ -63,7 +66,7 @@ export function specJournalDrafts(message: unknown): JournalDraft[] {
     return [{
       projectId, refKind: 'chain', refId: id, kind: 'chain.standing', status: standing,
       hold: standing === 'held' ? (held ? 'specrails' : 'person') : null,
-      attention: standing === 'stopped' || (standing === 'held' && held) ? 'blocked' : null,
+      attention: standing === 'stopped' || (standing === 'held' && held) ? 'blocked' : standing === 'asks' ? 'question' : null,
       settled: SETTLED_CHAIN.has(standing),
       title: text(chain.name, 120), detail: held,
       data: null,

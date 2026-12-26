@@ -284,7 +284,15 @@ describe('code explorer', () => {
     expect((await search({ matches: [], total: null, files: 0, truncated: true, truncationReasons: ['file-limit'] })).summary).toMatch(/^The search was cut \(there is more to read than fits in one search\): 0 lines match "total" so far/)
     expect((await search({ matches: [], total: null, files: 0, truncated: true, truncationReasons: ['time-limit'] }, 'total', 'es')).summary).toMatch(/^La búsqueda se ha cortado \(tardaba demasiado\)/)
     expect((await search({ matches: [], total: 0, files: 0, truncated: false, truncationReasons: [] })).summary).toBe(`No line matches "total". ${notSearched}`)
-    expect((await search({ matches: [], total: 0, files: 0, truncated: false, truncationReasons: [] }, 'total.*cart')).summary).toBe(`No line matches "total.*cart". ${notSearched} The text is looked for as it is written, not as a regular expression.`)
+    expect((await search({ matches: [], total: 0, files: 0, truncated: false, truncationReasons: [] }, 'total.*cart')).summary).toBe(`No line matches "total.*cart". ${notSearched} The text is looked for as it is written; with options.regex: true, as a regular expression.`)
+    const pattern = async (body: Record<string, unknown>) => {
+      route(`GET ${P}/code/search`, { body })
+      return (await tool({ action: 'code_search', query: 'total.*cart', options: { regex: true } })).envelope.summary
+    }
+    expect(await pattern({ matches: lines, total: 1, files: 1, regex: true, truncated: false, truncationReasons: [] })).toBe('1 lines match "total.*cart".')
+    expect(calls(`GET ${P}/code/search`).at(-1)!.query).toMatchObject({ q: 'total.*cart', regex: 'true' })
+    expect(await pattern({ matches: [], total: 0, files: 0, regex: true, truncated: false, truncationReasons: [] })).toBe(`No line matches "total.*cart". ${notSearched}`)
+    expect(await pattern({ matches: [], total: 0, files: 0, truncated: false, truncationReasons: [] })).toBe(`Where it could not be taken as a regular expression, it was looked for as it is written. No line matches "total.*cart". ${notSearched}`)
     expect((await search({ matches: lines, total: 1, files: 1, anyOf: ['total', 'sum'], truncated: false, truncationReasons: [] }, 'total|sum')).summary).toBe('No line has "total|sum" as it is written, so each part was looked for on its own. 1 lines match "total, sum".')
   })
 
@@ -293,6 +301,67 @@ describe('code explorer', () => {
     const { envelope } = await tool({ action: 'code_read', path: 'deep/Thing.tsx' })
     expect(envelope.error.code).toBe('not_found')
     expect(envelope.error.next[0].args).toEqual({ action: 'code_find', query: 'Thing.tsx' })
+  })
+
+  it('looks at what a build starts from when it is asked to, says which commit that is, and takes no other', async () => {
+    const at = { ref: 'origin/main', sha: 'b'.repeat(40) }
+    route(`GET ${P}/code/file`, (req) => ({ body: { path: req.query.path, at, content: 'line\n', startLine: 1, endLine: 1, totalLines: 1, fileHash: 'a'.repeat(64) } }))
+    route(`GET ${P}/code/search`, { body: { at, matches: [], total: 0, files: 0, truncated: false, truncationReasons: [] } })
+    route(`GET ${P}/code/find`, { body: { at, matches: [], truncated: false } })
+    const options = { at: 'build' }
+    for (const [name, args] of [['file', { action: 'code_read', path: 'src/a.ts' }], ['search', { action: 'code_search', query: 'total' }], ['find', { action: 'code_find', query: 'a.ts' }]] as const) {
+      expect((await tool({ ...args, options })).envelope.data.at).toEqual(at)
+      expect(calls(`GET ${P}/code/${name}`).at(-1)!.query.at).toBe('build')
+      await tool(args)
+      expect(calls(`GET ${P}/code/${name}`).at(-1)!.query).not.toHaveProperty('at')
+      const { envelope } = await tool({ ...args, options: { at: 'main' } })
+      expect(envelope.error).toMatchObject({ code: 'invalid_input', message: expect.stringContaining('options.at can only be "build"') })
+    }
+    route(`GET ${P}/code/file`, { status: 404, body: { error: 'file not found' } })
+    const { envelope } = await tool({ action: 'code_read', path: 'deep/Thing.tsx', options })
+    expect(envelope.error.message).toContain('in what a build starts from')
+    expect(envelope.error.next[0].args).toEqual({ action: 'code_find', query: 'Thing.tsx', options })
+  })
+
+  describe('of a project with several repositories', () => {
+    const [web, api] = ['web', 'API'].map((name, index) => ({ id: `r${index + 1}`, name, path: `/r/${name}` }))
+    const holding = (...repositories: unknown[]) => { (h.ctx.registry.getContext('p1')!.project as unknown as Record<string, unknown>).repositories = repositories }
+    const line = { path: 'src/cart.ts', lineNumber: 4, column: 7, snippet: 'const total = 0', snippetTruncated: false, repositoryId: 'r2', repositoryName: 'API' }
+
+    it('takes one by its name, its id or its ref, and does not say it again in what it answers', async () => {
+      holding(web, api)
+      route(`GET ${P}/repositories/r2/code/file`, (req) => ({ body: { path: req.query.path, content: 'line\n', startLine: 1, endLine: 1, totalLines: 1, fileHash: 'a'.repeat(64), repositoryId: 'r2' } }))
+      route(`GET ${P}/repositories/r2/code/search`, { body: { matches: [line], total: 1, files: 1, truncated: false, truncationReasons: [] } })
+      route(`GET ${P}/repositories/r2/code/find`, { body: { matches: [{ path: 'src/cart.ts', sizeBytes: 12, match: 'exact', repositoryId: 'r2' }], truncated: false } })
+      route(`GET ${P}/repositories/r2/code/tree`, { body: { entries: [{ path: 'src/cart.ts', kind: 'file', repositoryId: 'r2' }], nextCursor: null, dir: 'src', total: 1 } })
+      for (const repository of ['api', 'r2', 'repository:shop-api/r2']) expect((await tool({ action: 'code_read', repository, path: 'src/cart.ts' })).envelope.data).toMatchObject({ content: 'line\n' })
+      const answers = await Promise.all([tool({ action: 'code_read', repository: 'API', path: 'src/cart.ts' }), tool({ action: 'code_search', repository: 'API', query: 'total' }), tool({ action: 'code_find', repository: 'API', query: 'cart.ts' }), tool({ action: 'code_tree', repository: 'API', path: 'src' })])
+      expect(answers.map(({ envelope }) => [envelope.ok, JSON.stringify(envelope).includes('repositoryId')])).toEqual(Array.from({ length: 4 }, () => [true, false]))
+      expect(answers[1]!.envelope.data.items).toEqual([{ path: 'src/cart.ts', lineNumber: 4, snippet: 'const total = 0' }])
+    })
+
+    it('says of a line of all of them which one it is of, by its name while no other has it', async () => {
+      route(`GET ${P}/code/discover`, { body: { matches: [line], total: 1, files: 1, truncated: false, truncationReasons: [] } })
+      const found = async () => (await tool({ action: 'code_search', query: 'total' })).envelope.data.items[0]
+      holding(web, api)
+      expect(await found()).toEqual({ repositoryName: 'API', path: 'src/cart.ts', lineNumber: 4, snippet: 'const total = 0' })
+      holding({ ...web, name: 'api' }, api)
+      expect(await found()).toMatchObject({ repositoryId: 'r2', repositoryName: 'API' })
+      const { envelope } = await tool({ action: 'code_read', repository: 'api', path: 'src/cart.ts' })
+      expect(envelope.error).toMatchObject({ code: 'ambiguous', choices: [{ ref: 'repository:shop-api/r1' }, { ref: 'repository:shop-api/r2' }] })
+      expect((await tool({ action: 'code_read', repository: 'shop', path: 'src/cart.ts' })).envelope.error).toMatchObject({ code: 'invalid_input', message: 'Unknown repository "shop".' })
+    })
+  })
+
+  it('lists one folder, of the project or of what a build starts from', async () => {
+    const at = { ref: 'origin/main', sha: 'b'.repeat(40) }
+    route(`GET ${P}/code/tree`, (req) => ({ body: { entries: [{ path: 'src/a.ts', kind: 'file' }], nextCursor: null, ...(req.query.dir ? { dir: req.query.dir, total: 1 } : {}), ...(req.query.at ? { at } : {}) } }))
+    expect((await tool({ action: 'code_tree', path: 'src', options: { at: 'build' } })).envelope.data).toEqual({ items: [{ path: 'src/a.ts', kind: 'file' }], at, dir: 'src', total: 1 })
+    expect(calls(`GET ${P}/code/tree`).at(-1)!.query).toMatchObject({ dir: 'src', filter: 'all', at: 'build' })
+    expect((await tool({ action: 'code_tree', options: { dir: '' } })).envelope.data).toMatchObject({ dir: '.' })
+    await tool({ action: 'code_tree' })
+    expect(calls(`GET ${P}/code/tree`).at(-1)!.query).toEqual({ limit: '100' })
+    expect((await tool({ action: 'code_tree', options: { at: 'main' } })).envelope.error.message).toContain('options.at can only be "build"')
   })
 
   it('confirms a summary regeneration (cost unknown)', async () => {
@@ -340,6 +409,9 @@ describe('git and GitHub', () => {
     expect(calls(`POST ${P}/git/checkout`)[0].body).toEqual({ branch: 'develop' })
     const first = await tool({ action: 'git_initial_commit' })
     expect(first.envelope.summary).toContain('abcdef01')
+    // In the one that is named, in a project with several.
+    route(`POST ${P}/repositories/primary-p1/git/initial-commit`, { status: 201, body: { sha: 'fedcba9876543210', repositoryId: 'primary' } })
+    expect((await tool({ action: 'git_initial_commit', repository: 'primary-p1' })).envelope.summary).toContain('fedcba98')
   })
 })
 

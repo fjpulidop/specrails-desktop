@@ -12,6 +12,7 @@
   },
   "standing": {
     "queued": "Esperando para empezar",
+    "starting": "Empezando",
     "working": "Trabajando sola",
     "delivering": "Entregando",
     "ready": "Lista para entregar",
@@ -47,6 +48,7 @@
     "labelIntent": "Intent",
     "branchLabel": "Rama de la Spec",
     "intentEmpty": "Definiendo el Intent",
+    "wentOn": "Sigue en otra misión",
     "building": "Construyéndola contigo",
     "task": {
       "amendment": "El agente pide enmendar un criterio",
@@ -54,7 +56,8 @@
       "findings": "Las revisiones se agotaron con hallazgos que bloquean",
       "stopped": "La Spec se ha parado",
       "abandoned": "Ya no la construye nadie: puedes seguir aquí",
-      "redeliver": "Hay trabajo desde la entrega por publicar"
+      "redeliver": "Hay trabajo desde la entrega por publicar",
+      "fill-in": "Falta poner algo que solo tú puedes dar"
     }
   },
   "intent": {
@@ -82,6 +85,7 @@
       "looking": "Mirando el proyecto",
       "reading": "Auto Check lo está leyendo con ojos nuevos",
       "settling": "Auto Check: el agente está resolviendo lo que ha salido",
+      "writingIn": "El agente está escribiendo lo que cambia con tu elección",
       "ready": "Listo. Auto Check lo ha leído",
       "asks_one": "Una pregunta te espera",
       "asks_other": "{{count}} preguntas te esperan",
@@ -122,7 +126,12 @@
     "before": "Antes decía: {{text}}",
     "renamed": "Antes se llamaba: {{text}}",
     "fromRecommended": "Por la respuesta recomendada",
+    "takesOut": "Con esto se quita: {{text}}",
+    "takesOutMany_one": "Con esto se quita {{count}} cosa",
+    "takesOutMany_other": "Con esto se quitan {{count}} cosas",
     "decisions": "Lo que haré si no dices nada",
+    "mine_one": "{{count}} decisión mía",
+    "mine_other": "{{count}} decisiones mías",
     "why": "Por qué",
     "instead": "En vez de eso: {{text}}",
     "insteadOf": "Qué quieres en vez de: {{text}}",
@@ -132,6 +141,13 @@
     "back": "Dejarlo como estaba",
     "decidedLater": "Lo decidiré al construir",
     "seeing": "Cómo lo verás: {{how}}",
+    "later": "Lo que viene después",
+    "base": {
+      "behind_one": "Tu carpeta va {{count}} commit por detrás de {{ref}}. Esto se ha definido, y se construirá, sobre lo que hay ahora en {{ref}}.",
+      "behind_other": "Tu carpeta va {{count}} commits por detrás de {{ref}}. Esto se ha definido, y se construirá, sobre lo que hay ahora en {{ref}}.",
+      "ahead_one": "Tu carpeta tiene {{count}} commit que no está en {{ref}}: lo que se construya sale sin él.",
+      "ahead_other": "Tu carpeta tiene {{count}} commits que no están en {{ref}}: lo que se construya sale sin ellos."
+    },
     "sketch": "Un boceto",
     "sketchLarge": "Verlo en grande",
     "sketchUnread": "Hay un boceto de cómo quedará, pero no se ha podido mostrar",
@@ -177,6 +193,7 @@
     "unplaced": {
       "title": "Escribiste esto, pero aquello a lo que se refería ya no está",
       "late": "Escribiste esto, y no forma parte de la Spec",
+      "where": "Lo que escribías está arriba: aquello a lo que se refería ya no está",
       "send": "Enviárselo al agente",
       "message": "Ponerlo en tu mensaje",
       "drop": "Descartarlo"
@@ -186,11 +203,19 @@
       "alone": "Que se construya solo",
       "save": "Solo guardar",
       "plan": "Construir el plan",
+      "inTurn": "Que se construya cuando le toque",
       "whenRead": "En cuanto esté leído",
+      "whenAnswered": "En cuanto respondas",
       "whileWriting": "Espera a que termines de escribir. Vuelve a pulsar si te lo piensas mejor",
       "kept": "Vuelve a pulsar si te lo piensas mejor",
-      "recommended_one": "Con la respuesta recomendada en una pregunta",
-      "recommended_other": "Con la respuesta recomendada en {{count}} preguntas"
+      "given": "Ya has dicho que sí: responde a esto y sigue. Vuelve a pulsar si te lo piensas mejor",
+      "recommended_one": "Con una respuesta recomendada",
+      "recommended_other": "Con {{count}} respuestas recomendadas"
+    },
+    "ways": {
+      "live": "Contigo: el agente te pregunta lo que surja y entrega cuando tú lo digas.",
+      "alone": "En un rail: el agente decide lo que surja, deja escrito por qué y entrega él solo.",
+      "plan": "Empieza por el paso {{step}}, aquí contigo. Los demás siguen solos."
     },
     "off": {
       "autoCheck": "Auto Check está con él: lo guarda al terminar",
@@ -198,6 +223,10 @@
       "asks_one": "Espera tu respuesta a una pregunta",
       "asks_other": "Espera tu respuesta a {{count}} preguntas",
       "needsGit": "Para construirlo, este proyecto necesita un repositorio Git. Añádelo en los ajustes del proyecto",
+      "noCommits": "En {{names}} todavía no hay ningún commit, y para construir hace falta uno.",
+      "leftOut": "Uno vacío deja fuera los archivos de su carpeta: si el agente los necesita, haz tú el commit con ellos.",
+      "commit": "Hacer el primer commit",
+      "commitEmpty": "Hacer uno vacío",
       "building": "Esta misión está construyendo la #{{id}}: entrégala antes o deja que este se construya solo"
     },
     "limits": "Límites…",
@@ -219,12 +248,30 @@
     "youSaid": "Dijiste: «{{words}}»",
     "notStarted": "Se ha guardado, pero no ha podido empezar: {{reason}}",
     "noPlace": "Todos los rails están ocupados ({{running}} de {{most}}). Empezará cuando se libere uno",
+    "lapsed": {
+      "strip": "«{{action}}» no ha seguido adelante",
+      "changed": "«{{action}}» no ha seguido adelante: ha cambiado desde entonces. Vuelve a leerlo antes de seguir",
+      "marks_one": "«{{action}}» no ha seguido adelante: Auto Check aún cambiaría una cosa. Vuelve a pulsar para seguir tal como está",
+      "marks_other": "«{{action}}» no ha seguido adelante: Auto Check aún cambiaría {{count}} cosas. Vuelve a pulsar para seguir tal como está",
+      "asks": "«{{action}}» no ha seguido adelante: tiene una pregunta para ti. Respóndela y vuelve a pulsar",
+      "unread": "«{{action}}» no ha seguido adelante: no se ha podido leer. Vuelve a pulsar para que se lea otra vez",
+      "decide": "«{{action}}» no ha seguido adelante: hay algo que decidir antes de que empiece. Vuelve a pulsar y lo verás",
+      "building": "«{{action}}» no ha seguido adelante: esta misión está construyendo otra Spec. Entrégala antes, o deja que este se construya solo",
+      "refused": "«{{action}}» no ha seguido adelante: {{reason}}"
+    },
     "step": {
       "name": "Paso {{step}}",
-      "criteria_one": "{{count}} criterio",
-      "criteria_other": "{{count}} criterios",
-      "waits": "Sus últimos criterios se escriben más adelante: {{text}}"
-    }
+      "waits": "Sus últimos criterios se escriben más adelante: {{text}}",
+      "later_one": "{{count}} pregunta de un paso posterior",
+      "later_other": "{{count}} preguntas de pasos posteriores",
+      "laterWait_one": "puede esperar",
+      "laterWait_other": "pueden esperar",
+      "laterGo_one": "va con la respuesta recomendada",
+      "laterGo_other": "van con la respuesta recomendada",
+      "laterFirst_one": "Si se construye solo, va también con esa respuesta. Vuelve a pulsar para seguir",
+      "laterFirst_other": "Si se construye solo, va también con esas respuestas. Vuelve a pulsar para seguir"
+    },
+    "wentOn": "Este Intent sigue en otra misión: léelo, cámbialo y dale el sí allí."
   },
   "autoCheck": {
     "explain": "Toma las respuestas recomendadas, resuelve lo que marca el lector y guarda la Spec. Si queda algo que solo tú puedes responder, se para y te pregunta.",
@@ -311,6 +358,7 @@
     "findings_other": "{{refs}} son hallazgos de la revisión que bloquean.",
     "reviewNone": "Todavía no se ha revisado.",
     "reviewStale": "El contenido cambió después de la última revisión.",
+    "onlyThere": "Solo {{computer}} sabe si este contenido está verificado y revisado: el trabajo está allí.",
     "verificationNone": "El contenido actual no está verificado.",
     "verificationFailed": "La última verificación de este contenido no pasó."
   },
@@ -340,13 +388,28 @@
     "approved": "Aprobada.",
     "notApproved": "Sin aprobar.",
     "blocking": "Bloquea",
+    "withHarm": "Bloquea: {{harm}}",
+    "harm": {
+      "money": "alguien pagaría o cobraría un importe equivocado",
+      "twice": "algo ocurriría dos veces",
+      "lost": "algo se perdería",
+      "shown": "alguien vería lo que no es suyo",
+      "stuck": "alguien se quedaría sin salida",
+      "invented": "dice algo inventado del mundo real"
+    },
     "note": "Nota",
+    "quick": "se arregla en un minuto",
+    "left": "Se deja así: {{reason}}",
     "closed_one": "{{count}} hallazgo resuelto",
     "closed_other": "{{count}} hallazgos resueltos"
   },
   "decisions": {
     "heading": "Decisiones y enmiendas",
     "outsideSpec": "arreglo ajeno a la Spec",
+    "replaces": "en lugar de {{ids}}",
+    "replacedBy": "sustituida por {{id}}",
+    "empty": "aún vacío: lo pones tú",
+    "filledIn": "ya puesto",
     "by": {
       "agent": "el agente",
       "person": "tú"
@@ -440,6 +503,12 @@
       "missionElsewhere": "Otro ordenador sigue con su misión, así que aquí no la construía nadie. Su trabajo está donde estaba: sigue antes con la misión aquí, o lanza de nuevo la Spec y la construirá una misión nueva.",
       "missionArchived": "Su misión se archivó o se borró, así que no la construía nadie. Su trabajo está donde estaba: restaura la misión y lanza de nuevo la Spec, o lánzala sin más y la construirá una misión nueva.",
       "cardDeleted": "Se eliminó mientras se construía. Su trabajo está donde estaba: lánzala de nuevo para seguir con ella, o descártala."
+    },
+    "agent": {
+      "signin": "Su agente no podía trabajar: tu proveedor de IA te pide que inicies sesión. Hazlo y lanza de nuevo la Spec; su trabajo está donde estaba.",
+      "notStarted": "Su agente ni siquiera arrancaba: el programa de tu proveedor de IA no funciona en este ordenador. Comprueba que está instalado y que se abre, y lanza de nuevo la Spec.",
+      "silent": "Su agente terminaba una y otra vez sin decir ni hacer nada. Su trabajo está donde estaba: lanza de nuevo la Spec o retómala en vivo.",
+      "failed": "Su agente fallaba una y otra vez antes de hacer nada. Esto es lo que decía: «{{reason}}»"
     }
   },
   "stopBuild": {
@@ -487,6 +556,7 @@
       "detail": "Cada criterio tiene su prueba, las comprobaciones pasan y la revisión aprueba. Entregar hace el commit y, si el repositorio tiene remoto, abre una pull request en borrador.",
       "action": "Entregar"
     },
+    "seeAt": "Puedes verla en",
     "findings": {
       "title_one": "Las revisiones se agotaron y {{ids}} sigue bloqueando.",
       "title_other": "Las revisiones se agotaron y {{ids}} siguen bloqueando.",
@@ -504,6 +574,10 @@
       "ready": "Hay trabajo posterior a la entrega que aún no forma parte de ella.",
       "detail": "Entregar de nuevo lo verifica, pide a la revisión que mire lo nuevo y lo añade a lo ya entregado.",
       "action": "Entregar de nuevo"
+    },
+    "fillIn": {
+      "action": "Ya está puesto",
+      "detail": "Solo tú puedes darlo. Dile a su agente qué es, o ponlo tú, antes de que lo vea nadie más."
     }
   },
   "deliver": {
@@ -518,13 +592,16 @@
       "checks-fail": "Algo falla por este cambio. La última verificación dice qué.",
       "cannot-run": "Las comprobaciones no han podido ejecutarse: falta algo en este ordenador. La última verificación dice qué.",
       "not-finished": "Las comprobaciones no han terminado.",
-      "changed-meanwhile": "El trabajo cambió mientras se comprobaba. Entrégala otra vez cuando nadie esté escribiendo en él."
+      "changed-meanwhile": "El trabajo cambió mientras se comprobaba. Entrégala otra vez cuando nadie esté escribiendo en él.",
+      "remarks_one": "La revisión aprueba. {{refs}} se arregla en un minuto: su agente lo hace antes de entregar.",
+      "remarks_other": "La revisión aprueba. {{refs}} se arreglan en un minuto: su agente lo hace antes de entregar."
     }
   },
   "delivery": {
     "pullRequest": "Pull request",
     "pullRequestN": "Pull request {{number}}",
     "local": "Este repositorio no tiene remoto: el trabajo queda en un commit de la rama {{branch}}.",
+    "localIn": "En {{repositories}} no hay remoto: el trabajo queda en un commit de la rama {{branch}}.",
     "withOpenFindings": "Entregada con hallazgos de la revisión que todavía bloquean.",
     "unreviewedChanges": "Hubo cambios después de la última revisión."
   },
@@ -633,6 +710,7 @@
     "noRepository_other": "{{specs}} no dicen en qué repositorios se construyen. Elígelos en cada Spec.",
     "noGitRepository": "Este proyecto no tiene ningún repositorio Git en el que construir.",
     "noCommits": "El repositorio de este proyecto aún no tiene ningún commit. Haz el primero y vuelve a construirla.",
+    "noGitIdentity": "Git todavía no sabe quién eres en este ordenador. Pon en él tu nombre y tu correo (user.name y user.email) y vuelve a intentarlo.",
     "closedBeforeStart": "Specrails se cerró antes de que empezara.",
     "cloudOffline": "No hay conexión con la nube y este proyecto la necesita para empezar. Inténtalo cuando vuelva.",
     "cloudNotReady": "La nube aún no está al día en este ordenador. Inténtalo dentro de un momento.",
@@ -653,6 +731,7 @@
       "plan": "Plan",
       "ready": "Guardada",
       "working": "Trabajando",
+      "asks": "Necesita tu respuesta",
       "checks": "Esperando sus comprobaciones",
       "stopped": "Una Spec se ha parado",
       "held": "En pausa",
@@ -666,6 +745,7 @@
     "heldBySpecrails": "Specrails la ha pausado: {{reason}}",
     "heldHint": "No arranca nada nuevo hasta que se lance de nuevo. La Spec que ya está trabajando sigue.",
     "stoppedAt": "#{{id}} se ha parado. Las Specs de detrás esperan hasta que siga.",
+    "asksAt": "Le toca a #{{id}}, y antes de construirse necesita algo de ti. Ábrela: la cadena sigue desde ahí.",
     "planHint_one": "{{count}} Intent sin guardar todavía.",
     "planHint_other": "{{count}} Intents sin guardar todavía.",
     "autoCheck": {
@@ -729,7 +809,8 @@
     "strip": {
       "headline_one": "Plan de {{count}} Spec",
       "headline_other": "Plan de {{count}} Specs",
-      "ready": "Guardado"
+      "ready": "Guardado",
+      "unmerged": "sin fusionar todavía"
     },
     "startsItself": "La cadena «{{name}}» la arranca cuando le toque.",
     "waitsForFirst": "Va después de #{{id}} en su cadena «{{name}}»: sus Specs se construyen en orden.",
@@ -797,7 +878,8 @@
     "closed": "{{prs}} se cerró sin fusionar",
     "closedDetail": "Su trabajo no entró. En unos minutos sus Specs se paran: después puedes relanzarlas (una pull request nueva) o descartarlas.",
     "foreign": "{{prs}} no es de este proyecto",
-    "foreignDetail": "La dirección vino con la Spec y la pull request no es de ningún repositorio de este proyecto. Specrails no la lee, ni la fusiona ni la cierra. Si debería estar aquí, añade su repositorio al proyecto."
+    "foreignDetail": "La dirección vino con la Spec y la pull request no es de ningún repositorio de este proyecto. Specrails no la lee, ni la fusiona ni la cierra. Si debería estar aquí, añade su repositorio al proyecto.",
+    "toFillIn": "Aún vacío, para que lo pongas antes de publicarlo:"
   },
   "repositories": {
     "label": "Repositorios",

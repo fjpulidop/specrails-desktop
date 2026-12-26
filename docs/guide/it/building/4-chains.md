@@ -4,10 +4,10 @@ Una catena è un insieme di Spec salvate, in ordine, lanciate insieme. Vengono c
 
 ## Creare una catena
 
-- **Da un piano.** In una missione, l’agente può presentare più Intent in ordine. **Costruisci il piano** li accetta tutti e lancia la catena; **Salva e basta** la lascia pronta da lanciare.
+- **Da un piano.** In una missione, l’agente può presentare più Intent in ordine. **Costruisci il piano** li accetta tutti e comincia dal primo, in quella missione, con te; gli altri seguono come una catena. **Lascia che si costruisca da solo** li costruisce tutti su un rail, e **Salva e basta** lascia la catena pronta da lanciare.
 - **A mano.** Su una Spec salvata, scegli **Aggiungi a una catena…**, poi scegli una **Catena** o una **Nuova catena** con il suo nome.
 
-Le catene compaiono sopra i [rail](1-live-or-alone.md#rails-list), ognuna come scheda: le sue Spec in ordine, quante sono finite e a che punto è (**Salvata**, **Al lavoro**, **In attesa dei suoi controlli**, **Una Spec si è fermata**, **In pausa** o **Finita**). Ogni Spec mostra il suo posto, per esempio **2/3**, e quella in attesa dice **Aspetta #12**. Una Spec su un rail mostra nella sua riga ciò che mostra l’elenco dei rail (a che punto è il suo rail, l’ultima riga del supervisore, tempo e spesa), e non viene elencata di nuovo sotto.
+Le catene compaiono sopra i [rail](1-live-or-alone.md#rails-list), ognuna come scheda: le sue Spec in ordine, quante sono finite e a che punto è (**Salvata**, **Al lavoro**, **In attesa dei suoi controlli**, **Serve la tua risposta**, **Una Spec si è fermata**, **In pausa** o **Finita**). Ogni Spec mostra il suo posto, per esempio **2/3**, e quella in attesa dice **Aspetta #12**. Una Spec su un rail mostra nella sua riga ciò che mostra l’elenco dei rail (a che punto è il suo rail, l’ultima riga del supervisore, tempo e spesa), e non viene elencata di nuovo sotto.
 
 Sulla scheda puoi usare **Rinomina**, **Sposta su** o **Sposta giù** per una Spec, **Togli dalla catena** per una Spec, oppure **Sciogli** la catena: le sue Spec restano come sono, ognuna per conto suo.
 
@@ -26,10 +26,13 @@ Una catena mantiene il suo ordine. Avviare singolarmente la sua prima Spec, dal 
 ## Quando qualcosa si mette di mezzo
 
 - **Una Spec si ferma**: quelle dietro aspettano; una catena non ne salta mai una. Riprendila o rilanciala; una volta consegnata, la catena va avanti da sola. Scartala e il suo lavoro viene messo da parte su un branch suo; la catena prosegue da dov’era.
+- **Serve la tua risposta**: la Spec successiva è ancora un Intent, perché hai detto di sì al piano prima di rispondere a ciò che chiede. Rispondi sulla sua scheda e la catena va avanti.
 - **Metti in pausa** impedisce che partano nuove Spec. Quella già al lavoro continua. **Lancia di nuovo** riprende la catena.
 - Scrivere nella conversazione della Spec in costruzione la porta dal vivo, come sempre; la catena la aspetta.
 
 ## Unirla
+
+La missione in cui il piano è stato definito dice come procede e quando è finito: sopra la casella del messaggio, con ciò che resta da unire. Compare anche in [Da gestire](../getting-started/7-the-inbox.md), una volta.
 
 Quando tutte le Spec sono finite, la scheda offre **Unisci** per la pull request che condividono, o per il loro branch se il repository non ha un remoto, e lo stesso fa il pannello di ciascuna delle sue Spec: vedi [l’unione](3-verification-review-and-delivery.md#merging). Fino ad allora, una Spec della catena già consegnata dice che viene unita con la sua catena. A unione fatta, tutte le sue Spec si chiudono.
 

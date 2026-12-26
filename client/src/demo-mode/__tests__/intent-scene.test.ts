@@ -2,12 +2,16 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { fetchInbox } from '../../features/inbox/lib/inbox-api'
 import { getAgentConversation, sendAgentMessage } from '../../features/missions/lib/agent-api'
 import { specApi, SpecRefusal } from '../../features/specs/lib/spec-record-api'
-import type { AgreeInput } from '../../features/specs/lib/spec-record'
+import type { AgreeInput, SpecChain } from '../../features/specs/lib/spec-record'
+import { requestJson } from '../../lib/api-response'
+import { defineIntent } from '../../../../server/modules/specs/domain/intent-card'
+import { newIntent, setRepositories } from '../../../../server/modules/specs/domain/spec-record'
 import { installDemoFetchInterceptor } from '../demo-api'
 import { demoServer } from '../world/demo-server'
 import { onBroadcast } from '../world/live'
 import { missionWorld } from '../world/mission-world'
-import { DEMO_PROJECT } from '../world/project'
+import { DEMO_PROJECT, DEMO_REPOSITORY } from '../world/project'
+import { alreadyRead, cardOf } from '../world/spec-seeds'
 import { sceneFor } from '../world/scenes'
 
 const original = window.fetch
@@ -83,6 +87,19 @@ describe('the Intent scene', () => {
     expect(await specApi.merge(project, id)).toMatchObject({ closed: [id], merge: { state: 'merged' } })
     expect((await specApi.standing(project, id)).record.state).toBe('closed')
     expect(heard.some(message => message.type === 'spec_record_updated' && message.ticketId === id)).toBe(true)
+  })
+
+  it('starts a plan with the person from its first Spec, and one that asks them something waits for its turn', async () => {
+    const later = 77, at = new Date().toISOString(), question = '¿Quién puede importar?'
+    const imports = defineIntent(setRepositories(newIntent(later, at), [DEMO_REPOSITORY.id], at), { title: 'Importar clientes', problem: 'Se copian a mano.', outcome: 'Entran desde un archivo.', criteria: [{ text: 'Se lee un CSV.' }], openQuestions: [{ question }] }, 'agent', at)
+    demoServer.open({ ...scene, records: [...scene.records, alreadyRead(imports, { reader: () => [] }, at)], tickets: [...scene.tickets, cardOf(imports)] }, { pace: 0 })
+    const { chain } = await requestJson<{ chain: SpecChain }>(`/api/projects/${project}/spec-chains`, { method: 'POST', body: JSON.stringify({ name: 'Clientes', specs: [id, later], conversationId: conversation }) })
+    expect(chain.intent).toMatchObject({ stage: 'asks', asks: 2, first: { id, stage: 'ready', asks: 1 } })
+    const { chain: agreed, started, asks } = await specApi.agreeChain(project, chain.id, { then: 'live', seen: chain.intent!.version })
+    expect([started, asks, agreed.state, agreed.members.map(({ state }) => state)]).toEqual([{ mode: 'live', conversationId: conversation }, [{ spec: later, question }], 'running', ['building', 'intent']])
+    await until(() => !missionWorld.busy(conversation))
+    await specApi.deliver(project, id)
+    expect((await specApi.chains(project))[0]).toMatchObject({ standing: 'asks', current: later })
   })
 
   it('left alone it has a mission of its own, and delivers by itself', async () => {

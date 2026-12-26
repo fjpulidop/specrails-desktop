@@ -6,15 +6,16 @@
  * Step 1 is the conversation's own Intent, so a conversation that never splits anything
  * works exactly as before.
  */
-import type { DefineInput } from '../../specs/domain/intent-card'
+import { goesOnIn, type DefineInput } from '../../specs/domain/intent-card'
 import { SpecChainError, type SpecChain } from '../../specs/domain/spec-chain'
 import type { ChangeAuthor } from '../../specs/domain/spec-history'
 import { refuseElsewhere } from '../../specs/domain/spec-ownership'
-import { SpecRecordError, fields, type SpecActor, type SpecRecord } from '../../specs/domain/spec-record'
+import { SpecRecordError, fields, refuse, type SpecActor, type SpecRecord } from '../../specs/domain/spec-record'
 import { listSpecChains, listSpecRecords } from '../../specs/runtime/spec-record-store'
-import { intentOfConversation, loadSpec, onBoard } from '../../specs/runtime/spec-records'
+import { changeSpec, intentOfConversation, loadSpec, onBoard, saveChain, type SpecChange } from '../../specs/runtime/spec-records'
+import { cardNamed } from '../domain/intent-input'
 import type { BuildEnv } from './build-service'
-import { chainRecords, createChain, hasSteps, updateChain } from './chain-service'
+import { chainOf, chainRecords, createChain, hasSteps, updateChain } from './chain-service'
 import { presentIntent, type PresentFacts, type Presented } from './intent-service'
 
 /** The plan a conversation is still putting together: its newest chain that was not launched, unless they deleted every card of it. */
@@ -76,6 +77,16 @@ export function presentPlanStep(author: ChangeAuthor, env: BuildEnv, conversatio
   return { ...presented, chain: updateChain(env, draft.id, { ...(specs ? { specs } : {}), ...(name !== undefined ? { name } : {}) }), chainChanged: true }
 }
 
+/** A step of the plan of a mission goes on in another one (`from`: the one it was in), and the rest of the plan with it. */
+export function takePlanUp(author: ChangeAuthor, env: BuildEnv, step: number, conversationId: string, from: string): { chain?: SpecChain; changes: SpecChange[] } {
+  const chain = chainOf(env, step)
+  if (chain?.conversationId !== from || chain.state !== 'draft') return { changes: [] }
+  refuseElsewhere(env.ownership, { chain: chain.id })
+  const others = chainRecords(env, chain).filter(({ record }) => record.id !== step && record.state === 'intent')
+  const changes = others.map(({ record }) => changeSpec(author, env, record.id, (current, at) => goesOnIn(current, conversationId, from, at), ticket => { ticket.origin_conversation_id = conversationId }))
+  return { chain: saveChain(env, { ...chain, conversationId, updatedAt: env.now?.() ?? new Date().toISOString() }), changes }
+}
+
 export interface PresentedSteps {
   /** Each step that is stored, with its place. */
   steps: Array<Presented & { step: number }>
@@ -86,6 +97,14 @@ export interface PresentedSteps {
 }
 /** `isList`: they came as a list of steps, where one with another title is a new step. `name`: names the plan, or renames it. */
 export interface SentSteps { entries: readonly unknown[]; isList?: boolean; name?: unknown }
+/** The place of a step that is named by the number of its card (`spec`), beside the place it says, if it says one. */
+function placeOf(env: BuildEnv, plan: SpecChain | undefined, spec: unknown, step: unknown): unknown {
+  const id = cardNamed(spec)
+  if (id === undefined) return step
+  const at = stepsOf(env, plan).findIndex(record => record.id === id) + 1
+  if (!at || (step !== undefined && String(step).trim() !== String(at))) refuse('missing-field', at ? `Spec ${id} is step ${at} of this plan, not ${String(step)}: say one of them.` : `Spec ${id} is not a step of this plan.`)
+  return at
+}
 /**
  * Several steps of the plan of a conversation in one call, each stored on its own: one that is wrong does not stop the
  * others, and a new one keeps its place with its title, so that the ones after it have theirs. One that does not say its
@@ -96,8 +115,11 @@ export function presentSteps(author: ChangeAuthor, env: BuildEnv, conversationId
   const steps: PresentedSteps['steps'] = [], refused: PresentedSteps['refused'] = []
   let chainChanged = false
   for (const [index, entry] of entries.entries()) {
-    const { step: said, ...input } = fields(entry) ?? {}
-    const draft = draftPlanOf(env, conversationId), title = typeof input.title === 'string' ? input.title.trim() : ''
+    const { step: place, spec, ...input } = fields(entry) ?? {}
+    const draft = draftPlanOf(env, conversationId)
+    let said: unknown
+    try { said = placeOf(env, draft, spec, place) } catch (error) { refused.push({ reason: (error as Error).message }); continue }
+    const title = typeof input.title === 'string' ? input.title.trim() : ''
     const titles = stepsOf(env, draft).map(record => record.title), many = draft ? titles.length : steps.length ? 1 : 0, named = title ? titles.indexOf(title) : -1
     if (said === undefined && named < 0 && many > 1 && !(isList && title && input.keep !== true)) {
       refused.push({ reason: `This plan has ${many} steps: say in step which one (${titles.map((each, place) => `${place + 1} "${each}"`).join(', ')}).` })

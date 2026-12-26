@@ -249,6 +249,33 @@ describe('strip panel', () => {
     await waitFor(() => expect(panel()).toHaveAttribute('data-open', 'true'))
   })
 
+  it('folds by itself, once, when what they did in it goes on in the conversation behind', async () => {
+    await renderPanel([run('spec', 'Spec', 'info')])
+    await screen.findByTestId('mission-run-strip')
+    await openPanel()
+    const pressed = panel().querySelector('button') ?? panel()
+    act(() => (pressed as HTMLElement).focus())
+    act(() => setRuns([run('spec', 'Spec', 'launching', { autoFoldToken: 'live:7' })]))
+    expect(panel()).toHaveAttribute('data-open', 'false')
+    // Its card stays at hand, on the strip.
+    await waitFor(() => expect(screen.getByTestId('mission-run-strip-toggle')).toHaveFocus())
+    // Whoever opens it again keeps it open: it is the same thing that goes on.
+    await openPanel()
+    act(() => setRuns([run('spec', 'Spec', 'running', { autoFoldToken: 'live:7' })]))
+    expect(panel()).toHaveAttribute('data-open', 'true')
+  })
+
+  it('and leaves it as it was when that was going on already, or when something asks to be seen at that moment', async () => {
+    await renderPanel([run('spec', 'Spec', 'running', { autoFoldToken: 'live:7' })])
+    await screen.findByTestId('mission-run-strip')
+    await openPanel()
+    act(() => setRuns([run('spec', 'Spec', 'running', { autoFoldToken: 'live:7', headline: 'Step 2' })]))
+    expect(panel()).toHaveAttribute('data-open', 'true')
+    act(() => setRuns([run('spec', 'Spec', 'running')]))
+    act(() => setRuns([run('spec', 'Spec', 'decision', { autoFoldToken: 'live:8', autoOpenToken: 'asks' })]))
+    await waitFor(() => expect(panel()).toHaveAttribute('data-open', 'true'))
+  })
+
   it('one that opens by itself leaves the keyboard to whoever is writing, and Esc there closes only it', async () => {
     await renderPanel([run('spec', 'Spec', 'info')])
     await screen.findByTestId('mission-run-strip')
@@ -281,6 +308,17 @@ describe('strip panel', () => {
       fireEvent.keyDown(box, { key: 'Escape' })
       expect(panel()).toHaveAttribute('data-open', 'false')
     }
+  })
+
+  it('one that asks again while they answer in it leaves them where they are', async () => {
+    const asks = (token: string) => [run('spec', 'Spec', 'decision', { autoOpenToken: token, panel: <><button>First</button><button>Second</button></> })]
+    await renderPanel(asks('asks:1'))
+    await waitFor(() => expect(panel()).toHaveFocus())
+    const second = within(panel()).getByRole('button', { name: 'Second' })
+    act(() => second.focus())
+    act(() => setRuns(asks('asks:2')))
+    await frames()
+    expect(second).toHaveFocus()
   })
 })
 

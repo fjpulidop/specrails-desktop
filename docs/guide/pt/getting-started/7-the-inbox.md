@@ -12,6 +12,7 @@ O botão **Pendências** na barra de título (**Cmd+Shift+I**, **Ctrl+Alt+I** no
 | **Pedida alteração de um critério** | O agente pede para acrescentar, alterar ou retirar um critério. Aceite ou rejeite |
 | **Pronta: aguarda a sua palavra** | Uma Spec construída em direto passou todas as verificações e espera pela sua luz verde para entregar |
 | **Constatações da revisão ainda o bloqueiam** | As revisões esgotaram-se com constatações que bloqueiam. Entregue com as constatações à vista, ou continue a trabalhar |
+| **Plano concluído** | Todas as Specs de um [plano](../building/4-chains.md) estão construídas e o que entregaram ainda não foi integrado. É avisado uma só vez, pelo plano inteiro. Abra-o para ver o que foi construído e integrá-lo |
 | **Cadeia à espera de uma Spec parada**, **Cadeia retida** | Uma [cadeia](../building/4-chains.md) não pode continuar sem que você intervenha |
 | **Já ninguém a constrói** | O computador que estava a construir uma Spec ou uma cadeia já não é um dos seus. Pode [continuá-la neste](../cloud/2-several-computers.md#continue-here) |
 | **Trabalho em pausa** | Esgotou-se um limite de gasto: os rails aguardam até ser reposto ou o aumentar. Veja [os limites de gasto](../insights/1-spend-and-limits.md#daily-budget) |

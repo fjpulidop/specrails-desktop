@@ -484,7 +484,7 @@ describe('CoreSessionTurnRunner', () => {
     const rejecting = new FakeCore()
     rejecting.onInput = (inputId) => [{ type: 'input.state', inputId, state: 'interrupted', reason: 'delivery_failed' }]
     const rejected = await createCoreSessionRunner(context(rejecting))(hooks().value)
-    expect(rejected.code).toBe(1)
+    expect(rejected).toMatchObject({ code: 1, failure: { kind: 'not_started' } })
     expect(rejected.events.at(-1)).toMatchObject({ kind: 'error', message: expect.stringContaining('delivery_failed') })
 
     const refused = new FakeCore()
@@ -523,7 +523,7 @@ describe('CoreSessionTurnRunner', () => {
       }
       const result = await run(core)
       expect(result).toMatchObject({ code: 1, errorCode: 'driver_unavailable', events: [{ kind: 'error', message: 'Could not start codex: spawn codex ENOENT' }] })
-      expect(result.failure).toEqual(failure)
+      expect(result.failure).toEqual(failure ?? { kind: 'not_started' })
     })
 
     it('and settles all the same when the send is answered as if it had got there', async () => {
@@ -722,6 +722,22 @@ describe('CoreSessionTurnRunner', () => {
       const turn = await sent(core)
       core.answer = () => { core.push([{ type: 'input.state', inputId: turn.id, state: 'interrupted', reason: 'user_stop' }]); return { turnId: null, inputIds: [turn.id] } }
       await turn.stop()
+      expect(await turn.running).toMatchObject({ code: null })
+      expect(turn.h.events).toEqual([])
+    })
+
+    it('of a message that could not be given to the provider either is no failure', async () => {
+      const core = new StoppingCore(), request = core.request.bind(core)
+      let fails!: () => void
+      core.request = async <T>(method: string, params: Record<string, unknown> = {}): Promise<T> => {
+        const answer = await request<T>(method, params)
+        if (method !== 'session.send') return answer
+        return new Promise<T>((_resolve, reject) => { fails = () => reject(new SessionRequestError('Could not deliver input: Claude input is closed', { code: 'internal', retryable: false })) })
+      }
+      const turn = await sent(core)
+      await turn.stop()
+      core.push([{ type: 'input.state', inputId: turn.id, state: 'interrupted', reason: 'delivery_failed' }])
+      fails()
       expect(await turn.running).toMatchObject({ code: null })
       expect(turn.h.events).toEqual([])
     })

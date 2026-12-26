@@ -455,7 +455,7 @@ the cloud never sees it: it only carries what each phone leaves.
   that were on when it began (`is_on` keeps since when), if its project was open here by then. One that is deleted and comes back tells only what is new. It is all noted before anything
   leaves: closed in the middle, one may be repeated, with the same `tag`, and none is lost. An agent has answered when its turn gets to its end: what it had said when it was stopped,
   or when it failed, is not its answer, and what Specrails writes in the place of the person (`isAppAuthored`) is not a message of theirs. A chain is told when some Spec of it was
-  built alone. What is in the trash tells nothing.
+  built alone, and while it waits for the person: its turn came to an Intent that asks them something (`asking`, that whoever moves the chain writes in it once). What is in the trash tells nothing.
 - **How a delivered Spec ended** is in the last line of the log of its rail. With its checks passing, or none, it is ready, also when its limit ran out. That it ended without passing them is
   only said when they were failing (`checks`). With anything else, or with nothing written, which is what an earlier Specrails leaves, it only reached its limit after delivering (`ended_limit`).
   How they ended, if they were still running then, is told when it is known, also of a Spec of a chain, unless somebody has gone on with it meanwhile.

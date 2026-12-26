@@ -57,7 +57,7 @@ export function statusFromChain(standing: string, heldBySpecrails = false): Cano
     case 'ready': return 'queued'
     case 'working': return 'running'
     case 'checks': return 'waiting'
-    case 'stopped': return 'needs_you'
+    case 'asks': case 'stopped': return 'needs_you'
     case 'held': return heldBySpecrails ? 'needs_you' : 'paused'
     case 'done': return 'succeeded'
     default: return statusFromWord(standing)

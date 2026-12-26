@@ -19,8 +19,8 @@ const TYPED: ReadonlySet<string> = new Set(['signed_out', 'limit', 'refused', 'n
 const PASSING: Readonly<Record<PassingFailure, string>> = { quota: 'limit', network: 'no_network', provider: 'service_down', signin: 'signed_out', engine: 'not_started' }
 const REFUSED = /\bviolate our Usage Policy\b|\banthropic\.com\/legal\/aup\b|\bflagged (?:as|for) (?:possibl|potential)/i
 const EXITED = /^Provider process exited \(code/
-/** Of Desktop, and say in English no more than the code does. */
-const SAYS_NO_MORE = /^(?:The agent (?:did not start this turn \((?:crashed|delivery_failed)\)|turn \w+)\.|Could not start \w+)$/
+/** Of Specrails, and say in English no more than the code does. */
+const SAYS_NO_MORE = /^(?:The agent (?:did not start this turn \((?:crashed|delivery_failed)\)|turn \w+)\.|Could not start \w+|Could not deliver input: \w+ input is closed)$/
 
 function codeOf({ error, code, failure, hasExited }: FailedTurn): string {
   if (code === 'policy_unenforceable') return code

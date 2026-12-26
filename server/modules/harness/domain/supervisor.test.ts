@@ -86,6 +86,28 @@ describe('the supervisor of a rail', () => {
     expect(superviseRail(facts({ sameFailure: 4, rules: { ...DEFAULT_SPEC_RULES, noProgress: { warnAt: 2, stopAt: 4 } } }))).toMatchObject({ kind: 'stop', rule: 'noProgress' })
   })
 
+  it('stops with the reason of its agent when it fails one turn after another, and tries once more only what may pass by itself', () => {
+    const failing = (code: NonNullable<RailFacts['failing']>['code'], times: number, agoMs = 5 * 60_000): RailAction => superviseRail(facts({ failing: { times, agoMs, code, said: 'The model does not exist.' } }))
+    for (const code of ['signin', 'notStarted'] as const) {
+      expect(failing(code, 1), code).toMatchObject({ kind: 'tell', about: 'continue' })
+      expect(failing(code, 2), code).toMatchObject({ kind: 'stop', rule: 'noProgress', code, interrupt: false })
+    }
+    for (const code of ['silent', 'failed'] as const) {
+      // The last try waits a little, in case it passes.
+      expect(failing(code, 2, 30_000), code).toEqual({ kind: 'none' })
+      expect(failing(code, 2), code).toMatchObject({ kind: 'tell', about: 'continue' })
+      expect(failing(code, 3, 0), code).toMatchObject({ kind: 'stop', rule: 'noProgress', code })
+    }
+    expect(failing('failed', 3)).toMatchObject({ reason: 'The model does not exist.' })
+    expect(failing('signin', 2)).toMatchObject({ reason: 'The provider of its agent asks the person to sign in.' })
+    const three = { times: 3, agoMs: 0, code: 'failed' as const, said: 'x' }
+    // The person may have switched off the rule about what the agent does over and over: this one does nothing.
+    expect(superviseRail(facts({ failing: three, rules: { ...DEFAULT_SPEC_RULES, noProgress: null } }))).toMatchObject({ kind: 'stop' })
+    // What holds it passes by itself, and what was delivered stands.
+    expect(superviseRail(facts({ failing: three, held: 'quota' }))).toEqual({ kind: 'wait', why: 'quota' })
+    expect(superviseRail(facts({ failing: three, state: 'delivered' }))).toEqual({ kind: 'finish', why: 'passing', interrupt: false })
+  })
+
   it('stops when Specrails itself keeps failing, past the retries the Spec allows', () => {
     expect(superviseRail(facts({ harnessFailures: 1 }))).toMatchObject({ kind: 'tell', about: 'continue' })
     expect(superviseRail(facts({ harnessFailures: 2 }))).toMatchObject({ kind: 'stop', rule: 'specrailsFailure' })

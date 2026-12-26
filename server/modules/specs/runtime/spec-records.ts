@@ -9,7 +9,7 @@ import { createHash } from 'crypto'
 import fs from 'fs'
 import path from 'path'
 import { mutateStore, readStore, type Ticket } from './ticket-store'
-import { activeCriteria, boardStatus, effectiveRules, followCardMove, intentFromLegacy, mechanicalProblems, newIntent, openFindings, openMarks, pendingAmendments, unprovenCriteria, type AutoCheck, type BoardStatus, type BuildableRepository, type KeptYes, type SpecRecord, type SpecRules, type SpecState } from '../domain/spec-record'
+import { activeCriteria, boardStatus, decisionsInForce, effectiveRules, followCardMove, intentFromLegacy, mechanicalProblems, newIntent, openFindings, openMarks, pendingAmendments, toFillIn, unprovenCriteria, type AutoCheck, type BoardStatus, type BuildableRepository, type KeptYes, type LapsedYes, type SpecMode, type SpecRecord, type SpecRules, type SpecState } from '../domain/spec-record'
 import { intentView, type IntentView } from '../domain/intent-card'
 import { OwnershipError, refuseElsewhere, type Buildable, type SpecOwnership } from '../domain/spec-ownership'
 import { chainOfSpec, type SpecChain } from '../domain/spec-chain'
@@ -102,10 +102,16 @@ export function buildOfConversation(env: SpecRecordsEnv, conversationId: string)
   return latest(own.filter(record => record.state === 'building')) ?? latest(own)
 }
 
+/** What was defined in a conversation and goes on in another one, whose agent took it up: the last one to change first. */
+export function leftFrom(env: SpecRecordsEnv, conversationId: string): SpecRecord[] {
+  return listSpecRecords(env.projectHome).filter(record => record.cameFrom?.includes(conversationId) && record.state !== 'closed' && record.state !== 'discarded').filter(onBoard(env)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+}
+
 /**
  * The Spec a conversation is about, for whoever shows it: the one it builds now, else the Intent it is defining, else
  * the newest of the others: saved, stopped or delivered here, or agreed to here and built in a conversation of its own.
- * Closed and discarded ones are over, and the steps of a plan are shown with their plan.
+ * With none of them, the one that goes on in another conversation, for this one to say where. Closed and discarded ones
+ * are over, and the steps of a plan are shown with their plan.
  */
 export function specOfConversation(env: SpecRecordsEnv, conversationId: string): SpecRecord | undefined {
   const build = buildOfConversation(env, conversationId)
@@ -114,7 +120,7 @@ export function specOfConversation(env: SpecRecordsEnv, conversationId: string):
   if (intent) return intent
   const tickets = readStore(env.ticketStorePath).tickets, chains = listSpecChains(env.projectHome)
   const cameFromHere = ({ id }: SpecRecord): boolean => tickets[String(id)]?.origin_conversation_id === conversationId && !chainOfSpec(chains, id)
-  return latest(listSpecRecords(env.projectHome).filter(record => tickets[String(record.id)] && ['saved', 'building', 'stopped', 'delivered'].includes(record.state) && (record.conversationId === conversationId || cameFromHere(record))), 'createdAt')
+  return latest(listSpecRecords(env.projectHome).filter(record => tickets[String(record.id)] && ['saved', 'building', 'stopped', 'delivered'].includes(record.state) && (record.conversationId === conversationId || cameFromHere(record))), 'createdAt') ?? leftFrom(env, conversationId)[0]
 }
 
 /**
@@ -234,11 +240,16 @@ export interface SpecSummary {
   conversationId?: string
   title: string
   criteria: { total: number; accepted: number; proven: number; judgement: number }
+  /** The ones that hold: one that another took the place of does not count. */
   decisions: number
+  /** What was left empty for the person to give before it is published, and is still to be filled in. Absent: nothing. */
+  toFillIn?: number
   amendments: { applied: number; pending: number }
   marks: number
   findings: { open: number; blocking: number }
   stop?: SpecRecord['stop']
+  /** Saved, and its building is being started this way. */
+  starting?: SpecMode
   /** Saved to be built, and its building could not start. */
   notStarted?: { reason: string; code?: string }
   delivery?: { prUrl?: string; withOpenFindings?: boolean }
@@ -248,15 +259,17 @@ export interface SpecSummary {
   intent?: IntentView
   /** An Intent they said yes to before it was read. */
   kept?: KeptYes
+  /** What became of a yes that waited and holds no more, until they give it again or change something of it. */
+  lapsed?: LapsedYes
   /** An Intent whose readings are being settled without the person, or how that ended while nothing changed since. */
   autoCheck?: { state: AutoCheck['state']; pass: number; maxPasses: number; reason?: AutoCheck['reason'] }
 }
 /** `notAccepted`: the criteria whose proof does not run on this computer, when that is known. `repositories`: the project's, that an Intent may have to name. */
 export function summarizeSpec(record: SpecRecord, notAccepted?: readonly string[], repositories?: readonly BuildableRepository[]): SpecSummary {
-  const criteria = activeCriteria(record)
+  const criteria = activeCriteria(record), empty = toFillIn(record).length
   return { id: record.id, state: record.state, ...(record.mode ? { mode: record.mode } : {}), ...(record.conversationId ? { conversationId: record.conversationId } : {}), title: record.title,
     criteria: { total: criteria.length, accepted: criteria.filter(criterion => criterion.accepted).length, proven: criteria.length - unprovenCriteria(record, notAccepted).length, judgement: criteria.filter(criterion => criterion.kind === 'judgement').length },
-    decisions: record.decisions.length, amendments: { applied: record.amendments.filter(item => item.state === 'applied').length, pending: pendingAmendments(record).length },
+    decisions: decisionsInForce(record).length, ...(empty ? { toFillIn: empty } : {}), amendments: { applied: record.amendments.filter(item => item.state === 'applied').length, pending: pendingAmendments(record).length },
     marks: openMarks(record).length, findings: { open: openFindings(record).length, blocking: openFindings(record, true).length },
     ...(record.stop ? { stop: record.stop } : {}), ...(record.state === 'saved' && record.notStarted ? { notStarted: { reason: record.notStarted.reason, ...(record.notStarted.code ? { code: record.notStarted.code } : {}) } } : {}), ...(record.delivery ? { delivery: { ...(record.delivery.prUrl ? { prUrl: record.delivery.prUrl } : {}), ...(record.delivery.withOpenFindings ? { withOpenFindings: true } : {}) } } : {}),
     ...(record.state === 'intent' ? { missing: mechanicalProblems(record, repositories), intent: intentView(record, specHash, repositories), ...autoCheckSummary(record) } : {}) }

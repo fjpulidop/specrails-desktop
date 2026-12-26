@@ -37,6 +37,14 @@ describe('the state badge of a card', () => {
     act(() => cloudStore.reset())
   })
 
+  it('is lit from the moment its building is being started', async () => {
+    await load([summary({ id: 7, starting: 'live' }), summary({ id: 8 })])
+    render(<><SpecStateBadge ticketId={7} status="todo" /><SpecStateBadge ticketId={8} status="todo" /></>)
+    expect(screen.getByTestId('spec-state-badge-7')).toHaveTextContent('Starting')
+    expect(screen.getByTestId('spec-state-badge-7')).toHaveAttribute('data-run-state', 'working')
+    expect(screen.getByTestId('spec-state-badge-8')).toHaveTextContent('Saved')
+  })
+
   it('names the rule that stopped a Spec, and says when one is on a rail', async () => {
     await load([summary({ id: 7, state: 'stopped', stop: { rule: 'budget', reason: 'r', at: '' } }), summary({ id: 8, state: 'building', mode: 'alone' }), summary({ id: 9, state: 'building', mode: 'live' })])
     render(<><SpecStateBadge ticketId={7} status="in_progress" /><SpecStateBadge ticketId={8} status="in_progress" /><SpecStateBadge ticketId={9} status="in_progress" /><SpecStateBadge ticketId={10} status="todo" /></>)

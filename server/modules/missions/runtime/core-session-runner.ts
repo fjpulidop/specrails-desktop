@@ -276,9 +276,9 @@ export function createCoreSessionRunner(context: CoreSessionTurnContext): (hooks
       resolveDone({ code, timedOut: false, spawnFailed: false, events, lastResultEvent: null, sessionId: providerRef ?? opts?.sessionId ?? null, stderrTail: '', child: null, ...(usage ? { usage } : {}), ...(turnId ? { coreTurnId: turnId } : {}), ...(turnStartedAt ? { coreTurnStartedAt: turnStartedAt } : {}), ...(closedTurnId ? { closedTurnId } : {}), ...(extra.errorCode ? { errorCode: extra.errorCode } : {}), ...(extra.failure ? { failure: extra.failure } : {}) })
     }
     /** No turn takes what was sent: the person stopped it, or it could not be. */
-    const endUnread = (error: string, failure?: TurnFailure) => stopped.size > 0 ? finish(null) : finish(1, { error, ...(failure ? { failure } : {}) })
+    const endUnread = (why: { error: string; errorCode?: string; failure?: TurnFailure }) => stopped.size > 0 ? finish(null) : finish(1, why)
     /** That the provider could not be given it, heard before the answer to the send, which says why. */
-    let undelivered = (): void => {}
+    let undelivered = null as (() => void) | null
     /** Core journaled the input: it can no longer be lost (receipt `received`). */
     const accepted = () => {
       if (stage === 'sending') setStage('accepted')
@@ -352,7 +352,7 @@ export function createCoreSessionRunner(context: CoreSessionTurnContext): (hooks
             const isRead = event.state === 'started' && turnId !== null && event.turnId === turnId
             if (!isRead && event.state !== 'rejected' && event.state !== 'interrupted') return
             pendingInterrupts.delete(event.inputId)
-            if (awaitingCorrection && pendingInterrupts.size === 0) endUnread(`The agent did not take the correction (${event.reason ?? event.state}).`)
+            if (awaitingCorrection && pendingInterrupts.size === 0) endUnread({ error: `The agent did not take the correction (${event.reason ?? event.state}).` })
             return
           }
           if (event.inputId !== inputId) return
@@ -362,10 +362,10 @@ export function createCoreSessionRunner(context: CoreSessionTurnContext): (hooks
             started(!awaitingCorrection ? event.turnId : undefined)
           }
           if ((event.state === 'rejected' || event.state === 'interrupted') && !turnId && !awaitingCorrection) {
-            const { state, reason, failure } = event
+            const { state, reason } = event
             // Core of before contract 6.1 says no more of a program that ended before it had a turn.
-            const isEnded = reason === 'crashed' || reason === 'delivery_failed'
-            const end = (): void => endUnread(`The agent did not start this turn (${reason ?? state}).`, failure ?? (isEnded ? { kind: 'not_started' } : undefined))
+            const failure = event.failure ?? (reason === 'crashed' || reason === 'delivery_failed' ? { kind: 'not_started' as const } : undefined)
+            const end = (): void => endUnread({ error: `The agent did not start this turn (${reason ?? state}).`, ...(failure ? { failure } : {}) })
             if (reason === 'delivery_failed' && !isSendAnswered) undelivered = end
             else end()
           } else if (event.state === 'completed') settleOrphaned()
@@ -626,13 +626,13 @@ export function createCoreSessionRunner(context: CoreSessionTurnContext): (hooks
       isSendAnswered = true
       // A successful send means Core journaled `input.accepted`.
       if (!settled) accepted()
-      undelivered()
+      undelivered?.()
       await catchUp()
     } catch (error) {
       const answer = isSessionRequestError(error) ? error : null
       const errorCode = answer?.code || (error instanceof SessionDriverMismatchError || error instanceof SessionCwdMismatchError ? error.code : undefined)
-      const failure = answer?.detail?.failure as TurnFailure | undefined
-      finish(1, { error: error instanceof Error ? error.message : String(error), ...(errorCode ? { errorCode } : {}), ...(failure ? { failure } : {}) })
+      const failure = (answer?.detail?.failure as TurnFailure | undefined) ?? (undelivered ? { kind: 'not_started' as const } : undefined)
+      endUnread({ error: error instanceof Error ? error.message : String(error), ...(errorCode ? { errorCode } : {}), ...(failure ? { failure } : {}) })
     }
     return done
   }

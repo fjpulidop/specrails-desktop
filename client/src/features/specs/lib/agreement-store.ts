@@ -5,7 +5,7 @@
 
 import { marksSomethingNew, saysLess, saysTheSame, type CardSays } from './intent-card'
 import type { AgreeNeeds } from './spec-record-api'
-import type { AgreedNext, IntentStage, IntentView, SpecMode } from './spec-record'
+import type { AgreedNext, IntentStage, PlanView, SpecMode } from './spec-record'
 
 /** What one yes agrees to: an Intent, by its number, or a whole plan, by the name of its chain. */
 export type AgreedId = number | string
@@ -40,12 +40,12 @@ export type Agreement =
   /** Something has to be decided before it can start. `seen`: what they agreed to, whatever changes while they decide. */
   | ({ state: 'decide'; needs: AgreeNeeds } & Omit<Press, 'press' | 'decided'>)
 
-/** What stands of a press for whoever shows it. `held`: Specrails has one that they did not give in this window. */
-export type Pressed = Agreement | { state: 'held'; then: AgreedNext }
+/** What stands of a press for whoever shows it. `held`: Specrails has one that they did not give in this window. `asks`: it waits for them to answer, too. */
+export type Pressed = Agreement | { state: 'held'; then: AgreedNext; asks?: true }
 /** Nothing waits any more: it says what came of a press, until the next one. */
 const isOver = (own: Agreement): boolean => own.state === 'changed' || own.state === 'marks' || own.state === 'unwritten'
 /** This window's own, or else the one that Specrails holds. */
-export const pressedOn = (own: Agreement | null, held: { then: AgreedNext } | null | undefined): Pressed | null => held && (!own || isOver(own)) ? { state: 'held', then: held.then } : own
+export const pressedOn = (own: Agreement | null, held: { then: AgreedNext; asks?: true } | null | undefined): Pressed | null => held && (!own || isOver(own)) ? { state: 'held', then: held.then, ...(held.asks ? { asks: true } : {}) } : own
 /** Nobody has read it, or it has changed since: a yes to it waits for that. */
 export const isToBeRead = (stage: IntentStage | undefined): boolean => stage === 'checking' || stage === 'unread' || stage === 'failed'
 /** It waits for something, and they can still take it back. */
@@ -153,7 +153,7 @@ export const agreementStore = {
 }
 
 /** Something that can be agreed to: how it stands, and what its card says. `walks`: the whole Auto Check is at it, up to the save. */
-export interface Agreeable { view: IntentView; says: CardSays; walks: boolean }
+export interface Agreeable { view: PlanView; says: CardSays; walks: boolean }
 /** What stands of a press on what they had `seen`, when it says something else `now`. */
 export const changedMeanwhile = (seen: CardSays, now: Agreeable | null): ChangedMeanwhile => ({ state: 'changed', at: Date.now(), ...(now && saysLess(now.says, seen) ? { less: true } : {}) })
 /**
@@ -161,11 +161,13 @@ export const changedMeanwhile = (seen: CardSays, now: Agreeable | null): Changed
  * `marks`: reading it left something they have not seen. `now`: null when there is nothing left to agree to. One that
  * nobody has read, or that is being read, is sent as it is: Specrails goes on with it when it has been read.
  */
-export function whatNow({ seen }: Pick<Press, 'seen'>, now: Agreeable | null): 'wait' | 'send' | 'changed' | 'ask' | 'marks' | 'drop' {
+export function whatNow({ seen, then }: Pick<Press, 'seen' | 'then'>, now: Agreeable | null): 'wait' | 'send' | 'changed' | 'ask' | 'marks' | 'drop' {
   if (!now) return 'drop'
   if (now.walks) return 'wait'
   if (!saysTheSame(now.says, seen)) return 'changed'
-  if (now.view.stage === 'asks' || now.view.stage === 'incomplete') return 'ask'
+  // Built with them, a plan starts with its first step: what a later one asks waits for its turn.
+  const { stage } = then === 'live' && now.view.first ? now.view.first : now.view
+  if (stage === 'asks' || stage === 'incomplete') return 'ask'
   // While it is being read, what is marked is still being settled.
   return now.view.stage !== 'checking' && marksSomethingNew(now.says, seen) ? 'marks' : 'send'
 }

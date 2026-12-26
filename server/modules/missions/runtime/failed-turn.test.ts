@@ -51,6 +51,9 @@ describe('why a turn failed, as it is told', () => {
     expect(failedTurnEnd({ error: unread, failure: { kind: 'not_started' } })).toEqual({ code: 'not_started', detail: null })
     expect(failedTurnEnd({ error: unread, failure: { kind: 'not_started', said: "error: unknown option '--made-up'" } })).toEqual({ code: 'not_started', detail: "error: unknown option '--made-up'" })
     expect(failedTurnEnd({ error: 'Could not start codex: spawn EACCES', code: 'driver_unavailable' })).toEqual({ code: 'not_started', detail: 'Could not start codex: spawn EACCES' })
+    // That it could not be given the message says no more than that, unless it is the program that says why.
+    expect(failedTurnEnd({ error: 'Could not deliver input: Claude input is closed', code: 'internal', failure: { kind: 'not_started' } })).toEqual({ code: 'not_started', detail: null })
+    expect(failedTurnEnd({ error: 'Could not deliver input: thread not found', code: 'internal', failure: { kind: 'not_started' } })).toEqual({ code: 'not_started', detail: 'Could not deliver input: thread not found' })
     expect(failedTurnEnd({ error: 'Provider process exited (code 1)', failure: { kind: 'exited', said: 'FATAL ERROR: Reached heap limit' } })).toEqual({ code: 'exited', detail: 'FATAL ERROR: Reached heap limit' })
     // How it ended says something when it said nothing itself.
     for (const failure of [{ kind: 'exited' } as const, undefined]) expect(failedTurnEnd({ error: 'Provider process exited (code 137)', failure })).toEqual({ code: 'exited', detail: 'Provider process exited (code 137)' })

@@ -4,7 +4,9 @@ Puoi preparare il messaggio successivo mentre un agente lavora, oppure indirizza
 
 ## Mettere in coda o indirizzare
 
-Inviare durante un turno mette il messaggio in coda per il turno successivo. I messaggi in attesa offrono **Indirizza**, l’eliminazione e **Modifica**. Con la casella del messaggio vuota, anche **↑**/**↓** scorre la coda così puoi modificare un messaggio in coda sul posto; eliminarne uno mostra **Annulla** per qualche secondo. Una volta che la consegna è in corso, queste azioni sono disattivate per evitare di cambiare un input che l’agente potrebbe aver già ricevuto.
+In una missione di un progetto, ciò che scrivi mentre l’agente lavora si aggiunge a quello che sta facendo: legge il tuo messaggio al prossimo passo, senza fermarsi. Per lasciare un messaggio per il turno successivo, inizialo con `/queue`. In una missione senza progetto, ciò che invii mentre l’agente lavora attende il turno successivo.
+
+I messaggi in attesa offrono **Indirizza**, l’eliminazione e **Modifica**. Con la casella del messaggio vuota, anche **↑**/**↓** scorre la coda così puoi modificare un messaggio in coda sul posto; eliminarne uno mostra **Annulla** per qualche secondo. Una volta che la consegna è in corso, queste azioni sono disattivate per evitare di cambiare un input che l’agente potrebbe aver già ricevuto.
 
 Con Claude e Codex, l’agente riceve un messaggio indirizzato mentre lavora. Gli altri motori lo ricevono al successivo punto sicuro, o all’inizio del turno successivo. Indirizzare non annulla ciò che l’agente ha già fatto.
 

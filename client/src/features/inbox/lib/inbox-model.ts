@@ -9,11 +9,11 @@ import { MISSION_PARAM, SPEC_PARAM } from '../../../lib/places'
 
 /**
  * What waits for the person: a Spec that `stopped`, an `amendment` the agent asked for, a `delivery` that waits
- * for the person's word, an `intent` (or a plan of several) that waits for them to agree to it, a `start` they agreed to that could not happen, a `chain` that waits, a Spec or a chain `abandoned` by a computer that is not the
+ * for the person's word, an `intent` (or a plan of several) that waits for them to agree to it, a `start` they agreed to that could not happen, a `chain` that waits, a plan that `finished` and is not merged yet, a Spec or a chain `abandoned` by a computer that is not the
  * person's any more, a reached spend `limit`, a failed `jira` write, a `mission` that stopped waiting for its
  * provider's network.
  */
-export type InboxKind = 'abandoned' | 'amendment' | 'chain' | 'delivery' | 'intent' | 'jira' | 'limit' | 'mission' | 'start' | 'stopped'
+export type InboxKind = 'abandoned' | 'amendment' | 'chain' | 'delivery' | 'finished' | 'intent' | 'jira' | 'limit' | 'mission' | 'start' | 'stopped'
 type InboxAction = 'open-chain' | 'open-mission' | 'open-spec' | 'raise-limit' | 'retry-jira'
 
 /** `amendment`: a change to a criterion the agent asked for. */
@@ -26,11 +26,11 @@ interface InboxAmendment {
   reason: string
 }
 
-/** `chain`: a chain of Specs that waits (one of its Specs stopped, or Specrails held it). */
+/** `chain`: a chain of Specs that waits (one of its Specs stopped, or Specrails held it). `finished`: one whose Specs are all built. */
 interface InboxChain {
   id: string
   name: string
-  standing: 'stopped' | 'held'
+  standing: 'stopped' | 'held' | 'done'
   heldReason?: string
   /** The Spec the chain waits on. */
   current?: number
@@ -75,13 +75,14 @@ export interface InboxItem {
   conversationId: string | null
   /** The Spec the item is about (`stopped`, `amendment`, `delivery`, `abandoned`; the Spec a `chain` waits on). */
   specId?: number | null
-  stop?: { rule: string; reason: string } | null
+  /** `code`: why its agent could not work, when that is what stopped it. */
+  stop?: { rule: string; reason: string; code?: string } | null
   amendment?: InboxAmendment | null
   delivery?: { waits: 'word' | 'findings'; findings?: string[] } | null
   /** `start`: why it could not start. */
   start?: { reason: string; code?: string; details?: string[] } | null
-  /** `asks`: how many questions only the person can answer it waits for. None: it is ready for them to agree to. */
-  intent?: { asks: number } | null
+  /** `asks`: how many questions only the person can answer it waits for. None: it is ready for them to agree to. `lapsed`: they had said yes, and it did not go ahead. */
+  intent?: { asks: number; lapsed?: { why: string; reason: string; code?: string; details?: string[] } } | null
   chain?: InboxChain | null
   /** `abandoned`: the computer that was building it. */
   computer?: string | null
@@ -95,7 +96,7 @@ export interface InboxSnapshot {
   generatedAt: string
 }
 
-const KINDS: readonly string[] = ['abandoned', 'amendment', 'chain', 'delivery', 'intent', 'jira', 'limit', 'mission', 'start', 'stopped']
+const KINDS: readonly string[] = ['abandoned', 'amendment', 'chain', 'delivery', 'finished', 'intent', 'jira', 'limit', 'mission', 'start', 'stopped']
 const ACTIONS: readonly string[] = ['open-chain', 'open-mission', 'open-spec', 'raise-limit', 'retry-jira']
 const CARD_KINDS: readonly string[] = ['network-wait']
 
@@ -107,12 +108,17 @@ const text = (value: unknown): string | null => (typeof value === 'string' && va
 function readStop(raw: unknown): InboxItem['stop'] {
   const s = obj(raw)
   const rule = text(s?.rule), reason = typeof s?.reason === 'string' ? s.reason : null
-  return rule && reason !== null ? { rule, reason } : null
+  return rule && reason !== null ? { rule, reason, ...(text(s?.code) ? { code: s!.code as string } : {}) } : null
 }
 
 function readStart(raw: unknown): NonNullable<InboxItem['start']> {
   const s = obj(raw), details = Array.isArray(s?.details) ? s.details.map(String) : []
   return { reason: text(s?.reason) ?? '', ...(text(s?.code) ? { code: s!.code as string } : {}), ...(details.length ? { details } : {}) }
+}
+
+function readIntent(raw: unknown): NonNullable<InboxItem['intent']> {
+  const v = obj(raw), why = text(obj(v?.lapsed)?.why)
+  return { asks: int(v?.asks) ?? 0, ...(why ? { lapsed: { why, ...readStart(v!.lapsed) } } : {}) }
 }
 
 function readAmendment(raw: unknown): InboxAmendment | null {
@@ -132,7 +138,7 @@ function readDelivery(raw: unknown): InboxItem['delivery'] {
 function readChain(raw: unknown): InboxChain | null {
   const c = obj(raw)
   const id = text(c?.id)
-  if (!c || !id || (c.standing !== 'stopped' && c.standing !== 'held')) return null
+  if (!c || !id || (c.standing !== 'stopped' && c.standing !== 'held' && c.standing !== 'done')) return null
   const current = int(c.current, 1)
   return {
     id, name: text(c.name) ?? id, standing: c.standing,
@@ -170,11 +176,11 @@ export function readInboxSnapshot(raw: unknown): InboxSnapshot {
     const action = v.action as InboxAction
     const conversationId = text(v.conversationId)
     const specId = int(v.specId, 1) ?? (action === 'open-spec' && /^\d+$/.test(subjectId) ? Number(subjectId) : null)
-    const chain = kind === 'chain' ? readChain(v.chain) : null
+    const chain = kind === 'chain' || kind === 'finished' ? readChain(v.chain) : null
     const card = kind === 'mission' ? readCard(v.card) : null
     // Only actionable with what the action needs: a Spec to open, a chain (or a mission) to show, a mission card.
     if (action === 'open-spec' && specId === null) return []
-    if (kind === 'chain' && !chain) return []
+    if ((kind === 'chain' || kind === 'finished') && !chain) return []
     if (action === 'open-chain' && !conversationId && specId === null) return []
     if (kind === 'mission' && (!card || !conversationId)) return []
     return [{
@@ -188,7 +194,7 @@ export function readInboxSnapshot(raw: unknown): InboxSnapshot {
       limit: kind === 'limit' ? readLimit(v.limit) : null,
       ...(v.untitled === true ? { untitled: true } : {}),
       ...(chain ? { chain } : {}),
-      ...(kind === 'intent' ? { intent: { asks: int(obj(v.intent)?.asks) ?? 0 } } : {}),
+      ...(kind === 'intent' ? { intent: readIntent(v.intent) } : {}),
       ...(kind === 'start' ? { start: readStart(v.start) } : {}),
       ...(kind === 'abandoned' ? { computer: text(v.computer) } : {}),
       ...(card ? { card } : {}),
@@ -302,7 +308,7 @@ export function primaryLabelKey(item: Pick<InboxItem, 'kind' | 'action'>): strin
   if (item.action === 'retry-jira') return 'actions.retry'
   if (item.action === 'open-mission') return 'actions.openMission'
   if (item.kind === 'intent') return item.action === 'open-chain' ? 'actions.openPlan' : 'actions.openIntent'
-  if (item.action === 'open-chain') return item.kind === 'start' ? 'actions.openPlan' : 'actions.openChain'
+  if (item.action === 'open-chain') return item.kind === 'start' || item.kind === 'finished' ? 'actions.openPlan' : 'actions.openChain'
   return 'actions.openSpec'
 }
 
@@ -466,11 +472,12 @@ export function planAnnouncements(
 }
 
 /** The notification category of an item (Settings ▸ Notifications). */
-export function attentionCategoryOf(item: Pick<InboxItem, 'kind' | 'intent'>): 'question' | 'review' | 'failed' | 'budget' {
+export function attentionCategoryOf(item: Pick<InboxItem, 'kind' | 'intent'>): 'question' | 'review' | 'failed' | 'budget' | 'done' {
   // An amendment and a mission card wait on the person's answer, like a question; a delivery waits for their word.
   if (item.kind === 'amendment' || item.kind === 'mission') return 'question'
   if (item.kind === 'intent') return item.intent?.asks ? 'question' : 'review'
   if (item.kind === 'delivery') return 'review'
   if (item.kind === 'limit') return 'budget'
+  if (item.kind === 'finished') return 'done'
   return 'failed'
 }

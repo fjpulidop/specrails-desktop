@@ -129,6 +129,7 @@ describe('specrails_inbox(list)', () => {
     expect(delivery).toMatchObject({ project: 'blog', subject: `spec:blog/${ids.delivery}`, status: 'ready_for_review' })
     expect(delivery.choices[0]).toMatchObject({ id: 'deliver', recommended: true })
     expect(stop).toMatchObject({ rule: 'budget', detail: 'The 240 minutes of work set for this Spec are used up.', subject: `spec:shop-api/${ids.stopped}` })
+    expect(stop.why).toBeUndefined()
     expect(stop.choices.map((choice: { id: string }) => choice.id)).toContain('limit.raise')
     expect(envelope.summary).toMatch(/^5 things need the person/)
     // Nothing of the old world: no runs, loops, reviews or questions.
@@ -142,6 +143,14 @@ describe('specrails_inbox(list)', () => {
     expect(asked).toMatchObject({ projectId: 'p1', projectName: 'Shop API', mission: 'mission:conv-amend', amendment: { id: ids.amendmentId, change: 'changed', criterionId: 'C1', text: 'It lists the paid orders.' }, state: { status: 'needs_you' } })
     expect(limit).toMatchObject({ projectId: 'p1', limit: { scope: 'desktop', period: 'week', limitUsd: 20, spentUsd: 21 }, state: { status: 'blocked' } })
     expect(limit.state.hold.reason).toBe('The app-wide weekly spend limit is reached: 21.00 of 20.00 USD; it resets 2026-12-21T00:00:00.000Z.')
+  })
+
+  it('says in their language what to put right when the agent of a Spec could not work', async () => {
+    seedMixed()
+    changeSpec(PERSON, shop, ids.stopped, (record, at) => startBuilding(record, 'alone', at, 'conv-stop'))
+    changeSpec(PERSON, shop, ids.stopped, (record, at) => stopBuilding(record, { rule: 'noProgress', reason: 'Its agent has no session.', code: 'signin' }, at))
+    const { envelope } = await inbox({ action: 'list', filter: { kind: 'stopped' }, lang: 'es' })
+    expect(envelope.data.items[0].why).toMatch(/^Su agente no podía trabajar: tu proveedor de IA te pide que inicies sesión\./)
   })
 
   it('reads several projects at once, and filters by project and kind', async () => {
@@ -335,6 +344,12 @@ describe('inbox projection against the domain', () => {
       item({ id: 'p1:mission:k:network-wait:0', kind: 'mission', action: 'open-mission', subjectId: 'k:network-wait:0', specId: undefined, card: { id: 'k:network-wait:0', kind: 'network-wait', provider: 'claude' } }),
       item({ id: 'p1:start:7', kind: 'start', start: { mode: 'live', reason: 'git worktree add failed' } }),
       item({ id: 'p1:start:K5', kind: 'start', action: 'open-chain', subjectId: 'K5', start: { mode: 'alone', reason: 'Specrails closed before it started.', code: 'closed-before-start' } }),
+      item({ id: 'p1:start:K6', kind: 'start', action: 'open-chain', subjectId: 'K6', start: { mode: 'live', reason: 'git worktree add failed' } }),
+      item({ id: 'p1:intent:K7', kind: 'intent', action: 'open-chain', subjectId: 'K7', intent: { stage: 'asks', asks: 1, first: { question: 0, asked: 'Who may import?' }, starts: 'ready' } }),
+      item({ id: 'p1:intent:9', kind: 'intent', intent: { stage: 'ready', asks: 0, lapsed: { then: 'live', why: 'marks', at: '2026-11-21T10:00:00.000Z', details: ['M1: For whom is it?'] } } }),
+      item({ id: 'p1:intent:K8', kind: 'intent', action: 'open-chain', subjectId: 'K8', intent: { stage: 'asks', asks: 1, first: { question: 0, asked: 'Who may import?' }, lapsed: { then: 'alone', why: 'asks', at: '2026-11-21T10:00:00.000Z' } } }),
+      item({ id: 'p1:intent:10', kind: 'intent', intent: { stage: 'ready', asks: 0, lapsed: { then: 'live', why: 'refused', reason: 'It is no Git repository.', code: 'no-repository', at: '2026-11-21T10:00:00.000Z' } } }),
+      item({ id: 'p1:finished:K9', kind: 'finished', action: 'open-chain', subjectId: 'K9', chain: { id: 'K9', name: 'Checkout', standing: 'done', done: 2, total: 2 } }),
     ]
     for (const entry of items) expect(() => buildDecisionState(inboxStateInput(entry, 'shop', t), env)).not.toThrow()
     const state = (index: number, lang = 'en') => buildDecisionState(inboxStateInput(items[index]!, 'shop', translator(lang)), { ...env, translate: translator(lang) })
@@ -350,12 +365,22 @@ describe('inbox projection against the domain', () => {
     expect(state(7).offers[0]).toMatchObject({ id: 'jira.retry', external: true, needsConfirm: true, call: { args: { project: 'shop', id: '12' } } })
     // A plan is answered where it asks, and agreed to as a whole; one that could not be read may be read again.
     expect(state(8)).toMatchObject({ recommended: 'answer', hold: { reason: '2 questions only you can answer hold it back.' }, offers: [{ id: 'answer', call: { args: { ref: 'spec:shop/7' } } }, { id: 'auto_check' }, { id: 'open' }] })
-    expect(state(9)).toMatchObject({ recommended: 'agree.alone', hold: { reason: 'The plan is ready and waits for your yes.' }, offers: [{ id: 'agree.alone', call: { args: { options: { op: 'agree_chain', then: 'alone', chain: 'K4' } } } }, { id: 'agree.save' }, { id: 'auto_check' }, { id: 'open' }] })
+    expect(state(9)).toMatchObject({ recommended: 'agree.live', hold: { reason: 'The plan is ready and waits for your yes.' }, offers: [{ id: 'agree.live', call: { args: { options: { op: 'agree_chain', then: 'live', chain: 'K4' } } } }, { id: 'agree.alone' }, { id: 'agree.save' }, { id: 'auto_check' }, { id: 'open' }] })
     expect(state(10).offers.map((offer) => offer.id)).toEqual(['agree.live', 'agree.alone', 'agree.save', 'check', 'auto_check', 'open'])
     expect(state(11).recommended).toBe('network.resume')
     // What could not start is started again as they had asked for it; a plan, launched.
     expect(state(12)).toMatchObject({ recommended: 'build.live', hold: { reason: 'It is saved, but it could not start: git worktree add failed' }, offers: [{ id: 'build.live' }, { id: 'build.alone' }, { id: 'discard' }, { id: 'open' }] })
     expect(state(13, 'es')).toMatchObject({ hold: { reason: 'Está guardada, pero Specrails se cerró antes de que empezara.' }, offers: [{ id: 'chain.launch', call: { args: { options: { op: 'launch_chain', chain: 'K5' } } } }, { id: 'open' }] })
+    expect(state(14)).toMatchObject({ offers: [{ id: 'build.live', call: { args: { ref: 'spec:shop/7', options: { op: 'start', mode: 'live' } } } }, { id: 'chain.launch' }, { id: 'open' }] })
+    // The one it starts with asks nothing: with them there, it can begin.
+    expect(state(15).offers.map((offer) => offer.id)).toEqual(['answer', 'agree.live', 'auto_check', 'open'])
+    // A yes that waited and did not go ahead says why, and is there to be given again.
+    expect(state(16, 'es')).toMatchObject({ recommended: 'agree.live', hold: { kind: 'intent', code: 'lapsed', reason: 'Tu sí no ha seguido adelante: Auto Check aún cambiaría algo. Dilo otra vez para seguir tal como está.' } })
+    expect(state(17)).toMatchObject({ recommended: 'answer', hold: { kind: 'question', code: 'lapsed', reason: 'Your yes did not go ahead: it has a question only you can answer.' } })
+    expect(state(18).hold?.reason).toBe('To build it, this project needs a Git repository. It can be saved all the same.')
+    // A plan that ended says so, and that what it delivered is not merged: merging it is confirmed first.
+    expect(state(19, 'es')).toMatchObject({ status: 'delivered', appState: 'done', recommended: 'merge_state', hold: { kind: 'merge', reason: 'El plan está terminado, 2 de 2. Lo que ha entregado aún no está fusionado.' } })
+    expect(state(19).offers.map((offer) => [offer.id, offer.tier, offer.irreversible ?? false, offer.call.args.options])).toEqual([['merge_state', 'read', false, { op: 'merge_state', chain: 'K9' }], ['merge', 'destructive', true, { op: 'merge', chain: 'K9' }]])
   })
 
   it('opening an item leads to its Spec, its chain or its mission', () => {
