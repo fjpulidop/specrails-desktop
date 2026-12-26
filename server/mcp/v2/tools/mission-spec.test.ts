@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const apiCall = vi.fn()
 vi.mock('../../tools/types', async (original) => ({ ...(await original<typeof import('../../tools/types')>()), apiCall: (...args: unknown[]) => apiCall(...args), requireProject: () => ({ project: { id: 'p1' } }) }))
 
+import { errorEnvelope } from '../../tools/envelope'
 import { McpApiError, type McpToolContext } from '../../tools/types'
 import { specAction } from './mission-spec'
 import { missionTools } from './mission'
@@ -183,6 +184,15 @@ describe('specrails_mission: building a Spec', () => {
     await expect(act('deliver')).rejects.toThrow(/there is no way around it\.$/)
     refused('cloud-slow-down', 'Too much has been asked of Specrails Cloud in a short time. Try again in a moment.')
     await expect(act('deliver')).rejects.toThrow(/^Rejected: Too much has been asked of Specrails Cloud in a short time\. Try again in a moment\. Nothing is wrong with your work: go on with what does not need the cloud, and make the same call again in a moment\.$/)
+  })
+
+  it('says that a call went back to what the person wrote, before all they wrote, and nothing else so', async () => {
+    const refused = async (error: string) => {
+      apiCall.mockResolvedValueOnce(own).mockRejectedValueOnce(new McpApiError('x', 409, { error, detail: `There is more in it than a yes. ${'They wrote a lot. '.repeat(40)}` }))
+      return JSON.stringify(errorEnvelope(await act('deliver', { confirmed: true, words: 'Yes, but' }).catch((reason: unknown) => reason), 'specrails_mission', 'deliver')).slice(0, 400)
+    }
+    expect(await refused('person-only')).toContain('"code":"conflict","backendCode":"person-only"')
+    expect(await refused('changed-since')).not.toContain('backendCode')
   })
 
   it('asks for the delivery and reads the gate’s answer out as what to do next', async () => {

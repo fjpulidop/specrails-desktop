@@ -38,6 +38,13 @@ describe('what a call did', () => {
     expect(callOutcome({ name: 'mcp__specrails__specrails_specs', isError: true, output: 'not found' })).toBe('failed')
     expect(callOutcome({ name: 'mcp__specrails__specrails_specs', output })).toBe('done')
   })
+
+  it('sent back to what the person wrote is not a failure either', () => {
+    const output = '{\n  "ok": false,\n  "error": {\n    "code": "conflict",\n    "backendCode": "person-only",\n    "message": "Rejected: There is mo'
+    expect(callOutcome({ name: 'mcp__specrails__specrails_mission', isError: true, output })).toBe('done')
+    expect(callOutcome({ name: 'Bash', isError: true, output })).toBe('failed')
+    expect(callOutcome({ name: 'mcp__specrails__specrails_mission', isError: true, output: output.replace('person-only', 'changed-since') })).toBe('failed')
+  })
 })
 
 describe('what a group of calls did', () => {
