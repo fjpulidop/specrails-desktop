@@ -46,6 +46,16 @@ describe('presenting an Intent', () => {
     expect(defineIntent(next, { seeing: '' }, 'agent', T1)).not.toHaveProperty('seeing')
   })
 
+  it('corrects a question that is called by its number, in its place', () => {
+    const record = defineIntent(defined(), { keep: true, openQuestions: [{ question: 'Who can export?' }] }, 'agent', T1), options = [{ text: 'Everybody' }, { text: 'Only the owner' }]
+    expect(record.openQuestions.map(item => item.question)).toEqual([SEPARATOR, 'Who can export?'])
+    const called = (question: string): DefineInput => ({ keep: true, openQuestions: [{ id: 'Q2', question, options } as SpecQuestion] })
+    expect(defineIntent(record, called('Who can export?'), 'agent', T2).openQuestions).toEqual([record.openQuestions[0], { question: 'Who can export?', options }])
+    expect(defineIntent(record, called('Who may export?'), 'agent', T2).openQuestions).toEqual([record.openQuestions[0], { question: 'Who may export?', options }])
+    // One nobody has yet is a new one.
+    expect(defineIntent(defined(), called('Who can export?'), 'agent', T2).openQuestions).toHaveLength(2)
+  })
+
   it('takes a correction that names only what changes and what goes', () => {
     const record = changeIntentPart(defined(), { text: 'The file name has the date.' }, T1)
     const next = defineIntent(record, { keep: true, criteria: [{ id: 'C2', shown: 'By opening it.' } as { id: string; text: string }, { text: 'It takes the list as it is filtered.' }], openQuestions: [{ question: 'Who can export?' }], decisions: [{ text: 'The button is on the list.', reason: 'Where it is looked for.' }] }, 'agent', T2)
