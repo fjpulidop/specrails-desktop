@@ -410,7 +410,7 @@
   "backgroundProcess": {
     "open": "Ver logs de {{command}}",
     "logsTitle": "Logs del proceso",
-    "logsDescription": "Salida en directo e historial guardado del proceso.",
+    "logsDescription": "Salida en vivo e historial guardado del proceso.",
     "command": "Comando",
     "directory": "Directorio",
     "exitCode": "Código de salida: {{code}}",
