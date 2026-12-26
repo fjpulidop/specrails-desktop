@@ -52,6 +52,8 @@ export type IntentStage = 'incomplete' | 'checking' | 'failed' | 'asks' | 'unrea
 export interface IntentView { stage: IntentStage; asks: number; small: boolean; looked: boolean; version: string }
 /** A plan as one card. `first`: the Spec it starts with, for whoever builds it with them. */
 export interface PlanView extends IntentView { first?: { id: number; stage: IntentStage; asks: number } }
+/** How a plan stands for whoever is asked to build it: it starts with the first, so what a later one lacks, or asks, waits for its turn. */
+export const planStage = ({ stage, first }: PlanView): IntentStage => first && (stage === 'asks' || stage === 'incomplete') ? first.stage : stage
 interface SpecProof { criterionId: string; kind: 'test' | 'evidence' | 'note'; command?: { repositoryId: string; command: string; args: string[] }; artifact?: string; note?: string; registeredAt: string; passedOn?: string; passedAt?: string }
 interface ReviewFinding { id: string; blocking: boolean; about: string; ref?: string; text: string; file?: string; line?: number; state: 'open' | 'closed'; openedIn: number; closedIn?: number }
 export interface ReviewRound { round: number; kind: 'full' | 'check'; at: string; candidateHash: string; approved: boolean; summary: string; reviewer?: string }

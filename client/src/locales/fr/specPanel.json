@@ -798,7 +798,7 @@
     "action": "Fusionner",
     "merging": "Fusion…",
     "ready": "{{prs}} peut être fusionnée dans {{base}}",
-    "readyDetail": "Ses vérifications passent et GitHub l’accepte. Specrails la fusionne telle qu’elles sont passées ; un brouillon est d’abord marqué prêt.",
+    "readyDetail": "Ses vérifications passent et GitHub l’accepte. Specrails la fusionne dans l’état exact où elles ont réussi ; un brouillon est d’abord marqué prêt.",
     "readyDetailHere": "Ce dépôt n’a pas de dépôt distant : la fusion se fait ici, sur cet ordinateur. Ce que vous n’avez pas commité reste tel quel.",
     "waiting": "{{prs}} ne peut pas encore être fusionnée",
     "reason": {
@@ -826,7 +826,7 @@
     },
     "byHand": "Pour la fusionner vous-même :",
     "confirmTitle": "Fusionner {{prs}} dans {{base}} ?",
-    "confirmBody": "Specrails fusionne {{prs}} dans {{base}} telle que ses vérifications sont passées. Impossible d’annuler d’ici.",
+    "confirmBody": "Specrails fusionne {{prs}} dans {{base}}, dans l’état exact où ses vérifications ont réussi. Impossible d’annuler d’ici.",
     "confirmBodyHere": "Specrails fusionne {{prs}} dans {{base}} sur cet ordinateur, telle qu’elle a été livrée. Rien n’est publié. Impossible d’annuler d’ici.",
     "done": "{{prs}} fusionnée dans {{base}}.",
     "queued": "GitHub a accepté {{prs}} : elle sera fusionnée dès que sa file le permettra.",

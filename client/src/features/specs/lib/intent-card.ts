@@ -44,6 +44,9 @@ export function takenOut(record: AgreedTo, question: SpecQuestion): string[] {
 /** What went with a choice of theirs, in words. */
 export const goneWith = ({ took }: ChoiceDid): string[] => [...took?.criteria ?? [], ...took?.decisions ?? []].map(({ was }) => was.text)
 
+/** The same question, whatever its case, its spaces and how it ends: steps of a plan that ask it share one answer, as on the server. */
+export const isSameQuestion = (one: string, other: string): boolean => plain(one) === plain(other)
+const plain = (text: string): string => text.toLowerCase().replace(/\s+/g, ' ').replace(/[\s.!?。？]+$/, '').trim()
 /** A question, and its position in the Intent: what names it to the server. */
 export interface AskedQuestion { question: SpecQuestion; position: number }
 /** Left to whoever builds it without asking the person. */

@@ -52,7 +52,7 @@ import { isToBeRead, isWaiting, pressedOn, type Agreement, type Pressed } from '
 import { firstUnanswered, unanswered } from '../lib/intent-card'
 import { agreeLabel, lapsedInShort, lapsedOn } from '../lib/lapsed-yes'
 import { specSummariesStore } from '../lib/spec-summaries-store'
-import { abandonedNeedsPerson, abandonedTasks, chainNeedsPerson, chainRunState, goesOnIn, personTasks, specRunState, summaryNeedsPerson, type IntentStage, type LapsedYes, type PersonTask, type SpecChain, type SpecRecord, type SpecStanding, type SpecState, type SpecSummary } from '../lib/spec-record'
+import { abandonedNeedsPerson, abandonedTasks, chainNeedsPerson, chainRunState, goesOnIn, personTasks, planStage, specRunState, summaryNeedsPerson, type IntentStage, type LapsedYes, type PersonTask, type SpecChain, type SpecRecord, type SpecStanding, type SpecState, type SpecSummary } from '../lib/spec-record'
 import { changedWords, stageWords, STAGE_STATE } from './intent-card/CardState'
 import { WentOn } from './intent-card/WentOn'
 import { PlanPanel } from './spec-chain/PlanPanel'
@@ -92,7 +92,7 @@ const stoppedBy = (records: Iterable<SpecRecord>): string | null => { for (const
  * whether it is not in the account any more (`left`). `asksThere`: what the chain waits for is decided on another computer. `failed`: when its building could not start.
  */
 function planRun(t: SpecT, chain: SpecChain, projectId: string, conversationId: string, agreement: Agreement | null, asks: { count: number; first: string | null }, there: { mark: string; seen: string | null; left: boolean } | null, asksThere: boolean, failed: string | undefined): MissionLiveRun {
-  const draft = chain.state === 'draft', view = draft ? chain.intent : undefined, lapsed = draft ? lapsedOn(agreement, chain) : null, stop = stoppedAt(agreement, lapsed, view?.stage, asks.first)
+  const draft = chain.state === 'draft', view = draft ? chain.intent : undefined, stage = view && planStage(view), lapsed = draft ? lapsedOn(agreement, chain) : null, stop = stoppedAt(agreement, lapsed, stage, asks.first)
   const waits = !asksThere && chainNeedsPerson(chain), moves = chain.standing === 'working' || chain.standing === 'checks'
   // Nobody goes on with it.
   const abandoned = !!there?.left && moves
@@ -103,11 +103,11 @@ function planRun(t: SpecT, chain: SpecChain, projectId: string, conversationId: 
     label: t('chain.label'),
     title: chain.name,
     tone,
-    state: starting ? 'working' : view ? (walk ? 'working' : STAGE_STATE[view.stage]) : abandoned ? 'blocked' : there && there.seen !== null && moves ? 'queued' : chainRunState(chain.standing),
+    state: starting ? 'working' : stage ? (walk ? 'working' : STAGE_STATE[stage]) : abandoned ? 'blocked' : there && there.seen !== null && moves ? 'queued' : chainRunState(chain.standing),
     working: chain.standing === 'working' && (!there || there.seen === null),
     headline: <span data-testid="spec-plan-headline">{starting ? `${chain.name} · ${t('standing.starting')}` : draft ? t('chain.strip.headline', { count: chain.total }) : `${chain.name} · ${abandoned ? t('strip.task.abandoned') : there && moves ? there.mark : t(`chain.standing.${chain.standing}`)}`}</span>,
     meta: starting ? undefined : walk ? t('chain.autoCheck.running', { position: Math.min(walk.done + 1, walk.total), total: walk.total })
-      : view ? pressed(t, pressedOn(agreement, chain.kept), lapsed, view.stage, true) || (view.stage === 'asks' && asks.count ? t('card.state.asks', { count: asks.count }) : stageWords(t, view, null))
+      : view && stage ? pressed(t, pressedOn(agreement, chain.kept), lapsed, stage, true) || (stage === 'asks' && asks.count ? t('card.state.asks', { count: asks.count }) : stageWords(t, { ...view, stage }, null))
         : draft ? t('chain.strip.ready') : [t('chain.progress', { done: chain.done, total: chain.total }), ...(isUnmerged(chain) ? [t('chain.strip.unmerged')] : [])].join(' · '),
     panel: <PlanPanel projectId={projectId} chain={chain} conversationId={conversationId} />,
     // It opens by itself when the agent adds a step, when something of it stops them or its building could not start, and whenever the chain waits for the person.
@@ -176,7 +176,8 @@ export function useSpecLiveRuns({ conversationId, projectId }: MissionConversati
     const showsPlan = !!plan && (plan.state !== 'done' || !goesOn || isUnmerged(plan))
     if (plan && showsPlan && projectId && conversationId) {
       const asksThere = [planBuilt, waitsThere].some((build) => build && !hasLeft(build.computer.id))
-      const records = [...steps.values()].map(({ record }) => record), asks = { count: records.reduce((sum, record) => sum + (record.state === 'intent' ? unanswered(record) : 0), 0), first: stoppedBy(records) }
+      const records = [...steps.values()].map(({ record }) => record), first = plan.intent?.first?.id, begins = records.filter(({ id }) => first === undefined || id === first)
+      const asks = { count: begins.reduce((sum, record) => sum + (record.state === 'intent' ? unanswered(record) : 0), 0), first: stoppedBy(begins) }
       const failed = records.find((record) => record.state === 'saved' && record.notStarted)?.notStarted?.at
       runs.push(inPlace(planRun(t, plan, projectId, conversationId, planAgreement, asks, planBuilt && { mark: tc('elsewhere.mark', { computer: planBuilt.computer.name }), seen: planSeen, left: hasLeft(planBuilt.computer.id) }, asksThere, failed)))
       if (plan.state !== 'done' || !goesOn) return runs

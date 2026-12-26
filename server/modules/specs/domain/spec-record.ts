@@ -717,13 +717,27 @@ function waysThatStand(record: SpecRecord): Array<{ way: string; isTheirs: boole
     ...record.decisions.filter(item => item.defining).map(item => ({ way: decisionWay(item.id, item.turned && item.text), isTheirs: isAskedByThem(item) })),
   ]
 }
-/** A way that was not taken, and what taking it would change. The reader says by its name whether the Intent would still hold. */
-export interface OtherWay { name: string; way: string; text: string; changes: ChoiceChanges }
+/** A way that was not taken, and what taking it would change. The reader says by its name whether the Intent would still hold. `redraws`: the outcome is another one with it. */
+export interface OtherWay { name: string; way: string; text: string; changes: ChoiceChanges; redraws: boolean }
 export function otherWays(record: SpecRecord): OtherWay[] {
   return [
-    ...record.openQuestions.flatMap((item, at) => (item.options ?? []).flatMap((option, index) => option.text === standingIn(item) ? [] : [{ name: `Q${at + 1}.${index + 1}`, way: optionWay(item.question, option.text), text: option.text, changes: option }])),
-    ...record.decisions.filter(item => item.defining).flatMap(({ id, turned, otherwise }) => turned ? [{ name: id, way: decisionWay(id), text: turned.text, changes: {} }] : otherwise ? [{ name: id, way: decisionWay(id, otherwise.text), text: otherwise.text, changes: otherwise }] : []),
+    ...record.openQuestions.flatMap((item, at) => {
+      const stands = item.options?.find(option => option.text === standingIn(item))
+      return (item.options ?? []).flatMap((option, index) => option === stands ? [] : [{ name: `Q${at + 1}.${index + 1}`, way: optionWay(item.question, option.text), text: option.text, changes: option, redraws: option.outcome !== stands?.outcome }])
+    }),
+    ...record.decisions.filter(item => item.defining).flatMap(({ id, text, turned, otherwise }) => turned ? [{ name: id, way: decisionWay(id), text: turned.text, changes: {}, redraws: text === otherwise?.text && otherwise.outcome !== undefined }]
+      : otherwise ? [{ name: id, way: decisionWay(id, otherwise.text), text: otherwise.text, changes: otherwise, redraws: otherwise.outcome !== undefined }] : []),
   ]
+}
+/**
+ * The Intent with its sketch, or without one. It draws the outcome that stands, and no reader sees its page: whatever was
+ * said of a way with another outcome, the sketch is not of that one.
+ */
+export function withSketch(record: SpecRecord, sketch: SpecRecord['sketch'] | null): SpecRecord {
+  const { sketch: _before, ...rest } = record, seen = record.readerSeen
+  if (!sketch) return rest
+  const redrawn = otherWays(record).flatMap(({ way, redraws }) => redraws ? [way] : [])
+  return { ...rest, sketch, ...(seen?.whole ? { readerSeen: { ...seen, whole: seen.whole.filter(way => !redrawn.includes(way)) } } : {}) }
 }
 /** The ways that stand and nobody has read with the rest of the Intent: what they change of it may not be written yet. */
 export function unwrittenWays(record: SpecRecord): string[] {
@@ -800,7 +814,7 @@ function decisionText(item: SpecDecision): string {
 type ReaderSeen = NonNullable<SpecRecord['readerSeen']>
 /** The Intent as a reader has now seen it: with the ways that stand in it, and `named`, the others it said it holds with. */
 function seenByReader(record: SpecRecord, hash: (text: string) => string, now: string, named: readonly string[] = []): ReaderSeen {
-  const whole = [...waysThatStand(record).map(({ way }) => way), ...otherWays(record).flatMap(({ name, way }) => named.includes(name) ? [way] : [])]
+  const whole = [...waysThatStand(record).map(({ way }) => way), ...otherWays(record).flatMap(({ name, way, redraws }) => named.includes(name) && !(record.sketch && redraws) ? [way] : [])]
   return { body: hash(bodyText(record)), criteria: Object.fromEntries(activeCriteria(record).map(criterion => [criterion.id, hash(criterionText(criterion))])), fullAt: record.readerSeen?.fullAt ?? now, whole: [...new Set(whole)] }
 }
 /**

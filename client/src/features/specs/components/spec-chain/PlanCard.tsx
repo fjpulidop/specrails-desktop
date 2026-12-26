@@ -14,11 +14,11 @@ import { useStandingsOf } from '../../hooks/useStandingsOf'
 import { agreementStore, isWaiting, newPress, pressedOn } from '../../lib/agreement-store'
 import { cardDrafts, fieldOf } from '../../lib/card-drafts'
 import { firstBuild } from '../../lib/first-build'
-import { asAgreed, cardParts, firstUnanswered, ofQuestion, planSays, seenNow, stopsAll, unanswered, withRecommended, type AskedQuestion, type CardSays } from '../../lib/intent-card'
+import { asAgreed, cardParts, firstUnanswered, isSameQuestion, ofQuestion, planSays, seenNow, stopsAll, unanswered, withRecommended, type AskedQuestion, type CardSays } from '../../lib/intent-card'
 import { lapsedWords } from '../../lib/lapsed-yes'
 import { specApi, type AgreeNeeds } from '../../lib/spec-record-api'
 import { specStandingStore } from '../../lib/spec-standing-store'
-import { carefulOf, intentGaps, isAskedByThem, openMarks, type AgreedNext, type PlanView, type SpecChain, type SpecRecord } from '../../lib/spec-record'
+import { carefulOf, intentGaps, isAskedByThem, openMarks, planStage, type AgreedNext, type PlanView, type SpecChain, type SpecRecord } from '../../lib/spec-record'
 import { Fold, FreshMark, Part } from '../intent-card/card-parts'
 import { CardGesture, type Notice, type Off } from '../intent-card/CardGesture'
 import { StateAction, StateLine, STAGE_STATE, changedWords, failedWords, stageWords } from '../intent-card/CardState'
@@ -27,7 +27,7 @@ import { whereToWrite } from '../intent-card/missing'
 import { freshOf, isLeftBy, useFreshOrder, useInFront, type Fresh } from '../intent-card/use-fresh-parts'
 import { useGoTo, useKeepFocus, useSeek, whereItChanged } from '../intent-card/use-go-to'
 import { useLapsed } from '../intent-card/use-lapsed'
-import { useQuestionPlaces } from '../intent-card/use-question-places'
+import { useQuestionPlaces, type QuestionPlaces } from '../intent-card/use-question-places'
 import { useCommandConsent } from '../spec-panel/CommandsElsewhere'
 import { useSpecAction, useTellNeeds } from '../spec-panel/spec-actions'
 import { useBuildableRepositories } from '../spec-panel/SpecRepositories'
@@ -80,12 +80,17 @@ export function PlanCard({ projectId, chain, onOpenSpec }: { projectId: string; 
   /** The step it starts with, which may be saved already. */
   const starts = view.first?.id ?? order[0]
   const howItGoes = chain.members.filter(({ state }) => state === 'intent' || state === 'saved').length > 1 ? t('card.ways.plan', { step: order.indexOf(starts!) + 1 }) : t('card.ways.live')
-  // What a later step asks waits for its turn: how the plan stands is how the one it starts with does.
-  const stage = view.first && view.stage !== view.first.stage && (view.stage === 'asks' || view.stage === 'incomplete') ? view.first.stage : view.stage
+  const stage = planStage(view)
   const walking = chain.autoCheck?.state === 'running'
   // One mission builds one Spec at a time.
   const building = useMemo(() => [...summaries.values()].find((other) => !order.includes(other.id) && other.conversationId === chain.conversationId && other.state === 'building' && (other.mode ?? 'live') === 'live'), [summaries, chain.conversationId, order.join()]) // eslint-disable-line react-hooks/exhaustive-deps -- the order by what it says
-  const asked = useQuestionPlaces(), questions = new Map(records.map((record) => [record.id, asked(record)]))
+  const placed = useQuestionPlaces()
+  /** What a step before it asks in the same words is asked there: one answer holds in both. */
+  const asked = (record: SpecRecord): QuestionPlaces => {
+    const before = records.slice(0, records.findIndex(({ id }) => id === record.id)).flatMap(({ openQuestions }) => openQuestions), { theirs, aside } = placed(record)
+    return { theirs: theirs.filter(({ question }) => !before.some((other) => isSameQuestion(other.question, question.question))), aside }
+  }
+  const questions = new Map(records.map((record) => [record.id, asked(record)]))
   /** What keeps each step from being built: what it does not say, and what it asks and nobody recommends an answer to. */
   const lacks = known.map(({ record, step }) => ({
     id: record.id, step, gaps: intentGaps(record, repositories).filter((gap) => !isBeingWritten(gap, draftsOf(record.id).fields)),
@@ -107,6 +112,7 @@ export function PlanCard({ projectId, chain, onOpenSpec }: { projectId: string; 
   const isWriting = (record: SpecRecord, field: string): boolean => !open.has(record.id) && draftsOf(record.id).fields.has(field)
   const isWritten = (record: SpecRecord, list: readonly AskedQuestion[]): boolean => list.some(({ question }) => isWriting(record, fieldOf.answer(question.question)))
   const later = records.filter(({ id }) => id !== starts && questions.get(id)!.theirs.length > 0), laterAsked = later.flatMap(({ id }) => questions.get(id)!.theirs)
+  const waiting = later.reduce((sum, { id }) => sum + questions.get(id)!.theirs.filter(({ question }) => stopsAll(question) && !answeringOf(id).has(question.question)).length, 0)
   const showsLater = opened.later || later.some((record) => isWritten(record, questions.get(record.id)!.theirs))
   const decided = records.map((record) => ({ record, decisions: asAgreed(record).decisions, aside: questions.get(record.id)!.aside })), listed = decided.reduce((sum, { decisions, aside }) => sum + decisions.length + aside.length, 0)
   const mine = decided.reduce((sum, { decisions, aside }) => sum + decisions.filter((decision) => !isAskedByThem(decision)).length + aside.length, 0)
@@ -146,7 +152,7 @@ export function PlanCard({ projectId, chain, onOpenSpec }: { projectId: string; 
   useEffect(() => { if (showsLater) hadLater.current = true }, [showsLater])
   const whatElse = others[0] && (others[0].gaps[0]
     ? { text: others.flatMap(({ gaps, step }) => gaps.map((gap) => t('history.withFields', { what: t('card.step.name', { step }), fields: t(`intent.gap.${gap}`) }))).join(' '), go: () => show([others[0]!.id], `[data-spec-id="${others[0]!.id}"] ${whereToWrite(others[0]!.gaps[0]!)}`) }
-    : { text: t('card.off.asks', { count: others.reduce((sum, { asks }) => sum + asks, 0) }), go: () => goToLater(`[data-step="${others[0]!.id}"] [data-testid="spec-intent-question"][data-position="${others[0]!.first}"] :is(button, textarea)`) })
+    : { text: t('card.off.asks', { count: waiting }), go: () => goToLater(`[data-step="${others[0]!.id}"] [data-testid="spec-intent-question"][data-position="${others[0]!.first}"] :is(button, textarea)`) })
   const goToLater = (where: string): void => { setOpened((now) => ({ ...now, later: true })); seek(where) }
   const lacksMore = (then: AgreedNext): boolean => {
     if (then === 'live' || !later.length && !whatElse) return false
@@ -203,7 +209,6 @@ export function PlanCard({ projectId, chain, onOpenSpec }: { projectId: string; 
   // Those of the step it starts with are always in front. One of another step that everything has come to wait for says so.
   const placesOf = (id: number) => ({ questions: id === starts ? `${list}-asked-${id}` : showsLater ? `${list}-later-${id}` : undefined, decisions: showsDecisions ? `${list}-decisions-${id}` : undefined })
   const firstOf = (id: number): number | null => readOnly ? null : (own[0] ?? (needsAll ? others[0] : undefined))?.id === id ? (own[0] ?? others[0])!.first : null
-  const waiting = laterAsked.filter(({ question }) => stopsAll(question)).length
   const laterWords = [t('card.step.later', { count: laterAsked.length }), ...(waiting === laterAsked.length ? [t('card.step.laterWait', { count: waiting })] : waiting ? [] : [t('card.step.laterGo', { count: laterAsked.length })])].join(' · ')
 
   return (
@@ -257,7 +262,7 @@ export function PlanCard({ projectId, chain, onOpenSpec }: { projectId: string; 
       {/* Nothing is agreed to before all of it is on the screen. */}
       {!readOnly && known.length === intents.length && (
         <CardGesture root={root} primary="live" others={['save', 'alone']} primaryLabel={t('card.agree.plan')} ways={isFirst ? { live: howItGoes, alone: t('card.ways.alone') } : undefined} otherwise={isFirst ? undefined : howItGoes}
-          careful={careful} recommended={records.reduce((sum, record) => sum + (isLater(record) ? 0 : withRecommended(record)), 0)} notice={notice} agreement={pressed} isWriting={isChanging} stage={stage}
+          careful={careful} recommended={records.reduce((sum, record) => sum + (isLater(record) ? 0 : withRecommended({ openQuestions: questions.get(record.id)!.theirs.map(({ question }) => question) })), 0)} notice={notice} agreement={pressed} isWriting={isChanging} stage={stage}
           off={off} offToBuild={cannotBuild} offLive={building ? { why: t('card.off.building', { id: building.id }) } : undefined}
           onPress={press} onLimits={() => { if (!lacksMore('alone')) setDeciding({ seen: agreementStore.withWhatTheyWrite(projectId, chain.id, settle()) }) }} />
       )}
