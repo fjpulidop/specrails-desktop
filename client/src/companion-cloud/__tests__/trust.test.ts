@@ -23,7 +23,7 @@ describe('whom the phone believes', () => {
   it('spells and opens what the other clients do', async () => {
     const { mac, phone } = vectors.devices, keep = await openKeep(createIndexedDb().factory)
     await keep.enter({
-      server: SERVER, token: 'token', account: { id: vectors.account, name: 'Ana' }, device: phone.id, publicKey: bytes(phone.publicKey), entered: true, seen: { [mac.id]: mac.publicKey }, approvers: [mac.id], compared: [], gone: [], versions: {},
+      server: SERVER, token: 'token', account: { id: vectors.account, name: 'Ana' }, device: phone.id, publicKey: bytes(phone.publicKey), entered: false, seen: { [mac.id]: mac.publicKey }, approvers: [mac.id], compared: [], gone: [], versions: {},
       privateKey: await crypto.subtle.importKey('pkcs8', bytes(phone.privateKey), { name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveBits']),
     })
     const answers: Record<string, unknown> = {
@@ -126,50 +126,90 @@ describe('whom the phone believes', () => {
       })
       expect(phone.state()).toMatchObject(preparing)
     })
-    it('is of a server from before keys changed, which has none for a phone', async () => {
-      const account = await createAccount()
-      await account.profile('Work', atlas(), { version: 1 })
-      const phone = await waiting(account)
-      await letIn(account, phone).catch(() => undefined)
-      expect(phone.state()).toMatchObject(preparing)
-    })
   })
 
   describe('a computer with an earlier Specrails, which took this phone for a computer', () => {
-    /** It let it in with the letters of a computer, the person said here that they were the same, and it gave it what it gives a computer. */
-    async function mistaken(version: number): Promise<{ account: Account; profile: Profile; phone: Phone }> {
+    /** It let it in with the letters of a computer, and the person said here that they were the same. `gives`: it had what it gives a computer for it, which the server hands over. */
+    async function mistaken({ version = 1, gives = true }: { version?: number; gives?: boolean } = {}): Promise<{ account: Account; profile: Profile; phone: Phone }> {
       const account = await createAccount(), profile = await account.profile('Work', atlas(), { version }), phone = await waiting(account), { id, publicKey } = account.phone()
       account.phone().state = 'approved'
-      profile.envelopes.set(id, { sealedBy: STUDIO, sealedKey: base64(await sealProfileKeys(profile.keys, account.computers.get(STUDIO)!.keys, { publicKey: bytes(publicKey), recipientId: id, kind: 'computer' }, profile.id)) })
+      if (gives) profile.envelopes.set(id, { sealedBy: STUDIO, sealedKey: base64(await sealProfileKeys(profile.keys, account.computers.get(STUDIO)!.keys, { publicKey: bytes(publicKey), recipientId: id, kind: 'computer' }, profile.id)) })
       await phone.door.confirm(STUDIO, await account.entering())
       await phone.door.refresh()
       return { account, profile, phone }
     }
-    it.each([['the first key', 1], ['one that writes', 2]])('is asked for its letters again after giving %s, and reads once it gives the ones of a phone', async (_which, version) => {
-      const { account, profile, phone } = await mistaken(version), between = await account.between(STUDIO)
+    it.each([
+      ['giving the first key', { version: 1 }], ['giving one that writes', { version: 2 }], ['giving nothing, because the server has the first key for no phone', { gives: false }],
+    ])('is asked for its letters again after %s, and reads once it gives the ones of a phone', async (_what, how) => {
+      const { account, profile, phone } = await mistaken(how), between = await account.between(STUDIO)
       // The ones that both show once they are in, not the ones of whoever comes in.
-      expect(phone.state()).toMatchObject({ session: 'waiting', reading: 'nothing', approvers: [{ id: STUDIO, confirmed: false, letters: between }, { id: LAPTOP, confirmed: false }] })
+      expect(phone.state()).toMatchObject({ session: 'waiting', reading: 'nothing', approvers: [{ id: STUDIO, confirmed: false, letters: between }, { id: LAPTOP, confirmed: false, letters: await account.between(LAPTOP) }] })
       phone.door.close()
       const again = await openPhone(account, { db: phone.db })
       await again.door.refresh()
       expect(again.state().approvers[0]).toMatchObject({ id: STUDIO, confirmed: false, letters: between })
-      // Said here first: they stay in sight for that computer, and it is not asked twice.
+      // Said here first: it is the turn of the person there, and it is not asked twice.
       expect(await again.door.confirm(STUDIO, between)).toBe('done')
-      await again.door.refresh()
-      expect(again.state()).toMatchObject({ session: 'in', reading: 'preparing', computers: [{ id: STUDIO, compared: true, letters: between }, { id: LAPTOP, compared: false }] })
+      for (const look of ['the first', 'another']) {
+        await again.door.refresh()
+        expect(again.state(), look).toMatchObject({ session: 'waiting', reading: 'nothing', approvers: [{ id: STUDIO, confirmed: true }, { id: LAPTOP, confirmed: false }], computers: [{ id: STUDIO, compared: true, letters: between }, { id: LAPTOP, compared: false }] })
+      }
+      expect(again.states.some(({ session }) => session === 'in')).toBe(false)
       await (await account.newKey(profile))()
       await account.give(profile)
       await again.door.refresh()
-      expect(again.state()).toMatchObject({ reading: 'ready' })
+      expect(again.state()).toMatchObject({ session: 'in', approvers: [], reading: 'ready' })
       expect(again.state().computers[0]).not.toHaveProperty('letters')
     })
     it('takes nothing away from the others', async () => {
-      const { account, profile, phone } = await mistaken(2)
+      const { account, profile, phone } = await mistaken({ version: 2 })
       await phone.door.confirm(LAPTOP, await account.between(LAPTOP))
       await account.give(profile, LAPTOP)
       await phone.door.refresh()
       expect(phone.state()).toMatchObject({ session: 'in', reading: 'ready', computers: [{ id: STUDIO, compared: false, letters: await account.between(STUDIO) }, { id: LAPTOP, compared: true }] })
     })
+    it('is not looked for where there was nothing to give, nor in a profile that is made later', async () => {
+      const account = await createAccount(), phone = await waiting(account)
+      await account.letIn()
+      await phone.door.confirm(STUDIO, await account.entering())
+      await phone.door.refresh()
+      expect(phone.state()).toMatchObject({ session: 'in', reading: 'ready', profiles: [] })
+      // It still has its first keys: whoever makes it changes them right after.
+      const profile = await account.profile('Work', atlas(), { version: 1 })
+      await phone.door.refresh()
+      expect(phone.state()).toMatchObject({ session: 'in', reading: 'preparing', computers: [{ id: STUDIO, compared: true }, { id: LAPTOP }] })
+      await (await account.newKey(profile))()
+      await account.give(profile)
+      await phone.door.refresh()
+      expect(phone.state()).toMatchObject({ session: 'in', reading: 'ready', profiles: [{ name: 'Work' }] })
+    })
+    it('is not looked for once a computer changes the keys, though this phone still waits for them', async () => {
+      const account = await createAccount(), profile = await account.profile('Work', atlas()), phone = await waiting(account)
+      await account.profile('Home', {}, { id: crypto.randomUUID(), version: 1 })
+      account.phone().state = 'approved'
+      await phone.door.confirm(STUDIO, await account.entering())
+      await phone.door.refresh()
+      expect(phone.state()).toMatchObject({ session: 'in', reading: 'preparing', approvers: [] })
+      await account.give(profile)
+      await phone.door.refresh()
+      expect(phone.state()).toMatchObject({ session: 'in', reading: 'ready', profiles: [{ name: 'Work' }] })
+    })
+  })
+
+  it('shows the letters of coming in while it does, and the ones of two that are in when it is opened later', async () => {
+    const account = await createAccount(), phone = await waiting(account)
+    await account.profile('Work', atlas())
+    await account.letIn()
+    await phone.door.refresh()
+    // The person has just read them on that computer.
+    expect(phone.state().approvers[0]).toMatchObject({ id: STUDIO, letters: await account.entering(), confirmed: false })
+    phone.door.close()
+    const later = await openPhone(account, { db: phone.db })
+    await later.door.refresh()
+    expect(later.state()).toMatchObject({ session: 'waiting', approvers: [{ id: STUDIO, letters: await account.between(STUDIO) }, { id: LAPTOP, letters: await account.between(LAPTOP) }] })
+    expect(await later.door.confirm(STUDIO, await account.between(STUDIO))).toBe('done')
+    await later.door.refresh()
+    expect(later.state()).toMatchObject({ session: 'in', reading: 'ready' })
   })
 
   it('never goes back to an earlier key', async () => {

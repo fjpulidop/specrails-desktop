@@ -35,7 +35,7 @@ export interface Identity {
   compared: string[]
   /** They were compared and left the account: nothing of them is believed again. */
   gone: string[]
-  /** Computers with an earlier Specrails, which had taken this phone for a computer: the letters are compared once more, until one gives it the keys of a phone. */
+  /** Computers with an earlier Specrails, which had taken this phone for a computer: the letters are compared once more, until one gives it the keys of a phone. None: there was nothing to tell it by. */
   mistaken?: string[]
   /** By profile, the highest version of its key that was ever held. */
   versions: Record<string, number>

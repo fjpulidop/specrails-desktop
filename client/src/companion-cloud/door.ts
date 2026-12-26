@@ -133,6 +133,8 @@ export async function openDoor(options: Options, { factory, fetch, around = this
     const each = [...profiles.values()].map(readingOf)
     return !each.length || each.includes('ready') ? 'ready' : each.includes('first') ? 'first' : 'preparing'
   }
+  /** The person still has something to say, here or on a computer. Also when the letters were compared here again and not yet there: nothing is being prepared. */
+  const isToBeLetIn = (): boolean => !!session.identity() && (!session.isIn() || (session.isAwaited() && ['nothing', 'preparing'].includes(reading())))
   /** The app recognises them by their words: `still being prepared`, `brought up to date`, `cannot be read`. */
   function missing(): string[] {
     const all = [...profiles.values()], waits = all.filter(profile => !isReady(profile)).length, broken = all.filter(({ failed }) => failed).length, unreadable = all.reduce((sum, { copy }) => sum + copy.unreadable(), 0)
@@ -150,9 +152,10 @@ export async function openDoor(options: Options, { factory, fetch, around = this
   }
   async function stateNow(): Promise<State> {
     const own = session.identity(), error = session.error(), [approvers, computers] = await Promise.all([session.approvers(), session.computers()]), told = notices?.state(), fresh = reading() === 'ready' ? news.all() : undefined
+    const isWaiting = isToBeLetIn()
     return {
-      session: !own ? 'out' : session.isIn() ? 'in' : 'waiting', ...(error && !own ? { error } : {}), account: own ? { name: own.account.name } : null, approvers, computers,
-      reading: reading(), profiles: (session.isIn() ? [...profiles] : []).flatMap(([id, profile]) => profile.opens ? [{ id, name: profile.name, reading: readingOf(profile) }] : []),
+      session: !own ? 'out' : isWaiting ? 'waiting' : 'in', ...(error && !own ? { error } : {}), account: own ? { name: own.account.name } : null, approvers: isWaiting ? approvers : [], computers,
+      reading: isWaiting ? 'nothing' : reading(), profiles: (session.isIn() ? [...profiles] : []).flatMap(([id, profile]) => profile.opens ? [{ id, name: profile.name, reading: readingOf(profile) }] : []),
       syncedAt, offline, ...(isNewer || isReplaced ? { needsUpdate: true as const } : {}), ...(told ? { notices: told } : {}), ...(fresh ? { news: fresh } : {}),
     }
   }
@@ -213,6 +216,8 @@ export async function openDoor(options: Options, { factory, fetch, around = this
     const there = await cloud.profiles(session.credentials()), ids = new Set(there.map(({ id }) => id)), kept = await keep.copies().catch(() => [])
     if (!session.isIn() || !isOwner()) return
     listed = true; isNewer = there.some(({ format }) => format > NEWEST_FORMAT)
+    await session.letInTo(there)
+    if (!session.isIn() || !isOwner()) return
     for (const id of new Set([...profiles.keys(), ...kept])) if (!ids.has(id)) { profiles.delete(id); await keep.drop(id).catch(() => undefined) }
     for (const profile of there) {
       const { id, sealedName } = profile, one = profiles.get(id) ?? { name: '', copy: createCopy({ profile: id, keep, cloud, credentials: session.credentials, now }), opens: false, failed: false }
@@ -294,7 +299,7 @@ export async function openDoor(options: Options, { factory, fetch, around = this
   let watched: unknown[] = []
   function isOneAtWork(): boolean { return !offline && watched.some(id => { const there = desk.missions.get(String(id))?.elsewhere; return there?.workingSince && !there.gone }) }
   const looks = createLooks({
-    look, leaveOff: cloud.leaveOff, isWaiting: () => !!session.identity() && !session.isIn(), awaited: () => Math.min(orders.pace() ?? Infinity, isOneAtWork() ? AT_WORK_MS : Infinity),
+    look, leaveOff: cloud.leaveOff, isWaiting: isToBeLetIn, awaited: () => Math.min(orders.pace() ?? Infinity, isOneAtWork() ? AT_WORK_MS : Infinity),
     shown: () => { void notices?.shown(); void notices?.bring() }, hidden: () => notices?.hidden(news.isUnseen), now, around,
   })
 
