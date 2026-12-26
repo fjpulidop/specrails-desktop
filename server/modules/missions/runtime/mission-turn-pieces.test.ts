@@ -468,6 +468,18 @@ describe('the messages of a turn', () => {
       expect([rows(), spent()]).toEqual(both)
     })
 
+    it('stopped: the time that it says counts from what they wrote, as the one they were watching', async () => {
+      core.script = (turn) => [says(turn, 'I will use red.')]
+      const turn = manager.sendMessage(mission, 'Pick a colour')
+      await waitFor(() => heard('agent_stream').length === 1)
+      const watched = manager.conversationLive(mission).startedAt!, began = core.journals.get(mission)!.find(({ event }) => event.type === 'turn.started')!.event.at
+      expect(Date.parse(watched)).toBeLessThan(Date.parse(began))
+      manager.abort(mission)
+      await turn
+      await waitFor(() => !manager.isBusy(mission))
+      expect(JSON.parse(listAgentMessages(db, mission).at(-1)!.content)).toMatchObject({ kind: 'turn-end', turnId: 't1', startedAt: watched })
+    })
+
     it('stopped after the next message had cut another one: the time that it says is its own', async () => {
       core.script = (turn) => [says(turn, 'I will use '), ...(turn === 't1' ? [says(turn, 'red.')] : [])]
       const turn = manager.sendMessage(mission, 'Pick a colour')
@@ -475,12 +487,14 @@ describe('the messages of a turn', () => {
       await later()
       await manager.sendMessage(mission, 'Not red', { deliveryMode: 'steer', interrupt: true, queueId: 'q-2' })
       await waitFor(() => heard('agent_stream').length === 3)
+      const watched = manager.conversationLive(mission).startedAt
       manager.abort(mission)
       await turn
       await waitFor(() => !manager.isBusy(mission))
       expect(rows().at(-1)).toEqual(['turn-end', 'stopped stopped'])
       const began = core.journals.get(mission)!.find(({ event }) => event.type === 'turn.started' && event.turnId === 't2')!.event.at
       expect(JSON.parse(listAgentMessages(db, mission).at(-1)!.content)).toMatchObject({ turnId: 't2', startedAt: began })
+      expect(watched).toBe(began)
     })
 
     it.each([

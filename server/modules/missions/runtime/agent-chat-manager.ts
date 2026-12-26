@@ -1794,6 +1794,7 @@ export class AgentChatManager {
           ? await this._coreSessions.prepareTurn(conversation, adapter, { capability: agentCapability, external, plugins, flow: flowTurn })
           : null
         if (coreContext && !flowTurn) missionCoreTurn = true
+        if (coreContext) coreContext.onNextTurn = (startedAt) => { if (this._turnStartedAt.has(conversationId)) this._turnStartedAt.set(conversationId, startedAt) }
         // Core only needs the static operator rules in its native cwd files.
         // Its updated system prompt places the same rules above the preferences.
         const cwdPrompt = coreContext && fileBasedMission ? operatorCore : operatorPrompt
@@ -2269,6 +2270,8 @@ export class AgentChatManager {
         // The Core turn id anchors this turn's sub-agents under the reply in every client.
         this._broadcast({ type: 'agent_done', conversationId, fullText: text, ...(messageId ? { messageId } : {}), ...(r.core && r.turnId ? { coreTurnId: r.turnId } : {}), timestamp: timestamp() })
       }
+      /** The time they watch counts from their message, and not from when the provider took it up: its end takes back no second of it. */
+      const watchedSince = (r: TurnOutcome): string => this._turnStartedAt.get(conversationId) ?? r.startedAt
       /** One that was cut: what it had said is kept, never auto-heal, never surface an error. False: nobody cut it, or it had ended by itself when they did. */
       const settledAsCut = (r: TurnOutcome): boolean => {
         const by = this._abortedTurns.get(conversationId)
@@ -2286,8 +2289,8 @@ export class AgentChatManager {
         if (r.errorCode === STOP_UNCONFIRMED) {
           // Core does not answer, or what it was told to stop goes on: when it says how it ended, that takes the place of this.
           this._cutOwnTurns.set(turnId, by)
-          this._failTurn(conversationId, turnId, { error: 'The agent did not answer when it was asked to stop. It may have gone on.' }, { startedAt: r.startedAt, end: { code: STOP_UNCONFIRMED, detail: null } })
-        } else this._postTurnEnd(conversationId, { turnId, status: 'stopped', code: CUT_CODES[by], startedAt: r.startedAt })
+          this._failTurn(conversationId, turnId, { error: 'The agent did not answer when it was asked to stop. It may have gone on.' }, { startedAt: watchedSince(r), end: { code: STOP_UNCONFIRMED, detail: null } })
+        } else this._postTurnEnd(conversationId, { turnId, status: 'stopped', code: CUT_CODES[by], startedAt: watchedSince(r) })
         record(r, 'aborted')
         return true
       }
@@ -2389,7 +2392,7 @@ export class AgentChatManager {
         // Only Core tells a program that is not there from one that does not start, and only since contract 6.1.
         const isMissing = end.code === 'not_started' && !failed.failure?.said && !await binaryOnPathAsync(adapter.binary)
         if (this._disposed) return
-        this._failTurn(conversationId, turnId, failed, { startedAt: r.startedAt, end: isMissing ? { code: 'not_installed', detail: null } : end })
+        this._failTurn(conversationId, turnId, failed, { startedAt: watchedSince(r), end: isMissing ? { code: 'not_installed', detail: null } : end })
       }
       if (r.spawnFailed) {
         await fail({ error: `Could not start ${adapter.binary}`, failure: { kind: 'not_started' } })
@@ -2450,7 +2453,7 @@ export class AgentChatManager {
       // real reason instead of silently doing nothing.
       persistSession(null)
       const lastWords = lastWordsOf(r)
-      this._failTurn(conversationId, turnId, { error: lastWords || 'The agent returned no output.' }, { startedAt: r.startedAt, end: { code: 'no_answer', detail: providerWords(lastWords) || null } })
+      this._failTurn(conversationId, turnId, { error: lastWords || 'The agent returned no output.' }, { startedAt: watchedSince(r), end: { code: 'no_answer', detail: providerWords(lastWords) || null } })
       record(r, 'failed')
     } finally {
       // A turn that did not settle cleanly may or may not have reached the session: the next one carries the whole snapshot.
