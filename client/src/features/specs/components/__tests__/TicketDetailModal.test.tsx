@@ -153,7 +153,7 @@ describe('TicketDetailModal', () => {
       const panel = screen.getByTestId('spec-panel-stub')
       expect(panel).toHaveAttribute('data-spec-id', '1')
       expect(panel).toHaveAttribute('data-heading', 'false')
-      expect(screen.getAllByTestId('spec-state-badge-1').length).toBeGreaterThan(0)
+      expect(screen.getAllByTestId('spec-state-badge-1')).toHaveLength(1)
       expect(screen.queryByTestId('ticket-status-select')).toBeNull()
       // What the old flow offered from here is gone: refine, addenda, the old lanes.
       expect(screen.queryByTestId('continue-editing')).toBeNull()

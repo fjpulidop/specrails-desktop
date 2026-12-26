@@ -24,7 +24,7 @@ import type { NotDelivered } from '../domain/delivery-answer'
 import { standingOf, type VerificationResult } from '../domain/verification'
 import { coreWorkspace, keepGiven, proofsNotAccepted, prove, verifiedCommands, verify, withProofs, type BuildEnv, type ProofInput, type ProofRefusal, type RunOptions } from './build-service'
 import { HarnessFailure } from './harness-failure'
-import { isSameContent, leaveApart, seeContent, type BuilderActs, type ContentSeen } from './left-apart'
+import { asItWasAt, isSameContent, leaveApart, seeContent, type BuilderActs, type ContentSeen } from './left-apart'
 import { readRailState } from './rail-supervisor'
 import { baseMovedSinceReview, criteriaSinceReview, hasReadLast, isUntold, leftByReadAhead, readAheadTold, reviewBeside, reviewSpec, type ReviewDeps } from './review-service'
 import { checkoutsInUse, readStoredVerification, storeVerification, type SpecWorkspace } from './spec-workspace'
@@ -50,8 +50,11 @@ export interface DeliverDeps {
   shared?: (record: SpecRecord) => SharedDelivery | undefined
   /** What this delivery says of its Spec, for whoever writes a shared pull request again later. */
   keepSummary?: (summary: string) => void
-  /** Why those words are not a yes that the person wrote in the mission that builds the Spec, after they were asked at that moment. Null: they are. Without it, the agent is believed when it says that they said yes. */
-  whyNotTheirs?: (words: string, askedAt: string) => string | null
+  /**
+   * Whether those words are a yes that the person wrote in the mission that builds the Spec, after they were asked at that moment. `no`: why they are not.
+   * `told`: when its agent had last told them something, before they wrote it. Without it, the agent is believed when it says that they said yes.
+   */
+  theirYes?: (words: string, askedAt: string) => { no?: string; told?: string }
   /** Whether the person wrote anything in that mission since then. */
   wroteSince?: (at: string) => boolean
   /** What is known of what its agent did: without it, whatever is written in the checkouts is the work. */
@@ -103,7 +106,8 @@ export interface DeliverOptions extends RunOptions {
  * Asks for the delivery. `byPerson` says the person asked for it themselves: with them
  * present, the agent's own request stops once everything passes and waits for their
  * word before anything is published; `personSaidYes` is the agent passing on that they gave it
- * when asked, which counts for the content they were asked about and with the words they wrote then.
+ * when asked, which counts with the words they wrote then, for the content they had in front: the one they were asked about,
+ * or what became of it since and was told to them before they wrote.
  * `acceptOpenFindings` is the person's word that
  * the work goes out with findings that still block, when the reviews ran out. `acceptFindings` is that word of whoever
  * is not in front of this computer: only for the findings they were shown, however the Spec is built. One that is not
@@ -123,10 +127,9 @@ async function goThrough(author: ChangeAuthor, env: BuildEnv, id: number, deps: 
   const mode = record.mode ?? 'live', { asked } = readStoredVerification(env.projectHome, id), resolving = readRailState(env, id)?.resolving
   // They pressed for its pull request to be put right, and that press is their yes: to one delivery, and while they say nothing else.
   const isPressed = !!resolving && !!record.delivery && resolving.at > record.delivery.deliveredAt && !deps.wroteSince?.(resolving.at)
-  if (options.personSaidYes && !isPressed && asked && deps.whyNotTheirs) {
-    const why = options.words ? deps.whyNotTheirs(options.words, asked.at) : 'Their yes comes with what they wrote: copy it in words, exactly as they wrote it.'
-    if (why) return refused('confirmation', why, { forPerson: true, why: 'not-a-yes' })
-  }
+  const yes = !options.personSaidYes || isPressed || !asked || !deps.theirYes ? undefined
+    : options.words ? deps.theirYes(options.words, asked.at) : { no: 'Their yes comes with what they wrote: copy it in words, exactly as they wrote it.' }
+  if (yes?.no) return refused('confirmation', yes.no, { forPerson: true, why: 'not-a-yes' })
 
   const leaveOut = (seen?: ContentSeen): void => {
     if (!deps.agent) return
@@ -135,6 +138,8 @@ async function goThrough(author: ChangeAuthor, env: BuildEnv, id: number, deps: 
   }
   // Trying what they were asked about writes in the checkout too.
   leaveOut(asked?.trees && { at: asked.at, trees: asked.trees })
+  /** What they had in front when they said yes, when its agent went on with it since they were asked and had told them by then. */
+  const inFront = yes?.told && asked?.trees ? asItWasAt(workspace, { at: asked.at, trees: asked.trees }, yes.told) : undefined
 
   const proofs = keepGiven(env, id, record, options.proofs ?? []), pending = pendingAmendments(record).map(item => item.id)
   if (pending.length) return refused('amendments', `${names(pending, 'is', 'are')} waiting for the person's answer.`, { why: 'amendments', refs: pending })
@@ -249,9 +254,10 @@ async function goThrough(author: ChangeAuthor, env: BuildEnv, id: number, deps: 
   if (more) return more
   record = loadSpec(env, id).record
 
-  // With the person present, opening a pull request is theirs to say, and their yes is about the content they were asked about.
-  const isSame = !!asked && (asked.candidateHash === verification.candidateHash || isSameContent(asked.trees, checked?.trees))
-  const isTheirs = mode !== 'live' || options.byPerson || isPressed || (options.personSaidYes && isSame) || options.acceptOpenFindings
+  // With the person present, opening a pull request is theirs to say, and their yes is about the content they had in front, with what they had been told of it.
+  const isSame = !!asked && (asked.candidateHash === verification.candidateHash || isSameContent(asked.trees, checked?.trees)), isAsSeen = isSame || isSameContent(inFront?.trees, checked?.trees)
+  const told = [...remarksOf(record), ...toFillIn(record)].map(({ id: one }) => one), leftUntold = !isSame && told.some(one => !asked?.told?.includes(one))
+  const isTheirs = mode !== 'live' || options.byPerson || isPressed || (options.personSaidYes && isAsSeen && !leftUntold) || options.acceptOpenFindings
   // From here on the work leaves this computer: only while the Spec is still its own.
   if (isTheirs) await env.ownership?.confirm({ spec: id })
   const candidateHash = await asChecked()
@@ -260,8 +266,9 @@ async function goThrough(author: ChangeAuthor, env: BuildEnv, id: number, deps: 
   const read = isReviewed ? record.reviews.at(-1) : undefined, round = read && read.candidateHash !== candidateHash ? { read: read.round } : undefined
   if (round || candidateHash !== verification.candidateHash) storeVerification(env.projectHome, id, { standing: { ...standingOf(verification), candidateHash, ...round } })
   if (!isTheirs) {
-    if (!isSame) storeVerification(env.projectHome, id, { asked: { candidateHash, at: new Date().toISOString(), ...(checked ? { trees: checked.trees } : {}) } })
-    return refused('confirmation', options.personSaidYes && asked ? 'Everything passes, but the work is not the one they were asked about: tell them what changed since, and ask again. Nothing is published yet.' : 'Everything passes and nothing is published yet. The person is here: delivering waits for their word.', { forPerson: true, remarks: remarksOf(record), toFillIn: toFillIn(record) })
+    storeVerification(env.projectHome, id, { asked: isSame ? { ...asked, told } : { candidateHash, at: new Date().toISOString(), ...(checked ? { trees: checked.trees } : {}), told } })
+    return refused('confirmation', options.personSaidYes && asked ? isAsSeen ? 'Everything passes, and the review of what changed left something that they have not been told: tell them, and ask again. Nothing is published yet.'
+      : 'Everything passes, but the work is not the one they were asked about: tell them what changed since, and ask again. Nothing is published yet.' : 'Everything passes and nothing is published yet. The person is here: delivering waits for their word.', { forPerson: true, remarks: remarksOf(record), toFillIn: toFillIn(record) })
   }
 
   // The delivery itself. Specrails commits and pushes; the agent never does.

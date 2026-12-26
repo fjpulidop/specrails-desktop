@@ -43,6 +43,8 @@ describe('readInboxSnapshot', () => {
     const read = readInboxSnapshot({ items: wire }).items
     expect(read.map((i) => i.kind)).toEqual(['stopped', 'amendment', 'intent', 'intent', 'chain', 'limit', 'mission', 'abandoned', 'start', 'abandoned', 'intent'])
     expect(read[0].stop).toEqual({ rule: 'budget', reason: 'Spent the Spec limit' })
+    const signedOut = { rule: 'noProgress', reason: 'It has no session.', code: 'signin' }
+    expect(readInboxSnapshot({ items: [{ ...wire[0], stop: signedOut }] }).items[0].stop).toEqual(signedOut)
     expect(read[1].amendment).toMatchObject({ criterionId: 'c2', text: 'Works offline' })
     expect(read.slice(2, 4).map((i) => i.intent)).toEqual([{ asks: 2 }, { asks: 0 }])
     expect(read[4].chain).toEqual({ id: 'ch1', name: 'Checkout', standing: 'held', heldReason: 'conflict', current: 4, done: 1, total: 3 })
