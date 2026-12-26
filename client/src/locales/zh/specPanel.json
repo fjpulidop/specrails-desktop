@@ -222,6 +222,10 @@
       "asks_one": "还有 1 个问题等你回答",
       "asks_other": "还有 {{count}} 个问题等你回答",
       "needsGit": "要构建它，这个项目需要一个 Git 仓库。请在项目设置中添加",
+      "noCommits": "{{names}} 中还没有任何提交，而构建要从一次提交开始。",
+      "leftOut": "空提交不包含文件夹里的文件：如果代理需要它们，请自行提交。",
+      "commit": "创建首个提交",
+      "commitEmpty": "创建空提交",
       "building": "这个任务正在构建 #{{id}}：先交付它，或让这个独自构建"
     },
     "limits": "上限…",
@@ -676,6 +680,7 @@
     "noRepository_other": "{{specs}} 没有说明在哪些仓库中构建。请在每个 Spec 中选择。",
     "noGitRepository": "此项目没有可用于构建的 Git 仓库。",
     "noCommits": "此项目的仓库还没有任何提交。请先提交一次，再重新构建。",
+    "noGitIdentity": "这台电脑上的 Git 还不知道你是谁。请在其中设置你的姓名和邮箱（user.name 和 user.email），然后重试。",
     "closedBeforeStart": "Specrails 在它开始之前就关闭了。",
     "cloudOffline": "没有与云端的连接，而这个项目需要它才能开始。请在恢复后再试。",
     "cloudNotReady": "这台电脑上的云端内容还不是最新。请稍后再试。",

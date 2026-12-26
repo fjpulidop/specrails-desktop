@@ -4,7 +4,7 @@ import { execFileSync } from 'child_process'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
-import { getProjectGitInfo, checkoutProjectBranch, parseWorktreePorcelain, compactCheckoutError } from './project-git'
+import { getProjectGitInfo, checkoutProjectBranch, parseWorktreePorcelain, compactCheckoutError, readWithoutCommits } from './project-git'
 import { registerGitRoutes } from './project-router-git'
 import type { ProjectRoutesDeps } from './project-router-helpers'
 import { listenOnLoopback } from './__fixtures__/loopback-test-server'
@@ -294,6 +294,33 @@ describe('git routes', () => {
       expect(again.status).toBe(409)
       expect(again.body.error).toBe('repository_has_commits')
       expect(execFileSync('git', ['rev-list', '--count', 'HEAD'], { cwd: dir, encoding: 'utf8' }).trim()).toBe('1')
+    })
+
+    it('is made in the repository that is named, in a project with several', async () => {
+      const dir = unbornRepo()
+      execFileSync('git', ['config', 'user.name', 'Ada'], { cwd: dir })
+      execFileSync('git', ['config', 'user.email', 'ada@example.com'], { cwd: dir })
+      const r = await req(makeApp(dir), 'POST', '/api/projects/p1/repositories/primary-p1/git/initial-commit', {})
+      expect([r.status, r.body.repositoryId]).toEqual([201, 'primary-p1'])
+      expect((await req(makeApp(dir), 'POST', '/api/projects/p1/repositories/other/git/initial-commit', {})).status).toBe(404)
+    })
+
+    it('is known to be missing, with whether there is something in the folder that it would leave out', async () => {
+      const dir = unbornRepo(), empty = path.join(scratch, 'empty')
+      execFileSync('git', ['init', '-q', '-b', 'main', empty])
+      expect([await readWithoutCommits(dir), await readWithoutCommits(empty)]).toEqual([{ hasFiles: true }, { hasFiles: false }])
+      execFileSync('git', ['-c', 'user.name=Ada', '-c', 'user.email=ada@example.com', 'commit', '-q', '--allow-empty', '-m', 'First'], { cwd: empty })
+      expect(await readWithoutCommits(empty)).toBeNull()
+      // Also once its branches are packed, on a commit and no branch, and in a checkout of it; and a folder outside Git is none.
+      execFileSync('git', ['pack-refs', '--all'], { cwd: empty })
+      expect(await readWithoutCommits(empty)).toBeNull()
+      execFileSync('git', ['checkout', '-q', '--detach'], { cwd: empty })
+      const beside = path.join(scratch, 'beside')
+      execFileSync('git', ['worktree', 'add', '-q', '-b', 'side', beside], { cwd: empty })
+      expect([await readWithoutCommits(empty), await readWithoutCommits(beside), await readWithoutCommits(scratch)]).toEqual([null, null, null])
+      // A branch that was started apart from the others has none yet, and the repository does.
+      execFileSync('git', ['checkout', '-q', '--orphan', 'apart'], { cwd: empty })
+      expect(await readWithoutCommits(empty)).toBeNull()
     })
 
     it('refuses with 409 when the repository already has commits', async () => {

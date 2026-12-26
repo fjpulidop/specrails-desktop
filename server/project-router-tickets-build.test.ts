@@ -113,6 +113,17 @@ afterEach(() => {
   fs.rmSync(tmpDir, { recursive: true, force: true }); fs.rmSync(home, { recursive: true, force: true })
 })
 
+describe('a repository nobody has committed to', () => {
+  const bareIn = async (id: number): Promise<unknown> => (await request(app).get(`${api}/tickets/${id}/build/state`)).body.noCommits
+  it('is said before anything is started in it, and no more once it has a commit', async () => {
+    const intent = await presentIntent({ by: 'agent', title: 'Export', criteria: [{ text: 'There is an Export button.' }] }), saved = await savedSpec()
+    const bare = [{ id: expect.any(String), name: expect.any(String), hasFiles: expect.any(Boolean) }]
+    expect([await bareIn(intent), await bareIn(saved)]).toEqual([bare, bare])
+    execFileSync('git', ['-c', 'user.name=Ada', '-c', 'user.email=ada@example.com', 'commit', '-q', '--allow-empty', '-m', 'First'], { cwd: tmpDir })
+    expect([await bareIn(intent), await bareIn(saved)]).toEqual([undefined, undefined])
+  })
+})
+
 describe('building a Spec', () => {
   it('starts when the person says so: a checkout, the Spec marked as being built, and the baseline measured behind', async () => {
     const id = await savedSpec()

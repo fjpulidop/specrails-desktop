@@ -71,7 +71,7 @@ interface ChainCardProps {
 export function ChainCard({ projectId, chain, onOpenSpec, conversationId, selectedSpecId, rails, undoable = false, className }: ChainCardProps) {
   const { t } = useTranslation('specPanel')
   const { t: tc } = useTranslation('cloudProfiles')
-  const { busy, run } = useSpecAction(), takeBack = useUndo(run)
+  const { busy, run } = useSpecAction(), takeBack = useUndo(run, conversationId)
   const changes = useChainChanges(projectId, chain, run)
   // Another computer builds it: nothing of it is changed from here.
   const elsewhere = useChainBuiltElsewhere(projectId, chain.id), seen = useLastSeen(elsewhere), left = useHasLeft()(elsewhere?.computer.id ?? '')

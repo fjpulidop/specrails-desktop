@@ -147,7 +147,9 @@ export function specAgreeOps(target: Target, views: AgreeViews) {
     const isOpen = op === 'undo' ? asRecord(body.record).state === 'intent' : rows(asRecord(body.chain).members).some(({ state }) => state === 'intent')
     const { t } = ctx.v2, keptIn = lines(body.keptIn), held = typeof body.held === 'string' ? body.held : ''
     const more: Row = { ...(keptIn.length ? { keptIn } : {}), ...(held ? { held } : {}) }
-    const meta: ResultMeta = { summary: [
+    // Where it is again: the conversation that only its building had opened is put away.
+    const mission = asRecord(op === 'undo' ? body.record : body.chain).conversationId
+    const meta: ResultMeta = { refs: { [op === 'undo' ? 'spec' : 'chain']: ref, ...(typeof mission === 'string' ? { mission: formatRef('mission', mission) } : {}) }, summary: [
       t(isOpen ? 'specs.summary.undone' : 'specs.summary.undone_start', { target: ref }),
       ...(keptIn.length ? [t('specs.summary.undone_kept', { places: keptIn.join(', ') })] : []), ...(held ? [t('specs.summary.undone_held', { name: said(held) })] : []),
     ].join(' ') }

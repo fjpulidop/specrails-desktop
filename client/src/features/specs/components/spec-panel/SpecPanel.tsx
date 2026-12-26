@@ -36,6 +36,7 @@ import type { CardSays } from '../../lib/intent-card'
 import { specApi, type AgreeNeeds } from '../../lib/spec-record-api'
 import { deliveryLinks, openMarks, personTasks, untouchedQuestions, type SpecStanding } from '../../lib/spec-record'
 import { IN_VIEW } from '../intent-card/card-parts'
+import { FixButton } from '../intent-card/CardGesture'
 import { SavedFolds } from '../intent-card/CardFolds'
 import { IntentCard } from '../intent-card/IntentCard'
 import { LeftOut } from '../intent-card/Unplaced'
@@ -57,6 +58,7 @@ import { CriteriaSection, DecisionsSection, DeliveryGapsSection, ReviewSection, 
 import { useCommandConsent } from './CommandsElsewhere'
 import { openConversation, startInConversation } from './spec-conversation'
 import { useSpecAction, useTellNeeds, useUndo } from './spec-actions'
+import { useCannotBuild } from './use-cannot-build'
 
 interface SpecPanelProps {
   projectId: string
@@ -94,7 +96,7 @@ export function SpecPanel({ projectId, specId, conversationId = null, heading = 
 function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, onLeave, turnRunning, undo, leads, className }: Pick<SpecPanelProps, 'projectId' | 'onLeave' | 'className'> & Required<Pick<SpecPanelProps, 'conversationId' | 'heading' | 'turnRunning' | 'undo' | 'leads'>> & { standing: SpecStanding; refresh: () => Promise<void> }) {
   const { t } = useTranslation('specPanel')
   const { record } = standing
-  const { busy, run } = useSpecAction(refresh), takeBack = useUndo(run)
+  const { busy, run } = useSpecAction(refresh), takeBack = useUndo(run, conversationId)
   const [launch, setLaunch] = useState<'launch' | 'relaunch' | 'rules' | null>(null)
   const [confirm, setConfirm] = useState<'discard' | 'stop' | 'take-back' | null>(null)
   const [reason, setReason] = useState('')
@@ -124,7 +126,7 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
   // Opening another conversation is offered only where the panel is not already in it.
   const started = (conversation: string): void => { if (conversation !== conversationId) openConversation(conversation) }
 
-  const consent = useCommandConsent(projectId, { spec: record.id }, refresh)
+  const consent = useCommandConsent(projectId, { spec: record.id }, refresh), cannotBuild = useCannotBuild(projectId, standing.noCommits ?? [], refresh)
   // Agreed on the card. With them, it goes on in its conversation; alone, in one of its own, and this one stays free.
   const agreed = useRef((went: Started | undefined): void => { void went })
   agreed.current = (went) => { if (went?.mode === 'live' && went.conversationId) started(went.conversationId) }
@@ -197,7 +199,7 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
               {!elsewhere && standing.undoable && undo && <UndoButton busy={busy} testId="spec-undo-agree" onClick={() => takeBack(() => specApi.undoAgree(projectId, record.id))} />}
             </p>
             <SpecProgressLine standing={standing} there={elsewhere} seen={seen} />
-            <Agreed record={record} />
+            <Agreed record={record} solved={record.notStarted?.code === 'repository_has_no_commits' && !standing.noCommits} />
           </div>
           {aside}
         </header>
@@ -254,14 +256,14 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
       {!elsewhere && record.state === 'saved' && (!chainOrder || chainOrder.kind === 'startsChain') && (
         <footer className={cn('flex flex-wrap items-center justify-end gap-2', leads ? IN_VIEW : 'border-t border-border pt-3')} data-testid="spec-panel-build">
           {/* What they pressed stays there, at work, until it is being built: nothing of it is asked again. */}
-          {!starting && <p className="mr-auto min-w-[12rem] flex-1 text-body text-muted-foreground">{chainOrder ? t('chain.startsChain', chainOrder) : t('build.prompt')}</p>}
-          {starting !== 'live' && <Button type="button" variant="outline" size="sm" disabled={busy !== null || !!starting} data-testid="spec-build-alone" onClick={() => setLaunch('launch')}>{starting ? <Loader2 className="mr-1.5 h-3 w-3 animate-spin" aria-hidden /> : <TrainTrack className="mr-1.5 h-3.5 w-3.5" aria-hidden />}{t('build.alone')}</Button>}
+          {!starting && <p className="mr-auto min-w-[12rem] flex-1 text-body text-muted-foreground" data-testid="spec-build-note">{cannotBuild ? cannotBuild.why : chainOrder ? t('chain.startsChain', chainOrder) : t('build.prompt')}{cannotBuild?.fix && <> <FixButton {...cannotBuild.fix} /></>}</p>}
+          {starting !== 'live' && <Button type="button" variant="outline" size="sm" disabled={busy !== null || !!starting || !!cannotBuild} data-testid="spec-build-alone" onClick={() => setLaunch('launch')}>{starting ? <Loader2 className="mr-1.5 h-3 w-3 animate-spin" aria-hidden /> : <TrainTrack className="mr-1.5 h-3.5 w-3.5" aria-hidden />}{t('build.alone')}</Button>}
           {starting === 'alone' ? null : leads ? (
-            <RunPrimaryButton primary={{ id: 'build-live', label: t('build.live'), kind: 'outward' }} disabled={busy !== null || !!starting} data-testid="spec-build-live" onClick={startLive} className={PRIMARY_ACTION}>
+            <RunPrimaryButton primary={{ id: 'build-live', label: t('build.live'), kind: 'outward' }} disabled={busy !== null || !!starting || !!cannotBuild} data-testid="spec-build-live" onClick={startLive} className={PRIMARY_ACTION}>
               {busy === 'live' || starting ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden /> : <Play className="h-3.5 w-3.5" aria-hidden />}{t('build.live')}
             </RunPrimaryButton>
           ) : (
-            <Button type="button" variant="outline" size="sm" disabled={busy !== null || !!starting} data-testid="spec-build-live" onClick={startLive}>
+            <Button type="button" variant="outline" size="sm" disabled={busy !== null || !!starting || !!cannotBuild} data-testid="spec-build-live" onClick={startLive}>
               {busy === 'live' || starting ? <Loader2 className="mr-1.5 h-3 w-3 animate-spin" aria-hidden /> : <Play className="mr-1.5 h-3.5 w-3.5" aria-hidden />}{t('build.live')}
             </Button>
           )}

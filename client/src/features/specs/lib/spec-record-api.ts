@@ -98,6 +98,8 @@ export const specApi = {
   /** The Spec a conversation is defining, has saved or is building; null when it has none. */
   ofConversation: (projectId: string, conversationId: string) => call<{ id: number; state: SpecState; summary: SpecSummary } | null>(projectId, `/conversations/${encodeURIComponent(conversationId)}/spec`),
   standing: (projectId: string, id: number) => call<SpecStanding>(projectId, `${ticket(id)}/build/state`),
+  /** The first commit of a repository that has none, with no files in it. */
+  firstCommit: (projectId: string, repositoryId: string) => call<{ sha: string }>(projectId, `/repositories/${encodeURIComponent(repositoryId)}/git/initial-commit`, 'POST'),
   summaries: async (projectId: string) => (await call<{ records: SpecSummary[] }>(projectId, '/spec-records')).records,
   /** `limitSpent`: a spending limit of the project or the app is used up, so the rails wait (its text). */
   rails: (projectId: string) => call<{ rails: RailRow[]; capacity: number; limitSpent?: string }>(projectId, '/spec-rails'),
