@@ -180,7 +180,7 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
                           {[t('autoCheck.passes', { count: member.autoCheck.pass }), ...(member.state === 'intent' && (member.autoCheck.state === 'needs-you' || member.autoCheck.state === 'failed') ? [t('chain.autoCheck.needsYou')] : []), ...SETTLED.flatMap((kind) => member.autoCheck!.settled[kind] ? [t(`autoCheck.count.${kind}`, { count: member.autoCheck!.settled[kind] })] : [])].join(' · ')}
                         </span>
                       )}
-                      {(stop || member.waitsFor !== undefined) && <span className="min-w-0 flex-1 truncate" data-testid="chain-member-line">{stop ? `${stop.headline}. ${stop.detail}` : t('chain.waitsFor', { id: member.waitsFor })}</span>}
+                      {(stop || member.asks || member.waitsFor !== undefined) && <span className="min-w-0 flex-1 truncate" data-testid="chain-member-line">{stop ? `${stop.headline}. ${stop.detail}` : member.asks ? t('card.state.asks', { count: member.asks }) : t('chain.waitsFor', { id: member.waitsFor })}</span>}
                     </>}
                   </span>
                 </button>
