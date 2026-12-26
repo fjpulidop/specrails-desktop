@@ -77,7 +77,9 @@
     "refused.version.no-criteria-then": "specPanel:history.refused.no-criteria-then",
     "refused.version.changed-since": "specPanel:history.refused.changed-since",
     "refused.version.being-built": "specPanel:history.refused.being-built",
-    "refused.version.person-only": "specPanel:history.refused.person-only"
+    "refused.version.person-only": "specPanel:history.refused.person-only",
+    "offer.filled_in": "specPanel:tasks.fillIn.action",
+    "summary.to_fill_in": "specPanel:merge.toFillIn"
   },
   "cloud": {
     "error.not_compared": "cloudProfiles:errors.not_compared",

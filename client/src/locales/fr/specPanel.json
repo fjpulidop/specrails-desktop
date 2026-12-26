@@ -56,7 +56,8 @@
       "findings": "Les revues sont épuisées, avec des constats bloquants",
       "stopped": "La Spec s’est arrêtée",
       "abandoned": "Plus personne ne la construit : vous pouvez continuer ici",
-      "redeliver": "Du travail depuis la livraison attend d’être publié"
+      "redeliver": "Du travail depuis la livraison attend d’être publié",
+      "fill-in": "Il manque quelque chose que personne d’autre ne peut donner"
     }
   },
   "intent": {
@@ -387,13 +388,28 @@
     "approved": "Approuvée.",
     "notApproved": "Non approuvée.",
     "blocking": "Bloquant",
+    "withHarm": "Bloquant : {{harm}}",
+    "harm": {
+      "money": "quelqu’un paierait ou encaisserait un mauvais montant",
+      "twice": "quelque chose se produirait deux fois",
+      "lost": "quelque chose serait perdu",
+      "shown": "quelqu’un verrait ce qui n’est pas à lui",
+      "stuck": "quelqu’un resterait sans issue",
+      "invented": "on y lit quelque chose d’inventé sur le monde réel"
+    },
     "note": "Note",
+    "quick": "se corrige en une minute",
+    "left": "Laissé tel quel : {{reason}}",
     "closed_one": "{{count}} constat réglé",
     "closed_other": "{{count}} constats réglés"
   },
   "decisions": {
     "heading": "Décisions et amendements",
     "outsideSpec": "correction hors de la Spec",
+    "replaces": "à la place de {{ids}}",
+    "replacedBy": "remplacée par {{id}}",
+    "empty": "encore vide : à vous de le remplir",
+    "filledIn": "rempli",
     "by": {
       "agent": "l’agent",
       "person": "vous"
@@ -558,6 +574,10 @@
       "ready": "Il y a du travail postérieur à la livraison qui n’en fait pas encore partie.",
       "detail": "Livrer à nouveau le vérifie, fait relire la nouveauté par la revue et l’ajoute à ce qui a été livré.",
       "action": "Livrer à nouveau"
+    },
+    "fillIn": {
+      "action": "C’est rempli",
+      "detail": "Personne d’autre que vous ne peut le donner. Dites à son agent ce que c’est, ou renseignez-le vous-même, avant que quelqu’un d’autre ne le voie."
     }
   },
   "deliver": {
@@ -572,7 +592,9 @@
       "checks-fail": "Quelque chose échoue à cause de ce changement. La dernière vérification dit quoi.",
       "cannot-run": "Les vérifications n’ont pas pu être lancées : il manque quelque chose sur cet ordinateur. La dernière vérification dit quoi.",
       "not-finished": "Les vérifications ne sont pas allées au bout.",
-      "changed-meanwhile": "Le travail a changé pendant les vérifications. Livrez-la à nouveau quand plus personne n’y écrit."
+      "changed-meanwhile": "Le travail a changé pendant les vérifications. Livrez-la à nouveau quand plus personne n’y écrit.",
+      "remarks_one": "La revue approuve. {{refs}} se corrige en une minute : son agent le fait avant de livrer.",
+      "remarks_other": "La revue approuve. {{refs}} se corrigent en une minute : son agent le fait avant de livrer."
     }
   },
   "delivery": {
@@ -855,7 +877,8 @@
     "closed": "{{prs}} a été fermée sans être fusionnée",
     "closedDetail": "Le travail n’est pas entré. Dans quelques minutes, ses Specs s’arrêtent : vous pourrez ensuite les relancer (une nouvelle pull request) ou les abandonner.",
     "foreign": "{{prs}} n’est pas de ce projet",
-    "foreignDetail": "Son adresse est venue avec la Spec, et la pull request n’appartient à aucun dépôt de ce projet. Specrails ne la lit pas, ne la fusionne pas et ne la ferme pas. Si elle a sa place ici, ajoutez son dépôt au projet."
+    "foreignDetail": "Son adresse est venue avec la Spec, et la pull request n’appartient à aucun dépôt de ce projet. Specrails ne la lit pas, ne la fusionne pas et ne la ferme pas. Si elle a sa place ici, ajoutez son dépôt au projet.",
+    "toFillIn": "Encore vide, à remplir avant la publication :"
   },
   "repositories": {
     "label": "Dépôts",

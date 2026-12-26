@@ -131,8 +131,16 @@ export interface SpecDecision {
   otherwise?: { text: string } & ChoiceChanges
   /** The person wanted something else: `text` says it, and this is what the agent had decided. */
   turned?: { text: string; reason: string; at: string; said?: Said } & ChoiceDid
-  /** The person asked for it in these words, before anybody had decided it. */
+  /** The person asked for it in these words. */
   said?: Said
+  /** The earlier ones it takes the place of. */
+  replaces?: string[]
+  /** The decision, or the amendment, that took its place: it stays written, and nobody follows it any more. */
+  replacedBy?: string
+  /** It leaves empty something of the real world that others will see and only the person can give (an address, a price, a legal text): it is filled in before the work is published. */
+  beforePublishing?: true
+  /** The person says that it is filled in. */
+  filledIn?: { at: string }
 }
 /** Whether what a decision says is what the person asked for: turned over by them, or asked for in their words. */
 export const isAskedByThem = (decision: SpecDecision): boolean => decision.turned !== undefined || (decision.defining === true && decision.by === 'person')
@@ -145,7 +153,7 @@ export interface SpecFound {
   /** How it works today. */
   today?: string
   reuse?: string[]
-  /** Commands that were seen to work. */
+  /** The project's own commands, as its files name them: nobody runs anything while it is defined. */
   commands?: string[]
   /** What was looked at and ruled out. */
   discarded?: string[]
@@ -194,6 +202,8 @@ export interface SpecAmendment {
   shown?: string
   /** The person asked for it in these words. */
   said?: Said
+  /** The decisions that do not hold with it: they are replaced when it applies. */
+  replaces?: string[]
 }
 
 export interface ProofCommand { repositoryId: string; command: string; args: string[]; cwd?: string }
@@ -213,6 +223,9 @@ interface SpecProof {
 }
 
 export type FindingAbout = 'criterion' | 'constraint' | 'out-of-scope' | 'proof' | 'amendment' | 'defect'
+/** What whoever uses the work would suffer: they pay or are paid wrong, something is done twice, what they had is lost, somebody sees what is not theirs, there is no way out, or they are told something of the real world that nobody gave. */
+export const HARMS = ['money', 'twice', 'lost', 'shown', 'stuck', 'invented'] as const
+export type Harm = typeof HARMS[number]
 export interface ReviewFinding {
   id: string
   blocking: boolean
@@ -222,6 +235,12 @@ export interface ReviewFinding {
   text: string
   file?: string
   line?: number
+  /** It blocks for this, whatever it is about. */
+  harm?: Harm
+  /** It takes a minute, and nothing about it is the person's to decide. */
+  quick?: true
+  /** Why whoever builds it left it as it is. */
+  left?: string
   state: 'open' | 'closed'
   openedIn: number
   closedIn?: number
@@ -894,20 +913,54 @@ function requireSaved(record: SpecRecord): void {
   if (record.state === 'closed' || record.state === 'discarded') refuse('invalid-state', `The Spec is ${record.state}.`)
 }
 
-export function recordDecision(record: SpecRecord, input: { text: string; reason: string; by: SpecActor; criteria?: string[]; outsideSpec?: boolean }, now: string): { record: SpecRecord; decision: SpecDecision } {
+/** The decisions that hold: one that was replaced stays written, for whoever asks what became of it. */
+export const decisionsInForce = <T extends Pick<SpecDecision, 'replacedBy'>>(record: { decisions: readonly T[] }): T[] => record.decisions.filter(item => !item.replacedBy)
+/** What was left empty because only the person can give it, and is still to be filled in before anybody sees it. */
+export const toFillIn = <T extends Pick<SpecDecision, 'replacedBy' | 'beforePublishing' | 'filledIn'>>(record: { decisions: readonly T[] }): T[] => decisionsInForce(record).filter(item => item.beforePublishing && !item.filledIn)
+/** The person says that one of them is filled in, or that it is not after all. */
+export function fillIn(record: SpecRecord, id: string, isFilled: boolean, now: string): SpecRecord {
+  if (!decisionsInForce(record).some(item => item.id === id && item.beforePublishing)) refuse('unknown-decision', `Nothing was left to fill in under ${id}.`)
+  return touch(record, now, { decisions: record.decisions.map(({ filledIn: was, ...item }) => item.id !== id ? { ...item, ...(was ? { filledIn: was } : {}) } : { ...item, ...(isFilled ? { filledIn: was ?? { at: now } } : {}) }) })
+}
+
+/**
+ * The earlier decisions that something new takes the place of. `theirs`: the person says so, or will before it applies. Without
+ * them, what they settled themselves is not touched, nor what they agreed to while they are present to be asked.
+ */
+function replacing(record: SpecRecord, ids: readonly string[] | undefined, theirs: boolean): string[] {
+  return [...new Set(ids ?? [])].map(id => {
+    const earlier = record.decisions.find(item => item.id === id)
+    if (!earlier) refuse('unknown-decision', `There is no decision ${id}.`)
+    if (earlier.replacedBy) refuse('invalid-state', `${id} was already replaced by ${earlier.replacedBy}: name the one that holds.`)
+    if (!theirs && (earlier.by === 'person' || earlier.turned)) refuse('person-only', `${id} is the person's own: it changes only with what they write. Keep to it.`)
+    if (!theirs && earlier.defining && (record.mode ?? 'live') === 'live') refuse('person-only', `The person agreed to ${id}, and is here: ask them, and send it with what they answer in words.`)
+    return id
+  })
+}
+const replaced = (decisions: readonly SpecDecision[], ids: readonly string[], by: string): SpecDecision[] => decisions.map(item => ids.includes(item.id) && !item.replacedBy ? { ...item, replacedBy: by } : item)
+/** A decision that is already written takes the place of these too. */
+export function replaceDecisions(record: SpecRecord, by: string, ids: readonly string[], theirs: boolean, now: string): SpecRecord {
+  const more = replacing(record, ids.filter(id => record.decisions.find(item => item.id === id)?.replacedBy !== by), theirs)
+  if (!more.length) return record
+  return touch(record, now, { decisions: replaced(record.decisions, more, by).map(item => item.id === by ? { ...item, replaces: [...item.replaces ?? [], ...more] } : item) })
+}
+
+export interface DecisionGiven { text: string; reason: string; by: SpecActor; criteria?: string[]; outsideSpec?: boolean; replaces?: string[]; beforePublishing?: boolean; said?: Said }
+export function recordDecision(record: SpecRecord, input: DecisionGiven, now: string): { record: SpecRecord; decision: SpecDecision } {
   requireSaved(record)
   const text = clean(input.text, SPEC_LIMITS.text, 'The decision'), reason = clean(input.reason, SPEC_LIMITS.reason, 'The reason')
   if (!text) refuse('missing-field', 'A decision needs to say what was decided.')
   if (!reason) refuse('reason-required', 'A decision needs its reason.')
   if (record.decisions.length >= SPEC_LIMITS.decisions) refuse('too-many', 'This Spec has too many decisions.')
   for (const id of input.criteria ?? []) if (!criterionOf(record, id)) refuse('unknown-criterion', `There is no criterion ${id}`)
-  const issued = nextId(record, 'D')
-  const decision: SpecDecision = { id: issued.id, text, reason, at: now, by: input.by, ...(input.criteria?.length ? { criteria: [...new Set(input.criteria)] } : {}), ...(input.outsideSpec ? { outsideSpec: true } : {}) }
-  return { decision, record: touch(record, now, { counters: issued.counters, decisions: [...record.decisions, decision] }) }
+  const issued = nextId(record, 'D'), replaces = replacing(record, input.replaces, input.by === 'person')
+  const decision: SpecDecision = { id: issued.id, text, reason, at: now, by: input.by, ...(input.criteria?.length ? { criteria: [...new Set(input.criteria)] } : {}), ...(input.outsideSpec ? { outsideSpec: true } : {}),
+    ...(replaces.length ? { replaces } : {}), ...(input.said ? { said: input.said } : {}), ...(input.beforePublishing ? { beforePublishing: true } : {}) }
+  return { decision, record: touch(record, now, { counters: issued.counters, decisions: [...replaced(record.decisions, replaces, decision.id), decision] }) }
 }
 
-function applyAmendment(record: SpecRecord, amendment: SpecAmendment): SpecRecord {
-  const shown = amendment.shown ? { shown: amendment.shown } : {}
+function applyAmendment(before: SpecRecord, amendment: SpecAmendment): SpecRecord {
+  const shown = amendment.shown ? { shown: amendment.shown } : {}, record = amendment.replaces ? { ...before, decisions: replaced(before.decisions, amendment.replaces, amendment.id) } : before
   if (amendment.change === 'added') return { ...record, criteria: [...record.criteria, { id: amendment.criterionId, text: amendment.after!, kind: amendment.kind ?? 'checkable', accepted: true, proposedBy: amendment.by, ...shown }] }
   if (amendment.change === 'changed') return { ...record, criteria: record.criteria.map(criterion => criterion.id === amendment.criterionId ? { ...criterion, text: amendment.after!, ...(amendment.kind ? { kind: amendment.kind } : {}), ...shown } : criterion),
     // A proof showed the old wording: it has to be shown again.
@@ -919,7 +972,7 @@ function applyAmendment(record: SpecRecord, amendment: SpecAmendment): SpecRecor
  * Adds, changes or retires a criterion of a saved Spec. An agent working with the
  * person present only asks (`pending`); alone, or when the person does it, it applies at once.
  */
-export function amend(record: SpecRecord, input: { change: AmendmentChange; criterionId?: string; text?: string; kind?: CriterionKind; shown?: string; reason: string; by: SpecActor; said?: Said }, mode: SpecMode, now: string): { record: SpecRecord; amendment: SpecAmendment } {
+export function amend(record: SpecRecord, input: { change: AmendmentChange; criterionId?: string; text?: string; kind?: CriterionKind; shown?: string; reason: string; by: SpecActor; said?: Said; replaces?: string[] }, mode: SpecMode, now: string): { record: SpecRecord; amendment: SpecAmendment } {
   requireSaved(record)
   const reason = clean(input.reason, SPEC_LIMITS.reason, 'The reason')
   if (!reason) refuse('reason-required', 'An amendment needs its reason.')
@@ -941,9 +994,9 @@ export function amend(record: SpecRecord, input: { change: AmendmentChange; crit
     if (input.change === 'retired' && activeCriteria(record).length - pendingRetirements <= 1) refuse('last-criterion', 'A Spec keeps at least one criterion: this is the last one.')
   }
   const issued = nextId(next, 'A')
-  const applies = input.by === 'person' || mode === 'alone'
+  const applies = input.by === 'person' || mode === 'alone', replaces = replacing(record, input.replaces, input.by === 'person' || !applies)
   const amendment: SpecAmendment = { id: issued.id, change: input.change, criterionId, ...(current ? { before: current.text } : {}), ...(input.change !== 'retired' ? { after: text } : {}),
-    ...(input.kind ? { kind: input.kind } : {}), ...(shown ? { shown } : {}), reason, at: now, by: input.by, state: applies ? 'applied' : 'pending', ...(applies ? { decidedAt: now } : {}), ...(input.said ? { said: input.said } : {}) }
+    ...(input.kind ? { kind: input.kind } : {}), ...(shown ? { shown } : {}), reason, at: now, by: input.by, state: applies ? 'applied' : 'pending', ...(applies ? { decidedAt: now } : {}), ...(input.said ? { said: input.said } : {}), ...(replaces.length ? { replaces } : {}) }
   next = { ...next, counters: issued.counters, amendments: [...next.amendments, amendment] }
   return { amendment, record: touch(applies ? applyAmendment(next, amendment) : next, now, {}) }
 }
@@ -1003,13 +1056,24 @@ export function undeliveredChanges(record: Pick<SpecRecord, 'state' | 'delivery'
   return record.state === 'delivered' && !!candidateHash && !!record.delivery?.candidateHash && candidateHash !== record.delivery.candidateHash
 }
 export function openFindings(record: Pick<SpecRecord, 'findings'>, blockingOnly = false): ReviewFinding[] { return record.findings.filter(finding => finding.state === 'open' && (!blockingOnly || finding.blocking)) }
+/** Whoever builds it leaves these as they are, each with why. What blocks is not theirs to leave. */
+export function leaveFindings(record: SpecRecord, left: ReadonlyArray<{ id: string; reason: string }>, now: string): SpecRecord {
+  const why = new Map(left.map(({ id, reason }) => {
+    const finding = record.findings.find(item => item.id === id), said = clean(reason, SPEC_LIMITS.reason, 'The reason')
+    if (!finding) refuse('unknown-finding', `There is no finding ${id}`)
+    if (finding.state === 'open' && finding.blocking) refuse('invalid-state', `${id} blocks: it is put right, not left.`)
+    if (!said) refuse('reason-required', `Leaving ${id} as it is needs its reason.`)
+    return [id, said]
+  }))
+  return why.size ? touch(record, now, { findings: record.findings.map(item => item.state === 'open' && why.has(item.id) ? { ...item, left: why.get(item.id)! } : item) }) : record
+}
 
 export interface ReviewInput {
   kind: 'full' | 'check'
   candidateHash: string
   summary: string
   reviewer?: string
-  findings: Array<{ blocking: boolean; about: FindingAbout; ref?: string; text: string; file?: string; line?: number }>
+  findings: Array<{ blocking: boolean; about: FindingAbout; ref?: string; text: string; file?: string; line?: number; harm?: Harm; quick?: boolean }>
   /** Earlier findings this round found resolved. */
   closed?: string[]
 }
@@ -1026,8 +1090,8 @@ export function applyReview(record: SpecRecord, input: ReviewInput, now: string)
     if (!text) continue
     const issued = nextId(next, 'R')
     next = { ...next, counters: issued.counters }
-    findings = [...findings, { id: issued.id, blocking: entry.blocking === true, about: entry.about, ...(entry.ref ? { ref: clean(entry.ref, 64, 'The reference') } : {}), text,
-      ...(entry.file ? { file: clean(entry.file, 1024, 'The file') } : {}), ...(Number.isInteger(entry.line) && entry.line! > 0 ? { line: entry.line } : {}), state: 'open', openedIn: number }]
+    findings = [...findings, { id: issued.id, blocking: entry.blocking === true || !!entry.harm, about: entry.about, ...(entry.ref ? { ref: clean(entry.ref, 64, 'The reference') } : {}), text,
+      ...(entry.file ? { file: clean(entry.file, 1024, 'The file') } : {}), ...(Number.isInteger(entry.line) && entry.line! > 0 ? { line: entry.line } : {}), ...(entry.harm ? { harm: entry.harm } : {}), ...(entry.quick ? { quick: true } : {}), state: 'open', openedIn: number }]
   }
   const round: ReviewRound = { round: number, kind: input.kind, at: now, candidateHash: input.candidateHash, approved: !findings.some(finding => finding.state === 'open' && finding.blocking),
     summary: clean(input.summary, SPEC_LIMITS.text, 'The summary'), ...(input.reviewer ? { reviewer: clean(input.reviewer, 200, 'The reviewer') } : {}) }

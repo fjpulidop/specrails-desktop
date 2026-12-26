@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { defineIntent } from './intent-card'
 import { deliveryTitle, renderDeliverySummary, type DeliveryFacts } from './spec-delivery'
-import { newIntent, type SpecRecord } from './spec-record'
+import { amend, leaveFindings, newIntent, recordDecision, type SpecRecord } from './spec-record'
 
 const AT = '2026-12-20T10:00:00.000Z'
 const facts = (given: Partial<DeliveryFacts> = {}): DeliveryFacts => ({ preexisting: [], flaky: [], installed: [], withOpenFindings: false, unreviewedChanges: false, changedRules: [], ...given })
@@ -39,6 +39,19 @@ describe('what a delivery says about itself', () => {
     expect(text).toContain('- **A1** (person) C2: "The orders go" → "The orders stay, without a name". The law asks for them')
     expect(text).toContain('### Review notes\n\n- **R1** (C2) It does not look at the invoice. — `src/account.test.ts:12`')
     expect(text).not.toContain('The dialog cannot be closed.')
+  })
+
+  it('says first what is still to be filled in, and of two decisions that say the opposite only the one that holds', () => {
+    let now = recordDecision({ ...record, state: 'building', mode: 'alone' }, { text: 'The confirmation leaves the address to write to empty (config/mail.json)', reason: 'Only they know it', by: 'agent', beforePublishing: true }, AT).record
+    now = recordDecision(now, { text: 'After a day', reason: 'They may regret it', by: 'agent', replaces: ['D1'] }, AT).record
+    now = amend(now, { change: 'retired', criterionId: 'C3', reason: 'There is no notice', by: 'agent', replaces: ['D3'] }, 'alone', AT).record
+    const text = renderDeliverySummary(leaveFindings(now, [{ id: 'R1', reason: 'There are no invoices yet.' }], AT), facts())
+    expect(text).toContain('They delete it themselves.\n\n### To fill in before it is published\n\n- **D2** The confirmation leaves the address to write to empty (config/mail.json)\n')
+    expect(text).toContain('retired C3: "The notice reads well". There is no notice _(in place of D3, "After a day")_')
+    expect(text).toContain('It does not look at the invoice. — `src/account.test.ts:12` _Left as it is: There are no invoices yet._')
+    expect(text).not.toContain('At once')
+    expect(renderDeliverySummary(recordDecision({ ...record, state: 'building', mode: 'alone' }, { text: 'After a day', reason: 'They may regret it', by: 'agent', replaces: ['D1'] }, AT).record, facts()))
+      .toContain('### Decisions\n\n- **D2** After a day. They may regret it _(in place of D1, "At once")_\n')
   })
 
   it('leaves out what was said and seen on the way: the words of the person, what was read of the project and what they were warned of', () => {

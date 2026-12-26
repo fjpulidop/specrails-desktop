@@ -3,7 +3,7 @@
  * for all, and what was decided while the ones before were built is what this one finds.
  */
 import { chainOfSpec } from '../../specs/domain/spec-chain'
-import type { SpecRecord } from '../../specs/domain/spec-record'
+import { decisionsInForce, type SpecRecord } from '../../specs/domain/spec-record'
 import { listSpecChains, readSpecRecord } from '../../specs/runtime/spec-record-store'
 import { onBoard } from '../../specs/runtime/spec-records'
 import type { BuildEnv } from './build-service'
@@ -18,7 +18,7 @@ export function settledInPlan(env: Pick<BuildEnv, 'projectHome' | 'ticketStorePa
   const own = chain.specs.indexOf(id), here = onBoard(env)
   const linesOf = (record: SpecRecord, isBefore: boolean): string[] => [
     ...record.openQuestions.filter(item => item.answer).map(item => `${item.question} ${item.answer}`),
-    ...record.decisions.filter(item => !item.outsideSpec && (item.defining || isBefore)).map(item => item.text),
+    ...decisionsInForce(record).filter(item => !item.outsideSpec && (item.defining || isBefore)).map(item => item.text),
   ].map(line => `#${record.id} ${line}`.slice(0, LINE))
   return chain.specs.flatMap((other, index) => {
     const record = other === id ? undefined : readSpecRecord(env.projectHome, other)

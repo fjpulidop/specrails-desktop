@@ -40,7 +40,11 @@ readable `spec.md` written on every change.
 - [`domain/spec-record.ts`](domain/spec-record.ts) is the contract, pure: an Intent
   becomes a Spec when the person saves it; from then on its criteria (`C1`…) change
   only through amendments (`A1`…). Decisions (`D1`…), proofs, review findings (`R1`…)
-  and the rules of a rail are added to it. Identifiers are never reused. A refused
+  and the rules of a rail are added to it. Identifiers are never reused. A decision taken while building can
+  take the place of earlier ones (`replaces`, `replacedBy`): the old one stays, shown as replaced, and everything
+  that says what the Spec holds reads `decisionsInForce`. One of the person's gives way only to their own words. What only they can give (an address, a price, a
+  legal text) is left empty by a decision marked `beforePublishing`, and `toFillIn` lists it until they say it is filled in
+  or another decision replaces it. A refused
   change throws a `SpecRecordError` whose code a tool hands back as the reason.
 - [`domain/intent-card.ts`](domain/intent-card.ts) is the Intent as the person agrees
   to it, pure too, on top of the record: questions with options and what each one

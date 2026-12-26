@@ -8,7 +8,7 @@
  * Pure domain.
  */
 import type { SpecIntent } from './intent'
-import { activeCriteria, type CriterionKind, type SpecRecord } from './spec-record'
+import { activeCriteria, type CriterionKind, type SpecDecision, type SpecRecord } from './spec-record'
 
 /** What a Spec says at one moment. `description`: only of a card that has no record. */
 export interface SpecDefinition {
@@ -88,9 +88,15 @@ function told(definition: Record<string, unknown>): SpecDefinition {
   return { title: '', ...Object.fromEntries(DEFINITION_FIELDS.flatMap(field => definition[field] === undefined ? [] : [[field, definition[field]]])) }
 }
 
+/** What was agreed to while it was defined, or what took its place since. */
+function agreedNow(decisions: readonly SpecDecision[]): SpecDecision[] {
+  const agreed = new Set(decisions.filter(item => item.defining).map(item => item.id))
+  for (const { id, replaces } of decisions) if (replaces?.some(earlier => agreed.has(earlier))) agreed.add(id)
+  return decisions.filter(item => agreed.has(item.id) && !item.replacedBy)
+}
 /** What a Spec says: its record when it has one, and what only its card has. */
 export function definitionOf(card: object, record?: object): SpecDefinition {
-  const on = card as Card, spec = record as Partial<SpecRecord> | undefined, decided = Array.isArray(spec?.decisions) ? spec.decisions.filter(({ defining }) => defining) : undefined
+  const on = card as Card, spec = record as Partial<SpecRecord> | undefined, decided = Array.isArray(spec?.decisions) ? agreedNow(spec.decisions) : undefined
   const mine = spec ? {
     title: words(spec.title) ?? '', problem: words(spec.problem), outcome: words(spec.outcome),
     criteria: Array.isArray(spec.criteria) && spec.criteria.length ? activeCriteria({ criteria: spec.criteria }).map(({ id, text, kind, shown }) => ({ id, text, kind, ...(shown ? { shown } : {}) })) : undefined,

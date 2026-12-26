@@ -15,7 +15,8 @@ Specrails' own and not the agent's, and the tools the agent calls to reach them.
   ([runtime/plan-auto-check-runs.ts](runtime/plan-auto-check-runs.ts)) and is shown with the chain.
 - [runtime/build-service.ts](runtime/build-service.ts): what the agent asks for while
   it builds. `specState` (the Spec and what stands between it and a delivery),
-  `decide`, `amendByAgent` (all that one message asks for, or none of it), `prove` (proofs are
+  `decide` (one can take the place of earlier ones, and say that something only the person can give
+  stays empty: `markFilledIn` is theirs), `leaveRemarks`, `amendByAgent` (all that one message asks for, or none of it), `prove` (proofs are
   run first, a command once however many criteria it shows; one that does not pass is not
   registered) and `verify`, which can register in its own run
   the proofs it is given. What it is given and does not pass is kept (`keepGiven`) and runs with the
@@ -27,20 +28,26 @@ Specrails' own and not the agent's, and the tools the agent calls to reach them.
   building a Spec or a chain would use, for the person to read before launching it, and accepting them.
 - [domain/reviewer.ts](domain/reviewer.ts): the independent review. Pure: what the
   reviewer is told (the Spec as agreed and as amended, the work, the tests that
-  existed and were touched, the verification) and how its answer is read. One full
-  review, then rounds that only check: a new finding then counts only when it names
-  a file that changed since, or a criterion that was added or changed since. An amendment never blocks.
+  existed and were touched, the verification) and how its answer is read. Two things block: what whoever
+  uses the work would suffer (`HARMS`: money, something done twice, data lost or shown to whom it must not, no way
+  out, something of the real world made up), whatever criterion it touches or none, and a Spec that is not met.
+  Everything else is a remark, and `quick` marks the ones that whoever built it puts right in minutes without asking.
+  One full review, then rounds that only check, and read only what changed since: a new finding then counts only when it names
+  a file that changed since, or a criterion that was added, changed or shown for the first time since. An amendment never blocks.
 - [runtime/agent-run.ts](runtime/agent-run.ts): one agent, one task, one answer. A Core
   session of its own, opened, given a single prompt, awaited and closed. Read-only
   the way each driver allows: only the reading tools where tools can be filtered, a
   read-only sandbox otherwise; never sub-agents or connectors.
 - [runtime/review-service.ts](runtime/review-service.ts): runs the review that comes
   next and writes its findings into the Spec. The diff is handed over as a file in
-  the Spec's folder, and in the reviewer's first message while it is short, so the
-  reviewer needs no shell. An answer that is not the JSON asked for is asked for once
+  the Spec's folder, and in the reviewer's first message while it is short, with every line
+  of the short files it changes and the whole of each function it touches in the long ones: what
+  is wrong is often right beside the change. So the reviewer needs no shell and opens little
+  else. An answer that is not the JSON asked for is asked for once
   more, and then it is Specrails that failed. `reviewBeside` reads while the machine verifies
   that same content: nothing of it is written until the verification says that everything
-  passed, and it is dropped when something did not or the content changed.
+  passed, and it is dropped when something did not or the content changed. `reviewAhead` reads before that, while
+  whoever built the work still tries it (below).
 - [runtime/deliver-service.ts](runtime/deliver-service.ts): the gate. In order: every
   criterion has its proof, the content passes verification, an independent review
   approves it, and only then the commit, the push and a draft pull request whose
@@ -51,6 +58,8 @@ Specrails' own and not the agent's, and the tools the agent calls to reach them.
   publishing: their yes counts for the content they were asked about, and only with what they wrote
   after being asked. What the Spec came to ask for while all this ran stops it too: nothing shows it
   and nobody reviewed it. So does anything written in a checkout meanwhile: only what was checked goes out.
+  Remarks that take a minute stop it once too (`remarks`), when nobody is there to be asked: each is put right, or
+  left with its reason (`left`), and delivered again it goes out.
   Delivering again adds commits to the same pull request. When the reviews run out with findings still open: alone, the
   work goes out as a draft with them in sight; with the person present, it is theirs
   to decide. Also `stop` (a rail ends without a delivery, with its reason) and
@@ -309,8 +318,9 @@ machine runs for each criterion, an independent review, a pull request), and the
 in turns of the agent. What keeps it so:
 
 - **Nothing is asked for twice.** The first turn carries the Spec, its rules, what was found while
-  defining (and which of it changed since), what was settled, and the files that go with it. The
-  baseline is measured while the agent starts working.
+  defining (and which of it changed since), what was settled, the files that go with it, and which files the
+  project has ([files-there.ts](runtime/files-there.ts): all of them while they are few, else the ones at its top and
+  beside what was found). The baseline is measured while the agent starts working.
 - **The one that defined goes on**, live, when it is the same provider and its session is not too full
   (`GOES_ON_TOKENS` in [mission-core-sessions.ts](../missions/runtime/mission-core-sessions.ts)): Core opens
   the build's session from the conversation's own (`providerSessionRef`), in the checkout and with the
@@ -324,6 +334,18 @@ in turns of the agent. What keeps it so:
   do not are kept: called again, it is sent only what changes.
 - **The review reads while the machine verifies**, on the same content. Not when something says that
   it would not count: a check that failed on the base, or on the last run.
+- **It can start before that.** `review` starts the full review as soon as the code and its tests are written, with the
+  proofs and the decisions known by then, while whoever built the work tries it and puts right what fails. It goes in one
+  message with the command that writes the last test and the one that runs them, between the two: the calls of a message go
+  one after the other. It judges the work it began with. The delivery waits for it and says what it left, once and only what is surely still so
+  (`leftByReadAhead`: a finding about something that changed since, there or a few lines from there, may be put right already);
+  when it had ended by then, at once, before anything is run on content that is going to change. Content that did not change
+  goes out with no other review; what changed is read by a check, with the whole of any criterion that nothing showed when it
+  was read. What was left and could not be told, because all of it had changed, is told after that check if it is still so.
+- **What is needed to try a page is there.** `page.mjs` ([browser](../browser/README.md)) opens the pages of a project in its own
+  tests, as whoever visits them does, and one line of `$SPECRAILS_BROWSE` presses, writes and says what is seen. Nobody writes a
+  browser for each Spec. The first turn says each only where it is there (what may be there is looked for, and that costs a
+  call), with the commands that were seen to work: only the ones that a machine ran here and saw pass (`seenToWork`).
 - **Its plan is a list and a number.** `plan` once with its steps, and then only `now`, beside any other
   call. The steps it never said it was at come in the answer of the delivery, and are not closed as done.
 - **Builder and reviewer read the same bar** (`PROOF_BAR` in [instructions.ts](domain/instructions.ts)): a
