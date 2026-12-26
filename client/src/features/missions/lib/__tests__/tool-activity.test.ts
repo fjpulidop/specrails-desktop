@@ -127,6 +127,13 @@ describe('a call Specrails held for the person', () => {
     expect(toolCallStatus({ ...held, tool: 'Bash' }, true)).toBe('error')
     expect(toolCallStatus({ ...held, isError: false }, true)).toBe('done')
   })
+
+  it('went back to what they wrote: it did not fail', () => {
+    const back = { ...held, tool: 'mcp__specrails__specrails_mission', output: '{"ok":false,"error":{"code":"conflict","backendCode":"person-only","message":"Rejected: There is mo' }
+    expect(toolCallStatus(back, true)).toBe('done')
+    expect(toolCallStatus({ ...back, tool: 'Bash' }, true)).toBe('error')
+    expect(toolCallStatus({ ...back, output: back.output.replace('person-only', 'changed-since') }, true)).toBe('error')
+  })
 })
 
 describe('sub-agent tool events', () => {

@@ -29,7 +29,7 @@
 //                 and so is what it left half built: nobody goes on with it.
 // The panel is the Spec panel itself: person and agent look at the same record.
 
-import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FileCheck2, Link2 } from 'lucide-react'
 import { formatElapsed } from '../../../lib/format-duration'
@@ -48,6 +48,7 @@ import { useConversationPlan } from '../hooks/useSpecChains'
 import { useAgreementOf } from '../hooks/useAgreement'
 import { useConversationSpec, useMovedSpec, useSpecStanding } from '../hooks/useSpecStanding'
 import { useStandingsOf } from '../hooks/useStandingsOf'
+import { useWorkedMs } from '../hooks/useWorkedMs'
 import { isToBeRead, isWaiting, pressedOn, type Agreement, type Pressed } from '../lib/agreement-store'
 import { firstUnanswered, unanswered } from '../lib/intent-card'
 import { agreeLabel, lapsedInShort, lapsedOn } from '../lib/lapsed-yes'
@@ -137,10 +138,17 @@ function headline(t: SpecT, summary: SpecSummary, standing: SpecStanding | null,
   return stateLabel(t, summary.state)
 }
 
-function meta(t: SpecT, summary: SpecSummary, standing: SpecStanding | null, agreement: Agreement | null): string {
+/** How long its agents have worked, which goes on while one works. */
+function Worked({ usage, isSeen }: { usage: NonNullable<SpecStanding['usage']>; isSeen: boolean }) {
+  return <>{formatElapsed(useWorkedMs((usage.total ?? usage).workedMs, isSeen && !!usage.workingSince))}</>
+}
+
+/** `isSeen`: what its computer does now is known. */
+function meta(t: SpecT, summary: SpecSummary, standing: SpecStanding | null, agreement: Agreement | null, isSeen: boolean): ReactNode {
   if (summary.state === 'intent') return pressed(t, pressedOn(agreement, standing?.kept), lapsedOn(agreement, standing ?? {}), summary.intent?.stage)
-  const parts = [summary.state === 'saved' ? '' : t('criteria.progress', { proven: summary.criteria.proven, total: summary.criteria.total }), standing?.usage && summary.state === 'building' ? formatElapsed((standing.usage.total ?? standing.usage).workedMs) : '']
-  return parts.filter(Boolean).join(' · ')
+  if (summary.state === 'saved') return ''
+  const shown = t('criteria.progress', { proven: summary.criteria.proven, total: summary.criteria.total })
+  return standing?.usage && summary.state === 'building' ? <>{shown} · <Worked usage={standing.usage} isSeen={isSeen} /></> : shown
 }
 
 export function useSpecLiveRuns({ conversationId, projectId }: MissionConversationSlotProps): readonly MissionLiveRun[] {
@@ -216,7 +224,7 @@ export function useSpecLiveRuns({ conversationId, projectId }: MissionConversati
       title: `#${spec.id} ${summary.title}`.trim(),
       tone, state: wentOn ? specRunState(summary.state) : state, working,
       headline: <span data-testid="spec-strip-headline">{wentOn ? t('strip.wentOn') : away && building ? `${t(`mode.${known?.record.mode ?? 'alone'}`)} · ${headline(t, summary, known, tasks)}` : abandoned ? t('strip.task.abandoned') : built && !left && (building || watching) ? tc('elsewhere.mark', { computer: built.computer.name }) : headline(t, summary, left ? null : known, tasks)}</span>,
-      meta: wentOn ? undefined : meta(t, summary, known, agreement) || undefined,
+      meta: wentOn ? undefined : meta(t, summary, known, agreement, seen === null) || undefined,
       panel: wentOn ? <WentOn id={spec.id} title={summary.title} mission={wentOn} /> : <SpecPanel projectId={projectId} specId={spec.id} conversationId={conversationId} turnRunning={streaming} className="px-0.5" />,
       // It opens by itself when the agent first presents the Intent, when its building could not start, and whenever something new waits for the person that is not asked in the conversation.
       autoOpenToken: opens.length ? `task:${spec.id}:${opens.map((task) => task.kind === 'amendment' ? task.amendment.id : task.kind).join(',')}` : notStarted ? `spec:${spec.id}:not-started:${notStarted.at}` : abandoned ? `task:${spec.id}:abandoned` : summary.state === 'intent' && summary.criteria.total > 0 && !built && stop !== null ? `intent:${spec.id}${stop}` : null,

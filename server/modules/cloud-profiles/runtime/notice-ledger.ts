@@ -81,7 +81,6 @@ interface WaitingRow { phone_id: string; profile_id: string; name: string; fact:
 const asWaiting = (row: WaitingRow): Waiting => ({ phone: row.phone_id, profile: row.profile_id, name: row.name, fact: row.fact, kind: row.kind as Fact['kind'], until: row.until, tries: row.tries, nextAt: row.next_at })
 const ONE = 'phone_id = ? AND profile_id = ? AND name = ? AND fact = ?'
 
-export type NoticeLedger = ReturnType<typeof createNoticeLedger>
 export function createNoticeLedger(db: DbInstance) {
   const phone = (id: string): NoticePhone => { const row = db.prepare('SELECT * FROM cloud_notice_phones WHERE phone_id = ?').get(id) as PhoneRow | undefined; return row ? asPhone(row) : { id, sends: true, onSince: null, n: 0, tested: null, last: null } }
   const change = (id: string, column: 'sends' | 'is_on' | 'n' | 'tested', value: number | string): void => { db.prepare(`INSERT INTO cloud_notice_phones (phone_id, ${column}) VALUES (?, ?) ON CONFLICT (phone_id) DO UPDATE SET ${column} = excluded.${column}`).run(id, value) }

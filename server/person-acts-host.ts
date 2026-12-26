@@ -23,7 +23,7 @@ import { intentReaderDeps } from './intent-reader-deps'
 import { projectHomeDir } from './install-config-path'
 import { originOf } from './person-words'
 import type { ProjectRegistry } from './project-registry'
-import { liveStartKey, startSpecBuild, type BuildStarter } from './project-router-tickets-build'
+import { liveStartKey, startSpecBuild, tellMission, type BuildStarter } from './project-router-tickets-build'
 import { announceSpec } from './project-router-tickets-shared'
 import { railPlaces } from './rail-places'
 import { checkoutLooks, takenBackPorts } from './spec-checkout-release'
@@ -70,7 +70,7 @@ export function agreeHostOf(acting: ActingFor, registry: Pick<ProjectRegistry, '
       if ('chain' in item) announceChain(acting, loadChain(env, item.chain))
       else broadcast({ type: 'spec_record_updated', projectId: project.id, ticketId: item.spec, summary: summaryOf(env, loadSpec(env, item.spec).record), timestamp: now() } satisfies SpecRecordUpdatedMessage)
     },
-    tell: (conversationId, text, key) => { void getAgentChatManager()?.startAutomaticTurn(conversationId, text, { turnKey: key, label: 'Specrails' }) },
+    tell: tellMission,
   }
 }
 
@@ -102,7 +102,7 @@ export function undoPortsOf({ context, env, desktopDb }: Pick<ActingFor, 'contex
       broadcast({ type: 'agent_conversation_changed', conversationId, timestamp: now() })
     },
     // Nobody is waiting for the agent of a rail: the supervisor pushes it by itself.
-    goOn: ({ id, conversationId, mode }) => { if (mode === 'live' && conversationId) void getAgentChatManager()?.startAutomaticTurn(conversationId, LIVE_START_TEXT, { turnKey: `${liveStartKey(project.id, id)}${now()}`, label: 'Specrails' }) },
+    goOn: ({ id, conversationId, mode }) => { if (mode === 'live' && conversationId) tellMission(conversationId, LIVE_START_TEXT, `${liveStartKey(project.id, id)}${now()}`) },
     changed: change => announceSpec(context, env, change),
     chainMoved: chain => announceChain({ context, env }, chain),
   }

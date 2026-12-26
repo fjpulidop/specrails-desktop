@@ -1,5 +1,7 @@
 import type { PassingFailure } from '../../../turn-failure'
 
+export const messageOf = (error: unknown): string => error instanceof Error ? error.message : String(error)
+
 /** What was not there when Specrails needed it, and passes: an engine or git (`of`), why, and what was said. */
 export interface Needs { of: string; why: PassingFailure; said: string }
 /**

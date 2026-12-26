@@ -172,7 +172,7 @@ export class McpToolError extends Error {
   constructor(
     readonly code: ErrorCode,
     message: string,
-    readonly extra: { retryable?: boolean; choices?: unknown[]; next?: NextCall[]; resend?: EnvelopeError['resend'] } = {},
+    readonly extra: { retryable?: boolean; choices?: unknown[]; next?: NextCall[]; resend?: EnvelopeError['resend']; backendCode?: string } = {},
   ) {
     super(message)
     this.name = 'McpToolError'
@@ -233,7 +233,8 @@ export function errorEnvelope(err: unknown, tool: string, action: string | null)
   let error: EnvelopeError
   if (err instanceof McpToolError) {
     error = {
-      code: err.code, message: err.message,
+      // Before the message: whoever shows the call may only have its beginning.
+      code: err.code, ...(err.extra.backendCode ? { backendCode: err.extra.backendCode } : {}), message: err.message,
       retryable: err.extra.retryable ?? RETRYABLE.has(err.code),
       ...(err.extra.choices ? { choices: err.extra.choices } : {}),
       ...(err.extra.next?.length ? { next: err.extra.next } : {}),
