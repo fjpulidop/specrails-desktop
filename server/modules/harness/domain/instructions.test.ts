@@ -48,6 +48,7 @@ describe('what the agent building a Spec is told', () => {
   it('leaves to the delivery what the delivery does: a build does not run everything twice', () => {
     expect(BUILD_INSTRUCTIONS).toContain(`Do not run all of the project's before you deliver: deliver does, and says what fails.`)
     expect(BUILD_INSTRUCTIONS).toContain('Show each case once: by the person\'s path, and by the piece underneath only what that path does not reach')
+    expect(BUILD_INSTRUCTIONS).toContain('What only some may do has a test in which somebody else tries it')
   })
 
   it('goes through the work as whoever will use it, and puts right what they would suffer', () => {
@@ -66,6 +67,7 @@ describe('what the agent building a Spec is told', () => {
 
   it('writes to the person in the language of their Spec: what starts a build is not theirs', () => {
     expect(BUILD_INSTRUCTIONS).toContain('goes in the language of the Spec, or in theirs when they write to you in another')
+    expect(BUILD_INSTRUCTIONS).toContain('also the line you write between two steps. Specrails speaks to you in English whatever theirs is.')
   })
 
   it('asks for the word of the person before anything is published only when they are there', () => {
