@@ -132,7 +132,7 @@ export function presentIntent(author: ChangeAuthor, env: SpecRecordsEnv, target:
   const { projectHome } = env, card = id
   // Its page goes with the change that says it is there, and not with one that is refused.
   const change = changeSpec(author, env, id, (record, at) => { const defined = define(record, at); if (sketch !== undefined) keepSketchPage(projectHome, card, sketch); return defined }, conversationId && cameFrom ? ticket => { ticket.origin_conversation_id = conversationId } : undefined)
-  if (by === 'agent') left.push(...notAsBuilt, ...(wrong ? [`${wrong} Send it again with keep: true.`] : []), ...notTaken(existing, input, change.record, told), ...(knows.said ? notLookedAt(existing, input, change.record) : []), ...settledBeyond(input, change.record, asks < CARD_LIMITS.asked))
+  if (by === 'agent') left.push(...notAsBuilt, ...(wrong ? [`${wrong} Send it again with keep: true.`] : []), ...notTaken(existing, input, change.record, told), ...(knows.said ? notLookedAt(knows.front?.record ?? existing, input, change.record) : []), ...settledBeyond(input, change.record, asks < CARD_LIMITS.asked))
   return { ...standingOf(env, change.record, { change }), created: !existing, left, waits, ...(conversationId && cameFrom ? { cameFrom } : {}) }
 }
 
