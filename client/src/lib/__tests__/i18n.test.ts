@@ -120,6 +120,14 @@ describe('runtime switching', () => {
     await expect(loadLanguage('fr')).resolves.toBeUndefined()
   })
 
+  it.each(LANGUAGE_IDS)('%s: no line can begin with a mark that goes apart from its word', async (language) => {
+    await loadLanguage(language)
+    const texts = (words: unknown): string[] => typeof words === 'string' ? [words] : Object.values(words ?? {}).flatMap(texts)
+    const shown = NAMESPACES.flatMap((ns) => texts(i18n.getResourceBundle(language, ns)))
+    expect(shown.length).toBeGreaterThan(1000)
+    expect(shown.filter((text) => (language === 'fr' ? / [:;?!»%]|« / : / %/).test(text))).toEqual([])
+  })
+
   it('initI18n applies the persisted language before first render', async () => {
     localStorage.setItem(LANGUAGE_LOCAL_STORAGE_KEY, 'it')
     await initI18n()

@@ -604,7 +604,7 @@
     "title": "レール",
     "subtitle": "エージェントが単独で実装する Spec。",
     "notStarted": "未開始",
-    "step": "ステップ {{number}} / {{of}}: {{text}}",
+    "step": "ステップ {{number}} / {{of}}：{{text}}",
     "summary_one": "レール {{count}} 本 · {{capacity}} 枠中 {{working}} 本が作業中",
     "summary_other": "レール {{count}} 本 · {{capacity}} 枠中 {{working}} 本が作業中",
     "empty": {
@@ -828,7 +828,7 @@
     "current": "現在の内容",
     "forgotten": "内容は消去されました",
     "here": "このコンピューター",
-    "withFields": "{{what}}: {{fields}}",
+    "withFields": "{{what}}：{{fields}}",
     "op": {
       "baseline": "履歴が始まったときの内容",
       "outside": "Specrails の外、または古いバージョンで変更",

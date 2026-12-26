@@ -56,7 +56,7 @@ A barra em baixo fica vazia enquanto não houver nada a dizer:
 
 - **Ligação** mostra **A religar…** ou **Sem ligação** só quando a app perde o servidor local.
 - **Atualizar** aparece quando há uma versão nova pronta. Veja as [atualizações](../settings/5-updates.md).
-- **Uso do plano** mostra o fornecedor mais perto do limite da subscrição: âmbar a partir de 80 %, vermelho a partir de 90 %. Clique para ver os detalhes.
+- **Uso do plano** mostra o fornecedor mais perto do limite da subscrição: âmbar a partir de 80%, vermelho a partir de 90%. Clique para ver os detalhes.
 - **Recursos da app** aparece enquanto há trabalho a correr: CPU, memória e processos. Na app nativa, **Manter o computador ativo** também está aqui.
 - O **botão do terminal** abre o [terminal do projeto](../insights/2-the-integrated-terminal.md).
 

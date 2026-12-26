@@ -92,9 +92,9 @@ function RepositorySettings({ project, refreshProjects }: { project: DesktopProj
             </div>
           </div>
           <p className="break-all text-xs text-muted-foreground">{repository.path}</p>
-          {repository.workspacePaths?.map(workspace => <p key={workspace} className="break-all text-xs text-muted-foreground">{t('repositories.workspacePath')}: {workspace}</p>)}
-          {!repository.workspacePaths && repository.workspacePath && <p className="break-all text-xs text-muted-foreground">{t('repositories.workspacePath')}: {repository.workspacePath}</p>}
-          {repository.integrationBranch && <p className="mt-1 text-xs text-muted-foreground">{t('repositories.integrationBranch')}: {repository.integrationBranch}</p>}
+          {repository.workspacePaths?.map(workspace => <p key={workspace} className="break-all text-xs text-muted-foreground">{t('labelled', { label: t('repositories.workspacePath'), value: workspace })}</p>)}
+          {!repository.workspacePaths && repository.workspacePath && <p className="break-all text-xs text-muted-foreground">{t('labelled', { label: t('repositories.workspacePath'), value: repository.workspacePath })}</p>}
+          {repository.integrationBranch && <p className="mt-1 text-xs text-muted-foreground">{t('labelled', { label: t('repositories.integrationBranch'), value: repository.integrationBranch })}</p>}
         </div>)}
       </div>
       <p className="text-xs text-muted-foreground">{t('repositories.detachHint')}</p>

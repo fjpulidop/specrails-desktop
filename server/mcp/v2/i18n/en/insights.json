@@ -6,7 +6,7 @@
   "period.30d": "in the last 30 days",
   "period.90d": "in the last 90 days",
   "period.all": "in total",
-  "period.custom": "in the chosen window",
+  "period.custom": "in the chosen period",
   "scope.project": "project",
   "scope.app": "app-wide",
   "cap.day": "daily",

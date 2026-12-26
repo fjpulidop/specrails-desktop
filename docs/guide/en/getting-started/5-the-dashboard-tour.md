@@ -56,7 +56,7 @@ The bar at the bottom stays empty while there is nothing to say:
 
 - **Connection** reads **Reconnecting…** or **Offline** only when the app loses its local server.
 - **Update** appears when a new version is ready. See [updates](../settings/5-updates.md).
-- **Plan usage** shows the provider closest to its subscription limit: amber from 80 %, red from 90 %. Click it for details.
+- **Plan usage** shows the provider closest to its subscription limit: amber from 80%, red from 90%. Click it for details.
 - **App resources** appears while work runs: CPU, memory and processes. In the native app, **Keep computer awake** is here too.
 - The **terminal toggle** opens the [project terminal](../insights/2-the-integrated-terminal.md).
 

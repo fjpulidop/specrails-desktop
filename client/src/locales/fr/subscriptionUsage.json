@@ -9,7 +9,7 @@
   "loading": "Chargement…",
   "loadFailed": "Actualisation impossible. Réessayez.",
   "unknown": "Utilisation indisponible",
-  "used": "{{value}}% utilisé",
+  "used": "{{value}} % utilisé",
   "updated": "Actualisé {{time}}",
   "stale": "Obsolète",
   "resets": "Réinitialisation {{time}}",

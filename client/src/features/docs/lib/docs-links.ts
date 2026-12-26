@@ -57,9 +57,11 @@ export function findDocAnchor(
     if (byAnchor) return byAnchor
   }
   if (target.heading) {
-    const wanted = target.heading.trim()
+    // What the page shows has spaces of its own (`keepMarks`).
+    const plain = (text: string | null) => (text ?? '').replace(/\s+/g, ' ').trim()
+    const wanted = plain(target.heading)
     for (const heading of Array.from(container.querySelectorAll<HTMLElement>('h1, h2, h3, h4'))) {
-      if (heading.textContent?.trim() === wanted) return heading
+      if (plain(heading.textContent) === wanted) return heading
     }
   }
   return null

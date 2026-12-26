@@ -41,4 +41,4 @@ Jede Spec hat außerdem ihr eigenes Zeit- und Ausgabenlimit, das du beim Starten
 
 ## Die eigenen Limits deines Anbieters prüfen
 
-Die Limits deines Anbieters sind davon getrennt, und alles, was du mit diesem Konto nutzt, zählt mit, auch außerhalb von Specrails. Die Statusleiste und **Einstellungen ▸ Abonnementnutzung** zeigen jedes Nutzungsfenster und wann es zurückgesetzt wird. Eine allein gebaute Spec, die eines erreicht, pausiert und macht weiter, sobald es zurückgesetzt wird. Siehe [KI-Anbieter](../integrations/1-ai-providers.md).
+Die Limits deines Anbieters sind davon getrennt, und alles, was du mit diesem Konto nutzt, zählt mit, auch außerhalb von Specrails. Die Statusleiste und **Einstellungen ▸ Abonnementnutzung** zeigen jeden Nutzungszeitraum und wann er zurückgesetzt wird. Eine allein gebaute Spec, die eines erreicht, pausiert und macht weiter, sobald es zurückgesetzt wird. Siehe [KI-Anbieter](../integrations/1-ai-providers.md).
