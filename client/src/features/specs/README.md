@@ -98,6 +98,11 @@ of a Spec, for the person and for the agent alike, wherever it opens: above the 
   ([`SpecPersonTasks`](components/spec-panel/SpecPersonTasks.tsx)); the agent decides none of it. Of a Spec whose computer
   is not in the account any more they are read without their buttons, a delivery left out (`abandonedTasks`), and one that is
   half built needs the person too (`abandonedNeedsPerson`): see [cloud-profiles](../cloud-profiles/README.md).
+- **Being started.** From the moment somebody asks for the building until its checkout is ready (`summary.starting`, and `starting` of a
+  chain) every surface says that it is starting and offers nothing else. Built with them, the panel over the conversation folds: what
+  goes on is behind it. One that could not start opens it again with why.
+- **Ready to deliver, built with them.** Its agent asks for the word in the conversation, beside where to see the result, so the panel
+  does not open over it: the strip has the button.
 - **Rules.** [`SpecLaunchDialog`](components/spec-panel/SpecLaunchDialog.tsx) sends a Spec to a rail with
   its rules ([`SpecRulesEditor`](components/spec-panel/SpecRulesEditor.tsx)); every Spec starts from the
   project's ([`ProjectSpecRulesSection`](components/spec-panel/ProjectSpecRulesSection.tsx), in project
@@ -152,7 +157,8 @@ and one yes for the whole. Afterwards [`ChainCard`](components/spec-chain/ChainC
 launches, holds, renames, dissolves and reorders what has not started, and takes the yes back while nothing is built;
 [`AddToChainDialog`](components/spec-chain/AddToChainDialog.tsx) adds a Spec to one or starts one;
 [`ChainLaunchDialog`](components/spec-chain/ChainLaunchDialog.tsx) sets the rules once for every Spec that
-has not started. A conversation's plan is its newest unfinished chain.
+has not started. A conversation's plan is its newest unfinished chain, or its newest one once it is finished: its mission
+goes on saying how it ended, what is not merged and where it is, until the conversation goes on with another Spec.
 
 ## Board toolbar
 

@@ -4,12 +4,17 @@
 //   Intent      → calm; its panel is the card the person reads and agrees to. It
 //                 opens by itself when the agent first presents the Intent, when a
 //                 question of theirs comes up and when what they pressed could not go on.
-//   saved       → calm; the panel offers to build it, with the person or alone.
+//   saved       → calm; the panel offers to build it, with the person or alone. From the
+//                 moment they ask for it the strip says that it is starting, and the
+//                 panel opens again if it could not.
 //   building    → running; the panel says how every criterion stands and what is
-//                 left before a delivery.
-//   something waits for the person (an amendment, the go-ahead of a delivery,
-//   a Spec that stopped) → a decision: the panel opens and the mission list
-//                 shows its attention dot.
+//                 left before a delivery. Built with them, the panel folds when it
+//                 starts: what goes on is in the conversation behind.
+//   something waits for the person (an amendment, a Spec that stopped) → a decision:
+//                 the panel opens and the mission list shows its attention dot.
+//   it waits for their go-ahead to be delivered → a decision too, and the panel stays
+//                 folded: the agent asks in the conversation, beside where to see it. The
+//                 strip has the button.
 //   delivered   → calm while its pull request waits; running while a rail still
 //                 watches its checks.
 //   it was defined here and is built in a conversation of its own, or goes on being
@@ -17,6 +22,8 @@
 //                 person goes on with something else.
 //   the mission is on another computer → calm, with that computer's mark: it runs
 //                 and waits for the person there, not here.
+//   a plan → one entry for all its Specs, and it stays once they are finished: how it
+//                 ended, what is not merged yet, and where it is.
 //   another computer builds the Spec or the chain → calm too: it is decided there.
 //   that computer is not in the account any more → what it asked is a decision here,
 //                 and so is what it left half built: nobody goes on with it.
@@ -26,6 +33,7 @@ import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FileCheck2, Link2 } from 'lucide-react'
 import { formatElapsed } from '../../../lib/format-duration'
+import { parseTimestampMs } from '../../../lib/relative-time'
 import { useAgentChat } from '../../missions/context/AgentChatContext'
 import { useIsStreaming } from '../../missions/hooks/useAgentLive'
 import type { MissionConversationMode, MissionConversationRef, MissionConversationSlotProps, MissionExtensions, MissionLiveRun, MissionLiveRunTone } from '../../missions/context/MissionExtensionsContext'
@@ -53,9 +61,13 @@ import { standingLabel, stateLabel, type SpecT } from './spec-panel/spec-words'
 
 const specRunKey = (specId: number): string => `spec:${specId}`
 const planRunKey = (chainId: string): string => `chain:${chainId}`
+/** Something of a finished plan is delivered and not merged. */
+const isUnmerged = (chain: SpecChain): boolean => chain.standing === 'done' && chain.members.some((member) => member.state === 'delivered')
+/** It is being built with them in this conversation, or it is about to be. */
+const isLiveHere = (chain: SpecChain, conversationId: string): boolean => chain.starting === 'live' || (chain.state === 'running' && chain.members.some((member) => member.id === chain.current && member.mode === 'live' && member.conversationId === conversationId))
 
 /** What the entry of a mission that another computer has does not do here: run, wait for the person, open by itself. */
-const CALM = { tone: 'info', working: false, autoOpenToken: null, wantsPrimary: false } as const satisfies Partial<MissionLiveRun>
+const CALM = { tone: 'info', working: false, autoOpenToken: null, autoFoldToken: null, wantsPrimary: false } as const satisfies Partial<MissionLiveRun>
 
 /** What they pressed on the card, when it has not happened yet, or what came of it. `plan`: on the card of several. `lapsed`: a yes that waited and did not go ahead. */
 function pressed(t: SpecT, agreement: Pressed | null, lapsed: LapsedYes | null, stage: IntentStage | undefined, plan = false): string {
@@ -76,32 +88,33 @@ const stoppedBy = (records: Iterable<SpecRecord>): string | null => { for (const
 /**
  * The plan of a conversation as ONE entry of the strip: several Intents in order, held
  * together by a chain. While it is a plan the panel is the card the person agrees to, one
- * for all of them; once launched it says how far the chain is. `there`: another computer builds it, when that one was last seen, and
- * whether it is not in the account any more (`left`). `asksThere`: what the chain waits for is decided on another computer.
+ * for all of them; once launched it says how far the chain is, and how it ended. `there`: another computer builds it, when that one was last seen, and
+ * whether it is not in the account any more (`left`). `asksThere`: what the chain waits for is decided on another computer. `failed`: when its building could not start.
  */
-function planRun(t: SpecT, chain: SpecChain, projectId: string, conversationId: string, agreement: Agreement | null, asks: { count: number; first: string | null }, there: { mark: string; seen: string | null; left: boolean } | null, asksThere: boolean): MissionLiveRun {
+function planRun(t: SpecT, chain: SpecChain, projectId: string, conversationId: string, agreement: Agreement | null, asks: { count: number; first: string | null }, there: { mark: string; seen: string | null; left: boolean } | null, asksThere: boolean, failed: string | undefined): MissionLiveRun {
   const draft = chain.state === 'draft', view = draft ? chain.intent : undefined, lapsed = draft ? lapsedOn(agreement, chain) : null, stop = stoppedAt(agreement, lapsed, view?.stage, asks.first)
   const waits = !asksThere && chainNeedsPerson(chain), moves = chain.standing === 'working' || chain.standing === 'checks'
   // Nobody goes on with it.
   const abandoned = !!there?.left && moves
-  const walk = chain.autoCheck?.state === 'running' ? chain.autoCheck : undefined
-  const tone: MissionLiveRunTone = waits || abandoned ? 'decision' : there ? 'info' : moves ? 'running' : chain.standing === 'held' ? 'paused' : 'info'
+  const walk = chain.autoCheck?.state === 'running' ? chain.autoCheck : undefined, starting = draft ? chain.starting : undefined
+  const tone: MissionLiveRunTone = waits || abandoned ? 'decision' : there ? 'info' : starting ? 'launching' : moves ? 'running' : chain.standing === 'held' ? 'paused' : 'info'
   return {
     key: planRunKey(chain.id),
     label: t('chain.label'),
     title: chain.name,
     tone,
-    state: view ? (walk ? 'working' : STAGE_STATE[view.stage]) : abandoned ? 'blocked' : there && there.seen !== null && moves ? 'queued' : chainRunState(chain.standing),
+    state: starting ? 'working' : view ? (walk ? 'working' : STAGE_STATE[view.stage]) : abandoned ? 'blocked' : there && there.seen !== null && moves ? 'queued' : chainRunState(chain.standing),
     working: chain.standing === 'working' && (!there || there.seen === null),
-    headline: <span data-testid="spec-plan-headline">{draft ? t('chain.strip.headline', { count: chain.total }) : `${chain.name} · ${abandoned ? t('strip.task.abandoned') : there && moves ? there.mark : t(`chain.standing.${chain.standing}`)}`}</span>,
-    meta: walk ? t('chain.autoCheck.running', { position: Math.min(walk.done + 1, walk.total), total: walk.total })
+    headline: <span data-testid="spec-plan-headline">{starting ? `${chain.name} · ${t('standing.starting')}` : draft ? t('chain.strip.headline', { count: chain.total }) : `${chain.name} · ${abandoned ? t('strip.task.abandoned') : there && moves ? there.mark : t(`chain.standing.${chain.standing}`)}`}</span>,
+    meta: starting ? undefined : walk ? t('chain.autoCheck.running', { position: Math.min(walk.done + 1, walk.total), total: walk.total })
       : view ? pressed(t, pressedOn(agreement, chain.kept), lapsed, view.stage, true) || (view.stage === 'asks' && asks.count ? t('card.state.asks', { count: asks.count }) : stageWords(t, view, null))
-        : draft ? t('chain.strip.ready') : t('chain.progress', { done: chain.done, total: chain.total }),
+        : draft ? t('chain.strip.ready') : [t('chain.progress', { done: chain.done, total: chain.total }), ...(isUnmerged(chain) ? [t('chain.strip.unmerged')] : [])].join(' · '),
     panel: <PlanPanel projectId={projectId} chain={chain} conversationId={conversationId} />,
-    // It opens by itself when the agent adds a step, when something of it stops them, and whenever the chain waits for the person.
-    autoOpenToken: waits ? `chain:${chain.id}:${chain.standing}:${chain.current ?? ''}` : abandoned ? `chain:${chain.id}:abandoned` : draft && chain.total > 0 && stop !== null ? `plan:${chain.id}:${chain.total}${stop}` : null,
+    // It opens by itself when the agent adds a step, when something of it stops them or its building could not start, and whenever the chain waits for the person.
+    autoOpenToken: starting ? null : failed ? `chain:${chain.id}:not-started:${failed}` : waits ? `chain:${chain.id}:${chain.standing}:${chain.current ?? ''}` : abandoned ? `chain:${chain.id}:abandoned` : draft && chain.total > 0 && stop !== null ? `plan:${chain.id}:${chain.total}${stop}` : null,
+    autoFoldToken: !there && isLiveHere(chain, conversationId) ? `live:${chain.id}` : null,
     // The one gesture for all of it stays one click away while the panel is folded.
-    wantsPrimary: !!view && !there,
+    wantsPrimary: !!view && !there && !starting,
     mode: { label: t('chain.label'), icon: Link2 },
     attributes: { 'data-chain-id': chain.id, 'data-chain-standing': chain.standing },
   }
@@ -109,7 +122,13 @@ function planRun(t: SpecT, chain: SpecChain, projectId: string, conversationId: 
 
 const TASK_STATE: Record<PersonTask['kind'], RunState> = { amendment: 'needs-input', deliver: 'review', redeliver: 'review', findings: 'blocked', stopped: 'blocked' }
 
+/** Its building is being started, and nothing of it is there yet. */
+const startingOf = (summary: SpecSummary): SpecSummary['starting'] => summary.state === 'saved' ? summary.starting : undefined
+/** The agent asks it in the conversation when it ends, beside where to see it: the card does not cover that to ask it again. */
+const isAskedThere = ({ kind }: PersonTask): boolean => kind === 'deliver' || kind === 'redeliver'
+
 function headline(t: SpecT, summary: SpecSummary, standing: SpecStanding | null, tasks: PersonTask[]): string {
+  if (startingOf(summary)) return t('standing.starting')
   if (tasks[0]) return t(`strip.task.${tasks[0].kind}`)
   if (summary.state === 'intent') return summary.intent && summary.criteria.total ? stageWords(t, summary.intent, standing?.record ?? null) : t('strip.intentEmpty')
   if (summary.state === 'building' || summary.state === 'delivered') return standing?.standing ? standingLabel(t, standing.standing) : summary.state === 'building' ? t('strip.building') : stateLabel(t, 'delivered')
@@ -147,30 +166,37 @@ export function useSpecLiveRuns({ conversationId, projectId }: MissionConversati
   return useMemo((): readonly MissionLiveRun[] => {
     const inPlace = (run: MissionLiveRun): MissionLiveRun => place
       ? { ...run, ...(run.tone === 'decision' && hasLeft(place.computerId) ? {} : CALM), meta: <><MissionElsewhereMark place={place} />{run.meta}</> } : run
-    // A conversation that holds a plan shows the plan: its first step is the conversation's own Spec, and it is in there.
-    if (plan && plan.state !== 'done' && projectId && conversationId) {
+    const runs: MissionLiveRun[] = []
+    // A conversation that holds a plan shows the plan: its first step is the conversation's own Spec, and it is in there. Finished, it stays, until
+    // the conversation goes on with something else: then beside it, and only while something of it is not merged.
+    const goesOn = !!spec && spec.state !== 'closed' && spec.state !== 'discarded' && !plan?.members.some(({ id }) => id === spec.id)
+    const showsPlan = !!plan && (plan.state !== 'done' || !goesOn || isUnmerged(plan))
+    if (plan && showsPlan && projectId && conversationId) {
       const asksThere = [planBuilt, waitsThere].some((build) => build && !hasLeft(build.computer.id))
       const records = [...steps.values()].map(({ record }) => record), asks = { count: records.reduce((sum, record) => sum + (record.state === 'intent' ? unanswered(record) : 0), 0), first: stoppedBy(records) }
-      return [inPlace(planRun(t, plan, projectId, conversationId, planAgreement, asks, planBuilt && { mark: tc('elsewhere.mark', { computer: planBuilt.computer.name }), seen: planSeen, left: hasLeft(planBuilt.computer.id) }, asksThere))]
+      const failed = records.find((record) => record.state === 'saved' && record.notStarted)?.notStarted?.at
+      runs.push(inPlace(planRun(t, plan, projectId, conversationId, planAgreement, asks, planBuilt && { mark: tc('elsewhere.mark', { computer: planBuilt.computer.name }), seen: planSeen, left: hasLeft(planBuilt.computer.id) }, asksThere, failed)))
+      if (plan.state !== 'done' || !goesOn) return runs
     }
-    if (!spec || !projectId) return []
+    if (!spec || !projectId) return runs
     // The standing follows the Spec a moment after its summary: until it is the same Spec, only the summary speaks.
     const known = standing && standing.record.id === spec.id ? standing : null
     const summary = known?.summary ?? spec.summary
-    if (summary.state === 'closed' || summary.state === 'discarded') return []
+    if (summary.state === 'closed' || summary.state === 'discarded') return runs
     const left = !!built && hasLeft(built.computer.id)
     // It is decided where it goes on.
     const other = goesOnIn(summary, conversationId), away = !own || other !== undefined
     const wentOn = summary.state === 'intent' ? other : undefined
     const tasks = !known || away || (built && !left) || (place && !hasLeft(place.computerId)) ? [] : left ? abandonedTasks(known) : personTasks(known)
-    const building = summary.state === 'building'
+    const building = summary.state === 'building', starting = startingOf(summary)
     // Half built, and nobody goes on with it.
     const abandoned = left && building && !summaryNeedsPerson(summary)
     const watching = !left && summary.state === 'delivered' && known?.standing !== undefined && known.standing !== 'delivered'
-    const tone: MissionLiveRunTone = tasks.length || abandoned ? 'decision' : built ? 'info' : building || watching ? (known?.standing === 'paused-quota' || known?.standing === 'paused-network' ? 'paused' : 'running') : 'info'
-    const state: RunState = tasks[0] ? TASK_STATE[tasks[0].kind] : abandoned ? 'blocked'
+    const tone: MissionLiveRunTone = tasks.length || abandoned ? 'decision' : built ? 'info' : starting ? 'launching' : building || watching ? (known?.standing === 'paused-quota' || known?.standing === 'paused-network' ? 'paused' : 'running') : 'info'
+    const state: RunState = tasks[0] ? TASK_STATE[tasks[0].kind] : abandoned ? 'blocked' : starting ? 'working'
       : seen !== null && (building || watching) ? 'queued' : place && !built ? specRunState(summary.state) : summary.state === 'intent' && summary.intent && summary.criteria.total > 0 ? STAGE_STATE[summary.intent.stage] : specRunState(summary.state, left ? undefined : known?.standing)
     const working = (building || watching) && seen === null && ((streaming && !built && !away) || known?.usage?.turnLive === true || known?.delivering === true)
+    const opens = tasks.filter((task) => !isAskedThere(task)), notStarted = summary.state === 'saved' && !starting ? known?.record.notStarted : undefined
     const stop = stoppedAt(agreement, summary.state === 'intent' ? lapsedOn(agreement, known ?? {}) : null, summary.intent?.stage, known && stoppedBy([known.record]))
     const run: MissionLiveRun = {
       key: specRunKey(spec.id),
@@ -180,28 +206,42 @@ export function useSpecLiveRuns({ conversationId, projectId }: MissionConversati
       headline: <span data-testid="spec-strip-headline">{wentOn ? t('strip.wentOn') : away && building ? `${t(`mode.${known?.record.mode ?? 'alone'}`)} · ${headline(t, summary, known, tasks)}` : abandoned ? t('strip.task.abandoned') : built && !left && (building || watching) ? tc('elsewhere.mark', { computer: built.computer.name }) : headline(t, summary, left ? null : known, tasks)}</span>,
       meta: wentOn ? undefined : meta(t, summary, known, agreement) || undefined,
       panel: wentOn ? <WentOn id={spec.id} title={summary.title} mission={wentOn} /> : <SpecPanel projectId={projectId} specId={spec.id} conversationId={conversationId} turnRunning={streaming} className="px-0.5" />,
-      // It opens by itself when the agent first presents the Intent, and whenever something new waits for the person.
-      autoOpenToken: tasks.length ? `task:${spec.id}:${tasks.map((task) => task.kind === 'amendment' ? task.amendment.id : task.kind).join(',')}` : abandoned ? `task:${spec.id}:abandoned` : summary.state === 'intent' && summary.criteria.total > 0 && !built && stop !== null ? `intent:${spec.id}${stop}` : null,
+      // It opens by itself when the agent first presents the Intent, when its building could not start, and whenever something new waits for the person that is not asked in the conversation.
+      autoOpenToken: opens.length ? `task:${spec.id}:${opens.map((task) => task.kind === 'amendment' ? task.amendment.id : task.kind).join(',')}` : notStarted ? `spec:${spec.id}:not-started:${notStarted.at}` : abandoned ? `task:${spec.id}:abandoned` : summary.state === 'intent' && summary.criteria.total > 0 && !built && stop !== null ? `intent:${spec.id}${stop}` : null,
+      autoFoldToken: !built && (starting === 'live' || (building && (known?.record.mode ?? summary.mode) === 'live')) ? `live:${spec.id}` : null,
       // The gesture of an Intent, Build and Deliver stay one click away while the panel is folded.
-      wantsPrimary: (summary.state === 'saved' || (summary.state === 'intent' && summary.criteria.total > 0)) && !built,
+      wantsPrimary: ((summary.state === 'saved' && !starting) || (summary.state === 'intent' && summary.criteria.total > 0) || tasks.some(isAskedThere)) && !built,
       mode: { label: t('strip.label'), icon: FileCheck2 },
       attributes: { 'data-spec-id': String(spec.id), 'data-spec-state': summary.state },
     }
-    return [away ? { ...run, ...CALM } : inPlace(run)]
+    // What goes on is in another conversation: here there is only the way to it.
+    return [away ? { ...run, ...CALM } : inPlace(run), ...runs]
   }, [own, spec, standing, agreement, built, seen, plan, planAgreement, steps, planBuilt, planSeen, waitsThere, hasLeft, projectId, conversationId, streaming, place, t, tc])
 }
 
-/** A conversation that builds a Spec works in the Spec's own checkout: the git strip shows that branch, and a message sent mid-turn reaches the agent at its next step. */
 /** States in which the conversation talks to the Spec's builder, in the Spec's checkout (server: build-turns). */
 const withBuilder = (state: SpecState): boolean => state === 'building' || state === 'delivered' || state === 'stopped'
+/** When they last decided what its agent may have asked them: that they agree to it, that it is delivered. `Infinity` while that is being done. */
+function decidedAt({ record, summary, delivering }: SpecStanding): number | undefined {
+  if (delivering || startingOf(summary)) return Infinity
+  const times = [record.agreed?.at, record.delivery?.deliveredAt].filter((at) => at !== undefined).map(parseTimestampMs)
+  return times.length ? Math.max(...times) : undefined
+}
+/**
+ * A conversation that builds a Spec works in the Spec's own checkout: the git strip shows that branch, and what they send mid-turn may cut it. What
+ * its agent asked before they decided it on the card, or on another screen, is answered.
+ */
 export function useSpecConversationMode(conversationId: string | null, projectId: string | null): MissionConversationMode | null {
   const { t } = useTranslation('specPanel')
-  const { spec: its } = useConversationSpec(projectId, conversationId)
+  const { spec } = useConversationSpec(projectId, conversationId)
+  const { standing } = useSpecStanding(spec && spec.state !== 'intent' ? projectId : null, spec?.id ?? null)
+  const known = standing && standing.record.id === spec?.id ? standing : null, answeredAt = known ? decidedAt(known) : undefined
   // One that another conversation builds is no work of this one.
-  const spec = its && goesOnIn(its.summary, conversationId) === undefined ? its : null
-  const { standing } = useSpecStanding(spec && withBuilder(spec.state) ? projectId : null, spec?.id ?? null)
-  const branch = standing && standing.record.id === spec?.id && withBuilder(standing.record.state) ? standing.workspace?.repositories[0]?.branch : undefined
-  return useMemo(() => branch ? { attributes: { 'data-spec-build': 'true' }, gitBranch: { branch, label: t('strip.branchLabel') }, interruptWhileBusy: true } : null, [branch, t])
+  const branch = spec && known && goesOnIn(spec.summary, conversationId) === undefined && withBuilder(known.record.state) ? known.workspace?.repositories[0]?.branch : undefined
+  return useMemo(() => {
+    const answered = answeredAt === undefined ? {} : { answeredAt }
+    return branch ? { attributes: { 'data-spec-build': 'true' }, gitBranch: { branch, label: t('strip.branchLabel') }, interruptWhileBusy: true, ...answered } : answeredAt === undefined ? null : answered
+  }, [branch, answeredAt, t])
 }
 
 const buildsOf = (cloud: CloudView): BuildView[] => cloud.builds

@@ -17,8 +17,8 @@ export function PlanPanel({ projectId, chain, conversationId, className }: { pro
   // They are built one after another: with nothing built of the first one, nothing is of any.
   const next = chain.members.find((member) => member.id === chain.current), known = useStandingsOf(projectId, next ? [next.id] : [])
   const undoable = !isPlan && chain.done === 0 && !!next && known.get(next.id)?.undoable === true
-  // Of a chain, the one being built until they pick another. A plan shows its Intents itself: apart, only one that is saved and they pick.
-  const shown = isPlan ? (picked && picked.state !== 'intent' ? picked.id : null) : picked?.id ?? chain.current ?? chain.members[0]?.id ?? null
+  // Of a chain, the one being built until they pick another; finished, all of it is what they look at. A plan shows its Intents itself: apart, only one that is saved and they pick.
+  const shown = isPlan ? (picked && picked.state !== 'intent' ? picked.id : null) : picked?.id ?? (chain.standing === 'done' ? null : chain.current ?? chain.members[0]?.id ?? null)
   const panel = useRef<HTMLDivElement>(null)
   useBeginning(panel, isPlan ? 'plan' : 'chain')
   useOnePress(panel)

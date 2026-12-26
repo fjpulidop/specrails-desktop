@@ -773,7 +773,8 @@
     "strip": {
       "headline_one": "Plan mit {{count}} Spec",
       "headline_other": "Plan mit {{count}} Specs",
-      "ready": "Gespeichert"
+      "ready": "Gespeichert",
+      "unmerged": "noch nicht gemergt"
     },
     "startsItself": "Die Kette „{{name}}“ startet sie, wenn sie an der Reihe ist.",
     "waitsForFirst": "Sie kommt nach #{{id}} in ihrer Kette „{{name}}“: Ihre Specs werden der Reihe nach gebaut.",

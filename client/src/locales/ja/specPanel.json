@@ -773,7 +773,8 @@
     "strip": {
       "headline_one": "{{count}} 件の Spec のプラン",
       "headline_other": "{{count}} 件の Spec のプラン",
-      "ready": "保存済み"
+      "ready": "保存済み",
+      "unmerged": "未マージ"
     },
     "startsItself": "チェーン「{{name}}」が順番になったら開始します。",
     "waitsForFirst": "チェーン「{{name}}」で #{{id}} の次です。チェーンの Spec は順番に実装されます。",
