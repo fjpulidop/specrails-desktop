@@ -74,21 +74,21 @@ export function asStandardCheck(command: CheckCommand): CheckCommand {
 interface MeasuredCommand { key: string; repositoryId: string; command: string; cwd: string; classification: string }
 const measuredIn = (baseline: unknown): MeasuredCommand[] => { const { commands } = (baseline ?? {}) as { commands?: unknown }; return Array.isArray(commands) ? commands as MeasuredCommand[] : [] }
 /** A command as Core names it in what it measured. */
-export const commandLine = ({ command, args }: Pick<CheckCommand, 'command' | 'args'>): string => { const text = [command, ...args].join(' '); return text.length > 200 ? text.slice(0, 199) + '…' : text }
+export const nameInCore = ({ command, args }: Pick<CheckCommand, 'command' | 'args'>): string => { const text = [command, ...args].join(' '); return text.length > 200 ? text.slice(0, 199) + '…' : text }
 /**
  * The commands that a machine ran on a Spec's checkout and saw end well, by the last time each was run. `named`: how the
  * project's own files write some of them, which is how those are given back.
  */
 export function seenToWork({ baseline, last }: { baseline?: unknown; last?: Pick<VerificationResult, 'checks'> }, named: readonly string[] = []): string[] {
   const ended = new Map(measuredIn(baseline).map(({ command, classification }) => [command, classification === 'green']))
-  for (const check of last?.checks ?? []) ended.set(commandLine(check), check.class === 'passed')
-  const asNamed = (line: string): string => named.find(name => { const [command = '', ...args] = name.trim().split(/\s+/); return commandLine(asStandardCheck({ repositoryId: '', command, args })) === line }) ?? line
+  for (const check of last?.checks ?? []) ended.set(nameInCore(check), check.class === 'passed')
+  const asNamed = (line: string): string => named.find(name => { const [command = '', ...args] = name.trim().split(/\s+/); return nameInCore(asStandardCheck({ repositoryId: '', command, args })) === line }) ?? line
   return [...new Set([...ended].flatMap(([line, isGood]) => isGood ? [asNamed(line)] : []))]
 }
 const folderOf = (cwd: string | undefined): string => (cwd ?? '.').replace(/^\.\/(?=.)|\/+$/g, '') || '.'
 /** What the unchanged code says of a command, written as it is here. Nothing when it was not measured, or failed once and never again to the end. */
 export function measuredBefore(baseline: unknown, command: Pick<CheckCommand, 'repositoryId' | 'command' | 'args' | 'cwd'>): 'green' | 'preexisting' | 'flaky' | undefined {
-  const line = commandLine(command), of = measuredIn(baseline).find(item => item.repositoryId === command.repositoryId && item.command === line && folderOf(item.cwd) === folderOf(command.cwd))?.classification
+  const line = nameInCore(command), of = measuredIn(baseline).find(item => item.repositoryId === command.repositoryId && item.command === line && folderOf(item.cwd) === folderOf(command.cwd))?.classification
   return of === 'green' || of === 'preexisting' || of === 'flaky' ? of : undefined
 }
 /** What was measured, with more of it: the newest is the last word on each command. */
