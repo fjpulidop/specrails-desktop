@@ -81,7 +81,7 @@ Git is required for checkouts and delivery. An authenticated `gh` is needed to o
 
 ## Core
 
-Desktop's version and the Core it runs are separate. The current source accepts Core majors 4 to 7 (`SUPPORTED_CORE_MAJORS` in `server/core-package.ts`) and is developed against Core 7, integration contract 6.0. What Desktop uses from a Core is gated by the capabilities that Core reports. The desktop app bundles a Core; `SPECRAILS_CORE_BIN` overrides it. See [Core runtime selection and updates](docs/internals/core-runtime-updates.md).
+Desktop's version and the Core it runs are separate. The current source accepts Core majors 4 to 7 (`SUPPORTED_CORE_MAJORS` in `server/core-package.ts`) and is developed against Core 7, integration contract 6.1. What Desktop uses from a Core is gated by the capabilities that Core reports. The desktop app bundles a Core; `SPECRAILS_CORE_BIN` overrides it. See [Core runtime selection and updates](docs/internals/core-runtime-updates.md).
 
 ## Develop from source
 

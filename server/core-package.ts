@@ -1,5 +1,5 @@
 /** Core majors this Desktop can drive. Core 7 is sessions, host verification,
- * slots and the rules inventory (integration contract 6.0); Cores 4 to 6 remain
+ * slots and the rules inventory (integration contract 6.x); Cores 4 to 6 remain
  * readable for installed apps, and what Desktop uses of any Core is gated by the
  * capabilities it reports. The runtime resolver selects the newest usable
  * compatible package and never downgrades the Core an update activated. */

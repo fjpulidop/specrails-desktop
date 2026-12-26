@@ -13,10 +13,10 @@ An explicit `SPECRAILS_CORE_BIN` wins when it resolves to a usable package
 Otherwise Desktop selects the newest usable package among the managed one an
 update activated, the bundled one, a local dependency and an external CLI on
 PATH. Supported majors are 4 to 7 (`SUPPORTED_CORE_MAJORS` in
-`server/core-package.ts`). Core 7 publishes integration contract 6.0
-(`EXPECTED_CORE_CONTRACT_SCHEMA_VERSION` in `server/core-compat.ts`); a 5.x
-contract (Core 6) is still read. Desktop never runs a Core older than the one an
-update activated.
+`server/core-package.ts`). Core 7.2 publishes integration contract 6.1
+(`EXPECTED_CORE_CONTRACT_SCHEMA_VERSION` in `server/core-compat.ts`); 6.0 (Core
+7.0 and 7.1) and 5.x (Core 6) are still read. Desktop never runs a Core older
+than the one an update activated.
 
 The activated version is recorded in `~/.specrails/core/current.json`. An
 installation from before Core stopped installing a framework has no such file;
@@ -37,13 +37,16 @@ rewritten at startup, so a Core update takes effect on the next start.
 
 ## The bundled Core
 
-The release bundle pins Core 7.1.0 in `desktop-release.yml` and
+The release bundle pins Core 7.2.0 in `desktop-release.yml` and
 `scripts/assemble-bundled-core.lock.json`. Move every pin together with
 `node scripts/bump-bundled-core.mjs <version>`: it updates the lock's
 specrails-core entry, `CORE_BUNDLE_VERSION`, the paired Core commit of CI and of
 the MCP evaluation (the `v<version>` tag) and this page, and refuses a version
-whose dependencies changed (regenerate the lock deliberately then). Release Core
-first, then bump Desktop before its release PR.
+whose dependencies changed (regenerate the lock deliberately then). The contract
+Desktop is paired with does not move by itself: when Desktop relies on what a Core
+added to it, raise `EXPECTED_CORE_CONTRACT_SCHEMA_VERSION` and the
+`REQUIRED_CORE_CONTRACT` of `scripts/check-bundled-core-contract.mjs` with the pin.
+Release Core first, then bump Desktop before its release PR.
 
 `.github/workflows/core-bundle-follow.yml` runs daily, picks the newest
 compatible Core (`scripts/resolve-compatible-core.mjs` reads the majors and the
@@ -56,18 +59,20 @@ dependency leaks into its tarball to `<dir>/_pnpm/<entry>`, rewriting the
 relative imports that cross it, so every staged path stays inside the MSI limit
 (`MAX_STAGED_RELATIVE_PATH`, 120 characters).
 
-The paired CI checkout uses the immutable Core 7.1.0 release commit
-`148f549302ff36bca68b1ad72c84c04e866c224e`, the commit tagged `v7.1.0`.
+The paired CI checkout uses the immutable Core 7.2.0 release commit
+`dacbf77206ed85950676573f5117890b3d11acea`, the commit tagged `v7.2.0`.
 
 Every release build checks the Core it just staged before packing it
 (`scripts/check-bundled-core-contract.mjs`): its integration contract must be the
-one this Desktop expects (`EXPECTED_CORE_CONTRACT_SCHEMA_VERSION`), with a session
-protocol Desktop speaks and host verification. Desktop's runtime accepts any Core
-whose session protocol it speaks, so without this check a Desktop released before
-its Core was published and pinned would start, then fail the first Spec it
-verified. A validation build (`validation_only`) reports the mismatch as a warning;
-a publication stops on it. Bundle smoke checks use Node 22.22.3,
-matching Core's minimum supported Node version and the Desktop release runtime.
+one this Desktop expects (`EXPECTED_CORE_CONTRACT_SCHEMA_VERSION`) or a later
+minor, with a session protocol Desktop speaks and host verification. That leaves
+out Core 7.1, for one: on Windows, whoever is not an administrator can start its
+agent sessions only once in a project. Desktop's runtime accepts any Core whose
+session protocol it speaks, so without this check a Desktop released before its
+Core was published and pinned would start, then fail the first Spec it verified. A
+validation build (`validation_only`) reports the mismatch as a warning; a
+publication stops on it. Bundle smoke checks use Node 22.22.3, matching Core's
+minimum supported Node version and the Desktop release runtime.
 
 ## Updates
 

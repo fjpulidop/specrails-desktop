@@ -55,7 +55,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: fjpulidop/specrails-core
-          ref: 148f549302ff36bca68b1ad72c84c04e866c224e  # Core 7.1.0 release commit (contract 6.0), as in CI
+          ref: dacbf77206ed85950676573f5117890b3d11acea  # Core 7.2.0 release commit, as in CI
           path: .paired/core
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
