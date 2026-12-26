@@ -34,11 +34,11 @@ I controlli del progetto sono i comandi in **Impostazioni del progetto ▸ Coman
 
 ## Revisione
 
-La revisione avviene solo su un contenuto che supera i suoi controlli. Un altro agente, che non può modificare nulla, legge la Spec con i suoi emendamenti e decisioni, il diff, la verifica e la prova di ogni criterio. Usa il modello che il progetto sceglie per le revisioni; per impostazione predefinita, il provider e il modello della conversazione che costruisce la Spec.
+Un altro agente, che non può modificare nulla, legge la Spec con i suoi emendamenti e decisioni, il diff e la prova di ogni criterio. Può cominciare appena il lavoro e i suoi test sono scritti, mentre chi l’ha costruito lo sta ancora provando; anche ciò che cambia dopo viene letto, e non si consegna nulla se quello stesso contenuto non supera i suoi controlli. Usa il modello che il progetto sceglie per le revisioni; per impostazione predefinita, il provider e il modello della conversazione che costruisce la Spec.
 
-Risponde con rilievi (`R1`, `R2`…), ognuno legato a un criterio, a un vincolo, a qualcosa che nessuno ha chiesto o a un difetto, e ognuno segnato come **Blocca** o **Nota**. Controlla anche che ogni prova dimostri davvero il suo criterio, che nessun emendamento abbassi ciò che è stato chiesto, e cosa la modifica ha toccato fuori dalla Spec, per esempio test esistenti che ha modificato o rimosso.
+Risponde con rilievi (`R1`, `R2`…), ognuno legato a un criterio, a un vincolo, a qualcosa che nessuno ha chiesto o a un difetto, e ognuno segnato come **Blocca** o **Nota**. Bloccano due cose: una Spec non rispettata e ciò di cui soffrirebbe chi usa il risultato, anche se nessun criterio ne parla: un importo sbagliato, un ordine fatto due volte, qualcosa che va perso o che vede chi non dovrebbe, nessuna via d’uscita, qualcosa di inventato sul mondo reale. Controlla anche che ogni prova dimostri davvero il suo criterio, che nessun emendamento abbassi ciò che è stato chiesto, e cosa la modifica ha toccato fuori dalla Spec, per esempio test esistenti che ha modificato o rimosso.
 
-C’è una revisione completa, poi fino a due giri di revisione che guardano solo ciò che è cambiato e i rilievi precedenti. Le note non bloccano mai la consegna; finiscono nella pull request. Se le revisioni si esauriscono e un rilievo blocca ancora:
+C’è una revisione completa, poi fino a due giri di revisione che guardano solo ciò che è cambiato e i rilievi precedenti. Una nota non blocca mai. L’agente sistema prima di consegnare quelle che si risolvono in un minuto, anche quando costruisce da solo; le altre finiscono nella pull request, con il motivo se ne ha lasciata una com’era. Se le revisioni si esauriscono e un rilievo blocca ancora:
 
 - **Dal vivo**, scegli tu: **Consegna con i rilievi in vista**, oppure continua a lavorare con l’agente.
 - **Da sola**, il rail consegna la bozza con i rilievi elencati in cima.
@@ -47,6 +47,7 @@ C’è una revisione completa, poi fino a due giri di revisione che guardano sol
 
 La consegna fa il commit solo del lavoro (nessuno dei file propri di Specrails), il push del branch della Spec e apre una pull request in bozza in ogni repository. Specrails scrive la descrizione a partire dalla Spec: ogni criterio con la sua prova, decisioni, emendamenti, correzioni fuori dalla Spec, ciò che falliva già, ciò che è passato solo al secondo tentativo e ciò che resta da guardare a te.
 
+- L’agente non inventa nulla del mondo reale che qualcuno leggerà. Un indirizzo, un telefono, un prezzo o un testo legale che nessuno ha dato resta vuoto; la pull request lo dice in cima, e **Unisci** accanto al suo pulsante. Di’ all’agente che cos’è, oppure scrivilo tu e premi **È già inserito**.
 - Un repository senza remoto viene consegnato sul suo branch locale, e la Spec dice quale.
 - Consegnare di nuovo dopo altro lavoro aggiunge commit alla stessa pull request. La cronologia non viene mai riscritta.
 - Quando l’hai visto e vuoi qualcos’altro, dillo nella conversazione. Entra prima nella Spec, come un criterio con le tue parole, e poi viene costruito, verificato e consegnato nella stessa pull request.

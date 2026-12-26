@@ -34,11 +34,11 @@ Les vérifications du projet sont les commandes de **Paramètres du projet ▸ C
 
 ## Revue
 
-La revue n'a lieu que sur un contenu qui passe ses vérifications. Un autre agent, qui ne peut rien modifier, lit la Spec avec ses amendements et ses décisions, le diff, la vérification et la preuve de chaque critère. Il utilise le modèle que le projet choisit pour les revues ; par défaut, le fournisseur et le modèle de la conversation qui construit la Spec.
+Un autre agent, qui ne peut rien modifier, lit la Spec avec ses amendements et ses décisions, le diff et la preuve de chaque critère. Il peut commencer dès que le travail et ses tests sont écrits, pendant que l'agent qui l'a construit l'essaie encore ; ce qui change ensuite est lu aussi, et rien n'est livré si ce même contenu ne passe pas ses vérifications. Il utilise le modèle que le projet choisit pour les revues ; par défaut, le fournisseur et le modèle de la conversation qui construit la Spec.
 
-Il répond par des constats (`R1`, `R2`…), chacun lié à un critère, une contrainte, quelque chose que personne n'a demandé ou un défaut, et chacun marqué **Bloquant** ou **Note**. Il vérifie aussi que chaque preuve montre vraiment son critère, qu'aucun amendement ne revoit à la baisse ce qui était demandé, et ce que le changement a touché en dehors de la Spec, comme des tests existants qu'il a modifiés ou supprimés.
+Il répond par des constats (`R1`, `R2`…), chacun lié à un critère, une contrainte, quelque chose que personne n'a demandé ou un défaut, et chacun marqué **Bloquant** ou **Note**. Deux choses bloquent : une Spec qui n'est pas respectée, et ce dont souffrirait la personne qui utilise le résultat, même si aucun critère n'en parle : un montant erroné, une commande passée deux fois, quelque chose de perdu ou montré à quelqu'un d'autre, aucune issue, une information inventée sur le monde réel. Il vérifie aussi que chaque preuve montre vraiment son critère, qu'aucun amendement ne revoit à la baisse ce qui était demandé, et ce que le changement a touché en dehors de la Spec, comme des tests existants qu'il a modifiés ou supprimés.
 
-Il y a une revue complète, puis jusqu'à deux tours de revue qui ne regardent que ce qui a changé et les constats précédents. Les notes ne bloquent jamais la livraison ; elles vont dans la pull request. Si les revues sont épuisées et qu'un constat bloque toujours :
+Il y a une revue complète, puis jusqu'à deux tours de revue qui ne regardent que ce qui a changé et les constats précédents. Une note ne bloque jamais. L'agent corrige avant de livrer celles qui se règlent en une minute, même quand il construit seul ; les autres vont dans la pull request, avec la raison s'il en a laissé une telle quelle. Si les revues sont épuisées et qu'un constat bloque toujours :
 
 - **En direct**, vous choisissez : **Livrer avec les constats visibles**, ou continuer à travailler avec l'agent.
 - **Seul**, le rail livre le brouillon avec les constats listés en haut.
@@ -47,6 +47,7 @@ Il y a une revue complète, puis jusqu'à deux tours de revue qui ne regardent q
 
 La livraison commite uniquement le travail (aucun des fichiers propres à Specrails), pousse la branche de la Spec et ouvre une pull request en brouillon dans chaque dépôt. Specrails écrit la description à partir de la Spec : chaque critère avec sa preuve, les décisions, les amendements, les réparations en dehors de la Spec, ce qui échouait déjà, ce qui n'est passé qu'au second essai et ce qu'il vous reste à regarder.
 
+- L'agent n'invente rien du monde réel que quelqu'un lira. Une adresse, un téléphone, un prix ou un texte légal que personne n'a donné reste vide ; la pull request le dit en premier, et **Fusionner** à côté de son bouton. Dites à l'agent ce que c'est, ou écrivez-le vous-même et cliquez sur **C’est rempli**.
 - Un dépôt sans remote est livré sur sa branche locale, et la Spec indique laquelle.
 - Livrer à nouveau après plus de travail ajoute des commits à la même pull request. L'historique n'est jamais réécrit.
 - Quand vous l'avez vu et que vous voulez autre chose, dites-le dans la conversation. Cela entre d'abord dans la Spec, comme un critère avec vos mots, puis c'est construit, vérifié et livré dans la même pull request.
