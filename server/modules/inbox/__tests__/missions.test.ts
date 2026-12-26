@@ -39,7 +39,8 @@ describe('inbox: missions waiting on the network', () => {
     const items = source().collect()
     expect(items).toEqual([expect.objectContaining({
       id: 'p1:mission:network:conv-net:1:network-wait:0', kind: 'mission', action: 'open-mission', conversationId: 'conv-net', title: 'Overnight importer',
-      detail: "API Error: Can't reach the API server — check your internet or DNS (ENOTFOUND)", at: iso(-600_000), version: 'network-wait:network:conv-net:1:1',
+      // The provider's own error stays in the mission: a row is read in the language of the person.
+      detail: null, at: iso(-600_000), version: 'network-wait:network:conv-net:1:1',
       card: { id: 'network:conv-net:1:network-wait:0', kind: 'network-wait', provider: 'claude' },
     })])
     expect(JSON.stringify(items)).not.toContain('private message')

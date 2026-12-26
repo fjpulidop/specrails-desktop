@@ -67,7 +67,7 @@ describe('one wording per inbox item (row, notification)', () => {
   it('says in the person\'s language that a mission has no title yet', () => {
     const mission = mk({ kind: 'mission', action: 'open-mission', title: 'Untitled mission', untitled: true, detail: null })
     expect(inboxItemText(mission, i18n.getFixedT('es')).title).toBe('Misión sin título')
-    expect([text(mission).title, inboxAttentionCopy(mission).subject, inboxAttentionText(mission).body]).toEqual(['Untitled mission', 'Untitled mission', 'Alpha · Untitled mission'])
+    expect([text(mission).title, inboxAttentionCopy(mission).subject, inboxAttentionText(mission).body]).toEqual(['Untitled mission', 'Untitled mission', 'Alpha · Untitled mission · Waiting ended. Retry when the network is back.'])
   })
 
   it('says who was building it when that computer is not one of the person\'s any more', async () => {

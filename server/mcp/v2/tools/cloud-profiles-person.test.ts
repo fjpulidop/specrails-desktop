@@ -136,12 +136,14 @@ describe('what only the person may do', () => {
 
   it('the phone, which is the person with the app in the hand, confirms in its own sheet with the token', async () => {
     cloud.view = onTower()
-    const phone = await connectFormClient(h, phoneSession('d1'))
+    const phone = await connectFormClient(h, phoneSession('d1', () => 'Studio'))
     try {
       const take = { action: 'profiles', ref: 'spec:shop-api/7', options: { op: 'take_over' } }
       const asked = (await call(phone.client, 'specrails_projects', take)).envelope
-      expect(asked.error).toMatchObject({ code: 'confirmation_required', preview: { class: 'irreversible' } })
-      expect((await call(phone.client, 'specrails_projects', { ...take, confirm: asked.error.confirmToken })).envelope.ok).toBe(true)
+      expect(asked.error).toMatchObject({ code: 'confirmation_required', preview: { class: 'irreversible', effect: expect.stringMatching(/^Continues Spec #7 on Studio, from what was delivered/) } })
+      const done = (await call(phone.client, 'specrails_projects', { ...take, confirm: asked.error.confirmToken })).envelope
+      // In the hand, "this computer" would be the phone: it reads the name of the one it speaks to.
+      expect(done).toMatchObject({ ok: true, summary: 'Spec #7 continues on Studio; Tower stops building it. Nothing has started yet: it waits for the person to start it.' })
       expect(phone.asked).toEqual([])
       expect(cloud.calls).toEqual([['takeOver', 'p1', { spec: 7 }]])
     } finally { await phone.client.close() }
@@ -157,11 +159,11 @@ describe('what only the person may do', () => {
     it('is not taken on the yes to that one: the person is asked in a dialog about the whole chain, with no token', async () => {
       form.replies = ['yes', 'yes']
       const first = await ask(form.client, { op: 'take_over' }, { ref: 'spec:shop-api/7' })
-      expect(form.asked[0]).toContain('Continues Spec #7 on this computer.')
+      expect(form.asked[0]).toContain('Continues Spec #7 on this computer,')
       expect(first.error).toMatchObject({ code: 'stale', message: expect.stringContaining('Make the same call again'), preview: { effect: expect.stringContaining('Continues Chain K1') } })
       expect(JSON.stringify(first)).not.toMatch(/confirmToken|"resend"/)
       expect((await ask(form.client, { op: 'take_over' }, { ref: 'spec:shop-api/7' })).ok).toBe(true)
-      expect(form.asked[1]).toContain('Continues Chain K1 on this computer.')
+      expect(form.asked[1]).toContain('Continues Chain K1 on this computer,')
       expect(cloud.calls).toEqual([['takeOver', 'p1', { spec: 7 }], ['takeOver', 'p1', { chain: 'K1' }]])
     })
     it('the phone is asked again in its own sheet', async () => {

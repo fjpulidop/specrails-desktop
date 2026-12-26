@@ -205,6 +205,8 @@ export interface V2SessionState extends JournalSessionState {
   companion?: boolean
   /** Which paired phone it is: the app's own routes are told so. */
   device?: string
+  /** What the phone calls this computer: the words it shows say its name where the ones read here say "this computer". */
+  computer?: () => string
 }
 
 /** What a handler receives: the tool context plus the helpers of this call. */
@@ -335,7 +337,7 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
     const label = `${def.name}(${action})`
     const session = (ctx.sessionState ?? { activeProjectId: null }) as V2SessionState
     const lang = resolveLang({ explicit: args.lang, session, db: ctx.desktopDb, text: freeTextOf(args) })
-    const t = translator(lang)
+    const t = translator(lang, session.computer?.())
     // An external session that never named a language gets the default (the app's). Say so once, in its first
     // reply: a model talking to the person in Spanish learns to pass lang there, not after the dialogs went out
     // in English (Haiku often skipped it, the instructions alone were not enough).

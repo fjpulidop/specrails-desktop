@@ -71,7 +71,7 @@ describe('a mission that another computer has', () => {
     expect(data.elsewhere).toEqual({ computer: 'Tower' })
     // Its question is answered there.
     expect(data).not.toHaveProperty('pendingCards')
-    expect(state).toMatchObject({ status: 'succeeded', hold: { kind: 'elsewhere', reason: 'This mission is on Tower, another computer: here it can only be read until it is continued here.' } })
+    expect(state).toMatchObject({ status: 'succeeded', hold: { kind: 'elsewhere', reason: 'This mission is on Tower, another computer: here it can only be read until it is continued on this computer.' } })
     expect(state.offers).toMatchObject([{ id: 'continue_here', label: 'Continue here', call: { tool: 'specrails_projects', args: { action: 'profiles', ref, options: { op: 'continue_mission' } } } }])
     for (const field of ['/data/elsewhere/computer', '/state/hold/reason', '/state/offers/0/effect']) expect((untrusted as string[]).some((pattern) => matchesPointer(pattern, field)), field).toBe(true)
     expect((await missions({ action: 'search', query: 'checkout' })).data.items).toMatchObject([{ ref, elsewhere: { computer: 'Tower' } }])
@@ -81,7 +81,7 @@ describe('a mission that another computer has', () => {
     setMissionHome(h.db, mission, BEA, SINCE)
     expect((await missions({ action: 'list' })).data.items[0].elsewhere).toEqual({ computer: 'Tower', workingSince: '2026-12-21T09:12Z' })
     const { state } = await missions({ action: 'get', ref, lang: 'es' })
-    expect(state).toMatchObject({ status: 'running', hold: { reason: 'Su agente está trabajando en Tower, otro ordenador, desde 2026-12-21T09:12Z: aquí solo se puede leer hasta que se siga aquí.' } })
+    expect(state).toMatchObject({ status: 'running', hold: { reason: 'Su agente está trabajando en Tower, otro ordenador, desde 2026-12-21T09:12Z: aquí solo se puede leer hasta que se siga en este ordenador.' } })
     expect(state.offers[0].label).toBe('Seguir aquí')
   })
 
@@ -91,7 +91,7 @@ describe('a mission that another computer has', () => {
     setMissionHome(h.db, mission, ANA)
     const coming = await missions({ action: 'get', ref })
     expect(coming.data.elsewhere).toEqual({ computer: 'Laptop', coming: true })
-    expect(coming.state).toMatchObject({ status: 'waiting', hold: { reason: 'It is being brought to this computer; nothing can be said in it until it is here.' }, offers: [] })
+    expect(coming.state).toMatchObject({ status: 'waiting', hold: { reason: 'It is on its way; nothing can be said in it until it is on this computer.' }, offers: [] })
     expect((await missions({ action: 'send', ref, message: 'Go on' })).error).toMatchObject({ backendCode: MISSION_ELSEWHERE, message: expect.stringContaining('try again in a moment'), next: [{ args: { options: { op: 'sync' } } }] })
   })
 
@@ -129,7 +129,7 @@ describe('a mission whose computer is not seen any more', () => {
     cloud.view = { ...cloud.view, left: [BEA] }
     cloud.comes = [{ spec: 12, title: 'Export' }]
     const { effect } = (await goOn()).error.preview as { effect: string }
-    expect(effect).toMatch(/continues on this computer\. Tower, which had it, is not one of the person's computers any more: what it had not uploaded will not be here\. Spec #12 .*Export.* comes with it\./)
+    expect(effect).toMatch(/continues on this computer\. Tower, which had it, is not one of the person's computers any more: what it had not uploaded will not arrive\. Spec #12 .*Export.* comes with it\./)
     expect(effect).not.toContain('stops')
   })
 })
@@ -175,7 +175,7 @@ describe('going on with it here', () => {
     cloud.then = () => { h.db.prepare('UPDATE agent_conversations SET home_computer = NULL WHERE id = ?').run(mission) }
     const envelope = await goOn()
     expect(cloud.calls).toEqual([['continueMission', mission, []]])
-    expect(envelope).toMatchObject({ ok: true, data: { mission: ref, from: 'Tower' }, refs: { mission: ref }, summary: expect.stringContaining('The mission “Checkout” is on this computer: write in it here.') })
+    expect(envelope).toMatchObject({ ok: true, data: { mission: ref, from: 'Tower' }, refs: { mission: ref }, summary: expect.stringContaining('The mission “Checkout” is on this computer: it can be written in.') })
     // Again: it is here, so there is nothing to do.
     expect(await goOn()).toMatchObject({ ok: true, summary: 'The mission “Checkout” is already on this computer: write in it.' })
     expect(cloud.calls).toHaveLength(1)
@@ -259,7 +259,7 @@ describe('going on with it here', () => {
   it('put out of the account, the person knows that nobody else will hear of it before it goes on', async () => {
     cloud.view = signedInView({ session: 'out', account: null, signInError: 'signed_out', putOut: true, computers: [], profiles: [], projects: [] })
     const asked = await goOn()
-    expect([asked.error, cloud.calls]).toMatchObject([{ code: 'confirmation_required', preview: { effect: expect.stringContaining('This computer is not signed in to the cloud, so') } }, []])
+    expect([asked.error, cloud.calls]).toMatchObject([{ code: 'confirmation_required', preview: { effect: expect.stringContaining('continues on this computer, which is not signed in to the cloud:') } }, []])
     expect((await goOn({ confirm: asked.error.confirmToken })).ok).toBe(true)
     expect(cloud.calls).toEqual([['continueMission', mission, []]])
     // On its way here, or here already, no other computer has anything of it.

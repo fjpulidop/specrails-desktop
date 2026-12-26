@@ -407,6 +407,8 @@ language keeps English words or the numbered menus inside `confirm.*` / `choose.
   - Files are `v2/i18n/<lang>/<area>.json`, with flat keys and no area prefix. They are read as
     `t(lang, '<area>.<key>')` and imported statically in `catalog.ts`, because the server is bundled.
   - Placeholders use the client's `{{name}}` syntax.
+  - `{{onThisComputer}}` needs no parameter: "on this computer" for who reads it here, and "on <its name>" on a phone, where
+    "this computer" would be the phone (`translator` in `core/lang.ts`; the session of a phone carries the name).
   - Every key exists in all eight languages.
 - **Reuse:** keys whose text the app already has are listed in `sources.json` (status words and run-state hints
   today). They are copied from `client/src/locales/<lang>` into all eight `<lang>/core.json` files.

@@ -20,7 +20,7 @@ import { storeVerification } from '../../../modules/harness/runtime/spec-workspa
 import { presentIntent } from '../../../modules/harness/runtime/intent-service'
 import { closeReading } from '../../../modules/specs/domain/intent-card'
 import type { BuildEnv } from '../../../modules/harness/runtime/build-service'
-import { compareUrgency, inboxStateInput, snoozeUntil, subjectRefOf } from './inbox'
+import { compareUrgency, inboxStateInput, leanItem, snoozeUntil, subjectRefOf } from './inbox'
 import { manyProjects, startDesktop, type FakeDesktop } from './__fixtures__/wp2-desktop'
 import type { DbInstance } from '../../../db'
 import { allAccepted } from '../../../modules/accepted-commands/__fixtures__/all-accepted'
@@ -367,7 +367,8 @@ describe('inbox projection against the domain', () => {
     expect(state(8)).toMatchObject({ recommended: 'answer', hold: { reason: '2 questions only you can answer hold it back.' }, offers: [{ id: 'answer', call: { args: { ref: 'spec:shop/7' } } }, { id: 'auto_check' }, { id: 'open' }] })
     expect(state(9)).toMatchObject({ recommended: 'agree.live', hold: { reason: 'The plan is ready and waits for your yes.' }, offers: [{ id: 'agree.live', call: { args: { options: { op: 'agree_chain', then: 'live', chain: 'K4' } } } }, { id: 'agree.alone' }, { id: 'agree.save' }, { id: 'auto_check' }, { id: 'open' }] })
     expect(state(10).offers.map((offer) => offer.id)).toEqual(['agree.live', 'agree.alone', 'agree.save', 'check', 'auto_check', 'open'])
-    expect(state(11).recommended).toBe('network.resume')
+    expect(state(11)).toMatchObject({ recommended: 'network.resume', hold: { reason: 'Claude could not be reached and the wait ended; continue when the network is back.' } })
+    expect(leanItem(items[11]!, 'shop', state(11, 'es'))).toMatchObject({ why: 'No se pudo conectar con Claude y la espera terminó; continúa cuando vuelva la red.' })
     // What could not start is started again as they had asked for it; a plan, launched.
     expect(state(12)).toMatchObject({ recommended: 'build.live', hold: { reason: 'It is saved, but it could not start: git worktree add failed' }, offers: [{ id: 'build.live' }, { id: 'build.alone' }, { id: 'discard' }, { id: 'open' }] })
     expect(state(13, 'es')).toMatchObject({ hold: { reason: 'Está guardada, pero Specrails se cerró antes de que empezara.' }, offers: [{ id: 'chain.launch', call: { args: { options: { op: 'launch_chain', chain: 'K5' } } } }, { id: 'open' }] })

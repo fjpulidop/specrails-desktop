@@ -778,7 +778,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   }
 
   // ─── Embedded MCP server (the /api/mcp transport mounted above) ─────────────
-  const mcpManager = new McpServerManager({ registry, broadcast, desktopPort: port, version: PKG_VERSION })
+  const mcpManager = new McpServerManager({ registry, broadcast, desktopPort: port, version: PKG_VERSION, computerName: () => mobileGateway.status().desktopName })
   _mcpManager = mcpManager
   // The paired phone decides through the same MCP v2 surface (server/mobile/mobile-mcp.ts).
   mobileGateway.setMcpCall((deviceId, tool, args) => mcpManager.callForDevice(deviceId, tool, args))

@@ -1,5 +1,5 @@
 import type { Translate } from './lang'
-import { providerName } from './provider-name'
+import { providerName } from './text'
 
 /** The ways in which a turn that did not end by itself can end that have words of their own (`turn-end` rows, server/modules/missions/README.md). */
 const TOLD: ReadonlySet<string> = new Set([

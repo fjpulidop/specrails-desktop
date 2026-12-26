@@ -26,6 +26,8 @@ interface McpServerManagerDeps {
   desktopPort: number
   eventBus?: MobileEventBus
   version?: string
+  /** What a paired phone calls this computer. */
+  computerName?: () => string
 }
 
 export interface McpServerStatus {
@@ -61,6 +63,7 @@ const SESSION_IDLE_MS = 30 * 60 * 1000
 export class McpServerManager {
   private readonly _ctx: McpToolContext
   private readonly _version: string
+  private readonly _computerName?: () => string
   private readonly _sessions = new Map<string, McpSession>()
   private readonly _pending = new Set<McpSession>()
   private readonly _deviceSurfaces = new Map<string, ReturnType<typeof registerV2Surface>>()
@@ -74,6 +77,7 @@ export class McpServerManager {
       desktopPort: deps.desktopPort,
     }
     this._version = deps.version ?? '1.0.0'
+    this._computerName = deps.computerName
   }
 
   isEnabledSetting(): boolean {
@@ -139,7 +143,7 @@ export class McpServerManager {
     if (!surface) {
       const server = new McpServer({ name: 'specrails-desktop', version: this._version }, { capabilities: { tools: {} } })
       // The phone reads structuredContent only: content carries the summary, not a second copy of the screen.
-      surface = registerV2Surface(server, { ...this._ctx, sessionState: phoneSession(deviceId) }, { inApp: false, textMode: 'structured' })
+      surface = registerV2Surface(server, { ...this._ctx, sessionState: phoneSession(deviceId, this._computerName) }, { inApp: false, textMode: 'structured' })
       this._deviceSurfaces.set(deviceId, surface)
     }
     return surface.call(tool, args)
