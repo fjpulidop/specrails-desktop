@@ -9,7 +9,7 @@ import { createHash } from 'crypto'
 import fs from 'fs'
 import path from 'path'
 import { mutateStore, readStore, type Ticket } from './ticket-store'
-import { activeCriteria, boardStatus, effectiveRules, followCardMove, intentFromLegacy, mechanicalProblems, newIntent, openFindings, openMarks, pendingAmendments, unprovenCriteria, type AutoCheck, type BoardStatus, type BuildableRepository, type KeptYes, type LapsedYes, type SpecRecord, type SpecRules, type SpecState } from '../domain/spec-record'
+import { activeCriteria, boardStatus, effectiveRules, followCardMove, intentFromLegacy, mechanicalProblems, newIntent, openFindings, openMarks, pendingAmendments, unprovenCriteria, type AutoCheck, type BoardStatus, type BuildableRepository, type KeptYes, type LapsedYes, type SpecMode, type SpecRecord, type SpecRules, type SpecState } from '../domain/spec-record'
 import { intentView, type IntentView } from '../domain/intent-card'
 import { OwnershipError, refuseElsewhere, type Buildable, type SpecOwnership } from '../domain/spec-ownership'
 import { chainOfSpec, type SpecChain } from '../domain/spec-chain'
@@ -245,6 +245,8 @@ export interface SpecSummary {
   marks: number
   findings: { open: number; blocking: number }
   stop?: SpecRecord['stop']
+  /** Saved, and its building is being started this way. */
+  starting?: SpecMode
   /** Saved to be built, and its building could not start. */
   notStarted?: { reason: string; code?: string }
   delivery?: { prUrl?: string; withOpenFindings?: boolean }

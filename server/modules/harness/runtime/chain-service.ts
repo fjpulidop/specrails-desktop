@@ -5,11 +5,12 @@
  * Building the Specs of a chain one after another is `chain-build.ts`.
  */
 import { SpecChainError, adoptChain, atWork, chainListOrder, personStartRefusal, chainOfSpec, chainPlace, chainProgress, changeChain, holdChain, launchChain, memberFinished, newChain, type ChainInput, type ChainMember, type ChainProgress, type SpecChain } from '../../specs/domain/spec-chain'
-import { SpecRecordError, discardSpec, repositoriesToName, setRule, type AutoCheck, type AutoCheckChange, type KeptYes, type LapsedYes, type SpecRecord, type SpecStop } from '../../specs/domain/spec-record'
+import { SpecRecordError, discardSpec, repositoriesToName, setRule, type AutoCheck, type AutoCheckChange, type KeptYes, type LapsedYes, type SpecMode, type SpecRecord, type SpecStop } from '../../specs/domain/spec-record'
 import { planView, triedAgain, type PlanView } from '../../specs/domain/intent-card'
 import { refuseElsewhere } from '../../specs/domain/spec-ownership'
 import { deleteSpecChain, listSpecChains, nextSpecChainId, readSpecChain } from '../../specs/runtime/spec-record-store'
 import { SpecNotFoundError, changeSpec, loadSpec, onBoard, saveChain, specHash, type SpecChange } from '../../specs/runtime/spec-records'
+import { startingAs } from './about-to-start'
 import { shownIntent } from './intent-shown'
 import { yesOn } from './kept-agreements'
 import type { BuildEnv } from './build-service'
@@ -96,6 +97,8 @@ export interface ChainView extends ChainProgress {
   kept: KeptYes | null
   /** What became of a yes that waited and holds no more, until they give it again or change something of it. */
   lapsed: LapsedYes | null
+  /** Not launched yet, and its building is being started this way. */
+  starting?: SpecMode
   members: ChainMemberView[]
 }
 
@@ -121,12 +124,12 @@ export function chainView(env: BuildEnv, chain: SpecChain, here?: OnBoard): Chai
   const prUrl = every.map(entry => entry.record.delivery?.prUrl).filter(Boolean).at(-1)
   const builtBy = chainEngineOf(env, chain)
   const autoCheck = planAutoCheckOf(env, chain.id)
-  const intent = chain.state === 'draft' ? planIntent(env, entries) : undefined
+  const intent = chain.state === 'draft' ? planIntent(env, entries) : undefined, starting = chain.state === 'draft' ? startingAs(env, { chain: chain.id }) : undefined
   return {
     id: chain.id, name: chain.name, state: chain.state, ...chainProgress(chain, members),
     ...(chain.conversationId ? { conversationId: chain.conversationId } : {}), ...(chain.engine ? { engine: chain.engine } : {}), ...(chain.heldReason ? { heldReason: chain.heldReason } : {}),
     createdAt: chain.createdAt, updatedAt: chain.updatedAt, ...(chain.launchedAt ? { launchedAt: chain.launchedAt } : {}), ...(chain.doneAt ? { doneAt: chain.doneAt } : {}),
-    ...(branch ? { branch } : {}), ...(prUrl ? { prUrl } : {}), ...(builtBy ? { builtBy } : {}), ...(autoCheck ? { autoCheck } : {}), ...(intent ? { intent } : {}), ...yesOn(env, { chain: chain.id }),
+    ...(branch ? { branch } : {}), ...(prUrl ? { prUrl } : {}), ...(builtBy ? { builtBy } : {}), ...(autoCheck ? { autoCheck } : {}), ...(intent ? { intent } : {}), ...yesOn(env, { chain: chain.id }), ...(starting ? { starting } : {}),
     members: entries.map(({ record, member }) => {
       const place = chainPlace(chain, members, record.id), told = env.ownership?.told?.(record.id), rail = onRail(record) ? readRailState(env, record.id) : undefined
       return {

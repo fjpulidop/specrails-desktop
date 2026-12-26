@@ -1,6 +1,7 @@
 /**
  * What the person said yes to building, from that yes until the building starts or cannot. Fetching and cutting its
- * checkouts takes a while: if Specrails closed just then, it would stay saved with nobody building it and nobody saying so.
+ * checkouts takes a while: whoever shows it says meanwhile that it is starting, and if Specrails closed just then it would
+ * stay saved with nobody building it and nobody saying so.
  */
 import { noteNotStarted, type NotStartedWhy } from '../../specs/domain/intent-card'
 import { SPECRAILS } from '../../specs/domain/spec-history'
@@ -8,16 +9,26 @@ import { isSameItem, type Buildable } from '../../specs/domain/spec-ownership'
 import type { SpecMode } from '../../specs/domain/spec-record'
 import { readSpecChain } from '../../specs/runtime/spec-record-store'
 import { changeSpec, loadSpec, type SpecRecordsEnv } from '../../specs/runtime/spec-records'
+import { agreementKey } from './kept-agreements'
 import { readNotes, writeNotes } from './spec-workspace'
 
 interface AboutToStart { item: Buildable; mode: SpecMode }
 const NOTES = 'about-to-start'
+type Where = Pick<SpecRecordsEnv, 'ticketStorePath'>
+const starting = new Map<string, SpecMode>()
+/** How it is about to be built, while its building is being started. */
+export const startingAs = (env: Where, item: Buildable): SpecMode | undefined => starting.get(agreementKey(env, item))
 
-/** Does `work`, that writes their yes and starts it, with the item written down for as long as it takes. */
-export async function aboutToStart<T>(projectHome: string, item: Buildable, mode: SpecMode, work: () => Promise<T>): Promise<T> {
+/** Does `work`, that writes their yes and starts it, with the item written down for as long as it takes. `first`: of a chain, the Spec it starts with. */
+export async function aboutToStart<T>(env: Where & Pick<SpecRecordsEnv, 'projectHome'>, item: Buildable, mode: SpecMode, work: () => Promise<T>, first?: number): Promise<T> {
+  const { projectHome } = env, keys = [item, ...('chain' in item && first !== undefined ? [{ spec: first }] : [])].map(each => agreementKey(env, each))
   const others = (): AboutToStart[] => readNotes<AboutToStart>(projectHome, NOTES).filter(note => note?.item && !isSameItem(note.item, item))
   writeNotes(projectHome, NOTES, [...others(), { item, mode }])
-  try { return await work() } finally { writeNotes(projectHome, NOTES, others()) }
+  for (const key of keys) starting.set(key, mode)
+  try { return await work() } finally {
+    for (const key of keys) starting.delete(key)
+    writeNotes(projectHome, NOTES, others())
+  }
 }
 
 export const CLOSED: NotStartedWhy = { code: 'closed-before-start', reason: 'Specrails closed before it started.' }

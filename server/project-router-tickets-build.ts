@@ -9,6 +9,7 @@ import fs from 'fs'
 import path from 'path'
 import type { Request, Response } from 'express'
 import { SpecRecordError, type SpecMode } from './modules/specs/domain/spec-record'
+import { aboutToStart } from './modules/harness/runtime/about-to-start'
 import { shownIntent, summaryOf } from './modules/harness/runtime/intent-shown'
 import { SpecNotFoundError, buildOfConversation, specOfConversation, type SpecSummary } from './modules/specs/runtime/spec-records'
 import { readSpecRecord } from './modules/specs/runtime/spec-record-store'
@@ -418,7 +419,10 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     if (spent) { res.status(409).json(spent); return }
     try {
       const env = envOf(req), asked = typeof body.conversationId === 'string' && body.conversationId ? body.conversationId : undefined
-      const started = await startSpecBuild({ context: ctx(req), env, desktopDb: registry.desktopDb, author: changeAuthor(req), announce: change => announce(req, change) }, id, { mode: body.mode, ...(asked ? { conversationId: asked } : {}), engine: body.engine })
+      const mode = body.mode, start = (): ReturnType<typeof startSpecBuild> => startSpecBuild({ context: ctx(req), env, desktopDb: registry.desktopDb, author: changeAuthor(req), announce: change => announce(req, change) }, id, { mode, ...(asked ? { conversationId: asked } : {}), engine: body.engine })
+      const tell = (): void => { try { broadcastRecord(req, id, summaryOf(env, loadSpec(env, id).record)) } catch { /* its card is not there any more: the answer says so */ } }
+      // Everywhere it is shown says that it is starting, for as long as its checkouts take.
+      const started = await (loadSpec(env, id).record.state === 'saved' ? aboutToStart(env, { spec: id }, mode, () => { tell(); return start() }).finally(tell) : start())
       res.json({ record: started.change.record, summary: summaryOf(env, started.change.record), workspace: started.workspace, created: started.created })
     } catch (error) { fail(res, error, 'start') }
   })

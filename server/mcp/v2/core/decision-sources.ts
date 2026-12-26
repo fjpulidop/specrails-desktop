@@ -145,6 +145,8 @@ export function projectSpec(ref: Ref, summary: Row, ticket: Row = {}, there: Els
       break
     }
     case 'saved':
+      // Its building is being started already.
+      if (summary.starting) break
       offers.push({ id: 'build.alone', labelKey: 'core.offer.spec.build_alone', call: record(ref, { op: 'start', mode: 'alone' }) })
       offers.push({ id: 'discard', labelKey: 'core.offer.spec.discard', call: record(ref, { op: 'discard' }) })
       break
@@ -162,7 +164,7 @@ export function projectSpec(ref: Ref, summary: Row, ticket: Row = {}, there: Els
   // What they agreed to can still be taken back.
   if (summary.undoable === true) offers.push({ id: 'undo', labelKey: 'specs.offer.undo', call: record(ref, { op: 'undo' }) })
   offers.push(open(ref))
-  return { status: statusFromSpecState(state), ...(hold ? { hold } : {}), offers, recommended: recommended ?? 'open', versionFacts: hold ? { ...versionFacts, l: hold.since } : versionFacts }
+  return { status: statusFromSpecState(state === 'saved' && summary.starting ? 'building' : state), ...(hold ? { hold } : {}), offers, recommended: recommended ?? 'open', versionFacts: hold ? { ...versionFacts, l: hold.since } : versionFacts }
 }
 
 /** An amendment that waits: the person accepts it or says no. */

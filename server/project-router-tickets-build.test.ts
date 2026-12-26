@@ -133,6 +133,16 @@ describe('building a Spec', () => {
     expect((await request(app).post(`${api}/tickets/${intent}/build/start`).send({ mode: 'live' })).body.error).toBe('not-saved')
   })
 
+  it('says everywhere that it is starting, for as long as its checkout takes', async () => {
+    const id = await savedSpec(), told = (): unknown => { const last = broadcast.mock.calls.map(([message]) => message).filter(message => message.type === 'spec_record_updated').at(-1); return [last?.summary.state, last?.summary.starting] }
+    let during: unknown
+    prepareMock.mockImplementationOnce(async () => { during = [told(), (await request(app).get(`${api}/tickets/${id}/record`)).body.summary.starting]; throw new Error('no room') })
+    expect((await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'live', conversationId: 'conv-1' })).status).toBe(502)
+    expect([during, told()]).toEqual([[['saved', 'live'], 'live'], ['saved', undefined]])
+    await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'live', conversationId: 'conv-1' }).expect(200)
+    expect(told()).toEqual(['building', undefined])
+  })
+
   it('keeps the order of a chain: only its first Spec starts by itself, and then the chain runs', async () => {
     const first = await savedSpec()
     const record = readSpecRecord(projectHomeDir('proj'), first)!

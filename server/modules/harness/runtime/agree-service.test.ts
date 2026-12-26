@@ -97,6 +97,35 @@ describe('a yes that cannot be taken yet', () => {
   })
 })
 
+describe('what they agreed to have built, while its building is being started', () => {
+  /** What whoever shows it is told, from their yes until it is over. */
+  async function shown(item: { spec: number } | { chain: string }, look: () => unknown, ask: Partial<AgreeAsk> = {}): Promise<{ during: unknown; news: unknown[] }> {
+    const start = host.start, news: unknown[] = []
+    let during: unknown
+    host.changed = () => { news.push(look()) }
+    host.moved = () => { news.push(look()) }
+    host.start = async (...started) => { during = look(); return start(...started) }
+    await yes(item, { then: 'alone', ...ask })
+    return { during, news }
+  }
+  it('says so from the moment it is saved, and no more once it is built', async () => {
+    const id = await intent(), look = (): unknown => { const { state, starting } = summaryOf(env, now(id)); return [state, starting] }
+    expect(await shown({ spec: id }, look, { then: 'live' })).toEqual({ during: ['saved', 'live'], news: [['saved', 'live'], ['building', undefined]] })
+  })
+  it('says why instead, when it could not start', async () => {
+    const id = await intent()
+    host.start = async () => { throw new Error('no room') }
+    const { news } = await shown({ spec: id }, () => { const { starting, notStarted } = summaryOf(env, now(id)); return [starting, notStarted?.reason] })
+    expect(news).toEqual([['alone', undefined], [undefined, 'no room'], [undefined, 'no room']])
+  })
+  it('is said of a whole plan, and of the Spec it starts with', async () => {
+    const steps = [await intent({}, ''), await intent({ title: 'Import' }, '')], chain = createChain(env, { name: 'In and out', specs: steps }).id
+    const look = (): unknown => [chainView(env, loadChain(env, chain)).starting, ...steps.map(id => summaryOf(env, now(id)).starting)]
+    const { during, news } = await shown({ chain }, look)
+    expect([during, news.at(-1)]).toEqual([['alone', 'alone', undefined], [undefined, undefined, undefined]])
+  })
+})
+
 describe('a yes in words that waits for the reading', () => {
   /** It is being read when they say it, and `ends` leaves it as it is by then. */
   async function kept(change: (record: SpecRecord) => SpecRecord, given: Partial<IntentInput> = {}): Promise<number> {

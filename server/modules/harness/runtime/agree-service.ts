@@ -303,7 +303,14 @@ async function save(author: ChangeAuthor, env: BuildEnv, item: Buildable, ask: A
     return { records: changes.map(({ record }) => record), ...(covered.chain ? { chain: covered.chain } : {}), ...goes, ...(asks.length ? { asks } : {}) }
   }
   if (ask.then === 'save') return written()
-  return aboutToStart(env.projectHome, item, ask.then, async () => { const outcome = written(); return { ...outcome, ...await begin(env, item, covered, ask, host, outcome.records) } })
+  return starts(env, item, covered, ask.then, host, async () => { const outcome = written(); return { ...outcome, ...await begin(env, item, covered, ask, host, outcome.records) } })
+}
+
+/** Whoever shows it says that it is starting for as long as `work` takes, and what came of it afterwards. */
+async function starts<T>(env: BuildEnv, item: Buildable, { first }: Pick<Covered, 'first'>, mode: SpecMode, { moved }: Pick<AgreeHost, 'moved'>, work: () => Promise<T>): Promise<T> {
+  try { return await aboutToStart(env, item, mode, work, first?.id) } finally {
+    try { moved(item) } catch (error) { console.warn('[harness] what was being started has nothing to be shown on:', error instanceof Error ? error.message : error) }
+  }
 }
 
 /** Starts what is saved. It stays saved when it cannot start, and says why. */
@@ -340,7 +347,7 @@ async function nothingLeft(env: BuildEnv, item: Buildable, ask: AgreeAsk, host: 
     refuseStart(env, covered, ask.then)
     refuseUndecided(item, ask, host)
     notePress(env.projectHome, ask.press)
-    return { records, ...(chain ? { chain } : {}), ...NOTHING_MORE, ...await aboutToStart(env.projectHome, item, ask.then, () => begin(env, item, covered, ask, host, records)) }
+    return { records, ...(chain ? { chain } : {}), ...NOTHING_MORE, ...await starts(env, item, covered, ask.then, host, () => { host.moved(item); return begin(env, item, covered, ask, host, records) }) }
   }
   if (!again) refuse('not-an-intent', 'It was already agreed to and saved.')
   return asItStands(env, item, { records, ...(chain ? { chain } : {}) })
